@@ -9,6 +9,7 @@ import type { ViewMode } from '../../../src/core/renderer';
 import * as renderer from '../../../src/core/renderer';
 import { G } from '../../../src/state';
 import { CAMERA } from '../../../src/data/balance';
+import { HOUSES } from '../../../src/data/houses';
 import type { BiomeId } from '../../../src/data/biomes';
 import { villageObject } from '../../../src/game/village';
 import { intoRoomNow, leaveRoom } from '../../../src/game/rooms';
@@ -16,6 +17,7 @@ import { stand } from './houses';
 import { toVillage } from './village';
 import { intoChamber } from './trialTunnel';
 import { builtRoom } from './roomFrame';
+import { OUTSIDE_MOST, outsideFrom, outsideLine } from './trialOutside';
 
 /** `lab trialzoom`'s options: `canary` holds the chamber's zoom from where it starts, as main's room did. */
 export interface TrialZoomOptions { canary: boolean }
@@ -107,6 +109,46 @@ async function pictured(lab: Lab, moments: Pictured[]): Promise<void> {
   await wheel(lab, FEW);
 }
 
+/** What's gathered: the lines, the problems and the moments pictured. */
+interface Gathered { lines: string[]; problems: string[]; moments: Pictured[] }
+
+/** The pictures' names of the outermost zoom, by room (a number after each: the worst view first). */
+const OUTERMOST = { trials: 'trialzoom-chamber-outermost', [DEEP]: 'trialzoom-deep-outermost' } as const;
+
+/** Room `id` from above with the zoom out as far as it goes, at stands across its island: no frame may show more
+ *  than `OUTSIDE_MOST` of what lies outside the cavern (from play, zoomed out in the chamber: "when zoomed out too
+ *  far, seeing junk, I think we should remove it"). The `PICTURED` worst views are pictured. */
+async function outsideJudged(
+  lab: Lab, id: keyof typeof OUTERMOST, where: string, stoneStand: readonly [number, number] | null, out: Gathered,
+): Promise<void> {
+  await lab.useView('top');
+  const reads = await outsideFrom(lab, id, stoneStand, () => wheel(lab, ALL));
+  const most = cameraTargetZoom().toFixed(2);
+  out.lines.push(`${where}: the zoom out as far as it goes ${most}`);
+  for (const read of reads) {
+    out.lines.push(outsideLine(where, read));
+    if (read.share <= OUTSIDE_MOST) continue;
+    const percent = (read.share * 100).toFixed(2);
+    const limit = (OUTSIDE_MOST * 100).toFixed(1);
+    const looking = Math.round((read.facing * 180) / Math.PI);
+    out.problems.push(`${where} from above zoomed out at ${read.stand} looking ${looking}°: ${percent}% outside the `
+      + `cavern, over ${limit}%`);
+  }
+  const shown = reads.filter((read) => read.held === undefined).slice(0, PICTURED);
+  for (const [rank, read] of shown.entries()) {
+    await stand(lab, read.at, Math.PI);
+    await wheel(lab, ALL);
+    renderer.faceCamera(read.facing);
+    renderer.settleCamera(G.player.pos);
+    const looking = Math.round((read.facing * 180) / Math.PI);
+    const note = `${where} at ${read.stand} looking ${looking}°, zoomed out to ${most}`;
+    out.moments.push(await lab.screen(`${OUTERMOST[id]}-${rank + 1}`, [note]));
+  }
+}
+
+/** how many of a room's worst views are pictured: one alone hid a view as bad as it, turned another way */
+const PICTURED = 3;
+
 /** His own camera's distances: the top view's zoom and the boom over his shoulder. */
 interface Own { zoom: number; boom: number | null }
 
@@ -124,6 +166,9 @@ async function givenBack(lab: Lab, own: Own, problems: string[]): Promise<string
   return `out again: zoom ${now.zoom.toFixed(2)} (his ${own.zoom.toFixed(2)}), boom ${now.boom?.toFixed(2) ?? '?'} `
     + `(his ${own.boom?.toFixed(2) ?? '?'})`;
 }
+
+/** how far out main's chamber let the zoom go, the canary's: its eye rose over the walls' top (31 m) */
+const MAIN_MOST = 1.3;
 
 export async function trialZoom(lab: Lab, options: TrialZoomOptions): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
@@ -148,21 +193,39 @@ export async function trialZoom(lab: Lab, options: TrialZoomOptions): Promise<Re
   if (!stone) throw new Error('lab: trialzoom: the chamber has no stone');
   await stand(lab, stone.stand, Math.PI);
   await pictured(lab, moments);
-  // (the canary: the chamber held from where its zoom starts, as main's was, which must be found)
+  // (the canary: the chamber's zoom as main's was, held from where it starts and out to 1.3, which must be found;
+  // put on the room's own data, as the room holds it again whenever he leaves the tunnel: held by hand alone, the
+  // outside's first stand round the island, in the tunnel, gave the room's own back and 1.3 went unseen)
   const canaryAt = problems.length;
-  if (options.canary) holdZoom({ least: cameraTargetZoom(), most: 1.3 });
-  await bothViews(lab, 'the chamber', lines, problems);
-  const caught = problems.slice(canaryAt).some((p) => p.startsWith('the chamber from above'));
+  const chamber = HOUSES.trials as { zoom?: { least: number; most: number; start?: number } };
+  const zoomed = chamber.zoom;
+  if (options.canary) {
+    chamber.zoom = { least: cameraTargetZoom(), most: MAIN_MOST };
+    holdZoom(chamber.zoom);
+  }
+  try {
+    await bothViews(lab, 'the chamber', lines, problems);
+    await outsideJudged(lab, 'trials', 'the chamber', stone.stand, { lines, problems, moments });
+  } finally {
+    chamber.zoom = zoomed;
+    holdZoom(zoomed ?? null);
+  }
+  const ofCanary = problems.slice(canaryAt).filter((p) => p.startsWith('the chamber from above'));
+  const caughtIn = ofCanary.some((p) => p.includes('notches in'));
+  const caughtOut = ofCanary.some((p) => p.includes('zoomed out'));
   if (!G.arena.roomIsBuilt(DEEP)) await G.arena.buildRoom(DEEP);
   intoRoomNow(DEEP);
   await lab.step(SETTLE);
   await bothViews(lab, 'the Deep', lines, problems);
+  await outsideJudged(lab, DEEP, 'the Deep', null, { lines, problems, moments });
   intoRoomNow('trials');
   await lab.step(10);
   lines.push(await givenBack(lab, own, problems));
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
-  lines.push(`canary: the chamber's zoom held from its start ${caught ? 'caught' : 'missed'}`);
+  lines.push(`canary: the chamber's zoom held from its start ${caughtIn ? 'caught' : 'missed'}`);
+  lines.push(`canary: the chamber's zoom out to 1.3, as it was, ${caughtOut ? 'caught' : 'missed'}`);
   const rest = problems.filter((p) => !p.startsWith('the chamber from above'));
-  if (!caught) rest.push('canary missed: the chamber held from its start went unseen');
+  if (!caughtIn) rest.push('canary missed: the chamber held from its start went unseen');
+  if (!caughtOut) rest.push('canary missed: the chamber zoomed out to 1.3 showed nothing outside');
   return { text: lines.join('\n'), problems: rest, moments };
 }

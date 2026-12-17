@@ -29,8 +29,9 @@ export const HOUSE: House = {
   id: 'trials', name: CHAMBER.name, half: [16, 15], high: 46,
   // (it starts out wide, the island seen, and the wheel and a pinch take it in as close as anywhere: held from 0.75 in,
   // the zoom came in at its closest and the wheel did nothing toward him, from play: "cannot zoom in the camera in top
-  // down")
-  zoom: { least: CAMERA.minZoom, most: 1.3, start: 0.75 },
+  // down"; and out no further than the cavern fills the frame: out to 1.3 the eye rose over the walls' top, 31 m, and
+  // the frame showed the void round them and their outsides, "when zoomed out too far, seeing junk", `lab trialzoom`)
+  zoom: { least: CAMERA.minZoom, most: 0.85, start: 0.75 },
   way: { x: CRACK.x, z: CRACK.z, facing: CRACK.facing },
   out: { name: 'Way up', verb: 'Ascend', at: CLIMB.at, stand: CLIMB.stand },
   inside: ARRIVE,

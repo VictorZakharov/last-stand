@@ -7,11 +7,15 @@ export default {
   summary: 'the wheel turned in from where the camera starts, in a run in the crypt and the Thornwood, the village, '
     + 'the Trials\' tunnel, Stone Chamber and Guardian\'s Deep, from above and over the shoulder (a pinch zooms by '
     + 'the same way): a few notches must bring it in, and from above it must reach the game\'s closest zoom; the '
-    + 'chamber pictured as he comes in and a few notches in; `--canary` holds the chamber\'s zoom from where it '
-    + 'starts, as it was ("cannot zoom in the camera in top down"), which must be caught',
-  help: 'the wheel turned in from where the zoom starts, the Trials\' rooms among the places',
+    + 'chamber pictured as he comes in and a few notches in; then the chamber and the Deep from above zoomed out as '
+    + 'far as they go, at stands round the island each turned four ways, read by rays: no frame may show over 0.5% '
+    + 'outside the cavern (nothing, the rock\'s outside, anything past its reach; "when zoomed out too far, seeing '
+    + 'junk"), the three worst views pictured; `--canary` puts the chamber\'s zoom as it was, held from where it '
+    + 'starts and out to 1.3 ("cannot zoom in the camera in top down"), both of which must be caught',
+  help: 'the wheel turned in from where the zoom starts, the Trials\' rooms among the places; their outside '
+    + 'from above, zoomed out',
   options: {
-    canary: { kind: 'switch', help: 'hold the chamber\'s zoom from where it starts, to be caught' },
+    canary: { kind: 'switch', help: 'the chamber\'s zoom as it was (held from its start, out to 1.3), to be caught' },
     ...COMMON_OPTIONS,
   },
   each(side, options) {
