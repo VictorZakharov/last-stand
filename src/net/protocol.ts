@@ -64,7 +64,7 @@ const PARTS = [
   'ward-1: the Hedgeward rising, struck and breaking, the enemy fx `ward` (combat/skills/hedgeward.ts)',
   'ward-touch-1: a hero\'s wall broken in the village by a partner\'s touch, ctl wardTouch (net/wardTouch.ts)',
   'watch-joined-1: the welcome says the run under way to a joiner, rw, and a player watching it says so, StateMsg wt (net/watchJoin.ts)',
-  'wordwatch-3: up to eight seats, paired roles and private board views (ui/screens/wordwatch/table.ts)',
+  'wordwatch-4: Readers can keep guessing until they end their turn, hit Fog or find a rival seal (ui/screens/wordwatch/table.ts)',
 ];
 
 /** FNV-1a of the parts, as a number the relay keeps on a room's card (it reads `v` as a count under a million) */

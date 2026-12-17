@@ -34,6 +34,7 @@ test('four to eight players cover every role, share clues by turn and keep priva
       const who = group[actor(d)];
       assert.equal(who.id, String(i % 4 + (i >= 4 && i < n ? 4 : 0)));
       act(d, i % 2 ? pick(d, d.turn) : clue);
+      if (i % 2) act(d, { kind: 'pass' });
     }
   }
 });
@@ -71,12 +72,53 @@ test('wrong player, stale, duplicate and invalid moves do not change the deal', 
   assert.equal(actor(d), 2);
 });
 
-test('the second crow costs the team who turned it the game', () => {
+test('two is a hint, and only the active Reader can end the turn', () => {
   const d = game(4);
-  for (let i = 0; i < 2; i++) {
-    act(d, clue);
-    act(d, pick(d, 'crow'));
+  act(d, { ...clue, count: 2 });
+  for (let i = 0; i < 4; i++) {
+    act(d, pick(d, 'sun'));
+    assert.equal(actor(d), 1);
+    assert.equal(d.count, 2);
+    assert.equal(d.calls, 1);
+    assert.equal(view(d, 'Brook').left, 7 - i);
   }
+  assert.equal(play(d, 'Ash', d.revision, { kind: 'pass' }), false);
+  act(d, { kind: 'pass' });
+  assert.equal(actor(d), 2);
+  act(d, clue);
+  act(d, pick(d, 'fog'));
+  assert.equal(actor(d), 0);
+  act(d, clue);
+  act(d, { kind: 'pass' });
+  assert.equal(actor(d), 2);
+});
+
+test('team deals include two useful pairs per side among the shuffled words', () => {
+  for (const n of [2, 3, 4]) {
+    const d = game(n);
+    assert.equal(new Set(d.cards.map(c => c.word)).size, 25);
+    assert.equal(d.cards.filter(c => c.seal === 'crow').length, 2);
+    assert.equal(d.cards.filter(c => c.seal === 'fog').length, n === 4 ? 7 : 15);
+    for (const seal of n === 4 ? ['sun', 'moon'] : ['sun']) {
+      const team = d.cards.filter(c => c.seal === seal);
+      assert.equal(team.length, 8);
+      const pairs = FAMILIES.filter(([key, ...words]) => !d.cards.some(c => c.word === key.toLowerCase())
+        && team.filter(c => words.includes(c.word)).length >= 2);
+      assert.ok(pairs.length >= 2);
+    }
+    assert.deepEqual(d.pairs, []);
+  }
+});
+
+test('the first crow leaves the Reader in play and the second costs their team the game', () => {
+  const d = game(4);
+  act(d, clue);
+  act(d, pick(d, 'crow'));
+  assert.equal(actor(d), 1);
+  act(d, pick(d, 'sun'));
+  act(d, { kind: 'pass' });
+  act(d, clue);
+  act(d, pick(d, 'crow'));
   assert.match(d.result, /Sun wins/);
   assert.equal(play(d, 'Clay', d.revision, clue), false);
 });
@@ -95,6 +137,7 @@ test('the watch ends at dawn or on finding the eighth Sun, and the Wisp can fini
     const answers = solo.cards.flatMap((c, index) => !c.shown && family.includes(c.word) ? [index] : []);
     assert.equal(answers.length, 2);
     for (const index of answers) act(solo, { kind: 'pick', index });
+    if (!solo.result) act(solo, { kind: 'pass' });
   }
   assert.equal(solo.calls, 4);
   assert.equal(solo.result, 'Sun wins');

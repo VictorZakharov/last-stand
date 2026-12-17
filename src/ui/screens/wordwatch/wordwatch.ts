@@ -124,7 +124,8 @@ function syncView(): void {
   el('bottom').classList.toggle('teams', teams);
   toggle('sun-team', teams);
   toggle('moon-team', teams);
-  toggle('seal', innerWidth >= 520 && !(el('console').classList.contains('giving') && (teams || innerWidth < 740)));
+  toggle('seal', innerWidth >= 520 && !(el('console').classList.contains('giving') && (teams || innerWidth < 740))
+    && !(teams && innerWidth < 1280 && shown.game && myTurn(shown.game)));
   toggle('deck', !playing && !compact && innerWidth >= 620);
   toggle('grid', playing && !free);
   toggle('seats', !playing && !free && !locked());
@@ -245,9 +246,29 @@ function details(name: string): void {
   scrollToTop(el('paper'));
 }
 
+let flashUntil = 0;
+function dismissClue(): void {
+  flashUntil = 0;
+  toggle('flash', false);
+}
+function announceClue(game: View | undefined, before: View | undefined): void {
+  if (!game?.clue || game.result) return dismissClue();
+  if (game.round === before?.round && game.calls === before.calls) return;
+  const flash = el('flash');
+  flash.classList.toggle('sun', game.turn === 'sun');
+  flash.classList.toggle('moon', game.turn === 'moon');
+  el('symbol').dataset.mark = game.turn;
+  label('giver', SEALS[game.turn] + ' clue');
+  label('clue', game.clue.toUpperCase());
+  label('amount', '× ' + game.count);
+  flashUntil = performance.now() + 2100;
+  toggle('flash', true);
+}
+
 function update(t: Table): void {
   const v = t.game, before = shown.game;
   shown = t;
+  announceClue(v, before);
   fillStools(t.seats);
   showCards(v);
   if (!v || !before) focusTable();
@@ -257,7 +278,7 @@ function update(t: Table): void {
     for (const card of el('grid').querySelectorAll('button')) card.removeAttribute('aria-label');
     seatChoices(t);
   }
-  const clue = !!v && myTurn(v) && !v.left;
+  const clue = !!v && myTurn(v) && !v.clue;
   document.getElementById('wordwatch')!.classList.remove('typing');
   toggle('word', clue);
   toggle('number', clue);
@@ -266,8 +287,8 @@ function update(t: Table): void {
   count = 1;
   label('number', '× 1');
   const deal = host() && (!(isHost() || isGuest()) || ready(t.seats)) && !locked();
-  toggle('go', !v || v.result ? deal : clue || myTurn(v) && v.left < v.count);
-  label('go-label', !v ? 'Deal' : v.result ? isHost() || isGuest() ? 'Roles' : 'Again' : clue ? 'Give clue' : 'Stop');
+  toggle('go', !v || v.result ? deal : myTurn(v));
+  label('go-label', !v ? 'Deal' : v.result ? isHost() || isGuest() ? 'Roles' : 'Again' : clue ? 'Give clue' : 'End turn');
   const prompt = el('console');
   prompt.classList.toggle('giving', clue);
   prompt.classList.toggle('sun', v?.turn === 'sun');
@@ -293,14 +314,14 @@ function update(t: Table): void {
     label('tally', sun + '   ·   ' + other);
     label('danger', 'Crows ' + score(v, 'crow') + '/2');
     el('danger').classList.toggle('warning', score(v, 'crow') > 0);
-    label('turn', v.result || (v.left ? SEALS[v.turn] + '    ·    ' + v.clue.toUpperCase() + '  ×  ' + v.count :
+    label('turn', v.result || (v.clue ? SEALS[v.turn] + '    ·    ' + v.clue.toUpperCase() + '  ×  ' + v.count :
       SEALS[v.turn] + '    ·    ' + (clue ? 'Give a clue' : who + ' is thinking')));
-    label('hint', v.result ? 'Watch ended' : v.left ? (myTurn(v) ? 'Pick a word' : who + ' to read') + '  ·  ' + v.left + ' left' :
+    label('hint', v.result ? 'Watch ended' : v.clue ? (myTurn(v) ? 'Guess freely' : who + ' is guessing') :
       keeper(v, mySeat()) ? 'Keep your key secret' : 'Wait for the clue');
     document.querySelectorAll<HTMLButtonElement>('#wordwatch .ww-card').forEach((button, i) => {
       const c = v.cards[i];
       button.setAttribute('aria-label', c.word + (c.seal ? ', ' + SEALS[c.seal] : '') + (c.shown ? ', revealed' : ''));
-      button.disabled = !myTurn(v) || !v.left || c.shown;
+      button.disabled = !myTurn(v) || !v.clue || c.shown;
     });
   }
   if (panel === 'Log') details(panel);
@@ -310,7 +331,7 @@ function submit(): void {
   const v = shown.game;
   if (!v || v.result) return start();
   if (!myTurn(v)) return;
-  if (v.left) return move({ kind: 'pass' });
+  if (v.clue) return move({ kind: 'pass' });
   const value = word().value.trim();
   if (!legalClue(v, value)) {
     label('turn', 'Use one new word · A–Z only');
@@ -341,6 +362,7 @@ function close(): void {
   details('');
   showCards();
   shown = { seats: [] };
+  dismissClue();
   word().blur();
   document.getElementById('wordwatch')!.classList.add('hidden');
   for (const card of el('grid').querySelectorAll('button')) card.removeAttribute('aria-label');
@@ -372,6 +394,7 @@ function init(): void {
   el('react').onclick = toggleReactions;
   el('rules').onclick = () => details('Rules');
   el('book').onclick = () => details('Log');
+  el('flash').onclick = dismissClue;
   el('back').onclick = () => details('');
   el('go').onclick = submit;
   el('number').onclick = () => { count = count % 4 + 1; label('number', '× ' + count); };
@@ -399,6 +422,7 @@ screen({ init, frame() {
     sitOnStool();
     if (watchRoom() === 'tavern') service();
     updateReactions();
+    if (flashUntil && performance.now() >= flashUntil) dismissClue();
     clearTable(true);
     animateCards();
   }

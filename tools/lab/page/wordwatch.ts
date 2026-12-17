@@ -182,7 +182,9 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
     checkTable(true, problems);
     const clue = part('turn').textContent!.split('·')[1]?.split('×')[0].trim().toLowerCase();
     const words = FAMILIES.find(f => f[0].toLowerCase() === clue);
-    if (!words) throw Error('No Wisp clue at the table');
+    if (!clue || !words) throw Error('No Wisp clue at the table');
+    if (part('flash').classList.contains('hidden') || part('amount').textContent !== '× 2')
+      problems.push('Missing first clue popup');
     const targets = cells().filter(c => words.includes(c.ariaLabel!));
     if (targets.length !== 2) throw Error('Wisp did not name two cards');
     // Always exercise the reported top-centre crossing and the longest diagonal,
@@ -226,7 +228,18 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
       reaches.push('Slot ' + slot + ' · drift ' + Math.round(drift * 1000) + ' mm · fingertip ' + Math.round(miss * 1000) + ' mm');
       if (G.player.chessPose) problems.push('Reach still owns the seated pose');
       if (!card.ariaLabel?.includes(index < 2 ? 'Sun, revealed' : ', revealed')) problems.push('Word missed by click');
-      if (index === 1 && !part('score').textContent?.includes('2/8')) problems.push('Pair did not score');
+      if (index === 1) {
+        if (!part('score').textContent?.includes('2/8')) problems.push('Pair did not score');
+        if (!part('turn').textContent?.toLowerCase().includes(clue) || part('go-label').textContent !== 'End turn'
+          || cells().filter(c => !c.disabled).length !== 23) problems.push('Clue number stopped the Reader');
+        await lab.clickOn(part('go'));
+        await take(20, 'next-clue');
+        if (part('flash').classList.contains('hidden') || part('clue').textContent?.toLowerCase() === clue)
+          problems.push('End turn did not announce the next clue');
+        await lab.clickOn(part('flash'));
+        await lab.step(2);
+        if (!part('flash').classList.contains('hidden')) problems.push('Clue popup stayed after dismissal');
+      }
     }
     if (home) {
       if (minimapDrawn()) problems.push('Homestead minimap covers the cards');

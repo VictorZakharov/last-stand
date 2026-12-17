@@ -3,7 +3,7 @@ import type { Sheet } from '../../kit/sheet';
 import { finger as px, windowShare } from '../../modalSheet';
 import { device } from './board';
 import { barHeight, footerHeight, grid, inlineScore, scale, short, stacked, wideBar } from './layout';
-import { glyph, horizon } from './art';
+import { glyph, horizon, skyHeight, skyWidth } from './art';
 import { headerTrim, turnFrame } from './rails';
 import { tankard } from './brew';
 import { SIDE } from '../../../data/wordwatch';
@@ -113,7 +113,7 @@ export const WORDWATCH: Sheet = [
   { at: '.ww-banner', flex: true, shut: true, box: () => ({
     ...row, ...stretch, height: unit(86), gap: unit(7), border: 2, padding: unit(4),
   }), look: { ...frame, radius: 12 } },
-  { at: '.ww-sky', box: () => ({ width: unit(innerWidth < 1080 ? 68 : 100), height: unit(74), shrink: 0 }),
+  { at: '.ww-sky', box: () => ({ width: unit(skyWidth()), height: unit(skyHeight), shrink: 0 }),
     paint: horizon, look: { radius: 8 } },
   { at: '.ww-team.sun, .ww-banner.sun', look: sun },
   { at: '.ww-team.moon, .ww-banner.moon', look: moon },
@@ -164,6 +164,20 @@ export const WORDWATCH: Sheet = [
     } },
   { at: '.ww-mark', box: () => ({ width: unit(45), height: unit(45) }) },
   { at: '.ww-seal', box: () => ({ width: unit(tight() ? 32 : 48), height: unit(tight() ? 32 : 48) }) },
+  { at: '.ww-flash', flex: true, hits: true, brackets: true, enters: { time: .18, opacity: 0, shift: [0, -10] },
+    box: () => {
+      const w = Math.min(windowShare(.96).w, unit(350)), h = Math.min(rail() - px(4), unit(56));
+      return { ...row, position: 'absolute', width: w, height: h, border: 2, gap: unit(10), padding: [0, unit(14)],
+        inset: [(rail() - h) / 2, 'auto', 'auto', (windowShare(1).w - w) / 2] };
+    }, look: frame },
+  { at: '.ww-flash.sun', look: sun },
+  { at: '.ww-flash.moon', look: moon },
+  { at: '.ww-flash .ww-badge', box: () => ({ width: unit(short() ? 28 : 38), height: unit(short() ? 28 : 38) }) },
+  { at: '.ww-call', flex: true, box: () => ({ ...column, ...stretch }) },
+  { at: '.ww-giver', text: () => ({ size: unit(short() ? 11 : 13), color: cream }) },
+  { at: '.ww-clue', text: () => ({ ...title(short() ? 17 : 22), whole: true }) },
+  { at: '.moon .ww-clue', text: { color: silver } },
+  { at: '.ww-amount', text: () => ({ size: unit(short() ? 20 : 26), weight: 700, color: cream }) },
   { at: '.ww-seats, .ww-sheet', flex: true, enters: { time: .18, opacity: 0, shift: [0, 8] }, brackets: true, box: () => ({ direction: 'column', border: 2,
     padding: tight() ? px(10) : unit(22), gap: tight() ? px(5) : unit(12),
     width: Math.min(windowShare(.95).w, unit(690)), maxHeight: windowShare(.94).h }), look: frame },

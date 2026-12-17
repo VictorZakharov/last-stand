@@ -216,7 +216,7 @@ export const TIPS_PAGES: Tip[] = [
     id: 'wordwatch', title: 'Wordwatch',
     html: () => para('Use the hearth table in the Ember & Oak or open Arrange in your Homestead and place the free Wordwatch table from Storage. Invite up to seven friends through Guests. The homeowner opens the table and sets the seat limit. Bertram serves drinks only at the tavern.')
       + para('Practise with the Wisp or form a party and choose your roles. Tap your role again to release it. With two or three players, find eight Suns in six clues. With four to eight players, two teams race to uncover their own eight seals. The host can play either role.')
-      + para('Keepers see the seals and give one word and a number. Readers choose up to that many cards. A wrong seal ends the turn. The second Crow loses the game for whoever turns it. Press X or tap Emotes to react from your seat. Open Rules at the table for seats and examples.'),
+      + para('Keepers see the seals and give one word and a number. The number tells Readers how many words the Keeper has in mind. Keep guessing beyond that number or tap End turn. Fog or a rival seal ends your turn. The first Crow is a warning. The second loses the game for your team. Press X or tap Emotes to react from your seat. Open Rules at the table for seats and examples.'),
   },
   {
     id: 'folk', title: 'Folk of the village',

@@ -57,6 +57,11 @@ export async function wordwatch(pair, lines, pictures, home = false) {
     if (!after.every(s => s.cards[index]?.endsWith(', revealed') && s.cards[index] === after[0].cards[index] &&
       s.score === after[0].score)) problems.push('Reveal differed on ' + colour);
     lines.push(after[0].score);
+    if (!after.every((s, i) => i === reader ? s.active === 24 - n : !s.active))
+      problems.push('Reader lost control after a correct guess');
+    await act(reader, { go: true });
+    await pair.run(36);
+    if ((await read()).some(s => s.active)) problems.push('End turn left cards active');
     if (home && n === 1) {
       await act(0, { leave: true });
       await pair.run(48);

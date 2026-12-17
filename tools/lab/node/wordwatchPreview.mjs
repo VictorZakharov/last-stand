@@ -505,6 +505,11 @@ export async function filmTable(count = 8, mixed = false) {
         assert.ok(s.cards.every(c => !c.includes(',') || c.endsWith(', revealed')));
       await photo('turn-' + (n + 1));
       await pause(1050);
+      if (!options[0]?.miss) {
+        if (picker) await click(picker, 'go');
+        else await direct(r, 'move', { kind: 'pass' });
+        await wait(pages, list => list.every(s => !s.turn.includes('×')), 'Reader ends turn');
+      }
       if (paired && n >= 2) {
         await click(keeper, 'resume');
         await pause(850);
@@ -671,6 +676,8 @@ export async function liveGame(url = preview, size = 4, deadline = Date.now() + 
       await pause(460);
       await reader.screenshot({ path: join(out, 'tap-' + side + '.png') });
       await pause(990);
+      await click(picker, 'go');
+      await wait(pages, list => list.every(s => !s.active), side + ' ends turn');
     }
     await click(reader, 'drinks');
     await pause(1300);
