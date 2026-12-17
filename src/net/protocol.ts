@@ -59,6 +59,7 @@ const PARTS = [
   'trials-deep-1: the Guardian\'s Deep where the Trial is fought, a house of ROOM_IDS after the chamber (data/houses/trialsDeep.ts)',
   'war-table-1: a custom battle\'s wave knobs ride the training options (TrainingOpts.knobs: foes, might, champions, boss, kinds) with the lobby, the start and the welcome (data/warTable.ts, game/warTable.ts)',
   'war-table-challenges-2: TrainingOpts.challenge on a gauntlet, guest hits report damage before armour or Glass Cannon (data/challenges.ts, game/warTable.ts)',
+  'war-table-solo-1: depart? and depart carry soloTable training options for a single hero (net/session.ts)',
   'war-table-trials-2: the war table\'s timed modes ride the training options (TrainingOpts.trial: survival or the gauntlet), the run\'s clock rides its snapshot (r[9]) and its end is the world event trial, its time, result, final wave and kills (data/trials.ts, game/run.ts)',
   'ward-1: the Hedgeward rising, struck and breaking, the enemy fx `ward` (combat/skills/hedgeward.ts)',
   'ward-touch-1: a hero\'s wall broken in the village by a partner\'s touch, ctl wardTouch (net/wardTouch.ts)',

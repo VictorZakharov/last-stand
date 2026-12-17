@@ -67,7 +67,7 @@ import { bestStart, type Bests } from '../game/biome';
 import { cachedId, idOpen } from './domCache';
 import { heldHour, holdHour, hourNow } from '../game/clock';
 import { isCoop, isGuest, isHost, runsOthersFight } from '../net/role';
-import { session, partnerInRun } from '../net/session';
+import { extendedParty, partnerInRun } from '../net/session';
 
 import type { RunSummary } from '../game/run';
 import { readTrainingOpts, type TrainingOpts } from '../types';
@@ -92,6 +92,7 @@ const $ = <T extends Element = HTMLElement>(s: string, root: ParentNode = docume
 
 export interface MenuHooks {
   start(): void;
+  startSolo(): void;
   toMenu(): void;
   resume(): void;
   abandon(): void;
@@ -278,6 +279,7 @@ export const changeHero = (): void => hooks.changeHero();
 export function initMenus(h: MenuHooks): void {
   hooks = h;
   watchLobbyStowed($('#menu'));
+  $('#war-solo').onclick = () => { sfx.click(); hooks.startSolo(); };
   $('#btn-start').onclick = () => { sfx.click(); hooks.start(); };
   $('#btn-summary').onclick = () => { sfx.click(); hooks.summaryDone(); };
   $('#btn-fall-revive').onclick = () => { sfx.click(); hooks.reviveTraining(); };
@@ -374,7 +376,7 @@ export function initMenus(h: MenuHooks): void {
     b.onclick = () => { sfx.click(); stepWave(Number(b.dataset.d)); };
   });
   waves.addEventListener('wheel', (e) => { e.preventDefault(); stepWave(e.deltaY < 0 ? 1 : -1); }, { passive: false });
-  // (Custom Battle options: the host picks, a guest's card shows the host's)
+  // Custom Battle options belong to this player's plan.
   for (const [id, key] of [['opt-harm', 'harm'], ['opt-nocd', 'noCd'], ['opt-inf', 'inf'], ['opt-ghost', 'ghosts']] as const) {
     document.querySelectorAll<HTMLElement>(`#${id} button`).forEach((b) => {
       b.onclick = () => {
@@ -814,54 +816,52 @@ function parseSVG(markup: string): Element {
 }
 
 function renderStart(): void {
-  // Only training still gathers the entire room.
-  const grounds = trainingSelected(), guest = isGuest() && grounds;
+  const grounds = trainingSelected(), table = grounds && warTableChosen();
   const start = $<HTMLButtonElement>('#btn-start');
-  const busy = grounds && isHost() && partnerInRun();
-  const pending = !guest && grounds && choosingChallenge();
-  const disabled = guest || busy || pending;
+  const pending = table && choosingChallenge();
+  const party = table && isHost();
+  const busy = party && partnerInRun(), full = party && extendedParty();
+  const disabled = pending || busy || full;
   if (start.disabled !== disabled) start.disabled = disabled;
-  const host = guest && session.biome ? ` (the host chose ${BIOMES[session.biome].title})` : '';
-  setText(start, guest ? (partnerInRun() ? 'The host is in a run' : `The host starts the run${host}`)
-    : busy ? 'Your partner is still in a run' : pending ? 'Select a challenge'
-    : grounds && warTableChosen() ? (warMode() === 'custom' ? 'Begin the Battle' : warMode() === 'challenge' ? 'Begin the Challenge'
+  $('#war-solo').classList.toggle('hidden', !party || pending);
+  setText(start, pending ? 'Select a challenge' : busy ? 'Party busy' : full ? 'Max 4 heroes'
+    : party ? 'Start party' : table && isGuest() ? 'Start solo'
+    : table ? (warMode() === 'custom' ? 'Begin the Battle' : warMode() === 'challenge' ? 'Begin the Challenge'
       : TRIALS[warMode() as keyof typeof TRIALS].begin)
       : grounds ? 'Enter the Training Grounds' : isCoop() ? 'Choose party' : `Enter ${BIOMES[G.arena.biome].title}`);
-  const title = pending ? 'Choose a challenge first.' : !grounds ? '' : warTableChosen() && warMode() !== 'custom' ? 'On the clock, your time kept. No loot or score.'
-    : `${warTableChosen() ? 'Your battle, as the table has it' : 'Replay any wave'}. No loot, score or progress.`;
+  const title = pending ? 'Choose a challenge first.' : busy ? 'Wait for everyone to return or start solo.'
+    : full ? 'Party battles support up to four heroes.' : !grounds ? '' : table && warMode() !== 'custom' ? 'On the clock, your time kept. No loot or score.'
+    : `${table ? 'Your battle, as the table has it' : 'Replay any wave'}. No loot, score or progress.`;
   if (start.title !== title) start.title = title;
   // (the War Table picks a battleground, a portal has its own)
-  const biome = guest ? session.biome : G.arena.biome;
+  const biome = G.arena.biome;
   document.querySelectorAll<HTMLButtonElement>('#opt-biome button').forEach((b) => {
     b.classList.toggle('active', b.dataset.b === biome);
-    if (b.disabled !== guest) b.disabled = guest;
   });
   // (a first visit's training unfinished: a portal's card warns, offers to skip it, and lets no one in until then; the
   // War Table stakes nothing and stays available)
-  const training = !guest && !grounds && trainingPending();
+  const training = !grounds && trainingPending();
   start.classList.toggle('hidden', training);
   $('#vcard .vc-training').classList.toggle('hidden', !training);
 }
 
-// The War Table uses the training controller. A guest follows the host's choice.
+// The War Table uses the training controller. Each player plans locally until a party start.
 let grounds = false;
-export const trainingSelected = (): boolean => isGuest() ? warTableChosen() && session.training : grounds;
+export const trainingSelected = (): boolean => grounds;
 /** Whether the player chose the War Table or a portal. */
 export function selectTraining(on: boolean): void {
-  if (on === grounds || isGuest()) return;
+  if (on === grounds) return;
   grounds = on;
   renderLobbyOptions();
   hooks.lobbyChanged();
 }
 
 // Custom Battle options: whether the shades fight back (on), no skill cooldowns, infinite energy, and
-// whether they show as shades (on) or fight in their own skins. The host picks (a guest's card shows the host's);
-// told with the wave, and only the lobby reads them.
+// whether they show as shades (on) or fight in their own skins.
 let groundsHarm = true, groundsNoCd = false, groundsInf = false, groundsGhosts = true;
-/** The training options in force: the host's (a guest reads them off the room), the player's own solo. */
+/** The local plan. A shared start supplies the host's options directly to the run. */
 export const selectedTrainingOpts = (): TrainingOpts =>
-  isGuest() ? readTrainingOpts(session.topts)
-    : choosingChallenge() ? readTrainingOpts({})
+  choosingChallenge() ? readTrainingOpts({})
     : warTableChosen() && warMode() === 'challenge' ? readTrainingOpts({ trial: 'gauntlet', challenge: warChallenge() })
     : warTableChosen() && warMode() !== 'custom' ? readTrainingOpts({ trial: warMode() })
     : { harm: groundsHarm, noCd: groundsNoCd, inf: groundsInf, ghosts: groundsGhosts, ...(warTableChosen() ? { knobs: warKnobs() } : {}) };
@@ -872,20 +872,18 @@ export function lobbyChoiceChanged(): void {
 }
 /** The War Table picked an option: the lobby and the guests shown. */
 export function pickTrainingOpts(harm: boolean, noCd: boolean, inf: boolean, ghosts: boolean): void {
-  if (isGuest() || (harm === groundsHarm && noCd === groundsNoCd && inf === groundsInf && ghosts === groundsGhosts)) return;
+  if (harm === groundsHarm && noCd === groundsNoCd && inf === groundsInf && ghosts === groundsGhosts) return;
   groundsHarm = harm; groundsNoCd = noCd; groundsInf = inf; groundsGhosts = ghosts;
   renderLobbyOptions();
   hooks.lobbyChanged();
 }
 
-/** The War Table's option rows, on the host's or the room's: a guest's are shown, never picked. */
 function renderTrainingOpts(): void {
-  const guest = isGuest(), o = selectedTrainingOpts();
+  const o = selectedTrainingOpts();
   for (const [id, on] of [['opt-harm', o.harm], ['opt-nocd', o.noCd], ['opt-inf', o.inf], ['opt-ghost', o.ghosts]] as const) {
     document.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach((b) => {
       const isOn = (b.dataset.v === '1') === on;
       if (b.classList.contains('active') !== isOn) b.classList.toggle('active', isOn);
-      if (b.disabled !== guest) b.disabled = guest;
     });
   }
 }
@@ -906,7 +904,6 @@ export function offerStartsUpTo(wave: number): void {
 }
 
 function stepWave(d: number): void {
-  if (isGuest() && trainingSelected()) return;   // the host picks at the War Table
   const w = Math.min(Math.max(startWave + d, 1), maxWave);
   if (w !== startWave) { startWave = w; renderWaveOptions(); for (const f of lobbyRenders) f(); hooks.lobbyChanged(); }
 }
@@ -1014,8 +1011,7 @@ function renderWaveOptions(): void {
     seen = key; startWave = best;
     maxWave = grounds ? Math.max(best, devStarts, WAVES.trainingMost) : Math.max(best, devStarts);
   }
-  // a co-op guest plays the host's choice
-  const guest = isGuest() && grounds, wave = guest ? session.wave : startWave;
+  const wave = startWave;
   const box = $('#opt-wave');
   const html = `Wave ${wave}${wave % WAVES.bossEvery === 0 ? ' <small>Boss</small>' : ''}`;
   if (html !== lastWaveHTML) {
@@ -1023,7 +1019,7 @@ function renderWaveOptions(): void {
     $('.wv-val', box).innerHTML = html;
   }
   box.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
-    const dis = guest || (Number(b.dataset.d) < 0 ? startWave <= 1 : startWave >= maxWave);
+    const dis = Number(b.dataset.d) < 0 ? startWave <= 1 : startWave >= maxWave;
     if (b.disabled !== dis) b.disabled = dis;
   });
 }

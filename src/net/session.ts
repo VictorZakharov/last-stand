@@ -16,6 +16,7 @@ import { Player, setActionSink, type PlayerAction } from '../entities/player';
 import { openLink, RoomRefused, ServerDown, SERVER_DOWN, type Link, type RefusedWhy, type RoomCard } from './transport';
 import { netLog, serverPings } from './netlog';
 import { mine, freshNumbers, type RunNumbers } from '../game/stats';
+import { warTableChosen } from '../game/warTable';
 import { setTrainingNet } from '../game/run';
 import { fairTrainingOpts, readTrainingOpts, type TrainingOpts } from '../types';
 import { expedition, fight, fightHost, readying, role } from './role';
@@ -236,19 +237,22 @@ function publishDeparture(d: Departure): void {
   depart(d);
 }
 
-export function takePortal(party: string[], biome: BiomeId, wave: number): void {
+export function takePortal(party: string[], biome: BiomeId, wave: number, soloTable?: TrainingOpts): void {
   if (!link || G.mode !== 'menu' || active) return;
-  if (role.current === 'host') arrange(link.self, party, biome, wave);
-  else sendControl({ t: 'depart?', party, biome, wave });
+  if (role.current === 'host') arrange(link.self, party, biome, wave, soloTable);
+  else sendControl({ t: 'depart?', party, biome, wave, soloTable });
 }
 
-function arrange(from: string, party: string[], biome: BiomeId, wave: number): void {
+function arrange(from: string, party: string[], biome: BiomeId, wave: number, table?: unknown): void {
   if (!link || role.current !== 'host' || !Array.isArray(party) || party[0] !== from ||
       !BIOME_IDS.includes(biome) || !Number.isSafeInteger(wave) || wave < 1 || wave > 100000) return;
+  // A private table may reserve only the sender. Party training still uses sendStart.
+  const soloTable = table === undefined ? undefined : readTrainingOpts(table);
+  if (soloTable && (party.length !== 1 || !(soloTable.trial || soloTable.knobs))) return;
   // (a group no server takes is led by its fittest machine, its game simulating the fight: net/groupLeader.ts)
   const fs = party.length > 1 ? freeServer() : '';
   const led = fs ? party : fittestFirst(party, fitnessOf);
-  const d: Departure = { party: led, biome, wave, key: crypto.randomUUID(), seed: Math.floor(Math.random() * 2 ** 31) };
+  const d: Departure = { party: led, biome, wave, soloTable, key: crypto.randomUUID(), seed: Math.floor(Math.random() * 2 ** 31) };
   if (fs) d.fs = fs;
   // A legacy run (including dedicated fights and duels) owns the entire village.
   if ((!active && G.mode === 'run') || !departures.reserve(d, id =>
@@ -314,7 +318,8 @@ function depart(d: Departure): void {
     actions = [];
     syncReadying();
     placeSpawns();
-    hooks.startRun(d.biome, d.wave, d.seed, false, fairTrainingOpts());
+    const table = d.party.length === 1 ? d.soloTable : undefined;
+    hooks.startRun(d.biome, d.wave, d.seed, !!table, table ? readTrainingOpts(table) : fairTrainingOpts());
   }
   syncAway();
   hooks.changed();
@@ -358,7 +363,7 @@ export function returnToVillage(): void {
 }
 
 onMessages(['depart?', 'depart', 'returned', 'departBusy'], (m, from) => {
-  if (m.t === 'depart?') return arrange(from, m.party as string[], m.biome as BiomeId, m.wave as number);
+  if (m.t === 'depart?') return arrange(from, m.party as string[], m.biome as BiomeId, m.wave as number, m.soloTable);
   if (m.t === 'returned') return returned(from, String(m.key));
   if (from !== session.hostId || role.current !== 'guest') return;
   if (m.t === 'departBusy') return chatNote('That group is no longer available.');
@@ -965,7 +970,7 @@ function onControl(from: string, m: Record<string, unknown>): void {
       // (the room's friendly fire, as its host set it: game/friendlyFire.ts)
       heroFire.share = fireShare(m.ff);
       foeFire.share = foeFireShare(m.fff);
-      if (G.mode === 'menu' && BIOME_IDS.includes(session.biome)) G.arena.setBiome(session.biome);
+      if (G.mode === 'menu' && !warTableChosen() && BIOME_IDS.includes(session.biome)) G.arena.setBiome(session.biome);
       // (the village lit by the host's clock: the party stands in the same light)
       if (typeof m.tz === 'number') setHostOffset(m.tz);
       placeSpawns();
@@ -992,7 +997,7 @@ function onControl(from: string, m: Record<string, unknown>): void {
       session.wave = m.wave as number;
       session.training = m.training === true;
       session.topts = readTrainingOpts(m.topts);
-      if (G.mode === 'menu') G.arena.setBiome(session.biome);
+      if (G.mode === 'menu' && !warTableChosen()) G.arena.setBiome(session.biome);
       if (typeof m.tz === 'number') setHostOffset(m.tz);
       hooks.changed();
     } else if (m.t === 'duel' && from === session.hostId) {

@@ -1,6 +1,7 @@
 // Training-specific checks on each of the two real game pages carried by the co-op lab.
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Report } from './lab';
+import { fightRole } from '../../../src/net/role';
 import { G } from '../../../src/state';
 import { BIOME_IDS } from '../../../src/data/biomes';
 import { saveProfile } from '../../../src/loot/profile';
@@ -22,6 +23,7 @@ import { visitStep, type VisitStep } from './homeVisits';
 export interface TrainingStep {
   step: 'prepare' | 'lobby' | 'fight' | 'spawn' | 'repeat' | 'leave' | 'finished' | 'canary'
     | 'choose' | 'finish' | 'result' | 'retry' | 'again' | VisitStep
+    | 'plan-solo' | 'start-guest' | 'start-host' | 'separate' | 'reunited'
     | 'home' | 'host-plan' | 'guest-plan' | 'host-close' | 'guest-close' | 'restored';
   host?: boolean;
 }
@@ -52,6 +54,33 @@ export async function trainingCoop(lab: Lab, command: TrainingStep): Promise<Rep
     check(!!partner && carriedParts(partner) > 0, 'table changed the partner model');
     if (command.step === 'guest-plan' && !command.host) useOf('warTable').use(HOUSE_OBJECTS.find(o => o.id === 'warTable')!);
     if ((command.step === 'host-close' && command.host) || (command.step === 'guest-close' && !command.host)) showVillageCard(null);
+  } else if (command.step === 'plan-solo') {
+    useOf('warTable').use(HOUSE_OBJECTS.find(o => o.id === 'warTable')!);
+    if (!command.host) {
+      element('.war-mode[data-m="challenge"]').click();
+      check(element('#btn-start').matches(':disabled'), 'can start without a challenge');
+      element('.war-chal[data-c="armoured"]').click();
+      element('#opt-biome button:nth-child(2)').click();
+    }
+  } else if (command.step === 'start-guest') {
+    const start = element('#btn-start');
+    check(start.textContent === (command.host ? 'Start party' : 'Start solo') && !start.matches(':disabled'), 'wrong start action');
+    check(element('#war-solo').classList.contains('hidden') !== command.host, 'wrong solo choice');
+    if (!command.host) start.click();
+  } else if (command.step === 'start-host') {
+    if (command.host) {
+      check(G.mode === 'menu' && selectedTrainingOpts().knobs !== undefined, 'guest changed the host plan');
+      check(element('#btn-start').matches(':disabled'), 'can pull the guest out of a solo challenge');
+      element('#war-solo').click();
+    }
+  } else if (command.step === 'separate') {
+    check(G.players.length === 1 && fightRole() === 'solo' && !!G.run?.training, 'solo battle not isolated');
+    check(G.arena.biome === BIOME_IDS[command.host ? 0 : 1], 'other player changed our map');
+    check(command.host ? G.run?.wave === 4 && !!G.run.topts.knobs && !G.run.topts.harm
+      : G.run?.wave === 1 && G.run.topts.challenge === 'armoured', 'other player changed our rules');
+  } else if (command.step === 'reunited') {
+    check(G.player.slot === (command.host ? 0 : 1) && G.players.length === 2 && G.arena.room === 'records',
+      'solo return lost the village slot, party or table');
   } else if (command.step === 'choose') {
     if (command.host) {
       chooseWarTable(true);
@@ -92,16 +121,12 @@ export async function trainingCoop(lab: Lab, command: TrainingStep): Promise<Rep
       pickTrainingOpts(false, false, false, false);
     }
   } else if (command.step === 'lobby') {
-    check(element('#btn-start').textContent === 'Begin the Battle' || !command.host,
-      'host mode not shown');
-    check(element('.wv-val').textContent?.includes('Wave 4') === true, 'host reached wave not shown');
-    if (!command.host) {
-      const choices = document.querySelectorAll<HTMLButtonElement>(
-        '#opt-biome button, #opt-wave button, #opt-harm button, #opt-nocd button, #opt-inf button, #opt-ghost button');
-      check([...choices].every((button) => button.disabled), 'guest can override the host selection');
-      check(selectedTrainingOpts().ghosts === false, 'guest was not told the host\'s real-looking foes');
+    if (command.host) {
+      check(element('#btn-start').textContent === 'Start party', 'party start missing');
+      check(element('#opt-wave .wv-val').textContent?.includes('Wave 4') === true, 'host reached wave not shown');
+      check(!selectedTrainingOpts().ghosts, 'host lost its real-looking foes');
     } else {
-      check(selectedTrainingOpts().ghosts === false, 'host lost its real-looking foes');
+      check(selectedTrainingOpts().ghosts, 'host overwrote the guest plan');
     }
   } else if (command.step === 'fight' || command.step === 'canary') {
     const run = G.run!;

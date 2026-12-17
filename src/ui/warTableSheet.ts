@@ -1,5 +1,7 @@
 // The open table is a camera view. The two independently scrolling sides have
 // fixed bounds, even with a full board, a long roster or a different challenge.
+import { choosingChallenge } from '../game/warTable';
+import { isHost } from '../net/role';
 import { easeOut } from './kit/motion';
 import type { Sheet } from './kit/sheet';
 import { SHORT, TOUCH } from './controlsSheet';
@@ -191,8 +193,10 @@ export const WAR_TABLE_SHEET: Sheet = [
     enters: { time: 0.42, opacity: 0, shift: [0, 18] } },
   { at: '#war-sum', paint: inkWash, box: () => ({ width: Math.min(510, wide() - rail() - 48), padding: [9, 20] }),
     text: { size: 15, color: MUTED, align: 'start' } },
-  { at: '#vcard[data-war="on"] #btn-start',
-    box: () => ({ width: rail(), alignSelf: 'center', padding: [13, 8], border: 0, minHeight: Math.max(50, 40 / uiScales.ui) }),
+  { at: '#war-solo', box: { margin: [0, 0, 0, 'auto'] } },
+  { at: '#vcard[data-war="on"] #btn-start, #vcard[data-war="on"] #war-solo',
+    box: () => ({ width: isHost() && !choosingChallenge() ? (rail() - 8) / 2 : rail(),
+      alignSelf: 'center', padding: [13, 8], border: 0, minHeight: Math.max(50, 40 / uiScales.ui) }),
     paint: orderButton, ring: 'rgba(0,0,0,0)', look: { fill: 'rgba(0,0,0,0)', shadow: undefined },
     text: { size: 18, spacing: 0.6, color: '#fff0ca' } },
   { at: '.war-kind, .war-chal, .war-step button, #war-champions button, #war-boss button, .war-mode',
@@ -238,7 +242,7 @@ export const WAR_TABLE_SHEET: Sheet = [
   { at: '.wb-empty', when: large, text: { size: 21 } },
   { at: '.wb-who', when: large, text: { size: 16 } },
   { at: '.wb-time', when: large, text: { size: 18 } },
-  { at: '#vcard[data-war="on"] #btn-start', when: large, text: { size: 20 } },
+  { at: '#vcard[data-war="on"] #btn-start, #vcard[data-war="on"] #war-solo', when: large, text: { size: 20 } },
   { at: '.wm-icon', when: stacked, box: { display: 'none' } },
   { at: '#wf-rule', when: compact, box: () => ({ width: Math.min(610, wide() - rail() - 106), padding: [5, 10] }), text: { size: 14 } },
   { at: '#vcard[data-war="on"] .vc-actions', when: compact, box: { gap: 8, padding: [0, 10] } },
@@ -274,7 +278,7 @@ export const WAR_TABLE_SHEET: Sheet = [
   { at: '#vcard[data-mode="challenge"] #war-board .war-head', when: SHORT, box: { padding: [0, 2, 7, 2] }, text: { size: 13 } },
   { at: '#vcard[data-mode="challenge"] :is(#war-lines, .war-how)', when: SHORT, box: { gap: 4 } },
   { at: '#vcard[data-mode="challenge"] .wh-line', when: SHORT, text: { size: 14, line: 1.12 } },
-  { at: '#vcard[data-war="on"] #btn-start', when: compact, box: { padding: [10, 8] }, text: { size: 16 } },
+  { at: '#vcard[data-war="on"] #btn-start, #vcard[data-war="on"] #war-solo', when: compact, box: { padding: [10, 8] }, text: { size: 16 } },
   { at: '#war-inspect', box: () => ({ position: 'absolute', inset: [0, header() + 12, 'auto', 'auto'],
       height: header(), width: 128, justify: 'center', alignItems: 'center' }),
     text: { size: 15, face: 'display', color: NOTE }, hover: { text: { color: HIGHLIGHT } } },

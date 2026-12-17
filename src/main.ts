@@ -14,7 +14,7 @@ import { RUST, rustSwitching } from './engine';
 import { initRenderer, updateCamera, render, zoomBy, orbitBy, lookBy, setZoom, setViewShift, setView, faceCamera, viewMode, viewSettled, VIEWS, type ViewMode, eyesInGlide } from './core/renderer';
 import { CAMERA, COOP } from './data/balance';
 import { chooseParty } from './ui/screens/expedition/expedition';
-import { extendedParty, onExpedition, returnToVillage, takePortal, session } from './net/session';
+import { extendedParty, onExpedition, returnToVillage, selfId, takePortal, session } from './net/session';
 import { START_SPOTS, YARD_DUMMIES, YARD_DUMMY_FACING, biomeOfHour, inHall, type VillageObject } from './data/village';
 import { initInput, updateInputRay, endInputFrame, input, isDown, wasPressed, wantPointerLock, pointerLocked, onPointerLockLost, escapeSpentOnLock, releaseInput } from './core/input';
 import { initAudio, setCombatPaused, sfx } from './core/audio';
@@ -358,7 +358,7 @@ async function boot() {
   initRun({ intro: beginIntro, banner, showDecision, hideDecision, resetDecision, showSummary, hideSummary });
   initDuel({ banner, name: nameOf, face: faceCamera, result: showDuelResult, back: () => toMenu(), waiting: showDuelWait });
   // (the lobby shows before the fight's programs are warm: pressed early, what needs them goes ahead once they are)
-  initMenus({ start: biomeFirst(whenWarm(['fight'], start, READYING.fight), start), toMenu, resume,
+  initMenus({ startSolo, start: biomeFirst(whenWarm(['fight'], start, READYING.fight), start), toMenu, resume,
     abandon, profileChanged, changeHero, summaryDone, lobbyChanged: sendLobbyChoice, panels: panelsChanged, guide:
     showGuide, photo: openPhoto, reviveTraining: reviveFall, restartTraining: restartFall, continueTraining: continueFall });
   initPhoto({ back: (toPause) => openPause(toPause) });
@@ -785,9 +785,17 @@ function biomeFirst(press: () => void, act: () => void, ground = (): BiomeId => 
 
 const tableBattle = (training: boolean, opts: TrainingOpts) => training && !!(opts.trial || opts.knobs);
 
-/** At a portal, any hero can lead a party. Training remains host-led. */
+/** Reserve just this hero in the village, keeping the room and everyone else's plans intact. */
+function startSolo() {
+  if (G.mode !== 'menu' || !isCoop() || villageCardOf()?.use !== 'warTable' || choosingChallenge()) return;
+  const opts = selectedTrainingOpts();
+  takePortal([selfId()], G.arena.biome, opts.trial ? 1 : selectedWave(), opts);
+}
+
+/** At a portal, any hero can lead a party. Only the host can start a shared table battle. */
 function start() {
   const portal = villageCardOf();
+  if (isGuest() && portal?.use === 'warTable') return startSolo();
   if (isCoop() && portal?.use === 'portal' && portal.biome) {
     const biome = portal.biome, wave = selectedWave();
     if (!onExpedition()) chooseParty(biome, wave, party => {
@@ -907,7 +915,7 @@ function joinWhenShown() {
   watchAsked = null;
   if (watch) watchStart(watch);
   else if (tableBattle(training, topts)) tableTransition(() => {
-    if (isGuest() && isJoining()) guestStart(biome, wave, seed, training, topts);
+    if ((isGuest() || onExpedition()) && isJoining()) guestStart(biome, wave, seed, training, topts);
   });
   else guestStart(biome, wave, seed, training, topts);
 }

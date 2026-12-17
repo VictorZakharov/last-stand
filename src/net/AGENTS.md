@@ -136,7 +136,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   clock isn't the worker's), else it's now, as before. `npm run lab -- coop --scenarios hitches` (each game's
   messages held 150 ms every 2 s on a link of no jitter: the play-out waits 2 ms longer, 86 to 102 with the stamps
   left off, its `--canary`); `lab rooms` plays the worker's socket against a relay of the lab's own.
-- `session.ts`: the village admits up to eight. Keep COOP.maxPlayers at four. `expeditions.ts` reserves heroes by link ID, with a fresh key and dense combat slots per group. The room host coordinates departures even while fighting. Never use a village slot as a combat index or send an unscoped fight packet. A room of eight's traffic and its
+- `session.ts`: the village admits up to eight. Keep COOP.maxPlayers at four. `expeditions.ts` reserves heroes by link ID, with a fresh key and dense combat slots per group. The room host coordinates departures even while fighting. A War Table solo start reserves only its sender and carries cleaned `soloTable` options. Use the fight role for training resets. Check concurrent starts and return with `lab training --coop --map`. Never use a village slot as a combat index or send an unscoped fight packet. A room of eight's traffic and its
   groups' servers: `docs/agents/fight-server.md`.
 
 - `session.ts`: a hero something else moves (seized, thrown, knocked: placed by what holds him, his own velocity

@@ -6,7 +6,6 @@ import { BIOMES, BIOME_IDS } from '../data/biomes';
 import { CLASSES } from '../data/classes/index';
 import { saveSlot } from '../loot/saveSlots';
 import { renderLobbyOptions } from './menus';
-import { isGuest } from '../net/role';
 import { sfx } from '../core/audio';
 import { on } from '../events';
 import { skipTraining } from '../game/training';
@@ -34,7 +33,6 @@ export function initVillageCard(onClose: (o: VillageObject) => void, pickBiome: 
     <span class="war-standard">${BANNER_ICONS[id]}<span>${BIOMES[id].title}</span></span></button>`).join('');
   biomes.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
     b.onclick = () => {
-      if (isGuest()) return;   // the host picks
       sfx.click();
       pickBiome(b.dataset.b as BiomeId);
       renderLobbyOptions();

@@ -53,7 +53,22 @@ export async function runTrainingCoop(side, options) {
         await checkPages(phase);
         await pair.run(phase.endsWith('-close') ? 165 : 30);
       }
-      return { text: 'War Table: host alone, both, guest alone, neither. Independent hands and private homes.', problems };
+      await checkPages('plan-solo');
+      await pair.run(165);
+      await pair.picture('war-plan');
+      await checkPages('start-guest');
+      await pair.until((h, g) => h.mode === 'menu' && g.mode === 'run', 600, 'guest solo challenge');
+      await pair.run(60);
+      await checkPages('start-host');
+      await pair.until((h, g) => h.mode === 'run' && g.mode === 'run', 600, 'concurrent solo battle');
+      await pair.run(120);
+      await checkPages('separate');
+      await pair.picture('war-solo');
+      await Promise.all(pages.map(page => callPage(page, 'coopLeaveRun')));
+      await pair.until((h, g) => h.mode === 'menu' && g.mode === 'menu', 600, 'leave solo battles');
+      await pair.run(150);
+      await checkPages('reunited');
+      return { text: 'War Table: private homes, independent plans, guest solo challenge, host solo battle and return.', problems };
     }
     await checkPages('lobby');
     await callPage(side.page, 'coopStart');

@@ -4,15 +4,14 @@
 import { G } from '../state';
 import { BIOMES, bossOfWave, type BiomeId } from '../data/biomes';
 import { ENEMIES, FOE_ENTRIES, type EnemyId } from '../data/enemies';
-import { customGroups, foesAbout, rosterOf, usualKnobs, waveTerms, WAR_TABLE, type KnobStep, type MightStep } from '../data/warTable';
+import { customGroups, foesAbout, rosterOf, waveTerms, WAR_TABLE, type KnobStep, type MightStep } from '../data/warTable';
 import { partyScale } from '../data/balance';
 import { chooseWarTable, setWarChallenge, setWarKnobs, setWarMode, warChallenge, warKnobs, warMode, type WarMode } from '../game/warTable';
-import { CHALLENGES, CHALLENGE_IDS, isChallenge, type ChallengeId } from '../data/challenges';
+import { CHALLENGES, CHALLENGE_IDS, type ChallengeId } from '../data/challenges';
 import { boardOf } from '../game/trials';
 import { TRIAL, TRIALS, recordClock, type BoardId, type TrialId } from '../data/trials';
 import { villageUse } from '../game/villageUses';
-import { isGuest } from '../net/role';
-import { session } from '../net/session';
+import { isGuest, isHost } from '../net/role';
 import { sfx } from '../core/audio';
 import { lobbyChoiceChanged, onLobbyRender, openPanels, selectedTrainingOpts, selectedWave, selectTraining } from './menus';
 import { showVillageCard, villageCardOf } from './villageCard';
@@ -36,14 +35,12 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = do
 // (used, the table's battle is the lobby's: the training grounds' run with the table's knobs, the host's told the room)
 villageUse('warTable', {
   use(o) {
-    if (!isGuest()) {
-      setWarChallenge(null);
-      chooseWarTable(true);
-      selectTraining(true);
-    }
+    setWarChallenge(null);
+    chooseWarTable(true);
+    selectTraining(true);
     openPanels(null);
     showVillageCard(o);
-    if (!isGuest()) lobbyChoiceChanged();
+    lobbyChoiceChanged();
   },
   shows: (o) => villageCardOf() === o,
 });
@@ -51,35 +48,10 @@ villageUse('warTable', {
 /** Whether the war table's card is the one up. */
 const shown = (): boolean => villageCardOf()?.use === 'warTable';
 
-/** The knobs the card shows: the host's (a guest's, off the room), the wave as a run fights it where the host holds
- *  no battle of the table's. */
-function knobsShown(): WaveKnobs {
-  if (!isGuest()) return warKnobs();
-  return (session.training ? selectedTrainingOpts().knobs : undefined) ?? usualKnobs();
-}
-
-/** The host changed a knob: kept, the lobby drawn and the room told. */
 function change(k: WaveKnobs): void {
-  if (isGuest()) return;
   sfx.click();
   setWarKnobs(k);
   lobbyChoiceChanged();
-}
-
-/** The mode the card shows: the host's (a guest's, off the room: a timed mode's, or a custom battle where the host
- *  holds knobs). */
-function modeShown(): WarMode {
-  if (!isGuest()) return warMode();
-  const o = session.training ? selectedTrainingOpts() : null;
-  // While the host browses challenges there is no trial or custom wave to send yet.
-  return !o ? 'survival' : o.challenge ? 'challenge' : o.trial ?? (o.knobs ? 'custom' : 'challenge');
-}
-
-/** The challenge the card shows: the host's (a guest's, off the room). */
-function challengeShown(): ChallengeId | null {
-  if (!isGuest()) return warChallenge();
-  const c = session.training ? selectedTrainingOpts().challenge : undefined;
-  return isChallenge(c) ? c : null;
 }
 
 /** The board a mode's time goes on: a timed mode's own, or the challenge's. */
@@ -112,7 +84,7 @@ function wire(): void {
     b.onpointerleave = () => b.classList.remove('lit');
     b.onclick = () => {
       const m = b.dataset.m as WarMode;
-      if (isGuest() || m === warMode()) return;
+      if (m === warMode()) return;
       sfx.click();
       resetBadges();
       setWarMode(m);
@@ -141,20 +113,18 @@ function wire(): void {
 function drawStep(id: string, html: string, at: number, last: number): void {
   const box = $(`#${id}`), val = $('.wv-val', box);
   if (val.innerHTML !== html) val.innerHTML = html;
-  const guest = isGuest();
   box.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
-    const dis = guest || (Number(b.dataset.d) < 0 ? at <= 0 : at >= last);
+    const dis = Number(b.dataset.d) < 0 ? at <= 0 : at >= last;
     if (b.disabled !== dis) b.disabled = dis;
   });
 }
 
-/** A segmented row's buttons marked: the chosen one lit, all of them dead for a guest. */
+/** A segmented row's buttons marked: the chosen one lit. */
 function mark(row: HTMLElement, chosen: string): void {
   row.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
     const on = b.dataset.v === chosen;
     if (b.classList.contains('active') !== on) b.classList.toggle('active', on);
     b.setAttribute('aria-pressed', String(on));
-    if (b.disabled !== isGuest()) b.disabled = isGuest();
   });
 }
 
@@ -204,7 +174,7 @@ function drawRoster(biome: BiomeId, kinds: readonly EnemyId[] | null): void {
     chip.setAttribute('aria-pressed', String(isOn));
     chip.title = isOn ? (lit.length === 1 ? 'The last foe left: one kind must come' : 'Comes in this battle: click to leave it out')
       : 'Left out: click to bring it';
-    const dis = isGuest() || (isOn && lit.length === 1);
+    const dis = isOn && lit.length === 1;
     if (chip.disabled !== dis) chip.disabled = dis;
   });
 }
@@ -231,7 +201,7 @@ function wireChallenges(): void {
     best.append(part('wc-best-label', 'Best'), part('wc-clock', ''));
     chip.append(text, best);
     chip.onclick = () => {
-      if (isGuest() || id === warChallenge()) return;
+      if (id === warChallenge()) return;
       sfx.click();
       setWarChallenge(id);
       lobbyChoiceChanged();
@@ -250,7 +220,6 @@ function drawChallenges(held: ChallengeId | null, biome: BiomeId): void {
     if (chip.classList.contains('on') !== on) chip.classList.toggle('on', on);
     if (chip.classList.contains('done') !== !!best) chip.classList.toggle('done', !!best);
     chip.setAttribute('aria-checked', String(on));
-    if (chip.disabled !== isGuest()) chip.disabled = isGuest();
   });
   say($('#war-progress'), `${cleared} / ${CHALLENGE_IDS.length}`);
 }
@@ -264,7 +233,6 @@ function drawModes(mode: WarMode): void {
     }
     if (b.classList.contains('on') !== on) b.classList.toggle('on', on);
     b.setAttribute('aria-checked', String(on));
-    if (b.disabled !== isGuest()) b.disabled = isGuest();
   });
 }
 
@@ -276,7 +244,8 @@ function drawTrial(mode: Exclude<WarMode, 'custom'>, held: ChallengeId | null, b
   // Keep the changing modifier in the illustrated panel. The rules below it stay in place.
   const how = def.how;
   say($('#war-rules-title'), `${def.name} rules`);
-  say($('#wf-rule'), mode === 'challenge' && held ? CHALLENGES[held].how.join(' ') : '');
+  say($('#wf-rule'), mode === 'challenge' && held ? CHALLENGES[held].how.join(' ')
+    : mode === 'challenge' && isGuest() ? 'Choose a challenge to play solo and stay in the party.' : '');
   if (!board) return;
   const lines = $('#war-lines');
   const said = how.join('\n');
@@ -318,7 +287,7 @@ function drawTrial(mode: Exclude<WarMode, 'custom'>, held: ChallengeId | null, b
 /** The selected challenge has its own rule here. Other timed modes show three figures. */
 function drawFeature(mode: WarMode, held: ChallengeId | null, biome: BiomeId): void {
   const chal = mode === 'challenge' ? held : null;
-  $('#war-feature').classList.toggle('needs-choice', mode === 'challenge' && !held && !isGuest());
+  $('#war-feature').classList.toggle('needs-choice', mode === 'challenge' && !held);
   const icon = $('#wf-icon'), mark = chal ? CHALLENGE_ICONS[chal] : MODE_ICONS[mode];
   const key = `${biome}-${chal ?? mode}`;
   if (icon.dataset.mark !== key) {
@@ -327,7 +296,7 @@ function drawFeature(mode: WarMode, held: ChallengeId | null, biome: BiomeId): v
   }
   if (mode === 'challenge') {
     say($('#wf-name'), held ? CHALLENGES[held].name : 'Challenges');
-    say($('#wf-line'), held ? 'Change challenge' : isGuest() ? 'Host is choosing' : 'Choose a challenge');
+    say($('#wf-line'), held ? 'Change challenge' : 'Choose a challenge');
     return;
   }
   if (mode === 'custom') {
@@ -346,21 +315,21 @@ function drawFeature(mode: WarMode, held: ChallengeId | null, biome: BiomeId): v
 
 /** Who a timed mode puts on the clock: the hero alone, or his party together. */
 function partyLine(): string {
-  if (isGuest()) return 'The host picks the mode and begins it. Your time is kept too.';
+  if (isGuest()) return 'Play solo and stay in the party. Only the host can start for everyone.';
   const partners = G.players.filter((p) => !p.local).map((p) => p.tag || 'a partner');
   if (!partners.length) return 'Solo run  ·  Invite friends through Co-op.';
-  return `Party of ${partners.length + 1}  ·  Everyone shares the same time.`;
+  return `Party of ${partners.length + 1}  ·  Start together to share a time, or play solo.`;
 }
 
-/** The card's war table rows drawn as the lobby's choice stands (the host's, or the room's for a guest). */
+/** The card's war table rows drawn as the lobby's choice stands. */
 function renderWarTable(): void {
   if (!shown()) return;
-  const guest = isGuest(), k = knobsShown(), t = waveTerms(k);
-  const biome = (guest ? session.biome : null) ?? G.arena.biome;
-  const mode = modeShown(), trial = mode !== 'custom';
+  const k = warKnobs(), t = waveTerms(k);
+  const biome = G.arena.biome;
+  const mode = warMode(), trial = mode !== 'custom';
   drawModes(mode);
   const card = $('#vcard');
-  const held = challengeShown();
+  const held = warChallenge();
   card.querySelectorAll<HTMLElement>('.war-trial').forEach((e) => e.classList.toggle('hidden', !trial || (mode === 'challenge' && !held)));
   card.querySelectorAll<HTMLElement>('.war-custom, .vc-wave').forEach((e) => e.classList.toggle('hidden', trial));
   card.querySelectorAll<HTMLElement>('.war-challenge').forEach((e) => e.classList.toggle('hidden', mode !== 'challenge'));
@@ -377,7 +346,7 @@ function renderWarTable(): void {
     say($('#war-sum'), partyLine());
     return;
   }
-  const wave = guest ? session.wave : selectedWave();
+  const wave = selectedWave();
   const foes: KnobStep = WAR_TABLE.foes[Math.min(k.foes, WAR_TABLE.foes.length - 1)];
   const might: MightStep = WAR_TABLE.might[Math.min(k.might, WAR_TABLE.might.length - 1)];
   drawStep('war-foes', `${foes.name} <small>${times(foes.mult)}</small>`, k.foes, WAR_TABLE.foes.length - 1);
@@ -402,15 +371,16 @@ function renderWarTable(): void {
 }
 
 /** What the battle comes to, in a line: about how many foes, in how many groups, led by its boss; whether their
- *  might's blows land; and what it stakes. A guest's while the host holds another choice says so. */
+ *  might's blows land; and what it stakes. */
 function summary(biome: BiomeId, wave: number, k: WaveKnobs, boss: string | null): string {
-  if (isGuest() && !(session.training && selectedTrainingOpts().knobs)) return 'The host sets up the battle at the war table.';
-  const party = partyScale(Math.max(1, G.players.length)).foes;
-  const foes = Math.round(foesAbout(biome, wave, k) * party);
+  const count = foesAbout(biome, wave, k);
+  const foes = isHost() && G.players.length > 1
+    ? `${Math.round(count)} foes solo or ${Math.round(count * partyScale(G.players.length).foes)} together`
+    : `${Math.round(count)} foes`;
   const groups = customGroups(wave, waveTerms(k).foes);
   const led = boss ? `, led by ${boss}` : '';
   const harmless = !selectedTrainingOpts().harm && k.might !== WAR_TABLE.usual.might ? ' Their blows land only with Foe damage on.' : '';
-  return `About ${foes} foes in ${groups} ${groups === 1 ? 'group' : 'groups'}${led}.${harmless} No loot, score or progress.`;
+  return `About ${foes} in ${groups} ${groups === 1 ? 'group' : 'groups'}${led}.${harmless} No loot, score or progress.`;
 }
 
 onLobbyRender(renderWarTable);

@@ -36,7 +36,7 @@ import { clearFloaters, floatText } from '../ui/floaters';
 import { sfx } from '../core/audio';
 import { schedule, clearTimers } from '../core/timers';
 import { on, emit } from '../events';
-import { fight, isCoop, isGuest, fightGuest, fightHost, nearestPlayer, readying } from '../net/role';
+import { fight, isCoop, fightGuest, fightHost, nearestPlayer, readying } from '../net/role';
 import { raises } from './revive';
 import { creditRaise, resetMine } from './stats';
 import { duelFall, enterDuel, leaveDuel, newDuel, updateDuel, type DuelSetup, type DuelState } from './duel';
@@ -783,7 +783,7 @@ export function reviveTrainingFall(): void {
 function beginTrainingWave(wave: number): void {
   const r = G.run;
   if (!r?.training) return;
-  if (!fightGuest()) trainingNet?.reset(wave);
+  if (fightHost()) trainingNet?.reset(wave);
   ui.hideSummary();
   startRun(wave, true, null, false, r.topts);
 }
@@ -850,7 +850,7 @@ export const setTrainingNet = (net: typeof trainingNet): void => { trainingNet =
 
 onMessages(['treset'], (m, from) => {
   // (the host's wave alone: a guest's own never leaves it, and it never re-broadcasts)
-  if (isGuest() && trainingNet && from === trainingNet.hostId() && G.run?.training) {
+  if (fightGuest() && trainingNet && from === trainingNet.hostId() && G.run?.training) {
     const w = m.w as number;
     if (Number.isInteger(w) && w >= 1 && w <= 9999 && (!G.run.topts.trial || w === 1)) {
       ui.hideSummary();

@@ -1,6 +1,7 @@
 // A village owns the roster. Each portal departure gets a fresh key and dense
 // combat slots. A late return can release only its own reservation.
 import type { BiomeId } from '../data/biomes';
+import type { TrainingOpts } from '../types';
 
 export interface Departure {
   key: string;
@@ -11,6 +12,7 @@ export interface Departure {
   /** the fight server the group's fight runs on, the room's host handing it a free one of the room's ('' or none: its
    *  leader's game runs it) */
   fs?: string;
+  soloTable?: TrainingOpts;
 }
 
 export class Departures {
