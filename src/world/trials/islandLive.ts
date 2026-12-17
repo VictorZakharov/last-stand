@@ -42,6 +42,9 @@ const BESIDE_MOUTH = 4;
 /** how far over the portal's top the eye stands before its arch is drawn as a ghost (m): over the shoulder the eye
  *  is under it, and the arch stands whole */
 const ARCH_ABOVE = 1;
+/** how far before and behind the portal's stones he stands under it, seen from above (m): his body's half width. Wider
+ *  (1.2), the arch went from over the chamber as he stood on the steps just inside it, the view it's asked for in */
+const UNDER_ARCH = 0.3;
 /** the cavern's slices over the tunnel (`rock n`, its way round): left out while the eye is over the tunnel, the caps
  *  standing for their rock (shown, the tunnel was hidden inside them from over the chamber) */
 const OVER_TUNNEL: readonly string[] = ['rock 15', 'rock 0', 'rock 1'];
@@ -164,9 +167,11 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
     { group: island.ceiling, name: 'ceiling', outside: (e: Vec3) => e.y > ceilingEye },
     ...(tunnel ? [{ group: tunnel.roof, name: 'tunnel roof', outside: (e: Vec3) => e.y > tunnel.top }] : []),
   ].map((side) => ({ ...side, fade: fading(side.group) }));
-  // (anything cut away or on its way back, the arch's ghost too, for the room's fog: `RoomSight.cut`)
+  // (anything on its way to cut or back, the arch's ghost too, for the room's fog: `RoomSight.cut`. What stays cut
+  // over his shoulder, a slice before the camera, holds nothing: there the fog's off, from play "fog of war should not
+  // apply in 3rd person or 1st, only top down")
   const cutFades = [...sides.map((s) => s.fade), ...(archFade ? [archFade] : [])];
-  const anyCut = (): boolean => cutFades.some((f) => f.shown < 1 || f.wanted < 1);
+  const anyFading = (): boolean => cutFades.some((f) => Math.abs(f.shown - f.wanted) > 1e-3);
   // --- what's seen round the tunnel (`TUNNEL_SPACES`): while he's in it and the eye stands outside its passage (from
   // above, the camera kept in it otherwise), every part of the room but the tunnel is dark, its walls capped where the
   // roof is cut, and the chamber shown only as he comes down the steps to its mouth, eased in under a veil of the
@@ -206,7 +211,7 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
     relief: island.relief,
     camera: island.camera ?? undefined,
     // (the chamber's fog of what he can't see from above, hidden whole: the island with a tunnel alone)
-    sight: tunnel ? { ...chamberSight(), cut: () => shownBefore.size > 0 || anyCut() } : undefined,
+    sight: tunnel ? { ...chamberSight(), cut: anyFading } : undefined,
     update(dt, t) {
       for (const [light, base] of lightBase) light.intensity = base;
       for (const u of updaters) u(dt, t);
@@ -223,7 +228,9 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       const chamber = seen > 0.001;
       darkAround(dark, chamber);
       // (the portal is the tunnel's front: from above beside the mouth its jambs stood between the eye and him in it,
-      // so it shows only to an eye behind it, up the tunnel, where he stands before it)
+      // so it stands whole only to an eye behind it, up the tunnel, where he stands before it; from before it, it's
+      // its ghost: left out, from play, "why the arch disappears when looking from another direction?". Seen from
+      // above with him under it, its stones' ghosts lie three deep over him and hid him, so it goes then)
       // (an eye over the tunnel behind its mouth, him out in the chamber, has the slices over the tunnel cut whole:
       // the front's rock either side of its own leans over the floor before the mouth)
       const overMouth = !tunnelHeld && !!tunnel && eye.y > tunnel.top && eye.z > TUNNEL.mouth;
@@ -252,7 +259,10 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       if (archFade && chamber) {
         const behind = (!dark || eye.z > TUNNEL.mouth + PORTAL_BEHIND) && !outsideIt;
         const thinned = eye.y > PORTAL.top + ARCH_ABOVE;
-        archFade.want(!behind ? 0 : thinned ? ARCH_GHOST.opacity : 1);
+        const p = G.player?.pos;
+        const under = thinned && !!p && Math.abs(p.x) < PORTAL.out
+          && p.z > PORTAL.z - UNDER_ARCH && p.z < PORTAL.z + PORTAL.deep + UNDER_ARCH;
+        archFade.want(under ? 0 : behind && !thinned ? 1 : ARCH_GHOST.opacity);
         archFade.show();
       }
       const over = !!tunnel && dark && eye.y > tunnel.top;

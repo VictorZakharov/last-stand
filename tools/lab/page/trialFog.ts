@@ -25,9 +25,9 @@ const FALL_AT = -2.13;
 const IN_FROM_FOOT = 2;
 /** a share the fog must give a spot he sees at the least, and one he can't at the most */
 const SEEN_LEAST = 0.5;
-const UNSEEN_MOST = 0.05;
+export const UNSEEN_MOST = 0.05;
 /** the most light the frame may have round a spot he can't see (linear; the room's background is some 0.003) */
-const DARK_MOST = 0.01;
+export const DARK_MOST = 0.01;
 /** the box read round a spot, a share of the frame's height either side */
 const BOX = 0.02;
 
@@ -111,3 +111,4 @@ export function fogLine(read: FogRead): string {
   const shown = read.light === null ? '' : `, the frame round it ${read.light.toFixed(3)}`;
   return `${read.spot.name}: ${(read.share * 100).toFixed(0)}% seen${shown}`;
 }
+
