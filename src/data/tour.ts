@@ -1,8 +1,8 @@
 // Shots in village coordinates. The voice clock drives both the captions and the camera.
-import { BIOMES, type BiomeId } from './biomes';
+import { HOME_CHEST } from './houses/home';
 import voice from '../audio/tour/tour-voice.json';
 import { TOUR_SCRIPT, type TourStopId } from './tourScript';
-import { CAMPFIRE, CHEST, COTTAGES, HALL, TERRACE, YARD_DUMMIES, portalPlace, type Spot } from './village';
+import { CAMPFIRE, COTTAGES, HALL, TERRACE, YARD_DUMMIES, portalPlace, type Spot } from './village';
 
 export const TOUR = {
   /** the cookie that says the tour was seen (a first visit's: a player already seen never gets it unasked) */
@@ -31,29 +31,27 @@ export const TOUR = {
 };
 
 /** The stops' clips, each from the file's own places: where it begins and how long it runs (s). */
-const starts: Partial<Record<TourStopId, number>> = { villagers: 16.9, yard: 28.1, close: 33.1 };
-export const CLIPS: readonly { id: TourStopId; recorded: number; start: number; length: number; text: string;
-  /** where each sentence is said within the clip (s), when the file has them */ parts?: { start: number; length: number }[] }[] =
-  TOUR_SCRIPT.map((line) => {
-    const clip = voice.clips.find((c) => c.id === line.id)!;
-    return { ...line, recorded: clip.start, start: starts[line.id] ?? clip.start, length: clip.length, parts: (clip as { parts?: { start: number; length: number }[] }).parts };
-  });
+export const CLIPS = TOUR_SCRIPT.map(line => {
+  const clip = voice.clips.find(c => c.id === line.id)!;
+  return { ...clip, ...line };
+});
 
 /** The tour's whole length with the voice (s). */
 export const TOUR_LENGTH = (() => { const last = CLIPS[CLIPS.length - 1]; return last.start + last.length; })();
 
-/** Give each gateway a name during the instrumental part of the approach. */
-function gate(id: BiomeId, start: number, end: number) {
+/** Keep the full spoken line over its portal. */
+function gate(id: 'forest' | 'crypt', line: TourStopId) {
   const { x, z } = portalPlace(id);
-  return { id, start, end, at: [x, z] as Spot, text: 'Portal to the ' + BIOMES[id].title };
+  const { start, length } = CLIPS.find(c => c.id === line)!;
+  return { start, end: Number((start + length).toFixed(2)), at: [x, z] as Spot };
 }
-export const GATES = [gate('forest', 22.85, 25.15), gate('crypt', 30.4, 32.95)];
+export const GATES = [gate('forest', 'thornwood'), gate('crypt', 'crypt')];
 
 /** The villagers gather by the west road, looking back towards the square. */
 export const GREETING: Spot = [-10.8, 2.9];
 const cottage = COTTAGES[0];
 const home: Spot = [cottage.x, cottage.z];
-const stash: Spot = [CHEST.x, CHEST.z];
+const stash: Spot = [HOME_CHEST.x, HOME_CHEST.z];
 const dais: Spot = [TERRACE.x, HALL.plinthZ];
 const square: Spot = [-1.5, -1];
 const yard = YARD_DUMMIES[1];
@@ -66,23 +64,25 @@ function view(t: number, eye: Spot, up: number, target: Spot, height: number, le
 }
 
 // Each shot gets its own camera and lens curves. Endpoints meet in time only.
-// The hall is already visible behind the stash. Light it before the porch cut.
-export const porchAt = 7.95;
+export const stashAt = 7.95;
+export const hallAt = 12.1;
+export const insideHome = (t: number): boolean => t >= stashAt && t < hallAt;
 export const villagersAt = 16.55;
 export const SHOTS: readonly View[][] = [
   [
     view(0, [1, 20], 12, square, 2),
     view(3.5, [-3, 13], 9, [-5, -2], 2),
     view(6.2, [-7, 5.5], 5.2, home, 2.4),
-    view(porchAt, [-6.8, 2.1], 4.6, [home[0] + 1, home[1] - 1.5], 2.4),
+    view(stashAt, [-6.8, 2.1], 4.6, [home[0] + 1, home[1] - 1.5], 2.4),
   ],
   [
-    view(porchAt, [-2.5, -6.7], 4.2, stash, 0.6, 40),
-    view(10.3, [-1.9, -8.7], 3.4, stash, 0.6, 36),
-    view(12.1, [-1.5, -9.8], 2.8, stash, 0.6, 35),
+    // In the living room's own coordinates, looking under the loft.
+    view(stashAt, [1.25, 1.8], 1.55, stash, 0.68, 45),
+    view(10.3, [0.92, 1.34], 1.3, stash, 0.57, 42),
+    view(hallAt, [0.67, 1.08], 1.16, stash, 0.53, 40),
   ],
   [
-    view(12.1, aisle(-15), 1.9, dais, 1.1, 45),
+    view(hallAt, aisle(-15), 1.9, dais, 1.1, 45),
     view(15.1, aisle(-22.8), 1.8, dais, 1.1, 39, [0, 4.8]),
     view(villagersAt, aisle(-24.1), 1.7, dais, 1.1, 39, [0, 4.8]),
   ],

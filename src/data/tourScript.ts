@@ -1,7 +1,7 @@
 // The village tour's words: the narrator's script, one clip a stop, in the order the voice file says them. Pure data with
 // no imports, so the clip cutter in tools/music reads the same text the captions show.
 
-export type TourStopId = 'open' | 'home' | 'hall' | 'villagers' | 'campfire' | 'yard' | 'close';
+export type TourStopId = 'open' | 'home' | 'hall' | 'villagers' | 'thornwood' | 'campfire' | 'yard' | 'crypt' | 'close';
 
 export interface TourLine { id: TourStopId; text: string }
 
@@ -10,7 +10,9 @@ export const TOUR_SCRIPT: readonly TourLine[] = [
   { id: 'home', text: 'This is your home. Keep your gear in the stash, and decorate it however you like.' },
   { id: 'hall', text: 'Next, the hall of heroes. Three to choose from.' },
   { id: 'villagers', text: 'Explore the village. There are plenty of villagers to talk to, and they might help you along the way.' },
+  { id: 'thornwood', text: 'Here is the portal to Thornwood.' },
   { id: 'campfire', text: 'Play with your friends at the campfire.' },
   { id: 'yard', text: 'And train in the training yard.' },
+  { id: 'crypt', text: 'And here is the portal to the Crypt.' },
   { id: 'close', text: 'Your last stand begins here.' },
 ];

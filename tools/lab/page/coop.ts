@@ -67,9 +67,11 @@ export async function coopTour(_lab: Lab, { action }: { action?: string }) {
   const { CLIPS } = await import('../../../src/data/tour');
   if (action === 'begin') startTour({ manual: true, silent: true });
   else if (action === 'skip') skipTour();
+  else if (action === 'stash') tourSeek(9.3);
   else if (action) tourSeek(CLIPS.find(c => c.id === action)!.start + 0.2);
   const partner = G.players.find(p => !p.local)!;
-  return { cuts: CLIPS.map(c => c.id), on: tourOn(), room: G.arena.room, sharedHour: tourHour(13) === 13,
+  const cuts = CLIPS.flatMap(c => c.id === 'home' ? [c.id, 'stash'] : [c.id]);
+  return { cuts, on: tourOn(), room: G.arena.room, sharedHour: tourHour(13) === 13,
     x: partner.pos.x, z: partner.pos.z, visible: partner.obj.visible, away: partner.away };
 }
 export {

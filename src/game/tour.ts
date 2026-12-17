@@ -5,6 +5,8 @@
 // The tour is the player's own. Nothing is sent to the others, who see him stand still.
 import { Maths, PerspectiveCamera, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
+import { flashFree, release, type LightSlot } from '../fx/lights';
+import { HOME_CHEST } from '../data/houses/home';
 import { DAY } from '../data/village';
 import { readCookie, writeCookie } from '../core/cookies';
 import { input, wasPressed } from '../core/input';
@@ -17,12 +19,12 @@ import { SIGHT, holdSightOff } from '../core/sight';
 import { setWholeView } from '../core/wholeView';
 import { sortBlendedFrom, updateSeeThrough } from '../core/seeThrough';
 import { viewArms } from '../entities/viewModel';
-import { CLIPS, GATES, SHOTS, TOUR, TOUR_LENGTH, porchAt, villagersAt } from '../data/tour';
+import { CLIPS, GATES, SHOTS, TOUR, TOUR_LENGTH, hallAt, insideHome, villagersAt } from '../data/tour';
 import { isCoop } from '../net/role';
 import { seededTour } from './pr1333Tour'; // PR 1333
 import { buildHallAhead, showTourRow, tourRowReady } from './hall';
 import { roomComing } from './rooms';
-import { roomReady } from './roomsAhead';
+import { reserveCameraRoom, roomReady } from './roomsAhead';
 import { painted } from '../world/arena';
 import { isWarm, readyingWhile, whenWarm } from './warm';
 import { gatherVillagers } from './tourFolk';
@@ -36,7 +38,7 @@ import voiceUrl from '../audio/tour/tour-voice.mp3?url';
 declare const __DEV_TOOLS__: boolean;
 
 /** What the tour is doing: not at all, presenting its first view, waiting for sound or flying. */
-type Phase = 'off' | 'opening' | 'ready' | 'blocked' | 'loading' | 'between' | 'flying';
+type Phase = 'off' | 'opening' | 'ready' | 'blocked' | 'loading' | 'flying';
 
 const state = {
   phase: 'off' as Phase,
@@ -48,11 +50,11 @@ const state = {
   manual: false,
   skipped: false,
   loadingFor: 0,
-  phrase: 0,
   voice: null as ChunkPlayer | null,
   voiceGain: null as GainNode | null,
   onEnd: null as (() => void) | null,
   shots: [] as Path[],
+  stashLight: null as LightSlot | null,
   folk: null as ReturnType<typeof gatherVillagers> | null,
   heroShown: true,
   kept: null as { sight: number; menuOpen: boolean; camera: { fov: number; near: number } } | null,
@@ -170,8 +172,9 @@ export function flightKeys(): PathKey[][] {
     // Back away from groups in portrait so everyone stays in frame.
     const x = eye[0] + (narrow?.[0] ?? 0) * upright;
     const z = eye[1] + (narrow?.[1] ?? 0) * upright;
-    return { t, pos: [x, G.arena.groundHeight(x, z) + up, z],
-      look: [target[0], G.arena.groundHeight(...target) + height, target[1]] };
+    const indoors = insideHome(shot[0].t);
+    return { t, pos: [x, indoors ? up : G.arena.groundHeight(x, z) + up, z],
+      look: [target[0], indoors ? height : G.arena.groundHeight(...target) + height, target[1]] };
   }));
 }
 
@@ -203,8 +206,7 @@ export function captionAt(t: number): Caption {
     }
     return { text: parts[parts.length - 1], title };
   }
-  const gate = GATES.find(g => t >= g.start && t < g.end);
-  return { text: gate?.text ?? '', title };
+  return { text: '', title };
 }
 
 const files = import.meta.glob<string>('../audio/tour/tour-voice/*.webm', { eager: true, query: '?url', import: 'default' });
@@ -217,11 +219,6 @@ const whole: Chunks<ChunkLayout> = {
   manifest: { ...tourChunks.manifest, pad: 0, chunks: [[0, layout.chunks.at(-1)![1]]] },
   urls: [voiceUrl],
 };
-
-// Pause in the recorded silence, leaving the village music playing. Each new phrase
-// re-anchors the camera to the actual voice sample, including after a slow download.
-const offsetOf = (i: number): number => CLIPS[i].start - CLIPS[i].recorded;
-const recordedAt = (): number => Math.max(CLIPS[state.phrase].recorded - 0.15, state.t - offsetOf(state.phrase));
 
 /** Start with the requested shot's chunk. A decode failure switches just this voice to the fallback,
  *  retaining its gain, clock position and any pending request for a user gesture. */
@@ -246,14 +243,14 @@ function readySound(): void {
       load(whole);
     });
     state.voice = player;
-    if (!state.manual) player.load(ctx, recordedAt());
+    if (!state.manual) player.load(ctx, state.t);
   };
   load(musicStreamed() && tourChunks.urls.every(Boolean) ? tourChunks : whole);
 }
 
 /** A blocked autoplay needs a press before the first word, even when the first chunk is already cached. */
 export const tourNeedsPlay = (): boolean => state.phase === 'blocked';
-export const tourPlaying = (): boolean => state.phase === 'flying' || state.phase === 'between';
+export const tourPlaying = (): boolean => state.phase === 'flying';
 
 /** The narrator alone, before the master volume (the lab listens here). */
 export const tourVoiceGain = (): GainNode | null => state.voiceGain;
@@ -299,21 +296,25 @@ export interface TourOptions {
   onEnd?: () => void;
 }
 
-// Only these houses supply the greeting. Their actors survive normal room cleanup.
-const greetingRooms = ['tavern', 'merchant', 'library'] as const;
+// The camera visits the living room. The other houses supply the greeting.
+const tourRooms = ['home', 'tavern', 'merchant', 'library'] as const;
 
 // A cold preview can reach the hall before the background queue has posed all three heroes.
 const prepare = whenWarm(['heroes', 'rooms'], (options: TourOptions) => {
   void readyingWhile('Readying the tour', async () => {
     if (!tourRowReady()) await buildHallAhead(painted);
-    await Promise.all(greetingRooms.map(id => roomComing(id, false)));
-  }).then(() => begin(options)).finally(() => { state.preparing = false; });
+    await Promise.all(tourRooms.map(id => roomComing(id, false)));
+  }).then(() => begin(options)).finally(() => {
+    state.preparing = false;
+    if (!tourOn()) reserveCameraRoom(null);
+  });
 }, 'Readying the tour');
 
 /** Fly from the player's settled view without entering a room or moving the hero. */
 export function startTour(options: TourOptions = {}): boolean {
   if (!tourAllowed() || state.preparing) return false;
-  if (!isWarm('heroes') || !isWarm('rooms') || !tourRowReady() || !greetingRooms.every(roomReady)) {
+  reserveCameraRoom('home');
+  if (!isWarm('heroes') || !isWarm('rooms') || !tourRowReady() || !tourRooms.every(roomReady)) {
     state.preparing = true;
     prepare(options);
   } else begin(options);
@@ -347,7 +348,6 @@ function begin(options: TourOptions): void {
   state.heroShown = G.player.obj.visible;
   state.phase = 'opening';
   state.t = options.at ?? 0;
-  state.phrase = Math.max(0, CLIPS.findLastIndex(c => c.start <= state.t));
   state.first = !!options.first;
   state.manual = !!options.manual;
   state.skipped = false;
@@ -373,6 +373,8 @@ function begin(options: TourOptions): void {
 function end(fade: number): void {
   if (state.phase === 'off') return;
   const done = state.onEnd;
+  showStash(false);
+  reserveCameraRoom(null);
   showTourRow(false);
   state.folk?.restore();
   state.folk = null;
@@ -428,8 +430,8 @@ export function tourAdvance(dt: number): void {
   const { voice, voiceGain } = state;
   const ctx = voiceGain?.context;
   if (state.phase === 'loading' && voice && voiceGain && ctx) {
-    if (ctx.state === 'running' && voice.ready(recordedAt())) {
-      voice.play(ctx, recordedAt(), voiceGain);
+    if (ctx.state === 'running' && voice.ready(state.t)) {
+      voice.play(ctx, state.t, voiceGain);
       state.phase = 'flying';
       state.loadingFor = 0;
     } else if ((state.loadingFor += dt) > LOAD_PATIENCE) {
@@ -439,27 +441,12 @@ export function tourAdvance(dt: number): void {
     return;
   }
   if (voice?.playing && ctx) {
-    state.t = voice.position(ctx) + offsetOf(state.phrase);
-    const line = CLIPS[state.phrase];
-    const next = state.phrase + 1;
-    if (next < CLIPS.length && state.t >= line.start + line.length + 0.12) {
-      if (offsetOf(next) !== offsetOf(state.phrase)) {
-        state.phase = 'between';
-        voice.stop();
-        voice.load(ctx, CLIPS[next].recorded - 0.15);
-      }
-      state.phrase = next;
-    }
+    state.t = voice.position(ctx);
     // Hold the picture on a late join. If offline without the rest, finish with captions.
     state.loadingFor = voice.stalled ? state.loadingFor + dt : 0;
     if (state.loadingFor > LOAD_PATIENCE) endSound(0);
   } else {
     state.t += dt;
-    if (state.phase === 'between' && voice && state.t >= CLIPS[state.phrase].start - 0.15) {
-      // Don't backtrack over a cut or miss the next line after a slow frame.
-      state.t = Math.min(state.t, CLIPS[state.phrase].start);
-      state.phase = 'loading';
-    }
   }
   if (state.t >= tourLength()) end(0.4);
 }
@@ -493,7 +480,7 @@ function placeCamera(): void {
   const cam = G.camera;
   if (cam.view) cam.clearViewOffset();
   let [px, py, pz] = at.pos;
-  const ground = G.arena.groundHeight(px, pz);
+  const ground = insideHome(state.t) ? 0 : G.arena.groundHeight(px, pz);
   py = Math.max(py, ground + TOUR.lowest);
   let { yaw, pitch } = anglesOf(at.look[0] - px, at.look[1] - py, at.look[2] - pz);
   if (state.yawBefore !== null) yaw += Math.PI * 2 * Math.round((state.yawBefore - yaw) / (Math.PI * 2));
@@ -527,6 +514,20 @@ function placeCamera(): void {
   sortBlendedFrom(cam.position, cam.getWorldDirection(_dir));
 }
 
+/** A little light from the candle side reaches the lock under the loft. */
+function showStash(on: boolean): void {
+  G.arena.viewRoom(on ? 'home' : null);
+  if (on && !state.stashLight) {
+    state.stashLight = flashFree({ color: 0xffdaaf, intensity: 7, distance: 4, hold: Infinity,
+      pos: { x: HOME_CHEST.x + 0.62, y: 1.53, z: HOME_CHEST.z + 1.32 } });
+    if (state.stashLight) state.stashLight.light.intensity = state.stashLight.peak;
+  } else if (!on && state.stashLight) {
+    state.stashLight.light.intensity = 0;
+    release(state.stashLight);
+    state.stashLight = null;
+  }
+}
+
 /** A frame of the tour, after the game's own (`dt`: the browser's). */
 export function tourFrame(dt: number): void {
   if (state.phase === 'off') return;
@@ -538,7 +539,9 @@ export function tourFrame(dt: number): void {
   if (!state.manual) tourAdvance(dt);
   if ((state.phase as Phase) === 'off') return;
   G.player.show(false);
-  showTourRow(state.t >= porchAt - 0.5 && state.t < villagersAt);
+  showStash(insideHome(state.t));
+  if (state.t >= hallAt) reserveCameraRoom(null);
+  showTourRow(state.t >= hallAt && state.t < villagersAt);
   if (state.t >= villagersAt && state.t < GATES[0].start) {
     state.folk ??= gatherVillagers();
     state.folk?.pose(dt, state.t - greeting);

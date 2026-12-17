@@ -153,7 +153,9 @@ Its tests: `npm run music:test` (a couple of seconds, no ffmpeg; also in the PR 
 
 ## The village tour's voice
 
-The tour's narrator was recorded in one take (the owner's own, made with ElevenLabs: a second exception to everything procedural, with the tracks; the tour has no music of its own, the village's plays under it). `npm run music -- tour-voice <take.mp3>
+The owner supplied three ElevenLabs recordings. The shipped mono MP3 (56 kbps) contains the edited village
+take plus separate Thornwood and Crypt lines. All nine clips play at their recorded speed on the flight clock.
+For a new recording that reads all nine stops in order, `npm run music -- tour-voice <take.mp3>
 src/audio/tour/tour-voice.mp3 [--tempo 0.95]` cuts it into one clip a stop of `src/data/tourScript.ts` and packs them
 into one mono MP3 (64 kbps) with the clips' places in `tour-voice.json`, every clip a WAV in `out/tour/` to listen to.
 The same command writes the streaming Opus chunks alongside the fallback MP3. To rebuild just the chunks from
@@ -161,10 +163,10 @@ the checked recording, run `npm run music -- tour-chunks src/audio/tour/tour-voi
 sentence and shot timings. A null loop in the chunk manifest stops playback after the last word.
 Run `npm run music -- joins src/audio/tour/tour-voice.mp3 --canary` to check that a shifted chunk is caught.
 
-- The cutter estimates the six boundaries by matching character counts to pauses. Listen to the packed audio before
-  replacing the manifest. The pause before “and the Mage” fooled the estimate on the current take. The words run
-  from 18.99 to 19.98 seconds, and the next stop begins at 20.67. The sentence splits in the shipped JSON were
-  checked by ear. A new cut needs a fresh check of its `parts`, `src/data/tour.ts` and the independent spoken
+- The cutter estimates boundaries by matching character counts to pauses. The current edit uses the original
+  take at 0–5.53, 6.30–12.01, 12.52–16.26, 20.38–26.10, 26.63–28.78, 29.19–31.27 and 31.90–34.37 s.
+  The Thornwood take uses 0–2.30 s and the Crypt take 0.055–2.605 s. Align each to its manifest start.
+  The final silence brings the file to 37.37 s so the 12 stream joins stay clear of noisy cuts. A new cut needs a fresh check of its `parts`, `src/data/tour.ts` and the independent spoken
   cues in `tools/lab/page/villagetour.ts`. Run `npm run lab -- villagetour --cold` to check the sequence.
 - Each clip keeps 80 ms of the silence around the speech and has a 15 ms fade at both ends. The target is -21 dB
-  mean with peaks below -1.5 dB. The shipped recording uses tempo 1 and a 0.6 s gap between clips.
+  mean with peaks below -1.5 dB. Use tempo 1 and check all 12 joins after any change to the gaps.

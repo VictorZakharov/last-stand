@@ -6,11 +6,11 @@ import { join } from 'node:path';
 
 /** `lab villagetour`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
-  summary: 'the village tour (a first visit\'s guided flight, its voice cut into 7 clips in near silence, its camera '
+  summary: 'the village tour (a first visit\'s guided flight, its voice cut into 9 clips in near silence, its camera '
     + 'played a frame at a time with smooth motion inside each shot and both glides, each subject in frame and nothing near black, '
     + 'its caption inside the window and clear of Skip, Skip at any moment putting everything back, shown once, '
     + 'replayed from the pause menu, no program compiled; pictured a stop a tile and across the tour)',
-  help: 'the village tour as a player meets it: the voice file\'s 7 clips (order, pace against text, clean cuts, '
+  help: 'the village tour as a player meets it: the voice file\'s 9 clips (order, pace against text, clean cuts, '
     + 'silent gaps), the camera path (speed, acceleration and turn bounded, each landmark reached during its line) and the whole '
     + 'tour flown a frame at a time with the camera read each frame (turn, its change, jerk, speed, lens; including the title blowing away), every stop pictured with its subject in frame and not near black, the '
     + 'caption inside the window and clear of Skip at the screen given with --screen, Start after blocked autoplay with audible narration, Skip at the opening, 8 s and the close, the '
