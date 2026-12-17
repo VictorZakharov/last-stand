@@ -32,6 +32,9 @@ const DORMANT_LIGHT = 0.7;
 /** how far up the tunnel from its mouth the eye over it must stand to see the portal (m): beside it, its jambs hide
  *  him */
 const PORTAL_BEHIND = 2.5;
+/** how far before the tunnel's mouth an eye may stand and still see the tunnel from outside (m): over the chamber
+ *  further off, the rock round the mouth stands between them */
+const BESIDE_MOUTH = 4;
 /** the cavern's slices over the tunnel (`rock n`, its way round): left out while the eye is over the tunnel, the caps
  *  standing for their rock (shown, the tunnel was hidden inside them from over the chamber) */
 const OVER_TUNNEL: readonly string[] = ['rock 15', 'rock 0', 'rock 1'];
@@ -137,7 +140,7 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
   island.camera?.letPass(TUNNEL_HELD, () => !tunnelHeld);
   const ceilingEye = island.ceilingEye;
   const sides = [
-    ...island.slices.map((s) => ({ group: s.group, name: s.name, outside: (e: Vec3) => sliceOutside(s.cut, e) })),
+    ...island.slices.map((s) => ({ group: s.group, name: s.name, outside: (e: Vec3) => sliceOutside(s.cut, e, G.player?.pos) })),
     { group: island.ceiling, name: 'ceiling', outside: (e: Vec3) => e.y > ceilingEye },
     ...(tunnel ? [{ group: tunnel.roof, name: 'tunnel roof', outside: (e: Vec3) => e.y > tunnel.top }] : []),
   ];
@@ -192,14 +195,25 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       darkAround(dark, chamber);
       // (the portal is the tunnel's front: from above beside the mouth its jambs stood between the eye and him in it,
       // so it shows only to an eye behind it, up the tunnel, where he stands before it)
+      // (an eye over the tunnel behind its mouth, him out in the chamber, has the slices over the tunnel cut whole:
+      // the front's rock either side of its own leans over the floor before the mouth)
+      const overMouth = !tunnelHeld && !!tunnel && eye.y > tunnel.top && eye.z > TUNNEL.mouth;
+      for (const s of sides) {
+        const over = OVER_TUNNEL.includes(s.name);
+        s.group.visible = !s.outside(eye) && !(overMouth && over)
+          && (!dark || s.group === tunnel?.roof || (chamber && !over));
+      }
+      // (with him out in the chamber, an eye over the tunnel's roof with the front's rock over it cut away sees the
+      // tunnel from outside: its steps, its walls' backs, the portal's back, side and top over the chamber's floor.
+      // They're left out, the room's black in their place, as all round the tunnel while he's in it: from play, "also
+      // bug", and `lab trialzoom --cover` before the mouth)
+      const outsideIt = !tunnelHeld && !!tunnel && eye.y > tunnel.top && eye.z > TUNNEL.mouth - BESIDE_MOUTH
+        && sides.some((s) => OVER_TUNNEL.includes(s.name) && !s.group.visible);
+      if (tunnel) tunnel.group.visible = !outsideIt;
       if (portal && chamber) {
-        const behind = !dark || eye.z > TUNNEL.mouth + PORTAL_BEHIND;
+        const behind = (!dark || eye.z > TUNNEL.mouth + PORTAL_BEHIND) && !outsideIt;
         portal.stones.visible = behind;
         portal.glyphs.visible = behind;
-      }
-      for (const s of sides) {
-        s.group.visible = !s.outside(eye)
-          && (!dark || s.group === tunnel?.roof || (chamber && !OVER_TUNNEL.includes(s.name)));
       }
       const over = !!tunnel && dark && eye.y > tunnel.top;
       if (tunnel) tunnel.caps.visible = over;
@@ -212,6 +226,7 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
     },
     showAll() {
       for (const s of sides) s.group.visible = true;
+      if (tunnel) tunnel.group.visible = true;
       darkAround(false, true);
       if (tunnel) tunnel.caps.visible = true;
       if (veil) veil.visible = true;

@@ -10,16 +10,23 @@ export default {
     + 'chamber pictured as he comes in and a few notches in; then the chamber and the Deep from above zoomed out as '
     + 'far as they go, at stands round the island each turned four ways, read by rays: no frame may show over 0.5% '
     + 'outside the cavern (nothing, the rock\'s outside, anything past its reach; "when zoomed out too far, seeing '
-    + 'junk"), the three worst views pictured; `--canary` puts the chamber\'s zoom as it was, held from where it '
-    + 'starts and out to 1.3 ("cannot zoom in the camera in top down"), both of which must be caught',
+    + 'junk"), the three worst views pictured; and at those stands and before the tunnel\'s mouth, none may show '
+    + 'over 0.5% of the island\'s floor covered by anything stood before it ("you only fixed part"), `--cover` that '
+    + 'alone; `--canary` puts the chamber\'s zoom as it was, held from where it starts and out to 1.3 ("cannot zoom '
+    + 'in the camera in top down"), and its walls cut as they were, each of which must be caught',
   help: 'the wheel turned in from where the zoom starts, the Trials\' rooms among the places; their outside '
     + 'from above, zoomed out',
   options: {
-    canary: { kind: 'switch', help: 'the chamber\'s zoom as it was (held from its start, out to 1.3), to be caught' },
+    cover: { kind: 'switch', help: 'only what stands over the island\'s floor from above, zoomed out' },
+    canary: {
+      kind: 'switch',
+      help: 'the chamber\'s zoom as it was (held from its start, out to 1.3) and its walls cut as they were, '
+        + 'to be caught',
+    },
     ...COMMON_OPTIONS,
   },
   each(side, options) {
-    return side.command('trialZoom', { canary: Boolean(options.canary) });
+    return side.command('trialZoom', { canary: Boolean(options.canary), cover: Boolean(options.cover) });
   },
   finish(results, options, session) {
     return textWithMoments(results, session.outFor('trialzoom'), session.browser);

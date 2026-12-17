@@ -70,6 +70,18 @@ export interface Outside {
   held?: number;
 }
 
+/** the frames the room's cut takes to follow the eye: it's cut as the frame's rooms are, before the camera is placed
+ *  in that frame, so a frame after the eye is settled the cut is still the eye's before (read so, every view of
+ *  `lab trialzoom` was read with the cut of the view before it, and the front's rock stood over half the frame where
+ *  the game cut it away) */
+const CUT_FOLLOWS = 2;
+
+/** The camera settled where it's going and the room's cut caught up with it. */
+export async function settledView(lab: Lab): Promise<void> {
+  settleCamera(G.player.pos);
+  await lab.step(CUT_FOLLOWS);
+}
+
 /** A stand not read. */
 const unread = (stand: string, at: [number, number]): Outside =>
   ({ stand, at, facing: 0, share: 0, nothing: 0, behind: 0, past: 0, met: new Map() });
@@ -82,7 +94,7 @@ function seenThrough(mesh: Mesh): boolean {
 }
 
 /** The room's shown, solid meshes, and which of them are the cavern's rock walls. */
-function roomMeshes(group: Node): { meshes: Mesh[]; rock: Set<Mesh> } {
+export function roomMeshes(group: Node): { meshes: Mesh[]; rock: Set<Mesh> } {
   const meshes: Mesh[] = [];
   const rock = new Set<Mesh>();
   group.traverse((object) => {
@@ -194,7 +206,7 @@ function noteMet(read: Outside, hit: Hit): void {
 }
 
 /** The mesh a hit met: the mesh a chunk was cut from, or the mesh itself. */
-const meshOf = (hit: Hit): Mesh => (hit.object.userData.chunkOf as Mesh | undefined) ?? (hit.object as Mesh);
+export const meshOf = (hit: Hit): Mesh => (hit.object.userData.chunkOf as Mesh | undefined) ?? (hit.object as Mesh);
 
 /** Whether `point` lies further out than the cavern reaches at its bearing. */
 const beyond = (reach: number[], point: Vec3): boolean =>
@@ -225,7 +237,7 @@ function looksOut(hit: Hit): boolean {
 }
 
 /** The stands read in room `id`: its middle, before its stone where it has one, and round the island. */
-function standsIn(id: RoomId, stoneStand: readonly [number, number] | null): { name: string; at: [number, number] }[] {
+export function standsIn(id: RoomId, stoneStand: readonly [number, number] | null): { name: string; at: [number, number] }[] {
   const { wall } = builtRoom(id);
   const stands: { name: string; at: [number, number] }[] = [{ name: 'the middle', at: [0, 0] }];
   if (stoneStand) stands.push({ name: 'before the stone', at: [stoneStand[0], stoneStand[1]] });
@@ -251,8 +263,7 @@ export async function outsideFrom(
     await stand(lab, at, Math.PI);
     await outermost();
     // (the eye where the zoom has eased to, not on its way: 60 frames left it some metres short)
-    settleCamera(G.player.pos);
-    await lab.step(1);
+    await settledView(lab);
     // (a stand round the island at the tunnel's bearing is in it, held to the tunnel's zoom: `lab trialtunnel`'s;
     // told by its zoom held, it was read whole whenever the room's own was no further out than the tunnel's)
     if (id === 'trials' && inTunnel(at[0], at[1])) {
@@ -261,8 +272,7 @@ export async function outsideFrom(
     }
     for (const facing of FACINGS) {
       faceCamera(facing);
-      settleCamera(G.player.pos);
-      await lab.step(1);
+      await settledView(lab);
       const { meshes, rock } = roomMeshes(group);
       const read = readFrame(name, at, facing, meshes, rock, reach);
       if (read.share > OUTSIDE_MOST) read.fits = await fitsAt(lab, read, group, reach, most);
@@ -279,14 +289,12 @@ async function fitsAt(lab: Lab, read: Outside, group: Node, reach: number[], mos
   while (zoom > CAMERA.minZoom + FIT_STEP) {
     zoom -= FIT_STEP;
     setZoom(zoom);
-    settleCamera(G.player.pos);
-    await lab.step(1);
+    await settledView(lab);
     const { meshes, rock } = roomMeshes(group);
     if (readFrame(read.stand, read.at, read.facing, meshes, rock, reach).share <= OUTSIDE_MOST) break;
   }
   setZoom(most);
-  settleCamera(G.player.pos);
-  await lab.step(1);
+  await settledView(lab);
   return zoom;
 }
 
