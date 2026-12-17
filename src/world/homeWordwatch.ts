@@ -1,4 +1,6 @@
-import { LitMaterial, Node } from '../engine/api/index.ts';
+import { LitMaterial, Node, Outline } from '../engine/api/index.ts';
+import * as shapes from '../engine/api/shapes/index.ts';
+import { part, turned } from './decorKit';
 import { TABLES } from '../data/tavern';
 import { HOME_WORDWATCH } from '../data/houses/home';
 import { box, drum, keepApart, pedestal, stoolSeatOf, type Build, type Mats } from './rooms';
@@ -7,35 +9,82 @@ import { joinParts } from './stool';
 import { woodTint } from './woodTint';
 import { roundTop } from './tavernJoinery';
 
-// Low, open backs leave room for the seated hero's shoulders and the reaching arm.
-// The cushion itself stays separate for seatTopAt's vertical ray.
+// The ray that seats the hero reads this cushion alone. Crown the centre at
+// the original 48 cm and pull the cloth down around four recessed buttons.
+function cushion() {
+  const pad = shapes.box(2, 2, 2, 16, 4, 16);
+  const p = pad.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const dx = Math.abs(x) - .5, dz = Math.abs(z) - .5;
+    const tuft = Math.exp(-65 * (dx * dx + dz * dz));
+    const bulge = (1 - x * x) * (1 - z * z);
+    // Pinch the corners and roll both edges around the seam.
+    const roll = 1 - .06 * y * y;
+    p.setXYZ(i, .182 * x * roll * (1 - .07 * z ** 8),
+      .021 * y + (y > 0 ? .015 * bulge - .012 * tuft : 0),
+      .151 * z * roll * (1 - .07 * x ** 8));
+  }
+  pad.computeVertexNormals();
+  return pad;
+}
+
+// A low arched crest, finished on both faces so it reads from across the
+// board and from the aisle. The open space beneath clears the hero's coat.
+function crest(chair: Node, { timber, brass }: Mats, cloth: LitMaterial) {
+  const panel = (w: number, low: number, high: number, depth: number, mat: LitMaterial) => {
+    const line = new Outline();
+    line.moveTo(-w, low).lineTo(w, low).lineTo(w, high - .065);
+    line.quadraticCurveTo(0, high + .065, -w, high - .065);
+    part(chair, shapes.extrude(line, { depth, curveSegments: 8, bevelSegments: 1,
+      bevelEnabled: true, bevelSize: .003, bevelThickness: .003 }), mat, [0, 0, -.184 - depth / 2]);
+  };
+  panel(.159, .584, .842, .044, timber);
+  panel(.133, .602, .821, .048, brass);
+  panel(.125, .611, .812, .052, cloth);
+  // The four-point star from the board, cut all the way through the back.
+  const star = new Outline();
+  star.moveTo(0, .075);
+  for (let i = 1; i < 8; i++) {
+    const a = Math.PI * i / 4, r = i % 2 ? .027 : .075;
+    star.lineTo(r * Math.sin(a), r * Math.cos(a));
+  }
+  part(chair, shapes.extrude(star, { depth: .062, bevelEnabled: false }), brass, [0, .704, -.215]);
+  for (const s of [-1, 1]) {
+    box(chair, .021, .021, .061, .097 * s, .694, -.184, brass).rotation.z = Math.PI / 4;
+  }
+}
+
 function chairAt(g: Node, a: number, wood: Mats, cloth: LitMaterial) {
   const chair = new Node(), x = Math.cos(a) * 1.09, z = Math.sin(a) * 1.09;
   chair.position.set(x, 0, z);
   chair.rotation.y = -Math.PI / 2 - a;
   g.add(chair);
   const { oak, timber, brass } = wood;
+  const leg = turned([[.022, .02], [.03, .048], [.021, .075], [.022, .21], [.032, .25],
+    [.023, .282], [.033, .316], [.033, .386]], 8);
   for (const i of [-1, 1]) {
     for (const j of [-1, 1]) {
-      const leg = drum(chair, .032, .021, .413, i * .141, 0, j * .136, timber, 8);
-      leg.rotation.z = i * .07;
-      leg.rotation.x = -j * .07;
-      drum(chair, .027, .026, .025, i * .152, .019, j * .148, brass, 8);
+      const dx = .158 * i, dz = .15 * j;
+      part(chair, leg, timber, [dx, 0, dz]);
+      drum(chair, .024, .026, .026, dx, 0, dz, brass, 8);
+      drum(chair, .032, .033, .012, dx, .247, dz, brass, 8);
+      drum(chair, .009, .01, .004, .0855 * i, .461, .016 + .071 * j, brass, 8);
     }
-    box(chair, .022, .03, .284, i * .146, .131, 0, timber);
-    box(chair, .29, .028, .022, 0, .17, i * .145, timber);
-    box(chair, .039, .35, .042, i * .153, .425, -.16, oak);
-    drum(chair, .018, .03, .032, i * .153, .775, -.16, brass, 8);
+    box(chair, .024, .032, .30, i * .158, .115, 0, oak);
+    box(chair, .316, .032, .024, 0, .16, i * .15, oak);
+    box(chair, .033, .056, .30, i * .158, .316, 0, timber);
+    box(chair, .316, .056, .033, 0, .316, i * .15, timber);
+    const post = i * .162;
+    box(chair, .044, .39, .048, post, .37, -.184, oak);
+    for (const y of [.552, .747]) drum(chair, .033, .033, .014, post, y, -.184, brass, 8);
+    part(chair, turned([[.024, 0], [.017, .016], [.03, .039], [.021, .061], [0, .073]], 8),
+      timber, [post, .76, -.184]);
   }
-  box(chair, .372, .051, .354, 0, .38, 0, timber);
-  box(chair, .365, .009, .345, 0, .429, 0, brass);
-  const top = box(chair, .35, .043, .297, 0, .437, .013, cloth);
-  box(chair, .29, .036, .032, 0, .555, -.16, timber);
-  box(chair, .08, .15, .028, 0, .573, -.16, oak);
-  box(chair, .31, .065, .047, 0, .699, -.16, timber);
-  box(chair, .31, .012, .049, 0, .763, -.16, oak);
-  box(chair, .085, .085, .052, 0, .689, -.16, brass).rotation.z = Math.PI / 4;
-  box(chair, .06, .06, .056, 0, .689, -.16, cloth).rotation.z = Math.PI / 4;
+  part(chair, shapes.roundedBox(.406, .055, .4, 1, .012), timber, [0, .394, -.008]);
+  part(chair, shapes.roundedBox(.394, .009, .387, 1, .004), brass, [0, .421, -.008]);
+  const top = part(chair, cushion(), cloth, [0, .444, .016]);
+  crest(chair, wood, cloth);
   joinParts(chair, [top]);
   keepApart(chair);
   return stoolSeatOf({ group: chair, top }, x, z);
@@ -59,7 +108,7 @@ function homeWordwatch({ M, obstacles }: Build, g: Node): void {
   const table = new Node(), idle = new Node();
   g.add(table, idle);
   const wood = { ...M, oak: woodTint(M.oak, 0xe9c390), timber: woodTint(M.timber, 0x784533) };
-  const cloth = new LitMaterial({ color: 0x436491, roughness: .86 });
+  const cloth = new LitMaterial({ color: 0x244d82, roughness: .92 });
   pedestal(table, wood, 0, 0, 2 * r, obstacles, top - .012);
   // A turned base with a blue apron and paired brass fillets.
   drum(table, .115, .26, .19, 0, .055, 0, wood.timber, 12);

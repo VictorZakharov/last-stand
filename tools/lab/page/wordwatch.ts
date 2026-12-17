@@ -1,5 +1,6 @@
 // Compare the actual per-recipient payloads. Play practice through the tavern's buttons on the lab clock.
 import { emotePlaying } from '../../../src/game/emotes';
+import { loadCardSounds, watchSounds } from '../../../src/core/sounds/wordwatch';
 import { CHEERS, CLAPS, GREETINGS, HUMS, NODS, SHAKES, emoteSounds } from '../../../src/core/sounds/emotes';
 import { frameRect, stageCamera } from '../../../src/core/renderer';
 import { minimapDrawn } from '../../../src/ui/minimapColumn';
@@ -23,7 +24,7 @@ import { goInto, standAt } from './decorStand';
 import { pauseAtTable } from './tablePause';
 import { HOME_WORDWATCH } from '../../../src/data/houses/home';
 import { villageObject } from '../../../src/game/village';
-import { seatSpot } from '../../../src/world/seats';
+import { SEAT, seatSpot } from '../../../src/world/seats';
 import { fillStools, homeSetKept, selectWatch, tableSeat, watchRoom, watchTable } from '../../../src/world/wordwatchSeats';
 
 async function layouts(lab: Lab, problems: string[], moments: Pictured[], canary: boolean): Promise<void> {
@@ -218,9 +219,16 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
   };
   const reports = traceConsent();
   const sounds = { ...emoteSounds };
+  const original = { ...watchSounds }, cues: string[] = [];
   const cheers: number[] = [], strikes: number[] = [], waves: number[] = [];
   const hums: number[] = [], nods: number[] = [], shakes: number[] = [];
   try {
+    watchSounds.hover = () => { cues.push('hover'); return original.hover(); };
+    watchSounds.pick = () => { cues.push('pick'); return original.pick(); };
+    watchSounds.reveal = (correct, crow) => {
+      cues.push(crow ? 'crow' : correct ? 'right' : 'wrong');
+      return original.reveal(correct, crow);
+    };
     emoteSounds.clap = (near, strike) => { strikes.push(strike ?? -1); return sounds.clap(near, strike); };
     emoteSounds.cheer = (near, take) => { cheers.push(take ?? -1); return sounds.cheer(near, take); };
     emoteSounds.nod = (near, take) => { nods.push(take ?? -1); return sounds.nod(near, take); };
@@ -240,8 +248,12 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
       room: { at: new Vec3(-3.2, .67, -1.6), from: new Vec3(1, .82, .58), distance: 1.94, fov: 48 },
       overhead: { at: new Vec3(-3.2, .76, -1.6), from: new Vec3(0, 1, .01), distance: 1.35, fov: 46 },
     }));
+    if (home && !options.film) moments.push(chairShot(lab, false));
     sitDown();
     await take(55, 'deal');
+    if (home && !options.film) moments.push(chairShot(lab, true));
+    if (!await loadCardSounds()) problems.push('Wordwatch card recordings did not decode');
+    if (cues.some(c => c !== 'hover')) problems.push('Card cue before a pick');
     checkTable(true, problems);
     const clue = part('turn').textContent!.split('·')[1]?.split('×')[0].trim().toLowerCase();
     const words = FAMILIES.find(f => f[0].toLowerCase() === clue);
@@ -271,9 +283,12 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
         if (drift <= .0001) problems.push('Missed the sliding card canary');
         drift = 0;
       }
+      cues.length = 0;
       await lab.mouseTo(middleOf(card));
       await take(8);
+      if (cues.some(c => c !== 'hover')) problems.push('Hover disclosed a result');
       await lab.clickOn(card);
+      if (cues.filter(c => c !== 'hover').join() !== 'pick') problems.push('Missing pick or premature result');
       await take(11, 'reach' + index);
       if (!(part('react') as HTMLButtonElement).disabled) problems.push('Reactions available during a tap');
       const hands = G.player.model.hands!;
@@ -286,6 +301,10 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
       const miss = Math.min(...misses);
       if (miss > .028) problems.push('Reader missed slot ' + slot + ' by ' + Math.round(miss * 1000) + ' mm');
       await take(18, 'shown' + index);
+      const outcome = card.ariaLabel?.endsWith(', Crow, revealed') ? 'crow'
+        : card.ariaLabel?.endsWith(', Sun, revealed') ? 'right' : 'wrong';
+      if (cues.filter(c => c !== 'hover').join() !== 'pick,' + outcome) problems.push('Wrong card cues: ' + cues);
+      reaches.push('Slot ' + slot + ' · ' + cues.join(' → '));
       checkSlot = undefined;
       if (drift > .0001) problems.push('Card left slot ' + slot + ' by ' + Math.round(drift * 1000) + ' mm');
       reaches.push('Slot ' + slot + ' · drift ' + Math.round(drift * 1000) + ' mm · fingertip ' + Math.round(miss * 1000) + ' mm');
@@ -395,6 +414,7 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
     if (!options.film) await layouts(lab, problems, moments, !!options.canary);
   } finally {
     Object.assign(emoteSounds, sounds);
+    Object.assign(watchSounds, original);
     setTraceConsent(reports);
     lab.drawing = drawing;
     await lab.reduceMotion(true);
@@ -427,6 +447,19 @@ async function checkInvites(lab: Lab, moments: Pictured[]) {
   }
 }
 
+function chairShot(lab: Lab, seated: boolean): Pictured {
+  const root = tableSeat(0)!.outline[0].root;
+  const at = root.getWorldPosition(new Vec3());
+  at.y += seated ? .67 : .45;
+  const aim = (x: number, y: number, z: number) => ({
+    at, from: new Vec3(x, y, z).applyQuaternion(root.getWorldQuaternion(new Quat())),
+    distance: seated ? 1.98 : 1.52, fov: 40,
+  });
+  return roomShot(lab, seated ? 'Seated' : 'Home chair', [], {
+    side: aim(1, .5, .46), back: aim(.55, .34, -1),
+  }, seated);
+}
+
 async function findSet(lab: Lab) {
   await goInto(lab, 'home');
   const item = villageObject('homeWordwatch')!;
@@ -439,6 +472,7 @@ async function findSet(lab: Lab) {
     const seat = tableSeat(chair), spot = seat && seatSpot(seat, x, z, G.player.radius);
     if (!spot || !seat.outline[0].root.visible || Math.abs(Math.hypot(spot.x - x, spot.z - z) - 1.06) > .01)
       throw Error('Missing or misplaced home seat ' + chair);
+    if (Math.abs(spot.hip - SEAT.hipOver - .48) > .003) throw Error('Changed seat height ' + chair);
     return [spot.x, spot.z].join();
   });
   if (new Set(spots).size !== 8) throw Error('Overlapping seats');

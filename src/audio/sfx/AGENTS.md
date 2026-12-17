@@ -1,6 +1,6 @@
 # `src/audio/sfx`
 
-Recorded effects for skills, the Dove pavilion and the heroes' emotes, the owner's own audio (Kenneth's, made for the game with ElevenLabs' sound
+Recorded effects for skills, the Dove pavilion, the heroes' emotes and Wordwatch, the owner's own audio (Kenneth's, made for the game with ElevenLabs' sound
 effects): the only sound effects that aren't made by `core/audio.ts`'s voices. Each is fetched and decoded the first
 time a hero has its skill, a placed Dove pavilion first sounds or a hero reacts (`core/clips.ts`), never at the install (`scripts/pwa.ts` keeps every `.mp3` out of the
 offline precache, `MUSIC`, and caches each as it's fetched), and its skill's procedural sound plays till it's in.
@@ -62,3 +62,14 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   | `sfx-emote-shake-2.mp3` | gXNqa7s40dZJ13oadt1f | 0.055 to 0.745 | 0.1 |
   | `sfx-emote-shake-3.mp3` | HNx7VY1Wk5InqqfSY0O4 | 0.09 to 1.36 | 0.11 |
   | `sfx-emote-shake-4.mp3` | sQIGIKGlXoJzkuEPKNmw | 0.055 to 1.34 | 0.12 |
+
+- Wordwatch (`core/sounds/wordwatch.ts`), ElevenLabs Sound Effects v3. Load all five on a deal.
+  A correct guess plays the single cut note twice at a rising fifth. A miss plays the descending pair.
+
+  | Clip | Generation | Cut (s) | Fade (s) |
+  | --- | --- | --- | --- |
+  | `sfx-wordwatch-flip.mp3` | 3UF73y2z5OgQMDTKZZgc | 0.047 to 0.418 | 0.08 |
+  | `sfx-wordwatch-hover.mp3` | Ba3xPE90aOiIWldfwqGB | 0.072 to 0.224 | 0.045 |
+  | `sfx-wordwatch-note.mp3` | 7E5GakydCBuZH09rAE5U | 0.058 to 0.224 | 0.05 |
+  | `sfx-wordwatch-pick.mp3` | j620SjPX6SqJS2QrRMkH | 0.072 to 0.19 | 0.03 |
+  | `sfx-wordwatch-wrong.mp3` | 7o3WGv54ZlHnmu1S6flY | 0 to 0.748 | 0.12 |

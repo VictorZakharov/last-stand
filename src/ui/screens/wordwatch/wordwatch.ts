@@ -432,10 +432,17 @@ function init(): void {
           label('hint', 'Finish your drink, then pick');
           return;
         }
-        if (!panel && !dealing() && !looking()) move({ kind: 'pick', index });
+        if (!b.disabled && !panel && !dealing() && !looking()) {
+          watchSounds.pick();
+          move({ kind: 'pick', index });
+        }
       });
-      b.addEventListener('mouseenter', () => { if (!b.disabled) hoverCard(index); });
-      b.addEventListener('mouseleave', () => hoverCard(-1));
+      b.addEventListener('pointerenter', e => {
+        if (!b.disabled && !panel && e.pointerType !== 'touch') hoverCard(index);
+      });
+      b.addEventListener('pointerleave', () => hoverCard(-1));
+      b.addEventListener('focus', () => { if (b.matches(':focus-visible')) hoverCard(index); });
+      b.addEventListener('blur', () => hoverCard(-1));
       line.append(b);
     }
     el('grid').append(line);
