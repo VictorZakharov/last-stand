@@ -357,7 +357,7 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
         const head = G.player.model.joints!.head;
         let opened = false, rounded = false;
         await lab.step(205, undefined, () => {
-          const lips = head.getObjectByName('Wave mouth');
+          const lips = head.getObjectByName('Emote mouth');
           if (!lips?.visible || lips.scale.y < .35) return;
           const wide = lips.scale.x > .94;
           if (wide ? opened : rounded || !opened || lips.scale.x > .78) return;
@@ -370,7 +370,7 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
           moments.push(roomShot(lab, 'hello-' + (waves.at(-1)! + 2) + (wide ? '-he' : '-lo'), [],
             { face: { at, from, distance: .43, fov: 36 } }, true));
         });
-        if (!opened || !rounded || head.getObjectByName('Wave mouth')?.visible)
+        if (!opened || !rounded || head.getObjectByName('Emote mouth')?.visible)
           problems.push('Wave lips failed to open, round and close for take ' + waves.at(-1));
       }
       if (waves.join() !== '0,1,0,1') problems.push('Wrong greeting rotation: ' + waves);
@@ -445,12 +445,16 @@ async function findSet(lab: Lab) {
   stageCamera({ pos: new Vec3(x + 1.1, 2.85, z + 2.2), look: new Vec3(x, .55, z), fov: 46 }, true);
 }
 
-export async function homeWatch(lab: Lab, options: { film: boolean; canary: boolean }): Promise<Report> {
+export async function homeWatch(lab: Lab, options: { film: boolean; canary: boolean; reactions?: boolean }): Promise<Report> {
   await lab.abandonRun();
   const moments: Pictured[] = [];
-  if (!options.film) await checkInvites(lab, moments);
+  if (!options.film && !options.reactions) await checkInvites(lab, moments);
   await findSet(lab);
   await lab.step(12);
+  if (options.reactions) {
+    stageCamera(null, true);
+    return (await import('./reactionFilm')).reactionFilm(lab);
+  }
   if (!options.film) moments.push(await lab.screenNow('Home table'));
   stageCamera(null, true);
   const flags = { ...options, service: false };

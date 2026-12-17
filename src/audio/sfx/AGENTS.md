@@ -39,7 +39,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   play in order. The sender supplies the take so a late joiner hears the same one.
   Alternate two handclaps on palm contact. Think cycles through four hums as the hand reaches the chin.
   Nod alternates takes 2 and 4. Shake cycles all four takes. Check with `lab sound answers`.
-  Wave alternates Hello takes 2 and 3. Keep the vowel times in `waveSpeech.ts` aligned to the cuts below.
+  Wave alternates Hello takes 2 and 3. Keep the greeting and cheer vowel times in `emoteSpeech.ts` aligned to the cuts below.
   Check with `lab sound greetings` and `lab wordwatchhome`.
   The sleeve uses WebAudio. Check the mix with `lab sound reactions`.
 

@@ -89,9 +89,11 @@ export function speakingMouth(head: Head, name: string, surface: (rows: Vec3[][]
     return p.clone().add(V(0, height * t * HEAD_MM, depth * HEAD_MM));
   });
   const lipSkin = new LitMaterial({ color: 0xac6555, side: DoubleSide });
+  const pressedSkin = new LitMaterial({ color: 0x844b42, roughness: 1, side: DoubleSide });
   const lip = new Mesh(surface([roll(lower, -7, -13), roll(lower, -3.2, -0.5), roll(lower, -1.4, 0.9), lower]), lipSkin);
   const topLip = new Mesh(surface([upper, roll(upper, 1.1, 0.7), roll(upper, 3, -1), roll(upper, 5, -9)]), lipSkin);
   const teeth = new Mesh(surface([teethBottom, teethTop]), new LitMaterial({ color: 0xc4a894, side: DoubleSide }));
+  teeth.name = 'upper teeth';
   mouth.add(inside, lip, topLip, teeth);
   mouth.visible = false;
   // Bend each layer together. Narrowing the lips also brings the corners forward along the
@@ -99,16 +101,32 @@ export function speakingMouth(head: Head, name: string, surface: (rows: Vec3[][]
   const layers = [inside, lip, topLip, teeth].map(mesh => {
     mesh.userData.drawsAlone = true; // Keep the moving lips out of heroAsOne's rigid mesh.
     const pos = mesh.geometry.attributes.position as Attribute;
-    return { pos, base: Float32Array.from(pos.array as ArrayLike<number>) };
+    return { mesh, pos, base: Float32Array.from(pos.array as ArrayLike<number>) };
   });
-  return ({ open, round, smile }: SpeechPose) => {
-    mouth.visible = open > 0.04;
+  return ({ open, round, smile }: SpeechPose, closed = false) => {
+    mouth.visible = closed || open > 0.04;
+    teeth.visible = !closed;
+    const skin = closed ? pressedSkin : lipSkin;
+    if (lip.material !== skin) lip.material = topLip.material = skin;
     const width = 1 - 0.43 * round + 0.11 * smile - 0.05 * open;
-    mouth.scale.set(width, Math.max(0.04, open), 1);
+    mouth.scale.set(width, closed ? 1 : Math.max(0.04, open), 1);
     if (mouth.visible) {
-      for (const { pos, base } of layers) {
+      for (const { mesh, pos, base } of layers) {
+        if (!mesh.visible) continue;
         for (let i = 0; i < pos.count; i++) {
           const j = 3 * i, side = (base[j] / (20 * HEAD_MM)) ** 2;
+          if (closed) {
+            // Both lip rolls share one contact curve. Keep their thickness as the corners
+            // lift or dip and bring the centre forward on a pursed, thoughtful hum.
+            const bottom = mesh === lip || (mesh === inside && i < lower.length);
+            const edge = (bottom ? lower : upper)[i % upper.length];
+            // Keep a fine dark crease between the rolls, narrowing to nothing at the corners.
+            const crease = (bottom ? -.46 : .46) * (1 - side);
+            const seam = crease + (5.6 * smile - 1.2) * side - 1.9 * round * (1 - side);
+            const depth = 3.7 * round + 3.4 * (1 - width * width) * side;
+            pos.setXYZ(i, base[j], seam * HEAD_MM + base[j + 1] - edge.y, base[j + 2] + depth * HEAD_MM);
+            continue;
+          }
           const rise = 4.6 * smile * side / Math.max(0.58, open) + round * (1 - side) * 2;
           const advance = 1.4 * round + 3.4 * (1 - width * width) * side;
           pos.setXYZ(i, base[j], base[j + 1] + rise * HEAD_MM, base[j + 2] + advance * HEAD_MM);

@@ -15,7 +15,7 @@ import { EMOTE, emoteOf, type EmoteId } from '../data/emotes';
 import { heroEmote } from '../entities/heroEmote';
 import { heroReading } from '../entities/heroReading';
 import { CLAP_CONTACT, danceSteps, EMOTE_POSE, emotePose } from '../entities/models/emotePose';
-import { waveSpeech } from '../entities/models/waveSpeech';
+import { emoteSpeech } from '../entities/models/emoteSpeech';
 import { CHEERS, CLAPS, GREETINGS, HUMS, NODS, SHAKES, emoteSounds } from '../core/sounds/emotes';
 import { audioContext, type ClipPlaying } from '../core/audio';
 import { input, isDown, wasPressed } from '../core/input';
@@ -229,7 +229,7 @@ function sound(p: Player, e: Playing, before: number): void {
   const buffer = cue.clips[e.take].buffer;
   if (t < cue.at || t > cue.at + .5 || !buffer) return;
   e.vocal = emoteSounds[id](near, e.take) ?? null;
-  if (id === 'wave' && p.model.joints) e.speak = waveSpeech(p.model.joints.head, buffer, e.take);
+  if (p.model.joints) e.speak = emoteSpeech(p.model.joints.head, buffer, id, e.take);
   if (p.local) cue.next = (e.take + 1) % cue.clips.length;
 }
 
@@ -243,10 +243,10 @@ heroEmote.over = (p, dt, under) => {
   const j = p.model.joints;
   if (under || !j || !playing.has(p)) return under;
   sound(p, e, before);
-  if (e.speak) {
+  if (e.speak && voiced(e.id)) {
     const clock = audioContext();
     // Follow actual playback even when decoding took a few frames. Muted gestures keep their own time.
-    e.speak(e.vocal && clock ? clock.currentTime - e.vocal.at : e.t - vocals.wave.at);
+    e.speak(e.vocal && clock ? clock.currentTime - e.vocal.at : e.t - vocals[e.id].at);
   }
   // Keep the seat's hips and feet even for Dance. Remote sit weights arrive separately from gestures.
   const { id, t, w } = e, hands = p.model.hands;
