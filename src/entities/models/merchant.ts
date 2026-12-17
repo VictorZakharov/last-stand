@@ -24,8 +24,7 @@ import { odoBrocade } from './odoBrocade';
 import type { LegIK } from './ik';
 import { stripRig } from './shapes';
 import { buildNeck, handSkin, headSteps, toGroup, HERO_HEADS, type Head } from './head';
-import { rowsSurface, speakingMouth } from './speakingMouth';
-export { rowsSurface } from './speakingMouth';
+import { speakingMouth } from './speakingMouth';
 import type { SpeechPose } from '../../audio/hollis/poses';
 import { built } from './steps';
 import { buildHand, bare, loosen, poseHand, roundSeat, wrapRound, type Digit, type Hand, type Round } from './hands';
@@ -182,6 +181,32 @@ export const odoTrades = (on: boolean): void => { tradeOpen = on; };
 export const odoTrading = (): boolean => tradeOpen;
 
 const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
+
+/** A surface of rows of points (each row the same count, its first and last points the same for a closed one), its
+ *  faces wound out when each row runs the way the right hand's fingers curl round the rows' direction (bottom to top). */
+export function rowsSurface(rows: Vec3[][], rep = 1): Geometry {
+  const n = rows[0].length, pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  const down = new Array<number>(n).fill(0);
+  rows.forEach((row, j) => {
+    let across = 0;
+    row.forEach((p, i) => {
+      if (i > 0) across += p.distanceTo(row[i - 1]);
+      if (j > 0) down[i] += p.distanceTo(rows[j - 1][i]);
+      pos.push(p.x, p.y, p.z);
+      uv.push(across * rep, down[i] * rep);
+    });
+  });
+  for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < n; i++) {
+    const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
+    idx.push(a, b, c, b, d, c);
+  }
+  const g = new Geometry();
+  g.setAttribute('position', floats(pos, 3));
+  g.setAttribute('uv', floats(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
 
 /** a superellipse's point at angle `a` (0 ahead, +x at a quarter turn), `w` across and `d` deep, its sides squared by `p` */
 export function oval(a: number, w: number, d: number, p = 2.4): [number, number] {

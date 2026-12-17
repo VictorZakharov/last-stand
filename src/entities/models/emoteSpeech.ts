@@ -1,9 +1,11 @@
 import { rest, timedPose, type SpeechPose } from '../../audio/hollis/poses';
 import { articulate } from '../../audio/speech';
-import type { Node } from '../../engine/api/index.ts';
-import { FACES, mouthY } from './face';
-import { heroFace, type Head } from './head';
-import { rowsSurface, speakingMouth } from './speakingMouth';
+import type { Model } from '../../types';
+import { speakingHeroes } from '../heroEmote';
+import { wholeGeometryOf } from './farDetail';
+import { FACES, faceY, mouthY } from './face';
+import { heroFace } from './head';
+import { beginFaceSpeech } from './keeperSpeech';
 
 // Hundredths of a second on the trimmed clips, in GREETINGS and CHEERS order.
 const vowels = {
@@ -29,36 +31,40 @@ function expression(id: Gesture, take: number) {
 }
 
 const tracks = new WeakMap<AudioBuffer, ReturnType<typeof articulate>>();
-const mouths = new WeakMap<Head, ReturnType<typeof speakingMouth>>();
 
-export function emoteSpeech(joint: Node, buffer: AudioBuffer, id: Gesture, take: number) {
-  const closed = id !== 'cheer' && id !== 'wave';
+export function emoteSpeech(model: Model, buffer: AudioBuffer, id: Gesture, take: number) {
   let track = tracks.get(buffer);
   if (!track) {
     track = articulate(buffer, expression(id, take));
     tracks.set(buffer, track);
   }
-  let last: ReturnType<typeof speakingMouth> | undefined;
+  let speech: ReturnType<typeof beginFaceSpeech> | undefined;
+  function stop() {
+    if (!speech) return;
+    speech.stop();
+    speech = undefined;
+    speakingHeroes.delete(model);
+  }
   return (seconds: number) => {
-    const face = heroFace(joint);
+    if (seconds < 0 || seconds >= buffer.duration) {
+      stop();
+      return;
+    }
     const pose = track(seconds);
-    const active = closed ? pose.round > .005 : pose.open > .04;
-    if (last && (!face || mouths.get(face.head) !== last || !active)) {
-      last(rest);
-      last = undefined;
+    if (!speech) {
+      if (!pose.open && !pose.round && !pose.smile) return;
+      const face = model.joints && heroFace(model.joints.head);
+      if (!face) return;
+      // Match faceData's painted seam, including preset-specific face length,
+      // mouth width and the shape of the upper lip.
+      const shape = FACES[face.who];
+      speech = beginFaceSpeech(face.head, (x, y, z) => {
+        const h = faceY(y, shape, x, z);
+        return 114 - (114 - h) / shape.long - mouthY(Math.abs(x) / (shape.mouthW ?? 1));
+      }, wholeGeometryOf);
+      speech.interior.name = 'Emote mouth interior';
+      speakingHeroes.set(model, stop);
     }
-    if (!face || !active) return;
-    if (!last) {
-      const { head, who } = face;
-      last = mouths.get(head);
-      if (!last) {
-        // Undo the lower-face stretch applied by faceY / faceData before sampling the lip paint.
-        const shape = FACES[who];
-        const height = 114 - (114 - mouthY(0)) * shape.long + (shape.mouthUp ?? 0);
-        last = speakingMouth(head, 'Emote', rowsSurface, height);
-        mouths.set(head, last);
-      }
-    }
-    last(pose, closed);
+    speech.pose(pose.open * 14, pose.round, 0, 0, pose.smile);
   };
 }

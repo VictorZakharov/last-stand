@@ -10,7 +10,7 @@ export default {
   summary: 'find the home table, invite seven guests and play Wordwatch at home',
   options: {
     film: { kind: 'switch', help: 'record a practice game as an MP4' },
-    reactions: { kind: 'switch', help: 'film the four voiced reactions at the home table with stereo sound' },
+    reactions: { kind: 'switch', help: 'film the five voiced reactions at the home table with stereo sound' },
     canary: { kind: 'switch', help: 'send a hidden seal to a reader, which the check must catch' },
     ...COMMON_OPTIONS,
   },

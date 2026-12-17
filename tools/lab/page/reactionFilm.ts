@@ -1,13 +1,14 @@
 // Film the seated hero on the lab clock. Replay the actual sound calls through the
 // game's mixer at the frames they fired, independent of GPU readback speed.
 import { playInto } from '../../../src/core/audio';
-import { CHEERS, HUMS, NODS, SHAKES, emoteSounds } from '../../../src/core/sounds/emotes';
+import { CHEERS, GREETINGS, HUMS, NODS, SHAKES, emoteSounds } from '../../../src/core/sounds/emotes';
 import { emoteOf } from '../../../src/data/emotes';
 import { emoteSpeech } from '../../../src/entities/models/emoteSpeech';
 import { toGroup } from '../../../src/entities/models/head';
 import { playEmote } from '../../../src/game/emotes';
 import { putAway, setTraceConsent, traceConsent } from '../../../src/perf/consent';
 import { G } from '../../../src/state';
+import { emoteLips } from './emoteLips';
 import { filmFrame } from './decorShots';
 import type { Lab, Report } from './lab';
 import { Quat, Vec3 } from './sceneApi.ts';
@@ -16,7 +17,7 @@ import { wavBytes } from './soundMeasure';
 import { part, sitDown } from './uiStates/wordwatch';
 
 const FPS = 30, RATE = 48000;
-const gestures = { cheer: CHEERS, think: HUMS, nod: NODS, shake: SHAKES };
+const gestures = { cheer: CHEERS, think: HUMS, nod: NODS, shake: SHAKES, wave: GREETINGS };
 type Cue = { at: number; play: () => void };
 type Film = { id: string; frames: string[]; wav: string };
 
@@ -51,6 +52,7 @@ export async function reactionFilm(lab: Lab): Promise<Report & { films: Film[]; 
     await lab.step(54);
     if (!part('look').classList.contains('active')) throw Error('Room view did not open');
     const { head, root } = G.player.model.joints!;
+    const measure = emoteLips(head);
     const at = head.localToWorld(toGroup(0, 70, 65));
     const from = new Vec3(.06, -.07, 1).applyQuaternion(root.getWorldQuaternion(new Quat()));
     lab.drawing = false;
@@ -64,37 +66,34 @@ export async function reactionFilm(lab: Lab): Promise<Report & { films: Film[]; 
       emoteSounds.cloth = (...args) => { cues.push({ at: tick / 60, play: () => sounds.cloth(...args) }); };
       emoteSounds[id] = (...args) => { cues.push({ at: tick / 60, play: () => sounds[id](...args) }); };
       if (!playEmote(id)) throw Error('Could not play ' + id);
-      let moving = 0, minWidth = Infinity, maxWidth = 0;
+      let moving = 0, largestGap = 0;
+      const opens = id === 'wave' || id === 'cheer';
       const length = Math.ceil((emoteOf(id)!.lasts! + .53) * FPS);
       for (let frame = 0; frame < length; frame++) {
         frames.push(filmFrame(lab, aim, true));
         await lab.step(60 / FPS, () => { tick++; return {}; });
-        const mouth = head.getObjectByName('Emote mouth');
-        if (mouth?.visible) {
-          moving++;
-          minWidth = Math.min(minWidth, mouth.scale.x);
-          maxWidth = Math.max(maxWidth, mouth.scale.x);
-          if (mouth.getObjectByName('upper teeth')?.visible !== (id === 'cheer')) throw Error('Wrong lip seal for ' + id);
-        }
+        const { travel, gap } = measure();
+        if (travel > .3) moving++;
+        largestGap = Math.max(largestGap, gap);
         if (frame % FPS === 0) await window.__labClock.realFrame();
       }
-      if (moving < 5 || maxWidth - minWidth < .01 || head.getObjectByName('Emote mouth')?.visible)
+      if (moving < 5 || (opens ? largestGap < 2 : largestGap > .01) || !measure().restored)
         problems.push(id + ' failed to animate and settle (' + moving + ' frames)');
       if (cues.length !== 2) problems.push(id + ' expected one voice and one sleeve');
       films.push({ id, frames, wav: await mix(cues, frames.length) });
       // Also sample every alternate recording on this rig, including a mid-syllable cancellation.
       for (const [take, clip] of clips.entries()) {
-        const say = emoteSpeech(head, clip.buffer!, id, take);
-        const lips = head.getObjectByName('Emote mouth')!;
+        const say = emoteSpeech(G.player.model, clip.buffer!, id, take);
         let counted = 0;
         for (let t = 0; t < clip.buffer!.duration; t += .02) {
           say(t);
-          if (lips.visible) counted++;
+          if (measure().travel > .3) counted++;
         }
-        if (counted < 5 || lips.visible) problems.push(id + ' take ' + take + ' did not move and settle');
+        say(clip.buffer!.duration);
+        if (counted < 5 || !measure().restored) problems.push(id + ' take ' + take + ' did not move and settle');
         say(.14);
         say(-1);
-        if (lips.visible) problems.push(id + ' stayed posed after cancellation');
+        if (!measure().restored) problems.push(id + ' stayed posed after cancellation');
       }
     }
   } finally {

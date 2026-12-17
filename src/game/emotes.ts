@@ -229,7 +229,7 @@ function sound(p: Player, e: Playing, before: number): void {
   const buffer = cue.clips[e.take].buffer;
   if (t < cue.at || t > cue.at + .5 || !buffer) return;
   e.vocal = emoteSounds[id](near, e.take) ?? null;
-  if (p.model.joints) e.speak = emoteSpeech(p.model.joints.head, buffer, id, e.take);
+  if (p.model.joints) e.speak = emoteSpeech(p.model, buffer, id, e.take);
   if (p.local) cue.next = (e.take + 1) % cue.clips.length;
 }
 

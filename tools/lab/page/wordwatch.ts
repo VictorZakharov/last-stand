@@ -7,6 +7,8 @@ import { closeCoopRoom, openCoopRoom } from './uiCoopRoom';
 import { guests } from '../../../src/game/home';
 import { closeHomestead } from '../../../src/ui/screens/homestead/homestead';
 import { type Mesh, Quat, Vec3 } from './sceneApi.ts';
+import { emoteLips } from './emoteLips';
+import { toGroup } from '../../../src/entities/models/head';
 import { shot as roomShot } from './decorShots';
 import { G } from '../../../src/state';
 import { putAway, setTraceConsent, traceConsent } from '../../../src/perf/consent';
@@ -355,22 +357,22 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
           continue;
         }
         const head = G.player.model.joints!.head;
+        const measure = emoteLips(head);
         let opened = false, rounded = false;
         await lab.step(205, undefined, () => {
-          const lips = head.getObjectByName('Emote mouth');
-          if (!lips?.visible || lips.scale.y < .35) return;
-          const wide = lips.scale.x > .94;
-          if (wide ? opened : rounded || !opened || lips.scale.x > .78) return;
+          const { gap, inward } = measure();
+          if (gap < 3) return;
+          const wide = inward < .6;
+          if (wide ? opened : rounded || !opened || inward < 1.3) return;
           if (wide) opened = true;
           else rounded = true;
           if (waves.length > 3) return;
-          const at = lips.getWorldPosition(new Vec3());
-          at.y += .04;
+          const at = head.localToWorld(toGroup(0, 85, 95));
           const from = new Vec3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(new Quat()));
           moments.push(roomShot(lab, 'hello-' + (waves.at(-1)! + 2) + (wide ? '-he' : '-lo'), [],
             { face: { at, from, distance: .43, fov: 36 } }, true));
         });
-        if (!opened || !rounded || head.getObjectByName('Emote mouth')?.visible)
+        if (!opened || !rounded || !measure().restored)
           problems.push('Wave lips failed to open, round and close for take ' + waves.at(-1));
       }
       if (waves.join() !== '0,1,0,1') problems.push('Wrong greeting rotation: ' + waves);
