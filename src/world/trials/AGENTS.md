@@ -267,6 +267,11 @@ very tall, its edge guarded but the drop plain).
   both sides: a slice is cut as the eye stands outside it, where its faces turn away, and one-sided it drew nothing.
   It's shown as built (a hidden mesh compiles nothing) and hidden by the room's cut till its slice is cut away.
   `lab trialzoom`'s reported views name the ghosts shown and their heights; `--cover` reads through them.
+  The portal's arch is drawn as a ghost of itself once the eye stands a metre over its top (`ARCH_GHOST`, 0.55,
+  one-sided: `portal.ghost`, its stones' geometry, its runes hidden with them), as the hall of heroes' walls thin
+  from above (from play: "why didn't you thin part of the arch similar to hall of heroes? one where player can see
+  the ground under it"): its cornice and spandrels hid the chamber's floor past it from the steps' head. At 0.35 the
+  arch all but went; over the shoulder the eye is under its top and it stands whole.
 - **The towers** (`tower` in `cavern.ts`; rounds 6 to 8: "invisible in every picture", "too dim", "still very
   dark"): 16 sides, a row every 1.85 m, with tilted shelves broken across the flutes (`TOWER_DETAIL`). Each bunch stands `off`
   (3 m) and up to 5 more in from the wall's nearest face between the water and the towers' tops (`wallNearest`):

@@ -26,6 +26,7 @@ import {
 } from './masonry';
 import { carvedRune } from './runes';
 import { PORTAL_FACE as FACE } from './shape';
+import { ARCH_GHOST, ghostMaterial } from './wallGhost';
 
 /** the jambs: their plinth's height and how far it stands out past the face, where the arch springs, its impost (its
  *  height and how far proud), and how far out either side the masonry runs */
@@ -54,7 +55,8 @@ const RISE = JAMB.spring + JAMB.impost, INNER = FACE.open, OUTER = FACE.open + R
 const STEP = Math.PI / RING.stones, HALF = JOINT / 2;
 
 /** The portal's built parts, in the room's group: its stones' mesh and its glyphs'. */
-export interface Portal { stones: Mesh; glyphs: Mesh }
+/** its stones, their runes' glow, and the stones as a ghost (`ghost`: drawn in their place from above) */
+export interface Portal { stones: Mesh; glyphs: Mesh; ghost: Mesh }
 
 /** How far out from the middle the ring's cells reach at height `y` (m, 0 above it): the outer circle, and the
  *  keystone's radial sides up to its head. */
@@ -208,7 +210,12 @@ export function buildPortal(room: Node, stone: LitMaterial, bounds: Node): Porta
   // (kept a mesh of its own, for `lab runes` to read each against the stone under it)
   glyphs.userData.noBake = glyphs.userData.noMerge = glyphs.userData.runesOnStone = true;
   room.add(glyphs);
-  return { stones, glyphs };
+  // (shown as built, so the room's warm-up makes its pipeline: a hidden mesh compiles nothing)
+  const ghost = new Mesh(stones.geometry, ghostMaterial(stone, ARCH_GHOST.opacity, false));
+  ghost.name = 'tunnel portal ghost';
+  ghost.userData.noBake = ghost.userData.noMerge = true;
+  room.add(ghost);
+  return { stones, glyphs, ghost };
 }
 
 /** A stone's sides slid across the face by `by` m (the canary's). */

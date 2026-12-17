@@ -300,7 +300,7 @@ export interface IslandLaid {
   sleeps: boolean; fog: number; lit: number; wall: Wall; obstacles: Obstacle[]; relief: Relief;
   camera: Wall | null; ceilingEye: number; slices: { group: Node; name: string; cut: SliceCut; ghost: Mesh }[]; ceiling: Node;
   tunnel: { group: Node; roof: Node; caps: Node; top: number } | null;
-  portal: { stones: Mesh; glyphs: Mesh } | null; veil: Mesh | null; stone: StoneLaid;
+  portal: { stones: Mesh; glyphs: Mesh; ghost: Mesh } | null; veil: Mesh | null; stone: StoneLaid;
   lights: {
     shaft: PointLight; glow: PointLight; foot: PointLight | null; crystals: PointLight[]; rim: PointLight[];
     tunnel: PointLight | null;
@@ -604,7 +604,7 @@ export function buildIsland(group: Node, o: IslandOpts): Laid<IslandLaid> {
   keepApart(cavern.ghosts);
   if (tunnel) keepApart(tunnel.group, true);
   if (tunnel) keepApart(tunnel.caps, true);
-  if (portal) for (const part of [portal.stones, portal.glyphs]) keepApart(part);
+  if (portal) for (const part of [portal.stones, portal.glyphs, portal.ghost]) keepApart(part);
   // (what the chamber's waking moves, kept out of the merge: round 21)
   if (o.stone) markWake(group);
   mergeRoom(group);
