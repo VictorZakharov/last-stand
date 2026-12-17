@@ -147,7 +147,7 @@ const chapters = [
     ['Sun', 'A Sun scores for Sun, whoever picks it. Finding the eighth wins immediately.'],
     ['Moon', 'Only in a team race. Picking a rival seal gives them a point and ends your turn.'],
     ['Fog', 'No points. Your turn ends immediately. The other team goes next. In co-op, your Keeper gives a new clue if time remains.'],
-    ['Crow', 'The first Crow is a warning. You can keep guessing. Whoever reveals the second Crow loses the game for their team, even if the other team found the first.']],
+    ['Crow', 'One Crow is hidden on the board. Reveal it and your team immediately loses the game.']],
   ['Seats & views',
     ['Solo and co-op', 'Find eight Suns in six clues. Alone, you are the Reader. With two players, one gives clues and one guesses. With three, the two Readers take turns guessing.'],
     ['Four to eight players', 'Sun and Moon race to find their eight seals. Pick Keeper or Reader on your team. Two players can share a role and alternate on their team’s turns. Leaving ends the deal.'],

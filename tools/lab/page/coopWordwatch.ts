@@ -26,6 +26,7 @@ export function coopWordwatch(_lab: Lab, action: { sit?: boolean; go?: boolean; 
     cards: cells().map(c => c.ariaLabel || ''),
     score: part('score').textContent,
     turn: part('turn').textContent,
+    notified: !part('flash').classList.contains('hidden') && part('giver').textContent?.includes('Your turn'),
     active: cells().filter(c => !c.disabled).length,
   };
 }

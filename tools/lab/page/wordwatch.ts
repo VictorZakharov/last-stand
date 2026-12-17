@@ -6,7 +6,7 @@ import { closeCoopRoom, openCoopRoom } from './uiCoopRoom';
 import { guests } from '../../../src/game/home';
 import { closeHomestead } from '../../../src/ui/screens/homestead/homestead';
 import { type Mesh, Vec3 } from './sceneApi.ts';
-import { shot } from './decorShots';
+import { shot as roomShot } from './decorShots';
 import { G } from '../../../src/state';
 import { putAway, setTraceConsent, traceConsent } from '../../../src/perf/consent';
 import { FAMILIES } from '../../../src/data/wordwatch';
@@ -23,7 +23,7 @@ import { watchPlan } from './wordwatchPlan';
 import { writeHome } from '../../../src/game/rooms';
 import { villageObject } from '../../../src/game/village';
 import { seatSpot } from '../../../src/world/seats';
-import { fillStools, selectWatch, tableSeat, watchRoom } from '../../../src/world/wordwatchSeats';
+import { fillStools, homeSetKept, selectWatch, tableSeat, watchRoom, watchTable } from '../../../src/world/wordwatchSeats';
 import { furnitureNode } from '../../../src/world/furniture';
 
 async function layouts(lab: Lab, problems: string[], moments: Pictured[], canary: boolean): Promise<void> {
@@ -113,9 +113,19 @@ function checkDeals(canary: boolean, problems: string[]): void {
 // deal. A forgotten set of backs under the deal must fail this check too.
 function checkTable(playing: boolean, problems: string[], canary = false): void {
   const room = builtRoom(watchRoom()).group;
+  const furniture = watchRoom() === 'home' ? homeSetKept().backs : undefined;
   const visible = () => {
     let backs = 0, faces = 0;
     room.traverseVisible(node => {
+      // The home set batches two base slabs and three boxes per card.
+      if (node === furniture) {
+        let boxes = 0;
+        node.traverseVisible(part => {
+          const mesh = part as Mesh;
+          if (mesh.isMesh) boxes += mesh.geometry.index!.count / 36;
+        });
+        backs += (boxes - 2) / 3;
+      }
       if (node.name === 'Wordwatch backs') backs += (node as Mesh).geometry.index!.count / 6;
       if (node.name.startsWith('Wordwatch card ')) faces++;
     });
@@ -123,7 +133,7 @@ function checkTable(playing: boolean, problems: string[], canary = false): void 
   };
   if (!visible()) problems.push(playing ? 'Wrong live Wordwatch cards' : 'Expected 25 face-down cards only');
   if (canary) {
-    const mesh = room.getObjectByName('Wordwatch backs')!;
+    const mesh = furniture ?? room.getObjectByName('Wordwatch backs')!;
     mesh.visible = false;
     if (visible()) problems.push('Missed the empty table canary');
     mesh.visible = true;
@@ -165,25 +175,31 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
     }
   }
   // A slow boot can put the report prompt over the toolbar mid-game, stealing the phone taps.
+  // Reuse the tavern camera angles at the table's actual placed position.
+  const shot: typeof roomShot = (lab, label, notes, aims) => {
+    if (home) for (const aim of Object.values(aims)) {
+      aim.at.x = watchTable().x;
+      aim.at.z = watchTable().z;
+    }
+    return roomShot(lab, label, notes, aims);
+  };
   const reports = traceConsent();
   try {
     setTraceConsent('off');
     putAway();
     await take(16);
-    if (!home) {
-      checkTable(false, problems, options.canary);
-      if (!options.film) moments.push(shot(lab, 'wordwatch-idle', [], {
-        room: { at: new Vec3(-3.2, .67, -1.6), from: new Vec3(1, .82, .58), distance: 1.94, fov: 48 },
-        overhead: { at: new Vec3(-3.2, .76, -1.6), from: new Vec3(0, 1, .01), distance: 1.35, fov: 46 },
-      }));
-    }
+    checkTable(false, problems, options.canary);
+    if (!options.film) moments.push(shot(lab, 'wordwatch-idle', [], {
+      room: { at: new Vec3(-3.2, .67, -1.6), from: new Vec3(1, .82, .58), distance: 1.94, fov: 48 },
+      overhead: { at: new Vec3(-3.2, .76, -1.6), from: new Vec3(0, 1, .01), distance: 1.35, fov: 46 },
+    }));
     sitDown();
     await take(55, 'deal');
     checkTable(true, problems);
     const clue = part('turn').textContent!.split('·')[1]?.split('×')[0].trim().toLowerCase();
     const words = FAMILIES.find(f => f[0].toLowerCase() === clue);
     if (!clue || !words) throw Error('No Wisp clue at the table');
-    if (part('flash').classList.contains('hidden') || part('amount').textContent !== '× 2')
+    if (part('flash').classList.contains('hidden') || part('amount').textContent !== '× 2' || !part('giver').textContent?.includes('Your turn'))
       problems.push('Missing first clue popup');
     const targets = cells().filter(c => words.includes(c.ariaLabel!));
     if (targets.length !== 2) throw Error('Wisp did not name two cards');
@@ -228,6 +244,12 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
       reaches.push('Slot ' + slot + ' · drift ' + Math.round(drift * 1000) + ' mm · fingertip ' + Math.round(miss * 1000) + ' mm');
       if (G.player.chessPose) problems.push('Reach still owns the seated pose');
       if (!card.ariaLabel?.includes(index < 2 ? 'Sun, revealed' : ', revealed')) problems.push('Word missed by click');
+      // Either extra reach can hit the single Crow. Deal again for the remaining checks.
+      if (card.ariaLabel?.endsWith(', Crow, revealed')) {
+        if (part('go-label').textContent !== 'Again') throw Error('Crow did not end the watch');
+        await lab.clickOn(part('go'));
+        await take(55);
+      }
       if (index === 1) {
         if (!part('score').textContent?.includes('2/8')) problems.push('Pair did not score');
         if (!part('turn').textContent?.toLowerCase().includes(clue) || part('go-label').textContent !== 'End turn'
@@ -291,7 +313,7 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
     part('leave').click();
 
   }
-  if (!home) checkTable(false, problems);
+  checkTable(false, problems);
   return { text: watchRoom() + ' · Checked 2–8 seats, private views, turns, two Wisp picks and all six reactions.\n' + reaches.join('\n'), problems, moments };
 }
 

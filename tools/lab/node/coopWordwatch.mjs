@@ -44,12 +44,16 @@ export async function wordwatch(pair, lines, pictures, home = false) {
   if (pictures) await pair.picture('wordwatch');
   for (const n of [0, 1]) {
     const giver = four ? n * 2 : 0;
+    const before = await read();
+    if (!before.every((s, i) => s.notified === (i === giver))) problems.push('Wrong Keeper alert');
     const reader = four ? giver + 1 : Math.min(1 + n, pair.pages.length - 1);
     const colour = four && n ? 'Moon' : 'Sun';
     const index = (await act(giver)).cards.findIndex(c => c.endsWith(', ' + colour));
     await act(giver, { clue: n ? 'Moonward' : 'Sunward', go: true });
     await pair.run(45);
     const pages = await read();
+    if (!pages.every((s, i) => s.notified === (i === reader))) problems.push('Wrong Reader alert');
+    if (pictures && n === 0) await pair.picture('wordwatch-clue');
     if (!pages.every((s, i) => i === reader ? s.active === 25 - n : !s.active)) problems.push('Wrong active reader on ' + colour);
     await act(reader, { pick: index });
     await pair.run(65);

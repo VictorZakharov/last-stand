@@ -97,8 +97,8 @@ test('team deals include two useful pairs per side among the shuffled words', ()
   for (const n of [2, 3, 4]) {
     const d = game(n);
     assert.equal(new Set(d.cards.map(c => c.word)).size, 25);
-    assert.equal(d.cards.filter(c => c.seal === 'crow').length, 2);
-    assert.equal(d.cards.filter(c => c.seal === 'fog').length, n === 4 ? 7 : 15);
+    assert.equal(d.cards.filter(c => c.seal === 'crow').length, 1);
+    assert.equal(d.cards.filter(c => c.seal === 'fog').length, n === 4 ? 8 : 16);
     for (const seal of n === 4 ? ['sun', 'moon'] : ['sun']) {
       const team = d.cards.filter(c => c.seal === seal);
       assert.equal(team.length, 8);
@@ -110,17 +110,15 @@ test('team deals include two useful pairs per side among the shuffled words', ()
   }
 });
 
-test('the first crow leaves the Reader in play and the second costs their team the game', () => {
-  const d = game(4);
-  act(d, clue);
-  act(d, pick(d, 'crow'));
-  assert.equal(actor(d), 1);
-  act(d, pick(d, 'sun'));
-  act(d, { kind: 'pass' });
-  act(d, clue);
-  act(d, pick(d, 'crow'));
-  assert.match(d.result, /Sun wins/);
-  assert.equal(play(d, 'Clay', d.revision, clue), false);
+test('one Crow ends the game for the side that finds it, including solo', () => {
+  for (const n of [1, 2, 3, 4]) {
+    const d = game(n);
+    assert.equal(d.cards.filter(c => c.seal === 'crow').length, 1);
+    if (n > 1) act(d, clue);
+    act(d, pick(d, 'crow'));
+    assert.match(d.result, n === 4 ? /Moon wins/ : /Watch lost/);
+    assert.equal(play(d, d.seats[actor(d)].id, d.revision, pick(d, 'sun')), false);
+  }
 });
 
 test('the watch ends at dawn or on finding the eighth Sun, and the Wisp can finish', () => {

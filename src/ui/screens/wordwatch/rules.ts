@@ -74,7 +74,7 @@ export function deal(seats: Seat[]): Deal {
   const linked = solo ? GOAL : 4;
   const reserved = [...team('sun', linked), ...team('moon', race ? linked : 0)];
   const rest = [...team('sun', GOAL - linked), ...team('moon', race ? GOAL - linked : 0),
-    ...team('crow', 2), ...team('fog', SIDE ** 2 - (race ? 2 : 1) * GOAL - 2)];
+    ...team('crow', 1), ...team('fog', SIDE ** 2 - (race ? 2 : 1) * GOAL - 1)];
   const ordered = [...reserved, ...shuffle(rest)];
   const cards = ordered.map((seal, i) => ({ word: targets[i] ?? pool.pop()!, shown: false, seal }));
   const d: Deal = { seats, cards: shuffle(cards), pairs: solo ? pairs : [], round: crypto.randomUUID(), revision: 0,
@@ -126,9 +126,9 @@ export function play(d: Deal, from: string, revision: number, m: Move): boolean 
     d.last = m.index;
     d.history.unshift(c.word.toUpperCase() + ' · ' + SEALS[c.seal]);
     if (score(d, c.seal) === GOAL && (c.seal === 'sun' || c.seal === 'moon')) d.result = SEALS[c.seal] + ' wins';
-    else if (c.seal === 'crow' && score(d, 'crow') === 2) {
-      d.result = rivals(d) ? (d.turn === 'sun' ? 'Moon' : 'Sun') + ' wins · Two crows' : 'Two crows · Watch lost';
-    } else if (c.seal === 'fog' || (c.seal !== 'crow' && c.seal !== d.turn)) next(d);
+    else if (c.seal === 'crow') {
+      d.result = rivals(d) ? (d.turn === 'sun' ? 'Moon' : 'Sun') + ' wins · Crow revealed' : 'Crow revealed · Watch lost';
+    } else if (c.seal !== d.turn) next(d);
   } else return false;
   if (m.kind !== 'pick') d.last = -1;
   d.revision++;

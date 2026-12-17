@@ -247,28 +247,33 @@ function details(name: string): void {
 }
 
 let flashUntil = 0;
-function dismissClue(): void {
+function dismissNotice(): void {
   flashUntil = 0;
   toggle('flash', false);
 }
-function announceClue(game: View | undefined, before: View | undefined): void {
-  if (!game?.clue || game.result) return dismissClue();
-  if (game.round === before?.round && game.calls === before.calls) return;
+function announceTurn(game: View | undefined, before: View | undefined): void {
+  if (!game || game.result) return dismissNotice();
+  if (game.round === before?.round && game.calls === before.calls && game.clue === before.clue) return;
+  const mine = myTurn(game);
+  if (!game.clue && !mine) return dismissNotice();
   const flash = el('flash');
   flash.classList.toggle('sun', game.turn === 'sun');
   flash.classList.toggle('moon', game.turn === 'moon');
   el('symbol').dataset.mark = game.turn;
-  label('giver', SEALS[game.turn] + ' clue');
-  label('clue', game.clue.toUpperCase());
-  label('amount', '× ' + game.count);
-  flashUntil = performance.now() + 2100;
+  const action = game.clue ? 'Pick a card' : 'Give a clue';
+  label('giver', mine ? 'Your turn · ' + (game.clue ? action : SEALS[game.turn] + ' Keeper') : SEALS[game.turn] + ' clue');
+  label('clue', game.clue.toUpperCase() || action);
+  toggle('amount', !!game.clue);
+  if (game.clue) label('amount', '× ' + game.count);
+  flash.setAttribute('aria-label', 'Dismiss turn notice');
+  flashUntil = performance.now() + (game.round !== before?.round ? 4200 : 2300);
   toggle('flash', true);
 }
 
 function update(t: Table): void {
   const v = t.game, before = shown.game;
   shown = t;
-  announceClue(v, before);
+  announceTurn(v, before);
   fillStools(t.seats);
   showCards(v);
   if (!v || !before) focusTable();
@@ -312,11 +317,11 @@ function update(t: Table): void {
     const role = t.seats.length > 1 ? jobs(t.seats.length)[roleAt(v.seats, mySeat())] : 'Reader';
     label('place', role);
     label('tally', sun + '   ·   ' + other);
-    label('danger', 'Crows ' + score(v, 'crow') + '/2');
+    label('danger', score(v, 'crow') ? 'Crow revealed' : '1 Crow');
     el('danger').classList.toggle('warning', score(v, 'crow') > 0);
     label('turn', v.result || (v.clue ? SEALS[v.turn] + '    ·    ' + v.clue.toUpperCase() + '  ×  ' + v.count :
       SEALS[v.turn] + '    ·    ' + (clue ? 'Give a clue' : who + ' is thinking')));
-    label('hint', v.result ? 'Watch ended' : v.clue ? (myTurn(v) ? 'Guess freely' : who + ' is guessing') :
+    label('hint', v.result ? 'Watch ended' : v.clue ? (myTurn(v) ? 'Your turn · Pick a card' : who + ' is guessing') :
       keeper(v, mySeat()) ? 'Keep your key secret' : 'Wait for the clue');
     document.querySelectorAll<HTMLButtonElement>('#wordwatch .ww-card').forEach((button, i) => {
       const c = v.cards[i];
@@ -362,7 +367,7 @@ function close(): void {
   details('');
   showCards();
   shown = { seats: [] };
-  dismissClue();
+  dismissNotice();
   word().blur();
   document.getElementById('wordwatch')!.classList.add('hidden');
   for (const card of el('grid').querySelectorAll('button')) card.removeAttribute('aria-label');
@@ -394,7 +399,7 @@ function init(): void {
   el('react').onclick = toggleReactions;
   el('rules').onclick = () => details('Rules');
   el('book').onclick = () => details('Log');
-  el('flash').onclick = dismissClue;
+  el('flash').onclick = dismissNotice;
   el('back').onclick = () => details('');
   el('go').onclick = submit;
   el('number').onclick = () => { count = count % 4 + 1; label('number', '× ' + count); };
@@ -422,7 +427,7 @@ screen({ init, frame() {
     sitOnStool();
     if (watchRoom() === 'tavern') service();
     updateReactions();
-    if (flashUntil && performance.now() >= flashUntil) dismissClue();
+    if (flashUntil && performance.now() >= flashUntil) dismissNotice();
     clearTable(true);
     animateCards();
   }
