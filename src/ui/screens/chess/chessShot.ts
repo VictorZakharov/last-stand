@@ -128,6 +128,20 @@ export function chessShot(view: Exclude<ChessView, 'free'>, side: Colour | null,
   return { pos, look: aim, fov };
 }
 
+/** Frame the local player from the open edge. Keep the wide Room preset separate. */
+export function gestureShot(side: Colour | null, aspect: number, covered: Covered): Shot {
+  const s = sideOf(side ?? 'w'), b = sideOf('b'), home = chessTable()?.venue === 'home';
+  const pos = boardWorld().clone(), look = pos.clone();
+  pos.x += 0.12 * s.x - 0.88 * b.z;
+  pos.z += 0.12 * s.z + (home ? 1 : -1) * 0.88 * Math.abs(b.x);
+  pos.y += 0.63;
+  look.x += s.x * 0.53;
+  look.z += s.z * 0.53;
+  look.y += 0.43;
+  const free = Math.min(1 - covered.foot, aspect * (1 - covered.side));
+  return { pos, look, fov: 360 / Math.PI * Math.atan(0.66 / (pos.distanceTo(look) * free)) };
+}
+
 /** Centre the board in the viewport. Slide the lens only as far as needed to clear the panel.
  * Moving the overhead camera itself made the pieces lean and froze the panel's opening width into the shot. */
 export function chessLens(view: ChessView, side: Colour | null, covered: Covered, aspect: number): { x: number; y: number } {
@@ -174,12 +188,14 @@ const smoother = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
 const turnOf = (from: number, to: number): number => ((((to - from) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
 
 let sidePath: 'down' | 'up' | undefined;
+let gesturePath: { from: Vec3; to: Vec3 } | undefined;
 let glideFrom: Pose | null = null, glideTo: Pose | null = null, glideAt = 0, glideLong = 0;
 
 /** The camera set going to `shot` from where `cam` stands now (`cut`: there at once). */
 export function glideCamera(shot: Shot, cam: { position: Vec3; quaternion: Quat; fov: number }, now: number, cut: boolean,
   path?: 'down' | 'up' | 'emote'): void {
   sidePath = path === 'emote' ? undefined : path;
+  gesturePath = path === 'emote' ? { from: cam.position.clone(), to: shot.pos.clone() } : undefined;
   const to = poseFrom(shot.pos, shot.look, shot.fov);
   if (cut) { glideFrom = glideTo = to; glideLong = 0; return; }
   // (from where the camera is, mid-move too: what it looks at taken as far off as the board)
@@ -224,6 +240,12 @@ export function cameraNow(now: number): Shot | null {
   const dist = Math.exp(Math.log(a.dist) + (Math.log(b.dist) - Math.log(a.dist)) * travel);
   const pos = new Vec3(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw))
     .multiplyScalar(dist).add(look);
+  // Take the direct path to the gesture and back, keeping the eased turn.
+  if (gesturePath) {
+    look.sub(pos);
+    pos.lerpVectors(gesturePath.from, gesturePath.to, k);
+    look.add(pos);
+  }
   // Arms reach in world space all the way to the lens. The usual 30 cm plane
   // cuts through the sleeve, especially as the elbow rises to clear the pieces.
   return { pos, look, fov: a.fov + (b.fov - a.fov) * (sidePath ? travel : z), near: 0.03, worldArms: true, glide: 1e4 };

@@ -37,7 +37,7 @@ const STATE: Steps = {
       }
     };
     await tapX(true);
-    if (el('#ch-preview-title').textContent?.includes('Room')) throw new Error('Reduced motion offered a camera move');
+    if (el('#ch-preview-title').textContent?.includes('moves')) throw new Error('Reduced motion offered a camera move');
     await tapX(false);
     await lab.clickOn(el('.ch-min'));
     await lab.step(20);
@@ -90,7 +90,7 @@ const STATE: Steps = {
         await lab.clickOn(button);
         if (!recording) await lab.step(21);
         if (el('.ch-picker').classList.contains('hidden')) throw new Error('Emotes did not open');
-        if (!el('#ch-preview-title').textContent?.includes('Room') ||
+        if (!el('#ch-preview-title').textContent?.includes('moves') ||
             !el('.ch-reactions [data-emote="think"]')) throw new Error('Missing camera groups');
         for (let i = 0; i < (recording ? 14 : 9); i++) {
           await record();
@@ -110,7 +110,8 @@ const STATE: Steps = {
         if (!preview && (gliding || G.camera.position.distanceTo(seat) > .001 || G.camera.quaternion.angleTo(facing) > .001)) {
           throw new Error(id + ' moved the camera');
         }
-        if (preview && i === 16 && !gliding) throw new Error(id + ' rushed to Room');
+        if (preview && i === 16 && !gliding) throw new Error(id + ' rushed the preview');
+        if (preview && G.camera.position.distanceTo(seat) > 1.05) throw new Error(id + ' left the table');
         if (preview && gliding && emotePlaying() === id) throw new Error(id + ' played during travel');
         if (!G.player.sitting.sat || chessMatch()?.game.last) throw new Error(id + ' changed the seat or game');
         const l = joints.handL.getWorldPosition(new Vec3()), r = joints.handR.getWorldPosition(new Vec3());

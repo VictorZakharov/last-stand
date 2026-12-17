@@ -42,7 +42,7 @@ import { heroEmote } from '../../../entities/heroEmote';
 import { dropEmoteOf, emotePlaying, stopEmote } from '../../../game/emotes';
 import { chessEmotes } from './chessEmotes';
 import { FreeCamera } from './freeCamera';
-import { cameraGliding, cameraNow, chessLens, chessShot, glideCamera, NO_NUDGE, NUDGE, VIEWS, type ChessView, type Nudge } from './chessShot';
+import { cameraGliding, cameraNow, chessLens, chessShot, gestureShot, glideCamera, NO_NUDGE, NUDGE, VIEWS, type ChessView, type Nudge } from './chessShot';
 import { markSquares, pickSquares, squareNear, type Mark } from './chessMarks';
 import { chessBox, drawChess } from './chessSheet';
 import { ghostGone, ghostGrasp, stepGhost } from './ghostHand';
@@ -224,7 +224,8 @@ function aim(cut = false, path?: 'down' | 'up' | 'emote'): void {
     free ??= new FreeCamera();
     stageCamera(free.shot(nudgeAt), true);
   } else {
-    const shot = chessShot(view, side, G.camera.aspect, covered(), nudgeAt);
+    const shot = beforeReaction && view === 'room' ? gestureShot(aimedSide, G.camera.aspect, covered())
+      : chessShot(view, side, G.camera.aspect, covered(), nudgeAt);
     const now = performance.now();
     glideCamera(shot, G.camera, now, cut || reduced(), path);
     stageCamera(cameraNow(now), cut || reduced());
