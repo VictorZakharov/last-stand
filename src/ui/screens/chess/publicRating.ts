@@ -1,6 +1,7 @@
 import { FRESH_FOR, publicRating, savedRating, type PublicRating } from '../../../chess/publicRating';
 import { saveKey } from '../../../loot/saveSlots';
 import { aboveKeyboard } from '../../aboveKeyboard';
+import { accountLink } from './accountLink';
 
 /** One optional public lookup per local save slot. Never send a claimed name to other players. */
 export function ratingPanel(root: HTMLElement) {
@@ -20,17 +21,24 @@ export function ratingPanel(root: HTMLElement) {
   let local = 0;
   let lastAttempt = 0;
   const editing = () => box.classList.contains('ch-editing');
-  const label = () => record ? `Chess.com ${record.clock} ${record.rating}` : '';
+  const link = accountLink(editor, update);
+  const current = () => link.linked() ? link.rating() : record;
+  const label = () => {
+    const shown = current();
+    return shown ? `Chess.com ${shown.clock} ${shown.rating}` : '';
+  };
   function update() {
     panel.querySelector('.ch-local')!.textContent = 'Last Stand ' + local;
-    const stale = record && Date.now() - record.checked >= FRESH_FOR;
-    panel.querySelector('.ch-public')!.textContent = record ? label() + (stale ? ' · saved' : '') : 'Add Chess.com rating';
-    panel.querySelector('.ch-change')!.textContent = record ? 'Edit' : '+';
-    remove.classList.toggle('hidden', !record);
+    const shown = current(), stale = shown && Date.now() - shown.checked >= FRESH_FOR;
+    panel.querySelector('.ch-public')!.textContent = shown ? label() + (stale ? ' · saved' : '')
+      : link.linked() ? 'Chess.com linked' : link.locked() ? 'Verify Chess.com' : 'Add Chess.com rating';
+    panel.querySelector('.ch-change')!.textContent = shown || link.locked() ? 'Edit' : '+';
+    remove.classList.toggle('hidden', !record || link.locked());
   }
   function busy(on: boolean) {
     field.disabled = save.disabled = on;
     save.textContent = on ? 'Checking…' : 'Save';
+    link.draw();
   }
   function edit(open: boolean) {
     pending?.abort();
@@ -45,7 +53,10 @@ export function ratingPanel(root: HTMLElement) {
     field.value = open ? record?.username ?? '' : '';
     note.textContent = '';
     note.classList.add('hidden');
-    if (open) { field.focus(); field.select(); }
+    if (open) {
+      link.draw();
+      if (!link.locked()) { field.focus(); field.select(); }
+    }
   }
   function store(value: PublicRating | null) {
     try {
@@ -87,7 +98,7 @@ export function ratingPanel(root: HTMLElement) {
   field.onkeydown = e => {
     e.stopPropagation();
     if (e.isComposing) return;
-    if (e.key === 'Enter') { e.preventDefault(); save.click(); }
+    if (e.key === 'Enter') { e.preventDefault(); if (!link.locked()) save.click(); }
     if (e.key === 'Escape') { e.preventDefault(); edit(false); }
   };
   return {
@@ -98,6 +109,7 @@ export function ratingPanel(root: HTMLElement) {
       panel.classList.toggle('hidden', !visible);
       if (!visible && (editing() || pending)) edit(false);
       local = rating;
+      link.show(entering);
       const slot = saveKey('last-stand.chess-com.v1');
       if (key !== slot || entering) {
         if (key !== slot) lastAttempt = 0;
@@ -106,7 +118,7 @@ export function ratingPanel(root: HTMLElement) {
       }
       if (!visible) return;
       update();
-      if (entering && record && Date.now() - record.checked >= FRESH_FOR && Date.now() - lastAttempt > 60000) {
+      if (entering && !link.locked() && record && Date.now() - record.checked >= FRESH_FOR && Date.now() - lastAttempt > 60000) {
         lastAttempt = Date.now();
         void lookup(record.username, true);
       }

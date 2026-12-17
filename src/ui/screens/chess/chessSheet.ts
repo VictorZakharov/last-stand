@@ -262,6 +262,7 @@ const LIST: Sheet = [
   { at: '.ch-actions .btn', box: () => ({ minHeight: TOUCH() ? finger(44) : 34, padding: [4, 3], grow: 1, minWidth: 0 }),
     text: { size: 13, align: 'center' } },
   { at: '.ch-help', text: { color: INK_DIM, size: 13, line: 1.25 } },
+  { at: '.ch-proof', text: { color: PALE, size: 14, line: 1.3 } },
   { at: '.ch-editing .ch-list, .ch-editing .ch-cam, .ch-editing .ch-row', box: { display: 'none' } },
   { at: '.ch-list', flex: true, scrolls: true, box: { direction: 'column', gap: 6, overflow: 'scroll', minHeight: 0,
     shrink: 1, padding: 1 } },

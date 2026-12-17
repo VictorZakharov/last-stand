@@ -89,7 +89,9 @@ For practice, use the ebony and ivory board under the **Homestead** stairs. The 
 
 Choose **Add Chess.com rating** at any chess table and enter your public username. The game shows your current Rapid rating next to your Last Stand rating. If you have no Rapid rating, it looks for Blitz, Bullet and Daily in that order. **Edit** lets you change or remove the username.
 
-This optional lookup uses the [Chess.com public API](https://support.chess.com/en/articles/9650547-what-is-the-pubapi-and-how-do-i-use-it). The username and rating stay in this device’s save slot. The game checks again when you open the opponent picker after 12 hours. If offline, you can still play with the saved rating. Only you see it. It has no effect on either rating or on prizes. Last Stand is unaffiliated with Chess.com.
+**Save** keeps the username and rating in this device’s save slot. The game checks again when you open the opponent picker after 12 hours. If offline, you can still play with the saved rating.
+
+For a verified link across devices, sign in to Last Stand on last-stand.cc and choose **Link account**. Copy the code into your public Chess.com **Location**, save the profile and choose **Verify** within 48 hours. The [Chess.com public API](https://support.chess.com/en/articles/9650547-what-is-the-pubapi-and-how-do-i-use-it) can take up to 12 hours to show the edit. You can leave the table and return later. Restore your previous Location once verified. Last Stand keeps the verified username and player ID with your account. **Edit → Unlink** returns to your device setting. Only you see the comparison. It changes neither rating nor prizes. Last Stand is unaffiliated with Chess.com.
 
 You can also play a party member at any board. Meet in the same building and choose their name. If you're alone, **Invite a friend** opens Friends. At home, use it again to add your friend to the guest list so they can choose your Homestead at the door.
 
