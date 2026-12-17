@@ -26,6 +26,8 @@ export interface Seat {
   bed?: number;
   /** A movable stool belongs to its own floor, even directly above another seat. */
   floor?: number;
+  /** Index of a permanent Wordwatch chair. Extra chairs are assigned at the table. */
+  wordwatch?: number;
   /** how near its circles a hero comes to sit (m: `SEAT.near` unless given; an armchair's one circle round its arms
    *  and back stood his feet 0.7 m out from its cushion) */
   near?: number;

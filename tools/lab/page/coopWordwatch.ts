@@ -3,7 +3,7 @@ import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { Vec3 } from '../../../src/engine/api/index.ts';
 import { enterRoom } from '../../../src/game/rooms';
-import { goUse, villageObject } from '../../../src/game/village';
+import { villageObject } from '../../../src/game/village';
 import { invitations, visitedHome } from '../../../src/game/home';
 import { inviteHome } from '../../../src/net/homeVisits';
 import { session } from '../../../src/net/session';
@@ -50,10 +50,20 @@ export function coopHomeWordwatch(lab: Lab, action: Parameters<typeof coopWordwa
     G.player.walkTo = null;
     G.player.place(new Vec3(item.stand[0], 0, item.stand[1]), 0);
   }
-  if (action.sit) goUse(villageObject('homeWordwatch')!);
+  if (action.sit) {
+    const chair = G.arena.seats.find(s => s.wordwatch === (visitedHome() ? 3 : 2));
+    if (!chair?.entry) throw Error('No placed Wordwatch chair');
+    G.player.place(new Vec3(chair.entry.x, chair.floor ?? 0, chair.entry.z), 0);
+    if (!G.player.sitting.playAt(G.player, chair)) throw Error('Could not sit at the home table');
+  }
+  if (action.clue) {
+    for (let i = 0; i < 5; ++i) part('number').click();
+    if (part('number').textContent !== '× 6') throw Error('Missing six-word clue');
+  }
   const result = coopWordwatch(lab, { ...action, sit: false });
   return {
     ...result,
+    chair: G.player.sitting.sat && G.player.sitting.guided ? G.player.sitting.seat?.wordwatch : -1,
     here: G.arena.room === 'records' || G.arena.room === 'home',
     score: part('tally').textContent ? part('tally').textContent + ' · ' + part('danger').textContent
       : part('place').textContent,

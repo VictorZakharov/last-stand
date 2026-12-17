@@ -6,7 +6,8 @@ import { EMOTE } from '../../../data/emotes';
 import { emotePlaying, stopEmote } from '../../../game/emotes';
 import { handsFree, tableEmotes } from '../../tableEmotes';
 import { aleBoost } from '../../../game/aleBoost';
-import { seatSpot } from '../../../world/seats';
+import { seatSpot, seatTaken } from '../../../world/seats';
+import { goUse, villageObject } from '../../../game/village';
 import { BREW_IDS, BREWS, TABLES, type BrewId } from '../../../data/tavern';
 import { drinkChoice } from '../../../game/drinkChoice';
 import { G } from '../../../state';
@@ -14,14 +15,14 @@ import { stageCamera } from '../../../core/renderer';
 import { villageUse } from '../../../game/villageUses';
 import { isGuest, isHost } from '../../../net/role';
 import { DAWN, GOAL, SEALS, SIDE } from '../../../data/wordwatch';
-import { dialog } from '../../dialogs';
+import { dialog, dialogOpen } from '../../dialogs';
 import { aboveKeyboard } from '../../aboveKeyboard';
 import { drawModal } from '../../modalSheet';
 import { screen } from '../../screenKit';
 import { scrollToTop } from '../../kit/drawn';
 import { WORDWATCH } from './sheet';
 import { wideBar } from './layout';
-import { actor, keeper, roleAt, legalClue, rivals, score, type View } from './rules';
+import { actor, keeper, roleAt, legalClue, MAX_CLUE, rivals, score, type View } from './rules';
 import { capacity, host, locked, myPlace, ready, connected, leave, move, mySeat, seated, sit, start, type Table } from './table';
 import { watchSounds } from '../../../core/sounds/wordwatch';
 import { instructions, jobs, playLog, seatChoices, standings } from './panels';
@@ -37,10 +38,11 @@ const myTurn = (v: View) => !v.result && actor(v) === mySeat();
 
 let order: BrewId | undefined, orderedAt = 0, collectedAt = 0;
 function sitOnStool(): void {
-  const me = myPlace();
-  if (!me || G.player.sitting.guided) return;
+  const sitting = G.player.sitting;
+  const index = myPlace()?.chair ?? sitting.seat?.wordwatch;
+  if (index === undefined || (sitting.guided && sitting.seat === tableSeat(index))) return;
   const t = atHome() ? watchTable() : TABLES.partyTable;
-  const chair = tableSeat(me.chair);
+  const chair = tableSeat(index);
   const spot = chair && seatSpot(chair, t.x, t.z, G.player.radius);
   if (spot) {
     G.player.walkTo = null;
@@ -256,6 +258,7 @@ function announceTurn(game: View | undefined, before: View | undefined): void {
   if (game.round === before?.round && game.calls === before.calls && game.clue === before.clue) return;
   const mine = myTurn(game);
   if (!game.clue && !mine) return dismissNotice();
+  if (mine) watchSounds.yourTurn();
   const flash = el('flash');
   flash.classList.toggle('sun', game.turn === 'sun');
   flash.classList.toggle('moon', game.turn === 'moon');
@@ -304,7 +307,7 @@ function update(t: Table): void {
     label('tally', '');
     label('danger', '');
     el('turn').classList.remove('sun', 'moon');
-    label('place', t.seats.length + ' / ' + capacity() + ' seated');
+    label('place', !t.seats.length && G.player.sitting.sat ? 'Seated · Waiting for host' : t.seats.length + ' / ' + capacity() + ' seated');
     label('turn', !t.seats.length ? 'Waiting for the host at this table' :
       locked() ? 'Shuffling the deck…' : t.seats.length >= 4 ? 'Sun vs Moon' : 'Co-operative watch');
     label('hint', deal ? 'Ready to deal' : !host() ? 'Waiting for the host' : 'Waiting for players');
@@ -351,7 +354,13 @@ function open(): void {
   if (seated() || !selectWatch(atHome())) return;
   toggle('drinks', watchRoom() === 'tavern');
   document.getElementById('wordwatch')!.classList.remove('hidden');
-  sit(update);
+  const p = G.player;
+  const chair = p.sitting.seat?.wordwatch ?? [0, 1, 2, 3].find(i => {
+    const seat = tableSeat(i);
+    const spot = seat && seatSpot(seat, p.pos.x, p.pos.z, p.radius);
+    return spot && !seatTaken(spot, p);
+  });
+  sit(update, chair);
 }
 
 function close(): void {
@@ -402,7 +411,7 @@ function init(): void {
   el('flash').onclick = dismissNotice;
   el('back').onclick = () => details('');
   el('go').onclick = submit;
-  el('number').onclick = () => { count = count % 4 + 1; label('number', '× ' + count); };
+  el('number').onclick = () => { count = count % MAX_CLUE + 1; label('number', '× ' + count); };
   word().onkeydown = e => {
     if (e.key === 'Enter') { e.preventDefault(); submit(); }
     if (e.key !== 'Escape') e.stopPropagation();
@@ -420,7 +429,15 @@ villageUse('wordwatch', { use: open, shows: seated, leave: close });
 dialog({ open: seated, pauseOnEscape: () => !panel && !!shown.game && !shown.game.result,
   close: () => panel ? details('') : exitSeat() });
 screen({ init, frame() {
-  if (!seated()) return;
+  if (!seated()) {
+    const sitting = G.player?.sitting;
+    if (G.mode === 'menu' && !G.menuOpen && sitting?.sat && sitting.seat?.wordwatch !== undefined
+      && !dialogOpen() && (atHome() || G.arena.room === 'tavern')) {
+      const table = villageObject(atHome() ? 'homeWordwatch' : 'wordwatch');
+      if (table && !table.away?.()) goUse(table);
+    }
+    return;
+  }
   const here = watchRoom() === 'home' ? atHome() && !watchMoved() : G.arena.room === 'tavern';
   if (G.mode !== 'menu' || !here || !connected()) close();
   else {

@@ -72,6 +72,17 @@ test('wrong player, stale, duplicate and invalid moves do not change the deal', 
   assert.equal(actor(d), 2);
 });
 
+test('a Keeper can link up to six words and the Reader can still pick a seventh', () => {
+  const d = game(4);
+  for (const count of [0, 5.5, 7, '6']) assert.equal(play(d, 'Ash', 0, { ...clue, count }), false);
+  act(d, { ...clue, count: 6 });
+  for (let i = 0; i < 7; i++) act(d, pick(d, 'sun'));
+  assert.equal(actor(d), 1);
+  assert.equal(view(d, 'Brook').count, 6);
+  act(d, pick(d, 'sun'));
+  assert.equal(d.result, 'Sun wins');
+});
+
 test('two is a hint, and only the active Reader can end the turn', () => {
   const d = game(4);
   act(d, { ...clue, count: 2 });

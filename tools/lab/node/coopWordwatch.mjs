@@ -24,10 +24,12 @@ export async function wordwatch(pair, lines, pictures, home = false) {
   if (home) [order[0], order[1]] = [order[1], order[0]];
   for (const i of order) {
     await act(i, { sit: true });
-    await pair.run(36);
+    await pair.run(home ? 150 : 36);
   }
   for (let n = 0; n < 6 && !(await read()).every(s => s.score.includes(pair.pages.length + ' / 4')); n++) await pair.run(24);
   lines.push('Table: ' + (await read()).map(s => s.score).join(' / '));
+  if (home && !(await read()).every((s, i) => s.chair === (i === owner ? 2 : 3)))
+    throw Error('Opening Wordwatch moved a player from their chosen chair');
   for (const i of pair.pages.keys()) await act(i, { role: i });
   await pair.run(68);
   await act(owner, { go: true });
@@ -52,6 +54,7 @@ export async function wordwatch(pair, lines, pictures, home = false) {
     await act(giver, { clue: n ? 'Moonward' : 'Sunward', go: true });
     await pair.run(45);
     const pages = await read();
+    if (home && !pages.every(s => /×\s*6/.test(s.turn))) problems.push('Six-word clue did not reach both seats');
     if (!pages.every((s, i) => s.notified === (i === reader))) problems.push('Wrong Reader alert');
     if (pictures && n === 0) await pair.picture('wordwatch-clue');
     if (!pages.every((s, i) => i === reader ? s.active === 25 - n : !s.active)) problems.push('Wrong active reader on ' + colour);

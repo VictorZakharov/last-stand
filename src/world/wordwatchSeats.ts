@@ -19,6 +19,7 @@ export function keepHomeSet(set: ReturnType<typeof homeSetKept>): void {
 }
 export function showHomeBacks(show: boolean): void { if (backs) backs.visible = show; }
 export function registerHomeStool(index: number, seat: Seat, root: Node, idle: Node): void {
+  if (index < 4) seat.wordwatch = index;
   root.visible = index < 4;
   homeStools[index] = { seat, root };
   backs = idle;
@@ -26,7 +27,12 @@ export function registerHomeStool(index: number, seat: Seat, root: Node, idle: N
 
 // Only a committed move changes seat positions. An incoming house snapshot
 // with an unchanged layout must not interrupt a deal.
-export function placeHomeWatch(p: Placement, floor: number): void {
+export function placeHomeWatch(p: Placement, floor: number, seats: Set<Seat>): void {
+  for (const { seat } of homeStools) {
+    if (seat.wordwatch === undefined) continue;
+    if (p.stored) seats.delete(seat);
+    else seats.add(seat);
+  }
   const top = floor + venues.partyTable.top;
   if (home.x === p.x && home.z === p.z && home.turn === p.turn && home.top === top && home.stored === !!p.stored) return;
   home = { x: p.x, z: p.z, turn: p.turn, top, stored: !!p.stored };
@@ -51,6 +57,7 @@ export const watchTable = () => selected ?? venues.partyTable;
 export const watchMoved = () => selected && selected !== home;
 
 export function registerStool(index: number, seat: Seat, root: Node): void {
+  if (index < 4) seat.wordwatch = index;
   root.visible = index < 4;
   tavernStools[index] = { seat, root };
 }

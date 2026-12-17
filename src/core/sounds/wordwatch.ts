@@ -27,6 +27,13 @@ export const watchSounds = {
   }),
   seat: guard(() => stamp(640, 0.37)),
   clue: guard(() => { paper(0.21, 0.19); stamp(1240, 0.21); }),
+  yourTurn: guard(() => {
+    const v = voice(0, .06);
+    v.osc('sine', 660, swellAt(v, .04, .055, .075, .28));
+    v.osc('sine', 990, swellAt(v, .17, .185, .065, .4));
+    v.start();
+    v.stopAt(v.t + .61);
+  }, 'cue'),
   turn: guard(() => paper(0.18, 0.23)),
   sun: guard(() => { stamp(870, 0.18); noise({ freq: 2050, q: 14, dur: 0.48, gain: 1.4 }); }),
   moon: guard(() => { stamp(610, 0.18); noise({ freq: 1550, q: 11, dur: 0.52, gain: 1.35 }); }),

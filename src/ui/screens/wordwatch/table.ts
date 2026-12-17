@@ -16,6 +16,7 @@ let refresh: (t: Table) => void;
 let state: Table = { seats: [] };
 let retry = 0;
 let limit = 4;
+let requestedChair: number | undefined;
 const tableOwner = () => watchRoom() === 'home' ? visiting || local : isGuest() ? hostOf() : local;
 const together = (id: string) => {
   if (watchRoom() === 'tavern') return partnersInTavern().some(s => s.id === id);
@@ -73,16 +74,17 @@ function roster(seats: Place[], key = ''): void {
 }
 
 function request(kind: string, role = -1): void {
-  if (owner) sendAtTable({ t: 'watchPlay', kind, role, round }, owner);
+  if (owner) sendAtTable({ t: 'watchPlay', kind, role, round, chair: kind === 'sit' ? requestedChair : undefined }, owner);
 }
 
-export function sit(update: typeof refresh): void {
+export function sit(update: typeof refresh, chair?: number): void {
+  requestedChair = chair;
   limit = 4;
   refresh = update;
   sitting = true;
   local = selfId() || 'solo';
   owner = tableOwner();
-  const seats = host() ? [{ id: local, name: session.tag || 'You', role: -1, chair: 0 }] : [];
+  const seats = host() ? [{ id: local, name: session.tag || 'You', role: -1, chair: chair ?? 0 }] : [];
   state = { seats };
   retry = performance.now();
   if (!host()) request('sit');
@@ -187,7 +189,9 @@ onMessages(['watchPlay', 'watchBoard', 'watchSeats'], (m, from, player) => {
   const seats = state.seats;
   if (m.kind === 'claim' && m.round === round) choose(from, m.role as number);
   if (m.kind !== 'sit' || seats.some(s => s.id === from) || seats.length >= limit || round) return;
-  const chair = [0, 1, 2, 3, 4, 5, 6, 7].find(i => !seats.some(s => s.chair === i))!;
+  const free = (i: number) => !seats.some(s => s.chair === i);
+  const chair = typeof m.chair === 'number' && Number.isInteger(m.chair) && m.chair >= 0 && m.chair < 4 && free(m.chair)
+    ? m.chair : [0, 1, 2, 3, 4, 5, 6, 7].find(free)!;
   // Joining a fourth changes the third job from reader to keeper. Require a new choice.
   roster([...seats.map(s => seats.length === 3 && s.role === 2 ? { ...s, role: -1 } : s),
     { id: from, name: player.tag || player.cls.name, role: -1, chair }]);

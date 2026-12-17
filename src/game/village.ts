@@ -505,13 +505,15 @@ function bindPointer(): void {
     const at = pointOf(e);
     const o = dropNameAt(at.clientX, at.clientY) || pointClaimed(at.clientX, at.clientY) ? null
       : alt ? objectAt(at.clientX, at.clientY) : over(e);
-    if (!o && (alt || e.target === canvas && viewMode() === 'top') && hooks.active() && !dialogOpen()
+    if ((!o || o.use === 'wordwatch') && (alt || e.target === canvas && viewMode() === 'top') && hooks.active() && !dialogOpen()
       && !G.menuOpen && !overPanels.at(at.clientX, at.clientY) && !pointClaimed(at.clientX, at.clientY)
-      && !dropNameAt(at.clientX, at.clientY) && G.arena.seats.some(s => s.piano || s.bed)) {
+      && !dropNameAt(at.clientX, at.clientY) && G.arena.seats.some(s => s.wordwatch !== undefined || s.piano || s.bed)) {
       ndc.set(at.clientX * 2 / innerWidth - 1, 1 - at.clientY * 2 / innerHeight);
       ray.setFromCamera(ndc, G.camera);
       const hit = seatPointed(ray.ray, G.arena.seats, G.player.pos, 25);
-      if (hit && G.player.sitting.useAt(G.player, hit.seat)) {
+      if (hit && (hit.seat.wordwatch !== undefined
+        ? G.player.sitting.playAt(G.player, hit.seat)
+        : !o && G.player.sitting.useAt(G.player, hit.seat))) {
         e.preventDefault();
         e.stopPropagation();
         return;

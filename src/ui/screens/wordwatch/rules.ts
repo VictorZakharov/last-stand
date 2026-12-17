@@ -3,6 +3,7 @@ import { DAWN, FAMILIES, GOAL, SEALS, SIDE } from '../../../data/wordwatch.ts';
 import { WORDS } from '../../../data/wordwatchWords.ts';
 
 export type Seal = keyof typeof SEALS;
+export const MAX_CLUE = 6;
 type Guild = 'sun' | 'moon';
 export interface Seat { id: string; name: string; role?: number }
 export interface Card { word: string; shown: boolean; seal?: Seal }
@@ -115,7 +116,8 @@ export function legalClue(v: Round, word: string): boolean {
 export function play(d: Deal, from: string, revision: number, m: Move): boolean {
   if (!m || d.result || revision !== d.revision || d.seats[actor(d)].id !== from) return false;
   if (m.kind === 'clue' && !d.clue) {
-    if (typeof m.word !== 'string' || !legalClue(d, m.word) || ![1, 2, 3, 4].includes(m.count)) return false;
+    if (typeof m.word !== 'string' || !legalClue(d, m.word)
+      || !Number.isInteger(m.count) || m.count < 1 || m.count > MAX_CLUE) return false;
     call(d, m.word.toUpperCase(), m.count);
   } else if (m.kind === 'pass' && d.clue) {
     next(d);

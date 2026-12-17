@@ -209,7 +209,15 @@ export class Sitting {
 
   useAt(me: Sitter, seat: Seat): boolean {
     if (this.under || !(seat.piano || seat.bed) || this.asked > 0) return false;
-    const spot = seatSpotAt(seat, seat.ax, seat.az, me.pos, me.radius);
+    return this.requestSeat(me, seat, seatSpotAt(seat, seat.ax, seat.az, me.pos, me.radius));
+  }
+
+  playAt(me: Sitter, seat: Seat): boolean {
+    if (this.under || seat.wordwatch === undefined || this.asked > 0) return false;
+    return this.requestSeat(me, seat, seatSpot(seat, me.pos.x, me.pos.z, me.radius));
+  }
+
+  private requestSeat(me: Sitter, seat: Seat, spot: SeatSpot | null): boolean {
     if (!spot || seatTaken(spot, me)) return false;
     this.asked = SIT.asked;
     this.askedSeat = seat;

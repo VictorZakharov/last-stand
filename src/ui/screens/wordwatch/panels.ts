@@ -1,6 +1,6 @@
 // Public information only. Seat choices describe the two jobs before anyone receives a key.
 import { GOAL, DAWN } from '../../../data/wordwatch';
-import { actor, roleAt, score, rivals, type View } from './rules';
+import { actor, MAX_CLUE, roleAt, score, rivals, type View } from './rules';
 import { capacity, host, resizeTable, claim, myPlace, ready, type Table } from './table';
 import { watchSounds } from '../../../core/sounds/wordwatch';
 import { scrollToTop } from '../../kit/drawn';
@@ -140,7 +140,7 @@ export function playLog(names: { role: string; name: string }[], history: string
 const chapters = [
   ['How to play',
     ['Choose a role', 'Each side needs a Keeper and a Reader. Sun goes first. The host deals and can play either role. Playing alone? The Wisp gives you clues.'],
-    ['Keeper · Give the clue', 'Only Keepers see all the seals. Find words with your team’s seal. Give your Reader one word and a number from 1 to 4 to say how many cards it connects. Never use a word on the board.'],
+    ['Keeper · Give the clue', `Only Keepers see all the seals. Give one clue word and tap the number to choose how many cards it connects, from 1 to ${MAX_CLUE}. Never use a word on the board.`],
     ['Reader · Pick the cards', 'Tap a word to reveal its seal. The number is a hint. Keep guessing as long as you like, then tap End turn. Fog or a rival seal ends your turn immediately.'],
     ['Try this clue', 'The Sun Keeper sees Suns under APPLE and PEAR and gives ORCHARD × 2. The Sun Reader picks APPLE, then tries PEAR. Both score. The Reader can still try a third word.']],
   ['Seals',
