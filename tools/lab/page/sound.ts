@@ -446,15 +446,17 @@ const SCENES: Record<string, Scene> = {
     most: -38,
   },
   reactions: {
-    what: 'Both solo cheers, a sleeve and seven palm contacts at the table',
+    what: 'Three solo cheers, four thoughtful hums and seven recorded palm contacts at the table',
     most: -29,
     cues: [
       { at: .12, sound: ['emotes.cloth'] },
       { at: .3, sound: ['emotes.cheer'] },
-      { at: 2.1, sound: ['emotes.cheer'], args: [1, true] },
-      ...Array.from({ length: 7 }, (_, i) => ({ at: 4 + i * .4, sound: ['emotes.clap'] })),
+      { at: 2.1, sound: ['emotes.cheer'], args: [1, 1] },
+      { at: 3.9, sound: ['emotes.cheer'], args: [1, 2] },
+      ...Array.from({ length: 4 }, (_, i) => ({ at: 5.7 + i * 1.6, sound: ['emotes.think'], args: [1, i] })),
+      ...Array.from({ length: 7 }, (_, i) => ({ at: 12.1 + i * .4, sound: ['emotes.clap'], args: [1, i] })),
     ],
-    held: [4, 6.6],
+    held: [12.1, 14.75],
   },
   guardianWalk: GUARDIAN_WALK,
   bolt: {

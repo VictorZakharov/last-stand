@@ -35,7 +35,19 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 - Dove pavilion (`core/sounds/dove.ts`), two ElevenLabs Sound Effects v3 takes for the Homestead.
   `npm run music -- sfx` cuts coo (2.4 s) from 0.10 to 2.25, fade 0.14, and flutter (1.24 s)
   from 0.08 to 1.23, fade 0.15. Check the close mix with `lab sound pavilion`. The room fades it with distance.
-- Emotes (`core/sounds/emotes.ts`), ElevenLabs Sound Effects v3, one solo victory whoop.
-  Cut `sfx-emote-cheer.mp3` from HfSCeLdnFqcDWHkNSPIr at 0.035 to 1.35 s, fade 0.15, and
-  `sfx-emote-whoop.mp3` from KmXYj0KAl4OkdlTBthWx at 0 to 1.34 s, fade 0.14.
-  Warm only the hero's take on Cheer. The sleeve and each hand contact use WebAudio.
+- Emotes (`core/sounds/emotes.ts`), ElevenLabs Sound Effects v3. The first three solo cheers
+  play in order. The sender supplies the take so a late joiner hears the same one.
+  Alternate two handclaps on palm contact. Think cycles through four hums as the hand reaches the chin.
+  The sleeve uses WebAudio. Check the mix with `lab sound reactions`.
+
+  | Clip | Generation | Cut (s) | Fade (s) |
+  | --- | --- | --- | --- |
+  | `sfx-emote-cheer.mp3` | HfSCeLdnFqcDWHkNSPIr | 0.035 to 1.35 | 0.15 |
+  | `sfx-emote-whoop.mp3` | KmXYj0KAl4OkdlTBthWx | 0 to 1.34 | 0.14 |
+  | `sfx-emote-hurrah.mp3` | VP5gDYIOWiDXp2C1bCNu | 0.005 to 1.46 | 0.12 |
+  | `sfx-emote-clap.mp3` | JwZEr34TrJOWfYXwN05X | 0 to 0.24 | 0.07 |
+  | `sfx-emote-clap-soft.mp3` | GEjINSzF1E5uq8R3OLOD | 0.016 to 0.27 | 0.075 |
+  | `sfx-emote-think-1.mp3` | Hllo7pdBnkGPcIe6G6k5 | 0.09 to 1.29 | 0.12 |
+  | `sfx-emote-think-2.mp3` | 07P2CZAnYvRELBXA74nh | 0.095 to 1.33 | 0.15 |
+  | `sfx-emote-think-3.mp3` | bphxvP1HyBDPYfSQ0jL4 | 0.13 to 1.45 | 0.12 |
+  | `sfx-emote-think-4.mp3` | 47TiOGRL653C1vQmOvfe | 0.105 to 1.47 | 0.12 |
