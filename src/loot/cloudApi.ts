@@ -57,6 +57,16 @@ async function call(method: string, path: string, init: { json?: unknown; body?:
 
 const json = async <T>(r: Promise<Response>): Promise<T> => (await r).json() as Promise<T>;
 
+export interface ChessLink {
+  linked: { username: string; playerId: number } | null;
+  pending: { username: string; code: string; until: number } | null;
+}
+
+export type ChessAction = { action: 'start'; username: string } | { action: 'verify'; code: string } | 'remove';
+export const chessLink = (action?: ChessAction): Promise<ChessLink> =>
+  json(call(action === 'remove' ? 'DELETE' : action ? 'POST' : 'GET', '/chess',
+    action && action !== 'remove' ? { json: action } : {}));
+
 // --- passkeys: the options as JSON to the browser's ArrayBuffers and back ------------------------------------
 const toBytes = (b64url: string): ArrayBuffer => {
   const b64 = b64url.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (b64url.length % 4)) % 4);

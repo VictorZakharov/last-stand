@@ -56,6 +56,7 @@ body.chess-shown #touch-village { display: none; }
 .ch-actions { display: flex; gap: 5px; }
 .ch-actions .btn { flex: 1; min-width: 0; padding: 4px 3px; font-size: 13px; }
 .ch-help { font-size: 13px; color: var(--ink-dim); }
+.ch-proof { font-size: 14px; line-height: 1.3; }
 .ch-feedback { font-size: 13px; color: #ffaf86; }
 .ch-status { flex: none; margin: 0; font-size: 14px; line-height: 1.35; color: var(--ink); }
 .ch-reward { margin-top: 3px; font-size: 14px; font-weight: 700; color: var(--rc); }

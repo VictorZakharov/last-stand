@@ -9,6 +9,7 @@ export default {
   options: {
     ...COMMON_OPTIONS,
     film: { kind: 'switch', help: 'record numbered JPEGs at 20 fps under out/chessdemo' },
+    link: { kind: 'switch', help: 'use a signed-in account and a simulated public profile proof' },
     canary: { kind: 'switch', help: 'forget the rating between visits and require the check to notice' },
   },
   async each(side, options, session) {
@@ -24,7 +25,7 @@ export default {
         writeFileSync(join(dir, file), Buffer.from(data, 'base64'));
       });
     }
-    return side.command('chessDemo', { film: !!options.film, canary: !!options.canary }, {
+    return side.command('chessDemo', { film: !!options.film, canary: !!options.canary, link: !!options.link }, {
       ms: options.film ? 112_000 : 20_000, at: 'opening a match in the shop', setBy: 'chessdemo.mjs',
     });
   },
