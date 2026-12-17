@@ -4,6 +4,7 @@
 // shows the class's trial (game/trialsQuest.ts, ui/screens/trials). Read by data/houses.ts with every other house's
 // file in this folder.
 import type { House } from '../houses';
+import { CAMERA } from '../balance';
 import { CHAMBER, CRACK } from '../sunkenTrials';
 
 declare module '../houses' {
@@ -25,7 +26,11 @@ export const HOUSE: House = {
   // (an island of rock in a vast cavern, its edges dropping to water far below, the roof lost high in the dark: from
   // Kenneth, "cave wayyyy too small, and it should be like an island ish thing, around it are crevices/cliff off into
   // some water wayyyy down, and ceiling should be a lot higher"; `half` is the island's reach, the cavern far wider)
-  id: 'trials', name: CHAMBER.name, half: [16, 15], high: 46, zoom: { least: 0.75, most: 1.3 },
+  id: 'trials', name: CHAMBER.name, half: [16, 15], high: 46,
+  // (it starts out wide, the island seen, and the wheel and a pinch take it in as close as anywhere: held from 0.75 in,
+  // the zoom came in at its closest and the wheel did nothing toward him, from play: "cannot zoom in the camera in top
+  // down")
+  zoom: { least: CAMERA.minZoom, most: 1.3, start: 0.75 },
   way: { x: CRACK.x, z: CRACK.z, facing: CRACK.facing },
   out: { name: 'Way up', verb: 'Ascend', at: CLIMB.at, stand: CLIMB.stand },
   inside: ARRIVE,

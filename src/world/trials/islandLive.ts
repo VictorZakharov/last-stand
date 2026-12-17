@@ -5,6 +5,7 @@
 // as the eye looks.
 import { type Mesh, type Node, type PointLight, type UnlitMaterial, type Vec3, type LitMaterial }
   from '../../engine/api/index.ts';
+import { CAMERA } from '../../data/balance';
 import { HOUSES } from '../../data/houses';
 import { STONE } from '../../data/houses/trials';
 import { CHAMBER, RIM_ORDER } from '../../data/sunkenTrials';
@@ -24,8 +25,8 @@ import { ease, MOUTH, TUNNEL } from './shape';
 import { eyeInTunnel, inTunnel } from './tunnel';
 import { liveFall } from './walls';
 
-/** the top view's zoom held in the tunnel: close, the passage filling the view */
-const TUNNEL_ZOOM = { least: 0.6, most: 0.8 } as const;
+/** the top view's zoom held in the tunnel: never out past the passage filling the view, in as close as anywhere */
+const TUNNEL_ZOOM = { least: CAMERA.minZoom, most: 0.8 } as const;
 /** the frame's light while the chamber sleeps and no cutscene plays (`liftScene`: round 22, "darker while dormant") */
 const DORMANT_LIGHT = 0.7;
 /** how far up the tunnel from its mouth the eye over it must stand to see the portal (m): beside it, its jambs hide

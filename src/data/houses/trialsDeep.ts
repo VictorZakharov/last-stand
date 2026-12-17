@@ -6,6 +6,7 @@
 // larger"), built only as a trial first needs it (`later`). Read by data/houses.ts with every other house's file in
 // this folder: its place in `ROOM_IDS` is on the wire (net/protocol.ts' `trials-deep-1`).
 import type { House } from '../houses';
+import { CAMERA } from '../balance';
 
 declare module '../houses' {
   interface RoomIds { trialsDeep: true }
@@ -17,8 +18,9 @@ export const DEEP = { name: 'The Guardian\'s Deep', reach: 30, arrive: { x: 0, z
 
 export const HOUSE: House = {
   id: 'trialsDeep', name: DEEP.name, half: [DEEP.reach + 1, DEEP.reach + 1], high: 66,
-  // (more of it seen from above than the chamber: the fight reaches 18 m round the stone)
-  zoom: { least: 0.95, most: 1.6 },
+  // (more of it seen from above than the chamber as he comes in: the fight reaches 18 m round the stone; in as close
+  // as anywhere by the wheel, as the chamber's)
+  zoom: { least: CAMERA.minZoom, most: 1.6, start: 0.95 },
   from: 'trials', later: true,
   inside: DEEP.arrive,
   // (the way back to the chamber: the trial called off, a ring of light behind where he was set down)

@@ -37,8 +37,9 @@ export interface House {
   out?: { name: string; verb: string; at?: [number, number]; stand?: [number, number] };
   /** where a hero coming in stands and faces (the room's frame), `ENTER_IN` in from its front wall unless given */
   inside?: { x: number; z: number; facing: number };
-  /** the top view's zoom held inside it (game/rooms.ts' `ROOM_ZOOM` unless set: a cavern wants more of it seen) */
-  zoom?: { least: number; most: number };
+  /** the top view's zoom held inside it (game/rooms.ts' `ROOM_ZOOM` unless set: a cavern wants more of it seen), and
+   *  where it starts as he comes in (`start`, the village's own brought into the range unless set) */
+  zoom?: { least: number; most: number; start?: number };
   objects?: (half: [number, number]) => Omit<VillageObject, 'room'>[];
   /** windows of its own in its back and side walls (world/rooms.ts `shell`; the front's two are every room's): each
    *  its wall, its middle along it (the wall's frame, faced from inside: x to the right) and its sill's and head's

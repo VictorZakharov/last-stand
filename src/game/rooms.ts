@@ -313,7 +313,7 @@ function goIntoRoom(id: RoomId, slot = 0): void {
   // (his zoom reset as he comes into a house, each view's: from above the village's own, held to the room's range,
   // a house's own where it has one: the Trials' chamber is wider)
   holdZoom({ ...(HOUSES[id].zoom ?? ROOM_ZOOM), boom: ROOM_BOOM });
-  setZoom(CAMERA.lobbyZoom);
+  setZoom(HOUSES[id].zoom?.start ?? CAMERA.lobbyZoom);
   if (slot > 0) {
     const [ox, oz] = JOIN_SPOTS[(slot - 1) % JOIN_SPOTS.length];
     const pos = { x: at.x + ox, z: at.z + oz };
