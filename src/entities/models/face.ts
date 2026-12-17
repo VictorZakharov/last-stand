@@ -223,6 +223,8 @@ const BASE_FACES: Record<BaseFace, FaceShape> = {
   // a strong jaw and chin, a brow over deep-set eyes, a straight nose
   warrior: { warriorFeatures: true, jaw: 55.2, chin: 10, chinFwd: -3.4, brow: 1.7, cheek: 0.9, noseLen: 50, noseW: 15, nosePro: 1.34, hump: 0, lips: 0.79, long: 0.96, tip: 1.08, eyeOpen: 3.15, iris: [0.389, 0.358, 0.245], beardDepth: 0.8, browFwd: 5.5, foreheadFwd: 10, noseRoot: 11, skullFwd: -3.7, lipFwd: 9.8, mouthW: 1.07, mouthUp: 6, beardLine: 22, browDrop: 2.6, masseter: 53, stacheCurve: 8, beardUnder: -12, lowerW: 60, neckW: 48, neckBack: -7, neckBlend: 9, neckCol: [58, 68], neckCords: 4, lidSoft: 4, earFlare: 0.3, zygo: 2, bridgeW: 6.8, eyeTilt: 0.6, lidUp: 1.08, lidLow: 1.01, eyeW: 13.1, muzzleFwd: -1.5,
     templeNarrow: -4.4, lidFold: 5, gridEye: 1,
+    // Follow the skull into the cheek. A flat, thin ear left daylight at the root as he turned.
+    earIn: 2, earThick: 5.5, earRound: 1,
     // (the mask, the skull and the jaw fitted by least squares (tools/facelab/fit.mjs) to the reference rebuilt in 3D from its
     // turnaround (within 1 mm rms) and to its front view's widths; the nose, lips and eyes to the pictures' landmarks)
     mask: { y: [-2, 8, 18, 30, 45, 60, 75, 90, 100, 110, 120, 132, 145, 160, 175, 190],
@@ -832,7 +834,7 @@ const VARIANTS = {
   // a scarred veteran (PR #551, the owner's "Warrior: a scarred veteran's face"): a broad jaw, a heavy jutting brow drawn
   // into a frown over narrowed deep-set eyes, a nose broken once, weathered and ruddy, lined, a little grey in the
   // stubble, and an old scar down through the left brow onto the cheekbone
-  'warrior-veteran': { base: 'warrior', F: { jaw: 55, brow: 2.4, noseW: 14, hump: 0, eyeOpen: 2.5, browFwd: 10, occiput: 12, browDrop: 5, earFlare: 0.15, earIn: 2, earThick: 5.5, earRound: 1, zygo: 3, browFrown: 3,
+  'warrior-veteran': { base: 'warrior', F: { jaw: 55, brow: 2.4, noseW: 14, hump: 0, eyeOpen: 2.5, browFwd: 10, occiput: 12, browDrop: 5, earFlare: 0.15, zygo: 3, browFrown: 3,
     maskCheekbones: true, mask: { ...BASE_FACES.warrior.mask!, hollow: 1.5 } },
     L: { skin: [0.76, 0.54, 0.44], hair: [0.12, 0.09, 0.06], beardHair: [0.25, 0.18, 0.12], flush: 1.1, grey: 0.12, age: 0.8, brows: 1.25, hairDrop: 8, nape: 35, contour: 0.9, browY: -8, templeDrop: 8, folds: 0.7, scar: 1, fringe: 0.45 } },
   // a northman (the warrior's face options, D): a full red-brown beard, pale blue eyes, a long mane
