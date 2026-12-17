@@ -7,6 +7,7 @@ import { GITHUB_CANARY, githubFits } from '../uiGithub';
 
 /** how far along its bar is pictured */
 const LOADING_SHARE = '0.4';
+const GAP_CANARY = { name: 'progress over the sword', what: 'the gap removed from the underline' };
 /** a tip of the longest kind, so the link is checked clear of two lines of it */
 const TIP = '<b>TIP</b>Bank after a hard wave: everything you carry is lost if you fall before you leave the arena.';
 
@@ -46,25 +47,55 @@ function closeLoading(): void {
   shown = null;
 }
 
+// Positions in the 1040 px strip. Both moving edges must reach their respective tips
+// at the very same progress, while the sword is outside both painted clips.
+function checkUnderline(track: HTMLElement, found: Found): void {
+  const bar = track.getBoundingClientRect();
+  const sides = track.querySelectorAll<HTMLElement>('.ld-side');
+  const size = `${innerWidth}x${innerHeight}`;
+  if (sides.length !== 2 || !bar.width || bar.left < 0 || bar.right > innerWidth) {
+    found.problems.push(`${size}: missing or clipped underline`);
+    return;
+  }
+  const sword = document.elementsFromPoint(bar.left + bar.width * .51, bar.top + bar.height / 2);
+  if (sword.some(element => element.matches('.ld-side'))) found.problems.push(`${size}: ${GAP_CANARY.name}`);
+  for (const share of [.4, 488 / 954, .53, 1]) {
+    track.style.setProperty('--p', String(share));
+    for (const [index, side] of sides.entries()) {
+      const expected = bar.left + (share * 954 + index * 86) / 1040 * bar.width;
+      const edge = side.querySelector('.ld-window')!.getBoundingClientRect().right;
+      const glow = side.querySelector('.ld-fill')!.getBoundingClientRect().right;
+      const art = side.querySelector('canvas')!.getBoundingClientRect();
+      if (Math.abs(edge - expected) > 1 || Math.abs(glow - expected) > 1
+        || Math.abs(art.left - bar.left) > 1 || Math.abs(art.width - bar.width) > 1) {
+        found.problems.push(`${size}: underline side ${index} lost its place at ${share}`);
+      }
+    }
+  }
+  track.style.setProperty('--p', LOADING_SHARE);
+}
+
 async function loadingShown(canary: boolean, lab: Lab): Promise<Found> {
   if (!shown) return { lines: ['  no loading screen in this tree'], problems: [] };
   const found = await githubFits('loading', canary, lab);
-  const line = shown.querySelector('.ld-window canvas');
-  if (!line || canary) return found;
+  const track = shown.querySelector<HTMLElement>('.ld-bar')!;
+  if (!track.querySelector('.ld-window canvas')) return found;
+  for (const layer of track.querySelectorAll<HTMLElement>('.ld-window, canvas, .ld-fill')) {
+    layer.style.transition = 'none';
+  }
+  if (canary) {
+    track.style.setProperty('--gap', '0%');
+    checkUnderline(track, found);
+    track.style.removeProperty('--gap');
+    return found;
+  }
   if (!shown.classList.contains('painted')) found.problems.push('The loading art did not decode');
   const original = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio };
   try {
     for (const [width, height] of layouts) {
       await lab.showOn({ width, height, ratio: 1 });
       await lab.step(2);
-      const bar = shown.querySelector('.ld-bar')!.getBoundingClientRect();
-      const windowBox = line.parentElement!.getBoundingClientRect();
-      const art = line.getBoundingClientRect();
-      const share = (windowBox.right - bar.left) / bar.width;
-      if (!bar.width || bar.left < 0 || bar.right > width || Math.abs(share - Number(LOADING_SHARE)) > .01
-        || Math.abs(art.left - bar.left) > 1 || Math.abs(art.width - bar.width) > 1) {
-        found.problems.push(`${width}x${height}: underline moved or progress at ${share}`);
-      }
+      checkUnderline(track, found);
       const tip = shown.querySelector('.ld-tip')!.getBoundingClientRect();
       const stage = shown.querySelector('.ld-sub')!.getBoundingClientRect();
       if (tip.top < stage.bottom || tip.bottom > height) found.problems.push(`${width}x${height}: tip does not fit`);
@@ -76,7 +107,7 @@ async function loadingShown(canary: boolean, lab: Lab): Promise<Found> {
     await lab.showOn(original);
     await lab.step(2);
   }
-  found.lines.push(`  Underline at ${LOADING_SHARE}, labels and link checked at ${layouts.length} sizes`);
+  found.lines.push(`  Underline handoff, labels and link checked at ${layouts.length} sizes`);
   return found;
 }
 
@@ -86,6 +117,6 @@ const STATE: Steps = {
   close: closeLoading,
   check: loadingShown,
   pictures: async () => pictures,
-  canary: caught(GITHUB_CANARY),
+  canary: caught(GITHUB_CANARY, GAP_CANARY),
 };
 export default STATE;

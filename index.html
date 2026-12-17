@@ -94,14 +94,20 @@
     #loading .ld-flare { position: absolute; width: 16%; aspect-ratio: 3; translate: -50% -50%;
       background: radial-gradient(ellipse, #ffebc9 0%, #ff8a3440 6%, #fc520b12 22%, transparent 68%);
       animation: ld-glint 4s ease-in-out infinite; }
-    /* A moving window over the painted underline. Equal opposite translations leave the engraving stationary. */
+    /* The track runs only over the engraving. Clip both copies at the tips (x=798 and 884
+       in the painting) and start the second one a sword's width ahead. Even a single long
+       compositor transition crosses straight from one tip to the other. */
     #loading .ld-bar { position: absolute; left: calc(310 / 1672 * 100%); top: calc(452 / 941 * 100%);
-      width: calc(1040 / 1672 * 100%); height: calc(50 / 941 * 100%); }
+      width: calc(1040 / 1672 * 100%); height: calc(50 / 941 * 100%);
+      --tip: calc(488 / 1040 * 100%); --gap: calc(86 / 1040 * 100%); --run: calc(100% - var(--gap)); }
+    #loading .ld-side { position: absolute; inset: 0; --skip: 0%; --edge: calc(var(--skip) + var(--p) * var(--run));
+      clip-path: inset(0 calc(100% - var(--tip)) 0 0); }
+    #loading .ld-side.b { --skip: var(--gap); clip-path: inset(0 0 0 calc(var(--tip) + var(--gap))); }
     #loading .ld-bar :is(.ld-window, canvas, .ld-fill) { position: absolute; inset: 0; width: 100%; height: 100%;
       transition: transform .35s ease-out; }
-    #loading .ld-window { overflow: hidden; transform: translateX(calc((var(--p) - 1) * 100%)); }
-    #loading .ld-window canvas { transform: translateX(calc((1 - var(--p)) * 100%)); }
-    #loading .ld-fill { transform-origin: left; transform: scaleX(var(--p));
+    #loading .ld-window { overflow: hidden; transform: translateX(calc(var(--edge) - 100%)); }
+    #loading .ld-window canvas { transform: translateX(calc(100% - var(--edge))); }
+    #loading .ld-side .ld-fill { left: var(--skip); width: var(--run); transform-origin: left; transform: scaleX(var(--p));
       background: radial-gradient(ellipse 3% 32% at 100% 50%, #fffbdc, #ff903a77 30%, transparent); }
     #loading.blowing .ld-fill { opacity: 0; }
     .logo-art { position: relative; aspect-ratio: 700 / 330; }
@@ -306,8 +312,14 @@
     <div class="ld-logo" role="img" aria-label="Last Stand">
       <canvas class="ld-shield" width="1672" height="941"></canvas>
       <div class="ld-bar">
-        <div class="ld-window"><canvas width="1040" height="50"></canvas></div>
-        <div class="ld-fill"></div>
+        <div class="ld-side">
+          <div class="ld-window"><canvas width="1040" height="50"></canvas></div>
+          <div class="ld-fill"></div>
+        </div>
+        <div class="ld-side b">
+          <div class="ld-window"><canvas width="1040" height="50"></canvas></div>
+          <div class="ld-fill"></div>
+        </div>
       </div>
     </div>
     <div class="ld-powered">Powered by Bulwark</div>

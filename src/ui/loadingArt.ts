@@ -17,7 +17,6 @@ async function paintLoading(root: HTMLElement): Promise<void> {
   }
   if (!root.isConnected) return;
   const shield = scene.querySelector<HTMLCanvasElement>('.ld-shield')!;
-  const line = scene.querySelector<HTMLCanvasElement>('.ld-window canvas')!;
   const ctx = shield.getContext('2d', { willReadFrequently: true })!;
   ctx.drawImage(source, 0, 0);
   const art = ctx.getImageData(0, 0, shield.width, shield.height);
@@ -40,11 +39,13 @@ async function paintLoading(root: HTMLElement): Promise<void> {
     }
   }
   // The gold is already in the picture. Span its narrow footprint with the background above
-  // and below it, leaving the sword intact. The moving window puts back those exact pixels.
-  const strip = line.getContext('2d')!;
-  strip.drawImage(source, 310, 452, line.width, line.height, 0, 0, line.width, line.height);
+  // and below it, leaving the sword intact. Each window reveals its own side of the same
+  // strip so the gust can still take the whole engraving from either canvas.
+  for (const line of scene.querySelectorAll<HTMLCanvasElement>('.ld-window canvas')) {
+    line.getContext('2d')!.drawImage(source, 310, 452, line.width, line.height, 0, 0, line.width, line.height);
+  }
   for (let x = 310; x < 1350; x++) {
-    if (x > 802 && x < 881) continue;
+    if (x >= 798 && x < 884) continue;
     const jewel = Math.min(Math.abs(x - 777), Math.abs(x - 904));
     const half = Math.max(13, 24 - jewel * .45, 17 - Math.abs(x - 1292) * .5);
     const a = 476 - Math.ceil(half), b = 477 + Math.ceil(half);
