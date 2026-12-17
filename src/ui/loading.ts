@@ -35,7 +35,14 @@ function creepTo(progress: number): number {
   return progress + CREEP_SHARE * (next - progress);
 }
 
-const fill = (): HTMLElement | null => el().querySelector<HTMLElement>('.ld-fill');
+// Keep the window, its counter-moving image and the light at its edge on one transition.
+function advance(progress: number, transition = ''): void {
+  const root = el();
+  for (const layer of root.querySelectorAll<HTMLElement>('.ld-window, .ld-window canvas, .ld-fill')) {
+    layer.style.transition = transition;
+  }
+  root.style.setProperty('--p', String(progress));
+}
 
 /** Show a step, then wait until the browser has painted it: the work that follows blocks the main thread. */
 export async function loadingStep(label: string, progress: number): Promise<void> {
@@ -43,16 +50,11 @@ export async function loadingStep(label: string, progress: number): Promise<void
   if (!tipTimer) { showTip(); tipTimer = window.setInterval(showTip, 6000); }
   sub().textContent = label;
   recorder.bootStep(label);
-  const bar = fill();
-  if (bar) {
-    // A cold WebGL2 driver can spend 20 s each on the village and hero. Move promptly
-    // to the new stage, then keep advancing inside it while the shaders link.
-    const linking = AHEAD.boot && (progress === 0.24 || progress === 0.35);
-    bar.style.transition = linking
-      ? 'transform 32s cubic-bezier(.025, .45, .5, .75)'
-      : `transform ${CREEP_S}s ${CREEP_EASE}`;
-  }
-  el().style.setProperty('--p', String(creepTo(progress)));
+  // A cold WebGL2 driver can spend 20 s each on the village and hero.
+  const linking = AHEAD.boot && (progress === 0.24 || progress === 0.35);
+  advance(creepTo(progress), linking
+    ? 'transform 32s cubic-bezier(.025, .45, .5, .75)'
+    : `transform ${CREEP_S}s ${CREEP_EASE}`);
   await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r)));
 }
 
@@ -107,9 +109,7 @@ export const loadingLeft = new Promise<void>((resolve) => { resolveLeft = resolv
 export function loadingDone(onReveal: () => void): void {
   const l = el();
   // (its last stretch at the page's own pace, 0.35 s: the boot's work is done)
-  const bar = fill();
-  if (bar) bar.style.transition = '';
-  l.style.setProperty('--p', '1');
+  advance(1);
   const plain = plainExit();
   if (plain) dropWind();
   let blow: LogoBlow | null | undefined = plain ? null : undefined;
@@ -125,7 +125,7 @@ export function loadingDone(onReveal: () => void): void {
   const tick = (now: number): void => {
     smooth = now - last < SMOOTH_MS ? smooth + 1 : 0;
     last = now;
-    const waiting = smooth < SMOOTH_FRAMES || blow === undefined;
+    const waiting = smooth < SMOOTH_FRAMES || blow === undefined || now - start < 350;
     if (waiting && now - start < MAX_WAIT_MS) { requestAnimationFrame(tick); return; }
     left = true;
     clearInterval(tipTimer);

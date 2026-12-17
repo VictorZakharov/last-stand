@@ -403,6 +403,8 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
   not down as `down` is taken. Copy the chosen pictures into `docs/screenshots` as JPEGs (quality 86: 150 to 460 KB
   each at 1600x900; `docs/screenshots/AGENTS.md`).
 - `wind`: the loading screen's exit as it hands over to the lobby's logo (`page/wind.ts`, `src/ui/logoWind.ts`).
+  With `--film` instead, record a real boot through the reveal in `out/wind/loading.mp4` at normal speed
+  (`--screen 1280x720@1`, `--first` for a first visit). Requires ffmpeg on the path.
   The loading screen is put back over the lobby (index.html's, fetched) and its exit run on the lab's clock into the
   lobby logo, the window put on the screens `--resize` names one after another as the particles fly (on
   `--screen 1536x864@1.25`, `--resize 1920x1080@1.25,1536x864@1.25` is full screen and back at 125%, the owner's; the

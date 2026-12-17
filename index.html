@@ -63,82 +63,93 @@
     #loading { --u: max(0.6px, min(100vw / 1500, 100vh / 780)); }
     @media (orientation: portrait) and (max-width: 1000px) { #loading { --u: max(0.6px, min(1.25px, 100vw / 720)); } }
     @media (max-height: 520px) { #loading { --u: max(0.6px, min(1px, 100vh / 520, 100vw / 1150)); } }
-    #loading { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: calc(14 * var(--u)); padding: calc(16 * var(--u)); overflow: hidden; color: #a8988a; font-family: 'Alegreya Sans', system-ui, sans-serif; }
+    #loading { position: fixed; inset: 0; z-index: 100; overflow: hidden; color: #c9b8a6; font-family: 'Alegreya Sans', system-ui, sans-serif;
+      --scene: min(134vw, 177.68vh); --p: .025; }
     #loading .ld-back { position: absolute; inset: 0; overflow: hidden; pointer-events: none;
-      background: radial-gradient(ellipse 80% 60% at 50% 46%, #2a0a06 0%, #120504 45%, #050303 100%); }
-    /* exit: ui/logoWind.ts blows the logo away as particles (.blowing), then the backdrop fades to the lobby (.done); with reduced motion it all just fades */
-    #loading.blowing > :is(.ld-powered, .ld-rule, .ld-bar, .ld-sub, .ld-tip, .ld-gh) { opacity: 0; transition: opacity .4s; }
+      background: radial-gradient(ellipse at 50% 40%, #0e0906, #060607 72%); }
     #loading.done { pointer-events: none; }
     #loading.done > .ld-back, #loading.done.plain { opacity: 0; transition: opacity .9s; }
-    /* smoke: a turbulence texture drawn once into a small canvas (its mask in it), drifted by the compositor: as SVG
-       filters at the screen's pixels its tiles took most of a phone's memory for them, and the loading screen blinked */
-    #loading .ld-smoke { position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; object-fit: cover; opacity: 0; will-change: transform; pointer-events: none;
-      transition: opacity .6s; animation: ld-drift 38s ease-in-out infinite alternate; }
-    #loading .ld-smoke.on { opacity: .55; }
-    #loading .ld-smoke.b { scale: -1.3 1.3; animation-duration: 55s; animation-direction: alternate-reverse; }
-    #loading .ld-smoke.b.on { opacity: .35; }
-    #loading .ld-glow { position: absolute; left: 50%; top: 44%; width: 90vmin; height: 55vmin; translate: -50% -50%; border-radius: 50%; pointer-events: none;
-      background: radial-gradient(ellipse, rgba(200,40,14,.34), rgba(120,16,6,.12) 45%, transparent 70%); animation: ld-breathe 3.4s ease-in-out infinite alternate; }
-    /* the logo: forged steel (SVG lighting filter) over a crimson glow */
+    #loading.blowing > :is(.ld-sub, .ld-tip, .ld-gh, .ld-powered) { opacity: 0; transition: opacity .4s; }
+    /* The original scene's 1672 x 941 coordinate system. Keep the whole title even on upright phones. */
+    #loading .ld-logo { position: absolute; width: var(--scene); aspect-ratio: 1672 / 941; left: 50%; top: 50%; translate: -50% -50%; }
+    #loading .ld-shield { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #loading.no-art .ld-logo::before { content: 'Last Stand'; position: absolute; bottom: 52%; width: 100%; text-align: center;
+      font: bold min(10vw, 15vh) Georgia, serif; color: #efc78e; }
+    #loading:not(.painted) .ld-fill { background: linear-gradient(#f9c987, #b45222) center / 100% 2px no-repeat; }
+    #loading .ld-flag { position: absolute; width: min(52vw, 48vh); aspect-ratio: 448 / 400; top: -2.8%; left: -1%; }
+    #loading .ld-flag.b { width: min(41vw, 34vh); aspect-ratio: 320 / 424; left: auto; right: -1%; top: 26%; }
+    #loading .ld-flag canvas { position: absolute; top: 0; height: 100%; transform-origin: left top; }
+    #loading .ld-smoke { position: absolute; bottom: -9%; width: 86%; height: 50%; left: -14%; opacity: .85;
+      animation: ld-drift 12s ease-in-out -5s infinite alternate; }
+    #loading .ld-smoke.b { left: auto; right: -14%; animation-duration: 16s; animation-direction: alternate-reverse; }
+    #loading .ld-ember { position: absolute; width: max(1.5px, calc(3 * var(--u))); aspect-ratio: .62; border-radius: 50%;
+      background: #ffde92; box-shadow: 0 0 3px 1px #ff5500, 0 0 11px 2px #fa3b00bf; animation: ld-rise linear infinite; }
+    #loading .ld-flare { position: absolute; width: 16%; aspect-ratio: 3; translate: -50% -50%;
+      background: radial-gradient(ellipse, #ffebc9 0%, #ff8a3440 6%, #fc520b12 22%, transparent 68%);
+      animation: ld-glint 4s ease-in-out infinite; }
+    /* A moving window over the painted underline. Equal opposite translations leave the engraving stationary. */
+    #loading .ld-bar { position: absolute; left: calc(310 / 1672 * 100%); top: calc(452 / 941 * 100%);
+      width: calc(1040 / 1672 * 100%); height: calc(50 / 941 * 100%); }
+    #loading .ld-bar :is(.ld-window, canvas, .ld-fill) { position: absolute; inset: 0; width: 100%; height: 100%;
+      transition: transform .35s ease-out; }
+    #loading .ld-window { overflow: hidden; transform: translateX(calc((var(--p) - 1) * 100%)); }
+    #loading .ld-window canvas { transform: translateX(calc((1 - var(--p)) * 100%)); }
+    #loading .ld-fill { transform-origin: left; transform: scaleX(var(--p));
+      background: radial-gradient(ellipse 3% 32% at 100% 50%, #fffbdc, #ff903a77 30%, transparent); }
+    #loading.blowing .ld-fill { opacity: 0; }
     .logo-art { position: relative; aspect-ratio: 700 / 330; }
     .logo-art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-    #loading .ld-logo { width: min(calc(620 * var(--u)), 88vw); opacity: 0; transition: opacity .6s; }
-    .fonts-ready #loading .ld-logo { opacity: 1; }
-    #loading .logo-glow { animation: ld-flicker 2.6s ease-in-out infinite alternate; }
-    #loading .ld-rule { position: relative; display: flex; align-items: center; gap: calc(10 * var(--u)); width: min(calc(380 * var(--u)), 72vw); }
-    #loading .ld-rule::before, #loading .ld-rule::after { content: ''; flex: 1; height: calc(1 * var(--u)); background: linear-gradient(90deg, transparent, #7a2a1a); }
-    #loading .ld-rule::after { background: linear-gradient(90deg, #7a2a1a, transparent); }
-    #loading .ld-rule i { width: calc(7 * var(--u)); height: calc(7 * var(--u)); rotate: 45deg; border: calc(1 * var(--u)) solid #b0473a; background: #3a0c08; box-shadow: 0 0 calc(8 * var(--u)) rgba(230,70,40,.7); }
-    #loading .ld-bar { position: relative; width: min(calc(380 * var(--u)), 72vw); height: calc(6 * var(--u)); border-radius: calc(3 * var(--u)); overflow: hidden;
-      background: #140606; box-shadow: inset 0 calc(1 * var(--u)) calc(2 * var(--u)) #000, 0 0 0 calc(1 * var(--u)) #3a1a14, 0 0 0 calc(2 * var(--u)) #0a0303, 0 calc(1 * var(--u)) 0 calc(2 * var(--u)) rgba(200,150,130,.12); }
-    #loading .ld-fill { position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--p, .04));
-      background: linear-gradient(90deg, #5a0e06, #c2300e 55%, #ff8a3a 92%, #ffe0a0); box-shadow: 0 0 calc(12 * var(--u)) rgba(255,90,30,.8); transition: transform .35s ease-out; }
-    #loading .ld-bar::after { content: ''; position: absolute; top: 0; bottom: 0; width: 30%; left: 0;
-      background: linear-gradient(90deg, transparent, rgba(255,220,180,.35), transparent); animation: ld-sweep 1.6s linear infinite; }
-    /* the engine that draws the game (Bulwark, our own, in Rust), under the logo */
-    #loading .ld-powered { position: relative; margin-top: calc(-6 * var(--u)); font-family: 'Cinzel', Georgia, serif;
-      font-size: calc(11 * var(--u)); font-weight: 700; letter-spacing: .32em; text-transform: uppercase; color: #8f7f70; }
+    #loading .ld-powered { position: absolute; bottom: 2vh; left: 2vw; font-family: 'Cinzel', Georgia, serif;
+      font-size: max(9px, calc(10 * var(--u))); letter-spacing: .18em; text-transform: uppercase; color: #af9480; opacity: .7; }
     /* the game's source in the bottom right corner: dim as the Bulwark line, a finger's height on touch */
-    #loading .ld-gh { position: absolute; left: 50%; translate: -50% 0; bottom: max(calc(10 * var(--u)), 1.4vh); display: flex; align-items: center;
+    #loading .ld-gh { position: absolute; right: 2vw; bottom: 1.4vh; display: flex; align-items: center;
       gap: calc(6 * var(--u)); min-height: 28px; padding: 0 calc(6 * var(--u)); font-family: 'Cinzel', Georgia, serif; font-size: calc(11 * var(--u));
       font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: #8f7f70; text-decoration: none; opacity: .7; transition: opacity .2s, color .2s; }
     #loading .ld-gh svg { width: max(14px, calc(15 * var(--u))); height: max(14px, calc(15 * var(--u))); fill: currentColor; }
     #loading .ld-gh:hover, #loading .ld-gh:focus-visible { opacity: 1; color: #c9b8a6; }
     #loading.done .ld-gh { opacity: 0; }
-    #loading .ld-sub { position: relative; min-height: 1.4em; font-family: 'Cinzel', Georgia, serif; font-size: calc(14 * var(--u)); font-weight: 700;
-      letter-spacing: .24em; text-transform: uppercase; text-align: center; color: #c9b8a6; text-shadow: 0 0 calc(10 * var(--u)) rgba(220,60,30,.45); }
-    #loading .ld-tip { position: absolute; left: 50%; bottom: max(calc(24 * var(--u)), 6vh); translate: -50% 0; width: min(calc(560 * var(--u)), calc(100vw - calc(32 * var(--u))));
-      text-align: center; font-size: calc(17 * var(--u)); font-style: italic; color: #8a7a6e; opacity: 0; transition: opacity .6s; }
+    #loading .ld-sub { position: absolute; top: 87%; width: 100%; font: 700 max(11px, calc(13 * var(--u))) 'Cinzel', Georgia, serif;
+      text-align: center; color: #dfb98e; letter-spacing: .23em; text-transform: uppercase; text-shadow: 0 1px 4px black; }
+    #loading .ld-tip { position: absolute; top: 90.5%; width: 96%; left: 2%; text-align: center; font-style: italic;
+      font-size: max(11px, calc(15 * var(--u))); opacity: 0; color: #b69d8a; transition: opacity .6s; }
     #loading .ld-tip.on { opacity: 1; }
-    #loading .ld-tip b { font-style: normal; color: #b0473a; letter-spacing: .16em; font-size: calc(12 * var(--u)); margin-right: calc(8 * var(--u)); }
-    #loading .ld-ember { position: absolute; bottom: -10px; width: calc(4 * var(--u)); height: calc(4 * var(--u)); border-radius: 50%; background: #ffb060;
-      box-shadow: 0 0 calc(6 * var(--u)) calc(1 * var(--u)) rgba(255,110,40,.9); opacity: 0; animation: ld-rise 7s linear infinite; }
-    #loading .ld-ember.s { width: calc(2.5 * var(--u)); height: calc(2.5 * var(--u)); animation-duration: 9.5s; }
-    #loading.failed .ld-bar, #loading.failed .ld-tip { display: none; }
-    #loading.failed .ld-sub { color: #e08070; text-transform: none; letter-spacing: .04em; font-family: 'Alegreya Sans', system-ui, sans-serif; max-width: calc(560 * var(--u)); }
-    @keyframes ld-sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
-    @keyframes ld-breathe { to { opacity: .6; scale: 1.08; } }
-    @keyframes ld-flicker { 0% { opacity: .75; } 40% { opacity: 1; } 55% { opacity: .82; } 100% { opacity: .95; } }
-    @keyframes ld-drift { from { transform: translate(-6%, 3%); } to { transform: translate(6%, -4%); } }
-    @keyframes ld-rise { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: .95; } 60% { transform: translate(var(--dx, calc(20 * var(--u))), -55vh); } 100% { transform: translate(calc(var(--dx, calc(20 * var(--u))) * -.4), -95vh); opacity: 0; } }
-    /* short screens (phones held sideways): the tip joins the column below the status instead of
-       sitting at the screen's bottom edge, where the centred column would run into it; it keeps
-       two lines' height so a longer tip doesn't shift the logo, and the logo fits what is left */
-    @media (max-height: 520px) {
-      #loading { gap: calc(10 * var(--u)); }
-      #loading .ld-logo { width: min(calc(620 * var(--u)), 88vw, (100vh - calc(190 * var(--u))) * 2.12); width: min(calc(620 * var(--u)), 88vw, (100dvh - calc(190 * var(--u))) * 2.12); }
-      #loading .ld-tip { position: relative; left: auto; bottom: auto; translate: none; margin-top: calc(4 * var(--u)); font-size: calc(15 * var(--u)); line-height: 1.3; min-height: 2.6em; }
+    #loading .ld-tip b { font-style: normal; color: #e08050; letter-spacing: .16em; font-size: .8em; margin-right: .6em; }
+    #loading.failed :is(.ld-bar, .ld-tip, .ld-powered) { display: none; }
+    #loading.failed .ld-sub { box-sizing: border-box; top: 55%; left: 50%; translate: -50% 0; max-width: 44em;
+      max-height: calc(45% - 42px); overflow: auto; padding: 1em; color: #ffcdac; background: #080606ee;
+      font: 16px/1.35 system-ui, sans-serif; text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; }
+    @keyframes ld-drift { from { transform: translate(-6%, 6%) scale(1); opacity: .75; }
+      to { transform: translate(7%, -7%) scale(1.18); opacity: 1; } }
+    @keyframes ld-rise { 0% { opacity: 0; transform: translate(0, 10vh) rotate(30deg) scale(.45); }
+      20%, 65% { opacity: .95; } 45% { transform: translate(var(--dx), -5vh) rotate(45deg); opacity: .52; }
+      100% { transform: translate(calc(var(--dx) * .45), -25vh) rotate(8deg) scale(.35); opacity: 0; } }
+    @keyframes ld-glint { 0%, 65%, 100% { opacity: 0; transform: scale(.5); } 80% { opacity: .96; transform: scale(1.3); } }
+    @media (max-height: 720px) {
+      #loading .ld-sub { top: 86%; }
+      #loading .ld-gh { right: 1%; bottom: 0; }
+      #loading .ld-tip { top: 90%; width: 64%; left: 18%; }
+    }
+    @media (max-height: 480px) {
+      #loading .ld-sub { top: 85%; }
+      #loading .ld-tip { top: 90%; width: 55%; left: 22.5%; line-height: 1.15; }
+    }
+    @media (orientation: portrait) {
+      #loading .ld-flag.b { top: auto; bottom: 3%; }
+      #loading .ld-smoke { height: 32%; width: 135%; }
+      #loading .ld-sub { top: 74%; }
+      #loading .ld-tip { top: 79%; width: 64%; left: 18%; line-height: 1.35; text-shadow: 0 1px 3px #000; }
+      #loading .ld-gh { right: 3%; }
     }
     @media (prefers-reduced-motion: reduce) {
-      #loading .ld-glow, #loading .logo-glow, #loading .ld-smoke, #loading .ld-bar::after { animation: none; }
-      #loading .ld-ember { display: none; }
+      #loading :is(.ld-ember, .ld-flare, .ld-smoke) { animation: none; }
+      #loading :is(.ld-ember, .ld-flare) { display: none; }
+      #loading .ld-flag canvas { transform: none !important; }
     }
   </style>
   <link rel="stylesheet" href="/src/ui/styles/index.scss" />
 </head>
 <body>
-  <!-- The "LAST STAND" logo (loading screen and lobby): brushed steel lit as a bevel over a crimson glow -->
+  <!-- The lobby's "LAST STAND" logo: brushed steel lit as a bevel over a crimson glow -->
   <svg class="svg-defs" width="0" height="0" aria-hidden="true" style="position:absolute">
     <defs>
       <linearGradient id="logo-steel" x1="0" y1="0" x2="0" y2="1">
@@ -267,48 +278,20 @@
   <div id="charge-cursor" class="hidden" aria-hidden="true"><b><i></i></b></div>
   <div id="loading" role="status" aria-live="polite">
     <div class="ld-back">
-      <canvas class="ld-smoke" data-seed="7" width="600" height="400" aria-hidden="true"></canvas>
-      <canvas class="ld-smoke b" data-seed="23" width="600" height="400" aria-hidden="true"></canvas>
-      <script>
-        // the smoke drawn once, small, its mask in it: a canvas is drawn by the compositor at its own pixels, where
-        // the SVG filters it was took tiles at the screen's (a phone's 3.75 px a css px: over 100 MB of the 256 its
-        // Chrome has for them, and the whole loading screen blinked as they were dropped and drawn again). A function
-        // on the page: the lab's `wind` puts the loading screen back over the lobby, where a script inserted never runs
-        window.ldSmoke = (loading) => { for (const smoke of loading.querySelectorAll('.ld-smoke')) {
-          const fog = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 1200 800">'
-            + '<filter id="f" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" '
-            + 'baseFrequency=".004 .007" numOctaves="4" seed="' + smoke.dataset.seed + '"/><feColorMatrix '
-            + 'values="0 0 0 0 .55  0 0 0 0 .1  0 0 0 0 .06  0 0 0 1.7 -.6"/></filter>'
-            + '<rect width="1200" height="800" filter="url(#f)"/></svg>';
-          const img = new Image();
-          img.onload = () => {
-            const g = smoke.getContext('2d'), w = smoke.width, h = smoke.height;
-            g.drawImage(img, 0, 0, w, h);
-            // (the mask it had: an ellipse 42% by 38% of its box at 50% 48%, opaque to 15% of the way out, clear by 72%)
-            g.globalCompositeOperation = 'destination-in';
-            g.translate(w * .5, h * .48);
-            g.scale(w * .42, h * .38);
-            const mask = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-            mask.addColorStop(.15, '#000');
-            mask.addColorStop(.72, 'transparent');
-            g.fillStyle = mask;
-            g.fillRect(-3, -3, 6, 6);
-            smoke.classList.add('on');
-          };
-          img.src = 'data:image/svg+xml,' + encodeURIComponent(fog);
-        } };
-        ldSmoke(document.getElementById('loading'));
-      </script>
-      <div class="ld-glow"></div>
-      <i class="ld-ember" style="left:34%;animation-delay:2.7s;--dx:32px"></i><i class="ld-ember" style="left:54%;animation-delay:4.3s;--dx:-49px"></i><i class="ld-ember s" style="left:12%;animation-delay:0.2s;--dx:10px"></i><i class="ld-ember" style="left:41%;animation-delay:7.2s;--dx:37px"></i><i class="ld-ember" style="left:11%;animation-delay:2.0s;--dx:8px"></i><i class="ld-ember s" style="left:50%;animation-delay:2.5s;--dx:-38px"></i><i class="ld-ember" style="left:17%;animation-delay:2.4s;--dx:60px"></i><i class="ld-ember" style="left:7%;animation-delay:7.5s;--dx:43px"></i><i class="ld-ember s" style="left:37%;animation-delay:7.2s;--dx:-36px"></i><i class="ld-ember" style="left:25%;animation-delay:2.8s;--dx:20px"></i><i class="ld-ember" style="left:51%;animation-delay:0.8s;--dx:17px"></i><i class="ld-ember s" style="left:47%;animation-delay:6.0s;--dx:4px"></i><i class="ld-ember" style="left:35%;animation-delay:1.6s;--dx:0px"></i><i class="ld-ember" style="left:39%;animation-delay:0.8s;--dx:59px"></i><i class="ld-ember s" style="left:74%;animation-delay:7.6s;--dx:-60px"></i><i class="ld-ember" style="left:41%;animation-delay:5.2s;--dx:52px"></i><i class="ld-ember" style="left:43%;animation-delay:7.6s;--dx:5px"></i><i class="ld-ember s" style="left:28%;animation-delay:3.7s;--dx:16px"></i><i class="ld-ember" style="left:40%;animation-delay:3.9s;--dx:-40px"></i><i class="ld-ember" style="left:33%;animation-delay:2.7s;--dx:44px"></i><i class="ld-ember s" style="left:9%;animation-delay:0.7s;--dx:-1px"></i><i class="ld-ember" style="left:84%;animation-delay:9.0s;--dx:6px"></i>
+      <img hidden fetchpriority="high" src="/loading-shield.webp" alt="">
+      <canvas class="ld-smoke" width="600" height="300" aria-hidden="true"></canvas>
+      <canvas class="ld-smoke b" width="600" height="300" aria-hidden="true"></canvas>
+      <div class="ld-flag" aria-hidden="true"></div>
+      <div class="ld-flag b" aria-hidden="true"></div>
     </div>
-    <div class="ld-logo logo-art" role="img" aria-label="Last Stand">
-      <svg class="logo-glow" viewBox="0 0 700 330" aria-hidden="true"><use href="#logo-words" fill="#e0280c" filter="url(#logo-glow-blur)"/></svg>
-      <svg viewBox="0 0 700 330" aria-hidden="true"><use href="#logo-words" fill="url(#logo-steel)" filter="url(#logo-metal)"/></svg>
+    <div class="ld-logo" role="img" aria-label="Last Stand">
+      <canvas class="ld-shield" width="1672" height="941"></canvas>
+      <div class="ld-bar">
+        <div class="ld-window"><canvas width="1040" height="50"></canvas></div>
+        <div class="ld-fill"></div>
+      </div>
     </div>
     <div class="ld-powered">Powered by Bulwark</div>
-    <div class="ld-rule"><i></i></div>
-    <div class="ld-bar"><div class="ld-fill"></div></div>
     <div class="ld-sub">Loading…</div>
     <div class="ld-tip"></div>
     <!-- the game's source, quiet in the corner (the pause menu and How to play have it too; never in a fight) -->

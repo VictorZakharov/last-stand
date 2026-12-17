@@ -1,6 +1,6 @@
 // The loading screen's exit: a gust from the right blows the logo's letters away to the left as
 // dust and snow, then the swirl gathers again into the lobby's logo (top left) and becomes it.
-// The steel letters (SVG) are snapshotted and every pixel becomes a point. A point is only drawn
+// The painted shield or the steel letters (SVG) are snapshotted into points. A point is only drawn
 // once the wind has picked it up: the real letters stay on screen and are wiped away just behind the
 // wind front, so no copy of them at rest is ever seen (a coarser snapshot would show as a swap).
 // The glows stay live and fade. Motion is closed-form in the vertex shader (hundreds of thousands
@@ -104,7 +104,9 @@ const letters = (logo: Element): SVGSVGElement | null => logo.querySelector('svg
  *  with `own` (a context made ahead for it: `windAhead`), else the loading screen's made ahead or a new one. */
 export async function prepareBlow(logo: HTMLElement, target: HTMLElement | null,
   own: WindContext | null = null): Promise<LogoBlow | null> {
-  const metal = letters(logo), glow = logo.querySelector<SVGSVGElement>('svg.logo-glow');
+  const shield = logo.querySelector<HTMLCanvasElement>('.ld-shield');
+  if (shield && !logo.closest('.painted')) return null;
+  const metal = shield ? logo : letters(logo), glow = logo.querySelector<SVGSVGElement>('svg.logo-glow');
   if (!metal) return null;
   const box = metal.getBoundingClientRect();
   const tMetal = target && letters(target);
@@ -120,12 +122,28 @@ export async function prepareBlow(logo: HTMLElement, target: HTMLElement | null,
   // the snapshot grid: device pixels when the budget allows (every point lands exactly on the pixel it
   // copies), else coarser, sized from the letters' area (about 45% of their padded box is lit)
   const area = box.width * (1 + 2 * PAD_X) * box.height * (1 + 2 * PAD_Y) * 0.45;
-  const grid = Math.max(1, Math.min(dpr, Math.sqrt(budget / area)));
+  const grid = shield ? Math.min(dpr, shield.width / box.width, Math.sqrt(budget / (box.width * box.height * .25)))
+    : Math.max(1, Math.min(dpr, Math.sqrt(budget / area)));
   const x0 = Math.floor((box.left - box.width * PAD_X) * grid), y0 = Math.floor((box.top - box.height * PAD_Y) * grid);
   const pw = Math.ceil((box.right + box.width * PAD_X) * grid) - x0, ph = Math.ceil((box.bottom + box.height * PAD_Y) * grid) - y0;
-  const vb = metal.viewBox.baseVal, k = box.width / vb.width;   // CSS px per viewBox unit
-  const view = [vb.x + (x0 / grid - box.left) / k, vb.y + (y0 / grid - box.top) / k, pw / grid / k, ph / grid / k];
-  const px = await snapshot(metal, view, pw, ph);
+  let px: Pixels | null;
+  if (metal instanceof SVGSVGElement) {
+    const vb = metal.viewBox.baseVal, k = box.width / vb.width;
+    const view = [vb.x + (x0 / grid - box.left) / k, vb.y + (y0 / grid - box.top) / k, pw / grid / k, ph / grid / k];
+    px = await snapshot(metal, view, pw, ph);
+  } else {
+    // The gust is prepared before the last step. Include the complete underline in its snapshot.
+    const cv = document.createElement('canvas');
+    cv.width = pw; cv.height = ph;
+    const ctx = cv.getContext('2d', { willReadFrequently: true })!;
+    ctx.translate(box.left * grid - x0, box.top * grid - y0);
+    ctx.scale(box.width * grid / shield!.width, box.height * grid / shield!.height);
+    ctx.drawImage(shield!, 0, 0);
+    ctx.drawImage(logo.querySelector<HTMLCanvasElement>('.ld-window canvas')!, 310, 452);
+    px = ctx.getImageData(0, 0, pw, ph).data;
+    // Only lit metal, cloth and tracery become dust, never the dark sky between them.
+    for (let i = 0; i < px.length; i += 4) if (px[i] < 42) px[i + 3] = 0;
+  }
   if (!px) return null;
 
   let lit = 0;
