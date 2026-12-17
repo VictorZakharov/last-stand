@@ -15,7 +15,12 @@ export async function pauseAtTable(lab: Lab, id: 'chess' | 'wordwatch', moments?
     throw Error('Escape did not open the menu over ' + id);
   if (moments) moments.push(await lab.screenNow('Paused'));
   await escape();
-  if (G.menuOpen || game.classList.contains('hidden') || chessMatch() !== match ||
+  if (G.menuOpen || game.hidden) throw Error('Escape did not resume ' + id);
+  await escape();
+  if (!G.menuOpen || !game.hidden) throw Error('Table still visible under pause in ' + id);
+  await lab.clickOn(document.getElementById('btn-resume')!);
+  await lab.step(10);
+  if (G.menuOpen || game.hidden || game.classList.contains('hidden') || chessMatch() !== match ||
     game.querySelector('.ww-turn')?.textContent !== before || !G.player.sitting.sat)
     throw Error('Lost the seat or turn on resuming ' + id);
 }

@@ -223,14 +223,11 @@ function details(name: string): void {
     return;
   }
   if (name === 'Drinks') drinks();
-  const v = shown.game;
-  const names = shown.seats.length === 1 && v ? ['Keeper · Wisp', 'Reader · You'] : shown.seats.map(s =>
-    (jobs(shown.seats.length)[s.role] ?? 'Choosing') + ' · ' + (s.id === myPlace()?.id ? 'You' : short(s.name)));
+  if (name === 'Log') return playLog(shown, short);
   const lines = name === 'End this deal?' ? ['Leaving ends this round for everyone. You can stay and finish the watch.']
     : name === 'Drinks' ? [order ? BREWS[order].def.name + ' · ' + el('drinks').textContent + ' · Watch in Room view.'
       : 'On the house  ·  Bertram serves you at your seat. Choose one bonus for your next run. A new drink replaces the last.']
-    : ['At the table', ...names, 'Recent plays', ...(v?.history.length ? v.history : ['No cards played yet.'])];
-  if (name === 'Log') return playLog(names, lines.slice(names.length + 2));
+    : [];
   el('info').replaceChildren(...lines.map(line => {
     const row = document.createElement('div');
     row.className = 'ww-copy';

@@ -1,7 +1,6 @@
 // The lobby's panels (the inventory: equipment, attributes, skills and what the hero carries; with the village's chest,
 // the stash under it), summary, pause and help modals. The village's objects open them (game/village.ts); I opens the inventory anywhere.
 import { shownBox } from './kit/press';
-import { putAway } from './kit/shownOnPage';
 import { kitFrame, onFrame } from './kit/kitCounts';
 import { perfClock } from '../core/perfClock';
 import { scrollToTop } from './kit/drawn';
@@ -2068,7 +2067,7 @@ export function showPause(v: boolean): void {
     const game = document.getElementById(id);
     if (game) {
       if (v && document.activeElement instanceof HTMLElement && game.contains(document.activeElement)) document.activeElement.blur();
-      putAway(game, v);
+      game.hidden = v;
     }
   }
   if (!v) closeColourWheel();
