@@ -588,6 +588,10 @@ function steerByClick(): void {
   walkToPointer();
 }
 
+/** For a harness (tools/lab): a room's fog eased with the view's glide, as it was (`eased`), not held whole while
+ *  anything of the room is cut. */
+export const ROOM_FOG = { eased: false };
+
 /** The village's frame: what the hero is near and may use, his walk to an object, his casting (the yard alone), the
  *  names over the objects; nothing while the lobby isn't up. */
 export function updateVillage(dt = 0): void {
@@ -608,7 +612,11 @@ export function updateVillage(dt = 0): void {
   const fromAbove = lobby || !!roomSight;
   // The engine uses the houses' rule only while the fog is on. Fading it to zero in 1/3 s switched back to
   // the hall's own fades before the 0.45 s glide ended, flashing the square through the front wall (#737).
-  seeFrom(G.player.pos.x, eyeZ, fromAbove ? viewShare('top') : 0, Math.min(1, dt * SIGHT_EASES), dt);
+  // (a room's fog that hides whole is whole at once while he's seen from above or anything is cut: eased in with the
+  // glide, what the cut took away showed past it, from play "switching views briefly reveals everything")
+  const fogHeld = roomSight && !ROOM_FOG.eased && (viewMode() === 'top' || viewShare('top') > 0 || !!roomSight.cut?.());
+  const wanted = roomSight ? (fogHeld ? 1 : 0) : fromAbove ? viewShare('top') : 0;
+  seeFrom(G.player.pos.x, eyeZ, wanted, roomSight && !ROOM_FOG.eased ? 1 : Math.min(1, dt * SIGHT_EASES), dt);
   hallInside(dt);
   const p = G.player;
   // The scene owns E and touch until the handoff, including a hold begun beside the altar.
