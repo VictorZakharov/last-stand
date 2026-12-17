@@ -23,7 +23,9 @@ export class SightFog {
   tell(few: boolean): void {
     // At eye level surfaces already fade into the air. A full-strength sight mask
     // would paint a dark band across that fade at the six-metre contour.
-    const mix = seenWithin() !== null ? 1 - 0.9 * mistView.depth : TUNE.sightFog;
+    // (a room's that hides whole, whole: at the village's share a black fog left a third of what it hides)
+    const hides = SIGHT.uSightHides.value;
+    const mix = seenWithin() !== null ? 1 - 0.9 * mistView.depth : TUNE.sightFog + (1 - TUNE.sightFog) * hides;
     const n = this.numbers, on = TUNE.sightFog > 0 ? SIGHT.uSightOn.value * mix : 0;
     const from = SIGHT.uSightFrom.value, door = SIGHT.uSightDoor.value;
     n[0] = from.x; n[1] = from.y; n[2] = on; n[3] = SIGHT.uSightShut.value;
@@ -32,6 +34,8 @@ export class SightFog {
     n[12] = SIGHT.uSightDoorOn.value; n[13] = few ? 1 : 0;
     // (a face turned to him read this far off itself: on it, the wall he stands against greyed along its length)
     n[14] = TUNE.sightOffFace;
+    // (how much of what's unseen goes black, Bulwark's `sight[3].w`)
+    n[15] = hides;
     const roofs = SIGHT.tSightRoofs.value as DataTexture;
     if (on > 0 && roofs.version !== this.roofs) {
       this.roofs = roofs.version;

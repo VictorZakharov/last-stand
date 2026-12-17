@@ -140,6 +140,13 @@ very tall, its edge guarded but the drop plain).
   in a room built in a worker, it fell on the frame the room came, and `lab chamberwake` read differently each
   run): its shards toward him as he comes near, a spiral when touched, a slow ring every 22 to 36 s, each eased in
   and out over 4.2 s.
+- `chamberSight.ts`: the chamber's fog of what he can't see from above, the village's (`core/sight.ts`) with what
+  he can't see hidden whole, black (from play: "can we use fog of war from village? except here we cannot show outside
+  of it... would ruin the surprise"; from the steps' head he saw the waterfall and most of the cave). Its walls are the
+  tunnel's, as lines on the floor, and a ring 6 m past the cavern's foot (its caves and buttresses stand back from
+  their foot, and inside it they'd go black from the island), left out by the tunnel and joined to the mouth's sides.
+  The room hands them over (`Room.sight`, the chamber alone, not the Deep), and `game/village.ts` tells them while
+  he's in it, `SIGHT.uSightHides` 1 (Bulwark's `sight[3].w`: the fog mixed to black, whole).
 - `columns.ts`: The Deep's cover, the shrine posts and the colonnade by the Sunken Stair share a fluted profile.
   The foot of each upright is at y = 0. Centre a drum on its length before tipping it on its side. The stone
   shares the local material (`M.dressed` below, `M.fireStones` above). Keep the two random draws for the break

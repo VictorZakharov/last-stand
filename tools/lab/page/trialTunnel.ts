@@ -43,10 +43,11 @@ import type { Room } from '../../../src/world/rooms';
 import type { PointLight } from '../../../src/engine/api/index.ts';
 import { builtRoom } from './roomFrame';
 import { cutAtOnce } from './trialFades';
+import { fogHides, fogLine, fogRead, fogWrong } from './trialFog';
 
 /** A canary `lab trialtunnel` plants: the room shown round the tunnel, the chamber kept hidden where it's seen, the
- *  caps hidden, the chamber's lights left lit. */
-export type TunnelCanary = 'room' | 'chamber' | 'caps' | 'lights';
+ *  caps hidden, the chamber's lights left lit, the room's fog taken away. */
+export type TunnelCanary = 'room' | 'chamber' | 'caps' | 'lights' | 'fog';
 
 /** `lab trialtunnel`'s options: the canary planted, if any. */
 export interface TrialTunnelOptions { canary: TunnelCanary | null; portal: boolean }
@@ -119,9 +120,10 @@ const HERO_SHARE = 0.0004;
 const HERO_CHANGE = 0.003;
 /** how much brighter than the tunnel alone a pixel must be to count as lit round him */
 const LIT_CHANGE = 0.01;
-/** the least share of the frame lit past the tunnel alone, from above, at a stand that opens onto the chamber: its
- *  floor and crystals fill a third of the frame or more */
-const SEEN_SHARE = 0.03;
+/** the least share of the frame lit past the tunnel alone, from above, at a stand that opens onto the chamber: what
+ *  of its floor the mouth shows him (the fog of what he can't see hides the rest: round the bend 2.8%, where before it
+ *  his whole chamber showed and a third of the frame was lit) */
+const SEEN_SHARE = 0.02;
 /** the share of the chamber a stand opens onto past which it must be seen (the steps' middle eases it in) */
 const OPENS_SEEN = 0.5;
 /** the frames the chamber's showing eases over at the most (it comes in at `REVEAL.rate`, 1.6 a second) */
@@ -470,6 +472,33 @@ function judged(along: Along, canary: TunnelCanary | null, lines: string[], prob
   }
 }
 
+/** The stand in the tunnel its fog is read from: where the player stood (the chamber's middle seen through the mouth,
+ *  its sides not). */
+const FOG_STANDS = ["the steps' head"];
+
+/** The chamber's fog of what he can't see read from above at the steps' head: the mouth's floor seen, the waterfall
+ *  and the side walls unseen and drawn black (`trialFog.ts`; its canary `fog`). */
+async function fogAlong(lab: Lab, room: Room, canary: TunnelCanary | null, lines: string[], problems: string[]) {
+  await viewAs(lab, 'top');
+  const wrongs: string[] = [];
+  for (const at of stands().filter((stand) => FOG_STANDS.includes(stand.name))) {
+    await stand(lab, at.at, at.facing);
+    await triedAt(lab, { view: 'top', pitch: 0, name: '' }, at.facing);
+    await lab.step(REVEAL_FRAMES);
+    lines.push(`the fog from above at ${at.name}${fogHides() ? '' : ' (not hiding whole)'}:`);
+    for (const read of await fogRead(lab, room, canary === 'fog')) {
+      lines.push(`  ${fogLine(read)}`);
+      const wrong = fogWrong(read);
+      if (wrong) wrongs.push(`at ${at.name} the fog ${wrong}`);
+    }
+  }
+  if (canary === null) problems.push(...wrongs);
+  else if (canary === 'fog') {
+    if (wrongs.length) lines.push(`canary fog caught: ${wrongs[0]}`);
+    else problems.push('canary fog: the fog read right with the room\'s sight taken away');
+  }
+}
+
 /** `lab trialtunnel`, the room's cut read settled from each eye (`cutAtOnce`: its fades are `trialzoom`'s). */
 export async function trialTunnel(lab: Lab, options: TrialTunnelOptions): Promise<Report> {
   return cutAtOnce(() => tunnelRead(lab, options));
@@ -503,6 +532,7 @@ async function tunnelRead(lab: Lab, options: TrialTunnelOptions): Promise<Report
     const boom = await chamberBoom(lab);
     lines.push(`in the chamber before the mouth the boom reaches ${boom.toFixed(2)} m (the chamber's own)`);
     if (boom < CHAMBER_BOOM) problems.push(`in the chamber the boom reached ${boom.toFixed(2)} m, under ${CHAMBER_BOOM}`);
+    await fogAlong(lab, room, options.canary, lines, problems);
     if (options.canary === null) moments.push(...(await pictured(lab)));
   } finally {
     await toVillage(lab);
