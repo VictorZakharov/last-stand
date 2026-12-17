@@ -1,6 +1,10 @@
 // `npm run lab -- trialzoom`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
 import { asText, picturePairs, problemsIn, textWithMoments } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
+import { filmWritten } from '../sceneFilm.mjs';
+
+/** the frame rate of `--film`'s clip (a picture every third frame of the game's 60) */
+const FILM_RATE = 20;
 
 /** `lab trialzoom`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -13,11 +17,15 @@ export default {
     + 'junk"), the three worst views pictured; and at those stands and before the tunnel\'s mouth, none may show '
     + 'over 0.5% of the island\'s floor covered by anything stood before it ("you only fixed part"), `--cover` that '
     + 'alone; `--canary` puts the chamber\'s zoom as it was, held from where it starts and out to 1.3 ("cannot zoom '
-    + 'in the camera in top down"), and its walls cut as they were, each of which must be caught',
+    + 'in the camera in top down"), and its walls cut as they were, each of which must be caught; '
+    + 'with --cover, the room\'s cut read frame by frame from over his shoulder to above: what it takes away must '
+    + 'fade over a moment ("can we make all geometry show/thin like a fade?"), its canary the cut at once; --film '
+    + 'films him walked out of the tunnel from above, where the arch went in a frame, into out/trialzoom/film/fade.mp4',
   help: 'the wheel turned in from where the zoom starts, the Trials\' rooms among the places; their outside '
     + 'from above, zoomed out',
   options: {
     cover: { kind: 'switch', help: 'only what stands over the island\'s floor from above, zoomed out' },
+    film: { kind: 'switch', help: 'film him walked out of the tunnel from above, the room\'s cut fading' },
     canary: {
       kind: 'switch',
       help: 'the chamber\'s zoom as it was (held from its start, out to 1.3) and its walls cut as they were, '
@@ -26,9 +34,11 @@ export default {
     ...COMMON_OPTIONS,
   },
   each(side, options) {
-    return side.command('trialZoom', { canary: Boolean(options.canary), cover: Boolean(options.cover) });
+    const film = Boolean(options.film);
+    return side.command('trialZoom', { canary: Boolean(options.canary), cover: Boolean(options.cover), film });
   },
   finish(results, options, session) {
+    if (options.film) return filmWritten(results, session.outFor('trialzoom'), FILM_RATE);
     return textWithMoments(results, session.outFor('trialzoom'), session.browser);
   },
   textOf: asText,

@@ -21,12 +21,13 @@ import { OUTSIDE_MOST, outsideFrom, outsideLine } from './trialOutside';
 import { COVERED_MOST, coverStands, coveredFrom, coveredLine } from './trialCovered';
 import { settledView } from './trialOutside';
 import { TUNNEL } from '../../../src/world/trials/shape';
-import type { Mesh } from '../../../src/engine/api/index.ts';
+import { type Mesh, Vec3 } from '../../../src/engine/api/index.ts';
 import * as cavern from '../../../src/world/trials/cavern';
+import { cutAtOnce, fadesFilmed, fadesRead, holdCutFades } from './trialFades';
 
 /** `lab trialzoom`'s options: `canary` holds the chamber's zoom from where it starts, as main's room did; `cover`
- *  reads what stands over the island's floor from above alone. */
-export interface TrialZoomOptions { canary: boolean; cover: boolean }
+ *  reads what stands over the island's floor from above alone; `film` films the cut's fades by the stone alone. */
+export interface TrialZoomOptions { canary: boolean; cover: boolean; film?: boolean }
 
 const { cameraTargetZoom, holdZoom } = renderer;
 /** how far behind his shoulder the camera is coming to, or null on a commit that can't say (an A/B's other side) */
@@ -291,12 +292,61 @@ async function givenBack(lab: Lab, own: Own, problems: string[]): Promise<string
 /** how far out main's chamber let the zoom go, the canary's: its eye rose over the walls' top (31 m) */
 const MAIN_MOST = 1.3;
 
+/** By the stone over his shoulder, the view taken up above: the cut's fades read (`trialFades.ts`), and with
+ *  `canary` read again with everything cut at once, which must be caught. */
+async function fadesJudged(lab: Lab, stoneStand: readonly [number, number], canary: boolean, out: Gathered): Promise<void> {
+  const read = async (what: string): Promise<string[]> => {
+    await lab.useView('third');
+    await stand(lab, stoneStand, Math.PI);
+    await settledView(lab);
+    await lab.step(SETTLE);
+    const fades = await fadesRead(lab, what);
+    out.lines.push(...fades.lines);
+    return fades.problems;
+  };
+  // (the check's own read, the fades let go: the rest of the command reads the cut settled, `cutAtOnce`)
+  holdCutFades(false);
+  try {
+    out.problems.push(...await read('the chamber'));
+  } finally {
+    holdCutFades(true);
+  }
+  if (!canary) return;
+  const caught = (await read('canary, the cut at once')).length > 0;
+  out.lines.push(`canary: the cut at once ${caught ? 'caught' : 'missed'}`);
+  if (!caught) out.problems.push('canary missed: the cut at once read as fading');
+}
+
+/** the frames `--film` films him walking, and its walk: from the steps' head in the tunnel out past its mouth */
+const FILM_FRAMES = 300;
+const FILM_WALK = { from: [0, TUNNEL.stairs[1] + 0.3], to: [0.5, TUNNEL.mouth - 4] } as const;
+
+/** From above, zoomed out, him walked from the steps' head out through the mouth, filmed (`fadesFilmed`): the
+ *  play report's walk, where the arch showed and hid in a frame. */
+async function fadesFilm(lab: Lab): Promise<Report> {
+  await toVillage(lab);
+  await intoChamber(lab);
+  await lab.useView('top');
+  await stand(lab, FILM_WALK.from, Math.PI);
+  await wheel(lab, ALL);
+  renderer.faceCamera(Math.PI);
+  await settledView(lab);
+  await lab.step(SETTLE);
+  const [x, z] = FILM_WALK.to;
+  G.player.walkTo = new Vec3(x, G.player.pos.y, z);
+  const moments = await fadesFilmed(lab, 0, FILM_FRAMES);
+  leaveRoom();
+  await lab.step(SETTLE);
+  return { text: `the walk out of the tunnel from above: ${moments.length} pictures`, problems: [], moments };
+}
+
 /** The chamber and the Deep from above, zoomed out: what stands over their island's floor, alone. */
-async function coverAlone(lab: Lab, out: Gathered): Promise<Report> {
+async function coverAlone(lab: Lab, out: Gathered, canary: boolean): Promise<Report> {
   await toVillage(lab);
   await intoChamber(lab);
   const stone = villageObject('trialStone');
   if (!stone) throw new Error('lab: trialzoom: the chamber has no stone');
+  await fadesJudged(lab, stone.stand, canary, out);
   await coveredJudged(lab, 'trials', 'the chamber', stone.stand, out);
   await reportedPictured(lab, stone.stand, out);
   if (!G.arena.roomIsBuilt(DEEP)) await G.arena.buildRoom(DEEP);
@@ -310,10 +360,16 @@ async function coverAlone(lab: Lab, out: Gathered): Promise<Report> {
   return { text: out.lines.join('\n'), problems: out.problems, moments: out.moments };
 }
 
+/** `lab trialzoom`: the zoom wheeled in and out, and what the cut shows from above, read settled (`cutAtOnce`). */
 export async function trialZoom(lab: Lab, options: TrialZoomOptions): Promise<Report> {
+  return cutAtOnce(() => zoomRead(lab, options));
+}
+
+async function zoomRead(lab: Lab, options: TrialZoomOptions): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   lab.drawing = true;
-  if (options.cover) return coverAlone(lab, { lines, problems, moments });
+  if (options.film) return fadesFilm(lab);
+  if (options.cover) return coverAlone(lab, { lines, problems, moments }, options.canary);
   const was = G.arena.biome;
   for (const biome of ['crypt', 'forest'] as BiomeId[]) {
     if (G.arena.biome !== biome) G.arena.setBiome(biome);

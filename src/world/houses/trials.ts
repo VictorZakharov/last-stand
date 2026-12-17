@@ -27,6 +27,7 @@ import { crystalCluster, crystalMaterial, crystalTip, growingFrom, growsOn, type
 import { bracket, lantern, lanternGlass } from '../trials/lantern';
 import { dressedBlock } from '../trials/dressed';
 import { buildPortal } from '../trials/portal';
+import { fadeTwin } from '../trials/cutFade';
 import { buildTunnel } from '../trials/tunnel';
 import { anyTurn, boulderSize, rockSpire, weatheredBoulder } from '../trials/boulders';
 import { brokenFlags } from '../trials/flags';
@@ -300,6 +301,8 @@ export interface IslandLaid {
   sleeps: boolean; fog: number; lit: number; wall: Wall; obstacles: Obstacle[]; relief: Relief;
   camera: Wall | null; ceilingEye: number; slices: { group: Node; name: string; cut: SliceCut; ghost: Mesh }[]; ceiling: Node;
   tunnel: { group: Node; roof: Node; caps: Node; top: number } | null;
+  /** each part the room cuts away from above, its twin that it fades through (`cutFade.ts`), by the part */
+  fades: { part: Node; twin: Node }[];
   portal: { stones: Mesh; glyphs: Mesh; ghost: Mesh } | null; veil: Mesh | null; stone: StoneLaid;
   lights: {
     shaft: PointLight; glow: PointLight; foot: PointLight | null; crystals: PointLight[]; rim: PointLight[];
@@ -608,6 +611,10 @@ export function buildIsland(group: Node, o: IslandOpts): Laid<IslandLaid> {
   // (what the chamber's waking moves, kept out of the merge: round 21)
   if (o.stone) markWake(group);
   mergeRoom(group);
+  // (each part cut away from above fades through a twin of its own: from play, "can we make all geometry show/thin
+  // like a fade?"; the portal's ghost is its own twin)
+  const fading = [...cavern.slices.map((s) => s.group), cavern.ceiling, ...(tunnel ? [tunnel.roof, tunnel.caps] : [])];
+  const fades = fading.map((part) => ({ part, twin: fadeTwin(part) }));
   // (the veil over the chamber, seen from above as it comes in: `TUNNEL_SPACES`)
   const veil = tunnel ? chamberVeil() : null;
   if (veil) group.add(veil);
@@ -624,7 +631,7 @@ export function buildIsland(group: Node, o: IslandOpts): Laid<IslandLaid> {
     sleeps: o.stone, fog: o.fog, lit: o.lit, wall, obstacles, relief: tunnel ? tunnelRelief() : flatRelief(), camera,
     ceilingEye, slices: cavern.slices, ceiling: cavern.ceiling,
     tunnel: tunnel ? { group: tunnel.group, roof: tunnel.roof, caps: tunnel.caps, top: tunnel.top } : null,
-    portal, veil, stone,
+    portal, veil, stone, fades,
     lights: { shaft, glow, foot, crystals: lights, rim: rimLamps, tunnel: tunnelLamp },
     tips,
   });

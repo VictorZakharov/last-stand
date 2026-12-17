@@ -26,7 +26,7 @@ import {
 } from './masonry';
 import { carvedRune } from './runes';
 import { PORTAL_FACE as FACE } from './shape';
-import { ARCH_GHOST, ghostMaterial } from './wallGhost';
+import { ghostMaterial } from './wallGhost';
 
 /** the jambs: their plinth's height and how far it stands out past the face, where the arch springs, its impost (its
  *  height and how far proud), and how far out either side the masonry runs */
@@ -211,7 +211,8 @@ export function buildPortal(room: Node, stone: LitMaterial, bounds: Node): Porta
   glyphs.userData.noBake = glyphs.userData.noMerge = glyphs.userData.runesOnStone = true;
   room.add(glyphs);
   // (shown as built, so the room's warm-up makes its pipeline: a hidden mesh compiles nothing)
-  const ghost = new Mesh(stones.geometry, ghostMaterial(stone, ARCH_GHOST.opacity, false));
+  // (at full: the room's cut fades it to `ARCH_GHOST`'s share and on out, `cutFade.ts`)
+  const ghost = new Mesh(stones.geometry, ghostMaterial(stone, 1, false));
   ghost.name = 'tunnel portal ghost';
   ghost.userData.noBake = ghost.userData.noMerge = true;
   room.add(ghost);
