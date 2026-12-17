@@ -1,8 +1,8 @@
 # `src/audio/sfx`
 
-Recorded effects for skills and the Dove pavilion, the owner's own audio (Kenneth's, made for the game with ElevenLabs' sound
+Recorded effects for skills, the Dove pavilion and the heroes' cheers, the owner's own audio (Kenneth's, made for the game with ElevenLabs' sound
 effects): the only sound effects that aren't made by `core/audio.ts`'s voices. Each is fetched and decoded the first
-time a hero has its skill, or a placed Dove pavilion first sounds (`core/clips.ts`), never at the install (`scripts/pwa.ts` keeps every `.mp3` out of the
+time a hero has its skill, a placed Dove pavilion first sounds or a hero cheers (`core/clips.ts`), never at the install (`scripts/pwa.ts` keeps every `.mp3` out of the
 offline precache, `MUSIC`, and caches each as it's fetched), and its skill's procedural sound plays till it's in.
 
 The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
@@ -35,3 +35,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 - Dove pavilion (`core/sounds/dove.ts`), two ElevenLabs Sound Effects v3 takes for the Homestead.
   `npm run music -- sfx` cuts coo (2.4 s) from 0.10 to 2.25, fade 0.14, and flutter (1.24 s)
   from 0.08 to 1.23, fade 0.15. Check the close mix with `lab sound pavilion`. The room fades it with distance.
+- Emotes (`core/sounds/emotes.ts`), ElevenLabs Sound Effects v3, one solo victory whoop.
+  Cut `sfx-emote-cheer.mp3` from HfSCeLdnFqcDWHkNSPIr at 0.035 to 1.35 s, fade 0.15, and
+  `sfx-emote-whoop.mp3` from KmXYj0KAl4OkdlTBthWx at 0 to 1.34 s, fade 0.14.
+  Warm only the hero's take on Cheer. The sleeve and each hand contact use WebAudio.

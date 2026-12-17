@@ -445,6 +445,17 @@ const SCENES: Record<string, Scene> = {
     held: [DOVE_CUES.flutter, DOVE_CUES.flutter + 1.15],
     most: -38,
   },
+  reactions: {
+    what: 'Both solo cheers, a sleeve and seven palm contacts at the table',
+    most: -29,
+    cues: [
+      { at: .12, sound: ['emotes.cloth'] },
+      { at: .3, sound: ['emotes.cheer'] },
+      { at: 2.1, sound: ['emotes.cheer'], args: [1, true] },
+      ...Array.from({ length: 7 }, (_, i) => ({ at: 4 + i * .4, sound: ['emotes.clap'] })),
+    ],
+    held: [4, 6.6],
+  },
   guardianWalk: GUARDIAN_WALK,
   bolt: {
     what: 'Splintering Bolt held: four casts, each bursting on a foe and its two splits on two others',

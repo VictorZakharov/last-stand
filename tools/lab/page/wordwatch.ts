@@ -1,5 +1,6 @@
 // Compare the actual per-recipient payloads. Play practice through the tavern's buttons on the lab clock.
 import { emotePlaying } from '../../../src/game/emotes';
+import { EMOTE_CLIPS, emoteSounds } from '../../../src/core/sounds/emotes';
 import { frameRect, stageCamera } from '../../../src/core/renderer';
 import { minimapDrawn } from '../../../src/ui/minimapColumn';
 import { closeCoopRoom, openCoopRoom } from './uiCoopRoom';
@@ -217,7 +218,11 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
     return roomShot(lab, label, notes, aims);
   };
   const reports = traceConsent();
+  const sounds = { ...emoteSounds };
+  let strikes = 0, cheers = 0;
   try {
+    emoteSounds.clap = near => { strikes++; return sounds.clap(near); };
+    emoteSounds.cheer = (near, high) => { cheers++; return sounds.cheer(near, high); };
     setTraceConsent('off');
     putAway();
     await take(16);
@@ -310,6 +315,7 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
       await lab.step(4);
     }
     const gestures = ['wave', 'cheer', 'clap', 'think', 'nod', 'shake'];
+    await (G.player.cls.id === 'ranger' ? EMOTE_CLIPS.whoop : EMOTE_CLIPS.cheer).want();
     for (const [i, id] of gestures.entries()) {
       if (i === 0) await lab.step(1, () => ({ keys: ['x'] }));
       else await lab.clickOn(part('react'));
@@ -326,6 +332,7 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
       if (!part(manual ? 'angle' : 'board').classList.contains('active') || emotePlaying()) problems.push('Wrong view after ' + id);
       if (manual) await lab.clickOn(part('board'));
     }
+    if (strikes !== 7 || cheers !== 1) problems.push('Expected 7 claps and 1 cheer, got ' + strikes + ' and ' + cheers);
     if (!options.film) {
       await lab.clickOn(part('book'));
       await take(9, 'log');
@@ -340,6 +347,7 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
     await take(26);
     if (!options.film) await layouts(lab, problems, moments, !!options.canary);
   } finally {
+    Object.assign(emoteSounds, sounds);
     setTraceConsent(reports);
     lab.drawing = drawing;
     await lab.reduceMotion(true);

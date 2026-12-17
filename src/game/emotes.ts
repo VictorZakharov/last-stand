@@ -14,7 +14,9 @@ import { Mat4, type Quat, type Vec3 } from '../engine/api/index.ts';
 import { EMOTE, emoteOf, type EmoteId } from '../data/emotes';
 import { heroEmote } from '../entities/heroEmote';
 import { heroReading } from '../entities/heroReading';
-import { danceSteps, emotePose } from '../entities/models/emotePose';
+import { CLAP_CONTACT, danceSteps, EMOTE_POSE, emotePose } from '../entities/models/emotePose';
+import { EMOTE_CLIPS, emoteSounds } from '../core/sounds/emotes';
+import type { ClipPlaying } from '../core/audio';
 import { input, isDown, wasPressed } from '../core/input';
 import { SKILL_KEYS } from '../loot/loadoutFit';
 import { onMessages } from '../net/messages';
@@ -26,6 +28,7 @@ const LOWER = 0.46, DRAW = 0.32, STOW = 0.17;
 const PICKUP = 0.48;
 interface Playing {
   id: EmoteId; t: number; w: number; ending: boolean; next?: EmoteId;
+  cheer?: ClipPlaying | null;
   /** Fraction of the draw remaining, independent of the arms so a repeat keeps both hands empty. */
   hidden: number;
   offHand: number;
@@ -98,8 +101,11 @@ export function stopEmote(): void {
 /** Lower the arms before the next gesture, even for a repeat. Resetting the clock at full weight
  *  left Cheer looking unchanged and snapped between different gestures. Keep the gear stowed. */
 function begin(p: Player, id: EmoteId): void {
+  if (id === 'cheer') void (p.cls.id === 'ranger' ? EMOTE_CLIPS.whoop : EMOTE_CLIPS.cheer).want();
   const was = playing.get(p);
   if (was) {
+    was.cheer?.end(.065);
+    was.cheer = undefined;
     was.next = id;
     was.ending = false;
     return;
@@ -115,6 +121,8 @@ function endEmote(p: Player, tell: boolean, now = false): void {
   const e = playing.get(p);
   if (!e) return;
   if (tell && p.local && !e.ending) sendTavern({ t: 'emote', e: '' });
+  e.cheer?.end(.065);
+  e.cheer = undefined;
   e.ending = true;
   e.next = undefined;
   if (now) { restore(p, e); playing.delete(p); }
@@ -178,14 +186,38 @@ function step(p: Player, e: Playing, dt: number): void {
   if (e.ending && !e.w && !e.hidden && !e.offHand) playing.delete(p);
 }
 
+// Run on the gesture clock of each visible hero, including copies on the other clients.
+// Do not queue strikes in advance. A switch lowers both hands before the next pose.
+function sound(p: Player, e: Playing, before: number): void {
+  if (e.ending || e.next || e.t <= before || !p.obj.visible || G.mode !== 'menu') return;
+  const near = p.local ? 1 : .7 * Math.max(0, 1 - p.pos.distanceTo(G.player.pos) / 9) ** 2;
+  if (!near) return;
+  const { id, t } = e;
+  if (id === 'clap') {
+    const rate = EMOTE_POSE.clapRate;
+    if (e.w === 1 && Math.floor(before * rate - CLAP_CONTACT) < Math.floor(t * rate - CLAP_CONTACT))
+      emoteSounds.clap(near);
+    return;
+  }
+  const head = id === 'nod' || id === 'shake', lift = head ? .48 : .12;
+  if (before < lift && t >= lift) emoteSounds.cloth(near * (head ? .32 : .8));
+  if (id === 'cheer' && t >= .3 && t < .8 && e.cheer === undefined) {
+    const high = p.cls.id === 'ranger';
+    if ((high ? EMOTE_CLIPS.whoop : EMOTE_CLIPS.cheer).buffer)
+      e.cheer = emoteSounds.cheer(near, high) ?? null;
+  }
+}
+
 const local = new Mat4();
 heroEmote.over = (p, dt, under) => {
   const e = playing.get(p);
   if (!e) return under;
   restore(p, e);
+  const before = e.t;
   step(p, e, dt);
   const j = p.model.joints;
   if (under || !j || !playing.has(p)) return under;
+  sound(p, e, before);
   // Keep the seat's hips and feet even for Dance. Remote sit weights arrive separately from gestures.
   const { id, t, w } = e, hands = p.model.hands;
   const seated = p.local ? p.sitting.under : p.remote.sit.w > 0 || p.remote.sit.before > 0;
@@ -220,7 +252,10 @@ heroEmote.over = (p, dt, under) => {
 /** Heroes no longer in the game let go of (a partner gone, the local hero built again for another class): their
  *  models are gone with them. Each frame, from the list's screen. */
 export function dropGoneEmotes(): void {
-  for (const p of playing.keys()) if (!G.players.includes(p) && p !== G.player) playing.delete(p);
+  for (const [p, e] of playing) if (!G.players.includes(p) && p !== G.player) {
+    e.cheer?.end(.065);
+    playing.delete(p);
+  }
 }
 
 /** A partner's emote heard (`m.e`: its id, '' or none as it ends); checked, as it came over the link. */
