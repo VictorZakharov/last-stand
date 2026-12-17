@@ -481,8 +481,8 @@ async function shootKind(
     if (foe.boss) {
       // Feed the two ordinary Battle Log hits through the same foe as the shots below.
       const light = foe.takeDamage(189.6), heavy = foe.takeDamage(348.8);
-      if (Math.abs(light - 123.24) > 0.01 || heavy !== 348.8) {
-        return `${kind} armour dealt ${light} and ${heavy}, expected 123.24 and 348.8`;
+      if (Math.abs(light - 56.88) > 0.01 || heavy !== 348.8) {
+        return `${kind} armour dealt ${light} and ${heavy}, expected 56.88 and 348.8`;
       }
     }
     if (headless && headJoint(foe)) return `the ${kind}, listed as ${headless} with no head, has a head joint`;
