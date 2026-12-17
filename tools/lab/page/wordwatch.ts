@@ -81,6 +81,39 @@ async function layouts(lab: Lab, problems: string[], moments: Pictured[], canary
     }
   }
   await lab.showOn(was);
+  // Finish the Wisp's deal through the same buttons a player uses.
+  for (let n = 0; n < 6 && part('go-label').textContent === 'End turn'; n++) {
+    const clue = part('turn').textContent!.split('·')[1]?.split('×')[0].trim().toLowerCase();
+    const words = FAMILIES.find(f => f[0].toLowerCase() === clue);
+    if (!words) throw Error('Missing Wisp clue');
+    for (const card of cells().filter(c => words.includes(c.ariaLabel!))) {
+      await lab.clickOn(card);
+      await lab.step(8);
+    }
+    if (part('go-label').textContent === 'End turn') {
+      await lab.clickOn(part('go'));
+      await lab.step(8);
+    }
+  }
+  await lab.step(24);
+  if (part('cover').classList.contains('hidden') || part('finale').classList.contains('hidden') ||
+      part('outcome').textContent !== 'Sun wins' || !part('reason').textContent?.includes('final Sun'))
+    throw Error('Missing victory popup after the eighth seal: ' + part('turn').textContent);
+  for (const size of [was, { width: 360, height: 740, ratio: 1 }, { width: 640, height: 360, ratio: 1 }]) {
+    await lab.showOn(size);
+    await lab.step(12);
+    for (const id of ['finale', 'review', 'rematch']) {
+      const b = boxOf(part(id));
+      if (!b.width || b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > innerHeight + 1)
+        problems.push(size.width + ' victory ' + id + ' out of reach');
+    }
+    moments.push(await lab.screenNow('Victory-' + size.width));
+  }
+  await lab.showOn(was);
+  await lab.step(6);
+  await lab.clickOn(part('review'));
+  await lab.step(6);
+  if (!part('cover').classList.contains('hidden')) problems.push('Could not review the board');
 }
 
 function checkDeals(canary: boolean, problems: string[]): void {
@@ -247,7 +280,7 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
       // Either extra reach can hit the single Crow. Deal again for the remaining checks.
       if (card.ariaLabel?.endsWith(', Crow, revealed')) {
         if (part('go-label').textContent !== 'Again') throw Error('Crow did not end the watch');
-        await lab.clickOn(part('go'));
+        await lab.clickOn(part('rematch'));
         await take(55);
       }
       if (index === 1) {

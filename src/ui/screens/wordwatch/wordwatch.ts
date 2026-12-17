@@ -22,7 +22,7 @@ import { screen } from '../../screenKit';
 import { scrollToTop } from '../../kit/drawn';
 import { WORDWATCH } from './sheet';
 import { wideBar } from './layout';
-import { actor, keeper, roleAt, legalClue, MAX_CLUE, rivals, score, type View } from './rules';
+import { actor, keeper, roleAt, legalClue, MAX_CLUE, rivals, score, winningSide, type View } from './rules';
 import { capacity, host, locked, myPlace, ready, connected, leave, move, mySeat, seated, sit, start, type Table } from './table';
 import { watchSounds } from '../../../core/sounds/wordwatch';
 import { instructions, jobs, playLog, seatChoices, standings } from './panels';
@@ -202,6 +202,30 @@ function updateReactions(): void {
   if (returnTo && !emotePlaying()) chooseView(returnTo.view, returnTo.orbit);
 }
 
+function showResult(v: View): void {
+  const race = rivals(v), suns = score(v, 'sun'), moons = score(v, 'moon');
+  const last = v.cards[v.last], crow = last?.seal === 'crow';
+  const winner = winningSide(v);
+  const box = el('finale');
+  box.classList.toggle('sun', winner === 'sun');
+  box.classList.toggle('moon', winner === 'moon');
+  el('medal').dataset.mark = winner ?? (crow ? 'crow' : 'fog');
+  label('outcome', winner ? SEALS[winner] + ' wins' : 'Watch lost');
+  const champions = v.seats.filter((_, i) => !race || (roleAt(v.seats, i) < 2) === (winner === 'sun'));
+  toggle('winners', !!winner);
+  label('winners', v.seats.length === 1 ? 'You & the Wisp' :
+    champions.map(s => s.id === myPlace()?.id ? 'You' : short(s.name)).join('  ·  '));
+  label('final-score', 'Sun  ' + suns + ' / ' + GOAL + '     ·     ' +
+    (race ? 'Moon  ' + moons + ' / ' + GOAL : 'Clues used  ' + v.calls + ' / ' + DAWN));
+  const reader = v.seats[actor(v)];
+  const who = reader.id === myPlace()?.id ? 'You' : short(reader.name);
+  label('reason', crow ? who + ' revealed the Crow on ' + last.word.toUpperCase() + '.'
+    : winner ? who + ' uncovered the final ' + SEALS[winner] + ' seal on ' + last.word.toUpperCase() + '.'
+    : 'Dawn broke before all eight Suns were found.');
+  toggle('rematch', host());
+  label('rematch', v.seats.length === 1 ? 'Play again' : 'Choose roles');
+}
+
 function details(name: string): void {
   if (name === 'Drinks' && watchRoom() === 'home') return;
   if (name && panel !== name) watchSounds.turn();
@@ -210,6 +234,9 @@ function details(name: string): void {
   el('react').setAttribute('aria-expanded', String(name === 'Emotes'));
   toggle('cover', !!panel);
   if (!panel) return;
+  toggle('sheet', name !== 'Result');
+  toggle('finale', name === 'Result');
+  if (name === 'Result' && shown.game) return showResult(shown.game);
   label('panel-title', name === 'Drinks' ? 'Ember & Oak' : name);
   toggle('end', name === 'End this deal?');
   toggle('orders', name === 'Drinks' && !order);
@@ -248,27 +275,32 @@ function details(name: string): void {
   scrollToTop(el('paper'));
 }
 
-let flashUntil = 0;
+let flashUntil = 0, resultPending = false;
 function dismissNotice(): void {
   flashUntil = 0;
   toggle('flash', false);
 }
 function announceTurn(game: View | undefined, before: View | undefined): void {
   if (!game || game.result) return dismissNotice();
-  if (game.round === before?.round && game.calls === before.calls && game.clue === before.clue) return;
+  const same = game.round === before?.round && game.calls === before.calls && game.clue === before.clue;
+  const last = game.cards[game.last];
+  const close = same && last?.seal === game.turn && score(game, game.turn) === GOAL - 1;
+  if (same && !close) return;
   const mine = myTurn(game);
-  if (!game.clue && !mine) return dismissNotice();
-  if (mine) watchSounds.yourTurn();
+  if (mine && !same) watchSounds.yourTurn();
   const flash = el('flash');
   flash.classList.toggle('sun', game.turn === 'sun');
   flash.classList.toggle('moon', game.turn === 'moon');
   el('symbol').dataset.mark = game.turn;
+  const side = SEALS[game.turn];
+  const cause = last?.seal === 'fog' ? 'Fog' : last?.seal === game.turn && !same ? side + ' point' : '';
   const action = game.clue ? 'Pick a card' : 'Give a clue';
-  label('giver', mine ? 'Your turn · ' + (game.clue ? action : SEALS[game.turn] + ' Keeper') : SEALS[game.turn] + ' clue');
-  label('clue', game.clue.toUpperCase() || action);
-  toggle('amount', !!game.clue);
+  const status = mine ? 'Your turn · ' + (game.clue ? action : side + ' Keeper')
+    : game.clue ? side + ' clue' : short(game.seats[actor(game)].name) + ' gives the clue';
+  label('giver', close ? side + ' · ' + (GOAL - 1) + ' / ' + GOAL : (cause ? cause + ' · ' : '') + status);
+  label('clue', close ? 'One seal left' : game.clue.toUpperCase() || (mine ? action : side + ' turn'));
+  toggle('amount', !!game.clue && !close);
   if (game.clue) label('amount', '× ' + game.count);
-  flash.setAttribute('aria-label', 'Dismiss turn notice');
   flashUntil = performance.now() + (game.round !== before?.round ? 4200 : 2300);
   toggle('flash', true);
 }
@@ -276,6 +308,8 @@ function announceTurn(game: View | undefined, before: View | undefined): void {
 function update(t: Table): void {
   const v = t.game, before = shown.game;
   shown = t;
+  if (!v?.result && panel === 'Result') details('');
+  if (!v?.result || !before?.result) resultPending = !!v?.result;
   announceTurn(v, before);
   fillStools(t.seats);
   showCards(v);
@@ -297,11 +331,11 @@ function update(t: Table): void {
   const deal = host() && (!(isHost() || isGuest()) || ready(t.seats)) && !locked();
   toggle('go', !v || v.result ? deal : myTurn(v));
   label('go-label', !v ? 'Deal' : v.result ? isHost() || isGuest() ? 'Roles' : 'Again' : clue ? 'Give clue' : 'End turn');
-  const prompt = el('console');
+  const prompt = el('console'), side = v?.result ? winningSide(v) : v?.turn;
   prompt.classList.toggle('giving', clue);
-  prompt.classList.toggle('sun', v?.turn === 'sun');
-  prompt.classList.toggle('moon', v?.turn === 'moon');
-  el('seal').dataset.mark = v?.turn ?? 'star';
+  prompt.classList.toggle('sun', side === 'sun');
+  prompt.classList.toggle('moon', side === 'moon');
+  el('seal').dataset.mark = side ?? (v?.result ? score(v, 'crow') ? 'crow' : 'fog' : 'star');
   syncView();
   if (!v) {
     label('tally', '');
@@ -312,8 +346,8 @@ function update(t: Table): void {
       locked() ? 'Shuffling the deck…' : t.seats.length >= 4 ? 'Sun vs Moon' : 'Co-operative watch');
     label('hint', deal ? 'Ready to deal' : !host() ? 'Waiting for the host' : 'Waiting for players');
   } else {
-    el('turn').classList.toggle('moon', v.turn === 'moon');
-    el('turn').classList.toggle('sun', v.turn === 'sun');
+    el('turn').classList.toggle('moon', side === 'moon');
+    el('turn').classList.toggle('sun', side === 'sun');
     const who = myTurn(v) ? 'You' : short(v.seats[actor(v)].name);
     const sun = 'Sun ' + score(v, 'sun') + '/' + GOAL;
     const other = rivals(v) ? 'Moon ' + score(v, 'moon') + '/' + GOAL : 'Clue ' + v.calls + '/' + DAWN;
@@ -376,6 +410,7 @@ function close(): void {
   details('');
   showCards();
   shown = { seats: [] };
+  resultPending = false;
   dismissNotice();
   word().blur();
   document.getElementById('wordwatch')!.classList.add('hidden');
@@ -408,6 +443,8 @@ function init(): void {
   el('react').onclick = toggleReactions;
   el('rules').onclick = () => details('Rules');
   el('book').onclick = () => details('Log');
+  el('review').onclick = () => details('');
+  el('rematch').onclick = () => { details(''); start(); };
   el('flash').onclick = dismissNotice;
   el('back').onclick = () => details('');
   el('go').onclick = submit;
@@ -447,5 +484,9 @@ screen({ init, frame() {
     if (flashUntil && performance.now() >= flashUntil) dismissNotice();
     clearTable(true);
     animateCards();
+    if (resultPending && !dealing() && !G.menuOpen && !panel) {
+      resultPending = false;
+      details('Result');
+    }
   }
 } });

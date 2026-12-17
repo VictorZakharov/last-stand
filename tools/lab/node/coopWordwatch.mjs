@@ -24,12 +24,17 @@ export async function wordwatch(pair, lines, pictures, home = false) {
   if (home) [order[0], order[1]] = [order[1], order[0]];
   for (const i of order) {
     await act(i, { sit: true });
-    await pair.run(home ? 150 : 36);
+    await pair.run(36);
+    if (home) {
+      for (let tries = 0; tries < 9 && !(await act(i)).guided; tries++) await pair.run(30);
+      const s = await act(i);
+      if (s.chair !== (i === owner ? 2 : 3))
+        throw Error(`Seat ${i}: sat=${s.sat}, guided=${s.guided}, chair=${s.chair}, menu=${s.score}`);
+    }
   }
   for (let n = 0; n < 6 && !(await read()).every(s => s.score.includes(pair.pages.length + ' / 4')); n++) await pair.run(24);
   lines.push('Table: ' + (await read()).map(s => s.score).join(' / '));
-  if (home && !(await read()).every((s, i) => s.chair === (i === owner ? 2 : 3)))
-    throw Error('Opening Wordwatch moved a player from their chosen chair');
+  if (home) lines.push('Chair entry: ' + (await read()).map(s => s.chair).join(' / '));
   for (const i of pair.pages.keys()) await act(i, { role: i });
   await pair.run(68);
   await act(owner, { go: true });
@@ -61,6 +66,7 @@ export async function wordwatch(pair, lines, pictures, home = false) {
     await act(reader, { pick: index });
     await pair.run(65);
     const after = await read();
+    if (home && !after.every(s => s.chimes === n + 1)) problems.push('Wrong turn chime count');
     if (!after.every(s => s.cards[index]?.endsWith(', revealed') && s.cards[index] === after[0].cards[index] &&
       s.score === after[0].score)) problems.push('Reveal differed on ' + colour);
     lines.push(after[0].score);
@@ -70,9 +76,20 @@ export async function wordwatch(pair, lines, pictures, home = false) {
     await pair.run(36);
     if ((await read()).some(s => s.active)) problems.push('End turn left cards active');
     if (home && n === 1) {
+      const crow = (await act(0)).cards.findIndex(c => c.endsWith(', Crow'));
+      if (crow < 0) throw Error('Missing Crow');
+      await act(0, { clue: 'Nightfall', go: true });
+      await pair.run(45);
+      await act(1, { pick: crow });
+      await pair.run(115);
+      if (!(await read()).every(s => s.outcome === 'Watch lost')) problems.push('Missing Crow loss popup');
+      if (pictures) await pair.picture('wordwatch-result');
+      for (const i of pair.pages.keys()) await act(i, { review: true });
+      await pair.run(10);
+      if ((await read()).some(s => s.outcome)) problems.push('Result stayed over the board');
       await act(0, { leave: true });
       await pair.run(48);
-      if (!(await act(owner)).score.includes('seated')) problems.push('Home deal survived a seat leaving');
+      if (!(await act(owner, { endCheck: true })).score.includes('seated')) problems.push('Home deal survived a seat leaving');
       return problems;
     }
   }

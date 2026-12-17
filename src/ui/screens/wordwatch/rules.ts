@@ -40,6 +40,15 @@ export function complete(seats: Seat[]): boolean {
   return jobs.every(count => count >= 1 && count <= 2) && jobs.reduce((a, b) => a + b) === n;
 }
 export const score = (v: Round, seal: Seal) => v.cards.filter(c => c.shown && c.seal === seal).length;
+/** Use only public seals. The last Reader can win the game for the other team. */
+export function winningSide(v: Round): Guild | undefined {
+  const last = v.cards[v.last];
+  if (!last?.shown) return;
+  const seal = last.seal;
+  if (seal === 'crow' && rivals(v)) return v.turn === 'sun' ? 'moon' : 'sun';
+  if ((seal === 'sun' || seal === 'moon') && score(v, seal) === GOAL) return seal;
+}
+
 export function actor(v: Round): number {
   if (rivals(v)) {
     const job = (v.turn === 'sun' ? 0 : 2) + (v.clue ? 1 : 0);
@@ -127,10 +136,10 @@ export function play(d: Deal, from: string, revision: number, m: Move): boolean 
     c.shown = true;
     d.last = m.index;
     d.history.unshift(c.word.toUpperCase() + ' · ' + SEALS[c.seal]);
-    if (score(d, c.seal) === GOAL && (c.seal === 'sun' || c.seal === 'moon')) d.result = SEALS[c.seal] + ' wins';
-    else if (c.seal === 'crow') {
-      d.result = rivals(d) ? (d.turn === 'sun' ? 'Moon' : 'Sun') + ' wins · Crow revealed' : 'Crow revealed · Watch lost';
-    } else if (c.seal !== d.turn) next(d);
+    const winner = winningSide(d);
+    if (winner) d.result = SEALS[winner] + ' wins' + (c.seal === 'crow' ? ' · Crow revealed' : '');
+    else if (c.seal === 'crow') d.result = 'Crow revealed · Watch lost';
+    else if (c.seal !== d.turn) next(d);
   } else return false;
   if (m.kind !== 'pick') d.last = -1;
   d.revision++;

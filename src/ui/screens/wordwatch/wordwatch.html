@@ -64,7 +64,7 @@
       <div class="ww-sky"></div>
     </div>
   </div>
-  <button class="ww-flash hidden" aria-label="Dismiss clue">
+  <button class="ww-flash hidden" aria-label="Dismiss turn notice">
     <span class="ww-badge ww-symbol"></span>
     <span class="ww-call"><span class="ww-giver"></span><span class="ww-clue"></span></span>
     <span class="ww-amount"></span>
@@ -80,6 +80,22 @@
       </div>
       <button class="ww-button ww-end hidden">End deal and leave</button>
       <button class="ww-button ww-back">Back to the table</button>
+    </div>
+    <div class="ww-sheet ww-finale hidden" role="dialog" aria-labelledby="ww-outcome">
+      <div class="ww-team-head">
+        <span class="ww-badge ww-medal"></span>
+        <div class="ww-headline">
+          <div class="ww-kicker">Wordwatch</div>
+          <div id="ww-outcome" class="ww-outcome" aria-live="assertive"></div>
+        </div>
+      </div>
+      <div class="ww-winners"></div>
+      <div class="ww-final-score"></div>
+      <div class="ww-reason"></div>
+      <div class="ww-final-actions">
+        <button class="ww-button ww-review">View board</button>
+        <button class="ww-button ww-rematch"></button>
+      </div>
     </div>
   </div>
 </div>

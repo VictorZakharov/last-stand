@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FAMILIES } from '../../../src/data/wordwatch.ts';
 import { WORDS } from '../../../src/data/wordwatchWords.ts';
-import { actor, complete, deal, play, view } from '../../../src/ui/screens/wordwatch/rules.ts';
+import { actor, complete, deal, play, view, winningSide } from '../../../src/ui/screens/wordwatch/rules.ts';
 
 const game = n => deal(['Ash', 'Brook', 'Clay', 'Dawn'].slice(0, n).map(name => ({ id: name, name })));
 const clue = { kind: 'clue', word: 'Sunward', count: 1 };
@@ -121,6 +121,20 @@ test('team deals include two useful pairs per side among the shuffled words', ()
   }
 });
 
+test('all eight seats agree when the rival Reader gives away the last seal or hits a Crow', () => {
+  for (const finish of ['sun', 'crow']) {
+    const d = deal(Array.from({ length: 8 }, (_, i) => ({ id: String(i), name: 'Seat' + i, role: i % 4 })));
+    act(d, clue);
+    for (let i = 0; i < 7; i++) act(d, pick(d, 'sun'));
+    assert.equal(winningSide(d), undefined);
+    act(d, { kind: 'pass' });
+    act(d, clue);
+    act(d, pick(d, finish));
+    assert.equal(d.turn, 'moon');
+    for (const seat of d.seats) assert.equal(winningSide(view(d, seat.id)), 'sun');
+  }
+});
+
 test('one Crow ends the game for the side that finds it, including solo', () => {
   for (const n of [1, 2, 3, 4]) {
     const d = game(n);
@@ -128,6 +142,7 @@ test('one Crow ends the game for the side that finds it, including solo', () => 
     if (n > 1) act(d, clue);
     act(d, pick(d, 'crow'));
     assert.match(d.result, n === 4 ? /Moon wins/ : /Watch lost/);
+    assert.equal(winningSide(d), n === 4 ? 'moon' : undefined);
     assert.equal(play(d, d.seats[actor(d)].id, d.revision, pick(d, 'sun')), false);
   }
 });
@@ -139,6 +154,7 @@ test('the watch ends at dawn or on finding the eighth Sun, and the Wisp can fini
     act(d, pick(d, 'fog'));
   }
   assert.match(d.result, /Dawn/);
+  assert.equal(winningSide(d), undefined);
   const solo = game(1);
   // Picking unrelated Suns can leave single words for later clues and run out the clock.
   for (let i = 0; i < 4; i++) {

@@ -7,6 +7,7 @@ import { villageObject } from '../../../src/game/village';
 import { invitations, visitedHome } from '../../../src/game/home';
 import { inviteHome } from '../../../src/net/homeVisits';
 import { session } from '../../../src/net/session';
+import { watchSounds } from '../../../src/core/sounds/wordwatch';
 import { watchPlan } from './wordwatchPlan';
 import { cells, part, sitDown } from './uiStates/wordwatch';
 
@@ -31,8 +32,10 @@ export function coopWordwatch(_lab: Lab, action: { sit?: boolean; go?: boolean; 
   };
 }
 
+let chimes = 0;
+const playChime = watchSounds.yourTurn;
 export function coopHomeWordwatch(lab: Lab, action: Parameters<typeof coopWordwatch>[1] & {
-  invite?: boolean; enter?: boolean; visitor?: boolean; stand?: boolean;
+  invite?: boolean; enter?: boolean; visitor?: boolean; stand?: boolean; endCheck?: boolean; review?: boolean;
 }) {
   if (action.invite) {
     G.profile.furniture = { at: Date.now(), layout: watchPlan() };
@@ -51,6 +54,10 @@ export function coopHomeWordwatch(lab: Lab, action: Parameters<typeof coopWordwa
     G.player.place(new Vec3(item.stand[0], 0, item.stand[1]), 0);
   }
   if (action.sit) {
+    // The lab normally holds off ordinary sitting.
+    G.player.sits = true;
+    chimes = 0;
+    watchSounds.yourTurn = () => { chimes++; return playChime(); };
     const chair = G.arena.seats.find(s => s.wordwatch === (visitedHome() ? 3 : 2));
     if (!chair?.entry) throw Error('No placed Wordwatch chair');
     G.player.place(new Vec3(chair.entry.x, chair.floor ?? 0, chair.entry.z), 0);
@@ -60,9 +67,19 @@ export function coopHomeWordwatch(lab: Lab, action: Parameters<typeof coopWordwa
     for (let i = 0; i < 5; ++i) part('number').click();
     if (part('number').textContent !== '× 6') throw Error('Missing six-word clue');
   }
+  if (action.review) part('review').click();
   const result = coopWordwatch(lab, { ...action, sit: false });
+  if (action.leave || action.endCheck) {
+    watchSounds.yourTurn = playChime;
+    G.player.sits = false;
+  }
   return {
     ...result,
+    chimes,
+    outcome: part('cover').classList.contains('hidden') || part('finale').classList.contains('hidden')
+      ? '' : part('outcome').textContent,
+    sat: G.player.sitting.sat,
+    guided: G.player.sitting.guided,
     chair: G.player.sitting.sat && G.player.sitting.guided ? G.player.sitting.seat?.wordwatch : -1,
     here: G.arena.room === 'records' || G.arena.room === 'home',
     score: part('tally').textContent ? part('tally').textContent + ' · ' + part('danger').textContent
