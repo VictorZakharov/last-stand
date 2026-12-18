@@ -13,7 +13,7 @@ import { SCREEN_CANARY, screenShown } from '../uiScreens';
 const shots: Pictured[] = [];
 const get = (selector: string) => document.querySelector<HTMLElement>('#chess ' + selector)!;
 const STATE: Steps = {
-  order: 282,
+  order: 217,
   async open(lab) {
     shots.length = 0;
     await goInto(lab, 'home');

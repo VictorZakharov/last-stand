@@ -15,6 +15,9 @@ import type { EmoteId } from '../../data/emotes';
 import { lerp, smooth } from '../../util';
 import { tunable } from '../../core/tuning';
 
+/** Fraction of each clap when the palms touch and the strike sounds. */
+export const CLAP_CONTACT = .35;
+
 /** Where each emote puts his hands, in lengths of his arm from his shoulder (`side` out to his side, `up`, `ahead`),
  *  how fast it goes (Hz) and how far it moves; his fingers (`curl`, `spread`: `poseHand`'s). */
 export const EMOTE_POSE = tunable('emote', {
@@ -239,7 +242,7 @@ export function emotePose(j: Joints, hands: { L: Hand; R: Hand } | undefined, id
     case 'clap': {
       // (the palms brought together quickly, parted slower: apart `open` at the clap's start, together at 35% of it)
       const at = (t * P.clapRate) % 1, [side, up, ahead] = P.clap;
-      const apart = at < 0.35 ? 1 - (at / 0.35) ** 2 : smooth((at - 0.35) / 0.65);
+      const apart = at < CLAP_CONTACT ? 1 - (at / CLAP_CONTACT) ** 2 : smooth((at - CLAP_CONTACT) / (1 - CLAP_CONTACT));
       const shut = (P.clapShut * size) / arm, half = shut + (P.clapOpen - shut) * apart;
       for (const s of [1, -1]) {
         from(_h, _mid, s * (side + half), up, ahead);

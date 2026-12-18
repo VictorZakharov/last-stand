@@ -101,11 +101,11 @@ export function tileOf(image: ImageData, view: string): Tile {
 
 /** The same camera as a close-up, sampled once per film frame. JPEG keeps
  * the full set small enough to return to the lab's encoder in one pass. */
-export function filmFrame(lab: Lab, aim: Aim): string {
+export function filmFrame(lab: Lab, aim: Aim, showHero = false): string {
   const hero = G.player.obj.visible;
   const restore = aimed(aim);
   try {
-    G.player.obj.visible = false;
+    G.player.obj.visible = showHero;
     return canvasOf(drawnNow(lab)).toDataURL('image/jpeg', 0.95).split(',')[1];
   } finally {
     G.player.obj.visible = hero;

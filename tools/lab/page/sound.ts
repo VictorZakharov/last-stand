@@ -430,6 +430,35 @@ const SCENES: Record<string, Scene> = {
     held: [DOVE_CUES.flutter, DOVE_CUES.flutter + 1.15],
     most: -38,
   },
+  answers: {
+    what: 'Yes takes 2 and 4 twice, then all four No takes',
+    most: -31,
+    cues: Array.from({ length: 8 }, (_, i) => [
+      { at: i * 1.65 + .425, sound: [i < 4 ? 'emotes.nod' : 'emotes.shake'], args: [1, i < 4 ? i % 2 : i - 4] },
+      { at: i * 1.65 + .48, sound: ['emotes.cloth'], args: [.32] },
+    ]).flat(),
+  },
+  greetings: {
+    what: 'Wave with a sleeve rustle and Hello takes 2, 3, 2',
+    most: -31,
+    cues: [0, 1, 0].flatMap((take, i) => [
+      { at: i * 2 + .12, sound: ['emotes.cloth'], args: [.45] },
+      { at: i * 2 + .24, sound: ['emotes.wave'], args: [1, take] },
+    ]),
+  },
+  reactions: {
+    what: 'Three solo cheers, four thoughtful hums and seven recorded palm contacts at the table',
+    most: -29,
+    cues: [
+      { at: .12, sound: ['emotes.cloth'] },
+      { at: .3, sound: ['emotes.cheer'] },
+      { at: 2.1, sound: ['emotes.cheer'], args: [1, 1] },
+      { at: 3.9, sound: ['emotes.cheer'], args: [1, 2] },
+      ...Array.from({ length: 4 }, (_, i) => ({ at: 5.7 + i * 1.6, sound: ['emotes.think'], args: [1, i] })),
+      ...Array.from({ length: 7 }, (_, i) => ({ at: 12.1 + i * .4, sound: ['emotes.clap'], args: [1, i] })),
+    ],
+    held: [12.1, 14.75],
+  },
   guardianWalk: GUARDIAN_WALK,
   bolt: {
     what: 'Splintering Bolt held: four casts, each bursting on a foe and its two splits on two others',
