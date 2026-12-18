@@ -40,6 +40,8 @@ export const AHEAD = {
   baking: null as (() => boolean) | null,
   /** whether a readying loading bar (biome/room/heroes) is currently covering the screen (game/warm.ts `isReadying`) */
   readying: null as (() => boolean) | null,
+  /** live sub-step progress (0..1) reported to the boot loading screen while pipelines compile or lamps bake */
+  progress: null as ((share: number) => void) | null,
 };
 
 /** the engine's scene pipelines: how many were asked for, and how many are still compiling */
@@ -540,9 +542,17 @@ export async function pipelinesReady(most: number): Promise<void> {
   const began = performance.now();
   const until = began + Math.min(most, PIPELINES.waitLeft);
   const { made, compiling: compilingThen } = PIPELINES;
+  let peak = compilingThen;
+  let lastLeft = compilingThen;
   await new Promise<void>((done) => {
     const look = (): void => {
-      if (PIPELINES.compiling === 0 || performance.now() >= until) done();
+      const left = PIPELINES.compiling;
+      if (left > peak) peak = left;
+      if (PIPELINES.booting && peak > 0 && left !== lastLeft) {
+        lastLeft = left;
+        AHEAD.progress?.((peak - left) / peak);
+      }
+      if (left === 0 || performance.now() >= until) done();
       else setTimeout(look, 30);
     };
     look();
@@ -578,6 +588,8 @@ const SCENE_WHOLE_DRAWS = 2;
 export async function sceneReady(draw: () => void, most = SCENE_WAIT_MOST, ends = true): Promise<void> {
   const began = performance.now();
   let whole = 0;
+  let peakPending = 0;
+  let bakeSteps = 0;
   for (;;) {
     PIPELINES.unready = 0;
     sceneWaiting = true;
@@ -587,8 +599,17 @@ export async function sceneReady(draw: () => void, most = SCENE_WAIT_MOST, ends 
       sceneWaiting = false;
     }
     // (and drawn on while the lamps' bake is: shown before, the village was dark round its lamps a few frames)
-    const ready = PIPELINES.unready === 0 && !AHEAD.baking?.();
+    const baking = !!AHEAD.baking?.();
+    const ready = PIPELINES.unready === 0 && !baking;
     whole = ready ? whole + 1 : 0;
+    if (PIPELINES.booting) {
+      const pending = PIPELINES.unready + PIPELINES.compiling;
+      if (pending > peakPending) peakPending = pending;
+      if (baking) bakeSteps++;
+      const pipeShare = peakPending > 0 ? (peakPending - pending) / peakPending : 1;
+      const bakeShare = baking ? Math.min(0.85, bakeSteps / (bakeSteps + 4)) : 1;
+      AHEAD.progress?.(ready ? 0.95 : pipeShare * 0.65 + bakeShare * 0.3);
+    }
     if (whole >= SCENE_WHOLE_DRAWS || performance.now() - began >= most) break;
     // (the bake alone left: its next step once the GPU is done with this one, a step on the GPU at a time and the
     // compositor's frames between them, where a look every 50 ms would add some 0.8 s to the boot)
