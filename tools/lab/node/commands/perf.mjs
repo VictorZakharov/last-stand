@@ -133,8 +133,9 @@ export default {
     },
     'partners-pictures': {
       kind: 'switch',
-      help: 'with --partners, the whole screen pictured with them drawn whole and then on the ladder of detail, '
-        + 'each picture labelled with the triangles the frame drew and the heroes\' (out/perf)',
+      help: 'with --partners, the whole screen pictured with them drawn whole, on the ladder of detail and by the '
+        + 'engine\'s pool of clusters, each picture labelled with the triangles the frame drew and the heroes\' '
+        + '(out/perf)',
     },
     'partners-unseen': {
       kind: 'switch',

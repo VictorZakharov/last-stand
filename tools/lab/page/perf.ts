@@ -1194,6 +1194,12 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
       const pictured = await pictures.picturePartners(lab, () => RUST.bridge?.stats.triangles ?? 0);
       moments.push(...pictured);
       lines.push(...pictured.map((moment) => `  pictured, ${moment.label}`));
+      const alike = await (await import('./perfPoolAlike')).poolAlike(lab);
+      moments.push(...alike.pictured);
+      problems.push(...alike.problems);
+      const apart = `${(alike.share * 100).toFixed(3)}% apart`;
+      const itself = `${(alike.floor * 100).toFixed(3)}% drawn whole twice, ${(alike.poolFloor * 100).toFixed(3)}% by the pool twice`;
+      lines.push(`  the pool at its finest against the heroes drawn whole, one moment: ${apart} (${itself})`);
     }
     if (budget !== undefined) lines.push(`the particles' fill held to ${budget} times the scene's (perf --budget)`);
     if (come) lines.push(waveLine(come), ...censusLines(await bodyCensus(lab)));

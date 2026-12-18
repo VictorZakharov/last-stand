@@ -6,6 +6,7 @@ import { G } from '../../../src/state';
 import { Vec3 } from '../../../src/engine/api/index.ts';
 import type { Mesh, Node } from '../../../src/engine/api/index.ts';
 import type { Player } from '../../../src/entities/player';
+import { RUST } from '../../../src/engine/index';
 
 /** a man's silhouette's width against his height, from the front with his arms down: the pixels he covers are
  *  about his height on the screen squared times this */
@@ -30,6 +31,15 @@ export interface HeroCensus {
   heroes: Counted[];
   /** the triangles the engine drew in the scene's own pass (no shadow maps) */
   sceneTriangles: number;
+  /** what the engine's pool of clustered meshes drew (`heroClusters.ts`): the things, the triangles of the levels
+   *  it chose; the slots it draws are left out of each hero's count, which it can't tell apart */
+  pooled: { things: number; triangles: number };
+}
+
+/** What of a hero's merged meshes the commit's heroes have (an A/B's other side may lack the pool). */
+interface MergedOf {
+  drawnMeshes(): Mesh[];
+  clusteredMeshes?(): Mesh[];
 }
 
 /** The triangles `mesh` draws: its index's or its points', within its draw range. */
@@ -57,8 +67,10 @@ function heroMeshes(hero: Player): { name: string; triangles: number }[] {
   hero.obj.traverseVisible((node) => {
     if (drawnByCamera(node)) meshes.push({ name: meshName(node, false), triangles: trianglesOf(node) });
   });
-  for (const mesh of hero.heroAsOne.drawnMeshes()) {
-    meshes.push({ name: meshName(mesh, true), triangles: trianglesOf(mesh) });
+  const merged = hero.heroAsOne as unknown as MergedOf;
+  const pooled = new Set(merged.clusteredMeshes?.() ?? []);
+  for (const mesh of merged.drawnMeshes()) {
+    if (!pooled.has(mesh)) meshes.push({ name: meshName(mesh, true), triangles: trianglesOf(mesh) });
   }
   return meshes.sort((a, b) => b.triangles - a.triangles);
 }
@@ -115,7 +127,8 @@ export function countHeroes(sceneTriangles: number): HeroCensus {
   const heroes = G.players
     .filter((hero) => hero.obj.visible && hero.obj.parent)
     .map((hero) => censusOf(hero, height));
-  return { heroes, sceneTriangles };
+  const pool = (RUST.bridge as { poolDrawn?: () => { things: number; triangles: number } } | null)?.poolDrawn?.();
+  return { heroes, sceneTriangles, pooled: { things: pool?.things ?? 0, triangles: pool?.triangles ?? 0 } };
 }
 
 /** `values`' share `at` (0 to 1) when sorted, 0 for none. */
@@ -127,6 +140,12 @@ function sharePoint(values: number[], at: number): number {
 
 const thousands = (value: number): string => `${(value / 1000).toFixed(1)}k`;
 const millions = (value: number): string => `${(value / 1e6).toFixed(2)}M`;
+
+/** What the engine's pool drew of the heroes' merged slots. */
+function poolLine(census: HeroCensus): string {
+  return `    by the engine's pool of clusters: ${census.pooled.things} merged slots, `
+    + `${millions(census.pooled.triangles)} triangles at the levels it chose (before its cut), counted apart`;
+}
 
 /** The census's lines: how many heroes were seen, how tall, their triangles, and the triangles a pixel of them. */
 export function heroCensusLines(census: HeroCensus): string[] {
@@ -148,5 +167,6 @@ export function heroCensusLines(census: HeroCensus): string[] {
     `    the pixels they cover about ${millions(pixels)}, ${(ofSeen / Math.max(1, pixels)).toFixed(1)} triangles a pixel; `
       + `those on the screen on ${rungsLine(seen)}`,
     ...(seen.length ? [heaviestLine(seen)] : []),
+    ...(census.pooled.things ? [poolLine(census)] : []),
   ];
 }

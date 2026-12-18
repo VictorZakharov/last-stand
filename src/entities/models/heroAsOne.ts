@@ -20,6 +20,7 @@ import type { Model } from '../../types';
 import { placeAll, turnAll } from './crowd';
 import { shadowOnlyMaterial } from './bodyAsOne';
 import { farDetailOn, wholeGeometryOf } from './farDetail';
+import { clusterSlot, clusterWanted, HERO_CLUSTERS, slotClustered, slotPooled, unclusterSlot } from './heroClusters';
 import { pieceRung, rungAt, rungSettled, TOP_RUNG } from './heroLadder';
 import { coarseIndex, detailSettled, shadowDetailVersion, shadowsWhole, tickDetail } from './shadowDetail';
 import { isViewModelActive } from '../viewModel';
@@ -656,6 +657,7 @@ export class HeroAsOne {
       this.rebuild();
     }
     if (!this.built) return;
+    if (HERO_CLUSTERS.on !== this.clustersOn) this.switchClusters();
     // Step `shadowDetail` while any piece's far/shadow indices are still pending, then refresh only index buffers.
     if (!this.detailSettled) tickDetail();
     const dv = shadowDetailVersion();
@@ -693,6 +695,33 @@ export class HeroAsOne {
     return false;
   }
 
+  /** whether his slots were last handed to the engine's pool (`HERO_CLUSTERS.on`) */
+  private clustersOn = HERO_CLUSTERS.on;
+
+  /** His slots handed to the engine's pool or taken back, as `HERO_CLUSTERS.on` now says (the lab calls it to draw
+   *  one moment both ways). */
+  switchClusters(): void {
+    this.clustersOn = HERO_CLUSTERS.on;
+    for (const slot of this.slots) {
+      if (this.clustersOn) clusterSlot(slot, this.clustersTaken);
+      else unclusterSlot(slot);
+    }
+    this.applyFar();
+  }
+
+  /** Whether every slot the pool can draw is drawn by it (the lab waits for it). */
+  get clustersSettled(): boolean {
+    return !this.built || this.slots.every((slot) => !clusterWanted(slot) || slotClustered(slot));
+  }
+
+  /** His merged meshes the engine draws by their clusters (the lab's census counts them apart). */
+  clusteredMeshes(): SkinnedMesh[] {
+    return this.built ? this.slots.filter((slot) => slotClustered(slot)).map((slot) => slot.mesh) : [];
+  }
+
+  /** a slot's clusters taken by the engine: its whole geometry drawn from now on */
+  private clustersTaken = (): void => this.applyFar();
+
   private applyFar(): void {
     for (let i = 0; i < this.slots.length; i++) {
       const slot = this.slots[i];
@@ -700,7 +729,8 @@ export class HeroAsOne {
       // (the nearest rung under his that the slot has: a slot of pieces too small for a coarser one keeps a finer)
       let rung = this.rung;
       while (rung > 0 && !slot.rungs[rung]) rung--;
-      const target = slot.rungs[rung] ?? slot.wholeGeo;
+      // (drawn by its clusters, the engine picks its level: it draws the whole geometry, heroClusters.ts)
+      const target = slotPooled(slot) ? slot.wholeGeo : slot.rungs[rung] ?? slot.wholeGeo;
       if (slot.mesh.geometry !== target) slot.mesh.geometry = target;
     }
   }
@@ -715,6 +745,7 @@ export class HeroAsOne {
       const slot = this.slots[i];
       const current = slot.indexWhole === whole && (slot.indexSettled || slot.indexVersion === dv);
       if (!current) this.refreshSlot(slot, dv, whole);
+      clusterSlot(slot, this.clustersTaken);
       if (!slot.indexSettled) settled = false;
     }
     this.detailSettled = settled;
@@ -1077,6 +1108,7 @@ function builtSlot(mesh: SkinnedMesh, merged: ReturnType<typeof mergeHeroSlotInd
 /** A slot taken out of the scene and everything it owns let go. */
 function dropSlot(slot: BuiltSlot): void {
   slot.mesh.removeFromParent();
+  unclusterSlot(slot);
   for (const rung of slot.rungs) rung?.dispose();
   slot.wholeGeo.dispose();
   for (const material of slot.materials) material.dispose();
