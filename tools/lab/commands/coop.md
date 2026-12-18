@@ -37,7 +37,12 @@ held till both games say they're in), the host's game be the fight's guest, both
 choice on both, and both banking end the run on the server and bring both games back to the lobby. `--canary`: the
 host never wants the server, so its own game runs the fight (no wave on the server), which must be caught.
 
-`coop --scenarios chess` runs a pair in Odo's shop. The host asks the guest through the table's opponent list.
+`coop --scenarios chess` starts at the tavern. Two people team up against two Hard Wisps. Use `--party 3`
+for three people and one Expert Wisp in Free-for-all, or `--party 4` for all-human teams. The host uses
+the difficulty slider after friends join. Every client checks the Wisp labels and the position after
+each move. The game plays the Wisp turns. Leaving the round returns everyone to the seated picker.
+
+A pair also plays duels in Odo's shop and the Homestead. The host asks the guest through the table's opponent list.
 The guest accepts the popup and both ready up. Check that they sit on opposite sides, that e4 lands on both
 boards and that both see the resignation. With `--canary` the guest stays in the library and must get no invitation.
 

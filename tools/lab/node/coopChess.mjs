@@ -1,6 +1,12 @@
-// A local party at the shop and at home. The canary keeps the guest in the library.
+// A local party at the tavern, then duels in the shop and at home. The canary keeps the guest in the library.
 export async function chessTogether(pair, callPage, lines, canary) {
-  if (pair.pages.length === 4) return playTeams(pair, callPage, lines);
+  if (!canary) {
+    const errors = await playFour(pair, callPage, lines);
+    if (errors.length || pair.pages.length > 2) return errors;
+    await pair.run(90);
+    await Promise.all(pair.pages.map(page => callPage(page, 'coopLeaveHouse', {})));
+    await pair.run(45);
+  }
   for (const venue of ['merchant', 'home']) {
     const errors = await playAt(pair, callPage, lines, canary, venue);
     if (errors.length || canary) return errors;
@@ -8,14 +14,16 @@ export async function chessTogether(pair, callPage, lines, canary) {
   return [];
 }
 
-async function playTeams(pair, callPage, lines) {
+async function playFour(pair, callPage, lines) {
   const [host, ...friends] = pair.pages;
+  const humans = pair.pages.length, teams = humans !== 3;
+  const difficulty = humans === 2 ? 'Hard' : 'Expert';
   const act = (page, action) => callPage(page, 'coopChess', { action });
   const read = () => Promise.all(pair.pages.map(page => act(page, 'read')));
   // The fourth link starts after the duplicate-name check and the third's rejoin.
   await pair.resync();
   await Promise.all(pair.pages.map(page => callPage(page, 'coopEnterHouse', { id: 'tavern' })));
-  // Players enter separately. Wait until every page has received all three room changes.
+  // Players enter separately. Wait until every page sees the whole party.
   const waitFor = async (ready, limit) => {
     for (let n = 0; n < limit; n += 15) {
       await pair.run(15);
@@ -23,35 +31,43 @@ async function playTeams(pair, callPage, lines) {
     }
     return false;
   };
-  if (!await waitFor(s => s.partners === 3, 180)) return ['Party did not converge in the tavern'];
-  await act(host, 'teams');
+  if (!await waitFor(s => s.partners === friends.length, 180)) return ['Party did not converge in the tavern'];
+  await act(host, teams ? 'teams' : 'free');
   await pair.run(25);
   await act(host, 'inviteAll');
   if (!await waitFor((s, i) => s.open && s.four === (i ? 'invite' : 'lobby'), 90)) {
     return ['Missing invitations ' + JSON.stringify((await read()).map(({ position, ...s }) => s))];
   }
   await Promise.all(friends.map(page => act(page, 'accept')));
-  if (!await waitFor((s, i) => i ? s.four === 'waiting' : s.joined === 4, 90)) return ['Did not accept all three invitations'];
+  if (!await waitFor((s, i) => i ? s.four === 'waiting' : s.joined === humans, 90)) return ['Missing accepted invitation'];
+  if (humans < 4) await act(host, difficulty.toLowerCase());
+  else if ((await act(host, 'read')).slider) return ['Difficulty shown at an all-human table'];
   await act(host, 'ready');
   await waitFor(s => s.seated, 400);
   const seats = await read();
-  if (new Set(seats.map(s => s.army)).size !== 4 || seats.some(s => !s.seated || s.four !== 'play')) {
+  if (new Set(seats.map(s => s.army)).size !== humans || seats.some(s => !s.seated || s.four !== 'play')) {
     return ['Missing or duplicate seats ' + JSON.stringify(seats)];
   }
+  if (seats.some(s => s.teams !== teams || s.joined !== humans || s.slider || s.wisps.length !== 4 - humans ||
+      s.wisps.some(name => name !== 'Wisp · ' + difficulty))) return ['Wrong mode, Wisp count or difficulty on a client'];
   for (let i = 0; i < 4; i++) {
-    await act(pair.pages[seats.findIndex(s => s.army === i)], 'pawn');
-    if (!await waitFor((s, _, all) => s.ply === i + 1 && s.position === all[0].position, 90)) {
+    // Never inject a Wisp move. The host must choose it and replicate it to every guest.
+    const player = seats.findIndex(s => s.army === i);
+    if (player >= 0) await act(pair.pages[player], 'pawn');
+    if (!await waitFor((s, _, all) => s.ply === i + 1 && s.position === all[0].position, player >= 0 ? 90 : 180)) {
       return ['Positions differ at ply ' + (i + 1)];
     }
   }
-  await act(friends[1], 'leave');
+  await act(friends.at(-1), 'leave');
   await pair.run(45);
   if ((await read()).some(s => !s.picker || s.four)) return ['Guest exit lost the seated picker'];
   await act(host, 'leave');
   await pair.run(90);
   if ((await read()).some((s, i) => i ? !s.picker : s.open || s.guided)) return ['Host exit disturbed guest seats'];
   await Promise.all(friends.map(page => act(page, 'leave')));
-  lines.push('Four seats, four synchronized plies, seated pickers after guest left, independent exits.');
+  const lineup = [humans + ' players', ...seats[0].wisps].join(', ');
+  lines.push((teams ? 'Teams' : 'Free-for-all') + ' · ' + lineup +
+    ' · four synchronized plies, seated pickers after guest left, independent exits.');
   return [];
 }
 
