@@ -10,7 +10,7 @@
 // on every run (`detailWork`). `?shadowDetail=1` casts and draws every triangle, for A/B.
 import { Attribute, Geometry } from '../../engine/api/index.ts';
 import { perfClock } from '../../core/perfClock.ts';
-import { simplifiedIndex, type Detail, type Looks, type Simplifier } from './simplifyIndex.ts';
+import { LOOK_FLOATS, simplifiedIndex, type Detail, type Looks, type Simplifier } from './simplifyIndex.ts';
 import type { SimplifyAsked, SimplifyMade } from './simplify.worker.ts';
 
 /** what a geometry's fewer triangles are for: its shadow, or the frame from afar */
@@ -120,21 +120,25 @@ function positionsOf(geometry: Geometry): Float32Array {
   return positions;
 }
 
-/** `geometry`'s normals and colours, six floats a vertex (white where it has no colours), or null where it has no
- *  normals: what a rung keeps as it keeps the shape (`Looks`). */
+/** `geometry`'s normals, colours and map coordinates (white, 0 where it has none), or null where it has no normals:
+ *  what a rung keeps as it keeps the shape (`Looks`). */
 function looksOf(geometry: Geometry): Looks | null {
   const normal = geometry.attributes.normal;
   if (!normal) return null;
   const colour = geometry.attributes.color;
+  const uv = geometry.attributes.uv;
   const count = geometry.attributes.position.count;
-  const looks = new Float32Array(count * 6);
+  const looks = new Float32Array(count * LOOK_FLOATS);
   for (let i = 0; i < count; i++) {
-    looks[i * 6] = normal.getX(i);
-    looks[i * 6 + 1] = normal.getY(i);
-    looks[i * 6 + 2] = normal.getZ(i);
-    looks[i * 6 + 3] = colour ? colour.getX(i) : 1;
-    looks[i * 6 + 4] = colour ? colour.getY(i) : 1;
-    looks[i * 6 + 5] = colour ? colour.getZ(i) : 1;
+    const at = i * LOOK_FLOATS;
+    looks[at] = normal.getX(i);
+    looks[at + 1] = normal.getY(i);
+    looks[at + 2] = normal.getZ(i);
+    looks[at + 3] = colour ? colour.getX(i) : 1;
+    looks[at + 4] = colour ? colour.getY(i) : 1;
+    looks[at + 5] = colour ? colour.getZ(i) : 1;
+    looks[at + 6] = uv ? uv.getX(i) : 0;
+    looks[at + 7] = uv ? uv.getY(i) : 0;
   }
   return looks;
 }

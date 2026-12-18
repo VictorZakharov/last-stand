@@ -20,14 +20,17 @@ export type Simplifier = typeof import('meshoptimizer/simplifier').MeshoptSimpli
 
 /** `index`'s triangles over `positions` (three floats a vertex) simplified to `detail`, or null where they give up too
  *  few. */
-/** A geometry's normals and colours, six floats a vertex (a colour of none white), that a rung keeps as it keeps
- *  its shape: a face's eyes and brows are its colours alone, and simplified by its shape the warrior's face lost them
- *  at 1 cm (`lab ladder`). */
+/** A geometry's normals, colours and map coordinates, `LOOK_FLOATS` a vertex (a colour of none white, none 0), that
+ *  a rung keeps as it keeps its shape: simplified by its shape alone the warrior's face went dark at 1 cm, its paint
+ *  slid off its eyes, and his axe's edge and his belt's studs lost their maps (`lab ladder`'s pictures apart). */
 export type Looks = Float32Array;
 
 /** each of a vertex's looks' weight against its place (m of error a unit of it is worth), as a share of the rung's
  *  error: a normal turned a quarter or a colour a quarter off its own costs as much as the rung's error */
-const LOOK_WEIGHTS = [4, 4, 4, 4, 4, 4];
+const LOOK_WEIGHTS = [1, 1, 1, 4, 4, 4, 40, 40];
+
+/** the floats of a vertex's looks: its normal, its colour, its map's place */
+export const LOOK_FLOATS = LOOK_WEIGHTS.length;
 
 export function simplifiedIndex(simplify: Simplifier, index: Uint32Array, positions: Float32Array,
   detail: Detail, looks: Looks | null = null): Uint32Array | null {
@@ -58,7 +61,7 @@ function rungIndex(simplify: Simplifier, index: Uint32Array, positions: Float32A
   const flags: ('ErrorAbsolute' | 'Prune')[] = ['ErrorAbsolute', 'Prune'];
   const weights = LOOK_WEIGHTS.map((weight) => weight * detail.error);
   let [fewer] = looks
-    ? simplify.simplifyWithAttributes(index, positions, 3, looks, 6, weights, null, 3, detail.error, flags)
+    ? simplify.simplifyWithAttributes(index, positions, 3, looks, LOOK_FLOATS, weights, null, 3, detail.error, flags)
     : simplify.simplify(index, positions, 3, 3, detail.error, flags);
   // (by a grid only where the surface gave up little and has no looks of its own to lose: faces sharing no vertices)
   if (!looks && fewer.length > count * 0.5) {

@@ -123,6 +123,23 @@ function tileOf(frame: Canvas, view: string): Tile {
   return { view, png: canvas.toDataURL('image/png'), width: canvas.width, height: canvas.height };
 }
 
+/** Where `frame` is apart from `whole` past `APART_LEVELS`: those pixels red over the whole frame darkened. */
+function apartPicture(frame: Canvas, whole: Canvas): Canvas {
+  const pixels = new Float32Array(whole.pixels.length);
+  for (let at = 0; at < pixels.length; at += 4) {
+    let most = 0;
+    for (let channel = 0; channel < 3; channel++) {
+      most = Math.max(most, Math.abs(frame.pixels[at + channel] - whole.pixels[at + channel]) * 255);
+    }
+    const apart = most > APART_LEVELS;
+    pixels[at] = apart ? 1 : whole.pixels[at] * 0.35;
+    pixels[at + 1] = apart ? 0 : whole.pixels[at + 1] * 0.35;
+    pixels[at + 2] = apart ? 0 : whole.pixels[at + 2] * 0.35;
+    pixels[at + 3] = 1;
+  }
+  return { ...whole, pixels };
+}
+
 /** One height's reading: its line, its pictures, and how far the picked and the coarsest rungs are from whole. */
 function atHeight(lab: Lab, tall: number): { line: string; tiles: Tile[]; picked: number; coarsest: number } {
   const { box, distance } = frameHim(lab, tall);
@@ -131,6 +148,7 @@ function atHeight(lab: Lab, tall: number): { line: string; tiles: Tile[]; picked
   const again = drawnOn(lab, 0, box, distance);
   const tiles = [tileOf(whole, `${tall} px: whole`)];
   const shares: string[] = [];
+  const aparts: Tile[] = [];
   const apartShares: number[] = [0];
   for (let rung = 1; rung <= TOP_RUNG; rung++) {
     const frame = drawnOn(lab, rung, box, distance);
@@ -139,6 +157,7 @@ function atHeight(lab: Lab, tall: number): { line: string; tiles: Tile[]; picked
     apartShares.push(share);
     shares.push(`${rung} ${(share * 100).toFixed(1)}%`);
     tiles.push(tileOf(frame, `rung ${rung} (${RUNG_ERRORS[rung] * 100} cm)`));
+    aparts.push(tileOf(apartPicture(frame, whole), `rung ${rung}: apart`));
   }
   HERO_LADDER.force = -1;
   const picked = pickedAt(distance);
@@ -146,7 +165,7 @@ function atHeight(lab: Lab, tall: number): { line: string; tiles: Tile[]; picked
   const line = `  ${tall} px tall (${distance.toFixed(1)} m off): the ladder picks rung ${picked}; `
     + `each rung's pixels apart from whole, a share of his ${Math.round(covers)}: ${shares.join(', ')} `
     + `(whole drawn twice: ${noise.pixels})`;
-  return { line, tiles, picked: apartShares[picked], coarsest: apartShares[TOP_RUNG] };
+  return { line, tiles: [...tiles, ...aparts], picked: apartShares[picked], coarsest: apartShares[TOP_RUNG] };
 }
 
 /** `lab ladder`: the hero at each height whole and on every rung, the rung picked held near whole. */
