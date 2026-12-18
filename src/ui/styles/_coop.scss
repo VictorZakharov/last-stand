@@ -2,9 +2,10 @@
 @use 'theme' as *;
 
 /* ---------- co-op (ui/coop.ts) ---------- */
-#coop-bar { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 8px; padding: 6px 10px; cursor: $cursor-hand; font-size: 15px;
+#coop-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin: 0 0 8px; padding: 6px 10px; cursor: $cursor-hand; font-size: 15px;
   background: linear-gradient(#141a22, #0a0d12); border: 1px solid rgba($ally, .45); border-radius: 3px; color: var(--ink); }
 #coop-bar:hover { filter: brightness(1.25); }
+#coop-bar .cb-room { flex-shrink: 0; white-space: nowrap; }
 #coop-bar .cb-room b { font-family: var(--font-display); letter-spacing: 2px; color: $ally-text; }
 #coop-bar .cb-who { color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 #coop .modal-box { width: 680px; }

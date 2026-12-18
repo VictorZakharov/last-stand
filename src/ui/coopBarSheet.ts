@@ -19,7 +19,7 @@ const BAR: Sheet = [
   look: (element) => ({ fill: hovered(element) ? ['#573414', '#1c0e05'] : ['#27190d', '#0e0906'], radius: 6 }), text: { size: 15, color: INK } },
   { at: '#coop-bar .cb-room', flex: true, box: { direction: 'row', gap: 5, alignItems: 'center', shrink: 0 }, text: { whole: true } },
   { at: '#coop-bar .cb-room b', text: { face: 'display', spacing: 2, color: '#ffda94' } },
-  { at: '#coop-bar .cb-who', box: { minWidth: 0, overflow: 'hidden' }, text: { color: INK_DIM, line: 1.1 } },
+  { at: '#coop-bar .cb-who', box: { minWidth: 0, overflow: 'hidden' }, text: { color: INK_DIM, line: 1.1, whole: true } },
 ];
 
 /** The bar drawn by the engine from now on, where the page lays it out. */
