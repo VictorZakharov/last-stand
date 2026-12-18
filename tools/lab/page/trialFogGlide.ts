@@ -76,7 +76,8 @@ async function glideRead(lab: Lab, room: Room, view: 'top' | 'third'): Promise<G
     // (from play: "some lights flicker in the fog of war when changing views")
     // (while any of the view is from above, the fog's or not: from the tunnel the chamber's crystals' light in the air
     // stood over the dark from the view's first frames up, the fog not yet past half)
-    if (frame % GLOW_FRAMES === 0 && (SIGHT.uSightOn.value > 0.5 || viewShare('top') > 0)) await glowIn(lab, room, glided, `${view} frame ${frame}`);
+    const fogOrAbove = SIGHT.uSightOn.value > 0.5 || viewShare('top') > 0;
+    if (frame % GLOW_FRAMES === 0 && fogOrAbove) await glowIn(lab, room, glided, `${view} frame ${frame}`);
     if (!cutInGlide(room)) continue;
     glided.frames++;
     const on = SIGHT.uSightOn.value;
@@ -126,7 +127,8 @@ function glideWrongs(what: string, glided: Glided): string[] {
   const wrongs: string[] = [];
   if (glided.short > 0) wrongs.push(`${what}: the fog short of whole in ${glided.short} frames with the room cut`);
   if (glided.glowed > 0) {
-    wrongs.push(`${what}: a glow where he can't see in ${glided.glowed} frames, ${glided.glow.toFixed(3)} on ${glided.glowOn}`);
+    const brightest = `${glided.glow.toFixed(3)} on ${glided.glowOn}`;
+    wrongs.push(`${what}: a glow where he can't see in ${glided.glowed} frames, ${brightest}`);
   }
   if (glided.lightest > DARK_MOST) {
     wrongs.push(`${what}: a spot he can't see drawn at ${glided.lightest.toFixed(3)} of white`);
