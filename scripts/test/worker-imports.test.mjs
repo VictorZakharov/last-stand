@@ -86,6 +86,9 @@ test('source: the page\'s globals are named where code uses them, never as a pro
   assert.deepEqual(domNamesIn('const gore = { reach: 1.9,\n  window: 0.16, hurt: 0.75 };'), []);
   assert.deepEqual(domNamesIn('const w = wide ? window : frame;'), ['window']);
   assert.deepEqual(domNamesIn('fit(frame, window);'), ['window']);
+  // (a class's field of the same name, first on its line: a foot's stride window)
+  assert.deepEqual(domNamesIn('class Foot {\n  window = 0;\n  lift = 1;\n}'), []);
+  assert.deepEqual(domNamesIn('if (x)\n  window === top;'), ['window']);
 });
 
 test('source: a glob\'s patterns are read, one or a list, past a type argument holding brackets of its own', () => {

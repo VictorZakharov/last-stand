@@ -126,10 +126,6 @@ declare global {
   }
 }
 
-// (not in a worker: the head workers import the models, which read tunables)
-if (import.meta.env.DEV && typeof window !== 'undefined') {
-  window.__tune = tune;
-  window.__tuned = tuned;
-  window.__keyTable = keyTable;
-  window.__tuneKey = tuneKey;
-}
+// (on the global scope, the page's or a worker's: the workers import the models, which read tunables, and a worker
+// that poses the heroes is tuned through its own, entities/models/poseWorker.ts)
+if (import.meta.env.DEV) Object.assign(globalThis, { __tune: tune, __tuned: tuned, __keyTable: keyTable, __tuneKey: tuneKey });

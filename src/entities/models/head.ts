@@ -19,6 +19,7 @@ import { FACES, LOOKS, EYE, origin, eyeOpening, headGrid, gridSize, headSDF, gri
 import { HERO_LOOKS, lookDef, looksOf, type HairStyle, type HeroLookDef } from '../../data/heroLooks';
 import type { MaterialKit } from '../../types';
 import { built } from './steps';
+import { newCanvas } from '../../core/canvasMaker';
 
 /** metres per millimetre of the face's frame: the head is 1/7.5 of the heroes' stature */
 export const HEAD_MM = 0.2421 / 228;
@@ -203,7 +204,7 @@ function eyeMap(iris: [number, number, number], shade = 0): CanvasTexture {
     const i = (y * S + x) * 4;
     img.data[i] = clamp(c[0], 0, 1) * 255; img.data[i + 1] = clamp(c[1], 0, 1) * 255; img.data[i + 2] = clamp(c[2], 0, 1) * 255; img.data[i + 3] = 255;
   }
-  const cv = document.createElement('canvas'); cv.width = cv.height = S; cv.getContext('2d')!.putImageData(img, 0, 0);
+  const cv = newCanvas(1, 1); cv.width = cv.height = S; cv.getContext('2d')!.putImageData(img, 0, 0);
   const t = new CanvasTexture(cv);
   t.colorSpace = SRGBColorSpace; t.anisotropy = 4;
   eyeTex.set(key, t);
@@ -1467,7 +1468,7 @@ function bledMap(c: CanvasRenderingContext2D, W: number, H: number): DataTexture
 export function strandMap(dense = false): DataTexture {
   const hit = strandTex.get(dense);
   if (hit) return hit;
-  const W = 128, H = 512, cv = document.createElement('canvas');
+  const W = 128, H = 512, cv = newCanvas(1, 1);
   cv.width = W; cv.height = H;
   // (drawn and read back on the CPU, `readCtx2d`: read from a canvas on the GPU, `bledMap` waited for the GPU's
   // process, which under the loading screen is making the village's pipelines: 117 ms of the first head's build on a

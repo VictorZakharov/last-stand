@@ -800,6 +800,10 @@ export interface Model {
   readonly hands?: { L: Hand; R: Hand };
   /** its arms' build, where what dresses its forearms is sized on it (models/build.ts) */
   readonly arm?: ArmBuild;
+  /** how far from him its pose reads the tops of the props and the wall as an action runs (m: a blow landing on them,
+   *  world/tops.ts); none, it reads none. A pose worker sees no world, so such a frame is posed on the page
+   *  (`entities/poseApart.ts`) */
+  readonly readsTops?: number;
   /** seen through its own eyes (only the arms show, entities/viewModel.ts): adjust what reads badly from
    *  there (a sleeve hiding the hand, an arm raised out of the frame) */
   firstPerson?(on: boolean): void;

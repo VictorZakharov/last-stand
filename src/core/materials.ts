@@ -6,7 +6,7 @@ import {
   Vec4, noteChanged,
 } from '../engine/api/index.ts';
 import { tunable } from './tuning';
-import { readCookie, writeCookie } from './cookies';
+import { keepChoice, keptChoice } from './choicesKept';
 import { additive, nearGlow } from './effectGlow';
 
 export { additive, nearGlow };
@@ -71,8 +71,9 @@ const wholeAtHalf = (cells: number): number => Math.max(2, 2 * Math.round(cells 
  *  level decides (`QualityPreset.gearGlow`: off at Very low; from play, "turn off gear glow automatically at very
  *  low, could be toggled on in settings if user prefers it on"). */
 const GLOW_COOKIE = 'last-stand-gear-glow';
-// Geometry workers import the material kit too; they have no page preferences or document.
-const glowKept = typeof document === 'undefined' ? null : readCookie(GLOW_COOKIE);
+// (read from the page's cookies once the page has set them as its keeper, core/pageCanvas.ts: geometry workers import
+// the material kit too, and read none)
+const glowKept = keptChoice(GLOW_COOKIE);
 /** the player's own choice, null while none was made */
 let gearGlowChosen: boolean | null = glowKept === 'on' ? true : glowKept === 'off' ? false : null;
 /** what the quality level in effect has it at */
@@ -84,7 +85,7 @@ export const gearGlow = (): boolean => gearGlowChosen ?? gearGlowByLevel;
 /** The setting: worn gear glowing or not, kept for the next visit, whatever the quality level. */
 export function setGearGlow(on: boolean): void {
   gearGlowChosen = on;
-  writeCookie(GLOW_COOKIE, on ? 'on' : 'off');
+  keepChoice(GLOW_COOKIE, on ? 'on' : 'off');
 }
 
 /** Whether worn gear glows at the quality level in effect, where the player hasn't chosen (core/quality.ts). */

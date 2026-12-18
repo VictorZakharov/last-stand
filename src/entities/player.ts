@@ -17,6 +17,9 @@ import { drawingCup, stillPose } from '../furniture/game/copperStill';
 import { recitalPose, puttingAway } from '../furniture/game/recital';
 import { heroEmote } from './heroEmote';
 import { heroReading } from './heroReading';
+import { POSE_APART, PoseApart, keepWorn, wornBy } from './poseApart';
+import type { ApartState } from './models/poseApartKit';
+import type { AnimState } from '../types';
 import { handsEmptied, mapPoseOf } from './heldMap';
 import { watchBody } from './models/anatomy';
 import { G } from '../state';
@@ -44,7 +47,7 @@ import { SCHOOLS } from '../data/schools';
 import { skillLocked } from '../loot/earnedSkills';
 import { SKILL_KEYS, loadLoadout, saveLoadout, defaultLoadout, usableWith, resolveFor, weaponStyle, forStyle, type Loadout } from '../loot/loadout';
 import { groundHeight } from '../world/arena';
-import { resolveProps } from '../world/collision';
+import { resolveProps, topsNear } from '../world/collision';
 import { cursorRay, input, isDown, wasPressed } from '../core/input';
 import { flashHurt, addShake, cameraYaw, lookFacing, viewMode, viewSettled, seenFromArms } from '../core/renderer';
 import { dialogOpen } from '../ui/dialogs';
@@ -282,6 +285,8 @@ export class Player {
   /** the time since he was last posed, and the frames counted to his next (a partner's at Very low: `poseEvery`) */
   private poseOwed = 0;
   private poseTurn = 0;
+  /** his pose taken off the page while it is (`poseApart.ts`: a partner's in a worker, or the lab's twin check) */
+  private apart: PoseApart | null = null;
   readonly remote: RemoteState = { x: 0, z: 3, vx: 0, vz: 0, f: Math.PI, ax: 0, az: 0, sit: { w: 0, hip: 0, foot: 0, before: 0, after: 0 } };
 
   readonly pos = new Vec3(0, 0, 3);
@@ -598,6 +603,8 @@ export class Player {
     this.handLight = lights?.hand ?? null;
     if (!spare) this.activateLights();
     this.model = model ?? buildModel(this.cls.model, look && headOfPreset(this.cls.model, look.preset));
+    // (what he wears kept on him, for his pose worker's mirror: `apartNow`)
+    keepWorn(this.model);
     this.heroLook = look ?? { preset: presetOfHead(this.cls.model, headFor(this.cls.model)), hair: null };
     this.model.setHair?.(hairColour(this.heroLook.hair)?.rgb ?? null);
     this.obj.add(this.model.root);
@@ -676,6 +683,8 @@ export class Player {
 
   /** Take the character out of the scene (switching class in the lobby). */
   dispose(): void {
+    this.apart?.dispose();
+    this.apart = null;
     endForm(this);
     this.stopChannel();
     this.ward?.onEnd?.();
@@ -1841,9 +1850,13 @@ export class Player {
     const gs = this.dash ? Math.min(speed, this.stats.moveSpeed) : speed;
     // (setting off from standing, the cycle starts with the first stride)
     const legs = this.model.joints?.root.userData.legs as LegIK | undefined;
-    if (legs) this.phase = legs.setOff(this.phase);
+    const apartLegs = this.apartTaking() ? this.apart?.legs : null;
+    if (apartLegs) {
+      this.phase += apartLegs.phaseOff;
+      apartLegs.phaseOff = 0;
+    } else if (legs) this.phase = legs.setOff(this.phase);
     // (quicker as he goes off the legs' line, his steps shorter across it: `LegIK.cadence`)
-    const pace = legs?.cadence ?? 1;
+    const pace = apartLegs?.cadence ?? legs?.cadence ?? 1;
     // (backwards only going back against a facing it keeps: turning round to face the way it goes, the body moved
     // against its facing for a few frames, and the cycle turned round and back again, a foot just down due again at once)
     const backwards = fwd < -0.5 && !this.facesWay;
@@ -1911,15 +1924,82 @@ export class Player {
     if (!j) return;
     const look = this.look ??= new LookAt(j, this.cls.id);
     if (dead >= 0 || this.eyes) { look.reset(); return; }
+    _lookFrom.set(this.pos.x, this.obj.position.y, this.pos.z);
+    look.update(dt, _lookFrom, this.facing, this.foeLookedAt(idle), weight, idle && !this.sitting.staged);
+  }
+
+  /** where the head looks: the nearest foe within a dozen metres (a training dummy only while he isn't idle) */
+  private foeLookedAt(idle: boolean): Vec3 | null {
     let best: Enemy | null = null, bd = 144;
     for (const e of G.enemies) {
       if (!e.alive || e.spawning || (idle && e.def.dummy)) continue;
       const d = (e.pos.x - this.pos.x) ** 2 + (e.pos.z - this.pos.z) ** 2;
       if (d < bd) { bd = d; best = e; }
     }
-    _lookFrom.set(this.pos.x, this.obj.position.y, this.pos.z);
-    const at = best ? _lookAt.set(best.pos.x, best.worldY + best.height * 0.6, best.pos.z) : null;
-    look.update(dt, _lookFrom, this.facing, at, weight, idle && !this.sitting.staged);
+    return best ? _lookAt.set(best.pos.x, best.worldY + best.height * 0.6, best.pos.z) : null;
+  }
+
+  /** Whether his pose is taken off the page now: a partner's in a worker (`POSE_APART.on`), not the lab's check. */
+  private apartTaking(): boolean {
+    return POSE_APART.on > 0 && !POSE_APART.check && !this.local && !this.apart?.failedOnce;
+  }
+
+  /** His pose's inputs as plain numbers (`ApartState`), the look's target found as `lookAtFoe` finds it. */
+  private apartState(anim: AnimState, dead: number, idle: boolean, owed: number): ApartState {
+    const { look: _look, over: _over, ...plain } = anim;
+    const root = this.model.root;
+    const at = this.model.joints && dead < 0 && !this.eyes ? this.foeLookedAt(idle) : null;
+    return {
+      anim: plain,
+      at: [this.obj.position.x, this.obj.position.y, this.obj.position.z],
+      place: [root.position.x, root.position.y, root.position.z],
+      turn: [root.rotation.x, root.rotation.y, root.rotation.z],
+      order: root.rotation.order as ApartState['order'],
+      size: root.scale.x,
+      far: this.farDetail.far,
+      setOff: this.apartTaking(),
+      look: this.model.joints ? {
+        reset: dead >= 0 || !!this.eyes, from: [this.pos.x, this.obj.position.y, this.pos.z], facing: this.facing,
+        at: at ? [at.x, at.y, at.z] : null, idle: idle && !this.sitting.staged, dt: owed,
+      } : null,
+    };
+  }
+
+  /** His mirror made or let go as `POSE_APART` asks: a partner's while it's on, the local hero's twin in the check. */
+  private apartNow(): PoseApart | null {
+    const wanted = this.apartTaking() || (POSE_APART.check > 0 && (this.local || POSE_APART.check > 1));
+    if (!wanted) {
+      if (this.apart && !this.apart.failedOnce) {
+        this.apart.dispose();
+        this.apart = null;
+      }
+      return null;
+    }
+    // (as his model wears it, whatever put it on: unarmed in the village outside the yard, the giant's hands...)
+    const gear = wornBy(this.model) ?? this.gear;
+    this.apart ??= new PoseApart(
+      { model: this.model, modelId: this.cls.model, classId: this.cls.id, preset: this.heroLook.preset },
+      gear, !this.apartTaking());
+    return this.apart;
+  }
+
+  /** His pose this frame: by the worker (a plain one, a partner's), else by the page, the check's twin beside it. */
+  private animateModel(anim: AnimState, dead: number, idle: boolean, owed: number): void {
+    const apart = this.apartNow();
+    const plain = !anim.over && !this.scenePose && !this.inScene && this.float <= 0 && this.land <= 0
+      && !this.returningFromStone && !this.eyes
+      && !(anim.action && this.model.readsTops && topsNear(this.pos.x, this.pos.z, this.model.readsTops));
+    if (apart && plain && this.apartTaking()) {
+      if (apart.ready) {
+        apart.pose(this.apartState(anim, dead, idle, owed));
+        return;
+      }
+      this.model.animate(anim);
+      apart.warm(this.apartState(anim, dead, idle, owed));
+      return;
+    }
+    this.model.animate(anim);
+    if (apart && plain && !this.apartTaking()) apart.check(this.apartState(anim, dead, idle, owed));
   }
 
   /** standing still with nothing cast, aimed or held on an aim, and no cutscene posing him: free to glance round
@@ -2010,7 +2090,7 @@ export class Player {
     this.putBy();
     this.poseOwed += dt;
     const place = every > 1 ? G.players.indexOf(this) : -1;
-    if (draw && !(place >= 0 && (++this.poseTurn + place) % every)) {
+    if (draw && !(place >= 0 && (++this.poseTurn + place) % every) && !(this.apartTaking() && this.apart?.busy)) {
       const owed = this.poseOwed;
       this.poseOwed = 0;
       this.putAway.bringBack();
@@ -2030,7 +2110,8 @@ export class Player {
       }
       const seat = this.local ? this.sitting.pose : this.remote.sit.w > 0 || this.remote.sit.before > 0 ? this.remote.sit : null;
       const resting = bedPose(this.model, seat, t);
-      this.model.animate({
+      const idle = this.standsIdle(move, action);
+      this.animateModel({
         giantHands: this.giantHands,
         t, dt: owed * aloftSlow(this), phase: this.phase, move, moveDir: dir, lean, action, calm: scenePose ? poseCalm(scenePose) : 0,
         hit: this.hitT, blockHit: Math.max(0, 1 - (G.time - this.lastBlock) / 0.25), dead,
@@ -2038,13 +2119,13 @@ export class Player {
         charge: this.channel ? 1 : this.casting ? this.casting.t / this.casting.dur : 0,
         nocked: this.nocked,
         strike: action?.name === 'chop' ? this.struckAhead() : null,
-        look: (weight) => this.lookAtFoe(owed, dead, this.standsIdle(move, action), weight),
+        look: (weight) => this.lookAtFoe(owed, dead, idle, weight),
         sit: seat,
         chessQuiet: this.chessQuiet,
         over: resting ?? (chess ? () => chess(owed) : this.local && this.sitting.drawingChair && this.model.hands
           ? () => this.sitting.drawChair(this.model.hands!)
           : heroEmote.over(this, owed, this.local ? recitalPose(this, owed) ?? glassPose() ?? stillPose() ?? (this.eyes ? mapPoseOf(this.model) : undefined) : undefined)),
-      });
+      }, dead, idle, owed);
       // (a book held and read in the library: game/study.ts)
       heroReading.pose(this, owed);
       // (floating: his limbs hung loose over the pose, what he carries put away, his hands open)

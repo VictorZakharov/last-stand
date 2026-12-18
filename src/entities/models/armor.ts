@@ -25,6 +25,8 @@ const below = (n: number): number => lod(n, n);
  *  (a quality's `drapeRounds`: the drape was a third of the hero's update, from play an S25 Edge's frame) */
 let drapeRounds = 4;
 export function setDrapeRounds(rounds: number): void { drapeRounds = rounds; }
+/** the rounds a skirt is draped a frame now (`setDrapeRounds`), for the pose worker (`pose.worker.ts`) */
+export const drapeRoundsNow = (): number => drapeRounds;
 /** whether the hero being posed is seen from afar (`models/farDetail.ts`): his cloth draped in `DRAPE.far` passes,
  *  a party's partners' copies among them, each draped in full on every player's game (#975) */
 let drapeAfar = false;

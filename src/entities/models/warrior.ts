@@ -28,10 +28,10 @@ import { sheetHeld } from './sheetHold';
 import { axe, greataxe, greatsword, mace, maul, sword, STRIKES_WITH, type WeaponMaterials } from './weapons';
 import { clamp, lerp, mulberry, damp } from '../../util';
 import { groundHeight } from '../../world/ground';
-import { propTopAt, wallTopAt } from '../../world/collision';
+import { propTopAt, wallTopAt } from '../../world/tops';
 import {
   fromEyes, dirFromEyes, intoEyes, dirIntoEyes, fromScreen, turnTowards, ViewFade,
-} from '../viewModel';
+} from '../eyesFrame';
 import {
   cutTurnAt, swingAt, swingHeldAt, swingShoulder, swingShoulderAt, turnWithTrunk, type ArmBones, type ViewSwing,
 } from '../viewSwing';
@@ -4575,6 +4575,8 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
 
   return {
     root, kit, joints: j, hands: { L: handL, R: handR }, arm: ARM, animate, tip, palm, height: 2.05, setGear, dye,
+    // (his longest weapon's reach and his arm's, rounded up: `landHeight`)
+    readsTops: 3.5,
     ...heads,
     carried: [grip, gripL, shield],
     // A two-hander has its own pickup in the seat's hand stages.

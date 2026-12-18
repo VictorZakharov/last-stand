@@ -1,0 +1,85 @@
+// Poses co-op partners' heroes off the main thread (`entities/poseApart.ts`): each a mirror, the same model the page
+// built (his class, head and gear), posed from plain numbers (`ApartState`, `poseFromState.ts`) and sent back as his
+// pose (`poseMirror.ts`), laid onto the page's model a frame later. It loads its own copy of the engine's module for
+// the cloth's drape and the legs (`rustCalls`). Its tunables are its own (`core/tuning.ts`).
+import init, * as bulwark from '../../engine/pkg/bulwark.js';
+import { rustCallsReady, type RustCalls } from '../../engine/rustCalls';
+import { setRelief, type Relief } from '../../world/ground';
+import { setDrapeRounds } from './armor';
+import { setHeroDetail } from './detail';
+import { holdReducedMotion } from '../../core/reducedMotion';
+import { chooseHead, specOfKey } from './head';
+import { buildMage } from './mage';
+import { buildRanger } from './ranger';
+import { buildWarrior } from './warrior';
+import { PosedCopy } from './poseFromState';
+import { nodeNames, packPose, poseBuffers } from './poseMirror';
+import type { ApartAsk, ApartReply } from './poseApartKit';
+import type { Model } from '../../types';
+
+/** the heroes' builders by model id (his head is the one the slot names: `chooseHead` is told before each build) */
+const BUILDERS: Record<string, () => Model> = { mage: buildMage, ranger: buildRanger, warrior: buildWarrior };
+
+const mirrors = new Map<number, PosedCopy>();
+/** the mirrors whose names go with their next pose */
+const named = new Set<number>();
+
+let ready: Promise<void> | null = null;
+
+/** The engine's module loaded, its free functions the models' from now on. */
+function engineReady(): Promise<void> {
+  ready ??= init().then((wasm) => rustCallsReady(bulwark as unknown as RustCalls, wasm.memory));
+  return ready;
+}
+
+/** His mirror built as the page built his model (`ask.build`), his gear on. */
+function build(id: number, ask: NonNullable<ApartAsk['build']>): void {
+  setHeroDetail(ask.detail);
+  if (ask.head) chooseHead(ask.model, specOfKey(ask.head));
+  const copy = new PosedCopy(BUILDERS[ask.model](), ask.classId);
+  if (ask.gear) copy.setGear(ask.gear);
+  mirrors.get(id)?.dispose();
+  mirrors.set(id, copy);
+  named.add(id);
+}
+
+/** One message: settings, the relief, a build, a gear, a drop or a pose, in that order. */
+async function take(ask: ApartAsk): Promise<void> {
+  await engineReady();
+  if (ask.settings) {
+    setDrapeRounds(ask.settings.drapeRounds);
+    holdReducedMotion(ask.settings.reducedMotion);
+  }
+  if (ask.relief !== undefined) setRelief(ask.relief as Relief | null);
+  if (ask.build) build(ask.id, ask.build);
+  const mirror = mirrors.get(ask.id);
+  if (!mirror) return;
+  if (ask.drop) {
+    mirror.dispose();
+    mirrors.delete(ask.id);
+    return;
+  }
+  if (ask.gear) {
+    mirror.setGear(ask.gear);
+    named.add(ask.id);
+  }
+  if (!ask.state) return;
+  const began = performance.now();
+  mirror.pose(ask.state);
+  const packed = packPose(mirror.parts);
+  const plant = ask.state.plant;
+  if (plant !== undefined && plant < packed.nodes.length) packed.nodes[plant] += 0.01;
+  const reply: ApartReply = {
+    id: ask.id, frame: ask.frame, pose: packed, legs: mirror.legs, took: performance.now() - began,
+  };
+  if (named.delete(ask.id)) reply.names = nodeNames(mirror.parts, mirror.model.joints);
+  self.postMessage(reply, { transfer: poseBuffers(packed) });
+}
+
+/** the messages taken in turn: a build's engine load awaited before the poses after it */
+let queue = Promise.resolve();
+self.onmessage = (event: MessageEvent<ApartAsk>) => {
+  queue = queue.then(() => take(event.data)).catch((error: unknown) => {
+    self.postMessage({ id: event.data.id, frame: event.data.frame, error: String((error as Error)?.stack ?? error) });
+  });
+};

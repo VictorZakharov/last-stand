@@ -3,6 +3,7 @@ import type { BrewId } from '../../data/tavern';
 import { CanvasTexture, Geometry, mergeGeometries, RepeatWrapping, SRGBColorSpace, Vec2 } from '../../engine/api/index.ts';
 import { lathe, sphere } from '../../engine/api/shapes/index.ts';
 import { mulberry } from '../../util';
+import { newCanvas } from '../../core/canvasMaker';
 
 export const MUG = { gripR: 0.036, up: 0.05, rimR: 0.039, foot: 0.085 } as const;
 const turn = 2 * Math.PI;
@@ -56,7 +57,7 @@ function texture(c: Brush): CanvasTexture {
 const paint: Partial<Record<BrewId, CanvasTexture>> = {};
 export function mugWood(brew: BrewId): CanvasTexture {
   if (paint[brew]) return paint[brew];
-  const canvas = document.createElement('canvas');
+  const canvas = newCanvas(1, 1);
   canvas.width = 512;
   canvas.height = 256;
   const c = canvas.getContext('2d')!, rand = mulberry(473);
@@ -152,7 +153,7 @@ function hoops() {
 }
 
 function foam() {
-  const canvas = document.createElement('canvas');
+  const canvas = newCanvas(1, 1);
   canvas.width = canvas.height = 256;
   const c = canvas.getContext('2d')!, rand = mulberry(614);
   c.fillStyle = '#fffaf3';

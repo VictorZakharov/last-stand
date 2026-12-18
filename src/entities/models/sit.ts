@@ -8,7 +8,7 @@ import { reachArm, type Joints } from './rig';
 import { clampWrist } from './anatomy';
 import { groundHeight } from '../../world/ground';
 import { tunable } from '../../core/tuning';
-import { SEAT } from '../../world/seats';
+import { SEAT } from '../../world/seatKit';
 
 export const SIT_POSE = tunable('sit', {
   /** the trunk's lean forward at the middle of the way down or up, and its slouch once sat (rad) */

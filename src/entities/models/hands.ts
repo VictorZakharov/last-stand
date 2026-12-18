@@ -953,6 +953,21 @@ type OpenShape = { position: Attribute; normal: Attribute };
 /** a shut fist's skin: its colours, and its points and normals laid on its bones (none: a skin other hands share) */
 type ShutSkin = { colour: Attribute; shape?: { position: Attribute; normal: Attribute } };
 
+/** A fighter's fist's core and webs (`fistCore`) made as he's built, hidden: made at the fist's first shutting
+ *  alone, the first hero built with cold caches had them from his build (the wrap's lay shuts his fist) and every one
+ *  after had them only at his first punch, so two builds of one hero had different nodes, and a copy posed in the pose
+ *  worker (`pose.worker.ts`) could not be laid on the page's (`lab posecheck --class warrior`). */
+function fistCoreMade(h: Hand): void {
+  const key = handKey(h.s, h.build);
+  let pose = CLOSED_FISTS.get(key);
+  if (!pose) {
+    pose = closedFistPose(h);
+    CLOSED_FISTS.set(key, pose);
+  }
+  fistCore(h, pose);
+  fistCore(h, null);
+}
+
 /** Pre-build a fighter's bare-fist shut skin in pieces (`SHUT_COLOURS`), so `wrapPoses`'s first `clenched()`
  *  reads it from the cache instead of holding one frame for the whole fist sculpt and shading. */
 export function* readyShutSkinSteps(h: Hand): Generator<void, void, undefined> {
@@ -965,6 +980,8 @@ export function* readyShutSkinSteps(h: Hand): Generator<void, void, undefined> {
   kept.shape ??= { position: geometry.attributes.position, normal: geometry.attributes.normal };
   const gloved = h.glove.visible;
   h.glove.visible = false;
+  // (bare, as its fist shuts below and in the wrap's lay: its core turned by the bare fist's drops either way)
+  fistCoreMade(h);
   const key = `${handKey(h.s, h.build)} ${kept.open.count} ${fistDrops(h)}`;
   if (SHUT_COLOURS.has(key)) { h.glove.visible = gloved; return; }
   const turn = h.vis.quaternion.clone(), at = h.vis.position.clone();

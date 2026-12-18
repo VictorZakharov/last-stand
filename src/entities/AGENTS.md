@@ -80,6 +80,7 @@ The beds' rest (`bedRest.ts`) is the Homestead furniture's, in [`src/furniture/`
   `ROUTE_PASSED` (0.6 m) of this one only while it sees the next, its whole body clear (`lineClear`: at 0.9 of it he turned into a gap he could not pass),
   and within `ROUTE_REACHED` (0.15 m) whatever stands between: turned at a stride regardless, a hero walking out from
   behind the library's back table cut its corner and stood against it (`lab insights`).
+- `poseApart.ts`: a co-op partner posed in a worker, on his mirror built there, behind `?poseApart=1` (off by default); read `docs/agents/pose-worker.md` before changing how a hero is posed, built or dressed.
 - `posePace.ts`: a co-op partner's copy is posed one frame in two while he's drawn coarse (past 11 m from the camera,
   every partner from above) and one in four off the screen, each pose given the time owed, the copies taking turns by
   their place in the party; where he stands and faces is set every frame. By what is seen of him, never by how many

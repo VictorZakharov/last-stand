@@ -12,6 +12,7 @@ import type { Player } from '../entities/player';
 import type { Wall } from './wall';
 import type { Relaxed } from './seats';
 import { TRIAL, trialFoe } from '../game/trialState';
+import { TOPS } from './tops';
 
 export function resolveWorld(pos: { x: number; z: number }, radius: number): void {
   resolveProps(pos, radius);
@@ -72,6 +73,23 @@ export function wallTopAt(x: number, z: number): number {
   if (Math.hypot(x, z) < wall.near) return -Infinity;
   return topOf(wallTile(wall, Math.floor(x / WALL_TILE), Math.floor(z / WALL_TILE)), x, z);
 }
+
+/** Whether anything with a top a blow lands on (`propTopAt`, `wallTopAt`) stands within `reach` of (`x`, `z`): a prop's
+ *  circle or the arena's wall. */
+export function topsNear(x: number, z: number, reach: number): boolean {
+  if (!G.arena || G.arena.hallShown) return false;
+  if (Math.hypot(x, z) + reach >= G.arena.wall.near) return true;
+  for (const o of G.arena.obstacles) {
+    if (o.prop?.broken) continue;
+    const dx = x - o.x, dz = z - o.z, within = o.r + reach;
+    if (dx * dx + dz * dz < within * within) return true;
+  }
+  return false;
+}
+
+// (the tops a hero's pose lands a blow on, read through world/tops.ts)
+TOPS.prop = propTopAt;
+TOPS.wall = wallTopAt;
 
 /** a tile of the wall's top (m), made as it's first read: the wall's parts are big (a side of the crypt's wall is one
  *  geometry), and a grid of the whole ring at `TOP_CELL` would be 2 million cells a biome */
