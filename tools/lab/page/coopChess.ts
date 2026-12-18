@@ -13,7 +13,7 @@ import { useOf } from '../../../src/game/villageUses';
 import type { Lab } from './lab';
 
 type Action = 'invite' | 'accept' | 'ready' | 'move' | 'resign' | 'leave' | 'read' | 'guests' | 'visit'
-  | 'teams' | 'free' | 'inviteAll' | 'hard' | 'expert' | 'pawn' | 'room' | 'top' | 'pause' | 'resume';
+  | 'teams' | 'free' | 'inviteAll' | 'hard' | 'expert' | 'pawn' | 'room' | 'top';
 export function coopChess(_lab: Lab, { action }: { action: Action }) {
   const press = (selector: string) => document.querySelector<HTMLButtonElement>('#chess ' + selector)?.click();
   if (action === 'guests') {
@@ -56,8 +56,6 @@ export function coopChess(_lab: Lab, { action }: { action: Action }) {
   }
   if (action === 'accept' || action === 'ready') press('.ch-b2');
   if (action === 'move') moveMatch(squareAt('e2'), squareAt('e4'));
-  if (action === 'pause') press('.ch-pause');
-  if (action === 'resume') document.getElementById('btn-resume')!.click();
   if (action === 'resign') { press('.ch-b2'); press('.ch-b2'); }
   if (action === 'leave') press('.ch-close');
   const m = chessMatch(), f = fourMatch();

@@ -2,11 +2,11 @@
 import { home } from '../../../../src/chess/four';
 import { sfx } from '../../../../src/core/audio';
 import { input } from '../../../../src/core/input';
-import { pauseAtTable } from '../uiTablePause';
 import { G } from '../../../../src/state';
 import { fourSeatsFit, problem } from '../../../../src/furniture/game/furniture';
 import { writeHome } from '../../../../src/game/rooms';
 import { Vec3 } from '../../../../src/engine/api/index.ts';
+import { pauseAtTable } from '../uiTablePause';
 import { checkWisp, gripView, wispHand } from '../uiWisp';
 import { stageCamera } from '../../../../src/core/renderer';
 import { fourMatch, moveFour } from '../../../../src/net/fourChess';
