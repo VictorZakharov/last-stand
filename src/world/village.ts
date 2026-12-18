@@ -1636,7 +1636,6 @@ function buildHall(scene: Node, wall: Wall, levels: Levels, M: Mats, obstacles: 
   }
   const beam = new Node();
   scene.add(beam);
-  block(beam, half * 2, COLONNADE.lintel, HALL.beamDeep, X, y0 + HALL.beamFoot, HALL.beamZ, M.coping);
   const roof = hallRoof(scene, M, y0 + eaves, back, front);
   dressHallFront(roof, beam, frontWall, M.coping, ROOF.rise, DOOR.frame);
   fadesWhole(roof, 'hallRoof');

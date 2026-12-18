@@ -1,6 +1,6 @@
 // The village hall's portico. Each piece belongs to what carries it so the camera can open the roof,
 // the beam and the wall independently. Local +z points out towards the square.
-import { DoubleSide, type Geometry, LitMaterial, type Material, mergeVertices, Node, Outline } from '../engine/api/index.ts';
+import { DoubleSide, floats, type Geometry, LitMaterial, type Material, mergeVertices, Node, Outline } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { bannerCloth } from '../core/textures';
 import { HALL, PORTICO, TERRACE } from '../data/village';
@@ -79,15 +79,27 @@ function hanging(): Geometry {
 
 function colonnade(beam: Node, stone: Material): void {
   const front = section(beam, HALL.beamFoot, HALL.beamZ + HALL.beamDeep / 2);
-  const metal = metalwork(front), span = HALL.half * 2, height = HALL.wallHigh - HALL.beamFoot;
-  placed(front, boxWithUV(span + 0.3, 0.135, 0.36), stone, 0, height, 0.04);
-  placed(front, boxWithUV(span + 0.12, 0.09, 0.19), stone, 0, 0.04, 0.01);
+  // The gilding follows the grain of the stone. Bake both colours into one mesh for the beam's fade.
+  const finish = (stone as LitMaterial).clone();
+  const limestone = finish.color.clone();
+  finish.color.set(0xffffff);
+  finish.vertexColors = true;
+  const carving = (w: number, h: number, d: number): Geometry => {
+    const geo = boxWithUV(w, h, d).toNonIndexed();
+    const colors = floats(geo.attributes.position.count * 3, 3);
+    for (let i = 0; i < colors.count; i++) colors.setXYZ(i, limestone.r, limestone.g, limestone.b);
+    return geo.setAttribute('color', colors);
+  };
+  const metal = metalwork(front, finish), span = HALL.half * 2, height = HALL.wallHigh - HALL.beamFoot;
+  placed(front, carving(span, height, HALL.beamDeep), finish, 0, height / 2, -HALL.beamDeep / 2);
+  placed(front, carving(span + 0.3, 0.135, 0.36), finish, 0, height, 0.04);
+  placed(front, carving(span + 0.12, 0.09, 0.19), finish, 0, 0.04, 0.01);
   metal(shapes.box(span + 0.05, 0.035, 0.12), GOLD, 0, height - 0.1, 0.03);
-  const tooth = boxWithUV(0.15, 0.18, 0.14);
+  const tooth = carving(0.15, 0.18, 0.14);
   for (let i = -21; i <= 21; i++) {
     const x = i * 0.29;
     if (!PORTICO.x.some((axis) => Math.abs(Math.abs(x) - axis) < 0.34)) {
-      placed(front, tooth, stone, x, 0.305, 0.052);
+      placed(front, tooth, finish, x, 0.305, 0.052);
     }
   }
 
@@ -96,7 +108,7 @@ function colonnade(beam: Node, stone: Material): void {
   const bay = (PORTICO.x[0] + PORTICO.x[1]) / 2;
   for (const s of [-1, 1]) {
     for (const axis of PORTICO.x) {
-      placed(front, boxWithUV(0.52, 0.38, 0.18), stone, s * axis, 0.27, 0.055);
+      placed(front, carving(0.52, 0.38, 0.18), finish, s * axis, 0.27, 0.055);
       metal(star(0.16), GOLD, s * axis, 0.27, 0.14);
     }
     const x = s * bay;
