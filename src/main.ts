@@ -93,7 +93,7 @@ import { seenShareAt } from './core/sight';
 import { inVillageYard } from './game/yardBounds';
 import { TRIAL } from './game/trialState';
 import {
-  initVillageMap, layOutMapAhead, setVillageMap, showVillageMapSheet, villageMapOpen, updateVillageMap,
+  initVillageMap, layOutMapAhead, layOutMapAheadPaced, setVillageMap, showVillageMapSheet, villageMapOpen, updateVillageMap,
 } from './ui/villageMap';
 import { initTraining, completeStep, restartTraining } from './game/training';
 import { chooseWarTable, choosingChallenge } from './game/warTable';
@@ -304,7 +304,7 @@ async function boot() {
   layOutMenuAhead();
   // (and the village's map over it unseen, half folded, then flat once he's built: ui/villageMap.ts)
   initVillageMap({ go: goUse, walk: goTo });
-  layOutMapAhead('folding');
+  await layOutMapAheadPaced('folding', painted);
 
   await loadingStep('Summoning the hero', 0.3);
   await hands;
@@ -460,9 +460,10 @@ async function boot() {
   await painted();
   // a first visit opens on the hero selection screen, no hero chosen yet: the logo's exit gathers into its logo
   const firstVisit = !introBiome && !hasSavedClass();
-  if (firstVisit) previewHallLooks(() => !revealed || hallOpen());
   initTraining(firstVisit);
-  if (!firstVisit) lobbyLaidOut();
+  // Prepare the logo blow during `warmLobby` on first visits too (passing `firstVisit` so it doesn't look for
+  // `#menu .logo-art` before `#heroes` is shown, avoiding a ~220 ms sync pixel scan right before `loadingDone`).
+  lobbyLaidOut(firstVisit);
   // The first hall can show its plinths while the models are still being built.
   await loadingStep(firstVisit ? 'Readying the hall' : 'Warming the hearth', 0.46);
   // WebGL2 can suspend while linking shaders with the Rust engine still mutably borrowed.
@@ -495,10 +496,11 @@ async function boot() {
       await painted();
     }
   };
-  const warmView = RUST.backend === 'webgpu' && !firstVisit;
+  const warmView = RUST.backend === 'webgpu';
   if (warmView) {
     // The first draw asks for the screen passes. Run it right after `warmLobby`'s paced sceneAhead
-    // finishes so it compiles screen passes alongside material pipelines without a 550-800 ms sync upload stall.
+    // finishes so it compiles screen passes alongside material pipelines on both first and return visits
+    // without a serial 2–3.5 s wait at `Lighting the lobby` or a 550–800 ms sync upload stall.
     updateCamera(0, G.player.pos, G.player.model.height, floorUnder(G.player));
   }
   await warmLobby(firstVisit, loadingStep, warmView ? async () => {
@@ -506,7 +508,11 @@ async function boot() {
     await sceneReady(render, undefined, false);
   } : undefined);
   const { built: fightWarmed } = warmTheRest(loadingLeft);
-  if (!firstVisit) void loadingLeft.then(landscapeOnly);   // (a phone held upright is asked to turn as the village shows)
+  if (firstVisit) {
+    // Start pre-painting alternate cosmetic faces only once the loading screen has left so its two workers
+    // don't compete with default-face generation, WebGPU shader compiles, and the Hero Selection reveal.
+    void loadingLeft.then(() => { if (hallOpen()) previewHallLooks(() => hallOpen()); });
+  } else void loadingLeft.then(landscapeOnly);   // (a phone held upright is asked to turn as the village shows)
   // (on WebGPU the lobby held 66 to 108 frames a second for the 8 s the fight warmed behind it, where under the loading
   // screen, in long slices, it takes a moment on a return; what a first visit hasn't done by then goes on behind)
   await loadingStep('Readying the fight', 0.74);
@@ -546,6 +552,10 @@ async function boot() {
     await hallOverTheVillage();
     await painted();
   }
+  // Warm player/village/arena/enemy JIT & lazy caches with a 0-second tick behind the loading screen so the first
+  // live frame at `revealed = true` doesn't stutter ~165 ms right as the player takes control.
+  stepGame(0, true);
+  await painted();
   await sceneReady(render);
   // Drain any sheets deferred while `PIPELINES.booting` was active before the loading screen reveals the lobby.
   if (anySheetDeferred()) await warmPanelsBoot();

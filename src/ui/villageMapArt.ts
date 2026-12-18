@@ -7,6 +7,7 @@
 import { canvasOf, ctx2d } from '../core/textures';
 import type { Spot } from '../data/village';
 import { drawVillagePlan } from './villageMinimap';
+import { warmMinimapTilesSteps } from './villageMinimapDetail';
 import { PAPER, ageEdges, paintPaper, paperGrain, paperOutline, wearCreases } from './villageMapPaper';
 
 /** what the map shows of the world (m): x and z from, to, the parchment's shape (the crypt's court reaches 46 m east:
@@ -39,31 +40,42 @@ function borderOf(w: number, h: number): Box {
   return { x: inset, y: inset, w: w - inset * 2, h: h - inset * 2 };
 }
 
-/** The plan's colours on `paint` made a wash's: each lifted by `PAINT.gamma` (through a table), then drawn away
- *  from its grey by `PAINT.rich`. */
-function asWash(paint: CanvasRenderingContext2D, w: number, h: number): void {
-  const lifted = Uint8ClampedArray.from({ length: 256 }, (_, v) => 255 * Math.pow(v / 255, PAINT.gamma));
-  const image = paint.getImageData(0, 0, w, h);
+const WASH_LIFT = Uint8ClampedArray.from({ length: 256 }, (_, v) => 255 * Math.pow(v / 255, PAINT.gamma));
+
+/** Apply the parchment wash transform to rows `[y0, y0 + bh)` of `paint` (pixel-identical to transforming whole). */
+function asWashBand(paint: CanvasRenderingContext2D, w: number, y0: number, bh: number): void {
+  const image = paint.getImageData(0, y0, w, bh);
   const data = image.data;
+  const rich = PAINT.rich;
   for (let i = 0; i < data.length; i += 4) {
-    const r = lifted[data[i]], green = lifted[data[i + 1]], b = lifted[data[i + 2]];
+    const r = WASH_LIFT[data[i]], green = WASH_LIFT[data[i + 1]], b = WASH_LIFT[data[i + 2]];
     const grey = r * 0.3 + green * 0.59 + b * 0.11;
-    data[i] = grey + (r - grey) * PAINT.rich;
-    data[i + 1] = grey + (green - grey) * PAINT.rich;
-    data[i + 2] = grey + (b - grey) * PAINT.rich;
+    data[i] = grey + (r - grey) * rich;
+    data[i + 1] = grey + (green - grey) * rich;
+    data[i + 2] = grey + (b - grey) * rich;
   }
-  paint.putImageData(image, 0, 0);
+  paint.putImageData(image, 0, y0);
 }
 
-/** The village painted within `border`: the minimap's plan in full, its darks lifted, fading out to the paper at the
- *  border's edge. */
-function paintVillage(g: CanvasRenderingContext2D, w: number, h: number, border: Box): void {
+/** The village painted within `border` in yielded steps (pixel-identical at native `w × h`): yields after
+ *  `drawVillagePlan` so the GPU finishes rasterizing asynchronously and between 4 horizontal wash bands so boot
+ *  never blocks 300+ ms on one synchronous readback. */
+function* paintVillageSteps(g: CanvasRenderingContext2D, w: number, h: number, border: Box): Generator<void, void, undefined> {
+  yield* warmMinimapTilesSteps();
   const metre = w / (VIEW.x1 - VIEW.x0);
   const paint = ctx2d(canvasOf(w, h));
   paint.translate(-VIEW.x0 * metre, -VIEW.z0 * metre);
   drawVillagePlan(paint, metre);
   paint.resetTransform();
-  asWash(paint, w, h);
+  yield;
+  const bands = 4;
+  for (let band = 0; band < bands; band++) {
+    const y0 = Math.floor((band * h) / bands);
+    const y1 = Math.floor(((band + 1) * h) / bands);
+    if (y1 > y0) asWashBand(paint, w, y0, y1 - y0);
+    if (band + 1 < bands) yield;
+  }
+  yield;
   g.save();
   g.beginPath();
   g.rect(border.x, border.y, border.w, border.h);
@@ -271,15 +283,15 @@ function drawScale(g: CanvasRenderingContext2D, x: number, y: number, metre: num
   g.fillText(`${paces} paces`, x + long / 2, y + tall);
 }
 
-/** The whole map on `g`, `w` by `h` px. */
-export function drawMap(g: CanvasRenderingContext2D, w: number, h: number): void {
+/** The whole map on `g`, `w` by `h` px, yielding between heavy stages so boot can paint loading frames. */
+export function* drawMapSteps(g: CanvasRenderingContext2D, w: number, h: number): Generator<void, void, undefined> {
   const unit = w / REF, metre = w / (VIEW.x1 - VIEW.x0);
   const outline = paperOutline(w, h);
   const border = borderOf(w, h);
   paintPaper(g, w, h, outline);
   g.save();
   g.clip(outline);
-  paintVillage(g, w, h, border);
+  yield* paintVillageSteps(g, w, h, border);
   ruleBorder(g, border, unit);
   const corner = Math.min(w, h) * 0.105;
   // (the rose in an upper corner and the scale mid-edge: held through the eyes (entities/heldMap.ts), his thumbs
@@ -290,4 +302,9 @@ export function drawMap(g: CanvasRenderingContext2D, w: number, h: number): void
   wearCreases(g, w, h);
   g.restore();
   ageEdges(g, w, h, outline);
+}
+
+/** The whole map on `g`, `w` by `h` px. */
+export function drawMap(g: CanvasRenderingContext2D, w: number, h: number): void {
+  for (const _ of drawMapSteps(g, w, h)) { /* run synchronously */ }
 }

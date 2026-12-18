@@ -390,6 +390,7 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
     const [x, z] = fromStair(stone.fallen.at.x, stone.fallen.at.z);
     return stone.fallen.at.clone().set(x, stone.fallen.at.y, z);
   });
+  yield;
   if (import.meta.env.DEV) layDown(ruins, new Set([...lamps, ...stair.glass].map((glass) => glass.parent as Node)));
 }
 

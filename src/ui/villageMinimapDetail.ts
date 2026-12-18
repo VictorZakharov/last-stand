@@ -83,10 +83,12 @@ function groundTile(look: typeof GRASS | typeof WOOD, seed: number): HTMLCanvasE
     const r = 2 + rng() * 6;
     c.globalAlpha = 0.2 + rng() * 0.25;
     c.fillStyle = look.tones[Math.floor(rng() * look.tones.length)];
-    // (each blot four times round the tile's edges, so the tile meets itself)
+    // (each blot repeated round the tile's edges only where it intersects the tile, so the tile meets itself)
     for (const [dx, dy] of [[0, 0], [side, 0], [0, side], [side, side], [-side, 0], [0, -side], [-side, -side]]) {
+      const cx = x + dx, cy = y + dy;
+      if (cx + r < 0 || cx - r > side || cy + r < 0 || cy - r > side) continue;
       c.beginPath();
-      c.arc(x + dx, y + dy, r, 0, Math.PI * 2);
+      c.arc(cx, cy, r, 0, Math.PI * 2);
       c.fill();
     }
   }
@@ -132,6 +134,13 @@ export function paveInStones(layer: CanvasRenderingContext2D, s: number, reach: 
   layer.fillStyle = patternOf(layer, tiles.stones, STONES.size * STONES.across, s);
   layer.fillRect(-reach * s, -reach * s, reach * 2 * s, reach * 2 * s);
   layer.restore();
+}
+
+/** Pre-build the cached minimap ground & stone pattern tiles in yielded steps before painting the village map. */
+export function* warmMinimapTilesSteps(): Generator<void, void, undefined> {
+  if (!tiles.wood) { tiles.wood = groundTile(WOOD, 2207); yield; }
+  if (!tiles.grass) { tiles.grass = groundTile(GRASS, 3319); yield; }
+  if (!tiles.stones) { tiles.stones = stonesTile(); yield; }
 }
 
 /** The ground: the wood mottled over everything `reach` m round the middle, then the meadow inside `inside` (a path

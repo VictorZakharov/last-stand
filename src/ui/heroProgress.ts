@@ -14,8 +14,9 @@ const W = 304, H = 512, FOOT = 476;
 export function placeSilhouette(id: string, share: number, at: { x: number; top: number; bottom: number } | null,
   namesAt: number): void {
   let form = forms.get(id);
-  if (!at || at.bottom <= at.top) {
-    form?.classList.add('hidden');
+  const h = at ? at.bottom - at.top : 0;
+  if (!at || h <= 0 || at.x < -h || at.x > innerWidth + h) {
+    if (form && !form.classList.contains('hidden')) form.classList.add('hidden');
     return;
   }
   if (!form) {
@@ -28,15 +29,16 @@ export function placeSilhouette(id: string, share: number, at: { x: number; top:
     document.querySelector('#heroes .hs-shade')!.after(form);
     forms.set(id, form);
   }
-  form.classList.remove('hidden');
+  if (form.classList.contains('hidden')) form.classList.remove('hidden');
   // Keep the boots on the plinth. On upright screens the name buttons occupy part of it.
-  const h = at.bottom - at.top;
   const limit = namesAt > at.top ? namesAt - 2 : innerHeight;
   const top = Math.max(at.top - h * 0.02, Math.min(at.top + h * 0.04, limit - h));
-  form.style.setProperty('--x', at.x.toFixed(1));
-  form.style.setProperty('--y', top.toFixed(1));
-  form.style.setProperty('--h', Math.min(h, limit - top).toFixed(1));
-  form.style.setProperty('--fill', share.toFixed(3));
+  const sx = at.x.toFixed(1), sy = top.toFixed(1), sh = Math.min(h, limit - top).toFixed(1);
+  const sf = (Math.round(share * 200) / 200).toFixed(3);
+  if (form.style.getPropertyValue('--x') !== sx) form.style.setProperty('--x', sx);
+  if (form.style.getPropertyValue('--y') !== sy) form.style.setProperty('--y', sy);
+  if (form.style.getPropertyValue('--h') !== sh) form.style.setProperty('--h', sh);
+  if (form.style.getPropertyValue('--fill') !== sf) form.style.setProperty('--fill', sf);
 }
 
 function bounds(element: Element) {

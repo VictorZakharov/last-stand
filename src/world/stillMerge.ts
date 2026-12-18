@@ -4,6 +4,7 @@
 import {
   Attribute, Box3, boundsOf, Geometry, InstancedMesh, Mat4, Material, mergeGeometries, Mesh, Node, SkinnedMesh, Vec3,
 } from '../engine/api/index.ts';
+import { perfClock } from '../core/perfClock';
 import { keepMiddle, thinsByMiddle } from '../core/seeThroughMarks';
 
 /** Whether `mesh` can be drawn merged with others of its material (`mergeStill`): a plain mesh standing still, one
@@ -34,7 +35,8 @@ function mergeKey(mesh: Mesh): string {
  * the baked shadow caster keep copies of their own, so the originals go; their shadows are the caster's
  * (`bakeStaticShadows`, run first).
  */
-export function mergeStill(root: Node): void {
+/** `mergeStill` in time-sliced steps (~16 ms per slice) so village boot doesn't stall ~160 ms on static merging. */
+export function* mergeStillSteps(root: Node): Generator<void, void, undefined> {
   root.updateMatrixWorld(true);
   // (what thins by its own middle keeps it through the merge: merged, each column stood at the origin, and thinned
   // nowhere, core/seeThrough.ts `keepMiddle`)
@@ -42,18 +44,22 @@ export function mergeStill(root: Node): void {
     const mesh = object as Mesh;
     if (mesh.isMesh && thinsByMiddle(mesh.material)) keepMiddle(mesh);
   });
-  mergeUnder(root, false);
+  yield* mergeUnderSteps(root, false);
   // (a part merged apart, its still meshes merged among themselves with a sphere of their own, so they're culled with
   // it: merged into the village's, the Trials' ruins behind the hall, 117 thousand triangles, were drawn from every
   // stand that saw any of the village's ashlar or coping)
   const apart: Node[] = [];
   root.traverse((object) => { if (object !== root && object.userData.mergeApart) apart.push(object); });
-  for (const part of apart) mergeUnder(part, false);
+  for (const part of apart) yield* mergeUnderSteps(part, false);
   // (what's kept out of that merge, a part with materials of its own that's shown and hidden as one, is merged
   // within itself: the hall's roof and front wall were some 100 draws of their rafters, slates and courses)
   const within: Node[] = [];
   root.traverse((object) => { if (object.userData.mergeWithin) within.push(object); });
-  for (const part of within) mergeUnder(part, true);
+  for (const part of within) yield* mergeUnderSteps(part, true);
+}
+
+export function mergeStill(root: Node): void {
+  for (const _ of mergeStillSteps(root)) { /* run synchronously */ }
 }
 
 /**
@@ -112,9 +118,8 @@ function cellOf(mesh: Mesh, size: number | undefined): string {
   return `${Math.floor(middle.x / size)},${Math.floor(middle.z / size)}`;
 }
 
-/** The mergeable meshes under `root` drawn as one a material, the merged ones added to it; `kept`: those kept out
- *  of the place's merge (`noMerge`), merged among themselves and kept out still. */
-function mergeUnder(root: Node, kept: boolean): void {
+/** The mergeable meshes under `root` drawn as one a material, yielding between groups past ~16 ms. */
+function* mergeUnderSteps(root: Node, kept: boolean): Generator<void, void, undefined> {
   const fromWorld = root.matrixWorld.clone().invert(), toRoot = new Mat4();
   const groups = new Map<string, Mesh[]>();
   root.traverse((object) => {
@@ -130,8 +135,13 @@ function mergeUnder(root: Node, kept: boolean): void {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(mesh);
   });
+  let sliceBegan = perfClock.now();
   for (const meshes of groups.values()) {
     if (meshes.length < 2) continue;
+    if (perfClock.now() - sliceBegan >= 16) {
+      yield;
+      sliceBegan = perfClock.now();
+    }
     // (in `root`'s own frame: a room's wall is turned to its side, a trophy set on its mount)
     const parts = meshes.map((mesh) => placedPart(mesh.geometry, toRoot.multiplyMatrices(fromWorld, mesh.matrixWorld)));
     const merged = mergeGeometries(parts);

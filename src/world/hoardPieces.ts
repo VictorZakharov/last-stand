@@ -134,6 +134,105 @@ export function coinFaces(): Relief {
 /** how many sides a coin has: rounder than ten, whose corners showed at the chest */
 const COIN_SIDES = 16;
 
+/** Cached unit-radius/unit-thickness coin templates for each of the 4 designs (built once and reused across chests). */
+interface CoinTemplate {
+  pos: Float32Array;
+  norm: Float32Array;
+  uv: Float32Array;
+  idx: Uint16Array | Uint32Array;
+  vCount: number;
+  iCount: number;
+}
+let coinTemplates: CoinTemplate[] | null = null;
+
+function getCoinTemplates(): CoinTemplate[] {
+  if (coinTemplates) return coinTemplates;
+  const base = shapes.cylinder(1, 1, 1, COIN_SIDES);
+  const pos = base.attributes.position.array as Float32Array;
+  const norm = base.attributes.normal.array as Float32Array;
+  const baseUv = base.attributes.uv;
+  const idx = base.index!.array as Uint16Array | Uint32Array;
+  const vCount = base.attributes.position.count;
+  const iCount = base.index!.count;
+  coinTemplates = [0, 1, 2, 3].map((design) => {
+    const uv = new Float32Array(vCount * 2);
+    const cellU = (design % DESIGNS) / DESIGNS, cellV = Math.floor(design / DESIGNS) / DESIGNS;
+    for (let k = 0; k < vCount; k++) {
+      const onCap = Math.abs(norm[k * 3 + 1]) > 0.5;
+      uv[k * 2] = onCap ? cellU + baseUv.getX(k) / DESIGNS : cellU + 0.01;
+      uv[k * 2 + 1] = onCap ? cellV + baseUv.getY(k) / DESIGNS : cellV + 0.01;
+    }
+    return { pos, norm, uv, idx, vCount, iCount };
+  });
+  return coinTemplates;
+}
+
+/** One placed coin ready to be packed directly into a chest hoard's merged geometry (`mergeCoins`). */
+export interface PlacedCoin {
+  design: number;
+  radius: number;
+  thick: number;
+  r: number;
+  g: number;
+  b: number;
+  x: number;
+  y: number;
+  z: number;
+  turn: Quat;
+}
+
+/** Pack `placed` coins directly into one merged `Geometry` without building per-coin cylinders or merging arrays. */
+export function mergeCoins(placed: readonly PlacedCoin[]): Geometry {
+  const templates = getCoinTemplates();
+  const vPer = templates[0].vCount, iPer = templates[0].iCount;
+  const totalV = placed.length * vPer, totalI = placed.length * iPer;
+  const position = new Float32Array(totalV * 3);
+  const normal = new Float32Array(totalV * 3);
+  const uv = new Float32Array(totalV * 2);
+  const color = new Float32Array(totalV * 3);
+  const index = totalV <= 65535 ? new Uint16Array(totalI) : new Uint32Array(totalI);
+  let vBase = 0, iAt = 0;
+  for (let c = 0; c < placed.length; c++) {
+    const p = placed[c];
+    const tpl = templates[p.design & 3];
+    const q = p.turn;
+    const qx = q.x, qy = q.y, qz = q.z, qw = q.w;
+    // Rotation matrix rows for quaternion q (matches `Vec3.applyQuaternion` for both scaled position and unit normal).
+    const x2 = qx + qx, y2 = qy + qy, z2 = qz + qz;
+    const xx = qx * x2, xy = qx * y2, xz = qx * z2;
+    const yy = qy * y2, yz = qy * z2, zz = qz * z2;
+    const wx = qw * x2, wy = qw * y2, wz = qw * z2;
+    const m00 = 1 - (yy + zz), m01 = xy - wz, m02 = xz + wy;
+    const m10 = xy + wz, m11 = 1 - (xx + zz), m12 = yz - wx;
+    const m20 = xz - wy, m21 = yz + wx, m22 = 1 - (xx + yy);
+    const rad = p.radius, thk = p.thick, tx = p.x, ty = p.y, tz = p.z;
+    const cr = p.r, cg = p.g, cb = p.b;
+    const sPos = tpl.pos, sNorm = tpl.norm, sIdx = tpl.idx;
+    uv.set(tpl.uv, vBase * 2);
+    for (let k = 0; k < vPer; k++) {
+      const s3 = k * 3, d3 = (vBase + k) * 3;
+      const vx = sPos[s3] * rad, vy = sPos[s3 + 1] * thk, vz = sPos[s3 + 2] * rad;
+      position[d3] = m00 * vx + m01 * vy + m02 * vz + tx;
+      position[d3 + 1] = m10 * vx + m11 * vy + m12 * vz + ty;
+      position[d3 + 2] = m20 * vx + m21 * vy + m22 * vz + tz;
+      const nx = sNorm[s3], ny = sNorm[s3 + 1], nz = sNorm[s3 + 2];
+      normal[d3] = m00 * nx + m01 * ny + m02 * nz;
+      normal[d3 + 1] = m10 * nx + m11 * ny + m12 * nz;
+      normal[d3 + 2] = m20 * nx + m21 * ny + m22 * nz;
+      color[d3] = cr; color[d3 + 1] = cg; color[d3 + 2] = cb;
+    }
+    for (let k = 0; k < iPer; k++) index[iAt++] = vBase + sIdx[k];
+    vBase += vPer;
+  }
+  const geo = new Geometry();
+  geo.setAttribute('position', new Attribute(position, 3));
+  geo.setAttribute('normal', new Attribute(normal, 3));
+  geo.setAttribute('uv', new Attribute(uv, 2));
+  geo.setAttribute('color', new Attribute(color, 3));
+  geo.setIndex(new Attribute(index, 1));
+  return geo;
+}
+
 /** A coin of `radius`, its caps in `design`'s cell and its edge at a cell's corner (a rim's colour alone), in `tint`. */
 export function coinGeometry(design: number, radius: number, thick: number, tint: Color): Geometry {
   const geo = shapes.cylinder(radius, radius, thick, COIN_SIDES);
@@ -150,7 +249,12 @@ export function coinGeometry(design: number, radius: number, thick: number, tint
 /** `geo` coloured all in `tint`, per vertex. */
 function tinted(geo: Geometry, tint: Color): Geometry {
   const count = geo.attributes.position.count, colours = new Float32Array(count * 3);
-  for (let k = 0; k < count; k++) colours.set([tint.r, tint.g, tint.b], k * 3);
+  const r = tint.r, g = tint.g, b = tint.b;
+  for (let k = 0, at = 0; k < count; k++, at += 3) {
+    colours[at] = r;
+    colours[at + 1] = g;
+    colours[at + 2] = b;
+  }
   geo.setAttribute('color', new Attribute(colours, 3));
   return geo;
 }

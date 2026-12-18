@@ -258,13 +258,15 @@ export async function compileTheLobby(): Promise<void> {
     if (sceneAheadOn) await handSceneOver(AHEAD.boot);
     await otherHeroesSkillsAhead();
   } else {
-    if (sceneAheadOn) await AHEAD.handOver?.(extra);
-    await sceneAhead();
+    // On WebGPU, hand over lobby extras, the scene, and the fight/other-hero skills on first visits too so
+    // their pipelines compile in parallel with `warmLobby` instead of adding a 3–4 s serial wait after it.
+    await AHEAD.handOver?.(extra);
+    await handSceneOver();
   }
-  // (and the fight's begun, a return's: `fightAhead`)
+  // (and the fight's begun: `fightAhead`)
   // (the other heroes' skills and the foes' shots first: quick to make, and most of the fight's pipelines)
   const shotsFirst = (): Part[] => [...theFight()].sort((a, b) => Number(b.name === 'shots') - Number(a.name === 'shots'));
-  if (sceneAheadOn) {
+  if (sceneAheadOn || !AHEAD.boot) {
     fightAhead = otherHeroesSkillsAhead().then(() => buildAhead(shotsFirst(), true));
     if (AHEAD.boot) await fightAhead;
   }
@@ -310,14 +312,19 @@ export async function warmLobby(hall = false, step: WarmStep = async () => undef
   if (AHEAD.boot) {
     await AHEAD.boot([hero.root]);
     if (sceneAheadOn) await handSceneOver(AHEAD.boot);
-  } else await sceneAhead();
+  } else {
+    // On first visit, hand over the hall of heroes before `warmUp` waits so its pipelines compile in parallel
+    // with the lobby's instead of adding a ~1 s serial wait at `Raising the hall of heroes`.
+    if (hall) await AHEAD.handOver?.([G.arena.hallGroup]);
+    await handSceneOver();
+  }
   const screenReady = afterAhead?.();
   const warming = warmUp(G.renderer, G.scene, G.camera, sceneTarget(), {
     // (the hero's masks too: the hero selection screen outlines the hero under the mouse)
     objects: extra, leaveOut, before: mapsArrived, also: () => compileOutline([...outlined(), hero.root]),
   });
   // (its compile is made as it's called, the scene walked before the foes are built, then the hall's heroes)
-  const ahead = (fightAhead ?? buildAhead(theFight())).then(() => (hall ? buildHeroesAhead() : undefined));
+  const ahead = (fightAhead ?? buildAhead(theFight(), !AHEAD.boot)).then(() => (hall ? buildHeroesAhead(!AHEAD.boot) : undefined));
   const [took] = await Promise.all([warming, screenReady]);
   performance.measure('warm the lobby', { start, duration: performance.now() - start, detail: took });
   hero.dispose();
@@ -512,11 +519,17 @@ const heroesAhead = new Map<string, Model>();
  * `warmInTasks`, `heroAllWorn`). Their skills' samples are made with the part, as the lobby's warm-up clears the
  * effects it ends with.
  */
-async function buildHeroesAhead(): Promise<void> {
+async function buildHeroesAhead(handOver = false): Promise<void> {
   for (const model of otherHeroModels()) {
     await painted();
-    if (!heroesAhead.has(model)) {
-      heroesAhead.set(model, await builtInSlices(heroAllWornSteps(model, AWAY), painted));
+    let hero = heroesAhead.get(model);
+    if (!hero) {
+      hero = await builtInSlices(heroAllWornSteps(model, AWAY), painted);
+      heroesAhead.set(model, hero);
+    }
+    if (handOver) {
+      await painted();
+      await AHEAD.handOver?.([hero.root]);
     }
   }
 }
