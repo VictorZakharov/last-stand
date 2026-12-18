@@ -48,13 +48,9 @@ export type Quarter = 0 | 1 | 2 | 3;
 /** A quarter turn (rad). */
 export const QUARTER = Math.PI / 2;
 
-/** What a level-1 piece of each rarity pays toward a curio, in the cheapest common's (higher-level gear a tenth more a
- *  level, as in his trade): his trade's worth up to epic, and above it each rung a few of the one under, as they drop
- *  (a legendary about a third as often as an epic deep in a run, an ascendant a tenth as often as a legendary, an
- *  ultimate a quarter as often as an ascendant: `LOOT.rarityWeights` in data/waves.ts). He'd never trade a legendary or
- *  better, but takes one for a trinket. (Every legendary once paid an epic's worth, and every piece was priced in
- *  legendaries: from play, Kenneth's "not everything should cost legendaries", the mirror among the cheap.) */
-export const CURIO_WORTH: Record<RarityId, number> = { ...RARITY_VALUE, legendary: 50, ascendant: 200, ultimate: 800 };
+/** One exchange rate across the counter. A legendary sold for credit must buy the
+ * same as one handed over directly, including when a design is traded back. */
+export const CURIO_WORTH: Record<RarityId, number> = RARITY_VALUE;
 /** A grand piece's size over a plain one's where it stands on a grand spot. */
 export const GRAND_SCALE = 1.6;
 
@@ -181,10 +177,6 @@ export const rarityCount = (count: number, rarity: RarityId): string =>
 /** The words on a piece's price tag in the shop (as the tags on his display table: "3 rares"): its cost. */
 export const priceTag = (id: DecorId): string => rarityCount(...DECOR[id].cost);
 
-/** How many times his price what's given must be worth for the card to say it's a poor deal: he gives no change, and
- *  a curio may be paid with anything, a legendary too (from play, Kenneth's: "a legendary can pay for a curio... just
- *  a poor deal, with no change given back"). */
-export const FAR_OVER = 2;
 
 /** the most a piece takes of a spot (m): across, deep and tall, its holder (a case, a stand, a bust) its own */
 export const PIECE_ROOM = { across: 0.3, deep: 0.24, tall: 0.34 };

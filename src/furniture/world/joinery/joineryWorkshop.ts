@@ -1,6 +1,6 @@
 // Music, textiles and navigation. Each instrument is made in its own local frame.
 import type { Node } from '../../../engine/api/index.ts';
-import { plane } from '../../../engine/api/shapes/index.ts';
+import { plane, sphere } from '../../../engine/api/shapes/index.ts';
 import { keepApart, box, drum } from '../../../world/rooms';
 import {
   bar, bead, cord, disk, flower, group, hoop, leg, panel, part, plinth, rim,
@@ -311,11 +311,27 @@ export function chart(g: Node, m: Paint) {
   drum(g, .096, .105, .026, .386, .544, .188, m.brass, 32);
 }
 
+/** Pierced wheels on the compass dial. Each pinion turns on its own raised axle. */
+function dialWheel(g: Node, m: Paint, r: number, teeth: number) {
+  drum(g, .018, .024, .054, 0, -.007, 0, m.bronze);
+  bead(g, m.jade, 0, .022, 0, .013);
+  rim(g, 0, r, .009);
+  for (let i = 0; i < teeth; i++) {
+    const tooth = group(g, 0, 0, 0);
+    tooth.rotation.y = i * tau / teeth;
+    box(tooth, .014, .015, .02, 0, 0, r + .006, m.gilt);
+    if (i % 4 === 0) box(tooth, .011, .01, r, 0, 0, r / 2, m.brass);
+  }
+}
+
 export function orrery(g: Node, m: Paint) {
   turned(g, m.walnut, 0, 0, 0, [[.319, 0], [.32, .063], [.201, .116], [.081, .216], [.058, .435], [.121, .553], [.291, .636], [.299, .706]]);
   for (const [y, r] of [[.058, .321], [.112, .221], [.429, .069], [.641, .298], [.694, .308]]) rim(g, y, r);
   disk(g, m.compass, 0, .708, 0, .294).rotation.x = -tau / 4;
-  drum(g, .021, .039, .486, 0, .701, 0, m.brass);
+  turned(g, m.bronze, 0, .708, 0, [[.081, 0], [.081, .021], [.047, .045], [.029, .095],
+    [.029, .248], [.052, .263], [.052, .286], [.022, .309], [.022, .438]]);
+  dialWheel(group(g, 0, .783, 0), m, .115, 24);
+  for (const y of [.805, .861, .917, .957]) rim(g, y, .031, .006);
   drum(g, .302, .296, .044, 0, .65, 0, m.enamel, 48);
   for (let k = 0; k < 6; k++) {
     const arc = group(g, 0, 0, 0);
@@ -323,27 +339,57 @@ export function orrery(g: Node, m: Paint) {
     cord(arc, m.brass, .01, [[0, .099, .252], [0, .189, .124], [0, .408, .081], [0, .539, .16],
       [0, .602, .24], [0, .65, .272]]);
     bead(arc, m.jade, 0, .157, .171, .024);
+    bead(arc, m.gilt, 0, .65, .302, .017);
+    drum(arc, .014, .031, .049, 0, .735, .197, m.bronze);
+    dialWheel(group(arc, 0, .783, .197), m, .046, 12);
   }
   const sun = group(g, 0, 1.146, 0);
-  bead(sun, m.gilt, 0, 0, 0, .137);
-  for (let i = 0; i < 5; i++) {
-    const arm = group(sun, 0, 0, 0), r = .228 + i * .089;
-    arm.rotation.y = 2.49 * i;
-    arm.rotation.x = .66 - .242 * i;
-    rim(arm, 0, r, .006);
-    bar(arm, m.bronze, .007, [0, 0, 0], [0, 0, r]);
-    const globe = group(arm, 0, 0, r);
-    bead(globe, [m.jade, m.berry, m.map, m.blue, m.terra][i], 0, 0, 0, .046 + i * .008);
-    if (i === 4) rim(globe, 0, .121, .008).rotation.x = 1.14;
-    if (i % 2) bead(globe, m.pearl, .072, .078, 0, .019);
+  part(sun, sphere(.111, 32, 20), m.gilt, 0, 0, 0);
+  for (const side of sides) {
+    hoop(sun, 0, 0, side * .082, .076, .005);
+    hoop(sun, 0, 0, side * .106, .036, .006);
+    bead(sun, m.jade, 0, 0, side * .106, .029);
   }
+  // Each planet rides its own inclined track. Set the phase in the track's
+  // frame so the arm, sphere and engraved bands stay centred on that orbit.
+  const planets = [
+    { finish: m.jade, size: .043, tilt: -.71, phase: .85 },
+    { finish: m.berry, size: .054, tilt: -.55, phase: -2.34 },
+    { finish: m.map, size: .069, tilt: .77, phase: 2.49 },
+    { finish: m.blue, size: .071, tilt: .42, phase: 1.07 },
+    { finish: m.terra, size: .08, tilt: -.29, phase: -1.38 },
+  ];
+  planets.forEach(({ finish, size, tilt, phase }, i) => {
+    const arm = group(sun, 0, 0, 0), r = .24 + i * .08;
+    arm.rotation.x = tilt;
+    rim(arm, 0, r, .005);
+    const spoke = group(arm, 0, 0, 0);
+    spoke.rotation.y = phase;
+    bar(spoke, m.bronze, .006, [0, 0, 0], [0, 0, r]);
+    const globe = group(spoke, 0, 0, r);
+    globe.rotation.z = .32;
+    part(globe, sphere(size, 24, 16), finish, 0, 0, 0);
+    for (const side of sides) {
+      bead(globe, m.gilt, 0, side * size, 0, .01);
+      if (i !== 2) rim(globe, side * size * .26, size * .967, .003);
+    }
+    if (i === 4) {
+      const belt = group(globe, 0, 0, 0);
+      belt.rotation.z = .64;
+      for (const radius of [.098, .11, .123]) rim(belt, 0, radius, radius === .11 ? .007 : .003);
+    }
+    if (i === 2 || i === 3) {
+      bar(globe, m.gilt, .003, [0, 0, 0], [.067, .094, 0]);
+      bead(globe, m.pearl, .067, .094, 0, .021);
+    }
+  });
   const meridian = group(sun, 0, 0, 0);
   meridian.rotation.y = -.24;
   for (const r of [.451, .476]) hoop(meridian, 0, 0, 0, r, .006);
   for (let j = 0; j < 48; j++) {
     const mark = group(meridian, 0, 0, 0);
     mark.rotation.z = tau * j / 48;
-    box(mark, .005, .024, .006, 0, .451, 0, m.gilt);
+    box(mark, j % 3 ? .005 : .009, j % 3 ? .024 : .044, .006, 0, .462, 0, m.gilt);
     if (j % 6 === 0) {
       bead(mark, m.jade, 0, .464, .007, .026);
       hoop(mark, 0, .464, .013, .026, .004);
@@ -352,6 +398,7 @@ export function orrery(g: Node, m: Paint) {
   for (let i = 0; i < 16; i++) {
     const ray = group(sun, 0, 0, 0);
     ray.rotation.z = tau * i / 16;
-    drum(ray, 0, .024, .071, 0, .129, 0, m.brass, 6);
+    drum(ray, 0, .021, i % 2 ? .069 : .113, 0, i % 2 ? .131 : .15, 0, m.bronze, 6);
+    bead(ray, m.gilt, 0, .114, .014, .012);
   }
 }

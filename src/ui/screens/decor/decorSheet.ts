@@ -87,8 +87,8 @@ const FRAMEWORK: Sheet = [
     minWidth: 0 }) },
   { at: '.db-view + .db-view', box: { margin: [0, 0, 0, '-100%'] } },
   { at: '.db-view.off', shut: true, look: { opacity: 0, keepsTexts: true } },
-  // Never size the catalogue to the hidden payment grid left over from the Curios tab.
-  { at: '.db-furniture .db-one.off', box: { height: 0, overflow: 'hidden' } },
+  // Do not let an inactive grid push the order controls below the frame.
+  { at: '.db-furniture .db-view.off', box: { height: 0, overflow: 'hidden' } },
   { at: '.db-box .sm-title', box: { margin: 0 },
     text: () => ({ size: SHORT() ? 20 : UPRIGHT() ? 22 : 26, align: 'center' }) },
   { at: '.db-about .sm-title', text: { align: 'start' } },
@@ -140,7 +140,7 @@ const LIST: Sheet = [
       width: cardWidth(list, !!element.closest('.db-furniture')), minWidth: 0, minHeight: TOUCH() ? finger(44) : undefined }),
     look: (element) => ({ fill: ['#29211c', '#141110'], border: alpha(rarityOf(element), 0.68), radius: 6 }),
     text: { color: INK },
-    hover: { look: { fill: 'rgba(255,231,176,.08)', border: GOLD } },
+    hover: { look: { fill: ['#392d20', '#17120e'], border: GOLD } },
   },
   { at: '.db-furniture .db-card', box: { gap: 4, padding: [4, 5, 8, 5] },
     look: { fill: ['#39291b', '#17110e'], border: '#89683e', radius: 5 },
@@ -158,6 +158,7 @@ const LIST: Sheet = [
   { at: '.db-paid .db-tag b', text: { size: 13, color: '#a7ecd7', weight: 700 } },
   { at: '.db-owned .db-tag b, .db-owned .db-kind, .db-owned .db-cname', text: { color: '#d3d0ca' } },
   { at: '.db-card .db-tag', box: { padding: [1, 7] }, look: { fill: '#0c0a09', radius: 8 } },
+  { at: '.db-card .db-tag b', text: { color: '#ffeac1', size: 14 } },
   { at: '.db-cpic', box: (element, card) => {
     const side = element.closest('.db-furniture')
       ? Math.max(0, Math.min(roomOf(card) - 12, stacked() ? tallPortrait() : SHORT() ? 174 : innerWidth <= 600 ? 298 : 147))
@@ -194,7 +195,7 @@ const ONE: Sheet = [
   }, look: { border: alpha(FRAME, 0.35), radius: 4 }, paint: curioPicture },
   { at: '.db-furniture .db-top', box: () => ({ direction: UPRIGHT() ? 'column' : 'row',
     alignItems: UPRIGHT() ? 'stretch' : 'center', gap: SHORT() ? 12 : 22, grow: 1, justify: 'center' }) },
-  { at: '.db-receipt .db-pic', look: { opacity: .48 } },
+  { at: '.db-receipt .db-pic', look: { opacity: .86 } },
   { at: '.db-furniture .db-pic', box: () => {
     const side = Math.min(SHORT() ? 235 : UPRIGHT() ? 316 : 396,
       Math.floor(innerWidth / uiScales.ui * (UPRIGHT() ? .66 : .37)), Math.floor(1000 / (devicePixelRatio * uiScales.ui)));
@@ -254,7 +255,9 @@ const ONE: Sheet = [
   { at: '.db-furniture .db-item', box: (_element, list) => ({ width: Math.floor((roomOf(list) - 14) / 2) }) },
   { at: '.db-furniture .db-line', box: { minHeight: 0 } },
   { at: '.db-furniture .db-need', box: { minHeight: 18 } },
-  { at: '.db-furniture .db-buy', box: { minWidth: 190 } },
+  { at: '.db-furniture .db-buy', box: () => ({ minWidth: UPRIGHT() ? 106 : 158 }) },
+  { at: '.db-furniture .db-row', box: () => ({ gap: UPRIGHT() ? 8 : 16, shrink: 0, margin: 0 }) },
+  { at: '.db-furniture .db-warn', box: { display: 'none' } },
   { at: '.db-furniture .db-head', box: { wrap: true } },
   { at: '.db-row', flex: true, box: { direction: 'row', justify: 'center', alignItems: 'center', gap: 16,
     minHeight: 40, margin: ['auto', 0, 0, 0] } },

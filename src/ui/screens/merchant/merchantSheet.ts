@@ -98,6 +98,13 @@ const PAGES: Sheet = [
   { at: '.mc-page', box: { width: '100%', shrink: 0, minWidth: 0 } },
   { at: '.mc-page + .mc-page', box: { margin: [0, 0, 0, '-100%'] } },
   { at: '.mc-page.off', shut: true, look: { opacity: 0, keepsTexts: true } },
+  { at: '.mc-browsing .mc-cols.off', box: { height: 0, overflow: 'hidden' } },
+  { at: '.mc-bank', hits: true, box: (_element, list) => ({ width: pieceWidth(list, false), border: 1,
+    padding: [5, 6], minHeight: SHORT() ? 44 : 52, justify: 'center' }),
+    look: { fill: ['#22413b', '#102520'], border: '#618a73', radius: 4 },
+    text: { size: 14, weight: 700, color: '#b7efcc', align: 'center' },
+    hover: { look: { border: GOLD } } },
+  { at: '.mc-bank[aria-pressed=true]', look: { border: GOLD, fill: '#4c391e' }, text: { color: PALE } },
 ];
 
 /** The steps: framed, each with its numbered disc, the next lit, those before ticked. */

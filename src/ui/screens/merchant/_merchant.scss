@@ -33,6 +33,10 @@
 .mc-warn { grid-area: warn; }
 .mc-sub { margin: 0; font-size: 14px; color: var(--ink-dim); font-style: italic; }
 .mc-sub.off { visibility: hidden; }
+.mc-browsing .mc-cols.off { height: 0; overflow: hidden; }
+.mc-bank { padding: 5px 6px; min-height: 52px; font-weight: bold; color: #b7efcc; border: 1px solid #618a73;
+  border-radius: 4px; background: linear-gradient(#22413b, #102520); }
+.mc-bank:hover, .mc-bank[aria-pressed=true] { border-color: #ffd27a; }
 .mc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .mc-label { display: flex; align-items: center; gap: 8px; font: 700 15px var(--font-display); letter-spacing: .05em;
   text-transform: uppercase; color: #ffe7b0; }

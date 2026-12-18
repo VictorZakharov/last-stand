@@ -9,7 +9,8 @@ import { closedFrom, villageObject } from '../../../game/village';
 import './delivery';
 import { screen } from '../../screenKit';
 import { G } from '../../../state';
-import { fewestFor, fillReason, offer, price, runsToRestock, stockOf, takes, trade, worth } from '../../../loot/merchant';
+import { depositGear, fewestFor, fillReason, offer, price, runsToRestock, stockOf, takes, trade, worth } from '../../../loot/merchant';
+import { creditOf, quote, showValue as shown } from '../../../loot/storeCredit';
 import { rarityIndex, rarityOf } from '../../../loot/items';
 import { RUN } from '../../../data/balance';
 import { sfx } from '../../../core/audio';
@@ -39,15 +40,17 @@ let closed: () => void = () => undefined;
 /** why Auto-fill cheapest couldn't fill, said under the bar until the ware or the offer changes (issue #934) */
 let fillNote: string | null = null;
 
-/** A value as shown: to a tenth under a hundred (rounded to whole numbers, his 37.5 read as 38 beside "1.5 more value
- *  needed" under 36), whole past it. */
-const shown = (v: number): string => (v >= 100 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toString());
+let depositing = false;
+export function showBalance() {
+  $('#merchant .mc-sub').textContent = 'Store credit  ◆ ' + shown(creditOf(G.profile));
+}
 
 /** The screen's buttons bound; `onClose` told when Leave puts it away. */
 function initMerchant(onClose: () => void): void {
   closed = onClose;
   $('#merchant .mc-close').onclick = () => { sfx.click(); showMerchant(false); closed(); };
   $('#merchant .mc-fill-best').onclick = () => {
+    if (depositing) { given.clear(); render(); return; }
     const piece = stockOf(G.profile).find((it) => it.id === wanted) ?? null;
     sfx.click();
     fillNote = fillReason(G.profile, piece);
@@ -61,11 +64,23 @@ function initMerchant(onClose: () => void): void {
     scrollToTop($('#merchant .mc-stash'));
   };
   $('#merchant .mc-trade').onclick = () => {
+    if (depositing) {
+      const before = creditOf(G.profile);
+      if (!depositGear(G.profile, [...given])) { render(); return; }
+      given.clear();
+      depositing = false;
+      sfx.click();
+      odoNods();
+      $('#merchant .mc-said').textContent = shown(creditOf(G.profile) - before) + ' added to store credit.';
+      renderMenu();
+      render();
+      return;
+    }
     if (!wanted) return;
     const piece = stockOf(G.profile).find((it) => it.id === wanted);
     if (!piece || !trade(G.profile, wanted, [...given])) return;
     sfx.loot(Math.max(0, rarityIndex(piece.rarity)));
-    $('#merchant .mc-said').textContent = `${piece.name} is yours. Odo keeps what you gave.`;
+    $('#merchant .mc-said').textContent = `${piece.name} is yours. Credit left ◆ ${shown(creditOf(G.profile))}.`;
     odoNods();
     sold();
     wanted = null;
@@ -92,8 +107,12 @@ export function showMerchantTab(tab: MerchantTab): void {
   // (gear paid for a curio is gone from an offer made before it)
   for (const id of given) if (!G.profile.inventory.some((it) => it.id === id)) given.delete(id);
   $('#merchant .mc-cols').classList.toggle('off', tab !== 'gear');
-  // (his terms are the gear trade's: unseen on the curios, its place kept so nothing moves)
-  $('#merchant .mc-sub').classList.toggle('off', tab !== 'gear');
+  if (tab !== 'gear' && depositing) {
+    depositing = false;
+    given.clear();
+  }
+  $('#merchant .mc-pages').classList.toggle('mc-browsing', tab === 'furniture');
+  showBalance();
   $('#decor-buy').classList.toggle('off', tab === 'gear');
   for (const b of document.querySelectorAll<HTMLElement>('#merchant .mc-tab')) {
     b.classList.toggle('active', b.dataset.tab === tab);
@@ -116,6 +135,7 @@ export function showMerchant(on: boolean, tab: MerchantTab = 'gear'): void {
   odoTrades(on);
   hideTooltip();
   if (!on) return;
+  depositing = false;
   wanted = null;
   fillNote = null;
   given.clear();
@@ -153,21 +173,37 @@ const EMPTY_INVENTORY = '<div class="mc-empty"><span class="mc-empty-art" aria-h
 /** The screen drawn for the trade as it stands: the step to do next lit, the ones before it done. */
 function render(): void {
   const p = G.profile, stock = stockOf(p);
+  showBalance();
   const left = runsToRestock(p);
   $('#merchant .mc-restock').textContent = `New wares in ${left} ${left === 1 ? 'run' : 'runs'}`;
   const wares = $('#merchant .mc-wares');
   wares.replaceChildren(...stock.map((it) => tile(it, 'Price', price(it), it.id === wanted, () => {
+    if (depositing) { depositing = false; given.clear(); }
     wanted = wanted === it.id ? null : it.id;
     lookingAt(wanted ? 'gear' : null);
     fillNote = null;
     render();
   })));
   if (!stock.length) wares.textContent = 'Sold out: he restocks after your next runs.';
+  const bank = document.createElement('button');
+  bank.className = 'mc-bank';
+  bank.textContent = depositing ? 'Cancel deposit' : '+ Store credit';
+  bank.setAttribute('aria-pressed', String(depositing));
+  bank.onclick = () => {
+    sfx.click();
+    depositing = !depositing;
+    wanted = fillNote = null;
+    given.clear();
+    $('#merchant .mc-said').textContent = '';
+    scrollToTop($('#merchant .mc-stash'));
+    render();
+  };
+  wares.append(bank);
   if (wanted && !stock.some((it) => it.id === wanted)) wanted = null;
   const piece = stock.find((it) => it.id === wanted);
   // (his trade's pieces, the best first, so a few rares are at hand before many commons)
   const stash = $('#merchant .mc-stash');
-  const stored = availablePieces();
+  const stored = depositing ? [] : availablePieces();
   const tradeable = p.inventory.filter(it => takes(it) && !tradeLocked.has(it.id)).sort((a, b) => worth(b) - worth(a));
   stash.replaceChildren(...stored.map(id => tradeIn(id, true, given, () => { fillNote = null; render(); })), ...tradeable.map((it) => tile(it, 'Value', worth(it), given.has(it.id), () => {
     if (given.has(it.id)) given.delete(it.id); else given.add(it.id);
@@ -178,24 +214,42 @@ function render(): void {
   $('#merchant .mc-give').classList.toggle('empty', !tradeable.length && !stored.length);
   $('#merchant .mc-count').textContent = `${p.inventory.length} / ${RUN.stores.inventory}`;
   // (the inventory waits for a ware to be chosen: dimmed, and says so)
-  $('#merchant .mc-give').classList.toggle('waiting', !piece);
-  $('#merchant .mc-hint').textContent = piece
-    ? `Offer gear or stored furniture for ${piece.name}.`
-    : 'First choose one of his wares above.';
+  $('#merchant .mc-give').classList.toggle('waiting', !piece && !depositing);
+  $('#merchant .mc-hint').textContent = depositing ? 'Select the gear to give Odo permanently. Review the total before depositing.'
+    : piece ? 'Store credit applies automatically. Add gear or stored furniture if needed.'
+    : 'Choose a ware or select + Store credit to deposit gear.';
   $('#merchant .mc-got').innerHTML = piece ? itemTooltipHTML(piece).html : '<span class="mc-none">Nothing chosen yet</span>';
   const bar = $('#merchant .mc-bar');
   const fill = $('#merchant .mc-fill');
   const says = $('#merchant .mc-sum');
   const need = $('#merchant .mc-need');
   const go = $<HTMLButtonElement>('#merchant .mc-trade');
-  $<HTMLButtonElement>('#merchant .mc-fill-best').disabled = false; // (never held off: pressed with nothing to fill, it says why)
+  const auto = $<HTMLButtonElement>('#merchant .mc-fill-best');
+  auto.disabled = depositing && !given.size;
+  auto.textContent = depositing ? 'Clear' : 'Auto-fill cheapest';
+  auto.title = depositing ? 'Clear your selection' : 'Choose lower-rarity gear for the unpaid balance';
+  go.textContent = depositing ? 'Deposit' : 'Trade';
   $('#merchant .mc-given').textContent = given.size ? `(${given.size} ${given.size === 1 ? 'piece' : 'pieces'})` : '';
   const o = piece ? offer(p, piece, [...given]) : null;
   // (the step to do next, lit; the ones before it done)
-  const step = !o ? 1 : !o.enough ? 2 : 3;
+  const step = depositing ? (given.size ? 3 : 2) : !o ? 1 : !o.enough ? 2 : 3;
   for (const el of document.querySelectorAll<HTMLElement>('#merchant .mc-step')) {
     el.classList.toggle('now', Number(el.dataset.step) === step);
     el.classList.toggle('done', Number(el.dataset.step) < step);
+  }
+  if (depositing) {
+    const amount = tradeable.reduce((sum, it) => sum + (given.has(it.id) ? worth(it) : 0), 0);
+    const q = quote(p, 0, amount);
+    $('#merchant .mc-got').innerHTML = '<span class="mc-none">Store credit &nbsp; ◆ ' + shown(creditOf(p))
+      + '  →  ◆ ' + shown(q.after) + '</span>';
+    fill.style.width = amount ? '100%' : '0%';
+    bar.classList.toggle('enough', !!amount);
+    says.textContent = '+' + shown(amount) + ' store credit';
+    need.classList.toggle('ok', !!amount);
+    need.textContent = amount ? 'Odo keeps the selected gear. Credit works on all three tabs.' : 'Choose one or more items from your inventory.';
+    go.disabled = !amount || !q.valid;
+    go.title = 'Give the selected gear to Odo for store credit';
+    return;
   }
   if (!o) {
     fill.style.width = '0%';
@@ -210,15 +264,16 @@ function render(): void {
   fill.style.width = `${Math.min(100, (o.worth / o.price) * 100)}%`;
   bar.classList.toggle('enough', o.enough);
   says.textContent = `Value ${shown(o.worth)} of ${shown(o.price)}`;
-  const extra = o.worth - o.price;
+  const q = o.payment;
   need.classList.toggle('ok', o.enough);
-  need.textContent = o.full && o.furniture.credit ? 'Make inventory space or include gear in your offer.'
-    : o.enough && o.furniture.credit ? 'Furniture credit ' + shown(o.furniture.credit) + ' · Odo keeps any surplus.'
-    : fillNote && !o.enough ? fillNote : !given.size ? 'Offer gear from your inventory, or press Auto-fill cheapest.'
-    : !o.enough ? `${shown(o.price - o.worth)} more value needed.`
-      : extra >= 0.5 ? `Enough. He keeps the ${shown(extra)} over.` : 'Enough: ready to trade.';
+  need.textContent = o.full ? 'Make inventory space or include gear in your offer.'
+    : fillNote && !o.enough ? fillNote
+    : !o.enough ? (q.applied ? 'Credit ◆ ' + shown(q.applied) + ' · ' : '') + shown(q.missing) + ' more value needed.'
+    : q.change ? '+' + shown(q.change) + ' store credit · Balance ◆ ' + shown(q.after)
+    : q.applied ? 'Using ◆ ' + shown(q.applied) + ' credit · Balance ◆ ' + shown(q.after)
+    : 'Ready to trade.';
   go.disabled = !o.enough;
-  go.title = o.enough ? '' : 'Offer more gear: its value must reach his price';
+  go.title = o.enough ? '' : need.textContent;
 }
 
 // (a screen of its own, started by ui/screens.ts: Leave puts his counter's use away)
