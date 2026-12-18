@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- app icon (the favicon's emblem on a full-bleed tile); scripts/pwa.ts renders the PNG sizes -->
+  <!-- Installed app icon on a full-bleed tile. scripts/pwa.ts renders the PNG sizes. -->
   <defs>
     <radialGradient id="bg" cx="50%" cy="42%" r="70%">
       <stop offset="0" stop-color="#2a2218"/>
