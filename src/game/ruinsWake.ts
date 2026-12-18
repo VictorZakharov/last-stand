@@ -240,6 +240,8 @@ function begin(hero: Player, own: boolean): void {
     done: new Set(), lights: [], held: null, fed: null, own, look: null,
   };
   waking.cam.begin();
+  // The arena ticks after the camera and arms. Have the opening shot ready for their first frame.
+  stage(waking, shotAt(0, still), 0, 0);
   showUi(false);
   skipShown(true);
 }

@@ -2,7 +2,7 @@
 // without sending the camera through the scenery on the way to the next one.
 import { Vec3 } from '../engine/api';
 import { G } from '../state';
-import { darkenFrame, stageCamera, type Shot } from '../core/renderer';
+import { darkenFrame, eyesInGlide, stageCamera, viewMode, type Shot } from '../core/renderer';
 
 /** Serial of deliberate cuts for frame-by-frame camera measurements. */
 export let sceneCut = 0;
@@ -52,8 +52,8 @@ const smooth = (t: number): number => {
 
 /** One scene's camera. */
 export class SceneCamera {
-  /** the shot handed to the views (`stageCamera`), set by the springs every frame */
-  readonly staged: Shot = { pos: new Vec3(), look: new Vec3(), fov: 50, glide: Infinity };
+  /** Every shot shows the whole hero, including direct cuts under black that never call begin. */
+  readonly staged: Shot = { pos: new Vec3(), look: new Vec3(), fov: 50, glide: Infinity, worldArms: true };
   private readonly place = new Follower();
   private readonly look = new Follower();
   private lens = 50;
@@ -70,6 +70,9 @@ export class SceneCamera {
 
   /** The continuous journey into the stone starts with a glide from the player's view. */
   begin(glide = false): void {
+    this.began = G.time;
+    // Cut straight to the first shot from the eyes. Gliding out would start inside the hero's head.
+    if (viewMode() === 'first' || eyesInGlide()) return;
     this.glideIn = glide;
     this.inFor = glide ? FOLLOW.inForFar : FOLLOW.inFor;
     const cam = G.camera;
@@ -79,7 +82,6 @@ export class SceneCamera {
     this.lens = cam.fov;
     this.lensSpeed = 0;
     this.shot = -1;
-    this.began = G.time;
     this.copyOut();
     stageCamera(this.staged, true);
   }

@@ -39,9 +39,17 @@ import { goAsLoadedWith } from '../../../src/game/pr1286Go';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { nextSkillEarned, skillEarnedOpen } from '../../../src/ui/screens/skillEarned/skillEarned';
 import { builtRoom } from './roomFrame';
+import { trialEyes, type EyeScene } from './trialEyes';
 
 /** `lab trialscenes`' options */
-export interface TrialScenesOptions { gift?: boolean; key?: boolean; canary: boolean; stall: boolean; film: boolean }
+export interface TrialScenesOptions {
+  gift?: boolean;
+  key?: boolean;
+  eyes?: EyeScene;
+  canary: boolean;
+  stall: boolean;
+  film: boolean;
+}
 
 /** the longest a frame may take at a cut or anywhere in a scene (ms), by the browser's own clock */
 const FRAME_MOST = 100;
@@ -490,6 +498,10 @@ export async function trialScenes(lab: Lab, options: TrialScenesOptions): Promis
   if (!builtRoom('trials') || !builtRoom('library')) return { text: 'no trials room built', problems: ['no trials room built'] };
   await lab.reduceMotion(false);
   const seen: Seen = { lines: [], problems: [], moments: [] as Pictured[] };
+  if (options.eyes) {
+    if (options.eyes === 'key') await inLibrary(lab);
+    return trialEyes(lab, options.eyes, options.film, options.canary, takeTheKey);
+  }
   cameraCanary.unmarked = options.canary;
   try {
     if (options.film && !options.gift) {
