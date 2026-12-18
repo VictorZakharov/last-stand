@@ -100,7 +100,7 @@ import { revealingBattle, stepTableTransition, tableTransition } from './ui/warT
 import { talkCamera } from './game/talkCam';
 import { initTrainingTracker, updateTrainingTracker } from './ui/training';
 import { updateTrial } from './game/trialFight';
-import { keyScenePlaying } from './game/keyScene';
+import { keyScenePlaying, poseKeyReach } from './game/keyScene';
 import { stepPr1286Go } from './game/pr1286Go'; // PR 1286's test shortcut: to remove, unbind these lines only
 import { initQuestTracker, updateQuestTracker } from './ui/questTracker';
 import { initCrestBlow, prepareCrest, updateCrestBlow } from './ui/crestBlow';
@@ -1659,6 +1659,7 @@ function update(dt: number, draw = true): void {
     const eyes = !introPlaying() && !welcoming() && focus.player === G.player && viewMode() === 'first' && viewSettled();
     // (photo mode shows him whole wherever its camera flies: near his head this would hide his body)
     if (!photoOn()) viewArms(G.player.model, eyes, G.camera, focus.player === G.player && eyesInGlide(), glassArmWeight() ?? stillArmWeight());
+    if (keyScenePlaying() && !photoOn()) poseKeyReach();
     // (the village's map as it unfolds before the camera, placed for the frame)
     showVillageMapSheet();
     // (the weapons' trails in each hero's own space, the arms placed in the view first)
