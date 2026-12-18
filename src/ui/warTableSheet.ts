@@ -1,7 +1,5 @@
 // The open table is a camera view. The two independently scrolling sides have
 // fixed bounds, even with a full board, a long roster or a different challenge.
-import { choosingChallenge } from '../game/warTable';
-import { isHost } from '../net/role';
 import { easeOut } from './kit/motion';
 import type { Sheet } from './kit/sheet';
 import { SHORT, TOUCH } from './controlsSheet';
@@ -193,9 +191,10 @@ export const WAR_TABLE_SHEET: Sheet = [
     enters: { time: 0.42, opacity: 0, shift: [0, 18] } },
   { at: '#war-sum', paint: inkWash, box: () => ({ width: Math.min(510, wide() - rail() - 48), padding: [9, 20] }),
     text: { size: 15, color: MUTED, align: 'start' } },
-  { at: '#war-solo', box: { margin: [0, 0, 0, 'auto'] } },
+  { at: '.vc-start', flex: true, box: { direction: 'column' } },
+  { at: '#vcard[data-war="on"] .vc-start', box: () => ({ direction: 'row', width: rail(), shrink: 0, gap: 8 }) },
   { at: '#vcard[data-war="on"] #btn-start, #vcard[data-war="on"] #war-solo',
-    box: () => ({ width: isHost() && !choosingChallenge() ? (rail() - 8) / 2 : rail(),
+    box: () => ({ basis: 0, grow: 1, minWidth: 0,
       alignSelf: 'center', padding: [13, 8], border: 0, minHeight: Math.max(50, 40 / uiScales.ui) }),
     paint: orderButton, ring: 'rgba(0,0,0,0)', look: { fill: 'rgba(0,0,0,0)', shadow: undefined },
     text: { size: 18, spacing: 0.6, color: '#fff0ca' } },
