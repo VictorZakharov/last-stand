@@ -19,6 +19,8 @@ interface Counted {
   tall: number;
   /** the triangles he's drawn with (his merged meshes and his pieces drawn on their own) */
   triangles: number;
+  /** the rung of the ladder he's drawn from (`heroLadder.ts`: 0 whole), where the commit has one */
+  rung: number;
 }
 
 /** The census of one frame. */
@@ -67,12 +69,26 @@ function onScreen(hero: Player, height: number): { seen: boolean; tall: number }
   return { seen, tall: seen ? (top - bottom) / 2 * height : 0 };
 }
 
+/** The rung `hero` is drawn from, 0 where the commit has no ladder (an A/B's other side). */
+function rungOf(hero: Player): number {
+  const merged = hero.heroAsOne as unknown as { rungNow?: number };
+  return merged.rungNow ?? 0;
+}
+
+/** How many of `heroes` stand on each rung, as `rung 0 ×12, rung 2 ×30`. */
+function rungsLine(heroes: Counted[]): string {
+  const counts = new Map<number, number>();
+  for (const hero of heroes) counts.set(hero.rung, (counts.get(hero.rung) ?? 0) + 1);
+  const rungs = [...counts.keys()].sort((a, b) => a - b);
+  return rungs.map((rung) => `rung ${rung} ×${counts.get(rung)}`).join(', ');
+}
+
 /** The frame's heroes counted, every player shown (`sceneTriangles` from the engine's last frame). */
 export function countHeroes(sceneTriangles: number): HeroCensus {
   const height = G.renderer.domElement.height;
   const heroes = G.players
     .filter((hero) => hero.obj.visible && hero.obj.parent)
-    .map((hero) => ({ ...onScreen(hero, height), triangles: heroTriangles(hero) }));
+    .map((hero) => ({ ...onScreen(hero, height), triangles: heroTriangles(hero), rung: rungOf(hero) }));
   return { heroes, sceneTriangles };
 }
 
@@ -103,6 +119,7 @@ export function heroCensusLines(census: HeroCensus): string[] {
     `    triangles each ${thousands(sharePoint(triangles, 0.5))} (most ${thousands(sharePoint(triangles, 1))}); `
       + `those on the screen ${millions(ofSeen)} of the scene's ${millions(census.sceneTriangles)} (${share}%), `
       + `those off it ${millions(ofUnseen)} (culled by the engine)`,
-    `    the pixels they cover about ${millions(pixels)}, ${(ofSeen / Math.max(1, pixels)).toFixed(1)} triangles a pixel`,
+    `    the pixels they cover about ${millions(pixels)}, ${(ofSeen / Math.max(1, pixels)).toFixed(1)} triangles a pixel; `
+      + `those on the screen on ${rungsLine(seen)}`,
   ];
 }

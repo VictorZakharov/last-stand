@@ -1,0 +1,60 @@
+// A hero drawn from as few triangles as the screen can show of him: a ladder of rungs, each his pieces under an
+// index of fewer triangles over the same vertices (nothing moved, so his colours, normals and skin are as they were),
+// and each hero on the rung whose error off his surface covers under `HERO_LADDER.px` of the screen's pixels where he
+// stands. With 63 partners within 12 m each hero on the screen was some 200 px tall and drawn from 136k triangles,
+// 5 to 8 a pixel of him (`lab perf --partners`' census, #1560): his distance alone (`FAR`, 11 m) left every near one
+// whole. By what the screen shows of him, never by how many there are. `--tune heroLadder.on=0` goes back to `FAR`.
+import { tunable } from '../../core/tuning';
+import { G } from '../../state';
+import type { Geometry } from '../../engine/api/index.ts';
+import { FAR, ribbonIndex } from './farDetail';
+import { detailSettled, farIndex, rungIndex } from './shadowDetail';
+
+/** `on`: the ladder (off: whole within `FAR`, the far rung past it); `px`: the most of the screen's pixels a rung's
+ *  error may cover; `down`: the share of `px` a coarser rung's must be under before he steps down to it, so he never
+ *  flips between two at one distance */
+export const HERO_LADDER = tunable('heroLadder', { on: 1, px: 1, down: 0.8 });
+
+/** each rung's error off his surface (m): 0 whole, 1 `farIndex`'s, 2 to 4 `rungIndex`'s (`DETAIL` in
+ *  `shadowDetail.ts`) */
+export const RUNG_ERRORS = [0, 0.004, 0.01, 0.025, 0.06] as const;
+
+/** the coarsest rung */
+export const TOP_RUNG = RUNG_ERRORS.length - 1;
+
+/** how many steps of a hair card's ribbon each rung draws as one (`ribbonIndex`) */
+const RIBBON_STEPS = [1, 3, 6, 12, 24] as const;
+
+/** The screen's pixels a metre covers at `distance` from the camera (the canvas's pixels, top to bottom). */
+export function pixelsPerMetre(distance: number): number {
+  const camera = G.camera;
+  const tall = G.renderer.domElement.height;
+  const halfView = Math.tan((Math.PI / 360) * camera.fov) / camera.zoom;
+  return tall / (2 * Math.max(distance, camera.near) * halfView);
+}
+
+/** The rung a hero stood on at `rung` is drawn from at `distance` from the camera. */
+export function rungAt(rung: number, distance: number): number {
+  if (!HERO_LADDER.on) return distance > (rung > 0 ? FAR.back : FAR.out) ? 1 : 0;
+  const perMetre = pixelsPerMetre(distance);
+  let fits = 0;
+  for (let next = 1; next <= TOP_RUNG; next++) {
+    const most = next > rung ? HERO_LADDER.px * HERO_LADDER.down : HERO_LADDER.px;
+    if (RUNG_ERRORS[next] * perMetre > most) break;
+    fits = next;
+  }
+  return fits;
+}
+
+/** `geometry`'s index at rung `rung` (1 and up), or null for its own (none fewer, or not made yet); `cards`: a
+ *  geometry of cards cut by their picture (the hair), whose ribbons are drawn in longer steps instead. */
+export function pieceRung(geometry: Geometry, rung: number, cards: boolean): Uint32Array | null {
+  if (cards) return ribbonIndex(geometry, RIBBON_STEPS[rung]);
+  if (rung === 1) return farIndex(geometry);
+  return rungIndex(geometry, (rung - 1) as 1 | 2 | 3);
+}
+
+/** Whether `geometry`'s index at rung `rung` is settled (made, or none worth making). */
+export function rungSettled(geometry: Geometry, rung: number): boolean {
+  return detailSettled(geometry, rung === 1 ? 'far' : `rung${rung - 1}` as 'rung1' | 'rung2' | 'rung3');
+}

@@ -176,9 +176,9 @@ const RIBBONS_UNDER = 0.8;
  * A simplifier can't tell what of a card its picture leaves, so `farIndex` isn't asked; a ribbon keeps its width, its
  * ends and its picture's place along it (the rows kept have their own uv), and loses only some of its bend. The
  * warrior's hair is 53k triangles, more than the rest of him from afar. Null where few of its triangles are
- * ribbons'.
+ * ribbons'. `steps`: how many steps are drawn as one (a coarser rung of `heroLadder.ts` draws more).
  */
-export function ribbonIndex(geometry: Geometry): Uint32Array | null {
+export function ribbonIndex(geometry: Geometry, steps = RIBBON_RUN): Uint32Array | null {
   const own = geometry.index;
   if (!own) return null;
   const count = own.count;
@@ -199,7 +199,7 @@ export function ribbonIndex(geometry: Geometry): Uint32Array | null {
       continue;
     }
     let run = 1;
-    while (run < RIBBON_RUN && stepAt(i + run * 6) === a + run * 2) run++;
+    while (run < steps && stepAt(i + run * 6) === a + run * 2) run++;
     const b = a + run * 2;
     fewer.push(a, a + 1, b + 1, a, b + 1, b);
     i += run * 6;

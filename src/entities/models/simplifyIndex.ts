@@ -8,6 +8,9 @@ export interface Detail {
   share: number;
   error: number;
   sloppy: number;
+  /** a rung of the screen's ladder (`heroLadder.ts`): as few triangles as `error` allows, a piece smaller than it
+   *  let go whole (meshoptimizer's `Prune`), the grid taken where it gives fewer */
+  rung?: boolean;
 }
 
 /** the most of its triangles a simplified piece may keep to be worth keeping */
@@ -19,6 +22,7 @@ export type Simplifier = typeof import('meshoptimizer/simplifier').MeshoptSimpli
  *  few. */
 export function simplifiedIndex(simplify: Simplifier, index: Uint32Array, positions: Float32Array,
   detail: Detail): Uint32Array | null {
+  if (detail.rung) return rungIndex(simplify, index, positions, detail);
   const count = index.length;
   const target = Math.max(3, Math.floor((count / 3) * detail.share) * 3);
   let [fewer] = simplify.simplify(index, positions, 3, target, detail.error, ['ErrorAbsolute']);
@@ -32,6 +36,21 @@ export function simplifiedIndex(simplify: Simplifier, index: Uint32Array, positi
     // far swarm silhouettes allow a looser floor so disconnected sub-parts like armor plates don't stall at ~70%)
     const floor = detail.sloppy >= 0.06 ? Math.min(target * 0.4, 36) : Math.min(target * 0.6, 180);
     if (sloppy.length >= floor) fewer = sloppy;
+  }
+  return fewer.length <= count * WORTH_UNDER ? fewer.slice() : null;
+}
+
+/** `index`'s triangles over `positions` as few as `detail.error` allows (a rung of the ladder), or null where they
+ *  give up too few: by the surface (its pieces smaller than the error let go) or by a grid of its points, which a
+ *  piece of faces that share no vertices needs, whichever keeps fewer. */
+function rungIndex(simplify: Simplifier, index: Uint32Array, positions: Float32Array,
+  detail: Detail): Uint32Array | null {
+  const count = index.length;
+  let [fewer] = simplify.simplify(index, positions, 3, 3, detail.error, ['ErrorAbsolute', 'Prune']);
+  if (fewer.length > count * 0.5) {
+    const scale = Math.max(simplify.getScale(positions, 3), 1e-6);
+    const [sloppy] = simplify.simplifySloppy(index, positions, 3, null, 3, detail.sloppy / scale);
+    if (sloppy.length < fewer.length) fewer = sloppy;
   }
   return fewer.length <= count * WORTH_UNDER ? fewer.slice() : null;
 }
