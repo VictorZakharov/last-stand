@@ -78,10 +78,10 @@ export const SHOTS: readonly View[][] = [
     view(stashAt, [-6.8, 2.1], 4.6, [home[0] + 1, home[1] - 1.5], 2.4),
   ],
   [
-    // In the living room's own coordinates, looking under the loft.
-    view(stashAt, [1.25, 1.8], 1.55, stash, 0.68, 45),
-    view(10.3, [0.92, 1.34], 1.3, stash, 0.57, 42),
-    view(hallAt, [0.67, 1.08], 1.16, stash, 0.53, 40),
+    // Look under the loft while keeping the whole descent above the Wordwatch table.
+    view(stashAt, [1.25, 1.8], 1.97, stash, 0.68, 45),
+    view(10.3, [0.92, 1.34], 1.72, stash, 0.57, 42),
+    view(hallAt, [0.67, 1.08], 1.58, stash, 0.53, 40),
   ],
   [
     view(hallAt, aisle(-15), 1.9, dais, 1.1, 45),
