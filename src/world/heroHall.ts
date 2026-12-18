@@ -17,6 +17,7 @@ import { particles, col } from '../fx/particles';
 import { mulberry, rand } from '../util';
 import { buildBrazier, bannerGeo, CRYPT_ENV } from './crypt';
 import { buildFire } from './fire';
+import { bannerBays, stageInlay } from './hallInterior';
 import { boxWithUV, type BiomeLook, type Updater } from './props';
 import type { Relief } from './ground';
 
@@ -201,6 +202,9 @@ export function buildHeroHall(group: Node): HeroHall {
     for (const z of COLUMNS.z.slice(0, 2)) torch(group, side * COLUMNS.x, z, iron, updaters);
   }
   for (let i = 0; i < CLASS_IDS.length; i++) banner(group, i, iron, rng);
+  const spots = CLASS_IDS.map((_, i) => hallSpot(i).x);
+  bannerBays(group, spots, 0, WALL.z, 1.22, BANNER.top);
+  stageInlay(group, top, BRAZIERS, spots, HALL_ROW.z, PLINTH.lower + 0.006);
   const high = new PointLight(HIGH_LIGHT.color, HIGH_LIGHT.intensity, HIGH_LIGHT.distance, 2);
   high.position.set(...HIGH_LIGHT.at);
   group.add(high);
