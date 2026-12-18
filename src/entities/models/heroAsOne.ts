@@ -22,7 +22,7 @@ import { shadowOnlyMaterial } from './bodyAsOne';
 import { farDetailOn } from './farDetail';
 import { wholeGeometryOf } from './wholeGeometry';
 import { clusterSlot, clusterWanted, HERO_CLUSTERS, slotClustered, slotPooled, unclusterSlot } from './heroClusters';
-import { pieceRung, rungAt, rungSettled, TOP_RUNG } from './heroLadder';
+import { pieceRung, rungAt, rungSettled, sunRung, TOP_RUNG } from './heroLadder';
 import { coarseIndex, detailSettled, shadowDetailVersion, shadowsWhole, tickDetail } from './shadowDetail';
 import { isViewModelActive } from '../viewModel';
 import { speakingHeroes } from '../heroEmote';
@@ -553,6 +553,8 @@ export class HeroAsOne {
   private detailVersion = -1;
   private detailSettled = false;
   private wasShadowsWhole = false;
+  /** the rung his shadow is cast from (`sunRung`), 0 its own */
+  private sun = 0;
   /** the rung of the ladder he's drawn from (`heroLadder.ts`): 0 whole */
   private rung = 0;
   private built = false;
@@ -667,8 +669,10 @@ export class HeroAsOne {
       this.refreshIndices(dv, whole);
     }
     const rung = farDetailOn.on ? rungAt(this.rung, distance, 'merged') : 0;
-    if (rung !== this.rung) {
+    const sun = sunRung(rung);
+    if (rung !== this.rung || sun !== this.sun) {
       this.rung = rung;
+      this.sun = sun;
       this.applyFar();
     }
   }
@@ -724,9 +728,15 @@ export class HeroAsOne {
   private clustersTaken = (): void => this.applyFar();
 
   private applyFar(): void {
+    const sun = sunRung(this.rung);
     for (let i = 0; i < this.slots.length; i++) {
       const slot = this.slots[i];
-      if (slot.shadowOnly) continue;
+      if (slot.shadowOnly) {
+        // (his shadow at the rung the sun's map can hold, or its own: `sunRung`)
+        const cast = sun && slot.rungs[sun] ? slot.rungs[sun]! : slot.wholeGeo;
+        if (slot.mesh.geometry !== cast) slot.mesh.geometry = cast;
+        continue;
+      }
       // (the nearest rung under his that the slot has: a slot of pieces too small for a coarser one keeps a finer)
       let rung = this.rung;
       while (rung > 0 && !slot.rungs[rung]) rung--;
@@ -766,6 +776,10 @@ export class HeroAsOne {
       }
       for (let p = 0; p < slot.parts.length; p++) {
         if (!detailSettled(slot.parts[p].wholeGeo, 'shadow')) settled = false;
+      }
+      // (the rungs the sun's map may cast him from, `sunRung`: never the far rung, finer than the shadow's own)
+      for (let rung = 2; rung <= TOP_RUNG; rung++) {
+        if (!whole && !this.refreshRung(slot, rung)) settled = false;
       }
     } else {
       for (let rung = 1; rung <= TOP_RUNG; rung++) {

@@ -8,7 +8,7 @@ import { tunable } from '../../core/tuning';
 import { G } from '../../state';
 import type { Geometry } from '../../engine/api/index.ts';
 import { FAR, ribbonIndex } from './farDetail';
-import { detailSettled, farIndex, rungIndex } from './shadowDetail';
+import { detailSettled, farIndex, rungIndex, shadowsWhole } from './shadowDetail';
 
 /** `on`: the ladder (off: whole within `FAR`, the far rung past it); `px`: the most of the screen's pixels a rung's
  *  error may cover; `down`: the share of `px` a coarser rung's must be under before he steps down to it, so he never
@@ -35,6 +35,24 @@ export function pixelsPerMetre(distance: number): number {
   const tall = G.renderer.domElement.height;
   const halfView = Math.tan((Math.PI / 360) * camera.fov) / camera.zoom;
   return tall / (2 * Math.max(distance, camera.near) * halfView);
+}
+
+/** `texels`: the most of a texel of the sun's map a hero's shadow may be off his surface by (`sunRung`), 0 his
+ *  shadow cast at its own 6 mm (`coarseIndex`) whatever the map */
+export const HERO_SHADOW = tunable('heroShadow', { texels: 1 });
+
+/** The coarsest rung whose error is within `HERO_SHADOW.texels` of a texel of the sun's map as the level sizes it
+ *  (68 m over 3072 at High: 2.2 cm, 13 cm at Very low), no finer than the rung `drawn` he's drawn from: his shadow
+ *  is cast from no more triangles than the map can hold. With 63 partners round him the heroes cast 3.5M of the
+ *  frame's 3.8M shadow triangles at 6 mm (`lab perf --partners`' triangles by owner). 0: the shadow's own. */
+export function sunRung(drawn: number): number {
+  const shadow = G.arena?.moon?.shadow;
+  if (!HERO_SHADOW.texels || !shadow || shadowsWhole()) return 0;
+  const texel = (shadow.camera.right - shadow.camera.left) / shadow.mapSize.x;
+  let fits = 0;
+  for (let next = 2; next <= TOP_RUNG; next++) if (RUNG_ERRORS[next] <= HERO_SHADOW.texels * texel) fits = next;
+  const rung = Math.max(fits, drawn);
+  return rung >= 2 ? rung : 0;
 }
 
 /** The rung `force` puts `of` on: whole where `forced` leaves it out. */
