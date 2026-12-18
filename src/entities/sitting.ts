@@ -378,9 +378,11 @@ export class Sitting {
     // by the steering, which bent him back round another prop, he stood still 2 m off the spot, 7 of 231 starts round
     // the crypt's columns; round the other props by the way foes find theirs, then steered round what's left near)
     const seat = s.seat.circles;
+    // A movable stool has a fixed walk target even though it has no walk obstacle.
+    // Follow the floor planner to that point. Local steering also sees props on the floor below.
     while (this.approach.length) {
       const [x, z] = this.approach[0];
-      if (Math.hypot(x - me.pos.x, z - me.pos.z) > 0.16) {
+      if ((s.seat.stool && this.approach.length === 1) || Math.hypot(x - me.pos.x, z - me.pos.z) > 0.16) {
         this.towards.set(x, 0, z);
         goal.set(x - me.pos.x, 0, z - me.pos.z).normalize().multiplyScalar(v);
         return;
@@ -428,7 +430,9 @@ export class Sitting {
     // circles. Walk the village's route to the open floor in front, then step in to sit.
     const { seat, fx, fz } = s;
     const front = seat.faces;
-    if (seat.bed) this.approach = walkPath(me.pos.x, me.pos.z, fx, fz, me.radius, seat.floor);
+    if (seat.bed || seat.stool) {
+      this.approach = walkPath(me.pos.x, me.pos.z, fx, fz, me.radius, seat.floor);
+    }
     else if (!seat.entry) this.approach = front && (seat.piano || seat.ax !== seat.bx || seat.az !== seat.bz)
       && (Math.hypot(me.pos.x - fx, me.pos.z - fz) > 1.5
         || (me.pos.x - fx) * front.x + (me.pos.z - fz) * front.z < 0)

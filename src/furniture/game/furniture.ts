@@ -19,6 +19,13 @@ export function offset(p: Placement, x: number, z: number): [number, number] {
   return [p.x + x * c + z * s, p.z + z * c - x * s];
 }
 
+// Both desk stools start facing the aisle. Keep the walk target, seat and editor marker together.
+const stools = furnitureIds.filter(id => furnishing(id).stool);
+export const STOOL_FEET = .44;
+export function stoolFront(p: Placement) {
+  return offset(p, -STOOL_FEET, 0);
+}
+
 const supports: Partial<Record<SpotId, FurnitureId>> = {
   desk: 'reading', 'table-centre': 'round', 'loft-chest': 'blanket', 'loft-stand': 'bedside',
 };
@@ -175,8 +182,27 @@ function routes(layout: Layout, up: boolean, placing: boolean, four = false): st
     ['chronicle', -2.6, 9.8], ['hearth', 2.75, 0.25],
     ['War Table', ...offset(war, 0, 1.4)], ['hourglass', ...offset(war, HOURGLASS.x, HOURGLASS.z - 0.8)],
   ];
-  // Pre-interaction layouts could put the tap against the wall. Keep those
+  // Old layouts may have a tap or a stool against a wall. Keep those
   // saves readable and ask for the aisle on the next placement.
+  if (placing) for (const id of stools) {
+    const p = position(layout, id);
+    if (p.stored || !!p.loft !== up) continue;
+    const [x, z] = stoolFront(p);
+    const wall = up ? loftFloor : floor;
+    // Stools aren't walk obstacles, but the hero cannot stand up inside the other stool.
+    // The nearest grid cell can be up to 10.6 cm away. Check the exact foot point too.
+    if (grid[index(x, z)] !== 2 || x <= wall.x0 + HERO_RADIUS || x >= wall.x1 - HERO_RADIUS
+      || z <= wall.z0 + HERO_RADIUS || z >= wall.z1 - HERO_RADIUS
+      || (up ? [pegs] : fixed.slice(0, -1)).some(b => near(b, x, z, HERO_RADIUS))
+      || furnitureIds.some(other => {
+        if (other === id) return false;
+        const q = position(layout, other), f = furnishing(other);
+        if (q.stored || !!q.loft !== up || f.rug) return false;
+        return near(box(q.x, q.z, f.w, f.d, q.turn * STEP_TURN), x, z, HERO_RADIUS);
+      })) {
+      return 'Leave room in front of the ' + furnishing(id).name;
+    }
+  }
   const still = placing && layout.kettle;
   if (still && !still.stored && !!still.loft === up) goals.push(['copper still', ...offset(still, -.13, .91)]);
   const chess = layout.chess;
