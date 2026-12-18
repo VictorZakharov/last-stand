@@ -8,8 +8,9 @@
 import { Attribute, Geometry, InstancedMesh, Material, Mesh, Node } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import {
-  coarseFoeIndex, coarseIndex, detailPending, detailSettled, farFoeIndex, farIndex, shadowDetailVersion, shadowsWhole, tickDetail,
+  coarseFoeIndex, coarseIndex, detailPending, detailSettled, farFoeIndex, shadowDetailVersion, shadowsWhole, tickDetail,
 } from './shadowDetail';
+import { pieceRung, rungAt, rungSettled, TOP_RUNG } from './heroLadder';
 
 /** how far from the camera he goes coarse, and how near he comes back whole (m): apart, so he never flips on a line.
  *  The close views stand 3 to 5 m off him; the view from above 18 and more. */
@@ -162,8 +163,8 @@ function handCastersOver(left: number): number {
   return left;
 }
 
-/** each geometry's coarse one, made once: a shared geometry (a head's) is every hero's */
-const coarseOf = new WeakMap<Geometry, Geometry>();
+/** each geometry's coarse ones by rung, made once: a shared geometry (a head's) is every hero's */
+const coarseOf = new WeakMap<Geometry, (Geometry | undefined)[]>();
 
 /** how many of a hair card's steps along it are drawn as one from afar */
 const RIBBON_RUN = 3;
@@ -207,13 +208,14 @@ export function ribbonIndex(geometry: Geometry, steps = RIBBON_RUN): Uint32Array
   return fewer.length <= count * RIBBONS_UNDER ? Uint32Array.from(fewer) : null;
 }
 
-/** `geometry`'s vertices under fewer triangles, or null where it has none to spare; `cards`: cut by a picture;
- *  `foe`: a foe's body, at its own looser detail. */
-function coarseGeometry(geometry: Geometry, cards: boolean, foe: boolean): Geometry | null {
-  const known = coarseOf.get(geometry);
-  if (known) return known;
+/** `geometry`'s vertices under fewer triangles at rung `rung` (`heroLadder.ts`), or null where it has none to spare;
+ *  `cards`: cut by a picture; `foe`: a foe's body, at its own looser detail (its one rung). */
+function coarseGeometry(geometry: Geometry, cards: boolean, foe: boolean, rung: number): Geometry | null {
+  let known = coarseOf.get(geometry);
+  const kept = known?.[rung];
+  if (kept) return kept;
   // (none yet where its index is still being made: asked again once `shadowDetailVersion` has moved on)
-  const index = cards ? ribbonIndex(geometry) : foe ? farFoeIndex(geometry) : farIndex(geometry);
+  const index = foe && !cards ? farFoeIndex(geometry) : pieceRung(geometry, rung, cards);
   if (!index) return null;
   const coarse = new Geometry();
   for (const name of Object.keys(geometry.attributes)) coarse.setAttribute(name, geometry.attributes[name]);
@@ -225,7 +227,8 @@ function coarseGeometry(geometry: Geometry, cards: boolean, foe: boolean): Geome
   coarse.name = geometry.name;
   // (kept with the geometry it's of: let go by nothing, as a shared geometry is)
   coarse.userData = { ...geometry.userData, shared: true };
-  coarseOf.set(geometry, coarse);
+  if (!known) coarseOf.set(geometry, known = []);
+  known[rung] = coarse;
   return coarse;
 }
 
@@ -237,22 +240,29 @@ function goesCoarse(mesh: Mesh): boolean {
 }
 
 /** `root`'s meshes (a hero's model), or the meshes listed (a foe's body drawn as one: `foe`, at its own looser
- *  detail), drawn coarse from afar. */
+ *  detail), drawn from fewer triangles: a hero's by the rung of the ladder his size on the screen puts him on
+ *  (`heroLadder.ts`), a foe's from afar. */
 export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail {
-  /** each mesh that goes coarse, with its own geometry and its coarse one */
-  let pairs: [Mesh, Geometry, Geometry][] = [];
-  /** the pairs whose coarse geometry is still to be handed over, the first first */
-  let waiting: [Mesh, Geometry, Geometry][] = [];
+  /** each mesh that goes coarse, with its own geometry and its rungs' (none at 0) */
+  let pairs: Pair[] = [];
+  /** the rungs' geometries still to be handed over, each with a mesh it's drawn for, the first first */
+  let waiting: [Mesh, Geometry][] = [];
   let found = -1;
   /** whether every mesh's fewer triangles were settled as they were found (`detailSettled`), and whether every
    *  triangle was held whole then: found again at a new `shadowDetailVersion` only if not, or if that's changed */
   let settled = false;
   let wasWhole = false;
+  /** the rung drawn now, and whether he's past `FAR` (what the drape and the pose's pace read) */
+  let rung = 0;
   let far = false;
 
-  const show = (coarse: boolean): void => {
-    for (const [mesh, whole, fewer] of pairs) mesh.geometry = coarse && handed.has(fewer) ? fewer : whole;
-    far = coarse;
+  const show = (want: number): void => {
+    for (const pair of pairs) {
+      ownGeometry(pair);
+      const geometry = rungGeometry(pair, want);
+      if (pair.mesh.geometry !== geometry) pair.mesh.geometry = geometry;
+    }
+    rung = want;
   };
 
   /** Some of the coarse geometries still waiting handed over: whether any was. */
@@ -260,7 +270,7 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
     const prepare = farHandOver.prepare;
     let left = handCastersOver(frameBudget()), any = false;
     while (waiting.length && left > 0) {
-      const [mesh, , fewer] = waiting.shift()!;
+      const [mesh, fewer] = waiting.shift()!;
       if (handed.has(fewer)) continue;
       // (a stand-in drawing it as the mesh would: the engine keys what it's handed by the geometry)
       const standIn = new Mesh(fewer, mesh.material);
@@ -274,15 +284,36 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
     return any;
   };
 
+  /** `pair`'s rungs made (those its pieces have made), and those not handed over queued. */
+  const makeRungs = (pair: Pair): boolean => {
+    let made = false;
+    for (let at = 1; at < pair.rungs.length; at++) {
+      const fewer = coarseGeometry(pair.whole, pair.cards, foe, at);
+      pair.rungs[at] = fewer;
+      if (!fewer) continue;
+      made = true;
+      if (!handed.has(fewer)) waiting.push([pair.mesh, fewer]);
+    }
+    return made;
+  };
+
+  /** Whether `geometry`'s fewer triangles are settled at every rung (made, or none worth it). */
+  const rungsSettled = (geometry: Geometry, rungs: number): boolean => {
+    if (foe) return detailSettled(geometry, 'foe');
+    for (let at = 1; at < rungs; at++) if (!rungSettled(geometry, at)) return false;
+    return true;
+  };
+
   /** The meshes found again (the simplifier has loaded, a harness's hold): each whole meanwhile. */
   const find = (): void => {
     const wholeChanged = found >= 0 && wasWhole !== shadowsWhole();
-    show(false);
+    show(0);
     pairs = [];
     waiting = [];
     found = shadowDetailVersion();
     settled = true;
     wasWhole = shadowsWhole();
+    const rungs = foe ? 2 : TOP_RUNG + 1;
     const visit = (object: Node): void => {
       const mesh = object as Mesh;
       if (!goesCoarse(mesh)) return;
@@ -308,11 +339,9 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
         return;
       }
       const cards = mat.alphaTest > 0;
-      if (!cards && !detailSettled(mesh.geometry, foe ? 'foe' : 'far')) settled = false;
-      const fewer = coarseGeometry(mesh.geometry, cards, foe);
-      if (!fewer) return;
-      pairs.push([mesh, mesh.geometry, fewer]);
-      if (!handed.has(fewer)) waiting.push([mesh, mesh.geometry, fewer]);
+      if (!cards && !rungsSettled(mesh.geometry, rungs)) settled = false;
+      const pair: Pair = { mesh, whole: mesh.geometry, cards, rungs: new Array<Geometry | null>(rungs).fill(null) };
+      if (makeRungs(pair)) pairs.push(pair);
     };
     if (Array.isArray(root)) root.forEach(visit);
     else (root as Node).traverse(visit);
@@ -327,17 +356,59 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
       if (detailPending()) tickDetail();
       const ver = shadowDetailVersion();
       if (found !== ver && (!settled || wasWhole !== shadowsWhole())) find();
-      const coarse = farDetailOn.on && distance > (far ? FAR.back : FAR.out);
+      far = farDetailOn.on && distance > (far ? FAR.back : FAR.out);
+      const want = !farDetailOn.on ? 0 : foe ? (far ? 1 : 0) : rungAt(rung, distance);
       const needsHandOver = waiting.length > 0 || castersWaiting.length > 0
         || (castersBuilding.size > 0 && castersBuildingVersion !== ver);
-      // (those handed over this frame go coarse with the rest)
-      if (needsHandOver && handOver() && coarse) show(true);
-      else if (coarse !== far) show(coarse);
+      // (those handed over this frame are drawn with the rest; a geometry the model swapped in itself, a glove taken
+      // off, is taken as its own at once)
+      if (needsHandOver && handOver()) show(want);
+      else if (want !== rung || (!foe && want > 0)) show(want);
     },
     dispose() {
-      show(false);
+      show(0);
       pairs = [];
       waiting = [];
     },
   };
+}
+
+/** A mesh of a model that goes coarse: its own geometry, whether it's cards cut by a picture, and its rungs' geometries
+ *  (null at 0, and where none has fewer). */
+interface Pair {
+  mesh: Mesh;
+  whole: Geometry;
+  cards: boolean;
+  rungs: (Geometry | null)[];
+}
+
+/** `pair`'s mesh's own geometry taken again where the model swapped it itself (a hand's skin for its tips as a glove is
+ *  put on, `bare` in `hands.ts`): its rungs made of it, and a rung's points kept as the own geometry's now are (a fist
+ *  shut lays its own points and colours, `shut` in `hands.ts`). */
+function ownGeometry(pair: Pair): void {
+  const drawn = pair.mesh.geometry;
+  if (drawn !== pair.whole && !pair.rungs.includes(drawn)) {
+    pair.whole = drawn;
+    wholeOf.set(pair.mesh, drawn);
+    for (let at = 1; at < pair.rungs.length; at++) pair.rungs[at] = null;
+  }
+}
+
+/** The geometry `pair` is drawn from at rung `want`: the nearest rung under it that's made and handed over, its points
+ *  as its own geometry's now, or its own. */
+function rungGeometry(pair: Pair, want: number): Geometry {
+  for (let at = want; at > 0; at--) {
+    const fewer = pair.rungs[at];
+    if (!fewer || !handed.has(fewer)) continue;
+    matchAttributes(pair.whole, fewer);
+    return fewer;
+  }
+  return pair.whole;
+}
+
+/** `fewer`'s attributes made `whole`'s where `whole`'s were swapped since it was made (it shares them). */
+function matchAttributes(whole: Geometry, fewer: Geometry): void {
+  for (const name in whole.attributes) {
+    if (fewer.attributes[name] !== whole.attributes[name]) fewer.setAttribute(name, whole.attributes[name]);
+  }
 }

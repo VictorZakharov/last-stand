@@ -11,6 +11,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { joint } from './rig';
 import { onBonesSteps, posedSkin, type FistFinger } from './fistBones';
 import { built } from './steps';
+import { wholeGeometryOf } from './farDetail';
 import { dualQuaternionSkinned } from './dualQuaternion';
 import { triplanar } from './triplanar';
 import { sameLooks, type KitLooks } from '../../core/materials';
@@ -917,7 +918,7 @@ function shadeShut(h: Hand, on: boolean): void {
   const mesh = h.bareSkin ?? h.skin;
   // (a hand still being built is posed to be sculpted before it has a skin)
   if (!mesh) return;
-  const geometry = mesh.geometry, kept = geometry.userData as { open?: Attribute; shut?: ShutSkin; shape?: OpenShape; key?: string };
+  const geometry = wholeGeometryOf(mesh), kept = geometry.userData as { open?: Attribute; shut?: ShutSkin; shape?: OpenShape; key?: string };
   kept.open ??= geometry.attributes.color as Attribute;
   if (!kept.open) return;
   kept.shape ??= { position: geometry.attributes.position, normal: geometry.attributes.normal };
@@ -974,7 +975,7 @@ export function* readyShutSkinSteps(h: Hand): Generator<void, void, undefined> {
   if (!h.build.fist) return;
   const mesh = h.bareSkin ?? h.skin;
   if (!mesh) return;
-  const geometry = mesh.geometry, kept = geometry.userData as { open?: Attribute; shut?: ShutSkin; shape?: OpenShape; key?: string };
+  const geometry = wholeGeometryOf(mesh), kept = geometry.userData as { open?: Attribute; shut?: ShutSkin; shape?: OpenShape; key?: string };
   kept.open ??= geometry.attributes.color as Attribute;
   if (!kept.open) return;
   kept.shape ??= { position: geometry.attributes.position, normal: geometry.attributes.normal };
