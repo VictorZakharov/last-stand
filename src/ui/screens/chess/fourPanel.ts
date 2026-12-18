@@ -6,8 +6,8 @@ import { G } from '../../../state';
 import { Vec3 } from '../../../engine/api/index.ts';
 import { chessPartners, partnerName } from '../../../net/chessMatch';
 import { createFour, fourAvailable, fourMatch, inviteFour, moveFour } from '../../../net/fourChess';
-import { movingSide, fourPoint, pickFour, TINTS } from '../../../world/fourBoard';
-import { chessTable, fourSeats } from '../../../world/chessTable';
+import { movingSide, pickFour, TINTS } from '../../../world/fourBoard';
+import { fourSeats } from '../../../world/chessTable';
 import { hitBody } from './chessMarks';
 import { menuAction, seatRow } from './chessMenu';
 import { elementAt } from '../../kit/forward';
@@ -41,6 +41,17 @@ export function fourStatus(t: Match) {
   if (moving != null) return SIDES[moving] + ' moving…';
   return (g.turn === t.mine ? 'Your move' : SIDES[g.turn] + ' to move') + (g.check(g.turn) ? ' · Check!' : '');
 }
+export function fourResult(t: Match) {
+  const { game, mine } = t;
+  const winner = game.winner;
+  if (!game.over) return { title: 'Eliminated', message: SIDES[mine] + ' is out. The game continues.', button: 'Keep watching' };
+  if (winner === null) return { title: 'Draw', message: 'The game ended in a draw.', button: 'Done' };
+  return {
+    title: game.allied(mine, winner) ? 'Victory' : 'Defeat',
+    message: game.teams ? SIDES[winner] + ' and ' + SIDES[winner + 2] + ' win together.' : SIDES[winner] + ' is the last army standing.',
+    button: 'Done',
+  };
+}
 export function fourHint(t: Match) {
   const m = t.game.last;
   if (m) return SIDES[t.game.board[m.to]?.side ?? 0] + '   ' + label(m.from) + ' → ' + label(m.to);
@@ -51,7 +62,13 @@ export function fourCards(t: Match, card: Card) {
   const g = t.game;
   const rows: HTMLElement[] = t.players.map((id, i) => {
     const wisp = t.phase === 'play' ? 'Wisp · ' + GHOST_LEVELS[t.level].difficulty : 'Wisp';
-    const status = g.out.has(i) ? 'Out' : t.mine === i ? 'You' : id ? partnerName(id) : wisp;
+    const status = t.mine === i ? 'You' : id ? partnerName(id) : wisp;
+    if (g.out.has(i)) {
+      const row = seatRow('#989592', SIDES[i], status, 'Out', false);
+      row.classList.add('ch-out');
+      return row;
+    }
+    if (g.over && g.winner !== null && g.allied(i, g.winner)) return seatRow(TINTS[i], SIDES[i], status, 'Winner', true);
     const active = t.phase === 'play' && !g.over && i === (movingSide(g) ?? g.turn);
     const team = g.teams ? i % 2 === t.mine % 2 ? 'Ally' : 'Rival' : '';
     return seatRow(TINTS[i], SIDES[i], status, active ? 'Move' : i === t.mine ? '' : team, active);
@@ -69,28 +86,21 @@ export function fourCards(t: Match, card: Card) {
 
 export let selectedFour = -1;
 let pointer = -1;
-export function clearFour() { selectedFour = pointer = -1; }
-function squareAt(e: PointerEvent) {
-  if (elementAt(e.clientX, e.clientY)) return -1;
-  const x = 2 * e.clientX / innerWidth - 1, y = 1 - 2 * e.clientY / innerHeight;
-  const eye = new Vec3(x, y, -1).unproject(G.camera), far = new Vec3(x, y, 1).unproject(G.camera);
-  const dir = far.clone().sub(eye).normalize(), table = chessTable()!;
-  let best = -1, distance = Infinity;
-  // At seat height the crown often projects over the next rank.
-  fourMatch()!.game.board.forEach((p, at) => {
-    if (!p) return;
-    const foot = table.board.localToWorld(fourPoint(at));
-    const t = hitBody(eye, dir, foot, table.heights[p.kind] * .82, .01);
-    if (t !== null && t < distance) { best = at; distance = t; }
-  });
-  return best >= 0 ? best : pickFour(eye, far);
+export let fourTouch: PointerEvent | undefined;
+export function clearFour() { selectedFour = pointer = -1; fourTouch = undefined; }
+export function squareAtFour(clientX: number, clientY: number, piecesOnly: boolean) {
+  const t = fourMatch();
+  if (!t || elementAt(clientX, clientY)) return -1;
+  const x = 2 * clientX / innerWidth - 1, y = 1 - 2 * clientY / innerHeight;
+  return pickFour(new Vec3(x, y, -1).unproject(G.camera), new Vec3(x, y, 1).unproject(G.camera), t.game, piecesOnly, hitBody);
 }
 export function listenFour() {
   addEventListener('pointerdown', e => {
     const t = fourMatch();
-    if (!t || t.phase !== 'play' || t.game.over || t.game.turn !== t.mine || movingSide(t.game) != null || !G.player.sitting.sat ||
-        e.button !== 0 || !(e.target instanceof HTMLCanvasElement) || elementAt(e.clientX, e.clientY)) return;
-    const at = squareAt(e);
+    if (!t || e.button !== 0 || !(e.target instanceof HTMLCanvasElement) || elementAt(e.clientX, e.clientY)) return;
+    if (e.pointerType === 'touch' && e.isPrimary) fourTouch = e;
+    if (t.phase !== 'play' || t.game.over || t.game.turn !== t.mine || movingSide(t.game) != null || !G.player.sitting.sat) return;
+    const at = squareAtFour(e.clientX, e.clientY, false);
     if (selectedFour >= 0 && t.game.legal(selectedFour).some(m => m.to === at)) {
       moveFour(selectedFour, at);
       clearFour();
@@ -99,13 +109,18 @@ export function listenFour() {
       pointer = selectedFour < 0 ? -1 : e.pointerId;
     }
   }, true);
+  addEventListener('pointermove', e => { if (fourTouch?.pointerId === e.pointerId) fourTouch = e; }, true);
   addEventListener('pointerup', e => {
+    if (fourTouch?.pointerId === e.pointerId) fourTouch = undefined;
     if (pointer !== e.pointerId) return;
     pointer = -1;
-    const at = squareAt(e);
+    const at = squareAtFour(e.clientX, e.clientY, false);
     if (at === selectedFour) return;
     if (fourMatch()?.game.legal(selectedFour).some(m => m.to === at)) moveFour(selectedFour, at);
     clearFour();
   }, true);
-  addEventListener('pointercancel', e => { if (pointer === e.pointerId) clearFour(); }, true);
+  addEventListener('pointercancel', e => {
+    if (fourTouch?.pointerId === e.pointerId) fourTouch = undefined;
+    if (pointer === e.pointerId) clearFour();
+  }, true);
 }

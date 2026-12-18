@@ -204,6 +204,8 @@ const TABLE: Sheet = [
   { at: '.ch-person', box: { grow: 1, shrink: 1, minWidth: 0, basis: 0 }, text: { color: INK, size: 14, align: 'start' } },
   { at: '.ch-badge', text: { color: '#bcaf9c', size: 12, align: 'end', upper: true, spacing: 1 } },
   { at: '.ch-active .ch-badge', text: { color: GOLD, weight: 700 } },
+  { at: '.ch-out .ch-person', text: { color: '#989592' } },
+  { at: '.ch-out .ch-badge', text: { color: '#bab8b6', weight: 700 } },
 ];
 
 /** The list before a game: who to play, the stakes and what can be staked; scrolled past what the panel leaves. */
@@ -353,6 +355,7 @@ const WON: Sheet = [
   { at: '.ch-won', hits: true, marks: bindingMarks, ring: () => '', box: wonBox, text: { align: 'center' } },
   { at: '.ch-won-title', text: () => ({ face: 'display', weight: 700, size: small() ? 22 : 30, line: 1.1, color: GOLD,
     align: 'center', spacing: 1 }) },
+  { at: '.ch-lost .ch-won-title', text: { color: '#da9b8f' } },
   { at: '.ch-won-said', box: { margin: 0 }, text: { size: 15, line: 1.3, color: INK, align: 'center', anywhere: true } },
   { at: '.ch-won-items', flex: true, scrolls: true, box: { alignSelf: 'stretch', direction: 'column', gap: 8, overflow: 'scroll', minHeight: 0,
     shrink: 1, padding: 2 } },

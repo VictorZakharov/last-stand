@@ -1,16 +1,18 @@
 // Real chairs, menus, pointer picks and Wisp turns on both cross boards.
 import { home } from '../../../../src/chess/four';
+import { sfx } from '../../../../src/core/audio';
+import { input } from '../../../../src/core/input';
 import { G } from '../../../../src/state';
 import { fourSeatsFit, problem } from '../../../../src/furniture/game/furniture';
 import { writeHome } from '../../../../src/game/rooms';
 import { Vec3 } from '../../../../src/engine/api/index.ts';
 import { checkWisp, gripView, wispHand } from '../uiWisp';
 import { stageCamera } from '../../../../src/core/renderer';
-import { fourMatch } from '../../../../src/net/fourChess';
+import { fourMatch, moveFour } from '../../../../src/net/fourChess';
 import { chessTable, fourSeats, seatSpot } from '../../../../src/world/chessTable';
 import { fourPoint, movingSide } from '../../../../src/world/fourBoard';
 import { chessOpen } from '../../../../src/ui/screens/chess/chess';
-import { selectedFour } from '../../../../src/ui/screens/chess/fourPanel';
+import { selectedFour, squareAtFour } from '../../../../src/ui/screens/chess/fourPanel';
 import { goInto, goOut, standAt } from '../decorStand';
 import type { Pictured } from '../lab';
 import { asked, caught, type Steps } from '../uiKit';
@@ -23,11 +25,14 @@ export function click(selector: string) {
   button.click();
 }
 export function point(type: string, rank: number, height = 0) {
-  const foot = fourPoint(home(0, 4, rank));
+  pointAt(type, home(0, 4, rank), height);
+}
+function pointAt(type: string, at: number, height: number, pointerType = 'mouse') {
+  const foot = fourPoint(at);
   foot.y += height;
   const p = chessTable()!.board.localToWorld(foot).project(G.camera);
   document.querySelector('#rust-canvas')!.dispatchEvent(new PointerEvent(type, {
-    pointerId: 1, pointerType: 'mouse', isPrimary: true, bubbles: true, buttons: type === 'pointerdown' ? 1 : 0,
+    pointerId: 1, pointerType, isPrimary: true, bubbles: true, buttons: type === 'pointerdown' ? 1 : 0,
     clientX: (p.x + 1) * innerWidth / 2, clientY: (1 - p.y) * innerHeight / 2,
   }));
 }
@@ -120,6 +125,26 @@ const STATE: Steps = {
       click('.ch-eye');
       click('[data-view="top"]');
       await lab.step(65);
+      const tooltip = () => document.querySelector('#tooltip:not(.hidden) .piece-name')?.textContent;
+      if (!input.touchMode) {
+        const aim = chessTable()!.board.localToWorld(fourPoint(home(2, 3, 0)));
+        aim.y += .025;
+        await lab.step(5, () => ({ aim }));
+        if (tooltip() !== 'Emerald queen') {
+          const { x, y, overUI } = input.mouse;
+          throw new Error('Wrong hover label ' + JSON.stringify({ room, x, y, overUI, hit: squareAtFour(x, y, true),
+            expected: home(2, 3, 0), tooltip: document.querySelector('#tooltip')?.outerHTML.slice(0, 220) }));
+        }
+        shots.push(await lab.screenNow(room + '-hover'));
+        await lab.step(2, () => ({ aim: chessTable()!.board.localToWorld(fourPoint(home(0, 4, 4))) }));
+        if (tooltip()) throw new Error('Empty square kept the label');
+      }
+      pointAt('pointerdown', home(1, 1, 0), .02, 'touch');
+      await lab.step(3);
+      if (tooltip() !== 'Sapphire knight') throw new Error('Wrong touch label ' + tooltip());
+      pointAt('pointerup', home(1, 1, 0), .02, 'touch');
+      await lab.step(2);
+      if (tooltip()) throw new Error('Touch release kept the label');
       point('pointerdown', 1);
       await lab.step(6);
       point('pointerup', 3);
@@ -162,6 +187,59 @@ const STATE: Steps = {
       }
       if (t.game.turn !== 0 || t.game.board.filter(Boolean).length > 64) problems.push('Broken turn order');
       lines.push(room + ' · auto-open, ' + mode + ', pawn and three Wisp replies');
+      const g = t.game;
+      const popup = () => document.querySelector('#chess .ch-won:not(.hidden)');
+      const checkResult = async (title: string, message: string) => {
+        await lab.until(() => !!popup(), 82, 'Missing ' + title);
+        if (movingSide(g) != null || popup()?.querySelector('.ch-won-title')?.textContent !== title ||
+            !popup()?.textContent?.includes(message) || popup()?.querySelector('.ch-won-item')) throw new Error('Wrong result ' + popup()?.textContent);
+        await lab.step(6);
+        shots.push(await lab.screen('four-' + title.toLowerCase()));
+        click('.ch-won-ok');
+        await lab.step(4);
+        if (popup() || !G.player.sitting.sat || fourMatch() !== t) throw new Error('Result failed to dismiss in place');
+        lines.push(title + ' · dismissed while seated');
+      };
+      // The legal mate from four.test.ts, through the host's ordinary move and frame path.
+      const mate = (side: number, target: number) => {
+        g.board.fill(null);
+        for (let i = 0; i < 4; i++) if (!g.out.has(i)) g.board[home(i, 4, 0)] = { side: i, kind: 'k' };
+        g.board[home(target, 4, 2)] = { side, kind: 'r' };
+        const from = home(target, 2, 1), to = home(target, 4, 1);
+        g.board[from] = { side, kind: 'q' };
+        return { from, to };
+      };
+      const play = sfx.chessOut;
+      let cues = 0;
+      try {
+        sfx.chessOut = () => { cues++; play(); };
+        const first = mate(0, 1);
+        moveFour(first.from, first.to);
+        if (g.teams) {
+          await checkResult('Victory', 'Ruby and Emerald');
+        } else {
+          await lab.step(70);
+          const out = document.querySelector('#chess .ch-seat.ch-out');
+          if (popup() || !g.out.has(1) || out?.querySelector('.ch-army')?.textContent !== 'Sapphire' ||
+              out.querySelector('.ch-badge')?.textContent !== 'Out' || out.classList.contains('ch-active') ||
+              out.querySelector('path')?.getAttribute('fill') !== '#989592') throw new Error('Missing grey Out seat');
+          shots.push(await lab.screen('four-out'));
+          // Rotate the same ending to script two legal Wisp finishes. Watch from the eliminated seat.
+          g.turn = 3;
+          const choose = g.choose;
+          try {
+            const second = mate(3, 0);
+            g.choose = () => second;
+            await lab.until(() => g.out.has(0), 30, 'Silver did not mate Ruby');
+            await checkResult('Eliminated', 'Ruby is out');
+            const last = mate(2, 3);
+            g.choose = () => last;
+            await lab.until(() => g.over, 90, 'Emerald did not finish the match');
+            await checkResult('Defeat', 'Emerald');
+          } finally { g.choose = choose; }
+        }
+        if (cues !== (g.teams ? 1 : 3)) throw new Error('Elimination cue count ' + cues);
+      } finally { sfx.chessOut = play; }
       const chair = G.player.sitting.seat;
       click('.ch-close');
       await lab.step(70);
