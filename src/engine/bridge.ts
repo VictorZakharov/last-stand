@@ -186,6 +186,20 @@ export class Bridge {
     return { things, draws, triangles };
   }
 
+  /** A harness's: what the last frame's planned draws drew, by the engine's mesh, the scene's triangles and the sun's
+   *  shadow's (the pool's, the placed fields' and the lamps' aren't among them), and a geometry's id to name them by. */
+  drawnByMesh(): { mesh: number; scene: number; sun: number }[] {
+    const flat = this.core.engine.drawn_by_mesh();
+    const drawn: { mesh: number; scene: number; sun: number }[] = [];
+    for (let at = 0; at + 2 < flat.length; at += 3) drawn.push({ mesh: flat[at], scene: flat[at + 1], sun: flat[at + 2] });
+    return drawn;
+  }
+
+  /** `geometry`'s id in the engine (0: never handed over), for a harness naming what `drawnByMesh` lists. */
+  geometryIdOf(geometry: Geometry): number {
+    return this.geometries.idOf(geometry);
+  }
+
   /** Whether the engine draws `geometry` by its clusters. */
   clustersSaid(geometry: Geometry): boolean {
     return this.geometries.clustered.said(geometry);

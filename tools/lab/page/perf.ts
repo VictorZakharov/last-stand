@@ -51,6 +51,7 @@ import { isSwarmCoreFrameActive, SC_OUT_PACKED } from '../../../src/entities/swa
 import { watchSwaps } from './perfSwaps';
 import { watchJitter } from './perfJitter';
 import { countHeroes, heroCensusLines } from './heroCensus';
+import { trianglesLines, trianglesSpent } from './trianglesSpent';
 import { filmRoundHero } from './perfFilm';
 import { firstShown, shownMaterials, watchAdds, type ShownMaterials } from './shownMaterials';
 import { keysRead, readingProblem, storageReadsBetween, storageReadsSoFar, type StorageCount } from './storageReads';
@@ -236,6 +237,8 @@ interface Phase {
   apart?: string[];
   /** with `--partners`: the heroes' census of the phase's last frame (`heroCensus.ts`) */
   census?: string[];
+  /** with `--partners`: the last frame's triangles by what drew them (`trianglesSpent.ts`) */
+  spent?: string[];
 }
 
 /** the partners walking round the hero while a phase is timed (`--partners`), none solo */
@@ -375,6 +378,7 @@ async function timePhase(lab: Lab, name: string, count: number, input: (f: numbe
   if (party) phase.partners = party.spent();
   if (party) phase.apart = poseApartLine();
   if (party) phase.census = heroCensusLines(countHeroes(RUST.bridge?.stats.triangles ?? 0));
+  if (party) phase.spent = trianglesLines(trianglesSpent());
   return phase;
 }
 
@@ -483,6 +487,12 @@ function poseApartLine(): string[] {
   return [line];
 }
 
+/** With `--partners`: what the partners cost, posed apart, the heroes' census and the triangles by owner. */
+function partyLines(phase: Phase): string[] {
+  const census = [...phase.apart ?? [], ...phase.census ?? [], ...phase.spent ?? []];
+  return phase.partners ? [partnersLine(phase.partners), ...census] : census;
+}
+
 /** What the partners' copies took of the update, a frame's mean. */
 function partnersLine(spent: { each: number; all: number; own: number; posed: number }): string {
   const posed = `each posed in ${Math.round(spent.posed * 100)}% of the frames`;
@@ -506,7 +516,7 @@ function phaseLines(phase: Phase, device?: Device): string[] {
       + `its records written ${ms(of((frame) => frame.renderParts.walk).median)}, `
       + `the engine's own ${ms(of((frame) => frame.renderParts.engine).median)}`,
     ...(device ? [deviceLine(device, gpu.whole)] : []),
-    ...(phase.partners ? [partnersLine(phase.partners), ...phase.apart ?? [], ...phase.census ?? []] : []),
+    ...(phase.partners ? partyLines(phase) : []),
     `  draws ${Math.round(of((frame) => frame.draws).median)} (most ${most((frame) => frame.draws)}), programs `
       + `switched ${Math.round(of((frame) => frame.switches).median)} (most ${most((frame) => frame.switches)}), `
       + `materials switched ${Math.round(of((frame) => frame.materials).median)}, `

@@ -113,6 +113,12 @@ export function casterGeometry(mesh: Mesh): Geometry | null {
   return null;
 }
 
+/** `mesh`'s caster of fewer triangles where one is made (a harness's, naming what the shadow drew: nothing asked). */
+export const casterKnown = (mesh: Mesh): Geometry | undefined => {
+  const whole = registeredWhole(mesh);
+  return whole ? casterOf.get(whole) : undefined;
+};
+
 /** Whether `mesh`'s caster of fewer triangles is handed over (asked with nothing made): what its records are written
  *  under (`Draws.underOf`), so they're written again as it comes. */
 export function casterHanded(mesh: Mesh): boolean {
