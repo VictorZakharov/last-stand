@@ -153,15 +153,24 @@ function drawDisc(canvas: HTMLCanvasElement): void {
   if (!discPicture || discPicture.width !== size) {
     discPicture = g.createImageData(size, size);
     const d = discPicture.data;
+    const satCap = CUSTOM_RANGE.saturation;
+    const [lowL, highL] = CUSTOM_RANGE.light;
+    const l = Math.min(highL, Math.max(lowL, 0.45));
+    const lScale = Math.min(l, 1 - l);
     for (let y = 0; y < size; y++) {
+      const dy = (y + 0.5) / size * 2 - 1;
       for (let x = 0; x < size; x++) {
-        const dx = (x + 0.5) / size * 2 - 1, dy = (y + 0.5) / size * 2 - 1, r = Math.hypot(dx, dy);
+        const dx = (x + 0.5) / size * 2 - 1, r = Math.hypot(dx, dy);
         const i = (y * size + x) * 4;
         if (r > 1) { d[i + 3] = 0; continue; }
-        const hex = customColourId((Math.atan2(dy, dx) / (Math.PI * 2) + 1) % 1, r, 0.45);
-        d[i] = parseInt(hex.slice(1, 3), 16);
-        d[i + 1] = parseInt(hex.slice(3, 5), 16);
-        d[i + 2] = parseInt(hex.slice(5, 7), 16);
+        const h12 = ((Math.atan2(dy, dx) / (Math.PI * 2) + 1) % 1) * 12;
+        const a = Math.min(r, satCap) * lScale;
+        const k0 = h12 % 12;
+        const k8 = (8 + h12) % 12;
+        const k4 = (4 + h12) % 12;
+        d[i] = Math.round((l - a * Math.max(-1, Math.min(k0 - 3, 9 - k0, 1))) * 255);
+        d[i + 1] = Math.round((l - a * Math.max(-1, Math.min(k8 - 3, 9 - k8, 1))) * 255);
+        d[i + 2] = Math.round((l - a * Math.max(-1, Math.min(k4 - 3, 9 - k4, 1))) * 255);
         d[i + 3] = r > 0.985 ? Math.round((1 - r) / 0.015 * 255) : 255;
       }
     }

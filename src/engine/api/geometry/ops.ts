@@ -83,9 +83,6 @@ function remapped(attribute: Attribute, sources: readonly number[]): Attribute {
   return made;
 }
 
-/** The getters of an item's numbers in turn. */
-const READS = ['getX', 'getY', 'getZ', 'getW'] as const;
-
 /**
  * `geometry` with the vertices alike in every attribute (to within `tolerance`) made one, and indexed: each kept
  * where it's first met, the rest pointing at it. Follows three's `BufferGeometryUtils.mergeVertices` (three.js,
@@ -96,32 +93,70 @@ export function mergeVertices(geometry: Geometry, tolerance = 1e-4): Geometry {
   const multiplier = Math.pow(10, Math.log10(1 / step));
   const additive = step * 0.5 * multiplier;
   const index = geometry.getIndex();
+  const indexArr = index ? index.array : null;
   const position = geometry.attributes.position;
   const corners = index ? index.count : position.count;
-  const attributes = Object.values(geometry.attributes);
+  const entries = Object.entries(geometry.attributes);
+  const attrCount = entries.length;
+  const attrs = new Array<Attribute>(attrCount);
+  const arrays = new Array<TypedArray>(attrCount);
+  const sizes = new Int32Array(attrCount);
+  const normed = new Uint8Array(attrCount);
+  for (let a = 0; a < attrCount; a++) {
+    const attr = entries[a][1];
+    attrs[a] = attr;
+    arrays[a] = attr.array;
+    sizes[a] = attr.itemSize;
+    normed[a] = attr.normalized ? 1 : 0;
+  }
   const firstOf = new Map<string, number>();
   const sources: number[] = [];
-  const welded: number[] = [];
+  const welded = new Array<number>(corners);
   for (let i = 0; i < corners; i++) {
-    const vertex = index ? index.getX(i) : i;
+    const vertex = indexArr ? indexArr[i] : i;
     let key = '';
-    for (const attribute of attributes) {
-      for (let component = 0; component < attribute.itemSize; component++) {
-        key += `${Math.trunc(attribute[READS[component]](vertex) * multiplier + additive)},`;
+    for (let a = 0; a < attrCount; a++) {
+      const size = sizes[a];
+      if (normed[a]) {
+        const attr = attrs[a];
+        for (let c = 0; c < size; c++) {
+          key += Math.trunc(attr.getComponent(vertex, c) * multiplier + additive) + ',';
+        }
+      } else {
+        const arr = arrays[a];
+        const base = vertex * size;
+        for (let c = 0; c < size; c++) {
+          key += Math.trunc(arr[base + c] * multiplier + additive) + ',';
+        }
       }
     }
     const known = firstOf.get(key);
     if (known !== undefined) {
-      welded.push(known);
+      welded[i] = known;
       continue;
     }
-    firstOf.set(key, sources.length);
-    welded.push(sources.length);
+    const next = sources.length;
+    firstOf.set(key, next);
+    welded[i] = next;
     sources.push(vertex);
   }
-  const result = geometry.clone();
-  for (const [name, attribute] of Object.entries(geometry.attributes)) {
-    result.setAttribute(name, remapped(attribute, sources));
+  // Copy geometry metadata without cloning every source attribute array just to discard it immediately.
+  const kind = geometry.constructor as new () => Geometry;
+  const result = new kind();
+  result.name = geometry.name;
+  result.type = geometry.type;
+  result.parameters = { ...geometry.parameters };
+  for (const [name, list] of Object.entries(geometry.morphAttributes)) {
+    result.morphAttributes[name] = list.map((attribute) => attribute.clone());
+  }
+  result.groups = geometry.groups.map((group) => ({ ...group }));
+  result.boundingBox = geometry.boundingBox ? geometry.boundingBox.clone() : null;
+  result.boundingSphere = geometry.boundingSphere ? geometry.boundingSphere.clone() : null;
+  result.drawRange.start = geometry.drawRange.start;
+  result.drawRange.count = geometry.drawRange.count;
+  result.userData = geometry.userData;
+  for (let a = 0; a < attrCount; a++) {
+    result.setAttribute(entries[a][0], remapped(attrs[a], sources));
   }
   return result.setIndex(welded);
 }

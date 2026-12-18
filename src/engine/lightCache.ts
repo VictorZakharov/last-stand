@@ -85,6 +85,9 @@ export class LightCache {
     this.key = '';
   }
 
+  /** Meshes registered as light-cache casters, for paced ahead-of-time geometry upload at boot. */
+  castersList(): readonly Mesh[] { return this.casters; }
+
   /** How far lamp `lamp` reaches in the frame's own loop: `reach`, or `NEAR` once it's in the volume. */
   reachOf(lamp: number, reach: number): number {
     return this.baked.has(lamp) ? Math.min(reach, NEAR) : reach;

@@ -13,6 +13,7 @@ import {
   Box3, ClampToEdgeWrapping, DataTexture, Geometry, InstancedMesh, Mat4, Mesh, NearestFilter, Node, RedFormat,
   UnsignedByteType, Vec3,
 } from '../engine/api/index.ts';
+import { perfClock } from '../core/perfClock';
 import { shapesOf } from './simpleTrees';
 import type { MeadowMask } from './meadow';
 
@@ -28,6 +29,11 @@ export const BLADE_ROOM = 0.1;
 const GRASS_NEAR = { cell: 0.5, margin: 1 };
 /** a cell with nothing solid over it within `SOLID_RANGE` */
 const OPEN = 255;
+
+/** scratch array reused by `SolidCells.edge` so walking tens of thousands of triangles allocates nothing */
+const EDGE_SHARES: number[] = [];
+/** scratch triangle corners reused by `meetMesh` */
+const CORNER_A = new Vec3(), CORNER_B = new Vec3(), CORNER_C = new Vec3();
 
 /** The cells, as they're filled: each the lowest solid's height over it, a byte of `SOLID_RANGE`. */
 class SolidCells {
@@ -50,22 +56,37 @@ class SolidCells {
    *  slanted trunk's edge crossing a cell's corner for less than the step left a blade through its bark). */
   edge(a: Vec3, b: Vec3): void {
     if (Math.min(a.y, b.y) >= SOLID_RANGE || Math.max(a.y, b.y) < 0) return;
-    const shares = [0, 1];
-    const crossings = (from: number, to: number): void => {
-      if (from === to) return;
-      const low = Math.ceil((Math.min(from, to) + this.half) / SOLID_CELL);
-      const high = Math.floor((Math.max(from, to) + this.half) / SOLID_CELL);
-      for (let k = low; k <= high; k++) shares.push((k * SOLID_CELL - this.half - from) / (to - from));
-    };
-    crossings(a.x, b.x);
-    crossings(a.z, b.z);
-    shares.sort((p, q) => p - q);
+    const shares = EDGE_SHARES;
+    shares.length = 2;
+    shares[0] = 0;
+    shares[1] = 1;
+    const half = this.half;
+    const dx = b.x - a.x;
+    if (dx !== 0) {
+      const low = Math.ceil((Math.min(a.x, b.x) + half) / SOLID_CELL);
+      const high = Math.floor((Math.max(a.x, b.x) + half) / SOLID_CELL);
+      for (let k = low; k <= high; k++) shares.push((k * SOLID_CELL - half - a.x) / dx);
+    }
+    const dz = b.z - a.z;
+    if (dz !== 0) {
+      const low = Math.ceil((Math.min(a.z, b.z) + half) / SOLID_CELL);
+      const high = Math.floor((Math.max(a.z, b.z) + half) / SOLID_CELL);
+      for (let k = low; k <= high; k++) shares.push((k * SOLID_CELL - half - a.z) / dz);
+    }
+    // Insertion sort: edges typically cross 0–6 grid lines, avoiding Array.prototype.sort comparator overhead.
+    for (let i = 1; i < shares.length; i++) {
+      const v = shares[i];
+      let j = i - 1;
+      while (j >= 0 && shares[j] > v) { shares[j + 1] = shares[j]; j--; }
+      shares[j + 1] = v;
+    }
+    const dy = b.y - a.y;
     for (let k = 1; k < shares.length; k++) {
       const t0 = shares[k - 1];
       const t1 = shares[k];
-      const mid = (t0 + t1) / 2;
-      const lowest = a.y + (b.y - a.y) * (b.y > a.y ? t0 : t1);
-      this.meet(a.x + (b.x - a.x) * mid, a.z + (b.z - a.z) * mid, lowest);
+      const mid = (t0 + t1) * 0.5;
+      const lowest = a.y + dy * (dy > 0 ? t0 : t1);
+      this.meet(a.x + dx * mid, a.z + dz * mid, lowest);
     }
   }
 
@@ -88,11 +109,14 @@ class SolidCells {
     const area = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
     // (seen edge on from above: its edges are all it covers)
     if (Math.abs(area) < 1e-9) return;
-    const firstCorner = (v: number): number => Math.ceil((v + this.half) / SOLID_CELL);
-    const lastCorner = (v: number): number => Math.floor((v + this.half) / SOLID_CELL);
-    for (let row = firstCorner(Math.min(a.z, b.z, c.z)); row <= lastCorner(Math.max(a.z, b.z, c.z)); row++) {
-      const z = row * SOLID_CELL - this.half;
-      for (let col = firstCorner(Math.min(a.x, b.x, c.x)); col <= lastCorner(Math.max(a.x, b.x, c.x)); col++) {
+    const half = this.half;
+    const row0 = Math.ceil((Math.min(a.z, b.z, c.z) + half) / SOLID_CELL);
+    const row1 = Math.floor((Math.max(a.z, b.z, c.z) + half) / SOLID_CELL);
+    const col0 = Math.ceil((Math.min(a.x, b.x, c.x) + half) / SOLID_CELL);
+    const col1 = Math.floor((Math.max(a.x, b.x, c.x) + half) / SOLID_CELL);
+    for (let row = row0; row <= row1; row++) {
+      const z = row * SOLID_CELL - half;
+      for (let col = col0; col <= col1; col++) {
         const x = col * SOLID_CELL - this.half;
         const u = ((b.x - x) * (c.z - z) - (c.x - x) * (b.z - z)) / area;
         const v = ((c.x - x) * (a.z - z) - (a.x - x) * (c.z - z)) / area;
@@ -123,21 +147,16 @@ function meetMesh(cells: SolidCells, geometry: Geometry, matrix: Mat4): void {
   const position = geometry.attributes.position;
   const index = geometry.index;
   const count = index ? index.count : position.count;
-  const corners = [new Vec3(), new Vec3(), new Vec3()];
   for (let i = 0; i + 2 < count; i += 3) {
-    for (let k = 0; k < 3; k++) {
-      corners[k].fromBufferAttribute(position, index ? index.getX(i + k) : i + k).applyMatrix4(matrix);
-    }
-    cells.triangle(corners[0], corners[1], corners[2]);
+    CORNER_A.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(matrix);
+    CORNER_B.fromBufferAttribute(position, index ? index.getX(i + 1) : i + 1).applyMatrix4(matrix);
+    CORNER_C.fromBufferAttribute(position, index ? index.getX(i + 2) : i + 2).applyMatrix4(matrix);
+    cells.triangle(CORNER_A, CORNER_B, CORNER_C);
   }
 }
 
-/**
- * The lowest solid over each cell of `mask`'s square (-half..half m on x and z) as a texture a byte a cell
- * (`SOLID_RANGE` at 1, rows running with z), from every mesh under `root` but those under `ground` (what the grass
- * grows on), its instances each where they stand, where any grass grows near.
- */
-export function solidsOver(root: Node, ground: ReadonlySet<Node>, mask: MeadowMask): DataTexture {
+/** `solidsOver` in time-sliced steps (~12 ms per slice) so village boot never blocks the loading screen. */
+export function* solidsOverSteps(root: Node, ground: ReadonlySet<Node>, mask: MeadowMask): Generator<void, DataTexture, undefined> {
   const grown = mask.grassCells(GRASS_NEAR.cell, GRASS_NEAR.margin);
   const at = (v: number): number => Math.max(0, Math.min(grown.n - 1, Math.floor((v + mask.half) / grown.cell)));
   const grows = (x0: number, z0: number, x1: number, z1: number): boolean => {
@@ -151,8 +170,11 @@ export function solidsOver(root: Node, ground: ReadonlySet<Node>, mask: MeadowMa
   const placed = new Mat4();
   const instance = new Mat4();
   root.updateMatrixWorld(true);
-  const visit = (object: Node): void => {
-    if (ground.has(object) || !object.visible) return;
+  const stack: Node[] = [root];
+  let sliceBegan = perfClock.now();
+  while (stack.length) {
+    const object = stack.pop()!;
+    if (ground.has(object) || !object.visible) continue;
     const mesh = object as Mesh;
     if (mesh.isMesh && mesh.geometry.attributes.position && solid(mesh)) {
       // (a tree's trunk in both its shapes, grown and simple: a level switches them live)
@@ -164,17 +186,36 @@ export function solidsOver(root: Node, ground: ReadonlySet<Node>, mask: MeadowMa
           placed.copy(mesh.matrixWorld);
           if (instanced.isInstancedMesh) placed.multiply(instanced.getMatrixAt(i, instance) as unknown as Mat4);
           box.copy(geometry.boundingBox!).applyMatrix4(placed);
-          if (box.min.y < SOLID_RANGE && box.max.y >= 0) meetMesh(cells, geometry, placed);
+          if (box.min.y < SOLID_RANGE && box.max.y >= 0 && grows(box.min.x, box.min.z, box.max.x, box.max.z)) {
+            meetMesh(cells, geometry, placed);
+            if (perfClock.now() - sliceBegan >= 12) {
+              yield;
+              sliceBegan = perfClock.now();
+            }
+          }
         }
       }
     }
-    for (const child of object.children) visit(child);
-  };
-  visit(root);
+    const kids = object.children;
+    for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]);
+  }
   const texture = new DataTexture(cells.bytes, cells.side, cells.side, RedFormat, UnsignedByteType);
   texture.magFilter = texture.minFilter = NearestFilter;
   texture.wrapS = texture.wrapT = ClampToEdgeWrapping;
   texture.generateMipmaps = false;
   texture.needsUpdate = true;
   return texture;
+}
+
+/**
+ * The lowest solid over each cell of `mask`'s square (-half..half m on x and z) as a texture a byte a cell
+ * (`SOLID_RANGE` at 1, rows running with z), from every mesh under `root` but those under `ground` (what the grass
+ * grows on), its instances each where they stand, where any grass grows near.
+ */
+export function solidsOver(root: Node, ground: ReadonlySet<Node>, mask: MeadowMask): DataTexture {
+  const gen = solidsOverSteps(root, ground, mask);
+  for (;;) {
+    const step = gen.next();
+    if (step.done) return step.value;
+  }
 }

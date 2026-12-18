@@ -4,7 +4,7 @@
 import { sfx } from '../core/audio';
 import { resetAutoQualityCookies } from '../core/quality';
 import {
-  hasWebGl2, hasWebGpu, keptRendererChoice, queryRendererChoice, setRendererChoice, type RendererBackend,
+  hasWebGpu, keptRendererChoice, queryRendererChoice, setRendererChoice, type RendererBackend,
 } from '../core/rendererChoice';
 import { RUST } from '../engine';
 
@@ -35,7 +35,8 @@ function reloadForRenderer(): void {
 export function initRendererTab(): void {
   const row = document.getElementById('row-renderer');
   if (!row) return;
-  const both = hasWebGpu() && !RUST.webgpuUnavailable && hasWebGl2();
+  // Avoid spinning up a throwaway WebGL2 context (~170 ms) during WebGPU boot just to populate a hidden tab.
+  const both = hasWebGpu() && !RUST.webgpuUnavailable && typeof WebGL2RenderingContext !== 'undefined';
   row.classList.toggle('hidden', !both);
   if (!both) return;
   selected = keptRendererChoice();

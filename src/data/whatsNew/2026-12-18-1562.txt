@@ -1,0 +1,1 @@
+Loading freezes during startup and lobby reveal are much shorter

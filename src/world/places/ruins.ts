@@ -21,7 +21,7 @@ import { boxWithUV } from '../props';
 import { wornBox } from '../trials/worn';
 import { trialColumn } from '../trials/columns';
 import { outcropStone } from '../trials/crack';
-import { buildStair, driftMist, lantern, STAIR_BACK, STAIR_FOOT } from '../trials/stair';
+import { buildStairSteps, driftMist, lantern, STAIR_BACK, STAIR_FOOT } from '../trials/stair';
 import { lookWake, RUINS_WAKE, settleFallen, wakeAll } from '../trials/stairWake';
 import { moveAside, settleAside } from '../trials/stairRubble';
 import { liftScene } from '../../core/renderer';
@@ -71,8 +71,8 @@ const RUINS_CELL = 6;
  *  lantern's iron, hung off its post or wall, is marked `hangs`. */
 export const RUINS_LAID: { pieces: { mesh: Mesh; geometry: Geometry; hangs: boolean }[] } = { pieces: [] };
 
-/** The ruins and the stair. */
-export function build(kit: PlaceKit): void {
+/** The ruins and the stair, built in slices so the loading screen stays responsive. */
+export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   const { scene, M, obstacles } = kit, rng = mulberry(4403);
   const ruins = new Node();
   ruins.name = 'ruins';
@@ -100,7 +100,7 @@ export function build(kit: PlaceKit): void {
     return [CRACK.x + c * across + s * up, CRACK.z - s * across + c * up];
   };
   // --- the sunken stair, its walls, pillars, lanterns and glyphs ---
-  const stair = buildStair({ ashlar: M.freeAshlar, coping: M.freeCoping, field: M.fireStones, lantern: M.lantern,
+  const stair = yield* buildStairSteps({ ashlar: M.freeAshlar, coping: M.freeCoping, field: M.fireStones, lantern: M.lantern,
     iron: M.lanternIron });
   stair.node.position.set(CRACK.x, 0, CRACK.z);
   stair.node.rotation.y = CRACK.facing;
@@ -210,6 +210,7 @@ export function build(kit: PlaceKit): void {
     depths.hold = DEPTHS.outlasts;
   });
   // --- the court of old paving before it: slabs a little off each other, some gone, some cracked across ---
+  yield;
   for (let up = 0.35; up < COURT.up; up += COURT.slab) {
     const row = Math.round(up / COURT.slab);
     for (let across = -COURT.half + (row % 2 ? COURT.slab / 2 : 0); across < COURT.half; across += COURT.slab) {
@@ -256,9 +257,12 @@ export function build(kit: PlaceKit): void {
     }
   };
   // (the old shrine's corner west of the stair: its back wall and its side, the corner tallest, a window's jambs)
+  yield;
   stub(-8.6, -42.8, 0, 7, 6);
+  yield;
   stub(-11.6, -40.9, Math.PI / 2, 4, 5);
   stub(-6.0, -42.8, 0, 1, 7);
+  yield;
   // --- a fallen column by the shrine: its base and stump, its drums lying in a line where it fell ---
   {
     const [bx, bz] = [-9.6, -38.8];
@@ -295,6 +299,7 @@ export function build(kit: PlaceKit): void {
     obstacles.push({ x: x + 1.6, z: z + 1.05, r: 0.55, h: 0.6 });
   }
   // --- the colonnade east of the stair ---
+  yield;
   {
     const { xs, z, round, tall } = COLONNADE;
     xs.forEach((x, i) => {
@@ -324,8 +329,11 @@ export function build(kit: PlaceKit): void {
     obstacles.push({ x: xs[3] - 0.3, z: z + 1.4, r: 0.75, h: 0.44 });
   }
   // (a wall's stub behind the colonnade, the building it fronted)
+  yield;
   stub(6.3, -43.4, 0.05, 5, 4);
+  yield;
   // --- the hill's boulders heaped behind the stair against the palisade ---
+  let boulderCount = 0;
   for (const [x, z, round, seed] of HILL) {
     const stone = new Mesh(outcropStone(seed, round, seed), M.fireStones);
     stone.position.set(x, round * 0.35, z);
@@ -333,7 +341,9 @@ export function build(kit: PlaceKit): void {
     stone.castShadow = stone.receiveShadow = true;
     ruins.add(stone);
     obstacles.push({ x, z, r: round * 0.9, h: round * 1.3 });
+    if (++boulderCount % 3 === 0) yield;
   }
+  yield;
   // --- lanterns: on posts along the ways in, on the shrine's corner and on the colonnade's column (lit by night) ---
   const stone = { ashlar: M.freeAshlar, coping: M.freeCoping, field: M.fireStones, lantern: M.lantern, iron: M.lanternIron };
   for (const [x, z, turn] of POSTS) {
@@ -358,6 +368,7 @@ export function build(kit: PlaceKit): void {
       rng() * TAU);
     obstacles.push({ x, z, r: 0.45, h: COURSE });
   }
+  yield;
   for (let k = 0; k < 26; k++) {
     // (rubble over the ruins' ground, kept off the court and the ways round)
     const [x0, z0, x1, z1] = RUINS_BARE[1];
@@ -367,9 +378,12 @@ export function build(kit: PlaceKit): void {
     stone.position.set(x, r * 0.3, z);
     stone.rotation.y = rng() * TAU;
     ruins.add(stone);
+    if (k % 6 === 5) yield;
   }
+  yield;
   // (the gate's lost stones set down on the court and the ground as drawn, now both are built)
   settleFallen(stair.wake, scene);
+  yield;
   // (the rubble laid on the landing as it lies, and where it comes to rest out of the stair, on what's there: round 26)
   settleAside(stair.rubbleAside, scene, new Set(stair.wake.lost.map((stone) => stone.mesh as Node)));
   RUINS_WAKE.fallen = stair.wake.lost.map((stone) => {
@@ -377,6 +391,11 @@ export function build(kit: PlaceKit): void {
     return stone.fallen.at.clone().set(x, stone.fallen.at.y, z);
   });
   if (import.meta.env.DEV) layDown(ruins, new Set([...lamps, ...stair.glass].map((glass) => glass.parent as Node)));
+}
+
+/** The ruins and the stair. */
+export function build(kit: PlaceKit): void {
+  for (const _ of buildSteps(kit)) { /* run synchronously */ }
 }
 
 /** Every solid piece under `ruins` recorded as it stands (`RUINS_LAID`), those under `hung` marked hanging. */

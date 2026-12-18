@@ -101,33 +101,38 @@ export class Attribute<A extends TypedArray = TypedArray> {
 
   /** The `component`th number of item `index`, read as normalized if it is. */
   getComponent(index: number, component: number): number {
-    return this.read(this.array[index * this.itemSize + component]);
+    const raw = this.array[index * this.itemSize + component];
+    return this.normalized ? this.read(raw) : raw;
   }
 
   /** Writes the `component`th number of item `index`. */
   setComponent(index: number, component: number, value: number): this {
-    this.array[index * this.itemSize + component] = this.stored(value);
+    this.array[index * this.itemSize + component] = this.normalized ? this.stored(value) : value;
     return this;
   }
 
   /** Item `index`'s first number. */
   getX(index: number): number {
-    return this.getComponent(index, 0);
+    const raw = this.array[index * this.itemSize];
+    return this.normalized ? this.read(raw) : raw;
   }
 
   /** Item `index`'s second number. */
   getY(index: number): number {
-    return this.getComponent(index, 1);
+    const raw = this.array[index * this.itemSize + 1];
+    return this.normalized ? this.read(raw) : raw;
   }
 
   /** Item `index`'s third number. */
   getZ(index: number): number {
-    return this.getComponent(index, 2);
+    const raw = this.array[index * this.itemSize + 2];
+    return this.normalized ? this.read(raw) : raw;
   }
 
   /** Item `index`'s fourth number. */
   getW(index: number): number {
-    return this.getComponent(index, 3);
+    const raw = this.array[index * this.itemSize + 3];
+    return this.normalized ? this.read(raw) : raw;
   }
 
   /** Writes item `index`'s first number. */

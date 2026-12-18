@@ -196,17 +196,34 @@ export async function prepareBlow(logo: HTMLElement, target: HTMLElement | null,
     target!.style.opacity = on ? '0.001' : '';
   };
   if (gather) hide(true);
-  const cancel = (): void => { if (gather) hide(false); field.dispose(); };
   // the letters and the lobby logo where they are now, and the logo's picture taken again where it has moved or
-  // changed size or the screen its pixel ratio (till it comes, the picture before is read where the logo is now)
+  // changed size or the screen its pixel ratio (till it comes, the picture before is read where the logo is now).
+  // Re-measure only when the viewport, pixel ratio, resize observer or scroll says layout may have moved: calling
+  // getBoundingClientRect() unconditionally on every frame of the exit forced ~150 ms of layout reflows.
   let homeAt = home && { left: dst!.left, top: dst!.top, width: dst!.width, px: dpr };
   let latest = home;
+  let dirty = true, lastW = -1, lastH = -1, lastDpr = -1;
+  const markDirty = (): void => { dirty = true; };
+  const watch = new ResizeObserver(markDirty);
+  watch.observe(metal);
+  if (into) watch.observe(into);
+  addEventListener('resize', markDirty);
+  addEventListener('scroll', markDirty, true);
+  const stopWatch = (): void => {
+    watch.disconnect();
+    removeEventListener('resize', markDirty);
+    removeEventListener('scroll', markDirty, true);
+  };
+  const cancel = (): void => { stopWatch(); if (gather) hide(false); field.dispose(); };
   const place = (): void => {
+    const w = innerWidth, ht = innerHeight, scale = canvasScale(most);
+    if (!dirty && w === lastW && ht === lastH && scale === lastDpr) return;
+    dirty = false;
+    lastW = w; lastH = ht; lastDpr = scale;
     const box = metal.getBoundingClientRect(), now = gather ? into!.getBoundingClientRect() : null;
     // (a window moved to another monitor can be 0 px for a moment: the last real place is kept)
-    if (innerWidth < 1 || innerHeight < 1 || box.width < 1 || (now && now.width < 1)) return;
+    if (w < 1 || ht < 1 || box.width < 1 || (now && now.width < 1)) { dirty = true; return; }
     field.fit({ box, dst: now });
-    const scale = canvasScale(most);
     if (!homeAt || !now || sameSpot(homeAt, now, scale)) return;
     const asked = homeAt = { left: now.left, top: now.top, width: now.width, px: scale };
     void homeOf(into!, now, scale).then((taken) => {
@@ -220,6 +237,7 @@ export async function prepareBlow(logo: HTMLElement, target: HTMLElement | null,
     start(reveal, done) {
       let revealed = false, handed = false, swapped = false, glowing = false;
       const tGlow = gather ? target!.querySelector<SVGSVGElement>('svg.logo-glow') : null;
+      dirty = true;
       field.follow(place);
       field.canvas.style.visibility = 'visible';
       if (own) field.canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 550, fill: 'forwards' });
@@ -244,6 +262,7 @@ export async function prepareBlow(logo: HTMLElement, target: HTMLElement | null,
           tGlow?.animate([{ opacity: 0 }, { opacity: getComputedStyle(tGlow).opacity }], { duration: GLOW_IN * 1000, easing: 'ease-in', fill: 'backwards' });
         }
       }, () => {
+        stopWatch();
         // every point landed: the logo shows as their picture, on the same pixels, in the frame the field goes
         // (as itself where the picture isn't of it where it is now: a window changed, its picture still to come)
         if (gather && !handed) {
@@ -254,6 +273,7 @@ export async function prepareBlow(logo: HTMLElement, target: HTMLElement | null,
         field.dispose();
         done();
       }, () => {
+        stopWatch();
         // too slow for this device: the lobby (and its logo) take over now (and after SLOW_LAUNCHES launches like
         // this, later ones use the plain fade)
         if (!revealed) { revealed = true; reveal(); }

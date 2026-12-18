@@ -33,7 +33,10 @@ import { BODY, SKIPPED, aroundKey, isText, now, ownKey, whole, type Gathered, ty
   type SheetText } from './sheetRules';
 import { animatedNow, entering, gather, step } from './sheetParts';
 import { HOLD_MOST, LAID_AFTER, canHold, emptyHold, heldLook, release, standStill, type Hold } from './sheetHold';
-import { labelsWaiting, layoutReads } from './kitCounts';
+import {
+  frameElapsedMs, labelsWaiting, layoutReads, markSheetDeferred, markSheetTickRan, sheetTicksRanNow,
+} from './kitCounts';
+import { PIPELINES } from '../../engine/pipelinesAside';
 import { now as clock, reducedMotion } from './motion';
 import { holdLayout, uiShut, type PanelStyle } from '../../engine/ui';
 import { perfClock } from '../../core/perfClock';
@@ -367,11 +370,22 @@ export class SheetTree implements Forwarded {
    *  sent the engine anything (a layout read back, an easing), until one sends nothing; else its controls alone. */
   private tick(): void {
     takeMutations();
-    if (!this.dirty && !environmentChanged()) {
+    const envChanged = environmentChanged();
+    if (!this.dirty && !envChanged) {
       for (const node of this.controlled) node.control!.follow();
       return;
     }
-    const whole = this.whole || environmentChanged();
+    const whole = this.whole || envChanged;
+    // While the loading screen covers the page (or for hidden/background-preparing sheets), pace dirty sheets across
+    // frames once at least one sheet has run and the frame has spent 12 ms following sheets (0 under a frozen lab clock).
+    if (!this.hold && sheetTicksRanNow() > 0 && frameElapsedMs() >= 12
+      && (PIPELINES.booting || this.preparation === 'building' || this.root.element.classList.contains('hidden'))) {
+      this.dirty = true;
+      if (whole) this.whole = true;
+      markSheetDeferred();
+      return;
+    }
+    markSheetTickRan();
     this.dirty = this.whole = false;
     this.firstFollows = 0;
     this.unfinished = false;

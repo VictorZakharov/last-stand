@@ -97,12 +97,13 @@ export class Ahead {
     const until = perfClock.now() + budget;
     let visited = 0;
     while (stack.length) {
-      // (the clock read once every few objects: most are met already, and cost less than reading it)
-      if (++visited % 16 === 0 && perfClock.now() >= until) return false;
       const object = stack.pop()!;
-      if ((object as Mesh).isMesh) this.prepareMesh(object as Mesh);
+      const isMesh = !!(object as Mesh).isMesh;
+      if (isMesh) this.prepareMesh(object as Mesh);
       const children = object.children;
       for (let i = 0; i < children.length; i++) stack.push(children[i]);
+      // Check the clock after every mesh (a single unuploaded mesh can take several ms) and every 16 non-mesh nodes.
+      if ((isMesh || ++visited % 16 === 0) && perfClock.now() >= until) return false;
     }
     return true;
   }
@@ -136,31 +137,27 @@ export class Ahead {
         queue.length = 0;
       } else this.prepareMesh(mesh);
       const live = !Number.isFinite(PIPELINES.waitLeft) && !(AHEAD.readying?.() ?? false);
-      if (webgl || live) {
-        // (under the boot loading screen or a biome/room readying bar, WebGPU uses `handOverPaced` and WebGL2 uses
-        // 25 ms macrotask slices; once the lobby is live, pace both backends to 1 ms per rAF so background warm-ups
-        // never push 144 Hz frames past 6.9 ms)
-        const took = perfClock.now() - lastYield;
-        if (took >= (live ? 1 : 25)) {
-          if (live) {
-            const frames = took > 2 ? 2 : 1;
-            for (let f = 0; f < frames; f++) {
-              await new Promise<void>((resolve) => {
-                let gone = false;
-                const go = (): void => { if (!gone) { gone = true; resolve(); } };
-                requestAnimationFrame(() => setTimeout(go, 0));
-                setTimeout(go, 100);
-              });
-            }
-          } else {
-            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      const took = perfClock.now() - lastYield;
+      if (took >= (live ? 1 : 25)) {
+        // (under the boot loading screen or a biome/room readying bar, yield a macrotask every 25 ms on both WebGPU
+        // and WebGL2 so hundreds of mesh/material handovers never hold a single 500-800 ms frame; once the lobby is
+        // live, pace both backends to 1 ms per rAF so background warm-ups never push 144 Hz frames past 6.9 ms)
+        if (live) {
+          const frames = took > 2 ? 2 : 1;
+          for (let f = 0; f < frames; f++) {
+            await new Promise<void>((resolve) => {
+              let gone = false;
+              const go = (): void => { if (!gone) { gone = true; resolve(); } };
+              requestAnimationFrame(() => setTimeout(go, 0));
+              setTimeout(go, 100);
+            });
           }
-          lastYield = perfClock.now();
+        } else {
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
         }
-        if (!webgl) await handOverPaced();
-      } else {
-        await handOverPaced();
+        lastYield = perfClock.now();
       }
+      if (!webgl) await handOverPaced();
     }
   }
 

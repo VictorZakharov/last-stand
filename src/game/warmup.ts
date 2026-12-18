@@ -293,28 +293,32 @@ export type WarmStep = (label: string, progress: number) => Promise<void>;
  *  `hall` (a first visit, which opens on the hero selection screen), the hall of heroes' room too, drawn in the
  *  village's place; its other heroes are warmed with the fight (`warmTheRest`). Each of its
  *  long stretches is told to `step` first (the loading screen's: a name and how far along the bar). */
-export async function warmLobby(hall = false, step: WarmStep = async () => undefined): Promise<void> {
-  // (the hero's class with all it can wear: equipping anything in the lobby compiles nothing)
+export async function warmLobby(hall = false, step: WarmStep = async () => undefined,
+  afterAhead?: () => Promise<void>): Promise<void> {
+  // (the hero's class with all it can wear: equipping anything in the lobby compiles nothing; built in slices so the
+  // loading screen doesn't freeze ~200 ms)
   await painted();
-  const hero = heroAllWorn(G.player.cls.model);
+  const hero = await builtInSlices(heroAllWornSteps(G.player.cls.model), painted);
   const extra = [...lobbyExtras, hero.root];
   lobbyExtras = [];
   const leaveOut = otherBiomes().map((id) => G.arena.groupOf(id));
   const start = performance.now();
   // (the dummies' crowd, shown from the first frame: hidden till then, its programs were made at the lobby's draws)
   for (const dummy of G.enemies) for (const slot of crowdSlots(dummy.model)) slot.visible = true;
-  // (the hero, the dummies and what else the scene has gained since the village was handed over)
+  // (the hero, the dummies and what else the scene has gained since the village was handed over: paced before the
+  // first live view draw so `sceneReady` never uploads the whole village synchronously in a 550-800 ms frame)
   if (AHEAD.boot) {
     await AHEAD.boot([hero.root]);
     if (sceneAheadOn) await handSceneOver(AHEAD.boot);
   } else await sceneAhead();
+  const screenReady = afterAhead?.();
   const warming = warmUp(G.renderer, G.scene, G.camera, sceneTarget(), {
     // (the hero's masks too: the hero selection screen outlines the hero under the mouse)
     objects: extra, leaveOut, before: mapsArrived, also: () => compileOutline([...outlined(), hero.root]),
   });
   // (its compile is made as it's called, the scene walked before the foes are built, then the hall's heroes)
   const ahead = (fightAhead ?? buildAhead(theFight())).then(() => (hall ? buildHeroesAhead() : undefined));
-  const took = await warming;
+  const [took] = await Promise.all([warming, screenReady]);
   performance.measure('warm the lobby', { start, duration: performance.now() - start, detail: took });
   hero.dispose();
   // (a first visit opens on the hall of heroes: its room warmed with the lobby, its other heroes after the reveal, a
