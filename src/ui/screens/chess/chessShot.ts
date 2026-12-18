@@ -128,18 +128,19 @@ export function chessShot(view: Exclude<ChessView, 'free'>, side: Colour | null,
   return { pos, look: aim, fov };
 }
 
-/** Frame the local player from the open edge. Keep the wide Room preset separate. */
+/** Look across both seats. The local chair projects left whichever colour is playing. */
 export function gestureShot(side: Colour | null, aspect: number, covered: Covered): Shot {
-  const s = sideOf(side ?? 'w'), b = sideOf('b'), home = chessTable()?.venue === 'home';
-  const pos = boardWorld().clone(), look = pos.clone();
-  pos.x += 0.12 * s.x - 0.88 * b.z;
-  pos.z += 0.12 * s.z + (home ? 1 : -1) * 0.88 * Math.abs(b.x);
-  pos.y += 0.63;
-  look.x += s.x * 0.53;
-  look.z += s.z * 0.53;
-  look.y += 0.43;
-  const free = Math.min(1 - covered.foot, aspect * (1 - covered.side));
-  return { pos, look, fov: 360 / Math.PI * Math.atan(0.66 / (pos.distanceTo(look) * free)) };
+  const s = sideOf(side ?? 'w');
+  const pos = boardWorld(), look = pos.clone();
+  pos.x += 0.16 * s.x + 0.84 * s.z;
+  pos.z += 0.16 * s.z - 0.84 * s.x;
+  pos.y += 0.72;
+  look.x += s.x * 0.08;
+  look.z += s.z * 0.08;
+  look.y += 0.34;
+  // Fit the two chairs horizontally and raised hands vertically in the uncovered viewport.
+  const half = Math.max(1.12 / (aspect * (1 - covered.side)), 0.7 / (1 - covered.foot));
+  return { pos, look, fov: 360 / Math.PI * Math.atan(half / pos.distanceTo(look)) };
 }
 
 /** Centre the board in the viewport. Slide the lens only as far as needed to clear the panel.

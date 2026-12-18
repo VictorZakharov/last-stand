@@ -3,7 +3,7 @@ import { G } from '../../../../src/state';
 import { Quat, Vec3 } from '../../../../src/engine/api/index.ts';
 import { emotePlaying } from '../../../../src/game/emotes';
 import { chessMatch } from '../../../../src/net/chessMatch';
-import { piecesMoving } from '../../../../src/world/chessTable';
+import { boardWorld, piecesMoving } from '../../../../src/world/chessTable';
 import { cameraGliding } from '../../../../src/ui/screens/chess/chessShot';
 import { boxOf, type Pictured } from '../lab';
 import { caught, type Steps } from '../uiKit';
@@ -131,6 +131,17 @@ const STATE: Steps = {
           : id === 'shake' ? max - min > 0.85
           : id === 'clap' ? l.distanceTo(r) < 0.14 : r.y > neck.y && (id === 'wave' || l.y > neck.y);
         if (!seen && i > 17 && pose && emotePlaying() === id && el(preview ? '[data-view="room"]' : '[data-view="seat"]').classList.contains('on')) {
+          if (preview) {
+            const board = boardWorld(), far = board.clone().multiplyScalar(2).sub(neck).setY(neck.y);
+            const box = boxOf(el('.ch-box'));
+            const width = innerWidth > innerHeight ? box.left : innerWidth;
+            const height = innerWidth > innerHeight ? innerHeight : box.top;
+            for (const [p, lo, hi] of [[neck, .04, .36], [board, .35, .65], [far, .64, .96]] as const) {
+              const q = p.clone().project(G.camera);
+              const x = (1 + q.x) * innerWidth / (2 * width), y = (1 - q.y) * innerHeight / (2 * height);
+              if (x < lo || x > hi || y < 0 || y > 1) throw Error(id + ' framing at ' + x + ', ' + y + ' expected ' + lo + '–' + hi);
+            }
+          }
           seen = true;
           pictures.push(await lab.screenNow('chess-' + id));
         }
