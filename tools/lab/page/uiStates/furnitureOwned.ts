@@ -4,7 +4,7 @@ import { shopDay, shopNow, stockOf, stockShop } from '../../../../src/game/decor
 import { G } from '../../../../src/state';
 import { el, everyFrame, furnitureState, pictures, waitCards } from '../furniture/uiFurnitureKit';
 
-export default furnitureState({
+const STATE = furnitureState({
   order: 218,
   screen: '1152x720@1',
   async run(lab) {
@@ -47,3 +47,4 @@ export default furnitureState({
     plant: lab => everyFrame(lab, () => document.querySelector('.db-card.db-owned:not([data-design])')?.remove()),
   },
 });
+export default STATE;

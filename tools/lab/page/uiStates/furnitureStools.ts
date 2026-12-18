@@ -7,7 +7,7 @@ import { G } from '../../../../src/state';
 import { standAt } from '../decorStand';
 import { everyFrame, furnitureState, inHome, pictures } from '../furniture/uiFurnitureKit';
 
-export default furnitureState({
+const STATE = furnitureState({
   order: 219,
   screen: '960x600@1',
   run: (lab, found) => inHome(lab, async () => {
@@ -60,3 +60,4 @@ export default furnitureState({
     },
   },
 });
+export default STATE;
