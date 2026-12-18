@@ -42,6 +42,11 @@ for three people and one Expert Wisp in Free-for-all, or `--party 4` for all-hum
 the difficulty slider after friends join. Every client checks the Wisp labels and the position after
 each move. The game plays the Wisp turns. Leaving the round returns everyone to the seated picker.
 
+Add `--pictures` to record the host’s opening round. The lab draws the lobby, holds for invitations
+and difficulty selection, switches to Room while players sit down, then shows the moves from Top.
+Use the reported frame count and rate for `out/coop/chess-<party>/%04d.jpg` starting at frame 0.
+A shorter take can leave frames from an earlier recording past the last reported frame.
+
 A pair also plays duels in Odo's shop and the Homestead. The host asks the guest through the table's opponent list.
 The guest accepts the popup and both ready up. Check that they sit on opposite sides, that e4 lands on both
 boards and that both see the resignation. With `--canary` the guest stays in the library and must get no invitation.

@@ -13,7 +13,7 @@ import { useOf } from '../../../src/game/villageUses';
 import type { Lab } from './lab';
 
 type Action = 'invite' | 'accept' | 'ready' | 'move' | 'resign' | 'leave' | 'read' | 'guests' | 'visit'
-  | 'teams' | 'free' | 'inviteAll' | 'hard' | 'expert' | 'pawn';
+  | 'teams' | 'free' | 'inviteAll' | 'hard' | 'expert' | 'pawn' | 'room' | 'top';
 export function coopChess(_lab: Lab, { action }: { action: Action }) {
   const press = (selector: string) => document.querySelector<HTMLButtonElement>('#chess ' + selector)?.click();
   if (action === 'guests') {
@@ -44,6 +44,7 @@ export function coopChess(_lab: Lab, { action }: { action: Action }) {
     slider.value = action === 'hard' ? '2' : '3';
     slider.dispatchEvent(new Event('input', { bubbles: true }));
   }
+  if (action === 'room' || action === 'top') press('[data-view="' + action + '"]');
   if (action === 'pawn') {
     const i = fourMatch()!.mine;
     moveFour(home(i, 4, 1), home(i, 4, 3));

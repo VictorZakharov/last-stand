@@ -1013,7 +1013,7 @@ export async function runCoop(side, options) {
     }
     if (scenarios?.[0] === 'chess') {
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
-      problems.push(...await chessTogether(pair, callPage, lines, canary));
+      problems.push(...await chessTogether(pair, callPage, lines, canary, pictures));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'houses') {
