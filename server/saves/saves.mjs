@@ -8,6 +8,7 @@
 //   POST   /saves/passkey/options      { purpose: 'register' | 'login' } -> the options for navigator.credentials
 //   POST   /saves/passkey/verify       { purpose, response } -> { token, account } (a new passkey or a sign-in)
 //   GET    /saves/account              the account: its passkeys, its sites' saves (sizes, times)
+//   GET/POST/DELETE /saves/chess       read, prove or remove a Chess.com rating link on production
 //   DELETE /saves/account              the account, every site's save and every way in, gone
 //   DELETE /saves/passkey/<id>         one passkey (never the last way in)
 //   POST   /saves/signout              this session ended
@@ -521,6 +522,67 @@ function change(id, edit) {
   });
 }
 
+// Profile proof is for a personal rating only. Never a login, recovery method or source of game Elo.
+// Keep a challenge across restarts: the public API can take 12 hours to reflect a profile edit.
+function chessView(account) {
+  const { chess, chessProof } = account;
+  return { linked: chess ?? null, pending: chessProof?.until > Date.now() ? chessProof : null };
+}
+
+async function chessRequest(req, res, site, signedIn, headers) {
+  const { account, token } = signedIn;
+  const reply = (status, body) => answer(res, status, body, headers);
+  if (req.method === 'GET') return reply(200, chessView(account));
+  if (!allowed('chess:' + account.id, 30, 3600000)) return reply(429, 'Try again later.');
+  const body = req.method === 'POST' ? await jsonOf(req) : null;
+  const commit = async (edit) => {
+    const result = await change(account.id, (current) => {
+      if (sessionOf(req, site)?.token !== token || !edit(current)) return false;
+      return chessView(current);
+    });
+    return result && !result.gone ? reply(200, result) : reply(409, 'The account changed. Reopen the table.');
+  };
+  if (req.method === 'DELETE') return commit(current => {
+    delete current.chess;
+    delete current.chessProof;
+    return true;
+  });
+  if (body?.action === 'start') {
+    const username = typeof body.username === 'string' ? body.username.trim().toLowerCase() : '';
+    if (!/^[a-z0-9_-]{1,25}$/.test(username)) return reply(400, 'Enter your Chess.com username.');
+    return commit(current => {
+      if (current.chess) return false;
+      if (chessView(current).pending?.username !== username) {
+        current.chessProof = { username, code: 'LS-' + randomBytes(10).toString('hex'), until: Date.now() + 48 * 3600000 };
+      }
+      return true;
+    });
+  }
+  const proof = chessView(account).pending;
+  if (body?.action !== 'verify' || !proof || proof.code !== body.code) return reply(409, 'Request a new code.');
+  if (!allowed('chess-check:' + account.id, 5, 60000)) return reply(429, 'Wait a minute before checking again.');
+  let profile;
+  try {
+    const result = await fetch('https://api.chess.com/pub/player/' + proof.username, {
+      redirect: 'error', signal: AbortSignal.timeout(6000),
+      headers: { 'User-Agent': 'LastStand/1.0 (https://last-stand.cc; https://github.com/VictorZakharov/last-stand)' },
+    });
+    if (result.status === 404) return reply(404, 'Player not found. Check your username.');
+    if (!result.ok) return reply(503, 'Chess.com is unavailable. Try again later.');
+    profile = await result.json();
+  } catch { return reply(503, 'Could not reach Chess.com. Try again later.'); }
+  if (typeof profile?.username !== 'string' || profile.username.toLowerCase() !== proof.username ||
+      !Number.isSafeInteger(profile.player_id) || profile.player_id <= 0 || profile.location !== proof.code) {
+    return reply(422, 'Code not visible yet. Chess.com updates can take up to 12 hours.');
+  }
+  return commit(current => {
+    if (chessView(current).pending?.code !== proof.code) return false;
+    current.chess = { username: proof.username, playerId: profile.player_id };
+    delete current.chessProof;
+    return true;
+  });
+}
+
 async function readPart(res, account, site, part, headers) {
   const save = await store.readSite(account.id, site);
   const kept = save?.parts[part];
@@ -685,8 +747,9 @@ async function signedInRequest(req, res, path, origin, headers) {
   }
   // past here, what reaches beyond this site's own save: production's sessions alone (a preview's code may have
   // sent its token anywhere)
-  const reachesPast = path === '/saves/account' || path.startsWith('/saves/passkey/') || path === '/saves/google';
+  const reachesPast = path === '/saves/account' || path.startsWith('/saves/passkey/') || path === '/saves/google' || path === '/saves/chess';
   if (reachesPast && !trusted(site)) return answer(res, 403, 'only from last-stand.cc', headers);
+  if (path === '/saves/chess') return chessRequest(req, res, site, signedIn, headers);
   if (path === '/saves/account' && req.method === 'DELETE') {
     await store.withAccount(account.id, () => store.dropAccount(account.id));
     log('account deleted', account.id.slice(0, 6));

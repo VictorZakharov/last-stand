@@ -76,6 +76,34 @@ const STATE: Steps = {
       throw new Error('Expected exactly one capture on d5');
     }
     await lab.step(40);
+    // Clear both paths from the played position. Drag White's king onto its
+    // rook, then tap Black's king and the opposite rook.
+    for (const ply of ['b8c6', 'g1f3', 'c8g4', 'f1c4', 'd8d7']) {
+      if (!game.move(squareAt(ply.slice(0, 2)), squareAt(ply.slice(2)))) throw new Error('Illegal setup ' + ply);
+    }
+    document.querySelector<HTMLElement>('#chess [data-view="top"]')!.click();
+    await lab.step(65);
+    for (const [king, rook, end, inner, notation] of [['e1', 'h1', 'g1', 'f1', 'O-O'], ['e8', 'a8', 'c8', 'd8', 'O-O-O']]) {
+      const k = pieceOn(squareAt(king)), r = pieceOn(squareAt(rook));
+      const count: number = game.moves.length;
+      mouse('pointerdown', king);
+      await lab.step(3);
+      if (!document.querySelector('#chess .ch-said')?.textContent?.includes('Castle')) throw new Error('Missing castle hint for ' + king);
+      if (king === 'e1') {
+        mouse('pointermove', rook);
+        await lab.step(56);
+      } else {
+        mouse('pointerup', king);
+        await lab.step(4);
+        mouse('pointerdown', rook);
+      }
+      mouse('pointerup', rook);
+      await lab.step(2);
+      await lab.until(() => !piecesMoving(), 270, 'Castle never finished');
+      if (!k || !r || game.moves.length !== count + 1 || game.sans.at(-1) !== notation ||
+          pieceOn(squareAt(end)) !== k || pieceOn(squareAt(inner)) !== r) throw new Error('Failed to play ' + notation);
+      await lab.step(55);
+    }
     await closeChess(lab);
   },
 };

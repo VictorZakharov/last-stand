@@ -7,11 +7,12 @@ import { EYE, faceY, FACES, mouthY } from './face';
 import { HEAD_MM as mm, type Head } from './head';
 
 const ramp = (v: number) => smooth(clamp(v, 0, 1));
-const height = (x: number, y: number, z: number) => faceY(y, FACES.keeper, x, z) - mouthY(Math.abs(x) / (FACES.keeper.mouthW ?? 1));
+type Height = (x: number, y: number, z: number) => number;
+const keeperHeight: Height = (x, y, z) => faceY(y, FACES.keeper, x, z) - mouthY(Math.abs(x) / (FACES.keeper.mouthW ?? 1));
 
 /** Split only triangles crossing the lips, interpolating the paint to the edge on both sides.
  * Each cut edge contributes one pair of coincident vertices, upper first. */
-function partLips(source: Geometry) {
+function partLips(source: Geometry, height: Height) {
   const { position: p, normal: n, uv } = source.attributes;
   const positions = Array.from(p.array), normals = Array.from(n.array), uvs = Array.from(uv.array);
   const distance = new Float32Array(p.count);
@@ -60,7 +61,7 @@ function partLips(source: Geometry) {
 
 /** Bake displacements from the rest pose. The jaw carries the beard and the smile
  * lifts the corners of the lips, the moustache and a little of each cheek. */
-function motion(geometry: Geometry, first?: number, undercoat = false) {
+function motion(geometry: Geometry, height: Height, first?: number, undercoat = false) {
   const p = geometry.attributes.position;
   const weights: number[] = [], upper: number[] = [];
   for (let i = 0; i < p.count; i++) {
@@ -155,15 +156,23 @@ function inside(skin: Geometry, rim: number[]) {
 }
 
 export function beginKeeperSpeech(head: Head) {
+  const { pose, stop } = beginFaceSpeech(head, keeperHeight, part => part.geometry);
+  return { pose, stop };
+}
+
+/** Split the character's own painted skin at its crease. Only the recessed
+ * mouth interior is new. The face and both beard meshes keep their materials. */
+export function beginFaceSpeech(head: Head, height: Height, source: (mesh: Mesh) => Geometry) {
   const shared = head.face.geometry;
-  const { skin, rim, first } = partLips(shared);
+  const { skin, rim, first } = partLips(source(head.face), height);
   const mouth = inside(skin, rim);
-  const move = [motion(skin, first)];
+  const move = [motion(skin, height, first)];
   const beards = head.beards.map((part, index) => {
     const original = part.geometry;
-    const copy = original.clone();
+    const copy = source(part).clone();
+    copy.userData = {};
     part.geometry = copy;
-    move.push(motion(copy, undefined, index === 0));
+    move.push(motion(copy, height, undefined, index === 0));
     return () => { part.geometry = original; copy.dispose(); };
   });
   head.face.geometry = skin;
@@ -184,5 +193,5 @@ export function beginKeeperSpeech(head: Head) {
     mouth.mesh.material.dispose();
     skin.dispose();
   }
-  return { pose, stop };
+  return { pose, stop, interior: mouth.mesh };
 }

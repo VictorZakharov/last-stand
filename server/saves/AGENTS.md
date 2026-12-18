@@ -37,6 +37,10 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 - A production session issues a one-use copy code with `POST /saves/copy-code`; a separately signed-in preview account redeems it at `POST /saves/copy-production`. The code grants a copy of production's save into that preview alone, never a production session. A preview session alone cannot read the production save. The code expires after 10 minutes and is held only in memory.
 - One site's Google sign-ins wait their turn (`withAccount('google <site> <sub>')`), so two at once make one account there.
 
+## Chess
+
+`/saves/chess` is production-only, signed in and separate from authentication. A single pending challenge per account binds a username to a random code for 48 hours. Check the public profile’s Location server-side, then recheck the session and challenge inside the account write. Store only the verified name and player ID after success. Never accept an ID or rating from the browser as proof.
+
 ## Friends (#676, part 2)
 
 - **`friends.mjs`, every route in its header** (`/saves/friends...`): an account's friends on a site, kept with the account (`account.social[site]`: its friend id `pid`, never the account's id, a friend code, its name tag and class as its page last said, when last seen, `friends`, `incoming`, `outgoing`), indexed by friend id and code (`store.mjs`). Each site's are its own: a preview's session reaches its preview's friends alone, so any site's session may use them (they reach nothing past their site).

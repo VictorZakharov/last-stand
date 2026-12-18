@@ -14,7 +14,10 @@ import { Mat4, type Quat, type Vec3 } from '../engine/api/index.ts';
 import { EMOTE, emoteOf, type EmoteId } from '../data/emotes';
 import { heroEmote } from '../entities/heroEmote';
 import { heroReading } from '../entities/heroReading';
-import { danceSteps, emotePose } from '../entities/models/emotePose';
+import { CLAP_CONTACT, danceSteps, EMOTE_POSE, emotePose } from '../entities/models/emotePose';
+import { emoteSpeech } from '../entities/models/emoteSpeech';
+import { CHEERS, CLAPS, GREETINGS, HUMS, NODS, SHAKES, emoteSounds } from '../core/sounds/emotes';
+import { audioContext, type ClipPlaying } from '../core/audio';
 import { input, isDown, wasPressed } from '../core/input';
 import { SKILL_KEYS } from '../loot/loadoutFit';
 import { onMessages } from '../net/messages';
@@ -26,6 +29,9 @@ const LOWER = 0.46, DRAW = 0.32, STOW = 0.17;
 const PICKUP = 0.48;
 interface Playing {
   id: EmoteId; t: number; w: number; ending: boolean; next?: EmoteId;
+  take: number;
+  vocal?: ClipPlaying | null;
+  speak?: (seconds: number) => void;
   /** Fraction of the draw remaining, independent of the arms so a repeat keeps both hands empty. */
   hidden: number;
   offHand: number;
@@ -37,6 +43,16 @@ interface Playing {
 
 /** every hero playing an emote on this game: its own and its partners' copies */
 const playing = new Map<Player, Playing>();
+// Only the local player advances each sequence. Partners receive the chosen take.
+const vocals = {
+  cheer: { clips: CHEERS, next: 0, at: .3 },
+  // emotePose starts moving the head at .45 s. Each answer has a 25 ms lead-in.
+  nod: { clips: NODS, next: 0, at: .425 },
+  shake: { clips: SHAKES, next: 0, at: .425 },
+  think: { clips: HUMS, next: 0, at: .52 },
+  wave: { clips: GREETINGS, next: 0, at: .24 },
+};
+const voiced = (id: EmoteId): id is keyof typeof vocals => Object.hasOwn(vocals, id);
 
 heroEmote.gathering = p => {
   if (!playing.has(p) || !emotesHere()) return false;
@@ -85,8 +101,9 @@ export function playEmote(id: EmoteId): boolean {
     endEmote(p, true, true);
     return p.sitting.sitHere(p);
   }
-  begin(p, id);
-  sendTavern({ t: 'emote', e: id });
+  const take = voiced(id) ? vocals[id].next : undefined;
+  begin(p, id, take);
+  sendTavern({ t: 'emote', e: id, take });
   return true;
 }
 
@@ -95,11 +112,22 @@ export function stopEmote(): void {
   if (G.player) endEmote(G.player, true);
 }
 
+function hush(e: Playing): void {
+  e.vocal?.end(.065);
+  e.vocal = undefined;
+  e.speak?.(-1);
+  e.speak = undefined;
+}
+
 /** Lower the arms before the next gesture, even for a repeat. Resetting the clock at full weight
  *  left Cheer looking unchanged and snapped between different gestures. Keep the gear stowed. */
-function begin(p: Player, id: EmoteId): void {
+function begin(p: Player, id: EmoteId, take = 0): void {
+  if (voiced(id)) void vocals[id].clips[take].want();
+  if (id === 'clap') for (const clip of CLAPS) void clip.want();
   const was = playing.get(p);
   if (was) {
+    hush(was);
+    was.take = take;
     was.next = id;
     was.ending = false;
     return;
@@ -107,7 +135,7 @@ function begin(p: Player, id: EmoteId): void {
   const gear = p.model.carried?.map(n => ({
     scale: n.scale.clone(), position: n.position.clone(), turn: n.quaternion.clone(), world: new Mat4(),
   })) ?? [];
-  playing.set(p, { id, t: 0, w: 0, ending: false, hidden: 0, offHand: 0, reach: 0, gear, pinned: false });
+  playing.set(p, { id, take, t: 0, w: 0, ending: false, hidden: 0, offHand: 0, reach: 0, gear, pinned: false });
 }
 
 /** Hero `p`'s emote ended: eased out, or at once (`now`: his weapon back with no wait); `tell`: his own, the party told. */
@@ -115,6 +143,7 @@ function endEmote(p: Player, tell: boolean, now = false): void {
   const e = playing.get(p);
   if (!e) return;
   if (tell && p.local && !e.ending) sendTavern({ t: 'emote', e: '' });
+  hush(e);
   e.ending = true;
   e.next = undefined;
   if (now) { restore(p, e); playing.delete(p); }
@@ -178,14 +207,47 @@ function step(p: Player, e: Playing, dt: number): void {
   if (e.ending && !e.w && !e.hidden && !e.offHand) playing.delete(p);
 }
 
+// Run on the gesture clock of each visible hero, including copies on the other clients.
+// Do not queue strikes in advance. A switch lowers both hands before the next pose.
+function sound(p: Player, e: Playing, before: number): void {
+  if (e.ending || e.next || e.t <= before || !p.obj.visible || G.mode !== 'menu') return;
+  const near = p.local ? 1 : .7 * Math.max(0, 1 - p.pos.distanceTo(G.player.pos) / 9) ** 2;
+  if (!near) return;
+  const { id, t } = e;
+  if (id === 'clap') {
+    const rate = EMOTE_POSE.clapRate;
+    // The first contact at 0.14 s is still inside the arm blend.
+    const beat = Math.floor(t * rate - CLAP_CONTACT);
+    if (beat > 0 && e.w === 1 && Math.floor(before * rate - CLAP_CONTACT) < beat)
+      emoteSounds.clap(near, beat - 1);
+    return;
+  }
+  const head = id === 'nod' || id === 'shake', lift = head ? .48 : .12;
+  if (before < lift && t >= lift) emoteSounds.cloth(near * (head ? .32 : id === 'wave' ? .45 : .8));
+  if (!voiced(id) || e.vocal !== undefined) return;
+  const cue = vocals[id];
+  const buffer = cue.clips[e.take].buffer;
+  if (t < cue.at || t > cue.at + .5 || !buffer) return;
+  e.vocal = emoteSounds[id](near, e.take) ?? null;
+  if (p.model.joints) e.speak = emoteSpeech(p.model, buffer, id, e.take);
+  if (p.local) cue.next = (e.take + 1) % cue.clips.length;
+}
+
 const local = new Mat4();
 heroEmote.over = (p, dt, under) => {
   const e = playing.get(p);
   if (!e) return under;
   restore(p, e);
+  const before = e.t;
   step(p, e, dt);
   const j = p.model.joints;
   if (under || !j || !playing.has(p)) return under;
+  sound(p, e, before);
+  if (e.speak && voiced(e.id)) {
+    const clock = audioContext();
+    // Follow actual playback even when decoding took a few frames. Muted gestures keep their own time.
+    e.speak(e.vocal && clock ? clock.currentTime - e.vocal.at : e.t - vocals[e.id].at);
+  }
   // Keep the seat's hips and feet even for Dance. Remote sit weights arrive separately from gestures.
   const { id, t, w } = e, hands = p.model.hands;
   const seated = p.local ? p.sitting.under : p.remote.sit.w > 0 || p.remote.sit.before > 0;
@@ -220,7 +282,10 @@ heroEmote.over = (p, dt, under) => {
 /** Heroes no longer in the game let go of (a partner gone, the local hero built again for another class): their
  *  models are gone with them. Each frame, from the list's screen. */
 export function dropGoneEmotes(): void {
-  for (const p of playing.keys()) if (!G.players.includes(p) && p !== G.player) playing.delete(p);
+  for (const [p, e] of playing) if (!G.players.includes(p) && p !== G.player) {
+    hush(e);
+    playing.delete(p);
+  }
 }
 
 /** A partner's emote heard (`m.e`: its id, '' or none as it ends); checked, as it came over the link. */
@@ -228,5 +293,7 @@ onMessages(['emote'], (m, _from, by) => {
   if (!by || by.local) return;
   const def = emoteOf(m.e);
   if (!def || def.id === 'sit') endEmote(by, false);
-  else begin(by, def.id);
+  else if (!voiced(def.id)) begin(by, def.id);
+  else if (typeof m.take === 'number' && Number.isInteger(m.take) && m.take >= 0 && m.take < vocals[def.id].clips.length)
+    begin(by, def.id, m.take);
 });

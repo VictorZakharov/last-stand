@@ -41,6 +41,14 @@ host never wants the server, so its own game runs the fight (no wave on the serv
 The guest accepts the popup and both ready up. Check that they sit on opposite sides, that e4 lands on both
 boards and that both see the resignation. With `--canary` the guest stays in the library and must get no invitation.
 
+Use `npm run lab -- coop --scenarios chess --film --screen 1152x648@1 --ping 160 --jitter 10` to record a complete two-client shop game.
+The host and guest use different classes. Scripted drags play a seven-ply mate. The report names White, the
+frame of each action and the end count. Match the host and guest JPEGs in `out/coop/chess` by number at 15 fps.
+Both clients must agree on the moves and winner. This tests Last Stand multiplayer with scripted input. No human
+participants, external chess service or engine are involved. Substitute `--pictures` for `--film` for a faster check
+with stills at the action boundaries and the usual co-op class choices. From Seat the pawn on c7 can intercept
+a drop on c6, so the clients switch to Top before the knights move.
+
 `coop --scenarios houses` runs alone, in the village with no run (`node/coopHouses.mjs`, `page/coopHouses.ts`): the
 host stands before the tavern's door and the guest goes into the tavern. The host's game must draw the marker over
 its door with the guest's name (`ui/houseMarks.ts`), a dot for him at the door on its minimap, and his name under the

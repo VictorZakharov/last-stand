@@ -129,6 +129,7 @@ export const WHATS_NEW: readonly string[] = [
   '2026-12-15 1478 Switching heroes in the hall causes less stutter',
   '2026-12-15 1480 Hero selection opens with silhouettes that fill as heroes load',
   '2026-12-16 1483 The ruins’ waking keeps the Sunken Key in sight down the stair',
+  '2026-12-16 1485 Chess adds free flight, voiced gestures and draw replies',
   '2026-12-16 1486 Village daylight has clearer skies, less haze and softer bloom',
   '2026-12-16 1487 Village shadows move smoothly through sunrise and sunset',
   '2026-12-16 1488 Smoother WebGPU startup and village frame rate',

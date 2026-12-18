@@ -929,11 +929,12 @@ export async function runCoop(side, options) {
   const most = roomLoad ? ROOM_MOST : PARTY_MOST;
   if (party < 2 || party > most) throw labError(`coop: --party is 2 to ${most}${roomLoad ? '' : ' (8 with load)'}`);
   const partners = [];
+  const guestClass = options.film ? (side.heroClass === 'mage' ? 'ranger' : 'mage') : side.heroClass;
   /** each partner's boot, s (said as the run's first line: 7 of them were most of a room's run) */
   const bootSeconds = [];
   for (let index = 1; index < party; index++) {
     const started = Date.now();
-    partners.push(await side.openPartner(side.heroClass));
+    partners.push(await side.openPartner(guestClass));
     bootSeconds.push(((Date.now() - started) / 1000).toFixed(1));
   }
   const guest = partners[0];
@@ -1013,7 +1014,7 @@ export async function runCoop(side, options) {
     }
     if (scenarios?.[0] === 'chess') {
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
-      problems.push(...await chessTogether(pair, callPage, lines, canary));
+      problems.push(...await chessTogether(pair, callPage, lines, canary, options.film, pictures));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'houses') {

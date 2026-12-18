@@ -1,6 +1,6 @@
 // The chess panel drawn by the engine (ui/kit's sheet; #973), rule for rule from `_chess.scss`: down the screen's right
 // side with nothing dimmed (an upright screen's a sheet at its foot), its X in the corner beside the title, what
-// stands, the four views in a row each with its key's cap (none on touch); before a game one list (someone to play,
+// stands, the six views in a row each with its key's cap (none on touch); before a game one list (someone to play,
 // the stakes and what can be staked as cards edged in their rarity's colour, the one staked gold, under headings as
 // the trade's); in a game a bar for each side (its colour's swatch, its name, its stake, a tag for whose move it is,
 // a check or how it ended, the side to move edged in gold) round the moves in a frame, their sides named over them
@@ -9,7 +9,7 @@
 // listened to there. Sizes are px of the lobby's scale. Not drawn: a key cap's thicker foot.
 import { SHORT, TOUCH, mediaQuery } from '../../controlsSheet';
 import { HELP_TEXT } from '../../helpTextSheet';
-import { drawModal, finger } from '../../modalSheet';
+import { drawModal, finger, typedAbove } from '../../modalSheet';
 import { accent } from '../../diagFrame';
 import { DANGER, FRAME, HIGHLIGHT, INK, INK_DIM, alpha } from '../../kit/theme';
 import { colourOf } from '../../curioPictureSheet';
@@ -134,31 +134,69 @@ const PANEL: Sheet = [
   { at: '.ch-status', box: { margin: 0, shrink: 0 },
     text: () => ({ size: small() ? 13 : 14, line: 1.35, color: INK, align: 'start' }) },
   // (made small: its title, its two buttons and what stands, in a corner; the rest put away till it's made whole)
+  { at: '.ch-box.ch-playing .ch-title', box: () => ({ margin: [0, xSide() * 3 + 22, 0, 0] }) },
+  { at: '.ch-box.ch-small .ch-title', box: () => ({ margin: [0, xSide() * 2 + 16, 0, 0] }) },
   { at: '.ch-box.ch-small', box: () => ({ height: 'auto', width: SMALL_WIDTH }) },
   { at: '.ch-box.ch-small > :not(.ch-x, .ch-min, .ch-title, .ch-status)', box: { display: 'none' } },
   { at: '.ch-box.ch-small .ch-status', box: { margin: 0, shrink: 0, minHeight: 0 } },
 ];
 
-/** The camera's bar: five views in a row, the one shown lit gold, each with
+/** Reactions take the panel's place, keeping the board visible on narrow screens too. */
+const REACTIONS: Sheet = [
+  { at: '.ch-react', hits: true, flex: true, box: () => ({
+    position: 'absolute', inset: [xTop(), (TOUCH() ? 4 : 8) + xSide() * 2 + 12, 'auto', 'auto'],
+    width: xSide(), height: xSide(), padding: 0, border: 1, justify: 'center', alignItems: 'center' }),
+    look: { border: alpha(GOLD, 0.55), fill: ['#49321b', '#251a10'], radius: 6 },
+    hover: { look: { fill: '#63421d', border: GOLD } } },
+  { at: '.ch-react svg', picture: [22, 22], box: { width: 22, height: 22 } },
+  { at: '.ch-react.off', hits: false, look: { opacity: 0.36 } },
+  { at: '.ch-picker', hits: true, box: () => ({ ...panelBox(), padding: small() ? 8 : 15, gap: small() ? 5 : 9 }),
+    look: { fill: ['#291e13', '#100e10'], border: '#a67c43', radius: 8,
+      shadow: { blur: 18, y: 6, color: 'rgba(0,0,0,.6)' } } },
+  { at: '.ch-emote-title', text: () => ({ weight: 700, size: PHONE() ? 21 : 16, color: GOLD, align: 'center', spacing: .5 }) },
+  { at: '.ch-preview', flex: true, box: { direction: 'row', justify: 'center', alignItems: 'center', gap: 9, shrink: 0 } },
+  { at: '.ch-reaction-cam', hits: true, box: () => ({ width: PHONE() ? 84 : 56, minHeight: TOUCH() || PHONE() ? finger(44) : 28,
+      border: 1, padding: [3, 6], justify: 'center' }),
+    text: () => ({ weight: 700, size: PHONE() ? 20 : 15, color: PALE, align: 'center' }),
+    look: { radius: 14, border: '#916e40', fill: '#32261c' }, hover: { look: { border: GOLD } } },
+  { at: '.ch-reaction-cam.on', text: { color: '#24180b' }, look: { fill: GOLD, border: PALE } },
+  { at: '.ch-still', text: { color: '#a6ddd4' } },
+  { at: '.ch-gestures', flex: true, box: { direction: 'row', gap: 7, alignItems: 'stretch', shrink: 0 } },
+  { at: '.ch-gesture', flex: true, hits: true,
+    box: () => ({ direction: 'column', alignItems: 'center', justify: 'center', height: PHONE() ? 106 : SHORT() ? 66 : 88,
+      grow: 1, basis: 0, minWidth: 0, gap: 5, border: 1, padding: 2 }),
+    look: { fill: ['#44301e', '#211911'], border: '#916e40', radius: 5 },
+    text: { face: 'display', weight: 700, size: 14, line: 1.1, color: PALE, align: 'center' },
+    hover: { look: { fill: ['#674724', '#362210'], border: GOLD } } },
+  { at: '.ch-reactions .ch-gesture', look: { fill: ['#213534', '#121f20'], border: '#547e79' },
+    hover: { look: { fill: ['#30504d', '#1b3333'], border: '#a6ddd4' } } },
+  { at: '.ch-gesture .em-icon', picture: () => PHONE() ? [55, 55] : [42, 42],
+    box: () => ({ width: PHONE() ? 55 : 42, height: PHONE() ? 55 : 42 }) },
+  { at: '.ch-back', box: () => ({ padding: [7, 10], minHeight: TOUCH() || PHONE() ? finger(44) : 34 }),
+    text: { size: 14, align: 'center' } },
+  { at: '.ch-gesture, .ch-back', when: PHONE, text: { size: 20 } },
+];
+
+/** The camera's bar: six views in a row, the one shown lit gold, each with
  *  its key's cap (Kenneth: "currently not obviuous that it changes camera views"). */
 const VIEWS: Sheet = [
   { at: '.ch-cam', flex: true, box: () => ({ direction: 'row', alignItems: 'center', gap: small() ? 6 : 8,
     padding: [4, 4, 4, small() ? 6 : 8], border: 1, shrink: 0 }),
     look: { fill: 'rgba(0,0,0,.28)', border: alpha(FRAME, 0.45), radius: 6 } },
-  { at: '.ch-views', flex: true, box: { direction: 'row', gap: 4, grow: 1, shrink: 1, basis: 0, minWidth: 0 } },
+  { at: '.ch-views', flex: true, box: { direction: 'row', gap: 3, grow: 1, shrink: 1, basis: 0, minWidth: 0 } },
   {
     at: '.ch-view',
     flex: true,
     hits: true,
-    box: () => ({ direction: 'row', justify: 'center', alignItems: 'center', gap: 3, padding: [0, 1], border: 1,
+    box: () => ({ direction: 'row', justify: 'center', alignItems: 'center', gap: 2, padding: [0, 1], border: 1,
       grow: 1, basis: 0, minWidth: 0, height: TOUCH() ? finger(44) : 32 }),
     look: { fill: 'rgba(255,255,255,.05)', border: alpha(FRAME, 0.4), radius: 4 },
-    text: { size: 13, weight: 600, line: 1, color: PALE, align: 'center', whole: true },
+    text: { size: 12, weight: 600, line: 1, color: PALE, align: 'center', whole: true },
     hover: { look: { fill: 'rgba(255,231,176,.12)', border: GOLD } },
   },
-  { at: '.ch-view[data-view="opponent"]', box: { grow: 1.5 } },
+  { at: '.ch-view[data-view="opponent"]', box: { grow: 1.75 } },
   { at: '.ch-view.on', look: { fill: ['#ffe3a3', '#c89148'], border: GOLD, radius: 4 }, text: { color: '#271706' } },
-  { at: '.ch-key', flex: true, box: () => ({ display: TOUCH() || innerWidth / uiScales.ui < 895 ? 'none' : 'flex', minWidth: 15, height: 16,
+  { at: '.ch-key', flex: true, box: () => ({ display: TOUCH() || innerWidth / uiScales.ui < 895 ? 'none' : 'flex', minWidth: 12, height: 16,
     padding: [0, 3], border: 1, alignItems: 'center', justify: 'center', shrink: 0 }),
     look: { fill: 'rgba(0,0,0,.45)', border: alpha(FRAME, 0.6), radius: 3 },
     text: { size: 10, weight: 600, line: 1, color: PALE, align: 'center', whole: true } },
@@ -167,6 +205,26 @@ const VIEWS: Sheet = [
 
 /** The list before a game: who to play, the stakes and what can be staked; scrolled past what the panel leaves. */
 const LIST: Sheet = [
+  { at: '.ch-profile', flex: true, scrolls: true, box: { direction: 'column', minHeight: 0, shrink: 1, overflow: 'scroll' } },
+  { at: '.ch-ratings', hits: true, flex: true,
+    box: () => ({ direction: 'row', alignItems: 'center', gap: 8, border: 1, padding: [5, 9], minHeight: TOUCH() ? finger(44) : 34, shrink: 0 }),
+    look: { fill: [alpha(GOLD, 0.09), alpha(GOLD, 0.02)], border: alpha(FRAME, 0.55), radius: 5 },
+    hover: { look: { border: GOLD } }, text: { size: 14, color: PALE, weight: 700 } },
+  { at: '.ch-local', box: { shrink: 0 } },
+  { at: '.ch-public', box: { grow: 1, shrink: 1, basis: 0, minWidth: 0 },
+    text: { size: 13, align: 'end', color: INK } },
+  { at: '.ch-change', box: { shrink: 0 }, text: { color: GOLD, size: 14, weight: 700 } },
+  { at: '.ch-editor', flex: true, box: { direction: 'column', gap: 7, padding: 2, shrink: 0 } },
+  { at: '.ch-label', text: { size: 15, weight: 700, color: PALE } },
+  { at: '.ch-editor input', hits: true, box: () => ({ height: TOUCH() ? finger(44) : 36, border: 1, padding: [0, 9] }),
+    look: { fill: '#0d0a09', border: FRAME, radius: 4 }, text: { size: 16, color: INK, align: 'start' } },
+  { at: '.ch-feedback', text: { color: '#ffaf86', size: 13 } },
+  { at: '.ch-actions', flex: true, box: { direction: 'row', gap: 5 } },
+  { at: '.ch-actions .btn', box: () => ({ minHeight: TOUCH() ? finger(44) : 34, padding: [4, 3], grow: 1, minWidth: 0 }),
+    text: { size: 13, align: 'center' } },
+  { at: '.ch-help', text: { color: INK_DIM, size: 13, line: 1.25 } },
+  { at: '.ch-proof', text: { color: PALE, size: 14, line: 1.3 } },
+  { at: '.ch-editing .ch-list, .ch-editing .ch-cam, .ch-editing .ch-row', box: { display: 'none' } },
   { at: '.ch-list', flex: true, scrolls: true, box: { direction: 'column', gap: 6, overflow: 'scroll', minHeight: 0,
     shrink: 1, padding: 1 } },
   // (a heading, as the trade's: small capitals in the accent over a line)
@@ -234,6 +292,7 @@ const SIDES: Sheet = [
   // (a long name tag wraps at the bar's width, broken anywhere: `overflow-wrap: anywhere`)
   { at: '.ch-who-name', text: () => ({ face: 'display', weight: 700, size: SHORT() ? 14 : 15, line: 1.2, color: PALE,
     align: 'start', anywhere: true }) },
+  { at: '.ch-personal', text: () => ({ size: small() ? 11 : 12, line: 1.25, color: PALE, align: 'start' }) },
   { at: '.ch-who-stake', text: () => ({ size: SHORT() ? 11 : 12, line: 1.25, color: INK_DIM, align: 'start' }) },
   { at: '.ch-turn', box: { padding: [2, 8], border: 1, shrink: 0 },
     look: { fill: alpha(GOLD, 0.14), border: GOLD, radius: 10 },
@@ -343,7 +402,7 @@ const WON: Sheet = [
 
 /** The chess panel drawn by the engine from now on, the page's out of sight. */
 export function drawChess(): void {
-  drawModal('chess', [...PANEL, ...VIEWS, ...LIST, ...SIDES, ...MOVES, ...FOOT, ...WON]);
+  drawModal('chess', [...PANEL, ...VIEWS, ...LIST, ...SIDES, ...MOVES, ...FOOT, ...REACTIONS, ...WON, ...typedAbove('chess')]);
 }
 
 /** The panel's box on the screen as the sheet lays it out (css px), drawn or not yet: the room it leaves the view. */

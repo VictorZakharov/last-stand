@@ -213,8 +213,9 @@ export interface ShopSpotDef {
  *  the west end of Odo's counter: by the door it crowded the way in (from play, Kenneth's: "move it a bit close to
  *  counter, seems too cluttered so close to entry") */
 export const SHOP_TABLE = { x: -1.75, z: -0.4, top: 0.797 };
-/** Left of the shop entrance, clear of both chess chairs and the path to the display table. */
-export const SHOP_PACKING = { x: -1.36, z: 1.97 };
+/** Leave 1.13 m from the stack's centre to both the entrance aisle (x = 0)
+ *  and White's chair approach (-2.22, 2.33), including the walk grid's margin. */
+export const SHOP_PACKING = { x: -1.14, z: 1.94 };
 /** the hero's place to buy before the table (m off its front edge, on the door's side, where the tag faces) */
 const TABLE_BEFORE = 0.5;
 /** the grand plinth on the shop's floor, a stone block with a cap, and a plain piece's stand, slimmer and taller so a

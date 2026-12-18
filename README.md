@@ -65,7 +65,7 @@ Put collected furniture into storage before trading it. You can offer it alongsi
 Knights face straight toward the opponent on all four boards, including the glass swans in the library.
 The shop, library and Homestead have upholstered chess chairs with inset trim.
 
-Bertram, Brother Hollis and Odo speak in their own rooms and react to captures, checks and the end of a game. Ask Bertram about his first shift or the Ember & Oak. His follow-up questions pick up where you left off on that save. His 44 lines include drink orders and chess banter. Adjust their voices with **Effects** and **Master**. Recordings load on demand. You can still read the dialogue and play if audio is unavailable.
+Bertram, Brother Hollis and Odo speak in their own rooms and react to captures, checks and the end of a game. They answer draw offers, acknowledge a resignation and say goodbye when you leave the table. A draw awards no gear. Ask Bertram about his first shift or the Ember & Oak. His follow-up questions pick up where you left off on that save. His 47 lines include drink orders and chess banter. Adjust their voices with **Effects** and **Master**. Recordings load on demand. You can still read the dialogue and play if audio is unavailable.
 
 Talk to a villager or use their board to start a rated game. The villager takes the opposite seat and considers each move before reaching for a piece. Their hands rest clear of the board between moves. They return to work after the match. A win earns the highest-power gear your hero can roll at that rarity and progress. If you already have something stronger in that tier equipped, in your bag or in your stash, the prize matches it. You see only the rarity before the match. The opponent list and Victory popup keep their text at the correct width as they fade in. Your prize appears in the center of the screen. The item goes straight into your bag.
 
@@ -77,13 +77,26 @@ Talk to a villager or use their board to start a rated game. The villager takes 
 
 For practice, use the ebony and ivory board under the **Homestead** stairs. The Wisp plays at any of those three levels or Expert (about 1,800). Practice leaves your rating unchanged and awards no gear.
 
+Choose **Add Chess.com rating** at any chess table and enter your public username. The game shows your current Rapid rating next to your Last Stand rating. If you have no Rapid rating, it looks for Blitz, Bullet and Daily in that order. **Edit** lets you change or remove the username.
+
+**Save** keeps the username and rating in this device’s save slot. The game checks again when you open the opponent picker after 12 hours. If offline, you can still play with the saved rating.
+
+For a verified link across devices, sign in to Last Stand on last-stand.cc and choose **Link account**. Copy the code into your public Chess.com **Location**, save the profile and choose **Verify** within 48 hours. The [Chess.com public API](https://support.chess.com/en/articles/9650547-what-is-the-pubapi-and-how-do-i-use-it) can take up to 12 hours to show the edit. You can leave the table and return later. Restore your previous Location once verified. Last Stand keeps the verified username and player ID with your account. **Edit → Unlink** returns to your device setting. Only you see the comparison. It changes neither rating nor prizes. Last Stand is unaffiliated with Chess.com.
+
 You can also play a party member at any board. Meet in the same building and choose their name. If you're alone, **Invite a friend** opens Friends. At home, use it again to add your friend to the guest list so they can choose your Homestead at the door.
 
 Both players can put up gear or curios, or play for rating alone. Check both stakes and press **Ready**. The winner takes both stakes. On a draw each player keeps their own.
 
-Chess opens in Seat view with the board centered. On smaller screens the camera shifts just enough to keep the menu clear of the squares. Use **1–5** or the camera buttons for Seat, Top, Side, Room and Opponent. Press **5** to see the board from your opponent’s chair and **1** to return to yours.
+Chess opens in Seat view with the board centered. On smaller screens the camera shifts just enough to keep the menu clear of the squares. Use **1–6** for Seat, Top, Side, Room, Opponent and Free. Your camera stays put when Bertram, Odo, Hollis or the Wisp moves. Right-drag or middle-drag in Top to rotate and tilt the board. Scroll to zoom in Seat or Side. Free starts at your current viewpoint. Use **WASD** to move, **Space/Ctrl** to rise or descend and right-drag to look around. Press **1** to return to your seat.
+
+Put down any piece first. Tap **X** or click the smile to open seated emotes. You can also hold **X** and release it over a gesture, even with the panel minimized.
+
+- **1–3 · Wave, Cheer, Clap** slide to a close side view before the gesture plays, then return to your previous view. Choosing a camera yourself cancels the return.
+- **4–6 · Think, Nod, Shake head** keep your current view. In Free or Room view, or with reduced motion enabled, all six gestures keep your view.
 
 You can reach either far corner on all four boards. Use the mouse wheel to zoom in or out while holding a piece. Hold a piece to pick it up and drag it over the board. Release on the gold ring to play the move. Release anywhere else and your hand puts the piece back without spending your turn. You can also click or tap the piece and then its destination. You can offer a draw, resign or ask for a rematch.
+
+To **castle**, select your king and tap a gold-ringed rook, drag the king onto that rook, or move the king two squares toward it. The king lands first, then the rook crosses over to the square beside it. Both moves count as one turn. The move list shows **O-O** for kingside and **O-O-O** for queenside.
 
 ### Play together
 

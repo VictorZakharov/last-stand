@@ -101,6 +101,45 @@ test('health says what is on, from anywhere; everything else only from the game\
   assert.equal((await call('GET', '/saves/save')).status, 401);
 });
 
+test('only the signed-in owner can complete or revoke a chess profile proof', async (t) => {
+  const device = authenticator(), token = await signUp(device);
+  const other = await signUp(authenticator());
+  const preview = await signUp(authenticator(), PREVIEW);
+  const path = '/saves/chess';
+  const start = (username) => call('POST', path, { token, json: { action: 'start', username } });
+  const verify = (code, who = token) => call('POST', path, { token: who, json: { action: 'verify', code } });
+  assert.equal((await call('GET', path)).status, 401);
+  assert.equal((await call('GET', path, { token: preview, origin: PREVIEW })).status, 403);
+  assert.equal((await start('../other')).status, 400);
+  const { code } = (await start('Rook_42')).body.pending;
+  assert.match(code, /^LS-[a-f0-9]{20}$/);
+  assert.equal((await start('rook_42')).body.pending.code, code);
+  assert.equal((await verify(code, other)).status, 409);
+  let profile = { username: 'rook_42', player_id: 83, location: 'elsewhere' };
+  const request = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', (url, init) => {
+    if (url.startsWith(base)) return request(url, init);
+    assert.equal(url, 'https://api.chess.com/pub/player/rook_42');
+    assert.equal(init.redirect, 'error');
+    assert.equal(init.headers.authorization, undefined);
+    return Response.json(profile);
+  });
+  assert.equal((await verify(code)).status, 422);
+  profile.location = code;
+  profile.username = 'wrong';
+  assert.equal((await verify(code)).status, 422);
+  profile.username = 'Rook_42';
+  const linked = await verify(code);
+  assert.deepEqual(linked.body, { linked: { username: 'rook_42', playerId: 83 }, pending: null });
+  assert.equal((await verify(code)).status, 409);
+  const again = (await signIn(device)).body.token;
+  assert.deepEqual((await call('GET', path, { token: again })).body, linked.body);
+  assert.equal((await call('GET', path, { token: other })).body.linked, null);
+  assert.equal((await call('DELETE', path, { token: again })).status, 200);
+  assert.deepEqual((await call('GET', path, { token })).body, { linked: null, pending: null });
+  assert.notEqual((await start('rook_42')).body.pending.code, code);
+});
+
 test('a passkey makes an account, signs in again, and only once per challenge', async () => {
   const device = authenticator();
   const token = await signUp(device);

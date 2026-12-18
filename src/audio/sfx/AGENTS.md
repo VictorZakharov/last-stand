@@ -7,6 +7,10 @@ offline precache, `MUSIC`, and caches each as it's fetched), and its skill's pro
 
 The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 
+- Chess and Wordwatch share the same 17 hero recordings. The original generation IDs, cuts and fades are in
+  [the Wordwatch recording notes](https://github.com/VictorZakharov/last-stand/blob/8fda89fa6ba940a174bd8fe6e0ff6bfffa9c0b59/src/audio/sfx/AGENTS.md).
+  Keep the take order in `core/sounds/emotes.ts` aligned with the vowels in `entities/models/emoteSpeech.ts`.
+
 - **Never edit a clip by hand.** Each is cut from the owner's file by `npm run music -- sfx` (a loop by `sfxloop`,
   which prints where it loops): the originals aren't committed (no binary asset is but what the game ships), and the
   cuts below make each again. Name a new one `sfx-<skill>-<sound>.mp3`; it is out of the precache as an MP3 is, by its

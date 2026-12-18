@@ -86,7 +86,7 @@ const GLIDE = { least: 0.28, aSquare: 0.06, most: 0.75 } as const;
 /** how high a piece is lifted as it's carried (m, its foot over where it'd stand): a move's none, slid along the
  *  board on its felt (a straight line, the way clear: "a friction sounding thing" as it goes, from Kenneth); a
  *  knight's hop, over a bishop or a queen beside its way (5.1 and 5.7 cm tall); over everything, a piece taken
- *  carried across the board to its catch and a castling rook over its king as he moves (7.7 cm, lifted a move's); a
+ *  carried across the board to its catch (a castling rook uses the set's measured king height instead); a
  *  catch's piece moved along its line to make room */
 const LIFT = { move: 0, hop: 0.06, over: 0.1, room: 0.008 } as const;
 /** The pieces put back to the start as a game ends (Kenneth: "all pieces move back in orderely fasion smoothly, one by
@@ -109,7 +109,7 @@ export interface Landing {
 /** A piece being carried: from where to where (the board's frame), its turn at each end and its lift, what a pawn
  *  becomes as it lands (shown then in its place), what it is as it lands, when it sets off and how long it takes (s),
  *  and whether its landing's been told (put home, each is told as it lands, not all as the last does). */
-interface Glide { n: Node; from: Vec3; to: Vec3; lift: number; becomes: Node | null;
+interface Glide { n: Node; from: Vec3; to: Vec3; lift: number; castle: boolean; becomes: Node | null;
   landing: Landing; at: number; long: number; told: boolean }
 
 export interface ChessTable {
@@ -672,11 +672,13 @@ function carry(want: readonly Wanted[], home = false): number {
     const from = n.userData.place as number;
     const why: Landing['why'] = home ? 'home' : w.place < OFF_BOARD ? 'move' : from < OFF_BOARD ? 'taken' : 'room';
     const p = n.userData.piece as Piece;
-    const lift = why === 'taken' || why === 'home' || (p.k === 'r' && kingMoves) ? LIFT.over : why === 'room' ? LIFT.room
+    const castle = why === 'move' && p.k === 'r' && kingMoves;
+    const lift = castle ? table!.heights.k + 0.024
+      : why === 'taken' || why === 'home' ? LIFT.over : why === 'room' ? LIFT.room
       : p.k === 'n' ? LIFT.over : grasp ? 0.038 : LIFT.move;
     placeLocal(w.place, there);
     glides.push({
-      n, from: n.position.clone(), to: there.clone(), lift, becomes,
+      n, from: n.position.clone(), to: there.clone(), lift, castle, becomes,
       landing: { piece: w.p, square: w.place < OFF_BOARD ? w.place : -1, why }, at: 0, long: 0, told: false,
     });
     n.userData.moving = true;
@@ -720,7 +722,7 @@ function carry(want: readonly Wanted[], home = false): number {
   const duration = Math.min(GLIDE.most, GLIDE.least + GLIDE.aSquare * far);
   glideLong = 0;
   for (const g of glides) {
-    g.long = g.landing.why === 'taken' ? 0.72 : grasp ? Math.max(0.52, duration) : duration;
+    g.long = g.castle ? 0.76 : g.landing.why === 'taken' ? 0.72 : grasp ? Math.max(0.52, duration) : duration;
     g.at = glideLong;
     glideLong += g.long;
   }
@@ -759,10 +761,11 @@ export function stepGlides(dt: number): void {
     if (t < 1) all = false;
     // A held piece starts and lands at rest. Lift before crossing the rank,
     // leaving extra vertical travel at each end for the crowded capture rows.
-    const lead = g.landing.why === 'taken' ? 0.2 : grasp ? 0.1 : 0;
+    // Clear the crown before crossing the king, even on the shorter kingside path.
+    const lead = g.castle ? 0.25 : g.landing.why === 'taken' ? 0.2 : grasp ? 0.1 : 0;
     const over = lead ? smooth(Math.max(0, Math.min(1, (t - lead) / (1 - 2 * lead))))
       : t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
-    const up = grasp ? smooth(Math.min(1, Math.min(t, 1 - t) / 0.3)) : 1 - (2 * t - 1) ** 4;
+    const up = grasp || g.castle ? smooth(Math.min(1, Math.min(t, 1 - t) / (g.castle ? lead : 0.3))) : 1 - (2 * t - 1) ** 4;
     g.n.position.lerpVectors(g.from, g.to, over);
     g.n.position.y += g.lift * up;
     if (t >= 1) {
