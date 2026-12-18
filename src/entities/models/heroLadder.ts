@@ -12,8 +12,8 @@ import { detailSettled, farIndex, rungIndex } from './shadowDetail';
 
 /** `on`: the ladder (off: whole within `FAR`, the far rung past it); `px`: the most of the screen's pixels a rung's
  *  error may cover; `down`: the share of `px` a coarser rung's must be under before he steps down to it, so he never
- *  flips between two at one distance */
-export const HERO_LADDER = tunable('heroLadder', { on: 1, px: 1, down: 0.8 });
+ *  flips between two at one distance; `force`: every hero on that rung (a harness's, `lab ladder`), -1 none */
+export const HERO_LADDER = tunable('heroLadder', { on: 1, px: 1, down: 0.8, force: -1 });
 
 /** each rung's error off his surface (m): 0 whole, 1 `farIndex`'s, 2 to 4 `rungIndex`'s (`DETAIL` in
  *  `shadowDetail.ts`) */
@@ -35,6 +35,7 @@ export function pixelsPerMetre(distance: number): number {
 
 /** The rung a hero stood on at `rung` is drawn from at `distance` from the camera. */
 export function rungAt(rung: number, distance: number): number {
+  if (HERO_LADDER.force >= 0) return Math.min(HERO_LADDER.force, TOP_RUNG);
   if (!HERO_LADDER.on) return distance > (rung > 0 ? FAR.back : FAR.out) ? 1 : 0;
   const perMetre = pixelsPerMetre(distance);
   let fits = 0;

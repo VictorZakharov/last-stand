@@ -10,7 +10,7 @@
 // on every run (`detailWork`). `?shadowDetail=1` casts and draws every triangle, for A/B.
 import { Attribute, Geometry } from '../../engine/api/index.ts';
 import { perfClock } from '../../core/perfClock.ts';
-import { simplifiedIndex, type Detail, type Simplifier } from './simplifyIndex.ts';
+import { simplifiedIndex, type Detail, type Looks, type Simplifier } from './simplifyIndex.ts';
 import type { SimplifyAsked, SimplifyMade } from './simplify.worker.ts';
 
 /** what a geometry's fewer triangles are for: its shadow, or the frame from afar */
@@ -120,6 +120,25 @@ function positionsOf(geometry: Geometry): Float32Array {
   return positions;
 }
 
+/** `geometry`'s normals and colours, six floats a vertex (white where it has no colours), or null where it has no
+ *  normals: what a rung keeps as it keeps the shape (`Looks`). */
+function looksOf(geometry: Geometry): Looks | null {
+  const normal = geometry.attributes.normal;
+  if (!normal) return null;
+  const colour = geometry.attributes.color;
+  const count = geometry.attributes.position.count;
+  const looks = new Float32Array(count * 6);
+  for (let i = 0; i < count; i++) {
+    looks[i * 6] = normal.getX(i);
+    looks[i * 6 + 1] = normal.getY(i);
+    looks[i * 6 + 2] = normal.getZ(i);
+    looks[i * 6 + 3] = colour ? colour.getX(i) : 1;
+    looks[i * 6 + 4] = colour ? colour.getY(i) : 1;
+    looks[i * 6 + 5] = colour ? colour.getZ(i) : 1;
+  }
+  return looks;
+}
+
 /** `geometry`'s index as its own list of corners (one made of its vertices in order where it has none), or null where
  *  it has too few triangles to be worth simplifying. */
 function indexOf(geometry: Geometry, minTris = WORTH): Uint32Array | null {
@@ -134,7 +153,8 @@ function indexOf(geometry: Geometry, minTris = WORTH): Uint32Array | null {
 /** `geometry`'s triangles simplified for `use` on the page, or null where it has too few or gives up too few. */
 function simplified(simplify: Simplifier, geometry: Geometry, use: Use): Uint32Array | null {
   const index = indexOf(geometry, worthFor(use));
-  return index && simplifiedIndex(simplify, index, positionsOf(geometry), DETAIL[use]);
+  const looks = DETAIL[use].rung ? looksOf(geometry) : null;
+  return index && simplifiedIndex(simplify, index, positionsOf(geometry), DETAIL[use], looks);
 }
 
 /** The worker, started once: a reply kept as its geometry's fewer triangles; one that fails hands what it was making
@@ -173,8 +193,9 @@ function sendOff(to: Worker, geometry: Geometry, use: Use): void {
   const positions = positionsOf(geometry).slice();
   const id = ++lastId;
   sent.set(id, { geometry, use });
-  const message: SimplifyAsked = { id, index, positions, detail: DETAIL[use] };
-  to.postMessage(message, [index.buffer, positions.buffer]);
+  const looks = DETAIL[use].rung ? looksOf(geometry) : null;
+  const message: SimplifyAsked = { id, index, positions, detail: DETAIL[use], looks };
+  to.postMessage(message, looks ? [index.buffer, positions.buffer, looks.buffer] : [index.buffer, positions.buffer]);
 }
 
 /** For a harness (tools/lab): the fewer triangles made on the page from now on, what the worker was making asked for
