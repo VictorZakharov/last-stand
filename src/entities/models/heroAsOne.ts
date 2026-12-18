@@ -557,6 +557,12 @@ export class HeroAsOne {
     activeHeroes.add(this);
   }
 
+  /** The merged meshes he's drawn by now, the shadow's own left out (the lab's census counts their triangles). */
+  drawnMeshes(): SkinnedMesh[] {
+    if (!this.built) return [];
+    return this.slots.filter((slot) => !slot.shadowOnly && slot.mesh.parent).map((slot) => slot.mesh);
+  }
+
   /** World-space distance from this hero root to `camPos` (handles nested Hall plinths as well as scene roots). */
   worldDistanceTo(camPos: Vec3): number {
     return this.obj.getWorldPosition(scratchHeroPos).distanceTo(camPos);

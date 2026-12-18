@@ -50,6 +50,7 @@ import { crowdComing, crowdPictures, foesSeen, wholeAndCopy, type Coming, type S
 import { isSwarmCoreFrameActive, SC_OUT_PACKED } from '../../../src/entities/swarmCoreBridge';
 import { watchSwaps } from './perfSwaps';
 import { watchJitter } from './perfJitter';
+import { countHeroes, heroCensusLines } from './heroCensus';
 import { filmRoundHero } from './perfFilm';
 import { firstShown, shownMaterials, watchAdds, type ShownMaterials } from './shownMaterials';
 import { keysRead, readingProblem, storageReadsBetween, storageReadsSoFar, type StorageCount } from './storageReads';
@@ -231,6 +232,8 @@ interface Phase {
   partners?: { each: number; all: number; own: number; posed: number };
   /** the pose worker's line for the phase (`poseApartLine`), while it poses the partners */
   apart?: string[];
+  /** with `--partners`: the heroes' census of the phase's last frame (`heroCensus.ts`) */
+  census?: string[];
 }
 
 /** the partners walking round the hero while a phase is timed (`--partners`), none solo */
@@ -369,6 +372,7 @@ async function timePhase(lab: Lab, name: string, count: number, input: (f: numbe
   }
   if (party) phase.partners = party.spent();
   if (party) phase.apart = poseApartLine();
+  if (party) phase.census = heroCensusLines(countHeroes(RUST.bridge?.stats.triangles ?? 0));
   return phase;
 }
 
@@ -500,7 +504,7 @@ function phaseLines(phase: Phase, device?: Device): string[] {
       + `its records written ${ms(of((frame) => frame.renderParts.walk).median)}, `
       + `the engine's own ${ms(of((frame) => frame.renderParts.engine).median)}`,
     ...(device ? [deviceLine(device, gpu.whole)] : []),
-    ...(phase.partners ? [partnersLine(phase.partners), ...phase.apart ?? []] : []),
+    ...(phase.partners ? [partnersLine(phase.partners), ...phase.apart ?? [], ...phase.census ?? []] : []),
     `  draws ${Math.round(of((frame) => frame.draws).median)} (most ${most((frame) => frame.draws)}), programs `
       + `switched ${Math.round(of((frame) => frame.switches).median)} (most ${most((frame) => frame.switches)}), `
       + `materials switched ${Math.round(of((frame) => frame.materials).median)}, `
