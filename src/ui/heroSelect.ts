@@ -162,8 +162,10 @@ function readied(): void {
   if (!heroSelectOpen() || !hallOpen()) return;
   document.querySelectorAll<HTMLElement>('.hs-tabs button').forEach((b, i) => {
     const share = hallProgress(hallSlots()[i]);
-    b.classList.toggle('cold', share < 1);
-    b.style.setProperty('--ready', String(share));
+    const cold = share < 1;
+    if (b.classList.contains('cold') !== cold) b.classList.toggle('cold', cold);
+    const v = (Math.round(share * 100) / 100).toString();
+    if (b.style.getPropertyValue('--ready') !== v) b.style.setProperty('--ready', v);
   });
   chooseLabel();
 }
@@ -185,21 +187,25 @@ function chooseLabel(): void {
   const cls = CLASSES[id];
   const share = hallProgress(slot);
   const button = chooseEl();
-  button.classList.toggle('cold', share < 1);
-  button.classList.toggle('queued', share < 1 && pendingChoice === slot);
+  const cold = share < 1;
+  const queued = cold && pendingChoice === slot;
+  if (button.classList.contains('cold') !== cold) button.classList.toggle('cold', cold);
+  if (button.classList.contains('queued') !== queued) button.classList.toggle('queued', queued);
   // (in the colour of the hero it stands on, as his name below is: from play, "match color of label on hero on hover
   // to the hero color we are using below")
-  button.style.setProperty('--cc', cls.accent);
-  if (share < 1) {
-    const action = pendingChoice === slot ? 'Queued · ' : '';
+  if (button.style.getPropertyValue('--cc') !== cls.accent) button.style.setProperty('--cc', cls.accent);
+  if (cold) {
+    const action = queued ? 'Queued · ' : '';
     const label = `${action}${Math.min(99, Math.round(share * 100))}%`;
     if (button.textContent !== label) button.textContent = label;
     return;
   }
   // (another hero under the mouse: a click brings him into focus, as his name does; from play, "missing label for
   // non current hero")
-  if (i !== hallFocus()) button.textContent = `Select the ${cls.name}`;
-  else button.textContent = !first && id === G.profile.classId ? `Stay the ${cls.name}` : `Play the ${cls.name}`;
+  const label = i !== hallFocus()
+    ? `Select the ${cls.name}`
+    : !first && id === G.profile.classId ? `Stay the ${cls.name}` : `Play the ${cls.name}`;
+  if (button.textContent !== label) button.textContent = label;
 }
 
 /** The hero the label stands on: the one under the mouse, else the one in focus. */
@@ -379,7 +385,9 @@ export function placeChoice(): void {
   const loading = hallProgress(hallSlots()[labelled()]) < 1;
   const y = loading ? at.top - (at.bottom - at.top) * 0.06 : at.bottom - (at.bottom - at.top) * CHOICE_UP;
   const x = at.x + CHOICE_PLACE.aside;
-  chooseEl().style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+  const transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+  const button = chooseEl();
+  if (button.style.transform !== transform) button.style.transform = transform;
 }
 
 /** The label shown while the mouse is over a hero (outlined), on him, hidden as it leaves. */

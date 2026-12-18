@@ -18,7 +18,7 @@ import type { GameScreen } from '../core/screen';
 import { rigMorePointLights, rigPointLights } from '../core/webgpu';
 import { castBreakablesAsOne, type BreakableShadows } from './breakableShadows';
 import { bakeStaticShadows, drawStillShadows, envMap, lampFaceDrawn, lampShadowsAsked, nextLampFace, type Biome, type BiomeBuilder, type BiomeLook } from './props';
-import { mergeStill } from './stillMerge';
+import { mergeStillSteps } from './stillMerge';
 import { countGhosts, depthOfWhatStaysWhole } from '../core/seeThrough';
 import { GHOST_COUNT_LAYER } from '../core/layers';
 import { trimShadowCasters } from './culling';
@@ -95,7 +95,7 @@ export const painted = (): Promise<void> => new Promise((resolve) => {
 });
 
 /** the most of the village's build run in one task before the boot paints a frame (ms) */
-const VILLAGE_SLICE_MS = 40;
+const VILLAGE_SLICE_MS = 24;
 /** the most of a fight biome's build run in one task under its loading bar (ms) */
 const BIOME_SLICE_MS = 6;
 
@@ -205,7 +205,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   // (its casters aren't trimmed to a shadow camera: the sun goes round it with the hour)
   bakeStaticShadows(villageGroup);
   await painted();
-  mergeStill(villageGroup);
+  await builtInSlices(mergeStillSteps(villageGroup), painted, VILLAGE_SLICE_MS);
   sortColumnsAsOne(villageGroup);
   depthOfWhatStaysWhole(villageGroup);
   countGhosts(villageGroup, GHOST_COUNT_LAYER);

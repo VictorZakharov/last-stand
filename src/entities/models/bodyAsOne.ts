@@ -301,21 +301,26 @@ export function mergeParts(
     const cols = colourSize ? g.attributes.color : undefined;
     const sIdxAttr = skin ? g.attributes.skinIndex : undefined;
     const sWtAttr = skin ? g.attributes.skinWeight : undefined;
+    const uvArr = uvs && !uvs.normalized ? uvs.array : null;
+    const colArr = cols && !cols.normalized ? cols.array : null;
+    const sIdxArr = sIdxAttr && !sIdxAttr.normalized ? sIdxAttr.array : null;
+    const sWtArr = sWtAttr && !sWtAttr.normalized ? sWtAttr.array : null;
 
     const remap = new Uint32Array(vCount);
     for (let i = 0; i < vCount; i++) {
-      const px = scratchPos[i * 3], py = scratchPos[i * 3 + 1], pz = scratchPos[i * 3 + 2];
-      const nx = scratchNorm[i * 3], ny = scratchNorm[i * 3 + 1], nz = scratchNorm[i * 3 + 2];
-      const u = uvs ? uvs.getX(i) : 0;
-      const v = uvs ? uvs.getY(i) : 0;
-      const si0 = sIdxAttr ? sIdxAttr.getComponent(i, 0) : joint;
-      const si1 = sIdxAttr ? sIdxAttr.getComponent(i, 1) : 0;
-      const si2 = sIdxAttr ? sIdxAttr.getComponent(i, 2) : 0;
-      const si3 = sIdxAttr ? sIdxAttr.getComponent(i, 3) : 0;
-      const sw0 = sWtAttr ? sWtAttr.getComponent(i, 0) : 1;
-      const sw1 = sWtAttr ? sWtAttr.getComponent(i, 1) : 0;
-      const sw2 = sWtAttr ? sWtAttr.getComponent(i, 2) : 0;
-      const sw3 = sWtAttr ? sWtAttr.getComponent(i, 3) : 0;
+      const i2 = i * 2, i3 = i * 3, i4 = i * 4;
+      const px = scratchPos[i3], py = scratchPos[i3 + 1], pz = scratchPos[i3 + 2];
+      const nx = scratchNorm[i3], ny = scratchNorm[i3 + 1], nz = scratchNorm[i3 + 2];
+      const u = uvArr ? uvArr[i2] : uvs ? uvs.getX(i) : 0;
+      const v = uvArr ? uvArr[i2 + 1] : uvs ? uvs.getY(i) : 0;
+      const si0 = sIdxArr ? sIdxArr[i4] : sIdxAttr ? sIdxAttr.getComponent(i, 0) : joint;
+      const si1 = sIdxArr ? sIdxArr[i4 + 1] : sIdxAttr ? sIdxAttr.getComponent(i, 1) : 0;
+      const si2 = sIdxArr ? sIdxArr[i4 + 2] : sIdxAttr ? sIdxAttr.getComponent(i, 2) : 0;
+      const si3 = sIdxArr ? sIdxArr[i4 + 3] : sIdxAttr ? sIdxAttr.getComponent(i, 3) : 0;
+      const sw0 = sWtArr ? sWtArr[i4] : sWtAttr ? sWtAttr.getComponent(i, 0) : 1;
+      const sw1 = sWtArr ? sWtArr[i4 + 1] : sWtAttr ? sWtAttr.getComponent(i, 1) : 0;
+      const sw2 = sWtArr ? sWtArr[i4 + 2] : sWtAttr ? sWtAttr.getComponent(i, 2) : 0;
+      const sw3 = sWtArr ? sWtArr[i4 + 3] : sWtAttr ? sWtAttr.getComponent(i, 3) : 0;
 
       const qx = Math.round(px * 1e4);
       const qy = Math.round(py * 1e4);
@@ -338,8 +343,15 @@ export function mergeParts(
         if (colourSize && cols) {
           let colMatch = true;
           const cc = cand * colourSize;
-          for (let c = 0; c < colourSize; c++) {
-            if (Math.abs(colour[cc + c] - cols.getComponent(i, c)) > 1e-3) { colMatch = false; break; }
+          if (colArr) {
+            const ic = i * colourSize;
+            for (let c = 0; c < colourSize; c++) {
+              if (Math.abs(colour[cc + c] - colArr[ic + c]) > 1e-3) { colMatch = false; break; }
+            }
+          } else {
+            for (let c = 0; c < colourSize; c++) {
+              if (Math.abs(colour[cc + c] - cols.getComponent(i, c)) > 1e-3) { colMatch = false; break; }
+            }
           }
           if (!colMatch) continue;
         }
@@ -357,7 +369,12 @@ export function mergeParts(
         if (keepUv) { uv[idx * 2] = u; uv[idx * 2 + 1] = v; }
         if (colourSize && cols) {
           const oc = idx * colourSize;
-          for (let c = 0; c < colourSize; c++) colour[oc + c] = cols.getComponent(i, c);
+          if (colArr) {
+            const ic = i * colourSize;
+            for (let c = 0; c < colourSize; c++) colour[oc + c] = colArr[ic + c];
+          } else {
+            for (let c = 0; c < colourSize; c++) colour[oc + c] = cols.getComponent(i, c);
+          }
         }
         const o4 = idx * 4;
         skinIndex[o4] = si0; skinIndex[o4 + 1] = si1; skinIndex[o4 + 2] = si2; skinIndex[o4 + 3] = si3;

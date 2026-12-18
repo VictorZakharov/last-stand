@@ -95,28 +95,40 @@ function mossByte(x: number, y: number, otherSide: Set<number>): number {
 
 let table: DataTexture | null = null;
 let tableBytes: Uint8Array | null = null;
+let tableFloatsR: Float32Array | null = null;
+let tableFloatsG: Float32Array | null = null;
 
 /** Build or return the raw 256x256 RGBA hash lattice bytes (R: paving/blades, G: meadow mask, B: the moss). */
 function noiseBytes(): Uint8Array {
   if (tableBytes) return tableBytes;
   const data = new Uint8Array(SIDE * SIDE * 4);
+  const floatsR = new Float32Array(SIDE * SIDE);
+  const floatsG = new Float32Array(SIDE * SIDE);
   const otherSide = otherSideCells();
   for (let y = 0; y < SIDE; y++) {
     for (let x = 0; x < SIDE; x++) {
-      const at = (y * SIDE + x) * 4;
-      data[at] = Math.round(hashOf(x, y, 127.1, 311.7) * 255);
-      data[at + 1] = Math.round(hashOf(x, y, 269.5, 183.3) * 255);
+      const idx = y * SIDE + x;
+      const at = idx * 4;
+      const r = Math.round(hashOf(x, y, 127.1, 311.7) * 255);
+      const g = Math.round(hashOf(x, y, 269.5, 183.3) * 255);
+      data[at] = r;
+      data[at + 1] = g;
       data[at + 2] = mossByte(x, y, otherSide);
       data[at + 3] = 255;
+      floatsR[idx] = r / 255;
+      floatsG[idx] = g / 255;
     }
   }
   tableBytes = data;
+  tableFloatsR = floatsR;
+  tableFloatsG = floatsG;
   return data;
 }
 
 /** CPU evaluator matching `noiseWgsl`'s `_r`/`_g` gather+smoothstep lattice to the byte, for static ground bakes. */
 export function sampleNoiseTable(x: number, y: number, channel: 0 | 1): number {
-  const bytes = noiseBytes();
+  if (!tableFloatsR) noiseBytes();
+  const src = channel === 0 ? tableFloatsR! : tableFloatsG!;
   const ix = Math.floor(x);
   const iy = Math.floor(y);
   let fx = x - ix;
@@ -127,10 +139,12 @@ export function sampleNoiseTable(x: number, y: number, channel: 0 | 1): number {
   const y0 = iy & (SIDE - 1);
   const x1 = (x0 + 1) & (SIDE - 1);
   const y1 = (y0 + 1) & (SIDE - 1);
-  const c00 = bytes[(y0 * SIDE + x0) * 4 + channel] / 255;
-  const c10 = bytes[(y0 * SIDE + x1) * 4 + channel] / 255;
-  const c01 = bytes[(y1 * SIDE + x0) * 4 + channel] / 255;
-  const c11 = bytes[(y1 * SIDE + x1) * 4 + channel] / 255;
+  const r0 = y0 * SIDE;
+  const r1 = y1 * SIDE;
+  const c00 = src[r0 + x0];
+  const c10 = src[r0 + x1];
+  const c01 = src[r1 + x0];
+  const c11 = src[r1 + x1];
   const a = c00 + (c10 - c00) * fx;
   const b = c01 + (c11 - c01) * fx;
   return a + (b - a) * fy;

@@ -496,11 +496,15 @@ async function buildDisplay(id: string, profile: Profile, pause: () => Promise<v
 // job can populate the cache, but only the opening which asked for it can put it on a plinth.
 let buildingRow = Promise.resolve();
 let loadingRow = false;
-const ROW_SLICE_MS = 5;
+const ROW_SLICE_LOADING_MS = 8;
+const ROW_SLICE_LIVE_MS = 1.5;
 function startRow(step: () => Promise<void>): void {
   approach('heroes');
   want('heroes');
   const row = slots;
+  // Build the focused hero quickly while covered by the loading screen, then pace off-focus plinths to
+  // 1.5 ms slices once the focused hero is standing so Hero Select stays smooth at 144 Hz.
+  const rowSlice = (): number => (row[focus]?.hero ? ROW_SLICE_LIVE_MS : ROW_SLICE_LOADING_MS);
   buildingRow = buildingRow.catch(error => console.error('Hall preparation failed', error)).then(async () => {
     await warmed('heroes');
     if (row !== slots) return;
@@ -519,15 +523,15 @@ function startRow(step: () => Promise<void>): void {
         const pause = heroBuildStep(step, progress, 0, 2);
         await pause();
         if (row !== slots) return;
-        if (!shownInGear(id, profile)) await buildDisplay(id, profile, pause, ROW_SLICE_MS);
+        if (!shownInGear(id, profile)) await buildDisplay(id, profile, pause, rowSlice);
         if (row !== slots) return;
         const player = kept.get(id)!.player;
         if (!stillSince.has(player)) {
-          await builtInSlices(restingSteps(player, hallPlinth(row.indexOf(slot)), ROW.facing), pause, ROW_SLICE_MS);
+          await builtInSlices(restingSteps(player, hallPlinth(row.indexOf(slot)), ROW.facing), pause, rowSlice);
         }
         if (row !== slots) return;
         progress(0.5);
-        await prepareSpareHero(id, heroBuildStep(step, progress, 1, 2), ROW_SLICE_MS);
+        await prepareSpareHero(id, heroBuildStep(step, progress, 1, 2), rowSlice);
         if (row !== slots) return;
         standInHall(slot);
         performance.mark('hero ready ' + CLASSES[id].model);
@@ -652,7 +656,7 @@ function* mergedSteps(player: Player): Generator<void, void, undefined> {
 }
 
 /** how many of a hero's meshes are handed to the engine a piece (`handedOver`) */
-const HANDED_A_PIECE = 8;
+const HANDED_A_PIECE = 3;
 
 /** `hero`'s meshes handed to the engine ahead of his first frame on the dais, a few a piece: met first in that frame,
  *  his geometry was made there, 90 to 150 ms of a frame with the CPU 4 times slower (`npm run stalls -- --scenario

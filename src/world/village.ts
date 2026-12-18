@@ -54,8 +54,9 @@ import { mergeChildren } from './stillMerge';
 import { asLeaves, asTree, movesInShadows, boxWithUV, contactShadows, setInstance, standStill, type Biome, type BiomeLook, type EnvColours, type Portal, type RGB, type Updater } from './props';
 import { buildMeadow, meadowGround, MeadowMask, setMeadowOccluders, type MaskUniforms } from './meadow';
 import {
-  barGeometry, chased, CoinBed, coinFaces, coinGeometry, coinsPile, crownGeometry, crownPointAngle, crownPoints, gemGeometry,
-  gobletGeometry, keyholeGeometry, lockPlate, plateGeometry, quiltedLining, type LaidCoin,
+  barGeometry, chased, CoinBed, coinFaces, coinsPile, crownGeometry, crownPointAngle, crownPoints, gemGeometry,
+  gobletGeometry, keyholeGeometry, lockPlate, mergeCoins, plateGeometry, quiltedLining, type LaidCoin,
+  type PlacedCoin,
 } from './hoardPieces';
 import { growTree, type TreeKind, thinnedLeaves } from './ezTrees';
 import { TREE_KINDS } from './forest';
@@ -840,7 +841,9 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   yield;
   // (the hall stands still too: its 300 parts' matrices were made again every frame; its roof and front wall,
   // hidden over the hero inside, are kept out of the merge)
-  const hall = stillBuilt(scene, () => buildHall(scene, wall, levels, M, obstacles, updaters));
+  const hallFrom = scene.children.length;
+  const hall = yield* buildHallSteps(scene, wall, levels, M, obstacles, updaters);
+  markStill(scene, hallFrom);
   // (the close views' near plane kept off its columns, as off the wall: cut by it, one a hand before the camera
   // was a sliver down the screen, #948)
   keepNearOff('village', [...ROOM_COLUMNS.map(withItsTorch), ...PORTICO_COLUMNS]);
@@ -1514,11 +1517,11 @@ function cheek(scene: Node, wall: Wall, M: Mats, x: number, z0: number, z1: numb
  *  windows down the long ones, a stone-framed double door standing open in the front one under a portico of four
  *  columns with a torch either side of the door, two rows of columns down the inside to a dais at the far end where
  *  the other heroes stand, the two braziers behind them (the still shadows' lights), and a roof. */
-function buildHall(scene: Node, wall: Wall, levels: Levels, M: Mats, obstacles: Obstacle[],
-  updaters: Updater[]): {
-  cutaway: Node[]; torches: Vec3[]; dais: Vec3[]; porch: Vec3[];
-  porchFires: Node; flickers: PointLight[];
-} {
+function* buildHallSteps(scene: Node, wall: Wall, levels: Levels, M: Mats, obstacles: Obstacle[],
+  updaters: Updater[]): Generator<void, {
+    cutaway: Node[]; torches: Vec3[]; dais: Vec3[]; porch: Vec3[];
+    porchFires: Node; flickers: PointLight[];
+  }, undefined> {
   const y0 = TERRACE.high, X = TERRACE.x, half = HALL.half, thick = HALL.half - HALL.inHalf;
   const eaves = HALL.wallHigh;
   const back = HALL.wall - thick, face = HALL.door, front = COLONNADE.z + 0.5;
@@ -1593,6 +1596,7 @@ function buildHall(scene: Node, wall: Wall, levels: Levels, M: Mats, obstacles: 
   walling(frontWall, dh * 2, eaves - high, thick, X, y0 + high, face - thick / 2, facade);
   const leaves = hallDoor(frontWall, M, X, y0, face);
   for (const part of frontWall.children.slice(inWall)) wall.add(part, false, 'wall', true);
+  yield;
   const ceiling = y0 + eaves - ROOF.ceiling - 0.32;
   M.column.userData[COLUMN_SHAFT] = true;
   // (what stands free in it, thinned further: interior columns and the portico as separate groups so interior columns
@@ -1628,6 +1632,7 @@ function buildHall(scene: Node, wall: Wall, levels: Levels, M: Mats, obstacles: 
   const porchLit: TorchLit = { fires: porchFires, updaters, flickers: lit.flickers };
   const porch = [-1, 1].map((s) => wallTorch(frontWall, M, porchLit, X + s * PORCH_TORCH.x, y0 + PORCH_TORCH.up, face, 0,
     1, true, PORCH_TORCH.out));
+  yield;
   // the portico: a pair of columns either side, one entablature across the whole front
   const portico = new Node();
   const shaft = porticoShaft(COLONNADE.high);
@@ -2055,15 +2060,16 @@ function chestHoard(chest: Node, M: Mats, w: number, d: number, h: number): void
   const heapMesh = add(heap, M.gold, 0, 0, 0);
   // the coins lying every way over it, thick enough that the heap reads as coins, of four designs and sizes, most gold
   // of its own shade, some tarnished, a few silver
-  const coins: Geometry[] = [];
+  const coins: PlacedCoin[] = [];
   const bed = new CoinBed(w, d, heapAt);
   const coinOf = ({ x, y, z, turn }: LaidCoin, radius: number): void => {
     const metal = rng();
     const tint = metal < 0.08 ? SILVER : metal < 0.26 ? TARNISHED : GOLDEN;
     const shade = 0.82 + rng() * 0.3;
-    const colour = new Color(tint[0] * shade, tint[1] * shade, tint[2] * shade);
-    coins.push(coinGeometry(Math.floor(rng() * 4), radius, COIN_THICK, colour)
-      .applyQuaternion(turn).translate(x, y, z));
+    coins.push({
+      design: Math.floor(rng() * 4), radius, thick: COIN_THICK,
+      r: tint[0] * shade, g: tint[1] * shade, b: tint[2] * shade, x, y, z, turn,
+    });
   };
   for (let k = 0; k < COINS; k++) {
     // (each dropped on what's under it: the lowest of a few spots, out to the lining, its edge lost in the box's thick walls;
@@ -2085,9 +2091,8 @@ function chestHoard(chest: Node, M: Mats, w: number, d: number, h: number): void
     }
   }
   const coinCount = coins.length;
-  const coinsMesh = add(mergeGeometries(coins)!, M.coin, 0, 0, 0);
+  const coinsMesh = add(mergeCoins(coins), M.coin, 0, 0, 0);
   const perCoin = coinsMesh.geometry.index!.count / coinCount;
-  for (const c of coins) c.dispose();
   // the gems half sunk in it, each cut as a gem is (`gemGeometry`), round and long, large and small
   const stones = GEM_TINTS.map((tint, k) => gemGeometry(85 + k, tint));
   const gemsAt: [number, number, number][] = [[-0.3, 0.1, 0.85], [-0.01, -0.17, 0.7], [0.1, 0.17, 0.8], [0.34, -0.05, 0.75],
@@ -2100,14 +2105,16 @@ function chestHoard(chest: Node, M: Mats, w: number, d: number, h: number): void
   });
   // a string of pearls over the heap
   const pearls: Geometry[] = [];
+  const pearlUnit = shapes.sphere(0.012, 10, 8);
   let pearlsOverSkin = 0;
   for (let k = 0; k < 34; k++) {
     // (before the crown, not over it: on the coins' top under it, it hung in an arc across the crown)
     const t = k / 33, x = -0.14 + 0.36 * t, z = 0.13 + 0.05 * Math.sin(t * Math.PI * 2.4);
     const pearlY = bed.topOver(x, z, 0.012) + 0.009;
     pearlsOverSkin += (pearlY - heapAt(x, z)) / 34;
-    pearls.push(shapes.sphere(0.012, 10, 8).translate(x, pearlY, z));
+    pearls.push(pearlUnit.clone().translate(x, pearlY, z));
   }
+  pearlUnit.dispose();
   const pearlsMesh = add(mergeGeometries(pearls)!, M.pearl, 0, 0, 0);
   for (const p of pearls) p.dispose();
   // the goblet stood in the heap at one end, leaning, a ring of stones round its cup

@@ -16,7 +16,7 @@ import { input, isDown } from '../core/input';
 import { viewMode, viewSettled } from '../core/renderer';
 import { uiScales } from './scale';
 import { villageTrees } from '../world/villageTreesSeen';
-import { drawMap, toSheet } from './villageMapArt';
+import { drawMap, drawMapSteps, toSheet } from './villageMapArt';
 import { FOLDS, leavesAt } from './villageMapFold';
 import { hideLeaves, leavesBeforeCamera, putLeavesAway, type MapLeaves } from './villageMapLeaves';
 import { BEHIND, PAPER } from './villageMapPaper';
@@ -207,6 +207,44 @@ export type MapAhead = 'folding' | 'flat' | 'done';
  * Over the loading screen, not under it: Chrome draws nothing an opaque layer covers, and a turned panel's programs
  * are its drawing's.
  */
+/** Paced boot version of `layOutMapAhead` that yields via `yieldStep` between map-painting stages. */
+export async function layOutMapAheadPaced(stage: MapAhead, yieldStep: () => Promise<void>): Promise<void> {
+  root.classList.toggle('ahead', stage !== 'done');
+  if (stage === 'done') {
+    if (wanted) return;
+    root.classList.add('hidden');
+    root.classList.remove('open', 'flat');
+    root.style.removeProperty('--vm-open');
+    return;
+  }
+  root.classList.remove('hidden');
+  root.classList.add('open');
+  await drawSheetPaced(yieldStep);
+  layNames();
+  const flat = stage === 'flat';
+  layPanels();
+  root.style.setProperty('--vm-open', flat ? '1' : '0.5');
+  root.classList.toggle('flat', flat);
+}
+
+/** The sheet drawn in yielded steps during boot so the loading screen keeps painting. */
+async function drawSheetPaced(yieldStep: () => Promise<void>): Promise<void> {
+  const ratio = devicePixelRatio || 1;
+  const w = Math.round(sheet.clientWidth * ratio), h = Math.round(sheet.clientHeight * ratio);
+  const key = `${w}x${h}|${villageTrees.length}`;
+  if (!w || !h || drawnAt === key) return;
+  drawnAt = key;
+  const whole = canvasOf(w, h);
+  for (const _ of drawMapSteps(ctx2d(whole), w, h)) await yieldStep();
+  const pw = Math.ceil(w / FOLDS.across), ph = Math.ceil(h / FOLDS.down);
+  for (const [i, { canvas }] of panels.entries()) {
+    const column = i % FOLDS.across, row = Math.floor(i / FOLDS.across);
+    canvas.width = pw;
+    canvas.height = ph;
+    ctx2d(canvas).drawImage(whole, column * pw, row * ph, pw, ph, 0, 0, pw, ph);
+  }
+}
+
 export function layOutMapAhead(stage: MapAhead): void {
   root.classList.toggle('ahead', stage !== 'done');
   if (stage === 'done') {

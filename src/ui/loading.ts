@@ -93,17 +93,16 @@ export function prepareExit(): void {
 }
 /** the logo's exit, made ready from when the lobby is laid out (`lobbyLaidOut`) */
 let exit: Promise<LogoBlow | null> | null = null;
-const blowFor = (l: HTMLElement): Promise<LogoBlow | null> => {
+const blowFor = (l: HTMLElement, onHeroes = document.querySelector('#heroes:not(.hidden)') !== null): Promise<LogoBlow | null> => {
   // (the hero selection screen has no logo to gather into: the letters blow away)
-  const onHeroes = document.querySelector('#heroes:not(.hidden)') !== null;
   const target = onHeroes ? null : document.querySelector<HTMLElement>('#menu .logo-art');
   return prepareBlow(l.querySelector<HTMLElement>('.ld-logo')!, target);
 };
 
 /** Call once the lobby is laid out (its logo is where the particles gather): the logo's exit is made ready while
  *  the lobby's warm-up compiles (made as the loop started, it held the reveal up for 0.3 to 1.2 s). */
-export function lobbyLaidOut(): void {
-  if (!exit && !plainExit()) exit = blowFor(el());
+export function lobbyLaidOut(onHeroes?: boolean): void {
+  if (!exit && !plainExit()) exit = blowFor(el(), onHeroes);
 }
 
 /** The loading screen seen through by a thousandth (`on`), or opaque again: Chrome rasters and draws nothing an

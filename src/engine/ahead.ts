@@ -97,6 +97,9 @@ export class Ahead {
     const until = perfClock.now() + budget;
     let visited = 0;
     while (stack.length) {
+      // Behind the live scene (`this.late`), cap concurrent room-layer pipeline compiles so Chrome's GPU
+      // process doesn't stall presentation with a burst of 12 simultaneous compiles right after `loadingLeft`.
+      if (this.late && PIPELINES.compiling >= 2) return false;
       const object = stack.pop()!;
       const isMesh = !!(object as Mesh).isMesh;
       if (isMesh) this.prepareMesh(object as Mesh);
