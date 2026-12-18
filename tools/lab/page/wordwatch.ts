@@ -214,12 +214,12 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
   }
   // A slow boot can put the report prompt over the toolbar mid-game, stealing the phone taps.
   // Reuse the tavern camera angles at the table's actual placed position.
-  const shot: typeof roomShot = (lab, label, notes, aims) => {
+  const shot: typeof roomShot = (lab, label, notes, aims, showHero) => {
     if (home) for (const aim of Object.values(aims)) {
       aim.at.x = watchTable().x;
       aim.at.z = watchTable().z;
     }
-    return roomShot(lab, label, notes, aims);
+    return roomShot(lab, label, notes, aims, showHero);
   };
   const reports = traceConsent();
   const sounds = { ...emoteSounds };
@@ -280,6 +280,7 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       await waitFor(() => G.player.sitting.sat, 480, 'Never seated');
       await lab.clickOn(part('drinks'));
       await take(19, 'menu');
+      const orderedAt = window.__labClock.t;
       await lab.clickOn(part('orders').children[1] as HTMLElement);
       await take(6);
       if (!here()) throw Error('Missing order');
@@ -290,6 +291,16 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       const { x, z, top, r } = TABLES.partyTable;
       const center = builtRoom('tavern').group.localToWorld(new Vec3(x, top, z));
       const guest = G.player.model.joints!, server = keeper.joints;
+      function handsAtTable(label: string) {
+        if (options.film) return;
+        const forward = new Vec3(Math.sin(G.player.facing), 0, Math.cos(G.player.facing));
+        const at = center.clone().addScaledVector(forward, -.69);
+        at.y += .17;
+        moments.push(shot(lab, label, [], {
+          front: { at, from: forward.clone().setY(.46), distance: 1.58, fov: 49 },
+          above: { at, from: forward.clone().setY(3), distance: 1.58, fov: 49 },
+        }, true));
+      }
       // Check the full walk, including the turn away with the empty. Hands alone miss
       // a sleeve through a guest's shoulder or a knee through the edge of the table.
       const bodies = [
@@ -373,6 +384,7 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
         walking++;
       };
       await take(30, 'room');
+      handsAtTable('resting');
       await waitFor(() => keep.doing().step === 'deliver', 3600, 'No delivery');
       // Starting the walk at the tap before settling the mug hit the rig's
       // 20 mm wrist limit. A steady carry peaked at 8 mm per frame at 60 Hz.
@@ -423,6 +435,8 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       };
       await take(7, 'delivery');
       await waitFor(() => here() === 'Served', 270, 'No mug placed');
+      const seconds = (window.__labClock.t - orderedAt) / 1000;
+      handsAtTable('set-down');
       const releaseAt = keep.mugAt(id);
       await take(2);
       const landedAt = keep.mugAt(id);
@@ -442,7 +456,11 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       const onRim = Math.hypot(spot.x - center.x, spot.z - center.z);
       if (across < .33 || onRim > r - .05) problems.push('Unsafe mug position, sideways ' + across + ', radius ' + onRim);
       const miss = releaseAt.distanceTo(spot);
-      if (!lowering || lowering > 48 || delivery > 78) problems.push('Slow or missing mug delivery');
+      if (!lowering || lowering > 35 || delivery > 60) problems.push('Slow or missing mug delivery');
+      if (seconds > 18) problems.push('Order took ' + seconds.toFixed(2) + ' s');
+      for (const key of ['Served L', 'Served R']) {
+        if ((clearance.get(key) ?? Infinity) > .003) problems.push(key + ' hovering above table');
+      }
       if (miss > .04 || landedAt.distanceTo(spot) > .003) problems.push('Mug did not settle under his hand');
       if (!keep.mugMesh(id).visible || mug.place.at !== 'table' || !mug.full) problems.push('Missing cider on table');
       await lab.clickOn(part('board'));
@@ -492,7 +510,8 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       }
       return { text: 'Cider ' + id + ' served, lifted twice, set down full, drunk, collected. Largest step ' +
         Math.round(worst * 1000) + ' mm ' + at + '\nCarrying for ' + walking + ' frames, largest wrist / elbow step ' +
-        Math.round(wrist * 1000) + ' / ' + Math.round(elbow * 1000) + ' mm\nDelivery at 60 Hz: ' +
+        Math.round(wrist * 1000) + ' / ' + Math.round(elbow * 1000) + ' mm\nOrder to table ' +
+        seconds.toFixed(2) + ' s. Delivery at 60 Hz: ' +
         lowering + ' frames to contact, ' + delivery + ' including release, ' + Math.round(miss * 1000) +
         ' mm from rest\n' + gaps + '\nTable clearance: ' + report.join(', '), problems, moments };
     }

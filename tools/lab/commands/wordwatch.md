@@ -9,8 +9,10 @@ Both wrist and elbow must move at most 15 mm per frame at 60 Hz. The test also c
 body clearance against the guest and tabletop during the approach, release and collection.
 Check both arms from shoulder to fingertips and measure the mug's offset along the guest's left or right.
 Checking joints alone missed a 10 cm overlap of Bertram's forearm with the Ranger's arm on collection.
-At 60 Hz the mug must come within 4 cm of its spot in 48 frames, settle in the next
-six frames and finish the release within 78 frames. Check both sides of a stool.
+In the solo deal, time the entire order from the menu click to service, including the walk to the
+shelf and the pour (18 seconds at most). At 60 Hz the mug must come within 4 cm of its spot in
+35 frames, settle in the next six frames and finish the release within 60 frames. Both resting hands
+must touch the top within 3 mm. Check the front and overhead views at rest and on release.
 
 Use `npm run lab -- coop --scenarios wordwatch --party 4 --pictures` to seat four real game pages, compare the keeper and reader views, have both pairs play, and break the deal on leaving. The same scenario with two or three pages checks the cooperative rotation.
 

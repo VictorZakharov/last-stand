@@ -1280,7 +1280,9 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       return { at: palm, flat: W(x - nx, y + BRACE_PALM, z - nz).sub(palm) };
     };
     return [...(onBar ? [] : walkOut(spot)), walkTo(spot), ...(onBar ? drawIn(id, spot) : []), {
-      name: delivery ? 'deliver' : 'collect', spot, dur: atSeats ? .92 : shift ? BENCH_REACH.duration : TASK.collect,
+      // He arrives carrying the full mug. Coming back empty-handed, allow
+      // the swinging arm time to lift over the rim before closing his grip.
+      name: delivery ? 'deliver' : 'collect', spot, dur: delivery ? .74 : atSeats ? .92 : shift ? BENCH_REACH.duration : TASK.collect,
       pose: (k) => {
         const back = smooth(clamp((k - 0.55) / 0.45, 0, 1));
         // Finish the shift before take-up so both hands can settle as his chest comes to rest.
@@ -1845,7 +1847,12 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   function nextJob(): Step[] {
     // (asked for ale: a clean mug served; none clean, one washed first; none to wash, the ask waits)
     if (asked.length) {
-      const { who: hero, brew, table } = asked[0], clean = ledger.clean(), dirty = ledger.left()[0];
+      const { who: hero, brew, table } = asked[0], dirty = ledger.left()[0];
+      // For a trip across the room, take the clean mug closest to the tap.
+      let clean = ledger.clean();
+      if (table) for (const mug of ledger.mugs) {
+        if (mug.place.at === 'shelf' && clean?.place.at === 'shelf' && mug.place.slot > clean.place.slot) clean = mug;
+      }
       if (inHand >= 0 && !ledger.get(inHand).dirty) {
         served.add(asked.shift()!.who);
         job = 'serve';
@@ -2075,7 +2082,10 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     // as his turn caught up, Kenneth's round 9, `lab tavern`'s turn back)
     // Give the gait a fifth of a second to plan the last landing. Carrying a
     // walking goal into the last few cm left him braking from 0.82 m/s in one frame.
-    const aim = startTurn || turnBack ? 0 : Math.min(WALK.speed * bendSlow, left / 0.2);
+    // Walk briskly down the aisle with an order. Ease back to his usual
+    // stride for corners and the last steps between the stools.
+    const brisk = plan[0]?.name === 'deliver' ? clamp((left - .8) / .6, 0, 1) * clamp(1 - off / .5, 0, 1) : 0;
+    const aim = startTurn || turnBack ? 0 : Math.min(lerp(WALK.speed, 1.65, brisk) * bendSlow, left / 0.2);
     pace = aim > pace ? Math.min(aim, pace + WALK.accel * dt) : Math.max(aim, pace - WALK.accel * 1.5 * dt);
     const ahead = left < STEER.look ? Math.atan2(end[0] - me.x, end[1] - me.z) : way;
     // (never more than a little off the way he faces: in a tight bend his facing turned slower than his way, he walked
