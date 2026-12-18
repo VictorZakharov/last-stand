@@ -17,10 +17,11 @@ export function scrolls(panel: Panel, sideways = false): void {
 export const isScrolling = (panel: Panel): boolean =>
   panel.styled.overflow === 'scroll' || panel.styled.overflow === 'across';
 
-/** `panel` scrolled to `to` (px of the reference layout), held within what's inside it. */
-export function scrollTo(panel: Panel, to: number): void {
+/** `panel` scrolled to `to` (px of the reference layout), held within what's inside it; at once, or gliding there
+ *  as the wheel's turn does (`glides`). */
+export function scrollTo(panel: Panel, to: number, glides = false): void {
   if (!isLayoutHeld()) uiLayout();
-  uiScrollTo(panel.id, to * uiScales[panel.scaled], false);
+  uiScrollTo(panel.id, to * uiScales[panel.scaled], glides);
 }
 
 /** `panel` scrolled on by `by` css px (a wheel's turn), held within what's inside it. */

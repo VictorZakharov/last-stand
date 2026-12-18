@@ -216,6 +216,17 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   opened and shut, for three panels' fade; as a switch, 18 and 11 to 16 (`lab bagopen`, whose canary writes a
   class of the page's own on `#menu`; `tools/lab/test/sheetReads.test.mjs`). The tree keeps which nodes a rule
   under each switch matched and wakes those alone; any other class written on its element still follows whole.
+  A modal's own class is told to its own tree as a change of its root (`concerned` in `sheetDirty.ts`), so its
+  switches work there too: sent on as a change round the tree, the pause menu's `news` followed all its nodes as
+  What's new was chosen, some 1,800 over three frames and 34 ms of the click's frame (310 now, the two pages whose
+  `off` changed; `lab ui --states pauseNews`, whose canary writes a class no rule switches, #1557).
+- **A closed menu is laid out unseen** (`prepareHidden`, the pause menu at boot and again each time it closes):
+  its root drawn at opacity 0 and its children followed where they change, so what its pages work out from their
+  boxes is done before it opens (What's new's columns and pager; a row a run hides, set each frame while it's closed,
+  `fitClosedPause` in `menus.ts`). Kept `display: none`, What's new worked its columns out and fitted its pager
+  on screen as the menu first opened on it, the list moving 20 px and its lines into other columns (from the owner:
+  "layout shift when it first opens"). The frame it opens it's followed whole once, as a modal was: prepared again
+  as it closed and opened with its switch alone, its Abandon run took no press.
 - **A panel that takes no pointer for a while is `shut` at the panel** (`Rule.shut`, `uiShut` in `engine/ui.ts`),
   never `hits: false`: `hits` is handed down to every panel inside and is part of what their follow compares, so
   changing it follows and sends them all. `shut` is asked where the pointer is (`hitIn`, `uiHit`: a hit inside a

@@ -2,9 +2,13 @@
 // (`data/whatsNew.ts`), and a badge with how many came since the player last opened it, on the tab and on the touch
 // pause button (`touchPanels.ts`). What was seen is the PR numbers of the lines shown when the tab was last opened,
 // kept in localStorage: read once at boot and written once a visit, as the tab is opened; the count is a number kept
-// here, never storage read per frame. The list is written the first time the tab is opened, each line new since the
-// last look marked (`.fresh`) for the rest of the visit.
+// here, never storage read per frame. The list is written at boot, each line new since the last look marked
+// (`.fresh`) for the rest of the visit, so the menu lays it out unseen behind its other tabs and the tab shows whole
+// as it's opened: written as the tab first opened, its 170 lines were laid out, measured and painted after the click,
+// and the pager came 0.8 s after it in the installed Chrome (from play: "loading whats new take like 1-2sec, should
+// be instant").
 import { WHATS_NEW } from '../data/whatsNew';
+import { initWhatsNewPager } from './whatsNewPager';
 
 /** the PR numbers of the lines seen, comma separated */
 export const WHATS_NEW_SEEN_KEY = 'last-stand.whats-new-seen';
@@ -23,8 +27,6 @@ const entries = (): Entry[] => WHATS_NEW.map((line) => {
 let seenAtBoot: Set<string> | null = null;
 /** how many lines the player hasn't seen yet: what the badges show */
 let unseen = 0;
-/** whether the list has been written (the first time the tab is opened) */
-let written = false;
 
 /** The PR numbers seen, as storage held them at boot. */
 function seen(): Set<string> {
@@ -59,11 +61,13 @@ function dayWords(day: string): string {
 const escape = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** The list written: the newest day first, each day's lines under it, the ones new since the last look marked, in
- *  two columns (`.wn-col`, from review: "Lets show whats new in 2 columns, if screen width allows"): the days in
- *  order down the first and on down the second, each day kept whole, split where the first holds about half the rows
- *  (a heading a row). Where the window is narrow the sheet stacks the two, so they read as one column
- *  (`whatsNewSheet.ts`). */
+/** The list written: the newest day first, each day's lines under it, the ones new since the last look marked. A
+ *  run of cells (`.wn-cell`, a line each, a day's first holding its heading too, so a heading never stands alone at
+ *  a column's foot; every other its day's heading again, shown where it starts a column, `whatsNewColumns.ts`) that
+ *  the sheet flows down a column and on into the next, two to the list's width, the older
+ *  further right, swept across; stacked as one column where it's narrow (`whatsNewSheet.ts`; from the owner, of two
+ *  columns split at half the rows, which showed the newest day beside one a week old: "this makes no sense", "maybe
+ *  2 col, sweep right to see older ?"). */
 function writeList(): void {
   const list = document.querySelector<HTMLElement>('#pause .wn-list');
   if (!list) return;
@@ -73,33 +77,28 @@ function writeList(): void {
     if (!byDay.has(entry.day)) byDay.set(entry.day, []);
     byDay.get(entry.day)!.push(entry);
   }
-  const days = [...byDay].map(([day, lines]) => {
+  let html = '';
+  let row = 0;
+  for (const [day, lines] of byDay) {
     // (a day with any line new since the last look is marked too: its heading lit and saying New)
     const fresh = lines.some((line) => !was.has(line.id));
-    let html = `<div class="wn-day${fresh ? ' fresh' : ''}">${escape(dayWords(day))}</div>`;
-    for (const line of lines) {
-      html += `<div class="wn-entry${was.has(line.id) ? '' : ' fresh'}">${escape(line.text)}</div>`;
-    }
-    return { html, rows: lines.length + 1 };
-  });
-  const half = days.reduce((sum, day) => sum + day.rows, 0) / 2;
-  const columns = ['', ''];
-  let filled = 0;
-  let second = false;
-  for (const day of days) {
-    // (the rest go in the second column from the day that would take the first past half the rows by more than half
-    // of its own: so the days keep their order, and the first column is never empty)
-    if (columns[0] && filled + day.rows / 2 > half) second = true;
-    if (!second) filled += day.rows;
-    columns[second ? 1 : 0] += day.html;
+    lines.forEach((line, index) => {
+      const again = index === 0 ? '' : ' again';
+      const marked = `wn-day${fresh ? ' fresh' : ''}${again}`;
+      const heading = `<div class="${marked}" data-day="${day}">${escape(dayWords(day))}</div>`;
+      const marks = `${was.has(line.id) ? '' : ' fresh'}${row % 2 === 0 ? ' odd' : ''}` +
+        `${index === lines.length - 1 ? ' last' : ''}`;
+      const cell = index === lines.length - 1 ? 'wn-cell end' : 'wn-cell';
+      html += `<div class="${cell}">${heading}<div class="wn-entry${marks}">${escape(line.text)}</div></div>`;
+      row++;
+    });
   }
-  list.innerHTML = columns.map((column) => `<div class="wn-col">${column}</div>`).join('');
-  written = true;
+  // (the last column's spare room taken by a filler, so its lines stand together: `.wn-fill`)
+  list.innerHTML = html + '<div class="wn-fill"></div>';
 }
 
-/** The tab opened: its list written if it isn't yet, every line now seen, the badges gone. */
+/** The tab opened: every line now seen, the badges gone (the list written at boot). */
 export function seeWhatsNew(): void {
-  if (!written) writeList();
   if (unseen === 0) return;
   unseen = 0;
   showBadge();
@@ -108,12 +107,13 @@ export function seeWhatsNew(): void {
   } catch { /* storage blocked: seen for this visit alone */ }
 }
 
-/** Read what was seen and show the badge: at boot, and again by the lab after it sets what was seen (the list
- *  written afresh the next time the tab shows). */
+/** Read what was seen, write the list and show the badge: at boot, and again by the lab after it sets what was
+ *  seen. */
 export function initWhatsNew(): void {
+  initWhatsNewPager();
   seenAtBoot = null;
-  written = false;
   const was = seen();
   unseen = entries().filter((entry) => !was.has(entry.id)).length;
+  writeList();
   showBadge();
 }

@@ -1,0 +1,126 @@
+// What's new's columns each open under a date (`whatsNew.ts`, `whatsNewSheet.ts`): the lines flow down a column and on
+// into the next, and a day that runs on past a column's foot left the next column (a page's, too) starting mid-day,
+// lines with no date over them (from the owner: "cannot leave part of page without a date like that"). Each cell holds
+// its day's heading, shown on the day's first line and, again, on the line that starts a column (`.top`). The engine
+// lays the columns out, so which line starts one is worked out here as its flex wraps them: each cell's drawn height,
+// a heading's added where one shows, a column ended where the next cell would run past the list's foot. Worked out
+// again only as the list's size, its lines or their heights change (a few reads a frame while the menu shows), and
+// never while its words still wait to be painted: a line not measured yet has another height, and each working out
+// marked other lines, every mark a frame of the sheet following the list (40 to 220 ms a frame as the tab first
+// opened, `npm run stalls -- --scenario news`). The page is laid out with the menu, unseen behind its other tabs,
+// so the marks are made before the tab is opened. The days, each with the columns it runs over and its count of
+// lines, are the pager's dates (`whatsNewPager.ts`).
+import { drawnFor } from './kit/press';
+import { uiScales } from './scale';
+
+/** the list's padding under its lines (px of the reference layout: `.wn-list` in `whatsNewSheet.ts`) */
+const LIST_FOOT = 4;
+/** how far past the list's foot a cell may reach and still fit (css px): the engine's own rounding */
+const FITS_WITHIN = 0.5;
+
+/** `lab ui`'s hold (`pauseNews`'s canary): `byDrawn` keys the columns by where the last line is drawn too, as they
+ *  were keyed when every frame of a glide worked them out again */
+export const COLUMNS_KEY = { byDrawn: false };
+
+/** what the columns were last worked out for ('' where none are) */
+let laidFor = '';
+/** A day of the list as laid out: its date (`2026-12-18`), the columns its first and last lines stand in (from 0,
+ *  the newest), and how many lines it has. */
+export interface DayLaid { day: string; first: number; last: number; lines: number }
+
+/** the days, newest first, and how many columns there are, as last worked out */
+let days: DayLaid[] = [];
+let columnCount = 0;
+/** counts each working out, so the pager knows its dates changed */
+let revision = 0;
+
+/** The days and the count of columns as last worked out, and the count of workings out. */
+export const columnsNow = (): { days: readonly DayLaid[]; columns: number; revision: number } =>
+  ({ days, columns: columnCount, revision });
+
+/** Each day's columns and lines, from the cells in order and the cells that start a column. */
+function daysOf(cells: Element[], starts: Element[]): DayLaid[] {
+  const laid: DayLaid[] = [];
+  let column = -1;
+  for (const cell of cells) {
+    if (starts.includes(cell)) column++;
+    const day = cell.querySelector<HTMLElement>(':scope > .wn-day')?.dataset.day ?? '';
+    const last = laid[laid.length - 1];
+    if (last && last.day === day) {
+      last.last = column;
+      last.lines++;
+    } else {
+      laid.push({ day, first: column, last: column, lines: 1 });
+    }
+  }
+  return laid;
+}
+
+/** A cell's drawn height (css px), 0 where it isn't laid out. */
+const heightOf = (element: Element): number => drawnFor(element)?.rect()?.h ?? 0;
+
+/** Whether a cell is its day's first line, its heading always shown. */
+const dayFirst = (cell: Element): boolean => cell.querySelector('.wn-day:not(.again)') !== null;
+
+/** The cells that start each column, in order, as the list's flex wraps them: a column holds cells while the next
+ *  fits. */
+function columnStarts(cells: Element[], room: number, heading: number): Element[] {
+  const starts: Element[] = [];
+  let used = 0;
+  for (const cell of cells) {
+    const first = dayFirst(cell);
+    const shown = first || cell.classList.contains('top');
+    const bare = heightOf(cell) - (shown ? heading : 0);
+    let height = bare + (first || used === 0 ? heading : 0);
+    if (used > 0 && used + height > room + FITS_WITHIN) {
+      used = 0;
+      height = bare + heading;
+    }
+    if (used === 0) starts.push(cell);
+    used += height;
+  }
+  return starts;
+}
+
+/** No column marked: where the list is one column. */
+function unmark(list: Element): void {
+  if (!laidFor) return;
+  list.querySelectorAll('.wn-cell.top').forEach((cell) => cell.classList.remove('top'));
+  laidFor = '';
+  days = [];
+  columnCount = 0;
+  revision++;
+}
+
+/** Each column's first line given its day's heading, where the list's columns stand side by side (`across`): read
+ *  while the list is laid out, its tab shown or not; its marks kept while it isn't (the menu shut). */
+export function headColumns(across: boolean): void {
+  const list = document.querySelector('#pause .pb-news .wn-list');
+  const panel = list ? drawnFor(list) : null;
+  const box = panel?.rect();
+  if (!list || !panel || !box || panel.waitsPaint) return;
+  if (!across) {
+    unmark(list);
+    return;
+  }
+  const cells = [...list.querySelectorAll(':scope > .wn-cell')];
+  const firstHeading = list.querySelector('.wn-day:not(.again)');
+  const heading = firstHeading ? heightOf(firstHeading) : 0;
+  const last = cells.length ? drawnFor(cells[cells.length - 1])?.rect() : null;
+  if (heading <= 0 || !last) return;
+  // (the size, the count, the heading's height and every line's: any of them moved, the tops are stale. Nothing
+  // that moves as the list scrolls: keyed by where the last line was drawn, every frame of a glide worked the
+  // columns out again, and in the installed Chrome, where its place and the list's scroll were read a frame apart,
+  // the wheel did too, the pager writing its dates afresh and showing all 14 where 10 fit)
+  const heights = cells.reduce((sum, cell) => sum + Math.round(heightOf(cell)), 0);
+  const drawn = COLUMNS_KEY.byDrawn ? last.x : 0;
+  const key = [box.w, box.h, cells.length, heading, heights, drawn].map(Math.round).join(',');
+  if (key === laidFor) return;
+  const room = box.h - LIST_FOOT * uiScales[panel.scaled];
+  const starts = columnStarts(cells, room, heading);
+  for (const cell of cells) cell.classList.toggle('top', starts.includes(cell) && !dayFirst(cell));
+  days = daysOf(cells, starts);
+  columnCount = starts.length;
+  laidFor = key;
+  revision++;
+}

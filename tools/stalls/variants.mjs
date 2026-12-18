@@ -613,6 +613,12 @@ function quality(level) {
   document.cookie = `last-stand-quality=${level}; path=/; max-age=31536000`;
 }
 
+/** What's new the pause menu's tab kept from a visit before (`--scenario news`): its first opening, by Esc, is on
+ *  that tab, laid out while the menu was hidden. */
+function newsKept() {
+  document.cookie = 'last-stand-pause-tab=news; path=/; max-age=31536000';
+}
+
 /** The parts of a variant as the command line names it: `a+b` is `a` and `b` applied together, in turn. */
 export const partsOf = (name) => name.split('+');
 
@@ -664,6 +670,7 @@ export const VARIANTS = {
   noMenuRight: { script: styled, arg: '#menu .menu-right { display: none !important; }' },
   cpuCanvas: { script: cpuCanvas },
   // (the boot at a level the player chose, Auto's cookie left aside: what each level costs it)
+  newsKept: { script: newsKept },
   qualityHigh: { script: quality, arg: 'high' },
   qualityMedium: { script: quality, arg: 'medium' },
   qualityLow: { script: quality, arg: 'low' },

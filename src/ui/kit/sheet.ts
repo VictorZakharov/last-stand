@@ -34,7 +34,7 @@ import { BODY, SKIPPED, aroundKey, isText, now, ownKey, whole, type Gathered, ty
 import { animatedNow, entering, gather, step } from './sheetParts';
 import { HOLD_MOST, LAID_AFTER, canHold, emptyHold, heldLook, release, standStill, type Hold } from './sheetHold';
 import {
-  frameElapsedMs, labelsWaiting, layoutReads, markSheetDeferred, markSheetTickRan, sheetTicksRanNow,
+  countFollowed, frameElapsedMs, labelsWaiting, layoutReads, markSheetDeferred, markSheetTickRan, sheetTicksRanNow,
 } from './kitCounts';
 import { PIPELINES } from '../../engine/pipelinesAside';
 import { now as clock, reducedMotion } from './motion';
@@ -106,10 +106,12 @@ function keyedList(element: Element): boolean {
   return (element as HTMLElement).dataset?.kitKeyed !== undefined;
 }
 
-/** Whether children followed with `was` are followed with the same as `now` (their text, key, pointer, steps and
- *  blocks). */
+/** Whether children followed with `was` are followed with the same as `now` (their text, key, pointer and blocks).
+ *  Whether they're made in steps isn't part of it: that's read as they're followed (`stepsDepth`), and only a child
+ *  not made yet waits on it. Counted, a pause page shown or hidden had all its 500 children followed again (the
+ *  What's new tab's click, 63 ms of a frame in the installed Chrome, #1557). */
 function sameKids(was: NonNullable<Node['kidsWith']>, now: NonNullable<Node['kidsWith']>): boolean {
-  return was.key === now.key && was.hits === now.hits && was.steps === now.steps && was.blocks === now.blocks
+  return was.key === now.key && was.hits === now.hits && was.blocks === now.blocks
     && sameValue(was.text, now.text);
 }
 
@@ -229,13 +231,25 @@ export class SheetTree implements Forwarded {
   }
 
   private preparation: 'building' | 'ready' | undefined;
+  /** whether it was built whole once, ahead or shown: prepared again as it closes, it's followed on, not rebuilt */
+  private builtOnce = false;
 
-  /** Build a closed menu in steps, keeping its first page painted until opened. The root stays
-   *  display:none throughout, so it has no box or hits. Opening it interrupts the preparation. */
+  /** Build a closed menu in steps, keeping its first page painted until opened. The root is laid out unseen
+   *  (opacity 0, which takes no hits), so what its first page works out from its boxes is done before it opens: kept
+   *  display:none, What's new marked its columns and fitted its pager on screen as the menu first opened on it, the
+   *  pager taking 60 px from the list and its lines moving into other columns (#1557). Opening it interrupts the
+   *  preparation. Called again as it closes, it's laid out unseen on from where it stands (a row hidden by a run
+   *  while it was closed moved What's new's columns as it next opened). */
   prepareHidden(): void {
     if (!this.root.element.classList.contains('hidden')) return;
-    this.preparation = 'building';
     this.panel.paintedUnshown(true);
+    if (this.builtOnce) {
+      this.preparation = 'ready';
+      this.dirty = true;
+      this.wake(this.root);
+      return;
+    }
+    this.preparation = 'building';
     this.refresh();
   }
 
@@ -399,8 +413,9 @@ export class SheetTree implements Forwarded {
     else readingAs(this.againWhole, () => holdLayout(() => this.followSome(this.root)));
     this.some = false;
     if (this.preparation === 'building' && !this.unfinished) {
-      // Stop following the children while the menu is closed.
+      // (built: its children no longer made in steps, followed where they change while it's closed)
       this.preparation = 'ready';
+      this.builtOnce = true;
       this.refresh();
     }
     const sent = takeUnlaid() || kitSent() !== before;
@@ -601,6 +616,7 @@ export class SheetTree implements Forwarded {
   /** `follow`'s own work: its rules gathered and sent, then its words, its picture, its control or its children. */
   private followOwn(node: Node, around: TextStyle & SheetText, parentKey: string, hitsRound: boolean,
     round: Node | null): void {
+    countFollowed();
     if (node.words) {
       this.sayWords(node, around, hitsRound);
       return;
@@ -625,7 +641,14 @@ export class SheetTree implements Forwarded {
     const hidden = (element as HTMLElement).hidden || element.classList.contains('hidden')
       || (element as HTMLElement).style?.display === 'none';
     node.hiddenByElement = !!hidden;
-    if (hidden) style.box.display = 'none';
+    // (a closed menu being prepared is laid out unseen, whatever a rule says of its `.hidden` (the controls' sheet
+    // hides every one): `prepareHidden`)
+    const preparing = !!hidden && !!this.preparation && node === this.root;
+    if (preparing) {
+      style.box.display = 'flex';
+      style.look = { ...style.look, opacity: 0, keepsTexts: true };
+    }
+    else if (hidden) style.box.display = 'none';
     // (claimed again while it shows: an element moved to another tree and back, as the duel's ask into the rack's card
     // and out, kept the other's stand-in, and the lab read the card's page round it)
     else standIn(element, node.panel);
@@ -644,12 +667,21 @@ export class SheetTree implements Forwarded {
     const look = held ? heldLook(style.look) : style.look;
     node.panel.look(whole(look, node.given.look));
     node.given = { box: Object.keys(style.box), look: Object.keys(look) };
-    if (style.box.display === 'none') {
-      if (this.preparation !== 'building' || node !== this.root) return;
-      style.inSteps = true;
-    } else if (this.preparation && node === this.root) {
-      this.preparation = undefined;
-      node.panel.paintedUnshown(false);
+    if (preparing) {
+      // (built in steps; once built, its children still followed where they change, so it opens as it was laid out
+      // unseen: left as built, a row a run hides kept What's new's list 20 px shorter than it opened, #1557)
+      if (this.preparation === 'building') style.inSteps = true;
+    } else if (style.box.display === 'none') {
+      return;
+    } else if (node === this.root) {
+      this.builtOnce = true;
+      if (this.preparation) {
+        this.preparation = undefined;
+        node.panel.paintedUnshown(false);
+        // (followed whole next frame as it shows, as a modal was as it opened: prepared again as it closed, its
+        // Abandon run took no press as it next opened, #1557)
+        this.refresh();
+      }
     }
     decorate(node, style);
     if (style.picture || element instanceof SVGSVGElement) drawPicture(node, style.picture, style.turn);
