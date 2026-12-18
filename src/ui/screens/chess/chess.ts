@@ -13,7 +13,8 @@ import { fourMatch, joinFour, leaveFour, revision, setFourLevel, startFour, step
 import { movingSide, showFour } from '../../../world/fourBoard';
 import { menuAction } from './chessMenu';
 import { fourSeats, seatSpot } from '../../../world/chessTable';
-import { clearFour, fourCards, fourHint, fourStatus, fourOptions, listenFour, selectedFour } from './fourPanel';
+import { SIDES } from '../../../chess/four';
+import { clearFour, fourCards, fourHint, fourResult, fourStatus, fourOptions, fourTouch, listenFour, selectedFour, squareAtFour } from './fourPanel';
 import { stageCamera, viewMode } from '../../../core/renderer';
 import { CLASSES } from '../../../data/classes';
 import { curioColour as colourOfCurio, DECOR, type DecorId } from '../../../data/decor';
@@ -1088,34 +1089,31 @@ function shownBoard(): readonly (Piece | null)[] {
 let named = -1, namedAs = '';
 const KIND_NAMES: Record<Kind, string> = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
 
-/** The piece the pointer is over named in a small card beside it, its side and kind ("White knight"), while the panel
- *  is up (Kenneth: "When hovering over a chest pice, should have a small label saying which piece it is"); put away off
- *  the pieces, over a panel, on touch (no hover there), and as the panel shuts. */
+/** Name only a hit on the piece itself. A touch on the cross keeps the label up until release. */
 function nameUnderPointer(): void {
-  if (fourMatch()) {
+  const four = fourMatch();
+  const touch = four && fourTouch;
+  const x = touch?.clientX ?? input.mouse.x, y = touch?.clientY ?? input.mouse.y;
+  let sq = -1, name = '';
+  if (chessOpen() && !holdingPiece() && !document.pointerLockElement &&
+      (touch || (!input.touchMode && !input.mouse.overUI))) {
+    if (four) {
+      sq = squareAtFour(x, y, true);
+      const p = four.game.board[sq];
+      if (p) name = SIDES[p.side] + ' ' + KIND_NAMES[p.kind].toLowerCase();
+    } else if (!elementAt(x, y)) {
+      const board = shownBoard();
+      sq = squareNear(x, y, standing(board)) ?? -1;
+      const p = board[sq];
+      if (p) name = (p.c === 'w' ? 'White ' : 'Black ') + KIND_NAMES[p.k].toLowerCase();
+    }
+  }
+  if (!name) {
     if (named >= 0) hideTooltip();
     named = -1;
     return;
   }
-  const board = shownBoard();
-  const { x, y } = input.mouse;
-  const over = chessOpen() && !holdingPiece() && !input.touchMode && !input.mouse.overUI && !document.pointerLockElement
-    && !elementAt(x, y);
-  // (pointed at by its body, the pointer's ray tried against each piece's: the board's square under it names nothing)
-  const sq = over ? squareNear(x, y, standing(board)) ?? -1 : -1;
-  if (sq >= 0 && !board[sq]) {
-    if (named >= 0) hideTooltip();
-    named = -1;
-    return;
-  }
-  if (sq < 0) {
-    if (named >= 0) hideTooltip();
-    named = -1;
-    return;
-  }
-  const at = { clientX: x, clientY: y };
-  const p = board[sq]!;
-  const name = `${p.c === 'w' ? 'White' : 'Black'} ${KIND_NAMES[p.k].toLowerCase()}`;
+  const at = { clientX: x, clientY: touch ? y - 55 : y };
   // (named again when the square's piece changes under a still pointer: a take left "Black pawn" on white's pawn)
   if (sq !== named || name !== namedAs) {
     showTooltipAt({ html: `<div class="tt-card piece-name">${name}</div>`, color: '' }, at);
@@ -1190,7 +1188,7 @@ function keepSat(m: Match | null): void {
 }
 const WALK_KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright'];
 
-let fourSeen = 0;
+let fourSeen = 0, fourOut = 0, fourEnded = false;
 let lastSeat: SeatSpot['seat'] | undefined;
 let standingFrom: SeatSpot['seat'] | undefined;
 
@@ -1223,6 +1221,8 @@ function stepTable() {
       if (!spot) { leaveFour(); return; }
       if (match.players.some(id => !id)) prepareWisp();
       satFor = match.id;
+      fourOut = 0;
+      fourEnded = false;
       G.player.walkTo = null;
       sitting.takeSeat(G.player, spot);
       releaseHands();
@@ -1239,7 +1239,20 @@ function stepTable() {
       ? (target: Node) => fourGrasp(target, mover, t.white) : undefined;
     const moving = movingSide(match.game);
     showFour(t, match.game, selectedFour, reach);
-    if (moving != null && movingSide(match.game) == null) render();
+    const g = match.game;
+    if (movingSide(g) != null) return;
+    if (moving != null) render();
+    // Results belong to the landing, once per transition on each client.
+    if (match.phase === 'play' && (g.out.size > fourOut || (g.over && !fourEnded))) {
+      if (g.out.size > fourOut || (g.teams && g.winner !== null)) sfx.chessOut();
+      const justLost = [...g.out].slice(fourOut).includes(match.mine);
+      fourOut = g.out.size;
+      fourEnded = g.over;
+      if (g.over || justLost) {
+        const result = fourResult(match);
+        showResult(result.title, result.message, g.teams ? 'Teams of two' : 'Free-for-all', result.button);
+      }
+    }
   }
 }
 
@@ -1291,17 +1304,26 @@ function showPrize(p: ChessPrize): void {
     ...[...counted(p.curios)].map(([id, n]) => prizeCard(DECOR[id as DecorId].name, `Curio${n > 1 ? ` ×${n}` : ''}`,
       curioColour(id), '', null)),
   );
-  // Rebuild variable lines like the cards. The kit otherwise kept the first
-  // opponent's text width when the next victory reopened the same dialog.
-  const said = line('won-said', `You beat ${p.from}!`);
-  const hint = line('won-hint', p.items.length
-    ? `Added to your bag. ${input.touchMode ? 'Press' : 'Hover over'} ${p.items.length > 1 ? 'an item' : 'the item'} for stats.` : '');
-  $('.ch-won-said', box).replaceWith(said);
-  $('.ch-won-hint', box).replaceWith(hint);
-  $('#chess .ch-box').classList.add('ch-prize-open');
-  box.classList.remove('hidden');
+  const hint = p.items.length
+    ? `Added to your bag. ${input.touchMode ? 'Press' : 'Hover over'} ${p.items.length > 1 ? 'an item' : 'the item'} for stats.` : '';
+  showResult('Victory', `You beat ${p.from}!`, hint, 'Done', true);
   const best = Math.max(0, ...p.items.map((it) => rarityIndex(it.rarity)));
   sfx.loot(best);
+}
+
+function showResult(title: string, message: string, hint: string, button: string, prize = false) {
+  const box = $('#chess .ch-won');
+  const list = $('.ch-won-items', box);
+  if (!prize) list.replaceChildren();
+  list.classList.toggle('hidden', !prize);
+  box.classList.toggle('ch-lost', title === 'Defeat' || title === 'Eliminated');
+  $('.ch-won-title', box).textContent = title;
+  $('.ch-won-ok', box).textContent = button;
+  // Rebuild variable lines so the kit measures the new text on each opening.
+  $('.ch-won-said', box).replaceWith(line('won-said', message));
+  $('.ch-won-hint', box).replaceWith(line('won-hint', hint));
+  $('#chess .ch-box').classList.add('ch-prize-open');
+  box.classList.remove('hidden');
 }
 
 /** The popup put away. */
@@ -1336,7 +1358,10 @@ onChessMatch(() => {
 // (Esc puts it away, 1 to 5 pick the view)
 dialog({
   open: chessOpen,
-  close: leave,
+  close: () => {
+    if (fourMatch() && !$('#chess .ch-won').classList.contains('hidden')) hidePrize();
+    else leave();
+  },
   keys: () => {
     const k = VIEWS.findIndex((_, i) => wasPressed(String(i + 1)));
     if (k >= 0) setView(VIEWS[k]);

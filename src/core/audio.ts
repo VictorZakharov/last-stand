@@ -2231,6 +2231,15 @@ export const sfx = {
   chessLift: guard(() => { if (throttle('chessLift', 60)) return; chessLift(); }),
   chessPlace: guard(() => { if (throttle('chessPlace', 60)) return; chessPlace(); }),
   chessTake: guard(() => { if (throttle('chessPlace', 60)) return; chessTake(); }),
+  // A wooden knock and a falling fifth as an army leaves the board.
+  chessOut: guard(() => {
+    const v = voice(0, 0.12);
+    knock(v, 0, 460, 0.32, 0.09);
+    v.start(); v.stopAt(v.t + 0.2);
+    tone({ freq: 392, gain: 0.12, dur: 0.29, delay: 0.02 });
+    tone({ freq: 261.63, gain: 0.14, dur: 0.55, delay: 0.18 });
+    tone({ freq: 523.25, gain: 0.04, dur: 0.31, delay: 0.18 });
+  }, 'cue'),
   /** a chess piece slid over the board for `long` s, as long as it moves */
   chessSlide: guard((long: number) => { if (throttle('chessSlide', 60)) return; chessSlide(long); }),
   aleSigh: guard(() => { aleSigh(); }),

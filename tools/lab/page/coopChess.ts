@@ -13,7 +13,7 @@ import { useOf } from '../../../src/game/villageUses';
 import type { Lab } from './lab';
 
 type Action = 'invite' | 'accept' | 'ready' | 'move' | 'resign' | 'leave' | 'read' | 'guests' | 'visit'
-  | 'teams' | 'inviteAll' | 'pawn';
+  | 'teams' | 'free' | 'inviteAll' | 'hard' | 'expert' | 'pawn' | 'room' | 'top';
 export function coopChess(_lab: Lab, { action }: { action: Action }) {
   const press = (selector: string) => document.querySelector<HTMLButtonElement>('#chess ' + selector)?.click();
   if (action === 'guests') {
@@ -27,16 +27,24 @@ export function coopChess(_lab: Lab, { action }: { action: Action }) {
     if (!owner) throw new Error('No Homestead invitation');
     enterRoom('records', owner);
   }
-  if (action === 'teams') {
+  if (action === 'teams' || action === 'free') {
     useOf('chess').use(villageObject('chessTable')!);
     press('[data-mode="four"]');
-    [...document.querySelectorAll<HTMLButtonElement>('#chess .ch-card')].find(b => b.textContent?.includes('Teams of two'))?.click();
+    const mode = action === 'teams' ? 'Teams of two' : 'Free-for-all';
+    [...document.querySelectorAll<HTMLButtonElement>('#chess .ch-card')].find(b => b.textContent?.includes(mode))?.click();
   }
   if (action === 'inviteAll') {
     for (const card of document.querySelectorAll<HTMLButtonElement>('#chess .ch-card')) {
       if (card.textContent?.includes('Invite to the table')) card.click();
     }
   }
+  const slider = document.querySelector<HTMLInputElement>('#chess .ch-level input');
+  if (action === 'hard' || action === 'expert') {
+    if (!slider) throw new Error('No difficulty slider after joining');
+    slider.value = action === 'hard' ? '2' : '3';
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  if (action === 'room' || action === 'top') press('[data-view="' + action + '"]');
   if (action === 'pawn') {
     const i = fourMatch()!.mine;
     moveFour(home(i, 4, 1), home(i, 4, 3));
@@ -57,7 +65,8 @@ export function coopChess(_lab: Lab, { action }: { action: Action }) {
     modal: document.querySelector('.modal:not(.hidden):not(#chess)')?.id,
     cards: [...document.querySelectorAll('#chess .ch-card')].map(b => b.textContent),
     seated: !!f && G.player.sitting.sat && fourSeats()[f.mine] === G.player.sitting.seat,
-    joined: f?.players.filter(Boolean).length,
+    joined: f?.players.filter(Boolean).length, teams: f?.game.teams, slider: !!slider,
+    wisps: [...document.querySelectorAll('#chess .ch-person')].map(b => b.textContent).filter(s => s?.startsWith('Wisp · ')),
     position: f?.game.board.map(p => p ? p.side + p.kind : '-').join(''),
     phase: m?.phase, side: m?.me, venue: m?.venue, moves: m?.game.moves.length, moving: piecesMoving(),
     sat: G.player.sitting.sat && m?.me && G.player.sitting.seat === chessTable()?.seats[m.me],

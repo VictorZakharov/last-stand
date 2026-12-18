@@ -132,7 +132,7 @@ function build(table: ChessTable) {
       }
     }
   }
-  return { node, show, table, moving: (g: FourGame) => !!g.last && (game !== g || last !== g.ply || since >= 0) };
+  return { node, show, table, men, moving: (g: FourGame) => !!g.last && (game !== g || last !== g.ply || since >= 0) };
 }
 const trays = new WeakMap<ChessTable, ReturnType<typeof build>>();
 let current: ReturnType<typeof build> | undefined;
@@ -159,12 +159,24 @@ export function movingSide(g: FourGame) {
   return g.last && current?.moving(g) ? g.board[g.last.to]?.side : undefined;
 }
 
-export function pickFour(ray: Vec3, far: Vec3) {
+// Use the tray's actual positions, including the rise of a selected or carried piece.
+export function pickFour(ray: Vec3, far: Vec3, g: FourGame, piecesOnly: boolean,
+  hit: (from: Vec3, dir: Vec3, foot: Vec3, high: number, radius: number) => number | null) {
   if (!current) return -1;
   const n = current.node;
   n.updateWorldMatrix(true, false);
   n.worldToLocal(ray);
   n.worldToLocal(far);
+  const dir = far.clone().sub(ray).normalize();
+  const { men, table } = current;
+  let best = -1, distance = Infinity;
+  for (let at = 0; at < g.board.length; at++) {
+    const p = g.board[at], piece = p && men.get(p);
+    if (!p || !piece) continue;
+    const d = hit(ray, dir, piece.position, table.heights[p.kind] * piece.scale.y, .01);
+    if (d !== null && d < distance) { best = at; distance = d; }
+  }
+  if (best >= 0 || piecesOnly) return best;
   const t = (top - ray.y) / (far.y - ray.y);
   if (!(t > 0 && t < 1)) return -1;
   ray.lerp(far, t);
