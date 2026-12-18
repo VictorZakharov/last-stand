@@ -5,6 +5,7 @@
 // meshoptimizer: no vertex moved, so his colours, normals and skin are as they were), and its own again within
 // `FAR.back`. A swap of geometry: no program, no material. `?farDetail=0` draws every triangle at any distance, for
 // A/B.
+import { registeredWhole, setWholeGeometry } from './wholeGeometry';
 import { Attribute, Geometry, InstancedMesh, Material, Mesh, Node } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import {
@@ -64,14 +65,8 @@ export interface FarDetail {
   dispose(): void;
 }
 
-/** each mesh of a hero's that goes coarse, with its own geometry, whichever it draws now */
-const wholeOf = new WeakMap<Mesh, Geometry>();
 /** Foe shadow-caster meshes, which simplify with `DETAIL.foeShadow` rather than the close-up hero `DETAIL.shadow`. */
 const foeCaster = new WeakSet<Mesh>();
-/** Returns `mesh`'s original un-coarsened geometry when registered with `farDetail`, or `mesh.geometry` otherwise. */
-export const wholeGeometryOf = (mesh: Mesh): Geometry => wholeOf.get(mesh) ?? mesh.geometry;
-/** Updates `mesh`'s registered whole geometry when a merged caster swaps its shared index mask (`bodyAsOne.ts`). */
-export function setWholeGeometry(mesh: Mesh, geometry: Geometry): void { wholeOf.set(mesh, geometry); }
 /** each geometry's caster of fewer triangles (`coarseIndex` / `coarseFoeIndex`), made once */
 const casterOf = new WeakMap<Geometry, Geometry>();
 /** Meshes that asked for a shadow caster while its simplified index was still pending; redrawn once ready. */
@@ -84,7 +79,7 @@ let castersBuildingVersion = -1;
  * a card cut by its picture, or its fewer triangles not made yet).
  */
 export function casterGeometry(mesh: Mesh): Geometry | null {
-  const whole = wholeOf.get(mesh);
+  const whole = registeredWhole(mesh);
   if (!whole || shadowsWhole() || (mesh.material as Material).alphaTest > 0) return null;
   const known = casterOf.get(whole);
   if (known && handed.has(known)) return known;
@@ -122,7 +117,7 @@ export function casterGeometry(mesh: Mesh): Geometry | null {
  *  under (`Draws.underOf`), so they're written again as it comes. */
 export function casterHanded(mesh: Mesh): boolean {
   if (shadowsWhole()) return false;
-  const whole = wholeOf.get(mesh);
+  const whole = registeredWhole(mesh);
   const caster = whole && casterOf.get(whole);
   return !!caster && handed.has(caster);
 }
@@ -318,7 +313,7 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
       const mesh = object as Mesh;
       if (!goesCoarse(mesh)) return;
       const mat = mesh.material as Material;
-      wholeOf.set(mesh, mesh.geometry);
+      setWholeGeometry(mesh, mesh.geometry);
       if (foe && mat.colorWrite === false) foeCaster.add(mesh);
       if (mat.colorWrite === false) {
         const use = foe ? 'foeShadow' : 'shadow';
@@ -389,7 +384,7 @@ function ownGeometry(pair: Pair): void {
   const drawn = pair.mesh.geometry;
   if (drawn !== pair.whole && !pair.rungs.includes(drawn)) {
     pair.whole = drawn;
-    wholeOf.set(pair.mesh, drawn);
+    setWholeGeometry(pair.mesh, drawn);
     for (let at = 1; at < pair.rungs.length; at++) pair.rungs[at] = null;
   }
 }

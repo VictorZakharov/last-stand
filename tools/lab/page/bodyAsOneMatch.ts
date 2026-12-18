@@ -5,7 +5,7 @@
 import { Mesh, Node, SkinnedMesh, Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import type { Enemy } from '../../../src/entities/enemy';
-import { wholeGeometryOf } from '../../../src/entities/models/farDetail';
+import { wholeGeometryOf } from '../../../src/entities/models/wholeGeometry';
 
 /** How far one body's merged vertices lie from its pieces', m. */
 export interface BodyMatch {

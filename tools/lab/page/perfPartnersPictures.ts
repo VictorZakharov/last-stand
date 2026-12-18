@@ -8,11 +8,14 @@
 import { HERO_LADDER } from '../../../src/entities/models/heroLadder';
 import { CLUSTERS_SAID, HERO_CLUSTERS } from '../../../src/entities/models/heroClusters';
 import { countHeroes, type HeroCensus } from './heroCensus';
+import { PARTNERS_HELD } from './perfPartners';
 import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
 
 /** frames stepped after the ladder is switched, so every partner's rung and his merged slots have settled */
 const SETTLE_FRAMES = 30;
+/** frames stepped once the partners are held, for their walk to come to a stand before the first picture */
+const STAND_FRAMES = 90;
 /** the most frames to wait, the browser let go after each, for the pool to take every slot (cut in a worker) */
 const POOL_FRAMES = 600;
 
@@ -71,14 +74,18 @@ async function picturedWith(lab: Lab, way: Way, sceneTriangles: () => number): P
   return lab.screenNow(label, [label]);
 }
 
-/** The whole screen each way (`WAYS`); the ladder and the pool left as they were. */
+/** The whole screen each way (`WAYS`), the partners held where they stand so each picture is the same crowd; the
+ *  ladder, the pool and their walk left as they were. */
 export async function picturePartners(lab: Lab, sceneTriangles: () => number): Promise<Pictured[]> {
   const was = { ladder: HERO_LADDER.on, pool: HERO_CLUSTERS.on };
   const pictured: Pictured[] = [];
+  PARTNERS_HELD.at = G.time;
   try {
+    await lab.step(STAND_FRAMES);
     for (const way of WAYS) pictured.push(await picturedWith(lab, way, sceneTriangles));
     return pictured;
   } finally {
+    PARTNERS_HELD.at = null;
     HERO_LADDER.on = was.ladder;
     HERO_CLUSTERS.on = was.pool;
   }

@@ -11,7 +11,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { joint } from './rig';
 import { onBonesSteps, posedSkin, type FistFinger } from './fistBones';
 import { built } from './steps';
-import { wholeGeometryOf } from './farDetail';
+import { wholeGeometryOf } from './wholeGeometry';
 import { dualQuaternionSkinned } from './dualQuaternion';
 import { triplanar } from './triplanar';
 import { sameLooks, type KitLooks } from '../../core/materials';
