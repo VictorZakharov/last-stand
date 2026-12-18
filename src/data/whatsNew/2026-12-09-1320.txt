@@ -1,0 +1,1 @@
+Fixed a freeze when the game fails to start

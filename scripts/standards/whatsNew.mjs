@@ -1,87 +1,83 @@
-// What's new (src/data/whatsNew.ts, the root AGENTS.md's Workflow): every line in its form and its place, and a PR a
-// player can see adding its own. A PR that changes the game and needs no line says so with the `no-news` label.
+// What's new (src/data/whatsNew/, the root AGENTS.md's Workflow): every entry in its form, a file of its own named
+// for its day and PR holding one line of plain words, and a PR a player can see adding its own. A PR that changes the
+// game and needs no entry says so with the `no-news` label.
 
-/** where the lines are */
-export const WHATS_NEW = 'src/data/whatsNew.ts';
-/** the label a PR a player can't see carries instead of a line */
+/** where the entries are, a file each */
+export const WHATS_NEW = 'src/data/whatsNew';
+/** the label a PR a player can't see carries instead of an entry */
 export const NO_NEWS = 'no-news';
-/** "about 70 characters at most": the text after the day and the number */
+/** "about 70 characters at most": an entry's words */
 const MOST_CHARS = 72;
-const LINE = /^(\d{4})-(\d{2})-(\d{2}) (\d+) (.+)$/;
+/** an entry's path: `src/data/whatsNew/YYYY-MM-DD-<PR>.txt` */
+const NAME = /^src\/data\/whatsNew\/(\d{4})-(\d{2})-(\d{2})-([1-9]\d*)\.txt$/;
 /** markdown, a tag or a link (a `>` between words is a menu's path, "Pause > Performance") */
 const MARKUP = /`|\*\*|\]\(|<\/?[a-z]|https?:/i;
 
-/** The array's entries, each its line (from 1) and its text, `\'` read as `'`. */
-export function entriesOf(text) {
-  const entries = [];
-  text.split(/\r?\n/).forEach((line, index) => {
-    const quoted = /^\s*'((?:[^'\\]|\\.)*)',?\s*$/.exec(line);
-    if (quoted) entries.push({ line: index + 1, text: quoted[1].replace(/\\(.)/g, '$1') });
-  });
-  return entries;
-}
+/** Whether a repo path lies in the entries' folder. */
+export const isEntryPath = (file) => file.startsWith(`${WHATS_NEW}/`);
 
-/** An entry read as its day, its PR and its words, or null when it isn't in the form. */
-export function parseEntry(text) {
-  const parts = LINE.exec(text);
+/** An entry's path read as its day and its PR, or null when it isn't named so. */
+export function parseName(file) {
+  const parts = NAME.exec(file);
   if (!parts) return null;
-  const [, year, month, day, pr, words] = parts;
+  const [, year, month, day, pr] = parts;
   const date = new Date(`${year}-${month}-${day}T00:00:00Z`);
   const real = date.getUTCFullYear() === Number(year) && date.getUTCMonth() + 1 === Number(month) &&
     date.getUTCDate() === Number(day);
-  return { day: `${year}-${month}-${day}`, pr: Number(pr), words, real };
+  return { day: `${year}-${month}-${day}`, pr: Number(pr), real };
 }
 
-/** Every line out of its form or its place, as `{ line, message }`. */
-export function lineProblems(entries) {
+/** Every entry out of its form, as `{ file, message }`: `entries` is `{ file, text }`, each file's path and text. */
+export function entryProblems(entries) {
   const problems = [];
-  let before = null;
-  for (const entry of entries) {
-    const parsed = parseEntry(entry.text);
-    const say = (message) => problems.push({ line: entry.line, message });
+  const byPr = new Map();
+  for (const { file, text } of entries) {
+    const say = (message) => problems.push({ file, message });
+    const parsed = parseName(file);
     if (!parsed) {
-      say(`'${entry.text}' isn't 'YYYY-MM-DD <PR> <what the player now sees>'`);
+      say(`isn't named '${WHATS_NEW}/YYYY-MM-DD-<PR>.txt'`);
       continue;
     }
-    if (!parsed.real) {
-      say(`${parsed.day} isn't a day`);
-      continue;
-    }
-    if (parsed.words.length > MOST_CHARS) {
-      say(`#${parsed.pr}'s words are ${parsed.words.length} characters, ${MOST_CHARS} at most`);
-    }
-    if (MARKUP.test(parsed.words)) say(`#${parsed.pr}'s words hold markup or a link: plain words alone`);
-    const outOfPlace = before && (parsed.day < before.day || (parsed.day === before.day && parsed.pr < before.pr));
-    if (outOfPlace) say(`#${parsed.pr} (${parsed.day}) comes after #${before.pr} (${before.day}): by day, then number`);
-    before = parsed;
+    if (!parsed.real) say(`${parsed.day} isn't a day`);
+    if (byPr.has(parsed.pr)) say(`#${parsed.pr} has an entry already (${byPr.get(parsed.pr)}): one a PR`);
+    else byPr.set(parsed.pr, file);
+    const lines = text.replace(/\r?\n$/, '').split(/\r?\n/);
+    const words = lines[0].trim();
+    if (lines.length > 1) say(`#${parsed.pr}'s entry is ${lines.length} lines: one line of words`);
+    if (!words) say(`#${parsed.pr}'s entry is empty`);
+    if (words.length > MOST_CHARS) say(`#${parsed.pr}'s words are ${words.length} characters, ${MOST_CHARS} at most`);
+    if (MARKUP.test(words)) say(`#${parsed.pr}'s words hold markup or a link: plain words alone`);
   }
   return problems;
 }
 
 /** Whether a changed file is one a player may see (the game's code, its page and what it serves). */
 export function playerSees(file) {
-  if (file === WHATS_NEW) return false;
+  // (the entries and their loader, which only gathers them: What's new itself)
+  if (isEntryPath(file) || file === `${WHATS_NEW}.ts`) return false;
   if (/\.md$|\.test\.ts$/.test(file)) return false;
   if (/^src\/(dev|headless)\//.test(file)) return false;
   return file.startsWith('src/') || file.startsWith('public/') || file === 'index.html';
 }
 
-/** A PR's lines against what it changes: `{ pr, labels, changed, added }`, `added` the texts of the lines it adds.
- *  Each problem is a message. */
+/** A PR's entries against what it changes: `{ pr, labels, changed, added }`, `added` the paths of the entries it
+ *  adds or changes. Each problem is a message. */
 export function prProblems({ pr, labels, changed, added }) {
   const problems = [];
-  const ownLines = added.map(parseEntry).filter((parsed) => parsed && parsed.pr === pr);
-  const others = added.map(parseEntry).filter((parsed) => parsed && parsed.pr !== pr);
+  const named = added.map(parseName).filter(Boolean);
+  const own = named.filter((parsed) => parsed.pr === pr);
+  const others = named.filter((parsed) => parsed.pr !== pr);
   const seen = changed.filter(playerSees);
-  // (a PR that changes nothing a player sees may catch up on others' lines: #1421 added ten beside its screenshots)
+  // (a PR that changes nothing a player sees may catch up on others' entries: #1421 added ten beside its screenshots)
   if (others.length && seen.length) {
-    const named = others.map((parsed) => `#${parsed.pr}`).join(', ');
-    problems.push(`it adds lines for ${named}: a PR adds its own line (#${pr}); others' go in a PR that changes ` +
+    const prs = others.map((parsed) => `#${parsed.pr}`).join(', ');
+    problems.push(`it adds entries for ${prs}: a PR adds its own (#${pr}); others' go in a PR that changes ` +
       'nothing else a player sees');
   }
-  if (seen.length && ownLines.length === 0 && !labels.includes(NO_NEWS)) {
+  if (seen.length && own.length === 0 && !labels.includes(NO_NEWS)) {
     problems.push(`it changes what a player may see (${seen.slice(0, 3).join(', ')}${seen.length > 3 ? '...' : ''}) ` +
-      `and adds no line for #${pr}: add one, or the label '${NO_NEWS}' if no player can tell the difference`);
+      `and adds no entry for #${pr} (${WHATS_NEW}/YYYY-MM-DD-${pr}.txt): add one, or the label '${NO_NEWS}' if ` +
+      'no player can tell the difference');
   }
   return problems;
 }

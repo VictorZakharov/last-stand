@@ -1,0 +1,1 @@
+Medium graphics is lighter on slower devices

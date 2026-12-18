@@ -39,7 +39,7 @@ test('links: a local path, a placeholder and a broken upload fail; a branch-host
 });
 
 test('a look change with no picture fails, naming its files; a picture, the label or a draft passes it', () => {
-  const changed = ['src/fx/fog.ts', 'src/data/whatsNew.ts'];
+  const changed = ['src/fx/fog.ts', 'src/data/whatsNew/2026-12-14-1500.txt'];
   const bare = { body: 'Fog drifts now.', changed, labels: [], draft: false };
   const found = failures(bodyProblems(bare));
   assert.equal(found.length, 1);

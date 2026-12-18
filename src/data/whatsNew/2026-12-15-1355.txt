@@ -1,0 +1,1 @@
+Fewer buildings fade out when you switch camera views

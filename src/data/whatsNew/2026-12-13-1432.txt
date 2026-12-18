@@ -1,0 +1,1 @@
+Scenery and shadows no longer show through portals

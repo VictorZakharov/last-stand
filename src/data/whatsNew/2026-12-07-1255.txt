@@ -1,0 +1,1 @@
+A richer minimap: floors, props, gates, roofs and a compass

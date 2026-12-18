@@ -1,0 +1,1 @@
+Lobby floor: Pick up all, and autopickup with Z

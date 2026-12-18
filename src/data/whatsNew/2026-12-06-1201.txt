@@ -1,0 +1,1 @@
+Talking with villagers turns the camera to face them

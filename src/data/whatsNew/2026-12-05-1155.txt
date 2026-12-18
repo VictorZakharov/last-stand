@@ -1,0 +1,1 @@
+Very low graphics: rooms are no longer twice as bright

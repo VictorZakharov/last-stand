@@ -1,0 +1,1 @@
+Smoother startup after cloud sync and lower village CPU load

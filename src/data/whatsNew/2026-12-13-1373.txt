@@ -1,0 +1,1 @@
+Auto graphics gets sharp again sooner after a slowdown or resize

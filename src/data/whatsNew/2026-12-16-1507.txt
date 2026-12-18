@@ -1,0 +1,1 @@
+Houses load as you hold their door, so the village uses far less memory
