@@ -3,7 +3,7 @@
 import { AHEAD } from '../../engine/pipelinesAside';
 import { DISPLAY_SPOTS, tableSpots, type SpotId } from '../../data/decor';
 import { furnishing, furnitureIds, STEP_TURN, type FurnitureId, type Layout, type Placement } from '../data/furniture';
-import { fixtures, fourSeatsFit, level, offset, position, support } from '../game/furniture';
+import { fixtures, fourSeatsFit, level, offset, position, STOOL_FEET, stoolFront, support } from '../game/furniture';
 import type { Room } from '../../world/rooms';
 import { pieces } from './furnitureKit';
 import { homeBoard } from '../../world/chessTable';
@@ -146,7 +146,12 @@ export function showFurniture(room: Room, layout: Layout): void {
         [seat.ax, seat.az] = offset(p, seat.cushion.left, 0);
         [seat.bx, seat.bz] = offset(p, seat.cushion.right, 0);
       }
-      if (seat.faces) {
+      if (furnishing(id).stool) {
+        const [x, z] = stoolFront(p);
+        seat.stool = true;
+        seat.feet = STOOL_FEET;
+        seat.faces = { x: (x - cx) / STOOL_FEET, z: (z - cz) / STOOL_FEET };
+      } else if (seat.faces) {
         const facing = p.turn * STEP_TURN + (seat.piano ? Math.PI : 0);
         seat.faces.x = Math.sin(facing);
         seat.faces.z = Math.cos(facing);

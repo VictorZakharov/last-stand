@@ -23,7 +23,7 @@ import { screen } from '../../screenKit';
 import { markWhileShown } from '../../shownMark';
 import { reducedMotion } from '../../kit/motion';
 import { shelfCard, stepShelf, stopShelf } from './shelf';
-import { showGrid, SNAP } from './grid';
+import { showGrid, showStoolFront, SNAP } from './grid';
 import { deliveries, deliveryTick, showOrders, showShortcut } from './deliveries';
 import { drawArrange, pageSize } from './arrangeSheet';
 import { carry, crossingFloors, frameHouse, glideHouse, hit, metres, stageHouse, upstairs } from './plan';
@@ -131,6 +131,7 @@ function close(save = false): void {
   release();
   outline(null);
   showGrid(false);
+  showStoolFront();
   stopShelf();
   leaveView();
   if (allowed()) {
@@ -363,6 +364,12 @@ function preview(p: Placement): void {
 
 function place(): void {
   if (!selected || !ghost) return;
+  if (warning && furnishing(selected).stool) {
+    // Keep the blocked preview editable, including after a tap from storage.
+    // A turn may need to pass through several blocked directions before it fits.
+    paint();
+    return;
+  }
   const finish = spin;
   if (warning) commit(layout(), selected, ghost);
   else commit({ ...layout(), [selected]: ghost });
@@ -590,5 +597,7 @@ screen({
     const blocked = id && !ghost && loose().has(id);
     if (!id && loose().size) outline([...loose().keys()].map(furnitureNode), 0xff3030);
     else outline(id ? furnitureNode(id) : null, blocked ? 0xff3030 : colour);
+    const stool = selected && furnishing(selected).stool && !crossingFloors() && (ghost || !placing());
+    showStoolFront(stool ? ghost ?? here() : undefined, !!warning);
   },
 });

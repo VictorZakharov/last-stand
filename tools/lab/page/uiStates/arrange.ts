@@ -12,8 +12,9 @@ import { holdShopClock } from '../../../../src/game/decorShop';
 import { loftThinned } from '../../../../src/world/homeLoftLive';
 import { Mesh, Vec3 } from '../../../../src/engine/api/index.ts';
 import { FLAME_NAMES } from '../../../../src/world/candleFlames';
-import { seatSpot } from '../../../../src/world/seats';
+import { seatSpot, seatSpotAt } from '../../../../src/world/seats';
 import { HERO_RADIUS } from '../../../../src/data/balance';
+import { onStorey } from '../../../../src/world/ground';
 import { AHEAD } from '../../../../src/engine/pipelinesAside';
 import { furnitureNode, placedSpot } from '../../../../src/furniture/world/furniture';
 import { chessSpot, selectTable } from '../../../../src/world/chessTable';
@@ -283,6 +284,25 @@ const STATE: Steps = {
       await lab.step(5);
       await lab.click(aim(3.25, 2.2, .5));
       if (item('loft').textContent !== '↑ To loft') found.problems.push('Could not lift the reading stool: ' + status());
+      const arrow = () => G.scene.getObjectByName('Stool facing');
+      function checkSeat(x: number, z: number, loft: boolean) {
+        const seat = G.arena.seats.find(s => s.ax === x && s.az === z && !!s.floor === loft);
+        const spot = seat && onStorey(loft, () => seatSpotAt(seat, x, z, G.player.pos, G.player.radius));
+        const marker = arrow()?.position;
+        if (!spot || !marker || Math.hypot(spot.fx - marker.x, spot.fz - marker.z) > .001) {
+          found.problems.push('Stool marker missed a usable seat at ' + [x, z] + ' ' + status());
+        }
+      }
+      await lab.step(3);
+      checkSeat(3.25, 2.2, false);
+      pictures.push(await lab.screen('stool-aisle'));
+      for (let i = 0; i < 4; i++) await lab.clickOn(item('rotate'));
+      await lab.step(3);
+      if (!item('save').disabled || !status()?.includes('Reading stool')) found.problems.push('Allowed facing into desk');
+      pictures.push(await lab.screen('stool-blocked'));
+      for (let i = 0; i < 4; i++) await lab.clickOn(item('rotate'));
+      await lab.step(3);
+      if (item('save').disabled) found.problems.push('Could not turn away from desk');
       // (the glide is a cut under reduced motion, which the lab's pages ask for)
       await lab.reduceMotion(false);
       const start = G.camera.position.clone();
@@ -299,8 +319,9 @@ const STATE: Steps = {
         found.problems.push('Floor switch skipped the camera glide');
       }
       await lab.reduceMotion(true);
-      await lab.tap(aim(1, -2.75, 2.4));
+      await lab.tap(aim(1, -2.25, 2.4));
       await lab.step(4);
+      checkSeat(1, -2.25, true);
       if (furnitureNode('stool').position.y !== 2.4) found.problems.push('Reading stool stayed below: ' + status());
       pictures.push(await lab.screen('arrange-loft'));
       if (Math.abs((grid()?.position.y ?? 0) - 2.4) > .02) found.problems.push('Grid missed the loft');
@@ -312,6 +333,7 @@ const STATE: Steps = {
       await lab.step(48);
       await lab.tap(aim(-1, 6.25, 0));
       await lab.step(4);
+      if (arrow()) found.problems.push('Stool arrow stayed after selection changed');
       if (stand.floor !== 0 || stand.at[1] !== 6.25 || Math.abs(placedSpot('loft-stand').at[1] - .58) > .001) {
         found.problems.push('Stand or curio stayed in the loft: ' + status());
       }

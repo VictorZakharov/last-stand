@@ -56,6 +56,10 @@ Between runs you are in the lobby: Wardenhollow, a village you walk around.
 
 ### Homestead layouts and furniture trades
 
+In Odo’s **Curios** and **Furniture** tabs, grey cards mark pieces you own. Today’s purchases stay on the list with their delivery status. If a curio returns on another day, you can buy another copy at the price shown.
+
+In **Furnish**, select either desk stool to see which way you’ll sit. Rotate it until the arrow points into open space. Keep that space clear when placing other furniture too.
+
 Press **H** at home and choose **Furnish → Layouts**. Pick one of three slots, name it and choose **Save slot**. Each copy includes both floors, finishes, colours, tabletop decorations and the positions and rotations of your curios. **Load** asks before replacing the current room. Missing pieces leave your home as it was.
 
 Put collected furniture into storage before trading it. You can offer it alongside gear to another player, or use its listed value toward Odo’s gear, curios or furniture. Odo keeps any surplus. Auto-fill spends gear only. A player who already owns a design or has ordered it cannot receive another copy.

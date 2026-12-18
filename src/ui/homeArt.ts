@@ -6,14 +6,15 @@ import { cut, metal } from './bookArt';
 import type { Painted, Sheet } from './kit/sheet';
 
 function mount(element: Element, w: number, h: number): Painted {
+  const owned = element.classList.contains('db-owned');
   const paid = element.classList.contains('db-paid');
   const picked = element.matches('.picked, .here, .selected, [aria-pressed=true]');
-  return { key: 'home-mount-' + paid + picked, shared: true, paint(c) {
+  return { key: 'home-mount-' + owned + paid + picked, shared: true, paint(c) {
     c.save();
     const rim = cut(w, h, 2, 7);
     c.clip(rim);
     const light = c.createRadialGradient(w / 2, h * .32, 0, w / 2, h * .32, Math.max(w, h) * .73);
-    light.addColorStop(0, paid ? '#18433970' : picked ? '#a96b2766' : '#e9a34a2b');
+    light.addColorStop(0, owned ? '#aaa6a126' : paid ? '#18433970' : picked ? '#a96b2766' : '#e9a34a2b');
     light.addColorStop(1, '#05030280');
     c.fillStyle = light;
     c.fill(rim);

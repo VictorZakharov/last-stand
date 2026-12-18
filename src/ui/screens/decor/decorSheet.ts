@@ -145,7 +145,9 @@ const LIST: Sheet = [
   { at: '.db-furniture .db-card', box: { gap: 4, padding: [4, 5, 8, 5] },
     look: { fill: ['#39291b', '#17110e'], border: '#89683e', radius: 5 },
     hover: { look: { fill: ['#49351f', '#24190f'], border: GOLD } } },
-  { at: '.db-furniture .db-card.db-paid', look: { fill: ['#162d2c', '#101919'], border: '#60867a' } },
+  { at: '.db-card.db-paid', look: { fill: ['#162d2c', '#101919'], border: '#60867a' } },
+  { at: '.db-card.db-owned', look: { fill: ['#2d2c2b', '#161616'], border: '#777572' },
+    hover: { look: { fill: ['#393837', '#242321'], border: '#b4afa6' } } },
   { at: '.db-action', hits: true, box: element => {
     const size = TOUCH() ? 36 : 27;
     return { position: 'absolute', inset: [element.parentElement?.querySelector('.db-kind') ? 32 : 8, 6, 'auto', 'auto'],
@@ -154,6 +156,7 @@ const LIST: Sheet = [
   { at: '.db-paid .db-cpic', look: { opacity: .72 } },
   { at: '.db-paid .db-gem', box: { display: 'none' } },
   { at: '.db-paid .db-tag b', text: { size: 13, color: '#a7ecd7', weight: 700 } },
+  { at: '.db-owned .db-tag b, .db-owned .db-kind, .db-owned .db-cname', text: { color: '#d3d0ca' } },
   { at: '.db-card .db-tag', box: { padding: [1, 7] }, look: { fill: '#0c0a09', radius: 8 } },
   { at: '.db-cpic', box: (element, card) => {
     const side = element.closest('.db-furniture')

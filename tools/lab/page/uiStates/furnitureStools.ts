@@ -1,0 +1,62 @@
+// Follow the planned direction even when approached from an angle, using the real E prompt.
+import { Vec3 } from '../../../../src/engine/api/index.ts';
+import { stageCamera } from '../../../../src/core/renderer';
+import { level, position, problem, stoolFront } from '../../../../src/furniture/game/furniture';
+import { writeHome } from '../../../../src/game/rooms';
+import { G } from '../../../../src/state';
+import { standAt } from '../decorStand';
+import { everyFrame, furnitureState, inHome, pictures } from '../furniture/uiFurnitureKit';
+
+export default furnitureState({
+  order: 219,
+  screen: '960x600@1',
+  run: (lab, found) => inHome(lab, async () => {
+    const loft = { x: 1, z: -2.25, turn: 0, loft: true };
+    const layout = { stool: loft };
+    if (problem(layout)) throw new Error(problem(layout));
+    if (!problem({ stool: { ...loft, turn: 2 } }).includes('Reading stool')) throw new Error('Facing railing allowed');
+    const clerk = position({}, 'clerk');
+    if (!problem({ clerk: { ...clerk, turn: 4 } }).includes('Records stool')) throw new Error('Facing desk allowed');
+    if (!problem({ stool: { ...clerk, x: clerk.x - .75 } }).includes('Records stool')) throw new Error('Blocked stool allowed');
+    writeHome(layout);
+    const hero = G.player, sit = hero.sitting, sits = hero.sits;
+    hero.sits = true;
+    try {
+      for (const [name, p] of [['reading', loft], ['records', clerk]] as const) {
+        const [x, z] = stoolFront(p), floor = level(p);
+        await standAt(lab, x - .52, z + .12, Math.PI / 2, 'top', floor);
+        const aim = new Vec3(p.x, floor + .5, p.z);
+        await lab.step(12, () => ({ aim }));
+        if (!sit.pointed) throw new Error('Missing stool prompt ' + name);
+        await lab.step(1, () => ({ aim, keys: ['e'] }));
+        for (let i = 0; i < 100 && !sit.sat; i++) await lab.step(3);
+        if (!sit.sat || Math.sin(hero.facing) > -.99 || Math.hypot(hero.pos.x - p.x, hero.pos.z - p.z) > .1) {
+          throw new Error('Missed stool ' + name + ' at ' + hero.pos.toArray());
+        }
+        stageCamera({ pos: new Vec3(p.x - 1.7, floor + 1.95, p.z + 2.1), look: aim, fov: 43 }, true);
+        await lab.step(5);
+        pictures.push(await lab.screen('seated-' + name));
+        stageCamera(null, true);
+        await lab.step(1, () => ({ keys: ['w'] }));
+        for (let i = 0; i < 80 && sit.under; i++) await lab.step(4);
+        if (sit.under) throw new Error('Could not stand from ' + name);
+        found.lines.push(name + ' stool: sat and stood up');
+      }
+    } finally {
+      hero.sits = sits;
+    }
+  }),
+  canary: {
+    name: 'Missing stool prompt',
+    what: 'reserve both desk stools',
+    plant(lab) {
+      const release = everyFrame(lab, () => {
+        for (const s of G.arena.seats) if (s.stool) s.reserved = true;
+      });
+      return () => {
+        release();
+        for (const s of G.arena.seats) if (s.stool) s.reserved = false;
+      };
+    },
+  },
+});
