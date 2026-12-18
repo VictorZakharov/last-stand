@@ -45,12 +45,15 @@ const STATE: Steps = furnitureState({
     const id = p.inventory[0].id;
     if (depositGear(p, [id, id]) || depositGear(p, [id, 'missing'])) throw new Error('Invalid deposit accepted');
     let balance = worth(p.inventory[0]) * 2;
-    await click('.mc-bank');
+    await shot('credit-gear');
+    await click('.mc-tab[data-tab=credit]');
+    if (drawnAt(el('.mc-want'))?.h || !drawnAt(el('.mc-balance'))?.h) throw new Error('Missing dedicated credit page');
     await click('.mc-stash .mc-item');
     await click('.mc-stash .mc-item:nth-child(2)');
     await shot('credit-deposit');
     await click('.mc-trade');
     check(balance, count - 2);
+    await click('.mc-tab[data-tab=gear]');
     await click('.mc-wares .mc-item');
     await click('.mc-trade');
     balance -= price(ware);

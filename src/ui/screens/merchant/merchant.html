@@ -5,7 +5,12 @@
       <div class="mc-whom"><div class="sm-title">Odo the Merchant</div><p class="mc-sub">Store credit · 0</p></div>
     </div>
     <!-- Gear and barter share a frame so the tabs stay put when switching pages. -->
-    <div class="seg mc-tabs" role="tablist"><button class="mc-tab active" data-tab="gear" role="tab" aria-selected="true">Gear</button><button class="mc-tab" data-tab="curios" role="tab" aria-selected="false">Curios</button><button class="mc-tab" data-tab="furniture" role="tab" aria-selected="false">Furniture</button></div>
+    <div class="seg mc-tabs" role="tablist">
+      <button class="mc-tab active" data-tab="gear" role="tab" aria-selected="true">Gear</button>
+      <button class="mc-tab" data-tab="curios" role="tab" aria-selected="false">Curios</button>
+      <button class="mc-tab" data-tab="furniture" role="tab" aria-selected="false">Furniture</button>
+      <button class="mc-tab" data-tab="credit" role="tab" aria-selected="false">Store credit</button>
+    </div>
     <div class="mc-pages">
     <!-- (the gear page's two columns: the page's grid takes their children as its own, display: contents) -->
     <div class="mc-page mc-cols"><div class="mc-left">
@@ -14,13 +19,13 @@
       <div class="mc-wares"></div>
     </div>
     <div class="mc-step mc-give" data-step="2">
-      <div class="mc-head"><span class="mc-label"><b class="mc-num">2</b>Your offer</span><span class="mc-count"></span></div>
+      <div class="mc-head"><span class="mc-label"><b class="mc-num">2</b><span class="mc-purpose">Your offer</span></span><span class="mc-count"></span></div>
       <p class="mc-hint"></p>
       <div class="mc-stash"></div>
     </div>
     </div><div class="mc-right">
     <div class="mc-step mc-deal" data-step="3">
-      <div class="mc-head"><span class="mc-label"><b class="mc-num">3</b>Make the trade</span></div>
+      <div class="mc-head"><span class="mc-label"><b class="mc-num">3</b><span class="mc-purpose">Make the trade</span></span></div>
       <div class="mc-deal-row">
         <div class="mc-get"><span class="mc-side">You get</span><div class="mc-got"></div></div>
         <span class="mc-swap" aria-hidden="true">&#8644;</span>

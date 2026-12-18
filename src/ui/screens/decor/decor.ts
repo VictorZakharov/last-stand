@@ -12,6 +12,7 @@ import { closedFrom, villageObject } from '../../../game/village';
 import { shopDay, shopNow, msToNewLot, shopShows, soldFrom, stockOf } from '../../../game/decorShop';
 import { DECOR, newLotIn, rarityCount, type DecorId } from '../../../data/decor';
 import { creditOf, quote, showValue as shown } from '../../../loot/storeCredit';
+import { needsLargeCrate } from '../../../furniture/data/delivery';
 import { categories, furnitureLot } from '../../../furniture/data/furnitureLot';
 import { isDesign, CATALOGUE, CURIO_DELIVERY_MS, type Design, type Orders } from '../../../furniture/data/joinery';
 import { buyDecor, curioOrdersOf, slotCopies, curioWorth, payableFor, offerFor, orderFurniture, ordersOf, worthOf } from '../../../loot/decor';
@@ -314,7 +315,7 @@ function showOne(spot: number): void {
     return;
   }
   open = { spot, id };
-  lookingAt('browse');
+  lookingAt(needsLargeCrate(id) ? 'largeFurniture' : 'browse');
   bought = isDesign(id) ? orders[id] !== undefined : !shopShows()[spot] && receipts.has(id);
   if (!bought) autoFill();
   $('#decor-buy .db-said').textContent = '';
@@ -419,7 +420,7 @@ screen({
         // (the list, whatever was open on the page: turned to afresh, it shows what's on his spots now)
         if (tab.dataset.tab === 'curios') showCurioList();
         else if (tab.dataset.tab === 'furniture') showFurnitureList();
-        else showMerchantTab('gear');
+        else showMerchantTab(tab.dataset.tab === 'credit' ? 'credit' : 'gear');
       };
     }
     $('#decor-buy .db-buy').onclick = () => buy();
