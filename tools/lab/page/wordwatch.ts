@@ -1,4 +1,5 @@
 // Compare the actual per-recipient payloads. Play practice through the tavern's buttons on the lab clock.
+import { aleBoost } from '../../../src/game/aleBoost';
 import { emotePlaying } from '../../../src/game/emotes';
 import { loadCardSounds, watchSounds } from '../../../src/core/sounds/wordwatch';
 import { CHEERS, CLAPS, GREETINGS, HUMS, NODS, SHAKES, emoteSounds } from '../../../src/core/sounds/emotes';
@@ -11,9 +12,12 @@ import { type Mesh, Quat, Vec3 } from './sceneApi.ts';
 import { emoteLips } from './emoteLips';
 import { toGroup } from '../../../src/entities/models/head';
 import { shot as roomShot } from './decorShots';
+import { segmentDistance } from './geometry';
 import { G } from '../../../src/state';
 import { putAway, setTraceConsent, traceConsent } from '../../../src/perf/consent';
 import { FAMILIES } from '../../../src/data/wordwatch';
+import { TABLES } from '../../../src/data/tavern';
+import { handCapsules } from '../../../src/entities/models/hands';
 import { actor, deal, play, view } from '../../../src/ui/screens/wordwatch/rules';
 import { approach, cells, part, sitDown } from './uiStates/wordwatch';
 import { drawnCanvas } from './pixels';
@@ -174,7 +178,7 @@ function checkTable(playing: boolean, problems: string[], canary = false): void 
   }
 }
 
-export async function watch(lab: Lab, options: { film: boolean; canary: boolean }): Promise<Report> {
+export async function watch(lab: Lab, options: { service: boolean; film: boolean; canary: boolean }): Promise<Report> {
   const problems: string[] = [], moments: Pictured[] = [];
   checkDeals(options.canary, problems);
   const home = G.arena.room === 'home';
@@ -204,18 +208,18 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
       const { left, top, width, height } = frameRect();
       ctx.drawImage(drawnCanvas(), left, top, width, height, 0, 0, canvas.width, canvas.height);
       const png = canvas.toDataURL('image/png');
-      moments.push({ label: 'wordwatch-' + moments.length, notes: [], tiles: [{ view: 'screen', png, width: canvas.width, height: canvas.height }] });
+      moments.push({ label: (options.service ? 'service-' : 'wordwatch-') + moments.length, notes: [], tiles: [{ view: 'screen', png, width: canvas.width, height: canvas.height }] });
       if (moments.length % 20 === 0) await window.__labClock.realFrame();
     }
   }
   // A slow boot can put the report prompt over the toolbar mid-game, stealing the phone taps.
   // Reuse the tavern camera angles at the table's actual placed position.
-  const shot: typeof roomShot = (lab, label, notes, aims) => {
+  const shot: typeof roomShot = (lab, label, notes, aims, showHero) => {
     if (home) for (const aim of Object.values(aims)) {
       aim.at.x = watchTable().x;
       aim.at.z = watchTable().z;
     }
-    return roomShot(lab, label, notes, aims);
+    return roomShot(lab, label, notes, aims, showHero);
   };
   const reports = traceConsent();
   const sounds = { ...emoteSounds };
@@ -242,19 +246,275 @@ export async function watch(lab: Lab, options: { film: boolean; canary: boolean 
     };
     setTraceConsent('off');
     putAway();
-    await take(16);
-    checkTable(false, problems, options.canary);
-    if (!options.film) moments.push(shot(lab, 'wordwatch-idle', [], {
-      room: { at: new Vec3(-3.2, .67, -1.6), from: new Vec3(1, .82, .58), distance: 1.94, fov: 48 },
-      overhead: { at: new Vec3(-3.2, .76, -1.6), from: new Vec3(0, 1, .01), distance: 1.35, fov: 46 },
-    }));
-    if (home && !options.film) moments.push(chairShot(lab, false));
+    if (!options.service) {
+      await take(16);
+      checkTable(false, problems, options.canary);
+      if (!options.film) moments.push(shot(lab, 'wordwatch-idle', [], {
+        room: { at: new Vec3(-3.2, .67, -1.6), from: new Vec3(1, .82, .58), distance: 1.94, fov: 48 },
+        overhead: { at: new Vec3(-3.2, .76, -1.6), from: new Vec3(0, 1, .01), distance: 1.35, fov: 46 },
+      }));
+      if (home && !options.film) moments.push(chairShot(lab, false));
+    }
     sitDown();
-    await take(55, 'deal');
+    await take(options.service ? 28 : 55, 'deal');
     if (home && !options.film) moments.push(chairShot(lab, true));
     if (!await loadCardSounds()) problems.push('Wordwatch card recordings did not decode');
     if (cues.some(c => c !== 'hover')) problems.push('Card cue before a pick');
     checkTable(true, problems);
+    if (options.service) {
+      const keep = builtRoom('tavern').tavern?.()!;
+      const here = () => keep.cupState();
+      const waitFor = async (test: () => boolean, limit: number, why: string) => {
+        for (let i = 0; i < limit; i++) {
+          if (test()) return;
+          if (options.film && (here() === 'Returning' || here() === 'Drinking' ||
+              ['deliver', 'collect'].includes(keep.doing().step) ||
+              here() === 'Coming' || (keep.doing().walking && here() === 'Empty' && keep.doing().wayLeft < 1.8))) {
+            await take(1);
+            i += 2;
+          } else await lab.step(1, undefined, checkSlot);
+        }
+        const d = keep.doing();
+        throw Error(why + ' · ' + here() + ' · ' + d.job + '/' + d.step + ' · ' + d.where);
+      };
+      await waitFor(() => G.player.sitting.sat, 480, 'Never seated');
+      await lab.clickOn(part('drinks'));
+      await take(19, 'menu');
+      const orderedAt = window.__labClock.t;
+      await lab.clickOn(part('orders').children[1] as HTMLElement);
+      await take(6);
+      if (!here()) throw Error('Missing order');
+      await lab.clickOn(part('look'));
+      const keeper = builtRoom('tavern').keeper!()!;
+      const { chest, handL, elbowL } = keeper.joints;
+      const previous = [new Vec3(), new Vec3()], local = new Vec3();
+      const { x, z, top, r } = TABLES.partyTable;
+      const center = builtRoom('tavern').group.localToWorld(new Vec3(x, top, z));
+      const guest = G.player.model.joints!, server = keeper.joints;
+      function handsAtTable(label: string) {
+        if (options.film) return;
+        const forward = new Vec3(Math.sin(G.player.facing), 0, Math.cos(G.player.facing));
+        const at = center.clone().addScaledVector(forward, -.69);
+        at.y += .17;
+        moments.push(shot(lab, label, [], {
+          front: { at, from: forward.clone().setY(.46), distance: 1.58, fov: 49 },
+          above: { at, from: forward.clone().setY(3), distance: 1.58, fov: 49 },
+        }, true));
+      }
+      // Check the full walk, including the turn away with the empty. Hands alone miss
+      // a sleeve through a guest's shoulder or a knee through the edge of the table.
+      const bodies = [
+        ['chest', .16], ['shoulderL', .085], ['shoulderR', .085], ['head', .13], ['kneeL', .085], ['kneeR', .085],
+      ] as const;
+      const places = bodies.map(() => new Vec3());
+      const hands = G.player.model.hands!;
+      // A serving arm can cross the resting forearm without either elbow touching a shoulder.
+      // Include the whole sleeve and the open hand on both sides of the table.
+      const arms = (j: typeof guest, left: typeof hands.L, right: typeof hands.R) => {
+        const limbs = [left, right].flatMap((hand, i) => {
+          const shoulder = i ? j.shoulderR : j.shoulderL, elbow = i ? j.elbowR : j.elbowL;
+          const wrist = i ? j.handR : j.handL;
+          return [
+            { from: shoulder, to: elbow, radius: j.P.upperR, name: i ? 'right upper arm' : 'left upper arm' },
+            { from: elbow, to: wrist, radius: j.P.foreR, name: i ? 'right forearm' : 'left forearm' },
+            { from: wrist, to: hand.f[1].j[2], radius: .048, name: i ? 'right hand' : 'left hand' },
+          ];
+        }).map(limb => ({ ...limb, a: new Vec3(), b: new Vec3() }));
+        return () => {
+          for (const limb of limbs) {
+            limb.from.getWorldPosition(limb.a);
+            limb.to.getWorldPosition(limb.b);
+          }
+          return limbs;
+        };
+      };
+      const guestArms = arms(guest, hands.L, hands.R), keeperArms = arms(server, keeper.handBones[0], keeper.handBones[1]);
+      const joints = [
+        ['chest', .17], ['hips', .17], ['kneeL', .09], ['kneeR', .09], ['elbowL', .065], ['elbowR', .065],
+        ['handL', .065], ['handR', .065], ['shoulderL', .065], ['shoulderR', .065],
+      ] as const;
+      const hereAt = new Vec3();
+      let nearest = '';
+      let playerGap = Infinity, tableGap = Infinity, nearFrames = 0, collecting = 0;
+      const clearanceOfBody = () => {
+        if (chest.getWorldPosition(hereAt).distanceToSquared(center) > 4) return;
+        nearFrames++;
+        if (keep.doing().step === 'collect' && here() === 'Empty') collecting++;
+        bodies.forEach(([name], i) => guest[name].getWorldPosition(places[i]));
+        const resting = guestArms();
+        for (const arm of keeperArms()) {
+          for (const other of resting) {
+            const gap = segmentDistance(arm.a, arm.b, other.a, other.b) - arm.radius - other.radius;
+            if (gap < playerGap) {
+              playerGap = gap;
+              nearest = keep.doing().step + ' ' + (here() ?? 'cleared') + ' ' + arm.name + ' to ' + other.name;
+            }
+          }
+        }
+        joints.forEach(([name, radius]) => {
+          server[name].getWorldPosition(hereAt);
+          tableGap = Math.min(tableGap, Math.max(Math.hypot(hereAt.x - center.x, hereAt.z - center.z) - r,
+            Math.abs(hereAt.y - center.y + .04) - .04) - radius);
+          places.forEach((p, k) => {
+            const gap = p.distanceTo(hereAt) - radius - bodies[k][1];
+            if (gap < playerGap) {
+              playerGap = gap;
+              nearest = keep.doing().step + ' ' + (here() ?? 'cleared') + ' ' + name + ' to ' + bodies[k][0];
+            }
+          });
+        });
+      };
+      let walking = 0, stride = 0, wrist = 0, elbow = 0;
+      checkSlot = () => {
+        clearanceOfBody();
+        if (here() !== 'Coming' || !keep.doing().walking) {
+          stride = 0;
+          return;
+        }
+        for (const [i, joint] of [handL, elbowL].entries()) {
+          chest.worldToLocal(joint.getWorldPosition(local));
+          if (stride) {
+            const step = local.distanceTo(previous[i]);
+            if (i) elbow = Math.max(elbow, step);
+            else wrist = Math.max(wrist, step);
+          }
+          previous[i].copy(local);
+        }
+        stride++;
+        walking++;
+      };
+      await take(30, 'room');
+      handsAtTable('resting');
+      await waitFor(() => keep.doing().step === 'deliver', 3600, 'No delivery');
+      // Starting the walk at the tap before settling the mug hit the rig's
+      // 20 mm wrist limit. A steady carry peaked at 8 mm per frame at 60 Hz.
+      if (walking < 60 || wrist > .015 || elbow > .015) problems.push('Check carrying arm over ' + walking + ' frames');
+      const mug = keep.mugs.mugs.find(m => m.place.at === 'keeper' && m.brew === 'cider');
+      if (!mug || mug.full < .95) throw Error('Bertram reached the table without the cider');
+      const id = mug.id, facing = G.player.facing;
+      const samples = [hands.L, hands.R, ...keeper.handBones].map(h => handCapsules(h));
+      const a = new Vec3(), b = new Vec3(), point = new Vec3(), scale = new Vec3();
+      const clearance = new Map<string, number>();
+      let closestHand = '';
+      // Read palm edges and finger joints against the top and the curved rim, even
+      // between pictures. The mug alone stays above the table when a hand clips.
+      const measure = () => {
+        const label = here() ?? 'cleared';
+        for (const [i, parts] of samples.entries()) {
+          const key = i < 2 ? label + (i ? ' R' : ' L') : 'Bertram ' + (i === 2 ? 'L' : 'R');
+          let min = clearance.get(key) ?? Infinity;
+          for (const [[ja, pa], [jb, pb], radius] of parts) {
+            ja.localToWorld(a.copy(pa));
+            jb.localToWorld(b.copy(pb));
+            const radiusM = radius * ja.getWorldScale(scale).x;
+            for (let u = 0; u <= 1; u += .5) {
+              point.lerpVectors(a, b, u).sub(center);
+              const edge = Math.hypot(point.x, point.z) - r;
+              min = Math.min(min, Math.max(edge, point.y) - radiusM);
+            }
+          }
+          if (i === 2 && min < (clearance.get(key) ?? Infinity)) closestHand = keep.doing().step + ' ' + label;
+          clearance.set(key, min);
+        }
+      };
+      let last = keep.mugAt(id), worst = 0, phase = '', at = '', lowering = 0, delivery = 0;
+      checkSlot = () => {
+        clearanceOfBody();
+        measure();
+        if (keep.doing().step === 'deliver') {
+          delivery++;
+          if (here() === 'Coming') lowering++;
+        }
+        if (Math.cos(G.player.facing - facing) < .99 && !problems.includes('Turned away from table'))
+          problems.push('Turned away from table');
+        const next = keep.mugAt(id);
+        const gap = last.distanceTo(next);
+        if (gap > worst) { worst = gap; at = phase + ' to ' + here(); }
+        last = next;
+        phase = here() ?? 'cleared';
+      };
+      await take(7, 'delivery');
+      await waitFor(() => here() === 'Served', 270, 'No mug placed');
+      const seconds = (window.__labClock.t - orderedAt) / 1000;
+      handsAtTable('set-down');
+      const releaseAt = keep.mugAt(id);
+      await take(2);
+      const landedAt = keep.mugAt(id);
+      if (!options.film) moments.push(await lab.screenNow('contact'));
+      await take(20, 'served');
+      if (options.canary) {
+        const normal = new Map(clearance);
+        center.y += .2;
+        measure();
+        center.y -= .2;
+        if (!['Served L', 'Served R'].some(key => clearance.get(key)! < -.003)) problems.push('Missed the raised table canary');
+        clearance.clear();
+        for (const [key, d] of normal) clearance.set(key, d);
+      }
+      const spot = keep.mugAt(id);
+      const across = Math.abs((spot.x - center.x) * Math.cos(facing) - (spot.z - center.z) * Math.sin(facing));
+      const onRim = Math.hypot(spot.x - center.x, spot.z - center.z);
+      if (across < .33 || onRim > r - .05) problems.push('Unsafe mug position, sideways ' + across + ', radius ' + onRim);
+      const miss = releaseAt.distanceTo(spot);
+      if (!lowering || lowering > 35 || delivery > 60) problems.push('Slow or missing mug delivery');
+      if (seconds > 18) problems.push('Order took ' + seconds.toFixed(2) + ' s');
+      for (const key of ['Served L', 'Served R']) {
+        if ((clearance.get(key) ?? Infinity) > .003) problems.push(key + ' hovering above table');
+      }
+      if (miss > .04 || landedAt.distanceTo(spot) > .003) problems.push('Mug did not settle under his hand');
+      if (!keep.mugMesh(id).visible || mug.place.at !== 'table' || !mug.full) problems.push('Missing cider on table');
+      await lab.clickOn(part('board'));
+      await take(12);
+      const midway = G.camera.position.clone();
+      await take(20, 'board');
+      if (midway.distanceTo(G.camera.position) < .1) problems.push('Room to Board finished too soon');
+      part('grab').click();
+      if (here() !== 'Served' || !part('tray').classList.contains('hidden')) problems.push('Grab from Board');
+      await lab.clickOn(part('angle'));
+      await take(30, 'tilt');
+      part('grab').click();
+      if (here() !== 'Served' || !part('tray').classList.contains('hidden')) problems.push('Grab from Tilt');
+      await lab.clickOn(part('look'));
+      await take(30);
+      const grab = async (name: string) => {
+        await lab.clickOn(part('grab'));
+        await waitFor(() => here() === 'Holding', 120, 'Did not grab');
+        await take(24, name);
+        const rise = keep.mugAt(id).y - spot.y;
+        if (rise < .08 || !keep.mugMesh(id).visible) problems.push('Held below the table, rise ' + rise.toFixed(3));
+      };
+      await grab('held');
+      await lab.clickOn(part('down'));
+      await waitFor(() => here() === 'Served', 180, 'Full cup did not return');
+      await take(12, 'down');
+      if (mug.full < .95 || mug.dirty || spot.distanceTo(keep.mugAt(id)) > .005 || aleBoost.waiting) problems.push('Put down consumed or moved the drink');
+      await grab('held-again');
+      await lab.clickOn(part('sip'));
+      await take(18, 'sip');
+      await waitFor(() => here() === 'Empty', 360, 'No empty mug');
+      await take(12, 'empty');
+      if (!aleBoost.waiting || aleBoost.brew !== 'cider' || !mug.dirty || !G.player.sitting.sat) problems.push('Drink did not finish seated');
+      await waitFor(() => mug.place.at === 'keeper', 3000, 'Bertram missed pickup');
+      await take(26, 'collect');
+      if (here() || !G.player.sitting.guided || !G.player.sitting.sat) problems.push('Seat lost after pickup');
+      if (worst > .12) problems.push('Mug jumped ' + worst.toFixed(3) + ' m ' + at);
+      const gaps = 'Mug ' + Math.round(across * 1000) + ' mm sideways. Keeper clearance over ' + nearFrames + ' frames, guest ' + Math.round(playerGap * 1000)
+        + ' mm (' + nearest + '), pickup ' + collecting + ' frames, table ' + Math.round(tableGap * 1000) + ' mm';
+      if (!nearFrames || playerGap < 0 || tableGap < 0) problems.push(gaps);
+      const report = [...clearance].map(([key, d]) => key + ' ' + Math.round(d * 1000) + ' mm');
+      for (const phase of ['Served', 'Holding', 'Returning', 'Drinking', 'Empty']) {
+        if (!clearance.has(phase + ' L')) problems.push('No hand samples during ' + phase);
+      }
+      for (const [key, d] of clearance) {
+        if (d < -.003) problems.push(key + ' hand through tabletop ' + (key === 'Bertram L' ? closestHand : '') + ' by ' + Math.round(-d * 1000) + ' mm');
+      }
+      return { text: 'Cider ' + id + ' served, lifted twice, set down full, drunk, collected. Largest step ' +
+        Math.round(worst * 1000) + ' mm ' + at + '\nCarrying for ' + walking + ' frames, largest wrist / elbow step ' +
+        Math.round(wrist * 1000) + ' / ' + Math.round(elbow * 1000) + ' mm\nOrder to table ' +
+        seconds.toFixed(2) + ' s. Delivery at 60 Hz: ' +
+        lowering + ' frames to contact, ' + delivery + ' including release, ' + Math.round(miss * 1000) +
+        ' mm from rest\n' + gaps + '\nTable clearance: ' + report.join(', '), problems, moments };
+    }
     const clue = part('turn').textContent!.split('·')[1]?.split('×')[0].trim().toLowerCase();
     const words = FAMILIES.find(f => f[0].toLowerCase() === clue);
     if (!clue || !words) throw Error('No Wisp clue at the table');

@@ -41,7 +41,7 @@ export function clearTable(active: boolean): void {
   const t = watchTable();
   for (const m of keep.mugs.mugs) {
     const mesh = keep.mugMesh(m.id), p = m.place;
-    if (p.at === 'table' && Math.hypot(p.x - t.x, p.z - t.z) < 0.8) {
+    if (!orbit && p.at === 'table' && Math.hypot(p.x - t.x, p.z - t.z) < 0.8) {
       if (mesh.visible) stowed.add(mesh);
       mesh.visible = false;
     } else if (stowed.delete(mesh)) mesh.visible = true;
@@ -346,6 +346,17 @@ export function showCards(v?: View): void {
   animateCards();
 }
 
+/** Allow time for the turn as well as the distance, as in the Homestead.
+ *  Keep the bow small enough to stay on this side of the tavern walls. */
+function frameTable(pos: Vec3, look: Vec3, fov: number, cut: boolean): void {
+  const camera = G.camera;
+  const turn = camera.getWorldDirection(new Vec3()).angleTo(look.clone().sub(pos));
+  const travel = Math.min(1.4, .8 + .15 * camera.position.distanceTo(pos));
+  const ease = Math.max(travel, Math.min(1.8, turn * 180 / Math.PI / 70));
+  const arc = { out: .15, outMost: .38, up: .08, upMost: .16 };
+  stageCamera({ pos, look, fov, ease, arc, leave: 1.05 }, cut || still());
+}
+
 export function focusTable(cut = false): void {
   // A full screen of pale paper trips the tavern's local exposure control.
   // Keep ink equally dark in every row, and release it on orbit or exit.
@@ -362,7 +373,7 @@ export function focusTable(cut = false): void {
     if (facing) look.copy(room.localToWorld(new Vec3(cx, height, cz)));
     const pos = room.localToWorld(new Vec3(cx + r * Math.sin(yaw), height + distance * Math.sin(tilt),
       cz + r * Math.cos(yaw)));
-    stageCamera({ pos, look, fov: Math.min(97, Math.max(53, 52 / G.camera.aspect)), ease: 0.48, straight: true }, cut || still());
+    frameTable(pos, look, Math.min(97, Math.max(53, 52 / G.camera.aspect)), cut);
     return;
   }
   if (current) board?.fit(layout.depthScale);
@@ -370,7 +381,7 @@ export function focusTable(cut = false): void {
     center + (current ? .001 : .58)));
   const distanceToPrint = current ? high - .004 * printScale : high;
   const fov = 360 / Math.PI * Math.atan((current ? W * printScale : 1.38) * innerHeight / layout.w / (2 * distanceToPrint));
-  stageCamera({ pos, look, fov, ease: still() ? 0 : 0.65, straight: true }, still());
+  frameTable(pos, look, fov, cut);
 }
 
 export function animateCards(): void {

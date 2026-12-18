@@ -338,6 +338,9 @@ export function drink(j: Joints, k: number, mouth: Node, h: Hand, flask: Node, b
   const ale = !!brew;
   const left = h.s > 0, sh = left ? j.shoulderL : j.shoulderR, el = left ? j.elbowL : j.elbowR, hd = left ? j.handL : j.handR;
   const K = ale ? ALE_KEYS : DRAUGHT_KEYS, gripR = ale ? MUG.gripR : NECK_R, mouthUp = ale ? MUG.up : MOUTH_UP;
+  // A served mug is drawn by the tavern ledger. Our flask is just its grip.
+  const table = ale && !eyes ? (flask.userData.mug as Node).userData.tableAt as { point: Vec3; hip: number } | undefined : undefined;
+  if (!ale || k < .95) flask.userData.served = !!table;
   flask.userData.ale = ale;
   if (brew) setMugBrew(flask.userData.mug as Node, brew);
   flask.userData.mugFill = aleLeft(k);
@@ -357,7 +360,8 @@ export function drink(j: Joints, k: number, mouth: Node, h: Hand, flask: Node, b
   const [pron, flex, rad] = DRINK.carry, fist = curve(K.fist, k);
   hd.quaternion.slerp(wristTurn(pron, flex, rad, left, _fist), fist);
   let slant = h.s * DRINK.carrySlant * fist;
-  if (e > 0) {
+  const reachTable = table ? smooth(k / .085) * smooth((1 - k) / .05) : 0;
+  if (e > 0 || reachTable > 0) {
     const sc = j.root.scale.x;
     j.root.updateMatrixWorld(true);
     // from the hip: where that fist has the neck, the way it points, and where the elbow is
@@ -413,7 +417,15 @@ export function drink(j: Joints, k: number, mouth: Node, h: Hand, flask: Node, b
     // (through the eyes the mug stays up in the view from its lift to its setting down: lowered to the chest after the
     // last swallow as seen from beside him, it left the view, `lab tavern`)
     const up = ale && eyes ? Math.max(e, ALE_EYES_HELD(k)) : e;
+    if (table) {
+      // All three rigs apply sitPose after the arm solver. Express the
+      // bottom of the arc in the standing pose before the torso lowers.
+      _t0.copy(table.point);
+      _t0.y += (j.P.hipY - .02 + j.body.position.y) * sc - table.hip + .045;
+      _f0.copy(Y);
+    }
     _t.lerpVectors(_t0, _t, up).addScaledVector(_w.set(0, 0, 1).applyQuaternion(_q), DRINK.arc * sc * Math.sin(Math.PI * up));
+    if (table) _t.y += .055 * Math.sin(Math.PI * up);
     _f.lerpVectors(_f0, _f, up).normalize();
     _p.lerpVectors(_p0, _p, up).normalize();
     // the fist round the neck there with the hand's length towards where the elbow would rather be, and the arm that
@@ -429,14 +441,16 @@ export function drink(j: Joints, k: number, mouth: Node, h: Hand, flask: Node, b
     (flask.userData.grip as Vec3).copy(_t);
     // (taken up from the hip's arm and fist over the lift's first part: the solver holds the neck its own way of the
     // ranges' many. It leaves the hand joint under the slanted fist: the fist's own turn here)
-    const w = smooth(e / DRINK.take);
+    // A seated reach is blended once, from the tabletop by restHands. Blending here
+    // as well would pull the hand down towards the belt during pickup and release.
+    const w = table ? 1 : smooth(e / DRINK.take);
     sh.quaternion.copy(_r.slerp(sh.quaternion, w));
     el.quaternion.copy(_e.slerp(el.quaternion, w));
     hd.quaternion.copy(_fist.slerp(hd.quaternion.multiply(_sl.setFromAxisAngle(Z, fit.slant)), w));
     slant += (fit.slant - slant) * w;
   }
   flask.userData.slant = slant;
-  return curve(K.out, k);
+  return table ? reachTable : curve(K.out, k);
 }
 const smooth = (x: number): number => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 
@@ -447,7 +461,7 @@ const smooth = (x: number): number => { const t = Math.max(0, Math.min(1, x)); r
  */
 export function holdFlask(h: Hand, flask: Node, out: number): void {
   const joint = h.vis.parent!, slant = flask.userData.slant as number, ale = !!flask.userData.ale;
-  (flask.userData.mug as Node).visible = ale;
+  (flask.userData.mug as Node).visible = ale && !flask.userData.served;
   if (ale) setMugFill(flask.userData.mug as Node, (flask.userData.mugFill as number | undefined) ?? 1);
   for (const o of flask.userData.flaskParts as Node[]) o.visible = !ale;
   joint.updateWorldMatrix(true, false);
