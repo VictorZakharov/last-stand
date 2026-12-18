@@ -29,49 +29,49 @@ async function paintLoading(root: HTMLElement): Promise<void> {
   for (let y = 0; y < art.height; y++) {
     const top = fade(y / 20), bottom = fade((812 - y) / 10);
     const sky = fade((714 - y) / 118);
-    const titleBand = fade(Math.min(y - 272, 507 - y) / 32);
-    const staffWidth = 52 + 48 * fade((258 - y) / 96);
-    const bowHeight = fade(Math.min(y - 60, 752 - y) / 38);
+    const titleBand = fade(Math.min(y - 270, 524 - y) / 32);
+    const bowBand = fade(Math.min(y - 58, 324 - y) / 42);
     for (let x = 0; x < art.width; x++) {
-      const dx = Math.abs(x - 836);
-      const title = fade((651 - dx) / 38) * titleBand * fade((x - 215) / 28);
-      // The crystal, foot of the staff and both recurves reach beyond the dial.
-      const staff = fade(Math.min(staffWidth - Math.abs(x - 503), 759 - y) / 32);
-      const bow = fade((141 - Math.abs(x - 1152)) / 36) * bowHeight;
+      const dx = Math.abs(x - 835);
+      const title = fade((656 - dx) / 38) * titleBand * fade((x - 215) / 45);
+      const bow = fade((441 - dx) / 44) * bowBand;
       const radius = Math.sqrt(dx * dx + (y - 412) ** 2);
       // Let smoke show through the dark gaps in the dial while keeping the tracery lit.
       const red = pixels[(y * art.width + x) * 4];
       const metal = fade((red - 14) / 36);
       const dial = fade((460 - radius) / 204) + metal * fade((457 - radius) / 46);
-      const edge = Math.max(fade(dial), title, staff, bow);
+      const edge = Math.max(fade(dial), title, bow);
       // Below the weapons keep the fine gold arc, fading out the painted smoke behind it.
       pixels[(y * art.width + x) * 4 + 3] = 255 * edge * top * bottom * Math.max(sky, fade((red - 47) / 34));
     }
   }
-  // The gold is already in the picture. Span its narrow footprint with the background above
-  // and below it, leaving the sword intact. Each window reveals its own side of the same
-  // strip so the gust can still take the whole engraving from either canvas.
+  // Leave the unlit bronze in the crest. Only the illuminated metal travels through
+  // the two windows. The socket and the stone touch, but the stone lights separately.
   const lines = scene.querySelectorAll<HTMLCanvasElement>('.ld-window canvas');
   const strip = ctx.createImageData(lines[0].width, lines[0].height);
-  for (let x = 244; x < 244 + strip.width; x++) {
-    if (x >= 798 && x < 878) continue;
-    const jewel = Math.min(Math.abs(x - 780), Math.abs(x - 894));
-    const half = Math.max(11, 20 - Math.floor(jewel * .5));
-    const a = 475 - half, b = 475 + half;
-    for (let y = a + 1; y < b; y++) {
-      const t = (y - a) / (b - a);
-      // Keep the dark sky transparent at the ends. An opaque rectangle cuts into moving smoke.
-      const dest = ((y - 450) * strip.width + x - 244) * 4;
+  const crystal = scene.querySelector<HTMLCanvasElement>('.ld-crystal')!;
+  const gem = ctx.createImageData(crystal.width, crystal.height);
+  for (let x = 295; x < 1443; x++) {
+    if (x >= 818 && x < 852) continue; // the sword is in front of the staff
+    const stone = x >= 1383;
+    const layer = stone ? gem : strip;
+    const half = x >= 1332 ? 31 : x < 375 ? 17 : 13;
+    for (let y = 477 - half; y <= 477 + half; y++) {
       const src = (y * art.width + x) * 4;
-      strip.data[dest + 3] = 255 * fade(Math.min(y - a, b - y) / 5) * fade((pixels[src] - 15) / 30);
-      for (let c = 0; c < 3; c++) {
-        strip.data[dest + c] = pixels[src + c];
-        const i = x * 4 + c, row = art.width * 4;
-        pixels[i + y * row] = pixels[i + a * row] * (1 - t) + pixels[i + b * row] * t;
-      }
+      const dest = ((y - 445) * layer.width + x - (stone ? 1383 : 295)) * 4;
+      const red = pixels[src], green = pixels[src + 1], blue = pixels[src + 2];
+      // Keep the dark sky between the filigree transparent, including the painted smoke.
+      const metal = fade((Math.max(red, blue) - 16) / 34);
+      layer.data[dest] = red * (stone ? 1 : 1.26);
+      layer.data[dest + 1] = green * (stone ? 1.15 : 1.32);
+      layer.data[dest + 2] = blue * (stone ? 1.32 : 1.08);
+      layer.data[dest + 3] = 255 * metal;
+      const shade = 1 - metal * (stone ? .74 : .68);
+      for (let c = 0; c < 3; c++) pixels[src + c] *= shade;
     }
   }
   for (const line of lines) line.getContext('2d')!.putImageData(strip, 0, 0);
+  crystal.getContext('2d')!.putImageData(gem, 0, 0);
   ctx.putImageData(art, 0, 0);
   for (const [i, flag] of back.querySelectorAll<HTMLElement>('.ld-flag').entries()) {
     cloth(source, flag, i === 1);
@@ -83,11 +83,9 @@ async function paintLoading(root: HTMLElement): Promise<void> {
     smokePlumes(back);
     sparks(back);
   }
-  for (const [x, y, delay, kind] of [
-    [331, 317, 0], [835, 166, 2.6], [1311, 316, 1.3], [726, 423, 3.4], [499, 98, 1.9, 'crystal'],
-  ] as const) {
+  for (const [x, y, delay] of [[320, 318, 0], [835, 166, 2.6], [1301, 316, 1.3], [460, 247, 3.4]]) {
     const flare = document.createElement('i');
-    flare.className = kind ? 'ld-flare ' + kind : 'ld-flare';
+    flare.className = 'ld-flare';
     flare.style.cssText = `left:${100 * x / art.width}%;top:${100 * y / art.height}%;animation-delay:-${delay}s`;
     scene.append(flare);
   }

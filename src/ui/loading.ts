@@ -118,14 +118,19 @@ export function loadingDone(onReveal: () => void): void {
     (exit ?? blowFor(l)).then((b) => { if (left) b?.cancel(); else blow = b; }, () => { blow = null; });
   }
   const start = performance.now();
-  let last = start, smooth = 0;
+  let last = start, smooth = 0, chargedAt = 0;
   const reveal = (): void => { l.classList.add('done'); onReveal(); setTimeout(resolveLeft, LEFT_MOST_MS); };
   // (`loaded`: the turn notice's styles read it, never `body:has(> #loading)`: ui/shownMark.ts)
   const leave = (): void => { l.remove(); document.body.classList.add('loaded'); resolveLeft(); };
   const tick = (now: number): void => {
     smooth = now - last < SMOOTH_MS ? smooth + 1 : 0;
     last = now;
-    const waiting = smooth < SMOOTH_FRAMES || blow === undefined || now - start < 350;
+    // Only ignite the stone after the last .35s of travel, even if the lobby was ready sooner.
+    if (!chargedAt && now - start >= 350) {
+      l.classList.add('charged');
+      chargedAt = now;
+    }
+    const waiting = smooth < SMOOTH_FRAMES || blow === undefined || !chargedAt || (!plain && now - chargedAt < 300);
     if (waiting && now - start < MAX_WAIT_MS) { requestAnimationFrame(tick); return; }
     left = true;
     clearInterval(tipTimer);

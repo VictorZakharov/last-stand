@@ -132,14 +132,15 @@ export async function prepareBlow(logo: HTMLElement, target: HTMLElement | null,
     const view = [vb.x + (x0 / grid - box.left) / k, vb.y + (y0 / grid - box.top) / k, pw / grid / k, ph / grid / k];
     px = await snapshot(metal, view, pw, ph);
   } else {
-    // The gust is prepared before the last step. Include the complete underline in its snapshot.
+    // The gust is prepared before the last step. Scatter the fully lit staff and stone.
     const cv = document.createElement('canvas');
     cv.width = pw; cv.height = ph;
     const ctx = cv.getContext('2d', { willReadFrequently: true })!;
     ctx.translate(box.left * grid - x0, box.top * grid - y0);
     ctx.scale(box.width * grid / shield!.width, box.height * grid / shield!.height);
     ctx.drawImage(shield!, 0, 0);
-    ctx.drawImage(logo.querySelector<HTMLCanvasElement>('.ld-window canvas')!, 244, 450);
+    ctx.drawImage(logo.querySelector<HTMLCanvasElement>('.ld-window canvas')!, 295, 445);
+    ctx.drawImage(logo.querySelector<HTMLCanvasElement>('.ld-crystal')!, 1383, 445);
     px = ctx.getImageData(0, 0, pw, ph).data;
     // Only lit metal, cloth and tracery become dust, never the dark sky between them.
     for (let i = 0; i < px.length; i += 4) if (px[i] < 42) px[i + 3] = 0;

@@ -7,7 +7,7 @@ import { GITHUB_CANARY, githubFits } from '../uiGithub';
 
 /** how far along its bar is pictured */
 const LOADING_SHARE = '0.4';
-const GAP_CANARY = { name: 'progress over the sword', what: 'the gap removed from the underline' };
+const GAP_CANARY = { name: 'progress over the sword', what: 'the sword gap removed from the staff' };
 /** a tip of the longest kind, so the link is checked clear of two lines of it */
 const TIP = '<b>TIP</b>Bank after a hard wave: everything you carry is lost if you fall before you leave the arena.';
 
@@ -47,31 +47,39 @@ function closeLoading(): void {
   shown = null;
 }
 
-// Positions in the 1184 px strip. Both moving edges must reach their respective tips
+// Positions in the 1088 px strip. Both moving edges must reach their respective tips
 // at the very same progress, while the sword is outside both painted clips.
-function checkUnderline(track: HTMLElement, found: Found): void {
+function checkStaff(track: HTMLElement, found: Found): void {
   const bar = track.getBoundingClientRect();
   const sides = track.querySelectorAll<HTMLElement>('.ld-side');
   const size = `${innerWidth}x${innerHeight}`;
   if (sides.length !== 2 || !bar.width || bar.left < 0 || bar.right > innerWidth) {
-    found.problems.push(`${size}: missing or clipped underline`);
+    found.problems.push(`${size}: missing or clipped staff`);
     return;
   }
-  const sword = document.elementsFromPoint(bar.left + bar.width * .51, bar.top + bar.height / 2);
+  const sword = document.elementsFromPoint(bar.left + bar.width * (835 - 295) / 1088, bar.top + bar.height / 2);
   if (sword.some(element => element.matches('.ld-side'))) found.problems.push(`${size}: ${GAP_CANARY.name}`);
-  for (const share of [.4, 554 / 1104, .53, 1]) {
+  const crystal = shown!.querySelector<HTMLCanvasElement>('.ld-crystal')!;
+  const stone = crystal.getBoundingClientRect();
+  if (Math.abs(stone.left - bar.right) > 1 || stone.right > innerWidth || getComputedStyle(crystal).opacity !== '0') {
+    found.problems.push(`${size}: crystal misplaced or already lit`);
+  }
+  for (const share of [.4, 523 / 1054, .53, 1]) {
     track.style.setProperty('--p', String(share));
     for (const [index, side] of sides.entries()) {
-      const expected = bar.left + (share * 1104 + index * 80) / 1184 * bar.width;
+      const expected = bar.left + (share * 1054 + index * 34) / 1088 * bar.width;
       const edge = side.querySelector('.ld-window')!.getBoundingClientRect().right;
       const glow = side.querySelector('.ld-fill')!.getBoundingClientRect().right;
       const art = side.querySelector('canvas')!.getBoundingClientRect();
       if (Math.abs(edge - expected) > 1 || Math.abs(glow - expected) > 1
         || Math.abs(art.left - bar.left) > 1 || Math.abs(art.width - bar.width) > 1) {
-        found.problems.push(`${size}: underline side ${index} lost its place at ${share}`);
+        found.problems.push(`${size}: staff side ${index} lost its place at ${share}`);
       }
     }
   }
+  shown!.classList.add('charged');
+  if (getComputedStyle(crystal).opacity !== '1') found.problems.push(`${size}: crystal stayed dark at completion`);
+  shown!.classList.remove('charged');
   track.style.setProperty('--p', LOADING_SHARE);
 }
 
@@ -85,7 +93,7 @@ async function loadingShown(canary: boolean, lab: Lab): Promise<Found> {
   }
   if (canary) {
     track.style.setProperty('--gap', '0%');
-    checkUnderline(track, found);
+    checkStaff(track, found);
     track.style.removeProperty('--gap');
     return found;
   }
@@ -95,7 +103,7 @@ async function loadingShown(canary: boolean, lab: Lab): Promise<Found> {
     for (const [width, height] of layouts) {
       await lab.showOn({ width, height, ratio: 1 });
       await lab.step(2);
-      checkUnderline(track, found);
+      checkStaff(track, found);
       const tip = shown.querySelector('.ld-tip')!.getBoundingClientRect();
       const stage = shown.querySelector('.ld-sub')!.getBoundingClientRect();
       if (tip.top < stage.bottom || tip.bottom > height) found.problems.push(`${width}x${height}: tip does not fit`);
@@ -107,7 +115,7 @@ async function loadingShown(canary: boolean, lab: Lab): Promise<Found> {
     await lab.showOn(original);
     await lab.step(2);
   }
-  found.lines.push(`  Underline handoff, labels and link checked at ${layouts.length} sizes`);
+  found.lines.push(`  Staff handoff, crystal, labels and link checked at ${layouts.length} sizes`);
   return found;
 }
 

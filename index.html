@@ -64,14 +64,14 @@
     @media (orientation: portrait) and (max-width: 1000px) { #loading { --u: max(0.6px, min(1.25px, 100vw / 720)); } }
     @media (max-height: 520px) { #loading { --u: max(0.6px, min(1px, 100vh / 520, 100vw / 1150)); } }
     #loading { position: fixed; inset: 0; z-index: 100; overflow: hidden; color: #c9b8a6; font-family: 'Alegreya Sans', system-ui, sans-serif;
-      --scene: min(128vw, 177.58vh); --p: .025; }
+      --scene: min(128vw, 177.47vh); --p: .025; }
     #loading .ld-back { position: absolute; inset: 0; overflow: hidden; pointer-events: none; isolation: isolate;
       background: radial-gradient(ellipse at 50% 40%, #0e0906, #060607 72%); }
     #loading.done { pointer-events: none; }
     #loading.done > .ld-back, #loading.done.plain { opacity: 0; transition: opacity .9s; }
     #loading.blowing > :is(.ld-sub, .ld-tip, .ld-gh, .ld-powered) { opacity: 0; transition: opacity .4s; }
-    /* The original scene's 1671 x 941 coordinate system. Keep the whole title even on upright phones. */
-    #loading .ld-logo { position: absolute; width: var(--scene); aspect-ratio: 1671 / 941; left: 50%; top: 50%; translate: -50% -50%; }
+    /* The original scene's 1670 x 941 coordinate system. Keep the whole title even on upright phones. */
+    #loading .ld-logo { position: absolute; width: var(--scene); aspect-ratio: 1670 / 941; left: 50%; top: 50%; translate: -50% -50%; }
     #loading .ld-shield { position: absolute; inset: 0; width: 100%; height: 100%; }
     #loading.no-art .ld-logo::before { content: 'Last Stand'; position: absolute; bottom: 52%; width: 100%; text-align: center;
       font: bold min(10vw, 15vh) Georgia, serif; color: #efc78e; }
@@ -94,24 +94,39 @@
     #loading .ld-flare { position: absolute; width: 16%; aspect-ratio: 3; translate: -50% -50%;
       background: radial-gradient(ellipse, #ffebc9 0%, #ff8a3440 6%, #fc520b12 22%, transparent 68%);
       animation: ld-glint 4s ease-in-out infinite; }
-    #loading .ld-flare.crystal { width: 9%; aspect-ratio: 1; animation-duration: 3.4s;
-      background: radial-gradient(circle, #e8ffff 0%, #7dfaff70 5%, #34bdff28 23%, transparent 68%); }
-    /* The track runs only over the engraving. Clip both copies at the tips (x=798 and 878
-       in the painting) and start the second one a sword's width ahead. Even a single long
-       compositor transition crosses straight from one tip to the other. */
-    #loading .ld-bar { position: absolute; left: calc(244 / 1671 * 100%); top: calc(450 / 941 * 100%);
-      width: calc(1184 / 1671 * 100%); height: calc(50 / 941 * 100%);
-      --tip: calc(554 / 1184 * 100%); --gap: calc(80 / 1184 * 100%); --run: calc(100% - var(--gap)); }
+    /* Progress runs along the bronze shaft up to the crystal. Both windows move in sync
+       with a sword's width between them, so the light skips x=818..851 even mid-transition. */
+    #loading .ld-bar { position: absolute; left: calc(295 / 1670 * 100%); top: calc(445 / 941 * 100%);
+      width: calc(1088 / 1670 * 100%); height: calc(64 / 941 * 100%);
+      --tip: calc(523 / 1088 * 100%); --gap: calc(34 / 1088 * 100%); --run: calc(100% - var(--gap)); }
     #loading .ld-side { position: absolute; inset: 0; --skip: 0%; --edge: calc(var(--skip) + var(--p) * var(--run));
       clip-path: inset(0 calc(100% - var(--tip)) 0 0); }
     #loading .ld-side.b { --skip: var(--gap); clip-path: inset(0 0 0 calc(var(--tip) + var(--gap))); }
     #loading .ld-bar :is(.ld-window, canvas, .ld-fill) { position: absolute; inset: 0; width: 100%; height: 100%;
       transition: transform .35s ease-out; }
     #loading .ld-window { overflow: hidden; transform: translateX(calc(var(--edge) - 100%)); }
-    #loading .ld-window canvas { transform: translateX(calc(100% - var(--edge))); }
-    #loading .ld-side .ld-fill { left: var(--skip); width: var(--run); transform-origin: left; transform: scaleX(var(--p));
-      background: radial-gradient(ellipse 3% 32% at 100% 50%, #fffbdc, #ff903a77 30%, transparent); }
-    #loading.blowing .ld-fill { opacity: 0; }
+    #loading .ld-window canvas { transform: translateX(calc(100% - var(--edge)));
+      filter: drop-shadow(0 0 calc(var(--scene) * .0035) #ff7c24a8); }
+    #loading .ld-side .ld-fill { left: var(--skip); width: var(--run); transform: translateX(calc((var(--p) - 1) * 100%));
+      filter: blur(calc(var(--scene) * .002));
+      background: radial-gradient(ellipse 4% 41% at 100% 50%, #fffef2 6%, #ffda73d9 21%, #ff660041 54%, transparent); }
+    #loading .ld-crystal { position: absolute; left: calc(1383 / 1670 * 100%); top: calc(445 / 941 * 100%);
+      width: calc(60 / 1670 * 100%); height: calc(64 / 941 * 100%); opacity: 0; }
+    #loading .ld-burst { position: absolute; left: calc(1408 / 1670 * 100%); top: calc(477 / 941 * 100%);
+      translate: -50% -50%; width: 13%; aspect-ratio: 1; opacity: 0;
+      background: radial-gradient(ellipse 49% 3%, #fff, #85f5ff85 24%, transparent),
+        radial-gradient(ellipse 2% 32%, #fff, #8bebff75 24%, transparent),
+        radial-gradient(circle, #e6ffff 1%, #5ceaff91 10%, #009dff35 26%, transparent 65%); }
+    #loading.painted.charged .ld-crystal { opacity: 1; }
+    #loading.charged .ld-fill { opacity: 0; }
+    @media (prefers-reduced-motion: no-preference) {
+      #loading.painted.charged .ld-burst { animation: ld-ignite .55s ease-out both; }
+    }
+    @keyframes ld-ignite {
+      from { opacity: 0; transform: scale(.25); }
+      28% { opacity: 1; transform: scale(1.15); }
+      to { opacity: .5; transform: scale(.78); }
+    }
     .logo-art { position: relative; aspect-ratio: 700 / 330; }
     .logo-art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
     #loading .ld-powered { position: absolute; bottom: 2vh; left: 2vw; font-family: 'Cinzel', Georgia, serif;
@@ -312,14 +327,16 @@
       <div class="ld-flag b" aria-hidden="true"></div>
     </div>
     <div class="ld-logo" role="img" aria-label="Last Stand">
-      <canvas class="ld-shield" width="1671" height="941"></canvas>
+      <canvas class="ld-shield" width="1670" height="941"></canvas>
+      <canvas class="ld-crystal" width="60" height="64"></canvas>
+      <i class="ld-burst"></i>
       <div class="ld-bar">
         <div class="ld-side">
-          <div class="ld-window"><canvas width="1184" height="50"></canvas></div>
+          <div class="ld-window"><canvas width="1088" height="64"></canvas></div>
           <div class="ld-fill"></div>
         </div>
         <div class="ld-side b">
-          <div class="ld-window"><canvas width="1184" height="50"></canvas></div>
+          <div class="ld-window"><canvas width="1088" height="64"></canvas></div>
           <div class="ld-fill"></div>
         </div>
       </div>
