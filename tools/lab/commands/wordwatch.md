@@ -7,7 +7,8 @@ The lab checks Bertram's hands at the rim, his left wrist and elbow relative to 
 delivery walk, and that the Room to Board glide is still moving after 0.6 seconds.
 Both wrist and elbow must move at most 15 mm per frame at 60 Hz. The test also checks
 body clearance against the guest and tabletop during the approach, release and collection.
-An 8 mm wrist step alone missed a 26 mm elbow step and contact with the guest.
+Check both arms from shoulder to fingertips and measure the mug's offset along the guest's left or right.
+Checking joints alone missed a 10 cm overlap of Bertram's forearm with the Ranger's arm on collection.
 At 60 Hz the mug must come within 4 cm of its spot in 48 frames, settle in the next
 six frames and finish the release within 78 frames. Check both sides of a stool.
 

@@ -12,6 +12,7 @@ import { type Mesh, Quat, Vec3 } from './sceneApi.ts';
 import { emoteLips } from './emoteLips';
 import { toGroup } from '../../../src/entities/models/head';
 import { shot as roomShot } from './decorShots';
+import { segmentDistance } from './geometry';
 import { G } from '../../../src/state';
 import { putAway, setTraceConsent, traceConsent } from '../../../src/perf/consent';
 import { FAMILIES } from '../../../src/data/wordwatch';
@@ -295,17 +296,50 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
         ['chest', .16], ['shoulderL', .085], ['shoulderR', .085], ['head', .13], ['kneeL', .085], ['kneeR', .085],
       ] as const;
       const places = bodies.map(() => new Vec3());
+      const hands = G.player.model.hands!;
+      // A serving arm can cross the resting forearm without either elbow touching a shoulder.
+      // Include the whole sleeve and the open hand on both sides of the table.
+      const arms = (j: typeof guest, left: typeof hands.L, right: typeof hands.R) => {
+        const limbs = [left, right].flatMap((hand, i) => {
+          const shoulder = i ? j.shoulderR : j.shoulderL, elbow = i ? j.elbowR : j.elbowL;
+          const wrist = i ? j.handR : j.handL;
+          return [
+            { from: shoulder, to: elbow, radius: j.P.upperR, name: i ? 'right upper arm' : 'left upper arm' },
+            { from: elbow, to: wrist, radius: j.P.foreR, name: i ? 'right forearm' : 'left forearm' },
+            { from: wrist, to: hand.f[1].j[2], radius: .048, name: i ? 'right hand' : 'left hand' },
+          ];
+        }).map(limb => ({ ...limb, a: new Vec3(), b: new Vec3() }));
+        return () => {
+          for (const limb of limbs) {
+            limb.from.getWorldPosition(limb.a);
+            limb.to.getWorldPosition(limb.b);
+          }
+          return limbs;
+        };
+      };
+      const guestArms = arms(guest, hands.L, hands.R), keeperArms = arms(server, keeper.handBones[0], keeper.handBones[1]);
       const joints = [
         ['chest', .17], ['hips', .17], ['kneeL', .09], ['kneeR', .09], ['elbowL', .065], ['elbowR', .065],
         ['handL', .065], ['handR', .065], ['shoulderL', .065], ['shoulderR', .065],
       ] as const;
       const hereAt = new Vec3();
       let nearest = '';
-      let playerGap = Infinity, tableGap = Infinity, nearFrames = 0;
+      let playerGap = Infinity, tableGap = Infinity, nearFrames = 0, collecting = 0;
       const clearanceOfBody = () => {
         if (chest.getWorldPosition(hereAt).distanceToSquared(center) > 4) return;
         nearFrames++;
+        if (keep.doing().step === 'collect' && here() === 'Empty') collecting++;
         bodies.forEach(([name], i) => guest[name].getWorldPosition(places[i]));
+        const resting = guestArms();
+        for (const arm of keeperArms()) {
+          for (const other of resting) {
+            const gap = segmentDistance(arm.a, arm.b, other.a, other.b) - arm.radius - other.radius;
+            if (gap < playerGap) {
+              playerGap = gap;
+              nearest = keep.doing().step + ' ' + (here() ?? 'cleared') + ' ' + arm.name + ' to ' + other.name;
+            }
+          }
+        }
         joints.forEach(([name, radius]) => {
           server[name].getWorldPosition(hereAt);
           tableGap = Math.min(tableGap, Math.max(Math.hypot(hereAt.x - center.x, hereAt.z - center.z) - r,
@@ -346,7 +380,6 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       const mug = keep.mugs.mugs.find(m => m.place.at === 'keeper' && m.brew === 'cider');
       if (!mug || mug.full < .95) throw Error('Bertram reached the table without the cider');
       const id = mug.id, facing = G.player.facing;
-      const hands = G.player.model.hands!;
       const samples = [hands.L, hands.R, ...keeper.handBones].map(h => handCapsules(h));
       const a = new Vec3(), b = new Vec3(), point = new Vec3(), scale = new Vec3();
       const clearance = new Map<string, number>();
@@ -405,6 +438,9 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
         for (const [key, d] of normal) clearance.set(key, d);
       }
       const spot = keep.mugAt(id);
+      const across = Math.abs((spot.x - center.x) * Math.cos(facing) - (spot.z - center.z) * Math.sin(facing));
+      const onRim = Math.hypot(spot.x - center.x, spot.z - center.z);
+      if (across < .33 || onRim > r - .05) problems.push('Unsafe mug position, sideways ' + across + ', radius ' + onRim);
       const miss = releaseAt.distanceTo(spot);
       if (!lowering || lowering > 48 || delivery > 78) problems.push('Slow or missing mug delivery');
       if (miss > .04 || landedAt.distanceTo(spot) > .003) problems.push('Mug did not settle under his hand');
@@ -444,8 +480,8 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       await take(26, 'collect');
       if (here() || !G.player.sitting.guided || !G.player.sitting.sat) problems.push('Seat lost after pickup');
       if (worst > .12) problems.push('Mug jumped ' + worst.toFixed(3) + ' m ' + at);
-      const gaps = 'Keeper clearance over ' + nearFrames + ' frames, guest ' + Math.round(playerGap * 1000)
-        + ' mm (' + nearest + '), table ' + Math.round(tableGap * 1000) + ' mm';
+      const gaps = 'Mug ' + Math.round(across * 1000) + ' mm sideways. Keeper clearance over ' + nearFrames + ' frames, guest ' + Math.round(playerGap * 1000)
+        + ' mm (' + nearest + '), pickup ' + collecting + ' frames, table ' + Math.round(tableGap * 1000) + ' mm';
       if (!nearFrames || playerGap < 0 || tableGap < 0) problems.push(gaps);
       const report = [...clearance].map(([key, d]) => key + ' ' + Math.round(d * 1000) + ' mm');
       for (const phase of ['Served', 'Holding', 'Returning', 'Drinking', 'Empty']) {

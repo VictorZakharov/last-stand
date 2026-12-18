@@ -38,6 +38,7 @@ import { fistAxisLocal } from '../entities/models/hands';
 import {
   ALE_BEATS, BACK, BAR, BAR_STOOL_HIGH, BAR_STOOL_X, BAR_STOOLS, BROOM_AT, COME_TO_BAR, PLACES, POKER_AT, SET_DOWN_WITHIN, SHELF_SLOTS,
   STEER, SWEEP, TABLES, TASK, TUB, TURN_ON_SPOT, WALK, WASH, type Spot, type BrewId, BREW_IDS, } from '../data/tavern';
+import { occupiedSeat } from './wordwatchSeats';
 import { TableService, type TableOrder, type CupState, type CupAction } from './tableService';
 import { MugLedger, type Mug, type MugPlace } from '../game/mugs';
 import { isGuest, isHost } from '../net/role';
@@ -426,6 +427,7 @@ const STUCK_PROGRESS = 0.1, STUCK_LOOK_EVERY = 0.5, STUCK_AHEAD = 1.2;
 const HIPS_HALF = 0.12;
 /** how far out from a table's edge he stands to take up a mug at its side (m: his middle) */
 const TABLE_STAND = 0.32;
+const GUEST_SPACE = .79;
 /** how far his middle keeps off a table's top whatever his way (m: his thigh clear of its edge as he turns from it; at
  *  his hips' half width, his thigh went 3 cm into the small table's top walking off from it, `lab tavern`) */
 const TABLE_KEEP = 0.3;
@@ -1499,6 +1501,15 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
         p.z = c.z + (dz / d) * STOOL_BODY;
       }
     }
+    // His walk can round off a planned corner or pivot towards the stool.
+    // Leave room for the seated guest's arms throughout that turn.
+    const t = TABLES.partyTable;
+    if (Math.hypot(p.x - t.x, p.z - t.z) < 2.2) for (const c of seatedGuests()) {
+      const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz);
+      if (d >= GUEST_SPACE || d < 1e-6) continue;
+      p.x = c.x + dx / d * GUEST_SPACE;
+      p.z = c.z + dz / d * GUEST_SPACE;
+    }
     if (KEEPER_STUCK.wall) {
       const w = stuckWall();
       if (p.x > w.x0 - HIPS_HALF && p.x < w.x1 + HIPS_HALF && p.z > w.z0 - HIPS_HALF && p.z < w.z1 + HIPS_HALF) p.z = p.z - w.z0 < w.z1 - p.z ? w.z0 - HIPS_HALF : w.z1 + HIPS_HALF;
@@ -1532,13 +1543,13 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       // Leave shoulder room on either side of the guest. A stool-only clearance
       // let his serving elbow cross the seated hero as he turned to leave.
       const guests = heroBodies();
-      const spacing = Math.PI / 4;
-      if (a > Math.round(a / spacing) * spacing) return standBy(edgeNear(top, x, z));
-      for (let i = 0; i <= 12; i++) for (const sign of [1, -1]) {
-        const turn = a + sign * i * .05;
+      const spacing = Math.PI / 2;
+      const gap = Math.round(a / spacing) * spacing;
+      for (const space of [.91, GUEST_SPACE]) for (let i = 0; i <= 6; i++) for (const sign of [1, -1]) {
+        const turn = gap + sign * i * .05;
         const p = { x: top.x + Math.sin(turn) * radius, z: top.z + Math.cos(turn) * radius };
         if (stoolMiddles().some(c => Math.hypot(c.x - p.x, c.z - p.z) < .57)) continue;
-        if (guests.some(c => Math.hypot(c.x - p.x, c.z - p.z) < .76)) continue;
+        if (guests.some(c => Math.hypot(c.x - p.x, c.z - p.z) < space)) continue;
         const reach = Math.hypot(x - p.x, z - p.z);
         return { ...p, facing: towards(p, { x, z }) - Math.asin(.18 / reach) };
       }
@@ -1947,12 +1958,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       // (a walk through set points goes by them, never biased: `ROUND_TABLE`)
       wayRound = !s.via && far && holding === 'broom' && !KEEPER_ROUTES.oneWay ? WAY_ROUND.sides[walksRound++ % WAY_ROUND.sides.length] : 0;
       viaAt = [];
-      const seats = heroes().flatMap(({ player }) => {
-        if (!player.sitting.sat) return [];
-        const { x, z } = room(player.pos), table = TABLES.partyTable;
-        return Math.hypot(x - table.x, z - table.z) < 1.4 ? [{ x, z, r: .48 }] : [];
-      });
-      const way = wayThrough(s, seats, wayRound);
+      const way = wayThrough(s, seatedGuests(), wayRound);
       route = way.length ? way : [[s.spot.x, s.spot.z]];
       let at: [number, number] = [me.x, me.z];
       for (const point of route) {
@@ -2148,6 +2154,13 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     return false;
   }
   /** the heroes in the tavern as circles he keeps off (room m) */
+  function seatedGuests() {
+    return heroes().flatMap(({ id, player }) => {
+      if (!occupiedSeat(id)) return [];
+      const { x, z } = room(player.pos);
+      return [{ x, z, r: .6 }];
+    });
+  }
   function heroBodies(): { x: number; z: number; r: number }[] {
     return heroes().map((h) => room(h.player.pos)).map((at) => ({ x: at.x, z: at.z, r: 0.3 }));
   }

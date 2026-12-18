@@ -30,10 +30,14 @@ export class TableService {
     const f = occupiedSeat(who)?.faces;
     if (!f || this.orders.has(who)) return;
     const t = TABLES.partyTable;
-    // Keep the approach between neighbours, away from the candle and the board.
-    for (const shift of [.245, .19, .13, .06, -.1, -.18]) {
-      const side = right ? -shift : shift;
-      const x = t.x - f.x * .633 + f.z * side, z = t.z - f.z * .633 - f.x * side;
+    // Follow the round rim towards the drinking hand. Keep the space in
+    // front of the guest free for their resting arms, even on a busy table.
+    const rim = t.r - .07;
+    // Bertram serves with his left. The two neighbours sharing a gap get
+    // distinct places, with more room on the side his elbow swings through.
+    for (const shift of right ? [.475, .37] : [.37, .475]) {
+      const side = right ? -shift : shift, along = Math.sqrt(rim * rim - side * side);
+      const x = t.x - f.x * along + f.z * side, z = t.z - f.z * along - f.x * side;
       const near = (p: { x: number; z: number }, gap = .125) => Math.hypot(p.x - x, p.z - z) < gap;
       if (TOP_THINGS.some(p => near(p, p.room)) || this.snapshot().some(o => near(o.spot))
           || this.ledger.mugs.some(m => m.place.at === 'table' && near(m.place))) continue;

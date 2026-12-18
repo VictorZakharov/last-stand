@@ -196,11 +196,11 @@ export function restHands(
       thigh.getWorldPosition(_foot).sub(knee.getWorldPosition(_up));
       _on.addScaledVector(_foot, -further);
     }
-    // At a table, rest the wrists just outside the rim, fingers over the wood.
+    // Rest the wrists in front of the shoulders, leaving the sides clear for service.
     else if (s.tableTop !== undefined) {
       const scale = j.root.scale.x;
       const lift = .032 + .135 * Math.sin(Math.PI * freed);
-      j.root.localToWorld(_on.set(sign * .304 / scale, (s.tableTop + lift) / scale, .385 / scale));
+      j.root.localToWorld(_on.set(sign * .18 / scale, (s.tableTop + lift) / scale, .385 / scale));
     }
     else thigh.localToWorld(_on.set(sign * (out + (turn?.out?.[side] ?? 0)), -P.thighL * (along + further), P.thighR + over + rise + (turn?.over?.[side] ?? 0)));
     j.chest.worldToLocal(_on);
