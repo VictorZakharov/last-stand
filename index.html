@@ -85,12 +85,11 @@
       animation: ld-drift 7s ease-in-out -5s infinite alternate; }
     #loading .ld-smoke.b { left: auto; right: -14%; animation-duration: 9s; animation-direction: alternate-reverse; }
     #loading .ld-plume { position: absolute; translate: -50% -50%; animation: ld-roll linear infinite; }
-    #loading .ld-ember { position: absolute; width: max(1.5px, calc(3 * var(--u))); aspect-ratio: .64; border-radius: 50%;
-      background: #ffe7ac; box-shadow: 0 0 3px 1px #ff5800, 0 0 12px 3px #ff4300bf;
-      --lift: 38vh; animation: ld-rise linear infinite; }
-    #loading .ld-ember.hot { z-index: 2; aspect-ratio: .35; --lift: 64vh;
-      background: linear-gradient(#fff6ce 26%, #ffb537 58%, #f7380000);
-      box-shadow: 0 0 4px 1px #ff6800, 0 0 16px 4px #ff4b00c4, 0 0 26px 6px #ff410048; }
+    #loading .ld-plume.r { animation-name: ld-roll-r; }
+    #loading .ld-sparks { position: absolute; pointer-events: none; animation: ld-sparks-a linear infinite; }
+    #loading .ld-sparks.a { inset: 0; width: 100%; height: 100%; }
+    #loading .ld-sparks.l { left: -2%; bottom: -10%; width: 36%; height: 70%; z-index: 2; animation-name: ld-sparks-l; }
+    #loading .ld-sparks.r { right: -2%; bottom: -10%; width: 36%; height: 70%; z-index: 2; animation-name: ld-sparks-r; }
     #loading .ld-flare { position: absolute; width: 16%; aspect-ratio: 3; translate: -50% -50%;
       background: radial-gradient(ellipse, #ffebc9 0%, #ff8a3440 6%, #fc520b12 22%, transparent 68%);
       animation: ld-glint 4s ease-in-out infinite; }
@@ -105,11 +104,9 @@
     #loading .ld-bar :is(.ld-window, canvas, .ld-fill) { position: absolute; inset: 0; width: 100%; height: 100%;
       transition: transform .35s ease-out; }
     #loading .ld-window { overflow: hidden; transform: translateX(calc(var(--edge) - 100%)); }
-    #loading .ld-window canvas { transform: translateX(calc(100% - var(--edge)));
-      filter: drop-shadow(0 0 calc(var(--scene) * .0035) #ff7c24a8); }
+    #loading .ld-window canvas { transform: translateX(calc(100% - var(--edge))); }
     #loading .ld-side .ld-fill { left: var(--skip); width: var(--run); transform: translateX(calc((var(--p) - 1) * 100%));
-      filter: blur(calc(var(--scene) * .002));
-      background: radial-gradient(ellipse 4% 41% at 100% 50%, #fffef2 6%, #ffda73d9 21%, #ff660041 54%, transparent); }
+      background: radial-gradient(ellipse 4.6% 46% at 100% 50%, #fffef2 5%, #ffda73d9 20%, #ff660044 52%, transparent 82%); }
     #loading .ld-crystal { position: absolute; left: calc(1383 / 1670 * 100%); top: calc(445 / 941 * 100%);
       width: calc(60 / 1670 * 100%); height: calc(64 / 941 * 100%); opacity: 0; }
     #loading .ld-burst { position: absolute; left: calc(1408 / 1670 * 100%); top: calc(477 / 941 * 100%);
@@ -151,18 +148,32 @@
     @keyframes ld-drift { from { transform: translate(-9%, 8%) scale(1); opacity: .7; }
       to { transform: translate(9%, -12%) scale(1.25); opacity: 1; } }
     @keyframes ld-roll {
-      0% { transform: translate(calc(-14% * var(--wind)), 24%) rotate(calc(-18deg * var(--wind))) scale(.75); opacity: 0; }
+      0% { transform: translate(-14%, 24%) rotate(-18deg) scale(.75); opacity: 0; }
       26% { opacity: .94; } 65% { opacity: .8; }
-      100% { transform: translate(calc(26% * var(--wind)), -37%) rotate(calc(24deg * var(--wind))) scale(1.55); opacity: 0; }
+      100% { transform: translate(26%, -37%) rotate(24deg) scale(1.55); opacity: 0; }
     }
-    @keyframes ld-rise {
-      0% { opacity: 0; transform: translate(0, 8vh) rotate(5deg) scale(.45); }
-      18% { opacity: 1; }
-      28% { transform: translate(calc(var(--wind) * .22), calc(var(--lift) * -.25)) rotate(22deg) scale(1.14); }
-      37% { opacity: .57; }
-      57% { opacity: 1; transform: translate(calc(var(--wind) * .55 + var(--bend)), calc(var(--lift) * -.58)) rotate(-16deg) scale(.78); }
-      75% { transform: translate(calc(var(--wind) * .66 + var(--bend)), calc(var(--lift) * -.76)) rotate(35deg) scale(.96); }
-      100% { transform: translate(var(--wind), calc(var(--lift) * -1)) rotate(16deg) scale(.26); opacity: 0; }
+    @keyframes ld-roll-r {
+      0% { transform: translate(14%, 24%) rotate(18deg) scale(.75); opacity: 0; }
+      26% { opacity: .94; } 65% { opacity: .8; }
+      100% { transform: translate(-26%, -37%) rotate(-24deg) scale(1.55); opacity: 0; }
+    }
+    @keyframes ld-sparks-l {
+      0% { opacity: 0; transform: translate3d(0, 14%, 0) scale(.92); }
+      20% { opacity: .95; }
+      55% { opacity: .82; transform: translate3d(12%, -22%, 0) scale(1.02); }
+      100% { opacity: 0; transform: translate3d(20%, -52%, 0) scale(.94); }
+    }
+    @keyframes ld-sparks-r {
+      0% { opacity: 0; transform: translate3d(0, 14%, 0) scale(.92); }
+      20% { opacity: .95; }
+      55% { opacity: .82; transform: translate3d(-12%, -22%, 0) scale(1.02); }
+      100% { opacity: 0; transform: translate3d(-20%, -52%, 0) scale(.94); }
+    }
+    @keyframes ld-sparks-a {
+      0% { opacity: 0; transform: translate3d(-2%, 12%, 0); }
+      22% { opacity: .85; }
+      60% { opacity: .72; transform: translate3d(3%, -14%, 0); }
+      100% { opacity: 0; transform: translate3d(6%, -34%, 0); }
     }
     @keyframes ld-glint { 0%, 65%, 100% { opacity: 0; transform: scale(.5); } 80% { opacity: .96; transform: scale(1.3); } }
     @media (max-height: 720px) {
@@ -183,8 +194,8 @@
       #loading .ld-gh { right: 3%; }
     }
     @media (prefers-reduced-motion: reduce) {
-      #loading :is(.ld-ember, .ld-flare, .ld-smoke) { animation: none; }
-      #loading :is(.ld-ember, .ld-flare, .ld-plume) { display: none; }
+      #loading :is(.ld-sparks, .ld-flare, .ld-smoke) { animation: none; }
+      #loading :is(.ld-sparks, .ld-flare, .ld-plume) { display: none; }
       #loading .ld-flag canvas { transform: none !important; }
     }
   </style>
@@ -321,8 +332,8 @@
   <div id="loading" role="status" aria-live="polite">
     <div class="ld-back">
       <img hidden fetchpriority="high" src="/loading-shield.webp" alt="">
-      <canvas class="ld-smoke" width="600" height="300" aria-hidden="true"></canvas>
-      <canvas class="ld-smoke b" width="600" height="300" aria-hidden="true"></canvas>
+      <canvas class="ld-smoke" width="300" height="150" aria-hidden="true"></canvas>
+      <canvas class="ld-smoke b" width="300" height="150" aria-hidden="true"></canvas>
       <div class="ld-flag" aria-hidden="true"></div>
       <div class="ld-flag b" aria-hidden="true"></div>
     </div>
