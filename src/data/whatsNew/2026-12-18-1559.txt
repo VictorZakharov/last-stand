@@ -1,0 +1,1 @@
+The new loading screen runs smoother and starts faster on all devices
