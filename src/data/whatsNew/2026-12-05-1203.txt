@@ -1,0 +1,1 @@
+Fixed the village slowing to a crawl with curios on show

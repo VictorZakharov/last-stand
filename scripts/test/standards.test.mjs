@@ -5,57 +5,61 @@ import { assetProblem, isBinary } from '../standards/assets.mjs';
 import { deadPaths, pathsIn, treeOf } from '../standards/notePaths.mjs';
 import { isNote, MOST, sizeProblem } from '../standards/notesSize.mjs';
 import { readsShaders, reversedSmoothsteps, templateLiterals } from '../standards/shaders.mjs';
-import { entriesOf, lineProblems, playerSees, prProblems } from '../standards/whatsNew.mjs';
+import { entryProblems, playerSees, prProblems } from '../standards/whatsNew.mjs';
 
-const lines = (...texts) => texts.map((text, index) => ({ line: index + 1, text }));
 
-test('whats-new: lines in their form and place pass', () => {
-  const text = "export const WHATS_NEW = [\n  '2026-12-05 999 Swap gear into a full bag',\n" +
-    "  '2026-12-05 1168 Hover Hollis\\'s circlet to see it',\n  '2026-12-06 1001 Pause > Performance: Send',\n];";
-  const entries = entriesOf(text);
-  assert.deepEqual(entries.map((entry) => entry.line), [2, 3, 4]);
-  assert.equal(entries[1].text, "2026-12-05 1168 Hover Hollis's circlet to see it");
-  assert.deepEqual(lineProblems(entries), []);
+const entry = (name, text) => ({ file: `src/data/whatsNew/${name}`, text });
+
+test('whats-new: entries in their form pass', () => {
+  const entries = [
+    entry('2026-12-05-999.txt', 'Swap gear into a full bag\n'),
+    entry('2026-12-05-1168.txt', "Hover Hollis's circlet to see it\r\n"),
+    entry('2026-12-06-1001.txt', 'Pause > Performance: Send'),
+  ];
+  assert.deepEqual(entryProblems(entries), []);
 });
 
-test('whats-new: a line out of form, too long, marked up or out of place is named', () => {
-  const found = lineProblems(lines(
-    '2026-12-05 1200 Fine',
-    'Fixed the village slowing to a crawl',
-    '2026-02-30 1201 A day that is none',
-    `2026-12-06 1202 ${'x'.repeat(73)}`,
-    '2026-12-06 1203 See **the** [guide](https://x)',
-    '2026-12-06 999 A number before the last one on its day',
-    '2026-12-04 1204 A day before the last one',
-  )).map((problem) => `${problem.line}: ${problem.message}`);
-  assert.equal(found.length, 6);
-  assert.match(found[0], /^2: .* isn't 'YYYY-MM-DD/);
-  assert.match(found[1], /^3: 2026-02-30 isn't a day/);
-  assert.match(found[2], /^4: #1202's words are 73 characters, 72 at most/);
-  assert.match(found[3], /^5: #1203's words hold markup/);
-  assert.match(found[4], /^6: #999 .* comes after #1203/);
-  assert.match(found[5], /^7: #1204 .* comes after #999/);
+test('whats-new: an entry misnamed, not a day, twice, long, marked up, empty or of two lines is named', () => {
+  const found = entryProblems([
+    entry('2026-12-05-1200.txt', 'Fine'),
+    entry('fixed-the-village.txt', 'Fixed the village slowing to a crawl'),
+    entry('2026-02-30-1201.txt', 'A day that is none'),
+    entry('2026-12-06-1202.txt', 'x'.repeat(73)),
+    entry('2026-12-06-1203.txt', 'See **the** [guide](https://x)'),
+    entry('2026-12-07-1200.txt', 'The same PR again'),
+    entry('2026-12-07-1204.txt', '\n'),
+    entry('2026-12-07-1205.txt', 'One line\nand another'),
+  ]).map((problem) => `${problem.file.slice('src/data/whatsNew/'.length)}: ${problem.message}`);
+  assert.equal(found.length, 7);
+  assert.match(found[0], /^fixed-the-village\.txt: isn't named '.*YYYY-MM-DD-<PR>\.txt'/);
+  assert.match(found[1], /^2026-02-30-1201\.txt: 2026-02-30 isn't a day/);
+  assert.match(found[2], /^2026-12-06-1202\.txt: #1202's words are 73 characters, 72 at most/);
+  assert.match(found[3], /^2026-12-06-1203\.txt: #1203's words hold markup/);
+  assert.match(found[4], /^2026-12-07-1200\.txt: #1200 has an entry already .*2026-12-05-1200\.txt/);
+  assert.match(found[5], /^2026-12-07-1204\.txt: #1204's entry is empty/);
+  assert.match(found[6], /^2026-12-07-1205\.txt: #1205's entry is 2 lines/);
 });
 
 test('whats-new: a PR a player can see adds its own line, or carries no-news', () => {
-  const changed = ['src/ui/floaters.ts', 'src/data/whatsNew.ts'];
-  assert.match(prProblems({ pr: 1428, labels: [], changed, added: [] }).join(), /adds no line for #1428/);
+  const changed = ['src/ui/floaters.ts', 'src/data/whatsNew/2026-12-14-1428.txt'];
+  assert.match(prProblems({ pr: 1428, labels: [], changed, added: [] }).join(), /adds no entry for #1428/);
   assert.deepEqual(prProblems({ pr: 1428, labels: ['no-news'], changed, added: [] }), []);
-  assert.deepEqual(prProblems({ pr: 1428, labels: [], changed, added: ['2026-12-14 1428 Simpler text'] }), []);
+  assert.deepEqual(prProblems({ pr: 1428, labels: [], changed, added: ['src/data/whatsNew/2026-12-14-1428.txt'] }), []);
 });
 
-test('whats-new: tools, docs, dev mode and tests need no line', () => {
+test('whats-new: tools, docs, dev mode, tests and the entries themselves need no entry', () => {
   const changed = ['tools/music/check.ts', 'docs/agents/fire.md', 'src/dev/panel.ts', 'src/loot/bag.test.ts',
+    'src/data/whatsNew/2026-12-14-1456.txt', 'src/data/whatsNew.ts',
     'src/ui/AGENTS.md', '.github/workflows/pr-checks.yml'];
   assert.deepEqual(changed.filter(playerSees), []);
   assert.deepEqual(prProblems({ pr: 1456, labels: [], changed, added: [] }), []);
 });
 
 test('whats-new: others\' lines only in a PR that changes nothing else a player sees', () => {
-  const added = ['2026-12-13 1404 The Greathelm opens at eye level'];
-  const withCode = ['src/ui/hud.ts', 'src/data/whatsNew.ts'];
-  assert.match(prProblems({ pr: 1500, labels: ['no-news'], changed: withCode, added }).join(), /lines for #1404/);
-  const catchUp = ['src/data/whatsNew.ts', 'README.md', 'docs/screenshots/forest.jpg'];
+  const added = ['src/data/whatsNew/2026-12-13-1404.txt'];
+  const withCode = ['src/ui/hud.ts', 'src/data/whatsNew/2026-12-13-1404.txt'];
+  assert.match(prProblems({ pr: 1500, labels: ['no-news'], changed: withCode, added }).join(), /entries for #1404/);
+  const catchUp = ['src/data/whatsNew/2026-12-13-1404.txt', 'README.md', 'docs/screenshots/forest.jpg'];
   assert.deepEqual(prProblems({ pr: 1421, labels: [], changed: catchUp, added }), []);
 });
 

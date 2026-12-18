@@ -1,0 +1,1 @@
+The minimap shows the hall of heroes and the village by night

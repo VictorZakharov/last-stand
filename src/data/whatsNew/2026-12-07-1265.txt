@@ -1,0 +1,1 @@
+The minimap zooms and shows the yard; the village has grown

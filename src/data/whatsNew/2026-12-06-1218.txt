@@ -1,0 +1,1 @@
+Status effects sit in two columns, or over the skill bar

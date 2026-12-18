@@ -1,0 +1,1 @@
+Dragging worn gear over an item compares the two

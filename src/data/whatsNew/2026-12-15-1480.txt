@@ -1,0 +1,1 @@
+Hero selection opens with silhouettes that fill as heroes load

@@ -1,0 +1,1 @@
+Fixed loot lost when banking into a full bag

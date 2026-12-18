@@ -1,0 +1,1 @@
+Fewer freezes on the loading screen

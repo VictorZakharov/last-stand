@@ -1,0 +1,1 @@
+Limited Vision fog stays in place as you switch views

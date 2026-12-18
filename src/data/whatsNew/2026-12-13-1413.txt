@@ -1,0 +1,1 @@
+The skill bar slides aside when you open your inventory

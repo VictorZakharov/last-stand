@@ -1,0 +1,1 @@
+Void Lance no longer drains Energy while its portal opens

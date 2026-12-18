@@ -1,0 +1,1 @@
+No cloud save conflict when both sides hold the same progress

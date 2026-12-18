@@ -1,0 +1,1 @@
+Fixed a renderer error on some graphics cards

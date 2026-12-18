@@ -1,0 +1,1 @@
+The Resolution setting is back, Auto by default

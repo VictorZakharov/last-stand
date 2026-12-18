@@ -1,0 +1,1 @@
+Swap items by dragging one onto another, worn gear too, even when full

@@ -1,0 +1,1 @@
+Turning the camera in the village takes less CPU time on WebGPU

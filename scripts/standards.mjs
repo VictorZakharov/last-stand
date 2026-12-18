@@ -12,7 +12,7 @@ import { assetProblem, isBinary } from './standards/assets.mjs';
 import { deadPaths, readingsOf, treeOf } from './standards/notePaths.mjs';
 import { isNote, sizeProblem } from './standards/notesSize.mjs';
 import { readsShaders, reversedSmoothsteps } from './standards/shaders.mjs';
-import { entriesOf, lineProblems, prProblems, WHATS_NEW } from './standards/whatsNew.mjs';
+import { entryProblems, isEntryPath, prProblems } from './standards/whatsNew.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 2 ** 28 });
 
@@ -47,17 +47,16 @@ function forkPoint(base) {
   return git('merge-base', base, 'HEAD').trim();
 }
 
-function whatsNewFindings(options) {
-  const findings = lineProblems(entriesOf(readFileSync(WHATS_NEW, 'utf8')))
-    .map((problem) => ({ rule: 'whats-new', file: `${WHATS_NEW}:${problem.line}`, message: problem.message }));
+function whatsNewFindings(files, options) {
+  const entries = files.filter(isEntryPath).map((file) => ({ file, text: readFileSync(file, 'utf8') }));
+  const findings = entryProblems(entries).map((problem) => ({ rule: 'whats-new', ...problem }));
   if (options.pr === null || options.base === null) return findings;
   const from = forkPoint(options.base);
   const changed = git('diff', '--name-only', from, 'HEAD').split('\n').filter(Boolean);
-  const diff = git('diff', '--unified=0', from, 'HEAD', '--', WHATS_NEW);
-  const added = diff.split('\n').filter((line) => line.startsWith('+') && !line.startsWith('+++'))
-    .map((line) => line.slice(1)).flatMap((line) => entriesOf(line).map((entry) => entry.text));
+  // (an entry added or changed: deleted ones are an old entry cleared out)
+  const added = git('diff', '--name-only', '--diff-filter=d', from, 'HEAD').split('\n').filter(isEntryPath);
   for (const message of prProblems({ pr: options.pr, labels: options.labels, changed, added })) {
-    findings.push({ rule: 'whats-new', file: WHATS_NEW, message });
+    findings.push({ rule: 'whats-new', file: 'src/data/whatsNew/', message });
   }
   return findings;
 }
@@ -150,7 +149,7 @@ const files = git('ls-files', '-z').split('\0').filter(Boolean).filter((file) =>
   }
 });
 const findings = [
-  ...whatsNewFindings(options), ...shaderFindings(files), ...noteFindings(files, options.base), ...assetFindings(files),
+  ...whatsNewFindings(files, options), ...shaderFindings(files), ...noteFindings(files, options.base), ...assetFindings(files),
 ];
 for (const found of findings) console.log(`${found.file}: [${found.rule}] ${found.message}`);
 const took = `${((performance.now() - started) / 1000).toFixed(1)} s`;
