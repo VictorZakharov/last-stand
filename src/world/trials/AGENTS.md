@@ -155,7 +155,11 @@ very tall, its edge guarded but the drop plain).
   never fogged: the floor crystals' lights glowed blue over the black at the steps' head (0.003, 13 pixels) and in
   the dark round the tunnel as the view rose from it, fading with the chamber's share seen (from play: "some lights
   flicker in the fog of war when changing views"); it is now (`docs/agents/air.md`). Every switch of views at the
-  six stands is read too, frame by frame (`page/trialFogGlide.ts`); `--fog` runs the fog's checks alone.
+  six stands is read too, frame by frame (`page/trialFogGlide.ts`); `--fog` runs the fog's checks alone. A
+  spot's light is read round where it falls on screen only where nothing drawn hides it (`page/trialSightline.ts`):
+  at the bend, coming down over his shoulder, the east wall's foot fell on the tunnel's rock by the lantern and read
+  the rock, 0.023 of white. The switches run only where they're judged: the fog's and the glow's canaries read the
+  settled view alone, and ran past 15 minutes with them (2 now).
 - `columns.ts`: The Deep's cover, the shrine posts and the colonnade by the Sunken Stair share a fluted profile.
   The foot of each upright is at y = 0. Centre a drum on its length before tipping it on its side. The stone
   shares the local material (`M.dressed` below, `M.fireStones` above). Keep the two random draws for the break

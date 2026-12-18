@@ -516,11 +516,12 @@ async function fogAlong(lab: Lab, room: Room, canary: TunnelCanary | null, lines
       const wrong = fogWrong(read);
       if (wrong) wrongs.push(`at ${at.name} the fog ${wrong}`);
     }
-    glidesAt.push(...await glidesThere(lab, room, canary, lines));
+    if (glidesJudged(canary)) glidesAt.push(...await glidesThere(lab, room, canary, lines));
   }
   // (and in the tunnel's other stands, from play: "some lights flicker in the fog of war when changing views", "In
   // the tunnel")
-  for (const at of stands().filter((stand) => !FOG_STANDS.includes(stand.name))) {
+  const others = glidesJudged(canary) ? stands().filter((stand) => !FOG_STANDS.includes(stand.name)) : [];
+  for (const at of others) {
     await stand(lab, at.at, at.facing);
     await triedAt(lab, { view: 'top', pitch: 0, name: '' }, at.facing);
     await lab.step(REVEAL_FRAMES);
@@ -544,6 +545,11 @@ async function fogAlong(lab: Lab, room: Room, canary: TunnelCanary | null, lines
     else problems.push(`canary ${canary}: the fog read right through the switches as the canary played it`);
   }
 }
+
+/** Whether the switches of views are judged in a run with `canary`: the fog's and the glow's canaries read the
+ *  settled view alone, and the switches at seven stands took them past 15 minutes. */
+const glidesJudged = (canary: TunnelCanary | null): boolean =>
+  canary === null || canary === 'glide' || canary === 'third';
 
 /** the switches' frames with a glow where he can't see, pictured for the run's moments */
 const glideShots: Pictured[] = [];

@@ -9,6 +9,7 @@
 import type { Lab } from './lab';
 import { Vec3 } from './sceneApi.ts';
 import { canvasSize, drawFrame, pixelLight, type CanvasBox } from './light';
+import { hiddenFromEye } from './trialSightline';
 import { G } from '../../../src/state';
 import { SIGHT, seenShareAt } from '../../../src/core/sight';
 import { cavernReach, TUNNEL } from '../../../src/world/trials/shape';
@@ -17,7 +18,8 @@ import type { Room } from '../../../src/world/rooms';
 /** A spot the fog is read at: its name, where (x, z), and whether he must see it. */
 interface Spot { name: string; x: number; z: number; seen: boolean }
 
-/** A spot's reading: how much of it the fog says he sees, and the frame's light round it (null: off screen). */
+/** A spot's reading: how much of it the fog says he sees, and the frame's light round it (null: off screen, or
+ *  hidden behind something drawn: `hiddenFromEye`). */
 export interface FogRead { spot: Spot; share: number; light: number | null }
 
 /** the waterfall's way round (walls.ts' `FALL.at`) and how far in from the cavern's foot its spot stands (m) */
@@ -47,10 +49,12 @@ function spots(): Spot[] {
   ];
 }
 
-/** The frame's mean light in a box round a point on the floor, or null where it's off screen. */
-function lightRound(lab: Lab, x: number, z: number): number | null {
-  const ndc = new Vec3(x, 0, z).project(G.camera);
+/** The frame's mean light in a box round a point on the floor, or null where it's off screen or hidden. */
+function lightRound(lab: Lab, room: Room, x: number, z: number): number | null {
+  const place = new Vec3(x, 0, z);
+  const ndc = place.clone().project(G.camera);
   if (ndc.z > 1 || Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1) return null;
+  if (hiddenFromEye(room, place)) return null;
   const { width, height } = canvasSize();
   const half = Math.max(1, Math.round(BOX * height));
   // (the canvas reads from its bottom row up)
@@ -84,7 +88,7 @@ export async function fogRead(lab: Lab, room: Room, canary: boolean): Promise<Fo
   try {
     return spots().map((spot) => {
       const share = seenShareAt(spot.x, spot.z);
-      return { spot, share, light: spot.seen ? null : lightRound(lab, spot.x, spot.z) };
+      return { spot, share, light: spot.seen ? null : lightRound(lab, room, spot.x, spot.z) };
     });
   } finally {
     room.sight = kept;
