@@ -101,6 +101,12 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   absent there). Drawn into the stone and for half his throw out of it he's inside its black hole, so the moments he
   must show at are the rise's and the throw's last half (at 10% of the throw he read 0.00%, rightly). The skip's
   hold of E is stepped frame by frame (`holdToSkip`), as a player's comes.
+- `trialShroud.ts`: `lab trialtunnel`'s walks in at the mouth, over his shoulder and through the eyes, up the
+  middle and from beside either jamb, W held 110 frames: on no frame may the room's dark round the tunnel hide its
+  parts shown as the walk began (the cut's own slices left out) or dim the chamber's lights. Stepping in, the eye
+  stood a moment beside the arch, outside the passage, before the camera wall brought it in, and the dark fell for
+  those frames (from play: "drag shroud briefly covers some field of view, then disappears"). Its canary
+  (`--canary shroud`, the walks alone) lets it fall in every view (`TUNNEL_DARK.anyView`).
 - `trialStatues.ts`: `lab trialstatues` reads the Wardens' parts as the builder records them (`WARDEN_PARTS`, dev builds) and builds one again through the game's own builder for its canary (`wardenStatue`'s `skip`): the room is built once a page (at the lab's boot: `readyEveryRoom`), so a canary planted in the room's build would need the room built again. Pictured from the rim, the statues were specks too dark to judge; they're pictured from before them over the drop, whole and close, and from below at an angle to catch a hand or cuff left hanging clear of its arm. The triangle and CPU geometry byte totals include the eyes, which move with the body but draw separately. The body count alone compares with older lab reports.
 - `trialTunnel.ts`: `lab trialtunnel` finds the eyes outside the tunnel's passage by its rock as a body meets it
   (`TUNNEL_BOUNDS`' boxes, 0.2 m in from the walls as drawn, and the mouth's flare), its floor and its roof's top,
@@ -108,8 +114,11 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   shown (its lights kept, the eye's adaptation held): read as lit pixels alone, the HUD, which the engine draws on its
   canvas, read 3% lit at every eye, and read against the bounds alone, eyes inside the drawn walls by the mouth looked
   out of it into the chamber and failed. The bounds' last box is the rubble a body stops at by the stair up, not rock.
-  Him shown is his showing changing 0.04% of the frame by 0.003 or more: from above zoomed out he is some 0.1% of it,
-  and counted from 0.01 he read hidden in the west leg, lit by the lantern alone. Each rule (the dark, him shown, the
+  Him shown is what his showing changes (by 0.003 or more, a sampled pixel) at half or more of what it changes drawn
+  with nothing else of the room (`heroAlone`): held to 0.04% of the frame, the ranger in his dark green, from above
+  zoomed out in the west leg lit by the lantern alone, read 0.02 to 0.03% and failed, plainly shown in his picture;
+  counted from 0.01, the mage's robe read hidden there. The first eye to break each rule is pictured
+  (`trialtunnel-broken-<rule>`), and `--eyes` runs the eyes, the walks in and the boom alone (2 minutes). Each rule (the dark, him shown, the
   chamber seen from the stands that open onto it, the caps from above, the chamber's lights out) has its canary
   (`--canary room|chamber|caps|lights`); the chamber eases in, so each stand waits 60 frames before its turns.
 - `trialWalkClip.ts`: `lab trialfight`'s walk reads how far a guardian's legs stand through what hangs over them
