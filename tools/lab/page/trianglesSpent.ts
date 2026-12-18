@@ -52,10 +52,14 @@ function topOf(node: Node): Node | null {
   return at && at.parent === G.scene ? at : null;
 }
 
-/** What `mesh` is called: its name, its geometry's or its material's type. */
+/** What `mesh` is called: its name, its geometry's, or its material's type on the node it hangs from (a hero's
+ *  unnamed pieces told apart by their joints). */
 function meshName(mesh: Mesh): string {
+  const own = mesh.name || mesh.geometry.name;
+  if (own) return own;
   const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-  return mesh.name || mesh.geometry.name || material?.name || material?.type || 'mesh';
+  const kind = material?.name || material?.type || 'mesh';
+  return mesh.parent?.name ? `${kind} on ${mesh.parent.name}` : kind;
 }
 
 /** Every mesh's owner by the engine's id of each geometry it draws: the heroes' first, then the scene's. */
