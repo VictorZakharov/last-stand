@@ -12,7 +12,8 @@ import { uiScales } from './scale';
 import { WAR_TABLE_SHEET } from './warTableSheet';
 import { fitTable } from './warTableMotion';
 import { bindTableZoom } from './warTableZoom';
-import { bevel, ruleLine, sprigs, warmEdge } from './pauseArt';
+import { bevel, ruleLine, sprigs, titleSprigs, warmEdge } from './pauseArt';
+import { chronicleButtons, recordWell, seal } from './chronicleArt';
 import { binding } from './coopArt';
 import { WAR_REWARD_SHEET } from './warRewardSheet';
 
@@ -53,7 +54,7 @@ const CARD: Sheet = [
       shadow: { blur: 40, y: 10, color: 'rgba(0,0,0,.8)' } },
     text: { align: 'center' },
   },
-  { at: '#vcard:not([data-war="on"], [data-page="records"])', ring: FRAME, brackets: true },
+  { at: '#vcard:not([data-war="on"], [data-page="records"], [data-page="chronicle"])', ring: FRAME, brackets: true },
   { at: '#vcard', when: SHORT_OR_UPRIGHT, box: { padding: [12, 18, 10, 18], gap: 8 } },
   { at: '.vc-title', text: { face: 'display', size: 24, color: CREAM,
     shadows: [{ x: 0, y: 0, blur: 10, color: alpha('#e2c07e', 0.3) }] } },
@@ -83,33 +84,42 @@ const CARD: Sheet = [
   { at: '.vc-training', flex: true, box: { direction: 'column', gap: 10, alignItems: 'center' } },
   { at: '.vc-training p', text: { size: 14, color: NOTE } },
   // the chronicle's records, two to a row (four on a short screen), each its icon beside its figure and name
-  { at: '.records', flex: true, box: { direction: 'row', wrap: true, gap: 8 } },
+  { ...binding, at: '#vcard[data-page="chronicle"]', box: () => ({ width: SHORT() ? 560 : 454, gap: 8 }) },
+  { at: '#vcard[data-page="chronicle"] .vc-title', flex: true,
+    box: () => ({ direction: 'row', justify: 'center', alignItems: 'center', height: SHORT() ? 36 : 48 }),
+    paint: (_, w, h) => titleSprigs(w, h, SHORT() ? 100 : 126) },
+  { at: '#vcard[data-page="chronicle"] .vc-title svg', picture: () => SHORT() ? [180, 36] : [225, 45] },
+  { at: '#vcard[data-page="chronicle"] .vc-sub', text: { italic: false } },
+  { at: '.chronicle-rule', paint: ruleLine, box: { height: 10 } },
+  { at: '.vc-page[data-page="chronicle"]', box: () => ({ gap: SHORT() ? 6 : 10 }) },
+  { at: '.records', flex: true, box: { direction: 'row', wrap: true, gap: 6 } },
   {
     at: '.rec',
     flex: true,
-    box: { direction: 'column', basis: '40%', grow: 1, padding: [8, 12, 8, 12 + 34 + 12], border: 1,
-      justify: 'center' },
-    look: { fill: ['rgba(40,32,22,.55)', 'rgba(12,10,12,.8)'], border: alpha(FRAME, 0.35) },
+    box: { direction: 'column', basis: '40%', grow: 1, padding: [10, 8, 10, 48], justify: 'center' },
+    paint: recordWell,
   },
   {
     at: '.rec-icon',
-    box: { position: 'absolute', inset: ['50%', 'auto', 'auto', 12], margin: [-17, 0, 0, 0], width: 34, height: 34,
-      border: 1, alignItems: 'center', justify: 'center' },
-    look: { fill: ['#3a3024', '#0c0a0a'], radial: { y: 0.35, stop: 0.75 }, border: alpha(FRAME, 0.5), radius: 17 },
-    text: () => ({ size: 20, color: accent(), shadows: [{ x: 0, y: 0, blur: 8, color: alpha('#f0be5a', 0.45) }] }),
+    box: { position: 'absolute', inset: ['50%', 'auto', 'auto', 10], margin: [-19, 0, 0, 0], width: 38, height: 38,
+      alignItems: 'center', justify: 'center' },
+    paint: seal, text: { size: 20, color: NOTE },
   },
   { at: '.rec-icon svg', picture: [20, 20] },
   { at: '.rec-val', text: { face: 'display', size: 24, weight: 700, line: 1, color: '#f3e1b0' } },
-  { at: '.rec-label', text: { size: 11, spacing: 1.5, upper: true, color: INK_DIM } },
-  { at: '.rec', when: SHORT_OR_UPRIGHT, box: { basis: '20%', padding: [6, 4] } },
-  { at: '.rec-icon', when: SHORT_OR_UPRIGHT, box: { display: 'none' } },
+  { at: '.rec-label', text: { size: 11, spacing: 1.3, upper: true, color: '#cfb58f' } },
+  { at: '.rec', when: SHORT, box: { basis: '20%', padding: [8, 4] } },
+  { at: '.rec-icon', when: SHORT, box: { display: 'none' } },
+  ...chronicleButtons,
+  { at: '.vc-page[data-page="chronicle"] .btn', box: () => ({ grow: 1, basis: 0,
+    minHeight: TOUCH() ? FINGER / uiScales.ui : 44 }) },
   // the great ledger's pages: its boards side by side, as many as fit, scrolled where the screen is short
   { ...binding, at: '#vcard[data-page="records"]', box: () => ({ width: LEDGER, maxHeight: tall() - 40, gap: 8 }) },
   { at: '#vcard[data-page="records"] .vc-title', flex: true, paint: (el, w, h) => SHORT() ? null : sprigs(el, w, h),
     box: () => ({ direction: 'row', justify: 'center', alignItems: 'center', height: SHORT() ? 32 : 54 }) },
   { at: '#vcard[data-page="records"] .vc-title svg', picture: () => SHORT() ? [205, 30] : [250, 37] },
-  { at: '#vcard[data-page="records"] .vc-sub', text: { size: 16, color: '#dec6a0' } },
-  { at: '#vcard[data-page="records"] .vc-close', paint: bevel, marks: warmEdge,
+  { at: '#vcard:is([data-page="records"], [data-page="chronicle"]) .vc-sub', text: { size: 16, color: '#dec6a0' } },
+  { at: '#vcard:is([data-page="records"], [data-page="chronicle"]) .vc-close', paint: bevel, marks: warmEdge,
     box: () => ({ width: 170, minHeight: TOUCH() ? FINGER / uiScales.ui : 36, justify: 'center' }),
     look: { fill: ['#291b0d', '#0c0805'], radius: 6 }, text: { face: 'display', size: 16, weight: 700, color: INK, underline: false } },
   { at: '#vcard[data-page="records"] .vc-page[data-page="records"]', box: { minHeight: 0, grow: 1, shrink: 1 } },

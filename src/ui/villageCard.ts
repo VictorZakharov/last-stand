@@ -88,8 +88,9 @@ export function showVillageCard(o: VillageObject | null): void {
     $('.vc-sub', card).textContent = owner ? `${owner.name}’s Homestead` : `The deeds of save slot ${saveSlot()}`;
     renderBook($('.rec-book', card));
   } else {
-    title.textContent = o.name;
-    $('.vc-sub', card).textContent = `${CLASSES[G.profile.classId].name} of save slot ${saveSlot()}`;
+    title.setAttribute('aria-label', o.name);
+    title.innerHTML = steelTitle('Chronicle');
+    $('.vc-sub', card).textContent = `${CLASSES[G.profile.classId].name} · Save slot ${saveSlot()}`;
   }
 }
 

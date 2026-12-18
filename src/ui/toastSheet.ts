@@ -13,6 +13,7 @@ import { accent } from './diagFrame';
 import { uiScales } from './scale';
 import type { PanelLook } from '../engine/ui';
 import { loadingLeft } from './loading';
+import { idOpen } from './domCache';
 
 /** whether the loading screen has gone (the cards that show over it are the page's till then) */
 let loadingGone = false;
@@ -174,7 +175,8 @@ function perfAskTop(element: HTMLElement): number {
 
 /** The cards drawn by the engine from now on (the page's z-indices their layers). */
 export function drawToasts(): void {
-  drawToast({ id: 'perf-ask', sheet: PERF_ASK, z: 46, top: perfAskTop });
+  // Keep the save title and sign-in controls clear. A pending question returns on Back.
+  drawToast({ id: 'perf-ask', sheet: PERF_ASK, z: 46, top: perfAskTop, here: () => !idOpen('saves') });
   drawToast({ id: 'profiling', sheet: PROFILING, z: PROFILING_LAYER, top: 12 });
   drawToast({ id: 'duel-ask', sheet: DUEL_ASK, z: 102, top: 64,
     here: (element) => element.parentElement === document.body });

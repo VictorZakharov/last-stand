@@ -491,10 +491,15 @@ export function ruleLine(_: Element, w: number, h: number): Painted {
 
 export function sprigs(_: Element, w: number, h: number): Painted | null {
   if (h > 62 || w < 360 + h * 6.6) return null;
-  return { key: 'pause-sprigs', shared: true, paint(c) {
+  return titleSprigs(w, h, h * 2.42);
+}
+
+/** The same fronds around steel titles with different aspect ratios. */
+export function titleSprigs(w: number, h: number, offset: number): Painted {
+  return { key: 'pause-sprigs-' + offset, shared: true, paint(c) {
     for (const side of [-1, 1]) {
       c.save();
-      c.translate(w / 2 + side * h * 2.42, h * .67);
+      c.translate(w / 2 + side * offset, h * .67);
       c.scale(side * h / 60, h / 60);
       c.rotate(-.44);
       fern(c, 47);
