@@ -41,13 +41,18 @@ async function visit(lab: Lab, id: Pavilion, film: boolean, lines: string[]) {
   const joint = hero.model.joints!.shoulderL;
   let high = 0, far = 0, travel = 0;
   const first = hero.pos.clone();
-  for (let frame = 0; frame < 126; frame++) {
+  // In the film linger on the opened claws before the player walks away.
+  const hold = film ? 42 : 0;
+  for (let frame = 0; frame < 126 + hold; frame++) {
     if (frame === 6) await lab.step(1, () => ({ aim, keys: ['e'] }));
-    if (frame === 50) hero.walkTo = at(.58, 0, 1.35);
-    if (frame === 79) goUse(object);
-    const zoom = Math.sin(Math.PI * Math.max(0, Math.min(1, (frame - 25) / 70))) ** 2;
-    stageCamera({ pos: at(-1.98 + .67 * zoom, 2.24 - zoom * .38, 1.84 - 1.34 * zoom),
-      look: at(0, 1.36 + .19 * zoom, .8 + .52 * zoom), fov: 41 - zoom * 9 }, true);
+    if (frame === 50 + hold) hero.walkTo = at(.58, 0, 1.35);
+    if (frame === 79 + hold) goUse(object);
+    const follow = feet.getWorldPosition(new Vec3());
+    const zoom = film ? Math.sin(Math.PI * Math.max(0, Math.min(1, (frame - 38) / 54))) ** 2 : 0;
+    const height = id === 'blueTit' ? .063 : .105;
+    const offset = new Vec3(-1.33, .31, -.29).lerp(new Vec3(-.43, .1, -.29), zoom);
+    stageCamera({ pos: follow.clone().add(offset), near: .04,
+      look: follow.add(new Vec3(0, height * (1 - zoom) + .018 * zoom, 0)), fov: 32 - 17 * zoom }, true);
     const close = !film && (frame === 47 || frame === 48);
     if (close) {
       const look = feet.getWorldPosition(new Vec3());
@@ -56,7 +61,7 @@ async function visit(lab: Lab, id: Pavilion, film: boolean, lines: string[]) {
     }
     await lab.step(3, () => ({ aim }));
     const pos = feet.getWorldPosition(new Vec3());
-    if (frame === 47 || frame === 65) {
+    if (frame === 47 || frame === 65 + hold) {
       const ankles = ['Inner foot', 'Outer foot'].map(name => feet.getObjectByName(name)!);
       const heights = ankles.map(gap);
       lines.push(`${id} ${frame}: ankle heights (mm) ${heights}`);
@@ -69,7 +74,7 @@ async function visit(lab: Lab, id: Pavilion, film: boolean, lines: string[]) {
       }
     }
     high = Math.max(high, pos.y);
-    if (frame >= 46 && frame < 77) {
+    if (frame >= 46 && frame < 77 + hold) {
       far = Math.max(far, pos.distanceTo(joint.getWorldPosition(new Vec3())));
       travel = Math.max(travel, first.distanceTo(hero.pos));
     }

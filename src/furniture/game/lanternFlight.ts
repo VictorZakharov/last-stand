@@ -5,6 +5,7 @@ import { sceneBounds } from '../../data/houses';
 import type { VillageObject } from '../../data/village';
 import { HOME_LOFT } from '../../data/decor';
 import { clamp } from '../../util';
+import { fireflies } from '../../core/sounds/fireflies';
 
 function ease(t: number) {
   const u = clamp(t, 0, 1);
@@ -23,11 +24,15 @@ export function releaseLights(owner: Node, object: VillageObject) {
   const from = owner.getWorldPosition(new Vec3()), point = new Vec3(), outside = new Vec3();
   const exit = owner.localToWorld(new Vec3(0, 1.48, .13));
   let time = 0, end = 9;
+  let gathering = false;
+  let wings = fireflies.open(), closing: (() => void) | undefined;
   function recall() { end = Math.min(end, Math.max(3.6, time)); }
   function step(dt: number, inside: boolean) {
     time += dt;
-    if (!inside || owner.userData.stored || !owner.position.equals(start) || yaw !== owner.rotation.y
-      || time >= end + 3.5) {
+    const cancelled = !inside || owner.userData.stored || !owner.position.equals(start) || yaw !== owner.rotation.y;
+    if (cancelled || time >= end + 3.5) {
+      wings?.();
+      if (cancelled) closing?.();
       for (const { node, rest } of flies) {
         node.position.copy(rest);
         node.scale.setScalar(1);
@@ -35,6 +40,14 @@ export function releaseLights(owner: Node, object: VillageObject) {
       hinge.rotation.x = 0;
       object.verb = original;
       return true;
+    }
+    if (!gathering && time >= end) {
+      gathering = true;
+      closing = fireflies.gather();
+    }
+    if (wings && time >= end + 2.8) {
+      wings();
+      wings = undefined;
     }
     hinge.rotation.x = -1.26 * ease(time / .69) * ease((end + 3.5 - time) / .68);
     for (let i = 0; i < flies.length; i++) {
