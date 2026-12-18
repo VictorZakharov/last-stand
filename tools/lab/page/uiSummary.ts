@@ -9,7 +9,7 @@ import { G } from '../../../src/state';
 import { makeItem, rarityIndex } from '../../../src/loot/items';
 import { hideDecision, resetDecision, showDecision } from '../../../src/ui/hud';
 import { hideSummary, showSummary } from '../../../src/ui/menus';
-import { itemTooltip, showTooltipAt } from '../../../src/ui/tooltip';
+import { hideTooltip, itemTooltip, showTooltipAt } from '../../../src/ui/tooltip';
 import type { Item } from '../../../src/types';
 import { boxOf, type Lab, type Pictured } from './lab';
 import { unfolded } from './uiDecision';
@@ -45,7 +45,8 @@ export async function openSummary(lab: Lab): Promise<void> {
   const best = revealed()[0];
   if (!best) return;
   const box = boxOf(best);
-  const item = bag.find((it) => it.name === best.textContent)!;
+  const name = best.querySelector('.bank-name') ?? best;
+  const item = bag.find((it) => it.name === name.textContent)!;
   showTooltipAt(itemTooltip(item)(), { clientX: box.left + box.width / 2, clientY: box.bottom });
 }
 
@@ -109,6 +110,9 @@ function bestCardChecked(): SummaryFound {
 /** The choice after a wave with a bag of every rarity, its counts by rarity pictured, then put away. */
 export async function summaryPictures(lab: Lab): Promise<Pictured[]> {
   if (!G.run) return [];
+  hideTooltip();
+  await lab.step(2);
+  const items = await lab.screen('summary-items', ['Every rarity without the comparison card']);
   // (the summary's backdrop blurs all under it)
   hideSummary();
   G.run.bag = bagOfEveryRarity();
@@ -121,7 +125,7 @@ export async function summaryPictures(lab: Lab): Promise<Pictured[]> {
   hideDecision();
   resetDecision();
   G.run.bag = [];
-  return [pictured];
+  return [items, pictured];
 }
 
 /** The reveal checked; with the canary, again with its chips in the order the bag was gained, which must be found. */
