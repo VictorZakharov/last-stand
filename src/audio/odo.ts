@@ -4,16 +4,18 @@ import { on } from '../events';
 import { recording, type OdoLine } from './odo/poses';
 import { hush, lineBag, playVoice, speaking } from './speech';
 
+const browseLines = ['browse1', 'browse2', 'browse4', 'browse5', 'browse6'] as const;
 const lines = {
   enter: lineBag<OdoLine>('enter1', 'enter2', 'enter3', 'enter4', 'enter5', 'enter6'),
   idle: lineBag<OdoLine>('idle1', 'idle2', 'idle3', 'idle4', 'idle5', 'idle6', 'idle7'),
   gear: lineBag<OdoLine>('gear1', 'gear2', 'gear3', 'gear4'),
-  browse: lineBag<OdoLine>('browse1', 'browse2', 'browse3', 'browse4', 'browse5', 'browse6'),
+  browse: lineBag<OdoLine>(...browseLines),
+  largeFurniture: lineBag<OdoLine>(...browseLines, 'browse3'),
   deal: lineBag<OdoLine>('deal1', 'deal2', 'deal3'),
 };
 
 let inside = false, idleIn = 0, quiet = 0;
-let browsing: 'gear' | 'browse' | null = null;
+let browsing: 'gear' | 'browse' | 'largeFurniture' | null = null;
 let dwell = 0;
 
 function remark(group: keyof typeof lines): void {

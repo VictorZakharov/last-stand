@@ -12,7 +12,10 @@
 // (Gear and Curios, over the two pages; the pages in one cell, the one not shown hidden there, so the box keeps the
 // larger's size and the tabs their place)
 .mc-tabs { align-self: center; }
-.mc-tabs button { min-width: 140px; font-size: 16px; }
+.mc-tabs button { min-width: 94px; font-size: 16px; }
+@media (orientation: portrait) and (max-width: 1000px) {
+  .mc-tabs button { min-width: 0; padding: 5px 8px; font-size: 14px; }
+}
 .mc-pages { display: grid; }
 .mc-page { grid-area: 1 / 1; min-width: 0; }
 .mc-page.off { visibility: hidden; pointer-events: none; }
@@ -34,9 +37,21 @@
 .mc-sub { margin: 0; font-size: 14px; color: var(--ink-dim); font-style: italic; }
 .mc-sub.off { visibility: hidden; }
 .mc-browsing .mc-cols.off { height: 0; overflow: hidden; }
-.mc-bank { padding: 5px 6px; min-height: 52px; font-weight: bold; color: #b7efcc; border: 1px solid #618a73;
-  border-radius: 4px; background: linear-gradient(#22413b, #102520); }
-.mc-bank:hover, .mc-bank[aria-pressed=true] { border-color: #ffd27a; }
+.mc-deposit + .mc-curios.off { height: 0; overflow: hidden; }
+.mc-deposit .mc-want, .mc-deposit .mc-swap, .mc-deposit .mc-get .mc-side { display: none; }
+.mc-deposit .mc-bar.enough .mc-fill { background: linear-gradient(#235641, #123326); }
+.mc-purse svg { width: 74px; height: 74px; }
+.mc-ledger { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.mc-balance { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  height: 100%; border: 1px solid #ad8044; border-radius: 3px; background: linear-gradient(#382814, #170f08); }
+.mc-credit-caption { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: #ffe7b0; }
+.mc-credit-total { font-size: 24px; color: #ffd27a; }
+.mc-credit-before { font-size: 12px; color: #d1bd9c; }
+@media (orientation: portrait), (max-height: 520px) {
+  .mc-balance { flex-direction: row; gap: 8px; }
+  .mc-purse svg { width: 44px; height: 44px; }
+  .mc-credit-total { font-size: 19px; }
+}
 .mc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .mc-label { display: flex; align-items: center; gap: 8px; font: 700 15px var(--font-display); letter-spacing: .05em;
   text-transform: uppercase; color: #ffe7b0; }

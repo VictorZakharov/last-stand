@@ -92,19 +92,13 @@ const FRAMEWORK: Sheet = [
 /** The tabs, and the two pages under them laid in one row, the second pulled back over the first, the one not shown
  *  unseen and taking nothing, so the box keeps the larger's size. */
 const PAGES: Sheet = [
-  { at: '.mc-tabs button', box: () => ({ minWidth: 94, minHeight: TOUCH() ? finger(40) : undefined }),
-    text: { size: 16 } },
+  { at: '.mc-tabs button', box: () => ({ minWidth: 94, minHeight: TOUCH() ? finger(40) : undefined,
+    padding: [5, 12] }), text: { size: 16 } },
   { at: '.mc-pages', flex: true, box: { direction: 'row', alignItems: 'stretch' } },
   { at: '.mc-page', box: { width: '100%', shrink: 0, minWidth: 0 } },
   { at: '.mc-page + .mc-page', box: { margin: [0, 0, 0, '-100%'] } },
   { at: '.mc-page.off', shut: true, look: { opacity: 0, keepsTexts: true } },
   { at: '.mc-browsing .mc-cols.off', box: { height: 0, overflow: 'hidden' } },
-  { at: '.mc-bank', hits: true, box: (_element, list) => ({ width: pieceWidth(list, false), border: 1,
-    padding: [5, 6], minHeight: SHORT() ? 44 : 52, justify: 'center' }),
-    look: { fill: ['#22413b', '#102520'], border: '#618a73', radius: 4 },
-    text: { size: 14, weight: 700, color: '#b7efcc', align: 'center' },
-    hover: { look: { border: GOLD } } },
-  { at: '.mc-bank[aria-pressed=true]', look: { border: GOLD, fill: '#4c391e' }, text: { color: PALE } },
 ];
 
 /** The steps: framed, each with its numbered disc, the next lit, those before ticked. */
@@ -203,7 +197,25 @@ const DEAL: Sheet = [
     text: { size: 12, color: INK_DIM, align: 'center' } },
 ];
 
+/** Store credit shares the gear picker. The ledger takes the place of a ware. */
+const CREDIT: Sheet = [
+  { at: '.mc-deposit .mc-want, .mc-deposit .mc-swap, .mc-deposit .mc-get .mc-side', box: { display: 'none' } },
+  { at: '.mc-deposit + .mc-curios.off', box: { height: 0, overflow: 'hidden' } },
+  { at: '.mc-deposit .mc-stash', box: () => ({ maxHeight: UPRIGHT()
+    ? Math.max(stashMost(), innerHeight / uiScales.ui * .86 - 520) : stashMost() + 110 }) },
+  { at: '.mc-balance', flex: true, box: () => ({ grow: 1, direction: SHORT() || UPRIGHT() ? 'row' : 'column',
+    alignItems: 'center', justify: 'center', border: 1, gap: 8 }),
+    look: { fill: ['#382814', '#170f08'], border: '#ad8044', radius: 3 } },
+  { at: '.mc-purse', box: () => SHORT() || UPRIGHT() ? { width: 44, height: 44 } : { width: 74, height: 74 } },
+  { at: '.mc-purse svg', picture: () => SHORT() || UPRIGHT() ? [44, 44] : [74, 74] },
+  { at: '.mc-ledger', flex: true, box: { direction: 'column', alignItems: 'center', gap: 2 } },
+  { at: '.mc-credit-caption', text: { size: 12, upper: true, spacing: .8, color: PALE } },
+  { at: '.mc-credit-total', text: () => ({ size: SHORT() ? 19 : 24, weight: 700, color: GOLD }) },
+  { at: '.mc-credit-before', text: { size: 12, color: '#d1bd9c' } },
+  { at: '.mc-deposit .mc-bar.enough .mc-fill', look: { fill: ['#235641', '#123326'] } },
+];
+
 /** Odo's trade drawn by the engine from now on, the page's out of sight. */
 export function drawMerchant(): void {
-  drawModal('merchant', [...FRAMEWORK, ...PAGES, ...STEPS, ...PIECES, ...DEAL, ...CURIOS, ...homeArt]);
+  drawModal('merchant', [...FRAMEWORK, ...PAGES, ...STEPS, ...PIECES, ...DEAL, ...CREDIT, ...CURIOS, ...homeArt]);
 }
