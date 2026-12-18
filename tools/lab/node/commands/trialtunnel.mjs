@@ -25,10 +25,19 @@ export default {
         + 'hidden, the chamber\'s lights left lit, the room\'s fog taken away, the fog eased with a switch of views, the fog held over his shoulder, the '
         + 'chamber\'s lights lit through the fog; its rule must catch it',
     },
+    fog: {
+      kind: 'switch',
+      help: 'the chamber\'s fog alone, from above and through the switches of views (the eyes along the tunnel, '
+        + 'most of its 9 minutes, left out)',
+    },
     ...COMMON_OPTIONS,
   },
   each(side, options) {
-    return side.command('trialTunnel', { canary: options.canary ?? null, portal: Boolean(options.portal) });
+    return side.command('trialTunnel', {
+      canary: options.canary ?? null,
+      portal: Boolean(options.portal),
+      fogOnly: Boolean(options.fog),
+    });
   },
   finish(results, options, session) {
     return textWithMoments(results, session.outFor('trialtunnel'), session.browser);
