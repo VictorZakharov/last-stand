@@ -1,15 +1,15 @@
 // Odo's curios on sale (data/decor.ts; his spots world/shopDecor.ts, the buying ui/screens/decor through his talk):
 // four pieces at a time, set out afresh every 24 hours of real time (from Victor's review of #1076: "maybe once every
 // 24 hours", "should be fewer at a time... to give more value, like 3-4"). The day's stock is picked from the day's
-// number alone (`stockOf`), weighted by each piece's price (`RESTOCK_WEIGHT`: the dearer, the rarer), a grand piece for
-// a grand spot, none twice: so every game shows the same on the same day, and in co-op every game shows the host's day
+// number alone (`stockOf`), four places further along one shuffled catalogue each day.
+// In co-op every game shows the host's day
 // ("people would be seeing host's selection, so in shop everyone sees same"), asked as a guest comes in. A curio the
 // slot owns may turn up and be bought again ("Should items appear on rotation even if you own 1 already?" "I'd say
 // yes"). A piece bought is gone from its spot for that hero till the next day (`Profile.odoSold`): buying is each
 // player's own.
 import { G } from '../state';
 import {
-  DECOR, RESTOCK_EVERY, RESTOCK_WEIGHT, SHOP_SPOT_DEFS, SHOP_SPOTS, WARES, type DecorId,
+  DECOR, RESTOCK_EVERY, SHOP_SPOT_DEFS, SHOP_SPOTS, WARES, type DecorId,
 } from '../data/decor';
 import { villageObject } from './village';
 import { saveProfile } from '../loot/profile';
@@ -22,7 +22,7 @@ import { mulberry } from '../util';
 
 /** how long the shop may go unshown between two frames and the hero still be counted in it (s) */
 const AWAY_FROM = 0.5;
-/** a seed mixed into each day's number, so the day's pick isn't the day's number's first draw */
+/** fixed so reloads and guests deal from the same catalogue */
 const DAY_SEED = 0x6f646f;
 
 /** the clock the day is read by (ms since the epoch): the browser's, or a harness's held one */
@@ -42,27 +42,33 @@ export const shopDay = (): number => hostDay ?? dayOf(clock());
 /** How long till the next day's lot is set out (ms), by this game's clock. */
 export const msToNewLot = (): number => RESTOCK_EVERY - (clock() % RESTOCK_EVERY);
 
-/** One piece drawn by `draw` among `left`, each as likely as its price's weight. */
-function weighted(left: readonly DecorId[], draw: () => number): DecorId | null {
-  const total = left.reduce((sum, id) => sum + RESTOCK_WEIGHT[DECOR[id].cost[1]], 0);
-  let at = draw() * total;
-  for (const id of left) {
-    at -= RESTOCK_WEIGHT[DECOR[id].cost[1]];
-    if (at < 0) return id;
-  }
-  return left[left.length - 1] ?? null;
+/** Space large models evenly through one shuffled circuit. Reserving both wide displays for them
+ *  every day used to give a handful of models half the shop. Any piece fits a wide display. */
+function rotation(): DecorId[] {
+  const draw = mulberry(DAY_SEED);
+  const large = WARES.filter(id => DECOR[id].grand);
+  const small = WARES.filter(id => !DECOR[id].grand);
+  const count = large.length;
+  const through = (i: number) => Math.floor(i * count / WARES.length);
+  return WARES.map((_, i) => {
+    const pool = through(i + 1) > through(i) ? large : small;
+    return pool.splice(Math.floor(draw() * pool.length), 1)[0];
+  });
 }
 
-/** What each spot shows on day `day`: pure, the same for every game, a grand piece on a grand spot, none twice. */
+const catalogue = rotation();
+
+/** Deal consecutive entries, including across the wrap. Swap a large piece off a narrow stand
+ *  onto whichever wide display is free. Sold spots keep the same index all day. */
 export function stockOf(day: number): DecorId[] {
-  const draw = mulberry((day ^ DAY_SEED) >>> 0);
-  const shown: DecorId[] = [];
-  for (const spot of SHOP_SPOT_DEFS) {
-    const left = WARES.filter((id) => !!DECOR[id].grand === !!spot.grand && !shown.includes(id));
-    const id = weighted(left, draw);
-    if (id) shown.push(id);
+  const start = (day * SHOP_SPOTS % catalogue.length + catalogue.length) % catalogue.length;
+  const lot = SHOP_SPOT_DEFS.map((_, i) => catalogue[(start + i) % catalogue.length]);
+  for (const [i, spot] of SHOP_SPOT_DEFS.entries()) {
+    if (spot.grand || !DECOR[lot[i]].grand) continue;
+    const wide = SHOP_SPOT_DEFS.findIndex((s, j) => s.grand && !DECOR[lot[j]].grand);
+    if (wide >= 0) [lot[i], lot[wide]] = [lot[wide], lot[i]];
   }
-  return shown;
+  return lot;
 }
 
 /** The spots the hero in play has bought from on day `day`. */
@@ -148,7 +154,7 @@ onMessages(['odoDay?'], (_m, from) => {
   if (isHost()) sendPeer({ t: 'odoDay', day: dayOf(clock()) }, from);
 });
 onMessages(['odoDay'], (m) => {
-  if (isGuest() && typeof m.day === 'number') heardHostDay(m.day);
+  if (isGuest() && typeof m.day === 'number' && Number.isSafeInteger(m.day)) heardHostDay(m.day);
 });
 
 /** the spot whose curio the hero asked Odo about at its stand, till his talk takes it up */

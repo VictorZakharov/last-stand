@@ -14,10 +14,12 @@ declare module './village' {
 
 /** The pieces, each a model of its own (world/decor/<id>.ts). */
 export const DECOR_IDS = [
-  'amulet', 'armillary', 'bell', 'brooch', 'bust', 'candlesticks', 'chessSet', 'circlet', 'compass', 'crown', 'crystals', 'dagger',
-  'fossil', 'gemDish', 'gemTray', 'globe', 'goblet', 'handMirror', 'helm', 'horn', 'hourglass', 'idol', 'inkwellSet',
-  'medallion', 'meteorite', 'musicBox', 'owl', 'pearls', 'pocketWatch', 'reliquary', 'ring', 'runeTablet', 'sapphireRing', 'ship',
-  'signetRing', 'snuffBox', 'spyglass', 'totem', 'urn', 'vial',
+  'amberLantern', 'amulet', 'anchor', 'armillary', 'balance', 'bell', 'brooch', 'bust', 'candlesticks', 'chessSet', 'circlet',
+  'compass', 'crown', 'crystals', 'dagger', 'divingHelm', 'dragonEgg', 'fan', 'fossil', 'gemDish', 'gemTray', 'globe',
+  'goblet', 'handMirror', 'helm', 'horn', 'hourglass', 'idol', 'illuminatedBook', 'inkwellSet', 'lotus',
+  'lyre', 'medallion', 'meteorite', 'moth', 'musicBox', 'owl', 'peacock', 'pearls', 'pocketWatch', 'reliquary',
+  'ring', 'runeTablet', 'sapphireRing', 'ship', 'signetRing', 'snuffBox', 'spyglass', 'teapot', 'totem', 'tower',
+  'urn', 'vial', 'violin', 'windmill',
 ] as const;
 export type DecorId = (typeof DECOR_IDS)[number];
 
@@ -29,7 +31,7 @@ export type CurioRarity = Exclude<RarityId, 'common'>;
  * says it; `price`, that in the cheapest common's, as his trade's prices are: `worth` in loot/merchant.ts), the display
  * spot it takes as it's bought, while that's free (spread over every piece of furniture, so a slot owning them all shows
  * some on each), and whether it's a grand piece: built the same size as the rest but shown half as big again on the
- * shop's plinths and the records' table, where only grand pieces are sold.
+ * shop's large displays and the Homestead's round table.
  */
 export interface DecorDef {
   name: string; line: string; cost: readonly [number, CurioRarity]; price: number; spot: SpotId; grand?: true;
@@ -65,10 +67,16 @@ export const GRAND_SCALE = 1.6;
  *  horn, the idol, the fallen star, the reliquary, the rune tablet, the totem, the vial) rares to ascendants, the star
  *  and the reliquary among the dearest. */
 const DEFS: Record<DecorId, Omit<DecorDef, 'price'>> = {
+  amberLantern: { name: 'Amber Lantern', line: 'Six amber panes under a sweeping jade roof.',
+    cost: [5, 'rare'], spot: 'mantel-3' },
   amulet: { name: 'Amulet under Glass', line: 'A sapphire amulet on its chain, laid on a cushion under a glass cloche.',
     cost: [5, 'legendary'], spot: 'mantel-2' },
+  anchor: { name: 'Admiral’s Anchor', line: 'A hemp line coils around a steel anchor with gilded flukes.',
+    cost: [4, 'rare'], spot: 'mantel-2' },
   armillary: { name: 'Brass Armillary', line: 'A great armillary sphere of brass rings turning on its stand.', cost: [2, 'ascendant'],
     spot: 'table-centre', grand: true },
+  balance: { name: 'Jeweller’s Balance', line: 'Fine chains suspend a ruby and a sapphire in bronze pans.',
+    cost: [3, 'epic'], spot: 'shelf-1', grand: true },
   bell: { name: 'Brass Hand Bell', line: 'A hand bell of polished brass with a turned wooden handle, on its block.',
     cost: [3, 'rare'], spot: 'bookcase-door-2' },
   brooch: { name: 'Moonstone Brooch', line: 'A silver brooch round a pale moonstone, pinned to a silver jewel tree hung with pearls.',
@@ -92,6 +100,12 @@ const DEFS: Record<DecorId, Omit<DecorDef, 'price'>> = {
     spot: 'mantel-6' },
   dagger: { name: 'Ornate Dagger', line: 'A gilt-hilted dagger with a garnet pommel, its point sunk in a block of slate.',
     cost: [3, 'epic'], spot: 'shelf-4' },
+  divingHelm: { name: 'Copper Diving Helm', line: 'A deep-sea helmet with three barred ports and a riveted collar.',
+    cost: [4, 'legendary'], spot: 'bookcase-trophies-2', grand: true },
+  dragonEgg: { name: 'Jade Dragon Egg', line: 'Rows of overlapping jade scales held in a claw of gold.',
+    cost: [2, 'ascendant'], spot: 'table-centre', grand: true },
+  fan: { name: 'Crimson Court Fan', line: 'A tasselled folding fan with gilded ribs and a ruby pivot.',
+    cost: [4, 'rare'], spot: 'case-door-2' },
   fossil: { name: 'Coiled Stone', line: 'A great coiled shell turned to stone, dug from under the crypt, in a brass cradle.',
     cost: [5, 'rare'], spot: 'case-door-2' },
   gemDish: { name: 'Dish of Loose Gems', line: 'A pewter dish of cut stones, waiting for their settings.', cost: [3, 'legendary'],
@@ -112,19 +126,30 @@ const DEFS: Record<DecorId, Omit<DecorDef, 'price'>> = {
     spot: 'stack-2' },
   idol: { name: 'Crouching Idol', line: 'A squat green-stone figure with amber eyes, found walled up in the crypt.',
     cost: [4, 'epic'], spot: 'case-door-4' },
+  illuminatedBook: { name: 'Illuminated Psalter', line: 'A pair of gilded pages, with blue initials and a scarlet ribbon.',
+    cost: [3, 'epic'], spot: 'desk' },
   inkwellSet: { name: 'Inkwell Set', line: 'A pewter inkwell with a quill and a sand pot on a little tray.', cost: [4, 'magic'],
     spot: 'shelf-1' },
   // (Hollis's gift for the first challenge at the war table, game/challengeReward.ts: its energy is the reward's,
   // wherever it stands or in storage; put away, it hangs on its easel on the Hall of Records' cabinet's top shelf,
   // world/trophies/medallion.ts)
+
+  lotus: { name: 'Moonstone Lotus', line: 'Pearl and amethyst petals open on a pool of turquoise.',
+    cost: [3, 'legendary'], spot: 'shelf-5' },
+  lyre: { name: 'Sun Lyre', line: 'Nine pearl strings stretched between curving bronze arms.',
+    cost: [4, 'epic'], spot: 'bookcase-door-2', grand: true },
   medallion: { name: 'The Marshal\u2019s Medallion', line: 'Each new challenge won grants every hero +1% max energy.',
     cost: [1, 'ultimate'], spot: 'mantel-3', special: true },
   meteorite: { name: 'Fallen Star', line: 'A lump of black star-iron, one face sawn and polished, its seams still glowing.',
     cost: [2, 'ascendant'], spot: 'case-trophies-2' },
+  moth: { name: 'Lagoon Moth', line: 'A long-tailed enamel moth with four sapphire eyespots.',
+    cost: [3, 'epic'], spot: 'mantel-6' },
   musicBox: { name: 'Music Box', line: 'A walnut box, open on its brass comb and pinned drum.', cost: [4, 'epic'],
     spot: 'shelf-2' },
   owl: { name: 'Bronze Owl', line: 'A little bronze owl with amber eyes, on a stone plinth.', cost: [2, 'epic'],
     spot: 'mantel-5' },
+  peacock: { name: 'Sapphire Peacock', line: 'A cobalt bird spreads a fan of jade feathers tipped with sapphires.',
+    cost: [2, 'ascendant'], spot: 'bookcase-door-4', grand: true },
   pearls: { name: 'Pearl Necklace', line: 'A strand of pearls with a sapphire drop, on its velvet bust.', cost: [2, 'ascendant'],
     spot: 'bookcase-door-1' },
   pocketWatch: { name: 'Gold Pocket Watch', line: 'A gold pocket watch hung open from a brass stand, its chain looped to the foot.',
@@ -145,12 +170,20 @@ const DEFS: Record<DecorId, Omit<DecorDef, 'price'>> = {
     spot: 'bookcase-door-1' },
   spyglass: { name: 'Brass Spyglass', line: 'A brass spyglass with a leather grip, lying in its walnut cradle.',
     cost: [2, 'epic'], spot: 'bookcase-door-3' },
+  teapot: { name: 'Cobalt Teapot', line: 'White porcelain with a curled blue handle and gilt trim.',
+    cost: [5, 'magic'], spot: 'shelf-4' },
   totem: { name: 'Thornwood Totem', line: 'A post of black thornwood carved with three faces, an owl at the top, thorns at its sides.',
     cost: [3, 'epic'], spot: 'mantel-1' },
+  tower: { name: 'Ivory Keep', line: 'A tiny three-towered castle with blue roofs and amber windows.',
+    cost: [5, 'legendary'], spot: 'bookcase-trophies-1', grand: true },
   urn: { name: 'Glazed Urn', line: 'A great urn of white porcelain painted in blue, its handles gilt and its lid knobbed.',
     cost: [4, 'legendary'], spot: 'bookcase-trophies-3', grand: true },
   vial: { name: 'Vial of Bog-Light', line: 'A glass vial of the Thornwood\'s glowing bog-ichor, corked and waxed, in a brass stand.',
     cost: [2, 'epic'], spot: 'shelf-2' },
+  violin: { name: 'Rosewood Violin', line: 'A four-stringed fiddle with a carved scroll and ebony pegs.',
+    cost: [3, 'legendary'], spot: 'case-trophies-3' },
+  windmill: { name: 'Meadow Windmill', line: 'Four linen sails above a little mill on a mossy hill.',
+    cost: [3, 'rare'], spot: 'mantel-4', grand: true },
 };
 
 /** Every piece, each with what he asks (its cost's pieces at their rarity's worth). */
@@ -199,10 +232,8 @@ export type ShopOn = 'table' | 'stand' | 'plinth';
 /**
  * A spot of Odo's shop (the shop's frame): the furniture it's on, its middle on that top (x, the top's height, z), the
  * way a piece there faces (rad about y: 0 faces the door, +z), how much of the top is its own (m: along it and deep),
- * and where the hero stands to buy (x, z), clear of the furniture and Odo's way along his counter. A grand spot shows
- * only grand pieces, `scale` as big (on a plinth `GRAND_SCALE`; on the mantel less, to keep to its depth). A spot that
- * `shows` a piece is stocked with it whenever the slot doesn't own it and no other spot shows it (the display table's
- * goods, each a curio: from play, Kenneth's "its items should be buyable curios too").
+ * and where the hero stands to buy (x, z), clear of the furniture and Odo's way along his counter. A grand spot can also
+ * feature a small piece at its display scale. A large piece always needs one of these spots.
  */
 export interface ShopSpotDef {
   on: ShopOn; at: readonly [number, number, number]; turn: number; room: readonly [number, number];
@@ -217,8 +248,8 @@ export const SHOP_TABLE = { x: -1.75, z: -0.4, top: 0.797 };
 // The guest walks between these crates and White's chair (-2.22, 3.1) to reach Black.
 // Allow both obstacle radii plus the hero's diameter and the room grid's clearance.
 export const SHOP_PACKING = { x: -1.14, z: 1.32 };
-/** the hero's place to buy before the table (m off its front edge, on the door's side, where the tag faces) */
-const TABLE_BEFORE = 0.5;
+/** Stand on the aisle side. The packing crates block the walk from the front edge to Odo. */
+const TABLE_AISLE = 0.89;
 /** the grand plinth on the shop's floor, a stone block with a cap, and a plain piece's stand, slimmer and taller so a
  *  small piece is seen (each its top's height and its breadth) */
 export const SHOP_PLINTH = { top: 0.5, wide: 0.6 };
@@ -232,7 +263,7 @@ export const SHOP_STAND = { top: 0.84, wide: 0.34 };
 export const SHOP_SPOT_DEFS: readonly ShopSpotDef[] = [
   {
     on: 'table', at: [SHOP_TABLE.x - 0.08, SHOP_TABLE.top, SHOP_TABLE.z], turn: 0, room: [0.5, 0.44],
-    stand: [SHOP_TABLE.x - 0.08, SHOP_TABLE.z + 0.3 + TABLE_BEFORE], grand: true, scale: GRAND_SCALE,
+    stand: [SHOP_TABLE.x + TABLE_AISLE, SHOP_TABLE.z + 0.36], grand: true, scale: GRAND_SCALE,
   },
   {
     on: 'stand', at: [1.95, SHOP_STAND.top, -0.55], turn: -0.2, room: [SHOP_STAND.wide, SHOP_STAND.wide],
@@ -264,11 +295,7 @@ export function newLotIn(ms: number, goods = 'curios'): string {
   const hours = h ? `${h} ${h === 1 ? 'hour' : 'hours'}` : '';
   return `New ${goods} in ${hours}${h && m ? ' ' : ''}${m ? `${m} min` : ''}`;
 }
-/** How likely a curio priced in each rarity is to be set out, against the others (the dearer, the rarer: an ultimate
- *  piece turns up about one day in ten on the plinth, a magic one most days on the table) */
-export const RESTOCK_WEIGHT: Record<CurioRarity, number> = {
-  magic: 10, rare: 8, epic: 5, legendary: 3, ascendant: 1.5, ultimate: 0.6,
-};
+
 /** The furniture of the player's house a spot is on: the hearth's mantel, a bookcase's top or one of its shelves
  *  among its books (each against the west wall, so shown and hidden with it), the reading desk, the round table, the open
  *  shelf (against the west wall) and the two stacks of ledgers on the floor. */

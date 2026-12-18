@@ -72,7 +72,7 @@ function gem(element: Element, w: number, h: number): Painted {
 /** The page: the countdown over the two views, which lie in one cell, in the page's middle. */
 const FRAMEWORK: Sheet = [
   { at: '.mc-curios', flex: true, box: { direction: 'column', alignItems: 'center' } },
-  { at: '.db-box', flex: true, box: { width: '100%', maxWidth: 660, direction: 'column', gap: 8 },
+  { at: '.db-box', flex: true, box: { width: '100%', maxWidth: 920, direction: 'column', gap: 8 },
     text: { align: 'start' } },
   // (furniture alone fills the shared merchant page, its compact receipt in the payment grid's place: grown, a
   // curio's card took the tallest page's height and ran past a 1080 px window, `lab decor`)
@@ -136,7 +136,7 @@ const LIST: Sheet = [
     at: '.db-card',
     flex: true,
     hits: true,
-    box: (element, list) => ({ direction: 'column', alignItems: 'center', gap: 6, padding: [8, 6, 10, 6], border: 1,
+    box: (element, list) => ({ direction: 'column', alignItems: 'center', gap: 0, padding: [2, 2, 6, 2], border: 1,
       width: cardWidth(list, !!element.closest('.db-furniture')), minWidth: 0, minHeight: TOUCH() ? finger(44) : undefined }),
     look: (element) => ({ fill: ['#29211c', '#141110'], border: alpha(rarityOf(element), 0.68), radius: 6 }),
     text: { color: INK },
@@ -159,13 +159,21 @@ const LIST: Sheet = [
   { at: '.db-owned .db-tag b, .db-owned .db-kind, .db-owned .db-cname', text: { color: '#d3d0ca' } },
   { at: '.db-card .db-tag', box: { padding: [1, 7] }, look: { fill: '#0c0a09', radius: 8 } },
   { at: '.db-cpic', box: (element, card) => {
-    const side = element.closest('.db-furniture')
-      ? Math.max(0, Math.min(roomOf(card) - 12, stacked() ? tallPortrait() : SHORT() ? 174 : innerWidth <= 600 ? 298 : 147))
-      : SHORT() ? 64 : UPRIGHT() ? 96 : 140;
+    if (!element.closest('.db-furniture')) {
+      const height = stacked() ? Math.max(144, Math.min(248, tallPortrait())) : SHORT() ? 104 : UPRIGHT() ? 144 : 212;
+      return { width: '100%', height, shrink: 0 };
+    }
+    const side = Math.max(0, Math.min(roomOf(card) - 12,
+      stacked() ? tallPortrait() : SHORT() ? 174 : innerWidth <= 600 ? 298 : 147));
     return { width: side, height: side, maxWidth: '100%', shrink: 0 };
   }, paint: curioPicture },
   { at: '.db-cname', box: { minHeight: 13 * 1.15 * 2, width: '100%' },
     text: { size: 13, line: 1.15, weight: 700, color: PALE, align: 'center' } },
+  // Lay the title over the foot of the portrait. The price keeps its own line below the fade.
+  { at: '.db-card:not([data-design]) .db-cname',
+    box: { margin: [-26, 0, 0, 0], padding: [10, 3, 3, 3], minHeight: 32 },
+    look: { fill: ['rgba(20,17,16,0)', '#141110'] },
+    text: () => ({ size: stacked() ? 18 : SHORT() || UPRIGHT() ? 13 : 16 }) },
   { at: '.db-furniture .db-cname', box: { minHeight: 19 }, text: () => ({ size: stacked() ? 21 : 16, weight: 700 }) },
   { at: '.db-furniture .db-card .db-tag b', text: () => ({ size: stacked() ? 18 : 14 }) },
   { at: '.db-empty', box: { margin: 0 }, text: { size: 14, color: INK_DIM, align: 'center' } },
