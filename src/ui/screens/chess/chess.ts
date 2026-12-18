@@ -319,7 +319,9 @@ const seatNeck = new Vec3();
 /** Use the main camera's eased shift. Writing its view offset in frameScreens loses it to updateCamera. */
 export function chessShift(): { x: number; y: number } | null {
   if (!chessOpen()) return null;
-  const to = chessLens(view, aimedSide ?? null, covered(), G.camera.aspect);
+  const panel = covered();
+  const to = beforeReaction && view === 'room' ? { x: -panel.side, y: panel.foot }
+    : chessLens(view, aimedSide ?? null, panel, G.camera.aspect);
   return { x: to.x * innerWidth / 2, y: -to.y * innerHeight / 2 };
 }
 
