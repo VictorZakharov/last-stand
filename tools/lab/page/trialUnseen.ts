@@ -10,10 +10,11 @@
 // (`trialFog.ts`). Read off the floor alone at points of a grid, a thing he sees standing tall over floor he can't
 // (the arch's ghost at the mouth) read as that floor lit, and the quest's card over the top corner as 0.63 of white.
 import type { Lab } from './lab';
-import { type Hit, type Mesh, type Node, Raycaster, Vec2, type Vec3 } from './sceneApi.ts';
+import { type Hit, type Mesh, Raycaster, Vec2, type Vec3 } from './sceneApi.ts';
 import { drawFrame, topLight, type Canvas } from './light';
 import { rayChunks } from './rayChunks';
 import { UNSEEN_MOST } from './trialFog';
+import { meshesUnder, seenThrough } from './trialSightline';
 import * as renderer from '../../../src/core/renderer';
 import { G } from '../../../src/state';
 import { seenShareAt } from '../../../src/core/sight';
@@ -73,15 +74,6 @@ function worldAlone(lab: Lab): Canvas {
   }
 }
 
-/** The meshes shown under `root`. */
-function meshesUnder(root: Node): Mesh[] {
-  const meshes: Mesh[] = [];
-  root.traverseVisible((node) => {
-    if ((node as Mesh).isMesh) meshes.push(node as Mesh);
-  });
-  return meshes;
-}
-
 /** The room's meshes drawn now, cut into chunks for rays, and the hero's, which he sees. */
 function shownMeshes(room: Room): { meshes: Mesh[]; hero: Set<Mesh> } {
   const hero = new Set(meshesUnder(G.player.model.root));
@@ -110,12 +102,6 @@ function judgedAt(hits: Hit[], hero: Set<Mesh>): { name: string; point: Vec3 | n
   if (!hits.slice(0, solid + 1).every((met) => deepUnseen(met.point.x, met.point.z))) return null;
   const hit = hits[solid];
   return { name: nameOf(hit.object as Mesh), point: hit.point };
-}
-
-/** Whether what's behind `mesh` shows through it (a ghost, a veil: blended, writing no depth). */
-function seenThrough(mesh: Mesh): boolean {
-  const material = mesh.material as { transparent?: boolean; depthWrite?: boolean };
-  return !!material.transparent && material.depthWrite === false;
 }
 
 /** A mesh's name, or its parent's where it has none (a chunk's is its mesh's). */
