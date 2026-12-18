@@ -53,7 +53,13 @@ export type TunnelCanary = 'room' | 'chamber' | 'caps' | 'lights' | 'fog' | 'gli
 
 
 /** `lab trialtunnel`'s options: the canary planted, if any. */
-export interface TrialTunnelOptions { canary: TunnelCanary | null; portal: boolean }
+export interface TrialTunnelOptions {
+  canary: TunnelCanary | null;
+  /** the walks to the portal's pillars alone (`--portal`) */
+  portal: boolean;
+  /** the fog alone, the eyes along the tunnel, the boom and the portal's walks left out (`--fog`) */
+  fogOnly?: boolean;
+}
 
 /** A stand along the tunnel: its name, where he stands (x, z), the way along it he faces, and how much of the
  *  chamber it opens onto (0 to 1: the room's `chamberSeenFrom`). */
@@ -512,6 +518,15 @@ async function fogAlong(lab: Lab, room: Room, canary: TunnelCanary | null, lines
     }
     glidesAt.push(...await glidesThere(lab, room, canary, lines));
   }
+  // (and in the tunnel's other stands, from play: "some lights flicker in the fog of war when changing views", "In
+  // the tunnel")
+  for (const at of stands().filter((stand) => !FOG_STANDS.includes(stand.name))) {
+    await stand(lab, at.at, at.facing);
+    await triedAt(lab, { view: 'top', pitch: 0, name: '' }, at.facing);
+    await lab.step(REVEAL_FRAMES);
+    lines.push(`the switches of views at ${at.name}:`);
+    glidesAt.push(...(await glidesThere(lab, room, canary, lines)).map((wrong) => `at ${at.name}, ${wrong}`));
+  }
   playRoomFog(null);
   if (canary === null) problems.push(...unseenAt);
   else if (canary === 'glow') {
@@ -530,6 +545,9 @@ async function fogAlong(lab: Lab, room: Room, canary: TunnelCanary | null, lines
   }
 }
 
+/** the switches' frames with a glow where he can't see, pictured for the run's moments */
+const glideShots: Pictured[] = [];
+
 /** the frames a view is given to settle before a switch is read from it */
 const VIEW_SETTLE = 60;
 
@@ -545,12 +563,21 @@ async function glidesThere(lab: Lab, room: Room, canary: TunnelCanary | null, li
     const played = canary === 'glide' ? 'eased' : canary === 'third' ? 'always' : null;
     const glides = await fogGlides(lab, room, played);
     lines.push(...glides.lines.map((line) => `  ${line}`));
+    glideShots.push(...glides.shots);
     return glides.wrongs;
   } finally {
     holdCutFades(true);
     await lab.useView('top');
     await lab.step(VIEW_SETTLE);
   }
+}
+
+/** The dark round the tunnel from every eye along it, and the chamber's boom past the mouth, read into `lines`. */
+async function eyesAndBoom(lab: Lab, room: Room, canary: TunnelCanary | null, lines: string[], problems: string[]) {
+  judged(await eyesAlong(lab, room, canary), canary, lines, problems);
+  const boom = await chamberBoom(lab);
+  lines.push(`in the chamber before the mouth the boom reaches ${boom.toFixed(2)} m (the chamber's own)`);
+  if (boom < CHAMBER_BOOM) problems.push(`in the chamber the boom reached ${boom.toFixed(2)} m, under ${CHAMBER_BOOM}`);
 }
 
 /** `lab trialtunnel`, the room's cut read settled from each eye (`cutAtOnce`: its fades are `trialzoom`'s). */
@@ -566,6 +593,7 @@ async function tunnelRead(lab: Lab, options: TrialTunnelOptions): Promise<Report
   const lines: string[] = [];
   const problems: string[] = [];
   const moments: Pictured[] = [];
+  glideShots.length = 0;
   try {
     // The main side of --ab predates the shared face and shortcut. Walk in there as before.
     if (options.portal && !options.canary && 'PORTAL_FACE' in shape) {
@@ -580,14 +608,12 @@ async function tunnelRead(lab: Lab, options: TrialTunnelOptions): Promise<Report
         problems.push('stairs preview did not settle facing the opening');
       moments.push(await lab.screen('stairs-preview', ['Arrival from the preview link']));
     } else await intoChamber(lab);
-    if (!options.canary) await portalWalk(lab, lines, problems, moments);
+    if (!options.canary && !options.fogOnly) await portalWalk(lab, lines, problems, moments);
     if (options.portal && !options.canary) return { text: lines.join('\n'), problems, moments };
-    judged(await eyesAlong(lab, room, options.canary), options.canary, lines, problems);
-    const boom = await chamberBoom(lab);
-    lines.push(`in the chamber before the mouth the boom reaches ${boom.toFixed(2)} m (the chamber's own)`);
-    if (boom < CHAMBER_BOOM) problems.push(`in the chamber the boom reached ${boom.toFixed(2)} m, under ${CHAMBER_BOOM}`);
+    if (!options.fogOnly) await eyesAndBoom(lab, room, options.canary, lines, problems);
     await fogAlong(lab, room, options.canary, lines, problems);
-    if (options.canary === null) moments.push(...(await pictured(lab)));
+    moments.push(...glideShots);
+    if (options.canary === null && !options.fogOnly) moments.push(...(await pictured(lab)));
   } finally {
     await toVillage(lab);
   }

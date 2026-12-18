@@ -150,7 +150,12 @@ very tall, its edge guarded but the drop plain).
   the view glides or the cut eases (`RoomSight.cut`: a part fading, never one settled cut): over his shoulder and
   through the eyes there's none (from play: "fog of war should not apply in 3rd person or 1st, only top down").
   `lab trialtunnel` reads every tenth pixel of the frame from above at the steps' head, four ways round, by a ray
-  naming what it meets (`page/trialUnseen.ts`): nothing he can't see glows (`--canary glow`: the fog greying it).
+  naming what it meets (`page/trialUnseen.ts`): nothing he can't see glows, the dark past everything too, by a
+  pixel's brightest channel from 0.0005 (`--canary glow`: the fog greying it). The engine's light in the air was
+  never fogged: the floor crystals' lights glowed blue over the black at the steps' head (0.003, 13 pixels) and in
+  the dark round the tunnel as the view rose from it, fading with the chamber's share seen (from play: "some lights
+  flicker in the fog of war when changing views"); it is now (`docs/agents/air.md`). Every switch of views at the
+  six stands is read too, frame by frame (`page/trialFogGlide.ts`); `--fog` runs the fog's checks alone.
 - `columns.ts`: The Deep's cover, the shrine posts and the colonnade by the Sunken Stair share a fluted profile.
   The foot of each upright is at y = 0. Centre a drum on its length before tipping it on its side. The stone
   shares the local material (`M.dressed` below, `M.fireStones` above). Keep the two random draws for the break
