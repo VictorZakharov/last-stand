@@ -45,7 +45,7 @@ function gate(id: 'forest' | 'crypt', line: TourStopId) {
   const { start, length } = CLIPS.find(c => c.id === line)!;
   return { start, end: Number((start + length).toFixed(2)), at: [x, z] as Spot };
 }
-export const GATES = [gate('forest', 'thornwood'), gate('crypt', 'crypt')];
+const GATES = [gate('forest', 'thornwood'), gate('crypt', 'crypt')];
 
 /** The villagers gather by the west road, looking back towards the square. */
 export const GREETING: Spot = [-10.8, 2.9];
@@ -68,6 +68,8 @@ export const stashAt = 7.95;
 export const hallAt = 12.1;
 export const insideHome = (t: number): boolean => t >= stashAt && t < hallAt;
 export const villagersAt = 16.55;
+export const campfireAt = 22.8;
+const yardAt = 25.25;
 export const SHOTS: readonly View[][] = [
   [
     view(0, [1, 20], 12, square, 2),
@@ -89,21 +91,22 @@ export const SHOTS: readonly View[][] = [
   [
     view(villagersAt, [-3.9, 2.6], 5, GREETING, 1.15),
     view(19.4, [-6, 2.7], 2.3, GREETING, 1.1, 38, [1.35, 0]),
-    view(GATES[0].start, [-6.4, 3.5], 2.05, GREETING, 1.1, 40, [1.35, 0]),
+    view(campfireAt, [-6.4, 3.5], 2.05, GREETING, 1.1, 40, [1.35, 0]),
+  ],
+  [
+    view(campfireAt, [-8.9, 6.9], 2.9, CAMPFIRE, 1.2),
+    view(23.95, [-8.3, 7.5], 2.7, CAMPFIRE, 1.2),
+    view(yardAt, [-7.5, 8.2], 2.55, [-9.65, 11.6], 1.3),
+  ],
+  [
+    view(yardAt, [2.4, 15.1], 5.1, yard, 1.3, 43),
+    view(26.85, [4.5, 15.8], 4.1, yard, 1.3, 43),
+    view(GATES[0].start, [5.8, 16.2], 3.6, [11, 21.8], 1.2, 44),
   ],
   [
     view(GATES[0].start, [-18.5, 9.4], 5.6, GATES[0].at, 2.2, 30),
-    view(GATES[0].end, [-22.5, 11.1], 3.9, GATES[0].at, 2, 30),
-  ],
-  [
-    view(GATES[0].end, [-8.9, 6.9], 2.9, CAMPFIRE, 1.2),
-    view(26.3, [-8.3, 7.5], 2.7, CAMPFIRE, 1.2),
-    view(27.8, [-7.5, 8.2], 2.55, [-9.65, 11.6], 1.3),
-  ],
-  [
-    view(27.8, [2.4, 15.1], 5.1, yard, 1.3, 43),
-    view(29.4, [4.5, 15.8], 4.1, yard, 1.3, 43),
-    view(GATES[1].start, [5.8, 16.2], 3.6, [11, 21.8], 1.2, 44),
+    // Hold the grove through the breath before “And here is the portal to the Crypt.”
+    view(GATES[1].start, [-22.5, 11.1], 3.9, GATES[0].at, 2, 30),
   ],
   [
     view(GATES[1].start, [18.3, -7.9], 6.8, GATES[1].at, 2.2, 32),

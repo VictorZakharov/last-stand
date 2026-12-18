@@ -66,19 +66,8 @@
       ]
     },
     {
-      "id": "thornwood",
-      "start": 22.85,
-      "length": 2.3,
-      "parts": [
-        {
-          "start": 0,
-          "length": 2.3
-        }
-      ]
-    },
-    {
       "id": "campfire",
-      "start": 25.3,
+      "start": 22.9,
       "length": 2.15,
       "parts": [
         {
@@ -89,12 +78,23 @@
     },
     {
       "id": "yard",
-      "start": 28.1,
+      "start": 25.45,
       "length": 2.08,
       "parts": [
         {
           "start": 0,
           "length": 2.08
+        }
+      ]
+    },
+    {
+      "id": "thornwood",
+      "start": 27.85,
+      "length": 2.3,
+      "parts": [
+        {
+          "start": 0,
+          "length": 2.3
         }
       ]
     },

@@ -223,8 +223,8 @@ function spokenCues(late = 0): Found {
     [7, 'home', 'your home'], [9.3, 'home', 'stash'], [10.8, 'home', 'decorate'],
     [14, 'hall', 'hall of heroes'], [15.6, 'hall', 'Three to choose from.'],
     [17.6, 'villagers', 'Explore'], [18.9, 'villagers', 'villagers'], [20.3, 'villagers', 'talk'],
-    [22, 'villagers', 'help'], [24.6, 'thornwood', 'Here is the portal to Thornwood.'],
-    [27, 'campfire', 'campfire'], [29.4, 'yard', 'training yard'], [32.6, 'crypt', 'And here is the portal to the Crypt.'],
+    [22, 'villagers', 'help'], [24.6, 'campfire', 'campfire'], [26.8, 'yard', 'training yard'],
+    [29.6, 'thornwood', 'Here is the portal to Thornwood.'], [32.6, 'crypt', 'And here is the portal to the Crypt.'],
     [34.4, 'close', 'last stand'],
   ] as const;
   for (const [t, id, words] of cues) {
@@ -236,14 +236,14 @@ function spokenCues(late = 0): Found {
     if (i && shot[0].t !== shots[i - 1].at(-1)!.t) problems.push('gap or overlap at shot ' + i);
     if (shot.some((key, j) => j && key.t <= shot[j - 1].t)) problems.push('time reversed in shot ' + i);
   }
-  const expected = [7.95, 12.1, 16.55, 22.85, 25.15, 27.8, 30.4, 32.95];
+  const expected = [7.95, 12.1, 16.55, 22.8, 25.25, 27.85, 30.4, 32.95];
   if (expected.length !== CUTS.length || expected.some((t, i) => t !== CUTS[i])) problems.push('unexpected cut timing');
   for (const clip of CLIPS) {
     if (!keys.some(key => key.t >= clip.start && key.t + late < clip.start + clip.length)) problems.push(clip.id + ': no landmark during speech');
   }
-  for (const [index, id] of [[4, 'thornwood'], [7, 'crypt']] as const) {
+  for (const [index, id] of [[6, 'thornwood'], [7, 'crypt']] as const) {
     const clip = CLIPS.find(c => c.id === id);
-    if (!clip || clip.start !== CUTS[index - 1] || Math.abs(clip.start + clip.length - CUTS[index]) > 0.001) {
+    if (!clip || clip.start !== CUTS[index - 1] || clip.start + clip.length > CUTS[index] + 0.001) {
       problems.push(id + ': narration outside the portal shot');
     }
   }
@@ -353,9 +353,9 @@ async function pictures(lab: Lab, quick: boolean): Promise<Found & { moments: Pi
     ['hall', 13.2, point(-1.5, -30.6, 1.1)],
     ['heroes', 15.6, point(-1.5, -30.6, 1.1)],
     ['villagers', 19.8, point(-10.8, 2.9, 1.1)],
-    ['forest', 24.65, gate('forest')],
-    ['campfire', 26.6, point(...CAMPFIRE, 1)],
-    ['yard', 29.4, point(...YARD_DUMMIES[1], 1.3)],
+    ['campfire', 24.2, point(...CAMPFIRE, 1)],
+    ['yard', 26.85, point(...YARD_DUMMIES[1], 1.3)],
+    ['forest', 29.8, gate('forest')],
     ['crypt', 32.7, gate('crypt')],
   ];
   for (const [i, [id, time, target]] of shots.entries()) {

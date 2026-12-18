@@ -1,7 +1,7 @@
 // PR 1333's tour seed. On that PR's preview the tour plays at once, on every load as a first visit: it starts by itself as
 // soon as the village is up (after the hero selection screen, when that opens), whatever the tour cookie says, so a
 // tester opens one link and watches it. `?tour=<stop>` begins at one stop (`open`, `home`, `hall`, `villagers`,
-// `thornwood`, `campfire`, `yard`, `crypt`, `close`), and `?tour=0` turns the seed off for a load. Only on that PR's host, or in a dev build with
+// `campfire`, `yard`, `thornwood`, `crypt`, `close`), and `?tour=0` turns the seed off for a load. Only on that PR's host, or in a dev build with
 // `?pr1333Tour`; never in production. Bound by the lines marked "PR 1333" in `tour.ts`: to remove it, unbind those.
 import { CLIPS } from '../data/tour';
 

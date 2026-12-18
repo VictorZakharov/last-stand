@@ -19,7 +19,7 @@ import { SIGHT, holdSightOff } from '../core/sight';
 import { setWholeView } from '../core/wholeView';
 import { sortBlendedFrom, updateSeeThrough } from '../core/seeThrough';
 import { viewArms } from '../entities/viewModel';
-import { CLIPS, GATES, SHOTS, TOUR, TOUR_LENGTH, hallAt, insideHome, villagersAt } from '../data/tour';
+import { CLIPS, SHOTS, TOUR, TOUR_LENGTH, campfireAt, hallAt, insideHome, villagersAt } from '../data/tour';
 import { isCoop } from '../net/role';
 import { seededTour } from './pr1333Tour'; // PR 1333
 import { buildHallAhead, showTourRow, tourRowReady } from './hall';
@@ -543,7 +543,7 @@ export function tourFrame(dt: number): void {
   // Separate releasing the Homestead meshes from the first redraw of the village shadows.
   if (state.t >= hallAt + 0.5) reserveCameraRoom(null);
   showTourRow(state.t >= hallAt && state.t < villagersAt);
-  if (state.t >= villagersAt && state.t < GATES[0].start) {
+  if (state.t >= villagersAt && state.t < campfireAt) {
     state.folk ??= gatherVillagers();
     state.folk?.pose(dt, state.t - greeting);
   } else if (state.folk) {
