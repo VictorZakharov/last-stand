@@ -14,6 +14,10 @@ export default {
     + 'exit is done, both at the screen\'s own pixels: the pixels apart and which way the logo stands from them (a '
     + 'jump the player sees as the logo takes over): tools/lab/out/wind',
   options: {
+    film: {
+      kind: 'switch',
+      help: 'record a full real-time boot through the reveal instead of measuring the handoff (out/wind/loading.mp4)',
+    },
     resize: {
       kind: 'screenList',
       usage: 'WxH[@ratio],...',
@@ -26,11 +30,19 @@ export default {
     },
     ...COMMON_OPTIONS,
   },
-  each(side, options) {
+  async each(side, options) {
+    if (options.film) {
+      const { filmLoading } = await import('../loadingFilm.mjs');
+      return filmLoading(side, options.first);
+    }
     const command = { resize: options.resize ?? [], canary: Boolean(options.canary) };
     return side.command('wind', command);
   },
-  finish(results, options, session) {
+  async finish(results, options, session) {
+    if (options.film) {
+      const { writeLoading } = await import('../loadingFilm.mjs');
+      return writeLoading(results, session.outFor('wind'));
+    }
     return textWithPictureFiles(results, session.outFor('wind'));
   },
   textOf: asText,

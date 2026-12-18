@@ -22,15 +22,14 @@ function webglLinks(): Plugin {
   };
 }
 
-// Inline the tiny gesture handler so loading-screen clicks need no network-loaded module to be ready.
-const bootFullScreen = () => ({
-  name: 'boot-full-screen',
+// The loading scene and gesture handler must both work before the first network-loaded module.
+const bootScript = (name: string, id: string, start: string, injectTo: 'head' | 'body') => ({
+  name: id,
   async transformIndexHtml() {
-    const file = fileURLToPath(new URL('./src/ui/bootFullScreen.ts', import.meta.url));
-    const source = `${readFileSync(file, 'utf8').replace(/^export /gm, '')}\ninstallBootFullScreen();`;
+    const file = fileURLToPath(new URL(`./src/ui/${name}.ts`, import.meta.url));
+    const source = `${readFileSync(file, 'utf8').replace(/^export /gm, '')}\n${start}`;
     const { code } = await transformWithOxc(source, file);
-    return [{ tag: 'script', attrs: { id: 'boot-fullscreen' }, children: `(() => {\n${code}\n})();`,
-      injectTo: 'head' as const }];
+    return [{ tag: 'script', attrs: { id }, children: `(() => {\n${code}\n})();`, injectTo }];
   },
 });
 
@@ -141,7 +140,10 @@ const WEBGPU_BUILD = /node_modules[\\/]three[\\/]build[\\/]three\.(webgpu|tsl)\.
 
 export default defineConfig({
   base: './',              // relative asset paths so dist/ works on any static host (e.g. GitHub Pages)
-  plugins: [webglLinks(), htmlParts(), screenStyles(), bootFullScreen(), ezTreeTextures(), buildVersion(), pwa()],
+  plugins: [webglLinks(), htmlParts(), screenStyles(),
+    bootScript('bootFullScreen', 'boot-fullscreen', 'installBootFullScreen();', 'head'),
+    bootScript('loadingArt', 'boot-art', 'installLoadingArt();', 'body'),
+    ezTreeTextures(), buildVersion(), pwa()],
   resolve: { alias: { 'ez-tree': EZ_TREE + 'index.js' } },
   // (a screen's styles, in its own folder, take the theme and the mixins by name as every other stylesheet does)
   css: { preprocessorOptions: { scss: { loadPaths: [fileURLToPath(new URL('./src/ui/styles/', import.meta.url))] } } },
