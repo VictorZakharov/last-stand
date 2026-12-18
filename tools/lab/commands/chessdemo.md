@@ -1,9 +1,12 @@
 # Starting a game at Odo’s table
 
-Use `npm run lab -- chessdemo --reactions --film --screen 960x540@1` for a close-up of the six seated gestures at the tavern.
-The lab selects each through the chess picker and checks the painted lips, the return to rest and the seven palm strikes.
-The MP4 replays the game's sound calls on their animation frames through the effects mixer. Omit `--film` to check
-without recording. Add `--canary` to drop the third clap and verify the check catches it.
+Run `npm run lab -- chessdemo --reactions` to sit opposite Bertram, Odo, Brother Hollis and the Wisp in turn.
+The lab opens each board's opponent menu and plays all six gestures through its picker. It checks the recorded
+take across rooms, audio samples from the effects mixer, painted lips, return to rest and seven palm strikes.
+Add `--canary` to drop the third clap and verify the check catches it.
+
+Use `--venue tavern|merchant|library|home` to check just one board. Add `--film --screen 960x540@1` to record
+the selected board (the first board on a full run). The MP4 replays the effects on their animation frames.
 
 Use `--link` to play the same opening with a signed-in fixture. The lab checks the challenge, the linked status and the score on reopening without writing a local lookup. The saves test suite exercises real passkey sessions against a fixture Chess.com profile.
 
