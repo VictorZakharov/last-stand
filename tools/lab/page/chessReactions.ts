@@ -155,6 +155,7 @@ async function playAtBoard(lab: Lab, room: Venue, index: number, record: boolean
     button('.ch-b2').click();
     button('.ch-b2').click();
     button('.ch-close').click();
+    button('.ch-x').click(); // Leave the opponent picker as well as the finished game.
     await lab.until(() => !chessMatch() && !G.player.sitting.under && !visiting(), 2200, 'Still playing in ' + room);
     await goOut(lab);
   }

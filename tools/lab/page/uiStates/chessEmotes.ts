@@ -14,7 +14,7 @@ import { checkGrip, mouse } from './chessReach';
 const el = (selector: string) => document.querySelector<HTMLButtonElement>('#chess ' + selector)!;
 let pictures: Pictured[];
 const STATE: Steps = {
-  order: 216,
+  order: 203,
   async open(lab) {
     pictures = [];
     await sitAtBoard(lab);

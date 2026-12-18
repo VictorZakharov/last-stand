@@ -1425,7 +1425,7 @@ function stepTable() {
       heroReach = seatReach(G.player, spot);
       view = 'top';
       aim();
-    } else if (match.phase !== 'play') setView('top', true);
+    } else if (match.phase !== 'play') setView('top', 'auto');
     render();
   }
   if (!match) {

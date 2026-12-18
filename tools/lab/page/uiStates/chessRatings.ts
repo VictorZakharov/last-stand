@@ -13,7 +13,7 @@ import { SCREEN_CANARY, screenShown } from '../uiScreens';
 const shots: Pictured[] = [];
 const get = (selector: string) => document.querySelector<HTMLElement>('#chess ' + selector)!;
 const STATE: Steps = {
-  order: 217,
+  order: 204,
   async open(lab) {
     shots.length = 0;
     await goInto(lab, 'home');
@@ -83,6 +83,7 @@ const STATE: Steps = {
     get('.ch-b2').click();
     get('.ch-b2').click();
     get('.ch-close').click();
+    get('.ch-x').click(); // Leave the opponent picker as well as the finished game.
     await lab.until(() => !G.player.sitting.under, 300, 'Still seated');
     await goOut(lab);
   },
