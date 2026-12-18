@@ -417,7 +417,22 @@ const GUARDIAN_WALK: Scene = {
   most: -40,
 };
 
+// The same quarter-second lead as furnitureLanternFilm, including its early recall.
+function lantern(returnAt: number): Scene {
+  return {
+    what: 'Fireflies released, gathering at ' + returnAt + ' s, latch closing',
+    cues: [
+      { at: .25, sound: ['fireflies.open'], keep: 'swarm' },
+      { at: returnAt, sound: ['fireflies.gather'] },
+      { at: returnAt + 2.8, stop: 'swarm' },
+    ],
+    held: [1, returnAt], most: -38,
+  };
+}
+
 const SCENES: Record<string, Scene> = {
+  lantern: lantern(9.25),
+  lanternRecall: lantern(4.9),
   ...Object.fromEntries(Object.entries(songTimes).map(([id, at]) => [id, {
     what: id + ' at the perch through the Effects mix',
     cues: [{ at, sound: ['birds.' + id] }], most: -38,
@@ -759,6 +774,13 @@ async function measureScene(name: string, canary: boolean) {
     if (!(left > 6 && right > 6 && drop > 12 && db(1.2, 1) > -85)) problems.push('finch stereo or distance lost');
     if (Math.max(db(1.8, 0), db(1.8, 1)) > -80) problems.push('finch audible beyond the room');
     if (!(db(2.4, 0) > -75 && db(2.72, 0) > -75)) problems.push('silent wings or landing');
+  }
+  if (name === 'lantern' || name === 'lanternRecall') {
+    const latch = scene.cues[1].at + 3.5;
+    for (let t = .25; t < latch; t += .5) {
+      const window = mixed.subarray(Math.round(t * RATE), Math.round((t + .5) * RATE));
+      if (loudestOf(window, RATE, .1) < -64) problems.push('Lantern silent at ' + t + ' s');
+    }
   }
   if (name === 'pavilion') {
     for (const [call, at] of Object.entries(DOVE_CUES)) {

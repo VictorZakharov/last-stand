@@ -11,7 +11,8 @@ import { birdHouses } from './joineryBirdHouses';
 import { cart, cellar, fountain, hutch, mosaic, music } from './joineryHearth';
 import { armour, rack, reliquary } from './joineryHall';
 import { chart, loom, orrery as celestial, ship, spinet, wheel } from './joineryWorkshop';
-import { chaise, kettle, lantern, oven, pantry, rose } from './joineryCourt';
+import { chaise, kettle, oven, pantry, rose } from './joineryCourt';
+import { lantern } from './joineryLantern';
 import { guildPieces } from './joineryGuild';
 import { loftPieces } from './joineryLoft';
 
