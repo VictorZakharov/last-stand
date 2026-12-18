@@ -45,6 +45,7 @@ const EXPECTED: Record<BiomeId, { lobby: TrackId; battle: TrackId }> = {
 };
 const SHOP_TRACK: TrackId = 'merchants-cozy-satchel';
 const CANDLELIT: TrackId = 'candlelit-homestead';
+const TAVERN_TRACK: TrackId = 'the-inns-best-dance';
 
 /** the hour the village is held at for each biome's round: its lobby's music is the hour's (`biomeOfHour` in
  *  data/village.ts, the Thornwood's by day and the crypt's at dusk and by night), and the lab's own hour left the forest's
@@ -78,6 +79,7 @@ function wantedNow(): Wanted {
   const music = EXPECTED[G.arena.biome];
   if (G.mode === 'menu' && G.arena.room === 'merchant') return { track: SHOP_TRACK, ready: [music.lobby] };
   const room = G.arena.room;
+  if (G.mode === 'menu' && room === 'tavern') return { track: TAVERN_TRACK, ready: [music.lobby] };
   if (G.mode === 'menu' && (room === 'records' || room === 'home' || room === 'library')) {
     if (G.player.sitting.performing || keyScenePlaying()) return { track: null, ready: [music.lobby, CANDLELIT] };
     return { track: CANDLELIT, ready: [music.lobby] };
@@ -320,22 +322,23 @@ async function resumed(listening: Listening, name: string): Promise<void> {
   listening.end(true);
 }
 
-/** The Library and Homestead share one loop, each with a performance that takes its place. */
-async function candlelit(listening: Listening, lab: Lab, biome: BiomeId, room: 'library' | 'records'): Promise<void> {
+/** Each house starts its own loop. The village track waits at the door. */
+async function visit(listening: Listening, lab: Lab, biome: BiomeId, room: 'library' | 'records' | 'tavern') {
   const village = EXPECTED[biome].lobby;
-  const name = room === 'library' ? 'Library' : 'Homestead';
+  const name = { library: 'Library', records: 'Homestead', tavern: 'Ember & Oak' }[room];
+  const track = room === 'tavern' ? TAVERN_TRACK : CANDLELIT;
   listening.watchDoor();
   listening.begin(`inside the ${name}`);
-  listening.expect(CANDLELIT, 'top');
+  listening.expect(track, 'top');
   enterRoom(room);
   await listening.until(() => G.arena.room === room, `the ${name} never opened`);
-  await listening.decoded(CANDLELIT, DECODE_LIMIT_MS);
+  await listening.decoded(track, DECODE_LIMIT_MS);
   await listening.frames(framesOf(LOBBY_SECONDS));
   await listening.listen();
   listening.end(true);
 
   if (room === 'records') await spinet(listening, lab);
-  else {
+  if (room === 'library') {
     listening.begin('Hollis hands over the key');
     forgetDiscovered('key');
     if (!playKeyScene()) throw new Error('the key scene never started');
@@ -426,8 +429,9 @@ async function round(listening: Listening, lab: Lab, biome: BiomeId): Promise<vo
   holdHour(HOUR_OF[biome]);
   await lobby(listening, biome);
   await shop(listening, biome);
-  await candlelit(listening, lab, biome, 'records');
-  await candlelit(listening, lab, biome, 'library');
+  await visit(listening, lab, biome, 'records');
+  await visit(listening, lab, biome, 'library');
+  await visit(listening, lab, biome, 'tavern');
   await countdown(listening, lab, biome);
   await fight(listening, biome, 1, 'top');
   await won(listening, biome);

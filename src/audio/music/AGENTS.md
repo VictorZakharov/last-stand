@@ -11,6 +11,8 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 - `merchants-cozy-satchel.mp3` plays for the whole visit to Odo's Wares. Use the hero's room, since talking,
   trading and looking around are all part of the same visit. Keep the file at the usual level and the quieter shop
   mix in `TRACKS` so it applies to both formats.
+- `the-inns-best-dance.mp3` plays throughout the Ember & Oak at the same gain as the shop, including while
+  talking to Bertram or playing a table game.
 - **A house's own music plays alone** (`House.music` in `data/houses.ts`, `DOOR` in
   `data/music.ts`): at the door the track going out fades to silence (0.8 s) before the other fades in (1 s), never
   the two at once (from the owner: "if both are playing at the same time (overlap), it doesn't sound good"; they

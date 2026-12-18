@@ -15,6 +15,7 @@ import shadowedDusk from '../audio/music/shadowed-dusk.mp3?url';
 import sunlitBattle from '../audio/music/sunlit-battle.mp3?url';
 import cryptMotif from '../audio/music/crypt-motif.mp3?url';
 import merchantsCozySatchel from '../audio/music/merchants-cozy-satchel.mp3?url';
+import theInnsBestDance from '../audio/music/the-inns-best-dance.mp3?url';
 import caveShaft from '../audio/music/cave-shaft-of-light.mp3?url';
 import caveSiege from '../audio/music/cave-iron-crown-siege.mp3?url';
 import ruinsAwakening from '../audio/music/ruins-awakening.mp3?url';
@@ -34,6 +35,7 @@ export const WHOLE_TRACKS: Record<TrackId, string> = {
   'crypt-motif': cryptMotif, 'cave-shaft-of-light': caveShaft, 'cave-iron-crown-siege': caveSiege,
   'ruins-awakening': ruinsAwakening, 'chamber-awakening': chamberAwakening, 'ruins-waiting': ruinsWaiting,
   'merchants-cozy-satchel': merchantsCozySatchel,
+  'the-inns-best-dance': theInnsBestDance,
 };
 const IDS = Object.keys(TRACKS) as TrackId[];
 

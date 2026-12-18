@@ -17,6 +17,7 @@ export const HOUSE: House = {
   // (the cottage east of the square, its door on the road to the Crypt's portal, where a party passes on its way to a
   // run: from play, the owner's pick on the village's map)
   id: 'tavern', cottage: 5, name: 'Ember & Oak', half: [5.4, 4.0], high: 3.2,
+  music: 'the-inns-best-dance',
   // (a speak-hole to see who knocks after hours)
   door: 'grilled',
   objects: ([tx, tz]) => [

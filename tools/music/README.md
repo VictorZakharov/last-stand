@@ -85,6 +85,7 @@ treble an MP3 that small loses: 1.84 MB for the four tracks, where the MP3s are 
 | `quiet-beginnings.mp3` | Quiet Beginnings | the forest's lobby and between waves | `--from 0 --to 70` | 3.315601 to 73.317959 |
 | `shadowed-dusk.mp3` | Shadowed Forest Dusk | the crypt's lobby and between waves | `--from 26 --to 73.27` | 28.311882 to 75.58771 |
 | `sunlit-battle.mp3` | Sunlit Forest Battle | the forest's fights | `--from 9.46 --to 77.34` | 11.959229 to 79.839864 |
+| `the-inns-best-dance.mp3` | The Inn's Best Dance | Ember & Oak tavern | `--from 0 --to 163.5 --crossfade 2.55` | 3.218345 to 166.530091 |
 | `crypt-motif.mp3` | Crypt Motif | the crypt's fights | `--from 0 --to 104` | 2.711882 to 106.693741 |
 | `cave-shaft-of-light.mp3` | The Shaft of Light | the Trials' stone chamber | `--from 52.004 --to 109.5169` | 54.504 to 112.0169 |
 | `cave-iron-crown-siege.mp3` | Iron Crown Siege | the Trial's fight in the Deep | `--from 56.314 --to 92.3138 --crossfade 1.5` | 58.314195 to 94.313832 |
@@ -104,6 +105,8 @@ treble an MP3 that small loses: 1.84 MB for the four tracks, where the MP3s are 
 - **Glass-Bedded Ruins:** 30 s, the owner's own, given as an MP3 (decoded to a WAV, its first 2.9 s of silence cut, before `make`). Too short for `loops` (its pairs are 30 s apart), so the loop was chosen from its loudness second by second: its steady middle, 9.1 to 23.6 s, which `make` placed on its beats at 8.96 to 19.34 s (10.4 s), the seam 47 dB under the music. A longer loop from 6 s had its crossfade read uneven. Mastered 1.5 dB under the others, and played 5.2 dB under its own level (`gain` 0.55 in `TRACKS`), some 6.7 under theirs.
 - **Sunlit Forest Battle:** it comes back to sound as it did at 9.5 s, 67.9 s on. The track loops there, and the
   piece's ending is cut.
+- **The Inn's Best Dance** uses the supplied MP3 decoded to 44.1 kHz stereo PCM16. One bar at 94 beats
+  per minute blends the last flute phrase into the opening strings.
 - **Crypt Motif:** nothing in it comes back. Its best match held for about 4 s, so the track loops the whole piece,
   from its first downbeat to its last downbeat before the fade.
 
