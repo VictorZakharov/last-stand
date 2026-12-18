@@ -47,7 +47,7 @@ function closeLoading(): void {
   shown = null;
 }
 
-// Positions in the 1040 px strip. Both moving edges must reach their respective tips
+// Positions in the 1184 px strip. Both moving edges must reach their respective tips
 // at the very same progress, while the sword is outside both painted clips.
 function checkUnderline(track: HTMLElement, found: Found): void {
   const bar = track.getBoundingClientRect();
@@ -59,10 +59,10 @@ function checkUnderline(track: HTMLElement, found: Found): void {
   }
   const sword = document.elementsFromPoint(bar.left + bar.width * .51, bar.top + bar.height / 2);
   if (sword.some(element => element.matches('.ld-side'))) found.problems.push(`${size}: ${GAP_CANARY.name}`);
-  for (const share of [.4, 488 / 954, .53, 1]) {
+  for (const share of [.4, 554 / 1104, .53, 1]) {
     track.style.setProperty('--p', String(share));
     for (const [index, side] of sides.entries()) {
-      const expected = bar.left + (share * 954 + index * 86) / 1040 * bar.width;
+      const expected = bar.left + (share * 1104 + index * 80) / 1184 * bar.width;
       const edge = side.querySelector('.ld-window')!.getBoundingClientRect().right;
       const glow = side.querySelector('.ld-fill')!.getBoundingClientRect().right;
       const art = side.querySelector('canvas')!.getBoundingClientRect();

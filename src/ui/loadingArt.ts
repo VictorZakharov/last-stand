@@ -18,7 +18,8 @@ async function paintLoading(root: HTMLElement): Promise<void> {
   if (!root.isConnected) return;
   const shield = scene.querySelector<HTMLCanvasElement>('.ld-shield')!;
   const ctx = shield.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(source, 0, 0);
+  // The reference has example labels below the dial. The page supplies the live ones.
+  ctx.drawImage(source, 0, 0, shield.width, 812, 0, 0, shield.width, 812);
   const art = ctx.getImageData(0, 0, shield.width, shield.height);
   const pixels = art.data;
 
@@ -26,37 +27,51 @@ async function paintLoading(root: HTMLElement): Promise<void> {
   // Feather the dark perimeter so a portrait layout can move the two banners to the corners.
   const fade = (distance: number): number => Math.max(0, Math.min(1, distance));
   for (let y = 0; y < art.height; y++) {
-    const top = fade(y / 20), bottom = fade((877 - y) / 77);
+    const top = fade(y / 20), bottom = fade((812 - y) / 10);
+    const sky = fade((714 - y) / 118);
+    const titleBand = fade(Math.min(y - 272, 507 - y) / 32);
+    const staffWidth = 52 + 48 * fade((258 - y) / 96);
+    const bowHeight = fade(Math.min(y - 60, 752 - y) / 38);
     for (let x = 0; x < art.width; x++) {
       const dx = Math.abs(x - 836);
-      const title = fade((651 - dx) / 82) * fade(Math.min(y - 171, 608 - y) / 106);
+      const title = fade((651 - dx) / 38) * titleBand * fade((x - 215) / 28);
+      // The crystal, foot of the staff and both recurves reach beyond the dial.
+      const staff = fade(Math.min(staffWidth - Math.abs(x - 503), 759 - y) / 32);
+      const bow = fade((141 - Math.abs(x - 1152)) / 36) * bowHeight;
       const radius = Math.sqrt(dx * dx + (y - 412) ** 2);
       // Let smoke show through the dark gaps in the dial while keeping the tracery lit.
-      const metal = fade((pixels[(y * art.width + x) * 4] - 14) / 36);
+      const red = pixels[(y * art.width + x) * 4];
+      const metal = fade((red - 14) / 36);
       const dial = fade((460 - radius) / 204) + metal * fade((457 - radius) / 46);
-      const edge = Math.max(fade(dial), title);
-      pixels[(y * art.width + x) * 4 + 3] = 255 * edge * top * bottom;
+      const edge = Math.max(fade(dial), title, staff, bow);
+      // Below the weapons keep the fine gold arc, fading out the painted smoke behind it.
+      pixels[(y * art.width + x) * 4 + 3] = 255 * edge * top * bottom * Math.max(sky, fade((red - 47) / 34));
     }
   }
   // The gold is already in the picture. Span its narrow footprint with the background above
   // and below it, leaving the sword intact. Each window reveals its own side of the same
   // strip so the gust can still take the whole engraving from either canvas.
-  for (const line of scene.querySelectorAll<HTMLCanvasElement>('.ld-window canvas')) {
-    line.getContext('2d')!.drawImage(source, 310, 452, line.width, line.height, 0, 0, line.width, line.height);
-  }
-  for (let x = 310; x < 1350; x++) {
-    if (x >= 798 && x < 884) continue;
-    const jewel = Math.min(Math.abs(x - 777), Math.abs(x - 904));
-    const half = Math.max(13, 24 - jewel * .45, 17 - Math.abs(x - 1292) * .5);
-    const a = 476 - Math.ceil(half), b = 477 + Math.ceil(half);
+  const lines = scene.querySelectorAll<HTMLCanvasElement>('.ld-window canvas');
+  const strip = ctx.createImageData(lines[0].width, lines[0].height);
+  for (let x = 244; x < 244 + strip.width; x++) {
+    if (x >= 798 && x < 878) continue;
+    const jewel = Math.min(Math.abs(x - 780), Math.abs(x - 894));
+    const half = Math.max(11, 20 - Math.floor(jewel * .5));
+    const a = 475 - half, b = 475 + half;
     for (let y = a + 1; y < b; y++) {
       const t = (y - a) / (b - a);
+      // Keep the dark sky transparent at the ends. An opaque rectangle cuts into moving smoke.
+      const dest = ((y - 450) * strip.width + x - 244) * 4;
+      const src = (y * art.width + x) * 4;
+      strip.data[dest + 3] = 255 * fade(Math.min(y - a, b - y) / 5) * fade((pixels[src] - 15) / 30);
       for (let c = 0; c < 3; c++) {
+        strip.data[dest + c] = pixels[src + c];
         const i = x * 4 + c, row = art.width * 4;
         pixels[i + y * row] = pixels[i + a * row] * (1 - t) + pixels[i + b * row] * t;
       }
     }
   }
+  for (const line of lines) line.getContext('2d')!.putImageData(strip, 0, 0);
   ctx.putImageData(art, 0, 0);
   for (const [i, flag] of back.querySelectorAll<HTMLElement>('.ld-flag').entries()) {
     cloth(source, flag, i === 1);
@@ -68,9 +83,11 @@ async function paintLoading(root: HTMLElement): Promise<void> {
     smokePlumes(back);
     sparks(back);
   }
-  for (const [x, y, delay] of [[372, 290, 0], [839, 151, 2.6], [1154, 306, 1.3], [602, 435, 3.4]]) {
+  for (const [x, y, delay, kind] of [
+    [331, 317, 0], [835, 166, 2.6], [1311, 316, 1.3], [726, 423, 3.4], [499, 98, 1.9, 'crystal'],
+  ] as const) {
     const flare = document.createElement('i');
-    flare.className = 'ld-flare';
+    flare.className = kind ? 'ld-flare ' + kind : 'ld-flare';
     flare.style.cssText = `left:${100 * x / art.width}%;top:${100 * y / art.height}%;animation-delay:-${delay}s`;
     scene.append(flare);
   }
@@ -85,12 +102,12 @@ function cloth(source: HTMLImageElement, flag: HTMLElement, right: boolean): voi
   const fabric = document.createElement('canvas');
   fabric.width = width; fabric.height = height;
   const ctx = fabric.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(source, right ? -1352 : 0, right ? -240 : 0);
+  ctx.drawImage(source, right ? width - source.naturalWidth : 0, right ? -280 : 0);
   const image = ctx.getImageData(0, 0, width, height);
   const rgba = image.data;
   for (let i = 0; i < rgba.length; i += 4) {
     const y = Math.floor(i / 4 / width), x = i / 4 % width;
-    const inside = right ? x + y > 255 && x * .7 + y < 528 : x + y < 495;
+    const inside = right ? x + y > (x < 115 ? 395 : 332) && x + y < 530 : x + y < 366;
     const red = rgba[i] - rgba[i + 1] * 2;
     rgba[i + 3] = inside ? Math.max(0, red - 4) * 17 : 0;
     // Keep the lit folds opaque. Adjacent strips overlap by a pixel to cover raster rounding,
@@ -100,7 +117,7 @@ function cloth(source: HTMLImageElement, flag: HTMLElement, right: boolean): voi
   ctx.putImageData(image, 0, 0);
 
   const length = (width + height) * Math.SQRT1_2;
-  const band = 288, count = right ? 26 : 30;
+  const band = right ? 212 : 340, count = right ? 26 : 30;
   const axis = document.createElement('div');
   axis.style.cssText = `width:${100 * length / width}%;aspect-ratio:${length}/${band}`;
   flag.append(axis);
@@ -145,7 +162,10 @@ function billow(u: number, t: number, right: boolean): number {
 // Drifting banks from the smoke along the lower edge, softened at the edges and lit from below.
 function haze(source: HTMLImageElement, smoke: HTMLCanvasElement, right: boolean): void {
   const ctx = smoke.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(source, right ? 1132 : 0, 670, 540, 271, 0, 0, 600, 300);
+  // Sample the open sky either side of the tip, above the two footer links.
+  ctx.filter = 'blur(9px)';
+  ctx.drawImage(source, right ? 1131 : 0, 730, 540, 168, 0, 0, 600, 300);
+  ctx.filter = 'none';
   // Roll off the painted sparks into the surrounding glow. A hard cutoff leaves dark holes.
   const image = ctx.getImageData(0, 0, smoke.width, smoke.height);
   const rgba = image.data;
@@ -153,7 +173,7 @@ function haze(source: HTMLImageElement, smoke: HTMLCanvasElement, right: boolean
     for (let c = 0; c < 3; c++) {
       const glow = Math.max(0, rgba[i + c] - 5);
       const knee = c === 0 ? 52 : 37;
-      rgba[i + c] = 1.8 * (glow < knee ? glow : knee + 12 * (1 - Math.exp((knee - glow) / 12)));
+      rgba[i + c] = 1.2 * (glow < knee ? glow : knee + 12 * (1 - Math.exp((knee - glow) / 12)));
     }
   }
   ctx.putImageData(image, 0, 0);

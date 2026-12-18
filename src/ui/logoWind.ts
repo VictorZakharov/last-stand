@@ -139,7 +139,7 @@ export async function prepareBlow(logo: HTMLElement, target: HTMLElement | null,
     ctx.translate(box.left * grid - x0, box.top * grid - y0);
     ctx.scale(box.width * grid / shield!.width, box.height * grid / shield!.height);
     ctx.drawImage(shield!, 0, 0);
-    ctx.drawImage(logo.querySelector<HTMLCanvasElement>('.ld-window canvas')!, 310, 452);
+    ctx.drawImage(logo.querySelector<HTMLCanvasElement>('.ld-window canvas')!, 244, 450);
     px = ctx.getImageData(0, 0, pw, ph).data;
     // Only lit metal, cloth and tracery become dust, never the dark sky between them.
     for (let i = 0; i < px.length; i += 4) if (px[i] < 42) px[i + 3] = 0;
