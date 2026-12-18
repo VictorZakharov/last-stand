@@ -42,8 +42,8 @@ interface KeyShot { at: number; from: Local; to: Local; look: Local; lookTo?: Lo
 /** The fire shots use [across, out from wall, height]. The last two shots
  * return to the line between Hollis and the hero for the handoff. */
 export const SHOTS: readonly KeyShot[] = [
-  { at: 0, from: [-0.36, 2.95, 1.36], to: [-0.57, 2.73, 1.49], look: [-0.98, 1.64, 1.18],
-    lookTo: [-0.87, 1.84, 1.44], fov: 32, what: 'Hollis draws a little iron key' },
+  { at: 0, from: [-0.36, 2.95, 1.60], to: [-0.57, 2.73, 1.65], look: [-0.98, 1.64, 1.27],
+    lookTo: [-0.87, 1.84, 1.42], fov: 35, what: 'Hollis draws a little iron key' },
   { at: 1.75, from: [-0.31, 2.76, 1.64], to: [-0.16, 2.64, 1.68], look: [-0.87, 1.54, 1.53],
     fov: 29, what: 'Hollis catches the hero looking at the wrong key' },
   { at: 5.5, from: [0.69, 3.34, 1.42], to: [0.61, 3.19, 1.41], look: [-0.37, 0.86, 0.99],
@@ -100,7 +100,7 @@ export const keySceneShot = (): number | null => playing?.cam.showing ?? null;
 /** Only the opening shot is through the hero's eyes, whatever view they play in. */
 export function poseKeyReach(): void {
   const t = keySceneAt();
-  if (playing?.shot === 0 && t !== null && t >= 0.8) reachForKey(t);
+  if (playing?.shot === 0 && t !== null) reachForKey(t);
 }
 
 const _wrist = new Vec3(), _knuckles = new Vec3(), _joint = new Vec3(), _face = new Vec3(), _fingers = new Vec3();

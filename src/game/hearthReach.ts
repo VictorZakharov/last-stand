@@ -11,6 +11,9 @@ const eye = new Vec3(), scale = new Vec3(), frame = new Mat4(), offset = new Mat
 const wrist = new Vec3(), pole = new Vec3(), x = new Vec3(), y = new Vec3(), z = new Vec3(), hand = new Quat();
 
 export function reachForKey(t: number): void {
+  // Start below the frame. The fingers rise into view on “Here you are.”
+  const start = 0.18;
+  if (t < start) return;
   const cam = G.camera, { root, joints, hands } = G.player.model;
   if (!joints || !hands || !root.parent) return;
   // Put the neck under this shot's travelling eye without moving the player or
@@ -24,12 +27,14 @@ export function reachForKey(t: number): void {
     .premultiply(offset.copy(root.parent.matrixWorld).invert());
   frame.decompose(root.position, root.quaternion, scale);
   root.updateMatrixWorld(true);
+  const pinch = smooth(clamp((t - 1.19) / 0.58, 0, 1));
   for (const left of [false, true]) {
     const side = left ? -1 : 1;
-    const reach = smooth(clamp((t - (left ? 0.94 : 0.8)) / 0.82, 0, 1));
-    const pinch = smooth(clamp((t - 1.46) / 0.35, 0, 1));
-    wrist.set(side * (0.24 - reach * (left ? 0.095 : 0.129)),
-      -0.38 + reach * (left ? 0.29 : 0.355), -0.25 - reach * (left ? 0.22 : 0.29)).applyMatrix4(cam.matrixWorld);
+    const reach = smooth(clamp((t - start - (left ? 0.16 : 0)) / 1.17, 0, 1));
+    // Slow the wrists as the hands converge, leaving the teeth visible until the cut.
+    wrist.set(side * (0.24 - reach * (left ? 0.084 : 0.093) - 0.017 * pinch),
+      -0.38 + reach * (left ? 0.275 : 0.313) + 0.018 * pinch,
+      -0.25 - reach * (left ? 0.2 : 0.26) - 0.03 * pinch).applyMatrix4(cam.matrixWorld);
     pole.set(side * 0.55, -1, 0.2).transformDirection(cam.matrixWorld);
     // Hand -Y points down the fingers, -Z out of the palm.
     y.set(side * (left ? 0.5 : 0.35), left ? -0.22 : -0.42, 1).transformDirection(cam.matrixWorld);
