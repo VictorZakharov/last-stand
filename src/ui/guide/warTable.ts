@@ -1,7 +1,7 @@
 // The guide's tip on the war table (#995, #981): its timed trials (data/trials.ts), its challenges (data/challenges.ts) and its custom battles
 // (data/warTable.ts its steps), ui/warTable.ts its card. Read into the guide's tips (ui/guide/tips.ts) after the duels'.
 import { WAR_TABLE } from '../../data/warTable';
-import { TRIAL } from '../../data/trials';
+import { TRIAL, WAVE_CHANGES } from '../../data/trials';
 import { CHALLENGES, CHALLENGE_IDS } from '../../data/challenges';
 import { CHALLENGE_REWARD } from '../../data/quests/challenges';
 import { num, para, points } from './parts';
@@ -23,6 +23,7 @@ export const WAR_TABLE_TIP: Tip = {
       '<b>Challenges</b>: open the left badge and choose a rule to enable <b>Begin the Challenge</b>. Each rule makes the Gauntlet harder and has its own board of fastest clears.',
       '<b>Custom Battle</b>: practice any wave against foes you choose. No clock and no records.',
     ])
+    + para(`<b>Wave changes</b> apply to Survival, Gauntlet and Challenges only. ${WAVE_CHANGES.join(' ')} Enemy Health stays the same unless a challenge changes it. Regular runs and Custom Battle keep their usual pace.`)
     + points('The challenges', CHALLENGE_IDS.map((id) => `<b>${CHALLENGES[id].name}</b>: ${CHALLENGES[id].how[0]}`))
     + para(`After your first challenge win, follow the markers to <b class="gold">Brother Hollis</b> in the library to receive ${CHALLENGE_REWARD.rewardNamed}. It grants ${CHALLENGE_REWARD.rewardShort}. Each of the ${CHALLENGE_IDS.length} challenges lights one stone, whichever hero or battleground you choose. Wins before collection count too. Repeating a challenge only improves its record.`)
     + para(`Survival, the Gauntlet and every challenge keep each battleground's top ${TRIAL.kept} times, with who fought beside you. Raise fallen partners during a fight or finish the wave to bring them back. If the whole party falls, the run ends. Playing solo, you can try again or return to the table. In a shared run, the host chooses for everyone.`)

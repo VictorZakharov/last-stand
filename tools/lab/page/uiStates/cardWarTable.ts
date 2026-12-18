@@ -159,6 +159,16 @@ const STATE: Steps = {
     document.querySelector<HTMLButtonElement>('.war-mode[data-m="gauntlet"]')!.click();
     await lab.step(3);
     await checkBoardHover('Gauntlet', true);
+    await lab.tap(centre('#war-changes'));
+    await lab.step(3);
+    const changes = document.getElementById('war-lines')!.textContent ?? '';
+    if (!['3.5s', '20%', '50%', '25s'].every(value => changes.includes(value))) {
+      found.problems.push('Wave changes did not show the timed rules on tap');
+    }
+    await mouseBack(lab);
+    await lab.click(centre('#war-rules-title button'));
+    await lab.step(3);
+    if (document.getElementById('war-lines')!.textContent === changes) found.problems.push('Rules did not return');
     pin('war-feature');
     await lab.step(3);
     if (begin.disabled) found.problems.push('Empty challenge blocked Gauntlet');

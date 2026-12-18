@@ -23,13 +23,26 @@ export interface TrialDef {
   begin: string;
 }
 
+/** Only timed War Table runs use this pace. Challenges are Gauntlets with an extra rule. */
+export const TRIAL = {
+  wave: { groupInterval: 3.5, foes: 0.8, damage: 1.2, champions: 1.5 },
+  survival: { every: 25 }, gauntlet: { waves: 10 }, between: 2, kept: 5,
+} as const;
+
+const change = (factor: number) => Math.round(Math.abs(factor - 1) * 100) + '%';
+export const WAVE_CHANGES = [
+  `Groups arrive every ${TRIAL.wave.groupInterval}s with about ${change(TRIAL.wave.foes)} fewer foes per wave.`,
+  `Foes hit ${change(TRIAL.wave.damage)} harder. Champion chance rises by ${change(TRIAL.wave.champions)}.`,
+  `Survival levels up every ${TRIAL.survival.every}s.`,
+] as const;
+
 export const TRIALS: Record<TrialId, TrialDef> = {
   survival: {
     name: 'Survival',
     line: 'Hold out as long as you can',
     board: 'Longest stands',
     how: [
-      'Foes never stop coming, and grow stronger every 40 seconds.',
+      `Foes never stop coming and grow stronger every ${TRIAL.survival.every} seconds.`,
       'No bosses, no rests between waves.',
       'A fallen partner can be raised. When nobody stands, the clock stops.',
     ],
@@ -47,9 +60,6 @@ export const TRIALS: Record<TrialId, TrialDef> = {
     begin: 'Begin the Gauntlet',
   },
 };
-
-/** How the modes run: survival's level climbs every `every` s; the gauntlet's waves, and the rest before each next. */
-export const TRIAL = { survival: { every: 40 }, gauntlet: { waves: 10 }, between: 2, kept: 5 } as const;
 
 /** A time on a mode's board: how long (s), when it was set (ms since the epoch), who fought beside him (their names),
  *  the wave or level reached and the foes slain. */

@@ -5,6 +5,9 @@ import { G } from '../../../src/state';
 import { readTrainingOpts } from '../../../src/types';
 import { CHALLENGE_IDS, type ChallengeId } from '../../../src/data/challenges';
 import { TRIAL } from '../../../src/data/trials';
+import { ENEMIES } from '../../../src/data/enemies';
+import { WAVES } from '../../../src/data/waves';
+import { usualKnobs } from '../../../src/data/warTable';
 import { faceCamera } from '../../../src/core/renderer';
 import { mistCentre, mistReach, mistWisps } from '../../../src/core/mist';
 import { SIGHT } from '../../../src/core/sight';
@@ -68,9 +71,39 @@ export async function filmInvisibleThreat(lab: Lab): Promise<Report> {
   return { text, problems, moments };
 }
 
+// Exercise the actual wave builder, timer and enemy constructor on both sides of the table.
+function checkPace(lab: Lab, check: (ok: boolean, problem: string) => void, timed: boolean): void {
+  const run = G.run!;
+  const mode = run.topts.challenge ?? run.topts.trial ?? (run.training ? 'custom' : 'portal');
+  run.timer = 0;
+  updateRun(0);
+  const units = run.queue.flat();
+  const spent = units.reduce((total, unit) => total + ENEMIES[unit.type].cost, 0);
+  const largest = Math.max(...units.map(unit => ENEMIES[unit.type].cost));
+  const budget = WAVES.budget(1) * (timed ? 0.8 : 1);
+  check(spent >= budget && spent < budget + largest, mode + ' used the wrong wave budget');
+  updateRun(0);
+  check(run.nextGroupT === (timed ? 3.5 : WAVES.groupInterval), mode + ' used the wrong group interval');
+  const foe = lab.spawnFoe('husk', new Vec3(2, 0, 3));
+  check(foe.damage === foe.def.damage * (timed ? 1.2 : 1), mode + ' used the wrong damage');
+  check(foe.maxLife === foe.def.life, mode + ' changed base health');
+  if (mode === 'survival') {
+    run.clock = 24.9;
+    updateRun(0.05);
+    check(run.wave === 1, 'Survival advanced early');
+    updateRun(0.1);
+    check(run.wave === 2, 'Survival did not advance at 25 seconds');
+  }
+}
+
 /** Check the rules on live foes and the reward on the lab's own save slot. */
 export async function checkWarTable(lab: Lab, check: (ok: boolean, problem: string) => void, moments: Pictured[]): Promise<void> {
   hideSummary();
+  for (const options of [{ trial: 'survival' }, { trial: 'gauntlet' }, { trial: 'gauntlet', challenge: 'sight' },
+    { knobs: usualKnobs() }]) {
+    startRun(1, true, null, false, readTrainingOpts(options));
+    checkPace(lab, check, !options.knobs);
+  }
   begin('armoured');
   const foe = lab.spawnFoe('husk', new Vec3(2, 0, 3), { wave: 50 });
   check(foe.takeDamage(100) === 40 && foe.takeDamage(400) === 320, 'armour lost its cap or flat block');
@@ -225,6 +258,7 @@ export async function checkWarTable(lab: Lab, check: (ok: boolean, problem: stri
   check(challengeEnergyBonus() === 0.1 && !challengeRewardReady(), 'full charge lost on reload');
   startRun(1, false, null, false, timed.topts);
   check(!G.run!.topts.trial, 'a portal carried over table rules');
+  checkPace(lab, check, false);
   check(Math.abs(lab.player.stats.maxEnergy - base * 1.1) < 1e-6, 'full charge missing on the next run');
   abandonRun();
 }

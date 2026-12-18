@@ -9,7 +9,7 @@ import { partyScale } from '../data/balance';
 import { chooseWarTable, setWarChallenge, setWarKnobs, setWarMode, warChallenge, warKnobs, warMode, type WarMode } from '../game/warTable';
 import { CHALLENGES, CHALLENGE_IDS, type ChallengeId } from '../data/challenges';
 import { boardOf } from '../game/trials';
-import { TRIAL, TRIALS, recordClock, type BoardId, type TrialId } from '../data/trials';
+import { TRIAL, TRIALS, WAVE_CHANGES, recordClock, type BoardId, type TrialId } from '../data/trials';
 import { villageUse } from '../game/villageUses';
 import { isGuest, isHost } from '../net/role';
 import { sfx } from '../core/audio';
@@ -61,6 +61,13 @@ const boardShown = (mode: Exclude<WarMode, 'custom'>, c: ChallengeId | null): Bo
 function wire(): void {
   $('#war-laurels').innerHTML = LAURELS;
   bindBadges();
+  $('#war-rules-title').querySelectorAll('button').forEach(button => {
+    button.onclick = () => {
+      sfx.click();
+      showChanges(button.id === 'war-changes');
+      renderWarTable();
+    };
+  });
   for (const [id, art] of Object.entries(RULE_ICONS)) {
     const label = $('#' + id).previousElementSibling!;
     const icon = document.createElement('span');
@@ -87,6 +94,7 @@ function wire(): void {
       if (m === warMode()) return;
       sfx.click();
       resetBadges();
+      showChanges(false);
       setWarMode(m);
       lobbyChoiceChanged();
     };
@@ -236,14 +244,19 @@ function drawModes(mode: WarMode): void {
   });
 }
 
+function showChanges(on: boolean): void {
+  $('#war-rules-title').querySelectorAll('button').forEach(button => {
+    button.setAttribute('aria-pressed', String(on === (button.id === 'war-changes')));
+  });
+}
+
 /** A timed mode's side: how it goes, a line each (a challenge's own first, then the gauntlet's), and the save slot's
  *  best times on the battleground (a challenge's on its own board). */
 function drawTrial(mode: Exclude<WarMode, 'custom'>, held: ChallengeId | null, biome: BiomeId): void {
   const trial: TrialId = mode === 'challenge' ? 'gauntlet' : mode;
   const def = TRIALS[trial], board = boardShown(mode, held);
   // Keep the changing modifier in the illustrated panel. The rules below it stay in place.
-  const how = def.how;
-  say($('#war-rules-title'), `${def.name} rules`);
+  const how = $('#war-changes').getAttribute('aria-pressed') === 'true' ? WAVE_CHANGES : def.how;
   say($('#wf-rule'), mode === 'challenge' && held ? CHALLENGES[held].how.join(' ')
     : mode === 'challenge' && isGuest() ? 'Choose a challenge to play solo and stay in the party.' : '');
   if (!board) return;
@@ -389,6 +402,7 @@ let wired = false;
 /** The card shown for the war table (ui/villageCard.ts): its controls wired the first time, its rows drawn afresh. */
 export function showWarTable(): void {
   if (!wired) { wired = true; wire(); }
+  showChanges(false);
   resetBadges();
   rosterFor = null;
   renderWarTable();

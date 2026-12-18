@@ -316,15 +316,17 @@ function rememberReached(): void {
 /** The players still in the run (standing or downed). */
 const inRun = (): Player[] => G.players.filter((p) => p.inRun);
 
+const groupInterval = (): number => trialOf() ? TRIAL.wave.groupInterval : WAVES.groupInterval;
+
 /** The wave's foes but its boss (`bossOf`), in groups: a custom battle's (the war table's, game/warTable.ts) of the
  *  kinds it chose, more or fewer of them in more or fewer groups, champions more or less often. */
 function buildWave(w: number): SpawnUnit[][] {
   const r = G.run!;
-  const custom = customTerms();
+  const custom = customTerms(), terms = trialOf() ? TRIAL.wave : custom;
   const pool = custom ? customPool(G.arena.biome, w, custom.kinds) : BIOMES[G.arena.biome].pool(w);
   // a party meets more foes (and more life on each: `spawnGroup`)
-  let budget = WAVES.budget(w) * partyScale(r.party).foes * (custom?.foes ?? 1);
-  const heroChance = Math.min(custom ? WAR_TABLE.championsMost : 1, WAVES.heroChance(w) * (custom?.champions ?? 1));
+  let budget = WAVES.budget(w) * partyScale(r.party).foes * (terms?.foes ?? 1);
+  const heroChance = Math.min(custom ? WAR_TABLE.championsMost : 1, WAVES.heroChance(w) * (terms?.champions ?? 1));
   const units: SpawnUnit[] = [];
   if (isBossWave(w) && custom?.boss !== false && trialOf() !== 'survival') budget *= 0.55;
   while (budget > 0) {
@@ -514,7 +516,7 @@ export function updateRun(dt: number): void {
     r.nextGroupT -= dt;
     if (r.queue.length && (r.nextGroupT <= 0 || alive === 0) && alive < WAVES.maxAlive(r.wave, partyScale(r.party).alive)) {
       spawnGroup(r.queue.shift()!);
-      r.nextGroupT = WAVES.groupInterval;
+      r.nextGroupT = groupInterval();
     }
     // the boss once the wave's first group has come, at its time (`bossAt`), or at once when the rest of the wave has
     // all come and none of it stands
@@ -966,10 +968,10 @@ export function takeOverWave(toCome: number, bossToCome: boolean): void {
   }
   r.queue = groups;
   r.packs = G.arena.portals.map(() => 0);
-  r.nextGroupT = WAVES.groupInterval;
+  r.nextGroupT = groupInterval();
   // (the boss as soon as the wave's foes on their way would meet the party, as it comes after a first group)
   r.dealt = Math.max(r.dealt, 1);
-  r.bossT = WAVES.groupInterval;
+  r.bossT = r.nextGroupT;
 }
 
 /** Co-op guest: the host says the local player is out (bled out, or the party fell). */
