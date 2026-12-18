@@ -3,6 +3,7 @@
 // surface by its own place as it's lit (Bulwark's gpu/sight.rs), where the game's own pass reads the scene's depth
 // back: no pass of its own, and what's blended is fogged by where it is, not by what's behind it.
 import type { DataTexture } from './api/index.ts';
+import { mistView } from '../core/mist';
 import { SIGHT, seenWithin } from '../core/sight';
 import type { Core } from './core';
 import { TUNE } from './globals';
@@ -20,9 +21,9 @@ export class SightFog {
 
   /** The frame's sight told; with `few`, a level's, the rays are read three times a surface where nine. */
   tell(few: boolean): void {
-    // (its strength the game's on-share times `TUNE.sightFog`: the engine mixes the fog in by that share; under a
-    // challenge's Limited Vision, whole: at the village's share the crypt past him was only a little greyer)
-    const mix = seenWithin() !== null ? 1 : TUNE.sightFog;
+    // At eye level surfaces already fade into the air. A full-strength sight mask
+    // would paint a dark band across that fade at the six-metre contour.
+    const mix = seenWithin() !== null ? 1 - 0.9 * mistView.depth : TUNE.sightFog;
     const n = this.numbers, on = TUNE.sightFog > 0 ? SIGHT.uSightOn.value * mix : 0;
     const from = SIGHT.uSightFrom.value, door = SIGHT.uSightDoor.value;
     n[0] = from.x; n[1] = from.y; n[2] = on; n[3] = SIGHT.uSightShut.value;

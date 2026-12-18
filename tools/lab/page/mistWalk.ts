@@ -1,5 +1,5 @@
 // Limited Vision through a turn and a stop. Read the contour from the game's sight texture.
-import { Mesh, Vec3 } from './sceneApi.ts';
+import { Fog, Mesh, Vec3 } from './sceneApi.ts';
 import type { Lab, Report, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { readTrainingOpts } from '../../../src/types';
@@ -91,13 +91,19 @@ async function throughEyes(lab: Lab, film: boolean, canary: boolean): Promise<Re
   faceCamera(Math.PI);
   await lab.step(60);
   const fog = G.scene.getObjectByName('Limited Vision');
+  // The sky dome also has high vertices, but follows the lens instead of the ground.
   const slope = fog?.children.find(layer => layer.visible && layer instanceof Mesh
-    && layer.geometry.attributes.position.getY(0) > 1);
+    && layer.position.y < 1 && layer.geometry.attributes.position.getY(0) > 1);
   if (!fog?.visible || !(slope instanceof Mesh)) throw new Error('missing first-person fog');
   const positions = slope.geometry.attributes.position;
   const start = lab.player.pos.clone();
   const moments: Pictured[] = [];
   const problems: string[] = [];
+  const depth = G.scene.fog;
+  if (!(depth instanceof Fog)) throw new Error('missing scene fog');
+  const spread = canary ? 0.1 : depth.far - depth.near;
+  const gradual = depth.near <= 1.5 && spread >= 5 && depth.far <= 9;
+  if (gradual === canary) problems.push(canary ? 'missed an abrupt edge' : 'no gradual fade across the clearing');
   const height = positions.getY(0);
   let heave = 0;
   let moved = 0;
@@ -116,7 +122,8 @@ async function throughEyes(lab: Lab, film: boolean, canary: boolean): Promise<Re
   if (moved < 4) problems.push('hero never crossed the mist');
   if ((heave > 0.15) !== canary) problems.push(canary ? 'missed a rising bank' : 'fog rose like a wave');
   const text = `First person, moved ${moved.toFixed(2)} m, vertical fog travel ${heave.toFixed(2)} m`;
-  return { text, moments, problems };
+  const fade = `distance fog from ${depth.near.toFixed(2)} to ${depth.far.toFixed(2)} m`;
+  return { text: text + ', ' + fade, moments, problems };
 }
 
 /** Even rotated to its closest match, the opening should change shape as the hero crosses the room. */

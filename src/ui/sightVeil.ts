@@ -1,11 +1,11 @@
 // Limited Vision. The clearing moves through the mist. The clouds themselves move with the wind.
-import { Attribute, Mesh, Node, RepeatWrapping, UnlitMaterial } from '../engine/api/index.ts';
-import { plane } from '../engine/api/shapes/index.ts';
+import { Attribute, BackSide, Color, Fog, Mesh, Node, RepeatWrapping, UnlitMaterial } from '../engine/api/index.ts';
+import { plane, sphere } from '../engine/api/shapes/index.ts';
 import { latticeFbm, latticeNoise, smoothstep } from '../core/patterns';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
 import { onWholeView, wholeView } from '../core/wholeView';
 import { seenWithin } from '../core/sight';
-import { mistCentre, mistRim, mistWisps, WIND } from '../core/mist';
+import { mistCentre, mistRim, mistView, mistWisps, WIND } from '../core/mist';
 import { G } from '../state';
 import { outlineShooters } from './overlay/outline';
 
@@ -51,10 +51,54 @@ const upperSlope: Row[] = [
   [0.84, 0.68, 0.45, 0.65, 0.4], [0.58, 0, 0.4, 0.9, -1.3],
 ];
 
+// In close views every surface loses contrast with distance. Keep the arena's
+// own fog intact for a return to the village or an unobstructed photo.
+const depthFog = new Fog(0);
+const moonlight = new Color(0x36435a), daylight = new Color(0x869d94);
+let arenaFog: Fog | null = null;
+
+function placeDepthFog(radius: number | null): void {
+  if (radius === null && !arenaFog) return;
+  if (G.scene.fog === depthFog) G.scene.fog = arenaFog;
+  arenaFog = null;
+  mistView.depth = 0;
+  if (radius === null || !(G.scene.fog instanceof Fog)) return;
+  const eye = G.camera.position;
+  const depth = 1 - smoothstep(3.5, 11, eye.y);
+  if (!depth) return;
+  mistView.depth = depth;
+  arenaFog = G.scene.fog;
+  // Measure out from the hero as the shoulder camera backs away. Interpolate
+  // extinction (inverse range) so the fog eases away throughout the glide.
+  const behind = Math.hypot(eye.x - G.player.pos.x, eye.z - G.player.pos.z);
+  const near = 0.55 + behind;
+  const span = 1.16 * radius;
+  depthFog.near = near + (arenaFog.near - near) * (1 - depth);
+  depthFog.far = depthFog.near + 1 / (depth / span + (1 - depth) / (arenaFog.far - arenaFog.near));
+  depthFog.color.lerpColors(arenaFog.color, G.arena.biome === 'crypt' ? moonlight : daylight, depth);
+  G.scene.fog = depthFog;
+}
+
 function build() {
   const root = new Node(), map = mistMap();
   root.name = 'Limited Vision';
   G.scene.add(root);
+
+  // The arena sky draws beyond the reach of scene fog. Let its stars or sun
+  // bleed through overhead, but match the distant walls down at the horizon.
+  const dome = sphere(80, 32, 24);
+  const points = dome.attributes.position;
+  const tint = new Attribute(new Float32Array(points.count * 4), 4);
+  for (let i = 0; i < points.count; i++) {
+    const elevation = points.getY(i) / 80;
+    tint.setXYZW(i, 1, 1, 1, 0.96 - 0.75 * smoothstep(0.12, 0.86, elevation));
+  }
+  dome.setAttribute('color', tint);
+  const sky = new Mesh(dome, new UnlitMaterial({
+    side: BackSide, transparent: true, fog: false, depthWrite: false, vertexColors: true,
+  }));
+  sky.renderOrder = -20;
+  root.add(sky);
 
   // The flats and slopes share their wind, wake and world coordinates.
   function layer(rows: Row[], y: number, opacity: number, wind: 0 | 1, wake: number) {
@@ -114,10 +158,17 @@ function build() {
     // the glide and feather each horizontal layer as the lens passes through its height.
     const eye = G.camera.position.y;
     const side = 1 - smoothstep(3, 15, eye);
-    base(radius, smoothstep(0.48, 1.6, eye));
-    haze(radius, smoothstep(1.8, 5.8, eye));
-    bank(radius, side);
-    veil(radius, side);
+    // In the close view these surfaces add only a little moving texture. Opaque
+    // sheets slicing through pillars and foes made them pop out of the fog.
+    sky.visible = mistView.depth > 0;
+    sky.position.copy(G.camera.position);
+    sky.material.color.copy(depthFog.color);
+    sky.material.opacity = mistView.depth;
+    const texture = 1 - 0.76 * mistView.depth;
+    base(radius, smoothstep(0.48, 1.6, eye) * texture);
+    haze(radius, smoothstep(1.8, 5.8, eye) * texture);
+    bank(radius, side * texture);
+    veil(radius, side * texture);
   }
   return { root, place };
 }
@@ -128,6 +179,7 @@ const shooters: Node[] = [];
 /** Also called when photo mode takes or returns a frozen view. */
 export function placeMist(): void {
   const radius = seenWithin();
+  placeDepthFog(G.player && !wholeView() ? radius : null);
   if (radius === null || !G.player) {
     if (mist) mist.root.visible = false;
     if (shooters.length) {
