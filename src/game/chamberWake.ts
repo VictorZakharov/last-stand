@@ -250,6 +250,8 @@ function begin(saved: boolean): void {
   };
   waking.cam.begin();
   _tracked.copy(SHARD_MIDDLE);
+  // The room ticks after the camera and arms. Have the opening shot ready for their first frame.
+  stage(waking, shotAt(0, still), 0, 0);
   showUi(false);
   skipShown(true);
 }

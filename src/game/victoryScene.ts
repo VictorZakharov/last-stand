@@ -128,6 +128,8 @@ export function playVictory(finished: () => void): void {
   // (the way out reads Ascend from here: the trial is won)
   const out = HOUSE_OBJECTS.find((o) => o.id === 'trialsDeepOut');
   if (out) (out as { verb: string }).verb = 'Ascend';
+  // Stage the first shot on the same frame that moves the hero to the altar.
+  updateVictory(0);
 }
 
 /** The clock held at `t` (a harness). */

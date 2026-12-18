@@ -45,9 +45,12 @@ export default {
     + 'again) and the trial won (the scene follows the win with its captions, the Deep\'s way out reads Ascend, the way '
     + 'back follows, E held skips it); each pictured at its shots. `--canary` leaves cuts unmarked: both '
     + 'scenes\' cameras must be caught; no frame over 100 ms and no late pipeline in either (`--stall` puts one in: it must be seen); '
-    + '`--film` films each scene\'s highlight',
+    + '`--film` films each scene\'s highlight. `--eyes key|ruins|chamber|trial` checks the full hero from first '
+    + 'person and the return to gameplay (`--film` records the whole sequence, `--canary` puts the arms back)',
   help: 'the Hollis key scene and the Trial\'s victory scene',
   options: {
+    eyes: { kind: 'choice', choices: ['key', 'ruins', 'chamber', 'trial'], usage: 'key|ruins|chamber|trial',
+      help: 'start in first person and check the hero throughout the scene and back in play' },
     gift: { kind: 'switch', help: 'test high gear and the skill ceremony, or film the fall and ceremony with music using --film' },
     key: { kind: 'switch', help: 'check just the Sunken Key handoff and Hollis’s speech poses' },
     canary: { kind: 'switch', help: 'cuts left unmarked: both scenes\' cameras must be caught' },
@@ -56,6 +59,11 @@ export default {
     ...COMMON_OPTIONS,
   },
   async each(side, options) {
+    if (options.eyes) {
+      return side.picturedCommand('trialScenes', {
+        eyes: options.eyes, film: Boolean(options.film), canary: Boolean(options.canary), stall: false,
+      });
+    }
     if ((options.key || options.gift) && options.film) {
       const gift = Boolean(options.gift);
       const scene = await side.picturedCommand('trialScenes', { key: !gift, gift, film: true, canary: false, stall: false });
@@ -65,6 +73,7 @@ export default {
     return side.command('trialScenes', { gift: Boolean(options.gift), key: Boolean(options.key), canary: Boolean(options.canary), stall: Boolean(options.stall), film: Boolean(options.film) });
   },
   finish(results, options, session) {
+    if (options.eyes && options.film) return filmWritten(results, session.outFor('trialscenes'), 20);
     if ((options.key || options.gift) && options.film) return sceneMovie(results, session.outFor('trialscenes'), options.gift);
     if (options.film) return filmWritten(results, session.outFor('trialscenes'));
     return textWithMoments(results, session.outFor('trialscenes'), session.browser);
