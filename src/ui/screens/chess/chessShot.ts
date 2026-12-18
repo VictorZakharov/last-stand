@@ -132,14 +132,15 @@ export function chessShot(view: Exclude<ChessView, 'free'>, side: Colour | null,
 export function gestureShot(side: Colour | null, aspect: number, covered: Covered): Shot {
   const s = sideOf(side ?? 'w');
   const pos = boardWorld(), look = pos.clone();
-  pos.x += 0.16 * s.x + 0.84 * s.z;
-  pos.z += 0.16 * s.z - 0.84 * s.x;
-  pos.y += 0.72;
+  // Step back for a longer lens so the near hand and face keep their proportions.
+  pos.x += 0.16 * s.x + 1.44 * s.z;
+  pos.z += 0.16 * s.z - 1.44 * s.x;
+  pos.y += 0.82;
   look.x += s.x * 0.08;
   look.z += s.z * 0.08;
   look.y += 0.34;
   // Fit the two chairs horizontally and raised hands vertically in the uncovered viewport.
-  const half = Math.max(1.12 / (aspect * (1 - covered.side)), 0.7 / (1 - covered.foot));
+  const half = Math.max(1.04 / (aspect * (1 - covered.side)), 0.68 / (1 - covered.foot));
   return { pos, look, fov: 360 / Math.PI * Math.atan(half / pos.distanceTo(look)) };
 }
 
