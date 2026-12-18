@@ -90,7 +90,8 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   six stands is read too, frame by frame (`trialFogGlide.ts`); `--fog` runs the fog's checks alone. A
   spot's light is read round where it falls on screen only where nothing drawn hides it (`trialSightline.ts`):
   at the bend, coming down over his shoulder, the east wall's foot fell on the tunnel's rock by the lantern and read
-  the rock, 0.023 of white. The switches run only where they're judged: the fog's and the glow's canaries read the
+  the rock, 0.023 of white; a seen-through thing in front hides it too where it stands where he sees: down the
+  steps the waterfall's foot fell behind the Waking Stone's shaft of light, 0.022. The switches run only where they're judged: the fog's and the glow's canaries read the
   settled view alone, and ran past 15 minutes with them (2 now).
 - `trialGlow.ts`: `lab trialglow` reads what the chamber's seam and fall add to the frame from the rim (the frame drawn with them shown against hidden, each drawn twice as the engine shows `visible` a frame late, the eye's adaptation held): the pixels they change by 0.01 or more, their mean light added, the share blown and the brightest. Neither is blown even at its loudest (the grade compresses it), so the light added is what tells neon: each feature has a limit of its own (`FEATURES`), as the fall at its old brightness added less than the seam toned down.
 - `trialRocks.ts`: `lab trialrocks` reads every loose piece the islands lay (`ROCKS_LAID`, dev builds) against the floor as drawn, its own lookup of the island's and the flagstones' triangles (not the game's `floorUnder.ts`, which it checks): a piece's foot is its points within 5 cm of its lowest, in the air where over a quarter of them stand 4 cm or more over the floor, over the drop where over a quarter have no floor under them, sunk whole where its top stands under 4 cm over the floor under its middle. 2.8 s for both rooms.

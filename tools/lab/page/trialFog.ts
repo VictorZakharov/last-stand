@@ -54,7 +54,7 @@ function lightRound(lab: Lab, room: Room, x: number, z: number): number | null {
   const place = new Vec3(x, 0, z);
   const ndc = place.clone().project(G.camera);
   if (ndc.z > 1 || Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1) return null;
-  if (hiddenFromEye(room, place)) return null;
+  if (hiddenFromEye(room, place, (atX, atZ) => seenShareAt(atX, atZ) > UNSEEN_MOST)) return null;
   const { width, height } = canvasSize();
   const half = Math.max(1, Math.round(BOX * height));
   // (the canvas reads from its bottom row up)
