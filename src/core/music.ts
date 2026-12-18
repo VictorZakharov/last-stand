@@ -9,11 +9,14 @@ import { audioContext } from './audio';
 import { DOOR, TRACKS, type Fade, type TrackId } from '../data/music';
 import { Track, WholeTrack, type TrackShown } from './musicTrack';
 import { StreamedTrack, chunksOf } from './musicStream';
+import candlelitHomestead from '../audio/music/candlelit-homestead.mp3?url';
+import candlelitLibrary from '../audio/music/candlelit-library.mp3?url';
 import quietBeginnings from '../audio/music/quiet-beginnings.mp3?url';
 import shadowedDusk from '../audio/music/shadowed-dusk.mp3?url';
 import sunlitBattle from '../audio/music/sunlit-battle.mp3?url';
 import cryptMotif from '../audio/music/crypt-motif.mp3?url';
 import merchantsCozySatchel from '../audio/music/merchants-cozy-satchel.mp3?url';
+import theInnsBestDance from '../audio/music/the-inns-best-dance.mp3?url';
 import caveShaft from '../audio/music/cave-shaft-of-light.mp3?url';
 import caveSiege from '../audio/music/cave-iron-crown-siege.mp3?url';
 import ruinsAwakening from '../audio/music/ruins-awakening.mp3?url';
@@ -27,11 +30,14 @@ export { MUSIC_LEVEL } from './musicTrack';
 
 /** each track whole, for a browser that can't decode its chunks */
 export const WHOLE_TRACKS: Record<TrackId, string> = {
+  'candlelit-homestead': candlelitHomestead,
+  'candlelit-library': candlelitLibrary,
   'quiet-beginnings': quietBeginnings, 'shadowed-dusk': shadowedDusk, 'sunlit-battle': sunlitBattle,
   'gift-from-above': giftFromAbove,
   'crypt-motif': cryptMotif, 'cave-shaft-of-light': caveShaft, 'cave-iron-crown-siege': caveSiege,
   'ruins-awakening': ruinsAwakening, 'chamber-awakening': chamberAwakening, 'ruins-waiting': ruinsWaiting,
   'merchants-cozy-satchel': merchantsCozySatchel,
+  'the-inns-best-dance': theInnsBestDance,
 };
 const IDS = Object.keys(TRACKS) as TrackId[];
 
@@ -101,13 +107,14 @@ export function updateMusic(dt: number, wanted: MusicWanted): void {
   }
   const door = alone.size > 0;
   // Leave the outgoing music running until the other side of the door can actually play.
-  if (door && incoming && !incoming.decoded && !incoming.playing) return;
+  // A decode from an earlier visit can still finish while we wait. Release it if it's no longer wanted.
+  const waiting = door && incoming && !incoming.decoded && !incoming.playing;
   // (through a door the track wanted waits for every other to fall silent: a pause, never an overlap)
   const clear = !door || IDS.every((id) => id === wanted.track || (tracks.get(id)?.level ?? 0) === 0);
   for (const id of IDS) {
     const track = trackOf(id);
     const heard = !scoring && id === wanted.track && clear;
-    track.step(ctx, dt, heard, wanted.fade, door ? DOOR : undefined);
+    if (!waiting) track.step(ctx, dt, heard, wanted.fade, door ? DOOR : undefined);
     if (id !== wanted.track && !wanted.ready.includes(id)) track.release(ctx);
   }
 }

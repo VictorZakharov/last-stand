@@ -3,9 +3,10 @@
 // between its runs' waves, and one through each wave's fight.
 
 export type TrackId = 'quiet-beginnings' | 'shadowed-dusk' | 'sunlit-battle' | 'crypt-motif' | 'merchants-cozy-satchel'
+  | 'candlelit-homestead' | 'candlelit-library' | 'the-inns-best-dance'
   | 'cave-shaft-of-light' | 'cave-iron-crown-siege' | 'ruins-awakening' | 'chamber-awakening' | 'ruins-waiting' | 'gift-from-above';
 
-/** How the music changes at the door of a house with music of its own (`House.music`: Odo's Wares'): the track going
+/** How the music changes at the door of a house with music of its own (`House.music`): the track going
  *  out fades to silence first, and only then the other comes in, the two never heard at once (from the owner: "if
  *  both are playing at the same time (overlap), it doesn't sound good"). The village's is paused where it was, kept
  *  decoded inside, and comes back from that spot. */
@@ -27,6 +28,8 @@ export interface TrackDef {
 }
 
 export const TRACKS: Record<TrackId, TrackDef> = {
+  'candlelit-homestead': { loop: [2.579955, 176.532245], gain: 0.7 },
+  'candlelit-library': { loop: [3.179955, 174.758005], gain: 0.7 },
   // The flute comes forward over the plucked strings. Keep the shop about 3 dB under the village mix.
   'merchants-cozy-satchel': { loop: [4.301088, 172.300363], gain: 0.7 },
   // (one 70 s period of the piece, from its first beat to where its start comes back: it played it again)
@@ -35,6 +38,7 @@ export const TRACKS: Record<TrackId, TrackDef> = {
   'shadowed-dusk': { loop: [28.311882, 75.58771] },
   // (looped from 9.5 s back from where the music comes back to sound so, 67.9 s on; its ending cut)
   'sunlit-battle': { loop: [11.959229, 79.839864] },
+  'the-inns-best-dance': { loop: [3.218345, 166.530091], gain: 0.7 },
   // (nothing in it comes back: looped whole, from its last downbeat before its fade to its first)
   'crypt-motif': { loop: [2.711882, 106.693741] },
   // (The Shaft of Light: its harmony comes back 57.5 s on from 52 s; the piece's end cut)

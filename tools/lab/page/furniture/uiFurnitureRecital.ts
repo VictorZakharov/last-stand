@@ -131,7 +131,7 @@ interface Played {
 }
 
 /** He sits at the spinet by E: its prompt must show as he looks at the keys. */
-async function sitDown(lab: Lab): Promise<void> {
+export async function sitAtSpinet(lab: Lab): Promise<void> {
   const player = G.player;
   writeHome({
     war: { x: 3.3, z: 4.5, turn: 0 }, red: { x: 0, z: 0, turn: 0, stored: true }, spinet: { ...AT, turn: 0 },
@@ -214,7 +214,7 @@ export async function recital(lab: Lab, mode: RecitalMode): Promise<void> {
   player.sits = true;
   recitalClock.simulated = true;
   try {
-    await sitDown(lab);
+    await sitAtSpinet(lab);
     const root = furnitureNode('spinet');
     const { played, down, reach, seen, misses } = await play(lab, mode, root);
     if (!played || !down || reach < .105) {

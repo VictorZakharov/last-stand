@@ -53,6 +53,7 @@ const glassX = WAR_TABLE_AT.x + HOURGLASS.x, glassZ = WAR_TABLE_AT.z + HOURGLASS
 export const HOUSE: House = {
   // (the cottage nearest the notice board, beside the Thornwood's road: from play, its pick)
   id: 'records', cottage: 0, name: 'Homestead', roomName: 'Hall of Records', half: [4.6, 3.6], high: 3.3,
+  music: 'candlelit-homestead',
   // (what it keeps is kept: studded and locked)
   door: 'studded',
   objects: ([rx, rz]) => [

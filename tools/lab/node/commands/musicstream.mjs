@@ -16,9 +16,11 @@ export default {
       kind: 'list',
       usage: 'a,b',
       choices: [
+        'candlelit-homestead', 'candlelit-library',
         'cave-iron-crown-siege', 'cave-shaft-of-light', 'chamber-awakening', 'crypt-motif',
         'gift-from-above', 'merchants-cozy-satchel',
         'quiet-beginnings', 'ruins-awakening', 'ruins-waiting', 'shadowed-dusk', 'sunlit-battle',
+        'the-inns-best-dance',
       ],
       get default() { return this.choices.join(', '); },
       help: 'the tracks, in turn',
