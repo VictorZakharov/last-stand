@@ -269,8 +269,8 @@ let landed = 0;
 let pickingSide: View['turn'] | undefined;
 let dealtAt = -Infinity, orbit = false, yaw = 0, tilt = 0.78, distance = 2.7;
 export const looking = () => orbit;
-export const dealing = () => !still() && (performance.now() - dealtAt < 2360 ||
-  tapping >= 0 && performance.now() - began < TAP_MS);
+export const dealing = () => !still() && (G.time * 1000 - dealtAt < 2360 ||
+  tapping >= 0 && G.time * 1000 - began < TAP_MS);
 export type Perspective = 'board' | 'angle' | 'room';
 /** Keep the exact orbit for the return from a temporary Room preview. */
 let portrait = false;
@@ -327,7 +327,7 @@ export function showCards(v?: View): void {
   board.group.position.set(t.x, t.top + .019, t.z);
   if (!board.group.parent) room.add(board.group);
   const fresh = v.round !== current?.round;
-  began = performance.now();
+  began = G.time * 1000;
   if (!fresh && current && v.cards[v.last]?.shown && !current.cards[v.last].shown) pickingSide = current.turn;
   tapping = !still() && pickingSide ? v.last : -1;
   if (tapping >= 0 && current) {
@@ -375,7 +375,7 @@ export function focusTable(cut = false): void {
 
 export function animateCards(): void {
   if (!board || !current) return;
-  const now = performance.now();
+  const now = G.time * 1000;
   const t = Math.min(1, (now - began) / TAP_MS);
   const elapsed = now - dealtAt;
   const count = Math.min(SIDE ** 2, Math.floor((elapsed - 680) / 70) + 1);

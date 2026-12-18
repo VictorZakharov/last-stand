@@ -1,7 +1,7 @@
 // Shared by the hearth table and the Homestead's table.
 import { fillStools, selectWatch, tableSeat, watchRoom, watchTable } from '../../../world/wordwatchSeats';
 import { inOwnHouseRoom } from '../../../game/home';
-import { wasPressed } from '../../../core/input';
+import { input, wasPressed } from '../../../core/input';
 import { EMOTE } from '../../../data/emotes';
 import { emotePlaying, stopEmote } from '../../../game/emotes';
 import { handsFree, tableEmotes } from '../../tableEmotes';
@@ -322,6 +322,7 @@ function update(t: Table): void {
   }
   const clue = !!v && myTurn(v) && !v.clue;
   document.getElementById('wordwatch')!.classList.remove('typing');
+  toggle('pause', locked());
   toggle('word', clue);
   toggle('number', clue);
   toggle('hint', !clue);
@@ -458,8 +459,10 @@ function init(): void {
   el('number').onclick = () => { count = count % MAX_CLUE + 1; label('number', '× ' + count); };
   word().onkeydown = e => {
     if (e.key === 'Enter') { e.preventDefault(); submit(); }
-    if (e.key !== 'Escape') e.stopPropagation();
+    if (e.key === 'Escape' && !e.repeat && !e.isComposing) input.pressed.add('escape');
+    e.stopPropagation();
   };
+  el('pause').onclick = () => input.pressed.add('escape');
   el('leave').onclick = exitSeat;
   el('end').onclick = close;
   el('drinks').onclick = () => details('Drinks');
@@ -470,7 +473,7 @@ function init(): void {
 }
 
 villageUse('wordwatch', { use: open, shows: seated, leave: close });
-dialog({ open: seated, pauseOnEscape: () => !panel && !!shown.game && !shown.game.result,
+dialog({ open: seated, table: { id: 'wordwatch', playing: () => !panel && locked() },
   close: () => panel ? details('') : exitSeat() });
 screen({ init, frame() {
   if (!seated()) {

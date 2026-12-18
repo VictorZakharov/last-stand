@@ -4,6 +4,7 @@ import { goUse, villageObject } from '../../../../src/game/village';
 import { boxOf, middleOf, type Lab } from '../lab';
 import { caught, type Steps } from '../uiKit';
 import { G } from '../../../../src/state';
+import { pauseAtTable } from '../uiTablePause';
 
 export const cells = () => [...document.querySelectorAll<HTMLButtonElement>('#wordwatch .ww-card')];
 export const part = (id: string) => document.querySelector<HTMLElement>('#wordwatch .ww-' + id)!;
@@ -24,13 +25,16 @@ const STATE: Steps = {
     await lab.step(156);
   },
   async pictures(lab) {
+    const cards = cells().map(c => c.ariaLabel);
+    const paused = await pauseAtTable(lab, 'wordwatch', 'wordwatch-pause');
+    if (cells().some((c, i) => c.ariaLabel !== cards[i])) throw new Error('Deal changed while paused');
     await lab.click(middleOf(part('rules')));
     await lab.step(20);
     const rules = await lab.screen('wordwatch-rules');
     if (part('cover').classList.contains('hidden')) throw Error('Rules did not open');
     part('back').click();
     await lab.step(4);
-    return [rules];
+    return [paused!, rules];
   },
   async check(canary, lab) {
     const problems: string[] = [];

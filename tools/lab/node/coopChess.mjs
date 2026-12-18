@@ -147,10 +147,22 @@ async function playAt(pair, callPage, lines, canary, venue) {
   if (!seats.every(s => s.sat && s.partner && s.phase === 'playing') || seats[0].side === seats[1].side) {
     return ['Did not sit on opposite sides ' + JSON.stringify(seats)];
   }
+  const { pressTogether } = await import('./coopChoiceKit.mjs');
+  const black = seats[0].side === 'w' ? guest : host;
+  const escape = () => pressTogether(pair, callPage, [pair.pages.indexOf(black)], 'escape');
+  await escape();
+  await pair.run(6);
   await act(seats[0].side === 'w' ? host : guest, 'move');
   await pair.run(155);
   const moved = await both('read');
   if (!moved.every(s => s.moves === 1 && !s.moving)) return ['Unfinished e4 ' + JSON.stringify(moved)];
+  const behind = await act(black, 'read');
+  if (!behind.menu || !behind.covered || behind.paused || !behind.sat) return ['Network move interrupted Pause'];
+  await escape();
+  await pair.run(6);
+  const back = await act(black, 'read');
+  if (back.menu || back.covered || !back.sat || back.moves !== 1) return ['Resume lost the updated board'];
+  lines.push('Black received e4 behind Pause and resumed in the same seat.');
   await act(guest, 'resign');
   await pair.run(45);
   if (!(await both('read')).every(s => s.phase === 'over' && s.sat && s.open)) return ['Lost seat or result after resignation'];

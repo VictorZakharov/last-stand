@@ -67,6 +67,8 @@ Put collected furniture into storage before trading it. You can offer it alongsi
 ### Chess
 
 Knights face straight toward the opponent on all four boards, including the glass swans in the library.
+During chess or Wordwatch, press **Esc** or tap **Pause**. Solo play freezes. In a party, the game continues while the menu is open. Press **Esc** again or choose **Resume** to return to the same seat. Use **Leave** to exit.
+
 The shop, library and Homestead have upholstered chess chairs with inset trim.
 
 Sit at a chess table to open its menu. You stay seated when a round ends. Choose **Leave** on the results screen to pick another game or invite a friend. Closing Friends brings you back to chess in the same chair. Close the chess menu from the picker to stand up. When you challenge a villager, a notice stays up until he sits down. At Bertram’s tavern or a Homestead with room for four chairs, choose **Free-for-all** or **Teams of two**. Both sizes share engraved brass borders, with maple and walnut at Bertram’s and ivory and ebony at home. Move the set away from walls and furniture in Furnish to see the extra chairs. Invite party members in the same room. With one friend, two Wisps join you. With two friends, one Wisp joins. The host sets **Wisp difficulty** below the seats before pressing **Start**. Easy, Medium, Hard or Expert applies to every Wisp, including an ally. Wisps lift and place pieces by hand in both formats. Your camera stays where you set it during their turns.

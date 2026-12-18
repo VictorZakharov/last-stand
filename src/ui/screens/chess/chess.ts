@@ -327,7 +327,7 @@ function zoomSeat(dy: number): void {
 /** The seat's view turned by a right or middle button dragged over the room, and nearer or farther on the wheel; the
  *  left button still picks the pieces (./chessMarks.ts). Over the panel the wheel scrolls its lists as before. */
 function listenNudge(): void {
-  const onRoom = (e: MouseEvent): boolean => chessOpen() && view === 'seat' && e.target instanceof HTMLCanvasElement
+  const onRoom = (e: MouseEvent): boolean => !G.menuOpen && chessOpen() && view === 'seat' && e.target instanceof HTMLCanvasElement
     && !elementAt(e.clientX, e.clientY);
   addEventListener('pointerdown', (e) => {
     if ((e.button === 1 || e.button === 2) && onRoom(e)) {
@@ -773,11 +773,19 @@ function status(m: Match | null): string {
   return '';
 }
 
+function playingChess() {
+  const four = fourMatch();
+  return chessMatch()?.phase === 'playing' || (four?.phase === 'play' && !four.game.over);
+}
+
 /** The panel drawn as the game stands (`said`: what to say, else what the game says): before a game the list (who to
  *  play, the stakes), in one the sides' bars round the moves, the panel then a set height (`ch-game`). */
 function render(said?: string): void {
   if (!chessOpen()) return;
   const w = watchingNow();
+  const playing = playingChess();
+  $('#chess .ch-x').classList.toggle('hidden', playing);
+  $('#chess .ch-pause').classList.toggle('hidden', !playing);
   setupPage(!w && !fourMatch() && !chessMatch());
   if (w) { renderWatched(w, said); return; }
   const m = chessMatch();
@@ -1355,10 +1363,16 @@ onChessMatch(() => {
   render();
 });
 
-// During play Escape opens the pause menu. The panel's close button still handles resignation.
+// Escape pauses live games. Stop any pending drag before the next click belongs to Pause.
 dialog({
+  table: { id: 'chess', playing: playingChess, suspend() {
+    turning = null;
+    clearFour();
+    stepPress();
+    hideTooltip();
+    named = -1;
+  } },
   open: chessOpen,
-  pauseOnEscape: () => chessMatch()?.phase === 'playing',
   close: () => {
     if (fourMatch() && !$('#chess .ch-won').classList.contains('hidden')) hidePrize();
     else leave();
@@ -1385,6 +1399,7 @@ screen({
   init() {
     drawChess();
     takeKeyWhen(chessOpen);
+    $('#chess .ch-pause').onclick = () => input.pressed.add('escape');
     $('#chess .ch-x').onclick = () => $<HTMLButtonElement>('#chess .ch-close').click();
     $('#chess .ch-min').onclick = () => { sfx.click(); makeSmall(!panelSmall()); };
     $('#chess .ch-close').onclick = () => { sfx.click(); leave(); };
@@ -1408,7 +1423,7 @@ screen({
     }
     $('#chess .ch-won-ok').onclick = () => { sfx.click(); hidePrize(); };
     listenFour();
-    stepPress = pickSquares(() => chessOpen() && !G.menuOpen && !fourMatch(), pick, (sq) => standing(shownBoard())(sq), () => chosen, sq => {
+    stepPress = pickSquares(() => !G.menuOpen && chessOpen() && !fourMatch(), pick, (sq) => standing(shownBoard())(sq), () => chosen, sq => {
       const m = chessMatch();
       return !promoting && ours(m) && !!m.game.legal(sq).length;
     }, hold, drop);
@@ -1457,6 +1472,6 @@ screen({
     // (the camera on its way round the board, a step a frame)
     if (chessOpen() && cameraGliding(performance.now())) stageCamera(cameraNow(performance.now()));
     if (chessOpen()) { followNudge(Math.min(0.1, G.dt || 1 / 60)); showHero(); }
-    nameUnderPointer();
+    if (!G.menuOpen) nameUnderPointer();
   },
 });

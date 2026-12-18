@@ -72,6 +72,7 @@ export function coopChess(_lab: Lab, { action }: { action: Action }) {
     sat: G.player.sitting.sat && m?.me && G.player.sitting.seat === chessTable()?.seats[m.me],
     at: [G.player.pos.x, G.player.pos.z], walking: G.player.sitting.walking, guided: G.player.sitting.guided,
     picker: G.player.sitting.sat && !!document.querySelector('#chess:not(.hidden) .ch-list:not(.hidden) .ch-card'),
+    menu: G.menuOpen, paused: G.paused, covered: document.getElementById('chess')!.inert,
     partners: chessPartners().length,
     partner: chessPartners().some(p => p.id === m?.with && !p.player.away && p.player.obj.visible),
     open: !!document.querySelector('#chess:not(.hidden)'),

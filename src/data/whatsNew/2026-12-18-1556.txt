@@ -1,0 +1,1 @@
+Esc opens Pause during chess and Wordwatch. Press again to resume
