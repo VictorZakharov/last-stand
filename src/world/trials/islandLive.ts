@@ -48,6 +48,10 @@ const UNDER_ARCH = 0.3;
 /** the cavern's slices over the tunnel (`rock n`, its way round): left out while the eye is over the tunnel, the caps
  *  standing for their rock (shown, the tunnel was hidden inside them from over the chamber) */
 const OVER_TUNNEL: readonly string[] = ['rock 15', 'rock 0', 'rock 1'];
+/** The dark round the tunnel's canary (`lab trialtunnel --canary shroud`): `anyView` lets it fall over his
+ *  shoulder and through the eyes too, as it did, wherever the eye stood a moment outside the passage, and the
+ *  cavern's slices cut there from an eye in the passage. */
+export const TUNNEL_DARK = { anyView: false };
 
 /** The material named `name` drawn by a mesh under `group`. */
 function materialNamed<M>(group: Node, name: string): M {
@@ -162,8 +166,14 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
   const archFade = portal ? new Fading([portal.stones, portal.glyphs], portal.ghost) : null;
   const capsFade = tunnel ? fading(tunnel.caps) : null;
   const fades: { step(dt: number): void }[] = [...fadeOf.values(), ...ghostFades, ...(archFade ? [archFade] : [])];
+  // (over his shoulder and through the eyes, an eye in the tunnel's passage cuts no slice: the tunnel runs into the
+  // front's rock, and as he stepped in the rock round the mouth faded to its twin, "this place gets reshaded")
+  let closeView = false;
+  const keptWhole = (e: Vec3): boolean => closeView && !TUNNEL_DARK.anyView && !!tunnel && eyeInTunnel(e);
+  const sliceCut = (s: (typeof island.slices)[number]) => (e: Vec3): boolean =>
+    !keptWhole(e) && sliceOutside(s.cut, e, G.player?.pos);
   const sides = [
-    ...island.slices.map((s) => ({ group: s.group, name: s.name, outside: (e: Vec3) => sliceOutside(s.cut, e, G.player?.pos) })),
+    ...island.slices.map((s) => ({ group: s.group, name: s.name, outside: sliceCut(s) })),
     { group: island.ceiling, name: 'ceiling', outside: (e: Vec3) => e.y > ceilingEye },
     ...(tunnel ? [{ group: tunnel.roof, name: 'tunnel roof', outside: (e: Vec3) => e.y > tunnel.top }] : []),
   ].map((side) => ({ ...side, fade: fading(side.group) }));
@@ -219,8 +229,13 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       for (const fade of fades) fade.step(dt);
       for (const light of chamberLights) light.intensity *= seen;
     },
-    cutAway(eye) {
-      const dark = tunnelHeld && eyeOutside(eye);
+    cutAway(eye, close = false) {
+      // (from above alone: over his shoulder and through the eyes the camera wall keeps the eye in the passage, and
+      // where it stood a moment outside it, stepping in at the mouth, the chamber went black for a few frames and
+      // came back, its lights dimmed with it; from play: "drag shroud briefly covers some field of view, then
+      // disappears.... but in 3rd person it should not be active at all", "in 1st person less noticeable")
+      closeView = close;
+      const dark = tunnelHeld && eyeOutside(eye) && (!close || TUNNEL_DARK.anyView);
       const p = G.player?.pos;
       // (what the hero's place opens onto, wherever the eye over it stands)
       seenWanted = !dark ? 1 : p ? chamberSeenFrom(p.x, p.z) : 0;
