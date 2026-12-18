@@ -10,6 +10,7 @@ import { DOOR, TRACKS, type Fade, type TrackId } from '../data/music';
 import { Track, WholeTrack, type TrackShown } from './musicTrack';
 import { StreamedTrack, chunksOf } from './musicStream';
 import candlelitHomestead from '../audio/music/candlelit-homestead.mp3?url';
+import candlelitLibrary from '../audio/music/candlelit-library.mp3?url';
 import quietBeginnings from '../audio/music/quiet-beginnings.mp3?url';
 import shadowedDusk from '../audio/music/shadowed-dusk.mp3?url';
 import sunlitBattle from '../audio/music/sunlit-battle.mp3?url';
@@ -30,6 +31,7 @@ export { MUSIC_LEVEL } from './musicTrack';
 /** each track whole, for a browser that can't decode its chunks */
 export const WHOLE_TRACKS: Record<TrackId, string> = {
   'candlelit-homestead': candlelitHomestead,
+  'candlelit-library': candlelitLibrary,
   'quiet-beginnings': quietBeginnings, 'shadowed-dusk': shadowedDusk, 'sunlit-battle': sunlitBattle,
   'gift-from-above': giftFromAbove,
   'crypt-motif': cryptMotif, 'cave-shaft-of-light': caveShaft, 'cave-iron-crown-siege': caveSiege,

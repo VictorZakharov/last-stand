@@ -80,7 +80,8 @@ treble an MP3 that small loses: 1.84 MB for the four tracks, where the MP3s are 
 
 | Track | Piece | Plays | Made with | Loop in the track (s) |
 | --- | --- | --- | --- | --- |
-| `candlelit-homestead.mp3` | Candlelit Homestead | Homestead and Library | `--from 0 --to 175.6 --crossfade 1.9` | 2.579955 to 176.532245 |
+| `candlelit-homestead.mp3` | Candlelit Homestead | Homestead | `--from 0 --to 175.6 --crossfade 1.9` | 2.579955 to 176.532245 |
+| `candlelit-library.mp3` | Candlelit Library | Library | `--from 0 --to 172.7 --crossfade 2.5` | 3.179955 to 174.758005 |
 | `merchants-cozy-satchel.mp3` | Merchant's Cozy Satchel | inside Odo's Wares | `--from 0.801 --to 168.8004 --crossfade 3` | 4.301088 to 172.300363 |
 | `quiet-beginnings.mp3` | Quiet Beginnings | the forest's lobby and between waves | `--from 0 --to 70` | 3.315601 to 73.317959 |
 | `shadowed-dusk.mp3` | Shadowed Forest Dusk | the crypt's lobby and between waves | `--from 26 --to 73.27` | 28.311882 to 75.58771 |
@@ -96,6 +97,8 @@ treble an MP3 that small loses: 1.84 MB for the four tracks, where the MP3s are 
 
 - **Candlelit Homestead** uses the supplied MP3 decoded to 44.1 kHz stereo PCM16. The final plucked notes
   blend into the opening over 1.9 seconds, keeping the flute's last phrase and skipping the fade to silence.
+- **Candlelit Library** uses the supplied MP3 decoded to 44.1 kHz stereo PCM16. The closing arpeggio
+  blends into the opening notes over 2.5 seconds, just before the recording fades away.
 - **Merchant's Cozy Satchel** uses the supplied MP3 decoded to 44.1 kHz stereo PCM16. The opening strings
   come back 168 seconds later, after the flute returns. A three-second crossfade spans a bar there.
 - **Quiet Beginnings:** its harmony repeats every 70.000 s. The track is one period, from the first beat, and the

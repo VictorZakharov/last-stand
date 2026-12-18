@@ -44,8 +44,11 @@ const EXPECTED: Record<BiomeId, { lobby: TrackId; battle: TrackId }> = {
   crypt: { lobby: 'shadowed-dusk', battle: 'crypt-motif' },
 };
 const SHOP_TRACK: TrackId = 'merchants-cozy-satchel';
-const CANDLELIT: TrackId = 'candlelit-homestead';
-const TAVERN_TRACK: TrackId = 'the-inns-best-dance';
+const HOUSE_TRACKS = {
+  library: 'candlelit-library',
+  records: 'candlelit-homestead',
+  tavern: 'the-inns-best-dance',
+} satisfies Record<string, TrackId>;
 
 /** the hour the village is held at for each biome's round: its lobby's music is the hour's (`biomeOfHour` in
  *  data/village.ts, the Thornwood's by day and the crypt's at dusk and by night), and the lab's own hour left the forest's
@@ -77,14 +80,16 @@ const STEP_IN_SECONDS = 0.4;
 /** What the music must do now, by the game's state: the place's track, and those it keeps decoded. */
 function wantedNow(): Wanted {
   const music = EXPECTED[G.arena.biome];
-  if (G.mode === 'menu' && G.arena.room === 'merchant') return { track: SHOP_TRACK, ready: [music.lobby] };
-  const room = G.arena.room;
-  if (G.mode === 'menu' && room === 'tavern') return { track: TAVERN_TRACK, ready: [music.lobby] };
-  if (G.mode === 'menu' && (room === 'records' || room === 'home' || room === 'library')) {
-    if (G.player.sitting.performing || keyScenePlaying()) return { track: null, ready: [music.lobby, CANDLELIT] };
-    return { track: CANDLELIT, ready: [music.lobby] };
+  if (G.mode === 'menu') {
+    const room = G.arena.room === 'home' ? 'records' : G.arena.room;
+    if (room === 'merchant') return { track: SHOP_TRACK, ready: [music.lobby] };
+    if (room === 'records' || room === 'library' || room === 'tavern') {
+      const track = HOUSE_TRACKS[room];
+      if (G.player.sitting.performing || keyScenePlaying()) return { track: null, ready: [music.lobby, track] };
+      return { track, ready: [music.lobby] };
+    }
+    return { track: music.lobby, ready: [music.lobby] };
   }
-  if (G.mode === 'menu') return { track: music.lobby, ready: [music.lobby] };
   const fighting = G.run?.phase === 'fighting';
   return { track: fighting ? music.battle : music.lobby, ready: [music.lobby, music.battle] };
 }
@@ -292,7 +297,9 @@ async function spinet(listening: Listening, lab: Lab): Promise<void> {
   await listening.until(() => G.arena.room === 'home', 'the hero never reached the living room');
   await listening.frames(framesOf(SHOWN_SECONDS));
   await listening.listen();
-  if (listening.judge.startsOf(CANDLELIT).length) listening.judge.problem('music restarted in the living room');
+  if (listening.judge.startsOf(HOUSE_TRACKS.records).length) {
+    listening.judge.problem('music restarted in the living room');
+  }
   listening.end(true);
 
   listening.begin('playing the spinet');
@@ -306,7 +313,7 @@ async function spinet(listening: Listening, lab: Lab): Promise<void> {
     listening.end(true);
 
     lab.player.sitting.finishPiece();
-    await resumed(listening, 'Homestead');
+    await resumed(listening, 'Homestead', HOUSE_TRACKS.records);
   } finally {
     lab.player.sits = sits;
     writeHome();
@@ -314,19 +321,19 @@ async function spinet(listening: Listening, lab: Lab): Promise<void> {
 }
 
 /** The house track comes back from the pause, without restarting the intro. */
-async function resumed(listening: Listening, name: string): Promise<void> {
+async function resumed(listening: Listening, name: string, track: TrackId): Promise<void> {
   listening.begin(`${name} after the performance`);
-  listening.expect(CANDLELIT, 'left');
+  listening.expect(track, 'left');
   await listening.frames(framesOf(LOBBY_SECONDS));
   await listening.listen();
   listening.end(true);
 }
 
 /** Each house starts its own loop. The village track waits at the door. */
-async function visit(listening: Listening, lab: Lab, biome: BiomeId, room: 'library' | 'records' | 'tavern') {
+async function visit(listening: Listening, lab: Lab, biome: BiomeId, room: keyof typeof HOUSE_TRACKS): Promise<void> {
   const village = EXPECTED[biome].lobby;
   const name = { library: 'Library', records: 'Homestead', tavern: 'Ember & Oak' }[room];
-  const track = room === 'tavern' ? TAVERN_TRACK : CANDLELIT;
+  const track = HOUSE_TRACKS[room];
   listening.watchDoor();
   listening.begin(`inside the ${name}`);
   listening.expect(track, 'top');
@@ -346,7 +353,7 @@ async function visit(listening: Listening, lab: Lab, biome: BiomeId, room: 'libr
     await listening.listen(true);
     listening.end(true);
     endKeyScene();
-    await resumed(listening, name);
+    await resumed(listening, name, track);
   }
 
   listening.begin(`outside the ${name}`);
