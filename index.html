@@ -43,13 +43,13 @@
        moves animates transform/opacity only: those keep running on the compositor while a
        loading step blocks the main thread. -->
   <style>html,body{background:#050303}:root{--cursor-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fff0c4'/%3E%3Cstop offset='.5' stop-color='%23d4a65c'/%3E%3Cstop offset='1' stop-color='%236e4519'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M4.7 6v14.2M5 5.8l9.5 8.7' stroke='%23fff7de' stroke-opacity='.5' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");--cursor-hand-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fffaec'/%3E%3Cstop offset='.5' stop-color='%23f2c464'/%3E%3Cstop offset='1' stop-color='%23935a1c'/%3E%3C/linearGradient%3E%3Cfilter id='f' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeGaussianBlur stdDeviation='1.3'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='%23ff7a20' stroke='%23ff7a20' stroke-width='2' stroke-linejoin='round' filter='url(%23f)'/%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M4.7 6v14.2M5 5.8l9.5 8.7' stroke='%23fffbea' stroke-opacity='.7' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");--cursor-resize-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fff0c4'/%3E%3Cstop offset='.5' stop-color='%23d4a65c'/%3E%3Cstop offset='1' stop-color='%236e4519'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M16 2l7 8h-4.5v3.5H26v5h-7.5V22H23l-7 8-7-8h4.5v-3.5H6v-5h7.5V10H9z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M16 4.6v7.4M8 15.2h7' stroke='%23fff7de' stroke-opacity='.5' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");--cursor:var(--cursor-art) 3 2, default;--cursor-hand:var(--cursor-hand-art) 3 2, pointer;--cursor-resize:var(--cursor-resize-art) 16 16, row-resize}html{cursor:var(--cursor)}#loading{--u:max(.6px, min(100vw / 1500, 100vh / 780))}@media (orientation:portrait) and (width<=1000px){#loading{--u:max(.6px, min(1.25px, 100vw / 720))}}@media (height<=520px){#loading{--u:max(.6px, min(1px, 100vh / 520, 100vw / 1150))}}#loading{z-index:100;justify-content:center;align-items:center;gap:calc(14 * var(--u));padding:calc(16 * var(--u));color:#a8988a;flex-direction:column;font-family:Alegreya Sans,system-ui,sans-serif;display:flex;position:fixed;inset:0;overflow:hidden}#loading .ld-back{pointer-events:none;background:radial-gradient(80% 60% at 50% 46%,#2a0a06 0%,#120504 45%,#050303 100%);position:absolute;inset:0;overflow:hidden}#loading.blowing>:is(.ld-powered,.ld-rule,.ld-bar,.ld-sub,.ld-tip,.ld-gh){opacity:0;transition:opacity .4s}#loading.done{pointer-events:none}#loading.done>.ld-back,#loading.done.plain{opacity:0;transition:opacity .9s}#loading .ld-smoke{object-fit:cover;opacity:0;will-change:transform;pointer-events:none;width:150%;height:150%;transition:opacity .6s;animation:38s ease-in-out infinite alternate ld-drift;position:absolute;top:-25%;left:-25%}#loading .ld-smoke.on{opacity:.55}#loading .ld-smoke.b{animation-duration:55s;animation-direction:alternate-reverse;scale:-1.3 1.3}#loading .ld-smoke.b.on{opacity:.35}#loading .ld-glow{pointer-events:none;background:radial-gradient(#c8280e57,#7810061f 45%,#0000 70%);border-radius:50%;width:90vmin;height:55vmin;animation:3.4s ease-in-out infinite alternate ld-breathe;position:absolute;top:44%;left:50%;translate:-50% -50%}.logo-art{aspect-ratio:700/330;position:relative}.logo-art svg{width:100%;height:100%;position:absolute;inset:0;overflow:visible}#loading .ld-logo{width:min(calc(620 * var(--u)), 88vw);opacity:0;transition:opacity .6s}.fonts-ready #loading .ld-logo{opacity:1}#loading .logo-glow{animation:2.6s ease-in-out infinite alternate ld-flicker}#loading .ld-rule{align-items:center;gap:calc(10 * var(--u));width:min(calc(380 * var(--u)), 72vw);display:flex;position:relative}#loading .ld-rule:before,#loading .ld-rule:after{content:"";height:calc(1 * var(--u));background:linear-gradient(90deg,#0000,#7a2a1a);flex:1}#loading .ld-rule:after{background:linear-gradient(90deg,#7a2a1a,#0000)}#loading .ld-rule i{width:calc(7 * var(--u));height:calc(7 * var(--u));border:calc(1 * var(--u)) solid #b0473a;box-shadow:0 0 calc(8 * var(--u)) #e64628b3;background:#3a0c08;rotate:45deg}#loading .ld-bar{width:min(calc(380 * var(--u)), 72vw);height:calc(6 * var(--u));border-radius:calc(3 * var(--u));box-shadow:inset 0 calc(1 * var(--u)) calc(2 * var(--u)) #000, 0 0 0 calc(1 * var(--u)) #3a1a14, 0 0 0 calc(2 * var(--u)) #0a0303, 0 calc(1 * var(--u)) 0 calc(2 * var(--u)) #c896821f;background:#140606;position:relative;overflow:hidden}#loading .ld-fill{transform-origin:0;transform:scaleX(var(--p,.04));box-shadow:0 0 calc(12 * var(--u)) #ff5a1ecc;background:linear-gradient(90deg,#5a0e06,#c2300e 55%,#ff8a3a 92%,#ffe0a0);transition:transform .35s ease-out;position:absolute;inset:0}#loading .ld-bar:after{content:"";background:linear-gradient(90deg,#0000,#ffdcb459,#0000);width:30%;animation:1.6s linear infinite ld-sweep;position:absolute;top:0;bottom:0;left:0}#loading .ld-powered{margin-top:calc(-6 * var(--u));font-family:Cinzel,Georgia,serif;font-size:calc(11 * var(--u));letter-spacing:.32em;text-transform:uppercase;color:#8f7f70;font-weight:700;position:relative}#loading .ld-gh{left:50%;bottom:max(calc(10 * var(--u)), 1.4vh);align-items:center;gap:calc(6 * var(--u));min-height:28px;padding:0 calc(6 * var(--u));font-family:Cinzel,Georgia,serif;font-size:calc(11 * var(--u));letter-spacing:.2em;text-transform:uppercase;color:#8f7f70;opacity:.7;font-weight:700;text-decoration:none;transition:opacity .2s,color .2s;display:flex;position:absolute;translate:-50%}#loading .ld-gh svg{width:max(14px, calc(15 * var(--u)));height:max(14px, calc(15 * var(--u)));fill:currentColor}#loading .ld-gh:hover,#loading .ld-gh:focus-visible{opacity:1;color:#c9b8a6}#loading.done .ld-gh{opacity:0}#loading .ld-sub{min-height:1.4em;font-family:Cinzel,Georgia,serif;font-size:calc(14 * var(--u));letter-spacing:.24em;text-transform:uppercase;text-align:center;color:#c9b8a6;text-shadow:0 0 calc(10 * var(--u)) #dc3c1e73;font-weight:700;position:relative}#loading .ld-tip{left:50%;bottom:max(calc(24 * var(--u)), 6vh);width:min(calc(560 * var(--u)), calc(100vw - calc(32 * var(--u))));text-align:center;font-size:calc(17 * var(--u));color:#8a7a6e;opacity:0;font-style:italic;transition:opacity .6s;position:absolute;translate:-50%}#loading .ld-tip.on{opacity:1}#loading .ld-tip b{color:#b0473a;letter-spacing:.16em;font-style:normal;font-size:calc(12 * var(--u));margin-right:calc(8 * var(--u))}#loading .ld-ember{width:calc(4 * var(--u));height:calc(4 * var(--u));box-shadow:0 0 calc(6 * var(--u)) calc(1 * var(--u)) #ff6e28e6;opacity:0;background:#ffb060;border-radius:50%;animation:7s linear infinite ld-rise;position:absolute;bottom:-10px}#loading .ld-ember.s{width:calc(2.5 * var(--u));height:calc(2.5 * var(--u));animation-duration:9.5s}#loading.failed .ld-bar,#loading.failed .ld-tip{display:none}#loading.failed .ld-sub{color:#e08070;text-transform:none;letter-spacing:.04em;max-width:calc(560 * var(--u));font-family:Alegreya Sans,system-ui,sans-serif}@keyframes ld-sweep{0%{transform:translate(-100%)}to{transform:translate(340%)}}@keyframes ld-breathe{to{opacity:.6;scale:1.08}}@keyframes ld-flicker{0%{opacity:.75}40%{opacity:1}55%{opacity:.82}to{opacity:.95}}@keyframes ld-drift{0%{transform:translate(-6%,3%)}to{transform:translate(6%,-4%)}}@keyframes ld-rise{0%{opacity:0;transform:translate(0)}10%{opacity:.95}60%{transform:translate(var(--dx,calc(20 * var(--u))), -55vh)}to{transform:translate(calc(var(--dx,calc(20 * var(--u))) * -.4), -95vh);opacity:0}}@media (height<=520px){#loading{gap:calc(10 * var(--u))}#loading .ld-logo{width:min(calc(620 * var(--u)), 88vw, (100vh - calc(190 * var(--u))) * 2.12);width:min(calc(620 * var(--u)), 88vw, (100dvh - calc(190 * var(--u))) * 2.12)}#loading .ld-tip{margin-top:calc(4 * var(--u));font-size:calc(15 * var(--u));min-height:2.6em;line-height:1.3;position:relative;bottom:auto;left:auto;translate:none}}@media (prefers-reduced-motion:reduce){#loading .ld-glow,#loading .logo-glow,#loading .ld-smoke,#loading .ld-bar:after{animation:none}#loading .ld-ember{display:none}}</style>
-  <script type="module" crossorigin src="./assets/index-BIgBsNXL.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/pose-CQ9nNz6F.js">
+  <script type="module" crossorigin src="./assets/index-CZuz7Dhg.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/pose-Be41Sd1Z.js">
   <link rel="modulepreload" crossorigin href="./assets/webglLinks-CQtFhFO4.js">
-  <link rel="modulepreload" crossorigin href="./assets/treant-Cao7o71r.js">
-  <link rel="modulepreload" crossorigin href="./assets/brute-DpqYB6ND.js">
-  <link rel="modulepreload" crossorigin href="./assets/projectiles-Bt8w0CPp.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-CNG5smCo.css">
+  <link rel="modulepreload" crossorigin href="./assets/treant-CYAD0BBc.js">
+  <link rel="modulepreload" crossorigin href="./assets/brute-CUePrUX3.js">
+  <link rel="modulepreload" crossorigin href="./assets/projectiles-ZNvajotz.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-D6fM1vZs.css">
   <script id="boot-fullscreen">(() => {
 /** Self-contained because the build serializes this function into a classic script before any game imports. */
 function installBootFullScreen(force = false) {
@@ -1087,6 +1087,82 @@ installBootFullScreen();
     </div>
   </div></div>
   <!-- the screens of their own, a folder each (src/ui/screens/<id>/: its markup, its module, its styles) -->
+<div id="arrange" class="modal hidden" role="dialog" aria-modal="true" aria-label="Arrange Home">
+  <nav aria-label="Floor">
+    <button data-action="ground">Ground</button><button data-action="loft">Loft</button>
+  </nav>
+  <button class="ar-quick hidden" data-action="shipment" aria-label="Show deliveries" aria-controls="ar-orders">
+    <i class="ar-parcel"></i><span></span>
+  </button>
+  <section class="ar-tools">
+    <aside class="hidden">
+      <div class="ar-head">
+        <i class="ar-emblem"></i><span class="ar-heading">Furniture</span>
+        <button data-action="finish">Finishes</button>
+        <button data-action="plans">Layouts</button>
+      </div>
+      <div class="ar-plans hidden">
+        <span class="ar-caption">Both floors · Curios · Finishes</span>
+        <div class="ar-list"></div>
+        <input type="text" maxlength="24" aria-label="Layout name" placeholder="Layout name" autocomplete="off">
+        <div class="ar-tabs"><button data-action="record">Save slot</button><button data-action="load">Load</button></div>
+        <span class="ar-note" role="alert"></span>
+      </div>
+      <button data-action="deliveries" class="ar-fold hidden" aria-expanded="false" aria-controls="ar-orders">
+        <i class="ar-parcel"></i><span class="ar-label">Deliveries</span>
+        <span class="ar-ready"></span><span class="ar-next"></span><i class="ar-chevron"></i>
+      </button>
+      <div class="ar-orders hidden" id="ar-orders"></div>
+      <div class="ar-finishes hidden">
+        <button data-action="floor"></button>
+        <button data-action="walls"></button>
+        <button data-action="stairs"></button>
+        <button data-action="light"></button>
+        <button data-action="colour"></button>
+      </div>
+      <div class="ar-actions">
+        <div class="ar-context">
+          <button data-action="top">Tabletop</button>
+          <button data-action="store">Put away</button>
+        </div>
+        <div class="ar-choices">
+          <button data-action="stored">Storage</button>
+          <button data-action="placed">In room</button>
+        </div>
+        <div class="ar-stored" aria-label="Furniture"></div>
+        <span class="ar-empty">Unpack a delivery at home or put a piece away to see it here.</span>
+        <div class="ar-pages">
+          <button data-action="previous" aria-label="Previous page"><i></i></button>
+          <span class="ar-count"></span>
+          <button data-action="next" aria-label="Next page"><i></i></button>
+        </div>
+        <button data-action="options" class="ar-fold" aria-expanded="false" aria-controls="ar-options">
+          <i class="ar-sliders"></i><span class="ar-label">Options</span>
+          <span class="ar-grid-state"></span><i class="ar-chevron"></i>
+        </button>
+        <div class="ar-options hidden" id="ar-options">
+          <button data-action="redo">Redo</button>
+          <button data-action="snap">Grid on</button>
+          <button data-action="reset">Reset layout</button>
+        </div>
+      </div>
+    </aside>
+    <span role="status"></span>
+    <footer>
+      <div class="ar-side">
+        <button data-action="more" aria-label="Furnish"><i class="ar-chair"></i><span>Furnish</span></button>
+        <button data-action="undo" aria-label="Undo"><i class="ar-undo"></i><span>Undo</span></button>
+      </div>
+      <button data-action="rotate" aria-label="Rotate by 45 degrees" title="Rotate with the wheel or R">
+        <span class="ar-name"></span><i class="ar-turn"></i><span class="ar-angle"></span>
+      </button>
+      <div class="ar-side ar-end">
+        <button data-action="cancel">Cancel</button>
+        <button data-action="save"><i class="ar-check"></i><span>Save</span></button>
+      </div>
+    </footer>
+  </section>
+</div>
   <div id="hollis-scene" class="modal hidden" role="dialog" aria-label="The Marshal’s Medallion">
     <div class="hs-shade" aria-hidden="true"></div>
     <div class="hs-caption"><strong>Brother Hollis</strong><div aria-live="polite"></div></div>
@@ -1211,6 +1287,11 @@ installBootFullScreen();
   <div id="curios" class="modal hidden"><div class="modal-box cu-box" role="dialog" aria-labelledby="cu-title">
     <!-- where the slot's curios stand in the player's house (ui/screens/curios/curios.ts): the curios owned as cards first, then the room drawn with its spots, in the order they're chosen; on a phone each a tab -->
     <div class="cu-top"><span class="cu-top-left"><button class="btn cu-auto" title="Lays out the ticked curios over the room, spread apart"><i class="cu-auto-mark" aria-hidden="true"></i>Auto-place</button></span><div class="sm-title" id="cu-title">Curios</div><span class="cu-count"></span></div>
+    <div class="cu-welcome hidden">
+      <div class="cu-engraving" aria-hidden="true"></div>
+      <div class="cu-invite">Start your collection</div>
+      <div class="cu-directions">Order a curio at Odo’s Wares. Open the crate at home, then choose a spot for it here.</div>
+    </div>
     <div class="cu-cols">
       <div class="cu-head cu-head-pieces tab-on"><button class="cu-tab" data-tab="pieces"><b class="cu-step">1</b>Choose a curio</button><label class="cu-all" title="Tick every curio for Auto-place, or none"><input type="checkbox" aria-label="Tick every curio for Auto-place">All</label></div>
       <div class="cu-col cu-col-pieces"><div class="cu-pieces" role="list"></div><i class="cu-nudge" aria-hidden="true"></i><i class="cu-more" aria-hidden="true">More below</i></div>
@@ -1218,7 +1299,7 @@ installBootFullScreen();
       <div class="cu-col cu-col-spots tab-off"><div class="cu-room" role="group" aria-label="Your house"></div></div>
     </div>
     <p class="cu-said" role="status"></p>
-    <div class="cu-row"><button class="btn cu-store" disabled>Put away</button><button class="btn primary cu-close">Done</button></div>
+    <div class="cu-row"><button class="btn cu-store" disabled>Put away</button><button class="btn cu-arrange">Arrange Home</button><button class="btn primary cu-close">Done</button></div>
     <!-- the replace warning, over the box: a curio placed on a filled spot, or Auto-place moving pieces set out -->
     <div class="cu-confirm hidden" role="alertdialog" aria-modal="true" aria-labelledby="cu-confirm-words"><div class="cu-confirm-card"><p class="cu-confirm-words" id="cu-confirm-words"></p><div class="cu-confirm-row"><button class="btn cu-confirm-no">Cancel</button><button class="btn primary cu-confirm-yes">Replace</button></div></div></div>
   </div></div>
@@ -1322,8 +1403,8 @@ installBootFullScreen();
       <div class="mc-face folk-face" aria-hidden="true"><canvas class="folk-photo"></canvas><div class="folk-wait"></div></div>
       <div class="mc-whom"><div class="sm-title">Odo the Merchant</div><p class="mc-sub">Gear for gear, no coin. He sells nothing above legendary.</p></div>
     </div>
-    <!-- (his two pages, picked by the tabs over them, laid in one cell: the box keeps its size whichever shows) -->
-    <div class="seg mc-tabs" role="tablist"><button class="mc-tab active" data-tab="gear" role="tab" aria-selected="true">Gear</button><button class="mc-tab" data-tab="curios" role="tab" aria-selected="false">Curios</button></div>
+    <!-- Gear and barter share a frame so the tabs stay put when switching pages. -->
+    <div class="seg mc-tabs" role="tablist"><button class="mc-tab active" data-tab="gear" role="tab" aria-selected="true">Gear</button><button class="mc-tab" data-tab="curios" role="tab" aria-selected="false">Curios</button><button class="mc-tab" data-tab="furniture" role="tab" aria-selected="false">Furniture</button></div>
     <div class="mc-pages">
     <!-- (the gear page's two columns: the page's grid takes their children as its own, display: contents) -->
     <div class="mc-page mc-cols"><div class="mc-left">
@@ -1332,7 +1413,7 @@ installBootFullScreen();
       <div class="mc-wares"></div>
     </div>
     <div class="mc-step mc-give" data-step="2">
-      <div class="mc-head"><span class="mc-label"><b class="mc-num">2</b>Offer gear for it</span><span class="mc-count"></span></div>
+      <div class="mc-head"><span class="mc-label"><b class="mc-num">2</b>Your offer</span><span class="mc-count"></span></div>
       <p class="mc-hint"></p>
       <div class="mc-stash"></div>
     </div>
@@ -1360,17 +1441,26 @@ installBootFullScreen();
     <div class="db-view db-list" aria-label="Today's curios">
       <p class="db-sub">Today's pieces, set out about his shop.</p>
       <div class="db-cards" role="list"></div>
-      <p class="db-empty hidden">All of today's curios are bought. A fresh lot comes at the turn of the day.</p>
-      <div class="db-row"><button class="btn primary db-list-close">Done</button></div>
+      <p class="db-empty hidden">Today’s collection is sold out. A fresh lot comes at the turn of the day.</p>
+      <div class="db-row">
+        <button class="link db-pages db-prev hidden">Prev</button>
+        <span class="db-pages db-count hidden"></span>
+        <button class="link db-pages db-next hidden">Next</button>
+        <button class="btn primary db-list-close">Done</button>
+      </div>
     </div>
     <div class="db-view db-one off">
       <div class="db-top">
-        <div class="db-pic"></div>
+        <div class="db-stage">
+          <div class="db-pic"></div>
+          <span class="db-turn hidden">Drag to rotate</span>
+        </div>
         <div class="db-about">
           <div class="sm-title" id="db-name"></div>
           <p class="db-line"></p>
           <div class="db-price"><span class="db-side">Odo asks</span><span class="db-tag"><i class="db-gem" aria-hidden="true"></i><b class="db-count-of"></b></span><b class="db-value" title="What it's worth, in your gear's values"></b></div>
-          <p class="db-unit">or any gear worth as much</p>
+          <p class="db-unit">in gear or stored furniture</p>
+          <div class="db-tracking hidden"><span class="db-side">Furniture delivery</span><b class="db-time"></b></div>
         </div>
       </div>
       <div class="db-pay">
@@ -1380,7 +1470,7 @@ installBootFullScreen();
       </div>
       <p class="db-said" role="status"></p>
       <div class="db-row"><button class="link db-back">All curios</button><button class="btn primary db-buy">Buy</button><button class="link db-close">Leave</button></div>
-      <p class="db-warn">Decor for your homestead: it gives no power. Odo keeps the gear you give, and gives no change.</p>
+      <p class="db-warn">Odo accepts gear and stored furniture. No change given.</p>
     </div>
     </div>
     </div></div>
@@ -1492,7 +1582,11 @@ installBootFullScreen();
         </section>
       </div>
       <section class="tr-stash-side">
-        <div class="tr-h"><span>Your inventory</span><span class="tr-count" id="trade-stash-count"></span></div>
+        <div class="tr-h">
+          <button class="btn" id="trade-gear" aria-pressed="true">Inventory</button>
+          <button class="btn" id="trade-furniture" aria-pressed="false">Furniture</button>
+          <span class="tr-count" id="trade-stash-count"></span>
+        </div>
         <div class="tr-grid tr-stash" id="trade-stash"></div>
       </section>
     </div>
