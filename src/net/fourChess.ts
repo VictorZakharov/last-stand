@@ -77,7 +77,7 @@ export function leaveFour() {
 }
 function begin() {
   table!.phase = 'play';
-  next = performance.now() + 1800;
+  next = G.time * 1000 + 1800;
   revision++;
 }
 export function startFour() {
@@ -91,7 +91,7 @@ function commit(a: number, b: number) {
   const game = table!.game;
   if (!game.move(a, b)) return;
   if (leading()) everyone('played', { a, b, ply: game.ply });
-  next = performance.now() + 1450;
+  next = G.time * 1000 + 1450;
   revision++;
 }
 export function moveFour(a: number, b: number) {
@@ -165,7 +165,7 @@ export function stepFour() {
     }
   }
   if (!leading() || t.phase !== 'play' || t.game.over || t.players[t.game.turn] || !G.player.sitting.sat ||
-    performance.now() < next) return;
+    G.time * 1000 < next) return;
   const move = t.game.choose(t.level);
   if (move) commit(move.from, move.to);
 }

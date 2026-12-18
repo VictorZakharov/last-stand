@@ -13,7 +13,7 @@ import { useOf } from '../../../src/game/villageUses';
 import type { Lab } from './lab';
 
 type Action = 'invite' | 'accept' | 'ready' | 'move' | 'resign' | 'leave' | 'read' | 'guests' | 'visit'
-  | 'teams' | 'free' | 'inviteAll' | 'hard' | 'expert' | 'pawn' | 'room' | 'top';
+  | 'teams' | 'free' | 'inviteAll' | 'hard' | 'expert' | 'pawn' | 'room' | 'top' | 'pause' | 'resume';
 export function coopChess(_lab: Lab, { action }: { action: Action }) {
   const press = (selector: string) => document.querySelector<HTMLButtonElement>('#chess ' + selector)?.click();
   if (action === 'guests') {
@@ -56,6 +56,8 @@ export function coopChess(_lab: Lab, { action }: { action: Action }) {
   }
   if (action === 'accept' || action === 'ready') press('.ch-b2');
   if (action === 'move') moveMatch(squareAt('e2'), squareAt('e4'));
+  if (action === 'pause') press('.ch-pause');
+  if (action === 'resume') document.getElementById('btn-resume')!.click();
   if (action === 'resign') { press('.ch-b2'); press('.ch-b2'); }
   if (action === 'leave') press('.ch-close');
   const m = chessMatch(), f = fourMatch();
@@ -72,6 +74,7 @@ export function coopChess(_lab: Lab, { action }: { action: Action }) {
     sat: G.player.sitting.sat && m?.me && G.player.sitting.seat === chessTable()?.seats[m.me],
     at: [G.player.pos.x, G.player.pos.z], walking: G.player.sitting.walking, guided: G.player.sitting.guided,
     picker: G.player.sitting.sat && !!document.querySelector('#chess:not(.hidden) .ch-list:not(.hidden) .ch-card'),
+    menu: G.menuOpen, paused: G.paused, covered: document.getElementById('chess')!.inert,
     partners: chessPartners().length,
     partner: chessPartners().some(p => p.id === m?.with && !p.player.away && p.player.obj.visible),
     open: !!document.querySelector('#chess:not(.hidden)'),

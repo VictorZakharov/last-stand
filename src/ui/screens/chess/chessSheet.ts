@@ -106,7 +106,7 @@ const PANEL: Sheet = [
     text: { align: 'start' } },
   { at: '.ch-box.ch-game', box: () => ({ height: gameHeight() }) },
   {
-    at: '.ch-x',
+    at: '.ch-x, .ch-pause',
     flex: true,
     hits: true,
     box: () => {
@@ -138,6 +138,7 @@ const PANEL: Sheet = [
     position: 'absolute', inset: [xTop(), (TOUCH() ? 8 : 12) + (xSide() + 6) * 2, 'auto', 'auto'],
     width: xSide(), height: xSide(), minWidth: 0, border: 1, padding: 0, justify: 'center', alignItems: 'center',
   }), look: { fill: 'transparent', border: 'transparent' }, hover: { look: { border: GOLD } } },
+  { at: '.ch-pause svg', picture: [20, 20], box: { width: 20, height: 20 } },
   { at: '.ch-eye[aria-expanded="true"]', look: { fill: '#50402c', border: GOLD } },
   { at: '.ch-eye svg', picture: [22, 22], box: { width: 22, height: 22 } },
   { at: '.ch-box .ch-title', box: () => ({ margin: [0, xSide() * 3 + (TOUCH() ? 20 : 26), 0, 0], minHeight: titleLeast(),
@@ -148,7 +149,7 @@ const PANEL: Sheet = [
   // (made small: its title, its two buttons and what stands, in a corner; the rest put away till it's made whole)
   { at: '.ch-box.ch-small', box: () => ({ height: 'auto', width: SMALL_WIDTH }) },
   { at: '.ch-box.ch-small .ch-title', box: () => ({ margin: [0, xSide() * 2 + 12, 0, 0] }) },
-  { at: '.ch-box.ch-small > :not(.ch-x, .ch-min, .ch-title, .ch-status)', box: { display: 'none' } },
+  { at: '.ch-box.ch-small > :not(.ch-x, .ch-pause, .ch-min, .ch-title, .ch-status)', box: { display: 'none' } },
   { at: '.ch-box.ch-small .ch-status', box: { margin: 0, shrink: 0, minHeight: 0 } },
 ];
 

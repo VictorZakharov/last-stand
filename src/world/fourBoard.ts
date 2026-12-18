@@ -1,5 +1,6 @@
 // A removable cross-shaped tray on the same pedestal as the normal set.
 // Keep a single tray per room. Only the pieces and hints move after the first build.
+import { G } from '../state';
 import { LitMaterial, Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import { ring } from '../engine/api/shapes/index.ts';
 import { square, WIDTH, type FourGame, type Man } from '../chess/four';
@@ -150,7 +151,7 @@ export function showFour(table?: ChessTable, g?: FourGame, choice = -1, reach?: 
     current.node.visible = true;
     table.board.visible = false;
   }
-  current.show(g, choice, performance.now(), reach);
+  current.show(g, choice, G.time * 1000, reach);
 }
 
 // A Wisp commits a ply before reaching down. Keep the turn marker on

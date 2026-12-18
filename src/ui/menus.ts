@@ -34,6 +34,7 @@ import { bindTooltip, hideTooltip, itemTooltip } from './tooltip';
 import { rarityChips } from './hud';
 import { bankGroups, grouped, groupTooltip, groupWords } from './bankGroups';
 import { photoAllowed } from './photo';
+import { coverTables, dialogOpen } from './dialogs';
 import { skillArt, skillIconHTML } from './skillArt';
 import { renderLoadoutEditor, openBook } from './loadoutEditor';
 import { itemIconSVG, slotPlaceholderSVG } from './itemIcons';
@@ -2062,21 +2063,15 @@ function renderHourOption(): void {
 }
 
 export function showPause(v: boolean): void {
-  // Keep the seat and live game mounted while the menu owns the input.
-  for (const id of ['chess', 'wordwatch']) {
-    const game = document.getElementById(id);
-    if (game) {
-      if (v && document.activeElement instanceof HTMLElement && game.contains(document.activeElement)) document.activeElement.blur();
-      game.hidden = v;
-    }
-  }
+  coverTables(v);
   if (!v) closeColourWheel();
   resetHold($('#btn-abandon'));
   if (v) {
     // (photo mode is the village's and the time between waves': its button says so during a fight)
-    const photo = $<HTMLButtonElement>('#btn-photo'), allowed = photoAllowed();
+    const photo = $<HTMLButtonElement>('#btn-photo'), allowed = photoAllowed() && !dialogOpen();
     photo.disabled = !allowed;
-    photo.title = allowed ? 'Hide the UI, set up a shot and save it (P)' : 'Not during a fight: in the village or between waves';
+    photo.title = dialogOpen() ? 'Close the current activity to take a photo' :
+      allowed ? 'Hide the UI, set up a shot and save it (P)' : 'Not during a fight: in the village or between waves';
     showBuildStatus($('#pause .build-status'));
     refreshColourPickers();
     pauseTab(keptPauseTab());

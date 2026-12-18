@@ -70,10 +70,10 @@ import { flippingGlass, glassArmWeight, updateHourglass } from './game/hourglass
 import { drawingCup, stillArmWeight, updateStill } from './furniture/game/copperStill';
 import { beforeFlights, updateFlights } from './furniture/game/homeFlight';
 import { handOverOn } from './ui/screens/artifact/handOver';
-import { chessShift } from './ui/screens/chess/chess';
+import { chessOpen, chessShift } from './ui/screens/chess/chess';
 import { closeTalk, welcoming } from './ui/screens/talk/talk';
 import { facesWaiting, stepFaces } from './ui/folkFace';
-import { closeDialogs, dialogKeys, dialogOpen, tablePlaying } from './ui/dialogs';
+import { closeDialogs, dialogKeys, dialogOpen, playingAtTable } from './ui/dialogs';
 import { useOf, villageUse, type UseOf } from './game/villageUses';
 import { initDuel, quitDuel, setupNow, type DuelSetup } from './game/duel';
 import { updateDuelHud, showDuelResult, hideDuelResult } from './ui/duelHud';
@@ -1102,7 +1102,7 @@ function openPause(open: boolean) {
   G.menuOpen = open;
   pauseIntro(open);
   G.paused = open && !isCoop();
-  G.player.idle = hallOpen() || (open && isCoop());
+  G.player.idle = hallOpen() || chessOpen() || (open && isCoop());
   // Pointer lock can be lost just as the tab stops getting frames.
   setCombatPaused(G.paused);
   showPause(open);
@@ -1428,10 +1428,6 @@ function handleGlobalKeys() {
   if (savesOpen()) { if (wasPressed('escape')) savesBack(); return; }
   // (the guide takes the keys while it's up: Esc or G puts it away, over the pause menu it came over)
   if (guideOpen()) { if (wasPressed('escape') || wasPressed('g')) closeGuide(); return; }
-  if (G.menuOpen && (idOpen('chess') || idOpen('wordwatch'))) {
-    if (wasPressed('escape')) openPause(false);
-    return;
-  }
   if (arranging()) { arrangeKeys(); return; }
   if (wasPressed('h') && villageActive() && !dialogOpen() && !panelsOpen() && !villageCardOf() && !G.player.sitting.placed) {
     arrangeHome();
@@ -1444,6 +1440,11 @@ function handleGlobalKeys() {
   }
   // (G opens it anywhere but over the hero selection screen, and a run's end, whose summary has no pause)
   if (wasPressed('g') && !heroSelectOpen() && !(G.mode === 'run' && G.run && !G.player.inRun)) { showGuide(); return; }
+  // Keep table shortcuts and exit handlers out of Pause, including the Escape that resumes.
+  if ((G.menuOpen && dialogOpen()) || (wasPressed('escape') && playingAtTable())) {
+    if (wasPressed('escape') && !escapeSpentOnLock()) openPause(!G.menuOpen);
+    return;
+  }
   // Escape reaches Settings before a first hero is chosen too; pause keeps the hall and its selection underneath.
   if (heroSelectOpen()) {
     if (wasPressed('escape')) openPause(!G.menuOpen);
@@ -1464,10 +1465,6 @@ function handleGlobalKeys() {
   // (each dialog registers itself, ui/dialogs.ts: Play together, how to play, a talk, a trade, Odo's counter)
   dialogKeys();
   if (dialogOpen() && wasPressed('escape')) {
-    if (tablePlaying()) {
-      openPause(true);
-      return;
-    }
     closeDialogs();
     closedFrom();
     return;

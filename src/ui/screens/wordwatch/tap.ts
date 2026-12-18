@@ -30,7 +30,7 @@ export function tap(id: string, board: Node, card: Vec3, began: number) {
   const trunk = chest.parent!;
   const index = hand.f[0], body = trunk.parent!.parent!;
   const pose = () => {
-    const t = (performance.now() - began) / TAP_MS;
+    const t = (G.time * 1000 - began) / TAP_MS;
     if (t >= 1) return;
     const lift = ease(t / .41) * ease((1 - t) / .43);
     const press = ease((t - .39) / .10) * ease((.57 - t) / .05);

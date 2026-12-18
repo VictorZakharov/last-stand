@@ -87,6 +87,7 @@ export const WORDWATCH: Sheet = [
     text: () => ({ size: innerWidth < 450 && !stacked() ? px(11) : size() }) },
   { at: '.ww-react', look: { border: '#a67c43', fill: ['#49321b', '#251a10'], radius: 6 } },
   { at: '.ww-smile', paint: glyph, box: () => ({ width: unit(tight() ? 17 : 20), height: unit(tight() ? 17 : 20) }) },
+  { at: '.ww-pause svg', picture: [20, 20], box: () => ({ width: unit(17), height: unit(17) }) },
   { at: '.ww-react.off', hits: false, look: { opacity: .36 } },
   { at: '.ww-views .ww-button', look: { fill: '#101622', border: '#101622' } },
   { at: '.ww-button.active, .ww-go, .ww-back', look: { fill: ['#ffe3a1', '#d7a355'], border: gold }, text: { color: '#211617', weight: 700 } },

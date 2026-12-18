@@ -96,6 +96,7 @@ export function squareAtFour(clientX: number, clientY: number, piecesOnly: boole
 }
 export function listenFour() {
   addEventListener('pointerdown', e => {
+    if (G.menuOpen) return;
     const t = fourMatch();
     if (!t || e.button !== 0 || !(e.target instanceof HTMLCanvasElement) || elementAt(e.clientX, e.clientY)) return;
     if (e.pointerType === 'touch' && e.isPrimary) fourTouch = e;

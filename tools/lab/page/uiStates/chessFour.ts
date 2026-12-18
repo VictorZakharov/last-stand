@@ -2,6 +2,7 @@
 import { home } from '../../../../src/chess/four';
 import { sfx } from '../../../../src/core/audio';
 import { input } from '../../../../src/core/input';
+import { pauseAtTable } from '../uiTablePause';
 import { G } from '../../../../src/state';
 import { fourSeatsFit, problem } from '../../../../src/furniture/game/furniture';
 import { writeHome } from '../../../../src/game/rooms';
@@ -148,7 +149,9 @@ const STATE: Steps = {
       point('pointerdown', 1);
       await lab.step(6);
       point('pointerup', 3);
-      await lab.step(34);
+      await lab.step(18);
+      if (room === 'tavern') shots.push((await pauseAtTable(lab, 'chess', 'four-pause'))!);
+      else await lab.step(16);
       if (t.game.ply !== 1) throw new Error('Pawn pick failed in ' + room);
       if (room === 'tavern') {
         await lab.step(24);

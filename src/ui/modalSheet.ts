@@ -25,6 +25,7 @@ function heldToWindow(): PanelStyle {
 
 export const MODAL: Sheet = [
   ...CONTROLS,
+  { at: '.modal.table-covered', box: { display: 'none' } },
   // the backdrop, taking every press over the world, the box in its middle
   { at: '.modal', flex: true, hits: true, box: { position: 'absolute', inset: 0, alignItems: 'center',
     justify: 'center' }, look: { fill: 'rgba(0,0,0,.55)' } },
