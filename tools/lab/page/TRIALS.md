@@ -80,6 +80,18 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   (stepped with the browser let go: the way waits on the Deep's build), and the way back. Direct edits reset both camera springs. The lab
   reads `sceneCut` to separate them from jumps inside shots. Its canary hides the edit markers and must be caught. Round 27's camera read 4952, 9241, 4311 and 113 degrees a second at the
   most, with 12, 81, 85 and 0 jumps; round 28's 31, 16, 30 and 25, none.
+- `trialFog.ts`, `trialFogGlide.ts`, `trialSightline.ts`, `trialUnseen.ts`: `lab trialtunnel`'s fog of the
+  chamber from above (`src/world/trials/chamberSight.ts`). `lab trialtunnel` reads every tenth pixel of the frame from above at the steps' head, four ways round, by a ray
+  naming what it meets (`trialUnseen.ts`): nothing he can't see glows, the dark past everything too, by a
+  pixel's brightest channel from 0.0005 (`--canary glow`: the fog greying it). The engine's light in the air was
+  never fogged: the floor crystals' lights glowed blue over the black at the steps' head (0.003, 13 pixels) and in
+  the dark round the tunnel as the view rose from it, fading with the chamber's share seen (from play: "some lights
+  flicker in the fog of war when changing views"); it is now (`docs/agents/air.md`). Every switch of views at the
+  six stands is read too, frame by frame (`trialFogGlide.ts`); `--fog` runs the fog's checks alone. A
+  spot's light is read round where it falls on screen only where nothing drawn hides it (`trialSightline.ts`):
+  at the bend, coming down over his shoulder, the east wall's foot fell on the tunnel's rock by the lantern and read
+  the rock, 0.023 of white. The switches run only where they're judged: the fog's and the glow's canaries read the
+  settled view alone, and ran past 15 minutes with them (2 now).
 - `trialGlow.ts`: `lab trialglow` reads what the chamber's seam and fall add to the frame from the rim (the frame drawn with them shown against hidden, each drawn twice as the engine shows `visible` a frame late, the eye's adaptation held): the pixels they change by 0.01 or more, their mean light added, the share blown and the brightest. Neither is blown even at its loudest (the grade compresses it), so the light added is what tells neon: each feature has a limit of its own (`FEATURES`), as the fall at its old brightness added less than the seam toned down.
 - `trialRocks.ts`: `lab trialrocks` reads every loose piece the islands lay (`ROCKS_LAID`, dev builds) against the floor as drawn, its own lookup of the island's and the flagstones' triangles (not the game's `floorUnder.ts`, which it checks): a piece's foot is its points within 5 cm of its lowest, in the air where over a quarter of them stand 4 cm or more over the floor, over the drop where over a quarter have no floor under them, sunk whole where its top stands under 4 cm over the floor under its middle. 2.8 s for both rooms.
 - `trialShots.ts`: `lab trialshots` reads the way to the Trial and back with motion (the lab's page asks for less),

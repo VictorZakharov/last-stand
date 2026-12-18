@@ -110,8 +110,8 @@ function nameOf(mesh: Mesh): string {
 }
 
 /**
- * Every `every`th pixel (`EVERY` unless given) of the world drawn alone: the thing a ray through it meets first, and whether he can't see
- * that thing's place (the fog's own answer, `seenShareAt`) while the pixel is lit.
+ * Every `every`th pixel (`EVERY` unless given) of the world drawn alone: the thing a ray through it meets first,
+ * and whether he can't see that thing's place (the fog's own answer, `seenShareAt`) while the pixel is lit.
  */
 export function unseenLit(lab: Lab, room: Room, every = EVERY): UnseenLit {
   const frame = worldAlone(lab);
@@ -151,9 +151,11 @@ export function unseenLit(lab: Lab, room: Room, every = EVERY): UnseenLit {
 /** Its line. */
 export function unseenLine(read: UnseenLit): string {
   const what = read.what ? `, the brightest ${read.brightest.toFixed(3)} of white, on ${read.what}` : '';
-  const floor = read.floorLit ? `; of the island's floor within ${FLOOR_DEEP} m of what he sees ${read.floorLit}, not judged` : '';
-  return `what he can't see, on screen: ${read.lit} of ${read.points} pixels read lit${what} (a glow from ${GLOW_LEAST})`
-    + floor;
+  const floor = read.floorLit
+    ? `; of the island's floor within ${FLOOR_DEEP} m of what he sees ${read.floorLit}, not judged`
+    : '';
+  const lit = `${read.lit} of ${read.points} pixels read lit${what}`;
+  return `what he can't see, on screen: ${lit} (a glow from ${GLOW_LEAST})${floor}`;
 }
 
 /** What's wrong in it, or null. */

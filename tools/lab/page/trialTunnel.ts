@@ -48,7 +48,8 @@ import { fogHides, fogLine, fogRead, fogWrong } from './trialFog';
 import { unseenLine, unseenLit, unseenWrong } from './trialUnseen';
 
 /** A canary `lab trialtunnel` plants: the room shown round the tunnel, the chamber kept hidden where it's seen, the
- *  caps hidden, the chamber's lights left lit, the room's fog taken away, the fog eased with a switch of views, the fog held over his shoulder. */
+ *  caps hidden, the chamber's lights left lit, the room's fog taken away, the fog eased with a switch of views,
+ *  the fog held over his shoulder, the chamber's lights lit through the fog. */
 export type TunnelCanary = 'room' | 'chamber' | 'caps' | 'lights' | 'fog' | 'glide' | 'third' | 'glow';
 
 
