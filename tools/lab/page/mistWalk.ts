@@ -6,7 +6,7 @@ import { readTrainingOpts } from '../../../src/types';
 import { startRun } from '../../../src/game/run';
 import { seenShareAt, seenWithin, SIGHT } from '../../../src/core/sight';
 import { mistReach } from '../../../src/core/mist';
-import { viewMode, viewSettled } from '../../../src/core/renderer';
+import { faceCamera, viewMode, viewSettled } from '../../../src/core/renderer';
 
 // lab.useView skips the glide. Press V at normal speed and follow both banks through the switch.
 async function mistViews(lab: Lab, film: boolean, canary: boolean, moments: Pictured[], problems: string[]) {
@@ -85,8 +85,42 @@ function contour(): number[] {
   });
 }
 
+// Watch one sloping bank at eye level. A rising and falling horizon reads as water.
+async function throughEyes(lab: Lab, film: boolean, canary: boolean): Promise<Report> {
+  await lab.useView('first');
+  faceCamera(Math.PI);
+  await lab.step(60);
+  const fog = G.scene.getObjectByName('Limited Vision');
+  const slope = fog?.children.find(layer => layer.visible && layer instanceof Mesh
+    && layer.geometry.attributes.position.getY(0) > 1);
+  if (!fog?.visible || !(slope instanceof Mesh)) throw new Error('missing first-person fog');
+  const positions = slope.geometry.attributes.position;
+  const start = lab.player.pos.clone();
+  const moments: Pictured[] = [];
+  const problems: string[] = [];
+  const height = positions.getY(0);
+  let heave = 0;
+  let moved = 0;
+  for (let frame = 0; frame < 420; frame++) {
+    const keys = frame >= 120 && frame < 186 ? ['d'] : frame >= 186 && frame < 234 ? ['s'] : [];
+    const turn = frame >= 156 && frame < 246 ? -4 : 0;
+    await lab.step(1, () => ({ keys, look: [turn, 0] }));
+    if (viewMode() !== 'first' || !fog.visible || !slope.visible) throw new Error('lost first-person mist');
+    const lift = canary && frame === 60 ? 1 : 0;
+    heave = Math.max(heave, Math.abs(positions.getY(0) + lift - height));
+    moved = Math.max(moved, lab.player.pos.distanceTo(start));
+    if (frame % 3 === 0 && (film || frame % 60 === 0)) {
+      moments.push(await lab.screenNow('eyes-' + String(frame / 3).padStart(3, '0')));
+    }
+  }
+  if (moved < 4) problems.push('hero never crossed the mist');
+  if ((heave > 0.15) !== canary) problems.push(canary ? 'missed a rising bank' : 'fog rose like a wave');
+  const text = `First person, moved ${moved.toFixed(2)} m, vertical fog travel ${heave.toFixed(2)} m`;
+  return { text, moments, problems };
+}
+
 /** Even rotated to its closest match, the opening should change shape as the hero crosses the room. */
-export async function mistWalk(lab: Lab, canary: boolean, film = false): Promise<Report> {
+export async function mistWalk(lab: Lab, canary: boolean, film = false, eyes = false): Promise<Report> {
   const moments: Pictured[] = [];
   const problems: string[] = [];
   G.arena.setBiome('crypt');
@@ -101,6 +135,7 @@ export async function mistWalk(lab: Lab, canary: boolean, film = false): Promise
   Object.assign(foe, { speed: 0, spawning: 0.01 });
   await lab.step(150);
   if (G.mode !== 'run' || seenWithin() !== 6) throw new Error('Limited Vision never started');
+  if (eyes) return throughEyes(lab, film, canary);
   moments.push(await lab.screen('settled'));
   const start = lab.player.pos.clone();
   const initial = contour();
@@ -154,7 +189,8 @@ export async function mistWalk(lab: Lab, canary: boolean, film = false): Promise
     if (film) moments.push(await lab.screenNow('idle-' + String(frame / 3).padStart(3, '0')));
   }
   const travel = farthest.reduce((sum, far, i) => sum + far - nearest[i], 0) / Math.max(1, first.length);
-  if ((travel < 0.75) !== canary) problems.push(canary ? 'missed a fixed bank' : 'little roll at rest');
+  if ((travel < 0.015) !== canary) problems.push(canary ? 'missed a fixed bank' : 'no drift at rest');
+  if (travel > 0.35) problems.push('the fog front rolled like a wave');
   const jump = await mistViews(lab, film, canary, moments, problems);
   const text = `Mist reshaped by ${change.toFixed(2)} m, largest step ${step.toFixed(2)} m, lag ${lag.toFixed(2)} m`
     + `, idle bank travel ${travel.toFixed(2)} m, largest opacity step ${jump.toFixed(2)}`;
