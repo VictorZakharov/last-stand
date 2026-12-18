@@ -6,17 +6,12 @@
 // the minute while it shows; a lot turned over under it is listed afresh. Two views, laid in one cell so the page keeps
 // its size whichever shows:
 // the list, a card a piece (its picture, name and price as his tag says it, a gem of the rarity's colour), and one
-// shown to buy: its picture large, its name and story, his price, and the stash to pay it from, every piece of it (a
-// legendary pays for a curio too: from play, Kenneth's, "just a poor deal, with no change given back"), the least worth
-// first, each a button with its icon and tooltip by the mouse or a tap. As it opens the least of it that pays is picked
-// (loot/decor.ts `payFor`), as Auto-fill cheapest picks again; a click or a tap picks a piece or lets it go. What's
-// given is summed against his price, what's missing said, and given far over it (`FAR_OVER`), said that he gives no
-// change; an empty stash says so. Buy takes what's picked and the curio goes to the player's house. Its rows keep
-// their places whatever it shows: the stash's area is three rows tall however many pieces, and Buy keeps its room once
-// bought.
+// Trade value and store credit are shared with the Gear tab. Auto-fill
+// suggests only enough inventory gear to cover the unpaid balance.
 import { closedFrom, villageObject } from '../../../game/village';
 import { shopDay, shopNow, msToNewLot, shopShows, soldFrom, stockOf } from '../../../game/decorShop';
-import { DECOR, FAR_OVER, newLotIn, rarityCount, type DecorId } from '../../../data/decor';
+import { DECOR, newLotIn, rarityCount, type DecorId } from '../../../data/decor';
+import { creditOf, quote, showValue as shown } from '../../../loot/storeCredit';
 import { categories, furnitureLot } from '../../../furniture/data/furnitureLot';
 import { isDesign, CATALOGUE, CURIO_DELIVERY_MS, type Design, type Orders } from '../../../furniture/data/joinery';
 import { buyDecor, curioOrdersOf, slotCopies, curioWorth, payableFor, offerFor, orderFurniture, ordersOf, worthOf } from '../../../loot/decor';
@@ -29,7 +24,7 @@ import { itemIconSVG } from '../../itemIcons';
 import { bindTooltip, itemTooltip } from '../../tooltip';
 import { dialog } from '../../dialogs';
 import { openPanels, renderMenu } from '../../menus';
-import { merchantOpen, showMerchant, showMerchantTab } from '../merchant/merchant';
+import { merchantOpen, showBalance, showMerchant, showMerchantTab } from '../merchant/merchant';
 import { showVillageCard } from '../../villageCard';
 import { screen } from '../../screenKit';
 import { availablePieces, tradeIn } from '../../../furniture/ui/furnitureOffer';
@@ -72,8 +67,6 @@ let autoPicked = false;
 /** the pieces on his spots as last drawn: others (a day turned over, the host's day heard) are drawn afresh */
 let drawn = '';
 
-/** A value as the trade screen shows one: to a tenth under a hundred. */
-const shown = (v: number): string => (Math.round(v * 10) / 10).toString();
 
 /** A piece of the stash: its icon in its rarity's colour, its name, its worth toward a curio, picked or not; a click or
  *  a tap picks it or lets it go; its tooltip by the mouse or a tap. */
@@ -243,19 +236,19 @@ function render(): void {
   list.classList.toggle('empty', !bought && !stash.length && !stored.length);
   const pay = stash.filter((it) => given.has(it.id));
   const { credit } = furniturePayment(G.profile, [...given]);
+  showBalance();
   const value = worthOf(pay) + credit;
-  $('#decor-buy .db-one .db-count').textContent = given.size ? `· ${shown(value)} / ${shown(def.price)}` : '';
-  const enough = given.size > 0 && value >= def.price - 1e-6;
+  const q = quote(G.profile, def.price, value);
+  $('#decor-buy .db-unit').textContent = 'Store credit ◆ ' + shown(creditOf(G.profile))
+    + (q.applied ? '  ·  Using ◆ ' + shown(q.applied) : '  ·  Gear or stored furniture');
+  $('#decor-buy .db-one .db-count').textContent = '· ' + shown(value + q.applied) + ' / ' + shown(def.price);
+  const enough = q.valid;
   const need = $('#decor-buy .db-need');
-  const far = enough && value >= def.price * FAR_OVER;
-  need.classList.toggle('ok', enough && !far);
+  need.classList.toggle('ok', enough);
   need.textContent = bought ? ''
-    : !stash.length && !stored.length ? 'Bring banked gear or put furniture into storage.'
-      : !given.size ? 'Choose gear or stored furniture. Auto-fill uses gear only.'
-        : !enough ? `${shown(def.price - value)} more value needed.`
-          : credit ? 'Trade-in ' + shown(credit) + (value > def.price ? ' · Odo keeps the extra ' + shown(value - def.price) + '.' : ' · Price covered.')
-          : far ? 'Worth far more than he asks: no change given.'
-            : 'Enough: he keeps what you give.';
+    : !enough ? shown(q.missing) + ' more value needed. Add gear or stored furniture.'
+    : q.change ? '+' + shown(q.change) + ' store credit · Balance after order ◆ ' + shown(q.after)
+    : q.applied ? 'Credit left after order ◆ ' + shown(q.after) : 'Price covered.';
   $<HTMLButtonElement>('#decor-buy .db-fill').disabled = bought || !stash.length;
   const buy = $<HTMLButtonElement>('#decor-buy .db-buy');
   buy.textContent = credit ? 'Trade in' : 'Order';

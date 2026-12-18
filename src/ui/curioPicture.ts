@@ -56,7 +56,10 @@ export function pictureOf(id: DecorId): string {
   if (have) return have;
   const pic = portraitMade(`curio:${id}`);
   if (pic) keep(id, pic);
-  else ask(id);
+  else if (!asking.has(id)) {
+    tried.delete(id);
+    ask(id);
+  }
   return '';
 }
 

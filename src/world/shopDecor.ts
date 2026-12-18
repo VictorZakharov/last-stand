@@ -21,6 +21,8 @@ interface Spot { holder: Node; id: DecorId | null; piece: Node | null; tag: TagO
 
 /** The shop's curios as built: each spot's piece shown or taken away, and what each shows. */
 export interface ShopDecor {
+  /** A separate model for a card, even before the Homestead has loaded. */
+  portrait(id: DecorId): Node;
   /** piece `id` shown on spot `i` (built afresh), or the spot left bare */
   show(i: number, id: DecorId | null): void;
   /** what spot `i` shows (none: bare) */
@@ -49,6 +51,7 @@ export function liveShopDecor(b: Build): void {
   });
   b.updaters.push((dt) => whileShown(dt));
   built = {
+    portrait: id => buildPiece(id, b.M),
     show(i, id) {
       const spot = spots[i];
       if (spot.id === id) return;
