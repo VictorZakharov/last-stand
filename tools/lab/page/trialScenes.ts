@@ -16,7 +16,7 @@ import { toVillage } from './village';
 import { G } from '../../../src/state';
 import { drawnCanvas } from './pixels';
 import { frameRect, lookBy, settleCamera, viewPitch } from '../../../src/core/renderer';
-import { Vec3 } from '../../../src/engine/api';
+import { Mesh, Vec3, type Node } from '../../../src/engine/api';
 import { libraryHearths, scholarTalk } from '../../../src/world/houses/library';
 import { CAMERA } from '../../../src/data/balance';
 import { TRIALS_WAVE } from '../../../src/data/sunkenTrials';
@@ -51,7 +51,29 @@ const realNow = (): number => window.__labClock.realNow();
 
 const MOST = 1700, SETTLE = 30;
 /** the key scene's shots pictured (s) and the victory's */
-const KEY_PICTURES = [1.5, 1.7, 1.9, 2.4, 4.2, 4.4, 6.3, 7.4, 8.0, 8.7, 11.4, 13.9, 16.0, 18.3, 21.0], VICTORY_PICTURES = [1.95, 3.6, 4.84, 5.88, 7.3, 9.15];
+const KEY_PICTURES = [1.5, 1.7, 1.9, 2.4, 4.2, 4.4, 6.3, 7.4, 8.0, 8.7, 11.4, 13.2, 13.9, 16.0, 18.3, 21.0], VICTORY_PICTURES = [1.95, 3.6, 4.84, 5.88, 7.3, 9.15];
+
+/** Measure the nearest metal along the fingers from the wrist. Include the
+ * compass points beyond the rim, but skip the glow's billboard. */
+function keyPastWrist(hand: Node): number {
+  const key = G.scene.getObjectByName('key scene key');
+  if (!key?.visible) throw new Error('Missing Sunken Key on the open palm');
+  key.updateWorldMatrix(true, true);
+  const wrist = hand.getWorldPosition(new Vec3());
+  const along = new Vec3(0, -1, 0).transformDirection(hand.matrixWorld);
+  const point = new Vec3();
+  let gap = Infinity;
+  for (const part of key.children) {
+    if (!(part instanceof Mesh)) continue;
+    const pos = part.geometry.attributes.position;
+    if (pos.count <= 6) continue;
+    for (let i = 0; i < pos.count; i++) {
+      point.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(part.matrixWorld);
+      gap = Math.min(gap, point.sub(wrist).dot(along));
+    }
+  }
+  return gap;
+}
 
 /** Hollis's card opened, and the reply that takes the Trials clicked, as a player clicks it. */
 function takeTheKey(): void {
@@ -182,7 +204,14 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
     holdKeyScene(t);
     await lab.step(34);
     if (cache && shut) {
+      if (t === 13.2 || t === 13.9 || t === 18.3) {
+        const hand = t === 18.3 ? G.player.model.hands!.R : builtRoom('library').folk!()!.hands[1];
+        const gap = keyPastWrist(hand.vis);
+        lines.push(`  Sunken Key at ${t}s: nearest point ${(gap * 1000).toFixed(1)} mm past wrist`);
+        if (!(gap > 0.016 && gap < 0.05)) problems.push(`key: compass rose outside the palm at ${t}s`);
+      }
       if (t === 1.7) {
+        if (G.camera.position.y < G.player.model.height * 0.9) problems.push('key: opening camera below eye level');
         const hero = G.player.model.hands!;
         const tips = [hero.L, hero.R].map(h => {
           const index = h.f[0];

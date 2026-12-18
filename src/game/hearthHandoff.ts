@@ -5,11 +5,15 @@ import { clamp, smooth } from '../util';
 import type { Scholar } from '../entities/models/scholar';
 import { scholarTalk } from '../world/houses/library';
 import { LOCK, RELIC, type HearthKey } from '../world/trials/hearthKey';
+import { KEY_SIZE } from '../world/trials/sunkenKey';
 
 const ease = (t: number, a: number, b: number) => smooth(clamp((t - a) / (b - a), 0, 1));
 const v = (x: number, y: number, z: number) => new Vec3(x, y, z);
 const up = v(0, 1, 0);
 export const HANDOFF = 14.3;
+// Distance from the wrist to the key's centre. The compass points extend
+// 53 mm from the bow's centre, so leave the nearest point 25 mm past the wrist.
+export const KEY_REST = KEY_SIZE.long / 2 - KEY_SIZE.ring + 0.053 + 0.025;
 export const HEARTH = { click: 8.54, opens: 8.88, open: 10.66, lifts: 11.92, seated: 13.14 };
 // The bow, 8 mm thick, sits between index pad and thumb. Its shaft
 // follows the fingers (-Y in hand space), including the wrist's quarter turn.
@@ -95,8 +99,8 @@ export function atHearth(s: Scholar, cache: HearthKey) {
       }
     }
     right.updateWorldMatrix(true, false);
-    hand.copy(right.localToWorld(v(0, -0.097, -0.03)));
     right.getWorldQuaternion(resting).multiply(alongFingers);
+    hand.copy(right.localToWorld(v(0, 0, -0.034))).addScaledVector(v(1, 0, 0).applyQuaternion(resting), KEY_REST);
     plain.visible = true;
     // Once seated, the lock constrains the shaft while he releases his grip.
     const seated = ease(t, 7.36, 7.89);

@@ -20,7 +20,7 @@ import { discover, discovered } from './discovered';
 import { acceptTrials } from './trialsQuest';
 import { buildKeyProp, placeKey, type KeyProp } from '../world/trials/keyProp';
 import { libraryHearths, scholarTalk } from '../world/houses/library';
-import { atHearth, HANDOFF, HEARTH } from './hearthHandoff';
+import { atHearth, HANDOFF, HEARTH, KEY_REST } from './hearthHandoff';
 import { reachForKey } from './hearthReach';
 import { rubbleSounds } from '../core/sounds/rubble';
 import { trialSceneSounds } from '../core/sounds/trialScenes';
@@ -39,11 +39,12 @@ type Local = readonly [along: number, side: number, up: number];
  *  key (its look drawn most of the way to the key). */
 interface KeyShot { at: number; from: Local; to: Local; look: Local; lookTo?: Local; fov: number; track?: boolean; what: string }
 
-/** The fire shots use [across, out from wall, height]. The last two shots
+/** The fire shots use [across, out from wall, height]. The opening camera's
+ * heights are offsets from the selected hero's standing eye level. The last two shots
  * return to the line between Hollis and the hero for the handoff. */
 export const SHOTS: readonly KeyShot[] = [
-  { at: 0, from: [-0.36, 2.95, 1.60], to: [-0.57, 2.73, 1.65], look: [-0.98, 1.64, 1.27],
-    lookTo: [-0.87, 1.84, 1.42], fov: 35, what: 'Hollis draws a little iron key' },
+  { at: 0, from: [-0.36, 2.95, 0], to: [-0.57, 2.73, 0.04], look: [-0.98, 1.64, 1.36],
+    lookTo: [-0.87, 1.84, 1.48], fov: 35, what: 'Hollis draws a little iron key' },
   { at: 1.75, from: [-0.31, 2.76, 1.64], to: [-0.16, 2.64, 1.68], look: [-0.87, 1.54, 1.53],
     fov: 29, what: 'Hollis catches the hero looking at the wrong key' },
   { at: 5.5, from: [0.69, 3.34, 1.42], to: [0.61, 3.19, 1.41], look: [-0.37, 0.86, 0.99],
@@ -108,9 +109,7 @@ const _wrist = new Vec3(), _knuckles = new Vec3(), _joint = new Vec3(), _face = 
 let palmYaw = Math.PI / 2;
 const palmYawNow = (): number => palmYaw;
 
-/** Where the key's middle lies on his right palm as last drawn (the world): between his wrist and his knuckles, off the
- *  palm's face, as the ruins' waking has it (game/ruinsWake.ts, which this stands apart from so the talk can load the
- *  scene without loading the ruins); a point before him if his model has no hands. */
+/** Seat the bow over his palm, with the shaft pointing along the fingers. */
 function palmOf(hero: Player, into: Vec3): Vec3 {
   const hand = hero.model.hands?.R;
   if (hand) {
@@ -122,7 +121,7 @@ function palmOf(hero: Player, into: Vec3): Vec3 {
     _face.set(0, 0, -1).transformDirection(hand.vis.matrixWorld);
     _fingers.copy(_knuckles).sub(_wrist);
     palmYaw = Math.atan2(-_fingers.z, _fingers.x);
-    return into.copy(_wrist).lerp(_knuckles, 0.94).addScaledVector(_face, 0.03);
+    return into.copy(_wrist).addScaledVector(_fingers.normalize(), KEY_REST).addScaledVector(_face, 0.034);
   }
   const f = hero.facing, fx = Math.sin(f), fz = Math.cos(f);
   return into.set(hero.pos.x + fx * 0.4 - fz * 0.2, 1.15, hero.pos.z + fz * 0.4 + fx * 0.2);
@@ -229,6 +228,8 @@ function stage(p: Playing, k: number, t: number, dt: number, key: Vec3 | null): 
     ? p.fire.world(into.set(coords[0], coords[2], coords[1])) : at(p, coords, into);
   point(s.from, _a); point(s.to, _b);
   p.staged.pos.copy(_a).lerp(_b, u);
+  // Match the standing first-person camera in core/renderer.ts.
+  if (k === 0) p.staged.pos.y += G.player.model.height * 0.9;
   point(s.look, _a); point(s.lookTo ?? s.look, _b);
   p.staged.look.copy(_a).lerp(_b, u);
   // (a shot that follows the key looks mostly at it)

@@ -33,7 +33,7 @@ export function reachForKey(t: number): void {
     const reach = smooth(clamp((t - start - (left ? 0.16 : 0)) / 1.17, 0, 1));
     // Slow the wrists as the hands converge, leaving the teeth visible until the cut.
     wrist.set(side * (0.24 - reach * (left ? 0.084 : 0.093) - 0.017 * pinch),
-      -0.38 + reach * (left ? 0.275 : 0.313) + 0.018 * pinch,
+      -0.38 + reach * (left ? 0.227 : 0.255) + 0.018 * pinch,
       -0.25 - reach * (left ? 0.2 : 0.26) - 0.03 * pinch).applyMatrix4(cam.matrixWorld);
     pole.set(side * 0.55, -1, 0.2).transformDirection(cam.matrixWorld);
     // Hand -Y points down the fingers, -Z out of the palm.
