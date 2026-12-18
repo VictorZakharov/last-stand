@@ -10,6 +10,7 @@ import { ROOMS } from './ahead';
 import { PIPELINES } from './pipelinesAside';
 import { G } from '../state';
 import { isLettered } from '../core/lettered';
+import { liesInLayers } from '../core/inLayers';
 
 /** the kinds of see-through the engine holds, the floats of each (`SeeKind` in its common.wgsl), and how far under
  *  the hero's floor is still clear of his hole (`FLOOR_CLEAR` in core/seeThrough.ts) */
@@ -277,7 +278,9 @@ export class SeeKinds {
   /** `flagsOf` but for a roof opened whole. */
   private ownFlags(material: Seen): number {
     const see = material.seeThrough as SeeThrough | undefined;
-    if (!see) return 0;
+    // (a blended stand-in for a solid thing, a ghost or a fade's copy, marked as lying in layers: the nearest alone)
+    const layered = TUNE.oneLayer > 0 && material.transparent && liesInLayers(material) ? SEE_FLAGS.oneLayer : 0;
+    if (!see) return layered;
     const whole = material.depthWrite && material.opacity >= 1 && material.blending === NormalBlending;
     // (a cover left as a smooth ghost: blended by the share the rule leaves, whatever its material says of its own
     // blending; the nearest of a house's layers alone drawn, a column a layer of its own under them: the nearest
@@ -306,7 +309,7 @@ export class SeeKinds {
     const under = TUNE.columnsUnder > 0 && see.blended === true && see.reach !== undefined && material.transparent;
     return (see.blended === true ? SEE_FLAGS.thinned : 0) | (solid ? SEE_FLAGS.solid : 0)
       | (under ? SEE_FLAGS.underLayers : 0)
-      | (material.transparent && this.oneLayer(see) ? SEE_FLAGS.oneLayer : 0)
+      | (material.transparent && this.oneLayer(see) ? SEE_FLAGS.oneLayer : layered)
       | (material.transparent && this.gone(see) ? SEE_FLAGS.gone : 0);
   }
 

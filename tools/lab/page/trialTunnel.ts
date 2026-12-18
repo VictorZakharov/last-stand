@@ -69,7 +69,7 @@ export interface TrialTunnelOptions {
 
 /** A stand along the tunnel: its name, where he stands (x, z), the way along it he faces, and how much of the
  *  chamber it opens onto (0 to 1: the room's `chamberSeenFrom`). */
-interface Stand { name: string; at: readonly [number, number]; facing: number; opens: number }
+export interface Stand { name: string; at: readonly [number, number]; facing: number; opens: number }
 
 /** A way the camera is tried: its view, the pitch asked of it (`lookBy`'s y, past either end), and its name. */
 interface Try { view: ViewMode; pitch: number; name: string }
@@ -155,7 +155,7 @@ const UNREAD: CanvasBox = { left: 0, bottom: 0, width: 1, height: 1 };
 
 /** The stands, from where he arrives at the old stair, along the west leg, round the bend, down the steps, to the
  *  mouth: each faced both ways along the tunnel by the turns. */
-function stands(): Stand[] {
+export function stands(): Stand[] {
   const enter = insideOf('trials');
   const placed: Omit<Stand, 'opens'>[] = [
     { name: 'where he arrives', at: [enter.x, enter.z], facing: enter.facing },

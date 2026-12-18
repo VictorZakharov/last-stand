@@ -185,6 +185,13 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   sides attacked and stayed close. The hero must fall unless `--canary` keeps the guard timer up.
 - `trialZoom.ts`: `lab trialzoom` turns the wheel in at the window's middle from where the camera starts (a run in the crypt and the Thornwood, the village, the tunnel, the chamber by the stone, the Deep; from above and over the shoulder: a pinch goes through the same `zoomBy`), reading the camera's target before and after: the wheel in never takes it out, three notches bring it in by 15% where it starts past the view's closest (a room's boom starts at its closest, 1.6 m), and from above it reaches `CAMERA.minZoom`. Out by `leaveRoom`, his own zoom and boom must be given back. On main the chamber's 0.75, the tunnel's 0.6 and the Deep's 0.95 stopped the wheel ("cannot zoom in the camera in top down"), and over the shoulder the chamber's wheel in pushed the camera out. Its canary puts the chamber's zoom as main had it (from its start out to 1.3) on the room's data, as the room
   holds it again whenever he leaves the tunnel.
+- `trialZoomSame.ts`: `lab trialzoom --same` (some 120 s with its canaries) stands him at each of the tunnel's
+  stands, the camera from above turned four ways, and reads the room at the zoom's farthest and its closest: what
+  it cut (`cutNow`) and which of its parts are drawn must be the same, the tunnel's caps left out (shown to a
+  camera over them alone). Every ghost and fade copy drawn must carry `inLayers` and be flagged `ONE_LAYER` by the
+  engine. Its canaries: the room cut from the camera's own eye (`ROOM_CUT.fromCamera` in src/game/rooms.ts) and
+  `TUNE.oneLayer` 0. First run: 24 views, none differ, 12 ghosts each one layer deep; before, zoomed in under the
+  cut height the arch stood whole and the chamber undarkened, and the arch's ghost stacked its stones.
 - `trialCovered.ts`: `lab trialzoom`'s cover (`--cover` alone, some 130 s), the chamber and the Deep from above at
   their outermost zoom, at the outside's stands and three before the tunnel's mouth, each turned four ways: the
   share of the frame where the rays' first hit is anything off the island's floor with that floor behind it, named
