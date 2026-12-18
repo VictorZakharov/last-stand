@@ -75,6 +75,8 @@ export interface PerfOptions {
   partnersUnseen?: boolean;
   /** with `--partners`, this many frames in a row of them filmed before the phases (`--partners-film`) */
   partnersFilm?: number;
+  /** with `--partners`, the whole screen pictured with them drawn whole and on the ladder (`--partners-pictures`) */
+  partnersPictures?: boolean;
   biome: BiomeId;
   view: renderer.ViewMode;
   /** the way the hero faces and casts, degrees (0 is +z) */
@@ -1186,6 +1188,12 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
       const film = await (await import('./perfPartners')).filmPartners(lab, options.partnersFilm);
       moments.push(...film);
       lines.push(`the partners filmed: ${film.length} frames in a row`);
+    }
+    if (party && options.partnersPictures) {
+      const pictures = await import('./perfPartnersPictures');
+      const pictured = await pictures.picturePartners(lab, () => RUST.bridge?.stats.triangles ?? 0);
+      moments.push(...pictured);
+      lines.push(...pictured.map((moment) => `  pictured, ${moment.label}`));
     }
     if (budget !== undefined) lines.push(`the particles' fill held to ${budget} times the scene's (perf --budget)`);
     if (come) lines.push(waveLine(come), ...censusLines(await bodyCensus(lab)));

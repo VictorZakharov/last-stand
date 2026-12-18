@@ -131,6 +131,11 @@ export default {
       help: 'with --partners, that many frames in a row of them walking round the hero, before the phases, made '
         + 'into an mp4 at 60 a second (out/perf/film/partners.mp4)',
     },
+    'partners-pictures': {
+      kind: 'switch',
+      help: 'with --partners, the whole screen pictured with them drawn whole and then on the ladder of detail, '
+        + 'each picture labelled with the triangles the frame drew and the heroes\' (out/perf)',
+    },
     'partners-unseen': {
       kind: 'switch',
       help: 'with --partners, each copy kept and moved but neither posed nor drawn, as a partner away in a run is: '
@@ -248,6 +253,7 @@ export default {
       partners: options.partners === undefined ? 0 : Math.round(options.partners),
       partnersClass: options['partners-class'], partnersUnseen: options['partners-unseen'],
       partnersFilm: options['partners-film'] === undefined ? undefined : Math.round(options['partners-film']),
+      partnersPictures: Boolean(options['partners-pictures']),
       frames: Boolean(options.frames),
       lobby: Boolean(options.lobby),
       requireHit: Boolean(options['require-hit']),
