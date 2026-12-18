@@ -47,14 +47,13 @@ function blankSource(): string {
 
 /** Every card waited for till its picture comes, then each picture read for its ink: a card with none, or a picture
  *  with no curio in it, is a problem. Returns the frames waited. */
-export async function picturesCome(lab: Lab, f: Findings, canary: boolean): Promise<number> {
-  const waiting = (): number => cardImages().filter((img) => !img.getAttribute('src')).length;
+export async function picturesCome(lab: Lab, f: Findings, canary: boolean, images = cardImages()): Promise<number> {
+  const waiting = (): number => images.filter((img) => !img.getAttribute('src')).length;
   let frames = 0;
   for (; frames < PICTURES_FRAMES && waiting(); frames++) {
     await lab.step(1);
     if (frames % 30 === 0) await window.__labClock.realFrame();
   }
-  const images = cardImages();
   const planted = canary ? images.find((img) => img.getAttribute('src')) : undefined;
   const kept = planted?.getAttribute('src') ?? null;
   if (planted) planted.src = blankSource();

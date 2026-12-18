@@ -50,7 +50,9 @@ export function curioPicture(element: Element, w: number, h: number): Painted | 
         c.fillStyle = shade;
         c.fillRect(-1, -1, 2, 2);
         c.restore();
-        c.drawImage(image!, 0, 0, w, h);
+        // Shop cards can be wider or taller than the square portrait.
+        const side = Math.min(w, h);
+        c.drawImage(image!, (w-side)/2, (h-side)/2, side, side);
       }
       if (making) spinner(c, w, h, turn);
     },
