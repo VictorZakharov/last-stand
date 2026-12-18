@@ -21,6 +21,7 @@ import { acceptTrials } from './trialsQuest';
 import { buildKeyProp, placeKey, type KeyProp } from '../world/trials/keyProp';
 import { libraryHearths, scholarTalk } from '../world/houses/library';
 import { atHearth, HANDOFF, HEARTH } from './hearthHandoff';
+import { reachForKey } from './hearthReach';
 import { rubbleSounds } from '../core/sounds/rubble';
 import { trialSceneSounds } from '../core/sounds/trialScenes';
 import { burst, col, particles } from '../fx/particles';
@@ -96,6 +97,11 @@ export const keySceneAt = (): number | null => (playing ? playing.held ?? G.time
 export const keyShown = (): boolean => playing?.key.node.visible ?? false;
 /** The shot showing now, or null. */
 export const keySceneShot = (): number | null => playing?.cam.showing ?? null;
+/** Only the opening shot is through the hero's eyes, whatever view they play in. */
+export function poseKeyReach(): void {
+  const t = keySceneAt();
+  if (playing?.shot === 0 && t !== null && t >= 0.8) reachForKey(t);
+}
 
 const _wrist = new Vec3(), _knuckles = new Vec3(), _joint = new Vec3(), _face = new Vec3(), _fingers = new Vec3();
 /** the way his fingers point from his wrist (the key's yaw, as the stair's wake turns it), as `palmOf` last read it */
@@ -187,6 +193,7 @@ export function playKeyScene(): boolean {
     began: G.time, shot: -1, still: lessMotion(), cam: new SceneCamera(), key, look: new Vec3(),
     staged: { pos: new Vec3(), look: new Vec3(), fov: 46 }, said: null, lights: [], done: new Set(), origin, along, across, held: null,
   };
+  playing.cam.staged.worldArms = true;
   playing.cam.begin();
   scholarTalk.talking = true;
   showUi(false);
@@ -228,6 +235,12 @@ function stage(p: Playing, k: number, t: number, dt: number, key: Vec3 | null): 
   if (!p.still && s.track && key) p.staged.look.lerp(key, 0.8);
   heldLook(p.staged.pos, p.staged.look);
   p.staged.fov = s.fov;
+  // Keep the near plane clear of the forearms entering from below.
+  p.cam.staged.near = k === 0 ? 0.16 : undefined;
+  // The merged sleeves are culled at the hero's usual mark. Draw the rig's
+  // own pieces together for the reach, including when scrubbing into the shot.
+  if (k === 0 && p.shot !== 0) G.player.heroAsOne.pause();
+  if (k !== 0 && p.shot === 0) G.player.heroAsOne.resume();
   if (p.held !== null) p.cam.put(k, p.staged.pos, p.staged.look, p.staged.fov);
   else p.cam.follow(k, p.staged.pos, p.staged.look, p.staged.fov, dt);
   p.shot = k;
@@ -352,6 +365,7 @@ const _fill = new Vec3(), _keyLight = new Vec3();
 /** The scene ended or skipped: the key put away, the hero let go, the views glide back, the panels return. */
 function finish(p: Playing): void {
   playing = null;
+  if (p.shot === 0) G.player.heroAsOne.resume();
   p.fire.stop();
   p.score.stop();
   p.face.stop();

@@ -51,7 +51,7 @@ const realNow = (): number => window.__labClock.realNow();
 
 const MOST = 1700, SETTLE = 30;
 /** the key scene's shots pictured (s) and the victory's */
-const KEY_PICTURES = [1.5, 1.9, 2.4, 4.2, 4.4, 6.3, 7.4, 8.0, 8.7, 11.4, 13.9, 16.0, 18.3, 21.0], VICTORY_PICTURES = [1.95, 3.6, 4.84, 5.88, 7.3, 9.15];
+const KEY_PICTURES = [1.5, 1.7, 1.9, 2.4, 4.2, 4.4, 6.3, 7.4, 8.0, 8.7, 11.4, 13.9, 16.0, 18.3, 21.0], VICTORY_PICTURES = [1.95, 3.6, 4.84, 5.88, 7.3, 9.15];
 
 /** Hollis's card opened, and the reply that takes the Trials clicked, as a player clicks it. */
 function takeTheKey(): void {
@@ -182,6 +182,20 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
     holdKeyScene(t);
     await lab.step(34);
     if (cache && shut) {
+      if (t === 1.7) {
+        const hero = G.player.model.hands!;
+        const tips = [hero.L, hero.R].map(h => {
+          const index = h.f[0];
+          return index.j[2].localToWorld(new Vec3(0, -index.len[2], 0)).project(G.camera);
+        });
+        // Hollis holds the ring (the origin). The free teeth are 111 mm along the shaft.
+        const key = cache.plain.localToWorld(new Vec3(0.111, -0.01, 0)).project(G.camera);
+        const gap = Math.hypot((tips[1].x - key.x) * G.camera.aspect, tips[1].y - key.y) / 2;
+        lines.push(`  reach: right index to key ${(100 * gap).toFixed(1)}% of frame height`);
+        if (!tips.every(v => Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) < 1)
+          || tips[0].x >= tips[1].x || gap > 0.2) problems.push('key: hero did not reach for the iron key with both hands in view');
+      }
+      if (t === 1.9 && G.player.model.root.position.length() > 0.1) problems.push('key: hero still at the camera after the cut');
       if (t <= 8.7) {
         const hand = builtRoom('library').folk!()!.hands[1];
         const bow = hand.vis.worldToLocal(cache.plain.getWorldPosition(new Vec3()));
@@ -220,8 +234,10 @@ async function keyScene(lab: Lab, seen: Seen, canary: boolean, stall: boolean): 
   // (skipped by E held)
   await inLibrary(lab);
   takeTheKey();
-  await lab.step(60);
+  // The hold completes during the reach, before the cut to Hollis.
+  await lab.step(30);
   const skip = await holdToSkip(lab, keyScenePlaying);
+  if (G.player.model.root.position.length() > 0.1) problems.push('key: hero stayed at the camera after skipping the reach');
   lines.push(`  skipped by E held: ${skip.frames} frames, prompt ${skip.promptShown ? 'shown' : 'never shown'}`);
   if (!skip.ended) problems.push('key: E held did not skip it');
   if (!skip.promptShown) problems.push('key: no skip prompt was drawn');
@@ -359,13 +375,13 @@ async function filmKey(lab: Lab, seen: Seen): Promise<void> {
   canvas.width = innerWidth;
   canvas.height = innerHeight;
   const ctx = canvas.getContext('2d', { alpha: false })!;
-  const frames = Math.round(KEY_SCENE.for * 30), drawing = lab.drawing;
+  const frames = Math.round((KEY_SCENE.for + KEY_SCENE.back) * 30), drawing = lab.drawing;
   const said = new Set<string>();
   try {
     for (let i = 0; i < frames; i++) {
       lab.drawing = true;
       await lab.step(1);
-      if (!keyScenePlaying()) throw new Error(`Hollis scene ended at frame ${i} of ${frames}`);
+      if (i < KEY_SCENE.for * 30 && !keyScenePlaying()) throw new Error(`Hollis scene ended at frame ${i} of ${frames}`);
       const { left, top, width, height } = frameRect();
       ctx.drawImage(drawnCanvas(), left, top, width, height, 0, 0, canvas.width, canvas.height);
       const png = canvas.toDataURL('image/jpeg', 0.93);
