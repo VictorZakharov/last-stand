@@ -5,6 +5,7 @@
 // and at once where the reveal is skipped (`revealAllNow` takes the chips' `reveal` away). Sizes are px of the lobby's
 // scale.
 import { drawModal } from './modalSheet';
+import { BANK_SHEET } from './bankSheet';
 import { now } from './kit/motion';
 import { runsOnTheClock } from './kit/sheetDirty';
 import { INK, INK_DIM } from './kit/theme';
@@ -59,6 +60,7 @@ const SHEET: Sheet = [
   // (the fall's wave choices side by side, as the page's own row is: a column left the engine's presses elsewhere)
   { at: '#summary .sm-duo', flex: true, box: { direction: 'row', gap: 12, shrink: 0 } },
   { at: '#summary .sm-duo .btn', box: { grow: 1, basis: 0, minWidth: 0 } },
+  ...BANK_SHEET,
 ];
 
 /** The run's summary drawn by the engine from now on. */
