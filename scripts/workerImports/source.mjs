@@ -8,6 +8,9 @@ export const DOM_NAMES = ['document', 'window', 'localStorage', 'sessionStorage'
 // attack's: before a colon, where a ternary's `? window :` stands after its `?`)
 const DOM_PATTERN = new RegExp(`(?<![.\\w$])(${DOM_NAMES.join('|')})(?![\\w$])`, 'g');
 const AS_KEY = /^\s*:/;
+// a class's field of the same name (`window = 0;`, a foot's stride window in models/ik.ts): first on its line, set by
+// `=` and never compared; the page's own is never assigned whole
+const AS_FIELD = /^\s*=(?!=)/;
 
 // where code may change what it is: a comment, a string, a template literal, a brace
 const IN_CODE = /[/'"`{}]/g;
@@ -189,11 +192,19 @@ export function globsOf(text) {
 export function domNamesIn(text) {
   const code = blanked(text, { strings: true });
   const named = [...code.matchAll(DOM_PATTERN)];
-  const used = named.filter((match) => !AS_KEY.test(code.slice(match.index + match[0].length)) || keyless(code, match));
+  const used = named.filter((match) => !asKey(code, match) && !asField(code, match));
   return [...new Set(used.map((match) => match[1]))];
 }
 
-/** Whether a name followed by a colon is still code's use of it (`cond ? window : other`), never an object's key. */
-function keyless(code, match) {
-  return /\?\s*$/.test(code.slice(0, match.index));
+/** Whether a name followed by a colon is an object's key, never code's use of it (`cond ? window : other`). */
+function asKey(code, match) {
+  const after = code.slice(match.index + match[0].length);
+  return AS_KEY.test(after) && !/\?\s*$/.test(code.slice(0, match.index));
+}
+
+/** Whether a name is a class's field declared at the start of its line (`window = 0;`). */
+function asField(code, match) {
+  const lineStart = code.lastIndexOf('\n', match.index - 1) + 1;
+  const before = code.slice(lineStart, match.index);
+  return /^\s*$/.test(before) && AS_FIELD.test(code.slice(match.index + match[0].length));
 }

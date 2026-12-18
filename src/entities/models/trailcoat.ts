@@ -3,6 +3,7 @@
 import { type Geometry, type Texture } from '../../engine/api/index.ts';
 import { textureFromCanvas, oiled, wool } from '../../core/textures';
 import { TAU } from '../../util';
+import { newCanvas } from '../../core/canvasMaker';
 
 type Cut = 'body' | 'tails' | 'quiver';
 const maps = new Map<string, Texture>();
@@ -107,7 +108,7 @@ export function needlework(cut: Cut, finish: Finish = 'fern'): Texture {
   const key = cut + finish, [field, inset, dart, thread] = cloth[finish];
   const cached = maps.get(key);
   if (cached) return cached;
-  const cv = document.createElement('canvas');
+  const cv = newCanvas(1, 1);
   const w = cv.width = cut === 'quiver' ? 256 : 512, h = cv.height = 512;
   const c = cv.getContext('2d')!;
   c.fillStyle = cut === 'quiver' ? '#64402a' : field;
@@ -180,7 +181,7 @@ export function needlework(cut: Cut, finish: Finish = 'fern'): Texture {
 export function mantleLeather(): Texture {
   const cached = maps.get('mantle');
   if (cached) return cached;
-  const cv = document.createElement('canvas');
+  const cv = newCanvas(1, 1);
   cv.width = 512; cv.height = 256;
   const c = cv.getContext('2d')!;
   c.fillStyle = '#674331'; c.fillRect(0, 0, 512, 256);

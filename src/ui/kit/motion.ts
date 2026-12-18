@@ -2,10 +2,10 @@
 // them, on the page's own clock as CSS runs them, and their easing curves. Reduced motion stills them, as each
 // stylesheet's `prefers-reduced-motion` rule did.
 
-const still = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+import { reducedMotion } from '../../core/reducedMotion';
 
-/** Whether the player asked for reduced motion: each animation goes straight to where it ends. */
-export const reducedMotion = (): boolean => !!still?.matches;
+/** Whether the player asked for reduced motion: each animation goes straight to where it ends (core/reducedMotion.ts). */
+export { reducedMotion };
 
 /** how far the kit's animations are put ahead of the page's clock (s): `finishMotion` */
 let ahead = 0;

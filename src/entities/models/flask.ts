@@ -16,7 +16,7 @@ import { hold, fistReach, fistTurn, seatHeld, SLANT, type Hand } from './hands';
 import { solveArm } from './armIK';
 import { GRIPPED_FLEXION, wristTurn, type BodyShape } from './anatomy';
 import { tunable } from '../../core/tuning';
-import { dirFromEyes, fromEyes } from '../viewModel';
+import { dirFromEyes, fromEyes } from '../eyesFrame';
 import type { MaterialKit } from '../../types';
 
 const _t = new Vec3(), _f = new Vec3(), _m = new Vec3(), _w = new Vec3(), _d = new Vec3();

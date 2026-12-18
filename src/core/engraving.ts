@@ -6,6 +6,7 @@ import { Attribute, CanvasTexture, Geometry, NoColorSpace, SRGBColorSpace } from
 import { albedoPixels, ctx2d, readCtx2d, steel } from './textures';
 import { deriveMaps, steelTint, type BasePixels, type DerivedPixels, type Tint } from './engravingMaps';
 import { clamp, mulberry } from '../util';
+import { newCanvas } from './canvasMaker';
 
 type Ctx = CanvasRenderingContext2D;
 type Pt = [number, number];
@@ -144,7 +145,7 @@ function derive(hc: HTMLCanvasElement, base: BasePixels | null, tint: Tint) {
 /** The three maps as textures, from their pixels. */
 function mapsOf(pixels: DerivedPixels, w: number, h: number) {
   const mk = (data: Uint8ClampedArray, srgb: boolean) => {
-    const c = document.createElement('canvas');
+    const c = newCanvas(1, 1);
     c.width = w;
     c.height = h;
     ctx2d(c).putImageData(new ImageData(data as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
@@ -158,7 +159,7 @@ function mapsOf(pixels: DerivedPixels, w: number, h: number) {
 
 /** The engraved steel atlas's heights, drawn (cheap: the strokes; the maps from them are what costs). */
 function steelHeights(): HTMLCanvasElement {
-  const hc = document.createElement('canvas'); hc.width = hc.height = ATLAS;
+  const hc = newCanvas(1, 1); hc.width = hc.height = ATLAS;
   const c = readCtx2d(hc);
   c.fillStyle = '#808080'; c.fillRect(0, 0, ATLAS, ATLAS);
   const at = (r: SteelRegion, draw: (c: Ctx, w: number, h: number) => void) => {
@@ -232,7 +233,7 @@ export function embroidered(w: number, h: number, outline: Pt[], field: [number,
   return made;
 }
 function drawPanel(w: number, h: number, outline: Pt[], field: [number, number, number], thread: [number, number, number], motif?: (c: Ctx, w: number, h: number) => void) {
-  const hc = document.createElement('canvas'); hc.width = w; hc.height = h;
+  const hc = newCanvas(1, 1); hc.width = w; hc.height = h;
   const c = readCtx2d(hc);
   c.fillStyle = '#808080'; c.fillRect(0, 0, w, h);
   // weave: fine diagonal ribs
@@ -250,7 +251,7 @@ function drawPanel(w: number, h: number, outline: Pt[], field: [number, number, 
     c.closePath();
   };
   // the border: two raised cords with a running interlace between them
-  const mask = document.createElement('canvas'); mask.width = w; mask.height = h;
+  const mask = newCanvas(1, 1); mask.width = w; mask.height = h;
   const mc = readCtx2d(mask);
   for (const [inset, lw] of [[10, 5], [30, 5]] as const) { path(inset); c.strokeStyle = '#fff'; c.lineWidth = lw; c.stroke(); }
   path(20); c.setLineDash([7, 5]); c.strokeStyle = '#e8e8e8'; c.lineWidth = 9; c.stroke(); c.setLineDash([]);

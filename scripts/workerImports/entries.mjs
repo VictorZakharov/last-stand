@@ -13,14 +13,26 @@
 /** Each entry's policy, by its path from the repository's root. */
 // (in alphabetical order, held by its test: check:sorted reads one-line entries alone)
 export const ENTRIES = {
-  // Not held: the hands' sculpt is `hands.ts`, which makes the hands' materials as well as their shapes, and loads
-  // `core/materials.ts` (the page's `document`, and its cookies), `core/textures.ts` (`document`'s canvases) and
-  // `core/tuning.ts` (`window`'s dev hooks). Held once the sculpt is a module of its own that loads none of them.
-  'src/entities/models/hands.worker.ts': { held: false, allowed: {} },
-  // Not held: the head's sculpt is `head.ts`, which draws its face maps on `document`'s canvases and loads
-  // `core/materials.ts`, `core/textures.ts` (`document`), and `armor.ts`, which loads `engine/rustCalls.ts` (the
-  // engine's bridge) and `core/tuning.ts` (`window`). Held once the sculpt is a module of its own that loads none.
-  'src/entities/models/head.worker.ts': { held: false, allowed: {} },
+  // Held since the heroes' builders load nothing of the page (the pose worker's untangling: canvases from
+  // core/canvasMaker.ts, kept choices from core/choicesKept.ts, the eyes' maths in entities/eyesFrame.ts).
+  'src/entities/models/hands.worker.ts': { held: true, allowed: {} },
+  // Held as the hands' worker: `armor.ts` reaches the engine's free functions, which a worker loads for itself.
+  'src/entities/models/head.worker.ts': {
+    held: true,
+    allowed: {
+      'engine/rustCalls.ts': 'the engine\'s free functions, none till its module is loaded: a worker loads its own',
+    },
+  },
+  // Held: the heroes' builders, posed off the page (`entities/poseApart.ts`). It loads its own copy of the engine's
+  // module, for the cloth's drape and the legs.
+  'src/entities/models/pose.worker.ts': {
+    held: true,
+    allowed: {
+      // (its glue names window only to ask whether there is one)
+      'engine/pkg/bulwark.js': 'the engine\'s module, its own copy loaded for its free functions',
+      'engine/rustCalls.ts': 'the engine\'s free functions, from the copy it loads',
+    },
+  },
   'src/ui/barSculpt.worker.ts': {
     held: true,
     allowed: {
@@ -48,9 +60,13 @@ export const ENTRIES = {
       'ui/sculpt/sweep.ts': 'the sculpts\' kit, pure maths: no global of the page',
     },
   },
-  // Not held: the Marble Bust's stone is carved on the heroes' own head (`head.ts`, as the head worker's) and its
-  // neck from `core/materials.ts`'s kit (`document`). Held once the head's sculpt is a module of its own.
-  'src/world/bustStone.worker.ts': { held: false, allowed: {} },
+  // Held as the head's worker: the Marble Bust's stone is carved on the heroes' own head (`head.ts`).
+  'src/world/bustStone.worker.ts': {
+    held: true,
+    allowed: {
+      'engine/rustCalls.ts': 'the engine\'s free functions, none till its module is loaded: a worker loads its own',
+    },
+  },
   // Held: the stash's chest, the curios and their names, and the loft's thinning are its life's
   // (world/roomLives/home.ts, world/homeLoftLive.ts), laid by the builder as data (#1506).
   'src/world/houses/home.ts': { held: true, allowed: {} },

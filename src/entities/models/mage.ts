@@ -45,6 +45,7 @@ import { SCHOOLS } from '../../data/schools';
 import type { ActionState, AnimState, Gear, Model } from '../../types';
 import { built, type ModelSteps } from './steps';
 import { tunable } from '../../core/tuning';
+import { newCanvas } from '../../core/canvasMaker';
 import { groundHeight } from '../../world/ground';
 
 const WHITE = new Color(0xffffff);
@@ -111,7 +112,7 @@ function diamondColumn(c: CanvasRenderingContext2D, w: number, h: number): void 
 let runes: CanvasTexture | undefined;
 function forearmRunes(): CanvasTexture {
   if (runes) return runes;
-  const N = 1024, cv = document.createElement('canvas');
+  const N = 1024, cv = newCanvas(N, N);
   cv.width = N;
   cv.height = N;
   const c = ctx2d(cv);

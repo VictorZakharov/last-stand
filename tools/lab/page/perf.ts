@@ -229,6 +229,8 @@ interface Phase {
   hits?: number[];
   /** with `--partners`: their copies' update, a frame's mean (ms), each copy's and all of theirs */
   partners?: { each: number; all: number; own: number; posed: number };
+  /** the pose worker's line for the phase (`poseApartLine`), while it poses the partners */
+  apart?: string[];
 }
 
 /** the partners walking round the hero while a phase is timed (`--partners`), none solo */
@@ -308,6 +310,7 @@ async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMateria
   await waitForGpu();
   const frame = now() - start - readFor;
   await nextTask();
+  await poseApartCaughtUp();
   const timed = perfHud.lastPerfFrame();
   const drawn = engineDrawn();
   const { fill, whole, kept, pixels } = particleFill();
@@ -353,6 +356,7 @@ async function timePhase(lab: Lab, name: string, count: number, input: (f: numbe
   const hits: number[] | undefined = watchHits ? [] : undefined;
   const phase: Phase = { name, frames: [], gpu: [], hits };
   party?.reset();
+  poseApartLine();
   const shown = shownMaterials(G.scene);
   const off = hits && on('dummyHit', () => hits.push(phase.frames.length));
   try {
@@ -364,6 +368,7 @@ async function timePhase(lab: Lab, name: string, count: number, input: (f: numbe
     off?.();
   }
   if (party) phase.partners = party.spent();
+  if (party) phase.apart = poseApartLine();
   return phase;
 }
 
@@ -432,6 +437,46 @@ async function storageCanary(lab: Lab): Promise<{ lines: string[]; problems: str
 
 /** A phase as lines: its frame, the page's work and the GPU's, what it drew, the GPU by pass and the update by
  *  stage. */
+/** the pose worker's module where the tree has it (`src/entities/poseApart.ts`: an A/B's other side may not) */
+const POSE_APART_MODULE = Object.values(import.meta.glob<typeof import('../../../src/entities/poseApart')>(
+  '../../../src/entities/poseApart.ts', { eager: true },
+))[0];
+
+/** the frames the pose worker's poses weren't all back by the next (`poseApartCaughtUp`) */
+let poseApartLate = 0;
+
+/**
+ * The pose worker's poses waited for after a frame is timed, outside it, while it poses the partners: the lab steps
+ * the next frame as soon as the GPU is done, and a player's screen waits for its next refresh, which the worker's
+ * replies come in. Without the wait the copies were posed in 29% of the frames, each waiting for its last pose. A
+ * frame they missed by a 100 waits is counted (`poseApartLate`): the worker slower than the frames.
+ */
+async function poseApartCaughtUp(): Promise<void> {
+  if (!POSE_APART_MODULE?.POSE_APART.on && !POSE_APART_MODULE?.POSE_APART.check) return;
+  if (!await POSE_APART_MODULE.poseApartSettled(100)) poseApartLate++;
+}
+
+/** What the pose worker did since the count was last read, as a line, while it poses the partners
+ *  (`--tune poseApart.on=1`): the poses sent, laid on the copies and not fitting, the worker's time a pose, its errors. */
+function poseApartLine(): string[] {
+  const tuned = POSE_APART_MODULE?.POSE_APART;
+  if (!tuned || (!tuned.on && !tuned.check)) return [];
+  const count = POSE_APART_MODULE.POSE_APART_CHECK;
+  if (tuned.check) {
+    const apart = count.worst > 0 ? `apart by ${count.worst.toExponential(2)} in ${count.where}` : 'the same to the bit';
+    const line = `  the pose worker held to the page: ${count.compared} poses, ${apart}`;
+    Object.assign(count, { compared: 0, worst: 0, where: '', firstApart: -1 });
+    return [line];
+  }
+  const line = `  the pose worker: ${count.sent} poses sent, ${count.laid} laid on the copies (${ms(count.pageMs)} in all), `
+    + `${count.unfit} not fitting, ${poseApartLate} frames late, `
+    + `${count.misnamed ? `the nodes apart (${count.misnamed}), ` : ''}${count.errors.length} errors`
+    + `${count.errors.length ? `: ${count.errors[0].split('\n')[0]}` : ''}`;
+  Object.assign(count, { sent: 0, laid: 0, unfit: 0, pageMs: 0, errors: [] });
+  poseApartLate = 0;
+  return [line];
+}
+
 /** What the partners' copies took of the update, a frame's mean. */
 function partnersLine(spent: { each: number; all: number; own: number; posed: number }): string {
   const posed = `each posed in ${Math.round(spent.posed * 100)}% of the frames`;
@@ -455,7 +500,7 @@ function phaseLines(phase: Phase, device?: Device): string[] {
       + `its records written ${ms(of((frame) => frame.renderParts.walk).median)}, `
       + `the engine's own ${ms(of((frame) => frame.renderParts.engine).median)}`,
     ...(device ? [deviceLine(device, gpu.whole)] : []),
-    ...(phase.partners ? [partnersLine(phase.partners)] : []),
+    ...(phase.partners ? [partnersLine(phase.partners), ...phase.apart ?? []] : []),
     `  draws ${Math.round(of((frame) => frame.draws).median)} (most ${most((frame) => frame.draws)}), programs `
       + `switched ${Math.round(of((frame) => frame.switches).median)} (most ${most((frame) => frame.switches)}), `
       + `materials switched ${Math.round(of((frame) => frame.materials).median)}, `
@@ -990,7 +1035,9 @@ async function intoTheHall(lab: Lab): Promise<Phase> {
 /** The run the set-up starts left for the village, at the hour `options` asks for, the hero where it says. */
 async function setUpVillage(lab: Lab, options: PerfOptions): Promise<void> {
   const facing = options.facing * Math.PI / 180;
-  await lab.setup({ view: options.view, facing, gear: options.gear, fresh: Boolean(options.quality) });
+  // (its `--tune` too: left out here, every `perf --village --tune` measured the game untuned, the posePace tune's
+  // and the pose worker's among them)
+  await lab.setup({ view: options.view, facing, gear: options.gear, fresh: Boolean(options.quality), tune: options.tune });
   if (options.hour !== undefined) holdHour(options.hour);
   await inVillage(lab, options.at ?? VILLAGE_SPOT, facing);
 }

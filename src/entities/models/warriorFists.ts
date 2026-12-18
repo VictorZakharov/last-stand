@@ -17,7 +17,7 @@
 import { Quat, Vec3 } from '../../engine/api/index.ts';
 import { reachArm, ramp, type Joints } from './rig';
 import { curve, type Keys } from './motion';
-import { fromEyes, fromScreen } from '../viewModel';
+import { fromEyes, fromScreen } from '../eyesFrame';
 import { lerp, smooth } from '../../util';
 import { POUNCE } from '../../data/balance';
 import { tunable } from '../../core/tuning';
