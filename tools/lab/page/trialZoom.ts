@@ -26,8 +26,9 @@ import * as cavern from '../../../src/world/trials/cavern';
 import { cutAtOnce, fadesFilmed, fadesRead, holdCutFades } from './trialFades';
 
 /** `lab trialzoom`'s options: `canary` holds the chamber's zoom from where it starts, as main's room did; `cover`
- *  reads what stands over the island's floor from above alone; `film` films the cut's fades by the stone alone. */
-export interface TrialZoomOptions { canary: boolean; cover: boolean; film?: boolean }
+ *  reads what stands over the island's floor from above alone; `film` films the cut's fades by the stone alone;
+ *  `same` reads the tunnel from above at both ends of the zoom alone (`trialZoomSame.ts`). */
+export interface TrialZoomOptions { canary: boolean; cover: boolean; film?: boolean; same?: boolean }
 
 const { cameraTargetZoom, holdZoom } = renderer;
 /** how far behind his shoulder the camera is coming to, or null on a commit that can't say (an A/B's other side) */
@@ -370,6 +371,7 @@ async function zoomRead(lab: Lab, options: TrialZoomOptions): Promise<Report> {
   lab.drawing = true;
   if (options.film) return fadesFilm(lab);
   if (options.cover) return coverAlone(lab, { lines, problems, moments }, options.canary);
+  if (options.same) return (await import('./trialZoomSame')).zoomSame(lab, options.canary);
   const was = G.arena.biome;
   for (const biome of ['crypt', 'forest'] as BiomeId[]) {
     if (G.arena.biome !== biome) G.arena.setBiome(biome);

@@ -73,6 +73,25 @@ The overhead film ends with three V presses at normal speed. The test follows ea
 both overhead banks still show at shoulder height and flags opacity jumps over 0.3. The canary hides a
 bank for one frame.
 
+## Any place cut away from above: two rules
+
+Any place that cuts itself away round the eye (`Room.cutAway`: a house, the Trials, a place of the future) keeps
+both, learned over days in the Trials (#1518):
+
+- **From above, it's cut from the top view's farthest eye, never the camera's own** (`topEyeFarthest` in
+  `core/renderer.ts`, passed by `game/rooms.ts`): the wheel brings the camera nearer and changes nothing else.
+  Cut from the camera, every rule keyed to the eye's height (the rock's cut height, the arch thinned once the eye
+  is over it, the chamber darkened while it's over the tunnel) flipped as the wheel took the eye under it, and
+  zoomed in the tunnel showed its arch whole and the chamber undarkened ("this is top down, and this is top down,
+  but zoomed, why are they different?"). What must follow the camera itself (a lid over a wall's top, shown only
+  to an eye over it: the tunnel's caps) reads `G.camera` on its own. `lab trialzoom --same` holds it.
+- **A blended stand-in for a solid thing is drawn its nearest layer alone** (`inLayers` in `core/inLayers.ts`,
+  the engine's `ONE_LAYER` as the hall's roof has it, `flagsOf` in `engine/seeKinds.ts`; worker-safe, kept by
+  a clone): a ghost of rock, a fade's blended copy of a part. Blended whole, each face along the eye's line is laid
+  over the last, and the Trials' arch's ghost seen from above along its tunnel was a stack of glass panes ("also wth
+  is this?"). Mark every such material where it's made (`ghostMaterial` in `world/trials/wallGhost.ts`, the fade
+  copies in `cutFade.ts` do); it needs no kind of see-through.
+
 ## A house from above: the rule, and the portico case
 
 Keep the village fog on through the last frame of a view switch that still has a share of the view from above

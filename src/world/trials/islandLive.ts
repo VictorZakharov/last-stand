@@ -3,7 +3,7 @@
 // or waking, the Waking Stone moving and its lights with it, the crystals' and the lanterns' light, motes in the
 // shaft, the zoom held close in the tunnel, and what's seen round the tunnel (`TUNNEL_SPACES`) with the walls cut away
 // as the eye looks.
-import { type Mesh, type Node, type PointLight, type UnlitMaterial, type Vec3, type LitMaterial }
+import { type Mesh, type Node, type PointLight, type UnlitMaterial, Vec3, type LitMaterial }
   from '../../engine/api/index.ts';
 import { CAMERA } from '../../data/balance';
 import { HOUSES } from '../../data/houses';
@@ -42,6 +42,8 @@ const BESIDE_MOUTH = 4;
 /** how far over the portal's top the eye stands before its arch is drawn as a ghost (m): over the shoulder the eye
  *  is under it, and the arch stands whole */
 const ARCH_ABOVE = 1;
+/** where the camera stands, read as the tunnel's caps are shown */
+const _camera = new Vec3();
 /** how far before and behind the portal's stones he stands under it, seen from above (m): his body's half width. Wider
  *  (1.2), the arch went from over the chamber as he stood on the steps just inside it, the view it's asked for in */
 const UNDER_ARCH = 0.3;
@@ -280,7 +282,9 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
         archFade.want(under ? 0 : behind && !thinned ? 1 : ARCH_GHOST.opacity);
         archFade.show();
       }
-      const over = !!tunnel && dark && eye.y > tunnel.top;
+      // (by the camera as it stands, not the eye the room is cut from, the top view's farthest: zoomed in under the
+      // walls' tops, their caps stood between it and him, a slab of rock across the foot of the frame)
+      const over = !!tunnel && dark && G.camera.getWorldPosition(_camera).y > tunnel.top;
       if (capsFade) {
         capsFade.want(over ? 1 : 0);
         capsFade.show();

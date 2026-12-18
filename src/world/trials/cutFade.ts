@@ -4,6 +4,7 @@
 // twin built beside it (`fadeTwin`): its meshes again, their geometry shared, in blended copies of their materials,
 // drawn in its place while it's on its way between shown and gone (`Fading`).
 import type { Material, Mesh, Node } from '../../engine/api/index.ts';
+import { inLayers } from '../../core/inLayers';
 
 /** how fast a part fades (its share a second: the chamber's own reveal's pace, `REVEAL.rate`, a little quicker, as a
  *  part is cut as the camera turns and the chamber as he walks) */
@@ -22,6 +23,8 @@ function fadingCopy(material: Material): Material {
   const copy = material.clone();
   copy.name = `${material.name} fade`;
   copy.userData.fadeBase = material.transparent ? material.opacity : 1;
+  // (a solid part's copy lies in layers as it fades: blended whole, the rock's faces along the eye's line stacked)
+  if (!material.transparent) inLayers(copy);
   copy.transparent = true;
   copy.depthWrite = false;
   return copy;

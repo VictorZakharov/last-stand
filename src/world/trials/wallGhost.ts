@@ -2,6 +2,7 @@
 // what stops him still shows from above (from play: "I should see obstacles too, otherwise why I cannot move there,
 // they should be semi transparent"). Cut whole, the front's rock left the floor running on under it to a bare edge.
 import { Attribute, DoubleSide, Geometry, LitMaterial, Mesh } from '../../engine/api/index.ts';
+import { inLayers } from '../../core/inLayers';
 
 /** the ghost's band of height (m about the floor: a body's height and a little over, where the rock stops him; its
  *  top cut level, as the roof's cut reads from above) and how much of the rock it shows */
@@ -14,7 +15,7 @@ export const ARCH_GHOST = { opacity: 0.55 } as const;
 /** The rock's material as a ghost: blended, writing no depth (what stands past it shows through), both its sides
  *  drawn: a slice is cut as the eye stands outside it, where its faces turn away from the eye. */
 export function ghostMaterial(rock: LitMaterial, opacity: number = WALL_GHOST.opacity, bothSides = true): LitMaterial {
-  const ghost = rock.clone();
+  const ghost = inLayers(rock.clone());
   ghost.transparent = true;
   ghost.opacity = opacity;
   ghost.depthWrite = false;

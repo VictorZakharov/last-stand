@@ -20,11 +20,16 @@ export default {
     + 'in the camera in top down"), and its walls cut as they were, each of which must be caught; '
     + 'with --cover, the room\'s cut read frame by frame from over his shoulder to above: what it takes away must '
     + 'fade over a moment ("can we make all geometry show/thin like a fade?"), its canary the cut at once; --film '
-    + 'films him walked out of the tunnel from above, where the arch went in a frame, into out/trialzoom/film/fade.mp4',
+    + 'films him walked out of the tunnel from above, where the arch went in a frame, into out/trialzoom/film/fade.mp4; '
+    + '--same reads the tunnel from above at its farthest zoom and its closest, at each stand turned four ways: what '
+    + 'the room cuts and draws must be the same ("this is top down, and this is top down, but zoomed, why are they '
+    + 'different?"), and every ghost and fade copy drawn its nearest layer alone ("also wth is this?"); its canaries '
+    + 'the room cut from the camera\'s own eye and the engine\'s layers off',
   help: 'the wheel turned in from where the zoom starts, the Trials\' rooms among the places; their outside '
     + 'from above, zoomed out',
   options: {
     cover: { kind: 'switch', help: 'only what stands over the island\'s floor from above, zoomed out' },
+    same: { kind: 'switch', help: 'only the tunnel from above at both ends of the zoom, and its ghosts\' layers' },
     film: { kind: 'switch', help: 'film him walked out of the tunnel from above, the room\'s cut fading' },
     canary: {
       kind: 'switch',
@@ -35,7 +40,9 @@ export default {
   },
   each(side, options) {
     const film = Boolean(options.film);
-    return side.command('trialZoom', { canary: Boolean(options.canary), cover: Boolean(options.cover), film });
+    const same = Boolean(options.same);
+    const asked = { canary: Boolean(options.canary), cover: Boolean(options.cover), film, same };
+    return side.command('trialZoom', asked);
   },
   finish(results, options, session) {
     if (options.film) return filmWritten(results, session.outFor('trialzoom'), FILM_RATE);
