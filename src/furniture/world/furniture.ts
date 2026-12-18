@@ -1,8 +1,8 @@
 // Keep each floor piece together through the room merge. Its node uses room coordinates,
 // its actions, seats and collisions use the joined house's frame after joinHouses.
 import { AHEAD } from '../../engine/pipelinesAside';
-import { DISPLAY_SPOTS, type SpotId } from '../../data/decor';
-import { furnishing, STEP_TURN, type FurnitureId, type Layout, type Placement } from '../data/furniture';
+import { DISPLAY_SPOTS, tableSpots, type SpotId } from '../../data/decor';
+import { furnishing, furnitureIds, STEP_TURN, type FurnitureId, type Layout, type Placement } from '../data/furniture';
 import { fixtures, fourSeatsFit, level, offset, position, support } from '../game/furniture';
 import type { Room } from '../../world/rooms';
 import { pieces } from './furnitureKit';
@@ -12,6 +12,8 @@ import { disposeGeometries } from '../../entities/models/rig';
 
 let actions: ReturnType<typeof fixtures> | undefined;
 let current: Layout = {};
+// Separate overlapping woven surfaces by a millimetre in a stable order.
+const rugs = furnitureIds.filter(id => furnishing(id).rug);
 export const tableAngle = () => position(current, 'war').turn * STEP_TURN;
 
 export const furnitureNode = (id: FurnitureId) => pieces.get(id)!.node;
@@ -46,13 +48,13 @@ export function poseFurniture(id: FurnitureId, p: Placement): void {
   const { node, shift } = pieces.get(id)!;
   const f = furnishing(id);
   const [x, z] = offset(p, -f.x, shift - f.z);
-  node.position.set(x, level(p) - level(f), z - shift);
+  node.position.set(x, level(p) - level(f) + (f.rug ? rugs.indexOf(id) * .001 : 0), z - shift);
   node.rotation.y = p.turn * STEP_TURN;
   node.userData.aloft = !!p.loft;
   node.userData.stored = !!p.stored;
   node.visible = !p.stored;
   for (const child of node.children) {
-    if (child.userData.tabletop) child.visible = child.userData.tabletop === p.top;
+    if (child.userData.tabletop) child.visible = !node.userData.curio && child.userData.tabletop === p.top;
   }
   node.updateMatrixWorld(true);
 }
@@ -60,7 +62,7 @@ export function poseFurniture(id: FurnitureId, p: Placement): void {
 /** Apply the same cut to free-standing furniture and its display pieces as to the deck itself. */
 export function showDeckPieces(visible: boolean): void {
   for (const { node } of pieces.values()) {
-    node.visible = !node.userData.stored && (!node.userData.aloft || visible || !!node.userData.fadingLoft);
+    node.visible = !node.userData.stored && (!node.userData.aloft || visible);
   }
 }
 
@@ -128,18 +130,28 @@ export function showFurniture(room: Room, layout: Layout): void {
       if (p.stored) obstacles.delete(c.o);
       else obstacles.add(c.o);
     }
-    if (id === 'chess') placeChess(p, seats, obstacles);
+    if (id === 'chess') {
+      placeChess(p, seats, obstacles);
+      for (const chair of Object.values(homeBoard()?.seats ?? {})) {
+        if (p.stored) seats.delete(chair);
+        else seats.add(chair);
+      }
+    }
     if (seat) {
       const [cx, cz] = seat.piano ? offset(p, 0, .96) : [p.x, p.z];
       seat.ax = seat.bx = cx;
       seat.az = seat.bz = cz;
       seat.floor = level(p);
+      if (seat.cushion) {
+        [seat.ax, seat.az] = offset(p, seat.cushion.left, 0);
+        [seat.bx, seat.bz] = offset(p, seat.cushion.right, 0);
+      }
       if (seat.faces) {
         const facing = p.turn * STEP_TURN + (seat.piano ? Math.PI : 0);
         seat.faces.x = Math.sin(facing);
         seat.faces.z = Math.cos(facing);
       }
-      if (!seat.piano && !seat.bed) for (const circle of seat.circles) { circle.x = cx; circle.z = cz; circle.aloft = !!p.loft; }
+      if (!seat.piano && !seat.bed && !seat.cushion) for (const circle of seat.circles) { circle.x = cx; circle.z = cz; circle.aloft = !!p.loft; }
       if (p.stored) seats.delete(seat);
       else seats.add(seat);
     }
@@ -151,10 +163,29 @@ export function showFurniture(room: Room, layout: Layout): void {
   for (const { object, id, at, stand } of actions) {
     const f = furnishing(id), p = position(layout, id);
     object.floor = level(p);
-    if (id === 'kettle' || object.use === 'flight') object.away = () => !!p.stored;
+    if (f.store || id === 'kettle' || object.use === 'flight') object.away = () => !!p.stored;
     object.at = offset(p, at[0] - f.x, at[1] - f.z);
     object.stand = id === 'chess' && homeBoard()?.fourReady
       ? offset(p, 1.07, 1.07) : offset(p, stand[0] - f.x, stand[1] - f.z);
+  }
+}
+
+export function spotAvailable(spot: SpotId): boolean {
+  const id = support(spot);
+  return !id || !position(current, id).stored;
+}
+
+// A real curio takes the place of the optional preset until removed.
+export function dressTabletops(shown: ReadonlyMap<SpotId, unknown>): void {
+  for (const spot of tableSpots) {
+    const id = support(spot)!;
+    const node = pieces.get(id)?.node;
+    if (!node) continue;
+    node.userData.curio = shown.has(spot);
+    const top = position(current, id).top;
+    for (const child of node.children) {
+      if (child.userData.tabletop) child.visible = !node.userData.curio && child.userData.tabletop === top;
+    }
   }
 }
 

@@ -40,13 +40,6 @@
           <button data-action="stored">Storage</button>
           <button data-action="placed">In room</button>
         </div>
-        <div class="ar-stored" aria-label="Furniture"></div>
-        <span class="ar-empty">Unpack a delivery at home or put a piece away to see it here.</span>
-        <div class="ar-pages">
-          <button data-action="previous" aria-label="Previous page"><i></i></button>
-          <span class="ar-count"></span>
-          <button data-action="next" aria-label="Next page"><i></i></button>
-        </div>
         <button data-action="options" class="ar-fold" aria-expanded="false" aria-controls="ar-options">
           <i class="ar-sliders"></i><span class="ar-label">Options</span>
           <span class="ar-grid-state"></span><i class="ar-chevron"></i>
@@ -56,6 +49,13 @@
           <button data-action="snap">Grid on</button>
           <button data-action="reset">Reset layout</button>
         </div>
+        <div class="ar-stored" aria-label="Furniture"></div>
+        <span class="ar-empty">Unpack a delivery at home or put a piece away to see it here.</span>
+        <div class="ar-pages">
+          <button data-action="previous" aria-label="Previous page"><i></i></button>
+          <span class="ar-count"></span>
+          <button data-action="next" aria-label="Next page"><i></i></button>
+        </div>
       </div>
     </aside>
     <span role="status"></span>
@@ -63,6 +63,7 @@
       <div class="ar-side">
         <button data-action="more" aria-label="Furnish"><i class="ar-chair"></i><span>Furnish</span></button>
         <button data-action="undo" aria-label="Undo"><i class="ar-undo"></i><span>Undo</span></button>
+        <button data-action="put" class="hidden" title="Put away in storage">Store</button>
       </div>
       <button data-action="rotate" aria-label="Rotate by 45 degrees" title="Rotate with the wheel or R">
         <span class="ar-name"></span><i class="ar-turn"></i><span class="ar-angle"></span>
@@ -72,5 +73,14 @@
         <button data-action="save"><i class="ar-check"></i><span>Save</span></button>
       </div>
     </footer>
+  </section>
+  <section class="ar-leave hidden" role="alertdialog" aria-modal="true" aria-label="Save changes?">
+    <div class="ar-dialog">
+      <b>Save changes?</b>
+      <span></span>
+      <button class="btn primary" data-action="saveExit">Save and exit</button>
+      <button class="btn" data-action="resume">Keep arranging</button>
+      <button data-action="discard">Discard changes</button>
+    </div>
   </section>
 </div>

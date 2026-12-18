@@ -12,12 +12,11 @@ import { gamesTable } from '../chessFurniture';
 import { LitMaterial, Node, Vec3 } from '../../engine/api/index.ts';
 import { HOUSES, type RoomId } from '../../data/houses';
 import { HOME_CHEST } from '../../data/houses/home';
-import { HOME_CASES, HOME_SHELF } from '../../data/decor';
 import { cabinet, movable } from '../../furniture/world/furnitureKit';
 import { dressDesk } from '../homeDesk';
 import { deskFrame, dresser, stoolTrim } from '../../furniture/world/homeCarving';
 import { dressHomeFurniture } from '../homeFurniture';
-import { buildLoft, keepBox } from '../homeLoft';
+import { buildLoft } from '../homeLoft';
 import { buildCurios } from '../curiosBuilt';
 import {
   begin, box, CANDLE, candle, chandelier, drum, framed, hearth, lantern, LANTERN,
@@ -112,10 +111,6 @@ export function* build(group: Node): Generator<void, Built<HomeBuilt>, undefined
   // Keep the room's light count fixed. Hang the reading lamp just west of the
   // chess window so the dark pieces catch a highlight under the stair.
   lantern(back, M, -2.14, 1.79, 0, 0, 1, { ...LANTERN, color: 0xffd69e, intensity: 3.6, reach: 3.4 });
-  // (the bookcases' and the open shelf's footprints against it, tight: circles round them stood out into the floor
-  // between them and the stair, Victor's review)
-  for (const kase of HOME_CASES.cases) keepBox(b, -hx, -kase.along - kase.wide / 2, -hx + HOME_CASES.deep + 0.04, -kase.along + kase.wide / 2);
-  keepBox(b, -hx, HOME_SHELF.z - HOME_SHELF.wide / 2, -hx + HOME_SHELF.deep + 0.03, HOME_SHELF.z + HOME_SHELF.wide / 2);
   // --- the east wall: the hearth, a reading desk by the door, a chest of drawers in the back corner ---
   const east = onWall(g, id, 'east');
   hearth(g, M, new Vec3(hx, 0, 0.25), -Math.PI / 2, high, b.updaters, obstacles);
@@ -150,7 +145,7 @@ export function* build(group: Node): Generator<void, Built<HomeBuilt>, undefined
   // (hung low on long chains from the ridge beam: at the taller room's ceiling its light lit the beams)
   chandelier(g, M, 1.6, 4.0, 0.1, high - RIDGE_UNDER);
   // (the round table, the open shelf, the bookcases and two stacks of ledgers, each a spot for the curios)
-  dressHomeFurniture(b, west);
+  dressHomeFurniture(b);
   // (the loft, its stair and the nook under it; the room's floor its relief)
   yield;
   movable(b, 'home', 'chess', node => gamesTable({ ...b, g: node }, 'home'));

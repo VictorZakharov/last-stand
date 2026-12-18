@@ -7,6 +7,7 @@
 // `curios.ts` in window px. The page's `#curios` is its markup, written and listened to there as before. Sizes are px of
 // the lobby's scale. Not drawn: the picked card's and marker's glow, Auto-place's shadow.
 import { homeArt } from '../../homeArt';
+import { guideDoor, guideSeal, ruleLine } from '../../pauseArt';
 import { SHORT, TOUCH, mediaQuery } from '../../controlsSheet';
 import { welcomeArt } from './curiosWelcome';
 import { HELP_TEXT } from '../../helpTextSheet';
@@ -409,5 +410,25 @@ const FLOATING: Sheet = [
 
 /** The curios' placement menu drawn by the engine from now on, the page's out of sight. */
 export function drawCurios(): void {
+  drawModal('homeBook', [
+    ...homeArt,
+    { at: '.hb-box', box: () => ({ width: 490, gap: SHORT() ? 4 : 10, padding: SHORT() ? [9, 16] : [18, 22] }) },
+    { at: '#hb-title', flex: true, box: { direction: 'row', justify: 'center' } },
+    { at: '#hb-title svg', picture: () => SHORT() ? [258, 38] : [360, 53] },
+    { at: '.hb-rule', paint: ruleLine, box: () => ({ height: 7, width: '86%', alignSelf: 'center',
+      margin: [-5, 0, 0, 0] }) },
+    { at: '.hb-pages', flex: true, box: () => ({ width: '100%', gap: SHORT() ? 4 : 8 }) },
+    { at: '[data-page]', flex: true, hits: true,
+      box: () => ({ direction: 'column', justify: 'center', alignItems: 'start', padding: [4, 28, 4, 70],
+        minHeight: SHORT() ? 46 : 76, width: '100%' }),
+      paint: (el, w, h) => guideDoor(el, w, h, false), marks: el => guideSeal(el, false),
+      look: { fill: ['#241911', '#120e0a'], border: 'transparent', radius: 8 },
+      hover: { look: { fill: ['#442a11', '#21160b'], shadow: { color: '#ea900036', blur: 10 } } } },
+    { at: '[data-page] span', flex: true, box: { width: '100%', gap: 2 }, text: { align: 'start' } },
+    { at: '[data-page] b', text: { face: 'display', weight: 700, size: 18, color: PALE } },
+    { at: '[data-page] small', box: () => ({ display: SHORT() ? 'none' : 'flex' }),
+      text: { size: 15, color: '#d6c5ac' } },
+    { at: '.hb-close', box: () => ({ minHeight: SHORT() ? 32 : 41, minWidth: 140, alignSelf: 'center' }) },
+  ]);
   drawModal('curios', [...FRAMEWORK, ...CARDS, ...ROOM, ...FOOT, ...FLOATING, ...homeArt]);
 }

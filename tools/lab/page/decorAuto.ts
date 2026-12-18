@@ -83,6 +83,8 @@ async function openMenu(lab: Lab): Promise<boolean> {
   await standAt(lab, o.stand[0], o.stand[1], Math.atan2(o.at[0] - o.stand[0], o.at[1] - o.stand[1]), 'third');
   await lab.step(1, () => ({ keys: ['e'] }));
   await lab.step(SETTLE);
+  await lab.clickOn(document.querySelector('#homeBook [data-page=curios]')!);
+  await lab.step(SETTLE);
   return menuShown();
 }
 

@@ -8,7 +8,7 @@
 // The halo is the effects' own (an additive quad on the halo's map, `groundFlash`'s program), so nothing compiles.
 import { Mesh, Vec3 } from '../../../engine/api/index.ts';
 import * as shapes from '../../../engine/api/shapes/index.ts';
-import { placedSpot } from '../../../furniture/world/furniture';
+import { placedSpot, spotAvailable } from '../../../furniture/world/furniture';
 import { SPOT_IDS, type SpotId } from '../../../data/decor';
 import { additive } from '../../../core/materials';
 import { haloMap } from '../../../fx/effects';
@@ -38,6 +38,7 @@ const worldAt = (s: SpotId): Vec3 => homeToWorld(new Vec3(...placedSpot(s).at));
 function spotNear(x: number, y: number): SpotId | null {
   let best: SpotId | null = null, bestD = PICK_REACH;
   for (const s of SPOT_IDS) {
+    if (!spotAvailable(s)) continue;
     const p = worldAt(s).project(G.camera);
     if (p.z > 1) continue;
     const d = Math.hypot((p.x + 1) / 2 * innerWidth - x, (1 - p.y) / 2 * innerHeight - y);
@@ -76,7 +77,7 @@ export function markSpots(shown: SpotId | null): void {
   const over = pointer ? spotNear(pointer.x, pointer.y) : null;
   for (const [s, { m, mat }] of halos) {
     const empty = !pieceOn(s).length;
-    if (!empty) { m.removeFromParent(); continue; }
+    if (!empty || !spotAvailable(s)) { m.removeFromParent(); continue; }
     if (!m.parent) G.scene.add(m);
     m.position.copy(worldAt(s)).y += HALO.lift;
     mat.color.setHex(0xffe2a0).multiplyScalar(s === shown || s === over ? HALO.lit : HALO.light);

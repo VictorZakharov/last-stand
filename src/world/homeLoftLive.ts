@@ -55,6 +55,9 @@ export const LOFT_GHOST = 1;
 const thinning = (opacity: number) => 1 - Math.cbrt(1 - Math.cbrt(1 - opacity));
 const GROUND_DECK_OPACITY = .4;
 let loftProgress = 0;
+// The target floor changes before the first glide frame. Keep all upper
+// models drawn until the camera actually reaches the ground, in both directions.
+export const loftInView = () => loftProgress > 0;
 let moving: { kind: SeeThrough; restore: () => void } | undefined;
 
 // Use the camera's eased progress, including on a reversal. Only the deck
@@ -82,7 +85,6 @@ export function blendLoft(share: number, pieces?: () => Node[]): void {
     };
     const roots = pieces();
     for (const root of roots) {
-      root.userData.fadingLoft = true;
       root.traverse(node => {
         if (!(node instanceof Mesh) || originals.has(node)) return;
         const material = node.material;
@@ -91,7 +93,6 @@ export function blendLoft(share: number, pieces?: () => Node[]): void {
       });
     }
     moving = { kind, restore() {
-      for (const root of roots) delete root.userData.fadingLoft;
       for (const [mesh, original] of originals) mesh.material = original;
       for (const copy of copies.values()) copy.dispose();
     } };

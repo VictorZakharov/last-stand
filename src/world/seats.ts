@@ -111,7 +111,7 @@ export function seatSpot(seat: Seat, px: number, pz: number, radius: number): Se
   }
   const top = seatTopAt(seat, x, z);
   const height = top - (seat.floor ?? 0);
-  if (height < SEAT.low || height > SEAT.high) return null;
+  if ((!seat.cushion && height < SEAT.low) || height > SEAT.high) return null;
   if (seat.entry) return { seat, x, z, fx: seat.entry.x, fz: seat.entry.z,
     yaw: Math.atan2(nx, nz), hip: height + SEAT.hipOver, foot: 0.27 };
   const out = seat.feet ?? Math.max(...seat.circles.map((o) => o.r)) + nearOf(seat) + 0.02;

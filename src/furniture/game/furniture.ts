@@ -5,7 +5,7 @@ import { furnishing, furnitureIds, STEP_TURN, type FurnitureId, type Layout, typ
 import { HOUSE_OBJECTS, insideOf, sceneBounds } from '../../data/houses';
 import { LOFT } from '../../data/houses/home';
 import { HOURGLASS } from '../../data/houses/records';
-import { spotObjectId } from '../../data/decor';
+import { SPOT_IDS, spotObjectId, type SpotId } from '../../data/decor';
 
 export const floor = sceneBounds('home');
 export function position(layout: Layout, id: FurnitureId): Placement {
@@ -19,9 +19,17 @@ export function offset(p: Placement, x: number, z: number): [number, number] {
   return [p.x + x * c + z * s, p.z + z * c - x * s];
 }
 
-export const supports = { desk: 'reading', 'table-centre': 'round', 'loft-chest': 'blanket', 'loft-stand': 'bedside' } as const;
+const supports: Partial<Record<SpotId, FurnitureId>> = {
+  desk: 'reading', 'table-centre': 'round', 'loft-chest': 'blanket', 'loft-stand': 'bedside',
+};
+for (const spot of SPOT_IDS) {
+  if (spot.startsWith('top-')) supports[spot] = spot.slice(4) as FurnitureId;
+  if (spot.startsWith('shelf-')) supports[spot] = 'openShelf';
+  if (spot.includes('case-trophies-')) supports[spot] = 'trophyCase';
+  if (spot.includes('case-door-')) supports[spot] = 'doorCase';
+}
 export function support(spot: string): FurnitureId | undefined {
-  return Object.hasOwn(supports, spot) ? supports[spot as keyof typeof supports] : undefined;
+  return supports[spot as SpotId];
 }
 export const level = (p: { loft?: boolean }) => p.loft ? LOFT.top : 0;
 export function fixtures() {
@@ -41,7 +49,7 @@ function box(x: number, z: number, w: number, d: number, angle = 0): Box {
 function bounds(id: FurnitureId, p: Placement): Box {
   const { w, d } = furnishing(id);
   // The stash needs room behind its hinge even when closed.
-  const back = id === 'chest' ? 0.4 : 0;
+  const back = id === 'chest' ? 0.16 : 0;
   return box(...offset(p, 0, -back / 2), w, d + back, p.turn * STEP_TURN);
 }
 
@@ -50,7 +58,18 @@ export const loftFloor = { x0: stair.x0, x1: floor.x1, z0: floor.z0, z1: LOFT.fr
 // Leave room for the back wall and front rail. The War Table also needs an approach on both sides.
 export function fitsLoft(id: FurnitureId): boolean {
   const { w, d } = furnishing(id);
-  return id !== 'war' && id !== 'chess' && Math.min(w, d) <= loftFloor.z1 - loftFloor.z0 - .12;
+  const margin = furnishing(id).rug ? 0 : .05;
+  return id !== 'war' && id !== 'chess' && Math.min(w, d) <= loftFloor.z1 - loftFloor.z0 - margin;
+}
+
+/** Let a rug settle flush with a wall or the rail, even between grid steps. */
+export function settleRug(id: FurnitureId, p: Placement): void {
+  const b = bounds(id, p), area = p.loft ? loftFloor : floor;
+  const w = b.w * Math.abs(b.c) + b.d * Math.abs(b.s), d = b.d * Math.abs(b.c) + b.w * Math.abs(b.s);
+  const edge = (v: number, lo: number, hi: number) =>
+    lo <= hi && v >= lo - .18 && v <= hi + .18 ? Math.max(lo, Math.min(v, hi)) : v;
+  p.x = edge(p.x, area.x0 + w, area.x1 - w);
+  p.z = edge(p.z, area.z0 + d, area.z1 - d);
 }
 const landing = box((stair.x0 + stair.x1) / 2, LOFT.front - .7, stair.x1 - stair.x0, 1.4);
 const pegs = box(.7, -3.43, .64, .34);
@@ -59,14 +78,13 @@ const fixed = [
   box(1.2, -3.36, 6.8, 0.48), // window seat and back wall
   ...[-0.52, 1.25, 3.25, 4.48].map(x => box(x, LOFT.front, 0.18, 0.18)),
   box(1.04, -1.15, 0.34, 0.34), box(4.05, 0.25, 1.1, 2.4), // candlestand, hearth
-  box(-4.34, -1.95, 0.52, 3.1), box(-4.34, 1.96, 0.52, 2.95),
   box(-4, -0.75, 0.5, 0.4), box(3.8, -1.25, 0.5, 0.4),
   box(-3.8, 2, 0.65, 0.7), box(-4.05, 7.9, 0.88, 0.88), box(-3.65, 8.5, 0.34, 0.34),
-  box(-4.3, 9.7, 0.6, 1.65), box(-3.7, 9.8, 0.72, 0.72), box(4.25, 10.3, 0.7, 1.9),
+  box(-3.7, 9.8, 0.72, 0.72),
   box(-4, 4.9, 0.5, 0.44), box(-4.05, 8.4, 0.52, 0.44),
   ...[-1, 1].map(side => box(side * 4.45, 3.9, 0.3, 0.6)),
   box(-2.6, 8.4, 0.5, 0.45), // Hollis's missing page
-  box(0, 9.75, 2.8, 3.3), // front door and joining players
+  box(0, 10.39, 1.54, 2.02), // keep the door and approach clear
 ];
 
 function apart(a: Box, b: Box): boolean {
@@ -89,7 +107,7 @@ function near(a: Box, x: number, z: number, radius: number): boolean {
 const cell = 0.15, cols = 61, rows = 100, count = cols * rows;
 const entry = insideOf('records');
 const index = (x: number, z: number) => Math.round(x / cell) + 30 + Math.round((z + 3.6) / cell) * cols;
-const clearance = HERO_RADIUS + 0.08;
+const clearance = HERO_RADIUS + .015;
 const bases = new Map<boolean, Uint8Array>();
 function block(grid: Uint8Array, b: Box): void {
   const reach = Math.hypot(b.w, b.d) + clearance;
@@ -154,7 +172,7 @@ function routes(layout: Layout, up: boolean, placing: boolean, four = false): st
   const war = position(layout, 'war');
   const goals: [string, number, number][] = up ? [['landing', landing.x, landing.z]] : [
     ['stairs', -1.35, 2.15], ['curios lectern', -2.65, 2], ['ledger', -2.8, 7.5],
-    ['chronicle', -2.6, 9.8], ['bookshelves', -3.15, -1.9], ['hearth', 2.75, 0.25],
+    ['chronicle', -2.6, 9.8], ['hearth', 2.75, 0.25],
     ['War Table', ...offset(war, 0, 1.4)], ['hourglass', ...offset(war, HOURGLASS.x, HOURGLASS.z - 0.8)],
   ];
   // Pre-interaction layouts could put the tap against the wall. Keep those
@@ -162,16 +180,15 @@ function routes(layout: Layout, up: boolean, placing: boolean, four = false): st
   const still = placing && layout.kettle;
   if (still && !still.stored && !!still.loft === up) goals.push(['copper still', ...offset(still, -.13, .91)]);
   const chess = layout.chess;
-  if (!up && chess && !inChessNook(chess)) {
+  if (!up && chess && !chess.stored && !inChessNook(chess)) {
     for (const x of [-.76, 0, .67]) goals.push(['chess chairs', ...offset(chess, x, 1.12)]);
   }
   // A small loft surface may be reached from either side, including along the narrow strip by the bed.
   for (const id of ['chest', 'round', 'reading', 'blanket', 'bedside'] as const) {
     const p = position(layout, id);
-    if (!!p.loft !== up) continue;
-    if (!up && id !== 'blanket' && id !== 'bedside') {
-      goals.push([furnishing(id).name, ...offset(p, id === 'chest' ? 0 : id === 'round' ? 1.05 : -1.05,
-        id === 'chest' ? 1.05 : id === 'reading' ? -.37 : 0)]);
+    if (p.stored || !!p.loft !== up) continue;
+    if (!up && id === 'chest') {
+      goals.push([furnishing(id).name, ...offset(p, 0, 1.05)]);
       continue;
     }
     const [x, z] = id === 'reading' ? offset(p, -.03, -.37) : [p.x, p.z];
@@ -201,16 +218,17 @@ export function problem(layout: Layout, placing = true): string {
     const w = b.w * Math.abs(b.c) + b.d * Math.abs(b.s), d = b.d * Math.abs(b.c) + b.w * Math.abs(b.s);
     if (p.loft) {
       if (!fitsLoft(id)) return f.name + ' needs the ground floor';
-      if (b.x - w < loftFloor.x0 + .09 || b.x + w > loftFloor.x1 - .04 ||
-        b.z - d < loftFloor.z0 + .04 || b.z + d > loftFloor.z1 - .08) return 'Keep inside the loft railing';
-      if ([landing, pegs].some(a => !apart(a, b) && !apart(b, a))) return 'Keep the landing and pegs clear';
+      const margin = f.rug ? -.001 : .025;
+      if (b.x - w < loftFloor.x0 + margin || b.x + w > loftFloor.x1 + .001 ||
+        b.z - d < loftFloor.z0 - .001 || b.z + d > loftFloor.z1 - margin) return 'Keep inside the loft railing';
+      if (!f.rug && [landing, pegs].some(a => !apart(a, b) && !apart(b, a))) return 'Keep the landing and pegs clear';
     } else {
       if (Math.abs(b.x) + w > floor.x1 + .001 || b.z - d < floor.z0 || b.z + d > floor.z1) return 'Outside the walls';
-      if (layout[id] && !(id === 'chess' && inChessNook(p)) && fixed.some(a => !apart(a, b) && !apart(b, a))) return 'Keep fixtures and doors clear';
+      if (!f.rug && layout[id] && !(id === 'chess' && inChessNook(p)) && fixed.some(a => !apart(a, b) && !apart(b, a))) return 'Keep fixtures and doors clear';
     }
     for (const other of placed) {
       if (!!position(layout, other.id).loft !== !!p.loft) continue;
-      if (!!f.rug !== !!furnishing(other.id).rug) continue;
+      if (f.rug || furnishing(other.id).rug) continue;
       if (!apart(other.b, b) && !apart(b, other.b)) return 'Furniture overlaps';
     }
     placed.push({ id, b });

@@ -30,7 +30,7 @@ export const PARTY_FRAME: Sheet = [
 ];
 
 // These strings are UI titles only. Player names always remain text nodes.
-export function steelTitle(words: 'Play together' | 'Choose a home' | 'Invite guests' | 'Great Ledger'): string {
+export function steelTitle(words: 'Arrange Homestead' | 'Play together' | 'Choose a home' | 'Invite guests' | 'Great Ledger'): string {
   return `<svg aria-hidden="true" viewBox="0 0 600 88"><text x="300" y="66" text-anchor="middle" font-family="Cinzel, Georgia, serif" font-weight="900" font-size="59" letter-spacing="4" textLength="564" lengthAdjust="spacingAndGlyphs" fill="url(#logo-steel)" filter="url(#logo-metal)">${words.toUpperCase()}</text></svg>`;
 }
 

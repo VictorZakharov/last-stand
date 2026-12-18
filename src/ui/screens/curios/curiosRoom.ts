@@ -14,10 +14,11 @@
 // on a shelf needs under the next; the bookcases' bare tops over that squeezed to a marker's height. So however big a
 // marker is (a finger's size on touch), no two lie on each other, and `lab decor` holds them so at every screen.
 import {
-  CASE_GAP, DISPLAY_SPOTS, HOME_CASES, HOME_LOFT, HOME_SHELF, HOME_STACKS, HOME_TABLE, LEDGER, caseShelfTop,
+  CASE_GAP, DISPLAY_SPOTS, HOME_CASES, HOME_LOFT, HOME_SHELF, HOME_STACKS, HOME_TABLE, LEDGER, caseShelfTop, tableSpots,
   type SpotId,
 } from '../../../data/decor';
 import { mulberry } from '../../../util';
+import { spotAvailable } from '../../../furniture/world/furniture';
 import { drawHearth } from './curiosHearth';
 
 /** a marker on its wall: its spot and its box's left and top (px of the wall, at the UI's scale) */
@@ -306,5 +307,24 @@ function wallOf(half: ReturnType<typeof halves>[number], size: number): Wall {
 
 /** The room's walls (the two and the loft) drawn for markers `size` px wide, each in its two halves. */
 export function roomWalls(size: number): Wall[] {
-  return halves().map((half) => wallOf(half, size));
+  const walls: Wall[] = [];
+  for (const half of halves()) {
+    half.pieces = half.pieces.filter(piece => spotAvailable(piece.spots[0]));
+    if (half.pieces.length) walls.push(wallOf(half, size));
+  }
+  for (const spot of tableSpots.filter(spotAvailable)) {
+    const { name, at } = DISPLAY_SPOTS[spot];
+    const span = Math.max(.6, 72 / size);
+    const piece: Piece = {
+      name, from: -span, to: span, spots: [spot],
+      draw(_, up, left, right) {
+        const mid = (left + right) / 2, top = up(at[1]);
+        return rect('cu-wood-lit', left + 6, top, right - 6, top + 5, 2)
+          + rect('cu-wood', mid - 4, top + 5, mid + 4, up(0))
+          + rect('cu-wood', mid - 18, up(.07), mid + 18, up(0), 2);
+      },
+    };
+    walls.push(wallOf({ id: 'east', key: spot, name, pieces: [piece], high: at[1] + .18 }, size));
+  }
+  return walls;
 }

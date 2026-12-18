@@ -33,8 +33,10 @@ import { input } from '../../../core/input';
 import { picture, pictureOf } from '../../curioPicture';
 import { idOpen } from '../../domCache';
 import { showHomeDecor } from '../../../world/homeDecor';
+import { spotAvailable } from '../../../furniture/world/furniture';
 import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
+import { steelTitle } from '../../coopArt';
 import { dialog } from '../../dialogs';
 import { openPanels } from '../../menus';
 import { showVillageCard } from '../../villageCard';
@@ -488,7 +490,7 @@ function autoPlace(): void {
   if (!ticked.length) return;
   sfx.click();
   const before = arrangementOf(G.profile);
-  const after = autoPlaced(ticked);
+  const after = autoPlaced(ticked, spotAvailable);
   const lay = (): void => {
     keep(after);
     chosen = null;
@@ -558,6 +560,7 @@ function dragEnd(): void {
 
 /** The menu shown, or put away. */
 function showCurios(on: boolean): void {
+  if (on) roomFor = 0; // tables and shelves may have moved into or out of storage
   $('#curios').classList.toggle('hidden', !on);
   chosen = null;
   chosenFrom = null;
@@ -574,10 +577,14 @@ function showCurios(on: boolean): void {
 // (Esc puts the replace warning away first, then the menu)
 dialog({ open: curiosOpen, close: () => { if (confirming) confirmed(false); else showCurios(false); } });
 // (the curios lectern used, in the player's house: game/villageUses.ts)
+function book(on: boolean) {
+  $('#homeBook').classList.toggle('hidden', !on);
+}
+dialog({ open: () => idOpen('homeBook'), close: () => book(false) });
 villageUse('curios', {
-  use() { showVillageCard(null); openPanels(null); showCurios(true); },
-  leave() { showCurios(false); },
-  shows: () => curiosOpen(),
+  use() { showVillageCard(null); openPanels(null); book(true); },
+  leave() { book(false); showCurios(false); },
+  shows: () => idOpen('homeBook') || curiosOpen(),
 });
 
 /** how far the cards' area and the room were scrolled at the last frame (css px), to hear a scroll the engine made */
@@ -615,7 +622,17 @@ function followScrolls(): void {
 screen({
   frame: followScrolls,
   init() {
+    $('#hb-title').innerHTML = steelTitle('Arrange Homestead');
     drawCurios();
+    $('#homeBook .hb-close').onclick = () => { sfx.click(); book(false); closedFrom(villageObject('homeCurios')); };
+    for (const page of ['furniture', 'curios', 'finishes', 'plans'] as const) {
+      $('#homeBook [data-page=' + page + ']').onclick = () => {
+        sfx.click();
+        book(false);
+        if (page === 'curios') showCurios(true);
+        else arrangeHome(page);
+      };
+    }
     $('#curios .cu-confirm-yes').onclick = () => { sfx.click(); confirmed(true); };
     $('#curios .cu-confirm-no').onclick = () => { sfx.click(); confirmed(false); };
     $('#curios .cu-store').onclick = () => {

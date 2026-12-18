@@ -377,7 +377,29 @@ function stackSpot(i: number): DisplaySpot {
  * - Two stacks of ledgers on the floor (`HOME_STACKS`), a spot on top of each.
  * (A window's sill is 0.18 deep, less than a piece's own room, and the cabinet's cornice a crest: neither holds one.)
  */
+// Commissioned tables start in storage. Their display centres are in each
+// model's own frame until the table is placed on either floor.
+function tabletop(name: string, height: number, side: number): DisplaySpot {
+  return { name, on: 'table', at: [0, height, 0], turn: 0, room: [side, side], ...(side >= .62 && { grand: true }) };
+}
+
+export const TABLE_SPOTS = {
+  'top-trestle': tabletop('Harvest table', .82, 0.62),
+  'top-marble': tabletop('Dawn console', .94, 0.56),
+  'top-mosaic': tabletop('Compass table', .79, 0.62),
+  'top-posyTable': tabletop('Posy table', .61, 0.47),
+  'top-pearlTable': tabletop('Pearl table', .62, 0.4),
+  'top-starTable': tabletop('Star table', .64, 0.48),
+  'top-feast': tabletop('High hall table', 0.81, 0.62),
+  'top-octagon': tabletop('Cloister table', 0.78, 0.62),
+  'top-braid': tabletop('Knotwork table', 0.49, 0.62),
+  'top-fold': tabletop('Campaign table', 0.64, 0.48),
+  'top-lily': tabletop('Waterlily stand', 0.69, 0.52),
+};
+export const tableSpots = Object.keys(TABLE_SPOTS) as (keyof typeof TABLE_SPOTS)[];
+
 export const DISPLAY_SPOTS = {
+  ...TABLE_SPOTS,
   'bookcase-door-1': {
     name: 'Door bookcase, top 1', on: 'bookcase', at: [-4.41, 2.6, 2.44], turn: Math.PI / 2, room: [0.36, 0.36],
   },
@@ -440,6 +462,7 @@ export const SPOT_IDS: readonly SpotId[] = [
   'bookcase-trophies-2', 'bookcase-trophies-3', 'case-trophies-2', 'case-trophies-3', 'case-trophies-4', 'desk',
   'table-centre',
   'shelf-1', 'shelf-2', 'shelf-3', 'shelf-4', 'shelf-5', 'shelf-6', 'stack-1', 'stack-2', 'loft-chest', 'loft-stand',
+  ...tableSpots,
 ];
 
 /** The spots Auto-place fills in the curios menu (loot/decor.ts `autoPlaced`; from play, Kenneth's: "some on the
@@ -473,7 +496,7 @@ export const ARRANGE_AT = { at: [-3.8, 2.0] as [number, number], stand: [-2.6, 2
 export function arrangeObject(): Omit<VillageObject, 'room'> {
   return {
     id: 'homeCurios', use: 'curios', at: ARRANGE_AT.at, reach: 1.4, stand: ARRANGE_AT.stand, label: 1.5,
-    tall: 1.5, name: 'Curios', verb: 'Arrange curios',
+    tall: 1.5, name: 'Homestead', verb: 'Arrange Homestead',
   };
 }
 
@@ -488,10 +511,11 @@ const AT_SPOT = { reach: 1.3, before: 0.8, offEdge: 0.35, label: 0.38, stacked: 
 const spotStackCache = new Map<SpotId, SpotId[]>();
 
 export function spotStack(spot: SpotId): SpotId[] {
+  if (spot.startsWith('top-')) return [spot];
   const hit = spotStackCache.get(spot);
   if (hit) return hit;
   const [x, , z] = DISPLAY_SPOTS[spot].at;
-  const over = (other: SpotId): boolean => Math.abs(DISPLAY_SPOTS[other].at[0] - x) < AT_SPOT.stacked
+  const over = (other: SpotId): boolean => !other.startsWith('top-') && Math.abs(DISPLAY_SPOTS[other].at[0] - x) < AT_SPOT.stacked
     && Math.abs(DISPLAY_SPOTS[other].at[2] - z) < AT_SPOT.stacked;
   const list = SPOT_IDS.filter(over).sort((a, b) => DISPLAY_SPOTS[b].at[1] - DISPLAY_SPOTS[a].at[1]);
   spotStackCache.set(spot, list);
