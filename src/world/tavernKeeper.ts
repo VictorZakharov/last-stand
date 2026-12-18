@@ -1150,7 +1150,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     // (before him a little to his left: at his side, his elbow brushed the bar walking behind it)
     // (carried a little higher, his elbow clear over the back counter's top walking the aisle: at 24 cm under his chest
     // joint his elbow hung at the top's height and went 3 cm into it, `lab tavern`)
-    mug: (): HandGoal => ({ ...mugHold(onChest(0.17, -0.12 + (KEEPER_STEADY.shake ? 0.01 * (Math.floor(clock * 60) % 2 ? 1 : -1) : 0), 0.3)), carried: true }),
+    mug: (): HandGoal => ({ ...mugHold(onChest(0.17, -0.12 + (KEEPER_STEADY.shake ? 0.01 * (Math.floor(clock * 60) % 2 ? 1 : -1) : 0), 0.3)), carried: true, levelMug: true }),
   };
 
   // --- his steps ---
@@ -1291,7 +1291,11 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
           const lean = smooth(clamp(k / .22, 0, 1)) * (1 - out);
           const away = 1 - smooth(clamp(k / .32, 0, 1)) + out;
           const grip = at.clone().lerp(ahead(.3, 1.16, .17), away);
+          // Give his knuckles room to roll open above the rim after releasing the handle.
+          // For pickup, target the handle itself. An elevated target makes him
+          // shuffle toward the guest while waiting to close his grip.
           grip.y += .045 * Math.sin(Math.PI * away);
+          if (delivery) grip.y += (inHand === id ? .006 : .026) * (1 - away);
           const left = inHand === id ? mugHold(grip) : delivery && k > .61
             ? { at: grip, cup: true } : mugGrip(grip);
           return { bend: .68 * lean, weightForward: .08 * lean, look: at, left };
@@ -1525,14 +1529,16 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     const { top } = nearestTop(x, z);
     if (top.name === 'partyTable' && !KEEPER_PICKUP.intoTable) {
       const a = Math.atan2(x - top.x, z - top.z), radius = TABLES.partyTable.r + TABLE_STAND;
-      // On the guest's right, standBy already offsets the serving shoulder
-      // away from their stool. On their left, go around it instead of backing up.
+      // Leave shoulder room on either side of the guest. A stool-only clearance
+      // let his serving elbow cross the seated hero as he turned to leave.
+      const guests = heroBodies();
       const spacing = Math.PI / 4;
       if (a > Math.round(a / spacing) * spacing) return standBy(edgeNear(top, x, z));
       for (let i = 0; i <= 12; i++) for (const sign of [1, -1]) {
         const turn = a + sign * i * .05;
         const p = { x: top.x + Math.sin(turn) * radius, z: top.z + Math.cos(turn) * radius };
         if (stoolMiddles().some(c => Math.hypot(c.x - p.x, c.z - p.z) < .57)) continue;
+        if (guests.some(c => Math.hypot(c.x - p.x, c.z - p.z) < .76)) continue;
         const reach = Math.hypot(x - p.x, z - p.z);
         return { ...p, facing: towards(p, { x, z }) - Math.asin(.18 / reach) };
       }
@@ -1941,7 +1947,12 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       // (a walk through set points goes by them, never biased: `ROUND_TABLE`)
       wayRound = !s.via && far && holding === 'broom' && !KEEPER_ROUTES.oneWay ? WAY_ROUND.sides[walksRound++ % WAY_ROUND.sides.length] : 0;
       viaAt = [];
-      const way = wayThrough(s, [], wayRound);
+      const seats = heroes().flatMap(({ player }) => {
+        if (!player.sitting.sat) return [];
+        const { x, z } = room(player.pos), table = TABLES.partyTable;
+        return Math.hypot(x - table.x, z - table.z) < 1.4 ? [{ x, z, r: .48 }] : [];
+      });
+      const way = wayThrough(s, seats, wayRound);
       route = way.length ? way : [[s.spot.x, s.spot.z]];
       let at: [number, number] = [me.x, me.z];
       for (const point of route) {

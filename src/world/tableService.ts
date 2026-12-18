@@ -31,7 +31,7 @@ export class TableService {
     if (!f || this.orders.has(who)) return;
     const t = TABLES.partyTable;
     // Keep the approach between neighbours, away from the candle and the board.
-    for (const shift of [.19, .13, .06, -.1, -.18]) {
+    for (const shift of [.245, .19, .13, .06, -.1, -.18]) {
       const side = right ? -shift : shift;
       const x = t.x - f.x * .633 + f.z * side, z = t.z - f.z * .633 - f.x * side;
       const near = (p: { x: number; z: number }, gap = .125) => Math.hypot(p.x - x, p.z - z) < gap;

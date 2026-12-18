@@ -286,8 +286,42 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       const keeper = builtRoom('tavern').keeper!()!;
       const { chest, handL, elbowL } = keeper.joints;
       const previous = [new Vec3(), new Vec3()], local = new Vec3();
+      const { x, z, top, r } = TABLES.partyTable;
+      const center = builtRoom('tavern').group.localToWorld(new Vec3(x, top, z));
+      const guest = G.player.model.joints!, server = keeper.joints;
+      // Check the full walk, including the turn away with the empty. Hands alone miss
+      // a sleeve through a guest's shoulder or a knee through the edge of the table.
+      const bodies = [
+        ['chest', .16], ['shoulderL', .085], ['shoulderR', .085], ['head', .13], ['kneeL', .085], ['kneeR', .085],
+      ] as const;
+      const places = bodies.map(() => new Vec3());
+      const joints = [
+        ['chest', .17], ['hips', .17], ['kneeL', .09], ['kneeR', .09], ['elbowL', .065], ['elbowR', .065],
+        ['handL', .065], ['handR', .065], ['shoulderL', .065], ['shoulderR', .065],
+      ] as const;
+      const hereAt = new Vec3();
+      let nearest = '';
+      let playerGap = Infinity, tableGap = Infinity, nearFrames = 0;
+      const clearanceOfBody = () => {
+        if (chest.getWorldPosition(hereAt).distanceToSquared(center) > 4) return;
+        nearFrames++;
+        bodies.forEach(([name], i) => guest[name].getWorldPosition(places[i]));
+        joints.forEach(([name, radius]) => {
+          server[name].getWorldPosition(hereAt);
+          tableGap = Math.min(tableGap, Math.max(Math.hypot(hereAt.x - center.x, hereAt.z - center.z) - r,
+            Math.abs(hereAt.y - center.y + .04) - .04) - radius);
+          places.forEach((p, k) => {
+            const gap = p.distanceTo(hereAt) - radius - bodies[k][1];
+            if (gap < playerGap) {
+              playerGap = gap;
+              nearest = keep.doing().step + ' ' + (here() ?? 'cleared') + ' ' + name + ' to ' + bodies[k][0];
+            }
+          });
+        });
+      };
       let walking = 0, stride = 0, wrist = 0, elbow = 0;
       checkSlot = () => {
+        clearanceOfBody();
         if (here() !== 'Coming' || !keep.doing().walking) {
           stride = 0;
           return;
@@ -308,16 +342,15 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       await waitFor(() => keep.doing().step === 'deliver', 3600, 'No delivery');
       // Starting the walk at the tap before settling the mug hit the rig's
       // 20 mm wrist limit. A steady carry peaked at 8 mm per frame at 60 Hz.
-      if (walking < 60 || wrist > .015 || elbow > .031) problems.push('Check carrying arm over ' + walking + ' frames');
+      if (walking < 60 || wrist > .015 || elbow > .015) problems.push('Check carrying arm over ' + walking + ' frames');
       const mug = keep.mugs.mugs.find(m => m.place.at === 'keeper' && m.brew === 'cider');
       if (!mug || mug.full < .95) throw Error('Bertram reached the table without the cider');
       const id = mug.id, facing = G.player.facing;
-      const { x, z, top, r } = TABLES.partyTable;
-      const center = builtRoom('tavern').group.localToWorld(new Vec3(x, top, z));
       const hands = G.player.model.hands!;
       const samples = [hands.L, hands.R, ...keeper.handBones].map(h => handCapsules(h));
       const a = new Vec3(), b = new Vec3(), point = new Vec3(), scale = new Vec3();
       const clearance = new Map<string, number>();
+      let closestHand = '';
       // Read palm edges and finger joints against the top and the curved rim, even
       // between pictures. The mug alone stays above the table when a hand clips.
       const measure = () => {
@@ -335,11 +368,13 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
               min = Math.min(min, Math.max(edge, point.y) - radiusM);
             }
           }
+          if (i === 2 && min < (clearance.get(key) ?? Infinity)) closestHand = keep.doing().step + ' ' + label;
           clearance.set(key, min);
         }
       };
       let last = keep.mugAt(id), worst = 0, phase = '', at = '', lowering = 0, delivery = 0;
       checkSlot = () => {
+        clearanceOfBody();
         measure();
         if (keep.doing().step === 'deliver') {
           delivery++;
@@ -409,18 +444,21 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       await take(26, 'collect');
       if (here() || !G.player.sitting.guided || !G.player.sitting.sat) problems.push('Seat lost after pickup');
       if (worst > .12) problems.push('Mug jumped ' + worst.toFixed(3) + ' m ' + at);
+      const gaps = 'Keeper clearance over ' + nearFrames + ' frames, guest ' + Math.round(playerGap * 1000)
+        + ' mm (' + nearest + '), table ' + Math.round(tableGap * 1000) + ' mm';
+      if (!nearFrames || playerGap < 0 || tableGap < 0) problems.push(gaps);
       const report = [...clearance].map(([key, d]) => key + ' ' + Math.round(d * 1000) + ' mm');
       for (const phase of ['Served', 'Holding', 'Returning', 'Drinking', 'Empty']) {
         if (!clearance.has(phase + ' L')) problems.push('No hand samples during ' + phase);
       }
       for (const [key, d] of clearance) {
-        if (d < -.003) problems.push(key + ' hand through tabletop by ' + Math.round(-d * 1000) + ' mm');
+        if (d < -.003) problems.push(key + ' hand through tabletop ' + (key === 'Bertram L' ? closestHand : '') + ' by ' + Math.round(-d * 1000) + ' mm');
       }
       return { text: 'Cider ' + id + ' served, lifted twice, set down full, drunk, collected. Largest step ' +
         Math.round(worst * 1000) + ' mm ' + at + '\nCarrying for ' + walking + ' frames, largest wrist / elbow step ' +
         Math.round(wrist * 1000) + ' / ' + Math.round(elbow * 1000) + ' mm\nDelivery at 60 Hz: ' +
         lowering + ' frames to contact, ' + delivery + ' including release, ' + Math.round(miss * 1000) +
-        ' mm from rest\nTable clearance: ' + report.join(', '), problems, moments };
+        ' mm from rest\n' + gaps + '\nTable clearance: ' + report.join(', '), problems, moments };
     }
     const clue = part('turn').textContent!.split('·')[1]?.split('×')[0].trim().toLowerCase();
     const words = FAMILIES.find(f => f[0].toLowerCase() === clue);
