@@ -43,13 +43,13 @@
   <!-- Loading screen styles inline, so it shows before the bundle has loaded. Everything that
        moves animates transform/opacity only: those keep running on the compositor while a
        loading step blocks the main thread. -->
-  <style>html,body{background:#050303}:root{--cursor-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fff0c4'/%3E%3Cstop offset='.5' stop-color='%23d4a65c'/%3E%3Cstop offset='1' stop-color='%236e4519'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M4.7 6v14.2M5 5.8l9.5 8.7' stroke='%23fff7de' stroke-opacity='.5' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");--cursor-hand-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fffaec'/%3E%3Cstop offset='.5' stop-color='%23f2c464'/%3E%3Cstop offset='1' stop-color='%23935a1c'/%3E%3C/linearGradient%3E%3Cfilter id='f' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeGaussianBlur stdDeviation='1.3'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='%23ff7a20' stroke='%23ff7a20' stroke-width='2' stroke-linejoin='round' filter='url(%23f)'/%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M4.7 6v14.2M5 5.8l9.5 8.7' stroke='%23fffbea' stroke-opacity='.7' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");--cursor-resize-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fff0c4'/%3E%3Cstop offset='.5' stop-color='%23d4a65c'/%3E%3Cstop offset='1' stop-color='%236e4519'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M16 2l7 8h-4.5v3.5H26v5h-7.5V22H23l-7 8-7-8h4.5v-3.5H6v-5h7.5V10H9z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M16 4.6v7.4M8 15.2h7' stroke='%23fff7de' stroke-opacity='.5' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");--cursor:var(--cursor-art) 3 2, default;--cursor-hand:var(--cursor-hand-art) 3 2, pointer;--cursor-resize:var(--cursor-resize-art) 16 16, row-resize}html{cursor:var(--cursor)}#loading{--u:max(.6px, min(100vw / 1500, 100vh / 780))}@media (orientation:portrait) and (width<=1000px){#loading{--u:max(.6px, min(1.25px, 100vw / 720))}}@media (height<=520px){#loading{--u:max(.6px, min(1px, 100vh / 520, 100vw / 1150))}}#loading{z-index:100;justify-content:center;align-items:center;gap:calc(14 * var(--u));padding:calc(16 * var(--u));color:#a8988a;flex-direction:column;font-family:Alegreya Sans,system-ui,sans-serif;display:flex;position:fixed;inset:0;overflow:hidden}#loading .ld-back{pointer-events:none;background:radial-gradient(80% 60% at 50% 46%,#2a0a06 0%,#120504 45%,#050303 100%);position:absolute;inset:0;overflow:hidden}#loading.blowing>:is(.ld-powered,.ld-rule,.ld-bar,.ld-sub,.ld-tip,.ld-gh){opacity:0;transition:opacity .4s}#loading.done{pointer-events:none}#loading.done>.ld-back,#loading.done.plain{opacity:0;transition:opacity .9s}#loading .ld-smoke{object-fit:cover;opacity:0;will-change:transform;pointer-events:none;width:150%;height:150%;transition:opacity .6s;animation:38s ease-in-out infinite alternate ld-drift;position:absolute;top:-25%;left:-25%}#loading .ld-smoke.on{opacity:.55}#loading .ld-smoke.b{animation-duration:55s;animation-direction:alternate-reverse;scale:-1.3 1.3}#loading .ld-smoke.b.on{opacity:.35}#loading .ld-glow{pointer-events:none;background:radial-gradient(#c8280e57,#7810061f 45%,#0000 70%);border-radius:50%;width:90vmin;height:55vmin;animation:3.4s ease-in-out infinite alternate ld-breathe;position:absolute;top:44%;left:50%;translate:-50% -50%}.logo-art{aspect-ratio:700/330;position:relative}.logo-art svg{width:100%;height:100%;position:absolute;inset:0;overflow:visible}#loading .ld-logo{width:min(calc(620 * var(--u)), 88vw);opacity:0;transition:opacity .6s}.fonts-ready #loading .ld-logo{opacity:1}#loading .logo-glow{animation:2.6s ease-in-out infinite alternate ld-flicker}#loading .ld-rule{align-items:center;gap:calc(10 * var(--u));width:min(calc(380 * var(--u)), 72vw);display:flex;position:relative}#loading .ld-rule:before,#loading .ld-rule:after{content:"";height:calc(1 * var(--u));background:linear-gradient(90deg,#0000,#7a2a1a);flex:1}#loading .ld-rule:after{background:linear-gradient(90deg,#7a2a1a,#0000)}#loading .ld-rule i{width:calc(7 * var(--u));height:calc(7 * var(--u));border:calc(1 * var(--u)) solid #b0473a;box-shadow:0 0 calc(8 * var(--u)) #e64628b3;background:#3a0c08;rotate:45deg}#loading .ld-bar{width:min(calc(380 * var(--u)), 72vw);height:calc(6 * var(--u));border-radius:calc(3 * var(--u));box-shadow:inset 0 calc(1 * var(--u)) calc(2 * var(--u)) #000, 0 0 0 calc(1 * var(--u)) #3a1a14, 0 0 0 calc(2 * var(--u)) #0a0303, 0 calc(1 * var(--u)) 0 calc(2 * var(--u)) #c896821f;background:#140606;position:relative;overflow:hidden}#loading .ld-fill{transform-origin:0;transform:scaleX(var(--p,.04));box-shadow:0 0 calc(12 * var(--u)) #ff5a1ecc;background:linear-gradient(90deg,#5a0e06,#c2300e 55%,#ff8a3a 92%,#ffe0a0);transition:transform .35s ease-out;position:absolute;inset:0}#loading .ld-bar:after{content:"";background:linear-gradient(90deg,#0000,#ffdcb459,#0000);width:30%;animation:1.6s linear infinite ld-sweep;position:absolute;top:0;bottom:0;left:0}#loading .ld-powered{margin-top:calc(-6 * var(--u));font-family:Cinzel,Georgia,serif;font-size:calc(11 * var(--u));letter-spacing:.32em;text-transform:uppercase;color:#8f7f70;font-weight:700;position:relative}#loading .ld-gh{left:50%;bottom:max(calc(10 * var(--u)), 1.4vh);align-items:center;gap:calc(6 * var(--u));min-height:28px;padding:0 calc(6 * var(--u));font-family:Cinzel,Georgia,serif;font-size:calc(11 * var(--u));letter-spacing:.2em;text-transform:uppercase;color:#8f7f70;opacity:.7;font-weight:700;text-decoration:none;transition:opacity .2s,color .2s;display:flex;position:absolute;translate:-50%}#loading .ld-gh svg{width:max(14px, calc(15 * var(--u)));height:max(14px, calc(15 * var(--u)));fill:currentColor}#loading .ld-gh:hover,#loading .ld-gh:focus-visible{opacity:1;color:#c9b8a6}#loading.done .ld-gh{opacity:0}#loading .ld-sub{min-height:1.4em;font-family:Cinzel,Georgia,serif;font-size:calc(14 * var(--u));letter-spacing:.24em;text-transform:uppercase;text-align:center;color:#c9b8a6;text-shadow:0 0 calc(10 * var(--u)) #dc3c1e73;font-weight:700;position:relative}#loading .ld-tip{left:50%;bottom:max(calc(24 * var(--u)), 6vh);width:min(calc(560 * var(--u)), calc(100vw - calc(32 * var(--u))));text-align:center;font-size:calc(17 * var(--u));color:#8a7a6e;opacity:0;font-style:italic;transition:opacity .6s;position:absolute;translate:-50%}#loading .ld-tip.on{opacity:1}#loading .ld-tip b{color:#b0473a;letter-spacing:.16em;font-style:normal;font-size:calc(12 * var(--u));margin-right:calc(8 * var(--u))}#loading .ld-ember{width:calc(4 * var(--u));height:calc(4 * var(--u));box-shadow:0 0 calc(6 * var(--u)) calc(1 * var(--u)) #ff6e28e6;opacity:0;background:#ffb060;border-radius:50%;animation:7s linear infinite ld-rise;position:absolute;bottom:-10px}#loading .ld-ember.s{width:calc(2.5 * var(--u));height:calc(2.5 * var(--u));animation-duration:9.5s}#loading.failed .ld-bar,#loading.failed .ld-tip{display:none}#loading.failed .ld-sub{color:#e08070;text-transform:none;letter-spacing:.04em;max-width:calc(560 * var(--u));font-family:Alegreya Sans,system-ui,sans-serif}@keyframes ld-sweep{0%{transform:translate(-100%)}to{transform:translate(340%)}}@keyframes ld-breathe{to{opacity:.6;scale:1.08}}@keyframes ld-flicker{0%{opacity:.75}40%{opacity:1}55%{opacity:.82}to{opacity:.95}}@keyframes ld-drift{0%{transform:translate(-6%,3%)}to{transform:translate(6%,-4%)}}@keyframes ld-rise{0%{opacity:0;transform:translate(0)}10%{opacity:.95}60%{transform:translate(var(--dx,calc(20 * var(--u))), -55vh)}to{transform:translate(calc(var(--dx,calc(20 * var(--u))) * -.4), -95vh);opacity:0}}@media (height<=520px){#loading{gap:calc(10 * var(--u))}#loading .ld-logo{width:min(calc(620 * var(--u)), 88vw, (100vh - calc(190 * var(--u))) * 2.12);width:min(calc(620 * var(--u)), 88vw, (100dvh - calc(190 * var(--u))) * 2.12)}#loading .ld-tip{margin-top:calc(4 * var(--u));font-size:calc(15 * var(--u));min-height:2.6em;line-height:1.3;position:relative;bottom:auto;left:auto;translate:none}}@media (prefers-reduced-motion:reduce){#loading .ld-glow,#loading .logo-glow,#loading .ld-smoke,#loading .ld-bar:after{animation:none}#loading .ld-ember{display:none}}</style>
-  <script type="module" crossorigin src="./assets/index-D9YKLWTy.js"></script>
+  <style>html,body{background:#050303}:root{--cursor-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fff0c4'/%3E%3Cstop offset='.5' stop-color='%23d4a65c'/%3E%3Cstop offset='1' stop-color='%236e4519'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M4.7 6v14.2M5 5.8l9.5 8.7' stroke='%23fff7de' stroke-opacity='.5' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");--cursor-hand-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fffaec'/%3E%3Cstop offset='.5' stop-color='%23f2c464'/%3E%3Cstop offset='1' stop-color='%23935a1c'/%3E%3C/linearGradient%3E%3Cfilter id='f' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeGaussianBlur stdDeviation='1.3'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='%23ff7a20' stroke='%23ff7a20' stroke-width='2' stroke-linejoin='round' filter='url(%23f)'/%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M4.7 6v14.2M5 5.8l9.5 8.7' stroke='%23fffbea' stroke-opacity='.7' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");--cursor-resize-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fff0c4'/%3E%3Cstop offset='.5' stop-color='%23d4a65c'/%3E%3Cstop offset='1' stop-color='%236e4519'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M16 2l7 8h-4.5v3.5H26v5h-7.5V22H23l-7 8-7-8h4.5v-3.5H6v-5h7.5V10H9z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M16 4.6v7.4M8 15.2h7' stroke='%23fff7de' stroke-opacity='.5' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");--cursor:var(--cursor-art) 3 2, default;--cursor-hand:var(--cursor-hand-art) 3 2, pointer;--cursor-resize:var(--cursor-resize-art) 16 16, row-resize}html{cursor:var(--cursor)}#loading{--u:max(.6px, min(100vw / 1500, 100vh / 780))}@media (orientation:portrait) and (width<=1000px){#loading{--u:max(.6px, min(1.25px, 100vw / 720))}}@media (height<=520px){#loading{--u:max(.6px, min(1px, 100vh / 520, 100vw / 1150))}}#loading{z-index:100;color:#c9b8a6;--scene:min(128vw, 177.47vh);--p:.025;font-family:Alegreya Sans,system-ui,sans-serif;position:fixed;inset:0;overflow:hidden}#loading .ld-back{pointer-events:none;isolation:isolate;background:radial-gradient(at 50% 40%,#0e0906,#060607 72%);position:absolute;inset:0;overflow:hidden}#loading.done{pointer-events:none}#loading.done>.ld-back,#loading.done.plain{opacity:0;transition:opacity .9s}#loading.blowing>:is(.ld-sub,.ld-tip,.ld-gh,.ld-powered){opacity:0;transition:opacity .4s}#loading .ld-logo{width:var(--scene);aspect-ratio:1670/941;position:absolute;top:50%;left:50%;translate:-50% -50%}#loading .ld-shield{width:100%;height:100%;position:absolute;inset:0}#loading.no-art .ld-logo:before{content:"Last Stand";text-align:center;color:#efc78e;width:100%;font:700 min(10vw,15vh) Georgia,serif;position:absolute;bottom:52%}#loading:not(.painted) .ld-fill{background:linear-gradient(#f9c987,#b45222) 50%/100% 2px no-repeat}#loading .ld-flag{z-index:1;aspect-ratio:448/400;width:min(54vw,51vh);position:absolute;top:-4%;left:-2.5%}#loading .ld-flag.b{aspect-ratio:320/424;width:min(43vw,37vh);top:30%;left:auto;right:-1%}#loading .ld-flag>div{transform-origin:0 0;position:absolute;top:100%;left:0;transform:rotate(-45deg)translateY(-50%)}#loading .ld-flag canvas{transform-origin:0 0;height:100%;position:absolute;top:0}#loading .ld-smoke{opacity:.85;width:86%;height:50%;animation:7s ease-in-out -5s infinite alternate ld-drift;position:absolute;bottom:-9%;left:-14%}#loading .ld-smoke.b{animation-duration:9s;animation-direction:alternate-reverse;left:auto;right:-14%}#loading .ld-plume{animation:linear infinite ld-roll;position:absolute;translate:-50% -50%}#loading .ld-ember{width:max(1.5px, calc(3 * var(--u)));aspect-ratio:.64;--lift:38vh;background:#ffe7ac;border-radius:50%;animation:linear infinite ld-rise;position:absolute;box-shadow:0 0 3px 1px #ff5800,0 0 12px 3px #ff4300bf}#loading .ld-ember.hot{z-index:2;aspect-ratio:.35;--lift:64vh;background:linear-gradient(#fff6ce 26%,#ffb537 58%,#f7380000);box-shadow:0 0 4px 1px #ff6800,0 0 16px 4px #ff4b00c4,0 0 26px 6px #ff410048}#loading .ld-flare{aspect-ratio:3;background:radial-gradient(#ffebc9 0%,#ff8a3440 6%,#fc520b12 22%,#0000 68%);width:16%;animation:4s ease-in-out infinite ld-glint;position:absolute;translate:-50% -50%}#loading .ld-bar{--tip:calc(523 / 1088 * 100%);--gap:calc(34 / 1088 * 100%);--run:calc(100% - var(--gap));width:65.1497%;height:6.80128%;position:absolute;top:47.2901%;left:17.6647%}#loading .ld-side{--skip:0%;--edge:calc(var(--skip) + var(--p) * var(--run));clip-path:inset(0 calc(100% - var(--tip)) 0 0);position:absolute;inset:0}#loading .ld-side.b{--skip:var(--gap);clip-path:inset(0 0 0 calc(var(--tip) + var(--gap)))}#loading .ld-bar :is(.ld-window,canvas,.ld-fill){width:100%;height:100%;transition:transform .35s ease-out;position:absolute;inset:0}#loading .ld-window{transform:translateX(calc(var(--edge) - 100%));overflow:hidden}#loading .ld-window canvas{transform:translateX(calc(100% - var(--edge)));filter:drop-shadow(0 0 calc(var(--scene) * .0035) #ff7c24a8)}#loading .ld-side .ld-fill{left:var(--skip);width:var(--run);transform:translateX(calc((var(--p) - 1) * 100%));filter:blur(calc(var(--scene) * .002));background:radial-gradient(4% 41% at 100%,#fffef2 6%,#ffda73d9 21%,#ff660041 54%,#0000)}#loading .ld-crystal{opacity:0;width:3.59281%;height:6.80128%;position:absolute;top:47.2901%;left:82.8144%}#loading .ld-burst{aspect-ratio:1;opacity:0;background:radial-gradient(49% 3%,#fff,#85f5ff85 24%,#0000),radial-gradient(2% 32%,#fff,#8bebff75 24%,#0000),radial-gradient(circle,#e6ffff 1%,#5ceaff91 10%,#009dff35 26%,#0000 65%);width:13%;position:absolute;top:50.6908%;left:84.3114%;translate:-50% -50%}#loading.painted.charged .ld-crystal{opacity:1}#loading.charged .ld-fill{opacity:0}@media (prefers-reduced-motion:no-preference){#loading.painted.charged .ld-burst{animation:.55s ease-out both ld-ignite}}@keyframes ld-ignite{0%{opacity:0;transform:scale(.25)}28%{opacity:1;transform:scale(1.15)}to{opacity:.5;transform:scale(.78)}}.logo-art{aspect-ratio:700/330;position:relative}.logo-art svg{width:100%;height:100%;position:absolute;inset:0;overflow:visible}#loading .ld-powered{font-family:Cinzel,Georgia,serif;font-size:max(9px, calc(10 * var(--u)));letter-spacing:.18em;text-transform:uppercase;color:#af9480;opacity:.7;position:absolute;bottom:2vh;left:2vw}#loading .ld-gh{align-items:center;gap:calc(6 * var(--u));min-height:28px;padding:0 calc(6 * var(--u));font-family:Cinzel,Georgia,serif;font-size:calc(11 * var(--u));letter-spacing:.2em;text-transform:uppercase;color:#8f7f70;opacity:.7;font-weight:700;text-decoration:none;transition:opacity .2s,color .2s;display:flex;position:absolute;bottom:1.4vh;right:2vw}#loading .ld-gh svg{width:max(14px, calc(15 * var(--u)));height:max(14px, calc(15 * var(--u)));fill:currentColor}#loading .ld-gh:hover,#loading .ld-gh:focus-visible{opacity:1;color:#c9b8a6}#loading.done .ld-gh{opacity:0}#loading .ld-sub{width:100%;font:700 max(11px, calc(13 * var(--u))) "Cinzel", Georgia, serif;text-align:center;color:#dfb98e;letter-spacing:.23em;text-transform:uppercase;text-shadow:0 1px 4px #000;position:absolute;top:87%}#loading .ld-tip{text-align:center;width:96%;font-style:italic;font-size:max(11px, calc(15 * var(--u)));opacity:0;color:#cbb09b;text-shadow:0 1px 4px #000;transition:opacity .6s;position:absolute;top:90.5%;left:2%}#loading .ld-tip.on{opacity:1}#loading .ld-tip b{color:#e08050;letter-spacing:.16em;margin-right:.6em;font-size:.8em;font-style:normal}#loading.failed :is(.ld-bar,.ld-tip,.ld-powered){display:none}#loading.failed .ld-sub{box-sizing:border-box;color:#ffcdac;text-transform:none;letter-spacing:normal;overflow-wrap:anywhere;background:#080606ee;max-width:44em;max-height:calc(45% - 42px);padding:1em;font:16px/1.35 system-ui,sans-serif;top:55%;left:50%;overflow:auto;translate:-50%}@keyframes ld-drift{0%{opacity:.7;transform:translate(-9%,8%)scale(1)}to{opacity:1;transform:translate(9%,-12%)scale(1.25)}}@keyframes ld-roll{0%{transform:translate(calc(-14% * var(--wind)), 24%) rotate(calc(-18deg * var(--wind))) scale(.75);opacity:0}26%{opacity:.94}65%{opacity:.8}to{transform:translate(calc(26% * var(--wind)), -37%) rotate(calc(24deg * var(--wind))) scale(1.55);opacity:0}}@keyframes ld-rise{0%{opacity:0;transform:translateY(8vh)rotate(5deg)scale(.45)}18%{opacity:1}28%{transform:translate(calc(var(--wind) * .22), calc(var(--lift) * -.25)) rotate(22deg) scale(1.14)}37%{opacity:.57}57%{opacity:1;transform:translate(calc(var(--wind) * .55 + var(--bend)), calc(var(--lift) * -.58)) rotate(-16deg) scale(.78)}75%{transform:translate(calc(var(--wind) * .66 + var(--bend)), calc(var(--lift) * -.76)) rotate(35deg) scale(.96)}to{transform:translate(var(--wind), calc(var(--lift) * -1)) rotate(16deg) scale(.26);opacity:0}}@keyframes ld-glint{0%,65%,to{opacity:0;transform:scale(.5)}80%{opacity:.96;transform:scale(1.3)}}@media (height<=720px){#loading .ld-sub{top:86%}#loading .ld-gh{bottom:0;right:1%}#loading .ld-tip{width:64%;top:90%;left:18%}}@media (height<=480px){#loading .ld-sub{top:85%}#loading .ld-tip{width:55%;line-height:1.15;top:90%;left:22.5%}}@media (orientation:portrait){#loading .ld-flag.b{width:min(31vw,21vh);top:auto;bottom:0}#loading .ld-smoke{width:135%;height:32%}#loading .ld-plume{min-width:110%}#loading .ld-sub{top:74%}#loading .ld-tip{text-shadow:0 1px 3px #000;width:64%;line-height:1.35;top:79%;left:18%}#loading .ld-gh{right:3%}}@media (prefers-reduced-motion:reduce){#loading :is(.ld-ember,.ld-flare,.ld-smoke){animation:none}#loading :is(.ld-ember,.ld-flare,.ld-plume){display:none}#loading .ld-flag canvas{transform:none!important}}</style>
+  <script type="module" crossorigin src="./assets/index-C4F26OjX.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/pose-Be41Sd1Z.js">
   <link rel="modulepreload" crossorigin href="./assets/webglLinks-CQtFhFO4.js">
   <link rel="modulepreload" crossorigin href="./assets/treant-CYAD0BBc.js">
   <link rel="modulepreload" crossorigin href="./assets/brute-CUePrUX3.js">
-  <link rel="modulepreload" crossorigin href="./assets/projectiles-Cj3NxoVs.js">
+  <link rel="modulepreload" crossorigin href="./assets/projectiles-AGOrEzqB.js">
   <link rel="stylesheet" crossorigin href="./assets/index-D6fM1vZs.css">
   <script id="boot-fullscreen">(() => {
 /** Self-contained because the build serializes this function into a classic script before any game imports. */
@@ -105,7 +105,7 @@ installBootFullScreen();
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 </head>
 <body>
-  <!-- The "LAST STAND" logo (loading screen and lobby): brushed steel lit as a bevel over a crimson glow -->
+  <!-- The lobby's "LAST STAND" logo: brushed steel lit as a bevel over a crimson glow -->
   <svg class="svg-defs" width="0" height="0" aria-hidden="true" style="position:absolute">
     <defs>
       <linearGradient id="logo-steel" x1="0" y1="0" x2="0" y2="1">
@@ -1709,53 +1709,344 @@ installBootFullScreen();
   <div id="charge-cursor" class="hidden" aria-hidden="true"><b><i></i></b></div>
   <div id="loading" role="status" aria-live="polite">
     <div class="ld-back">
-      <canvas class="ld-smoke" data-seed="7" width="600" height="400" aria-hidden="true"></canvas>
-      <canvas class="ld-smoke b" data-seed="23" width="600" height="400" aria-hidden="true"></canvas>
-      <script>
-        // the smoke drawn once, small, its mask in it: a canvas is drawn by the compositor at its own pixels, where
-        // the SVG filters it was took tiles at the screen's (a phone's 3.75 px a css px: over 100 MB of the 256 its
-        // Chrome has for them, and the whole loading screen blinked as they were dropped and drawn again). A function
-        // on the page: the lab's `wind` puts the loading screen back over the lobby, where a script inserted never runs
-        window.ldSmoke = (loading) => { for (const smoke of loading.querySelectorAll('.ld-smoke')) {
-          const fog = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 1200 800">'
-            + '<filter id="f" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" '
-            + 'baseFrequency=".004 .007" numOctaves="4" seed="' + smoke.dataset.seed + '"/><feColorMatrix '
-            + 'values="0 0 0 0 .55  0 0 0 0 .1  0 0 0 0 .06  0 0 0 1.7 -.6"/></filter>'
-            + '<rect width="1200" height="800" filter="url(#f)"/></svg>';
-          const img = new Image();
-          img.onload = () => {
-            const g = smoke.getContext('2d'), w = smoke.width, h = smoke.height;
-            g.drawImage(img, 0, 0, w, h);
-            // (the mask it had: an ellipse 42% by 38% of its box at 50% 48%, opaque to 15% of the way out, clear by 72%)
-            g.globalCompositeOperation = 'destination-in';
-            g.translate(w * .5, h * .48);
-            g.scale(w * .42, h * .38);
-            const mask = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-            mask.addColorStop(.15, '#000');
-            mask.addColorStop(.72, 'transparent');
-            g.fillStyle = mask;
-            g.fillRect(-3, -3, 6, 6);
-            smoke.classList.add('on');
-          };
-          img.src = 'data:image/svg+xml,' + encodeURIComponent(fog);
-        } };
-        ldSmoke(document.getElementById('loading'));
-      </script>
-      <div class="ld-glow"></div>
-      <i class="ld-ember" style="left:34%;animation-delay:2.7s;--dx:32px"></i><i class="ld-ember" style="left:54%;animation-delay:4.3s;--dx:-49px"></i><i class="ld-ember s" style="left:12%;animation-delay:0.2s;--dx:10px"></i><i class="ld-ember" style="left:41%;animation-delay:7.2s;--dx:37px"></i><i class="ld-ember" style="left:11%;animation-delay:2.0s;--dx:8px"></i><i class="ld-ember s" style="left:50%;animation-delay:2.5s;--dx:-38px"></i><i class="ld-ember" style="left:17%;animation-delay:2.4s;--dx:60px"></i><i class="ld-ember" style="left:7%;animation-delay:7.5s;--dx:43px"></i><i class="ld-ember s" style="left:37%;animation-delay:7.2s;--dx:-36px"></i><i class="ld-ember" style="left:25%;animation-delay:2.8s;--dx:20px"></i><i class="ld-ember" style="left:51%;animation-delay:0.8s;--dx:17px"></i><i class="ld-ember s" style="left:47%;animation-delay:6.0s;--dx:4px"></i><i class="ld-ember" style="left:35%;animation-delay:1.6s;--dx:0px"></i><i class="ld-ember" style="left:39%;animation-delay:0.8s;--dx:59px"></i><i class="ld-ember s" style="left:74%;animation-delay:7.6s;--dx:-60px"></i><i class="ld-ember" style="left:41%;animation-delay:5.2s;--dx:52px"></i><i class="ld-ember" style="left:43%;animation-delay:7.6s;--dx:5px"></i><i class="ld-ember s" style="left:28%;animation-delay:3.7s;--dx:16px"></i><i class="ld-ember" style="left:40%;animation-delay:3.9s;--dx:-40px"></i><i class="ld-ember" style="left:33%;animation-delay:2.7s;--dx:44px"></i><i class="ld-ember s" style="left:9%;animation-delay:0.7s;--dx:-1px"></i><i class="ld-ember" style="left:84%;animation-delay:9.0s;--dx:6px"></i>
+      <img hidden fetchpriority="high" src="./loading-shield.webp" alt="">
+      <canvas class="ld-smoke" width="600" height="300" aria-hidden="true"></canvas>
+      <canvas class="ld-smoke b" width="600" height="300" aria-hidden="true"></canvas>
+      <div class="ld-flag" aria-hidden="true"></div>
+      <div class="ld-flag b" aria-hidden="true"></div>
     </div>
-    <div class="ld-logo logo-art" role="img" aria-label="Last Stand">
-      <svg class="logo-glow" viewBox="0 0 700 330" aria-hidden="true"><use href="#logo-words" fill="#e0280c" filter="url(#logo-glow-blur)"/></svg>
-      <svg viewBox="0 0 700 330" aria-hidden="true"><use href="#logo-words" fill="url(#logo-steel)" filter="url(#logo-metal)"/></svg>
+    <div class="ld-logo" role="img" aria-label="Last Stand">
+      <canvas class="ld-shield" width="1670" height="941"></canvas>
+      <canvas class="ld-crystal" width="60" height="64"></canvas>
+      <i class="ld-burst"></i>
+      <div class="ld-bar">
+        <div class="ld-side">
+          <div class="ld-window"><canvas width="1088" height="64"></canvas></div>
+          <div class="ld-fill"></div>
+        </div>
+        <div class="ld-side b">
+          <div class="ld-window"><canvas width="1088" height="64"></canvas></div>
+          <div class="ld-fill"></div>
+        </div>
+      </div>
     </div>
     <div class="ld-powered">Powered by Bulwark</div>
-    <div class="ld-rule"><i></i></div>
-    <div class="ld-bar"><div class="ld-fill"></div></div>
     <div class="ld-sub">Loading…</div>
     <div class="ld-tip"></div>
     <!-- the game's source, quiet in the corner (the pause menu and How to play have it too; never in a fight) -->
     <a class="ld-gh" href="https://github.com/VictorZakharov/last-stand" target="_blank" rel="noopener noreferrer" title="Last Stand on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span>GitHub</span></a>
   </div>
 
+  <script id="boot-art">(() => {
+function installLoadingArt() {
+	window.ldSmoke = paintLoading;
+	void paintLoading(document.getElementById("loading"));
+}
+async function paintLoading(root) {
+	const source = root.querySelector("img");
+	const scene = root.querySelector(".ld-logo");
+	const back = root.querySelector(".ld-back");
+	try {
+		await source.decode();
+	} catch {
+		root.classList.add("no-art");
+		return;
+	}
+	if (!root.isConnected) return;
+	const shield = scene.querySelector(".ld-shield");
+	const ctx = shield.getContext("2d", { willReadFrequently: true });
+	// The reference has example labels below the dial. The page supplies the live ones.
+	ctx.drawImage(source, 0, 0, shield.width, 812, 0, 0, shield.width, 812);
+	const art = ctx.getImageData(0, 0, shield.width, shield.height);
+	const pixels = art.data;
+	// Separate sky from crest along the rim of the dial and the silhouette of the wordmark.
+	// Feather the dark perimeter so a portrait layout can move the two banners to the corners.
+	const fade = (distance) => Math.max(0, Math.min(1, distance));
+	for (let y = 0; y < art.height; y++) {
+		const top = fade(y / 20), bottom = fade((812 - y) / 10);
+		const sky = fade((714 - y) / 118);
+		const titleBand = fade(Math.min(y - 270, 524 - y) / 32);
+		const bowBand = fade(Math.min(y - 58, 324 - y) / 42);
+		for (let x = 0; x < art.width; x++) {
+			const dx = Math.abs(x - 835);
+			const title = fade((656 - dx) / 38) * titleBand * fade((x - 215) / 45);
+			const bow = fade((441 - dx) / 44) * bowBand;
+			const radius = Math.sqrt(dx * dx + (y - 412) ** 2);
+			// Let smoke show through the dark gaps in the dial while keeping the tracery lit.
+			const red = pixels[(y * art.width + x) * 4];
+			const metal = fade((red - 14) / 36);
+			const dial = fade((460 - radius) / 204) + metal * fade((457 - radius) / 46);
+			const edge = Math.max(fade(dial), title, bow);
+			// Below the weapons keep the fine gold arc, fading out the painted smoke behind it.
+			pixels[(y * art.width + x) * 4 + 3] = 255 * edge * top * bottom * Math.max(sky, fade((red - 47) / 34));
+		}
+	}
+	// Leave the unlit bronze in the crest. Only the illuminated metal travels through
+	// the two windows. The socket and the stone touch, but the stone lights separately.
+	const lines = scene.querySelectorAll(".ld-window canvas");
+	const strip = ctx.createImageData(lines[0].width, lines[0].height);
+	const crystal = scene.querySelector(".ld-crystal");
+	const gem = ctx.createImageData(crystal.width, crystal.height);
+	for (let x = 295; x < 1443; x++) {
+		if (x >= 818 && x < 852) continue;
+		const stone = x >= 1383;
+		const layer = stone ? gem : strip;
+		const half = x >= 1332 ? 31 : x < 375 ? 17 : 13;
+		for (let y = 477 - half; y <= 477 + half; y++) {
+			const src = (y * art.width + x) * 4;
+			const dest = ((y - 445) * layer.width + x - (stone ? 1383 : 295)) * 4;
+			const red = pixels[src], green = pixels[src + 1], blue = pixels[src + 2];
+			// Keep the dark sky between the filigree transparent, including the painted smoke.
+			const metal = fade((Math.max(red, blue) - 16) / 34);
+			layer.data[dest] = red * (stone ? 1 : 1.26);
+			layer.data[dest + 1] = green * (stone ? 1.15 : 1.32);
+			layer.data[dest + 2] = blue * (stone ? 1.32 : 1.08);
+			layer.data[dest + 3] = 255 * metal;
+			const shade = 1 - metal * (stone ? .74 : .68);
+			for (let c = 0; c < 3; c++) pixels[src + c] *= shade;
+		}
+	}
+	for (const line of lines) line.getContext("2d").putImageData(strip, 0, 0);
+	crystal.getContext("2d").putImageData(gem, 0, 0);
+	ctx.putImageData(art, 0, 0);
+	for (const [i, flag] of back.querySelectorAll(".ld-flag").entries()) {
+		cloth(source, flag, i === 1);
+	}
+	for (const [i, smoke] of back.querySelectorAll(".ld-smoke").entries()) {
+		haze(source, smoke, i === 1);
+	}
+	if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+		smokePlumes(back);
+		sparks(back);
+	}
+	for (const [x, y, delay] of [
+		[
+			320,
+			318,
+			0
+		],
+		[
+			835,
+			166,
+			2.6
+		],
+		[
+			1301,
+			316,
+			1.3
+		],
+		[
+			460,
+			247,
+			3.4
+		]
+	]) {
+		const flare = document.createElement("i");
+		flare.className = "ld-flare";
+		flare.style.cssText = `left:${100 * x / art.width}%;top:${100 * y / art.height}%;animation-delay:-${delay}s`;
+		scene.append(flare);
+	}
+	root.classList.add("painted");
+}
+// Cut across the weave, perpendicular to the diagonal running from the loose end to the
+// attachment. The normal of this axis points down and right, so a gust bows the cloth out
+// instead of shearing the painted folds vertically. One shared position per seam, at every key.
+function cloth(source, flag, right) {
+	const width = right ? 320 : 448, height = right ? 424 : 400;
+	const fabric = document.createElement("canvas");
+	fabric.width = width;
+	fabric.height = height;
+	const ctx = fabric.getContext("2d", { willReadFrequently: true });
+	ctx.drawImage(source, right ? width - source.naturalWidth : 0, right ? -280 : 0);
+	const image = ctx.getImageData(0, 0, width, height);
+	const rgba = image.data;
+	for (let i = 0; i < rgba.length; i += 4) {
+		const y = Math.floor(i / 4 / width), x = i / 4 % width;
+		const inside = right ? x + y > (x < 115 ? 395 : 332) && x + y < 530 : x + y < 366;
+		const red = rgba[i] - rgba[i + 1] * 2;
+		rgba[i + 3] = inside ? Math.max(0, red - 4) * 17 : 0;
+		// Keep the lit folds opaque. Adjacent strips overlap by a pixel to cover raster rounding,
+		// and translucent highlights would draw a bright seam down every join.
+		rgba[i] *= 1.12;
+	}
+	ctx.putImageData(image, 0, 0);
+	const length = (width + height) * Math.SQRT1_2;
+	const band = right ? 212 : 340, count = right ? 26 : 30;
+	const axis = document.createElement("div");
+	axis.style.cssText = `width:${100 * length / width}%;aspect-ratio:${length}/${band}`;
+	flag.append(axis);
+	const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+	const step = length / count;
+	const duration = right ? 8700 : 10200;
+	const keys = 96;
+	for (let j = 0; j < count; j++) {
+		const strip = document.createElement("canvas");
+		strip.width = Math.ceil(step + 1);
+		strip.height = band;
+		strip.style.left = j * 100 / count + "%";
+		strip.style.width = strip.width / length * 100 + "%";
+		const g = strip.getContext("2d");
+		g.translate(-j * step, band / 2);
+		g.rotate(Math.PI / 4);
+		g.drawImage(fabric, 0, -height);
+		axis.append(strip);
+		if (still) continue;
+		const frames = Array.from({ length: keys + 1 }, (_, i) => {
+			const t = 2 * Math.PI * i / keys;
+			const rise = billow(1 - j / count, t, right);
+			const slope = (billow(1 - (j + 1) / count, t, right) - rise) / step;
+			return { transform: `translateY(${rise * 100 / band}%) skewY(${Math.atan(slope)}rad)` };
+		});
+		strip.animate(frames, {
+			duration,
+			iterations: Infinity
+		});
+	}
+}
+// u runs downwind. Both ends of the upper sash leave the frame, the lower one's tip hangs free.
+// Wind arrives in gusts. The long swell leads, the short folds travel faster along the edge.
+function billow(u, t, right) {
+	const loose = right ? Math.sin(Math.max(0, u - .22) * 2) ** 2 : Math.sin(Math.PI * u) ** 2;
+	const gust = .78 + .22 * Math.sin(t * 2 - u * 4);
+	const phase = 3 * t - 7 * u + .52 * Math.sin(t - u * 3);
+	const swell = (right ? 25 : 33) * Math.sin(phase);
+	const curl = 9 * Math.sin(5 * t - 14 * u + .8 * Math.sin(phase));
+	const flutter = 3.5 * Math.sin(9 * t - 22 * u);
+	return loose * (gust * (swell + curl + flutter) + 7 * Math.sin(t - 3 * u));
+}
+// Drifting banks from the smoke along the lower edge, softened at the edges and lit from below.
+function haze(source, smoke, right) {
+	const ctx = smoke.getContext("2d", { willReadFrequently: true });
+	// Sample the open sky either side of the tip, above the two footer links.
+	ctx.filter = "blur(9px)";
+	ctx.drawImage(source, right ? 1131 : 0, 730, 540, 168, 0, 0, 600, 300);
+	ctx.filter = "none";
+	// Roll off the painted sparks into the surrounding glow. A hard cutoff leaves dark holes.
+	const image = ctx.getImageData(0, 0, smoke.width, smoke.height);
+	const rgba = image.data;
+	for (let i = 0; i < rgba.length; i += 4) {
+		for (let c = 0; c < 3; c++) {
+			const glow = Math.max(0, rgba[i + c] - 5);
+			const knee = c === 0 ? 52 : 37;
+			rgba[i + c] = 1.2 * (glow < knee ? glow : knee + 12 * (1 - Math.exp((knee - glow) / 12)));
+		}
+	}
+	ctx.putImageData(image, 0, 0);
+	ctx.globalCompositeOperation = "destination-in";
+	ctx.scale(2, 1);
+	const edge = ctx.createRadialGradient(150, 150, 60, 150, 150, 150);
+	edge.addColorStop(0, "#000");
+	edge.addColorStop(1, "transparent");
+	ctx.fillStyle = edge;
+	ctx.fillRect(0, 0, 300, 300);
+	smoke.classList.add("on");
+}
+// Two heights of drifting smoke. Bake the eddies once at low resolution. Different scales
+// of the same noise add fine wisps to each billow without large live filters on a phone.
+function smokePlumes(back) {
+	const cloud = document.createElement("canvas");
+	cloud.width = 320;
+	cloud.height = 224;
+	const ctx = cloud.getContext("2d", { willReadFrequently: true });
+	const noise = document.createElement("canvas");
+	noise.width = noise.height = 128;
+	const g = noise.getContext("2d");
+	const grain = g.createImageData(128, 128);
+	let seed = 71249;
+	for (let i = 0; i < grain.data.length; i += 4) {
+		seed = Math.imul(seed, 1664525) + 1013904223;
+		grain.data[i] = seed >>> 24;
+		grain.data[i + 3] = 255;
+	}
+	g.putImageData(grain, 0, 0);
+	for (const [index, [x, y, size, seconds]] of [
+		[
+			5,
+			90,
+			56,
+			9
+		],
+		[
+			95,
+			85,
+			60,
+			11
+		],
+		[
+			48,
+			110,
+			74,
+			13
+		],
+		[
+			8,
+			29,
+			52,
+			15
+		],
+		[
+			88,
+			24,
+			68,
+			17
+		],
+		[
+			52,
+			4,
+			62,
+			19
+		]
+	].entries()) {
+		const plume = document.createElement("canvas");
+		plume.width = cloud.width;
+		plume.height = cloud.height;
+		plume.className = "ld-plume";
+		const warm = index < 3;
+		plume.style.cssText = `left:${x}%;top:${y}%;width:${size}%;animation-duration:${seconds}s;` + `animation-delay:-${seconds * (.24 + index * .31)}s;--wind:${index % 2 ? -1 : 1}`;
+		for (let octave = 0; octave < 5; octave++) {
+			ctx.globalAlpha = octave === 0 ? 1 : .38 - .06 * octave;
+			const span = 6 << octave;
+			ctx.drawImage(noise, 3 + index * 5, 11 + index * 7, span, span * .7, 0, 0, cloud.width, cloud.height);
+		}
+		const billows = ctx.getImageData(0, 0, cloud.width, cloud.height);
+		const pixels = billows.data;
+		// Bend the broad banks into thinner, curling strands before the compositor carries them.
+		const density = new Uint8Array(cloud.width * cloud.height);
+		for (let i = 0; i < density.length; i++) density[i] = pixels[i * 4];
+		for (let i = 0; i < pixels.length; i += 4) {
+			const dx = i / 4 % cloud.width / (cloud.width / 2) - 1;
+			const dy = Math.floor(i / 4 / cloud.width) / (cloud.height / 2) - 1;
+			const falloff = Math.max(0, 1 - dx * dx - dy * dy);
+			const curl = 11 * Math.sin(7 * dx + dy * 4 + index) + 4 * Math.sin(15 * dx - dy * 7);
+			const sample = density[i / 4 + Math.round(curl * falloff) * cloud.width];
+			const light = warm ? Math.max(0, dy + .5) : 0;
+			pixels[i + 3] = Math.max(0, sample - 98) * falloff * (warm ? 1.42 : 1.12);
+			pixels[i] = 138 + 80 * light;
+			pixels[i + 1] = 127 - 50 * light;
+			pixels[i + 2] = 124 - 84 * light;
+		}
+		plume.getContext("2d").putImageData(billows, 0, 0);
+		back.append(plume);
+	}
+}
+// Distant pinpricks hang in the air. Brighter cinders lift in the updraft from the two
+// hot corners and bank with it. Negative delays give the first paint a sky already in motion.
+function sparks(back) {
+	for (let i = 0; i < 100; i++) {
+		const ember = document.createElement("i");
+		const hot = i % 3 === 0;
+		const spread = i * 61.803 % 100;
+		const x = hot ? i % 2 ? spread * .32 : 100 - spread * .32 : spread;
+		const y = hot ? 80 + i * 17 % 29 : 9 + i * 53 % 103;
+		const wind = (x < 50 ? 1 : -1) * (5 + i * 7 % 12);
+		const duration = hot ? 3 + i * .83 % 3 : 5 + i * 1.71 % 6;
+		ember.className = hot ? "ld-ember hot" : "ld-ember";
+		ember.style.cssText = `left:${x}%;top:${y}%;--wind:${wind}vw;--bend:${i * 11 % 9 - 4}vw;` + `animation-duration:${duration}s;animation-delay:-${duration * (i * .379 % 1)}s`;
+		back.append(ember);
+	}
+}
+installLoadingArt();
+
+})();</script>
 </body>
 </html>
