@@ -9,7 +9,7 @@
 // stores one. Pictured: the room from above, the mantel, each bookcase's top and the desk walking up and from above,
 // the menu, each piece shown close up.
 import { Box3, Mesh, Node, Raycaster, Vec3, boundsOf } from './sceneApi.ts';
-import { boxOf, middleOf, realWait, revealOf, type Lab } from './lab';
+import { boxOf, elementUnder, middleOf, realWait, revealOf, type Lab } from './lab';
 import { G } from '../../../src/state';
 import { DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, type DecorId, type SpotId } from '../../../src/data/decor';
 import { furnitureDressed } from './decorFurniture';
@@ -332,19 +332,22 @@ async function dragOnto(lab: Lab, piece: DecorId, spot: SpotId, blocked: boolean
   await lab.step(LAID_OUT);
   const from = middleOf(cardOf(piece));
   // (blocked: let go on the room's bare corner, as a drop that finds no marker under it)
-  const to = blocked ? cornerOf() : middleOf(markerOf(spot));
   await lab.mouseDown(from);
+  // A press can change the input layout. Aim at the marker as drawn during the drag.
+  let to = blocked ? cornerOf() : middleOf(markerOf(spot));
   for (let i = 1; i <= DRAG_MOVES; i++) {
+    if (!blocked) to = middleOf(markerOf(spot));
     const t = i / DRAG_MOVES;
     await lab.mouseTo({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
     await lab.step(1);
   }
   const ghost = !!menu().querySelector('.cu-ghost');
   const lit = markerOf(spot).classList.contains('over');
+  const hit = elementUnder(to.x, to.y)?.className;
   await lab.mouseUp(to);
   await lab.step(SETTLE);
   await answerReplace(lab, true);
-  menu().dataset.labDrag = `${ghost ? 'ghost' : 'no ghost'}, ${lit ? 'lit' : 'unlit'}`;
+  menu().dataset.labDrag = `${ghost ? 'ghost' : 'no ghost'}, ${lit ? 'lit' : `unlit over ${hit} at ${to.x},${to.y}`}`;
 }
 
 /**

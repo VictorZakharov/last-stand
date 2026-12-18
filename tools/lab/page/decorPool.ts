@@ -4,13 +4,12 @@
 // smallest share along and deep, `PIECE_ROOM` tall); the shop has `SHOP_SPOTS_LEAST` spots and the house of records
 // `RECORDS_SPOTS_LEAST`, with the cap between `CAP`'s ends and below the spots; each shop spot's buying place is clear
 // of every obstacle of the shop and well short of Odo's counter; stocking the shop over and over rotates through the
-// pool (`ROTATE_LEAST` different pieces over the days) and never shows a piece the slot owns; and the placement menu's
+// whole sale catalogue with no early repeats; and the placement menu's
 // lists are fixed in height, their rows one height and in line, the last row reachable by scrolling. `--canary` scales a
-// piece up past its spot, puts an obstacle on a buying place, owns all but three pieces so the rotation has nothing to
-// rotate through, and stretches a row of the menu; each must be seen.
+// piece up past its spot, puts an obstacle on a buying place, freezes the stock and stretches a row of the menu.
 import { Box3, boundsOf } from './sceneApi.ts';
 import {
-  DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, PIECE_ROOM, SHOP_SPOT_DEFS, SHOP_SPOTS, SPOT_IDS, type DecorId,
+  DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, PIECE_ROOM, SHOP_SPOT_DEFS, SHOP_SPOTS, SPOT_IDS, WARES, type DecorId,
 } from '../../../src/data/decor';
 import { HOUSES } from '../../../src/data/houses';
 import { heardHostDay, holdShopClock, shopShows, stockOf } from '../../../src/game/decorShop';
@@ -32,10 +31,8 @@ const HERO_R = 0.25;
 const COUNTER_CLEAR = 0.6;
 /** half the counter's length (m) */
 const COUNTER_HALF = 2.1;
-/** how many days of the shop are read and how many different pieces one spot must show over them, the tolerance on a
- *  piece's size against its room (m) */
-const STOCKINGS = 30;
-const ROTATE_LEAST = 15;
+/** Visit on every possible starting day, including across the end of the catalogue. */
+const STOCKINGS = WARES.length;
 /** a day the canary sets every day's stock to (so nothing rotates), and the fixed clock's days (ms since the epoch) */
 const FROZEN_DAY = 20000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -127,26 +124,20 @@ export function shopStandsRead(f: Findings, canary: boolean): void {
   if (near.length) f.problems.push(`spots ${near.join(', ')} of the shop are too near Odo's counter`);
 }
 
-/** The day's stock, `canary`'s frozen on one day for every day. */
-const stockFor = (day: number, canary: boolean): (string | undefined)[] => stockOf(canary ? FROZEN_DAY : day);
-
-/**
- * Odo's 24 hours (from Victor's review of #1076: "maybe once every 24 hours"), read by a fixed clock: the shop
- * over `STOCKINGS` days shows `ROTATE_LEAST` or more different pieces; each day's stock is a piece a spot, none twice,
- * a grand one on a grand spot; the shop shows the same all day (a morning and the day's last minute), and the next on
- * the next day; a guest that heard the host's day shows the host's stock, not its own day's. A piece owned may show.
- * `canary` freezes every day's stock on one day.
- */
+/** The shop rotates through every sale piece. All complete days before the wrap must be distinct,
+ *  and the next day must finish the pool. Freeze the day to check that the test detects repeats. */
 export function rotates(f: Findings, canary: boolean): void {
-  const seen = new Set<string>(), firstSpot = new Set<string>();
-  let twice = 0, misplaced = 0;
   const first = 20400;
-  for (let day = first; day < first + STOCKINGS; day++) {
-    const stock = stockFor(day, canary);
-    for (const id of stock) if (id) seen.add(id);
-    if (stock[0]) firstSpot.add(stock[0]);
-    if (new Set(stock).size !== stock.length) twice++;
-    misplaced += stock.filter((id, i) => !id || !!DECOR[id as DecorId].grand !== !!SHOP_SPOT_DEFS[i].grand).length;
+  const days = Math.ceil(WARES.length / SHOP_SPOTS);
+  const stock = Array.from({ length: STOCKINGS + days - 1 }, (_, i) => stockOf(canary ? FROZEN_DAY : first + i));
+  let twice = 0, misplaced = 0, repeated = 0, least = WARES.length;
+  for (let i = 0; i < STOCKINGS; i++) {
+    const lot = stock[i];
+    if (new Set(lot).size !== SHOP_SPOTS) twice++;
+    misplaced += lot.filter((id, j) => !WARES.includes(id) || (DECOR[id].grand && !SHOP_SPOT_DEFS[j].grand)).length;
+    const distinct = new Set(stock.slice(i, i + Math.floor(WARES.length / SHOP_SPOTS)).flat());
+    if (distinct.size !== WARES.length - WARES.length % SHOP_SPOTS) repeated++;
+    least = Math.min(least, new Set(stock.slice(i, i + days).flat()).size);
   }
   holdShopClock(first * DAY_MS + MORNING);
   const morning = shopShows().join(',');
@@ -159,12 +150,13 @@ export function rotates(f: Findings, canary: boolean): void {
   heardHostDay(null);
   holdShopClock(null);
   const hosts = stockOf(first + 2).join(',');
-  f.lines.push(`${STOCKINGS} days of the shop: ${seen.size} different pieces (at least ${ROTATE_LEAST} wanted), `
-    + `${firstSpot.size} on the first spot; ${twice} days with a piece twice, ${misplaced} pieces on the wrong kind of spot`);
+  f.lines.push(`${STOCKINGS} starting days: at least ${least} different pieces in ${days} days, ${repeated} early repeats, `
+    + `${twice} days with a duplicate, ${misplaced} misplaced or unavailable pieces`);
   f.lines.push(`by a fixed clock: the morning's and the day's last minute's stock ${morning === evening ? 'the same' : 'differ'}, `
     + `the next day's ${next === morning ? 'the same' : 'new'}; a guest told the host's day shows `
     + `${asGuest === hosts ? "the host's stock" : 'its own'}`);
-  if (seen.size < ROTATE_LEAST) f.problems.push(`${STOCKINGS} days of the shop showed only ${seen.size} different`);
+  if (least < WARES.length) f.problems.push(`${days} days of the shop showed only ${least} different`);
+  if (repeated) f.problems.push(`${repeated} starts repeated a curio too soon`);
   if (twice) f.problems.push(`${twice} days of the shop showed a piece twice`);
   if (misplaced) f.problems.push(`${misplaced} pieces stood on the wrong kind of spot or none`);
   if (morning !== evening) f.problems.push('the shop changed within a day');
