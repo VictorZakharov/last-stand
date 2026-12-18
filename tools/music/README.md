@@ -80,6 +80,7 @@ treble an MP3 that small loses: 1.84 MB for the four tracks, where the MP3s are 
 
 | Track | Piece | Plays | Made with | Loop in the track (s) |
 | --- | --- | --- | --- | --- |
+| `candlelit-homestead.mp3` | Candlelit Homestead | inside the Homestead | `--from 0 --to 175.6 --crossfade 1.9` | 2.579955 to 176.532245 |
 | `merchants-cozy-satchel.mp3` | Merchant's Cozy Satchel | inside Odo's Wares | `--from 0.801 --to 168.8004 --crossfade 3` | 4.301088 to 172.300363 |
 | `quiet-beginnings.mp3` | Quiet Beginnings | the forest's lobby and between waves | `--from 0 --to 70` | 3.315601 to 73.317959 |
 | `shadowed-dusk.mp3` | Shadowed Forest Dusk | the crypt's lobby and between waves | `--from 26 --to 73.27` | 28.311882 to 75.58771 |
@@ -92,6 +93,8 @@ treble an MP3 that small loses: 1.84 MB for the four tracks, where the MP3s are 
 | `ruins-awakening.mp3` | The First Light Below | the ruins waking | `--once` | 39.8535 to 39.8535 |
 | `ruins-waiting.mp3` | Glass-Bedded Ruins | by the open ruins, before he goes down | `--from 9.1 --to 23.6` | 11.4629 to 21.8393 |
 
+- **Candlelit Homestead** uses the supplied MP3 decoded to 44.1 kHz stereo PCM16. The final plucked notes
+  blend into the opening over 1.9 seconds, keeping the flute's last phrase and skipping the fade to silence.
 - **Merchant's Cozy Satchel** uses the supplied MP3 decoded to 44.1 kHz stereo PCM16. The opening strings
   come back 168 seconds later, after the flute returns. A three-second crossfade spans a bar there.
 - **Quiet Beginnings:** its harmony repeats every 70.000 s. The track is one period, from the first beat, and the

@@ -2,7 +2,7 @@
 // wave's fight and its win, the next wave, the tab hidden and shown again mid-fight, and the bank back to the lobby,
 // every frame judged against what each place must play (`EXPECTED`, the owner's choice: the lobby's track between
 // waves, the battle track on from wave to wave where it was left) by what the music sends to WebAudio and what its
-// tracks' outputs carry (`musicJudge.ts`). At Odo's door, his music and the village's are never heard at once, and
+// tracks' outputs carry (`musicJudge.ts`). At the shop and Homestead doors only one track plays at a time, and
 // the village's comes back where it was paused (`musicDoor.ts`). With a canary, a round played again with faults
 // planted that the judge must catch.
 import type { Lab, Report } from './lab';
@@ -16,7 +16,8 @@ import { musicShown, musicStreamed } from '../../../src/core/music';
 import { MusicJudge, type Wanted } from './musicJudge';
 import { realWait } from './lab';
 import { holdHour } from '../../../src/game/clock';
-import { enterRoom, leaveRoom } from '../../../src/game/rooms';
+import { enterRoom, leaveRoom, writeHome } from '../../../src/game/rooms';
+import { sitAtSpinet } from './furniture/uiFurnitureRecital';
 import { Ears, SourceLog } from './musicTap';
 import { DoorWatch } from './musicDoor';
 import { Track } from '../../../src/core/musicTrack';
@@ -41,6 +42,7 @@ const EXPECTED: Record<BiomeId, { lobby: TrackId; battle: TrackId }> = {
   crypt: { lobby: 'shadowed-dusk', battle: 'crypt-motif' },
 };
 const SHOP_TRACK: TrackId = 'merchants-cozy-satchel';
+const HOME_TRACK: TrackId = 'candlelit-homestead';
 
 /** the hour the village is held at for each biome's round: its lobby's music is the hour's (`biomeOfHour` in
  *  data/village.ts, the Thornwood's by day and the crypt's at dusk and by night), and the lab's own hour left the forest's
@@ -73,6 +75,10 @@ const STEP_IN_SECONDS = 0.4;
 function wantedNow(): Wanted {
   const music = EXPECTED[G.arena.biome];
   if (G.mode === 'menu' && G.arena.room === 'merchant') return { track: SHOP_TRACK, ready: [music.lobby] };
+  if (G.mode === 'menu' && (G.arena.room === 'records' || G.arena.room === 'home')) {
+    if (G.player.sitting.performing) return { track: null, ready: [music.lobby, HOME_TRACK] };
+    return { track: HOME_TRACK, ready: [music.lobby] };
+  }
   if (G.mode === 'menu') return { track: music.lobby, ready: [music.lobby] };
   const fighting = G.run?.phase === 'fighting';
   return { track: fighting ? music.battle : music.lobby, ready: [music.lobby, music.battle] };
@@ -98,7 +104,7 @@ class Listening {
   readonly lines: string[] = [];
   /** how the tracks must come in during the stretch under way */
   private entries: [TrackId, Entry][] = [];
-  /** the door watched, from Odo's first visit to the last way out */
+  /** the door watched for the current visit */
   private door: DoorWatch | null = null;
 
   constructor(
@@ -274,6 +280,58 @@ async function shop(listening: Listening, biome: BiomeId): Promise<void> {
   listening.doorEnd(village);
 }
 
+/** Both rooms of the Homestead play one uninterrupted track. Only the outside door changes the music. */
+async function homestead(listening: Listening, lab: Lab, biome: BiomeId): Promise<void> {
+  const village = EXPECTED[biome].lobby;
+  listening.watchDoor();
+  listening.begin('Homestead, Hall of Records');
+  listening.expect(HOME_TRACK, 'top');
+  enterRoom('records');
+  await listening.until(() => G.arena.room === 'records', 'the Homestead never opened');
+  await listening.decoded(HOME_TRACK, DECODE_LIMIT_MS);
+  await listening.frames(framesOf(LOBBY_SECONDS));
+  await listening.listen();
+  listening.end(true);
+
+  listening.begin('Homestead, living room');
+  enterRoom('home');
+  await listening.until(() => G.arena.room === 'home', 'the hero never reached the living room');
+  await listening.frames(framesOf(SHOWN_SECONDS));
+  await listening.listen();
+  if (listening.judge.startsOf(HOME_TRACK).length) listening.judge.problem('music restarted in the living room');
+  listening.end(true);
+
+  listening.begin('playing the spinet');
+  const sits = lab.player.sits;
+  lab.player.sits = true;
+  try {
+    await sitAtSpinet(lab);
+    await listening.until(() => lab.player.sitting.performing, 'the recital never started');
+    await listening.frames(framesOf(SHOWN_SECONDS));
+    await listening.listen(true);
+    listening.end(true);
+
+    listening.begin('after the recital');
+    listening.expect(HOME_TRACK, 'left');
+    lab.player.sitting.finishPiece();
+    await listening.frames(framesOf(LOBBY_SECONDS));
+    await listening.listen();
+    listening.end(true);
+  } finally {
+    lab.player.sits = sits;
+    writeHome();
+  }
+
+  listening.begin('outside the Homestead');
+  listening.expect(village, 'left');
+  leaveRoom();
+  await listening.until(() => !G.arena.room, 'the hero never left the Homestead');
+  await listening.frames(framesOf(LOBBY_SECONDS));
+  await listening.listen();
+  listening.end(true);
+  listening.doorEnd(village);
+}
+
 /** A run started from the lobby, its countdown run out: the lobby's track playing on, the battle's decoded. */
 async function countdown(listening: Listening, lab: Lab, biome: BiomeId): Promise<void> {
   listening.begin(`${biome}'s run, its countdown`);
@@ -344,6 +402,7 @@ async function round(listening: Listening, lab: Lab, biome: BiomeId): Promise<vo
   holdHour(HOUR_OF[biome]);
   await lobby(listening, biome);
   await shop(listening, biome);
+  await homestead(listening, lab, biome);
   await countdown(listening, lab, biome);
   await fight(listening, biome, 1, 'top');
   await won(listening, biome);

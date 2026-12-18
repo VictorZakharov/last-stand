@@ -79,7 +79,7 @@ import { initDuel, quitDuel, setupNow, type DuelSetup } from './game/duel';
 import { updateDuelHud, showDuelResult, hideDuelResult } from './ui/duelHud';
 import { showMerchant } from './ui/screens/merchant/merchant';
 import { pr1349Start } from './loot/pr1349Stash'; // PR 1349's test stash: to remove, unbind these lines only
-import { HOUSES, HOUSE_OBJECTS } from './data/houses';
+import { doorHouse, HOUSES, HOUSE_OBJECTS } from './data/houses';
 import { backToWarTable, clearPendingRoom, enterPendingRoom, enterRoom, everyRoomReady, leaveRoom, onRoomChange, readyEveryRoom, roomHere, updateRooms, writeHome, writeRecords } from './game/rooms';
 import { updateRoomsAhead } from './game/roomsAhead';
 import { inOwnHouseRoom } from './game/home';
@@ -1740,12 +1740,14 @@ function musicWanted(): MusicWanted {
   if (G.mode === 'menu') {
     // (the day's, the Thornwood's lobby track, or the dusk's, the crypt's: `biomeOfHour`)
     const track = BIOMES[biomeOfHour(hourNow())].music.lobby;
-    const solo = recitalMusic(track);
-    if (solo) return solo;
-    // A house's own music, alone (Odo's Wares'): the hour's track kept ready, paused where it was left, even with the
-    // trade panel closed.
+    // The Homestead's hall and living room share one track across the open doorway.
     const room = roomHere();
-    const own = room ? HOUSES[room].music : undefined;
+    const own = room ? HOUSES[doorHouse(room)].music : undefined;
+    const solo = recitalMusic(track);
+    if (solo) {
+      if (own) solo.ready.push(own);
+      return solo;
+    }
     if (own) return { track: own, fade: FADES.lobby, ready: [track], alone: true };
     return { track: keyScenePlaying() ? null : track, fade: FADES.lobby, ready: [track, ...wakeReady()] };
   }
