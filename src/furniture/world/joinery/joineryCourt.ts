@@ -245,65 +245,6 @@ export function rose(g: Node, m: Paint) {
   }
 }
 
-export function lantern(g: Node, m: Paint, live = false) {
-  const light = new LitMaterial({ color: 0xffdfa2, emissive: 0xff9629, emissiveIntensity: 2.1 });
-  const base = group(g, 0, 0, 0);
-  turned(base, m.slate, 0, 0, 0, [[.307, 0], [.316, .069], [.213, .127], [.115, .188], [.074, .519], [.201, .612], [.294, .668]]);
-  for (const [y, r] of [[.073, .312], [.193, .115], [.593, .189], [.68, .302]]) rim(base, y, r);
-  drum(g, .099, .129, .224, 0, .231, 0, m.enamel, 32);
-  for (const [y, r] of [[.229, .129], [.454, .1], [.481, .098]]) rim(g, y, r);
-  drum(g, .319, .322, .061, 0, .666, 0, m.bronze, 8);
-  const hinge = group(g, 0, 1.25, -.31);
-  hinge.name = 'Lantern hinge';
-  const roof = group(hinge, 0, -1.25, .31);
-  drum(roof, .312, .318, .071, 0, 1.249, 0, m.bronze, 8);
-  drum(g, .271, .271, .526, 0, .724, 0, m.pane, 8);
-  for (let j = 0; j < 8; j++) {
-    const side = group(g, 0, 0, 0);
-    side.rotation.y = tau * j / 8;
-    bar(side, m.brass, .014, [0, .718, .283], [0, 1.268, .283]);
-    cord(side, m.gilt, .008, [[0, .749, .283], [.064, .84, .254], [0, .974, .283], [-.064, 1.127, .254], [0, 1.26, .283]]);
-    const eave = group(roof, 0, 0, 0);
-    eave.rotation.y = side.rotation.y;
-    cord(eave, m.brass, .011, [[0, 1.306, .396], [0, 1.421, .15], [0, 1.563, .041]]);
-    cord(eave, m.bronze, .014, [[0, 1.345, .302], [0, 1.312, .389], [0, 1.344, .447], [0, 1.389, .457]]);
-    bead(eave, m.gilt, 0, 1.391, .457, .017);
-    bar(eave, m.brass, .004, [0, 1.337, .428], [0, 1.247, .428]);
-    turned(eave, m.brass, 0, 1.192, .428, [[.038, 0], [.024, .017], [.019, .047], [0, .061]]);
-    bead(eave, m.jade, 0, 1.19, .428, .013);
-    for (const s of sides) {
-      cord(side, m.brass, .008, [[0, 1.082, .283], [.075 * s, 1.152, .259], [.074 * s, 1.222, .259], [.039 * s, 1.198, .272]]);
-      cord(side, m.brass, .007, [[0, .571, .147], [.071 * s, .507, .104], [.024 * s, .461, .103]]);
-    }
-    flower(side, 0, .692, .319, .039, 6);
-  }
-  turned(roof, m.bronze, 0, 1.289, 0, [[.397, 0], [.397, .023], [.145, .137], [.044, .261], [0, .276]]);
-  rim(roof, 1.306, .391);
-  bead(roof, m.brass, 0, 1.582, 0, .053);
-  bead(roof, light, 0, 1.673, 0, .042);
-  turned(roof, m.jade, 0, 1.435, 0, [[.158, 0], [.171, .028], [.091, .065], [.046, .119]]);
-  rim(roof, 1.458, .172);
-  // keepApart marks the existing meshes. Call it after the last fitting is on the lid.
-  if (live) keepApart(hinge, true);
-  const flights = sides.map(() => {
-    const swarm = group(g, 0, 0, 0);
-    return swarm;
-  });
-  for (let j = 0; j < 29; j++) {
-    const r = .214 * Math.sqrt((j * 13 % 29) / 29);
-    const fly = group(flights[j % 2], r * Math.cos(j * 2.4), .762 + j * .016, r * Math.sin(j * 2.4));
-    if (live) fly.name = 'Firefly';
-    bead(fly, light, 0, 0, 0, .008 + .004 * (j % 3));
-    if (live) keepApart(fly, true);
-  }
-  return (t: number) => {
-    flights.forEach((swarm, i) => {
-      swarm.rotation.y = t * (i ? .54 : -.46);
-      swarm.position.y = .027 * Math.sin((1.7 + i) * t);
-    });
-  };
-}
-
 export function chaise(g: Node, m: Paint) {
   for (const s of sides) for (const t of sides) leg(g, s * .741, t * .309, .311);
   soft(g, m.walnut, 0, .332, 0, 1.764, .107, .757, .038);

@@ -34,7 +34,7 @@ OffscreenCanvas.prototype.getContext = function getContext(
 /** the version of a design's pack: kept under it (a change to the pack's form makes every design again) */
 const KEY = (id: Design) => {
   const bird = id === 'barnOwl' || id === 'macaw' || id === 'aviary' || id === 'blueTit';
-  return `furniture${bird ? 5 : id === 'lantern' ? 4 : 3}:${id}`;
+  return `furniture${bird || id === 'lantern' ? 5 : 3}:${id}`;
 };
 /** the ages tried to find what a design's animation moves (s): its longest cycle and more, a twentieth of a second
  *  apart (a blink is a tenth of a second) */
