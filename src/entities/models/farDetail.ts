@@ -357,7 +357,7 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
       const ver = shadowDetailVersion();
       if (found !== ver && (!settled || wasWhole !== shadowsWhole())) find();
       far = farDetailOn.on && distance > (far ? FAR.back : FAR.out);
-      const want = !farDetailOn.on ? 0 : foe ? (far ? 1 : 0) : rungAt(rung, distance);
+      const want = !farDetailOn.on ? 0 : foe ? (far ? 1 : 0) : rungAt(rung, distance, 'own');
       const needsHandOver = waiting.length > 0 || castersWaiting.length > 0
         || (castersBuilding.size > 0 && castersBuildingVersion !== ver);
       // (those handed over this frame are drawn with the rest; a geometry the model swapped in itself, a glove taken

@@ -663,7 +663,7 @@ export class HeroAsOne {
     if ((!this.detailSettled && dv !== this.detailVersion) || whole !== this.wasShadowsWhole) {
       this.refreshIndices(dv, whole);
     }
-    const rung = farDetailOn.on ? rungAt(this.rung, distance) : 0;
+    const rung = farDetailOn.on ? rungAt(this.rung, distance, 'merged') : 0;
     if (rung !== this.rung) {
       this.rung = rung;
       this.applyFar();

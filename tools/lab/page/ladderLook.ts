@@ -12,6 +12,7 @@ import { Vec3 } from './sceneApi.ts';
 import { HERO_LADDER, RUNG_ERRORS, TOP_RUNG, pixelsPerMetre, rungAt } from '../../../src/entities/models/heroLadder';
 import { drawFrame, type Canvas, type CanvasBox } from './light';
 import { canvasOf } from './pixels';
+import { drawnSlide, type Slide } from './rungSlide';
 
 /** What `lab ladder` is asked. */
 export interface LadderOptions {
@@ -94,7 +95,7 @@ function pickedAt(distance: number): number {
   const zoom = G.camera.zoom;
   G.camera.zoom = 1;
   try {
-    return rungAt(0, distance);
+    return rungAt(0, distance, 'merged');
   } finally {
     G.camera.zoom = zoom;
   }
@@ -168,6 +169,25 @@ function atHeight(lab: Lab, tall: number): { line: string; tiles: Tile[]; picked
   return { line, tiles: [...tiles, ...aparts], picked: apartShares[picked], coarsest: apartShares[TOP_RUNG] };
 }
 
+/** Each painted merged slot's slide as drawn on each rung, the hero framed at 100 px. */
+function drawnSlides(lab: Lab): Slide[] {
+  const { box, distance } = frameHim(lab, 100);
+  const merged = lab.player.heroAsOne;
+  drawnOn(lab, 0, box, distance);
+  const meshes = merged.drawnMeshes();
+  const wholes = meshes.map((mesh) => mesh.geometry);
+  const slides: Slide[] = [];
+  for (let rung = 1; rung <= TOP_RUNG; rung++) {
+    drawnOn(lab, rung, box, distance);
+    meshes.forEach((mesh, at) => {
+      const slide = drawnSlide(mesh, wholes[at], mesh.geometry, rung);
+      if (slide && slide.slid > 0.01) slides.push(slide);
+    });
+  }
+  HERO_LADDER.force = -1;
+  return slides;
+}
+
 /** `lab ladder`: the hero at each height whole and on every rung, the rung picked held near whole. */
 export async function ladderLook(lab: Lab, options: LadderOptions): Promise<Report> {
   await lab.setup(options.fixture);
@@ -188,6 +208,11 @@ export async function ladderLook(lab: Lab, options: LadderOptions): Promise<Repo
       if (tall === largest && reading.coarsest <= PICKED_APART) {
         problems.push(`${tall} px: the coarsest rung read as near whole (the canary): the measure reads nothing`);
       }
+    }
+    lines.push('the painted merged slots as drawn on each rung, their maps\' slide (median, most, in shares of it):');
+    for (const slide of drawnSlides(lab)) {
+      lines.push(`  ${slide.piece} rung ${slide.rung}: ${slide.mean.toFixed(4)}, ${slide.most.toFixed(4)}, `
+        + `${(slide.slid * 100).toFixed(1)}% slid`);
     }
   } finally {
     HERO_LADDER.force = -1;

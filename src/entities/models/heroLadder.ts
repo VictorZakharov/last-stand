@@ -12,8 +12,12 @@ import { detailSettled, farIndex, rungIndex } from './shadowDetail';
 
 /** `on`: the ladder (off: whole within `FAR`, the far rung past it); `px`: the most of the screen's pixels a rung's
  *  error may cover; `down`: the share of `px` a coarser rung's must be under before he steps down to it, so he never
- *  flips between two at one distance; `force`: every hero on that rung (a harness's, `lab ladder`), -1 none */
-export const HERO_LADDER = tunable('heroLadder', { on: 1, px: 1, down: 0.8, force: -1 });
+ *  flips between two at one distance; `force`: every hero on that rung (a harness's, `lab ladder`), -1 none;
+ *  `forced`: which of his pieces `force` puts there, 0 all, 1 the merged alone, 2 those drawn on their own alone */
+export const HERO_LADDER = tunable('heroLadder', { on: 1, px: 1, down: 0.8, force: -1, forced: 0 });
+
+/** Which of a hero's pieces a rung is asked for: those merged as one (`heroAsOne.ts`), or those drawn on their own. */
+export type RungOf = 'merged' | 'own';
 
 /** each rung's error off his surface (m): 0 whole, 1 `farIndex`'s, 2 to 4 `rungIndex`'s (`DETAIL` in
  *  `shadowDetail.ts`) */
@@ -33,9 +37,15 @@ export function pixelsPerMetre(distance: number): number {
   return tall / (2 * Math.max(distance, camera.near) * halfView);
 }
 
+/** The rung `force` puts `of` on: whole where `forced` leaves it out. */
+function forcedRung(of: RungOf): number {
+  const left = (HERO_LADDER.forced === 1 && of === 'own') || (HERO_LADDER.forced === 2 && of === 'merged');
+  return left ? 0 : Math.min(HERO_LADDER.force, TOP_RUNG);
+}
+
 /** The rung a hero stood on at `rung` is drawn from at `distance` from the camera. */
-export function rungAt(rung: number, distance: number): number {
-  if (HERO_LADDER.force >= 0) return Math.min(HERO_LADDER.force, TOP_RUNG);
+export function rungAt(rung: number, distance: number, of: RungOf): number {
+  if (HERO_LADDER.force >= 0) return forcedRung(of);
   if (!HERO_LADDER.on) return distance > (rung > 0 ? FAR.back : FAR.out) ? 1 : 0;
   const perMetre = pixelsPerMetre(distance);
   let fits = 0;

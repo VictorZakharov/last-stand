@@ -27,7 +27,7 @@ export type Looks = Float32Array;
 
 /** each of a vertex's looks' weight against its place (m of error a unit of it is worth), as a share of the rung's
  *  error: a normal turned a quarter or a colour a quarter off its own costs as much as the rung's error */
-const LOOK_WEIGHTS = [1, 1, 1, 4, 4, 4, 40, 40];
+const LOOK_WEIGHTS = [10, 10, 10, 4, 4, 4, 1000, 1000];
 
 /** the floats of a vertex's looks: its normal, its colour, its map's place */
 export const LOOK_FLOATS = LOOK_WEIGHTS.length;
