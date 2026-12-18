@@ -12,6 +12,23 @@ export function chessEmotes(handsFree: () => boolean, canPreview: () => boolean,
   const panel = root.querySelector<HTMLElement>('.ch-box')!;
   const picker = root.querySelector<HTMLElement>('.ch-picker')!;
   const heading = picker.querySelector<HTMLElement>('#ch-preview-title')!;
+  const camera = picker.querySelector<HTMLButtonElement>('.ch-reaction-cam')!;
+  let follow = false;
+  function showCamera(): void {
+    const allowed = canPreview();
+    heading.textContent = allowed ? '1–3 · Reaction cam' : '1–3 · Keep current view';
+    camera.classList.toggle('hidden', !allowed);
+    camera.classList.toggle('on', follow);
+    camera.setAttribute('aria-pressed', String(follow));
+    camera.textContent = follow ? 'On' : 'Off';
+  }
+  camera.onclick = () => {
+    if (!open || !canPreview()) return;
+    sfx.click();
+    follow = !follow;
+    showCamera();
+  };
+
   let pending: EmoteDef['id'] | null = null;
   let playing = false, open = false;
   let heldSince: number | null = null, digit = '';
@@ -19,7 +36,7 @@ export function chessEmotes(handsFree: () => boolean, canPreview: () => boolean,
   function show(on: boolean): void {
     if (on === open) return;
     open = on;
-    if (open) heading.textContent = canPreview() ? '1–3 · Camera moves closer' : '1–3 · Keep current view';
+    if (open) showCamera();
     heldSince = null;
     digit = '';
     panel.classList.toggle('hidden', open);
@@ -42,7 +59,7 @@ export function chessEmotes(handsFree: () => boolean, canPreview: () => boolean,
     choice.innerHTML = emoteIcon(id) + '<span>' + name + '</span>';
     choice.onclick = () => {
       if (!open || !available()) return;
-      if (showRoom && canPreview()) {
+      if (showRoom && follow && canPreview()) {
         pending = id;
         preview();
       } else if (!playEmote(id)) return;

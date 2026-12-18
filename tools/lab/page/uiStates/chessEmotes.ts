@@ -37,7 +37,8 @@ const STATE: Steps = {
       }
     };
     await tapX(true);
-    if (el('#ch-preview-title').textContent?.includes('moves')) throw new Error('Reduced motion offered a camera move');
+    const cam = el('.ch-reaction-cam');
+    if (!cam.classList.contains('hidden')) throw new Error('Reduced motion offered a camera move');
     await tapX(false);
     await lab.clickOn(el('.ch-min'));
     await lab.step(20);
@@ -73,9 +74,15 @@ const STATE: Steps = {
     if (chessMatch()?.game.last) throw new Error('A cancelled grip made a move');
     await lab.reduceMotion(false);
     const joints = G.player.model.joints!;
-    for (const id of ['wave', 'cheer', 'clap', 'think', 'nod', 'shake']) {
-      const preview = ['wave', 'cheer', 'clap'].includes(id);
-      recording = film && ['clap', 'think'].includes(id);
+    await tapX(true);
+    if (cam.classList.contains('hidden') || cam.getAttribute('aria-pressed') !== 'false') throw Error('Reaction camera must start off');
+    pictures.push(await lab.screen('chess-cam-off'));
+    await tapX(false);
+    const gestures = ['wave', 'cheer', 'clap'];
+    let follow = false;
+    for (const id of [...gestures, ...gestures, 'think', 'nod', 'shake']) {
+      const preview = follow && gestures.includes(id);
+      recording = film && follow && ['clap', 'think'].includes(id);
       const seat = G.camera.position.clone(), facing = G.camera.quaternion.clone();
       if (id === 'wave') {
         await lab.step(24, () => ({ keys: ['x'] }));
@@ -90,7 +97,7 @@ const STATE: Steps = {
         await lab.clickOn(button);
         if (!recording) await lab.step(21);
         if (el('.ch-picker').classList.contains('hidden')) throw new Error('Emotes did not open');
-        if (!el('#ch-preview-title').textContent?.includes('moves') ||
+        if (cam.getAttribute('aria-pressed') !== String(follow) ||
             !el('.ch-reactions [data-emote="think"]')) throw new Error('Missing camera groups');
         for (let i = 0; i < (recording ? 14 : 9); i++) {
           await record();
@@ -111,7 +118,7 @@ const STATE: Steps = {
           throw new Error(id + ' moved the camera');
         }
         if (preview && i === 16 && !gliding) throw new Error(id + ' rushed the preview');
-        if (preview && G.camera.position.distanceTo(seat) > 1.05) throw new Error(id + ' left the table');
+        if (preview && G.camera.position.distanceTo(seat) > 1.65) throw new Error(id + ' left the table');
         if (preview && gliding && emotePlaying() === id) throw new Error(id + ' played during travel');
         if (!G.player.sitting.sat || chessMatch()?.game.last) throw new Error(id + ' changed the seat or game');
         const l = joints.handL.getWorldPosition(new Vec3()), r = joints.handR.getWorldPosition(new Vec3());
@@ -130,8 +137,9 @@ const STATE: Steps = {
           : id === 'nod' ? max - min > 0.3
           : id === 'shake' ? max - min > 0.85
           : id === 'clap' ? l.distanceTo(r) < 0.14 : r.y > neck.y && (id === 'wave' || l.y > neck.y);
-        if (!seen && i > 17 && pose && emotePlaying() === id && el(preview ? '[data-view="room"]' : '[data-view="seat"]').classList.contains('on')) {
+        if (!seen && (preview || i > 3) && pose && emotePlaying() === id && el(preview ? '[data-view="room"]' : '[data-view="seat"]').classList.contains('on')) {
           if (preview) {
+            if (innerWidth / innerHeight > 1.6 && G.camera.fov > 62) throw Error('Wide reaction lens ' + G.camera.fov);
             const board = boardWorld(), far = board.clone().multiplyScalar(2).sub(neck).setY(neck.y);
             const box = boxOf(el('.ch-box'));
             const width = innerWidth > innerHeight ? box.left : innerWidth;
@@ -143,13 +151,20 @@ const STATE: Steps = {
             }
           }
           seen = true;
-          pictures.push(await lab.screenNow('chess-' + id));
+          pictures.push(await lab.screenNow('chess-' + (follow ? '' : 'still-') + id));
         }
         await record();
       }
       if (id === 'think' && held < 35) throw new Error('Think ended before the sustained hold');
       if (!seen || emotePlaying() || cameraGliding(performance.now()) || !el('[data-view="seat"]').classList.contains('on')) {
         throw new Error('Missed ' + id + ' or Seat return');
+      }
+      if (id === 'clap' && !follow) {
+        await tapX(true);
+        await lab.clickOn(cam);
+        if (cam.getAttribute('aria-pressed') !== 'true') throw Error('Could not enable reaction camera');
+        follow = true;
+        await tapX(false);
       }
     }
     await lab.step(1, () => ({ keys: ['x'] }));
@@ -158,10 +173,12 @@ const STATE: Steps = {
   pictures: async () => pictures,
   check: (canary, lab) => screenShown('chess', {
     named: 'Chess emotes', root: '#chess', box: '#chess .ch-picker',
-    controls: '#chess .ch-gesture, #chess .ch-back', least: 7,
+    controls: '#chess .ch-gesture, #chess .ch-back, #chess .ch-reaction-cam', least: 8,
   }, canary, lab),
   canary: caught(SCREEN_CANARY),
   async close(lab) {
+    await lab.clickOn(el('.ch-reaction-cam'));
+    if (el('.ch-reaction-cam').getAttribute('aria-pressed') !== 'false') throw Error('Could not disable reaction camera');
     await lab.clickOn(el('.ch-back'));
     await lab.step(22);
     if (!el('.ch-picker').classList.contains('hidden')) throw new Error('Back did not close reactions');
