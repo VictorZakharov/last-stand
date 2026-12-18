@@ -80,7 +80,7 @@ treble an MP3 that small loses: 1.84 MB for the four tracks, where the MP3s are 
 
 | Track | Piece | Plays | Made with | Loop in the track (s) |
 | --- | --- | --- | --- | --- |
-| `candlelit-homestead.mp3` | Candlelit Homestead | inside the Homestead | `--from 0 --to 175.6 --crossfade 1.9` | 2.579955 to 176.532245 |
+| `candlelit-homestead.mp3` | Candlelit Homestead | Homestead and Library | `--from 0 --to 175.6 --crossfade 1.9` | 2.579955 to 176.532245 |
 | `merchants-cozy-satchel.mp3` | Merchant's Cozy Satchel | inside Odo's Wares | `--from 0.801 --to 168.8004 --crossfade 3` | 4.301088 to 172.300363 |
 | `quiet-beginnings.mp3` | Quiet Beginnings | the forest's lobby and between waves | `--from 0 --to 70` | 3.315601 to 73.317959 |
 | `shadowed-dusk.mp3` | Shadowed Forest Dusk | the crypt's lobby and between waves | `--from 26 --to 73.27` | 28.311882 to 75.58771 |

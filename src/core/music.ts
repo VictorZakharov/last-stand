@@ -103,13 +103,14 @@ export function updateMusic(dt: number, wanted: MusicWanted): void {
   }
   const door = alone.size > 0;
   // Leave the outgoing music running until the other side of the door can actually play.
-  if (door && incoming && !incoming.decoded && !incoming.playing) return;
+  // A decode from an earlier visit can still finish while we wait. Release it if it's no longer wanted.
+  const waiting = door && incoming && !incoming.decoded && !incoming.playing;
   // (through a door the track wanted waits for every other to fall silent: a pause, never an overlap)
   const clear = !door || IDS.every((id) => id === wanted.track || (tracks.get(id)?.level ?? 0) === 0);
   for (const id of IDS) {
     const track = trackOf(id);
     const heard = !scoring && id === wanted.track && clear;
-    track.step(ctx, dt, heard, wanted.fade, door ? DOOR : undefined);
+    if (!waiting) track.step(ctx, dt, heard, wanted.fade, door ? DOOR : undefined);
     if (id !== wanted.track && !wanted.ready.includes(id)) track.release(ctx);
   }
 }

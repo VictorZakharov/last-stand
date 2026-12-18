@@ -29,6 +29,7 @@ export const HOUSE: House = {
   // (the cottage south of the square, between the campfire and the training yard: where a new hero learns, the yard
   // a few steps off; its door toward the square. From play: "add library to one of the village houses")
   id: 'library', cottage: 4, name: 'Library', half: [5.6, 4.2], high: 3.8,
+  music: 'candlelit-homestead',
   // (a scholar's door: panelled and carved)
   door: 'panelled',
   objects: ([lx, lz]) => [

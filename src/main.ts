@@ -1744,12 +1744,13 @@ function musicWanted(): MusicWanted {
     const room = roomHere();
     const own = room ? HOUSES[doorHouse(room)].music : undefined;
     const solo = recitalMusic(track);
-    if (solo) {
-      if (own) solo.ready.push(own);
-      return solo;
+    if (solo || keyScenePlaying()) {
+      const pause = solo ?? { track: null, fade: FADES.lobby, ready: [track] };
+      if (own) pause.ready.push(own);
+      return pause;
     }
     if (own) return { track: own, fade: FADES.lobby, ready: [track], alone: true };
-    return { track: keyScenePlaying() ? null : track, fade: FADES.lobby, ready: [track, ...wakeReady()] };
+    return { track, fade: FADES.lobby, ready: [track, ...wakeReady()] };
   }
   const ready = [music.lobby, music.battle];
   if (G.run?.phase === 'fighting') return { track: music.battle, fade: FADES.battle, ready };

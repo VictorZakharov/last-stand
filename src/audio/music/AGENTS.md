@@ -6,8 +6,8 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 
 - The Homestead spinet plays Beethoven’s Für Elise from `furniture/data/elise.ts` using `furniture/game/spinet.ts` on the music bus. Its timing reference is the Clavier-Music performance (Pixabay 216331). No recording ships with the instrument.
 
-- `candlelit-homestead.mp3` belongs to the Homestead's front room (`records`). Look up the music by `doorHouse`
-  so the same track continues in the living room and loft. Keep it paused during the spinet recital.
+- `candlelit-homestead.mp3` is shared by the Library and the Homestead's front room (`records`). Look up the music
+  by `doorHouse` so it continues in the living room and loft. Pause it for the spinet and Hollis's key scene.
 - `merchants-cozy-satchel.mp3` plays for the whole visit to Odo's Wares. Use the hero's room, since talking,
   trading and looking around are all part of the same visit. Keep the file at the usual level and the quieter shop
   mix in `TRACKS` so it applies to both formats.
