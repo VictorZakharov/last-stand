@@ -59,7 +59,14 @@ function meshName(mesh: Mesh): string {
   if (own) return own;
   const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
   const kind = material?.name || material?.type || 'mesh';
-  return mesh.parent?.name ? `${kind} on ${mesh.parent.name}` : kind;
+  const named = namedAbove(mesh);
+  return named ? `${kind} on ${named}` : kind;
+}
+
+/** The name of the nearest node over `node` that has one, or '' for none. */
+function namedAbove(node: Node): string {
+  for (let at = node.parent; at; at = at.parent) if (at.name) return at.name;
+  return '';
 }
 
 /** Every mesh's owner by the engine's id of each geometry it draws: the heroes' first, then the scene's. */

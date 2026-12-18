@@ -8,7 +8,7 @@ import { tunable } from '../../core/tuning';
 import { G } from '../../state';
 import type { Geometry } from '../../engine/api/index.ts';
 import { FAR, ribbonIndex } from './farDetail';
-import { detailSettled, farIndex, rungIndex, shadowsWhole } from './shadowDetail';
+import { detailSettled, farIndex, rungIndex, shadowRungIndex, shadowsWhole } from './shadowDetail';
 
 /** `on`: the ladder (off: whole within `FAR`, the far rung past it); `px`: the most of the screen's pixels a rung's
  *  error may cover; `down`: the share of `px` a coarser rung's must be under before he steps down to it, so he never
@@ -82,6 +82,14 @@ export function pieceRung(geometry: Geometry, rung: number, cards: boolean): Uin
   if (rung === 1) return farIndex(geometry);
   return rungIndex(geometry, (rung - 1) as 1 | 2 | 3);
 }
+
+/** `geometry`'s shadow's index at rung `rung` (2 and up: `sunRung`), or null for the shadow's own. */
+export const shadowPieceRung = (geometry: Geometry, rung: number): Uint32Array | null =>
+  shadowRungIndex(geometry, (rung - 1) as 1 | 2 | 3);
+
+/** Whether `geometry`'s shadow's index at rung `rung` is settled. */
+export const shadowRungSettled = (geometry: Geometry, rung: number): boolean =>
+  detailSettled(geometry, `shadow${rung - 1}` as 'shadow1' | 'shadow2' | 'shadow3');
 
 /** Whether `geometry`'s index at rung `rung` is settled (made, or none worth making). */
 export function rungSettled(geometry: Geometry, rung: number): boolean {

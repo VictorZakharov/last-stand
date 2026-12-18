@@ -14,7 +14,8 @@ import { LOOK_FLOATS, simplifiedIndex, type Detail, type Looks, type Simplifier 
 import type { SimplifyAsked, SimplifyMade } from './simplify.worker.ts';
 
 /** what a geometry's fewer triangles are for: its shadow, or the frame from afar */
-type Use = 'shadow' | 'far' | 'foe' | 'foeShadow' | 'swarm' | 'swarmFar' | 'rung1' | 'rung2' | 'rung3';
+type Use = 'shadow' | 'far' | 'foe' | 'foeShadow' | 'swarm' | 'swarmFar' | 'rung1' | 'rung2' | 'rung3'
+  | 'shadow1' | 'shadow2' | 'shadow3';
 /** for each use: the share of its triangles a geometry keeps, how far from its surface a kept triangle may lie (m:
  *  as a share of a body's size, the shadow's own caster stood out of the mage's sleeves and staff through the eyes and
  *  shaded them, 23k pixels of the frame, `lab shadows --class mage`), and the same for the grid a piece falls back to */
@@ -34,6 +35,11 @@ const DETAIL: Record<Use, Detail> = {
   rung1: { share: 0, error: 0.01, sloppy: 0.01, rung: true },
   rung2: { share: 0, error: 0.025, sloppy: 0.025, rung: true },
   rung3: { share: 0, error: 0.06, sloppy: 0.06, rung: true },
+  // (a hero's shadow at the ladder's errors past the shadow's own, as the sun's map holds him: `sunRung`; by his
+  // points alone, as the shadow's own, a rung's seams kept nothing a depth map draws)
+  shadow1: { share: 0, error: 0.01, sloppy: 0.02 },
+  shadow2: { share: 0, error: 0.025, sloppy: 0.05 },
+  shadow3: { share: 0, error: 0.06, sloppy: 0.12 },
 };
 /** the fewest triangles worth simplifying */
 const WORTH = 60;
@@ -61,12 +67,14 @@ let version = 0;
 const kept: Record<Use, WeakMap<Geometry, Uint32Array | null>> = {
   shadow: new WeakMap(), far: new WeakMap(), foe: new WeakMap(), foeShadow: new WeakMap(), swarm: new WeakMap(), swarmFar: new WeakMap(),
   rung1: new WeakMap(), rung2: new WeakMap(), rung3: new WeakMap(),
+  shadow1: new WeakMap(), shadow2: new WeakMap(), shadow3: new WeakMap(),
 };
 /** the geometries asked for and not yet simplified, in the order asked */
 const waiting: { geometry: Geometry; use: Use }[] = [];
 const asked: Record<Use, WeakSet<Geometry>> = {
   shadow: new WeakSet(), far: new WeakSet(), foe: new WeakSet(), foeShadow: new WeakSet(), swarm: new WeakSet(), swarmFar: new WeakSet(),
   rung1: new WeakSet(), rung2: new WeakSet(), rung3: new WeakSet(),
+  shadow1: new WeakSet(), shadow2: new WeakSet(), shadow3: new WeakSet(),
 };
 let lastTurn = -Infinity;
 /** what the worker is making, by the id it was sent with */
@@ -245,6 +253,10 @@ export const coarseFoeIndex = (geometry: Geometry): Uint32Array | null => indexF
 /** The triangles a hero's piece is drawn from at rung `rung` (1 to 3) of the screen's ladder (`heroLadder.ts`). */
 export const rungIndex = (geometry: Geometry, rung: 1 | 2 | 3): Uint32Array | null =>
   indexFor(geometry, `rung${rung}`);
+
+/** The triangles a hero's piece casts from at rung `rung` (1 to 3 past the shadow's own: `sunRung`). */
+export const shadowRungIndex = (geometry: Geometry, rung: 1 | 2 | 3): Uint32Array | null =>
+  indexFor(geometry, `shadow${rung}`);
 
 /** Aggressive crowd-LOD triangles for GPU-instanced swarm foes (`DETAIL.swarm`). */
 export const swarmFoeIndex = (geometry: Geometry): Uint32Array | null => indexFor(geometry, 'swarm');

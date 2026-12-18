@@ -22,7 +22,7 @@ import { shadowOnlyMaterial } from './bodyAsOne';
 import { farDetailOn } from './farDetail';
 import { wholeGeometryOf } from './wholeGeometry';
 import { clusterSlot, clusterWanted, HERO_CLUSTERS, slotClustered, slotPooled, unclusterSlot } from './heroClusters';
-import { pieceRung, rungAt, rungSettled, sunRung, TOP_RUNG } from './heroLadder';
+import { pieceRung, rungAt, rungSettled, shadowPieceRung, shadowRungSettled, sunRung, TOP_RUNG } from './heroLadder';
 import { coarseIndex, detailSettled, shadowDetailVersion, shadowsWhole, tickDetail } from './shadowDetail';
 import { isViewModelActive } from '../viewModel';
 import { speakingHeroes } from '../heroEmote';
@@ -244,6 +244,7 @@ function buildMergedIndex(
   totalVertices: number,
   mode: 'whole' | number | 'shadow',
   alphaTest: number,
+  shadowRung = 0,
 ): Attribute | null {
   let totalIndices = 0;
   let anySimplified = false;
@@ -256,7 +257,8 @@ function buildMergedIndex(
       if (simplified) { src = simplified; anySimplified = true; }
       else src = wholeGeo.index?.array ?? null;
     } else if (mode === 'shadow') {
-      const simplified = shadowsWhole() ? null : coarseIndex(wholeGeo);
+      const coarser = shadowRung && !shadowsWhole() ? shadowPieceRung(wholeGeo, shadowRung) : null;
+      const simplified = coarser ?? (shadowsWhole() ? null : coarseIndex(wholeGeo));
       if (simplified) { src = simplified; anySimplified = true; }
       else src = wholeGeo.index?.array ?? null;
     } else {
@@ -779,7 +781,7 @@ export class HeroAsOne {
       }
       // (the rungs the sun's map may cast him from, `sunRung`: never the far rung, finer than the shadow's own)
       for (let rung = 2; rung <= TOP_RUNG; rung++) {
-        if (!whole && !this.refreshRung(slot, rung)) settled = false;
+        if (!whole && !this.refreshShadowRung(slot, rung)) settled = false;
       }
     } else {
       for (let rung = 1; rung <= TOP_RUNG; rung++) {
@@ -787,6 +789,16 @@ export class HeroAsOne {
       }
     }
     slot.indexSettled = settled;
+  }
+
+  /** A shadow slot's caster at `rung` made again from its pieces' shadow indices there (each piece's own where it has
+   *  none coarser): whether every piece's is settled. */
+  private refreshShadowRung(slot: BuiltSlot, rung: number): boolean {
+    const index = buildMergedIndex(slot.parts, slot.totalVertices, 'shadow', 0, rung);
+    const had = slot.rungs[rung];
+    if (index && had) had.setIndex(index);
+    else if (index) slot.rungs[rung] = madeAside(() => makeFarTwin(slot.wholeGeo, index));
+    return slot.parts.every((part) => shadowRungSettled(part.wholeGeo, rung));
   }
 
   /** A slot's geometry at `rung` made again from its pieces' indices there: whether every piece's is settled. */
