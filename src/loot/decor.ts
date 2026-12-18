@@ -1,12 +1,6 @@
-// Odo's curios as the hero's own (data/decor.ts): which the save slot owns and how many of each (every hero of it: the
-// player's house is the slot's, as its trophies are; a curio may be bought again, from Victor's review of #1076, "Should
-// items appear on rotation even if you own 1 already?" "I'd say yes"), and a piece bought: paid for in gear from the stash as his trade is (each piece's
-// worth to him by its rarity, `CURIO_WORTH` in data/decor.ts, his trade's up to epic; above it he'd never trade one
-// but takes it for a trinket, no change given; nothing in an open trade's offer), the pieces given gone for good, the curio his,
-// saved in the buying hero's profile. His trade itself (loot/merchant.ts) still takes nothing above epic. And where the slot's curios stand in the player's
-// house (world/houses/home.ts): which piece on which display spot, `DISPLAY_MOST` at most, the rest in storage, arranged by the player
-// (ui/screens/curios) and kept in the profile of the hero who arranged them last, the slot's newest shown. Decor
-// alone: nothing a run reads.
+// Curios and furniture belong to the save slot. Odo's payment and any
+// change belong to the buying hero. Display arrangements are shared.
+import { creditOf, quote } from './storeCredit';
 import { CLASS_IDS } from '../data/classes/index';
 import { furnitureLot } from '../furniture/data/furnitureLot';
 import { CATALOGUE, CURIO_DELIVERY_MS, DELIVERY_MS, designs, type Design, type Orders } from '../furniture/data/joinery';
@@ -308,7 +302,7 @@ export function autoPlaced(ids: readonly DecorId[], available: (spot: SpotId) =>
 }
 
 /** What `item` is worth toward a curio: its rarity's worth (`CURIO_WORTH`: his trade's up to epic), a tenth more a
- *  level as in his trade (he gives no change). */
+ *  level as in his trade. */
 export function curioWorth(item: Item): number {
   return CURIO_WORTH[item.rarity] * (1 + VALUE_PER_LEVEL * Math.max(0, item.ilvl - 1));
 }
@@ -329,7 +323,7 @@ export function payFor(p: Profile, id: DecorId): Item[] {
 }
 
 export function offerFor(p: Profile, price: number): Item[] {
-  const asked = price - 1e-6;
+  const asked = price - creditOf(p) - 1e-6;
   const picked: Item[] = [];
   let total = 0;
   for (const it of payableFor(p)) {
@@ -374,10 +368,7 @@ export function storedDesigns(p: Profile): Design[] {
   return designs.filter(id => orders[id] === 0 && position(layout, id).stored);
 }
 
-/** What a stored design is worth given back to Odo: its price where curios and furniture are bought (the curio
- *  scale it was bought on), and in his gear trade its cost in that trade's own scale (`RARITY_VALUE`): on the curio
- *  scale a legendary is 50 where the gear trade counts it 125, so a design bought for legendaries came back there at
- *  40% of the gear it took, an ascendant's at 36% (the review of #1463). Equal from common to epic. */
+/** A stored piece returns its price on either page of Odo's shop. */
 export function designCredit(id: Design, scale: 'curio' | 'gear' = 'curio'): number {
   const [count, rarity] = CATALOGUE[id].cost;
   return scale === 'gear' ? count * RARITY_VALUE[rarity] : CATALOGUE[id].price;
@@ -393,9 +384,10 @@ function takePayment(p: Profile, price: number, ids: readonly string[]): boolean
   const unique = new Set(ids);
   const given = payableFor(p).filter((it) => unique.has(it.id));
   const used = furniturePayment(p, ids);
-  if (!unique.size || unique.size !== ids.length || given.length + used.pieces.length !== unique.size
-    || worthOf(given) + used.credit < price - 1e-6) return false;
+  const payment = quote(p, price, worthOf(given) + used.credit);
+  if (unique.size !== ids.length || given.length + used.pieces.length !== unique.size || !payment.valid) return false;
   exchangeFurniture(p, saveSlot(), used.pieces, []);
+  p.storeCredit = payment.ticks;
   p.inventory = p.inventory.filter((it) => !unique.has(it.id));
   return true;
 }

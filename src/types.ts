@@ -390,6 +390,8 @@ export interface Profile {
   saved?: number;
   /** the village's merchant's stock for this hero (loot/merchant.ts), and the runs begun when he last restocked */
   merchant?: { stock: Item[]; restockedAt: number };
+  /** Store credit with Odo, in ten-thousandths of a common. Independent of the rotating stock. */
+  storeCredit?: number;
   /** Odo's curios this hero bought, a copy an entry (data/decor.ts ids; loot/decor.ts): decor in the player's house, no
    *  stat */
   decor?: string[];

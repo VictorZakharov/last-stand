@@ -1,7 +1,6 @@
-// The village's merchant: what gear is worth to him (data/merchant.ts), his stock kept in the hero's profile (one a class
-// and save slot, as everything of a hero is), restocked every few runs, and a trade: gear from the inventory for one piece
-// of his stock, worth at least what he asks. Only banked gear is in the inventory, so nothing unbanked is ever traded.
-// He takes every rarity and sells up to legendary (`TRADED`, `STOCK_RARITIES`).
+// Odo accepts banked inventory gear for store credit or a purchase. Change
+// stays with this hero across stock rotations. Nothing unbanked is traded.
+import { creditOf, quote } from './storeCredit';
 import { CLASSES } from '../data/classes/index';
 import { saveSlot } from './saveSlots';
 import { exchangeFurniture, furniturePayment } from './decor';
@@ -52,7 +51,7 @@ function freshStock(p: Profile): Item[] {
   }
   const level = stockLevel(p);
   const cap = stockedAs('legendary', level);
-  const carried = p.inventory.reduce((sum, it) => sum + worth(it), 0);
+  const carried = creditOf(p) + p.inventory.reduce((sum, it) => sum + worth(it), 0);
   return STOCK_RARITIES.slice(0, slots.length).map((rarity, i) => {
     const ilvl = level + randInt(0, 1);
     let sold = stockedAs(rarity, level);
@@ -84,18 +83,30 @@ export function stockOf(p: Profile): Item[] {
   return p.merchant.stock;
 }
 
-/** What a trade offers: the pieces given (from the inventory), their worth against what he asks, and whether it's enough. */
-export interface Offer { given: Item[]; furniture: ReturnType<typeof furniturePayment>; full: boolean; worth: number; price: number; enough: boolean }
+/** Deposit only gear still available in this hero's inventory. Reject a stale
+ * selection as a whole, including a piece since locked for player trade. */
+export function depositGear(p: Profile, ids: readonly string[]): boolean {
+  const selected = new Set(ids);
+  if (!selected.size || selected.size !== ids.length) return false;
+  const items = p.inventory.filter(it => selected.has(it.id) && takes(it) && !tradeLocked.has(it.id));
+  if (items.length !== selected.size) return false;
+  const q = quote(p, 0, items.reduce((sum, it) => sum + worth(it), 0));
+  if (!q.valid || !q.change) return false;
+  p.inventory = p.inventory.filter(it => !selected.has(it.id));
+  p.storeCredit = q.ticks;
+  saveProfile(p);
+  return true;
+}
 
 /** `ids` from the inventory offered for his piece `wanted` (what he doesn't take counts for nothing and isn't given). */
-export function offer(p: Profile, wanted: Item, ids: readonly string[]): Offer {
+export function offer(p: Profile, wanted: Item, ids: readonly string[]) {
   const given = p.inventory.filter((it) => ids.includes(it.id) && takes(it) && !tradeLocked.has(it.id));
   const furniture = furniturePayment(p, ids, 'gear');
   const full = p.inventory.length - given.length >= RUN.stores.inventory;
   const total = given.reduce((sum, it) => sum + worth(it), furniture.credit);
   const asked = price(wanted);
-  // (a hair under in the floating point still counts: the pieces' worths are rounded as they're shown)
-  return { given, furniture, full, worth: total, price: asked, enough: !full && total >= asked - 1e-6 };
+  const payment = quote(p, asked, total);
+  return { given, furniture, full, payment, worth: total + payment.applied, price: asked, enough: !full && payment.valid };
 }
 
 /** The trade made: the pieces given leave the inventory for good (the merchant keeps them), his piece joins it and leaves
@@ -108,6 +119,7 @@ export function trade(p: Profile, wantedId: string, ids: readonly string[]): boo
   if (!o.enough || o.given.length + o.furniture.pieces.length !== ids.length || ids.length !== new Set(ids).size) return false;
   exchangeFurniture(p, saveSlot(), o.furniture.pieces, []);
   p.inventory = p.inventory.filter((it) => !ids.includes(it.id));
+  p.storeCredit = o.payment.ticks;
   p.inventory.unshift(wanted);
   p.merchant!.stock = stock.filter((it) => it !== wanted);
   saveProfile(p);
@@ -122,8 +134,10 @@ export function trade(p: Profile, wantedId: string, ids: readonly string[]): boo
  */
 export function fewestFor(p: Profile, wanted: Item): string[] {
   const rank = (it: Item): number => TRADED.indexOf(it.rarity as TradedRarity);
-  const pieces = p.inventory.filter((it) => takes(it) && rank(it) < rank(wanted)).sort((a, b) => worth(b) - worth(a));
-  const asked = price(wanted) - 1e-6;
+  const pieces = p.inventory.filter(it => takes(it) && !tradeLocked.has(it.id) && rank(it) < rank(wanted))
+    .sort((a, b) => worth(b) - worth(a));
+  const asked = price(wanted) - creditOf(p) - 1e-6;
+  if (asked <= 0) return [];
   const total = (items: Item[]): number => items.reduce((sum, it) => sum + worth(it), 0);
   const picked: Item[] = [];
   for (const it of pieces) {
@@ -146,12 +160,13 @@ export function fewestFor(p: Profile, wanted: Item): string[] {
  *  of that lesser gear together worth less than his price. */
 export function fillReason(p: Profile, wanted: Item | null): string | null {
   if (!wanted) return 'Choose one of his wares first: Auto-fill picks the gear to pay for it.';
-  const taken = p.inventory.filter(takes);
+  if (creditOf(p) >= price(wanted) - 1e-6) return null;
+  const taken = p.inventory.filter(it => takes(it) && !tradeLocked.has(it.id));
   if (!taken.length) return 'Nothing in your inventory he takes: bank some gear first.';
   const rank = (it: Item): number => TRADED.indexOf(it.rarity as TradedRarity);
   const lesser = taken.filter((it) => rank(it) < rank(wanted));
   if (!lesser.length) return `You have no gear of a lower rarity than ${wanted.name} for Auto-fill to offer: pick pieces by hand, or choose a cheaper ware.`;
-  const have = lesser.reduce((sum, it) => sum + worth(it), 0);
+  const have = creditOf(p) + lesser.reduce((sum, it) => sum + worth(it), 0);
   if (have < price(wanted) - 1e-6) {
     const f = (v: number): string => (v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10));
     return `Not enough: all your lesser gear is worth ${f(have)} of his ${f(price(wanted))}. It's all offered; add more by hand or choose a cheaper ware.`;

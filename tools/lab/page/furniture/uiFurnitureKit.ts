@@ -210,12 +210,12 @@ export async function inHome(lab: Lab, steps: () => Promise<void>): Promise<void
 
 /** the profile's fields a part changes, as they were before it */
 type Kept = Pick<typeof G.profile, 'furniture' | 'furnitureOrders' | 'inventory' | 'curioOrders' | 'decor'
-  | 'decorShown' | 'odoSold'>;
+  | 'decorShown' | 'odoSold' | 'merchant' | 'storeCredit'>;
 
 /** The profile's fields a part changes, kept to put back. */
 function keep(): Kept {
-  const { furniture, furnitureOrders, inventory, curioOrders, decor, decorShown, odoSold } = G.profile;
-  return { furniture, furnitureOrders, inventory, curioOrders, decor, decorShown, odoSold };
+  const { furniture, furnitureOrders, inventory, curioOrders, decor, decorShown, odoSold, merchant, storeCredit } = G.profile;
+  return { furniture, furnitureOrders, inventory, curioOrders, decor, decorShown, odoSold, merchant, storeCredit };
 }
 
 /** the furniture list's screen, as the decor states check it */
