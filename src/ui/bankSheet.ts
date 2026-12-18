@@ -1,6 +1,6 @@
 // Only a successful bank gets this layout. The same modal serves training,
 // deaths and trials. The inventory receipt and exit stay outside the scroller.
-import { chest, laurels, reward } from './bankArt';
+import { bankTrim, chest, laurels, reward } from './bankArt';
 import { binding } from './coopArt';
 import { SHORT, TOUCH } from './controlsSheet';
 import { finger, windowShare } from './modalSheet';
@@ -13,7 +13,8 @@ const narrow = () => windowShare(.94).w < 760;
 const icon = () => tight() ? 44 : 48;
 
 export const BANK_SHEET: Sheet = [
-  { ...binding, at: '.banked .modal-box', box: () => ({ width: 840,
+  { ...binding, at: '.banked .modal-box', look: { ...binding.look, border: '#4c2d15' },
+    ring: '#d29c58', marks: bankTrim, box: () => ({ width: 840,
     padding: tight() ? [10, 19, 12, 19] : [18, 26, 22, 26], gap: tight() ? 6 : 12 }) },
   { at: '.banked .sm-title', flex: true, paint: laurels,
     box: () => ({ height: tight() ? 38 : 56, direction: 'row', alignItems: 'center', justify: 'center' }) },
@@ -43,7 +44,8 @@ export const BANK_SHEET: Sheet = [
   { at: '.banked .sm-sub', text: { size: 17, color: INK } },
   { at: '.banked .sm-sub .red', text: { color: '#ff9380', weight: 600 } },
   { at: '.banked #btn-summary', paint: bevel, marks: warmEdge, ring: () => '',
-    box: () => ({ width: 388, maxWidth: '100%', alignSelf: 'center', padding: tight() ? [8, 14] : [12, 20],
+    // A numeric width alone makes the kit paint a square, flattening the bevel at both ends.
+    box: () => ({ width: '100%', maxWidth: 388, alignSelf: 'center', padding: tight() ? [8, 14] : [12, 20],
       minHeight: TOUCH() || SHORT() ? finger(44) : 0 }),
-    look: { fill: ['#78450a', '#210f02'], radius: 6 }, text: { size: 19 } },
+    look: { fill: ['#78450a', '#210f02'], radius: 9 }, text: { size: 19 } },
 ];
