@@ -90,7 +90,7 @@ export {
   coopTavernAim, coopTavernAsk, coopTavernBeer, coopTavernDisconnect, coopTavernDrink, coopTavernInspect, coopTavernLeave, coopTavernLedger, coopTavernMug,
   coopTavernMute, coopTavernPutDown, coopTavernSeen, coopTavernStand, coopTavernStandAt, coopTavernTake,
 } from './coopTavern';
-export { coopWordwatch } from './coopWordwatch';
+export { coopHomeWordwatch, coopWordwatch } from './coopWordwatch';
 export {
   coopBarBack, coopBarFit, coopBarScreens, coopCanvasCover, coopClick, coopDrag, coopDragEnd, coopFloor, coopHold,
   coopOutCanary, coopOutSeen, coopOutWatch, coopSummaryCanary, coopTapBar, coopThrowItem, coopTwist, coopWatching,

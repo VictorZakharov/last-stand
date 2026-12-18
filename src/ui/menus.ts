@@ -2062,6 +2062,14 @@ function renderHourOption(): void {
 }
 
 export function showPause(v: boolean): void {
+  // Keep the seat and live game mounted while the menu owns the input.
+  for (const id of ['chess', 'wordwatch']) {
+    const game = document.getElementById(id);
+    if (game) {
+      if (v && document.activeElement instanceof HTMLElement && game.contains(document.activeElement)) document.activeElement.blur();
+      game.hidden = v;
+    }
+  }
   if (!v) closeColourWheel();
   resetHold($('#btn-abandon'));
   if (v) {

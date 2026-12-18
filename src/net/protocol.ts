@@ -21,7 +21,7 @@ const PARTS = [
   'chess-visitor-1: cgw names a visiting opponent at the tavern table',
   'colossus-form-3: Colossus Form, colossusGrip and colossusQuake, StateMsg cs and ch for time and extra Health, optional carry kind after root in HitReport (1 grip, 2 quake)',
   'colour-wheel-1: a hero colour may be picked on the wheel, said as its #rrggbb (data/heroColours.ts customColourId)',
-  'emotes-2: hero gestures including chess think, nod and shake, ctl emote e (game/emotes.ts)',
+  'emotes-5: hero gestures, ctl emote e and cheer, nod, shake, think or wave take (game/emotes.ts)',
   'expeditions-1: eight village members, independent portal parties with compact fight slots and scoped packets',
   'fight-gear-1: the fight\'s party says each player\'s worn gear and best wave, its hits held to them on the server (FightStart party, combat/hitMost.ts)',
   'fight-groups-1: a portal group\'s fight on one of the room\'s servers (Departure fs, a room\'s second server asked with fight? n), its packets sent once to the group\'s list, its leader its fittest machine where no server takes it (ctl pw, net/groupLeader.ts)',
@@ -35,6 +35,7 @@ const PARTS = [
   'home-2: invitations, guest lists and display snapshots on ctl, Homestead owner and War Table stance on pl',
   'home-exhibits-1: equipped appearances on the Homestead displays',
   'home-furniture-5: homeKey includes carpets, interchangeable beds and loft tables',
+  'home-wordwatch-1: seven invited guests and house-specific Wordwatch messages',
   'host-handover-1: the room handed on as its host leaves, the relay naming its heir with the leave: the heir hosts the room and its run\'s fight, the others follow it, a host no longer slot 0 (net/hostHandover.ts)',
   'houses-1: a house said by its index in ROOM_IDS, now in the order of its file in data/houses/',
   'invite-version-1: a friend\'s presence says its page\'s build, so a page that says none is of an older version (net/version.ts)',
@@ -63,7 +64,7 @@ const PARTS = [
   'ward-1: the Hedgeward rising, struck and breaking, the enemy fx `ward` (combat/skills/hedgeward.ts)',
   'ward-touch-1: a hero\'s wall broken in the village by a partner\'s touch, ctl wardTouch (net/wardTouch.ts)',
   'watch-joined-1: the welcome says the run under way to a joiner, rw, and a player watching it says so, StateMsg wt (net/watchJoin.ts)',
-  'wordwatch-3: up to eight seats, paired roles and private board views (ui/screens/wordwatch/table.ts)',
+  'wordwatch-4: Readers can keep guessing until they end their turn, hit Fog or find a rival seal (ui/screens/wordwatch/table.ts)',
 ];
 
 /** FNV-1a of the parts, as a number the relay keeps on a room's card (it reads `v` as a count under a million) */

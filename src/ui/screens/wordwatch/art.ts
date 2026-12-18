@@ -1,11 +1,15 @@
 // Two cuts of the same miniature, wide for choosing a role, narrow beside the board.
 import type { Painted } from '../../kit/sheet';
 
+// Paint each scoreboard miniature at twice its layout size, including the narrow cut.
+export const skyWidth = () => innerWidth < 1080 ? 68 : 100;
+export const skyHeight = 74;
+
 export function horizon(e: Element): Painted {
   const moon = !!e.closest('.moon'), wide = e.classList.contains('ww-team-head');
-  const w = wide ? 640 : 320, h = 156;
+  const w = wide ? 640 : skyWidth() * 2, h = wide ? 156 : skyHeight * 2;
   return { key: 'ww-horizon-' + w + moon, shared: true, size: [w, h], paint(c) {
-    const x = w - (wide ? 206 : 168);
+    const x = wide ? w - 206 : w * .40;
     const ink = moon ? '#0b1229' : '#32191d';
     const light = moon ? '#e8fcff' : '#fff4b1';
     const sky = c.createLinearGradient(0, 0, 0, h);
@@ -22,6 +26,7 @@ export function horizon(e: Element): Painted {
     c.fillRect(0, 0, w, h);
     c.save();
     c.translate(x, 66);
+    if (!wide) c.scale(.85, .85);
     if (!moon) {
       c.fillStyle = '#ffef992f';
       for (let i = 0; i < 32; i++) {
@@ -69,11 +74,19 @@ export function horizon(e: Element): Painted {
       for (let b = y + 10; b < 98; b += 14) c.fillRect(a - 3, b, 2, 5);
       c.fillStyle = ink;
     }
-    const keep = w - 64;
+    c.save();
+    const keep = wide ? w - 64 : w * .83;
+    if (!wide) {
+      c.translate(keep, 112);
+      const scale = w / 255;
+      c.scale(scale, scale);
+      c.translate(-keep, -112);
+    }
     c.fillRect(keep - 38, 91, 70, 38);
     spire(keep, 60, 10); spire(keep - 21, 79, 8); spire(keep + 20, 76, 7); spire(keep - 39, 92, 5);
     c.fillRect(keep - 1, 17, 2, 23);
     c.beginPath(); c.moveTo(keep, 17); c.lineTo(keep + 24, 22); c.lineTo(keep, 26); c.fill();
+    c.restore();
     for (let a = 0; a < w; a += 4 + 8 * rand()) {
       const height = (18 + rand() * 62) * Math.min(1, Math.abs(a - x) / 130);
       for (let j = 0; j < 6; j++) {
@@ -82,7 +95,8 @@ export function horizon(e: Element): Painted {
       }
     }
     c.strokeStyle = ink; c.lineWidth = 2;
-    for (const [a, b] of [[x - 75, 60], [x - 97, 46], [x - 61, 38]]) {
+    const birds = wide ? [[x - 75, 60], [x - 97, 46], [x - 61, 38]] : [[w * .12, 34], [w * .23, 24], [w * .66, 32]];
+    for (const [a, b] of birds) {
       c.beginPath(); c.moveTo(a - 9, b - 3);
       c.quadraticCurveTo(a - 3, b - 4, a, b + 2); c.quadraticCurveTo(a + 1, b - 4, a + 8, b - 6); c.stroke();
     }
@@ -93,8 +107,10 @@ export function horizon(e: Element): Painted {
       shade.addColorStop(1, ink + '00');
       c.fillStyle = shade; c.fillRect(0, 0, w, h);
     }
-    c.fillStyle = moon ? '#a3caf1' : '#e7ad61';
-    c.fillRect(0, h - 2, w, 2);
+    if (wide) {
+      c.fillStyle = moon ? '#a3caf1' : '#e7ad61';
+      c.fillRect(0, h - 2, w, 2);
+    }
   } };
 }
 

@@ -73,7 +73,7 @@ import { handOverOn } from './ui/screens/artifact/handOver';
 import { chessShift } from './ui/screens/chess/chess';
 import { closeTalk, welcoming } from './ui/screens/talk/talk';
 import { facesWaiting, stepFaces } from './ui/folkFace';
-import { closeDialogs, dialogKeys, dialogOpen } from './ui/dialogs';
+import { closeDialogs, dialogKeys, dialogOpen, tablePlaying } from './ui/dialogs';
 import { useOf, villageUse, type UseOf } from './game/villageUses';
 import { initDuel, quitDuel, setupNow, type DuelSetup } from './game/duel';
 import { updateDuelHud, showDuelResult, hideDuelResult } from './ui/duelHud';
@@ -1428,6 +1428,10 @@ function handleGlobalKeys() {
   if (savesOpen()) { if (wasPressed('escape')) savesBack(); return; }
   // (the guide takes the keys while it's up: Esc or G puts it away, over the pause menu it came over)
   if (guideOpen()) { if (wasPressed('escape') || wasPressed('g')) closeGuide(); return; }
+  if (G.menuOpen && (idOpen('chess') || idOpen('wordwatch'))) {
+    if (wasPressed('escape')) openPause(false);
+    return;
+  }
   if (arranging()) { arrangeKeys(); return; }
   if (wasPressed('h') && villageActive() && !dialogOpen() && !panelsOpen() && !villageCardOf() && !G.player.sitting.placed) {
     arrangeHome();
@@ -1460,6 +1464,10 @@ function handleGlobalKeys() {
   // (each dialog registers itself, ui/dialogs.ts: Play together, how to play, a talk, a trade, Odo's counter)
   dialogKeys();
   if (dialogOpen() && wasPressed('escape')) {
+    if (tablePlaying()) {
+      openPause(true);
+      return;
+    }
     closeDialogs();
     closedFrom();
     return;
@@ -1582,7 +1590,7 @@ function update(dt: number, draw = true): void {
     // out of doors and in the Homestead, whose rooms it maps)
     const besideBag = villageActive() && !!panelsOpen() && !villageCardOf() && minimapBesideBag()
       && (!G.arena.room || roomMapped(G.arena.room));
-    const indoors = villageActive() && !villageCardOf() && !!G.arena.room && (!panelsOpen() || besideBag);
+    const indoors = villageActive() && !villageCardOf() && !!G.arena.room && !idOpen('wordwatch') && (!panelsOpen() || besideBag);
     updateVillageMinimap(dt, villageOut || (besideBag && !G.arena.room), indoors);
     updateCrestBlow(dt, revealed && G.mode === 'menu' && G.arena.place === 'village' && !heroSelectOpen(), villageMapOpen());
   }

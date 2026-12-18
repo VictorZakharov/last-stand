@@ -15,7 +15,7 @@ import { bedPose } from '../furniture/game/bedRest';
 import { flippingGlass, glassPose } from '../game/hourglass';
 import { drawingCup, stillPose } from '../furniture/game/copperStill';
 import { recitalPose, puttingAway } from '../furniture/game/recital';
-import { heroEmote } from './heroEmote';
+import { heroEmote, speakingHeroes } from './heroEmote';
 import { heroReading } from './heroReading';
 import { handsEmptied, mapPoseOf } from './heldMap';
 import { watchBody } from './models/anatomy';
@@ -650,6 +650,7 @@ export class Player {
   wearLook(look: HeroLook): void {
     const spec = headOfPreset(this.cls.model, look.preset);
     if (!spec || !this.model.setLook) throw new Error('Unknown hero look ' + look.preset);
+    speakingHeroes.get(this.model)?.();
     this.heroAsOne.invalidate(false);
     this.farDetail.dispose();
     this.model.setLook(spec);
@@ -679,6 +680,7 @@ export class Player {
     endForm(this);
     this.stopChannel();
     this.ward?.onEnd?.();
+    speakingHeroes.get(this.model)?.();
     this.heroAsOne.dispose();
     // The two local lights belong to the scene, shared with cached heroes. Removing them changes every shader's key.
     G.scene.remove(this.obj);
@@ -1826,7 +1828,7 @@ export class Player {
     // (fewer triangles of him from afar: from above, across the hall; `heroAsOne` syncs in `engine/bridge.ts` after `viewArms`)
     if (draw) {
       const camDist = G.camera.position.distanceTo(this.obj.position);
-      this.farDetail.update(camDist);
+      if (!speakingHeroes.has(this.model)) this.farDetail.update(camDist);
       setDrapeAfar(this.farDetail.far);
     }
 

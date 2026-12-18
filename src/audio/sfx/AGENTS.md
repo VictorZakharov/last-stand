@@ -1,8 +1,8 @@
 # `src/audio/sfx`
 
-Recorded effects for skills and the Dove pavilion, the owner's own audio (Kenneth's, made for the game with ElevenLabs' sound
+Recorded effects for skills, the Dove pavilion, the heroes' emotes and Wordwatch, the owner's own audio (Kenneth's, made for the game with ElevenLabs' sound
 effects): the only sound effects that aren't made by `core/audio.ts`'s voices. Each is fetched and decoded the first
-time a hero has its skill, or a placed Dove pavilion first sounds (`core/clips.ts`), never at the install (`scripts/pwa.ts` keeps every `.mp3` out of the
+time a hero has its skill, a placed Dove pavilion first sounds or a hero reacts (`core/clips.ts`), never at the install (`scripts/pwa.ts` keeps every `.mp3` out of the
 offline precache, `MUSIC`, and caches each as it's fetched), and its skill's procedural sound plays till it's in.
 
 The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
@@ -35,3 +35,41 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 - Dove pavilion (`core/sounds/dove.ts`), two ElevenLabs Sound Effects v3 takes for the Homestead.
   `npm run music -- sfx` cuts coo (2.4 s) from 0.10 to 2.25, fade 0.14, and flutter (1.24 s)
   from 0.08 to 1.23, fade 0.15. Check the close mix with `lab sound pavilion`. The room fades it with distance.
+- Emotes (`core/sounds/emotes.ts`), ElevenLabs Sound Effects v3. The first three solo cheers
+  play in order. The sender supplies the take so a late joiner hears the same one.
+  Alternate two handclaps on palm contact. Think cycles through four hums as the hand reaches the chin.
+  Nod alternates takes 2 and 4. Shake cycles all four takes. Check with `lab sound answers`.
+  Wave alternates Hello takes 2 and 3. Keep the greeting and cheer vowel times in `emoteSpeech.ts` aligned to the cuts below.
+  Check with `lab sound greetings` and `lab wordwatchhome`.
+  The sleeve uses WebAudio. Check the mix with `lab sound reactions`.
+
+  | Clip | Generation | Cut (s) | Fade (s) |
+  | --- | --- | --- | --- |
+  | `sfx-emote-cheer.mp3` | HfSCeLdnFqcDWHkNSPIr | 0.035 to 1.35 | 0.15 |
+  | `sfx-emote-whoop.mp3` | KmXYj0KAl4OkdlTBthWx | 0 to 1.34 | 0.14 |
+  | `sfx-emote-hurrah.mp3` | VP5gDYIOWiDXp2C1bCNu | 0.005 to 1.46 | 0.12 |
+  | `sfx-emote-clap.mp3` | JwZEr34TrJOWfYXwN05X | 0 to 0.24 | 0.07 |
+  | `sfx-emote-clap-soft.mp3` | GEjINSzF1E5uq8R3OLOD | 0.016 to 0.27 | 0.075 |
+  | `sfx-emote-hello-2.mp3` | 2YmhUApdimc4kiPUGpju | 0.21 to 1.30 | 0.12 |
+  | `sfx-emote-hello-3.mp3` | DppWogdx03u7x68j4gmd | 0.365 to 1.315 | 0.11 |
+  | `sfx-emote-think-1.mp3` | Hllo7pdBnkGPcIe6G6k5 | 0.09 to 1.29 | 0.12 |
+  | `sfx-emote-think-2.mp3` | 07P2CZAnYvRELBXA74nh | 0.095 to 1.33 | 0.15 |
+  | `sfx-emote-think-3.mp3` | bphxvP1HyBDPYfSQ0jL4 | 0.13 to 1.45 | 0.12 |
+  | `sfx-emote-think-4.mp3` | 47TiOGRL653C1vQmOvfe | 0.105 to 1.47 | 0.12 |
+  | `sfx-emote-nod-2.mp3` | 3OFaER8ZX43j5BA3buDb | 0.065 to 1.15 | 0.1 |
+  | `sfx-emote-nod-4.mp3` | sHcSIegWWjE9Xn1Fp8o2 | 0.05 to 1.26 | 0.12 |
+  | `sfx-emote-shake-1.mp3` | oOnd4nl59wuYmZUZKVUB | 0.105 to 1.245 | 0.12 |
+  | `sfx-emote-shake-2.mp3` | gXNqa7s40dZJ13oadt1f | 0.055 to 0.745 | 0.1 |
+  | `sfx-emote-shake-3.mp3` | HNx7VY1Wk5InqqfSY0O4 | 0.09 to 1.36 | 0.11 |
+  | `sfx-emote-shake-4.mp3` | sQIGIKGlXoJzkuEPKNmw | 0.055 to 1.34 | 0.12 |
+
+- Wordwatch (`core/sounds/wordwatch.ts`), ElevenLabs Sound Effects v3. Load all five on a deal.
+  A correct guess plays the single cut note twice at a rising fifth. A miss plays the descending pair.
+
+  | Clip | Generation | Cut (s) | Fade (s) |
+  | --- | --- | --- | --- |
+  | `sfx-wordwatch-flip.mp3` | 3UF73y2z5OgQMDTKZZgc | 0.047 to 0.418 | 0.08 |
+  | `sfx-wordwatch-hover.mp3` | Ba3xPE90aOiIWldfwqGB | 0.072 to 0.224 | 0.045 |
+  | `sfx-wordwatch-note.mp3` | 7E5GakydCBuZH09rAE5U | 0.058 to 0.224 | 0.05 |
+  | `sfx-wordwatch-pick.mp3` | j620SjPX6SqJS2QrRMkH | 0.072 to 0.19 | 0.03 |
+  | `sfx-wordwatch-wrong.mp3` | 7o3WGv54ZlHnmu1S6flY | 0 to 0.748 | 0.12 |

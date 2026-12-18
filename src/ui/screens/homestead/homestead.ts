@@ -2,6 +2,7 @@
 // manages keys in Play together. At the door a guest chooses where to go.
 import { sfx } from '../../../core/audio';
 import { wasPressed } from '../../../core/input';
+import { COOP } from '../../../data/balance';
 import { guests, invitations } from '../../../game/home';
 import { enterRoom, roomHere } from '../../../game/rooms';
 import { followHome, inviteHome } from '../../../net/homeVisits';
@@ -80,7 +81,7 @@ function redraw(): void {
 function destinations(): string[] {
   const order = (id: string) => session.peers.get(id)?.slot ?? 4;
   const ids = mode === 'door' ? [...invitations.keys()] : [...session.peers.keys()];
-  const sorted = ids.sort((a, b) => order(a) - order(b)).slice(0, 3);
+  const sorted = ids.sort((a, b) => order(a) - order(b)).slice(0, COOP.villagePlayers - 1);
   return mode === 'door' ? ['', ...sorted] : sorted;
 }
 
@@ -131,7 +132,7 @@ screen({
     last = next.join('|');
     // Never move a different house under a key already on screen.
     if (mode === 'door') {
-      for (const id of next) if (!entries.includes(id) && entries.length < 4) entries.push(id);
+      for (const id of next) if (!entries.includes(id) && entries.length < COOP.villagePlayers) entries.push(id);
     } else {
       if (!next.length) { closeHomestead(); return; }
       entries = next;

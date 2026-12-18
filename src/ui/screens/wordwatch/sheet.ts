@@ -3,7 +3,7 @@ import type { Sheet } from '../../kit/sheet';
 import { finger as px, windowShare } from '../../modalSheet';
 import { device } from './board';
 import { barHeight, footerHeight, grid, inlineScore, scale, short, stacked, wideBar } from './layout';
-import { glyph, horizon } from './art';
+import { glyph, horizon, skyHeight, skyWidth } from './art';
 import { headerTrim, turnFrame } from './rails';
 import { tankard } from './brew';
 import { SIDE } from '../../../data/wordwatch';
@@ -113,7 +113,7 @@ export const WORDWATCH: Sheet = [
   { at: '.ww-banner', flex: true, shut: true, box: () => ({
     ...row, ...stretch, height: unit(86), gap: unit(7), border: 2, padding: unit(4),
   }), look: { ...frame, radius: 12 } },
-  { at: '.ww-sky', box: () => ({ width: unit(innerWidth < 1080 ? 68 : 100), height: unit(74), shrink: 0 }),
+  { at: '.ww-sky', box: () => ({ width: unit(skyWidth()), height: unit(skyHeight), shrink: 0 }),
     paint: horizon, look: { radius: 8 } },
   { at: '.ww-team.sun, .ww-banner.sun', look: sun },
   { at: '.ww-team.moon, .ww-banner.moon', look: moon },
@@ -164,6 +164,20 @@ export const WORDWATCH: Sheet = [
     } },
   { at: '.ww-mark', box: () => ({ width: unit(45), height: unit(45) }) },
   { at: '.ww-seal', box: () => ({ width: unit(tight() ? 32 : 48), height: unit(tight() ? 32 : 48) }) },
+  { at: '.ww-flash', flex: true, hits: true, brackets: true, enters: { time: .18, opacity: 0, shift: [0, -10] },
+    box: () => {
+      const w = Math.min(windowShare(.96).w, unit(350)), h = Math.min(rail() - px(4), unit(56));
+      return { ...row, position: 'absolute', width: w, height: h, border: 2, gap: unit(10), padding: [0, unit(14)],
+        inset: [(rail() - h) / 2, 'auto', 'auto', (windowShare(1).w - w) / 2] };
+    }, look: frame },
+  { at: '.ww-flash.sun', look: sun },
+  { at: '.ww-flash.moon', look: moon },
+  { at: '.ww-flash .ww-badge', box: () => ({ width: unit(short() ? 28 : 38), height: unit(short() ? 28 : 38) }) },
+  { at: '.ww-call', flex: true, box: () => ({ ...column, ...stretch }) },
+  { at: '.ww-giver', text: () => ({ size: unit(short() ? 11 : 13), color: cream }) },
+  { at: '.ww-clue', text: () => ({ ...title(short() ? 17 : 22), whole: true }) },
+  { at: '.moon .ww-clue', text: { color: silver } },
+  { at: '.ww-amount', text: () => ({ size: unit(short() ? 20 : 26), weight: 700, color: cream }) },
   { at: '.ww-seats, .ww-sheet', flex: true, enters: { time: .18, opacity: 0, shift: [0, 8] }, brackets: true, box: () => ({ direction: 'column', border: 2,
     padding: tight() ? px(10) : unit(22), gap: tight() ? px(5) : unit(12),
     width: Math.min(windowShare(.95).w, unit(690)), maxHeight: windowShare(.94).h }), look: frame },
@@ -203,6 +217,25 @@ export const WORDWATCH: Sheet = [
   { at: '.ww-claim.empty', text: { color: '#b1b7bd', weight: 500 } },
   { at: '.moon .ww-job, .moon .ww-caption, .moon .ww-team-name, .ww-turn.moon', text: { color: silver } },
   { at: '.ww-cover', flex: true, box: { ...center, position: 'absolute', inset: 0 }, look: { fill: 'rgba(4,6,13,.8)' } },
+  { at: '.ww-finale', box: () => ({ width: Math.min(windowShare(.95).w, unit(short() ? 416 : 560)),
+    padding: unit(short() ? 9 : 15), gap: unit(short() ? 5 : 12) }) },
+  { at: '.ww-finale.sun', look: sun },
+  { at: '.ww-finale.moon', look: moon },
+  { at: '.ww-finale .ww-team-head', box: () => ({
+    height: (Math.min(windowShare(.95).w, unit(short() ? 416 : 560)) - unit(short() ? 22 : 34)) * 156 / 640,
+    gap: unit(innerWidth < 460 ? 7 : 13) }), look: { radius: 6 } },
+  { at: '.ww-finale .ww-medal', box: () => ({ width: unit(compact() ? 42 : 66), height: unit(compact() ? 42 : 66) }) },
+  { at: '.ww-headline', flex: true, box: { direction: 'column', alignItems: 'start', justify: 'center' } },
+  { at: '.ww-kicker', text: () => ({ color: cream, size: unit(compact() ? 12 : 15) }) },
+  { at: '.ww-outcome', text: () => title(innerWidth < 460 ? 19 : short() ? 24 : 34) },
+  { at: '.moon .ww-outcome, .moon .ww-winners', text: { color: silver } },
+  { at: '.ww-winners', text: () => ({ ...text(), size: unit(compact() ? 16 : 21), color: gold, whole: false }) },
+  { at: '.ww-final-score', box: () => ({ padding: unit(short() ? 5 : 10), border: [1, 0, 1, 0] }),
+    look: { fill: '#0c0f1999', border: '#95714b' }, text: () => ({ ...text(), size: unit(compact() ? 16 : 21) }) },
+  { at: '.ww-reason', text: () => ({ ...text(), whole: false }) },
+  { at: '.ww-final-actions', flex: true, box: () => ({ ...row, gap: unit(10) }) },
+  { at: '.ww-final-actions .ww-button', box: stretch },
+  { at: '.ww-rematch', look: { fill: ['#ffe3a1', '#d7a355'], border: gold }, text: { color: '#211617', weight: 700 } },
   { at: '.ww-paper', flex: true, scrolls: true, box: () => ({ direction: 'column', gap: unit(10), shrink: 1,
     minHeight: 0, overflow: 'scroll', padding: [px(2), px(5)] }) },
   { at: '.ww-info, .ww-orders, .ww-lesson-text', flex: true, box: () => ({ direction: 'column', gap: unit(9) }) },
@@ -210,6 +243,19 @@ export const WORDWATCH: Sheet = [
     padding: tight() ? px(7) : unit(12), border: 1 }), look: { fill: '#14212b', border: '#3d4c54', radius: 5 } },
   { at: '.ww-lesson .ww-glyph', box: () => ({ width: unit(30), height: unit(30) }) },
   { at: '.ww-lesson.example', look: { fill: '#34271f', border: brass } },
+  { at: '.ww-record', flex: true, box: { direction: 'column', border: 1, overflow: 'hidden' },
+    look: { fill: '#111e2a', border: '#455767', radius: 6 } },
+  { at: '.ww-record-head, .ww-record-pick', flex: true, box: () => ({ direction: 'row', alignItems: 'center',
+    gap: unit(9), padding: [unit(6), unit(12)] }) },
+  { at: '.ww-record-head', look: { fill: '#382b21' } },
+  { at: '.ww-record-head.moon', look: { fill: '#203856' } },
+  { at: '.ww-record .ww-badge, .ww-record .ww-glyph', box: () => ({ width: unit(24), height: unit(24) }) },
+  { at: '.ww-record-title', box: stretch, text: () => ({ ...text(), color: cream, align: 'start', whole: false }) },
+  { at: '.ww-record-head .ww-record-title', text: () => ({ weight: 700, size: size() + unit(2) }) },
+  { at: '.ww-record-kind', text: () => ({ ...text(), weight: 700, color: gold }) },
+  { at: '.moon .ww-record-kind', text: { color: silver } },
+  { at: '.fog .ww-record-kind', text: { color: '#c1cbd5' } },
+  { at: '.crow .ww-record-kind', text: { color: '#e2b9f6' } },
   { at: '.ww-lesson-text', box: () => ({ ...stretch, gap: unit(3) }) },
   { at: '.ww-ink, .ww-copy, .ww-order', text: () => ({ ...text(), weight: 500, whole: false, align: 'start', line: 1.25 }) },
   { at: '.ww-ink', text: () => ({ size: size() + unit(2), color: gold, weight: 700 }) },

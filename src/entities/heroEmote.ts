@@ -2,7 +2,11 @@
 // the hook his model calls over its own arms (`AnimState.over`). A module that imports nothing at run time, so the
 // player needn't bring the emotes' code in: their module sets its own as it loads.
 import type { Player } from './player';
-import type { AnimState } from '../types';
+import type { AnimState, Model } from '../types';
+
+// While a voice is playing the face and beard use private, moving geometry. Return
+// both to their original meshes before replacing a look or disposing the model.
+export const speakingHeroes = new WeakMap<Model, () => void>();
 
 export const heroEmote: {
   /** The hook hero `p`'s model calls over its arms this frame (`dt` the time it's posed for): `under` (the map held

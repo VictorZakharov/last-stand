@@ -1,11 +1,13 @@
-// The round table beside the hearth, a dialog so Escape and walking away both give back the camera.
-import { fillStools, tableSeat } from '../../../world/wordwatchSeats';
+// Shared by the hearth table and the Homestead's table.
+import { fillStools, selectWatch, tableSeat, watchRoom, watchTable } from '../../../world/wordwatchSeats';
+import { inOwnHouseRoom } from '../../../game/home';
 import { wasPressed } from '../../../core/input';
 import { EMOTE } from '../../../data/emotes';
 import { emotePlaying, stopEmote } from '../../../game/emotes';
 import { handsFree, tableEmotes } from '../../tableEmotes';
 import { aleBoost } from '../../../game/aleBoost';
-import { seatSpot } from '../../../world/seats';
+import { seatSpot, seatTaken } from '../../../world/seats';
+import { goUse, villageObject } from '../../../game/village';
 import { BREW_IDS, BREWS, TABLES, type BrewId } from '../../../data/tavern';
 import { drinkChoice } from '../../../game/drinkChoice';
 import { G } from '../../../state';
@@ -13,17 +15,17 @@ import { stageCamera } from '../../../core/renderer';
 import { villageUse } from '../../../game/villageUses';
 import { isGuest, isHost } from '../../../net/role';
 import { DAWN, GOAL, SEALS, SIDE } from '../../../data/wordwatch';
-import { dialog } from '../../dialogs';
+import { dialog, dialogOpen } from '../../dialogs';
 import { aboveKeyboard } from '../../aboveKeyboard';
 import { drawModal } from '../../modalSheet';
 import { screen } from '../../screenKit';
 import { scrollToTop } from '../../kit/drawn';
 import { WORDWATCH } from './sheet';
 import { wideBar } from './layout';
-import { actor, keeper, roleAt, legalClue, rivals, score, type View } from './rules';
+import { actor, keeper, roleAt, legalClue, MAX_CLUE, rivals, score, winningSide, type View } from './rules';
 import { capacity, host, locked, myPlace, ready, connected, leave, move, mySeat, seated, sit, start, type Table } from './table';
 import { watchSounds } from '../../../core/sounds/wordwatch';
-import { instructions, jobs, seatChoices, standings } from './panels';
+import { instructions, jobs, playLog, seatChoices, standings } from './panels';
 import { cameraOrbit, reactionOrbit, clearTable, type Perspective, looking, setLook, turnView, dealing, animateCards, focusTable, hoverCard, showCards } from './board';
 
 const el = <T extends HTMLElement = HTMLElement>(name: string) => document.querySelector<T>('#wordwatch .ww-' + name)!;
@@ -36,10 +38,11 @@ const myTurn = (v: View) => !v.result && actor(v) === mySeat();
 
 let order: BrewId | undefined, orderedAt = 0, collectedAt = 0;
 function sitOnStool(): void {
-  const me = myPlace();
-  if (!me || G.player.sitting.guided) return;
-  const t = TABLES.partyTable;
-  const chair = tableSeat(me.chair);
+  const sitting = G.player.sitting;
+  const index = myPlace()?.chair ?? sitting.seat?.wordwatch;
+  if (index === undefined || (sitting.guided && sitting.seat === tableSeat(index))) return;
+  const t = atHome() ? watchTable() : TABLES.partyTable;
+  const chair = tableSeat(index);
   const spot = chair && seatSpot(chair, t.x, t.z, G.player.radius);
   if (spot) {
     G.player.walkTo = null;
@@ -123,7 +126,8 @@ function syncView(): void {
   el('bottom').classList.toggle('teams', teams);
   toggle('sun-team', teams);
   toggle('moon-team', teams);
-  toggle('seal', innerWidth >= 520 && !(el('console').classList.contains('giving') && (teams || innerWidth < 740)));
+  toggle('seal', innerWidth >= 520 && !(el('console').classList.contains('giving') && (teams || innerWidth < 740))
+    && !(teams && innerWidth < 1280 && shown.game && myTurn(shown.game)));
   toggle('deck', !playing && !compact && innerWidth >= 620);
   toggle('grid', playing && !free);
   toggle('seats', !playing && !free && !locked());
@@ -151,18 +155,18 @@ function cameraControls(): void {
   el('resume').onclick = () => chooseView('board');
   let drag: { x: number; y: number } | undefined;
   addEventListener('pointerdown', e => {
-    if (!seated() || panel || !looking() || e.clientY < innerHeight * 0.16 || e.clientY > innerHeight * 0.84) return;
+    if (G.menuOpen || !seated() || panel || !looking() || e.clientY < innerHeight * 0.16 || e.clientY > innerHeight * 0.84) return;
     drag = { x: e.clientX, y: e.clientY };
   }, true);
   addEventListener('pointermove', e => {
-    if (!drag || !seated() || panel || !looking()) return;
+    if (G.menuOpen || !drag || !seated() || panel || !looking()) return;
     returnTo = undefined;
     turnView(e.clientX - drag.x, e.clientY - drag.y);
     drag = { x: e.clientX, y: e.clientY };
   }, true);
   for (const event of ['pointerup', 'pointercancel', 'blur']) addEventListener(event, () => { drag = undefined; }, true);
   addEventListener('wheel', e => {
-    if (!seated() || panel || !looking()) return;
+    if (G.menuOpen || !seated() || panel || !looking()) return;
     e.preventDefault();
     e.stopPropagation();
     returnTo = undefined;
@@ -198,12 +202,41 @@ function updateReactions(): void {
   if (returnTo && !emotePlaying()) chooseView(returnTo.view, returnTo.orbit);
 }
 
+function showResult(v: View): void {
+  const race = rivals(v), suns = score(v, 'sun'), moons = score(v, 'moon');
+  const last = v.cards[v.last], crow = last?.seal === 'crow';
+  const winner = winningSide(v);
+  const box = el('finale');
+  box.classList.toggle('sun', winner === 'sun');
+  box.classList.toggle('moon', winner === 'moon');
+  el('medal').dataset.mark = winner ?? (crow ? 'crow' : 'fog');
+  label('outcome', winner ? SEALS[winner] + ' wins' : 'Watch lost');
+  const champions = v.seats.filter((_, i) => !race || (roleAt(v.seats, i) < 2) === (winner === 'sun'));
+  toggle('winners', !!winner);
+  label('winners', v.seats.length === 1 ? 'You & the Wisp' :
+    champions.map(s => s.id === myPlace()?.id ? 'You' : short(s.name)).join('  ·  '));
+  label('final-score', 'Sun  ' + suns + ' / ' + GOAL + '     ·     ' +
+    (race ? 'Moon  ' + moons + ' / ' + GOAL : 'Clues used  ' + v.calls + ' / ' + DAWN));
+  const reader = v.seats[actor(v)];
+  const who = reader.id === myPlace()?.id ? 'You' : short(reader.name);
+  label('reason', crow ? who + ' revealed the Crow on ' + last.word.toUpperCase() + '.'
+    : winner ? who + ' uncovered the final ' + SEALS[winner] + ' seal on ' + last.word.toUpperCase() + '.'
+    : 'Dawn broke before all eight Suns were found.');
+  toggle('rematch', host());
+  label('rematch', v.seats.length === 1 ? 'Play again' : 'Choose roles');
+}
+
 function details(name: string): void {
+  if (name === 'Drinks' && watchRoom() === 'home') return;
   if (name && panel !== name) watchSounds.turn();
   panel = name;
+  el('info').removeAttribute('aria-label');
   el('react').setAttribute('aria-expanded', String(name === 'Emotes'));
   toggle('cover', !!panel);
   if (!panel) return;
+  toggle('sheet', name !== 'Result');
+  toggle('finale', name === 'Result');
+  if (name === 'Result' && shown.game) return showResult(shown.game);
   label('panel-title', name === 'Drinks' ? 'Ember & Oak' : name);
   toggle('end', name === 'End this deal?');
   toggle('orders', name === 'Drinks' && !order);
@@ -222,24 +255,62 @@ function details(name: string): void {
   }
   if (name === 'Drinks') drinks();
   const v = shown.game;
-  const names = shown.seats.map(s => (shown.seats.length === 1 ? 'Reader' : jobs(shown.seats.length)[s.role] ?? 'Choosing')
-    + '    ·    ' + s.name + (s.id === myPlace()?.id ? ' (you)' : ''));
+  const players = shown.seats.length === 1 && v ? [{ role: 'Keeper', name: 'Wisp' }, { role: 'Reader', name: 'You' }]
+    : shown.seats.map(s => ({ role: jobs(shown.seats.length)[s.role] ?? 'Choosing', name: s.id === myPlace()?.id ? 'You' : short(s.name) }));
+  const names = players.map(p => p.role + ' · ' + p.name);
   const lines = name === 'End this deal?' ? ['Leaving ends this round for everyone. You can stay and finish the watch.']
     : name === 'Drinks' ? [order ? BREWS[order].def.name + ' · ' + el('drinks').textContent + ' · Watch in Room view.'
       : 'On the house  ·  Bertram serves you at your seat. Choose one bonus for your next run. A new drink replaces the last.']
     : ['At the table', ...names, 'Recent plays', ...(v?.history.length ? v.history : ['No cards played yet.'])];
+  if (name === 'Log') {
+    el('info').setAttribute('aria-label', lines.join('. '));
+    return playLog(players, v?.history ?? []);
+  }
   el('info').replaceChildren(...lines.map(line => {
     const row = document.createElement('div');
-    row.className = line === 'Recent plays' || line === 'At the table' ? 'ww-ink' : 'ww-copy';
+    row.className = 'ww-copy';
     row.textContent = line;
     return row;
   }));
   scrollToTop(el('paper'));
 }
 
+let flashUntil = 0, resultPending = false;
+function dismissNotice(): void {
+  flashUntil = 0;
+  toggle('flash', false);
+}
+function announceTurn(game: View | undefined, before: View | undefined): void {
+  if (!game || game.result) return dismissNotice();
+  const same = game.round === before?.round && game.calls === before.calls && game.clue === before.clue;
+  const last = game.cards[game.last];
+  const close = same && last?.seal === game.turn && score(game, game.turn) === GOAL - 1;
+  if (same && !close) return;
+  const mine = myTurn(game);
+  if (mine && !same) watchSounds.yourTurn();
+  const flash = el('flash');
+  flash.classList.toggle('sun', game.turn === 'sun');
+  flash.classList.toggle('moon', game.turn === 'moon');
+  el('symbol').dataset.mark = game.turn;
+  const side = SEALS[game.turn];
+  const cause = last?.seal === 'fog' ? 'Fog' : last?.seal === game.turn && !same ? side + ' point' : '';
+  const action = game.clue ? 'Pick a card' : 'Give a clue';
+  const status = mine ? 'Your turn · ' + (game.clue ? action : side + ' Keeper')
+    : game.clue ? side + ' clue' : short(game.seats[actor(game)].name) + ' gives the clue';
+  label('giver', close ? side + ' · ' + (GOAL - 1) + ' / ' + GOAL : (cause ? cause + ' · ' : '') + status);
+  label('clue', close ? 'One seal left' : game.clue.toUpperCase() || (mine ? action : side + ' turn'));
+  toggle('amount', !!game.clue && !close);
+  if (game.clue) label('amount', '× ' + game.count);
+  flashUntil = performance.now() + (game.round !== before?.round ? 4200 : 2300);
+  toggle('flash', true);
+}
+
 function update(t: Table): void {
   const v = t.game, before = shown.game;
   shown = t;
+  if (!v?.result && panel === 'Result') details('');
+  if (!v?.result || !before?.result) resultPending = !!v?.result;
+  announceTurn(v, before);
   fillStools(t.seats);
   showCards(v);
   if (!v || !before) focusTable();
@@ -249,7 +320,7 @@ function update(t: Table): void {
     for (const card of el('grid').querySelectorAll('button')) card.removeAttribute('aria-label');
     seatChoices(t);
   }
-  const clue = !!v && myTurn(v) && !v.left;
+  const clue = !!v && myTurn(v) && !v.clue;
   document.getElementById('wordwatch')!.classList.remove('typing');
   toggle('word', clue);
   toggle('number', clue);
@@ -257,42 +328,42 @@ function update(t: Table): void {
   word().value = '';
   count = 1;
   label('number', '× 1');
-  const deal = host() && (!isHost() || ready(t.seats)) && !locked();
-  toggle('go', !v || v.result ? deal : clue || myTurn(v) && v.left < v.count);
-  label('go-label', !v ? 'Deal' : v.result ? isHost() ? 'Roles' : 'Again' : clue ? 'Give clue' : 'Stop');
-  const prompt = el('console');
+  const deal = host() && (!(isHost() || isGuest()) || ready(t.seats)) && !locked();
+  toggle('go', !v || v.result ? deal : myTurn(v));
+  label('go-label', !v ? 'Deal' : v.result ? isHost() || isGuest() ? 'Roles' : 'Again' : clue ? 'Give clue' : 'End turn');
+  const prompt = el('console'), side = v?.result ? winningSide(v) : v?.turn;
   prompt.classList.toggle('giving', clue);
-  prompt.classList.toggle('sun', v?.turn === 'sun');
-  prompt.classList.toggle('moon', v?.turn === 'moon');
-  el('seal').dataset.mark = v?.turn ?? 'star';
+  prompt.classList.toggle('sun', side === 'sun');
+  prompt.classList.toggle('moon', side === 'moon');
+  el('seal').dataset.mark = side ?? (v?.result ? score(v, 'crow') ? 'crow' : 'fog' : 'star');
   syncView();
   if (!v) {
     label('tally', '');
     label('danger', '');
     el('turn').classList.remove('sun', 'moon');
-    label('place', t.seats.length + ' / ' + capacity() + ' seated');
+    label('place', !t.seats.length && G.player.sitting.sat ? 'Seated · Waiting for host' : t.seats.length + ' / ' + capacity() + ' seated');
     label('turn', !t.seats.length ? 'Waiting for the host at this table' :
       locked() ? 'Shuffling the deck…' : t.seats.length >= 4 ? 'Sun vs Moon' : 'Co-operative watch');
-    label('hint', deal ? 'Ready to deal' : isGuest() ? 'Waiting for the host' : 'Waiting for players');
+    label('hint', deal ? 'Ready to deal' : !host() ? 'Waiting for the host' : 'Waiting for players');
   } else {
-    el('turn').classList.toggle('moon', v.turn === 'moon');
-    el('turn').classList.toggle('sun', v.turn === 'sun');
+    el('turn').classList.toggle('moon', side === 'moon');
+    el('turn').classList.toggle('sun', side === 'sun');
     const who = myTurn(v) ? 'You' : short(v.seats[actor(v)].name);
     const sun = 'Sun ' + score(v, 'sun') + '/' + GOAL;
     const other = rivals(v) ? 'Moon ' + score(v, 'moon') + '/' + GOAL : 'Clue ' + v.calls + '/' + DAWN;
     const role = t.seats.length > 1 ? jobs(t.seats.length)[roleAt(v.seats, mySeat())] : 'Reader';
     label('place', role);
     label('tally', sun + '   ·   ' + other);
-    label('danger', 'Crows ' + score(v, 'crow') + '/2');
+    label('danger', score(v, 'crow') ? 'Crow revealed' : '1 Crow');
     el('danger').classList.toggle('warning', score(v, 'crow') > 0);
-    label('turn', v.result || (v.left ? SEALS[v.turn] + '    ·    ' + v.clue.toUpperCase() + '  ×  ' + v.count :
+    label('turn', v.result || (v.clue ? SEALS[v.turn] + '    ·    ' + v.clue.toUpperCase() + '  ×  ' + v.count :
       SEALS[v.turn] + '    ·    ' + (clue ? 'Give a clue' : who + ' is thinking')));
-    label('hint', v.result ? 'Watch ended' : v.left ? (myTurn(v) ? 'Pick a word' : who + ' to read') + '  ·  ' + v.left + ' left' :
+    label('hint', v.result ? 'Watch ended' : v.clue ? (myTurn(v) ? 'Your turn · Pick a card' : who + ' is guessing') :
       keeper(v, mySeat()) ? 'Keep your key secret' : 'Wait for the clue');
     document.querySelectorAll<HTMLButtonElement>('#wordwatch .ww-card').forEach((button, i) => {
       const c = v.cards[i];
       button.setAttribute('aria-label', c.word + (c.seal ? ', ' + SEALS[c.seal] : '') + (c.shown ? ', revealed' : ''));
-      button.disabled = !myTurn(v) || !v.left || c.shown;
+      button.disabled = !myTurn(v) || !v.clue || c.shown;
     });
   }
   if (panel === 'Log') details(panel);
@@ -302,7 +373,7 @@ function submit(): void {
   const v = shown.game;
   if (!v || v.result) return start();
   if (!myTurn(v)) return;
-  if (v.left) return move({ kind: 'pass' });
+  if (v.clue) return move({ kind: 'pass' });
   const value = word().value.trim();
   if (!legalClue(v, value)) {
     label('turn', 'Use one new word · A–Z only');
@@ -312,10 +383,18 @@ function submit(): void {
   move({ kind: 'clue', word: value, count });
 }
 
+const atHome = () => !!G.arena.room && inOwnHouseRoom(G.arena.room);
 function open(): void {
-  if (seated()) return;
+  if (seated() || !selectWatch(atHome())) return;
+  toggle('drinks', watchRoom() === 'tavern');
   document.getElementById('wordwatch')!.classList.remove('hidden');
-  sit(update);
+  const p = G.player;
+  const chair = p.sitting.seat?.wordwatch ?? [0, 1, 2, 3].find(i => {
+    const seat = tableSeat(i);
+    const spot = seat && seatSpot(seat, p.pos.x, p.pos.z, p.radius);
+    return spot && !seatTaken(spot, p);
+  });
+  sit(update, chair);
 }
 
 function close(): void {
@@ -331,6 +410,8 @@ function close(): void {
   details('');
   showCards();
   shown = { seats: [] };
+  resultPending = false;
+  dismissNotice();
   word().blur();
   document.getElementById('wordwatch')!.classList.add('hidden');
   for (const card of el('grid').querySelectorAll('button')) card.removeAttribute('aria-label');
@@ -351,10 +432,17 @@ function init(): void {
           label('hint', 'Finish your drink, then pick');
           return;
         }
-        if (!panel && !dealing() && !looking()) move({ kind: 'pick', index });
+        if (!b.disabled && !panel && !dealing() && !looking()) {
+          watchSounds.pick();
+          move({ kind: 'pick', index });
+        }
       });
-      b.addEventListener('mouseenter', () => { if (!b.disabled) hoverCard(index); });
-      b.addEventListener('mouseleave', () => hoverCard(-1));
+      b.addEventListener('pointerenter', e => {
+        if (!b.disabled && !panel && e.pointerType !== 'touch') hoverCard(index);
+      });
+      b.addEventListener('pointerleave', () => hoverCard(-1));
+      b.addEventListener('focus', () => { if (b.matches(':focus-visible')) hoverCard(index); });
+      b.addEventListener('blur', () => hoverCard(-1));
       line.append(b);
     }
     el('grid').append(line);
@@ -362,9 +450,12 @@ function init(): void {
   el('react').onclick = toggleReactions;
   el('rules').onclick = () => details('Rules');
   el('book').onclick = () => details('Log');
+  el('review').onclick = () => details('');
+  el('rematch').onclick = () => { details(''); start(); };
+  el('flash').onclick = dismissNotice;
   el('back').onclick = () => details('');
   el('go').onclick = submit;
-  el('number').onclick = () => { count = count % 4 + 1; label('number', '× ' + count); };
+  el('number').onclick = () => { count = count % MAX_CLUE + 1; label('number', '× ' + count); };
   word().onkeydown = e => {
     if (e.key === 'Enter') { e.preventDefault(); submit(); }
     if (e.key !== 'Escape') e.stopPropagation();
@@ -379,15 +470,30 @@ function init(): void {
 }
 
 villageUse('wordwatch', { use: open, shows: seated, leave: close });
-dialog({ open: seated, close: () => panel ? details('') : exitSeat() });
+dialog({ open: seated, pauseOnEscape: () => !panel && !!shown.game && !shown.game.result,
+  close: () => panel ? details('') : exitSeat() });
 screen({ init, frame() {
-  if (!seated()) return;
-  if (G.mode !== 'menu' || G.arena.room !== 'tavern' || !connected()) close();
+  if (!seated()) {
+    const sitting = G.player?.sitting;
+    if (G.mode === 'menu' && !G.menuOpen && sitting?.sat && sitting.seat?.wordwatch !== undefined
+      && !dialogOpen() && (atHome() || G.arena.room === 'tavern')) {
+      const table = villageObject(atHome() ? 'homeWordwatch' : 'wordwatch');
+      if (table && !table.away?.()) goUse(table);
+    }
+    return;
+  }
+  const here = watchRoom() === 'home' ? atHome() : G.arena.room === 'tavern';
+  if (G.mode !== 'menu' || !here || !connected()) close();
   else {
     sitOnStool();
-    service();
+    if (watchRoom() === 'tavern') service();
     updateReactions();
+    if (flashUntil && performance.now() >= flashUntil) dismissNotice();
     clearTable(true);
     animateCards();
+    if (resultPending && !dealing() && !G.menuOpen && !panel) {
+      resultPending = false;
+      details('Result');
+    }
   }
 } });

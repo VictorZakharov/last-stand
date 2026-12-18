@@ -22,6 +22,7 @@ import { shadowOnlyMaterial } from './bodyAsOne';
 import { FAR, farDetailOn, ribbonIndex, wholeGeometryOf } from './farDetail';
 import { coarseIndex, detailSettled, farIndex, shadowDetailVersion, shadowsWhole, tickDetail } from './shadowDetail';
 import { isViewModelActive } from '../viewModel';
+import { speakingHeroes } from '../heroEmote';
 
 /** Whether animated heroes merge rigid+skinned parts under Bulwark (`--tune heroAsOne.on=0` draws piece by piece;
  *  `colorMerge=0` merges only identical material instances without vertex-color/UV-repeat collapsing; `keep=0` merges
@@ -616,6 +617,12 @@ export class HeroAsOne {
 
   /** Syncs the hero's merged meshes, LOD index swap, and shadow caster detail; called once per hero per frame. */
   sync(distance: number): void {
+    // Draw the actual moving face, never its rigid copy in the merged skin.
+    // Keep the slots to reuse unchanged when the voice ends.
+    if (speakingHeroes.has(this.model)) {
+      this.setAside();
+      return;
+    }
     if (!HERO_AS_ONE.on || this.paused || isViewModelActive(this.model)) {
       if (this.built) this.clear();
       return;

@@ -4,14 +4,14 @@ import { box, plane } from '../../../engine/api/shapes/index.ts';
 import { canvasOf, ctx2d, textureFromCanvas } from '../../../core/textures';
 import { lettered } from '../../../core/lettered';
 import { holdAdaptation, stageCamera } from '../../../core/renderer';
-import { watchSounds } from '../../../core/sounds/wordwatch';
+import { loadCardSounds, watchSounds } from '../../../core/sounds/wordwatch';
 import { tap, TAP_MS } from './tap';
 import { cardBack, frame } from './frame';
 import { on } from '../../../events';
 import { mergeChildren } from '../../../world/stillMerge';
-import { tableSeat } from '../../../world/wordwatchSeats';
-import { myPlace } from './table';
 import { TABLES } from '../../../data/tavern';
+import { showHomeBacks, tableSeat, watchRoom, watchTable } from '../../../world/wordwatchSeats';
+import { myPlace } from './table';
 import { SEALS, SIDE } from '../../../data/wordwatch';
 import { G } from '../../../state';
 import { actor, type Card, type View } from './rules';
@@ -30,6 +30,7 @@ const tones = { sun: '#a53c13', moon: '#0c527e', fog: '#484039', crow: '#50205e'
 // without touching Bertram's shared ledger or hiding the mug while held.
 const stowed = new Set<Node>();
 export function clearTable(active: boolean): void {
+  if (watchRoom() === 'home') return showHomeBacks(!active);
   if (!active) {
     for (const mesh of stowed) mesh.visible = true;
     stowed.clear();
@@ -37,7 +38,7 @@ export function clearTable(active: boolean): void {
   }
   const keep = G.arena.rooms.tavern?.tavern?.();
   if (!keep) return;
-  const t = TABLES.partyTable;
+  const t = watchTable();
   for (const m of keep.mugs.mugs) {
     const mesh = keep.mugMesh(m.id), p = m.place;
     if (p.at === 'table' && Math.hypot(p.x - t.x, p.z - t.z) < 0.8) {
@@ -178,6 +179,9 @@ function makeCard(i: number) {
   };
   return {
     paper: body,
+    light(level: number) {
+      if (face.color.r !== level) face.color.setRGB(level, level, level);
+    },
     fit(scale: number) {
       const aspect = width / (height * scale);
       if (aspect === ratio) return;
@@ -209,18 +213,25 @@ function faceDown() {
 }
 
 function makeBoard() {
-  const group = frame(W, H), backs = faceDown(), deal = new Node();
+  const group = new Node(), backs = faceDown(), deal = new Node();
   const cards: ReturnType<typeof makeCard>[] = [];
   group.add(backs);
+  const rails = new Map<string, Node>();
+  function setFrame(venue: 'home' | 'tavern') {
+    if (!rails.has(venue)) {
+      const rail = frame(W, H, venue === 'home');
+      rails.set(venue, rail);
+      group.add(rail);
+    }
+    for (const [key, rail] of rails) rail.visible = key === venue;
+  }
   group.scale.setScalar(printScale);
-  const t = TABLES.partyTable;
-  group.position.set(t.x, t.top + 0.019, t.z);
   const fit = (scale: number) => {
     group.scale.z = printScale * scale;
     for (const card of cards) card.fit(scale);
   };
   return {
-    group, cards, fit,
+    group, cards, fit, setFrame,
     rest() {
       deal.removeFromParent();
       group.scale.z = printScale;
@@ -248,9 +259,14 @@ on('roomShown', room => {
     return;
   }
   board ??= makeBoard();
+  const t = TABLES.partyTable;
+  board.setFrame('tavern');
+  board.group.position.set(t.x, t.top + .019, t.z);
   G.arena.roomOf('tavern').group.add(board.group);
 });
-let landed = 0, struck = false;
+let landed = 0;
+// A miss can switch the turn in the incoming view. Remember who picked until contact.
+let pickingSide: View['turn'] | undefined;
 let dealtAt = -Infinity, orbit = false, yaw = 0, tilt = 0.78, distance = 2.7;
 export const looking = () => orbit;
 export const dealing = () => !still() && (performance.now() - dealtAt < 2360 ||
@@ -283,36 +299,48 @@ export function turnView(dx: number, dy: number, wheel = 0): void {
 }
 let current: View | undefined, began = 0, tapping = -1, over = -1;
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-export function hoverCard(i: number): void { over = i; }
+export function hoverCard(i: number): void {
+  if (i >= 0 && (dealing() || orbit || !current || current.cards[i].shown)) return;
+  if (i >= 0 && i !== over) watchSounds.hover();
+  over = i;
+}
 export function showCards(v?: View): void {
+  if (v && v.round === current?.round && v.revision === current.revision) return;
   reach?.release();
   reach = undefined;
+  over = -1;
+  pickingSide = undefined;
   if (!v) {
     holdAdaptation(false);
     current = undefined;
     dealtAt = -Infinity;
     tapping = over = -1;
     board?.rest();
+    // The home table has its own idle cards. Only the tavern keeps this board out.
+    if (watchRoom() === 'home') board?.group.removeFromParent();
     return;
   }
   board ??= makeBoard();
+  if (!current) board.setFrame(watchRoom());
   board.play();
+  const room = G.arena.roomOf(watchRoom()).group, t = watchTable();
+  board.group.position.set(t.x, t.top + .019, t.z);
+  if (!board.group.parent) room.add(board.group);
   const fresh = v.round !== current?.round;
   began = performance.now();
-  tapping = still() || fresh || !v.cards[v.last]?.shown ? -1 : v.last;
+  if (!fresh && current && v.cards[v.last]?.shown && !current.cards[v.last].shown) pickingSide = current.turn;
+  tapping = !still() && pickingSide ? v.last : -1;
   if (tapping >= 0 && current) {
     // The accepted pick can switch turns. The previous actor is still the one doing the tapping.
     reach = tap(current.seats[actor(current)].id, board.group, new Vec3(x(tapping), .004, z(tapping)), began);
   }
   if (fresh) {
+    void loadCardSounds();
     dealtAt = still() ? -Infinity : began;
     landed = still() ? SIDE ** 2 : 0;
     watchSounds.shuffle();
   }
-  else if (v.last >= 0) {
-    watchSounds.turn();
-    struck = false;
-  } else if (v.clue && v.calls !== current?.calls) watchSounds.clue();
+  else if (v.last < 0 && v.clue && v.calls !== current?.calls) watchSounds.clue();
   board.cards.forEach((c, i) => c.write(i === tapping ? current!.cards[i] : v.cards[i]));
   current = v;
   animateCards();
@@ -322,7 +350,7 @@ export function focusTable(cut = false): void {
   // A full screen of pale paper trips the tavern's local exposure control.
   // Keep ink equally dark in every row, and release it on orbit or exit.
   holdAdaptation(!!current && !orbit);
-  const room = G.arena.roomOf('tavern').group, table = TABLES.partyTable;
+  const room = G.arena.roomOf(watchRoom()).group, table = watchTable();
   const layout = grid();
   const center = table.z + (current && !orbit ? layout.offset * printScale : 0);
   const look = room.localToWorld(new Vec3(table.x, table.top + 0.019, center));
@@ -355,20 +383,26 @@ export function animateCards(): void {
     landed = count;
     watchSounds.deal();
   }
-  if (!struck && current.last >= 0 && (still() || t >= 0.5)) {
+  if (pickingSide && (tapping < 0 || t >= .5)) {
     const card = current.cards[current.last];
-    if (card.shown && card.seal) watchSounds[card.seal]();
-    if (current.result) watchSounds.finish();
-    struck = true;
+    if (card.shown && card.seal) {
+      board.cards[current.last].write(card);
+      watchSounds.reveal(card.seal === pickingSide, card.seal === 'crow');
+      if (current.result) watchSounds.finish();
+    }
+    pickingSide = undefined;
   }
   for (const [i, c] of board.cards.entries()) {
     const hit = i === tapping;
-    if (hit && t >= 0.5) c.write(current.cards[i]);
+    const hover = i === over && !hit && !current.cards[i].shown;
+    // A neutral press before the seal is public, then a brief glint as it lands.
+    const pulse = hit && t >= .5 ? Math.sin((t - .5) * 2 * Math.PI) : 0;
+    c.light(hover ? .97 : hit && t < .5 ? .73 : .8 + .19 * pulse);
     const bend = hit && t > .57 ? Math.sin((t - .57) / .43 * Math.PI) : 0;
     // Deal from one visible stack. Lift the top card, arc across the felt and ease onto the pile.
     const u = Math.min(1, Math.max(0, (elapsed - 230 - i * 70) / 450));
     const k = u * u * (3 - 2 * u), lift = Math.sin(Math.PI * u);
-    const raised = i === over && !hit && !current.cards[i].shown ? 0.012 : 0;
+    const raised = hover && !still() ? .012 : 0;
     c.paper.position.set(0.31 * (1 - k) + x(i) * k, 0.004 + (24 - i) * 0.0033 * (1 - k)
       + lift * 0.105 + bend * 0.012 + raised, 0.169 * (1 - k) + z(i) * k);
     // A tap stays in its deal slot. Keep the lift small enough that perspective

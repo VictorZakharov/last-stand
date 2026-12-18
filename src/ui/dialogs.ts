@@ -7,6 +7,8 @@
 export interface Dialog {
   /** whether it's up */
   open(): boolean;
+  /** Escape over a game in progress opens the menu without leaving the table. */
+  pauseOnEscape?(): boolean;
   /** put away on Escape with the others (none: it takes its own Escape first, as a trade does) */
   close?(): void;
   /** its own keys while it's up (a talk's replies by number) */
@@ -20,6 +22,7 @@ export function dialog(d: Dialog): void { DIALOGS.push(d); }
 
 /** Whether any dialog is up. */
 export const dialogOpen = (): boolean => DIALOGS.some((d) => d.open());
+export const tablePlaying = (): boolean => DIALOGS.some(d => d.pauseOnEscape && d.open() && d.pauseOnEscape());
 
 /** Every dialog's keys, each while it's up. */
 export function dialogKeys(): void {

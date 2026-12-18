@@ -1355,9 +1355,10 @@ onChessMatch(() => {
   render();
 });
 
-// (Esc puts it away, 1 to 5 pick the view)
+// During play Escape opens the pause menu. The panel's close button still handles resignation.
 dialog({
   open: chessOpen,
+  pauseOnEscape: () => chessMatch()?.phase === 'playing',
   close: () => {
     if (fourMatch() && !$('#chess .ch-won').classList.contains('hidden')) hidePrize();
     else leave();
@@ -1407,7 +1408,7 @@ screen({
     }
     $('#chess .ch-won-ok').onclick = () => { sfx.click(); hidePrize(); };
     listenFour();
-    stepPress = pickSquares(() => chessOpen() && !fourMatch(), pick, (sq) => standing(shownBoard())(sq), () => chosen, sq => {
+    stepPress = pickSquares(() => chessOpen() && !G.menuOpen && !fourMatch(), pick, (sq) => standing(shownBoard())(sq), () => chosen, sq => {
       const m = chessMatch();
       return !promoting && ours(m) && !!m.game.legal(sq).length;
     }, hold, drop);
