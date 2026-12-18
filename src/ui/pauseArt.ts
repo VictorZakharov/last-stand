@@ -538,20 +538,31 @@ export function cabochon(): Painted {
 }
 
 const emblems: Record<string, string> = {
+  furniture: 'M-11 -4V-12Q0 -19 11 -12V-4L8 1H-8ZM0 -12L-3 -8 0 -4 3 -8ZM-15 -3H-11L-9 4H9L11 -3H15V2H13V11H11V15H8L7 11H-7L-8 15H-11V11H-13V2H-15ZM-9 7V8H9V7Z',
+  curios: 'M-8 -15H8V-12H5V-7C6 -4 13 -3 12 5Q11 10 6 12L8 15H-8L-6 12Q-11 10 -12 5C-13 -3 -6 -4 -5 -7V-12H-8ZM-4 -8V-6H4V-8ZM0 -4L-5 3 0 10 5 3ZM-9 2V4H-6V2ZM9 2V4H6V2Z',
+  finishes: 'M-14 -15H-7L-6 -9L-4 -15H4V-11L6 -15H14V-5H-14ZM-14 -3H14V2Q14 5 11 5H4L3 14Q0 18 -3 14L-4 5H-11Q-14 5 -14 2ZM-10 0V2H10V0ZM-1 11V13H1V11Z',
+  plans: 'M-15 -13H15V13H-15ZM-12 -10V-1H-4V2H-12V10H3V6H6V10H12V-2H5V-5H12V-10H-3V-5H-6V-10Z',
   foes: 'M-17 -16L-8 -11Q0 -15 8 -11L17 -16L14 -5L11 6L6 9L4 15H-4L-6 9L-11 6L-14 -5ZM-11 -5L-4 -3L-3 1L-9 0ZM11 -5L4 -3L3 1L9 0ZM0 2L-3 6H3Z',
   bosses: 'M-16 -11L-8 -4L0 -15L8 -4L16 -11L12 7H-12ZM-11 10H11V13H-11ZM0 -6L-3 0L0 4L3 0Z',
   heroes: 'M0 -16L14 -11V-2Q13 9 0 16Q-13 9 -14 -2V-11ZM0 -13L-11 -9V-2Q-10 6 0 12ZM3 -6L8 -4L3 4Z',
   tips: 'M-14 -12Q-5 -13 0 -9Q5 -13 14 -12V10Q6 9 0 13Q-6 9 -14 10ZM-11 -9V7L-2 9V-7ZM11 -9V7L2 9V-7Z',
 };
 
-const guideLight: Record<string, string> = { foes: '#e36e28', bosses: '#ee3944', tips: '#8abc54', heroes: '#42adf4' };
+const guideLight: Record<string, string> = {
+  furniture: '#d08439', curios: '#4bbcb1', finishes: '#cb5854', plans: '#669beb',
+  foes: '#e36e28', bosses: '#ee3944', tips: '#8abc54', heroes: '#42adf4',
+};
+
+function doorName(element: Element): string {
+  return element.getAttribute('data-guide-open') ?? element.getAttribute('data-page')!;
+}
 
 function litDoor(element: Element): boolean {
   return pointerOn(element) || element.matches(':focus-visible');
 }
 
 export function guideDoor(element: Element, w: number, h: number, large: boolean): Painted {
-  const name = element.getAttribute('data-guide-open')!;
+  const name = doorName(element);
   const hot = litDoor(element);
   return { key: 'guide-door-' + name + large + hot, shared: true, paint(c) {
     c.save();
@@ -604,7 +615,7 @@ export function guideSeal(element: Element, large: boolean): Mark[] {
   const h = box.h / uiScales.ui;
   const side = large ? 106 : Math.min(58, h - 2);
   const x = large ? 58 : 34;
-  const name = element.getAttribute('data-guide-open')!;
+  const name = doorName(element);
   const amount = lift(element);
   const size = Math.round(side * (.89 + .11 * amount));
   const top = (h - size) / 2 - 1 - amount * (large ? 4 : 1);

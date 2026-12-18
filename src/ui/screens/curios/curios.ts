@@ -36,6 +36,7 @@ import { showHomeDecor } from '../../../world/homeDecor';
 import { spotAvailable } from '../../../furniture/world/furniture';
 import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
+import { steelTitle } from '../../coopArt';
 import { dialog } from '../../dialogs';
 import { openPanels } from '../../menus';
 import { showVillageCard } from '../../villageCard';
@@ -621,6 +622,7 @@ function followScrolls(): void {
 screen({
   frame: followScrolls,
   init() {
+    $('#hb-title').innerHTML = steelTitle('Arrange Homestead');
     drawCurios();
     $('#homeBook .hb-close').onclick = () => { sfx.click(); book(false); closedFrom(villageObject('homeCurios')); };
     for (const page of ['furniture', 'curios', 'finishes', 'plans'] as const) {

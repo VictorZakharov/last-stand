@@ -7,6 +7,7 @@
 // `curios.ts` in window px. The page's `#curios` is its markup, written and listened to there as before. Sizes are px of
 // the lobby's scale. Not drawn: the picked card's and marker's glow, Auto-place's shadow.
 import { homeArt } from '../../homeArt';
+import { guideDoor, guideSeal, ruleLine } from '../../pauseArt';
 import { SHORT, TOUCH, mediaQuery } from '../../controlsSheet';
 import { welcomeArt } from './curiosWelcome';
 import { HELP_TEXT } from '../../helpTextSheet';
@@ -408,38 +409,26 @@ const FLOATING: Sheet = [
 ];
 
 /** The curios' placement menu drawn by the engine from now on, the page's out of sight. */
-const symbols: Record<string, string> = {
-  furniture: 'M6 11V5Q12 1 18 5V11M4 12H20V16H4ZM6 16L5 22M18 16L19 22M10 6V9M14 6V9',
-  curios: 'M8 3H16L14 7C14 11 21 10 19 16Q18 20 14 21H10Q6 20 5 16C3 10 10 11 10 7ZM10 7H14M5 14H19M8 18H16',
-  finishes: 'M3 3H21V10H15V14H9V10H3ZM4 10H20M10 14V20A2 2 0 0 0 14 20V14M7 3V7M11 3V6',
-  plans: 'M3 3H21V21H3ZM3 12H10M9 3V8M15 10H21M14 21V15H10',
-};
-
 export function drawCurios(): void {
   drawModal('homeBook', [
-    { at: '.hb-box', box: () => ({ width: 476, gap: SHORT() ? 4 : 12, padding: SHORT() ? 10 : 20 }),
-      look: { fill: ['#271b12', '#110c09'], border: '#93683d', radius: 7 } },
-    { at: '.sm-title', box: { margin: 0 }, text: () => ({ size: SHORT() ? 21 : 26, align: 'center' }) },
+    ...homeArt,
+    { at: '.hb-box', box: () => ({ width: 490, gap: SHORT() ? 4 : 10, padding: SHORT() ? [9, 16] : [18, 22] }) },
+    { at: '#hb-title', flex: true, box: { direction: 'row', justify: 'center' } },
+    { at: '#hb-title svg', picture: () => SHORT() ? [258, 38] : [360, 53] },
+    { at: '.hb-rule', paint: ruleLine, box: () => ({ height: 7, width: '86%', alignSelf: 'center',
+      margin: [-5, 0, 0, 0] }) },
     { at: '.hb-pages', flex: true, box: () => ({ width: '100%', gap: SHORT() ? 4 : 8 }) },
     { at: '[data-page]', flex: true, hits: true,
-      box: () => ({ direction: 'row', alignItems: 'center', padding: [5, 14], border: 1,
-        minHeight: SHORT() ? 46 : 72, gap: 14, width: '100%' }),
-      look: { fill: ['#36281a', '#211912'], border: '#765837', radius: 3 }, hover: { lit: 1.3 } },
-    { at: '[data-page] i', box: { width: 30, height: 30 }, paint: el => {
-      const name = el.parentElement!.dataset.page!;
-      return { key: 'home book ' + name, size: [48, 48], paint: c => {
-        c.scale(2, 2);
-        c.strokeStyle = GOLD;
-        c.lineWidth = 1.4;
-        c.lineJoin = c.lineCap = 'round';
-        c.stroke(new Path2D(symbols[name]));
-      } };
-    } },
-    { at: '[data-page] span', flex: true, box: { grow: 1, basis: 0, gap: 2 }, text: { align: 'start' } },
+      box: () => ({ direction: 'column', justify: 'center', alignItems: 'start', padding: [4, 28, 4, 70],
+        minHeight: SHORT() ? 46 : 76, width: '100%' }),
+      paint: (el, w, h) => guideDoor(el, w, h, false), marks: el => guideSeal(el, false),
+      look: { fill: ['#241911', '#120e0a'], border: 'transparent', radius: 8 },
+      hover: { look: { fill: ['#442a11', '#21160b'], shadow: { color: '#ea900036', blur: 10 } } } },
+    { at: '[data-page] span', flex: true, box: { width: '100%', gap: 2 }, text: { align: 'start' } },
     { at: '[data-page] b', text: { face: 'display', weight: 700, size: 18, color: PALE } },
-    { at: '[data-page] small', box: () => ({ display: SHORT() ? 'none' : 'flex' }), text: { size: 15, color: INK } },
-    { at: '[data-page] em', text: { size: 24, color: GOLD } },
-    { at: '.hb-close', box: { minHeight: 33 } },
+    { at: '[data-page] small', box: () => ({ display: SHORT() ? 'none' : 'flex' }),
+      text: { size: 15, color: '#d6c5ac' } },
+    { at: '.hb-close', box: () => ({ minHeight: SHORT() ? 32 : 41, minWidth: 140, alignSelf: 'center' }) },
   ]);
   drawModal('curios', [...FRAMEWORK, ...CARDS, ...ROOM, ...FOOT, ...FLOATING, ...homeArt]);
 }
