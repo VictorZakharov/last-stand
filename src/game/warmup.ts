@@ -157,8 +157,8 @@ let sceneAheadOn = true;
 /** the meshes `sceneAhead` has handed over: the boot calls it as the scene grows, and each call walks it all */
 const handedAhead = new WeakSet<Node>();
 
-/** how long `sceneAhead` hands the scene over before it lets the page go (ms) */
-const AHEAD_SLICE_MS = 12;
+/** how long `sceneAhead` hands the scene over before it yields for a painted loading frame (ms) */
+const AHEAD_SLICE_MS = 20;
 
 /**
  * All the scene shows handed to the engine now, with the pipelines it will draw with, and none of them waited
@@ -192,7 +192,7 @@ async function handSceneOver(boot: typeof AHEAD.boot = null): Promise<void> {
       await handOverPaced();
     }
     if (performance.now() - from < AHEAD_SLICE_MS) continue;
-    await nextTask();
+    await painted();
     from = performance.now();
   }
 }
@@ -324,14 +324,14 @@ export async function warmLobby(hall = false, step: WarmStep = async () => undef
   // (a first visit opens on the hall of heroes: its room warmed with the lobby, its other heroes after the reveal, a
   // hero at a time, each shown as he's warm: warmed with the lobby, the two held a low-end laptop's loading screen)
   if (hall) {
-    await step('Raising the hall of heroes', 0.64);
+    await step('Raising the hall of heroes', 0.66);
     await warmBuilt([hallPart().build()]);
     hallWarm = true;
   }
   // (the outline a held skill draws round a foe: the dummies' meshes drawn into its mask)
   warmOutline(outlined());
   clearEffects(); clearLights(); particles.clear();
-  await step('Mustering the foes', 0.67);
+  await step('Mustering the foes', 0.72);
   await ahead;
 }
 
@@ -491,11 +491,11 @@ const theFight = (): Part[] => (fight ??= fightParts());
  */
 async function buildAhead(parts: Part[], handOver = false): Promise<void> {
   for (const part of parts) {
-    await nextTask();
+    await painted();
     const built = part.built ??= part.build();
     if (!handOver) continue;
     // (handed to the engine in a task of its own, as its warm-up would hand it: `warmUp` in core/shaders.ts)
-    await nextTask();
+    await painted();
     await (AHEAD.boot ?? AHEAD.handOver)?.([...built.drawn, ...built.objects, ...(built.swap ? [built.swap.show] : [])]);
   }
 }
@@ -514,8 +514,10 @@ const heroesAhead = new Map<string, Model>();
  */
 async function buildHeroesAhead(): Promise<void> {
   for (const model of otherHeroModels()) {
-    await nextTask();
-    if (!heroesAhead.has(model)) heroesAhead.set(model, heroAllWorn(model, AWAY));
+    await painted();
+    if (!heroesAhead.has(model)) {
+      heroesAhead.set(model, await builtInSlices(heroAllWornSteps(model, AWAY), painted));
+    }
   }
 }
 

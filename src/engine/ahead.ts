@@ -139,21 +139,17 @@ export class Ahead {
       const live = !Number.isFinite(PIPELINES.waitLeft) && !(AHEAD.readying?.() ?? false);
       const took = perfClock.now() - lastYield;
       if (took >= (live ? 1 : 25)) {
-        // (under the boot loading screen or a biome/room readying bar, yield a macrotask every 25 ms on both WebGPU
-        // and WebGL2 so hundreds of mesh/material handovers never hold a single 500-800 ms frame; once the lobby is
-        // live, pace both backends to 1 ms per rAF so background warm-ups never push 144 Hz frames past 6.9 ms)
-        if (live) {
-          const frames = took > 2 ? 2 : 1;
-          for (let f = 0; f < frames; f++) {
-            await new Promise<void>((resolve) => {
-              let gone = false;
-              const go = (): void => { if (!gone) { gone = true; resolve(); } };
-              requestAnimationFrame(() => setTimeout(go, 0));
-              setTimeout(go, 100);
-            });
-          }
-        } else {
-          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        // (under the boot loading screen or a biome/room readying bar, yield to the next painted frame every 25 ms so
+        // Chrome paints the loading animation instead of coalescing back-to-back setTimeout(0) slices into one 350 ms
+        // LOAF; once the lobby is live, pace both backends to 1 ms per rAF so background warm-ups never miss 144 Hz)
+        const frames = live && took > 2 ? 2 : 1;
+        for (let f = 0; f < frames; f++) {
+          await new Promise<void>((resolve) => {
+            let gone = false;
+            const go = (): void => { if (!gone) { gone = true; resolve(); } };
+            requestAnimationFrame(() => setTimeout(go, 0));
+            setTimeout(go, 100);
+          });
         }
         lastYield = perfClock.now();
       }

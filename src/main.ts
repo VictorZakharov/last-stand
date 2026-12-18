@@ -277,7 +277,8 @@ async function boot() {
   initLights(scene);
   initEffects();
   initAudio();   // resumed by the first user gesture
-  await loadingStep('Raising the walls', 0.14);
+  await painted();
+  await loadingStep('Raising the walls', 0.12);
   // (built on the maps' canvases as the workers paint them: nothing is drawn till all have come)
   // The selected faces and boot detail are known before the village is built. Give
   // their workers that time, before WebGPU starts compiling the village's pipelines.
@@ -305,7 +306,7 @@ async function boot() {
   initVillageMap({ go: goUse, walk: goTo });
   layOutMapAhead('folding');
 
-  await loadingStep('Summoning the hero', 0.35);
+  await loadingStep('Summoning the hero', 0.3);
   await hands;
   // (the heroes' engraving is painted over the steel's map as they're built)
   await textures.ready('steel');
@@ -454,7 +455,7 @@ async function boot() {
   const devLoaded = developer ? loadDevMode() : undefined;
   const introBiome = developer && !invitedRoom() ? previewIntro() : null;
 
-  await loadingStep('Conjuring spells', 0.55);
+  await loadingStep('Conjuring spells', 0.42);
   enterMenu();
   await painted();
   // a first visit opens on the hero selection screen, no hero chosen yet: the logo's exit gathers into its logo
@@ -463,7 +464,7 @@ async function boot() {
   initTraining(firstVisit);
   if (!firstVisit) lobbyLaidOut();
   // The first hall can show its plinths while the models are still being built.
-  await loadingStep(firstVisit ? 'Readying the hall' : 'Warming the hearth', 0.6);
+  await loadingStep(firstVisit ? 'Readying the hall' : 'Warming the hearth', 0.46);
   // WebGL2 can suspend while linking shaders with the Rust engine still mutably borrowed.
   // Finish creating the developer panels before that exclusive part of warmLobby starts.
   if (AHEAD.boot && devLoaded) await devLoaded;
@@ -475,15 +476,12 @@ async function boot() {
       if (!anySheetDeferred()) break;
     }
   };
-  const warmView = RUST.backend === 'webgpu' && !firstVisit;
-  if (warmView) {
-    // The first draw asks for the screen passes. Run it right after `warmLobby`'s paced sceneAhead
-    // finishes so it compiles screen passes alongside material pipelines without a 550-800 ms sync upload stall.
-    updateCamera(0, G.player.pos, G.player.model.height, floorUnder(G.player));
-  }
-  await warmLobby(firstVisit, loadingStep, warmView ? async () => {
-    // Split initial panel layout, hero-as-one merge, stage entry, and first WebGPU draw across separate
-    // painted frames so they never stack into a single 600–800 ms loading stall.
+  let scenePrepared = false;
+  const prepareFirstScene = async (): Promise<void> => {
+    if (scenePrepared) return;
+    scenePrepared = true;
+    // Split initial panel layout, hero-as-one merge, lamp-caster uploads, stage entry, and doorway culling
+    // across separate painted frames so they never stack into a single 500–800 ms stall on frame 1 of sceneReady.
     await warmPanelsBoot();
     syncHeroesAsOne(G.camera.position);
     await painted();
@@ -496,13 +494,22 @@ async function boot() {
       cullForEngine(G.camera)?.();
       await painted();
     }
+  };
+  const warmView = RUST.backend === 'webgpu' && !firstVisit;
+  if (warmView) {
+    // The first draw asks for the screen passes. Run it right after `warmLobby`'s paced sceneAhead
+    // finishes so it compiles screen passes alongside material pipelines without a 550-800 ms sync upload stall.
+    updateCamera(0, G.player.pos, G.player.model.height, floorUnder(G.player));
+  }
+  await warmLobby(firstVisit, loadingStep, warmView ? async () => {
+    await prepareFirstScene();
     await sceneReady(render, undefined, false);
   } : undefined);
   const { built: fightWarmed } = warmTheRest(loadingLeft);
   if (!firstVisit) void loadingLeft.then(landscapeOnly);   // (a phone held upright is asked to turn as the village shows)
   // (on WebGPU the lobby held 66 to 108 frames a second for the 8 s the fight warmed behind it, where under the loading
   // screen, in long slices, it takes a moment on a return; what a first visit hasn't done by then goes on behind)
-  await loadingStep('Readying the fight', 0.7);
+  await loadingStep('Readying the fight', 0.74);
   await otherHeroesSkillsAhead();
   await Promise.race([fightWarmed, new Promise((done) => setTimeout(done, FIGHT_UNDER_LOADING))]);
   // (the other heroes begun here too, on a return: nothing of three's is compiled for them
@@ -515,7 +522,7 @@ async function boot() {
   // (leave the other heroes to village.ts's approach to the hall, `buildBehind`, or askForHeroes rather than warming
   // them eagerly right on top of the first seconds of the live lobby: on return visits eager `want('heroes')` held
   // even a 4070 Ti on WebGPU at 58–96 FPS for 8 s after load, trace Q2T9-Z5QP)
-  await loadingStep('Setting the square', 0.78);
+  await loadingStep('Setting the square', 0.86);
   // (the chest's opening is no longer rehearsed here: its panels are the engine's now, and its first opening on a
   // first visit is as smooth without it, its worst frame 14 ms against 21 (`npm run stalls -- --scenario walks
   // --stops stash`), where the rehearsal held the loading screen still 250 ms with its animations paused)
@@ -524,7 +531,7 @@ async function boot() {
   layOutHelpAhead(false);
   layOutCoopAhead(null);
   seeThroughLoading(false);
-  await loadingStep('Lighting the lobby', 0.85);
+  await loadingStep('Lighting the lobby', 0.88);
   // the lobby renders behind the loading screen (to settle) but only starts moving at the
   // reveal, so its opening camera zoom is seen. (Placed before the last wait, which draws what it shows: placed
   // after it, a phone's lobby opened on a view the wait never drew, beige where its ground's pipelines were still
@@ -534,8 +541,11 @@ async function boot() {
   updateCamera(0, G.player.pos, G.player.model.height, floorUnder(G.player));
   // (one full frame compiles the post-processing passes (bloom, grade...); drawn again until none of the pipelines
   // it draws with is still compiling, so the lobby is never shown with its ground left out: `sceneReady`)
-  if (firstVisit) await hallOverTheVillage();
-  if (!warmView) await warmPanelsBoot();
+  await prepareFirstScene();
+  if (firstVisit) {
+    await hallOverTheVillage();
+    await painted();
+  }
   await sceneReady(render);
   // Drain any sheets deferred while `PIPELINES.booting` was active before the loading screen reveals the lobby.
   if (anySheetDeferred()) await warmPanelsBoot();
