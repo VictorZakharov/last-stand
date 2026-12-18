@@ -11,7 +11,7 @@ import { keepBootPaceHidden } from './core/hiddenBoot';
 import { AHEAD, engineDevice, revealDrawn, sceneReady } from './engine/pipelinesAside';
 import { frameSent } from './perf/gpuAhead';
 import { RUST, rustSwitching } from './engine';
-import { initRenderer, updateCamera, render, zoomBy, orbitBy, lookBy, setZoom, setViewShift, setView, faceCamera, viewMode, viewSettled, VIEWS, type ViewMode, eyesInGlide } from './core/renderer';
+import { initRenderer, overFrame, updateCamera, render, zoomBy, orbitBy, lookBy, setZoom, setViewShift, setView, faceCamera, viewMode, viewSettled, VIEWS, type ViewMode, eyesInGlide } from './core/renderer';
 import { CAMERA, COOP } from './data/balance';
 import { chooseParty } from './ui/screens/expedition/expedition';
 import { extendedParty, onExpedition, returnToVillage, takePortal, session } from './net/session';
@@ -31,6 +31,7 @@ import { particles } from './fx/particles';
 import { initLights, updateLights, clearLights } from './fx/lights';
 import { initEffects, updateEffects, clearEffects } from './fx/effects';
 import { buildArena, painted } from './world/arena';
+import { cullForEngine } from './world/doorways';
 import { stepGlides } from './world/chessTable';
 import { separateEnemies } from './world/collision';
 import { prepareWalks } from './world/walkPath';
@@ -140,8 +141,11 @@ import { initNetHud } from './ui/netHud';
 import { drawBattleLog, initBattleLog } from './ui/battleLog';
 import { initAltCursor, updateAltCursor } from './ui/altCursor';
 import {
-  compileTheBiome, compileTheLobby, otherHeroesSkillsAhead, queueHeroesBehind, warmLobby, warmTheRest,
+  compileTheBiome, compileTheLobby, otherHeroesSkillsAhead, queueHeroesBehind, sceneAhead, warmLobby, warmTheRest,
 } from './game/warmup';
+import { syncHeroesAsOne } from './entities/models/heroAsOne';
+import { anySheetDeferred } from './ui/kit/kitCounts';
+import { sendPainted } from './ui/overlay/atlas';
 import { hurry, isAllWarm, isReadying, isWarming, warmingNote, whenWarm } from './game/warm';
 import { warmWaiting } from './game/warmWaiting';
 import { initReadying, isJoining, joiningShare, layOutReadyingAhead, READYING, settleReadying, showDuelWait, showJoining } from './ui/readying';
@@ -366,6 +370,7 @@ async function boot() {
   // into panels stowed (unseen, drawn by nothing), his items were rastered at the chest's first opening, 0.4 to 1.9 s
   // of a first visit's GPU process)
   renderMenu();
+  await painted();
   initVillage({ use: useObject, leave: leaveObject, active: villageActive, shows: objectShows });
   // (in or out of a house: what was open put away, the partners told and shown only where they stand)
   // (a talk with the village's folk: he looks up from his book while it's open, and the village forgets it as it ends)
@@ -413,6 +418,7 @@ async function boot() {
   initCoop();
   // (the screens of their own, src/ui/screens/: the trade, Odo's counter, a talk)
   initScreens();
+  await painted();
   // (a partner's Trade button in Play together's list follows the trade: off while one is under way)
   onTradeChange(() => { if (coopOpen()) renderCoop(); });
   initBugReport(reportClosed);
@@ -461,14 +467,37 @@ async function boot() {
   // WebGL2 can suspend while linking shaders with the Rust engine still mutably borrowed.
   // Finish creating the developer panels before that exclusive part of warmLobby starts.
   if (AHEAD.boot && devLoaded) await devLoaded;
-  const warmingLobby = warmLobby(firstVisit, loadingStep);
+  const warmPanelsBoot = async (): Promise<void> => {
+    for (let i = 0; i < 20; i++) {
+      overFrame.panels(true);
+      sendPainted();
+      await painted();
+      if (!anySheetDeferred()) break;
+    }
+  };
   const warmView = RUST.backend === 'webgpu' && !firstVisit;
   if (warmView) {
-    // The first draw asks for the screen passes. Compile them alongside the material
-    // pipelines under the loading screen. The final view still goes through sceneReady.
+    // The first draw asks for the screen passes. Run it right after `warmLobby`'s paced sceneAhead
+    // finishes so it compiles screen passes alongside material pipelines without a 550-800 ms sync upload stall.
     updateCamera(0, G.player.pos, G.player.model.height, floorUnder(G.player));
   }
-  await Promise.all([warmingLobby, warmView ? sceneReady(render, undefined, false) : undefined]);
+  await warmLobby(firstVisit, loadingStep, warmView ? async () => {
+    // Split initial panel layout, hero-as-one merge, stage entry, and first WebGPU draw across separate
+    // painted frames so they never stack into a single 600–800 ms loading stall.
+    await warmPanelsBoot();
+    syncHeroesAsOne(G.camera.position);
+    await painted();
+    await sceneAhead();
+    if (RUST.bridge) {
+      await RUST.bridge.warmLampCasters();
+      RUST.bridge.stage.show(G.scene);
+      RUST.bridge.stage.place();
+      await painted();
+      cullForEngine(G.camera)?.();
+      await painted();
+    }
+    await sceneReady(render, undefined, false);
+  } : undefined);
   const { built: fightWarmed } = warmTheRest(loadingLeft);
   if (!firstVisit) void loadingLeft.then(landscapeOnly);   // (a phone held upright is asked to turn as the village shows)
   // (on WebGPU the lobby held 66 to 108 frames a second for the 8 s the fight warmed behind it, where under the loading
@@ -506,7 +535,10 @@ async function boot() {
   // (one full frame compiles the post-processing passes (bloom, grade...); drawn again until none of the pipelines
   // it draws with is still compiling, so the lobby is never shown with its ground left out: `sceneReady`)
   if (firstVisit) await hallOverTheVillage();
+  if (!warmView) await warmPanelsBoot();
   await sceneReady(render);
+  // Drain any sheets deferred while `PIPELINES.booting` was active before the loading screen reveals the lobby.
+  if (anySheetDeferred()) await warmPanelsBoot();
   // (and the bottom bar's sculpted pieces, made in a worker since the boot began: shown as they came, the bar
   // stood in pieces for the lobby's first second)
   await barPiecesReady();

@@ -314,7 +314,8 @@ export function lantern(parent: Node, stone: StairStone, x: number, y: number, z
 }
 
 /** The sunken stair, built in its own frame. */
-export function buildStair(stone: StairStone): Stair {
+/** The sunken stair, built in slices so the loading screen stays responsive. */
+export function* buildStairSteps(stone: StairStone): Generator<void, Stair, undefined> {
   const rng = mulberry(1407);
   const node = new Node();
   node.name = 'sunken stair';
@@ -331,6 +332,7 @@ export function buildStair(stone: StairStone): Stair {
     }
   }
   // (the landing, flagged)
+  yield;
   for (let x = -half; x < half - 0.05; x += 0.9) {
     for (let z = -STAIR_RUN; z > STAIR_BACK + 0.05; z -= 0.65) {
       const w = Math.min(0.9, half - x), d = Math.min(0.65, z - STAIR_BACK);
@@ -339,7 +341,11 @@ export function buildStair(stone: StairStone): Stair {
     }
   }
   // --- its walls, down from the ground to under the landing, the back one with the door into the hill ---
-  for (const side of [-1, 1]) coursed(node, stone.ashlar, rng, STAIR_BACK, 0, side * (half + wall / 2), DEEP, 0, wall, true);
+  for (const side of [-1, 1]) {
+    yield;
+    coursed(node, stone.ashlar, rng, STAIR_BACK, 0, side * (half + wall / 2), DEEP, 0, wall, true);
+  }
+  yield;
   const arch = (u: number, y: number): boolean => {
     const over = y - (STAIR_FOOT + DOOR.jamb);
     if (Math.abs(u) < DOOR.half + 0.05 && y < STAIR_FOOT + DOOR.jamb) return true;
@@ -351,7 +357,9 @@ export function buildStair(stone: StairStone): Stair {
   const laidAsDoor = (_u: number, y: number): boolean => y > STAIR_FOOT;
   coursed(node, stone.ashlar, rng, -half - wall, half + wall, STAIR_BACK - wall / 2, DEEP, 0, wall, false, arch,
     laidAsDoor);
+  yield;
   node.add(buildDoorWall(stone.ashlar, { face: STAIR_BACK, foot: STAIR_FOOT, ends: half + wall }));
+  yield;
   // (the door's arch: its stones round it, a keystone at its head, a rune on the keystone and on each jamb stone)
   const runes: Geometry[] = [], order: number[] = [], runeRng = mulberry(2311);
   const voussoirs = 9, r = DOOR.half + DOOR.ring / 2, springing = STAIR_FOOT + DOOR.jamb, archZ = STAIR_BACK - wall / 2;
@@ -377,6 +385,7 @@ export function buildStair(stone: StairStone): Stair {
       .rotation.z = a - Math.PI / 2;
   }
   // (the jambs, coping stones laid up either side of it, each with its rune, and mortar behind their joints)
+  yield;
   for (const side of [-1, 1]) {
     for (let k = 0; k < 4; k++) {
       const stoneMesh = block(node, stone.coping, JAMB_WIDE, DOOR.jamb / 4 - 0.02, wall + 0.04,
@@ -449,8 +458,11 @@ export function buildStair(stone: StairStone): Stair {
       }
     }
   };
+  yield;
   for (const side of [-1, 1]) parapet(STAIR_BACK - wall, -0.1, side * (half + wall / 2), true, side < 0 ? 2.2 : 1.6);
+  yield;
   parapet(-half - wall, half + wall, STAIR_BACK - wall / 2, false, 2.6);
+  yield;
   // (the threshold at its head, one long worn stone across it)
   block(node, stone.coping, half * 2 + wall * 2, 0.08, 0.32, 0, 0.0, 0.15);
   // --- the gate pillars at its head: the west whole, carrying a fallen arch's springing; the east broken off ---
@@ -546,6 +558,7 @@ export function buildStair(stone: StairStone): Stair {
   sill.castShadow = sill.receiveShadow = true;
   node.add(sill);
   // --- fallen stone choking the stair's foot and the door, until the way is open ---
+  yield;
   const rubble = new Node();
   rubble.name = 'stair rubble';
   for (let k = 0; k < 14; k++) {
@@ -567,6 +580,7 @@ export function buildStair(stone: StairStone): Stair {
     slab.userData.noBake = slab.userData.noMerge = true;
   }
   node.add(rubble);
+  yield;
   const wake = buildWake(node, {
     coping: stone.coping, ashlar: stone.ashlar,
     block: (parent, m, w, h, d, x, y, z) => block(parent, m, w, h, d, x, y, z),
@@ -576,6 +590,14 @@ export function buildStair(stone: StairStone): Stair {
     node, rubble, glyphs: glyphsMaterial(), breath, mist, pillars, glass, runes: { mesh: glyphs, per, count: ranked.length },
     wake, rubbleAside: layAside(rubble, STAIR_BACK),
   };
+}
+
+export function buildStair(stone: StairStone): Stair {
+  const gen = buildStairSteps(stone);
+  for (;;) {
+    const step = gen.next();
+    if (step.done) return step.value;
+  }
 }
 
 /** The glyphs' one glow (cold, as the chamber's stone), made once. */

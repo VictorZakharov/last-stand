@@ -204,6 +204,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   await painted();
   // (its casters aren't trimmed to a shadow camera: the sun goes round it with the hour)
   bakeStaticShadows(villageGroup);
+  await painted();
   mergeStill(villageGroup);
   sortColumnsAsOne(villageGroup);
   depthOfWhatStaysWhole(villageGroup);
@@ -214,6 +215,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   addDoorway(hallDoorway(village.hallCutaway));
   cullByDoorways(scene, villageGroup);
   places.village = { group: villageGroup, b: village };
+  await painted();
   // (the hall of heroes' room, shown in the village's place while the hero selection screen is up: `showHall`)
   const hallGroup = new Node();
   hallGroup.name = 'hall';

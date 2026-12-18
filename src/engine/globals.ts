@@ -239,7 +239,7 @@ export const TUNE = tunable('rust', {
   openingSky: 12,
   /** ms a frame spent handing over what isn't shown yet (`prepareAhead`), under the loading screen and after it
    *  (0: nothing ahead, each place handed over as it's first shown) */
-  aheadLoading: 30,
+  aheadLoading: 12,
   ahead: 2,
   /** only what moved has its matrices made again, only a material that changed is described again (0: every
    *  object's and every material's each frame, to compare) */

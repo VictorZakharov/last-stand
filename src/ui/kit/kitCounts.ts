@@ -50,9 +50,27 @@ export function onFrame(tick: () => void): () => void {
  *  --cost`). */
 export const frameTicks = (): ReadonlySet<() => void> => everyFrame;
 
+let frameBegan = 0;
+let sheetTicksRan = 0;
+let sheetsDeferred = false;
+
+/** Milliseconds spent in the current `beginFrame()` pass (0 under a frozen lab clock). */
+export const frameElapsedMs = (): number => perfClock.now() - frameBegan;
+/** Count a `SheetTree.tick()` that ran its follow pass in this frame. */
+export const markSheetTickRan = (): void => { sheetTicksRan++; };
+/** How many `SheetTree.tick()` passes have run so far in this `beginFrame()`. */
+export const sheetTicksRanNow = (): number => sheetTicksRan;
+/** Note that a sheet deferred its follow pass to the next frame for time budget. */
+export const markSheetDeferred = (): void => { sheetsDeferred = true; };
+/** Whether any sheet deferred its follow pass in the most recent `beginFrame()`. */
+export const anySheetDeferred = (): boolean => sheetsDeferred;
+
 /** A new frame begun: its ticks run. */
 export function beginFrame(): void {
   frames++;
+  frameBegan = perfClock.now();
+  sheetTicksRan = 0;
+  sheetsDeferred = false;
   for (const tick of everyFrame) tick();
 }
 

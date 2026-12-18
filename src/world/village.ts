@@ -75,7 +75,7 @@ import {
 } from './villagePlan';
 import { buildCryptWay, buildForestWay, groveTrees } from './villageWays';
 import { FENCE, STANDS_FREE, Wall } from './wall';
-import { buildPlaces } from './places';
+import { buildPlacesSteps } from './places';
 import { buildVillageParchments } from './parchments';
 import { PARCHMENTS } from '../data/quests/hollis';
 import { alongPath, BACK_PATHS, CRACK, RUINS_BARE, STAIR, stairHole } from '../data/sunkenTrials';
@@ -86,7 +86,7 @@ import { glowingDoor } from './doorGlow';
 import { buildSignposts, type BuiltArm } from './signposts';
 import { SIGNPOSTS } from '../data/signposts';
 import { HOUSES, ROOM_IDS, type RoomId } from '../data/houses';
-import { solidsOver } from './meadowSolids';
+import { solidsOverSteps } from './meadowSolids';
 import { fireRing } from './fireRing';
 import { torchFire } from './torchFire';
 import { seeVillageTrees } from './villageTreesSeen';
@@ -279,14 +279,19 @@ export interface Village extends Biome {
 
 /** What `build` adds to `scene`, built to stand still, frozen as it stands (`standStill`), but for a part holding a
  *  light (a brazier's sways with its fire, and three places a light by its matrix); returns what it returns. */
-function stillBuilt<T>(scene: Node, build: () => T): T {
-  const from = scene.children.length;
-  const built = build();
-  for (const part of scene.children.slice(from)) {
+function markStill(scene: Node, from: number): void {
+  for (let i = from; i < scene.children.length; i++) {
+    const part = scene.children[i];
     let lit = false;
     part.traverse((object) => { if ((object as Light).isLight) lit = true; });
     if (!lit) standStill(part);
   }
+}
+
+function stillBuilt<T>(scene: Node, build: () => T): T {
+  const from = scene.children.length;
+  const built = build();
+  markStill(scene, from);
   return built;
 }
 
@@ -794,6 +799,7 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
     -STAIR.rise * Math.min(STAIR.steps, Math.max(0, (CRACK.z - z) / STAIR.tread + 0.5)), true);
   const pools = new LanternPools();
   const M = makeMats(pools);
+  yield;
   const lights: PointLight[] = [];
 
   const sky = buildDaySky();
@@ -804,6 +810,7 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   const mask = meadowMask(trees);
   const maskTexture = mask.texture();
   const maskUniforms: MaskUniforms = { uMeadow: { value: maskTexture }, uMeadowHalf: { value: mask.half } };
+  yield;
   // (what never moves frozen as it's built, `stillBuilt`: nothing of it is used, struck or animated)
   const before = scene.children.length;
   stillBuilt(scene, () => buildGround(scene, M, maskUniforms, pools));
@@ -886,8 +893,9 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   yield;
   stillBuilt(scene, () => buildNoticeBoard(scene, wall, M));
   // (the places of their own, world/places/: the weapons rack; before the lamps, which keep off what stands)
-  stillBuilt(scene, () => buildPlaces({ scene, wall, M, obstacles, updaters }));
-  yield;
+  const placesFrom = scene.children.length;
+  for (const _ of buildPlacesSteps({ scene, wall, M, obstacles, updaters })) yield;
+  markStill(scene, placesFrom);
   const stair = [-1, 1].map((s) => buildLamp(scene, TERRACE.x + s * LAMPS.x, LAMPS.z, M, obstacles));
   for (const { light } of stair) lights.push(light);
   // (the stair's lamps lit as the street lamps are, and casting as they do: lit by a point light of their own, dim
@@ -902,11 +910,13 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   const signArms = stillBuilt(scene, () => buildSignposts(scene,
     { post: M.freeTimber, board: M.freePlanks, foot: M.freeAshlar, face: M.propFace }, obstacles));
   scene.add(verge(curbLines()));
+  yield;
   // (the grass made once all that stands in it is: each blade kept under the lowest solid over where it is, read from
   // everything built but the ground, whatever it is; from play, blades grew up through the campfire's logs and the
   // lamps' plinths, and clearing the grass round each prop by hand kept it off where it grows in life, "let grass be
   // closer to props, like real life. Just not going through them")
-  const solids = solidsOver(scene, new Set(ground), mask);
+  const solids = yield* solidsOverSteps(scene, new Set(ground), mask);
+  yield;
   const meadow = buildMeadow(mask, maskTexture, updaters, solids);
   scene.add(meadow);
   updaters.push(contactShadows(scene, obstacles));
@@ -919,6 +929,7 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   let candleLit = 0, candleNear = false;
   const homeRig = chestRig(lid);
   stashChest = { node: lid.parent!, update: homeRig.update };
+  yield;
   // (the second chest, on the hall's porch where the first stood before it moved into the house: the same stash, its lid
   // and hoard its own, run with the village's updaters; kept out of the still merge, as its lid swings)
   const hallLid = buildChest(M);

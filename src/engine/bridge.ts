@@ -186,6 +186,10 @@ export class Bridge {
     this.lampShadows.ask(casters, lamps);
     this.lightCache.ask(casters, place);
   }
+  /** Upload light-cache shadow-caster geometries in paced slices before the first live draw. */
+  warmLampCasters(): Promise<void> {
+    return this.ahead.handOver(this.lightCache.castersList());
+  }
   /** A harness's: the meshes drawn by batches whose pipeline a frame's draw met first (`askedInDraw.ts`). */
   askedInDraw(scene: Node): AskedInDraw[] {
     return meshesAskedInDraw(this.core, this.materials, this.geometries, scene);
