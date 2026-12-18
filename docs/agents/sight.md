@@ -47,21 +47,29 @@ kept the same shape through a turn. Only the light wisps should trail far behind
 The engine darkens the mist itself beyond sight. Two layers reaching full brightness at the sight
 boundary drew a luminous ring even when the texture was drifting correctly. Let the light build
 outside that boundary, with gaps in each bank. The rows further out on the upper layer give its
-rolling folds room to bend. Check the idle frames too, when the hero stops and the fog keeps moving.
+texture room to drift. Check the idle frames too, when the hero stops and the fog keeps moving.
 
 The V key changes `viewMode()` before the camera moves. Swapping the banks for tall cylinders on that
 frame showed their backs from above. Call `placeMist()` after `updateCamera()` and use the lens height.
 The same two banks stay in place as the camera descends. Their sloping sides come into view with the
-same wind and swell, and each flat layer fades as the lens reaches it.
+same wind, and each flat layer fades as the lens reaches it.
+
+At eye level the banks cut across pillars and foes. Let the arena's distance fog do most of the work
+there and leave a trace of moving texture. Ease the sight mask down too, or it marks the six-metre
+contour with a dark stripe. Fade the sky at the horizon too or the distant trees stand out in silhouette.
+Restore the original scene fog for an unobstructed view and on leaving the challenge.
+The sight rays and the rules for revealing foes stay the same in all views.
 
 `npm run lab -- training --mist --film` runs, turns and stops in the Crypt. It reads the half-visible distance
 along 64 directions from the game's sight texture. Even after rotating the initial outline for the best match,
 the shape must change by at least 18 cm on average (the old one changed by 4 cm). `--canary` supplies a rotated
 copy. After settling, the hero stands still for five seconds. The low bank's translucent front should
-advance and recede even relative to the drifting sight boundary. The check measures its radial span
-at the nominal reach, averaged over the directions. The old front slid sideways with zero independent
-travel. The canary holds the first sample. Plain `training` checks hidden foes, a firing witch and all three views.
-The film ends with three V presses at normal speed. The test follows each layer every frame, checks that
+drift a little relative to the sight boundary (1.5 to 35 cm on average). The canary holds the first sample.
+The former 75 cm minimum required a rolling wave. Keep the slopes at a steady height and drift soft
+density across them. Add `--view first` for seven seconds through the hero's eyes, walking, turning and
+standing still. Its canary raises the bank by a metre and cuts the distance fade to ten centimetres.
+Plain `training` checks hidden foes, a firing witch and all three views.
+The overhead film ends with three V presses at normal speed. The test follows each layer every frame, checks that
 both overhead banks still show at shoulder height and flags opacity jumps over 0.3. The canary hides a
 bank for one frame.
 

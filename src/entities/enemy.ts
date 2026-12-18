@@ -1,7 +1,8 @@
 // Enemy entity: movement, status effects, actions, damage, death.
 // Decision-making lives in enemyAI; visuals come from models/.
 import { Frustum, Mat4, Material, Mesh, Node, SkinnedMesh, Sphere, UnlitMaterial, Vec3 } from '../engine/api/index.ts';
-import { challengeRules, customTerms } from '../game/warTable';
+import { challengeRules, customTerms, trialOf } from '../game/warTable';
+import { TRIAL } from '../data/trials';
 import { mistCentre, mistReach } from '../core/mist';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { gaitRate, legLength, type LegIK } from './models/ik';
@@ -529,11 +530,12 @@ export class Enemy {
     // (a custom battle's foes as strong as the war table set them, game/warTable.ts; a training foe's blows its own in
     // a live round alone, Foe damage on: off, or the tutorial's sparring shade, they land nothing)
     const might = training ? customTerms() : null;
+    const damage = training && trialOf() ? TRIAL.wave.damage : might?.damage ?? 1;
     const live = !!G.run?.training && (G.run.topts?.harm ?? true);
     this.maxLife = maxLife ?? def.life * SCALING.life(wave) * (hero ? HERO.lifeMult : 1) * lifeMult * asGuard.life * (might?.life ?? 1) * (rules?.life ?? 1);
     this.life = this.maxLife;
     this.damage = training && !live ? 0
-      : def.damage * SCALING.damage(wave) * (hero ? HERO.damageMult : 1) * asGuard.damage * (might?.damage ?? 1);
+      : def.damage * SCALING.damage(wave) * (hero ? HERO.damageMult : 1) * asGuard.damage * damage;
     this.speed = def.speed * SCALING.speed(wave) * rand(0.92, 1.08) * (rules?.speed ?? 1);
     this.radius = def.radius * size;
     this.mass = this.radius * this.radius * (this.boss ? 10 : 1);

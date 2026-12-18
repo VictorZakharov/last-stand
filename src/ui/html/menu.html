@@ -228,7 +228,10 @@
           </div>
         </div>
         <div class="war-how vc-war war-trial hidden">
-          <div class="war-head" id="war-rules-title">Rules</div>
+          <div class="war-head war-list-title" id="war-rules-title">
+            <button type="button" aria-controls="war-lines" aria-pressed="true">Rules</button>
+            <button type="button" aria-controls="war-lines" aria-pressed="false" id="war-changes">Wave changes</button>
+          </div>
           <div class="war-lines" id="war-lines"></div>
         </div>
         </div>
@@ -272,7 +275,10 @@
         <div class="vc-actions">
           <p class="vc-war hidden" id="war-sum" role="status"></p>
           <div class="vc-war war-challenge hidden" id="wf-rule"></div>
-          <button class="btn primary big" id="btn-start">Enter</button>
+          <div class="vc-start">
+            <button class="btn big hidden" id="war-solo">Start solo</button>
+            <button class="btn primary big" id="btn-start">Enter</button>
+          </div>
         </div>
         <div class="vc-grounds hidden" id="opt-biome" role="group" aria-label="Choose a battleground on the map"></div>
         <button class="vc-war war-challenge hidden" id="war-reward" aria-label="Hollis’s reward" aria-expanded="false">

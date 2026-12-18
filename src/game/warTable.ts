@@ -1,8 +1,8 @@
 // The war table's choice (#995; data/warTable.ts its steps, ui/warTable.ts its card): whether the training grounds'
 // run the lobby holds is the war table's, its mode (a timed one of data/trials.ts, a challenge of data/challenges.ts,
-// or a custom battle), the challenge picked and a custom battle's knobs. The host's (and a player's alone): a
-// co-op guest reads the host's off the room (`TrainingOpts.knobs`, told with the wave). The run reads them off its own
-// options (`customTerms`), so a wave begun again or continued keeps them.
+// or a custom battle), the challenge picked and a custom battle's knobs. Each player plans locally. A party
+// start sends the host's choices. The run reads its own options (`customTerms`), so a wave begun again or continued
+// keeps them.
 import { G } from '../state';
 import { ENEMIES } from '../data/enemies';
 import { usualKnobs, WAR_TABLE, waveTerms, type WaveTerms } from '../data/warTable';
@@ -17,27 +17,27 @@ let knobs: WaveKnobs = usualKnobs();
  *  rule, `warChallenge` which) or a custom battle (its knobs). */
 export type WarMode = TrialId | 'challenge' | 'custom';
 let mode: WarMode = 'survival';
-/** The mode the war table holds (the host's: a guest's card reads the room's). */
+/** The mode the war table holds. */
 export const warMode = (): WarMode => mode;
-/** The war table's mode picked (the host's). */
+/** The war table's mode picked. */
 export function setWarMode(m: WarMode): void { mode = m; }
 
 let challenge: ChallengeId | null = null;
-/** The challenge the war table holds (the host's), played when its mode is `challenge`. */
+/** The challenge the war table holds, played when its mode is `challenge`. */
 export const warChallenge = (): ChallengeId | null => challenge;
-/** The war table's challenge picked (the host's). */
+/** The war table's challenge picked. */
 export function setWarChallenge(c: ChallengeId | null): void { challenge = c; }
 /** An empty challenge selection must never start a plain Gauntlet, even after a late biome load. */
 export const choosingChallenge = (): boolean => chosen && mode === 'challenge' && !challenge;
 
-/** The challenge the run is, if it is one (`TrainingOpts.challenge`, the host's on every game). */
+/** The challenge the run is, if it is one (`TrainingOpts.challenge`, the host's in a shared run). */
 export const challengeOf = (): ChallengeId | null => (G.run?.training && G.run.topts.trial ? G.run.topts.challenge ?? null : null);
 /** The run's challenge's rules, or none: read where each acts (the foes, the hero, the wave's clock, the screen). */
 export const challengeRules = (): ChallengeRules | null => { const c = challengeOf(); return c ? CHALLENGES[c].rules : null; };
 /** The board the run's time goes on: its challenge's, or its timed mode's. */
 export const boardOfRun = (): BoardId | null => challengeOf() ?? trialOf();
 
-/** The timed mode the run is, if it is one (`TrainingOpts.trial`, the host's on every game). */
+/** The timed mode the run is, if it is one (`TrainingOpts.trial`, the host's in a shared run). */
 export const trialOf = (): TrialId | null => (G.run?.training ? G.run.topts.trial ?? null : null);
 
 /** Whether the war table's battle is the one the lobby holds (its card opened most recently). */
@@ -47,10 +47,10 @@ export function chooseWarTable(on: boolean): void { chosen = on; }
 
 /** The knobs the war table holds (kept while the village stands: walked back to, the table is as it was left). */
 export const warKnobs = (): WaveKnobs => ({ ...knobs, kinds: knobs.kinds ? [...knobs.kinds] : null });
-/** The war table's knobs changed (the host's). */
+/** The war table's knobs changed. */
 export function setWarKnobs(k: WaveKnobs): void { knobs = { ...k, kinds: k.kinds ? [...k.kinds] : null }; }
 
-/** The custom battle's terms where the run is one (training with the war table's knobs, the host's on every game), or
+/** The custom battle's terms where the run is one (training with the war table's knobs, the host's in a shared run), or
  *  none: read by the wave's build (game/run.ts) and every foe's life and blows (entities/enemy.ts). */
 export const customTerms = (): WaveTerms | null => {
   const r = G.run;

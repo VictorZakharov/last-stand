@@ -14,6 +14,9 @@ const wisps = { x: 0, z: 0 };
 let lastTime = 0;
 let revision = 0;
 
+/** Share of Limited Vision supplied by distance fog instead of the overhead sight mask. */
+export const mistView = { depth: 0 };
+
 export const mistCentre = (): Readonly<typeof clearing> => clearing;
 export const mistWisps = (): Readonly<typeof wisps> => wisps;
 export const mistRevision = (): number => revision;

@@ -4,9 +4,9 @@ import type { Lab, Report } from '../lab';
 /** Training grounds: saved reached waves, harmless projections, no rewards, repeat and leave. */
 export async function training(lab: Lab, command: {
   canary: boolean; back?: boolean; preview?: boolean; table?: boolean; gift?: number; glass?: boolean;
-  map?: boolean; film?: boolean; mist?: boolean; skip?: boolean;
+  map?: boolean; film?: boolean; mist?: boolean; eyes?: boolean; skip?: boolean;
 }): Promise<Report> {
-  if (command.mist) return (await import('../mistWalk')).mistWalk(lab, command.canary, command.film);
+  if (command.mist) return (await import('../mistWalk')).mistWalk(lab, command.canary, command.film, command.eyes);
   if (command.back) return (await import('../tableReturn')).tableReturn(lab, command.canary, command.film);
   if (command.map) return (await import('../tableFlight')).tableFlight(lab, command.canary, command.film);
   if (command.glass) return (await import('../turnHourglass')).turnHourglass(lab, command.canary, command.film);

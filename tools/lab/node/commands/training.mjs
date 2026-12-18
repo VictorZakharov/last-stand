@@ -24,6 +24,7 @@ export default {
   options: {
     back: { kind: 'switch', help: 'check both War Table fades, the battle countdown and reduced motion' },
     film: { kind: 'switch', help: 'film Invisible Threat or --back, --gift, --glass, --map or --mist at 20 fps' },
+    view: { kind: 'choice', choices: ['top', 'first'], usage: 'top|first', help: 'camera for --mist' },
     mist: { kind: 'switch', help: 'run, turn and stop in Limited Vision and check the changing sight rays' },
     glass: { kind: 'switch', help: 'flip the War Table hourglass in all three views and check the hand and sand' },
     gift: { kind: 'number', usage: 'clears', help: 'take the medallion from Hollis after this many different clears' },
@@ -39,7 +40,9 @@ export default {
   },
   async each(side, options) {
     if (options.coop || options.visits) return runTrainingCoop(side, options);
-    if (options.mist) return side.command('training', { mist: true, film: !!options.film, canary: !!options.canary });
+    if (options.mist) return side.command('training', {
+      mist: true, eyes: options.view === 'first', film: !!options.film, canary: !!options.canary,
+    });
     if (options.back) return side.command('training', { back: true, film: !!options.film, canary: Boolean(options.canary) });
     if (options.map) return side.command('training', { map: true, film: !!options.film, canary: Boolean(options.canary) });
     if (options.glass) return side.command('training', { glass: true, film: !!options.film, canary: Boolean(options.canary) });
