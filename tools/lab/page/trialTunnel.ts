@@ -47,11 +47,13 @@ import { cutAtOnce, holdCutFades } from './trialFades';
 import { fogGlides, playRoomFog } from './trialFogGlide';
 import { fogHides, fogLine, fogRead, fogWrong } from './trialFog';
 import { unseenLine, unseenLit, unseenWrong } from './trialUnseen';
+import { wallsLine, wallsShown, wallsWrong } from './trialWallsShown';
 
 /** A canary `lab trialtunnel` plants: the room shown round the tunnel, the chamber kept hidden where it's seen, the
  *  caps hidden, the chamber's lights left lit, the room's fog taken away, the fog eased with a switch of views,
- *  the fog held over his shoulder, the chamber's lights lit through the fog. */
-export type TunnelCanary = 'room' | 'chamber' | 'caps' | 'lights' | 'fog' | 'glide' | 'third' | 'glow' | 'shroud';
+ *  the fog held over his shoulder, the chamber's lights lit through the fog, the fog's old lines through the walls. */
+export type TunnelCanary =
+  'room' | 'chamber' | 'caps' | 'lights' | 'fog' | 'glide' | 'third' | 'glow' | 'shroud' | 'walls';
 
 
 /** `lab trialtunnel`'s options: the canary planted, if any. */
@@ -529,6 +531,7 @@ async function fogAlong(lab: Lab, room: Room, canary: TunnelCanary | null, lines
   const wrongs: string[] = [];
   const glidesAt: string[] = [];
   const unseenAt: string[] = [];
+  const wallsAt: string[] = [];
   playRoomFog(canary === 'glow' ? 'greys' : null);
   for (const at of stands().filter((stand) => FOG_STANDS.includes(stand.name))) {
     await stand(lab, at.at, at.facing);
@@ -542,6 +545,11 @@ async function fogAlong(lab: Lab, room: Room, canary: TunnelCanary | null, lines
       lines.push(`  turned ${Math.round((turn * 180) / Math.PI)}°, ${unseenLine(unseen)}`);
       const dark = unseenWrong(unseen);
       if (dark) unseenAt.push(`at ${at.name} turned ${Math.round((turn * 180) / Math.PI)}° the fog ${dark}`);
+      // (the rock round him drawn: from play, "not sure why this hides half the wall in front of him")
+      const walls = await wallsShown(lab, room, canary === 'walls');
+      lines.push(`  turned ${Math.round((turn * 180) / Math.PI)}°, ${wallsLine(walls)}`);
+      const black = wallsWrong(walls);
+      if (black) wallsAt.push(`at ${at.name} turned ${Math.round((turn * 180) / Math.PI)}° the fog ${black}`);
     }
     await triedAt(lab, { view: 'top', pitch: 0, name: '' }, at.facing);
     await lab.step(REVEAL_FRAMES);
@@ -567,6 +575,11 @@ async function fogAlong(lab: Lab, room: Room, canary: TunnelCanary | null, lines
   else if (canary === 'glow') {
     if (unseenAt.length) lines.push(`canary glow caught: ${unseenAt[0]}`);
     else problems.push('canary glow: what he can\'t see read dark with the fog greying it, not hiding it');
+  }
+  if (canary === null) problems.push(...wallsAt);
+  else if (canary === 'walls') {
+    if (wallsAt.length) lines.push(`canary walls caught: ${wallsAt[0]}`);
+    else problems.push('canary walls: the walls read drawn with the fog\'s old lines through them');
   }
   if (canary === null) problems.push(...wrongs);
   else if (canary === 'fog') {

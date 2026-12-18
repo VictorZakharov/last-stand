@@ -143,8 +143,12 @@ very tall, its edge guarded but the drop plain).
 - `chamberSight.ts`: the chamber's fog of what he can't see from above, the village's (`core/sight.ts`) with what
   he can't see hidden whole, black (from play: "can we use fog of war from village? except here we cannot show outside
   of it... would ruin the surprise"; from the steps' head he saw the waterfall and most of the cave). Its walls are the
-  tunnel's, as lines on the floor, and a ring 6 m past the cavern's foot (its caves and buttresses stand back from
-  their foot, and inside it they'd go black from the island), left out by the tunnel and joined to the mouth's sides.
+  tunnel's, as lines on the floor 2.4 m either side of its middle (`WALL`: at the arch's half width, 1.6, its rock
+  pushed out up to 0.75 m went black from above, from play: "not sure why this hides half the wall in front of him"),
+  0.9 m wider at the mouth as the arch flares (`FLARE`), the opening still 1.6 (`OPENING`: at 2.4 the steps' head
+  saw the chamber's floor and towers), a line through the bend's inner post to its face (`INNER_FACE`: the wider
+  corner let the west leg see down the north leg and out of the mouth), and a ring 6 m past the cavern's foot (its
+  caves and buttresses stand back from it), left out by the tunnel and joined to the mouth's sides.
   The room hands them over (`Room.sight`, the chamber alone, not the Deep), and `game/village.ts` tells them while
   he's in it, `SIGHT.uSightHides` 1 (Bulwark's `sight[3].w`: the fog mixed to black, whole). From above alone, and while
   the view glides or the cut eases (`RoomSight.cut`: a part fading, never one settled cut): over his shoulder and

@@ -93,6 +93,17 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   the rock, 0.023 of white; a seen-through thing in front hides it too where it stands where he sees: down the
   steps the waterfall's foot fell behind the Waking Stone's shaft of light, 0.022. The switches run only where they're judged: the fog's and the glow's canaries read the
   settled view alone, and ran past 15 minutes with them (2 now).
+- `trialWallsShown.ts`: `lab trialtunnel`'s tunnel walls from above at the steps' head, four ways round: the walls'
+  pixels within 6 m of him lit with the fog told no lines must be lit with its own, 2% black at most. Read against
+  black alone, the stair up's wall in its own shade (the fog had it seen) read 30% black; a read at every 8 px sent
+  through the whole cavern took over a minute (rays end 10 m past him now, every 12 px). A point whose line from him
+  runs through the bend's inner post is round the corner and left out (`roundTheBend`): the fog's line through that
+  post, which keeps the west leg from seeing out of the mouth, darkens the west leg's south wall, 23% of the read.
+  `--canary walls`: the old lines at 1.6 m, 30% black.
+- `placedMeshes.ts`: the rays of `trialUnseen.ts` and `trialWallsShown.ts` are tested against each chunk's sphere
+  placed once a frame (`PlacedMeshes`), and cast only at the chunks they pass: the API places a mesh's sphere again for
+  every ray, 40% of `--fog`'s time, and it ran past the lab's 20 minutes three times on a loaded PC. `--fog --canary
+  walls --profile` went from 275 s to 80, every reading the same.
 - `trialGlow.ts`: `lab trialglow` reads what the chamber's seam and fall add to the frame from the rim (the frame drawn with them shown against hidden, each drawn twice as the engine shows `visible` a frame late, the eye's adaptation held): the pixels they change by 0.01 or more, their mean light added, the share blown and the brightest. Neither is blown even at its loudest (the grade compresses it), so the light added is what tells neon: each feature has a limit of its own (`FEATURES`), as the fall at its old brightness added less than the seam toned down.
 - `trialRocks.ts`: `lab trialrocks` reads every loose piece the islands lay (`ROCKS_LAID`, dev builds) against the floor as drawn, its own lookup of the island's and the flagstones' triangles (not the game's `floorUnder.ts`, which it checks): a piece's foot is its points within 5 cm of its lowest, in the air where over a quarter of them stand 4 cm or more over the floor, over the drop where over a quarter have no floor under them, sunk whole where its top stands under 4 cm over the floor under its middle. 2.8 s for both rooms.
 - `trialShots.ts`: `lab trialshots` reads the way to the Trial and back with motion (the lab's page asks for less),

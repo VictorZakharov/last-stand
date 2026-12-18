@@ -12,21 +12,23 @@ export default {
     + 'steps, the mouth) and from no other, the cut walls capped and the chamber\'s lights out where it\'s unseen; the '
     + 'portal checked by walking to each pillar and up the centre (`--portal` for those walks alone, `--eyes` the eyes alone); the '
     + 'chamber\'s fog from above at the steps (the floor out of the mouth seen, the waterfall and the side walls '
-    + 'unseen and black: "would ruin the surprise"), and whole on every frame of a switch of views up and back with '
+    + 'unseen and black: "would ruin the surprise"; the tunnel\'s walls near him drawn, none black), and whole '
+    + 'on every frame of a switch of views up and back with '
     + 'the room cut, and off settled over his shoulder; the dark never falling over his shoulder or through the '
     + 'eyes as he walks in at the mouth, frame by frame; the views Kenneth pictured pictured; '
-    + '`--canary room|chamber|caps|lights|fog|glide|third|glow|shroud` plants a fault each rule must catch',
+    + '`--canary room|chamber|caps|lights|fog|glide|third|glow|shroud|walls` plants a fault each rule must catch',
   help: 'the dark round the Trials\' tunnel, every view, turn, pitch and zoom',
   options: {
     portal: { kind: 'switch', help: 'only walk to the two rune pillars and through the opening' },
     canary: {
       kind: 'choice',
-      usage: 'room|chamber|caps|lights|fog|glide|third|glow|shroud',
-      choices: ['room', 'chamber', 'caps', 'lights', 'fog', 'glide', 'third', 'glow', 'shroud'],
+      usage: 'room|chamber|caps|lights|fog|glide|third|glow|shroud|walls',
+      choices: ['room', 'chamber', 'caps', 'lights', 'fog', 'glide', 'third', 'glow', 'shroud', 'walls'],
       help: 'plant a fault: the room shown round the tunnel, the chamber hidden where it\'s opened onto, the caps '
         + 'hidden, the chamber\'s lights left lit, the room\'s fog taken away, the fog eased with a switch of '
         + 'views, the fog held over his shoulder, the chamber\'s lights lit through the fog, the dark round the '
-        + 'tunnel let fall over his shoulder (the walks in alone); its rule must catch it',
+        + 'tunnel let fall over his shoulder (the walks in alone), the fog\'s old lines through the tunnel\'s rock; '
+        + 'its rule must catch it',
     },
     eyes: {
       kind: 'switch',

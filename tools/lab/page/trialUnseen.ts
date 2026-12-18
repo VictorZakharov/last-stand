@@ -12,6 +12,7 @@
 import type { Lab } from './lab';
 import { type Hit, type Mesh, Raycaster, Vec2, type Vec3 } from './sceneApi.ts';
 import { drawFrame, topLight, type Canvas } from './light';
+import { PlacedMeshes } from './placedMeshes';
 import { rayChunks } from './rayChunks';
 import { UNSEEN_MOST } from './trialFog';
 import { meshesUnder, seenThrough } from './trialSightline';
@@ -63,7 +64,7 @@ export interface UnseenLit {
 }
 
 /** The world alone drawn, the UI's panels and the world's labels left out. */
-function worldAlone(lab: Lab): Canvas {
+export function worldAlone(lab: Lab): Canvas {
   renderer.showPanels(false);
   renderer.showOverlays(false);
   try {
@@ -116,6 +117,7 @@ function nameOf(mesh: Mesh): string {
 export function unseenLit(lab: Lab, room: Room, every = EVERY): UnseenLit {
   const frame = worldAlone(lab);
   const { meshes, hero } = shownMeshes(room);
+  const placed = new PlacedMeshes(meshes);
   const ray = new Raycaster();
   ray.far = RAY_REACH;
   const read: UnseenLit = { points: 0, lit: 0, floorLit: 0, brightest: 0, most: 0, what: null, shownAt: null };
@@ -125,7 +127,7 @@ export function unseenLit(lab: Lab, room: Room, every = EVERY): UnseenLit {
       // (the canvas reads from its bottom row up)
       through.set((column / frame.width) * 2 - 1, (row / frame.height) * 2 - 1);
       ray.setFromCamera(through, G.camera);
-      const hit = judgedAt(ray.intersectObjects(meshes, false), hero);
+      const hit = judgedAt(placed.hits(ray), hero);
       if (!hit) continue;
       read.points++;
       // (its brightest channel: a crystal's blue glow is a fourteenth of its light in luminance)
