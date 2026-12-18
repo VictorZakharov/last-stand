@@ -120,7 +120,7 @@ function pane(n: number): HTMLElement {
       <div class="sv-name">Slot ${n}<span class="sv-status">${status}</span></div>`
       + `${inCloud ? `<div class="sv-cloud-info"><span class="sv-cloud-mark" title="The cloud save: kept for every device you sign in on">${CLOUD}<span>Cloud</span></span>
         <div class="sv-account">${cloudIdentityHTML()}</div></div>` : ''}</header>
-    ${totals ? `<div class="sv-totals">${totals}</div>` : ''}
+    <div class="sv-totals">${totals || 'No heroes saved'}</div>
     <div class="sv-body"></div>
     <footer class="sv-foot"><button class="btn primary sv-play">${play}</button>`
       + `${heroes.length ? `<button class="btn danger sv-del" aria-label="Delete slot ${n}">${TRASH}<span>Delete</span></button>` : ''}</footer>`;
@@ -201,8 +201,8 @@ const EMBLEM = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5 54 13
 
 function emptyHTML(current: boolean): string {
   return `<div class="sv-empty">${EMBLEM}
-    <p>${current ? 'Nothing saved here yet: your hero is fresh, and your next run saves here.' : 'An empty slot: a fresh start, every hero at wave 1 with starter gear.'}</p>
-    <p class="sv-note">Starting over with a friend? Play an empty slot: your other slots keep their heroes.</p></div>`;
+    <p>${current ? 'Your next run will save here.' : 'Start at wave 1 with starter gear.'}</p>
+    <p class="sv-note">Your other slots keep their heroes.</p></div>`;
 }
 
 // --- slots moved: each pane glides from where its save was to where it is now ----------------------------

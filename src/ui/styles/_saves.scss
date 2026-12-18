@@ -3,6 +3,9 @@
 @use 'theme' as *;
 @use 'mixins' as *;
 
+// The engine takes the chest's fill from its SVG in the page.
+.rec-icon svg { fill: #f0c88a; }
+
 /* ---------- the screen: over the lobby, under the modals (the delete popup) and tooltips ---------- */
 #saves { --z: var(--ui, 1); position: fixed; inset: 0; z-index: 35; display: flex; justify-content: center;
   padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
@@ -81,7 +84,7 @@
 
 /* ---------- an empty slot ---------- */
 .sv-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; }
-.sv-empty svg { width: 92px; height: 92px; color: rgba($frame, .55); }
+.sv-empty svg { width: 92px; height: 92px; color: var(--accent); }
 .sv-empty p { margin: 0; max-width: 320px; font-size: 16px; line-height: 1.4; color: var(--ink-dim); }
 .sv-empty .sv-note { font-size: 14px; color: $ally-text; }
 

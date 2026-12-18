@@ -14,12 +14,16 @@ export const binding: Sheet[number] = {
   look: { fill: ['#211408', '#0a0705'], radial: { y: 0, stop: .59 }, border: '#090604', radius: 16 },
 };
 
-export const PARTY_FRAME: Sheet = [
-  binding,
+export const BRASS_BUTTONS: Sheet = [
   { at: '.btn', paint: bevel, marks: warmEdge, ring: () => '', look: { radius: 6 } },
   { at: '.btn:not(.primary, .danger)', look: { fill: ['#291b0d', '#0c0805'] } },
   { at: '.btn.primary', look: { fill: ['#78450a', '#210f02'] } },
   { at: '.btn.danger', look: { fill: ['#54190c', '#210603'] } },
+];
+
+export const PARTY_FRAME: Sheet = [
+  binding,
+  ...BRASS_BUTTONS,
   { at: '.party-face, .coop-card-face', flex: true, box: () => {
     const side = SHORT() ? 35 : 50;
     return { width: side, height: side, shrink: 0, border: 0, overflow: 'hidden', alignItems: 'center', justify: 'center' };
@@ -30,8 +34,11 @@ export const PARTY_FRAME: Sheet = [
 ];
 
 // These strings are UI titles only. Player names always remain text nodes.
-export function steelTitle(words: 'Arrange Homestead' | 'Play together' | 'Choose a home' | 'Invite guests' | 'Great Ledger'): string {
-  return `<svg aria-hidden="true" viewBox="0 0 600 88"><text x="300" y="66" text-anchor="middle" font-family="Cinzel, Georgia, serif" font-weight="900" font-size="59" letter-spacing="4" textLength="564" lengthAdjust="spacingAndGlyphs" fill="url(#logo-steel)" filter="url(#logo-metal)">${words.toUpperCase()}</text></svg>`;
+export function steelTitle(words: 'Arrange Homestead' | 'Play together' | 'Choose a home' | 'Invite guests' | 'Great Ledger' | 'Chronicle'): string {
+  // Let the shorter Chronicle title use the typeface's natural proportions.
+  const chronicle = words === 'Chronicle';
+  const fit = chronicle ? '' : 'textLength="564" lengthAdjust="spacingAndGlyphs"';
+  return `<svg aria-hidden="true" viewBox="0 0 600 ${chronicle ? 120 : 88}"><text x="300" y="${chronicle ? 90 : 66}" text-anchor="middle" font-family="Cinzel, Georgia, serif" font-weight="900" font-size="${chronicle ? 78 : 59}" letter-spacing="4" ${fit} fill="url(#logo-steel)" filter="url(#logo-metal)">${words.toUpperCase()}</text></svg>`;
 }
 
 export function faceHtml(p: Player | null | undefined, card = false): string {
