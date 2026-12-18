@@ -60,6 +60,8 @@ export async function replaceRead(lab: Lab, f: Findings, canary: boolean): Promi
   f.lines.push(`the replace warning, at the lectern: "${labelSays(o).says}"`);
   await lab.step(1, () => ({ keys: ['e'] }));
   await lab.step(SETTLE);
+  await lab.clickOn(document.querySelector('#homeBook [data-page=curios]')!);
+  await lab.step(SETTLE);
   const shown = arrangementOf(G.profile);
   const [spot, there] = [...shown][0] ?? [];
   const piece = [...slotDecor(G.profile)].find((id) => ![...shown.values()].includes(id));

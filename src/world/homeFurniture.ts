@@ -14,9 +14,9 @@ import {
   CASE_GAP, CASE_PITCH, HOME_CASES, HOME_SHELF, HOME_STACKS, HOME_TABLE, LEDGER, DISPLAY_SPOTS, caseShelfTop,
   type SpotId,
 } from '../data/decor';
-import { movable } from '../furniture/world/furnitureKit';
+import { cabinet, movable } from '../furniture/world/furnitureKit';
 import { paint, part, tau } from '../furniture/world/joinery/joineryKit';
-import { againstWall, box, drum, keepApart, type Mats } from './rooms';
+import { onWall, box, drum, keepApart, type Mats } from './rooms';
 import { SPINES, lieBook, shelfOfBooks, shelve, type Shelving } from './books';
 import { mulberry } from '../util';
 import type { Obstacle } from '../types';
@@ -55,7 +55,6 @@ function alongWall(m: Mat4, toWall: Mat4): [number, number] {
 function makingWay(g: Node, west: Node, id: SpotId): { group: Node; frame: Node } {
   const group = new Node();
   group.name = `shelf books ${id}`;
-  againstWall(group, 'west');
   g.add(group);
   const frame = new Node();
   frame.position.copy(west.position);
@@ -197,7 +196,6 @@ function openShelf(g: Node, west: Node, M: Mats): void {
   const low = shelvingOf();
   shelfOfBooks(west, M, low, west, x - wide / 2 + 0.06, x + wide / 2 - 0.06, 0.09, boards[0] - 0.13, mulberry(77));
   const lowBooks = new Node();
-  againstWall(lowBooks, 'west');
   g.add(lowBooks);
   shelve(lowBooks, low, M.paper);
   // (each half-board's books, in a group of their own with a copy of the wall's frame, so a jar among them goes too)
@@ -233,18 +231,26 @@ function ledgerStacks(g: Node, M: Mats, obstacles: Obstacle[]): void {
   shelve(stacks, shelving, M.paper);
 }
 
-/** The round table, the west wall's bookcases, the open shelf and the two stacks, built into the room (its floor frame
- *  `g`, its west wall `west`); `rng` the room's stream, which the bookcases' books draw from as the kit's did. */
-export function dressHomeFurniture(b: import('./rooms').Build, west: Node): void {
+/** Keep each case together with its books, including the rows that make way for curios. */
+export function dressHomeFurniture(b: import('./rooms').Build): void {
   const { g, M, obstacles, rng } = b;
   movable(b, 'home', 'round', node => roundTable(node, M, obstacles));
-  const shelving = shelvingOf();
-  for (const { along, wide } of HOME_CASES.cases) recordsBookcase(g, west, M, shelving, along, wide, rng);
-  const cases = new Node();
-  cases.name = 'records bookcase books';
-  againstWall(cases, 'west');
-  g.add(cases);
-  shelve(cases, shelving, M.paper);
-  openShelf(g, west, M);
+  for (const id of ['doorCase', 'trophyCase', 'openShelf'] as const) {
+    movable(b, 'home', id, node => {
+      const frame = onWall(node, 'home', 'west');
+      delete frame.userData.againstWall;
+      if (id === 'openShelf') openShelf(node, frame, M);
+      else {
+        const { along, wide } = HOME_CASES.cases[id === 'doorCase' ? 0 : 1];
+        const shelving = shelvingOf();
+        recordsBookcase(node, frame, M, shelving, along, wide, rng);
+        const cases = new Node();
+        cases.name = 'records bookcase books';
+        node.add(cases);
+        shelve(cases, shelving, M.paper);
+      }
+      cabinet(b, id, id === 'openShelf' ? HOME_SHELF.high : HOME_CASES.high);
+    });
+  }
   ledgerStacks(g, M, obstacles);
 }

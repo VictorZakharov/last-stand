@@ -31,6 +31,7 @@ import { chronicleForDisplay, favouriteSkill } from './chronicle';
 import { invitations, visitHome, visitedHome } from './home';
 import { ownExhibits } from '../furniture/game/displayGear';
 import { updateDisplays } from '../furniture/world/displayCopies';
+import { loftInView } from '../world/homeLoftLive';
 import { furnitureNode, showDeckPieces, showFurniture } from '../furniture/world/furniture';
 import { arrangementOf, furnitureOf, turnsOf } from '../loot/decor';
 import { support } from '../furniture/game/furniture';
@@ -505,11 +506,7 @@ export function updateRooms(): void {
   room.cutAway(G.camera.getWorldPosition(_eye), viewMode() !== 'top');
   if (room === G.arena.rooms.home) {
     updateDisplays(() => visitedHome()?.exhibits ?? ownExhibits());
-    showDeckPieces(room.arranging ? room.arranging === 'loft' : upperSeen());
-    for (const p of homeDecor()) {
-      const id = p.shown && p.spot && support(p.spot);
-      if (id) p.piece.visible = furnitureNode(id).visible;
-    }
+    showHomeFloor(room.arranging ? loftInView() : upperSeen());
   }
 }
 
@@ -611,6 +608,16 @@ export function seeRecordsBy(by: (records: RecordsShown) => RecordsShown): void 
 /** The house of records' boards and trophies written afresh (nothing while it isn't built: written as he comes in). */
 export function writeRecords(): void {
   G.arena.rooms.records?.showRecords?.(recordsSeen(recordsShown()));
+}
+
+/** Furniture and its displays must cut away together, including the last
+ *  frame of a floor change after the camera has moved. */
+export function showHomeFloor(upper: boolean): void {
+  showDeckPieces(upper);
+  for (const p of homeDecor()) {
+    const id = p.shown && p.spot && support(p.spot);
+    if (id) p.piece.visible = furnitureNode(id).visible;
+  }
 }
 
 /** The player's house shown as the save slot has it: its curios as arranged (world/homeDecor.ts). */

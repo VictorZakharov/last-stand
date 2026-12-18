@@ -9,6 +9,7 @@ import { floor, level, loftFloor, offset, support } from '../../../furniture/gam
 import { G } from '../../../state';
 import { standsAloft } from '../../../world/ground';
 import { furnitureNode, poseFurniture, unpackFurniture } from '../../../furniture/world/furniture';
+import { showHomeFloor } from '../../../game/rooms';
 import { homeDecor } from '../../../world/homeDecor';
 import { blendLoft } from '../../../world/homeLoftLive';
 
@@ -17,6 +18,8 @@ import { blendLoft } from '../../../world/homeLoftLive';
 export function stageHouse(): () => void {
   const { scene } = G, room = G.arena.roomOf('home');
   const { fog, environmentIntensity } = scene;
+  const hero = G.player, shown = hero.obj.visible;
+  hero.show(false);
   scene.fog = null;
   scene.environmentIntensity = .48;
   room.arranging = standsAloft() ? 'loft' : 'ground';
@@ -26,6 +29,7 @@ export function stageHouse(): () => void {
     glide = view = null;
     stageCamera(null, true);
     scene.fog = fog;
+    if (G.player === hero) hero.show(shown);
     if (room.group.visible) scene.environmentIntensity = environmentIntensity;
     room.arranging = undefined;
     blendLoft(0);
@@ -49,11 +53,12 @@ function pose(v: View) {
       const piece = furnitureNode(id);
       if (!piece.userData.aloft || piece.userData.stored) continue;
       roots.push(piece);
-      const curio = attached(id);
-      if (curio) roots.push(curio);
+      roots.push(...attached(id));
     }
     return roots;
   });
+  // Apply the cut in the same frame the fade restores opaque materials.
+  showHomeFloor(v.loft > 0);
   view = v;
   const { look, yaw, pitch, distance, fov } = v;
   const pos = new Vec3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
@@ -113,7 +118,7 @@ function houseView(angle: number): View {
 }
 
 function attached(id: FurnitureId) {
-  return homeDecor().find(p => p.shown && p.spot && support(p.spot) === id)?.piece;
+  return homeDecor().filter(p => p.shown && p.spot && support(p.spot) === id).map(p => p.piece);
 }
 
 function through(e: PointerEvent) {
@@ -134,7 +139,7 @@ export function hit(e: PointerEvent) {
     const node = furnitureNode(id);
     if (!node.visible || !!node.userData.aloft !== upstairs()) continue;
     const meshes: Node[] = [];
-    for (const root of [node, attached(id)]) root?.traverseVisible(part => {
+    for (const root of [node, ...attached(id)]) root?.traverseVisible(part => {
       if (part instanceof Mesh) meshes.push(part);
     });
     const first = ray.intersectObjects(meshes, false)[0];
@@ -146,10 +151,10 @@ export function hit(e: PointerEvent) {
 /** Leave the carried piece out of the cached lamp shadows until release. Only its model and
  *  any curio on it follow the pointer. The drop or cancellation restores the ordinary casters. */
 export function carry(id: FurnitureId, start: Placement) {
-  const curio = attached(id), at = curio?.position.clone(), yaw = curio?.rotation.y ?? 0;
+  const contents = attached(id).map(curio => ({ curio, at: curio.position.clone(), yaw: curio.rotation.y }));
   unpackFurniture(id);
   const casters: Node[] = [];
-  for (const root of [furnitureNode(id), curio]) root?.traverse(part => {
+  for (const root of [furnitureNode(id), ...contents.map(c => c.curio)]) root?.traverse(part => {
     if (part.castShadow) {
       casters.push(part);
       part.castShadow = false;
@@ -159,12 +164,13 @@ export function carry(id: FurnitureId, start: Placement) {
   return {
     move(p: Placement) {
       poseFurniture(id, p);
-      if (!curio || !at) return;
-      const turn = p.turn - start.turn;
-      const [x, z] = offset({ ...p, turn }, at.x - start.x, at.z - start.z);
-      curio.position.set(x, at.y + level(p) - level(start), z);
-      curio.rotation.y = yaw + turn * STEP_TURN;
-      curio.updateMatrixWorld(true);
+      for (const { curio, at, yaw } of contents) {
+        const turn = p.turn - start.turn;
+        const [x, z] = offset({ ...p, turn }, at.x - start.x, at.z - start.z);
+        curio.position.set(x, at.y + level(p) - level(start), z);
+        curio.rotation.y = yaw + turn * STEP_TURN;
+        curio.updateMatrixWorld(true);
+      }
     },
     release() {
       for (const part of casters) part.castShadow = true;

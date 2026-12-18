@@ -71,6 +71,16 @@ function unpack(root: Node, id: Design, b: Build): Mesh | undefined {
   return seat;
 }
 
+// Tops measured at the crown of each cushion. Stop short of the arms,
+// pillows and the raised end of the chaise.
+const cushions: Partial<Record<Design, { height: number; left: number; right: number }>> = {
+  sofa: { height: .543, left: -.37, right: .37 },
+  bench: { height: .598, left: -.32, right: .32 },
+  chaise: { height: .565, left: -.17, right: .54 },
+  coral: { height: .499, left: -.41, right: .41 },
+  footstool: { height: .387, left: 0, right: 0 },
+};
+
 export function* furnishOrders(b: Build): Generator<void> {
   for (const id of designs) {
     const seats: Node[] = [];
@@ -83,6 +93,15 @@ export function* furnishOrders(b: Build): Generator<void> {
       } else {
         const first = b.obstacles.length;
         if (!CATALOGUE[id].rug) cabinet(b, id);
+        const cushion = cushions[id];
+        if (cushion) {
+          const seat = chairSeat(b.obstacles[first], 0, .08, .02, [], [{ root }]);
+          seat.cushion = cushion;
+          seat.circles = b.obstacles.slice(first);
+          seat.feet = id === 'footstool' ? .48 : .43;
+          if (id === 'footstool') seat.faces = undefined;
+          b.seats.push(seat);
+        }
         if (id === 'spinet') {
           const seat = chairSeat({ x: 0, z: 0, r: .12, h: .47 }, Math.PI, 0, .155, [], [{ root }]);
           seat.piano = true;

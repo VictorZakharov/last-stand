@@ -3,7 +3,7 @@ import { wasPressed } from '../../../core/input';
 import { CATALOGUE, designs, FINISHES, TABLETOPS, isDesign, type Finish, type Orders } from '../../../furniture/data/joinery';
 import { furnishing, furnitureIds, type FurnitureId, type Layout, type Placement } from '../../../furniture/data/furniture';
 import { inOwnHouseRoom, visiting } from '../../../game/home';
-import { fitsLoft, level, position, problem } from '../../../furniture/game/furniture';
+import { fitsLoft, level, position, problem, settleRug } from '../../../furniture/game/furniture';
 import { roomHere, writeHome } from '../../../game/rooms';
 import { onClaimPress } from '../../kit/scroll';
 import { closedFrom } from '../../../game/village';
@@ -31,7 +31,10 @@ import { carry, crossingFloors, frameHouse, glideHouse, hit, metres, stageHouse,
 const root = () => document.querySelector<HTMLElement>('#arrange')!;
 const button = (name: string) => root().querySelector<HTMLButtonElement>(`[data-action="${name}"]`)!;
 const more = () => root().querySelector('aside')!;
-const history: Layout[] = [];
+// The visible draft can contain blocked drops. Only the checked layout is
+// saved. Keeping both in history also restores loose pieces on undo/redo.
+interface Draft { legal: Layout; loose: Map<FurnitureId, Placement> }
+const history: Draft[] = [];
 const finishes = () => root().querySelector('.ar-finishes')!;
 const plans = () => root().querySelector<HTMLElement>('.ar-plans')!;
 const title = () => plans().querySelector('input')!;
@@ -50,8 +53,10 @@ let drag: { pointer: number; x: number; y: number; height: number; dx: number; d
 let held: ReturnType<typeof carry> | null = null;
 let hover: FurnitureId | null = null, pointer: PointerEvent | null = null;
 let spin: { from: number; to: number; turn: number; t: number } | null = null;
-const layout = () => history[step];
-const here = () => position(layout(), selected!);
+const layout = () => history[step].legal;
+const loose = () => history[step].loose;
+const displayed = (id: FurnitureId) => loose().get(id) ?? position(layout(), id);
+const here = () => displayed(selected!);
 const crossing = () => !!selected && !here().stored && !!here().loft !== upstairs();
 const placing = () => !!selected && (here().stored || crossing());
 const canTransfer = () => selected && !crossing() && fitsLoft(selected);
@@ -84,11 +89,11 @@ function allowed(): boolean {
   return G.mode === 'menu' && !!room && inOwnHouseRoom(room) && !visiting;
 }
 
-export function arrangeHome(): void {
+export function arrangeHome(section?: 'furniture' | 'finishes' | 'plans'): void {
   if (arranging() || !allowed()) return;
   slot = saveSlot();
   G.player.walkTo = null;
-  history.push(furnitureOf(G.profile));
+  history.push({ legal: furnitureOf(G.profile), loose: new Map() });
   orders = ordersOf(G.profile);
   deliveries(orders);
   showSection('furniture');
@@ -96,6 +101,7 @@ export function arrangeHome(): void {
   leaveView = stageHouse();
   root().classList.remove('hidden');
   show(0, null);
+  if (section) openShelf(section);
 }
 
 function release(): void {
@@ -106,7 +112,21 @@ function release(): void {
   warning = '';
 }
 
+const leaveDialog = () => root().querySelector('.ar-leave')!;
+const leaving = () => !leaveDialog().classList.contains('hidden');
+
+function promptExit(): void {
+  if (!step && !ghost) return close();
+  if (ghost) place();
+  select(null);
+  leaveDialog().querySelector('span')!.textContent = loose().size
+    ? 'Pieces in red will return to their last valid spots or storage when you save.'
+    : 'Save this Homestead layout before leaving?';
+  leaveDialog().classList.remove('hidden');
+}
+
 function close(save = false): void {
+  leaveDialog().classList.add('hidden');
   if (!arranging()) return;
   release();
   outline(null);
@@ -126,10 +146,12 @@ function close(save = false): void {
 
 function paint(): void {
   const status = root().querySelector<HTMLElement>('[role=status]')!;
-  status.toggleAttribute('data-blocked', !!warning);
+  status.toggleAttribute('data-blocked', !!warning || loose().size > 0);
   const name = selected ? furnishing(selected).name : '';
   const where = upstairs() ? 'in the loft' : 'downstairs';
-  const message = warning || (placing() && !drag ? 'Tap to place ' + name + ' ' + where : '');
+  const n = loose().size;
+  const fallback = n === 1 ? '1 blocked piece will return on save' : n + ' blocked pieces will return on save';
+  const message = warning || (placing() && !drag ? 'Tap to place ' + name + ' ' + where : n ? fallback : '');
   if (status.textContent !== message) status.textContent = message;
   status.classList.toggle('hidden', !status.textContent);
   const turn = button('rotate');
@@ -155,15 +177,15 @@ function switchFloor(up: boolean): void {
 }
 
 const beds: FurnitureId[] = ['bed', ...designs.filter(id => id.endsWith('Bed'))];
-const swaps = (id: FurnitureId) => selected && !placing() && beds.includes(selected) && beds.includes(id);
+const swaps = (id: FurnitureId) => selected && !loose().has(selected) && !placing() && beds.includes(selected) && beds.includes(id);
 
 function refresh(): void {
   // (read again each time: a trade made while Arrange is open takes a design away, or brings one)
   orders = ordersOf(G.profile);
   const transfer = canTransfer() && !placing();
   button('rotate').querySelector('.ar-name')!.textContent = selected ? furnishing(selected).name : '';
-  button('ground').textContent = upstairs() && transfer ? 'Move down' : 'Ground';
-  button('loft').textContent = !upstairs() && transfer ? 'Move up' : 'Loft';
+  button('ground').textContent = upstairs() && transfer ? '↓ To ground' : 'Ground';
+  button('loft').textContent = !upstairs() && transfer ? '↑ To loft' : 'Loft';
   button('ground').setAttribute('aria-pressed', String(!upstairs()));
   button('loft').setAttribute('aria-pressed', String(upstairs()));
   let stored = 0, placed = 0;
@@ -171,7 +193,7 @@ function refresh(): void {
   const opened = !more().classList.contains('hidden');
   for (const id of furnitureIds) {
     const owned = !isDesign(id) || orders[id] === 0;
-    const p = position(layout(), id);
+    const p = displayed(id);
     const available = owned && !!p.stored && !tradeLocked.has('furniture:' + id) && (!upstairs() || fitsLoft(id));
     const standing = owned && !p.stored && !!p.loft === upstairs();
     if (available) stored++;
@@ -196,11 +218,12 @@ function refresh(): void {
   button('placed').setAttribute('aria-pressed', String(inRoom));
   root().querySelector('.ar-empty')!.classList.toggle('hidden', !!(inRoom ? placed : stored));
   button('store').classList.toggle('hidden', !selected || !furnishing(selected).store || !!placing());
+  button('put').classList.toggle('hidden', button('store').classList.contains('hidden') || opened);
   for (const key of keys) {
     const label = key[0].toUpperCase() + key.slice(1);
     button(key).textContent = label + ' · ' + FINISHES[key][layout().palette?.[key] ?? 0];
   }
-  const table = selected && isDesign(selected) && CATALOGUE[selected].top && !placing();
+  const table = selected && isDesign(selected) && CATALOGUE[selected].top && !placing() && !loose().has(selected);
   button('top').classList.toggle('hidden', !table);
   root().querySelector('.ar-context')!.classList.toggle('hidden', !table && button('store').classList.contains('hidden'));
   if (table) button('top').textContent = 'Top · ' + TABLETOPS[here().top ?? 0];
@@ -270,7 +293,7 @@ function panel(on: boolean): void {
   button('more').setAttribute('aria-expanded', String(on));
 }
 
-function openShelf(section: 'furniture' | 'deliveries'): void {
+function openShelf(section: 'furniture' | 'deliveries' | 'finishes' | 'plans'): void {
   panel(true);
   inRoom = false;
   page = 0;
@@ -303,12 +326,29 @@ function select(id: FurnitureId | null): void {
 function show(index: number, id = selected): void {
   release();
   step = index;
-  writeHome(layout());
+  writeHome({ ...layout(), ...Object.fromEntries(loose()) });
   select(id);
 }
 
-function commit(next: Layout, id = selected): void {
-  history.splice(step + 1, Infinity, next);
+function commit(next: Layout, id = selected, blocked?: Placement): void {
+  const pending = new Map(loose());
+  if (blocked && id) pending.set(id, blocked);
+  else {
+    for (const [piece, at] of pending) {
+      if (next[piece] !== layout()[piece] || !Object.keys(next).length) {
+        pending.delete(piece);
+        continue;
+      }
+      // Moving a neighbour may have freed a red spot. A later promotion
+      // must also respect the spots already accepted in this pass.
+      const candidate = { ...next, [piece]: at };
+      if (!problem(candidate)) {
+        next = candidate;
+        pending.delete(piece);
+      }
+    }
+  }
+  history.splice(step + 1, Infinity, { legal: next, loose: pending });
   show(step + 1, id);
 }
 
@@ -323,18 +363,11 @@ function preview(p: Placement): void {
 
 function place(): void {
   if (!selected || !ghost) return;
-  if (!warning) {
-    const finish = spin;
-    commit({ ...layout(), [selected]: ghost });
-    spin = finish;
-    if (spin) turnFrame(0);
-  }
-  else {
-    const why = warning;
-    select(selected);
-    warning = why;
-    paint();
-  }
+  const finish = spin;
+  if (warning) commit(layout(), selected, ghost);
+  else commit({ ...layout(), [selected]: ghost });
+  spin = finish;
+  if (spin) turnFrame(0);
 }
 
 function rotate(by = 1): void {
@@ -363,6 +396,7 @@ function turnFrame(dt: number) {
 function aim(x: number, z: number): void {
   const round = (v: number) => snap ? Math.round(v / SNAP) * SNAP : Math.round(v * 100) / 100;
   const p = { top: here().top, x: round(x), z: round(z), loft: upstairs(), turn: (ghost ?? here()).turn };
+  if (selected && furnishing(selected).rug) settleRug(selected, p);
   if (selected === 'chess' && !p.turn) {
     const nook = furnishing('chess');
     if (Math.hypot(x - nook.x, z - nook.z) < .32) { p.x = nook.x; p.z = nook.z; }
@@ -372,7 +406,7 @@ function aim(x: number, z: number): void {
 }
 
 function press(e: PointerEvent): void {
-  if (crossingFloors()) return;
+  if (leaving() || crossingFloors()) return;
   if (orbit || drag || e.button !== 0 || e.target !== root()) return;
   panel(false);
   if (placing()) {
@@ -418,13 +452,18 @@ function move(e: PointerEvent): void {
 
 export function arrangeKeys(): void {
   if (document.activeElement === title()) return;
+  if (leaving()) {
+    if (wasPressed('escape')) button('resume').click();
+    return;
+  }
   if (wasPressed('escape')) {
-    // (a piece chosen is let go first: Esc with one chosen once closed, every unsaved change since opening lost)
-    if (drag || placing()) select(null);
+    if (step || ghost) promptExit();
+    else if (drag || placing() || selected) select(null);
     else if (!more().classList.contains('hidden')) panel(false);
-    else if (selected) select(null);
     else close();
-  } else if (wasPressed('r')) rotate();
+  } else if (wasPressed('pageup')) switchFloor(true);
+  else if (wasPressed('pagedown')) switchFloor(false);
+  else if (wasPressed('r')) rotate();
   else if (wasPressed('z')) button('undo').click();
   else if (wasPressed('y')) button('redo').click();
 }
@@ -449,7 +488,10 @@ screen({
     drawArrange();
     button('ground').onclick = () => switchFloor(false);
     button('loft').onclick = () => switchFloor(true);
-    button('cancel').onclick = () => close();
+    button('cancel').onclick = promptExit;
+    button('resume').onclick = () => leaveDialog().classList.add('hidden');
+    button('discard').onclick = () => close();
+    button('saveExit').onclick = () => close(true);
     button('save').onclick = () => close(true);
     button('more').onclick = () => more().classList.contains('hidden') ? openShelf('furniture') : panel(false);
     button('shipment').onclick = () => openShelf('deliveries');
@@ -478,7 +520,7 @@ screen({
       panel(true);
     };
     button('top').onclick = () => {
-      if (!selected || placing()) return;
+      if (!selected || placing() || loose().has(selected)) return;
       const top = ((here().top ?? 0) + 1) % TABLETOPS.length;
       commit({ ...layout(), [selected]: { ...here(), top } });
       panel(true);
@@ -486,7 +528,11 @@ screen({
     button('reset').onclick = () => commit({}, null);
     button('undo').onclick = () => ghost || placing() ? select(null) : show(step - 1, null);
     button('redo').onclick = () => show(step + 1, null);
-    button('store').onclick = () => commit({ ...layout(), [selected!]: { ...here(), stored: true } }, null);
+    button('put').onclick = button('store').onclick = () => {
+      if (selected && furnishing(selected).store && !placing()) {
+        commit({ ...layout(), [selected]: { ...position(layout(), selected), stored: true } }, null);
+      }
+    };
     button('rotate').onclick = () => rotate();
     button('snap').onclick = () => { snap = !snap; refresh(); };
     const floor = root();
@@ -509,7 +555,7 @@ screen({
     onClaimPress(e => e instanceof WheelEvent && arranging() && !more().classList.contains('hidden')
       && !actions().classList.contains('hidden'));
     addEventListener('wheel', e => {
-      if (!arranging() || !e.deltaY || e.ctrlKey) return;
+      if (!arranging() || leaving() || !e.deltaY || e.ctrlKey) return;
       if (!more().classList.contains('hidden')) {
         if (actions().classList.contains('hidden')) return;
         if (e.timeStamp < nextWheel) return;
@@ -532,6 +578,7 @@ screen({
     glideHouse(G.dt);
     stepShelf(G.dt);
     deliveryTick();
+    if (leaving()) { outline(null); return; }
     if (drag || orbit || placing() || crossingFloors() || !more().classList.contains('hidden')) {
       pointer = hover = null;
     } else if (pointer) {
@@ -540,6 +587,8 @@ screen({
     }
     const id = hover ?? (ghost || !placing() ? selected : null);
     const colour = ghost ? warning ? 0xff3030 : 0x44ff88 : hover && hover !== selected ? 0xffecaa : 0xffce62;
-    outline(id ? furnitureNode(id) : null, colour);
+    const blocked = id && !ghost && loose().has(id);
+    if (!id && loose().size) outline([...loose().keys()].map(furnitureNode), 0xff3030);
+    else outline(id ? furnitureNode(id) : null, blocked ? 0xff3030 : colour);
   },
 });

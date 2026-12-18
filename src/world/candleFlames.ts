@@ -33,6 +33,9 @@ interface Lit {
   at: Mat4;
   phase: number;
   hiddenWith: Node | null;
+  // Furniture is a direct room child. Keep the wick in its local frame,
+  // even though the flame vertices share the room's three draw calls.
+  wick?: Mat4;
   wasHidden: boolean;
 }
 
@@ -78,7 +81,9 @@ function gather(room: Node, part: FlamePart, hidable: ReadonlySet<Node>): Flames
   const toRoom = room.matrixWorld.clone().invert();
   const lit = found.map((flame) => {
     const at = toRoom.clone().multiply(flame.matrixWorld);
-    return { at, phase: phaseAt(at), hiddenWith: holderOf(flame, room, hidable), wasHidden: false };
+    const hiddenWith = holderOf(flame, room, hidable);
+    const wick = hiddenWith?.userData.furniture ? hiddenWith.matrix.clone().invert().multiply(at) : undefined;
+    return { at, phase: phaseAt(at), hiddenWith, wick, wasHidden: false };
   });
   // (keep indexed: converting to non-indexed inflated Homestead's 39 candles 5x to 27,144 vertices, 3.3 ms/frame)
   const own = found[0].geometry.clone();
@@ -109,6 +114,13 @@ function move(flames: Flames, t: number): void {
   for (let k = 0; k < lit.length; k++) {
     const one = lit[k];
     const hidden = !!(one.hiddenWith && !one.hiddenWith.visible);
+    if (one.wick && one.hiddenWith && !hidden) {
+      placed.multiplyMatrices(one.hiddenWith.matrix, one.wick);
+      if (!one.at.equals(placed)) {
+        one.at.copy(placed);
+        visChanged = true;
+      }
+    }
     if (hidden !== one.wasHidden) { one.wasHidden = hidden; visChanged = true; }
   }
   if (!visChanged && flames.lastT >= 0 && Math.abs(t - flames.lastT) < SWAY_STEP) return;
@@ -149,6 +161,10 @@ function move(flames: Flames, t: number): void {
     }
   }
   position.needsUpdate = true;
+  if (visChanged && lit.some(one => one.wick)) {
+    mesh.geometry.computeBoundingSphere();
+    mesh.geometry.boundingSphere!.radius += SWAY_ROOM;
+  }
 }
 
 /** A light breathing with its candle's flame: its strength as built and its candle's phase. */

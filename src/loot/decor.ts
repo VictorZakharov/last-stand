@@ -293,8 +293,8 @@ const SUITS: Record<'grand' | 'plain', Record<SpotOn, number>> = {
  * (the dearest), each on the first of its spots that's free and suits it best, its spots taken in their order so the
  * pieces spread over the room and none stands by another; the rest in storage. Pure: the menu keeps it.
  */
-export function autoPlaced(ids: readonly DecorId[]): Arrangement {
-  const spots = AUTO_PLACE.spots.slice(0, Math.min(ids.length, DISPLAY_MOST));
+export function autoPlaced(ids: readonly DecorId[], available: (spot: SpotId) => boolean = () => true): Arrangement {
+  const spots = AUTO_PLACE.spots.filter(available).slice(0, Math.min(ids.length, DISPLAY_MOST));
   const finest = [...ids].sort((a, b) => DECOR[b].price - DECOR[a].price).slice(0, spots.length);
   const order = [...finest.filter((id) => DECOR[id].grand), ...finest.filter((id) => !DECOR[id].grand)];
   const shown: Arrangement = new Map();

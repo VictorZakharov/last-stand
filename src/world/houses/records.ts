@@ -9,7 +9,7 @@ import { HOUSES, TROPHIES, TROPHY_AT, type RoomId, type TrophyDef, type TrophyKi
 import { LEDGER, TROPHY_PLACES, WAR_TABLE_AT } from '../../data/houses/records';
 import { glowOf, part, type TrophyModel } from '../trophyKit';
 import { buildRoomParchment } from '../parchments';
-import { movable } from '../../furniture/world/furnitureKit';
+import { cabinet as blockCabinet, movable } from '../../furniture/world/furnitureKit';
 import { deskFrame, stoolTrim } from '../../furniture/world/homeCarving';
 import { buildWarTable } from '../warTable';
 import { recordsDesk } from '../recordsDesk';
@@ -21,7 +21,7 @@ import type { EnemyId } from '../../data/enemies';
 import {
   banner, begin, keepApart, type Board, BODY, bookcase, box, CANDLE, candle, chandelier, CHANDELIER_DROP, DISPLAY, drum,
   framed, inkedPage, lantern, LANTERN, type Mats, onWall, parchment, rug,
-  shelveOnWall, stool, stoolSeatOf, table, writing, built, type Built, type Writing,
+  stool, stoolSeatOf, table, writing, built, type Built, type Writing,
 } from '../rooms';
 
 /** The Chronicle's lectern, in its frame (its reader at +z): a stepped octagonal base, a turned column with a brass
@@ -368,7 +368,7 @@ function trophyCabinet(wall: Node, M: Mats): void {
 
 /** Every trophy place built in the room, each place's mount or stand whether a trophy takes it or not, and the boss's
  *  trophy (`TROPHY_AT`) set on it, hidden until its boss is slain. The plates of each kind are a row of their own. */
-function trophyPlaces(west: Node, east: Node, M: Mats): { places: Place[]; wall: Plates; cabinet: Plates } {
+function trophyPlaces(west: Node, eastWall: Node, east: Node, M: Mats): { places: Place[]; wall: Plates; cabinet: Plates } {
   const places: Place[] = [];
   const shield = shapes.extrude(mountShape(1), { depth: 0.05, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.02, bevelSegments: 2 });
   const field = shapes.extrude(mountShape(0.84), { depth: 0.012, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.008, bevelSegments: 1 });
@@ -377,7 +377,7 @@ function trophyPlaces(west: Node, east: Node, M: Mats): { places: Place[]; wall:
   const cabinet = plates(M, TROPHY_PLACES.cabinet.length, 256, 80, 0.22, 0.069);
   const bossAt = new Map(Object.entries(TROPHY_AT).map(([boss, place]) => [place, boss as EnemyId]));
   for (const id of TROPHY_PLACES.wall) {
-    const { side, x } = WALL_AT[id], frame = side === 'west' ? west : east;
+    const { side, x } = WALL_AT[id], frame = side === 'west' ? west : eastWall;
     wallMount(frame, M, x, field, shield, studs);
     const plate = wall.add(frame, x, WALL_PLATE_Y, WALL_PLATE_OUT.plate);
     places.push({ id, kind: 'wall', frame, at: new Vec3(x, WALL_Y, WALL_OUT), slain: -1, plate });
@@ -444,18 +444,24 @@ export function* build(group: Node): Generator<void, Built<RecordsBuilt>, undefi
   const west = onWall(g, id, 'west');
   const east = onWall(g, id, 'east');
   const front = onWall(g, id, 'front');
-  const { places } = trophyPlaces(west, east, M);
   const livesAt = b.updaters.length;
-  // (Hollis's circlet, issue #929: lying on its cushion on a stand of its own on the cabinet's middle shelf, between
-  // the trophies' stands, a brass ring round its top as theirs; its cushion's tassels hang clear of the stand's edge;
-  // hidden until the hunt is done, refreshed from the game)
-  drum(east, 0.115, 0.125, STAND.high, CABINET.x, SHELVES.middle, CABINET.back + STAND.out, M.timber, 18);
-  drum(east, 0.117, 0.117, 0.008, CABINET.x, SHELVES.middle + STAND.high - 0.012, CABINET.back + STAND.out, M.brass, 18).castShadow = false;
-  placeCirclet(east, CABINET.x, SHELVES.middle + STAND.high, CABINET.back + STAND.out);
-  // (the Marshal's Medallion, the war table's challenges' reward from Hollis, game/challengeReward.ts: on its velvet
-  // easel in the middle of the top shelf, between the trophies' stands, half as big again as the curio, so it reads
-  // across the room; hidden until it's taken, refreshed from the game)
-  placeMedallion(east, CABINET.x, SHELVES.top, CABINET.back + STAND.out - 0.02, MEDALLION_SCALE);
+  const { places } = movable(b, id, 'trophies', node => {
+    const frame = onWall(node, id, 'east');
+    delete frame.userData.againstWall;
+    blockCabinet(b, 'trophies', CABINET.high, id);
+    const mounts = trophyPlaces(west, east, frame, M);
+    // (Hollis's circlet, issue #929: lying on its cushion on a stand of its own on the cabinet's middle shelf, between
+    // the trophies' stands, a brass ring round its top as theirs; its cushion's tassels hang clear of the stand's edge;
+    // hidden until the hunt is done, refreshed from the game)
+    drum(frame, 0.115, 0.125, STAND.high, CABINET.x, SHELVES.middle, CABINET.back + STAND.out, M.timber, 18);
+    drum(frame, 0.117, 0.117, 0.008, CABINET.x, SHELVES.middle + STAND.high - 0.012, CABINET.back + STAND.out, M.brass, 18).castShadow = false;
+    placeCirclet(frame, CABINET.x, SHELVES.middle + STAND.high, CABINET.back + STAND.out);
+    // (the Marshal's Medallion, the war table's challenges' reward from Hollis, game/challengeReward.ts: on its velvet
+    // easel in the middle of the top shelf, between the trophies' stands, half as big again as the curio, so it reads
+    // across the room; hidden until it's taken, refreshed from the game)
+    placeMedallion(frame, CABINET.x, SHELVES.top, CABINET.back + STAND.out - 0.02, MEDALLION_SCALE);
+    return mounts;
+  });
   // (one lost page among the ledgers while the hunt shows it: world/parchments.ts)
   buildRoomParchment(g, 'records', -2.6, 0.6);
   // (the house's banners on the front wall inside, out past its windows, as they hung at the back wall's ends)
@@ -518,15 +524,20 @@ export function* build(group: Node): Generator<void, Built<RecordsBuilt>, undefi
   // bodies are kept off by its circle)
   b.wall.add(lectern, false, 'beyond');
   // --- the west wall: a bookcase and the board of bests; the Chronicle's lectern by the door ---
-  const shelving = shelvingOf();
-  bookcase(west, M, -1.9, 1.5, 2.6, rng, shelving);
-  shelveOnWall(west, shelving);
+  movable(b, id, 'hallCase', node => {
+    const frame = onWall(node, id, 'west');
+    delete frame.userData.againstWall;
+    const shelving = shelvingOf();
+    bookcase(frame, M, -1.9, 1.5, 2.6, rng, shelving);
+    const books = new Node();
+    node.add(books);
+    shelveAsOne(books, shelving);
+    blockCabinet(b, 'hallCase', 2.6, id);
+  });
   // (raised over the great ledger's book on its lectern before it)
   const bests = writing(M, 512, 640, 1.1, 1.38);
   framed(west, M, bests, -0.1, 1.95, 1.1, 1.38);
   lantern(west, M, -0.1, 2.95, 0, 0, 1, { ...LANTERN, intensity: 3.2 });
-  obstacles.push({ x: -hx + 0.25, z: 1.9, r: 0.45, h: 2.6 });
-  obstacles.push({ x: -hx + 0.3, z: 1.2, r: 0.35, h: 2.6 });
   const chron = new Node();
   chron.position.set(-hx + 0.9, 0, hz - 1.6);
   chron.rotation.y = Math.PI / 2;
@@ -534,7 +545,6 @@ export function* build(group: Node): Generator<void, Built<RecordsBuilt>, undefi
   chronicleStand(chron, M);
   obstacles.push({ x: -hx + 0.9, z: hz - 1.6, r: 0.32, h: 1.2 });
   // --- the east wall: the board of feats, a reading desk with scrolls (no hearth: the living room's, in the one room) ---
-  for (const dz of [-0.6, 0, 0.6]) obstacles.push({ x: hx - 0.35, z: CABINET.x + dz, r: 0.33, h: CABINET.high });
   const DESK = 0;
   const feats = writing(M, 512, 640, 1.0, 1.25);
   framed(east, M, feats, DESK, 1.8, 1.0, 1.25);

@@ -46,13 +46,13 @@ export function movable<T>(b: Build, room: RoomId, id: FurnitureId, build: (node
 }
 
 /** Tight rows of circles instead of permanent keeps in the wall, which cannot move after sealing. */
-export function cabinet(b: Build, id: FurnitureId): void {
+export function cabinet(b: Build, id: FurnitureId, height = id === 'press' ? 1.85 : .88, room: RoomId = 'home'): void {
   const { x, z, w, d } = furnishing(id);
   const r = Math.min(w, d) / 2;
   const long = Math.max(w, d) - 2 * r;
   const steps = Math.ceil(long / r);
   for (let i = 0; i <= steps; i++) {
     const t = steps ? long * (i / steps - .5) : 0;
-    b.obstacles.push({ x: x + (w > d ? t : 0), z: z + (d > w ? t : 0), r, h: id === 'press' ? 1.85 : .88 });
+    b.obstacles.push({ x: x + (w > d ? t : 0), z: z - roomAt(room) + (d > w ? t : 0), r, h: height });
   }
 }

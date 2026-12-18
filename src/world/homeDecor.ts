@@ -16,7 +16,7 @@ import { buildPiece, buildPieceSteps, ON_PAGE } from './decorPieces';
 import { asKept, ownBoxOf, ownBoxSteps, ownStone, takeCurio } from './curiosBuilt';
 // (the Marble Bust's model, the page's alone: decorPieces.ts `ON_PAGE`)
 import './decor/bust';
-import { placedSpot } from '../furniture/world/furniture';
+import { dressTabletops, placedSpot, spotAvailable } from '../furniture/world/furniture';
 import { shelfBooks } from './homeFurniture';
 import { curiosLectern, writeRegister, writeRegisterSteps } from './curiosLectern';
 import type { Mats, Room } from './rooms';
@@ -37,7 +37,6 @@ let roomGroup: Node | null = null;
 let shownCount = 0;
 /** How many arrangements of the curios have been shown, previews among them. */
 export const decorShownRevision = (): number => shownCount;
-let westWall: Node | null = null;
 
 /** Each piece as the room has it (the lab reads them). */
 export const homeDecor = (): readonly HomePiece[] => pieces;
@@ -121,9 +120,7 @@ export function quartersThatFit(id: DecorId, spot: SpotId): number[] {
  *  `degrees` more (its own way where `degrees` doesn't fit there). */
 function standOn(p: HomePiece, spot: SpotId, degrees: number = ownWay(p.id)): void {
   const at = placedSpot(spot);
-  const holder = (at.on === 'bookcase' || at.on === 'caseShelf' || at.on === 'shelf') && westWall ? westWall : roomGroup!;
-  // (the wall's holder stands in the room's frame, as everything gathered against a wall does: `finish` in rooms.ts)
-  if (p.piece.parent !== holder) holder.add(p.piece);
+  if (p.piece.parent !== roomGroup) roomGroup!.add(p.piece);
   p.piece.position.set(at.at[0], at.at[1], at.at[2]);
   const turned = turnFits(p.id, spot, degrees) ? degrees : ownWay(p.id);
   p.piece.rotation.set(0, at.turn + turned * DEGREE, 0);
@@ -191,6 +188,7 @@ export function homeToWorld(v: Vec3): Vec3 {
  *  way). */
 export function showHomeDecor(shown: ReadonlyMap<SpotId, DecorId>, register = true,
   turns: ReadonlyMap<SpotId, number> = new Map()): void {
+  dressTabletops(shown);
   const spotsOf = new Map<DecorId, SpotId[]>();
   for (const [spot, id] of shown) spotsOf.set(id, [...(spotsOf.get(id) ?? []), spot]);
   for (const [id, spots] of spotsOf) {
@@ -202,7 +200,7 @@ export function showHomeDecor(shown: ReadonlyMap<SpotId, DecorId>, register = tr
     if (spot) standOn(p, spot, turns.get(spot));
     else p.spot = null;
     p.shown = !!spot;
-    p.piece.visible = p.shown;
+    p.piece.visible = !!spot && spotAvailable(spot);
   }
   shownCount++;
   if (register) writeRegister(shown);
@@ -230,7 +228,6 @@ export function* dressHomeDecor(room: Room, M: Mats): Generator<void, void, unde
   yield;
   yield* writeRegisterSteps(new Map());
   yield;
-  westWall = room.group.getObjectByName('against the west wall') ?? null;
   pieces = [];
   for (const id of DECOR_IDS) {
     const p = yield* firstPieceOf(id, room.group);

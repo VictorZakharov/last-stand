@@ -48,6 +48,7 @@ import { sfx } from '../../../core/audio';
 import { wasPressed } from '../../../core/input';
 import { picture, pictureOf } from '../../curioPicture';
 import { decorShownRevision, showHomeDecor } from '../../../world/homeDecor';
+import { spotAvailable } from '../../../furniture/world/furniture';
 import { stageCamera, type Shot } from '../../../core/renderer';
 import { Vec3 } from '../../../engine/api/index.ts';
 import { spotShot, type Covered } from './spotShot';
@@ -392,9 +393,10 @@ function showSpot(at: SpotId | null, o: VillageObject | null = null): void {
 
 /** The next spot round the room clockwise (`by` 1, ▶) or counter-clockwise (-1, ◀); the curio chosen kept. */
 function step(by: 1 | -1): void {
-  if (!spot || ROUND.length < 2) return;
+  const available = ROUND.filter(spotAvailable);
+  if (!spot || available.length < 2) return;
   sfx.click();
-  spot = ROUND[(ROUND.indexOf(spot) + by + ROUND.length) % ROUND.length];
+  spot = available[(available.indexOf(spot) + by + available.length) % available.length];
   render();
 }
 

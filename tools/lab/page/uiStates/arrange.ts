@@ -10,7 +10,10 @@ import { G } from '../../../../src/state';
 import { builtRoom } from '../roomFrame';
 import { holdShopClock } from '../../../../src/game/decorShop';
 import { loftThinned } from '../../../../src/world/homeLoftLive';
-import { Vec3 } from '../../../../src/engine/api/index.ts';
+import { Mesh, Vec3 } from '../../../../src/engine/api/index.ts';
+import { FLAME_NAMES } from '../../../../src/world/candleFlames';
+import { seatSpot } from '../../../../src/world/seats';
+import { HERO_RADIUS } from '../../../../src/data/balance';
 import { AHEAD } from '../../../../src/engine/pipelinesAside';
 import { furnitureNode, placedSpot } from '../../../../src/furniture/world/furniture';
 import { chessSpot, selectTable } from '../../../../src/world/chessTable';
@@ -28,11 +31,29 @@ const aim = (x: number, z: number, height = .8) => {
   return { x: (1 + p.x) * innerWidth / 2, y: (1 - p.y) * innerHeight / 2 };
 };
 
+// Read the shared flame geometry, not just the candle holder's transform.
+function litDesk(): boolean {
+  const wick = new Vec3(4.18, .93, 1.78).applyMatrix4(furnitureNode('reading').matrixWorld);
+  const point = new Vec3();
+  return Object.values(FLAME_NAMES).every(name => {
+    const fire = builtRoom('home').group.getObjectByName(name);
+    if (!(fire instanceof Mesh)) return false;
+    const pos = fire.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      point.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(fire.matrixWorld);
+      if (point.distanceTo(wick) < .06) return true;
+    }
+    return false;
+  });
+}
+
 const STATE: Steps = {
   order: 282,
   async open(lab) {
     pictures.length = 0;
-    await openCuriosState(lab);
+    await openCuriosState(lab, false, async () => {
+      pictures.push(await lab.screen('homestead-menu'));
+    });
     await lab.clickOn(document.querySelector('#curios .cu-arrange')!);
     const draw = lab.drawing;
     lab.drawing = true;
@@ -46,6 +67,16 @@ const STATE: Steps = {
     };
     const found = await screenShown('arrange', { ...controls, least: 5 }, canary, lab);
     if (canary || found.problems.length) return found;
+    // Test a backed seat and low ottoman through the ordinary sit solver,
+    // then restore the draft before the pointer checks.
+    for (const id of ['sofa', 'bench', 'chaise', 'coral', 'footstool'] as const) {
+      writeHome({ [id]: { x: 1, z: 1, turn: 2 } });
+      const seat = builtRoom('home').seats.find(s => s.outline.some(o => o.root === furnitureNode(id)));
+      if (!seat || !seatSpot(seat, 2, 1, HERO_RADIUS)) found.problems.push('No place to sit on ' + id);
+    }
+    writeHome();
+    const rug = problem({ nightWeave: { x: 1, z: -2.12, turn: 0, loft: true } });
+    if (rug) found.problems.push('Rug against the loft railing: ' + rug);
     const grid = () => G.scene.getObjectByName('Homestead snap grid');
     if (!grid() || grid()!.position.y > .02) found.problems.push('Missing ground grid');
     await lab.clickOn(item('more'));
@@ -155,13 +186,20 @@ const STATE: Steps = {
     if (!item('save').disabled) found.problems.push('Allowed saving a blocked preview');
     await lab.mouseUp(aim(-1.4, 0));
     await lab.step(3);
-    if (item('save').disabled || table().at[1] !== 2.75) found.problems.push('Allowed the table on the stairs');
+    if (item('save').disabled || table().at[1] !== 0 || !status().includes('blocked')) {
+      found.problems.push('Red drop did not stay on the stairs until save: ' + status());
+    }
     // The reading desk used to leave its silhouette under the portrait after a cross-room move.
     await lab.touchDown(aim(3.95, 2.2, .76));
     await lab.touchMove(aim(1, 6.75, .76));
     await lab.touchUp();
     await lab.step(6);
     if (furnitureNode('reading').position.z !== 6.75 - 2.2) found.problems.push('Desk did not follow touch: ' + status());
+    if (!litDesk()) found.problems.push('The reading desk left a flame behind');
+    const rotate = boxOf(item('rotate'));
+    await lab.tap({ x: rotate.x + rotate.width / 2, y: rotate.y + rotate.height / 2 });
+    await lab.step(16);
+    if (!litDesk()) found.problems.push('The reading desk turned without its flame');
     const hud = document.querySelector('#hud')!;
     if (!hud.classList.contains('arranging')) found.problems.push('Touch HUD still over the floor switch');
     const touch = await screenShown('arrange-touch', { ...controls, least: 7 }, false, lab);
@@ -191,6 +229,13 @@ const STATE: Steps = {
     await lab.step(4);
     if (camera.distanceTo(G.camera.position) < 1) found.problems.push('Dragging empty floor did not turn the view');
     await lab.clickOn(item('cancel'));
+    await lab.step(4);
+    if (!boxOf(item('resume')).width) found.problems.push('Cancel did not offer to keep arranging');
+    pictures.push(await lab.screen('arrange-confirm'));
+    await lab.clickOn(item('resume'));
+    await lab.press('Escape');
+    await lab.step(4);
+    await lab.clickOn(item('discard'));
     await lab.step(3);
     if (hud.classList.contains('arranging')) found.problems.push('Cancel kept the touch HUD hidden');
     if (grid()) found.problems.push('Cancel left a placement grid');
@@ -221,8 +266,23 @@ const STATE: Steps = {
       if (table().at[1] !== before[1]) found.problems.push('Reset did not restore the original layout');
       await lab.clickOn(item('undo'));
       if (table().at[1] !== 2.75) found.problems.push('Undo after reset lost the saved layout');
+      // Red pieces must never replace the last valid placement on disk.
+      await lab.mouseDown(aim(.75, 2.75));
+      await lab.mouseTo(aim(-1.4, 0));
+      await lab.mouseUp(aim(-1.4, 0));
+      await lab.step(3);
+      await lab.clickOn(item('rotate'));
+      await lab.step(4);
+      if (!status().includes('blocked') || !furnitureNode('war').rotation.y) found.problems.push('Blocked turn rejected');
+      await lab.clickOn(item('cancel'));
+      await lab.step(4);
+      await lab.clickOn(item('saveExit'));
+      await lab.step(4);
+      if (table().at[1] !== 2.75 || furnitureNode('war').rotation.y) found.problems.push('Saved an invalid turn');
+      await lab.press('KeyH');
+      await lab.step(5);
       await lab.click(aim(3.25, 2.2, .5));
-      if (item('loft').textContent !== 'Move up') found.problems.push('Could not lift the reading stool: ' + status());
+      if (item('loft').textContent !== '↑ To loft') found.problems.push('Could not lift the reading stool: ' + status());
       // (the glide is a cut under reduced motion, which the lab's pages ask for)
       await lab.reduceMotion(false);
       const start = G.camera.position.clone();
@@ -247,7 +307,7 @@ const STATE: Steps = {
       const stand = HOUSE_OBJECTS.find(o => o.id === 'curioSpot-loft-stand')!;
       await lab.click(aim(4.2, -2.05, 2.98));
       await lab.step(3);
-      if (item('ground').textContent !== 'Move down') found.problems.push('Could not pick the bedside stand: ' + status());
+      if (item('ground').textContent !== '↓ To ground') found.problems.push('Could not pick the bedside stand: ' + status());
       await lab.clickOn(item('ground'));
       await lab.step(48);
       await lab.tap(aim(-1, 6.25, 0));
@@ -259,7 +319,13 @@ const STATE: Steps = {
       await lab.step(48);
       await lab.tap(aim(-1.25, -2.25, 2.4));
       await lab.step(3);
-      if (!item('save').disabled || stand.floor !== 0) found.problems.push('Allowed the stand on the stair landing');
+      if (item('save').disabled || !status().includes('blocked')) found.problems.push('Landing not flagged');
+      await lab.clickOn(item('undo'));
+      await lab.clickOn(item('ground'));
+      await lab.step(48);
+      await lab.click(aim(-1, 6.25, .58));
+      await lab.clickOn(item('loft'));
+      await lab.step(48);
       await lab.tap(aim(4.25, -2, 2.4));
       await lab.step(4);
       if (Number(stand.floor) !== 2.4 || stand.at[0] !== 4.25) found.problems.push('Stand did not go upstairs: ' + status());
@@ -308,6 +374,7 @@ const STATE: Steps = {
           found.problems.push('Orders or options stayed expanded');
         }
         await lab.clickOn(item('cancel'));
+        if (boxOf(item('discard')).width) await lab.clickOn(item('discard'));
         holdShopClock(null);
       }
       await lab.press('KeyH');

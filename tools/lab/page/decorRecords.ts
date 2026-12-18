@@ -484,9 +484,11 @@ async function menuUsed(lab: Lab, f: Findings, canary: boolean): Promise<void> {
   if (objectNear() !== o) f.problems.push(`at the curios lectern the object near is ${objectNear()?.id ?? 'none'}`);
   const says = labelSays(o).says;
   f.lines.push(`at the curios lectern: "${says}"`);
-  if (!says.includes('Arrange curios')) f.problems.push(`the curios lectern's prompt says "${says}"`);
+  if (!says.includes('Arrange Homestead')) f.problems.push(`the curios lectern's prompt says "${says}"`);
   f.moments.push(await lab.screen('decor-lectern-third', ['at the curios lectern, over the shoulder']));
   await lab.step(1, () => ({ keys: ['e'] }));
+  await lab.step(SETTLE);
+  await lab.clickOn(document.querySelector('#homeBook [data-page=curios]')!);
   await lab.step(SETTLE);
   if (!menuShown()) {
     f.problems.push('E at the curios lectern opened no menu');

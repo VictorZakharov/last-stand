@@ -24,6 +24,7 @@ const AT = { x: 1.25, z: 7.25 };
 
 /** each piece's height (m), its camera's aim and distance */
 const HEIGHTS: Record<FurnitureId, number> = {
+  doorCase: 2.6, trophyCase: 2.6, hallCase: 2.6, openShelf: 1.95, trophies: 2.16,
   bed: 1.1, blanket: .63, bedside: .62, runner: .018, press: 1.91, wash: 1,
   war: 1.04, chess: 1.07, round: .88, reading: 1.08, writing: 1.07, chest: .85,
   drawers: 1.02, stool: .52, clerk: .52, blue: .018, red: .018,

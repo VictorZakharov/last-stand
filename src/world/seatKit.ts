@@ -20,6 +20,8 @@ export interface Seat {
   ground?: boolean;
   /** Pull the stool out to play. Its cushion is still under the keyboard at approach. */
   piano?: boolean;
+  /** Height of a padded seat above its floor and the usable span between bolsters. */
+  cushion?: { height: number; left: number; right: number };
   /** Quilt height above the floor. The headboard is at local +X. */
   bed?: number;
   /** A movable stool belongs to its own floor, even directly above another seat. */
@@ -105,6 +107,7 @@ export function fireSeat(o: Obstacle, outline: OutlineTarget[]): Seat {
 /** The seat's top over (`x`, `z`) as drawn (m), or -Infinity where none of it is (a fire's, the floor). */
 export function seatTopAt(s: Seat, x: number, z: number): number {
   if (s.ground) return groundHeight(x, z);
+  if (s.cushion) return (s.floor ?? 0) + s.cushion.height;
   _ray.set(_from.set(x, 3 + (s.floor ?? 0), z), _down);
   _ray.far = 3;
   let top = -Infinity;

@@ -408,6 +408,38 @@ const FLOATING: Sheet = [
 ];
 
 /** The curios' placement menu drawn by the engine from now on, the page's out of sight. */
+const symbols: Record<string, string> = {
+  furniture: 'M6 11V5Q12 1 18 5V11M4 12H20V16H4ZM6 16L5 22M18 16L19 22M10 6V9M14 6V9',
+  curios: 'M8 3H16L14 7C14 11 21 10 19 16Q18 20 14 21H10Q6 20 5 16C3 10 10 11 10 7ZM10 7H14M5 14H19M8 18H16',
+  finishes: 'M3 3H21V10H15V14H9V10H3ZM4 10H20M10 14V20A2 2 0 0 0 14 20V14M7 3V7M11 3V6',
+  plans: 'M3 3H21V21H3ZM3 12H10M9 3V8M15 10H21M14 21V15H10',
+};
+
 export function drawCurios(): void {
+  drawModal('homeBook', [
+    { at: '.hb-box', box: () => ({ width: 476, gap: SHORT() ? 4 : 12, padding: SHORT() ? 10 : 20 }),
+      look: { fill: ['#271b12', '#110c09'], border: '#93683d', radius: 7 } },
+    { at: '.sm-title', box: { margin: 0 }, text: () => ({ size: SHORT() ? 21 : 26, align: 'center' }) },
+    { at: '.hb-pages', flex: true, box: () => ({ width: '100%', gap: SHORT() ? 4 : 8 }) },
+    { at: '[data-page]', flex: true, hits: true,
+      box: () => ({ direction: 'row', alignItems: 'center', padding: [5, 14], border: 1,
+        minHeight: SHORT() ? 46 : 72, gap: 14, width: '100%' }),
+      look: { fill: ['#36281a', '#211912'], border: '#765837', radius: 3 }, hover: { lit: 1.3 } },
+    { at: '[data-page] i', box: { width: 30, height: 30 }, paint: el => {
+      const name = el.parentElement!.dataset.page!;
+      return { key: 'home book ' + name, size: [48, 48], paint: c => {
+        c.scale(2, 2);
+        c.strokeStyle = GOLD;
+        c.lineWidth = 1.4;
+        c.lineJoin = c.lineCap = 'round';
+        c.stroke(new Path2D(symbols[name]));
+      } };
+    } },
+    { at: '[data-page] span', flex: true, box: { grow: 1, basis: 0, gap: 2 }, text: { align: 'start' } },
+    { at: '[data-page] b', text: { face: 'display', weight: 700, size: 18, color: PALE } },
+    { at: '[data-page] small', box: () => ({ display: SHORT() ? 'none' : 'flex' }), text: { size: 15, color: INK } },
+    { at: '[data-page] em', text: { size: 24, color: GOLD } },
+    { at: '.hb-close', box: { minHeight: 33 } },
+  ]);
   drawModal('curios', [...FRAMEWORK, ...CARDS, ...ROOM, ...FOOT, ...FLOATING, ...homeArt]);
 }

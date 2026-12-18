@@ -1,3 +1,13 @@
+  <div id="homeBook" class="modal hidden"><div class="modal-box hb-box" role="dialog" aria-labelledby="hb-title">
+    <div class="sm-title" id="hb-title">Arrange Homestead</div>
+    <div class="hb-pages">
+      <button data-page="furniture"><i></i><span><b>Furniture</b><small>Move, rotate and store pieces</small></span><em>›</em></button>
+      <button data-page="curios"><i></i><span><b>Curios</b><small>Arrange your collection</small></span><em>›</em></button>
+      <button data-page="finishes"><i></i><span><b>Finishes</b><small>Floors, walls and railings</small></span><em>›</em></button>
+      <button data-page="plans"><i></i><span><b>Layouts</b><small>Save or restore both floors</small></span><em>›</em></button>
+    </div>
+    <button class="link hb-close">Close</button>
+  </div></div>
   <div id="curios" class="modal hidden"><div class="modal-box cu-box" role="dialog" aria-labelledby="cu-title">
     <!-- where the slot's curios stand in the player's house (ui/screens/curios/curios.ts): the curios owned as cards first, then the room drawn with its spots, in the order they're chosen; on a phone each a tab -->
     <div class="cu-top"><span class="cu-top-left"><button class="btn cu-auto" title="Lays out the ticked curios over the room, spread apart"><i class="cu-auto-mark" aria-hidden="true"></i>Auto-place</button></span><div class="sm-title" id="cu-title">Curios</div><span class="cu-count"></span></div>
@@ -13,7 +23,7 @@
       <div class="cu-col cu-col-spots tab-off"><div class="cu-room" role="group" aria-label="Your house"></div></div>
     </div>
     <p class="cu-said" role="status"></p>
-    <div class="cu-row"><button class="btn cu-store" disabled>Put away</button><button class="btn cu-arrange">Arrange Home</button><button class="btn primary cu-close">Done</button></div>
+    <div class="cu-row"><button class="btn cu-store" disabled>Put away</button><button class="btn cu-arrange">Furniture</button><button class="btn primary cu-close">Done</button></div>
     <!-- the replace warning, over the box: a curio placed on a filled spot, or Auto-place moving pieces set out -->
     <div class="cu-confirm hidden" role="alertdialog" aria-modal="true" aria-labelledby="cu-confirm-words"><div class="cu-confirm-card"><p class="cu-confirm-words" id="cu-confirm-words"></p><div class="cu-confirm-row"><button class="btn cu-confirm-no">Cancel</button><button class="btn primary cu-confirm-yes">Replace</button></div></div></div>
   </div></div>

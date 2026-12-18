@@ -374,11 +374,13 @@ function owned(): DecorId[] {
 }
 
 /** In the hero's house with `OWNED` curios his, the curios lectern used. */
-export async function openCuriosState(lab: Lab, empty = false): Promise<void> {
+export async function openCuriosState(lab: Lab, empty = false, book?: () => Promise<void>): Promise<void> {
   keepProfile();
   G.profile.decor = empty ? [] : owned();
   await intoHouse(lab, 'home');
   await useObject(lab, 'homeCurios');
+  if (book) await book();
+  await lab.clickOn(document.querySelector('#homeBook [data-page=curios]')!);
   await untilShown(lab, CURIOS);
 }
 
