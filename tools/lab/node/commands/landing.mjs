@@ -90,8 +90,18 @@ async function recordGallery(page, folder) {
   await page.locator('#gallery[open]').waitFor({ state: 'hidden' });
   await page.locator('#heroes').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
   await wait(300);
+  const strip = page.locator('.warrior .skill-strip');
+  const box = await strip.boundingBox();
+  const x = box.x + box.width * .88;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - box.width * .68, y, { steps: 26 });
+  if (await strip.evaluate(el => el.scrollLeft < el.clientWidth / 2)) throw Error('Skills did not follow the drag');
+  await page.mouse.up();
+  await wait(550);
   await page.click('.warrior .forward');
-  await wait(500);
+  await wait(550);
   await page.click('.mage .forward');
   await wait(500);
   await page.click('.ranger .forward');
@@ -114,16 +124,17 @@ async function checkTouch(page) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
   const row = page.locator('.warrior .skills');
+  const strip = row.locator('.skill-strip');
   const names = await row.locator('[data-effect]').evaluateAll(all => all.map(el => el.ariaLabel));
   const chosen = () => row.locator('[aria-pressed="true"]').getAttribute('aria-label');
   await row.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await row.locator('[data-effect]').nth(2).tap();
   await row.locator(`[aria-pressed="true"][aria-label="${names[2]}"]`).waitFor({ timeout: 1200 });
-  await swipe(row, -180);
-  await wait(300);
-  if (await chosen() !== names[3]) throw Error('Left swipe did not reveal the next three Warrior skills');
-  await swipe(row, 180);
-  await wait(300);
+  await swipe(strip, -180);
+  await wait(500);
+  if (names.indexOf(await chosen()) < 3) throw Error('Swiping left did not reveal new Warrior skills');
+  await swipe(strip, 180);
+  await wait(500);
   if (await chosen() !== names[0]) throw Error('Right swipe did not return to the first Warrior skill');
   await row.locator('[data-effect]').nth(1).tap();
   await row.locator(`[aria-pressed="true"][aria-label="${names[1]}"]`).waitFor({ timeout: 1200 });
@@ -148,8 +159,17 @@ async function filmVisit(page, url, folder, phone, launchOnly = false) {
   const { writeLoading } = await import('../loadingFilm.mjs');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
-  await page.addInitScript(() => {
+  await page.addInitScript(checkWorkers => {
+    if (checkWorkers) {
+      window.Worker = new Proxy(Worker, {
+        construct(target, args) {
+          if (/\/(pbr|hands|stump|fireBake)\.worker-/.test(String(args[0]))) window.firstJob ??= performance.now();
+          return Reflect.construct(target, args);
+        },
+      });
+    }
     window.addEventListener('pagereveal', event => {
+      event.viewTransition?.finished.then(() => { window.zoomEnd = performance.now(); });
       event.viewTransition?.ready.then(() => {
         const animations = document.getAnimations();
         const names = animations.map(a => a.animationName);
@@ -157,7 +177,7 @@ async function filmVisit(page, url, folder, phone, launchOnly = false) {
         window.launch = names.filter(name => name?.includes('launch-crest') || name === 'ld-arrive');
       }, error => { window.launch = [error.message]; });
     });
-  });
+  }, launchOnly);
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
   if (phone) await checkTouch(page);
@@ -187,8 +207,8 @@ async function filmVisit(page, url, folder, phone, launchOnly = false) {
   if (!phone && !launchOnly && (!await page.locator('.wake').count() || !await page.locator('.company').evaluate(el => el.style.getPropertyValue('--dx')))) {
     throw Error('Mouse moved without a wake or parallax');
   }
-  // Keep the real inline loading scene, stopping short of the game renderer.
-  await page.route('**/assets/*.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
+  // Films end on the real inline scene. The focused launch check also starts the game.
+  if (!launchOnly) await page.route('**/assets/*.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
   if (launchOnly) await page.route('**/loading-shield.webp', async route => {
     await wait(550);
     await route.continue();
@@ -198,7 +218,12 @@ async function filmVisit(page, url, folder, phone, launchOnly = false) {
   await page.waitForURL(url + 'play');
   await page.locator('#loading.painted').waitFor();
   await page.waitForFunction(() => window.launch, null, { polling: 100, timeout: 3500 });
-  await wait(1200);
+  if (launchOnly) {
+    await page.waitForFunction(() => window.zoomEnd && window.firstJob, null, { polling: 60, timeout: 6500 });
+    const gap = await page.evaluate(() => Math.round(window.firstJob - window.zoomEnd));
+    console.log('First game worker relative to zoom end:', gap, 'ms');
+    if (gap < 0) throw Error('Game startup competed with the Play zoom');
+  } else await wait(1200);
   const frames = await recording?.stop();
   if (frames && frames.length < 15) throw Error('Too few frames for a real-time film');
   const launch = await page.evaluate(() => window.launch);
@@ -233,6 +258,37 @@ async function checkZoom(browser, url, folder) {
   }
 }
 
+// Check the browser's actual CSS positions against the decoded sheet, before warming any
+// thumbnails. A row of empty buttons with the right labels used to pass the selector tests.
+async function checkSkills(page) {
+  const count = await page.evaluate(async () => {
+    const buttons = [...document.querySelectorAll('[data-effect] span')];
+    const sheet = new Image();
+    sheet.src = getComputedStyle(buttons[0]).backgroundImage.slice(5, -2);
+    if (!/\/assets\/skills-[\w-]+\.webp$/.test(sheet.src)) throw Error('Missing hashed skill sheet');
+    await sheet.decode().catch(() => { throw Error('Cannot decode ' + sheet.src); });
+    const cells = new Set();
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    for (const icon of buttons) {
+      const style = getComputedStyle(icon);
+      const [cols, rows] = style.backgroundSize.split(' ').map(parseFloat);
+      const w = sheet.width * 100 / cols;
+      const h = sheet.height * 100 / rows;
+      const x = Math.round(parseFloat(style.backgroundPositionX) * (sheet.width - w) / 100);
+      const y = Math.round(parseFloat(style.backgroundPositionY) * (sheet.height - h) / 100);
+      const cell = [x, y].join(',');
+      if (cells.has(cell) || !style.backgroundImage.includes(sheet.src)) throw Error('Incorrect skill sheet position');
+      cells.add(cell);
+      ctx.clearRect(0, 0, 32, 32);
+      ctx.drawImage(sheet, x, y, w, h, 0, 0, 32, 32);
+      const pixels = ctx.getImageData(0, 0, 32, 32).data;
+      if (!pixels.some((v, i) => i % 4 !== 3 && v > 90)) throw Error('Blank icon for ' + icon.parentElement.ariaLabel);
+    }
+    return cells.size;
+  });
+  console.log(count + ' distinct skill icons from a single sheet');
+}
+
 async function checkHome(page, url, { canary, film }) {
   const failures = [];
   const folder = join(OUT, 'landing');
@@ -252,6 +308,7 @@ async function checkHome(page, url, { canary, film }) {
   page.setDefaultTimeout(15000);
   await page.goto(url);
   await page.getByText('7 online').waitFor();
+  await checkSkills(page);
   count = 8;
   await page.evaluate(() => {
     const game = new BroadcastChannel('last-stand-online');
@@ -309,14 +366,15 @@ async function checkHome(page, url, { canary, film }) {
     const labels = await row.locator('[data-effect]').evaluateAll(all => all.map(el => el.ariaLabel));
     const seen = new Set();
     for (let i = 0; i < Math.ceil(labels.length / 3); i++) {
-      const names = await row.locator('[data-effect]:visible').evaluateAll(all => all.map(el => el.ariaLabel));
+      if (i) await row.locator('.forward').click();
+      const names = await row.locator('[data-effect]:not([inert])').evaluateAll(all => all.map(el => el.ariaLabel));
       if (names.length !== 3) failures.push(`${hero} shows ${names.length} skills`);
       names.forEach(name => seen.add(name));
-      await row.locator('.forward').click();
     }
     if (seen.size !== labels.length || seen.size <= 3) failures.push('missing skills for ' + hero);
     await row.locator('.back').click();
     await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Home');
     await row.locator('[aria-pressed="true"][aria-label="' + labels[0] + '"]').waitFor();
   }
   await page.mouse.move(0, 0);

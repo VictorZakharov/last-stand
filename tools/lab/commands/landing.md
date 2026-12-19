@@ -1,6 +1,8 @@
 After `npm run build`, serve its result under a Pages subpath. Check the page's widths, the online count
 (sample responses including zero, a missing count and a game checking in from another tab), mobile navigation,
 guide, screenshot controls, every hero's full set of skills, Play links and old room invites and sign-in returns.
+Before warming the individual pictures, check that each icon's CSS position selects a distinct nonempty
+cell on one locally served sprite sheet. The recording checks that icons move while a drag is held.
 Desktop and phone pictures go to `out/landing`. The zoom checks combine seven window sizes and pixel ratios,
 including 175% zoom with 125% OS scaling in `zoom-175.jpg`.
 `--canary` points the main Play button back at the home page and must catch it. Finally install the
@@ -14,5 +16,6 @@ review it and copy it to `docs/screenshots/landing.jpg`. The next build gives it
 in `out/landing/landing-loading.mp4`, the phone launch in `phone-loading.mp4` and gallery and skill navigation
 in `gallery-loading.mp4`. Only the game module is held back at launch. For just the touch swipes, taps and the
 two transitions without recording, run `npm run lab -- landing --launch`. This delays the loading artwork by
-550 ms to check that the zoom waits for it and then finishes. Both runs check for the shared crest animation
+550 ms to check that the zoom waits for it and then finishes. This run also starts the game through the
+first art worker and checks that the zoom finished before it. Both runs check for the shared crest animation
 on the incoming page. Seeing the destination URL alone still passes if Chrome skips the animation.

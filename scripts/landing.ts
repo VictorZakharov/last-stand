@@ -46,23 +46,55 @@ const EFFECTS: Record<string, string> = {
 
 const attribute = (text: string) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
+// Stretch the sheet by an integer number of cells. A position of 100% lines up the last
+// cell's right/bottom edge, so the spacing denominator is the number of gaps.
+const ICONS = [...new Set(Object.values(CLASSES).flatMap(c => c.skills.map(s => s.impl)))].filter(id => id !== 'potion');
+const COLUMNS = 8;
+const ROWS = Math.ceil(ICONS.length / COLUMNS);
+const CELL = 104;
+const percent = (n: number, count: number) => 100 * n / Math.max(1, count - 1) + '%';
+
+async function skillSheet(root: string): Promise<Buffer> {
+  const canvas = createCanvas(COLUMNS * CELL, ROWS * CELL);
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  for (const [i, id] of ICONS.entries()) {
+    const image = await loadImage(readFileSync(join(root, 'src/ui/skillArt', id + '.webp')));
+    ctx.drawImage(image, (i % COLUMNS) * CELL, Math.floor(i / COLUMNS) * CELL, CELL, CELL);
+  }
+  return canvas.encodeSync('webp', 82);
+}
+
 export function landingSkills(): Plugin {
   return {
     name: 'last-stand-landing-skills',
+    configureServer(server) {
+      server.middlewares.use('/landing-skills.webp', async (_req, res, next) => {
+        try {
+          const sheet = await skillSheet(server.config.root);
+          res.setHeader('Content-Type', 'image/webp');
+          res.end(sheet);
+        } catch (error) { next(error); }
+      });
+    },
     transformIndexHtml: {
       order: 'pre',
-      handler: html => html.replace(/<!-- skills: (\w+) -->/g, (_, hero: string) => {
+      handler: (html, ctx) => html.replace(/<!-- skills: (\w+) -->/g, (_, hero: string) => {
         const skills = CLASSES[hero].skills.filter(skill => skill.impl !== 'potion');
         const order = Object.keys(EFFECTS);
         const rank = (id: string) => Object.hasOwn(EFFECTS, id) ? order.indexOf(id) : order.length;
         skills.sort((a, b) => rank(a.impl) - rank(b.impl));
         const buttons = skills.map(({ impl: id, name, desc }, index) => {
-          return `<button aria-label="${attribute(name)}" aria-pressed="${index === 0}" data-effect="${attribute(EFFECTS[id] ?? desc)}"${index < 3 ? '' : ' hidden'}>
-              <img loading="lazy" src="/src/ui/skillArt/${id}.webp" data-thumbnail="104" fetchpriority="low" width="104" height="104" alt="" />
-            </button>`;
+          const cell = ICONS.indexOf(id);
+          const position = percent(cell % COLUMNS, COLUMNS) + ' ' + percent(Math.floor(cell / COLUMNS), ROWS);
+          return `<button aria-label="${attribute(name)}" aria-pressed="${index === 0}" data-effect="${attribute(EFFECTS[id] ?? desc)}"${index < 3 ? '' : ' inert'}>
+                <span style="background-position:${position}${ctx.server ? ';background-image:url(/landing-skills.webp)' : ''}"></span>
+              </button>`;
         });
         return `<button class="back" aria-label="Previous ${hero} skills"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
-            ${buttons.join('\n            ')}
+            <div class="skill-strip" style="--sheet-size:${COLUMNS * 100}% ${ROWS * 100}%">
+              ${buttons.join('\n              ')}
+            </div>
             <button class="forward" aria-label="Next ${hero} skills"><svg aria-hidden="true"><use href="#arrow"/></svg></button>`;
       }),
     },
@@ -97,6 +129,7 @@ export function landingArt(): Plugin {
       const share = emit('landing.jpg', read('docs/screenshots/landing.jpg'));
       const crest = emit('crest.webp', await webp(read('public/loading-shield.webp'), 800, 84));
       const party = emit('heroes.webp', await webp(read('src/ui/gearPortraits.webp'), 960, 82));
+      const sheet = emit('skills.webp', await skillSheet(root));
       // Bake the six octaves of smoke once instead of rasterizing SVG filters at several sizes on first paint.
       const sky = new Resvg(read('src/ui/styles/sky.svg')).render().asPng();
       const dial = emit('sky.webp', await webp(sky, 940, 84, '#120907'));
@@ -107,7 +140,9 @@ export function landingArt(): Plugin {
   <link rel="preload" as="image" href="./${dial}" fetchpriority="high">
   <link rel="preload" as="image" href="./${crest}" fetchpriority="high">
   <link rel="preload" as="image" href="./${party}" fetchpriority="high">
+  <link rel="preload" as="image" href="./${sheet}" fetchpriority="low">
   <style>
+    body .skill-strip button[data-effect] span { background-image: url(./${sheet}) }
     body .brand { background-image: url(./${crest}) }
     body .portrait { background-image: url(./${party}) }
     body .sky, body .classes .painting::before { background-image: url(./${dial}) }

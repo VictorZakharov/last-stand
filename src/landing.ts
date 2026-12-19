@@ -44,64 +44,95 @@ if (typeof BroadcastChannel !== 'undefined') {
   new BroadcastChannel('last-stand-online').onmessage = refreshPlayers;
 }
 
-// Keep a group of three visible per hero. On the last page overlap a skill or two so each
-// card stays the same width, but highlight the first new skill.
+// Let the browser handle touch momentum and trackpad scrolling. Mouse drags use the same
+// scroll position, with a short projection of release velocity before snapping to a skill.
 for (const card of document.querySelectorAll('.classes article')) {
   const row = card.querySelector<HTMLElement>('.skills')!;
-  const skills = [...row.querySelectorAll<HTMLButtonElement>('button[data-effect]')];
+  const strip = row.querySelector<HTMLElement>('.skill-strip')!;
+  const skills = [...strip.querySelectorAll('button')];
+  const back = row.querySelector<HTMLButtonElement>('.back')!;
+  const forward = row.querySelector<HTMLButtonElement>('.forward')!;
   const effect = card.querySelector('.effect')!;
-  const pages = Math.ceil(skills.length / 3);
-  let page = 0;
+  const last = skills.length - 3;
+  const pitch = () => strip.getBoundingClientRect().width / 3;
+  const clamp = (index: number) => Math.max(0, Math.min(last, index));
+  let first = 0;
+  let selected: HTMLButtonElement;
+  let drag: { x: number; left: number; t: number; lastX: number; speed: number } | undefined;
+
   function select(skill: HTMLButtonElement): void {
-    for (const button of skills) button.setAttribute('aria-pressed', String(button === skill));
+    if (selected === skill) return;
+    selected?.setAttribute('aria-pressed', 'false');
+    selected = skill;
+    selected.setAttribute('aria-pressed', 'true');
     const name = document.createElement('strong');
     name.textContent = skill.ariaLabel;
     effect.replaceChildren(name, skill.dataset.effect!);
   }
-  function turn(direction: number): void {
-    page = (page + direction + pages) % pages;
-    const start = Math.min(page * 3, skills.length - 3);
-    skills.forEach((button, i) => { button.hidden = i < start || i >= start + 3; });
-    select(skills[page * 3]);
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      for (const button of skills.slice(start, start + 3)) {
-        button.animate({ translate: [`${direction * 50}% 0`, '0 0'], opacity: [.1, 1] }, { duration: 220, easing: 'ease-out' });
-      }
-    }
+  function visible(start: number): void {
+    const old = first;
+    first = start;
+    skills.forEach((button, i) => { button.inert = i < first || i >= first + 3; });
+    back.ariaDisabled = String(first === 0);
+    forward.ariaDisabled = String(first === last);
+    if (!selected || first !== old) select(skills[first > old ? Math.max(first, old + 3) : first]);
   }
-  select(skills[0]);
+  function scrollToSkill(index: number): void {
+    visible(clamp(index));
+    strip.scrollTo({ left: first * pitch(), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }
+  visible(0);
   for (const skill of skills) {
     skill.onclick = () => select(skill);
-    skill.onpointerenter = (event) => { if (event.pointerType === 'mouse') select(skill); };
+    skill.onpointermove = event => {
+      if (event.pointerType === 'mouse' && !drag && Math.abs(strip.scrollLeft - first * pitch()) < 1) select(skill);
+    };
   }
-  row.querySelector<HTMLButtonElement>('.back')!.onclick = () => turn(-1);
-  row.querySelector<HTMLButtonElement>('.forward')!.onclick = () => turn(1);
+  back.onclick = () => scrollToSkill(first - 3);
+  forward.onclick = () => scrollToSkill(first + 3);
   row.onkeydown = event => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const target = { ArrowLeft: first - 3, ArrowRight: first + 3, Home: 0, End: last };
+    if (!Object.hasOwn(target, event.key)) return;
     event.preventDefault();
-    turn(event.key === 'ArrowLeft' ? -1 : 1);
-    skills[page * 3].focus({ preventScroll: true });
+    scrollToSkill(target[event.key as keyof typeof target]);
+    selected.focus({ preventScroll: true });
   };
-  let start: PointerEvent | undefined;
-  row.onpointerdown = event => {
-    if (!event.isPrimary || event.button !== 0) return;
-    start = event;
+  const finishScroll = () => {
+    if (!drag) visible(clamp(Math.round(strip.scrollLeft / pitch())));
+  };
+  strip.addEventListener('scrollend', finishScroll);
+  if (!('onscrollend' in window)) {
+    let settle: number;
+    strip.onscroll = () => {
+      clearTimeout(settle);
+      settle = window.setTimeout(finishScroll, 100);
+    };
+  }
+  strip.onpointerdown = event => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    drag = { x: event.clientX, lastX: event.clientX, t: event.timeStamp, left: strip.scrollLeft, speed: 0 };
     (event.target as Element).setPointerCapture(event.pointerId);
   };
-  row.onpointermove = event => {
-    if (!start || event.pointerId !== start.pointerId) return;
-    // Capture a drag on the row before release, so the starting icon doesn't also get a tap.
-    if (Math.abs(start.clientX - event.clientX) > 12) row.setPointerCapture(event.pointerId);
+  strip.onpointermove = event => {
+    if (!drag || event.pointerType !== 'mouse') return;
+    if (Math.abs(drag.x - event.clientX) < 5 && !strip.classList.contains('dragging')) return;
+    strip.setPointerCapture(event.pointerId);
+    strip.classList.add('dragging');
+    strip.scrollLeft = drag.left + drag.x - event.clientX;
+    const dt = event.timeStamp - drag.t;
+    if (dt > 0) drag.speed = (drag.lastX - event.clientX) / dt;
+    drag.lastX = event.clientX;
+    drag.t = event.timeStamp;
   };
-  row.onpointerup = event => {
-    if (!start || event.pointerId !== start.pointerId) return;
-    const dx = start.clientX - event.clientX;
-    if (Math.abs(dx) > Math.max(30, Math.abs(start.clientY - event.clientY))) {
-      turn(Math.sign(dx));
-    }
-    start = undefined;
+  strip.onpointerup = strip.onpointercancel = event => {
+    if (!drag || event.pointerType !== 'mouse') return;
+    const speed = event.timeStamp - drag.t < 80 ? drag.speed : 0;
+    drag = undefined;
+    if (!strip.classList.contains('dragging')) return;
+    const target = Math.round((strip.scrollLeft + 130 * Math.max(-2, Math.min(2, speed))) / pitch());
+    strip.classList.remove('dragging');
+    scrollToSkill(target);
   };
-  row.onpointercancel = () => { start = undefined; };
 }
 
 // The three short answers share a spot above the labels so even the outermost one fits on a phone.

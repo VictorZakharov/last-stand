@@ -409,8 +409,6 @@ h2 {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 4%;
-    touch-action: pan-y pinch-zoom;
     user-select: none;
     margin: 24px 0 18px;
     background: linear-gradient(90deg, transparent 5%, $frame 35% 65%, transparent 95%) center / 100% 1px no-repeat;
@@ -418,25 +416,50 @@ h2 {
   .back, .forward {
     display: grid;
     place-items: center;
-    width: 12%;
+    width: max(44px, 14%);
     min-height: 48px;
     color: $gold;
     &:hover, &:focus-visible { color: white; }
+    &[aria-disabled="true"] { opacity: .4; color: $gold; cursor: $cursor; }
   }
   .back svg { transform: rotate(180deg); }
+  .skill-strip {
+    width: min(66%, 282px);
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    padding-block: 17px;
+    margin-block: -17px;
+    mask-image: linear-gradient(90deg, transparent, black 4% 96%, transparent);
+    &.dragging { scroll-snap-type: none; }
+  }
   button[data-effect] {
-    position: relative;
-    width: clamp(44px, 17%, 72px);
-    border-radius: 50%;
-    border: 1px solid $frame;
-    padding: 3px;
-    background: #110d0b;
-    box-shadow: 0 0 0 3px #080605;
-    &[aria-pressed="true"], &:focus-visible {
+    flex: 0 0 calc(100% / 3);
+    scroll-snap-align: start;
+    &:focus-visible { outline: 0; }
+    span {
+      display: block;
+      position: relative;
+      margin-inline: auto;
+      width: 80%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      border: 1px solid $frame;
+      padding: 3px;
+      background-size: var(--sheet-size);
+      background-origin: content-box;
+      background-clip: content-box;
+      background-repeat: no-repeat;
+      box-shadow: 0 0 0 3px #080605;
+      pointer-events: none;
+    }
+    &[aria-pressed="true"] span, &:focus-visible span {
       border-color: var(--light);
       box-shadow: inset 0 0 0 1px var(--light), 0 0 15px color-mix(in srgb, var(--light) 50%, transparent);
     }
-    &[aria-pressed="true"]::after {
+    &[aria-pressed="true"] span::after {
       content: '';
       position: absolute;
       bottom: -5px;
@@ -447,7 +470,6 @@ h2 {
       background: var(--light);
     }
   }
-  img { display: block; border-radius: 50%; width: 100%; height: auto; aspect-ratio: 1; pointer-events: none; }
   .effect {
     width: 84%;
     max-width: 18em;
