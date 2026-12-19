@@ -176,6 +176,10 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `villageTreesSeen.ts`: where the village's trees stand, kept as its build places them (`seeVillageTrees` from `village.ts`), for the minimap to draw their crowns (`ui/villageMinimap.ts`): the trees are placed by the village's own stream, and the minimap can't place them again without moving every prop placed after them. The minimap's plan is drawn again once they come (it may be drawn under the loading screen first).
 - `walkPath.ts`: a house's room's walk grid (quarter-metre cells, a 0.08 m margin), where a walk starts
   from, and what it leaves out: [`docs/agents/insights.md`](../../docs/agents/insights.md)'s The walk in a room.
+- `wall.ts`: `roomOut` predicts braking along a ray from the map centre. At the Hall of Heroes, a ray from the
+  right shoulder met the open door beside the hero and brought him to a stop with W held. Free layouts use
+  the centre ray for braking. `keepIn` still slides the whole body along the door. Check with
+  `lab village --only hallDoorWalk` (approach, restart beside either leaf, walk out, stop against both leaves).
 - `wall.ts`: a ray enters a part where it enters the part's box (`Part.box`, the world's axes; its sphere first, quicker
   to miss), and the parts are met in that order until the next is entered past a surface met. By the sphere alone, a
   room's walls (each run of plaster, panel, rail and skirting as long as the room round its middle) were entered at 0
