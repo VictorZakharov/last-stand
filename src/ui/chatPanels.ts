@@ -14,7 +14,7 @@ import { reducedMotion } from './kit/motion';
 import { uiScales } from './scale';
 import { input } from '../core/input';
 import { accent } from './diagFrame';
-import { cachedId, idOpen } from './domCache';
+import { cachedId, hasKept, idOpen } from './domCache';
 import { cornerKept } from './statusRowAt';
 import { statusRowSpan, type RowSpan } from './statusRowPanels';
 import type { Shadow, TextStyle } from './overlay/paint';
@@ -215,7 +215,7 @@ function followChat(): void {
   if (!page) return;
   // The passive log would cover the bottom-left word cards. Keep the
   // history and the normal Enter and touch paths for opening it.
-  const shows = !page.classList.contains('hidden') && (page.classList.contains('open') || !idOpen('wordwatch'));
+  const shows = !hasKept(page, 'hidden') && (hasKept(page, 'open') || !idOpen('wordwatch'));
   if (!chat && !shows) return;
   const touch = input.touchMode;
   if (chat && chat.touch !== touch) {
@@ -239,7 +239,7 @@ function followChat(): void {
   const most = touch
     ? Math.min(MOST_TOUCH, (innerWidth - shift - ROOM_CSS) / k)
     : Math.min(MOST, (innerWidth - clearX - shift - ROOM_CSS - moved) / k);
-  const open = page.classList.contains('open');
+  const open = hasKept(page, 'open');
   // (where the status row stands in the chat's column, as on a narrow window, the chat keeps clear of it: on touch the
   // row stacks down from the top, so the chat shows the lines that stand under it; on a desktop it stands over the
   // bar, so the chat stands over the row. Both overlapped on a phone, 832x384 at 3.75: `lab ui --states
@@ -255,7 +255,7 @@ function followChat(): void {
   const room = byRow && touch && row.top < innerHeight - up * k ? innerHeight - up * k - row.foot - ROW_CLEAR : Infinity;
   followLines(chat, page, open, room);
   chat.log.style({ justify: open ? 'start' : 'end', overflow: open ? 'scroll' : 'hidden' });
-  chat.log.look({ fill: open ? PANEL : CLEAR, opacity: fadeTo(chat, page, page.classList.contains('idle')),
+  chat.log.look({ fill: open ? PANEL : CLEAR, opacity: fadeTo(chat, page, hasKept(page, 'idle')),
     hits: open });
   chat.form.show(open);
   if (open && wasAtFoot) scrollTo(chat.log, Infinity);
@@ -282,7 +282,7 @@ function paintBubble(side: number, colour: string) {
 function followButton(): void {
   const page = cachedId<HTMLButtonElement>('btn-chat');
   if (!page) return;
-  const shows = !page.classList.contains('hidden');
+  const shows = !hasKept(page, 'hidden');
   if (!chatButton && !shows) return;
   if (!chatButton) {
     const root = new Panel(null, { position: 'absolute', inset: 0 }, {}, 'touch');
@@ -298,7 +298,7 @@ function followButton(): void {
   const beside = besidePanel();
   const leftCss = beside > 0 ? beside + BUTTON_BESIDE_CSS : BUTTON_LEFT_CSS;
   chatButton.button.style({ inset: [BUTTON_TOP, 'auto', 'auto', css(leftCss, 'touch')] });
-  const on = page.classList.contains('on');
+  const on = hasKept(page, 'on');
   chatButton.button.look({ border: on ? accent() : 'rgba(160,124,70,.6)' });
   const colour = accent();
   chatButton.button.inside[0].picture(`chat bubble ${colour}`, 20, 20, paintBubble(20, colour));

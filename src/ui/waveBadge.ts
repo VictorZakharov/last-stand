@@ -9,7 +9,7 @@ import { Panel, onFrame } from './kit/panel';
 import { standIn } from './kit/press';
 import type { TextStyle } from './overlay/paint';
 import { along, ease, now, reducedMotion } from './kit/motion';
-import { cachedId, idHas } from './domCache';
+import { cachedId, hasKept, idHas, readKept } from './domCache';
 
 const FRAME = '#a07c46';
 const GLOW = 'rgba(240,190,90,';
@@ -73,9 +73,6 @@ function hudShows(): boolean {
   return !idHas('hud', 'hidden') && !idHas('hud', 'lobby');
 }
 
-let gemLabelEl: HTMLElement | null = null;
-let gemNumEl: HTMLElement | null = null;
-let gemModeEl: HTMLElement | null = null;
 
 /** The badge brought up to its mirror on the page: its words, whether it shows, its fade and flare. */
 function follow(): void {
@@ -87,16 +84,16 @@ function follow(): void {
   const b = badge;
   b.root.show(shows);
   if (!shows) return;
-  if (!gemLabelEl || !gemLabelEl.isConnected) gemLabelEl = mirror.querySelector('.gem-label');
-  if (!gemNumEl || !gemNumEl.isConnected) gemNumEl = mirror.querySelector('.gem-num');
-  b.label.say(gemLabelEl?.textContent ?? '', LABEL);
-  b.num.say(gemNumEl?.textContent ?? '', NUM);
-  if (!gemModeEl || !gemModeEl.isConnected) gemModeEl = mirror.querySelector('.gem-mode');
-  const named = gemModeEl?.textContent ?? '';
+  // (its words read again only after a write in the badge, #1568)
+  const words = (selector: string): string =>
+    readKept(mirror, selector, () => mirror.querySelector(selector)?.textContent ?? '');
+  b.label.say(words('.gem-label'), LABEL);
+  b.num.say(words('.gem-num'), NUM);
+  const named = words('.gem-mode');
   b.ribbon.show(!!named);
   if (named) b.mode.say(named, MODE);
-  const isMorphed = mirror.classList.contains('morphed');
-  const isBack = mirror.classList.contains('back');
+  const isMorphed = hasKept(mirror, 'morphed');
+  const isBack = hasKept(mirror, 'back');
   const still = reducedMotion();
   if (isMorphed !== morphed) {
     const at = fadeNow();

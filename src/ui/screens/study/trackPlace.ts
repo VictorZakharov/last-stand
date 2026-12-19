@@ -8,6 +8,7 @@ import { shownBox } from '../../kit/press';
 import { safeInsets } from '../../kit/safeArea';
 import { shownIf } from '../../kit/shownOnPage';
 import { uiScales } from '../../scale';
+import { dataKept } from '../../domCache';
 
 /** the gap it keeps from what stands round it (css px) */
 const GAP = 8;
@@ -106,7 +107,7 @@ export function unplaceTrack(track: HTMLElement): void {
  *  and read only, a new place waited for the next one. */
 function keep(track: HTMLElement, at: { left: number; top: number; width: number } | null): void {
   const said = at ? `${at.left},${at.top},${at.width}` : '';
-  if (said === (track.dataset.at ?? '')) return;
+  if (said === (dataKept(track, 'at', true) ?? '')) return;
   placed = at;
   track.dataset.at = said;
 }

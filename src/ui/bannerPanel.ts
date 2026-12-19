@@ -8,7 +8,7 @@ import { standIn } from './kit/press';
 import { along, ease, keyframed, now } from './kit/motion';
 import type { TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
-import { cachedId } from './domCache';
+import { cachedId, dataKept } from './domCache';
 
 const TITLE: TextStyle = {
   face: 'display', size: 54, weight: 900, spacing: 4, color: '#f3e1b0', shadows: [
@@ -55,7 +55,7 @@ function follow(): void {
   const shows = shownOnPage(page);
   if (!drawn && !shows) return;
   drawn ??= make(page);
-  const count = page.dataset.shown ?? '';
+  const count = dataKept(page, 'shown') ?? '';
   if (count !== shownCount) {
     shownCount = count;
     begun = now();

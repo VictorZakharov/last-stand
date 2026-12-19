@@ -30,11 +30,11 @@ export interface DomCallsOptions {
 }
 
 /** the queries a frame a steady phase may make (none, #1568), the reads (a class, an attribute, a box) and the
- *  mutations: near none. The reads are held where #1568 left them (a party's fight 66 a frame, from main's 543 in a
- *  fight alone): about 30 followers each still read one class or text of the page's a frame, to move to the game's
- *  own state one by one, the budget lowered as they go */
+ *  mutations: near none. A follower reads its own element's class, words or data kept till a write there
+ *  (`readKept` in `src/ui/domCache.ts`), so the reads left are the kit's own as it follows a write (a party's
+ *  fight about 10 a frame, from main's 656) */
 const QUERIES_A_FRAME = 0;
-const READS_A_FRAME = 70;
+const READS_A_FRAME = 15;
 const MUTATIONS_A_FRAME = 2;
 /** frames counted a phase, and run before them so what a phase begins with has settled */
 const FRAMES = 120;

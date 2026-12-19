@@ -12,7 +12,7 @@ import { hideTooltip } from './tooltip';
 import { isTouch } from './touch';
 import { barLayout } from './menus';
 import { sfx } from '../core/audio';
-import { cachedId, idHas, setIdClass } from './domCache';
+import { cachedId, cachedQuery, idHas, setIdClass } from './domCache';
 import type { SkillKey } from '../types';
 import type { HeldStyle } from '../types';
 
@@ -30,7 +30,6 @@ let open = false;
 
 const book = () => document.getElementById('spellbook')!;
 const bar = () => document.getElementById('loadout-bar')!;
-const hud = () => document.getElementById('hud')!;
 const TOGGLES = ['lo-toggle', 'bb-toggle'];
 
 /** Whether the run's bottom bar is the key bar now: the bag open where it shows (`#hud.bag`, set by main.ts). */
@@ -53,8 +52,6 @@ export function initLoadoutEditor(changed: () => void): void {
   wireHotbar();
 }
 
-let bookHomeBarEl: HTMLElement | null = null;
-
 /** The skill book where the key bar is: over the run's bottom bar (under the Frenzy's pips) on a desktop, in the
  *  loadout's panel over its own row elsewhere. Moved only when its place changes. */
 export function placeBook(): void {
@@ -62,8 +59,7 @@ export function placeBook(): void {
   const isBar = barLayout();
   let home: HTMLElement;
   if (isBar) {
-    if (!bookHomeBarEl || !bookHomeBarEl.isConnected) bookHomeBarEl = hud().querySelector<HTMLElement>('.bb-book');
-    home = bookHomeBarEl!;
+    home = cachedQuery('#hud .bb-book')!;
   } else {
     home = cachedId('loadout')!;
   }

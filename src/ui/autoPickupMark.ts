@@ -13,7 +13,7 @@ import { autoPickup, AUTO_KEY } from '../game/floorAuto';
 import { bindTooltip, hideTooltip, type TooltipContent } from './tooltip';
 import { onFrame } from './kit/panel';
 import { input } from '../core/input';
-import { cachedId, idHas } from './domCache';
+import { cachedId, hasKept, idHas } from './domCache';
 import { panelsOpen } from './menus';
 import { villageCardOf } from './villageCard';
 
@@ -70,7 +70,7 @@ function sync(): void {
   if (!row) return;
   const want = autoMarkWanted();
   const alone = !barShows();
-  if (alone !== row.classList.contains('alone')) row.classList.toggle('alone', alone);
+  if (alone !== hasKept(row, 'alone', true)) row.classList.toggle('alone', alone);
   if (want === !!mark?.isConnected) return;
   if (want) row.appendChild(mark ??= made());
   else {

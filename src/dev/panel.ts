@@ -29,6 +29,7 @@ import { frameCounts } from './frameCounts';
 import { markOf, panelParts, partKey, partLabel, partsNote, shownCost } from './panelParts';
 import type { RarityId, Slot } from '../types';
 import './dev.scss';
+import { hasKept } from '../ui/domCache';
 
 let hooks: DevHooks;
 let panel: HTMLElement, fly: HTMLElement, tab: HTMLButtonElement;
@@ -64,7 +65,7 @@ let spawnGen = 0;
 const $ = <T extends HTMLElement = HTMLElement>(sel: string): T => panel.querySelector<T>(sel)!;
 const options = (list: [string, string][]): string => list.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
 
-export const panelOpen = (): boolean => !panel.classList.contains('hidden');
+export const panelOpen = (): boolean => !hasKept(panel, 'hidden', true);
 /** How far the panel reaches from the window's left edge as the engine draws it (css px), 0 drawn nowhere yet. */
 function panelReach(): number {
   const box = drawnAt(panel);

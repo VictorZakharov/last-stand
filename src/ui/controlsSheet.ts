@@ -5,6 +5,7 @@ import { accent } from './diagFrame';
 import { FRAME, FRAME_DARK, INK, INK_DIM, PANEL, WELL, alpha } from './kit/theme';
 import { uiScales } from './scale';
 import type { Rule, Sheet } from './kit/sheet';
+import { hasKept } from './domCache';
 
 /** A media query's answer now, its query made once (made afresh on each call, as every rule of every node asked it
  *  every frame, `matchMedia` was a tenth of the pause menu's 6 ms a frame: `lab ui --cost --profile`). */
@@ -18,7 +19,7 @@ export const SHORT_OR_UPRIGHT = mediaQuery('(max-height: 520px), (orientation: p
 /** CSS's `(max-height: 520px)`: a phone held sideways */
 export const SHORT = mediaQuery('(max-height: 520px)');
 /** the page in touch mode (`body.touch`) */
-export const TOUCH = (): boolean => document.body.classList.contains('touch');
+export const TOUCH = (): boolean => hasKept(document.body, 'touch');
 
 /** a hover's `filter: brightness(1.35)` */
 const LIT = 1.35;

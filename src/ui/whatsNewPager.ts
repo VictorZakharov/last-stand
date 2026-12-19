@@ -15,7 +15,7 @@
 // all fits in view.
 import { drawnFor } from './kit/press';
 import { onFrame } from './kit/kitCounts';
-import { cachedQuery, idOpen } from './domCache';
+import { cachedQuery, hasKept, idOpen } from './domCache';
 import { scrollRoom, scrollTo } from './kit/scroll';
 import { uiHolding } from '../engine/ui';
 import { uiScales } from './scale';
@@ -147,7 +147,7 @@ function show(view: View | null): void {
   const { pager, labels } = els;
   const { days, columns, revision } = columnsNow();
   const across = !!view && columns > IN_VIEW;
-  if (across !== lastAcross || pager.classList.contains('none') === across) {
+  if (across !== lastAcross || hasKept(pager, 'none') === across) {
     pager.classList.toggle('none', !across);
     lastAcross = across;
   }
@@ -209,7 +209,8 @@ function settle(view: View): void {
 function follow(): void {
   if (NEWS_AHEAD.closedSkipped && !idOpen('pause')) return;
   if (NEWS_AHEAD.hiddenSkipped) {
-    if (cachedQuery('#pause .pb-news')?.classList.contains('off')) return;
+    const page = cachedQuery('#pause .pb-news');
+    if (page && hasKept(page, 'off')) return;
   }
   const view = viewNow();
   headColumns(view !== null);

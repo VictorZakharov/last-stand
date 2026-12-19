@@ -4,6 +4,7 @@
 // `hud.ts` writes only as the stacks change, so it's painted again only then. Painted in px of its art (the atlas's
 // context is scaled already), `scale` for the shadows alone.
 import { drawText, measure, type TextStyle } from './overlay/paint';
+import { hasKept } from './domCache';
 
 /** A pip as the page shows it: shown at all, lit, one past the usual cap, its colour. */
 interface Pip { shown: boolean; on: boolean; extra: boolean; color: string }
@@ -31,20 +32,19 @@ const labelSizes: { normal?: { w: number; h: number }; full?: { w: number; h: nu
 
 /** What the page's `#frenzy` shows now (pip elements cached once so `followFrenzy` runs no `querySelectorAll`). */
 export function frenzyOf(page: HTMLElement): Frenzy {
-  const looks = page.classList;
-  if (looks.contains('hidden')) return { shown: false, full: false, unchained: false, pips: [] };
+  if (hasKept(page, 'hidden')) return { shown: false, full: false, unchained: false, pips: [] };
   let els = pipEls.get(page);
   if (!els || (els.length > 0 && !els[0].isConnected)) {
     els = [...page.querySelectorAll<HTMLElement>('.fz-pips i')];
     pipEls.set(page, els);
   }
   const pips = els.map((pip) => ({
-    shown: pip.classList.contains('shown'),
-    on: pip.classList.contains('on'),
-    extra: pip.classList.contains('extra'),
+    shown: hasKept(pip, 'shown'),
+    on: hasKept(pip, 'on'),
+    extra: hasKept(pip, 'extra'),
     color: pip.style.getPropertyValue('--c') || '#ff8a40',
   }));
-  return { shown: true, full: looks.contains('full'), unchained: looks.contains('unchained'), pips };
+  return { shown: true, full: hasKept(page, 'full'), unchained: hasKept(page, 'unchained'), pips };
 }
 
 /** The key it's painted again by. */

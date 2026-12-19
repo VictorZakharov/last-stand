@@ -134,3 +134,77 @@ export function readWhenWritten<T>(
     return value;
   };
 }
+
+/** what's been read of an element, by what was asked: kept till a write in it */
+type Answers = Map<string, unknown>;
+
+/** One observer for the elements read whole (a write anywhere in one forgets its answers), one for those read for
+ *  their own attributes and children alone (a class, data, the list of them), with each element's answers. */
+interface Watch {
+  observer: MutationObserver | null;
+  answers: WeakMap<Node, Answers>;
+  options: MutationObserverInit;
+  /** whether a write's target may be inside the element read, its answers then its ancestor's */
+  inside: boolean;
+}
+const whole: Watch = {
+  observer: null, answers: new WeakMap(), inside: true,
+  options: { subtree: true, childList: true, attributes: true, characterData: true },
+};
+const own: Watch = { observer: null, answers: new WeakMap(), inside: false, options: { childList: true, attributes: true } };
+
+/** The answers each write in `records` makes stale forgotten. */
+function forget(watch: Watch, records: MutationRecord[]): void {
+  for (const record of records) {
+    for (let at: Node | null = record.target; at; at = watch.inside ? at.parentNode : null) {
+      watch.answers.get(at)?.clear();
+    }
+  }
+}
+
+/** Every write so far seen, its answers forgotten: called as the kit's frame begins (`beginFrame`), so its
+ *  followers read what the game wrote earlier in the frame; the records are delivered between tasks too. */
+export function takeKeptWrites(): void {
+  for (const watch of [whole, own]) if (watch.observer) forget(watch, watch.observer.takeRecords());
+}
+
+/** `read()` of `element`, asked as `question`, worked out again only after a write in the element (an attribute,
+ *  a child, a word; with `ownOnly`, a write of its own attributes or children alone: its class, its data, its
+ *  list): a follower read its own element's class, words or data every frame, though they change only as the game
+ *  writes them (#1568). Asked with no call into the page: what was written since the kit's frame began, or since
+ *  the last task, is seen only where it's asked `fresh` (game code that writes and reads its own element). */
+export function readKept<T>(element: Element, question: string, read: () => T, ownOnly = false, fresh = false): T {
+  const watch = ownOnly ? own : whole;
+  if (fresh) takeKeptWrites();
+  let answers = watch.answers.get(element);
+  if (!answers) {
+    answers = new Map();
+    watch.answers.set(element, answers);
+    watch.observer ??= new MutationObserver((records) => forget(watch, records));
+    watch.observer.observe(element, watch.options);
+  }
+  if (answers.has(question)) return answers.get(question) as T;
+  const answer = read();
+  answers.set(question, answer);
+  return answer;
+}
+
+/** Whether `element` has the class `name`, kept till a write of its own (`readKept`). */
+export const hasKept = (element: Element, name: string, fresh = false): boolean =>
+  readKept(element, `class ${name}`, () => element.classList.contains(name), true, fresh);
+
+/** `element`'s words, kept till a write in it (`readKept`). */
+export const wordsKept = (element: Element, fresh = false): string =>
+  readKept(element, 'words', () => element.textContent ?? '', false, fresh);
+
+/** `element`'s data attribute `key` (camel-cased, as `dataset` names it), kept till a write of its own. */
+export const dataKept = (element: HTMLElement, key: string, fresh = false): string | undefined =>
+  readKept(element, `data ${key}`, () => element.dataset[key], true, fresh);
+
+/** `element`'s class names, kept till a write of its own (`readKept`). */
+export const classNameKept = (element: Element, fresh = false): string =>
+  readKept(element, 'className', () => element.className, true, fresh);
+
+/** `element`'s children, kept till a write of its own (`readKept`). */
+export const childrenKept = (element: Element): readonly Element[] =>
+  readKept(element, 'children', () => [...element.children], true);

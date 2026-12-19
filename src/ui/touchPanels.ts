@@ -5,7 +5,7 @@
 // filter, so their opacity still says whether they show): each panel here stands where its element is laid out,
 // read each frame, and shows what it shows.
 import { Panel, onFrame, LAYERS, layer } from './kit/panel';
-import { cachedId } from './domCache';
+import { cachedId, hasKept } from './domCache';
 import { kitFrame } from './kit/kitCounts';
 import { standIn } from './kit/press';
 import { svgArt } from './kit/svgArt';
@@ -106,7 +106,7 @@ export function stickDrawn(): { base: boolean; knob: boolean } {
 
 function followStick(): void {
   const page = cachedId('touch-stick');
-  const shown = !!page?.classList.contains('on') && shownOnPage(page);
+  const shown = !!page && hasKept(page, 'on') && shownOnPage(page);
   stick ??= makeStick();
   stick.base.show(shown);
   // (its knob with it: a panel of its own beside the base, it stayed drawn where the finger let go, from play
@@ -161,8 +161,8 @@ function followSkill(button: SkillButton): void {
     paintFace(c, face, image, pixels * ratio, true);
     c.restore();
   });
-  const pressed = button.page.classList.contains('pressed');
-  const empty = button.page.classList.contains('empty');
+  const pressed = hasKept(button.page, 'pressed');
+  const empty = hasKept(button.page, 'empty');
   button.root.look({
     opacity: empty ? EMPTY_OPACITY : SLOT_OPACITY, border: pressed ? HIGHLIGHT : '#000',
     shadow: pressed ? { blur: 16, color: 'rgba(240,200,96,.7)' } : undefined,
@@ -198,7 +198,7 @@ function makePill(page: HTMLElement): Pill {
 
 function followPill(pill: Pill): void {
   if (!placeOn(pill.root, pill.page)) return;
-  const use = pill.page.classList.contains('tv-use');
+  const use = hasKept(pill.page, 'tv-use');
   const colour = accent();
   pill.root.style({ border: 1 / scale() });
   pill.root.look({
@@ -207,7 +207,7 @@ function followPill(pill: Pill): void {
   });
   // (a door held: the fill across Use, its share the page's `scaleX`)
   const fillPage = pill.page.querySelector<HTMLElement>('.tv-fill');
-  const holds = use && pill.page.classList.contains('holds');
+  const holds = use && hasKept(pill.page, 'holds');
   const share = holds ? Number(/scaleX\(([\d.]+)\)/.exec(fillPage?.style.transform ?? '')?.[1] ?? 0) : 0;
   pill.fill.show(holds);
   pill.fill.style({ width: `${share * 100}%` });
@@ -239,7 +239,7 @@ let wasTouch = false;
 
 /** The touch controls brought up to the page's. */
 function follow(): void {
-  const touch = document.body.classList.contains('touch');
+  const touch = hasKept(document.body, 'touch');
   if (touch && (!wasTouch || kitFrame() % GHOSTS_EVERY === 0)) markGhosts();
   wasTouch = touch;
   if (!root && !touch) return;

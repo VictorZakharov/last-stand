@@ -65,7 +65,7 @@ import { hdrSettings, hdrStatus, onHdrChange, setHdrSettings, type HdrMode, type
 import { QUALITY, type QualitySetting } from '../data/quality';
 import { BIOMES } from '../data/biomes';
 import { bestStart, type Bests } from '../game/biome';
-import { cachedId, idOpen, showId, idHas, setIdClass, readWhenWritten } from './domCache';
+import { cachedId, classNameKept, idOpen, showId, idHas, setIdClass, readWhenWritten } from './domCache';
 import { heldHour, holdHour, hourNow } from '../game/clock';
 import { isCoop, isGuest, isHost, runsOthersFight } from '../net/role';
 import { extendedParty, partnerInRun } from '../net/session';
@@ -734,7 +734,8 @@ function partyClearance(): number {
   // (the frames are drawn by the engine, `partyPanel.ts`: their box is the drawn one's, which grows with a state's
   // line, so it's keyed by it too; reading it lays out the kit's panels alone, not the page)
   const box = shownBox(party);
-  const key = `${innerWidth}x${innerHeight} ${cachedId('hud')!.className} ${document.body.className} ${party.childElementCount}`
+  const key = `${innerWidth}x${innerHeight} ${classNameKept(cachedId('hud')!, true)} ${classNameKept(document.body, true)}`
+    + ` ${party.childElementCount}`
     + ` ${box.height.toFixed(1)}`;
   if (partyRoom?.key === key) return partyRoom.y;
   let y = 0;

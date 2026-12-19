@@ -12,6 +12,7 @@ import { input } from '../core/input';
 import { minimapColumnPanels, minimapZoom, zoomed } from './minimapColumn';
 import type { Shadow, TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
+import { hasKept } from './domCache';
 
 const GOLD = '#ffc85a';
 const SHADE: Shadow[] = [{ x: 0, y: 1, blur: 2, color: '#000' }];
@@ -105,7 +106,7 @@ function build(short: boolean, zoom: number, touch: boolean): Drawn | null {
 /** The card brought up to the page's `#quest`. */
 function follow(): void {
   if (!page) return;
-  const shown = !QUEST_CARD.hidden && !page.root.classList.contains('hidden') && shownOnPage(page.root);
+  const shown = !QUEST_CARD.hidden && !hasKept(page.root, 'hidden') && shownOnPage(page.root);
   const short = innerHeight <= SHORT_PX;
   const zoom = minimapZoom();
   const touch = input.touchMode;
@@ -123,7 +124,7 @@ function follow(): void {
   // (last in the column: under the training's tracker, which is built as it's first shown)
   d.root.moveBefore(null);
   d.root.show(true);
-  const folded = page.root.classList.contains('folded');
+  const folded = hasKept(page.root, 'folded');
   const title = folded ? page.root.dataset.short ?? 'Quest' : page.title.textContent ?? '';
   d.title.say(title, zoomed(TITLE, zoom), QUEST_CARD.titleOneLine ? null : 'left');
   const side = (touch ? ARROW_TOUCH : ARROW) * zoom;
@@ -139,7 +140,7 @@ function follow(): void {
   const next = page.next.textContent ?? '';
   d.next.show(next !== '');
   if (next) d.next.say(`▸ ${next}`, zoomed(NEXT, zoom), 'left');
-  d.root.look({ border: page.root.classList.contains('found') ? EDGE_FOUND : EDGE });
+  d.root.look({ border: hasKept(page.root, 'found') ? EDGE_FOUND : EDGE });
 }
 
 /** The card drawn by the engine from now on, the page's own out of sight. */

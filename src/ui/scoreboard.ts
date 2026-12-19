@@ -15,6 +15,7 @@ import { isTouch } from './touch';
 import { nameOf } from './coop';
 import { GRAPH_SPAN, drawScores, quality } from './scoreboardSheet';
 import type { Player } from '../entities/player';
+import { hasKept } from './domCache';
 
 /** how often the numbers are written again while it shows, s */
 const REFRESH = 0.25;
@@ -188,7 +189,7 @@ export function updateScoreboard(dt: number): void {
   buttonFor().classList.toggle('hidden', !(can && isTouch() && G.mode === 'run'));
   if (!isTouch()) pinned = false;
   const shown = can && (isDown('tab') || pinned);
-  const was = !el.classList.contains('hidden');
+  const was = !hasKept(el, 'hidden', true);
   el.classList.toggle('hidden', !shown);
   if (!shown) return;
   refreshT -= dt;

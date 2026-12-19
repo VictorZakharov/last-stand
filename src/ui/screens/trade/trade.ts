@@ -20,7 +20,7 @@ import { isTouch } from '../../touch';
 import { nameOf } from '../../coop';
 import { markNew, renderMenu } from '../../menus';
 import { sfx } from '../../../core/audio';
-import { cachedId, idOpen, showId } from '../../domCache';
+import { cachedId, hasKept, idOpen, showId } from '../../domCache';
 
 const $ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -64,7 +64,7 @@ function updateTradeUi(): void {
   const n = tradeNote();
   const shown = !!n && performance.now() / 1000 - n.at < NOTE_SHOWN && !tradeView();
   const el = cachedId('trade-note')!;
-  if (el.classList.contains('hidden') === shown) el.classList.toggle('hidden', !shown);
+  if (hasKept(el, 'hidden', true) === shown) el.classList.toggle('hidden', !shown);
 }
 
 /** Draws the trade as it stands: the window, the ask, the last word. */

@@ -5,7 +5,7 @@
 import { G } from '../state';
 import { duelOn, fighters, quitDuel, sideName, sideOf, type DuelState } from '../game/duel';
 import { readying } from '../net/role';
-import { cachedId } from './domCache';
+import { cachedId, setIdClass } from './domCache';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string): T => document.querySelector<T>(s)!;
 
@@ -19,7 +19,7 @@ export function updateDuelHud(): void {
   if (!on && wasDuel === false && !shown) return;
   if (on !== wasDuel) {
     wasDuel = on;
-    cachedId('hud')!.classList.toggle('duel', on);
+    setIdClass('hud', 'duel', on);
     cachedId('duel-score')!.classList.toggle('hidden', !on);
   }
   if (!d) {
