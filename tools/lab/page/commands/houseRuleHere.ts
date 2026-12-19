@@ -12,9 +12,10 @@ export interface HouseRuleCommand {
 export async function houseRuleHere(lab: Lab, command: HouseRuleCommand): Promise<Report> {
   const { houseRule, houseRuleCanaries } = await import('../rustHouseRule');
   if (command.canary) {
-    const missed = await houseRuleCanaries(lab);
-    const text = missed.length ? missed.join('\n') : 'a house from above: both canaries caught';
-    return { text, problems: missed, moments: [] };
+    const [missed, moments, said] = await houseRuleCanaries(lab);
+    const verdict = missed.length ? missed : ['a house from above: both canaries caught'];
+    const text = [...said, ...verdict].join('\n');
+    return { text, problems: missed, moments };
   }
   const [checks, moments] = await houseRule(lab, command.only);
   const problems = checks.flatMap((check) => check.problems);
