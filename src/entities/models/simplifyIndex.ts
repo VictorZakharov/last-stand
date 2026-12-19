@@ -57,27 +57,49 @@ export function simplifiedIndex(simplify: Simplifier, index: Uint32Array, positi
 /** a point's place and looks are taken as the same within this (m, and a colour's or a map place's unit) */
 const WELD_WITHIN = 1e-5;
 
-/** `index` with each point that shares an earlier one's place taken as that one, and the triangles left of no size
- *  dropped: a merged hero's pieces with no index of their own (each triangle its own three points) differ in their
- *  looks corner by corner, and welded only where those matched too, his heaviest gave up none. */
-export function welded(index: Uint32Array, positions: Float32Array): Uint32Array {
+/** A piece's points welded by their place: its triangles over the welded points alone, those points' places and
+ *  looks, and for each the point it stands for. */
+export interface Welded {
+  index: Uint32Array;
+  positions: Float32Array;
+  looks: Looks;
+  /** each welded point's own point among the piece's */
+  back: Uint32Array;
+}
+
+/** `index` over its points welded by their place, each place the first point there's looks, and the triangles left of
+ *  no size dropped: a merged hero's pieces with no index of their own (each triangle its own three points) differ in
+ *  their looks corner by corner, and welded only where those matched too, his heaviest gave up none. The welded points
+ *  are a buffer of their own: left among their twins in the piece's, the simplifier took each place's twins for a seam
+ *  and collapsed nothing. */
+export function welded(index: Uint32Array, positions: Float32Array, looks: Looks): Welded {
   const points = positions.length / 3;
-  const first = new Map<string, number>();
+  const byPlace = new Map<string, number>();
   const to = new Uint32Array(points);
+  const back: number[] = [];
   const snap = (value: number): number => Math.round(value / WELD_WITHIN);
   for (let point = 0; point < points; point++) {
-    const place = [0, 1, 2].map((axis) => snap(positions[point * 3 + axis]));
-    const key = place.join(',');
-    const earlier = first.get(key);
-    if (earlier === undefined) first.set(key, point);
-    to[point] = earlier ?? point;
+    const key = [0, 1, 2].map((axis) => snap(positions[point * 3 + axis])).join(',');
+    let one = byPlace.get(key);
+    if (one === undefined) {
+      one = back.length;
+      byPlace.set(key, one);
+      back.push(point);
+    }
+    to[point] = one;
   }
   const kept: number[] = [];
   for (let at = 0; at < index.length; at += 3) {
     const [a, b, c] = [to[index[at]], to[index[at + 1]], to[index[at + 2]]];
     if (a !== b && b !== c && a !== c) kept.push(a, b, c);
   }
-  return Uint32Array.from(kept);
+  const placed = new Float32Array(back.length * 3);
+  const looked = new Float32Array(back.length * LOOK_FLOATS);
+  back.forEach((point, one) => {
+    placed.set(positions.subarray(point * 3, point * 3 + 3), one * 3);
+    looked.set(looks.subarray(point * LOOK_FLOATS, (point + 1) * LOOK_FLOATS), one * LOOK_FLOATS);
+  });
+  return { index: Uint32Array.from(kept), positions: placed, looks: looked, back: Uint32Array.from(back) };
 }
 
 /** `index`'s triangles over `positions` as few as `detail.error` allows (a rung of the ladder), or null where they
@@ -89,11 +111,16 @@ function rungIndex(simplify: Simplifier, index: Uint32Array, positions: Float32A
   const flags: ('ErrorAbsolute' | 'Prune')[] = ['ErrorAbsolute', 'Prune'];
   // (over its points welded by their place: a procedural piece's faces each have their own, and the simplifier
   // collapses no edge across such a split, so 6 cm of error kept 38% of a hero, 42 to 46k)
-  if (looks) index = welded(index, positions);
   const weights = LOOK_WEIGHTS.map((weight) => weight * detail.error * (detail.looks ?? 1));
-  let [fewer] = looks
-    ? simplify.simplifyWithAttributes(index, positions, 3, looks, LOOK_FLOATS, weights, null, 3, detail.error, flags)
-    : simplify.simplify(index, positions, 3, 3, detail.error, flags);
+  let fewer: Uint32Array;
+  if (looks) {
+    const joined = welded(index, positions, looks);
+    const [over] = simplify.simplifyWithAttributes(joined.index, joined.positions, 3, joined.looks, LOOK_FLOATS,
+      weights, null, 3, detail.error, flags);
+    fewer = over.map((one) => joined.back[one]);
+  } else {
+    [fewer] = simplify.simplify(index, positions, 3, 3, detail.error, flags);
+  }
   // (by a grid only where the surface gave up little and has no looks of its own to lose: faces sharing no vertices)
   if (!looks && fewer.length > count * 0.5) {
     const scale = Math.max(simplify.getScale(positions, 3), 1e-6);
