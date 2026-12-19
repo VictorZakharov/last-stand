@@ -59,7 +59,7 @@ export default {
     only: {
       kind: 'list',
       usage: 'id,id',
-      help: 'with --pieces, --lineup or --orbit: only these curios (their ids in data/decor.ts), for working on a few',
+      help: 'with --pieces, --lineup, --faces or --orbit: check these curio ids from data/decor.ts',
     },
     orbit: {
       kind: 'switch',

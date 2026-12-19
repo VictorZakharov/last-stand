@@ -1,6 +1,6 @@
 // Odo's curios for sale in his shop (data/decor.ts; what's shown and sold is game/decorShop.ts): four at a time, each
-// in a place of its own (`SHOP_SPOT_DEFS`): a grand one on the runner of the display table (merchant.ts) and one on a
-// plinth beyond his counter's east end (both half as big again), two plain ones on slim stands, each showing a piece or
+// in a place of its own (`SHOP_SPOT_DEFS`): a table and a plinth (both show their piece half as big again and can take
+// the grand pieces), and two slim stands for smaller pieces, each showing a piece or
 // bare, with a paper tag by it saying its price ("4 rares", "2 legendaries"). (Two velvet stands of three, a second plinth and the mantel's two
 // stood there too, till Victor's review of #1076: "should be fewer at a time... to give more value, like 3-4".)
 import { Mesh, type Node } from '../engine/api/index.ts';

@@ -27,6 +27,21 @@ const stroke = (cx: Pen, x0: number, y0: number, x1: number, y1: number): void =
 
 /** Each curio's sketch, in a square of side 1 round (0, 0), y down; the path stroked after, stones filled in it. */
 const SKETCH: Record<DecorId, (cx: Pen) => void> = {
+  amberLantern: (cx) => {
+    cx.moveTo(0, -0.36);
+    cx.lineTo(-0.38, -0.11);
+    cx.lineTo(0.38, -0.11);
+    cx.closePath();
+    cx.closePath();
+    cx.moveTo(-0.27, -0.1);
+    cx.lineTo(-0.2, 0.31);
+    cx.lineTo(0.2, 0.31);
+    cx.lineTo(0.27, -0.1);
+    cx.moveTo(-0.31, 0.39);
+    cx.lineTo(0.31, 0.39);
+    cx.moveTo(0, -0.11);
+    oval(cx, 0, -0.38, 0.07, 0.07);
+  },
   amulet: (cx) => {
     cx.moveTo(-0.28, 0.38);
     cx.lineTo(-0.28, -0.1);
@@ -39,12 +54,47 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     cx.quadraticCurveTo(0, 0.02, 0.1, -0.16);
     oval(cx, 0, 0.08, 0.07, 0.09);
   },
+  anchor: (cx) => {
+    cx.moveTo(0, -0.21);
+    cx.lineTo(0, 0.4);
+    cx.moveTo(-0.26, -0.1);
+    cx.lineTo(0.26, -0.1);
+    cx.moveTo(-0.39, 0.05);
+    cx.quadraticCurveTo(0, 0.75, 0.39, 0.05);
+    cx.moveTo(-0.24, 0.1);
+    cx.lineTo(-0.39, 0.05);
+    cx.lineTo(-0.4, 0.19);
+    cx.moveTo(0.24, 0.1);
+    cx.lineTo(0.39, 0.05);
+    cx.lineTo(0.4, 0.19);
+    oval(cx, 0, -0.32, 0.1, 0.1);
+  },
   armillary: (cx) => {
     oval(cx, 0, -0.08, 0.3, 0.3);
     oval(cx, 0, -0.08, 0.3, 0.1);
     oval(cx, 0, -0.08, 0.1, 0.3);
     stroke(cx, 0, 0.22, 0, 0.4);
     stroke(cx, -0.2, 0.42, 0.2, 0.42);
+  },
+  balance: (cx) => {
+    cx.moveTo(-0.24, 0.4);
+    cx.lineTo(0.24, 0.4);
+    cx.moveTo(0, 0.4);
+    cx.lineTo(0, -0.38);
+    cx.moveTo(-0.34, -0.27);
+    cx.lineTo(0.34, -0.27);
+    cx.moveTo(-0.28, -0.27);
+    cx.lineTo(-0.44, 0.12);
+    cx.lineTo(-0.12, 0.12);
+    cx.closePath();
+    cx.closePath();
+    cx.moveTo(0.28, -0.27);
+    cx.lineTo(0.44, 0.12);
+    cx.closePath();
+    cx.lineTo(0.12, 0.12);
+    cx.closePath();
+    cx.moveTo(-0.44, 0.12);
+    cx.quadraticCurveTo(-0.28, 0.38, -0.12, 0.12);
   },
   bell: (cx) => {
     cx.moveTo(-0.3, 0.3);
@@ -182,6 +232,53 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     stroke(cx, -0.18, -0.12, 0.18, -0.12);
     stroke(cx, 0, -0.12, 0, -0.38);
   },
+  divingHelm: (cx) => {
+    cx.moveTo(-0.4, 0.39);
+    cx.lineTo(-0.24, 0.22);
+    cx.bezierCurveTo(-0.64, -0.65, 0.64, -0.65, 0.24, 0.22);
+    cx.lineTo(0.4, 0.39);
+    cx.closePath();
+    cx.closePath();
+    cx.moveTo(-0.07, -0.2);
+    cx.lineTo(-0.07, 0.14);
+    cx.moveTo(0.07, -0.2);
+    cx.lineTo(0.07, 0.14);
+    cx.moveTo(-0.17, -0.03);
+    oval(cx, 0, -0.03, 0.19, 0.19);
+  },
+  dragonEgg: (cx) => {
+    cx.moveTo(-0.32, 0.22);
+    cx.bezierCurveTo(-0.39, -0.06, 0, -0.86, 0.32, -0.01);
+    cx.quadraticCurveTo(0.42, 0.23, 0.2, 0.29);
+    cx.lineTo(-0.2, 0.29);
+    cx.closePath();
+    cx.closePath();
+    cx.moveTo(-0.2, 0.29);
+    cx.lineTo(-0.3, 0.43);
+    cx.lineTo(0.3, 0.43);
+    cx.lineTo(0.2, 0.29);
+    cx.moveTo(-0.25, -0.12);
+    cx.lineTo(-0.12, 0);
+    cx.lineTo(0, -0.11);
+    cx.lineTo(0.12, 0);
+    cx.lineTo(0.27, -0.12);
+    cx.moveTo(-0.3, 0.06);
+    cx.lineTo(-0.14, 0.19);
+    cx.lineTo(0, 0.08);
+    cx.lineTo(0.14, 0.19);
+  },
+  fan: (cx) => {
+    cx.moveTo(0, 0.34);
+    cx.lineTo(-0.45, -0.1);
+    cx.quadraticCurveTo(0, -0.59, 0.45, -0.1);
+    cx.closePath();
+    cx.closePath();
+    cx.moveTo(0, 0.34);
+    cx.lineTo(-0.2, -0.26);
+    cx.moveTo(0, 0.34);
+    cx.lineTo(0, -0.33);
+    cx.moveTo(0, 0.34);
+  },
   fossil: (cx) => {
     for (let k = 0; k < 3; k++) oval(cx, 0, -0.08, 0.32 * 0.6 ** k, 0.3 * 0.6 ** k);
     for (let k = 0; k < 10; k++) {
@@ -281,12 +378,57 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     oval(cx, 0, 0.06, 0.06, 0.06);
     cx.rect(-0.24, 0.16, 0.48, 0.07);
   },
+  illuminatedBook: (cx) => {
+    cx.moveTo(0, -0.25);
+    cx.quadraticCurveTo(-0.19, -0.4, -0.41, -0.3);
+    cx.lineTo(-0.41, 0.29);
+    cx.quadraticCurveTo(-0.19, 0.19, 0, 0.34);
+    cx.quadraticCurveTo(0.19, 0.19, 0.41, 0.29);
+    cx.lineTo(0.41, -0.3);
+    cx.quadraticCurveTo(0.19, -0.4, 0, -0.25);
+    cx.lineTo(0, 0.34);
+    cx.moveTo(-0.31, -0.13);
+    cx.lineTo(-0.1, -0.1);
+    cx.moveTo(-0.31, 0);
+    cx.lineTo(-0.1, 0.03);
+    cx.moveTo(0.1, -0.1);
+    cx.lineTo(0.31, -0.13);
+    cx.moveTo(0.1, 0.03);
+    cx.lineTo(0.31, 0);
+  },
   inkwellSet: (cx) => {
     cx.rect(-0.4, 0.25, 0.8, 0.1);
     cx.rect(-0.28, 0.0, 0.22, 0.25);
     stroke(cx, 0.15, 0.25, 0.3, -0.45);
     cx.moveTo(0.3, -0.45);
     cx.quadraticCurveTo(0.4, -0.2, 0.2, 0.0);
+  },
+  lotus: (cx) => {
+    cx.moveTo(-0.43, 0.18);
+    cx.quadraticCurveTo(0, 0.66, 0.43, 0.18);
+    cx.closePath();
+    cx.closePath();
+    cx.moveTo(0, 0.18);
+    cx.quadraticCurveTo(-0.23, 0, 0, -0.34);
+    cx.quadraticCurveTo(0.23, 0, 0, 0.18);
+    cx.moveTo(-0.11, 0.17);
+    cx.quadraticCurveTo(-0.36, 0.16, -0.42, -0.12);
+    cx.quadraticCurveTo(-0.23, -0.15, -0.1, 0.03);
+    cx.moveTo(0.11, 0.17);
+    cx.quadraticCurveTo(0.36, 0.16, 0.42, -0.12);
+  },
+  lyre: (cx) => {
+    cx.moveTo(-0.35, -0.4);
+    cx.bezierCurveTo(-0.1, -0.14, -0.6, 0.32, 0, 0.39);
+    cx.bezierCurveTo(0.6, 0.32, 0.1, -0.14, 0.35, -0.4);
+    cx.moveTo(-0.28, -0.25);
+    cx.lineTo(0.28, -0.25);
+    cx.moveTo(-0.15, -0.25);
+    cx.lineTo(-0.11, 0.23);
+    cx.moveTo(0, -0.25);
+    cx.lineTo(0, 0.23);
+    cx.moveTo(0.15, -0.25);
+    cx.lineTo(0.11, 0.23);
   },
   medallion: (cx) => {
     // (its easel's board and plinth, the medallion hung on it by its chain, its star and its swords crossed behind)
@@ -323,6 +465,18 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     cx.quadraticCurveTo(0.26, 0.2, 0.3, 0.0);
     cx.rect(-0.26, 0.32, 0.52, 0.1);
   },
+  moth: (cx) => {
+    cx.moveTo(0, 0);
+    cx.bezierCurveTo(-0.62, -0.77, -0.53, 0.16, -0.19, 0.02);
+    cx.quadraticCurveTo(-0.39, 0.44, 0, 0.11);
+    cx.quadraticCurveTo(0.39, 0.44, 0.19, 0.02);
+    cx.bezierCurveTo(0.53, 0.16, 0.62, -0.77, 0, 0);
+    cx.moveTo(-0.13, -0.36);
+    cx.lineTo(0, -0.11);
+    cx.lineTo(0.13, -0.36);
+    cx.moveTo(0, -0.11);
+    cx.lineTo(0, 0.27);
+  },
   musicBox: (cx) => {
     cx.rect(-0.36, 0.0, 0.72, 0.32);
     cx.moveTo(-0.36, 0.0);
@@ -336,6 +490,20 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     oval(cx, 0, -0.22, 0.17, 0.17);
     stroke(cx, -0.15, -0.32, -0.2, -0.46);
     stroke(cx, 0.15, -0.32, 0.2, -0.46);
+  },
+  peacock: (cx) => {
+    cx.moveTo(0, 0.34);
+    cx.bezierCurveTo(-0.63, 0.18, -0.51, -0.4, 0, -0.4);
+    cx.bezierCurveTo(0.51, -0.4, 0.63, 0.18, 0, 0.34);
+    cx.moveTo(0, 0.09);
+    cx.lineTo(0, -0.34);
+    cx.moveTo(-0.09, 0.11);
+    cx.lineTo(-0.25, -0.27);
+    cx.moveTo(0.09, 0.11);
+    cx.lineTo(0.25, -0.27);
+    cx.moveTo(-0.31, 0.4);
+    cx.lineTo(0.31, 0.4);
+    oval(cx, 0, 0.2, 0.1, 0.15);
   },
   pearls: (cx) => {
     for (let k = 0; k <= 10; k++) {
@@ -455,6 +623,19 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     stroke(cx, -0.3, 0.08, -0.3, 0.3);
     stroke(cx, 0.2, 0.06, 0.2, 0.3);
   },
+  teapot: (cx) => {
+    cx.moveTo(-0.22, -0.16);
+    cx.quadraticCurveTo(-0.37, 0.3, 0, 0.3);
+    cx.quadraticCurveTo(0.37, 0.3, 0.22, -0.16);
+    cx.closePath();
+    cx.closePath();
+    cx.moveTo(-0.23, -0.16);
+    cx.quadraticCurveTo(0, -0.38, 0.23, -0.16);
+    cx.moveTo(0.24, -0.03);
+    cx.lineTo(0.45, -0.13);
+    cx.lineTo(0.26, 0.13);
+    cx.moveTo(-0.24, -0.11);
+  },
   totem: (cx) => {
     cx.rect(-0.12, -0.36, 0.24, 0.72);
     oval(cx, -0.05, -0.26, 0.04, 0.04);
@@ -466,6 +647,25 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     stroke(cx, -0.12, -0.1, -0.24, -0.16);
     stroke(cx, 0.12, 0.1, 0.24, 0.04);
     oval(cx, 0, 0.4, 0.24, 0.06);
+  },
+  tower: (cx) => {
+    cx.moveTo(-0.19, 0.33);
+    cx.lineTo(-0.19, -0.17);
+    cx.lineTo(0, -0.43);
+    cx.lineTo(0.19, -0.17);
+    cx.lineTo(0.19, 0.33);
+    cx.moveTo(-0.39, 0.33);
+    cx.lineTo(-0.39, 0.04);
+    cx.lineTo(-0.29, -0.09);
+    cx.lineTo(-0.19, 0.04);
+    cx.moveTo(0.19, 0.04);
+    cx.lineTo(0.29, -0.09);
+    cx.lineTo(0.39, 0.04);
+    cx.lineTo(0.39, 0.33);
+    cx.moveTo(-0.41, 0.33);
+    cx.lineTo(0.41, 0.33);
+    cx.moveTo(0, -0.08);
+    cx.lineTo(0, 0.06);
   },
   urn: (cx) => {
     cx.moveTo(-0.12, 0.42);
@@ -489,6 +689,28 @@ const SKETCH: Record<DecorId, (cx: Pen) => void> = {
     stroke(cx, -0.28, 0.08, -0.36, 0.42);
     stroke(cx, 0.28, 0.08, 0.36, 0.42);
     oval(cx, 0, 0.42, 0.4, 0.04);
+  },
+  violin: (cx) => {
+    cx.moveTo(0, -0.08);
+    cx.bezierCurveTo(-0.29, -0.15, -0.07, 0.09, -0.2, 0.19);
+    cx.bezierCurveTo(-0.36, 0.45, 0.36, 0.45, 0.2, 0.19);
+    cx.bezierCurveTo(0.07, 0.09, 0.29, -0.15, 0, -0.08);
+    cx.moveTo(0, -0.42);
+    cx.lineTo(0, 0.25);
+    cx.moveTo(-0.09, -0.34);
+    cx.lineTo(0.09, -0.34);
+  },
+  windmill: (cx) => {
+    cx.moveTo(-0.26, 0.4);
+    cx.lineTo(-0.17, -0.15);
+    cx.lineTo(0, -0.33);
+    cx.lineTo(0.17, -0.15);
+    cx.lineTo(0.26, 0.4);
+    cx.closePath();
+    cx.closePath();
+    cx.moveTo(-0.35, -0.41);
+    cx.lineTo(0.35, 0.24);
+    cx.moveTo(0.35, -0.41);
   },
 };
 

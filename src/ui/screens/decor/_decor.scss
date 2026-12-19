@@ -8,7 +8,7 @@
 @use 'theme' as *;
 
 .mc-curios { display: flex; flex-direction: column; align-items: center; }
-.db-box { width: 100%; max-width: 660px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.db-box { width: 100%; max-width: 920px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
 .db-restock { margin: 0; text-align: center; font-size: 16px; color: #ffd27a; font-variant-numeric: lining-nums tabular-nums; }
 .db-views { display: grid; }
 .db-view { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
@@ -33,6 +33,25 @@
 .db-cpic { position: relative; width: 140px; max-width: 100%; aspect-ratio: 1; border-radius: 3px;
   background: radial-gradient(circle at 50% 40%, #2a2018, #120d09); }
 .db-cname { min-height: 2.3em; font-size: 13px; line-height: 1.15; text-align: center; color: #ffe7b0; }
+.db-card:not([data-design]) {
+  gap: 0; padding: 2px 2px 6px;
+  .db-cpic { width: 100%; height: 212px; aspect-ratio: auto; }
+  .db-cpic img { object-fit: contain; }
+  .db-cname { position: relative; width: 100%; margin-top: -26px; padding: 10px 3px 3px; min-height: 32px;
+    font-size: 16px; background: linear-gradient(transparent, #141110); text-shadow: 0 1px 3px #000; }
+  @media (orientation: portrait) and (max-width: 600px) {
+    .db-cpic { height: 144px; }
+    .db-cname { font-size: 13px; }
+  }
+  @media (max-width: 600px) and (min-height: 620px) and (max-aspect-ratio: 2/3) {
+    .db-cpic { height: clamp(144px, calc(50vh / var(--ui, 1) - 260px), 248px); }
+    .db-cname { font-size: 18px; }
+  }
+  @media (max-height: 520px) {
+    .db-cpic { height: 104px; }
+    .db-cname { font-size: 13px; }
+  }
+}
 .db-card .db-tag b { font-size: 12px; }
 .db-empty { margin: 0; text-align: center; font-size: 14px; color: var(--ink-dim); }
 .db-empty.hidden { display: none; }

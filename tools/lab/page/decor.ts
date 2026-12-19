@@ -46,7 +46,7 @@ import { piecesInShop, piecesSetOut } from './decorPieceViews';
 import { placesReached, walkCanaries } from './decorWalk';
 import { autoCanaries } from './decorAuto';
 import { caseShelvesCanaries } from './decorCaseShelves';
-import { picturesCanaries } from './decorPictures';
+import { picturesCanaries, picturesCome } from './decorPictures';
 import { replaceCanaries } from './decorReplace';
 import { homeCanaries, homeRead } from './decorHome';
 import { spotCanaries, spotRead } from './decorSpot';
@@ -231,6 +231,10 @@ async function listFromTalk(lab: Lab, f: Findings): Promise<void> {
   f.lines.push(`Today’s curios: ${cardShown() ? `${cards.length} cards for the ${left} pieces left` : 'nothing shown'}`);
   if (!cardShown() || cards.length !== left) f.problems.push(`the curios' list shows ${cards.length} of ${left} pieces`);
   if (!cardWithinWindow()) f.problems.push('the curios\' list leaves the window');
+  // Capture the actual portraits, not the spinners from the first frames of a cold shop.
+  const images = cards.flatMap(c => [...c.querySelectorAll<HTMLImageElement>('.db-cpic img')]);
+  if (images.length !== cards.length) f.problems.push('missing shop portrait holders');
+  await picturesCome(lab, f, false, images);
   await lab.mouseTo({ x: 2, y: 2 });
   await lab.step(2);
   f.moments.push(await lab.screen('decor-list', ['Odo\'s curios of the day'], '#merchant .mc-box'));
@@ -573,7 +577,7 @@ export async function decor(lab: Lab, options: DecorOptions): Promise<Report> {
     return { text: f.lines.join('\n'), problems: f.problems, moments: f.moments };
   }
   if (options.faces) {
-    piecesFaces(f, options.canary);
+    piecesFaces(f, options.canary, piecesOf(options.only));
     piecesSharing(f, options.canary);
     const missed = options.canary && !Object.values({ ...facesCanaries(f), ...sharedCanaries(f) }).every(Boolean);
     const problems = f.problems.filter((p) => !p.startsWith('canary piece:'));
