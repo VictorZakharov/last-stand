@@ -14,7 +14,7 @@ import { LOOK_FLOATS, simplifiedIndex, type Detail, type Looks, type Simplifier 
 import type { SimplifyAsked, SimplifyMade } from './simplify.worker.ts';
 
 /** what a geometry's fewer triangles are for: its shadow, or the frame from afar */
-type Use = 'shadow' | 'far' | 'foe' | 'foeShadow' | 'swarm' | 'swarmFar' | 'rung1' | 'rung2' | 'rung3'
+type Use = 'shadow' | 'far' | 'foe' | 'foeShadow' | 'swarm' | 'swarmFar' | 'rung0' | 'rung1' | 'rung2' | 'rung3'
   | 'shadow1' | 'shadow2' | 'shadow3';
 /** for each use: the share of its triangles a geometry keeps, how far from its surface a kept triangle may lie (m:
  *  as a share of a body's size, the shadow's own caster stood out of the mage's sleeves and staff through the eyes and
@@ -31,7 +31,12 @@ const DETAIL: Record<Use, Detail> = {
   swarm: { share: 0.16, error: 0.02, sloppy: 0.035 },
   // (GPU-instanced swarm far LOD: clean 1-bone silhouette for distant crowds; tiny emissive accents stay crisp)
   swarmFar: { share: 0.05, error: 0.055, sloppy: 0.085 },
-  // (a hero's rungs past `far`, picked by how many pixels a centimetre of him covers: `heroLadder.ts`)
+  // (a hero's rungs, picked by how many pixels a centimetre of him covers: `heroLadder.ts`. The first at `far`'s
+  // 4 mm, but by his looks as the rest are: made as `far` is, by his points alone and a grid where they gave up too
+  // few, the nearest heroes lost what their colours and normals draw, a quiver's gold bands, an axe's lit edge, a
+  // staff's rings, the same pixels in the ladder's pictures and the pool's: a review of #1590's; and on every rung
+  // each part by no more than a share of its own size, `partsBySize`, as the staff's bands folded into its haft)
+  rung0: { share: 0, error: 0.004, sloppy: 0.004, rung: true },
   rung1: { share: 0, error: 0.01, sloppy: 0.01, rung: true },
   rung2: { share: 0, error: 0.025, sloppy: 0.025, rung: true },
   rung3: { share: 0, error: 0.06, sloppy: 0.06, rung: true },
@@ -70,14 +75,14 @@ let version = 0;
 const keyOf = (geometry: Geometry): object => geometry.index ?? geometry.attributes.position ?? geometry;
 const kept: Record<Use, WeakMap<object, Uint32Array | null>> = {
   shadow: new WeakMap(), far: new WeakMap(), foe: new WeakMap(), foeShadow: new WeakMap(), swarm: new WeakMap(), swarmFar: new WeakMap(),
-  rung1: new WeakMap(), rung2: new WeakMap(), rung3: new WeakMap(),
+  rung0: new WeakMap(), rung1: new WeakMap(), rung2: new WeakMap(), rung3: new WeakMap(),
   shadow1: new WeakMap(), shadow2: new WeakMap(), shadow3: new WeakMap(),
 };
 /** the geometries asked for and not yet simplified, in the order asked */
 const waiting: { geometry: Geometry; use: Use }[] = [];
 const asked: Record<Use, WeakSet<object>> = {
   shadow: new WeakSet(), far: new WeakSet(), foe: new WeakSet(), foeShadow: new WeakSet(), swarm: new WeakSet(), swarmFar: new WeakSet(),
-  rung1: new WeakSet(), rung2: new WeakSet(), rung3: new WeakSet(),
+  rung0: new WeakSet(), rung1: new WeakSet(), rung2: new WeakSet(), rung3: new WeakSet(),
   shadow1: new WeakSet(), shadow2: new WeakSet(), shadow3: new WeakSet(),
 };
 let lastTurn = -Infinity;
@@ -254,8 +259,9 @@ export const farFoeIndex = (geometry: Geometry): Uint32Array | null => indexFor(
 /** The triangles a foe's shadow caster casts from (`DETAIL.foeShadow`). */
 export const coarseFoeIndex = (geometry: Geometry): Uint32Array | null => indexFor(geometry, 'foeShadow');
 
-/** The triangles a hero's piece is drawn from at rung `rung` (1 to 3) of the screen's ladder (`heroLadder.ts`). */
-export const rungIndex = (geometry: Geometry, rung: 1 | 2 | 3): Uint32Array | null =>
+/** The triangles a hero's piece is drawn from at rung `rung` (0 to 3) of the screen's ladder (`heroLadder.ts`'s
+ *  rungs 1 to 4). */
+export const rungIndex = (geometry: Geometry, rung: 0 | 1 | 2 | 3): Uint32Array | null =>
   indexFor(geometry, `rung${rung}`);
 
 /** The triangles a hero's piece casts from at rung `rung` (1 to 3 past the shadow's own: `sunRung`). */

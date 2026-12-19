@@ -320,6 +320,12 @@ const swapsOf = new WeakMap<Mesh, number>();
  *  every one was added to the pool and kept (17M vertices in the hall with 63 partners, past the GPU's 2 GB buffer) */
 const SWAPS_POOLED = 2;
 
+/** Whether `mesh` is part of a hand as it's drawn (under its `drawnHand` node, hands.ts `buildHand`). */
+function inHand(mesh: Mesh): boolean {
+  for (let up: Node | null = mesh; up; up = up.parent) if (up.userData.drawnHand) return true;
+  return false;
+}
+
 /** Whether `mesh` can draw from fewer triangles: one material. */
 function goesCoarse(mesh: Mesh): boolean {
   if (!mesh.isMesh || (mesh as InstancedMesh).isInstancedMesh) return false;
@@ -340,15 +346,16 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
    *  triangle was held whole then: found again at a new `shadowDetailVersion` only if not, or if that's changed */
   let settled = false;
   let wasWhole = false;
-  /** the rung drawn now, and whether he's past `FAR` (what the drape and the pose's pace read) */
+  /** the rung drawn now, and whether he's past `FAR` (what the drape and the pose's pace read); his hands' */
   let rung = 0;
+  let handRung = 0;
   let far = false;
   /** whether any piece still waits for the pool (its rungs or its clusters): shown each frame till none does */
   let poolWaiting = !foe;
   /** whether any piece is drawn by the pool: shown each frame so the pool turned off lets it go */
   let poolHeld = false;
 
-  const show = (want: number): void => {
+  const show = (want: number, wantHands = want): void => {
     FAR_SAID.shows++;
     poolWaiting = false;
     poolHeld = false;
@@ -371,11 +378,12 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
       const inPool = inThePool(pair);
       if (inPool === 'waiting') poolWaiting = true;
       if (inPool === 'pooled') poolHeld = true;
-      const geometry = inPool === 'pooled' ? pair.whole : rungGeometry(pair, want);
+      const geometry = inPool === 'pooled' ? pair.whole : rungGeometry(pair, pair.hand ? wantHands : want);
       if (pair.mesh.geometry !== geometry) pair.mesh.geometry = geometry;
       if (inPool === 'pooled') castFromSunRung(pair, want);
     }
     rung = want;
+    handRung = wantHands;
   };
 
   /** Some of the coarse geometries still waiting handed over: whether any was. */
@@ -505,7 +513,9 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
       }
       const cards = mat.alphaTest > 0;
       if (!cards && !rungsSettled(mesh.geometry, rungs)) settled = false;
-      const pair: Pair = { mesh, whole: mesh.geometry, cards, rungs: new Array<Geometry | null>(rungs).fill(null) };
+      const pair: Pair = {
+        mesh, whole: mesh.geometry, cards, rungs: new Array<Geometry | null>(rungs).fill(null), hand: inHand(mesh),
+      };
       if (!foe) farPool.may?.(mesh);
       if (makeRungs(pair)) pairs.push(pair);
     };
@@ -524,12 +534,15 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
       if (found !== ver && (!settled || wasWhole !== shadowsWhole())) find();
       far = farDetailOn.on && distance > (far ? FAR.back : FAR.out);
       const want = !farDetailOn.on ? 0 : foe ? (far ? 1 : 0) : rungAt(rung, distance, 'own');
+      const wantHands = !farDetailOn.on || foe ? want : rungAt(handRung, distance, 'hand');
       const needsHandOver = waiting.length > 0 || castersWaiting.length > 0
         || (castersBuilding.size > 0 && castersBuildingVersion !== ver);
       // (those handed over this frame are drawn with the rest; a geometry the model swapped in itself, a glove taken
       // off, is taken as its own at once)
-      if (needsHandOver && handOver()) show(want);
-      else if (want !== rung || (!foe && (want > 0 || poolWaiting || poolHeld))) show(want);
+      if (needsHandOver && handOver()) show(want, wantHands);
+      else if (want !== rung || wantHands !== handRung || (!foe && (want > 0 || poolWaiting || poolHeld))) {
+        show(want, wantHands);
+      }
     },
     dispose() {
       show(0);
@@ -546,6 +559,8 @@ interface Pair {
   whole: Geometry;
   cards: boolean;
   rungs: (Geometry | null)[];
+  /** whether it's part of a hand as drawn (`drawnHand`), on the hands' rung */
+  hand: boolean;
   /** whether it's drawn on its own (`farPool.drawnApart`), read as its layers were (`mask`): a piece merged away
    *  into his slots is never drawn, so neither shown nor handed over. In the hall with 63 partners its rungs were 80% of
    *  what was handed to the engine, 23 a frame long after every hero had settled, each made buffers of its own, and

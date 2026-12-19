@@ -43,10 +43,12 @@ function percent(share: number): string {
   return `${(share * 100).toFixed(3)}%`;
 }
 
-/** Every hero's slots handed to the pool or taken back, at once, as `HERO_CLUSTERS.on` says. */
+/** Every hero's slots handed to the pool or taken back, at once, as `HERO_CLUSTERS.on` says, and his pieces drawn
+ *  apart told the ladder as it is now (`farDetail`): his merged slots take theirs as the frame is drawn. */
 function switchEveryHero(): void {
   for (const hero of G.players) {
     (hero.heroAsOne as { switchClusters?: () => void }).switchClusters?.();
+    hero.farDetail.update(G.camera.position.distanceTo(hero.obj.position));
   }
 }
 
@@ -57,11 +59,15 @@ export async function poolAlike(lab: Lab): Promise<PoolAlike> {
   if (!bridge) return { share: 0, floor: 0, poolFloor: 0, pictured: [], problems: ['the pool alike: no engine to draw with'] };
   try {
     bridge.setPoolPixels(FINEST);
+    // (the ladder off for both drawings: with it on, the pieces drawn apart stood on their rungs in the pool's
+    // drawing and whole in the other, 0.55% of the frame apart once perf waited the rungs out, #1587)
+    HERO_LADDER.on = 0;
+    switchEveryHero();
+    render();
     const pooled = frameNow();
     const poolAgain = frameNow();
     const byPool = await lab.screenNow('one moment, the heroes by the pool at its finest');
     HERO_CLUSTERS.on = 0;
-    HERO_LADDER.on = 0;
     switchEveryHero();
     const whole = frameNow();
     const byWhole = await lab.screenNow('the same moment, the heroes drawn whole');

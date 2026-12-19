@@ -8,20 +8,25 @@ import { tunable } from '../../core/tuning';
 import { G } from '../../state';
 import type { Geometry } from '../../engine/api/index.ts';
 import { FAR, ribbonIndex } from './farDetail';
-import { detailSettled, farIndex, rungIndex, shadowRungIndex, shadowsWhole } from './shadowDetail';
+import { detailSettled, rungIndex, shadowRungIndex, shadowsWhole } from './shadowDetail';
 
 /** `on`: the ladder (off: whole within `FAR`, the far rung past it); `px`: the most of the screen's pixels a rung's
  *  error may cover; `down`: the share of `px` a coarser rung's must be under before he steps down to it, so he never
  *  flips between two at one distance; `force`: every hero on that rung (a harness's, `lab ladder`), -1 none;
- *  `forced`: which of his pieces `force` puts there, 0 all, 1 the merged alone, 2 those drawn on their own alone */
+ *  `forced`: which of his pieces `force` puts there, 0 all, 1 the merged alone, 2 those drawn on their own alone;
+ *  `hands`: the share of `px` his hands' rungs are held to */
 // (`px` 2: at 1 a hero 200 px tall stood on the first rung, 21k triangles for the 17k pixels he covers, 1.3 a pixel;
 // at 2 on the second, 0.7: a rung's error is the most any point lies off his surface, most lie far nearer)
-export const HERO_LADDER = tunable('heroLadder', { on: 1, px: 2, down: 0.8, force: -1, forced: 0 });
+// (`hands` 0.5: a hand's fingers lie a millimetre or two apart round a grip, and a rung that welds points within its
+// error joined them into one lump on the nearest hero, 4 to 6 px off his whole hand, a review of #1588's pictures;
+// at the whole ladder's 1 px he was right, and the scene's triangles twice as many)
+export const HERO_LADDER = tunable('heroLadder', { on: 1, px: 2, down: 0.8, force: -1, forced: 0, hands: 0.5 });
 
-/** Which of a hero's pieces a rung is asked for: those merged as one (`heroAsOne.ts`), or those drawn on their own. */
-export type RungOf = 'merged' | 'own';
+/** Which of a hero's pieces a rung is asked for: those merged as one (`heroAsOne.ts`), those drawn on their own, or
+ *  his hands among those (held to `HERO_LADDER.hands` of the pixels). */
+export type RungOf = 'merged' | 'own' | 'hand';
 
-/** each rung's error off his surface (m): 0 whole, 1 `farIndex`'s, 2 to 4 `rungIndex`'s (`DETAIL` in
+/** each rung's error off his surface (m): 0 whole, 1 to 4 `rungIndex`'s (`DETAIL` in
  *  `shadowDetail.ts`) */
 export const RUNG_ERRORS = [0, 0.004, 0.01, 0.025, 0.06] as const;
 
@@ -60,7 +65,7 @@ export function sunRung(drawn: number): number {
 
 /** The rung `force` puts `of` on: whole where `forced` leaves it out. */
 function forcedRung(of: RungOf): number {
-  const left = (HERO_LADDER.forced === 1 && of === 'own') || (HERO_LADDER.forced === 2 && of === 'merged');
+  const left = (HERO_LADDER.forced === 1 && of !== 'merged') || (HERO_LADDER.forced === 2 && of === 'merged');
   return left ? 0 : Math.min(HERO_LADDER.force, TOP_RUNG);
 }
 
@@ -69,9 +74,10 @@ export function rungAt(rung: number, distance: number, of: RungOf): number {
   if (HERO_LADDER.force >= 0) return forcedRung(of);
   if (!HERO_LADDER.on) return distance > (rung > 0 ? FAR.back : FAR.out) ? 1 : 0;
   const perMetre = pixelsPerMetre(distance);
+  const px = of === 'hand' ? HERO_LADDER.px * HERO_LADDER.hands : HERO_LADDER.px;
   let fits = 0;
   for (let next = 1; next <= TOP_RUNG; next++) {
-    const most = next > rung ? HERO_LADDER.px * HERO_LADDER.down : HERO_LADDER.px;
+    const most = next > rung ? px * HERO_LADDER.down : px;
     if (RUNG_ERRORS[next] * perMetre > most) break;
     fits = next;
   }
@@ -82,8 +88,7 @@ export function rungAt(rung: number, distance: number, of: RungOf): number {
  *  geometry of cards cut by their picture (the hair), whose ribbons are drawn in longer steps instead. */
 export function pieceRung(geometry: Geometry, rung: number, cards: boolean): Uint32Array | null {
   if (cards) return ribbonIndex(geometry, RIBBON_STEPS[rung]);
-  if (rung === 1) return farIndex(geometry);
-  return rungIndex(geometry, (rung - 1) as 1 | 2 | 3);
+  return rungIndex(geometry, (rung - 1) as 0 | 1 | 2 | 3);
 }
 
 /** `geometry`'s shadow's index at rung `rung` (2 and up: `sunRung`), or null for the shadow's own. */
@@ -96,5 +101,5 @@ export const shadowRungSettled = (geometry: Geometry, rung: number): boolean =>
 
 /** Whether `geometry`'s index at rung `rung` is settled (made, or none worth making). */
 export function rungSettled(geometry: Geometry, rung: number): boolean {
-  return detailSettled(geometry, rung === 1 ? 'far' : `rung${rung - 1}` as 'rung1' | 'rung2' | 'rung3');
+  return detailSettled(geometry, `rung${rung - 1}` as 'rung0' | 'rung1' | 'rung2' | 'rung3');
 }
