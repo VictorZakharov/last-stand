@@ -8,7 +8,7 @@
 import type { Geometry, LitMaterial } from '../../engine/api/index.ts';
 import { RUST } from '../../engine/index';
 import { tunable } from '../../core/tuning';
-import { RUNG_ERRORS } from './heroLadder';
+import { HERO_LADDER, RUNG_ERRORS } from './heroLadder';
 import type { Clusters } from './clusterize';
 import type { ClusterizeAsked, ClusterizeMade } from './clusterize.worker.ts';
 
@@ -40,6 +40,17 @@ function drawable(slot: ClusteredSlot): boolean {
   const material = slot.mesh.material as LitMaterial;
   const cuts = (material.alphaTest ?? 0) > 0 || slot.alphaTest > 0;
   return !material.transparent && material.side === 0 && material.depthWrite !== false && !cuts;
+}
+
+/** the pool's error on the screen last told the engine (px), -1 none yet */
+let poolPixels = -1;
+
+/** The engine's pool picks its levels by the ladder's own error on the screen (`HERO_LADDER.px`): left at the
+ *  engine's 1 px, the pooled heroes kept twice the triangles the ladder drew the rest of them from. */
+function poolPixelsAsLadder(): void {
+  if (!RUST.bridge || HERO_LADDER.px === poolPixels) return;
+  poolPixels = HERO_LADDER.px;
+  RUST.bridge.setPoolPixels(poolPixels);
 }
 
 /** `slot`'s levels: its whole index first, then each rung it has, with their errors. */
@@ -104,6 +115,7 @@ export function clusterWanted(slot: ClusteredSlot): boolean {
 /** `slot` drawn by its clusters once its levels are settled, asked for again as they change; `taken` told once the
  *  engine has them (the slot then draws its whole geometry). A slot the pool can't draw is let go of it. */
 export function clusterSlot(slot: ClusteredSlot, taken: () => void): void {
+  poolPixelsAsLadder();
   if (!clusterWanted(slot)) {
     unclusterSlot(slot);
     return;

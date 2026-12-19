@@ -14,7 +14,9 @@ import { detailSettled, farIndex, rungIndex, shadowRungIndex, shadowsWhole } fro
  *  error may cover; `down`: the share of `px` a coarser rung's must be under before he steps down to it, so he never
  *  flips between two at one distance; `force`: every hero on that rung (a harness's, `lab ladder`), -1 none;
  *  `forced`: which of his pieces `force` puts there, 0 all, 1 the merged alone, 2 those drawn on their own alone */
-export const HERO_LADDER = tunable('heroLadder', { on: 1, px: 1, down: 0.8, force: -1, forced: 0 });
+// (`px` 2: at 1 a hero 200 px tall stood on the first rung, 21k triangles for the 17k pixels he covers, 1.3 a pixel;
+// at 2 on the second, 0.7: a rung's error is the most any point lies off his surface, most lie far nearer)
+export const HERO_LADDER = tunable('heroLadder', { on: 1, px: 2, down: 0.8, force: -1, forced: 0 });
 
 /** Which of a hero's pieces a rung is asked for: those merged as one (`heroAsOne.ts`), or those drawn on their own. */
 export type RungOf = 'merged' | 'own';
@@ -39,7 +41,8 @@ export function pixelsPerMetre(distance: number): number {
 
 /** `texels`: the most of a texel of the sun's map a hero's shadow may be off his surface by (`sunRung`), 0 his
  *  shadow cast at its own 6 mm (`coarseIndex`) whatever the map */
-export const HERO_SHADOW = tunable('heroShadow', { texels: 1 });
+// (2: the map's own filter blurs a shadow over its texels round each, so an edge off by two of them is lost in it)
+export const HERO_SHADOW = tunable('heroShadow', { texels: 2 });
 
 /** The coarsest rung whose error is within `HERO_SHADOW.texels` of a texel of the sun's map as the level sizes it
  *  (68 m over 3072 at High: 2.2 cm, 13 cm at Very low), no finer than the rung `drawn` he's drawn from: his shadow
