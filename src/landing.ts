@@ -199,6 +199,8 @@ for (const play of document.querySelectorAll<HTMLAnchorElement>('a.play')) {
     curtain.append(crest);
     get<HTMLDialogElement>('#instructions').close();
     document.body.append(curtain);
+    const source = visible ? logo : get('header .brand');
+    source.style.visibility = 'hidden';
     const x = from.left + from.width / 2 - innerWidth / 2;
     const y = from.top + from.height / 2 - innerHeight / 2;
     const scale = from.width / crest.getBoundingClientRect().width;
@@ -206,9 +208,11 @@ for (const play of document.querySelectorAll<HTMLAnchorElement>('a.play')) {
       { transform: `translate(${x}px, ${y}px) scale(${scale})` },
       { transform: 'none' },
     ], { duration: 560, easing: 'cubic-bezier(.35, 0, .15, 1)' });
-    curtain.animate([{ opacity: 0 }, { opacity: 1 }], 185);
     event.preventDefault();
-    window.addEventListener('pagehide', () => curtain.remove(), { once: true });
+    window.addEventListener('pagehide', () => {
+      curtain.remove();
+      source.style.removeProperty('visibility');
+    }, { once: true });
     zoom.onfinish = () => location.assign(play.href);
   };
 }

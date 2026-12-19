@@ -152,7 +152,6 @@ nav [aria-current]::after {
 .portrait {
   position: absolute;
   background: url('../gearPortraits.webp') 0 0 / auto 100% no-repeat;
-  filter: drop-shadow(0 0 13px #160805);
   mask-image: linear-gradient(black 60%, transparent 95%);
 }
 .company .mage { width: 30.5%; height: 64%; top: 24%; left: 11.5%; }
@@ -167,9 +166,9 @@ nav [aria-current]::after {
     .ranger { --depth: .2; }
     .warrior { --depth: .95; }
     .embers { --depth: 1.9; }
-    > div {
+    > div { transition: transform .38s ease-out; }
+    &[style] > div {
       transform: translate3d(calc(var(--dx) * var(--depth)), calc(var(--dy) * var(--depth)), 0);
-      transition: transform .38s ease-out;
     }
   }
 }
@@ -194,7 +193,13 @@ nav [aria-current]::after {
   inset: 0;
   z-index: 6;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 40%, #0e0906, #060607 72%);
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 40%, #0e0906, #060607 72%);
+    animation: veil .2s ease-out;
+  }
   img {
     position: absolute;
     left: 50%;
@@ -207,6 +212,7 @@ nav [aria-current]::after {
     mask-composite: intersect;
   }
 }
+@keyframes veil { from { opacity: 0; } }
 .embers {
   position: absolute;
   inset: 46% 0 0;

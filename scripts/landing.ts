@@ -32,7 +32,7 @@ export function landingArt(): Plugin {
       const read = (path: string) => readFileSync(join(root, path));
       const emit = (name: string, source: Buffer) => this.getFileName(this.emitFile({ type: 'asset', name, source }));
       const share = emit('landing.jpg', read('docs/screenshots/landing.jpg'));
-      const crest = emit('crest.webp', await webp(read('public/loading-shield.webp'), 840, 86));
+      const crest = emit('crest.webp', await webp(read('public/loading-shield.webp'), 800, 84));
       const party = emit('heroes.webp', await webp(read('src/ui/gearPortraits.webp'), 960, 82));
       // Bake the six octaves of smoke once instead of rasterizing SVG filters at several sizes on first paint.
       const sky = new Resvg(read('src/ui/styles/sky.svg')).render().asPng();
@@ -41,8 +41,9 @@ export function landingArt(): Plugin {
         .replaceAll('https://last-stand.cc/landing.jpg', 'https://last-stand.cc/' + share)
         .replaceAll('src="./loading-shield.webp"', `src="./${crest}"`)
         .replace('</title>', `</title>
+  <link rel="preload" as="image" href="./${dial}" fetchpriority="high">
   <link rel="preload" as="image" href="./${crest}" fetchpriority="high">
-  <link rel="preload" as="image" href="./${party}">
+  <link rel="preload" as="image" href="./${party}" fetchpriority="high">
   <style>
     body .brand { background-image: url(./${crest}) }
     body .portrait { background-image: url(./${party}) }

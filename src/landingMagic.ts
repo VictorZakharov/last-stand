@@ -51,16 +51,16 @@ function makeWake(canvas: HTMLCanvasElement) {
     [u, nextU] = [nextU, u];
     [v, nextV] = [nextV, v];
     [dye, nextDye] = [nextDye, dye];
-    for (let k = w + 1; k < w * (h - 1) - 1; k++) {
+    for (let y = 1; y < h - 1; y++) for (let k = y * w + 1; k < (y + 1) * w - 1; k++) {
       divergence[k] = .5 * (u[k + 1] - u[k - 1] + v[k + w] - v[k - w]);
     }
     for (let pass = 0; pass < 5; pass++) {
-      for (let k = w + 1; k < w * (h - 1) - 1; k++) {
+      for (let y = 1; y < h - 1; y++) for (let k = y * w + 1; k < (y + 1) * w - 1; k++) {
         nextP[k] = .25 * (p[k - 1] + p[k + 1] + p[k - w] + p[k + w] - divergence[k]);
       }
       [p, nextP] = [nextP, p];
     }
-    for (let k = w + 1; k < w * (h - 1) - 1; k++) {
+    for (let y = 1; y < h - 1; y++) for (let k = y * w + 1; k < (y + 1) * w - 1; k++) {
       u[k] -= .5 * (p[k + 1] - p[k - 1]);
       v[k] -= .5 * (p[k + w] - p[k - w]);
     }
@@ -79,8 +79,9 @@ export function installMagic(hero: HTMLElement, company: HTMLElement): void {
   glow.className = 'cursor-light';
   mist.className = 'wake';
   sparks.className = 'sparks';
-  const ctx = sparks.getContext('2d');
-  if (!ctx) return;
+  const context = sparks.getContext('2d');
+  if (!context) return;
+  const ctx = context;
   const particles: Spark[] = [];
   let wake: ReturnType<typeof makeWake> | undefined;
   let x = 0, y = 0, prevX = 0, prevY = 0, frame = 0, last = 0, moved = 0;
@@ -103,12 +104,12 @@ export function installMagic(hero: HTMLElement, company: HTMLElement): void {
     prevX = x;
     prevY = y;
     if (now - moved > 850) {
-      mist.width = mist.width;
-      ctx!.clearRect(0, 0, innerWidth, innerHeight);
+      mist.getContext('2d')!.clearRect(0, 0, mist.width, mist.height);
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
       return;
     }
     wake.step(dt);
-    ctx!.clearRect(0, 0, innerWidth, innerHeight);
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
     for (let i = particles.length - 1; i >= 0; i--) {
       const spark = particles[i];
       spark.life -= dt * .024;
@@ -117,10 +118,10 @@ export function installMagic(hero: HTMLElement, company: HTMLElement): void {
       spark.y += spark.vy * dt;
       spark.vy -= .018 * dt;
       const r = spark.size * spark.life;
-      ctx!.globalAlpha = spark.life;
-      ctx!.fillStyle = spark.size > 1.8 ? '#ffffcf' : '#ffac43';
-      ctx!.fillRect(spark.x - r / 2, spark.y - r * 2, r, r * 4);
-      ctx!.fillRect(spark.x - r * 2, spark.y - r / 2, r * 4, r);
+      ctx.globalAlpha = spark.life;
+      ctx.fillStyle = spark.size > 1.8 ? '#ffffcf' : '#ffac43';
+      ctx.fillRect(spark.x - r / 2, spark.y - r * 2, r, r * 4);
+      ctx.fillRect(spark.x - r * 2, spark.y - r / 2, r * 4, r);
     }
     frame = requestAnimationFrame(draw);
   }
