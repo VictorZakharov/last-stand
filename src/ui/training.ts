@@ -22,6 +22,7 @@ import { shownBox } from './kit/press';
 import { minimapBesideBag } from './minimapColumn';
 import { drawRing } from './ringSheet';
 import type { SkillKey } from '../types';
+import { followClass } from './domCache';
 
 /** a key said in words in a step (the mouse's buttons by name: "LMB" meant nothing to a new player) */
 const KEY_WORDS: Partial<Record<SkillKey, string>> = { mouse0: 'the left mouse button', mouse2: 'the right mouse button' };
@@ -127,7 +128,7 @@ export function updateTrainingTracker(dt: number, visible: boolean, up = visible
     if (!afloat) root.style.right = '';
     else ringT = 0;
   }
-  root.classList.toggle('over-bag', touring && bag);
+  followClass(root, 'over-bag', touring && bag);
   ringT -= dt;
   if (ringT <= 0) {
     ringT = RING_EVERY;

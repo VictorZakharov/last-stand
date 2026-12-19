@@ -13,7 +13,7 @@ import { input } from '../core/input';
 import { holdRevive } from './coop';
 import type { Shadow, TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
-import { cachedId, readKept } from './domCache';
+import { cachedId, followClass, readKept } from './domCache';
 import { duelScoreFoot } from './duelPanels';
 
 const INK = '#e6dcc8';
@@ -130,7 +130,7 @@ function followPrompt(): void {
   // (found again only as the HUD's own children or classes are written, #1568)
   const page = readKept(hud, 'rvprompt', () => hud.querySelector<HTMLElement>(':scope > .rvprompt'), true);
   if (!page) return;
-  page.classList.toggle('kit-mirror', true);
+  followClass(page, 'kit-mirror', true);
   const shows = shownOnPage(page);
   if (!prompt && !shows) return;
   prompt ??= makePrompt(page);

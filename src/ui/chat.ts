@@ -12,6 +12,7 @@ import { chatAside, chatLines, chatNote, onChatLine, say, type ChatLine } from '
 import { nameOf } from './coop';
 import { heroColour } from '../data/heroColours';
 import { isTouch } from './touch';
+import { followClass } from './domCache';
 
 let root: HTMLElement | null = null;
 let log: HTMLElement;
@@ -162,10 +163,10 @@ export function updateChat(allowed: boolean): void {
   const inRoom = isCoop() || chatAside() !== null;
   const can = inRoom && allowed;
   prompt();
-  root!.classList.toggle('hidden', !can);
-  root!.classList.toggle('touch', isTouch());
-  button.classList.toggle('hidden', !(can && isTouch()));
-  button.classList.toggle('on', open);
+  followClass(root!, 'hidden', !can);
+  followClass(root!, 'touch', isTouch());
+  followClass(button, 'hidden', !(can && isTouch()));
+  followClass(button, 'on', open);
   allowedNow = can;
   if (!can) { shut(); return; }
   if (!open && (wasPressed('enter') || wasPressed('numpadenter'))) show();
@@ -174,7 +175,7 @@ export function updateChat(allowed: boolean): void {
   // the next Enter only opened it again, and the line was never sent)
   const quiet = now() - lastActive > CHAT.idle;
   if (quiet && open && !field.value.trim()) shut();
-  root!.classList.toggle('idle', quiet);
+  followClass(root!, 'idle', quiet);
 }
 
 /** Whether the chat's lines are faded for quiet (tools/lab's co-op judges it). */

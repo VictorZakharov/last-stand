@@ -7,7 +7,8 @@
 // the browser let finish each frame's microtasks (a `MutationObserver`'s answer among them), and every call of the
 // game's counted by `domTally.ts`: its queries, its reads of the page's state and layout, its writes and the
 // mutations they made. A phase fails on any query in its steady frames (a `getElementById`, a `querySelector`: the
-// issue's own bar), on reads a frame past `READS_A_FRAME`, and on mutations a frame past `MUTATIONS_A_FRAME` (a
+// issue's own bar), on reads a frame past `READS_A_FRAME`, on writes a frame past `WRITES_A_FRAME` (a toggle that
+// changes nothing still crosses into the page), and on mutations a frame past `MUTATIONS_A_FRAME` (a
 // change wakes the kit's sheets, `kit/sheetDirty.ts`; a write that leaves the page as it was mutates nothing). `--canary` plants a `getElementById` a
 // frame in a kit follower (`onFrame`), which must be caught. The same frames are timed first with nothing counted,
 // the main thread's time a frame by the browser's clock (`__labClock.realNow`).
@@ -29,12 +30,14 @@ export interface DomCallsOptions {
   canary?: boolean;
 }
 
-/** the queries a frame a steady phase may make (none, #1568), the reads (a class, an attribute, a box) and the
- *  mutations: near none. A follower reads its own element's class, words or data kept till a write there
- *  (`readKept` in `src/ui/domCache.ts`), so the reads left are the kit's own as it follows a write (a party's
- *  fight about 10 a frame, from main's 656) */
+/** the queries a frame a steady phase may make (none, #1568), the reads (a class, an attribute, a box), the
+ *  writes and the mutations: near none. A follower reads its own element's class, words or data kept till a write
+ *  there (`readKept` in `src/ui/domCache.ts`), so the reads left are the kit's own as it follows a write (a party's
+ *  fight about 7 a frame, from main's 656); it writes a class only as it changes (`followClass`: a party's fight
+ *  wrote 36 a frame, toggles that changed nothing, and 1.3 after) */
 const QUERIES_A_FRAME = 0;
 const READS_A_FRAME = 15;
+const WRITES_A_FRAME = 5;
 const MUTATIONS_A_FRAME = 2;
 /** frames counted a phase, and run before them so what a phase begins with has settled */
 const FRAMES = 120;
@@ -178,6 +181,7 @@ function problemsOf(result: Phase): string[] {
   const problems: string[] = [];
   const queries = mean(result.laps.map((lap) => lap.query));
   const reads = mean(result.laps.map((lap) => lap.read));
+  const writes = mean(result.laps.map((lap) => lap.write));
   const mutations = mean(result.laps.map((lap) => lap.mutations));
   if (result.kitFrames < result.frames) {
     problems.push(`${result.name}: the kit ran ${result.kitFrames} frames of ${result.frames}: nothing measured`);
@@ -187,6 +191,9 @@ function problemsOf(result: Phase): string[] {
   }
   if (reads > READS_A_FRAME) {
     problems.push(`${result.name}: ${reads.toFixed(1)} DOM reads a frame, over ${READS_A_FRAME}`);
+  }
+  if (writes > WRITES_A_FRAME) {
+    problems.push(`${result.name}: ${writes.toFixed(1)} DOM writes a frame, over ${WRITES_A_FRAME}`);
   }
   if (mutations > MUTATIONS_A_FRAME) {
     problems.push(`${result.name}: ${mutations.toFixed(1)} DOM mutations a frame, over ${MUTATIONS_A_FRAME}`);

@@ -208,3 +208,40 @@ export const classNameKept = (element: Element, fresh = false): string =>
 /** `element`'s children, kept till a write of its own (`readKept`). */
 export const childrenKept = (element: Element): readonly Element[] =>
   readKept(element, 'children', () => [...element.children], true);
+
+/** each element's classes a follower says each frame, as last written (`followClass`) */
+const followed = new WeakMap<Element, Map<string, boolean>>();
+let followObserver: MutationObserver | null = null;
+
+/** The followed classes written outside `followClass` read again and kept in step: the follower writes its own again
+ *  at its next frame, as it did when it wrote every frame (the lab's states hold a class shown for their pictures). */
+function followInStep(records: MutationRecord[]): void {
+  for (const record of records) {
+    const kept = followed.get(record.target as Element);
+    if (!kept) continue;
+    const list = (record.target as Element).classList;
+    for (const [name, was] of kept) {
+      const now = list.contains(name);
+      if (now !== was) kept.set(name, now);
+    }
+  }
+}
+
+/** `el`'s class `name` set or taken off, written only as it changes: for a follower that says each frame what it is
+ *  (a toggle that changes nothing still crosses into the page, some 36 a frame of a party's fight, #1568). A write
+ *  of it from outside is seen as its task ends, and the follower's own is written again at its next frame: an owner
+ *  that writes once, as an event comes, uses `classList` or `setIdClass`. */
+export function followClass(el: Element, name: string, on: boolean): void {
+  let kept = followed.get(el);
+  if (!kept) {
+    kept = new Map();
+    followed.set(el, kept);
+    if (typeof MutationObserver !== 'undefined') {
+      followObserver ??= new MutationObserver(followInStep);
+      followObserver.observe(el, { attributes: true, attributeFilter: ['class'] });
+    }
+  }
+  if (kept.get(name) === on) return;
+  el.classList.toggle(name, on);
+  kept.set(name, on);
+}

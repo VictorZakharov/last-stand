@@ -24,8 +24,8 @@ many frames.
   co-op HUD.
 - **village standing**, **village walking**: the lobby, the hero still and walking a loop.
 
-Budgets a frame: no query, 15 reads, 2 mutations (writes that change nothing mutate nothing, and are said, not
-judged). A tree followed whole in a phase is named with its node count: the pause menu's 661 nodes followed on a
+Budgets a frame: no query, 15 reads, 5 writes, 2 mutations (a write that changes nothing mutates nothing, but
+still crosses into the page: a follower writes a class only as it changes, `followClass` in `src/ui/domCache.ts`). A tree followed whole in a phase is named with its node count: the pause menu's 661 nodes followed on a
 fight's frames was a focus event on the body (`outsideEveryTree` in `kit/sheetDirty.ts`), then the root's
 `charging` class (`data-kit-charging` now, which no sheet reads).
 
@@ -62,3 +62,16 @@ begins), on the same laptop, main at b8c305ae9, both sides run fresh:
 
 What's left is the kit's own, reading what a write changed (a sheet's keyed list, its rules, whether a panel is
 shown), a read or two a frame.
+
+Its third wrote a follower's class only as it changes (`followClass` in `src/ui/domCache.ts`): toggles that
+changed nothing, each still a call into the page. Main at 34852d3d7, both sides fresh:
+
+| Phase | Writes, main | Writes, after | Main thread, main | Main thread, after |
+| --- | --- | --- | --- | --- |
+| fight | 17.2 | 0.2 | 2.82, 3.60 ms | 2.87, 3.60 ms |
+| party fight | 36.3 | 0.3 | 4.71, 6.00 ms | 4.68, 6.10 ms |
+| village standing | 14.0 | 0 | 2.02, 2.30 ms | 2.08, 2.30 ms |
+| village walking | 14.0 | 0 | 2.79, 3.30 ms | 2.61, 3.00 ms |
+
+Some 70 ns a toggle, they were a few microseconds a frame: the times move within their noise. The DOM's calls
+are no longer where a frame's time goes.

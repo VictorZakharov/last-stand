@@ -28,7 +28,7 @@ import { drawText, measure, OUTLINE, type TextStyle } from './overlay/paint';
 import { renderLobbyOptions } from './menus';
 import { openSaves } from './saves';
 import { isTouch } from './touch';
-import { cachedId, idOpen, showId, wordsKept } from './domCache';
+import { cachedId, followClass, idOpen, showId, wordsKept } from './domCache';
 import { sfx } from '../core/audio';
 import { lookFacing, viewSettled } from '../core/renderer';
 import { reportLinks, bindReportLinks } from './netHud';
@@ -1301,7 +1301,7 @@ export function raisePromptShown(): boolean {
 function promptRaise(downed: Player | undefined, near: boolean): void {
   const el = promptFor();
   const shown = !!downed && near && !isTouch();
-  el.classList.toggle('hidden', !shown);
+  followClass(el, 'hidden', !shown);
   if (!shown) return;
   $('span', el).textContent = downed.revive > 0 ? `Reviving ${nameOf(downed)}…` : `Hold to revive ${nameOf(downed)}`;
   $('.rp-bar div', el).style.width = `${(downed.revive * 100).toFixed(0)}%`;
@@ -1501,7 +1501,7 @@ export function updateCoopHud(): void {
     return;
   }
   // out of the run and watching: our bars, skills and spoils have nothing more to show
-  cachedId('hud')!.classList.toggle('watching', !!G.player.out);
+  followClass(cachedId('hud')!, 'watching', !!G.player.out);
   const others = G.players.filter((p) => !p.local);
   for (const p of [G.player, ...others]) {
     const t = tagFor(p);
@@ -1513,12 +1513,12 @@ export function updateCoopHud(): void {
     const state = ready !== null ? `Readying ${Math.round(ready * 100)}%` : p.away ? 'In the lobby' : p.out === 'watching' ? 'Watching' : p.out === 'banked' ? (G.run?.duel ? 'Watching' : G.run?.training ? 'Left training' : 'Banked') : p.out === 'dead' ? 'Fallen'
       : p.downed ? (p.revive > 0 ? 'Being revived…' : G.run?.topts.trial ? 'Down' : `Down · ${Math.ceil(p.bleed)}s`) : '';
     if (wordsKept(t.state, true) !== state) t.state.textContent = state;
-    t.frame.classList.toggle('down', p.downed);
-    t.frame.classList.toggle('out', !!p.out || p.away || ready !== null);
-    t.frame.classList.toggle('readying', ready !== null);
+    followClass(t.frame, 'down', p.downed);
+    followClass(t.frame, 'out', !!p.out || p.away || ready !== null);
+    followClass(t.frame, 'readying', ready !== null);
     if (p.life - t.life > p.stats.maxLife * HEALED.share) t.healedUntil = G.time + HEALED.shown;
     if (G.time - t.lifeAt > HEALED.over || p.life < t.life) { t.life = p.life; t.lifeAt = G.time; }
-    t.frame.classList.toggle('healed', G.time < t.healedUntil && p.inRun && !p.downed);
+    followClass(t.frame, 'healed', G.time < t.healedUntil && p.inRun && !p.downed);
   }
 
 
@@ -1526,7 +1526,7 @@ export function updateCoopHud(): void {
   const me = G.player;
   const note = cachedId('down-note')!;
   const down = me.downed && !me.out && !G.run?.trialEnd;
-  note.classList.toggle('hidden', !down);
+  followClass(note, 'hidden', !down);
   if (down) {
     const raisers = others.filter((p) => raises(p, me));
     const raiser = raisers[0];
@@ -1546,7 +1546,7 @@ export function updateCoopHud(): void {
   // watching the rest of the run: who, and the controls (game/spectate.ts)
   const watching = !!me.out && !!G.run && G.run.phase !== 'over' && others.some((p) => p.inRun);
   const spec = cachedId('spectate')!;
-  spec.classList.toggle('hidden', !watching || idOpen('summary'));
+  followClass(spec, 'hidden', !watching || idOpen('summary'));
   if (watching) sayWatching(spec);
 
   // a downed partner: the marker on the one he raises, else the one he points at in reach, else the nearest (or at
@@ -1557,7 +1557,7 @@ export function updateCoopHud(): void {
   promptRaise(downed, near);
   outlineDowned(G.players.filter((p) => p.downed && p.inRun && !p.out));
   const rv = cachedId('btn-revive')!;
-  rv.classList.toggle('hidden', !(near && isTouch()));
+  followClass(rv, 'hidden', !(near && isTouch()));
   if (!near) touchRevive = false;
 }
 
@@ -1595,16 +1595,20 @@ function nearestDowned(others: Player[]): Player | undefined {
 
 /** The run's co-op bits taken off as the lobby is entered: `updateCoopHud` runs in a run alone, and the HUD kept its
  *  watching look (its bars and skills hidden) through the lobby's practice after a run the player left. */
-export function hideRunBits(): void {
-  // (`toggle` with its state: `add` and `remove` write the attribute whether or not it changes, and run every frame
-  // these dirtied the page's styles each frame, every panel's ask of the page laying them out again)
-  cachedId('hud')?.classList.toggle('watching', false);
+/** what `hideRunBits` leaves each of the run's co-op bits: by its root's id, the class and whether it's on */
+const RUN_BITS: readonly (readonly [string, string, boolean])[] = [
+  ['hud', 'watching', false], ['down-note', 'hidden', true], ['spectate', 'hidden', true], ['btn-revive', 'hidden', true],
+];
 
-  cachedId('down-note')?.classList.toggle('hidden', true);
-  cachedId('spectate')?.classList.toggle('hidden', true);
-  cachedId('btn-revive')?.classList.toggle('hidden', true);
+export function hideRunBits(): void {
+  // (written only as they change: run every frame, `add` and `remove` dirtied the page's styles each frame, and a
+  // toggle that changed nothing still crossed into the page, #1568)
+  for (const [id, name, on] of RUN_BITS) {
+    const el = cachedId(id);
+    if (el) followClass(el, name, on);
+  }
   marked = null;
-  raisePrompt?.classList.toggle('hidden', true);
+  if (raisePrompt) followClass(raisePrompt, 'hidden', true);
   shownSecond = -1;
   if (outliningDowned()) outline(null);
   downOutlined = [];

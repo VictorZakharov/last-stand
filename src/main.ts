@@ -122,7 +122,7 @@ import { initUIScale } from './ui/scale';
 import { releaseClickedFocus } from './ui/focus';
 import { initLoadoutEditor, markHotbar, placeBook } from './ui/loadoutEditor';
 import { initTouch, updateTouch } from './ui/touch';
-import { idOpen } from './ui/domCache';
+import { followClass, idOpen } from './ui/domCache';
 import { initAutoFullScreen, keyboardLockState } from './ui/autoFullScreen';
 import { initPwa, reloadForMissingChunk } from './ui/pwa';
 import { initCloudToast, sayCloudTrouble } from './ui/cloudToast';
@@ -1458,8 +1458,8 @@ function syncView(): void {
     && !dev?.wantsCursor();
   // (a finger looks by dragging over the world: no pointer to lock, ui/touch.ts)
   wantPointerLock(look && !input.touchMode);
-  crosshair.classList.toggle('hidden', view === 'top');
-  lookHint.classList.toggle('hidden', !look || pointerLocked() || input.touchMode);
+  followClass(crosshair, 'hidden', view === 'top');
+  followClass(lookHint, 'hidden', !look || pointerLocked() || input.touchMode);
   updateAltCursor();
 }
 
@@ -1745,7 +1745,7 @@ function update(dt: number, draw = true): void {
   if (draw) {
     updateFloaters(dt, !handOverOn() && !welcoming()); perfLap('floaters');
     // the crosshair bold while a drawn shot is held at full draw, swelling into it once (its arrowhead glints then too)
-    crosshair.classList.toggle('full', G.player.drawnFull);
+    followClass(crosshair, 'full', G.player.drawnFull);
     updateChargeMark();
   }
 }
