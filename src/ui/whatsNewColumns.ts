@@ -11,6 +11,7 @@
 // so the marks are made before the tab is opened. The days, each with the columns it runs over and its count of
 // lines, are the pager's dates (`whatsNewPager.ts`).
 import { drawnFor } from './kit/press';
+import { panelLaidGen, type Panel } from './kit/panel';
 import { uiScales } from './scale';
 
 /** the list's padding under its lines (px of the reference layout: `.wn-list` in `whatsNewSheet.ts`) */
@@ -24,6 +25,11 @@ export const COLUMNS_KEY = { byDrawn: false };
 
 /** what the columns were last worked out for ('' where none are) */
 let laidFor = '';
+/** Cached `.wn-list` element and last layout generation checked so idle frames skip DOM & panel scans. */
+let cachedList: Element | null = null;
+let checkedGen = -1;
+let checkedCount = -1;
+let checkedPanel: Panel | null = null;
 /** A day of the list as laid out: its date (`2026-12-18`), the columns its first and last lines stand in (from 0,
  *  the newest), and how many lines it has. */
 export interface DayLaid { day: string; first: number; last: number; lines: number }
@@ -84,6 +90,7 @@ function columnStarts(cells: Element[], room: number, heading: number): Element[
 
 /** No column marked: where the list is one column. */
 function unmark(list: Element): void {
+  checkedGen = -1;
   if (!laidFor) return;
   list.querySelectorAll('.wn-cell.top').forEach((cell) => cell.classList.remove('top'));
   laidFor = '';
@@ -95,10 +102,18 @@ function unmark(list: Element): void {
 /** Each column's first line given its day's heading, where the list's columns stand side by side (`across`): read
  *  while the list is laid out, its tab shown or not; its marks kept while it isn't (the menu shut). */
 export function headColumns(across: boolean): void {
-  const list = document.querySelector('#pause .pb-news .wn-list');
+  if (!cachedList || !cachedList.isConnected) cachedList = document.querySelector('#pause .pb-news .wn-list');
+  const list = cachedList;
   const panel = list ? drawnFor(list) : null;
-  const box = panel?.rect();
-  if (!list || !panel || !box || panel.waitsPaint) return;
+  if (!list || !panel) return;
+  const gen = panelLaidGen(panel);
+  const count = list.childElementCount;
+  if (across && laidFor !== '' && !COLUMNS_KEY.byDrawn && gen >= 0
+    && panel === checkedPanel && gen === checkedGen && count === checkedCount) {
+    return;
+  }
+  const box = panel.rect();
+  if (!box || panel.waitsPaint) return;
   if (!across) {
     unmark(list);
     return;
@@ -115,7 +130,15 @@ export function headColumns(across: boolean): void {
   const heights = cells.reduce((sum, cell) => sum + Math.round(heightOf(cell)), 0);
   const drawn = COLUMNS_KEY.byDrawn ? last.x : 0;
   const key = [box.w, box.h, cells.length, heading, heights, drawn].map(Math.round).join(',');
-  if (key === laidFor) return;
+  if (key === laidFor) {
+    if (gen >= 0) {
+      checkedPanel = panel;
+      checkedGen = gen;
+      checkedCount = count;
+    }
+    return;
+  }
+  checkedGen = -1;
   const room = box.h - LIST_FOOT * uiScales[panel.scaled];
   const starts = columnStarts(cells, room, heading);
   for (const cell of cells) cell.classList.toggle('top', starts.includes(cell) && !dayFirst(cell));

@@ -5,6 +5,7 @@
 // by it. The page's stay, out of sight (`.kit-mirror`): `duelHud.ts` writes them as before, and the panels here
 // follow them each frame.
 import { Panel, onFrame } from './kit/panel';
+import { cachedId } from './domCache';
 import { pressable, shownBox, standIn, type PressState } from './kit/press';
 import { input } from '../core/input';
 import { uiScales } from './scale';
@@ -130,7 +131,7 @@ function makeResult(page: HTMLElement): Result {
 
 /** The score brought up to the page's. */
 function followScore(): void {
-  const page = document.getElementById('duel-score');
+  const page = cachedId('duel-score');
   if (!page) return;
   const shows = shownOnPage(page);
   if (!score && !shows) return;
@@ -154,7 +155,7 @@ export function duelScoreFoot(): number | null {
 
 /** The result brought up to the page's. */
 function followResult(): void {
-  const page = document.getElementById('duel-result');
+  const page = cachedId('duel-result');
   if (!page) return;
   const shows = shownOnPage(page);
   if (!result && !shows) return;

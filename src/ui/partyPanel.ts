@@ -8,6 +8,7 @@
 // `_coop.scss`; the page's stay, out of sight (`.kit-mirror`): `coop.ts` writes them as before, and the panels here
 // follow them each frame.
 import { Panel, onFrame, type Scaled } from './kit/panel';
+import { cachedId } from './domCache';
 import { standIn } from './kit/press';
 import { input } from '../core/input';
 import { uiScales } from './scale';
@@ -241,8 +242,12 @@ function placeNow(touch: boolean): [number, 'auto', 'auto', number] {
 
 /** The frames brought up to the page's. */
 function follow(): void {
-  const page = document.getElementById('party');
+  const page = cachedId('party');
   if (!page) return;
+  if (page.childElementCount === 0) {
+    if (root) root.show(false);
+    return;
+  }
   const all = cardsOf(page);
   const shows = all.length > 0 && shownOnPage(page);
   if (!root && !shows) return;

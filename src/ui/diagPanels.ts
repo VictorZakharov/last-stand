@@ -6,6 +6,7 @@
 // `--clear-y`), which the column here follows each frame. Its sizes are px of the lobby's layout (`#diag` was scaled
 // by `--ui` whole).
 import { Panel, onFrame } from './kit/panel';
+import { cachedId } from './domCache';
 import { pressable, standIn } from './kit/press';
 import { runsOf, RunLine, type StyleOf } from './kit/runs';
 import { scrolls } from './kit/scroll';
@@ -189,11 +190,17 @@ function placeOf(diag: HTMLElement): { top: number; left: number; most: number }
 
 /** The column brought up to the page's `#diag`. */
 function follow(): void {
-  const diag = document.getElementById('diag');
-  const page = document.getElementById('perf');
+  const diag = cachedId('diag');
+  const page = cachedId('perf');
   if (!diag || !page) return;
-  const shows = !diag.classList.contains('booting')
-    && [...diag.children].some((overlay) => !overlay.classList.contains('hidden'));
+  let anyShown = false;
+  if (!diag.classList.contains('booting')) {
+    const kids = diag.children;
+    for (let i = 0; i < kids.length; i++) {
+      if (!kids[i].classList.contains('hidden')) { anyShown = true; break; }
+    }
+  }
+  const shows = anyShown;
   if (!column && !shows) return;
   if (!column) {
     const root = new Panel(null, { position: 'absolute', direction: 'column', alignItems: 'start', gap: GAP }, {},

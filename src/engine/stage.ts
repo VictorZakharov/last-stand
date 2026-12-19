@@ -178,6 +178,7 @@ export class Stage implements StageLink {
     node.link = this;
     this.queued[id] = 0;
     this.moved(node);
+    this.draws.nodeEntered(node);
     if (node instanceof Light) this.lights.add(node);
     else if (node instanceof Points || node instanceof Sprite || node instanceof Line) this.sprites.add(node);
     else if (node instanceof Mesh) this.draws.add(node);

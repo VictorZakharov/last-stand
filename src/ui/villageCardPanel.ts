@@ -4,6 +4,7 @@
 // out of sight (`.kit-mirror`), written by `villageCard.ts`, `menus.ts` and `pvpMenu.ts` as before, and the sheet
 // here follows it each frame. Sizes are px of the lobby's scale.
 import { Panel, onFrame, LAYERS, layer } from './kit/panel';
+import { cachedId } from './domCache';
 import { SheetTree, type Sheet } from './kit/sheet';
 import { CONTROLS, SHORT, SHORT_OR_UPRIGHT, TOUCH } from './controlsSheet';
 import { accent } from './diagFrame';
@@ -220,7 +221,7 @@ export function drawVillageCard(): void {
   bindTableZoom(() => card?.refresh());
   onFrame(() => {
     // (the room shows only with the lobby's menu and the card: it's inside `#menu`, hidden in a run)
-    const menu = document.getElementById('menu');
+    const menu = cachedId('menu');
     room!.show(!!menu && !menu.classList.contains('hidden') && !page.classList.contains('hidden'));
     placeRoom(page.dataset.war === 'on');
   });

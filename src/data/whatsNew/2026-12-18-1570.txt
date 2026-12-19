@@ -1,0 +1,1 @@
+Lower village CPU use and faster pause menu opening

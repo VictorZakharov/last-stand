@@ -15,6 +15,7 @@
 // all fits in view.
 import { drawnFor } from './kit/press';
 import { onFrame } from './kit/kitCounts';
+import { cachedId } from './domCache';
 import { scrollRoom, scrollTo } from './kit/scroll';
 import { uiHolding } from '../engine/ui';
 import { uiScales } from './scale';
@@ -58,6 +59,29 @@ let wired = false;
 let lastAt = -1;
 let way = 0;
 let still = 0;
+/** Cached static elements under `#pause` to avoid per-frame `document.querySelector` calls. */
+let cachedNewsList: Element | null = null;
+let cachedNewsPage: Element | null = null;
+let cachedPager: HTMLElement | null = null;
+let cachedLabels: HTMLElement | null = null;
+let lastAcross = false;
+
+function newsListEl(): Element | null {
+  if (!cachedNewsList || !cachedNewsList.isConnected) {
+    cachedNewsList = cachedId('pause')?.querySelector('.pb-news .wn-list') ?? null;
+  }
+  return cachedNewsList;
+}
+
+function pagerEls(): { pager: HTMLElement; labels: HTMLElement } | null {
+  if (!cachedPager || !cachedPager.isConnected) {
+    cachedPager = cachedId('pause')?.querySelector<HTMLElement>('.wn-pager') ?? null;
+    cachedLabels = cachedPager?.querySelector<HTMLElement>('.wn-pages') ?? null;
+  } else if (!cachedLabels || !cachedLabels.isConnected) {
+    cachedLabels = cachedPager.querySelector<HTMLElement>('.wn-pages');
+  }
+  return cachedPager && cachedLabels ? { pager: cachedPager, labels: cachedLabels } : null;
+}
 
 interface View {
   list: NonNullable<ReturnType<typeof drawnFor>>;
@@ -72,7 +96,7 @@ interface View {
  *  hidden, it's laid out the same but scrolls nowhere (its room 0): read so, its dates and the pager are made ready
  *  before it's opened. */
 function viewNow(): View | null {
-  const element = document.querySelector('#pause .pb-news .wn-list');
+  const element = newsListEl();
   const list = element ? drawnFor(element) : null;
   if (!list || !WIDE() || !list.rect()) return null;
   const column = (list.width() ?? 0) / uiScales[list.scaled] / IN_VIEW;
@@ -129,12 +153,15 @@ function windowOf(days: readonly DayLaid[], left: number): [number, number] {
 /** The labels written as the days change, and lit and shown as the view moves; the pager hidden where all is in
  *  view. */
 function show(view: View | null): void {
-  const pager = document.querySelector<HTMLElement>('#pause .wn-pager');
-  const labels = pager?.querySelector<HTMLElement>('.wn-pages');
-  if (!pager || !labels) return;
+  const els = pagerEls();
+  if (!els) return;
+  const { pager, labels } = els;
   const { days, columns, revision } = columnsNow();
   const across = !!view && columns > IN_VIEW;
-  pager.classList.toggle('none', !across);
+  if (across !== lastAcross || pager.classList.contains('none') === across) {
+    pager.classList.toggle('none', !across);
+    lastAcross = across;
+  }
   if (!view || !across) return;
   if (revision !== writtenFor) {
     const html = days.map(labelOf).join('');
@@ -150,7 +177,7 @@ function show(view: View | null): void {
   }
   const fitKey = `${writes},${Math.round(view.column)}`;
   framesWritten++;
-  if (fittedFor !== fitKey && framesWritten > MEASURE_AFTER && document.querySelector('#pause .wn-date')) {
+  if (fittedFor !== fitKey && framesWritten > MEASURE_AFTER && labels.childElementCount > 0) {
     const measured = labelsFitting(view);
     if (measured > 0) {
       fitting = measured;
@@ -191,8 +218,12 @@ function settle(view: View): void {
 
 /** The pager kept to where the list stands, each frame while the menu shows. */
 function follow(): void {
-  if (NEWS_AHEAD.hiddenSkipped && document.querySelector('#pause .pb-news.off')) return;
-  if (NEWS_AHEAD.closedSkipped && document.querySelector('#pause.hidden')) return;
+  const pause = cachedId('pause');
+  if (NEWS_AHEAD.hiddenSkipped) {
+    if (!cachedNewsPage || !cachedNewsPage.isConnected) cachedNewsPage = pause?.querySelector('.pb-news') ?? null;
+    if (cachedNewsPage?.classList.contains('off')) return;
+  }
+  if (NEWS_AHEAD.closedSkipped && pause?.classList.contains('hidden')) return;
   const view = viewNow();
   headColumns(view !== null);
   if (view) settle(view);

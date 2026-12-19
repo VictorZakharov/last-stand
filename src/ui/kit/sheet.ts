@@ -678,9 +678,9 @@ export class SheetTree implements Forwarded {
       if (this.preparation) {
         this.preparation = undefined;
         node.panel.paintedUnshown(false);
-        // (followed whole next frame as it shows, as a modal was as it opened: prepared again as it closed, its
-        // Abandon run took no press as it next opened, #1557)
-        this.refresh();
+        // (keep `dirty = true` so any unsettled/mutated children finish next frame via `followSome` without forcing a
+        // `whole = true` re-follow of all 800+ already-settled nodes across every tab)
+        this.dirty = true;
       }
     }
     decorate(node, style);

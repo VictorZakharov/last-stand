@@ -4,6 +4,7 @@
 // each step eased). The page's `#banner` stays, out of sight (`.kit-mirror`): `banner()` writes its words and counts
 // each showing (`data-shown`), which begins the panel's again, and hides it as its time is up.
 import { Panel, onFrame } from './kit/panel';
+import { cachedId } from './domCache';
 import { standIn } from './kit/press';
 import { along, ease, keyframed, now } from './kit/motion';
 import type { TextStyle } from './overlay/paint';
@@ -49,7 +50,7 @@ function make(page: HTMLElement): Banner {
 
 /** The banner brought up to the page's: its words, and where its fade and rise stand. */
 function follow(): void {
-  const page = document.getElementById('banner');
+  const page = cachedId('banner');
   if (!page) return;
   const shows = shownOnPage(page);
   if (!drawn && !shows) return;

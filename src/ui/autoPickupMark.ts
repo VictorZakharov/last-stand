@@ -67,7 +67,7 @@ export const autoMarkWanted = (): boolean => autoPickup() && !AUTO_MARK_PLANTS.h
 
 /** The mark put in the row or taken out, and the row put in the corner or by the bar (each frame, before it's drawn). */
 function sync(): void {
-  const row = document.getElementById('buffs');
+  const row = cachedId('buffs');
   if (!row) return;
   const want = autoMarkWanted();
   const alone = !barShows();

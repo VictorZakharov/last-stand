@@ -94,6 +94,10 @@ interface Use { stamp: number; meshes: Set<Mesh>; apart?: boolean }
 export class Draws {
   private entries = new Map<Mesh, Entry>();
   private pending = new Set<Mesh>();
+  /** Meshes whose `userData.drawnOn` root has not entered the engine yet (`engineId === NONE`): woken by `nodeEntered`
+   *  when that root enters instead of spinning in `pending` every frame (~168 pooled foe meshes = ~20k writes / 120 f). */
+  private waitingOn = new Map<Node, Set<Mesh>>();
+  private waitingRoot = new Map<Mesh, Node>();
   private eachFrame = new Set<Entry>();
   /**
    * Meshes to be written that no view sees now (hidden, or under a hidden place): written `LATER_MS` of a frame, the
@@ -176,6 +180,15 @@ export class Draws {
     this.later.delete(entry);
     this.entries.delete(mesh);
     this.pending.delete(mesh);
+    const waited = this.waitingRoot.get(mesh);
+    if (waited) {
+      this.waitingRoot.delete(mesh);
+      const set = this.waitingOn.get(waited);
+      if (set) {
+        set.delete(mesh);
+        if (!set.size) this.waitingOn.delete(waited);
+      }
+    }
     const instanced = mesh as InstancedMesh;
     if (instanced.isInstancedMesh) this.instanced.delete(instanced);
     const skinned = mesh as SkinnedMesh;
@@ -196,8 +209,38 @@ export class Draws {
     if (this.entries.has(node as Mesh)) this.pending.add(node as Mesh);
   }
 
+  /** `node` just entered the engine (`Stage.enter`): wake any meshes deferred on its `engineId`. */
+  nodeEntered(node: Node): void {
+    const waiting = this.waitingOn.get(node);
+    if (!waiting) return;
+    this.waitingOn.delete(node);
+    for (const mesh of waiting) {
+      this.waitingRoot.delete(mesh);
+      if (this.entries.has(mesh)) this.pending.add(mesh);
+    }
+  }
+
+  /** Park `mesh` until its `userData.drawnOn` root `root` enters the engine (`nodeEntered`). */
+  private deferOnNode(mesh: Mesh, root: Node): void {
+    const prev = this.waitingRoot.get(mesh);
+    if (prev === root) return;
+    if (prev) {
+      const old = this.waitingOn.get(prev);
+      if (old) {
+        old.delete(mesh);
+        if (!old.size) this.waitingOn.delete(prev);
+      }
+    }
+    this.waitingRoot.set(mesh, root);
+    let set = this.waitingOn.get(root);
+    if (!set) this.waitingOn.set(root, set = new Set());
+    set.add(mesh);
+  }
+
   /** Every mesh's records written again (what was handed over is forgotten). */
   forget(): void {
+    this.waitingOn.clear();
+    this.waitingRoot.clear();
     for (const entry of this.entries.values()) {
       this.dropRecords(entry);
       this.pending.add(entry.mesh);
@@ -405,7 +448,7 @@ export class Draws {
     if (drawnOn && drawnOn.engineId === NONE) {
       if (entry.drawn.length) this.dropRecords(entry);
       entry.under = [];
-      this.pending.add(mesh);
+      this.deferOnNode(mesh, drawnOn);
       return;
     }
     this.list(entry);
@@ -454,9 +497,8 @@ export class Draws {
     // (a body drawn as one: kept on its root's node, culled there by the body's reach, `bodyAsOne.ts`)
     const drawnOn = entry.mesh.userData.drawnOn as Node | undefined;
     if (drawnOn && drawnOn.engineId === NONE) {
-      // (its root isn't the engine's yet: written again next frame)
       entry.under = [];
-      this.pending.add(entry.mesh);
+      this.deferOnNode(entry.mesh, drawnOn);
       return;
     }
     const node = drawnOn ? drawnOn.engineId : entry.mesh.engineId;
