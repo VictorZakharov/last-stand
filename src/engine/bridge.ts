@@ -38,6 +38,7 @@ import { Materials, type MaterialsLooked } from './materials';
 import { SEE_FLAGS, SeeKinds } from './seeKinds';
 import { Sprites } from './sprites';
 import { Stage } from './stage';
+import { clusteredBefore, clusteredCut } from './clustered';
 import { crowdHost } from './crowd';
 import { recording, Tape, TAPE } from './tape';
 import { uiDidRender } from './ui';
@@ -278,6 +279,8 @@ export class Bridge {
     core.freshViews();
     core.globals.fill(0, GLOBALS.camPos, GLOBALS.floats);
     this.bodies.sync();
+    // (the meshes drawn as clusters, their own records left for their shadows: `clustered.ts`)
+    clusteredBefore();
     this.draws.frame((node) => this.stage.seen(node));
     stats.solid = this.draws.solid;
     stats.casters = this.draws.casters;
@@ -298,6 +301,9 @@ export class Bridge {
     // (a frame whose sun casts no shadow — e.g. an offscreen portrait with a default 512 DirectionalLight — must keep
     // the engine's current shadow map size so it never destroys and reallocates the main scene's 3072x3072 shadow maps)
     this.levels.tell(grade, this.lit.sun?.castShadow ? shadowSizeOf(this.lit.sun) : 0);
+    // (the meshes drawn as clusters: their cut asked for with this frame's view, `clustered.ts`)
+    clusteredCut(core.engine, core.globals, apart ? null : world,
+      (material) => this.materials.materialId(material));
     this.air.tell(grade.airCells ?? 0, apart, G.arena.place, outdoors && !grade.lite, daylight);
     this.marks.tell(apart);
     this.frameLook.tell(grade);
