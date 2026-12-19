@@ -33,8 +33,8 @@ const DETAIL: Record<Use, Detail> = {
   swarmFar: { share: 0.05, error: 0.055, sloppy: 0.085 },
   // (a hero's rungs past `far`, picked by how many pixels a centimetre of him covers: `heroLadder.ts`)
   rung1: { share: 0, error: 0.01, sloppy: 0.01, rung: true },
-  rung2: { share: 0, error: 0.025, sloppy: 0.025, rung: true, looks: 0.1 },
-  rung3: { share: 0, error: 0.06, sloppy: 0.06, rung: true, looks: 0.1 },
+  rung2: { share: 0, error: 0.025, sloppy: 0.025, rung: true },
+  rung3: { share: 0, error: 0.06, sloppy: 0.06, rung: true },
   // (a hero's shadow at the ladder's errors past the shadow's own, as the sun's map holds him: `sunRung`; by his
   // points alone, as the shadow's own, a rung's seams kept nothing a depth map draws)
   shadow1: { share: 0, error: 0.01, sloppy: 0.02 },
