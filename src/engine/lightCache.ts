@@ -27,6 +27,7 @@ import type { Core } from './core';
 import { TUNE } from './globals';
 import { shelterBox } from './lights';
 import { shownPlace, shownPointLights } from '../core/webgpu';
+import { bakeSky, skyLightNow, type Skylight } from './skylight';
 
 /** What a game says of a point light that never moves, for its light to be baked (`light.userData.still`): the
  *  side whose lamps it's read with ('inside': the shelter's, steady with them) or 'apart' (by its own strength,
@@ -55,6 +56,8 @@ const BELOW = 8, ABOVE = 6;
 const OFF = new URLSearchParams(location.search).get('lightCache') === '0';
 
 const at = new Vec3();
+/** the eye not opened in the dark at all (the engine's own) */
+const NO_EYE = { most: 1, goal: 0 };
 
 export class LightCache {
   /** what casts into the lamps' shadows (the game's own choice, as the lamps' maps have), and the place they light */
@@ -75,6 +78,10 @@ export class LightCache {
   private last = { cells: 0, cell: 0, ms: 0, bakes: 0 };
   /** how bright the volume was last told to be read: out in the open, and under the shelter */
   private told = { open: 0, sheltered: 0 };
+  /** whether the volume holds a room's sky (`skylight.ts`), read whole */
+  private sky = false;
+  /** how far the eye opens in the dark, as last told to the engine: the shown room's sky's, else not at all */
+  private eye = { most: 1, goal: 0 };
 
   constructor(private core: Core) {}
 
@@ -127,8 +134,13 @@ export class LightCache {
    * frame's walk would (the frame's own are written after, over these). Whether the lamps in it changed: their
    * shadows' maps in the frame's loop are to be drawn again, as far as each reaches there now.
    */
-  step(record: (mesh: Mesh) => void): boolean {
+  step(record: (mesh: Mesh) => void, sky: Skylight | null = null): boolean {
     const core = this.core;
+    const eye = sky?.eye ?? NO_EYE;
+    if (eye.most !== this.eye.most || eye.goal !== this.eye.goal) {
+      core.engine.set_dark_adaptation(eye.most, eye.goal);
+      this.eye = eye;
+    }
     // (a bake under way: its next step, and none begun over it. In one submit a return's village kept the GPU
     // busy 300 to 500 ms, and the loading screen, composited over the frame behind it, stood still as long)
     if (this.next) {
@@ -140,6 +152,27 @@ export class LightCache {
       ({ baked: this.baked, own: this.own } = this.next);
       this.next = null;
       return true;
+    }
+    // (a room lit by its own sky, while it's shown: baked by the light its last frame was drawn under, again as
+    // that changes (its first frame's is the place's before it), and the lamps' again once it's gone)
+    if (sky) {
+      const light = skyLightNow(core);
+      const key = `sky:${sky.cell}:${sky.boxes.length}:${light.map((value) => value.toFixed(3)).join(',')}`;
+      if (key === this.key) return false;
+      this.key = key;
+      const lampsBefore = this.baked.size;
+      const { cells, cell, ms } = bakeSky(core, sky, light);
+      this.baked = new Set();
+      this.own = new Set();
+      this.sky = true;
+      this.last = { cells, cell, ms, bakes: this.last.bakes + 1 };
+      return lampsBefore > 0;
+    }
+    if (this.sky) {
+      // (out of the room: its sky gone from the volume, which elsewhere would stand for that place's fill)
+      core.engine.drop_lights();
+      this.sky = false;
+      this.key = '';
     }
     const lights: number[] = [], lamps: number[] = [];
     // (the lamps where their place is shown alone: baked in a battleground, with the village's casters, they and its
@@ -232,6 +265,14 @@ export class LightCache {
   /** How bright the volume is read this frame, told to the engine: the street lamps' share of their fullest, and
    *  the hall's torches' (none while a lamp of its kind is out: the village not shown, the day). */
   tell(): void {
+    if (this.sky) {
+      // (a room's sky's: read whole, everywhere in its volume)
+      this.told = { open: 1, sheltered: 1 };
+      this.core.engine.set_light_strength(1, 1, 0);
+      this.core.engine.set_lights_apart(new Float32Array(36));
+      this.core.engine.set_light_of_its_own(0, 0, 0, 0, 0);
+      return;
+    }
     let open = 0, sheltered = 0, shelteredOf = 0;
     for (const lamp of this.baked) {
       const still = lampStill(lamp), light = (1 + lamp * 2) * 4 + 4;

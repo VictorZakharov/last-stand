@@ -7,7 +7,12 @@ instance on the GPU). Read this before drawing another mesh so, or changing `src
 ## How it works
 
 - **Asked for by the mesh's maker**: `drawAsClusters(mesh)` on an instanced mesh whose instances stand still (the
-  village trees' bark, `src/world/village.ts`).
+  village trees' bark, `src/world/village.ts`; the castle's stones, `src/world/castleRoom.ts`).
+- **`alone`**: drawn as clusters or not at all, for a mesh whose whole would sink any GPU (the castle's 25,000 stones
+  are 1.19 billion triangles). Its records are never drawn, not even for its shadows: it casts the sun's alone, by
+  the engine's clusters, and no lamp's.
+- **`given`**: its levels made already, handed over as they are (the castle's, made in workers with each stone:
+  `src/world/castleStones.ts`).
 - **Made on the page as the engine first draws it** (`clusterLevels.ts`, meshoptimizer's simplifier and
   clusterizer):
   - levels simplified from the mesh itself, each kept only where it has at most 85% of the last one's triangles;

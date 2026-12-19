@@ -303,7 +303,7 @@ export class Bridge {
     const add = (mesh: Mesh): void => this.addMesh(mesh);
     // (a lamp's shadow drawn ahead of the frame, whose own records are written over its casters')
     this.lampShadows.facesNow.still = this.lampShadows.facesNow.movers = 0;
-    if (this.lightCache.step(add)) this.lampShadows.again();
+    if (this.lightCache.step(add, G.arena.skylight)) this.lampShadows.again();
     // (the shown place's own casting lights: asked again as the place, its lights or its props change)
     this.lampShadows.keepOwn(shownPlace(), shownPointLights(), AHEAD.propsRev, camera.position);
     this.lampShadows.step(add);
@@ -357,7 +357,7 @@ export class Bridge {
     if (this.watched) this.watch(this.watched);
     // (the light cache is read by a pixel's place in the world: put out for a scene apart, as the lamps are)
     const apart = world !== G.scene;
-    const outdoors = !apart && !G.arena.room && !G.arena.hallShown;
+    const outdoors = !apart && G.arena.open;
     const daylight = outdoors ? G.arena.villageDaylight : 0;
     if (outdoors) grade = worldGrade(grade, G.arena.place, daylight);
     this.lightsNow(apart);

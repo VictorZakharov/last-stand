@@ -4,13 +4,14 @@
 // for the view in one indirect draw (Bulwark's gpu/cut.rs, as the chair field of PR 1537). While it's drawn so its
 // own records stay in the frame for the shadows alone (`castsUnseen` on the layer no camera draws), so it casts
 // into the sun's and the lamps' maps as it did; where the mesh's geometry is swapped (a level's simple trees) or
-// `clusters.on` is 0, it's drawn as it was.
+// `clusters.on` is 0, it's drawn as it was. A mesh drawn so `alone` (the castle's stones, a billion triangles whole)
+// is never drawn as it was, not even for its shadows: the engine's clusters cast the sun's, and nothing else of it.
 import type { Engine } from './pkg/bulwark';
 import { Mat4, type Geometry, type InstancedMesh, type Material, type Node } from './api/index.ts';
 import { HIDDEN_LAYER } from '../core/layers';
 import { tunable } from '../core/tuning';
 import { perfClock } from '../core/perfClock';
-import { clusterLevels } from './clusterLevels';
+import { clusterLevels, type Clustered } from './clusterLevels';
 
 /** `on`: the named meshes drawn as clusters (0: as they were, to compare); `px`: the largest error drawn, in
  *  pixels of the scene's height; `cut`: 0 leaves the cut unasked while they're hidden (a lab canary's: they vanish) */
@@ -26,6 +27,10 @@ interface Entry {
   geometry: Geometry;
   /** its layers as the game set them */
   layers: number;
+  /** drawn as clusters or not at all */
+  alone: boolean;
+  /** its mesh and levels already made (in a worker), handed over as they are */
+  given: Given | null;
   /** the engine's id of its clusters, 0 till made (or where the engine has none) */
   id: number;
   making: boolean;
@@ -42,13 +47,23 @@ interface Entry {
   handedMs: number;
 }
 
+/** A mesh's corners and its levels, made already. */
+export interface Given { positions: Float32Array; normals: Float32Array; made: Clustered }
+
 const entries: Entry[] = [];
 const state = { height: 1080, cutMs: 0 };
 
-/** Draw `mesh` (its instances standing still from now on) as clusters where the engine can. */
-export function drawAsClusters(mesh: InstancedMesh): void {
+/** Draw `mesh` (its instances standing still from now on) as clusters where the engine can; `alone`, as clusters
+ *  or not at all (it neither drawn nor casting as it was, from now on); `given`, its levels made already. */
+export function drawAsClusters(mesh: InstancedMesh, options: { alone?: boolean; given?: Given } = {}): void {
+  const alone = options.alone === true;
+  if (alone) {
+    mesh.castShadow = false;
+    mesh.layers.set(HIDDEN_LAYER);
+  }
   entries.push({
-    mesh, geometry: mesh.geometry, layers: mesh.layers.mask, id: 0, making: false, failed: '', on: false,
+    mesh, geometry: mesh.geometry, layers: mesh.layers.mask, alone, given: options.given ?? null, id: 0,
+    making: false, failed: '', on: false,
     drawn: false, clusters: 0, levels: [], madeMs: 0, workMs: 0, handedMs: 0,
   });
 }
@@ -76,6 +91,7 @@ export function clusteredBefore(): void {
     const on = CLUSTERS.on > 0 && entry.id > 0 && entry.mesh.geometry === entry.geometry;
     if (on === entry.on) continue;
     entry.on = on;
+    if (entry.alone) continue;
     // (its records kept for its shadows: the engine's clusters cast the sun's alone, not the lamps')
     entry.mesh.userData.castsUnseen = on;
     if (on) entry.mesh.layers.set(HIDDEN_LAYER);
@@ -127,6 +143,13 @@ export function clusteredCut(engine: Engine, globals: Float32Array, world: Node 
 /** `entry`'s clusters made beside the frames, then handed over with its instances' rows. */
 function make(engine: Engine, entry: Entry): void {
   entry.making = true;
+  if (entry.given) {
+    const { positions, normals, made } = entry.given;
+    entry.given = null;
+    hand(engine, entry, positions, normals, new Float32Array(positions.length / 3 * 2), made);
+    entry.making = false;
+    return;
+  }
   const geometry = entry.geometry;
   const position = geometry.getAttribute('position'), normal = geometry.getAttribute('normal');
   const uv = geometry.getAttribute('uv');
@@ -146,24 +169,30 @@ function make(engine: Engine, entry: Entry): void {
     : Uint32Array.from({ length: count }, (_, i) => i);
   const began = perfClock.now();
   clusterLevels(positions, index).then((made) => {
-    const handing = perfClock.now();
-    entry.madeMs = handing - began;
-    entry.workMs = made.workMs;
-    const id = engine.add_pulled(positions, normals, uvs, made.indices, made.runs);
-    if (!id) {
-      entry.failed = 'the engine draws no clusters here (WebGL2)';
-      return;
-    }
-    engine.add_pulled_tests(id, made.tests);
-    engine.set_pulled_rows(id, rowsOf(entry.mesh));
-    entry.handedMs = perfClock.now() - handing;
-    entry.id = id;
-    entry.clusters = made.tests.length / 16;
-    entry.levels = made.levels;
+    entry.madeMs = perfClock.now() - began;
+    hand(engine, entry, positions, normals, uvs, made);
   }, (error: unknown) => {
     entry.failed = error instanceof Error ? error.message : String(error);
     console.error('clusters:', entry.mesh.name, entry.failed);
   }).finally(() => { entry.making = false; });
+}
+
+/** `entry`'s levels handed to the engine with its instances' rows. */
+function hand(engine: Engine, entry: Entry, positions: Float32Array, normals: Float32Array, uvs: Float32Array,
+  made: Clustered): void {
+  const handing = perfClock.now();
+  entry.workMs = made.workMs;
+  const id = engine.add_pulled(positions, normals, uvs, made.indices, made.runs);
+  if (!id) {
+    entry.failed = 'the engine draws no clusters here (WebGL2)';
+    return;
+  }
+  engine.add_pulled_tests(id, made.tests);
+  engine.set_pulled_rows(id, rowsOf(entry.mesh));
+  entry.handedMs = perfClock.now() - handing;
+  entry.id = id;
+  entry.clusters = made.tests.length / 16;
+  entry.levels = made.levels;
 }
 
 const scratchInstance = new Mat4(), scratchModel = new Mat4();

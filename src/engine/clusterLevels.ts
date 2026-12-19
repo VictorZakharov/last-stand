@@ -16,6 +16,14 @@ const CLUSTER = { vertices: 128, triangles: 128 };
 const SHARES = [0, 0.002, 0.004, 0.008, 0.016, 0.032, 0.064, 0.128];
 /** a level is kept only when it has at most this share of the last kept one's triangles */
 const FEWER = 0.85;
+/** with its normals: what a normal turned by one (a unit of its own) counts for in a level's error (m). A level that
+ *  folds a rounded edge into the faces beside it keeps that edge's corners' normals, bent, over the face: drawn near,
+ *  a flat face is shaded as a pillow (the castle's stones: their arrises, rounded a centimetre, gone at the third
+ *  level). Weighed in, such a level is counted as coarse as the shading it gets wrong. A shading's error doesn't
+ *  shrink with distance as a shape's does: at 0.02 a level bending them half a radian counted a centimetre, was drawn
+ *  from 10 m, and a low sun creased every stone of a wall across its face; at 0.1 some creases stayed, at 0.25 faint
+ *  ones. */
+const NORMAL_WEIGHT = 0.5;
 
 /** What the engine is handed of a mesh: its indices (every level's clusters, a run each), each cluster's run (its
  *  first index and how many), the clusters' tests, those whose parents' errors are largest first; and what each
@@ -50,8 +58,10 @@ export function ballOf(positions: Float32Array, indices: ArrayLike<number>): Bal
   return { x, y, z, r };
 }
 
-/** `positions` (three floats a vertex) under `index` (three a triangle) as levels of clusters. */
-export async function clusterLevels(positions: Float32Array, index: Uint32Array): Promise<Clustered> {
+/** `positions` (three floats a vertex) under `index` (three a triangle) as levels of clusters; with `normals`
+ *  (three floats a vertex), each level's error the shading it gets wrong as well as the shape. */
+export async function clusterLevels(positions: Float32Array, index: Uint32Array,
+  normals?: Float32Array): Promise<Clustered> {
   await Promise.all([MeshoptClusterizer.ready, MeshoptSimplifier.ready]);
   const began = performance.now();
   const whole = ballOf(positions, index);
@@ -61,8 +71,10 @@ export async function clusterLevels(positions: Float32Array, index: Uint32Array)
       kept.push({ error: 0, index });
       continue;
     }
-    const [fewer, error] = MeshoptSimplifier.simplify(index, positions, 3, 0, share * whole.r,
-      ['ErrorAbsolute', 'Prune']);
+    const [fewer, error] = normals
+      ? MeshoptSimplifier.simplifyWithAttributes(index, positions, 3, normals, 3,
+        [NORMAL_WEIGHT, NORMAL_WEIGHT, NORMAL_WEIGHT], null, 0, share * whole.r, ['ErrorAbsolute', 'Prune'])
+      : MeshoptSimplifier.simplify(index, positions, 3, 0, share * whole.r, ['ErrorAbsolute', 'Prune']);
     if (!fewer.length) break;
     if (fewer.length > kept[kept.length - 1].index.length * FEWER) continue;
     // (the error it reached, not the one asked: it stops short of the target where nothing more can go, and a

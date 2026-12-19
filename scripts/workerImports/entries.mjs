@@ -67,6 +67,13 @@ export const ENTRIES = {
       'engine/rustCalls.ts': 'the engine\'s free functions, none till its module is loaded: a worker loads its own',
     },
   },
+  // Held: the castle's stones and their levels, made beside the page (world/castleStones.ts).
+  'src/world/castleStones.worker.ts': {
+    held: true,
+    allowed: {
+      'engine/clusterLevels.ts': 'a mesh\'s levels of clusters by meshoptimizer, pure maths: no global of the page',
+    },
+  },
   // Held: the chair field's room (PR 1537's demonstration); its light the village's, from world/villageLook.ts, not
   // the village's build, and its chairs drawn by the page (engine/chairField.ts), never built here.
   'src/world/houses/chairs.ts': { held: true, allowed: {} },

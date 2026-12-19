@@ -10,6 +10,7 @@
 import {
   Color, DirectionalLight, Fog, HemisphereLight, Node, OrthoCamera, PointLight, Vec3, World,
 } from '../engine/api/index.ts';
+import type { Skylight } from '../engine/skylight';
 import { ARENA } from '../data/balance';
 import { BIOME_IDS, type BiomeId, type PlaceId } from '../data/biomes';
 import { groundHeight, setRelief } from './ground';
@@ -437,7 +438,14 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     get biome() { return biome; },
     /** the place shown: the village (the lobby), or the run's biome */
     get place(): PlaceId { return shown; },
-    get villageDaylight(): number { return shown === 'village' ? villageDaylight(hour) : 0; },
+    get villageDaylight(): number {
+      const open = room ? rooms[room]!.daylight : undefined;
+      return open ?? (shown === 'village' ? villageDaylight(hour) : 0);
+    },
+    /** whether what's shown is under the sky: a place, or an open-air room (`Room.daylight`) */
+    get open(): boolean { return !hallShown && (!room || rooms[room]!.daylight !== undefined); },
+    /** what the shown room's sky lights (`Room.skylight`), none for a place or a room under a roof */
+    get skylight(): Skylight | null { return (!hallShown && room && rooms[room]!.skylight) || null; },
     get obstacles() { return room ? rooms[room]!.obstacles : active.obstacles; },
     /** what a hero sits on (a house's room's while it's shown, none while the hall is) */
     get seats(): readonly Seat[] { return hallShown ? [] : room ? rooms[room]!.seats : active.seats ?? []; },

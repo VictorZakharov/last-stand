@@ -90,6 +90,16 @@ export class Engine {
      */
     backend(): string;
     /**
+     * The light of a world lit by its sky, baked into the light cache (`Gpu::bake_diffuse`: two bounces of diffuse
+     * light): `grid` the volume's low corner, its high and a cell's side (m), each of `boxes` ten floats (its
+     * middle, its half sizes, its turn round y and its colour: what stands, and how much of each colour it sends
+     * on), `lamps` eight floats each (place and reach, colour and the cosine of its cone: -1 a point's), and
+     * `light` the way toward the sun, its light and the sky's (three floats each). Within the volume what it
+     * keeps stands for the sky's fill. Whether it was baked: not, for a volume over 256 cells a side or over a
+     * million of them, or a number that isn't one.
+     */
+    bake_diffuse(grid: Float32Array | number[], boxes: Float32Array | number[], lamps: Float32Array | number[], light: Float32Array | number[]): boolean;
+    /**
      * A face of a lamp's shadow drawn (`Engine::bake_lamp_face`).
      */
     bake_lamp_face(layer: number, records: number, bone_floats: number): void;
@@ -610,6 +620,13 @@ export class Engine {
      * drawn as they are. A frame broken down isn't timed whole (`stats`' time stays the last whole frame's).
      */
     set_breakdown(on: boolean): void;
+    /**
+     * How far the eye opens in the dark: a large area of the frame darker than `goal` brought up toward it,
+     * `most` times at most (1: not at all, as by default: the eye only closes to a bright area). For a place
+     * whose rooms are lit by daylight through their openings alone; not where the frame is drawn straight onto
+     * the screen.
+     */
+    set_dark_adaptation(most: number, goal: number): void;
     /**
      * The scene's depth drawn ahead of its shading, or not (`Gpu::set_depth_first`).
      */
@@ -1204,6 +1221,7 @@ export interface InitOutput {
     readonly engine_add_volume: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly engine_asked_in_draw: (a: number, b: number) => void;
     readonly engine_backend: (a: number, b: number) => void;
+    readonly engine_bake_diffuse: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
     readonly engine_bake_lamp_face: (a: number, b: number, c: number, d: number) => void;
     readonly engine_bake_lights: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
     readonly engine_bake_step: (a: number) => number;
@@ -1320,6 +1338,7 @@ export interface InitOutput {
     readonly engine_set_bloom: (a: number, b: number) => void;
     readonly engine_set_bloom_share: (a: number, b: number) => void;
     readonly engine_set_breakdown: (a: number, b: number) => void;
+    readonly engine_set_dark_adaptation: (a: number, b: number, c: number) => void;
     readonly engine_set_depth_first: (a: number, b: number) => void;
     readonly engine_set_depth_kept: (a: number, b: number) => void;
     readonly engine_set_edges_map: (a: number, b: number) => void;
@@ -1511,12 +1530,12 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_1486: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1486_331: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1486_332: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_2977: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3002: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1483: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_1502: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1502_333: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1502_334: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_2994: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3019: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1499: (a: number, b: number, c: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

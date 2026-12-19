@@ -13,6 +13,7 @@ import {
   Node, PointLight, Texture, UnlitMaterial, Vec2, Vec3,
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
+import type { Skylight } from '../engine/skylight';
 import type { TavernKeeper } from './tavernKeeper';
 import type { Keeper } from '../entities/models/keeper';
 import type { Player } from '../entities/player';
@@ -74,6 +75,11 @@ export interface Room {
   /** in a house's scene, each of its rooms' own group, in that room's own frame (tools/lab reads a room by it) */
   own?: Partial<Record<RoomId, Node>>;
   look: BiomeLook;
+  /** an open-air room's daylight (0 to 1, the village's at its hour): drawn as a place outdoors is, with the
+   *  engine's contact shade and the place's grade by day (the castle's); none for a room under a roof */
+  daylight?: number;
+  /** what an open-air room's sky lights, baked into the light cache while it's shown (engine/skylight.ts) */
+  skylight?: Skylight;
   wall: Wall;
   obstacles: Obstacle[];
   relief: Relief;
