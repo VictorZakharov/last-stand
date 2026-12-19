@@ -5,6 +5,7 @@
 import type { PerspectiveCamera, World } from './api/index.ts';
 import { Bridge, TUNE, type Grade } from './bridge';
 import { perfClock } from '../core/perfClock';
+import { clusteredHeight } from './clustered';
 import { setWebGL2Readback } from '../core/textures';
 import { cullForEngine } from '../world/doorways';
 import { sceneHeld } from './heldScene';
@@ -332,6 +333,7 @@ export function drawRust(scene: World, camera: PerspectiveCamera, time: number, 
   const bridge = RUST.bridge;
   if (!bridge || !canvas) throw new Error('drawRust: the engine has not started');
   fitRustTargets(width, height);
+  clusteredHeight(sceneAt.height);
   const began = perfClock.now();
   // (the doorways' cull, which leaves nothing between its two halves: `world/doorways.ts`)
   const shown = TUNE.doorways ? cullForEngine(camera) : null;
