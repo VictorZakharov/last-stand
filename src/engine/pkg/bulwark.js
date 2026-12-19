@@ -59,6 +59,56 @@ export class Engine {
         wasm.__wbg_engine_free(ptr, 0);
     }
     /**
+     * Mesh `mesh` given clusters: `indices` every level's (the mesh's own vertices), `runs` two numbers a cluster
+     * (its first index, how many: at most 384, whole triangles), `bones` a cluster's bone (of the mesh's skin; 0
+     * where it has none), `balls` four floats a cluster (its middle and radius, in the mesh's own space as it
+     * was bound), `levels` two numbers a level, the finest first (how many clusters, its error in the mesh's
+     * units). Whether the engine took it: not on WebGL2, nor for a mesh it hasn't.
+     * @param {number} mesh
+     * @param {Uint32Array | number[]} indices
+     * @param {Uint32Array | number[]} runs
+     * @param {Uint32Array | number[]} bones
+     * @param {Float32Array | number[]} balls
+     * @param {Float32Array | number[]} levels
+     * @returns {boolean}
+     */
+    add_clusters(mesh, indices, runs, bones, balls, levels) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val6 = +mesh;
+            let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4;
+            try {
+                ptr0 = passArray32ToWasm0(indices, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArray32ToWasm0(runs, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArray32ToWasm0(bones, wasm.__wbindgen_export);
+                len2 = WASM_VECTOR_LEN;
+                ptr3 = passArrayF32ToWasm0(balls, wasm.__wbindgen_export);
+                len3 = WASM_VECTOR_LEN;
+                ptr4 = passArrayF32ToWasm0(levels, wasm.__wbindgen_export);
+                len4 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+                if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+                if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+                if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+                throw e;
+            }
+            wasm.engine_add_clusters(retptr, this.__wbg_ptr, val6, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            return r0 !== 0;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
      * A material drawn by a shader of the page's, with up to 192 floats of that shader's own, its two maps and
      * (the third of `extra`) its volume.
      * @param {number} shader
@@ -165,6 +215,75 @@ export class Engine {
     add_node(parent) {
         const ret = wasm.engine_add_node(this.__wbg_ptr, parent);
         return ret >>> 0;
+    }
+    /**
+     * A clustered mesh handed over: its vertices (`positions` and `normals` three floats each, `uvs` two), its
+     * indices (every level's clusters, a run each) and each cluster's run (two numbers each: its first index and
+     * how many, at most 384). Its id, for `add_pulled_tests`; 0 where the engine has none (WebGL2).
+     * @param {Float32Array | number[]} positions
+     * @param {Float32Array | number[]} normals
+     * @param {Float32Array | number[]} uvs
+     * @param {Uint32Array | number[]} indices
+     * @param {Uint32Array | number[]} runs
+     * @returns {number}
+     */
+    add_pulled(positions, normals, uvs, indices, runs) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4;
+            try {
+                ptr0 = passArrayF32ToWasm0(positions, wasm.__wbindgen_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArrayF32ToWasm0(normals, wasm.__wbindgen_export);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArrayF32ToWasm0(uvs, wasm.__wbindgen_export);
+                len2 = WASM_VECTOR_LEN;
+                ptr3 = passArray32ToWasm0(indices, wasm.__wbindgen_export);
+                len3 = WASM_VECTOR_LEN;
+                ptr4 = passArray32ToWasm0(runs, wasm.__wbindgen_export);
+                len4 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr4) { wasm.__wbindgen_export3(ptr4, len4 * 4, 4); }
+                if (ptr3) { wasm.__wbindgen_export3(ptr3, len3 * 4, 4); }
+                if (ptr2) { wasm.__wbindgen_export3(ptr2, len2 * 4, 4); }
+                if (ptr1) { wasm.__wbindgen_export3(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_export3(ptr0, len0 * 4, 4); }
+                throw e;
+            }
+            wasm.engine_add_pulled(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeFromExternrefTable0(r1);
+            }
+            return r0 >>> 0;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * Its clusters as the GPU's cut tests them (`TEST_FLOATS`, 16 each: the ball its error is measured over, its
+     * parents', the ball round its triangles, then its error, its parents' and its number), those whose parents'
+     * errors are largest first (`Clustered::tests`).
+     * @param {number} id
+     * @param {Float32Array | number[]} tests
+     */
+    add_pulled_tests(id, tests) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val2 = +id;
+            const ptr0 = passArrayF32ToWasm0(tests, wasm.__wbindgen_export);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.engine_add_pulled_tests(retptr, this.__wbg_ptr, val2, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            if (r1) {
+                throw takeFromExternrefTable0(r0);
+            }
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
     }
     /**
      * A shader of the page's: WGSL for the lit shader's two hooks (lit/*.wgsl). Its id.
@@ -807,6 +926,31 @@ export class Engine {
         return ret >>> 0;
     }
     /**
+     * A clustered mesh drawn from the next frame on as its kept rows, with `material`, its cut made on the GPU
+     * for `view` (21 floats: the view and projection, the eye, how many pixels a metre takes a metre off, the
+     * largest error drawn in pixels). Called each frame the view moves; no rows draws nothing.
+     * @param {number} id
+     * @param {number} material
+     * @param {Float32Array | number[]} view
+     */
+    cut_pulled(id, material, view) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val2 = +id;
+            const val3 = +material;
+            const ptr0 = passArrayF32ToWasm0(view, wasm.__wbindgen_export);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.engine_cut_pulled(retptr, this.__wbg_ptr, val2, val3, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            if (r1) {
+                throw takeFromExternrefTable0(r0);
+            }
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
      * What keeps the scene from being drawn straight onto the screen now, a bit each: 1 the screen has no sRGB
      * view, 2 more than one sample a pixel, 4 the scene isn't the screen's size, 8 a photo's look, 16 the grade
      * draws HDR, 32 the game didn't ask for it (none: it is, or will be once its making's pipelines are made).
@@ -882,6 +1026,25 @@ export class Engine {
         }
     }
     /**
+     * What the last frame's planned draws drew, mesh by mesh (`Engine::drawn_by_mesh`), for a harness to say what
+     * its triangles went on: three numbers a mesh, its id, the triangles the scene drew of it and those the sun's
+     * shadow drew of it.
+     * @returns {Float64Array}
+     */
+    drawn_by_mesh() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.engine_drawn_by_mesh(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF64FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 8, 8);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
      * The last frame as the engine drew it (`drawn_frame`): its records, the page's, the nodes', the crowd's and
      * the kept ones drawn. A tape writes these down, so its replay draws what the frame drew.
      * @returns {Float32Array}
@@ -906,6 +1069,13 @@ export class Engine {
     draws_direct() {
         const ret = wasm.engine_draws_direct(this.__wbg_ptr);
         return ret !== 0;
+    }
+    /**
+     * Mesh `mesh`'s clusters let go: drawn as any mesh again.
+     * @param {number} mesh
+     */
+    drop_clusters(mesh) {
+        wasm.engine_drop_clusters(this.__wbg_ptr, mesh);
     }
     /**
      * @param {number} id
@@ -992,6 +1162,14 @@ export class Engine {
      */
     hide_nodes(hidden) {
         wasm.engine_hide_nodes(this.__wbg_ptr, hidden);
+    }
+    /**
+     * A clustered mesh drawn no more (its buffers kept, for drawing again).
+     * @param {number} id
+     * @param {number} material
+     */
+    hide_pulled(id, material) {
+        wasm.engine_hide_pulled(this.__wbg_ptr, id, material);
     }
     /**
      * @param {boolean} held
@@ -1334,6 +1512,24 @@ export class Engine {
      */
     poll_clock() {
         wasm.engine_poll_clock(this.__wbg_ptr);
+    }
+    /**
+     * What the pool drew last frame: its things, its draws (a material each), and the triangles of the levels it
+     * chose, before the cut left out what's out of view.
+     * @returns {Uint32Array}
+     */
+    pool_drawn() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.engine_pool_drawn(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayU32FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
     }
     /**
      * Every flagged body posed onto its nodes, from its root as the page wrote it: how many were posed.
@@ -1851,6 +2047,35 @@ export class Engine {
      */
     set_plain_only(on) {
         wasm.engine_set_plain_only(this.__wbg_ptr, on);
+    }
+    /**
+     * The largest error the pool draws, in pixels on the screen (1 by default).
+     * @param {number} most
+     */
+    set_pool_pixels(most) {
+        wasm.engine_set_pool_pixels(this.__wbg_ptr, most);
+    }
+    /**
+     * The things drawn of a clustered mesh, kept until changed: `rows` as many rows as things (`ObjectRow`, 32
+     * floats each).
+     * @param {number} id
+     * @param {Float32Array | number[]} rows
+     */
+    set_pulled_rows(id, rows) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            const val2 = +id;
+            const ptr0 = passArrayF32ToWasm0(rows, wasm.__wbindgen_export);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.engine_set_pulled_rows(retptr, this.__wbg_ptr, val2, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            if (r1) {
+                throw takeFromExternrefTable0(r0);
+            }
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
     }
     /**
      * The scene's samples a pixel and the sun's shadow map's side, as the page's quality level has them.
@@ -3984,7 +4209,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_2929(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_2989(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -4779,28 +5004,28 @@ function __wbg_get_imports() {
             arg0.writeTexture(arg1, getArrayU8FromWasm0(arg2, arg3), arg4, arg5);
         }, arguments); },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 118, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_2904);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 130, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_2964);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUDevice")], shim_idx: 58, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1413);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUDevice")], shim_idx: 70, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1473);
             return ret;
         },
         __wbindgen_generic_0000000000000003: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUUncapturedErrorEvent")], shim_idx: 60, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1410);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("GPUUncapturedErrorEvent")], shim_idx: 72, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1470);
             return ret;
         },
         __wbindgen_generic_0000000000000004: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("any")], shim_idx: 58, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1413_316);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("any")], shim_idx: 70, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1473_326);
             return ret;
         },
         __wbindgen_generic_0000000000000005: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("undefined")], shim_idx: 58, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1413_317);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("undefined")], shim_idx: 70, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_1473_327);
             return ret;
         },
         __wbindgen_generic_0000000000000006: function(arg0) {
@@ -4833,18 +5058,18 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_1410(arg0, arg1, arg2) {
-    wasm.__wasm_bindgen_func_elem_1410(arg0, arg1, arg2);
+function __wasm_bindgen_func_elem_1470(arg0, arg1, arg2) {
+    wasm.__wasm_bindgen_func_elem_1470(arg0, arg1, arg2);
 }
 
-function __wasm_bindgen_func_elem_2929(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_2929(arg0, arg1, arg2, arg3);
+function __wasm_bindgen_func_elem_2989(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_2989(arg0, arg1, arg2, arg3);
 }
 
-function __wasm_bindgen_func_elem_2904(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_2964(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_2904(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_2964(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {
@@ -4855,10 +5080,10 @@ function __wasm_bindgen_func_elem_2904(arg0, arg1, arg2) {
     }
 }
 
-function __wasm_bindgen_func_elem_1413(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_1473(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_1413(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_1473(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {
@@ -4869,10 +5094,10 @@ function __wasm_bindgen_func_elem_1413(arg0, arg1, arg2) {
     }
 }
 
-function __wasm_bindgen_func_elem_1413_316(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_1473_326(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_1413_316(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_1473_326(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {
@@ -4883,10 +5108,10 @@ function __wasm_bindgen_func_elem_1413_316(arg0, arg1, arg2) {
     }
 }
 
-function __wasm_bindgen_func_elem_1413_317(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_1473_327(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_1413_317(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_1473_327(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {

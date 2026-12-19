@@ -67,6 +67,9 @@ export const ENTRIES = {
       'engine/rustCalls.ts': 'the engine\'s free functions, none till its module is loaded: a worker loads its own',
     },
   },
+  // Held: the chair field's room (PR 1537's demonstration); its light the village's, from world/villageLook.ts, not
+  // the village's build, and its chairs drawn by the page (engine/chairField.ts), never built here.
+  'src/world/houses/chairs.ts': { held: true, allowed: {} },
   // Held: the stash's chest, the curios and their names, and the loft's thinning are its life's
   // (world/roomLives/home.ts, world/homeLoftLive.ts), laid by the builder as data (#1506).
   'src/world/houses/home.ts': { held: true, allowed: {} },
