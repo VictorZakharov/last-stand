@@ -12,7 +12,7 @@ import { MOST_GPU_WAIT_MS } from './gpuWaits.mjs';
 /** the options a switch is (`--name`, `--name=false`); every other takes a value (`--name value`, `--name=value`) */
 const SWITCHES = new Set([
   'headed', 'touch', 'perf', 'js', 'angle', 'dawn', 'passes', 'paints', 'links', 'film', 'film-logo', 'film-boot', 'boot-time', 'cold-return', 'restart', 'covered',
-  'warm-behind', 'change-hero', 'return', 'stale-wind',
+  'warm-behind', 'stay', 'change-hero', 'return', 'stale-wind',
   'help',
 ]);
 /** the views the game is played in (core/renderer.ts `VIEWS`, in the order V steps through them), and the
@@ -87,6 +87,9 @@ const HELP = {
     + 'caches come from the disk, as a player back the next day has them'],
   'warm-behind': ['', 'boot: Start never pressed, the lobby watched till the fight has warmed behind it and 5 s after, '
     + 'as a player who stays in the lobby meets it'],
+  stay: ['', 'boot: the return stays in its lobby, Start never pressed and nothing waited for: `--read`\'s walk runs '
+    + 'right after the reveal and `--seconds`, traced, as a player presses something soon after the lobby shows, '
+    + 'before anything has warmed behind it (`walks/coopRoom.js`: trace X9G1-EVEH, a room opened 8.6 s in)'],
   'change-hero': ['', 'boot: the return presses Change hero, not Start, and watches the other heroes warm under the '
     + 'loading bar and the hall of heroes open (trace FD2V-NB48), every frame held from the press listed'],
   film: ['', 'boot: the loading screen\'s exit filmed, the screen\'s frames as the trace caught them, and any frame '
@@ -237,6 +240,7 @@ export function readOptions(argv) {
     restart: written.restart === true,
     covered: written.covered === true,
     warmBehind: written['warm-behind'] === true,
+    stay: written.stay === true,
     changeHero: written['change-hero'] === true,
     returning: written.return === true,
     film: written.film === true || written['film-logo'] === true || written['film-boot'] === true,

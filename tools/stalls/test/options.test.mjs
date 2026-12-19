@@ -47,6 +47,7 @@ test('fills in the defaults', () => {
     read: null,
     bootTime: false, coldReturn: false, restart: false, covered: false,
     warmBehind: false,
+    stay: false,
     changeHero: false,
     returning: false,
     film: false,

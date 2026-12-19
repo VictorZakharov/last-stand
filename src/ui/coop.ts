@@ -65,7 +65,7 @@ const dotColour = (p: Player): string => {
 const who = (p: Player): string => `${nameOf(p)} · ${hostsRoom(p) ? 'host' : 'partner'} · ${p.cls.name}`;
 
 let touchRevive = false;
-/** Open a room or Join pressed and waiting for the heroes' programs (`whenWarm`) before the room is asked for: the
+/** Open a room or Join pressed and waiting for the partners' pipelines (`whenWarm`) before the room is asked for: the
  *  button pressed says so, and the dialog's choices wait with it (pressed, nothing showed it was taken) */
 let pressed: 'host' | 'join' | null = null;
 /** What's typed in the dialog's fields (null: untouched), kept through its renders: a colour or portrait picked, the
@@ -82,13 +82,14 @@ function asked(): void {
 /** what was last asked of a room, a join or a host: a join that failed keeps its room's code (`session.code`) in Join's
  *  field, to try again (from play: a second tab's join failed, "it cleared the room code... it should not") */
 let lastAsked: 'host' | 'join' | '' = '';
-/** a room hosted or joined: before the programs are warm, once they are (a partner's hero is any class) */
-const host = whenWarm(['heroes'], (tag: string, plan: RoomPlan) => {
+/** a room hosted or joined: before the partners' pipelines are warm, once they are (a partner's hero is any class;
+ *  the other heroes' playable spares and the hall's are built behind the lobby after, game/warm.ts `partners`) */
+const host = whenWarm(['partners'], (tag: string, plan: RoomPlan) => {
   asked();
   lastAsked = 'host';
   void hostRoom(tag, plan);
 }, READYING.coop);
-const join = whenWarm(['heroes'], (code: string, tag: string, password: string) => {
+const join = whenWarm(['partners'], (code: string, tag: string, password: string) => {
   asked();
   lastAsked = 'join';
   void joinRoom(code, tag, password);

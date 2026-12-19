@@ -197,34 +197,48 @@ function choicesBack(when: string): void {
   fieldsKept(when, '');
 }
 
-/** The heroes warmed, as their warm-up ends, and the press waiting goes ahead (it does as the wait resolves). */
-async function warmed(lab: Lab): Promise<void> {
-  warm.markWarm('heroes');
+/** What a co-op room waits for and what it doesn't: the partners' pipelines, and the heroes' warm-up whole (their
+ *  playable spares, the hall's heroes), which goes on behind the lobby once the partners are warm. */
+type ColdNeed = 'heroes' | 'partners';
+
+/** `need` warmed, as its warm-up ends, and a press waiting for it goes ahead (it does as the wait resolves). */
+async function warmed(lab: Lab, need: ColdNeed): Promise<void> {
+  warm.markWarm(need);
   await new Promise((resolve) => setTimeout(resolve));
   await lab.step(1);
 }
 
-/** Open a room, then Join, pressed with the heroes cold (`chill`), each waiting and then going ahead: the room opened
- *  and left, the room joined and the joining cancelled (a refusal renders the same choices again). */
-async function pressesFound(lab: Lab): Promise<void> {
-  const chill = (warm as { chill?: (need: 'heroes') => void }).chill;
-  if (!chill) return;
+/** Both of a room's needs cold, as a return's lobby leaves them till something asks (`chill`). */
+function chillBoth(chill: (need: ColdNeed) => void): void {
   chill('heroes');
+  chill('partners');
+}
+
+/** Open a room, then Join, pressed with the heroes cold (`chill`), each waiting for the partners' pipelines alone and
+ *  then going ahead with the heroes' spares and the hall's still to build: the room opened and left, the room joined
+ *  and the joining cancelled (a refusal renders the same choices again). Waiting for the heroes whole, a room held
+ *  its bar 9.9 s on the owner's 4070 Ti (trace X9G1-EVEH): main's side fails here, the room never opened. */
+async function pressesFound(lab: Lab): Promise<void> {
+  const chill = (warm as { chill?: (need: ColdNeed) => void }).chill;
+  if (!chill) return;
+  chillBoth(chill);
   await lab.clickOn((await onItsPage('#btn-coop-host', lab))!);
   await lab.step(1);
   await waitingFound(lab, 'host', 'Opening a room');
-  await warmed(lab);
+  await warmed(lab, 'partners');
   roomFound('hosting', 'Room');
+  await warmed(lab, 'heroes');
   leaveRoom();
   await lab.step(1);
   choicesBack('the room opened and left');
-  chill('heroes');
+  chillBoth(chill);
   await typeInto(lab, 'coop-code', TYPED.code);
   await lab.clickOn(document.querySelector('#coop .coop-join button')!);
   await lab.step(1);
   await waitingFound(lab, 'join', 'Joining');
-  await warmed(lab);
+  await warmed(lab, 'partners');
   roomFound('joining', `Joining room ${TYPED.code}`);
+  await warmed(lab, 'heroes');
   await lab.clickOn(document.getElementById('btn-coop-leave')!);
   await lab.step(1);
   choicesBack('the joining cancelled');
