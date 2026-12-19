@@ -4,7 +4,7 @@
 
 A 3D wave-survival action RPG that runs in your browser, alone or with up to three friends. Hold the arena against endless waves, and after **every** wave make the call: **bank your spoils** and walk away, or **push on** for better loot — knowing that if you fall, everything you haven't banked is lost.
 
-**[▶ Play in your browser](https://last-stand.cc/)**
+**[▶ Play in your browser](https://last-stand.cc/play)**
 
 ![A Warrior using Steel Tempest against a pack of Mossbacks in the Thornwood](docs/screenshots/forest.jpg)
 
@@ -189,7 +189,7 @@ A bow hunter in a trailcoat with a quiver; lighter armour, speed and physical da
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173/ for the home page, /play for the game
 npm run typecheck
 npm run build      # type-check + production build into dist/
 ```

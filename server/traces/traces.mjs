@@ -526,6 +526,9 @@ async function handle(req, res) {
   const url = new URL(req.url ?? '/', 'http://x');
   const path = url.pathname.replace(/\/+$/, '');
   if (path === '/traces/health') return answer(res, 200, 'ok', cors(req));
+  if (req.method === 'GET' && path === '/traces/online') {
+    return answer(res, 200, { online: stats.onlineNow().live }, cors(req));
+  }
   if (req.method === 'OPTIONS' && path === '/traces') {
     return answer(res, 204, '', { ...cors(req), 'access-control-allow-methods': 'POST', 'access-control-max-age': '86400' });
   }

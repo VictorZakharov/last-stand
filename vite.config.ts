@@ -1,4 +1,4 @@
-import { defineConfig, transformWithOxc, type Plugin } from 'vite';
+import { defineConfig, transformWithOxc, type IndexHtmlTransformContext, type Plugin } from 'vite';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -25,7 +25,8 @@ function webglLinks(): Plugin {
 // The loading scene and gesture handler must both work before the first network-loaded module.
 const bootScript = (name: string, id: string, start: string, injectTo: 'head' | 'body') => ({
   name: id,
-  async transformIndexHtml() {
+  async transformIndexHtml(_html: string, context: IndexHtmlTransformContext) {
+    if (context.path !== '/play.html') return;
     const file = fileURLToPath(new URL(`./src/ui/${name}.ts`, import.meta.url));
     const source = `${readFileSync(file, 'utf8').replace(/^export /gm, '')}\n${start}`;
     const { code } = await transformWithOxc(source, file);
@@ -33,14 +34,14 @@ const bootScript = (name: string, id: string, start: string, injectTo: 'head' | 
   },
 });
 
-// The page's panels, each a file of its own (src/ui/html/<id>.html), put back where index.html names it
+// The page's panels, each a file of its own (src/ui/html/<id>.html), put back where play.html names it
 // (`<!-- part: id -->`) as the page is served or built: the page the browser gets is the page as one file was. 53 of
 // 300 PRs touched index.html for their own panel; a panel's markup in its own file touches no one else's.
 const HTML_PARTS = fileURLToPath(new URL('./src/ui/html/', import.meta.url));
 const PART = /^ {2}<!-- part: ([\w-]+) -->$/gm;
 
 // The screens of their own, a folder each (src/ui/screens/<id>/, ui/screens.ts): every one's markup goes where
-// index.html's `<!-- screens -->` line stands and every one's styles (`_<name>.scss`) where the stylesheets' index has
+// play.html's `<!-- screens -->` line stands and every one's styles (`_<name>.scss`) where the stylesheets' index has
 // its `// screens` line, each in its folder's name's order, so a new screen is a folder and touches no list.
 const SCREENS = fileURLToPath(new URL('./src/ui/screens/', import.meta.url));
 const SCREENS_HTML = /^ {2}<!-- screens -->$/m;
@@ -51,7 +52,7 @@ const screenFiles = (pick: (name: string) => boolean): string[] => readdirSync(S
   .map((entry) => entry.name)
   .sort()
   .flatMap((dir) => readdirSync(`${SCREENS}${dir}`).filter(pick).sort().map((name) => `${dir}/${name}`));
-/** Every screen's panels' markup, as index.html takes it. */
+/** Every screen's panels' markup, as play.html takes it. */
 const screensHtml = (): string => screenFiles((name) => name.endsWith('.html'))
   .map((file) => readFileSync(`${SCREENS}${file}`, 'utf8').replace(/\r?\n$/, ''))
   .join('\n');
@@ -65,7 +66,7 @@ const screenStyles = (): Plugin => ({
   name: 'screen-styles',
   enforce: 'pre',
   transform(code, id) {
-    // (the dev server asks for it with a query, `?direct` from index.html's link: without its path alone matched, every
+    // (the dev server asks for it with a query, `?direct` from play.html's link: without its path alone matched, every
     // screen's styles were left out of the dev build, as the lab's pages showed)
     if (!slash(id).split('?')[0].endsWith('/src/ui/styles/index.scss')) return;
     return code.replace(SCREENS_SCSS, screensScss());
@@ -79,7 +80,7 @@ const htmlParts = (): Plugin => ({
       .replace(PART, (_line, id: string) => readFileSync(`${HTML_PARTS}${id}.html`, 'utf8').replace(/\r?\n$/, ''))
       .replace(SCREENS_HTML, () => screensHtml()),
   },
-  // (a part changed reloads the page, as index.html itself does)
+  // (a part changed reloads the page, as play.html itself does)
   handleHotUpdate({ file, server }) {
     const part = slash(file).startsWith(slash(HTML_PARTS));
     const screenPart = slash(file).startsWith(slash(SCREENS)) && file.endsWith('.html');
@@ -159,6 +160,7 @@ export default defineConfig({
     assetsInlineLimit: (file) => (file.endsWith('.webm') ? false : undefined),
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
+      input: ['index.html', 'play.html'].map((name) => fileURLToPath(new URL(name, import.meta.url))),
       // (groups, not `manualChunks`: rolldown's manual chunk took three's WebGPU build into `three` with the rest)
       output: {
         codeSplitting: {

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 /** the hubs, each with the way a feature adds to it without editing it */
 // sorted
 export const HUBS = {
-  'index.html': 'a panel is a part of its own, src/ui/html/<id>.html',
+  'play.html': 'a panel is a part of its own, src/ui/html/<id>.html',
   'src/core/audio.ts': 'a foe\'s or a skill\'s sounds go in core/sounds/<name>.ts',
   'src/core/renderer.ts': 'shared rendering: edit only for rendering work',
   'src/data/enemies.ts': 'a foe is data/foes/<foe>.ts',

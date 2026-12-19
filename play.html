@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#050303" />
+  <title>Last Stand</title>
+  <meta name="description" content="Last Stand — a 3D wave-survival action RPG arena that runs in your browser." />
+  <!-- what a link to the game unfurls with (X, Discord, Slack, Facebook, LinkedIn): their crawlers run no script and
+       take only absolute URLs, so these are production's whole addresses, never the build's relative `./` (a PR
+       preview's nginx puts its own host in their place: server/game-preview/nginx.conf). The picture is the lab's
+       (public/AGENTS.md) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Last Stand" />
+  <meta property="og:title" content="Last Stand" />
+  <meta property="og:description" content="A 3D wave-survival action RPG that runs in your browser. Fight wave after wave, then bank your loot or push on: die and it's lost." />
+  <meta property="og:url" content="https://last-stand.cc/play" />
+  <meta property="og:image" content="https://last-stand.cc/share.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="A warrior fighting Mossbacks in the Thornwood, wave 3" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Last Stand" />
+  <meta name="twitter:description" content="A 3D wave-survival action RPG that runs in your browser. Fight wave after wave, then bank your loot or push on: die and it's lost." />
+  <meta name="twitter:image" content="https://last-stand.cc/share.jpg" />
+  <meta name="twitter:image:alt" content="A warrior fighting Mossbacks in the Thornwood, wave 3" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/sword-16.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/sword-32.png" />
+  <!-- installable, offline game: the build adds the Apple touch icon and the service worker (scripts/pwa.ts) -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-title" content="Last Stand" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- not render-blocking: the loading screen must paint even while the fonts are slow. Asked for as it always was:
+       the offline worker players have keeps a copy that answers only a request like it (tools/lab `pwa`) -->
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'; document.fonts.load('900 1em Cinzel').finally(() => document.documentElement.classList.add('fonts-ready'))" />
+  <!-- the logo waits for its font (no visible swap from the fallback), but not forever -->
+  <script>setTimeout(() => document.documentElement.classList.add('fonts-ready'), 3000);</script>
+  <!-- Loading screen styles inline, so it shows before the bundle has loaded. Everything that
+       moves animates transform/opacity only: those keep running on the compositor while a
+       loading step blocks the main thread. -->
+  <style>
+    html, body { background: #050303; }
+    /* the game's cursor, from the loading screen on: a gilded arrow, lit with an ember's glow over what takes a click
+       (`--cursor-hand`); its art alone (`-art`) is the cursor drawn while Alt is held over mouse look (ui/altCursor.ts).
+       A double arrow over what's dragged up or down to resize (`--cursor-resize`: the stash's divider).
+       32 css px at most: a larger one is swapped for the system's near the window's edge */
+    :root {
+      --cursor-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fff0c4'/%3E%3Cstop offset='.5' stop-color='%23d4a65c'/%3E%3Cstop offset='1' stop-color='%236e4519'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M4.7 6v14.2M5 5.8l9.5 8.7' stroke='%23fff7de' stroke-opacity='.5' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");
+      --cursor-hand-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fffaec'/%3E%3Cstop offset='.5' stop-color='%23f2c464'/%3E%3Cstop offset='1' stop-color='%23935a1c'/%3E%3C/linearGradient%3E%3Cfilter id='f' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeGaussianBlur stdDeviation='1.3'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='%23ff7a20' stroke='%23ff7a20' stroke-width='2' stroke-linejoin='round' filter='url(%23f)'/%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M4.7 6v14.2M5 5.8l9.5 8.7' stroke='%23fffbea' stroke-opacity='.7' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");
+      --cursor-resize-art: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fff0c4'/%3E%3Cstop offset='.5' stop-color='%23d4a65c'/%3E%3Cstop offset='1' stop-color='%236e4519'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M16 2l7 8h-4.5v3.5H26v5h-7.5V22H23l-7 8-7-8h4.5v-3.5H6v-5h7.5V10H9z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M16 4.6v7.4M8 15.2h7' stroke='%23fff7de' stroke-opacity='.5' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");
+      --cursor: var(--cursor-art) 3 2, default;
+      --cursor-hand: var(--cursor-hand-art) 3 2, pointer;
+      --cursor-resize: var(--cursor-resize-art) 16 16, row-resize;
+    }
+    html { cursor: var(--cursor); }
+    /* --u: a px of the UI's reference layout, a share of the screen as ui/scale.ts fits it (that runs only once the
+       bundle has loaded), so the loading screen too looks the same on a 4K screen at 100% as at 300% */
+    #loading { --u: max(0.6px, min(100vw / 1500, 100vh / 780)); }
+    @media (orientation: portrait) and (max-width: 1000px) { #loading { --u: max(0.6px, min(1.25px, 100vw / 720)); } }
+    @media (max-height: 520px) { #loading { --u: max(0.6px, min(1px, 100vh / 520, 100vw / 1150)); } }
+    #loading { position: fixed; inset: 0; z-index: 100; overflow: hidden; color: #c9b8a6; font-family: 'Alegreya Sans', system-ui, sans-serif;
+      --scene: min(128vw, 177.47vh); --p: .025; }
+    #loading .ld-back { position: absolute; inset: 0; overflow: hidden; pointer-events: none; isolation: isolate;
+      background: radial-gradient(ellipse at 50% 40%, #0e0906, #060607 72%); }
+    #loading.done { pointer-events: none; }
+    #loading.done > .ld-back, #loading.done.plain { opacity: 0; transition: opacity .9s; }
+    #loading.blowing > :is(.ld-sub, .ld-tip, .ld-gh, .ld-powered) { opacity: 0; transition: opacity .4s; }
+    /* The original scene's 1670 x 941 coordinate system. Keep the whole title even on upright phones. */
+    #loading .ld-logo { position: absolute; width: var(--scene); aspect-ratio: 1670 / 941; left: 50%; top: 50%; translate: -50% -50%; }
+    #loading .ld-shield { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #loading.no-art .ld-logo::before { content: 'Last Stand'; position: absolute; bottom: 52%; width: 100%; text-align: center;
+      font: bold min(10vw, 15vh) Georgia, serif; color: #efc78e; }
+    #loading:not(.painted) .ld-fill { background: linear-gradient(#f9c987, #b45222) center / 100% 2px no-repeat; }
+    #loading .ld-flag { position: absolute; z-index: 1; width: min(54vw, 51vh); aspect-ratio: 448 / 400; top: -4%; left: -2.5%; }
+    #loading .ld-flag.b { width: min(43vw, 37vh); aspect-ratio: 320 / 424; left: auto; right: -1%; top: 30%; }
+    #loading .ld-flag > div { position: absolute; top: 100%; left: 0; transform-origin: left top;
+      transform: rotate(-45deg) translateY(-50%); }
+    #loading .ld-flag canvas { position: absolute; top: 0; height: 100%; transform-origin: left top; }
+    #loading .ld-smoke { position: absolute; bottom: -9%; width: 86%; height: 50%; left: -14%; opacity: .85;
+      animation: ld-drift 7s ease-in-out -5s infinite alternate; }
+    #loading .ld-smoke.b { left: auto; right: -14%; animation-duration: 9s; animation-direction: alternate-reverse; }
+    #loading .ld-plume { position: absolute; translate: -50% -50%; animation: ld-roll linear infinite; }
+    #loading .ld-plume.r { animation-name: ld-roll-r; }
+    #loading .ld-sparks { position: absolute; pointer-events: none; animation: ld-sparks-a linear infinite; }
+    #loading .ld-sparks.a { inset: 0; width: 100%; height: 100%; }
+    #loading .ld-sparks.l { left: -2%; bottom: -10%; width: 36%; height: 70%; z-index: 2; animation-name: ld-sparks-l; }
+    #loading .ld-sparks.r { right: -2%; bottom: -10%; width: 36%; height: 70%; z-index: 2; animation-name: ld-sparks-r; }
+    #loading .ld-flare { position: absolute; width: 16%; aspect-ratio: 3; translate: -50% -50%;
+      background: radial-gradient(ellipse, #ffebc9 0%, #ff8a3440 6%, #fc520b12 22%, transparent 68%);
+      animation: ld-glint 4s ease-in-out infinite; }
+    /* Progress runs along the bronze shaft up to the crystal. Both windows move in sync
+       with a sword's width between them, so the light skips x=818..851 even mid-transition. */
+    #loading .ld-bar { position: absolute; left: calc(295 / 1670 * 100%); top: calc(445 / 941 * 100%);
+      width: calc(1088 / 1670 * 100%); height: calc(64 / 941 * 100%);
+      --tip: calc(523 / 1088 * 100%); --gap: calc(34 / 1088 * 100%); --run: calc(100% - var(--gap)); }
+    #loading .ld-side { position: absolute; inset: 0; --skip: 0%; --edge: calc(var(--skip) + var(--p) * var(--run));
+      clip-path: inset(0 calc(100% - var(--tip)) 0 0); }
+    #loading .ld-side.b { --skip: var(--gap); clip-path: inset(0 0 0 calc(var(--tip) + var(--gap))); }
+    #loading .ld-bar :is(.ld-window, canvas, .ld-fill) { position: absolute; inset: 0; width: 100%; height: 100%;
+      transition: transform .35s ease-out; }
+    #loading .ld-window { overflow: hidden; transform: translateX(calc(var(--edge) - 100%)); }
+    #loading .ld-window canvas { transform: translateX(calc(100% - var(--edge))); }
+    #loading .ld-side .ld-fill { left: var(--skip); width: var(--run); transform: translateX(calc((var(--p) - 1) * 100%));
+      background: radial-gradient(ellipse 4.6% 46% at 100% 50%, #fffef2 5%, #ffda73d9 20%, #ff660044 52%, transparent 82%); }
+    #loading .ld-crystal { position: absolute; left: calc(1383 / 1670 * 100%); top: calc(445 / 941 * 100%);
+      width: calc(60 / 1670 * 100%); height: calc(64 / 941 * 100%); opacity: 0; }
+    #loading .ld-burst { position: absolute; left: calc(1408 / 1670 * 100%); top: calc(477 / 941 * 100%);
+      translate: -50% -50%; width: 13%; aspect-ratio: 1; opacity: 0;
+      background: radial-gradient(ellipse 49% 3%, #fff, #85f5ff85 24%, transparent),
+        radial-gradient(ellipse 2% 32%, #fff, #8bebff75 24%, transparent),
+        radial-gradient(circle, #e6ffff 1%, #5ceaff91 10%, #009dff35 26%, transparent 65%); }
+    #loading.painted.charged .ld-crystal { opacity: 1; }
+    #loading.charged .ld-fill { opacity: 0; }
+    @media (prefers-reduced-motion: no-preference) {
+      #loading.painted.charged .ld-burst { animation: ld-ignite .55s ease-out both; }
+    }
+    @keyframes ld-ignite {
+      from { opacity: 0; transform: scale(.25); }
+      28% { opacity: 1; transform: scale(1.15); }
+      to { opacity: .5; transform: scale(.78); }
+    }
+    .logo-art { position: relative; aspect-ratio: 700 / 330; }
+    .logo-art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    #loading .ld-powered { position: absolute; bottom: 2vh; left: 2vw; font-family: 'Cinzel', Georgia, serif;
+      font-size: max(9px, calc(10 * var(--u))); letter-spacing: .18em; text-transform: uppercase; color: #af9480; opacity: .7; }
+    /* the game's source in the bottom right corner: dim as the Bulwark line, a finger's height on touch */
+    #loading .ld-gh { position: absolute; right: 2vw; bottom: 1.4vh; display: flex; align-items: center;
+      gap: calc(6 * var(--u)); min-height: 28px; padding: 0 calc(6 * var(--u)); font-family: 'Cinzel', Georgia, serif; font-size: calc(11 * var(--u));
+      font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: #8f7f70; text-decoration: none; opacity: .7; transition: opacity .2s, color .2s; }
+    #loading .ld-gh svg { width: max(14px, calc(15 * var(--u))); height: max(14px, calc(15 * var(--u))); fill: currentColor; }
+    #loading .ld-gh:hover, #loading .ld-gh:focus-visible { opacity: 1; color: #c9b8a6; }
+    #loading.done .ld-gh { opacity: 0; }
+    #loading .ld-sub { position: absolute; top: 87%; width: 100%; font: 700 max(11px, calc(13 * var(--u))) 'Cinzel', Georgia, serif;
+      text-align: center; color: #dfb98e; letter-spacing: .23em; text-transform: uppercase; text-shadow: 0 1px 4px black; }
+    #loading .ld-tip { position: absolute; top: 90.5%; width: 96%; left: 2%; text-align: center; font-style: italic;
+      font-size: max(11px, calc(15 * var(--u))); opacity: 0; color: #cbb09b; text-shadow: 0 1px 4px #000; transition: opacity .6s; }
+    #loading .ld-tip.on { opacity: 1; }
+    #loading .ld-tip b { font-style: normal; color: #e08050; letter-spacing: .16em; font-size: .8em; margin-right: .6em; }
+    #loading.failed :is(.ld-bar, .ld-tip, .ld-powered) { display: none; }
+    #loading.failed .ld-sub { box-sizing: border-box; top: 55%; left: 50%; translate: -50% 0; max-width: 44em;
+      max-height: calc(45% - 42px); overflow: auto; padding: 1em; color: #ffcdac; background: #080606ee;
+      font: 16px/1.35 system-ui, sans-serif; text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; }
+    @keyframes ld-drift { from { transform: translate(-9%, 8%) scale(1); opacity: .7; }
+      to { transform: translate(9%, -12%) scale(1.25); opacity: 1; } }
+    @keyframes ld-roll {
+      0% { transform: translate(-14%, 24%) rotate(-18deg) scale(.75); opacity: 0; }
+      26% { opacity: .94; } 65% { opacity: .8; }
+      100% { transform: translate(26%, -37%) rotate(24deg) scale(1.55); opacity: 0; }
+    }
+    @keyframes ld-roll-r {
+      0% { transform: translate(14%, 24%) rotate(18deg) scale(.75); opacity: 0; }
+      26% { opacity: .94; } 65% { opacity: .8; }
+      100% { transform: translate(-26%, -37%) rotate(-24deg) scale(1.55); opacity: 0; }
+    }
+    @keyframes ld-sparks-l {
+      0% { opacity: 0; transform: translate3d(0, 14%, 0) scale(.92); }
+      20% { opacity: .95; }
+      55% { opacity: .82; transform: translate3d(12%, -22%, 0) scale(1.02); }
+      100% { opacity: 0; transform: translate3d(20%, -52%, 0) scale(.94); }
+    }
+    @keyframes ld-sparks-r {
+      0% { opacity: 0; transform: translate3d(0, 14%, 0) scale(.92); }
+      20% { opacity: .95; }
+      55% { opacity: .82; transform: translate3d(-12%, -22%, 0) scale(1.02); }
+      100% { opacity: 0; transform: translate3d(-20%, -52%, 0) scale(.94); }
+    }
+    @keyframes ld-sparks-a {
+      0% { opacity: 0; transform: translate3d(-2%, 12%, 0); }
+      22% { opacity: .85; }
+      60% { opacity: .72; transform: translate3d(3%, -14%, 0); }
+      100% { opacity: 0; transform: translate3d(6%, -34%, 0); }
+    }
+    @keyframes ld-glint { 0%, 65%, 100% { opacity: 0; transform: scale(.5); } 80% { opacity: .96; transform: scale(1.3); } }
+    @media (max-height: 720px) {
+      #loading .ld-sub { top: 86%; }
+      #loading .ld-gh { right: 1%; bottom: 0; }
+      #loading .ld-tip { top: 90%; width: 64%; left: 18%; }
+    }
+    @media (max-height: 480px) {
+      #loading .ld-sub { top: 85%; }
+      #loading .ld-tip { top: 90%; width: 55%; left: 22.5%; line-height: 1.15; }
+    }
+    @media (orientation: portrait) {
+      #loading .ld-flag.b { top: auto; bottom: 0; width: min(31vw, 21vh); }
+      #loading .ld-smoke { height: 32%; width: 135%; }
+      #loading .ld-plume { min-width: 110%; }
+      #loading .ld-sub { top: 74%; }
+      #loading .ld-tip { top: 79%; width: 64%; left: 18%; line-height: 1.35; text-shadow: 0 1px 3px #000; }
+      #loading .ld-gh { right: 3%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #loading :is(.ld-sparks, .ld-flare, .ld-smoke) { animation: none; }
+      #loading :is(.ld-sparks, .ld-flare, .ld-plume) { display: none; }
+      #loading .ld-flag canvas { transform: none !important; }
+    }
+  </style>
+  <link rel="stylesheet" href="/src/ui/styles/index.scss" />
+</head>
+<body>
+  <!-- The lobby's "LAST STAND" logo: brushed steel lit as a bevel over a crimson glow -->
+  <svg class="svg-defs" width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <linearGradient id="logo-steel" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fbfbfd"/><stop offset=".38" stop-color="#a9aeb6"/><stop offset=".5" stop-color="#3b3d44"/>
+            <stop offset=".56" stop-color="#8d6660"/><stop offset=".72" stop-color="#d7d9de"/><stop offset="1" stop-color="#595b63"/>
+          </linearGradient>
+      <filter id="logo-metal" x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
+            <!-- brushed grain -->
+            <feTurbulence type="fractalNoise" baseFrequency=".9 .035" numOctaves="2" seed="11" result="noise"/>
+            <feColorMatrix in="noise" values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .55 0" result="grain"/>
+            <feComposite in="grain" in2="SourceGraphic" operator="in" result="grainIn"/>
+            <feBlend in="grainIn" in2="SourceGraphic" mode="multiply" result="base"/>
+            <!-- bevel: light the blurred glyph alpha as a height map -->
+            <feGaussianBlur in="SourceAlpha" stdDeviation="2.2" result="height"/>
+            <feSpecularLighting in="height" surfaceScale="5" specularConstant="1.2" specularExponent="22" lighting-color="#fff4ec" result="spec">
+              <feDistantLight azimuth="235" elevation="42"/>
+            </feSpecularLighting>
+            <feComposite in="spec" in2="SourceAlpha" operator="in" result="specIn"/>
+            <feComposite in="base" in2="specIn" operator="arithmetic" k2="1" k3=".9" result="lit"/>
+            <!-- dark forged rim and a drop shadow -->
+            <feMorphology in="SourceAlpha" operator="dilate" radius="3" result="fat"/>
+            <feFlood flood-color="#120606"/><feComposite in2="fat" operator="in" result="rim"/>
+            <feGaussianBlur in="fat" stdDeviation="5" result="soft"/>
+            <feOffset in="soft" dy="6" result="drop"/>
+            <feFlood flood-color="#000" flood-opacity=".85"/><feComposite in2="drop" operator="in" result="shadow"/>
+            <feMerge><feMergeNode in="shadow"/><feMergeNode in="rim"/><feMergeNode in="lit"/></feMerge>
+          </filter>
+      <filter id="logo-glow-blur" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="14"/></filter>
+      <g id="village-words"><text font-family="Cinzel, Georgia, serif" font-weight="900" text-anchor="middle" x="350" y="112" font-size="104" letter-spacing="4" textLength="670" lengthAdjust="spacingAndGlyphs">WARDENHOLLOW</text></g>
+      <g id="logo-words"><text font-family="Cinzel, Georgia, serif" font-weight="900" text-anchor="middle" x="350" y="118" font-size="104" letter-spacing="14" textLength="400" lengthAdjust="spacingAndGlyphs">LAST</text><text font-family="Cinzel, Georgia, serif" font-weight="900" text-anchor="middle" x="350" y="282" font-size="170" letter-spacing="10" textLength="640" lengthAdjust="spacingAndGlyphs">STAND</text><text font-family="Cinzel, Georgia, serif" font-weight="900" text-anchor="middle" x="350" y="118" font-size="104" letter-spacing="14" textLength="400" lengthAdjust="spacingAndGlyphs">LAST</text><text font-family="Cinzel, Georgia, serif" font-weight="900" text-anchor="middle" x="350" y="282" font-size="170" letter-spacing="10" textLength="640" lengthAdjust="spacingAndGlyphs">STAND</text></g>
+    </defs>
+  </svg>
+  <div id="game"></div>
+
+  <!-- Optional performance, network and battle log overlays (pause menu toggles), stacked down the left; shown
+       once the loading screen has left (main.ts) -->
+  <!-- part: diag -->
+
+  <!-- In-run HUD -->
+  <!-- part: hud -->
+
+  <!-- Touch controls (ui/touch.ts): move stick on the left half, skill buttons bottom right -->
+  <!-- part: touch -->
+
+  <!-- Phones held upright: the arena needs the width -->
+  <!-- part: rotate -->
+
+  <!-- Main menu / sanctuary -->
+  <div id="readying" role="status" aria-live="polite"><div class="rd-box"><div class="rd-sub">Readying the fight</div><div class="rd-bar"><div class="rd-fill"></div></div></div></div>
+  <!-- part: menu -->
+
+  <!-- the village's map (ui/villageMap.ts): M in the lobby; its panels and names are filled in by it -->
+  <!-- part: vmap -->
+
+  <!-- save slots (ui/saves.ts): the three saves side by side, to play one or delete one -->
+  <!-- the hero selection screen over the hall of heroes (ui/heroSelect.ts; its stage: game/hall.ts) -->
+  <!-- part: heroes -->
+  <!-- part: saves -->
+
+  <!-- deleting a save slot (ui/saves.ts): typing DELETE confirms -->
+  <!-- part: save-delete -->
+
+  <!-- cloud saves' dialogs (ui/cloudSaves.ts): the cloud save chosen, a hero changed in two places, a code -->
+  <!-- part: cloud-dialog -->
+
+  <!-- part: summary -->
+
+  <!-- a new version was cached by the service worker (ui/pwa.ts) -->
+  <div id="update-toast" class="hidden" role="status">
+    <span>A new version of Last Stand is ready.</span>
+    <button class="btn primary ut-reload">Reload</button><button class="btn ut-later">Later</button>
+  </div>
+
+  <!-- the cloud save's trouble: signed out, refused, offline (ui/cloudToast.ts) -->
+  <div id="cloud-toast" class="hidden" role="status">
+    <span class="ct-text"></span>
+    <button class="btn primary ct-open">Save slots</button><button class="btn ct-later">Later</button>
+  </div>
+
+  <!-- gone full screen on its own: back to the window, offered for 10 s (ui/autoFullScreen.ts) -->
+  <div id="full-prompt" class="hidden" role="status">
+    <span>Full screen</span>
+    <button class="btn fp-back">Back to window</button>
+  </div>
+
+  <!-- a partner asks for the local player's place in the duel set up at the weapons rack (ui/pvpMenu.ts) -->
+  <!-- part: duel-ask -->
+
+  <!-- the game ran slowly: may a performance report be sent? (perf/consent.ts) -->
+  <!-- part: perf-ask -->
+
+  <!-- touch: what to do with a tapped item -->
+  <!-- the profiler at work (ui/profileTab.ts): every other panel hidden, the scene alone timed, this at the top -->
+  <!-- part: profiling -->
+  <!-- photo mode (ui/photo.ts): every other panel hidden, a pad over the world for the camera, its panel at the side,
+       the letterbox's bars; the photo is the canvas's alone, so nothing here is ever in it -->
+  <!-- part: photo -->
+  <div id="item-sheet" class="modal hidden"><div class="modal-box">
+    <div class="is-card"></div>
+    <div class="dc-buttons"><button class="btn is-a"></button><button class="btn is-move hidden"></button><button class="btn danger is-salvage">Drop</button><button class="btn is-close">Close</button></div>
+  </div></div>
+
+  <!-- part: pause -->
+
+  <!-- the bug report's form (ui/bugReport.ts, styles/_bugReport.scss): after the pause menu, so over it -->
+  <!-- part: bug-report -->
+
+  <!-- co-op rooms (ui/coop.ts) -->
+
+  <!-- part: coop -->
+
+  <!-- browsers with no install prompt (Safari, Firefox...): how to add the game to the home screen (ui/pwa.ts) -->
+
+  <!-- part: install -->
+
+
+  <!-- part: help -->
+
+  <!-- the guide (ui/guide/): its sections, a section's entries and the page, each made from the game's data as it opens -->
+  <!-- part: guide -->
+  <!-- the screens of their own, a folder each (src/ui/screens/<id>/: its markup, its module, its styles) -->
+  <!-- screens -->
+
+  <div id="tooltip" class="hidden"></div>
+  <div id="alt-cursor" class="hidden" aria-hidden="true"></div>
+  <div id="charge-cursor" class="hidden" aria-hidden="true"><b><i></i></b></div>
+  <div id="loading" role="status" aria-live="polite">
+    <div class="ld-back">
+      <img hidden fetchpriority="high" src="/loading-shield.webp" alt="">
+      <canvas class="ld-smoke" width="300" height="150" aria-hidden="true"></canvas>
+      <canvas class="ld-smoke b" width="300" height="150" aria-hidden="true"></canvas>
+      <div class="ld-flag" aria-hidden="true"></div>
+      <div class="ld-flag b" aria-hidden="true"></div>
+    </div>
+    <div class="ld-logo" role="img" aria-label="Last Stand">
+      <canvas class="ld-shield" width="1670" height="941"></canvas>
+      <canvas class="ld-crystal" width="60" height="64"></canvas>
+      <i class="ld-burst"></i>
+      <div class="ld-bar">
+        <div class="ld-side">
+          <div class="ld-window"><canvas width="1088" height="64"></canvas></div>
+          <div class="ld-fill"></div>
+        </div>
+        <div class="ld-side b">
+          <div class="ld-window"><canvas width="1088" height="64"></canvas></div>
+          <div class="ld-fill"></div>
+        </div>
+      </div>
+    </div>
+    <div class="ld-powered">Powered by Bulwark</div>
+    <div class="ld-sub">Loading…</div>
+    <div class="ld-tip"></div>
+    <!-- the game's source, quiet in the corner (the pause menu and How to play have it too; never in a fight) -->
+    <a class="ld-gh" href="https://github.com/VictorZakharov/last-stand" target="_blank" rel="noopener noreferrer" title="Last Stand on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span>GitHub</span></a>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
