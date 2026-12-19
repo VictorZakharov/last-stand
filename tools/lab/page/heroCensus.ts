@@ -35,6 +35,8 @@ export interface HeroCensus {
   /** what the engine's pool of clustered meshes drew (`heroClusters.ts`): the things, the triangles of the levels
    *  it chose; the slots it draws are left out of each hero's count, which it can't tell apart */
   pooled: { things: number; triangles: number };
+  /** a hero of each class's merged slots' triangles whole and on each rung, where the commit says */
+  rungs: { name: string; triangles: number[] }[];
 }
 
 /** What of a hero's merged meshes the commit's heroes have (an A/B's other side may lack the pool). */
@@ -136,6 +138,27 @@ function heaviestLine(seen: Counted[]): string {
   return `    the heaviest on the screen (${thousands(heaviest.triangles)}, rung ${heaviest.rung}): ${parts.join(', ')}`;
 }
 
+/** What of a hero's ladder the commit's heroes say (an A/B's other side may not). */
+interface RungsOf {
+  rungTriangles?(): number[];
+}
+
+/** The first hero of each class's merged slots' triangles whole and on each rung. */
+function rungsOfEachClass(): { name: string; triangles: number[] }[] {
+  const seen = new Map<string, number[]>();
+  for (const hero of G.players) {
+    const triangles = (hero.heroAsOne as unknown as RungsOf).rungTriangles?.();
+    if (triangles && triangles[0] && !seen.has(hero.cls.id)) seen.set(hero.cls.id, triangles);
+  }
+  return [...seen].map(([name, triangles]) => ({ name, triangles }));
+}
+
+/** The ladder's line: each class's merged slots whole and on each rung. */
+function rungTrianglesLine(rungs: { name: string; triangles: number[] }[]): string {
+  const each = rungs.map((hero) => `${hero.name} ${hero.triangles.map(thousands).join(' / ')}`);
+  return `    the merged slots whole / on rungs 1 to 4: ${each.join('; ')}`;
+}
+
 /** The frame's heroes counted, every player shown (`sceneTriangles` from the engine's last frame). */
 export function countHeroes(sceneTriangles: number): HeroCensus {
   const height = G.renderer.domElement.height;
@@ -143,7 +166,8 @@ export function countHeroes(sceneTriangles: number): HeroCensus {
     .filter((hero) => hero.obj.visible && hero.obj.parent)
     .map((hero) => censusOf(hero, height));
   const pool = (RUST.bridge as { poolDrawn?: () => { things: number; triangles: number } } | null)?.poolDrawn?.();
-  return { heroes, sceneTriangles, pooled: { things: pool?.things ?? 0, triangles: pool?.triangles ?? 0 } };
+  const pooled = { things: pool?.things ?? 0, triangles: pool?.triangles ?? 0 };
+  return { heroes, sceneTriangles, pooled, rungs: rungsOfEachClass() };
 }
 
 /** `values`' share `at` (0 to 1) when sorted, 0 for none. */
@@ -183,5 +207,6 @@ export function heroCensusLines(census: HeroCensus): string[] {
       + `those on the screen on ${rungsLine(seen)}`,
     ...(seen.length ? [heaviestLine(seen)] : []),
     ...(census.pooled.things ? [poolLine(census)] : []),
+    ...(census.rungs?.length ? [rungTrianglesLine(census.rungs)] : []),
   ];
 }

@@ -573,6 +573,14 @@ export class HeroAsOne {
     return this.slots.filter((slot) => !slot.shadowOnly && slot.mesh.parent).map((slot) => slot.mesh);
   }
 
+  /** A harness's: his drawn slots' triangles whole and on each rung (a slot with no such rung counted whole). */
+  rungTriangles(): number[] {
+    const drawn = this.built ? this.slots.filter((slot) => !slot.shadowOnly) : [];
+    const count = (geometry: Geometry | null | undefined): number => Math.floor((geometry?.index?.count ?? 0) / 3);
+    const on = (rung: number): number => drawn.reduce((sum, slot) => sum + count(slot.rungs[rung] ?? slot.wholeGeo), 0);
+    return [0, 1, 2, 3, 4].map(on);
+  }
+
   /** The rung of the ladder he's drawn from now (`heroLadder.ts`; 0 whole): the lab's census says it. */
   get rungNow(): number {
     return this.built ? this.rung : 0;
