@@ -73,10 +73,25 @@ The overhead film ends with three V presses at normal speed. The test follows ea
 both overhead banks still show at shoulder height and flags opacity jumps over 0.3. The canary hides a
 bank for one frame.
 
-## Any place cut away from above: two rules
+## Any place cut away from above: three rules
 
 Any place that cuts itself away round the eye (`Room.cutAway`: a house, the Trials, a place of the future) keeps
-both, learned over days in the Trials (#1518):
+all three, learned over days in the Trials (#1518 and after):
+
+- **From above, what stands between the eye and the ground is cut by the houses' rule, not by a place's own
+  slices** (the `rock` kind of `core/seeThrough.ts`, a cover as a house's wall is): a pixel of it is opened where
+  the eye's line through it ends on ground he sees, a third of it left as its ghost, and stands whole elsewhere. A
+  place of many floors says each one's height (`RoomSight.floorAt`: the Trials' tunnel, its steps and its stair up,
+  `floorDrawn` in `world/trials/shape.ts`), painted as the roofs' map's second byte (`paintFloors` in
+  `core/sight.ts`, handed over by `engine/sightFog.ts`), and a cover marked `floorMap` reads its floor there
+  (Bulwark's `floor_past_map`: from the lowest floor, read again on the floor it came to). The Trials cut their rock
+  by slices of the cavern round the eye, with ghosts of their feet, fades and an arch thinned by the eye's height,
+  each found by a play report over days ("I should see obstacles too", "why the arch disappears when looking from
+  another direction?", "why didn't you thin part of the arch similar to hall of heroes?"); the rule gives each of
+  those as the houses have it. Over the shoulder and through the eyes the place's own cut stays (the rule is the
+  fog's, from above alone). A place's materials made covers are copies of their own (`coverRock` in
+  `world/trials/islandLive.ts`): the tunnel's walls share the slices' stone and stay whole. `lab trialzoom --rock`
+  holds him shown as the old cut showed him, at every tunnel stand turned two ways.
 
 - **From above, it's cut from the top view's farthest eye, never the camera's own** (`topEyeFarthest` in
   `core/renderer.ts`, passed by `game/rooms.ts`): the wheel brings the camera nearer and changes nothing else.

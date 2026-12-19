@@ -605,7 +605,7 @@ export function updateVillage(dt = 0): void {
   if (sightTold !== (roomSight ?? true)) {
     sightTold = roomSight ?? true;
     const sight = G.arena.village.sight;
-    if (roomSight) sightWalls(roomSight.walls, null, []);
+    if (roomSight) sightWalls(roomSight.walls, null, [], [], roomSight.floorAt);
     else sightWalls(sight.walls, sight.hall, sight.roofs, sight.doors);
   }
   SIGHT.uSightHides.value = roomSight && !ROOM_FOG.greys ? 1 : 0;

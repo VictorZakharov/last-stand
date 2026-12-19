@@ -5,7 +5,7 @@
 // able to see waterfall and most of the cave from here"), from the island all of it to the cavern's rock.
 import type { RoomSight, SightWall } from '../../core/sight';
 import { TAU } from '../../util';
-import { cavernReach, TUNNEL, UP_STAIR } from './shape';
+import { cavernReach, floorDrawn, TUNNEL, UP_STAIR } from './shape';
 
 /** how far out the tunnel's walls stand for its fog (m: the arch's half width, `ARCH.half` in tunnel.ts, 1.6, and its
  *  rock pushed out by up to 0.75 m: at the half width the wall's own face beside the steps lay past the line, black
@@ -38,7 +38,7 @@ const TUNNEL_SIDE = { west: -16, east: 2.6, south: 12 } as const;
  *  either side of its middle (a harness's canary asks for the old 1.6). */
 export function chamberSight(wall = WALL): RoomSight {
   const walls: SightWall[] = [...cavernFoot(wall), ...tunnelWalls(wall)];
-  return { walls };
+  return { walls, floorAt: floorDrawn };
 }
 
 /** The cavern's foot as a ring of lines a little past it, left out by the tunnel, each end of the gap joined to the

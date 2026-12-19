@@ -5,8 +5,11 @@
 // whole and the chamber undarkened). The tunnel's caps are left out of it: they're shown only to a camera over them.
 // And every blended stand-in for a solid thing drawn there (a ghost, a fade's copy) must be drawn the nearest of its
 // layers alone (`inLayers`, the engine's `ONE_LAYER`: blended whole, the arch's ghost from above along the tunnel was
-// a stack of glass panes, "also wth is this?"). Its canaries: the room cut from the camera's own eye (`ROOM_CUT`),
-// and the engine's layers off (`TUNE.oneLayer`), each of which must be caught.
+// a stack of glass panes, "also wth is this?"). Where the rock is cut by the houses' rule (`ROCK_COVER`), there's
+// no ghost of it from above: each of its parts drawn must be drawn by the engine as the rule draws a cover (`RULES_GHOST`),
+// whose ghost is the nearest layer alone by the rule's own way. Its canaries: the room cut from the camera's own eye
+// (`ROOM_CUT`), the engine's layers off (`TUNE.oneLayer`, where a ghost was read) and the houses' rule off
+// (`TUNE.houseRule`, where a cover was), each of which must be caught.
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { faceCamera, setView, setZoom, settleCamera, zoomHeldTo } from '../../../src/core/renderer';
@@ -37,7 +40,37 @@ const OVER_ONLY = new Set(['tunnel caps']);
 interface Shown { cut: string[]; drawn: string[] }
 
 /** What one camera read: where, the parts that differed between the zooms, and the ghosts drawn in every layer. */
-interface Read { where: string; differs: string[]; unlayered: string[]; layered: number }
+interface Read {
+  where: string;
+  differs: string[];
+  unlayered: string[];
+  layered: number;
+  /** the rock's parts drawn as covers, and those of a cover's kind drawn otherwise */
+  covers: number;
+  uncovered: string[];
+}
+
+/** the engine's flags of a part the houses' rule opens: drawn with what's opaque (`cover`), or as the rule's smooth
+ *  ghost, the nearest of its layers alone (`oneLayer`, `rust.houseSmooth`) */
+const RULES_GHOST = SEE_FLAGS.cover | SEE_FLAGS.oneLayer;
+
+/** Every part of the room of a cover's kind drawn now, by its mesh's name, and whether the engine draws it as one. */
+function coversDrawn(room: Node): { name: string; cover: boolean }[] {
+  const found: { name: string; cover: boolean }[] = [];
+  const bridge = RUST.bridge;
+  const walk = (node: Node): void => {
+    if (!node.visible) return;
+    const mesh = node as Mesh;
+    const material = mesh.material as (Material & { seeThrough?: { cover?: boolean } }) | undefined;
+    if (mesh.isMesh && material && !Array.isArray(material) && material.seeThrough?.cover) {
+      const flags = bridge ? bridge.seenFlags(material) : 0;
+      found.push({ name: mesh.name || mesh.parent?.name || '?', cover: (flags & RULES_GHOST) !== 0 });
+    }
+    for (const child of node.children) walk(child);
+  };
+  walk(room);
+  return found;
+}
 
 /** The names of the room's parts drawn now (its top level's, the camera's lids left out). */
 function drawnParts(room: Node): string[] {
@@ -102,11 +135,14 @@ async function standRead(lab: Lab, at: Stand, out: Read[]): Promise<void> {
     await viewAt(lab, farthest, yaw);
     const far = shownNow();
     const ghosts = standInsDrawn(builtRoom('trials').group);
+    const covers = coversDrawn(builtRoom('trials').group);
     await viewAt(lab, closest, yaw);
     const near = shownNow();
     const unlayered = ghosts.filter((ghost) => !ghost.layered).map((ghost) => ghost.name);
     const where = `${at.name}, turned ${Math.round((turn * 180) / Math.PI)}`;
-    out.push({ where, differs: differences(far, near), unlayered, layered: ghosts.length - unlayered.length });
+    const uncovered = [...new Set(covers.filter((part) => !part.cover).map((part) => part.name))];
+    const layered = ghosts.length - unlayered.length;
+    out.push({ where, differs: differences(far, near), unlayered, layered, covers: covers.length, uncovered });
   }
 }
 
@@ -123,6 +159,9 @@ function problemsOf(read: Read): string[] {
   if (read.unlayered.length) {
     problems.push(`${read.where}: ${read.unlayered.length} ghosts drawn in every layer (${read.unlayered.join(', ')})`);
   }
+  if (read.uncovered.length) {
+    problems.push(`${read.where}: rock of a cover's kind drawn as no cover (${read.uncovered.join(', ')})`);
+  }
   return problems;
 }
 
@@ -134,6 +173,7 @@ function linesOf(reads: Read[]): string[] {
   return [
     `from above at the farthest zoom and the closest: ${reads.length} views read, ${differing} differ`,
     `ghosts and fade copies drawn: ${ghosts} over the views, ${unlayered} in every layer`,
+    `the rock's parts drawn as covers: ${reads.reduce((sum, read) => sum + read.covers, 0)} over the views`,
   ];
 }
 
@@ -160,6 +200,13 @@ function layersOff(): () => void {
   return () => { TUNE.oneLayer = was; };
 }
 
+/** The houses' rule off, as a harness's frame of nothing it opens. */
+function ruleOff(): () => void {
+  const was = TUNE.houseRule;
+  TUNE.houseRule = 0;
+  return () => { TUNE.houseRule = was; };
+}
+
 /** `lab trialzoom --same`: the tunnel from above at both ends of the zoom, and its ghosts' layers. */
 export async function zoomSame(lab: Lab, canary: boolean): Promise<Report> {
   await toVillage(lab);
@@ -168,10 +215,15 @@ export async function zoomSame(lab: Lab, canary: boolean): Promise<Report> {
   const reads = await allRead(lab);
   const lines = linesOf(reads);
   const problems = reads.flatMap(problemsOf);
-  if (!reads.some((read) => read.layered > 0)) problems.push('no ghost drawn from above: nothing was read');
+  const ghostsRead = reads.some((read) => read.layered > 0);
+  const coversRead = reads.some((read) => read.covers > 0);
+  if (!ghostsRead && !coversRead) problems.push('no ghost nor cover drawn from above: nothing was read');
   const moments: Pictured[] = [];
   if (!canary) return { text: lines.join('\n'), problems, moments };
-  for (const [name, plant] of [['the cut from the camera\'s eye', cutFromCamera], ['layers off', layersOff]] as const) {
+  const plants: [string, () => () => void][] = [['the cut from the camera\'s eye', cutFromCamera]];
+  if (ghostsRead) plants.push(['layers off', layersOff]);
+  if (coversRead) plants.push(['the houses\' rule off', ruleOff]);
+  for (const [name, plant] of plants) {
     const caught = await caughtUnder(lab, plant);
     lines.push(`canary: ${name} ${caught ? 'caught' : 'missed'}`);
     if (!caught) problems.push(`canary missed: ${name} read as the same`);

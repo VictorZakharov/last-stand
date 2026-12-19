@@ -3,13 +3,19 @@
 // before the Waking Stone: "you only fixed part", a tower of rock out in the chasm standing up between the eye and
 // the island over a third of the frame; and by the rim, a pale spike across the floor. A ray is covered where the
 // first thing it meets is no part of the island (further out than the island's floor reaches at its bearing, or
-// higher over it than anything stood on it) and it meets the island's floor after it.
+// higher over it than anything stood on it) and it meets the island's floor after it. A part the houses' rule
+// opens (a cover, `seeThrough`'s `rock`) is passed through where the floor it stands over is seen, as the engine
+// leaves it a ghost there: read as any rock, the rule's rock covered 38% of the frame before the Waking Stone where
+// the picture showed the floor under its ghost. The floor counts only met from above: through the rule's opened rock
+// over the chasm a ray meets the island from under it, past its cliffs and the water (1 to 1.7% of a frame read
+// covered), where the floor is no more in his sight than without the rock.
 import { Raycaster, Vec2, Vec3, type Hit, type Mesh } from './sceneApi.ts';
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import type { RoomId } from '../../../src/data/houses';
 import { faceCamera } from '../../../src/core/renderer';
 import { islandReach } from '../../../src/world/trials/shape';
+import { seenShareAt } from '../../../src/core/sight';
 import { inTunnel } from '../../../src/world/trials/tunnel';
 import { PORTAL } from '../../../src/world/trials/portal';
 import { rayChunks } from './rayChunks';
@@ -62,13 +68,53 @@ function onIsland(hit: Hit, ends: number): boolean {
   return Math.hypot(x, z) < islandReach(Math.atan2(x, z)) + RIM_SLACK;
 }
 
-/** A covering hit counted by what it met: its mesh's names up the tree, the nearest first. */
-function noteBy(read: Covered, mesh: Mesh): void {
+/** how far seen the floor behind a cover must be for the rule to open the cover over it (`ROOM_SEEN.share` in
+ *  src/core/sight.ts) */
+const SEEN_FROM = 0.5;
+
+/** Whether `hit`'s face looks up, against a ray going down onto it. */
+function metFromAbove(hit: Hit): boolean {
+  if (!hit.face) return true;
+  const facing = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+  return facing.y > 0;
+}
+
+/** Whether `hit` met a part of the houses' rule (a cover, its material marked so). */
+function onACover(hit: Hit): boolean {
+  const mesh = meshOf(hit);
+  const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+  const see = (material as { seeThrough?: { cover?: boolean } }).seeThrough;
+  return see?.cover === true;
+}
+
+/** The first of `hits` that stands in the eye's way: a cover the rule opens over `floor`, seen, is passed. */
+function firstInTheWay(hits: Hit[], floor: Hit): Hit {
+  const opened = seenShareAt(floor.point.x, floor.point.z) >= SEEN_FROM;
+  return hits.find((hit) => !(opened && onACover(hit))) ?? floor;
+}
+
+/** Why `hit` lies off the island: over or under its floor, past its front or past its reach at its bearing. */
+function offIsland(hit: Hit, ends: number): string {
+  const { y, z } = hit.point;
+  if (y > ON_ISLAND_HIGH) return 'over it';
+  if (y < ON_ISLAND_LOW) return 'under it';
+  if (z > ends) return 'past its front';
+  return 'past its reach';
+}
+
+/** where a thing off the island stands in the way: over its floor, or out past its reach (the cavern's rock). Under
+ *  it (the chasm's water, its cliffs) or on its floor past its front (into the tunnel), it hides no floor: through
+ *  the rule's opened arch, the floor running on into the tunnel read as covering 1.3% of the frame before the mouth */
+const IN_THE_WAY = new Set(['over it', 'past its reach']);
+
+/** A covering hit counted by what it met: its mesh's names up the tree, the nearest first, and why it's off the
+ *  island. */
+function noteBy(read: Covered, mesh: Mesh, off: string): void {
   const names: string[] = [];
   for (let node: Mesh['parent'] | Mesh = mesh; node && names.length < 3; node = node.parent) {
     if (node.name) names.push(node.name);
   }
-  const name = names.join(' < ') || '(unnamed)';
+  const name = `${names.join(' < ') || '(unnamed)'}, ${off}`;
   read.by.set(name, (read.by.get(name) ?? 0) + 1);
 }
 
@@ -89,10 +135,14 @@ export function coveredNow(id: RoomId, stand: string, at: [number, number], faci
       const through = new Vec2(((column + 0.5) / ACROSS) * 2 - 1, 1 - ((row + 0.5) / DOWN) * 2);
       caster.setFromCamera(through, G.camera);
       const hits = caster.intersectObjects(chunks, false);
-      if (hits.length === 0 || onIsland(hits[0], ends)) continue;
-      if (!hits.some((hit) => onIsland(hit, ends))) continue;
+      const floor = hits.find((hit) => onIsland(hit, ends));
+      if (!floor || !metFromAbove(floor)) continue;
+      const first = firstInTheWay(hits, floor);
+      if (onIsland(first, ends)) continue;
+      const off = offIsland(first, ends);
+      if (!IN_THE_WAY.has(off)) continue;
       covered++;
-      noteBy(read, meshOf(hits[0]));
+      noteBy(read, meshOf(first), off);
     }
   }
   read.share = covered / (ACROSS * DOWN);
