@@ -626,7 +626,9 @@ export class Draws {
       (mesh.geometry as InstancedGeometry).instanceCount ?? 0,
       // (its caster of fewer triangles handed over: made a few frames after its first records, which cast every
       // triangle, and left out of these, a hero's were never written again and he cast his whole body for good)
-      casterHanded(mesh) ? 1 : 0);
+      casterHanded(mesh),
+      // (a caster named on the geometry, `userData.caster`: a pooled piece of a hero's names the sun's rung there)
+      this.geometries.idOf((mesh.geometry.userData.caster as Geometry | undefined) ?? mesh.geometry));
     return under;
   }
 
