@@ -596,7 +596,7 @@ export async function houseRule(lab: Lab, only = ''): Promise<[Checked[], Pictur
 }
 
 /** the view the strips were played at, and the canary's: its walls read by their terrace's floor (`rust.wallsSeenIn` 0) */
-const STRIP_VIEW = 'at the door, seeing in, as played';
+export const STRIP_VIEW = 'at the door, seeing in, as played';
 
 /** the views `lab rustcheck` holds the rule from (all of them: `lab houserule`), and the one its canary reads */
 const CHECKED_VIEWS = ['the portico case, camera before the hall', 'the portico case, camera from the east',
@@ -615,7 +615,7 @@ export async function houseRuleHolds(lab: Lab): Promise<Checked> {
     const [read] = await readView(lab, view);
     broken.push(...judged(read).problems);
   }
-  broken.push(...await houseRuleCanaries(lab));
+  broken.push(...(await houseRuleCanaries(lab))[0]);
   const { columnOverHim } = await import('./rustColumnOver');
   broken.push(...(await columnOverHim(lab))[0].problems);
   const { doorwayStays } = await import('./rustDoorway');
@@ -628,26 +628,29 @@ export async function houseRuleHolds(lab: Lab): Promise<Checked> {
 
 /** The rule's two canaries, each a fault planted that must be caught: a house left `CANARY_LEFT` over ground he
  *  sees, and a room's walls read by their terrace's floor while he sees into it (`rust.wallsSeenIn` 0). Each one
- *  missed is a problem. */
-export async function houseRuleCanaries(lab: Lab): Promise<string[]> {
+ *  missed is a problem, its view's pictures with it. */
+export async function houseRuleCanaries(lab: Lab): Promise<[string[], Pictured[], string[]]> {
   const broken: string[] = [];
+  const moments: Pictured[] = [];
+  const said: string[] = [];
   const left = RUST.tune.houseLeft;
   RUST.tune.houseLeft = CANARY_LEFT;
   try {
-    const [read] = await readView(lab, RULE_VIEWS.find((each) => each.name === CANARY_VIEW)!);
+    const [read, pictures] = await readView(lab, RULE_VIEWS.find((each) => each.name === CANARY_VIEW)!);
+    said.push(`with ${percent(CANARY_LEFT)} of a house left, ${percent(read.seen.coverLeft)} reads left over ground he sees `
+      + `(the least: ${percent(CANARY_LEAST)})`);
     if (read.seen.coverLeft < CANARY_LEAST) {
+      moments.push(...pictures);
       broken.push(`canary: with ${percent(CANARY_LEFT)} of a house left only ${percent(read.seen.coverLeft)} reads left over ground he sees`);
     }
   } finally {
     RUST.tune.houseLeft = left;
   }
-  RUST.tune.wallsSeenIn = 0;
-  try {
-    const [read] = await readView(lab, RULE_VIEWS.find((each) => each.name === STRIP_VIEW)!);
-    const pixels = read.strips?.pixels ?? 0;
-    if (pixels <= STRIP_MOST) broken.push(`canary: a room's walls read by their terrace's floor, only ${pixels} pixels read opened past the room`);
-  } finally {
-    RUST.tune.wallsSeenIn = 1;
-  }
-  return broken;
+  // (and a room's walls read by their terrace's floor, his sight let out through its side walls: `rustStripCanary.ts`)
+  const { stripCanary } = await import('./rustStripCanary');
+  const strips = await stripCanary(lab);
+  broken.push(...strips.problems);
+  moments.push(...strips.moments);
+  said.push(strips.line);
+  return [broken, moments, said];
 }

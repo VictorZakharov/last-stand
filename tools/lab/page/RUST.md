@@ -38,6 +38,11 @@ in its alphabetical place, never at the end.
   nothing, and the stash's coins stood whole under the shut lid). A range of none must draw nothing: a record's
   count of 0 is the whole geometry to the engine. Its canary writes the range into `drawRange`'s fields, which
   nothing is told of: the ball must still be drawn whole.
+- `rustStripCanary.ts`: the strip canary (`lab houserule --canary`, `lab rustcheck`) lets his sight out through
+  the hall's side walls, as through the windows the strips were first seen out of, then reads the door view twice:
+  as played (the guard, `SEEN_IN` and the engine's `crosses`: 0 pixels opened past the room) and planted
+  (`rust.wallsSeenIn` 0: 7198, of a most of 40). With the plant alone it read 25 and was missed on main for weeks:
+  his sight had come to stop at a room's walls, so no ground past the room was seen for a wall to open over.
 - `rustWingSeam.ts`: the roofs' map where a wing meets its cottage is read off the map itself (`roofsMapAt` in
   `src/core/sight.ts`), along the wall they share and a step either side: `lab houserule` reads the frame in
   8 px blocks, and held every view with the hall's wall opened in two slivers a pixel high along that wall
