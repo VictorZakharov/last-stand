@@ -147,6 +147,31 @@ export function roofsMapAt(x: number, z: number): number {
   return near * (1 - acrossRows) + far * acrossRows;
 }
 
+/** the height the floors' map's 255 stands for (m): Bulwark's `FLOOR_MAP_TOP` */
+export const FLOOR_MAP_TOP = 8;
+/** the floors' heights over the ground, a byte a texel of the roofs' map's grid: read by a cover whose floor is the
+ *  map's (`Kind.floorMap`), handed to the engine as the roofs' map's second byte (engine/sightFog.ts) */
+const floorMap = new Uint8Array(ROOFS_TEXELS * ROOFS_TEXELS);
+let floorsPainted = false;
+
+/** The floors' heights painted into their map from `floorAt` (m at a place on the ground), or none. */
+function paintFloors(floorAt: ((x: number, z: number) => number) | undefined): void {
+  if (!floorAt && !floorsPainted) return;
+  floorsPainted = !!floorAt;
+  const texel = (ROOFS_HALF * 2) / ROOFS_TEXELS;
+  for (let row = 0; row < ROOFS_TEXELS; row++) {
+    const z = (row + 0.5) * texel - ROOFS_HALF;
+    for (let column = 0; column < ROOFS_TEXELS; column++) {
+      const height = floorAt ? floorAt((column + 0.5) * texel - ROOFS_HALF, z) : 0;
+      floorMap[row * ROOFS_TEXELS + column] = Math.round(Math.max(0, Math.min(1, height / FLOOR_MAP_TOP)) * 255);
+    }
+  }
+  roofTexture.needsUpdate = true;
+}
+
+/** The floors' heights as painted (a byte a texel, `FLOOR_MAP_TOP` at 255), or null while none are. */
+export const floorsPaintedNow = (): Uint8Array | null => floorsPainted ? floorMap : null;
+
 /** The roofs painted into their map. */
 function paintRoofs(roofs: readonly SightRoof[]): void {
   roofsPainted = roofs;
@@ -212,6 +237,9 @@ export const SIGHT = {
  *  views briefly reveals everything"). */
 export interface RoomSight {
   walls: readonly SightWall[];
+  /** the floor's height at a place on the ground (m), for what's cut away by the houses' rule over floors of many
+   *  heights (`Kind.floorMap`: the Trials' tunnel, its steps and its stair up) */
+  floorAt?: (x: number, z: number) => number;
   /** whether any of the room is on its way to cut or back now */
   cut?: () => boolean;
 }
@@ -260,9 +288,11 @@ export function sightWalls(
   sealedBuilding: Vec4 | null,
   roofs: readonly SightRoof[],
   doorways: readonly SightDoor[] = [],
+  floorAt?: (x: number, z: number) => number,
 ): void {
   walls = lines;
   doors = doorways;
+  paintFloors(floorAt);
   paintRoofs(roofs);
   building = sealedBuilding;
   castFrom = null;

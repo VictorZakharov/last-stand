@@ -192,6 +192,26 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   engine. Its canaries: the room cut from the camera's own eye (`ROOM_CUT.fromCamera` in src/game/rooms.ts) and
   `TUNE.oneLayer` 0. First run: 24 views, none differ, 12 ghosts each one layer deep; before, zoomed in under the
   cut height the arch stood whole and the chamber undarkened, and the arch's ghost stacked its stones.
+- `trialZoomRock.ts`: `lab trialzoom --rock` (about 60 s) stands him at each of the tunnel's stands from above at
+  0.8, turned 0 and 90, with the rock cut by the room's own slices (`ROCK_COVER` off) and by the houses' rule, each
+  pictured and saying how many of his pixels it shows (drawn against hidden at one moment, from 0.003 of light as
+  `HERO_CHANGE` counts: from 0.02, under the rock's ghost he read 19 of 383 pixels where the picture showed him
+  plainly). The rule must show 90% of what the old cut did wherever that showed 100 or more; what stands between the
+  camera and his chest is named with a failure, and the rule's and the fog's share. First runs: with the rock's own
+  ghost at a half, rock 2 hid him down the steps and at the mouth, turned 90 (8 of 546 pixels at a half, 242 at the
+  houses' third); now every view within 4% of the old cut. Its canary turns the houses' rule off (`TUNE.houseRule`
+  0), the rock left whole where the room no longer cuts it, which must be caught.
+- `trialCovered.ts`, `trialFades.ts` (with the houses' rule on the rock): the cover's rays pass a cover (a material
+  marked `cover`) where the floor behind it is seen (`seenShareAt`, 0.5), as the engine opens it there, and count
+  the floor only met from above (its face up): read as any rock, the rule's rock covered 38% of the frame before the
+  Waking Stone where the picture showed the floor under its ghost, and passed through over the chasm, the rays met
+  the island from below past its cliffs and water (1 to 1.7% of a frame). The fades switch to above by V, the glide
+  whole (`glideAbove`): `lab.useView` cuts the glide to a frame, and the rule, which comes in with it (the roofs'
+  ghost, `coverRuleNow`, by the view's share), read as come at once; the arch has no ghost of its own under the rule,
+  so the rule's shares stand for it.
+  The canaries of the room's own cut from above (the zoom out to 1.3, the walls cut by their foot) run with the
+  rule off for the rock (`withRoomsOwnCut` in `trialZoom.ts`): under it the slices are never cut from above, and both
+  were missed, nothing planted reaching the measure.
 - `trialCovered.ts`: `lab trialzoom`'s cover (`--cover` alone, some 130 s), the chamber and the Deep from above at
   their outermost zoom, at the outside's stands and three before the tunnel's mouth, each turned four ways: the
   share of the frame where the rays' first hit is anything off the island's floor with that floor behind it, named

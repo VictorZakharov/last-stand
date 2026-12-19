@@ -4,7 +4,7 @@
 // back: no pass of its own, and what's blended is fogged by where it is, not by what's behind it.
 import type { DataTexture } from './api/index.ts';
 import { mistView } from '../core/mist';
-import { SIGHT, seenWithin } from '../core/sight';
+import { SIGHT, floorsPaintedNow, seenWithin } from '../core/sight';
 import type { Core } from './core';
 import { TUNE } from './globals';
 
@@ -16,6 +16,8 @@ export class SightFog {
   private readonly none = new Uint16Array(0);
   /** the roofs' map as last handed over */
   private roofs = -1;
+  /** the roofs' map with the floors' heights, two bytes a texel (Bulwark's `set_sight_roofs`) */
+  private both: Uint8Array | null = null;
 
   constructor(private readonly core: Core) {}
 
@@ -39,10 +41,22 @@ export class SightFog {
     const roofs = SIGHT.tSightRoofs.value as DataTexture;
     if (on > 0 && roofs.version !== this.roofs) {
       this.roofs = roofs.version;
-      this.core.engine.set_sight_roofs(roofs.image.data as Uint8Array, roofs.image.width);
+      this.core.engine.set_sight_roofs(this.withFloors(roofs.image.data as Uint8Array), roofs.image.width);
       this.core.freshViews();
     }
     const rays = (SIGHT.tSight.value as DataTexture).image.data as Uint16Array;
     this.core.engine.set_sight(n, on > 0 ? rays : this.none);
+  }
+
+  /** The roofs' map as the engine takes it: alone, or with the floors' heights as each texel's second byte. */
+  private withFloors(roofs: Uint8Array): Uint8Array {
+    const floors = floorsPaintedNow();
+    if (!floors) return roofs;
+    const both = this.both ??= new Uint8Array(roofs.length * 2);
+    for (let i = 0; i < roofs.length; i++) {
+      both[i * 2] = roofs[i];
+      both[i * 2 + 1] = floors[i];
+    }
+    return both;
   }
 }

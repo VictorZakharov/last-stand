@@ -24,12 +24,15 @@ export default {
     + '--same reads the tunnel from above at its farthest zoom and its closest, at each stand turned four ways: what '
     + 'the room cuts and draws must be the same ("this is top down, and this is top down, but zoomed, why are they '
     + 'different?"), and every ghost and fade copy drawn its nearest layer alone ("also wth is this?"); its canaries '
-    + 'the room cut from the camera\'s own eye and the engine\'s layers off',
+    + 'the room cut from the camera\'s own eye and the engine\'s layers off; --rock pictures the tunnel from above '
+    + 'with its rock cut by the houses\' rule (a cover over floors of many heights) beside the room\'s own cut, '
+    + 'each saying how much of him it shows, which the rule must not lessen',
   help: 'the wheel turned in from where the zoom starts, the Trials\' rooms among the places; their outside '
     + 'from above, zoomed out',
   options: {
     cover: { kind: 'switch', help: 'only what stands over the island\'s floor from above, zoomed out' },
     same: { kind: 'switch', help: 'only the tunnel from above at both ends of the zoom, and its ghosts\' layers' },
+    rock: { kind: 'switch', help: 'the tunnel from above, its rock cut by the houses\' rule beside its own cut' },
     film: { kind: 'switch', help: 'film him walked out of the tunnel from above, the room\'s cut fading' },
     canary: {
       kind: 'switch',
@@ -41,7 +44,8 @@ export default {
   each(side, options) {
     const film = Boolean(options.film);
     const same = Boolean(options.same);
-    const asked = { canary: Boolean(options.canary), cover: Boolean(options.cover), film, same };
+    const rock = Boolean(options.rock);
+    const asked = { canary: Boolean(options.canary), cover: Boolean(options.cover), film, same, rock };
     return side.command('trialZoom', asked);
   },
   finish(results, options, session) {

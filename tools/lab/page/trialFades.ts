@@ -7,6 +7,8 @@
 import type { Lab, Pictured } from './lab';
 import type { Material, Mesh } from '../../../src/engine/api/index.ts';
 import { builtRoom } from './roomFrame';
+import { coverRuleNow } from '../../../src/core/seeThrough';
+import { viewMode, viewSettled } from '../../../src/core/renderer';
 
 /** the room's fades' hold, where the tree has it (an A/B's other side may not: a named import would stop its page) */
 const FADE_MODULES = import.meta.glob<{ holdCutFades?: (held: boolean) => void }>(
@@ -63,12 +65,28 @@ function easings(): Easing[] {
 const partWay = (easing: Easing): boolean =>
   easing.shown && easing.share > PART_WAY.least && easing.share < PART_WAY.most;
 
+/** the presses of V that may be needed to come round to the view from above */
+const VIEW_PRESSES = 3;
+/** the frames a view passed on the way is given to settle */
+const SETTLE_MOST = 120;
+
+/** Presses V till the view is the one from above, a frame each, the glide left as the player has it
+ *  (`lab.useView` cuts it to a frame: the houses' rule comes in with the glide, and read so it came at once). */
+async function glideAbove(lab: Lab): Promise<void> {
+  for (let press = 0; press < VIEW_PRESSES && viewMode() !== 'top'; press++) {
+    await lab.step(1, () => ({ keys: ['v'] }));
+    // (a press while the view glides is let go: each view but the last is let settle)
+    for (let frame = 0; frame < SETTLE_MOST && viewMode() !== 'top' && !viewSettled(); frame++) await lab.step(1);
+  }
+  if (viewMode() !== 'top') throw new Error('trialzoom: V never came round to the view from above');
+}
+
 /** What the frames after the view changed showed: the first frame a part stood part way, and the last. */
-interface Eased { parts: Set<string>; first: number | null; last: number | null; arch: number[] }
+interface Eased { parts: Set<string>; first: number | null; last: number | null; arch: number[]; rule: number[] }
 
 /** Frame by frame, from where the view stands now, what eases. */
 async function framesRead(lab: Lab): Promise<Eased> {
-  const eased: Eased = { parts: new Set(), first: null, last: null, arch: [] };
+  const eased: Eased = { parts: new Set(), first: null, last: null, arch: [], rule: [] };
   for (let frame = 0; frame < FRAMES; frame++) {
     await lab.step(1);
     const now = easings();
@@ -76,6 +94,7 @@ async function framesRead(lab: Lab): Promise<Eased> {
     for (const easing of between) eased.parts.add(easing.name.replace(' fade', ''));
     const arch = now.find((easing) => easing.name === ARCH);
     if (arch?.shown) eased.arch.push(arch.share);
+    eased.rule.push(coverRuleNow());
     if (between.length === 0) continue;
     eased.first ??= frame;
     eased.last = frame;
@@ -99,16 +118,21 @@ export interface FadesRead { lines: string[]; problems: string[] }
  */
 export async function fadesRead(lab: Lab, what: string): Promise<FadesRead> {
   const problems: string[] = [];
-  await lab.useView('top');
+  await glideAbove(lab);
   const eased = await framesRead(lab);
   const parts = [...eased.parts].sort();
   const lines = [
     `${what}, over his shoulder to above: ${parts.length} parts seen part way (${parts.join(', ') || 'none'}), `
-      + `frames ${eased.first ?? '-'} to ${eased.last ?? '-'}; ${archSaid(eased.arch)}`,
+      + `frames ${eased.first ?? '-'} to ${eased.last ?? '-'}; ${archSaid(eased.arch)}; `
+      + `the houses' rule at ${new Set(eased.rule.map((share) => share.toFixed(2))).size} shares`,
   ];
   if (parts.length === 0) problems.push(`${what}: the cut's parts went in a frame, none faded`);
   if (eased.last !== null && eased.last >= FRAMES - 1) problems.push(`${what}: a part still fading a second on`);
-  if (new Set(eased.arch.map((share) => share.toFixed(2))).size < 3) {
+  // (where the houses' rule cuts the rock from above the arch has no ghost of its own: it's a cover, opened as
+  // the rule comes on, which must ease as the arch's ghost did)
+  const archEases = new Set(eased.arch.map((share) => share.toFixed(2))).size >= 3;
+  const ruleEases = new Set(eased.rule.map((share) => share.toFixed(2))).size >= 3;
+  if (eased.arch.length > 0 ? !archEases : !ruleEases) {
     problems.push(`${what}: the arch went to its ghost in a frame`);
   }
   return { lines, problems };

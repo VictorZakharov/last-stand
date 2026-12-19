@@ -23,12 +23,13 @@ import { settledView } from './trialOutside';
 import { TUNNEL } from '../../../src/world/trials/shape';
 import { type Mesh, Vec3 } from '../../../src/engine/api/index.ts';
 import * as cavern from '../../../src/world/trials/cavern';
+import * as islandLive from '../../../src/world/trials/islandLive';
 import { cutAtOnce, fadesFilmed, fadesRead, holdCutFades } from './trialFades';
 
 /** `lab trialzoom`'s options: `canary` holds the chamber's zoom from where it starts, as main's room did; `cover`
  *  reads what stands over the island's floor from above alone; `film` films the cut's fades by the stone alone;
  *  `same` reads the tunnel from above at both ends of the zoom alone (`trialZoomSame.ts`). */
-export interface TrialZoomOptions { canary: boolean; cover: boolean; film?: boolean; same?: boolean }
+export interface TrialZoomOptions { canary: boolean; cover: boolean; film?: boolean; same?: boolean; rock?: boolean }
 
 const { cameraTargetZoom, holdZoom } = renderer;
 /** how far behind his shoulder the camera is coming to, or null on a commit that can't say (an A/B's other side) */
@@ -183,6 +184,24 @@ async function coveredJudged(
     const looking = Math.round((read.facing * 180) / Math.PI);
     const note = `${where} at ${read.stand} looking ${looking}°, ${(read.share * 100).toFixed(2)}% covered`;
     out.moments.push(await lab.screen(`${COVERED[id]}-${rank + 1}`, [note]));
+  }
+}
+
+/** The rock's switch to the houses' rule from above (`ROCK_COVER`, where the commit has it). */
+const rockCover = (islandLive as { ROCK_COVER?: { on: boolean } }).ROCK_COVER;
+
+/** Runs `work` with the rock cut by the room's own slices from above, the houses' rule off for it, and puts the
+ *  rule back after. The canaries of the zoom out and of the old cut plant faults of that cut: with the rule on, the
+ *  rock's slices are never cut from above, and both read nothing planted (the rule's own canaries are `--rock`'s
+ *  and `--same`'s). */
+async function withRoomsOwnCut<T>(lab: Lab, work: () => Promise<T>): Promise<T> {
+  const was = rockCover?.on;
+  if (rockCover) rockCover.on = false;
+  await lab.step(SETTLE);
+  try {
+    return await work();
+  } finally {
+    if (rockCover && was !== undefined) rockCover.on = was;
   }
 }
 
@@ -372,6 +391,7 @@ async function zoomRead(lab: Lab, options: TrialZoomOptions): Promise<Report> {
   if (options.film) return fadesFilm(lab);
   if (options.cover) return coverAlone(lab, { lines, problems, moments }, options.canary);
   if (options.same) return (await import('./trialZoomSame')).zoomSame(lab, options.canary);
+  if (options.rock) return (await import('./trialZoomRock')).zoomRock(lab, options.canary);
   const was = G.arena.biome;
   for (const biome of ['crypt', 'forest'] as BiomeId[]) {
     if (G.arena.biome !== biome) G.arena.setBiome(biome);
@@ -402,11 +422,14 @@ async function zoomRead(lab: Lab, options: TrialZoomOptions): Promise<Report> {
     chamber.zoom = { least: cameraTargetZoom(), most: MAIN_MOST };
     holdZoom(chamber.zoom);
   }
-  try {
+  const chamberRead = async (): Promise<void> => {
     await bothViews(lab, 'the chamber', lines, problems);
     await outsideJudged(lab, 'trials', 'the chamber', stone.stand, { lines, problems, moments });
     await coveredJudged(lab, 'trials', 'the chamber', stone.stand, { lines, problems, moments });
     if (!options.canary) await reportedPictured(lab, stone.stand, { lines, problems, moments });
+  };
+  try {
+    await (options.canary ? withRoomsOwnCut(lab, chamberRead) : chamberRead());
   } finally {
     chamber.zoom = zoomed;
     holdZoom(zoomed ?? null);
@@ -420,7 +443,7 @@ async function zoomRead(lab: Lab, options: TrialZoomOptions): Promise<Report> {
   await bothViews(lab, 'the Deep', lines, problems);
   await outsideJudged(lab, DEEP, 'the Deep', null, { lines, problems, moments });
   await coveredJudged(lab, DEEP, 'the Deep', null, { lines, problems, moments });
-  const caughtCut = options.canary && await oldCutCaught(lab, stone.stand);
+  const caughtCut = options.canary && await withRoomsOwnCut(lab, () => oldCutCaught(lab, stone.stand));
   intoRoomNow('trials');
   await lab.step(10);
   lines.push(await givenBack(lab, own, problems));
