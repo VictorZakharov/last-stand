@@ -148,8 +148,10 @@ export async function handOverPaced(): Promise<void> {
 }
 
 /** the labels of the pipelines stood in for (Bulwark's gpu/pipelines.rs; `sharp`: what bears lettering drawn
- *  again at the screen's pixels, gpu/sharp.rs) */
-const ASIDE = new Set(['scene', 'shadow', 'sprites', 'sharp']);
+ *  again at the screen's pixels, gpu/sharp.rs; `pool`: the clustered meshes' lit shader, gpu/pool_draw.rs, the
+ *  heroes' since #1564: made there and then as the first scene was drawn, its six held the GPU's process's main
+ *  thread 7 to 11 s of the owner's boot, the loading screen still, SDGG-YG6F) */
+const ASIDE = new Set(['scene', 'shadow', 'sprites', 'sharp', 'pool']);
 /** the labels of the engine's pipelines that draw every frame and keep nothing (Bulwark's post.rs entries,
  *  overlay.rs, panels.rs, outline.rs, low.rs, pyramid.rs, sight.rs), stood in for too while the boot is on (`PIPELINES.booting`):
  *  made there and then as the engine's first frames asked, on a return they were 22 pipelines and 45 shader stages
@@ -158,20 +160,23 @@ const ASIDE = new Set(['scene', 'shadow', 'sprites', 'sharp']);
  *  loading screen a frame drawn without one is never seen, and the lobby is shown only once its frame sets none
  *  still compiling (`sceneReady`, which ends the boot). Never what's drawn once and kept: a map's levels (`mips`),
  *  the lamps' shadows, the light cache's bake, the logo's wind */
-const ASIDE_BOOTING = new Set(['fs_down_first', 'fs_down', 'fs_up', 'fs_area', 'fs_grade', 'fs_upscale', 'overlay',
-  'panels', 'outline edge', 'outline mask', 'low depth', 'low over', 'pyramid']);
-/** the engine's compute pipelines run every frame (Bulwark's particles.rs, cut.rs, placed.rs), compiled aside too
- *  while the boot is on, their dispatches left out till they're ready: made there and then, three of them were
- *  200 ms of the GPU's process's main thread in a return's loading screen */
-const COMPUTE_BOOTING = new Set(['particles', 'cut', 'place']);
+const ASIDE_BOOTING = new Set(['fs_down_first', 'fs_down', 'fs_up', 'fs_area', 'fs_grade', 'fs_upscale', 'fs_edges',
+  'fs_shown_area', 'fs_areas_both', 'overlay', 'panels', 'outline edge', 'outline mask', 'low depth', 'low over',
+  'pyramid', 'volume over']);
+/** the engine's compute pipelines run every frame (Bulwark's particles.rs, cut.rs, placed.rs, pool_cut.rs,
+ *  volume.rs), compiled aside too while the boot is on, their dispatches left out till they're ready: made there
+ *  and then, three of them were 200 ms of the GPU's process's main thread in a return's loading screen */
+const COMPUTE_BOOTING = new Set(['particles', 'cut', 'place', 'pool cut', 'volume sum']);
 
 /** the labels of the engine's pipelines that draw a result it keeps (a map's levels, `mips.rs`; the light cache's
  *  bake; the fog's sight map, drawn only as its rays change; the logo's wind, `wind.rs`'s two, named by their
- *  vertex entries; the sun's still shadow put back; the lamps' shadow faces, `gpu/lamps.rs`), made as the engine
+ *  vertex entries; the sun's still shadow put back; the lamps' shadow faces, `gpu/lamps.rs`; the clustered meshes cast into the sun's still map, `pulled shadow`,
+ *  gpu/cut_sun.rs), made as the engine
  *  starts (`Gpu::new`, the wind's as the logo's field is readied) and first drawn with seconds later: compiled aside too, and made on the spot if a pass sets one
  *  before it's ready (`StandIn.now`), so none of their draws is ever left out. Made there and then, they were
  *  about 160 ms of the GPU's process's main thread on a return's loading screen, the compositor drawing nothing. */
-export const KEPT: ReadonlySet<string> = new Set(['mips', 'bake', 'sight map', 'vs_point', 'vs_home', 'shadow restore', 'lamps']);
+export const KEPT: ReadonlySet<string> = new Set(['mips', 'bake', 'sight map', 'vs_point', 'vs_home', 'shadow restore', 'lamps',
+  'pulled shadow']);
 
 /** Whether `descriptor` is compiled aside: a scene pipeline always, one drawn every frame while the boot is on and
  *  only with a layout of its own. One whose layout is its shader's (`auto`) is asked for its bind groups' layouts

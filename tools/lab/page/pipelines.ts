@@ -174,6 +174,11 @@ export async function pipelinesCensus(lab: Lab, options: PipelinesOptions): Prom
     ...madeAtOnceLines(),
   ];
   const problems: string[] = [];
+  // (one made there and then holds the GPU's process's main thread, the loading screen's compositor with it: the
+  // pool's lit pipelines, the heroes' since #1564, held the owner's boot 7 to 11 s, SDGG-YG6F; main before the fix
+  // is this check's canary, `--ab`)
+  const madeAtOnce = (aside as { MADE_AT_ONCE?: string[] }).MADE_AT_ONCE ?? [];
+  if (madeAtOnce.length) problems.push(`${madeAtOnce.length} pipelines made there and then while booting`);
   // (the level booted at draws its scene at a share of the screen from its first frame: a boot that drew the
   // screen's own pixels first made the full-size targets and their pipelines, then the scaled ones)
   {
