@@ -1792,7 +1792,7 @@ export function render(): void {
   grade.uniforms.uTime.value = G.time;
   grade.uniforms.uHurt.value = rig.hurt;
   const frame = frameRect();
-  fitBloodMask(frame.width, frame.height);
+  fitBloodMask(frame.width, frame.height, grade.uniforms.uLow.value > 0);
   // the adaptation targets glide with the view
   const target = (v: ViewMode, i: 0 | 1): number => v !== 'top' ? ADAPT[v][i]
     : (ADAPT.lobby[i] + (ADAPT.top[i] - ADAPT.lobby[i]) * clamp((rig.zoom - CAMERA.lobbyZoom) / (1 - CAMERA.lobbyZoom), 0, 1)) * (i === 1 ? adaptScale : 1);

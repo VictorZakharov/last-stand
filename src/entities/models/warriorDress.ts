@@ -48,7 +48,7 @@ export function* guardHairs(kit: MaterialKit, s: Sculpt, chest: Node) {
   s.glow(fur);
   const centre = new Vec3(0, 0.19, -0.025);
   for (let i = 0; i < n; i++) {
-    if (i % 48 === 0) yield;
+    if (i > 0 && i % 16 === 0) yield;
     const a = (i + rng()) * TAU / n;
     const side = Math.sin(a), z = Math.cos(a);
     const p = new Vec3();
@@ -183,6 +183,7 @@ export function* fittings(j: Joints, kit: MaterialKit, left: Hand, helm: Node, s
   const boss = mount('offhand', 'Buckler', shield);
   s.add(shapes.torus(0.19, 0.014, 5, 26), m.brass, boss, [0, 0, 0.032]);
   s.add(stud(0.18), m.steel, boss, [0, 0, 0.027], [0, 0, 0], [1, 1, 0.46]);
+  yield;
   s.build();
   return {
     parts: (slot: Slot) => slots.get(slot) ?? [],

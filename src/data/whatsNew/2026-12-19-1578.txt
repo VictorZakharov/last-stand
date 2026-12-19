@@ -1,0 +1,1 @@
+Smoother window resizes and fewer village background hitches

@@ -38,7 +38,7 @@ import {
 } from './kitCounts';
 import { PIPELINES } from '../../engine/pipelinesAside';
 import { now as clock, reducedMotion } from './motion';
-import { holdLayout, uiShut, type PanelStyle } from '../../engine/ui';
+import { holdLayout, type PanelStyle } from '../../engine/ui';
 import { perfClock } from '../../core/perfClock';
 import type { TextStyle } from '../overlay/paint';
 
@@ -185,9 +185,14 @@ export class SheetTree implements Forwarded {
   private firstWaiting: Node | null = null;
   /** a rewrite held while its new nodes get ready (`sheetHold.ts`): none while nothing is */
   private hold: Hold | null = null;
-  /** how many panels made in steps (`inSteps`), and laid out as blocks (`blocks`), the node followed is inside */
+  /** how many panels made in steps (`inSteps`), laid out as blocks (`blocks`), and unseen subtrees (`node.shut` or a
+   *  hidden prepared sheet's root) the node followed is inside */
   private stepsDepth = 0;
   private blocksDepth = 0;
+  private unseenDepth = 0;
+  /** when this frame's paced re-follows inside an unseen subtree began, and how many ran */
+  private paceBegan = 0;
+  private paceNodes = 0;
 
   /** whether any rule in this sheet uses `:has(` (mutations must then also mark ancestors lively) */
   private hasHasRule: boolean;
@@ -391,9 +396,12 @@ export class SheetTree implements Forwarded {
     }
     const whole = this.whole || envChanged;
     // While the loading screen covers the page (or for hidden/background-preparing sheets), pace dirty sheets across
-    // frames once at least one sheet has run and the frame has spent 12 ms following sheets (0 under a frozen lab clock).
-    if (!this.hold && sheetTicksRanNow() > 0 && frameElapsedMs() >= 12
-      && (PIPELINES.booting || this.preparation === 'building' || this.root.element.classList.contains('hidden'))) {
+    // frames once at least one sheet has run and the frame has spent 6 ms (12 ms while booting) following sheets
+    // (always 0 under a frozen lab clock).
+    const hiddenSheet = this.preparation === 'building' || this.preparation === 'ready'
+      || this.root.element.classList.contains('hidden');
+    const budgetMs = PIPELINES.booting ? 12 : 6;
+    if (!this.hold && sheetTicksRanNow() > 0 && frameElapsedMs() >= budgetMs && (PIPELINES.booting || hiddenSheet)) {
       this.dirty = true;
       if (whole) this.whole = true;
       markSheetDeferred();
@@ -402,6 +410,7 @@ export class SheetTree implements Forwarded {
     markSheetTickRan();
     this.dirty = this.whole = false;
     this.firstFollows = 0;
+    this.paceNodes = 0;
     this.unfinished = false;
     this.firstWaiting = null;
     const before = kitSent();
@@ -617,6 +626,7 @@ export class SheetTree implements Forwarded {
   private followOwn(node: Node, around: TextStyle & SheetText, parentKey: string, hitsRound: boolean,
     round: Node | null): void {
     countFollowed();
+    if (this.unseenDepth > 0 && !this.paceNodes++) this.paceBegan = perfClock.now();
     if (node.words) {
       this.sayWords(node, around, hitsRound);
       return;
@@ -629,7 +639,7 @@ export class SheetTree implements Forwarded {
     node.hits = style.hits ?? hitsRound;
     if (!!node.shut !== !!style.shut) {
       node.shut = !!style.shut;
-      uiShut(node.panel.id, node.shut);
+      node.panel.shut(node.shut);
     }
     if (style.scrolls && node.scrolling !== style.scrolls) {
       node.scrolling = style.scrolls;
@@ -718,13 +728,16 @@ export class SheetTree implements Forwarded {
       else this.follow(node, this.base, aroundKey(node.element), false, null);
       return;
     }
+    const unseen = node.shut || (node === this.root && !!this.preparation) ? 1 : 0;
     this.stepsDepth += kids.steps ? 1 : 0;
     this.blocksDepth += kids.blocks ? 1 : 0;
+    this.unseenDepth += unseen;
     try {
       this.followSomeKids(node, kids);
     } finally {
       this.stepsDepth -= kids.steps ? 1 : 0;
       this.blocksDepth -= kids.blocks ? 1 : 0;
+      this.unseenDepth -= unseen;
     }
     if (node.flow) collapseFlow(node);
     node.settled = node.kids.every((kid) => kid.settled);
@@ -734,8 +747,17 @@ export class SheetTree implements Forwarded {
    *  with, their parent's text, key and pointer). */
   private followSomeKids(node: Node, kids: NonNullable<Node['kidsWith']>): void {
     for (const kid of node.kids) {
-      if (kid.followed) this.followSome(kid);
-      else if (this.firstFollowed(kid)) this.follow(kid, kids.text, kids.key, kids.hits, node);
+      if (kid.settled) continue;
+      if (!this.hold && this.unseenDepth > 0 && this.paceSpent()) {
+        this.unfinished = true;
+        break;
+      }
+      if (kid.followed) {
+        if (kid.lively) this.follow(kid, kids.text, kids.key, kids.hits, node);
+        else this.followSome(kid);
+      } else if (this.firstFollowed(kid)) {
+        this.follow(kid, kids.text, kids.key, kids.hits, node);
+      }
     }
   }
 
@@ -750,19 +772,22 @@ export class SheetTree implements Forwarded {
       node.lively = true;
       return;
     }
-    // (a shut panel's children wait while the window's size moves, followed whole once it stands: a stowed lobby's
-    // inventory and stash, unseen, sent 90 changes a frame of a village's live resize, #1236)
-    if (node.shut && sizeMoving()) {
+    // (a shut panel's or hidden prepared sheet's children wait while the window's size moves, followed whole once it
+    // stands: a stowed lobby's inventory/stash or a closed pause menu, unseen, sent 36 to 90 changes a frame of a live
+    // resize and filled the label atlas, #1236)
+    if ((node.shut || (node === this.root && !!this.preparation)) && sizeMoving()) {
       this.unfinished = true;
       node.lively = true;
       return;
     }
     const steps = style.inSteps ? 1 : 0;
     const blocks = style.blocks ? 1 : 0;
+    const unseen = node.shut || (node === this.root && !!this.preparation) ? 1 : 0;
     node.lively ||= layoutReads() !== node.readsFrom;
     node.kidsWith = { text: style.text, key, hits: node.hits, steps: !!steps, blocks: !!blocks };
     this.stepsDepth += steps;
     this.blocksDepth += blocks;
+    this.unseenDepth += unseen;
     try {
       // (a node followed again alone, in a frame that follows only what isn't settled, passes the same to its
       // children: they're followed on where they aren't settled, not whole, as lively boxes in a table were)
@@ -776,6 +801,7 @@ export class SheetTree implements Forwarded {
     } finally {
       this.stepsDepth -= steps;
       this.blocksDepth -= blocks;
+      this.unseenDepth -= unseen;
     }
     if (node.flow) collapseFlow(node);
   }
@@ -972,9 +998,23 @@ export class SheetTree implements Forwarded {
       node.kids = next;
     }
     const passing = this.some && !this.wholeDepth;
-    for (const kid of node.kids) {
-      if (kid.followed && passing) this.followSome(kid);
-      else if (this.firstFollowed(kid)) this.follow(kid, text, key, hits, node);
+    for (let i = 0; i < node.kids.length; i++) {
+      const kid = node.kids[i];
+      if (kid.followed && passing) {
+        if (kid.settled) continue;
+        if (!this.hold && this.unseenDepth > 0 && this.paceSpent()) {
+          this.unfinished = true;
+          break;
+        }
+        if (kid.lively) this.follow(kid, text, key, hits, node);
+        else this.followSome(kid);
+      } else {
+        if (!this.hold && this.unseenDepth > 0 && this.paceSpent()) {
+          this.deferRest(node, i);
+          break;
+        }
+        if (this.firstFollowed(kid)) this.follow(kid, text, key, hits, node);
+      }
     }
   }
 
@@ -1010,10 +1050,36 @@ export class SheetTree implements Forwarded {
       // (its marks made again after them, to stay over them)
       for (const mark of node.marks.splice(0)) mark.remove();
     }
-    for (const kid of node.kids) {
+    for (let i = 0; i < node.kids.length; i++) {
+      const kid = node.kids[i];
+      if (!this.hold && this.unseenDepth > 0 && this.paceSpent()) {
+        this.deferRest(node, i);
+        break;
+      }
       if (!this.firstFollowed(kid)) continue;
       this.follow(kid, text, key, hits, node);
     }
+  }
+
+  /** Whether this frame's paced re-follows inside an unseen subtree (`node.shut` or a hidden prepared sheet) have
+   *  spent their budget (`STEPS_MS` after `FIRST_LEAST` nodes). Under a frozen lab clock `perfClock.now()` does not
+   *  advance, so harnesses finish in a single frame. */
+  private paceSpent(): boolean {
+    return this.paceNodes >= FIRST_LEAST && perfClock.now() - this.paceBegan > STEPS_MS;
+  }
+
+  /** Defers `node.kids[from..]` to following frames via `followSome`, marking already-followed siblings to re-follow
+   *  whole once reached so a resize or background rewrite spreads across ~1.5 ms frames instead of freezing 40 ms. */
+  private deferRest(node: Node, from: number): void {
+    for (let i = from; i < node.kids.length; i++) {
+      const rest = node.kids[i];
+      if (rest.followed) {
+        rest.lively = true;
+        rest.settled = false;
+        rest.wholeAgain = true;
+      }
+    }
+    this.unfinished = true;
   }
 
   /** Whether `kid` is followed this frame: one inside a panel made in steps followed for the first time waits for the

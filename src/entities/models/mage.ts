@@ -1092,6 +1092,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
       return Math.max(lerp(1, 0.3, Math.sqrt(below(u, v))), edge * 0.5);
     };
     const share = below;
+    yield;
     hood = new HoodCloth({
       // (the outside on both sides: where it folds over, wool)
       joint: hat, shape, body: { joint: j.chest, share }, capelet: NECK, nu, nv, hold, outer: hoodWool, lining: hoodLining, thick: 0.004,
@@ -1123,6 +1124,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
         ]),
       ],
     });
+    yield;
     faceCape(hood.meshes[0], hoodWool, border);
   }
 
@@ -1195,8 +1197,12 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   // offhand focus point (left palm)
   const palm = joint(j.handL, 0, -0.08, 0.03);
   S.build();
+  yield;
   const clasps = strapBuckles.build(), frontParts = coatFront.build();
-  const robeParts = A.build(), tunic = T.build(), bracers = H.build(), wristParts = cuffs.build();
+  yield;
+  const robeParts = A.build(), tunic = T.build();
+  yield;
+  const bracers = H.build(), wristParts = cuffs.build();
   yield;
   // (robed until setGear says otherwise)
   let robed = true, gloved = true;

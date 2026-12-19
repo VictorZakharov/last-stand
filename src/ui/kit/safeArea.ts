@@ -29,10 +29,12 @@ let keptAt = '';
  *  a frame of a drag, the page was styled for the new size in the middle of the frame, 1.7 ms of it in the installed
  *  Chrome (`npm run stalls -- --scenario drag`: asked by the talk's card's sheet, shut). */
 export function safeInsets(): SafeInsets {
-  // (an inset changes only with the window's size: a phone's turn; read each frame they were a style read of the
-  // party's frames' every frame, #1568)
+  // (an inset changes only with a phone's notch/turn; on desktop pointer-fine screens safe-area-inset is always 0,
+  // and reading getComputedStyle after a window resize forces a 12+ ms full-DOM style recalc mid-frame)
   const at = `${innerWidth}x${innerHeight}`;
-  if (kept && (sizeMoving() || at === keptAt)) return kept;
+  if (kept && (sizeMoving() || at === keptAt || (typeof matchMedia === 'function' && !matchMedia('(pointer: coarse)').matches))) {
+    return kept;
+  }
   keptAt = at;
   const style = getComputedStyle(probeOf());
   kept = {

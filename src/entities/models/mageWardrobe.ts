@@ -117,8 +117,8 @@ export function* wardrobe(j: Joints, left: Hand, book: Node, bookTop: Vec3, turn
         [side * 0.056, -0.142, 0.015], [0, 0, -0.22 * side], [0.47, 1, 0.47]);
       s.add(shapes.torus(0.079, 0.005, 5, 18), gold, node, [0, -0.197, 0.015], [Math.PI / 2, 0, 0], [1, 0.49, 1]);
     }
+    yield;
   }
-  yield;
 
   // One continuous facing, opening out from the throat. Carry the thread
   // over the chest/spine bend right down to the top of the belt.
@@ -199,9 +199,9 @@ export function* wardrobe(j: Joints, left: Hand, book: Node, bookTop: Vec3, turn
         }
         s.add(lozenge(0.063), bezel, node, [side * 0.057, -0.19, 0], [0, side * Math.PI / 2, 0]);
       }
+      yield;
     }
   }
-  yield;
 
   // The same school cut, shot origin and animation travel to the end of
   // each haft. Leave room inside the cage for the rotating satellites.

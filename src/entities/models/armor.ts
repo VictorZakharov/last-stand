@@ -267,8 +267,9 @@ export function furTufts(rng: () => number, n: number, at: (i: number, out: { p:
   return built(furTuftsSteps(rng, n, at, len, rad));
 }
 
-/** the tufts made in a piece of `furTuftsSteps` (the warrior's collar's 280 in one: 12 to 30 ms behind the lobby) */
-const FUR_STEP = 70;
+/** the tufts made in a piece of `furTuftsSteps` (the warrior's collar's 280 in one: 12 to 30 ms behind the lobby;
+ *  70 a slice was still 15–20 ms on desktop and 40+ ms on phone, so slice finer) */
+const FUR_STEP = 18;
 
 /** `furTufts` a piece at a time (models/steps.ts): the same tufts from the same draws, `FUR_STEP` a piece. */
 export function* furTuftsSteps(

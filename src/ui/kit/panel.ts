@@ -5,7 +5,7 @@
 // label of the overlay's (painted into its atlas with the canvas, as the world's labels are, and painted again when
 // the atlas is emptied), laid out by its text's box, its shadows reaching past it as CSS's do.
 import { G } from '../../state';
-import { uiScales } from '../scale';
+import { sizeMoving, uiScales } from '../scale';
 import { atlasSide, type Slot } from '../overlay/atlas';
 import { Label, atlasRepacks, keepAtlas, onFontLoad } from '../overlay/layer';
 import { drawText, measure, shadowReach, type TextStyle } from '../overlay/paint';
@@ -31,7 +31,7 @@ import { forgetWidth, readWidth } from './widthReads';
 export { frameTicks, kitFrame, kitSent, labelsWaiting, onFrame, panelsRemoved } from './kitCounts';
 import {
   four, holdLayout, isLayoutDirty, isLayoutHeld, lookFloats, styleFloats, uiContent, uiLayout, uiMake, uiMove, uiRect,
-  uiRelook, uiRemove, uiRestyle, uiScrolled, uiTakeChanged, uiScreen,
+  uiRelook, uiRemove, uiRestyle, uiScrolled, uiShut, uiTakeChanged, uiScreen,
   type Length, type PanelLook, type PanelStyle,
 } from '../../engine/ui';
 
@@ -110,6 +110,12 @@ export class Panel {
   /** highest `layoutGen` / `seenGen` mutated inside this subtree, for per-layer O(1) skips when `#tooltip` moves */
   subtreeLayoutGen = 0;
   subtreeSeenGen = 0;
+  /** `paintWakeGen` when this subtree had no paintable visible unpainted texts (only scrolled-out/hidden ones) */
+  private unpaintedIdleAt = -1;
+  /** true when `rescaleTree` / `refreshTree` skipped this `display: 'none'` or `shut` subtree across a UI scale change */
+  private needsRescale = false;
+  /** whether the engine currently skips laying out and drawing this panel (`uiShut`: stowed panels, off tabs) */
+  private isShut = false;
   /** whether its texts and pictures stay painted while it isn't shown (`paintedUnshown`) */
   private keptUnshown = false;
 
@@ -148,6 +154,10 @@ export class Panel {
     this.noteScrolls();
     this.bumpLayout();
     uiRestyle(this.id, this.styleFloats(), () => fieldsChanged(was, style));
+    // (a subtree skipped while `display: 'none'` during a scale change rescales before any box inside it is read)
+    if (was.display === 'none' && this.styleNow.display !== 'none' && this.needsRescale) {
+      this.rescaleTree();
+    }
     return this;
   }
 
@@ -164,12 +174,15 @@ export class Panel {
     if (!differs(this.lookNow, look)) return this;
     countSent();
     const wasLit = (this.lookNow.opacity ?? 1) > 0 || !!this.lookNow.keepsTexts;
+    const wasOpaque = (this.lookNow.opacity ?? 1) > 0;
     const wasScroll = this.lookNow.scroll;
     this.lookNow = { ...this.lookNow, ...look };
     const nowLit = (this.lookNow.opacity ?? 1) > 0 || !!this.lookNow.keepsTexts;
+    const nowOpaque = (this.lookNow.opacity ?? 1) > 0;
     if (wasScroll !== this.lookNow.scroll) this.bumpLayout();
     else if (wasLit !== nowLit) this.bumpSeen();
     uiRelook(this.id, lookFloats(this.fullLook(), this.scale()));
+    if (!wasOpaque && nowOpaque && this.needsRescale) this.rescaleTree();
     return this;
   }
 
@@ -179,18 +192,33 @@ export class Panel {
     return this.styleNow.display === display ? this : this.style({ display });
   }
 
+  /** Shut or open (`uiShut`): a shut subtree is neither laid out nor drawn, so scale changes defer until it opens. */
+  shut(on: boolean): this {
+    if (this.removed || this.isShut === on) return this;
+    this.isShut = on;
+    uiShut(this.id, on);
+    if (!on && this.needsRescale) this.rescaleTree();
+    return this;
+  }
+
   /** Marks layout mutated in this subtree (and globally when mutated directly on a root panel). */
   private bumpLayout(): void {
     layoutGen++;
     if (!this.parent) globalLayoutGen = layoutGen;
-    for (let p: Panel | null = this; p; p = p.parent) p.subtreeLayoutGen = layoutGen;
+    for (let p: Panel | null = this; p; p = p.parent) {
+      p.subtreeLayoutGen = layoutGen;
+      p.unpaintedIdleAt = -1;
+    }
   }
 
   /** Marks visibility mutated in this subtree (and globally when mutated directly on a root panel). */
   private bumpSeen(): void {
     seenGen++;
     if (!this.parent) globalSeenGen = seenGen;
-    for (let p: Panel | null = this; p; p = p.parent) p.subtreeSeenGen = seenGen;
+    for (let p: Panel | null = this; p; p = p.parent) {
+      p.subtreeSeenGen = seenGen;
+      p.unpaintedIdleAt = -1;
+    }
   }
 
   /** Propagates `delta` to `subtreeTexts` up to the root. */
@@ -208,7 +236,10 @@ export class Panel {
     if (this.unpainted === want) return;
     this.unpainted = want;
     const delta = want ? 1 : -1;
-    for (let p: Panel | null = this; p; p = p.parent) p.subtreeUnpainted += delta;
+    for (let p: Panel | null = this; p; p = p.parent) {
+      p.subtreeUnpainted += delta;
+      if (want) p.unpaintedIdleAt = -1;
+    }
   }
 
   /** Releases this panel's current label (pooled or owned) without clearing `this.text`. */
@@ -665,24 +696,56 @@ export class Panel {
   /** Written again at the scale now, its text painted again where the atlas let it go or the ratio changed. */
   /** It and every panel inside it brought up to date, `seenRound` whether what's round it is seen: a text not seen
    *  gives its slot of the atlas back (painted, the pause menu's hidden tabs and every screen put away held their
-   *  texts' slots, and opening the bug report twice filled the atlas: #973). */
+   *  texts' slots, and opening the bug report twice filled the atlas: #973). Returns whether any visible unpainted
+   *  text inside this subtree still waits to be painted on a later frame. */
   refreshTree(ratio: number, seenRound: boolean, scalesChanged: boolean, layoutRan: boolean, repacked: boolean,
-    globalLayout = layoutRan, prevLayout = -1): void {
-    if (!scalesChanged && this.subtreeTexts === 0) return;
-    const seen = this.seenIn(seenRound);
-    if (!scalesChanged && !seen) return;
-    const localLayout = isIsolatedLayer(this) ? (globalLayout || this.subtreeLayoutGen > prevLayout) : layoutRan;
-    if (!scalesChanged && !repacked && this.subtreeUnpainted === 0 && (!localLayout || this.subtreeWrapped === 0)) return;
-    if (this.text || scalesChanged) this.refresh(ratio, seen, localLayout || scalesChanged);
-    for (const child of this.children) {
-      child.refreshTree(ratio, seen, scalesChanged, localLayout, repacked, globalLayout, prevLayout);
+    globalLayout = layoutRan, prevLayout = -1): boolean {
+    const rescaling = scalesChanged || this.needsRescale;
+    const invisibleWhileMoving = (this.lookNow.opacity ?? 1) <= 0 && sizeMoving();
+    if (((this.isShut || this.styleNow.display === 'none') && !this.keptUnshown) || invisibleWhileMoving) {
+      if (rescaling) {
+        this.rescale();
+        this.needsRescale = true;
+        if (invisibleWhileMoving) opacityRescaleHeld = true;
+      }
+      return false;
     }
+    this.needsRescale = false;
+    if (!rescaling && this.subtreeTexts === 0) return false;
+    const seen = this.seenIn(seenRound);
+    if (!rescaling && !seen) return false;
+    const localLayout = isIsolatedLayer(this) ? (globalLayout || this.subtreeLayoutGen > prevLayout) : layoutRan;
+    const needsWrap = localLayout && this.subtreeWrapped > 0;
+    const needsPaint = repacked || (this.subtreeUnpainted > 0 && this.unpaintedIdleAt !== paintWakeGen);
+    if (!rescaling && !needsWrap && !needsPaint) return false;
+    let waiting = false;
+    if (this.text || rescaling) {
+      this.refresh(ratio, seen, localLayout || rescaling);
+      if (seen && this.unpainted) waiting = true;
+    }
+    for (const child of this.children) {
+      if (child.refreshTree(ratio, seen, rescaling, localLayout, repacked, globalLayout, prevLayout)) {
+        waiting = true;
+      }
+    }
+    if (!waiting && this.subtreeUnpainted > 0 && seen) this.unpaintedIdleAt = paintWakeGen;
+    else this.unpaintedIdleAt = -1;
+    return waiting;
   }
 
   /** It and every panel inside it written again at the scale it has now, where it was written at another
-   *  (`rescaleAhead`): its layout, its words' box and its look. */
+   *  (`rescaleAhead`): its layout, its words' box and its look. Hidden/shut subtrees (`display: 'none'` or `shut`,
+   *  not kept painted unshown) and invisible `opacity: 0` subtrees while the window's size is moving defer rescaling
+   *  until they become visible or the size stands, avoiding 20+ ms resize spikes. */
   rescaleTree(): void {
     this.rescale();
+    const invisibleWhileMoving = (this.lookNow.opacity ?? 1) <= 0 && sizeMoving();
+    if (((this.isShut || this.styleNow.display === 'none') && !this.keptUnshown) || invisibleWhileMoving) {
+      this.needsRescale = true;
+      if (invisibleWhileMoving) opacityRescaleHeld = true;
+      return;
+    }
+    this.needsRescale = false;
     for (const child of this.children) child.rescaleTree();
   }
 
@@ -776,6 +839,7 @@ export class Panel {
     if (this.keptUnshown === kept) return this;
     this.keptUnshown = kept;
     this.bumpSeen();
+    if (kept && this.needsRescale) this.rescaleTree();
     return this;
   }
 
@@ -906,6 +970,9 @@ export const uiLaidGen = (): number => laidGen;
 /** Incremented when a panel's visibility (`opacity > 0 || keepsTexts`) flips without changing layout. */
 let seenGen = 0;
 let globalSeenGen = 0;
+/** Incremented when scrolling, repacking, scale, or global visibility/layout changes can make previously skipped
+ *  unpainted descendants (`outOfView` inside `keepsTexts` containers like `#pause .wn-list`) paintable again. */
+let paintWakeGen = 0;
 let lastLayoutGen = -1;
 let lastGlobalLayoutGen = -1;
 let lastSeenGen = -1;
@@ -940,6 +1007,8 @@ let refusedNow = false;
 let lastRatio = -1;
 let lastScales = { hud: -1, ui: -1, touch: -1, panes: -1, bar: -1 };
 let lastScreen = '';
+/** true when an `opacity: 0` prepared subtree (e.g. closed `#pause`) deferred rescaling while `sizeMoving()` */
+let opacityRescaleHeld = false;
 
 /** what a harness holds (`lab resize --drag --canary`), each as before #1236's fix where false: `rescale` writes
  *  the panels at a new scale ahead of the frame's ticks (`rescaleAhead`), `ratio` lays them out on the canvas's
@@ -967,7 +1036,9 @@ const scalesMoved = (): boolean => uiScales.hud !== lastScales.hud || uiScales.u
  *  of the drag, larger its title some 20 px off (#1236, from play: "inventory tries to relayout itself in 4
  *  columns"; `lab resize --drag --bag`). It costs a layout more in the frame, what `refreshTree` wrote is the same. */
 function rescaleAhead(canvas: HTMLCanvasElement): void {
-  if (!RESIZE_AHEAD.rescale || !scalesMoved()) return;
+  const flushOpacity = opacityRescaleHeld && !sizeMoving();
+  if (!flushOpacity && (!RESIZE_AHEAD.rescale || !scalesMoved())) return;
+  if (flushOpacity) opacityRescaleHeld = false;
   uiScreen(innerWidth, innerHeight, pixelsWide(canvas) / Math.max(1, innerWidth));
   for (const panel of roots) panel.rescaleTree();
   uiLayout();
@@ -1039,8 +1110,9 @@ function refreshPanels(shown: boolean): void {
   lastGlobalLayoutGen = globalLayoutGen;
   lastSeenGen = seenGen;
   lastGlobalSeenGen = globalSeenGen;
+  let scrollerDirty = false;
   if (layoutRan) {
-    let scrollerDirty = globalLayoutRan;
+    scrollerDirty = globalLayoutRan;
     if (!scrollerDirty) {
       for (const s of scrollers) {
         if (layerLayoutGenOf(s) > prevLayoutGen) { scrollerDirty = true; break; }
@@ -1055,6 +1127,7 @@ function refreshPanels(shown: boolean): void {
   keepAtlas();
   const repacked = atlasRepacks.count !== lastRepacks;
   lastRepacks = atlasRepacks.count;
+  if (scrollerDirty || repacked || scalesChanged || globalSeenChanged || globalLayoutRan) paintWakeGen++;
   // (an emptied atlas, a new ratio's, has every text to paint again: all of them in this frame, or the screen is
   // drawn blank in parts for as many frames as its paints take)
   if (atlasRepacks.emptied !== lastEmptied) {
@@ -1096,6 +1169,7 @@ function roomMadeNow(ratio: number, scalesChanged: boolean, layoutRan: boolean):
   }
   // (what binds a picture of its own to the atlas, the minimap's arrows, binds it again in the new one)
   for (const fn of afterAtlasListeners) fn(ratio);
+  paintWakeGen++;
   holdLayout(() => {
     for (const panel of roots) panel.refreshTree(ratio, true, scalesChanged, layoutRan, true);
   });
