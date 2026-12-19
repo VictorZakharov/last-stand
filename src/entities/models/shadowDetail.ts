@@ -13,7 +13,17 @@ import { perfClock } from '../../core/perfClock.ts';
 import { simplifiedIndex, type Detail, type Simplifier } from './simplifyIndex.ts';
 import { lookBuffers, looksFrom, type LookPart, type LookParts } from './lookParts.ts';
 import type { SimplifyAsked, SimplifyMade } from './simplify.worker.ts';
+import { contentKey, SharedDetail } from './detailShared.ts';
+import { tunable } from '../../core/tuning.ts';
 
+/** `on` 0 makes each geometry's fewer triangles on its own, as before they were shared by content (for A/B) */
+const DETAIL_SHARED = tunable('detailShared', { on: 1 });
+
+/** a geometry asked for, and what for */
+interface Ask {
+  geometry: Geometry;
+  use: Use;
+}
 /** what a geometry's fewer triangles are for: its shadow, or the frame from afar */
 type Use = 'shadow' | 'far' | 'foe' | 'foeShadow' | 'swarm' | 'swarmFar' | 'rung0' | 'rung1' | 'rung2' | 'rung3'
   | 'shadow1' | 'shadow2' | 'shadow3';
@@ -80,7 +90,13 @@ const kept: Record<Use, WeakMap<object, Uint32Array | null>> = {
   shadow1: new WeakMap(), shadow2: new WeakMap(), shadow3: new WeakMap(),
 };
 /** the geometries asked for and not yet simplified, in the order asked */
-const waiting: { geometry: Geometry; use: Use }[] = [];
+const waiting: Ask[] = [];
+/** what was made, by its use and content (`detailShared.ts`): a geometry holding what another made takes it */
+const shared = new SharedDetail();
+/** the asks being made, by their use and content: the first sent, those of the same content after it waiting on it */
+const making = new Map<string, Ask[]>();
+/** each geometry's content key, made once */
+const contents = new WeakMap<Geometry, string>();
 const asked: Record<Use, WeakSet<object>> = {
   shadow: new WeakSet(), far: new WeakSet(), foe: new WeakSet(), foeShadow: new WeakSet(), swarm: new WeakSet(), swarmFar: new WeakSet(),
   rung0: new WeakSet(), rung1: new WeakSet(), rung2: new WeakSet(), rung3: new WeakSet(),
@@ -88,11 +104,47 @@ const asked: Record<Use, WeakSet<object>> = {
 };
 let lastTurn = -Infinity;
 /** For a harness (tools/lab): every geometry asked for, as its name and use, counted (`lab perf`'s wait names what
- *  kept it asking) */
-export const DETAIL_ASKED = { count: 0, by: new Map<string, number>() };
-/** what the worker is making, by the id it was sent with */
-const sent = new Map<number, { geometry: Geometry; use: Use }>();
+ *  kept it asking), and how many took what a geometry of the same content made (`alike`) */
+export const DETAIL_ASKED = { count: 0, by: new Map<string, number>(), alike: 0, workerMs: 0, made: 0 };
+
+/** The numbers `geometry`'s fewer triangles are made of: its points, normals, colours, map coordinates and corners
+ *  (an attribute read out where it isn't plain floats). */
+function contentOf(geometry: Geometry): string {
+  const known = contents.get(geometry);
+  if (known) return known;
+  const { normal, color, uv } = geometry.attributes;
+  const count = geometry.attributes.position.count;
+  const index = geometry.index;
+  const key = contentKey([
+    positionsOf(geometry),
+    normal ? numbersOf(normal, 3, count) : null,
+    color ? numbersOf(color, 3, count) : null,
+    uv ? numbersOf(uv, 2, count) : null,
+    index ? numbersOf(index, 1, index.count) : count,
+  ]);
+  contents.set(geometry, key);
+  return key;
+}
+
+/** `attribute`'s numbers as they are (a view of its own array, no copy) where it's plain, else read out
+ *  (`lookPartOf`): what a content key hashes. */
+function numbersOf(attribute: Geometry['attributes'][string], width: number, count: number): ArrayBufferView {
+  const own = attribute instanceof Attribute ? attribute.array : null;
+  if (ArrayBuffer.isView(own) && !(own instanceof DataView)) return own.subarray(0, count * attribute.itemSize);
+  return lookPartOf(attribute, width, count).array;
+}
+
+/** The geometries asked for and not yet made. */
+export function detailWaiting(): number {
+  let count = waiting.length;
+  for (const asks of making.values()) count += asks.length;
+  return count;
+}
+/** what the worker is making, by the id it was sent with: its use and content's key */
+const sent = new Map<number, string>();
 let lastId = 0;
+/** each ask's own key while sharing is off */
+let lastApart = 0;
 let worker: Worker | null = null;
 
 if (typeof location !== 'undefined') {
@@ -204,31 +256,70 @@ function theWorker(): Worker | null {
     return null;
   }
   worker.onmessage = (event: MessageEvent<SimplifyMade>) => {
-    const asked = sent.get(event.data.id);
-    if (!asked) return;
+    const key = sent.get(event.data.id);
+    if (key === undefined) return;
     sent.delete(event.data.id);
-    kept[asked.use].set(keyOf(asked.geometry), event.data.fewer);
-    if (!sent.size && !waiting.length) version++;
+    DETAIL_ASKED.workerMs += event.data.ms;
+    DETAIL_ASKED.made++;
+    madeFor(key, event.data.fewer);
+    if (!making.size && !waiting.length) version++;
   };
   worker.onerror = () => {
     detailWork.inWorker = false;
-    waiting.unshift(...sent.values());
-    sent.clear();
+    askAgain();
   };
   return worker;
 }
 
-/** `geometry` sent to the worker to simplify for `use` (copies of its index and positions, handed over), or kept as
- *  having none worth making. */
-function sendOff(to: Worker, geometry: Geometry, use: Use): void {
+/** What was made for `key` (a use and a content) kept for every geometry that asked for it. */
+function madeFor(key: string, fewer: Uint32Array | null): void {
+  shared.set(key, fewer);
+  for (const ask of making.get(key) ?? []) kept[ask.use].set(keyOf(ask.geometry), fewer);
+  making.delete(key);
+}
+
+/** What the worker was making asked for again (its late replies passed over). */
+function askAgain(): void {
+  for (const key of sent.values()) {
+    waiting.unshift(...(making.get(key) ?? []));
+    making.delete(key);
+  }
+  sent.clear();
+}
+
+/** `ask` answered by what a geometry of the same content made, joined to one of its content being made, or made: sent
+ *  to the worker (`to`), or on the page. */
+function take(to: Worker | null, ask: Ask): void {
+  const content = DETAIL_SHARED.on ? contentOf(ask.geometry) : `apart ${++lastApart}`;
+  const key = `${ask.use}|${content}`;
+  const made = shared.get(key);
+  if (made !== undefined) {
+    kept[ask.use].set(keyOf(ask.geometry), made);
+    DETAIL_ASKED.alike++;
+    return;
+  }
+  const alike = making.get(key);
+  if (alike) {
+    alike.push(ask);
+    DETAIL_ASKED.alike++;
+    return;
+  }
+  making.set(key, [ask]);
+  if (to) sendOff(to, ask, key);
+  else madeFor(key, simplified(simplifier!, ask.geometry, ask.use));
+}
+
+/** `ask` sent to the worker to simplify (copies of its index and positions, handed over), or kept as having none worth
+ *  making. */
+function sendOff(to: Worker, { geometry, use }: Ask, key: string): void {
   const index = indexOf(geometry, worthFor(use));
   if (!index) {
-    kept[use].set(keyOf(geometry), null);
+    madeFor(key, null);
     return;
   }
   const positions = positionsOf(geometry).slice();
   const id = ++lastId;
-  sent.set(id, { geometry, use });
+  sent.set(id, key);
   const looks = DETAIL[use].rung ? lookPartsOf(geometry) : null;
   const message: SimplifyAsked = { id, index, positions, detail: DETAIL[use], looks };
   const handed = [index.buffer, positions.buffer, ...(looks ? lookBuffers(looks) : [])];
@@ -241,8 +332,7 @@ function sendOff(to: Worker, geometry: Geometry, use: Use): void {
 export function detailOnPage(onPage: boolean): void {
   detailWork.inWorker = !onPage && typeof Worker !== 'undefined';
   if (!onPage) return;
-  waiting.unshift(...sent.values());
-  sent.clear();
+  askAgain();
 }
 
 /** For a harness's untimed wait (tools/lab): every geometry asked for made on the page now, in one go, where a frame
@@ -251,22 +341,26 @@ export function detailOnPage(onPage: boolean): void {
 export function makeWaitingNow(): boolean {
   if (detailWork.inWorker || !simplifier) return false;
   if (!waiting.length) return true;
-  while (waiting.length) {
-    const { geometry, use } = waiting.shift()!;
-    kept[use].set(keyOf(geometry), simplified(simplifier, geometry, use));
-  }
-  if (!sent.size) version++;
+  while (waiting.length) take(null, waiting.shift()!);
+  if (!making.size) version++;
   return true;
 }
 
 /** Whether fewer triangles are still being made (asked for and not yet come). */
-export const detailPending = (): boolean => waiting.length > 0 || sent.size > 0;
+export const detailPending = (): boolean => waiting.length > 0 || making.size > 0;
 
 /** `geometry`'s fewer triangles for `use` if they're made, or null for its own, asked for then. */
 function indexFor(geometry: Geometry, use: Use): Uint32Array | null {
   if (whole || !simplifier) return null;
   const known = kept[use].get(keyOf(geometry));
   if (known !== undefined) return known;
+  // (a geometry whose content is known, asked for a use a geometry of that content has had made: taken at once)
+  const content = DETAIL_SHARED.on ? contents.get(geometry) : undefined;
+  const made = content === undefined ? undefined : shared.get(`${use}|${content}`);
+  if (made !== undefined) {
+    kept[use].set(keyOf(geometry), made);
+    return made;
+  }
   if (!asked[use].has(keyOf(geometry))) {
     asked[use].add(keyOf(geometry));
     waiting.push({ geometry, use });
@@ -319,10 +413,7 @@ export function tickDetail(): void {
   if (start - lastTurn < TURN_MS && start !== lastTurn) return;
   lastTurn = start;
   const to = detailWork.inWorker ? theWorker() : null;
-  do {
-    const { geometry, use } = waiting.shift()!;
-    if (to) sendOff(to, geometry, use);
-    else kept[use].set(keyOf(geometry), simplified(simplifier, geometry, use));
-  } while (waiting.length && perfClock.now() - start < SLICE_MS);
-  if (!waiting.length && !sent.size) version++;
+  do take(to, waiting.shift()!);
+  while (waiting.length && perfClock.now() - start < SLICE_MS);
+  if (!waiting.length && !making.size) version++;
 }

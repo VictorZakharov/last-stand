@@ -24,7 +24,10 @@ const POSE_APART = Object.values(import.meta.glob<PoseApartModule>(
 ))[0];
 
 /** the module's census of what was asked for, where the tree has it (an A/B's older side may not) */
-const ASKED = (shadowDetail as { DETAIL_ASKED?: { count: number; by: Map<string, number> } }).DETAIL_ASKED;
+interface Asked { count: number; by: Map<string, number>; alike?: number; workerMs?: number; made?: number }
+const ASKED = (shadowDetail as { DETAIL_ASKED?: Asked }).DETAIL_ASKED;
+/** The geometries asked for and not yet made, where the tree counts them. */
+const waitingNow = (): number => (shadowDetail as { detailWaiting?: () => number }).detailWaiting?.() ?? 0;
 
 /** What was asked for since `from` (a copy of the census then), the most asked first. */
 function askedSince(from: Map<string, number>): string {
@@ -51,9 +54,69 @@ function undone(): string[] {
 /** Whether the work is done. */
 const settled = (): boolean => undone().length === 0;
 
+/** the longest the game's worker is waited for (`--detail-worker`), by the browser's own clock (ms) */
+const WORKER_MOST_MS = 300_000;
+
+/** The browser's own clock (the lab's page clock may be held). */
+const realNow = (): number => window.__labClock.realNow();
+
+/**
+ * The fewer triangles made by the game's worker, as a player's page makes them (`--detail-worker`): frames stepped
+ * till none is waiting or being made, timed by the browser's clock from the first frame; a problem past
+ * `WORKER_MOST_MS`. With 63 partners some 50,000 are asked, and in play each hero is drawn whole till his are made.
+ */
+async function settleInWorker(lab: Lab): Promise<{ line: string; problems: string[] }> {
+  detailOnPage(false);
+  const askedBefore = new Map(ASKED?.by ?? []);
+  const alikeBefore = ASKED?.alike ?? 0;
+  const busyBefore = ASKED?.workerMs ?? 0;
+  const madeBefore = ASKED?.made ?? 0;
+  const countAtStart = ASKED?.count ?? 0;
+  const asked = countAtStart - waitingNow();
+  const start = realNow();
+  let frames = 0;
+  let still = 0;
+  /** when the fewer triangles were all made, and the partners' mirrors all built: the frame, and ms from the start */
+  let detailDone: { frames: number; ms: number } | null = null;
+  let mirrorsDone: { frames: number; ms: number } | null = null;
+  while (still < STILL_FRAMES && realNow() - start < WORKER_MOST_MS) {
+    await lab.step(1);
+    await POSE_APART?.poseApartSettled?.(100);
+    frames++;
+    const left = undone();
+    const detailLeft = left.some((what) => what.startsWith('fewer'));
+    const mirrorsLeft = left.some((what) => what.includes('mirror'));
+    if (!detailLeft && !detailDone) detailDone = { frames, ms: realNow() - start };
+    if (!mirrorsLeft && !mirrorsDone) mirrorsDone = { frames, ms: realNow() - start };
+    if (detailLeft) detailDone = null;
+    still = left.length === 0 ? still + 1 : 0;
+  }
+  const seconds = ((realNow() - start) / 1000).toFixed(1);
+  const made = (ASKED?.count ?? 0) - asked;
+  const alike = (ASKED?.alike ?? 0) - alikeBefore;
+  const askedWhile = (ASKED?.count ?? 0) - countAtStart;
+  const busy = ((ASKED?.workerMs ?? 0) - busyBefore) / 1000;
+  const simplified = (ASKED?.made ?? 0) - madeBefore;
+  detailOnPage(true);
+  if (still < STILL_FRAMES) {
+    const line = `the game's worker not done after ${seconds} s (${undone().join(', ')}; ${made} asked)`;
+    return { line, problems: [`perf: ${line}`] };
+  }
+  const rate = Math.round(made / Number(seconds));
+  const when = (done: { frames: number; ms: number } | null): string =>
+    done ? `frame ${done.frames}, ${(done.ms / 1000).toFixed(1)} s` : 'not yet';
+  const line = `the game's worker made the heroes' fewer triangles in ${seconds} s, ${frames} frames `
+    + `(the triangles done at ${when(detailDone)}, the mirrors at ${when(mirrorsDone)}): `
+    + `${made} asked, ${rate} a second (${askedSince(askedBefore)}); ${alike} of the ${askedWhile} asked `
+    + `while it ran took what a geometry of the same content made; the worker simplified ${simplified}, `
+    + `busy ${busy.toFixed(1)} s`;
+  return { line, problems: [] };
+}
+
 /** Frames stepped, untimed, till the heroes' first work is done: a line saying how many, and a problem where it
- *  wasn't done in `MOST_FRAMES`. */
-export async function settleBeforeTiming(lab: Lab): Promise<{ line: string; problems: string[] }> {
+ *  wasn't done in `MOST_FRAMES`; by the game's worker and timed where `inWorker`. */
+export async function settleBeforeTiming(lab: Lab, inWorker = false): Promise<{ line: string; problems: string[] }> {
+  if (inWorker) return settleInWorker(lab);
   let frames = 0;
   let still = 0;
   let lastHundred = new Map(ASKED?.by ?? []);

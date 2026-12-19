@@ -143,6 +143,11 @@ export default {
       help: 'the engine\'s pool of clusters held to that many MB a buffer, as a smaller device\'s largest buffer '
         + 'holds it: past it the pool packs, then refuses a slot, drawn as any mesh (#1595; the census says how many)',
     },
+    'detail-worker': {
+      kind: 'switch',
+      help: 'the heroes\' fewer triangles made by the game\'s worker before the phases, as a player\'s page makes '
+        + 'them, and timed by the browser\'s clock (else made on the page at once, untimed)',
+    },
     'partners-unseen': {
       kind: 'switch',
       help: 'with --partners, each copy kept and moved but neither posed nor drawn, as a partner away in a run is: '
@@ -259,6 +264,7 @@ export default {
       crowd: options.crowd === undefined ? 1 : Math.round(options.crowd),
       partners: options.partners === undefined ? 0 : Math.round(options.partners),
       partnersClass: options['partners-class'], partnersUnseen: options['partners-unseen'],
+      detailWorker: Boolean(options['detail-worker']),
       partnersFilm: options['partners-film'] === undefined ? undefined : Math.round(options['partners-film']),
       partnersPictures: Boolean(options['partners-pictures']),
       poolMost: options['pool-most'] === undefined ? undefined : options['pool-most'] * 1e6,
