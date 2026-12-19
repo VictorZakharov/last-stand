@@ -12,6 +12,7 @@ import { bookSkill, bookTrim } from './bookArt';
 import { easeOut } from './kit/motion';
 import { uiScales } from './scale';
 import { shownBox } from './kit/press';
+import { cachedId } from './domCache';
 import type { PanelStyle } from '../engine/ui';
 
 /** the book's room under the bar's top and from the window's left edge (px: `.bb-above`'s `bottom: 100% + 6px`) */
@@ -34,13 +35,13 @@ export function bagRoom(): number {
   const panel = document.querySelector('#menu .menu-right');
   const drawn = panel ? shownBox(panel).width : 0;
   if (drawn > 0) return innerWidth - drawn;
-  const room = parseFloat(document.getElementById('hud')?.style.getPropertyValue('--bag-room') ?? '');
+  const room = parseFloat(cachedId('hud')?.style.getPropertyValue('--bag-room') ?? '');
   return Number.isFinite(room) ? room : innerWidth;
 }
 
 /** Whether the book shows over the bar: the bag open where the bar is its key bar, and the book opened. */
 function bookShown(): boolean {
-  const hud = document.getElementById('hud');
+  const hud = cachedId('hud');
   return !!hud && hud.classList.contains('bag') && hud.classList.contains('book-open') && barTop !== null;
 }
 

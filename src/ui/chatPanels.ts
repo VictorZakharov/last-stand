@@ -14,7 +14,7 @@ import { reducedMotion } from './kit/motion';
 import { uiScales } from './scale';
 import { input } from '../core/input';
 import { accent } from './diagFrame';
-import { idOpen } from './domCache';
+import { cachedId, idOpen } from './domCache';
 import { cornerKept } from './statusRowAt';
 import { statusRowSpan, type RowSpan } from './statusRowPanels';
 import type { Shadow, TextStyle } from './overlay/paint';
@@ -192,7 +192,7 @@ function rowBeside(row: RowSpan | null, left: number, wide: number): row is RowS
 }
 
 function followChat(): void {
-  const page = document.getElementById('chat');
+  const page = cachedId('chat');
   if (!page) return;
   // The passive log would cover the bottom-left word cards. Keep the
   // history and the normal Enter and touch paths for opening it.
@@ -261,7 +261,7 @@ function paintBubble(side: number, colour: string) {
 }
 
 function followButton(): void {
-  const page = document.getElementById('btn-chat') as HTMLButtonElement | null;
+  const page = cachedId<HTMLButtonElement>('btn-chat');
   if (!page) return;
   const shows = !page.classList.contains('hidden');
   if (!chatButton && !shows) return;

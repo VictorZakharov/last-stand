@@ -303,6 +303,8 @@ export class SetInShoulders {
   /** points round each armhole's edge, as many as the sleeve's top */
   readonly around: number;
   private readonly holes: Float32Array[];
+  /** Axis-aligned bounds of each armhole expanded by `max(reach, top)`: outside, `shareAt` is identically 0. */
+  private readonly holeBounds: Float32Array[];
   private readonly swings = [new Quat(), new Quat()];
 
   constructor(private readonly j: { chest: Node; shoulderL: Node; shoulderR: Node }, readonly K: ArmBlend, around: number) {
@@ -320,6 +322,17 @@ export class SetInShoulders {
       }
       return out;
     });
+    const pad = Math.max(K.reach, K.top);
+    this.holeBounds = this.holes.map((hole) => {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (let i = 0; i < hole.length; i += 3) {
+        const x = hole[i], y = hole[i + 1], z = hole[i + 2];
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+        if (z < z0) z0 = z; if (z > z1) z1 = z;
+      }
+      return new Float32Array([x0 - pad, x1 + pad, y0 - pad, y1 + pad, z0 - pad, z1 + pad]);
+    });
   }
 
   private shoulder(s: number): Node { return s > 0 ? this.j.shoulderL : this.j.shoulderR; }
@@ -330,7 +343,10 @@ export class SetInShoulders {
 
   /** how far the cloth at (`px`, `py`, `pz`) goes with the arm on side `s`, 0 to 1 */
   private shareAt(px: number, py: number, pz: number, s: number): number {
-    const hole = this.holes[s > 0 ? 0 : 1];
+    const idx = s > 0 ? 0 : 1;
+    const b = this.holeBounds[idx];
+    if (px <= b[0] || px >= b[1] || py <= b[2] || py >= b[3] || pz <= b[4] || pz >= b[5]) return 0;
+    const hole = this.holes[idx];
     let d = Infinity;
     for (let i = 0; i < hole.length; i += 3) {
       const dx = px - hole[i], dy = py - hole[i + 1], dz = pz - hole[i + 2];
@@ -338,6 +354,7 @@ export class SetInShoulders {
       if (sq < d) d = sq;
     }
     const reach = this.K.reach + (this.K.top - this.K.reach) * smooth(clamp((py - this.K.topY) / 0.03, 0, 1));
+    if (d >= reach * reach) return 0;
     return this.seamShare(py, s) * (1 - smooth(clamp(Math.sqrt(d) / reach, 0, 1)));
   }
 

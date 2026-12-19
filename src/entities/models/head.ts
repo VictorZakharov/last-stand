@@ -627,6 +627,7 @@ export function* headSteps(
   // hanging apart read as a wig's fringe)
   const capK = o.hair === 'mane' ? 1.8 : 1.3;
   const hk = o.hair === 'loose' || o.hair === 'mane' || o.hair === 'short' ? 2.4 : 2.1, hairCol = new Color().setRGB(L.hair[0] * hk, L.hair[1] * hk, L.hair[2] * hk, SRGBColorSpace);
+  yield;
   const cards = kit.std({ color: hairCol, map: strandMap(true), alphaTest: 0.35, alphaToCoverage: true, side: DoubleSide, roughness: F.mageFeatures || F.rangerFeatures ? 0.7 : o.hair === 'loose' ? 0.72 : o.hair === 'short' ? 0.78 : 0.62, vertexColors: true });
   bothSidesOut(cards);
   const hair: Mesh[] = [];
@@ -657,6 +658,7 @@ export function* headSteps(
   const beards: Mesh[] = [];
   let tuftMat: LitMaterial | null = null;
   if (F.beardFull) {
+    yield;
     const beard = shapes.beard!;
     beards.push(part(beard.volume, skin, head));
     // (the tufts in the painted beard's colour, darker than the scalp's locks; their strands dense)
@@ -1453,18 +1455,30 @@ function bothSidesOut(m: Material): void {
  */
 function bledMap(c: CanvasRenderingContext2D, W: number, H: number): DataTexture {
   const src = c.getImageData(0, 0, W, H).data, d = new Uint8Array(W * H * 4);
+  const inv255 = 1 / 255, inv128 = 1 / 128;
   let r = 0, g = 0, b = 0, n = 0;
-  for (let i = 0; i < src.length; i += 4) {
-    const a = src[i + 3] / 255;
+  for (let i = 0, len = src.length; i < len; i += 4) {
+    const alpha = src[i + 3];
+    if (alpha === 0) continue;
+    const a = alpha * inv255;
     r += src[i] * a; g += src[i + 1] * a; b += src[i + 2] * a; n += a;
   }
-  if (n > 0) { r /= n; g /= n; b /= n; }
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = (y * W + x) * 4, o = ((H - 1 - y) * W + x) * 4;
-    // (a faint pixel's own colour is too coarse to keep: blended towards the mean as it fades out)
-    const k = Math.min(1, src[i + 3] / 128);
-    d[o] = src[i] * k + r * (1 - k); d[o + 1] = src[i + 1] * k + g * (1 - k); d[o + 2] = src[i + 2] * k + b * (1 - k);
-    d[o + 3] = src[i + 3];
+  if (n > 0) { const invN = 1 / n; r *= invN; g *= invN; b *= invN; }
+  const rowStride = W * 4;
+  for (let y = 0; y < H; y++) {
+    let i = y * rowStride, o = (H - 1 - y) * rowStride;
+    for (let x = 0; x < W; x++, i += 4, o += 4) {
+      const alpha = src[i + 3];
+      if (alpha >= 128) {
+        d[o] = src[i]; d[o + 1] = src[i + 1]; d[o + 2] = src[i + 2]; d[o + 3] = alpha;
+      } else if (alpha === 0) {
+        d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 0;
+      } else {
+        const k = alpha * inv128, invK = 1 - k;
+        d[o] = src[i] * k + r * invK; d[o + 1] = src[i + 1] * k + g * invK; d[o + 2] = src[i + 2] * k + b * invK;
+        d[o + 3] = alpha;
+      }
+    }
   }
   const t = new DataTexture(d, W, H, RGBAFormat);
   t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true;

@@ -14,6 +14,7 @@ import { wasPressed } from '../../../core/input';
 import { parchmentSounds } from '../../../core/sounds/parchment';
 import { screen } from '../../screenKit';
 import { dialog } from '../../dialogs';
+import { cachedId, idOpen } from '../../domCache';
 import { isTouch } from '../../touch';
 import { skillArt } from '../../skillArt';
 import { wayStep } from '../../../game/trialRise';
@@ -34,13 +35,13 @@ const KEY_WORDS: Record<SkillKey, [string, string]> = {
   q: ['Q', 'the draught button'],
 };
 
-const box = (): HTMLElement | null => document.getElementById('skill-earned');
+const box = (): HTMLElement | null => cachedId('skill-earned');
 /** a skill earned waiting to be shown, and since when he's stood ready for it (game time) */
 let waiting: Earned | null = null;
 let readySince = -1;
 
 /** Whether the card is up (a harness reads it). */
-export const skillEarnedOpen = (): boolean => !(box()?.classList.contains('hidden') ?? true);
+export const skillEarnedOpen = (): boolean => idOpen('skill-earned');
 
 /** Which step shows: 1 the skill, 2 how to change skills (0: none). */
 export function skillEarnedStep(): number {
