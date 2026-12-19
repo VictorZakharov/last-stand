@@ -18,7 +18,7 @@ import { WALL_R } from './propKit';
 import { entersHull, hullOf } from './hull';
 import { entersOutline, outlineOf, pushOff, type Outline } from './outline';
 import { standsAloft } from './ground';
-import type { PlaceId } from '../data/biomes';
+import { wallShape, type PlaceId } from '../data/biomes';
 
 /** the ring's slices (a quarter of a degree, 12 cm apart at the wall: at half a degree, the hero stood 8 cm into a
  *  buttress's corner) */
@@ -514,13 +514,15 @@ export class Wall {
     }
   }
 
-  /** How far a body of `radius` at (x, z) may go straight out from the middle before it meets the wall (m): to the
-   *  line it's kept inside of, or an outline its middle or either side meets on the way. */
+  /** Braking distance straight out from the middle (m). At an arena rim both shoulders look for the wall too.
+   *  In a building a shoulder can already touch an open door beside him. Brake for what's ahead of his centre
+   *  and let keepIn slide his full circle along the door. */
   roomOut(x: number, z: number, radius: number): number {
     const r = Math.hypot(x, z);
     if (r < 1e-6) return Infinity;
     const ux = x / r, uz = z / r;
     let room = this.limitAt(x, z) - radius - r;
+    const sides = wallShape(this.biome) === 'free' ? 0 : 1;
     const span = Math.ceil((Math.asin(Math.min(1, radius / Math.max(r, radius))) / TAU) * BINS) + 1;
     const middle = binOf(Math.atan2(z, x));
     const stamp = ++this.casts, up = standsAloft();
@@ -529,7 +531,7 @@ export class Wall {
         if (part.seen === stamp) continue;
         part.seen = stamp;
         if (part.aloft !== undefined && part.aloft !== up) continue;
-        for (const side of [-1, 0, 1]) {
+        for (let side = -sides; side <= sides; side++) {
           const sx = x - uz * radius * side, sz = z + ux * radius * side;
           room = Math.min(room, entersOutline(part.outline!, sx, sz, ux, uz) - radius);
         }

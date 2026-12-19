@@ -210,6 +210,7 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     boundsClosed: () => unposed(() => boundsClosed(lab, options.canary)),
     portalsHold: () => unposed(() => portalsHold(lab, options.canary)),
     stairClimbed: () => stairClimbed(lab, options.canary),
+    hallDoorWalk: async () => (await import('./villageHallDoorWalk')).hallDoorWalk(lab, options.canary),
     hallWallsHold: () => unposed(() => hallWallsHold(lab, options.canary)),
     hallFreesPointer: () => hallFreesPointer(lab, options.canary),
     summaryFreesPointer: () => summaryFreesPointer(lab, options.canary),
