@@ -34,6 +34,8 @@ export const POSE_APART = tunable('poseApart', {
 export const POSE_APART_CHECK = {
   compared: 0, worst: 0, where: '', firstApart: -1, errors: [] as string[], unfit: 0,
   workerMs: 0, pageMs: 0, laid: 0, sent: 0,
+  /** each mirror's build in its worker as it came back: its model, ms, the engine's load it waited for, its worker */
+  builds: [] as { model: string; ms: number; engineMs: number; worker: number }[],
   /** where a partner's own model first lists its nodes otherwise than his mirror ('' none): a pose laid on it would
    *  put each number on another node */
   misnamed: '',
@@ -217,6 +219,10 @@ export class PoseApart {
     this.inFlight = Math.max(0, this.inFlight - 1);
     if (this.gone && this.inFlight === 0) this.forget();
     POSE_APART_CHECK.workerMs += reply.took;
+    if (reply.built) {
+      const worker = slots.indexOf(this.slot);
+      POSE_APART_CHECK.builds.push({ ...reply.built, worker });
+    }
     this.legs = reply.legs;
     if (!this.twin) {
       if (reply.names) this.namesHeld(reply.names);

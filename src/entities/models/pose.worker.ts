@@ -8,6 +8,7 @@ import { setRelief, type Relief } from '../../world/ground';
 import { setDrapeRounds } from './armor';
 import { setHeroDetail } from './detail';
 import { holdReducedMotion } from '../../core/reducedMotion';
+import { mapsAsRecipes } from '../../core/textures';
 import { chooseHead, specOfKey } from './head';
 import { buildMage } from './mage';
 import { buildRanger } from './ranger';
@@ -20,20 +21,35 @@ import type { Model } from '../../types';
 /** the heroes' builders by model id (his head is the one the slot names: `chooseHead` is told before each build) */
 const BUILDERS: Record<string, () => Model> = { mage: buildMage, ranger: buildRanger, warrior: buildWarrior };
 
+// (a mirror is posed, never drawn: its maps are left unmade. Painted, a hero's face was 4.9 s of a mirror's 6.4 s
+// build on this PC, each worker painting every face it built, and the last of 63 partners waited 15 s on the 4080 for
+// his mirror: `lab perf --partners 7 --detail-worker --profile` profiles the workers)
+mapsAsRecipes();
+
 const mirrors = new Map<number, PosedCopy>();
 /** the mirrors whose names go with their next pose */
 const named = new Set<number>();
 
 let ready: Promise<void> | null = null;
+/** the builds not yet sent back with a pose: what each took */
+const builtTimes = new Map<number, NonNullable<ApartReply['built']>>();
+/** what the engine's module's load took, sent with the first build that waited for it */
+let engineMs = -1;
 
 /** The engine's module loaded, its free functions the models' from now on. */
 function engineReady(): Promise<void> {
-  ready ??= init().then((wasm) => rustCallsReady(bulwark as unknown as RustCalls, wasm.memory));
+  if (ready) return ready;
+  const began = performance.now();
+  ready = init().then((wasm) => {
+    rustCallsReady(bulwark as unknown as RustCalls, wasm.memory);
+    engineMs = performance.now() - began;
+  });
   return ready;
 }
 
 /** His mirror built as the page built his model (`ask.build`), his gear on. */
 function build(id: number, ask: NonNullable<ApartAsk['build']>): void {
+  const began = performance.now();
   setHeroDetail(ask.detail);
   if (ask.head) chooseHead(ask.model, specOfKey(ask.head));
   const copy = new PosedCopy(BUILDERS[ask.model](), ask.classId);
@@ -41,6 +57,8 @@ function build(id: number, ask: NonNullable<ApartAsk['build']>): void {
   mirrors.get(id)?.dispose();
   mirrors.set(id, copy);
   named.add(id);
+  builtTimes.set(id, { ms: performance.now() - began, engineMs: Math.max(0, engineMs), model: ask.model });
+  engineMs = 0;
 }
 
 /** One message: settings, the relief, a build, a gear, a drop or a pose, in that order. */
@@ -73,6 +91,9 @@ async function take(ask: ApartAsk): Promise<void> {
     id: ask.id, frame: ask.frame, pose: packed, legs: mirror.legs, took: performance.now() - began,
   };
   if (named.delete(ask.id)) reply.names = nodeNames(mirror.parts, mirror.model.joints);
+  const built = builtTimes.get(ask.id);
+  if (built) reply.built = built;
+  builtTimes.delete(ask.id);
   self.postMessage(reply, { transfer: poseBuffers(packed) });
 }
 

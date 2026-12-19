@@ -46,6 +46,18 @@ at his fist's first shutting, which the first build with cold caches did as it l
 what the page's own model wears or how it's laid: the film can (`lab perf --partners 3 --partners-film 180`, on and
 off), and the page's model's nodes are held to the mirror's by name on his first pose back (`misnamed`, said by perf).
 
+## What a mirror's build costs
+
+A worker builds its partners' mirrors one after another before it poses them, so the last partner's mirror sets the
+wait for all of them. A mirror is posed, never drawn, so the worker leaves its maps unmade (`mapsAsRecipes()`, as the
+rooms' and the furniture's workers do): painted, a hero's face was 4.9 s of a mirror's 6.4 s build on this PC, each
+worker painting every face it built (`lab perf --village --partners 7 --detail-worker --profile`, the workers'
+profiles). With 63 partners on the lent 4080 each worker builds 16 or 17 in 4.1 to 4.7 s, the first 1.1 to 1.6 s and
+the rest 75 to 90 ms each; the mirrors are done at 11.2 s, from 15.3. Of what's left of a first build, the hands'
+sculpts are the most (2.4 s of a 3.6 s build on this PC): the worker sculpts them afresh, never having the page's.
+`lab posecheck` holds every pose the worker sends to the page's to the bit, each hero (26,628, 24,054 and 22,431
+poses).
+
 ## What it saves
 
 `lab perf --village --partners N --view third`, the partners' copies' update a frame (ms), off and on:

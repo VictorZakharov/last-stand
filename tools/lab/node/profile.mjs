@@ -5,6 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { OUT, REPO } from './paths.mjs';
+import { workersProfiled } from './workerProfiles.mjs';
 
 /** where a command's profile is kept whole */
 const KEPT = join(OUT, 'profile');
@@ -28,8 +29,9 @@ const SAMPLING_US = 200;
 const SHOWN = 14;
 
 /**
- * Runs `work` with the page's sampling profiler on; resolves with what `work` returned and the profile (the
- * DevTools protocol's `Profiler.Profile`).
+ * Runs `work` with the page's sampling profiler on, and each of its workers' (`workerProfiles.mjs`); resolves with
+ * what `work` returned, the page's profile (the DevTools protocol's `Profiler.Profile`) and the workers'
+ * (`{ url, profile }` each).
  */
 export async function profiled(page, work) {
   const cdp = await page.context().newCDPSession(page);
@@ -38,13 +40,14 @@ export async function profiled(page, work) {
   await cdp.send('Profiler.start');
   let result;
   let profile;
+  let workers = [];
   try {
-    result = await work();
+    ({ result, profiles: workers } = await workersProfiled(cdp, work));
   } finally {
     ({ profile } = await cdp.send('Profiler.stop'));
     await cdp.detach().catch(() => {});
   }
-  return { result, profile };
+  return { result, profile, workers };
 }
 
 /** The addresses of the scripts a profile's functions are in. */

@@ -49,6 +49,9 @@ export interface ApartReply {
   pose: PackedPose;
   legs: { cadence: number; phaseOff: number };
   took: number;
+  /** what the worker's build of his mirror took, sent with its first pose after it (ms), and of that the engine's
+   *  module's load the first build waited for */
+  built?: { ms: number; engineMs: number; model: string };
   /** the mirror's nodes by name, sent with its first pose after it was built or its gear changed (the check says
    *  which differ where the twin's count isn't the mirror's) */
   names?: string[];
