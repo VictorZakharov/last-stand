@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { encodeTrace } from '../../src/perf/traceFormat.ts';
 import { dayOf } from './stats.mjs';
+import { openStore, write } from './store.mjs';
 import { start } from './traces.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -119,6 +120,38 @@ function writeStatHistory() {
   }
 }
 
+/** A made-up day's co-op room events, `back` days ago: more rooms as the days near, most asking for our server. */
+function roomDay(back) {
+  const rooms = Math.round(14 - back * 0.3 + (back % 3));
+  const asked = Math.round(rooms * 0.7);
+  const busy = back % 5 === 0 ? 2 : 0;
+  const off = back === 9 ? asked : 0;
+  const unanswered = back % 11 === 0 ? 1 : 0;
+  const taken = Math.max(0, asked - busy - off - unanswered);
+  const left = back % 4 === 0 ? 1 : 0;
+  return {
+    self: rooms - asked, asked, taken, busy, off, unanswered, left, retaken: left, lost: 0,
+    'run-server': taken * 3, 'run-self': (rooms - taken) * 2, 'group-server': back % 6 === 0 ? 1 : 0,
+    'group-self': back % 7 === 0 ? 1 : 0, 'took-over': back % 8 === 0 ? 1 : 0, 'group-took-over': 0,
+    'handed-on': back % 3 === 0 ? 1 : 0, 'second-taken': back % 6 === 0 ? 1 : 0, 'second-refused': 0,
+  };
+}
+
+/** The made-up room events written into the service's database (the games send them as they happen). */
+function writeRoomHistory() {
+  const db = openStore(DATA);
+  const now = Date.now();
+  const add = db.prepare('INSERT INTO stat_rooms (day, kind, event, count) VALUES (?, ?, ?, ?)');
+  write(db, () => {
+    for (let back = 0; back < STAT_DAYS; back++) {
+      for (const [event, count] of Object.entries(roomDay(back))) {
+        if (count > 0) add.run(dayOf(now - back * DAY), 'live', event, count);
+      }
+    }
+  });
+  db.close();
+}
+
 /** A heartbeat as the game sends one, from the i-th live player. */
 function heartbeat(i) {
   const id = Buffer.from(`demo-player-${i}`.padEnd(16, '.')).toString('base64url');
@@ -139,6 +172,7 @@ async function startWithSample() {
     DATA, TRACES_TOKEN: TOKEN, ORIGINS: ORIGIN, TRUSTED_ADDRESSES: SENDER,
     PER_DAY: '1000', PER_DAY_ALL: '1000', REPORT_PER_HOUR: '100', REPORT_PER_DAY: '100',
   });
+  writeRoomHistory();
   for (let i = 0; i < TRACES; i++) await post('/traces', sample(i));
   for (let i = 0; i < LIVE_PLAYERS; i++) await post('/traces/beat', heartbeat(i));
   for (const [address, note] of [['203.0.113.7', 'home'], ['198.51.100.4', 'tester']]) {

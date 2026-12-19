@@ -3,10 +3,10 @@
 // address can add. The sums on a clock of the test's own; the routes through the service on a port of its own.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { checkBeat, dayOf, statsLimits, statsService } from '../stats.mjs';
+import { ROOM_EVENTS, checkBeat, checkRoomEvent, dayOf, statsLimits, statsService } from '../stats.mjs';
 import { storeFile } from '../store.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
@@ -247,6 +247,62 @@ test('one address adds at most its new ids a day, and its beats a minute; a trus
   assert.ok([5, 6, 7, 8].every((n) => stats.take(beatOf(n), LIVE, '10.0.0.77')));
 });
 
+test("the room events are the game's and the dashboard's, in the same order", () => {
+  // (the image is built from this folder alone, so each side keeps its own copy of the list)
+  const listIn = (file, start) => {
+    const source = readFileSync(join(ROOT, file), 'utf8');
+    const list = source.slice(source.indexOf(start), source.indexOf('] as const', source.indexOf(start)));
+    return [...list.replace(/\/\*\*[\s\S]*?\*\//g, '').matchAll(/'([a-z-]+)'/g)].map((m) => m[1]);
+  };
+  assert.deepEqual(listIn('src/stats/roomEvents.ts', 'export const ROOM_EVENTS'), [...ROOM_EVENTS]);
+  assert.deepEqual(listIn('server/traces/web/src/app/core/models.ts', 'export const ROOM_EVENTS'), [...ROOM_EVENTS]);
+});
+
+test('a room event is one of the list, alone: no id, room or name rides along', () => {
+  for (const event of ROOM_EVENTS) assert.deepEqual(checkRoomEvent({ e: event }), { event });
+  assert.equal(checkRoomEvent({ e: 'nonsense' }).error, 'no such event');
+  assert.equal(checkRoomEvent({ e: 'taken', id: 'x' }).error, 'no field id');
+  assert.equal(checkRoomEvent({}).error, 'no such event');
+  assert.equal(checkRoomEvent([]).error, 'not an object');
+  assert.equal(checkRoomEvent(null).error, 'not an object');
+});
+
+test('room events add up to a day\'s sums, live apart from test, each at 0 till it comes, pruned', async () => {
+  const clock = { now: NOON };
+  const folder = freshFolder();
+  const stats = service(folder, clock);
+  await stats.load();
+  for (const event of ['asked', 'taken', 'run-server', 'run-server', 'took-over', 'self']) stats.takeRoom(event, LIVE);
+  stats.takeRoom('busy', PREVIEW);
+  const [today] = stats.read(1).days;
+  assert.deepEqual(Object.keys(today.live.rooms), [...ROOM_EVENTS], 'every event, in the list\'s order');
+  assert.deepEqual(
+    [today.live.rooms.asked, today.live.rooms.taken, today.live.rooms['run-server'], today.live.rooms['took-over'],
+      today.live.rooms.self, today.live.rooms.busy],
+    [1, 1, 2, 1, 1, 0],
+  );
+  assert.equal(today.test.rooms.busy, 1, 'a test build counts apart');
+  clock.now += DAY;
+  stats.takeRoom('asked', LIVE);
+  const [yesterday, now] = stats.read(2).days;
+  assert.deepEqual([yesterday.live.rooms.asked, now.live.rooms.asked, now.live.rooms.taken], [1, 1, 0]);
+  assert.equal(kept(folder, 'SELECT * FROM stat_rooms').length, 7, 'a line a day, kind and event');
+  clock.now += 400 * DAY;
+  await stats.prune();
+  assert.equal(kept(folder, 'SELECT * FROM stat_rooms').length, 0, 'gone with the days past 400');
+});
+
+test('one address sends at most its room events a minute; a trusted one is not held to it', async () => {
+  const clock = { now: NOON };
+  const stats = service(freshFolder(), clock, { roomEventsPerMinute: 3 });
+  await stats.load();
+  assert.deepEqual(Array.from({ length: 4 }, () => stats.roomAllowed('10.0.0.5').ok), [true, true, true, false]);
+  assert.equal(stats.roomAllowed('10.0.0.6').ok, true, 'another address has its own');
+  clock.now += MINUTE;
+  assert.equal(stats.roomAllowed('10.0.0.5').ok, true, 'a minute later, room again');
+  assert.ok(Array.from({ length: 10 }, () => stats.roomAllowed('10.0.0.77').ok).every(Boolean));
+});
+
 test('two copies on one volume count on the same sums: a deploy runs the new beside the old', async () => {
   const folder = freshFolder();
   const clock = { now: NOON };
@@ -318,4 +374,20 @@ test('takes a beat from the game\'s pages alone, and reads the sums with the tok
   assert.equal(sums.online.live, 1);
   const tooMany = await fetch(`${base}/traces/stats?days=99999`, { headers: { authorization: `Bearer ${TOKEN}` } });
   assert.equal((await tooMany.json()).days.length, 400, 'at most the days kept');
+});
+
+test('takes a room event from the game\'s pages alone, and reads it back in the day\'s sums', async () => {
+  const post = (body, origin = LIVE) => fetch(`${base}/traces/room`, {
+    method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { origin },
+  });
+  const r = await post({ e: 'took-over' });
+  assert.equal(r.status, 204);
+  assert.equal(r.headers.get('access-control-allow-origin'), LIVE);
+  assert.equal((await post({ e: 'taken' }, 'https://elsewhere.example')).status, 403);
+  assert.equal((await post('not json')).status, 400);
+  assert.equal((await post({ e: 'mystery' })).status, 400);
+  assert.equal((await post({ e: 'taken', room: 'ABCD' })).status, 400);
+  assert.equal((await post('x'.repeat(100))).status, 413);
+  const read = await fetch(`${base}/traces/stats?days=1`, { headers: { authorization: `Bearer ${TOKEN}` } });
+  assert.equal((await read.json()).days[0].live.rooms['took-over'], 1);
 });

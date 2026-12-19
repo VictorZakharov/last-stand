@@ -12,7 +12,8 @@
 //   GET  /traces/latest           the newest trace's gzip (read), its code in X-Trace-Code
 //   GET  /traces/<code>           a trace's gzip (read)
 //   POST /traces/reports, GET /traces/reports[/<code>[.jpg]]  the pause menu's bug reports (reports.mjs)
-//   POST /traces/beat, GET /traces/stats?days=  the games' heartbeats and the players' sums (stats.mjs)
+//   POST /traces/beat, POST /traces/room, GET /traces/stats?days=  the games' heartbeats, their co-op rooms' events and
+//     the players' sums (stats.mjs)
 // Reading takes the secret token (`Authorization: Bearer <TRACES_TOKEN>`) or the session cookie a Dokci link set (a
 // browser never sees the token), or a reader's own token (readers.mjs: a collaborator's, made and revoked by the
 // owner's token; never a Dokci link's key or a session's): a report's code alone reads nothing. Kept for KEEP_DAYS, the oldest dropped first
@@ -32,7 +33,9 @@ import { gunzipSync } from 'node:zlib';
 import { asset, notePage, PAGES, pageBuilt, viewerPage } from './page.mjs';
 import { readersService } from './readers.mjs';
 import { reportsService } from './reports.mjs';
-import { BEAT_MAX_BYTES, checkBeat, statsLimits, statsService } from './stats.mjs';
+import {
+  BEAT_MAX_BYTES, ROOM_EVENT_MAX_BYTES, checkBeat, checkRoomEvent, statsLimits, statsService,
+} from './stats.mjs';
 import { openStore, write } from './store.mjs';
 import { trustedService } from './trusted.mjs';
 
@@ -407,6 +410,25 @@ async function beat(req, res) {
   return answer(res, 204, '', headers);
 }
 
+/** A co-op room's event (stats.mjs ROOM_EVENTS) from its host's game: a plain request as a beat is, counted. */
+async function roomEvent(req, res) {
+  const headers = cors(req);
+  const origin = req.headers.origin ?? '';
+  if (!settings.origins.has(origin)) return answer(res, 403, 'not from the game', headers);
+  const length = Number(req.headers['content-length'] ?? 0);
+  if (length > ROOM_EVENT_MAX_BYTES) return answer(res, 413, 'over its most', headers);
+  const allowed = stats.roomAllowed(addressOf(req));
+  if (!allowed.ok) return answer(res, 429, allowed.why, headers);
+  const body = await bodyOf(req, ROOM_EVENT_MAX_BYTES);
+  if (!body) return answer(res, 413, 'over its most', headers);
+  let json;
+  try { json = JSON.parse(body.toString('utf8')); } catch { return answer(res, 400, 'not JSON', headers); }
+  const checked = checkRoomEvent(json);
+  if (checked.error) return answer(res, 400, checked.error, headers);
+  stats.takeRoom(checked.event, origin);
+  return answer(res, 204, '', headers);
+}
+
 /** The players' sums over the last `days` days (1 to the days kept; 30 by default). */
 function statsRead(res, url) {
   const asked = Number(url.searchParams.get('days') ?? 30);
@@ -513,6 +535,7 @@ async function handle(req, res) {
   }
   if (req.method === 'POST' && path === '/traces/reports') return reportUpload(req, res);
   if (req.method === 'POST' && path === '/traces/beat') return beat(req, res);
+  if (req.method === 'POST' && path === '/traces/room') return roomEvent(req, res);
   const readersPath = path === '/traces/readers' || path.startsWith('/traces/readers/');
   const trustedPath = path === '/traces/trusted' || path.startsWith('/traces/trusted/');
   if ((readersPath || trustedPath) && !(req.method === 'GET' && PAGES.has(path) && wantsPage(req) && pageBuilt())) {

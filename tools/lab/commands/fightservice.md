@@ -29,10 +29,16 @@ driven by their own clicks (`page/rooms.ts`'s steps).
   told why (`busy: N MB free`), its view saying "Your game runs the fights", a run's fight its own (the host's game
   the fight's host, no foe a copy).
 
+Each step also reads the co-op room events the games counted for the dashboard (`src/stats/roomEvents.ts`): the
+host's must be the step's own, in order (admitted `asked, taken, run-server`; lost `asked, taken, run-server,
+took-over, retaken`; finished `asked, taken, run-server, left, retaken`; refused `asked, busy, run-self`), and the
+guest's none.
+
 `--canary` starts the relay with its `counted` fault (the server counted among the room's players, so the room for
 two is full to the guest), the service with `admitAll` (every room taken whatever its headroom) and `finishNow` (a
 stopping service's rooms left at once, as main's SIGTERM closed it) and both games with `endRun` (the run ended as the
-server goes, as before the takeover, `takeoverFaults`): the guest turned away, the busy service's yes, the run handed
-over mid-fight and the runs ended must all be caught. About a minute after the boot, the server's build a few seconds
+server goes, as before the takeover, `takeoverFaults`) and the host's `took-over` event dropped (`roomEventFaults`):
+the guest turned away, the busy service's yes, the run handed over mid-fight, the runs ended and the missing event
+must all be caught. About a minute after the boot, the server's build a few seconds
 of it. The service's headroom itself is unit-tested (`npm run fight:test`), the relay's fight peers by
 `npm run relay:test` (`server/relay/test/fights.test.mjs`).

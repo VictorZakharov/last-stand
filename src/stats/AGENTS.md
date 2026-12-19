@@ -29,3 +29,13 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md); the service
   once in any 50 s per id.
 - A plain request (a string body, no headers, no cookies), `keepalive`, failing quietly: a server down or a blocked
   request never shows the player anything.
+- **Co-op rooms' events** (`roomEvents.ts`, from the owner, 2026-12-19: "how many dedicated rooms were created, how
+  many self host... how many switched"): `POST /traces/room` `{ e }`, the event's name alone (`ROOM_EVENTS`: how a
+  room was opened, our fight server's answer, whose game fought a run, each switch between the two, a room handed on),
+  counted a day each by the service for the dashboard's Players section. Sent only by the game that decides the event
+  (the room's host, a portal group's leader: `net/session.ts`), so each counts once; under the same choice and
+  sends-nothing rules as the beat. `roomEventsSeen` keeps what this page counted for `lab fightservice`, which checks
+  each step's events on both games (its canary drops `took-over`). The service and the dashboard each hold a copy of
+  the list (`test/stats.test.mjs` holds the three alike). A server lost mid-run counts `took-over` only while the
+  host's own hero still fights: on the server's run a partner's hero going down never reaches the host's game, so a
+  server lost while the host is down and a partner fights reads as `left` (a finishing server leaves between runs).

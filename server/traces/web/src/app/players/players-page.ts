@@ -5,6 +5,8 @@ import { Stats } from '../core/models';
 import { StatCard } from '../shared/stat-card';
 import { TimeChart } from '../shared/time-chart';
 import { PlayersTable } from './players-table';
+import { RoomsSection } from './rooms-section';
+import { roomCards, roomRows } from './rooms-logic';
 import {
   SPANS, Span, cardsOf, daysAsked, onlineSeries, playersSeries, playtimeSeries, tableRows, testNote,
 } from './players-logic';
@@ -18,7 +20,7 @@ const REFRESH_MS = 60_000;
  */
 @Component({
   selector: 'app-players-page',
-  imports: [StatCard, TimeChart, PlayersTable],
+  imports: [StatCard, TimeChart, PlayersTable, RoomsSection],
   template: `
     <p class="sub">
       Production's players, from the anonymous heartbeat games send once a minute while they're played: a browser counts as one player, and a player signed in to cloud saves counts once over all their devices. No account, name or address is kept.
@@ -43,6 +45,7 @@ const REFRESH_MS = 60_000;
       </section>
       <p class="sub">{{ v.test }}</p>
       <app-players-table [rows]="v.rows" />
+      <app-rooms-section [cards]="v.roomCards" [rows]="v.roomRows" />
     } @else if (stats.error()) {
       <p class="empty">{{ error() }}</p>
     }
@@ -74,6 +77,8 @@ export class PlayersPage {
       playtime: playtimeSeries(stats, span),
       test: testNote(stats, span),
       rows: tableRows(stats, span),
+      roomCards: roomCards(stats, span),
+      roomRows: roomRows(stats, span),
     };
   });
 

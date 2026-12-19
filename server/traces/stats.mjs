@@ -3,6 +3,7 @@
 // sums: players online over time, daily, weekly and monthly active players, playtime, sessions, new players. Beside
 // the traces and the bug reports: the same host, route, process and volume, so no new deploy.
 //   POST /traces/beat           a heartbeat as JSON, from the game's own pages               -> 204
+//   POST /traces/room           a co-op room's event from its host's game ({ e }: ROOM_EVENTS)   -> 204
 //   GET  /traces/stats?days=    the sums of the last `days` days (1 to STATS_KEEP_DAYS), live and test apart (read)
 // What a heartbeat holds: a random id the game made for this browser (never an account, a name or an address), where
 // the player is (the lobby or a fight), whether in co-op, and whether it starts a page's session or is the browser's
@@ -33,12 +34,25 @@ export const BEAT_MAX_BYTES = 512;
 const ID = /^[A-Za-z0-9_-]{22}$/;
 const WHERE = new Set(['lobby', 'fight']);
 const FIELDS = new Set(['id', 'was', 'where', 'coop', 'start', 'first']);
+/** What a co-op room's host's game says of its room (src/stats/roomEvents.ts holds the same list): how the room was
+ *  opened, what our fight server answered, whose game fought each run, and each switch between the two. Only counted,
+ *  a day's sum each: no id, room, name or address comes with one. */
+export const ROOM_EVENTS = Object.freeze([
+  'self', 'asked', 'taken', 'off', 'busy', 'unanswered', 'retaken', 'lost', 'second-taken', 'second-refused',
+  'run-server', 'run-self', 'group-server', 'group-self', 'took-over', 'group-took-over', 'left', 'handed-on',
+]);
+const ROOM_EVENT = new Set(ROOM_EVENTS);
+/** the most a room event's JSON may be */
+export const ROOM_EVENT_MAX_BYTES = 64;
+
 /** the sites counted as production's; every other allowed page is a test build */
 const LIVE = new Set(['https://last-stand.cc', 'https://www.last-stand.cc']);
 
 /** The stats' limits, from the service's settings (settingsFrom in traces.mjs). */
 export function statsLimits(vars) {
   return {
+    /** room events from one address in any minute (a host sends a few a run) */
+    roomEventsPerMinute: Number(vars.STATS_ROOM_EVENTS_PER_MINUTE ?? 30),
     /** days the sums are kept, and the hashed ids */
     keepDays: Number(vars.STATS_KEEP_DAYS ?? 400),
     idDays: Number(vars.STATS_ID_DAYS ?? 35),
@@ -71,6 +85,14 @@ export function checkBeat(json) {
   return { beat };
 }
 
+/** A room event's JSON checked: `{ event }`, or why it was refused. */
+export function checkRoomEvent(json) {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return { error: 'not an object' };
+  for (const key of Object.keys(json)) if (key !== 'e') return { error: `no field ${key}` };
+  if (!ROOM_EVENT.has(json.e)) return { error: 'no such event' };
+  return { event: json.e };
+}
+
 /**
  * The stats' part of the service: `load` at a start, `allowed` and `take` for each beat, `read` for the dashboard and
  * `prune` (hourly). What's counted is kept in the service's database as each beat comes (`db`, store.mjs; its own,
@@ -90,6 +112,7 @@ export function statsService(settings, { log, clock = Date.now, db = null }) {
    *  account seen before takes its new player back */
   const newIds = new Map();
   const beats = new Limiter([[MINUTE, limits.beatsPerMinute]]);
+  const roomEvents = new Limiter([[MINUTE, limits.roomEventsPerMinute]]);
   let salt = '';
   let q = null;
   /** whether this service opened its database itself (a test's), so closes it */
@@ -117,6 +140,8 @@ export function statsService(settings, { log, clock = Date.now, db = null }) {
       setLast: sql(`INSERT INTO stat_last (id, kind, at, counted) VALUES (?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, at = excluded.at, counted = excluded.counted`),
       dropLast: sql('DELETE FROM stat_last WHERE id = ?'),
+      addRoom: sql(`INSERT INTO stat_rooms (day, kind, event, count) VALUES (?, ?, ?, 1)
+        ON CONFLICT (day, kind, event) DO UPDATE SET count = count + 1`),
     };
   }
 
@@ -182,6 +207,17 @@ export function statsService(settings, { log, clock = Date.now, db = null }) {
   function allowed(address) {
     if (settings.trusted.has(address) || beats.take(address, clock()).ok) return { ok: true };
     return { ok: false, why: 'too many beats from here' };
+  }
+
+  /** Whether `address` may send a room event now, counting it if so. */
+  function roomAllowed(address) {
+    if (settings.trusted.has(address) || roomEvents.take(address, clock()).ok) return { ok: true };
+    return { ok: false, why: 'too many room events from here' };
+  }
+
+  /** A checked room event from a page at `origin`, added to today's sum. */
+  function takeRoom(event, origin) {
+    write(db, () => q.addRoom.run(dayOf(clock()), LIVE.has(origin) ? 'live' : 'test', event));
   }
 
   /** Whether a new id from `address` today may still count (each address and every address have their most). */
@@ -271,7 +307,11 @@ export function statsService(settings, { log, clock = Date.now, db = null }) {
     const sumsOf = (day, kind) => {
       const key = `${day} ${kind}`;
       if (!sums.has(key)) {
-        sums.set(key, { minutes: 0, fight: 0, coop: 0, sessions: 0, newPlayers: 0, online: new Array(SLOTS).fill(0), players: 0 });
+        const rooms = Object.fromEntries(ROOM_EVENTS.map((event) => [event, 0]));
+        sums.set(key, {
+          minutes: 0, fight: 0, coop: 0, sessions: 0, newPlayers: 0, online: new Array(SLOTS).fill(0), players: 0,
+          rooms,
+        });
       }
       return sums.get(key);
     };
@@ -283,6 +323,10 @@ export function statsService(settings, { log, clock = Date.now, db = null }) {
     }
     for (const row of db.prepare('SELECT day, kind, slot, count FROM stat_online WHERE day >= ?').all(first)) {
       sumsOf(row.day, row.kind).online[Number(row.slot)] = Number(row.count);
+    }
+    for (const row of db.prepare('SELECT day, kind, event, count FROM stat_rooms WHERE day >= ?').all(first)) {
+      // (an event a later version dropped from the list isn't shown)
+      if (ROOM_EVENT.has(row.event)) sumsOf(row.day, row.kind).rooms[row.event] = Number(row.count);
     }
     const players = 'SELECT day, kind, COUNT(*) AS n FROM stat_ids WHERE day >= ? GROUP BY day, kind';
     for (const row of db.prepare(players).all(first)) sumsOf(row.day, row.kind).players = Number(row.n);
@@ -301,13 +345,14 @@ export function statsService(settings, { log, clock = Date.now, db = null }) {
     const pastKeep = dayOf(now - limits.keepDays * DAY);
     const pastIds = dayOf(now - limits.idDays * DAY);
     write(db, () => {
-      for (const table of ['stat_days', 'stat_online', 'stat_ids']) {
+      for (const table of ['stat_days', 'stat_online', 'stat_ids', 'stat_rooms']) {
         db.prepare(`DELETE FROM ${table} WHERE day <= ?`).run(pastKeep);
       }
       db.prepare('DELETE FROM stat_ids WHERE day <= ?').run(pastIds);
       db.prepare('DELETE FROM stat_last WHERE at < ?').run(now - DAY);
     });
     beats.prune(now);
+    roomEvents.prune(now);
     const today = dayOf(now);
     for (const key of idsFrom.keys()) if (!key.endsWith(today)) idsFrom.delete(key);
     for (const [id, day] of newIds) if (day !== today) newIds.delete(id);
@@ -316,5 +361,5 @@ export function statsService(settings, { log, clock = Date.now, db = null }) {
   /** Closes the database if this service opened it. */
   const close = () => { if (owned) db.close(); };
 
-  return { load, allowed, take, read, prune, close };
+  return { load, allowed, take, roomAllowed, takeRoom, read, prune, close };
 }
