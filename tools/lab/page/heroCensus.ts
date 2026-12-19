@@ -28,13 +28,27 @@ interface Counted {
 }
 
 /** The census of one frame. */
+/** The pool's vertex buffer in bytes and the slots it refused (`EngineBridge.poolHeld`). */
+interface PoolHeld {
+  made: number;
+  taken: number;
+  lost: number;
+  refused: number;
+}
+
+/** What the census reads of the engine's pool, each read optional where a commit's bridge lacks it. */
+interface PoolReads {
+  poolDrawn?: () => { things: number; triangles: number };
+  poolHeld?: () => PoolHeld;
+}
+
 export interface HeroCensus {
   heroes: Counted[];
   /** the triangles the engine drew in the scene's own pass (no shadow maps) */
   sceneTriangles: number;
   /** what the engine's pool of clustered meshes drew (`heroClusters.ts`): the things, the triangles of the levels
    *  it chose; the slots it draws are left out of each hero's count, which it can't tell apart */
-  pooled: { things: number; triangles: number };
+  pooled: { things: number; triangles: number; held?: PoolHeld };
   /** a hero of each class's merged slots' triangles whole and on each rung, where the commit says */
   rungs: { name: string; triangles: number[] }[];
   /** the first hero's pieces heaviest on the top rung, where the commit says */
@@ -174,8 +188,9 @@ export function countHeroes(sceneTriangles: number): HeroCensus {
   const heroes = G.players
     .filter((hero) => hero.obj.visible && hero.obj.parent)
     .map((hero) => censusOf(hero, height));
-  const pool = (RUST.bridge as { poolDrawn?: () => { things: number; triangles: number } } | null)?.poolDrawn?.();
-  const pooled = { things: pool?.things ?? 0, triangles: pool?.triangles ?? 0 };
+  const bridge = RUST.bridge as PoolReads | null;
+  const pool = bridge?.poolDrawn?.();
+  const pooled = { things: pool?.things ?? 0, triangles: pool?.triangles ?? 0, held: bridge?.poolHeld?.() };
   const first = G.players[0]?.heroAsOne as unknown as RungsOf | undefined;
   return { heroes, sceneTriangles, pooled, rungs: rungsOfEachClass(), heaviest: first?.heaviestOnTop?.(8) ?? [] };
 }
@@ -194,6 +209,14 @@ const millions = (value: number): string => `${(value / 1e6).toFixed(2)}M`;
 function poolLine(census: HeroCensus): string {
   return `    by the engine's pool of clusters: ${census.pooled.things} merged slots, `
     + `${millions(census.pooled.triangles)} triangles at the levels it chose (before its cut), counted apart`;
+}
+
+const megabytes = (bytes: number): string => `${(bytes / 1e6).toFixed(0)} MB`;
+
+/** What the engine's pool holds of their vertices (#1595: past the device's largest buffer it refuses a slot). */
+function poolHeldLine(held: PoolHeld): string {
+  return `    the pool's vertices: ${megabytes(held.made)} made, ${megabytes(held.taken)} taken, `
+    + `${megabytes(held.lost)} of it let go (packed away at half); ${held.refused} slots refused for want of room`;
 }
 
 /** The census's lines: how many heroes were seen, how tall, their triangles, and the triangles a pixel of them. */
@@ -217,6 +240,7 @@ export function heroCensusLines(census: HeroCensus): string[] {
       + `those on the screen on ${rungsLine(seen)}`,
     ...(seen.length ? [heaviestLine(seen)] : []),
     ...(census.pooled.things ? [poolLine(census)] : []),
+    ...(census.pooled.held ? [poolHeldLine(census.pooled.held)] : []),
     ...(census.rungs?.length ? [rungTrianglesLine(census.rungs)] : []),
     ...(census.heaviest?.length ? [heaviestOnTopLine(census.heaviest)] : []),
   ];

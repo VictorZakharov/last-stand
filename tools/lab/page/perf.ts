@@ -78,6 +78,8 @@ export interface PerfOptions {
   partnersFilm?: number;
   /** with `--partners`, the whole screen pictured with them drawn whole and on the ladder (`--partners-pictures`) */
   partnersPictures?: boolean;
+  /** the engine's pool held to this many bytes a buffer, as a smaller device's limit holds it (`--pool-most`) */
+  poolMost?: number;
   biome: BiomeId;
   view: renderer.ViewMode;
   /** the way the hero faces and casts, degrees (0 is +z) */
@@ -1115,6 +1117,12 @@ async function measuring(lab: Lab, options: PerfOptions): Promise<() => Promise<
   };
 }
 
+/** The engine's pool held to `bytes` a buffer (`--pool-most`), where the commit's bridge has it. */
+function holdPoolTo(bytes: number): void {
+  const bridge = RUST.bridge as { setPoolMost?: (most: number) => void } | null;
+  bridge?.setPoolMost?.(bytes);
+}
+
 export async function perf(lab: Lab, options: PerfOptions): Promise<Report> {
   if (!timeable()) throw new Error('lab: perf: this game\'s perf overlay can\'t be timed by the browser\'s clock');
   const backToQuality = atQuality(options);
@@ -1170,6 +1178,7 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
     return { text: [title, ...each.lines].join('\n'), problems: [], moments: each.moments };
   }
   const moments = crowdOf && options.pictures ? await crowdPictures(lab, crowdOf, options.coming!) : [];
+  if (options.poolMost) holdPoolTo(options.poolMost);
   party = options.partners ? (await import('./perfPartners')).addPartners(options.partners, options.partnersClass, options.partnersUnseen) : null;
   const times = options.particles ?? 1;
   const unmultiplied = times > 1 ? (await import('./particlesTimes')).particlesTimes(times) : () => {};

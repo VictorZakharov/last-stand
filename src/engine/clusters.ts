@@ -19,6 +19,8 @@ export class Clustered {
   private asked = new WeakMap<Geometry, MeshClusters>();
   /** the geometries whose mesh the engine took clusters for, and that mesh's id */
   private taken = new WeakMap<Geometry, number>();
+  /** the geometries whose clusters the engine refused (past its largest buffer, #1595), drawn as any other since */
+  private refusedOnes = new WeakSet<Geometry>();
 
   constructor(private core: Core) {}
 
@@ -46,14 +48,20 @@ export class Clustered {
       this.taken.set(geometry, id);
       return;
     }
-    // Refused (clusters it can't draw): said no more, so the geometry is drawn as any other.
+    // Refused (clusters it can't draw, or no room for them): said no more, so the geometry is drawn as any other.
     this.taken.delete(geometry);
     this.asked.delete(geometry);
+    this.refusedOnes.add(geometry);
   }
 
   /** Whether `geometry`'s clusters are said and not refused: once drawn, it's handed over (its mesh made). */
   said(geometry: Geometry): boolean {
     return this.asked.has(geometry);
+  }
+
+  /** Whether the engine refused `geometry`'s clusters. */
+  refused(geometry: Geometry): boolean {
+    return this.refusedOnes.has(geometry);
   }
 
   /** Whether the engine draws `geometry` by its clusters. */

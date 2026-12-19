@@ -1532,6 +1532,25 @@ export class Engine {
         }
     }
     /**
+     * The pool's vertex buffer in bytes: as made, as taken, and as taken by meshes let go (packed away once they
+     * take half); and the meshes it refused for want of room, past the device's largest buffer (each drawn as any
+     * mesh).
+     * @returns {Float64Array}
+     */
+    pool_held() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.engine_pool_held(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF64FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 8, 8);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
      * Every flagged body posed onto its nodes, from its root as the page wrote it: how many were posed.
      * @returns {number}
      */
@@ -2055,6 +2074,14 @@ export class Engine {
      */
     set_plain_only(on) {
         wasm.engine_set_plain_only(this.__wbg_ptr, on);
+    }
+    /**
+     * Each of the pool's buffers held to at most `bytes` from now on, as a device of that limit holds them, for a
+     * lab: past it the pool packs, then refuses a mesh (drawn as any mesh).
+     * @param {number} bytes
+     */
+    set_pool_most(bytes) {
+        wasm.engine_set_pool_most(this.__wbg_ptr, bytes);
     }
     /**
      * The largest error the pool draws, in pixels on the screen (1 by default).
@@ -4470,7 +4497,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_6825(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_6829(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -4888,7 +4915,7 @@ function __wbg_get_imports() {
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 1976, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_6797);
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_6801);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0) {
@@ -4951,14 +4978,14 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_6825(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_6825(arg0, arg1, arg2, arg3);
+function __wasm_bindgen_func_elem_6829(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_6829(arg0, arg1, arg2, arg3);
 }
 
-function __wasm_bindgen_func_elem_6797(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_6801(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_6797(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_6801(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {
