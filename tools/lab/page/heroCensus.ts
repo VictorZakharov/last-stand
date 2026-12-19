@@ -61,7 +61,16 @@ function meshName(mesh: Mesh, merged: boolean): string {
   // (a sculpted piece's key, the hands' among them: an unnamed piece is otherwise its material's type alone)
   const key = (mesh.geometry.userData as { key?: string }).key;
   const said = key ? `${name} (${key})` : name;
-  return merged ? `merged ${said}` : said;
+  // (an unnamed piece is named by the joint it hangs from: the hands' skins are under their hand joints)
+  const joint = mesh.name ? '' : jointAbove(mesh);
+  const placed = joint ? `${said} on ${joint}` : said;
+  return merged ? `merged ${placed}` : placed;
+}
+
+/** The name of the nearest node over `node` that has one, or '' for none. */
+function jointAbove(node: Node): string {
+  for (let at = node.parent; at; at = at.parent) if (at.name) return at.name;
+  return '';
 }
 
 /** `hero`'s meshes drawn now, each with its triangles, the most first. */
