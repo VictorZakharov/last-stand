@@ -10,10 +10,10 @@ test('no builds say nothing', () => {
 
 test('each worker is summed apart, its first build first', () => {
   const line = mirrorBuildsLine([
-    { model: 'ranger', ms: 3000, engineMs: 40, at: 0, worker: 1 },
-    { model: 'mage', ms: 500, engineMs: 0, at: 0, worker: 0 },
-    { model: 'mage', ms: 1000, engineMs: 0, at: 3000, worker: 1 },
-    { model: 'warrior', ms: 2000, engineMs: 0, at: 4000, worker: 1 },
+    { model: 'ranger', ms: 3000, engineMs: 40, asked: 0, at: 0, worker: 1 },
+    { model: 'mage', ms: 500, engineMs: 0, asked: 0, at: 0, worker: 0 },
+    { model: 'mage', ms: 1000, engineMs: 0, asked: 0, at: 3000, worker: 1 },
+    { model: 'warrior', ms: 2000, engineMs: 0, asked: 0, at: 4000, worker: 1 },
   ]);
   assert.match(line, /worker 0: 1 built in 0\.5 s \(the first 0\.5 s, the rest 0 ms/);
   assert.match(line, /worker 1: 3 built in 6\.0 s \(the first 3\.0 s, the rest 2000 ms each in the median; the engine's load 40 ms/);
@@ -22,8 +22,8 @@ test('each worker is summed apart, its first build first', () => {
 
 test('each worker says when it began and was done, from the time given', () => {
   const line = mirrorBuildsLine([
-    { model: 'mage', ms: 1000, engineMs: 0, at: 12000, worker: 0 },
-    { model: 'mage', ms: 500, engineMs: 0, at: 13000, worker: 0 },
+    { model: 'mage', ms: 1000, engineMs: 0, asked: 11000, at: 12000, worker: 0 },
+    { model: 'mage', ms: 500, engineMs: 0, asked: 11500, at: 13000, worker: 0 },
   ], 10000);
-  assert.match(line, /from 2\.0 s to 3\.5 s\)/);
+  assert.match(line, /asked from 1\.0 s to 1\.5 s, built from 2\.0 s to 3\.5 s\)/);
 });

@@ -2095,6 +2095,9 @@ export class Player {
       this.farDetail.far, least);
     this.putBy();
     this.poseOwed += dt;
+    // (his mirror asked for as he's first stepped, not at his first turn to be posed: in the frames 63 partners coming
+    // in made long, the last of them asked 6.9 s on)
+    if (draw && this.apartTaking()) this.apartNow();
     const place = every > 1 ? G.players.indexOf(this) : -1;
     if (draw && !(place >= 0 && (++this.poseTurn + place) % every) && !(this.apartTaking() && this.apart?.busy)) {
       const owed = this.poseOwed;
