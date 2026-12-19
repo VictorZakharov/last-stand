@@ -133,7 +133,12 @@ export class SeeKinds {
         // its terrace gives it, a side wall opened on the paving past it he saw out of its window, a strip of lit
         // meadow in the room's far corner, from play "can see grass in top right corner", "you didn't fix the issue")
         if (TUNE.wallsSeenIn && see.walls && inside <= 0 && ROOMS.ready && seesIntoRoom(see.walls)) seenIn = SEEN_IN;
-        const [box, more] = ((inside > 0 || seenIn > 0) && see.walls ? [see.walls, see.porch] : see.floorBoxes) ?? [];
+        // (seen into from outside, its second box is the raised floor round the room, its terrace, not the porch
+        // alone: the engine opens the wall over ground past the room he doesn't see through it, at that floor's
+        // height on it and on the ground past it. With the porch alone, read at the terrace's height past its
+        // edge, the hall's side wall from over the hall stood whole over the meadow he saw round its corner)
+        const past = seenIn > 0 ? see.floorBoxes?.[0] : see.porch;
+        const [box, more] = ((inside > 0 || seenIn > 0) && see.walls ? [see.walls, past] : see.floorBoxes) ?? [];
         g[at + 12] = box ? box[0] : -1e5; g[at + 13] = box ? box[1] : -1e5;
         g[at + 14] = box ? box[2] : 1e5; g[at + 15] = box ? box[3] : 1e5;
         g[at + 8] = more ? more[0] : 0; g[at + 9] = more ? more[1] : 0;

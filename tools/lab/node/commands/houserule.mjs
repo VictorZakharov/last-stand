@@ -11,10 +11,12 @@ export default {
   help: 'a house from above: ground he sees shows, ground he does not stays covered',
   options: {
     only: { kind: 'text', usage: 'name', help: 'the views whose name holds this alone' },
+    canary: { kind: 'switch', help: 'its two canaries alone, as `lab rustcheck` plants them: a house left 85%, and a '
+      + 'room\'s walls read by their terrace\'s floor (`rust.wallsSeenIn` 0), each of which must be caught' },
     ...COMMON_OPTIONS,
   },
   async each(side, options) {
-    return side.command('houseRuleHere', { only: options.only ?? '' });
+    return side.command('houseRuleHere', { only: options.only ?? '', canary: options.canary === true });
   },
   finish(results, options, session) {
     return textWithPictureFiles(results, session.outFor('houserule'));
