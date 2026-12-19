@@ -3,6 +3,7 @@
 import {
   Attribute, Geometry, InstancedMesh, Mat4, Node, Skeleton, SkinnedMesh,
 } from './api/index.ts';
+import { Clustered } from './clusters';
 import type { Core } from './core';
 import { HANDED, PIPELINES } from './pipelinesAside';
 import { meshTaken, ownerName } from './slowMeshes';
@@ -37,8 +38,17 @@ export class Geometries {
   private sets = new WeakMap<InstancedMesh, SetEntry>();
   private skeletonFrames = new WeakMap<Skeleton, { frame: number; binds: { bind: number[]; at: number }[] }>();
   private forgetGen = 0;
+  /** the geometries' clusters handed to the engine's pool */
+  readonly clustered: Clustered;
 
-  constructor(private core: Core) {}
+  constructor(private core: Core) {
+    this.clustered = new Clustered(core);
+  }
+
+  /** `geometry`'s mesh in the engine as last handed over (0: none). */
+  idOf(geometry: Geometry): number {
+    return this.geometries.get(geometry)?.id ?? 0;
+  }
 
   /** What's kept of the geometry handed over forgotten: the next frame hands each over again. */
   forget(): void {
@@ -69,6 +79,8 @@ export class Geometries {
         floatsOf(attributes.uv), floatsOf(color), color?.itemSize ?? 3);
       core.freshViews();
       if (set) {
+        // (the pool keeps a copy of a mesh's vertices: written again, so are they)
+        this.clustered.handOver(geometry, entry.id);
         entry.version = version;
         core.stats.movedMeshes++;
         return entry.id;
@@ -100,6 +112,7 @@ export class Geometries {
       held.dispose();
     });
     this.geometries.set(geometry, { id, version, position, index, draws, indexVersion: index?.version ?? 0, dispose });
+    this.clustered.handOver(geometry, id);
     core.held.meshes++;
     core.stats.newMeshes++;
     core.freshViews();

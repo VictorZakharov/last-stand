@@ -23,6 +23,14 @@ export class Engine {
     free(): void;
     [Symbol.dispose](): void;
     /**
+     * Mesh `mesh` given clusters: `indices` every level's (the mesh's own vertices), `runs` two numbers a cluster
+     * (its first index, how many: at most 384, whole triangles), `bones` a cluster's bone (of the mesh's skin; 0
+     * where it has none), `balls` four floats a cluster (its middle and radius, in the mesh's own space as it
+     * was bound), `levels` two numbers a level, the finest first (how many clusters, its error in the mesh's
+     * units). Whether the engine took it: not on WebGL2, nor for a mesh it hasn't.
+     */
+    add_clusters(mesh: number, indices: Uint32Array | number[], runs: Uint32Array | number[], bones: Uint32Array | number[], balls: Float32Array | number[], levels: Float32Array | number[]): boolean;
+    /**
      * A material drawn by a shader of the page's, with up to 192 floats of that shader's own, its two maps and
      * (the third of `extra`) its volume.
      */
@@ -34,6 +42,18 @@ export class Engine {
      * written by the page into `node_locals`, ten floats a node by its id, and whether it's shown into `node_shown`.
      */
     add_node(parent: number): number;
+    /**
+     * A clustered mesh handed over: its vertices (`positions` and `normals` three floats each, `uvs` two), its
+     * indices (every level's clusters, a run each) and each cluster's run (two numbers each: its first index and
+     * how many, at most 384). Its id, for `add_pulled_tests`; 0 where the engine has none (WebGL2).
+     */
+    add_pulled(positions: Float32Array | number[], normals: Float32Array | number[], uvs: Float32Array | number[], indices: Uint32Array | number[], runs: Uint32Array | number[]): number;
+    /**
+     * Its clusters as the GPU's cut tests them (`TEST_FLOATS`, 16 each: the ball its error is measured over, its
+     * parents', the ball round its triangles, then its error, its parents' and its number), those whose parents'
+     * errors are largest first (`Clustered::tests`).
+     */
+    add_pulled_tests(id: number, tests: Float32Array | number[]): void;
     /**
      * A shader of the page's: WGSL for the lit shader's two hooks (lit/*.wgsl). Its id.
      */
@@ -221,6 +241,12 @@ export class Engine {
      */
     crowd_shown(): number;
     /**
+     * A clustered mesh drawn from the next frame on as its kept rows, with `material`, its cut made on the GPU
+     * for `view` (21 floats: the view and projection, the eye, how many pixels a metre takes a metre off, the
+     * largest error drawn in pixels). Called each frame the view moves; no rows draws nothing.
+     */
+    cut_pulled(id: number, material: number, view: Float32Array | number[]): void;
+    /**
      * What keeps the scene from being drawn straight onto the screen now, a bit each: 1 the screen has no sRGB
      * view, 2 more than one sample a pixel, 4 the scene isn't the screen's size, 8 a photo's look, 16 the grade
      * draws HDR, 32 the game didn't ask for it (none: it is, or will be once its making's pipelines are made).
@@ -241,6 +267,12 @@ export class Engine {
      */
     drawn_bones(): Float32Array;
     /**
+     * What the last frame's planned draws drew, mesh by mesh (`Engine::drawn_by_mesh`), for a harness to say what
+     * its triangles went on: three numbers a mesh, its id, the triangles the scene drew of it and those the sun's
+     * shadow drew of it.
+     */
+    drawn_by_mesh(): Float64Array;
+    /**
      * The last frame as the engine drew it (`drawn_frame`): its records, the page's, the nodes', the crowd's and
      * the kept ones drawn. A tape writes these down, so its replay draws what the frame drew.
      */
@@ -249,6 +281,10 @@ export class Engine {
      * Whether the scene is drawn straight onto the screen now (`Gpu::draws_direct`).
      */
     draws_direct(): boolean;
+    /**
+     * Mesh `mesh`'s clusters let go: drawn as any mesh again.
+     */
+    drop_clusters(mesh: number): void;
     drop_instances(id: number): void;
     /**
      * A run of kept records let go.
@@ -289,6 +325,10 @@ export class Engine {
      * with nothing in it (its passes, its particles).
      */
     hide_nodes(hidden: boolean): void;
+    /**
+     * A clustered mesh drawn no more (its buffers kept, for drawing again).
+     */
+    hide_pulled(id: number, material: number): void;
     hold_shadow(held: boolean): void;
     /**
      * Shaders of the page's drawn by one module from now on (joined.rs): their materials made after this draw
@@ -450,6 +490,11 @@ export class Engine {
      * The frame's time read if it has come back, with no frame drawn (`stats` says when it has).
      */
     poll_clock(): void;
+    /**
+     * What the pool drew last frame: its things, its draws (a material each), and the triangles of the levels it
+     * chose, before the cut left out what's out of view.
+     */
+    pool_drawn(): Uint32Array;
     /**
      * Every flagged body posed onto its nodes, from its root as the page wrote it: how many were posed.
      */
@@ -675,6 +720,15 @@ export class Engine {
      * The scene drawn by the lit shaders made for the plain levels alone, or not (`Gpu::set_plain_only`).
      */
     set_plain_only(on: boolean): void;
+    /**
+     * The largest error the pool draws, in pixels on the screen (1 by default).
+     */
+    set_pool_pixels(most: number): void;
+    /**
+     * The things drawn of a clustered mesh, kept until changed: `rows` as many rows as things (`ObjectRow`, 32
+     * floats each).
+     */
+    set_pulled_rows(id: number, rows: Float32Array | number[]): void;
     /**
      * The scene's samples a pixel and the sun's shadow map's side, as the page's quality level has them.
      */
@@ -1110,10 +1164,13 @@ export interface InitOutput {
     readonly armmemory_read: (a: number, b: number, c: number, d: any) => void;
     readonly armmemory_write: (a: number, b: number, c: number) => void;
     readonly drape_cloth: (a: number, b: number, c: any, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number) => void;
+    readonly engine_add_clusters: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => void;
     readonly engine_add_custom_material: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => number;
     readonly engine_add_material: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly engine_add_mesh: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number) => number;
     readonly engine_add_node: (a: number, b: number) => number;
+    readonly engine_add_pulled: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
+    readonly engine_add_pulled_tests: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_add_shader: (a: number, b: number, c: number) => number;
     readonly engine_add_skin: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly engine_add_texture: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
@@ -1155,12 +1212,15 @@ export interface InitOutput {
     readonly engine_crowd_set_off_drawn: (a: number, b: number, c: number) => number;
     readonly engine_crowd_shape: (a: number, b: number, c: number, d: number) => void;
     readonly engine_crowd_shown: (a: number) => number;
+    readonly engine_cut_pulled: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly engine_direct_blocks: (a: number) => number;
     readonly engine_draw_on_node: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
     readonly engine_drawn_bodies: (a: number, b: number) => void;
     readonly engine_drawn_bones: (a: number, b: number) => void;
+    readonly engine_drawn_by_mesh: (a: number, b: number) => void;
     readonly engine_drawn_records: (a: number, b: number) => void;
     readonly engine_draws_direct: (a: number) => number;
+    readonly engine_drop_clusters: (a: number, b: number) => void;
     readonly engine_drop_instances: (a: number, b: number) => void;
     readonly engine_drop_kept: (a: number, b: number, c: number) => void;
     readonly engine_drop_lights: (a: number) => void;
@@ -1173,6 +1233,7 @@ export interface InitOutput {
     readonly engine_globals: (a: number) => number;
     readonly engine_hdr: (a: number) => number;
     readonly engine_hide_nodes: (a: number, b: number) => void;
+    readonly engine_hide_pulled: (a: number, b: number, c: number) => void;
     readonly engine_hold_shadow: (a: number, b: number) => void;
     readonly engine_join_shaders: (a: number, b: number, c: number) => number;
     readonly engine_keep: (a: number, b: number, c: number) => number;
@@ -1208,6 +1269,7 @@ export interface InitOutput {
     readonly engine_particles_whole_fill: (a: number) => number;
     readonly engine_place_nodes: (a: number) => void;
     readonly engine_poll_clock: (a: number) => void;
+    readonly engine_pool_drawn: (a: number, b: number) => void;
     readonly engine_pose_crowd: (a: number) => number;
     readonly engine_prepare_wind: (a: number) => void;
     readonly engine_ready_material: (a: number, b: number, c: number, d: number) => void;
@@ -1260,6 +1322,8 @@ export interface InitOutput {
     readonly engine_set_particles_quarter: (a: number, b: number) => void;
     readonly engine_set_plain_maps: (a: number, b: number) => void;
     readonly engine_set_plain_only: (a: number, b: number) => void;
+    readonly engine_set_pool_pixels: (a: number, b: number) => void;
+    readonly engine_set_pulled_rows: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_set_quality: (a: number, b: number, c: number) => void;
     readonly engine_set_sharp_drawn: (a: number, b: number) => void;
     readonly engine_set_sight: (a: number, b: number, c: number, d: number, e: number) => void;
@@ -1417,8 +1481,8 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_6734: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_6762: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6794: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6822: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

@@ -20,7 +20,8 @@ import { syncCrowdUnder } from '../../engine/crowd';
 import { mulberry } from '../../util';
 import type { Model } from '../../types';
 import { baseOf, castsOf, piecesOf, placeAll, turnAll, type CrowdBody } from './crowd';
-import { farDetail, setWholeGeometry, type FarDetail } from './farDetail';
+import { farDetail, type FarDetail } from './farDetail';
+import { setWholeGeometry } from './wholeGeometry';
 
 /** whether a creature's body is drawn as one under the engine (1) or piece by piece (0), as its body joins; and
  *  whether its pieces, unseen, are left unplaced from frame to frame (1), placed where they're read

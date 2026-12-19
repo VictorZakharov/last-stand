@@ -6,6 +6,8 @@ import { G } from '../../../src/state';
 import { Vec3 } from '../../../src/engine/api/index.ts';
 import type { Mesh, Node } from '../../../src/engine/api/index.ts';
 import type { Player } from '../../../src/entities/player';
+import { RUST } from '../../../src/engine/index';
+import { registeredWhole } from '../../../src/entities/models/wholeGeometry';
 
 /** a man's silhouette's width against his height, from the front with his arms down: the pixels he covers are
  *  about his height on the screen squared times this */
@@ -19,6 +21,10 @@ interface Counted {
   tall: number;
   /** the triangles he's drawn with (his merged meshes and his pieces drawn on their own) */
   triangles: number;
+  /** the rung of the ladder he's drawn from (`heroLadder.ts`: 0 whole), where the commit has one */
+  rung: number;
+  /** his meshes drawn, each its name and triangles, the most first */
+  meshes: { name: string; triangles: number }[];
 }
 
 /** The census of one frame. */
@@ -26,6 +32,19 @@ export interface HeroCensus {
   heroes: Counted[];
   /** the triangles the engine drew in the scene's own pass (no shadow maps) */
   sceneTriangles: number;
+  /** what the engine's pool of clustered meshes drew (`heroClusters.ts`): the things, the triangles of the levels
+   *  it chose; the slots it draws are left out of each hero's count, which it can't tell apart */
+  pooled: { things: number; triangles: number };
+  /** a hero of each class's merged slots' triangles whole and on each rung, where the commit says */
+  rungs: { name: string; triangles: number[] }[];
+  /** the first hero's pieces heaviest on the top rung, where the commit says */
+  heaviest: { name: string; whole: number; top: number }[];
+}
+
+/** What of a hero's merged meshes the commit's heroes have (an A/B's other side may lack the pool). */
+interface MergedOf {
+  drawnMeshes(): Mesh[];
+  clusteredMeshes?(): Mesh[];
 }
 
 /** The triangles `mesh` draws: its index's or its points', within its draw range. */
@@ -40,14 +59,39 @@ function drawnByCamera(node: Node): node is Mesh {
   return (node as Mesh).isMesh === true && node.layers.test(G.camera.layers);
 }
 
-/** The triangles `hero` is drawn with now. */
-function heroTriangles(hero: Player): number {
-  let triangles = 0;
+/** What `mesh` is called in the census: its name, or its material's, and whether it's one of his merged. */
+function meshName(mesh: Mesh, merged: boolean): string {
+  const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+  const name = mesh.name || material?.name || material?.type || 'mesh';
+  // (a sculpted piece's key, the hands' among them: an unnamed piece is otherwise its material's type alone)
+  const key = (mesh.geometry.userData as { key?: string }).key;
+  const said = key ? `${name} (${key})` : name;
+  // (an unnamed piece is named by the joint it hangs from: the hands' skins are under their hand joints)
+  const joint = mesh.name ? '' : jointAbove(mesh);
+  const placed = joint ? `${said} on ${joint}` : said;
+  // (a piece the ladder never found is drawn whole at every rung)
+  const laddered = registeredWhole(mesh) ? placed : `${placed} [unladdered]`;
+  return merged ? `merged ${laddered}` : laddered;
+}
+
+/** The name of the nearest node over `node` that has one, or '' for none. */
+function jointAbove(node: Node): string {
+  for (let at = node.parent; at; at = at.parent) if (at.name) return at.name;
+  return '';
+}
+
+/** `hero`'s meshes drawn now, each with its triangles, the most first. */
+function heroMeshes(hero: Player): { name: string; triangles: number }[] {
+  const meshes: { name: string; triangles: number }[] = [];
   hero.obj.traverseVisible((node) => {
-    if (drawnByCamera(node)) triangles += trianglesOf(node);
+    if (drawnByCamera(node)) meshes.push({ name: meshName(node, false), triangles: trianglesOf(node) });
   });
-  for (const mesh of hero.heroAsOne.drawnMeshes()) triangles += trianglesOf(mesh);
-  return triangles;
+  const merged = hero.heroAsOne as unknown as MergedOf;
+  const pooled = new Set(merged.clusteredMeshes?.() ?? []);
+  for (const mesh of merged.drawnMeshes()) {
+    if (!pooled.has(mesh)) meshes.push({ name: meshName(mesh, true), triangles: trianglesOf(mesh) });
+  }
+  return meshes.sort((a, b) => b.triangles - a.triangles);
 }
 
 const _foot = new Vec3();
@@ -67,13 +111,73 @@ function onScreen(hero: Player, height: number): { seen: boolean; tall: number }
   return { seen, tall: seen ? (top - bottom) / 2 * height : 0 };
 }
 
+/** The rung `hero` is drawn from, 0 where the commit has no ladder (an A/B's other side). */
+function rungOf(hero: Player): number {
+  const merged = hero.heroAsOne as unknown as { rungNow?: number };
+  return merged.rungNow ?? 0;
+}
+
+/** How many of `heroes` stand on each rung, as `rung 0 ×12, rung 2 ×30`. */
+function rungsLine(heroes: Counted[]): string {
+  const counts = new Map<number, number>();
+  for (const hero of heroes) counts.set(hero.rung, (counts.get(hero.rung) ?? 0) + 1);
+  const rungs = [...counts.keys()].sort((a, b) => a - b);
+  return rungs.map((rung) => `rung ${rung} ×${counts.get(rung)}`).join(', ');
+}
+
+/** One hero as the frame drew him. */
+function censusOf(hero: Player, height: number): Counted {
+  const meshes = heroMeshes(hero);
+  const triangles = meshes.reduce((sum, mesh) => sum + mesh.triangles, 0);
+  return { ...onScreen(hero, height), triangles, rung: rungOf(hero), meshes };
+}
+
+/** The heaviest hero on the screen's meshes, the six with the most triangles. */
+function heaviestLine(seen: Counted[]): string {
+  const heaviest = [...seen].sort((a, b) => b.triangles - a.triangles)[0];
+  if (!heaviest) return '';
+  const parts = heaviest.meshes.slice(0, 6).map((mesh) => `${mesh.name} ${thousands(mesh.triangles)}`);
+  return `    the heaviest on the screen (${thousands(heaviest.triangles)}, rung ${heaviest.rung}): ${parts.join(', ')}`;
+}
+
+/** What of a hero's ladder the commit's heroes say (an A/B's other side may not). */
+interface RungsOf {
+  rungTriangles?(): number[];
+  heaviestOnTop?(most: number): { name: string; whole: number; top: number }[];
+}
+
+/** The first hero of each class's merged slots' triangles whole and on each rung. */
+function rungsOfEachClass(): { name: string; triangles: number[] }[] {
+  const seen = new Map<string, number[]>();
+  for (const hero of G.players) {
+    const triangles = (hero.heroAsOne as unknown as RungsOf).rungTriangles?.();
+    if (triangles && triangles[0] && !seen.has(hero.cls.id)) seen.set(hero.cls.id, triangles);
+  }
+  return [...seen].map(([name, triangles]) => ({ name, triangles }));
+}
+
+/** The ladder's line: each class's merged slots whole and on each rung. */
+function rungTrianglesLine(rungs: { name: string; triangles: number[] }[]): string {
+  const each = rungs.map((hero) => `${hero.name} ${hero.triangles.map(thousands).join(' / ')}`);
+  return `    the merged slots whole / on rungs 1 to 4: ${each.join('; ')}`;
+}
+
+/** The first hero's pieces heaviest on the top rung. */
+function heaviestOnTopLine(pieces: { name: string; whole: number; top: number }[]): string {
+  const each = pieces.map((piece) => `${piece.name} ${thousands(piece.whole)} to ${thousands(piece.top)}`);
+  return `    his pieces heaviest on the top rung: ${each.join(', ')}`;
+}
+
 /** The frame's heroes counted, every player shown (`sceneTriangles` from the engine's last frame). */
 export function countHeroes(sceneTriangles: number): HeroCensus {
   const height = G.renderer.domElement.height;
   const heroes = G.players
     .filter((hero) => hero.obj.visible && hero.obj.parent)
-    .map((hero) => ({ ...onScreen(hero, height), triangles: heroTriangles(hero) }));
-  return { heroes, sceneTriangles };
+    .map((hero) => censusOf(hero, height));
+  const pool = (RUST.bridge as { poolDrawn?: () => { things: number; triangles: number } } | null)?.poolDrawn?.();
+  const pooled = { things: pool?.things ?? 0, triangles: pool?.triangles ?? 0 };
+  const first = G.players[0]?.heroAsOne as unknown as RungsOf | undefined;
+  return { heroes, sceneTriangles, pooled, rungs: rungsOfEachClass(), heaviest: first?.heaviestOnTop?.(8) ?? [] };
 }
 
 /** `values`' share `at` (0 to 1) when sorted, 0 for none. */
@@ -85,6 +189,12 @@ function sharePoint(values: number[], at: number): number {
 
 const thousands = (value: number): string => `${(value / 1000).toFixed(1)}k`;
 const millions = (value: number): string => `${(value / 1e6).toFixed(2)}M`;
+
+/** What the engine's pool drew of the heroes' merged slots. */
+function poolLine(census: HeroCensus): string {
+  return `    by the engine's pool of clusters: ${census.pooled.things} merged slots, `
+    + `${millions(census.pooled.triangles)} triangles at the levels it chose (before its cut), counted apart`;
+}
 
 /** The census's lines: how many heroes were seen, how tall, their triangles, and the triangles a pixel of them. */
 export function heroCensusLines(census: HeroCensus): string[] {
@@ -103,6 +213,11 @@ export function heroCensusLines(census: HeroCensus): string[] {
     `    triangles each ${thousands(sharePoint(triangles, 0.5))} (most ${thousands(sharePoint(triangles, 1))}); `
       + `those on the screen ${millions(ofSeen)} of the scene's ${millions(census.sceneTriangles)} (${share}%), `
       + `those off it ${millions(ofUnseen)} (culled by the engine)`,
-    `    the pixels they cover about ${millions(pixels)}, ${(ofSeen / Math.max(1, pixels)).toFixed(1)} triangles a pixel`,
+    `    the pixels they cover about ${millions(pixels)}, ${(ofSeen / Math.max(1, pixels)).toFixed(1)} triangles a pixel; `
+      + `those on the screen on ${rungsLine(seen)}`,
+    ...(seen.length ? [heaviestLine(seen)] : []),
+    ...(census.pooled.things ? [poolLine(census)] : []),
+    ...(census.rungs?.length ? [rungTrianglesLine(census.rungs)] : []),
+    ...(census.heaviest?.length ? [heaviestOnTopLine(census.heaviest)] : []),
   ];
 }

@@ -2,7 +2,7 @@ import { rest, timedPose, type SpeechPose } from '../../audio/hollis/poses';
 import { articulate } from '../../audio/speech';
 import type { Model } from '../../types';
 import { speakingHeroes } from '../heroEmote';
-import { wholeGeometryOf } from './farDetail';
+import { wholeGeometryOf } from './wholeGeometry';
 import { FACES, faceY, mouthY } from './face';
 import { heroFace } from './head';
 import { beginFaceSpeech } from './keeperSpeech';
