@@ -19,7 +19,7 @@
       <!-- What's new (ui/whatsNew.ts): its badge the count of lines new since the tab was last opened -->
       <button class="tab" data-pause-tab="news" role="tab" aria-selected="false"><span class="wn-label">What's new</span><span class="wn-badge hidden"></span></button>
     </div>
-    <div class="pb-pages">
+    <div class="pb-pages" data-kit-keyed="">
       <section class="pb-page" data-pause-page="controls" role="tabpanel">
         <div class="controls-help"></div>
       </section>
@@ -175,6 +175,12 @@
            it never makes the box taller, its list scrolling -->
       <section class="pb-page off pb-news" data-pause-page="news" role="tabpanel">
         <div class="wn-list"></div>
+        <!-- its pager (ui/whatsNewPager.ts): where the columns sweep across, a day's date and count written each -->
+        <div class="wn-pager none">
+          <button class="wn-turn wn-newer off" aria-label="Newer" title="Newer">‹</button>
+          <div class="wn-pages"></div>
+          <button class="wn-turn wn-older" aria-label="Older" title="Older">›</button>
+        </div>
       </section>
     </div>
     <!-- Install alone: what the village's places open has no link here, the hall

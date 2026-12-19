@@ -253,10 +253,15 @@ const SHEET: Sheet = [
   { at: '.pb-page', flex: true, box: () => ({ direction: 'column', width: '100%', shrink: 0, minWidth: 0,
     padding: SHORT() ? [0, 12] : [2, 12] }) },
   { at: '.pb-page + .pb-page', box: { margin: [0, 0, 0, '-100%'] } },
-  // (its texts kept painted: shown again it's whole from its first frame, `keepsTexts`)
-  { at: '.pb-page.off', inSteps: true, hits: false, look: { opacity: 0, keepsTexts: true } },
-  // Prepare just the opening tab. The other pages already build in steps while the menu is open.
-  { at: '.pb-page.off', under: 'hidden', box: { display: 'none' } },
+  // (its texts kept painted: shown again it's whole from its first frame, `keepsTexts`; at opacity 0 it takes no
+  // hits, so it says nothing of them: said, its children were followed again as a tab was chosen, each told the page's
+  // hits. The pages are a keyed list, `data-kit-keyed`, so a page shown or hidden follows itself alone, not its
+  // siblings, #1557)
+  { at: '.pb-page.off', inSteps: true, look: { opacity: 0, keepsTexts: true } },
+  // Prepare just the opening tab and What's new. The other pages already build in steps while the menu is open; What's
+  // new is laid out unseen whatever the tab, its columns and dates worked out before its tab is chosen (built in steps
+  // as the menu opened, on a loaded PC it wasn't by a click 1 s after Esc, and its dates came 260 ms after it, #1557).
+  { at: '.pb-page.off:not(.pb-news)', under: 'hidden', box: { display: 'none' } },
   // (but while the guide covers the menu, `covered`: kept, every hidden tab's texts held the label atlas with the
   // guide's pages, and the words the guide showed next found no room and weren't drawn)
   { at: '.pb-page.off', under: 'covered', look: { opacity: 0, keepsTexts: false } },

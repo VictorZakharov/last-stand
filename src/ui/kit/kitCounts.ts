@@ -25,6 +25,14 @@ export const countLayoutRead = (): void => {
 /** How many times a box laid out was read so far (`countLayoutRead`). */
 export const layoutReads = (): number => layoutAsked;
 
+let followedNodes = 0;
+/** A node of a sheet followed (its rules gathered and sent): what a change costs the sheets, counted by the lab. */
+export const countFollowed = (): void => {
+  followedNodes++;
+};
+/** How many nodes the sheets have followed so far (`countFollowed`). */
+export const nodesFollowed = (): number => followedNodes;
+
 /** A change sent the engine. */
 export const countSent = (): void => {
   sent++;

@@ -21,6 +21,26 @@
   phase held 111 ms, against the commit before's 271 and 132. That 111 to 146 ms frame is the war cry's own and comes
   with the row hidden too; not looked into.
 - `--scenario resolution --variants qualityVerylow --view third --scale 1.25 --seconds 9 --listed 50 --dawn` opens Performance and activates the menu buttons for High, Medium, Low and Very low three times. It checks the active button and resumes with Escape after each pick. The engine draws the menu, so this exercises the click handlers without testing pointer placement. Read the first High phase separately from opening the pause menu and from later visits. For 6GF4-NV4W the first switch stalled for 243 ms, including 224 ms in four `DeviceBase::APICreateShaderModule` calls on CrGpuMain. WebGPU now shares the lit modules and specializes the plain shading at pipeline creation.
+- `--scenario news --seconds 5 --js --listed 30` opens the pause menu, then its What's new tab, and turns the wheel
+  over the columns to their far end and back and forth there (`news.mjs`; #1557, from play: "loading whats new take
+  like 1-2sec, should be instant", "shows extra dates at the end"), each filmed (`end-N-news-opening.png`, each
+  frame its time from the click, and `end-N-news-wheel.png`, the pager's band) and the page read every frame from
+  Esc on: whether the column marks and the dates were made before the click, when the pager first showed and when
+  its count stood, and through the wheel the most shown against at rest and how often they were written (more than at
+  rest says `problem`). The tab is clicked 1 s after Esc, a hand's way to it: on a loaded PC at 30 frames a second
+  the menu's hidden pages weren't built 0.5 s after it. With the list written as the tab first opened, its lines
+  showed 230 to 430 ms after the click, the pager 800 ms, its phase holding frames of 222, 70, 63 and 56 ms (the
+  sheet following the column marks as they flipped, `followOwn`); written at boot and worked out behind the menu's
+  other tabs, all of it is drawn in the first frame filmed after the click, the phase's worst frame 63 ms (the page
+  followed whole as its `.off` comes off). `--js` adds 30 to 40 ms to that frame. With the menu's own class a
+  switch of its tree (#1557) the page's script is some 20 ms of that frame, and what's left is the browser's own
+  `Layout` of the page's mirror (21 to 33 ms), not the kit's: the mirror's What's new kept laid out (not
+  `display: none`) moved it to the next frame unchanged. `--variants newsKept` keeps the tab chosen (its cookie),
+  so the menu opens by Esc straight onto What's new, and the run is read from Esc: any frame of its own that changes
+  after it shows is the shift the owner saw as it first opened (none now); each run also closes the menu and opens
+  it again on What's new (`reopen pause`). The lab's `ui --states pauseNews` reads layout boxes on a fixed clock,
+  which never showed either: it counts the changes after the tab is chosen and after the menu opens on it instead
+  (`newsAhead.ts`).
 - `--scenario drag` drags the browser's own window by its edge as the owner did (#1236: "FPS drops to 30 if I resize
   aggressively", "cut 1/3 of width, then expand back, and do it 10 times in a row"): a new width every 16 ms by CDP's
   `Browser.setWindowBounds`, to 2/3 of the window and back in 500 ms, ten times (`drag.mjs`), its phases still

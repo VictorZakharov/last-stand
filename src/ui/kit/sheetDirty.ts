@@ -118,7 +118,10 @@ function concerned(target: Node, change: Change = ANY): void {
     // also made unrelated sheets read their layout while the browser was still styling the menu.
     for (const tree of followed) {
       const root = tree.element;
-      if (target.contains(root) || root.contains(target) || root.id === 'readying'
+      // (its own tree told what changed, so a switch of its class wakes only the nodes it matched, `rootSwitched`:
+      // followed whole, the pause menu's `news` made choosing What's new follow all 357 of its nodes, #1557)
+      if (root === target) changedFor(tree, target, change);
+      else if (target.contains(root) || root.contains(target) || root.id === 'readying'
         || (target.id === 'bug-report' && root.id === 'pause')
         || (target.id === 'inspect' && root.id === 'befriend-ask')) againFor(tree, change);
     }

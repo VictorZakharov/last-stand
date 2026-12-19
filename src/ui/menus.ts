@@ -281,6 +281,7 @@ export function initMenus(h: MenuHooks): void {
   hooks = h;
   watchLobbyStowed($('#menu'));
   $('#war-solo').onclick = () => { sfx.click(); hooks.startSolo(); };
+  onFrame(fitClosedPause);
   $('#btn-start').onclick = () => { sfx.click(); hooks.start(); };
   $('#btn-summary').onclick = () => { sfx.click(); hooks.summaryDone(); };
   $('#btn-fall-revive').onclick = () => { sfx.click(); hooks.reviveTraining(); };
@@ -2021,7 +2022,9 @@ function choosePauseTab(tab: PauseTab): void {
   pauseTab(tab);
   const pages = document.querySelector<HTMLElement>('#pause .pb-pages');
   if (pages) {
-    pages.scrollTop = 0;
+    // (the drawn list's scroll alone where the kit draws it: the page's copy, out of sight, laid out whole to be set,
+    // 20 ms of the What's new tab's click, #1557)
+    if (!pages.closest('.kit-mirror')) pages.scrollTop = 0;
     scrollToTop(pages);
   }
   writeCookie(PAUSE_TAB_COOKIE, tab);
@@ -2043,6 +2046,8 @@ function selectPausePage(tab: PauseTab): void {
   document.querySelectorAll<HTMLElement>('[data-pause-page]').forEach((page) => {
     page.classList.toggle('off', page.dataset.pausePage !== tab);
   });
+  // (a switch of the menu's sheet: What's new's list scrolls only while it's the tab, `whatsNewSheet.ts`)
+  document.getElementById('pause')?.classList.toggle('news', tab === 'news');
 }
 
 /** how long Abandon run is held before it abandons (ms) */
@@ -2082,20 +2087,42 @@ export function showPause(v: boolean): void {
     renderShakeOptions();
     renderTraceOptions();
     renderHdrOptions();
-    // the hour is the village's alone (a biome keeps its own light)
-    $('.hour-row').classList.toggle('hidden', G.arena.place !== 'village' || G.mode === 'run');
     renderHourOption();
-    // in the lobby there is no run to abandon; in co-op it leaves the others to it
-    // (nor for a host out of it already whose partners play on: his game runs their fight until it ends)
-    $('#btn-abandon').classList.toggle('hidden', G.mode !== 'run' || runsOthersFight());
-    // (Install is the lobby's: on a phone held sideways its row took 38 px of the pages' cell in a run)
-    document.querySelector('#pause .pb-links')?.classList.toggle('hidden', G.mode === 'run');
-    // (short beside the title: what it costs is its tooltip)
-    $('#btn-abandon').textContent = isCoop() ? 'Leave the run' : 'Abandon run';
-    $('.pause-note').classList.toggle('hidden', !isCoop() || G.mode !== 'run');
-    $('.pause-note').textContent = runsOthersFight()
-      ? 'Your partners fight on: you go back to the sanctuary with them when the run ends.'
-      : 'Playing together, the game goes on: your hero stands still until you resume.';
+    fitPauseToPlay();
   }
   $('#pause').classList.toggle('hidden', !v);
+  // (laid out unseen while it's closed, so it opens as it will be drawn: `prepareHidden`)
+  if (!v) preparePause();
+}
+
+/** `element`'s words set to `text`, only where they differ (set alike, they're written afresh all the same). */
+function sayIfNew(element: Element, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+/**
+ * The pause menu's rows that follow what's being played (the hour, Abandon run, the lobby's links, co-op's note): set
+ * as it opens, and each frame while it's closed, so the layout made unseen ahead of its opening is the one it opens
+ * with (#1557: kept from the village into a run, the lobby's links row left What's new 20 px shorter unseen than it
+ * opened, and its lines moved into other columns on the screen). Nothing is written where nothing changed.
+ */
+function fitPauseToPlay(): void {
+  // the hour is the village's alone (a biome keeps its own light)
+  $('.hour-row').classList.toggle('hidden', G.arena.place !== 'village' || G.mode === 'run');
+  // in the lobby there is no run to abandon; in co-op it leaves the others to it
+  // (nor for a host out of it already whose partners play on: his game runs their fight until it ends)
+  $('#btn-abandon').classList.toggle('hidden', G.mode !== 'run' || runsOthersFight());
+  // (Install is the lobby's: on a phone held sideways its row took 38 px of the pages' cell in a run)
+  document.querySelector('#pause .pb-links')?.classList.toggle('hidden', G.mode === 'run');
+  // (short beside the title: what it costs is its tooltip)
+  sayIfNew($('#btn-abandon'), isCoop() ? 'Leave the run' : 'Abandon run');
+  $('.pause-note').classList.toggle('hidden', !isCoop() || G.mode !== 'run');
+  sayIfNew($('.pause-note'), runsOthersFight()
+    ? 'Your partners fight on: you go back to the sanctuary with them when the run ends.'
+    : 'Playing together, the game goes on: your hero stands still until you resume.');
+}
+
+/** `fitPauseToPlay` each frame while the pause menu is closed. */
+function fitClosedPause(): void {
+  if ($('#pause').classList.contains('hidden')) fitPauseToPlay();
 }
