@@ -461,7 +461,7 @@ async function poseApartCaughtUp(): Promise<void> {
 }
 
 /** What the pose worker did since the count was last read, as a line, while it poses the partners
- *  (`--tune poseApart.on=1`): the poses sent, laid on the copies and not fitting, the worker's time a pose, its errors. */
+ *  (on by default, `--tune poseApart.on=0` off): the poses sent, laid on the copies and not fitting, the worker's time a pose, its errors. */
 function poseApartLine(): string[] {
   const tuned = POSE_APART_MODULE?.POSE_APART;
   if (!tuned || (!tuned.on && !tuned.check)) return [];

@@ -7,7 +7,7 @@ export default {
   summary: 'the pose worker held to the page: every plain pose of the hero made in a worker and by a twin on the '
     + 'page from the same inputs, every joint and cloth buffer compared to the bit, over range\'s scenarios, '
     + 'every skill and a sit',
-  help: 'co-op partners can be posed in workers (src/entities/poseApart.ts, models/pose.worker.ts: ?poseApart=1); '
+  help: 'co-op partners can be posed in workers (src/entities/poseApart.ts, models/pose.worker.ts; ?poseApart=0 off); '
     + 'this check makes every plain pose of the local hero twice, by a twin of his model on the page and by its '
     + 'mirror in a worker, from the very inputs sent, and compares each pose the worker sends back with the '
     + 'twin\'s: every node\'s place, turn, size and shown, every cloth and bow buffer written',
