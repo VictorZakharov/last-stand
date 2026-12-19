@@ -57,17 +57,17 @@ export function simplifiedIndex(simplify: Simplifier, index: Uint32Array, positi
 /** a point's place and looks are taken as the same within this (m, and a colour's or a map place's unit) */
 const WELD_WITHIN = 1e-5;
 
-/** `index` with each point that shares an earlier one's place, colour and map place (its normal aside) taken as
- *  that one, and the triangles left of no size dropped. */
-export function welded(index: Uint32Array, positions: Float32Array, looks: Looks): Uint32Array {
+/** `index` with each point that shares an earlier one's place taken as that one, and the triangles left of no size
+ *  dropped: a merged hero's pieces with no index of their own (each triangle its own three points) differ in their
+ *  looks corner by corner, and welded only where those matched too, his heaviest gave up none. */
+export function welded(index: Uint32Array, positions: Float32Array): Uint32Array {
   const points = positions.length / 3;
   const first = new Map<string, number>();
   const to = new Uint32Array(points);
   const snap = (value: number): number => Math.round(value / WELD_WITHIN);
   for (let point = 0; point < points; point++) {
     const place = [0, 1, 2].map((axis) => snap(positions[point * 3 + axis]));
-    const look = [3, 4, 5, 6, 7].map((float) => snap(looks[point * LOOK_FLOATS + float]));
-    const key = [...place, ...look].join(',');
+    const key = place.join(',');
     const earlier = first.get(key);
     if (earlier === undefined) first.set(key, point);
     to[point] = earlier ?? point;
@@ -87,9 +87,9 @@ function rungIndex(simplify: Simplifier, index: Uint32Array, positions: Float32A
   detail: Detail, looks: Looks | null): Uint32Array | null {
   const count = index.length;
   const flags: ('ErrorAbsolute' | 'Prune')[] = ['ErrorAbsolute', 'Prune'];
-  // (over its points welded where only their normals differ: a procedural piece's faces each have their own, and
-  // the simplifier collapses no edge across such a split, so 6 cm of error kept 38% of a hero, 42 to 46k)
-  if (looks) index = welded(index, positions, looks);
+  // (over its points welded by their place: a procedural piece's faces each have their own, and the simplifier
+  // collapses no edge across such a split, so 6 cm of error kept 38% of a hero, 42 to 46k)
+  if (looks) index = welded(index, positions);
   const weights = LOOK_WEIGHTS.map((weight) => weight * detail.error * (detail.looks ?? 1));
   let [fewer] = looks
     ? simplify.simplifyWithAttributes(index, positions, 3, looks, LOOK_FLOATS, weights, null, 3, detail.error, flags)
