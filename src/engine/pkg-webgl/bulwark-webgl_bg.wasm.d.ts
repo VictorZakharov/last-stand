@@ -124,6 +124,7 @@ export const engine_ready_material: (a: number, b: number, c: number, d: number)
 export const engine_ready_material_apart: (a: number, b: number, c: number, d: number, e: number) => void;
 export const engine_ready_material_layers: (a: number, b: number, c: number, d: number, e: number) => void;
 export const engine_ready_material_outline: (a: number, b: number, c: number, d: number) => void;
+export const engine_ready_material_pooled: (a: number, b: number) => void;
 export const engine_ready_material_quarter: (a: number, b: number, c: number, d: number) => void;
 export const engine_ready_material_sharp: (a: number, b: number, c: number) => void;
 export const engine_records: (a: number, b: number) => number;
@@ -329,8 +330,8 @@ export const swarmsimulation_step: (a: number, b: number, c: number, d: number, 
 export const windfield_count: (a: number) => number;
 export const windfield_draw: (a: number, b: number, c: number, d: number) => void;
 export const windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-export const __wasm_bindgen_func_elem_6794: (a: number, b: number, c: number, d: any) => void;
-export const __wasm_bindgen_func_elem_6822: (a: number, b: number, c: any, d: any) => void;
+export const __wasm_bindgen_func_elem_6797: (a: number, b: number, c: number, d: any) => void;
+export const __wasm_bindgen_func_elem_6825: (a: number, b: number, c: any, d: any) => void;
 export const __wbindgen_export: (a: number, b: number) => number;
 export const __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
 export const __wbindgen_export3: (a: number, b: number, c: number) => void;

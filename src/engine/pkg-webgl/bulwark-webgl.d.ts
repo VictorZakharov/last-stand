@@ -524,6 +524,11 @@ export class Engine {
      */
     ready_material_outline(material: number, skinned: boolean, raw: boolean): void;
     /**
+     * A material's pool pipelines made ahead of its first draw in the pool (`Gpu::ready_material_pooled`): for
+     * a mesh given clusters.
+     */
+    ready_material_pooled(material: number): void;
+    /**
      * A material's pipeline at a quarter of the scene's pixels where it's drawn straight onto the screen, made
      * ahead of its first draw (`Gpu::ready_material_quarter`).
      */
@@ -1276,6 +1281,7 @@ export interface InitOutput {
     readonly engine_ready_material_apart: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_ready_material_layers: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_ready_material_outline: (a: number, b: number, c: number, d: number) => void;
+    readonly engine_ready_material_pooled: (a: number, b: number) => void;
     readonly engine_ready_material_quarter: (a: number, b: number, c: number, d: number) => void;
     readonly engine_ready_material_sharp: (a: number, b: number, c: number) => void;
     readonly engine_records: (a: number, b: number) => number;
@@ -1481,8 +1487,8 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_6794: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_6822: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6797: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6825: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

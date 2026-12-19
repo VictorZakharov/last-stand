@@ -309,6 +309,9 @@ export const farPool = {
   takes: null as (() => boolean) | null,
   /** a geometry's clusters let go of the pool (its piece swapped it for another) */
   release: null as ((geometry: Geometry) => void) | null,
+  /** a hero's piece the pool may take one day, told as he's built (`heroClusters.ts`: its pool's pipelines made
+   *  then, never at its first pooled frame, far into a fight) */
+  may: null as ((mesh: Mesh) => void) | null,
 };
 
 /** how many times each hero's piece had its geometry swapped by its model (a glove put on, a fist shut) */
@@ -503,6 +506,7 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
       const cards = mat.alphaTest > 0;
       if (!cards && !rungsSettled(mesh.geometry, rungs)) settled = false;
       const pair: Pair = { mesh, whole: mesh.geometry, cards, rungs: new Array<Geometry | null>(rungs).fill(null) };
+      if (!foe) farPool.may?.(mesh);
       if (makeRungs(pair)) pairs.push(pair);
     };
     if (Array.isArray(root)) root.forEach(visit);

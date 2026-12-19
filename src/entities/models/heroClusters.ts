@@ -218,6 +218,9 @@ export function clusterPiece(mesh: Mesh, whole: Geometry, rungs: readonly (Geome
 
 farPool.piece = clusterPiece;
 farPool.release = unclusterGeometry;
+farPool.may = (mesh: Mesh): void => {
+  if (pieceWanted(mesh)) RUST.bridge?.readyPooled(mesh.geometry, mesh.material as LitMaterial);
+};
 farPool.takes = (): boolean => !!HERO_CLUSTERS.on && !!HERO_CLUSTERS.pieces && RUST.backend === 'webgpu';
 
 /** `slot`'s clusters let go: drawn by the ladder again. */

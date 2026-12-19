@@ -1,7 +1,7 @@
 // What the scene holds handed to the engine ahead of its first frame: each mesh's geometry, its materials with
 // their maps, and the pipeline each will draw with, so a place first shown, a warm-up's sample or a skill's
 // effect first cast compiles nothing in the frame it's first drawn in.
-import type { InstancedGeometry, Material, Mesh, Node, SkinnedMesh, World } from './api/index.ts';
+import type { Geometry, InstancedGeometry, Material, Mesh, Node, SkinnedMesh, World } from './api/index.ts';
 import { perfClock } from '../core/perfClock';
 import type { SeeThrough } from '../core/seeThrough';
 import type { BootRequest } from './webglLinks';
@@ -65,7 +65,34 @@ export class Ahead {
   /** told of each mesh handed over: its first records written then where they wait (`Draws.writeAhead`) */
   prepared: (mesh: Mesh) => void = () => {};
 
+  /** the geometries the pool may draw one day (`poolMay`), and the materials made ready on each geometry: the pool
+   *  draws whatever mesh has a geometry it holds the clusters of, with that mesh's material */
+  private mayPool = new WeakSet<Geometry>();
+  private readiedOn = new WeakMap<Geometry, Set<number>>();
   constructor(private core: Core, private geometries: Geometries, private materials: Materials) {}
+
+  /**
+   * `geometry` one the pool may draw (a hero's piece, as he's built): the pool's pipelines made now for every material
+   * made ready on it, and for any made ready on it after. The pool makes a material's as it first comes into its cut,
+   * and Hailfletch's arrows, sharing the bow's arrows' geometry in a material of their own, were first pooled far into
+   * a fight: three pipelines asked for in play (`lab perf arrowRain`, frame 101).
+   */
+  poolMay(geometry: Geometry, material: AnyMaterial): void {
+    if (this.core.engine.backend() !== 'webgpu') return;
+    this.mayPool.add(geometry);
+    const id = this.materials.materialId(material);
+    if (id) this.core.engine.ready_material_pooled(id);
+    for (const readied of this.readiedOn.get(geometry) ?? []) this.core.engine.ready_material_pooled(readied);
+  }
+
+  /** `id` made ready on `geometry`: its pool's pipelines too where the pool may draw it. */
+  private readiedFor(geometry: Geometry, id: number): void {
+    let ids = this.readiedOn.get(geometry);
+    if (!ids) this.readiedOn.set(geometry, ids = new Set());
+    if (ids.has(id)) return;
+    ids.add(id);
+    if (this.mayPool.has(geometry)) this.core.engine.ready_material_pooled(id);
+  }
 
   /**
    * What the scene holds that the engine hasn't met handed over ahead of its first frame, hidden or not, for up to
@@ -224,6 +251,7 @@ export class Ahead {
       const sharp = isLettered(material) && !counted;
       if (!queue) {
         this.core.engine.ready_material(id, skinned, counted);
+        if (!counted) this.readiedFor(geometry, id);
         // (what bears lettering: its pipeline at the screen's pixels with it, or its first draw there is left out)
         if (sharp) this.core.engine.ready_material_sharp(id, skinned);
       }
