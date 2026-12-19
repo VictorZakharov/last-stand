@@ -587,6 +587,12 @@ export class HeroAsOne {
     return this.slots.filter((slot) => !slot.shadowOnly && slot.mesh.parent).map((slot) => slot.mesh);
   }
 
+  /** A harness's: each drawn slot's own geometry and the one it's drawn from now (a rung's, or its own). */
+  slotsDrawn(): { name: string; whole: Geometry; drawn: Geometry }[] {
+    const drawn = this.built ? this.slots.filter((slot) => !slot.shadowOnly && slot.mesh.parent) : [];
+    return drawn.map((slot) => ({ name: slot.mesh.name, whole: slot.wholeGeo, drawn: slot.mesh.geometry }));
+  }
+
   /** A harness's: his drawn slots' triangles whole and on each rung (a slot with no such rung counted whole). */
   rungTriangles(): number[] {
     const drawn = this.built ? this.slots.filter((slot) => !slot.shadowOnly) : [];
