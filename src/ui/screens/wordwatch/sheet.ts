@@ -41,7 +41,7 @@ export const WORDWATCH: Sheet = [
   { at: '.ww-console', flex: true, box: e => {
     const giving = e.classList.contains('giving') && !e.classList.contains('viewing');
     const narrow = giving && innerWidth < 560;
-    return { ...(narrow ? column : row), width: Math.min(windowShare(.97).w, unit(giving ? 722 : e.classList.contains('waiting') ? 380 : 494)),
+    return { ...(narrow ? column : row), width: Math.min(windowShare(.97).w, unit(e.classList.contains('serving') ? 620 : giving ? 722 : e.classList.contains('waiting') ? 380 : 494)),
       height: Math.min(rail() - px(2), unit(82)), gap: unit(narrow ? 2 : tight() ? 7 : 14),
       padding: [0, unit(tight() ? 14 : 24)] };
   }, paint: turnFrame, look: { shadow: shade } },
@@ -90,7 +90,7 @@ export const WORDWATCH: Sheet = [
   { at: '.ww-pause svg', picture: [20, 20], box: () => ({ width: unit(17), height: unit(17) }) },
   { at: '.ww-react.off', hits: false, look: { opacity: .36 } },
   { at: '.ww-views .ww-button', look: { fill: '#101622', border: '#101622' } },
-  { at: '.ww-button.active, .ww-go, .ww-back', look: { fill: ['#ffe3a1', '#d7a355'], border: gold }, text: { color: '#211617', weight: 700 } },
+  { at: '.ww-button.active, .ww-go, .ww-back, .ww-grab, .ww-sip', look: { fill: ['#ffe3a1', '#d7a355'], border: gold }, text: { color: '#211617', weight: 700 } },
   { at: '.ww-button', hover: { lit: 1.2, ring: gold } },
   { at: '.ww-leave, .ww-end', look: { fill: '#402430', border: '#995950' }, text: { color: '#ffd3ba' } },
   { at: '.ww-tools .ww-button', when: wideBar, box: () => ({ height: unit(37), padding: [0, unit(innerWidth < 1060 ? 8 : 14)] }) },
@@ -101,6 +101,11 @@ export const WORDWATCH: Sheet = [
     box: () => ({ width: unit(23), height: unit(23) }) },
   { at: '.ww-actions .ww-leave', when: wideBar,
     box: () => ({ border: [0, 0, 0, 1] }), look: { border: '#69513f' }, text: { color: '#ffc4aa' } },
+  { at: '.serving .ww-tray', flex: true, box: () => ({ ...row, grow: 1, gap: unit(tight() ? 6 : 12) }) },
+  { at: '.ww-cup-info', flex: true, box: () => ({ ...column, ...stretch, alignItems: 'start', gap: unit(2) }) },
+  { at: '.ww-cup-title', text: () => ({ ...title(tight() ? 14 : 18), align: 'start', whole: false }) },
+  { at: '.ww-cup-status', text: () => ({ size: unit(tight() ? 12 : 15), align: 'start', color: cream }) },
+  { at: '.ww-tray .ww-button', box: () => ({ height: unit(tight() ? 30 : 44) }) },
   { at: '.ww-go, .ww-resume', flex: true, box: () => ({ ...row, gap: unit(8),
     padding: [0, unit(tight() ? 10 : 22)], height: unit(tight() ? 30 : 44) }),
     text: () => ({ size: unit(tight() ? 14 : 17) }) },
@@ -276,6 +281,7 @@ export const WORDWATCH: Sheet = [
       const brew = e.getAttribute('data-brew')!;
       return { key: 'ww-brew-' + brew, size: [128, 128], paint: c => tankard(c, brew) };
     } },
+  { at: '.ww-cup-art', box: () => ({ width: unit(tight() ? 30 : 44), height: unit(tight() ? 30 : 44) }) },
   { at: '.ww-gestures', flex: true, box: () => ({ direction: 'column', gap: unit(7), shrink: 0 }) },
   { at: '.table-emote', flex: true, hits: true, box: () => ({ ...column, ...stretch, height: unit(short() ? 68 : 94),
     gap: unit(5), padding: unit(2), border: 1 }),

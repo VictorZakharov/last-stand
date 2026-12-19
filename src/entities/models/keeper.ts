@@ -182,6 +182,8 @@ export interface HandGoal {
    *  his walk's lean, twist and bob take the hand along, as a hero's weapon is held, and the hand isn't eased after it.
    *  Sent to a place on the floor's frame, a carried mug chased his walking body: a hand 6 cm a frame, `lab tavern` */
   carried?: boolean;
+  /** A mug kept level through the walk, with the elbow tucked in. */
+  levelMug?: boolean;
 }
 
 /** His body for the frame, the brain's (world/tavern.ts): his root's place and turn are set by it beforehand. */
@@ -531,7 +533,7 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
    *  the arm keeps out of his body, the turn nearest last frame's that does; and where none does, `wrist` (world)
    *  pushed out of his chest and belly. A goal at his side or across him took his forearm through his chest and apron
    *  (from play: "in many many animations his arm goes through his body"). */
-  const keepOffBody = (left: boolean, wrist: Vec3, pole: Vec3): void => {
+  const keepOffBody = (left: boolean, wrist: Vec3, pole: Vec3, levelMug = false): void => {
     const i = left ? 0 : 1, [shoulder, elbow] = left ? [j.shoulderL, j.elbowL] : [j.shoulderR, j.elbowR];
     pushOutOf(wrist, P.foreR + ARM_OFF_BODY);
     const target = chestLocal(wrist);
@@ -547,7 +549,10 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     }
     // (eased towards the clear turn, never swung round in a frame; and back to his natural elbow when clear of himself)
     const wanted = Math.abs(bestTurn) > 0.02 && best <= 0.003 ? bestTurn * 0.97 : bestTurn;
-    elbowTurn[i] += clamp(wanted - elbowTurn[i], -ELBOW_TURN_MOST, ELBOW_TURN_MOST);
+    // Small changes in chest sway can swap the winning pole by a whole search step.
+    // Settle into the new angle gradually while carrying a level mug.
+    const limit = levelMug ? Math.min(ELBOW_TURN_MOST, 1.6 * frameDt) : ELBOW_TURN_MOST;
+    elbowTurn[i] += clamp(wanted - elbowTurn[i], -limit, limit);
     pole.applyAxisAngle(axisL, elbowTurn[i]);
     void poleBest;
   };
@@ -588,7 +593,7 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     // (laid flat, the wrist a palm's length back from the palm's middle and over it, then moved as for a grip)
     if (g.flat) wrist.copy(g.at).addScaledVector(flatWay.copy(g.flat).setY(0).normalize(), -FLAT_HAND.back).setY(g.at.y + FLAT_HAND.over);
     const passes = g.held || g.grip ? 4 : g.flat ? 3 : 1;
-    if (KEEPER_ARMS.offBody) keepOffBody(left, wrist, pole);
+    if (KEEPER_ARMS.offBody) keepOffBody(left, wrist, pole, g.levelMug);
     const seat = () => {
       if (g.held) {
         heldWay[i] = { thing: g.held, dir: heldDir[i].copy(dir), spin: g.spin ?? 0, floor: g.floor };

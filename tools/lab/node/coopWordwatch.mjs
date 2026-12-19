@@ -93,6 +93,41 @@ export async function wordwatch(pair, lines, pictures, home = false) {
       return problems;
     }
   }
+  if (pair.pages.length === 2) {
+    // Have the guest ask. Neither the order nor a full return spends a bonus.
+    const guest = async (cup, state, frames) => {
+      await act(1, { cup });
+      for (let i = 0; i < frames; i += 36) {
+        await pair.run(36);
+        const [host, other] = await read();
+        if (host.drink !== 'Drinks') throw Error('Guest controls on host');
+        if (other.drink === state) return;
+      }
+      throw Error('Guest ' + cup + ' expected ' + state + ', got ' + (await act(1)).drink);
+    };
+    await guest('order', 'Served', 2700);
+    const ledgers = () => Promise.all(pair.pages.map(p => pair.call(p, 'coopTavernLedger', {})));
+    const first = await ledgers();
+    await guest('grab', 'Holding', 144);
+    await pair.run(55);
+    await guest('down', 'Served', 180);
+    const returned = await ledgers();
+    const cider = first[0].find(m => m.brew === 'cider' && m.place.at === 'table');
+    if (!cider || ![...first, ...returned].every(list => {
+      const m = list[cider.id];
+      return m && m.full === 1 && !m.dirty && m.place.at === 'table' &&
+        m.place.x === cider.place.x && m.place.z === cider.place.z;
+    })) throw Error('Cider changed hands or seats across games');
+    await guest('grab', 'Holding', 144);
+    await pair.run(54);
+    await guest('sip', 'Empty', 432);
+    const drinks = await Promise.all(pair.pages.map(p => pair.call(p, 'coopTavernBeer', { id: cider.id })));
+    if (drinks[0].drunk !== 'none' || drinks[1].drunk !== 'cider') problems.push('Wrong seated hero fortified');
+    const empties = await ledgers();
+    if (!empties.every(list => list[cider.id].place.at === 'table' && list[cider.id].dirty))
+      problems.push('The empty mug did not return to both tables');
+    lines.push('Guest put down the cider, picked it back up and drank. Both games saw the empty.');
+  }
   await act(1, { leave: true });
   await pair.run(48);
   if (!(await act(0)).score.includes('seated')) problems.push('Deal survived a seat leaving');

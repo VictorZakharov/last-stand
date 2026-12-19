@@ -152,7 +152,7 @@ const chapters = [
     ['Solo and co-op', 'Find eight Suns in six clues. Alone, you are the Reader. With two players, one gives clues and one guesses. With three, the two Readers take turns guessing.'],
     ['Four to eight players', 'Sun and Moon race to find their eight seals. Pick Keeper or Reader on your team. Two players can share a role and alternate on their team’s turns. Leaving ends the deal.'],
     ['Board, Tilt and Room', 'Pick words in Board. In Tilt or Room, drag to orbit and scroll to zoom. Return to Board to make a pick.'],
-    ['At the table', 'Log lists the players and recent turns. Order a free brew from Bertram. Press X or tap Emotes to wave, cheer, clap, think, nod or shake your head. Room shows the gesture and returns you to your view.']],
+    ['At the table', 'Log lists the players and recent turns. Order a free brew. In Room, grab your mug, put it down or drink. Bertram collects the empty. Press X or tap Emotes to wave, cheer, clap, think, nod or shake your head. Room shows the gesture and returns you to your view.']],
 ] as const;
 
 export function instructions(index = 0): void {

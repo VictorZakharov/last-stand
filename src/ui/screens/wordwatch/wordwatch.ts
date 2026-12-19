@@ -9,7 +9,7 @@ import { aleBoost } from '../../../game/aleBoost';
 import { seatSpot, seatTaken } from '../../../world/seats';
 import { goUse, villageObject } from '../../../game/village';
 import { BREW_IDS, BREWS, TABLES, type BrewId } from '../../../data/tavern';
-import { drinkChoice } from '../../../game/drinkChoice';
+import type { CupState } from '../../../world/tableService';
 import { G } from '../../../state';
 import { stageCamera } from '../../../core/renderer';
 import { villageUse } from '../../../game/villageUses';
@@ -37,7 +37,7 @@ const short = (name: string) => Array.from(name).slice(0, 12).join('');
 let shown: Table = { seats: [] }, count = 1, panel = '';
 const myTurn = (v: View) => !v.result && actor(v) === mySeat();
 
-let order: BrewId | undefined, orderedAt = 0, collectedAt = 0;
+let order: BrewId | undefined, orderedAt = 0, cup: CupState | undefined;
 function sitOnStool(): void {
   const sitting = G.player.sitting;
   const index = myPlace()?.chair ?? sitting.seat?.wordwatch;
@@ -52,7 +52,6 @@ function sitOnStool(): void {
 }
 
 function drinks(): void {
-  if (order) return;
   el('orders').replaceChildren(...BREW_IDS.map(brew => {
     const b = document.createElement('button');
     const active = aleBoost.waiting && aleBoost.brew === brew;
@@ -65,37 +64,58 @@ function drinks(): void {
       + '<div class="ww-copy">' + gives + ' · ' + waves + ' waves</div></div>'
       + '<div class="ww-buy">' + (active ? 'Active' : 'Order') + '</div>';
     b.onclick = () => {
-      if (order || !G.arena.rooms.tavern?.serveAle?.(G.player, brew)) {
+      if (order || !G.arena.rooms.tavern?.tavern?.().orderAtSeat(brew)) {
         label('panel-title', 'Bertram is away');
         return;
       }
       order = brew;
       orderedAt = performance.now();
-      collectedAt = 0;
-      label('drinks-label', 'Pouring…');
       details('');
+      syncView();
     };
     return b;
   }));
 }
+const statusText = {
+  Pouring: 'Bertram is pouring', Coming: 'On the way', Served: 'At your seat',
+  Holding: 'In hand', Drinking: 'Drinking', Returning: 'Setting down', Empty: 'Waiting for pickup',
+};
 function service(): void {
   if (!order) return;
-  const now = performance.now();
-  if (drinkChoice.shown) {
-    drinkChoice.choose('drink');
-    label('drinks-label', 'Drinking');
-  } else if (collectedAt && !G.player.casting && aleBoost.waiting && aleBoost.brew === order) {
-    clearOrder();
-    const v = shown.game;
-    if (v?.left && myTurn(v)) label('hint', 'Pick a word  ·  ' + v.left + ' left');
-    if (panel === 'Drinks') details(panel);
-  } else if (now - orderedAt > 90000) clearOrder();
-  else if (!G.player.chessPose && now - collectedAt > 1500 && G.arena.rooms.tavern?.tavern?.().collectOrder(order)) {
-    collectedAt = now;
-    label('drinks-label', 'Served');
-  }
+  const next = G.arena.rooms.tavern?.tavern?.().cupState();
+  // Give a guest's order time to reach the host. Once confirmed, never expire
+  // a full cup while its owner is thinking or Bertram has other seats to visit.
+  if (!next && !cup && performance.now() - orderedAt < 5000) return;
+  if (!next) clearOrder();
+  else if (next === cup) return;
+  else cup = next;
+  if (shown.game?.left && myTurn(shown.game) && (next === 'Served' || next === 'Empty') && el('hint').textContent?.startsWith('Room ·'))
+    label('hint', 'Pick a word  ·  ' + shown.game.left + ' left');
+  syncView();
 }
-function clearOrder(): void { order = undefined; label('drinks-label', 'Drinks'); }
+function syncCup(): void {
+  const room = camera === 'room' && !!order;
+  const state = cup ?? 'Pouring';
+  toggle('tray', room);
+  toggle('prompt', !room);
+  el('console').classList.toggle('serving', room);
+  label('resume', room ? 'Board' : 'Return to board');
+  label('drinks-label', order ? state : 'Drinks');
+  if (!room || !order) return;
+  toggle('seal', false);
+  toggle('cup-info', innerWidth >= 500 || !['Holding', 'Served'].includes(state));
+  toggle('cup-art', innerWidth >= 610);
+  el('cup-art').dataset.brew = order;
+  label('cup-title', BREWS[order].def.name);
+  label('cup-status', statusText[state]);
+  toggle('grab', state === 'Served');
+  toggle('sip', state === 'Holding');
+  toggle('down', state === 'Holding');
+}
+function clearOrder(): void {
+  order = cup = undefined;
+  label('drinks-label', 'Drinks');
+}
 function exitSeat(): void {
   if (locked() && (isHost() || isGuest())) details('End this deal?');
   else close();
@@ -139,11 +159,16 @@ function syncView(): void {
   toggle('play', !free && !waiting);
   el('console').classList.toggle('waiting', !free && waiting);
   el('console').classList.toggle('viewing', free);
+  syncCup();
 }
 function chooseView(view: Perspective, orbit?: ReturnType<typeof cameraOrbit>): void {
   returnTo = undefined;
   camera = view;
   hoverCard(-1);
+  if (!orbit && view === 'room' && order) {
+    const seat = reactionOrbit();
+    if (seat) orbit = { ...seat, yaw: seat.yaw + (G.player.cls.id === 'ranger' ? -.37 : .93), tilt: .31, distance: 1.7 };
+  }
   setLook(view, orbit);
   for (const [name, mode] of Object.entries(views)) {
     el(name).classList.toggle('active', mode === view);
@@ -240,7 +265,7 @@ function details(name: string): void {
   if (name === 'Result' && shown.game) return showResult(shown.game);
   label('panel-title', name === 'Drinks' ? 'Ember & Oak' : name);
   toggle('end', name === 'End this deal?');
-  toggle('orders', name === 'Drinks' && !order);
+  toggle('orders', name === 'Drinks');
   toggle('tabs', name === 'Rules');
   toggle('gestures', name === 'Emotes');
   if (name === 'Rules') return instructions();
@@ -260,8 +285,7 @@ function details(name: string): void {
     : shown.seats.map(s => ({ role: jobs(shown.seats.length)[s.role] ?? 'Choosing', name: s.id === myPlace()?.id ? 'You' : short(s.name) }));
   const names = players.map(p => p.role + ' · ' + p.name);
   const lines = name === 'End this deal?' ? ['Leaving ends this round for everyone. You can stay and finish the watch.']
-    : name === 'Drinks' ? [order ? BREWS[order].def.name + ' · ' + el('drinks').textContent + ' · Watch in Room view.'
-      : 'On the house  ·  Bertram serves you at your seat. Choose one bonus for your next run. A new drink replaces the last.']
+    : name === 'Drinks' ? ['On the house · Choose a bonus for your next run. Open Room to grab your mug, drink or put it down.']
     : ['At the table', ...names, 'Recent plays', ...(v?.history.length ? v.history : ['No cards played yet.'])];
   if (name === 'Log') {
     el('info').setAttribute('aria-label', lines.join('. '));
@@ -403,6 +427,7 @@ function close(): void {
   if (!seated()) return;
   returnTo = undefined;
   stopEmote();
+  if (order) G.arena.rooms.tavern?.tavern?.()?.leaveSeat();
   leave();
   fillStools([]);
   if (G.player.sitting.guided) G.player.sitting.stand();
@@ -418,7 +443,7 @@ function close(): void {
   showId('wordwatch', false);
   for (const card of el('grid').querySelectorAll('button')) card.removeAttribute('aria-label');
   el('info').replaceChildren();
-  stageCamera(null);
+  stageCamera(null, matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
 function init(): void {
@@ -431,7 +456,7 @@ function init(): void {
       b.className = 'ww-card';
       b.addEventListener('click', () => {
         if (G.player.casting?.skill.def.ale) {
-          label('hint', 'Finish your drink, then pick');
+          label('hint', 'Room · Drink or put down your mug');
           return;
         }
         if (!b.disabled && !panel && !dealing() && !looking()) {
@@ -466,7 +491,13 @@ function init(): void {
   el('pause').onclick = () => input.pressed.add('escape');
   el('leave').onclick = exitSeat;
   el('end').onclick = close;
-  el('drinks').onclick = () => details('Drinks');
+  el('drinks').onclick = () => order ? chooseView('room') : details('Drinks');
+  for (const [name, action] of [['grab', 'grab'], ['sip', 'drink'], ['down', 'down']] as const) {
+    el(name).onclick = () => {
+      if (!order || panel || camera !== 'room' || emotePlaying()) return;
+      G.arena.rooms.tavern?.tavern?.().cupAction(action);
+    };
+  }
   cameraControls();
   aboveKeyboard(document.getElementById('wordwatch')!, word());
   window.addEventListener('resize', () => { if (seated()) { focusTable(); syncView(); } });

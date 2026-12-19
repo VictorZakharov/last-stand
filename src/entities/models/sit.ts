@@ -6,6 +6,7 @@ import { Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import type { SitState } from '../../types';
 import { reachArm, type Joints } from './rig';
 import { clampWrist } from './anatomy';
+import { layOn, poseHand, type Hand } from './hands';
 import { groundHeight } from '../../world/ground';
 import { tunable } from '../../core/tuning';
 import { SEAT } from '../../world/seatKit';
@@ -145,6 +146,13 @@ const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
 
 const _foot = new Vec3(), _up = new Vec3(), _on = new Vec3(), _now = new Vec3();
 const _pole = new Vec3(), _q = new Quat(), _bone = new Quat();
+// The hand's -Y runs down the fingers, -Z out of the palm. Point forward
+// with a slight turn towards the centre, independently of the splayed knees.
+const palmDown = new Quat().setFromAxisAngle(new Vec3(1, 0, 0), -Math.PI / 2);
+const tableTurn = [1, -1].map(sign =>
+  new Quat().setFromAxisAngle(new Vec3(0, 1, 0), -sign * .32).multiply(palmDown));
+const tablePole = [.55, -.85, -1];
+const tabletop = { at: new Vec3(), normal: new Vec3(0, 1, 0) };
 const _shoulderWas = new Quat(), _elbowWas = new Quat();
 /** a side's arm as the pose before the rest had it (a drink's: its shoulder, elbow and hand), for a hand left free */
 const _freeArm = [new Quat(), new Quat(), new Quat()];
@@ -169,7 +177,8 @@ export function restHands(
 ): void {
   if (!s || s.w <= 0) return;
   const floor = onFloor(s), [along, over, out] = floor ? SIT_POSE.knee : SIT_POSE.rest;
-  const pole = floor ? SIT_POSE.floorPole : SIT_POSE.pole, P = j.P, w = satBy(s);
+  const pole = floor ? SIT_POSE.floorPole : s.tableTop !== undefined ? tablePole : SIT_POSE.pole;
+  const P = j.P, w = satBy(s);
   j.root.updateMatrixWorld(true);
   for (const side of sides) {
     const left = side === 0, sign = left ? 1 : -1;
@@ -189,6 +198,12 @@ export function restHands(
       // (brought back along the thigh itself: back along the shin's line, a fist rose to his chest)
       thigh.getWorldPosition(_foot).sub(knee.getWorldPosition(_up));
       _on.addScaledVector(_foot, -further);
+    }
+    // Rest the wrists in front of the shoulders, leaving the sides clear for service.
+    else if (s.tableTop !== undefined) {
+      const scale = j.root.scale.x;
+      const lift = .026 + .135 * Math.sin(Math.PI * freed);
+      j.root.localToWorld(_on.set(sign * .17 / scale, (s.tableTop + lift) / scale, (left ? .4 : .385) / scale));
     }
     else thigh.localToWorld(_on.set(sign * (out + (turn?.out?.[side] ?? 0)), -P.thighL * (along + further), P.thighR + over + rise + (turn?.over?.[side] ?? 0)));
     j.chest.worldToLocal(_on);
@@ -224,7 +239,8 @@ export function restHands(
     // (an empty hand laid on the bone it rests on: its fingers along it, its palm onto it. Left with the arm's turn as
     // it hung, it stood beside the knee palm up, touching nothing)
     const bone = floor ? (left ? j.kneeL : j.kneeR) : thigh;
-    bone.getWorldQuaternion(_bone);
+    if (!floor && s.tableTop !== undefined) j.root.getWorldQuaternion(_bone).multiply(tableTurn[side]);
+    else bone.getWorldQuaternion(_bone);
     hand.parent!.updateWorldMatrix(true, false);
     hand.parent!.getWorldQuaternion(_q).invert().multiply(_bone);
     hand.quaternion.slerp(_q, w);
@@ -233,6 +249,23 @@ export function restHands(
     // holds, which a clamp would turn in the world: the warrior's shield went 50 cm with no hand on it)
     clampWrist(hand.quaternion, left, hand.quaternion, undefined, WRIST_INSIDE);
     leftFree(j, side, freed);
+  }
+}
+
+// The class poses still grip their hidden weapons. Replace those poses before
+// a card tap or emote takes over. Leave the serving hand to the mug at contact.
+const both = [0, 1];
+export function tableHands(j: Joints, s: SitState, left: Hand, right: Hand, drinking: number, reach: number): void {
+  restHands(j, s, both, undefined, 0, both, 1, freeHands(drinking, reach));
+  for (const side of both) {
+    const hand = side === 0 ? left : right;
+    const closing = side === drinking ? reach : 0;
+    if (closing >= 1) continue;
+    // Let the finger pads settle on the wood, even on a larger or shorter hand.
+    if (closing === 0 && s.w >= 1 && s.tableTop !== undefined) {
+      j.root.localToWorld(tabletop.at.set(0, s.tableTop / j.root.scale.y, 0));
+      layOn(hand, tabletop);
+    } else poseHand(hand, .09 + .5 * closing * closing, .12 - .03 * closing);
   }
 }
 

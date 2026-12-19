@@ -12,6 +12,7 @@ import { gaitRate, legLength, LookAt, type LegIK } from './models/ik';
 import { stepVelocity } from './movement';
 import { foeNear, Sitting } from './sitting';
 import { bedPose } from '../furniture/game/bedRest';
+import { wordwatchTop } from '../world/wordwatchSeats';
 import { flippingGlass, glassPose } from '../game/hourglass';
 import { drawingCup, stillPose } from '../furniture/game/copperStill';
 import { recitalPose, puttingAway } from '../furniture/game/recital';
@@ -1633,6 +1634,9 @@ export class Player {
   }
 
   faceTowards(p: Vec3, instant = false): void {
+    // A table drink follows the seat. Clicking a HUD button must not turn
+    // the hero away from the mug during the lift or the return.
+    if (this.sitting.guided && this.casting?.skill.def.ale) return;
     const a = Math.atan2(p.x - this.pos.x, p.z - this.pos.z);
     this.facing = instant ? a : angleDamp(this.facing, a, 18, G.dt);
   }
@@ -2111,6 +2115,7 @@ export class Player {
           : Maths.clamp(this.chessQuiet + (chess ? owed / 0.85 : -owed / 1.05), 0, 1);
       }
       const seat = this.local ? this.sitting.pose : this.remote.sit.w > 0 || this.remote.sit.before > 0 ? this.remote.sit : null;
+      if (seat) seat.tableTop = G.arena.room === 'tavern' ? wordwatchTop(this.pos) : undefined;
       const resting = bedPose(this.model, seat, t);
       const idle = this.standsIdle(move, action);
       this.animateModel({
