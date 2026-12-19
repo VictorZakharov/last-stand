@@ -13,7 +13,7 @@
 import type { Lab, Report } from './lab';
 import { G } from '../../../src/state';
 import { frameRect } from '../../../src/core/renderer';
-import { bloodMask } from '../../../src/core/bloodEdges';
+import { bloodMask, fitBloodMask } from '../../../src/core/bloodEdges';
 import { takePhoto } from '../../../src/ui/photo';
 
 /** what `resize` takes */
@@ -285,6 +285,8 @@ async function checkCanvas(lab: Lab, played: PlayedWindow, rebuilds: Rebuilds,
       + `(bottom ${frame.bottom}), the canvas ${canvas.width}x${canvas.height}`);
   }
 
+  // (the blood mask paints lazily when low-health blood shows; trigger it here to verify it fits step 1's aspect)
+  fitBloodMask(frame.width, frame.height, true);
   const mask = bloodMask.image as { width: number; height: number };
   const maskAspect = mask.width / Math.max(1, mask.height);
   const windowAspect = step1.width / Math.max(1, step1.height);

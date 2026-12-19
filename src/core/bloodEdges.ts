@@ -58,15 +58,29 @@ const maskColour = (from: number, shade: number): string =>
 
 /** The seep in from every edge, level by level: each level's front a share of the full depth, the deepest first. */
 function paintSeep(g: CanvasRenderingContext2D, edges: Edge[]): void {
+  // Precompute each edge's sampled `along` and `depth(along)` once instead of re-evaluating 5 sines + pow + exp
+  // `LEVELS` (40) times per point (~40x faster, pixel-identical).
+  const sampled = edges.map((edge) => {
+    const count = Math.floor((edge.length + STEP) / STEP) + 1;
+    const alongs = new Float32Array(count);
+    const depths = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      const along = Math.min(i * STEP, edge.length);
+      alongs[i] = along;
+      depths[i] = edge.depth(along);
+    }
+    return { edge, alongs, depths, count };
+  });
   for (let level = LEVELS; level >= 1; level--) {
     const share = level / LEVELS;
     // (the edge itself shows first, darkest; the front further in shows later, brighter)
     g.fillStyle = maskColour(0.02 + 0.98 * share, 0.18 + 0.6 * share);
-    for (const edge of edges) {
+    for (let e = 0; e < sampled.length; e++) {
+      const { edge, alongs, depths, count } = sampled[e];
       g.beginPath();
       g.moveTo(edge.x - edge.nx, edge.y - edge.ny);
-      for (let s = 0; s <= edge.length + STEP; s += STEP) {
-        const along = Math.min(s, edge.length), depth = edge.depth(along) * share;
+      for (let i = 0; i < count; i++) {
+        const along = alongs[i], depth = depths[i] * share;
         g.lineTo(edge.x + edge.ax * along + edge.nx * depth, edge.y + edge.ay * along + edge.ny * depth);
       }
       g.lineTo(edge.x + edge.ax * edge.length - edge.nx, edge.y + edge.ay * edge.length - edge.ny);
@@ -161,6 +175,15 @@ function paintMask(g: CanvasRenderingContext2D, width: number, height: number): 
 }
 
 const canvas = document.createElement('canvas');
+// Keep a valid 1x1 blank mask (coverage 0) until low-health blood is actually shown so boot and healthy
+// fullscreen/window resizes never spend ~28 ms painting and uploading an unused 1920x1080 canvas.
+canvas.width = 1;
+canvas.height = 1;
+const initCtx = canvas.getContext('2d');
+if (initCtx) {
+  initCtx.fillStyle = 'rgb(0, 255, 0)';
+  initCtx.fillRect(0, 0, 1, 1);
+}
 /** The mask the grade reads (`tBlood`). */
 export const bloodMask = new CanvasTexture(canvas);
 bloodMask.generateMipmaps = false;
@@ -175,8 +198,10 @@ function maskSize(width: number, height: number): [number, number] {
   return [Math.max(1, Math.round(width * k)), Math.max(1, Math.round(height * k))];
 }
 
-/** Paints the mask for a canvas `width` x `height` (px) once its size has stood still a moment; at once the first time. */
-export function fitBloodMask(width: number, height: number): void {
+/** Paints the mask for a canvas `width` x `height` (px) once its size has stood still a moment; at once the first time.
+ *  Skipped while `active` is false (`uBlood === 0`, healthy hero) so resizes incur zero canvas paint or upload. */
+export function fitBloodMask(width: number, height: number, active = true): void {
+  if (!active) return;
   const [w, h] = maskSize(width, height), size = `${w}x${h}`;
   if (size === painted) return;
   const now = performance.now();

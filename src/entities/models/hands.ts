@@ -1128,8 +1128,8 @@ function* shutColoursSteps(at: Float32Array, out: Float32Array, open: Attribute)
   const invSteps = 1 / steps.length;
   const colour = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
-    // Yield every 64 vertices so background hero builds behind a 144 Hz village keep each slice under ~1 ms.
-    if (i > 0 && (i & 63) === 0) yield;
+    // Yield every 32 vertices so background hero builds behind a 144 Hz village keep each slice under ~1 ms.
+    if (i > 0 && (i & 31) === 0) yield;
     const i3 = i * 3;
     const ax = at[i3], ay = at[i3 + 1], az = at[i3 + 2];
     const ox = out[i3], oy = out[i3 + 1], oz = out[i3 + 2];

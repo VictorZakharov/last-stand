@@ -20,7 +20,7 @@ import { bodyShape, clampWrist, GRIPPED_FLEXION, twistAngle } from './anatomy';
 import { curve, PoseFade, type Keys } from './motion';
 import { buildFlask, drink, drinkUp, holdFlask, DRINK_SHEATHED } from './flask';
 import { backcloth, fittings, guardHairs, sun } from './warriorDress';
-import { taperTube, plate, edgeTube, strap, belt, buckle, stud, disc, furTufts, furTuftsSteps, Skirt, SkirtLimbs, armOffThigh, merge, scaleUV, lod, type SurfaceFn, type JointPoint } from './armor';
+import { taperTube, plate, edgeTube, strap, belt, buckle, stud, disc, furTuftsSteps, Skirt, SkirtLimbs, armOffThigh, merge, scaleUV, lod, type SurfaceFn, type JointPoint } from './armor';
 import { heroHeads, headSteps, headFor, buildNeck, toGroup, handSkin, HEAD_MM, type HeadSpec } from './head';
 import { NECKLINE_BACK, onTunic, tunicCutSteps, SetInShoulders, type ArmBlend } from './tunic';
 import { buildHand, drawnSkin, poseHand, hold, loosen, closeFist, wrapPoses, readyShutSkinSteps, seat, seatHeld, fistReach, fistTurn, fistOn, gripTurn, bare, handCapsules, SLANT, fistLength } from './hands';
@@ -877,7 +877,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     const md = disc(0.04, 0.014);
     projectUV(md, steelRegion('disc'), (x, y) => [(x / 0.04 + 1) / 2, (y / 0.04 + 1) / 2]);
     A.add(md, engraved, sh, [s * 0.095, 0.07, 0.07], [-0.5, s * 0.75, 0]);
-    A.add(furTufts(rng, 44, (i, o) => {
+    A.add(yield* furTuftsSteps(rng, 44, (i, o) => {
       const a = (rng() - 0.5) * 3; o.p.set(s * (0.1 + Math.cos(a) * 0.04), -0.06, Math.sin(a) * 0.1); o.d.set(s * 0.6, -0.8, Math.sin(a) * 0.5);
     }, 0.045, 0.009), furM, sh);
     yield;
@@ -899,7 +899,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     yield;
     // (the straps lying on the arm as it's shaped there: round rings stood off it where it's hollow)
     for (const h of [0.13, 0.21]) S.add(strap(Array.from({ length: 16 }, (_, k) => { const phi = (k / 16) * Math.PI * 2, r = sleeveR(h, phi) + 0.001; return V(s * Math.cos(phi) * r, -h, Math.sin(phi) * r); }), 0.024, 0.006, true), leather, sh);
-    H.add(furTufts(rng, 40, (i, o) => { const a = (i / 40) * Math.PI * 2; o.p.set(Math.sin(a) * 0.06, -0.035, Math.cos(a) * 0.06); o.d.set(Math.sin(a), 0.6, Math.cos(a)); }, 0.035, 0.009), furM, el);
+    H.add(yield* furTuftsSteps(rng, 40, (i, o) => { const a = (i / 40) * Math.PI * 2; o.p.set(Math.sin(a) * 0.06, -0.035, Math.cos(a) * 0.06); o.d.set(Math.sin(a), 0.6, Math.cos(a)); }, 0.035, 0.009), furM, el);
     H.add(scaleUV(lathe([[0.052, -0.26], [0.06, -0.2], [0.066, -0.1], [0.07, -0.05], [0.068, -0.035]], 16), 2, 1), leather, el);
     // its top closed under the elbow's fur (through the eyes, with the fur hidden, it would show open)
     H.add(shapes.circle(0.069, 16).rotateX(-Math.PI / 2), leather, el, [0, -0.037, 0]);
@@ -957,7 +957,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     for (const y of [0.05, -0.075]) A.add(belt(0.088, 0.086, y, 0.02, 0.006, 0, 14), leather, kn);
     // the boot's shaft from below the knee to the ankle, and a fur cuff over its top
     S.add(scaleUV(lathe([[0.056, -0.42], [0.064, -0.37], [0.077, -0.27], [0.085, -0.16], [0.088, -0.11], [0.086, -0.1]], 18), 2, 1.5), leather, kn, [0, 0, 0.005], [0, 0, 0], [1, 1, 1.06]);
-    S.add(furTufts(rng, 48, (i, o) => { const a = (i / 48) * Math.PI * 2; o.p.set(Math.sin(a) * 0.086, -0.105, Math.cos(a) * 0.091); o.d.set(Math.sin(a), 0.7, Math.cos(a)); }, 0.04, 0.01), furM, kn);
+    S.add(yield* furTuftsSteps(rng, 48, (i, o) => { const a = (i / 48) * Math.PI * 2; o.p.set(Math.sin(a) * 0.086, -0.105, Math.cos(a) * 0.091); o.d.set(Math.sin(a), 0.7, Math.cos(a)); }, 0.04, 0.01), furM, kn);
     for (const y of [-0.23, -0.34]) {
       const r = 0.087 + (y + 0.16) * 0.12;
       S.add(belt(r, r * 1.06, y, 0.02, 0.006, 0, 16), leatherDark, kn);
@@ -1280,7 +1280,13 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
   // (through the eyes the weapons are placed after the pose's fade, so they fade on their own: each hand's, a
   // two-hander's by its right)
   const eyesR = new ViewFade(), eyesL = new ViewFade();
-  const clothes = S.build(), gloves = H.build(), sleeves = B.build(), plates = A.build();
+  const clothes = S.build();
+  yield;
+  const gloves = H.build();
+  yield;
+  const sleeves = B.build();
+  yield;
+  const plates = A.build();
   const harness: Node[] = [...plates, ...shells, ...links, ...clasp, skirtMesh, ...tassets.map((t) => t.g)];
   const furs = [...clothes, ...plates, ...gloves].filter((m) => m.material === furM).map((m) => { m.userData.fur = true; return new FurSway(m, furM); });
   const elbowFur = [j.elbowL, j.elbowR].flatMap((e) => e.children.filter((c) => c.userData.fur));
