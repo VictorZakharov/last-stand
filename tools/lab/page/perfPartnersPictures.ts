@@ -14,7 +14,8 @@ import { G } from '../../../src/state';
 
 /** frames stepped after the ladder is switched, so every partner's rung and his merged slots have settled */
 const SETTLE_FRAMES = 30;
-/** frames stepped once the partners are held, for their walk to come to a stand before the first picture */
+/** frames stepped once the partners are held, for their walk to come to a stand and their heads to come round to
+ *  rest before the first picture */
 const STAND_FRAMES = 90;
 /** the most frames to wait, the browser let go after each, for the pool to take every slot (cut in a worker) */
 const POOL_FRAMES = 600;
@@ -79,14 +80,21 @@ async function picturedWith(lab: Lab, way: Way, sceneTriangles: () => number): P
  *  ladder, the pool and their walk left as they were. */
 export async function picturePartners(lab: Lab, sceneTriangles: () => number): Promise<Pictured[]> {
   const was = { ladder: HERO_LADDER.on, pool: HERO_CLUSTERS.on };
+  const glanced = G.players.map((hero) => hero.glances);
   const pictured: Pictured[] = [];
   PARTNERS_HELD.at = G.time;
+  // (their glances held: an idle hero looks round as the frames go, and between two ways' pictures the mages'
+  // heads had turned from a profile to the camera, which a review took for the ladder's fault)
+  for (const hero of G.players) hero.glances = false;
   try {
     await lab.step(STAND_FRAMES);
     for (const way of WAYS) pictured.push(await picturedWith(lab, way, sceneTriangles));
     return pictured;
   } finally {
     PARTNERS_HELD.at = null;
+    G.players.forEach((hero, at) => {
+      hero.glances = glanced[at] ?? true;
+    });
     HERO_LADDER.on = was.ladder;
     HERO_CLUSTERS.on = was.pool;
   }
