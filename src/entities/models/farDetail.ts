@@ -259,7 +259,13 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
 
   const show = (want: number): void => {
     for (const pair of pairs) {
-      ownGeometry(pair);
+      // (its rungs made again of the geometry swapped in: each is kept by the geometry it's of, so a fist that shuts
+      // and opens makes them once; left none, a warrior moving drew his 14k hands whole at every rung)
+      // (those not made yet are found again as the simplifier moves on)
+      if (ownGeometry(pair)) {
+        makeRungs(pair);
+        if (!pair.cards && !rungsSettled(pair.whole, pair.rungs.length)) settled = false;
+      }
       const geometry = rungGeometry(pair, want);
       if (pair.mesh.geometry !== geometry) pair.mesh.geometry = geometry;
     }
@@ -385,14 +391,14 @@ interface Pair {
 
 /** `pair`'s mesh's own geometry taken again where the model swapped it itself (a hand's skin for its tips as a glove is
  *  put on, `bare` in `hands.ts`): its rungs made of it, and a rung's points kept as the own geometry's now are (a fist
- *  shut lays its own points and colours, `shut` in `hands.ts`). */
-function ownGeometry(pair: Pair): void {
+ *  shut lays its own points and colours, `shut` in `hands.ts`): whether it was swapped. */
+function ownGeometry(pair: Pair): boolean {
   const drawn = pair.mesh.geometry;
-  if (drawn !== pair.whole && !pair.rungs.includes(drawn)) {
-    pair.whole = drawn;
-    setWholeGeometry(pair.mesh, drawn);
-    for (let at = 1; at < pair.rungs.length; at++) pair.rungs[at] = null;
-  }
+  if (drawn === pair.whole || pair.rungs.includes(drawn)) return false;
+  pair.whole = drawn;
+  setWholeGeometry(pair.mesh, drawn);
+  for (let at = 1; at < pair.rungs.length; at++) pair.rungs[at] = null;
+  return true;
 }
 
 /** The geometry `pair` is drawn from at rung `want`: the nearest rung under it that's made and handed over, its points
