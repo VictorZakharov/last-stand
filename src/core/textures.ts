@@ -365,6 +365,8 @@ const recipeOfCanvas = new WeakMap<object, MapRecipe>();
 let mapsByRecipe = false;
 /** The maps left unmade from now on: each map's canvas stands for it, named by `mapRecipeOf` (a room's worker). */
 export function mapsAsRecipes(): void { mapsByRecipe = true; }
+/** Whether the maps are left unmade (a worker that builds what it never draws: `mapsAsRecipes`). */
+export const mapsUnmade = (): boolean => mapsByRecipe;
 /** What makes the map `canvas` is, or null for a canvas that isn't a map's. */
 export const mapRecipeOf = (canvas: object): MapRecipe | null => recipeOfCanvas.get(canvas) ?? null;
 /** The page's own maps for a recipe named by a room or a piece of furniture. */

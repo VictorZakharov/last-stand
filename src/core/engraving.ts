@@ -2,8 +2,9 @@
 // (knotwork filigree on a breastplate, medallions, knee cops) and embroidered cloth panels. Each is a
 // height field drawn with strokes; albedo, normal and roughness maps are derived from it, so an
 // engraved band catches the light like the real thing. Made once, shared by every hero.
-import { Attribute, CanvasTexture, Geometry, NoColorSpace, SRGBColorSpace } from '../engine/api/index.ts';
-import { albedoPixels, ctx2d, readCtx2d, steel } from './textures';
+import { Attribute, CanvasTexture, DataTexture, Geometry, NoColorSpace, SRGBColorSpace } from '../engine/api/index.ts';
+import type { Texture } from '../engine/api/index.ts';
+import { albedoPixels, ctx2d, mapsUnmade, readCtx2d, steel } from './textures';
 import { deriveMaps, steelTint, type BasePixels, type DerivedPixels, type Tint } from './engravingMaps';
 import { clamp, mulberry } from '../util';
 import { newCanvas } from './canvasMaker';
@@ -142,6 +143,18 @@ function derive(hc: HTMLCanvasElement, base: BasePixels | null, tint: Tint) {
   return mapsOf(deriveMaps(src, w, h, base, tint), w, h);
 }
 
+/** A material's three maps. */
+interface Maps { map: Texture; normalMap: Texture; roughnessMap: Texture }
+
+/**
+ * Three maps of one texel and no canvas, for what is built and never drawn (`mapsUnmade`): a worker's first canvas,
+ * even of one pixel, took 8 s under 63 partners on the 4080, the worker's first 2D context made then.
+ */
+function standIns(): Maps {
+  const texel = () => new DataTexture(new Uint8Array([128, 128, 255, 255]));
+  return { map: texel(), normalMap: texel(), roughnessMap: texel() };
+}
+
 /** The three maps as textures, from their pixels. */
 function mapsOf(pixels: DerivedPixels, w: number, h: number) {
   const mk = (data: Uint8ClampedArray, srgb: boolean) => {
@@ -172,15 +185,17 @@ function steelHeights(): HTMLCanvasElement {
   return hc;
 }
 
-let steelMaps: ReturnType<typeof derive> | null = null;
+let steelMaps: Maps | null = null;
 let steelFromWorker = false;
 /** Whether the engraved steel's maps came from the worker (a harness's). */
 export const engravingFromWorker = (): boolean => steelFromWorker;
 /** the engraved steel atlas (see REGIONS): neutral, tinted by the material's colour; the maps a worker made as the
  *  game loaded (`preloadEngraving`), or made here */
-export function engravedSteel(): ReturnType<typeof derive> {
+export function engravedSteel(): Maps {
   // (grime settles in the grooves, the raised bands are polished bright: `steelTint`)
-  steelMaps ??= derive(steelHeights(), albedoPixels(steel()), steelTint);
+  // (a worker that never draws them, a pose worker's mirrors, takes stand-ins: drawn there, the steel's heights
+  // were 6.2 s of a cold worker's first build under 63 partners on the 4080, its first canvas made)
+  steelMaps ??= mapsUnmade() ? standIns() : derive(steelHeights(), albedoPixels(steel()), steelTint);
   return steelMaps;
 }
 
@@ -224,9 +239,10 @@ export async function preloadEngraving(): Promise<void> {
  * field in `field`, a woven border band in `thread` a little inside the edge, knotwork along it, and
  * whatever `motif` draws (in white: thread).
  */
-const panels = new Map<string, ReturnType<typeof derive>>();
+const panels = new Map<string, Maps>();
 export function embroidered(w: number, h: number, outline: Pt[], field: [number, number, number], thread: [number, number, number], motif?: (c: Ctx, w: number, h: number) => void) {
   // made once per design: every build of a hero (class switch, co-op) shares the textures
+  if (mapsUnmade()) return standIns();
   const key = JSON.stringify([w, h, outline, field, thread, motif?.name]);
   let made = panels.get(key);
   if (!made) panels.set(key, made = drawPanel(w, h, outline, field, thread, motif));

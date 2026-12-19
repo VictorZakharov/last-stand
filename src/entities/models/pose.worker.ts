@@ -26,6 +26,22 @@ const BUILDERS: Record<string, () => Model> = { mage: buildMage, ranger: buildRa
 // his mirror: `lab perf --partners 7 --detail-worker --profile` profiles the workers)
 mapsAsRecipes();
 
+/**
+ * A line drawn on a canvas as the worker starts: a worker's first drawing waits on the browser, 8 s of a cold
+ * worker's first mirror with 63 partners loading on the 4080 (the mage's runes, the first canvas his build draws),
+ * where one started with the others draws it in the quiet before their mirrors are asked for.
+ */
+function warmDrawing(): void {
+  const context = new OffscreenCanvas(4, 4).getContext('2d');
+  if (!context) return;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(0, 0);
+  context.lineTo(4, 4);
+  context.stroke();
+}
+warmDrawing();
+
 const mirrors = new Map<number, PosedCopy>();
 /** the mirrors whose names go with their next pose */
 const named = new Set<number>();

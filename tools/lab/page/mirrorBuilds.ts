@@ -9,6 +9,8 @@ export interface MirrorBuild {
   engineMs: number;
   /** when it began, ms since the epoch */
   at: number;
+  /** when the page asked for it, ms since the epoch */
+  asked: number;
   worker: number;
 }
 
@@ -22,6 +24,9 @@ interface WorkerBuilds {
   /** when its first build began and its last ended, ms since the epoch */
   began: number;
   ended: number;
+  /** when the page asked for its first and its last, ms since the epoch */
+  firstAsked: number;
+  lastAsked: number;
 }
 
 /** The middle of `values` (0 for none). */
@@ -50,6 +55,8 @@ function byWorker(builds: MirrorBuild[]): Map<number, WorkerBuilds> {
       engine: list.reduce((sum, build) => sum + build.engineMs, 0),
       began: Math.min(...list.map((build) => build.at)),
       ended: Math.max(...list.map((build) => build.at + build.ms)),
+      firstAsked: Math.min(...list.map((build) => build.asked)),
+      lastAsked: Math.max(...list.map((build) => build.asked)),
     });
   }
   return summed;
@@ -65,6 +72,7 @@ export function mirrorBuildsLine(builds: MirrorBuild[], since?: number): string 
     + `${seconds(summed.total)} s (the first ${seconds(summed.first)} s, the rest ${Math.round(summed.restMedian)} ms `
     + `each in the median; the engine's load ${Math.round(summed.engine)} ms before it`
     + (since === undefined ? ')'
-      : `; from ${seconds(summed.began - since)} s to ${seconds(summed.ended - since)} s)`));
+      : `; asked from ${seconds(summed.firstAsked - since)} s to ${seconds(summed.lastAsked - since)} s, `
+        + `built from ${seconds(summed.began - since)} s to ${seconds(summed.ended - since)} s)`));
   return `the partners' mirrors built in the pose workers: ${parts.join('; ')}`;
 }

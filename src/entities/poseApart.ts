@@ -35,7 +35,7 @@ export const POSE_APART_CHECK = {
   compared: 0, worst: 0, where: '', firstApart: -1, errors: [] as string[], unfit: 0,
   workerMs: 0, pageMs: 0, laid: 0, sent: 0,
   /** each mirror's build in its worker as it came back: its model, ms, the engine's load it waited for, its worker */
-  builds: [] as { model: string; ms: number; engineMs: number; at: number; worker: number }[],
+  builds: [] as { model: string; ms: number; engineMs: number; at: number; asked: number; worker: number }[],
   /** where a partner's own model first lists its nodes otherwise than his mirror ('' none): a pose laid on it would
    *  put each number on another node */
   misnamed: '',
@@ -67,8 +67,13 @@ function workerCount(): number {
   return Math.max(1, Math.min(4, Math.floor((cores - 2) / 2)));
 }
 
-/** Worker `index`'s slot, made at its first use. */
+/** Worker `index`'s slot, every worker's made at the first use of any. Made one at its own first use, a worker started
+ *  as a room's partners came in began its first build 5.8 s after it was asked, the page's frames busy meanwhile
+ *  (63 partners, the lent 4080), and the last mirror waited on it. */
 function slotOf(index: number): Slot {
+  if (!slots[index]) {
+    for (let each = 0; each < workerCount(); each++) slots[each] ??= makeSlot();
+  }
   slots[index] ??= makeSlot();
   return slots[index];
 }
@@ -93,6 +98,8 @@ const plainGear = (gear: Gear): Gear => JSON.parse(JSON.stringify(gear)) as Gear
 /** One hero's pose taken off the page: his mirror in a worker, the poses in flight, the last one back. */
 export class PoseApart {
   private readonly id = nextId++;
+  /** when his mirror was asked for, ms since the epoch (the lab's clock is the page's `performance.now`) */
+  private readonly askedAt = Date.now();
   private readonly slot: Slot;
   private parts: PoseParts;
   private frame = 0;
@@ -221,7 +228,7 @@ export class PoseApart {
     POSE_APART_CHECK.workerMs += reply.took;
     if (reply.built) {
       const worker = slots.indexOf(this.slot);
-      POSE_APART_CHECK.builds.push({ ...reply.built, worker });
+      POSE_APART_CHECK.builds.push({ ...reply.built, asked: this.askedAt, worker });
     }
     this.legs = reply.legs;
     if (!this.twin) {

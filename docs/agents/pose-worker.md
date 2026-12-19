@@ -58,6 +58,15 @@ sculpts are the most (2.4 s of a 3.6 s build on this PC): the worker sculpts the
 `lab posecheck` holds every pose the worker sends to the page's to the bit, each hero (26,628, 24,054 and 22,431
 poses).
 
+Every worker is started with the first (`slotOf`), and a partner's mirror is asked for as his copy is first stepped
+(`apartNow` in `Player.animateBody`), not as he's first posed: posed one frame in four off the screen, the last of 63
+was asked for 6.9 s in. A worker's first drawing on a canvas waits on the browser, 8 s with 63 partners loading on
+the 4080, whatever it draws (the mage's engraved steel took it, then his runes once the steel had stand-ins): each
+draws a line as it starts (`warmDrawing`), in the quiet before the mirrors are asked for. A worker with its maps
+unmade takes the engraved steel and the embroidery as texels with no canvas (`mapsUnmade`, `standIns` in
+`core/engraving.ts`). `perf --detail-worker` says when each worker's mirrors were asked for and built: with 63 the
+last cold worker was done at 10.1 s, its first mirror 7.2 s; now 4.5 s and 1.3 s, every mirror in at 6.8 s.
+
 ## What it saves
 
 `lab perf --village --partners N --view third`, the partners' copies' update a frame (ms), off and on:
