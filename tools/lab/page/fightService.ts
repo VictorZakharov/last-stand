@@ -7,6 +7,7 @@ import { fightServer } from '../../../src/net/fightServer';
 import { leaveRoom, session } from '../../../src/net/session';
 import { PROTOCOL } from '../../../src/net/protocol';
 import { takeoverFaults } from '../../../src/net/fightTakeover';
+import { pressHeld } from './holdPress';
 import { roomsCreate, roomsOpen } from './rooms';
 import type { Lab } from './lab';
 
@@ -106,6 +107,16 @@ export function fightServiceOldLoss(_lab: Lab, fault: { on: boolean }): void {
 /** The host's Start pressed. */
 export function fightServiceStart(): void {
   document.getElementById('btn-start')?.click();
+}
+
+/** The pause menu's Leave the run pressed (held, as it acts), the room kept: the hero out of the run, which ends once
+ *  no hero is in it. */
+export async function fightServiceAbandon(lab: Lab): Promise<void> {
+  if (G.mode !== 'run') return;
+  await lab.step(1, () => ({ keys: ['escape'] }));
+  const leave = document.getElementById('btn-abandon');
+  if (!leave) throw new Error('lab: fightservice: no Leave the run in the pause menu');
+  await pressHeld(leave);
 }
 
 /** The room left, as Leave room leaves it, and a run under way abandoned. */

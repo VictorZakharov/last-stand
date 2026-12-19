@@ -34,7 +34,13 @@ the servers' [`server/AGENTS.md`](../AGENTS.md).
   the new service beside the old (Dokci's start-first), so its `auth` says when it started (`started`) and **the
   relay keeps the service started last**: a later one takes over (the older's socket closed `replaced`), an earlier
   one is turned away (`older`, 4009), one that says nothing counted as started at 0. The older then only finishes its
-  rooms (`replaced` in its health) and tries again every 10 s, let back in only once the later one is gone. Closed,
+  rooms (`replaced` in its health) and tries again every 10 s, let back in only once the later one is gone. **Stopped**
+  (its first SIGTERM: Dokci sends it once the new one serves, and leaves it the compose's `stop_grace_period`, 1 h,
+  without holding the deploy, Dokci's ADR 0179) it takes no new room and each room's worker leaves its room once no
+  run is under way there (`finish`, its phase '' or over, checked each second), so a run is never handed over
+  mid-fight by a deploy; the room's host then asks for a server again and its next run is the new one's
+  (`src/net/session.ts` `peerLeft`), and the service exits once its last room is left (`finishing` in its
+  health). A second signal, or SIGINT, closes it as below, as Docker's stop at the end of the grace does. Closed,
   it asks each room's worker to leave its room (`leaveRoom`: its socket closed as a peer leaving, so the room hears
   it at once, where a dropped one is held for the relay's 8 s grace), and a run under way goes on, its fight the
   room host's game's (`src/net/fightTakeover.ts`). The

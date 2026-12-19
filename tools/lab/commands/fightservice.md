@@ -20,13 +20,19 @@ driven by their own clicks (`page/rooms.ts`'s steps).
   foes frozen): the host's game is the fight's host, every foe its own (none a copy), the guest's the fight's guest,
   its copies the host's foes (`net/fightTakeover.ts`). Each game leaves its run with the room, as the next step
   starts one of its own (left alone, a run goes on solo, and the next step's Start was pressed on nothing).
+- **finished**: a room fought on the server, then the service stopped as a deploy stops it now: a new one started
+  beside it and the old one told to finish (`finish`, as its first SIGTERM does). 6 s on, both games' run is still
+  the old server's (each game the fight's guest, `fight.server`) and the old service still holds the room; then both
+  heroes leave the run (the pause menu's Leave the run, the room kept), the run is over, and the old service must leave
+  its room and end, and the host's game get the new server (its answer yes, another server's id).
 - **refused**: the service started again with 1 MB of memory by its headroom, so it refuses every room: the host
   told why (`busy: N MB free`), its view saying "Your game runs the fights", a run's fight its own (the host's game
   the fight's host, no foe a copy).
 
 `--canary` starts the relay with its `counted` fault (the server counted among the room's players, so the room for
-two is full to the guest), the service with `admitAll` (every room taken whatever its headroom) and both games with
-`endRun` (the run ended as the server goes, as before the takeover, `takeoverFaults`): the guest turned away, the
-busy service's yes and the runs ended must all be caught. About a minute after the boot, the server's build a few seconds
+two is full to the guest), the service with `admitAll` (every room taken whatever its headroom) and `finishNow` (a
+stopping service's rooms left at once, as main's SIGTERM closed it) and both games with `endRun` (the run ended as the
+server goes, as before the takeover, `takeoverFaults`): the guest turned away, the busy service's yes, the run handed
+over mid-fight and the runs ended must all be caught. About a minute after the boot, the server's build a few seconds
 of it. The service's headroom itself is unit-tested (`npm run fight:test`), the relay's fight peers by
 `npm run relay:test` (`server/relay/test/fights.test.mjs`).
