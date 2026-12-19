@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  changeProblems, PKG, PKG_WEBGL, STAMP, STAMP_WEBGL, stampProblems, WEBGL_GLUE, webglPackageProblems,
+  changeProblems, contentsProblems, PACKAGES, packageFiles, PKG, PKG_WEBGL, STAMP, STAMP_WEBGL, stampProblems, WEBGL_GLUE, webglPackageProblems,
 } from '../engine-pkg.mjs';
 
 const VALID_ID = '0123456789abcdef0123456789abcdef01234567';
@@ -35,4 +35,20 @@ test('webgl glue containing WebGPU requestAdapter fails', () => {
   const problems = webglPackageProblems('navigator.gpu.requestAdapter()');
   assert.equal(problems.length, 1);
   assert.match(problems[0], new RegExp(WEBGL_GLUE.replaceAll('/', '\\/')));
+});
+
+test('the builds as wasm-bindgen names them pass', () => {
+  assert.deepEqual(contentsProblems(PACKAGES.flatMap(packageFiles)), []);
+});
+
+test('a build copied into the WebGL2 folder under the WebGPU build name fails', () => {
+  const listed = [...PACKAGES.flatMap(packageFiles), `${PKG_WEBGL}bulwark_bg.wasm`];
+  const problems = contentsProblems(listed);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /bulwark_bg\.wasm isn't one of/);
+});
+
+test('a build missing one of its files fails', () => {
+  const listed = PACKAGES.flatMap(packageFiles).filter((file) => file !== `${PKG}bulwark_bg.wasm`);
+  assert.match(contentsProblems(listed).join('\n'), /bulwark_bg\.wasm is missing/);
 });

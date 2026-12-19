@@ -35,7 +35,7 @@ export const POSE_APART_CHECK = {
   compared: 0, worst: 0, where: '', firstApart: -1, errors: [] as string[], unfit: 0,
   workerMs: 0, pageMs: 0, laid: 0, sent: 0,
   /** each mirror's build in its worker as it came back: its model, ms, the engine's load it waited for, its worker */
-  builds: [] as { model: string; ms: number; engineMs: number; worker: number }[],
+  builds: [] as { model: string; ms: number; engineMs: number; at: number; worker: number }[],
   /** where a partner's own model first lists its nodes otherwise than his mirror ('' none): a pose laid on it would
    *  put each number on another node */
   misnamed: '',

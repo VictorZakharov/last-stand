@@ -7,13 +7,29 @@ import { Clustered } from './clusters';
 import type { Core } from './core';
 import { HANDED, PIPELINES } from './pipelinesAside';
 import { meshTaken, ownerName } from './slowMeshes';
+import { tunable } from '../core/tuning';
 
 /** (its attributes as handed over too: a geometry given others in their place, a hero's piece at another detail,
  *  has their versions begin again, and drew with the buffers it had: the ranger's boots without their shafts) */
 interface GeometryEntry {
   id: number; version: number; position: unknown; index: unknown; draws: number; indexVersion: number;
   dispose: () => void;
+  /** its vertices' version alone (the position's and the colour's), and the other attributes it was handed with */
+  vertexVersion: number; others: readonly unknown[];
 }
+
+/** The attributes besides the position a mesh's vertices are made of, as `add_mesh` takes them. */
+function othersOf(attributes: Geometry['attributes']): unknown[] {
+  return [attributes.normal, attributes.uv, attributes.color, attributes.skinIndex, attributes.skinWeight];
+}
+
+/** Whether `entry` was handed the vertices `others` with its position, at `vertexVersion`. */
+function sameVertices(entry: GeometryEntry, others: readonly unknown[], vertexVersion: number): boolean {
+  return entry.vertexVersion === vertexVersion && others.every((other, at) => other === entry.others[at]);
+}
+
+/** Whether meshes share their vertices in the engine (`--tune meshesShared.on=0`: each handed its own, as before). */
+const MESHES_SHARED = tunable('meshesShared', { on: 1 });
 interface SetEntry { id: number; version: number; count: number }
 const scratchMatrix = new Mat4();
 const IDENTITY = new Mat4();
@@ -35,6 +51,9 @@ function floatsOf(attribute: Attribute | undefined): Float32Array {
 
 export class Geometries {
   private geometries = new WeakMap<Geometry, GeometryEntry>();
+  /** the geometry whose mesh in the engine holds the vertices of a position attribute: another geometry drawn from
+   *  the same vertices under its own indices (a hero's slot at a coarser level, `makeFarTwin`) shares them */
+  private holders = new WeakMap<Attribute, Geometry>();
   private sets = new WeakMap<InstancedMesh, SetEntry>();
   private skeletonFrames = new WeakMap<Skeleton, { frame: number; binds: { bind: number[]; at: number }[] }>();
   private forgetGen = 0;
@@ -54,6 +73,7 @@ export class Geometries {
   forget(): void {
     this.forgetGen++;
     this.geometries = new WeakMap();
+    this.holders = new WeakMap();
     this.sets = new WeakMap();
   }
 
@@ -86,7 +106,38 @@ export class Geometries {
         return entry.id;
       }
     }
+    const vertexVersion = position.version + colorVersion * 16777216;
+    const others = othersOf(attributes);
+    const sharing = MESHES_SHARED.on > 0 && !!index && !core.tape;
+    // (the same vertices under other indices: the indices alone written. Made anew, a slot's level was its vertices
+    // sent again each time its pieces' fewer triangles came, 2.9 GB for 63 partners' first frames)
+    if (sharing && entry?.id && entry.position === position && sameVertices(entry, others, vertexVersion)) {
+      const indices = index!.array instanceof Uint32Array ? index!.array : Uint32Array.from(index!.array);
+      const since = performance.now();
+      if (core.engine.set_mesh_indices(entry.id, indices)) {
+        meshTaken(geometry.name || ownerName(owner), 0, index!.count, performance.now() - since,
+          !Number.isFinite(PIPELINES.waitLeft), 'indices', indices.byteLength);
+        HANDED.bytes += indices.byteLength;
+        Object.assign(entry, { version, index, draws, indexVersion: index!.version });
+        core.freshViews();
+        return entry.id;
+      }
+    }
     if (entry?.id) { core.engine.drop_mesh(entry.id); core.held.meshes--; }
+    const holder = sharing ? this.holders.get(position) : undefined;
+    const held = holder && holder !== geometry ? this.geometries.get(holder) : undefined;
+    if (held?.id && held.position === position && sameVertices(held, others, vertexVersion)) {
+      const indices = index!.array instanceof Uint32Array ? index!.array : Uint32Array.from(index!.array);
+      const since = performance.now();
+      const id = core.engine.add_mesh_sharing(held.id, indices);
+      if (id) {
+        meshTaken(geometry.name || ownerName(owner), 0, index!.count, performance.now() - since,
+          !Number.isFinite(PIPELINES.waitLeft), 'shared', indices.byteLength);
+        HANDED.bytes += indices.byteLength;
+        return this.kept(geometry, entry, { id, version, position, index, draws, indexVersion: index!.version,
+          vertexVersion, others });
+      }
+    }
     const skinIndex = attributes.skinIndex as Attribute | undefined;
     const joints = !skinIndex ? EMPTY_SHORTS
       : skinIndex.array instanceof Uint16Array ? skinIndex.array : Uint16Array.from(skinIndex.array);
@@ -96,9 +147,20 @@ export class Geometries {
     const since = performance.now();
     const id = core.engine.add_mesh(arrays[0], arrays[1], arrays[2], arrays[3], color?.itemSize ?? 3, arrays[4],
       arrays[5], arrays[6]);
+    let bytes = 0;
+    for (const array of arrays) bytes += array.byteLength;
+    HANDED.bytes += bytes;
     meshTaken(geometry.name || ownerName(owner), position.count, index?.count ?? 0, performance.now() - since,
-      !Number.isFinite(PIPELINES.waitLeft), !entry ? 'new' : sameShape ? 'version' : 'shape');
-    for (const array of arrays) HANDED.bytes += array.byteLength;
+      !Number.isFinite(PIPELINES.waitLeft), !entry ? 'new' : sameShape ? 'version' : 'shape', bytes);
+    if (MESHES_SHARED.on > 0) this.holders.set(position, geometry);
+    return this.kept(geometry, entry, { id, version, position, index, draws, indexVersion: index?.version ?? 0,
+      vertexVersion, others });
+  }
+
+  /** A mesh the engine took for `geometry` kept (`entry` the one it had), let go with it. */
+  private kept(geometry: Geometry, entry: GeometryEntry | undefined,
+    made: Omit<GeometryEntry, 'dispose'>): number {
+    const core = this.core;
     const gen = this.forgetGen;
     const dispose = entry?.dispose ?? geometry.onDispose(() => {
       if (this.forgetGen !== gen || core.tape) return;
@@ -111,12 +173,12 @@ export class Geometries {
       }
       held.dispose();
     });
-    this.geometries.set(geometry, { id, version, position, index, draws, indexVersion: index?.version ?? 0, dispose });
-    this.clustered.handOver(geometry, id);
+    this.geometries.set(geometry, { ...made, dispose });
+    this.clustered.handOver(geometry, made.id);
     core.held.meshes++;
     core.stats.newMeshes++;
     core.freshViews();
-    return id;
+    return made.id;
   }
 
   private colourScratch = new Float32Array(0);

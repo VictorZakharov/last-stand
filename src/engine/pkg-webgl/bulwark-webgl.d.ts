@@ -38,6 +38,11 @@ export class Engine {
     add_material(params: Float32Array | number[], maps: Uint32Array | number[], key: number): number;
     add_mesh(positions: Float32Array | number[], normals: Float32Array | number[], uvs: Float32Array | number[], colors: Float32Array | number[], color_size: number, indices: Uint32Array | number[], joints: Uint16Array | number[], weights: Float32Array | number[]): number;
     /**
+     * A mesh drawn from mesh `base`'s vertices under indices of its own (`Gpu::add_mesh_sharing`): its id, 0 for
+     * none.
+     */
+    add_mesh_sharing(base: number, indices: Uint32Array | number[]): number;
+    /**
      * A node under `parent` (`u32::MAX`: under nothing), for what moves (nodes.rs): its place, turn and size
      * written by the page into `node_locals`, ten floats a node by its id, and whether it's shown into `node_shown`.
      */
@@ -696,6 +701,10 @@ export class Engine {
     set_material_custom(id: number, custom: Float32Array | number[]): void;
     set_material_params(id: number, params: Float32Array | number[]): void;
     /**
+     * A mesh's indices replaced, its vertices kept (`Gpu::set_mesh_indices`): false for no such mesh.
+     */
+    set_mesh_indices(id: number, indices: Uint32Array | number[]): boolean;
+    /**
      * A mesh's vertices written again in place; false if their count changed.
      */
     set_mesh_vertices(id: number, positions: Float32Array | number[], normals: Float32Array | number[], uvs: Float32Array | number[], colors: Float32Array | number[], color_size: number): boolean;
@@ -1184,6 +1193,7 @@ export interface InitOutput {
     readonly engine_add_custom_material: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => number;
     readonly engine_add_material: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly engine_add_mesh: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number) => number;
+    readonly engine_add_mesh_sharing: (a: number, b: number, c: number, d: number) => number;
     readonly engine_add_node: (a: number, b: number) => number;
     readonly engine_add_pulled: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
     readonly engine_add_pulled_tests: (a: number, b: number, c: number, d: number, e: number) => void;
@@ -1332,6 +1342,7 @@ export interface InitOutput {
     readonly engine_set_material_aa: (a: number, b: number) => void;
     readonly engine_set_material_custom: (a: number, b: number, c: number, d: number) => void;
     readonly engine_set_material_params: (a: number, b: number, c: number, d: number) => void;
+    readonly engine_set_mesh_indices: (a: number, b: number, c: number, d: number) => number;
     readonly engine_set_mesh_vertices: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => number;
     readonly engine_set_mover_faces: (a: number, b: number, c: number) => void;
     readonly engine_set_node_drawn_flags: (a: number, b: number, c: number) => void;
@@ -1500,8 +1511,8 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_6801: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_6829: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6806: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6834: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

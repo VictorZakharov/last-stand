@@ -57,7 +57,9 @@ function build(id: number, ask: NonNullable<ApartAsk['build']>): void {
   mirrors.get(id)?.dispose();
   mirrors.set(id, copy);
   named.add(id);
-  builtTimes.set(id, { ms: performance.now() - began, engineMs: Math.max(0, engineMs), model: ask.model });
+  builtTimes.set(id, {
+    ms: performance.now() - began, engineMs: Math.max(0, engineMs), model: ask.model, at: performance.timeOrigin + began,
+  });
   engineMs = 0;
 }
 
