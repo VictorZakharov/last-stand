@@ -149,6 +149,9 @@ export class Rival extends Enemy {
 
   override get ally(): boolean { return !!this.hooks.ally; }
 
+  /** His hero's body: his own column is never drawn, and outlined it showed nothing round him (a duel's target). */
+  override get shownBody(): Node { return this.player.obj; }
+
   private get struck(): boolean { return this.alive && !this.invulnerable; }
 
   /** A hero's share of the hit, told to his own game: his life here is his reports'. */

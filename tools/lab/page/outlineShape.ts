@@ -1,5 +1,6 @@
-// The outline's shape against the thing it goes round (`lab outlines`): an outline is drawn magenta, a colour no
-// scene has, and frames drawn at the same moment with no outline, the thing shown and hidden, give its silhouette
+// The outline's shape against the thing it goes round (`lab outlines`): an outline is drawn in the first key colour the
+// frame hasn't got, else the one it has least of (magenta, cyan or yellow: the mage's glow and skill icons are
+// magenta), what's that colour with no outline left out of it, and frames drawn at the same moment with no outline, the thing shown and hidden, give its silhouette
 // (read with the outline drawn, its glow blended round the line changed as the thing went, and was taken for it). An outline pixel
 // deep inside the silhouette is an edge the mask drew within the thing, an outline pixel far from it is a stray shape.
 // From VictorZakharov/last-stand#973: the engine wrote a skinned mesh's mask without its bones, and a hero's outline
@@ -25,9 +26,13 @@ function outlineTakenAway(): void {
   else ENGINE_OUTLINE?.outlineForEngine(null);
 }
 import type { Node } from './sceneApi.ts';
+import { AIR } from '../../../src/engine/air';
 
-/** the outline's colour here: none of the game's scenes has it */
-export const MAGENTA = 0xff00ff;
+/** the colours an outline may be drawn in here, the first the frame hasn't got: each a channel full or none */
+const KEYS = [0xff00ff, 0x00ffff, 0xffff00];
+/** how far a key's full channels must reach, and its empty ones stay under, for a pixel to be it */
+const KEY_FULL = 0.7;
+const KEY_NONE = 0.43;
 /** the frames an outline is given to reach the engine (the page sends it once a frame) */
 const OUTLINE_FRAMES = 3;
 /** the draws before one is read: the engine's first after a change isn't its steady one */
@@ -53,9 +58,14 @@ export interface OutlineShape {
   far: number;
 }
 
-/** Whether pixel `at` (its first channel) is the outline's magenta. */
-function isMagenta(pixels: Float32Array, at: number): boolean {
-  return pixels[at] > 0.7 && pixels[at + 2] > 0.7 && pixels[at + 1] < 0.43;
+/** Whether pixel `at` (its first channel) is the key colour `key`. */
+function isKey(pixels: Float32Array, at: number, key: number): boolean {
+  for (let channel = 0; channel < 3; channel++) {
+    const full = ((key >> (16 - channel * 8)) & 0xff) > 0;
+    const value = pixels[at + channel];
+    if (full ? value <= KEY_FULL : value >= KEY_NONE) return false;
+  }
+  return true;
 }
 
 /** A summed-area table of `marks` (`width` by `height`), one row and column of zeros before it. */
@@ -84,25 +94,36 @@ function within(table: Uint32Array, width: number, height: number, x: number, y:
   return { marked, area: (right - left) * (bottom - top) };
 }
 
-/** How many of `frame`'s pixels are the outline's magenta. */
-function magentaIn(frame: Canvas): number {
+/** How many of `frame`'s pixels are the key colour `key`. */
+function keyIn(frame: Canvas, key: number): number {
   let count = 0;
   for (let at = 0; at < frame.pixels.length; at += 4) {
-    if (isMagenta(frame.pixels, at)) count++;
+    if (isKey(frame.pixels, at, key)) count++;
   }
   return count;
 }
 
-/** The outline's pixels in `lined` and where they lie against the silhouette, `shown` against `hidden` (both drawn
- *  with no outline). */
-export function shapeOf(lined: Canvas, shown: Canvas, hidden: Canvas): OutlineShape {
+/** how many more pixels of the key colour than before it was drawn may be left once the outline is taken away (the
+ *  scene's own of it moving a little: the mage's glow) */
+const LEFT_MOST = 40;
+
+/** The first key colour `frame` hasn't got, else the one it has least of, and how many of its pixels are. */
+function keyFor(frame: Canvas): { key: number; already: number } {
+  const counts = KEYS.map((key) => ({ key, already: keyIn(frame, key) }));
+  const none = counts.find((each) => each.already === 0);
+  return none ?? counts.reduce((least, each) => (each.already < least.already ? each : least));
+}
+
+/** The outline's pixels in `lined` (the key colour there that `shown` hasn't) and where they lie against the
+ *  silhouette, `shown` against `hidden` (both drawn with no outline). */
+export function shapeOf(lined: Canvas, shown: Canvas, hidden: Canvas, key: number): OutlineShape {
   const { width, height } = shown;
   const count = width * height;
   const line = new Uint8Array(count);
   const thing = new Uint8Array(count);
   for (let pixel = 0; pixel < count; pixel++) {
     const at = pixel * 4;
-    if (isMagenta(lined.pixels, at)) line[pixel] = 1;
+    if (isKey(lined.pixels, at, key) && !isKey(shown.pixels, at, key)) line[pixel] = 1;
     const red = Math.abs(shown.pixels[at] - hidden.pixels[at]);
     const green = Math.abs(shown.pixels[at + 1] - hidden.pixels[at + 1]);
     const blue = Math.abs(shown.pixels[at + 2] - hidden.pixels[at + 2]);
@@ -130,17 +151,22 @@ function steadyFrame(lab: Lab): Canvas {
   return drawFrame(lab);
 }
 
-/** `targets` outlined in magenta and read against the silhouette of `roots` (hidden for the second frame). The sun's
- *  shadows, the bloom and the eye's adaptation are held: a thing hidden takes its shadow, its glow round it and the
- *  eye's light with it. */
+/** `targets` outlined in a key colour and read against the silhouette of `roots` (hidden for the second frame).
+ *  The sun's shadows, the air's contact shade, the bloom and the eye's adaptation are held: a thing hidden takes its
+ *  shadow, the shade round its feet, its glow round it and the eye's light with it (the shade between the mage's
+ *  boots read as him, his outline 2.2% deep inside it). */
 export async function outlineShape(lab: Lab, targets: OutlineTarget[], roots: Node[]): Promise<OutlineShape> {
   const shadows = TUNE.shadows;
+  // (read at this moment, before the outline's frames: stepped first, the hero in the village read another pose)
+  const { key, already } = keyFor(steadyFrame(lab));
   for (let frame = 0; frame < OUTLINE_FRAMES; frame++) {
-    outline(targets, MAGENTA, 1);
+    outline(targets, key, 1);
     await lab.step(1);
   }
   const bloom = TUNE.bloom;
+  const occlusion = AIR.occlusion;
   TUNE.shadows = 0;
+  AIR.occlusion = 0;
   TUNE.bloom = 0;
   holdAdaptation(true);
   const shown = roots.map((root) => root.visible);
@@ -148,17 +174,18 @@ export async function outlineShape(lab: Lab, targets: OutlineTarget[], roots: No
     const lined = steadyFrame(lab);
     outlineTakenAway();
     const withThing = steadyFrame(lab);
-    const left = magentaIn(withThing);
-    if (left > 0) throw new Error(`outlines: ${left} pixels of outline drawn after it was taken away`);
+    const left = keyIn(withThing, key) - already;
+    if (left > LEFT_MOST) throw new Error(`outlines: ${left} pixels of outline drawn after it was taken away`);
     for (const root of roots) root.visible = false;
     const withoutThing = steadyFrame(lab);
-    return shapeOf(lined, withThing, withoutThing);
+    return shapeOf(lined, withThing, withoutThing, key);
   } finally {
     roots.forEach((root, index) => {
       root.visible = shown[index];
     });
     holdAdaptation(false);
     TUNE.shadows = shadows;
+    AIR.occlusion = occlusion;
     TUNE.bloom = bloom;
     outline(null);
   }

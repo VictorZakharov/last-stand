@@ -25,10 +25,10 @@ let watching = false;
 /** each foe's outline target as its crowd draws it, kept so the same is given frame after frame */
 const crowdTargets = new WeakMap<Enemy, OutlineTarget>();
 
-/** What outlines `foe` as it's drawn now: its rig's meshes, or, drawn by its kind's crowd, its instance there (named
- *  by its id: no rig is borrowed to outline it). */
+/** What outlines `foe` as it's drawn now: its rig's meshes (the body it's shown by: a rival's is his hero's), or,
+ *  drawn by its kind's crowd, its instance there (named by its id: no rig is borrowed to outline it). */
 export function foeOutline(foe: Enemy): Node | OutlineTarget {
-  if (foe.hasRig) return foe.obj;
+  if (foe.hasRig) return foe.shownBody;
   let target = crowdTargets.get(foe);
   if (!target) crowdTargets.set(foe, target = { root: foe.obj, crowd: foe.id });
   return target;
@@ -77,7 +77,7 @@ export function outlineTargets(foes: Iterable<Enemy>, strength = 1): void {
     if (!foe.alive) continue;
     // (a foe drawn by its kind's pose-banked crowd is named to the crowd by its id: no rig is borrowed for it)
     const inCrowd = !foe.hasRig;
-    _roots.push(foe.obj);
+    _roots.push(inCrowd ? foe.obj : foe.shownBody);
     _ids.push(inCrowd ? foe.id : -1);
   }
   if (!_roots.length || strength <= 0) {

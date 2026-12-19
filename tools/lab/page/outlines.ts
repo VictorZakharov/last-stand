@@ -3,18 +3,21 @@
 // in a fight (drawn as one: Quarry Mark's and a ping's outline go round one), a seat by the campfire (one instance of
 // an instanced mesh), a card half cut out by its map's alpha, as a hero's hair cards are (outlined whole, its cut-out
 // half stood inside the line: the engine's mask took no alpha), the foes of a crowd past the live rigs (drawn by their
-// kind's one draw, outlined as its instances: no rig of their own, their silhouette the kind's draw hidden), and every
-// seat in the village. The tavern's mug is a plain mesh, the simplest of them, and isn't stood at.
+// kind's one draw, outlined as its instances: no rig of their own, their silhouette the kind's draw hidden), a
+// training dummy in the yard with the hero beside it (a held skill's target: none of its outline round him), a duel's
+// rival (a stand-in no camera draws: the outline goes round his hero), and every seat in the village. The tavern's
+// mug is a plain mesh, the simplest of them, and isn't stood at.
 // Canaries: his outline read against the whole scene hidden (every pixel of it inside what changed: an edge inside
 // the thing; his head alone can't be outlined, his body drawn as one on his root), and the outline round him read
 // against his head alone (a shape far from the thing, as his glove was when the engine skinned the mask from the
-// inverse of where he was bound). His neighbour on the dais outlined with him went unseen: off the screen, the engine
-// drew no line.
+// inverse of where he was bound), and the training dummy outlined with the hero beside it (the hero outlined with
+// every target in style 0, as the engine read its lamps' flag as its outline's). His neighbour on the dais outlined
+// with him went unseen: off the screen, the engine drew no line.
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { CanvasTexture, DoubleSide, LitMaterial, Mesh, Vec3, shapes } from './sceneApi.ts';
 import type { Node } from './sceneApi.ts';
-import { CAMPFIRE } from '../../../src/data/village';
+import { CAMPFIRE, YARD_DUMMIES } from '../../../src/data/village';
 import type { Pictured } from './lab';
 import { standAt } from './draws';
 import { foeKind } from './death';
@@ -25,6 +28,8 @@ import { outline, type OutlineTarget } from '../../../src/ui/overlay/outline';
 import { FAR_MOST, INSIDE_MOST, outlineShape, type OutlineShape } from './outlineShape';
 import { percent } from './rustPlain';
 import { lateCompiles } from '../../../src/core/shaders';
+import { foeOutline } from '../../../src/combat/skills/targetOutline';
+import { Rival } from '../../../src/entities/rival';
 
 /** the hour the village is lit for (the late afternoon of the owner's pictures) */
 const HOUR = 16;
@@ -112,6 +117,32 @@ async function campfireSeat(lab: Lab): Promise<Outlined> {
   return { targets: seat.outline, roots: seat.outline.map((target) => target.root) };
 }
 
+/** how far from the training dummy he stands (m), towards the yard's near side */
+const DUMMY_AWAY = 3;
+
+/** A training dummy in the village's yard, the hero stood beside it, from above: a held skill's preview outlines
+ *  the dummy (as the ranger's drawn shot does), and none of the outline may go round him. */
+async function yardDummy(lab: Lab): Promise<Outlined> {
+  const [x, z] = YARD_DUMMIES[2];
+  await standAt(lab, { biome: G.arena.biome, view: 'top', village: true, hour: HOUR, at: [x, z - DUMMY_AWAY] });
+  await lab.step(SETTLE_FRAMES);
+  const dummy = G.enemies.find((foe) => foe.meter && Math.hypot(foe.pos.x - x, foe.pos.z - z) < 0.3);
+  if (!dummy) throw new Error('outlines: no training dummy in the yard');
+  return { targets: [{ root: dummy.obj }], roots: [dummy.obj] };
+}
+
+/** A duel's rival as a held skill outlines him (`foeOutline`, as Quarry Mark, a ping and a preview name a foe): a
+ *  stand-in for the hall's hero in focus, whose own column is never drawn, so the outline must go round the hero. */
+async function duelRival(lab: Lab): Promise<Outlined> {
+  const hero = await hallHero(lab);
+  const shown = hallHeroes()[hallFocus()].player;
+  const hooks = { stands: () => true, open: () => false, friend: () => false, dealt: () => {} };
+  const rival = new Rival(shown, 'Rival', hooks);
+  const named = foeOutline(rival);
+  const target = 'isNode' in named ? { root: named } : named;
+  return { targets: [target], roots: hero.roots, leave: () => rival.dispose() };
+}
+
 /** the card's side (m), how far before him it lies, and how high over the floor */
 const CARD_SIDE = 2;
 const CARD_AWAY = 3;
@@ -155,6 +186,8 @@ const CASES: Case[] = [
   { name: 'the hero in the village', stand: villageHero },
   { name: 'a foe in the crypt', stand: cryptFoe },
   { name: 'the foes of a crowd', stand: crowdFoes },
+  { name: 'a training dummy beside him', stand: yardDummy },
+  { name: 'a duel\'s rival', stand: duelRival },
   { name: 'a seat by the campfire', stand: campfireSeat },
   { name: 'a card cut out by its map', stand: cutOutCard },
 ];
@@ -210,6 +243,10 @@ async function canaries(lab: Lab): Promise<{ lines: string[]; problems: string[]
   } finally {
     closeHeroSelect();
   }
+  const dummy = await yardDummy(lab);
+  const withHim = await outlineShape(lab, [...dummy.targets, { root: G.player.obj }], dummy.roots);
+  lines.push(`canary, the dummy outlined with him beside it: ${percent(withHim.far)} far from it`);
+  if (withHim.far <= FAR_MOST) problems.push('canary: the hero outlined with the dummy went unseen');
   return { lines, problems };
 }
 
