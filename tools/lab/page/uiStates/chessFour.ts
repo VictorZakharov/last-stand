@@ -20,7 +20,7 @@ import { goInto, goOut, standAt } from '../decorStand';
 import type { Pictured } from '../lab';
 import { asked, caught, type Steps } from '../uiKit';
 
-const wall = { name: 'wall', what: 'treat the wall nook as four clear seats' };
+const wall = { name: 'Wall nook', what: 'treat the wall nook as four clear seats' };
 const preview = { name: 'preview', what: 'leave the duel set on the table until the lobby opens' };
 const shots: Pictured[] = [], lines: string[] = [], problems: string[] = [];
 export function click(selector: string) {
