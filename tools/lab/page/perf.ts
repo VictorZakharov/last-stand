@@ -1176,7 +1176,9 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
   const budget = options.budget;
   const unbudgeted = budget === undefined ? () => {} : (await import('./particleBudget')).budgeted(budget);
   const restore = await measuring(lab, options);
-  const settledFirst = await (await import('./perfSettled')).settleBeforeTiming(lab);
+  const settling = await import('./perfSettled');
+  const settledFirst = await settling.settleBeforeTiming(lab);
+  const detailBack = settling.detailInWorkerWhileTimed();
   // (what's added to the scene from here on, said with its stack where it asks for a pipeline first: `lateLines`)
   const unwatched = watchAdds(G.scene);
   const compiled = programsCompiledInGame();
@@ -1284,6 +1286,7 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
       problems.push(...canary.problems);
     }
   } finally {
+    detailBack();
     await restore();
     unmultiplied();
     unbudgeted();
