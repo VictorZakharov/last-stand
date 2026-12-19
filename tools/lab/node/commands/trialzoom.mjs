@@ -33,6 +33,10 @@ export default {
     cover: { kind: 'switch', help: 'only what stands over the island\'s floor from above, zoomed out' },
     same: { kind: 'switch', help: 'only the tunnel from above at both ends of the zoom, and its ghosts\' layers' },
     rock: { kind: 'switch', help: 'the tunnel from above, its rock cut by the houses\' rule beside its own cut' },
+    spots: {
+      kind: 'switch',
+      help: 'only the spots play found wrong, from above, each turned round, a few frames in and settled',
+    },
     film: { kind: 'switch', help: 'film him walked out of the tunnel from above, the room\'s cut fading' },
     canary: {
       kind: 'switch',
@@ -45,7 +49,8 @@ export default {
     const film = Boolean(options.film);
     const same = Boolean(options.same);
     const rock = Boolean(options.rock);
-    const asked = { canary: Boolean(options.canary), cover: Boolean(options.cover), film, same, rock };
+    const spots = Boolean(options.spots);
+    const asked = { canary: Boolean(options.canary), cover: Boolean(options.cover), film, same, rock, spots };
     return side.command('trialZoom', asked);
   },
   finish(results, options, session) {

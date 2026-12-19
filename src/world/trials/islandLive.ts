@@ -30,8 +30,11 @@ import { eyeInTunnel, inTunnel } from './tunnel';
 import { liveFall } from './walls';
 import { chamberSight } from './chamberSight';
 
-/** the top view's zoom held in the tunnel: never out past the passage filling the view, in as close as anywhere */
-const TUNNEL_ZOOM = { least: CAMERA.minZoom, most: 0.8 } as const;
+/** the top view's zoom held in the tunnel: never out past the passage filling the view, and in no closer than keeps
+ *  the camera over its walls' tops (6 m over his floor). Closer, at the game's closest (3.9 m up), the walls' upper
+ *  part was cut with the roof while their caps, shown only to a camera over them, were not, and the walls stood half
+ *  their height with the dark over them (from play: "why I only see half the wall in top down.. rest is black") */
+export const TUNNEL_ZOOM = { least: 0.34, most: 0.8 } as const;
 /** the frame's light while the chamber sleeps and no cutscene plays (`liftScene`: round 22, "darker while dormant") */
 const DORMANT_LIGHT = 0.7;
 /** how far up the tunnel from its mouth the eye over it must stand to see the portal (m): beside it, its jambs hide
@@ -45,9 +48,48 @@ const BESIDE_MOUTH = 4;
 const ARCH_ABOVE = 1;
 /** where the camera stands, read as the tunnel's caps are shown */
 const _camera = new Vec3();
+const _chest = new Vec3();
+const _lowest = new Vec3();
+
+/** Where the top view's camera stands at the game's closest zoom, the lowest it comes, on the bearing `eye` stands
+ *  on from `at` (`topEyeAt` in core/renderer.ts): what's on the line from there to him is judged the same at every
+ *  zoom, as the rest of the cut is ("the same at every zoom", `lab trialzoom --same`). */
+function lowestEye(eye: Vec3, at: Vec3, out: Vec3): Vec3 {
+  const across = Math.hypot(eye.x - at.x, eye.z - at.z) || 1;
+  const distance = CAMERA.distance * CAMERA.minZoom;
+  const flat = Math.cos(CAMERA.closePitch) * distance;
+  return out.set(at.x + ((eye.x - at.x) / across) * flat, at.y + Math.sin(CAMERA.closePitch) * distance,
+    at.z + ((eye.z - at.z) / across) * flat);
+}
 /** how far before and behind the portal's stones he stands under it, seen from above (m): his body's half width. Wider
  *  (1.2), the arch went from over the chamber as he stood on the steps just inside it, the view it's asked for in */
 const UNDER_ARCH = 0.3;
+/** how high over his feet the line to him is aimed, to tell whether the arch stands on it (m: his chest) */
+const CHEST = 1.2;
+
+/** Whether the line from `eye` to `at` passes through the portal's box (its stones from the floor to its top,
+ *  across its jambs and through its depth): the arch stands between the eye and him there. */
+function archOnLine(eye: Vec3, at: Vec3): boolean {
+  let from = 0;
+  let to = 1;
+  const slabs: [number, number, number, number][] = [
+    [eye.x, at.x, -PORTAL.out, PORTAL.out],
+    [eye.y, at.y, 0, PORTAL.top],
+    [eye.z, at.z, PORTAL.z, PORTAL.z + PORTAL.deep],
+  ];
+  for (const [start, end, least, most] of slabs) {
+    const way = end - start;
+    if (Math.abs(way) < 1e-6) {
+      if (start < least || start > most) return false;
+      continue;
+    }
+    const [enter, leave] = [(least - start) / way, (most - start) / way].sort((p, q) => p - q);
+    from = Math.max(from, enter);
+    to = Math.min(to, leave);
+    if (from > to) return false;
+  }
+  return true;
+}
 /** the cavern's slices over the tunnel (`rock n`, its way round): left out while the eye is over the tunnel, the caps
  *  standing for their rock (shown, the tunnel was hidden inside them from over the chamber) */
 const OVER_TUNNEL: readonly string[] = ['rock 15', 'rock 0', 'rock 1'];
@@ -192,7 +234,7 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
   };
   const ghostFades = island.slices.map((s) => new FadingGhost(s.ghost));
   // (the slices and the arch cut from above by the houses' rule: the island with a tunnel alone, whose fog it reads)
-  const rockCovers = tunnel ? coverRock([...island.slices.map((s) => s.group), ...(portal ? [portal.stones] : [])]) : null;
+  const rockCovers = tunnel ? coverRock(island.slices.map((s) => s.group)) : null;
   let rockCovered: boolean | null = null;
   const archFade = portal ? new Fading([portal.stones, portal.glyphs], portal.ghost) : null;
   const capsFade = tunnel ? fading(tunnel.caps) : null;
@@ -289,7 +331,7 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       const byRule = ROCK_COVER.on && !!tunnel && !close;
       for (const s of sides) {
         const over = OVER_TUNNEL.includes(s.name);
-        const cut = s.outside(eye) || (overMouth && over);
+        const cut = s.outside(eye) || (!byRule && overMouth && over);
         const shown = !cut && (!dark || s.group === tunnel?.roof || (chamber && !over));
         s.fade.want(shown ? 1 : 0);
         s.fade.show();
@@ -315,7 +357,11 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
         const p = G.player?.pos;
         const under = thinned && !!p && Math.abs(p.x) < PORTAL.out
           && p.z > PORTAL.z - UNDER_ARCH && p.z < PORTAL.z + PORTAL.deep + UNDER_ARCH;
-        archFade.want(byRule ? 1 : under ? 0 : behind && !thinned ? 1 : ARCH_GHOST.opacity);
+        // (and from over its top it goes while it stands between the camera and him, read from the lowest the
+        // camera comes on its bearing so every zoom shows the same: from over the chamber looking back at him at the
+        // steps' head, zoomed in, its stones' ghosts lay over each other and hid him whole)
+        const between = thinned && !!p && archOnLine(lowestEye(eye, p, _lowest), _chest.set(p.x, p.y + CHEST, p.z));
+        archFade.want(under || between ? 0 : behind && !thinned ? 1 : ARCH_GHOST.opacity);
         archFade.show();
       }
       // (by the camera as it stands, not the eye the room is cut from, the top view's farthest: zoomed in under the

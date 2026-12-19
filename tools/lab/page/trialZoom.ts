@@ -29,7 +29,9 @@ import { cutAtOnce, fadesFilmed, fadesRead, holdCutFades } from './trialFades';
 /** `lab trialzoom`'s options: `canary` holds the chamber's zoom from where it starts, as main's room did; `cover`
  *  reads what stands over the island's floor from above alone; `film` films the cut's fades by the stone alone;
  *  `same` reads the tunnel from above at both ends of the zoom alone (`trialZoomSame.ts`). */
-export interface TrialZoomOptions { canary: boolean; cover: boolean; film?: boolean; same?: boolean; rock?: boolean }
+export interface TrialZoomOptions {
+  canary: boolean; cover: boolean; film?: boolean; same?: boolean; rock?: boolean; spots?: boolean;
+}
 
 const { cameraTargetZoom, holdZoom } = renderer;
 /** how far behind his shoulder the camera is coming to, or null on a commit that can't say (an A/B's other side) */
@@ -81,19 +83,22 @@ async function wheeledIn(lab: Lab, view: ViewMode): Promise<Wheeled> {
 
 /** The line of what the wheel did, and its problems: the wheel in never takes it out; a few notches must bring it
  *  in where it starts past the view's closest (a room's boom starts at its closest, `ROOM_BOOM`), and the top view
- *  must reach the game's closest zoom (`CAMERA.minZoom`). */
-function judged(where: string, view: ViewMode, read: Wheeled, problems: string[]): string {
+ *  must reach the closest zoom there (`closestTop`: the game's, `CAMERA.minZoom`, but where a place holds it
+ *  further out). */
+function judged(
+  where: string, view: ViewMode, read: Wheeled, problems: string[], closestTop = CAMERA.minZoom,
+): string {
   const name = view === 'top' ? 'from above, zoom' : 'over the shoulder, boom';
   const fromTo = `from ${read.start.toFixed(2)} to ${read.few.toFixed(2)}`;
   const line = `${where} ${name}: starts ${read.start.toFixed(2)}, ${FEW} notches in ${read.few.toFixed(2)}, `
     + `as far in as it goes ${read.most.toFixed(2)}`;
   if (read.few > read.start + SLACK) problems.push(`${where} ${name}: ${FEW} notches in took it out, ${fromTo}`);
-  const closest = view === 'top' ? CAMERA.minZoom : CAMERA.third.minBoom;
+  const closest = view === 'top' ? closestTop : CAMERA.third.minBoom;
   if (read.start > closest + SLACK && !(read.few <= read.start * FEW_BRINGS)) {
     problems.push(`${where} ${name}: ${FEW} notches in took it ${fromTo}`);
   }
-  if (view === 'top' && !(read.most <= CAMERA.minZoom + SLACK)) {
-    problems.push(`${where} ${name}: the wheel in stopped at ${read.most.toFixed(2)}, short of ${CAMERA.minZoom}`);
+  if (view === 'top' && !(read.most <= closestTop + SLACK)) {
+    problems.push(`${where} ${name}: the wheel in stopped at ${read.most.toFixed(2)}, short of ${closestTop}`);
   }
   return line;
 }
@@ -185,6 +190,13 @@ async function coveredJudged(
     const note = `${where} at ${read.stand} looking ${looking}°, ${(read.share * 100).toFixed(2)}% covered`;
     out.moments.push(await lab.screen(`${COVERED[id]}-${rank + 1}`, [note]));
   }
+}
+
+/** The tunnel's closest zoom from above, where the commit holds one (`TUNNEL_ZOOM`: over its walls' tops), else the
+ *  game's. */
+function tunnelClosest(): number {
+  const held = (islandLive as { TUNNEL_ZOOM?: { least: number } }).TUNNEL_ZOOM;
+  return held?.least ?? CAMERA.minZoom;
 }
 
 /** The rock's switch to the houses' rule from above (`ROCK_COVER`, where the commit has it). */
@@ -392,6 +404,7 @@ async function zoomRead(lab: Lab, options: TrialZoomOptions): Promise<Report> {
   if (options.cover) return coverAlone(lab, { lines, problems, moments }, options.canary);
   if (options.same) return (await import('./trialZoomSame')).zoomSame(lab, options.canary);
   if (options.rock) return (await import('./trialZoomRock')).zoomRock(lab, options.canary);
+  if (options.spots) return (await import('./trialSpots')).trialSpots(lab);
   const was = G.arena.biome;
   for (const biome of ['crypt', 'forest'] as BiomeId[]) {
     if (G.arena.biome !== biome) G.arena.setBiome(biome);
@@ -407,7 +420,7 @@ async function zoomRead(lab: Lab, options: TrialZoomOptions): Promise<Report> {
   await intoChamber(lab);
   await lab.useView('top');
   await lab.step(SETTLE);
-  lines.push(judged('the tunnel', 'top', await wheeledIn(lab, 'top'), problems));
+  lines.push(judged('the tunnel', 'top', await wheeledIn(lab, 'top'), problems, tunnelClosest()));
   const stone = villageObject('trialStone');
   if (!stone) throw new Error('lab: trialzoom: the chamber has no stone');
   await stand(lab, stone.stand, Math.PI);

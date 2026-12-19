@@ -192,6 +192,12 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   engine. Its canaries: the room cut from the camera's own eye (`ROOM_CUT.fromCamera` in src/game/rooms.ts) and
   `TUNE.oneLayer` 0. First run: 24 views, none differ, 12 ghosts each one layer deep; before, zoomed in under the
   cut height the arch stood whole and the chamber undarkened, and the arch's ghost stacked its stones.
+- `trialSpots.ts`: `lab trialzoom --spots` (about 80 s) stands him at the spots play found wrong from above (before
+  the mouth, facing the portal, the steps' head and down the steps zoomed in as close as the tunnel goes), turns the
+  camera round each and pictures every turn 8 frames in, as the cut eases, and settled: pictures alone, for a look.
+  Its first run showed the walls black over half their height zoomed in at the steps' head, the arch whole over him
+  from over the chamber looking back (both since fixed), and the rule's third of the cavern's rock over the passage
+  before the mouth, turned 90.
 - `trialZoomRock.ts`: `lab trialzoom --rock` (about 60 s) stands him at each of the tunnel's stands from above at
   0.8, turned 0 and 90, with the rock cut by the room's own slices (`ROCK_COVER` off) and by the houses' rule, each
   pictured and saying how many of his pixels it shows (drawn against hidden at one moment, from 0.003 of light as

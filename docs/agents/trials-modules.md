@@ -120,7 +120,16 @@ Paths in each section are relative to the directory named there. See [the scene 
 - `houses/trials.ts`: the Stone Chamber under the ruins (the Trials, part 1), a room as a house's is but under no cottage (`House.way`, `House.out`, `House.zoom`): an island of rock in a vast cavern, its edge broken into crevices dropping 58 m to dark water, its roof of rough layered rock 46 m up, the Waking Stone floating at its middle; built of the pieces in `trials/`, whose AGENTS.md says how (its shape, its guard, its 10 lights, its costs). No foe is in it but the Trial's own, once its stone's Begin is pressed (`game/trialFight.ts`, among `ruins.ts`). `lab trials` reads the stone's light off the frame and walks him at the rim. Built by `buildIsland` with the chamber's own options (`CHAMBER_ISLAND`), which the Guardian's Deep builds again larger. Round 16 (Kenneth: "make sure you can go around the rocks ... shuffle them a bit, more around the edges"): the island's rocks stand from 0.6 to 0.95 of the way out to the guard, and two a body is kept off stand either heaped against each other or 1.5 m apart by their footprints as drawn (`WAYS`, `narrows`, `footOf`), the stalagmites the same; the stone's stir and wake (`core/sounds/stone.ts`) are a low grind and a rumble alone, their hiss of grit and air taken out ("some static sound ... remove it").
 - `trials/islandLive.ts`: from above, the cavern's slices and the portal's stones are covers of the houses' rule
   (`ROCK_COVER`, `coverRock`: copies of their materials marked `rock`, swapped back with the switch off), so the
-  arch's ghost by the eye's height applies over the shoulder alone. A slice the eye stands outside of still goes
+  arch's ghost by the eye's height applies over the shoulder alone. The portal's stones are the room's own again
+  (its ghost from over its top, gone while it stands between the camera and his chest, `archOnLine`): cut by the
+  rule they thinned in steps along the floors map's stairs (from play: "this christmas tree is an odd way to thin"),
+  and from over the chamber at close zoom stood whole over him. Under the rule the slices over the tunnel aren't cut
+  by the eye's side of the mouth (`overMouth`): turning the camera across it faded them in and out, and their fade's
+  twins, blended copies the rule doesn't open, drew the rock whole over the passage until the fade ended ("the
+  passage to the right (up the stairs) sometimes disappears briefly... while geometry thinning settles"). The
+  tunnel's closest zoom keeps the camera over its walls' tops (`TUNNEL_ZOOM.least`, 0.34): at the game's closest
+  their upper part was cut with the roof and the caps, shown only to a camera over them, weren't, the walls half
+  their height with the dark over them ("why I only see half the wall in top down.. rest is black"). A slice the eye stands outside of still goes
   whole from above too, its foot left as a ghost, and the rule opens what still stands: with every slice left to
   the rule, those between the camera and him were a third left, slabs of rock across the chamber's floor from high
   up (from play: "this geometry in my face from high up, is not expected"; `lab trialzoom --rock`'s rock over the
