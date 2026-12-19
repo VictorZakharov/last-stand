@@ -7,6 +7,8 @@ const KB = 1024;
 /** where binary files may be, why, and the most bytes one may take (null: another check's, or no limit) */
 export const ALLOWED = [
   { where: /^docs\//, why: 'screenshots in docs', most: 512 * KB },
+  { where: /^public\/chair-field\/model\.glb$/,
+    why: 'the chair field\'s chair and its 17 levels, fetched with ?go=chairs alone (PR 1537)', most: 6144 * KB },
   { where: /^public\//, why: 'the page\'s own files, served as they are', most: 256 * KB },
   { where: /^src\/audio\/(bertram|hollis|odo)\/[a-zA-Z0-9]+\.mp3$/, why: 'village dialogue', most: 100 * KB },
   { where: /^src\/audio\/bertram-welcome\.mp3$/, why: 'the requested first greeting (#1462)', most: 180 * KB },

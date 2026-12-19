@@ -39,8 +39,9 @@ const NO_MARKS = 4096;
  *  (`SHARP` in plan.rs, Bulwark's gpu/sharp.rs; a material's `userData.lettered`, core/lettered.ts) */
 const SHARP = 8192;
 /** a record's flag: it's part of what moves through the lamps' light, drawn into their faces of what moves by the
- *  engine from the frame's own records (`MOVER` in plan.rs, `lampShadows.ts`) */
-const MOVER = 16384;
+ *  engine from the frame's own records (`MOVER` in plan.rs, `lampShadows.ts`). A bit of its own since Bulwark
+ *  41bc2a0: at 16384 it was also `ALSO_OUTLINED`, and every hero was outlined in style 0 */
+const MOVER = 1 << 17;
 /** where a record says how many instances its mesh draws by itself (`RAW_INSTANCES` in plan.rs) */
 const RAW_INSTANCES = 7;
 /** how a record casts: as its mesh says, not at all (another record casts for it), or in the shadow alone */

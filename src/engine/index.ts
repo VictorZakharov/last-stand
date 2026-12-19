@@ -4,6 +4,7 @@
 // WebGPU, or the engine doesn't start, the loading screen says so (no other renderer).
 import type { PerspectiveCamera, World } from './api/index.ts';
 import { Bridge, TUNE, type Grade } from './bridge';
+import { chairFieldAsked, chairFieldBoot, chairFieldHeight } from './chairField';
 import { perfClock } from '../core/perfClock';
 import { setWebGL2Readback } from '../core/textures';
 import { cullForEngine } from '../world/doorways';
@@ -232,6 +233,9 @@ export async function bootRust(container: HTMLElement, hdr: boolean): Promise<{ 
     setWebGL2Readback(RUST.backend === 'webgl2');
     const bridge = new Bridge(engine, wasm);
     RUST.bridge = bridge;
+    // (the chair field, PR 1537's demonstration: loaded beside the boot where the address asks for it,
+    // game/chairFieldGo.ts)
+    if (RUST.backend === 'webgpu' && chairFieldAsked()) chairFieldBoot(engine);
     engineMade = engine;
     if (windWanted && RUST.backend !== 'webgl2') engine.prepare_wind();
     if (samplesWanted !== null) bridge.levels.samplesAhead(samplesWanted);
@@ -332,6 +336,7 @@ export function drawRust(scene: World, camera: PerspectiveCamera, time: number, 
   const bridge = RUST.bridge;
   if (!bridge || !canvas) throw new Error('drawRust: the engine has not started');
   fitRustTargets(width, height);
+  chairFieldHeight(sceneAt.height);
   const began = perfClock.now();
   // (the doorways' cull, which leaves nothing between its two halves: `world/doorways.ts`)
   const shown = TUNE.doorways ? cullForEngine(camera) : null;
