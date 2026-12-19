@@ -10,11 +10,12 @@
 // on every run (`detailWork`). `?shadowDetail=1` casts and draws every triangle, for A/B.
 import { Attribute, Geometry } from '../../engine/api/index.ts';
 import { perfClock } from '../../core/perfClock.ts';
-import { simplifiedIndex, type Detail, type Simplifier } from './simplifyIndex.ts';
+import { LOOK_FLOATS, simplifiedIndex, type Detail, type Looks, type Simplifier } from './simplifyIndex.ts';
 import type { SimplifyAsked, SimplifyMade } from './simplify.worker.ts';
 
 /** what a geometry's fewer triangles are for: its shadow, or the frame from afar */
-type Use = 'shadow' | 'far' | 'foe' | 'foeShadow' | 'swarm' | 'swarmFar';
+type Use = 'shadow' | 'far' | 'foe' | 'foeShadow' | 'swarm' | 'swarmFar' | 'rung1' | 'rung2' | 'rung3'
+  | 'shadow1' | 'shadow2' | 'shadow3';
 /** for each use: the share of its triangles a geometry keeps, how far from its surface a kept triangle may lie (m:
  *  as a share of a body's size, the shadow's own caster stood out of the mage's sleeves and staff through the eyes and
  *  shaded them, 23k pixels of the frame, `lab shadows --class mage`), and the same for the grid a piece falls back to */
@@ -30,10 +31,24 @@ const DETAIL: Record<Use, Detail> = {
   swarm: { share: 0.16, error: 0.02, sloppy: 0.035 },
   // (GPU-instanced swarm far LOD: clean 1-bone silhouette for distant crowds; tiny emissive accents stay crisp)
   swarmFar: { share: 0.05, error: 0.055, sloppy: 0.085 },
+  // (a hero's rungs past `far`, picked by how many pixels a centimetre of him covers: `heroLadder.ts`)
+  rung1: { share: 0, error: 0.01, sloppy: 0.01, rung: true },
+  rung2: { share: 0, error: 0.025, sloppy: 0.025, rung: true },
+  rung3: { share: 0, error: 0.06, sloppy: 0.06, rung: true },
+  // (a hero's shadow at the ladder's errors past the shadow's own, as the sun's map holds him: `sunRung`; by his
+  // points alone, as the shadow's own, a rung's seams kept nothing a depth map draws)
+  shadow1: { share: 0, error: 0.01, sloppy: 0.02 },
+  shadow2: { share: 0, error: 0.025, sloppy: 0.05 },
+  shadow3: { share: 0, error: 0.06, sloppy: 0.12 },
 };
 /** the fewest triangles worth simplifying */
 const WORTH = 60;
 const WORTH_SWARM = 24;
+/** the fewest a rung simplifies: a rivet of 12 triangles is let go whole by one */
+const WORTH_RUNG = 12;
+/** The fewest triangles worth simplifying for `use`. */
+const worthFor = (use: Use): number =>
+  use === 'swarm' || use === 'swarmFar' ? WORTH_SWARM : DETAIL[use].rung ? WORTH_RUNG : WORTH;
 /** the time a frame gives to simplifying on the page, or to handing it to the worker (ms), and the least between two
  *  turns at it (several heroes ask a frame) */
 const SLICE_MS = 3;
@@ -49,13 +64,21 @@ let whole = typeof location !== 'undefined' && /[?&]shadowDetail=1/.test(locatio
 /** counts up as what `coarseIndex` and `farIndex` give changes (the geometries asked for are ready, a harness's hold):
  *  what's made of the indices is made again when it has */
 let version = 0;
-const kept: Record<Use, WeakMap<Geometry, Uint32Array | null>> = {
+/** What a geometry's fewer triangles are kept by: its index, which geometries of their own over one sculpt's buffers
+ *  share (a fighter's bare hand, `ownShell` in `hands.ts`), else its points. Kept by the geometry, every warrior's
+ *  hands were simplified again, 42 of them in a crowd of 63, and most never had theirs before the phase ended. */
+const keyOf = (geometry: Geometry): object => geometry.index ?? geometry.attributes.position ?? geometry;
+const kept: Record<Use, WeakMap<object, Uint32Array | null>> = {
   shadow: new WeakMap(), far: new WeakMap(), foe: new WeakMap(), foeShadow: new WeakMap(), swarm: new WeakMap(), swarmFar: new WeakMap(),
+  rung1: new WeakMap(), rung2: new WeakMap(), rung3: new WeakMap(),
+  shadow1: new WeakMap(), shadow2: new WeakMap(), shadow3: new WeakMap(),
 };
 /** the geometries asked for and not yet simplified, in the order asked */
 const waiting: { geometry: Geometry; use: Use }[] = [];
-const asked: Record<Use, WeakSet<Geometry>> = {
+const asked: Record<Use, WeakSet<object>> = {
   shadow: new WeakSet(), far: new WeakSet(), foe: new WeakSet(), foeShadow: new WeakSet(), swarm: new WeakSet(), swarmFar: new WeakSet(),
+  rung1: new WeakSet(), rung2: new WeakSet(), rung3: new WeakSet(),
+  shadow1: new WeakSet(), shadow2: new WeakSet(), shadow3: new WeakSet(),
 };
 let lastTurn = -Infinity;
 /** what the worker is making, by the id it was sent with */
@@ -82,7 +105,7 @@ export const shadowDetailVersion = (): number => version;
  * (`npm run lab -- lobbystart`).
  */
 export const detailSettled = (geometry: Geometry, use: Use): boolean =>
-  whole || (simplifier !== null && kept[use].has(geometry));
+  whole || (simplifier !== null && kept[use].has(keyOf(geometry)));
 
 /** Whether every triangle is cast and drawn (`holdShadowsWhole`, `?shadowDetail=1`). */
 export const shadowsWhole = (): boolean => whole;
@@ -109,6 +132,29 @@ function positionsOf(geometry: Geometry): Float32Array {
   return positions;
 }
 
+/** `geometry`'s normals, colours and map coordinates (white, 0 where it has none), or null where it has no normals:
+ *  what a rung keeps as it keeps the shape (`Looks`). */
+function looksOf(geometry: Geometry): Looks | null {
+  const normal = geometry.attributes.normal;
+  if (!normal) return null;
+  const colour = geometry.attributes.color;
+  const uv = geometry.attributes.uv;
+  const count = geometry.attributes.position.count;
+  const looks = new Float32Array(count * LOOK_FLOATS);
+  for (let i = 0; i < count; i++) {
+    const at = i * LOOK_FLOATS;
+    looks[at] = normal.getX(i);
+    looks[at + 1] = normal.getY(i);
+    looks[at + 2] = normal.getZ(i);
+    looks[at + 3] = colour ? colour.getX(i) : 1;
+    looks[at + 4] = colour ? colour.getY(i) : 1;
+    looks[at + 5] = colour ? colour.getZ(i) : 1;
+    looks[at + 6] = uv ? uv.getX(i) : 0;
+    looks[at + 7] = uv ? uv.getY(i) : 0;
+  }
+  return looks;
+}
+
 /** `geometry`'s index as its own list of corners (one made of its vertices in order where it has none), or null where
  *  it has too few triangles to be worth simplifying. */
 function indexOf(geometry: Geometry, minTris = WORTH): Uint32Array | null {
@@ -122,8 +168,9 @@ function indexOf(geometry: Geometry, minTris = WORTH): Uint32Array | null {
 
 /** `geometry`'s triangles simplified for `use` on the page, or null where it has too few or gives up too few. */
 function simplified(simplify: Simplifier, geometry: Geometry, use: Use): Uint32Array | null {
-  const index = indexOf(geometry, use === 'swarm' || use === 'swarmFar' ? WORTH_SWARM : WORTH);
-  return index && simplifiedIndex(simplify, index, positionsOf(geometry), DETAIL[use]);
+  const index = indexOf(geometry, worthFor(use));
+  const looks = DETAIL[use].rung ? looksOf(geometry) : null;
+  return index && simplifiedIndex(simplify, index, positionsOf(geometry), DETAIL[use], looks);
 }
 
 /** The worker, started once: a reply kept as its geometry's fewer triangles; one that fails hands what it was making
@@ -140,7 +187,7 @@ function theWorker(): Worker | null {
     const asked = sent.get(event.data.id);
     if (!asked) return;
     sent.delete(event.data.id);
-    kept[asked.use].set(asked.geometry, event.data.fewer);
+    kept[asked.use].set(keyOf(asked.geometry), event.data.fewer);
     if (!sent.size && !waiting.length) version++;
   };
   worker.onerror = () => {
@@ -154,16 +201,17 @@ function theWorker(): Worker | null {
 /** `geometry` sent to the worker to simplify for `use` (copies of its index and positions, handed over), or kept as
  *  having none worth making. */
 function sendOff(to: Worker, geometry: Geometry, use: Use): void {
-  const index = indexOf(geometry, use === 'swarm' || use === 'swarmFar' ? WORTH_SWARM : WORTH);
+  const index = indexOf(geometry, worthFor(use));
   if (!index) {
-    kept[use].set(geometry, null);
+    kept[use].set(keyOf(geometry), null);
     return;
   }
   const positions = positionsOf(geometry).slice();
   const id = ++lastId;
   sent.set(id, { geometry, use });
-  const message: SimplifyAsked = { id, index, positions, detail: DETAIL[use] };
-  to.postMessage(message, [index.buffer, positions.buffer]);
+  const looks = DETAIL[use].rung ? looksOf(geometry) : null;
+  const message: SimplifyAsked = { id, index, positions, detail: DETAIL[use], looks };
+  to.postMessage(message, looks ? [index.buffer, positions.buffer, looks.buffer] : [index.buffer, positions.buffer]);
 }
 
 /** For a harness (tools/lab): the fewer triangles made on the page from now on, what the worker was making asked for
@@ -182,10 +230,10 @@ export const detailPending = (): boolean => waiting.length > 0 || sent.size > 0;
 /** `geometry`'s fewer triangles for `use` if they're made, or null for its own, asked for then. */
 function indexFor(geometry: Geometry, use: Use): Uint32Array | null {
   if (whole || !simplifier) return null;
-  const known = kept[use].get(geometry);
+  const known = kept[use].get(keyOf(geometry));
   if (known !== undefined) return known;
-  if (!asked[use].has(geometry)) {
-    asked[use].add(geometry);
+  if (!asked[use].has(keyOf(geometry))) {
+    asked[use].add(keyOf(geometry));
     waiting.push({ geometry, use });
   }
   return null;
@@ -205,6 +253,14 @@ export const farFoeIndex = (geometry: Geometry): Uint32Array | null => indexFor(
 
 /** The triangles a foe's shadow caster casts from (`DETAIL.foeShadow`). */
 export const coarseFoeIndex = (geometry: Geometry): Uint32Array | null => indexFor(geometry, 'foeShadow');
+
+/** The triangles a hero's piece is drawn from at rung `rung` (1 to 3) of the screen's ladder (`heroLadder.ts`). */
+export const rungIndex = (geometry: Geometry, rung: 1 | 2 | 3): Uint32Array | null =>
+  indexFor(geometry, `rung${rung}`);
+
+/** The triangles a hero's piece casts from at rung `rung` (1 to 3 past the shadow's own: `sunRung`). */
+export const shadowRungIndex = (geometry: Geometry, rung: 1 | 2 | 3): Uint32Array | null =>
+  indexFor(geometry, `shadow${rung}`);
 
 /** Aggressive crowd-LOD triangles for GPU-instanced swarm foes (`DETAIL.swarm`). */
 export const swarmFoeIndex = (geometry: Geometry): Uint32Array | null => indexFor(geometry, 'swarm');
@@ -227,7 +283,7 @@ export function tickDetail(): void {
   do {
     const { geometry, use } = waiting.shift()!;
     if (to) sendOff(to, geometry, use);
-    else kept[use].set(geometry, simplified(simplifier, geometry, use));
+    else kept[use].set(keyOf(geometry), simplified(simplifier, geometry, use));
   } while (waiting.length && perfClock.now() - start < SLICE_MS);
   if (!waiting.length && !sent.size) version++;
 }

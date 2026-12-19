@@ -17,6 +17,10 @@ const FILM_BOX = { width: 1000, height: 760 };
  *  two copies walk on a ring at the least (m), and at what pace (m/s): a room of 64 fits in four rings */
 const RING = { reach: 4, apart: 4, spacing: 1.6, pace: 3 };
 
+/** The game's time the partners stand still at (`null`: they walk): each where the ring had him then, facing his
+ *  way, so the same crowd is pictured several ways (`perfPartnersPictures.ts`). */
+export const PARTNERS_HELD: { at: number | null } = { at: null };
+
 /** The ring copy `index` of `count` walks on: its radius, its place on it and how many share it. */
 function ringOf(index: number, count: number): { reach: number; slot: number; slots: number } {
   let reach = RING.reach;
@@ -120,8 +124,14 @@ export function addPartners(count: number, only?: string, unseen = false): Partn
         if (this === hero) timed.own += now() - began;
       }
     }
-    const place = onRing(hero, index, copies.length, G.time);
-    Object.assign(this.remote, { ...place, f: Math.atan2(place.vx, place.vz), ax: place.vx, az: place.vz });
+    const held = PARTNERS_HELD.at;
+    const place = onRing(hero, index, copies.length, held ?? G.time);
+    const facing = Math.atan2(place.vx, place.vz);
+    if (held !== null) {
+      place.vx = 0;
+      place.vz = 0;
+    }
+    Object.assign(this.remote, { ...place, f: facing, ax: place.vx, az: place.vz });
     if (G.time !== timed.lastTime) {
       timed.lastTime = G.time;
       timed.frames++;

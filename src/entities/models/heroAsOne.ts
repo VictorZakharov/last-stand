@@ -19,8 +19,11 @@ import { mulberry } from '../../util';
 import type { Model } from '../../types';
 import { placeAll, turnAll } from './crowd';
 import { shadowOnlyMaterial } from './bodyAsOne';
-import { FAR, farDetailOn, ribbonIndex, wholeGeometryOf } from './farDetail';
-import { coarseIndex, detailSettled, farIndex, shadowDetailVersion, shadowsWhole, tickDetail } from './shadowDetail';
+import { farDetailOn } from './farDetail';
+import { wholeGeometryOf } from './wholeGeometry';
+import { clusterSlot, clusterWanted, HERO_CLUSTERS, slotClustered, slotPooled, unclusterSlot } from './heroClusters';
+import { pieceRung, rungAt, rungSettled, shadowPieceRung, shadowRungSettled, sunRung, TOP_RUNG } from './heroLadder';
+import { coarseIndex, detailSettled, shadowDetailVersion, shadowsWhole, tickDetail } from './shadowDetail';
 import { isViewModelActive } from '../viewModel';
 import { speakingHeroes } from '../heroEmote';
 
@@ -54,7 +57,9 @@ interface BuiltSlot {
   mesh: SkinnedMesh;
   casts: boolean;
   wholeGeo: Geometry;
-  farGeo: Geometry | null;
+  /** each rung's geometry of the ladder (`heroLadder.ts`), its vertices under fewer triangles: none at 0 (whole),
+   *  nor where no piece has fewer */
+  rungs: (Geometry | null)[];
   parts: readonly { wholeGeo: Geometry; baseVertex: number; vCount: number; mirrored: boolean }[];
   totalVertices: number;
   alphaTest: number;
@@ -132,27 +137,37 @@ function readsOwnSpace(material: Material): boolean {
   return false;
 }
 
-/** Whether `mesh` is eligible to be merged into a hero's unified skinned meshes. */
-function mergeable(mesh: Mesh): boolean {
-  if (!mesh.isMesh || (mesh as unknown as InstancedMesh).isInstancedMesh) return false;
-  if (mesh.onBeforeRender || mesh.renderOrder !== 0 || mesh.userData.drawsAlone) return false;
-  if (mesh.layers.mask !== (1 << WORLD_LAYER)) return false;
+/** Why `mesh` can't be merged into a hero's unified skinned meshes, or null where it can (the lab's census says it
+ *  beside a piece drawn apart). */
+export function apartBecause(mesh: Mesh): string | null {
+  if (!mesh.isMesh || (mesh as unknown as InstancedMesh).isInstancedMesh) return 'instanced';
+  if (mesh.onBeforeRender) return 'its own draw hook';
+  if (mesh.renderOrder !== 0) return 'a draw order';
+  if (mesh.userData.drawsAlone) return 'drawn alone';
+  if (mesh.layers.mask !== (1 << WORLD_LAYER)) return 'its layers';
   const skinned = mesh as SkinnedMesh;
-  if (skinned.isSkinnedMesh && (!skinned.skeleton || skinned.bindMode !== AttachedBindMode)) return false;
+  if (skinned.isSkinnedMesh && (!skinned.skeleton || skinned.bindMode !== AttachedBindMode)) return 'its skin\'s bind';
   const material = mesh.material;
-  if (Array.isArray(material) || !material.visible || material.transparent || (material as LookMaterial).isLookMaterial) {
-    return false;
-  }
-  if (readsOwnSpace(material)) return false;
+  if (Array.isArray(material)) return 'several materials';
+  if (!material.visible) return 'a hidden material';
+  if (material.transparent) return 'see-through';
+  if ((material as LookMaterial).isLookMaterial) return 'a look';
+  if (readsOwnSpace(material)) return 'reads its own space';
   const geometry = wholeGeometryOf(mesh);
-  if (geometry.groups.length > 1 || geometry.drawRange.start !== 0 || geometry.drawRange.count !== Infinity) return false;
-  if (Object.keys(geometry.morphAttributes).length || geometry.attributes.tangent) return false;
+  if (geometry.groups.length > 1) return 'groups';
+  if (geometry.drawRange.start !== 0 || geometry.drawRange.count !== Infinity) return 'a draw range';
+  if (Object.keys(geometry.morphAttributes).length) return 'morphs';
+  if (geometry.attributes.tangent) return 'tangents';
   const position = geometry.attributes.position as Attribute | undefined;
   const normal = geometry.attributes.normal as Attribute | undefined;
-  if (!position || !normal) return false;
-  if (position.usage !== StaticDrawUsage) return false;
-  return position.array instanceof Float32Array && normal.array instanceof Float32Array;
+  if (!position || !normal) return 'no normals';
+  if (position.usage !== StaticDrawUsage) return 'points written as it moves';
+  if (!(position.array instanceof Float32Array && normal.array instanceof Float32Array)) return 'not float points';
+  return null;
 }
+
+/** Whether `mesh` is eligible to be merged into a hero's unified skinned meshes. */
+const mergeable = (mesh: Mesh): boolean => !apartBecause(mesh);
 
 const MAP_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'emissiveMap', 'alphaMap'] as const;
 
@@ -231,14 +246,15 @@ function slotKeyOf(mesh: Mesh, material: Material): SlotKeyResult {
   return { key, canColorMerge: true, uvRx: rx, uvRy: ry, uvOx: ox, uvOy: oy };
 }
 
-/** Builds a merged index attribute for `parts` using `'whole'`, `'far'` (`farIndex`/`ribbonIndex`), or `'shadow'`
- *  (`coarseIndex`) indices, preserving triangle winding for mirrored rigid parts. Returns `null` for `'far'` when no
- *  part simplified. */
+/** Builds a merged index attribute for `parts` using `'whole'`, a rung of the ladder (a number, `pieceRung`), or
+ *  `'shadow'` (`coarseIndex`) indices, preserving triangle winding for mirrored rigid parts. Returns `null` for a rung
+ *  when no part simplified. */
 function buildMergedIndex(
   parts: readonly { wholeGeo: Geometry; baseVertex: number; vCount: number; mirrored: boolean }[],
   totalVertices: number,
-  mode: 'whole' | 'far' | 'shadow',
+  mode: 'whole' | number | 'shadow',
   alphaTest: number,
+  shadowRung = 0,
 ): Attribute | null {
   let totalIndices = 0;
   let anySimplified = false;
@@ -246,12 +262,13 @@ function buildMergedIndex(
   for (let n = 0; n < parts.length; n++) {
     const { wholeGeo, vCount } = parts[n];
     let src: ArrayLike<number> | null = null;
-    if (mode === 'far') {
-      const simplified = alphaTest > 0 ? ribbonIndex(wholeGeo) : farIndex(wholeGeo);
+    if (typeof mode === 'number') {
+      const simplified = pieceRung(wholeGeo, mode, alphaTest > 0);
       if (simplified) { src = simplified; anySimplified = true; }
       else src = wholeGeo.index?.array ?? null;
     } else if (mode === 'shadow') {
-      const simplified = shadowsWhole() ? null : coarseIndex(wholeGeo);
+      const coarser = shadowRung && !shadowsWhole() ? shadowPieceRung(wholeGeo, shadowRung) : null;
+      const simplified = coarser ?? (shadowsWhole() ? null : coarseIndex(wholeGeo));
       if (simplified) { src = simplified; anySimplified = true; }
       else src = wholeGeo.index?.array ?? null;
     } else {
@@ -260,7 +277,7 @@ function buildMergedIndex(
     sources[n] = src;
     totalIndices += src ? src.length : vCount;
   }
-  if (mode === 'far' && !anySimplified) return null;
+  if (typeof mode === 'number' && !anySimplified) return null;
 
   const out = totalVertices <= 65535 ? new Uint16Array(totalIndices) : new Uint32Array(totalIndices);
   let at = 0;
@@ -548,7 +565,10 @@ export class HeroAsOne {
   private detailVersion = -1;
   private detailSettled = false;
   private wasShadowsWhole = false;
-  private far = false;
+  /** the rung his shadow is cast from (`sunRung`), 0 its own */
+  private sun = 0;
+  /** the rung of the ladder he's drawn from (`heroLadder.ts`): 0 whole */
+  private rung = 0;
   private built = false;
   /** the last rebuild's slots kept from the build before and merged anew (read by `lab village`) */
   readonly lastRebuild = { kept: 0, made: 0 };
@@ -561,6 +581,33 @@ export class HeroAsOne {
   drawnMeshes(): SkinnedMesh[] {
     if (!this.built) return [];
     return this.slots.filter((slot) => !slot.shadowOnly && slot.mesh.parent).map((slot) => slot.mesh);
+  }
+
+  /** A harness's: his drawn slots' triangles whole and on each rung (a slot with no such rung counted whole). */
+  rungTriangles(): number[] {
+    const drawn = this.built ? this.slots.filter((slot) => !slot.shadowOnly) : [];
+    const count = (geometry: Geometry | null | undefined): number => Math.floor((geometry?.index?.count ?? 0) / 3);
+    const on = (rung: number): number => drawn.reduce((sum, slot) => sum + count(slot.rungs[rung] ?? slot.wholeGeo), 0);
+    return [0, 1, 2, 3, 4].map(on);
+  }
+
+  /** A harness's: his drawn slots' pieces heaviest on the top rung, each its name, its triangles whole and there
+   *  (a piece with no index of its own counted by its points). */
+  heaviestOnTop(most: number): { name: string; whole: number; top: number }[] {
+    const drawn = this.built ? this.slots.filter((slot) => !slot.shadowOnly) : [];
+    const pieces = drawn.flatMap((slot) => slot.parts.map((part) => {
+      const whole = Math.floor((part.wholeGeo.index?.count ?? part.vCount) / 3);
+      const top = pieceRung(part.wholeGeo, TOP_RUNG, slot.alphaTest > 0);
+      const named = part.wholeGeo.name || String(part.wholeGeo.userData.kind ?? '');
+      const name = `${slot.mesh.name}: ${named || 'unnamed'}${part.wholeGeo.index ? '' : ' (no index)'}`;
+      return { name, whole, top: top ? Math.floor(top.length / 3) : whole };
+    }));
+    return pieces.sort((a, b) => b.top - a.top).slice(0, most);
+  }
+
+  /** The rung of the ladder he's drawn from now (`heroLadder.ts`; 0 whole): the lab's census says it. */
+  get rungNow(): number {
+    return this.built ? this.rung : 0;
   }
 
   /** World-space distance from this hero root to `camPos` (handles nested Hall plinths as well as scene roots). */
@@ -647,6 +694,7 @@ export class HeroAsOne {
       this.rebuild();
     }
     if (!this.built) return;
+    if (HERO_CLUSTERS.on !== this.clustersOn) this.switchClusters();
     // Step `shadowDetail` while any piece's far/shadow indices are still pending, then refresh only index buffers.
     if (!this.detailSettled) tickDetail();
     const dv = shadowDetailVersion();
@@ -654,9 +702,11 @@ export class HeroAsOne {
     if ((!this.detailSettled && dv !== this.detailVersion) || whole !== this.wasShadowsWhole) {
       this.refreshIndices(dv, whole);
     }
-    const wantFar = farDetailOn.on && (this.far ? distance >= FAR.back : distance > FAR.out);
-    if (wantFar !== this.far) {
-      this.far = wantFar;
+    const rung = farDetailOn.on ? rungAt(this.rung, distance, 'merged') : 0;
+    const sun = sunRung(rung);
+    if (rung !== this.rung || sun !== this.sun) {
+      this.rung = rung;
+      this.sun = sun;
       this.applyFar();
     }
   }
@@ -684,12 +734,48 @@ export class HeroAsOne {
     return false;
   }
 
+  /** whether his slots were last handed to the engine's pool (`HERO_CLUSTERS.on`) */
+  private clustersOn = HERO_CLUSTERS.on;
+
+  /** His slots handed to the engine's pool or taken back, as `HERO_CLUSTERS.on` now says (the lab calls it to draw
+   *  one moment both ways). */
+  switchClusters(): void {
+    this.clustersOn = HERO_CLUSTERS.on;
+    for (const slot of this.slots) {
+      if (this.clustersOn) clusterSlot(slot, this.clustersTaken);
+      else unclusterSlot(slot);
+    }
+    this.applyFar();
+  }
+
+  /** Whether every slot the pool can draw is drawn by it (the lab waits for it). */
+  get clustersSettled(): boolean {
+    return !this.built || this.slots.every((slot) => !clusterWanted(slot) || slotClustered(slot));
+  }
+
+  /** His merged meshes the engine draws by their clusters (the lab's census counts them apart). */
+  clusteredMeshes(): SkinnedMesh[] {
+    return this.built ? this.slots.filter((slot) => slotClustered(slot)).map((slot) => slot.mesh) : [];
+  }
+
+  /** a slot's clusters taken by the engine: its whole geometry drawn from now on */
+  private clustersTaken = (): void => this.applyFar();
+
   private applyFar(): void {
-    const useFar = this.far;
+    const sun = sunRung(this.rung);
     for (let i = 0; i < this.slots.length; i++) {
       const slot = this.slots[i];
-      if (slot.shadowOnly) continue;
-      const target = useFar && slot.farGeo ? slot.farGeo : slot.wholeGeo;
+      if (slot.shadowOnly) {
+        // (his shadow at the rung the sun's map can hold, or its own: `sunRung`)
+        const cast = sun && slot.rungs[sun] ? slot.rungs[sun]! : slot.wholeGeo;
+        if (slot.mesh.geometry !== cast) slot.mesh.geometry = cast;
+        continue;
+      }
+      // (the nearest rung under his that the slot has: a slot of pieces too small for a coarser one keeps a finer)
+      let rung = this.rung;
+      while (rung > 0 && !slot.rungs[rung]) rung--;
+      // (drawn by its clusters, the engine picks its level: it draws the whole geometry, heroClusters.ts)
+      const target = slotPooled(slot) ? slot.wholeGeo : slot.rungs[rung] ?? slot.wholeGeo;
       if (slot.mesh.geometry !== target) slot.mesh.geometry = target;
     }
   }
@@ -704,6 +790,7 @@ export class HeroAsOne {
       const slot = this.slots[i];
       const current = slot.indexWhole === whole && (slot.indexSettled || slot.indexVersion === dv);
       if (!current) this.refreshSlot(slot, dv, whole);
+      clusterSlot(slot, this.clustersTaken);
       if (!slot.indexSettled) settled = false;
     }
     this.detailSettled = settled;
@@ -724,26 +811,41 @@ export class HeroAsOne {
       for (let p = 0; p < slot.parts.length; p++) {
         if (!detailSettled(slot.parts[p].wholeGeo, 'shadow')) settled = false;
       }
-    } else {
-      const farIdx = buildMergedIndex(slot.parts, slot.totalVertices, 'far', slot.alphaTest);
-      if (farIdx) {
-        if (slot.farGeo) {
-          slot.farGeo.setIndex(farIdx);
-        } else {
-          slot.farGeo = madeAside(() => makeFarTwin(slot.wholeGeo, farIdx));
-        }
-      } else if (slot.farGeo) {
-        if (slot.mesh.geometry === slot.farGeo) slot.mesh.geometry = slot.wholeGeo;
-        slot.farGeo.dispose();
-        slot.farGeo = null;
+      // (the rungs the sun's map may cast him from, `sunRung`: never the far rung, finer than the shadow's own)
+      for (let rung = 2; rung <= TOP_RUNG; rung++) {
+        if (!whole && !this.refreshShadowRung(slot, rung)) settled = false;
       }
-      if (slot.alphaTest === 0) {
-        for (let p = 0; p < slot.parts.length; p++) {
-          if (!detailSettled(slot.parts[p].wholeGeo, 'far')) settled = false;
-        }
+    } else {
+      for (let rung = 1; rung <= TOP_RUNG; rung++) {
+        if (!this.refreshRung(slot, rung)) settled = false;
       }
     }
     slot.indexSettled = settled;
+  }
+
+  /** A shadow slot's caster at `rung` made again from its pieces' shadow indices there (each piece's own where it has
+   *  none coarser): whether every piece's is settled. */
+  private refreshShadowRung(slot: BuiltSlot, rung: number): boolean {
+    const index = buildMergedIndex(slot.parts, slot.totalVertices, 'shadow', 0, rung);
+    const had = slot.rungs[rung];
+    if (index && had) had.setIndex(index);
+    else if (index) slot.rungs[rung] = madeAside(() => makeFarTwin(slot.wholeGeo, index));
+    return slot.parts.every((part) => shadowRungSettled(part.wholeGeo, rung));
+  }
+
+  /** A slot's geometry at `rung` made again from its pieces' indices there: whether every piece's is settled. */
+  private refreshRung(slot: BuiltSlot, rung: number): boolean {
+    const index = buildMergedIndex(slot.parts, slot.totalVertices, rung, slot.alphaTest);
+    const had = slot.rungs[rung];
+    if (index && had) had.setIndex(index);
+    else if (index) slot.rungs[rung] = madeAside(() => makeFarTwin(slot.wholeGeo, index));
+    else if (had) {
+      if (slot.mesh.geometry === had) slot.mesh.geometry = slot.wholeGeo;
+      had.dispose();
+      slot.rungs[rung] = null;
+    }
+    if (slot.alphaTest > 0) return true;
+    return slot.parts.every((part) => rungSettled(part.wholeGeo, rung));
   }
 
   /** The merged pieces put back on the layers they had and as placed as before they were merged. */
@@ -784,7 +886,7 @@ export class HeroAsOne {
     }
     for (const slot of this.slots) dropSlot(slot);
     this.slots = [];
-    this.far = false;
+    this.rung = 0;
     this.detailSettled = false;
     this.detailVersion = -1;
     this.built = false;
@@ -896,7 +998,9 @@ export class HeroAsOne {
         if (bucket.uniqueSignature !== lookSig) bucket.multipleLooks = true;
       }
 
-      if (part.casts && mat.alphaTest === 0) {
+      // (a card cut out by its picture casts here too: the sun's map is depth alone and cuts nothing, so it cast its
+      // whole square either way, and from its slot it cast at the scene's rung, never the sun's)
+      if (part.casts) {
         const shadowKey = `${mat.side}|${skinned.isSkinnedMesh ? 'skinned' : 'rigid'}`;
         let shadow = shadowBuckets.get(shadowKey);
         if (!shadow) shadowBuckets.set(shadowKey, shadow = { side: mat.side, parts: [], joints: [] });
@@ -961,7 +1065,7 @@ export class HeroAsOne {
           for (const p of parts) { p.uvRx = 1; p.uvRy = 1; p.uvOx = 0; p.uvOy = 0; }
         }
         const merged = mergeHeroSlotIndexed(parts, rootInv, bakeColor, mat.vertexColors, 'whole', bucket.alphaTest);
-        const casts = bucket.alphaTest > 0 && parts.some((p) => p.casts);
+        const casts = false;
         const skeleton = new Skeleton(bones.bones, bones.inverses);
         const mesh = new SkinnedMesh(merged.geometry, mat);
         configMesh(mesh, skeleton, `${this.obj.name} as one`, parts[0].mesh.receiveShadow, casts);
@@ -1047,7 +1151,7 @@ function builtSlot(mesh: SkinnedMesh, merged: ReturnType<typeof mergeHeroSlotInd
     mesh,
     wholeGeo: merged.geometry,
     casts: mesh.castShadow,
-    farGeo: null,
+    rungs: new Array<Geometry | null>(TOP_RUNG + 1).fill(null),
     parts: merged.parts,
     totalVertices: merged.totalVertices,
     alphaTest,
@@ -1065,7 +1169,8 @@ function builtSlot(mesh: SkinnedMesh, merged: ReturnType<typeof mergeHeroSlotInd
 /** A slot taken out of the scene and everything it owns let go. */
 function dropSlot(slot: BuiltSlot): void {
   slot.mesh.removeFromParent();
-  slot.farGeo?.dispose();
+  unclusterSlot(slot);
+  for (const rung of slot.rungs) rung?.dispose();
   slot.wholeGeo.dispose();
   for (const material of slot.materials) material.dispose();
   for (const texture of slot.textures) texture.dispose();

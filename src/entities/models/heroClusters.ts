@@ -1,0 +1,167 @@
+// A hero's merged slots drawn by the engine's pool of clustered meshes (Bulwark's gpu/pool.rs, `engine/clusters.ts`),
+// as #1537's chairs are drawn by its clustered sets: each slot's whole geometry and its ladder's rungs (`heroLadder.ts`)
+// are its levels, cut into clusters in a worker (`clusterize.worker.ts`) once they're settled, and handed over. From
+// then on the slot always draws its whole geometry, and the engine picks its level by his size on the screen, tests
+// each cluster against the view where its bone has carried it, and draws every hero's slots of a material in one
+// draw. Any opaque slot not drawn by its back faces alone: one-sided or two-sided, cut out by its picture or not
+// (the hair's and the fur's cards too). `--tune heroClusters.on=0` leaves every slot to the ladder.
+import { BackSide, type Geometry, type LitMaterial } from '../../engine/api/index.ts';
+import { RUST } from '../../engine/index';
+import { tunable } from '../../core/tuning';
+import { HERO_LADDER, RUNG_ERRORS } from './heroLadder';
+import type { Clusters } from './clusterize';
+import type { ClusterizeAsked, ClusterizeMade } from './clusterize.worker.ts';
+
+export const HERO_CLUSTERS = tunable('heroClusters', { on: 1 });
+
+/** What of a merged slot is read here (`heroAsOne.ts`'s `BuiltSlot`). */
+export interface ClusteredSlot {
+  mesh: { material: unknown };
+  wholeGeo: Geometry;
+  rungs: readonly (Geometry | null)[];
+  alphaTest: number;
+  shadowOnly: boolean;
+  indexSettled: boolean;
+}
+
+/** a geometry's levels as last asked for, by their indices' versions */
+const asked = new WeakMap<Geometry, string>();
+/** what the worker is cutting, by id */
+const sent = new Map<number, { geometry: Geometry; signature: string; taken: () => void }>();
+let worker: Worker | null = null;
+
+/** What became of the slots asked for, for the lab to say where a slot stopped: asked of the worker, answered,
+ *  answered with none, answered stale, refused by the engine, and the worker's errors. */
+export const CLUSTERS_SAID = { asked: 0, answered: 0, none: 0, stale: 0, refused: 0, errors: [] as string[] };
+let lastId = 0;
+
+/** Whether the pool can draw `slot`'s material: opaque, depth written, its front faces drawn (one side or both:
+ *  Bulwark's pool keys its pipelines by side), cut out by its picture or not. */
+function drawable(slot: ClusteredSlot): boolean {
+  const material = slot.mesh.material as LitMaterial;
+  return !material.transparent && material.side !== BackSide && material.depthWrite !== false;
+}
+
+/** the pool's error on the screen last told the engine (px), -1 none yet */
+let poolPixels = -1;
+
+/** The engine's pool picks its levels by the ladder's own error on the screen (`HERO_LADDER.px`): left at the
+ *  engine's 1 px, the pooled heroes kept twice the triangles the ladder drew the rest of them from. */
+function poolPixelsAsLadder(): void {
+  if (!RUST.bridge || HERO_LADDER.px === poolPixels) return;
+  poolPixels = HERO_LADDER.px;
+  RUST.bridge.setPoolPixels(poolPixels);
+}
+
+/** `slot`'s levels: its whole index first, then each rung it has, with their errors. */
+function levelsOf(slot: ClusteredSlot): { levels: Geometry[]; errors: number[] } {
+  const levels = [slot.wholeGeo];
+  const errors = [0];
+  slot.rungs.forEach((rung, at) => {
+    if (at === 0 || !rung) return;
+    levels.push(rung);
+    errors.push(RUNG_ERRORS[at]);
+  });
+  return { levels, errors };
+}
+
+/** What a slot's levels are now, to ask again when it changes. */
+function signatureOf(levels: Geometry[]): string {
+  return levels.map((level) => `${level.index?.version ?? -1}:${level.index?.count ?? 0}`).join(',');
+}
+
+/** An attribute's numbers copied out, to hand to the worker. */
+function copied(geometry: Geometry, name: string): Float32Array {
+  const attribute = geometry.attributes[name];
+  return attribute ? Float32Array.from(attribute.array as ArrayLike<number>) : new Float32Array(0);
+}
+
+/** The worker, started once: its replies handed to the engine where they're still what was last asked. */
+function theWorker(): Worker {
+  if (worker) return worker;
+  worker = new Worker(new URL('./clusterize.worker.ts', import.meta.url), { type: 'module', name: 'clusterize' });
+  worker.onmessage = (event: MessageEvent<ClusterizeMade>) => {
+    const asking = sent.get(event.data.id);
+    if (!asking) return;
+    sent.delete(event.data.id);
+    CLUSTERS_SAID.answered++;
+    if (!event.data.clusters) CLUSTERS_SAID.none++;
+    if (event.data.error) CLUSTERS_SAID.errors.push(event.data.error);
+    if (asked.get(asking.geometry) !== asking.signature) {
+      CLUSTERS_SAID.stale++;
+      return;
+    }
+    handOver(asking.geometry, event.data.clusters);
+    if (event.data.clusters && !RUST.bridge?.clustersSaid(asking.geometry)) CLUSTERS_SAID.refused++;
+    asking.taken();
+  };
+  worker.onerror = (event) => {
+    CLUSTERS_SAID.errors.push(event.message);
+  };
+  return worker;
+}
+
+/** `geometry`'s clusters said to the engine (null: none). */
+function handOver(geometry: Geometry, clusters: Clusters | null): void {
+  RUST.bridge?.setClusters(geometry, clusters);
+}
+
+/** Why `slot` is or isn't drawn by the pool, in a word or two, for the lab's census. */
+export function poolSaid(slot: ClusteredSlot): string {
+  if (slot.shadowOnly) return 'a shadow\'s';
+  if (slotClustered(slot)) return 'pooled';
+  const material = slot.mesh.material as LitMaterial;
+  if (material.transparent) return 'see-through';
+  if (material.side === BackSide) return 'its back faces';
+  if (material.depthWrite === false) return 'no depth';
+  if (!slot.indexSettled) return 'not settled';
+  return clusterWanted(slot) ? 'asked' : 'pool off';
+}
+
+/** Whether `slot` is one to draw by its clusters: the pool on, a slot drawn (not a shadow's) that it can draw. */
+export function clusterWanted(slot: ClusteredSlot): boolean {
+  const engineTakes = RUST.backend === 'webgpu' && typeof Worker !== 'undefined';
+  return !!HERO_CLUSTERS.on && engineTakes && !slot.shadowOnly && slot.indexSettled && drawable(slot);
+}
+
+/** `slot` drawn by its clusters once its levels are settled, asked for again as they change; `taken` told once the
+ *  engine has them (the slot then draws its whole geometry). A slot the pool can't draw is let go of it. */
+export function clusterSlot(slot: ClusteredSlot, taken: () => void): void {
+  poolPixelsAsLadder();
+  if (!clusterWanted(slot)) {
+    unclusterSlot(slot);
+    return;
+  }
+  const { levels, errors } = levelsOf(slot);
+  const signature = signatureOf(levels);
+  if (asked.get(slot.wholeGeo) === signature) return;
+  asked.set(slot.wholeGeo, signature);
+  const id = ++lastId;
+  sent.set(id, { geometry: slot.wholeGeo, signature, taken });
+  const indices = levels.map((level) => Uint32Array.from(level.index!.array as ArrayLike<number>));
+  const positions = copied(slot.wholeGeo, 'position');
+  const joints = copied(slot.wholeGeo, 'skinIndex');
+  const weights = copied(slot.wholeGeo, 'skinWeight');
+  const message: ClusterizeAsked = { id, levels: indices, errors, positions, joints, weights };
+  const buffers = [...indices, positions, joints, weights].map((array) => array.buffer);
+  CLUSTERS_SAID.asked++;
+  theWorker().postMessage(message, buffers);
+}
+
+/** `slot`'s clusters let go: drawn by the ladder again. */
+export function unclusterSlot(slot: ClusteredSlot): void {
+  if (!asked.has(slot.wholeGeo)) return;
+  asked.delete(slot.wholeGeo);
+  handOver(slot.wholeGeo, null);
+}
+
+/** Whether `slot` is to draw its whole geometry for the pool: its clusters said and not refused (its whole geometry
+ *  has to be drawn for the engine to make its mesh and take them). */
+export function slotPooled(slot: ClusteredSlot): boolean {
+  return !!HERO_CLUSTERS.on && (RUST.bridge?.clustersSaid(slot.wholeGeo) ?? false);
+}
+
+/** Whether the engine draws `slot` by its clusters. */
+export function slotClustered(slot: ClusteredSlot): boolean {
+  return !!HERO_CLUSTERS.on && (RUST.bridge?.clustersDrawn(slot.wholeGeo) ?? false);
+}

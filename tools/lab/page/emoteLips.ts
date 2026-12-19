@@ -1,6 +1,6 @@
 import { FACES, faceY, mouthY } from '../../../src/entities/models/face';
 import { HEAD_MM as mm, heroFace } from '../../../src/entities/models/head';
-import { wholeGeometryOf } from '../../../src/entities/models/farDetail';
+import { wholeGeometryOf } from '../../../src/entities/models/wholeGeometry';
 import type { Node } from './sceneApi.ts';
 
 // Measure the original painted vertices, not a child mesh drawn over the mouth.
