@@ -1,6 +1,6 @@
 // `npm run lab -- trialtunnel`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
-import { asText, picturePairs, problemsIn, textWithMoments } from '../commandKit.mjs';
-import { COMMON_OPTIONS } from '../optionKit.mjs';
+import { asText, picturePairs, problemsIn, textWithMoments, tunesFrom } from '../commandKit.mjs';
+import { COMMON_OPTIONS, SETUP_OPTIONS } from '../optionKit.mjs';
 
 /** `lab trialtunnel`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -40,6 +40,7 @@ export default {
       help: 'the chamber\'s fog alone, from above and through the switches of views (the eyes along the tunnel, '
         + 'most of its 9 minutes, left out)',
     },
+    tune: SETUP_OPTIONS.tune,
     ...COMMON_OPTIONS,
   },
   each(side, options) {
@@ -48,6 +49,7 @@ export default {
       portal: Boolean(options.portal),
       fogOnly: Boolean(options.fog),
       eyesOnly: Boolean(options.eyes),
+      tune: options.tune === undefined ? undefined : tunesFrom(options.tune),
     });
   },
   finish(results, options, session) {

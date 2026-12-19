@@ -2,17 +2,24 @@
 // frames into each turn (while the cut eases) and settled: before the mouth, turning ("the passage to the right
 // (up the stairs) sometimes disappears briefly... while geometry thinning settles"), facing the portal from the
 // chamber ("also some geometry in my face, here"), at the steps' head zoomed in ("this christmas tree is an odd way
-// to thin") and down the steps zoomed in ("why I only see half the wall in top down.. rest is black"). Settled,
-// each turn reads the share of the frame the cavern's rock lies over: the rock the camera stands in or by is opened
-// whole ("obstacles should be semi transparent, unless obstacle touches the camera (in my face)"), so no turn may
-// leave a veil of it over the view. Its canary keeps the rock's ghost near the camera (`TUNE.coverGone` 0).
+// to thin"), down the steps zoomed in ("why I only see half the wall in top down.. rest is black") and in the mouth
+// ("still seeing christmas tree"). Settled, each turn reads the share of the frame the cavern's rock lies over: the
+// rock the camera stands in or by is opened whole ("obstacles should be semi transparent, unless obstacle touches the
+// camera (in my face)"), so no turn may leave a veil of it over the view, and in the mouth turned to the steps the
+// arch taken away under him showed the hole cut in the front's rock for it (black wedges either side of the steps,
+// the rock read over a quarter of the view). And the light the air sends on from the place's lights, at its brightest
+// block (`trialAir.ts`: a ball of it over the steps' foot, "this whitespot seems like a glitch"). Its canaries, each a
+// pass of its own judged by the reading it plants for: the rock's ghost kept near the camera (`TUNE.coverGone` 0)
+// and the place's lights stronger, over every spot; the arch taken away under him, in the mouth.
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { faceCamera, setView, setZoom, settleCamera } from '../../../src/core/renderer';
 import { TUNE } from '../../../src/engine/globals';
 import { putAway } from '../../../src/perf/consent';
+import * as islandLive from '../../../src/world/trials/islandLive';
 import { TUNNEL } from '../../../src/world/trials/shape';
 import { rockOverView } from './trialZoomRock';
+import { airBrightest, airCanary } from './trialAir';
 import { stand } from './houses';
 import { toVillage } from './village';
 import { intoChamber } from './trialTunnel';
@@ -26,12 +33,27 @@ interface Spot {
   turns: number;
   /** the most of the frame the rock may lie over, settled, at any turn (a share: before the mouth the far rock's
    *  ghost reads 12 to 13% facing on, the rock by the camera turned 90 a veil of 18% kept as a ghost and 3.4% opened;
-   *  facing the portal turned across, 10.3 to 10.7% against 6.6 to 6.8%) */
+   *  facing the portal turned across, 10.3 to 10.7% against 6.6 to 6.8%; in the mouth turned to the steps, the front's
+   *  rock 13.6% round the arch, 24.1% with the arch taken away under him) */
   rockMost: number;
+}
+
+/** What a turn reads, each held to its limit, a canary planted for each */
+type Reading = 'rock' | 'air';
+
+/** A canary: what it plants (returning what puts it back), the reading it must be caught by, the spots it's read at
+ *  (all where none are named) and what's said if it's missed. */
+interface Canary {
+  plant: () => () => void;
+  caughtBy: Reading;
+  spots?: readonly string[];
+  missed: string;
 }
 
 /** the closest the top view comes (`setZoom` holds it to the room's closest) */
 const CLOSEST = 0;
+/** the spot in the mouth, turned to the steps, as play pictured the black wedges either side of them */
+const IN_THE_MOUTH = 'in the mouth, from the steps';
 /** the spots, as the owner's pictures stood */
 const SPOTS: readonly Spot[] = [
   { name: 'before the mouth', at: [-1.5, TUNNEL.mouth - 3.5], facing: 0, zoom: 0.6, turns: 8, rockMost: 0.15 },
@@ -39,26 +61,68 @@ const SPOTS: readonly Spot[] = [
   { name: 'before the arch, close', at: [0, TUNNEL.mouth - 2.2], facing: 0, zoom: 0.45, turns: 4, rockMost: 0.17 },
   { name: 'the steps\' foot, from the chamber', at: [0, TUNNEL.stairs[0] + 0.2], facing: 0, zoom: 0.55, turns: 4,
     rockMost: 0.02 },
+  { name: IN_THE_MOUTH, at: [0, TUNNEL.mouth + 0.1], facing: Math.PI, zoom: 0.5, turns: 4, rockMost: 0.18 },
   { name: 'the steps\' head, close', at: [0, TUNNEL.stairs[1] + 0.3], facing: Math.PI, zoom: CLOSEST, turns: 4,
     rockMost: 0.02 },
   { name: 'down the steps, close', at: [0.4, TUNNEL.stairs[0] + 0.6], facing: Math.PI, zoom: CLOSEST, turns: 4,
     rockMost: 0.02 },
 ];
+/** the most light the air's lamps may add to a block of the frame (a share of white: over the chamber's floor and
+ *  the steps 0.001 to 0.003; the place's lights read as 1 / d^2 close to them, 0.007 to 0.129, 0.088 at the
+ *  steps' foot) */
+const AIR_MOST = 0.03;
 /** frames into a turn its first picture is taken at (the cut's fades take about half a second) */
 const EASING = 8;
 /** frames a turn is given to settle */
 const SETTLE = 120;
+/** the switch the arch's canary turns, where the commit has it (main's has none: the arch went under him) */
+const ARCH_UNDER = (islandLive as { ARCH_UNDER?: { keptByRule: boolean } }).ARCH_UNDER ?? { keptByRule: false };
+
+/** The rock's canary: the rock near the camera left its ghost, as before (`TUNE.coverGone` at `coverBack`). */
+function rockCanary(): () => void {
+  const was = TUNE.coverGone;
+  TUNE.coverGone = TUNE.coverBack;
+  return () => {
+    TUNE.coverGone = was;
+  };
+}
+
+/** The arch's canary: taken away under him, as before the rule kept it (`ARCH_UNDER.keptByRule` false). */
+function archCanary(): () => void {
+  const was = ARCH_UNDER.keptByRule;
+  ARCH_UNDER.keptByRule = false;
+  return () => {
+    ARCH_UNDER.keptByRule = was;
+  };
+}
+
+/** The canaries in their passes: those of one pass are planted together, each caught by a reading of its own. */
+const CANARY_PASSES: readonly (readonly Canary[])[] = [
+  [
+    {
+      plant: rockCanary,
+      caughtBy: 'rock',
+      missed: 'the rock near the camera kept as a ghost read no more over the view',
+    },
+    { plant: airCanary, caughtBy: 'air', missed: 'the place\'s lights made stronger lit the air no more' },
+  ],
+  [{ plant: archCanary, caughtBy: 'rock', spots: [IN_THE_MOUTH], missed: 'the arch gone under him read no more' }],
+];
 
 /** A share as a percentage, to a tenth. */
 const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
 
-/** What the spots read: a line a turn, and the turns whose rock lay over more of the view than its spot allows. */
+/** What the spots read: a line a turn, and each reading's problems: the turns whose rock lay over more of the view
+ *  than its spot allows, or whose air was lit past `AIR_MOST`. */
 interface SpotsRead {
   lines: string[];
-  problems: string[];
+  problems: Record<Reading, string[]>;
 }
 
-/** One spot: each turn pictured a few frames in and settled, and the rock over the view read settled. */
+/** A fresh read. */
+const noneRead = (): SpotsRead => ({ lines: [], problems: { rock: [], air: [] } });
+
+/** One spot: each turn pictured a few frames in and settled, and the rock over the view and the air read settled. */
 async function pictureSpot(lab: Lab, spot: Spot, out: Pictured[], read: SpotsRead): Promise<void> {
   await stand(lab, spot.at, spot.facing);
   setZoom(spot.zoom);
@@ -75,11 +139,34 @@ async function pictureSpot(lab: Lab, spot: Spot, out: Pictured[], read: SpotsRea
     out.push(await lab.screenNow(`${name}-${degrees}-easing`, [`${spot.name}, turned ${degrees}`, 'easing']));
     await lab.step(SETTLE);
     const rock = rockOverView(lab);
+    const air = airBrightest(lab);
     const where = `${spot.name}, turned ${degrees}`;
-    read.lines.push(`${where}: rock over the view ${percent(rock)}`);
-    if (rock > spot.rockMost) read.problems.push(`${where}: rock over ${percent(rock)} of the view`);
+    read.lines.push(`${where}: rock over the view ${percent(rock)}, the air's lamps at most ${air.toFixed(3)}`);
+    if (rock > spot.rockMost) read.problems.rock.push(`${where}: rock over ${percent(rock)} of the view`);
+    if (air > AIR_MOST) read.problems.air.push(`${where}: the air's lamps light a block by ${air.toFixed(3)}`);
     out.push(await lab.screenNow(`${name}-${degrees}`, [where, 'settled', `rock over the view ${percent(rock)}`]));
   }
+}
+
+/** The spots named (every spot where none are), read with nothing planted or with `canaries` planted. */
+async function readSpots(lab: Lab, names: readonly string[] | undefined, canaries: readonly Canary[],
+  moments: Pictured[]): Promise<SpotsRead> {
+  const read = noneRead();
+  const putBack = canaries.map((canary) => canary.plant());
+  try {
+    for (const spot of SPOTS) {
+      if (!names || names.includes(spot.name)) await pictureSpot(lab, spot, moments, read);
+    }
+  } finally {
+    for (const back of putBack) back();
+  }
+  return read;
+}
+
+/** The spots of one canary pass: every spot where any of its canaries is read at all of them. */
+function spotsOf(pass: readonly Canary[]): readonly string[] | undefined {
+  if (pass.some((canary) => !canary.spots)) return undefined;
+  return pass.flatMap((canary) => canary.spots ?? []);
 }
 
 /** `lab trialzoom --spots`: the spots play found wrong, pictured turned round, the rock over the view read. */
@@ -88,19 +175,21 @@ export async function trialSpots(lab: Lab, canary = false): Promise<Report> {
   await intoChamber(lab);
   setView('top');
   const moments: Pictured[] = [];
-  const read: SpotsRead = { lines: [], problems: [] };
-  const was = TUNE.coverGone;
-  // (the canary: the rock near the camera left its ghost, as before)
-  if (canary) TUNE.coverGone = TUNE.coverBack;
-  try {
-    for (const spot of SPOTS) await pictureSpot(lab, spot, moments, read);
-  } finally {
-    TUNE.coverGone = was;
+  if (!canary) {
+    const read = await readSpots(lab, undefined, [], moments);
+    const lines = [`${moments.length} pictures at ${SPOTS.length} spots`, ...read.lines];
+    return { text: lines.join('\n'), problems: [...read.problems.rock, ...read.problems.air], moments };
   }
-  const lines = [`${moments.length} pictures at ${SPOTS.length} spots`, ...read.lines];
-  if (!canary) return { text: lines.join('\n'), problems: read.problems, moments };
-  const caught = read.problems.length > 0;
-  lines.push(`canary: the rock's ghost kept near the camera ${caught ? 'caught' : 'missed'}`);
-  const missed = caught ? [] : ['canary missed: the rock near the camera kept as a ghost read no more over the view'];
+  const lines: string[] = [];
+  const missed: string[] = [];
+  for (const [index, pass] of CANARY_PASSES.entries()) {
+    const read = await readSpots(lab, spotsOf(pass), pass, moments);
+    lines.push(`canary pass ${index + 1}:`, ...read.lines);
+    for (const planted of pass) {
+      const caught = read.problems[planted.caughtBy].length > 0;
+      lines.push(`canary (${planted.caughtBy}, pass ${index + 1}): ${caught ? 'caught' : 'missed'}`);
+      if (!caught) missed.push(`canary missed: ${planted.missed}`);
+    }
+  }
   return { text: lines.join('\n'), problems: missed, moments };
 }

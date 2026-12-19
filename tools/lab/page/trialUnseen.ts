@@ -54,6 +54,8 @@ export interface UnseenLit {
   lit: number;
   /** the island's floor's pixels he can't see by the page's reading, lit (not judged) */
   floorLit: number;
+  /** the pixels lit beside something he sees, on its silhouette (not judged) */
+  edgeLit: number;
   brightest: number;
   /** the most light of any pixel read, a glow or under one */
   most: number;
@@ -80,6 +82,11 @@ function shownMeshes(room: Room): { meshes: Mesh[]; hero: Set<Mesh> } {
   const hero = new Set(meshesUnder(G.player.model.root));
   return { meshes: [...rayChunks(meshesUnder(room.group)), ...hero], hero };
 }
+
+/** how far round a lit pixel (px) another ray must meet something he can't see too for it to be judged: a pixel on
+ *  the silhouette of something he sees takes its light by the samples on it (MSAA 4), while the ray through its
+ *  middle meets what's past it, and the steps' head read the water 58 m down lit 0.012 beside the floor's edge */
+const EDGE = 2;
 
 /** what a pixel that meets nothing of the room is called: the room's black round what's shown */
 const THE_DARK = 'the dark round what\'s shown';
@@ -120,7 +127,19 @@ export function unseenLit(lab: Lab, room: Room, every = EVERY): UnseenLit {
   const placed = new PlacedMeshes(meshes);
   const ray = new Raycaster();
   ray.far = RAY_REACH;
-  const read: UnseenLit = { points: 0, lit: 0, floorLit: 0, brightest: 0, most: 0, what: null, shownAt: null };
+  const read: UnseenLit = {
+    points: 0, lit: 0, floorLit: 0, edgeLit: 0, brightest: 0, most: 0, what: null, shownAt: null,
+  };
+  /** Whether the ray through the pixel (column, row) shows something he sees. */
+  const seenAt = (column: number, row: number): boolean => {
+    through.set((column / frame.width) * 2 - 1, (row / frame.height) * 2 - 1);
+    ray.setFromCamera(through, G.camera);
+    return judgedAt(placed.hits(ray), hero) === null;
+  };
+  /** Whether a pixel stands on the silhouette of something he sees (a ray `EDGE` px round it shows it). */
+  const besideSeen = (column: number, row: number): boolean =>
+    seenAt(column + EDGE, row) || seenAt(column - EDGE, row)
+    || seenAt(column, row + EDGE) || seenAt(column, row - EDGE);
   const through = new Vec2();
   for (let row = every / 2; row < frame.height; row += every) {
     for (let column = every / 2; column < frame.width; column += every) {
@@ -137,6 +156,10 @@ export function unseenLit(lab: Lab, room: Room, every = EVERY): UnseenLit {
       const point = hit.point;
       if (point && FLOOR.includes(hit.name) && !deepUnseen(point.x, point.z, FLOOR_DEEP)) {
         read.floorLit++;
+        continue;
+      }
+      if (besideSeen(column, row)) {
+        read.edgeLit++;
         continue;
       }
       read.lit++;
@@ -156,7 +179,8 @@ export function unseenLine(read: UnseenLit): string {
   const floor = read.floorLit
     ? `; of the island's floor within ${FLOOR_DEEP} m of what he sees ${read.floorLit}, not judged`
     : '';
-  const lit = `${read.lit} of ${read.points} pixels read lit${what}`;
+  const edge = read.edgeLit ? `; on the edge of what he sees ${read.edgeLit}, not judged` : '';
+  const lit = `${read.lit} of ${read.points} pixels read lit${what}${edge}`;
   return `what he can't see, on screen: ${lit} (a glow from ${GLOW_LEAST})${floor}`;
 }
 

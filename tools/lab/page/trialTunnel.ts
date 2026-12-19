@@ -39,6 +39,7 @@ import { insideOf } from '../../../src/data/houses';
 import { CRACK, TRIALS_WAVE } from '../../../src/data/sunkenTrials';
 import { TUNNEL, TUNNEL_BOUNDS } from '../../../src/world/trials/shape';
 import * as shape from '../../../src/world/trials/shape';
+import * as islandLive from '../../../src/world/trials/islandLive';
 import { chamberSeenFrom } from '../../../src/world/houses/trials';
 import type { Room } from '../../../src/world/rooms';
 import type { PointLight } from '../../../src/engine/api/index.ts';
@@ -304,7 +305,8 @@ function framesAt(lab: Lab, room: Room, canary: TunnelCanary | null, opens: numb
       : null;
   const caps = capsOf(room);
   const capsShown = caps.visible;
-  if (canary === 'caps') caps.visible = false;
+  // (the caps' canary turns them the wrong way: hidden where they're wanted, shown under the rock's rule)
+  if (canary === 'caps') caps.visible = !caps.visible;
   const capped = caps.visible;
   const lightsWere = chamberLights(room).map((light) => [light, light.intensity] as const);
   if (canary === 'lights') for (const [light] of lightsWere) light.intensity = Math.max(light.intensity, 1);
@@ -428,8 +430,11 @@ const shut = (eye: Eye): boolean => eye.opens <= 0;
 const notDark = (eye: Eye): boolean => shut(eye) && eye.lit > LIT_SHARE;
 /** An eye from above at a stand that opens onto the chamber that doesn't see it. */
 const chamberUnseen = (eye: Eye): boolean => fromAbove(eye) && eye.opens > OPENS_SEEN && eye.lit < SEEN_SHARE;
-/** An eye from above with the walls' caps not shown. */
-const uncapped = (eye: Eye): boolean => fromAbove(eye) && !eye.capped;
+/** Whether the cavern's rock is cut by the houses' rule from above (main's has no rule: off there). */
+const rockByRule = (): boolean => (islandLive as { ROCK_COVER?: { on: boolean } }).ROCK_COVER?.on ?? false;
+/** An eye from above with the walls' caps the wrong way: none without the rock's rule, or shown under it (from
+ *  play, "this christmas tree is an odd way to thin": they fade to the room's black, stepped slabs over its ghost). */
+const capsWrong = (eye: Eye): boolean => fromAbove(eye) && eye.capped === rockByRule();
 /** An eye at a stand shut off from the chamber with its lights lit. */
 const lightsOn = (eye: Eye): boolean => shut(eye) && eye.lights > LIGHTS_OUT;
 /** An eye outside the passage from which he's hidden. */
@@ -486,7 +491,7 @@ const RULES: readonly Rule[] = [
   { name: 'saw more than the dark', broken: notDark, canary: 'room' },
   { name: 'had him hidden', broken: heroHidden, canary: 'room' },
   { name: 'saw none of the chamber its stand opens onto', broken: chamberUnseen, canary: 'chamber' },
-  { name: 'had the walls uncapped from above', broken: uncapped, canary: 'caps' },
+  { name: 'had the walls\' caps the wrong way from above', broken: capsWrong, canary: 'caps' },
   { name: 'had the chamber\'s lights lit, shut off from it', broken: lightsOn, canary: 'lights' },
 ];
 

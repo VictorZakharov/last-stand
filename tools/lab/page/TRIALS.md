@@ -93,6 +93,11 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   the rock, 0.023 of white; a seen-through thing in front hides it too where it stands where he sees: down the
   steps the waterfall's foot fell behind the Waking Stone's shaft of light, 0.022. The switches run only where they're judged: the fog's and the glow's canaries read the
   settled view alone, and ran past 15 minutes with them (2 now).
+  A lit pixel beside something he sees (a ray 2 px round it shows it) is that thing's silhouette, said apart and not
+  judged: with MSAA 4 its samples share the pixel, while the ray through its middle meets what's past it. Judged, the
+  steps' head read the water 58 m down lit 0.012 (3 pixels), and the switches of views 0.003 to 0.027 on towers and
+  the drop, all on 70bc0066f too; the light in the air, bloom, the additive planes and the upscale's cubic each
+  taken out (`--tune air.on=0`, `rust.bloom=0`, `rust.upscale=0`) left them as they were.
 - `trialWallsShown.ts`: `lab trialtunnel`'s tunnel walls from above at the steps' head, four ways round: the walls'
   pixels within 6 m of him lit with the fog told no lines must be lit with its own, 2% black at most. Read against
   black alone, the stair up's wall in its own shade (the fog had it seen) read 30% black; a read at every 8 px sent
@@ -194,7 +199,7 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   cut height the arch stood whole and the chamber undarkened, and the arch's ghost stacked its stones.
 - `trialSpots.ts`: `lab trialzoom --spots` (about 80 s) stands him at the spots play found wrong from above (before
   the mouth, facing the portal, before the arch close, the steps' foot from the chamber, the steps' head and down
-  the steps zoomed in as close as the tunnel goes), turns the
+  the steps zoomed in as close as the tunnel goes, in the mouth from the steps), turns the
   camera round each and pictures every turn 8 frames in, as the cut eases, and settled. Its first run showed the walls
   black over half their height zoomed in at the steps' head, the arch whole over him from over the chamber looking
   back, and the rule's third of the cavern's rock over the passage before the mouth, turned 90 (all since fixed);
@@ -203,8 +208,19 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   the arch.
   Settled, each turn reads the share of the frame the rock lies over (`rockOverView`, hidden against shown), held to a
   most a spot (`rockMost`): before the mouth turned 90, 18.2% with the rock by the camera kept as a ghost, 3.4% now
-  it's opened whole (`nearGone`); facing on, the far rock's ghost reads 12 to 13% either way. Its canary keeps the
-  ghost near the camera (`TUNE.coverGone` set to `coverBack`).
+  it's opened whole (`nearGone`); facing on, the far rock's ghost reads 12 to 13% either way. Each turn reads too
+  the most light the air's lamps add to a 24 px block of the frame (`trialAir.ts`, the frame with `AIR.lamps`
+  against without, held to 0.03): the engine read a point light with no softness as 1 / d^2 close to it, and the way
+  up's fill light, 6 m over the floor, was a white ball over the steps' foot from above (0.007 to 0.129 at every
+  stand, 0.088 there; 0.003 at most since Bulwark softened it as a lamp). In the mouth turned to the steps, with
+  him under the arch, the arch was taken away whole, and the hole cut in the front's rock for it showed black wedges
+  either side of the steps (8,642 black pixels in their box, 54 with the arch kept): the rock read over 24.1% of the
+  view, 13.6% with the arch kept (`rockMost` 0.18 there). Not the background: cleared to green, the frame's empty
+  share there was 1.2% either way; the wedges were fogged surfaces past the hole, black in the fog of war. Neither the
+  background's share nor the frame's black can hold it: from over the chamber the tunnel's dark by design is 0.4 to
+  59% of a view. Its canaries, each caught by its own reading: the ghost near the camera kept (`TUNE.coverGone` set
+  to `coverBack`) and the place's lights 60 times stronger (`airCanary`) in one pass over every spot, then the arch
+  taken away under him (`ARCH_UNDER.keptByRule` false) in a pass of its own in the mouth.
 - `trialZoomRock.ts`: `lab trialzoom --rock` (about 60 s) stands him at each of the tunnel's stands from above at
   0.8, turned 0 and 90, with the rock cut by the room's own slices (`ROCK_COVER` off) and by the houses' rule, each
   pictured and saying how many of his pixels it shows (drawn against hidden at one moment, from 0.003 of light as

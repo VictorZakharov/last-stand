@@ -26,7 +26,10 @@ lamp's light a glow in the mist round it. Read this before changing the air's lo
   thickest on the ground and halving every `halves` m up, so the camera over the hero looks down through thin air.
   It takes from what's behind it as much as it scatters (`kept` 0, the share of its thickness that scatters light
   without taking any), so it veils the distance without lifting the frame. The lamps' share is low (`lamps` 0.2): at
-  1.5 the night square was an orange fog. The crypt's air is lit by its moon at `crypt` (0.3) of the sun's share
+  1.5 the night square was an orange fog. A point light is as soft close to it in the air as a lamp at least (Bulwark
+  da84dcf, `AIR_SOFT` in volume.wgsl: 4 m² added to the distance's square): read as 1 / d^2, a light whose softness
+  is none made a ball in the air a hundred times its strength round its place, with nothing there to give it (the
+  Trials' fill light over the way up, from play: "this whitespot seems like a glitch"; `lab trialzoom --spots`). The crypt's air is lit by its moon at `crypt` (0.3) of the sun's share
   (`Air.tell` takes the place shown, `G.arena.place`): its dark is lifted by thin air the forest's day hides.
 - **How bright** (`lab light --biomes forest,crypt,village --places outdoors --views third`, each view's mean light
   with the air against without it, `--tune air.on=0`): the first look (`kept` 0.6, `thick` 0.025, `sun` 1)

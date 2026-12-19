@@ -98,6 +98,10 @@ const OVER_TUNNEL: readonly string[] = ['rock 15', 'rock 0', 'rock 1'];
  *  are cut by (from play: "lets make sure the fixes we are doing here and reusable and generic enough to apply in
  *  other scenes"). Off, a harness's canary: cut by the room's own slices, ghosts and fades as before. */
 export const ROCK_COVER = { on: true };
+/** Whether the rule keeps the portal's arch while he stands under it or it stands between the camera and him (the
+ *  rule opening it over the floor he sees). Off, a harness's canary (`lab trialzoom --spots`): taken away whole, as
+ *  before the rule, the hole cut in the front's rock for it showing the room's black. */
+export const ARCH_UNDER = { keptByRule: true };
 
 /** `parts`' meshes drawn in copies of their materials made covers of the houses' rule (`rock`), one copy a
  *  material: the same material elsewhere in the room (the tunnel's walls) stays as it is. Returns a switch between
@@ -342,8 +346,12 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       }
       // (a slice cut away leaves its foot as a ghost, so the rock that stops him still shows: from play, "I should
       // see obstacles too, otherwise why I cannot move there, they should be semi transparent")
+      // (but the rock over the tunnel, from over the tunnel behind its mouth: its foot there is the front's rock
+      // round the mouth seen from behind, unlit, black teeth stepped either side of the steps, from play: "still
+      // seeing christmas tree"; the tunnel's walls and the arch stand for what stops him there)
       for (const [n, s] of island.slices.entries()) {
-        ghostFades[n].want(!dark && fading(s.group).wanted === 0 ? 1 : 0);
+        const behindMouth = !!tunnel && eye.y > tunnel.top && eye.z > TUNNEL.mouth && OVER_TUNNEL.includes(s.name);
+        ghostFades[n].want(!dark && !behindMouth && fading(s.group).wanted === 0 ? 1 : 0);
         ghostFades[n].show();
       }
       // (with him out in the chamber, an eye over the tunnel's roof with the front's rock over it cut away sees the
@@ -368,7 +376,11 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
         // (by the rule it stands whole and the rule thins it, its ghost the rule's: the room's own ghost laid over
         // the rule's, the passage through it stayed hidden)
         const kept = byRule || (behind && !thinned) ? 1 : ARCH_GHOST.opacity;
-        archFade.want(under || between ? 0 : kept);
+        // (but by the rule it stays, under him or between: the rule opens it over the floor he sees whatever stands
+        // along the line, one layer as three. Taken away whole, the hole cut in the front's rock for it showed the
+        // room's black either side of the steps, jagged wedges from over the chamber with him in the mouth, from
+        // play: "still seeing christmas tree")
+        archFade.want(!(byRule && ARCH_UNDER.keptByRule) && (under || between) ? 0 : kept);
         archFade.show();
       }
       // (by the camera as it stands, not the eye the room is cut from, the top view's farthest: zoomed in under the

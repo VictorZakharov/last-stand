@@ -126,7 +126,14 @@ Paths in each section are relative to the directory named there. See [the scene 
   "christmas tree" once blamed on the arch was the walls' caps: lids over the cut tops fading to the room's black
   over 30 m, stepped like the stairs' walls. They're left out while the rule cuts the rock (its ghost stands round
   the tunnel then, and the fog of war hides what their black did), from play: "this christmas tree is an odd way to
-  thin", "and still black walls". `lab trialzoom --spots` stands at the arch close and the steps' foot for them. Under the rule the slices over the tunnel aren't cut
+  thin", "and still black walls". `lab trialzoom --spots` stands at the arch close and the steps' foot for them.
+  The teeth play still found ("still seeing christmas tree") were two things. From over the tunnel behind the mouth,
+  the ghosts of the slices over it (`OVER_TUNNEL`): their foot there is the front's rock round the mouth seen from
+  behind, unlit, black teeth stepped either side of the steps; left out there (`behindMouth`), the tunnel's walls
+  and the arch stand for what stops him. From over the chamber with him in the mouth, the arch taken away whole
+  under him (`under`, from before the rule, when its ghosts lay three deep over him): the hole cut in the front's
+  rock for it showed the room's black. Under the rule it stays (`ARCH_UNDER`), the rule opening it over the floor
+  he sees, one layer as three. Under the rule the slices over the tunnel aren't cut
   by the eye's side of the mouth (`overMouth`): turning the camera across it faded them in and out, and their fade's
   twins, blended copies the rule doesn't open, drew the rock whole over the passage until the fade ended ("the
   passage to the right (up the stairs) sometimes disappears briefly... while geometry thinning settles"). The
