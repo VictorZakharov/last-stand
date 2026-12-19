@@ -14,6 +14,7 @@ const PARTS = [
   'bosses-1: the weak-spot window of a boss, enemy fx bossWeak (entities/bossKit.ts)',
   'brews-1: which of three beers a guest asks the keeper for, tv? ale brew, and which is in each mug, the ledger\'s brew (world/tavernKeeper.ts)',
   'cantor-2: an encounter, its guards and its boss ward, the Cantor chant, its warnings (graveRing), grave hands and dirge, its choir\'s ring (choirRing), its risen graves (graveStone, graveLife), enemy fx (entities/bosses/cantor.ts)',
+  'chair-field-1: the chair field, a house of ROOM_IDS whose file comes first, so StateMsg rm counts it (data/houses/chairs.ts)',
   'chess-2: a game of chess at the tavern, ctl cg?, cgy (and its table), cgs, cgr, cggo, cgm, cgd, cgq, cgc, cgdone, cgend, cgx, and the game at the table told to the room to watch, cgw (net/chessMatch.ts)',
   'chess-four-2: fourChess invitations, seats, Wisp difficulty and validated plies in the tavern or a shared Homestead',
   'chess-house-2: invitations and seat choices include the Homestead, only public tables broadcast games',

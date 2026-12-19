@@ -168,7 +168,9 @@ export class Wall {
   private least = Infinity;
   private casts = 0;
 
-  constructor(private readonly biome: PlaceId) {}
+  /** `outTo`: how far out a body may go at most (m), where it bounds a floor wider than its place's own (the chair
+   *  field's room, data/houses/chairs.ts); its place's face otherwise */
+  constructor(private readonly biome: PlaceId, private readonly outTo = 0) {}
 
   /** Every part whose pass test was named `key` given `test` (a room built in a worker: its builder names the test,
    *  the page has it). */
@@ -306,6 +308,7 @@ export class Wall {
   /** The furthest a body may go out from the middle along a slice (m): a little past the wall's face, and in a gate's
    *  opening to its portal. */
   private farthest(bin: number): number {
+    if (this.outTo) return this.outTo;
     const angle = angleOf(bin), face = faceAt(this.biome, angle);
     const gate = pastWall(this.biome, Math.cos(angle) * face, Math.sin(angle) * face, _v).gate;
     return gate ? portalAt(angle) : face + PAST_FACE;
