@@ -459,7 +459,13 @@ function partyCardHtml(p: Player | null): string {
     <span class="coop-card-mark">${host}${home}${tradeButton(p)}</span></li>`;
 }
 
+/** The host's room while the relay answers. Keep the existing cards, art and controls when only the link
+ *  becomes available. A different player list, room limit or other change still gets a full render. */
+let openingRoom = '';
+
 function renderBody(body: HTMLElement): void {
+  const previous = openingRoom;
+  openingRoom = '';
   const others = partners();
   const s = session.status;
   if (s === 'off' || s === 'failed') {
@@ -480,10 +486,10 @@ function renderBody(body: HTMLElement): void {
     while (players.length < max) players.push(null);
     // Keep the same row while the relay answers. A paragraph here resized the entire centred dialog.
     const link = s === 'hosting' ? `<div class="coop-link">
-      <input readonly value="${session.opening ? 'Opening the room…' : esc(inviteLink())}" aria-label="Invite link">
-      <button class="btn" id="btn-coop-copy"${session.opening ? ' disabled' : ''}>Copy link</button></div>` : '';
+      <input readonly aria-label="Invite link">
+      <button class="btn" id="btn-coop-copy">Copy link</button></div>` : '';
     const line = roomKindLine(s);
-    body.innerHTML = `${headHtml(`<div class="coop-room">Room <b class="coop-code">${esc(session.code)}</b></div>`)}
+    const room = `${headHtml(`<div class="coop-room">Room <b class="coop-code">${esc(session.code)}</b></div>`)}
       ${line ? `<p class="coop-room-kind">${line}</p>` : ''}
       <div class="coop-main coop-in-room">
         <section class="coop-pane coop-party">
@@ -495,8 +501,19 @@ function renderBody(body: HTMLElement): void {
         <aside class="coop-pane coop-hero">${colourPickerHtml(true)}${portraitPickerHtml()}${roomFriendsHtml()}</aside>
       </div>
       ${footHtml('<button class="btn danger" id="btn-coop-leave">Leave room</button>')}`;
+    if (s === 'hosting' && session.opening) openingRoom = room;
+    if (room !== previous) body.innerHTML = room;
+    if (s === 'hosting') {
+      $<HTMLInputElement>('.coop-link input', body).value = session.opening ? 'Opening the room…' : inviteLink();
+      $<HTMLButtonElement>('#btn-coop-copy', body).disabled = session.opening;
+      for (const invite of body.querySelectorAll<HTMLButtonElement>('[data-act="invite"].primary')) {
+        invite.disabled = session.opening;
+      }
+    }
+    if (room === previous) { inviteOnceOpen(); return; }
     const copy = $('#btn-coop-copy', body) as HTMLElement | null;
-    if (copy && !session.opening) copy.onclick = () => {
+    if (copy) copy.onclick = () => {
+      if (session.opening) return;
       sfx.click();
       navigator.clipboard?.writeText(inviteLink()).then(() => { copy.textContent = 'Copied'; }, () => $<HTMLInputElement>('.coop-link input', body).select());
     };
@@ -1044,7 +1061,7 @@ function roomFriendsListHtml(): string {
     if (f.busy) return personHtml(f, 'In a room you can\'t invite to', '', '', true);
     const sent = invitedFriends.has(f.id);
     const asks = actHtml('invite', f.id, sent ? 'Invited' : 'Invite', sent ? '' : 'primary',
-      kept || sent || session.opening);
+      kept || sent);
     return personHtml(f, f.room ? 'In another room' : 'Online', asks, '', true);
   });
   const inRoom = view.friends.filter(withUs).map((f) => personHtml(f, 'In this room', '', '', true));

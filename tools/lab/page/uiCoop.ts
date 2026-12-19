@@ -226,9 +226,11 @@ async function roomSteady(lab: Lab): Promise<void> {
     renderCoop();
     await lab.step(3);
     const before = read();
+    const card = document.querySelector('#coop .coop-card.own');
     if (!document.querySelector('#btn-coop-copy:disabled')) seen.problems.push('coop: early copy allowed');
     session.opening = false;
     renderCoop();
+    if (!card?.isConnected) seen.problems.push('coop: relay reply replaced the host card');
     for (let frame = 0; frame < 4; frame++) {
       await lab.step(1);
       moved = Math.max(moved, ...read().map((v, i) => Math.abs(v - before[i])));
@@ -247,9 +249,13 @@ async function pressesFound(lab: Lab): Promise<void> {
   const chill = (warm as { chill?: (need: ColdNeed) => void }).chill;
   if (!chill) return;
   chillBoth(chill);
-  await lab.clickOn((await onItsPage('#btn-coop-host', lab))!);
+  await typeInto(lab, 'coop-room-name', 'The Watch');
+  const host = document.getElementById('btn-coop-host')!;
+  const at = await drawnMiddle(lab, host);
+  seen.problems.push(...reachable(host, 'Open the room', 'coop'));
+  await lab.click(at);
   await lab.step(1);
-  roomFound('hosting', 'Room');
+  roomFound('hosting', 'The Watch');
   if (!warm.isAsked('partners') || warm.isWarm('partners') || warm.isReadying()) {
     seen.problems.push('coop: hosting should prepare cold partners in the background');
   }
