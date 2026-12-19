@@ -24,7 +24,7 @@ many frames.
   co-op HUD.
 - **village standing**, **village walking**: the lobby, the hero still and walking a loop.
 
-Budgets a frame: no query, 70 reads, 2 mutations (writes that change nothing mutate nothing, and are said, not
+Budgets a frame: no query, 15 reads, 2 mutations (writes that change nothing mutate nothing, and are said, not
 judged). A tree followed whole in a phase is named with its node count: the pause menu's 661 nodes followed on a
 fight's frames was a focus event on the body (`outsideEveryTree` in `kit/sheetDirty.ts`), then the root's
 `charging` class (`data-kit-charging` now, which no sheet reads).
@@ -47,5 +47,18 @@ On the lent 4080 laptop (`loaner run --host PREDATOR-LAPTOP`), main at 453b6ebec
 
 (The party fight was first measured on the branch, its fights' fixes in and the party's not yet:
 main had no party phase to run. The lent laptop was held to 86% of its CPU's rated speed in the later runs, so its
-times read a little high.) What's left is a read a frame in each of some 30 followers (a class, a text, a data
-attribute of their own element), each to move to the game's own state.
+times read a little high.)
+
+Its second step kept each follower's read of its own element (a class, its words, a data attribute, its children)
+till a write there (`readKept` in `src/ui/domCache.ts`: a MutationObserver's records, taken once as the kit's frame
+begins), on the same laptop, main at b8c305ae9, both sides run fresh:
+
+| Phase | Reads, main | Reads, after | Main thread, main | Main thread, after |
+| --- | --- | --- | --- | --- |
+| fight | 51.0 | 4.0 | 2.83, 3.80 ms | 2.75, 3.40 ms |
+| party fight | 66.9 | 6.9 | 4.80, 5.90 ms | 4.58, 5.80 ms |
+| village standing | 32.0 | 0.7 | 2.19, 2.40 ms | 2.12, 2.30 ms |
+| village walking | 32.0 | 0.7 | 2.53, 3.00 ms | 2.45, 2.90 ms |
+
+What's left is the kit's own, reading what a write changed (a sheet's keyed list, its rules, whether a panel is
+shown), a read or two a frame.

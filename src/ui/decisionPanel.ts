@@ -18,7 +18,7 @@ import { uiScales } from './scale';
 import { choiceAside } from './decisionAside';
 import type { PanelLook } from '../engine/ui';
 import { measure, type TextStyle } from './overlay/paint';
-import { cachedId, idHas } from './domCache';
+import { cachedId, hasKept, idHas } from './domCache';
 
 const INK = '#e6dcc8';
 const INK_DIM = '#d4c5ae';
@@ -224,7 +224,7 @@ function make(): Choice {
 
 /** The screen's rules for the choice now. */
 function fit(): Fit {
-  return { touch: document.body.classList.contains('touch'), short: innerHeight <= 520 };
+  return { touch: hasKept(document.body, 'touch'), short: innerHeight <= 520 };
 }
 
 /** Whether the page's HUD shows the choice: the run's, not the lobby's. */
@@ -301,7 +301,7 @@ function fitted(words: string, style: TextStyle, room: number | null): TextStyle
 /** A button brought up to the page's: its key, label and stake, and how it shows the pointer. */
 function followButton(b: Button, mirror: HTMLButtonElement | null, f: Fit, staked: boolean): void {
   if (!mirror) return;
-  const sending = mirror.classList.contains('sending');
+  const sending = hasKept(mirror, 'sending');
   const keyShown = !f.touch || sending;
   b.key.show(keyShown);
   const room = roomOf(b, keyShown);
@@ -467,16 +467,16 @@ function followFit(c: Choice, mirror: HTMLElement, f: Fit, compact: boolean): vo
 function follow(): void {
   const mirror = cachedId('decision');
   if (!mirror) return;
-  const hidden = mirror.classList.contains('hidden') || !hudShows();
+  const hidden = hasKept(mirror, 'hidden') || !hudShows();
   if (!choice && hidden) return;
   choice ??= make();
   const c = choice;
-  const phase = hidden ? 'hidden' : mirror.classList.contains('closing') ? 'closing' : 'opening';
+  const phase = hidden ? 'hidden' : hasKept(mirror, 'closing') ? 'closing' : 'opening';
   if (phase !== motion.phase) {
     motion.phase = phase;
     motion.at = now();
   }
-  const compact = mirror.classList.contains('compact');
+  const compact = hasKept(mirror, 'compact');
   if (compact !== motion.compact) {
     motion.compact = compact;
     motion.foldAt = now();
@@ -484,7 +484,7 @@ function follow(): void {
   c.wrap.show(phase !== 'hidden');
   if (phase === 'hidden') return;
   const f = fit();
-  const staked = mirror.classList.contains('staked');
+  const staked = hasKept(mirror, 'staked');
   followFit(c, mirror, f, compact);
   const short = f.short;
   c.titleText.say(shownText(mirror.querySelector('.dc-title')),

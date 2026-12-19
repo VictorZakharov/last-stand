@@ -20,15 +20,20 @@ function probeOf(): HTMLElement {
   return probe;
 }
 
-/** the insets as last read */
+/** the insets as last read, and the window's size then */
 let kept: SafeInsets | null = null;
+let keptAt = '';
 
 /** The screen's safe-area insets now (a style read: ask it while what needs it shows). While the window's size moves
  *  they're the last read: a drag changes no inset (a phone's turn does, and its size stands after it), and read in
  *  a frame of a drag, the page was styled for the new size in the middle of the frame, 1.7 ms of it in the installed
  *  Chrome (`npm run stalls -- --scenario drag`: asked by the talk's card's sheet, shut). */
 export function safeInsets(): SafeInsets {
-  if (kept && sizeMoving()) return kept;
+  // (an inset changes only with the window's size: a phone's turn; read each frame they were a style read of the
+  // party's frames' every frame, #1568)
+  const at = `${innerWidth}x${innerHeight}`;
+  if (kept && (sizeMoving() || at === keptAt)) return kept;
+  keptAt = at;
   const style = getComputedStyle(probeOf());
   kept = {
     top: parseFloat(style.paddingTop) || 0, right: parseFloat(style.paddingRight) || 0,

@@ -25,6 +25,7 @@ import { paintSlotShade } from './barFrames';
 import { BOOK_EXTRA, ORB, SLOT_FRAME, SLOT_GAP, SLOT_PITCH, slotsWide } from './barPieces.ts';
 import { castLight, skillTrim } from './fernTrim';
 import { SculptedPictures } from './barSculptArt';
+import { readKept } from './domCache';
 
 /** the slot's side (its face and a 1 px black border), the frame's moulding between two slots and round a group
  *  of them (`barPieces.ts`'s sculpted frame), and how far a slot after the page's separator (`.slot.sep`: the
@@ -145,13 +146,16 @@ const slotsRead = new WeakMap<Element, SlotsRead>();
 
 /** `page`'s slots and their groups, read again only as its children change. */
 function slotsOf(page: Element): SlotsRead {
-  const kids = page.children;
-  const kept = slotsRead.get(page);
-  if (kept && kept.kids.length === kids.length && kept.kids.every((kid, at) => kid === kids[at])) return kept;
-  const pages = [...kids].filter((child) => child.classList.contains('slot')) as HTMLElement[];
-  const read = { kids: [...kids], pages, groups: groupsOf(pages) };
-  slotsRead.set(page, read);
-  return read;
+  // (read again only as its own children or classes are written, #1568)
+  return readKept(page, 'slots', () => {
+    const kids = [...page.children];
+    const kept = slotsRead.get(page);
+    if (kept && kept.kids.length === kids.length && kept.kids.every((kid, at) => kid === kids[at])) return kept;
+    const pages = kids.filter((child) => child.classList.contains('slot')) as HTMLElement[];
+    const read = { kids, pages, groups: groupsOf(pages) };
+    slotsRead.set(page, read);
+    return read;
+  }, true);
 }
 
 /** Whether a class list read as one string (`className`) has `name`. */

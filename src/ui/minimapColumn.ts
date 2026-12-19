@@ -12,6 +12,7 @@ import { input } from '../core/input';
 import { measure, type TextStyle } from './overlay/paint';
 import { MinimapGpu } from './minimapGpu';
 import { shownOnPage } from './kit/shownOnPage';
+import { childrenKept, hasKept, readKept, wordsKept } from './domCache';
 import { holdLayout } from '../engine/ui';
 import { uiScales } from './scale';
 import { G } from '../state';
@@ -217,15 +218,16 @@ const shows = (el: Element): boolean => shownOnPage(el);
 
 /** The spoils' list as the page has it: each rarity's count and colour. */
 function chipsOf(list: HTMLElement): { text: string; color: string }[] {
-  return [...list.children].map((chip) => ({
+  // (read again only after a write in the list, #1568)
+  return readKept(list, 'chips', () => [...list.children].map((chip) => ({
     text: chip.textContent ?? '', color: (chip as HTMLElement).style.color || INK,
-  }));
+  })));
 }
 
 /** The spoils' chips brought up to the page's. */
 function followChips(c: Column): void {
   const list = page!.spList;
-  if (list.children.length === 0 && c.chips.length === 0) return;
+  if (childrenKept(list).length === 0 && c.chips.length === 0) return;
   const chips = chipsOf(list);
   const z = c.fit.zoom;
   while (c.chips.length > chips.length) c.chips.pop()!.remove();
@@ -270,7 +272,7 @@ function follow(): void {
     return;
   }
   c.title.show(fit.told && shows(page.title));
-  const title = page.title.textContent ?? '';
+  const title = wordsKept(page.title);
   // A visiting player's map names the owner, whose tag can be sixteen wide letters.
   const width = measure(title, TITLE).w;
   c.title.say(title, zoomed(TITLE, width > fit.room ? z * fit.room / width : z));
@@ -291,10 +293,10 @@ function follow(): void {
   // (on touch a finger held on it pings there, ui/ping.ts: it takes the pointer then, never the world's)
   c.disk.look({ hits: input.touchMode });
   c.objectives.show(fit.told && shows(page.objectives));
-  c.objText.say(page.objTextEl?.textContent ?? '', zoomed(OBJ_TEXT, z));
-  c.objBox.look({ fill: page.objLine.classList.contains('done') ? HIGHLIGHT : 'transparent' });
+  c.objText.say(page.objTextEl ? wordsKept(page.objTextEl) : '', zoomed(OBJ_TEXT, z));
+  c.objBox.look({ fill: hasKept(page.objLine, 'done') ? HIGHLIGHT : 'transparent' });
   c.spoils.show(shows(page.spoils));
-  c.spCount.say(page.spCount.textContent ?? '0', zoomed(SP_COUNT, z));
+  c.spCount.say(wordsKept(page.spCount) || '0', zoomed(SP_COUNT, z));
   followChips(c);
 }
 

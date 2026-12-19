@@ -14,7 +14,7 @@ import { uiScales } from './scale';
 import { now, reducedMotion, spinTurn } from './kit/motion';
 import { measure, type TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
-import { cachedId } from './domCache';
+import { cachedId, childrenKept } from './domCache';
 import { classDefault, hasClassDefault, paintBust, paintClassIcon, paintLoading, paintMend, paintPlusDisc }
   from './partyArt';
 
@@ -128,7 +128,7 @@ function partsOf(frame: HTMLElement): CardParts {
 const hasClass = (classes: string, name: string): boolean => ` ${classes} `.includes(` ${name} `);
 
 /** The page's card frames: `#party`'s children, every one a card (`tagFor` in `ui/coop.ts`). */
-const framesOf = (page: HTMLElement): HTMLElement[] => [...page.children] as HTMLElement[];
+const framesOf = (page: HTMLElement): readonly HTMLElement[] => childrenKept(page) as readonly HTMLElement[];
 
 /** the cards as last read, and a watch on the page whose records say it was written (`cardsOf`) */
 let cardsKept: { page: HTMLElement; cards: Card[] | null; watch: MutationObserver } | null = null;

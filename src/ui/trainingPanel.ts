@@ -14,6 +14,7 @@ import { minimapColumnPanels, minimapZoom, zoomed } from './minimapColumn';
 import { uiScales } from './scale';
 import type { Shadow, TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
+import { hasKept } from './domCache';
 
 const HIGHLIGHT = '#f0c860';
 /** its words' shadow, read over the world with no panel behind them (`#training`'s text-shadow) */
@@ -65,7 +66,7 @@ let page: { root: HTMLElement; title: HTMLElement; steps: HTMLElement; finished:
 /** Where the tracker stands now, by the page's classes and the screen's height. */
 function placeNow(root: HTMLElement): Place {
   const short = innerHeight <= SHORT_PX;
-  if (root.classList.contains('afloat')) return short && root.classList.contains('over-bag') ? 'foot' : 'afloat';
+  if (hasKept(root, 'afloat')) return short && hasKept(root, 'over-bag') ? 'foot' : 'afloat';
   return short ? 'beside' : 'column';
 }
 
@@ -127,7 +128,7 @@ function titleRule(c: CanvasRenderingContext2D) {
 /** Where the tracker stands beside the minimap, under the village's touch buttons: from the column's right edge, by
  *  the page's rule, further on the shortest screen while the skill buttons show (their arc reaches up to it). */
 function besideAt(z: number): [number, number, 'auto', 'auto'] {
-  const armed = input.touchMode && innerHeight <= SHORTER_PX && !document.body.classList.contains('unarmed');
+  const armed = input.touchMode && innerHeight <= SHORTER_PX && !hasKept(document.body, 'unarmed');
   // (`top: calc(42px / var(--hud))` in the column the HUD's scale scales and its zoom: 42 css px down, times it)
   return [42 / uiScales.hud * z, (armed ? 240 : 184) * z, 'auto', 'auto'];
 }
@@ -236,7 +237,7 @@ function follow(): void {
   const root = page.root;
   const shown = shownOnPage(root);
   const place = placeNow(root);
-  const tour = root.classList.contains('tour');
+  const tour = hasKept(root, 'tour');
   // (in the minimap's column, its zoom: the shortest screen's)
   const zoom = place === 'column' || place === 'beside' ? minimapZoom() : 1;
   if (drawn && (drawn.place !== place || drawn.compact !== (place === 'column' && compactColumn())
@@ -251,7 +252,7 @@ function follow(): void {
   drawn ??= build(place, tour, zoom);
   const d = drawn;
   d.root.show(true);
-  const pending = root.classList.contains('pending');
+  const pending = hasKept(root, 'pending');
   const foot = place === 'foot';
   d.title.show(!foot);
   d.title.say(page.title.textContent ?? '', zoomed(TITLE, zoom));

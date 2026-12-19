@@ -10,6 +10,7 @@ import type { SheetText } from './kit/sheetRules';
 import { FRAME_DARK, INK, PANEL } from './kit/theme';
 import { OUTLINE } from './overlay/paint';
 import { uiScales } from './scale';
+import { hasKept } from './domCache';
 
 /** its layers: over the lobby, and a guest's join over the hall of heroes, the save slots and the dialogs */
 const LAYER = 30;
@@ -27,8 +28,8 @@ export const READYING_HOLD = { labelWide: 0 };
 
 /** Whether the bar shows: on, and (but for a guest's join) no save slots or modal over it (`_base.scss`). */
 function shown(page: HTMLElement): boolean {
-  if (!page.classList.contains('on')) return false;
-  if (page.classList.contains('join')) return true;
+  if (!hasKept(page, 'on')) return false;
+  if (hasKept(page, 'join')) return true;
   return !document.querySelector(':is(#saves, .modal).kit-mirror:not(.hidden)');
 }
 
@@ -99,7 +100,7 @@ export function drawReadying(): void {
     const show = shown(page);
     glide(page, target, show ? (now - last) / 1000 : Infinity);
     last = now;
-    const z = page.classList.contains('join') ? JOIN_LAYER : LAYER;
+    const z = hasKept(page, 'join') ? JOIN_LAYER : LAYER;
     if (tree && (!show || z !== treeAt)) {
       tree.remove();
       tree = null;

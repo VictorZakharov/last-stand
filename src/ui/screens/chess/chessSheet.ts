@@ -22,6 +22,7 @@ import { uiScales } from '../../scale';
 import type { Sheet } from '../../kit/sheet';
 import { PILL, PILL_INSET } from '../../kit/formControls';
 import type { PanelStyle } from '../../../engine/ui';
+import { hasKept } from '../../domCache';
 
 const STOP = 52;
 
@@ -393,7 +394,7 @@ const WON: Sheet = [
 export function drawChess(): void {
   document.getElementById('ch-arrival')!.insertAdjacentHTML('afterbegin', MODE_ICONS.survival);
   drawToast({
-    id: 'ch-arrival', z: 37, top: 16, here: el => !el.classList.contains('hidden'),
+    id: 'ch-arrival', z: 37, top: 16, here: el => !hasKept(el, 'hidden'),
     sheet: [
       { at: '#ch-arrival', hits: false, flex: true, marks: bindingMarks,
         box: () => ({ direction: 'row', alignItems: 'center', gap: 10, padding: [10, 16], border: 1, maxWidth: inWindow(24) }),

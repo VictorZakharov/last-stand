@@ -5,6 +5,7 @@
 import { perfClock } from '../../core/perfClock';
 import { tunable } from '../../core/tuning';
 import { SCALE_FITS, sizeMoving } from '../scale';
+import { takeKeptWrites } from '../domCache';
 
 const everyFrame = new Set<() => void>();
 /** the frames the panels were brought up to date for */
@@ -79,6 +80,8 @@ export function beginFrame(): void {
   frameBegan = perfClock.now();
   sheetTicksRan = 0;
   sheetsDeferred = false;
+  // (what the game wrote this frame, seen by the followers' kept reads, `readKept`)
+  takeKeptWrites();
   for (const tick of everyFrame) tick();
 }
 

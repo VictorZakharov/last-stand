@@ -42,7 +42,7 @@ import { drawBanner } from './bannerPanel';
 import { drawAimMarks } from './aimMarks';
 import { drawStatusRow } from './statusRowPanels';
 import { putAway } from './kit/shownOnPage';
-import { setIdClass } from './domCache';
+import { idHas, setIdClass, wordsKept } from './domCache';
 import { markWhileShown } from './shownMark';
 import { drawDuelPanels } from './duelPanels';
 import { drawParty } from './partyPanel';
@@ -561,7 +561,7 @@ const h = (s: string): HTMLElement => { let e = hudEls.get(s); if (!e) hudEls.se
 const written = new WeakMap<Element, string>();
 function setText(el: Element, v: string): void { if (written.get(el) !== v) { el.textContent = v; written.set(el, v); } }
 /** `v` shown in `el`, whatever wrote it last (its text read: a single node's, no layout) */
-function showText(el: Element, v: string): void { if (el.textContent !== v) el.textContent = v; }
+function showText(el: Element, v: string): void { if (wordsKept(el, true) !== v) el.textContent = v; }
 /** the classes `setClass` wrote last, an element's own: a toggle to what's there already is still a write the page's
  *  styles are checked for, 23 a frame of the fight's HUD (#1568) */
 const classesWritten = new WeakMap<Element, Map<string, boolean>>();
@@ -706,7 +706,7 @@ function updateTarget() {
     }
     _targetNear.length = 0;
   }
-  const duel = h('#hud').classList.contains('duel');
+  const duel = idHas('hud', 'duel');
   if (!e) { showTarget(null, duel); return; }
   showTarget({
     // (a pair sharing one life named as the pair while both stand: data/enemies.ts `pair`)

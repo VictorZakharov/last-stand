@@ -11,7 +11,7 @@ import { itemIconSVG } from './itemIcons';
 import { skillDamageHTML, skillHealHTML, skillRamHTML, skillWallHTML, skillWardHTML } from './skillDamage';
 import { uiScales } from './scale';
 import type { ClassDef, Item, SkillDef, StatKey } from '../types';
-import { cachedId } from './domCache';
+import { cachedId, hasKept } from './domCache';
 
 /** Tooltip content: HTML, accent color and optional footer hint. */
 export interface TooltipContent { html: string; color: string; foot?: string }
@@ -392,7 +392,7 @@ const costHTML = (def: SkillDef, now: number): string =>
  *  cooldown run out brings it down. Written only as it changes. */
 export function updateSkillCost(): void {
   const tip = el();
-  if (tip.classList.contains('hidden')) return;
+  if (hasKept(tip, 'hidden', true)) return;
   const at = tip.querySelector<HTMLElement>('.tt-cost');
   const def = at && G.player.known.get(at.dataset.impl ?? '')?.def;
   if (!at || !def) return;

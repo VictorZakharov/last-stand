@@ -9,6 +9,7 @@ import { wantCursor } from './kit/press';
 import { hideTooltip, moveTooltip, showTooltipAt } from './tooltip';
 import { canPanTable, header, mapHeight, orbitTable, panTable, stacked, steerTable, zoomTable } from './warTableMotion';
 import { uiScales } from './scale';
+import { dataKept, hasKept } from './domCache';
 
 const lens = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">'
   + '<path stroke="#201308" stroke-width="7" stroke-linecap="round" d="M18 18L28 28"/>'
@@ -21,7 +22,7 @@ const glass = 'url("data:image/svg+xml,' + encodeURIComponent(lens) + '") 12 12,
 type At = { clientX: number; clientY: number };
 export function bindTableZoom(refresh: () => void): void {
   const card = document.getElementById('vcard')!;
-  const open = () => card.dataset.war === 'on' && !card.classList.contains('hidden');
+  const open = () => dataKept(card, 'war', true) === 'on' && !hasKept(card, 'hidden', true);
   function onMap(at: At): boolean {
     const hit = elementAt(at.clientX, at.clientY);
     if (!hit || !card.contains(hit) || hit.closest('button, .vc-field, .war-host, #war-board, .vc-actions, #war-modes')) return false;

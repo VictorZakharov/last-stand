@@ -7,6 +7,7 @@ import { ease, easeOut, keyframed, now, reducedMotion } from './kit/motion';
 import type { TextStyle } from './overlay/paint';
 import type { Length } from '../engine/ui';
 import { uiScales } from './scale';
+import { hasKept, wordsKept } from './domCache';
 import { paintGloss } from './barFrames';
 import { BOOK_EXTRA, FAN_OUT, NECK_PIECE, ORB, ORB_FOOT, ORB_SPHERE, SURFACE_TILT } from './barPieces.ts';
 import type { SculptedPictures } from './barSculptArt';
@@ -296,11 +297,11 @@ export function followBar(bar: DrawnBar): void {
     const lag = size(easedNow(bar.lag));
     bar.lagClip.style(bar.orb ? { height: lag } : { width: lag });
   }
-  const words = bar.txtEl?.textContent ?? '';
+  const words = bar.txtEl ? wordsKept(bar.txtEl) : '';
   if (bar.orb) {
     bar.text.say(words.split('/')[0].trim(), { ...TEXT, size: 21, color: '#ffefd0' });
   } else bar.text.say(words, bar.fit.text);
-  const low = page.classList.contains('low');
+  const low = hasKept(page, 'low');
   if (low) {
     const phase = (now() / PULSE) % 2;
     const pulse = keyframed([[0, 0], [1, 1]], phase < 1 ? phase : 2 - phase, ease);

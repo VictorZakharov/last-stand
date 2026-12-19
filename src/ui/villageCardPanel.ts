@@ -16,7 +16,7 @@ import { bevel, ruleLine, sprigs, titleSprigs, warmEdge } from './pauseArt';
 import { chronicleButtons, recordWell, seal } from './chronicleArt';
 import { binding } from './coopArt';
 import { WAR_REWARD_SHEET } from './warRewardSheet';
-import { cachedId } from './domCache';
+import { cachedId, dataKept, hasKept, idOpen } from './domCache';
 
 /** the card's foot over the screen's (px), and a short screen's */
 const FOOT = 28;
@@ -222,8 +222,8 @@ export function drawVillageCard(): void {
   onFrame(() => {
     // (the room shows only with the lobby's menu and the card: it's inside `#menu`, hidden in a run)
     const menu = cachedId('menu');
-    room!.show(!!menu && !menu.classList.contains('hidden') && !page.classList.contains('hidden'));
-    placeRoom(page.dataset.war === 'on');
+    room!.show(!!menu && idOpen('menu') && !hasKept(page, 'hidden'));
+    placeRoom(dataKept(page, 'war') === 'on');
   });
 }
 

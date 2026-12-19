@@ -28,7 +28,7 @@ import { drawText, measure, OUTLINE, type TextStyle } from './overlay/paint';
 import { renderLobbyOptions } from './menus';
 import { openSaves } from './saves';
 import { isTouch } from './touch';
-import { cachedId, idOpen, showId } from './domCache';
+import { cachedId, idOpen, showId, wordsKept } from './domCache';
 import { sfx } from '../core/audio';
 import { lookFacing, viewSettled } from '../core/renderer';
 import { reportLinks, bindReportLinks } from './netHud';
@@ -1512,7 +1512,7 @@ export function updateCoopHud(): void {
     const ready = readyingOf(p);
     const state = ready !== null ? `Readying ${Math.round(ready * 100)}%` : p.away ? 'In the lobby' : p.out === 'watching' ? 'Watching' : p.out === 'banked' ? (G.run?.duel ? 'Watching' : G.run?.training ? 'Left training' : 'Banked') : p.out === 'dead' ? 'Fallen'
       : p.downed ? (p.revive > 0 ? 'Being revived…' : G.run?.topts.trial ? 'Down' : `Down · ${Math.ceil(p.bleed)}s`) : '';
-    if (t.state.textContent !== state) t.state.textContent = state;
+    if (wordsKept(t.state, true) !== state) t.state.textContent = state;
     t.frame.classList.toggle('down', p.downed);
     t.frame.classList.toggle('out', !!p.out || p.away || ready !== null);
     t.frame.classList.toggle('readying', ready !== null);
