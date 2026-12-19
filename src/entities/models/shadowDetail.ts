@@ -10,7 +10,8 @@
 // on every run (`detailWork`). `?shadowDetail=1` casts and draws every triangle, for A/B.
 import { Attribute, Geometry } from '../../engine/api/index.ts';
 import { perfClock } from '../../core/perfClock.ts';
-import { LOOK_FLOATS, simplifiedIndex, type Detail, type Looks, type Simplifier } from './simplifyIndex.ts';
+import { simplifiedIndex, type Detail, type Simplifier } from './simplifyIndex.ts';
+import { lookBuffers, looksFrom, type LookPart, type LookParts } from './lookParts.ts';
 import type { SimplifyAsked, SimplifyMade } from './simplify.worker.ts';
 
 /** what a geometry's fewer triangles are for: its shadow, or the frame from afar */
@@ -132,27 +133,35 @@ function positionsOf(geometry: Geometry): Float32Array {
   return positions;
 }
 
-/** `geometry`'s normals, colours and map coordinates (white, 0 where it has none), or null where it has no normals:
- *  what a rung keeps as it keeps the shape (`Looks`). */
-function looksOf(geometry: Geometry): Looks | null {
+/** `geometry`'s normals, colours and map coordinates, each a copy of its own (`lookParts.ts`), or null where it
+ *  has no normals: what a rung keeps as it keeps the shape. */
+function lookPartsOf(geometry: Geometry): LookParts | null {
   const normal = geometry.attributes.normal;
   if (!normal) return null;
+  const count = geometry.attributes.position.count;
   const colour = geometry.attributes.color;
   const uv = geometry.attributes.uv;
-  const count = geometry.attributes.position.count;
-  const looks = new Float32Array(count * LOOK_FLOATS);
+  return {
+    count,
+    normal: lookPartOf(normal, 3, count),
+    colour: colour ? lookPartOf(colour, 3, count) : null,
+    uv: uv ? lookPartOf(uv, 2, count) : null,
+  };
+}
+
+/** `attribute`'s first `width` numbers of each of `count` vertices: its array copied whole where it's plain floats (a
+ *  hero's are), else read out item by item. */
+function lookPartOf(attribute: Geometry['attributes'][string], width: number, count: number): LookPart {
+  const own = attribute instanceof Attribute && !attribute.normalized && attribute.itemSize >= width
+    ? attribute.array : null;
+  if (own instanceof Float32Array) return { array: own.slice(0, count * attribute.itemSize), size: attribute.itemSize };
+  const array = new Float32Array(count * width);
   for (let i = 0; i < count; i++) {
-    const at = i * LOOK_FLOATS;
-    looks[at] = normal.getX(i);
-    looks[at + 1] = normal.getY(i);
-    looks[at + 2] = normal.getZ(i);
-    looks[at + 3] = colour ? colour.getX(i) : 1;
-    looks[at + 4] = colour ? colour.getY(i) : 1;
-    looks[at + 5] = colour ? colour.getZ(i) : 1;
-    looks[at + 6] = uv ? uv.getX(i) : 0;
-    looks[at + 7] = uv ? uv.getY(i) : 0;
+    array[i * width] = attribute.getX(i);
+    array[i * width + 1] = attribute.getY(i);
+    if (width > 2) array[i * width + 2] = attribute.getZ(i);
   }
-  return looks;
+  return { array, size: width };
 }
 
 /** `geometry`'s index as its own list of corners (one made of its vertices in order where it has none), or null where
@@ -162,14 +171,17 @@ function indexOf(geometry: Geometry, minTris = WORTH): Uint32Array | null {
   const count = own ? own.count : geometry.attributes.position.count;
   if (count < minTris * 3) return null;
   const index = new Uint32Array(count);
-  for (let i = 0; i < count; i++) index[i] = own ? own.getX(i) : i;
+  // (an index is whole numbers in a plain array: copied at once, not read item by item)
+  if (own && own.itemSize === 1) index.set(own.array.subarray(0, count));
+  else for (let i = 0; i < count; i++) index[i] = own ? own.getX(i) : i;
   return index;
 }
 
 /** `geometry`'s triangles simplified for `use` on the page, or null where it has too few or gives up too few. */
 function simplified(simplify: Simplifier, geometry: Geometry, use: Use): Uint32Array | null {
   const index = indexOf(geometry, worthFor(use));
-  const looks = DETAIL[use].rung ? looksOf(geometry) : null;
+  const parts = DETAIL[use].rung ? lookPartsOf(geometry) : null;
+  const looks = parts ? looksFrom(parts) : null;
   return index && simplifiedIndex(simplify, index, positionsOf(geometry), DETAIL[use], looks);
 }
 
@@ -209,9 +221,10 @@ function sendOff(to: Worker, geometry: Geometry, use: Use): void {
   const positions = positionsOf(geometry).slice();
   const id = ++lastId;
   sent.set(id, { geometry, use });
-  const looks = DETAIL[use].rung ? looksOf(geometry) : null;
+  const looks = DETAIL[use].rung ? lookPartsOf(geometry) : null;
   const message: SimplifyAsked = { id, index, positions, detail: DETAIL[use], looks };
-  to.postMessage(message, looks ? [index.buffer, positions.buffer, looks.buffer] : [index.buffer, positions.buffer]);
+  const handed = [index.buffer, positions.buffer, ...(looks ? lookBuffers(looks) : [])];
+  to.postMessage(message, handed);
 }
 
 /** For a harness (tools/lab): the fewer triangles made on the page from now on, what the worker was making asked for
