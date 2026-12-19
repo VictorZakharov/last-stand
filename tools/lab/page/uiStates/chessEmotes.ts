@@ -27,6 +27,10 @@ const STATE: Steps = {
     };
     const button = el('.ch-react');
     if (button.disabled) throw new Error('Seated emote button not ready');
+    const controls = ['.ch-react', '.ch-eye', '.ch-min', '.ch-pause'].map(s => boxOf(el(s)));
+    if (controls.some((b, i) => !b.width || (i > 0 && controls[i - 1].left + controls[i - 1].width > b.left))) {
+      throw new Error('Seated controls missing or overlapping');
+    }
     pictures.push(await lab.screen('chess-controls'));
     const tapX = async (open: boolean) => {
       await lab.press('KeyX');

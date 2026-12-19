@@ -101,7 +101,7 @@ Chess opens in Seat view with the board centered. On smaller screens the camera 
 
 Put down any piece first. Tap **X** or click the smile to open seated emotes. You can also hold **X** and release it over a gesture, even with the panel minimized.
 
-- **1–3 · Wave, Cheer, Clap** slide to a close side view before the gesture plays, then return to your previous view. Choosing a camera yourself cancels the return.
+- **1–3 · Wave, Cheer, Clap** keep your view by default. Turn on **Reaction cam** to glide beside the board, watch the gesture and return. Choosing a camera yourself cancels the return.
 - **4–6 · Think, Nod, Shake head** keep your current view. In Free or Room view, or with reduced motion enabled, all six gestures keep your view.
 
 You can reach either far corner on all four boards. Use the mouse wheel to zoom in or out while holding a piece. Hold a piece to pick it up and drag it over the board. Release on the gold ring to play the move. Release anywhere else and your hand puts the piece back without spending your turn. You can also click or tap the piece and then its destination. You can offer a draw, resign or ask for a rematch.

@@ -148,8 +148,7 @@ const PANEL: Sheet = [
   { at: '.ch-status', box: { margin: 0, shrink: 0 },
     text: () => ({ size: small() ? 13 : 14, line: 1.35, color: INK, align: 'start' }) },
   // (made small: its title, its two buttons and what stands, in a corner; the rest put away till it's made whole)
-  { at: '.ch-box.ch-playing .ch-title', box: () => ({ margin: [0, xSide() * 3 + 22, 0, 0] }) },
-  { at: '.ch-box.ch-small .ch-title', box: () => ({ margin: [0, xSide() * 2 + 16, 0, 0] }) },
+  { at: '.ch-box.ch-playing .ch-title', box: () => ({ margin: [0, xSide() * 4 + (TOUCH() ? 26 : 32), 0, 0] }) },
   { at: '.ch-box.ch-small', box: () => ({ height: 'auto', width: SMALL_WIDTH }) },
   { at: '.ch-box.ch-small .ch-title', box: () => ({ margin: [0, xSide() * 2 + 12, 0, 0] }) },
   { at: '.ch-box.ch-small > :not(.ch-x, .ch-pause, .ch-min, .ch-title, .ch-status)', box: { display: 'none' } },
@@ -159,7 +158,7 @@ const PANEL: Sheet = [
 /** Reactions take the panel's place, keeping the board visible on narrow screens too. */
 const REACTIONS: Sheet = [
   { at: '.ch-react', hits: true, flex: true, box: () => ({
-    position: 'absolute', inset: [xTop(), (TOUCH() ? 4 : 8) + xSide() * 2 + 12, 'auto', 'auto'],
+    position: 'absolute', inset: [xTop(), (TOUCH() ? 8 : 12) + (xSide() + 6) * 3, 'auto', 'auto'],
     width: xSide(), height: xSide(), padding: 0, border: 1, justify: 'center', alignItems: 'center' }),
     look: { border: alpha(GOLD, 0.55), fill: ['#49321b', '#251a10'], radius: 6 },
     hover: { look: { fill: '#63421d', border: GOLD } } },
