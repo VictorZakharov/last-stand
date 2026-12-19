@@ -3,10 +3,14 @@
 // by side at each of the tunnel's stands, turned two ways: where the rock opens over the ground he sees, its ghost
 // left, and none of the chamber shown past the fog (from play: "lets make sure the fixes we are doing here and
 // reusable and generic enough to apply in other scenes"). Each picture says how much of him the frame shows (his
-// pixels drawn against hidden): the rule must show him as the old cut did, or more.
+// pixels drawn against hidden): the rule must show him as the old cut did, or more. And at that zoom and the farthest
+// out, how much of the frame the cavern's slices and their ghosts draw (the frame with them against without): the
+// rule may lay no more rock over the view than the old cut (from play, zoomed out over the steps' head: "this
+// geometry in my face from high up, is not expected", every slice between the camera and him left a third whole).
 import type { Lab, Pictured, Report } from './lab';
+import type { Node } from './sceneApi.ts';
 import { G } from '../../../src/state';
-import { faceCamera, holdAdaptation, setView, setZoom, settleCamera } from '../../../src/core/renderer';
+import { cameraTargetZoom, faceCamera, holdAdaptation, setView, setZoom, settleCamera } from '../../../src/core/renderer';
 import * as islandLive from '../../../src/world/trials/islandLive';
 import { stand } from './houses';
 import { Raycaster, Vec3, type Mesh } from './sceneApi.ts';
@@ -25,6 +29,14 @@ const ROCK_COVER = (islandLive as { ROCK_COVER?: { on: boolean } }).ROCK_COVER ?
 const SETTLE = 120;
 /** the zoom from above the pictures are taken at (a middling one: the owner's) */
 const ZOOM = 0.8;
+/** past the farthest any room's zoom goes: `setZoom` holds it to the room's farthest */
+const FARTHEST = 99;
+/** the zooms the rock over the view is read at: the owner's middling one, and as far out as it goes */
+const ZOOMS = [ZOOM, FARTHEST] as const;
+/** a slice of the cavern and its ghost, by name (`trials/island.ts`, `wallGhost.ts`) */
+const SLICE_OR_GHOST = /^rock \d+( ghost)?$/;
+/** how much more of the frame (a share) the rule's rock may cover than the room's own cut's */
+const ROCK_MORE = 0.01;
 /** the turns of the camera about him at each stand (radians, on the way he faces) */
 const TURNS = [0, Math.PI / 2] as const;
 /** a box of a pixel: a frame drawn and left unread, so the next shows what's hidden or shown now */
@@ -41,9 +53,9 @@ const JUDGED_FROM = 100;
 /** the least share of his pixels drawn under the rule against under the old cut */
 const SHOWN_LEAST = 0.9;
 
-/** The camera from above turned `yaw`, settled. */
-async function viewFrom(lab: Lab, yaw: number): Promise<void> {
-  setZoom(ZOOM);
+/** The camera from above turned `yaw` at `zoom`, settled. */
+async function viewFrom(lab: Lab, yaw: number, zoom: number = ZOOM): Promise<void> {
+  setZoom(zoom);
   faceCamera(yaw);
   settleCamera(G.player.pos);
   await lab.step(SETTLE);
@@ -77,6 +89,40 @@ function heroShown(lab: Lab): number {
   }
 }
 
+/** The cavern's slices and their ghosts that are shown now. */
+function slicesShown(): Node[] {
+  const found: Node[] = [];
+  builtRoom('trials').group.traverse((node) => {
+    if (SLICE_OR_GHOST.test(node.name) && node.visible) found.push(node);
+  });
+  return found;
+}
+
+/** The share of the frame (sampled) that changes as the cavern's slices and their ghosts are hidden: how much of
+ *  the view the rock draws. */
+function rockOverView(lab: Lab): number {
+  const slices = slicesShown();
+  holdAdaptation(true);
+  try {
+    const shown = settledFrame(lab);
+    for (const slice of slices) slice.visible = false;
+    const hidden = settledFrame(lab);
+    let changed = 0;
+    let read = 0;
+    for (let y = 0; y < shown.height; y += SAMPLE) {
+      for (let x = 0; x < shown.width; x += SAMPLE) {
+        const at = (y * shown.width + x) * 4;
+        read++;
+        if (Math.abs(pixelLight(shown, at) - pixelLight(hidden, at)) > HIS_CHANGE) changed++;
+      }
+    }
+    return changed / read;
+  } finally {
+    for (const slice of slices) slice.visible = true;
+    holdAdaptation(false);
+  }
+}
+
 /** how high over his feet the line to him is aimed (m: his chest) */
 const CHEST = 1.2;
 
@@ -104,22 +150,58 @@ function ruleNow(): string {
   return `the rule ${rule}, the fog on ${fog}, ${TUNE.sightFog} by the engine`;
 }
 
-/** One stand at each turn under one cut: its picture and how much of him it shows. */
-async function standUnder(lab: Lab, at: Stand, byRule: boolean, out: Pictured[]): Promise<number[]> {
+/** What a stand under one cut read: his pixels at each turn, and the rock's share of the frame at each turn and
+ *  zoom. */
+interface StandRead {
+  hero: number[];
+  rock: number[][];
+}
+
+/** One stand at each turn under one cut: its pictures, how much of him it shows and how much rock lies over the
+ *  view at each zoom. */
+async function standUnder(lab: Lab, at: Stand, byRule: boolean, out: Pictured[]): Promise<StandRead> {
   ROCK_COVER.on = byRule;
   await stand(lab, at.at, at.facing);
-  const counts: number[] = [];
+  const read: StandRead = { hero: [], rock: [] };
   for (const turn of TURNS) {
-    await viewFrom(lab, at.facing + turn);
-    const count = heroShown(lab);
-    counts.push(count);
-    lastOver.set(`rule-${byRule}-${at.name}-${turn}`, [ruleNow()]);
-    lastOver.set(`${byRule}-${at.name}-${turn}`, overHim());
     const degrees = Math.round((turn * 180) / Math.PI);
-    const label = `${byRule ? 'rule' : 'own'}-${at.name.replace(/\W+/g, '-')}-${degrees}`;
-    out.push(await lab.screenNow(label, [`${at.name}, turned ${degrees}`, `his pixels shown: ${count}`]));
+    const rocks: number[] = [];
+    for (const zoom of ZOOMS) {
+      await viewFrom(lab, at.facing + turn, zoom);
+      const rock = rockOverView(lab);
+      rocks.push(rock);
+      const far = zoom === FARTHEST;
+      const label = `${byRule ? 'rule' : 'own'}-${at.name.replace(/\W+/g, '-')}-${degrees}${far ? '-far' : ''}`;
+      const view = `${at.name}, turned ${degrees}${far ? ', zoomed out' : ''}`;
+      const said = [view, `zoom ${cameraTargetZoom().toFixed(2)}, rock over the view: ${percent(rock)}`];
+      if (!far) {
+        const count = heroShown(lab);
+        read.hero.push(count);
+        said.push(`his pixels shown: ${count}`);
+        lastOver.set(`rule-${byRule}-${at.name}-${turn}`, [ruleNow()]);
+        lastOver.set(`${byRule}-${at.name}-${turn}`, overHim());
+      }
+      out.push(await lab.screenNow(label, said));
+    }
+    read.rock.push(rocks);
   }
-  return counts;
+  return read;
+}
+
+/** A share as a percentage, to a tenth. */
+const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
+
+/** The rock over the view at each zoom of one turn, the room's cut's against the rule's, and its problems. */
+function rockJudged(where: string, own: number[], rule: number[], problems: string[]): string {
+  const said = ZOOMS.map((zoom, n) => {
+    const name = zoom === FARTHEST ? 'zoomed out' : `at ${zoom}`;
+    if (rule[n] > own[n] + ROCK_MORE) {
+      const against = `${percent(rule[n])} against ${percent(own[n])}`;
+      problems.push(`${where}, ${name}: the rule lays more rock over the view (${against})`);
+    }
+    return `${name} ${percent(own[n])} by the room's cut, ${percent(rule[n])} by the rule`;
+  });
+  return `${where}: rock over the view ${said.join('; ')}`;
 }
 
 /** what stood over him at each stand, turn and cut, as last read */
@@ -141,12 +223,15 @@ export async function zoomRock(lab: Lab, canary = false): Promise<Report> {
       const rule = await standUnder(lab, at, true, moments);
       TURNS.forEach((turn, n) => {
         const where = `${at.name}, turned ${Math.round((turn * 180) / Math.PI)}`;
-        lines.push(`${where}: his pixels ${own[n]} by the room's cut, ${rule[n]} by the rule`);
-        if (own[n] >= JUDGED_FROM && rule[n] < own[n] * SHOWN_LEAST) {
+        const [mine, its] = [own.hero[n], rule.hero[n]];
+        lines.push(`${where}: his pixels ${mine} by the room's cut, ${its} by the rule`);
+        if (mine >= JUDGED_FROM && its < mine * SHOWN_LEAST) {
           const over = lastOver.get(`true-${at.name}-${turn}`) ?? [];
           const read = lastOver.get(`rule-true-${at.name}-${turn}`) ?? [];
-          problems.push(`${where}: the rule hides him (${rule[n]} of ${own[n]}), over him: ${over.join(', ') || 'nothing'}; ${read}`);
+          const overSaid = over.join(', ') || 'nothing';
+          problems.push(`${where}: the rule hides him (${its} of ${mine}), over him: ${overSaid}; ${read}`);
         }
+        lines.push(rockJudged(where, own.rock[n], rule.rock[n], problems));
       });
     }
   } finally {
@@ -156,5 +241,6 @@ export async function zoomRock(lab: Lab, canary = false): Promise<Report> {
   if (!canary) return { text: lines.join('\n'), problems, moments };
   const caught = problems.length > 0;
   lines.push(`canary: the houses' rule off ${caught ? 'caught' : 'missed'}`);
-  return { text: lines.join('\n'), problems: caught ? [] : ['canary missed: the rock left whole hid nothing of him'], moments };
+  const missed = caught ? [] : ['canary missed: the rock left whole hid nothing of him'];
+  return { text: lines.join('\n'), problems: missed, moments };
 }

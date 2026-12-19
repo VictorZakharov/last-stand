@@ -88,7 +88,10 @@ all three, learned over days in the Trials (#1518 and after):
   by slices of the cavern round the eye, with ghosts of their feet, fades and an arch thinned by the eye's height,
   each found by a play report over days ("I should see obstacles too", "why the arch disappears when looking from
   another direction?", "why didn't you thin part of the arch similar to hall of heroes?"); the rule gives each of
-  those as the houses have it. Over the shoulder and through the eyes the place's own cut stays (the rule is the
+  those as the houses have it, but a slice the eye stands outside of, still cut whole with its foot a ghost: left to
+  the rule, the slices between a camera high up and him stood a third whole across the floor below him (`lab
+  trialzoom --rock`'s rock over the view).
+  Over the shoulder and through the eyes the place's own cut stays (the rule is the
   fog's, from above alone). A place's materials made covers are copies of their own (`coverRock` in
   `world/trials/islandLive.ts`): the tunnel's walls share the slices' stone and stay whole. `lab trialzoom --rock`
   holds him shown as the old cut showed him, at every tunnel stand turned two ways.

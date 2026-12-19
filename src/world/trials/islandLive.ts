@@ -280,15 +280,16 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       // (an eye over the tunnel behind its mouth, him out in the chamber, has the slices over the tunnel cut whole:
       // the front's rock either side of its own leans over the floor before the mouth)
       const overMouth = !tunnelHeld && !!tunnel && eye.y > tunnel.top && eye.z > TUNNEL.mouth;
-      // (from above, the slices are the houses' rule's to open: where they hide ground he sees, a ghost of them left.
-      // The ceiling and the tunnel's roof still go whole from over them: a roof over the room he's in, the rule's own
-      // exception)
+      // (from above, a slice the eye stands outside of still goes whole, its foot left as a ghost, and what still
+      // stands is the houses' rule's to open: where it hides ground he sees, a third of it left. With every slice
+      // left to the rule, those between the camera and him were a third left too, slabs of rock across the view
+      // from high up, from play: "this geometry in my face from high up, is not expected". The ceiling and the
+      // tunnel's roof still go whole from over them: a roof over the room he's in, the rule's own exception)
       if (rockCovers && rockCovered !== ROCK_COVER.on) rockCovers(rockCovered = ROCK_COVER.on);
       const byRule = ROCK_COVER.on && !!tunnel && !close;
       for (const s of sides) {
         const over = OVER_TUNNEL.includes(s.name);
-        const slice = s.group !== island.ceiling && s.group !== tunnel?.roof;
-        const cut = byRule && slice ? false : s.outside(eye) || (overMouth && over);
+        const cut = s.outside(eye) || (overMouth && over);
         const shown = !cut && (!dark || s.group === tunnel?.roof || (chamber && !over));
         s.fade.want(shown ? 1 : 0);
         s.fade.show();
@@ -296,7 +297,7 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       // (a slice cut away leaves its foot as a ghost, so the rock that stops him still shows: from play, "I should
       // see obstacles too, otherwise why I cannot move there, they should be semi transparent")
       for (const [n, s] of island.slices.entries()) {
-        ghostFades[n].want(!dark && !byRule && fading(s.group).wanted === 0 ? 1 : 0);
+        ghostFades[n].want(!dark && fading(s.group).wanted === 0 ? 1 : 0);
         ghostFades[n].show();
       }
       // (with him out in the chamber, an eye over the tunnel's roof with the front's rock over it cut away sees the

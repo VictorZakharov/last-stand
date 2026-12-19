@@ -199,8 +199,13 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   plainly). The rule must show 90% of what the old cut did wherever that showed 100 or more; what stands between the
   camera and his chest is named with a failure, and the rule's and the fog's share. First runs: with the rock's own
   ghost at a half, rock 2 hid him down the steps and at the mouth, turned 90 (8 of 546 pixels at a half, 242 at the
-  houses' third); now every view within 4% of the old cut. Its canary turns the houses' rule off (`TUNE.houseRule`
-  0), the rock left whole where the room no longer cuts it, which must be caught.
+  houses' third); now every view within 4% of the old cut. It reads too, at 0.8 and as far out as the room's zoom
+  goes, how much of the frame the cavern's slices and their ghosts draw (`rockOverView`: the frame with them
+  against without them): the rule may lay no more than a point more than the old cut. With every slice left to the
+  rule, turned 90 down the steps and at the mouth it laid 25.8% and 27.2% of the frame where the old cut laid none,
+  the slices between the camera and him a third whole across the chamber's floor (from play: "this geometry in my
+  face from high up, is not expected"); with those the eye stands outside of cut whole, 0.0%. Its canary turns the
+  houses' rule off (`TUNE.houseRule` 0), the rock left whole where the room no longer cuts it, which must be caught.
 - `trialCovered.ts`, `trialFades.ts` (with the houses' rule on the rock): the cover's rays pass a cover (a material
   marked `cover`) where the floor behind it is seen (`seenShareAt`, 0.5), as the engine opens it there, and count
   the floor only met from above (its face up): read as any rock, the rule's rock covered 38% of the frame before the
