@@ -10,6 +10,11 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { authenticator } from './authenticator.mjs';
+import { rewardReceipt } from '../../fight/reward.mjs';
+import { stockOf } from '../../../src/loot/curioLot.ts';
+import { DECOR, RESTOCK_EVERY } from '../../../src/data/decor.ts';
+import { furnitureLot } from '../../../src/furniture/data/furnitureLot.ts';
+import { CATALOGUE } from '../../../src/furniture/data/joinery.ts';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const DATA = join(ROOT, '.tmp', `saves-test-${process.pid}`);
@@ -19,6 +24,7 @@ const OTHER_PREVIEW = 'https://pr-6.ls.wellscoped.dev';
 const COMMIT = 'https://c-0123456789ab.ls.wellscoped.dev';
 const OLD_ADDRESS = 'https://victorzakharov.github.io';
 const SETTINGS = {
+  FIGHT_TOKEN: randomBytes(32).toString('hex'),
   DATA, ORIGINS: `${PRODUCTION},https://www.last-stand.cc,https://pr-*.ls.wellscoped.dev,https://c-*.ls.wellscoped.dev,`
     + OLD_ADDRESS,
   SAVE_MAX: '4096', ACCOUNTS_PER_DAY: '100', OTHER_SITES_MAX: '3', WRITES_PER_HOUR: '40', WRITES_PER_MINUTE: '30',
@@ -99,6 +105,76 @@ test('health says what is on, from anywhere; everything else only from the game\
   assert.equal((await call('GET', '/saves/save', { origin: 'https://evil.example' })).status, 403);
   assert.equal((await call('GET', '/saves/save', { origin: null })).status, 403);
   assert.equal((await call('GET', '/saves/save')).status, 401);
+});
+
+test('Odo accepts only attested loot, spends it once and ignores restored balances', async () => {
+  const token = await signUp(authenticator());
+  const hero = 'mage', name = 'hero.mage', key = 'last-stand.profile.mage.v1';
+  const reward = { id: 'o' + 'a'.repeat(32), rarity: 'ultimate', ilvl: 14 };
+  const other = { id: 'o' + 'b'.repeat(32), rarity: 'epic', ilvl: 12 };
+  const old = { id: 'old', rarity: 'ultimate', ilvl: 40 };
+  const stock = [{ id: 'ring', rarity: 'rare', ilvl: 2 }];
+  const profile = { classId: hero, inventory: [reward, other, old], merchant: { stock }, storeCredit: 999999999 };
+  const upload = (version, p = profile) => put(token, name, { [key]: JSON.stringify(p) }, version);
+  const view = async () => (await call('GET', '/saves/save', { token })).body.odo.mage;
+  const post = (json, as = token) => call('POST', '/saves/odo', { token: as, json: { hero, ...json } });
+  assert.equal((await post({}, null)).status, 401);
+  assert.equal((await post({ action: 'deposit', ids: ['old'] })).status, 409);
+  assert.equal((await upload(0)).status, 200);
+  const book = await view();
+  assert.equal(book.balance, 0);
+  const bank = { action: 'bank', receipt: rewardReceipt(SETTINGS.FIGHT_TOKEN, book.nonce, hero, [reward, other]) };
+  assert.equal((await post({ ...bank, receipt: { ...bank.receipt, payload: bank.receipt.payload + ' ' } })).status, 409);
+  const second = await signUp(authenticator());
+  await put(second, name, { [key]: JSON.stringify(profile) }, 0);
+  assert.equal((await post(bank, second)).status, 409);
+  assert.equal((await post(bank)).status, 200);
+  assert.equal((await post(bank)).status, 409);
+  const deposit = { action: 'deposit', ids: [reward.id], version: 1, expected: 57500000 };
+  for (const ids of [[], ['old'], ['missing'], [reward.id, reward.id], [reward.id, 'old']]) {
+    assert.equal((await post({ ...deposit, ids })).status, 400);
+  }
+  assert.equal((await post({ ...deposit, expected: 999999999 })).status, 409);
+  assert.equal((await view()).balance, 0);
+  const race = await Promise.all([post(deposit), post(deposit)]);
+  assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
+  assert.equal((await view()).balance, deposit.expected);
+  assert.deepEqual(JSON.parse(race.find(r => r.status === 200).body.profile).inventory, [other, old]);
+  assert.equal((await upload(1)).status, 409);
+  assert.equal((await upload(2, { ...profile, inventory: [reward, { ...other, ilvl: 500 }, old] })).status, 200);
+  assert.equal((await post({ ...deposit, version: 3 })).status, 400);
+  assert.equal((await post({ ...deposit, version: 3, ids: [other.id] })).status, 400);
+  assert.equal((await view()).balance, deposit.expected);
+  assert.equal((await upload(3)).status, 200);
+  const day = Math.floor(Date.now() / RESTOCK_EVERY), curio = stockOf(day)[0], design = furnitureLot(day)[0];
+  let version = 4, expected = deposit.expected;
+  const buy = (action, target, cost, ids = []) => post({ action, target, ids, version: version++, expected: expected -= cost });
+  assert.equal((await post({ action: 'gear', target: 'ring', ids: ['old'], version, expected: 999999999 })).status, 400);
+  const gear = await buy('gear', 'ring', 61875 - 420000, [other.id]);
+  assert.equal(gear.status, 200);
+  assert.equal(JSON.parse(gear.body.profile).inventory[0].id, 'ring');
+  const display = await buy('curio', curio, DECOR[curio].price * 10000);
+  assert.equal(display.status, 200);
+  assert.equal(Object.values(JSON.parse(display.body.profile).curioOrders)[0].id, curio);
+  const home = await buy('furniture', design, CATALOGUE[design].price * 10000);
+  assert.equal(home.status, 200);
+  assert.ok(JSON.parse(home.body.profile).furnitureOrders[design] > Date.now());
+  assert.equal((await view()).balance, expected);
+  const stored = await call('GET', '/saves/save/' + name, { token });
+  const saved = JSON.parse(JSON.parse(gunzipSync(stored.body))[key]);
+  assert.equal(saved.storeCredit, undefined);
+  assert.deepEqual(saved.inventory.map(it => it.id), ['ring', reward.id, 'old']);
+
+  // A mixed offer spends its verified piece too, with no change from legacy gear.
+  const fresh = { ...reward, id: 'o' + 'c'.repeat(32) };
+  const receipt = rewardReceipt(SETTINGS.FIGHT_TOKEN, (await view()).nonce, hero, [fresh]);
+  assert.equal((await post({ action: 'bank', receipt })).status, 200);
+  const mixed = { ...profile, inventory: [old, fresh] };
+  assert.equal((await upload(version++, mixed)).status, 200);
+  assert.equal((await buy('gear', 'ring', 0, [old.id, fresh.id])).status, 200);
+  assert.equal((await view()).balance, expected);
+  assert.equal((await upload(version++, mixed)).status, 200);
+  assert.equal((await post({ ...deposit, version, ids: [fresh.id] })).status, 400);
 });
 
 test('a passkey makes an account, signs in again, and only once per challenge', async () => {
@@ -254,7 +330,11 @@ test('a separately signed-in preview copies production with a one-time productio
   const copied = await call('POST', '/saves/copy-production', { origin: PREVIEW, token: preview, json: { code } });
   assert.equal(copied.status, 200, copied.body);
   assert.equal((await call('POST', '/saves/copy-production', { origin: PREVIEW, token: preview, json: { code } })).status, 401);
-  const parts = (await call('GET', '/saves/save', { origin: PREVIEW, token: preview })).body.parts;
+  const listing = () => call('GET', '/saves/save', { origin: PREVIEW, token: preview });
+  const { parts, odo } = (await listing()).body;
+  assert.equal(odo.mage.balance, 0);
+  assert.equal(odo.mage.nonce, (await listing()).body.odo.mage.nonce);
+  assert.notEqual(odo.mage.nonce, (await call('GET', '/saves/save', { token })).body.odo.mage.nonce);
   assert.deepEqual(Object.keys(parts).sort(), ['hero.mage', 'shared'], 'production\'s whole');
   assert.equal(parts['hero.mage'].version, 2, 'past the preview\'s own');
   const mage = await call('GET', '/saves/save/hero.mage', { origin: PREVIEW, token: preview });

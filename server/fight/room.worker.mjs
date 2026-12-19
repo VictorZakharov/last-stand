@@ -8,6 +8,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { pathToFileURL } from 'node:url';
 import { p90 } from './headroom.mjs';
+import { rewardReceipt } from './reward.mjs';
 
 const { bundle, relay, token, room, id, emptyS = 30, finishNow = false } = workerData;
 /** how often the fight steps (Hz): `lab coop --scenarios server` steps it so too */
@@ -33,7 +34,11 @@ function send(ch, data, to) {
   ws.send(JSON.stringify(to ? { ch, d: data, to } : { ch, d: data }));
 }
 
-const peer = fight.openPeer({ self: id, send });
+const peer = fight.openPeer({ self: id, send,
+  bank(to, nonce, hero, gear) {
+    send('ctl', { t: 'odoBank', receipt: rewardReceipt(token, nonce, hero, gear) }, to);
+  },
+});
 
 /** A peer come into the room (`fs`: another server's, which plays no part). */
 function met(p, fs) {

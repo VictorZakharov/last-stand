@@ -5,7 +5,7 @@
 // player, ui/screens/curios). Paid for in gear, as his trade is (loot/decor.ts): no coin. Decor only: a piece gives no
 // stat, no power, nothing a run reads. Each model is world/decor/<id>.ts.
 import type { VillageObject } from './village';
-import { RARITY_VALUE } from './merchant';
+import { RARITY_VALUE } from './merchant.ts';
 import type { RarityId } from '../types';
 
 declare module './village' {

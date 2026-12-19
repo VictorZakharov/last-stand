@@ -12,5 +12,7 @@
 !server/game-preview/nginx.conf
 !server/fight/*.mjs
 !server/fight/vite.config.ts
+!server/saves/*.mjs
+!server/saves/package*.json
 **/AGENTS.md
 **/CLAUDE.md

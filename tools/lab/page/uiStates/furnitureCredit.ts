@@ -5,30 +5,36 @@ import { furnitureLot } from '../../../../src/furniture/data/furnitureLot';
 import { CATALOGUE } from '../../../../src/furniture/data/joinery';
 import { holdShopClock, shopDay, shopNow, shopShows } from '../../../../src/game/decorShop';
 import { makeItem } from '../../../../src/loot/items';
-import { depositGear, price, stockOf, worth } from '../../../../src/loot/merchant';
-import { peekProfile } from '../../../../src/loot/profile';
+import { price, stockOf, worth } from '../../../../src/loot/merchant';
+import { bankReceipt, cloudCredit, linkByUpload, signOut, signUpWithPasskey, syncNow } from '../../../../src/loot/cloud';
+import { peekProfile, saveProfile } from '../../../../src/loot/profile';
 import { saveSlot } from '../../../../src/loot/saveSlots';
-import { creditOf, showValue } from '../../../../src/loot/storeCredit';
+import { creditOf, ordering, showValue } from '../../../../src/loot/storeCredit';
 import { G } from '../../../../src/state';
 import { drawnAt } from '../../../../src/ui/kit/press';
 import { showFurnitureList } from '../../../../src/ui/screens/decor/decor';
 import { inkOf } from '../decorPictures';
 import { el, everyFrame, furnitureState, pictures, previewFrame, waitCards } from '../furniture/uiFurnitureKit';
-import { middleOf } from '../lab';
+import { middleOf, realWait } from '../lab';
 import type { Steps } from '../uiKit';
 
-const STATE: Steps = furnitureState({
+const steps = furnitureState({
   order: 201,
   screen: '1464x1048@1',
   async run(lab, found) {
     const p = G.profile;
-    p.storeCredit = 0;
+    const credit = el('.mc-tab[data-tab=credit]') as HTMLButtonElement;
+    if (!credit.disabled || creditOf(p)) throw new Error('Local save has access to credit');
+    if (!new URL(location.href).searchParams.get('server')?.startsWith('http://127.0.0.1:')) throw new Error('Missing lab saves service');
     p.merchant = undefined;
     p.inventory = Array.from({ length: RUN.stores.inventory }, () =>
       makeItem({ rarity: 'legendary', ilvl: 40, cls: G.player.cls }));
     const click = async (selector: string) => {
       await lab.clickOn(el(selector));
       await lab.step(4);
+      for (let i = 0; ordering() && i < 200; i++) await realWait(10);
+      if (ordering()) throw new Error('Odo did not answer');
+      await lab.step(3);
     };
     const shot = async (name: string) => {
       await lab.mouseTo({ x: 2, y: 2 });
@@ -37,21 +43,37 @@ const STATE: Steps = furnitureState({
     };
     const check = (expected: number, count: number) => {
       const saved = peekProfile(p.classId, saveSlot())!;
-      if (showValue(expected) !== showValue(creditOf(p)) || saved.storeCredit !== p.storeCredit
-        || p.inventory.length !== count) throw new Error('Incorrect balance or inventory after trade');
+      if (showValue(expected) !== showValue(creditOf(p)) || 'storeCredit' in saved
+        || p.inventory.length !== count || saved.inventory.length !== count) {
+        throw new Error(`lost credit: expected ${expected} / ${count}, got ${creditOf(p)} / ${p.inventory.length}`);
+      }
     };
     await click('.mc-tab[data-tab=gear]');
     const ware = stockOf(p)[0], count = p.inventory.length;
-    const id = p.inventory[0].id;
-    if (depositGear(p, [id, id]) || depositGear(p, [id, 'missing'])) throw new Error('Invalid deposit accepted');
-    let balance = worth(p.inventory[0]) * 2;
+    saveProfile(p);
+    await signUpWithPasskey();
+    await linkByUpload(1);
+    const book = cloudCredit(p.classId);
+    if (!book) throw new Error('Missing cloud book');
+    const fixture = window as unknown as { __labOdo(nonce: string, hero: string):
+      Promise<{ receipt: unknown; now: number; pair: typeof p.inventory }> };
+    const { receipt, now, pair } = await fixture.__labOdo(book.nonce, p.classId);
+    p.inventory.splice(0, 2, ...pair);
+    saveProfile(p);
+    await bankReceipt(p.classId, receipt);
+    holdShopClock(now);
+    await lab.step(4);
+    let balance = worth(pair[0]) + worth(pair[1]);
     await shot('credit-gear');
     await click('.mc-tab[data-tab=credit]');
     if (drawnAt(el('.mc-want'))?.h || !drawnAt(el('.mc-balance'))?.h) throw new Error('Missing dedicated credit page');
+    if (document.querySelectorAll('.mc-stash .mc-item').length !== 2) throw new Error('Unverified gear in deposit list');
     await click('.mc-stash .mc-item');
     await click('.mc-stash .mc-item:nth-child(2)');
     await shot('credit-deposit');
     await click('.mc-trade');
+    check(balance, count - 2);
+    await syncNow();
     check(balance, count - 2);
     await click('.mc-tab[data-tab=gear]');
     await click('.mc-wares .mc-item');
@@ -73,6 +95,15 @@ const STATE: Steps = furnitureState({
     await click('.db-buy');
     balance -= DECOR[curio].price;
     check(balance, count - 1);
+    await click('.mc-tab[data-tab=furniture]');
+    const design = furnitureLot(shopDay())[0];
+    await click('.db-card');
+    await click('.db-buy');
+    check(balance - CATALOGUE[design].price, count - 1);
+    await shot('credit-receipt');
+    await signOut();
+    await lab.step(3);
+    if (!credit.disabled || creditOf(p)) throw new Error('Credit still available after sign-out');
     for (let day = 0; day < 20 && !furnitureLot(shopDay()).includes('orrery'); day++) {
       holdShopClock(shopNow() + RESTOCK_EVERY);
     }
@@ -89,14 +120,21 @@ const STATE: Steps = furnitureState({
       const rect = drawnAt(el(selector));
       if (!rect || rect.y + rect.h > Math.min(innerHeight, box.y + box.h)) found.problems.push(selector + ' clipped');
     }
-    await click('.db-buy');
-    check(balance - CATALOGUE.orrery.price, count - 1);
-    await shot('credit-receipt');
   },
   canary: {
     name: 'lost credit',
-    what: 'empty the balance after every transaction',
-    plant: lab => everyFrame(lab, () => { G.profile.storeCredit = 0; }),
+    what: 'empty the displayed balance after every transaction',
+    plant: lab => everyFrame(lab, () => {
+      const book = cloudCredit(G.profile.classId);
+      if (book) book.balance = 0;
+    }),
   },
 });
+const STATE: Steps = {
+  ...steps,
+  async close(lab) {
+    if (cloudCredit(G.profile.classId)) await signOut();
+    await steps.close(lab);
+  },
+};
 export default STATE;

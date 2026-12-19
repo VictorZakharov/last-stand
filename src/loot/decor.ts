@@ -384,10 +384,9 @@ function takePayment(p: Profile, price: number, ids: readonly string[]): boolean
   const unique = new Set(ids);
   const given = payableFor(p).filter((it) => unique.has(it.id));
   const used = furniturePayment(p, ids);
-  const payment = quote(p, price, worthOf(given) + used.credit);
-  if (unique.size !== ids.length || given.length + used.pieces.length !== unique.size || !payment.valid) return false;
+  const payment = quote(p, price, worthOf(given) + used.credit, ids);
+  if (unique.size !== ids.length || given.length + used.pieces.length !== unique.size || payment.remote || !payment.valid) return false;
   exchangeFurniture(p, saveSlot(), used.pieces, []);
-  p.storeCredit = payment.ticks;
   p.inventory = p.inventory.filter((it) => !unique.has(it.id));
   return true;
 }

@@ -9,7 +9,7 @@
 // player's own.
 import { G } from '../state';
 import {
-  DECOR, RESTOCK_EVERY, SHOP_SPOT_DEFS, SHOP_SPOTS, WARES, type DecorId,
+  DECOR, RESTOCK_EVERY, SHOP_SPOTS, type DecorId,
 } from '../data/decor';
 import { villageObject } from './village';
 import { saveProfile } from '../loot/profile';
@@ -18,12 +18,11 @@ import { tellCurios } from '../world/curiosBuilt';
 import { onMessages } from '../net/messages';
 import { isHost, isGuest } from '../net/role';
 import { sendControl, sendPeer } from '../net/session';
-import { mulberry } from '../util';
+import { stockOf } from '../loot/curioLot';
+export { stockOf };
 
 /** how long the shop may go unshown between two frames and the hero still be counted in it (s) */
 const AWAY_FROM = 0.5;
-/** fixed so reloads and guests deal from the same catalogue */
-const DAY_SEED = 0x6f646f;
 
 /** the clock the day is read by (ms since the epoch): the browser's, or a harness's held one */
 let clock: () => number = () => Date.now();
@@ -41,35 +40,6 @@ export const shopDay = (): number => hostDay ?? dayOf(clock());
 
 /** How long till the next day's lot is set out (ms), by this game's clock. */
 export const msToNewLot = (): number => RESTOCK_EVERY - (clock() % RESTOCK_EVERY);
-
-/** Space large models evenly through one shuffled circuit. Reserving both wide displays for them
- *  every day used to give a handful of models half the shop. Any piece fits a wide display. */
-function rotation(): DecorId[] {
-  const draw = mulberry(DAY_SEED);
-  const large = WARES.filter(id => DECOR[id].grand);
-  const small = WARES.filter(id => !DECOR[id].grand);
-  const count = large.length;
-  const through = (i: number) => Math.floor(i * count / WARES.length);
-  return WARES.map((_, i) => {
-    const pool = through(i + 1) > through(i) ? large : small;
-    return pool.splice(Math.floor(draw() * pool.length), 1)[0];
-  });
-}
-
-const catalogue = rotation();
-
-/** Deal consecutive entries, including across the wrap. Swap a large piece off a narrow stand
- *  onto whichever wide display is free. Sold spots keep the same index all day. */
-export function stockOf(day: number): DecorId[] {
-  const start = (day * SHOP_SPOTS % catalogue.length + catalogue.length) % catalogue.length;
-  const lot = SHOP_SPOT_DEFS.map((_, i) => catalogue[(start + i) % catalogue.length]);
-  for (const [i, spot] of SHOP_SPOT_DEFS.entries()) {
-    if (spot.grand || !DECOR[lot[i]].grand) continue;
-    const wide = SHOP_SPOT_DEFS.findIndex((s, j) => s.grand && !DECOR[lot[j]].grand);
-    if (wide >= 0) [lot[i], lot[wide]] = [lot[wide], lot[i]];
-  }
-  return lot;
-}
 
 /** The spots the hero in play has bought from on day `day`. */
 function soldOn(day: number): readonly number[] {
@@ -104,10 +74,10 @@ export function stockShop(): void {
 }
 
 /** The piece on spot `i` bought by the hero in play: the spot bare for him till the next day, kept in his profile. */
-export function soldFrom(i: number): void {
+export function soldFrom(i: number, alreadySaved = false): void {
   const day = shopDay();
   G.profile.odoSold = { day, spots: [...new Set([...soldOn(day), i])] };
-  saveProfile(G.profile);
+  if (!alreadySaved) saveProfile(G.profile);
   stock(i, null);
 }
 

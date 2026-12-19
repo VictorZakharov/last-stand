@@ -28,7 +28,7 @@ import { hitMost } from '../combat/hitMost';
 import { LEGAL } from '../data/legal';
 import { creditRaise } from '../game/stats';
 import { netLog } from './netlog';
-import { fightRole } from './role';
+import { fight, fightRole } from './role';
 import { Playout, Smoother, Track, type Pose } from './timeline';
 import { clearEnemies, type Enemy } from '../entities/enemy';
 import { clearProjectiles } from '../combat/projectiles';
@@ -323,7 +323,7 @@ export function onGuestHits(p: Player, hits: HitReport[]): void {
 
 /** Guest: an item of the host's loot, a fresh id ours, cut down to what the wave it dropped at rolls. */
 function lootFrom(item: Item): Item {
-  const it = { ...item, id: newItemId() };
+  const it = { ...item, id: fight.server && /^o[0-9a-f]{32}$/.test(item.id) ? item.id : newItemId() };
   legalFrom(it, (G.run?.wave ?? 0) + LEGAL.ilvlAhead);
   return it;
 }

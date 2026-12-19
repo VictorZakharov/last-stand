@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, resolve, posix } from 'node:path';
 
 const SERVICE = resolve(import.meta.dirname, '..');
 
@@ -14,10 +14,11 @@ function copiedFiles() {
   return new Set(copies.flatMap((line) => line.split(/\s+/).slice(1, -1)));
 }
 
-/** The service's own modules `file` imports (`from './x.mjs'`). */
+/** Follow runtime imports from the repository root, including shared game data. */
 function localImports(file) {
-  const source = readFileSync(join(SERVICE, file), 'utf8');
-  return [...source.matchAll(/from '\.\/([\w-]+\.mjs)'/g)].map((match) => match[1]);
+  const source = readFileSync(join(SERVICE, '../..', file), 'utf8');
+  return [...source.matchAll(/from '([.][.\w/-]+\.(?:mjs|ts))'/g)]
+    .map((match) => posix.join(posix.dirname(file), match[1]));
 }
 
 test('the image holds every module the service imports, from its entry point on', () => {
@@ -25,7 +26,7 @@ test('the image holds every module the service imports, from its entry point on'
   const entry = /CMD \["node", "([\w-]+\.mjs)"\]/.exec(readFileSync(join(SERVICE, 'Dockerfile'), 'utf8'))?.[1];
   assert.ok(entry, 'the Dockerfile names its entry point');
   const seen = new Set();
-  const queue = [entry];
+  const queue = ['server/saves/' + entry];
   while (queue.length > 0) {
     const file = queue.pop();
     if (seen.has(file)) continue;

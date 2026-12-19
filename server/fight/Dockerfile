@@ -11,7 +11,7 @@ RUN npx vite build --config server/fight/vite.config.ts
 
 FROM node:24-alpine
 WORKDIR /app
-COPY server/fight/service.mjs server/fight/room.worker.mjs server/fight/headroom.mjs ./
+COPY server/fight/service.mjs server/fight/room.worker.mjs server/fight/headroom.mjs server/fight/reward.mjs ./
 COPY --from=build /src/server/fight/dist ./dist
 # (an ES module folder: the build's chunks and these files are modules)
 RUN echo '{"type":"module"}' > package.json

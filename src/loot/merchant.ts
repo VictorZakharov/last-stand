@@ -83,21 +83,6 @@ export function stockOf(p: Profile): Item[] {
   return p.merchant.stock;
 }
 
-/** Deposit only gear still available in this hero's inventory. Reject a stale
- * selection as a whole, including a piece since locked for player trade. */
-export function depositGear(p: Profile, ids: readonly string[]): boolean {
-  const selected = new Set(ids);
-  if (!selected.size || selected.size !== ids.length) return false;
-  const items = p.inventory.filter(it => selected.has(it.id) && takes(it) && !tradeLocked.has(it.id));
-  if (items.length !== selected.size) return false;
-  const q = quote(p, 0, items.reduce((sum, it) => sum + worth(it), 0));
-  if (!q.valid || !q.change) return false;
-  p.inventory = p.inventory.filter(it => !selected.has(it.id));
-  p.storeCredit = q.ticks;
-  saveProfile(p);
-  return true;
-}
-
 /** `ids` from the inventory offered for his piece `wanted` (what he doesn't take counts for nothing and isn't given). */
 export function offer(p: Profile, wanted: Item, ids: readonly string[]) {
   const given = p.inventory.filter((it) => ids.includes(it.id) && takes(it) && !tradeLocked.has(it.id));
@@ -105,7 +90,7 @@ export function offer(p: Profile, wanted: Item, ids: readonly string[]) {
   const full = p.inventory.length - given.length >= RUN.stores.inventory;
   const total = given.reduce((sum, it) => sum + worth(it), furniture.credit);
   const asked = price(wanted);
-  const payment = quote(p, asked, total);
+  const payment = quote(p, asked, total, ids);
   return { given, furniture, full, payment, worth: total + payment.applied, price: asked, enough: !full && payment.valid };
 }
 
@@ -116,10 +101,9 @@ export function trade(p: Profile, wantedId: string, ids: readonly string[]): boo
   const wanted = stock.find((it) => it.id === wantedId);
   if (!wanted) return false;
   const o = offer(p, wanted, ids);
-  if (!o.enough || o.given.length + o.furniture.pieces.length !== ids.length || ids.length !== new Set(ids).size) return false;
+  if (o.payment.remote || !o.enough || o.given.length + o.furniture.pieces.length !== ids.length || ids.length !== new Set(ids).size) return false;
   exchangeFurniture(p, saveSlot(), o.furniture.pieces, []);
   p.inventory = p.inventory.filter((it) => !ids.includes(it.id));
-  p.storeCredit = o.payment.ticks;
   p.inventory.unshift(wanted);
   p.merchant!.stock = stock.filter((it) => it !== wanted);
   saveProfile(p);
