@@ -14,7 +14,7 @@ import { cells, part, sitDown, approach } from './wordwatch';
 const frames: Pictured[] = [], lines: string[] = [], problems: string[] = [];
 const missing = { name: 'Pause missed', what: 'omit Escape during the first move' };
 const STATE: Steps = {
-  order: 219,
+  order: 209,
   screen: '1280x720@1',
   async open(lab) {
     frames.length = lines.length = problems.length = 0;

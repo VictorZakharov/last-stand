@@ -14,12 +14,13 @@ import { wasPressed } from '../../../core/input';
 import { parchmentSounds } from '../../../core/sounds/parchment';
 import { screen } from '../../screenKit';
 import { dialog } from '../../dialogs';
+import { cachedId, idOpen } from '../../domCache';
 import { medallionSvg } from '../../medallionArt';
 import { CHALLENGE_REWARD } from '../../../data/quests/challenges';
 import { challengesCleared, challengesNeed } from '../../../game/challengeReward';
 import { HOLLIS_QUEST } from '../../../data/quests/hollis';
 
-const box = (): HTMLElement | null => document.getElementById('artifact');
+const box = (): HTMLElement | null => cachedId('artifact');
 
 /** Which artifact the card shows. */
 export type ArtifactKind = 'circlet' | 'medallion';
@@ -41,7 +42,7 @@ const WORDS: Record<ArtifactKind, { name: string; does: string; where: string; q
 };
 
 /** Whether the card is up (a harness reads it). */
-export const artifactOpen = (): boolean => !(box()?.classList.contains('hidden') ?? true);
+export const artifactOpen = (): boolean => idOpen('artifact');
 
 /** The card shown: the artifact found (the circlet, unless said), what it does and where it stands. */
 export function openArtifact(kind: ArtifactKind = 'circlet'): void {

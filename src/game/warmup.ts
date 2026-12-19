@@ -313,9 +313,10 @@ export async function warmLobby(hall = false, step: WarmStep = async () => undef
     await AHEAD.boot([hero.root]);
     if (sceneAheadOn) await handSceneOver(AHEAD.boot);
   } else {
-    // On first visit, hand over the hall of heroes before `warmUp` waits so its pipelines compile in parallel
-    // with the lobby's instead of adding a ~1 s serial wait at `Raising the hall of heroes`.
-    if (hall) await AHEAD.handOver?.([G.arena.hallGroup]);
+    // Hand over the hall of heroes before `warmUp` waits on WebGPU (first visits and returns alike) so its
+    // 2 pipelines compile in parallel with the lobby's instead of stalling ~1 s at `Raising the hall of heroes`
+    // or ~1.5 s mid-walk when approaching the hall (`0ME2-Z1G5`).
+    await AHEAD.handOver?.([G.arena.hallGroup]);
     await handSceneOver();
   }
   const screenReady = afterAhead?.();
@@ -652,10 +653,11 @@ function heroModelParts(): Part[] {
 async function readyHeroes(parts: Part[], progress?: (share: number) => void): Promise<void> {
   const pending = parts.filter(part => part.ready);
   const count = pending.length;
+  const paced = pacedBehindStep();
   for (const part of pending) heroWarming(part.name, 0.75);
   for (const [i, part] of pending.entries()) {
     if (hallOpen()) return; // the open row owns its own builds
-    const step = progress ? heroBuildStep(nextFrame, progress, i, count) : nextFrame;
+    const step = progress ? heroBuildStep(paced, progress, i, count) : paced;
     await part.ready!(step);
     progress?.((i + 1) / count);
     heroWarming(part.name, 1);
@@ -738,12 +740,31 @@ async function aheadOf(part: Part, next: () => Promise<void>): Promise<void> {
 /** `parts` built (where they weren't ahead) and warmed at once, `progress` told how far along: timed as `warm the
  *  <need> at once`. A part built a frame while nothing waits for them (WebGPU's fight, warmed as the loading screen
  *  leaves): built in tasks one after another, a foe's 50 to 110 ms each, they held the lobby's frames up. */
+/** Frame stepper for silent background hero warming (`!isReadying() && !hallOpen()`): pays back slices that
+ *  overshoot `behindSlice()` across up to 4 skipped frames (like `buildBehind`'s `owed` debt) so multi-ms hero
+ *  geometry steps don't chain back-to-back and drag a 144 Hz village to 67 FPS (`0ME2-Z1G5`). Immediately resumes
+ *  at full speed if a loading bar or the Hall of Heroes opens. */
+function pacedBehindStep(): () => Promise<void> {
+  let resumed = -1;
+  return async (): Promise<void> => {
+    const took = resumed >= 0 ? perfClock.now() - resumed : 0;
+    const budget = behindSlice();
+    const extra = !isReadying() && !hallOpen() && !behindWork.on && took > budget
+      ? Math.min(4, Math.floor(took / Math.max(0.5, budget)))
+      : 0;
+    await nextFrame();
+    for (let i = 0; i < extra && !isReadying() && !hallOpen(); i++) await nextFrame();
+    resumed = perfClock.now();
+  };
+}
+
 async function warmAtOnce(need: Need, parts: Part[], progress: (share: number) => void): Promise<void> {
   const start = performance.now();
   const shaders = need === 'heroes' ? HERO_SHADERS : 1;
   const built: Built[] = [];
+  const paced = need === 'heroes' ? pacedBehindStep() : nextFrame;
   for (const [i, part] of parts.entries()) {
-    const next = (): Promise<void> => (isReadying() ? nextTask() : nextFrame());
+    const next = (): Promise<void> => (isReadying() ? nextTask() : paced());
     await aheadOf(part, next);
     if (!part.built && part.before) await part.before(next);
     if (!part.built) await next();
@@ -953,7 +974,7 @@ async function warmNeed(
   // frame 290 to 400 ms, trace FD2V-NB48)
   timed.part = 'hall heroes';
   if (need === 'heroes') {
-    await buildHallAhead(timed.wrap(nextFrame), behindSlice, s => warming(need, HERO_PLAYABLE + (1 - HERO_PLAYABLE) * s));
+    await buildHallAhead(timed.wrap(pacedBehindStep()), behindSlice, s => warming(need, HERO_PLAYABLE + (1 - HERO_PLAYABLE) * s));
   }
   await last();
   warming(need, 1);

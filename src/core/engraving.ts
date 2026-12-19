@@ -236,9 +236,11 @@ function drawPanel(w: number, h: number, outline: Pt[], field: [number, number, 
   const hc = newCanvas(1, 1); hc.width = w; hc.height = h;
   const c = readCtx2d(hc);
   c.fillStyle = '#808080'; c.fillRect(0, 0, w, h);
-  // weave: fine diagonal ribs
+  // weave: fine diagonal ribs (batched into one path instead of ~430 separate stroke calls)
   c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 1;
-  for (let k = -h; k < w; k += 3) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + h, h); c.stroke(); }
+  c.beginPath();
+  for (let k = -h; k < w; k += 3) { c.moveTo(k, 0); c.lineTo(k + h, h); }
+  c.stroke();
   const path = (inset: number) => {
     // shrink the outline towards its centroid by `inset` px (enough for these convex panels)
     const mx = outline.reduce((s, p) => s + p[0], 0) / outline.length, my = outline.reduce((s, p) => s + p[1], 0) / outline.length;
@@ -251,21 +253,23 @@ function drawPanel(w: number, h: number, outline: Pt[], field: [number, number, 
     c.closePath();
   };
   // the border: two raised cords with a running interlace between them
-  const mask = newCanvas(1, 1); mask.width = w; mask.height = h;
-  const mc = readCtx2d(mask);
   for (const [inset, lw] of [[10, 5], [30, 5]] as const) { path(inset); c.strokeStyle = '#fff'; c.lineWidth = lw; c.stroke(); }
   path(20); c.setLineDash([7, 5]); c.strokeStyle = '#e8e8e8'; c.lineWidth = 9; c.stroke(); c.setLineDash([]);
   path(20); c.strokeStyle = '#000'; c.lineWidth = 1.5; c.stroke();
-  // where the thread lies, for the colouring: everything brighter than the cloth
-  mc.drawImage(hc, 0, 0);
   // anything else stitched on, in thread (white)
   if (motif) { c.strokeStyle = '#fff'; c.fillStyle = '#fff'; c.lineCap = 'round'; c.lineJoin = 'round'; motif(c, w, h); }
   const md = readCtx2d(hc).getImageData(0, 0, w, h).data;
+  const out: [number, number, number, number] = [0, 0, 0, 0];
   let i = 0;
   return derive(hc, null, (hv) => {
     const th = md[i++ * 4] > 150 ? 1 : 0;
     const k = 0.75 + hv * 0.4;
     const col = th ? thread : field;
-    return [clamp(col[0] * k, 0, 1), clamp(col[1] * k, 0, 1), clamp(col[2] * k, 0, 1), th ? 0.5 : 0.92];
+    const r = col[0] * k, g = col[1] * k, b = col[2] * k;
+    out[0] = r < 0 ? 0 : r > 1 ? 1 : r;
+    out[1] = g < 0 ? 0 : g > 1 ? 1 : g;
+    out[2] = b < 0 ? 0 : b > 1 ? 1 : b;
+    out[3] = th ? 0.5 : 0.92;
+    return out;
   });
 }

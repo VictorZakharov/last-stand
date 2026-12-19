@@ -552,9 +552,12 @@ async function boot() {
     await hallOverTheVillage();
     await painted();
   }
-  // Warm player/village/arena/enemy JIT & lazy caches with a 0-second tick behind the loading screen so the first
-  // live frame at `revealed = true` doesn't stutter ~165 ms right as the player takes control.
-  stepGame(0, true);
+  // Warm player/village/arena/enemy live `dt > 0` JIT & lazy caches behind the loading screen (restoring clock
+  // afterwards) so the first live frame at `revealed = true` doesn't stutter ~60–95 ms right as play starts (`0ME2-Z1G5`).
+  const tBeforeWarm = G.time;
+  stepGame(1 / 120, true);
+  G.time = tBeforeWarm;
+  G.dt = 0;
   await painted();
   await sceneReady(render);
   // Drain any sheets deferred while `PIPELINES.booting` was active before the loading screen reveals the lobby.

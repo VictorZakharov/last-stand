@@ -15,6 +15,8 @@
 //   and the three buttons are the HUD's own;
 // - `#menu.stowed .panel *`'s `pointer-events: none` (`styles/_lobby.scss`), dead under the mirror's own.
 
+import { cachedId } from './domCache';
+
 /** the panels that take nothing while stowed: all but the rail (a short screen's, gone from sight by its own rule)
  *  and the village's card, which shows while they're stowed */
 const UNSEEN = '.panel:not(#lobby-rail):not(#vcard)';
@@ -26,7 +28,7 @@ function shows(menu: Element): boolean {
 
 /** The HUD's `under-menu` set from `menu` and the input in hand as they are now, written only as it changes. */
 function markUnder(menu: Element): void {
-  const hud = document.getElementById('hud');
+  const hud = cachedId('hud');
   const under = shows(menu) && document.body.classList.contains('touch');
   if (hud && hud.classList.contains('under-menu') !== under) hud.classList.toggle('under-menu', under);
 }

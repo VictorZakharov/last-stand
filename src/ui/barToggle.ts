@@ -6,6 +6,7 @@ import { ease, keyframed, now, reducedMotion } from './kit/motion';
 import type { PanelStyle } from '../engine/ui';
 import { BAR_TALL, ORB, SLOT_FRAME, SLOT_GAP } from './barPieces.ts';
 import { TOGGLE } from './barMeter';
+import { cachedId } from './domCache';
 
 /** The chevron drawn: its panel, its beckoning glow, its arrow, and its room in the row after the keys. */
 export interface Toggle { panel: Panel; glow: Panel; arrow: Panel; room: Panel }
@@ -90,7 +91,7 @@ export function followToggle(toggle: Toggle, bag: boolean, clasp: number, right:
   toggle.arrow.style({ width: CHEVRON.w * clasp });
   // (with the bag shut its arrow is painted once, ahead: the bag's opening painted it)
   if (!bag && toggle.arrow.said) return;
-  const open = bag && !!document.getElementById('hud')?.classList.contains('book-open');
+  const open = bag && !!cachedId('hud')?.classList.contains('book-open');
   const color = open ? '#ffdfa4' : '#fff4cb';
   toggle.arrow.picture(`chevron${color}${open ? 'down' : 'up'}`, CHEVRON.w, CHEVRON.h, paintChevron(color, open));
   if (!bag) return;

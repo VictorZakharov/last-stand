@@ -16,12 +16,13 @@ import { skillArt } from '../../skillArt';
 import { screen } from '../../screenKit';
 import { drawTrials } from './trialsSheet';
 import { dialog } from '../../dialogs';
+import { cachedId, idOpen } from '../../domCache';
 import { beginTrial, trialUnderway } from '../../../game/trialFight';
 
-const box = (): HTMLElement | null => document.getElementById('trials');
+const box = (): HTMLElement | null => cachedId('trials');
 
 /** Whether the card is up (a harness reads it). */
-export const trialsOpen = (): boolean => !(box()?.classList.contains('hidden') ?? true);
+export const trialsOpen = (): boolean => idOpen('trials');
 
 /** Read the current save without loading another hero or granting anything. A preview or
  * an older save can have the skill and the win recorded independently. */
