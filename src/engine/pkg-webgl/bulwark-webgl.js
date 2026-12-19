@@ -1026,6 +1026,25 @@ export class Engine {
         }
     }
     /**
+     * What the last frame's planned draws drew, mesh by mesh (`Engine::drawn_by_mesh`), for a harness to say what
+     * its triangles went on: three numbers a mesh, its id, the triangles the scene drew of it and those the sun's
+     * shadow drew of it.
+     * @returns {Float64Array}
+     */
+    drawn_by_mesh() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.engine_drawn_by_mesh(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF64FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 8, 8);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
      * The last frame as the engine drew it (`drawn_frame`): its records, the page's, the nodes', the crowd's and
      * the kept ones drawn. A tape writes these down, so its replay draws what the frame drew.
      * @returns {Float32Array}
@@ -4443,7 +4462,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_6796(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_6820(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -4860,8 +4879,8 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 1964, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_6768);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 1976, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_6792);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0) {
@@ -4924,14 +4943,14 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_6796(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_6796(arg0, arg1, arg2, arg3);
+function __wasm_bindgen_func_elem_6820(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_6820(arg0, arg1, arg2, arg3);
 }
 
-function __wasm_bindgen_func_elem_6768(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_6792(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_6768(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_6792(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {
