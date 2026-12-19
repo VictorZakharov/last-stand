@@ -27,7 +27,7 @@ import { boardWorld, selectTable, chessSpot, chessTable, holdPiece, holdingPiece
   onPieceLanded, piecesMoving, showPosition } from '../../../world/chessTable';
 import { chessReach } from '../../../world/chessReach';
 import type { Player } from '../../../entities/player';
-import type { SeatSpot } from '../../../world/seats';
+import type { Seat, SeatSpot } from '../../../world/seats';
 import { showSeatedArms } from '../../../entities/viewModel';
 import { GHOST_LEVELS, GHOST_LEVEL_IDS } from '../../../chess/ghost';
 import { GHOST_RATING } from '../../../chess/rating';
@@ -114,10 +114,14 @@ function hearVisitor(m: Match | null): void {
 }
 let heroReach: ReturnType<typeof seatReach>;
 let stepPress: () => void;
-let peerReach: ReturnType<typeof seatReach>;
+const peers = new Map<Seat, NonNullable<ReturnType<typeof seatReach>>>();
 let listed = '';
 let arriving: keyof typeof PLAYERS | null = null;
-const occupied = () => piecesMoving() || !!heroReach?.busy || !!peerReach?.busy || !!visiting()?.reach.busy;
+function occupied(): boolean {
+  if (piecesMoving() || heroReach?.busy || visiting()?.reach.busy) return true;
+  for (const reach of peers.values()) if (reach.busy) return true;
+  return false;
+}
 /** the board as last set out: the table it was set on, and the game and its moves */
 let boardFor: { table: unknown; key: string } = { table: null, key: '' };
 /** the squares marked on the board */
@@ -1090,6 +1094,16 @@ function keepBoard(): void {
   }
   if (g && !g.moves.length && goingHome()) key = 'start';
   if (!homeShown && !goingHome()) { homeShown = true; render(); }
+  const match = chessMatch();
+  if (!fourMatch()) {
+    if (table && b && key !== 'start') {
+      for (const side of ['w', 'b'] as const) {
+        const teller = b.watched?.sides[side].player;
+        const id = teller && b.watched?.tellers.has(teller) ? teller : b.me === other(side) ? match?.with : undefined;
+        peerHand(table.seats[side], id);
+      }
+    } else if (peers.size) releasePeers();
+  }
   if (table === boardFor.table && key === boardFor.key) return;
   const same = table === boardFor.table && boardFor.key !== '';
   const glide = !!g && same && boardFor.key === `${b!.id}:${g.moves.length - 1}`;
@@ -1098,10 +1112,9 @@ function keepBoard(): void {
   const home = key === 'start' && same;
   boardFor = { table, key };
   if (!table) return;
-  const match = chessMatch();
   const ours = match && (!match.me || match.me !== g?.turn);
-  const hand = !glide || !match ? undefined : ours ? heroReach?.take : match.visitor ? visiting()?.reach.take
-    : match.ghost ? ghostGrasp : peerReach?.take;
+  const hand = !glide || !g ? undefined : ours ? heroReach?.take : match?.visitor ? visiting()?.reach.take
+    : match?.ghost ? ghostGrasp : peers.get(table.seats[other(g.turn)])?.take;
   const moving = showPosition(key === 'start' || !g ? START_BOARD : g.pos.board, home ? 'home' : glide, hand);
   if (home && moving > 0) {
     // (each heard as it's set down; none slides, lifted over the others)
@@ -1188,14 +1201,47 @@ function seatReach(player: Player, spot: SeatSpot) {
     seatWeight += ((seated ? 1 : 0) - seatWeight) * (1 - Math.exp(-dt * 14));
     reach.update(Math.min(0.1, dt), false, false, seatWeight);
   };
-  return Object.assign(reach, { release() { player.chessPose = undefined; } });
+  const pose = player.chessPose;
+  return Object.assign(reach, { player, spot, release() {
+    if (player.chessPose === pose) player.chessPose = undefined;
+  } });
+}
+
+// Bind to the actual chair, independent of whose camera looks across the board.
+// A look change can replace a peer's entire model while the match stays open.
+function peerHand(seat: Seat, id: string | undefined) {
+  const player = id ? partnerPlayer(id) : null;
+  const previous = peers.get(seat);
+  // A report can outlive its sender's visit. Never reach across the room
+  // from a different stool, or leave a half-finished grip blocking a reset.
+  const spot = previous?.spot ?? (player && seatSpot(seat));
+  const seated = player && spot && player.remote.sit.w > 0.98 &&
+    Math.hypot(player.pos.x - spot.x, player.pos.z - spot.z) < 0.25;
+  if (seated && previous?.player === player) return;
+  if (previous) {
+    previous.release();
+    peers.delete(seat);
+  }
+  if (!seated) return;
+  const hand = seatReach(player, spot);
+  if (hand) {
+    // If a partner stands or leaves mid-capture the board must still finish its queued glides.
+    const take = hand.take;
+    hand.take = (piece, held) => peers.get(seat) !== hand || take(piece, held);
+    peers.set(seat, hand);
+  }
+}
+
+function releasePeers() {
+  for (const reach of peers.values()) reach.release();
+  peers.clear();
 }
 
 function releaseHands(): void {
   returnPiece(true);
   heroReach?.release();
-  peerReach?.release();
-  heroReach = peerReach = undefined;
+  releasePeers();
+  heroReach = undefined;
 }
 
 /** The hero sat at his side of the board as a game begins, his sit kept going while the panel holds him still. */
@@ -1209,16 +1255,13 @@ function keepSat(m: Match | null): void {
       G.player.sitting.takeSeat(G.player, spot);
       releaseHands();
       heroReach = seatReach(G.player, spot);
-      const peer = m.with ? partnerPlayer(m.with) : null;
-      const opposite = chessSpot(other(mySide(m)));
-      if (peer && opposite) peerReach = seatReach(peer, opposite);
     }
   }
   if (chessOpen() && G.player.idle && !G.player.sitting.guided) {
     G.player.sitting.update(G.player, G.dt, true, false);
   }
   if (m?.phase === 'over' && boardFor.key === 'start' && !occupied()) {
-    if (heroReach || peerReach) releaseHands();
+    if (heroReach || peers.size) releaseHands();
     // A deliberate walk away still exits after the reset. Otherwise leave the results up.
     if (chessOpen() && !rematch &&
         (input.stick.x || input.stick.y || WALK_KEYS.some(isDown))) leave(true);
@@ -1277,8 +1320,14 @@ function stepTable() {
   if (t) {
     const last = match.game.last;
     const mover = last && match.game.board[last.to]?.side;
-    const reach = mover === match.mine ? heroReach?.take : mover != null && !match.players[mover]
-      ? (target: Node) => fourGrasp(target, mover, t.white) : undefined;
+    const seats = fourSeats(t);
+    if (match.phase === 'play') {
+      for (let i = 0; i < seats.length; i++) {
+        if (i !== match.mine) peerHand(seats[i], match.players[i]);
+      }
+    }
+    const reach = mover == null ? undefined : mover === match.mine ? heroReach?.take
+      : match.players[mover] ? peers.get(seats[mover])?.take : (target: Node) => fourGrasp(target, mover, t.white);
     const moving = movingSide(match.game);
     showFour(t, match.game, selectedFour, reach);
     const g = match.game;

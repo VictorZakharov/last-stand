@@ -12,6 +12,7 @@ import { part } from './decorKit';
 import { BOARD, type ChessTable } from './chessTable';
 
 export const TINTS = ['#d49892', '#92afcc', '#8cbda7', '#cdcdd0'];
+const CARRY_MS = 450;
 const tones = [0xad5960, 0x57779e, 0x589881, 0xc9ced2];
 const lacquer: LitMaterial[] = [];
 function enamel(side: number) {
@@ -56,6 +57,20 @@ function build(table: ChessTable) {
   const rings = [.012, .005, .015, .014].map((r,i) => ring(i === 1 ? 0 : r-.0025,r,32).rotateX(-Math.PI/2));
   let last = -1, selected = -2, game: FourGame | undefined, since = 0;
   let carried: Node | undefined, lifting = false;
+  // Advance the piece before the players solve their arms. Keep the landing and
+  // turn change in show(), where the panel sees the last frame of the carry.
+  function advance(now: number) {
+    if (!carried || !game?.last || game.ply !== last || lifting) return;
+    const m = game.last, t = Math.min(1, (now - since) / CARRY_MS);
+    const u = t * t * (3 - 2 * t);
+    carried.position.copy(fourPoint(m.from)).lerp(fourPoint(m.to), u);
+    carried.position.y += Math.sin(t * Math.PI) * .083;
+    if (m.rook !== undefined && m.land !== undefined) {
+      const rook = men.get(game.board[m.land]!)!;
+      rook.position.copy(fourPoint(m.rook)).lerp(fourPoint(m.land), u);
+    }
+    if (t === 1) carried.userData.moving = false;
+  }
   function show(g: FourGame, choice: number, now: number, reach?: Reach) {
     const changed = last !== g.ply || game !== g || selected !== choice;
     if (changed) {
@@ -116,16 +131,9 @@ function build(table: ChessTable) {
           lifting = false;
           since = now;
         }
-        const t = Math.min(1, (now - since) / 450);
-        const u = t * t * (3 - 2 * t);
-        pos.copy(fourPoint(m.from)).lerp(fourPoint(m.to), u);
-        pos.y += Math.sin(t * Math.PI) * .083;
-        if (m.rook !== undefined && m.land !== undefined) {
-          const rook = men.get(g.board[m.land]!)!;
-          rook.position.copy(fourPoint(m.rook)).lerp(fourPoint(m.land), u);
-        }
+        if (changed) advance(now);
         shade();
-        if (t === 1) {
+        if (now - since >= CARRY_MS) {
           since = -1;
           carried.userData.moving = false;
           carried = undefined;
@@ -133,13 +141,14 @@ function build(table: ChessTable) {
       }
     }
   }
-  return { node, show, table, men, get game() { return game; },
+  return { node, show, advance, table, men, get game() { return game; },
     moving: (g: FourGame) => !!g.last && (game !== g || last !== g.ply || since >= 0) };
 }
 const trays = new WeakMap<ChessTable, ReturnType<typeof build>>();
 let current: ReturnType<typeof build> | undefined;
 export const shownFour = () => current?.game;
 let openedAt: number | undefined;
+export function stepFourCarry() { current?.advance(G.time * 1000); }
 type Reach = (piece: Node, held: boolean) => boolean;
 export function showFour(table?: ChessTable, g?: FourGame, choice = -1, reach?: Reach) {
   if (current && current.table !== table) {

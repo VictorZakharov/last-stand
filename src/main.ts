@@ -33,6 +33,7 @@ import { initEffects, updateEffects, clearEffects } from './fx/effects';
 import { buildArena, painted } from './world/arena';
 import { cullForEngine } from './world/doorways';
 import { stepGlides } from './world/chessTable';
+import { stepFourCarry } from './world/fourBoard';
 import { separateEnemies } from './world/collision';
 import { prepareWalks } from './world/walkPath';
 import { groundHeight } from './world/ground';
@@ -1666,7 +1667,7 @@ function update(dt: number, draw = true): void {
   updateRaising(G.player, G.mode === 'run' && !G.menuOpen && (isDown('e') || touchReviving()));
   // Both the player's pose and the villager's pose need the piece at this
   // frame's position. The room update runs after both hands have been posed.
-  if (G.arena.room) stepGlides(dt);
+  if (G.arena.room) { stepGlides(dt); stepFourCarry(); }
   for (const p of G.players) p.update(dt, draw);
   perfLap('player');
   if (draw) {
