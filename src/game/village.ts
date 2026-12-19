@@ -47,6 +47,7 @@ import { glowDoors } from './doorGlow';
 import { lampReachBy, lampsOut, lightLamp, placeLamps, type LampPlace } from '../core/lamps';
 import { bakeLampShadows } from '../world/lampAtlas';
 import { TRIAL } from './trialState';
+import { followClass } from '../ui/domCache';
 
 export interface VillageHooks {
   /** `object` used: its panel, its card or its screen opened */
@@ -613,7 +614,7 @@ export function updateVillage(dt = 0): void {
   // (outside the yard the right mouse button casts nothing: held, it zooms the close views' lens, #811)
   setLens(on && !p.armed && !G.menuOpen, input.mouse.right && !input.touchMode);
   // (the touch skills shown where he can cast alone: on the square they showed and did nothing, from play)
-  document.body.classList.toggle('unarmed', !p.armed);
+  followClass(document.body, 'unarmed', !p.armed);
   if (on && inVillageYard(p.pos.x, p.pos.z)) completeStep('yard');
   if (!on) {
     near = null;

@@ -13,7 +13,7 @@ import { accent } from './diagFrame';
 import { uiScales } from './scale';
 import type { PanelLook } from '../engine/ui';
 import { loadingLeft } from './loading';
-import { idOpen } from './domCache';
+import { followClass, idOpen } from './domCache';
 
 /** whether the loading screen has gone (the cards that show over it are the page's till then) */
 let loadingGone = false;
@@ -56,7 +56,7 @@ export interface Toast {
 export function drawToast(toast: Toast): void {
   const page = document.getElementById(toast.id);
   if (!page) return;
-  page.classList.toggle('kit-mirror', !toast.overLoading);
+  followClass(page, 'kit-mirror', !toast.overLoading);
   const room = new Panel(layer(toast.z), { position: 'absolute', inset: 0, direction: 'column', alignItems: 'center' },
     {}, 'ui');
   const sheet = [...TOAST, ...toast.sheet];
@@ -66,7 +66,7 @@ export function drawToast(toast: Toast): void {
     const top = typeof toast.top === 'number' ? toast.top : toast.top(page);
     if (top !== stands) room.style({ padding: [top, 0, 0, 0] });
     stands = top;
-    if (toast.overLoading) page.classList.toggle('kit-mirror', loadingGone);
+    if (toast.overLoading) followClass(page, 'kit-mirror', loadingGone);
     const here = (toast.here?.(page) ?? true) && (!toast.overLoading || loadingGone);
     // (made afresh each time it comes back: its panels stand in for its elements again, `standIn`)
     if (here && !tree) tree = new SheetTree(page, sheet, 'ui', room);
