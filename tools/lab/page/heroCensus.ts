@@ -37,6 +37,8 @@ export interface HeroCensus {
   pooled: { things: number; triangles: number };
   /** a hero of each class's merged slots' triangles whole and on each rung, where the commit says */
   rungs: { name: string; triangles: number[] }[];
+  /** the first hero's pieces heaviest on the top rung, where the commit says */
+  heaviest: { name: string; whole: number; top: number }[];
 }
 
 /** What of a hero's merged meshes the commit's heroes have (an A/B's other side may lack the pool). */
@@ -141,6 +143,7 @@ function heaviestLine(seen: Counted[]): string {
 /** What of a hero's ladder the commit's heroes say (an A/B's other side may not). */
 interface RungsOf {
   rungTriangles?(): number[];
+  heaviestOnTop?(most: number): { name: string; whole: number; top: number }[];
 }
 
 /** The first hero of each class's merged slots' triangles whole and on each rung. */
@@ -159,6 +162,12 @@ function rungTrianglesLine(rungs: { name: string; triangles: number[] }[]): stri
   return `    the merged slots whole / on rungs 1 to 4: ${each.join('; ')}`;
 }
 
+/** The first hero's pieces heaviest on the top rung. */
+function heaviestOnTopLine(pieces: { name: string; whole: number; top: number }[]): string {
+  const each = pieces.map((piece) => `${piece.name} ${thousands(piece.whole)} to ${thousands(piece.top)}`);
+  return `    his pieces heaviest on the top rung: ${each.join(', ')}`;
+}
+
 /** The frame's heroes counted, every player shown (`sceneTriangles` from the engine's last frame). */
 export function countHeroes(sceneTriangles: number): HeroCensus {
   const height = G.renderer.domElement.height;
@@ -167,7 +176,8 @@ export function countHeroes(sceneTriangles: number): HeroCensus {
     .map((hero) => censusOf(hero, height));
   const pool = (RUST.bridge as { poolDrawn?: () => { things: number; triangles: number } } | null)?.poolDrawn?.();
   const pooled = { things: pool?.things ?? 0, triangles: pool?.triangles ?? 0 };
-  return { heroes, sceneTriangles, pooled, rungs: rungsOfEachClass() };
+  const first = G.players[0]?.heroAsOne as unknown as RungsOf | undefined;
+  return { heroes, sceneTriangles, pooled, rungs: rungsOfEachClass(), heaviest: first?.heaviestOnTop?.(8) ?? [] };
 }
 
 /** `values`' share `at` (0 to 1) when sorted, 0 for none. */
@@ -208,5 +218,6 @@ export function heroCensusLines(census: HeroCensus): string[] {
     ...(seen.length ? [heaviestLine(seen)] : []),
     ...(census.pooled.things ? [poolLine(census)] : []),
     ...(census.rungs?.length ? [rungTrianglesLine(census.rungs)] : []),
+    ...(census.heaviest?.length ? [heaviestOnTopLine(census.heaviest)] : []),
   ];
 }

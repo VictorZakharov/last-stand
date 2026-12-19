@@ -581,6 +581,20 @@ export class HeroAsOne {
     return [0, 1, 2, 3, 4].map(on);
   }
 
+  /** A harness's: his drawn slots' pieces heaviest on the top rung, each its name, its triangles whole and there
+   *  (a piece with no index of its own counted by its points). */
+  heaviestOnTop(most: number): { name: string; whole: number; top: number }[] {
+    const drawn = this.built ? this.slots.filter((slot) => !slot.shadowOnly) : [];
+    const pieces = drawn.flatMap((slot) => slot.parts.map((part) => {
+      const whole = Math.floor((part.wholeGeo.index?.count ?? part.vCount) / 3);
+      const top = pieceRung(part.wholeGeo, TOP_RUNG, slot.alphaTest > 0);
+      const named = part.wholeGeo.name || String(part.wholeGeo.userData.kind ?? '');
+      const name = `${slot.mesh.name}: ${named || 'unnamed'}${part.wholeGeo.index ? '' : ' (no index)'}`;
+      return { name, whole, top: top ? Math.floor(top.length / 3) : whole };
+    }));
+    return pieces.sort((a, b) => b.top - a.top).slice(0, most);
+  }
+
   /** The rung of the ladder he's drawn from now (`heroLadder.ts`; 0 whole): the lab's census says it. */
   get rungNow(): number {
     return this.built ? this.rung : 0;
