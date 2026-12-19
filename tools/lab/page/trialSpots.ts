@@ -10,6 +10,7 @@ import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { faceCamera, setView, setZoom, settleCamera } from '../../../src/core/renderer';
 import { TUNE } from '../../../src/engine/globals';
+import { putAway } from '../../../src/perf/consent';
 import { TUNNEL } from '../../../src/world/trials/shape';
 import { rockOverView } from './trialZoomRock';
 import { stand } from './houses';
@@ -35,6 +36,9 @@ const CLOSEST = 0;
 const SPOTS: readonly Spot[] = [
   { name: 'before the mouth', at: [-1.5, TUNNEL.mouth - 3.5], facing: 0, zoom: 0.6, turns: 8, rockMost: 0.15 },
   { name: 'facing the portal', at: [0, TUNNEL.mouth - 5], facing: 0, zoom: 0.55, turns: 4, rockMost: 0.085 },
+  { name: 'before the arch, close', at: [0, TUNNEL.mouth - 2.2], facing: 0, zoom: 0.45, turns: 4, rockMost: 0.17 },
+  { name: 'the steps\' foot, from the chamber', at: [0, TUNNEL.stairs[0] + 0.2], facing: 0, zoom: 0.55, turns: 4,
+    rockMost: 0.02 },
   { name: 'the steps\' head, close', at: [0, TUNNEL.stairs[1] + 0.3], facing: Math.PI, zoom: CLOSEST, turns: 4,
     rockMost: 0.02 },
   { name: 'down the steps, close', at: [0.4, TUNNEL.stairs[0] + 0.6], facing: Math.PI, zoom: CLOSEST, turns: 4,
@@ -66,6 +70,8 @@ async function pictureSpot(lab: Lab, spot: Spot, out: Pictured[], read: SpotsRea
     const degrees = Math.round((turn * 360) / spot.turns);
     faceCamera(spot.facing + (turn * Math.PI * 2) / spot.turns);
     await lab.step(EASING);
+    // (the slow load's prompt put away: it comes up after the boot, and stood over the arch in every picture)
+    putAway();
     out.push(await lab.screenNow(`${name}-${degrees}-easing`, [`${spot.name}, turned ${degrees}`, 'easing']));
     await lab.step(SETTLE);
     const rock = rockOverView(lab);

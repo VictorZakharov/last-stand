@@ -193,10 +193,14 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   `TUNE.oneLayer` 0. First run: 24 views, none differ, 12 ghosts each one layer deep; before, zoomed in under the
   cut height the arch stood whole and the chamber undarkened, and the arch's ghost stacked its stones.
 - `trialSpots.ts`: `lab trialzoom --spots` (about 80 s) stands him at the spots play found wrong from above (before
-  the mouth, facing the portal, the steps' head and down the steps zoomed in as close as the tunnel goes), turns the
+  the mouth, facing the portal, before the arch close, the steps' foot from the chamber, the steps' head and down
+  the steps zoomed in as close as the tunnel goes), turns the
   camera round each and pictures every turn 8 frames in, as the cut eases, and settled. Its first run showed the walls
   black over half their height zoomed in at the steps' head, the arch whole over him from over the chamber looking
-  back, and the rule's third of the cavern's rock over the passage before the mouth, turned 90 (all since fixed).
+  back, and the rule's third of the cavern's rock over the passage before the mouth, turned 90 (all since fixed);
+  the arch close and the steps' foot showed the arch whole over the passage and the walls' caps stepped black either
+  side of the stairs (both fixed). The slow load's prompt is put away before each picture (`putAway`): it stood over
+  the arch.
   Settled, each turn reads the share of the frame the rock lies over (`rockOverView`, hidden against shown), held to a
   most a spot (`rockMost`): before the mouth turned 90, 18.2% with the rock by the camera kept as a ghost, 3.4% now
   it's opened whole (`nearGone`); facing on, the far rock's ghost reads 12 to 13% either way. Its canary keeps the

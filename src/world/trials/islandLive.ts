@@ -234,7 +234,11 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
   };
   const ghostFades = island.slices.map((s) => new FadingGhost(s.ghost));
   // (the slices and the arch cut from above by the houses' rule: the island with a tunnel alone, whose fog it reads)
-  const rockCovers = tunnel ? coverRock(island.slices.map((s) => s.group)) : null;
+  // (the arch among them: from above it thins where it hides the passage he sees, as the hall of heroes' walls do,
+  // from play "the arch should partially thin too, to show passage")
+  const rockCovers = tunnel
+    ? coverRock([...island.slices.map((s) => s.group), ...(portal ? [portal.stones] : [])])
+    : null;
   let rockCovered: boolean | null = null;
   const archFade = portal ? new Fading([portal.stones, portal.glyphs], portal.ghost) : null;
   const capsFade = tunnel ? fading(tunnel.caps) : null;
@@ -361,12 +365,18 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
         // camera comes on its bearing so every zoom shows the same: from over the chamber looking back at him at the
         // steps' head, zoomed in, its stones' ghosts lay over each other and hid him whole)
         const between = thinned && !!p && archOnLine(lowestEye(eye, p, _lowest), _chest.set(p.x, p.y + CHEST, p.z));
-        archFade.want(under || between ? 0 : behind && !thinned ? 1 : ARCH_GHOST.opacity);
+        // (by the rule it stands whole and the rule thins it, its ghost the rule's: the room's own ghost laid over
+        // the rule's, the passage through it stayed hidden)
+        const kept = byRule || (behind && !thinned) ? 1 : ARCH_GHOST.opacity;
+        archFade.want(under || between ? 0 : kept);
         archFade.show();
       }
       // (by the camera as it stands, not the eye the room is cut from, the top view's farthest: zoomed in under the
       // walls' tops, their caps stood between it and him, a slab of rock across the foot of the frame)
-      const over = !!tunnel && dark && G.camera.getWorldPosition(_camera).y > tunnel.top;
+      // (and none while the rock is cut by the rule: its ghost is what stands round the tunnel then, and the caps,
+      // fading to the room's black over 30 m, lay over it as black slabs stepped like the stairs' walls, from play
+      // "this christmas tree is an odd way to thin", "and still black walls")
+      const over = !!tunnel && dark && !byRule && G.camera.getWorldPosition(_camera).y > tunnel.top;
       if (capsFade) {
         capsFade.want(over ? 1 : 0);
         capsFade.show();

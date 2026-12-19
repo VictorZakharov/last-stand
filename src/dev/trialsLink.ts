@@ -11,13 +11,16 @@ import { openRuinsForPage, wakeChamberForPage } from '../game/trialsQuest';
 import { villageObject } from '../game/village';
 import type { RoomId } from '../data/houses';
 import { G } from '../state';
+import { isReadying } from '../game/warm';
 import { heroSelectOpen } from '../ui/heroSelect';
 import { loadingLeft } from '../ui/loading';
 
 /** the room each `?at=` names */
 const ROOMS: Record<string, RoomId> = { trials: 'trials', deep: 'trialsDeep' };
-/** how long a room is waited for once asked (ms), as `hollisLink.ts` waits for the library */
-const WAIT_MS = 30000;
+/** how long a room is waited for once asked (ms): a return's boot readies the fight first, 20 s and more */
+const WAIT_MS = 60000;
+/** the least time between two asks (ms): an ask's bar starts a frame or more after it */
+const ASK_EVERY_MS = 1000;
 
 /** Stand him before the Waking Stone, facing it, the camera behind him there at once. */
 function beforeTheStone(): void {
@@ -30,12 +33,26 @@ function beforeTheStone(): void {
   settleCamera(G.player.pos);
 }
 
-/** Call `then` once he stands in `id`, or give up after `WAIT_MS`. */
-function whenIn(id: RoomId, then: () => void): void {
+/** Into `id` and `then` once he stands there, or give up after `WAIT_MS`. A way in is taken only if he still stands
+ *  where he asked for it once its room is ready (`stillAsked` in game/rooms.ts), and a return's boot moves him to
+ *  his place in the lobby while the fight readies, so it's asked again from where he stands whenever nothing is
+ *  readying: asked once, the bar ran and he stayed in the village (from play: "did not teleport me into trials after
+ *  progress bar saying teleporting finished"). */
+function into(id: RoomId, then: () => void): void {
   const until = performance.now() + WAIT_MS;
+  let asked = -Infinity;
   const check = (): void => {
-    if (roomHere() === id) then();
-    else if (G.mode === 'menu' && performance.now() < until) requestAnimationFrame(check);
+    if (roomHere() === id) {
+      then();
+      return;
+    }
+    if (G.mode !== 'menu' || performance.now() > until) return;
+    if (!isReadying() && performance.now() - asked > ASK_EVERY_MS) {
+      asked = performance.now();
+      G.player.walkTo = null;
+      enterRoom(id);
+    }
+    requestAnimationFrame(check);
   };
   check();
 }
@@ -53,13 +70,9 @@ export function startTrialsLink(): void {
       requestAnimationFrame(enter);
       return;
     }
-    enterRoom('trials');
-    whenIn('trials', () => {
-      if (room === 'trials') {
-        beforeTheStone();
-        return;
-      }
-      enterRoom(room);
+    into('trials', () => {
+      if (room === 'trials') beforeTheStone();
+      else into(room, () => {});
     });
   };
   void loadingLeft.then(enter);
