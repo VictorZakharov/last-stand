@@ -1,1 +1,1 @@
-A target outline no longer goes round your own hero as well
+Target outlines go round only what you aim at, duel rivals included

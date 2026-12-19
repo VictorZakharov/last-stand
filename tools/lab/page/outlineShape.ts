@@ -26,6 +26,7 @@ function outlineTakenAway(): void {
   else ENGINE_OUTLINE?.outlineForEngine(null);
 }
 import type { Node } from './sceneApi.ts';
+import { AIR } from '../../../src/engine/air';
 
 /** the colours an outline may be drawn in here, the first the frame hasn't got: each a channel full or none */
 const KEYS = [0xff00ff, 0x00ffff, 0xffff00];
@@ -150,9 +151,10 @@ function steadyFrame(lab: Lab): Canvas {
   return drawFrame(lab);
 }
 
-/** `targets` outlined in a key colour and read against the silhouette of `roots` (hidden for the second frame). The sun's
- *  shadows, the bloom and the eye's adaptation are held: a thing hidden takes its shadow, its glow round it and the
- *  eye's light with it. */
+/** `targets` outlined in a key colour and read against the silhouette of `roots` (hidden for the second frame).
+ *  The sun's shadows, the air's contact shade, the bloom and the eye's adaptation are held: a thing hidden takes its
+ *  shadow, the shade round its feet, its glow round it and the eye's light with it (the shade between the mage's
+ *  boots read as him, his outline 2.2% deep inside it). */
 export async function outlineShape(lab: Lab, targets: OutlineTarget[], roots: Node[]): Promise<OutlineShape> {
   const shadows = TUNE.shadows;
   // (read at this moment, before the outline's frames: stepped first, the hero in the village read another pose)
@@ -162,7 +164,9 @@ export async function outlineShape(lab: Lab, targets: OutlineTarget[], roots: No
     await lab.step(1);
   }
   const bloom = TUNE.bloom;
+  const occlusion = AIR.occlusion;
   TUNE.shadows = 0;
+  AIR.occlusion = 0;
   TUNE.bloom = 0;
   holdAdaptation(true);
   const shown = roots.map((root) => root.visible);
@@ -181,6 +185,7 @@ export async function outlineShape(lab: Lab, targets: OutlineTarget[], roots: No
     });
     holdAdaptation(false);
     TUNE.shadows = shadows;
+    AIR.occlusion = occlusion;
     TUNE.bloom = bloom;
     outline(null);
   }

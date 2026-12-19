@@ -213,10 +213,10 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   turn (the shelf's nudge, a jar beside the one taken, the jar's turn swapped as it was taken, the reach a few
   centimetres short), each found by its line.
 - `outlineShape.ts`, `outlines.ts`: `lab outlines` holds every kind of outline (its cases: the file's header) to the
-  thing's silhouette, read from frames drawn at one moment with no outline, the thing shown and hidden: read lined,
-  its glow went with the thing and was taken for it (100% inside on three's commit). Deep inside is the
-  silhouette all round a line pixel within 5 px: by rays within 14, the gaps between his legs and his arm and body
-  read 10% of his outline. The line is a key colour the frame lacks (`keyFor`): the mage's
+  thing's silhouette, read from frames drawn at one moment with no outline, the thing shown and hidden, its glow and
+  the air's shade at its feet held (read with it, the shade by the mage's boots was taken for him). Deep inside is the
+  silhouette all round a line pixel within 5 px: by rays within 14, the gaps by his legs and arms read 10%
+  of his outline. The line is a key colour the frame lacks (`keyFor`): the mage's
   glow and icons are magenta, and on him it threw. The engine's outline is taken away by its own call
   (`import.meta.glob`). A crowd's husks stand towards the arena's middle (ahead of him half in the wall, 51% far);
   seats are said, not judged, deep inside.

@@ -6,7 +6,7 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 export default {
   summary: 'every kind of thing the game outlines (the hero in focus in hero selection, the hero in the village, a '
     + 'foe as Quarry Mark and a ping outline it, the foes of a crowd drawn by their kind\'s instances, a training dummy '
-    + 'beside him as a held skill outlines it (none of it round him), a seat by '
+    + 'beside him as a held skill outlines it (none of it round him), a duel\'s rival (round his hero), a seat by '
     + 'the campfire and every seat in the village, a card cut out by its map), each outline held to the thing\'s '
     + 'silhouette: none of it deep inside the thing, none far from it, and no pipeline first asked for as it\'s '
     + 'outlined (`--only seat` the cases so named; `--canary`: his outline read against the whole scene, and '

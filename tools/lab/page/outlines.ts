@@ -4,8 +4,9 @@
 // an instanced mesh), a card half cut out by its map's alpha, as a hero's hair cards are (outlined whole, its cut-out
 // half stood inside the line: the engine's mask took no alpha), the foes of a crowd past the live rigs (drawn by their
 // kind's one draw, outlined as its instances: no rig of their own, their silhouette the kind's draw hidden), a
-// training dummy in the yard with the hero beside it (a held skill's target: none of its outline round him), and
-// every seat in the village. The tavern's mug is a plain mesh, the simplest of them, and isn't stood at.
+// training dummy in the yard with the hero beside it (a held skill's target: none of its outline round him), a duel's
+// rival (a stand-in no camera draws: the outline goes round his hero), and every seat in the village. The tavern's
+// mug is a plain mesh, the simplest of them, and isn't stood at.
 // Canaries: his outline read against the whole scene hidden (every pixel of it inside what changed: an edge inside
 // the thing; his head alone can't be outlined, his body drawn as one on his root), and the outline round him read
 // against his head alone (a shape far from the thing, as his glove was when the engine skinned the mask from the
@@ -27,6 +28,8 @@ import { outline, type OutlineTarget } from '../../../src/ui/overlay/outline';
 import { FAR_MOST, INSIDE_MOST, outlineShape, type OutlineShape } from './outlineShape';
 import { percent } from './rustPlain';
 import { lateCompiles } from '../../../src/core/shaders';
+import { foeOutline } from '../../../src/combat/skills/targetOutline';
+import { Rival } from '../../../src/entities/rival';
 
 /** the hour the village is lit for (the late afternoon of the owner's pictures) */
 const HOUR = 16;
@@ -128,6 +131,18 @@ async function yardDummy(lab: Lab): Promise<Outlined> {
   return { targets: [{ root: dummy.obj }], roots: [dummy.obj] };
 }
 
+/** A duel's rival as a held skill outlines him (`foeOutline`, as Quarry Mark, a ping and a preview name a foe): a
+ *  stand-in for the hall's hero in focus, whose own column is never drawn, so the outline must go round the hero. */
+async function duelRival(lab: Lab): Promise<Outlined> {
+  const hero = await hallHero(lab);
+  const shown = hallHeroes()[hallFocus()].player;
+  const hooks = { stands: () => true, open: () => false, friend: () => false, dealt: () => {} };
+  const rival = new Rival(shown, 'Rival', hooks);
+  const named = foeOutline(rival);
+  const target = 'isNode' in named ? { root: named } : named;
+  return { targets: [target], roots: hero.roots, leave: () => rival.dispose() };
+}
+
 /** the card's side (m), how far before him it lies, and how high over the floor */
 const CARD_SIDE = 2;
 const CARD_AWAY = 3;
@@ -172,6 +187,7 @@ const CASES: Case[] = [
   { name: 'a foe in the crypt', stand: cryptFoe },
   { name: 'the foes of a crowd', stand: crowdFoes },
   { name: 'a training dummy beside him', stand: yardDummy },
+  { name: 'a duel\'s rival', stand: duelRival },
   { name: 'a seat by the campfire', stand: campfireSeat },
   { name: 'a card cut out by its map', stand: cutOutCard },
 ];

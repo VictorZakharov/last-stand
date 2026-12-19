@@ -411,6 +411,8 @@ export class Enemy {
 
   get legLen(): number { return this.unitLegLen; }
   get hasRig(): boolean { return this.ownModel !== null || this.rig !== null; }
+  /** The body the player sees of it, which an outline goes round: its own (a rival's is his hero's, rival.ts). */
+  get shownBody(): Node { return this.obj; }
   get worldY(): number {
     if (this.inSwarm) return this.swarmY;
     if (this.ownObj) return this.ownObj.position.y;
