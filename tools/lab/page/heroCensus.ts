@@ -7,6 +7,7 @@ import { Vec3 } from '../../../src/engine/api/index.ts';
 import type { Mesh, Node } from '../../../src/engine/api/index.ts';
 import type { Player } from '../../../src/entities/player';
 import { RUST } from '../../../src/engine/index';
+import { registeredWhole } from '../../../src/entities/models/wholeGeometry';
 
 /** a man's silhouette's width against his height, from the front with his arms down: the pixels he covers are
  *  about his height on the screen squared times this */
@@ -64,7 +65,9 @@ function meshName(mesh: Mesh, merged: boolean): string {
   // (an unnamed piece is named by the joint it hangs from: the hands' skins are under their hand joints)
   const joint = mesh.name ? '' : jointAbove(mesh);
   const placed = joint ? `${said} on ${joint}` : said;
-  return merged ? `merged ${placed}` : placed;
+  // (a piece the ladder never found is drawn whole at every rung)
+  const laddered = registeredWhole(mesh) ? placed : `${placed} [unladdered]`;
+  return merged ? `merged ${laddered}` : laddered;
 }
 
 /** The name of the nearest node over `node` that has one, or '' for none. */
