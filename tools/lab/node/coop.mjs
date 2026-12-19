@@ -868,6 +868,7 @@ export async function runCoop(side, options) {
   }
   if (scenarios?.includes('outline') && scenarios.length !== 1) throw labError('coop: outline runs alone');
   if (scenarios?.includes('houses') && scenarios.length !== 1) throw labError('coop: houses runs alone');
+  if (scenarios?.includes('tour') && (scenarios.length !== 1 || party !== 2)) throw labError('coop: tour runs alone on a pair');
   if (scenarios?.includes('emotes') && scenarios.length !== 1) throw labError('coop: emotes runs alone');
   if (scenarios?.includes('chess') && scenarios.length !== 1) throw labError('coop: chess runs alone');
   if (scenarios?.includes('seats') && scenarios.length !== 1) throw labError('coop: seats runs alone');
@@ -1015,6 +1016,29 @@ export async function runCoop(side, options) {
     if (scenarios?.[0] === 'chess') {
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
       problems.push(...await chessTogether(pair, callPage, lines, canary, pictures));
+      return { text: lines.join('\n'), problems };
+    }
+    if (scenarios?.[0] === 'tour') {
+      const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
+      const [host, guest] = pair.pages;
+      const read = (page, action) => callPage(page, 'coopTour', { action });
+      await pair.run(100);
+      for (const viewer of [guest, host]) {
+        const other = viewer === host ? guest : host;
+        const before = await read(other);
+        const { cuts } = await read(viewer, 'begin');
+        await pair.run(60);
+        const failures = [];
+        for (const cut of [...cuts, 'skip']) {
+          await read(viewer, cut);
+          await pair.run(40);
+          const here = await read(viewer), there = await read(other);
+          if (here.on !== (cut !== 'skip') || there.on || here.room || !there.visible || there.away ||
+              Math.hypot(there.x - before.x, there.z - before.z) > 0.05 || !here.sharedHour) failures.push(cut);
+        }
+        lines.push(`${viewer === host ? 'Host' : 'Guest'} touring: checked ${cuts.join(', ')} and Skip, failures ${failures.join(', ') || 'none'}`);
+        if (!cuts.length || failures.length) problems.push('Tour did not stay local to the viewer');
+      }
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'houses') {

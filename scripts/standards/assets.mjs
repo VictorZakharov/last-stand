@@ -21,6 +21,8 @@ export const ALLOWED = [
   { where: /^src\/audio\/sounds\/(cave-(come-out|suck-in|teleport|touch)|hollow-star)\.mp3$/,
     why: 'Trials travel and Hollow Star', most: 128 * KB },
   { where: /^src\/audio\/sounds\/hollis-(dialogue|strings)\.mp3$/, why: 'Sunken Key scene', most: 300 * KB },
+  { where: /^src\/audio\/tour\/tour-voice\.mp3$/, why: 'the village tour narrator', most: 280 * KB },
+  { where: /^src\/audio\/tour\/tour-voice\/tour-voice\.\d\d\.webm$/, why: 'tour voice chunks', most: 20 * KB },
   { where: /^src\/core\/photos\//, why: 'the photos a map recipe takes its colours from (a few hundred KB)',
     most: 512 * KB },
   { where: /^src\/engine\/pkg(-webgl)?\//, why: 'the Rust engine\'s build', most: null },

@@ -160,7 +160,7 @@ const readying = new Map<RoomId, Promise<void>>();
  * over here with the rest: met first by the engine's walk of the scene in play, it compiled as the hero walked the
  * village (`lab tutorial`).
  */
-function roomComing(id: RoomId, bar = true): Promise<void> | null {
+export function roomComing(id: RoomId, bar = true): Promise<void> | null {
   const at = sceneOf(id);
   if (roomReady(at)) return null;
   let coming = readying.get(at);

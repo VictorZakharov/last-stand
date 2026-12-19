@@ -5,7 +5,7 @@
 // ends; both carry the music past their join (the chunk's pad), crossfaded over `fade` frames centred on it, so two
 // chunks' coding noise never meets in a step. Past the loop's last chunk comes its first: the seam is one more join.
 // A chunk is fetched as any file is (the service worker keeps it once fetched: offline, what was heard plays).
-import type { ChunkManifest, FILM_CUES, TrackId } from '../data/music';
+import type { ChunkLayout, ChunkManifest, FILM_CUES, TrackId } from '../data/music';
 import { Track, type Piece } from './musicTrack';
 import { musicBytes } from './musicBytes';
 
@@ -26,8 +26,8 @@ const RETRY_MS = 5000;
 const START_LEAD = 0.02;
 
 /** A track's chunks: their layout and each one's address. */
-export interface Chunks {
-  manifest: ChunkManifest;
+export interface Chunks<Layout extends ChunkLayout = ChunkManifest> {
+  manifest: Layout;
   urls: string[];
 }
 
@@ -73,6 +73,28 @@ export function chunkFader(ctx: BaseAudioContext, startWhen: number, endAt: numb
 
 /** A track streamed in chunks. `undecodable` is told when a chunk can't be decoded (no Opus in this browser). */
 export class StreamedTrack extends Track {
+  private readonly stream: ChunkPlayer;
+
+  constructor(id: TrackId, chunks: Chunks, undecodable: () => void) {
+    super(id);
+    this.stream = new ChunkPlayer(chunks, undecodable);
+  }
+
+  get playing(): boolean { return this.stream.playing; }
+  get decoded(): boolean { return this.stream.ready(this.offset); }
+  load(ctx: BaseAudioContext): void { this.stream.load(ctx, this.offset); }
+  position(ctx: BaseAudioContext): number { return this.playing ? this.stream.position(ctx) : this.offset; }
+  stop(ctx: BaseAudioContext): void {
+    this.offset = this.position(ctx);
+    this.stream.stop();
+  }
+  pieces(): ReadonlyMap<AudioBuffer, Piece> { return this.stream.pieces(); }
+  protected play(ctx: BaseAudioContext, from: number, output: GainNode): void { this.stream.play(ctx, from, output); }
+  protected letGo(): void { this.stream.release(); }
+}
+
+/** The audio-clock scheduler shared by looping music and the tour's one-shot narration. */
+export class ChunkPlayer {
   private readonly decodedChunks = new Map<number, AudioBuffer>();
   private readonly asking = new Set<number>();
   private scheduled: Scheduled[] = [];
@@ -88,32 +110,30 @@ export class StreamedTrack extends Track {
   /** bumped as its chunks are let go, so a decode asked for before is dropped */
   private generation = 0;
 
-  constructor(id: TrackId, private readonly chunks: Chunks, private readonly undecodable: () => void) {
-    super(id);
-  }
+  constructor(private readonly chunks: Chunks<ChunkLayout>, private readonly undecodable: () => void) {}
+
+  get stalled(): boolean { return this.stalledAt !== null; }
 
   get playing(): boolean { return this.started; }
   /** whether the chunk it plays now, or would start from, is decoded */
-  get decoded(): boolean {
-    const at = this.started && this.ctx ? this.position(this.ctx) : this.offset;
+  ready(from: number): boolean {
+    const at = this.started && this.ctx ? this.position(this.ctx) : from;
     return this.decodedChunks.has(this.indexAt(at));
   }
 
-  load(ctx: BaseAudioContext): void {
+  load(ctx: BaseAudioContext, from: number): void {
     this.ctx = ctx;
-    const index = this.indexAt(this.started ? this.position(ctx) : this.offset);
+    const index = this.indexAt(this.started ? this.position(ctx) : from);
     this.askFrom(index);
   }
 
   position(ctx: BaseAudioContext): number {
-    if (!this.started) return this.offset;
     if (this.stalledAt !== null) return this.stalledAt;
     return this.wrapped(this.anchor.at + Math.max(0, ctx.currentTime - this.anchor.time));
   }
 
-  stop(ctx: BaseAudioContext): void {
+  stop(): void {
     if (!this.started) return;
-    this.offset = this.position(ctx);
     for (const chunk of this.scheduled) this.end(chunk);
     this.scheduled = [];
     this.started = false;
@@ -132,7 +152,7 @@ export class StreamedTrack extends Track {
     return pieces;
   }
 
-  protected play(ctx: BaseAudioContext, from: number, output: GainNode): void {
+  play(ctx: BaseAudioContext, from: number, output: GainNode): void {
     this.ctx = ctx;
     this.heardThrough = output;
     this.started = true;
@@ -141,14 +161,17 @@ export class StreamedTrack extends Track {
     this.keepUp();
   }
 
-  protected letGo(): void {
+  release(): void {
+    this.stop();
     this.generation++;
     this.decodedChunks.clear();
     this.asking.clear();
   }
 
-  protected override wrapped(at: number): number {
-    const [start, end] = this.loopSeconds();
+  private wrapped(at: number): number {
+    const { loop, rate } = this.chunks.manifest;
+    if (!loop) return at;
+    const start = loop[0] / rate, end = loop[1] / rate;
     if (start === end) return Math.min(at, end);
     return at < end ? at : start + ((at - start) % (end - start));
   }
@@ -168,7 +191,7 @@ export class StreamedTrack extends Track {
     const last = this.scheduled[this.scheduled.length - 1];
     if (!last) return;
     const next = this.nextOf(last.index);
-    if (next < 0) return;
+    if (next === null) return;
     this.askFrom(last.index);
     const half = this.chunks.manifest.fade / 2 / this.chunks.manifest.rate;
     if (last.endAt - now > SCHEDULE_AHEAD) return;
@@ -199,7 +222,8 @@ export class StreamedTrack extends Track {
     const piece = this.pieceOf(index);
     const half = this.chunks.manifest.fade / 2 / this.chunks.manifest.rate;
     const playFrom = Math.max(piece.origin, from ?? piece.from - half);
-    const playTo = piece.to + half;
+    const next = this.nextOf(index);
+    const playTo = next === null ? piece.to : piece.to + half;
     const startWhen = spanAt + (playFrom - piece.from);
     const endAt = spanAt + (piece.to - piece.from);
     const fader = chunkFader(ctx, startWhen, endAt, half);
@@ -213,8 +237,8 @@ export class StreamedTrack extends Track {
       this.end(chunk);
       // (the last one run out with nothing after it, the page held past its end: on from the next once it's here)
       if (this.started && !this.scheduled.length && this.stalledAt === null) {
-        const next = this.nextOf(index);
-        if (next < 0) {
+        if (next === null) {
+          if (!this.chunks.manifest.loop) return this.release();
           // Leave the film clock at its last sample until the scene releases or re-cues it.
           if (this.timer !== null) clearInterval(this.timer);
           this.timer = null;
@@ -239,8 +263,8 @@ export class StreamedTrack extends Track {
 
   /** Chunk `index` and the `FETCH_AHEAD` after it fetched and decoded, unless they are or are on their way. */
   private askFrom(index: number): void {
-    let at = index;
-    for (let count = 0; at >= 0 && count <= FETCH_AHEAD; count++) {
+    let at: number | null = index;
+    for (let count = 0; at !== null && count <= FETCH_AHEAD; count++) {
       this.ask(at);
       at = this.nextOf(at);
     }
@@ -279,8 +303,8 @@ export class StreamedTrack extends Track {
   /** The decoded chunks kept: those from `index` on (the one playing or about to, and the ones ahead). */
   private keepOnly(index: number): void {
     const kept = new Set<number>();
-    let at = this.scheduled[0]?.index ?? index;
-    for (let count = 0; at >= 0 && count <= FETCH_AHEAD + 1; count++) {
+    let at: number | null = this.scheduled[0]?.index ?? index;
+    for (let count = 0; at !== null && count <= FETCH_AHEAD + 1; count++) {
       kept.add(at);
       at = this.nextOf(at);
     }
@@ -295,14 +319,15 @@ export class StreamedTrack extends Track {
     const index = this.chunks.manifest.chunks.findIndex(([from, to]) => frame >= from && frame < to);
     if (index >= 0) return index;
     const { chunks, loop } = this.chunks.manifest;
-    return loop[0] === loop[1] ? chunks.length - 1 : 0;
+    return !loop || loop[0] === loop[1] ? chunks.length - 1 : 0;
   }
 
-  /** The chunk after `index`: past the last, the first of the loop or -1 for a finished cue. */
-  private nextOf(index: number): number {
+  /** A loop wraps to its first chunk. A recording ends. */
+  private nextOf(index: number): number | null {
     const { chunks, loop } = this.chunks.manifest;
     if (index + 1 < chunks.length) return index + 1;
-    return chunks.findIndex(([from]) => from === loop[0]);
+    if (!loop || loop[0] === loop[1]) return null;
+    return Math.max(0, chunks.findIndex(([from]) => from === loop[0]));
   }
 
   /** Chunk `index`'s span (s). */
@@ -318,9 +343,4 @@ export class StreamedTrack extends Track {
     return { origin: Math.max(0, chunks[index][0] - pad) / rate, from, to };
   }
 
-  /** The loop (s), lined up to the sample. */
-  private loopSeconds(): [number, number] {
-    const { loop, rate } = this.chunks.manifest;
-    return [loop[0] / rate, loop[1] / rate];
-  }
 }

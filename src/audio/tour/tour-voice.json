@@ -1,0 +1,124 @@
+{
+  "tempo": 1,
+  "clips": [
+    {
+      "id": "open",
+      "start": 0,
+      "length": 5.53,
+      "parts": [
+        {
+          "start": 0,
+          "length": 2.27
+        },
+        {
+          "start": 2.27,
+          "length": 1.81
+        },
+        {
+          "start": 4.08,
+          "length": 1.45
+        }
+      ]
+    },
+    {
+      "id": "home",
+      "start": 6.13,
+      "length": 5.71,
+      "parts": [
+        {
+          "start": 0,
+          "length": 1.73
+        },
+        {
+          "start": 1.73,
+          "length": 3.98
+        }
+      ]
+    },
+    {
+      "id": "hall",
+      "start": 12.44,
+      "length": 3.74,
+      "parts": [
+        {
+          "start": 0,
+          "length": 2.46
+        },
+        {
+          "start": 2.46,
+          "length": 1.28
+        }
+      ]
+    },
+    {
+      "id": "villagers",
+      "start": 16.9,
+      "length": 5.72,
+      "parts": [
+        {
+          "start": 0,
+          "length": 1.35
+        },
+        {
+          "start": 1.35,
+          "length": 4.37
+        }
+      ]
+    },
+    {
+      "id": "campfire",
+      "start": 22.9,
+      "length": 2.15,
+      "parts": [
+        {
+          "start": 0,
+          "length": 2.15
+        }
+      ]
+    },
+    {
+      "id": "yard",
+      "start": 25.45,
+      "length": 2.08,
+      "parts": [
+        {
+          "start": 0,
+          "length": 2.08
+        }
+      ]
+    },
+    {
+      "id": "thornwood",
+      "start": 27.85,
+      "length": 2.3,
+      "parts": [
+        {
+          "start": 0,
+          "length": 2.3
+        }
+      ]
+    },
+    {
+      "id": "crypt",
+      "start": 30.4,
+      "length": 2.55,
+      "parts": [
+        {
+          "start": 0,
+          "length": 2.55
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "start": 33.1,
+      "length": 2.47,
+      "parts": [
+        {
+          "start": 0,
+          "length": 2.47
+        }
+      ]
+    }
+  ]
+}
