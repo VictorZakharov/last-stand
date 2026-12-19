@@ -35,7 +35,7 @@ import { Bodies } from './bodies';
 import { Draws } from './draws';
 import { meshesAskedInDraw, type AskedInDraw } from './askedInDraw';
 import { Maps } from './maps';
-import { Materials, type MaterialsLooked } from './materials';
+import { Materials, type AnyMaterial, type MaterialsLooked } from './materials';
 import { SEE_FLAGS, SeeKinds } from './seeKinds';
 import { Sprites } from './sprites';
 import { Stage } from './stage';
@@ -201,6 +201,13 @@ export class Bridge {
   /** `geometry`'s id in the engine (0: never handed over), for a harness naming what `drawnByMesh` lists. */
   geometryIdOf(geometry: Geometry): number {
     return this.geometries.idOf(geometry);
+  }
+
+  /** `material`'s pipelines in the engine's pool made now, ahead of its first pooled draw (the engine's
+   *  `ready_material_pooled`): for a piece the pool may take, as its hero is built. The pool makes them only as a
+   *  material first comes into its cut, and a hero's two-sided piece came into it far into a fight. */
+  readyPooled(geometry: Geometry, material: AnyMaterial): void {
+    this.ahead.poolMay(geometry, material);
   }
 
   /** Whether the engine draws `geometry` by its clusters. */

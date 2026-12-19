@@ -1588,6 +1588,14 @@ export class Engine {
         wasm.engine_ready_material_outline(this.__wbg_ptr, material, skinned, raw);
     }
     /**
+     * A material's pool pipelines made ahead of its first draw in the pool (`Gpu::ready_material_pooled`): for
+     * a mesh given clusters.
+     * @param {number} material
+     */
+    ready_material_pooled(material) {
+        wasm.engine_ready_material_pooled(this.__wbg_ptr, material);
+    }
+    /**
      * A material's pipeline at a quarter of the scene's pixels where it's drawn straight onto the screen, made
      * ahead of its first draw (`Gpu::ready_material_quarter`).
      * @param {number} material
@@ -4462,7 +4470,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_6822(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_6825(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -4880,7 +4888,7 @@ function __wbg_get_imports() {
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 1976, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_6794);
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_6797);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0) {
@@ -4943,14 +4951,14 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_6822(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_6822(arg0, arg1, arg2, arg3);
+function __wasm_bindgen_func_elem_6825(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_6825(arg0, arg1, arg2, arg3);
 }
 
-function __wasm_bindgen_func_elem_6794(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_6797(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_6794(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_6797(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {
