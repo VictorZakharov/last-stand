@@ -100,7 +100,7 @@ function slicesShown(): Node[] {
 
 /** The share of the frame (sampled) that changes as the cavern's slices and their ghosts are hidden: how much of
  *  the view the rock draws. */
-function rockOverView(lab: Lab): number {
+export function rockOverView(lab: Lab): number {
   const slices = slicesShown();
   holdAdaptation(true);
   try {

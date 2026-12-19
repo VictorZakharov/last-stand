@@ -109,6 +109,16 @@ all three, learned over days in the Trials (#1518 and after):
   over the last, and the Trials' arch's ghost seen from above along its tunnel was a stack of glass panes ("also wth
   is this?"). Mark every such material where it's made (`ghostMaterial` in `world/trials/wallGhost.ts`, the fade
   copies in `cutFade.ts` do); it needs no kind of see-through.
+- **An obstacle is a ghost from above, unless it touches the camera** (from play: "obstacles should be semi
+  transparent, unless obstacle touches the camera (in my face)"; "this means dynamic thinning rules, because camera
+  distance is configurable"): a cover whose kind says `nearGone` (the cave's `rock`) is dropped whole, ghost and
+  all, nearer the camera than `TUNE.coverGone` of the way from the camera to him, its ghost back by
+  `TUNE.coverBack` (0.6 and 0.8), each pixel by its own distance from the eye, so the zoom moves it (Bulwark's
+  `cover_kept`, the kind's `k.x..y`, which a cover that doesn't stand as one leaves unread). Before the Trials'
+  mouth with the camera turned across it, the rock the camera stood by lay as a veil over the passage. Fixed metres
+  missed it (at 8 m nothing changed; the camera stands 18 m from him there); the houses ask for none: on every cover
+  the village's walls opened over ground he doesn't see (`lab houserule`). `lab trialzoom --spots` reads the rock
+  over the view at each turn, its canary the ghost kept.
 
 ## A house from above: the rule, and the portico case
 

@@ -127,7 +127,9 @@ Paths in each section are relative to the directory named there. See [the scene 
   by the eye's side of the mouth (`overMouth`): turning the camera across it faded them in and out, and their fade's
   twins, blended copies the rule doesn't open, drew the rock whole over the passage until the fade ended ("the
   passage to the right (up the stairs) sometimes disappears briefly... while geometry thinning settles"). The
-  tunnel's closest zoom keeps the camera over its walls' tops (`TUNNEL_ZOOM.least`, 0.34): at the game's closest
+  cave's rock near the camera is dropped whole, its ghost too (`nearGone`, `docs/agents/sight.md`'s three
+  rules): before the mouth turned across it, its ghost lay over the passage ("unless obstacle touches the camera").
+  The tunnel's closest zoom keeps the camera over its walls' tops (`TUNNEL_ZOOM.least`, 0.34): at the game's closest
   their upper part was cut with the roof and the caps, shown only to a camera over them, weren't, the walls half
   their height with the dark over them ("why I only see half the wall in top down.. rest is black"). A slice the eye stands outside of still goes
   whole from above too, its foot left as a ghost, and the rule opens what still stands: with every slice left to

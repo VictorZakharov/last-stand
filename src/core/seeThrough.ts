@@ -59,6 +59,10 @@ interface Kind {
    *  a wall across the room still opens by the rule: "forgot to thin the portico wall that covers visible
    *  ground". Past both, the meadow, it opens on nothing */
   porch?: readonly [number, number, number, number];
+  /** of `cover`: whether it's dropped whole close to the camera, its ghost too (`TUNE.coverGone`): an obstacle
+   *  is a ghost from above unless it touches the camera (from play: "obstacles should be semi transparent, unless
+   *  obstacle touches the camera (in my face)") */
+  nearGone?: boolean;
   /** of `blended`: whether a pale surface of it keeps less of itself than a dark one (`PALE`) */
   pale?: boolean;
   /** of `blended`: its meshes lie in layers (a roof's slabs over its deck over its beams), and the Rust engine draws
@@ -235,7 +239,7 @@ const kinds = {
    *  pixels). The ghost is what says the rock stops him (from play: "I should see obstacles too").
    *  No hole round him over the shoulder: the place's own cut keeps the rock between the camera and him away there */
   rock: { k: NO_HOLE, minY: PROP_MIN_Y, across: PROP_ACROSS_NOW, whole: { value: 0 }, ramp: WALL_RAMP, blended: true, cover: true, floor: 0,
-    floorMap: true },
+    floorMap: true, nearGone: true },
   /** a house's gables from above, fainter than its roof: at the roof's own ghost, plaster that pale read as a strip
    *  standing off the roof's end, edge on (a review; from play, "chimney/gable needs work") */
   gable: { k: ROOF_K, minY: PROP_MIN_Y, across: PROP_ACROSS_NOW, whole: { value: 0 }, ramp: WALL_RAMP, blended: true, cover: true, floor: 0 },

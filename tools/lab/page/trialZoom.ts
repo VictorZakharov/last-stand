@@ -404,7 +404,7 @@ async function zoomRead(lab: Lab, options: TrialZoomOptions): Promise<Report> {
   if (options.cover) return coverAlone(lab, { lines, problems, moments }, options.canary);
   if (options.same) return (await import('./trialZoomSame')).zoomSame(lab, options.canary);
   if (options.rock) return (await import('./trialZoomRock')).zoomRock(lab, options.canary);
-  if (options.spots) return (await import('./trialSpots')).trialSpots(lab);
+  if (options.spots) return (await import('./trialSpots')).trialSpots(lab, options.canary);
   const was = G.arena.biome;
   for (const biome of ['crypt', 'forest'] as BiomeId[]) {
     if (G.arena.biome !== biome) G.arena.setBiome(biome);

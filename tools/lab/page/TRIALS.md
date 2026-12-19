@@ -194,10 +194,13 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   cut height the arch stood whole and the chamber undarkened, and the arch's ghost stacked its stones.
 - `trialSpots.ts`: `lab trialzoom --spots` (about 80 s) stands him at the spots play found wrong from above (before
   the mouth, facing the portal, the steps' head and down the steps zoomed in as close as the tunnel goes), turns the
-  camera round each and pictures every turn 8 frames in, as the cut eases, and settled: pictures alone, for a look.
-  Its first run showed the walls black over half their height zoomed in at the steps' head, the arch whole over him
-  from over the chamber looking back (both since fixed), and the rule's third of the cavern's rock over the passage
-  before the mouth, turned 90.
+  camera round each and pictures every turn 8 frames in, as the cut eases, and settled. Its first run showed the walls
+  black over half their height zoomed in at the steps' head, the arch whole over him from over the chamber looking
+  back, and the rule's third of the cavern's rock over the passage before the mouth, turned 90 (all since fixed).
+  Settled, each turn reads the share of the frame the rock lies over (`rockOverView`, hidden against shown), held to a
+  most a spot (`rockMost`): before the mouth turned 90, 18.2% with the rock by the camera kept as a ghost, 3.4% now
+  it's opened whole (`nearGone`); facing on, the far rock's ghost reads 12 to 13% either way. Its canary keeps the
+  ghost near the camera (`TUNE.coverGone` set to `coverBack`).
 - `trialZoomRock.ts`: `lab trialzoom --rock` (about 60 s) stands him at each of the tunnel's stands from above at
   0.8, turned 0 and 90, with the rock cut by the room's own slices (`ROCK_COVER` off) and by the houses' rule, each
   pictured and saying how many of his pixels it shows (drawn against hidden at one moment, from 0.003 of light as

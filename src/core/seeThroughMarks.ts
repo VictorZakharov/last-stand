@@ -56,6 +56,7 @@ export interface SeeThrough {
   roofs?: readonly [number, number, number, number];
   walls?: readonly [number, number, number, number];
   porch?: readonly [number, number, number, number];
+  nearGone?: boolean;
   pale?: boolean;
   oneLayer?: boolean;
   sight?: boolean;

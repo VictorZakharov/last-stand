@@ -97,6 +97,8 @@ export class SeeKinds {
     g[GLOBALS.seeHall + 6] = SEE_FLOOR_CLEAR;
     // (how far the houses' rule is on: a cover dropped where it hides ground he sees)
     const rule = this.coverRule();
+    // (a cover near the camera dropped whole where its kind asks, by a share of the way from the camera to him)
+    const toHim = G.player && G.camera ? G.camera.position.distanceTo(G.player.pos) : 0;
     // (`rust.housesWhole`: a house's parts drawn as covers still, as they are played, and the rule opening none:
     // thinned as their kinds were instead, a roof's verge and a sign were drawn in another order than played)
     g[GLOBALS.seeHall + 7] = TUNE.housesWhole ? 0 : rule;
@@ -108,6 +110,11 @@ export class SeeKinds {
       const see = this.kinds[slot], at = kindAt(slot);
       const cover = rule > 0 && !!see.cover;
       see.k.value.toArray(g, at);
+      // (a cover that doesn't stand as one has no hole: its first two are how near the camera it's dropped whole)
+      if (cover && !see.reach) {
+        g[at] = see.nearGone ? TUNE.coverGone * toHim : 0;
+        g[at + 1] = see.nearGone ? TUNE.coverBack * toHim : 0;
+      }
       // (a cover on a floor of its own hides the ground at that height: the hall on its terrace, seen from the stair)
       g[at + 4] = cover && see.floor !== undefined ? see.floor + SEE_FLOOR_CLEAR : see.minY.value;
       g[at + 5] = see.across.value; g[at + 6] = see.whole.value; g[at + 7] = see.ramp.value;

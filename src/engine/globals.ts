@@ -279,6 +279,13 @@ export const TUNE = tunable('rust', {
    *  from over ground he saw, from play: "the building geometry should not completely disappear, it should be
    *  possible to tell what the original building looked like" */
   houseLeft: 0.3125,
+  /** how near the camera a cover's pixel is dropped whole from above, its ghost too, as a share of the way from the
+   *  camera to him, and by what share its ghost is back (`coverBack`; not past `coverGone`: none dropped so). By
+   *  each pixel's own distance from the eye, the way to him as the zoom has it, so the zoom moves where it opens.
+   *  From play: "obstacles should be semi transparent, unless obstacle touches the camera (in my face)"; "this
+   *  means dynamic thinning rules, because camera distance is configurable" */
+  coverGone: 0.6,
+  coverBack: 0.8,
   /** whether a wall of a room he sees into from outside opens over that room's floor alone, as from in it (0: by
    *  the floor its terrace gives it, a check's canary: stood at the hall's door its side walls opened on the terrace
    *  past them he saw out of their windows, from play "can see grass in top right corner") */
