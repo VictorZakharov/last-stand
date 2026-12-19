@@ -5,6 +5,7 @@
 // were most of `perf --partners`' first phase: 615 of 1,630 ms of the update in simplifying alone, frames of up to
 // 324 ms, and a partner's copy read 1.2 ms a frame where it takes 0.7 once both are done (the lent 4080).
 import { mirrorBuildsLine, type MirrorBuild } from './mirrorBuilds';
+import { meshesAddedLine, type MeshesSum } from './meshesAdded';
 import { detailOnPage, type Lab } from './lab';
 import * as shadowDetail from '../../../src/entities/models/shadowDetail';
 
@@ -28,6 +29,10 @@ const POSE_APART = Object.values(import.meta.glob<PoseApartModule>(
 /** the module's census of what was asked for, where the tree has it (an A/B's older side may not) */
 interface Asked { count: number; by: Map<string, number>; alike?: number; workerMs?: number; made?: number }
 const ASKED = (shadowDetail as { DETAIL_ASKED?: Asked }).DETAIL_ASKED;
+
+/** The engine's sums of the meshes it took, where the tree has them (main hasn't: an A/B's other side). */
+const ADDED = Object.values(import.meta.glob<{ MESHES_ADDED?: Map<string, MeshesSum> }>(
+  '../../../src/engine/slowMeshes.ts', { eager: true }))[0]?.MESHES_ADDED;
 /** The geometries asked for and not yet made, where the tree counts them. */
 const waitingNow = (): number => (shadowDetail as { detailWaiting?: () => number }).detailWaiting?.() ?? 0;
 
@@ -75,7 +80,10 @@ async function settleInWorker(lab: Lab): Promise<{ line: string; problems: strin
   const madeBefore = ASKED?.made ?? 0;
   const countAtStart = ASKED?.count ?? 0;
   const asked = countAtStart - waitingNow();
+  ADDED?.clear();
   const start = realNow();
+  // (the browser's own clock as the workers read theirs: since the epoch)
+  const startEpoch = performance.timeOrigin + start;
   let frames = 0;
   let still = 0;
   /** when the fewer triangles were all made, and the partners' mirrors all built: the frame, and ms from the start */
@@ -112,8 +120,10 @@ async function settleInWorker(lab: Lab): Promise<{ line: string; problems: strin
     + `${made} asked, ${rate} a second (${askedSince(askedBefore)}); ${alike} of the ${askedWhile} asked `
     + `while it ran took what a geometry of the same content made; the worker simplified ${simplified}, `
     + `busy ${busy.toFixed(1)} s`;
-  const builds = mirrorBuildsLine(POSE_APART?.POSE_APART_CHECK?.builds ?? []);
-  return { line: builds ? `${line}\n  ${builds}` : line, problems: [] };
+  const builds = mirrorBuildsLine(POSE_APART?.POSE_APART_CHECK?.builds ?? [], startEpoch);
+  const meshes = ADDED ? meshesAddedLine(ADDED) : '';
+  const lines = [line, builds, meshes].filter((part) => part);
+  return { line: lines.join('\n  '), problems: [] };
 }
 
 /** Frames stepped, untimed, till the heroes' first work is done: a line saying how many, and a problem where it

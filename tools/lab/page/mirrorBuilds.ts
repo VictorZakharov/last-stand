@@ -7,6 +7,8 @@ export interface MirrorBuild {
   model: string;
   ms: number;
   engineMs: number;
+  /** when it began, ms since the epoch */
+  at: number;
   worker: number;
 }
 
@@ -17,6 +19,9 @@ interface WorkerBuilds {
   first: number;
   restMedian: number;
   engine: number;
+  /** when its first build began and its last ended, ms since the epoch */
+  began: number;
+  ended: number;
 }
 
 /** The middle of `values` (0 for none). */
@@ -43,18 +48,23 @@ function byWorker(builds: MirrorBuild[]): Map<number, WorkerBuilds> {
       first: times[0],
       restMedian: median(times.slice(1)),
       engine: list.reduce((sum, build) => sum + build.engineMs, 0),
+      began: Math.min(...list.map((build) => build.at)),
+      ended: Math.max(...list.map((build) => build.at + build.ms)),
     });
   }
   return summed;
 }
 
-/** A line of what the mirrors' builds took, worker by worker ('' where none came back). */
-export function mirrorBuildsLine(builds: MirrorBuild[]): string {
+/** A line of what the mirrors' builds took, worker by worker ('' where none came back), and when each worker began
+ *  and was done from `since` (ms since the epoch; none: not said). */
+export function mirrorBuildsLine(builds: MirrorBuild[], since?: number): string {
   if (!builds.length) return '';
   const workers = [...byWorker(builds).entries()].sort(([a], [b]) => a - b);
   const seconds = (ms: number): string => (ms / 1000).toFixed(1);
   const parts = workers.map(([worker, summed]) => `worker ${worker}: ${summed.count} built in `
     + `${seconds(summed.total)} s (the first ${seconds(summed.first)} s, the rest ${Math.round(summed.restMedian)} ms `
-    + `each in the median; the engine's load ${Math.round(summed.engine)} ms before it)`);
+    + `each in the median; the engine's load ${Math.round(summed.engine)} ms before it`
+    + (since === undefined ? ')'
+      : `; from ${seconds(summed.began - since)} s to ${seconds(summed.ended - since)} s)`));
   return `the partners' mirrors built in the pose workers: ${parts.join('; ')}`;
 }

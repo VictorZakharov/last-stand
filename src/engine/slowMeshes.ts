@@ -33,6 +33,10 @@ export interface SlowMeshFrame {
   readonly meshes: MeshTaken[];
 }
 
+/** Every mesh the engine took, summed by name and why (`name [why]`): how many, their vertices and bytes (a measure clears it as it starts,
+ *  `lab perf --detail-worker` the wait for its partners' first frames). */
+export const MESHES_ADDED = new Map<string, { count: number; vertices: number; bytes: number }>();
+
 const slow: SlowMeshFrame[] = [];
 /** the frame being summed, and its time */
 let frame: SlowMeshFrame | null = null;
@@ -43,7 +47,16 @@ const frameTime = (): number => Number(document.timeline?.currentTime ?? perform
 
 /** A geometry handed over in `ms`, summed with its frame's. */
 export function meshTaken(name: string, vertices: number, indices: number, ms: number, shown: boolean,
-  why: string): void {
+  why: string, bytes = 0): void {
+  const key = `${name} [${why}]`;
+  const sum = MESHES_ADDED.get(key);
+  if (sum) {
+    sum.count++;
+    sum.vertices += vertices;
+    sum.bytes += bytes;
+  } else {
+    MESHES_ADDED.set(key, { count: 1, vertices, bytes });
+  }
   const at = frameTime();
   if (at !== frameAt) {
     if (frame && frame.ms > SLOW_MESHES.over) keep(frame);

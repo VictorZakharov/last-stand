@@ -14,9 +14,10 @@ export const PKG_WEBGL = 'src/engine/pkg-webgl/';
 export const STAMP = `${PKG}BUILT_FROM`;
 export const STAMP_WEBGL = `${PKG_WEBGL}BUILT_FROM`;
 export const WEBGL_GLUE = `${PKG_WEBGL}bulwark-webgl.js`;
+/** each build's folder, stamp and the name wasm-bindgen gives its files (`--out-name`) */
 export const PACKAGES = [
-  { dir: PKG, stamp: STAMP },
-  { dir: PKG_WEBGL, stamp: STAMP_WEBGL },
+  { dir: PKG, stamp: STAMP, name: 'bulwark' },
+  { dir: PKG_WEBGL, stamp: STAMP_WEBGL, name: 'bulwark-webgl' },
 ];
 const FULL_ID = /^[0-9a-f]{40}$/;
 
@@ -39,6 +40,30 @@ export function changeProblems(changed, packages = PACKAGES) {
   return problems;
 }
 
+/** The files a build's folder holds: wasm-bindgen's four under the build's name, and its stamp. */
+export function packageFiles({ dir, name }) {
+  const built = [`${name}.js`, `${name}.d.ts`, `${name}_bg.wasm`, `${name}_bg.wasm.d.ts`];
+  return [...built, 'BUILT_FROM'].map((file) => dir + file);
+}
+
+/** What's wrong with the files the repository holds in the builds' folders: one that isn't a build's own (copied in
+ *  under another build's name, the WebGL2 build's 4 MB went in beside its own, which stayed as it was, and the stamp
+ *  passed), or one of a build's missing. */
+export function contentsProblems(listed, packages = PACKAGES) {
+  const problems = [];
+  for (const pkg of packages) {
+    const wanted = packageFiles(pkg);
+    const held = listed.filter((file) => file.startsWith(pkg.dir));
+    for (const file of held.filter((file) => !wanted.includes(file))) {
+      problems.push(`${file} isn't one of ${pkg.dir}'s files: its build is named ${pkg.name} (wasm-bindgen --out-name)`);
+    }
+    for (const file of wanted.filter((file) => !held.includes(file))) {
+      problems.push(`${file} is missing: ${pkg.dir} holds wasm-bindgen's four files named ${pkg.name} and its stamp`);
+    }
+  }
+  return problems;
+}
+
 /** What's wrong with the WebGL2 package glue: built without `--no-default-features`, WebGPU's `requestAdapter` leaks
  *  into `pkg-webgl/` and the WebGL2 bundle silently boots WebGPU instead of WebGL2. */
 export function webglPackageProblems(jsText, glue = WEBGL_GLUE) {
@@ -53,12 +78,19 @@ function changedSince(base) {
   return listed.split('\n').filter(Boolean);
 }
 
+/** The files the repository holds in the builds' folders. */
+function heldInBuilds() {
+  const listed = execFileSync('git', ['ls-files', ...PACKAGES.map(({ dir }) => dir)], { encoding: 'utf8' });
+  return listed.split('\n').filter(Boolean);
+}
+
 function main() {
   const base = process.argv[2] ?? 'origin/main';
   const problems = [
     ...PACKAGES.flatMap(({ stamp }) => stampProblems(readFileSync(stamp, 'utf8'), stamp)),
     ...webglPackageProblems(readFileSync(WEBGL_GLUE, 'utf8')),
     ...changeProblems(changedSince(base)),
+    ...contentsProblems(heldInBuilds()),
   ];
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);
