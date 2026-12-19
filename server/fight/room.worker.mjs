@@ -2,12 +2,14 @@
 // room `src/headless/fightPeer.ts`) joined to the room through the relay as its fight server's peer (`&fs=1`, proved
 // by the service's token: server/relay/fights.mjs), stepped at `STEP_HZ` on the clock. Each second it tells the
 // service how long its steps took and their 90th percentile (its headroom, headroom.mjs), and around a battleground's
-// build that one is building. It ends once the room has had no player for `EMPTY_S`, or the relay lets it go.
+// build that one is building. It ends once the room has had no player for `EMPTY_S`, or the relay lets it go. Told the
+// service is stopping (`finish`), it leaves the room as soon as no run is under way there: the room's host then asks
+// for a server again, and its next run is the new service's (src/net/session.ts `peerLeft`).
 import { parentPort, workerData } from 'node:worker_threads';
 import { pathToFileURL } from 'node:url';
 import { p90 } from './headroom.mjs';
 
-const { bundle, relay, token, room, id, emptyS = 30 } = workerData;
+const { bundle, relay, token, room, id, emptyS = 30, finishNow = false } = workerData;
 /** how often the fight steps (Hz): `lab coop --scenarios server` steps it so too */
 export const STEP_HZ = 30;
 /** the longest step taken at once (s): a stall caught up in steps no longer than this */
@@ -22,6 +24,8 @@ let lastStep = performance.now();
 let steps = [];
 let emptySince = performance.now();
 let ended = false;
+/** the service is stopping: the room left once no run is under way in it */
+let finishing = false;
 
 /** The room's message to send, through the relay (to one peer, a list of them, or every other). */
 function send(ch, data, to) {
@@ -95,8 +99,15 @@ function step() {
   if (!players.size && now - emptySince > EMPTY_S * 1000) end('empty');
 }
 
-/** Each second, the service told its steps' busy time and their 90th percentile. */
+/** Whether a run is under way in the room: begun, and not over (its phase '' between runs). */
+function runUnderWay(state) {
+  return state.phase !== '' && state.phase !== 'over';
+}
+
+/** Each second, the service told its steps' busy time and their 90th percentile; a room of a stopping service left
+ *  once no run is under way. */
 function report() {
+  if (finishing && !runUnderWay(peer.state())) end('the service is stopping, and no run is under way');
   const busyMs = steps.reduce((sum, ms) => sum + ms, 0);
   parentPort.postMessage({ type: 'stats', busyMs, p90Ms: p90(steps) });
   steps = [];
@@ -107,4 +118,7 @@ setInterval(step, 1000 / STEP_HZ);
 setInterval(report, 1000);
 parentPort.on('message', (message) => {
   if (message?.type === 'close') end('the service closed');
+  // (the lab's canary: the room left at once, a run under way or not)
+  else if (message?.type === 'finish' && finishNow) end('the service closed');
+  else if (message?.type === 'finish') finishing = true;
 });

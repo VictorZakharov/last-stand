@@ -10,16 +10,19 @@ export default {
     + 'view, a player\'s socket posing as the server passed over, the guest let into the room for two with the '
     + 'server in it, a run\'s fight the server\'s on both games (every foe a copy), the room\'s worker ended once '
     + 'both left; a run on the server with the service replaced mid-fight: the run goes on, the host\'s game taking '
-    + 'the fight over; then the service busy by its headroom: the host told why, its game running the fight. '
-    + '`--canary` starts the relay counting the server as a player, the service taking every room and the run '
-    + 'ending as the server goes (in full in `commands/fightservice.md`)',
+    + 'the fight over; a run on the server with the service stopped as a deploy stops it: the run stays the old '
+    + 'server\'s to its end, then the room gets the new server; then the service busy by its headroom: the host '
+    + 'told why, its game running the fight. `--canary` starts the relay counting the server as a player, the '
+    + 'service taking every room and leaving its rooms at once when stopped, and the run ending as the server goes '
+    + '(in full in `commands/fightservice.md`)',
   help: 'the dedicated server end to end against a relay and a fight service of the lab\'s own: a room with '
     + 'Dedicated server ticked, its run fought on the service, and a busy service refusing one (once: npm ci '
     + '--prefix server/relay)',
   options: {
     canary: {
       kind: 'switch',
-      help: 'start the relay counting the server as a player and the service taking every room whatever its headroom',
+      help: 'start the relay counting the server as a player and the service taking every room whatever its headroom '
+        + 'and leaving its rooms at once when stopped',
     },
     ...COMMON_OPTIONS,
   },
