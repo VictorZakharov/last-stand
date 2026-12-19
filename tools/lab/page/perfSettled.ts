@@ -4,6 +4,7 @@
 // worker builds his mirror before it poses him (src/entities/poseApart.ts), the page posing him till then. Timed, they
 // were most of `perf --partners`' first phase: 615 of 1,630 ms of the update in simplifying alone, frames of up to
 // 324 ms, and a partner's copy read 1.2 ms a frame where it takes 0.7 once both are done (the lent 4080).
+import { mirrorBuildsLine, type MirrorBuild } from './mirrorBuilds';
 import { detailOnPage, type Lab } from './lab';
 import * as shadowDetail from '../../../src/entities/models/shadowDetail';
 
@@ -18,6 +19,7 @@ const STILL_FRAMES = 10;
 interface PoseApartModule {
   poseApartReady?: () => boolean;
   poseApartSettled?: (waits?: number) => Promise<boolean>;
+  POSE_APART_CHECK?: { builds: MirrorBuild[] };
 }
 const POSE_APART = Object.values(import.meta.glob<PoseApartModule>(
   '../../../src/entities/poseApart.ts', { eager: true },
@@ -110,7 +112,8 @@ async function settleInWorker(lab: Lab): Promise<{ line: string; problems: strin
     + `${made} asked, ${rate} a second (${askedSince(askedBefore)}); ${alike} of the ${askedWhile} asked `
     + `while it ran took what a geometry of the same content made; the worker simplified ${simplified}, `
     + `busy ${busy.toFixed(1)} s`;
-  return { line, problems: [] };
+  const builds = mirrorBuildsLine(POSE_APART?.POSE_APART_CHECK?.builds ?? []);
+  return { line: builds ? `${line}\n  ${builds}` : line, problems: [] };
 }
 
 /** Frames stepped, untimed, till the heroes' first work is done: a line saying how many, and a problem where it

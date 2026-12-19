@@ -1736,7 +1736,10 @@ Options every command run on a page takes:
 - `--profile`: where the command's time went in the page, its busiest functions by their own time and in total,
   each at its line in the source; `--profile=<function>` (its name, or its name and file: `"--profile=animate
   ranger.ts"`) lists only the time in that function, by its share of it (the busiest 14 of a whole profile left the
-  ranger's animation, 2.7 ms a frame, unexplained);
+  ranger's animation, 2.7 ms a frame, unexplained); the page's workers are profiled with it (`node/workerProfiles.mjs`,
+  `workerNotes.mjs`), each busy 100 ms or more summed up as the page is and kept whole beside it
+  (`<command>-<side>-worker-N.cpuprofile`), the rest listed by their busy time: the wait for 63 partners' first frames
+  was the pose workers painting faces no one sees, which the page's profile never showed;
 - `--tune name.field=v,...;...`: the game's tunable values (`src/core/tuning.ts`) set before the set-up;
   `name.field[i,j]=v` sets those numbers of a list alone, the rest as they are (a swing's keys, six numbers each:
   `warriorSwings.twoBack[41,47,53]=40` the roll of its last three keys);

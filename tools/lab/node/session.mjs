@@ -17,6 +17,7 @@ import { priorityNow } from './priority.mjs';
 import { describePictureDifferences } from './pictures.mjs';
 import { probeFiles } from './probeFiles.mjs';
 import { comparedProfiles, keepProfile, profiled, scriptsIn, summarize, totalsByFunction } from './profile.mjs';
+import { workerNotes } from './workerNotes.mjs';
 import { layersDiffer, summarizeLayers } from './layers.mjs';
 import { placedTally, randomsDiffer, scriptsOfTally, summarizeRandoms, tallied } from './randoms.mjs';
 import { bootOf, bootText, CONTEXT_OPTIONS, LAB_BOOT, layered, Side } from './side.mjs';
@@ -218,7 +219,7 @@ export class LabSession {
         }
         : withLayers;
       if (options.profile) {
-        const { result, profile } = await profiled(side.page, runCommand);
+        const { result, profile, workers } = await profiled(side.page, runCommand);
         resultOf.set(turn, result);
         const sourceOf = await side.sourceLocator(scriptsIn(profile));
         const within = typeof options.profile === 'string' ? options.profile : null;
@@ -226,6 +227,9 @@ export class LabSession {
         profileTotalsOf.set(turn, totalsByFunction(profile, sourceOf, within));
         // (kept whole too, its samples with their times: DevTools' Performance panel loads it)
         notes.push(`${turn.name}: the profile whole: ${keepProfile(command, turn.name, profile)}`);
+        for (const line of await workerNotes(side, command, turn.name, workers, within)) {
+          notes.push(`${turn.name}: ${line}`);
+        }
       } else {
         resultOf.set(turn, await runCommand());
       }
