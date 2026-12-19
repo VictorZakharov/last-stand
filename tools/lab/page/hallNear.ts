@@ -1,5 +1,5 @@
 // `lab hallnear`: the other heroes asked for as the hero nears the village's hall, and not out on the square.
-// `game/village.ts` asks for them outright within 22 m of the hall's door (`want`, 12 m on WebGL2): left to something
+// `game/village.ts` asks for them outright within 12 m of the hall's door (`want`): left to something
 // else to ask, a return's plinths stood empty (from play: "forgot to render other heroes in hall"); crossing the square
 // toward a portal or a house asks nothing. A boot asks for them as it ends (a return's in `main.ts`, the lab's own),
 // so the heroes are made cold again first (`chill`, the lab's hook) and given back warm after: what's read is the
@@ -8,20 +8,30 @@
 // engine the heroes' pipelines compile aside. `canary` stands him beyond the reach where he's checked near it, which
 // must be caught.
 import { Vec3 } from './sceneApi.ts';
-import type { Lab, Report } from './lab';
+import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { HALL, TERRACE } from '../../../src/data/village';
 import * as warm from '../../../src/game/warm';
 import { toLobby } from './hallMoves';
+import { faceCamera } from '../../../src/core/renderer';
+import { perfClock } from '../../../src/core/perfClock';
+import { CLASS_IDS } from '../../../src/data/classes/index';
+import { poseApartSettled, POSE_APART_CHECK } from '../../../src/entities/poseApart';
+import { dropHeroesBuilt, heroesStanding } from '../../../src/game/hall';
+import { viewBy } from './villageHallCull';
+import { riseOfAnkles } from './villageHeroStands';
+import { canvasOf, readOpaque } from './pixels';
 
 /** what `hallnear` takes */
 export interface HallNearOptions {
   canary: boolean;
+  cold: boolean;
+  film: boolean;
 }
 
-/** how far from the hall's door he's stood near it (m): within its 12 m on WebGL2, and so its 22 m on WebGPU */
+/** how far from the hall's door he's stood near it (m) */
 const NEAR_DOOR = 8;
-/** how far he's stood out on the square (m): past the 22 m it's neared at */
+/** how far he's stood out on the square (m) */
 const FAR_FROM_DOOR = 30;
 /** the frames he's given at each place to be asked for */
 const ASK_FRAMES = 30;
@@ -70,6 +80,7 @@ async function whileNear(lab: Lab, lines: string[], canary: boolean): Promise<st
 
 /** The other heroes asked for as he nears the hall, and not out on the square. */
 export async function hallNear(lab: Lab, options: HallNearOptions): Promise<Report> {
+  if (options.cold || options.film) return coldDais(lab, options);
   const lines: string[] = [];
   const wasWarm = warm.isWarm('heroes');
   let problems: string[];
@@ -85,4 +96,83 @@ export async function hallNear(lab: Lab, options: HallNearOptions): Promise<Repo
   const caught = problems.some((problem) => problem.includes('not asked for'));
   lines.push(`canary: stood out on the square where he's checked near the hall: ${caught ? 'caught' : 'missed'}`);
   return { text: lines.join('\n'), problems: caught ? [] : ['hallnear: the canary went unseen'] };
+}
+
+/** Stand just short of the dais as in E0XZ-1WY1. Let the real warm-up and worker messages run between frames.
+ *  The usual choice test starts warm and can step through the entire stance before a mirror sends a pose back. */
+async function coldDais(lab: Lab, options: HallNearOptions): Promise<Report> {
+  if (G.mode !== 'menu' || (options.cold && warm.isWarm('heroes'))) throw new Error('hallnear needs a cold village');
+  const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
+  const expected = CLASS_IDS.filter(id => id !== G.player.cls.id);
+  await viewBy(lab, 'third');
+  await lab.reduceMotion(false);
+  const drawing = lab.drawing, clock = perfClock.now;
+  const { realNow } = window.__labClock;
+  const first = new Map<string, number>(), highest = new Map<string, number>();
+  const feet = new Map<string, [number, number]>();
+  const joint = new Vec3();
+  const laid = POSE_APART_CHECK.laid;
+  lab.drawing = true;
+  perfClock.now = realNow;
+  try {
+    if (!options.cold) dropHeroesBuilt();
+    await standFromDoor(lab, NEAR_DOOR);
+    if (!warm.isAsked('heroes')) throw new Error('hallnear: did not request heroes on approach');
+    G.player.place(new Vec3(TERRACE.x - 0.4, 0, HALL.daisZ + 1.8), Math.PI);
+    faceCamera(Math.PI);
+    const start = realNow();
+    let shaders = -1, row = -1, sampled = 0;
+    for (let frame = 0; frame < 4000; frame++) {
+      await lab.step(1);
+      if (shaders < 0 && warm.isWarm('partners')) shaders = frame;
+      const seen = heroesStanding().filter(p => p.obj.visible && p.obj.parent);
+      for (const hero of seen) {
+        const id = hero.cls.id;
+        if (!first.has(id)) first.set(id, frame);
+        const up = riseOfAnkles(hero) + (options.canary ? 0.3 : 0);
+        highest.set(id, Math.max(highest.get(id) ?? -Infinity, up));
+        const { ankleL, ankleR } = hero.model.joints!;
+        for (const ankle of [ankleL, ankleR]) {
+          const key = id + (ankle === ankleL ? ' left' : ' right');
+          const y = ankle.getWorldPosition(joint).y + (options.canary && sampled === 20 ? 0.3 : 0);
+          const [low, high] = feet.get(key) ?? [y, y];
+          feet.set(key, [Math.min(low, y), Math.max(high, y)]);
+        }
+      }
+      if (row < 0 && expected.every(id => seen.some(p => p.cls.id === id))) {
+        row = frame;
+        lines.push(`both visible after ${Math.round(realNow() - start)} ms, frame ${frame}, shaders ${shaders}`);
+        if (options.cold && warm.isWarm('heroes')) {
+          problems.push('the row waited for all the playable copies');
+        }
+      }
+      if (row >= 0) {
+        if (seen.length !== expected.length) throw new Error('hallnear: a hero disappeared');
+        if (options.film && (frame - row) % 2 === 0) {
+          const shot = canvasOf(readOpaque({ left: 0, top: 0, width: innerWidth, height: innerHeight }));
+          const tile = { view: 'screen', png: shot.toDataURL('image/jpeg', 0.93), width: shot.width, height: shot.height };
+          moments.push({ label: `dais-${frame}`, tiles: [tile], notes: [] });
+        }
+        if (++sampled === 240) break;
+        if (!await poseApartSettled()) throw new Error('hallnear: pose workers did not settle');
+      }
+      window.__labClock.flow(true);
+      try { await window.__labClock.realFrame(); } finally { window.__labClock.flow(false); }
+    }
+    if (sampled < 240) throw new Error(`hallnear: incomplete row, shaders ${shaders}, heroes ${warm.needShare('heroes')}`);
+    lines.push(`worker poses applied: ${POSE_APART_CHECK.laid - laid}`);
+    for (const [key, [low, high]] of feet) {
+      lines.push(`${key} ankle travel ${((high - low) * 100).toFixed(1)} cm`);
+      if ((high - low > 0.03) !== options.canary) problems.push(`${key} ankle travel`);
+    }
+    for (const [id, up] of highest) {
+      lines.push(`${id} first visible frame ${first.get(id)}, highest ankle above rest ${(up * 100).toFixed(1)} cm`);
+      if ((up > 0.1) !== options.canary) problems.push(`${id}: ${options.canary ? 'missed the lift' : 'lifted a foot'}`);
+    }
+    return { text: lines.join('\n'), moments, problems };
+  } finally {
+    perfClock.now = clock;
+    lab.drawing = drawing;
+    await lab.reduceMotion(true);
+  }
 }

@@ -31,7 +31,7 @@ import { HALL, TERRACE } from '../data/village';
 import { StillAsOne, stillAsOne } from '../entities/models/stillAsOne';
 import { registerCull } from '../world/culls';
 import { buildableLook, previewLooks, profileLook, readyLook } from './looks';
-import { AHEAD } from '../engine/pipelinesAside';
+import { AHEAD, pipelinesOf } from '../engine/pipelinesAside';
 
 /** the way the heroes face (to the camera) */
 const ROW = { facing: 0 };
@@ -149,6 +149,10 @@ const reduced = (): boolean => reducedMotion?.matches ?? false;
 /** the other classes' heroes standing on the plinths in the village's hall (`standHeroes`), each on his class's */
 let standing: Player[] = [];
 
+/** Spend the village's normal build budget while he can see an empty plinth up close. */
+let waitingForDais = false;
+export const daisWaiting = (): boolean => waitingForDais && !hallOpen();
+
 /** the objects of each standing hero whose matrices are held as they are (`holdStill`) */
 const heldOf = new Map<Player, Node[]>();
 
@@ -199,7 +203,7 @@ export function showStanding(seen: (x: number, z: number) => boolean): void {
     if (hidden === unseen.has(p)) continue;
     if (hidden) unseen.add(p);
     else unseen.delete(p);
-    p.obj.visible = !hidden && heroShare(p.cls.model) >= 1;
+    p.obj.visible = !hidden;
   }
 }
 
@@ -207,7 +211,7 @@ export function showStanding(seen: (x: number, z: number) => boolean): void {
 function standDown(): void {
   for (const p of standing) {
     holdStill(p, false);
-    if (unseen.delete(p)) p.obj.visible = heroShare(p.cls.model) >= 1;
+    if (unseen.delete(p)) p.obj.visible = true;
     G.scene.remove(p.obj);
     p.heroAsOne.muteShadows(false);
   }
@@ -282,20 +286,19 @@ export function standHeroes(on: boolean, dt: number, still = false): void {
   if (standing.length > want.length || standing.some((p, i) => p.cls.id !== want[i])) {
     standDown();
   }
-  // (and warm, as the hall's screen has him, `updateHall`: one stood cold had his pipelines first asked for in the
-  // frame the doorway came on screen, his robe's lining's in play, as he walked from the square before the heroes'
-  // warm-up behind the lobby reached him: `lab perf --village`'s walk, a frame of it in some runs. His plinth stays
-  // empty those frames; near the hall the warm-up is wanted at once, `approach` in game/village.ts)
   const next = want[standing.length];
-  if (next && heroShare(CLASSES[next].model) >= 1 && builtToStand(next)) {
-    const id = want[standing.length], i = CLASS_IDS.indexOf(id);
+  waitingForDais = !!next && !still;
+  if (next && readyToStand(next, still, want)) {
+    const id = next, i = CLASS_IDS.indexOf(id);
     const player = heroIn(id, profileOf(id), false);
     const at = new Vec3(TERRACE.x + HALL.plinths[i], 0, HALL.plinthZ);
     at.y = groundHeight(at.x, at.z);
     // (facing the door, a little in toward the room's middle; at rest already unless the hall's screen has had him: the 11
     // poses, every time the doorway came on screen, took 47 ms of a frame as the view first turned to it)
     const facing = -HALL.plinths[i] * 0.06;
-    if (atRest.has(player)) place(player, at, facing);
+    // place() resets the leg solver. Keep the feet we just settled on this plinth, but settle again after
+    // a build in the selection room or with a different floor under him.
+    if (player.obj.position.distanceToSquared(at) > 1e-8 || player.facing !== facing) atRest.delete(player);
     if (restedToStand(player, at, facing)) {
       player.heroAsOne.muteShadows(true);
       G.scene.add(player.obj);
@@ -333,6 +336,33 @@ export function standHeroes(on: boolean, dt: number, still = false): void {
 /** how many times a second a hero on his plinth is posed at the most, by the quality level (High: at his every turn,
  *  as it was) */
 const STAND_POSES: Record<QualityLevel, number> = { high: Infinity, medium: 30, low: 20, verylow: 15 };
+
+const pendingDais = new Set<() => boolean>();
+
+/** A close view can advance the queued display while the full set of gear and skills is still warming.
+ *  handedOver and mergedSteps request this model's own pipelines. Once the partner pipelines finish,
+ *  buildHallAhead owns any remaining jobs, so only take completed displays until it hands them back. */
+function readyToStand(id: string, still: boolean, row: string[]): boolean {
+  if (isWarm('partners')) {
+    pendingDais.clear();
+    return isWarm('heroes') ? builtToStand(id) : kept.has(id) && shownInGear(id, profileOf(id));
+  }
+  if (still) return false;
+  // Wait for the plinth's own pieces. The engine may be compiling unrelated rooms for several seconds.
+  let built = false;
+  const ready = pipelinesOf(() => {
+    const cached = kept.has(id);
+    built = builtToStand(id);
+    if (!cached || !built || !pendingDais.size) return;
+    // Use the frame while the GPU finishes this hero to advance the next display, one budget in all.
+    const other = row.find(next => !kept.has(next));
+    if (other) buildOnly(`hall ${other}`, BEHIND);
+  });
+  if (!ready()) pendingDais.add(ready);
+  if (!built) return false;
+  for (const done of pendingDais) if (done()) pendingDais.delete(done);
+  return !pendingDais.size;
+}
 
 /**
  * Whether class `id`'s hall hero is built to stand on his plinth now. One still being built behind the lobby has his
@@ -453,7 +483,9 @@ export async function buildHallAhead(step: () => Promise<void>, ms?: SliceMs, pr
   // while a sliced build has temporarily taken its job out of the background queue.
   warmingRuns(true);
   try {
-    for (const [i, id] of CLASS_IDS.entries()) {
+    // The player's own plinth is empty until the selection screen opens.
+    const order = [...CLASS_IDS.filter(id => id !== G.profile.classId), G.profile.classId];
+    for (const [i, id] of order.entries()) {
       if (hallOpen()) return;
       const profile = profileOf(id);
       if (!shownInGear(id, profile)) {

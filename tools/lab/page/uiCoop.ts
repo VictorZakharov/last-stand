@@ -8,9 +8,8 @@
 // What's typed stays through the dialog's renders (#555: a name tag typed was gone once the code was): the coop state
 // types a tag and pastes a code, picks a colour (which renders the dialog again) and renders it as the session's
 // changes do with the code field focused; the rename state retypes the taken tag and renders it again. The coop
-// state then presses Open a room and Join with the heroes cold, as a first visit's are: the button pressed must say
-// it's waiting, everything wait with it, what was typed stay, and once warm the room's own view say it's opening or
-// joining; left or cancelled, the dialog's choices come back as they were.
+// state hosts with cold heroes and reads the party across the relay's answer. Join still waits for its party's
+// pipelines, keeping the typed fields. Left or cancelled, the dialog's choices come back as they were.
 // Its canary hides Open a room (the engine draws none of it), which must be found.
 import { boxOf, elementUnder, revealOf, scrollMoreOf, type Lab } from './lab';
 import { serverTickStill } from './uiCoopServerTick';
@@ -154,15 +153,14 @@ async function renderedTyping(lab: Lab, id: string, state: string, problems: str
   if (!kept) problems.push(`${state}: rendered again while typing, the ${id} field lost the focus`);
 }
 
-/** The press of `button` (Open a room, Join) waiting for the heroes: said on it and over the choices, the rest
- *  waiting too, what was typed kept, and the dialog still within the window with its controls in reach. */
-async function waitingFound(lab: Lab, which: 'host' | 'join', says: string): Promise<void> {
-  const state = `coop (${which === 'host' ? 'Open a room' : 'Join'} pressed, the heroes cold)`;
-  const pressed = document.querySelector<HTMLButtonElement>(which === 'host' ? '#btn-coop-host' : '#coop .coop-join button');
-  const other = document.querySelector<HTMLButtonElement>(which === 'host' ? '#coop .coop-join button' : '#btn-coop-host');
+/** Join waits for the heroes with the other choices disabled and the typed fields kept. */
+async function waitingFound(lab: Lab): Promise<void> {
+  const state = 'coop (Join pressed, the heroes cold)';
+  const pressed = document.querySelector<HTMLButtonElement>('#coop .coop-join button');
+  const other = document.querySelector<HTMLButtonElement>('#btn-coop-host');
   const status = document.querySelector('#coop .coop-checking')?.textContent ?? '';
   seen.lines.push(`  ${state}: "${pressed?.textContent}", "${status}"`);
-  if (!pressed?.textContent?.includes(says)) seen.problems.push(`${state}: the button reads "${pressed?.textContent}"`);
+  if (!pressed?.textContent?.includes('Joining')) seen.problems.push(`${state}: the button reads "${pressed?.textContent}"`);
   if (!pressed?.disabled || !other?.disabled) seen.problems.push(`${state}: Open the room and Join don't both wait`);
   if (!coopField('coop-tag')?.disabled || !coopField('coop-code')?.disabled) {
     seen.problems.push(`${state}: the name tag and the code can still be changed while it waits`);
@@ -174,12 +172,12 @@ async function waitingFound(lab: Lab, which: 'host' | 'join', says: string): Pro
   seen.problems.push(...found.problems.filter((problem) => !problem.includes('is disabled')));
 }
 
-/** The room's own view once the heroes are warm: `status` reached, and its words saying what it does. */
+/** The room's view and the session behind it agree. */
 function roomFound(status: string, says: string): void {
   const view = document.querySelector('#coop .coop-body')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-  seen.lines.push(`  warm: ${session.status}, "${view.slice(0, 60)}…"`);
-  if (session.status !== status) seen.problems.push(`coop: once warm, the session is ${session.status}, not ${status}`);
-  if (!view.includes(says)) seen.problems.push(`coop: once warm, the dialog doesn't say "${says}"`);
+  seen.lines.push(`  ${session.status}, "${view.slice(0, 60)}…"`);
+  if (session.status !== status) seen.problems.push(`coop: the session is ${session.status}, not ${status}`);
+  if (!view.includes(says)) seen.problems.push(`coop: the dialog doesn't say "${says}"`);
 }
 
 /** The dialog's choices back as `when` left them: open to press, their own words, the tag typed kept. */
@@ -214,19 +212,49 @@ function chillBoth(chill: (need: ColdNeed) => void): void {
   chill('partners');
 }
 
-/** Open a room, then Join, pressed with the heroes cold (`chill`), each waiting for the partners' pipelines alone and
- *  then going ahead with the heroes' spares and the hall's still to build: the room opened and left, the room joined
- *  and the joining cancelled (a refusal renders the same choices again). Waiting for the heroes whole, a room held
- *  its bar 9.9 s on the owner's 4070 Ti (trace X9G1-EVEH): main's side fails here, the room never opened. */
+/** The local link answers in a microtask. Replay the pending frame so even that link exercises the relay wait.
+ *  Read the kit's boxes every frame across the answer: a waiting paragraph used to shift the whole room. */
+async function roomSteady(lab: Lab): Promise<void> {
+  const read = (): number[] => ['.modal-box', '.coop-card.own', '#btn-coop-copy'].flatMap(selector => {
+    const box = drawnBox(document.querySelector('#coop ' + selector));
+    if (!box?.width || !box.height) throw new Error(`coop: missing ${selector} during room opening`);
+    return [box.x, box.y, box.width, box.height];
+  });
+  let moved = 0;
+  try {
+    session.opening = true;
+    renderCoop();
+    await lab.step(3);
+    const before = read();
+    if (!document.querySelector('#btn-coop-copy:disabled')) seen.problems.push('coop: early copy allowed');
+    session.opening = false;
+    renderCoop();
+    for (let frame = 0; frame < 4; frame++) {
+      await lab.step(1);
+      moved = Math.max(moved, ...read().map((v, i) => Math.abs(v - before[i])));
+    }
+    const link = document.querySelector<HTMLInputElement>('#coop .coop-link input');
+    if (!link?.value.includes(session.code) || !document.querySelector('#btn-coop-copy:enabled')) {
+      seen.problems.push('coop: no invite link after the relay answered');
+    }
+  } finally { session.opening = false; }
+  seen.lines.push(`  cold host: room, host card and copy button moved ${moved.toFixed(1)} px across the reply`);
+  if (moved > 0.5) seen.problems.push(`coop: relay reply shifted the room ${moved.toFixed(1)} px`);
+}
+
+/** The host opens immediately. Joining waits for the partners' pipelines alone. */
 async function pressesFound(lab: Lab): Promise<void> {
   const chill = (warm as { chill?: (need: ColdNeed) => void }).chill;
   if (!chill) return;
   chillBoth(chill);
   await lab.clickOn((await onItsPage('#btn-coop-host', lab))!);
   await lab.step(1);
-  await waitingFound(lab, 'host', 'Opening a room');
-  await warmed(lab, 'partners');
   roomFound('hosting', 'Room');
+  if (!warm.isAsked('partners') || warm.isWarm('partners') || warm.isReadying()) {
+    seen.problems.push('coop: hosting should prepare cold partners in the background');
+  }
+  if (session.status === 'hosting') await roomSteady(lab);
+  await warmed(lab, 'partners');
   await warmed(lab, 'heroes');
   leaveRoom();
   await lab.step(1);
@@ -235,7 +263,7 @@ async function pressesFound(lab: Lab): Promise<void> {
   await typeInto(lab, 'coop-code', TYPED.code);
   await lab.clickOn(document.querySelector('#coop .coop-join button')!);
   await lab.step(1);
-  await waitingFound(lab, 'join', 'Joining');
+  await waitingFound(lab);
   await warmed(lab, 'partners');
   roomFound('joining', `Joining room ${TYPED.code}`);
   await warmed(lab, 'heroes');

@@ -41,7 +41,6 @@ import { clickTaken, keyTaken, objectsAimedBy, objectsNearBy, objectsPointedBy, 
 import { invitations, visiting } from './home';
 import { aimScore, type Upright } from './useAim';
 import { seatPointed, type Seat } from '../world/seats';
-import { isWarm } from './warm';
 import { flash, release, type LightSlot } from '../fx/lights';
 import { glowDoors } from './doorGlow';
 import { lampReachBy, lampsOut, lightLamp, placeLamps, type LampPlace } from '../core/lamps';
@@ -686,7 +685,7 @@ export function updateVillage(dt = 0): void {
   }
   // (the other heroes readied as he reaches the hall's terrace/doorway (`HALL_SEEN`), where the warm-up behind the
   // lobby hasn't yet, so simply crossing the middle of the square toward a portal or house doesn't trigger hero warming)
-  if (Math.hypot(p.pos.x - TERRACE.x, p.pos.z - HALL.door) < HALL_SEEN) {
+  if (inHall(p.pos.x, p.pos.z) || Math.hypot(p.pos.x - TERRACE.x, p.pos.z - HALL.door) < HALL_SEEN) {
     approach('heroes');
     // (under the Rust engine nothing of three's is compiled for them, and its own pipelines compile aside: asked for
     // outright. On WebGPU the warm-up behind the lobby is left out, and waited for something to ask: on a return
@@ -851,7 +850,7 @@ function hallInside(dt: number): void {
   const seen = inside || (view === 'top' ? aPlinthSeen() : doorwayOnScreen() && aPlinthThroughDoor());
   // (still from the square: too far to read a glance, and posed there they cost as much as inside)
   const byDoor = Math.hypot(p.pos.x - TERRACE.x, p.pos.z - HALL.door) < HALL_SEEN;
-  standHeroes(lobby && seen && isWarm('heroes'), dt, !inside && !byDoor);
+  standHeroes(lobby && seen, dt, !inside && !byDoor);
   // (from above each is shown while his own plinth is seen, not while any is: the close views have no fog)
   showStanding((x, z) => view !== 'top' || seenShareAt(x, z) > 0);
 }
