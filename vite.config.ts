@@ -2,6 +2,7 @@ import { defineConfig, transformWithOxc, type IndexHtmlTransformContext, type Pl
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readdirSync, readFileSync } from 'node:fs';
+import { landingArt } from './scripts/landing.ts';
 import { pwa } from './scripts/pwa.ts';
 
 // Give only Bulwark's WebGL2 module a suspension point at linkProgram. Both loaders build their
@@ -144,7 +145,7 @@ export default defineConfig({
   plugins: [webglLinks(), htmlParts(), screenStyles(),
     bootScript('bootFullScreen', 'boot-fullscreen', 'installBootFullScreen();', 'head'),
     bootScript('loadingArt', 'boot-art', 'installLoadingArt();', 'body'),
-    ezTreeTextures(), buildVersion(), pwa()],
+    ezTreeTextures(), buildVersion(), landingArt(), pwa()],
   resolve: { alias: { 'ez-tree': EZ_TREE + 'index.js' } },
   // (a screen's styles, in its own folder, take the theme and the mixins by name as every other stylesheet does)
   css: { preprocessorOptions: { scss: { loadPaths: [fileURLToPath(new URL('./src/ui/styles/', import.meta.url))] } } },

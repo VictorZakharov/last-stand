@@ -40,6 +40,8 @@ export const PUT_BY_CODE = new Map([
   ['src/dev/agentDraw.ts', { ids: ['dev-agent-draw'] }],
   ['src/dev/panel.ts', { ids: ['dev-panel', 'dev-tab', 'dev-fly'] }],
   ['src/engine/said.ts', { ids: ['rust-fault'] }],
+  ['src/landing.ts', { why: 'the home page logo zoom before navigation to the game' }],
+  ['src/landingMagic.ts', { why: 'cursor light and particles on the public home page' }],
   ['src/ui/altForms.ts', { ids: ['alt-select'] }],
   ['src/ui/chat.ts', { ids: ['chat', 'btn-chat'] }],
   ['src/ui/clipboard.ts', { why: 'a field selected for a copy where the clipboard is refused, taken away at once' }],

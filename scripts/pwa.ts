@@ -44,9 +44,12 @@ export function pwa(): Plugin {
         // only on devices that fall back to it, guaranteeing 0 KB extra download for WebGPU users; and a skill's recorded
         // sounds, `assets/sfx-`, fetched as a hero first has the skill: `src/core/clips.ts`)
         // The gallery and the social card (share.jpg) are never needed to play.
-        .filter((f) => !f.endsWith('.map') && !f.endsWith('.jpg') && f !== NOT_FOUND && f !== VERSION
+        .filter((f) => !f.endsWith('.map') && !f.endsWith('.jpg') && !f.includes('-thumb-') && f !== NOT_FOUND && f !== VERSION
           && !f.startsWith('assets/gear-') && !f.startsWith('assets/portrait-') && !f.startsWith('assets/bulwark-webgl') && !MUSIC.test(f)).sort();
       const hash = createHash('sha256').update(files.join('\n'));
+      for (const name of publicFiles) {
+        if (files.includes(name)) hash.update(readFileSync(join(publicDir, name)));
+      }
       for (const name of ['index.html', 'play.html']) {
         const html = bundle[name];
         if (html && 'source' in html) hash.update(html.source);
@@ -124,10 +127,11 @@ async function page(req, fallback) {
   return hit || net;
 }
 
-// built files: from any build's cache (ignoreVary: module scripts send an Origin header the precache
-// requests lacked; ignoreSearch: built files never vary), else the network
+// A fixed public name (e.g. loading-shield.webp) may have different bytes in the previous cache.
+// Only content-hashed assets can safely come from an older build.
 async function file(req) {
-  const hit = await caches.match(req, { ignoreSearch: true, ignoreVary: true });
+  const hashed = new URL(req.url).pathname.startsWith(SCOPE + 'assets/');
+  const hit = await caches.match(req, { ignoreSearch: true, ignoreVary: true, cacheName: hashed ? undefined : CACHE });
   if (hit) return hit;
   const response = await fetch(req);
   // Optional item sheets, portraits, the WebGL2 fallback bundle and the music stay out of install downloads,

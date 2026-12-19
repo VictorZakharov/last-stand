@@ -10,6 +10,8 @@ import { isCoop } from '../net/role';
 import { serverHttp } from '../net/transport';
 import { accountPlayId } from '../loot/cloud';
 
+declare const __DEV_TOOLS__: boolean;
+
 /** the player's choice, and the browser's id */
 const CHOICE_KEY = 'last-stand-play-stats';
 const ID_KEY = 'last-stand-play-id';
@@ -68,6 +70,12 @@ async function beat(): Promise<void> {
   if (document.visibilityState !== 'visible' || playStats() === 'off') return;
   const who = idOf();
   if (!who) return;
+  // Only in a Dokci build. The preview's own counter needs just this origin's anonymous id.
+  if (typeof __DEV_TOOLS__ !== 'undefined' && __DEV_TOOLS__) {
+    fetch('./traces/online', {
+      method: 'POST', body: who.id, credentials: 'omit', signal: AbortSignal.timeout(TIMEOUT_MS),
+    }).catch(() => undefined);
+  }
   // signed in: counted as the account (the same on every device), the browser's id as `was`, which the service
   // folds into it (its days before the sign-in count the account, never both)
   const account = await accountPlayId().catch(() => null);

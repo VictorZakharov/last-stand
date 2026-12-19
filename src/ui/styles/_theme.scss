@@ -30,7 +30,7 @@ $well-lit: linear-gradient(#2a2218, #120e0a);
 $tray: linear-gradient(#1a1614, #0a0909);
 $gem-face: radial-gradient(circle at 50% 35%, #3a3430, #0c0a0a 70%);
 
-// the game's cursors (their art is inline in index.html, to show from the loading screen): the arrow, and the arrow
+// the game's cursors (their art is in html/cursors.html, to show from the loading screen): the arrow, and the arrow
 // lit over what takes a click (a drag too)
 $cursor: var(--cursor);
 $cursor-hand: var(--cursor-hand);

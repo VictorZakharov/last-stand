@@ -4,7 +4,9 @@ The build's and the workflow's scripts.
 
 The rules across the game are the [root AGENTS.md](../AGENTS.md).
 
+- `landing.ts`: after Vite names the full images and before the worker hashes the result, emit small WebP versions of the home page art. `data-thumbnail` gives the width, `data-full` keeps the original gallery link. The root's social picture is the lab's landing screenshot.
 - `pwa.ts`: the Vite plugin for the installable, offline game (production builds only).
+  - Hash the bytes of fixed public files too. Read fixed names only from the active cache. The previous cache can have older content at the same URL. The hash in an asset URL lets either build safely answer it.
   - Keep the worker at the site root. Pages serves `play.html` at /play, so the game keeps its relative paths. The manifest's id stays put across the move. The offline fallback chooses the matching page, including the standalone Google return. Only files go into the precache. A public subdirectory (the chair field) without an index made installation fail on every visit. Use `npm run lab -- pwa --from=c6d6acf70` for an upgrade from the last main before the chair field.
 - `check-pages-build.mjs`: `npm run check:pages`, after a build: every asset path in `dist/index.html` and `dist/play.html` must work under the Pages base path (`PAGES_BASE` for one).
 - `issue.sh` and `commit.sh`: the issue workflow (a prompt starting `new issue:`, the root's Workflow; `CONTRIBUTE.md`). Both source `remotes.sh`: issues and PRs go to `upstream` when the clone has one (a fork's), else `origin`; the branch is pushed to that repository itself when `gh api repos/<repo> --jq .permissions.push` is `true` (a collaborator), else to the fork, `origin`. (Named the fork workflow before collaborators pushed here, the docs led a collaborator's agent to fork, 2026-11-28.)
