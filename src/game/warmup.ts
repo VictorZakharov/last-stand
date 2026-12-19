@@ -773,6 +773,9 @@ async function warmAtOnce(need: Need, parts: Part[], progress: (share: number) =
     progress(shaders * BUILT * (i + 1) / parts.length);
   }
   const took = await warmBuilt(built, { progress: (s) => progress(shaders * (BUILT + (1 - BUILT) * s)) });
+  // (a partner's hero now draws with nothing compiled: what waits for the partners alone, a co-op room, goes ahead,
+  // the spares and the hall's heroes built after it behind the lobby)
+  if (need === 'heroes') markWarm('partners');
   if (need === 'heroes') await readyHeroes(parts, s => progress(HERO_SHADERS + (HERO_PLAYABLE - HERO_SHADERS) * s));
   performance.measure(`warm the ${need} at once`, { start, duration: performance.now() - start, detail: took });
 }
@@ -945,6 +948,12 @@ function timedSteps(need: Need): { part: string; wrap: (wait: () => Promise<void
   return steps;
 }
 
+/** `need` warmed `share` of the way, and the partners with the heroes: theirs is the heroes' way to their pipelines */
+function warmingTo(need: Need, share: number): void {
+  warming(need, share);
+  if (need === 'heroes' && !isWarm('partners')) warming('partners', Math.min(1, share / HERO_SHADERS));
+}
+
 /**
  * `need`'s `parts` warmed at once when something needs them (game/warm.ts `wanted`), never behind the lobby: the
  * engine's pipelines come from no cache a return could count on. `behind` is waited for first, and a frame of the
@@ -968,7 +977,7 @@ async function warmNeed(
   }
   if (parts.length) {
     await wanted(need);
-    await inTurn(async () => { await warmAtOnce(need, parts, (s) => warming(need, s)); });
+    await inTurn(async () => { await warmAtOnce(need, parts, (s) => warmingTo(need, s)); });
   }
   // (the hall's heroes built while the bar is still up, a task each: built as it opened, the three held its first
   // frame 290 to 400 ms, trace FD2V-NB48)
@@ -978,6 +987,7 @@ async function warmNeed(
   }
   await last();
   warming(need, 1);
+  if (need === 'heroes') markWarm('partners');
   markWarm(need);
 }
 
@@ -1039,7 +1049,10 @@ export function warmTheRest(left: Promise<void>): { fight: Promise<void>; built:
   want('fight');
   // The first hall builds each display model and playable copy together after the shaders.
   // The final effects in fightWarm wait for the loading screen to leave.
+  // (the partners wanted, a co-op room pressed: the heroes' warm-up begins, and they're warm with its pipelines)
+  void wanted('partners').then(() => want('heroes'));
   const heroes = firstHall ? Promise.all([wanted('heroes'), built]).then(() => {
+    markWarm('partners');
     markWarm('heroes');
   }) : warmNeed('heroes', jobs, async () => {
     await behind();

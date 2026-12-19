@@ -99,6 +99,10 @@ const leftCold = (visit, options) => options.coldReturn && visit === VISITS[0];
  *  its fight waited for a Start that never came, the run's 120 s out. */
 const staysBehind = (visit, options) => options.warmBehind && visit !== VISITS[0];
 
+/** Whether `visit` stays in its lobby with nothing waited for (`--stay`): the return alone, its walk (`--read`) run
+ *  as soon as the lobby has been watched `--seconds`. */
+const staysAtOnce = (visit, options) => options.stay && visit !== VISITS[0];
+
 /** Whether `visit` presses Change hero rather than Start (`--change-hero`): the return alone, as a first visit warms
  *  every hero for the hall it opens on, and a return's heroes are cold till something needs them. */
 const changesHero = (visit, options) => options.changeHero && visit !== VISITS[0];
@@ -128,6 +132,7 @@ const LEFT_NOTES = {
   warm: 'left without pressing Start, its fight warm all the same (warmed before the lobby): not a cold return',
   behind: `the fight not warm ${BEHIND_MOST_MS / 1000} s into the lobby: given up behind it (a frame held past the `
     + "game's WARM_BEHIND.heldMost, or a part cold), the rest left for Start",
+  stayed: 'stayed in its lobby, Start never pressed: its walk run as soon as it was watched (--stay)',
 };
 
 /** The lobby watched till the fight has warmed behind it and `AFTER_WARM_MS` more: null, or `behind` where it was
@@ -164,7 +169,8 @@ async function bootTraced(browser, page, url, visit, options, picture, setRate) 
   let left = null;
   if (options.bootTime || leftCold(visit, options)) left = (await page.evaluate(fightWarm)) ? 'warm' : 'cold';
   else {
-    if (staysBehind(visit, options)) left = await warmedBehind(page);
+    if (staysAtOnce(visit, options)) left = 'stayed';
+    else if (staysBehind(visit, options)) left = await warmedBehind(page);
     else if (changesHero(visit, options)) await hallOpened(page);
     else {
       await page.evaluate(startIfCold);

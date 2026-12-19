@@ -34,6 +34,7 @@ npm run stalls -- --scenario resolution --variants qualityVerylow --view third -
 npm run stalls -- --scenario drag --seconds 14 --js  # the window cut to 2/3 of its width and back, 10 times, fast
 npm run stalls -- --scenario news --seconds 5 --js --listed 30  # What's new opened, then the wheel over its columns
 npm run stalls -- --scenario hall --seconds 12 --listed 60 --js --return  # into the hall of heroes, a hero chosen there
+npm run stalls -- --scenario boot --cold-return --stay --seconds 6 --read @tools/stalls/walks/coopRoom.js --url "this?net=local"  # a co-op room opened soon after a return's lobby shows
 npm run stalls -- --scenario boot --url this,https://last-stand.cc/ --rounds 3  # the boot
 npm run stalls -- --scenario boot --cpu-slowdown 4 --js   # on a phone's CPU, its JS by function
 npm run stalls -- --scenario boot --url this,ref:HEAD~2 --rounds 3  # this tree beside a commit of its own
