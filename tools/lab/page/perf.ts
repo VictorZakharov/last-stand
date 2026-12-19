@@ -74,6 +74,8 @@ export interface PerfOptions {
   /** every partner of this class (`--partners-class`), else the other classes first */
   partnersClass?: string;
   partnersUnseen?: boolean;
+  /** the heroes' fewer triangles made by the game's worker before the phases, as in play, and timed */
+  detailWorker?: boolean;
   /** with `--partners`, this many frames in a row of them filmed before the phases (`--partners-film`) */
   partnersFilm?: number;
   /** with `--partners`, the whole screen pictured with them drawn whole and on the ladder (`--partners-pictures`) */
@@ -1186,7 +1188,7 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
   const unbudgeted = budget === undefined ? () => {} : (await import('./particleBudget')).budgeted(budget);
   const restore = await measuring(lab, options);
   const settling = await import('./perfSettled');
-  const settledFirst = await settling.settleBeforeTiming(lab);
+  const settledFirst = await settling.settleBeforeTiming(lab, options.detailWorker);
   const detailBack = settling.detailInWorkerWhileTimed();
   // (what's added to the scene from here on, said with its stack where it asks for a pipeline first: `lateLines`)
   const unwatched = watchAdds(G.scene);

@@ -19,14 +19,17 @@ export interface SimplifyAsked {
 export interface SimplifyMade {
   id: number;
   fewer: Uint32Array | null;
+  /** how long it took here (ms) */
+  ms: number;
 }
 
 const ready = MeshoptSimplifier.ready;
 
 self.onmessage = async (event: MessageEvent<SimplifyAsked>) => {
   await ready;
+  const began = performance.now();
   const { id, index, positions, detail, looks } = event.data;
   const fewer = simplifiedIndex(MeshoptSimplifier, index, positions, detail, looks && looksFrom(looks));
-  const made: SimplifyMade = { id, fewer };
+  const made: SimplifyMade = { id, fewer, ms: performance.now() - began };
   (self as unknown as Worker).postMessage(made, fewer ? [fewer.buffer] : []);
 };
