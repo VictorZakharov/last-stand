@@ -14,6 +14,7 @@
 // casting the still shadows (the hall's braziers).
 import { RUST } from '../engine';
 import { rustLook } from '../engine/custom';
+import { drawAsClusters } from '../engine/clustered';
 import { pavingLook } from '../engine/looks/paving';
 import { LanternPools } from '../engine/looks/lanternPools';
 import { hallStone } from '../engine/looks/hallStone';
@@ -3364,6 +3365,8 @@ function buildTrees(scene: Node, wall: Wall, obstacles: Obstacle[], spots: reado
     });
     barks.castShadow = barks.receiveShadow = true;
     barks.name = `village trees' bark: ${TREE_KINDS[VILLAGE_KINDS[k]].preset}`;
+    // (its trees stand still: drawn as clusters where the engine can, engine/clustered.ts)
+    drawAsClusters(barks);
     const drawnBark = cullInCells(barks, eachInstance), drawnCrowns: Mesh[][] = [];
     scene.add(...asTree(...drawnBark));
     for (const { mesh, name } of crowns) {

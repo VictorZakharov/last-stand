@@ -8,6 +8,7 @@ import { perfClock } from '../core/perfClock';
 import { setWebGL2Readback } from '../core/textures';
 import { cullForEngine } from '../world/doorways';
 import { sceneHeld } from './heldScene';
+import { clusteredHeight } from './clustered';
 import { farHandOver } from '../entities/models/farDetail';
 import { rustCallsReady } from './rustCalls';
 import { AHEAD, PIPELINES, pipelinesAside } from './pipelinesAside';
@@ -335,6 +336,7 @@ export function drawRust(scene: World, camera: PerspectiveCamera, time: number, 
   const began = perfClock.now();
   // (the doorways' cull, which leaves nothing between its two halves: `world/doorways.ts`)
   const shown = TUNE.doorways ? cullForEngine(camera) : null;
+  clusteredHeight(sceneAt.height);
   if (RUST.captureNext) {
     RUST.tape = bridge.capture(width, height, RUST.captureNext, scene, camera, time, renderer, grade);
     RUST.captureNext = 0;
