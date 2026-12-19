@@ -8,13 +8,13 @@
 // `_coop.scss`; the page's stay, out of sight (`.kit-mirror`): `coop.ts` writes them as before, and the panels here
 // follow them each frame.
 import { Panel, onFrame, type Scaled } from './kit/panel';
-import { cachedId } from './domCache';
 import { standIn } from './kit/press';
 import { input } from '../core/input';
 import { uiScales } from './scale';
 import { now, reducedMotion, spinTurn } from './kit/motion';
 import { measure, type TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
+import { cachedId } from './domCache';
 import { classDefault, hasClassDefault, paintBust, paintClassIcon, paintLoading, paintMend, paintPlusDisc }
   from './partyArt';
 
@@ -100,21 +100,72 @@ let rootTouch = false;
 let rootFit: Fit = ROOMY;
 let cards: Drawn[] = [];
 
-/** The cards as the page has them. */
+/** A card's parts on the page, found once: `ui/coop.ts` makes each card whole and keeps it (`tagFor`). Found
+ *  afresh each frame, they were six `querySelector`s a card a frame (#1568). */
+interface CardParts {
+  portrait: HTMLElement | null;
+  fill: HTMLElement | null;
+  name: HTMLElement | null;
+  cls: HTMLElement | null;
+  state: HTMLElement | null;
+}
+const partsKept = new WeakMap<Element, CardParts>();
+
+/** `frame`'s parts, found the first time it's asked of. */
+function partsOf(frame: HTMLElement): CardParts {
+  let parts = partsKept.get(frame);
+  if (parts) return parts;
+  const part = (selector: string): HTMLElement | null => frame.querySelector<HTMLElement>(selector);
+  parts = {
+    portrait: part('.pf-portrait'), fill: part('.pf-fill'), name: part('.pf-name'), cls: part('.pf-class'),
+    state: part('.pf-state'),
+  };
+  partsKept.set(frame, parts);
+  return parts;
+}
+
+/** Whether a class list read as one string (`className`) has `name`. */
+const hasClass = (classes: string, name: string): boolean => ` ${classes} `.includes(` ${name} `);
+
+/** The page's card frames: `#party`'s children, every one a card (`tagFor` in `ui/coop.ts`). */
+const framesOf = (page: HTMLElement): HTMLElement[] => [...page.children] as HTMLElement[];
+
+/** the cards as last read, and a watch on the page whose records say it was written (`cardsOf`) */
+let cardsKept: { page: HTMLElement; cards: Card[] | null; watch: MutationObserver } | null = null;
+
+/** The cards as the page has them, read again only after `ui/coop.ts` wrote them: read each frame, a party of four
+ *  was some 40 reads of the page a frame (#1568). */
 function cardsOf(page: HTMLElement): Card[] {
-  return [...page.querySelectorAll<HTMLElement>('.pf')].map((frame) => {
-    const classes = frame.classList;
-    const portrait = frame.querySelector<HTMLElement>('.pf-portrait');
-    const fill = frame.querySelector<HTMLElement>('.pf-fill');
+  if (cardsKept?.page !== page) {
+    cardsKept?.watch.disconnect();
+    const made: { page: HTMLElement; cards: Card[] | null; watch: MutationObserver } = {
+      page, cards: null, watch: null!,
+    };
+    made.watch = new MutationObserver(() => { made.cards = null; });
+    made.watch.observe(page, { subtree: true, attributes: true, childList: true, characterData: true });
+    cardsKept = made;
+  }
+  if (cardsKept.watch.takeRecords().length > 0) cardsKept.cards = null;
+  cardsKept.cards ??= readCards(page);
+  return cardsKept.cards;
+}
+
+/** The cards read off the page. */
+function readCards(page: HTMLElement): Card[] {
+  return framesOf(page).map((frame) => {
+    const classes = frame.className;
+    const { portrait, fill, name, cls, state } = partsOf(frame);
+    const picture = portrait?.firstElementChild;
     return {
-      self: classes.contains('self'), down: classes.contains('down'),
-      out: classes.contains('out'), healed: classes.contains('healed'),
-      host: !!portrait?.classList.contains('host'), accent: frame.style.getPropertyValue('--class-colour') || '#fff',
-      name: frame.querySelector('.pf-name')?.textContent ?? '', cls: frame.querySelector('.pf-class')?.textContent ?? '',
-      classId: frame.dataset.cls ?? (frame.querySelector('.pf-class')?.textContent ?? '').toLowerCase(),
+      self: hasClass(classes, 'self'), down: hasClass(classes, 'down'),
+      out: hasClass(classes, 'out'), healed: hasClass(classes, 'healed'),
+      host: !!portrait && hasClass(portrait.className, 'host'),
+      accent: frame.style.getPropertyValue('--class-colour') || '#fff',
+      name: name?.textContent ?? '', cls: cls?.textContent ?? '',
+      classId: frame.dataset.cls ?? (cls?.textContent ?? '').toLowerCase(),
       fill: (parseFloat(fill?.style.width ?? '') || 0) / 100,
-      state: frame.querySelector('.pf-state')?.textContent ?? '',
-      image: portrait?.hidden ? null : portrait?.querySelector('img') ?? null,
+      state: state?.textContent ?? '',
+      image: portrait?.hidden || !(picture instanceof HTMLImageElement) ? null : picture,
     };
   });
 }
@@ -270,7 +321,7 @@ function follow(): void {
   root.style({ inset: placeNow(touch) });
   while (cards.length > all.length) cards.pop()!.card.remove();
   while (cards.length < all.length) cards.push(cardIn(root, fit));
-  const frames = [...page.querySelectorAll('.pf')];
+  const frames = framesOf(page);
   all.forEach((card, at) => {
     followCard(cards[at], card, fit);
     standIn(frames[at], cards[at].card);
@@ -291,7 +342,7 @@ export interface CardDrawn {
 
 /** The cards as drawn now, in the page's order. */
 export function partyCardsDrawn(): CardDrawn[] {
-  const page = document.getElementById('party');
+  const page = cachedId('party');
   const all = page ? cardsOf(page) : [];
   return cards.slice(0, all.length).map((drawn, at) => {
     const border = drawn.card.styled.border ?? 0;
@@ -310,6 +361,6 @@ export function partyCardsDrawn(): CardDrawn[] {
 
 /** The party's frames drawn by the engine from now on, the page's own out of sight. */
 export function drawParty(): void {
-  document.getElementById('party')?.classList.toggle('kit-mirror', true);
+  cachedId('party')?.classList.toggle('kit-mirror', true);
   onFrame(follow);
 }

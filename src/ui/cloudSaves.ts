@@ -15,7 +15,7 @@ import { sfx } from '../core/audio';
 import { aboveKeyboard } from './aboveKeyboard';
 import { leaveFullScreen, suspendAutoFullScreen } from './autoFullScreen';
 import { fullScreenTrip } from './fullScreenTrip';
-import { idOpen } from './domCache';
+import { idOpen, showId } from './domCache';
 import type { Item, Profile } from '../types';
 
 const $ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
@@ -63,7 +63,7 @@ let cancelGoogle: (() => void) | null = null;
 export function closeDialog(): void {
   cancelGoogle?.();
   cancelGoogle = null;
-  $('#cloud-dialog').classList.add('hidden');
+  showId('cloud-dialog', false);
   $('#cloud-dialog').classList.remove('typing');
 }
 
@@ -242,7 +242,8 @@ function dialog(title: string, html: string, buttons: Button[]): void {
   for (const el of box.querySelectorAll('.cd-side[data-keep]')) {
     el.addEventListener('click', () => lightSide(box, (el as HTMLElement).dataset.keep as 'here' | 'cloud'));
   }
-  box.classList.remove('hidden', 'typing');
+  box.classList.remove('typing');
+  showId('cloud-dialog', true);
   (row.firstElementChild as HTMLElement | null)?.focus();
 }
 

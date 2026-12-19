@@ -141,8 +141,27 @@ function linesIn(lines: (RunLine | undefined)[], room: number): number {
 /** Its lines brought up to the page's: made as they come, taken away as they go, shut showing the newest alone, as
  *  many as stand in `room` css px (on touch, under the status row: both stand in the window's left column there,
  *  and a phone's short window had its effects' lines over the chat's, `lab ui --states statusManyChatTouch`). */
+/** the chat's lines as last found, and a watch on its page whose records say they were written (`rowsOf`) */
+const rowsKept = new WeakMap<HTMLElement, { rows: HTMLElement[] | null; watch: MutationObserver }>();
+
+/** `page`'s lines, found again only after its markup was written (`chat.ts` adds and drops them): found each frame,
+ *  they were a query a frame of a party's fight (#1568). */
+function rowsOf(page: HTMLElement): HTMLElement[] {
+  let kept = rowsKept.get(page);
+  if (!kept) {
+    const made: { rows: HTMLElement[] | null; watch: MutationObserver } = { rows: null, watch: null! };
+    made.watch = new MutationObserver(() => { made.rows = null; });
+    made.watch.observe(page, { childList: true, subtree: true });
+    rowsKept.set(page, made);
+    kept = made;
+  }
+  if (kept.watch.takeRecords().length > 0) kept.rows = null;
+  kept.rows ??= [...page.querySelectorAll<HTMLElement>('.chat-log .chat-line')];
+  return kept.rows;
+}
+
 function followLines(c: Chat, page: HTMLElement, open: boolean, room: number): void {
-  const rows = [...page.querySelectorAll<HTMLElement>('.chat-log .chat-line')];
+  const rows = rowsOf(page);
   const shut = linesIn(rows.map((row) => c.lines.get(row)), room);
   for (const [row, line] of c.lines) {
     if (row.isConnected) continue;
@@ -289,6 +308,8 @@ const mirrored = new WeakSet<HTMLElement>();
 
 /** The chat drawn by the engine from now on, the page's own out of sight. */
 export function drawChat(): void {
+  // (each put out of sight once it's made: `ui/chat.ts` makes them as co-op first needs them; written every frame,
+  // two of the frame's DOM writes, #1568)
   onFrame(() => {
     const c = cachedId('chat');
     if (c && !mirrored.has(c)) { c.classList.toggle('kit-mirror', true); mirrored.add(c); }

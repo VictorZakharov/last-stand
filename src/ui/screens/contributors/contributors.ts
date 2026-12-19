@@ -13,7 +13,7 @@ import { villageUse } from '../../../game/villageUses';
 import { showVillageCard } from '../../villageCard';
 import { openPanels } from '../../menus';
 import { sfx } from '../../../core/audio';
-import { idOpen } from '../../domCache';
+import { idOpen, showId } from '../../domCache';
 import { CONTRIBUTORS, initialsOf, type Contributor } from '../../../data/contributors';
 import { drawContributors } from './contributorsSheet';
 
@@ -130,8 +130,8 @@ function card(who: Contributor): HTMLElement {
 /** The window shown, or put away. */
 export function showContributors(on: boolean): void {
   const b = box();
-  if (!b || b.classList.contains('hidden') === !on) return;
-  b.classList.toggle('hidden', !on);
+  if (!b || contributorsOpen() === on) return;
+  showId('contributors', on);
   if (on) {
     scrollToTop(b.querySelector('.cb-list')!);
     fetchAvatars(b);

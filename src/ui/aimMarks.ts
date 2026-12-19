@@ -4,7 +4,6 @@
 // were `#crosshair`, `#charge-ring` and `#look-hint`, styled by `_hud.scss`; the page's stay, out of sight
 // (`.kit-mirror`), what shows them toggling their classes as before, and the panels here follow them each frame.
 import { Panel, onFrame } from './kit/panel';
-import { cachedId } from './domCache';
 import { standIn } from './kit/press';
 import { along, easeOut, keyframed, now, reducedMotion } from './kit/motion';
 import { chargeRing } from './chargeMark';
@@ -12,6 +11,7 @@ import type { TextStyle } from './overlay/paint';
 import type { Length } from '../engine/ui';
 import { uiScales } from './scale';
 import { shownIf } from './kit/shownOnPage';
+import { cachedId } from './domCache';
 
 /** the crosshair's box and its bars' width, at rest and at full draw (px); its colour so */
 const CROSS = 22;
@@ -86,7 +86,7 @@ function make(): Marks {
   // (its padding `0.5em 1em` of its 15 px)
   const hint = new Panel(hintRoot, { padding: [7.5, 15] }, { fill: 'rgba(8,8,14,.75)', radius: 6 });
   for (const [id, panel] of [['crosshair', cross], ['charge-ring', ring], ['look-hint', hint]] as const) {
-    const page = document.getElementById(id);
+    const page = cachedId(id);
     if (page) standIn(page, panel);
   }
   return { root, cross, bars, ring, hintRoot, hint };
@@ -171,6 +171,6 @@ export function finishBeat(): void {
 
 /** The marks drawn by the engine from now on, the page's own out of sight. */
 export function drawAimMarks(): void {
-  for (const id of ['crosshair', 'charge-ring', 'look-hint']) document.getElementById(id)?.classList.toggle('kit-mirror', true);
+  for (const id of ['crosshair', 'charge-ring', 'look-hint']) cachedId(id)?.classList.toggle('kit-mirror', true);
   onFrame(followAimMarks);
 }

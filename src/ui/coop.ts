@@ -28,7 +28,7 @@ import { drawText, measure, OUTLINE, type TextStyle } from './overlay/paint';
 import { renderLobbyOptions } from './menus';
 import { openSaves } from './saves';
 import { isTouch } from './touch';
-import { cachedId, idOpen } from './domCache';
+import { cachedId, idOpen, showId } from './domCache';
 import { sfx } from '../core/audio';
 import { lookFacing, viewSettled } from '../core/renderer';
 import { reportLinks, bindReportLinks } from './netHud';
@@ -165,7 +165,7 @@ export function holdRevive(on: boolean): void {
 export function initCoop(): void {
   $('#btn-coop-close').onclick = () => { sfx.click(); openCoop(false); };
   $('#coop').onclick = (e) => { if (e.target === $('#coop')) openCoop(false); };
-  const rv = $('#btn-revive');
+  const rv = cachedId('btn-revive')!;
   const hold = (on: boolean) => (e: Event) => { e.preventDefault(); touchRevive = on; };
   rv.addEventListener('pointerdown', hold(true));
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) rv.addEventListener(ev, hold(false));
@@ -306,7 +306,7 @@ export function layOutCoopAhead(look: typeof server | null): void {
     renderCoop();
   }
   server = was;
-  $('#coop').classList.toggle('hidden', !look);
+  showId('coop', !!look);
 }
 
 /** Whether the room dialog is up. */
@@ -315,7 +315,7 @@ dialog({ open: () => coopOpen(), close: () => openCoop(false) });
 
 export function openCoop(open: boolean, tab?: Pane): void {
   if (open && tab) pane = tab;
-  $('#coop').classList.toggle('hidden', !open);
+  showId('coop', open);
   watchFriends(open);
   if (!open) { watchRooms(false); return; }
   if (session.status === 'off' || session.status === 'failed') void checkServer();
@@ -1501,7 +1501,7 @@ export function updateCoopHud(): void {
     return;
   }
   // out of the run and watching: our bars, skills and spoils have nothing more to show
-  $('#hud').classList.toggle('watching', !!G.player.out);
+  cachedId('hud')!.classList.toggle('watching', !!G.player.out);
   const others = G.players.filter((p) => !p.local);
   for (const p of [G.player, ...others]) {
     const t = tagFor(p);
@@ -1524,7 +1524,7 @@ export function updateCoopHud(): void {
 
   // down: how long is left, and that a teammate can help
   const me = G.player;
-  const note = $('#down-note');
+  const note = cachedId('down-note')!;
   const down = me.downed && !me.out && !G.run?.trialEnd;
   note.classList.toggle('hidden', !down);
   if (down) {
@@ -1536,14 +1536,17 @@ export function updateCoopHud(): void {
         : `${esc(raiser ? nameOf(raiser) : 'A teammate')} is raising you…`
       : G.run?.topts.trial ? 'A teammate can revive you.'
       : `Bleeding out in ${Math.ceil(me.bleed)}s. A teammate can revive you.`;
-    note.innerHTML = `<b>You are down</b><span>${raising}</span>
+    // (written only as it changes: set each frame, every frame down rebuilt the note, #1568)
+    const said = `<b>You are down</b><span>${raising}</span>
       <div class="dn-bar"><div style="width:${(me.revive * 100).toFixed(0)}%"></div></div>`;
+    if (said !== downSaid) note.innerHTML = said;
+    downSaid = said;
   }
 
   // watching the rest of the run: who, and the controls (game/spectate.ts)
   const watching = !!me.out && !!G.run && G.run.phase !== 'over' && others.some((p) => p.inRun);
-  const spec = $('#spectate');
-  spec.classList.toggle('hidden', !watching || !$('#summary').classList.contains('hidden'));
+  const spec = cachedId('spectate')!;
+  spec.classList.toggle('hidden', !watching || idOpen('summary'));
   if (watching) sayWatching(spec);
 
   // a downed partner: the marker on the one he raises, else the one he points at in reach, else the nearest (or at
@@ -1553,10 +1556,13 @@ export function updateCoopHud(): void {
   markDowned(downed, near);
   promptRaise(downed, near);
   outlineDowned(G.players.filter((p) => p.downed && p.inRun && !p.out));
-  const rv = $('#btn-revive');
+  const rv = cachedId('btn-revive')!;
   rv.classList.toggle('hidden', !(near && isTouch()));
   if (!near) touchRevive = false;
 }
+
+/** the downed note's markup as last written (`updateCoopHud`) */
+let downSaid = '';
 
 /** the outline round a hero down in the run (as Quarry Mark's round a foe: red reads as "down" on any ground) */
 const DOWN_OUTLINE = 0xff3030;

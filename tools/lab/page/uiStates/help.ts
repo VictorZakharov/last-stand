@@ -1,5 +1,5 @@
 // `lab ui`'s `help` state (`../uiKit.ts` `Steps`): How to play.
-import { showHelp } from '../../../../src/ui/menus';
+import { hideHelp, showHelp } from '../../../../src/ui/menus';
 import { asked, caught } from '../uiKit';
 import type { Found, Steps } from '../uiKit';
 import type { Lab } from '../lab';
@@ -15,7 +15,7 @@ function openHelp(): void {
 }
 
 function closeHelp(): void {
-  document.getElementById('help')!.classList.add('hidden');
+  hideHelp();
 }
 
 /**

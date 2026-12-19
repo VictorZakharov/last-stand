@@ -44,7 +44,7 @@ import { anchorLabel, promptArt } from '../../floaters';
 import { ORDER, type Label } from '../../overlay/layer';
 import { CLASSES } from '../../../data/classes';
 import { sfx } from '../../../core/audio';
-import { idOpen } from '../../domCache';
+import { idOpen, showId } from '../../domCache';
 import { markWhileShown } from '../../shownMark';
 import type { Player } from '../../../entities/player';
 import type { Item, Slot } from '../../../types';
@@ -145,7 +145,7 @@ export function openInspect(p: Player): void {
   openedAt = distanceTo(p);
   shownFor = p;
   shownId = peerIdOf(p);
-  $('#inspect').classList.remove('hidden');
+  showId('inspect', true);
   sfx.click();
   renderInspect();
 }
@@ -155,7 +155,7 @@ export function closeInspect(): void {
   if (!shownFor && !inspectOpen()) return;
   shownFor = null;
   hideTooltip();
-  $('#inspect').classList.add('hidden');
+  showId('inspect', false);
 }
 
 /** Partner `p`'s card as this window shows his items: a row a slot. */

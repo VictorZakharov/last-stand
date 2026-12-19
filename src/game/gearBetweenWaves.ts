@@ -6,6 +6,7 @@
 // run (`ui/menus.ts`), the stash stays at the chest, and a change of gear keeps his health's share
 // (`gearChangedInRun` in main.ts): no heal for a swap. The panels go as the choice does: the next wave's countdown,
 // the bank, a fall.
+import { setIdClass } from '../ui/domCache';
 import { G } from '../state';
 import { barLayout, openPanels, panelsOpen, showMenu } from '../ui/menus';
 
@@ -21,7 +22,7 @@ let beside = false;
 function barBeside(on: boolean): void {
   if (on === beside) return;
   beside = on;
-  document.getElementById('hud')?.classList.toggle('bag-beside', on);
+  setIdClass('hud', 'bag-beside', on);
 }
 
 /** Whether the inventory can be opened now: a run's wave cleared, its choice still to come for this player. */

@@ -4,11 +4,11 @@
 // each step eased). The page's `#banner` stays, out of sight (`.kit-mirror`): `banner()` writes its words and counts
 // each showing (`data-shown`), which begins the panel's again, and hides it as its time is up.
 import { Panel, onFrame } from './kit/panel';
-import { cachedId } from './domCache';
 import { standIn } from './kit/press';
 import { along, ease, keyframed, now } from './kit/motion';
 import type { TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
+import { cachedId } from './domCache';
 
 const TITLE: TextStyle = {
   face: 'display', size: 54, weight: 900, spacing: 4, color: '#f3e1b0', shadows: [
@@ -72,6 +72,6 @@ function follow(): void {
 
 /** The banner drawn by the engine from now on, the page's own out of sight. */
 export function drawBanner(): void {
-  document.getElementById('banner')?.classList.toggle('kit-mirror', true);
+  cachedId('banner')?.classList.toggle('kit-mirror', true);
   onFrame(follow);
 }

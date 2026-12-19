@@ -6,7 +6,6 @@
 // `--clear-y`), which the column here follows each frame. Its sizes are px of the lobby's layout (`#diag` was scaled
 // by `--ui` whole).
 import { Panel, onFrame } from './kit/panel';
-import { cachedId } from './domCache';
 import { pressable, standIn } from './kit/press';
 import { runsOf, RunLine, type StyleOf } from './kit/runs';
 import { scrolls } from './kit/scroll';
@@ -15,6 +14,7 @@ import { input } from '../core/input';
 import { BOLD, DIM, FRAME_LOOK, INK_DIM, MONO, RULE, accent, chWidth, faded } from './diagFrame';
 import { drawNetLog } from './netLogPanels';
 import type { TextStyle } from './overlay/paint';
+import { cachedId, readWhenWritten } from './domCache';
 
 /** the column's corner (px of the lobby's layout), its top on touch (px of the touch controls'), its gap */
 const CORNER = 10;
@@ -127,7 +127,7 @@ function followPerf(perf: Perf, page: HTMLElement): void {
   const colour = page.classList.contains('bad') ? PF.bad : page.classList.contains('warn') ? PF.warn : PF.steady;
   const border = page.classList.contains('held') ? '#f0c860' : perf.hovered ? accent() : FRAME_LOOK.border;
   // (on touch, with the move stick there, it lets the stick have what's under it: `ui/touch.ts` copies on a tap)
-  const touchPad = input.touchMode && !document.getElementById('touch')?.classList.contains('hidden');
+  const touchPad = input.touchMode && !cachedId('touch')?.classList.contains('hidden');
   perf.root.look({ border, hits: !touchPad });
   perf.root.style(mini
     ? { width: 'auto', padding: [5, 8], direction: 'row', wrap: said, alignItems: 'center', gap: [8, 0] }
@@ -188,19 +188,19 @@ function placeOf(diag: HTMLElement): { top: number; left: number; most: number }
   };
 }
 
+/** whether the column shows: past the boot, with any of its overlays shown; read again only after a class or a child
+ *  of its is written (#1568) */
+const columnShows = readWhenWritten(() => cachedId('diag'),
+  (diag) => !diag.classList.contains('booting')
+    && [...diag.children].some((overlay) => !overlay.classList.contains('hidden')),
+  false, { attributes: ['class'], words: false });
+
 /** The column brought up to the page's `#diag`. */
 function follow(): void {
   const diag = cachedId('diag');
   const page = cachedId('perf');
   if (!diag || !page) return;
-  let anyShown = false;
-  if (!diag.classList.contains('booting')) {
-    const kids = diag.children;
-    for (let i = 0; i < kids.length; i++) {
-      if (!kids[i].classList.contains('hidden')) { anyShown = true; break; }
-    }
-  }
-  const shows = anyShown;
+  const shows = columnShows();
   if (!column && !shows) return;
   if (!column) {
     const root = new Panel(null, { position: 'absolute', direction: 'column', alignItems: 'start', gap: GAP }, {},
@@ -217,6 +217,6 @@ function follow(): void {
 
 /** The overlays down the left drawn by the engine from now on, the page's own out of sight. */
 export function drawDiag(): void {
-  for (const id of ['perf', 'net', 'blog']) document.getElementById(id)?.classList.toggle('kit-mirror', true);
+  for (const id of ['perf', 'net', 'blog']) cachedId(id)?.classList.toggle('kit-mirror', true);
   onFrame(follow);
 }

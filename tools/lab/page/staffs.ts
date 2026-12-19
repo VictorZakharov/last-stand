@@ -44,6 +44,12 @@ export interface StaffsOptions {
 /** a struck foe is frozen for this long (s) and given this much life: it stands and outlives every blow */
 const HELD_STILL = 999;
 const SPARE_LIFE = 1e6;
+
+/** Whether the page hides the browser's cursor under a charge's: its root's flag (main's class, an A/B's other side). */
+function browserCursorHidden(): boolean {
+  const root = document.documentElement;
+  return root.hasAttribute('data-kit-charging') || root.classList.contains('charging');
+}
 /** how far ahead of the hero the measures aim (m) */
 const AIM_AHEAD = 7;
 /** the frames a spawned foe is given to rise */
@@ -436,7 +442,7 @@ function readMark(lab: Lab): Mark {
     ringShown: !ring.classList.contains('hidden'),
     filled: slid ? 1 - Number(slid[1]) / 100 : 0,
     drawn: (turned[0] + turned[1]) / 360,
-    browserCursorHidden: document.documentElement.classList.contains('charging'),
+    browserCursorHidden: browserCursorHidden(),
     cursorOff: Math.hypot(box.left + CURSOR_POINT.x - input.mouse.x, box.top + CURSOR_POINT.y - input.mouse.y),
     cursorSize: box.width / CURSOR_SIZE,
   };

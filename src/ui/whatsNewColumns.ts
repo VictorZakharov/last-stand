@@ -13,6 +13,7 @@
 import { drawnFor } from './kit/press';
 import { panelLaidGen, type Panel } from './kit/panel';
 import { uiScales } from './scale';
+import { cachedQuery } from './domCache';
 
 /** the list's padding under its lines (px of the reference layout: `.wn-list` in `whatsNewSheet.ts`) */
 const LIST_FOOT = 4;
@@ -26,7 +27,6 @@ export const COLUMNS_KEY = { byDrawn: false };
 /** what the columns were last worked out for ('' where none are) */
 let laidFor = '';
 /** Cached `.wn-list` element and last layout generation checked so idle frames skip DOM & panel scans. */
-let cachedList: Element | null = null;
 let checkedGen = -1;
 let checkedCount = -1;
 let checkedPanel: Panel | null = null;
@@ -99,11 +99,35 @@ function unmark(list: Element): void {
   revision++;
 }
 
+/** The list's lines and its first day's heading, as found when it was last written. */
+interface ListParts {
+  cells: Element[];
+  firstHeading: Element | null;
+}
+let partsKept: ListParts | null = null;
+/** a watch on the list, its records saying it was written (`partsOf`) */
+let listWatch: MutationObserver | null = null;
+
+/** `list`'s lines and first heading, found again only after it was written (`whatsNew.ts` writes it as the menu's
+ *  news change): found each frame, they were two queries a frame of every phase of play (#1568). The lines' own
+ *  `top` marks, written here, are no change of what's found. */
+function partsOf(list: Element): ListParts {
+  if (!listWatch) {
+    listWatch = new MutationObserver(() => { partsKept = null; });
+    listWatch.observe(list, { childList: true, subtree: true });
+  }
+  if (partsKept && listWatch.takeRecords().length === 0) return partsKept;
+  partsKept = {
+    cells: [...list.querySelectorAll(':scope > .wn-cell')],
+    firstHeading: list.querySelector('.wn-day:not(.again)'),
+  };
+  return partsKept;
+}
+
 /** Each column's first line given its day's heading, where the list's columns stand side by side (`across`): read
  *  while the list is laid out, its tab shown or not; its marks kept while it isn't (the menu shut). */
 export function headColumns(across: boolean): void {
-  if (!cachedList || !cachedList.isConnected) cachedList = document.querySelector('#pause .pb-news .wn-list');
-  const list = cachedList;
+  const list = cachedQuery('#pause .pb-news .wn-list');
   const panel = list ? drawnFor(list) : null;
   if (!list || !panel) return;
   const gen = panelLaidGen(panel);
@@ -118,8 +142,7 @@ export function headColumns(across: boolean): void {
     unmark(list);
     return;
   }
-  const cells = [...list.querySelectorAll(':scope > .wn-cell')];
-  const firstHeading = list.querySelector('.wn-day:not(.again)');
+  const { cells, firstHeading } = partsOf(list);
   const heading = firstHeading ? heightOf(firstHeading) : 0;
   const last = cells.length ? drawnFor(cells[cells.length - 1])?.rect() : null;
   if (heading <= 0 || !last) return;

@@ -13,7 +13,7 @@ import { autoPickup, AUTO_KEY } from '../game/floorAuto';
 import { bindTooltip, hideTooltip, type TooltipContent } from './tooltip';
 import { onFrame } from './kit/panel';
 import { input } from '../core/input';
-import { cachedId } from './domCache';
+import { cachedId, idHas } from './domCache';
 import { panelsOpen } from './menus';
 import { villageCardOf } from './villageCard';
 
@@ -57,8 +57,7 @@ function made(): HTMLElement {
 /** Whether a skill bar shows: a run's, or the lobby's practice and bag (ui/hud.ts `showHud`). */
 function barShows(): boolean {
   if (G.mode === 'run') return true;
-  const hud = cachedId('hud');
-  return !!hud && (hud.classList.contains('practice') || hud.classList.contains('bag'));
+  return idHas('hud', 'practice') || idHas('hud', 'bag');
 }
 
 /** Whether the mark shows now: autopickup on, and its corner not under the bag or a village card where it's there. */

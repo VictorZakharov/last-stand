@@ -7,6 +7,7 @@
 // which must be caught.
 import { G } from '../../../src/state';
 import { closeInspect, openInspect } from '../../../src/ui/screens/inspect/inspect';
+import { showRoot } from './rootShown';
 import { boxOf, elementUnder } from './lab';
 import type { Lab } from './lab';
 import { plantLayout } from './kitPlant';
@@ -80,14 +81,13 @@ function buttonsFit(state: string, touch: boolean, buttons: HTMLElement[]): { pr
 
 /** The ask to be friends with the inspect window put away for a moment: within the window, its buttons fitting. */
 async function askAlone(lab: Lab, state: string, touch: boolean): Promise<string[]> {
-  const window = document.querySelector('#inspect')!;
-  window.classList.add('hidden');
+  showRoot('inspect', false);
   await lab.step(KIT_FRAMES);
   const ask = boxOf(document.querySelector('#befriend-ask')!);
   const problems = within(ask) ? [] : [`${state}: the ask to be friends leaves the window`];
   const buttons = [...document.querySelectorAll<HTMLElement>('#befriend-ask .btn')];
   problems.push(...buttonsFit(state, touch, buttons).problems);
-  window.classList.remove('hidden');
+  showRoot('inspect', true);
   await lab.step(KIT_FRAMES);
   return problems;
 }

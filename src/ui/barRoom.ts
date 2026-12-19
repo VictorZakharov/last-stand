@@ -9,10 +9,10 @@ import { pageHotbarWidth } from './hotbarPanel';
 import { kitFrame } from './kit/kitCounts';
 import { KEYS_OVER, NARROW, ORB_ROOM, TOGGLE, TOUCH } from './barMeter';
 import { BAR_ORNAMENTS } from './barPlants';
-import { cachedId } from './domCache';
+import { cachedId, idHas } from './domCache';
 
 /** Whether the bottom bar is the bag's key bar now (`#hud.bag`: the bag open on a desktop). */
-export const inBag = (): boolean => !!cachedId('hud')?.classList.contains('bag');
+export const inBag = (): boolean => idHas('hud', 'bag');
 
 /** what a harness holds (`lab ui --states gearBetween --canary`): `asideOff` leaves the bar in the window's
  *  middle with the bag open between waves, as it stood under the bag's panel; `orbsOff` leaves its orbs out;
@@ -29,9 +29,7 @@ const FIT = { step: 0.05, least: 0.5 };
  *  own bar with the inventory open between waves (`#hud.bag-beside`, game/gearBetweenWaves.ts), which keeps its
  *  keys as they are: no chevron, no book. */
 export function besideBag(): boolean {
-  const hud = cachedId('hud');
-  if (!hud) return false;
-  return hud.classList.contains('bag') || (hud.classList.contains('bag-beside') && !BAR_ASIDE.asideOff);
+  return idHas('hud', 'bag') || (idHas('hud', 'bag-beside') && !BAR_ASIDE.asideOff);
 }
 
 /** Fit the whole strip, including both sprays and the bag's chevron. Below the

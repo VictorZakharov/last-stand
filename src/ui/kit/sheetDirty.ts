@@ -178,6 +178,14 @@ function notifyRecords(records: MutationRecord[]): void {
   for (const [target, change] of seen) concerned(target, change);
 }
 
+/** Whether an event at `target` can change nothing a tree reads: the focus given to the page itself (the body, the
+ *  document), as a press on the canvas gives it back (`ui/focus.ts`). Told as a change of the body, which holds
+ *  every tree, it followed all of them whole, the pause menu's 661 nodes among them, at each press of a fight (`lab
+ *  domcalls`, #1568); no rule reads the body's focus. */
+function outsideEveryTree(target: EventTarget | null): boolean {
+  return target === document || target === document.body || target === document.documentElement;
+}
+
 /** The page watched for what makes a tree follow again, once the first tree is made. */
 function watch(): void {
   if (observer || typeof MutationObserver === 'undefined') return;
@@ -186,6 +194,7 @@ function watch(): void {
     characterData: true, attributeOldValue: true });
   for (const type of ['focusin', 'focusout', 'input', 'change', 'load', 'toggle']) {
     window.addEventListener(type, (event) => {
+      if (outsideEveryTree(event.target)) return;
       if (event.target instanceof Node) concerned(event.target);
       else followAll();
     }, { capture: true, passive: true });

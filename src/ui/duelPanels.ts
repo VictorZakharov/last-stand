@@ -5,12 +5,12 @@
 // by it. The page's stay, out of sight (`.kit-mirror`): `duelHud.ts` writes them as before, and the panels here
 // follow them each frame.
 import { Panel, onFrame } from './kit/panel';
-import { cachedId } from './domCache';
 import { pressable, shownBox, standIn, type PressState } from './kit/press';
 import { input } from '../core/input';
 import { uiScales } from './scale';
 import type { Shadow, TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
+import { cachedId } from './domCache';
 
 const FRAME = '#a07c46';
 const INK = '#e6dcc8';
@@ -207,7 +207,7 @@ function placeOf(shown: Result): { top: number; wide: number } {
   let reach = 0;
   let under = 0;
   for (const [id, left] of [['party', true], ['minimap-wrap', false]] as const) {
-    const element = document.getElementById(id);
+    const element = cachedId(id);
     if (!element || !shownOnPage(element)) continue;
     const box = shownBox(element);
     if (!box.height || box.bottom <= top || box.top >= top + card.h) continue;
@@ -220,7 +220,7 @@ function placeOf(shown: Result): { top: number; wide: number } {
 
 /** The duel's score and result drawn by the engine from now on, the page's own out of sight. */
 export function drawDuelPanels(): void {
-  for (const id of ['duel-score', 'duel-result']) document.getElementById(id)?.classList.toggle('kit-mirror', true);
+  for (const id of ['duel-score', 'duel-result']) cachedId(id)?.classList.toggle('kit-mirror', true);
   onFrame(() => {
     followScore();
     followResult();

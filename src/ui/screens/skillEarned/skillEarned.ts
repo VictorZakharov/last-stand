@@ -14,7 +14,7 @@ import { wasPressed } from '../../../core/input';
 import { parchmentSounds } from '../../../core/sounds/parchment';
 import { screen } from '../../screenKit';
 import { dialog } from '../../dialogs';
-import { cachedId, idOpen } from '../../domCache';
+import { cachedId, idOpen, showId } from '../../domCache';
 import { isTouch } from '../../touch';
 import { skillArt } from '../../skillArt';
 import { wayStep } from '../../../game/trialRise';
@@ -46,7 +46,7 @@ export const skillEarnedOpen = (): boolean => idOpen('skill-earned');
 /** Which step shows: 1 the skill, 2 how to change skills (0: none). */
 export function skillEarnedStep(): number {
   const card = box();
-  if (!card || card.classList.contains('hidden')) return 0;
+  if (!card || !skillEarnedOpen()) return 0;
   return card.querySelector('.se-two')!.classList.contains('hidden') ? 1 : 2;
 }
 
@@ -80,14 +80,14 @@ export function openSkillEarned(got: Earned): void {
   card.querySelector('.se-box')!.setAttribute('aria-labelledby', 'se-name');
   card.querySelector('.se-one')!.classList.remove('hidden');
   card.querySelector('.se-two')!.classList.add('hidden');
-  card.classList.remove('hidden');
+  showId('skill-earned', true);
   parchmentSounds.taken();
 }
 
 /** On to the next step, or the card put away after the last. */
 export function nextSkillEarned(): void {
   const card = box();
-  if (!card || card.classList.contains('hidden')) return;
+  if (!card || !skillEarnedOpen()) return;
   sfx.click();
   if (skillEarnedStep() === 1) {
     card.querySelector('.se-one')!.classList.add('hidden');
@@ -95,7 +95,7 @@ export function nextSkillEarned(): void {
     card.querySelector('.se-box')!.setAttribute('aria-labelledby', 'se-title');
     return;
   }
-  card.classList.add('hidden');
+  showId('skill-earned', false);
 }
 
 /** Whether he stands where the card may show: back in the village or its chamber, no way under way, no fight. */

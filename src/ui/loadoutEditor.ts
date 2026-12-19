@@ -12,7 +12,7 @@ import { hideTooltip } from './tooltip';
 import { isTouch } from './touch';
 import { barLayout } from './menus';
 import { sfx } from '../core/audio';
-import { cachedId } from './domCache';
+import { cachedId, idHas, setIdClass } from './domCache';
 import type { SkillKey } from '../types';
 import type { HeldStyle } from '../types';
 
@@ -34,7 +34,7 @@ const hud = () => document.getElementById('hud')!;
 const TOGGLES = ['lo-toggle', 'bb-toggle'];
 
 /** Whether the run's bottom bar is the key bar now: the bag open where it shows (`#hud.bag`, set by main.ts). */
-const onHotbar = (): boolean => hud().classList.contains('bag');
+const onHotbar = (): boolean => idHas('hud', 'bag');
 
 export function initLoadoutEditor(changed: () => void): void {
   onChange = changed;
@@ -79,7 +79,7 @@ export function openBook(v: boolean): void {
   open = v;
   placeBook();
   document.getElementById('loadout')!.classList.toggle('open', v);
-  hud().classList.toggle('book-open', v);
+  setIdClass('hud', 'book-open', v);
   for (const id of TOGGLES) {
     const t = document.getElementById(id)!;
     t.setAttribute('aria-expanded', String(v));

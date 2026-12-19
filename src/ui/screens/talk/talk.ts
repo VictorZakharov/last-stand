@@ -36,7 +36,7 @@ import { prepareLedgerScore } from '../../../core/ledgerScore';
 import { startHandOver } from '../artifact/handOver';
 import { acceptTrials, ruinsOpen, trialsAvailable, trialsFound, trialsStarted } from '../../../game/trialsQuest';
 import { hollisAwaits } from '../../sealedDoorMark';
-import { idOpen } from '../../domCache';
+import { idOpen, showId } from '../../domCache';
 import { curiosLeft, takeAsked } from '../../../game/decorShop';
 import { DECOR, rarityCount, type DecorId } from '../../../data/decor';
 import { odoTrades } from '../../../entities/models/merchant';
@@ -135,7 +135,7 @@ export function openTalk(id: string, replayGift?: () => void): void {
   $('.tk-title', card).textContent = speaker.title;
   $('.tk-ask .tk-label', card).textContent = id === 'scholar' ? 'Ask Hollis' : 'Ask about';
   face().show(speaker.portrait ?? null);
-  card.classList.remove('hidden');
+  showId('talk', true);
   changed(true, speaker.id);
   if (id === 'keeper' && context.first) welcome = welcomeKeeper($('.tk-caption div', card));
   if (welcome) {
@@ -179,7 +179,7 @@ const face = (): FolkFace => (faceOf ??= new FolkFace($('#talk .tk-portrait')));
 export function closeTalk(): void {
   if (!talkOpen()) return;
   finishWelcome(true);
-  $('#talk').classList.add('hidden');
+  showId('talk', false);
   const id = speaker?.id ?? '';
   hush('talk');
   speaker = null;

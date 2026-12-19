@@ -4,12 +4,12 @@
 // the mouse's hover, a tap and the Alt cursor on the page's own elements, and the panels here stand at their boxes,
 // read each frame while it shows anything.
 import { Panel, onFrame } from './kit/panel';
-import { cachedId } from './domCache';
 import { shownOnPage } from './kit/shownOnPage';
 import { svgArt } from './kit/svgArt';
 import { uiScales } from './scale';
 import { input } from '../core/input';
 import type { TextStyle } from './overlay/paint';
+import { cachedId } from './domCache';
 
 /** an icon's side as the stylesheet has it (px of the HUD's layout; on touch, of the touch controls'): the drawn size
  *  over it is the scale it's shown at */
@@ -253,6 +253,6 @@ function followRow(): void {
 
 /** The status row drawn by the engine from now on, the page's laid out in its place painting nothing. */
 export function drawStatusRow(): void {
-  document.getElementById('buffs')?.classList.toggle('kit-ghost', true);
+  cachedId('buffs')?.classList.toggle('kit-ghost', true);
   onFrame(followRow);
 }

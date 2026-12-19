@@ -11,6 +11,7 @@ import { itemIconSVG } from './itemIcons';
 import { skillDamageHTML, skillHealHTML, skillRamHTML, skillWallHTML, skillWardHTML } from './skillDamage';
 import { uiScales } from './scale';
 import type { ClassDef, Item, SkillDef, StatKey } from '../types';
+import { cachedId } from './domCache';
 
 /** Tooltip content: HTML, accent color and optional footer hint. */
 export interface TooltipContent { html: string; color: string; foot?: string }
@@ -90,7 +91,7 @@ function writeTooltipHtml(t: HTMLElement, fullHtml: string): void {
   morphChildren(t, morphTemplate.content);
 }
 
-const el = (): HTMLElement => document.getElementById('tooltip')!;
+const el = (): HTMLElement => cachedId('tooltip')!;
 
 /** The tooltip's size as laid out for what it shows and the window (comparison cards side by side, or stacked when
  *  that is too wide), measured when it's shown or the window's size changes, so a move only places it: laid out on
