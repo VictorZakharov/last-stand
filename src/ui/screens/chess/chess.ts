@@ -264,8 +264,10 @@ function showHero(): void {
   const u = G.player.model.kit.u.uDissolve;
   const seated = G.player.sitting.sat;
   const gliding = cameraGliding(performance.now()) && !reduced();
+  // On the way overhead the lens clears the neck before it clears the crown.
+  const seatToTop = (view === 'top' && viewBefore === 'seat') || (view === 'seat' && viewBefore === 'top');
   const armsOnly = seated && gliding && G.player.model.joints
-    ? G.player.model.joints.neck.getWorldPosition(seatNeck).distanceTo(G.camera.position) < 0.38
+    ? seatToTop || G.player.model.joints.neck.getWorldPosition(seatNeck).distanceTo(G.camera.position) < 0.38
     : view === 'seat';
   showSeatedArms(seated && armsOnly ? G.player.model : null);
   if (seated) {
