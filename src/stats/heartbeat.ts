@@ -58,8 +58,8 @@ function idOf(): { id: string; first: boolean } | null {
   }
 }
 
-/** Whether this page may send at all: a built game, played by a person. */
-const sends = (): boolean => !import.meta.env.DEV && !navigator.webdriver && typeof fetch === 'function';
+/** Whether this page may send at all: a built game, played by a person (the room events too, roomEvents.ts). */
+export const sendsStats = (): boolean => !import.meta.env.DEV && !navigator.webdriver && typeof fetch === 'function';
 
 let sessionStarted = false;
 
@@ -85,7 +85,7 @@ async function beat(): Promise<void> {
 
 /** Starts the beats once the game shows (its loading screen gone): one now, then once a minute. */
 export function startHeartbeat(): void {
-  if (!sends()) return;
+  if (!sendsStats()) return;
   void beat();
   setInterval(() => void beat(), EVERY_MS);
 }

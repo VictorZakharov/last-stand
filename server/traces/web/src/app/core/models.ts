@@ -38,6 +38,15 @@ export interface Summary {
   diskFull: number;
 }
 
+/** The co-op rooms' events the games count (stats.mjs ROOM_EVENTS; src/stats/roomEvents.ts says what each is). */
+export const ROOM_EVENTS = [
+  'self', 'asked', 'taken', 'off', 'busy', 'unanswered', 'retaken', 'lost', 'second-taken', 'second-refused',
+  'run-server', 'run-self', 'group-server', 'group-self', 'took-over', 'group-took-over', 'left', 'handed-on',
+] as const;
+export type RoomEvent = (typeof ROOM_EVENTS)[number];
+/** A day's count of each room event (an event the service doesn't know yet missing). */
+export type RoomSums = Partial<Record<RoomEvent, number>>;
+
 /** A day's player sums for one kind of site (stats.mjs): production's (`live`) or the test builds'. */
 export interface KindSums {
   players: number;
@@ -48,6 +57,8 @@ export interface KindSums {
   newPlayers: number;
   /** how many were online in each 5-minute slot of the day (UTC) */
   online: number[];
+  /** the day's co-op room events (missing from a service before them) */
+  rooms?: RoomSums;
 }
 
 /** A day's sums (`day` as 2026-11-20, UTC). */

@@ -26,6 +26,7 @@ import {
 } from './fightServer';
 import { fightHandedOn, serverGoneMidRun } from './fightTakeover';
 import { handedOn, handoverNote, runHandedOn } from './hostHandover';
+import { answerEvent, roomEvent } from '../stats/roomEvents';
 import { reportMachine } from './machinePower';
 import { ownOffset, setHostOffset } from '../game/clock';
 import { clearPendingRoom, joinInRoom } from '../game/rooms';
@@ -262,6 +263,7 @@ function arrange(from: string, party: string[], biome: BiomeId, wave: number, ta
     return;
   }
   publishDeparture(d);
+  if (party.length > 1) roomEvent(d.fs ? 'group-server' : 'group-self');
   if (d.fs) send('ctl', groupStart(d), d.fs);
 }
 
@@ -586,12 +588,13 @@ export async function hostRoom(tag: string, plan: RoomPlan = { kind: 'private', 
   clearInterval(cardTimer);
   if (session.kind !== 'private') cardTimer = setInterval(() => sendCard(true), CARD_EVERY);
   hooks.changed();
+  roomEvent(plan.server ? 'asked' : 'self');
   if (plan.server) void askForServer(link, code);
 }
 
 /** The room's host asks the relay for its runs' fights on our server: wanted while the service takes it, else this
  *  game runs them, and the room is told why (net/fightServer.ts). */
-async function askForServer(asking: Link, code: string): Promise<void> {
+async function askForServer(asking: Link, code: string, again = false): Promise<void> {
   fightServer.wanted = true;
   fightServer.answer = 'asking';
   hooks.changed();
@@ -600,6 +603,7 @@ async function askForServer(asking: Link, code: string): Promise<void> {
   if (link !== asking || session.code !== code) return;
   fightServer.wanted = answer.ok;
   fightServer.answer = answer.ok ? 'yes' : answer.why;
+  roomEvent(answerEvent(answer.ok, answer.why, again));
   netLog(answer.ok ? 'the fight server takes the room' : `the fight server can't take the room (${answer.why})`);
   if (!answer.ok) chatNote(`The fight server can't take this room (${answer.why}): your game runs its fights.`);
   hooks.changed();
@@ -612,6 +616,7 @@ async function askForSecond(asking: Link, code: string): Promise<void> {
   if (session.max <= COOP.maxPlayers) return;
   const answer = await asking.askFight(1);
   if (link !== asking || session.code !== code) return;
+  roomEvent(answer.ok ? 'second-taken' : 'second-refused');
   netLog(answer.ok ? 'the fight server takes the room\'s second group' : `no second fight server (${answer.why})`);
 }
 
@@ -628,6 +633,7 @@ function groupServerGone(): void {
   if (G.mode === 'run' && G.run) {
     fightServer.group = '';
     fightHandedOn(leads);
+    if (leads) roomEvent('group-took-over');
     chatNote(leads ? 'The fight server left: your game runs this fight now.' : 'The fight server left: your group\'s leader runs this fight now.');
   }
   serverFightOff();
@@ -1459,11 +1465,17 @@ function peerLeft(id: string, heir = ''): void {
   if (id && id === fightServer.id) {
     netLog('the fight server left the room');
     fightServer.id = [...fightServer.all][0] ?? '';
-    if (fight.server && G.mode === 'run') {
+    const midRun = fight.server && G.mode === 'run';
+    if (midRun) {
       if (serverGoneMidRun()) chatNote(role.current === 'host' ? 'The fight server left: your game runs this fight now.' : 'The fight server left: the host\'s game runs this fight now.');
       else hooks.hostGone();
     }
-    if (role.current === 'host' && fightServer.wanted && link) void askForServer(link, session.code);
+    // (a switch only while this game's hero still fights the run: a run every hero has left or lost that its server
+    // leaves is the server finishing between runs, its deploy's. On the server's run a partner's hero going down never
+    // reaches this game, so a server lost while the host's hero is down and a partner's fights counts as left)
+    const fought = midRun && G.run?.phase !== 'over' && G.player.active;
+    if (role.current === 'host' && fightServer.wanted) roomEvent(fought ? 'took-over' : 'left');
+    if (role.current === 'host' && fightServer.wanted && link) void askForServer(link, session.code, true);
     return;
   }
   const peer = session.peers.get(id);
@@ -1500,8 +1512,10 @@ function peerLeft(id: string, heir = ''): void {
 function handOver(gone: string, heir: string): void {
   const ours = heir === link?.self;
   netLog(ours ? 'the room is handed to this game' : `the room is handed to ${heir.slice(0, 6)}`);
-  if (ours) becomeHost(gone);
-  else session.hostId = heir;
+  if (ours) {
+    becomeHost(gone);
+    roomEvent('handed-on');
+  } else session.hostId = heir;
   chatNote(handoverNote(ours, session.peers.get(heir)?.tag ?? ''));
   if (!active) runHandedOn(ours, () => hooks.hostGone());
   syncReadying();
@@ -1630,6 +1644,7 @@ export function sendStart(biome: BiomeId, wave: number, seed: number, training =
   const atTable = training && (topts.trial || topts.knobs);
   if (atTable) serverFightOff();
   const fs = !atTable && serverFightNow() ? fightServer.id : '';
+  roomEvent(fs ? 'run-server' : 'run-self');
   if (fs) {
     const start: FightStart = { t: 'fight', biome, wave, seed, training, party: fightParty(), ff: foeFire.share };
     send('ctl', start, fs);

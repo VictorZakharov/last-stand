@@ -7,6 +7,7 @@ import { fightServer } from '../../../src/net/fightServer';
 import { leaveRoom, session } from '../../../src/net/session';
 import { PROTOCOL } from '../../../src/net/protocol';
 import { takeoverFaults } from '../../../src/net/fightTakeover';
+import { roomEventFaults, roomEventsSeen } from '../../../src/stats/roomEvents';
 import { pressHeld } from './holdPress';
 import { roomsCreate, roomsOpen } from './rooms';
 import type { Lab } from './lab';
@@ -34,6 +35,8 @@ export interface FightServiceState {
   copies: number;
   /** the names of the foes standing that are no copies */
   own: string[];
+  /** the room events this game counted for the dashboard (src/stats/roomEvents.ts), oldest first */
+  events: string[];
 }
 
 export function fightServiceState(): FightServiceState {
@@ -58,6 +61,7 @@ export function fightServiceState(): FightServiceState {
     foes: standing.length,
     copies: standing.filter((foe) => foe.net).length,
     own: standing.filter((foe) => !foe.net).map((foe) => foe.def.name),
+    events: [...roomEventsSeen],
   };
 }
 
@@ -102,6 +106,12 @@ export async function fightServiceForge(_lab: Lab, forge: { server: string; code
 /** The canary's fault: the run ended as the fight server goes, as it was before the host's game took the fight on. */
 export function fightServiceOldLoss(_lab: Lab, fault: { on: boolean }): void {
   takeoverFaults.endRun = fault.on;
+}
+
+/** The room events counted so far forgotten, and the canary's (an event dropped, `drop` its name; '' none). */
+export function fightServiceEvents(_lab: Lab, set: { drop: string }): void {
+  roomEventsSeen.length = 0;
+  roomEventFaults.drop = set.drop;
 }
 
 /** The host's Start pressed. */

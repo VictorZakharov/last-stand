@@ -41,6 +41,10 @@ const SCHEMA = `
     day TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (day, kind, id)
   ) WITHOUT ROWID;
   CREATE INDEX IF NOT EXISTS stat_ids_id ON stat_ids (kind, id);
+  CREATE TABLE IF NOT EXISTS stat_rooms (
+    day TEXT NOT NULL, kind TEXT NOT NULL, event TEXT NOT NULL, count INTEGER NOT NULL,
+    PRIMARY KEY (day, kind, event)
+  ) WITHOUT ROWID;
   CREATE TABLE IF NOT EXISTS stat_last (
     id TEXT PRIMARY KEY, kind TEXT NOT NULL, at INTEGER NOT NULL, counted INTEGER NOT NULL
   ) WITHOUT ROWID;
