@@ -28,6 +28,8 @@ import { drawText, measure, OUTLINE, type TextStyle } from './overlay/paint';
 import { renderLobbyOptions } from './menus';
 import { openSaves } from './saves';
 import { isTouch } from './touch';
+import { aboveKeyboard } from './aboveKeyboard';
+import { focusAtEnd } from './kit/field';
 import { cachedId, followClass, idOpen, showId, wordsKept } from './domCache';
 import { sfx } from '../core/audio';
 import { lookFacing, viewSettled } from '../core/renderer';
@@ -317,6 +319,8 @@ export function openCoop(open: boolean, tab?: Pane): void {
   if (open && tab) pane = tab;
   showId('coop', open);
   watchFriends(open);
+  // (kept above a phone's keyboard till it closes: opened again, it stands where a dialog does)
+  if (!open) $('#coop').classList.remove('typing');
   if (!open) { watchRooms(false); return; }
   if (session.status === 'off' || session.status === 'failed') void checkServer();
   else renderCoop();
@@ -694,6 +698,11 @@ function renderOutOfRoom(body: HTMLElement, s: string): void {
       `<form class="coop-join"><input id="coop-code" maxlength="8" placeholder="ROOM CODE" value="${esc(code)}" autocomplete="off" spellcheck="false" aria-label="Room code"${open ? '' : ' disabled'}><button class="btn${pressed === 'join' ? ' pressed' : ''}" type="submit"${open ? '' : ' disabled'}>${pressed === 'join' ? 'Joining…' : 'Join'}</button></form>`,
       `${up ? '' : ' off'}${busy ? ' busy' : ''}`, busy ? ' aria-busy="true"' : '')}`;
   bindOutOfRoom(body, { open, rename, typingIn });
+  // (a field tapped on a phone keeps the dialog where its keyboard leaves it in sight: the room code, in its foot,
+  // lay under the keyboard held sideways; `lab phonetype --canary keyboard`)
+  for (const field of body.querySelectorAll<HTMLInputElement>('input:not([type=checkbox], [type=radio])')) {
+    aboveKeyboard($('#coop'), field);
+  }
   bindFriends(body);
 }
 
@@ -814,14 +823,16 @@ function bindOutOfRoom(body: HTMLElement, { open, rename, typingIn }: {
     };
   }
   codeField.oninput = () => { typed.code = codeField.value; };
-  // the field typed in still typed in, its caret where it was; else asked to rename, its taken tag picked to retype
+  // the field typed in still typed in, its caret where it was; else asked to rename, its taken tag focused with its
+  // caret at its end, so what's typed adds to it (picked whole, the first letter typed replaced it: from the owner,
+  // "trying to fix it, reenters the whole thing, it should append by default... unless user selects whole value
+  // first"; `lab phonetype --canary append`)
   const typingBack = typingIn && body.querySelector<HTMLInputElement>(`#${typingIn.id}`);
   if (typingBack && !typingBack.disabled) {
     typingBack.focus();
     if (typingIn.from !== null && typingBack.type !== 'search') typingBack.setSelectionRange(typingIn.from, typingIn.to);
   } else if (rename && open && typed.tag === null && tagField) {
-    tagField.focus();
-    tagField.select();
+    focusAtEnd(tagField);
   } else if (session.passwordAsked && open) field('coop-pass')?.focus();
   const retry = field<HTMLElement>('btn-coop-retry');
   if (retry) retry.onclick = () => { sfx.click(); void checkServer(); };

@@ -14,7 +14,7 @@ import { campsite, sceneLight } from './coopScenes';
 import { bevel, boundTabs, cabochon, warmEdge } from './pauseArt';
 import { PARTY_FRAME, fellowship, place, vacant } from './coopArt';
 import { HELP_TEXT } from './helpTextSheet';
-import { drawModal, finger, windowShare } from './modalSheet';
+import { drawModal, finger, typedAbove, windowShare } from './modalSheet';
 import { DANGER, FRAME, HIGHLIGHT, INK, INK_DIM, WELL, WELL_LIT, alpha } from './kit/theme';
 import type { Sheet, SheetTree } from './kit/sheet';
 import type { PanelStyle } from '../engine/ui';
@@ -371,5 +371,5 @@ export const plantInCoop = (rules: Sheet): (() => void) | null => tree?.plant(ru
 /** Play together drawn by the engine from now on, the page's out of sight. */
 export function drawCoop(): void {
   tree = drawModal('coop', [...FRAMEWORK, ...LINES, ...FIELDS, ...PAGES, ...BROWSE, ...CREATE, ...FOOT, ...COLOUR_PICKER,
-    ...COOP_ROOM, ...FINISH]);
+    ...COOP_ROOM, ...FINISH, ...typedAbove('coop')]);
 }

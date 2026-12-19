@@ -12,16 +12,19 @@
 // committed: what it holds must be what was typed, its caret at its end. Every field typed into in a mirror that's
 // laid out must have room for its text, in no pane clipped to nothing. Its canary puts each field back in its pane's
 // flow, squeezed, as before the fix, which must be caught.
-import type { Lab } from './lab';
+import type { Lab, Pictured } from './lab';
+import { phoneTypeMore, pressedAt, type MoreCanary } from './phoneTypeMore';
 import { closeCoopDialog, drawnMiddle, onItsPage, openCoopTouch } from './uiCoop';
 
-/** Whether the canary puts the squeezed fields back. */
-export type PhoneTypeCanary = '' | 'width';
+/** The fault a canary puts back: the squeezed fields, or one of `phoneTypeMore.ts`'s. */
+export type PhoneTypeCanary = '' | 'width' | MoreCanary;
 
 /** What `lab phonetype` found: its lines and its problems. */
 export interface PhoneTypeFound {
   lines: string[];
   problems: string[];
+  /** the room's badge pictured as the player sees it */
+  moments: Pictured[];
 }
 
 /** the dialog's fields a phone types in before a room is joined or opened, each by its id and what it's called */
@@ -35,8 +38,10 @@ const FIELDS: [string, string][] = [
 const TYPED = 'Wren';
 /** the frames run between two letters, as a player's typing leaves the game frames between them */
 const BETWEEN = 1;
+/** a phone's screen to run it on (`--screen`) */
+const PHONE = '384x832@3.75';
 /** the screens the dialog lays out as a phone's (`SMALL` in src/ui/coop.ts) */
-const PHONE_LAYOUT = '(max-width: 760px), (max-height: 520px)';
+const PHONE_LAYOUT ='(max-width: 760px), (max-height: 520px)';
 /** the inputs typed into (not ticked, slid or picked) */
 const TYPED_KINDS = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number']);
 
@@ -106,10 +111,11 @@ async function tappedEmpty(lab: Lab, id: string, name: string, found: PhoneTypeF
   }
   field.value = '';
   field.dispatchEvent(new Event('input', { bubbles: true }));
-  await lab.tap(await drawnMiddle(lab, fieldNow(id)!));
+  const middle = await drawnMiddle(lab, fieldNow(id)!);
+  await lab.tap(middle);
   await lab.step(BETWEEN);
   const focused = document.activeElement === fieldNow(id);
-  if (!focused) found.problems.push(`${name}: a tap on it left it unfocused`);
+  if (!focused) found.problems.push(`${name}: a tap on it left it unfocused (it pressed ${pressedAt(middle)})`);
   return focused;
 }
 
@@ -193,13 +199,19 @@ function roomFound(found: PhoneTypeFound): void {
 
 /** Play together's fields typed on a phone, each read; `canary` puts a fault back, which must be found. */
 export async function phoneType(lab: Lab, canary: PhoneTypeCanary): Promise<PhoneTypeFound> {
-  const found: PhoneTypeFound = { lines: [], problems: [] };
+  const found: PhoneTypeFound = { lines: [], problems: [], moments: [] };
   // (the dialog's phone layout, its panes a column each, is the one that squeezed the fields: on a desktop's the
   // fields have their room, and the width canary would pass unseen)
-  if (!matchMedia(PHONE_LAYOUT).matches) {
-    found.problems.push(`not a phone's screen (${innerWidth}x${innerHeight}): run it with --screen 384x832@3.75`);
-    return found;
-  }
+  const screen = `${innerWidth}x${innerHeight}`;
+  if (matchMedia(PHONE_LAYOUT).matches) await fieldsTyped(lab, canary, found);
+  else if (canary === 'width') found.problems.push(`not a phone's screen (${screen}): run it with --screen ${PHONE}`);
+  else found.lines.push(`not a phone's screen (${screen}): its fields' typing is read on a phone's alone`);
+  await phoneTypeMore(lab, canary === 'width' ? '' : canary, found);
+  return found;
+}
+
+/** Each of the dialog's fields tapped and typed as a phone types, read; the width canary's fault put back first. */
+async function fieldsTyped(lab: Lab, canary: PhoneTypeCanary, found: PhoneTypeFound): Promise<void> {
   await openCoopTouch(lab);
   try {
     plant(canary);
@@ -216,5 +228,4 @@ export async function phoneType(lab: Lab, canary: PhoneTypeCanary): Promise<Phon
     unplant();
     closeCoopDialog();
   }
-  return found;
 }
