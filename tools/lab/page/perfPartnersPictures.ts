@@ -57,9 +57,10 @@ function labelOf(way: string, census: HeroCensus): string {
   const seen = census.heroes.filter((hero) => hero.seen);
   const onScreen = seen.reduce((sum, hero) => sum + hero.triangles, 0);
   const all = census.heroes.reduce((sum, hero) => sum + hero.triangles, 0);
-  const pool = census.pooled.things ? `, the pool ${millions(census.pooled.triangles)} more` : '';
-  return `${way}: scene ${millions(census.sceneTriangles)} triangles drawn; `
-    + `heroes ${millions(onScreen)} on the screen (${seen.length} of them), ${millions(all)} in the scene${pool}`;
+  // (the engine's scene counts the pool's triangles with its own: they're among the scene's, not more)
+  const pool = census.pooled.things ? ` (the pool's ${millions(census.pooled.triangles)} among them)` : '';
+  return `${way}: scene ${millions(census.sceneTriangles)} triangles drawn${pool}; `
+    + `heroes' own draws ${millions(onScreen)} on the screen (${seen.length} of them), ${millions(all)} in the scene`;
 }
 
 /** The whole screen drawn one way, after the partners have settled into it. */

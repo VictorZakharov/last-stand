@@ -23,9 +23,9 @@ export interface TrianglesSpent {
   /** the scene's pass as the engine counts it, and the sun's shadow's */
   scene: number;
   sun: number;
-  /** the pool of clusters' (the levels it chose, before its cut) */
+  /** the pool of clusters' (the levels it chose, before its cut), counted in the scene's too */
   pool: number;
-  /** the planned draws' sum, the rest of the scene's being the placed fields' (grass, leaves) */
+  /** the planned draws' sum: the scene's is it, less what the placed fields (the grass) dropped, and the pool's */
   planned: number;
   owners: Spent[];
   meshes: Spent[];
@@ -141,10 +141,11 @@ function rowLine(row: Spent): string {
 /** The report's lines. */
 export function trianglesLines(spent: TrianglesSpent | null): string[] {
   if (!spent) return ['  the triangles by owner: the engine has no census'];
-  const placed = Math.max(0, spent.scene - spent.planned);
+  const dropped = Math.max(0, spent.planned + spent.pool - spent.scene);
   return [
-    `  the triangles: the scene ${millions(spent.scene)} (planned draws ${millions(spent.planned)}, placed fields `
-      + `${millions(placed)}), the pool ${millions(spent.pool)} more, the sun's shadow ${millions(spent.sun)}`,
+    `  the triangles: the scene ${millions(spent.scene)} (planned draws ${millions(spent.planned)}, less `
+      + `${millions(dropped)} the placed fields dropped, and the pool's ${millions(spent.pool)}), `
+      + `the sun's shadow ${millions(spent.sun)}`,
     '    by owner:',
     ...spent.owners.slice(0, ROWS).map(rowLine),
     '    the heaviest meshes:',
