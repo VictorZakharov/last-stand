@@ -1,7 +1,7 @@
 # The pose worker: co-op partners posed off the page
 
 A co-op partner's copy is posed in a worker (`src/entities/poseApart.ts`, `src/entities/models/pose.worker.ts`), behind
-the tunable `poseApart` (`?poseApart=1`, `--tune poseApart.on=1`; off by default until played). Posing was 92% of a
+the tunable `poseApart`, on by default (`?poseApart=0`, `--tune poseApart.on=0` turn it off, to compare). Posing was 92% of a
 copy's update (his skirts' drape, his arms, his bow), and a room of 64 heroes posed 63 copies on every game's main
 thread. Read this before changing how a hero is posed, built or dressed: what the worker can't see, a pose can't read.
 

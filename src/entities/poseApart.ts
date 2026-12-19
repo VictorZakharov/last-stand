@@ -3,7 +3,8 @@
 // his model was; each frame his pose's inputs go over as plain numbers (`ApartState`) and the pose the worker sent
 // back for the frame before is laid onto his model (`poseMirror.ts`), so the page does no posing of his at all and
 // his pose is a frame behind. Only a plain pose goes over: an emote's, a cutscene's, a sit's hooks, the chess hold or
-// a float are the page's (`Player.pose`). Off by default (`?poseApart=1` or `--tune poseApart.on=1`).
+// a float are the page's (`Player.pose`). On by default; `?poseApart=0` or `--tune poseApart.on=0` poses every copy
+// on the page, to compare (63 partners in the village's hall on the lent 4080: their update 17.3 ms a frame, 7.1).
 //
 // The lab holds it exact (`lab posecheck`): with `POSE_APART.check` a twin of the hero's model is posed on the page
 // from the very inputs sent, and each pose the worker sends back is compared with the twin's to the bit.
@@ -21,7 +22,8 @@ import type { Gear, Model } from '../types';
 
 /** `on`: partners posed in workers; `workers`: how many (0: by the device's cores); `check`: the lab's twin check */
 export const POSE_APART = tunable('poseApart', {
-  on: typeof location !== 'undefined' && /[?&]poseApart=1/.test(location.search) ? 1 : 0,
+  // (none in Node, the dedicated fight server's, which poses no hero)
+  on: typeof location === 'undefined' || /[?&]poseApart=0/.test(location.search) ? 0 : 1,
   workers: 0,
   check: 0,
   /** the lab's canary: the pose sent back for this frame of a check has a number moved (-1: none) */
