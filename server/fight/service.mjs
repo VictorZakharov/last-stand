@@ -3,6 +3,9 @@
 // measured headroom allows (headroom.mjs), and runs each room's fight in a worker of its own (room.worker.mjs, on the
 // server's build, `dist/fight.js`: `npm run fight:build`), a worker a room as `lab fight` found best (#1009).
 //   GET /health   200 with what it holds (its rooms, its cores' share, whether it would take one now)
+// Stopped (SIGTERM, as a deploy stops the old service once the new one serves), it takes no new room and each room's
+// worker leaves its room once no run is under way there; it exits when the last has. A second signal (or SIGINT)
+// leaves every room at once, as Docker's stop at the end of the service's `stop_grace_period` does.
 // Run as the deploy's process (`RELAY_URL`, `FIGHT_TOKEN`, `PORT`); `startService` runs it in-process (`lab
 // fightservice`). With no token it takes nothing and says so: every room's host runs its own fight.
 import { createServer } from 'node:http';
@@ -51,7 +54,8 @@ const usedMb = () => process.memoryUsage().rss / 2 ** 20;
  * `limits` and `cores`/`memoryMb` its headroom's (the machine's by default), `emptyS` how long a room with no player
  * is kept (s; the worker's 30 by default), `started` when it started (ms: the relay keeps the service started last),
  * `againReplacedMs` how soon it tries again once one started later holds the relay, `faults` the lab's canaries alone
- * (`admitAll`: every room taken whatever its headroom). Returns its handle once its socket is open.
+ * (`admitAll`: every room taken whatever its headroom; `finishNow`: a stopping service's rooms left at once).
+ * Returns its handle once its socket is open.
  */
 export async function startService({
   relay, token, bundle = FIGHT_BUNDLE, limits, cores, memoryMb, emptyS, started = Date.now(),
@@ -63,6 +67,8 @@ export async function startService({
   const rooms = new Map();
   let ws = null;
   let closed = false;
+  /** stopping: no new room, each room left once no run is under way in it */
+  let finishing = false;
   /** a service started later holds the relay: this one only finishes its rooms, and tries again now and then */
   let replaced = false;
   let opened;
@@ -85,7 +91,7 @@ export async function startService({
       return;
     }
     const id = `fs${randomBytes(5).toString('hex')}`;
-    const workerData = { bundle, relay, token, room, id, emptyS };
+    const workerData = { bundle, relay, token, room, id, emptyS, finishNow: Boolean(faults.finishNow) };
     const worker = new Worker(ROOM_WORKER, { workerData, resourceLimits: ROOM_LIMITS });
     rooms.set(key, worker);
     worker.on('message', (message) => heard(key, message));
@@ -144,11 +150,25 @@ export async function startService({
     state: () => ({
       rooms: rooms.size,
       replaced,
+      finishing,
       cores: headroom.cores,
       share: headroom.cpuShare(now()),
       admits: headroom.admit(now(), usedMb()),
     }),
     headroom,
+    /** Stops taking rooms, and has each room's worker leave once no run is under way in it: settled once none is
+     *  left. */
+    finish() {
+      closed = true;
+      finishing = true;
+      ws?.close(1000, 'left');
+      const workers = [...rooms.values()];
+      log('stopping: finishing the runs of', workers.length, 'rooms');
+      for (const worker of workers) worker.postMessage({ type: 'finish' });
+      return Promise.all(workers.map((worker) => new Promise((resolve) => {
+        worker.once('exit', resolve);
+      })));
+    },
     async close() {
       closed = true;
       ws?.close(1000, 'left');
@@ -183,9 +203,16 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const waiting = { on: Boolean(token), relay: token ? 'not reached yet' : 'no token' };
     res.end(JSON.stringify(service ? { on: true, ...service.state() } : waiting));
   }).listen(Number(process.env.PORT ?? 8080));
+  let signals = 0;
   for (const signal of ['SIGTERM', 'SIGINT']) {
     process.on(signal, async () => {
-      await service?.close();
+      // (the first SIGTERM finishes the runs under way; another signal leaves the rooms now)
+      if (signal === 'SIGTERM' && ++signals === 1 && service) {
+        await service.finish();
+        defaultLog('every run finished: stopping');
+      } else {
+        await service?.close();
+      }
       process.exit(0);
     });
   }

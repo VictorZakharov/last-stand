@@ -42,6 +42,9 @@ services:
       timeout: 2s
       retries: 12
     restart: unless-stopped
+    # (stopped by a deploy, the old service finishes each room's run under way before it leaves the room: Dokci gives
+    # it this long after its SIGTERM, at most an hour, without holding the deploy, Dokci's ADR 0179)
+    stop_grace_period: 1h
     # (its headroom reads these limits, cgroup v2: rooms refused as its share of them fills, server/fight/headroom.mjs)
     cpus: "1"
     mem_limit: 512MiB
