@@ -18,7 +18,7 @@ import { middleOf } from '../lab';
 import type { Steps } from '../uiKit';
 
 const STATE: Steps = furnitureState({
-  order: 209,
+  order: 201,
   screen: '1464x1048@1',
   async run(lab, found) {
     const p = G.profile;
