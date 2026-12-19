@@ -14,7 +14,7 @@ import {
 import { G } from '../state';
 import { addEffect } from './effects';
 import { arrowGeometry, arrowLite, ARROW } from '../entities/models/bow';
-import { hullHit } from '../entities/models/hulls';
+import { hullHit, keepPoses } from '../entities/models/hulls';
 import { placeUnplaced } from '../entities/models/bodyAsOne';
 import { syncCrowdFor } from '../engine/crowd';
 import { groundHeight } from '../world/ground';
@@ -369,16 +369,47 @@ function cast(root: Node, by: Raycaster = ray): Hit | null {
  *  a bone (models/hulls.ts): the aim as it's drawn. */
 export function castSolid(root: Node, by: Raycaster): Hit | null {
   _hits.length = 0;
-  placeUnplaced(root);
-  root.traverse((o) => {
-    if (!solid(o)) return;
-    if (!(o as SkinnedMesh).isSkinnedMesh) { (o as Mesh).raycast(by, _hits); return; }
+  for (const o of solidsOf(root)) {
+    if (!(o as SkinnedMesh).isSkinnedMesh) { (o as Mesh).raycast(by, _hits); continue; }
     const h = hullHit(o as SkinnedMesh, by);
     if (h) _hits.push(h);
-  });
+  }
   let best: Hit | null = null;
   for (const h of _hits) if (!best || h.distance < best.distance) best = h;
   return best;
+}
+
+/** each body's solid meshes as gathered while the bodies stand still (`keepingBodies`), in the order walked */
+let gathered: Map<Node, Mesh[]> | null = null;
+const _solids: Mesh[] = [];
+
+/** `root`'s solid meshes, placed: gathered once a body while bodies are kept, else walked for this ray alone */
+function solidsOf(root: Node): Mesh[] {
+  const had = gathered?.get(root);
+  if (had) return had;
+  const list = gathered ? [] : _solids;
+  list.length = 0;
+  placeUnplaced(root);
+  root.traverse((o) => { if (solid(o)) list.push(o as Mesh); });
+  gathered?.set(root, list);
+  return list;
+}
+
+/**
+ * Runs `look`, every body it casts at (`castSolid`) gathered and posed once, not again for each ray: nothing may
+ * move, show or hide in it. The bow's preview casts five rays a step at each foe near its path, each walking the
+ * foe's whole model and posing its bones anew (`models/hulls.ts` `keepPoses`).
+ */
+export function keepingBodies<T>(look: () => T): T {
+  if (gathered) return look();
+  gathered = new Map();
+  keepPoses(true);
+  try {
+    return look();
+  } finally {
+    gathered = null;
+    keepPoses(false);
+  }
 }
 
 /**

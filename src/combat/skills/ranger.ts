@@ -21,7 +21,7 @@ import { arrowGeometry, ARROW, pullAt } from '../../entities/models/bow';
 import { glintMotes, warmGlintMotes } from '../../fx/glintMotes';
 import { showLaser, warmLaser, LASER_POINTS } from '../../fx/aimLaser';
 import { entry, strikesWithPoint } from '../strikes';
-import { arrowMat, stickAt, stickIn, glance, floorIsStone, propIsStone, propSurface, warmStuck, SINK } from '../../fx/stuckArrows';
+import { arrowMat, stickAt, stickIn, glance, floorIsStone, propIsStone, propSurface, warmStuck, keepingBodies, SINK } from '../../fx/stuckArrows';
 import { pastWall } from '../../world/edge';
 import { FOUNTAIN, inBasin } from '../../world/fountain';
 import { wallHit } from '../../world/wall';
@@ -386,12 +386,15 @@ function previewShot(player: Player, def: BowDef, k: number, radius: number, pie
   const target = player.shotAim, origin = loosedFrom(player, target).clone();
   const v = arrowSpeed(def, Math.max(k, def.minDraw ?? 0));
   const { yaw, pitch } = releaseAngles(origin, target, v);
-  const paths = [];
+  const paths: ReturnType<typeof flightPath>[] = [];
   _struck.clear();
-  for (let i = 0; i < def.missiles; i++) {
-    const dir = shotDir(yaw + (i - (def.missiles - 1) / 2) * def.spread, pitch);
-    paths.push(flightPath(origin, dir, v, radius, pierce, _struck));
-  }
+  // (nothing moves while the paths are traced: each foe's body is gathered and posed once for all their rays)
+  keepingBodies(() => {
+    for (let i = 0; i < def.missiles; i++) {
+      const dir = shotDir(yaw + (i - (def.missiles - 1) / 2) * def.spread, pitch);
+      paths.push(flightPath(origin, dir, v, radius, pierce, _struck));
+    }
+  });
   const end = paths[0]?.end;
   if (bloom > 0 && end) for (const foe of foesWithin(end.x, end.z, bloom, bloomTakes, _bloomed)) _struck.add(foe);
   outlineTargets(_struck);

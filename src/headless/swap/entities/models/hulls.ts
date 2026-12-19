@@ -4,6 +4,6 @@
 // makes a geometry's parts as it first needs them).
 import type * as Real from '../../../../entities/models/hulls';
 
-export { hullHit, reachOf, type HullHit, type Reach } from '../../../../entities/models/hulls';
+export { hullHit, keepPoses, reachOf, type HullHit, type Reach } from '../../../../entities/models/hulls';
 
 export const readyHulls: typeof Real.readyHulls = () => undefined;

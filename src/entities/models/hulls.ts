@@ -132,14 +132,38 @@ class Posing {
   private mesh!: SkinnedMesh;
   private readonly sum = new Vec3();
   private readonly one = new Vec3();
+  /** each part's or group's box as its bones put it, and the test it was made for: while poses are kept, made once
+   *  for every ray (`keepPoses`) */
+  private boxes = new WeakMap<object, { test: number; box: Float64Array }>();
+
+  /** the box round `mid`, `half` as each of `bones` puts it (`key` its part or group): its least x, y, z, then
+   *  its most */
+  boxOf(key: object, mid: Vec3, half: Vec3, bones: Uint16Array): Float64Array {
+    let made = this.boxes.get(key);
+    if (made && made.test === this.test) return made.box;
+    if (!made) this.boxes.set(key, made = { test: 0, box: new Float64Array(6) });
+    made.test = this.test;
+    const b = made.box;
+    b[0] = b[1] = b[2] = Infinity; b[3] = b[4] = b[5] = -Infinity;
+    for (const bone of bones) {
+      const e = this.bone(bone).elements;
+      for (let a = 0; a < 3; a++) {
+        const c = e[a] * mid.x + e[4 + a] * mid.y + e[8 + a] * mid.z + e[12 + a];
+        const r = Math.abs(e[a]) * half.x + Math.abs(e[4 + a]) * half.y + Math.abs(e[8 + a]) * half.z;
+        if (c - r < b[a]) b[a] = c - r;
+        if (c + r > b[3 + a]) b[3 + a] = c + r;
+      }
+    }
+    return b;
+  }
 
   start(mesh: SkinnedMesh): void {
     const n = Math.max(mesh.geometry.attributes.position.count, this.stamp.length), bones = Math.max(mesh.skeleton.bones.length, this.madeFor.length);
     if (n > this.stamp.length || bones > this.madeFor.length) {
-      this.posed = new Float32Array(n * 3); this.stamp = new Uint32Array(n); this.madeFor = new Uint32Array(bones); this.test = 0;
+      this.posed = new Float32Array(n * 3); this.stamp = new Uint32Array(n); this.madeFor = new Uint32Array(bones); this.boxes = new WeakMap(); this.test = 0;
     }
     this.mesh = mesh;
-    if (++this.test === 0xffffffff) { this.stamp.fill(0); this.madeFor.fill(0); this.test = 1; }
+    if (++this.test === 0xffffffff) { this.stamp.fill(0); this.madeFor.fill(0); this.boxes = new WeakMap(); this.test = 1; }
   }
 
   /** bone `b`'s matrix: a vertex it moves alone, from where it was built to where it's drawn */
@@ -169,24 +193,12 @@ class Posing {
   }
 }
 
-/** the box `meetsPosed` grows: its least x, y, z, then its most */
-const _box = new Float64Array(6);
 /**
  * Whether `ray` meets the box round the box (`mid`, `half`) as each of `bones` puts it (`posing`): in plain numbers,
  * as it's done for each part the ray comes near every frame the aim is on a body.
  */
-function meetsPosed(ray: Ray, mid: Vec3, half: Vec3, bones: Uint16Array): boolean {
-  const b = _box;
-  b[0] = b[1] = b[2] = Infinity; b[3] = b[4] = b[5] = -Infinity;
-  for (const bone of bones) {
-    const e = posing.bone(bone).elements;
-    for (let a = 0; a < 3; a++) {
-      const c = e[a] * mid.x + e[4 + a] * mid.y + e[8 + a] * mid.z + e[12 + a];
-      const r = Math.abs(e[a]) * half.x + Math.abs(e[4 + a]) * half.y + Math.abs(e[8 + a]) * half.z;
-      if (c - r < b[a]) b[a] = c - r;
-      if (c + r > b[3 + a]) b[3 + a] = c + r;
-    }
-  }
+function meetsPosed(posing: Posing, ray: Ray, part: Part | Group): boolean {
+  const b = posing.boxOf(part, part.mid, part.half, part.bones);
   // (the slabs: where the ray is within each axis's span, and whether those overlap ahead of it)
   const o = ray.origin, d = ray.direction;
   let near = 0, far = Infinity;
@@ -203,17 +215,52 @@ function meetsPosed(ray: Ray, mid: Vec3, half: Vec3, bones: Uint16Array): boolea
 }
 
 const posing = new Posing();
+/**
+ * The posings kept while the bodies stand still (`keepPoses`), one a mesh met: a mesh's bones and the vertices a ray
+ * has posed are made once for every ray within it, not again for each. The bow's preview casts five rays at a body at
+ * every step of its path a foe is near, each posing the same bones anew: 3.8 ms of the hero's 6.2 a frame while
+ * Lancewood Shot was drawn on the lent 4080.
+ */
+let kept: Map<SkinnedMesh, Posing> | null = null;
+/** posings a scope used, kept for the next (each holds its arrays) */
+const spare: Posing[] = [];
+
+/** Keep each mesh's posing from ray to ray until `false` (nothing may move between): see `kept`. */
+export function keepPoses(on: boolean): void {
+  if (on) {
+    kept ??= new Map();
+    return;
+  }
+  if (!kept) return;
+  for (const one of kept.values()) spare.push(one);
+  kept = null;
+}
+
+/** the posing of `mesh` for a ray: the one kept for it while poses are kept, else a fresh one */
+function posingOf(mesh: SkinnedMesh): Posing {
+  if (!kept) {
+    posing.start(mesh);
+    return posing;
+  }
+  let one = kept.get(mesh);
+  if (one) return one;
+  one = spare.pop() ?? new Posing();
+  one.start(mesh);
+  kept.set(mesh, one);
+  return one;
+}
 const _a = new Vec3(), _b = new Vec3(), _c = new Vec3(), _p = new Vec3();
 /** Where `by`'s ray first meets `mesh` as it's drawn now (within `by.near` to `by.far`), or null. */
 export function hullHit(mesh: SkinnedMesh, by: Raycaster): HullHit | null {
   const ray = by.ray, mat = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as Material;
   const cull = mat.side === FrontSide;
   let best: HullHit | null = null;
-  posing.start(mesh);
+  const posing = posingOf(mesh);
   for (const group of groupsOf(mesh.geometry)) {
-    if (!meetsPosed(ray, group.mid, group.half, group.bones)) continue;
-    for (const { mid, half, bones, tris } of group.parts) {
-      if (!meetsPosed(ray, mid, half, bones)) continue;
+    if (!meetsPosed(posing, ray, group)) continue;
+    for (const part of group.parts) {
+      if (!meetsPosed(posing, ray, part)) continue;
+      const tris = part.tris;
       for (let t = 0; t < tris.length; t += 3) {
         const hit = ray.intersectTriangle(posing.vertex(tris[t], _a), posing.vertex(tris[t + 1], _b), posing.vertex(tris[t + 2], _c), cull, _p);
         if (!hit) continue;
