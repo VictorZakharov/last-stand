@@ -112,6 +112,95 @@ export function welded(index: Uint32Array, positions: Float32Array, looks: Looks
   return { index: Uint32Array.from(kept), positions: placed, looks: looked, back: Uint32Array.from(back) };
 }
 
+/** the most a connected part is simplified by: this share of its box's least side */
+const PART_SHARE = 0.05;
+/** how many times a rung's error is halved for a part too small for it, before the part is kept whole */
+const HALVINGS = 3;
+
+/** A group of triangles and the error they're simplified by: 0 for none (kept whole). */
+export interface PartGroup {
+  index: Uint32Array;
+  error: number;
+}
+
+/** Each point's part: the triangles joined through shared points, its root a point of it. */
+function partRoots(index: Uint32Array, points: number): (point: number) => number {
+  const parent = new Int32Array(points);
+  for (let point = 0; point < points; point++) parent[point] = point;
+  const rootOf = (point: number): number => {
+    let root = point;
+    while (parent[root] !== root) root = parent[root];
+    while (parent[point] !== root) {
+      const next = parent[point];
+      parent[point] = root;
+      point = next;
+    }
+    return root;
+  };
+  for (let at = 0; at < index.length; at += 3) {
+    const first = rootOf(index[at]);
+    for (let corner = 1; corner < 3; corner++) {
+      const other = rootOf(index[at + corner]);
+      if (other !== first) parent[other] = first;
+    }
+  }
+  return rootOf;
+}
+
+/** Each part's box's least and most sides, by its root. */
+function partSides(positions: Float32Array, rootOf: (point: number) => number): { least: Float32Array;
+  most: Float32Array } {
+  const points = positions.length / 3;
+  const low = new Float32Array(points * 3).fill(Infinity);
+  const high = new Float32Array(points * 3).fill(-Infinity);
+  for (let point = 0; point < points; point++) {
+    const root = rootOf(point) * 3;
+    for (let axis = 0; axis < 3; axis++) {
+      const value = positions[point * 3 + axis];
+      if (value < low[root + axis]) low[root + axis] = value;
+      if (value > high[root + axis]) high[root + axis] = value;
+    }
+  }
+  const least = new Float32Array(points);
+  const most = new Float32Array(points);
+  for (let root = 0; root < points; root++) {
+    const sides = [0, 1, 2].map((axis) => high[root * 3 + axis] - low[root * 3 + axis]);
+    least[root] = Math.min(...sides);
+    most[root] = Math.max(...sides);
+  }
+  return { least, most };
+}
+
+/** `index`'s triangles in groups by the connected parts they make, each part simplified by no more than
+ *  `PART_SHARE` of its box's least side: the rung's `error`, or that halved as often as it takes (`HALVINGS` at most,
+ *  past them kept whole, error 0). At 4 mm the staff's gold bands, open rings 8 cm across round a haft a few millimetres
+ *  narrower, went from 16 sides to 8, their flats sank in the haft and the bands were gone; the quivers' rims and the
+ *  axes' edges likewise, on the nearest heroes' first rung (#1589). A part smaller than the error every way stays with
+ *  the rung's own, which lets it go (`Prune`). The groups come largest error first. */
+export function partsBySize(index: Uint32Array, positions: Float32Array, error: number): PartGroup[] {
+  const points = positions.length / 3;
+  const rootOf = partRoots(index, points);
+  const { least, most } = partSides(positions, rootOf);
+  const halvingsOf = (root: number): number => {
+    if (most[root] < error) return 0;
+    const allowed = least[root] * PART_SHARE;
+    let halvings = 0;
+    while (halvings <= HALVINGS && error / 2 ** halvings > allowed) halvings++;
+    return halvings;
+  };
+  const byHalvings: number[][] = Array.from({ length: HALVINGS + 2 }, () => []);
+  for (let at = 0; at < index.length; at += 3) {
+    byHalvings[halvingsOf(rootOf(index[at]))].push(index[at], index[at + 1], index[at + 2]);
+  }
+  const groups: PartGroup[] = [];
+  byHalvings.forEach((triangles, halvings) => {
+    if (!triangles.length) return;
+    const kept = halvings > HALVINGS ? 0 : error / 2 ** halvings;
+    groups.push({ index: Uint32Array.from(triangles), error: kept });
+  });
+  return groups;
+}
+
 /** `index`'s triangles over `positions` as few as `detail.error` allows (a rung of the ladder), or null where they
  *  give up too few: by the surface (its pieces smaller than the error let go) or by a grid of its points, which a
  *  piece of faces that share no vertices needs, whichever keeps fewer. */
@@ -125,11 +214,21 @@ function rungIndex(simplify: Simplifier, index: Uint32Array, positions: Float32A
   let fewer: Uint32Array;
   if (looks) {
     const joined = welded(index, positions, looks);
-    // (a piece all of whose triangles weld to no size keeps none: the simplifier asserts on a target past them)
-    const target = Math.min(3, joined.index.length);
-    const [over] = target ? simplify.simplifyWithAttributes(joined.index, joined.positions, 3, joined.looks,
-      LOOK_FLOATS, weights, null, target, detail.error, flags) : [new Uint32Array(0)];
-    fewer = over.map((one) => joined.back[one]);
+    const kept: Uint32Array[] = partsBySize(joined.index, joined.positions, detail.error).map((group) => {
+      if (!group.error) return group.index;
+      // (a group all of whose triangles weld to no size keeps none: the simplifier asserts on a target past them)
+      const target = Math.min(3, group.index.length);
+      const [over] = simplify.simplifyWithAttributes(group.index, joined.positions, 3, joined.looks,
+        LOOK_FLOATS, weights, null, target, group.error, flags);
+      return over;
+    });
+    const all = new Uint32Array(kept.reduce((sum, part) => sum + part.length, 0));
+    let at = 0;
+    for (const part of kept) {
+      all.set(part, at);
+      at += part.length;
+    }
+    fewer = all.map((one) => joined.back[one]);
   } else {
     [fewer] = simplify.simplify(index, positions, 3, 3, detail.error, flags);
   }
