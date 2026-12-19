@@ -181,9 +181,10 @@ export class Bridge {
   }
 
   /** What the pool drew last frame: its things, its draws and its triangles (the levels chosen, before the cut). */
-  poolDrawn(): { things: number; draws: number; triangles: number } {
-    const [things, draws, triangles] = this.core.engine.pool_drawn();
-    return { things, draws, triangles };
+  poolDrawn(): { things: number; draws: number; triangles: number; clusters: number; kept: number } {
+    // (the clusters its levels held and those the GPU's cut kept in view, read back a frame or two late)
+    const [things, draws, triangles, clusters = 0, kept = 0] = this.core.engine.pool_drawn();
+    return { things, draws, triangles, clusters, kept };
   }
 
   /** A harness's: what the last frame's planned draws drew, by the engine's mesh, the scene's triangles and the sun's

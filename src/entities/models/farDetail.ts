@@ -11,7 +11,7 @@ import { G } from '../../state';
 import {
   coarseFoeIndex, coarseIndex, detailPending, detailSettled, farFoeIndex, shadowDetailVersion, shadowsWhole, tickDetail,
 } from './shadowDetail';
-import { pieceRung, rungAt, rungSettled, TOP_RUNG } from './heroLadder';
+import { pieceRung, rungAt, rungSettled, shadowPieceRung, sunRung, TOP_RUNG } from './heroLadder';
 
 /** how far from the camera he goes coarse, and how near he comes back whole (m): apart, so he never flips on a line.
  *  The close views stand 3 to 5 m off him; the view from above 18 and more. */
@@ -67,10 +67,35 @@ export interface FarDetail {
 
 /** Foe shadow-caster meshes, which simplify with `DETAIL.foeShadow` rather than the close-up hero `DETAIL.shadow`. */
 const foeCaster = new WeakSet<Mesh>();
-/** each geometry's caster of fewer triangles (`coarseIndex` / `coarseFoeIndex`), made once */
+/** each geometry's caster of fewer triangles (`coarseIndex` / `coarseFoeIndex`, or a hero's at the sun's rung), made
+ *  once a use */
 const casterOf = new WeakMap<Geometry, Geometry>();
+/** the casters at the sun's rungs (`sunRung`), by rung */
+const casterAtRung = new Map<number, WeakMap<Geometry, Geometry>>();
+/** How a piece casts: the foes' own fewer triangles, a hero's, or a hero's at a rung the sun's map holds (2 to 4). */
+type CasterUse = 'shadow' | 'foeShadow' | 2 | 3 | 4;
+
+/** The casters made for `use`. */
+function castersFor(use: CasterUse): WeakMap<Geometry, Geometry> {
+  if (typeof use !== 'number') return casterOf;
+  let kept = casterAtRung.get(use);
+  if (!kept) casterAtRung.set(use, kept = new WeakMap());
+  return kept;
+}
+
+/** `whole`'s index of fewer triangles for `use`, null till it's made. */
+function casterIndex(whole: Geometry, use: CasterUse): Uint32Array | null {
+  if (use === 'foeShadow') return coarseFoeIndex(whole);
+  if (use === 'shadow') return coarseIndex(whole);
+  return shadowPieceRung(whole, use);
+}
+
+/** Whether `whole`'s index for `use` is settled (made, or none worth making). */
+function casterSettled(whole: Geometry, use: CasterUse): boolean {
+  return detailSettled(whole, typeof use === 'number' ? `shadow${use - 1}` as 'shadow1' : use);
+}
 /** Meshes that asked for a shadow caster while its simplified index was still pending; redrawn once ready. */
-const castersBuilding = new Map<Geometry, { use: 'shadow' | 'foeShadow'; meshes: Set<Mesh> }>();
+const castersBuilding = new Map<Geometry, { use: CasterUse; meshes: Set<Mesh> }>();
 let castersBuildingVersion = -1;
 
 /**
@@ -81,16 +106,20 @@ let castersBuildingVersion = -1;
 export function casterGeometry(mesh: Mesh): Geometry | null {
   const whole = registeredWhole(mesh);
   if (!whole || shadowsWhole() || (mesh.material as Material).alphaTest > 0) return null;
-  const known = casterOf.get(whole);
+  // (a hero's piece casts from the rung the sun's map holds, as his merged slots do: at the shadow's own 6 mm his
+  // hands and hems cast 0.52M of the sun's 1.13M triangles with 63 partners round him)
+  const sun = foeCaster.has(mesh) ? 0 : sunRung(0);
+  const use: CasterUse = foeCaster.has(mesh) ? 'foeShadow' : sun ? sun as 2 | 3 | 4 : 'shadow';
+  const kept = castersFor(use);
+  const known = kept.get(whole);
   if (known && handed.has(known)) return known;
   if (known) {
     castersAsked.get(known)?.add(mesh);
     return null;
   }
-  const use = foeCaster.has(mesh) ? 'foeShadow' : 'shadow';
-  const index = use === 'foeShadow' ? coarseFoeIndex(whole) : coarseIndex(whole);
+  const index = casterIndex(whole, use);
   if (!index) {
-    if (!detailSettled(whole, use)) {
+    if (!casterSettled(whole, use)) {
       let pending = castersBuilding.get(whole);
       if (!pending) {
         pending = { use, meshes: new Set() };
@@ -106,7 +135,7 @@ export function casterGeometry(mesh: Mesh): Geometry | null {
   caster.boundingSphere = whole.boundingSphere;
   caster.boundingBox = whole.boundingBox;
   caster.userData.shared = true;
-  casterOf.set(whole, caster);
+  kept.set(whole, caster);
   // (cast whole till it's handed over: made here in the draw, a hero's were met all at once there, `farHandOver`)
   castersWaiting.push([mesh, caster]);
   castersAsked.set(caster, new Set([mesh]));
@@ -116,7 +145,12 @@ export function casterGeometry(mesh: Mesh): Geometry | null {
 /** `mesh`'s caster of fewer triangles where one is made (a harness's, naming what the shadow drew: nothing asked). */
 export const casterKnown = (mesh: Mesh): Geometry | undefined => {
   const whole = registeredWhole(mesh);
-  return whole ? casterOf.get(whole) : undefined;
+  if (!whole) return undefined;
+  for (const kept of casterAtRung.values()) {
+    const caster = kept.get(whole);
+    if (caster) return caster;
+  }
+  return casterOf.get(whole);
 };
 
 /** Whether `mesh`'s caster of fewer triangles is handed over (asked with nothing made): what its records are written
@@ -142,9 +176,9 @@ function handCastersOver(left: number): number {
   if (castersBuilding.size > 0 && castersBuildingVersion !== ver) {
     castersBuildingVersion = ver;
     for (const [whole, pending] of castersBuilding) {
-      if (!detailSettled(whole, pending.use)) continue;
+      if (!casterSettled(whole, pending.use)) continue;
       castersBuilding.delete(whole);
-      const index = pending.use === 'foeShadow' ? coarseFoeIndex(whole) : coarseIndex(whole);
+      const index = casterIndex(whole, pending.use);
       if (index) {
         for (const mesh of pending.meshes) mesh.redraw();
       }

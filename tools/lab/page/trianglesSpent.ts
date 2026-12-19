@@ -25,6 +25,9 @@ export interface TrianglesSpent {
   sun: number;
   /** the pool of clusters' (the levels it chose, before its cut), counted in the scene's too */
   pool: number;
+  /** the pool's clusters its levels held, and those the GPU kept in view (each drawn as 128 triangles' corners) */
+  poolClusters: number;
+  poolKept: number;
   /** the planned draws' sum: the scene's is it, less what the placed fields (the grass) dropped, and the pool's */
   planned: number;
   owners: Spent[];
@@ -117,16 +120,21 @@ export function trianglesSpent(): TrianglesSpent | null {
   });
   const planned = rows.reduce((sum, row) => sum + row.scene, 0);
   const meshes = summed(rows.map((row) => ({ ...row, key: row.name })));
-  const pool = bridge.poolDrawn().triangles;
+  const { triangles: pool, clusters: poolClusters, kept: poolKept } = bridge.poolDrawn();
   return {
     scene: bridge.stats.triangles,
     sun: bridge.stats.shadowTriangles,
     pool,
+    poolClusters,
+    poolKept,
     planned,
     owners: summed(rows),
     meshes,
   };
 }
+
+/** the corners the engine draws a cluster of the pool by, whatever it holds (`CORNERS` in its gpu/pool.rs) */
+const CLUSTER_CORNERS = 384;
 
 /** Millions, to two places. */
 function millions(value: number): string {
@@ -146,6 +154,8 @@ export function trianglesLines(spent: TrianglesSpent | null): string[] {
     `  the triangles: the scene ${millions(spent.scene)} (planned draws ${millions(spent.planned)}, less `
       + `${millions(dropped)} the placed fields dropped, and the pool's ${millions(spent.pool)}), `
       + `the sun's shadow ${millions(spent.sun)}`,
+    `    the pool's clusters: ${spent.poolKept} of ${spent.poolClusters} kept in view by the GPU, `
+      + `${millions(spent.poolKept * CLUSTER_CORNERS / 3)} triangles' corners drawn`,
     '    by owner:',
     ...spent.owners.slice(0, ROWS).map(rowLine),
     '    the heaviest meshes:',
