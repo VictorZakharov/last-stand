@@ -4,13 +4,17 @@
 // with the triangles the frame drew and the heroes' share of them. A table of counts says how many triangles go;
 // the pictures say whether the crowd still looks the same at its own size on the screen (from the owner, judging
 // #1564's direction: "I need to see 64 characters ... before and after... and mark every pic with tris in scene and
-// displayed").
+// displayed"). The three are one moment, the game's clock held between them (`atOneMoment`): pictured frames
+// apart, the partners' poses moved on, and a review of #1586's took a ranger's arrow held point down between shots
+// and a bearded ranger turned to the camera for the ladder's faults.
 import { HERO_LADDER } from '../../../src/entities/models/heroLadder';
 import { CLUSTERS_SAID, HERO_CLUSTERS } from '../../../src/entities/models/heroClusters';
 import { countHeroes, type HeroCensus } from './heroCensus';
 import { PARTNERS_HELD } from './perfPartners';
 import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
+import { render } from '../../../src/core/renderer';
+import { rungStrays, strayCanaryCaught, straysLine, type Stray } from './rungStrays';
 
 /** frames stepped after the ladder is switched, so every partner's rung and his merged slots have settled */
 const SETTLE_FRAMES = 30;
@@ -32,6 +36,20 @@ const WAYS: Way[] = [
   { name: 'the ladder', ladder: true, pool: false },
   { name: 'the pool of clusters', ladder: true, pool: true },
 ];
+
+/** what the ladder's picture drew through points its pieces hide (`rungStrays`), once it's been pictured */
+export const LADDER_SEEN: { strays: Stray[] | null } = { strays: null };
+
+/** The ladder's strays as lines and problems: none where it wasn't pictured. */
+export function straysSaid(): { lines: string[]; problems: string[] } {
+  const strays = LADDER_SEEN.strays;
+  if (!strays) return { lines: [], problems: [] };
+  const line = straysLine(strays);
+  const problems = strays.length ? [line] : [];
+  const unseen = 'the ladder\'s strays: its canary, a rung through a point its piece hides, went unseen';
+  if (!strayCanaryCaught()) problems.push(unseen);
+  return { lines: [`  ${line}`], problems };
+}
 
 /** Whether every hero's slots the pool can draw are drawn by it. */
 function poolSettled(): boolean {
@@ -64,13 +82,21 @@ function labelOf(way: string, census: HeroCensus): string {
     + `heroes' own draws ${millions(onScreen)} on the screen (${seen.length} of them), ${millions(all)} in the scene`;
 }
 
-/** The whole screen drawn one way, after the partners have settled into it. */
-async function picturedWith(lab: Lab, way: Way, sceneTriangles: () => number): Promise<Pictured> {
+/** Every hero drawn as `way` says at this moment, the game's clock held: his merged slots switch as the frame is
+ *  drawn (`syncHeroesAsOne`, from the engine's bridge), his pieces drawn apart as told the camera's distance. */
+function drawnNow(way: Way): void {
   HERO_LADDER.on = way.ladder ? 1 : 0;
   HERO_CLUSTERS.on = way.pool ? 1 : 0;
-  await lab.step(SETTLE_FRAMES);
-  if (way.pool && !(await untilPooled(lab))) throw new Error(`the pool never took every hero's slots: ${JSON.stringify(CLUSTERS_SAID)}`);
-  await lab.step(2);
+  for (const hero of G.players) hero.farDetail.update(G.camera.position.distanceTo(hero.obj.position));
+  // (twice: the engine shows what's handed over a frame late)
+  render();
+  render();
+}
+
+/** The whole screen drawn one way at this moment. */
+async function picturedWith(lab: Lab, way: Way, sceneTriangles: () => number): Promise<Pictured> {
+  drawnNow(way);
+  if (way.ladder && !way.pool) LADDER_SEEN.strays = rungStrays();
   const census = countHeroes(sceneTriangles());
   const label = labelOf(way.name, census);
   return lab.screenNow(label, [label]);
@@ -88,7 +114,18 @@ export async function picturePartners(lab: Lab, sceneTriangles: () => number): P
   for (const hero of G.players) hero.glances = false;
   try {
     await lab.step(STAND_FRAMES);
-    for (const way of WAYS) pictured.push(await picturedWith(lab, way, sceneTriangles));
+    // (the pool's way settled first, as the pool cuts the slots in a worker over frames; then each way drawn at the
+    // moment that left, none stepped)
+    const pooled = WAYS.find((way) => way.pool);
+    if (pooled) {
+      HERO_LADDER.on = 1;
+      HERO_CLUSTERS.on = 1;
+      await lab.step(SETTLE_FRAMES);
+      if (!(await untilPooled(lab))) {
+        throw new Error(`the pool never took every hero's slots: ${JSON.stringify(CLUSTERS_SAID)}`);
+      }
+    }
+    for (const way of [...WAYS].reverse()) pictured.unshift(await picturedWith(lab, way, sceneTriangles));
     return pictured;
   } finally {
     PARTNERS_HELD.at = null;

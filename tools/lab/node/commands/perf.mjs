@@ -135,7 +135,7 @@ export default {
       kind: 'switch',
       help: 'with --partners, the whole screen pictured with them drawn whole, on the ladder of detail and by the '
         + 'engine\'s pool of clusters, each picture labelled with the triangles the frame drew and the heroes\' '
-        + '(out/perf)',
+        + '(out/perf), all three at one moment; and fails a rung through a point its piece hides',
     },
     'partners-unseen': {
       kind: 'switch',

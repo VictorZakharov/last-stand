@@ -1213,6 +1213,9 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
       const apart = `${(alike.share * 100).toFixed(3)}% apart`;
       const itself = `${(alike.floor * 100).toFixed(3)}% drawn whole twice, ${(alike.poolFloor * 100).toFixed(3)}% by the pool twice`;
       lines.push(`  the pool at its finest against the heroes drawn whole, one moment: ${apart} (${itself})`);
+      const strays = pictures.straysSaid?.() ?? { lines: [], problems: [] };
+      lines.push(...strays.lines);
+      problems.push(...strays.problems);
     }
     if (budget !== undefined) lines.push(`the particles' fill held to ${budget} times the scene's (perf --budget)`);
     if (come) lines.push(waveLine(come), ...censusLines(await bodyCensus(lab)));
