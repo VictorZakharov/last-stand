@@ -75,6 +75,14 @@ html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparen
 .kit-mirror, .kit-mirror * { pointer-events: none !important; }
 /* (nothing in a mirror moves: the kit draws its motion, and the page's loops ran unseen, styled every frame) */
 .kit-mirror * { animation: none !important; transition: none !important; }
+/* (a field typed into stands at the mirror's own corner, with room for its text: the 1 px mirror squeezes what's in it
+   to nothing, and a field whose text had no room, or lay wholly in a pane scrolled to no width (Play together's on a
+   phone), had Chrome put its caret back at its start after each letter, so a name typed "abc" came out "cba". Fixed,
+   its box is the mirror's (`contain: strict`), out of every pane between. The kit draws the field from its own rules,
+   never this box: `lab phonetype --screen 384x832@3.75`, its `--canary width`) */
+.kit-mirror :is(input:not([type=checkbox], [type=radio], [type=range], [type=color]), textarea) {
+  position: fixed !important; inset: 0 auto auto 0 !important; margin: 0 !important;
+  min-width: 12em !important; min-height: 3em !important; }
 /* (an element the kit draws over and that still takes the pointer where it's laid out: the touch controls) */
 // (painting nothing by a filter, not its opacity: its own opacity still says whether it shows, as the lab and the
 // game read it, `checkVisibility`; still laid out and taking the pointer)

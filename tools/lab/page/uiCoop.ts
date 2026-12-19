@@ -87,7 +87,7 @@ const shownNow = (element: Element | null): boolean => Boolean(element && elemen
  * would take the page out of touch mode before the tap after it), or as a measure reads it (no `lab`). Returns the
  * element as it stands after (the dialog renders anew).
  */
-async function onItsPage(selector: string, lab?: Lab): Promise<HTMLElement | null> {
+export async function onItsPage(selector: string, lab?: Lab): Promise<HTMLElement | null> {
   const element = document.querySelector<HTMLElement>(`#coop ${selector}`);
   // (a closed dropdown's content keeps its boxes, unpainted: asked for its own, a swatch reads as shown)
   const closed = Boolean(element?.closest<HTMLDetailsElement>('details.colour-drop:not([open])'));
@@ -119,7 +119,7 @@ const DRAWN_FRAMES = 3;
  * showed it (read at once, a dropdown's swatch had no box yet, and the click at the screen's corner landed on the
  * backdrop and closed the dialog), scrolled into its box's view.
  */
-async function drawnMiddle(lab: Lab, element: HTMLElement): Promise<{ x: number; y: number }> {
+export async function drawnMiddle(lab: Lab, element: HTMLElement): Promise<{ x: number; y: number }> {
   await lab.step(DRAWN_FRAMES);
   revealOf(element);
   await lab.step(DRAWN_FRAMES);
