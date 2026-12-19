@@ -1,0 +1,1 @@
+A target outline no longer goes round your own hero as well
