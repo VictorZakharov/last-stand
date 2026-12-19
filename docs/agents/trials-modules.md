@@ -141,7 +141,11 @@ Paths in each section are relative to the directory named there. See [the scene 
   rules): before the mouth turned across it, its ghost lay over the passage ("unless obstacle touches the camera").
   The tunnel's closest zoom keeps the camera over its walls' tops (`TUNNEL_ZOOM.least`, 0.34): at the game's closest
   their upper part was cut with the roof and the caps, shown only to a camera over them, weren't, the walls half
-  their height with the dark over them ("why I only see half the wall in top down.. rest is black"). A slice the eye stands outside of still goes
+  their height with the dark over them ("why I only see half the wall in top down.. rest is black"). Past the tunnel's
+  zoom it still did, at the steps' head and the landing ("why I only see half the wall? you keep fixing it 5 times
+  already"): the walls' upper part (`upper` in `tunnel.ts`, its rows from the fourth to `WALLS_UP_TO`, the ninth)
+  is a part of its own now, kept from above under the rule, which opens it where it hides ground he sees, and cut with
+  the roof without it (the caps then stand on the walls' foot as before). Only the arch's crown is the roof. A slice the eye stands outside of still goes
   whole from above too, its foot left as a ghost, and the rule opens what still stands: with every slice left to
   the rule, those between the camera and him were a third left, slabs of rock across the chamber's floor from high
   up (from play: "this geometry in my face from high up, is not expected"; `lab trialzoom --rock`'s rock over the

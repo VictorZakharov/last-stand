@@ -66,6 +66,9 @@ const SPOTS: readonly Spot[] = [
     rockMost: 0.02 },
   { name: 'down the steps, close', at: [0.4, TUNNEL.stairs[0] + 0.6], facing: Math.PI, zoom: CLOSEST, turns: 4,
     rockMost: 0.02 },
+  // (from play, on the steps from above: "why I only see half the wall ?")
+  { name: 'on the steps, turned round', at: [0.3, TUNNEL.stairs[0] + 1.2], facing: Math.PI, zoom: 0.6, turns: 8,
+    rockMost: 0.05 },
 ];
 /** the most light the air's lamps may add to a block of the frame (a share of white: over the chamber's floor and
  *  the steps 0.001 to 0.003; the place's lights read as 1 / d^2 close to them, 0.007 to 0.129, 0.088 at the

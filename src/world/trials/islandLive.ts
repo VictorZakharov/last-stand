@@ -241,7 +241,7 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
   // (the arch among them: from above it thins where it hides the passage he sees, as the hall of heroes' walls do,
   // from play "the arch should partially thin too, to show passage")
   const rockCovers = tunnel
-    ? coverRock([...island.slices.map((s) => s.group), ...(portal ? [portal.stones] : [])])
+    ? coverRock([...island.slices.map((s) => s.group), ...(portal ? [portal.stones] : []), tunnel.upper])
     : null;
   let rockCovered: boolean | null = null;
   const archFade = portal ? new Fading([portal.stones, portal.glyphs], portal.ghost) : null;
@@ -253,10 +253,16 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
   const keptWhole = (e: Vec3): boolean => closeView && !TUNNEL_DARK.anyView && !!tunnel && eyeInTunnel(e);
   const sliceCut = (s: (typeof island.slices)[number]) => (e: Vec3): boolean =>
     !keptWhole(e) && sliceOutside(s.cut, e, G.player?.pos);
+  // (the tunnel's walls' upper part stands from above while the houses' rule opens it, as the slices do; without the
+  // rule it goes with the roof, the caps standing on the walls' foot)
+  let wallsByRule = false;
   const sides = [
     ...island.slices.map((s) => ({ group: s.group, name: s.name, outside: sliceCut(s) })),
     { group: island.ceiling, name: 'ceiling', outside: (e: Vec3) => e.y > ceilingEye },
     ...(tunnel ? [{ group: tunnel.roof, name: 'tunnel roof', outside: (e: Vec3) => e.y > tunnel.top }] : []),
+    ...(tunnel
+      ? [{ group: tunnel.upper, name: 'tunnel walls high', outside: (e: Vec3) => !wallsByRule && e.y > tunnel.top }]
+      : []),
   ].map((side) => ({ ...side, fade: fading(side.group) }));
   // (anything on its way to cut or back, the arch's ghost too, for the room's fog: `RoomSight.cut`. What stays cut
   // over his shoulder, a slice before the camera, holds nothing: there the fog's off, from play "fog of war should not
@@ -272,7 +278,8 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
   // (the room's parts as they stand as the dark falls: its still parts are merged into it after it's built)
   // (the fades' twins of the parts the room's own are its own too: the cut shows them as it eases)
   const ownParts = new Set<Node | null>([
-    tunnel?.group ?? null, tunnel?.roof ?? null, tunnel?.caps ?? null, veil, ...island.fades.map((f) => f.twin),
+    tunnel?.group ?? null, tunnel?.roof ?? null, tunnel?.upper ?? null, tunnel?.caps ?? null, veil,
+    ...island.fades.map((f) => f.twin),
   ]);
   const outsideParts = (): Node[] =>
     group.children.filter((c) => !ownParts.has(c) && !(c as PointLight).isLight);
@@ -337,10 +344,11 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       // tunnel's roof still go whole from over them: a roof over the room he's in, the rule's own exception)
       if (rockCovers && rockCovered !== ROCK_COVER.on) rockCovers(rockCovered = ROCK_COVER.on);
       const byRule = ROCK_COVER.on && !!tunnel && !close;
+      wallsByRule = byRule;
       for (const s of sides) {
         const over = OVER_TUNNEL.includes(s.name);
         const cut = s.outside(eye) || (!byRule && overMouth && over);
-        const shown = !cut && (!dark || s.group === tunnel?.roof || (chamber && !over));
+        const shown = !cut && (!dark || s.group === tunnel?.roof || s.group === tunnel?.upper || (chamber && !over));
         s.fade.want(shown ? 1 : 0);
         s.fade.show();
       }

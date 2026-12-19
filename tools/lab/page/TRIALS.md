@@ -221,6 +221,8 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   59% of a view. Its canaries, each caught by its own reading: the ghost near the camera kept (`TUNE.coverGone` set
   to `coverBack`) and the place's lights 60 times stronger (`airCanary`) in one pass over every spot, then the arch
   taken away under him (`ARCH_UNDER.keptByRule` false) in a pass of its own in the mouth.
+  On the steps turned round, the tunnel's walls stand their whole height. `rockOverView` counts a slice's fading
+  twin as its rock (`rock n fade`): hidden with the slices alone, a slice easing read as nothing.
 - `trialZoomRock.ts`: `lab trialzoom --rock` (about 60 s) stands him at each of the tunnel's stands from above at
   0.8, turned 0 and 90, with the rock cut by the room's own slices (`ROCK_COVER` off) and by the houses' rule, each
   pictured and saying how many of his pixels it shows (drawn against hidden at one moment, from 0.003 of light as

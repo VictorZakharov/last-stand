@@ -33,8 +33,9 @@ const ZOOM = 0.8;
 const FARTHEST = 99;
 /** the zooms the rock over the view is read at: the owner's middling one, and as far out as it goes */
 const ZOOMS = [ZOOM, FARTHEST] as const;
-/** a slice of the cavern and its ghost, by name (`trials/island.ts`, `wallGhost.ts`) */
-const SLICE_OR_GHOST = /^rock \d+( ghost)?$/;
+/** a slice of the cavern, its ghost and its twin it fades through, by name (`trials/island.ts`, `wallGhost.ts`,
+ *  `cutFade.ts`) */
+const SLICE_OR_GHOST = /^rock \d+( ghost| fade)?$/;
 /** how much more of the frame (a share) the rule's rock may cover than the room's own cut's */
 const ROCK_MORE = 0.01;
 /** the turns of the camera about him at each stand (radians, on the way he faces) */

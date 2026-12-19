@@ -300,7 +300,7 @@ function rocksBlock(rocks: readonly Geometry[], blocks: readonly Geometry[]): Bl
 export interface IslandLaid {
   sleeps: boolean; fog: number; lit: number; wall: Wall; obstacles: Obstacle[]; relief: Relief;
   camera: Wall | null; ceilingEye: number; slices: { group: Node; name: string; cut: SliceCut; ghost: Mesh }[]; ceiling: Node;
-  tunnel: { group: Node; roof: Node; caps: Node; top: number } | null;
+  tunnel: { group: Node; roof: Node; upper: Node; caps: Node; top: number } | null;
   /** each part the room cuts away from above, its twin that it fades through (`cutFade.ts`), by the part */
   fades: { part: Node; twin: Node }[];
   portal: { stones: Mesh; glyphs: Mesh; ghost: Mesh } | null; veil: Mesh | null; stone: StoneLaid;
@@ -600,7 +600,7 @@ export function buildIsland(group: Node, o: IslandOpts): Laid<IslandLaid> {
   wall.add(cavern.guard, true);
   if (tunnel) wall.add(tunnel.bounds, true, 'wall', true);
   wall.seal();
-  for (const side of [...cavern.slices.map((s) => s.group), cavern.ceiling, ...(tunnel ? [tunnel.roof] : [])]) {
+  for (const side of [...cavern.slices.map((s) => s.group), cavern.ceiling, ...(tunnel ? [tunnel.roof, tunnel.upper] : [])]) {
     keepApart(side, true);
   }
   keepApart(stone.stone);
@@ -613,7 +613,9 @@ export function buildIsland(group: Node, o: IslandOpts): Laid<IslandLaid> {
   mergeRoom(group);
   // (each part cut away from above fades through a twin of its own: from play, "can we make all geometry show/thin
   // like a fade?"; the portal's ghost is its own twin)
-  const fading = [...cavern.slices.map((s) => s.group), cavern.ceiling, ...(tunnel ? [tunnel.roof, tunnel.caps] : [])];
+  const fading = [
+    ...cavern.slices.map((s) => s.group), cavern.ceiling, ...(tunnel ? [tunnel.roof, tunnel.upper, tunnel.caps] : []),
+  ];
   const fades = fading.map((part) => ({ part, twin: fadeTwin(part) }));
   // (the veil over the chamber, seen from above as it comes in: `TUNNEL_SPACES`)
   const veil = tunnel ? chamberVeil() : null;
@@ -630,7 +632,9 @@ export function buildIsland(group: Node, o: IslandOpts): Laid<IslandLaid> {
   return laid(id, group, {
     sleeps: o.stone, fog: o.fog, lit: o.lit, wall, obstacles, relief: tunnel ? tunnelRelief() : flatRelief(), camera,
     ceilingEye, slices: cavern.slices, ceiling: cavern.ceiling,
-    tunnel: tunnel ? { group: tunnel.group, roof: tunnel.roof, caps: tunnel.caps, top: tunnel.top } : null,
+    tunnel: tunnel
+      ? { group: tunnel.group, roof: tunnel.roof, upper: tunnel.upper, caps: tunnel.caps, top: tunnel.top }
+      : null,
     portal, veil, stone, fades,
     lights: { shaft, glow, foot, crystals: lights, rim: rimLamps, tunnel: tunnelLamp },
     tips,

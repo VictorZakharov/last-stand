@@ -254,9 +254,9 @@ function changedShare(one: Canvas, other: Canvas): number {
   return changed / read;
 }
 
-/** The tunnel's own parts in the room, by name (tunnel.ts' and the room's): its passage, its roof, its walls' caps and
- *  the veil over the chamber. */
-const TUNNEL_PARTS = ['tunnel', 'tunnel roof', 'tunnel caps', 'chamber veil'];
+/** The tunnel's own parts in the room, by name (tunnel.ts' and the room's): its passage, its walls'
+ *  upper part, its roof, its walls' caps and the veil over the chamber. */
+const TUNNEL_PARTS = ['tunnel', 'tunnel walls high', 'tunnel roof', 'tunnel caps', 'chamber veil'];
 
 /** The tunnel's own parts in the room. */
 function tunnelParts(room: Room): Node[] {
