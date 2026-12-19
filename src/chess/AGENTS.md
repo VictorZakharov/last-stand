@@ -6,6 +6,8 @@ Follow the [root instructions](../../AGENTS.md). Keep the rules free of the engi
 
 - `chess.ts` keeps the player seated through results, the board reset, Leave to mode selection, Friends and rematches. The chair belongs to the table. Let the visitor leave independently with `finishVisit(open)`. Stand on closing the picker or walking away from results. Keep the failed invitation cleanup when no panel is open. During the chair rise, E can reopen that same board. Keep the arrival notice outside the hidden panel and derive it from the visitor’s approach. Play confirmed resignations from the match event before Leave can clear the game. Let the room own the end of that line. The direct board labs check the notice, quick exit and replay while the villager walks back.
 
+- `chess.ts` previews the opening cross on the Four players tab. Use `shownFour()` for picking and labels, and `fourMatch()` for permission to move. Keep the same tray through lobby setup and Back. In `lab ui --states chessFour`, check the first frame before either game type is chosen and keep the Homestead test table clear of the Wordwatch cards.
+
 - `chessFittings.ts` shares the coordinates and castings between both sizes at Bertram’s and the Homestead. The atlas has fourteen slots per edge. On the two reversed edges, use the last eight for a duel. Keep the brass shoes clear of the closest captured pawn while covering the diagonal of the lower bead. Compare both corner shots per room in `lab ui --states chessFour`.
 
 - `chessMenu.ts` pairs each choice with a seal. Keep the shared pause rail’s `active` class and `aria-pressed` in sync. The War Table highlight follows the turn. For a continuous demo run `npm run lab -- ui --states chessFourFilm` and encode `chess-%03d.png` at 15 fps.

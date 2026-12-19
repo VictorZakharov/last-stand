@@ -9,7 +9,7 @@ import { cell, shadows, top, tray } from './fourTray';
 import { lustre, polishPiece } from './chessFinish';
 import { mergeChildren } from './stillMerge';
 import { part } from './decorKit';
-import type { ChessTable } from './chessTable';
+import { BOARD, type ChessTable } from './chessTable';
 
 export const TINTS = ['#d49892', '#92afcc', '#8cbda7', '#cdcdd0'];
 const tones = [0xad5960, 0x57779e, 0x589881, 0xc9ced2];
@@ -133,10 +133,13 @@ function build(table: ChessTable) {
       }
     }
   }
-  return { node, show, table, men, moving: (g: FourGame) => !!g.last && (game !== g || last !== g.ply || since >= 0) };
+  return { node, show, table, men, get game() { return game; },
+    moving: (g: FourGame) => !!g.last && (game !== g || last !== g.ply || since >= 0) };
 }
 const trays = new WeakMap<ChessTable, ReturnType<typeof build>>();
 let current: ReturnType<typeof build> | undefined;
+export const shownFour = () => current?.game;
+let openedAt: number | undefined;
 type Reach = (piece: Node, held: boolean) => boolean;
 export function showFour(table?: ChessTable, g?: FourGame, choice = -1, reach?: Reach) {
   if (current && current.table !== table) {
@@ -150,6 +153,15 @@ export function showFour(table?: ChessTable, g?: FourGame, choice = -1, reach?: 
     trays.set(table, current);
     current.node.visible = true;
     table.board.visible = false;
+    // Expand from the duel rim's width. Keep the same tray through setup and Start.
+    openedAt = matchMedia('(prefers-reduced-motion: reduce)').matches ? undefined : G.time;
+    current.node.scale.setScalar(1);
+  }
+  if (openedAt !== undefined) {
+    const t = Math.min(1, (G.time - openedAt) / .35);
+    const start = (4 * BOARD.sq + BOARD.frame) / (7 * cell + BOARD.frame);
+    current.node.scale.setScalar(start + (1 - start) * t * t * (3 - 2 * t));
+    if (t === 1) openedAt = undefined;
   }
   current.show(g, choice, G.time * 1000, reach);
 }
