@@ -218,7 +218,9 @@ function aheadNear(id: RoomId): void {
 export function roomsNear(at: { x: number; z: number }): void {
   if (!ROOMS_AHEAD.on) return;
   for (const id of ROOM_IDS) {
-    if (HOUSES[id].from || HOUSES[id].within) continue;
+    // (nor a house built only as it's first needed, `later`: the chair field's way in is on the square, and standing
+    // by it fetched its game, a chunk of its own: game/chairFieldStep.ts)
+    if (HOUSES[id].from || HOUSES[id].within || HOUSES[id].later) continue;
     const door = houseDoor(id);
     if (Math.hypot(at.x - door.x, at.z - door.z) >= WORKER_NEAR) continue;
     for (const room of roomsOfScene(id)) readyRoomWorker(room);

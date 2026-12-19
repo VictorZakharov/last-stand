@@ -42,6 +42,7 @@ import { clusteredBefore, clusteredCut } from './clustered';
 import { crowdHost } from './crowd';
 import { recording, Tape, TAPE } from './tape';
 import { uiDidRender } from './ui';
+import { chairFieldFrame } from './chairFieldGate';
 
 export { TUNE, type Grade } from './globals';
 export type { FrameStats } from './core';
@@ -298,6 +299,9 @@ export class Bridge {
     else this.lightCache.tell();
     this.seeKinds.write();
     const clear = writeGlobals(core.globals, world, camera, time, this.lit, grade);
+    // (the chair field, PR 1537's demonstration: its cut asked for with this frame's view while its room is shown)
+    chairFieldFrame(core.engine, core.globals.slice(0, 19), !apart && G.arena.room === 'chairs',
+      (material) => this.materials.materialId(material));
     // (a frame whose sun casts no shadow — e.g. an offscreen portrait with a default 512 DirectionalLight — must keep
     // the engine's current shadow map size so it never destroys and reallocates the main scene's 3072x3072 shadow maps)
     this.levels.tell(grade, this.lit.sun?.castShadow ? shadowSizeOf(this.lit.sun) : 0);

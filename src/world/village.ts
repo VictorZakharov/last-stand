@@ -29,13 +29,14 @@ import {
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import type { SightDoor, SightRoof, SightWall } from '../core/sight';
-import { tunable } from '../core/tuning';
 import {
   CAMPFIRE, CAMPFIRE_LOGS, CHEST, CHRONICLE, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, PORTICO, RACK, STEP_RISE, TERRACE, YARD, exitPlace, portalPlace,
   type Cottage, type Spot,
 } from '../data/village';
 import { grown } from '../data/villageGrown';
-import { SKY_LIGHT_FAR, skyLightDir, sunHeight } from './skyClock';
+import { SKY_LIGHT_FAR, sunHeight } from './skyClock';
+import { NIGHT, NOON, TWILIGHT, VILLAGE_ENV, lookAt, villageDaylight } from './villageLook';
+export { NOON, VILLAGE_ENV, lookAt, villageDaylight } from './villageLook';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
 import {
   ashlar, bannerCloth, bark, canvasOf, ctx2d, flagstone, granite, limestone, pbrMaterialMaps, slate, soil, textureFromCanvas,
@@ -52,7 +53,7 @@ import { sortAsOne } from './sortAsOne';
 import { CLASSES, CLASS_IDS } from '../data/classes/index';
 import { BONFIRE_LIGHT, buildBonfire } from './forest';
 import { mergeChildren } from './stillMerge';
-import { asLeaves, asTree, movesInShadows, boxWithUV, contactShadows, setInstance, standStill, type Biome, type BiomeLook, type EnvColours, type Portal, type RGB, type Updater } from './props';
+import { asLeaves, asTree, movesInShadows, boxWithUV, contactShadows, setInstance, standStill, type Biome, type BiomeLook, type Portal, type RGB, type Updater } from './props';
 import { buildMeadow, meadowGround, MeadowMask, setMeadowOccluders, type MaskUniforms } from './meadow';
 import {
   barGeometry, chased, CoinBed, coinFaces, coinsPile, crownGeometry, crownPointAngle, crownPoints, gemGeometry,
@@ -96,8 +97,6 @@ import { candleDish, flameGeometry, taperWax, taperWick } from './candleKit';
 import type { Relief } from './ground';
 import type { Obstacle } from '../types';
 
-/** the village's environment: a clear sky's, blue overhead and the meadow's green low */
-export const VILLAGE_ENV: EnvColours = { sky: [0.5, 0.62, 0.78], panel: [1.25, 1.2, 1.05] };
 
 /** the relief's grid: a 10 cm cell over the whole village, so a step's edge is sharp under a foot */
 // (to the grown village's crypt court, 41 m east, and its palisade round the hall's back, 46 m north: data/village.ts
@@ -213,16 +212,6 @@ const HOARD_NEAR = 0.002;
 const COINS_BY = 1.7;
 const COINS_LEAST = 3;
 
-/** the village's light at each height of the sun (its sine): the night's, the twilight's and the day's */
-// (a bright moonlit night, a golden evening, a clear spring day)
-const NIGHT = { fog: 0x1c2640, sky: [0.02, 0.03, 0.08] as RGB, hemi: 0x6a7cb8, ground: 0x18201a, hemiI: 1.0, light: 0xbcccff, lightI: 1.4, env: 0.32, adapt: 1 };
-const TWILIGHT = { fog: 0xc89a80, sky: [0.16, 0.2, 0.42] as RGB, hemi: 0xd8b49a, ground: 0x3a3418, hemiI: 1.0, light: 0xffaa60, lightI: 2.8, env: 0.5, adapt: 1.5 };
-// Keep warm ground bounce under the eaves without filling the whole scene with white light.
-export const NOON = tunable('villageDay', {
-  fog: 0x9fc5e5, sky: [0.065, 0.265, 0.73] as RGB,
-  hemi: 0xecf4ff, ground: 0xbdb29c, hemiI: 2.62,
-  light: 0xfff4e3, lightI: 3.5, env: 0.69, adapt: 2.15,
-});
 
 /** The village as built: a biome's parts (`Biome`), its relief, its light at an hour, and its chest's lid. */
 export interface Village extends Biome {
@@ -1044,36 +1033,7 @@ const CAMPFIRE_BY_DAY = 0.3;
 const CAMPFIRE_LIGHT = { soft: 40, webglSoft: 58, by: 1.5 };
 const dayness = (hour: number): number => Maths.smoothstep(sunHeight(hour), -0.12, 0.35);
 
-const _a = new Color(), _b = new Color();
-/** `a` to `b` by `k`, as a hex colour. */
-const mixHex = (a: number, b: number, k: number): number => _a.set(a).lerp(_b.set(b), k).getHex();
 
-/** The share of daytime light above twilight. The sky, fog and grade follow the same sun. */
-export const villageDaylight = (hour: number): number => Maths.smoothstep(sunHeight(hour), 0.02, 0.5);
-
-/** The village's look at `hour`: night to twilight as the sun nears the horizon, twilight to day as it climbs. */
-function lookAt(hour: number): Omit<BiomeLook, 'env'> {
-  const s = sunHeight(hour);
-  const toTwilight = Maths.smoothstep(s, -0.35, -0.02);
-  const toDay = villageDaylight(hour);
-  const low = s < 0.02;
-  const [from, to, k] = low ? [NIGHT, TWILIGHT, toTwilight] as const : [TWILIGHT, NOON, toDay] as const;
-  const fog = mixHex(from.fog, to.fog, k);
-  const dir = skyLightDir(hour, new Vec3());
-  // At grazing angles the sky still lights the village as direct light dies away behind the treeline.
-  const direct = Maths.smoothstep(dir.y, 0, 0.28);
-  const light = Maths.lerp(from.lightI, to.lightI, k);
-  const fill = Maths.lerp(from.hemiI, to.hemiI, k) + 0.12 * light * (1 - direct);
-  dir.multiplyScalar(SKY_LIGHT_FAR);
-  return {
-    background: fog,
-    fog: { color: fog, near: 26 + 10 * toDay, far: 135 },
-    hemi: { sky: mixHex(from.hemi, to.hemi, k), ground: mixHex(from.ground, to.ground, k), intensity: fill },
-    moon: { color: mixHex(from.light, to.light, k), intensity: light * direct, pos: [dir.x, dir.y, dir.z] },
-    envIntensity: Maths.lerp(from.env, to.env, k),
-    adapt: Maths.lerp(from.adapt, to.adapt, k),
-  };
-}
 
 /** The sky over the village: the fog's colour at the horizon rising into its zenith, the sun's disc and glow by day, by
  *  night the moon and stars; clouds drifting. Set by the hour (`set`: uniforms alone). Unfogged, behind everything. */

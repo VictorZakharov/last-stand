@@ -103,6 +103,7 @@ import { initTrainingTracker, updateTrainingTracker } from './ui/training';
 import { updateTrial } from './game/trialFight';
 import { keyScenePlaying, poseKeyReach } from './game/keyScene';
 import { stepPr1286Go } from './game/pr1286Go'; // PR 1286's test shortcut: to remove, unbind these lines only
+import { stepChairField } from './game/chairFieldStep'; // the chair field's ways in and out, PR 1537's demonstration
 import { initQuestTracker, updateQuestTracker } from './ui/questTracker';
 import { initCrestBlow, prepareCrest, updateCrestBlow } from './ui/crestBlow';
 import { hourNow, holdHour } from './game/clock';
@@ -1635,6 +1636,7 @@ function update(dt: number, draw = true): void {
   updateRoomsAhead();
   updateTrial(dt);
   stepPr1286Go(dt); // PR 1286's test shortcut
+  stepChairField(dt); // the chair field's way in, and back past its tape (a chunk of its own, fetched when wanted)
   // (the village's ground a hero can stand on, for his walks to a spot, made behind it once it shows: game/village.ts
   // goTo; in the boot's task it was 120 to 176 ms of a return's loading)
   if (draw) {
