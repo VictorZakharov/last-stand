@@ -33,6 +33,7 @@ import { openSaves } from './saves';
 import { bindTooltip, hideTooltip, itemTooltip } from './tooltip';
 import { rarityChips } from './hud';
 import { bankGroups, grouped, groupTooltip, groupWords } from './bankGroups';
+import { BANK_TITLE } from './bankArt';
 import { photoAllowed } from './photo';
 import { coverTables, dialogOpen } from './dialogs';
 import { skillArt, skillIconHTML } from './skillArt';
@@ -1746,19 +1747,25 @@ export function showSummary(summary: RunSummary): void {
   const stashed = bank?.stash ?? 0;
   const discarded = bank?.discarded ?? 0;
   const t = $('.sm-title', box);
-  t.textContent = training ? (fall ? 'You Have Fallen' : 'Training Complete') : dead ? 'You Have Fallen' : 'Spoils Secured';
+  const banked = !training && !dead;
+  box.classList.toggle('banked', banked);
+  if (banked) t.innerHTML = BANK_TITLE;
+  else t.textContent = training && !fall ? 'Training Complete' : 'You Have Fallen';
   t.classList.toggle('dead', dead);
-  $('.sm-sub', box).innerHTML = training
+  const receipt = $('.sm-sub', box);
+  receipt.innerHTML = training
     ? (fall ? (G.run?.topts.ghosts === false
       ? 'Rise whole where you fell, go on to the next wave, or begin this one again.'
       : 'The shades stand down. Rise whole where you fell, go on to the next wave, or begin this one again.')
       : 'No loot, score or records earned.')
     : dead
       ? (bag.length ? `The arena claims your <b class="red">${bag.length}</b> unbanked item${bag.length === 1 ? '' : 's'}, never seen.` : 'You carried nothing out — and lost nothing.')
-      : `New spoils kept: ${carried} in inventory, ${stashed} in stash.`
+      : `Kept ${carried} in inventory, ${stashed} in stash.`
         + (discarded ? ` <b class="red">Discarded ${discarded} lower-ranked item${s(discarded)} that didn’t fit.</b>` : '');
-  $('.sm-stats', box).innerHTML = `<div><b>${wave}</b>Wave</div><div><b>${score.toLocaleString()}</b>Score</div><div><b>${kills}</b>Slain</div>`;
+  $('.sm-stats', box).innerHTML = `<div><b>${wave}</b>Wave</div><div><b>${score.toLocaleString()}</b>Score</div><div><b>${kills}</b>Slain</div>`
+    + (banked ? `<div><b>${bag.length}</b>Items found</div>` : '');
   const items = $('.sm-items', box);
+  (banked ? items : t).after(receipt);
   items.className = 'sm-items';
   items.innerHTML = '';
   clearReveal();
@@ -1773,18 +1780,28 @@ export function showSummary(summary: RunSummary): void {
     // many items")
     // (a bank past `GROUP_FROM` items (`grouped`) shows a chip a rarity, its card listing what it holds: bankGroups.ts)
     const chips = grouped(bag.length)
-      ? bankGroups(bag).map((group) => ({ rarity: group.rarity, words: groupWords(group), tip: groupTooltip(group) }))
-      : bag.slice().sort(byValue).map((it) => ({ rarity: it.rarity, words: it.name, tip: itemTooltip(it) }));
+      ? bankGroups(bag).map((group) => ({ rarity: group.rarity, words: groupWords(group), tip: groupTooltip(group), item: null }))
+      : bag.slice().sort(byValue).map((it) => ({ rarity: it.rarity, words: it.name, tip: itemTooltip(it), item: it }));
     const step = Math.min(REVEAL_STEP, REVEAL_MOST / Math.max(1, chips.length));
     let heard = -Infinity;
-    chips.forEach(({ rarity, words, tip }, i) => {
+    chips.forEach(({ rarity, words, tip, item }, i) => {
       const c = document.createElement('span');
       c.className = 'chip reveal';
-      c.style.color = rarityOf(rarity).color;
+      const tier = rarityOf(rarity);
+      c.style.color = tier.color;
+      c.style.setProperty('--c', tier.color);
       c.dataset.r = rarity;
       const at = 0.3 + i * step;
       c.style.animationDelay = `${at}s`;
-      c.textContent = words;
+      if (item) {
+        c.innerHTML = itemIconSVG(item) + '<span class="bank-gear"><span class="bank-name"></span><span class="bank-power"></span></span>';
+        $('.bank-name', c).textContent = words;
+        $('.bank-power', c).textContent = `${tier.name} · Power ${itemPower(item)}`;
+      } else {
+        c.classList.add('cache');
+        c.innerHTML = '<span class="bank-chest" aria-hidden="true"></span>';
+        c.append(words);
+      }
       bindTooltip(c, tip);
       items.append(c);
       // (a cache's sound no sooner than `SOUND_APART` after the last: forty in a second were one noise)
@@ -1818,6 +1835,8 @@ export function showSummary(summary: RunSummary): void {
  *  host chooses. */
 function showTrialEnd(trial: NonNullable<RunSummary['trial']>, kills: number): void {
   const box = $('#summary');
+  box.classList.remove('banked');
+  $('.sm-title', box).after($('.sm-sub', box));
   clearReveal();
   const clock = recordClock(trial.t), where = BIOMES[trial.biome].title;
   const counts = trial.mode === 'survival' || trial.won;
