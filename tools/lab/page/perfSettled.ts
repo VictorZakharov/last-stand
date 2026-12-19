@@ -4,7 +4,7 @@
 // worker builds his mirror before it poses him (src/entities/poseApart.ts), the page posing him till then. Timed, they
 // were most of `perf --partners`' first phase: 615 of 1,630 ms of the update in simplifying alone, frames of up to
 // 324 ms, and a partner's copy read 1.2 ms a frame where it takes 0.7 once both are done (the lent 4080).
-import type { Lab } from './lab';
+import { detailOnPage, type Lab } from './lab';
 import * as shadowDetail from '../../../src/entities/models/shadowDetail';
 
 /** the most frames waited for it: past it, the phases are timed anyway and the run says so */
@@ -56,4 +56,15 @@ export async function settleBeforeTiming(lab: Lab): Promise<{ line: string; prob
   }
   const line = `the heroes' fewer triangles made and the partners' mirrors built first, untimed: ${frames} frames`;
   return { line, problems: [] };
+}
+
+/**
+ * The fewer triangles asked for while the phases are timed made in the game's worker, as a player's page makes them;
+ * returns what puts them back on the page. Made on the page, one geometry's took up to 90 ms of a frame: Hailfletch's
+ * first frames with three partners read 130 to 145 ms (the foes' stage 95 to 104, the partners' 30 to 60), every ms of
+ * it the lab's own, as a player's page sends each geometry to the worker and copies its numbers alone.
+ */
+export function detailInWorkerWhileTimed(): () => void {
+  detailOnPage(false);
+  return () => detailOnPage(true);
 }
