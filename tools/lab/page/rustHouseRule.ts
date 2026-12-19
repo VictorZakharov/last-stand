@@ -10,6 +10,7 @@ import type { Lab, Pictured } from './lab';
 import { type Checked, failed, passed } from './rustPixels';
 import { STRIP_MOST, type StripRead, stripsPastRoom } from './rustRoomStrips';
 import { standAt } from './draws';
+import { coveredBy, type SeeKind } from './rustCoveredBy';
 import { faceCamera } from '../../../src/core/renderer';
 import { seeValue, type SeeThrough } from '../../../src/core/seeThrough';
 import { DOOR_WHOLE, seenShareAt, seesIntoRoom } from '../../../src/core/sight';
@@ -463,6 +464,21 @@ export async function readView(lab: Lab, view: RuleView): Promise<[RuleRead, Pic
     const columns = Math.floor(played.pixels.width / BLOCK);
     const colours = [rest, whole, bare].map((shot) => blockColours(shot.pixels));
     const read = readBlocks(view, colours[0], colours[1], colours[2], columns);
+    // (where it breaks the rule, the kind that covers ground he sees is named: each hidden in turn, the houses as
+    // played)
+    if (read.covered.length) {
+      showHouses(true);
+      if (roofGone) show(INSIDE_ROOFS, false, true);
+      if (atDoor) show(DOOR_WALLS, false, true);
+      const hidden: readonly SeeKind[] = [...(roofGone ? INSIDE_ROOFS : []), ...(atDoor ? DOOR_WALLS : [])];
+      const kinds = HOUSE_KINDS.filter((kind) => !hidden.includes(kind));
+      read.coveredAt += await coveredBy(kinds, {
+        played: colours[0], whole: colours[1], bare: colours[2], covered: read.covered, coverLeft: coverLeftAt,
+        shoot: async (label) => blockColours((await shotAfter(lab, `${view.name}: ${label}`)).pixels),
+        showKind: (kind, shown) => show([kind], shown, true),
+      });
+      showHouses(false);
+    }
     // (seen into from outside: no wall of the room opens on ground past it he sees through it, a strip too thin
     // for a block to hold)
     // (read from the frame as played, its front wall's ghost in it: a wall behind that ghost, itself a ghost, isn't
@@ -599,6 +615,22 @@ export async function houseRuleHolds(lab: Lab): Promise<Checked> {
     const [read] = await readView(lab, view);
     broken.push(...judged(read).problems);
   }
+  broken.push(...await houseRuleCanaries(lab));
+  const { columnOverHim } = await import('./rustColumnOver');
+  broken.push(...(await columnOverHim(lab))[0].problems);
+  const { doorwayStays } = await import('./rustDoorway');
+  broken.push(...(await doorwayStays(lab))[0].problems);
+  const { wingSeamHolds } = await import('./rustWingSeam');
+  broken.push(...(await wingSeamHolds(lab)).problems);
+  if (broken.length) return failed(`a house from above: ${broken.join('; ')}`);
+  return passed(`a house from above opens over ground he sees alone: the portico case from four sides, and a cottage (lab houserule: all)`);
+}
+
+/** The rule's two canaries, each a fault planted that must be caught: a house left `CANARY_LEFT` over ground he
+ *  sees, and a room's walls read by their terrace's floor while he sees into it (`rust.wallsSeenIn` 0). Each one
+ *  missed is a problem. */
+export async function houseRuleCanaries(lab: Lab): Promise<string[]> {
+  const broken: string[] = [];
   const left = RUST.tune.houseLeft;
   RUST.tune.houseLeft = CANARY_LEFT;
   try {
@@ -617,12 +649,5 @@ export async function houseRuleHolds(lab: Lab): Promise<Checked> {
   } finally {
     RUST.tune.wallsSeenIn = 1;
   }
-  const { columnOverHim } = await import('./rustColumnOver');
-  broken.push(...(await columnOverHim(lab))[0].problems);
-  const { doorwayStays } = await import('./rustDoorway');
-  broken.push(...(await doorwayStays(lab))[0].problems);
-  const { wingSeamHolds } = await import('./rustWingSeam');
-  broken.push(...(await wingSeamHolds(lab)).problems);
-  if (broken.length) return failed(`a house from above: ${broken.join('; ')}`);
-  return passed(`a house from above opens over ground he sees alone: the portico case from four sides, and a cottage (lab houserule: all)`);
+  return broken;
 }

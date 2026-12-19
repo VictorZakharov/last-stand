@@ -12,6 +12,10 @@ in its alphabetical place, never at the end.
   read "drawn piece by piece" on main (#1259), each of them drawn as one all the while. A foe with no rig
   (`hasRig` false: an instance of the swarm's draws) has no pieces to compare and is counted apart; with none that
   has, the check fails as having read nothing.
+- `rustCoveredBy.ts`: `lab houserule` names the kind that covers the ground he sees where a view breaks the
+  rule (`covered by hallWest 11 of 11`): each house kind drawn as played is hidden in turn, and a block counts as
+  that kind's where its cover left falls by 0.3. The marked picture said where, and the first guess at what
+  stood there, from the slates' look, was a cottage's roof: it was the hall's west wall (#1518's finding).
 - `rustFlames.ts`, `rustStill.ts`: a check of the doorways' cull or the flames stands him in the hall turned to its
   door (`inHallLookingOut`, `lab village`'s stand): before its dais, his back to the door, the camera looks out of no
   doorway and into none, and from above no flame is in view, so both read nothing whatever the switch (405,428
