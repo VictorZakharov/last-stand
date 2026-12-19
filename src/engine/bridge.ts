@@ -7,7 +7,7 @@
 // the maps (`maps.ts`), the materials (`materials.ts`), the geometry and bones (`geometry.ts`), the lights
 // (`lights.ts`), the kinds of see-through (`seeKinds.ts`), the particles (`sprites.ts`), the foes drawn as one
 // (`bodies.ts`) and the frame's globals (`globals.ts`). Here: a frame drawn or written down.
-import type { Material, Mesh, Node, PerspectiveCamera, Texture, VolumeTexture, World } from './api/index.ts';
+import type { Geometry, Material, Mesh, Node, PerspectiveCamera, Texture, VolumeTexture, World } from './api/index.ts';
 import type { Engine, InitOutput } from './pkg/bulwark';
 import { writeOutlined } from './outlined';
 import type { LookHost } from './index';
@@ -15,6 +15,7 @@ import { perfClock } from '../core/perfClock';
 import { shownPlace, shownPointLights } from '../core/webgpu';
 import { Core, MAX_MAP, RECORD } from './core';
 import { Geometries } from './geometry';
+import type { MeshClusters } from './clusters';
 import { lookOf } from './custom';
 import { Ahead } from './ahead';
 import { LampShadows } from './lampShadows';
@@ -167,6 +168,46 @@ export class Bridge {
     const records = Float32Array.from(engine.drawn_records());
     const bones = Float32Array.from(engine.drawn_bones());
     tape.frame(records, bones, globals, clear, Float32Array.from(engine.drawn_bodies()));
+  }
+
+  /** `geometry`'s clusters said to the engine's pool (`clusters.ts`; null: none). */
+  setClusters(geometry: Geometry, clusters: MeshClusters | null): void {
+    this.geometries.clustered.set(geometry, clusters, this.geometries.idOf(geometry));
+  }
+
+  /** The most of the screen's pixels a pooled thing's level may be off its surface by (the engine's 1 at first). */
+  setPoolPixels(most: number): void {
+    this.core.engine.set_pool_pixels(most);
+  }
+
+  /** What the pool drew last frame: its things, its draws and its triangles (the levels chosen, before the cut). */
+  poolDrawn(): { things: number; draws: number; triangles: number } {
+    const [things, draws, triangles] = this.core.engine.pool_drawn();
+    return { things, draws, triangles };
+  }
+
+  /** A harness's: what the last frame's planned draws drew, by the engine's mesh, the scene's triangles and the sun's
+   *  shadow's (the pool's, the placed fields' and the lamps' aren't among them), and a geometry's id to name them by. */
+  drawnByMesh(): { mesh: number; scene: number; sun: number }[] {
+    const flat = this.core.engine.drawn_by_mesh();
+    const drawn: { mesh: number; scene: number; sun: number }[] = [];
+    for (let at = 0; at + 2 < flat.length; at += 3) drawn.push({ mesh: flat[at], scene: flat[at + 1], sun: flat[at + 2] });
+    return drawn;
+  }
+
+  /** `geometry`'s id in the engine (0: never handed over), for a harness naming what `drawnByMesh` lists. */
+  geometryIdOf(geometry: Geometry): number {
+    return this.geometries.idOf(geometry);
+  }
+
+  /** Whether the engine draws `geometry` by its clusters. */
+  clustersSaid(geometry: Geometry): boolean {
+    return this.geometries.clustered.said(geometry);
+  }
+
+  /** Whether the engine draws `geometry` by its clusters. */
+  clustersDrawn(geometry: Geometry): boolean {
+    return this.geometries.clustered.drawn(geometry);
   }
 
   /** `mesh`'s geometry's id in the engine, by the attribute its look places it by (0: none yet). */

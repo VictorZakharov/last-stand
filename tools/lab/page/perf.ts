@@ -51,6 +51,7 @@ import { isSwarmCoreFrameActive, SC_OUT_PACKED } from '../../../src/entities/swa
 import { watchSwaps } from './perfSwaps';
 import { watchJitter } from './perfJitter';
 import { countHeroes, heroCensusLines } from './heroCensus';
+import { trianglesLines, trianglesSpent } from './trianglesSpent';
 import { filmRoundHero } from './perfFilm';
 import { firstShown, shownMaterials, watchAdds, type ShownMaterials } from './shownMaterials';
 import { keysRead, readingProblem, storageReadsBetween, storageReadsSoFar, type StorageCount } from './storageReads';
@@ -75,6 +76,8 @@ export interface PerfOptions {
   partnersUnseen?: boolean;
   /** with `--partners`, this many frames in a row of them filmed before the phases (`--partners-film`) */
   partnersFilm?: number;
+  /** with `--partners`, the whole screen pictured with them drawn whole and on the ladder (`--partners-pictures`) */
+  partnersPictures?: boolean;
   biome: BiomeId;
   view: renderer.ViewMode;
   /** the way the hero faces and casts, degrees (0 is +z) */
@@ -234,6 +237,8 @@ interface Phase {
   apart?: string[];
   /** with `--partners`: the heroes' census of the phase's last frame (`heroCensus.ts`) */
   census?: string[];
+  /** with `--partners`: the last frame's triangles by what drew them (`trianglesSpent.ts`) */
+  spent?: string[];
 }
 
 /** the partners walking round the hero while a phase is timed (`--partners`), none solo */
@@ -373,6 +378,7 @@ async function timePhase(lab: Lab, name: string, count: number, input: (f: numbe
   if (party) phase.partners = party.spent();
   if (party) phase.apart = poseApartLine();
   if (party) phase.census = heroCensusLines(countHeroes(RUST.bridge?.stats.triangles ?? 0));
+  if (party) phase.spent = trianglesLines(trianglesSpent());
   return phase;
 }
 
@@ -481,6 +487,12 @@ function poseApartLine(): string[] {
   return [line];
 }
 
+/** With `--partners`: what the partners cost, posed apart, the heroes' census and the triangles by owner. */
+function partyLines(phase: Phase): string[] {
+  const census = [...phase.apart ?? [], ...phase.census ?? [], ...phase.spent ?? []];
+  return phase.partners ? [partnersLine(phase.partners), ...census] : census;
+}
+
 /** What the partners' copies took of the update, a frame's mean. */
 function partnersLine(spent: { each: number; all: number; own: number; posed: number }): string {
   const posed = `each posed in ${Math.round(spent.posed * 100)}% of the frames`;
@@ -504,7 +516,7 @@ function phaseLines(phase: Phase, device?: Device): string[] {
       + `its records written ${ms(of((frame) => frame.renderParts.walk).median)}, `
       + `the engine's own ${ms(of((frame) => frame.renderParts.engine).median)}`,
     ...(device ? [deviceLine(device, gpu.whole)] : []),
-    ...(phase.partners ? [partnersLine(phase.partners), ...phase.apart ?? [], ...phase.census ?? []] : []),
+    ...(phase.partners ? partyLines(phase) : []),
     `  draws ${Math.round(of((frame) => frame.draws).median)} (most ${most((frame) => frame.draws)}), programs `
       + `switched ${Math.round(of((frame) => frame.switches).median)} (most ${most((frame) => frame.switches)}), `
       + `materials switched ${Math.round(of((frame) => frame.materials).median)}, `
@@ -1186,6 +1198,18 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
       const film = await (await import('./perfPartners')).filmPartners(lab, options.partnersFilm);
       moments.push(...film);
       lines.push(`the partners filmed: ${film.length} frames in a row`);
+    }
+    if (party && options.partnersPictures) {
+      const pictures = await import('./perfPartnersPictures');
+      const pictured = await pictures.picturePartners(lab, () => RUST.bridge?.stats.triangles ?? 0);
+      moments.push(...pictured);
+      lines.push(...pictured.map((moment) => `  pictured, ${moment.label}`));
+      const alike = await (await import('./perfPoolAlike')).poolAlike(lab);
+      moments.push(...alike.pictured);
+      problems.push(...alike.problems);
+      const apart = `${(alike.share * 100).toFixed(3)}% apart`;
+      const itself = `${(alike.floor * 100).toFixed(3)}% drawn whole twice, ${(alike.poolFloor * 100).toFixed(3)}% by the pool twice`;
+      lines.push(`  the pool at its finest against the heroes drawn whole, one moment: ${apart} (${itself})`);
     }
     if (budget !== undefined) lines.push(`the particles' fill held to ${budget} times the scene's (perf --budget)`);
     if (come) lines.push(waveLine(come), ...censusLines(await bodyCensus(lab)));

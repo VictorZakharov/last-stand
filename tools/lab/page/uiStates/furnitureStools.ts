@@ -8,7 +8,7 @@ import { standAt } from '../decorStand';
 import { everyFrame, furnitureState, inHome, pictures } from '../furniture/uiFurnitureKit';
 
 const STATE = furnitureState({
-  order: 219,
+  order: 209,
   screen: '960x600@1',
   run: (lab, found) => inHome(lab, async () => {
     const loft = { x: 1, z: -2.25, turn: 0, loft: true };

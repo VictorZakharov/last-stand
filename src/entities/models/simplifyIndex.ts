@@ -8,6 +8,9 @@ export interface Detail {
   share: number;
   error: number;
   sloppy: number;
+  /** a rung of the screen's ladder (`heroLadder.ts`): as few triangles as `error` allows, a piece smaller than it
+   *  let go whole (meshoptimizer's `Prune`), the grid taken where it gives fewer */
+  rung?: boolean;
 }
 
 /** the most of its triangles a simplified piece may keep to be worth keeping */
@@ -17,8 +20,21 @@ export type Simplifier = typeof import('meshoptimizer/simplifier').MeshoptSimpli
 
 /** `index`'s triangles over `positions` (three floats a vertex) simplified to `detail`, or null where they give up too
  *  few. */
+/** A geometry's normals, colours and map coordinates, `LOOK_FLOATS` a vertex (a colour of none white, none 0), that
+ *  a rung keeps as it keeps its shape: simplified by its shape alone the warrior's face went dark at 1 cm, its paint
+ *  slid off its eyes, and his axe's edge and his belt's studs lost their maps (`lab ladder`'s pictures apart). */
+export type Looks = Float32Array;
+
+/** each of a vertex's looks' weight against its place (m of error a unit of it is worth), as a share of the rung's
+ *  error: a normal turned a quarter or a colour a quarter off its own costs as much as the rung's error */
+const LOOK_WEIGHTS = [10, 10, 10, 4, 4, 4, 1000, 1000];
+
+/** the floats of a vertex's looks: its normal, its colour, its map's place */
+export const LOOK_FLOATS = LOOK_WEIGHTS.length;
+
 export function simplifiedIndex(simplify: Simplifier, index: Uint32Array, positions: Float32Array,
-  detail: Detail): Uint32Array | null {
+  detail: Detail, looks: Looks | null = null): Uint32Array | null {
+  if (detail.rung) return rungIndex(simplify, index, positions, detail, looks);
   const count = index.length;
   const target = Math.max(3, Math.floor((count / 3) * detail.share) * 3);
   let [fewer] = simplify.simplify(index, positions, 3, target, detail.error, ['ErrorAbsolute']);
@@ -32,6 +48,26 @@ export function simplifiedIndex(simplify: Simplifier, index: Uint32Array, positi
     // far swarm silhouettes allow a looser floor so disconnected sub-parts like armor plates don't stall at ~70%)
     const floor = detail.sloppy >= 0.06 ? Math.min(target * 0.4, 36) : Math.min(target * 0.6, 180);
     if (sloppy.length >= floor) fewer = sloppy;
+  }
+  return fewer.length <= count * WORTH_UNDER ? fewer.slice() : null;
+}
+
+/** `index`'s triangles over `positions` as few as `detail.error` allows (a rung of the ladder), or null where they
+ *  give up too few: by the surface (its pieces smaller than the error let go) or by a grid of its points, which a
+ *  piece of faces that share no vertices needs, whichever keeps fewer. */
+function rungIndex(simplify: Simplifier, index: Uint32Array, positions: Float32Array,
+  detail: Detail, looks: Looks | null): Uint32Array | null {
+  const count = index.length;
+  const flags: ('ErrorAbsolute' | 'Prune')[] = ['ErrorAbsolute', 'Prune'];
+  const weights = LOOK_WEIGHTS.map((weight) => weight * detail.error);
+  let [fewer] = looks
+    ? simplify.simplifyWithAttributes(index, positions, 3, looks, LOOK_FLOATS, weights, null, 3, detail.error, flags)
+    : simplify.simplify(index, positions, 3, 3, detail.error, flags);
+  // (by a grid only where the surface gave up little and has no looks of its own to lose: faces sharing no vertices)
+  if (!looks && fewer.length > count * 0.5) {
+    const scale = Math.max(simplify.getScale(positions, 3), 1e-6);
+    const [sloppy] = simplify.simplifySloppy(index, positions, 3, null, 3, detail.sloppy / scale);
+    if (sloppy.length < fewer.length) fewer = sloppy;
   }
   return fewer.length <= count * WORTH_UNDER ? fewer.slice() : null;
 }
