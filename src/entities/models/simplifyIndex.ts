@@ -115,8 +115,10 @@ function rungIndex(simplify: Simplifier, index: Uint32Array, positions: Float32A
   let fewer: Uint32Array;
   if (looks) {
     const joined = welded(index, positions, looks);
-    const [over] = simplify.simplifyWithAttributes(joined.index, joined.positions, 3, joined.looks, LOOK_FLOATS,
-      weights, null, 3, detail.error, flags);
+    // (a piece all of whose triangles weld to no size keeps none: the simplifier asserts on a target past them)
+    const target = Math.min(3, joined.index.length);
+    const [over] = target ? simplify.simplifyWithAttributes(joined.index, joined.positions, 3, joined.looks,
+      LOOK_FLOATS, weights, null, target, detail.error, flags) : [new Uint32Array(0)];
     fewer = over.map((one) => joined.back[one]);
   } else {
     [fewer] = simplify.simplify(index, positions, 3, 3, detail.error, flags);
