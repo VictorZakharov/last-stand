@@ -65,6 +65,14 @@ than the screen: clusters would take a few percent of the triangles of a frame w
 of 19 in the hall at night). Not wired in for that reason: what this game's frame wants of the architecture is
 the light cache and fields (the grass). Virtual geometry waits for content that needs it.
 
+**The village trees' bark as clusters (2026-12-18).** The path is wired in for the game's own still meshes
+(`clustered.ts`, `docs/agents/clusters.md`): the three bark meshes (161 trees) are made into 6 or 7 levels and 17 to 32
+clusters each on the page (about 20 ms of work at load, 0.3 to 1.1 ms to hand over), drawn as clusters and still
+casting as they did. `lab ownclusters`: the picture the same (at most 1.1% of the bark's pixels changed, 0.0 in
+most views; adversarial review passed), the GPU's time 0.0 to 0.2 ms more a view: as the count
+above said, the bark is too light for clusters to save anything. What would pay is a
+mesh finer than the screen, many times over.
+
 ## Left from before
 
 - The looks left are small: the kit's hair tint, item glow, hood shade and shine cap; the water's share of the sky and capped glints; the paving's unrepeated maps; membranes and flames fading as their prop dissolves.

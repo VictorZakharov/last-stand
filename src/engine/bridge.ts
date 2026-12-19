@@ -41,6 +41,7 @@ import { Stage } from './stage';
 import { crowdHost } from './crowd';
 import { recording, Tape, TAPE } from './tape';
 import { uiDidRender } from './ui';
+import { clusteredBefore, clusteredCut } from './clustered';
 
 export { TUNE, type Grade } from './globals';
 export type { FrameStats } from './core';
@@ -278,6 +279,8 @@ export class Bridge {
     core.freshViews();
     core.globals.fill(0, GLOBALS.camPos, GLOBALS.floats);
     this.bodies.sync();
+    // (the meshes drawn as clusters, their own records left for their shadows: `clustered.ts`)
+    clusteredBefore();
     this.draws.frame((node) => this.stage.seen(node));
     stats.solid = this.draws.solid;
     stats.casters = this.draws.casters;
@@ -295,6 +298,8 @@ export class Bridge {
     else this.lightCache.tell();
     this.seeKinds.write();
     const clear = writeGlobals(core.globals, world, camera, time, this.lit, grade);
+    clusteredCut(core.engine, core.globals, apart ? null : world,
+      (material) => this.materials.materialId(material));
     // (a frame whose sun casts no shadow — e.g. an offscreen portrait with a default 512 DirectionalLight — must keep
     // the engine's current shadow map size so it never destroys and reallocates the main scene's 3072x3072 shadow maps)
     this.levels.tell(grade, this.lit.sun?.castShadow ? shadowSizeOf(this.lit.sun) : 0);
