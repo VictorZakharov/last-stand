@@ -226,7 +226,10 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   `fitClosedPause` in `menus.ts`). Kept `display: none`, What's new worked its columns out and fitted its pager
   on screen as the menu first opened on it, the list moving 20 px and its lines into other columns (from the owner:
   "layout shift when it first opens"). The frame it opens it's followed whole once, as a modal was: prepared again
-  as it closed and opened with its switch alone, its Abandon run took no press.
+  as it closed and opened with its switch alone, its Abandon run took no press. Laid out so, it takes no wheel: the
+  engine finds the scroller under the pointer among those drawn at some opacity alone (Bulwark's `place_scroller`),
+  where before it took any laid out, and the closed menu's What's new list took every wheel turn over the canvas,
+  the camera's zoom stuck everywhere (`lab ui --states worldWheel`).
 - **A panel that takes no pointer for a while is `shut` at the panel** (`Rule.shut`, `uiShut` in `engine/ui.ts`),
   never `hits: false`: `hits` is handed down to every panel inside and is part of what their follow compares, so
   changing it follows and sends them all. `shut` is asked where the pointer is (`hitIn`, `uiHit`: a hit inside a

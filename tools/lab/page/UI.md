@@ -373,3 +373,10 @@ place, never at the end.
   its bones in their own world, before the mesh's matrix (through his eyes the arms' view), and a mesh is one whose
   points a `bare` joint carries: a skeleton is shared, and every mesh on it names them. A hero with a cuff or a wrap
   over each wrist says so and reads nothing.
+- `uiWorldWheel.ts`, `uiStates/worldWheel.ts`: the wheel turned three notches in over the world, from above in the
+  village, at the screen's middle and left of the hero, after the pause menu has opened and closed: the zoom must
+  come in by a fifth. From #1557 the closed menu was laid out unseen at opacity 0, and the engine placed its What's
+  new list, over the whole screen, for the wheel all the same: no turn of the wheel over the canvas zoomed the
+  camera anywhere, and no check turned it (`lab trialzoom` does, a PR's own; from play: "why I cannot zoom in
+  anymore ?"). Fixed in Bulwark (a scroller drawn at no opacity takes no wheel, `place_scroller`). Its canary lays a
+  faint list the engine scrolls over the screen, which takes the wheel as a seen one should.
