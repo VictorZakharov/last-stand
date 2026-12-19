@@ -288,21 +288,22 @@ export async function openCoopRename(lab: Lab): Promise<void> {
   session.error = `Someone in that room is already called ${TAKEN.tag}: pick another name tag to join.`;
   renderCoop();
   await lab.step(1);
-  // (its taken tag picked as it opens: checked before the retyping replaces it)
+  // (its taken tag focused with its caret at its end as it opens, nothing picked: what's typed adds to it)
   renameOpened = {
-    picked: (() => {
+    atEnd: (() => {
       const field = coopField('coop-tag');
-      return document.activeElement === field && field?.selectionStart === 0 && field.selectionEnd === TAKEN.tag.length;
+      const end = TAKEN.tag.length;
+      return document.activeElement === field && field?.selectionStart === end && field.selectionEnd === end;
     })(),
   };
-  await lab.type(RETYPED);
+  await lab.type(RETYPED.slice(TAKEN.tag.length));
   const problems: string[] = [];
   await renderedTyping(lab, 'coop-tag', 'coopRename', problems);
   renameOpened.problems = problems;
 }
 
-/** the rename state's tag as it opened: picked to retype, and what rendering it again as it was retyped found */
-let renameOpened: { picked: boolean; problems?: string[] } = { picked: false };
+/** the rename state's tag as it opened: its caret at its end, and what rendering it again as it was retyped found */
+let renameOpened: { atEnd: boolean; problems?: string[] } = { atEnd: false };
 
 /**
  * The dialog in touch mode, its name tag field tapped. The page is put in touch mode by a finger's tap in the
@@ -429,7 +430,7 @@ function renameFound(state: string): CoopFound {
   const problems: string[] = [];
   if (!document.querySelector('#coop .coop-tag.taken')) problems.push(`${state}: the taken tag isn't marked`);
   if (!said.includes(TAKEN.tag)) problems.push(`${state}: the refusal doesn't name the taken tag`);
-  if (!renameOpened.picked) problems.push(`${state}: the taken tag wasn't picked to retype as the dialog opened`);
+  if (!renameOpened.atEnd) problems.push(`${state}: the taken tag's caret wasn't at its end as the dialog opened`);
   if (document.activeElement !== field) problems.push(`${state}: the name tag field isn't focused to retype`);
   if (field?.value !== RETYPED) problems.push(`${state}: retyped "${RETYPED}", rendered again it reads "${field?.value}"`);
   if (code?.value !== TAKEN.code) problems.push(`${state}: the room's code wasn't kept (${code?.value ?? 'none'})`);
