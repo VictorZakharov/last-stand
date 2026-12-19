@@ -6,10 +6,13 @@ import { SIGHT, nearDoorAt, seesInAt, seesIntoRoom } from '../core/sight';
 import { HALL, TERRACE } from '../data/village';
 import type { Core } from './core';
 import { GLOBALS, TUNE, houseSmoothNow } from './globals';
+/** a cover's `room.x` saying its floor is the floors' map's (Bulwark's `FLOOR_FROM_MAP` is -2e5: under it) */
+const FLOOR_FROM_MAP = -3e5;
 import { ROOMS } from './ahead';
 import { PIPELINES } from './pipelinesAside';
 import { G } from '../state';
 import { isLettered } from '../core/lettered';
+import { liesInLayers } from '../core/inLayers';
 
 /** the kinds of see-through the engine holds, the floats of each (`SeeKind` in its common.wgsl), and how far under
  *  the hero's floor is still clear of his hole (`FLOOR_CLEAR` in core/seeThrough.ts) */
@@ -139,6 +142,8 @@ export class SeeKinds {
         g[at + 8] = more ? more[0] : 0; g[at + 9] = more ? more[1] : 0;
         g[at + 17] = more ? more[2] : 0; g[at + 18] = more ? more[3] : 0;
         g[at + 16] = SEE_FLOOR_CLEAR;
+        // (its floor off the floors' map, where no box of a room is read: Bulwark's `FLOOR_FROM_MAP`)
+        if (see.floorMap && !box) g[at + 12] = FLOOR_FROM_MAP;
         // (what has a reach of its own stands as one, a column: judged by its foot, all of it alike, and the share of
         // it left there its own)
         g[at + 10] = see.reach ? Math.max(TUNE.columnLeft, 0.01) : 0;
@@ -277,7 +282,9 @@ export class SeeKinds {
   /** `flagsOf` but for a roof opened whole. */
   private ownFlags(material: Seen): number {
     const see = material.seeThrough as SeeThrough | undefined;
-    if (!see) return 0;
+    // (a blended stand-in for a solid thing, a ghost or a fade's copy, marked as lying in layers: the nearest alone)
+    const layered = TUNE.oneLayer > 0 && material.transparent && liesInLayers(material) ? SEE_FLAGS.oneLayer : 0;
+    if (!see) return layered;
     const whole = material.depthWrite && material.opacity >= 1 && material.blending === NormalBlending;
     // (a cover left as a smooth ghost: blended by the share the rule leaves, whatever its material says of its own
     // blending; the nearest of a house's layers alone drawn, a column a layer of its own under them: the nearest
@@ -306,7 +313,7 @@ export class SeeKinds {
     const under = TUNE.columnsUnder > 0 && see.blended === true && see.reach !== undefined && material.transparent;
     return (see.blended === true ? SEE_FLAGS.thinned : 0) | (solid ? SEE_FLAGS.solid : 0)
       | (under ? SEE_FLAGS.underLayers : 0)
-      | (material.transparent && this.oneLayer(see) ? SEE_FLAGS.oneLayer : 0)
+      | (material.transparent && this.oneLayer(see) ? SEE_FLAGS.oneLayer : layered)
       | (material.transparent && this.gone(see) ? SEE_FLAGS.gone : 0);
   }
 

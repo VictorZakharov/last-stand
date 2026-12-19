@@ -3,13 +3,15 @@
 // or waking, the Waking Stone moving and its lights with it, the crystals' and the lanterns' light, motes in the
 // shaft, the zoom held close in the tunnel, and what's seen round the tunnel (`TUNNEL_SPACES`) with the walls cut away
 // as the eye looks.
-import { type Mesh, type Node, type PointLight, type UnlitMaterial, type Vec3, type LitMaterial }
+import { type Mesh, type Node, type PointLight, type UnlitMaterial, Vec3, type LitMaterial }
   from '../../engine/api/index.ts';
+import { CAMERA } from '../../data/balance';
 import { HOUSES } from '../../data/houses';
 import { STONE } from '../../data/houses/trials';
 import { CHAMBER, RIM_ORDER } from '../../data/sunkenTrials';
 import { col, particles } from '../../fx/particles';
 import { holdZoom, liftScene } from '../../core/renderer';
+import { seeThrough } from '../../core/seeThrough';
 import { G } from '../../state';
 import { mulberry, rand, TAU } from '../../util';
 import type { Updater } from '../propKit';
@@ -21,19 +23,63 @@ import { liveCavern, sliceOutside } from './cavern';
 import { CHAMBER_WAKE, chamberNow, lookChamber, readyWake } from './chamberWake';
 import { liveStone, PEDESTAL, STONE_WAKE } from './stone';
 import { ease, MOUTH, TUNNEL } from './shape';
+import { PORTAL } from './portal';
+import { Fading, FadingGhost } from './cutFade';
+import { ARCH_GHOST } from './wallGhost';
 import { eyeInTunnel, inTunnel } from './tunnel';
 import { liveFall } from './walls';
+import { chamberSight } from './chamberSight';
 
-/** the top view's zoom held in the tunnel: close, the passage filling the view */
-const TUNNEL_ZOOM = { least: 0.6, most: 0.8 } as const;
+/** the top view's zoom held in the tunnel: never out past the passage filling the view, in as close as anywhere */
+const TUNNEL_ZOOM = { least: CAMERA.minZoom, most: 0.8 } as const;
 /** the frame's light while the chamber sleeps and no cutscene plays (`liftScene`: round 22, "darker while dormant") */
 const DORMANT_LIGHT = 0.7;
 /** how far up the tunnel from its mouth the eye over it must stand to see the portal (m): beside it, its jambs hide
  *  him */
 const PORTAL_BEHIND = 2.5;
+/** how far before the tunnel's mouth an eye may stand and still see the tunnel from outside (m): over the chamber
+ *  further off, the rock round the mouth stands between them */
+const BESIDE_MOUTH = 4;
+/** how far over the portal's top the eye stands before its arch is drawn as a ghost (m): over the shoulder the eye
+ *  is under it, and the arch stands whole */
+const ARCH_ABOVE = 1;
+/** where the camera stands, read as the tunnel's caps are shown */
+const _camera = new Vec3();
+/** how far before and behind the portal's stones he stands under it, seen from above (m): his body's half width. Wider
+ *  (1.2), the arch went from over the chamber as he stood on the steps just inside it, the view it's asked for in */
+const UNDER_ARCH = 0.3;
 /** the cavern's slices over the tunnel (`rock n`, its way round): left out while the eye is over the tunnel, the caps
  *  standing for their rock (shown, the tunnel was hidden inside them from over the chamber) */
 const OVER_TUNNEL: readonly string[] = ['rock 15', 'rock 0', 'rock 1'];
+/** Whether the cavern's slices and the portal's arch are cut away from above by the houses' rule (`rock`, a cover of
+ *  core/seeThrough.ts: opened where they hide ground he sees, a ghost of them left), the rule the village's houses
+ *  are cut by (from play: "lets make sure the fixes we are doing here and reusable and generic enough to apply in
+ *  other scenes"). Off, a harness's canary: cut by the room's own slices, ghosts and fades as before. */
+export const ROCK_COVER = { on: true };
+
+/** `parts`' meshes drawn in copies of their materials made covers of the houses' rule (`rock`), one copy a
+ *  material: the same material elsewhere in the room (the tunnel's walls) stays as it is. Returns a switch between
+ *  the copies and their own (`ROCK_COVER`). */
+function coverRock(parts: readonly Node[]): (on: boolean) => void {
+  const copies = new Map<LitMaterial, LitMaterial>();
+  const meshes: [Mesh, LitMaterial, LitMaterial][] = [];
+  for (const part of parts) part.traverse((node) => {
+    const mesh = node as Mesh;
+    const material = mesh.material as LitMaterial | undefined;
+    if (!mesh.isMesh || !material || Array.isArray(material) || material.transparent) return;
+    let copy = copies.get(material);
+    if (!copy) copies.set(material, copy = seeThrough(material.clone(), 'rock'));
+    meshes.push([mesh, material, copy]);
+  });
+  return (on) => {
+    for (const [mesh, own, copy] of meshes) mesh.material = on ? copy : own;
+  };
+}
+
+/** The dark round the tunnel's canary (`lab trialtunnel --canary shroud`): `anyView` lets it fall over his
+ *  shoulder and through the eyes too, as it did, wherever the eye stood a moment outside the passage, and the
+ *  cavern's slices cut there from an eye in the passage. */
+export const TUNNEL_DARK = { anyView: false };
 
 /** The material named `name` drawn by a mesh under `group`. */
 function materialNamed<M>(group: Node, name: string): M {
@@ -135,11 +181,38 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
   // (the camera's own wall, the tunnel's bounds, passed by a cast once he's out of it)
   island.camera?.letPass(TUNNEL_HELD, () => !tunnelHeld);
   const ceilingEye = island.ceilingEye;
+  // --- what the cut takes away and gives back, eased over a moment (`cutFade.ts`; from play: "when I move forward,
+  // the area opens like fades in over time... but the arch shows/hides instantly... can we make all geometry
+  // show/thin like a fade?"): each cut part through a twin of its own, the cut walls' feet, the arch to its ghost ---
+  const fadeOf = new Map(island.fades.map(({ part, twin }) => [part, new Fading([part], twin)] as const));
+  const fading = (part: Node): Fading => {
+    const fade = fadeOf.get(part);
+    if (!fade) throw new Error(`the Trials' room has no fade for ${part.name}`);
+    return fade;
+  };
+  const ghostFades = island.slices.map((s) => new FadingGhost(s.ghost));
+  // (the slices and the arch cut from above by the houses' rule: the island with a tunnel alone, whose fog it reads)
+  const rockCovers = tunnel ? coverRock([...island.slices.map((s) => s.group), ...(portal ? [portal.stones] : [])]) : null;
+  let rockCovered: boolean | null = null;
+  const archFade = portal ? new Fading([portal.stones, portal.glyphs], portal.ghost) : null;
+  const capsFade = tunnel ? fading(tunnel.caps) : null;
+  const fades: { step(dt: number): void }[] = [...fadeOf.values(), ...ghostFades, ...(archFade ? [archFade] : [])];
+  // (over his shoulder and through the eyes, an eye in the tunnel's passage cuts no slice: the tunnel runs into the
+  // front's rock, and as he stepped in the rock round the mouth faded to its twin, "this place gets reshaded")
+  let closeView = false;
+  const keptWhole = (e: Vec3): boolean => closeView && !TUNNEL_DARK.anyView && !!tunnel && eyeInTunnel(e);
+  const sliceCut = (s: (typeof island.slices)[number]) => (e: Vec3): boolean =>
+    !keptWhole(e) && sliceOutside(s.cut, e, G.player?.pos);
   const sides = [
-    ...island.slices.map((s) => ({ group: s.group, name: s.name, outside: (e: Vec3) => sliceOutside(s.cut, e) })),
+    ...island.slices.map((s) => ({ group: s.group, name: s.name, outside: sliceCut(s) })),
     { group: island.ceiling, name: 'ceiling', outside: (e: Vec3) => e.y > ceilingEye },
     ...(tunnel ? [{ group: tunnel.roof, name: 'tunnel roof', outside: (e: Vec3) => e.y > tunnel.top }] : []),
-  ];
+  ].map((side) => ({ ...side, fade: fading(side.group) }));
+  // (anything on its way to cut or back, the arch's ghost too, for the room's fog: `RoomSight.cut`. What stays cut
+  // over his shoulder, a slice before the camera, holds nothing: there the fog's off, from play "fog of war should not
+  // apply in 3rd person or 1st, only top down")
+  const cutFades = [...sides.map((s) => s.fade), ...(archFade ? [archFade] : [])];
+  const anyFading = (): boolean => cutFades.some((f) => Math.abs(f.shown - f.wanted) > 1e-3);
   // --- what's seen round the tunnel (`TUNNEL_SPACES`): while he's in it and the eye stands outside its passage (from
   // above, the camera kept in it otherwise), every part of the room but the tunnel is dark, its walls capped where the
   // roof is cut, and the chamber shown only as he comes down the steps to its mouth, eased in under a veil of the
@@ -147,7 +220,10 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
   // able to see things if you are standing in front of them... Figure a system to make it all work, seamlessly").
   // Out of its mouth at a man's height the eye is in the chamber, which shows. ---
   // (the room's parts as they stand as the dark falls: its still parts are merged into it after it's built)
-  const ownParts = new Set<Node | null>([tunnel?.group ?? null, tunnel?.roof ?? null, tunnel?.caps ?? null, veil]);
+  // (the fades' twins of the parts the room's own are its own too: the cut shows them as it eases)
+  const ownParts = new Set<Node | null>([
+    tunnel?.group ?? null, tunnel?.roof ?? null, tunnel?.caps ?? null, veil, ...island.fades.map((f) => f.twin),
+  ]);
   const outsideParts = (): Node[] =>
     group.children.filter((c) => !ownParts.has(c) && !(c as PointLight).isLight);
   const shownBefore = new Map<Node, boolean>();
@@ -175,14 +251,22 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
     },
     relief: island.relief,
     camera: island.camera ?? undefined,
+    // (the chamber's fog of what he can't see from above, hidden whole: the island with a tunnel alone)
+    sight: tunnel ? { ...chamberSight(), cut: anyFading } : undefined,
     update(dt, t) {
       for (const [light, base] of lightBase) light.intensity = base;
       for (const u of updaters) u(dt, t);
       seen += Math.max(-REVEAL.rate * dt, Math.min(REVEAL.rate * dt, seenWanted - seen));
+      for (const fade of fades) fade.step(dt);
       for (const light of chamberLights) light.intensity *= seen;
     },
-    cutAway(eye) {
-      const dark = tunnelHeld && eyeOutside(eye);
+    cutAway(eye, close = false) {
+      // (from above alone: over his shoulder and through the eyes the camera wall keeps the eye in the passage, and
+      // where it stood a moment outside it, stepping in at the mouth, the chamber went black for a few frames and
+      // came back, its lights dimmed with it; from play: "drag shroud briefly covers some field of view, then
+      // disappears.... but in 3rd person it should not be active at all", "in 1st person less noticeable")
+      closeView = close;
+      const dark = tunnelHeld && eyeOutside(eye) && (!close || TUNNEL_DARK.anyView);
       const p = G.player?.pos;
       // (what the hero's place opens onto, wherever the eye over it stands)
       seenWanted = !dark ? 1 : p ? chamberSeenFrom(p.x, p.z) : 0;
@@ -190,18 +274,56 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       const chamber = seen > 0.001;
       darkAround(dark, chamber);
       // (the portal is the tunnel's front: from above beside the mouth its jambs stood between the eye and him in it,
-      // so it shows only to an eye behind it, up the tunnel, where he stands before it)
-      if (portal && chamber) {
-        const behind = !dark || eye.z > TUNNEL.mouth + PORTAL_BEHIND;
-        portal.stones.visible = behind;
-        portal.glyphs.visible = behind;
-      }
+      // so it stands whole only to an eye behind it, up the tunnel, where he stands before it; from before it, it's
+      // its ghost: left out, from play, "why the arch disappears when looking from another direction?". Seen from
+      // above with him under it, its stones' ghosts lie three deep over him and hid him, so it goes then)
+      // (an eye over the tunnel behind its mouth, him out in the chamber, has the slices over the tunnel cut whole:
+      // the front's rock either side of its own leans over the floor before the mouth)
+      const overMouth = !tunnelHeld && !!tunnel && eye.y > tunnel.top && eye.z > TUNNEL.mouth;
+      // (from above, the slices are the houses' rule's to open: where they hide ground he sees, a ghost of them left.
+      // The ceiling and the tunnel's roof still go whole from over them: a roof over the room he's in, the rule's own
+      // exception)
+      if (rockCovers && rockCovered !== ROCK_COVER.on) rockCovers(rockCovered = ROCK_COVER.on);
+      const byRule = ROCK_COVER.on && !!tunnel && !close;
       for (const s of sides) {
-        s.group.visible = !s.outside(eye)
-          && (!dark || s.group === tunnel?.roof || (chamber && !OVER_TUNNEL.includes(s.name)));
+        const over = OVER_TUNNEL.includes(s.name);
+        const slice = s.group !== island.ceiling && s.group !== tunnel?.roof;
+        const cut = byRule && slice ? false : s.outside(eye) || (overMouth && over);
+        const shown = !cut && (!dark || s.group === tunnel?.roof || (chamber && !over));
+        s.fade.want(shown ? 1 : 0);
+        s.fade.show();
       }
-      const over = !!tunnel && dark && eye.y > tunnel.top;
-      if (tunnel) tunnel.caps.visible = over;
+      // (a slice cut away leaves its foot as a ghost, so the rock that stops him still shows: from play, "I should
+      // see obstacles too, otherwise why I cannot move there, they should be semi transparent")
+      for (const [n, s] of island.slices.entries()) {
+        ghostFades[n].want(!dark && !byRule && fading(s.group).wanted === 0 ? 1 : 0);
+        ghostFades[n].show();
+      }
+      // (with him out in the chamber, an eye over the tunnel's roof with the front's rock over it cut away sees the
+      // tunnel with its roof cut, its steps going down, the portal's back alone left out ("also bug"): left out
+      // whole, the floor ran to a bare edge and the way out read as a cliff, "I see this, I walk down and end up
+      // here". Its walls' caps aren't shown from here: 30 m of the room's black, they lay over the chamber's floor)
+      const outsideIt = !tunnelHeld && !!tunnel && eye.y > tunnel.top && eye.z > TUNNEL.mouth - BESIDE_MOUTH
+        && sides.some((s) => OVER_TUNNEL.includes(s.name) && s.fade.wanted === 0);
+      // (from over its top the arch is a ghost of itself, as the hall of heroes' walls thin from above: solid, its
+      // cornice and spandrels hid the floor past and under it, the floor he sees through it from the steps' head,
+      // "why didn't you thin part of the arch similar to hall of heroes? one where player can see the ground under it")
+      if (archFade && chamber) {
+        const behind = (!dark || eye.z > TUNNEL.mouth + PORTAL_BEHIND) && !outsideIt;
+        const thinned = eye.y > PORTAL.top + ARCH_ABOVE;
+        const p = G.player?.pos;
+        const under = thinned && !!p && Math.abs(p.x) < PORTAL.out
+          && p.z > PORTAL.z - UNDER_ARCH && p.z < PORTAL.z + PORTAL.deep + UNDER_ARCH;
+        archFade.want(byRule ? 1 : under ? 0 : behind && !thinned ? 1 : ARCH_GHOST.opacity);
+        archFade.show();
+      }
+      // (by the camera as it stands, not the eye the room is cut from, the top view's farthest: zoomed in under the
+      // walls' tops, their caps stood between it and him, a slab of rock across the foot of the frame)
+      const over = !!tunnel && dark && G.camera.getWorldPosition(_camera).y > tunnel.top;
+      if (capsFade) {
+        capsFade.want(over ? 1 : 0);
+        capsFade.show();
+      }
       if (veil) {
         // (only as the chamber comes or goes: hidden whole, it needs none. Over the chamber the eye looks at the
         // tunnel across it, and the veil stood between them: the chamber comes in there at once)
@@ -210,12 +332,18 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       }
     },
     showAll() {
+      // (every part whole, and the fades' twins shown with them, so a warm-up readies their pipelines too)
+      for (const fade of [...fadeOf.values(), ...(archFade ? [archFade] : [])]) fade.whole();
       for (const s of sides) s.group.visible = true;
+      for (const { twin } of island.fades) twin.visible = true;
+      if (portal) for (const part of [portal.stones, portal.glyphs, portal.ghost]) part.visible = true;
+      for (const s of island.slices) s.ghost.visible = true;
+      if (tunnel) tunnel.group.visible = true;
       darkAround(false, true);
       if (tunnel) tunnel.caps.visible = true;
       if (veil) veil.visible = true;
     },
-    cutNow: () => sides.filter((s) => !s.group.visible).map((s) => s.name),
+    cutNow: () => sides.filter((s) => s.fade.wanted === 0).map((s) => s.name),
     // (the cavern is never half shown, and joins no house's scene: its rock is cut away or drawn, nothing a ghost)
     ghostNow: () => [],
     showSide() {},

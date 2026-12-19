@@ -16,7 +16,7 @@ import { ENEMIES, type EnemyId } from '../data/enemies';
 import { RARITIES } from '../data/items';
 import { peekProfile } from '../loot/profile';
 import { saveSlot } from '../loot/saveSlots';
-import { faceCamera, holdZoom, setZoom, settleCamera, updateCamera, viewMode } from '../core/renderer';
+import { faceCamera, holdZoom, setZoom, settleCamera, topEyeFarthest, updateCamera, viewMode } from '../core/renderer';
 import { HERO_RADIUS } from '../entities/player';
 import { resolveWorld } from '../world/collision';
 import { groundHeight, upperSeen } from '../world/ground';
@@ -313,7 +313,7 @@ function goIntoRoom(id: RoomId, slot = 0): void {
   // (his zoom reset as he comes into a house, each view's: from above the village's own, held to the room's range,
   // a house's own where it has one: the Trials' chamber is wider)
   holdZoom({ ...(HOUSES[id].zoom ?? ROOM_ZOOM), boom: ROOM_BOOM });
-  setZoom(CAMERA.lobbyZoom);
+  setZoom(HOUSES[id].zoom?.start ?? CAMERA.lobbyZoom);
   if (slot > 0) {
     const [ox, oz] = JOIN_SPOTS[(slot - 1) % JOIN_SPOTS.length];
     const pos = { x: at.x + ox, z: at.z + oz };
@@ -493,6 +493,9 @@ function showFoes(on: boolean): void {
 }
 
 const _eye = new Vec3();
+/** For a harness (tools/lab `trialzoom --same`'s canary): a room cut from above from the camera's own eye, as it was,
+ *  so the wheel changed what's cut; or from the top view's farthest (`topEyeFarthest`). */
+export const ROOM_CUT = { fromCamera: false };
 /** The room's frame: the walls the camera stands outside of left out; out of it if the lobby's gone from under him;
  *  the room of a house of two he's in as his side of the wall between them says (one scene: nothing moves). */
 export function updateRooms(): void {
@@ -505,7 +508,9 @@ export function updateRooms(): void {
   // (every frame: the dummies' own update shows them again)
   showFoes(false);
   const room = G.arena.roomOf(now);
-  room.cutAway(G.camera.getWorldPosition(_eye), viewMode() !== 'top');
+  // (from above, cut as from the top view's farthest zoom: the wheel brings the eye nearer, never changes what's cut)
+  const fromAbove = viewMode() === 'top' && !ROOM_CUT.fromCamera;
+  room.cutAway(fromAbove ? topEyeFarthest(_eye) : G.camera.getWorldPosition(_eye), !fromAbove);
   if (room === G.arena.rooms.home) {
     updateDisplays(() => visitedHome()?.exhibits ?? ownExhibits());
     showHomeFloor(room.arranging ? loftInView() : upperSeen());

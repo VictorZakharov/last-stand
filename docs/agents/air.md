@@ -14,6 +14,13 @@ lamp's light a glow in the mist round it. Read this before changing the air's lo
   each pixel taking the sum at its depth (`dst * through + light`). The scene's depth is read for it at any samples
   (sample 0 where it has four). It is a part of the frame of its own, "the light in the air" (`FramePart::Volume`),
   so the profile and `lab rust --parts` time it alone.
+- **Where a fog that hides whole hides, the air sends nothing** (Bulwark 48157da: the sum reads the watcher's sight
+  as the lit shader does, `air_kept` in `volume.wgsl`, a cell's light kept by `1 - unseen * sight[3].w` at its
+  middle): the Trials' chamber from above, its lights in the part he can't see glowed in the air round them, blobs
+  of blue over the black, standing at the steps' head and fading out as the view rose from the tunnel (from play:
+  "some lights flicker in the fog of war when changing views"). A fog that greys (the village's, `sight[3].w` 0)
+  leaves the air as it was. The WebGL2 build's air (`volume_webgl.wgsl`) isn't fogged. `lab trialtunnel --fog`
+  reads it.
 - **The game's** (`src/engine/air.ts`): the look, `AIR`, a tunable (`--tune air.thick=0.05`, `air.on=0` leaves it
   out), told the engine each frame by the bridge (`Air.tell`) and only when its numbers change. The air lies low:
   thickest on the ground and halving every `halves` m up, so the camera over the hero looks down through thin air.
