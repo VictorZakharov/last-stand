@@ -23,6 +23,21 @@ const POSE_APART = Object.values(import.meta.glob<PoseApartModule>(
   '../../../src/entities/poseApart.ts', { eager: true },
 ))[0];
 
+/** the module's census of what was asked for, where the tree has it (an A/B's older side may not) */
+const ASKED = (shadowDetail as { DETAIL_ASKED?: { count: number; by: Map<string, number> } }).DETAIL_ASKED;
+
+/** What was asked for since `from` (a copy of the census then), the most asked first. */
+function askedSince(from: Map<string, number>): string {
+  if (!ASKED) return '';
+  const grown = [...ASKED.by].map(([name, count]) => [name, count - (from.get(name) ?? 0)] as const);
+  const most = grown.filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  return most.map(([name, count]) => `${name} ${count}`).join(', ');
+}
+
+/** The geometries asked for made now, where the tree can (an A/B's older side may not). */
+const makeWaitingNow = (): boolean =>
+  (shadowDetail as { makeWaitingNow?: () => boolean }).makeWaitingNow?.() ?? false;
+
 /** What of the work is still to do: fewer triangles waiting or being made, a partner's mirror not built. */
 function undone(): string[] {
   const pending = (shadowDetail as { detailPending?: () => boolean }).detailPending?.() ?? false;
@@ -41,8 +56,13 @@ const settled = (): boolean => undone().length === 0;
 export async function settleBeforeTiming(lab: Lab): Promise<{ line: string; problems: string[] }> {
   let frames = 0;
   let still = 0;
+  let lastHundred = new Map(ASKED?.by ?? []);
+  const atFirst = new Map(lastHundred);
   while (still < STILL_FRAMES && frames < MOST_FRAMES) {
+    if (frames === MOST_FRAMES - 100) lastHundred = new Map(ASKED?.by ?? []);
     await lab.step(1);
+    // (untimed: what was asked is made at once, not 3 ms a frame as the page's slices give it)
+    makeWaitingNow();
     // (the worker's poses come back on the browser's time, which a stepped frame never gives: a mirror is built
     // only once its first is back, as `perf`'s timed frames wait for them)
     await POSE_APART?.poseApartSettled?.(100);
@@ -51,7 +71,8 @@ export async function settleBeforeTiming(lab: Lab): Promise<{ line: string; prob
   }
   if (still < STILL_FRAMES) {
     const left = undone().join(', ') || 'done, but not for long';
-    const line = `the heroes' first work not done after ${MOST_FRAMES} frames (${left}): the phases timed with it`;
+    const asked = `asked for in all: ${askedSince(atFirst)}; in the last 100 frames: ${askedSince(lastHundred) || 'none'}`;
+    const line = `the heroes' first work not done after ${MOST_FRAMES} frames (${left}; ${asked}): the phases timed with it`;
     return { line, problems: [`perf: ${line}`] };
   }
   const line = `the heroes' fewer triangles made and the partners' mirrors built first, untimed: ${frames} frames`;
