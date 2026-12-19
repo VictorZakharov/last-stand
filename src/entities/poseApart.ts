@@ -296,6 +296,10 @@ export async function poseApartSettled(waits = 5000): Promise<boolean> {
   return false;
 }
 
+/** Whether every partner's mirror is built and posing him, or given up on (`lab perf` waits for it before timing). */
+export const poseApartReady = (): boolean =>
+  [...apartById.values()].every((apart) => apart.ready || apart.failedOnce);
+
 /** Every mirror and twin let go (the lab's set-ups, a check's end). */
 export function dropPoseApart(): void {
   for (const apart of [...apartById.values()]) apart.dispose();

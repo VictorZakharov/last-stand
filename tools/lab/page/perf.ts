@@ -1176,6 +1176,7 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
   const budget = options.budget;
   const unbudgeted = budget === undefined ? () => {} : (await import('./particleBudget')).budgeted(budget);
   const restore = await measuring(lab, options);
+  const settledFirst = await (await import('./perfSettled')).settleBeforeTiming(lab);
   // (what's added to the scene from here on, said with its stack where it asks for a pipeline first: `lateLines`)
   const unwatched = watchAdds(G.scene);
   const compiled = programsCompiledInGame();
@@ -1194,6 +1195,8 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
     if (times > 1) lines.push(`every particle spawned ${times} times (perf --particles)`);
     if (crowd > 1) lines.push(`the wave's foes ${crowd} times as many, as many more let stand (perf --crowd)`);
     if (party) lines.push(`${options.partners} partners walking round the hero (perf --partners)`);
+    lines.push(settledFirst.line);
+    problems.push(...settledFirst.problems);
     if (party && options.partnersFilm) {
       const film = await (await import('./perfPartners')).filmPartners(lab, options.partnersFilm);
       moments.push(...film);
