@@ -39,12 +39,16 @@ export interface TrianglesSpent {
   planned: number;
   owners: Spent[];
   meshes: Spent[];
+  /** the heroes' pieces drawn apart from their merged slots, summed by why (`apartBecause`), with their draws */
+  apart: (Spent & { draws: number })[];
 }
 
 /** What a mesh is drawn as: where it hangs and its name. */
 interface Owned {
   owner: string;
   name: string;
+  /** why a hero's piece is drawn apart (its kind before it), where it is one */
+  why?: string;
 }
 
 /** The engine's ids of `mesh`'s geometries as it may draw them: now, whole, and its shadow's fewer triangles. */
@@ -79,6 +83,15 @@ function namedAbove(node: Node): string {
   return '';
 }
 
+/** Why a hero's piece is drawn apart, its kind first (fur, a skirt...), or '' where the commit can't say. */
+function apartWhy(mesh: Mesh): string {
+  const why = HERO_AS_ONE.apartBecause?.(mesh);
+  if (!why) return '';
+  const geometry = wholeGeometryOf(mesh);
+  const kind = mesh.userData.furLag ? 'fur' : geometry.userData.kind;
+  return kind ? `${kind}: ${why}` : why;
+}
+
 /** Why a hero's piece is drawn apart, in brackets (`apartBecause`), where the commit can say. */
 function apartSaid(mesh: Mesh): string {
   const why = HERO_AS_ONE.apartBecause?.(mesh);
@@ -107,17 +120,19 @@ function rungSaid(geometry: Geometry, rung: number): string {
 function ownersById(): Map<number, Owned> {
   const bridge = RUST.bridge!;
   const owned = new Map<number, Owned>();
-  const note = (mesh: Mesh, owner: string, why = ''): void => {
+  const note = (mesh: Mesh, owner: string, said = '', why?: string): void => {
     for (const geometry of geometriesOf(mesh)) {
       const id = bridge.geometryIdOf(geometry);
-      if (id && !owned.has(id)) owned.set(id, { owner, name: meshName(mesh) + why });
+      if (id && !owned.has(id)) owned.set(id, { owner, name: meshName(mesh) + said, why });
     }
   };
   for (const hero of G.players) {
     const merged = hero.heroAsOne as unknown as { slots?: { mesh: Mesh }[] };
     for (const slot of merged.slots ?? []) note(slot.mesh, 'heroes (merged)', poolWhy(slot));
     hero.obj.traverse((node) => {
-      if ((node as Mesh).isMesh) note(node as Mesh, 'heroes (pieces)', apartSaid(node as Mesh));
+      if (!(node as Mesh).isMesh) return;
+      const mesh = node as Mesh;
+      note(mesh, 'heroes (pieces)', apartSaid(mesh), apartWhy(mesh) || 'not said');
     });
   }
   G.scene.traverse((node) => {
@@ -140,6 +155,20 @@ function summed(rows: (Spent & { key: string })[]): Spent[] {
   return [...sums.values()].sort((a, b) => b.scene + b.sun - (a.scene + a.sun));
 }
 
+/** The heroes' pieces drawn apart summed by why, with how many draws each why made (a mesh drawn in either pass). */
+function apartByWhy(rows: (Spent & { why?: string })[]): (Spent & { draws: number })[] {
+  const sums = new Map<string, Spent & { draws: number }>();
+  for (const row of rows) {
+    if (!row.why) continue;
+    const sum = sums.get(row.why) ?? { name: row.why, scene: 0, sun: 0, draws: 0 };
+    sum.scene += row.scene;
+    sum.sun += row.sun;
+    sum.draws += 1;
+    sums.set(row.why, sum);
+  }
+  return [...sums.values()].sort((a, b) => b.scene + b.sun - (a.scene + a.sun));
+}
+
 /** What the engine's last frame drew, named and summed (null where the engine can't say: an A/B's older side). */
 export function trianglesSpent(): TrianglesSpent | null {
   const bridge = RUST.bridge as (typeof RUST.bridge & { drawnByMesh?: () => unknown }) | null;
@@ -147,7 +176,8 @@ export function trianglesSpent(): TrianglesSpent | null {
   const owned = ownersById();
   const rows = bridge.drawnByMesh().map((drawn) => {
     const named = owned.get(drawn.mesh) ?? { owner: 'not found in the scene', name: `mesh ${drawn.mesh}` };
-    return { key: named.owner, name: `${named.owner}: ${named.name}`, scene: drawn.scene, sun: drawn.sun };
+    const name = `${named.owner}: ${named.name}`;
+    return { key: named.owner, name, scene: drawn.scene, sun: drawn.sun, why: named.why };
   });
   const planned = rows.reduce((sum, row) => sum + row.scene, 0);
   const meshes = summed(rows.map((row) => ({ ...row, key: row.name })));
@@ -161,6 +191,7 @@ export function trianglesSpent(): TrianglesSpent | null {
     planned,
     owners: summed(rows),
     meshes,
+    apart: apartByWhy(rows),
   };
 }
 
@@ -175,6 +206,23 @@ function millions(value: number): string {
 /** One row: its name, the scene's and the sun's. */
 function rowLine(row: Spent): string {
   return `      ${row.name}: ${millions(row.scene)} in the scene, ${millions(row.sun)} in the sun's shadow`;
+}
+
+/** One why of the heroes' pieces drawn apart: its triangles in each pass and its draws. */
+function apartLine(row: Spent & { draws: number }): string {
+  return `${rowLine(row)}, ${row.draws} meshes`;
+}
+
+/** What the pool was asked for, the pieces drawn on their own among it (`heroClusters.ts`). */
+function poolAskedLine(): string {
+  const said = HERO_CLUSTERS_MODULE.CLUSTERS_SAID as Record<string, unknown> | undefined;
+  if (!said) return '    the pool asked for: not said';
+  const pieces = `${said.pieces} times for ${said.pieceGeometries} pieces' geometries, `
+    + `${millions(Number(said.pieceVertices))} vertices`;
+  const names = Object.entries((said.pieceNames ?? {}) as Record<string, number>);
+  const most = names.sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name, count]) => `${name} ${count}`);
+  return `    the pool asked for: ${said.asked} cuts (${said.refused} refused), the pieces drawn apart ${pieces}`
+    + ` (most: ${most.join(', ')})`;
 }
 
 /** The report's lines. */
@@ -192,9 +240,12 @@ export function trianglesLines(spent: TrianglesSpent | null): string[] {
       + `the sun's shadow ${millions(spent.sun)}`,
     `    the pool's clusters: ${spent.poolKept} of ${spent.poolClusters} kept in view by the GPU, `
       + `${millions(spent.poolKept * CLUSTER_CORNERS / 3)} triangles' corners drawn`,
+    poolAskedLine(),
     '    by owner:',
     ...spent.owners.slice(0, ROWS).map(rowLine),
     '    the heaviest meshes:',
     ...spent.meshes.slice(0, ROWS).map(rowLine),
+    '    the heroes\' pieces drawn apart, by why:',
+    ...spent.apart.slice(0, ROWS).map(apartLine),
   ];
 }

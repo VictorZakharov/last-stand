@@ -19,7 +19,7 @@ import { mulberry } from '../../util';
 import type { Model } from '../../types';
 import { placeAll, turnAll } from './crowd';
 import { shadowOnlyMaterial } from './bodyAsOne';
-import { farDetailOn } from './farDetail';
+import { farDetailOn, farPool } from './farDetail';
 import { wholeGeometryOf } from './wholeGeometry';
 import { clusterSlot, clusterWanted, HERO_CLUSTERS, slotClustered, slotPooled, unclusterSlot } from './heroClusters';
 import { pieceRung, rungAt, rungSettled, shadowPieceRung, shadowRungSettled, sunRung, TOP_RUNG } from './heroLadder';
@@ -165,6 +165,10 @@ export function apartBecause(mesh: Mesh): string | null {
   if (!(position.array instanceof Float32Array && normal.array instanceof Float32Array)) return 'not float points';
   return null;
 }
+
+// (the pool draws a piece of a hero's only where it's drawn on its own, in the world's layer: a piece merged into
+// his slots is moved to the crowd's layer, which no camera draws, heroClusters.ts)
+farPool.drawnApart = (mesh: Mesh): boolean => mesh.layers.mask === (1 << WORLD_LAYER) && !!apartBecause(mesh);
 
 /** Whether `mesh` is eligible to be merged into a hero's unified skinned meshes. */
 const mergeable = (mesh: Mesh): boolean => !apartBecause(mesh);

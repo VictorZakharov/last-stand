@@ -153,13 +153,17 @@ export const casterKnown = (mesh: Mesh): Geometry | undefined => {
   return casterOf.get(whole);
 };
 
-/** Whether `mesh`'s caster of fewer triangles is handed over (asked with nothing made): what its records are written
- *  under (`Draws.underOf`), so they're written again as it comes. */
-export function casterHanded(mesh: Mesh): boolean {
-  if (shadowsWhole()) return false;
+/** Which of `mesh`'s casters of fewer triangles is handed over (asked with nothing made), 0 none: what its records
+ *  are written under (`Draws.underOf`), so they're written again as it comes. The shadow's own (1) or the sun's rung's
+ *  (the rung): read as the shadow's own alone, a hero's piece cast every triangle for good where it cast from the sun's
+ *  rung, its records written again only as its geometry swapped between rungs; a piece the pool draws never does. */
+export function casterHanded(mesh: Mesh): number {
+  if (shadowsWhole()) return 0;
   const whole = registeredWhole(mesh);
-  const caster = whole && casterOf.get(whole);
-  return !!caster && handed.has(caster);
+  if (!whole) return 0;
+  const sun = foeCaster.has(mesh) ? 0 : sunRung(0);
+  const caster = sun ? casterAtRung.get(sun)?.get(whole) : casterOf.get(whole);
+  return caster && handed.has(caster) ? sun || 1 : 0;
 }
 
 /** each caster still to be handed over, and the meshes that asked for it: drawn again once it is, as their records
@@ -261,11 +265,37 @@ function coarseGeometry(geometry: Geometry, cards: boolean, foe: boolean, rung: 
   // hood's coarse one, where `lab hood` found no hood)
   coarse.name = geometry.name;
   // (kept with the geometry it's of: let go by nothing, as a shared geometry is)
-  coarse.userData = { ...geometry.userData, shared: true };
+  coarse.userData = { ...geometry.userData, shared: true, caster: undefined };
   if (!known) coarseOf.set(geometry, known = []);
   known[rung] = coarse;
   return coarse;
 }
+
+/** What the engine's pool says of a hero's piece drawn on its own (`heroClusters.ts`, which sets `piece` as it
+ *  loads): 'pooled', drawn whole by its clusters, the pool picking its level; 'waiting' for its rungs or its clusters;
+ *  'no', not one the pool draws. */
+export type PieceInPool = 'pooled' | 'waiting' | 'no';
+
+/** The pool's say of a hero's piece: its mesh, its own geometry, its rungs and whether they're settled. */
+export const farPool = {
+  piece: null as ((mesh: Mesh, whole: Geometry, rungs: readonly (Geometry | null)[], settled: boolean) =>
+    PieceInPool) | null,
+  /** whether a hero's mesh is drawn on its own (`heroAsOne.ts`, which sets it): a piece merged into his slots, or a
+   *  slot's own mesh (pooled as a slot, and merged anew as his gear changes), is never pooled as a piece. Offered
+   *  every mesh under him, the pool took 10,000 geometries in the hall, 17M vertices, past the GPU's 2 GB buffer. */
+  drawnApart: null as ((mesh: Mesh) => boolean) | null,
+  /** whether the pool takes pieces now (`heroClusters.pieces`, the engine's backend): a piece's kept answer holds only
+   *  while it does, or `--tune heroClusters.on=0` left every piece pooled */
+  takes: null as (() => boolean) | null,
+  /** a geometry's clusters let go of the pool (its piece swapped it for another) */
+  release: null as ((geometry: Geometry) => void) | null,
+};
+
+/** how many times each hero's piece had its geometry swapped by its model (a glove put on, a fist shut) */
+const swapsOf = new WeakMap<Mesh, number>();
+/** a piece swapped more often than this stays out of the pool: a fist shuts on a geometry made for it each time, and
+ *  every one was added to the pool and kept (17M vertices in the hall with 63 partners, past the GPU's 2 GB buffer) */
+const SWAPS_POOLED = 2;
 
 /** Whether `mesh` can draw from fewer triangles: one material. */
 function goesCoarse(mesh: Mesh): boolean {
@@ -290,18 +320,33 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
   /** the rung drawn now, and whether he's past `FAR` (what the drape and the pose's pace read) */
   let rung = 0;
   let far = false;
+  /** whether any piece still waits for the pool (its rungs or its clusters): shown each frame till none does */
+  let poolWaiting = !foe;
+  /** whether any piece is drawn by the pool: shown each frame so the pool turned off lets it go */
+  let poolHeld = false;
 
   const show = (want: number): void => {
+    poolWaiting = false;
+    poolHeld = false;
     for (const pair of pairs) {
       // (its rungs made again of the geometry swapped in: each is kept by the geometry it's of, so a fist that shuts
       // and opens makes them once; left none, a warrior moving drew his 14k hands whole at every rung)
       // (those not made yet are found again as the simplifier moves on)
+      const before = pair.whole;
       if (ownGeometry(pair)) {
+        farPool.release?.(before);
+        pair.pool = undefined;
+        swapsOf.set(pair.mesh, (swapsOf.get(pair.mesh) ?? 0) + 1);
         makeRungs(pair);
         if (!pair.cards && !rungsSettled(pair.whole, pair.rungs.length)) settled = false;
       }
-      const geometry = rungGeometry(pair, want);
+      // (a piece the pool draws is drawn whole, the pool picking its level: heroClusters.ts)
+      const inPool = inThePool(pair);
+      if (inPool === 'waiting') poolWaiting = true;
+      if (inPool === 'pooled') poolHeld = true;
+      const geometry = inPool === 'pooled' ? pair.whole : rungGeometry(pair, want);
       if (pair.mesh.geometry !== geometry) pair.mesh.geometry = geometry;
+      if (inPool === 'pooled') castFromSunRung(pair, want);
     }
     rung = want;
   };
@@ -336,6 +381,33 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
       if (!handed.has(fewer)) waiting.push([pair.mesh, fewer]);
     }
     return made;
+  };
+
+  /** What the pool says of `pair`, a hero's piece ('no' for a foe's). */
+  const inThePool = (pair: Pair): PieceInPool => {
+    if (!farPool.takes?.()) {
+      if (pair.pool === 'pooled') farPool.release?.(pair.whole);
+      pair.pool = undefined;
+      pair.whole.userData.caster = undefined;
+      return 'no';
+    }
+    if (pair.pool) return pair.pool;
+    const said = askThePool(pair);
+    if (said !== 'waiting') pair.pool = said;
+    return said;
+  };
+
+  /** What the pool says of `pair` now. */
+  const askThePool = (pair: Pair): PieceInPool => {
+    if (foe || !farPool.piece) return 'no';
+    const apart = farPool.drawnApart?.(pair.mesh) ?? false;
+    if (!apart || (swapsOf.get(pair.mesh) ?? 0) > SWAPS_POOLED) {
+      farPool.release?.(pair.whole);
+      pair.whole.userData.caster = undefined;
+      return 'no';
+    }
+    const settled = pair.cards || rungsSettled(pair.whole, pair.rungs.length);
+    return farPool.piece(pair.mesh, pair.whole, pair.rungs, settled);
   };
 
   /** Whether `geometry`'s fewer triangles are settled at every rung (made, or none worth it). */
@@ -404,7 +476,7 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
       // (those handed over this frame are drawn with the rest; a geometry the model swapped in itself, a glove taken
       // off, is taken as its own at once)
       if (needsHandOver && handOver()) show(want);
-      else if (want !== rung || (!foe && want > 0)) show(want);
+      else if (want !== rung || (!foe && (want > 0 || poolWaiting || poolHeld))) show(want);
     },
     dispose() {
       show(0);
@@ -421,6 +493,9 @@ interface Pair {
   whole: Geometry;
   cards: boolean;
   rungs: (Geometry | null)[];
+  /** what the pool said of it, once settled ('pooled' or 'no'): asked again only as its geometry is swapped. Asked
+   *  every frame, every hero's every piece built its levels' signature, and the hall's update went 8.8 ms to 14.5 */
+  pool?: PieceInPool;
 }
 
 /** `pair`'s mesh's own geometry taken again where the model swapped it itself (a hand's skin for its tips as a glove is
@@ -433,6 +508,18 @@ function ownGeometry(pair: Pair): boolean {
   setWholeGeometry(pair.mesh, drawn);
   for (let at = 1; at < pair.rungs.length; at++) pair.rungs[at] = null;
   return true;
+}
+
+/** A pooled piece's shadow cast from the rung the sun's map holds (`sunRung`), as a merged slot's is: the pool casts
+ *  nothing, and the piece's own record cast its whole geometry. Named on the geometry (`userData.caster`, read by
+ *  the engine's draws), its mesh written again as it changes. */
+function castFromSunRung(pair: Pair, want: number): void {
+  const sun = sunRung(want);
+  const rung = sun ? rungGeometry(pair, sun) : pair.whole;
+  const caster = rung === pair.whole ? undefined : rung;
+  if (pair.whole.userData.caster === caster) return;
+  pair.whole.userData.caster = caster;
+  pair.mesh.redraw();
 }
 
 /** The geometry `pair` is drawn from at rung `want`: the nearest rung under it that's made and handed over, its points
