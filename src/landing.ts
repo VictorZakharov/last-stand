@@ -44,10 +44,16 @@ if (typeof BroadcastChannel !== 'undefined') {
   new BroadcastChannel('last-stand-online').onmessage = refreshPlayers;
 }
 
+// Only pulse the arrows a visitor can see.
+const skillRows = new IntersectionObserver(entries => {
+  for (const entry of entries) entry.target.classList.toggle('in-view', entry.isIntersecting);
+});
+
 // Let the browser handle touch momentum and trackpad scrolling. Mouse drags use the same
 // scroll position, with a short projection of release velocity before snapping to a skill.
 for (const card of document.querySelectorAll('.classes article')) {
   const row = card.querySelector<HTMLElement>('.skills')!;
+  skillRows.observe(row);
   const strip = row.querySelector<HTMLElement>('.skill-strip')!;
   const skills = [...strip.querySelectorAll('button')];
   const back = row.querySelector<HTMLButtonElement>('.back')!;

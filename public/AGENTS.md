@@ -4,6 +4,8 @@ Files served as they are: `manifest.webmanifest` (the installable app), `404.htm
 
 The tab icons come from the supplied crimson banner artwork. Keep the bright edge of the blade and the crossguard visible at actual size on light and dark tabs. Letting the browser shrink the 464 px PNG lost both in shadow and cost 233 KiB in the offline cache. Give replacement icons new filenames because the worker matches across builds and ignores query strings.
 
+`brand/sword.png` is the supplied 464 px emblem from #1536 (commit `bd843d7e8a`). The home page uses it in development. The build emits a content-hashed 180 px WebP for the header and footer. Keep the source in its subfolder so the offline install takes only that smaller version.
+
 The rules across the game are the [root AGENTS.md](../AGENTS.md).
 
 - `manifest.webmanifest` keeps its original app id and scope. New installs open /play directly. The landing page sends older installed copies, room invites and sign-in returns through to the game.

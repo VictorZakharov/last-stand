@@ -127,6 +127,7 @@ export function landingArt(): Plugin {
       const read = (path: string) => readFileSync(join(root, path));
       const emit = (name: string, source: Buffer) => this.getFileName(this.emitFile({ type: 'asset', name, source }));
       const share = emit('landing.jpg', read('docs/screenshots/landing.jpg'));
+      const sword = emit('sword.webp', await webp(read('public/brand/sword.png'), 180, 90));
       const crest = emit('crest.webp', await webp(read('public/loading-shield.webp'), 800, 84));
       const party = emit('heroes.webp', await webp(read('src/ui/gearPortraits.webp'), 960, 82));
       const sheet = emit('skills.webp', await skillSheet(root));
@@ -143,7 +144,7 @@ export function landingArt(): Plugin {
   <link rel="preload" as="image" href="./${sheet}" fetchpriority="low">
   <style>
     body .skill-strip button[data-effect] span { background-image: url(./${sheet}) }
-    body .brand { background-image: url(./${crest}) }
+    body .brand { background-image: url(./${sword}) }
     body .portrait { background-image: url(./${party}) }
     body .sky, body .classes .painting::before { background-image: url(./${dial}) }
   </style>`);

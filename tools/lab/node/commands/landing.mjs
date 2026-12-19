@@ -90,6 +90,17 @@ async function recordGallery(page, folder) {
   await page.locator('#gallery[open]').waitFor({ state: 'hidden' });
   await page.locator('#heroes').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
   await wait(300);
+  const checkArrows = () => page.evaluate(() => {
+    let duration = 0;
+    for (const arrow of document.querySelectorAll('.skills button[aria-disabled]')) {
+      const pulse = arrow.querySelector('svg').getAnimations().find(a => a.animationName === 'skill-hint');
+      const expected = arrow.ariaDisabled === 'false' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!!pulse !== expected) throw Error('Unexpected arrow motion on ' + arrow.ariaLabel);
+      if (pulse) duration = pulse.effect.getTiming().duration;
+    }
+    return duration;
+  });
+  await checkArrows();
   const strip = page.locator('.warrior .skill-strip');
   const box = await strip.boundingBox();
   const x = box.x + box.width * .88;
@@ -105,8 +116,15 @@ async function recordGallery(page, folder) {
   await page.click('.mage .forward');
   await wait(500);
   await page.click('.ranger .forward');
+  await page.mouse.move(10, 510);
   await wait(500);
+  const loop = await checkArrows();
+  if (!loop) throw Error('No enabled skill arrows pulsed');
+  await wait(loop + 150);
   const frames = await recording.stop();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await checkArrows();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   console.log(await writeLoading([[{ filePrefix: 'gallery-' }, { frames }]], folder));
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
 }
@@ -303,7 +321,7 @@ async function checkHome(page, url, { canary, film }) {
     if (response.url().startsWith(url) && response.status() >= 400) failures.push(response.url());
   });
   page.on('request', (request) => {
-    if (/\.wasm|\/play-.*\.js|\/traces\/beat/.test(request.url())) failures.push(request.url());
+    if (/\.wasm|\/play-.*\.js|\/traces\/beat|\/brand\/sword\.png/.test(request.url())) failures.push(request.url());
   });
   page.setDefaultTimeout(15000);
   await page.goto(url);
@@ -324,6 +342,9 @@ async function checkHome(page, url, { canary, film }) {
       const image = new Image();
       image.src = getComputedStyle(document.querySelector(layer)).backgroundImage.slice(5, -2);
       await image.decode();
+      if (layer === '.brand' && (image.naturalWidth !== 180 || image.naturalHeight !== 180)) {
+        throw Error('Expected the square sword emblem in the header');
+      }
     }
   });
   await page.evaluate(() => document.fonts.ready);
@@ -340,7 +361,9 @@ async function checkHome(page, url, { canary, film }) {
     const fits = await page.evaluate(() => {
       const play = document.querySelector('.intro .play').getBoundingClientRect();
       const bar = document.querySelector('.bar');
+      const logo = bar.querySelector('.brand').getBoundingClientRect();
       return document.documentElement.scrollWidth <= innerWidth && bar.scrollWidth <= bar.clientWidth + 12
+        && logo.width >= 42 && Math.abs(logo.width - logo.height) < 1 && logo.height <= bar.clientHeight
         && play.width > 100 && play.left >= 0 && play.right <= innerWidth;
     });
     if (!fits) failures.push(`overflow at ${width}x${height}`);
