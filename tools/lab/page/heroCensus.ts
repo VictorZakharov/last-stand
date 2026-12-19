@@ -58,7 +58,10 @@ function drawnByCamera(node: Node): node is Mesh {
 function meshName(mesh: Mesh, merged: boolean): string {
   const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
   const name = mesh.name || material?.name || material?.type || 'mesh';
-  return merged ? `merged ${name}` : name;
+  // (a sculpted piece's key, the hands' among them: an unnamed piece is otherwise its material's type alone)
+  const key = (mesh.geometry.userData as { key?: string }).key;
+  const said = key ? `${name} (${key})` : name;
+  return merged ? `merged ${said}` : said;
 }
 
 /** `hero`'s meshes drawn now, each with its triangles, the most first. */
