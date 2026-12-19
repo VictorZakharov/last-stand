@@ -74,17 +74,29 @@ export interface Welded {
  *  and collapsed nothing. */
 export function welded(index: Uint32Array, positions: Float32Array, looks: Looks): Welded {
   const points = positions.length / 3;
-  const byPlace = new Map<string, number>();
+  // (keyed by a hash of the snapped place, each bucket's points compared: a string key a point was most of a
+  // hero's rungs' time, on the page and in the worker)
+  const byPlace = new Map<number, number[]>();
   const to = new Uint32Array(points);
   const back: number[] = [];
-  const snap = (value: number): number => Math.round(value / WELD_WITHIN);
+  const snapped = new Int32Array(points * 3);
+  for (let at = 0; at < snapped.length; at++) snapped[at] = Math.round(positions[at] / WELD_WITHIN);
+  const same = (one: number, point: number): boolean => {
+    const first = back[one] * 3;
+    const second = point * 3;
+    return snapped[first] === snapped[second] && snapped[first + 1] === snapped[second + 1]
+      && snapped[first + 2] === snapped[second + 2];
+  };
   for (let point = 0; point < points; point++) {
-    const key = [0, 1, 2].map((axis) => snap(positions[point * 3 + axis])).join(',');
-    let one = byPlace.get(key);
+    const key = Math.imul(snapped[point * 3], 73856093) ^ Math.imul(snapped[point * 3 + 1], 19349663)
+      ^ Math.imul(snapped[point * 3 + 2], 83492791);
+    const bucket = byPlace.get(key);
+    let one = bucket?.find((earlier) => same(earlier, point));
     if (one === undefined) {
       one = back.length;
-      byPlace.set(key, one);
       back.push(point);
+      if (bucket) bucket.push(one);
+      else byPlace.set(key, [one]);
     }
     to[point] = one;
   }
