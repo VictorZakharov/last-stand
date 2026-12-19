@@ -5,6 +5,7 @@
 // filter, so their opacity still says whether they show): each panel here stands where its element is laid out,
 // read each frame, and shows what it shows.
 import { Panel, onFrame, LAYERS, layer } from './kit/panel';
+import { cachedId } from './domCache';
 import { kitFrame } from './kit/kitCounts';
 import { standIn } from './kit/press';
 import { svgArt } from './kit/svgArt';
@@ -69,7 +70,7 @@ function pauseBadge(button: Panel): { root: Panel; words: Panel } {
 }
 
 function followRound(round: Round): void {
-  const page = document.getElementById(round.id);
+  const page = cachedId(round.id);
   if (!placeOn(round.button, page)) return;
   standIn(page!, round.button);
   if (round.badge) {
@@ -104,7 +105,7 @@ export function stickDrawn(): { base: boolean; knob: boolean } {
 }
 
 function followStick(): void {
-  const page = document.getElementById('touch-stick');
+  const page = cachedId('touch-stick');
   const shown = !!page?.classList.contains('on') && shownOnPage(page);
   stick ??= makeStick();
   stick.base.show(shown);

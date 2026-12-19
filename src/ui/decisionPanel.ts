@@ -10,6 +10,7 @@
 // the ring lit to the accent and a slanted band painted once and moved), and Continue's key cap turns a spinner
 // while it's on its way to the host (`dc-spin`).
 import { Panel, onFrame } from './kit/panel';
+import { cachedId } from './domCache';
 import { pressable, standIn, type PressState } from './kit/press';
 import { along, bezier, ease, easeInOut, easeOut, keyframed, now, reducedMotion, spinTurn } from './kit/motion';
 import { fern, metal } from './bookArt';
@@ -465,7 +466,7 @@ function followFit(c: Choice, mirror: HTMLElement, f: Fit, compact: boolean): vo
 
 /** The choice brought up to its mirror on the page, and its animations a step on. */
 function follow(): void {
-  const mirror = document.getElementById('decision');
+  const mirror = cachedId('decision');
   if (!mirror) return;
   const hidden = mirror.classList.contains('hidden') || !hudShows();
   if (!choice && hidden) return;

@@ -24,16 +24,22 @@ const DECIDING = ['class', 'style', 'hidden'];
 /** the class of a mirror put away for the kit alone (`putAway`) */
 const AWAY = 'kit-away';
 
+/** Mirrors currently hidden for the kit alone (`putAway`), avoiding per-frame `classList.contains` ancestor walks. */
+const awayMirrors = new Set<Element>();
+
 /** `mirror` put away for the kit, or back: what follows it (`shownOnPage`) reads it and everything in it as not
  *  shown, and the page styles nothing again. For a mirror alone (`.kit-mirror`: out of sight, taking no pointer):
  *  anything else of the page's would stay in sight. Written only as it changes. */
 export function putAway(mirror: Element, away: boolean): void {
+  if (away) awayMirrors.add(mirror);
+  else awayMirrors.delete(mirror);
   if (mirror.classList.contains(AWAY) !== away) mirror.classList.toggle(AWAY, away);
 }
 
 /** Whether `element` or anything round it is put away (`putAway`). */
 function isAway(element: Element): boolean {
-  for (let at: Element | null = element; at; at = at.parentElement) if (at.classList.contains(AWAY)) return true;
+  if (awayMirrors.size === 0) return false;
+  for (let at: Element | null = element; at; at = at.parentElement) if (awayMirrors.has(at)) return true;
   return false;
 }
 
