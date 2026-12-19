@@ -1,0 +1,1 @@
+Loading no longer freezes, nor errors after leaving full screen
