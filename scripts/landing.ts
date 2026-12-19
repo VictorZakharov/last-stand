@@ -5,6 +5,69 @@ import { join } from 'node:path';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { Resvg } from '@resvg/resvg-js';
 import type { Plugin } from 'vite';
+import { CLASSES } from '../src/data/classes/index.ts';
+
+// Order the signature skills first and write the short descriptions for visitors. Read the
+// names, class membership and icon keys at build time so the browser needs no game data.
+const EFFECTS: Record<string, string> = {
+  glacialNova: 'Freeze the foes around you to buy time for your next spell.',
+  starfall: 'Call down three crystals to crush the pack and chill the survivors.',
+  blink: 'Slip through the horde in a streak of light, leaving nearby foes dazed.',
+  cinderburst: 'Hurl a fireball that bursts on impact and can set nearby foes alight.',
+  stormcall: 'Charge your staff to unleash a wider, stronger bolt of lightning.',
+  lifethread: 'Keep a beam of light on an ally to mend their wounds.',
+  splinterBolt: 'Fire a seeking bolt that splits on impact to hunt two more targets.',
+  voidLance: 'Open a portal and channel a beam through a whole line of foes.',
+  maelstrom: 'Send a rolling firestorm through the pack and lash it with lightning.',
+  hollowStar: 'Open a black hole that draws enemies in and swallows smaller foes.',
+  tempest: 'Spin through a crowd, cutting down foes until your energy runs out.',
+  cleave: 'Sweep your blade across the front line. Each hit restores energy.',
+  crescent: 'Slam your weapon down and send lightning tearing through a line of foes.',
+  bullRush: 'Charge into a pack and fling the foes you carry ahead of you.',
+  powerStrike: 'Wind up for a crushing overhead blow.',
+  ironBellow: 'Drive foes back with a roar and surround yourself with spectral shields.',
+  raiseShield: 'Brace against blows from the front. A heavy hit can break your guard.',
+  twinFangs: 'Lunge forward and strike with both blades in quick succession.',
+  savageFists: 'Charge a punch to stun a foe. Each hit builds Frenzy.',
+  pounce: 'Leap at a target and land a blow with both fists.',
+  rampage: 'Advance behind a flurry of punches. Each hit builds Frenzy.',
+  bloodrush: 'Dash through a line of foes, striking each one you pass.',
+  wrath: 'Spend your Frenzy on a single blow. At full strength it cracks the ground.',
+  unchained: 'Hold on to your Frenzy and build it beyond its usual limit.',
+  colossusForm: 'Grow into a giant. Hurl smaller foes and pummel the heavy ones.',
+  arrowRain: 'Rain arrows on a distant pack. Move your aim to follow the horde.',
+  fanShot: 'Draw five arrows at once and loose them in a wide fan.',
+  crimsonFlight: 'Pick a target. One arrow hunts down more foes or circles back to strike again.',
+  nockShot: 'Tap to fire quickly or draw the bow further for a harder hit.',
+  piercingShot: 'Loose a heavy arrow that pierces every foe in its path.',
+  snarebloom: 'Fire a seed that erupts into vines, rooting nearby enemies.',
+  strawman: 'Raise a scarecrow to draw a crowd away from you.',
+};
+
+const attribute = (text: string) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+
+export function landingSkills(): Plugin {
+  return {
+    name: 'last-stand-landing-skills',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: html => html.replace(/<!-- skills: (\w+) -->/g, (_, hero: string) => {
+        const skills = CLASSES[hero].skills.filter(skill => skill.impl !== 'potion');
+        const order = Object.keys(EFFECTS);
+        const rank = (id: string) => Object.hasOwn(EFFECTS, id) ? order.indexOf(id) : order.length;
+        skills.sort((a, b) => rank(a.impl) - rank(b.impl));
+        const buttons = skills.map(({ impl: id, name, desc }, index) => {
+          return `<button aria-label="${attribute(name)}" aria-pressed="${index === 0}" data-effect="${attribute(EFFECTS[id] ?? desc)}"${index < 3 ? '' : ' hidden'}>
+              <img loading="lazy" src="/src/ui/skillArt/${id}.webp" data-thumbnail="104" fetchpriority="low" width="104" height="104" alt="" />
+            </button>`;
+        });
+        return `<button class="back" aria-label="Previous ${hero} skills"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+            ${buttons.join('\n            ')}
+            <button class="forward" aria-label="Next ${hero} skills"><svg aria-hidden="true"><use href="#arrow"/></svg></button>`;
+      }),
+    },
+  };
+}
 
 async function webp(source: Buffer, width: number, quality: number, background?: string): Promise<Buffer> {
   const image = await loadImage(source);

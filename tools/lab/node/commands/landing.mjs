@@ -70,13 +70,98 @@ async function cover(page, folder) {
   await style.evaluate((sheet) => sheet.remove());
 }
 
-async function filmVisit(page, url, folder) {
+async function recordGallery(page, folder) {
+  const { startFilm } = await import('../../../stalls/film.mjs');
+  const { writeLoading } = await import('../loadingFilm.mjs');
+  await page.locator('#gameplay').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+  const recording = await startFilm(page, { full: true });
+  await wait(250);
+  await page.click('.shots button');
+  await wait(600);
+  await page.mouse.move(1120, 420);
+  await page.mouse.down();
+  await page.mouse.move(260, 420, { steps: 28 });
+  await page.mouse.up();
+  await page.locator('#gallery img[aria-hidden="false"][alt*="party"]').waitFor();
+  await wait(570);
+  await page.keyboard.press('ArrowRight');
+  await wait(620);
+  await page.keyboard.press('Escape');
+  await page.locator('#gallery[open]').waitFor({ state: 'hidden' });
+  await page.locator('#heroes').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+  await wait(300);
+  await page.click('.warrior .forward');
+  await wait(500);
+  await page.click('.mage .forward');
+  await wait(500);
+  await page.click('.ranger .forward');
+  await wait(500);
+  const frames = await recording.stop();
+  console.log(await writeLoading([[{ filePrefix: 'gallery-' }, { frames }]], folder));
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+}
+
+async function checkTouch(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = async (target, distance) => {
+    const { x, y, width, height } = await target.boundingBox();
+    for (let i = 0; i <= 12; i++) {
+      const point = { x: x + width / 2 + distance * (i / 12 - .5), y: y + height / 2 };
+      await cdp.send('Input.dispatchTouchEvent', { type: i ? 'touchMove' : 'touchStart', touchPoints: [point] });
+      await wait(15);
+    }
+    await wait(80);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const row = page.locator('.warrior .skills');
+  const names = await row.locator('[data-effect]').evaluateAll(all => all.map(el => el.ariaLabel));
+  const chosen = () => row.locator('[aria-pressed="true"]').getAttribute('aria-label');
+  await row.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await row.locator('[data-effect]').nth(2).tap();
+  await row.locator(`[aria-pressed="true"][aria-label="${names[2]}"]`).waitFor({ timeout: 1200 });
+  await swipe(row, -180);
+  await wait(300);
+  if (await chosen() !== names[3]) throw Error('Left swipe did not reveal the next three Warrior skills');
+  await swipe(row, 180);
+  await wait(300);
+  if (await chosen() !== names[0]) throw Error('Right swipe did not return to the first Warrior skill');
+  await row.locator('[data-effect]').nth(1).tap();
+  await row.locator(`[aria-pressed="true"][aria-label="${names[1]}"]`).waitFor({ timeout: 1200 });
+  await page.locator('.shots button').first().evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await page.tap('.shots button');
+  await wait(380);
+  const gallery = page.locator('#gallery');
+  await swipe(gallery, -240);
+  await page.locator('#gallery img[aria-hidden="false"][alt*="party"]').waitFor();
+  await wait(380);
+  await swipe(gallery, 240);
+  await page.locator('#gallery .previous:disabled').waitFor({ state: 'attached' });
+  await page.tap('#gallery .close');
+  await page.locator('#gallery[open]').waitFor({ state: 'hidden' });
+  await cdp.detach();
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  console.log('Touch swipes in both directions and skill tap passed');
+}
+
+async function filmVisit(page, url, folder, phone, launchOnly = false) {
   const { startFilm } = await import('../../../stalls/film.mjs');
   const { writeLoading } = await import('../loadingFilm.mjs');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    window.addEventListener('pagereveal', event => {
+      event.viewTransition?.ready.then(() => {
+        const animations = document.getAnimations();
+        const names = animations.map(a => a.animationName);
+        window.held = animations.some(a => a.animationName === 'ld-arrive' && a.playState === 'paused');
+        window.launch = names.filter(name => name?.includes('launch-crest') || name === 'ld-arrive');
+      }, error => { window.launch = [error.message]; });
+    });
+  });
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
+  if (phone) await checkTouch(page);
+  if (!phone && !launchOnly) await recordGallery(page, folder);
   // The screencast omits the OS pointer, so put its actual art at the same hotspot in the film.
   await page.evaluate(() => {
     const arrow = document.createElement('div');
@@ -89,28 +174,63 @@ async function filmVisit(page, url, folder) {
     });
     document.addEventListener('click', () => arrow.remove(), { once: true });
   });
-  const recording = await startFilm(page, { full: true });
-  await page.mouse.move(650, 470);
+  const recording = launchOnly ? null : await startFilm(page, { full: true });
+  if (!phone) await page.mouse.move(650, 470);
   const start = Date.now();
-  while (Date.now() - start < 4000) {
+  while (!phone && !launchOnly && Date.now() - start < 4000) {
     const t = (Date.now() - start) * Math.PI / 2000;
     await page.mouse.move(770 + 500 * Math.sin(t), 380 + 173 * Math.cos(t * 2));
     await wait(16);
   }
-  await page.hover('.intro .play');
+  if (!phone) await page.hover('.intro .play');
   await wait(500);
-  if (!await page.locator('.wake').count() || !await page.locator('.company').evaluate(el => el.style.getPropertyValue('--dx'))) {
+  if (!phone && !launchOnly && (!await page.locator('.wake').count() || !await page.locator('.company').evaluate(el => el.style.getPropertyValue('--dx')))) {
     throw Error('Mouse moved without a wake or parallax');
   }
   // Keep the real inline loading scene, stopping short of the game renderer.
   await page.route('**/assets/*.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
-  await page.click('.intro .play', { noWaitAfter: true });
+  if (launchOnly) await page.route('**/loading-shield.webp', async route => {
+    await wait(550);
+    await route.continue();
+  });
+  if (phone) await page.tap('.intro .play');
+  else await page.click('.intro .play', { noWaitAfter: true });
   await page.waitForURL(url + 'play');
   await page.locator('#loading.painted').waitFor();
-  await wait(800);
-  const frames = await recording.stop();
-  if (frames.length < 30) throw Error('Too few frames for a real-time film');
-  console.log(await writeLoading([[{ filePrefix: 'landing-' }, { frames }]], folder));
+  await page.waitForFunction(() => window.launch, null, { polling: 100, timeout: 3500 });
+  await wait(1200);
+  const frames = await recording?.stop();
+  if (frames && frames.length < 15) throw Error('Too few frames for a real-time film');
+  const launch = await page.evaluate(() => window.launch);
+  console.log('Live game transition', launch);
+  if (launchOnly && !await page.evaluate(() => window.held)) throw Error('Zoom started before delayed art arrived');
+  if (await page.evaluate(() => document.documentElement.matches(':active-view-transition, .preparing-scene'))) {
+    throw Error('Navigation still held after the scene was painted');
+  }
+  if (!launch.includes('ld-arrive') || !launch.some(name => name.includes('launch-crest'))) {
+    throw Error('Did not animate the crest across navigation');
+  }
+  if (!launchOnly) console.log(await writeLoading([[{ filePrefix: phone ? 'phone-' : 'landing-' }, { frames }]], folder));
+}
+
+async function checkZoom(browser, url, folder) {
+  // A window resized by browser zoom, including the combination of 125% OS scaling and 175% zoom.
+  for (const [width, height, deviceScaleFactor] of [[960, 600, 1.5], [823, 514, 1.75], [849, 548, 2.1875],
+    [1097, 548, 1.75], [1280, 620, 2], [844, 390, 2], [1440, 720, 1.25]]) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, reducedMotion: 'reduce' });
+    try {
+      await page.route('**/traces/online', route => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } }));
+      await page.goto(url);
+      await page.evaluate(() => document.fonts.ready);
+      const gap = await page.evaluate(() => {
+        document.querySelector('#online small').textContent = 'This preview';
+        return innerHeight - document.querySelector('.free').getBoundingClientRect().bottom;
+      });
+      console.log(`Room beneath labels at ${width}×${height} @${deviceScaleFactor}: ${gap.toFixed(1)} px`);
+      if (deviceScaleFactor === 2.1875) await page.screenshot({ path: join(folder, 'zoom-175.jpg'), quality: 92 });
+      if (gap < 14) throw Error('Intro labels too close to the lower edge');
+    } finally { await page.close(); }
+  }
 }
 
 async function checkHome(page, url, { canary, film }) {
@@ -131,6 +251,16 @@ async function checkHome(page, url, { canary, film }) {
   });
   page.setDefaultTimeout(15000);
   await page.goto(url);
+  await page.getByText('7 online').waitFor();
+  count = 8;
+  await page.evaluate(() => {
+    const game = new BroadcastChannel('last-stand-online');
+    game.postMessage('refresh');
+    game.close();
+  });
+  await page.getByText('8 online').waitFor({ timeout: 3000 });
+  count = 7;
+  await page.reload();
   await page.getByText('7 online').waitFor();
   await page.evaluate(async () => {
     for (const layer of ['.company .sky', '.company .portrait', '.brand']) {
@@ -168,12 +298,27 @@ async function checkHome(page, url, { canary, film }) {
   await page.click('nav a[href="#gameplay"]');
   await page.click('.shots button');
   await page.keyboard.press('ArrowRight');
-  await page.locator('#gallery[open] img[alt*="party"]').waitFor();
+  await page.locator('#gallery[open] img[aria-hidden="false"][alt*="party"]').waitFor();
   await page.click('#gallery .next');
-  await page.locator('#gallery[open] img[alt*="fountain"]').waitFor();
+  await page.locator('#gallery[open] img[aria-hidden="false"][alt*="fountain"]').waitFor();
   await page.keyboard.press('Escape');
-  await page.click('.mage .skills button:nth-child(2)');
+  await page.click('.mage [aria-label="Starfall"]');
   await page.locator('.mage .effect').getByText('Starfall').waitFor();
+  for (const hero of ['mage', 'warrior', 'ranger']) {
+    const row = page.locator('.' + hero + ' .skills');
+    const labels = await row.locator('[data-effect]').evaluateAll(all => all.map(el => el.ariaLabel));
+    const seen = new Set();
+    for (let i = 0; i < Math.ceil(labels.length / 3); i++) {
+      const names = await row.locator('[data-effect]:visible').evaluateAll(all => all.map(el => el.ariaLabel));
+      if (names.length !== 3) failures.push(`${hero} shows ${names.length} skills`);
+      names.forEach(name => seen.add(name));
+      await row.locator('.forward').click();
+    }
+    if (seen.size !== labels.length || seen.size <= 3) failures.push('missing skills for ' + hero);
+    await row.locator('.back').click();
+    await page.keyboard.press('ArrowRight');
+    await row.locator('[aria-pressed="true"][aria-label="' + labels[0] + '"]').waitFor();
+  }
   await page.mouse.move(0, 0);
   await page.focus('[aria-describedby="install"]');
   await page.keyboard.press('Tab');
@@ -187,8 +332,9 @@ async function checkHome(page, url, { canary, film }) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(() => scrollTo(0, 0));
   await page.locator('.shots button').first().click();
-  await page.locator('#gallery img').evaluate(img => img.decode());
-  if (!await page.locator('#gallery img').evaluate(img => img.naturalWidth === 1600)) failures.push('full image missing');
+  const full = page.locator('#gallery img[aria-hidden="false"]');
+  await full.evaluate(img => img.decode());
+  if (!await full.evaluate(img => img.naturalWidth === 1600)) failures.push('full image missing');
   await page.screenshot({ path: join(folder, 'lightbox.jpg'), quality: 92 });
   await page.keyboard.press('Escape');
   await page.evaluate(() => scrollTo(0, 0));
@@ -207,19 +353,24 @@ async function checkHome(page, url, { canary, film }) {
     await page.waitForURL(url + 'play' + suffix);
   }
   await page.unroute('**/play*');
-  if (film) {
-    const tab = await page.context().newPage();
-    tab.setDefaultTimeout(12000);
-    await tab.route('**/traces/online', route => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } }));
-    await filmVisit(tab, url, folder);
-    await tab.close();
-  }
+  await checkZoom(page.context().browser(), url, folder);
+  if (film) await launches(page.context().browser(), url, false);
   await page.goto(url);
   await offlineRoutes(page, url);
   for (const failure of failures) console.error(failure);
   if (failures.length) return 1;
   console.log(`Home fits ${SIZES.length} sizes. Count, gallery, guide, play and old links passed. Pictures: ${folder}`);
   return 0;
+}
+
+async function launches(browser, url, launchOnly) {
+  for (const phone of [true, false]) {
+    const tab = await browser.newPage({ hasTouch: phone, isMobile: phone });
+    tab.setDefaultTimeout(12000);
+    await tab.route('**/traces/online', route => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } }));
+    await filmVisit(tab, url, join(OUT, 'landing'), phone, launchOnly);
+    await tab.close();
+  }
 }
 
 /** Runs against npm run build's output, using the PWA command's browser and host. */
@@ -229,16 +380,22 @@ export default {
   options: {
     canary: { kind: 'switch', help: 'break the main play link and require the check to catch it' },
     film: { kind: 'switch', help: 'record pointer movement and the transition to the game loader at normal speed' },
+    launch: { kind: 'switch', help: 'only check the shared crest animation into the game loader' },
   },
   async run(options) {
     const { launchBrowser } = await import('../browser.mjs');
     const { StaticHost } = await import('../staticHost.mjs');
     const host = new StaticHost('/last-stand/');
     host.serve(join(REPO, 'dist'));
-    const browser = await launchBrowser();
+    const browser = await launchBrowser({ nativeNavigation: true });
     try {
+      const url = await host.start();
+      if (options.launch) {
+        await launches(browser, url, true);
+        return 0;
+      }
       const context = await browser.newContext({ reducedMotion: 'reduce' });
-      return await checkHome(await context.newPage(), await host.start(), options);
+      return await checkHome(await context.newPage(), url, options);
     } finally {
       await browser.close();
       await host.close();

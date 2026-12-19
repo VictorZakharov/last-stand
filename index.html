@@ -145,17 +145,9 @@
         <article class="mage">
           <div class="painting" aria-hidden="true"><div class="portrait"></div></div>
           <h3>Mage</h3>
-          <p class="role">Frost & arcane</p>
+          <p class="role">Spellcasting</p>
           <div class="skills" role="group" aria-label="Mage skills">
-            <button aria-label="Glacial Nova" aria-pressed="true" data-effect="Freeze the foes around you to buy time for your next spell.">
-              <img loading="lazy" src="/src/ui/skillArt/glacialNova.webp" data-thumbnail="104" fetchpriority="low" width="104" height="104" alt="" />
-            </button>
-            <button aria-label="Starfall" aria-pressed="false" data-effect="Call down three crystals to crush the pack and chill the survivors.">
-              <img loading="lazy" src="/src/ui/skillArt/starfall.webp" data-thumbnail="104" fetchpriority="low" width="104" height="104" alt="" />
-            </button>
-            <button aria-label="Veilstep" aria-pressed="false" data-effect="Slip through the horde in a streak of light, leaving nearby foes dazed.">
-              <img loading="lazy" src="/src/ui/skillArt/blink.webp" data-thumbnail="104" fetchpriority="low" width="104" height="104" alt="" />
-            </button>
+            <!-- skills: mage -->
           </div>
           <p class="effect" aria-live="polite"></p>
         </article>
@@ -164,15 +156,7 @@
           <h3>Warrior</h3>
           <p class="role">Close combat</p>
           <div class="skills" role="group" aria-label="Warrior skills">
-            <button aria-label="Steel Tempest" aria-pressed="true" data-effect="Spin through a crowd, cutting down foes until your energy runs out.">
-              <img loading="lazy" src="/src/ui/skillArt/tempest.webp" data-thumbnail="104" fetchpriority="low" width="104" height="104" alt="" />
-            </button>
-            <button aria-label="Rending Cleave" aria-pressed="false" data-effect="Sweep your blade across the front line. Each hit restores energy.">
-              <img loading="lazy" src="/src/ui/skillArt/cleave.webp" data-thumbnail="104" fetchpriority="low" width="104" height="104" alt="" />
-            </button>
-            <button aria-label="Thunder Crescent" aria-pressed="false" data-effect="Slam your weapon down and send lightning tearing through a line of foes.">
-              <img loading="lazy" src="/src/ui/skillArt/crescent.webp" data-thumbnail="104" fetchpriority="low" width="104" height="104" alt="" />
-            </button>
+            <!-- skills: warrior -->
           </div>
           <p class="effect" aria-live="polite"></p>
         </article>
@@ -181,15 +165,7 @@
           <h3>Ranger</h3>
           <p class="role">Archery</p>
           <div class="skills" role="group" aria-label="Ranger skills">
-            <button aria-label="Hailfletch" aria-pressed="true" data-effect="Rain arrows on a distant pack. Move your aim to follow the horde.">
-              <img loading="lazy" src="/src/ui/skillArt/arrowRain.webp" data-thumbnail="104" fetchpriority="low" width="104" height="104" alt="" />
-            </button>
-            <button aria-label="Briarflight" aria-pressed="false" data-effect="Draw five arrows at once and loose them in a wide fan.">
-              <img loading="lazy" src="/src/ui/skillArt/fanShot.webp" data-thumbnail="104" fetchpriority="low" width="104" height="104" alt="" />
-            </button>
-            <button aria-label="Seeker" aria-pressed="false" data-effect="Pick a target. One arrow hunts down more foes or circles back to strike again.">
-              <img loading="lazy" src="/src/ui/skillArt/crimsonFlight.webp" data-thumbnail="104" fetchpriority="low" width="104" height="104" alt="" />
-            </button>
+            <!-- skills: ranger -->
           </div>
           <p class="effect" aria-live="polite"></p>
         </article>
@@ -235,13 +211,13 @@
     <a class="play" href="./play">Play now</a>
   </dialog>
   <dialog id="gallery" aria-label="Gameplay screenshots">
+    <div class="slides"></div>
     <div class="toolbar">
       <span class="paging"></span>
       <button class="fullscreen" aria-label="Enter fullscreen"><svg aria-hidden="true"><use href="#expand"/></svg></button>
       <button class="close" aria-label="Close">×</button>
     </div>
     <button class="previous" aria-label="Previous screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
-    <img alt="" draggable="false" />
     <button class="next" aria-label="Next screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
     <p aria-live="polite"></p>
   </dialog>

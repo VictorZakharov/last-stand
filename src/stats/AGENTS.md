@@ -4,6 +4,10 @@ Anonymous play stats (#543): what the operations dashboard counts players by. `h
 service a beat once a minute while the tab shows (`server/traces/stats.mjs` sums them; the dashboard's Players
 section reads the sums, `server/traces/web`).
 
+After a successful beat the game tells open home pages on the same origin to refresh their count
+(`last-stand-online` BroadcastChannel). Only the word `refresh` crosses tabs. In a preview the signal
+follows the preview counter's own response. The aggregate always comes from the server.
+
 The rules across the game are the [root AGENTS.md](../../AGENTS.md); the service is `server/traces/AGENTS.md`.
 
 - **What a beat holds, and nothing else** (the service refuses any other field): a random id this browser made for

@@ -2,7 +2,7 @@ import { defineConfig, transformWithOxc, type IndexHtmlTransformContext, type Pl
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readdirSync, readFileSync } from 'node:fs';
-import { landingArt } from './scripts/landing.ts';
+import { landingArt, landingSkills } from './scripts/landing.ts';
 import { pwa } from './scripts/pwa.ts';
 
 // Give only Bulwark's WebGL2 module a suspension point at linkProgram. Both loaders build their
@@ -142,7 +142,7 @@ const WEBGPU_BUILD = /node_modules[\\/]three[\\/]build[\\/]three\.(webgpu|tsl)\.
 
 export default defineConfig({
   base: './',              // relative asset paths so dist/ works on any static host (e.g. GitHub Pages)
-  plugins: [webglLinks(), htmlParts(), screenStyles(),
+  plugins: [webglLinks(), htmlParts(), screenStyles(), landingSkills(),
     bootScript('bootFullScreen', 'boot-fullscreen', 'installBootFullScreen();', 'head'),
     bootScript('loadingArt', 'boot-art', 'installLoadingArt();', 'body'),
     ezTreeTextures(), buildVersion(), landingArt(), pwa()],

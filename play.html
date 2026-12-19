@@ -34,6 +34,8 @@
   <meta name="apple-mobile-web-app-title" content="Last Stand" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preload" href="/loading-shield.webp" as="image" fetchpriority="high" />
+  <link rel="expect" href="#boot-art" blocking="render" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <!-- not render-blocking: the loading screen must paint even while the fonts are slow. Asked for as it always was:
        the offline worker players have keeps a copy that answers only a request like it (tools/lab `pwa`) -->
@@ -46,6 +48,25 @@
        loading step blocks the main thread. -->
   <style>
     html, body { background: #050303; }
+    /* The incoming view is the game itself. Only the crest moves. The flags, smoke, lights
+       and progress bar start right away, while the browser fades the home page away. */
+    @media (prefers-reduced-motion: no-preference) {
+      @view-transition { navigation: auto; }
+      :root:active-view-transition #loading .ld-logo { view-transition-name: launch-crest; }
+      ::view-transition-group(launch-crest) {
+        animation-duration: .56s;
+        animation-timing-function: cubic-bezier(.35, 0, .15, 1);
+      }
+      ::view-transition-old(launch-crest) { animation: ld-arrive .46s ease-in both; mix-blend-mode: normal; }
+      ::view-transition-new(launch-crest) { animation: none; z-index: -1; mix-blend-mode: normal; }
+      ::view-transition-group(root) { animation-duration: .38s; }
+      /* Keep the outgoing frame intact until the banners and smoke can fill the viewport. */
+      :root.preparing-scene::view-transition-group(*),
+      :root.preparing-scene::view-transition-old(*),
+      :root.preparing-scene::view-transition-new(*) { animation-play-state: paused; }
+      :root.preparing-scene::view-transition-new(launch-crest) { opacity: 0; }
+    }
+    @keyframes ld-arrive { 0%, 22% { opacity: 1 } 100% { opacity: 0 } }
     /* --u: a px of the UI's reference layout, a share of the screen as ui/scale.ts fits it (that runs only once the
        bundle has loaded), so the loading screen too looks the same on a 4K screen at 100% as at 300% */
     #loading { --u: max(0.6px, min(100vw / 1500, 100vh / 780)); }

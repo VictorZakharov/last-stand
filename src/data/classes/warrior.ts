@@ -1,6 +1,6 @@
 // Warrior: armoured blade and shield, fighting up close.
 // Same shape as mage.ts: base stats, a skill loadout, a model id and starter gear.
-import type { ClassDef } from '../../types';
+import type { ClassDef } from '../../types.ts';
 import { COLOSSUS as C } from '../colossusForm.ts';
 
 const pct = (k: number): number => Math.round(k * 100);

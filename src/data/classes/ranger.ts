@@ -1,7 +1,7 @@
 // Ranger: physical bow shots, a hunter's tricks (an arrow that blooms into rooting vines, a scarecrow to draw foes off),
 // a separate gear pool. Quarry Mark (`combat/skills/quarryMark.ts`) and Hedgeward's wall (`hedgeward.ts`, its data in
 // `data/retired.ts`) are kept in the code, off his skills, for their future (#401, #564, #1056).
-import type { ClassDef } from '../../types';
+import type { ClassDef } from '../../types.ts';
 
 const ranger: ClassDef = {
   id: 'ranger', name: 'Ranger', model: 'ranger',
