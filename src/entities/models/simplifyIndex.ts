@@ -11,6 +11,8 @@ export interface Detail {
   /** a rung of the screen's ladder (`heroLadder.ts`): as few triangles as `error` allows, a piece smaller than it
    *  let go whole (meshoptimizer's `Prune`), the grid taken where it gives fewer */
   rung?: boolean;
+  /** the share of `LOOK_WEIGHTS` a rung keeps its looks by (1 where unsaid) */
+  looks?: number;
 }
 
 /** the most of its triangles a simplified piece may keep to be worth keeping */
@@ -88,7 +90,7 @@ function rungIndex(simplify: Simplifier, index: Uint32Array, positions: Float32A
   // (over its points welded where only their normals differ: a procedural piece's faces each have their own, and
   // the simplifier collapses no edge across such a split, so 6 cm of error kept 38% of a hero, 42 to 46k)
   if (looks) index = welded(index, positions, looks);
-  const weights = LOOK_WEIGHTS.map((weight) => weight * detail.error);
+  const weights = LOOK_WEIGHTS.map((weight) => weight * detail.error * (detail.looks ?? 1));
   let [fewer] = looks
     ? simplify.simplifyWithAttributes(index, positions, 3, looks, LOOK_FLOATS, weights, null, 3, detail.error, flags)
     : simplify.simplify(index, positions, 3, 3, detail.error, flags);
