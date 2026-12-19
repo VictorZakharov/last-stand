@@ -1,0 +1,1 @@
+Big co-op parties run smoother: partners are posed off the main thread
