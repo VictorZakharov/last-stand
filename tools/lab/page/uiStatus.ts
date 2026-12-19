@@ -21,6 +21,8 @@ import { STATUS, type StatusId } from '../../../src/data/statusEffects';
 import { leftText } from '../../../src/ui/statusList';
 import { updateStatusRow } from '../../../src/ui/statusRow';
 import { hideTooltip } from '../../../src/ui/tooltip';
+import { standsForAt } from '../../../src/ui/kit/press';
+import { input } from '../../../src/core/input';
 import { SKILL_IMPLS } from '../../../src/combat/skills';
 import { SKILL_KEYS } from '../../../src/loot/loadout';
 import type { Lab } from './lab';
@@ -198,7 +200,28 @@ function tooltipWords(): string {
 }
 
 /** An effect's tooltip as it opened: its name and its words. */
-interface TipRead { name: string; words: string }
+interface TipRead {
+  name: string;
+  words: string;
+  /** where none showed, what stood at the icon as it was pointed at */
+  why?: string;
+}
+
+/** What stood at `at` as the tooltip was asked for: whether the game was in touch mode, the page's element there
+ *  and the element the kit draws there, so a tooltip that never showed says what took the pointer. */
+function standingAt(at: { x: number; y: number }): string {
+  const page = document.elementFromPoint(at.x, at.y);
+  const drawn = standsForAt(at.x, at.y);
+  return `touch mode ${input.touchMode}, the page's ${nameOf(page)}, the kit's ${nameOf(drawn)}`;
+}
+
+/** An element named as a selector would (`div#buffs.ghost`), or none. */
+function nameOf(element: Element | null): string {
+  if (!element) return 'none';
+  const id = element.id ? `#${element.id}` : '';
+  const classes = [...element.classList].map((name) => `.${name}`).join('');
+  return `${element.tagName.toLowerCase()}${id}${classes}`;
+}
 
 /** Effect `id`'s tooltip opened as a player opens it (a finger's tap on touch, the mouse moved over it), and what it
  *  says; the tooltip put away after. */
@@ -208,7 +231,8 @@ async function tooltipOf(lab: Lab, id: StatusId, touch: boolean): Promise<TipRea
   if (touch) await lab.tap(at);
   else await lab.mouseTo(at);
   await lab.step(1);
-  const read = { name: tooltipName(), words: tooltipWords() };
+  const read: TipRead = { name: tooltipName(), words: tooltipWords() };
+  if (!read.name) read.why = standingAt(at);
   hideTooltip();
   if (!touch) await lab.mouseTo({ x: innerWidth / 2, y: innerHeight / 3 });
   return read;
@@ -311,7 +335,10 @@ export async function statusShown(canary: boolean, touch: boolean, lab: Lab): Pr
   if (G.player.vines !== VINE_TURNS.length) say(`${G.player.vines} vines hold him, not ${VINE_TURNS.length}`);
   const tip = await tooltipOf(lab, 'vines', touch);
   lines.push(`  tooltip: ${tip.name || 'none'}, ${wordsJudged(tip.words, say)}`);
-  if (tip.name !== STATUS.vines.name) say(`the vines' tooltip names "${tip.name}", not ${STATUS.vines.name}`);
+  if (tip.name !== STATUS.vines.name) {
+    const why = tip.why ? ` (${tip.why})` : '';
+    say(`the vines' tooltip names "${tip.name}", not ${STATUS.vines.name}${why}`);
+  }
   if (canary) {
     const count = document.querySelector<HTMLElement>('#buffs > [data-status="vines"] .bc');
     if (count) count.textContent = `×${G.player.vines - 1}`;

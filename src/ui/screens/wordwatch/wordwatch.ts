@@ -27,6 +27,7 @@ import { capacity, host, locked, myPlace, ready, connected, leave, move, mySeat,
 import { watchSounds } from '../../../core/sounds/wordwatch';
 import { instructions, jobs, playLog, seatChoices, standings } from './panels';
 import { cameraOrbit, reactionOrbit, clearTable, type Perspective, looking, setLook, turnView, dealing, animateCards, focusTable, hoverCard, showCards } from './board';
+import { showId } from '../../domCache';
 
 const el = <T extends HTMLElement = HTMLElement>(name: string) => document.querySelector<T>('#wordwatch .ww-' + name)!;
 const toggle = (name: string, on: boolean) => el(name).classList.toggle('hidden', !on);
@@ -388,7 +389,7 @@ const atHome = () => !!G.arena.room && inOwnHouseRoom(G.arena.room);
 function open(): void {
   if (seated() || !selectWatch(atHome())) return;
   toggle('drinks', watchRoom() === 'tavern');
-  document.getElementById('wordwatch')!.classList.remove('hidden');
+  showId('wordwatch', true);
   const p = G.player;
   const chair = p.sitting.seat?.wordwatch ?? [0, 1, 2, 3].find(i => {
     const seat = tableSeat(i);
@@ -414,7 +415,7 @@ function close(): void {
   resultPending = false;
   dismissNotice();
   word().blur();
-  document.getElementById('wordwatch')!.classList.add('hidden');
+  showId('wordwatch', false);
   for (const card of el('grid').querySelectorAll('button')) card.removeAttribute('aria-label');
   el('info').replaceChildren();
   stageCamera(null);

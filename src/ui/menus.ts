@@ -65,7 +65,7 @@ import { hdrSettings, hdrStatus, onHdrChange, setHdrSettings, type HdrMode, type
 import { QUALITY, type QualitySetting } from '../data/quality';
 import { BIOMES } from '../data/biomes';
 import { bestStart, type Bests } from '../game/biome';
-import { cachedId, idOpen } from './domCache';
+import { cachedId, idOpen, showId, idHas, setIdClass, readWhenWritten } from './domCache';
 import { heldHour, holdHour, hourNow } from '../game/clock';
 import { isCoop, isGuest, isHost, runsOthersFight } from '../net/role';
 import { extendedParty, partnerInRun } from '../net/session';
@@ -415,7 +415,7 @@ export function initMenus(h: MenuHooks): void {
   document.addEventListener('fullscreenchange', syncFs);
   syncFs();
   $('#btn-photo').onclick = () => { sfx.click(); hooks.photo(); };
-  $('#btn-help-close').onclick = () => $('#help').classList.add('hidden');
+  $('#btn-help-close').onclick = () => hideHelp();
   // (the guide's doors: How to play's and the pause menu's Guide tab; G anywhere, main.ts)
   $('#btn-help-guide').onclick = () => { sfx.click(); hideHelp(); hooks.guide(); };
   document.querySelectorAll<HTMLElement>('[data-guide-open]').forEach((b) => {
@@ -507,7 +507,8 @@ export function initMenus(h: MenuHooks): void {
  */
 export function layOutMenuAhead(): void {
   const menu = $('#menu');
-  menu.classList.remove('hidden', 'stowed');
+  setIdClass('menu', 'hidden', false);
+  setIdClass('menu', 'stowed', false);
   // (the chest's, the stash under the inventory: first rastered at the chest, a first visit's held Chrome 1.3 s there;
   // over the loading screen unseen, as the village's map is, as under it Chrome rasters them and draws nothing, and
   // their slide in was drawn first at the chest, 0.66 s)
@@ -516,7 +517,7 @@ export function layOutMenuAhead(): void {
 }
 
 /** The panels laid out ahead slid away (`away`) or back, so their slide is drawn under the loading screen too. */
-export function slideMenuAhead(away: boolean): void { $('#menu').classList.toggle('stowed', away); }
+export function slideMenuAhead(away: boolean): void { setIdClass('menu', 'stowed', away); }
 
 /** A class switch has already fitted the gear. Start and the wave are live immediately. The bag's
  *  panels are stowed, so let the village draw before filling them. I or the chest can ask sooner. */
@@ -541,7 +542,7 @@ export function showMenu(v: boolean, from?: 'hall'): void {
   const menu = $('#menu');
   waitingBag?.();
   menu.classList.remove('ahead');
-  menu.classList.toggle('hidden', !v);
+  setIdClass('menu', 'hidden', !v);
   if (v) {
     toggleMenuStowed(true);
     openBook(false);
@@ -555,7 +556,7 @@ export function showMenu(v: boolean, from?: 'hall'): void {
 export function showHelp(board = false): void {
   renderControlsHelp();
   renderTour(board);
-  $('#help').classList.remove('hidden');
+  showId('help', true);
 }
 
 /** The tutorial on the notice board (`board`; game/tutorial.ts): its stations above the controls, each with how far it
@@ -607,12 +608,12 @@ export const helpOpen = (): boolean => idOpen('help');
 dialog({ open: () => helpOpen(), close: () => hideHelp() });
 
 /** How to play put away. */
-export function hideHelp(): void { cachedId('help')?.classList.add('hidden'); }
+export function hideHelp(): void { showId('help', false); }
 
 /** What the lobby's panels show now (`Panels`). */
 export function panelsOpen(): Panels {
   const menu = cachedId('menu');
-  if (!menu || menu.classList.contains('hidden') || menu.classList.contains('stowed')) return null;
+  if (!menu || idHas('menu', 'hidden') || idHas('menu', 'stowed')) return null;
   return menu.dataset.open === 'chest' ? 'chest' : 'inventory';
 }
 
@@ -622,7 +623,7 @@ export function openPanels(open: Panels): void {
   if (open && waitingBag) renderMenu(false);
   const menu = $('#menu');
   const was = panelsOpen();
-  menu.classList.toggle('stowed', open === null);
+  setIdClass('menu', 'stowed', open === null);
   // (unseen, its panels take no click, key or focus: hidden by opacity alone, a button is still clicked where it
   // lies, and a focused one pressed by Space or Enter. The village's card shows while they're stowed. Not by
   // `inert`, which restyled every element under them: `lobbyStowed.ts`)
@@ -646,19 +647,19 @@ export const barLayout = (): boolean => !onePanel.matches && !isTouch();
 /** Whether the bag is open where the run's bottom bar is its skill bar (`barLayout`). */
 export function barInBag(): boolean {
   const menu = cachedId('menu');
-  if (!menu || menu.classList.contains('hidden') || menu.classList.contains('stowed')) return false;
+  if (!menu || idHas('menu', 'hidden') || idHas('menu', 'stowed')) return false;
   return barLayout();
 }
 
 /** Whether the lobby's panels are stowed: the hero walks the village. */
-export const menuStowed = (): boolean => !!cachedId('menu')?.classList.contains('stowed');
+export const menuStowed = (): boolean => idHas('menu', 'stowed');
 
 /** Whether the lobby is practice, as a run is: its panels all out of the way (in the yard, its dummies to practise on:
  *  game/village.ts). */
 export function lobbyPractice(): boolean {
   const menu = cachedId('menu');
-  if (!menu || menu.classList.contains('hidden')) return false;
-  return menu.classList.contains('stowed');
+  if (!menu || idHas('menu', 'hidden')) return false;
+  return idHas('menu', 'stowed');
 }
 
 /** The panels put away (`stowed`), or shown (the inventory); with no argument, the one or the other. */
@@ -672,7 +673,7 @@ const onePanel = matchMedia('(max-height: 520px), (orientation: portrait) and (m
 export function lobbyViewShift(): { x: number; y: number } {
   if (!onePanel.matches) return { x: 0, y: 0 };
   const menu = cachedId('menu');
-  if (!menu || menu.classList.contains('hidden') || menu.classList.contains('stowed')) return { x: 0, y: 0 };
+  if (!menu || idHas('menu', 'hidden') || idHas('menu', 'stowed')) return { x: 0, y: 0 };
   const panel = [...menu.querySelectorAll<HTMLElement>('.menu-center, .menu-right')].find((p) => p.offsetParent);
   if (!panel) return { x: 0, y: 0 };
   // (as drawn: the kit draws the panels in the page's place, `lobbyPanels.ts`)
@@ -684,8 +685,8 @@ export function lobbyViewShift(): { x: number; y: number } {
  *  its panels at the right and the foot): right of the one panel shown on a short screen, or under it on an upright
  *  one. As drawn, so it follows a panel as it slides. */
 function lobbyClearance(): { x: number; y: number } {
-  const menu = $('#menu');
-  if (menu.classList.contains('hidden') || menu.classList.contains('stowed') || !onePanel.matches) return { x: 0, y: 0 };
+  const menu = cachedId('menu')!;
+  if (idHas('menu', 'hidden') || idHas('menu', 'stowed') || !onePanel.matches) return { x: 0, y: 0 };
   const panel = [...menu.querySelectorAll<HTMLElement>('#lobby-rail, .menu-center, .menu-right')].filter((p) => p.offsetParent).pop();
   if (!panel) return { x: 0, y: 0 };
   const r = shownBox(panel);
@@ -706,7 +707,7 @@ let panelsWatched = false;
 
 /** What places the lobby's panels where they rest: the window, and a short screen's panel shown. */
 function restKey(): string {
-  const shown = onePanel.matches ? $('#menu').dataset.tab : 'side by side';
+  const shown = onePanel.matches ? cachedId('menu')!.dataset.tab : 'side by side';
   return `${innerWidth}x${innerHeight} ${shown}`;
 }
 
@@ -724,7 +725,7 @@ const PARTY_GAP = 6;
  * same top left corner, and the performance overlay lay over a partner's frame (#492).
  */
 function partyClearance(): number {
-  const party = document.querySelector<HTMLElement>('#party');
+  const party = cachedId('party');
   if (!party) return 0;
   if (!partyWatched) {
     partyWatched = true;
@@ -733,7 +734,7 @@ function partyClearance(): number {
   // (the frames are drawn by the engine, `partyPanel.ts`: their box is the drawn one's, which grows with a state's
   // line, so it's keyed by it too; reading it lays out the kit's panels alone, not the page)
   const box = shownBox(party);
-  const key = `${innerWidth}x${innerHeight} ${$('#hud').className} ${document.body.className} ${party.childElementCount}`
+  const key = `${innerWidth}x${innerHeight} ${cachedId('hud')!.className} ${document.body.className} ${party.childElementCount}`
     + ` ${box.height.toFixed(1)}`;
   if (partyRoom?.key === key) return partyRoom.y;
   let y = 0;
@@ -748,8 +749,8 @@ function partyClearance(): number {
 /** The lobby's clearance (`lobbyClearance`) read from the page as drawn until it rests in a way it's laid out, and
  *  from then on remembered: read every frame, it forced a layout every frame the panels slid. With the lobby out of the way, the run's party frames' (`partyClearance`). */
 function clearance(): { x: number; y: number } {
-  const menu = $('#menu');
-  if (menu.classList.contains('hidden') || menu.classList.contains('stowed')) return { x: 0, y: partyClearance() };
+  const menu = cachedId('menu')!;
+  if (idHas('menu', 'hidden') || idHas('menu', 'stowed')) return { x: 0, y: partyClearance() };
   if (!panelsWatched) {
     panelsWatched = true;
     menu.querySelectorAll('#lobby-rail, .menu-center, .menu-right').forEach((el) => panelsResized.observe(el));
@@ -766,21 +767,23 @@ function clearance(): { x: number; y: number } {
 
 /** The overlays down the left (performance, network, the battle log) kept clear of the lobby's panels and the run's
  *  party frames, once a frame while any is shown: they lay over a panel, and over a partner's frame. */
+/** whether any of the overlays down the left shows, read again only after a class or a child of theirs is written */
+const diagShown = readWhenWritten(() => cachedId('diag'),
+  (diag) => [...diag.children].some((child) => !child.classList.contains('hidden')), false,
+  { attributes: ['class'], words: false });
+/** whether the co-op chat shows, read again only after its class is written */
+const chatShown = readWhenWritten(() => cachedId('chat'), (chat) => !chat.classList.contains('hidden'), false,
+  { attributes: ['class'], words: false });
+
 export function clearOverlays(): void {
   const diag = cachedId('diag')!, chat = cachedId('chat');
-  const chatShown = !!chat && !chat.classList.contains('hidden');
-  let diagShown = false;
-  for (let i = 0; i < diag.children.length; i++) {
-    if (!diag.children[i].classList.contains('hidden')) { diagShown = true; break; }
-  }
-  if (!chatShown && !diagShown) return;
+  if (!chatShown() && !diagShown()) return;
   const lobby = clearance();
   // (the co-op chat in the bottom left corner, right of a short screen's panel: ui/chat.ts)
   const chatX = `${Math.round(lobby.x)}px`;
   if (chat && chat.style.getPropertyValue('--clear-x') !== chatX) chat.style.setProperty('--clear-x', chatX);
   // (on touch, where the player put them with a finger, with the lobby's panels out of the way: `overlayPlace.ts`)
-  const menu = cachedId('menu')!;
-  const free = menu.classList.contains('hidden') || menu.classList.contains('stowed');
+  const free = idHas('menu', 'hidden') || idHas('menu', 'stowed');
   const { x, y } = (free && isTouch() && overlaysPlaced()) || lobby;
   const clear = `${Math.round(x)},${Math.round(y)}`;
   if (clear === overlaysClear) return;
@@ -1723,7 +1726,7 @@ const throwsAllowed = (): boolean => floorOpen();
 
 function syncDiscard(): void {
   const menu = $('#menu');
-  menu.classList.toggle('discard', shiftHeld && !drag && throwsAllowed() && !menu.classList.contains('hidden') && !menu.classList.contains('stowed'));
+  menu.classList.toggle('discard', shiftHeld && !drag && throwsAllowed() && !idHas('menu', 'hidden') && !idHas('menu', 'stowed'));
 }
 
 function changed(): void {
@@ -1806,7 +1809,7 @@ export function showSummary(summary: RunSummary): void {
   const next = $('#btn-fall-next');
   next.classList.toggle('hidden', !waves);
   next.textContent = `Continue to Wave ${wave + 1}`;
-  box.classList.remove('hidden');
+  showId('summary', true);
 }
 
 /** A timed mode's end (game/run.ts `trialOver`): its time, how far the party came and what it slew, set against the save
@@ -1846,10 +1849,10 @@ function showTrialEnd(trial: NonNullable<RunSummary['trial']>, kills: number): v
   const leave = $('#btn-summary');
   leave.textContent = 'Back to the War Table';
   leave.className = trial.free ? 'btn' : 'btn hidden';
-  box.classList.remove('hidden');
+  showId('summary', true);
 }
 
-export function hideSummary(): void { $('#summary').classList.add('hidden'); hideTooltip(); clearReveal(); }
+export function hideSummary(): void { showId('summary', false); hideTooltip(); clearReveal(); }
 
 /** seconds between one cache opening and the next on the summary, the most the whole reveal takes (a long bag's
  *  step is shorter), and the least between two of their sounds */
@@ -2090,7 +2093,7 @@ export function showPause(v: boolean): void {
     renderHourOption();
     fitPauseToPlay(true);
   }
-  $('#pause').classList.toggle('hidden', !v);
+  showId('pause', v);
   // (laid out unseen while it's closed, so it opens as it will be drawn: `prepareHidden`)
   if (!v) preparePause();
 }

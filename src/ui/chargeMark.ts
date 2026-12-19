@@ -11,12 +11,13 @@
 import { G } from '../state';
 import { input } from '../core/input';
 import { viewMode } from '../core/renderer';
+import { cachedId } from './domCache';
 
 /** a charge is shown once held this long (s): a tap's swapped no cursor and drew no ring for a frame or two */
 const SHOWN_AFTER = 0.12;
 
-const cursor = (): HTMLElement => document.getElementById('charge-cursor')!;
-const ring = (): HTMLElement => document.getElementById('charge-ring')!;
+const cursor = (): HTMLElement => cachedId('charge-cursor')!;
+const ring = (): HTMLElement => cachedId('charge-ring')!;
 /** the cursor's box and the lit art in it; the ring's two halves */
 let box: HTMLElement | null = null, art: HTMLElement | null = null;
 let right: HTMLElement | null = null, left: HTMLElement | null = null;
@@ -30,8 +31,9 @@ function show(want: typeof shown): void {
   shown = want;
   cursor().classList.toggle('hidden', want !== 'cursor');
   ring().classList.toggle('hidden', want !== 'ring');
-  // (the browser's cursor out of the way of the drawn one)
-  document.documentElement.classList.toggle('charging', want === 'cursor');
+  // (the browser's cursor out of the way of the drawn one: a flag of the page's CSS alone, which no sheet reads, so
+  // the kit's trees pass it by; a class on the root had every tree follow whole as a charge began and ended, #1568)
+  document.documentElement.toggleAttribute('data-kit-charging', want === 'cursor');
 }
 
 /** Each frame: the local hero's charge, shown as the view has it. */

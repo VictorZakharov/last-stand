@@ -31,7 +31,7 @@
 // the arrangement as it's let go; a curio put on the spot in its place starts its own way (from play, Kenneth's: "If
 // new item is swapped for old one, rotation resets to default"). Nothing turns while a curio chosen is shown there.
 import { closedFrom, villageObject } from '../../../game/village';
-import { cachedId } from '../../domCache';
+import { idHas, setIdClass } from '../../domCache';
 import { villageUse } from '../../../game/villageUses';
 import {
   curioColour, curioNamed, DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, SPOT_IDS, spotOfObject, spotStack,
@@ -146,23 +146,22 @@ function sameRow(a: SpotId, b: SpotId): boolean {
 
 /** Whether the dialog is up. */
 export const curioSpotOpen = (): boolean => {
-  const el = cachedId('curio-spot');
-  if (!el) return false;
-  const list = el.classList;
-  return !list.contains('hidden') && !list.contains('leaving');
+  // (kept by its writes here, `setIdClass`: asked each frame by the dialogs and the village, #1568)
+  return !idHas('curio-spot', 'hidden') && !idHas('curio-spot', 'leaving');
 };
 
 /** The card faded out as it closes (`.leaving`: drawn fading, taking no pointer), then hidden; opened again
  *  meanwhile, it stays. At once under reduced motion. */
 function cardAway(): void {
-  const card = $('#curio-spot');
   if (snapped()) {
-    card.classList.add('hidden');
+    setIdClass('curio-spot', 'hidden', true);
     return;
   }
-  card.classList.add('leaving');
+  setIdClass('curio-spot', 'leaving', true);
   setTimeout(() => {
-    if (card.classList.contains('leaving')) card.classList.replace('leaving', 'hidden');
+    if (!idHas('curio-spot', 'leaving')) return;
+    setIdClass('curio-spot', 'leaving', false);
+    setIdClass('curio-spot', 'hidden', true);
   }, SPOT_EASE.cardOut * 1000);
 }
 
@@ -357,7 +356,10 @@ function showSpot(at: SpotId | null, o: VillageObject | null = null): void {
   spot = at;
   from = o;
   chosen = null;
-  if (at) $('#curio-spot').classList.remove('hidden', 'leaving');
+  if (at) {
+    setIdClass('curio-spot', 'hidden', false);
+    setIdClass('curio-spot', 'leaving', false);
+  }
   else if (was) cardAway();
   // (the touch row's Use, Bag and Map out of sight meanwhile, as the backdrop covered them: Use named the curio on the
   // spot while another stood there in the preview)

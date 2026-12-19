@@ -15,7 +15,7 @@
 // all fits in view.
 import { drawnFor } from './kit/press';
 import { onFrame } from './kit/kitCounts';
-import { cachedId } from './domCache';
+import { cachedQuery, idOpen } from './domCache';
 import { scrollRoom, scrollTo } from './kit/scroll';
 import { uiHolding } from '../engine/ui';
 import { uiScales } from './scale';
@@ -60,27 +60,16 @@ let lastAt = -1;
 let way = 0;
 let still = 0;
 /** Cached static elements under `#pause` to avoid per-frame `document.querySelector` calls. */
-let cachedNewsList: Element | null = null;
-let cachedNewsPage: Element | null = null;
-let cachedPager: HTMLElement | null = null;
-let cachedLabels: HTMLElement | null = null;
 let lastAcross = false;
 
 function newsListEl(): Element | null {
-  if (!cachedNewsList || !cachedNewsList.isConnected) {
-    cachedNewsList = cachedId('pause')?.querySelector('.pb-news .wn-list') ?? null;
-  }
-  return cachedNewsList;
+  return cachedQuery('#pause .pb-news .wn-list');
 }
 
 function pagerEls(): { pager: HTMLElement; labels: HTMLElement } | null {
-  if (!cachedPager || !cachedPager.isConnected) {
-    cachedPager = cachedId('pause')?.querySelector<HTMLElement>('.wn-pager') ?? null;
-    cachedLabels = cachedPager?.querySelector<HTMLElement>('.wn-pages') ?? null;
-  } else if (!cachedLabels || !cachedLabels.isConnected) {
-    cachedLabels = cachedPager.querySelector<HTMLElement>('.wn-pages');
-  }
-  return cachedPager && cachedLabels ? { pager: cachedPager, labels: cachedLabels } : null;
+  const pager = cachedQuery('#pause .wn-pager');
+  const labels = cachedQuery('#pause .wn-pager .wn-pages');
+  return pager && labels ? { pager, labels } : null;
 }
 
 interface View {
@@ -218,12 +207,10 @@ function settle(view: View): void {
 
 /** The pager kept to where the list stands, each frame while the menu shows. */
 function follow(): void {
-  const pause = cachedId('pause');
+  if (NEWS_AHEAD.closedSkipped && !idOpen('pause')) return;
   if (NEWS_AHEAD.hiddenSkipped) {
-    if (!cachedNewsPage || !cachedNewsPage.isConnected) cachedNewsPage = pause?.querySelector('.pb-news') ?? null;
-    if (cachedNewsPage?.classList.contains('off')) return;
+    if (cachedQuery('#pause .pb-news')?.classList.contains('off')) return;
   }
-  if (NEWS_AHEAD.closedSkipped && pause?.classList.contains('hidden')) return;
   const view = viewNow();
   headColumns(view !== null);
   if (view) settle(view);

@@ -31,7 +31,7 @@ import {
 import { rarityOf } from '../../../loot/items';
 import { input } from '../../../core/input';
 import { picture, pictureOf } from '../../curioPicture';
-import { idOpen } from '../../domCache';
+import { idOpen, showId } from '../../domCache';
 import { showHomeDecor } from '../../../world/homeDecor';
 import { spotAvailable } from '../../../furniture/world/furniture';
 import { G } from '../../../state';
@@ -561,7 +561,7 @@ function dragEnd(): void {
 /** The menu shown, or put away. */
 function showCurios(on: boolean): void {
   if (on) roomFor = 0; // tables and shelves may have moved into or out of storage
-  $('#curios').classList.toggle('hidden', !on);
+  showId('curios', on);
   chosen = null;
   chosenFrom = null;
   if (confirming) confirmed(false);
@@ -578,7 +578,7 @@ function showCurios(on: boolean): void {
 dialog({ open: curiosOpen, close: () => { if (confirming) confirmed(false); else showCurios(false); } });
 // (the curios lectern used, in the player's house: game/villageUses.ts)
 function book(on: boolean) {
-  $('#homeBook').classList.toggle('hidden', !on);
+  showId('homeBook', on);
 }
 dialog({ open: () => idOpen('homeBook'), close: () => book(false) });
 villageUse('curios', {

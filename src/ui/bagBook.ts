@@ -12,7 +12,7 @@ import { bookSkill, bookTrim } from './bookArt';
 import { easeOut } from './kit/motion';
 import { uiScales } from './scale';
 import { shownBox } from './kit/press';
-import { cachedId } from './domCache';
+import { cachedId, cachedQuery, idHas } from './domCache';
 import type { PanelStyle } from '../engine/ui';
 
 /** the book's room under the bar's top and from the window's left edge (px: `.bb-above`'s `bottom: 100% + 6px`) */
@@ -32,7 +32,7 @@ export function barTopIs(top: number | null): void {
  *  it. The page's `--bag-room` (`fitBagBar` in `hud.ts`) reads the page's panel, kept out of sight and 0 wide here, so
  *  the bar stood in the window's middle, 137 px into the panel. */
 export function bagRoom(): number {
-  const panel = document.querySelector('#menu .menu-right');
+  const panel = cachedQuery('#menu .menu-right');
   const drawn = panel ? shownBox(panel).width : 0;
   if (drawn > 0) return innerWidth - drawn;
   const room = parseFloat(cachedId('hud')?.style.getPropertyValue('--bag-room') ?? '');
@@ -41,8 +41,7 @@ export function bagRoom(): number {
 
 /** Whether the book shows over the bar: the bag open where the bar is its key bar, and the book opened. */
 function bookShown(): boolean {
-  const hud = cachedId('hud');
-  return !!hud && hud.classList.contains('bag') && hud.classList.contains('book-open') && barTop !== null;
+  return idHas('hud', 'bag') && idHas('hud', 'book-open') && barTop !== null;
 }
 
 /** `.bb-above` placed: across the bag's room, its foot `ABOVE_BAR` over the bar's top, what's in it centred. */

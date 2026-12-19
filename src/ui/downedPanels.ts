@@ -277,7 +277,7 @@ function followRevive(): void {
 
 /** The downed and watching UI drawn by the engine from now on, the page's own out of sight. */
 export function drawDownedPanels(): void {
-  for (const id of ['down-note', 'spectate', 'btn-revive']) document.getElementById(id)?.classList.toggle('kit-mirror', true);
+  for (const id of ['down-note', 'spectate', 'btn-revive']) cachedId(id)?.classList.toggle('kit-mirror', true);
   onFrame(() => {
     followNote();
     followPrompt();

@@ -4,7 +4,6 @@
 // out of sight (`.kit-mirror`), written by `villageCard.ts`, `menus.ts` and `pvpMenu.ts` as before, and the sheet
 // here follows it each frame. Sizes are px of the lobby's scale.
 import { Panel, onFrame, LAYERS, layer } from './kit/panel';
-import { cachedId } from './domCache';
 import { SheetTree, type Sheet } from './kit/sheet';
 import { CONTROLS, SHORT, SHORT_OR_UPRIGHT, TOUCH } from './controlsSheet';
 import { accent } from './diagFrame';
@@ -17,6 +16,7 @@ import { bevel, ruleLine, sprigs, titleSprigs, warmEdge } from './pauseArt';
 import { chronicleButtons, recordWell, seal } from './chronicleArt';
 import { binding } from './coopArt';
 import { WAR_REWARD_SHEET } from './warRewardSheet';
+import { cachedId } from './domCache';
 
 /** the card's foot over the screen's (px), and a short screen's */
 const FOOT = 28;
@@ -211,7 +211,7 @@ function placeRoom(table: boolean): void {
 
 /** The village's card drawn by the engine from now on, its page element out of sight. */
 export function drawVillageCard(): void {
-  const page = document.getElementById('vcard');
+  const page = cachedId('vcard');
   if (!page || card) return;
   page.classList.toggle('kit-mirror', true);
   room = new Panel(layer(LAYERS.lobby), { position: 'absolute', inset: 0, direction: 'column', justify: 'end',

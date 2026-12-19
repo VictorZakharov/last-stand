@@ -16,7 +16,7 @@ import { skillArt } from '../../skillArt';
 import { screen } from '../../screenKit';
 import { drawTrials } from './trialsSheet';
 import { dialog } from '../../dialogs';
-import { cachedId, idOpen } from '../../domCache';
+import { cachedId, idOpen, showId } from '../../domCache';
 import { beginTrial, trialUnderway } from '../../../game/trialFight';
 
 const box = (): HTMLElement | null => cachedId('trials');
@@ -81,7 +81,7 @@ export function openTrials(classId: string): void {
   card.querySelector('.tr-who')!.textContent = `Defeat ${trial.guardian}.`;
   progress(card, classId);
   card.querySelector('.tr-shut')!.classList.add('hidden');
-  card.classList.remove('hidden');
+  showId('trials', true);
   sfx.click();
 }
 
@@ -101,8 +101,8 @@ function begin(): void {
 /** The card put away. */
 export function closeTrials(): void {
   const card = box();
-  if (!card || card.classList.contains('hidden')) return;
-  card.classList.add('hidden');
+  if (!card || !trialsOpen()) return;
+  showId('trials', false);
   sfx.click();
 }
 

@@ -14,7 +14,7 @@ import { wasPressed } from '../../../core/input';
 import { parchmentSounds } from '../../../core/sounds/parchment';
 import { screen } from '../../screenKit';
 import { dialog } from '../../dialogs';
-import { cachedId, idOpen } from '../../domCache';
+import { cachedId, idOpen, showId } from '../../domCache';
 import { medallionSvg } from '../../medallionArt';
 import { CHALLENGE_REWARD } from '../../../data/quests/challenges';
 import { challengesCleared, challengesNeed } from '../../../game/challengeReward';
@@ -59,15 +59,15 @@ export function openArtifact(kind: ArtifactKind = 'circlet'): void {
     document.createRange().createContextualFragment(medallionSvg('af-med', 'af-art af-medallion', count)));
   card.querySelector('.af-circlet')?.classList.toggle('hidden', kind !== 'circlet');
   card.querySelector('.af-medallion')?.classList.toggle('hidden', kind !== 'medallion');
-  card.classList.remove('hidden');
+  showId('artifact', true);
   parchmentSounds.taken();
 }
 
 /** The card put away. */
 export function closeArtifact(): void {
   const card = box();
-  if (!card || card.classList.contains('hidden')) return;
-  card.classList.add('hidden');
+  if (!card || !artifactOpen()) return;
+  showId('artifact', false);
   sfx.click();
 }
 
