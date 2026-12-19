@@ -12,6 +12,8 @@ import { pieceRung, rungSettled } from '../../../src/entities/models/heroLadder'
 import * as HERO_AS_ONE_MODULE from '../../../src/entities/models/heroAsOne';
 
 import * as HERO_CLUSTERS_MODULE from '../../../src/entities/models/heroClusters';
+// (a namespace import: an A/B's older side hasn't `FAR_SAID`)
+import * as FAR_DETAIL_MODULE from '../../../src/entities/models/farDetail';
 const HERO_CLUSTERS = HERO_CLUSTERS_MODULE as { poolSaid?: (slot: never) => string };
 const HERO_AS_ONE = HERO_AS_ONE_MODULE as { apartBecause?: (mesh: Mesh) => string | null };
 
@@ -225,6 +227,23 @@ function poolAskedLine(): string {
     + ` (most: ${most.join(', ')})`;
 }
 
+/** The busiest names of `names`, `most` of them, each with its count. */
+function busiestNames(names: Record<string, number>, most: number): string {
+  const sorted = Object.entries(names).sort((a, b) => b[1] - a[1]);
+  return sorted.slice(0, most).map(([name, count]) => `${name} ${count}`).join(', ');
+}
+
+/** What the detail has handed the engine and the models swapped, since the page loaded: a count that grows phase
+ *  after phase is work done every frame long after the heroes settled. */
+function detailSaidLine(): string {
+  const said = (FAR_DETAIL_MODULE as { FAR_SAID?: Record<string, unknown> }).FAR_SAID;
+  if (!said) return '    the detail did: not said';
+  const handed = busiestNames(said.handedNames as Record<string, number>, 5);
+  const swapped = busiestNames(said.swapNames as Record<string, number>, 5);
+  return `    the detail did: ${said.shows} shows, ${said.finds} finds, ${said.rungsHanded} rungs and ${said.castersHanded} casters `
+    + `handed over (most: ${handed}), ${said.swaps} geometries the models swapped in (most: ${swapped})`;
+}
+
 /** The report's lines. */
 export function trianglesLines(spent: TrianglesSpent | null): string[] {
   if (!spent) return ['  the triangles by owner: the engine has no census'];
@@ -241,6 +260,7 @@ export function trianglesLines(spent: TrianglesSpent | null): string[] {
     `    the pool's clusters: ${spent.poolKept} of ${spent.poolClusters} kept in view by the GPU, `
       + `${millions(spent.poolKept * CLUSTER_CORNERS / 3)} triangles' corners drawn`,
     poolAskedLine(),
+    detailSaidLine(),
     '    by owner:',
     ...spent.owners.slice(0, ROWS).map(rowLine),
     '    the heaviest meshes:',

@@ -174,6 +174,24 @@ const castersAsked = new WeakMap<Geometry, Set<Mesh>>();
 /** the casters made and still to be handed over, each with a mesh it casts for */
 const castersWaiting: [Mesh, Geometry][] = [];
 
+/** What the heroes' and foes' detail has done since the page loaded, for a harness (`lab perf --partners`): shows
+ *  (each mesh's geometry set again), the rungs and casters handed to the engine, the geometries the models swapped in
+ *  themselves, and the meshes each was for, by name. */
+export const FAR_SAID = {
+  shows: 0,
+  finds: 0,
+  rungsHanded: 0,
+  castersHanded: 0,
+  swaps: 0,
+  handedNames: {} as Record<string, number>,
+  swapNames: {} as Record<string, number>,
+};
+
+/** `name` counted once more in `names`. */
+function countName(names: Record<string, number>, name: string): void {
+  names[name] = (names[name] ?? 0) + 1;
+}
+
 /** Some of the casters waiting handed over, `left` vertices at most: what's left of it. */
 function handCastersOver(left: number): number {
   const ver = shadowDetailVersion();
@@ -195,6 +213,8 @@ function handCastersOver(left: number): number {
     standIn.name = `${mesh.name} cast`;
     farHandOver.prepare?.([standIn]);
     handed.add(caster);
+    FAR_SAID.castersHanded++;
+    countName(FAR_SAID.handedNames, standIn.name || 'unnamed');
     for (const asked of castersAsked.get(caster) ?? []) asked.redraw();
     castersAsked.delete(caster);
     left -= caster.attributes.position.count;
@@ -326,9 +346,11 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
   let poolHeld = false;
 
   const show = (want: number): void => {
+    FAR_SAID.shows++;
     poolWaiting = false;
     poolHeld = false;
     for (const pair of pairs) {
+      if (!apartNow(pair)) continue;
       // (its rungs made again of the geometry swapped in: each is kept by the geometry it's of, so a fist that shuts
       // and opens makes them once; left none, a warrior moving drew his 14k hands whole at every rung)
       // (those not made yet are found again as the simplifier moves on)
@@ -337,6 +359,8 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
         farPool.release?.(before);
         pair.pool = undefined;
         swapsOf.set(pair.mesh, (swapsOf.get(pair.mesh) ?? 0) + 1);
+        FAR_SAID.swaps++;
+        countName(FAR_SAID.swapNames, pair.mesh.name || 'unnamed');
         makeRungs(pair);
         if (!pair.cards && !rungsSettled(pair.whole, pair.rungs.length)) settled = false;
       }
@@ -358,16 +382,40 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
     while (waiting.length && left > 0) {
       const [mesh, fewer] = waiting.shift()!;
       if (handed.has(fewer)) continue;
+      // (merged away, it's never drawn: queued again if it comes apart, `apartNow`)
+      if (!foe && farPool.drawnApart?.(mesh) === false) continue;
       // (a stand-in drawing it as the mesh would: the engine keys what it's handed by the geometry)
       const standIn = new Mesh(fewer, mesh.material);
       standIn.name = `${mesh.name} afar`;
       prepare?.([standIn]);
       handed.add(fewer);
+      FAR_SAID.rungsHanded++;
+      countName(FAR_SAID.handedNames, `${farPool.drawnApart?.(mesh) === false ? 'merged away' : 'apart'}: ${standIn.name}`);
       left -= fewer.attributes.position.count;
       any = true;
     }
     budgetLeft = left;
     return any;
+  };
+
+  /** Whether `pair`'s mesh is drawn on its own now, asked again only as its layers change: come apart (a gear swap
+   *  sets his slots aside), its rungs not handed over are queued again. */
+  const apartNow = (pair: Pair): boolean => {
+    if (foe || !farPool.drawnApart) return true;
+    const mask = pair.mesh.layers.mask;
+    if (pair.mask === mask && pair.apart !== undefined) return pair.apart;
+    const was = pair.apart;
+    pair.mask = mask;
+    pair.apart = farPool.drawnApart(pair.mesh);
+    if (pair.apart && was === false) queueRungs(pair);
+    return pair.apart;
+  };
+
+  /** `pair`'s rungs not handed over queued to be. */
+  const queueRungs = (pair: Pair): void => {
+    for (const fewer of pair.rungs) {
+      if (fewer && !handed.has(fewer)) waiting.push([pair.mesh, fewer]);
+    }
   };
 
   /** `pair`'s rungs made (those its pieces have made), and those not handed over queued. */
@@ -419,6 +467,7 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
 
   /** The meshes found again (the simplifier has loaded, a harness's hold): each whole meanwhile. */
   const find = (): void => {
+    FAR_SAID.finds++;
     const wholeChanged = found >= 0 && wasWhole !== shadowsWhole();
     show(0);
     pairs = [];
@@ -493,6 +542,12 @@ interface Pair {
   whole: Geometry;
   cards: boolean;
   rungs: (Geometry | null)[];
+  /** whether it's drawn on its own (`farPool.drawnApart`), read as its layers were (`mask`): a piece merged away
+   *  into his slots is never drawn, so neither shown nor handed over. In the hall with 63 partners its rungs were 80% of
+   *  what was handed to the engine, 23 a frame long after every hero had settled, each made buffers of its own, and
+   *  every hero's show walked them every frame */
+  apart?: boolean;
+  mask?: number;
   /** what the pool said of it, once settled ('pooled' or 'no'): asked again only as its geometry is swapped. Asked
    *  every frame, every hero's every piece built its levels' signature, and the hall's update went 8.8 ms to 14.5 */
   pool?: PieceInPool;
