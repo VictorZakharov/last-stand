@@ -18,6 +18,7 @@ import { uiScales } from './scale';
 import { choiceAside } from './decisionAside';
 import type { PanelLook } from '../engine/ui';
 import { measure, type TextStyle } from './overlay/paint';
+import { cachedId, idHas } from './domCache';
 
 const INK = '#e6dcc8';
 const INK_DIM = '#d4c5ae';
@@ -210,7 +211,7 @@ function make(): Choice {
     partyText,
     risk, riskParts, buttons,
     bank, cont };
-  const page = document.getElementById('decision');
+  const page = cachedId('decision');
   // (its box as CSS measured it: whole, its clip as it unfolds left out)
   if (page) standIn(page, box);
   for (const [b, selector] of [[bank, '.bank'], [cont, '.cont']] as const) {
@@ -228,8 +229,7 @@ function fit(): Fit {
 
 /** Whether the page's HUD shows the choice: the run's, not the lobby's. */
 function hudShows(): boolean {
-  const hud = document.getElementById('hud');
-  return !!hud && !hud.classList.contains('hidden') && !hud.classList.contains('lobby');
+  return !idHas('hud', 'hidden') && !idHas('hud', 'lobby');
 }
 
 /** `el`'s text, or '' where it's hidden or missing. */
@@ -405,7 +405,7 @@ interface Place { top: number; most: number; left: number; right: number }
 function rightButtonsFrom(bottom: number): number {
   let from = innerWidth;
   for (const id of RIGHT_BUTTONS) {
-    const element = document.getElementById(id);
+    const element = cachedId(id);
     if (!element?.checkVisibility()) continue;
     const box = element.getBoundingClientRect();
     if (box.width < 1 || box.top >= bottom) continue;
@@ -465,7 +465,7 @@ function followFit(c: Choice, mirror: HTMLElement, f: Fit, compact: boolean): vo
 
 /** The choice brought up to its mirror on the page, and its animations a step on. */
 function follow(): void {
-  const mirror = document.getElementById('decision');
+  const mirror = cachedId('decision');
   if (!mirror) return;
   const hidden = mirror.classList.contains('hidden') || !hudShows();
   if (!choice && hidden) return;
@@ -551,7 +551,7 @@ function animate(c: Choice): void {
 
 /** The choice drawn by the engine from now on, its page's own put out of sight. */
 export function drawDecision(): void {
-  document.getElementById('decision')?.classList.toggle('kit-mirror', true);
+  cachedId('decision')?.classList.toggle('kit-mirror', true);
   onFrame(follow);
 }
 

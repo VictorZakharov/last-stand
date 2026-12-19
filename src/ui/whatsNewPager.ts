@@ -20,6 +20,7 @@ import { uiHolding } from '../engine/ui';
 import { uiScales } from './scale';
 import { columnsNow, headColumns, type DayLaid } from './whatsNewColumns';
 import { DATES_GAP, PAGER_GAP, WIDE } from './whatsNewSheet';
+import { cachedQuery } from './domCache';
 
 /** a column's lengths below this (px of the reference layout) are a list not laid out yet */
 const LAID_OUT = 1;
@@ -72,7 +73,7 @@ interface View {
  *  hidden, it's laid out the same but scrolls nowhere (its room 0): read so, its dates and the pager are made ready
  *  before it's opened. */
 function viewNow(): View | null {
-  const element = document.querySelector('#pause .pb-news .wn-list');
+  const element = cachedQuery('#pause .pb-news .wn-list');
   const list = element ? drawnFor(element) : null;
   if (!list || !WIDE() || !list.rect()) return null;
   const column = (list.width() ?? 0) / uiScales[list.scaled] / IN_VIEW;
@@ -129,8 +130,8 @@ function windowOf(days: readonly DayLaid[], left: number): [number, number] {
 /** The labels written as the days change, and lit and shown as the view moves; the pager hidden where all is in
  *  view. */
 function show(view: View | null): void {
-  const pager = document.querySelector<HTMLElement>('#pause .wn-pager');
-  const labels = pager?.querySelector<HTMLElement>('.wn-pages');
+  const pager = cachedQuery('#pause .wn-pager');
+  const labels = cachedQuery('#pause .wn-pager .wn-pages');
   if (!pager || !labels) return;
   const { days, columns, revision } = columnsNow();
   const across = !!view && columns > IN_VIEW;

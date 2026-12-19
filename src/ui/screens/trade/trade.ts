@@ -20,7 +20,7 @@ import { isTouch } from '../../touch';
 import { nameOf } from '../../coop';
 import { markNew, renderMenu } from '../../menus';
 import { sfx } from '../../../core/audio';
-import { cachedId, idOpen } from '../../domCache';
+import { cachedId, idOpen, showId } from '../../domCache';
 
 const $ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -72,13 +72,12 @@ function renderTrade(): void {
   const v = tradeView();
   renderAsk(v);
   const open = v?.phase === 'open';
-  const box = $('#trade');
   if (!open) {
     furniture = false;
-    if (!box.classList.contains('hidden')) hideTooltip();
-    box.classList.add('hidden');
+    if (tradeOpen()) hideTooltip();
+    showId('trade', false);
   } else {
-    box.classList.remove('hidden');
+    showId('trade', true);
     renderWindow(v);
   }
   const n = tradeNote();

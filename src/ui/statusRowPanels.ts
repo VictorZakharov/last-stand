@@ -9,6 +9,7 @@ import { svgArt } from './kit/svgArt';
 import { uiScales } from './scale';
 import { input } from '../core/input';
 import type { TextStyle } from './overlay/paint';
+import { cachedId } from './domCache';
 
 /** an icon's side as the stylesheet has it (px of the HUD's layout; on touch, of the touch controls'): the drawn size
  *  over it is the scale it's shown at */
@@ -223,7 +224,7 @@ function clear(): void {
 
 /** The row brought up to the page's. */
 function followRow(): void {
-  const row = document.getElementById('buffs');
+  const row = cachedId('buffs');
   // (empty most of the time, including the lobby: avoid `checkVisibility()` forcing a style recalc after DOM writes)
   if (!row || !row.childElementCount) {
     if (drawn.size) clear();
@@ -252,6 +253,6 @@ function followRow(): void {
 
 /** The status row drawn by the engine from now on, the page's laid out in its place painting nothing. */
 export function drawStatusRow(): void {
-  document.getElementById('buffs')?.classList.toggle('kit-ghost', true);
+  cachedId('buffs')?.classList.toggle('kit-ghost', true);
   onFrame(followRow);
 }

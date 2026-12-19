@@ -208,6 +208,8 @@ export function ownKey(element: Element, styled = false, keepClasses?: ReadonlyS
     if (!styled && attribute.name === 'style') continue;
     // CSS-only flags set by kitShown. A modal toggle shouldn't evict matches for every other panel.
     if (element.tagName === 'BODY' && (attribute.name === 'data-kit-modal' || attribute.name === 'data-kit-screen')) continue;
+    // (the page's own cursor hidden under a charge's, `ui/chargeMark.ts`)
+    if (element.tagName === 'HTML' && attribute.name === 'data-kit-charging') continue;
     if (keepClasses && attribute.name === 'class') {
       let kept = '';
       for (const cls of element.classList) if (keepClasses.has(cls)) kept += ` ${cls}`;

@@ -89,7 +89,7 @@ function makeNote(page: HTMLElement): Note {
 }
 
 function followNote(): void {
-  const page = document.getElementById('down-note');
+  const page = cachedId('down-note');
   if (!page) return;
   const shows = shownOnPage(page);
   if (!note && !shows) return;
@@ -212,7 +212,7 @@ function makeWatch(page: HTMLElement): Watch {
 }
 
 function followWatch(): void {
-  const page = document.getElementById('spectate');
+  const page = cachedId('spectate');
   if (!page) return;
   const shows = shownOnPage(page);
   if (!watch && !shows) return;
@@ -277,7 +277,7 @@ function followRevive(): void {
 
 /** The downed and watching UI drawn by the engine from now on, the page's own out of sight. */
 export function drawDownedPanels(): void {
-  for (const id of ['down-note', 'spectate', 'btn-revive']) document.getElementById(id)?.classList.toggle('kit-mirror', true);
+  for (const id of ['down-note', 'spectate', 'btn-revive']) cachedId(id)?.classList.toggle('kit-mirror', true);
   onFrame(() => {
     followNote();
     followPrompt();

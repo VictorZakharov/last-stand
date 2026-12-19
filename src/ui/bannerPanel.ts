@@ -8,6 +8,7 @@ import { standIn } from './kit/press';
 import { along, ease, keyframed, now } from './kit/motion';
 import type { TextStyle } from './overlay/paint';
 import { shownOnPage } from './kit/shownOnPage';
+import { cachedId } from './domCache';
 
 const TITLE: TextStyle = {
   face: 'display', size: 54, weight: 900, spacing: 4, color: '#f3e1b0', shadows: [
@@ -49,7 +50,7 @@ function make(page: HTMLElement): Banner {
 
 /** The banner brought up to the page's: its words, and where its fade and rise stand. */
 function follow(): void {
-  const page = document.getElementById('banner');
+  const page = cachedId('banner');
   if (!page) return;
   const shows = shownOnPage(page);
   if (!drawn && !shows) return;
@@ -71,6 +72,6 @@ function follow(): void {
 
 /** The banner drawn by the engine from now on, the page's own out of sight. */
 export function drawBanner(): void {
-  document.getElementById('banner')?.classList.toggle('kit-mirror', true);
+  cachedId('banner')?.classList.toggle('kit-mirror', true);
   onFrame(follow);
 }

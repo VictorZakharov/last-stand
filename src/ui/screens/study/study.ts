@@ -26,7 +26,7 @@ import {
   studyPrompt, studying,
 } from '../../../game/study';
 import { isTouch } from '../../touch';
-import { cachedId, idOpen } from '../../domCache';
+import { cachedId, idOpen, showId } from '../../domCache';
 import { cardOnRow, hideFoeCard } from './foeCard';
 import { foeName } from './foeNames';
 import { askRoomFor, keepItOff, renderInsights } from './insightsTab';
@@ -62,7 +62,7 @@ export const studyTab = (): StudyTab => tab;
 /** The menu shown (`on`) on the tab `open` (Study unless asked), asking room for `ask` on the Insights tab; or put
  *  away. */
 export function showStudy(on: boolean, open: StudyTab = 'study', ask: EnemyId | null = null): void {
-  $('#study').classList.toggle('hidden', !on);
+  showId('study', on);
   if (!on) { hideFoeCard(); hideBudgetTip(); askRoomFor(null); return; }
   picked = null;
   $('#study .sd-said').textContent = '';

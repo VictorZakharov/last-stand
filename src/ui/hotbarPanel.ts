@@ -82,6 +82,24 @@ interface DrawnSlot {
   lastCdP: string;
   lastCdt: string;
   lastKey: string;
+  /** the page's slot as last read (`slotRead`), read again only after a write to it */
+  read: SlotRead | null;
+  /** a watch on the page's slot, its records saying it was written (`slotRead`) */
+  watch: MutationObserver | null;
+}
+
+/** What a slot's page shows, as `followSlot` reads it. */
+interface SlotRead {
+  icon: HTMLElement | null;
+  iconClass: string;
+  iconBg: string;
+  iconText: string;
+  iconColor: string;
+  pageClass: string;
+  cdP: string;
+  cdt: string;
+  keyText: string;
+  skill: string | undefined;
 }
 
 /** The skill bar drawn: its row of slots (`tray`, in `root`), the slots, their one frame, its picture and the
@@ -95,6 +113,8 @@ export interface Hotbar {
   /** the grounds hidden (the lab's canary: `groundsShown`) */
   bare: boolean;
   slots: DrawnSlot[];
+  /** the drawn slots' groups (the potion's apart: `groupsOf`), as they were made */
+  counts: number[];
   slotArt: SculptedPictures;
 }
 
@@ -106,10 +126,37 @@ export function makeHotbar(parent: Panel): Hotbar {
   const tray = new Panel(root, { direction: 'row', alignItems: 'center' });
   const page = document.getElementById('hotbar');
   if (page) standIn(page, tray);
-  return { root, tray, groups: [], frames: null, grounds: [], bare: false, slots: [], slotArt: new SculptedPictures() };
+  return {
+    root, tray, groups: [], frames: null, grounds: [], bare: false, slots: [], counts: [],
+    slotArt: new SculptedPictures(),
+  };
 }
 
 /** The page's `slots` as groups: how many in each, a new one starting at each separator (`.slot.sep`). */
+/** A page's slots as last read: its children then, the slots among them and their groups. A slot's `slot` and `sep`
+ *  are its own from its making (`hud.ts`, `loadoutEditor.ts`), so the same children are the same slots: read each
+ *  frame, the bar's width and its follow asked every slot's classes again, 20 to 30 reads a frame (#1568). */
+interface SlotsRead {
+  kids: Element[];
+  pages: HTMLElement[];
+  groups: number[];
+}
+const slotsRead = new WeakMap<Element, SlotsRead>();
+
+/** `page`'s slots and their groups, read again only as its children change. */
+function slotsOf(page: Element): SlotsRead {
+  const kids = page.children;
+  const kept = slotsRead.get(page);
+  if (kept && kept.kids.length === kids.length && kept.kids.every((kid, at) => kid === kids[at])) return kept;
+  const pages = [...kids].filter((child) => child.classList.contains('slot')) as HTMLElement[];
+  const read = { kids: [...kids], pages, groups: groupsOf(pages) };
+  slotsRead.set(page, read);
+  return read;
+}
+
+/** Whether a class list read as one string (`className`) has `name`. */
+const hasClass = (classes: string, name: string): boolean => ` ${classes} `.includes(` ${name} `);
+
 function groupsOf(slots: readonly Element[]): number[] {
   const groups: number[] = [];
   for (const slot of slots) {
@@ -210,6 +257,8 @@ function makeSlot(tray: Panel, page: HTMLElement) {
     lastCdP: '',
     lastCdt: '',
     lastKey: '',
+    read: null,
+    watch: null,
   };
 }
 
@@ -223,6 +272,7 @@ function withLight(frame: Panel, slot: ReturnType<typeof makeSlot>): DrawnSlot {
 
 /** A slot taken away with its page slot. */
 function dropSlot(slot: DrawnSlot): void {
+  slot.watch?.disconnect();
   untipped(slot.root);
   noStandIn(slot.page);
   slot.cell.remove();
@@ -237,7 +287,7 @@ function artOf(icon: HTMLElement | null): string | undefined {
 /** Fast lookup of `.icon` inside a slot (placed first by `makeSkillSlot` / `setSlotFace`). */
 function iconOf(page: HTMLElement): HTMLElement | null {
   const first = page.firstElementChild as HTMLElement | null;
-  if (first?.classList.contains('icon')) return first;
+  if (first && hasClass(first.className, 'icon')) return first;
   return page.querySelector<HTMLElement>('.icon');
 }
 
@@ -343,17 +393,34 @@ function followColour(slot: DrawnSlot): void {
   slot.cast.look({ opacity: 1 - 0.78 * fade.value });
 }
 
+/** `slot`'s page slot read, or as last read where nothing was written to it since: the HUD writes a slot as its
+ *  state changes (`hud.ts`), and read every frame, the bar's seven slots were some 60 reads of the page a frame of
+ *  a fight (#1568). */
+function slotRead(slot: DrawnSlot): SlotRead {
+  if (!slot.watch) {
+    slot.watch = new MutationObserver(() => { slot.read = null; });
+    slot.watch.observe(slot.page, { subtree: true, attributes: true, childList: true, characterData: true });
+  }
+  if (slot.read && slot.watch.takeRecords().length === 0) return slot.read;
+  const icon = iconOf(slot.page);
+  slot.read = {
+    icon,
+    iconClass: icon?.className ?? '',
+    iconBg: icon?.style.backgroundImage ?? '',
+    iconText: icon?.textContent ?? '',
+    iconColor: icon?.style.color ?? '',
+    pageClass: slot.page.className,
+    cdP: slot.cdEl?.style.getPropertyValue('--p') ?? '',
+    cdt: slot.cdtEl?.textContent ?? '',
+    keyText: slot.keyEl?.textContent ?? '',
+    skill: slot.page.dataset.impl,
+  };
+  return slot.read;
+}
+
 /** A slot brought up to its page slot: its face, its cooldown, its words, its glow as it's cast. */
 function followSlot(slot: DrawnSlot): void {
-  const icon = iconOf(slot.page);
-  const iconClass = icon?.className ?? '';
-  const iconBg = icon?.style.backgroundImage ?? '';
-  const iconText = icon?.textContent ?? '';
-  const iconColor = icon?.style.color ?? '';
-  const pageClass = slot.page.className;
-  const cdP = slot.cdEl?.style.getPropertyValue('--p') ?? '';
-  const cdt = slot.cdtEl?.textContent ?? '';
-  const keyText = slot.keyEl?.textContent ?? '';
+  const { icon, iconClass, iconBg, iconText, iconColor, pageClass, cdP, cdt, keyText, skill } = slotRead(slot);
   const faceSame = slot.lastArtReady && icon === slot.lastIconEl
     && iconClass === slot.lastIconClass && iconBg === slot.lastIconBg && iconText === slot.lastIconText
     && iconColor === slot.lastIconColor && pageClass === slot.lastPageClass;
@@ -361,7 +428,7 @@ function followSlot(slot: DrawnSlot): void {
     const face = faceOf(slot.page);
     // (loaded, it's painted at the next frame's follow)
     const image = face.art ? artLoaded(face.art, NOTHING) : null;
-    const impl = slot.page.dataset.impl;
+    const impl = skill;
     const colour = { ...face, nomana: false, busy: false };
     slot.face.picture(faceKey(colour, !!image), FACE, FACE, (c, scale) => paintFace(c, colour, image, scale), true);
     const dim = face.nomana || face.busy;
@@ -388,14 +455,13 @@ function followSlot(slot: DrawnSlot): void {
     slot.lastArtReady = !face.art || !!image;
   }
   followColour(slot);
-  const skill = slot.page.dataset.impl;
   if (slot.skill !== skill) {
     slot.started = slot.released = -Infinity;
     slot.skill = skill;
     slot.flare.look({ opacity: 0 });
   }
   const elapsed = G.time - (skill ? usedAt.get(skill) ?? -Infinity : -Infinity);
-  followCast(slot, slot.page.classList.contains('active') || (elapsed >= 0 && elapsed < 0.32));
+  followCast(slot, hasClass(pageClass, 'active') || (elapsed >= 0 && elapsed < 0.32));
   if (cdP !== slot.lastCdP) {
     slot.lastCdP = cdP;
     const share = parseFloat(cdP) || 0;
@@ -413,16 +479,8 @@ function followSlot(slot: DrawnSlot): void {
 
 /** The skill bar brought up to the page's `#hotbar`: its slots made again where the page's were, each followed. */
 export function followHotbar(bar: Hotbar, page: HTMLElement, clasp: number): void {
-  const kids = page.children;
-  let count = 0;
-  let same = true;
-  for (let i = 0; i < kids.length; i++) {
-    const child = kids[i] as HTMLElement;
-    if (!child.classList.contains('slot')) continue;
-    if (same && (count >= bar.slots.length || bar.slots[count].page !== child)) same = false;
-    count++;
-  }
-  if (count !== bar.slots.length) same = false;
+  const read = slotsOf(page);
+  const same = read.pages.length === bar.slots.length && read.pages.every((child, at) => bar.slots[at].page === child);
   if (!same) {
     for (const slot of bar.slots) dropSlot(slot);
     for (const group of bar.groups) group.remove();
@@ -433,8 +491,8 @@ export function followHotbar(bar: Hotbar, page: HTMLElement, clasp: number): voi
     bar.slots = [];
     bar.bare = false;
     bar.slotArt.clear();
-    const pages = [...kids].filter((child) => child.classList.contains('slot')) as HTMLElement[];
-    const groups = groupsOf(pages);
+    const { pages, groups } = read;
+    bar.counts = groups;
     const cells = [];
     let start = 0;
     for (const n of groups) {
@@ -473,15 +531,15 @@ export function followHotbar(bar: Hotbar, page: HTMLElement, clasp: number): voi
 export const HOTBAR_HEIGHT = ORB;
 
 /** The tray's width with `bar`'s slots (px), as the page lays it out: its ring's room in the bottom bar. */
-export const hotbarWidth = (bar: Hotbar): number => trayWidth(bar.slots.map((slot) => slot.page));
+export const hotbarWidth = (bar: Hotbar): number => trayWidth(bar.counts);
 
 /** The tray's width with the page's `#hotbar` slots as they stand now (px): what the drawn tray will be once it
  *  follows them. */
 export function pageHotbarWidth(page: HTMLElement): number {
-  return trayWidth([...page.children].filter((child) => child.classList.contains('slot')));
+  return trayWidth(slotsOf(page).groups);
 }
 
-/** The tray's width with `slots`, the page's slot elements (px). */
-function trayWidth(slots: readonly Element[]): number {
-  return slots.length ? slotsWide(groupsOf(slots)) : 0;
+/** The tray's width with slots of `groups` (px). */
+function trayWidth(groups: readonly number[]): number {
+  return groups.length ? slotsWide(groups) : 0;
 }

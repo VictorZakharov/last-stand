@@ -19,7 +19,7 @@ import { drawNextFrame } from '../core/stillFrame';
 import { reportFacts, reportText, type ReportDraft } from './bugReportText';
 import { reportBody, sendReport } from './bugReportSend';
 import { markWhileShown } from './shownMark';
-import { idOpen } from './domCache';
+import { idOpen, showId } from './domCache';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string): T => document.querySelector<T>(`#bug-report ${s}`)!;
 const root = (): HTMLElement => document.getElementById('bug-report')!;
@@ -99,12 +99,12 @@ export function openBugReport(): void {
   show('form');
   say('');
   changed();
-  root().classList.remove('hidden');
+  showId('bug-report', true);
 }
 
 export function closeBugReport(): void {
   if (!bugReportOpen()) return;
-  root().classList.add('hidden');
+  showId('bug-report', false);
   root().classList.remove('typing');
   const focused = document.activeElement;
   if (focused instanceof HTMLElement && root().contains(focused)) focused.blur();

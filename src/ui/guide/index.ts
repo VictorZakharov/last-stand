@@ -13,7 +13,7 @@ import { holdPortraitsAFrame, hurryPortrait, hurryPortraits, portrait, portraitM
   stopGuidePortraits, type Who } from './portraits';
 import { pic } from './parts';
 import { reveal, scrollToTop } from '../kit/drawn';
-import { idOpen } from '../domCache';
+import { idOpen, showId } from '../domCache';
 
 export type GuideSection = 'foes' | 'bosses' | 'heroes' | 'tips';
 const SECTIONS: { id: GuideSection; label: string }[] = [
@@ -160,7 +160,7 @@ export function openGuide(at?: { section: GuideSection; entry?: string }, closed
   document.getElementById('pause')?.classList.add('covered');
   holdPortraitsAFrame();
   render();
-  $('#guide').classList.remove('hidden');
+  showId('guide', true);
   // (its pictures queued if they aren't yet, whatever the level: ui/guide/portraits.ts; nothing is made here)
   startPortraits();
   if (import.meta.env.DEV) warnMissing();
@@ -170,7 +170,7 @@ export const guideOpen = (): boolean => idOpen('guide');
 
 export function closeGuide(): void {
   if (!guideOpen()) return;
-  $('#guide').classList.add('hidden');
+  showId('guide', false);
   stopGuidePortraits();
   document.getElementById('pause')?.classList.remove('covered');
   const fn = onClose;

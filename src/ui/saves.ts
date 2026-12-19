@@ -23,7 +23,7 @@ import { linked, refreshAccount } from '../loot/cloud';
 import { CLOUD, cloudIdentityHTML, askConflicts, closeAccountMenu, closeDialog, cloudDialogOpen, initCloudSaves, renderCloudBar } from './cloudSaves';
 import { shownBox } from './kit/press';
 import { uiScales } from './scale';
-import { idOpen } from './domCache';
+import { idOpen, showId } from './domCache';
 import type { ClassDef, DerivedStats, Profile } from '../types';
 
 const $ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
@@ -66,7 +66,7 @@ export function openSaves(open: boolean): void {
   if (open === savesOpen()) return;
   hideTooltip();
   askDelete(0);
-  $('#saves').classList.toggle('hidden', !open);
+  showId('saves', open);
   G.player.idle = open;
   if (!open) closeDialog();
   if (open) { render(); askConflicts(); refreshAccount(); }
