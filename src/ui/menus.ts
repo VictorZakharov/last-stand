@@ -2088,7 +2088,7 @@ export function showPause(v: boolean): void {
     renderTraceOptions();
     renderHdrOptions();
     renderHourOption();
-    fitPauseToPlay();
+    fitPauseToPlay(true);
   }
   $('#pause').classList.toggle('hidden', !v);
   // (laid out unseen while it's closed, so it opens as it will be drawn: `prepareHidden`)
@@ -2100,29 +2100,50 @@ function sayIfNew(element: Element, text: string): void {
   if (element.textContent !== text) element.textContent = text;
 }
 
+let cachedHourRow: Element | null = null;
+let cachedPauseLinks: Element | null = null;
+let cachedPauseNote: Element | null = null;
+let lastPausePlayKey = -1;
+
 /**
  * The pause menu's rows that follow what's being played (the hour, Abandon run, the lobby's links, co-op's note): set
  * as it opens, and each frame while it's closed, so the layout made unseen ahead of its opening is the one it opens
  * with (#1557: kept from the village into a run, the lobby's links row left What's new 20 px shorter unseen than it
  * opened, and its lines moved into other columns on the screen). Nothing is written where nothing changed.
  */
-function fitPauseToPlay(): void {
+function fitPauseToPlay(force = false): void {
+  const isVillage = G.arena.place === 'village';
+  const isRun = G.mode === 'run';
+  const coop = isCoop();
+  const others = runsOthersFight();
+  const key = (isVillage ? 1 : 0) | (isRun ? 2 : 0) | (coop ? 4 : 0) | (others ? 8 : 0);
+  if (!force && key === lastPausePlayKey) return;
+  lastPausePlayKey = key;
+  const pause = cachedId('pause');
+  if (!cachedHourRow || !cachedHourRow.isConnected) cachedHourRow = pause?.querySelector('.hour-row') ?? document.querySelector('.hour-row');
+  if (!cachedPauseLinks || !cachedPauseLinks.isConnected) cachedPauseLinks = pause?.querySelector('.pb-links') ?? null;
+  if (!cachedPauseNote || !cachedPauseNote.isConnected) cachedPauseNote = pause?.querySelector('.pause-note') ?? document.querySelector('.pause-note');
+  const abandon = cachedId('btn-abandon');
   // the hour is the village's alone (a biome keeps its own light)
-  $('.hour-row').classList.toggle('hidden', G.arena.place !== 'village' || G.mode === 'run');
+  cachedHourRow?.classList.toggle('hidden', !isVillage || isRun);
   // in the lobby there is no run to abandon; in co-op it leaves the others to it
   // (nor for a host out of it already whose partners play on: his game runs their fight until it ends)
-  $('#btn-abandon').classList.toggle('hidden', G.mode !== 'run' || runsOthersFight());
+  if (abandon) {
+    abandon.classList.toggle('hidden', !isRun || others);
+    // (short beside the title: what it costs is its tooltip)
+    sayIfNew(abandon, coop ? 'Leave the run' : 'Abandon run');
+  }
   // (Install is the lobby's: on a phone held sideways its row took 38 px of the pages' cell in a run)
-  document.querySelector('#pause .pb-links')?.classList.toggle('hidden', G.mode === 'run');
-  // (short beside the title: what it costs is its tooltip)
-  sayIfNew($('#btn-abandon'), isCoop() ? 'Leave the run' : 'Abandon run');
-  $('.pause-note').classList.toggle('hidden', !isCoop() || G.mode !== 'run');
-  sayIfNew($('.pause-note'), runsOthersFight()
-    ? 'Your partners fight on: you go back to the sanctuary with them when the run ends.'
-    : 'Playing together, the game goes on: your hero stands still until you resume.');
+  cachedPauseLinks?.classList.toggle('hidden', isRun);
+  if (cachedPauseNote) {
+    cachedPauseNote.classList.toggle('hidden', !coop || !isRun);
+    sayIfNew(cachedPauseNote, others
+      ? 'Your partners fight on: you go back to the sanctuary with them when the run ends.'
+      : 'Playing together, the game goes on: your hero stands still until you resume.');
+  }
 }
 
 /** `fitPauseToPlay` each frame while the pause menu is closed. */
 function fitClosedPause(): void {
-  if ($('#pause').classList.contains('hidden')) fitPauseToPlay();
+  if (!idOpen('pause')) fitPauseToPlay();
 }

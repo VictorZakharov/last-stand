@@ -285,10 +285,15 @@ function followButton(): void {
   chatButton.button.inside[0].picture(`chat bubble ${colour}`, 20, 20, paintBubble(20, colour));
 }
 
+const mirrored = new WeakSet<HTMLElement>();
+
 /** The chat drawn by the engine from now on, the page's own out of sight. */
 export function drawChat(): void {
   onFrame(() => {
-    for (const id of ['chat', 'btn-chat']) document.getElementById(id)?.classList.toggle('kit-mirror', true);
+    const c = cachedId('chat');
+    if (c && !mirrored.has(c)) { c.classList.toggle('kit-mirror', true); mirrored.add(c); }
+    const b = cachedId('btn-chat');
+    if (b && !mirrored.has(b)) { b.classList.toggle('kit-mirror', true); mirrored.add(b); }
     followChat();
     followButton();
   });

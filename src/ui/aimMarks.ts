@@ -4,6 +4,7 @@
 // were `#crosshair`, `#charge-ring` and `#look-hint`, styled by `_hud.scss`; the page's stay, out of sight
 // (`.kit-mirror`), what shows them toggling their classes as before, and the panels here follow them each frame.
 import { Panel, onFrame } from './kit/panel';
+import { cachedId } from './domCache';
 import { standIn } from './kit/press';
 import { along, easeOut, keyframed, now, reducedMotion } from './kit/motion';
 import { chargeRing } from './chargeMark';
@@ -128,7 +129,7 @@ function paintRing(share: number, ink: string) {
 }
 
 /** Whether the page's `id` shows, as its own rules have it. */
-const shows = (id: string): boolean => shownIf(document.getElementById(id));
+const shows = (id: string): boolean => shownIf(cachedId(id));
 
 /** The marks brought up to the page's: each frame, and when the lab reads them as the page stands now. */
 export function followAimMarks(): void {
@@ -139,7 +140,7 @@ export function followAimMarks(): void {
   marks ??= make();
   const m = marks;
   m.cross.show(cross);
-  const full = !!document.getElementById('crosshair')?.classList.contains('full');
+  const full = !!cachedId('crosshair')?.classList.contains('full');
   if (full && !wasFull) {
     fullAt = now();
     if (!reducedMotion()) CROSSHAIR.beats++;
@@ -154,13 +155,13 @@ export function followAimMarks(): void {
   }
   m.ring.show(ring);
   if (ring) {
-    const ringFull = !!document.getElementById('charge-ring')?.classList.contains('full');
+    const ringFull = !!cachedId('charge-ring')?.classList.contains('full');
     const step = Math.round(chargeRing.share * RING_STEPS) / RING_STEPS;
     const ink = ringFull ? RING_INK_FULL : RING_INK;
     m.ring.picture(`charge ${step} ${ink}`, RING, RING, paintRing(step, ink));
   }
   m.hintRoot.show(hint);
-  if (hint) m.hint.say(document.getElementById('look-hint')?.textContent ?? '', HINT);
+  if (hint) m.hint.say(cachedId('look-hint')?.textContent ?? '', HINT);
 }
 
 /** The crosshair's beat ended where it stands (the lab's, as it ends the page's animation). */

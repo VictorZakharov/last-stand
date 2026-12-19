@@ -737,12 +737,25 @@ export class Panel {
    *  (`textsUnpainted`); with `unshown`, those kept painted out of sight too (`paintedUnshown`: drawn by no frame,
    *  so no frame is short of them, but still to paint before their panel shows). */
   unpaintedTree(seenRound: boolean, out: string[], unshown = false): void {
-    if (this.subtreeTexts === 0) return;
+    if (this.subtreeTexts === 0 || this.subtreeUnpainted === 0) return;
     const seen = this.seenIn(seenRound);
     if (!seen) return;
     if (!unshown && this.styleNow.display === 'none') return;
     if (this.text && (this.blank || !this.text.label.slot) && this.text.w > 0) out.push(this.text.text);
     for (const child of this.children) child.unpaintedTree(seen, out, unshown);
+  }
+
+  /** Fast short-circuiting check for `waitsPaint` (no string array allocation, stops at first unpainted text). */
+  private hasUnpainted(seenRound: boolean, unshown: boolean): boolean {
+    if (this.subtreeTexts === 0 || this.subtreeUnpainted === 0) return false;
+    const seen = this.seenIn(seenRound);
+    if (!seen) return false;
+    if (!unshown && this.styleNow.display === 'none') return false;
+    if (this.text && (this.blank || !this.text.label.slot) && this.text.w > 0) return true;
+    for (const child of this.children) {
+      if (child.hasUnpainted(seen, unshown)) return true;
+    }
+    return false;
   }
 
   /** Whether it's seen, `seenRound` whether what's round it is: shown, with some opacity (or faded but keeping its
@@ -770,9 +783,7 @@ export class Panel {
    *  be painted. */
   get waitsPaint(): boolean {
     if (this.subtreeUnpainted === 0) return false;
-    const waiting: string[] = [];
-    this.unpaintedTree(true, waiting, true);
-    return waiting.length > 0;
+    return this.hasUnpainted(true, true);
   }
 
   private refresh(ratio: number, seen: boolean, mayWrap: boolean): void {
@@ -913,6 +924,14 @@ function layerLayoutGenOf(panel: Panel): number {
     if (isIsolatedLayer(at)) return at.subtreeLayoutGen;
   }
   return layoutGen;
+}
+
+/** Monotonic layout generation for `panel`'s layer once `uiLayout()` has actually run for it, or `-1` while a
+ *  layout change on that layer (or global layout) is still pending this frame's `uiLayout()`. */
+export function panelLaidGen(panel: Panel): number {
+  const gen = Math.max(globalLayoutGen, layerLayoutGenOf(panel));
+  if (gen > lastLayoutGen || globalLayoutGen !== lastGlobalLayoutGen || isLayoutDirty()) return -1;
+  return gen;
 }
 let lastRepacks = -1;
 let lastEmptied = 0;

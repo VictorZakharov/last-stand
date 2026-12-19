@@ -1,5 +1,6 @@
 // The wheel and its touch opener, drawn by the engine. The brass dial is a cached kit picture.
 import { accent } from '../../diagFrame';
+import { cachedId } from '../../domCache';
 import { HUB_SHARE, sliceAngle, wheelArt } from './wheelArt';
 import { easeOut } from '../../kit/motion';
 import { Panel, layer } from '../../kit/panel';
@@ -67,7 +68,7 @@ const WHEEL_SHEET: Sheet = [
 
 /** Where the round button stands (px of the touch controls): under the chat's while that shows, else in its place. */
 function buttonTop(): number {
-  const chat = document.getElementById('btn-chat');
+  const chat = cachedId('btn-chat');
   const chatShown = !!chat && !chat.classList.contains('hidden');
   return CHAT_TOP + (chatShown ? BUTTON + UNDER_CHAT : 0);
 }
