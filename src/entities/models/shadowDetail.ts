@@ -87,6 +87,9 @@ const asked: Record<Use, WeakSet<object>> = {
   shadow1: new WeakSet(), shadow2: new WeakSet(), shadow3: new WeakSet(),
 };
 let lastTurn = -Infinity;
+/** For a harness (tools/lab): every geometry asked for, as its name and use, counted (`lab perf`'s wait names what
+ *  kept it asking) */
+export const DETAIL_ASKED = { count: 0, by: new Map<string, number>() };
 /** what the worker is making, by the id it was sent with */
 const sent = new Map<number, { geometry: Geometry; use: Use }>();
 let lastId = 0;
@@ -242,6 +245,20 @@ export function detailOnPage(onPage: boolean): void {
   sent.clear();
 }
 
+/** For a harness's untimed wait (tools/lab): every geometry asked for made on the page now, in one go, where a frame
+ *  gives it `SLICE_MS`; false where they're the worker's to make or the simplifier hasn't loaded. With 63 partners some
+ *  50,000 are asked, 3 ms a frame made about 1.8 s of them in `lab perf`'s 600 frames, and its wait gave up. */
+export function makeWaitingNow(): boolean {
+  if (detailWork.inWorker || !simplifier) return false;
+  if (!waiting.length) return true;
+  while (waiting.length) {
+    const { geometry, use } = waiting.shift()!;
+    kept[use].set(keyOf(geometry), simplified(simplifier, geometry, use));
+  }
+  if (!sent.size) version++;
+  return true;
+}
+
 /** Whether fewer triangles are still being made (asked for and not yet come). */
 export const detailPending = (): boolean => waiting.length > 0 || sent.size > 0;
 
@@ -253,6 +270,9 @@ function indexFor(geometry: Geometry, use: Use): Uint32Array | null {
   if (!asked[use].has(keyOf(geometry))) {
     asked[use].add(keyOf(geometry));
     waiting.push({ geometry, use });
+    const name = `${geometry.name || 'unnamed'} ${use}`;
+    DETAIL_ASKED.count++;
+    DETAIL_ASKED.by.set(name, (DETAIL_ASKED.by.get(name) ?? 0) + 1);
   }
   return null;
 }
