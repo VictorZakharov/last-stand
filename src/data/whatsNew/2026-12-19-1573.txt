@@ -1,0 +1,1 @@
+The mouse wheel zooms the camera again, from above and over the shoulder
