@@ -137,6 +137,12 @@ export default {
         + 'engine\'s pool of clusters, each picture labelled with the triangles the frame drew and the heroes\' '
         + '(out/perf), all three at one moment; and fails a rung through a point its piece hides',
     },
+    'pool-most': {
+      kind: 'number',
+      usage: 'MB',
+      help: 'the engine\'s pool of clusters held to that many MB a buffer, as a smaller device\'s largest buffer '
+        + 'holds it: past it the pool packs, then refuses a slot, drawn as any mesh (#1595; the census says how many)',
+    },
     'partners-unseen': {
       kind: 'switch',
       help: 'with --partners, each copy kept and moved but neither posed nor drawn, as a partner away in a run is: '
@@ -255,6 +261,7 @@ export default {
       partnersClass: options['partners-class'], partnersUnseen: options['partners-unseen'],
       partnersFilm: options['partners-film'] === undefined ? undefined : Math.round(options['partners-film']),
       partnersPictures: Boolean(options['partners-pictures']),
+      poolMost: options['pool-most'] === undefined ? undefined : options['pool-most'] * 1e6,
       frames: Boolean(options.frames),
       lobby: Boolean(options.lobby),
       requireHit: Boolean(options['require-hit']),

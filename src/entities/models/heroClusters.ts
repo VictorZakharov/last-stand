@@ -48,6 +48,13 @@ export const CLUSTERS_SAID = {
   pieceNames: {} as Record<string, number>,
 };
 
+/** Whether the engine refused `geometry`'s clusters for want of room (past the device's largest buffer, #1595):
+ *  drawn on the ladder from then on, as a slot the pool can't draw. Left waiting, a refused piece kept its hero
+ *  laid again every frame, and the lab waited on it for good. */
+function refused(geometry: Geometry): boolean {
+  return RUST.bridge?.clustersRefused(geometry) ?? false;
+}
+
 /** the pieces' geometries asked for once at least */
 const piecesAsked = new WeakSet<Geometry>();
 let lastId = 0;
@@ -113,7 +120,9 @@ function theWorker(): Worker {
       return;
     }
     handOver(asking.geometry, event.data.clusters);
-    if (event.data.clusters && !RUST.bridge?.clustersSaid(asking.geometry)) CLUSTERS_SAID.refused++;
+    if (event.data.clusters && !RUST.bridge?.clustersSaid(asking.geometry)) {
+      CLUSTERS_SAID.refused++;
+    }
     asking.taken();
   };
   worker.onerror = (event) => {
@@ -136,13 +145,15 @@ export function poolSaid(slot: ClusteredSlot): string {
   if (material.side === BackSide) return 'its back faces';
   if (material.depthWrite === false) return 'no depth';
   if (!slot.indexSettled) return 'not settled';
+  if (refused(slot.wholeGeo)) return 'refused';
   return clusterWanted(slot) ? 'asked' : 'pool off';
 }
 
 /** Whether `slot` is one to draw by its clusters: the pool on, a slot drawn (not a shadow's) that it can draw. */
 export function clusterWanted(slot: ClusteredSlot): boolean {
   const engineTakes = RUST.backend === 'webgpu' && typeof Worker !== 'undefined';
-  return !!HERO_CLUSTERS.on && engineTakes && !slot.shadowOnly && slot.indexSettled && drawable(slot);
+  const takes = !!HERO_CLUSTERS.on && engineTakes && !slot.shadowOnly && slot.indexSettled && drawable(slot);
+  return takes && !refused(slot.wholeGeo);
 }
 
 /** `slot` drawn by its clusters once its levels are settled, asked for again as they change; `taken` told once the
@@ -199,7 +210,7 @@ function pieceWanted(mesh: Mesh): boolean {
  *  its rungs are settled, drawn whole by them once the engine has them; let go of the pool where it can't draw it. */
 export function clusterPiece(mesh: Mesh, whole: Geometry, rungs: readonly (Geometry | null)[],
   settled: boolean): PieceInPool {
-  if (!pieceWanted(mesh)) {
+  if (!pieceWanted(mesh) || refused(whole)) {
     unclusterGeometry(whole);
     return 'no';
   }

@@ -189,6 +189,18 @@ export class Bridge {
     return { things, draws, triangles, clusters, kept };
   }
 
+  /** A harness's: the pool's vertex buffer in bytes, as made, as taken and as taken by meshes let go, and the
+   *  meshes it refused for want of room (each drawn as any mesh: past the device's largest buffer, #1595). */
+  poolHeld(): { made: number; taken: number; lost: number; refused: number } {
+    const [made = 0, taken = 0, lost = 0, refused = 0] = this.core.engine.pool_held();
+    return { made, taken, lost, refused };
+  }
+
+  /** A harness's: the pool's buffers held to `bytes` at most from now on, as a smaller device's limit holds them. */
+  setPoolMost(bytes: number): void {
+    this.core.engine.set_pool_most(bytes);
+  }
+
   /** A harness's: what the last frame's planned draws drew, by the engine's mesh, the scene's triangles and the sun's
    *  shadow's (the pool's, the placed fields' and the lamps' aren't among them), and a geometry's id to name them by. */
   drawnByMesh(): { mesh: number; scene: number; sun: number }[] {
@@ -213,6 +225,11 @@ export class Bridge {
   /** Whether the engine draws `geometry` by its clusters. */
   clustersSaid(geometry: Geometry): boolean {
     return this.geometries.clustered.said(geometry);
+  }
+
+  /** Whether the engine refused `geometry`'s clusters: drawn as any geometry since. */
+  clustersRefused(geometry: Geometry): boolean {
+    return this.geometries.clustered.refused(geometry);
   }
 
   /** Whether the engine draws `geometry` by its clusters. */

@@ -496,6 +496,12 @@ export class Engine {
      */
     pool_drawn(): Uint32Array;
     /**
+     * The pool's vertex buffer in bytes: as made, as taken, and as taken by meshes let go (packed away once they
+     * take half); and the meshes it refused for want of room, past the device's largest buffer (each drawn as any
+     * mesh).
+     */
+    pool_held(): Float64Array;
+    /**
      * Every flagged body posed onto its nodes, from its root as the page wrote it: how many were posed.
      */
     pose_crowd(): number;
@@ -725,6 +731,11 @@ export class Engine {
      * The scene drawn by the lit shaders made for the plain levels alone, or not (`Gpu::set_plain_only`).
      */
     set_plain_only(on: boolean): void;
+    /**
+     * Each of the pool's buffers held to at most `bytes` from now on, as a device of that limit holds them, for a
+     * lab: past it the pool packs, then refuses a mesh (drawn as any mesh).
+     */
+    set_pool_most(bytes: number): void;
     /**
      * The largest error the pool draws, in pixels on the screen (1 by default).
      */
@@ -1275,6 +1286,7 @@ export interface InitOutput {
     readonly engine_place_nodes: (a: number) => void;
     readonly engine_poll_clock: (a: number) => void;
     readonly engine_pool_drawn: (a: number, b: number) => void;
+    readonly engine_pool_held: (a: number, b: number) => void;
     readonly engine_pose_crowd: (a: number) => number;
     readonly engine_prepare_wind: (a: number) => void;
     readonly engine_ready_material: (a: number, b: number, c: number, d: number) => void;
@@ -1328,6 +1340,7 @@ export interface InitOutput {
     readonly engine_set_particles_quarter: (a: number, b: number) => void;
     readonly engine_set_plain_maps: (a: number, b: number) => void;
     readonly engine_set_plain_only: (a: number, b: number) => void;
+    readonly engine_set_pool_most: (a: number, b: number) => void;
     readonly engine_set_pool_pixels: (a: number, b: number) => void;
     readonly engine_set_pulled_rows: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_set_quality: (a: number, b: number, c: number) => void;
@@ -1487,8 +1500,8 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_6797: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_6825: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6801: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6829: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;
