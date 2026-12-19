@@ -28,12 +28,19 @@ const AWAY = 'kit-away';
  *  shown, and the page styles nothing again. For a mirror alone (`.kit-mirror`: out of sight, taking no pointer):
  *  anything else of the page's would stay in sight. Written only as it changes. */
 export function putAway(mirror: Element, away: boolean): void {
-  if (mirror.classList.contains(AWAY) !== away) mirror.classList.toggle(AWAY, away);
+  if (awayNow.has(mirror) === away) return;
+  if (away) awayNow.add(mirror);
+  else awayNow.delete(mirror);
+  mirror.classList.toggle(AWAY, away);
 }
+
+/** the mirrors put away now (`putAway`, the one writer of `kit-away`): asked of these, not of every ancestor's
+ *  classes, which read two of the page's attributes an ancestor for each of some 100 asks a frame (#1568) */
+const awayNow = new Set<Element>();
 
 /** Whether `element` or anything round it is put away (`putAway`). */
 function isAway(element: Element): boolean {
-  for (let at: Element | null = element; at; at = at.parentElement) if (at.classList.contains(AWAY)) return true;
+  for (const mirror of awayNow) if (mirror.contains(element)) return true;
   return false;
 }
 
@@ -42,6 +49,8 @@ const pageClasses = (classes: string | null): string =>
   (classes ?? '').split(/\s+/).filter((name) => name && name !== AWAY).sort().join(' ');
 
 interface Kept {
+  /** the element asked about */
+  element: Element;
   shown: boolean;
   /** the frame it was asked at, and the window's size then */
   frame: number;
@@ -65,6 +74,8 @@ const ownDisplay = (element: Element): string => (element as HTMLElement).style?
 /** Whether `record` can change whether `entry`'s element shows: any change of a class or `hidden`, a style's only
  *  where its `display` moved from what it was as the element was last asked about. */
 function decides(entry: Kept, record: MutationRecord): boolean {
+  // (it or an ancestor taken off the page, or moved: a move takes it off first)
+  if (record.type === 'childList') return [...record.removedNodes].some((node) => node.contains(entry.element));
   const element = record.target as Element;
   // (a class written with the page's own classes as they were: the kit's `kit-away` alone, which no rule reads)
   if (record.attributeName === 'class') {
@@ -79,14 +90,15 @@ function keepDisplays(entry: Kept, element: Element): void {
   for (let at: Element | null = element; at; at = at.parentElement) entry.displays.set(at, ownDisplay(at));
 }
 
-/** A watch on `element`'s attributes and each of its ancestors' that decide whether it shows, `entry` marked
- *  changed as they do. */
+/** A watch on `element`'s attributes and each of its ancestors' that decide whether it shows, and on their
+ *  children, `entry` marked changed as they do: any of them taken off the page is a child taken from the next one up,
+ *  so the answer stands with no read of `isConnected` each time it's asked (21 a frame of a fight, #1568). */
 function watchOf(element: Element, entry: Kept): MutationObserver {
   const watch = new MutationObserver((records) => {
     if (records.some((record) => decides(entry, record))) entry.changed = true;
   });
   for (let at: Element | null = element; at; at = at.parentElement) {
-    watch.observe(at, { attributes: true, attributeFilter: DECIDING, attributeOldValue: true });
+    watch.observe(at, { attributes: true, attributeFilter: DECIDING, attributeOldValue: true, childList: true });
   }
   return watch;
 }
@@ -113,12 +125,12 @@ function plainlyHidden(element: Element): boolean {
 export function shownOnPage(element: Element): boolean {
   if (isAway(element)) return false;
   let entry = kept.get(element);
-  if (entry && element.isConnected && entry.parent === element.parentElement && stands(entry)) return entry.shown;
+  if (entry && stands(entry)) return entry.shown;
   if (!entry || entry.parent !== element.parentElement) {
     // (moved under another parent: its new ancestors watched)
     entry?.watch.disconnect();
     const made: Kept = {
-      shown: false, frame: 0, width: 0, height: 0, watch: null!, parent: element.parentElement, changed: true,
+      element, shown: false, frame: 0, width: 0, height: 0, watch: null!, parent: element.parentElement, changed: true,
       displays: new Map(),
     };
     made.watch = watchOf(element, made);

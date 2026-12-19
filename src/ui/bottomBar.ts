@@ -24,7 +24,7 @@ import {
 } from './hotbarPanel';
 import { FRENZY_BLEED, frenzyKey, frenzyOf, frenzySize, paintFrenzy } from './frenzyPips';
 import { shownOnPage } from './kit/shownOnPage';
-import { cachedId } from './domCache';
+import { cachedId, idHas } from './domCache';
 import { ORB_FOOT } from './barPieces.ts';
 import { piecesAhead } from './barPiecesAhead';
 import { SculptedPictures } from './barSculptArt';
@@ -241,7 +241,7 @@ function follow(): void {
     ? drawn.slide.follow(aside, bag, room, roomFit || 1, visible) : null;
   const fit = slide?.fit ?? (roomFit || 1);
   const clasp = slide?.clasp ?? (bag ? 1 : 0);
-  const shows = visible || (!!slide?.opacity && !!clasp && !!cachedId('hud')?.classList.contains('lobby'));
+  const shows = visible || (!!slide?.opacity && !!clasp && idHas('hud', 'lobby'));
   barFitIs(fit);
   piecesAhead(touch);
   const width = touch ? touchBarWidth() : DESKTOP.w;

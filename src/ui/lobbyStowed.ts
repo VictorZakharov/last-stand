@@ -15,7 +15,7 @@
 //   and the three buttons are the HUD's own;
 // - `#menu.stowed .panel *`'s `pointer-events: none` (`styles/_lobby.scss`), dead under the mirror's own.
 
-import { cachedId } from './domCache';
+import { cachedId, idHas } from './domCache';
 
 /** the panels that take nothing while stowed: all but the rail (a short screen's, gone from sight by its own rule)
  *  and the village's card, which shows while they're stowed */
@@ -23,7 +23,7 @@ const UNSEEN = '.panel:not(#lobby-rail):not(#vcard)';
 
 /** Whether the lobby's panels show: its menu neither hidden nor stowed. */
 function shows(menu: Element): boolean {
-  return !menu.classList.contains('hidden') && !menu.classList.contains('stowed');
+  return !idHas('menu', 'hidden') && !idHas('menu', 'stowed');
 }
 
 /** The HUD's `under-menu` set from `menu` and the input in hand as they are now, written only as it changes. */
@@ -35,7 +35,7 @@ function markUnder(menu: Element): void {
 
 /** The stowed panel `target` is in, if `menu` is stowed and it's in one. */
 function unseenRound(menu: Element, target: EventTarget | null): Element | null {
-  if (!menu.classList.contains('stowed') || !(target instanceof Element)) return null;
+  if (!idHas('menu', 'stowed') || !(target instanceof Element)) return null;
   const panel = target.closest(UNSEEN);
   return panel && menu.contains(panel) ? panel : null;
 }

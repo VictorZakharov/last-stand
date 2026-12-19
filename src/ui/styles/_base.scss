@@ -58,7 +58,7 @@ input:not([type=checkbox], [type=radio], [type=range]), textarea { cursor: text;
    stands still and shows from its foot up. (Filled by a clip changed every frame under filters, the page painted
    it again each frame of a charge, and a filter on a layer that moves is a pass of the compositor's own:
    styles/AGENTS.md.) */
-html.charging, html.charging * { cursor: none !important; }
+html[data-kit-charging], html[data-kit-charging] * { cursor: none !important; }
 #charge-cursor { position: fixed; left: 0; top: 0; z-index: 60; width: 32px; height: 32px; margin: -2px 0 0 -3px;
   pointer-events: none; will-change: transform; }
 #charge-cursor::before { content: ''; position: absolute; inset: 0; background: var(--cursor-art) no-repeat; opacity: .4; }

@@ -66,9 +66,18 @@ function altArt(element: Element, w: number, h: number): Painted | null {
   return { key: `alt cursor ${lit} ${w}x${h}`, paint: (c) => c.drawImage(image, 0, 0, w, h) };
 }
 
+/** each charge cursor's sliding box (its `b`), found once: a query a frame of a bow's draw (#1568) */
+const boxes = new WeakMap<Element, HTMLElement | null>();
+
+/** `element`'s sliding box, found once. */
+function boxOf(element: Element): HTMLElement | null {
+  if (!boxes.has(element)) boxes.set(element, element.querySelector<HTMLElement>('b'));
+  return boxes.get(element)!;
+}
+
 /** How far the charge has risen (0 to 1), from the share its box was slid down by (`translateY(N%)`, what's left). */
 function chargeRisen(element: Element): number {
-  const box = element.querySelector<HTMLElement>('b');
+  const box = boxOf(element);
   const left = /translateY\(\s*(-?[\d.]+)%\)/.exec(box?.style.transform ?? '')?.[1];
   const share = 1 - (left === undefined ? 100 : Number(left)) / 100;
   return Math.round(Math.min(1, Math.max(0, share)) * RISE_STEPS) / RISE_STEPS;

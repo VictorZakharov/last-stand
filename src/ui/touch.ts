@@ -29,7 +29,7 @@ import { uiScales } from './scale';
 import { fullScreenChosen, leaveFullScreen } from './autoFullScreen';
 import { copyPerfReportAt, perfHudAt } from './perfHud';
 import { dragOverlays, dropOverlays, grabOverlays } from './overlayPlace';
-import { cachedId } from './domCache';
+import { cachedId, idHas } from './domCache';
 import { PointerMode, type PointerSeen } from './pointerMode';
 import { markWhileShown } from './shownMark';
 import type { SkillDef, SkillKey } from '../types';
@@ -453,11 +453,10 @@ function holdOverlays(): void {
 let touchShown: boolean | null = null;
 
 export function updateTouch(dt: number): void {
-  const menu = cachedId('menu')!;
   // (between a run's waves the inventory over the field hides them, as the lobby's does: game/gearBetweenWaves.ts)
   const show = input.touchMode && !G.menuOpen && (G.mode === 'run'
     ? !!G.run && G.player.active && !gearOpenBetweenWaves()
-    : menu.classList.contains('stowed') && cachedId('vcard')?.dataset.war !== 'on');
+    : idHas('menu', 'stowed') && cachedId('vcard')?.dataset.war !== 'on');
 
   if (show !== touchShown) {
     touchShown = show;

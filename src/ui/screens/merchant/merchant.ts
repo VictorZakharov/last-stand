@@ -27,7 +27,7 @@ import { renderMenu } from '../../menus';
 import type { Item } from '../../../types';
 import { FolkFace } from '../../folkFace';
 import { scrollToTop } from '../../kit/drawn';
-import { idOpen } from '../../domCache';
+import { idOpen, showId } from '../../domCache';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 
@@ -109,7 +109,7 @@ let faceOf: FolkFace | null = null;
 const face = (): FolkFace => (faceOf ??= new FolkFace($('#merchant .mc-face')));
 
 export function showMerchant(on: boolean, tab: MerchantTab = 'gear'): void {
-  $('#merchant').classList.toggle('hidden', !on);
+  showId('merchant', on);
   showMerchantTab(tab);
   face().show(on ? 'odo' : null);
   // (Odo stays at his desk while it's open)

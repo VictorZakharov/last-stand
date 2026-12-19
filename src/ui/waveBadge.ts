@@ -9,7 +9,7 @@ import { Panel, onFrame } from './kit/panel';
 import { standIn } from './kit/press';
 import type { TextStyle } from './overlay/paint';
 import { along, ease, now, reducedMotion } from './kit/motion';
-import { cachedId } from './domCache';
+import { cachedId, idHas } from './domCache';
 
 const FRAME = '#a07c46';
 const GLOW = 'rgba(240,190,90,';
@@ -63,15 +63,14 @@ function make(): Badge {
   // (in front of the gem's foot, a little over it, as a banner tied under a seal)
   const ribbon = new Panel(root, { margin: [-8, 0, 0, 0], padding: [4, 14, 3, 14], border: 1 }, RIBBON);
   const mode = new Panel(ribbon, {});
-  const page = document.getElementById('wavebadge');
+  const page = cachedId('wavebadge');
   if (page) standIn(page, gem);
   return { root, ring, gem, label, num, ribbon, mode };
 }
 
 /** Whether the page's HUD shows the badge: the run's, not the lobby's. */
 function hudShows(): boolean {
-  const hud = cachedId('hud');
-  return !!hud && !hud.classList.contains('hidden') && !hud.classList.contains('lobby');
+  return !idHas('hud', 'hidden') && !idHas('hud', 'lobby');
 }
 
 let gemLabelEl: HTMLElement | null = null;
@@ -134,7 +133,7 @@ function flareNow(): number {
 
 /** The badge drawn by the engine from now on, its page's own put out of sight. */
 export function drawWaveBadge(): void {
-  document.getElementById('wavebadge')?.classList.toggle('kit-mirror', true);
+  cachedId('wavebadge')?.classList.toggle('kit-mirror', true);
   onFrame(follow);
 }
 

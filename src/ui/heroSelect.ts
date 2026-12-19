@@ -24,7 +24,7 @@ import { renderHeroLook } from './heroLook';
 import { openSaves, savesOpen } from './saves';
 import { dropLandscapeAsk, landscapeOnly, whenLandscape } from './landscape';
 import { onReadying } from '../game/warm';
-import { idOpen } from './domCache';
+import { idOpen, showId } from './domCache';
 import type { ClassDef, Profile } from '../types';
 
 const $ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
@@ -247,7 +247,7 @@ export function openHeroSelect(focusId: string, firstVisit = false, step?: () =>
   $('.hs-slot').textContent = `Save slot ${saveSlot()}`;
   for (const h of hallSlots()) $(`.hs-card[data-c="${h.id}"] .hs-records`).innerHTML = records(h.profile);
   showPage(keptPage());
-  box.classList.remove('hidden');
+  showId('heroes', true);
   document.body.classList.add('in-hall');
   shown();
   layOut();
@@ -294,7 +294,7 @@ export function closeHeroSelect(chosen?: { id: string; profile: Profile }): void
   hideTooltip();
   lightHero(-1);
   pendingChoice = undefined;
-  $('#heroes').classList.add('hidden');
+  showId('heroes', false);
   document.body.classList.remove('in-hall');
   closeHall();
   if (chosen) hooks.choose(chosen.id, chosen.profile);

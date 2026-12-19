@@ -15,7 +15,7 @@ import { liveStat, type HealComing, type LiveState, type LiveStat, type StatMod 
 import { unchained } from '../combat/frenzy';
 import { aleBoost, aleDamageShare, aleLifeShare, aleSpeedShare } from '../game/aleBoost';
 import { ALE, BITTER, CIDER } from '../data/tavern';
-import { cachedId } from './domCache';
+import { cachedId, idHas } from './domCache';
 import type { Player } from '../entities/player';
 import type { BaseStats, DerivedStats, Profile, SkillDef, StatKey } from '../types';
 
@@ -195,7 +195,7 @@ let attrsPageEl: HTMLElement | null = null;
  *  main's loop: nothing is read off the page's layout, and a row is written only as it changes). */
 export function updateAttributes(): void {
   const menu = cachedId('menu');
-  if (!menu || menu.classList.contains('stowed') || menu.classList.contains('hidden')) return;
+  if (!menu || idHas('menu', 'stowed') || idHas('menu', 'hidden')) return;
   if (!attrsPageEl || !attrsPageEl.isConnected) {
     attrsPageEl = menu.querySelector<HTMLElement>('.tab-page[data-page="attrs"]');
   }

@@ -42,6 +42,7 @@ import { drawBanner } from './bannerPanel';
 import { drawAimMarks } from './aimMarks';
 import { drawStatusRow } from './statusRowPanels';
 import { putAway } from './kit/shownOnPage';
+import { setIdClass } from './domCache';
 import { markWhileShown } from './shownMark';
 import { drawDuelPanels } from './duelPanels';
 import { drawParty } from './partyPanel';
@@ -159,11 +160,12 @@ function fitBagBar(): void {
 
 /** The HUD shown or not: a run's whole, or the lobby's, its minimap alone and with `practice` the run's bottom bar. */
 export function showHud(v: boolean, lobby = false, practice = false, bag = false): void {
-  $('#hud').classList.toggle('hidden', !v);
-  $('#hud').classList.toggle('lobby', lobby);
-  $('#hud').classList.toggle('practice', practice);
+  // (kept in JavaScript too, as every frame's followers ask them: ui/domCache.ts)
+  setIdClass('hud', 'hidden', !v);
+  setIdClass('hud', 'lobby', lobby);
+  setIdClass('hud', 'practice', practice);
   // (the bag open where the bottom bar is its skill bar: ui/menus.ts `barInBag`)
-  $('#hud').classList.toggle('bag', bag);
+  setIdClass('hud', 'bag', bag);
   // (the village off its yard with the bag shut has no bottom bar: its mirror put away for the kit alone, not
   // hidden by a rule of the page's, which styled its 63 elements again as it went and came: `kit/shownOnPage.ts`)
   putAway($('#bottombar'), lobby && !practice && !bag);
@@ -267,7 +269,7 @@ export function slotsAhead(busy: boolean): void {
   for (const slot of slots) {
     setStyle(slot.cd, '--p', pct(busy ? 0.5 : 0));
     setText(slot.cdt, busy ? '3' : '');
-    for (const look of ['nomana', 'active', 'busy']) slot.el.classList.toggle(look, busy);
+    for (const look of ['nomana', 'active', 'busy']) setClass(slot.el, look, busy);
   }
 }
 
@@ -560,6 +562,17 @@ const written = new WeakMap<Element, string>();
 function setText(el: Element, v: string): void { if (written.get(el) !== v) { el.textContent = v; written.set(el, v); } }
 /** `v` shown in `el`, whatever wrote it last (its text read: a single node's, no layout) */
 function showText(el: Element, v: string): void { if (el.textContent !== v) el.textContent = v; }
+/** the classes `setClass` wrote last, an element's own: a toggle to what's there already is still a write the page's
+ *  styles are checked for, 23 a frame of the fight's HUD (#1568) */
+const classesWritten = new WeakMap<Element, Map<string, boolean>>();
+/** `name` on `el` or off, written only as it changes (`setClass` its one writer) */
+function setClass(el: Element, name: string, on: boolean): void {
+  let kept = classesWritten.get(el);
+  if (!kept) classesWritten.set(el, kept = new Map());
+  if (kept.get(name) === on) return;
+  el.classList.toggle(name, on);
+  kept.set(name, on);
+}
 function setStyle(el: HTMLElement, prop: string, v: string): void {
   const key = `${prop}:${v}`;
   if (written.get(el) !== key) { el.style.setProperty(prop, v); written.set(el, key); }
@@ -586,7 +599,7 @@ export function updateHud(): void {
   const lifeK = Math.max(0, p.healthNow / p.healthCap);
   setStyle(h('.bar.life .fill'), 'width', pct(lifeK));
   setStyle(h('.bar.life .lag'), 'width', pct(lifeK));
-  h('.bar.life').classList.toggle('low', lifeK < 0.3);
+  setClass(h('.bar.life'), 'low', lifeK < 0.3);
   setText(h('.bar.life .txt'), barReading(p.healthNow, p.healthCap, 'up'));
   setStyle(h('.bar.energy .fill'), 'width', pct(p.energy / s.maxEnergy));
   setText(h('.bar.energy .txt'), barReading(p.energy, s.maxEnergy, 'down'));
@@ -614,9 +627,9 @@ export function updateHud(): void {
     setStyle(slot.cd, '--p', pct(k));
     setText(slot.cdt, cooldownText(left, p.costOf(sk.def) / sk.def.cost));
     // (a challenge of basic attacks alone: every other skill greyed out as one he can't pay for)
-    slot.el.classList.toggle('nomana', (basicOnly && slot.key !== 'mouse0') || p.energy < (sk.def.channel ? sk.def.cost * 0.2 : p.costOf(sk.def)));
-    slot.el.classList.toggle('active', p.channel?.key === slot.key || p.casting?.skill === sk || p.aiming?.key === slot.key);
-    slot.el.classList.toggle('busy', p.heldUp(sk));
+    setClass(slot.el, 'nomana', (basicOnly && slot.key !== 'mouse0') || p.energy < (sk.def.channel ? sk.def.cost * 0.2 : p.costOf(sk.def)));
+    setClass(slot.el, 'active', p.channel?.key === slot.key || p.casting?.skill === sk || p.aiming?.key === slot.key);
+    setClass(slot.el, 'busy', p.heldUp(sk));
   }
 
   // the status row over the health bar: his effects in a fight alone (ui/statusRow.ts)
@@ -647,7 +660,7 @@ export function updateHud(): void {
     : G.player.out === 'watching' ? 'Watching your party' : G.player.out === 'banked' ? (r.training ? 'Training complete' : 'Spoils banked') : G.player.out === 'dead' ? 'Fallen' : 'The run is over';
 
   setText(h('.obj-line .obj-text'), txt);
-  ol.classList.toggle('done', r.phase === 'cleared');
+  setClass(ol, 'done', r.phase === 'cleared');
 
   // co-op: the partners' choices after a wave come in as the host reports them
   if (r.phase === 'cleared' && isCoop()) { partyT -= G.dt; if (partyT <= 0) { partyT = 0.25; refreshDecision?.(); } }

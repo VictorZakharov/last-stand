@@ -2,6 +2,7 @@
 import type { Lab, Report, Pictured } from './lab';
 import { realWait } from './lab';
 import { touchMode } from './uiTouch';
+import { setRootClass, showRoot } from './rootShown';
 import { G } from '../../../src/state';
 import { role } from '../../../src/net/role';
 import { renderCoop, updateCoopHud } from '../../../src/ui/coop';
@@ -174,8 +175,9 @@ export async function portraits(lab: Lab, options: PortraitOptions): Promise<Rep
   const screen = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio };
   try {
     element('#coop').classList.add('hidden');
-    element('#menu').classList.add('hidden');
-    element('#hud').classList.remove('hidden', 'lobby');
+    showRoot('menu', false);
+    setRootClass('hud', 'hidden', false);
+    setRootClass('hud', 'lobby', false);
     role.current = 'host';
     savePortrait(classId, first);
     updateCoopHud();
@@ -208,9 +210,9 @@ export async function portraits(lab: Lab, options: PortraitOptions): Promise<Rep
   } finally {
     G.player.life = life;
     await lab.showOn(screen);
-    element('#hud').classList.toggle('hidden', hudHidden);
-    element('#hud').classList.toggle('lobby', hudLobby);
-    element('#menu').classList.toggle('hidden', menuHidden);
+    setRootClass('hud', 'hidden', hudHidden);
+    setRootClass('hud', 'lobby', hudLobby);
+    showRoot('menu', !menuHidden);
     role.current = previousRole;
     updateCoopHud();
   }

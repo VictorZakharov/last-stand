@@ -264,9 +264,21 @@ export function drawnOpacity(element: Element): number {
 /** Where `element` is shown (css px): the panel drawn in its place where the kit draws it (`.kit-mirror`), else
  *  its own box (the tutorial's ring round the skill bar's slots). */
 export function shownBox(element: Element): DOMRect {
-  if (!element.closest('.kit-mirror')) return element.getBoundingClientRect();
+  if (!inMirror(element)) return element.getBoundingClientRect();
   const at = drawnAt(element);
   return at ? new DOMRect(at.x, at.y, at.w, at.h) : new DOMRect(0, 0, 0, 0);
+}
+
+/** the elements found inside a `.kit-mirror`: a mirror stays one for the page's life, so it's asked once (asked
+ *  each frame, the party's frames' box was a `closest` a frame, #1568) */
+const mirrored = new WeakSet<Element>();
+
+/** Whether `element` is inside the kit's out-of-sight copy of a panel (`.kit-mirror`). */
+function inMirror(element: Element): boolean {
+  if (mirrored.has(element)) return true;
+  if (!element.closest('.kit-mirror')) return false;
+  mirrored.add(element);
+  return true;
 }
 
 /** Whether the panel drawn in place of `element` can be seen (none drawn: no). */

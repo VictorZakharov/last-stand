@@ -32,7 +32,7 @@ import { showSeatedArms } from '../../../entities/viewModel';
 import { GHOST_LEVELS, GHOST_LEVEL_IDS } from '../../../chess/ghost';
 import { GHOST_RATING } from '../../../chess/rating';
 import { PILL_INSET } from '../../kit/formControls';
-import { idOpen } from '../../domCache';
+import { idOpen, showId } from '../../domCache';
 import { partnerPlayer, session } from '../../../net/session';
 import { visiting as visitingHome } from '../../../game/home';
 import { showHomestead } from '../homestead/homestead';
@@ -366,7 +366,7 @@ function clearRound(): void {
 /** The panel shown (used from `o`), or put away. */
 function showChess(on: boolean, o: VillageObject | null = null): void {
   const was = chessOpen();
-  $('#chess').classList.toggle('hidden', !on);
+  showId('chess', on);
   document.body.classList.toggle('chess-shown', on);
   if (!on) {
     if (!was) return;
@@ -594,7 +594,7 @@ let inviting = false;
 function resumeTable(): void {
   if (!inviting || dialogOpen() || document.querySelector('.modal:not(.hidden)')) return;
   inviting = false;
-  $('#chess').classList.remove('hidden');
+  showId('chess', true);
   if (G.mode !== 'menu' || from?.room !== G.arena.room) { finishTable(false); return; }
   render();
   aim();
@@ -606,7 +606,7 @@ function friendCards(): HTMLElement[] {
   const guests = G.arena.room === 'home' && !visitingHome && session.peers.size > 0;
   if (!here.length) out.push(card('Invite a friend', guests ? 'Invite a party member to your Homestead' : 'Open Friends to invite a player', null, () => {
     inviting = true;
-    $('#chess').classList.add('hidden');
+    showId('chess', false);
     if (guests) showHomestead('guests');
     else openCoop(true, 'friends');
   }));
