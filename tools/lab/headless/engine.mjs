@@ -65,8 +65,13 @@ function nullGpu() {
 export async function startEngine(load) {
   nullGpu();
   const { initRenderer } = await load('/src/core/renderer.ts');
+  const { World } = await load('/src/engine/api/index.ts');
+  const { G } = await load('/src/state.ts');
+  // (made before the renderer and handed to it, as `boot` in `main.ts` does)
+  const scene = new World();
+  G.scene = scene;
   const container = document.createElement('div');
-  await initRenderer(container, false);
+  await initRenderer(container, false, scene);
   const { RUST } = await load('/src/engine/index.ts');
   if (!RUST.bridge) throw new Error(`lab: the engine did not start in Node: ${RUST.failed}`);
   // (made there and then, as a harness may ask: on the null backend nothing compiles, and a pipeline asked for aside

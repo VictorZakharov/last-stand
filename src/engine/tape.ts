@@ -12,8 +12,13 @@ const FRAME = 8;
 /** the calls a streamed tape keeps too (`recording`'s `streamed`): written in place and let go, which a frame captured
  *  alone never names (tape.rs) */
 const STREAMED_OPS: Record<string, number> = {
-  set_mesh_vertices: 10, drop_mesh: 11, drop_texture: 12, drop_material: 13, drop_instances: 14,
+  set_mesh_vertices: 10, drop_mesh: 11, drop_texture: 12, drop_material: 13, drop_instances: 14, set_mover_faces: 16,
 };
+/** a lamp's face of its shadow baked, with the records, bones and globals it's baked from (`Tape.lampFace`) */
+const LAMP_FACE = 15;
+/** a stream's setting: a `set_*` call of the engine's by its name, then its arguments (the level's samples, the air,
+ *  the grade's look...), which a frame drawn natively is drawn by as the page's was */
+const SETTING = 17;
 const KIND = { number: 0, floats: 1, words: 2, shorts: 3, bytes: 4, text: 5 };
 
 /** `pageOnly`: a frame's tape holds the page's own records alone, as it did before it held what the engine drew (a lab canary's) */
@@ -59,6 +64,12 @@ export class Tape {
     this.call(FRAME, args);
   }
 
+  /** A lamp's face of its shadow baked into `layer` of the maps from `records` and `bones`, its view in `globals`
+   *  (`bake_lamp_face`, which reads them from the engine's memory: a stream's alone, as its maps are kept). */
+  lampFace(layer: number, records: Float32Array, bones: Float32Array, globals: Float32Array): void {
+    this.call(LAMP_FACE, [layer, records, bones, globals]);
+  }
+
   /** The tape whole, as a file's parts. */
   blob(): Blob {
     return new Blob(this.parts as BlobPart[]);
@@ -73,9 +84,11 @@ export function recording(engine: Engine, tape: Tape, streamed = false): Engine 
       const value = Reflect.get(target, name) as unknown;
       if (typeof value !== 'function') return value;
       const op = OPS[name as string] ?? (streamed ? STREAMED_OPS[name as string] : undefined);
+      const setting = streamed && !op && typeof name === 'string' && name.startsWith('set_');
       return (...args: TapeArg[]) => {
         const result = (value as (...given: TapeArg[]) => unknown).apply(target, args);
         if (op) tape.call(op, typeof result === 'number' ? [...args, result] : args);
+        else if (setting) tape.call(SETTING, [name, ...args]);
         return result;
       };
     },

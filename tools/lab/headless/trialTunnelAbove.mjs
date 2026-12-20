@@ -8,6 +8,10 @@ import { startEngine } from './engine.mjs';
 import { stageRoom } from './stage.mjs';
 import { buildHero, gearLine } from './hero.mjs';
 import { FrameServer } from './frameServer.mjs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createCanvas, ImageData } from '@napi-rs/canvas';
+import { OUT } from '../node/paths.mjs';
 
 /** The lab's screen (`node/side.mjs` boots every page on it at a ratio of 1). */
 const SCREEN = { width: 1920, height: 1080 };
@@ -83,8 +87,11 @@ function triedAt(staged, rules, tried, yaw) {
 /** Every stand tried from above, each eye outside the passage read by its frames (`eyesAlong`). */
 async function eyesAbove(staged, rules, ground, draw, canary, said) {
   const outside = [];
+  const least = new rules.LeastSeen();
   let read = 0;
   const [tried] = rules.TRIES.filter((each) => each.view === 'top');
+  // (the time set before the view comes, as `eyesAlong` sets it before `viewAs`: each eye read at Chrome's time)
+  rules.walkFromOneTime();
   staged.renderer.setView('top');
   for (let k = 0; k < VIEW_FRAMES; k++) staged.step();
   for (const at of rules.stands()) {
@@ -96,12 +103,33 @@ async function eyesAbove(staged, rules, ground, draw, canary, said) {
       read++;
       const why = rules.outsideOf(eye);
       if (!why) continue;
-      const framed = await rules.framesAt(staged.room, canary, at.opens, draw, staged.G.player.model.root);
-      outside.push({ stand: at.name, tried: tried.name, yaw, at: eye, outside: why, opens: at.opens, ...framed });
+      const readHere = await rules.framesAt(staged.room, canary, at.opens, draw, staged.G.player.model.root);
+      const { frames, ...framed } = readHere;
+      const looked = { stand: at.name, tried: tried.name, yaw, at: eye, outside: why, opens: at.opens, ...framed };
+      outside.push(looked);
+      least.offer(looked, frames);
     }
     said(`${at.name}: ${read} eyes read, the process at ${megabytes(process.memoryUsage().rss)}`);
   }
-  return { along: { outside, read }, tries: [tried] };
+  return { along: { outside, read }, tries: [tried], least };
+}
+
+/** where this host's pictures are written */
+const PICTURES = join(OUT, 'tunnelabove');
+
+/**
+ * Each of `pictures` (RGBA rows from the top) written as a PNG in `PICTURES`; their paths.
+ * @param {{ name: string, bytes: Uint8ClampedArray, width: number, height: number }[]} pictures
+ */
+function writePictures(pictures) {
+  mkdirSync(PICTURES, { recursive: true });
+  return pictures.map(({ name, bytes, width, height }) => {
+    const canvas = createCanvas(width, height);
+    canvas.getContext('2d').putImageData(new ImageData(bytes, width, height), 0, 0);
+    const path = join(PICTURES, `${name}.png`);
+    writeFileSync(path, canvas.toBuffer('image/png'));
+    return path;
+  });
 }
 
 /**
@@ -138,11 +166,14 @@ export async function tunnelAbove({ canary, said }) {
       staged.renderer.render();
       return frames.lastCanvas();
     };
-    const { along, tries } = await eyesAbove(staged, rules, groundHeight, draw, canary, said);
+    const { along, tries, least } = await eyesAbove(staged, rules, groundHeight, draw, canary, said);
     said(`${along.read} eyes read, ${along.outside.length} outside: ${since()}`);
+    const written = writePictures(least.pictures());
+    if (written.length) said(`the least of the chamber seen, pictured: ${written.join(', ')}`);
     const lines = [];
     const problems = [];
     rules.judged(along, canary, tries, lines, problems);
+    lines.push(...least.firstGrids());
     if (frames.unknown) {
       const told = server.said.filter((line) => line.includes('serve: ')).slice(0, 3);
       problems.push(`${frames.unknown} records the frame server was never handed (${told.join('; ')})`);
