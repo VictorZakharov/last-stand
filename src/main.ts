@@ -193,6 +193,8 @@ import { updatePingInput } from './ui/ping';
 import { clearSitHint, updateSitHint } from './ui/sitHint';
 import { updateAttributes } from './ui/attributes';
 import { updateScoreboard } from './ui/scoreboard';
+import { takeTopView, updateVersusTags, versusFocus } from './game/versus';
+import { goesAsMob, sideOf, versusOn } from './net/versus';
 import type { BiomeId } from './data/biomes';
 import type { DevApi } from './dev/index';
 /** the developer mode built in (a PR preview's build: vite.config.ts); a dev build has it too, by `import.meta.env.DEV` */
@@ -935,10 +937,12 @@ function start() {
   const portal = villageCardOf();
   if (isGuest() && portal?.use === 'warTable') return startSolo();
   if (isCoop() && portal?.use === 'portal' && portal.biome) {
+    // (a Versus room's mob player goes with a heroes' party, never leads one: net/versus.ts)
+    if (versusOn() && sideOf() === 'mob') return banner('You play the foes', 'A party of heroes takes you along as it goes');
     const biome = portal.biome, wave = selectedWave();
     if (!onExpedition()) chooseParty(biome, wave, party => {
       if (isHost() && !extendedParty() && !partnerInRun() && party.length === G.players.length && party.length > 1
-          && G.arena.biome === biome && biomeReady(biome) && session.max <= COOP.maxPlayers) {
+          && G.arena.biome === biome && biomeReady(biome) && session.max <= COOP.maxPlayers && !versusOn()) {
         launch(wave, false, selectedTrainingOpts());
       } else takePortal(party, biome, wave);
     });
@@ -1068,7 +1072,8 @@ function watchStart(w: RunWatch) {
 
 function guestStart(biome: BiomeId, wave: number, seed: number, training: boolean, topts: TrainingOpts = fairTrainingOpts()) {
   G.arena.setBiome(biome);
-  beginRun(wave, seed, training, null, false, topts);
+  // (a Versus mob player's hero is out of the run from its start: he plays the foes, net/versus.ts)
+  beginRun(wave, seed, training, null, goesAsMob(), topts);
   showJoining(false);
   // (the host's countdown held till now: a slow device's readying outlasted it, and the wave came without it)
   if (fightGuest()) sendInRun();
@@ -1522,6 +1527,8 @@ const crosshair = document.getElementById('crosshair')!, lookHint = document.get
 function syncView(): void {
   // (the inventory between waves put away once the choice is gone, before the lock is weighed)
   updateGearBetweenWaves();
+  // (a Versus mob player's run begins from above: game/versus.ts)
+  if (takeTopView()) view = 'top';
   setView(view);
   input.centerAim = view !== 'top';
   // mouse look holds the pointer through the run, the bank-or-continue choice included (B / C
@@ -1657,6 +1664,9 @@ function nextView() {
  *  (`game/spectate.ts`; its keys while nothing is over the game). */
 function cameraFocus(dt: number): { player: Player | null; pos: Vec3; height: number } {
   const keys = !G.menuOpen && !idOpen('summary');
+  // (a Versus mob player: his free camera or the foe he plays, game/versus.ts)
+  const versus = versusFocus(dt, keys);
+  if (versus) return versus;
   const watch = updateSpectate(dt, keys);
   return watch ?? { player: G.player, pos: G.player.pos, height: G.player.model.height };
 }
@@ -1786,6 +1796,7 @@ function update(dt: number, draw = true): void {
   syncPractice();
   if (draw) {
     updateNameTags();
+    updateVersusTags();
     updateHouseMarks();
     updateSitHint();
     updateAttributes();

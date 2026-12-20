@@ -28,6 +28,7 @@ import type { Player } from '../../../src/entities/player';
 import type { ActionState, School, SkillKey } from '../../../src/types';
 import { devSteps, type Frame, type Lab } from './lab';
 import type { ServerSeen } from './coopServer';
+import type { VersusAfter, VersusStep } from './coopVersus';
 import { watchHeroCost } from './coopCost';
 export { coopHeroCost } from './coopCost';
 
@@ -124,6 +125,9 @@ export {
 // here at once they stopped every scenario loading on main's side of an A/B)
 const serverSteps = (): Promise<typeof import('./coopServer')> => import('./coopServer');
 export const coopServerSeen = async (): Promise<ServerSeen> => (await serverSteps()).coopServerSeen();
+/** a step of `versus` (coopVersus.ts), loaded as it's called as the server's are */
+export const coopVersus = async (lab: Lab, step: VersusStep): Promise<VersusAfter> =>
+  (await import('./coopVersus')).versusStep(lab, step);
 export const coopServerStrike = async (lab: Lab, strike: { on: boolean }): Promise<void> =>
   (await serverSteps()).coopServerStrike(lab, strike);
 export const coopServerFall = async (): Promise<void> => (await serverSteps()).coopServerFall();
@@ -1281,6 +1285,8 @@ interface CoopOpening {
   jitter: number;
   /** how many the host's room holds (its village: 2 to `COOP.villagePlayers`; none, the game's default) */
   max?: number;
+  /** the host's room opened as Versus (net/versus.ts), its guests told by the welcome */
+  versus?: boolean;
 }
 
 /** The room opened (the host) or joined (the guest) over the lab's channels. Returns the room's code. */
@@ -1305,7 +1311,9 @@ export async function coopOpen(lab: Lab, open: CoopOpening): Promise<string> {
   // (a room's fifth to eighth pages, `load`'s alone, each draw their random numbers apart: the lab seeds every page
   // alike, and two of them opening in one step made one link id, `localLink`'s, which the host took as one guest)
   for (let draw = 0; draw < Math.max(0, (open.extra ?? 0) - 1) * 97; draw++) Math.random();
-  const plan = open.max ? { kind: 'private' as const, name: '', max: open.max, password: '' } : undefined;
+  // (four, the game's default, where only Versus is asked for)
+  const max = open.max ?? (open.versus ? 4 : 0);
+  const plan = max ? { kind: 'private' as const, name: '', max, password: '', versus: open.versus } : undefined;
   if (role === 'host') await hostRoom(open.tag ?? 'Host', plan);
   else await joinRoom(code!, open.tag ?? 'Guest');
   return session.code;

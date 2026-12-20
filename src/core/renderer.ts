@@ -778,6 +778,30 @@ export function saveCamera(): () => void {
  *  combat/colossusState.ts): 1 at his own. The boom eases to it as it eases to the player's zoom. */
 let boomScale = 1;
 export function setBoomScale(k: number): void { boomScale = k; }
+/**
+ * A body over whose shoulder the third view looks other than a hero's (a Versus player's foe, game/versus.ts): the
+ * shoulder's side widened past its body and the boom drawn back by its height, so it stands left of the screen's
+ * middle and the aim there is clear (from the owner, on the Elder Thornheart filling the view: "in 3rd person should
+ * be more to the left, so I can see anything in center"). Null: a hero's, `CAMERA.third` as it is.
+ */
+let shoulderOf: { side: number; boom: number } | null = null;
+/**
+ * how far past a framed body's radius the shoulder stands (its radius times `past`, plus `more` m), and the height a
+ * hero is framed at, which its boom is scaled against (m); a lab canary sets them to frame every foe as a hero
+ */
+export const SHOULDER_FRAMING = { past: 2.2, more: 0.35, heroHeight: 1.9 };
+export function frameShoulderOf(body: { radius: number; height: number } | null): void {
+  if (!body) {
+    shoulderOf = null;
+    return;
+  }
+  const framing = SHOULDER_FRAMING;
+  const side = Math.max(CAMERA.third.side, body.radius * framing.past + framing.more);
+  shoulderOf = { side, boom: Math.max(1, body.height / framing.heroHeight) };
+}
+/** The third view's shoulder side and boom scale now, for the lab. */
+export const shoulderNow = (): { side: number; boom: number } =>
+  shoulderOf ?? { side: CAMERA.third.side, boom: 1 };
 /** The boom's scale now (1 out of the Colossus Form), for the lab. */
 export const boomScaleNow = (): number => boomScale;
 
@@ -1385,14 +1409,15 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
     _fwd.set(-sy * cp, -sp, -cy * cp);
     if (rig.view === 'third') {
       fov = CAMERA.third.fov;
-      rig.boom = damp(rig.boom, rig.targetBoom * boomScale, 6, dt);
+      rig.boom = damp(rig.boom, rig.targetBoom * boomScale * (shoulderOf?.boom ?? 1), 6, dt);
+      const side = shoulderOf?.side ?? CAMERA.third.side;
       // the shoulder the camera looks over, then back along the view. Props in the way dissolve (core/seeThrough.ts);
       // in the village it stands on his side of what's built behind him: dissolved, a palisade left him in a small window
       // of black, "being behind obstacle - this is not useful... I should see more"
       // (the boom read from his shoulder as it stands with the camera out: read from where the camera's nearness had
       // moved it, the boom changed where it stands, which changed the boom, and in the doorway it jerked 0.65 m a frame,
       // "camera starts to jerk back and forth, never settling")
-      _pivot.set(focus.x + cy * CAMERA.third.side, floor + height * 0.82, focus.z - sy * CAMERA.third.side);
+      _pivot.set(focus.x + cy * side, floor + height * 0.82, focus.z - sy * side);
       shoulderClear(_pivot, focus.x, focus.z);
       const boom = boomClear(_pivot, focus.x, floor + height * 0.7, focus.z, dt);
       const over = overHead();

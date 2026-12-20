@@ -212,6 +212,7 @@ body.touch .cc-wheel input[type="range"] { height: calc(40px / var(--ui, 1)); }
 }
 // the create page
 .coop-kinds { display: grid; grid-template-columns: repeat(3, 1fr); flex: none; }
+.coop-modes { grid-template-columns: repeat(2, 1fr); }
 .coop-kind, .coop-size {
   padding: 10px 6px; text-align: center; color: var(--ink-dim); cursor: $cursor-hand; background: $well; border: 1px solid rgba($frame, .3);
   b { display: block; font: 600 16px var(--font-display); color: var(--ink); }

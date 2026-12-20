@@ -3,7 +3,8 @@
 // its way of fighting and the attacks the battle log names. Loaded at its wave with its Cantor (entities/bosses.ts).
 import { foeAI, foeFx, foeModels } from '../foeKit';
 import { buildBellWarden } from '../models/bellWarden';
-import { bellSwung, bellWardenAI, tollAt } from '../bellWarden';
+import { BELL_WARDEN_MOVES, bellSwung, bellWardenAI, tollAt } from '../bellWarden';
+import { foeMoves } from '../foeMoves';
 
 declare module '../foeKit' {
   interface FoeFx {
@@ -18,6 +19,7 @@ declare module '../../combat/damage' { interface EnemyAttacks { toll: true; grab
 
 foeModels({ bellwarden: buildBellWarden });
 foeAI({ bellWarden: (e) => bellWardenAI(e) });
+foeMoves({ bellWarden: BELL_WARDEN_MOVES });
 foeFx({
   bellSwing: (_id, warn) => bellSwung(warn),
   toll: (id, x, z, damage) => tollAt(id, x, z, damage),

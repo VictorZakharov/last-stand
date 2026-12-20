@@ -1,0 +1,27 @@
+// Versus (ui/screens/versus/versus.ts): the mob player's bar at the foot of the screen: the foe's moves as a skill bar
+// (each slot its key, its name, its cooldown counting down, its words by hover or a tap), and under it what he does now
+// with, on touch, Possess and Let go a finger's height. Drawn by the engine (`versusSheet.ts`); the page's copy is out
+// of sight (`.kit-mirror`), kept in step rule for rule.
+@use 'theme' as *;
+
+#versus-bar { position: fixed; left: 0; right: 0; bottom: 16px; z-index: 30; display: flex; flex-direction: column;
+  align-items: center; gap: 6px; pointer-events: none; }
+#versus-bar.hidden { display: none; }
+#hud.watching.plays-foe #crosshair:not(.hidden) { display: block; }
+// (a foe played has the hero's bottom bar, its moves its slots: versus.ts)
+#hud.watching.plays-foe #bottombar { display: block; }
+body:not(.touch) #versus-bar .vs-moves { display: none; }
+#versus-bar .vs-moves { display: flex; gap: 6px; pointer-events: auto; }
+#versus-bar .vs-move { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: ui(76px); height: ui(58px); background: rgba(18, 12, 8, .86); border: 1px solid rgba($frame, .7); border-radius: 3px;
+  color: var(--ink); cursor: $cursor-hand; }
+#versus-bar .vs-move.cooling { border-color: rgba($frame, .3); color: var(--ink-dim); }
+#versus-bar .vs-name { font: 700 ui(13px) var(--font-display); }
+#versus-bar .vs-cd { font-size: ui(12px); color: var(--ink-dim); font-variant-numeric: lining-nums tabular-nums; }
+body.touch #versus-bar .vs-move { min-height: 44px; }
+#versus-bar .vs-box { display: flex; align-items: center; gap: 8px; padding: 6px 12px; pointer-events: auto;
+  background: rgba(18, 12, 8, .82); border: 1px solid rgba($frame, .7); border-radius: 3px;
+  font: 700 ui(14px) var(--font-display); color: var(--ink); white-space: nowrap; }
+#versus-bar .btn { display: none; }
+body.touch #versus-bar .btn { display: block; min-height: 44px; }
+#versus-bar .btn.hidden { display: none; }

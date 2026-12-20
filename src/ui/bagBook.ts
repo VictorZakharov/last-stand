@@ -27,6 +27,8 @@ let barTop: number | null = null;
 export function barTopIs(top: number | null): void {
   barTop = top;
 }
+/** Where the bottom bar's row stands now: its top in css px (none: not shown). */
+export const barTopNow = (): number | null => barTop;
 
 /** The room the bag's panel leaves at the window's left (css px): the window less the panel's width as the kit draws
  *  it. The page's `--bag-room` (`fitBagBar` in `hud.ts`) reads the page's panel, kept out of sight and 0 wide here, so

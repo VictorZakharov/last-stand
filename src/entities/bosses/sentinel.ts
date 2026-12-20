@@ -3,7 +3,8 @@
 // begins (game/trialFight.ts), as no battleground's wave sends it.
 import { foeAI, foeFx, foeModels } from '../foeKit';
 import { buildSentinel } from '../models/deepstone';
-import { guardianWakeAt, sentinelAI, slashAt, slashWarnAt, stoneAt } from '../deepstone';
+import { foeMoves } from '../foeMoves';
+import { SENTINEL_MOVES, guardianWakeAt, sentinelAI, slashAt, slashWarnAt, stoneAt } from '../deepstone';
 
 declare module '../foeKit' {
   interface FoeFx {
@@ -25,6 +26,7 @@ declare module '../../types' { interface EnemyAIKinds { sentinel: true } }
 
 foeModels({ sentinel: buildSentinel });
 foeAI({ sentinel: (e, dt) => sentinelAI(e, dt) });
+foeMoves({ sentinel: SENTINEL_MOVES });
 foeFx({
   guardianWake: (id, x, z) => guardianWakeAt(id, x, z),
   sentinelSlashWarn: (id, x, z, facing, warn) => slashWarnAt(id, x, z, facing, warn),

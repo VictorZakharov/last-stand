@@ -2,10 +2,12 @@
 // every game plays (enemyAI.ts `fx`, which co-op guests replay), its way of fighting and the attacks the battle log
 // names. Loaded at its wave (entities/bosses.ts).
 import { foeAI, foeFx, foeModels } from '../foeKit';
+import { foeFrames, foeMoves } from '../foeMoves';
 import { buildStag } from '../models/stag';
 import {
-  antlerGoreAt, breathAimAt, breathAt, chargeLane, emberAt, fireAt, goreAt, kickAt, stagAI, stagCrashed, stagRun, stampAt,
-  shedAt, stakeLifeAt, tossAt, woodFireAt,
+  antlerGoreAt, breathAimAt, breathAt, chargeLane, emberAt, fireAt, goreAt, kickAt, STAG_MOVES, stagAI, stagBusy,
+  stagCrashed, stagRun,
+  stampAt, shedAt, stakeLifeAt, tossAt, woodFireAt,
 } from '../stag';
 
 declare module '../foeKit' {
@@ -56,6 +58,8 @@ declare module '../../combat/damage' {
 
 foeModels({ stag: buildStag });
 foeAI({ stag: (e, dt) => stagAI(e, dt) });
+foeMoves({ stag: STAG_MOVES });
+foeFrames({ stag: stagBusy });
 foeFx({
   chargeLane: (id, x, z, angle, length, warn) => chargeLane(id, x, z, angle, length, warn),
   stagRun: (id) => stagRun(id),

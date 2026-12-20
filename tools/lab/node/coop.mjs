@@ -38,6 +38,7 @@ import { raisedBetweenWaves } from './coopRaised.mjs';
 import { everyoneRestored } from './coopRestore.mjs';
 import { runsEnds } from './coopEnds.mjs';
 import { joinsToWatch } from './coopWatchJoin.mjs';
+import { versusRun } from './coopVersus.mjs';
 import { tradeTogether } from './coopTrade.mjs';
 import { downAsTheWaveEnds } from './coopWaveDown.mjs';
 import { fightOnServer } from './coopServer.mjs';
@@ -896,6 +897,9 @@ export async function runCoop(side, options) {
   if (scenarios?.includes('watch-join') && (scenarios.length !== 1 || party !== 2)) {
     throw labError('coop: watch-join runs alone, on a pair (no --party)');
   }
+  if (scenarios?.includes('versus') && (scenarios.length !== 1 || party !== 2)) {
+    throw labError('coop: versus runs alone, on a pair (no --party)');
+  }
   if (scenarios?.includes('trade') && scenarios.length !== 1) throw labError('coop: trade runs alone, in the lobby');
   if (scenarios?.includes('floor-pick') && (scenarios.length !== 1 || party !== 2)) {
     throw labError('coop: floor-pick runs alone, on a pair, in the lobby');
@@ -1039,6 +1043,12 @@ export async function runCoop(side, options) {
       // (in the village, no run: a seat a partner sits on, node/coopSeats.mjs)
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
       problems.push(...await partnerOnSeat(pair, callPage, lines, { canary, pictures }));
+      return { text: lines.join('\n'), problems };
+    }
+    if (scenarios?.length === 1 && scenarios[0] === 'versus') {
+      // (a Versus room, the guest playing a foe: node/coopVersus.mjs)
+      const { problems } = await openTogether(pair, { ping, jitter, versus: true }, lines, false);
+      problems.push(...await versusRun(pair, callPage, lines, { tags: PARTY_TAGS.slice(0, 2), canary, pictures }));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'wall-touch') {

@@ -41,3 +41,5 @@ place, never at the end.
   `touchReviveTurn` before its frames: a frame's input is synchronous, a finger's events aren't), on the button
   where the engine draws it (`boxOf`), and the page is put back out of touch mode by two mouse moves once the
   scenario is over (`touchReviveEnd`), or the scenarios after it would play on touch.
+- `coopVersus.ts`: Versus's steps on a page (`versusStep`: its side, the portal, a foe taken, a move pressed and
+  counted on the simulator, let go), lazily imported by `coop.ts` so an A/B against a main without Versus loads.

@@ -51,6 +51,7 @@ import type { EnemyDef, Item, TrainingOpts } from '../types';
 import { fairTrainingOpts } from '../types';
 import type { Portal } from '../world/props';
 import { onMessages } from '../net/messages';
+import { versusLootBonus } from '../net/versus';
 
 interface SpawnUnit { type: EnemyId; hero: boolean; guard?: boolean; at?: [number, number] }
 const pendingUnits = new Set<SpawnUnit>();
@@ -1012,6 +1013,11 @@ function onEnemyKilled(e: Enemy): void {
 
 /** Loot for a player: into our bag, or sent to a partner's game for theirs. */
 function giveLoot(p: Player, item: Item, reward = false): void {
+  handLoot(p, item, reward);
+  // (a Versus run: a find more, by the share its mob team earns the heroes, net/versus.ts)
+  if (G.run && Math.random() < versusLootBonus()) handLoot(p, rollDrop(p.cls, G.run.wave, 0), reward);
+}
+function handLoot(p: Player, item: Item, reward: boolean): void {
   if (p.local) gainLoot(item, reward);
   else runHooks.loot(p, item, reward);
 }

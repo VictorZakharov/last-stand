@@ -597,6 +597,9 @@ export function lured(e: Enemy, l: Lure): void {
   seek(e, wx, wz, wd, 1, Math.min(wd, e.speed));
 }
 
+/** the core ways of fighting's attacks, each started by a Versus player's choice (entities/foeMoves.ts) */
+export const CORE_ATTACKS = { meleeStrike, fireBolt, slamAt, slamRing, throwAt, volley, bossSummon };
+
 function bossSummon(e: Enemy): void {
   for (let i = 0; i < BOSS_AI.summonCount; i++) {
     const a = Math.random() * Math.PI * 2;

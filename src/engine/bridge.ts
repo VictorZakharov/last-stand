@@ -26,6 +26,7 @@ import { lampShadowsAllowed } from '../core/lamps';
 import { LightCache } from './lightCache';
 import { Air } from './air';
 import { worldGrade } from './worldGrade';
+import { greyed } from './greyGrade';
 import { Marks } from './marks';
 import { GLOBALS, PLAIN_GRADE, TUNE, shadowSizeOf, writeGlobals, type Grade } from './globals';
 import { Levels } from './levels';
@@ -406,6 +407,7 @@ export class Bridge {
     const outdoors = !apart && !G.arena.room && !G.arena.hallShown;
     const daylight = outdoors ? G.arena.villageDaylight : 0;
     if (outdoors) grade = worldGrade(grade, G.arena.place, daylight);
+    grade = greyed(grade);
     this.lightsNow(apart);
     if (apart) this.lightCache.dark();
     else this.lightCache.tell();

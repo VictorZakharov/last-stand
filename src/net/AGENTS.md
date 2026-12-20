@@ -197,6 +197,7 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   (the protocol's part `invite-version-1`). A page says its `PROTOCOL` and build time with its friends presence, and
   the saves service passes them on: a friend whose page says none is older than the change; a service from before it
   passes nothing and nothing is judged, so a PR's preview, on the deployed service, can't show it. `lab friends`.
+- `versus.ts`: a Versus room, its sides and possession (`versus-1`): read [`docs/agents/versus.md`](../../docs/agents/versus.md) before changing it, `entities/possessed.ts`, `game/versus.ts` or a departure's `mobs`.
 - `wardTouch.ts`: a hero's wall (the Hedgeward) broken in the village by a partner walking into it, the protocol's
   part `ward-touch-1`: the toucher's own game judges the touch (`touchedByPartner` in `combat/skills/hedgeward.ts`),
   breaks its copy and sends where it stood on `ctl` (`wardTouch`, to every game, as a ping goes); each game breaks its

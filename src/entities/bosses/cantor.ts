@@ -3,7 +3,8 @@
 // log names. Loaded at its wave (entities/bosses.ts), with its guards' (the Bell-Warden's file).
 import { foeAI, foeFx, foeModels } from '../foeKit';
 import { buildCantor } from '../models/cantor';
-import { cantorAI, cantorChanted, choirRingAt, dirgeFrom, graveHandsAt, graveLifeAt, graveRingAt, graveStoneAt } from '../cantor';
+import { foeMoves } from '../foeMoves';
+import { CANTOR_MOVES, cantorAI, cantorChanted, choirRingAt, dirgeFrom, graveHandsAt, graveLifeAt, graveRingAt, graveStoneAt } from '../cantor';
 
 declare module '../foeKit' {
   interface FoeFx {
@@ -28,6 +29,7 @@ declare module '../../combat/damage' { interface EnemyAttacks { hands: true; cho
 
 foeModels({ cantor: buildCantor });
 foeAI({ cantor: (e) => cantorAI(e) });
+foeMoves({ cantor: CANTOR_MOVES });
 foeFx({
   cantorChant: (_id, warn) => cantorChanted(warn),
   graveHands: (id, x, z, damage) => graveHandsAt(id, x, z, damage),

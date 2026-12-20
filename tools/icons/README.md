@@ -12,6 +12,8 @@ npm run icons -- sheet --try blink=.tmp/art/blink.png    # a picture tried in a 
 npm run icons -- check                                   # how each icon fits the round buttons
 npm run icons -- add blink .tmp/art/blink.png            # the original made into src/ui/skillArt/blink.webp
 npm run icons -- add hollowStar art.webp --zoom 1.3     # its middle enlarged to fill the button, faded to its edge
+npm run icons -- add toll .tmp/art/toll.png --foe        # a foe move's (Versus): src/ui/skillArt/foes/foe-toll.webp
+npm run icons -- check --foes                            # how each foe move's icon fits
 npm run icons -- keys                                    # each class's keys drawn: docs/screenshots/keys-<class>.png
 ```
 

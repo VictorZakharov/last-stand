@@ -2,11 +2,13 @@
 // seed pods', the attack effects every game plays (enemyAI.ts `fx`, which co-op guests replay), their ways of fighting
 // and the attacks the battle log names. Loaded at her wave (entities/bosses.ts), her pods with her.
 import { foeAI, foeFx, foeModels } from '../foeKit';
+import { foeFrames, foeMoves } from '../foeMoves';
 import { buildRootmother } from '../models/rootmother';
 import { buildGreatPod, buildSeedPod } from '../models/seedpod';
 import {
-  branchAt, branchTorn, cracksAt, creeperPiece, eruptAt, heartOpened, podBurst, rootmotherAI, seedFlung, seedPodAI,
-  sporesAt, thornsAt,
+  ROOTMOTHER_MOVES, branchAt, branchTorn, cracksAt, creeperPiece, eruptAt, heartOpened, podBurst, rootmotherAI,
+  rootmotherFrame, seedFlung,
+  seedPodAI, sporesAt, thornsAt,
 } from '../rootmother';
 import { cageRootAt, cageShutAt, cageWarnAt, crushAt, crushRiseAt } from '../rootCage';
 import { burrowAt } from '../rootBurrow';
@@ -56,6 +58,8 @@ declare module '../../combat/damage' { interface EnemyAttacks { thorns: true; ro
 
 foeModels({ rootmother: buildRootmother, seedpod: buildSeedPod, bigpod: buildGreatPod });
 foeAI({ rootmother: (e, dt) => rootmotherAI(e, dt), seedpod: (e, dt) => seedPodAI(e, dt) });
+foeMoves({ rootmother: ROOTMOTHER_MOVES });
+foeFrames({ rootmother: rootmotherFrame });
 foeFx({
   creeper: (_id, vine, x, z, angle, length) => creeperPiece(vine, x, z, angle, length),
   burrow: (id, fx, fz, tx, tz, travel) => burrowAt(id, fx, fz, tx, tz, travel),
