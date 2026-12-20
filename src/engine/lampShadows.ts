@@ -7,7 +7,7 @@ import {
   InstancedMesh, Mat4, Mesh, Node, PerspectiveCamera, PointLight, SkinnedMesh, Sphere, Vec3,
 } from './api/index.ts';
 import { lampList, LAMPS_MOST } from '../core/lamps';
-import type { Core } from './core';
+import { RECORD, type Core } from './core';
 import { GLOBALS, projectionOf } from './globals';
 import { RUST } from './index';
 
@@ -288,6 +288,11 @@ export class LampShadows {
       faceView.multiplyMatrices(projectionOf(camera, projection), camera.matrixWorldInverse)
         .toArray(core.globals, GLOBALS.shadowView);
       at.toArray(core.globals, GLOBALS.camPos);
+      // (written down on a stream's tape as it's baked: a frame's tape holds the frame's records alone)
+      if (core.streaming) {
+        const records = core.records.slice(0, core.count * RECORD);
+        core.tape?.lampFace(slot * FACES.length + k, records, new Float32Array(0), core.globals.slice());
+      }
       core.engine.bake_lamp_face(slot * FACES.length + k, core.count, 0);
       this.facesNow.still++;
     }

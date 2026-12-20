@@ -338,6 +338,12 @@ export class Bridge {
   /** A harness's: how many point lights the last frame was lit by (a place's own, the effects', the lamps'). */
   pointsNow(): number { return this.lit.points; }
 
+  /** A harness's: the point lights the last frame was lit by as the engine was handed them, 8 numbers each (its
+   *  place, its reach, its colour times its intensity, its decay and shadow's slot). */
+  pointLightsNow(): Float32Array {
+    return this.core.globals.slice(GLOBALS.points, GLOBALS.points + this.lit.points * 8);
+  }
+
   /** A harness's: the shelter as the last frame had it (its box's least x and z and its most, the sky's share under
    *  it, its walls' tops). */
   shelterNow(): number[] { return this.lit.shelterNow(); }

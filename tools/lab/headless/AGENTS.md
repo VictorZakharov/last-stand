@@ -31,18 +31,28 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
   after the small one behind it reached the server second (172 records named by ids it hadn't been handed, the
   room's canary). The server counts such records (`unknown`) and says the first one's ids on its stderr.
 - **The server** is `src/bin/serve.rs` in Bulwark (`Replayer` in its `tape.rs` keeps what earlier tapes handed over),
-  built from a worktree of Bulwark's main of its own (Bulwark's checkout is some session's branch) into a target
-  folder of its own: `git -C G:/Git/bulwark worktree add --detach G:/Git/bulwark-serve origin/main`, then `cd
+  built from a worktree of Bulwark of its own (Bulwark's checkout is some session's branch) into a target folder of
+  its own: `git -C G:/Git/bulwark worktree add --detach G:/Git/bulwark-serve <commit>`, then `cd
   G:/Git/bulwark-serve && CARGO_TARGET_DIR=target-serve cargo build --profile harness --bin serve` (`BULWARK`,
-  `BULWARK_TARGET` point elsewhere; the error with no server says both). It draws into an Rgba8Unorm target and answers
-  `BWKP`, a status, the size, the records, the unknown, the CPU's and the GPU's ms, then the RGBA rows from the top
-  (`canvasOfBytes` in `page/canvasLight.ts` reads them as the page's canvas is read).
+  `BULWARK_TARGET` point elsewhere; the error with no server says both). **Build it from the engine the game
+  vendors** (`src/engine/pkg/BUILT_FROM`), with the server's commits picked onto it where that commit hasn't them
+  (Bulwark's branch `serve-on-vendored`: 7a08133 and the server's three): built from Bulwark's main (5dc598e), whose
+  engine is ahead of the game's, the chamber read 6.86% and 8.31% where Chrome reads 6.99% and 8.43%. It draws into
+  an Rgba8Unorm target and answers `BWKP`, a status, the size, the records, the unknown, the CPU's and the GPU's
+  ms, then the RGBA rows from the top (`canvasOfBytes` in `page/canvasLight.ts` reads them as the page's canvas is
+  read).
 - **Dawn's null device has WebGPU's default limits** (16 sampled textures a stage; `allow_unsafe_apis` doesn't raise
   them), a phone's least, so a validation error it prints is the engine's to fix, never noise. The lit shader asked
   18 till Bulwark c55db7f, every lit pipeline invalid here and on any device of 16 (Chrome's for an adapter under
   48, Firefox resisting fingerprinting): `lab programs --limits` holds the count in a browser. Nothing reads the
   null device's pictures; the engine's CPU side writes the records.
 - **A frame's `visible` shows a frame late**, as on the page: a reading draws one frame and reads the next.
+- **A stream's tapes carry what the page's engine is told, not only what it's handed** (Bulwark's 5dc598e): each
+  `set_*` call by its name (`SETTING` in `src/engine/tape.ts`: the level's samples, the air, the grade's look,
+  made on the server's engine as `web.rs` makes it; one it doesn't know it names once on its stderr), each lamp's
+  face of its shadow with the records and globals it's baked from (`Tape.lampFace`, from `engine/lampShadows.ts`)
+  and the faces of what moves. Without the settings the server drew every frame at the engine's defaults, not
+  High's, and the chamber read 7.49% where Chrome read 6.83%.
 - **A stream's tapes hand a thing over once** (`STREAMED_OPS` in `src/engine/tape.ts`, Bulwark's 4b8aee7): what
   changes after is a mesh's vertices written in place, a set of instances written again under its id, or a thing let
   go, never handed over again. A capture's tape is one frame whole and keeps its old ops (`core.tapeFrozen`: a
@@ -78,11 +88,12 @@ That run drew no hero. Drawn now, the ranger built in 16 s, a run takes 60 to 92
 load) and 1.6 GB, and its readings are Chrome's but one: each stand's share of him within a few hundredths of a
 percent (where he arrives 0.069 to 0.135% of the frame, Chrome's 0.071 to 0.138%), and "had him hidden" fails the
 same 2 eyes at the west leg on both, from the same places (his showing 0.02 to 0.04% against the 0.04% asked; the
-reading of him is `main`'s unchanged, not run on `main` itself). The least of the chamber seen reads 7.49% against
-Chrome's 6.83% (both over the 3% asked), from different eyes: here at the mouth turned 135 degrees, there down the
-steps turned 158 (the line names it). Every canary is caught
-(`--canary room|chamber|caps|lights`). Runs with the GPU busy with another session's work (100%, 11 of 12 GB taken)
-took 56 to 77 s, its frames 50 to 80 ms each.
+reading of him is `main`'s unchanged, not run on `main` itself). The least of the chamber seen reads 7.02% against
+Chrome's 6.99% from the same eye (at the mouth turned 158 degrees), the first eye read 8.46% against 8.43%, and the
+light of each of its 16 areas is the same on both to the thousandth (`LeastSeen.firstGrids`: the lines under the
+judgement, with the point lights the engine was handed; `--above` pictures both eyes played, alone and lit). Every
+canary is caught (`--canary room|chamber|caps|lights`). Runs with the GPU busy with another session's work (100%,
+11 of 12 GB taken) took 56 to 77 s, its frames 50 to 80 ms each.
 
 ## The plan for porting the rest
 
@@ -91,18 +102,20 @@ took 56 to 77 s, its frames 50 to 80 ms each.
    and `stage.mjs` both take them: `stageRoom` is no copy.
 2. **Draw the hero** (done): `hero.mjs` builds him, `step` steps him and what lights him (Drawing him as Chrome
    does, above).
-3. **Find where the 7.49% and 6.83% part**: not the exposure (the grade's numbers are the same on both hosts at
-   the first eye, but its time). The least comes from different eyes on each, so the next read is each eye's chamber
-   share on both hosts side by side. The likeliest cause is the game's time: Chrome's is the boot's and the walk's,
-   here the room's alone, and the chamber's crystals and lights pulse by it (`world/trials/islandLive.ts`), which
-   moves a share counted against a threshold.
+3. **Find where the readings part** (done): three things, each found by a reading both hosts print. The server drew
+   at the engine's defaults, the page's settings never on its tapes (above); the game's time was set after the view's
+   60 frames here and before them in Chrome, so every pulse of the chamber's lights stood a second apart
+   (`walkFromOneTime`, before the view comes on both); and the lamps' shadow faces were never on a tape. The quest's
+   card over the chamber in Chrome's frames moved it a few hundredths (the panels and labels are left out of a
+   reading: `showPanels`, `showOverlays`).
 4. **Port the rest of `trialtunnel` and the Trials' checks** (`trialzoom`, `trialcamera`, `trialglow`...): the
    measures' pure readings into modules both hosts import (`trialTunnelRules.ts` is the pattern: the frames drawn
    by a function the host passes), the walks through the crack and the portal last (the village and the quest).
 5. **A lab server for the headless host**: one Node with the module runner and the frame server kept up between
    commands, as `lab:serve` keeps a page, so a command answers in seconds.
-6. **Bulwark's build in the game is not on its main**: the vendored `pkg/BUILT_FROM` is `5411bb393`, a branch of the
-   pool's indexing; `serve` is built from Bulwark's main (4b8aee7, with the streamed ops), which draws the same
-   tapes. Land that branch on Bulwark's main.
+6. **Bulwark's build in the game on its main** (done): its 16 sampled textures and the light cache's halves are on
+   Bulwark's main as 540ce3e and a68dda1 (5dc598e with the tape's settings). The game still vendors 7a08133, their
+   branch's: vendoring main is a PR of its own, as it changes the game's pixels (main's lights grouped by masks,
+   ed2442b, among them), and the server is then built from main.
 7. **Then drop Chrome from the checks that read frames**, one command at a time, each run both ways first and its
    readings compared line for line (`--chrome`'s comparison), as here.
