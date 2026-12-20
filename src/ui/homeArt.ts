@@ -41,7 +41,7 @@ export const homeArt: Sheet = [
   { at: '.sm-title, .ar-heading, .cu-invite', text: { face: 'display', color: '#ffe5ac',
     weight: 700, spacing: .8, shadows: [{ x: 0, y: 2, blur: 3, color: '#090401' }] } },
   { at: '.ar-piece, .cu-item, .cs-item', paint: mount, marks: warmEdge },
-  // Price tags sit on the lower edge. Keep the engraved corners without a flare.
+  // The engraved rim lights on hover. A moving glint here would cross the price or delivery time.
   { at: '.db-card', paint: mount },
   { at: '.cu-head, .cu-wall', paint: place },
   { at: '.ar-order, .ar-list .btn:not([aria-pressed=true]), .db-pay, .db-tracking', paint: place },

@@ -2,17 +2,16 @@
 // how long till the next lot, the day's pieces as picture
 // cards edged in their price's rarity, and one shown to buy, its picture large beside its name, story and his price
 // (a gem of the rarity's colour before its count, as his paper tags), the stash's pieces that pay it in a grid of
-// tiles with their icons in their rarities' colours, Buy the main button. The two views lie in one cell of the box,
-// the one not shown hidden there, so the box keeps its size whichever shows; the pieces' area keeps three rows'
+// tiles with their icons in their rarities' colours, Buy the main button. The pieces' area keeps three rows'
 // height whatever it holds and Buy its room once bought, so nothing moves.
 @use 'theme' as *;
 
 .mc-curios { display: flex; flex-direction: column; align-items: center; }
-.db-box { width: 100%; max-width: 920px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.db-box { flex-grow: 1; width: 100%; max-width: 920px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
 .db-restock { margin: 0; text-align: center; font-size: 16px; color: #ffd27a; font-variant-numeric: lining-nums tabular-nums; }
-.db-views { display: grid; }
-.db-view { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.db-view.off { visibility: hidden; pointer-events: none; }
+.db-views { display: flex; flex-direction: column; flex-grow: 1; }
+.db-view { flex-grow: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.db-view.off { display: none; }
 .db-box .sm-title { text-align: center; font-size: 26px; margin: 0; }
 .db-side { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-dim); }
 
@@ -25,7 +24,7 @@
 // --- the list: a card a piece, four at most, its area their height whatever's left ---
 .db-sub { margin: 0; text-align: center; font-size: 13px; color: var(--ink-dim); }
 .db-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; min-height: 240px;
-  align-content: start; }
+  align-content: center; flex-grow: 1; }
 .db-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 6px 10px; min-width: 0;
   color: var(--ink); background: rgba(255, 255, 255, .03); border: 1px solid color-mix(in srgb, var(--rc) 55%, transparent);
   border-radius: 4px; cursor: $cursor-hand; }
@@ -37,8 +36,7 @@
   gap: 0; padding: 2px 2px 6px;
   .db-cpic { width: 100%; height: 212px; aspect-ratio: auto; }
   .db-cpic img { object-fit: contain; }
-  .db-cname { position: relative; width: 100%; margin-top: -26px; padding: 10px 3px 3px; min-height: 32px;
-    font-size: 16px; background: linear-gradient(transparent, #141110); text-shadow: 0 1px 3px #000; }
+  .db-cname { width: 100%; padding: 5px 3px; min-height: 28px; font-size: 16px; }
   @media (orientation: portrait) and (max-width: 600px) {
     .db-cpic { height: 144px; }
     .db-cname { font-size: 13px; }
@@ -54,7 +52,6 @@
 }
 .db-card .db-tag { background: #0c0a09; border-radius: 8px; padding: 1px 7px; }
 .db-card .db-tag b { font-size: 14px; color: #ffeac1; }
-.db-furniture .db-view.off { height: 0; overflow: hidden; }
 .db-furniture .db-row { flex-shrink: 0; margin: 0; }
 .db-furniture .db-warn { display: none; }
 .db-empty { margin: 0; text-align: center; font-size: 14px; color: var(--ink-dim); }

@@ -532,7 +532,7 @@ function* modelOf(id: Who): Generator<void, Shown, undefined> {
   if (isCurio(id)) {
     const furniture = furnitureId(id);
     const piece = id.slice('curio:'.length) as DecorId;
-    const root = furniture ? furnitureModel(furniture) : curioPiece(piece) ?? shopDecor()?.portrait(piece);
+    const root = furniture ? furnitureModel(furniture) : shopDecor()?.portrait(piece) ?? curioPiece(piece);
     if (!root) throw new Error(`No room available to build ${id}`);
     return { root, animate: () => undefined };
   }

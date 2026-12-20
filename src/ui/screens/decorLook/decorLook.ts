@@ -39,22 +39,28 @@ interface Inspection extends Selection {
 let looking: Inspection | null = null;
 const returning = new Map<Node, { original: number; size: Vec3; offset: number; elapsed: number }>();
 
-/** Aim down into open boxes and across taller pieces. Keep clear of the camera's 30 cm near plane even
- *  for jewellery by narrowing the lens, then turn toward the card to centre the piece in the space left. */
+/** Look across upright pieces, a little further down into shallow trays. At the opening zoom leave
+ *  room below the foot for the stand's paper tag. Zooming in brings the turn axis back to centre. */
 function frame(view: Inspection, cut = false, browsing = false): void {
   const { piece, centre, size } = view;
   const zoom = Math.exp(view.logZoom.value);
   const breadth = Math.max(size.x, size.z);
   const span = Math.max(breadth, size.y);
-  const distance = 0.5 + span;
+  const distance = 0.78 + span;
   const { side, foot } = cardSpace();
   const aspect = innerWidth / innerHeight;
-  const half = span / (0.86 * zoom * Math.min(aspect * (1 - side), 1 - foot));
-  const back = new Vec3(0.32, size.y < breadth ? 0.85 : 0.42, 1).transformDirection(piece.parent!.matrixWorld);
+  const shallow = clamp(1 - size.y / breadth, 0, 1);
+  const back = new Vec3(.24, .2 + .45 * shallow, 1).transformDirection(piece.parent!.matrixWorld);
   const pos = centre.clone().addScaledVector(back, distance);
   const right = new Vec3(back.z, 0, -back.x).normalize();
   const up = new Vec3().crossVectors(back, right);
-  const look = centre.clone().addScaledVector(right, half * aspect * side).addScaledVector(up, -half * foot);
+  // Project the nearer tag back to the piece's depth. Keep it out of the model's measured bounds.
+  const tag = shopDecor()!.tagAt(view.spot).getWorldPosition(new Vec3()).sub(centre);
+  const below = (.03 - tag.dot(up)) * distance / (distance - tag.dot(back));
+  const above = span * .68;
+  const drop = Math.max(0, (below - above) / 2) * clamp((1.6 - zoom) / .6, 0, 1);
+  const half = Math.max(span / (1.05 * aspect * (1 - side)), (above + drop) / (.86 * (1 - foot))) / zoom;
+  const look = centre.clone().addScaledVector(right, half * aspect * side).addScaledVector(up, -half * foot - drop);
   const fov = 360 / Math.PI * Math.atan(half / distance);
   view.arrival = cut || reducedMotion() ? undefined : { pos, fov };
   // Lift over the counter on the way between stands. The opening view still starts beside the hero.
