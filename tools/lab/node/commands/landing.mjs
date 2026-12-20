@@ -34,6 +34,22 @@ async function offlineRoutes(page, url) {
   if (!current) throw new Error('Reload used the previous worker’s logo');
   const context = page.context();
   await context.setOffline(true);
+  // Check the installed artwork through the worker, including the relative URLs under a Pages base.
+  await page.evaluate(async () => {
+    const response = await fetch(document.querySelector('link[rel="manifest"]').href);
+    const { icons } = await response.json();
+    const touch = document.querySelector('link[rel="apple-touch-icon"]').href;
+    if (!icons.some(icon => icon.purpose === 'maskable' && icon.sizes === '512x512')) throw Error('No maskable icon');
+    for (const size of [180, 192, 512]) {
+      const name = 'sword-' + size + '.png';
+      if (size !== 180 && !icons.some(icon => icon.src === name && icon.purpose === 'any')) throw Error('Missing ' + name);
+      const url = new URL(name, response.url);
+      if (size === 180 && touch !== url.href) throw Error('Incorrect Apple touch icon');
+      const image = await createImageBitmap(await (await fetch(url)).blob());
+      if (image.width !== size || image.height !== size) throw Error('Wrong dimensions for ' + name);
+      image.close();
+    }
+  });
   const tab = await context.newPage();
   const routes = [[url, 'id="overview"'], [start + '?net=local', 'id="loading"']];
   for (const [address, marker] of routes) {

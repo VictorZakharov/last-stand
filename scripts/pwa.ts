@@ -1,5 +1,5 @@
 // Vite build plugin for the installable, offline game (PWA):
-// - renders the PNG app icons from public/icon.svg (the repo keeps no binary assets),
+// - renders the PNG app icons from the sword emblem shared with the landing page,
 // - links the Apple touch icon (iOS ignores the manifest's icons),
 // - writes sw.js, a service worker that precaches every built file the game loads, so the game runs offline.
 // The worker's cache name comes from a hash of the build, so each deploy installs a fresh cache;
@@ -7,7 +7,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { Resvg } from '@resvg/resvg-js';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
 import type { Plugin } from 'vite';
 
 // Pages' page for a missing path (public/404.html): never the game's, so never precached
@@ -17,21 +17,51 @@ const VERSION = 'version.json';
 // the music (src/core/musicStream.ts): its chunks fetched as they play and its whole MP3s where Opus can't be decoded,
 // never all at install (the music was half of what a first visit downloaded); each kept once fetched, for offline
 const MUSIC = /\.(webm|mp3)$/;
-const ICONS: [file: string, size: number][] = [['icon-192.png', 192], ['icon-512.png', 512], ['apple-touch-icon.png', 180]];
+const TOUCH_ICON = 'sword-180.png';
+const ICONS: [file: string, size: number][] = [[TOUCH_ICON, 180], ['sword-192.png', 192], ['sword-512.png', 512]];
+
+// An opaque edge for Apple and maskable launchers. Keep the sword and ring inside
+// the central 80% circle, including the four tips at the very edges of the source.
+async function appIcon(publicDir: string, size: number): Promise<Buffer> {
+  const sword = await loadImage(readFileSync(join(publicDir, 'brand/sword.png')));
+  const canvas = createCanvas(size, size);
+  const ctx = canvas.getContext('2d');
+  const mid = size / 2;
+  const tile = ctx.createRadialGradient(mid, mid, 0, mid, mid, size * .66);
+  tile.addColorStop(0, '#492312');
+  tile.addColorStop(1, '#090505');
+  ctx.fillStyle = tile;
+  ctx.fillRect(0, 0, size, size);
+  const inset = Math.ceil(size * .11);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(sword, inset, inset, size - 2 * inset, size - 2 * inset);
+  return canvas.encodeSync('png');
+}
 
 export function pwa(): Plugin {
   let base = './';
   let publicDir = 'public';   // (the config's, not the working directory's: the lab builds other commits' trees)
   return {
     name: 'last-stand-pwa',
-    apply: 'build',
     enforce: 'post',   // after Vite has emitted index.html, so the build hash covers it
     configResolved(config) { base = config.base; publicDir = config.publicDir; },
-    transformIndexHtml: () => [{ tag: 'link', attrs: { rel: 'apple-touch-icon', href: `${base}apple-touch-icon.png` }, injectTo: 'head' }],
-    generateBundle(_options, bundle) {
-      const svg = readFileSync(join(publicDir, 'icon.svg'));
+    configureServer(server) {
+      for (const [file, size] of ICONS) {
+        server.middlewares.use('/' + file, async (_req, res, next) => {
+          try {
+            const source = await appIcon(publicDir, size);
+            res.setHeader('Content-Type', 'image/png');
+            res.end(source);
+          } catch (error) { next(error); }
+        });
+      }
+    },
+    transformIndexHtml: () => [{ tag: 'link', attrs: { rel: 'apple-touch-icon', href: base + TOUCH_ICON }, injectTo: 'head' }],
+    async generateBundle(_options, bundle) {
+      const hash = createHash('sha256');
       for (const [fileName, size] of ICONS) {
-        const source = new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render().asPng();
+        const source = await appIcon(publicDir, size);
+        hash.update(source);
         this.emitFile({ type: 'asset', fileName, source });
       }
       // A directory (e.g. the preview-only chair field) returns a 404 and aborts the whole cache.addAll.
@@ -46,7 +76,7 @@ export function pwa(): Plugin {
         // The gallery and the social card (share.jpg) are never needed to play.
         .filter((f) => !f.endsWith('.map') && !f.endsWith('.jpg') && !f.includes('-thumb-') && f !== NOT_FOUND && f !== VERSION
           && !f.startsWith('assets/gear-') && !f.startsWith('assets/portrait-') && !f.startsWith('assets/bulwark-webgl') && !MUSIC.test(f)).sort();
-      const hash = createHash('sha256').update(files.join('\n'));
+      hash.update(files.join('\n'));
       for (const name of publicFiles) {
         if (files.includes(name)) hash.update(readFileSync(join(publicDir, name)));
       }
