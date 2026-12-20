@@ -7,6 +7,8 @@
 // hits (`dmg`), his choices and readying (`ctl`). The wire is a harness's or the service's (`PeerWire`): the lab
 // carries it as the pages' local link, the service as the relay's socket.
 import { G } from '../state';
+import type { Item } from '../types';
+import { byValue } from '../loot/items';
 import { role, readying } from '../net/role';
 import { PROTOCOL } from '../net/protocol';
 import { initSync, hostSync, sendWorld, onGuestHits, onGuestControl, foesAsked, type HitReport } from '../net/sync';
@@ -15,7 +17,7 @@ import { foeFire, foeFireShare } from '../combat/foeFire';
 import { clearProjectiles } from '../combat/projectiles';
 import { clearEffects } from '../fx/effects';
 import { endRun } from '../game/run';
-import { COOP } from '../data/balance';
+import { COOP, RUN } from '../data/balance';
 import { COLOSSUS } from '../data/colossusForm';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
 import type { FightStart } from '../net/fightServer';
@@ -26,7 +28,11 @@ import { beginWaves, openFight, stepFight } from './fight';
 export interface PeerWire {
   self: string;
   send(ch: string, data: unknown, to?: string | readonly string[]): void;
+  bank?(to: string, nonce: string, hero: string, gear: Item[], run: BankedRun): void;
 }
+
+/** A banked run as its receipt says it: its battleground, the wave it started at and the wave banked. */
+export interface BankedRun { biome: BiomeId; start: number; wave: number }
 
 /** What a server peer is told and asked of. */
 export interface FightPeer {
@@ -62,10 +68,15 @@ export interface PeerState {
 interface StateReport { x?: number; z?: number; run?: number; rs?: number; l?: number; cs?: number }
 
 /** One room's hero held here, by its peer id. */
-interface Seat { copy: HeroCopy; seen: boolean }
+interface Seat { copy: HeroCopy; seen: boolean; nonce?: string; bag: Item[]; beforeWave: number }
+
+// At most these pieces can survive placeBanked, even with both stores empty.
+const bestDrops = (bag: Item[]) => bag.sort(byValue).slice(0, RUN.stores.inventory + RUN.stores.stash);
 
 let wire: PeerWire;
 let host = '';
+/** the run's battleground and the wave it started at, as its host asked (a receipt says them) */
+let begun = { biome: BIOME_IDS[0], start: 1 };
 const seats = new Map<string, Seat>();
 let runs = 0, hits = 0;
 /** the seconds to the next snapshot, at the send rate (as a host's game sends its own: `updateSession`) */
@@ -104,6 +115,7 @@ function start(m: FightStart, from: string): void {
   if (host && from !== host) return;
   if (!BIOME_IDS.includes(m.biome) || !Number.isInteger(m.wave) || !Array.isArray(m.party)) return;
   host = from;
+  begun = { biome: m.biome as BiomeId, start: m.wave };
   foeFire.share = foeFireShare(m.ff);
   clearProjectiles();
   clearEffects();
@@ -112,9 +124,10 @@ function start(m: FightStart, from: string): void {
   const n = COOP.maxPlayers;
   // (each on his slot's spawn, as `placeSpawns` puts them, till his reports place him)
   const party = m.party.slice(0, n).map(([id, slot, cls, eq, best]) => [id, new HeroCopy(slot, (slot - (n - 1) / 2) * 1.6, 3, cls, eq, best)] as const);
+  if (new Set(party.map(([, copy]) => copy.slot)).size !== party.length) return;
   openFight(m.biome as BiomeId, m.seed, []);
   G.players = party.map(([, copy]) => copy.asPlayer());
-  for (const [id, copy] of party) seats.set(id, { copy, seen: false });
+  for (const [id, copy] of party) seats.set(id, { copy, seen: false, bag: [], beforeWave: 0 });
   hostSync();
   beginWaves(m.wave, m.training === true);
   readying.guests = party.map(([id]) => id);
@@ -145,8 +158,16 @@ function controlled(seat: Seat, m: Record<string, unknown>, from: string): void 
     const list = foesAsked((m.ids as number[]).slice(0, 64));
     if (list.length) wire.send('ctl', { t: 'foes', list }, from);
   } else if (m.t === 'inrun') {
+    if (wire.bank && !G.run?.training && readying.guests.includes(from)
+      && typeof m.odo === 'string' && /^[\w-]{22}$/.test(m.odo)) seat.nonce = m.odo;
     readying.guests = readying.guests.filter((id) => id !== from);
   } else if (m.t === 'vote' || m.t === 'bank' || m.t === 'abandon') {
+    // Guest play tolerates a Bank arriving out of phase. Only a live hero
+    // banking a cleared wave earns a receipt, once, on their own connection.
+    if (m.t === 'bank' && seat.nonce && seat.copy.active && G.run?.phase === 'cleared' && seat.bag.length) {
+      wire.bank?.(from, seat.nonce, seat.copy.cls.id, bestDrops(seat.bag), { ...begun, wave: G.run.wave });
+      seat.nonce = undefined;
+    }
     onGuestControl(seat.copy.asPlayer(), m);
   }
 }
@@ -173,7 +194,28 @@ function step(dt: number): void {
   if (due) snapshotIn = 1 / COOP.sendRate;
   // (to the run's party alone: in a room of two portal groups, the other group and the village have no part in it)
   const party = [...seats.keys()];
-  sendWorld((m) => wire.send('w', m, party), due);
+  sendWorld((m) => {
+    // Observe only our own generated loot. Mirror the game's wave forfeits,
+    // including a reward still counting in after Continue.
+    for (const ev of m.x ?? []) {
+      if (ev.k === 'next') for (const seat of seats.values()) {
+        seat.bag = bestDrops(seat.bag);
+        seat.beforeWave = seat.bag.length;
+      }
+      if (ev.k !== 'loot' && ev.k !== 'raise') continue;
+      for (const seat of seats.values()) {
+        if (!seat.nonce || seat.copy.slot !== ev.s) continue;
+        if (ev.k === 'raise') {
+          if (ev.end) seat.bag.length = Math.min(seat.beforeWave, seat.bag.length);
+        } else {
+          ev.item.id = 'o' + crypto.randomUUID().replaceAll('-', '');
+          seat.bag.push(ev.item);
+          if (ev.w) seat.beforeWave++;
+        }
+      }
+    }
+    wire.send('w', m, party);
+  }, due);
   if (G.run.phase === 'over') G.mode = 'menu';
 }
 

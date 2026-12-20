@@ -6,11 +6,17 @@ export interface CaseSize { scale: number; fragile: boolean }
 export const CASE_HEIGHT = .62;
 export const CASE_STEP = CASE_HEIGHT + .03;
 
+export function needsLargeCrate(id: Design | DecorId): boolean {
+  if (!isDesign(id)) return false;
+  const { w, d, rug } = CATALOGUE[id];
+  return !rug && Math.max(w, d) >= 1.6;
+}
+
 function size(id: Design | DecorId): CaseSize {
   if (isDesign(id)) {
     const { w, d, rug } = CATALOGUE[id];
     const length = Math.max(w, d);
-    const scale = rug ? .78 : length >= 1.6 ? 1 : length >= 1.2 ? .91 : length >= .78 ? .81 : .71;
+    const scale = rug ? .78 : needsLargeCrate(id) ? 1 : length >= 1.2 ? .91 : length >= .78 ? .81 : .71;
     return { scale, fragile: false };
   }
   const jewellery = ['ring', 'sapphireRing', 'signetRing', 'brooch', 'amulet', 'pocketWatch', 'vial'];

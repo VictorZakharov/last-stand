@@ -17,6 +17,7 @@
 //                                      preview's: previews alone)
 //   POST   /saves/link                 { code } -> { token, account }: signed in here as the account that made it
 //   GET    /saves/save                 this site's save's parts: version, device, updated, bytes each
+//   POST   /saves/odo                  register a signed bank, deposit gear or buy with store credit
 //   GET    /saves/save/<part>          a part's gzip (x-save-version, x-save-device, x-save-updated)
 //   PUT    /saves/save/<part>          a part's gzip, x-save-base: the version it builds on (0: new) -> { version }
 //   DELETE /saves/save                 this site's save, gone (the device keeps its copy)
@@ -34,6 +35,7 @@ import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import * as store from './store.mjs';
+import { copiedBooks, needsBook, openBook, order } from './odo.mjs';
 import * as passkeys from './passkeys.mjs';
 import { cleanUp, forgetPrs, isCommitBuild, prOf } from './cleanup.mjs';
 import * as google from './google.mjs';
@@ -68,6 +70,7 @@ const list = (text) => String(text).split(',').map((s) => s.trim()).filter(Boole
 export function settingsFrom(vars) {
   return {
     port: Number(vars.PORT ?? 8080),
+    fightToken: vars.FIGHT_TOKEN ?? '',
     data: vars.DATA ?? '/data',
     origins: originsFrom(vars.ORIGINS ?? ORIGINS),
     /** production's page: the save a preview copies, and the one site that isn't counted as another */
@@ -569,7 +572,10 @@ async function writePart(req, res, account, site, part, headers) {
       return answer(res, 413, `${settings.partsMax} parts at most`, headers);
     }
     const now = Date.now();
+    // (a hero saved before books were kept opens his from the save as stored, never from what replaces it)
+    if (settings.fightToken && kept) openBook(save, part, true);
     save.parts[part] = { version: version + 1, device, updated: now, data: body.toString('base64') };
+    if (settings.fightToken) openBook(save, part);
     if (store.bytesOf(save) > settings.saveMax) {
       return answer(res, 413, `a save takes ${settings.saveMax} bytes at most`, headers);
     }
@@ -578,7 +584,7 @@ async function writePart(req, res, account, site, part, headers) {
     }
     await store.keepSite(changed, site, save, now);
     await store.keepAccount(changed);
-    return answer(res, 200, { version: version + 1, updated: now }, headers);
+    return answer(res, 200, { version: version + 1, updated: now, odo: settings.fightToken ? save.odo : undefined }, headers);
   });
 }
 
@@ -604,7 +610,8 @@ async function copyProduction(res, account, sourceId, site, headers) {
       if (!source) continue; // a part production hasn't: dropped, as the copy is production's whole
       parts[name] = { ...source, version: Math.max(here.parts[name]?.version ?? 0, source.version) + 1, updated: now };
     }
-    await store.keepSite(changed, site, { site, parts }, now);
+    // (the books' furthest waves come with the heroes, their credit stays production's)
+    await store.keepSite(changed, site, { site, parts, odo: copiedBooks(from) }, now);
     return { status: 200, body: { parts: Object.keys(parts).length } };
   });
   if (result.gone) return answer(res, 401, 'signed out', headers);
@@ -619,13 +626,25 @@ async function siteSave(req, res, signedIn, site, headers) {
   if (req.method === 'GET' && part) return readPart(res, account, site, part, headers);
   if (req.method === 'PUT' && part) return writePart(req, res, account, site, part, headers);
   if (req.method === 'GET') {
-    const save = await store.readSite(account.id, site);
+    let save = await store.readSite(account.id, site);
+    // A hero already in sync at rollout needs a challenge before the first
+    // run. Re-read under the write lock and leave versions and times alone.
+    if (settings.fightToken && needsBook(save)) {
+      await change(account.id, async changed => {
+        save = await store.readSite(account.id, site);
+        if (!needsBook(save)) return false;
+        for (const name of Object.keys(save.parts)) openBook(save, name, true);
+        await store.keepSite(changed, site, save, changed.sites[site].updated);
+        return false;
+      });
+    }
     const parts = {};
     for (const [name, kept] of Object.entries(save?.parts ?? {})) {
       parts[name] = { version: kept.version, device: kept.device, updated: kept.updated,
         bytes: Buffer.from(kept.data, 'base64').length };
     }
-    return answer(res, 200, { site, updated: account.sites[site]?.updated ?? 0, parts }, headers);
+    return answer(res, 200, { site, updated: account.sites[site]?.updated ?? 0, parts,
+      odo: settings.fightToken ? save?.odo : undefined }, headers);
   }
   if (req.method === 'DELETE' && !part) {
     await change(account.id, (changed) => store.dropSite(changed, site));
@@ -635,12 +654,30 @@ async function siteSave(req, res, signedIn, site, headers) {
   return answer(res, 405, 'not that', headers);
 }
 
+async function counter(req, res, account, site, headers) {
+  const request = await jsonOf(req);
+  return store.withAccount(account.id, async () => {
+    const changed = structuredClone(store.account(account.id));
+    if (!changed || !sessionOf(req, site)) return answer(res, 401, 'signed out', headers);
+    const save = await store.readSite(account.id, site);
+    const now = Date.now();
+    const result = order(save, request, settings.fightToken, now, MAX_UNPACKED);
+    if (result.status !== 200) return answer(res, result.status, result.body, headers);
+    if (store.bytesOf(save) > settings.saveMax) return answer(res, 413, 'save full', headers);
+    if (!allowedEach(`write ${account.id} ${site}`, settings.writes)) return answer(res, 429, 'too many writes', headers);
+    await store.keepSite(changed, site, save, now);
+    await store.keepAccount(changed);
+    return answer(res, 200, result.body, headers);
+  });
+}
+
 async function signedInRequest(req, res, path, origin, headers) {
   const site = siteOf(origin);
   const signedIn = sessionOf(req, site);
   if (!signedIn) return answer(res, 401, 'sign in', headers);
   await touch(signedIn);
   const { account } = signedIn;
+  if (path === '/saves/odo' && req.method === 'POST') return counter(req, res, account, site, headers);
   if (path === '/saves/save' || path.startsWith('/saves/save/')) return siteSave(req, res, signedIn, site, headers);
   if (path === '/saves/friends' || path.startsWith('/saves/friends/')) {
     // a site's friends are its own (a preview's never reach production's), so any site's session may use them

@@ -20,7 +20,7 @@ import * as api from './cloudApi';
 import {
   CLASS_ENTRY, SEEN_LISTS, writeSeen, readHero, writeHero, readSlot, rearrangeSlots, slotEmpty, type Entries,
 } from './slotData';
-import { SAVE_SLOTS, setSaveSlot } from './saveSlots';
+import { SAVE_SLOTS, saveSlot, setSaveSlot } from './saveSlots';
 import { openGoogleWindow, type GoogleReply } from './googleWindow';
 import { nextWriteAt, recentWrites } from './cloudPace';
 import { settleBoth } from './cloudSettle';
@@ -544,13 +544,59 @@ function sendOnLeave(): void {
   packed = [];
 }
 
+/** A shop transaction and a sync must never race to advance the same base. */
+export const cloudCredit = (hero: string) => kept?.linked && saveSlot() === 1 && kept.base[partOf(hero)]
+  && !pending.length && status !== 'offline' && status !== 'error' && navigator.onLine ? api.bookOf(hero) : undefined;
+
+export async function bankReceipt(hero: string, receipt: unknown): Promise<void> {
+  const state = kept;
+  if (!state?.linked || saveSlot() !== 1) return;
+  while (running) await running;
+  if (state !== kept || !state.linked) return;
+  running = api.odo(hero, { action: 'bank', receipt }).then(() => noteWrite(state), () => {
+    setStatus('error', 'Gear banked. Odo could not verify this run for credit.');
+  }).finally(finished);
+  await running;
+}
+
+export async function shopOrder(hero: string, order: api.Order, current: () => boolean): Promise<string | null> {
+  const state = kept, name = partOf(hero);
+  if (!state || !cloudCredit(hero)) return null;
+  while (running) await running;
+  if (state !== kept || !current()) return null;
+  // A stock refresh or a recent bank may not have reached the service yet.
+  if (canon(localPart(name)) !== canon(state.base[name]?.value ?? {})) await syncNow();
+  const base = state.base[name];
+  if (!base || state !== kept || running || !current() || !cloudCredit(hero)
+    || canon(localPart(name)) !== canon(base.value) || !writeAllowed(state)) return null;
+  let result: string | null = null;
+  running = api.odo(hero, { ...order, version: base.version }).then(({ version, profile }) => {
+    if (kept !== state || !state.linked || !profile || version !== base.version + 1
+      || state.base[name] !== base || canon(localPart(name)) !== canon(base.value)) {
+      again = true;
+      return;
+    }
+    const value = { ...base.value, ['last-stand.profile.' + hero + '.v1']: profile };
+    applyPart(name, value);
+    state.base[name] = { version, value };
+    noteWrite(state);
+    keep();
+    if (current()) result = profile;
+    else hooks?.reloaded([hero]);
+  }).catch(() => { again = true; }).finally(finished);
+  await running;
+  return result;
+}
+
+function finished(): void {
+  running = null;
+  if (again) { again = false; void syncNow(); }
+}
+
 /** Syncs now (one at a time: asked again meanwhile, it runs once more after). */
 export function syncNow(): Promise<void> {
   if (running) { again = true; return running; }
-  running = sync().finally(() => {
-    running = null;
-    if (again) { again = false; void syncNow(); }
-  });
+  running = sync().finally(finished);
   return running;
 }
 

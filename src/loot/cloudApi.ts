@@ -28,8 +28,20 @@ export interface CloudAccount {
 /** A part as kept: its version, the device that wrote it and when. */
 export interface PartInfo { version: number; device: string; updated: number; bytes: number }
 
+export interface Book {
+  nonce: string;
+  balance: number;
+  rewards: Record<string, { rarity: string; ilvl: number }>;
+  /** the furthest wave banked in each battleground by a verified run: where a run may start and earn credit */
+  reached?: Record<string, number>;
+}
+export type Order = { action: 'gear' | 'curio' | 'furniture' | 'deposit'; target?: string; ids: string[]; expected: number };
+type Books = Record<string, Book>;
+// For display only. Never serialize books into the session or a save part.
+let books: Books = {};
 let token = '';
-export const setToken = (t: string): void => { token = t; };
+export const setToken = (t: string): void => { token = t; books = {}; };
+export const bookOf = (hero: string): Book | undefined => books[hero];
 
 const TIMEOUT_MS = 15_000;
 
@@ -157,7 +169,20 @@ export const moveGoogle = (code: string): Promise<{ linked: true; account: Cloud
 export const unlinkGoogle = async (): Promise<void> => { await call('DELETE', '/google'); };
 
 // --- this site's save ----------------------------------------------------------------------------------------
-export const listParts = (): Promise<{ site: string; updated: number; parts: Record<string, PartInfo> }> => json(call('GET', '/save'));
+export async function listParts() {
+  const session = token;
+  const list = await json<{ site: string; updated: number; parts: Record<string, PartInfo>; odo?: Books }>(call('GET', '/save'));
+  if (session === token) books = list.odo ?? {};
+  return list;
+}
+
+export async function odo(hero: string, request: (Order & { version: number }) | { action: 'bank'; receipt: unknown }) {
+  const session = token;
+  const result = await json<{ book: Book; version?: number; profile?: string }>(
+    call('POST', '/odo', { json: { hero, ...request } }));
+  if (session === token) books[hero] = result.book;
+  return result;
+}
 
 /** A part's content and version. */
 export async function readPart(name: string): Promise<{ value: unknown; version: number; device: string; updated: number }> {
@@ -186,8 +211,11 @@ export const writePartOnLeave = (name: string, packed: ArrayBuffer, base: number
 
 async function writePacked(name: string, packed: ArrayBuffer, base: number, device: string, keepalive: boolean): Promise<number> {
   const headers = { 'x-save-base': String(base), 'x-save-device': device };
+  const session = token;
   const answer = await call('PUT', `/save/${name}`, { body: packed, headers, keepalive });
-  return (await answer.json() as { version: number }).version;
+  const result = await answer.json() as { version: number; odo?: Books };
+  if (session === token && result.odo) books = result.odo;
+  return result.version;
 }
 
 export const deleteSave = async (): Promise<void> => { await call('DELETE', '/save'); };

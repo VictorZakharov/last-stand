@@ -79,9 +79,10 @@ services:
     mem_limit: 96MiB
   saves:
     build:
-      context: ../saves
-      dockerfile: Dockerfile
+      context: ../..
+      dockerfile: server/saves/Dockerfile
     environment:
+      FIGHT_TOKEN: ${LS_FIGHT_TOKEN:-}
       PORT: "8080"
       DATA: /data
       # (the game's pages alone: not localhost or the shared github.io, as the other two take; every other setting

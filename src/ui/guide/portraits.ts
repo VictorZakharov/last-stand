@@ -36,6 +36,7 @@ import type { Model, Profile } from '../../types';
 import { FOLK, folkStaged, isFolk, type FolkId } from './folkPortraits';
 import type { DecorId } from '../../data/decor';
 import { curioPiece } from '../../world/homeDecor';
+import { shopDecor } from '../../world/shopDecor';
 import { isDesign, type Design } from '../../furniture/data/joinery';
 import type { FurnitureId } from '../../furniture/data/furniture';
 import { disposeFurnitureModel, furnitureModel, furnitureView } from '../../furniture/ui/furnitureView';
@@ -530,8 +531,9 @@ type Shown = Pick<Model, 'root' | 'animate'>;
 function* modelOf(id: Who): Generator<void, Shown, undefined> {
   if (isCurio(id)) {
     const furniture = furnitureId(id);
-    const root = furniture ? furnitureModel(furniture) : curioPiece(id.slice('curio:'.length) as DecorId);
-    if (!root) throw new Error(`no house of records built to build the ${id} with`);
+    const piece = id.slice('curio:'.length) as DecorId;
+    const root = furniture ? furnitureModel(furniture) : curioPiece(piece) ?? shopDecor()?.portrait(piece);
+    if (!root) throw new Error(`No room available to build ${id}`);
     return { root, animate: () => undefined };
   }
   if (!id.startsWith('hero:')) {

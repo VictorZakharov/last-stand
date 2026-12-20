@@ -349,8 +349,8 @@ const commonsBeside = (rarity: CurioRarity): number => Math.min(COMMONS_BESIDE, 
 /**
  * Gear of the rarity a piece is priced in pays it, its tag's count exactly (from play, Kenneth's: "not everything
  * should cost legendaries"; any gear may pay): at the second spot, with twice the piece's count of its rarity in the
- * inventory and a few commons, the card's own pick is exactly its count of that rarity and "Enough"; the rest of them picked
- * by hand, it says he gives no change; Buy takes those picked and keeps the commons. The tag in the shop says the same
+ * inventory and a few commons, the card's own pick is exactly its count of that rarity and "Price covered"; the rest of them picked
+ * by hand, it warns that local barter gives no change. Buy takes those picked and keeps the commons. The tag in the shop says the same
  * count (`priceTag`). `canary` hands the gear back after the sale. (The pieces were all priced in legendaries once.)
  */
 async function rarityPays(lab: Lab, f: Findings, canary: boolean): Promise<void> {
@@ -384,7 +384,7 @@ async function rarityPays(lab: Lab, f: Findings, canary: boolean): Promise<void>
     f.problems.push(`the card picked ${autoLegendaries} ${rarity} of ${auto.length} for a price of ${priceTag(id)}`);
   }
   const enough = card().querySelector('.db-need')?.textContent ?? '';
-  if (!/Enough/.test(enough)) f.problems.push(`${priceTag(id)} for a price of ${priceTag(id)}: the card says "${enough}"`);
+  if (!/Price covered/.test(enough)) f.problems.push(`${priceTag(id)} for a price of ${priceTag(id)}: the card says "${enough}"`);
   for (const it of legendaries) if (!auto.includes(it.id)) await lab.clickOn(tileIn(it.id)!);
   await lab.step(2);
   const note = card().querySelector('.db-need')?.textContent ?? '';
@@ -392,7 +392,7 @@ async function rarityPays(lab: Lab, f: Findings, canary: boolean): Promise<void>
   if (!/no change/.test(note)) f.problems.push(`given far over his price, the card says "${note}"`);
   await lab.mouseTo({ x: 2, y: 2 });
   await lab.step(2);
-  f.moments.push(await lab.screen('decor-card-legendary', ['gear of its rarity picked by hand: no change given'],
+  f.moments.push(await lab.screen('decor-card-legendary', ['gear of its rarity picked by hand, local barter gives no change'],
     '#decor-buy .db-box'));
   await lab.clickOn(card().querySelector<HTMLElement>('.db-buy')!);
   await lab.step(SETTLE);

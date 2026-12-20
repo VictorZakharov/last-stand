@@ -6,6 +6,7 @@
 // whatever the link's jitter. The host hands out the party slots (0 is the host) and starts the
 // runs. Up to COOP.villagePlayers in the village, COOP.maxPlayers per run.
 import { awayToSay, heardFrom } from './afk';
+import { bankReceipt, cloudCredit } from '../loot/cloud';
 import { readingHeard, readingSaid } from './reading';
 import { ROOM_IDS, type RoomId } from '../data/houses';
 import { G } from '../state';
@@ -924,8 +925,8 @@ function onHello(from: string, m: Record<string, unknown>): void {
 }
 
 function onControl(from: string, m: Record<string, unknown>): void {
-  // (the fight's server says only what a fight's host says: who the foes a game asked about are)
   if (isFightServer(from)) {
+    if (m.t === 'odoBank') void bankReceipt(G.profile.classId, m.receipt);
     if (m.t === 'foes' && fight.server && from === simulator()) foesTold(m.list as SpawnEvent[]);
     return;
   }
@@ -1686,7 +1687,9 @@ function fightParty(): FightStart['party'] {
 
 /** A guest (or every game, in a run the server simulates): our run begun as the start asked (its fight's programs
  *  warm): the fight's countdown goes on. */
-export function sendInRun(): void { sendFight({ t: 'inrun' }); }
+export function sendInRun(): void {
+  sendFight({ t: 'inrun', odo: fight.server && !G.run?.training ? cloudCredit(G.profile.classId)?.nonce : undefined });
+}
 
 /** the least time between a guest's reports of how far its readying is (ms), and the least change that's sent */
 const READY_EVERY_MS = 250;

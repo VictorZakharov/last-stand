@@ -21,6 +21,21 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 - **What it checks of a save:** its size and shape alone (gzip of a JSON object, unpacking to 512 KB at most). Saves stay the player's own and client-authoritative: cheating is out of scope (#382).
 - **Copying production into a preview** gives each copied part a version past the preview's own. A device holding the preview's older copy is then told it changed (409), and never writes over the copy unseen. Production is never written from another site.
 
+## Odo's store credit
+
+- `odo.mjs` keeps each hero's balance in ten-thousandths alongside a site's parts, outside all ordinary save uploads and production copies. The authorized `POST /saves/odo` request and the hero part commit under one account lock in one site file. `FIGHT_TOKEN` from the relay stack enables signed bank receipts. The browser carries a one-use challenge to the dedicated fight worker and its signed receipt back. Only the worker's banked IDs and their original rarity and level can earn credit. An ordinary save's checksum is never proof. Deleting a site removes its book.
+- **A run earns credit only where its hero has been** (`openBook`, `bank` in `odo.mjs`): the fight server's receipt
+  says the run's battleground, the wave it started at (its host's word: a patched host could start at wave 999 and
+  report every kill) and the wave banked, and the book keeps the furthest wave banked by such receipts in each
+  battleground (`reached`). A run started past it is answered 200 with `unproven`, its challenge spent and nothing
+  given; one started within it gives its rewards and raises `reached` to the wave banked. A book takes its first
+  `reached` from the save's own `bestBanked` only when it opens for a hero saved before books were kept (the GET at
+  the rollout, or the first PUT over such a part, read from the stored part, never the one replacing it); a hero
+  first written with his book starts at the first wave, and a preview copying production takes production's
+  `reached` with no credit (`copiedBooks`). A guest carried past his own best by his party earns nothing there,
+  which is the price of not trusting the host. `npm run saves:test` holds it (its canary: the start check off).
+- Prices, deliveries and the shop rotation come from the game. Build the image with the repository root as context. `npm run saves:test` covers tampering, replay and simultaneous orders. A PR preview talks to the deployed services, so a new protocol needs the matching saves and fight services to test there.
+
 ## Play stats
 
 - `GET /saves/play-id` (any site's session) -> `{ id }`: the account's play id, what the game's anonymous heartbeat counts a signed-in player by, so one account on every device is one player (`src/stats/AGENTS.md`, `server/traces/AGENTS.md`). `store.playIdOf`: the first 16 bytes of HMAC-SHA256 by `play-key` (32 random bytes made once beside `accounts/`, never sent) over `"play-id/v1\n" + account id`, base64url: shaped as a browser's own id. Made again when asked, kept nowhere: the account's file doesn't change, and the traces service keeps only its own salted hash of it, so nothing in the stats leads back to an account without both services' secrets.

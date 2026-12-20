@@ -76,6 +76,10 @@ export function uiStateScreensIn(folder) {
  */
 async function stateReport(side, state, command) {
   try {
+    if (state === 'furnitureCredit') {
+      const { withCredit } = await import('../credit.mjs');
+      return await withCredit(side, () => side.command('ui', command, stateLimit(state)));
+    }
     return await side.command('ui', command, stateLimit(state));
   } catch (error) {
     const said = error instanceof Error ? error.message : String(error);

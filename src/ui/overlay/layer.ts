@@ -155,7 +155,7 @@ export class Label {
       freeSlot(this.slot);
       this.slot = null;
     }
-    this.slot ??= takeSlot(w, h);
+    this.slot ??= takeSlot(w, h, drainCaches);
     // (with no room in the atlas, painted next frame it's shown: marked painted, a co-op partner's tag that found the
     // atlas full of a fight's numbers wasn't drawn until its art next changed, its bar a step down)
     if (!this.slot) return;

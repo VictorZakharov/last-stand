@@ -10,6 +10,12 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { authenticator } from './authenticator.mjs';
+import { rewardReceipt } from '../../fight/reward.mjs';
+import { copiedBooks, openBook, order } from '../odo.mjs';
+import { stockOf } from '../../../src/loot/curioLot.ts';
+import { DECOR, RESTOCK_EVERY } from '../../../src/data/decor.ts';
+import { furnitureLot } from '../../../src/furniture/data/furnitureLot.ts';
+import { CATALOGUE } from '../../../src/furniture/data/joinery.ts';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const DATA = join(ROOT, '.tmp', `saves-test-${process.pid}`);
@@ -19,10 +25,13 @@ const OTHER_PREVIEW = 'https://pr-6.ls.wellscoped.dev';
 const COMMIT = 'https://c-0123456789ab.ls.wellscoped.dev';
 const OLD_ADDRESS = 'https://victorzakharov.github.io';
 const SETTINGS = {
+  FIGHT_TOKEN: randomBytes(32).toString('hex'),
   DATA, ORIGINS: `${PRODUCTION},https://www.last-stand.cc,https://pr-*.ls.wellscoped.dev,https://c-*.ls.wellscoped.dev,`
     + OLD_ADDRESS,
   SAVE_MAX: '4096', ACCOUNTS_PER_DAY: '100', OTHER_SITES_MAX: '3', WRITES_PER_HOUR: '40', WRITES_PER_MINUTE: '30',
 };
+/** a run that earns credit anywhere: begun at the first wave */
+const FIRST = { biome: 'crypt', start: 1, wave: 1 };
 let saves, server, base, github;
 /** PR number -> its state, as the stand-in for GitHub's API answers */
 const prStates = { 5: 'closed', 6: 'open' };
@@ -99,6 +108,149 @@ test('health says what is on, from anywhere; everything else only from the game\
   assert.equal((await call('GET', '/saves/save', { origin: 'https://evil.example' })).status, 403);
   assert.equal((await call('GET', '/saves/save', { origin: null })).status, 403);
   assert.equal((await call('GET', '/saves/save')).status, 401);
+});
+
+test('Odo accepts only attested loot, spends it once and ignores restored balances', async () => {
+  const token = await signUp(authenticator());
+  const hero = 'mage', name = 'hero.mage', key = 'last-stand.profile.mage.v1';
+  const reward = { id: 'o' + 'a'.repeat(32), rarity: 'ultimate', ilvl: 14 };
+  const other = { id: 'o' + 'b'.repeat(32), rarity: 'epic', ilvl: 12 };
+  const old = { id: 'old', rarity: 'ultimate', ilvl: 40 };
+  const stock = [{ id: 'ring', rarity: 'rare', ilvl: 2 }];
+  const profile = { classId: hero, inventory: [reward, other, old], merchant: { stock }, storeCredit: 999999999 };
+  const upload = (version, p = profile) => put(token, name, { [key]: JSON.stringify(p) }, version);
+  const view = async () => (await call('GET', '/saves/save', { token })).body.odo.mage;
+  const post = (json, as = token) => call('POST', '/saves/odo', { token: as, json: { hero, ...json } });
+  assert.equal((await post({}, null)).status, 401);
+  assert.equal((await post({ action: 'deposit', ids: ['old'] })).status, 409);
+  assert.equal((await upload(0)).status, 200);
+  const book = await view();
+  assert.equal(book.balance, 0);
+  const bank = { action: 'bank', receipt: rewardReceipt(SETTINGS.FIGHT_TOKEN, book.nonce, hero, [reward, other], FIRST) };
+  assert.equal((await post({ ...bank, receipt: { ...bank.receipt, payload: bank.receipt.payload + ' ' } })).status, 409);
+  const second = await signUp(authenticator());
+  await put(second, name, { [key]: JSON.stringify(profile) }, 0);
+  assert.equal((await post(bank, second)).status, 409);
+  assert.equal((await post(bank)).status, 200);
+  assert.equal((await post(bank)).status, 409);
+  const deposit = { action: 'deposit', ids: [reward.id], version: 1, expected: 57500000 };
+  for (const ids of [[], ['old'], ['missing'], [reward.id, reward.id], [reward.id, 'old']]) {
+    assert.equal((await post({ ...deposit, ids })).status, 400);
+  }
+  assert.equal((await post({ ...deposit, expected: 999999999 })).status, 409);
+  assert.equal((await view()).balance, 0);
+  const race = await Promise.all([post(deposit), post(deposit)]);
+  assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
+  assert.equal((await view()).balance, deposit.expected);
+  assert.deepEqual(JSON.parse(race.find(r => r.status === 200).body.profile).inventory, [other, old]);
+  assert.equal((await upload(1)).status, 409);
+  assert.equal((await upload(2, { ...profile, inventory: [reward, { ...other, ilvl: 500 }, old] })).status, 200);
+  assert.equal((await post({ ...deposit, version: 3 })).status, 400);
+  assert.equal((await post({ ...deposit, version: 3, ids: [other.id] })).status, 400);
+  assert.equal((await view()).balance, deposit.expected);
+  assert.equal((await upload(3)).status, 200);
+  const day = Math.floor(Date.now() / RESTOCK_EVERY), curio = stockOf(day)[0], design = furnitureLot(day)[0];
+  let version = 4, expected = deposit.expected;
+  const buy = (action, target, cost, ids = []) => post({ action, target, ids, version: version++, expected: expected -= cost });
+  assert.equal((await post({ action: 'gear', target: 'ring', ids: ['old'], version, expected: 999999999 })).status, 400);
+  const gear = await buy('gear', 'ring', 61875 - 420000, [other.id]);
+  assert.equal(gear.status, 200);
+  assert.equal(JSON.parse(gear.body.profile).inventory[0].id, 'ring');
+  const display = await buy('curio', curio, DECOR[curio].price * 10000);
+  assert.equal(display.status, 200);
+  assert.equal(Object.values(JSON.parse(display.body.profile).curioOrders)[0].id, curio);
+  const home = await buy('furniture', design, CATALOGUE[design].price * 10000);
+  assert.equal(home.status, 200);
+  assert.ok(JSON.parse(home.body.profile).furnitureOrders[design] > Date.now());
+  assert.equal((await view()).balance, expected);
+  const stored = await call('GET', '/saves/save/' + name, { token });
+  const saved = JSON.parse(JSON.parse(gunzipSync(stored.body))[key]);
+  assert.equal(saved.storeCredit, undefined);
+  assert.deepEqual(saved.inventory.map(it => it.id), ['ring', reward.id, 'old']);
+
+  // A mixed offer spends its verified piece too, with no change from legacy gear.
+  const fresh = { ...reward, id: 'o' + 'c'.repeat(32) };
+  const receipt = rewardReceipt(SETTINGS.FIGHT_TOKEN, (await view()).nonce, hero, [fresh], FIRST);
+  assert.equal((await post({ action: 'bank', receipt })).status, 200);
+  const mixed = { ...profile, inventory: [old, fresh] };
+  assert.equal((await upload(version++, mixed)).status, 200);
+  assert.equal((await buy('gear', 'ring', 0, [old.id, fresh.id])).status, 200);
+  assert.equal((await view()).balance, expected);
+  assert.equal((await upload(version++, mixed)).status, 200);
+  assert.equal((await post({ ...deposit, version, ids: [fresh.id] })).status, 400);
+
+  // A bank whose upload hasn't landed yet keeps its rewards through the next bank.
+  const late = { ...reward, id: 'o' + 'd'.repeat(32) }, later = { ...reward, id: 'o' + 'e'.repeat(32) };
+  for (const it of [late, later]) {
+    const signed = rewardReceipt(SETTINGS.FIGHT_TOKEN, (await view()).nonce, hero, [it], FIRST);
+    assert.equal((await post({ action: 'bank', receipt: signed })).status, 200);
+  }
+  assert.equal((await upload(version++, { ...profile, inventory: [late, later] })).status, 200);
+  const both = { action: 'deposit', ids: [late.id, later.id], version, expected: expected + 2 * deposit.expected };
+  assert.equal((await post(both)).status, 200);
+});
+
+test('Odo gives credit only for runs begun where the hero has banked before', async () => {
+  const token = await signUp(authenticator());
+  const hero = 'ranger', name = 'hero.ranger', key = 'last-stand.profile.ranger.v1';
+  const piece = n => ({ id: 'o' + String(n).repeat(32), rarity: 'epic', ilvl: 12 });
+  // (his own save says he banked wave 40: a hero first written with his book has no say in where it lets him start)
+  const profile = { classId: hero, inventory: [], records: { bestBanked: { crypt: 40 } } };
+  assert.equal((await put(token, name, { [key]: JSON.stringify(profile) }, 0)).status, 200);
+  const view = async () => (await call('GET', '/saves/save', { token })).body.odo.ranger;
+  const bank = async (gear, run) => call('POST', '/saves/odo', { token, json: { hero, action: 'bank',
+    receipt: rewardReceipt(SETTINGS.FIGHT_TOKEN, (await view()).nonce, hero, gear, run) } });
+  assert.deepEqual((await view()).reached, {});
+  const skipped = await bank([piece(1)], { biome: 'crypt', start: 40, wave: 40 });
+  assert.equal(skipped.status, 200);
+  assert.equal(skipped.body.unproven, true);
+  assert.deepEqual((await view()).rewards, {});
+  assert.deepEqual((await view()).reached, {}, 'a run begun past his book moves it nowhere');
+  // Climbed from the first wave, the waves banked open as starts, in that battleground alone.
+  assert.equal((await bank([piece(2)], { biome: 'crypt', start: 1, wave: 6 })).body.unproven, undefined);
+  assert.deepEqual((await view()).reached, { crypt: 6 });
+  assert.equal((await bank([piece(3)], { biome: 'crypt', start: 6, wave: 7 })).body.unproven, undefined);
+  assert.equal((await bank([piece(4)], { biome: 'crypt', start: 8, wave: 8 })).body.unproven, true);
+  assert.equal((await bank([piece(5)], { biome: 'forest', start: 2, wave: 2 })).body.unproven, true);
+  assert.deepEqual(Object.keys((await view()).rewards).sort(), [piece(2).id, piece(3).id]);
+  assert.deepEqual((await view()).reached, { crypt: 7 });
+  for (const run of [undefined, { biome: 'crypt', start: 0, wave: 1 }, { biome: 'crypt', start: 2, wave: 1 },
+    { biome: 'Crypt!', start: 1, wave: 1 }, { biome: 'crypt', start: 1, wave: 1001 }]) {
+    const nonce = (await view()).nonce;
+    const receipt = rewardReceipt(SETTINGS.FIGHT_TOKEN, nonce, hero, [piece(6)], FIRST);
+    const payload = JSON.stringify({ ...JSON.parse(receipt.payload), run });
+    const forged = rewardReceipt(SETTINGS.FIGHT_TOKEN, nonce, hero, [piece(6)], run ?? {});
+    const sent = run ? forged : { payload, signature: receipt.signature };
+    const answer = await call('POST', '/saves/odo', { token, json: { hero, action: 'bank', receipt: sent } });
+    assert.equal(answer.status, run ? 400 : 409, JSON.stringify(run));
+  }
+});
+
+test('a hero saved before his book opens it from his save as stored, once', () => {
+  const hero = 'warrior', key = 'last-stand.profile.warrior.v1';
+  const part = records => ({ version: 1, data: gzipSync(JSON.stringify({ [key]: JSON.stringify({ classId: hero,
+    inventory: [], records }) })).toString('base64') });
+  const before = { parts: { 'hero.warrior': part({ bestBanked: { crypt: 30, forest: 'x', 'Bad!': 9 } }) } };
+  openBook(before, 'hero.warrior', true);
+  assert.deepEqual(before.odo.warrior.reached, { crypt: 30 });
+  openBook(before, 'hero.warrior', true);
+  before.parts['hero.warrior'] = part({ bestBanked: { crypt: 900 } });
+  openBook(before, 'hero.warrior', true);
+  assert.deepEqual(before.odo.warrior.reached, { crypt: 30 }, 'opened once, never again from a later save');
+  const fresh = { parts: { 'hero.warrior': part({ bestBanked: { crypt: 30 } }) } };
+  openBook(fresh, 'hero.warrior');
+  assert.deepEqual(fresh.odo.warrior.reached, {});
+  const copied = copiedBooks({ odo: { warrior: { ...before.odo.warrior, balance: 70000, rewards: { a: {} } } } });
+  assert.deepEqual(copied.warrior.reached, { crypt: 30 });
+  assert.equal(copied.warrior.balance, 0);
+  assert.notEqual(copied.warrior.nonce, before.odo.warrior.nonce);
+  // (seeded at 30, a run begun there earns)
+  const receipt = rewardReceipt('k', before.odo.warrior.nonce, hero,
+    [{ id: 'o' + '7'.repeat(32), rarity: 'rare', ilvl: 30 }], { biome: 'crypt', start: 30, wave: 31 });
+  const banked = order(before, { hero, action: 'bank', receipt }, 'k', Date.now(), 512 << 10);
+  assert.equal(banked.status, 200);
+  assert.equal(banked.body.unproven, undefined);
+  assert.deepEqual(before.odo.warrior.reached, { crypt: 31 });
 });
 
 test('a passkey makes an account, signs in again, and only once per challenge', async () => {
@@ -254,7 +406,11 @@ test('a separately signed-in preview copies production with a one-time productio
   const copied = await call('POST', '/saves/copy-production', { origin: PREVIEW, token: preview, json: { code } });
   assert.equal(copied.status, 200, copied.body);
   assert.equal((await call('POST', '/saves/copy-production', { origin: PREVIEW, token: preview, json: { code } })).status, 401);
-  const parts = (await call('GET', '/saves/save', { origin: PREVIEW, token: preview })).body.parts;
+  const listing = () => call('GET', '/saves/save', { origin: PREVIEW, token: preview });
+  const { parts, odo } = (await listing()).body;
+  assert.equal(odo.mage.balance, 0);
+  assert.equal(odo.mage.nonce, (await listing()).body.odo.mage.nonce);
+  assert.notEqual(odo.mage.nonce, (await call('GET', '/saves/save', { token })).body.odo.mage.nonce);
   assert.deepEqual(Object.keys(parts).sort(), ['hero.mage', 'shared'], 'production\'s whole');
   assert.equal(parts['hero.mage'].version, 2, 'past the preview\'s own');
   const mage = await call('GET', '/saves/save/hero.mage', { origin: PREVIEW, token: preview });

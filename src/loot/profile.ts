@@ -136,6 +136,7 @@ function read(key: string, classId: string, repair?: { needed: boolean }): Profi
   const p = JSON.parse(raw);
   if (!p || !p.equipped || !Array.isArray(p.stash)) return null;
   const strict = checkSum(p) === 'bad';
+  delete p.storeCredit; // Untrusted balances from early shop previews never carry over.
   // Early Homestead preview saves used the curio's "globe" key for the floor globe too.
   for (const table of [p.furniture?.layout, p.furnitureOrders]) {
     if (table && typeof table === 'object' && Object.hasOwn(table, 'globe')) {

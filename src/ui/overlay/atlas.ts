@@ -107,7 +107,7 @@ function sizeClass(w: number, h: number): { w: number; h: number } | null {
 }
 
 /** A slot for a label of `w` by `h` px, or null when none fits (the atlas is full: the label isn't drawn). */
-export function takeSlot(w: number, h: number): Slot | null {
+export function takeSlot(w: number, h: number, drain?: () => void): Slot | null {
   const size = sizeClass(Math.max(1, w), Math.max(1, h));
   if (!size) return null;
   const given = reuse(size.h, Math.max(1, w), Math.max(1, h));
@@ -115,6 +115,14 @@ export function takeSlot(w: number, h: number): Slot | null {
   let shelf = shelves.find((s) => s.h === size.h && s.used + size.w <= side);
   if (!shelf) {
     if (nextY + size.h + GUTTER > side) {
+      // Idle labels still count as live until the next repack. Release them
+      // before deciding whether a repack would make room for a tall picture. Once a drain made no room the atlas
+      // is full till it's packed again: draining at every refused label after that threw the warm pool away and
+      // painted it again, frame after frame, in a fight's crowd of numbers.
+      if (drain && !full) {
+        drain();
+        return takeSlot(w, h);
+      }
       full = true;
       wantedArea = size.w * size.h;
       if (!crowded()) cramped = roomier < MOST_ROOMIER && side < MOST_SIDE;
