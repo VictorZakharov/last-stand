@@ -64,6 +64,8 @@ behaviour is the game's to test. What moves to Bulwark from it is the casts' lig
 
 ## Code that could be Bulwark's features (first pass)
 
+A first pass by directory; the systems themselves, read from the code area by area, are `docs/research/engine-systems.md`.
+
 The repository holds 676k lines of TypeScript, JavaScript and SCSS: the game 350k, its tools 317k (the lab's page
 measures alone 237k). Generic systems in the game, by lines:
 
