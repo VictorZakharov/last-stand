@@ -201,6 +201,7 @@ const WORKER_NEAR = 12;
 
 /** the scenes whose rooms' lives have begun what they wait on (`aheadNear`) */
 const AHEAD_BEGUN = new Set<RoomId>();
+let nextDistantDoor = 2;
 
 /** What the lives of scene `id`'s rooms wait on begun, once (`beginAhead`, world/roomFinish.ts): the Homestead's
  *  bust's stone parts, made by a worker of its own in some 1.3 s, which a hold begun at the door waited out (its
@@ -217,12 +218,20 @@ function aheadNear(id: RoomId): void {
  *  update. */
 export function roomsNear(at: { x: number; z: number }): void {
   if (!ROOMS_AHEAD.on) return;
+  // The starting square can have four doors within 12 m. Loading four worker
+  // modules and the bust together competed with the first live frames. Keep
+  // nearer doors ready, and always honour a door prompt or a walk straight in.
   for (const id of ROOM_IDS) {
     // (nor a house built only as it's first needed, `later`: the chair field's way in is on the square, and standing
     // by it fetched its game, a chunk of its own: game/chairFieldStep.ts)
     if (HOUSES[id].from || HOUSES[id].within || HOUSES[id].later) continue;
     const door = houseDoor(id);
-    if (Math.hypot(at.x - door.x, at.z - door.z) >= WORKER_NEAR) continue;
+    const distance = Math.hypot(at.x - door.x, at.z - door.z);
+    if (distance >= WORKER_NEAR) continue;
+    if (distance >= 5 && !AHEAD_BEGUN.has(sceneOf(id))) {
+      if (G.time < nextDistantDoor) continue;
+      nextDistantDoor = G.time + 0.35;
+    }
     for (const room of roomsOfScene(id)) readyRoomWorker(room);
     aheadNear(sceneOf(id));
   }
