@@ -582,9 +582,16 @@ export class Player {
   /** the heroes built so far (a build is 100 to 200 ms: `lab behind` counts those a hero's choice makes) */
   static built = 0;
 
+  /** Only the constructor adds the player to the scene and activates the
+   *  shared lights. The detached model can be built while the village uploads. */
+  static modelInSteps(classId: string, look?: HeroLook): ReturnType<typeof modelSteps> {
+    const model = CLASSES[classId].model;
+    return modelSteps(model, look && headOfPreset(model, look.preset));
+  }
+
   /** Class `classId`'s hero built a piece at a time (`models/steps.ts`): his model's pieces, then the rest. */
   static *inSteps(classId: string, equipped: Profile['equipped'], local = true, look?: HeroLook, spare = false): Generator<void, Player, undefined> {
-    const model = yield* modelSteps(CLASSES[classId].model, look && headOfPreset(CLASSES[classId].model, look.preset));
+    const model = yield* Player.modelInSteps(classId, look);
     yield;
     return new Player(classId, equipped, local, model, look, spare);
   }

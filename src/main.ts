@@ -338,46 +338,49 @@ async function boot() {
     earlyVillage.stage.place();
     prepareClusters(earlyVillage.handle);
   }
-  // The map needs the village plan, not its GPU buffers. Paint the folds between
-  // uploads instead of adding a second series of frame waits after them.
-  initVillageMap({ go: goUse, walk: goTo });
-  const map = earlyVillage ? layOutMapAheadPaced('folding', painted) : undefined;
-  await compileTheBiome(returning);
   let lighting: Promise<void> | undefined;
-  if (earlyVillage) {
-    await earlyVillage.warmLampCasters();
+  const rehearsePanels = RUST.backend !== 'webgpu';
+  const uploadVillage = async () => {
+    // The map needs only the village plan. Paint its folds between uploads.
+    initVillageMap({ go: goUse, walk: goTo });
+    const map = earlyVillage ? layOutMapAheadPaced('folding', painted) : undefined;
+    await compileTheBiome(returning);
+    if (earlyVillage) {
+      await earlyVillage.warmLampCasters();
+      await painted();
+      drawVillageAhead();
+      lighting = earlyVillage.bakeWhileCovered();
+      await painted();
+    }
+    // WebGL2 rehearses hidden panels under the loading screen. WebGPU
+    // lays out the live HUD and stowed bag on entering the village.
+    if (rehearsePanels) {
+      seeThroughLoading(true);
+      layOutMenuAhead();
+    }
+    await (map ?? layOutMapAheadPaced('folding', painted));
+    await loadingStep('Summoning the hero', 0.3);
+  };
+  const buildHero = async () => {
+    // Engraving already waits for steel. Keep the embroidery and first model
+    // slice in separate tasks on phones (trace 6XTD-NVBS).
+    await Promise.all([hands, heads, engraving]);
     await painted();
-    drawVillageAhead();
-    lighting = earlyVillage.bakeWhileCovered();
+    coatPanels();
     await painted();
-  }
-  // (the lobby's panels rastered under the loading screen while the hero is built: ui/menus.ts)
-  // (the loading screen seen through by a thousandth while the lobby's UI is rehearsed under it: opaque, Chrome
-  // rastered and drew none of what it covered, ui/loading.ts)
-  // First visits open on the hall. Leave the village dialogs closed until needed.
-  if (!openingHall) {
-    seeThroughLoading(true);
-    layOutMenuAhead();
-  }
-  // (and the village's map over it unseen, half folded, then flat once he's built: ui/villageMap.ts)
-  await (map ?? layOutMapAheadPaced('folding', painted));
-
-  await loadingStep('Summoning the hero', 0.3);
-  await hands;
-  // (the heroes' engraving is painted over the steel's map as they're built)
-  await textures.ready('steel');
-  await Promise.all([heads, engraving]);
-  // (each piece below a task of its own, a frame painted before it: run on in the workers' reply, the embroidery, the
-  // folk and his build's first slice were one task of 2.7 s on a phone, its loading screen still: trace 6XTD-NVBS)
+    const profile = loadProfile(savedClass());
+    const look = profileLook(profile);
+    const model = await builtInSlices(Player.modelInSteps(profile.classId, look), painted);
+    return { profile, look, model };
+  };
+  // WebGL2 borrows the engine during linking. On WebGPU fill the upload
+  // waits with model slices, keeping the hero out of the early village draw.
+  const uploading = uploadVillage();
+  if (!earlyVillage) await uploading;
+  const [, { profile, look, model }] = await Promise.all([uploading, buildHero()]);
   await painted();
-  // (the mage's embroidery painted now, whoever's shown: painted in his build behind the lobby, it held a frame)
-  coatPanels();
-  // (the houses' folk are built as their house is first walked into, game/rooms.ts: built here, under a step of
-  // their own, they were two tasks of 2.7 and 4.1 s on a player's laptop, #838)
-  await painted();
-  G.profile = loadProfile(savedClass());
-  G.player = await builtInSlices(Player.inSteps(G.profile.classId, G.profile.equipped, true, profileLook(G.profile)),
-    () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve))));
+  G.profile = profile;
+  G.player = new Player(profile.classId, profile.equipped, true, model, look);
   G.players = [G.player];
   // A new player's selection models upload all their meshes, including hidden gear.
   // Give the real row the frames between menu layouts and shader submissions.
@@ -391,11 +394,11 @@ async function boot() {
   // (a frame painted between the boot's long pieces, so the loading screen moves on)
   await painted();
   layOutMapAhead('flat');
-  if (!openingHall) slideMenuAhead(true);
+  if (rehearsePanels) slideMenuAhead(true);
   // (what the lobby can do compiled with him, before its page is laid out: game/warmup.ts)
   await compileTheLobby();
   await painted();
-  if (!openingHall) slideMenuAhead(false);
+  if (rehearsePanels) slideMenuAhead(false);
 
   initHud();
   initTouch({
@@ -408,12 +411,12 @@ async function boot() {
   initPerfHud(renderer);
   initTraceConsent();
   // (the slow game's prompt laid out under it too: perf/consent.ts)
-  if (!openingHall) layOutAskAhead(true);
+  if (rehearsePanels) layOutAskAhead(true);
   initNetHud();
   initBattleLog();
   buildHotbar(G.player);
   // (the run's HUD rastered under the loading screen, as the lobby's panels are: ui/hud.ts)
-  if (!openingHall) {
+  if (rehearsePanels) {
     layOutHudAhead();
     showHud(true, true, true);
     await drawn();
@@ -432,7 +435,7 @@ async function boot() {
   // (the rehearsed panels given his gear while they lie over the loading screen: rendered first at the lobby's entry,
   // into panels stowed (unseen, drawn by nothing), his items were rastered at the chest's first opening, 0.4 to 1.9 s
   // of a first visit's GPU process)
-  if (!openingHall) renderMenu();
+  if (rehearsePanels) renderMenu();
   await painted();
   initVillage({ use: useObject, leave: leaveObject, active: villageActive, shows: objectShows });
   // (in or out of a house: what was open put away, the partners told and shown only where they stand)
@@ -444,7 +447,7 @@ async function boot() {
   // (a player alone at the rack is walked to the campfire, where a party is gathered)
   initPvp(() => { const fire = villageObject('campfire'); if (fire) goUse(fire); }, biomeFirst(whenWarm(['fight'], startDuel, READYING.fight), startDuel, () => setupNow().ground));
   // (how to play laid out under the loading screen: ui/menus.ts)
-  if (!openingHall) layOutHelpAhead(true);
+  if (rehearsePanels) layOutHelpAhead(true);
   initTrainingTracker();
   initQuestTracker();
   initCrestBlow();
@@ -466,7 +469,7 @@ async function boot() {
   onHeroWrittenElsewhere(() => G.player.cls.id, () => G.mode === 'menu' && !tradeBusy(), heroWrittenElsewhere);
   initReadying();
   // (the fight's loading bar rastered under the loading screen too, hidden as the lobby is entered: ui/readying.ts)
-  if (!openingHall) layOutReadyingAhead();
+  if (rehearsePanels) layOutReadyingAhead();
   pr1339Floor(() => G.profile?.classId, () => (G.mode === 'menu' && G.player ? groundDrops().filter((d) => Math.hypot(d.x - G.player.pos.x, d.z - G.player.pos.z) < 8).length : 1), throwItem); // PR 1339's floor
   // Mark stored pickups as new. An item put straight on the hero is already visible.
   initGround((it) => {
@@ -564,6 +567,9 @@ async function boot() {
     // A second check from the default camera would also draw the practice samples.
     if (firstVisit) return;
     await prepareFirstScene();
+    // On return there is no hall to build. Overlap the charge with the
+    // covered village draws, keeping the complete-frame check before reveal.
+    finishLoadingBar();
     // The village's grid builds in slices. Start it before the first live frame has to
     // share its budget with both pathfinding and the lobby's models.
     prepareWalks(HERO_RADIUS);
@@ -598,7 +604,7 @@ async function boot() {
   // first visit is as smooth without it, its worst frame 14 ms against 21 (`npm run stalls -- --scenario walks
   // --stops stash`), where the rehearsal held the loading screen still 250 ms with its animations paused)
   layOutMapAhead('done');
-  if (!openingHall) {
+  if (rehearsePanels) {
     layOutAskAhead(false);
     layOutHelpAhead(false);
     seeThroughLoading(false);
