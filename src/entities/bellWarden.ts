@@ -21,6 +21,7 @@ import { CANTOR } from '../data/foes/cantor';
 import { WAVES } from '../data/waves';
 import { ARENA, BLOCK, partyScale } from '../data/balance';
 import { hurtPlayer, trainingFoesLive } from '../combat/damage';
+import { heroesJudgedHere } from '../net/role';
 import { soundRing } from '../fx/effects';
 import { smokePuff } from '../fx/particles';
 import { flash } from '../fx/lights';
@@ -35,6 +36,7 @@ import { claimBeat, telegraphShare, telegraphed, telegraphTime } from './bossKit
 import { bossHooks } from './bossHooks';
 import { fx } from './enemyAI';
 import type { Enemy } from './enemy';
+import type { Player } from './player';
 import type { FoeMove } from './foeMoves';
 
 const B = BELL_WARDEN;
@@ -112,20 +114,21 @@ export function tollAt(id: number, x: number, z: number, damage: number): void {
   const t = B.toll, foe = G.enemies.find((e) => e.id === id) ?? null;
   const size = foe ? foe.height / foe.model.height : 1;
   const pos = { x, z };
-  let judged = false;
+  const judged = new Set<Player>();
   soundRing(pos, {
     color: TOLL_COLOR, speed: t.speed, reach: t.reach, from: 1.5 * size, intensity: 0.84,
     onStep: (r0, r1) => {
-      const p = G.player;
-      if (judged || !p.active) return;
-      const d = Math.hypot(p.pos.x - x, p.pos.z - z);
-      if (d + p.radius < r0 || d - p.radius > r1) return;
-      judged = true;
-      if (r1 > t.stunsTo || p.airborne) return;
-      const facing = angleOff(Math.atan2(x - p.pos.x, z - p.pos.z), p.facing) < BLOCK.arc;
-      hurtPlayer(p, damage * t.hurt, 'physical', new Vec3(x, 0, z), { foe, attack: 'toll' });
-      if (p.shieldRaised && facing) return;
-      p.stunAfterGrace(t.stun);
+      for (const p of heroesJudgedHere()) {
+        if (judged.has(p) || !p.active) continue;
+        const d = Math.hypot(p.pos.x - x, p.pos.z - z);
+        if (d + p.radius < r0 || d - p.radius > r1) continue;
+        judged.add(p);
+        if (r1 > t.stunsTo || p.airborne) continue;
+        const facing = angleOff(Math.atan2(x - p.pos.x, z - p.pos.z), p.facing) < BLOCK.arc;
+        hurtPlayer(p, damage * t.hurt, 'physical', new Vec3(x, 0, z), { foe, attack: 'toll' });
+        if (p.shieldRaised && facing) continue;
+        p.stunAfterGrace(t.stun);
+      }
     },
   });
   bellSounds.toll(t.soft, t.pitch);
@@ -138,17 +141,24 @@ export function tollAt(id: number, x: number, z: number, damage: number): void {
 // --- its ghost seizing a hero (every game its own hero, as its screen shows the ghost) -----------------------
 
 /** A hero being carried off by a ghost: which, where from and to, how long it's been, and the bell he was seized by. */
-interface Seized { ghost: number; from: Vec3; to: Vec3; t: number; foe: Enemy }
-/** this game's hero's seizing, if he's being carried; each bell's ghost's rest (s); his grace after a drop */
-let seized: Seized | null = null;
+interface Seized { p: Player; ghost: number; from: Vec3; to: Vec3; t: number; foe: Enemy }
+/** the heroes judged here being carried, by the bell whose ghost carries each; each bell's ghost's rest (s); each
+ *  hero's grace after a drop */
+const seized = new Map<Enemy, Seized>();
 const rests = new WeakMap<Enemy, number[]>();
-let graceUntil = -Infinity;
+const graces = new WeakMap<Player, number>();
+const carried = (p: Player): boolean => [...seized.values()].some((s) => s.p === p);
+/** a hero's grace's end, forgotten when further off than a whole one (the lab's set-ups start the game's clock anew) */
+function graceOf(p: Player): number {
+  const until = graces.get(p) ?? -Infinity;
+  return until - G.time > B.carry.grace ? -Infinity : until;
+}
 const _ghost = new Vec3(), _held = new Vec3();
 
 /**
- * Each frame on every game: the bell's ghost dives at this game's hero, or carries him, as this game shows the ghost,
- * as each game judges its own hero's hits: no message carries it. A partner's copy isn't shown carried (its game's
- * reports place it on the ground).
+ * Each frame on every game: the bell's ghost dives at a hero this game judges (its own, an AI hero it drives), or
+ * carries him, as this game shows the ghost, as each game judges its own heroes' hits: no message carries it. A
+ * partner's copy isn't shown carried (its game's reports place it on the ground).
  */
 function haunt(e: Enemy, dt: number): void {
   const ghosts = e.model.root.userData.ghosts as GhostsSeen | undefined;
@@ -157,37 +167,42 @@ function haunt(e: Enemy, dt: number): void {
   rests.set(e, rest);
   for (let i = 0; i < rest.length; i++) rest[i] = Math.max(0, rest[i] - dt);
   // (a bell cleared away without dying, a run left, lets go of the hero it carried)
-  if (seized && !G.enemies.includes(seized.foe)) { G.player.lift = 0; seized = null; }
-  if (seized?.foe === e) { carry(seized, ghosts, dt); return; }
-  // (a grace further off than a whole one is from a clock set back since: the lab's set-ups start the game's anew)
-  if (graceUntil - G.time > B.carry.grace) graceUntil = -Infinity;
+  for (const [bell, s] of seized) if (!G.enemies.includes(bell)) { s.p.lift = 0; seized.delete(bell); }
+  const held = seized.get(e);
+  if (held) { carry(held, ghosts, dt); return; }
   dive(e, ghosts, rest, dt);
 }
 
 /** A ghost's dive at this game's hero: rising over him as it shrieks, then swooping at where he stood. */
-interface Dive { ghost: number; t: number; from: Vec3; spot: Vec3 | null }
+interface Dive { p: Player; ghost: number; t: number; from: Vec3; spot: Vec3 | null }
 const dives = new WeakMap<Enemy, Dive>();
 
 /**
- * Its ghost (`BELL_WARDEN.dive`): a hero come within `near` m of the bell is dived at. The ghost rises over him
+ * Its ghost (`BELL_WARDEN.dive`): a hero judged here come within `near` m of the bell is dived at, the nearest. The ghost rises over him
  * shrieking for `warn` s, following him, then swoops at where he stands; if he's still within `catch` m of that spot as
  * it comes down, it seizes him.
  */
 function dive(e: Enemy, ghosts: GhostsSeen, rest: number[], dt: number): void {
-  const p = G.player, g = B.dive;
-  const free = !seized && p.active && !p.seized && !p.stunned && G.time >= graceUntil
+  const g = B.dive;
+  const free = (p: Player): boolean => !carried(p) && p.active && !p.seized && !p.stunned && G.time >= graceOf(p)
     && (!e.training || trainingFoesLive());
   let d = dives.get(e);
   if (!d) {
-    if (!free || rest[0] > 0 || !ghosts.freeAt(0, _ghost)) return;
-    if (Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) > g.near + e.radius) return;
-    d = { ghost: 0, t: 0, from: _ghost.clone(), spot: null };
+    if (rest[0] > 0 || !ghosts.freeAt(0, _ghost)) return;
+    let near = g.near + e.radius, target: Player | null = null;
+    for (const p of heroesJudgedHere()) {
+      const off = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
+      if (off <= near && free(p)) { near = off; target = p; }
+    }
+    if (!target) return;
+    d = { p: target, ghost: 0, t: 0, from: _ghost.clone(), spot: null };
     dives.set(e, d);
     bellSounds.shriek();
   }
+  const p = d.p;
   d.t += dt;
   // (a hero gone, down or seized by another meanwhile: the ghost breaks off)
-  if (!free) { endDive(e, d, ghosts, rest); return; }
+  if (!free(p)) { endDive(e, d, ghosts, rest); return; }
   if (d.t < g.warn) {
     // (up over him from where it was, following him, its shriek the warning)
     const k = d.t / g.warn, ease = k * k * (3 - 2 * k);
@@ -204,7 +219,7 @@ function dive(e: Enemy, ghosts: GhostsSeen, rest: number[], dt: number): void {
   const caught = !p.dash && !p.airborne && Math.hypot(p.pos.x - d.spot.x, p.pos.z - d.spot.z) <= g.catch;
   endDive(e, d, ghosts, rest);
   if (!caught || !p.seize(B.carry.carry + B.carry.fall)) return;
-  seized = { ghost: d.ghost, from: p.pos.clone(), to: dropSpot(e, p.pos), t: 0, foe: e };
+  seized.set(e, { p, ghost: d.ghost, from: p.pos.clone(), to: dropSpot(e, p.pos, p.radius), t: 0, foe: e });
   e.onDeath.push(() => letGoOf(e));
   bellSounds.grab();
 }
@@ -217,20 +232,20 @@ function endDive(e: Enemy, d: Dive, ghosts: GhostsSeen, rest: number[]): void {
 }
 
 /** Where a hero seized at `at` is dropped: `away` m on out from the bell, inside the arena and clear of the props. */
-function dropSpot(e: Enemy, at: Vec3): Vec3 {
+function dropSpot(e: Enemy, at: Vec3, radius: number): Vec3 {
   const out = new Vec3(at.x - e.pos.x, 0, at.z - e.pos.z);
   if (out.lengthSq() < 1e-6) out.set(0, 0, 1);
   out.normalize().multiplyScalar(B.carry.away).add(at);
   const r = Math.hypot(out.x, out.z), most = ARENA.radius - 1.5;
   if (r > most) out.multiplyScalar(most / r);
   out.y = 0;
-  resolveWorld(out, G.player.radius);
+  resolveWorld(out, radius);
   return out;
 }
 
 /** A seized hero carried on by `dt`: up and out under his ghost, then let fall, hurt as he lands. */
 function carry(s: Seized, ghosts: GhostsSeen, dt: number): void {
-  const p = G.player, g = B.carry;
+  const p = s.p, g = B.carry;
   s.t += dt;
   if (!p.active) { letGoOf(s.foe); return; }
   const k = Math.min(1, s.t / g.carry), ease = k * k * (3 - 2 * k);
@@ -252,15 +267,16 @@ function carry(s: Seized, ghosts: GhostsSeen, dt: number): void {
   addShake(0.25);
   sfx.bodyFall(1);
   letGoOf(s.foe);
-  graceUntil = G.time + g.grace;
+  graces.set(p, G.time + g.grace);
 }
 
 /** The seized hero let go (landed, the bell dead, he fell): on the ground again, his ghost free. */
 function letGoOf(e: Enemy): void {
-  if (seized?.foe !== e) return;
-  (e.model.root.userData.ghosts as GhostsSeen | undefined)?.hold(seized.ghost, null);
-  G.player.lift = 0;
-  seized = null;
+  const s = seized.get(e);
+  if (!s) return;
+  (e.model.root.userData.ghosts as GhostsSeen | undefined)?.hold(s.ghost, null);
+  s.p.lift = 0;
+  seized.delete(e);
 }
 
 // (each frame on every game: its ghost, from the toolkit's frame hook)

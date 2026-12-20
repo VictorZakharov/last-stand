@@ -199,7 +199,7 @@ const skill: InstantSkill = {
       }
       _rushFoes.length = 0;
       // (its load slows it from its own pace, and at its most, or at a boss, it stops where it is: his own game's)
-      if (def.push && player.local && d.t < d.dur) {
+      if (def.push && player.driven && d.t < d.dur) {
         const pace = blocked ? 0 : paceOf(def.push, loadOf(def.push, carried, player.stats.damagePct));
         if (pace <= 0) player.haltDash();
         else {
@@ -212,7 +212,7 @@ const skill: InstantSkill = {
         arrive(p.clone(), dir);
         throwPloughed(player, dir);
         // (his own game judges the stun and tells the partners': on theirs the foes it met are their own copies)
-        if (def.ram && player.local) player.stun(stunOf(def.ram, weight));
+        if (def.ram && player.driven) player.stun(stunOf(def.ram, weight));
       }
     } });
     myDash = player.dash;

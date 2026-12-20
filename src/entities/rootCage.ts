@@ -20,6 +20,7 @@ import { Mesh, Quat, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { ROOTMOTHER } from '../data/foes/rootmother';
 import { hurtPlayer } from '../combat/damage';
+import { heroesJudgedHere } from '../net/role';
 import { addEffect, crackDecal } from '../fx/effects';
 import { scorchMark } from '../fx/marks';
 import { burst, debris, smokePuff } from '../fx/particles';
@@ -321,19 +322,20 @@ export function crushAt(id: number, x: number, z: number, bx: number, bz: number
   flash({ color: AMBER, intensity: 10, distance: 9, life: 0.6, pos: { x, y: 1.2, z } });
   addShake(0.8);
   rootSounds.slam();
-  const p = G.player;
-  if (!p.active) return;
-  const rx = p.pos.x - x, rz = p.pos.z - z, d = Math.hypot(rx, rz);
-  if (d > C.radius + w.reach) return;
-  const blocked = p.shieldRaised;
   const from = new Vec3(bx, 0, bz);
-  const hurt = hurtPlayer(p, damage * w.hurt, 'physical', from, { foe, attack: 'crush' });
-  if (log) {
-    log.hurt = hurt;
-    log.blocked = blocked;
+  for (const p of heroesJudgedHere()) {
+    if (!p.active) continue;
+    const rx = p.pos.x - x, rz = p.pos.z - z, d = Math.hypot(rx, rz);
+    if (d > C.radius + w.reach) continue;
+    const blocked = p.shieldRaised;
+    const hurt = hurtPlayer(p, damage * w.hurt, 'physical', from, { foe, attack: 'crush' });
+    if (log && p === G.player) {
+      log.hurt = hurt;
+      log.blocked = blocked;
+    }
+    const out = d > 0.1 ? 1 / d : 0;
+    p.knock.set(rx * out * w.knock, 0, rz * out * w.knock);
   }
-  const out = d > 0.1 ? 1 / d : 0;
-  p.knock.set(rx * out * w.knock, 0, rz * out * w.knock);
 }
 
 /** A root's life as the fight's owner deals it (`cageRoot` fx), found by where its foot stands: a guest's copy. */

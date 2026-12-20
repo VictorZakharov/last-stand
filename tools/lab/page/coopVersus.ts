@@ -12,6 +12,11 @@ import {
 import { flyTo, pressMove, versusGrey } from '../../../src/game/versus';
 import { movesOf } from '../../../src/entities/foeMoves';
 import { moveMade } from '../../../src/entities/possessed';
+import { input, pointerWanted } from '../../../src/core/input';
+import { viewMode, type ViewMode } from '../../../src/core/renderer';
+import { framesSeen, killFoe, pressView, sidesShown, type FrameSeen } from './coopVersusSides';
+import { enemyById } from '../../../src/entities/enemyAI';
+import * as ownFoeLead from '../../../src/net/ownFoeLead';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { Lab } from './lab';
 
@@ -46,6 +51,10 @@ export interface VersusSeen {
   made: number;
   /** the foes alive here that could be possessed */
   free: number;
+  /** the game wants the pointer for mouse look (the close views in a fight) */
+  look: boolean;
+  /** the view it shows */
+  view: ViewMode;
 }
 
 /** the moves the simulator made, counted (`watch`) */
@@ -81,6 +90,8 @@ function seen(): VersusSeen {
     readyIn: moveReadyIn(0),
     made: count.made,
     free: G.enemies.filter((e) => !cannotPossess(e)).length,
+    look: pointerWanted(),
+    view: viewMode(),
   };
 }
 
@@ -127,6 +138,32 @@ function forgetCooldowns(lab: Lab, on: boolean): void {
   lab.beforeFrame.push(forgetting);
 }
 
+/** where a foe stood each frame on this page (`track`), and the recorder pushed before each frame (null: none) */
+const tracked = { at: [] as { x: number; z: number }[], recorder: null as (() => void) | null };
+
+/** Where foe `id` stands on this page (its own possessed foe for -1) recorded each frame from now, or (`on` false)
+ *  no longer: the frames recorded returned. */
+function track(lab: Lab, id: number, on: boolean): { x: number; z: number }[] {
+  if (tracked.recorder) lab.beforeFrame.splice(lab.beforeFrame.indexOf(tracked.recorder), 1);
+  tracked.recorder = null;
+  const at = tracked.at;
+  if (!on) return at;
+  tracked.at = [];
+  tracked.recorder = () => {
+    const foe = id < 0 ? possessedHere() : enemyById(id);
+    if (foe) tracked.at.push({ x: foe.pos.x, z: foe.pos.z });
+  };
+  lab.beforeFrame.push(tracked.recorder);
+  return [];
+}
+
+/** The lead's canary (`on` false): this game's own foe shown as the reports have it, a round trip late. Main has no
+ *  lead, and nothing to turn off there. */
+function leadOn(on: boolean): void {
+  const lead = (ownFoeLead as { OWN_LEAD?: { on: boolean } }).OWN_LEAD;
+  if (lead) lead.on = on;
+}
+
 /** A step of the scenario on this page. */
 export type VersusStep =
   | { step: 'seen' }
@@ -136,21 +173,43 @@ export type VersusStep =
   | { step: 'press'; move: number }
   | { step: 'watch' }
   | { step: 'forget'; on: boolean }
-  | { step: 'letGo' };
+  | { step: 'letGo' }
+  | { step: 'steer'; x: number; z: number }
+  | { step: 'track'; id: number; on: boolean }
+  | { step: 'lead'; on: boolean }
+  | { step: 'view'; view: ViewMode }
+  | { step: 'pressView' }
+  | { step: 'kill'; id: number }
+  | { step: 'shown'; ghost: boolean; roles: boolean }
+  | { step: 'frames' };
 
 /** What a step returns: what the game makes of Versus after it, and for `take` the foe asked for. */
 export interface VersusAfter extends VersusSeen {
   asked?: { id: number; name: string } | null;
+  /** for `track` turned off, where the foe stood each frame */
+  track?: { x: number; z: number }[];
+  /** for `frames`, the party's frames as the page has them */
+  frames?: FrameSeen[];
 }
 
 /** One step of `lab coop --scenarios versus` on this page. */
-export function versusStep(lab: Lab, step: VersusStep): VersusAfter {
+export function versusStep(lab: Lab, step: VersusStep): VersusAfter | Promise<VersusAfter> {
+  // (by V, as a player changes it, and a frame for the game's own view to take it: `syncView` in main.ts)
+  if (step.step === 'view') return lab.useView(step.view).then(() => lab.step(2)).then(seen);
+  if (step.step === 'pressView') return pressView(lab).then(seen);
+  if (step.step === 'kill') killFoe(step.id);
+  if (step.step === 'shown') sidesShown(step.ghost, step.roles);
+  if (step.step === 'frames') return { ...seen(), frames: framesSeen() };
   if (step.step === 'side') pickSide(step.side);
   if (step.step === 'portal') takePortal([selfId()], PORTAL.biome, PORTAL.wave);
   if (step.step === 'press') pressMove(step.move);
   if (step.step === 'watch') watch();
   if (step.step === 'forget') forgetCooldowns(lab, step.on);
   if (step.step === 'letGo') letGo();
+  // (the touch stick's steering, which the mob player's controls read where no key is held)
+  if (step.step === 'steer') Object.assign(input.stick, { x: step.x, y: step.z });
+  if (step.step === 'lead') leadOn(step.on);
+  if (step.step === 'track') return { ...seen(), track: track(lab, step.id, step.on) };
   if (step.step !== 'take') return seen();
   const foe = foeToTake();
   if (foe) {

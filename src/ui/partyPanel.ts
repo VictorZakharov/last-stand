@@ -85,6 +85,8 @@ const MEND_STILL = 0.4;
 /** A card as the page has it. */
 interface Card {
   self: boolean; down: boolean; out: boolean; healed: boolean; host: boolean; accent: string;
+  /** a Versus foe player's card: his hero's Health means nothing, so its bar is kept empty of sight (its room kept) */
+  foes: boolean;
   name: string; cls: string; classId: string; fill: number; state: string; image: HTMLImageElement | null;
 }
 
@@ -158,7 +160,7 @@ function readCards(page: HTMLElement): Card[] {
     const picture = portrait?.firstElementChild;
     return {
       self: hasClass(classes, 'self'), down: hasClass(classes, 'down'),
-      out: hasClass(classes, 'out'), healed: hasClass(classes, 'healed'),
+      out: hasClass(classes, 'out'), healed: hasClass(classes, 'healed'), foes: hasClass(classes, 'foes'),
       host: !!portrait && hasClass(portrait.className, 'host'),
       accent: frame.style.getPropertyValue('--class-colour') || '#fff',
       name: name?.textContent ?? '', cls: cls?.textContent ?? '',
@@ -266,6 +268,7 @@ function followCard(drawn: Drawn, card: Card, fit: Fit): void {
   drawn.classIcon.picture(`class ${card.classId} ${card.accent} ${iconSide}`, iconSide, iconSide,
     paintClassIcon(card.classId, card.accent, iconSide));
   drawn.fill.style({ width: `${Math.round(card.fill * 1000) / 10}%` });
+  drawn.bar.look({ opacity: card.foes ? 0 : 1 });
   drawn.state.style(before ? { alignSelf: 'stretch', height: 'auto' } : { alignSelf: 'start', height: lineOf(fit) });
   drawn.state.show(!before || !!card.state);
   const color = card.down ? DANGER : STATE.color;

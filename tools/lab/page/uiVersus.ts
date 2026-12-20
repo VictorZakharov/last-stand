@@ -9,11 +9,14 @@ import { askPossess, cannotPossess, letGo, possessedHere, setVersusNet, versusNe
 import { movesOf } from '../../../src/entities/foeMoves';
 import { lendBottomBar } from '../../../src/ui/hud';
 import { artMissing } from '../../../src/ui/screens/versus/moveFaces';
+import { FOOT_KEPT } from '../../../src/ui/screens/versus/versusSheet';
 import type { Enemy } from '../../../src/entities/enemy';
 import { heroHudShown, ownMobTeam } from './versusViews';
 import { energyShown } from './uiVersusEnergy';
+import { cooldownShown } from './uiVersusCooldown';
+import { evadeLeft } from './uiVersusEvade';
 import type { Found, Planted } from './uiKit';
-import type { Lab } from './lab';
+import { boxOf, type Lab } from './lab';
 
 /** where the witch rises: open ground near the arena's middle, as `lab versusviews` stands its foes (m) */
 const FOE_AT = { x: 0, z: 9 } as const;
@@ -26,6 +29,11 @@ const COLOUR_FRAMES = 90;
 
 /** the canary's plant: the bar given back to the hero with the foe still played */
 export const VERSUS_CANARY: Planted = { name: 'the bottom bar wasn\'t the foe\'s moves', what: 'the bar given back' };
+
+/** the line's canary: it stands at the screen's foot, over the slots the bar lent (`FOOT_KEPT`) */
+export const FOOT_CANARY: Planted = { name: 'the line over the bar lay on its slots', what: 'the line at the foot' };
+/** how far the line's drawn foot may reach into a slot (px: a pixel's rounding) */
+const FOOT_SLACK = 1;
 
 /** what the state put in place, to take away as it closes */
 const held: { net: ReturnType<typeof versusNetNow>; foe: Enemy | null } = { net: null, foe: null };
@@ -65,6 +73,26 @@ const slotNames = (): string[] =>
 /** The slots that show a painted icon. */
 const slotsPainted = (): number => document.querySelectorAll('#hotbar .slot .icon.art').length;
 
+/** The line over the bar as drawn, held clear of the bottom bar's slots (from play: "Playing The Elder Thornheart"
+ *  drawn over LMB, RMB and 1). With `canary`, laid at the screen's foot as it was, which must be caught. */
+async function footClear(lab: Lab, canary: boolean): Promise<Found> {
+  const found: Found = { lines: [], problems: [] };
+  FOOT_KEPT.over = !canary;
+  try {
+    await lab.step(SETTLE_FRAMES);
+    const line = boxOf(document.querySelector('#versus-bar .vs-box')!);
+    const slots = [...document.querySelectorAll('#hotbar .slot')].map((slot) => boxOf(slot));
+    const top = Math.min(...slots.map((slot) => slot.top));
+    found.lines.push(`versus: the line's foot at ${line.bottom.toFixed(0)} px, the slots' top at ${top.toFixed(0)}`);
+    if (!slots.length) found.problems.push('versus: no slot on the bottom bar to stand the line over');
+    else if (line.bottom > top + FOOT_SLACK) found.problems.push(`versus: ${FOOT_CANARY.name}`);
+  } finally {
+    FOOT_KEPT.over = true;
+    await lab.step(SETTLE_FRAMES);
+  }
+  return found;
+}
+
 /** The foe possessed, the status line over the bar shown, the bottom bar's slots its moves. */
 export async function versusShown(canary: boolean, lab: Lab): Promise<Found> {
   const found: Found = { lines: [], problems: [] };
@@ -76,6 +104,15 @@ export async function versusShown(canary: boolean, lab: Lab): Promise<Found> {
   const energy = await energyShown(lab, foe, canary);
   found.lines.push(...energy.lines);
   found.problems.push(...energy.problems);
+  const cooling = await cooldownShown(lab, foe, canary);
+  found.lines.push(...cooling.lines);
+  found.problems.push(...cooling.problems);
+  const foot = await footClear(lab, canary);
+  found.lines.push(...foot.lines);
+  found.problems.push(...foot.problems);
+  const reflexes = await evadeLeft(lab, foe, canary);
+  found.lines.push(...reflexes.lines);
+  found.problems.push(...reflexes.problems);
   if (canary) {
     lendBottomBar(false);
     await lab.step(SETTLE_FRAMES);

@@ -182,14 +182,24 @@ function letGo(close = true): void {
 /** the prompt's states, each a class of its own */
 const STATES = ['hidden', 'asking', 'sending', 'sent'] as const;
 
+/** For the lab (`lab coop`'s watching bar): its canary stands the prompt with no heed of the bar, over it. */
+export const PERF_ASK_PLACE = { clearsWatch: true };
+
 /** The prompt at the top of the screen, or under the choice after a wave while it shows (both stand at the top
  *  middle: the prompt hid the choice's buttons). Its top is zoomed with it, so it's given in the UI's px. */
 function place(): void {
-  const choice = document.getElementById('decision');
-  // (the choice is drawn by the engine, its page's own out of sight: ui/decisionPanel.ts)
-  const drawn = choice && !choice.classList.contains('hidden') ? drawnAt(choice) : null;
-  const under = drawn ? drawn.y + drawn.h + UNDER_GAP : 0;
+  // (the choice and the watching bar are drawn by the engine, their page's own out of sight: ui/decisionPanel.ts,
+  // ui/downedPanels.ts. A player watching the rest of a run sees no choice between waves, and the prompt stood
+  // over the bar's buttons there, taking their taps.)
+  const under = Math.max(footOf('decision'), PERF_ASK_PLACE.clearsWatch ? footOf('spectate') : 0);
   $('#perf-ask').style.top = under > UNDER_GAP ? `calc(${Math.round(under)}px / var(--ui, 1))` : '';
+}
+
+/** The foot (css px) and a gap of the engine's drawing of the page's element `id` while it shows, else 0. */
+function footOf(id: string): number {
+  const element = document.getElementById(id);
+  const drawn = element && !element.classList.contains('hidden') ? drawnAt(element) : null;
+  return drawn ? drawn.y + drawn.h + UNDER_GAP : 0;
 }
 
 function hide(): void { showAs($('#perf-ask'), 'hidden'); }

@@ -9,6 +9,7 @@ import {
   AttachedBindMode, Camera, Geometry, takeChanged, takeGlows, InstancedGeometry, InstancedMesh, Mat4, Mesh, NONE, Node, Skeleton, SkinnedMesh,
 } from './api/index.ts';
 import { RECORD, type Core } from './core';
+import { bodiesKeptColour } from './greyGrade';
 import { lookOf } from './custom';
 import { BARE, TUNE, houseSmoothNow, type Grade } from './globals';
 import { quarteredNow } from './quarter';
@@ -42,6 +43,9 @@ const SHARP = 8192;
  *  engine from the frame's own records (`MOVER` in plan.rs, `lampShadows.ts`): a bit of its own, past the outline's
  *  style (at 16384 it was the engine's `ALSO_OUTLINED`, and every hero was outlined with a target or a seat) */
 const MOVER = 1 << 17;
+/** a record's flag: its pixels keep their colour where the grade drains the frame's (`KEEPS_COLOUR` in plan.rs):
+ *  a body built from a kit, a hero's or a foe's, while a Versus mob player sees the world grey (`greyGrade.ts`) */
+const KEEPS_COLOUR = 1 << 18;
 /** where a record says how many instances its mesh draws by itself (`RAW_INSTANCES` in plan.rs) */
 const RAW_INSTANCES = 7;
 /** how a record casts: as its mesh says, not at all (another record casts for it), or in the shadow alone */
@@ -751,6 +755,8 @@ export class Draws {
       | (quarteredNow(material) ? LOW_RES : 0)
       // (a body built from a kit, a hero, a foe or the folk, moves through the marks on the ground: none on it)
       | (kitOf(material) ? NO_MARKS : 0)
+      // (and keeps its colour over a grey world: from play, "highlight all foes and hero in their natural color")
+      | (kitOf(material) && bodiesKeptColour() ? KEEPS_COLOUR : 0)
       // (what bears lettering: drawn again at the screen's pixels where the scene is at a share of them)
       | (TUNE.sharpDrawn && isLettered(material) ? SHARP : 0)
       | (movesThroughLamps(mesh) ? MOVER : 0);
@@ -838,7 +844,9 @@ function frameKeyOf(view: View): string {
   const see = `${TUNE.see}|${TUNE.solidSee}|${TUNE.houseRule}|${houseSmoothNow()}`;
   const quarter = `${TUNE.effectsQuarter}|${BARE.level}`;
   const switches = `${TUNE.castAll}|${TUNE.lowRes}|${TUNE.sharpDrawn}`;
-  return `${switches}|${view.camera.layers.mask}|${arms}|${see}|${quarter}`;
+  // (whether the world is drawn grey: a body's flags keep its colour then, `KEEPS_COLOUR`)
+  const grey = bodiesKeptColour();
+  return `${switches}|${view.camera.layers.mask}|${arms}|${see}|${quarter}|${grey}`;
 }
 
 /** each still mesh's radius in the world (m), found once: it doesn't move */

@@ -4,7 +4,7 @@ import { BIOMES, type BiomeId } from '../../../data/biomes';
 import { COOP } from '../../../data/balance';
 import { isCoop } from '../../../net/role';
 import { selfId, session, occupied, unavailable as busyElsewhere, onExpedition } from '../../../net/session';
-import { onMobSide } from '../../../net/versus';
+import { onMobSide, sideOf, versusOn } from '../../../net/versus';
 import { sfx } from '../../../core/audio';
 import { faceHtml, PARTY_FRAME } from '../../coopArt';
 import { elementUnder } from '../../kit/drawn';
@@ -96,7 +96,7 @@ function render() {
     row.disabled = me || busy || (!chosen && full);
     const name = me ? session.tag : peer?.tag;
     const where = occupied(id);
-    const status = busy && onMobSide(id) ? 'Plays the foes' : busy ? 'In battle' + (where ? ' · ' + BIOMES[where].title : '') : me ? 'You · Leader' : p?.cls.name ?? 'In village';
+    const status = onMobSide(me ? '' : id) || (me && sideOf() === 'mob' && versusOn()) ? 'Plays the foes' : busy ? 'In battle' + (where ? ' · ' + BIOMES[where].title : '') : me ? 'You · Leader' : p?.cls.name ?? 'In village';
     row.innerHTML = faceHtml(p) + '<span class="trail-id"><span class="trail-name"></span><span class="trail-state"></span></span><span class="trail-sign"></span>';
     row.querySelector('.trail-name')!.textContent = Array.from(name || 'Hero').slice(0, innerWidth < 560 ? 10 : 18).join('');
     row.querySelector('.trail-state')!.textContent = status;

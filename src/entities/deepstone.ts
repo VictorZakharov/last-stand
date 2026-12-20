@@ -39,10 +39,12 @@ import { mergeGeometries } from '../engine/api/geometry/index.ts';
 import { slashMesh } from '../combat/skills/slash';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { G } from '../state';
+import { heroJudgedNear, heroesJudgedHere } from '../net/role';
 import { BLOCK } from '../data/balance';
 import { SENTINEL } from '../data/foes/sentinel';
 import { SHARD_COLOURS, DEEPSTONE, DEEPSTONE_GOLD, DEEPSTONE_LIGHT } from '../data/foes/deepstone';
 import { hurtPlayer } from '../combat/damage';
+import type { Player } from './player';
 import { additive } from '../core/materials';
 import {
   addEffect, telegraph, crackDecal, crystalBurst, driftGlow, glyphMarker, groundFlash, laneMark, lightPillar, shockwave, soundRing,
@@ -370,12 +372,14 @@ export function guardianWakeAt(id: number, x: number, z: number): void {
 /** Its swipe from (x, z) facing `facing`: a blade of cold light sweeping round before it from its right to its left at
  *  its gauntlet's height, sparks along its edge, this game's hero struck within its reach and arc. */
 export function swipeAt(id: number, x: number, z: number, facing: number, damage: number): void {
-  const foe = foeById(id), p = G.player, s = W.swipe;
+  const foe = foeById(id), s = W.swipe;
   bladeAt(x, z, facing, s, (foe?.height ?? 5.87) * 0.32, 'deepstone swipe');
-  if (!p.active) return;
-  const dx = p.pos.x - x, dz = p.pos.z - z;
-  if (Math.hypot(dx, dz) > s.reach + p.radius || angleOff(Math.atan2(dx, dz), facing) > s.arc) return;
-  hurtPlayer(p, damage * s.hurt, 'physical', new Vec3(x, 0, z), { foe, attack: 'swipe' });
+  for (const p of heroesJudgedHere()) {
+    if (!p.active) continue;
+    const dx = p.pos.x - x, dz = p.pos.z - z;
+    if (Math.hypot(dx, dz) > s.reach + p.radius || angleOff(Math.atan2(dx, dz), facing) > s.arc) continue;
+    hurtPlayer(p, damage * s.hurt, 'physical', new Vec3(x, 0, z), { foe, attack: 'swipe' });
+  }
 }
 
 /** A diagonal cut across the warned fan. The edge, the wake inside it and the thinner trailing thread
@@ -479,14 +483,16 @@ export function slashWarnAt(id: number, x: number, z: number, facing: number, wa
 /** A Sentinel's slash from (x, z) along `facing`: the swipe's blade at its reach, this game's hero struck within its
  *  reach and arc. */
 export function slashAt(id: number, x: number, z: number, facing: number, damage: number): void {
-  const foe = foeById(id), p = G.player, S = SENTINEL.slash, wider = GUARDIAN_HITS.wider;
+  const foe = foeById(id), S = SENTINEL.slash, wider = GUARDIAN_HITS.wider;
   bladeAt(x, z, facing, S, (foe?.height ?? 2.85) * 0.4, 'guardian slash');
-  if (!p.active) return;
-  const dx = p.pos.x - x, dz = p.pos.z - z;
-  if (Math.hypot(dx, dz) > S.reach * wider + p.radius) return;
-  if (angleOff(Math.atan2(dx, dz), facing) > S.arc * wider + p.radius / Math.max(1, Math.hypot(dx, dz))) return;
-  GUARDIAN_HITS.met.slash++;
-  hurtPlayer(p, damage * S.hurt, 'physical', new Vec3(x, 0, z), { foe, attack: 'slash' });
+  for (const p of heroesJudgedHere()) {
+    if (!p.active) continue;
+    const dx = p.pos.x - x, dz = p.pos.z - z;
+    if (Math.hypot(dx, dz) > S.reach * wider + p.radius) continue;
+    if (angleOff(Math.atan2(dx, dz), facing) > S.arc * wider + p.radius / Math.max(1, Math.hypot(dx, dz))) continue;
+    GUARDIAN_HITS.met.slash++;
+    hurtPlayer(p, damage * S.hurt, 'physical', new Vec3(x, 0, z), { foe, attack: 'slash' });
+  }
 }
 
 /**
@@ -556,7 +562,7 @@ function thrownStone(foe: Enemy | null): Node {
 /** The stone bursting at (x, y, z): shards of slate and its light thrown up, the floor cracked, and this game's hero
  *  struck within the burst. */
 function stoneLands(foe: Enemy | null, x: number, y: number, z: number, damage: number): void {
-  const H = SENTINEL.hurl, at = { x, y, z }, p = G.player;
+  const H = SENTINEL.hurl, at = { x, y, z };
   shockwave(at, { color: DEEPSTONE_LIGHT, intensity: 2, from: 0.3, to: H.radius, life: 0.4 });
   crystalBurst(at, { count: 7, radius: H.radius * 0.68, color: DEEPSTONE_LIGHT, life: 0.55, scale: 0.92 });
   crackDecal(at, { size: H.radius * 1.4, color: DEEPSTONE_LIGHT, intensity: 1.8, life: 2.5 });
@@ -567,9 +573,11 @@ function stoneLands(foe: Enemy | null, x: number, y: number, z: number, damage: 
   addShake(0.2);
   sfx.crumble();
   sfx.shatter();
-  if (!p.active || Math.hypot(p.pos.x - x, p.pos.z - z) > H.radius * GUARDIAN_HITS.wider + p.radius) return;
-  GUARDIAN_HITS.met.stone++;
-  hurtPlayer(p, damage * H.hurt, 'physical', new Vec3(x, 0, z), { foe, attack: 'stone' });
+  for (const p of heroesJudgedHere()) {
+    if (!p.active || Math.hypot(p.pos.x - x, p.pos.z - z) > H.radius * GUARDIAN_HITS.wider + p.radius) continue;
+    GUARDIAN_HITS.met.stone++;
+    hurtPlayer(p, damage * H.hurt, 'physical', new Vec3(x, 0, z), { foe, attack: 'stone' });
+  }
 }
 
 /** Its smite's warning at (x, z) over `warn` s: gold runes ringing the spot its fists will land on, grit and gold
@@ -603,7 +611,7 @@ export function smiteWarnAt(_id: number, x: number, z: number, warn: number): vo
  * `smite.radius` struck hard and thrown off it.
  */
 export function smiteAt(id: number, x: number, z: number, damage: number): void {
-  const foe = foeById(id), M = W.smite, p = G.player, at = { x, y: groundHeight(x, z), z };
+  const foe = foeById(id), M = W.smite, at = { x, y: groundHeight(x, z), z };
   sfx.slam();
   sfx.starfallImpact();
   addShake(0.85);
@@ -621,12 +629,14 @@ export function smiteAt(id: number, x: number, z: number, damage: number): void 
     crystalBurst({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d },
       { count: 3, radius: 0.5, color: SHARD_COLOURS[i % 2], life: 1, scale: 1.1 });
   }
-  if (!p.active) return;
-  const dx = p.pos.x - x, dz = p.pos.z - z, d = Math.hypot(dx, dz);
-  if (d > M.radius * GUARDIAN_HITS.wider + p.radius) return;
-  GUARDIAN_HITS.met.smite++;
-  const taken = hurtPlayer(p, damage * M.hurt, 'arcane', new Vec3(x, 0, z), { foe, attack: 'smite' });
-  if (taken > 0) p.knock.set((dx / Math.max(0.3, d)) * M.throw, 0, (dz / Math.max(0.3, d)) * M.throw);
+  for (const p of heroesJudgedHere()) {
+    if (!p.active) continue;
+    const dx = p.pos.x - x, dz = p.pos.z - z, d = Math.hypot(dx, dz);
+    if (d > M.radius * GUARDIAN_HITS.wider + p.radius) continue;
+    GUARDIAN_HITS.met.smite++;
+    const taken = hurtPlayer(p, damage * M.hurt, 'arcane', new Vec3(x, 0, z), { foe, attack: 'smite' });
+    if (taken > 0) p.knock.set((dx / Math.max(0.3, d)) * M.throw, 0, (dz / Math.max(0.3, d)) * M.throw);
+  }
 }
 
 /** The middle lane breaks first, then the pair on either side. Use the same clock for the floor and the hit. */
@@ -662,11 +672,12 @@ export function shardFanAt(id: number, x: number, z: number, facing: number, dam
   debris(fists, { count: 14, color: 0x3a3f46, speed: 6, size: 0.14, life: 1.2 });
   smokePuff(fists, { count: 8, color: STONE_DUST, alpha: 0.35, size: 1, sizeEnd: 3, speed: 3, life: 1.3 });
   flash({ color: SHARD_COLOURS[0], intensity: 18, distance: 14, life: 0.7, pos: { x: fists.x, y: 1.5, z: fists.z } });
-  let t = 0, struck = false;
+  let t = 0;
+  const struck = new Set<Player>();
   addEffect({
     update(dt: number) {
       t += dt;
-      const p = G.player, last = s.start + s.length;
+      const last = s.start + s.length;
       let sound = false, active = false;
       for (const lane of lanes) {
         if (lane.ended) continue;
@@ -687,13 +698,15 @@ export function shardFanAt(id: number, x: number, z: number, facing: number, dam
           lane.ended = true;
           lightPillar({ x: x + dx * last, z: z + dz * last }, { color, intensity: 1.8, radius: s.width / 2, height: 5, life: 0.5 });
         } else active = true;
-        if (struck || !p.active || p.airborne) continue;
-        const rx = p.pos.x - x, rz = p.pos.z - z, along = rx * dx + rz * dz;
-        if (along < s.start || along > reach || along < reach - s.speed * Math.max(dt, 0.15)) continue;
-        if (Math.abs(rx * dz - rz * dx) > s.width / 2 + p.radius) continue;
-        struck = true;
-        GUARDIAN_HITS.met.shards++;
-        hurtPlayer(p, damage * s.hurt, 'arcane', new Vec3(x, 0, z), { foe, attack: 'shards' });
+        for (const p of heroesJudgedHere()) {
+          if (struck.has(p) || !p.active || p.airborne) continue;
+          const rx = p.pos.x - x, rz = p.pos.z - z, along = rx * dx + rz * dz;
+          if (along < s.start || along > reach || along < reach - s.speed * Math.max(dt, 0.15)) continue;
+          if (Math.abs(rx * dz - rz * dx) > s.width / 2 + p.radius) continue;
+          struck.add(p);
+          GUARDIAN_HITS.met.shards++;
+          hurtPlayer(p, damage * s.hurt, 'arcane', new Vec3(x, 0, z), { foe, attack: 'shards' });
+        }
       }
       if (sound) sfx.shatter();
       return active;
@@ -865,11 +878,19 @@ function helix(len: number, round: number, a0: number): ReturnType<typeof taperT
  */
 export function beamAt(id: number, x: number, z: number, ax: number, az: number, damage: number): void {
   const foe = foeById(id), b = W.beam;
-  // (where it aims: its turn and how far off, swung after this game's hero as it burns)
+  // (where it aims: its turn and how far off, swung after the hero judged here nearest it (this game's own while he's up)
+  // as it burns)
   let facing = Math.atan2(ax - x, az - z), off = Math.hypot(ax - x, az - z);
   const path = beamPath(), { from, way, end } = path;
-  const p = G.player, chest = new Vec3(), source = new Vec3();
+  const p = heroJudgedNear(x, z), chest = new Vec3(), source = new Vec3();
   let len = 0, hit = false, blocked = false;
+  /** the other heroes judged here its line meets (the one it's swung after is `hit`) */
+  const others = (): Player[] => heroesJudgedHere().filter((o) => {
+    if (o === p || !o.active) return false;
+    chest.set(o.pos.x, BEAM_AIM.high, o.pos.z).sub(from);
+    const along = chest.dot(way);
+    return along > 0 && along < len && chest.addScaledVector(way, -along).length() < b.width / 2 + o.radius;
+  });
   const aim = (): void => {
     source.set(foe?.alive ? foe.pos.x : x, 0, foe?.alive ? foe.pos.z : z);
     len = beamPathOf(path, foe, source.x, source.z, facing, off).len;
@@ -936,7 +957,7 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
   addEffect({
     update(dt: number) {
       t += dt;
-      // (swung after this game's hero, no faster than its turn, the Guardian turned along it)
+      // (swung after that hero, no faster than its turn, the Guardian turned along it)
       if (p.active && foe?.alive) {
         const want = Math.atan2(p.pos.x - foe.pos.x, p.pos.z - foe.pos.z);
         const d = Math.atan2(Math.sin(want - facing), Math.cos(want - facing));
@@ -987,9 +1008,11 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
       }
       if (Math.random() < 0.3) smokePuff({ x: end.x, y: end.y, z: end.z }, { count: 1, color: 0x9adfff, alpha: 0.25, size: 0.6, sizeEnd: 1.8, speed: 1.4, life: 0.8 });
       tick -= dt;
-      if (tick <= 0 && hit) {
+      const met = others();
+      if (tick <= 0 && (hit || met.length)) {
         tick = b.every;
-        hurtPlayer(p, damage * b.hurt, 'arcane', source, { foe, attack: 'beam' });
+        if (hit) hurtPlayer(p, damage * b.hurt, 'arcane', source, { foe, attack: 'beam' });
+        for (const o of met) hurtPlayer(o, damage * b.hurt, 'arcane', source, { foe, attack: 'beam' });
       }
       return k < 1;
     },
@@ -1012,7 +1035,7 @@ export function beamAt(id: number, x: number, z: number, ax: number, az: number,
  * `radius` m of one as it lands.
  */
 export function lightsAt(id: number, px: number, pz: number, vx: number, vz: number, warn: number, damage: number): void {
-  const foe = foeById(id), L = W.lights, p = G.player;
+  const foe = foeById(id), L = W.lights;
   const ahead = (s: number): { x: number; z: number } => {
     const k = Math.min(1, L.most / Math.max(1e-3, Math.hypot(vx, vz) * s * L.lead));
     return { x: px + vx * s * L.lead * k, z: pz + vz * s * L.lead * k };
@@ -1044,8 +1067,10 @@ export function lightsAt(id: number, px: number, pz: number, vx: number, vz: num
         flash({ color: DEEPSTONE_LIGHT, intensity: 14, distance: 9, life: 0.35, pos: { x: s.x, y: 1.2, z: s.z } });
         sfx.starfallImpact();
         addShake(0.25);
-        if (p.active && Math.hypot(p.pos.x - s.x, p.pos.z - s.z) < L.radius + p.radius) {
-          hurtPlayer(p, damage * L.hurt, 'arcane', at, { foe, attack: 'lights' });
+        for (const p of heroesJudgedHere()) {
+          if (p.active && Math.hypot(p.pos.x - s.x, p.pos.z - s.z) < L.radius + p.radius) {
+            hurtPlayer(p, damage * L.hurt, 'arcane', at, { foe, attack: 'lights' });
+          }
         }
       }
       if (t >= warn) hush?.();
@@ -1095,7 +1120,8 @@ export function quakeAt(id: number, x: number, z: number, damage: number, twice:
   }
   smokePuff({ x, y: 0, z }, { count: 10, color: 0x3a3a44, alpha: 0.35, size: 1.2, sizeEnd: 3.5, speed: 3, life: 1.2 });
   const ring = (delay: number): void => {
-    let judged = false, thrown = 1.5;
+    const judged = new Set<Player>();
+    let thrown = 1.5;
     soundRing({ x, z }, {
       color: DEEPSTONE_GOLD, intensity: 1.3, speed: q.speed, from: 1.5, reach: q.reach, delay,
       onStep: (r0, r1) => {
@@ -1109,13 +1135,14 @@ export function quakeAt(id: number, x: number, z: number, damage: number, twice:
             if (i % 3 === 0) smokePuff(at, { count: 1, color: STONE_DUST, alpha: 0.25, size: 0.5, sizeEnd: 1.3, speed: 0.6, life: 0.7 });
           }
         }
-        const p = G.player;
-        if (judged || !p.active) return;
-        const d = Math.hypot(p.pos.x - x, p.pos.z - z);
-        if (d + p.radius < r0 || d - p.radius > r1) return;
-        judged = true;
-        if (p.airborne || p.dash) return;
-        hurtPlayer(p, damage * q.hurt, 'arcane', new Vec3(x, 0, z), { foe, attack: 'quake' });
+        for (const p of heroesJudgedHere()) {
+          if (judged.has(p) || !p.active) continue;
+          const d = Math.hypot(p.pos.x - x, p.pos.z - z);
+          if (d + p.radius < r0 || d - p.radius > r1) continue;
+          judged.add(p);
+          if (p.airborne || p.dash) continue;
+          hurtPlayer(p, damage * q.hurt, 'arcane', new Vec3(x, 0, z), { foe, attack: 'quake' });
+        }
       },
     });
   };

@@ -26,7 +26,7 @@ export const buildsFrenzy = (p: Player): boolean =>
 
 /** `n` stacks built (his own game's; a partner's copy shows what its reports say). */
 export function gainFrenzy(p: Player, n: number): void {
-  if (!p.local || n <= 0) return;
+  if (!p.driven || n <= 0) return;
   const was = p.frenzy;
   p.frenzy = Math.min(frenzyCap(p), p.frenzy + n);
   // (his heart heard hammering as it comes to its full)
@@ -45,7 +45,7 @@ function freeAtFull(p: Player): void {
 /** A foe's blow landed on him (`attack`, its kind): a stack, whatever it dealt, if his bar fights with Frenzy (none
  *  for a lingering attack's tick, `LINGERING`), and the decay waits again, as for a blow of his own. */
 export function struck(p: Player, attack?: string): void {
-  if (!p.local || !p.alive || !buildsFrenzy(p) || !blowCounts(attack)) return;
+  if (!p.driven || !p.alive || !buildsFrenzy(p) || !blowCounts(attack)) return;
   p.frenzyAt = G.time;
   p.frenzyDecay = 0;
   gainFrenzy(p, frenzyAfterBlow(p.frenzy, frenzyCap(p), true, attack) - p.frenzy);
@@ -54,14 +54,14 @@ export function struck(p: Player, attack?: string): void {
 /** Every stack spent (Wrath): how many there were. Damage taken goes back to normal with them. */
 export function spendFrenzy(p: Player): number {
   const had = p.frenzy;
-  if (p.local) p.frenzy = 0;
+  if (p.driven) p.frenzy = 0;
   return had;
 }
 
 /** A hit of his landed for `dealt`: the decay's wait starts again (not for a skill whose hits don't hold it off,
  *  `holds` false: Bloodrush), and his stacks heal back their share of it. */
 export function landed(p: Player, dealt: number, holds = true): void {
-  if (!p.local || dealt <= 0) return;
+  if (!p.driven || dealt <= 0) return;
   if (holds) {
     p.frenzyAt = G.time;
     p.frenzyDecay = 0;
@@ -72,7 +72,7 @@ export function landed(p: Player, dealt: number, holds = true): void {
 /** The decay over `dt`: once no hit has landed for `FRENZY.wait` s, a stack every `FRENZY.every` s, unless Unchained
  *  runs (which restarts the wait as it ends: what it held isn't lost at once). */
 export function tickFrenzy(p: Player, dt: number): void {
-  if (!p.local) return;
+  if (!p.driven) return;
   // (past the cap: Unchained ended over a higher stack, which falls back to the cap at once)
   p.frenzy = Math.min(p.frenzy, frenzyCap(p));
   if (frenzyFull(p.frenzy)) freeAtFull(p);

@@ -13,6 +13,7 @@ import { serverPings } from '../net/netlog';
 import { mine, type RunNumbers } from '../game/stats';
 import { isTouch } from './touch';
 import { nameOf } from './coop';
+import { roleOf } from './versusRoles';
 import { GRAPH_SPAN, drawScores, quality } from './scoreboardSheet';
 import type { Player } from '../entities/player';
 import { followClass, hasKept } from './domCache';
@@ -54,7 +55,7 @@ function stateOf(p: Player): string {
 }
 
 /** What a player is to us, and in co-op (its name tag in bold) its hero's class. */
-const whoOf = (p: Player, what: string): string => (isCoop() ? `${what} · ${p.cls.name}` : what);
+const whoOf = (p: Player, what: string): string => (isCoop() ? `${what} · ${roleOf(p)}` : what);
 
 /** A player's row but its numbers and round trips. */
 const rowOf = (p: Player, what: string): Pick<ScoreRow, 'name' | 'who' | 'local' | 'state'> =>

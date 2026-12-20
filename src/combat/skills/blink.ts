@@ -258,7 +258,7 @@ const skill: InstantSkill = {
       // (a partner's copy goes his own way, as his game moves him, and is eased onto where its reports have it as he
       // forms again: read between them, it set off before it had come apart and overshot by metres as it crossed)
       at.copy(from).addScaledVector(dir, dist * (d.t < dur ? pace(d.t / dur) : 1));
-      if (!player.local) {
+      if (!player.driven) {
         _reported.copy(player.pos);
         player.pos.lerpVectors(at, _reported, Math.max(0, Math.min(1, (d.t - dur) / FORM)));
       }
@@ -273,7 +273,7 @@ const skill: InstantSkill = {
       if (!formed) {
         formed = true;
         // (where it was aimed exactly, standing: the legs and the sleeves' cloth start afresh there, not dragged 10 m)
-        if (player.local) player.pos.set(to.x, 0, to.z);
+        if (player.driven) player.pos.set(to.x, 0, to.z);
         player.obj.position.y = groundHeight(player.pos.x, player.pos.z);
         player.model.reset?.();
         formAgain(player.pos, player.obj.position.y);

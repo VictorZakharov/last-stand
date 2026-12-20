@@ -61,6 +61,14 @@ export function takeTopView(): boolean {
   return want;
 }
 
+/** Whether this game's player plays the foes with none possessed, his free camera a ghost over the field: seen from
+ *  above alone (from play: "being killed in 3rd person or 1st, should move back to top down view.... while in ghost
+ *  mode should not be possible to change to 3rd or 1st"). `GHOST_VIEW.kept` off is the lab's canary (the view V
+ *  picked kept through a foe's death, and V free as a ghost, as it was). */
+export const ghostSeesFromAbove = (): boolean => GHOST_VIEW.kept && playsMobs() && !possessedHere();
+/** a lab canary's switch */
+export const GHOST_VIEW = { kept: true };
+
 /** How grey the world is drawn for this game's player (0: as ever, 1: black and white), read by the engine's grade. */
 export const versusGrey = (): number => state.grey;
 /** The foe this mob player points at now (the HUD's Possess, the lab). */

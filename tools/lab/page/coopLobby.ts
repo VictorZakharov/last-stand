@@ -45,7 +45,8 @@ export async function coopLeaveRun(lab: Lab): Promise<void> {
   await realWait(ABANDON_HOLD_MS + HOLD_SLACK_MS);
   await lab.mouseUp(at);
   for (const type of ['pointerdown', 'pointerup', 'click']) button.removeEventListener(type, hear);
-  if (G.player.out) return;
+  // (out of the run, or gone from it to the village: a mob player out of it from the start goes straight back)
+  if (G.player.out || G.mode === 'menu') return;
   const under = document.elementFromPoint(at.x, at.y);
   throw new Error(`lab: coop: Leave the run held through, the player is still in the run (pressed at `
     + `${Math.round(at.x)},${Math.round(at.y)} on ${under?.id || under?.tagName}, the button heard `

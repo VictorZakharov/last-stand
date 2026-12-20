@@ -1,0 +1,105 @@
+// AI heroes: heroes the game plays itself, for a Versus room's mob players to fight (from the owner: "should be
+// possible to play as mobs against AI playing characters, and choose difficulty level of how smart/accurate AI
+// plays... Easy, Medium, Hard, Expert", "and choose how many AI characters are playing, should be possible to put 4
+// human mob players against 1 AI controlled character"). What each level does differently is here, as numbers; the
+// brain that reads them is entities/heroBrain.ts, the heroes the run brings game/aiHeroes.ts.
+import type { RarityId } from '../types';
+
+export type AiLevelId = 'easy' | 'medium' | 'hard' | 'expert';
+
+/** How one level of AI hero plays. */
+export interface AiLevel {
+  label: string;
+  /** a line for the create page's choice */
+  says: string;
+  /** seconds between its decisions: what to strike, where to stand, which skill (a player's reaction) */
+  think: number;
+  /** metres its aim misses by at 10 m, at random each decision (spread more with the distance) */
+  miss: number;
+  /** the share of a foe's way it leads a shot by (0: shoots where the foe stands) */
+  lead: number;
+  /** how quickly its aim follows a moving target (a share of the way a second) */
+  track: number;
+  /** the share of its decisions it uses a skill beyond the left button's, when one is ready and fits */
+  skills: number;
+  /** whether it keeps its distance (a ranged hero backing off, a melee one closing with a dash) */
+  spacing: boolean;
+  /** whether it steps aside while it fights, harder to strike (strafing) */
+  strafe: boolean;
+  /** its share of health under which it drinks a draught (0: never) */
+  heals: number;
+  /** how far its loose of a drawn shot wanders from the full draw, a share of the draw (early: a weaker shot; late:
+   *  time lost), as a player's timing does */
+  timing: number;
+  /** whether it raises a partner who's down */
+  raises: boolean;
+  /** whether it goes for the weakest foe in reach and a player's foe over the rest */
+  picks: boolean;
+  /** the rarity of the gear it fights in, its item level the run's wave */
+  gear: RarityId;
+}
+
+// (by name; the order they're offered in is `AI_LEVEL_ORDER`)
+export const AI_LEVELS: Record<AiLevelId, AiLevel> = {
+  easy: {
+    label: 'Easy', says: 'Slow to react, often misses', think: 0.7, miss: 2.6, lead: 0, track: 2.5, skills: 0.15,
+    spacing: false, strafe: false, heals: 0.2, timing: 0.5, raises: false, picks: false, gear: 'common',
+  },
+  expert: {
+    label: 'Expert', says: 'Quick, deadly, uses everything', think: 0.12, miss: 0.25, lead: 1, track: 14, skills: 0.7,
+    spacing: true, strafe: true, heals: 0.5, timing: 0.03, raises: true, picks: true, gear: 'epic',
+  },
+  hard: {
+    label: 'Hard', says: 'Keeps its distance, rarely misses', think: 0.25, miss: 0.8, lead: 0.8, track: 8, skills: 0.7,
+    spacing: true, strafe: true, heals: 0.4, timing: 0.15, raises: true, picks: true, gear: 'rare',
+  },
+  medium: {
+    label: 'Medium', says: 'A fair fight', think: 0.4, miss: 1.5, lead: 0.4, track: 4.5, skills: 0.4,
+    spacing: true, strafe: false, heals: 0.3, timing: 0.3, raises: false, picks: false, gear: 'magic',
+  },
+};
+
+/** the levels in the order they're offered */
+export const AI_LEVEL_ORDER: AiLevelId[] = ['easy', 'medium', 'hard', 'expert'];
+
+/** What every level shares. */
+export const AI_HERO = {
+  /** the most AI heroes a Versus run brings, with the human heroes (`VERSUS.heroes`) */
+  most: 4,
+  /** the level a room opens with */
+  level: 'medium' as AiLevelId,
+  /** how far a foe is seen from (m): further off, the hero walks to the fight's middle */
+  sees: 40,
+  /** how far a melee hero stands from its foe as it strikes, as a share of its reach */
+  closeTo: 0.75,
+  /** the range a ranged hero keeps from the foes (m), and how near one may come before it backs off */
+  keeps: 9,
+  tooNear: 4,
+  /** a hero held where it is for this long (s), going nowhere, steps aside a while */
+  stuckAfter: 0.8,
+  stepAside: 0.7,
+  /** a skill's key is pressed again no sooner than this after it was last (s): a cast refused isn't tried on and on */
+  retryAfter: 2,
+  /** a foe whose attack reaches further than this (m) shoots: its attack is no blow a guard is raised for */
+  swingReach: 4,
+  /** how far either side of where he faces he sees a blow coming (rad) */
+  sight: Math.PI / 3,
+  /** how long a guard is held for a blow seen coming (s) */
+  guardFor: 0.5,
+  /** a guard is raised only under this share of his Health: higher, a blow blocked cost a blow struck */
+  guardBelow: 0.6,
+  /** how long a channel is held past its opening (s, give or take a fifth) */
+  channelFor: 1.2,
+  /** the least foes an area attack must take for a level that picks to use it */
+  areaFor: 3,
+  /** how much better (m nearer, or its worth in a level's picking) another foe must be to be fought instead */
+  keepFoe: 2,
+  /** a crowd a hero up close steps out of: this many foes or more within `near` m of him */
+  crowd: { most: 3, near: 3 },
+  /** the names AI heroes take, in turn */
+  names: ['Aldric', 'Brenna', 'Corwin', 'Daria', 'Edmar', 'Faye', 'Garrick', 'Hesper'],
+} as const;
+
+/** a level's id as a message or a save says it: one of the four, else the room's default */
+export const aiLevelOf = (v: unknown): AiLevelId =>
+  (typeof v === 'string' && v in AI_LEVELS ? (v as AiLevelId) : AI_HERO.level);

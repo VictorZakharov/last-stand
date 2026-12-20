@@ -14,7 +14,7 @@ import { RUST, rustSwitching } from './engine';
 import { drawVillageAhead, initRenderer, overFrame, updateCamera, render, zoomBy, orbitBy, lookBy, setZoom, setViewShift, setView, faceCamera, viewMode, viewSettled, VIEWS, type ViewMode, eyesInGlide } from './core/renderer';
 import { CAMERA, COOP } from './data/balance';
 import { chooseParty } from './ui/screens/expedition/expedition';
-import { extendedParty, onExpedition, returnToVillage, selfId, takePortal, session } from './net/session';
+import { extendedParty, mobTeamFightsOn, onExpedition, returnToVillage, selfId, takePortal, session } from './net/session';
 import { START_SPOTS, YARD_DUMMIES, YARD_DUMMY_FACING, biomeOfHour, inHall, type VillageObject } from './data/village';
 import { initInput, updateInputRay, endInputFrame, input, isDown, wasPressed, wantPointerLock, pointerLocked, onPointerLockLost, escapeSpentOnLock, releaseInput } from './core/input';
 import { initAudio, setCombatPaused, sfx } from './core/audio';
@@ -193,8 +193,9 @@ import { updatePingInput } from './ui/ping';
 import { clearSitHint, updateSitHint } from './ui/sitHint';
 import { updateAttributes } from './ui/attributes';
 import { updateScoreboard } from './ui/scoreboard';
-import { takeTopView, updateVersusTags, versusFocus } from './game/versus';
-import { goesAsMob, sideOf, versusOn } from './net/versus';
+import { ghostSeesFromAbove, takeTopView, updateVersusTags, versusFocus } from './game/versus';
+import { aiHeroesFrame, aiHeroesLeave } from './game/aiHeroes';
+import { goesAsMob, possessedHere, sideOf, versusOn, versusRoom } from './net/versus';
 import type { BiomeId } from './data/biomes';
 import type { DevApi } from './dev/index';
 /** the developer mode built in (a PR preview's build: vite.config.ts); a dev build has it too, by `import.meta.env.DEV` */
@@ -937,8 +938,12 @@ function start() {
   const portal = villageCardOf();
   if (isGuest() && portal?.use === 'warTable') return startSolo();
   if (isCoop() && portal?.use === 'portal' && portal.biome) {
-    // (a Versus room's mob player goes with a heroes' party, never leads one: net/versus.ts)
-    if (versusOn() && sideOf() === 'mob') return banner('You play the foes', 'A party of heroes takes you along as it goes');
+    // (a Versus room's mob player goes with a heroes' party, never leads one, but where the room brings AI heroes:
+    // then he leads the mob side out against them, game/aiHeroes.ts)
+    if (versusOn() && sideOf() === 'mob') {
+      if (versusRoom.ai > 0 && !onExpedition()) return takePortal([], portal.biome, selectedWave());
+      return banner('You play the foes', 'A party of heroes takes you along as it goes');
+    }
     const biome = portal.biome, wave = selectedWave();
     if (!onExpedition()) chooseParty(biome, wave, party => {
       if (isHost() && !extendedParty() && !partnerInRun() && party.length === G.players.length && party.length > 1
@@ -1310,6 +1315,10 @@ function abandon() {
   if (G.mode === 'run' && G.run?.duel) { quitDuel(); return; }
   // (the host out of the run, a guest playing on: his game runs their fight, and goes back with them at its end)
   if (runsOthersFight()) return;
+  // (a mob player whose game drives the AI heroes: the next of his mob team takes their fight on as he goes, or with
+  // none left they leave with him, the run over: net/session.ts aiFightHandedOn)
+  const handsOn = mobTeamFightsOn();
+  if (fightHost() && G.mode === 'run' && !G.player.inRun && G.run?.phase !== 'over' && !handsOn && aiHeroesLeave()) return;
   if (!isCoop() || G.mode !== 'run' || !G.run || G.run.phase === 'over' || !G.player.inRun) { leaveBattle(); return; }
   if (fightGuest()) sendFight({ t: 'abandon' });
   if (G.player.alive) G.player.die();
@@ -1528,7 +1537,7 @@ function syncView(): void {
   // (the inventory between waves put away once the choice is gone, before the lock is weighed)
   updateGearBetweenWaves();
   // (a Versus mob player's run begins from above: game/versus.ts)
-  if (takeTopView()) view = 'top';
+  if (takeTopView() || ghostSeesFromAbove()) view = 'top';
   setView(view);
   input.centerAim = view !== 'top';
   // mouse look holds the pointer through the run, the bank-or-continue choice included (B / C
@@ -1536,7 +1545,10 @@ function syncView(): void {
   // are stowed and no screen of its own is up (the hall of heroes, walked to and used, kept the lock and hid the
   // pointer over its cards; the pointer is free for them otherwise)
   const phase = G.run?.phase;
-  const inRun = G.mode === 'run' && G.player.active && (phase === 'countdown' || phase === 'fighting' || phase === 'cleared');
+  // (a Versus mob player's hero is out of the fight, and the foe he plays is his body: from play, "after possessing a
+  // foe, I dont have camera control with mouse in 3rd or 1st person")
+  const playing = G.player.active || !!possessedHere();
+  const inRun = G.mode === 'run' && playing && (phase === 'countdown' || phase === 'fighting' || phase === 'cleared');
   const inLobby = G.mode === 'menu' && menuStowed() && !savesOpen()
     && !villageCardOf() && !villageMapOpen() && !heroSelectOpen() && !dialogOpen();
   // (the run's summary is a screen of its own over either: its items' names are pointed at and scrolled, and with the
@@ -1639,7 +1651,8 @@ function handleGlobalKeys() {
   }
   if (introPlaying()) return;
   if (wasPressed('p')) { openPhoto(); return; }
-  if (!G.menuOpen && wasPressed('v')) {
+  // (a Versus foe player with no foe sees from above alone: game/versus.ts)
+  if (!G.menuOpen && wasPressed('v') && !ghostSeesFromAbove()) {
     nextView();
     completeStep('view');
   }
@@ -1785,6 +1798,7 @@ function update(dt: number, draw = true): void {
   // Both the player's pose and the villager's pose need the piece at this
   // frame's position. The room update runs after both hands have been posed.
   if (G.arena.room) { stepGlides(dt); stepFourCarry(); }
+  aiHeroesFrame(dt);
   for (const p of G.players) p.update(dt, draw);
   perfLap('player');
   if (draw) {

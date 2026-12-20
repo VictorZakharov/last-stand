@@ -43,7 +43,8 @@ export function colourPickerHtml(compact = false): string {
   // scrolled)
   if (!compact) return `<div class="coop-colour"><span>Your colour</span>${wheel}${row('')}</div>`;
   return `<details class="coop-colour colour-drop"${dropOpen ? ' open' : ''}><summary><span class="cc-label">Your colour</span>`
-    + `<span class="cc-now"></span><span class="cc-now-name"></span></summary>${row(wheel)}</details>`;
+    + `<span class="cc-now"></span><span class="cc-now-name"></span></summary>`
+    + `<div class="cc-drop-list">${row(wheel)}</div></details>`;
 }
 
 /** The wheel's panel: its disc, its marker, its lightness slider and the colour as picked. */
@@ -66,14 +67,17 @@ export function bindColourPicker(root: HTMLElement): void {
     });
   }
   for (const drop of root.querySelectorAll<HTMLDetailsElement>('details.colour-drop')) drop.ontoggle = () => { dropOpen = drop.open; };
+  if (root.querySelector('details.colour-drop')) foldOnClickAway();
   for (const b of root.querySelectorAll<HTMLButtonElement>('.cc-swatch')) {
     b.onclick = () => {
       sfx.click();
       const id = heroColour(b.dataset.colour)?.id ?? null;
-      chooseColour(id);
-      // (the dropdown folds away once a colour is picked)
-      dropOpen = false;
+      // (the dropdown folds away once a colour is picked: folded before the pick, which renders Play together
+      // again, or the dialog was written with it open and the palette stood open over its next page)
+      if (PICK_FOLD.first) dropOpen = false;
       b.closest<HTMLDetailsElement>('details.colour-drop')?.removeAttribute('open');
+      chooseColour(id);
+      dropOpen = false;
       refreshColourPickers();
     };
   }
@@ -87,6 +91,24 @@ export function bindColourPicker(root: HTMLElement): void {
   }
   for (const wheel of root.querySelectorAll<HTMLElement>('.cc-wheel')) bindWheel(wheel);
   refreshColourPickers();
+}
+
+/** a lab canary's switch: off, the dropdown is folded after the pick's render, as it was (it stayed open) */
+export const PICK_FOLD = { first: true };
+
+/** whether a click away folds the dropdown (bound once, on the document) */
+let foldsAway = false;
+
+/** A click anywhere but in the dropdown folds it, as a dropdown does: it lies over what's under it now. */
+function foldOnClickAway(): void {
+  if (foldsAway) return;
+  foldsAway = true;
+  document.addEventListener('click', (event) => {
+    if (!dropOpen || (event.target instanceof Element && event.target.closest('details.colour-drop'))) return;
+    dropOpen = false;
+    wheelOpen = false;
+    for (const drop of document.querySelectorAll<HTMLDetailsElement>('details.colour-drop')) drop.open = false;
+  }, true);
 }
 
 export function closeColourWheel(): void {

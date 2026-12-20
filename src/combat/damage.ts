@@ -210,7 +210,7 @@ export const trainingFoesLive = (): boolean => G.run?.training === true && !G.ru
 export function hurtPlayer(
   p: Player, amount: number, type: DamageType = 'physical', from: Vec3 | null = null, by: Attacker | null = null,
 ): number {
-  if (!p.active || !p.local) return 0;
+  if (!p.active || !p.driven) return 0;
   // (thrown through the air: nothing lands on him till he's down, his landing hurt by what threw him once he is)
   if (p.flying) return 0;
   // (aloft on a leap of his own, what is aimed at the ground he left misses him: combat/aloft.ts)

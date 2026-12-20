@@ -107,7 +107,7 @@ export function aimedFoe(player: Player, target: Vec3, near: number): Enemy | nu
 
 /** The cooldowns back (the draught's stays): the local hero's own, as only its game keeps them. */
 function refund(player: Player): void {
-  if (!player.local) return;
+  if (!player.driven) return;
   let any = false;
   for (const [id, cd] of player.cooldowns) {
     if (cd <= 0 || player.known.get(id)?.def.tags.includes('consumable')) continue;

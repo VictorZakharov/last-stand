@@ -11,6 +11,7 @@
 // state hosts with cold heroes and reads the party across the relay's answer. Join still waits for its party's
 // pipelines, keeping the typed fields. Left or cancelled, the dialog's choices come back as they were.
 // Its canary hides Open a room (the engine draws none of it), which must be found.
+import { putAway } from '../../../src/perf/consent';
 import { boxOf, elementUnder, revealOf, scrollMoreOf, type Lab } from './lab';
 import { serverTickStill } from './uiCoopServerTick';
 import { rendersStill } from './uiCoopStill';
@@ -297,6 +298,9 @@ export function openFromLobby(): void {
 
 /** The dialog opened as the lobby opens it, the co-op server found up (the lab's link: `?net=local`). */
 export async function openCoopDialog(lab: Lab): Promise<void> {
+  // (the performance report's prompt put away: asked on a loaded PC's slow frames, it lay over the dialog and took
+  // its clicks, and the states read its buttons over the name tag; its own states are `perfAsk`'s)
+  putAway();
   history.replaceState(null, '', `${location.pathname}?net=local`);
   openFromLobby();
   // (the server's check is a promise, answered at once for the local link)

@@ -13,6 +13,10 @@ import { groundDrops, throwItem } from '../../../src/game/groundItems';
 import { groundHeight } from '../../../src/world/ground';
 import { labelAt } from '../../../src/ui/overlay/layer';
 import { rollDrop } from '../../../src/loot/items';
+import { WATCH_PLACE } from '../../../src/ui/downedPanels';
+import { flyingFree } from '../../../src/game/spectate';
+import * as consent from '../../../src/perf/consent';
+import { setIdClass } from '../../../src/ui/domCache';
 import { boxOf, type Frame, type Lab, type MouseButton, type Screen } from './lab';
 
 /** the game's spectating, where the tree has it (an older one's watching follows the first partner alone) */
@@ -152,6 +156,12 @@ export async function coopTapBar(lab: Lab, { name }: { name: string }): Promise<
   return at !== null;
 }
 
+/** Whether the watching camera flies free on this game now, with no frame stepped (`coopTapBar`'s tap read as its
+ *  click left it, before a frame could undo it). */
+export function coopFlyingFree(): boolean {
+  return flyingFree();
+}
+
 /** Two fingers put down either side of the screen's middle, below it, twisted by `rad` (clockwise on the screen
  *  for more than 0) a step at a time, and lifted, as a player turns the camera on touch. */
 export async function coopTwist(lab: Lab, { rad }: { rad: number }): Promise<void> {
@@ -257,7 +267,8 @@ export function coopThrowItem(): void {
 
 /** The canary: this game's summary shown again over its lobby (as a summary left up there). */
 export function coopSummaryCanary(): void {
-  document.getElementById('summary')?.classList.remove('hidden');
+  // (through the page's cache, as the game shows it: taken off outside it, the cache says so as an error)
+  setIdClass('summary', 'hidden', false);
 }
 
 /** the screens the watching bar is fitted on (css px): a desktop, phones held sideways (the shortest, #381's, at its
@@ -318,7 +329,7 @@ function partsUnder(bar: HTMLElement): string[] {
   const barBox = boxOf(bar);
   const window_ = window.innerWidth * window.innerHeight;
   const found: Element[] = [];
-  for (const element of document.querySelectorAll('#hud *, #touch *')) {
+  for (const element of document.querySelectorAll('#hud *, #touch *, #perf-ask')) {
     if (bar.contains(element) || element.contains(bar)) continue;
     if (found.some((outer) => outer.contains(element)) || !showing(element)) continue;
     const box = boxOf(element);
@@ -363,7 +374,8 @@ const CANARY_NAME = 'Watching '.repeat(60);
 
 /**
  * The watching bar fitted on `BAR_SCREENS[index]`, the page put on it (`coopBarBack` puts it back), with `canary` a
- * name wider than the window, which must be found past it. The engine draws the bar (ui/downedPanels.ts
+ * name wider than the window, which must be found past it, and the bar placed with no heed of the touch buttons along
+ * the top right (`WATCH_PLACE.clearsButtons`), which must be found lying over them. The engine draws the bar (ui/downedPanels.ts
  * `followWatch`) from the page's texts alone: a canary padding the page's bar, as it did before, was never drawn.
  */
 export async function coopBarFit(lab: Lab, { index, canary = false }: { index: number; canary?: boolean }):
@@ -372,17 +384,31 @@ export async function coopBarFit(lab: Lab, { index, canary = false }: { index: n
   const name = document.querySelector('#spectate .sp-name');
   const said = name?.textContent ?? '';
   if (canary && name) name.textContent = CANARY_NAME;
+  // (main's object has no `clearsButtons`: set there, it changes nothing, and main's bar lies over them anyway)
+  const place = WATCH_PLACE as { clearsButtons?: boolean };
+  const clears = place.clearsButtons;
+  if (canary) place.clearsButtons = false;
+  // (main's consent has no `PERF_ASK_PLACE`: there the prompt stands at the top whatever)
+  const asks = (consent as { PERF_ASK_PLACE?: { clearsWatch: boolean } }).PERF_ASK_PLACE;
+  if (canary && asks) asks.clearsWatch = false;
   try {
     await lab.showOn(BAR_SCREENS[index]);
+    await lab.step(2);
+    // (the performance report's prompt asked as a slow stretch would, between waves: a watcher sees no choice then,
+    // and it stood over the bar's buttons, taking their taps; placed as it's asked)
+    await consent.askNow();
     await lab.step(2);
     return barFitHere();
   } finally {
     if (name) name.textContent = said;
+    place.clearsButtons = clears;
+    if (asks) asks.clearsWatch = true;
   }
 }
 
 /** The page put back on the screen it was on before the bar was fitted on others. */
 export async function coopBarBack(lab: Lab): Promise<void> {
+  consent.putAway();
   if (ownScreen) await lab.showOn(ownScreen);
   ownScreen = null;
 }

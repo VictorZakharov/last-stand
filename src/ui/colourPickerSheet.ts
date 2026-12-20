@@ -6,6 +6,7 @@ import { TOUCH } from './controlsSheet';
 import { accent } from './diagFrame';
 import { FRAME, INK, alpha } from './kit/theme';
 import { uiScales } from './scale';
+import { drawnAt } from './kit/press';
 import type { Painted, Sheet } from './kit/sheet';
 
 /** a swatch's side, and on touch a finger's (css px, the zoom taken out) */
@@ -16,6 +17,9 @@ const DISC = 132;
 const MARK = 12;
 /** a chosen swatch's light */
 const CHOSEN = '#ffe7b0';
+
+/** whether Play together's colour dropdown lies over the column (the lab's canary lays it in the column again) */
+export const COLOUR_DROP = { over: true };
 
 /** A swatch's side now: a finger's on touch. */
 const side = (): number => (TOUCH() ? FINGER / uiScales.ui : SWATCH);
@@ -97,6 +101,18 @@ export const COLOUR_PICKER: Sheet = [
     inset: [placed((element as HTMLElement).style.top), 'auto', 'auto', placed((element as HTMLElement).style.left)],
     margin: [-MARK / 2, 0, 0, -MARK / 2] }),
   look: { border: '#ffffff', radius: MARK, hits: false }, ring: 'rgba(0,0,0,.7)' },
+  // (Play together's dropdown: its palette lifted over the column under the button, as a dropdown lies over the page,
+  // from play: "why color picking causes layout shift? it should be a dropdown": in the column it pushed all under it
+  // down; as wide as the button, its top a gap under it)
+  { at: '.colour-drop .cc-drop-list', when: () => !COLOUR_DROP.over, flex: true, box: { direction: 'column', gap: 10 } },
+  { at: '.colour-drop .cc-drop-list', when: () => COLOUR_DROP.over, lift: true, hits: true, flex: true,
+    box: (element) => {
+    const button = drawnAt(element.parentElement!);
+    const k = uiScales.ui;
+    return { position: 'absolute', inset: [button ? button.h / k + 4 : 40, 'auto', 'auto', 0],
+      width: button ? button.w / k : 260, direction: 'column', gap: 10, padding: 10, border: 1 };
+  }, look: { fill: ['#291b11', '#100b08'], border: '#cc9850', radius: 8,
+    shadow: { blur: 18, y: 6, color: '#000b' } } },
   { at: '.cc-light', flex: true, box: { direction: 'column', gap: 6, minWidth: 120 }, text: { size: 13, color: INK } },
   { at: '.cc-light input', box: { height: 16 } },
   { at: '.cc-wheel input[type="range"]', when: TOUCH, box: () => ({ height: FINGER / uiScales.ui }) },

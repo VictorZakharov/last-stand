@@ -65,6 +65,21 @@ place, never at the end.
   colour or his class's native dye counted taken): a warrior's Blue, his own, drew no change and failed
   `coopTouch`. Touch mode is entered by a tap on the dialog's own corner (`CORNER_IN`), never the world: a tap
   on the village walked him to the campfire, whose use opened the dialog again offline and asked production.
+- `uiCoopAi.ts`, `uiStates/coopAiHeroes.ts`: the create page's AI heroes rows, Versus, 4 and Expert clicked as a
+  player clicks them (`lab.clickOn`, the dialog's selectors without `#coop`: `onItsPage` adds it), each row inside the
+  dialog and its picked button the one lit. Its first run found both faults the rows had: the room's size buttons'
+  loops in `ui/coop.ts` took every `.coop-size`, the AI buttons too, so a click on one set the room's size to NaN and
+  every light in the rows was put out (`[data-max]` now). Its canary widens the counts past the dialog: squeezed to
+  30 px, the row's least width held it and nothing spilt. Open the room must be drawn whole inside the create page
+  (`hostShown`): one row of AI heroes still left it cut at the page's foot on a 1080p screen, so the settings scroll
+  in a body of their own now.
+- `uiCoopColour.ts`, `uiStates/coopColourDrop.ts`: Play together's colour dropdown opened by a click on its button,
+  the hero's page shown by the portrait's picker under it (`onItsPage` asked for the colour's own button opens its
+  dropdown too, and the click after shut it again): the portrait's picker not moved, the palette under its button,
+  as wide as it and inside the window; then a colour picked from it folds it, nothing drawn where the palette was
+  (read by `elementUnder`). Its canaries lay the palette in the column (`COLOUR_DROP.over` off) and fold it after
+  the pick's render (`PICK_FOLD.first` off). Play together's states put the performance report's prompt away as
+  they open (`openCoopDialog`): on a loaded PC it came up over the dialog at 844x390 and took the clicks.
 - `uiCoopServerTick.ts`: Open the room is read where the engine draws it, a few frames after each tick: read off the
   page's out-of-sight dialog it never moved, and the canary went unseen at every screen. The why is taken out by
   `hidden` (the kit leaves out an inline run by that, never by `style.display`), and only where its note is drawn:

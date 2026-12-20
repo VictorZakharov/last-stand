@@ -51,7 +51,7 @@ export default {
         'wave-down',
         'swarm', 'outline-battle',
         'rootmother', 'rootcage', 'rootburrow', 'stag', 'tavern', 'tavern-recovery', 'wordwatch', 'wordwatch-home', 'hidden-host',
-        'versus',
+        'versus', 'ai-heroes',
       ],
       help: 'the scenarios (all the hero can play by default): walk, foes, shoot, evade (a ranger or a mage), dodge, '
         + 'outline-battle alone (the partner through a swarm, with the outline on and off), '
@@ -69,6 +69,8 @@ export default {
         + 'versus alone: a Versus room, the guest on the foes\' side going along with the host\'s portal, grey, '
         + 'possessing a foe (its colour back, its moves on the bar), a move made once and pressed again within its '
         + 'cooldown, let go (its canary the host forgetting the cooldowns); '
+        + 'ai-heroes alone: a Versus room with an Expert AI hero, both players on the foes\' side, the AI hero driven on '
+        + 'the host\'s game and walking and striking there, the guest\'s copy near him (its canary his keys dead); '
         + 'watch-join alone: a third player joining the run under way told "Game in progress" in the village, '
         + 'Spectate tapped and the run watched, the others counting him out of it (its canary his state never '
         + 'saying he watches); '

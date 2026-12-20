@@ -23,6 +23,7 @@
 // Its warned hits and the guards' tolls never land together (`claimBeat`).
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
+import { heroesJudgedHere } from '../net/role';
 import { CANTOR } from '../data/foes/cantor';
 import { hurtPlayer } from '../combat/damage';
 import { addEffect, edgeRing, glowRing, glowTelegraph, groundFlash } from '../fx/effects';
@@ -234,11 +235,11 @@ export function graveStoneAt(id: number, x: number, z: number, yaw: number, lean
   });
 }
 
-/** This game's hero, and the foes it moves, shoved clear of a stone risen at (x, z): its circle pushes a body off it
+/** The heroes judged here, and the foes it moves, shoved clear of a stone risen at (x, z): its circle pushes a body off it
  *  from then on, but none standing on its very middle, which has no way out (world/collision.ts `resolveProps`). */
 function shoveClear(x: number, z: number): void {
   const r = C.graves.radius;
-  const bodies = [{ pos: G.player.pos, radius: G.player.radius }, ...G.enemies.filter((foe) => foe.alive && !foe.net)];
+  const bodies = [...heroesJudgedHere(), ...G.enemies.filter((foe) => foe.alive && !foe.net)];
   for (const body of bodies) {
     const dx = body.pos.x - x, dz = body.pos.z - z, d = Math.hypot(dx, dz);
     if (d >= r + body.radius) continue;
@@ -323,9 +324,11 @@ const SINGERS_OUT = 0.9;
 
 /** This game's hero hurt if he stands outside the choir's ring round (`x`, `z`) of `radius` m. */
 function hurtOutside(foe: Enemy | null, x: number, z: number, radius: number): void {
-  const p = G.player;
-  if (!foe || !p.active || Math.hypot(p.pos.x - x, p.pos.z - z) <= radius) return;
-  hurtPlayer(p, foe.damage * C.choir.hurt, 'vitality', new Vec3(p.pos.x, 0, p.pos.z), { foe, attack: 'choir' });
+  if (!foe) return;
+  for (const p of heroesJudgedHere()) {
+    if (!p.active || Math.hypot(p.pos.x - x, p.pos.z - z) <= radius) continue;
+    hurtPlayer(p, foe.damage * C.choir.hurt, 'vitality', new Vec3(p.pos.x, 0, p.pos.z), { foe, attack: 'choir' });
+  }
 }
 
 /** Its ribs opened after a cast, its bell-heart bared, once its guards have fallen. */
@@ -344,8 +347,8 @@ export function cantorChanted(warn: number): void {
  *  stands in them (and isn't in a leap: he's over them). */
 function handsAt(id: number, x: number, z: number, radius: number, hurt: number, damage: number, loud = true): void {
   const foe = G.enemies.find((e) => e.id === id) ?? null;
-  const p = G.player;
-  if (p.active && !p.airborne && Math.hypot(p.pos.x - x, p.pos.z - z) < radius + p.radius) {
+  for (const p of heroesJudgedHere()) {
+    if (!p.active || p.airborne || Math.hypot(p.pos.x - x, p.pos.z - z) >= radius + p.radius) continue;
     hurtPlayer(p, damage * hurt, 'vitality', new Vec3(x, 0, z), { foe, attack: 'hands' });
   }
   rubble(x, z, { count: 5, color: BONE, kind: 'stone', radius: radius * 0.7, height: 1.4, size: 0.22, speed: 3.5, life: 1.6 });

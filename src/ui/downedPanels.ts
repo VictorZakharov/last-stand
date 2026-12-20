@@ -44,7 +44,12 @@ const WATCH_TOP = 86;
 const UNDER_DUEL = 8;
 /** For the lab (`lab ui --states duelWatching`): its canary lays the bar at its old place in a duel, over the score
  *  (from play: the score's "0 : 0" and its time lay over "Watching David"). */
-export const WATCH_PLACE = { clearsDuel: true };
+export const WATCH_PLACE = { clearsDuel: true, clearsButtons: true };
+/** the touch buttons along the top right the bar stands under where they reach across it, and its gap under them
+ *  (px of the HUD): on a phone held sideways and an upright tablet the pause and full screen buttons stood where the
+ *  bar did, and it lay over them */
+const TOP_BUTTONS = ['btn-pause', 'btn-full'];
+const UNDER_BUTTONS = 6;
 const NAME_LEAST = 150;
 const BUTTON_CSS = 40;
 const BUTTON_WIDE = 30;
@@ -55,6 +60,21 @@ const ICON_HUD = 20;
 const REVIVE_SIDE = 84;
 const REVIVE_RIGHT = 290;
 const REVIVE_UP = 24;
+
+/** The foot (css px) of the touch buttons along the top right that reach across `box` (css px, the bar as last
+ *  drawn), or null where none does. Their page elements are laid out and read each frame already
+ *  (`touchPanels.ts`), so the read lays nothing out, as `rightButtonsFrom` in `decisionPanel.ts` reads them. */
+function topButtonsFoot(box: { x: number; w: number }): number | null {
+  let foot: number | null = null;
+  for (const id of TOP_BUTTONS) {
+    const element = cachedId(id);
+    if (!element?.checkVisibility()) continue;
+    const at = element.getBoundingClientRect();
+    if (at.width < 1 || at.right <= box.x || at.left >= box.x + box.w) continue;
+    foot = Math.max(foot ?? 0, at.bottom);
+  }
+  return foot;
+}
 
 /** A length of css px as px of the HUD (its panel's lengths are scaled by it). */
 const css = (px: number): number => px / uiScales.hud;
@@ -215,9 +235,13 @@ function followWatch(): void {
   // (in a duel, under its score: the duel's names, points and time fill the top where it stands otherwise. The score
   // shows from the duel's start, so the bar stands in one place from the moment watching begins)
   const foot = WATCH_PLACE.clearsDuel ? duelScoreFoot() : null;
-  const top = foot === null ? WATCH_TOP : Math.max(WATCH_TOP, foot / uiScales.hud + UNDER_DUEL);
-  watch.root.style({ inset: [top, 0, 'auto', 0] });
+  let top = foot === null ? WATCH_TOP : Math.max(WATCH_TOP, foot / uiScales.hud + UNDER_DUEL);
   const box = watch.root.inside[0];
+  // (under the touch buttons where they reach across it, as it was last drawn: its width is its words', not its top's)
+  const drawn = WATCH_PLACE.clearsButtons ? box.rect() : null;
+  const buttons = drawn ? topButtonsFoot(drawn) : null;
+  if (buttons !== null) top = Math.max(top, buttons / uiScales.hud + UNDER_BUTTONS);
+  watch.root.style({ inset: [top, 0, 'auto', 0] });
   box.look({ radius: css(4) });
   const icon = Math.max(css(ICON_CSS), ICON_HUD);
   for (const button of watch.buttons) {

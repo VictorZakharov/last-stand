@@ -5,6 +5,13 @@ What was learned writing the page's side of `lab coop`'s scenarios (`page/coop*.
 place, never at the end.
 
 <!-- sorted -->
+- `coopAiHeroes.ts`: a Versus room's AI hero against both pages on the foes' side (`ai-heroes`). A page function
+  is called with the lab first (`coopAiHeroes(lab, step)`): written as `(step)`, it took the lab for its step, did
+  nothing, and the portal "took no mob team". The guest's copy is judged by the nearest point of the way the host's
+  hero went over the last 40 frames, as a copy is shown that far behind: judged against where he stood at the same
+  moment, a charge read as a copy 6 m off. A mob team's own way out of a fight of AI heroes was missing: the host's
+  Leave the run was hidden, the AI hero counted as a partner fighting on (`runsOthersFight`), and the run could
+  end only by his fall; it takes him out with it now (`aiHeroesLeave`).
 - `coopHelpers.ts`: the party's pages aren't in its slots' order (a party of four's third page joined in slot 3):
   `coopHelperSlot` says each page's, and the node side reads the raise log by slot. `coopHelperShowsDown` holds a
   fall to every game, the host's word reaching the others a link's delay after his own.

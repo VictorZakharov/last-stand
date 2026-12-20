@@ -29,6 +29,7 @@ import * as shapes from '../engine/api/shapes/index.ts';
 import { G } from '../state';
 import { TWINS } from '../data/foes/twins';
 import { hurtPlayer, trainingFoesLive } from '../combat/damage';
+import { heroesJudgedHere } from '../net/role';
 import { addEffect, groundFlash } from '../fx/effects';
 import { burst, col, debris, particles, smokePuff } from '../fx/particles';
 import { flash } from '../fx/lights';
@@ -179,8 +180,8 @@ function badJoint(o: Node): string {
 }
 
 const foeOf = (id: number): Enemy | null => G.enemies.find((x) => x.id === id) ?? null;
-/** this game's hero, if he can be hit on the ground */
-const grounded = (): Player | null => (G.player.active && !G.player.airborne ? G.player : null);
+/** the heroes judged here (its own, an AI hero it drives) that can be hit on the ground */
+const grounded = (): Player[] => heroesJudgedHere().filter((p) => p.active && !p.airborne);
 
 /**
  * A belt skull of kind SKULL_KINDS[`kind`] thrown by twin `id` from (ox, oy, oz) to land at (tx, tz) in `flight` s
@@ -388,16 +389,18 @@ function bombBursts(thrown: SkullThrown, foe: Enemy | null, damage: number): voi
   flash({ color: light, intensity: 40, distance: b.radius * 4, life: 0.35, pos: { x, y: at.y + 1.2, z } });
   addShake(0.45);
   twinSounds.blast();
-  const p = grounded();
-  if (!p || Math.hypot(p.pos.x - x, p.pos.z - z) > b.radius + p.radius) return;
-  const from = { x: p.pos.x, z: p.pos.z };
-  // (a raised shield turned to the blast takes it as any hit, and the stun with it)
-  const raised = Boolean(p.channel?.skill.def.block);
-  const taken = hurtPlayer(p, damage, 'fire', at, { foe, attack: 'bomb' });
-  const shielded = raised && p.lastBlock === G.time;
-  const stunned = !shielded && stunBy(p, foe);
-  thrown.struck.push({ t: G.time, taken, from, stunned, shielded });
-  burst(p.pos, { count: 10, color: light, speed: 5, life: 0.4, size: 0.3 });
+  for (const p of grounded()) {
+    if (Math.hypot(p.pos.x - x, p.pos.z - z) > b.radius + p.radius) continue;
+    const from = { x: p.pos.x, z: p.pos.z };
+    // (a raised shield turned to the blast takes it as any hit, and the stun with it)
+    const raised = Boolean(p.channel?.skill.def.block);
+    const taken = hurtPlayer(p, damage, 'fire', at, { foe, attack: 'bomb' });
+    const shielded = raised && p.lastBlock === G.time;
+    const stunned = !shielded && stunBy(p, foe);
+    // (the lab reads this game's own hero's)
+    if (p === G.player) thrown.struck.push({ t: G.time, taken, from, stunned, shielded });
+    burst(p.pos, { count: 10, color: light, speed: 5, life: 0.4, size: 0.3 });
+  }
 }
 
 /** when each hero may next be stunned by a bomb (game time: a stun's end and its rest), and when the stun he has from
@@ -461,10 +464,10 @@ function poisonCloud(thrown: SkullThrown, foe: Enemy | null, damage: number, mar
       skull.scale.setScalar(BELT_K * (1 - 0.35 * sink));
       while (t >= next && next <= P.life) {
         next += P.every;
-        const p = grounded();
-        if (p && !heldByBomb(p) && Math.hypot(p.pos.x - x, p.pos.z - z) < P.radius + p.radius * 0.5) {
+        for (const p of grounded()) {
+          if (heldByBomb(p) || Math.hypot(p.pos.x - x, p.pos.z - z) >= P.radius + p.radius * 0.5) continue;
           const taken = hurtPlayer(p, damage, 'vitality', null, by);
-          thrown.struck.push({ t: G.time, taken });
+          if (p === G.player) thrown.struck.push({ t: G.time, taken });
         }
       }
       if (t < P.life) return true;
