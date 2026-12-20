@@ -277,12 +277,33 @@ export function preloadTextures(hero: FaceId, faces: readonly FaceId[]): MapsCom
     return coming.get(recipeKey(name, args))?.arrived ?? Promise.resolve();
   };
   if (!jobs.length) return { ready, all: Promise.resolve() };
-  // (more than 4 made a first visit's maps no sooner: they vie with the GPU's compiles, as the maps' times showed)
-  const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1, jobs.length));
+  // Start with at most four readers. On a return all 34 maps came back in 100 ms on a 5900X.
+  const cores = navigator.hardwareConcurrency || 2;
+  const n = Math.max(1, Math.min(4, cores - 1, jobs.length));
   // (this boot's alone: another tab's workers share out maps of their own)
   const boot = `${performance.timeOrigin} ${Math.random()}`;
   const workers: Worker[] = [];
-  const all = Promise.all(Array.from({ length: n }, (_, worker) => runWorker({ jobs, worker, workers: n, boot, keepAs: labMapsAs() }, workers))).then(async () => {
+  // Only cold paints warrant extra workers. Let the browser offer spare time one worker
+  // at a time and leave the other cores to hands, heads, fire, the page and shader compiles.
+  // Without locks each worker owns a fixed stride and the team cannot grow mid-boot.
+  const most = Math.min(jobs.length, Math.floor(cores / 3), 12);
+  const extra: Promise<void>[] = [];
+  let idle: number | undefined;
+  let finished = false;
+  const grow = (): void => {
+    if (finished || idle !== undefined || n + extra.length >= most || !navigator.locks
+      || typeof requestIdleCallback !== 'function') return;
+    idle = requestIdleCallback(deadline => {
+      idle = undefined;
+      if (finished || deadline.timeRemaining() < 3) return;
+      extra.push(runWorker({ jobs, worker: n + extra.length, workers: most, boot, keepAs: labMapsAs() }, workers));
+    });
+  };
+  const all = Promise.all(Array.from({ length: n }, (_, worker) =>
+    runWorker({ jobs, worker, workers: n, boot, keepAs: labMapsAs() }, workers, grow))).then(async () => {
+    finished = true;
+    if (idle !== undefined) cancelIdleCallback(idle);
+    await Promise.all(extra);
     // (every map asked of the store by now: each worker keeps what it made, and closes)
     for (const w of workers) w.postMessage('keep');
     await makeWhatsLeft(jobs);
@@ -303,7 +324,7 @@ async function makeWhatsLeft(jobs: readonly Job[]): Promise<void> {
 }
 
 /** A maps worker given `orders`, kept in `workers`: resolved once it's finished its share (or failed). */
-function runWorker(orders: MapOrders, workers: Worker[]): Promise<void> {
+function runWorker(orders: MapOrders, workers: Worker[], painted?: () => void): Promise<void> {
   return new Promise((resolve) => {
     let w: Worker;
     const asked = performance.now();
@@ -318,6 +339,7 @@ function runWorker(orders: MapOrders, workers: Worker[]): Promise<void> {
       performance.measure(`map ${key}`, { start: start - performance.timeOrigin, duration: ms, detail });
       if (!kept) madeAfresh = true;
       arrived(key, data);
+      if (!kept) painted?.();
     };
     // a worker that fails leaves what it took on to the page
     w.onerror = () => { w.terminate(); resolve(); };

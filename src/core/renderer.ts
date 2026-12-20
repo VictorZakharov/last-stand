@@ -13,7 +13,7 @@ import { bootRust, drawRust, drawRustOver, fitRustTargets, rustFrame, rustFrameS
 import { perfClock } from './perfClock';
 import { sunShadowStill } from '../world/props';
 import type { Wall, WallHit } from '../world/wall';
-import type { Grade } from '../engine/globals';
+import { PLAIN_GRADE, type Grade } from '../engine/globals';
 import { moonShadowKept } from '../world/moonShadow';
 import { groundHeight } from '../world/ground';
 import { keepOffPosts, postsReach } from './nearPosts';
@@ -1782,6 +1782,14 @@ function frameKey(pixels: { width: number; height: number }, graded: object): st
   const numbers = JSON.stringify(graded, (key, value) => (SAME_DRAWN.has(key) ? undefined : value));
   return `${camera.matrixWorld.elements.join()}|${camera.projectionMatrix.elements.join()}|${pixels.width}x`
     + `${pixels.height}|${canvas.width}x${canvas.height}|${G.time}|${armsFov}|${numbers}`;
+}
+
+/** The village alone, before there are HUD panels to draw. Use the preset the visible
+ *  frame will use so its sample count and lighting pipelines stay the same. */
+export function drawVillageAhead(): void {
+  RUST.bridge?.draw(G.scene, G.camera, G.time, gl, {
+    ...PLAIN_GRADE, samples: sceneSamples(), lite: liteLevel, bare: bareLevel, casterLeast, airCells, bloomShare,
+  });
 }
 
 export function render(): void {

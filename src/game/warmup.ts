@@ -13,8 +13,10 @@ import { painted } from '../world/arena';
 import { AHEAD, PIPELINES, handOverPaced, pipelinesOf } from '../engine/pipelinesAside';
 import { isLazyFoe, loadFoe } from '../entities/bosses';
 import { lampsLetGo } from './village';
-import { DoubleSide, LitMaterial, Mesh, Node, Vec3 } from '../engine/api/index.ts';
+import { BackSide, DoubleSide, LitMaterial, Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import { RUST } from '../engine';
+import { rustLook } from '../engine/custom';
+import { hallStone } from '../engine/looks/hallStone';
 import { createKit } from '../core/materials';
 import { HERO_CLUSTERS } from '../entities/models/heroClusters';
 import { G } from '../state';
@@ -135,21 +137,37 @@ const otherBiomes = (): BiomeId[] => BIOME_IDS.filter((id) => G.arena.biomeBuilt
  *  arena's own (`shownGroup`), never worked out again here. */
 const shownNow = (): Node => G.arena.shownGroup();
 
-/** Start the joined lit shaders while the village is being built. Waiting for the meshes left five
+/** Start the lit shaders while the village is being built. Waiting for the meshes left five
  *  whole and after-depth pipelines compiling at the first scene's 10 s limit (JAXK-4N9R). */
 export function compileBodyMaterials(): void {
   const ahead = RUST.bridge?.ahead;
   if (!ahead) return;
   const pooled = !!HERO_CLUSTERS.on && typeof Worker !== 'undefined';
   const kit = createKit();
-  // The kit uses joined looks. The plain two-sided pool also needs colour, depth and
+  // The plain two-sided pool also needs colour, depth and
   // after-depth pipelines. Its first piece asked for all three after the pick (WWDY-XY97).
   const plain = pooled ? new LitMaterial({ side: DoubleSide }) : null;
+  // The hall's stone belongs to the village module. Its opaque and blended entries
+  // compile separately. These stand-ins only request pipelines and are never drawn.
+  const stone = rustLook(new LitMaterial(), hallStone);
+  const blended = rustLook(new LitMaterial({ transparent: true, depthWrite: false }), hallStone);
   try {
     ahead.readyBodyMaterial(kit.std(), pooled);
     ahead.readyBodyMaterial(kit.std({ side: DoubleSide }), pooled);
+    // The other heroes' reversed faces arrive near the end of the covered build.
+    ahead.readyRigidMaterial(kit.std({ side: BackSide }));
+    ahead.readyBodyMaterial(kit.std({ transparent: true, depthWrite: false }), false);
     if (plain) ahead.readyPooledMaterial(plain);
+    ahead.readyRigidMaterial(stone);
+    ahead.readyRigidMaterial(blended);
+    // The orb and vine cover the blended and solid effects. Start both beside the world's
+    // shaders, using the same meshes the lobby and fight will hand over below.
+    earlyCores = coreSamples();
+    earlyVine = vineSamples();
+    ahead.prepare([...earlyCores, ...earlyVine]);
   } finally {
+    blended.dispose();
+    stone.dispose();
     plain?.dispose();
     kit.dispose();
   }
@@ -243,6 +261,8 @@ function skillSamples(model: string): Node[] {
 /** what the lobby's warm-up draws besides its hero with all he can wear: made and compiled with the hero
  *  (`compileTheLobby`) */
 let lobbyExtras: Node[] = [];
+let earlyCores: Mesh[] | undefined;
+let earlyVine: Mesh[] | undefined;
 
 /**
  * What the lobby can do made (every effect, loot and its hero's skills: another class's are warmed with its hero, as
@@ -264,11 +284,12 @@ export async function compileTheLobby(): Promise<void> {
   for (const kind of ['stone', 'wood', 'shroom', 'ember'] as const) rubble(0, 0, { count: 24, color: 0x808080, kind, radius: 0.1, height: 0.1, size: 0.2, speed: 1 });
   // (the other heroes' skills are theirs to warm, the foes' shots the fight's)
   const extra: Node[] = [
-    ...named('cores', coreSamples()), ...named('drops', groundSamples()), ...named('swing trail', swingTrailSamples()),
+    ...named('cores', earlyCores ?? coreSamples()), ...named('drops', groundSamples()), ...named('swing trail', swingTrailSamples()),
     ...skillSamples(G.player.cls.model), ...named('ping', pingSamples()), ...named('village map leaves', leavesSamples()),
     ...named('rooms', roomSamples()),
   ];
   lobbyExtras = extra;
+  earlyCores = undefined;
   await nextTask();
   // (the outline's edge: the dummies' masks are the lobby's warm-up's, as they spawn when the lobby is entered)
   compileOutline([]);
@@ -320,29 +341,30 @@ export type WarmStep = (label: string, progress: number) => Promise<void>;
  *  long stretches is told to `step` first (the loading screen's: a name and how far along the bar). */
 export async function warmLobby(hall = false, step: WarmStep = async () => undefined,
   afterAhead?: () => Promise<void>): Promise<void> {
-  // (the hero's class with all it can wear: equipping anything in the lobby compiles nothing; built in slices so the
-  // loading screen doesn't freeze ~200 ms)
-  await painted();
-  const hero = await builtInSlices(heroAllWornSteps(G.player.cls.model), painted);
-  const extra = [...lobbyExtras, hero.root];
-  lobbyExtras = [];
   const leaveOut = otherBiomes().map((id) => G.arena.groupOf(id));
   const start = performance.now();
   // (the dummies' crowd, shown from the first frame: hidden till then, its programs were made at the lobby's draws)
   for (const dummy of G.enemies) for (const slot of crowdSlots(dummy.model)) slot.visible = true;
   // (the hero, the dummies and what else the scene has gained since the village was handed over: paced before the
   // first live view draw so `sceneReady` never uploads the whole village synchronously in a 550-800 ms frame)
-  if (AHEAD.boot) {
-    await AHEAD.boot([hero.root]);
-    if (sceneAheadOn) await handSceneOver(AHEAD.boot);
-  } else {
+  if (!AHEAD.boot) {
     // Hand over the hall of heroes before `warmUp` waits on WebGPU (first visits and returns alike) so its
     // 2 pipelines compile in parallel with the lobby's instead of stalling ~1 s at `Raising the hall of heroes`
     // or ~1.5 s mid-walk when approaching the hall (`0ME2-Z1G5`).
     await AHEAD.handOver?.([G.arena.hallGroup]);
     await handSceneOver();
   }
+  // Only the first draw asks for the clustered trees' pipelines. Let that draw happen
+  // while the off-scene gear sample is being built. WebGL2 still has exclusive ownership.
   const screenReady = afterAhead?.();
+  await painted();
+  const hero = await builtInSlices(heroAllWornSteps(G.player.cls.model), painted);
+  const extra = [...lobbyExtras, hero.root];
+  lobbyExtras = [];
+  if (AHEAD.boot) {
+    await AHEAD.boot([hero.root]);
+    if (sceneAheadOn) await handSceneOver(AHEAD.boot);
+  }
   const warming = warmUp(G.renderer, G.scene, G.camera, sceneTarget(), {
     // (the hero's masks too: the hero selection screen outlines the hero under the mouse)
     objects: extra, leaveOut, before: mapsArrived, also: () => compileOutline([...outlined(), hero.root]),
@@ -409,7 +431,8 @@ function fightParts(): Part[] {
     name: 'shots',
     build() {
       const samples = [...named('spore orb', [sporeOrbSample()]), ...named('rift bolts', riftBoltSamples()),
-        ...named('vine', vineSamples())];
+        ...named('vine', earlyVine ?? vineSamples())];
+      earlyVine = undefined;
       return { compile: samples, objects: samples, drawn: [], outlined: [], done: () => undefined };
     },
   };

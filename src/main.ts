@@ -11,7 +11,7 @@ import { keepBootPaceHidden } from './core/hiddenBoot';
 import { AHEAD, engineDevice, revealDrawn, sceneReady } from './engine/pipelinesAside';
 import { frameSent } from './perf/gpuAhead';
 import { RUST, rustSwitching } from './engine';
-import { initRenderer, overFrame, updateCamera, render, zoomBy, orbitBy, lookBy, setZoom, setViewShift, setView, faceCamera, viewMode, viewSettled, VIEWS, type ViewMode, eyesInGlide } from './core/renderer';
+import { drawVillageAhead, initRenderer, overFrame, updateCamera, render, zoomBy, orbitBy, lookBy, setZoom, setViewShift, setView, faceCamera, viewMode, viewSettled, VIEWS, type ViewMode, eyesInGlide } from './core/renderer';
 import { CAMERA, COOP } from './data/balance';
 import { chooseParty } from './ui/screens/expedition/expedition';
 import { extendedParty, onExpedition, returnToVillage, selfId, takePortal, session } from './net/session';
@@ -117,7 +117,7 @@ import { landscapeOnly } from './ui/landscape';
 import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSelectKeys, heroSelectShift, heroSelectSlotSwitched, placeChoice } from './ui/heroSelect';
 import { hallHeroes, hallOpen, hallReady, prepareDaisBehind, queueHallBehind, takeSpareHero, updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
-import { behindBudget, buildBehind, noteFrameRoom } from './game/behind';
+import { behindBudget, buildBehind, buildingBehind, noteFrameRoom } from './game/behind';
 import { builtInSlices } from './entities/models/steps';
 import { hideTooltip } from './ui/tooltip';
 import { initUIScale } from './ui/scale';
@@ -171,6 +171,7 @@ import { preloadTextures } from './core/textures';
 import { tickItemGlow } from './core/materials';
 import { preloadHands } from './entities/models/hands';
 import { preloadHeads } from './entities/models/head';
+import { prepareClusters } from './engine/clustered';
 import { heroDetail } from './entities/models/armor';
 import { preloadEngraving } from './core/engraving';
 import { coatPanels } from './entities/models/mage';
@@ -240,7 +241,13 @@ async function boot() {
   const faces = chooseLooks(saveSlot(), savedClass());
   const textures = preloadTextures(faces[0], faces);
   // (coarse at Very low's detail: a hand is 12,500 triangles otherwise, whatever the level)
-  const hands = preloadHands(heroDetailAtBoot() <= COARSE_HANDS_UNDER);
+  const detail = heroDetailAtBoot();
+  const hands = preloadHands(detail <= COARSE_HANDS_UNDER);
+  // During device creation the hand and map workers are already running. If the browser
+  // has time left on a many-core desktop, start the three independent head workers too.
+  const headsIdle = navigator.hardwareConcurrency >= 16 && typeof requestIdleCallback === 'function'
+    ? requestIdleCallback(deadline => { if (deadline.timeRemaining() >= 3) void preloadHeads(detail); })
+    : undefined;
   preloadStump();
   preloadFlames();
   prepareExit();
@@ -289,6 +296,7 @@ async function boot() {
   initAudio();   // resumed by the first user gesture
   await painted();
   await loadingStep('Raising the walls', 0.12);
+  if (headsIdle !== undefined) cancelIdleCallback(headsIdle);
   // (built on the maps' canvases as the workers paint them: nothing is drawn till all have come)
   // The selected faces and boot detail are known before the village is built. Give
   // their workers that time, before WebGPU starts compiling the village's pipelines.
@@ -345,6 +353,20 @@ async function boot() {
   await compileTheLobby();
   await painted();
   slideMenuAhead(false);
+
+  // vs_pulled is first requested by an actual tree draw. On a return its first compile
+  // held the end of the wait for another two seconds. Overlap it with the HUD and gear.
+  const earlyVillage = RUST.backend === 'webgpu' && hasSavedClass() && RUST.bridge;
+  if (earlyVillage) {
+    await earlyVillage.warmLampCasters();
+    earlyVillage.stage.show(scene);
+    earlyVillage.stage.place();
+    await painted();
+    prepareClusters(earlyVillage.handle);
+    await painted();
+    drawVillageAhead();
+    await painted();
+  }
 
   initHud();
   initTouch({
@@ -502,7 +524,7 @@ async function boot() {
     await painted();
     await sceneAhead();
     if (RUST.bridge) {
-      await RUST.bridge.warmLampCasters();
+      if (!earlyVillage) await RUST.bridge.warmLampCasters();
       RUST.bridge.stage.show(G.scene);
       RUST.bridge.stage.place();
       await painted();
@@ -519,9 +541,12 @@ async function boot() {
   }
   await warmLobby(firstVisit, loadingStep, warmView ? async () => {
     await prepareFirstScene();
-    // sceneReady polls the GPU at intervals. Use the intervening frames for the hidden pause
-    // menu and the row, sharing one budget. A tree built in steps can still be unfinished even
-    // when no whole sheet was deferred. Never wait for either job to finish.
+    // The village's grid builds in slices. Start it before the first live frame has to
+    // share its budget with both pathfinding and the lobby's models.
+    if (!firstVisit) prepareWalks(HERO_RADIUS);
+    // sceneReady polls the GPU at intervals. Give the pause menu and row first claim
+    // on each intervening frame, then a return's other models. A first visit has its own
+    // concurrent build in warmLobby. Never make the reveal wait for the queue.
     const panelsPending = () => treesUnfinished() || anySheetDeferred() || labelsWaiting();
     const prepareCovered = (): void => {
       const start = performance.now();
@@ -530,9 +555,9 @@ async function boot() {
         sendPainted();
       }
       const left = 8 - (performance.now() - start);
-      if (left <= 0 || prepareDaisBehind(left, firstVisit) || panelsPending()) {
-        coveredFrame = requestAnimationFrame(prepareCovered);
-      }
+      const busy = left <= 0 || prepareDaisBehind(left, firstVisit) || panelsPending();
+      if (!busy && !firstVisit) buildBehind(left, queueLobbyWork);
+      if (busy || (!firstVisit && buildingBehind())) coveredFrame = requestAnimationFrame(prepareCovered);
     };
     let coveredFrame = requestAnimationFrame(prepareCovered);
     try { await sceneReady(render, undefined, false); }
@@ -1863,6 +1888,19 @@ function recordInputDelivery(force = false): void {
 /** the programs compiled in game as the frame before began: one more is a frame Auto leaves out */
 let compiledBefore = 0;
 
+// The first three live updates after the single boot step still cost 16–20 ms apiece
+// (G2P2-K3A8). Use the first covered frames for the same zero-time refresh a co-op
+// frame does between ticks. Never repeat a key, click or camera movement from loading.
+let refreshesLeft = 3;
+function refreshCovered(): boolean {
+  if (!refreshesLeft) return false;
+  refreshesLeft--;
+  if (input.down.size || input.pressed.size || input.mouse.left || input.mouse.right || input.mouse.middle
+    || input.wheel || input.orbit || input.look.x || input.look.y || input.touchMode) return false;
+  stepGame(0, true);
+  return true;
+}
+
 function frame(timestamp: number, prepareOnExit: boolean): void {
   framePartsBegin();
   lastStep = performance.now();
@@ -1906,8 +1944,10 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   } else if (!revealed && prepareOnExit && !isWarming()) {
     // Use the exit's existing frames at the live budget. The first visit builds its own Hall.
     // Leave the full heroes' warm-up to the walk or a co-op request (Q2T9-Z5QP).
-    const ms = behindBudget();
-    if (!prepareDaisBehind(ms)) buildBehind(ms, queueLobbyWork);
+    if (!refreshCovered()) {
+      const ms = behindBudget();
+      if (!prepareDaisBehind(ms)) buildBehind(ms, queueLobbyWork);
+    }
   }
   caughtUp(performance.now());
   framePart('update');

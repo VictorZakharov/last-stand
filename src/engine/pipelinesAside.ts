@@ -132,19 +132,28 @@ export async function engineWorkDone(): Promise<void> {
  *  the count as the hand-over last waited for the GPU's queue (`handOverPaced`). */
 export const HANDED = { bytes: 0, pausedAt: 0 };
 
-/** the most handed over between two waits for the GPU's queue (bytes) */
+/** Default bytes between GPU fences. While booting, follow the turnaround of the previous
+ *  batch. A fast queue gets more work per trip. Back off above a 144 Hz frame, including
+ *  when it was the page that was too busy to take the reply. */
 const HAND_OVER_MOST = 8 << 20;
+let bootBatch = HAND_OVER_MOST;
 
 /**
- * Waits for the engine's queue once `HAND_OVER_MOST` bytes have been handed over since the last wait. The GPU's
+ * Waits for the engine's queue after each batch of uploads. The GPU's
  * process takes what the page sends in one block of commands on its main thread, and the compositor draws nothing
  * meanwhile: a return's warm-ups handed over 335 MB of meshes and maps in two bursts, the loading screen still for
  * 200 to 300 ms at each (`npm run stalls -- --scenario boot --film-boot --dawn`: `DawnCommands` on `CrGpuMain`).
  */
 export async function handOverPaced(): Promise<void> {
-  if (HANDED.bytes - HANDED.pausedAt < HAND_OVER_MOST) return;
+  const boot = PIPELINES.booting && !!asked;
+  if (HANDED.bytes - HANDED.pausedAt < (boot ? bootBatch : HAND_OVER_MOST)) return;
   HANDED.pausedAt = HANDED.bytes;
+  const start = performance.now();
   await engineWorkDone();
+  if (!boot) return;
+  const ms = performance.now() - start;
+  if (ms > 7) bootBatch = Math.max(2 << 20, bootBatch / 2);
+  else if (ms < 3) bootBatch = Math.min(16 << 20, bootBatch + (2 << 20));
 }
 
 /** the labels of the pipelines stood in for (Bulwark's gpu/pipelines.rs; `sharp`: what bears lettering drawn
@@ -359,7 +368,7 @@ class StandIn {
     const compile = (): Promise<object> => (compute
       ? device.createComputePipelineAsync(descriptor)
       : device.createRenderPipelineAsync(descriptor));
-    afterItsFirst(descriptor.fragment, compile).then((real) => {
+    afterItsFirst(descriptor.fragment, descriptor.label === 'pool', compile).then((real) => {
       const ready = (): void => {
         if (!compiling.has(this)) return;   // (made on the spot already: `now`)
         this.real = real;

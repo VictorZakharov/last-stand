@@ -100,6 +100,13 @@ function shownUnder(node: Node, world: Node): boolean {
   return false;
 }
 
+/** Start the village trees once the stage has placed their instances. The first covered draw
+ *  can then issue the cut instead of waiting for the following draw to start compiling it. */
+export function prepareClusters(engine: Engine): void {
+  if (CLUSTERS.on <= 0) return;
+  for (const entry of entries) if (!entry.id && !entry.making && !entry.failed) make(engine, entry);
+}
+
 /** Each mesh's cut asked for this frame's view (`globals`: the engine's, its view and projection first, then the
  *  eye), its clusters made first where they aren't; a mesh not shown under `world` drawn no more. */
 export function clusteredCut(engine: Engine, globals: Float32Array, world: Node | null,

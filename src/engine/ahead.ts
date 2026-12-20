@@ -90,6 +90,12 @@ export class Ahead {
     if (id) this.core.engine.ready_material_pooled(id);
   }
 
+  /** The village's rigid draws need no geometry to begin compiling. */
+  readyRigidMaterial(material: AnyMaterial): void {
+    const id = this.materials.materialId(material);
+    if (id) this.core.engine.ready_material(id, false, false);
+  }
+
   /** The rigid, skinned and clustered draws share the material. None needs its geometry to compile. */
   readyBodyMaterial(material: AnyMaterial, pooled: boolean): void {
     const id = this.materials.materialId(material);

@@ -108,14 +108,13 @@ export class Materials {
    *  `join_shaders`), each picked by its material: compiled once for them all, where a module each was compiled
    *  for each. Any met only as a material is made has a module of its own. */
   private joinLooks(): void {
-    // On WebGL2 wgpu-hal/gles compiles each pipeline's full GLSL from scratch: keep 'kit' (the only look drawn
-    // skinned, and the heaviest hook) in its own module so world/layer pipelines skip kit and skinned pipelines
-    // skip the 17 world looks, and split the 18 'effects' looks into smaller groups of 6 so no single synchronous
-    // FXC compile stalls the loading screen for ~9 s (PATC-8TW2).
+    // Keep kit separate on both backends. The skinned and pooled hero shaders otherwise
+    // compile the entire village too, and the village's layers compile the hero's kit.
+    // WebGL2 also splits the effects so no synchronous FXC compile stalls the bar for ~9 s (PATC-8TW2).
     const webgl = this.core.engine.backend() === 'webgl2';
     for (const group of [undefined, 'effects'] as const) {
       const ids = RUST_SHADERS
-        .filter((shader) => shader.group === group && !(webgl && shader.name === 'kit'))
+        .filter((shader) => shader.group === group && shader.name !== 'kit')
         .map((shader) => this.shaderIdOf(shader));
       if (webgl && group === 'effects') {
         for (let at = 0; at < ids.length; at += 6) {

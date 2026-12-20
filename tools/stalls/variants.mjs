@@ -579,13 +579,15 @@ function submitsTold() {
  * Every pipeline the page asks for after the loading screen, made at once or aside (`createRenderPipelineAsync`,
  * `createComputePipeline`...), with its label, whether aside, and when (`window.__builtAfter`): a frame held up
  * by Dawn's workers compiling, with no pipeline made at once in it (`builtAtOnceTold`), is one made aside that a
- * draw waited for. A variant names its own: `--variants builtAsideTold --read "window.__builtAfter"`.
+ * draw waited for. Read those with `--read window.__builtAfter`. While loading, time each async compile
+ * instead (`--read window.__builtDuring`), so a wait for 26 pipelines says which one finished last.
  */
 function builtAsideTold() {
   const device = globalThis.GPUDevice?.prototype;
   if (!device) return;
   const told = [];
   globalThis.__builtAfter = told;
+  const during = globalThis.__builtDuring = [];
   const ways = ['createRenderPipeline', 'createRenderPipelineAsync', 'createComputePipeline',
     'createComputePipelineAsync', 'createShaderModule'];
   for (const way of ways) {
@@ -596,6 +598,16 @@ function builtAsideTold() {
       if (!loading || loading.classList.contains('done')) {
         const stack = String(new Error().stack).split('\n').slice(2, 8).map((line) => line.trim());
         told.push({ at: Math.round(performance.now()), way, label: descriptor?.label ?? null, stack });
+      } else if (way.endsWith('Async')) {
+        const { label, vertex, fragment, multisample } = descriptor;
+        const item = { at: Math.round(performance.now()), label, shader: vertex?.module.label,
+          vertex: vertex?.entryPoint, entry: fragment?.entryPoint, constants: fragment?.constants,
+          samples: multisample?.count, cull: descriptor.primitive?.cullMode,
+          depth: descriptor.depthStencil?.depthCompare, end: null };
+        during.push(item);
+        const asked = make.call(this, descriptor);
+        asked.then(() => { item.end = Math.round(performance.now()); }, () => { item.refused = true; });
+        return asked;
       }
       return make.call(this, descriptor);
     };
