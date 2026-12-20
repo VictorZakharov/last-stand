@@ -396,6 +396,7 @@ async function checkHome(page, url, { canary, film }) {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.click('#menu');
   await page.click('nav a[href="#gameplay"]');
+  await page.locator('nav a[href="#gameplay"][aria-current="location"]').waitFor({ state: 'attached' });
   await page.click('.shots button');
   await page.keyboard.press('ArrowRight');
   await page.locator('#gallery[open] img[aria-hidden="false"][alt*="party"]').waitFor();
