@@ -28,12 +28,14 @@ interface Counted {
 }
 
 /** The census of one frame. */
-/** The pool's vertex buffer in bytes and the slots it refused (`EngineBridge.poolHeld`). */
+/** The pool's vertex buffer in bytes, the slots it refused and its cut's buffers in bytes (`EngineBridge.poolHeld`;
+ *  the cut's missing where a commit's bridge lacks it). */
 interface PoolHeld {
   made: number;
   taken: number;
   lost: number;
   refused: number;
+  cut?: number;
 }
 
 /** What the census reads of the engine's pool, each read optional where a commit's bridge lacks it. */
@@ -216,7 +218,8 @@ const megabytes = (bytes: number): string => `${(bytes / 1e6).toFixed(0)} MB`;
 /** What the engine's pool holds of their vertices (#1595: past the device's largest buffer it refuses a slot). */
 function poolHeldLine(held: PoolHeld): string {
   return `    the pool's vertices: ${megabytes(held.made)} made, ${megabytes(held.taken)} taken, `
-    + `${megabytes(held.lost)} of it let go (packed away at half); ${held.refused} slots refused for want of room`;
+    + `${megabytes(held.lost)} of it let go (packed away at half); ${held.refused} slots refused for want of room; `
+    + `its cut's buffers ${((held.cut ?? 0) / 1e6).toFixed(1)} MB`;
 }
 
 /** The census's lines: how many heroes were seen, how tall, their triangles, and the triangles a pixel of them. */
