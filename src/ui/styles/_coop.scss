@@ -560,6 +560,12 @@ body.touch .coop-card-mark > .coop-card-host { min-height: calc(36px / var(--ui,
 // full width instead of squeezing beside the 290 px sidebar)
 @media (max-width: 900px) and (min-height: 521px) {
   .coop-in-room { grid-template-columns: minmax(0, 1fr); }
+  // (the pages too: the hero under them, so the create page's pairs keep their width, `coopSheet.ts`)
+  .coop-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  // (under them, the hero's controls two to a row, so the create page keeps room for its campfire)
+  .coop-main > .coop-hero { flex-direction: row; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  .coop-main > .coop-hero > * { flex: 1 1 240px; min-width: 0; }
+  .coop-main > .coop-hero > :is(.coop-intro, .coop-tag-note) { flex-basis: 100%; }
 }
 @media (max-height: 520px) {
   // (a phone held sideways: smaller cards, still one size; the mark column auto-sizes via subgrid so Host + Trade

@@ -19,7 +19,7 @@ const CHOSEN = '#ffe7b0';
 /** the hero's column beside the pages */
 export const HERO_COLUMN = 290;
 /** an upright tablet or a narrow tall window (`(max-width: 900px) and (min-height: 521px)`): the hero under the party */
-const TALL_NARROW = mediaQuery('(max-width: 900px) and (min-height: 521px)');
+export const TALL_NARROW = mediaQuery('(max-width: 900px) and (min-height: 521px)');
 /** a small screen (`(max-width: 760px), (max-height: 520px)`): one page at a time, the hero's a tab of its own */
 export const SMALL = mediaQuery('(max-width: 760px), (max-height: 520px)');
 

@@ -9,7 +9,7 @@
 import { SHORT, TOUCH, mediaQuery } from './controlsSheet';
 import { accent } from './diagFrame';
 import { COLOUR_PICKER } from './colourPickerSheet';
-import { ALLY, ALLY_TEXT, COOP_ROOM, HERO_COLUMN, SMALL, dotOf } from './coopRoomSheet';
+import { ALLY, ALLY_TEXT, COOP_ROOM, HERO_COLUMN, SMALL, TALL_NARROW, dotOf } from './coopRoomSheet';
 import { campsite, sceneLight } from './coopScenes';
 import { bevel, boundTabs, cabochon, warmEdge } from './pauseArt';
 import { PARTY_FRAME, fellowship, place, vacant } from './coopArt';
@@ -185,7 +185,7 @@ const FIELDS: Sheet = [
 
 /** The pages side by side, the hero's column beside them; one at a time on a small screen. */
 const PAGES: Sheet = [
-  { at: '.coop-main', flex: true, box: () => ({ direction: SMALL() ? 'column' : 'row', gap: 14, grow: 1,
+  { at: '.coop-main', flex: true, box: () => ({ direction: SMALL() || TALL_NARROW() ? 'column' : 'row', gap: 14, grow: 1,
     shrink: 1, basis: 0, minHeight: 0, alignItems: 'stretch' }), text: { align: 'start' } },
   { at: '.coop-pane', flex: true, scrolls: true, box: { direction: 'column', gap: 10, minHeight: 0,
     overflow: 'scroll', grow: 1, basis: 0, minWidth: 0 } },
@@ -198,9 +198,16 @@ const PAGES: Sheet = [
   },
   { at: '.coop-main[data-pane]:not([data-pane="hero"]) .coop-hero, .coop-main[data-pane="hero"] .coop-browse',
     when: SMALL, box: { display: 'none' } },
+  // (an upright tablet: the hero under the pages, which keep the window's width, as a room's party does)
   { at: '.coop-hero', box: () => ({ padding: 12, border: 1, alignItems: 'stretch', grow: SMALL() ? 1 : 0,
-    width: SMALL() ? 'auto' : HERO_COLUMN, basis: SMALL() ? 0 : 'auto', shrink: 0 }),
+    width: SMALL() || TALL_NARROW() ? 'auto' : HERO_COLUMN, basis: SMALL() ? 0 : 'auto', shrink: 0 }),
   look: { fill: 'rgba(0,0,0,.3)', border: alpha(FRAME, 0.35) } },
+  { at: '.coop-main > .coop-hero', when: () => TALL_NARROW() && !SMALL(),
+    box: { direction: 'row', wrap: true, gap: [16, 8], alignItems: 'center' } },
+  { at: '.coop-main > .coop-hero > *', when: () => TALL_NARROW() && !SMALL(),
+    box: { grow: 1, shrink: 1, basis: 240, minWidth: 0 } },
+  { at: '.coop-main > .coop-hero > :is(.coop-intro, .coop-tag-note)', when: () => TALL_NARROW() && !SMALL(),
+    box: { basis: '100%' } },
   { at: '.coop-hero :is(.coop-tag, .coop-colour)', box: { justify: 'start' } },
   { at: '.coop-hero .coop-tag input', box: { width: '100%' } },
 ];

@@ -5,6 +5,7 @@
 // three the game stops asking. However asked, a game sends at most 10 in any 24 hours, kept across reloads (the
 // traces server holds each address to the same). In co-op each game asks its own player about its own frames.
 import { drawnAt } from '../ui/kit/press';
+import { uiScales } from '../ui/scale';
 import { G } from '../state';
 import { sfx } from '../core/audio';
 import { isReadying } from '../game/warm';
@@ -73,10 +74,12 @@ function wanted(): boolean {
   return !askedThisSession && k.refusals < MOST_REFUSALS;
 }
 
-/** A moment the prompt may show in: no fight, no loading bar, the tab in view, the pause menu shut. */
+/** A moment the prompt may show in: no fight, no loading bar, the tab in view, the pause menu and every window but
+ *  the bank's summary shut (it stood over Play together's name tag on a phone after a slow boot,
+ *  `lab ui --states coopTouch`). */
 const calm = (): boolean =>
   !(G.mode === 'run' && G.run?.phase === 'fighting') && !isReadying() && !document.hidden && !G.menuOpen
-  && !document.querySelector('#loading');
+  && !document.querySelector('#loading') && !document.querySelector('.modal:not(.hidden):not(#summary)');
 
 export function initTraceConsent(): void {
   recorder.wanted = wanted;
@@ -106,7 +109,8 @@ function look(): void {
   if (recorder.automaticSuppressed()) { letGo(); return; }
   const slow = recorder.pending();
   const box = $('#perf-ask');
-  if (!slow) return;
+  // (placed again while it shows: the minimap it stands clear of may have moved since, a window resized)
+  if (!slow) { if (!box.classList.contains('hidden')) place(); return; }
   place();
   // (turned off in the pause menu while it waited)
   if (kept().consent === 'off') { letGo(); return; }
@@ -191,7 +195,7 @@ function place(): void {
   // (the choice and the watching bar are drawn by the engine, their page's own out of sight: ui/decisionPanel.ts,
   // ui/downedPanels.ts. A player watching the rest of a run sees no choice between waves, and the prompt stood
   // over the bar's buttons there, taking their taps.)
-  const under = Math.max(footOf('decision'), PERF_ASK_PLACE.clearsWatch ? footOf('spectate') : 0);
+  const under = Math.max(footOf('decision'), PERF_ASK_PLACE.clearsWatch ? footOf('spectate') : 0, underMinimap());
   $('#perf-ask').style.top = under > UNDER_GAP ? `calc(${Math.round(under)}px / var(--ui, 1))` : '';
 }
 
@@ -200,6 +204,18 @@ function footOf(id: string): number {
   const element = document.getElementById(id);
   const drawn = element && !element.classList.contains('hidden') ? drawnAt(element) : null;
   return drawn ? drawn.y + drawn.h + UNDER_GAP : 0;
+}
+
+/** Below the minimap (css px) where the prompt, centred at the top, would reach it (an upright phone's window is
+ *  too narrow for both side by side), else 0. Its width as `toastSheet.ts` gives it. */
+function underMinimap(): number {
+  const minimap = document.getElementById('minimap-wrap');
+  const drawn = minimap ? drawnAt(minimap) : null;
+  if (!drawn || !drawn.w || !drawn.h) return 0;
+  const width = Math.min(440 * uiScales.ui, innerWidth - 24);
+  const left = (innerWidth - width) / 2;
+  const reaches = drawn.x < left + width + UNDER_GAP && drawn.x + drawn.w > left - UNDER_GAP;
+  return reaches ? drawn.y + drawn.h + UNDER_GAP : 0;
 }
 
 function hide(): void { showAs($('#perf-ask'), 'hidden'); }
