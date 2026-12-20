@@ -1697,12 +1697,13 @@ function queueLobbyWork(): void {
 }
 
 // Repeated missed refreshes inflate the measured interval. Reserve the next
-// 144 Hz frame for play if busy, allowing some progress even on slower devices.
+// 144 Hz frame for play during startup, then use the device's measured budget
+// so displays with a longer interval can still finish the entire queue.
 // The doorway has its own priority path in prepareDais.
 let skippedBuilds = 0;
 function buildInSpareTime(): void {
   let budget = behindBudget();
-  if (RUST.backend === 'webgpu') {
+  if (RUST.backend === 'webgpu' && G.time < 10) {
     const room = 1000 / 144 - lastFrameMs() - 0.5;
     if (room < 0.25 && skippedBuilds < 3) {
       skippedBuilds++;

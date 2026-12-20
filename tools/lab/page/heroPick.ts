@@ -15,7 +15,7 @@ import { hallFocus, hallHeroes, hallReady, hallSlots, dropSpareHeroes, heroesSta
 import { heroShare, isReadying, readyingLabel, chill, heroWarming, isWarm, markWarm } from '../../../src/game/warm';
 import { hasSavedClass } from '../../../src/loot/profile';
 import { heroSelectEatsClicks, heroSelectOpen, openHeroSelect } from '../../../src/ui/heroSelect';
-import { buildingBehind } from '../../../src/game/behind';
+import { behindFrame, buildingBehind } from '../../../src/game/behind';
 import { boxOf, detailOnPage, elementUnder, realWait, type Lab, type PagePoint, type Pictured, type Report } from './lab';
 import { Player } from '../../../src/entities/player';
 import { ownColour, savedColour, saveColour } from '../../../src/net/heroColour';
@@ -525,6 +525,7 @@ async function firstVillage(lab: Lab, canary: boolean, returning = false): Promi
   const hero = returning ? G.player.cls.id : hallSlots()[hallFocus()].id;
   const start = realNow();
   const samples: Record<string, number[]> = { CPU: [], update: [], render: [], place: [], walk: [], engine: [], panels: [], other: [] };
+  const slow: { frame: number; ms: number; detail: string }[] = [];
   let unready = 0;
   lab.drawing = true;
   // Match the game and lobbystart. The lab normally simplifies all the meshes on the page.
@@ -564,6 +565,13 @@ async function firstVillage(lab: Lab, canary: boolean, returning = false): Promi
         for (const part of lastFrameParts()) if (part.name.startsWith('render: the panels')) panels += part.ms;
         samples.panels.push(panels);
         samples.other.push(timed.rnd - stats.placeMs - stats.walkMs - stats.engineMs - panels);
+        const ms = timed.upd + timed.rnd;
+        if (ms > 1000 / 144) {
+          const [stage, spent] = Object.entries({ ...timed.stages, render: timed.rnd }).sort((a, b) => b[1] - a[1])[0];
+          const piece = stage === 'hall' && behindFrame.longest > spent / 2 && behindFrame.longest <= spent
+            ? ' (' + behindFrame.slowest + ')' : '';
+          slow.push({ frame: samples.CPU.length, ms, detail: stage + ' ' + spent.toFixed(1) + piece });
+        }
       }
       if (PIPELINES.unready > missed) unready++;
       await realWait(1);
@@ -571,6 +579,9 @@ async function firstVillage(lab: Lab, canary: boolean, returning = false): Promi
     if (samples.CPU.length !== 600 || !samples.engine.some(ms => ms > 0)) problems.push('missing village timings');
     const within = samples.CPU.filter(ms => ms <= 1000 / 144).length;
     lines.push(`update + render within 144 Hz budget: ${within}/${samples.CPU.length} frames`);
+    for (const s of slow.sort((a, b) => b.ms - a.ms).slice(0, 6)) {
+      lines.push(`over budget at frame ${s.frame}: ${s.ms.toFixed(1)} ms, mostly ${s.detail}`);
+    }
     lines.push(`news column revisions during play: ${columnsNow().revision - columnsAtPick}`);
     for (const [name, values] of Object.entries(samples)) {
       const sorted = (a: number[]) => a.sort((a, b) => a - b);
