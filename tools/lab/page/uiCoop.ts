@@ -248,23 +248,25 @@ async function roomSteady(lab: Lab): Promise<void> {
 async function pressesFound(lab: Lab): Promise<void> {
   const chill = (warm as { chill?: (need: ColdNeed) => void }).chill;
   if (!chill) return;
-  chillBoth(chill);
-  await typeInto(lab, 'coop-room-name', 'The Watch');
-  const host = document.getElementById('btn-coop-host')!;
-  const at = await drawnMiddle(lab, host);
-  seen.problems.push(...reachable(host, 'Open the room', 'coop'));
-  await lab.click(at);
-  await lab.step(1);
-  roomFound('hosting', 'The Watch');
-  if (!warm.isAsked('partners') || warm.isWarm('partners') || warm.isReadying()) {
-    seen.problems.push('coop: hosting should prepare cold partners in the background');
+  for (const name of ['', 'The Watch']) {
+    chillBoth(chill);
+    if (name) await typeInto(lab, 'coop-room-name', name);
+    const host = (await onItsPage('#btn-coop-host', lab))!;
+    const at = await drawnMiddle(lab, host);
+    seen.problems.push(...reachable(host, 'Open the room', 'coop'));
+    await lab.click(at);
+    await lab.step(1);
+    roomFound('hosting', name || 'Room');
+    if (!warm.isAsked('partners') || warm.isWarm('partners') || warm.isReadying()) {
+      seen.problems.push('coop: hosting should prepare cold partners in the background');
+    }
+    if (session.status === 'hosting') await roomSteady(lab);
+    await warmed(lab, 'partners');
+    await warmed(lab, 'heroes');
+    leaveRoom();
+    await lab.step(1);
+    choicesBack('the room opened and left');
   }
-  if (session.status === 'hosting') await roomSteady(lab);
-  await warmed(lab, 'partners');
-  await warmed(lab, 'heroes');
-  leaveRoom();
-  await lab.step(1);
-  choicesBack('the room opened and left');
   chillBoth(chill);
   await typeInto(lab, 'coop-code', TYPED.code);
   await lab.clickOn(document.querySelector('#coop .coop-join button')!);
