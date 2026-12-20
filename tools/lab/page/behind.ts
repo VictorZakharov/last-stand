@@ -68,12 +68,16 @@ interface Building {
 }
 
 /** Frames run until nothing is building behind the lobby, each frame's building read as `perfClock` timed it. */
-async function frameByFrame(lab: Lab): Promise<Building> {
+async function frameByFrame(lab: Lab, expectNewHeroes = false): Promise<Building> {
   const building: Building = { frames: 0, pieces: 0, heroes: 0, longest: 0, slowest: [] };
   const before = Player.built;
   const wait = new BuildingWait(MOST_FRAMES, realNow);
-  while (wait.more(building.frames)) {
+  // The first empty frame may still be inside the lobby's startup delay.
+  // Wait for real work before treating an empty queue as completion.
+  let started = !expectNewHeroes;
+  while (started ? wait.more(building.frames) : building.frames < MOST_FRAMES) {
     await lab.step(1);
+    if (behind.buildingBehind() || Player.built > before) started = true;
     // Workers use the browser's real clock; advancing 1200 parked frames must not starve their replies. A frame of
     // pieces lets the browser go too: the guide's pictures wait a piece a frame for a boss's file to load and for the
     // card's fence, which come on the browser's own time, and never let go they spun the 1200 frames away
@@ -83,6 +87,7 @@ async function frameByFrame(lab: Lab): Promise<Building> {
     building.longest = Math.max(building.longest, behind.behindFrame.ms);
     building.slowest.push({ name: behind.behindFrame.slowest, ms: behind.behindFrame.longest });
   }
+  if (!started) throw new Error(`lab: behind: no builds started in ${building.frames} frames`);
   if (behind.buildingBehind()) throw new Error(`lab: behind: ${wait.left()}`);
   building.heroes = Player.built - before;
   building.slowest = building.slowest.sort((a, b) => b.ms - a.ms).slice(0, SLOWEST_LISTED);
@@ -125,7 +130,7 @@ async function builtAgain(lab: Lab, canary: boolean): Promise<Building> {
     behind.buildFirst('all heroes');
   }
   try {
-    return await frameByFrame(lab);
+    return await frameByFrame(lab, true);
   } finally {
     perfClock.now = now;
   }

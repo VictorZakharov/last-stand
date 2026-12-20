@@ -134,6 +134,8 @@ export function buildOnly(key: string, budget: { ms: number; most: number }): bo
 /** The queued builds' next pieces, as many as fit `budgetMs` (`BEHIND.ms` by default): called each frame the lobby shows. */
 export function buildBehind(budgetMs = BEHIND.ms, enqueue?: () => void): void {
   Object.assign(behindFrame, { ms: 0, pieces: 0, longest: 0, slowest: '' });
+  // A skipped slice still needs a fresh reading for the lab and the frame breakdown.
+  if (budgetMs <= 0) return;
   if (owed > 0) {
     owed = Math.max(0, owed - budgetMs);
     return;

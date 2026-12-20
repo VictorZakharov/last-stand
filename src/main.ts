@@ -1707,7 +1707,7 @@ function buildInSpareTime(): void {
     const room = 1000 / 144 - lastFrameMs() - 0.5;
     if (room < 0.25 && skippedBuilds < 3) {
       skippedBuilds++;
-      return;
+      return buildBehind(0);
     }
     budget = Math.min(budget, Math.max(0.25, room));
   }
