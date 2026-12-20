@@ -1,6 +1,7 @@
 // The home page uses the game's paintings but has no reason to transfer the full game art.
 // Run after Vite resolves the HTML, before the offline manifest hashes it. Dev uses the originals.
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { Resvg } from '@resvg/resvg-js';
@@ -124,6 +125,11 @@ export function landingArt(): Plugin {
     async generateBundle(_options, bundle) {
       const home = bundle['index.html'];
       if (!home || home.type !== 'asset') return;
+      const require = createRequire(import.meta.url);
+      for (const family of ['alegreya-sans', 'cinzel']) {
+        const source = readFileSync(require.resolve(`@fontsource/${family}/LICENSE`));
+        this.emitFile({ type: 'asset', fileName: `licenses/${family}.txt`, source });
+      }
       const read = (path: string) => readFileSync(join(root, path));
       const emit = (name: string, source: Buffer) => this.getFileName(this.emitFile({ type: 'asset', name, source }));
       const share = emit('landing.jpg', read('docs/screenshots/landing.jpg'));

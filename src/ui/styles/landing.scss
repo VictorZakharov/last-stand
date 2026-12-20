@@ -1,6 +1,21 @@
 // Public home page only. The game has its own stylesheet and scale.
 @use 'theme' as *;
 
+// Preload the opening faces in index.html. If a font arrives too late, keep the
+// fallback for this visit. Only the how-to-play dialog needs bold body text.
+@mixin face($family, $weight, $source) {
+  @font-face {
+    font-family: $family;
+    font-weight: $weight;
+    font-display: optional;
+    src: url($source) format('woff2');
+  }
+}
+@include face('Cinzel', 700, '@fontsource/cinzel/files/cinzel-latin-700-normal.woff2');
+@include face('Alegreya Sans', 400, '@fontsource/alegreya-sans/files/alegreya-sans-latin-400-normal.woff2');
+@include face('Alegreya Sans', 500, '@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2');
+@include face('Alegreya Sans', 700, '@fontsource/alegreya-sans/files/alegreya-sans-latin-700-normal.woff2');
+
 $ground: #0c0909;
 $gold: #f0cb8a;
 $edge: rgba($frame, .48);

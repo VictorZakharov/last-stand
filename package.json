@@ -56,6 +56,8 @@
     "meshoptimizer": "1.1.1"
   },
   "devDependencies": {
+    "@fontsource/alegreya-sans": "5.3.1",
+    "@fontsource/cinzel": "5.3.1",
     "@jsquash/webp": "1.5.0",
     "@mediapipe/tasks-vision": "1.2.3",
     "@napi-rs/canvas": "1.1.0",

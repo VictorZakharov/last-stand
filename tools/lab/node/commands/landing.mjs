@@ -1,6 +1,6 @@
 // Public home page against the built site in a Pages subfolder. No game boot or production traffic.
 import { join } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 import { gzipSync } from 'node:zlib';
 import { OUT, REPO } from '../paths.mjs';
@@ -56,6 +56,10 @@ async function offlineRoutes(page, url) {
     const response = await tab.goto(address, { waitUntil: 'commit', timeout: 8000 });
     if (!response.fromServiceWorker() || !response.ok() || !(await response.text()).includes(marker)) {
       throw new Error(`offline worker failed to serve ${marker} at ${address}`);
+    }
+    if (address === url) {
+      await tab.waitForLoadState('domcontentloaded');
+      await checkFonts(tab, 'offline');
     }
   }
   console.log('Offline home and installed game returned their own pages.');
@@ -470,6 +474,50 @@ async function launches(browser, url, launchOnly) {
   }
 }
 
+// Only the three fonts preloaded in the head should be requested on arrival.
+async function fontVisit(browser, url, label) {
+  const folder = join(OUT, 'landing');
+  mkdirSync(folder, { recursive: true });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 760 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(8000);
+  const requests = [];
+  await page.route(/^https?:\/\/(?:fonts\.(googleapis|gstatic)\.com\/|.*\.woff2(?:\?|$))/, route => {
+    const address = route.request().url();
+    requests.push(address);
+    return address.startsWith(url) ? route.continue() : route.abort();
+  });
+  await page.route('**/traces/online', route => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } }));
+  await page.goto(url);
+  await page.getByText('7 online').waitFor();
+  await checkFonts(page, label);
+  const preloads = await page.locator('link[rel=preload][as=font]').evaluateAll(links => links.map(link => link.href));
+  if (label === 'local' && (requests.length !== 3 || new Set(preloads).size !== 3
+      || preloads.some(href => !href.startsWith(url) || !requests.includes(href)))) {
+    throw Error('Unexpected font requests: ' + requests.join(', '));
+  }
+  await page.screenshot({ path: join(folder, 'fonts-' + label + '.jpg'), quality: 93 });
+  await page.close();
+}
+
+// Ask Chrome which faces it drew. CSS can name a family while the page renders a fallback.
+async function checkFonts(page, label) {
+  await page.evaluate(() => document.fonts.ready);
+  const session = await page.context().newCDPSession(page);
+  await session.send('DOM.enable');
+  await session.send('CSS.enable');
+  const { root } = await session.send('DOM.getDocument');
+  const checks = [['.genre', 'Cinzel-Bold'], ['.pitch', 'AlegreyaSans-Regular'], ['#online strong', 'AlegreyaSans-Medium']];
+  for (const [selector, face] of checks) {
+    const { nodeId } = await session.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+    const { fonts } = await session.send('CSS.getPlatformFontsForNode', { nodeId });
+    console.log(label, selector, fonts.map(f => f.postScriptName).join(', '));
+    if (label !== 'previous' && !fonts.some(f => f.isCustomFont && f.postScriptName === face)) {
+      throw Error('Missing ' + face + ' for ' + selector + ' (' + label + ')');
+    }
+  }
+  await session.detach();
+}
+
 /** Runs against npm run build's output, using the PWA command's browser and host. */
 export default {
   summary: 'the built landing page, its player count, controls, links and phone to desktop layouts',
@@ -477,6 +525,7 @@ export default {
   options: {
     canary: { kind: 'switch', help: 'break the main play link and require the check to catch it' },
     film: { kind: 'switch', help: 'record pointer movement and the transition to the game loader at normal speed' },
+    fonts: { kind: 'switch', help: 'check the opening screen with font downloads blocked, comparing lab pwa’s previous build if present' },
     launch: { kind: 'switch', help: 'only check the shared crest animation into the game loader' },
   },
   async run(options) {
@@ -487,6 +536,15 @@ export default {
     const browser = await launchBrowser({ nativeNavigation: true });
     try {
       const url = await host.start();
+      if (options.fonts) {
+        await fontVisit(browser, url, 'local');
+        const previous = join(OUT, 'pwa', 'from');
+        if (existsSync(join(previous, 'index.html'))) {
+          host.serve(previous);
+          await fontVisit(browser, url, 'previous');
+        }
+        return 0;
+      }
       if (options.launch) {
         await launches(browser, url, true);
         return 0;
