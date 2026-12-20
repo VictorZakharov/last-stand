@@ -23,7 +23,7 @@ import { coarseIndex } from '../entities/models/shadowDetail';
 import { applyShadowDetail, endHallQuality, qualityLevel } from '../core/quality';
 import type { QualityLevel } from '../data/quality';
 import type { Profile } from '../types';
-import { BEHIND, buildLater, buildOnly, finishNow, finishInSlices, queued } from './behind';
+import { BEHIND, behindBudget, buildLater, buildOnly, finishNow, finishInSlices, queued } from './behind';
 import { approach, heroShare, isWarm, needShare, want, warmed, warmingRuns, type Progress } from './warm';
 import { preloadHeads } from '../entities/models/head';
 import { builtInSlices, type SliceMs } from '../entities/models/steps';
@@ -149,9 +149,20 @@ const reduced = (): boolean => reducedMotion?.matches ?? false;
 /** the other classes' heroes standing on the plinths in the village's hall (`standHeroes`), each on his class's */
 let standing: Player[] = [];
 
-// A close, empty plinth gets up to 4 ms. Uploads and merge slots yield after just a few meshes,
-// so allow more of those short pieces within the same time limit.
-const DAIS_SLICE = { ms: 4, most: 48 };
+const nextDisplay = (): string | undefined => CLASS_IDS.find(id => id !== G.profile.classId && !kept.has(id));
+
+/** Uploads and merge slots yield after just a few meshes. Allow many cheap pieces in one slice. */
+function displaySlice(id: string, ms: number): void {
+  if (!queueDisplay(id)) buildOnly(`hall ${id}`, { ms, most: 48 });
+}
+
+/** Prepare the occupied plinths first, before a return's village shows. */
+export function prepareDaisBehind(ms: number): boolean {
+  const id = nextDisplay();
+  if (id) displaySlice(id, ms);
+  return !!id;
+}
+
 let displayWanted = false;
 export const daisWaiting = (): boolean => displayWanted && isWarm('partners') && !isWarm('heroes');
 
@@ -159,11 +170,10 @@ export const daisWaiting = (): boolean => displayWanted && isWarm('partners') &&
  *  merged slots go to the engine as it builds. Once the partner warm-up finishes, buildHallAhead takes
  *  over the remaining jobs. Never take one out of its hands or wait for every effect to finish compiling. */
 export function prepareDais(near: boolean): void {
-  const id = near && CLASS_IDS.find(id => id !== G.profile.classId && !kept.has(id));
+  const id = near && nextDisplay();
   displayWanted = !!id;
   if (!id || isWarm('partners') || hallOpen() || loadingRow || leaving.length) return;
-  if (queueDisplay(id)) return;
-  buildOnly(`hall ${id}`, DAIS_SLICE);
+  displaySlice(id, behindBudget());
 }
 
 /** the objects of each standing hero whose matrices are held as they are (`holdStill`) */

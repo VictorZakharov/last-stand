@@ -115,7 +115,7 @@ import { onHeroWrittenElsewhere } from './loot/heroElsewhere';
 import { enterPhoto, initPhoto, photoAllowed, photoFrame, photoKeys, photoOn } from './ui/photo';
 import { landscapeOnly } from './ui/landscape';
 import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSelectKeys, heroSelectShift, heroSelectSlotSwitched, placeChoice } from './ui/heroSelect';
-import { hallHeroes, hallOpen, hallReady, queueHallBehind, takeSpareHero, updateHall } from './game/hall';
+import { hallHeroes, hallOpen, hallReady, prepareDaisBehind, queueHallBehind, takeSpareHero, updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
 import { behindBudget, buildBehind, noteFrameRoom } from './game/behind';
 import { builtInSlices } from './entities/models/steps';
@@ -518,7 +518,15 @@ async function boot() {
   }
   await warmLobby(firstVisit, loadingStep, warmView ? async () => {
     await prepareFirstScene();
-    await sceneReady(render, undefined, false);
+    // A return can build the displays while the covered view waits for its shaders. No extra wait
+    // for the models. The exit and the walk to the Hall can resume either job in place.
+    let coveredFrame: number | undefined;
+    const prepareReturn = (): void => {
+      if (prepareDaisBehind(8)) coveredFrame = requestAnimationFrame(prepareReturn);
+    };
+    if (!firstVisit) coveredFrame = requestAnimationFrame(prepareReturn);
+    try { await sceneReady(render, undefined, false); }
+    finally { if (coveredFrame !== undefined) cancelAnimationFrame(coveredFrame); }
   } : undefined);
   const { built: fightWarmed } = warmTheRest(loadingLeft);
   if (firstVisit) {
@@ -531,16 +539,6 @@ async function boot() {
   await loadingStep('Readying the fight', 0.74);
   await otherHeroesSkillsAhead();
   await Promise.race([fightWarmed, new Promise((done) => setTimeout(done, FIGHT_UNDER_LOADING))]);
-  // (the other heroes begun here too, on a return: nothing of three's is compiled for them
-  // there, a hero's warm-up is his build and his meshes and maps handed to the engine. Readied as he neared their
-  // hall, a phone's frames as he set off across the square were 92 to 275 ms, four in a second: one task of 143 ms,
-  // and the GPU's process taking all they have at once, a report from play, TD5N-H10K. Asked for and not waited
-  // for: they're built beside the boot's last steps and behind the loading screen as it leaves, where waited for
-  // under it a return's boot was 1.4 s longer here. A first visit opens on the hall, and readies them as its
-  // screen leaves.)
-  // (leave the other heroes to village.ts's approach to the hall, `buildBehind`, or askForHeroes rather than warming
-  // them eagerly right on top of the first seconds of the live lobby: on return visits eager `want('heroes')` held
-  // even a 4070 Ti on WebGPU at 58–96 FPS for 8 s after load, trace Q2T9-Z5QP)
   await loadingStep('Setting the square', 0.86);
   // (the chest's opening is no longer rehearsed here: its panels are the engine's now, and its first opening on a
   // first visit is as smooth without it, its worst frame 14 ms against 21 (`npm run stalls -- --scenario walks
@@ -605,7 +603,8 @@ async function boot() {
       showGoogleLanding(landing);
     });
   });
-  runFrames(frame);
+  const prepareOnExit = warmView && !firstVisit;
+  runFrames(timestamp => frame(timestamp, prepareOnExit));
 }
 
 // --- the developer mode ----------------------------------------------------------------
@@ -1854,7 +1853,7 @@ function recordInputDelivery(force = false): void {
 /** the programs compiled in game as the frame before began: one more is a frame Auto leaves out */
 let compiledBefore = 0;
 
-function frame(timestamp: number): void {
+function frame(timestamp: number, prepareOnExit: boolean): void {
   framePartsBegin();
   lastStep = performance.now();
   recordInputDelivery();
@@ -1894,6 +1893,11 @@ function frame(timestamp: number): void {
     if (simDt === dt && frameCatchesUp(now, isCoop())) {
       if (!stepTo(now, (sDt, last) => stepGame(sDt, last))) stepGame(0, true);
     } else stepGame(simDt, true);
+  } else if (!revealed && prepareOnExit && !isWarming()) {
+    // Use the exit's existing frames at the live budget. The first visit builds its own Hall.
+    // Leave the full heroes' warm-up to the walk or a co-op request (Q2T9-Z5QP).
+    const ms = behindBudget();
+    if (!prepareDaisBehind(ms)) buildBehind(ms, queueLobbyWork);
   }
   caughtUp(performance.now());
   framePart('update');
