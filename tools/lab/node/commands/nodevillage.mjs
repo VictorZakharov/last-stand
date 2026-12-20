@@ -20,13 +20,38 @@ function chromeReadingsOf(output) {
   return start < 0 ? [] : readingsOf(lines.slice(start + 1));
 }
 
+/** Each check's seconds by its name, from a run's lines after "each check's time". */
+function checkTimesOf(lines) {
+  const start = lines.findIndex((line) => line.startsWith("each check's time"));
+  const times = new Map();
+  if (start < 0) return times;
+  for (const line of lines.slice(start + 1)) {
+    const timed = /^\s+(\w+): ([\d.]+) s$/.exec(line);
+    if (!timed) break;
+    times.set(timed[1], Number(timed[2]));
+  }
+  return times;
+}
+
+/** A line of each check's time here and in Chrome, as their own clocks read it. */
+function timesSideBySide(ownLines, chromeOutput) {
+  const ours = checkTimesOf(ownLines);
+  const theirs = checkTimesOf(chromeOutput.split(/\r?\n/));
+  const each = [...ours].map(([name, seconds]) => {
+    const chrome = theirs.has(name) ? `${theirs.get(name).toFixed(1)} s` : 'none';
+    return `${name} ${seconds.toFixed(1)} s against ${chrome}`;
+  });
+  return `each check's time, Node against Chrome: ${each.join('; ')}`;
+}
+
 /** The game booted in Node and the village's checks named run on it: their text and problems. */
 async function villageInNode(options, said) {
   const { bootGamePage } = await import('../../headless/gamePage.mjs');
-  const began = performance.now();
+  const { realNow } = await import('../../headless/againstChrome.mjs');
+  const began = realNow();
   const memory = options.memory ? { every: Number(options.memory), say: said } : undefined;
   const page = await bootGamePage({ heroClass: HERO, screen: SCREEN, memory, cold: Boolean(options.cold) });
-  said(`booted the ${HERO} in ${((performance.now() - began) / 1000).toFixed(1)} s`);
+  said(`booted the ${HERO} in ${((realNow() - began) / 1000).toFixed(1)} s`);
   try {
     const { village } = await page.load('/tools/lab/page/commands/village.ts');
     const command = {
@@ -84,20 +109,21 @@ export default {
     }
     // (imported as it runs: the command line reads every command's module on each run)
     const { watchTree } = await import('../processMemory.mjs');
-    const { weightLines, chromeRun, readingsCompared } = await import('../../headless/againstChrome.mjs');
+    const { weightLines, chromeRun, readingsCompared, realNow } = await import('../../headless/againstChrome.mjs');
     const said = (line) => console.log(`[nodevillage] ${line}`);
-    const began = performance.now();
+    const began = realNow();
     const watch = watchTree(process.pid);
     const report = await villageInNode(options, said);
     const peak = await watch.stop();
-    const seconds = (performance.now() - began) / 1000;
+    const seconds = (realNow() - began) / 1000;
     const ownLines = report.text.split(/\r?\n/);
     const lines = [...ownLines, ...weightLines('in Node, drawn natively', peak, seconds)];
     if (options.chrome) {
-      const args = ['village', '--only', options.only, ...(options.canary ? ['--canary'] : [])];
+      const args = ['village', '--only', options.only, '--times', ...(options.canary ? ['--canary'] : [])];
       const chrome = await chromeRun(args, watchTree);
       lines.push(...weightLines('in Chrome (the lab\'s command line, its Vite, its browser)', chrome.peak,
         chrome.seconds));
+      lines.push(timesSideBySide(ownLines, chrome.output));
       // (Chrome's own verdict is said, not held)
       lines.push(...readingsCompared(readingsOf(ownLines), chromeReadingsOf(chrome.output), chrome));
     }

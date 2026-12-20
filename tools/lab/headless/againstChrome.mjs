@@ -41,13 +41,17 @@ export function weightLines(title, peak, seconds) {
   ];
 }
 
+/** The real clock in ms, kept as this module loads: the headless page's boot puts the lab's clock in
+ *  `performance.now`'s place, and a run timed by it after the boot read Chrome's 4 checks as 0.0 s. */
+export const realNow = performance.now.bind(performance);
+
 /**
  * The lab's command line run with `args` (a Chrome command), its output and its tree's heaviest.
  * @param {string[]} args @param {(pid: number) => { stop(): Promise<Peak> }} watchTree
  * @returns {Promise<{ output: string, code: number, peak: Peak, seconds: number }>}
  */
 export async function chromeRun(args, watchTree) {
-  const began = performance.now();
+  const began = realNow();
   const child = spawn(process.execPath, [LAB, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
   const watch = watchTree(child.pid);
   let output = '';
@@ -59,7 +63,7 @@ export async function chromeRun(args, watchTree) {
   });
   const code = await new Promise((resolve) => child.once('exit', resolve));
   const peak = await watch.stop();
-  return { output, code, peak, seconds: (performance.now() - began) / 1000 };
+  return { output, code, peak, seconds: (realNow() - began) / 1000 };
 }
 
 /**
