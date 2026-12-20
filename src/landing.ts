@@ -195,7 +195,9 @@ function markSection(): void {
   }
 }
 window.addEventListener('scroll', markSection, { passive: true });
-markSection();
+// The markup starts on Overview. Read positions after the browser lays out the text,
+// including the first layout and any reflow when the window is resized.
+new ResizeObserver(markSection).observe(document.body);
 
 const guide = get<HTMLDialogElement>('#instructions');
 get('#guide').onclick = () => guide.showModal();
