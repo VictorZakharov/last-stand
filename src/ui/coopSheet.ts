@@ -23,6 +23,11 @@ import type { PanelStyle } from '../engine/ui';
 const UNDER_1100 = mediaQuery('(max-width: 1100px)');
 /** a phone held sideways with the browser's bars (`(max-height: 340px)`) */
 const SHORTEST = mediaQuery('(max-height: 340px)');
+/** a screen held upright (a tablet's): the pages taller, as the create page's pairs stand one over another there */
+const UPRIGHT = mediaQuery('(orientation: portrait)');
+/** the pages' most height (px of the reference layout), and held upright */
+const PAGES_TALL = 700;
+const PAGES_TALL_UPRIGHT = 1040;
 const FIELD_INK = '#ffe7b0';
 /** a finger's least height on touch (css px) */
 const FINGER = 36;
@@ -43,7 +48,8 @@ function boxOf(element: Element): PanelStyle {
   const room = !!element.querySelector('.coop-in-room');
   const box: PanelStyle = { width: pages ? 1000 : 680 };
   if (pages) {
-    const tall = SHORT() ? windowShare(0.96).h : Math.min(700, windowShare(0.92).h);
+    const most = UPRIGHT() ? PAGES_TALL_UPRIGHT : PAGES_TALL;
+    const tall = SHORT() ? windowShare(0.96).h : Math.min(most, windowShare(0.92).h);
     box.height = room ? 'auto' : tall;
     if (SHORT()) box.maxHeight = tall;
     box.padding = SHORT() || SHORTEST() ? [8, 14, 8, 14] : [18, 22, 14, 22];
@@ -265,73 +271,77 @@ const BROWSE: Sheet = [
     wrap: true, padding: [2, 10, 8, 43] }, text: { size: 14, color: INK_DIM } },
 ];
 
-/** The create page: the kind of room, its name, its password, how many it holds, Open the room. */
+/** The create page (from the owner: "this UI is total crap, lets redesign it and make professional"): Game, Room
+ *  and Rules under their headings, a pair of fields side by side in each where there's room, and a bar along its foot
+ *  saying what room it opens beside Open the room. On a short screen the headings, the line under Who can join and
+ *  the server's why are left out, so the choices alone fit. */
 const CREATE: Sheet = [
-  { at: '.coop-create', box: () => ({ gap: SHORT() ? 6 : 10 }) },
+  { at: '.coop-create', box: () => ({ gap: SHORT() ? 8 : 14 }) },
   // (the settings scroll here, Open the room under them: `ui/coop.ts`'s `createHtml`)
-  { at: '.coop-create-body', flex: true, scrolls: true, box: () => ({ direction: 'column', gap: SHORT() ? 6 : 10,
+  { at: '.coop-create-body', flex: true, scrolls: true, box: () => ({ direction: 'column', gap: SHORT() ? 8 : 14,
     grow: 1, shrink: 1, basis: 0, minHeight: 0 }) },
+  { at: '.coop-group', flex: true, box: () => ({ direction: 'column', gap: SHORT() ? 4 : 8, shrink: 0 }) },
+  { at: '.coop-group-head', box: () => ({ display: SHORT() ? 'none' : 'flex', margin: 0, padding: [0, 0, 4, 0],
+    border: [0, 0, 1, 0] }), look: { border: alpha(FRAME, 0.35) },
+    text: () => ({ face: 'display', weight: 600, size: 13, spacing: 2, upper: true, color: accent() }) },
+  { at: '.coop-pair, .coop-checks', flex: true, box: { direction: 'row', wrap: true, gap: [16, 8], shrink: 0 } },
+  { at: ':is(.coop-pair, .coop-checks) > *', box: { grow: 1, shrink: 1, basis: 240, minWidth: 0 } },
   { at: '.coop-kinds', flex: true, box: { direction: 'row', shrink: 0 } },
   {
     at: '.coop-kind, .coop-size',
     flex: true,
     hits: true,
-    box: () => ({ direction: 'column', alignItems: 'center', justify: 'center', padding: [10, 6], border: 1,
-      minHeight: TOUCH() ? finger(FINGER) : undefined }),
+    box: () => ({ direction: 'column', alignItems: 'center', justify: 'center', padding: [8, 6], border: 1,
+      grow: 1, basis: 0, minWidth: 0, minHeight: TOUCH() ? finger(FINGER) : undefined }),
     look: { fill: WELL, border: alpha(FRAME, 0.3) },
     text: { color: INK_DIM, align: 'center' },
   },
-  { at: '.coop-kind', box: () => ({ grow: 1, basis: 0, minWidth: 0, padding: SHORT() ? [6, 4] : [10, 6] }) },
-  { at: ':is(.coop-kind, .coop-size) b', text: { face: 'display', weight: 600, size: 16, color: INK } },
+  { at: '.coop-kind', box: () => ({ padding: SHORT() ? [6, 4] : [8, 6] }) },
+  { at: ':is(.coop-kind, .coop-size) b', text: { face: 'display', weight: 600, size: 17, color: INK } },
   { at: '.coop-kind small', box: () => ({ margin: [2, 0, 0, 0], display: SHORT() ? 'none' : 'flex' }),
-    text: { size: 13 } },
+    text: { size: 14 } },
   { at: ':is(.coop-kind, .coop-size).on', look: { fill: WELL_LIT, border: alpha(FRAME, 0.95) } },
   { at: '.coop-kind.on b', text: () => ({ color: accent() }) },
+  { at: '.coop-who-kind b', text: { size: 15 } },
   { at: '.coop-field', flex: true, hits: true, box: { direction: 'column', gap: 4, shrink: 0 } },
-  { at: '.coop-field span', text: { size: 14, color: INK_DIM } },
-  { at: '.coop-sizes-row', flex: true, box: { direction: 'row', alignItems: 'center', wrap: true, gap: 8, shrink: 0 } },
-  { at: '.coop-sizes-row > span', text: { size: 14, color: INK_DIM } },
-  { at: '.coop-sizes', flex: true, box: { direction: 'row', grow: 1, minWidth: 212 } },
-  { at: '.coop-sizes .coop-size', box: { grow: 1, basis: 0, minWidth: 28, padding: [8, 0] },
-    text: { face: 'display', weight: 600, size: 16 } },
+  { at: '.coop-field > span', text: { size: 15, color: INK_DIM } },
+  { at: '.coop-create .coop-field input', text: () => ({ face: 'body', size: 17, color: INK, align: 'start' }) },
+  { at: '.coop-hint', box: () => ({ display: SHORT() ? 'none' : 'flex', margin: [-2, 0, 0, 0] }),
+    text: { size: 15, color: INK_DIM } },
+  { at: '.coop-sizes', flex: true, box: { direction: 'row' } },
+  { at: '.coop-sizes .coop-size', box: { padding: [7, 0] }, text: { face: 'display', weight: 600, size: 17 } },
   { at: '.coop-size.on', text: () => ({ color: accent() }) },
-  // (a Versus room's AI heroes: their skill's four words want more room than a size's digits)
-  { at: '.coop-levels', box: { minWidth: 320 } },
-  { at: '.coop-levels .coop-size', box: { minWidth: 72, padding: [8, 10] } },
+  { at: '.coop-ai-row', flex: true, box: { direction: 'row', alignItems: 'center', wrap: true, gap: [12, 8],
+    shrink: 0 }, text: { size: 15, color: INK_DIM } },
+  { at: '.coop-ai-counts', box: { grow: 1, basis: 160 } },
+  { at: '.coop-levels', box: { grow: 2, basis: 320 } },
   { at: '.coop-levels .coop-size:disabled', look: { opacity: 0.35 } },
-  { at: '.coop-pass-note', box: { margin: [-4, 0, 0, 0] }, text: { size: 14, color: DANGER } },
-  { at: '.coop-create #btn-coop-host', box: { alignSelf: 'center', minWidth: 260, justify: 'center', shrink: 0 } },
-  { at: '.coop-create .coop-intro', box: () => ({ display: SHORT() ? 'none' : 'flex' }), text: { size: 14 } },
+  { at: '.coop-exp-tag', text: { size: 12, color: HIGHLIGHT, upper: true } },
+  { at: '.coop-pass-note', box: { margin: [-4, 0, 0, 0] }, text: { size: 15, color: DANGER } },
   { at: '.coop-check', flex: true, hits: true, box: { direction: 'row', alignItems: 'center', gap: 6 },
     text: { size: 14, color: INK_DIM } },
   { at: '.coop-check input', box: { width: 16, height: 16, shrink: 0 } },
-  { at: '.coop-sizes-row .coop-check', box: { margin: [0, 0, 0, 'auto'] } },
-  // (main's #1007, #1009: the room's two ticks together at the row's end, friendly fire's two sliders side by side,
-  // and the dedicated server's note laid out while unticked, `_coop.scss`)
-  { at: '.coop-checks', flex: true, box: { direction: 'row', wrap: true, gap: [20, 6], margin: [0, 0, 0, 'auto'] } },
-  { at: '.coop-checks .coop-check', box: { margin: 0 } },
-  { at: '.coop-fires', flex: true, box: { direction: 'row', wrap: true, gap: [32, 8], shrink: 0 } },
+  { at: '.coop-checks .coop-check', box: { alignItems: 'start' }, text: { size: 16, color: INK } },
+  { at: '.coop-check-words', flex: true, box: { direction: 'column' } },
+  { at: '.coop-check-words small', text: { size: 14, color: INK_DIM } },
+  { at: '.coop-server-why', box: () => ({ display: SHORT() ? 'none' : 'flex' }) },
+  { at: '.coop-server-why.off', text: { color: 'rgba(0,0,0,0)' } },
+  { at: '.coop-fires', flex: true, box: { direction: 'row', wrap: true, gap: [16, 8], shrink: 0 } },
   // (its grid `1fr auto`: the name and its words, the share at their right, the slider across both under them)
   { at: '.coop-fire', flex: true, hits: true, box: { direction: 'row', wrap: true, alignItems: 'end', gap: [10, 6],
     grow: 1, shrink: 1, basis: 240 }, text: { size: 14, color: INK } },
+  { at: '.coop-create .coop-fire', text: { size: 17 } },
   { at: '.coop-fire > span', flex: true, box: { direction: 'column', grow: 1, basis: 0, minWidth: 0 } },
-  { at: '.coop-fire small', box: { margin: [2, 0, 0, 0] }, text: { size: 13, color: INK_DIM } },
+  { at: '.coop-fire small', box: { margin: [2, 0, 0, 0] }, text: { size: 14, color: INK_DIM } },
   { at: '.coop-fire output', box: { minWidth: 42, shrink: 0 }, text: () => ({ color: accent(), align: 'end' }) },
   { at: '.coop-fire input', box: { width: '100%', minWidth: 0, height: 16, margin: 0 } },
-  { at: '.coop-server-why.off', text: { color: 'rgba(0,0,0,0)' } },
-  // (the create page's words a size up: from the owner, "lets make all fonts larger in this section, too small")
-  { at: '.coop-create .coop-kind b, .coop-create .coop-size', text: { size: 18 } },
-  { at: '.coop-create .coop-kind small', text: { size: 15 } },
-  { at: '.coop-create :is(.coop-field span, .coop-sizes-row > span:first-child, .coop-check, .coop-pass-note)',
-    text: { size: 16 } },
-  { at: '.coop-create .coop-field input', text: () => ({ face: 'body', size: 17, color: INK, align: 'start' }) },
-  { at: '.coop-create .coop-fire', text: { size: 17 } },
-  { at: '.coop-create .coop-fire small', text: { size: 15 } },
-  { at: '.coop-create .coop-intro', text: { size: 16 } },
-  // (the note on a room of more than COOP.steadyPlayers, shown on a short screen too, where the page's other words
-  // aren't: laid out while a steady size is chosen, so choosing one moves nothing)
-  { at: '.coop-create .coop-intro.coop-exp', box: { display: 'flex' },
-    text: () => ({ size: SHORT() ? 14 : 16, color: HIGHLIGHT }) },
+  { at: '.coop-act', flex: true, box: () => ({ direction: 'row', alignItems: 'center', gap: 14, shrink: 0,
+    margin: ['auto', 0, 0, 0], padding: [SHORT() ? 6 : 10, 0, 0, 0], border: [1, 0, 0, 0] }),
+    look: { border: alpha(FRAME, 0.35) } },
+  { at: '.coop-act #btn-coop-host', box: { shrink: 0, minWidth: 220, justify: 'center' } },
+  { at: '.coop-summary', flex: true, box: { direction: 'column', grow: 1, basis: 0, minWidth: 0, margin: 0 },
+    text: { size: 15, color: INK_DIM } },
+  { at: '.coop-summary .coop-exp', text: { size: 14, color: HIGHLIGHT } },
   { at: '.coop-exp.off', text: { color: 'rgba(0,0,0,0)' } },
 ];
 

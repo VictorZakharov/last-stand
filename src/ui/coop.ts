@@ -584,11 +584,11 @@ function tradeButton(p: Player): string {
 
 
 // --- out of a room: the rooms browser, a room of one's own, the hero -------------------------------------------
-/** what each kind of room is, as the create page's choices say it */
+/** what each kind of room is, as the create page's choices say it (`says` the line under them) */
 const KINDS: { kind: RoomKind; label: string; says: string }[] = [
-  { kind: 'public', label: 'Public', says: 'Listed, anyone can join' },
-  { kind: 'private', label: 'Private', says: 'Hidden, joined by code or link' },
-  { kind: 'password', label: 'Password', says: 'Listed, needs a password to join' },
+  { kind: 'public', label: 'Public', says: 'Listed in Browse rooms: anyone can join.' },
+  { kind: 'private', label: 'Private', says: 'Hidden: only someone with its code or invite link can join.' },
+  { kind: 'password', label: 'Password', says: 'Listed for anyone, but only those with the password can join.' },
 ];
 /** A Versus room's side picked at the campfire (net/versus.ts): a hero, at most `VERSUS.heroes` of the room, or the
  *  foes (from the owner: "4 players against mobs... but mobs can be possessed by human players on the other team"). */
@@ -730,6 +730,8 @@ function sizeShown(body: HTMLElement): void {
     size.classList.toggle('active', on);
     size.setAttribute('aria-checked', String(on));
   }
+  const players = body.querySelector('.coop-summary-players');
+  if (players) players.textContent = playersWords();
   body.querySelector('.coop-exp')?.classList.toggle('off', !experimental(Math.min(form.max, roomMost())));
 }
 
@@ -744,48 +746,89 @@ function aiHtml(): string {
     form.ai ? '' : ' disabled'}>${AI_LEVELS[id].label}</button>`).join('');
   // (one row, the count and the skill side by side, wrapped where it can't fit: as two rows they pushed Open the room
   // under the page's foot on a 1080p screen, from play: "where is open room button? lol")
-  return `<div class="coop-sizes-row coop-ai-row"><span>AI heroes</span>
+  return `<div class="coop-ai-row"><span>AI heroes</span>
       <div class="coop-sizes coop-ai-counts tabs" role="radiogroup" aria-label="AI heroes">${counts}</div>
       <div class="coop-sizes coop-levels tabs" role="radiogroup" aria-label="AI skill">${levels}</div></div>`;
 }
 
-/** The create page: what kind of room, its name, its password, how many it holds, and Open the room. */
+/** The room's size as the create page's summary says it. */
+const playersWords = (): string => `up to ${Math.min(form.max, roomMost())} players`;
+
+/** A row of the create page's choices (`radio` buttons): a mode, a kind of room or its sizes. */
+const choicesHtml = (label: string, extra: string, buttons: string): string =>
+  `<div class="${extra} tabs" role="radiogroup" aria-label="${label}">${buttons}</div>`;
+
+/** A size of room as a button: lit where it's the size chosen, in the highlight where it's experimental. */
+function sizeHtml(n: number): string {
+  const on = Math.min(form.max, roomMost()) === n;
+  const exp = experimental(n);
+  return `<button class="tab coop-size${on ? ' on active' : ''}${exp ? ' exp' : ''}" data-max="${n}" role="radio"
+    aria-checked="${on}"${exp ? ' title="Experimental"' : ''}>${n}</button>`;
+}
+
+/** The create page's sizes: those played and measured, and beside them the larger ones, experimental, where the
+ *  co-op server takes them. */
+function sizesHtml(): string {
+  const steady = roomSizes().filter((n) => !experimental(n));
+  const large = roomSizes().filter(experimental);
+  const steadyField = `<div class="coop-field coop-size-field"><span>Players</span>${
+    choicesHtml('Players', 'coop-sizes', steady.map(sizeHtml).join(''))}</div>`;
+  if (!large.length) return `<div class="coop-pair">${steadyField}</div>`;
+  const largeField = `<div class="coop-field coop-size-field coop-large"><span>Large rooms
+    <em class="coop-exp-tag">experimental</em></span>${choicesHtml('Large rooms', 'coop-sizes', large.map(sizeHtml).join(''))}</div>`;
+  return `<div class="coop-pair">${steadyField}${largeField}</div>`;
+}
+
+/** A section of the create page under its heading (`data-part` names it to `lab ui`'s `coopCreate`). */
+const groupHtml = (part: string, head: string, inside: string): string =>
+  `<div class="coop-group" data-part="${part}"><p class="coop-group-head">${head}</p>${inside}</div>`;
+
+/** A tick of the create page, its words and, under them, what it means where it says more. */
+function tickHtml(id: string, on: boolean, open: boolean, words: string, more = ''): string {
+  return `<label class="coop-check"><input type="checkbox" id="${id}"${on ? ' checked' : ''}${open ? '' : ' disabled'}>
+    <span class="coop-check-words">${words}${more}</span></label>`;
+}
+
+/** The create page (from the owner, of the page before: "this UI is total crap, lets redesign it and make
+ *  professional"): three sections under their headings, Game, Room and Rules, and a bar along its foot saying what
+ *  room it opens beside Open the room. */
 function createHtml(open: boolean, tag: string): string {
-  const kinds = KINDS.map((k) => `<button class="tab coop-kind${form.kind === k.kind ? ' on active' : ''}" data-kind="${k.kind}" role="radio" aria-checked="${form.kind === k.kind}">
-      <b>${k.label}</b><small>${k.says}</small></button>`).join('');
-  const shownMax = Math.min(form.max, roomMost());
-  const sizes = roomSizes().map((n) => `<button class="tab coop-size${shownMax === n ? ' on active' : ''}${
-    experimental(n) ? ' exp' : ''}" data-max="${n}" role="radio" aria-checked="${shownMax === n}"${
-    experimental(n) ? ' title="Experimental"' : ''}>${n}</button>`).join('');
-  const modes = MODES.map((m) => `<button class="tab coop-kind coop-mode${form.versus === m.versus ? ' on active' : ''}" data-versus="${m.versus ? 1 : 0}" role="radio" aria-checked="${form.versus === m.versus}">
+  const disabled = open ? '' : ' disabled';
+  const modes = MODES.map((m) => `<button class="tab coop-kind coop-mode${form.versus === m.versus ? ' on active' : ''}"
+    data-versus="${m.versus ? 1 : 0}" role="radio" aria-checked="${form.versus === m.versus}">
       <b>${m.label}</b><small>${m.says}</small></button>`).join('');
-  // (the settings scroll in a body of their own, Open the room under it at the page's foot whatever its height: in the
-  // page's scroll a Versus room's AI heroes pushed it under the foot on a 1080p screen, from play: "where is open room
-  // button? lol")
-  return `<div class="coop-create-body"><div class="coop-kinds coop-modes tabs" role="radiogroup" aria-label="Mode">${modes}</div>
-    ${form.versus ? aiHtml() : ''}
-    <div class="coop-kinds tabs" role="radiogroup" aria-label="Kind of room">${kinds}</div>
-    <label class="coop-field"><span>Room name</span>
-      <input id="coop-room-name" maxlength="${ROOM_NAME_MAX}" placeholder="${esc(tag ? `${tag}'s room` : 'Your room')}" value="${esc(form.name)}" autocomplete="off" spellcheck="false"${open ? '' : ' disabled'}></label>
-    ${form.kind === 'password' ? `<label class="coop-field"><span>Password</span>
-      <input id="coop-room-password" type="password" maxlength="64" placeholder="What your friends type to join" value="${esc(form.password)}" autocomplete="new-password"${open ? '' : ' disabled'}></label>
-      <p class="coop-pass-note hidden" role="alert"></p>` : ''}
-    <div class="coop-sizes-row"><span>Players</span><div class="coop-sizes tabs" role="radiogroup" aria-label="Players">${sizes}</div>
-      <span class="coop-checks"><label class="coop-check"><input type="checkbox" id="coop-room-friends"${form.friends ? ' checked' : ''}${open ? '' : ' disabled'}> Friends can see and join it</label>
-      <label class="coop-check"><input type="checkbox" id="coop-room-server"${form.server ? ' checked' : ''}${open ? '' : ' disabled'}> Dedicated server</label></span></div>
-    <div class="coop-fires">
+  const kinds = KINDS.map((k) => `<button class="tab coop-kind coop-who-kind${form.kind === k.kind ? ' on active' : ''}"
+    data-kind="${k.kind}" role="radio" aria-checked="${form.kind === k.kind}"><b>${k.label}</b></button>`).join('');
+  const kind = KINDS.find((k) => k.kind === form.kind)!;
+  const name = `<label class="coop-field"><span>Name</span>
+      <input id="coop-room-name" maxlength="${ROOM_NAME_MAX}" placeholder="${esc(tag ? `${tag}'s room` : 'Your room')}"
+        value="${esc(form.name)}" autocomplete="off" spellcheck="false"${disabled}></label>`;
+  const who = `<div class="coop-field"><span>Who can join</span>${choicesHtml('Kind of room', 'coop-kinds', kinds)}</div>`;
+  const password = form.kind === 'password' ? `<label class="coop-field"><span>Password</span>
+      <input id="coop-room-password" type="password" maxlength="64" placeholder="What your friends type to join"
+        value="${esc(form.password)}" autocomplete="new-password"${disabled}></label>
+      <p class="coop-pass-note hidden" role="alert"></p>` : '';
+  const room = `<div class="coop-pair">${name}${who}</div><p class="coop-hint">${kind.says}</p>${password}${sizesHtml()}`;
+  const why = `<small class="coop-server-why${form.server ? '' : ' off'}">Its fights run on our server, so one slow
+    game slows no one else</small>`;
+  const rules = `<div class="coop-fires">
       ${fireSliderHtml('coop-room-fire', 'Friendly fire', 'How much of a partner\'s hit you take', HERO_FIRE, form.heroFire, open)}
       ${fireSliderHtml('coop-room-foe-fire', 'Foes\' friendly fire', 'How much of a foe\'s hit other foes take', FRIENDLY_FIRE, form.foeFire, open)}
     </div>
-    <p class="coop-intro">${form.kind === 'public' ? 'Anyone can find it in Browse rooms and join.'
-      : form.kind === 'private' ? 'Only someone with its code or invite link can join.'
-      : 'Listed for anyone, but only those with the password can join.'}
-      <span class="coop-server-why${form.server ? '' : ' off'}">Its fights run on our server, so one slow game slows no one
-      else; if it's busy, your game runs them.</span></p>
-    <p class="coop-intro coop-exp${experimental(shownMax) ? '' : ' off'}">Experimental: a room of more than ${COOP.steadyPlayers}
-      may lag, on your machine and everyone's.</p>
-    <div class="coop-camp" aria-hidden="true"><span class="scene-light"></span></div></div>
-    <button class="btn primary" id="btn-coop-host"${open ? '' : ' disabled'}>Open the room</button>`;
+    <div class="coop-checks">${tickHtml('coop-room-friends', form.friends, open, 'Friends can see and join it')}${
+      tickHtml('coop-room-server', form.server, open, 'Dedicated server', why)}</div>`;
+  const shownMax = Math.min(form.max, roomMost());
+  const summary = `<p class="coop-summary"><span>${form.versus ? 'Versus' : 'PvE'} · ${kind.label} · <span
+    class="coop-summary-players">${playersWords()}</span></span><span class="coop-exp${experimental(shownMax) ? '' : ' off'}">
+    More than ${COOP.steadyPlayers} may lag, on every machine</span></p>`;
+  // Keep the action below the scrolling controls even when a password and AI settings are both shown.
+  const game = choicesHtml('Mode', 'coop-kinds coop-modes', modes) + (form.versus ? aiHtml() : '');
+  return `<div class="coop-create-body">${groupHtml('game', 'Game', game)}
+    ${groupHtml('room', 'Room', room)}
+    ${groupHtml('rules', 'Rules', rules)}
+    <div class="coop-camp" aria-hidden="true"><span class="scene-light"></span></div>
+    </div><div class="coop-act" data-part="open">${summary}
+      <button class="btn primary" id="btn-coop-host"${disabled}>Open the room</button></div>`;
 }
 
 /** The dialog's status line over its pages: the server's state, the press waiting, or what went wrong (a password
