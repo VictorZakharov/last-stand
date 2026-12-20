@@ -258,6 +258,7 @@ const BROWSE: Sheet = [
   { at: '.coop-pips', flex: true, box: () => ({ direction: 'row', gap: 3, display: SMALL() ? 'none' : 'flex' }) },
   { at: '.coop-pips i', box: { width: 8, height: 14 }, look: { fill: '#2a2a30', radius: 2 } },
   { at: '.coop-pips i.on', look: { fill: ALLY } },
+  { at: '.coop-exp-tag', text: { size: 12, color: HIGHLIGHT } },
   { at: '.coop-room-join', box: () => ({ minWidth: 78, padding: [6, 12], shrink: 0, justify: 'center',
     minHeight: TOUCH() ? finger(FINGER) : undefined }) },
   { at: '.coop-room-more', flex: true, box: { basis: '100%', direction: 'row', alignItems: 'center', gap: 10,
@@ -320,6 +321,11 @@ const CREATE: Sheet = [
   { at: '.coop-create .coop-fire', text: { size: 17 } },
   { at: '.coop-create .coop-fire small', text: { size: 15 } },
   { at: '.coop-create .coop-intro', text: { size: 16 } },
+  // (the note on a room of more than COOP.steadyPlayers, shown on a short screen too, where the page's other words
+  // aren't: laid out while a steady size is chosen, so choosing one moves nothing)
+  { at: '.coop-create .coop-intro.coop-exp', box: { display: 'flex' },
+    text: () => ({ size: SHORT() ? 14 : 16, color: HIGHLIGHT }) },
+  { at: '.coop-exp.off', text: { color: 'rgba(0,0,0,0)' } },
 ];
 
 /** The foot: its own controls, the network log's line, the code and Join, Close. */
@@ -352,6 +358,8 @@ const FINISH: Sheet = [
   { at: '.coop-card-host', box: { border: 0 }, look: { fill: 'transparent' }, text: { color: HIGHLIGHT } },
   { at: '.coop-hero', look: { radius: 8, fill: ['#271a10', '#100b07'], border: '#654728' } },
   ...boundTabs,
+  // (a size over COOP.steadyPlayers is experimental: in the highlight till it's chosen, after the bound tabs' own ink)
+  { at: '.coop-sizes .coop-size.exp:not(.on)', text: { color: HIGHLIGHT }, hover: { text: { color: '#fff1cc' } } },
   { at: '.coop-tabs', box: { gap: 4 } },
   { at: '.coop-tab, .coop-chip', paint: bevel, marks: warmEdge, box: { border: 0 },
     look: { radius: 6, fill: ['#281b10', '#110c07'] } },

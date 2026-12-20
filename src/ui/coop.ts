@@ -13,7 +13,7 @@ import { askProblem, askTrade } from '../net/trade';
 import { fightLine } from '../net/fightServer';
 import { whenWarm } from '../game/warm';
 import { READYING } from './readying';
-import { listRooms, serverUp, SERVER_DOWN, type RoomListing } from '../net/transport';
+import { listRooms, roomMost, serverUp, SERVER_DOWN, type RoomListing } from '../net/transport';
 import { BIOMES, BIOME_IDS, type BiomeId } from '../data/biomes';
 import { CLASSES } from '../data/classes/index';
 import { showHomestead } from './screens/homestead/homestead';
@@ -123,7 +123,12 @@ async function readRooms(): Promise<void> {
   const read = await listRooms();
   if (n !== roomsNo) return;
   rooms = read;
-  if (coopOpen() && pane === 'browse' && (session.status === 'off' || session.status === 'failed')) renderCoop();
+  // (the create page too as the server's most changes: the sizes it offers are the server's)
+  const sizes = roomSizes().join();
+  const offered = sizes !== sizesShown;
+  sizesShown = sizes;
+  const shown = pane === 'browse' || (pane === 'create' && offered);
+  if (coopOpen() && shown && (session.status === 'off' || session.status === 'failed')) renderCoop();
 }
 /** The list read now and every `ROOMS_EVERY` while the dialog is up and the server answers; stopped otherwise. */
 function watchRooms(on: boolean): void {
@@ -421,7 +426,8 @@ function roomKindLine(s: string): string {
   const kind = session.kind === 'public' ? 'Public: listed for anyone'
     : session.kind === 'password' ? 'Locked with a password' : 'Private: joined by its code';
   const fights = fightLine();
-  if (s === 'hosting') return `${esc(session.roomName)} · ${kind} · up to ${session.max}${fights ? `<br>${esc(fights)}` : ''}`;
+  const size = `up to ${session.max}${experimental(session.max) ? ' (experimental)' : ''}`;
+  if (s === 'hosting') return `${esc(session.roomName)} · ${kind} · ${size}${fights ? `<br>${esc(fights)}` : ''}`;
   return session.kind === 'password' ? 'Locked with a password' : '';
 }
 
@@ -440,11 +446,15 @@ const statHtml = (value: string, name: string, short: string): string => `<span 
 /** A player's card in the room: portrait, colour, name tag, class in its accent, the gear's level and best wave, the
  *  host's mark; an empty place. Every card is one size (from Victor's review of #682: "Card need to be same size,
  *  host or guest"): the host's mark has its column on every card, empty but for the host's. */
-function partyCardHtml(p: Player | null): string {
-  if (!p) {
-    return `<li class="coop-card empty"><span class="coop-card-face"></span><span class="coop-card-who"><b>Open place</b>
-      <small>Waiting for a friend to join…</small></span><span class="coop-card-stats"></span><span class="coop-card-mark"></span></li>`;
-  }
+/** The room's open places as one card: a card each, seven of eight were empty rows under one player. */
+function openPlacesHtml(open: number): string {
+  const says = open === 1 ? ['Open place', 'Waiting for a friend to join…']
+    : [`${open} open places`, 'Waiting for friends to join…'];
+  return `<li class="coop-card empty"><span class="coop-card-face"></span><span class="coop-card-who"><b>${says[0]}</b>
+      <small>${says[1]}</small></span><span class="coop-card-stats"></span><span class="coop-card-mark"></span></li>`;
+}
+
+function partyCardHtml(p: Player): string {
   const busy = !p.local && unavailable(peerIdOf(p) ?? '');
   const accent = busy ? '#ffad86' : CLASSES[p.cls.id]?.accent;
   const look = lookOf(p);
@@ -458,6 +468,9 @@ function partyCardHtml(p: Player | null): string {
     <span class="coop-card-stats">${statHtml(String(gearLevel(look)), 'Gear level', 'Gear')}${statHtml(best === null ? '–' : String(best), 'Best wave', 'Best')}</span>
     <span class="coop-card-mark">${host}${home}${tradeButton(p)}</span></li>`;
 }
+
+/** past how many cards the party list is compact (`.coop-list.compact`): its cards shorter, its faces smaller */
+const COMPACT_FROM = 4;
 
 /** The host's room while the relay answers. Keep the existing cards, art and controls when only the link
  *  becomes available. A different player list, room limit or other change still gets a full render. */
@@ -481,9 +494,11 @@ function renderBody(body: HTMLElement): void {
   } else {
     // (a guest's room as big as its host opened it, its welcome saying so: counted by its players, a guest saw no open
     // place, so no Invite, and a guest may invite as the host does)
-    const max = Math.max(session.max, others.length + 1);
-    const players: (Player | null)[] = [G.player, ...others];
-    while (players.length < max) players.push(null);
+    // (its open places one card under the players, however many: 63 cards of a room of 64 ran off the dialog)
+    const players: Player[] = [G.player, ...others];
+    const open = Math.max(0, session.max - players.length);
+    const cards = players.map(partyCardHtml).join('') + (open ? openPlacesHtml(open) : '');
+    const compact = players.length + (open ? 1 : 0) > COMPACT_FROM ? ' compact' : '';
     // Keep the same row while the relay answers. A paragraph here resized the entire centred dialog.
     const link = s === 'hosting' ? `<div class="coop-link">
       <input readonly aria-label="Invite link">
@@ -494,7 +509,7 @@ function renderBody(body: HTMLElement): void {
       <div class="coop-main coop-in-room">
         <section class="coop-pane coop-party">
           ${link}
-          <ul class="coop-list">${players.map(partyCardHtml).join('')}</ul>
+          <ul class="coop-list${compact}">${cards}</ul>
           <p class="coop-intro">At either portal, choose up to three companions or enter solo. Others can start their own battle.</p>
           <div class="coop-camp" aria-hidden="true"><span class="scene-light"></span></div>
         </section>
@@ -558,9 +573,12 @@ const PANES: { pane: Pane; label: string }[] = [
   { pane: 'hero', label: 'Your hero' },
 ];
 
-/** a room's players as pips, filled for each one in it */
-const pipsHtml = (r: RoomListing): string => `<span class="coop-pips" aria-hidden="true">${
-  Array.from({ length: r.max }, (_, i) => `<i${i < r.players ? ' class="on"' : ''}></i>`).join('')}</span>`;
+/** a room's players as pips, filled for each one in it; a room of more than the steady size said in words alone (64
+ *  pips ran off its row) */
+const pipsHtml = (r: RoomListing): string => experimental(r.max)
+  ? '<span class="coop-exp-tag">Experimental</span>'
+  : `<span class="coop-pips" aria-hidden="true">${
+    Array.from({ length: r.max }, (_, i) => `<i${i < r.players ? ' class="on"' : ''}></i>`).join('')}</span>`;
 
 /** A room's row in the list: its host and hero, its name, map and wave, how full, locked or not, and its Join; the
  *  room picked opens under its row, with a password field where it's locked. */
@@ -629,11 +647,36 @@ function fireSliderHtml(id: string, name: string, means: string, range: { least:
         <input type="range" id="${id}" min="${range.least}" max="${range.most}" step="${range.step}" value="${share}"${open ? '' : ' disabled'}></label>`;
 }
 
+/** the sizes a room may be opened for: past `COOP.steadyPlayers` experimental */
+const ROOM_SIZES = [2, 3, 4, 5, 6, 7, 8, 16, 32, 64];
+/** The sizes the co-op server takes (`roomMost`: a relay before rooms of 64 takes 8). */
+const roomSizes = (): number[] => ROOM_SIZES.filter((n) => n <= roomMost());
+/** the sizes the create page was last written with */
+let sizesShown = '';
+
+/** Whether a room of `max` is experimental: more than has been played and measured. */
+const experimental = (max: number): boolean => max > COOP.steadyPlayers;
+
+/** The size chosen shown on the create page in place: its button lit, the experimental note shown or not (written
+ *  afresh, the whole dialog flickered as a size was chosen). */
+function sizeShown(body: HTMLElement): void {
+  for (const size of body.querySelectorAll<HTMLElement>('.coop-size')) {
+    const on = Number(size.dataset.max) === Math.min(form.max, roomMost());
+    size.classList.toggle('on', on);
+    size.classList.toggle('active', on);
+    size.setAttribute('aria-checked', String(on));
+  }
+  body.querySelector('.coop-exp')?.classList.toggle('off', !experimental(Math.min(form.max, roomMost())));
+}
+
 /** The create page: what kind of room, its name, its password, how many it holds, and Open the room. */
 function createHtml(open: boolean, tag: string): string {
   const kinds = KINDS.map((k) => `<button class="tab coop-kind${form.kind === k.kind ? ' on active' : ''}" data-kind="${k.kind}" role="radio" aria-checked="${form.kind === k.kind}">
       <b>${k.label}</b><small>${k.says}</small></button>`).join('');
-  const sizes = [2, 3, 4, 5, 6, 7, 8].map((n) => `<button class="tab coop-size${form.max === n ? ' on active' : ''}" data-max="${n}" role="radio" aria-checked="${form.max === n}">${n}</button>`).join('');
+  const shownMax = Math.min(form.max, roomMost());
+  const sizes = roomSizes().map((n) => `<button class="tab coop-size${shownMax === n ? ' on active' : ''}${
+    experimental(n) ? ' exp' : ''}" data-max="${n}" role="radio" aria-checked="${shownMax === n}"${
+    experimental(n) ? ' title="Experimental"' : ''}>${n}</button>`).join('');
   return `<div class="coop-kinds tabs" role="radiogroup" aria-label="Kind of room">${kinds}</div>
     <label class="coop-field"><span>Room name</span>
       <input id="coop-room-name" maxlength="${ROOM_NAME_MAX}" placeholder="${esc(tag ? `${tag}'s room` : 'Your room')}" value="${esc(form.name)}" autocomplete="off" spellcheck="false"${open ? '' : ' disabled'}></label>
@@ -652,6 +695,8 @@ function createHtml(open: boolean, tag: string): string {
       : 'Listed for anyone, but only those with the password can join.'}
       <span class="coop-server-why${form.server ? '' : ' off'}">Its fights run on our server, so one slow game slows no one
       else; if it's busy, your game runs them.</span></p>
+    <p class="coop-intro coop-exp${experimental(shownMax) ? '' : ' off'}">Experimental: a room of more than ${COOP.steadyPlayers}
+      may lag, on your machine and everyone's.</p>
     <button class="btn primary" id="btn-coop-host"${open ? '' : ' disabled'}>Open the room</button>
     <div class="coop-camp" aria-hidden="true"><span class="scene-light"></span></div>`;
 }
@@ -707,7 +752,7 @@ function renderOutOfRoom(body: HTMLElement, s: string): void {
         <p class="coop-tag-note${tagNote ? '' : ' hidden'}" role="alert">${esc(tagNote)}</p>
         ${colourPickerHtml(true)}
         ${portraitPickerHtml()}
-        <p class="coop-intro">Up to ${COOP.villagePlayers} in the village and ${COOP.maxPlayers} per battle. Starting over together? <button class="link coop-saves">Pick an empty save slot</button> first.</p>
+        <p class="coop-intro">Up to ${COOP.steadyPlayers} in the village${roomMost() > COOP.steadyPlayers ? ` (${roomMost()} experimental)` : ''} and ${COOP.maxPlayers} per battle. Starting over together? <button class="link coop-saves">Pick an empty save slot</button> first.</p>
       </aside>
     </div>
     ${footHtml(`<button class="btn coop-quick"${open && quick ? '' : ' disabled'} title="${quick ? 'Join the fullest open public room' : 'No open public room to join'}">Quick join</button>`,
@@ -792,7 +837,11 @@ function bindOutOfRoom(body: HTMLElement, { open, rename, typingIn }: {
     kind.onclick = () => { sfx.click(); form.kind = kind.dataset.kind as RoomKind; renderCoop(); };
   }
   for (const size of body.querySelectorAll<HTMLElement>('.coop-size')) {
-    size.onclick = () => { sfx.click(); form.max = Number(size.dataset.max); renderCoop(); };
+    size.onclick = () => {
+      sfx.click();
+      form.max = Number(size.dataset.max);
+      sizeShown(body);
+    };
   }
   const roomFriends = field('coop-room-friends');
   if (roomFriends) roomFriends.onchange = () => { form.friends = roomFriends.checked; };

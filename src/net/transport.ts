@@ -5,6 +5,7 @@
 // between tabs of one browser, for testing with no server at all.
 import { netLog, countMsg, watchServer, serverState, serverRtt } from './netlog';
 import { arrivedAt, relaySocket, type RelaySocket } from './relaySocket';
+import { COOP } from '../data/balance';
 
 export type Channel = 'hello' | 'look' | 'pl' | 'ev' | 'w' | 'dmg' | 'st' | 'ctl';
 
@@ -97,12 +98,16 @@ const WHYS: readonly RefusedWhy[] = ['password', 'tries', 'wait', 'taken', 'full
  * (the server down, or too old to list them). `?net=local` lists none.
  */
 export async function listRooms(): Promise<RoomListing[] | null> {
-  if (new URLSearchParams(location.search).get('net') === 'local') return [];
+  if (new URLSearchParams(location.search).get('net') === 'local') {
+    relayMost = COOP.villagePlayers;
+    return [];
+  }
   try {
     const url = `${serverHttp()}/rooms?app=${APP}`;
     const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(CHECK_TIMEOUT * 1000) });
     if (!r.ok) return null;
-    const body = await r.json() as { rooms?: unknown };
+    const body = await r.json() as { rooms?: unknown; most?: unknown };
+    relayMost = mostOf(body.most);
     return Array.isArray(body.rooms) ? body.rooms.filter(isListing) : null;
   } catch { return null; }
 }
@@ -111,6 +116,16 @@ const isListing = (r: unknown): r is RoomListing => {
   return typeof l?.code === 'string' && /^[A-Z0-9]{4,8}$/.test(l.code) && typeof l.name === 'string'
     && typeof l.tag === 'string' && typeof l.map === 'string' && Number.isFinite(l.players) && Number.isFinite(l.max);
 };
+
+/** the most a relay before rooms of 64 holds, and says nothing of */
+const OLD_RELAY_MOST = 8;
+/** how many a room may be opened for on this relay, as its list last said (`OLD_RELAY_MOST` till it says) */
+let relayMost = OLD_RELAY_MOST;
+/** The most a relay's list says a room holds, within the game's own; an older relay's, which says none, 8. */
+const mostOf = (most: unknown): number => (typeof most === 'number' && Number.isInteger(most) && most >= 2
+  ? Math.min(most, COOP.villagePlayers) : OLD_RELAY_MOST);
+/** How many a room may be opened for on the co-op server: asked for more, an older relay opened a room of 4. */
+export const roomMost = (): number => relayMost;
 
 /** The server didn't answer: co-op isn't available (said so plainly, not as an error). */
 export class ServerDown extends Error {}
@@ -265,7 +280,9 @@ function serverLink(code: string, server: string, as: LinkAs): Promise<Link> {
         }
         if (m.t === 'hi') {
           relayVersion = m.v ?? 0;
-          tableMax = m.table === 8 ? 8 : 4;
+          // (the most a room of this relay holds: 8 from a relay before rooms of 64, 4 from one before villages)
+          const table = typeof m.table === 'number' && Number.isInteger(m.table) ? m.table : 0;
+          tableMax = table >= 4 ? Math.min(table, COOP.villagePlayers) : 4;
           if (tableSeats > 4 && tableMax >= tableSeats) toServer({ t: 'table', seats: tableSeats });
           if (Array.isArray(m.fs)) for (const p of m.fs) servers.add(p);
           // (a public or password room needs a relay that lists and locks rooms: an older one would let anyone in)

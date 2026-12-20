@@ -1,7 +1,7 @@
 // The relay's rooms beyond their peers: who opened each (its host), whether it's listed for anyone to find (public)
 // and the card it's listed with, its password, and how many it holds. The relay checks the password and builds the
 // list itself; a game only ever says what its own room is, and only its host may.
-//   ws(s)://host/room/<app>/<code>?id=<peer>&host=1[&pub=1][&lock=1][&max=2..8]   a host opens its room
+//   ws(s)://host/room/<app>/<code>?id=<peer>&host=1[&pub=1][&lock=1][&max=2..64]  a host opens its room
 //   host -> relay { t: 'lock', pw }    the password of a room opened with lock=1 (kept only as a salted scrypt hash)
 //   relay -> game { t: 'locked' }       a locked room asks a joiner for its password, which answers { t: 'pass', pw }
 //   relay -> game { t: 'denied', why }  'password', 'tries', 'wait' (the host hasn't set it yet), 'taken', 'full'

@@ -31,6 +31,9 @@ export const PARTY_FRAME: Sheet = [
   { at: '.party-face', look: { radius: 30, fill: '#100b08' }, paint: portraitBed, marks: [rim()] },
   { at: '.party-face > img', box: { width: '100%', height: '100%' }, look: { radius: 30 }, paint: covered },
   { at: '.party-face > svg', picture: () => SHORT() ? [30, 30] : [43, 43] },
+  // (a compact party list's faces as a short screen's: `.coop-list.compact`, coop.ts)
+  { at: '.coop-list.compact .coop-card-face', box: { width: 35, height: 35 } },
+  { at: '.coop-list.compact .coop-card-face > svg', picture: [30, 30] },
 ];
 
 // These strings are UI titles only. Player names always remain text nodes.

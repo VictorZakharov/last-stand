@@ -49,6 +49,7 @@ const PARTS = [
   'reading-1: a hero reading in the library says his table and beat, StateMsg rd (net/reading.ts, game/study.ts)',
   'revive-target-1: a hero raises the downed partner he pointed at, StateMsg rs (his slot) in place of rv (game/revive.ts)',
   'revive-wave-end-1: a hero up by himself as the wave is won, the raise event marked end, the spoils of that wave left behind; the loot event of a wave reward marked w (game/run.ts forfeitWave)',
+  'rooms-64-1: a room opened for up to 64 (COOP.villagePlayers), its slots and colours up to 63, the relay\'s hi.table its most',
   'rootmother-3: the Rootmother vines, burrow, heart, pods and great pods, thorns, cracks, eruptions, spores, thrown branches and their bramble, root cage and its great root, enemy fx (entities/bosses/rootmother.ts)',
   'ruins-wake-1: the ruins woken by a hero\'s Sunken Key, ctl ruinsWoke (game/ruinsWake.ts)',
   'sit-2: seat and signed progress onto a bed, StateMsg sw, sh, sf, sb, sa, sr (entities/sitting.ts)',

@@ -64,7 +64,23 @@ function mockPartner(slot: number, tag: string, clsId: string, colour: string, b
   };
 }
 
-export async function openCoopRoom(lab: Lab, touch = false, fullVillage = false): Promise<void> {
+/** A room bigger than the village's steady eight: how many are in it, and how many it holds. */
+export interface BigRoom {
+  /** the players in it, this game's own among them */
+  players: number;
+  /** how many it holds */
+  max: number;
+}
+
+/** The ranger partners past the first three, each named by its slot. */
+function addGuests(from: number, to: number): void {
+  for (let slot = from; slot < to; slot++) {
+    const guest = mockPartner(slot, `Guest${slot}`, 'ranger', 'green', 14);
+    (session.peers as Map<string, unknown>).set(guest.id, guest.peer);
+  }
+}
+
+export async function openCoopRoom(lab: Lab, touch = false, fullVillage = false, big?: BigRoom): Promise<void> {
   if (touch && !document.body.classList.contains('touch')) {
     await lab.tap({ x: innerWidth * TAP_AT.x, y: innerHeight * TAP_AT.y });
     await lab.step(TOUCH_FRAMES);
@@ -80,7 +96,7 @@ export async function openCoopRoom(lab: Lab, touch = false, fullVillage = false)
   session.status = 'joined';
   session.code = 'ZCGMS';
   session.tag = 'Test';
-  session.max = fullVillage ? 8 : 4;
+  session.max = big?.max ?? (fullVillage ? 8 : 4);
   G.player.slot = 1;
   session.peers.clear();
   const host = mockPartner(0, 'Neolisk', 'mage', 'purple', 12);
@@ -92,6 +108,7 @@ export async function openCoopRoom(lab: Lab, touch = false, fullVillage = false)
     const guest = mockPartner(i + 3, name, 'ranger', 'green', 14);
     (session.peers as Map<string, unknown>).set(guest.id, guest.peer);
   }
+  if (big) addGuests(3, big.players);
   openCoop(true);
   renderCoop();
   await lab.step(1);
@@ -134,7 +151,8 @@ function measureRoom(state: string, touch: boolean): Found {
   if (heights.length && Math.max(...heights) - Math.min(...heights) > 1.5) {
     problems.push(`${state}: party cards differ in height (${heights.map((h) => h.toFixed(1)).join(', ')} px)`);
   }
-  const statBoxes: DOMRect[] = [];
+  /** each card's stats by the column of cards it stands in, the cards' lefts rounded to the px */
+  const statColumns = new Map<number, DOMRect[]>();
   cards.forEach((card, index) => {
     const cr = boxOf(card);
     const label = `card ${index + 1}`;
@@ -148,7 +166,10 @@ function measureRoom(state: string, touch: boolean): Found {
     if (card.classList.contains('own') && (!guests || guests.width <= 0 || guests.height < (touch ? MIN_TOUCH_PX : 1))) {
       problems.push(`${state}: Guests is missing or too small`);
     }
-    if (stats && stats.width > 0) statBoxes.push(stats);
+    if (stats && stats.width > 0) {
+      const column = Math.round(cr.left);
+      statColumns.set(column, [...(statColumns.get(column) ?? []), stats]);
+    }
     const cols: [string, DOMRect][] = [];
     if (face) cols.push(['face', face]);
     if (who) cols.push(['who', who]);
@@ -178,7 +199,8 @@ function measureRoom(state: string, touch: boolean): Found {
       problems.push(`${state}: ${label} Trade button too short on touch (${trade.height.toFixed(1)} px)`);
     }
   });
-  if (statBoxes.length > 1) {
+  for (const statBoxes of statColumns.values()) {
+    if (statBoxes.length < 2) continue;
     const lefts = statBoxes.map((r) => r.left);
     if (Math.max(...lefts) - Math.min(...lefts) > 1.5) {
       problems.push(`${state}: stats columns misaligned across cards (${lefts.map((l) => l.toFixed(1)).join(', ')})`);
@@ -191,7 +213,8 @@ function measureRoom(state: string, touch: boolean): Found {
 /** the frames the engine takes to lay out a fault planted in the dialog, and to put it back */
 const PLANT_FRAMES = 3;
 
-export async function coopRoomShown(state: 'coopRoom' | 'coopRoomTouch', canary: boolean, lab: Lab): Promise<Found> {
+export async function coopRoomShown(state: 'coopRoom' | 'coopRoomTouch' | 'coopRoomMany', canary: boolean,
+  lab: Lab): Promise<Found> {
   const touch = state === 'coopRoomTouch';
   const found = measureRoom(state, touch);
   if (!canary) return found;

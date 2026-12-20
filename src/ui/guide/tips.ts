@@ -168,7 +168,7 @@ export const TIPS_PAGES: Tip[] = [
   {
     id: 'coop', title: 'Playing together',
     html: () => points('', [
-      `Up to ${COOP.villagePlayers} heroes can share a village. Open Play together at the campfire and share the room code.`,
+      `Up to ${COOP.steadyPlayers} heroes can share a village (${COOP.villagePlayers} as an experiment). Open Play together at the campfire and share the room code.`,
       'At either portal, choose who goes with you. Tap names or drag them into your party. Select all fills up to four places including yours. Choose Solo to go alone. Anyone still in the village can start a separate fight. Heroes in battle are unavailable until they return.',
       'A public room is listed for anyone to join; a private one is joined by its code; a password room is listed but needs its password.',
       'To invite someone home, choose <b>Guests</b> beside your name in <b>Play together</b>. Only invited players can visit. They can see your trophies, records and curios. Your stash and displays stay under your control. Revoke an invitation there to send a visitor outside.',

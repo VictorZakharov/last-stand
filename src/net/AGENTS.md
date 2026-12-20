@@ -136,7 +136,14 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   clock isn't the worker's), else it's now, as before. `npm run lab -- coop --scenarios hitches` (each game's
   messages held 150 ms every 2 s on a link of no jitter: the play-out waits 2 ms longer, 86 to 102 with the stamps
   left off, its `--canary`); `lab rooms` plays the worker's socket against a relay of the lab's own.
-- `session.ts`: the village admits up to eight. Keep COOP.maxPlayers at four. `expeditions.ts` reserves heroes by link ID, with a fresh key and dense combat slots per group. The room host coordinates departures even while fighting. A War Table solo start reserves only its sender and carries cleaned `soloTable` options. Use the fight role for training resets. Check concurrent starts and return with `lab training --coop --map`. Never use a village slot as a combat index or send an unscoped fight packet. A room of eight's traffic and its
+- `session.ts`: the village admits up to 64 (`COOP.villagePlayers`), a room opened for more than
+  `COOP.steadyPlayers` (8) said to be experimental in the create dialog, its room line and the room list (from the
+  owner: "anything above 8 will say experimental"); a home still holds 8 (`COOP.homePlayers`), and its spawn points
+  stand in rows of 8 (`placeSpawns`). **The game offers and asks only what its relay takes** (`roomMost` in
+  `transport.ts`): the relay's `/rooms` answer says its `most`, and a relay that says none is one before rooms of 64,
+  taken for 8. A PR's preview talks to production's relay, which deploys from main alone: asked for 64, the old one
+  opened the room for 4 while the dialog, clamped to its `hi.table` of 8, said "up to 8" (from play on #1620's
+  preview: "think you forgot to update other UI"). `?net=local` takes the game's own most. Keep COOP.maxPlayers at four. `expeditions.ts` reserves heroes by link ID, with a fresh key and dense combat slots per group. The room host coordinates departures even while fighting. A War Table solo start reserves only its sender and carries cleaned `soloTable` options. Use the fight role for training resets. Check concurrent starts and return with `lab training --coop --map`. Never use a village slot as a combat index or send an unscoped fight packet. A room of eight's traffic and its
   groups' servers: `docs/agents/fight-server.md`.
 
 - `session.ts`: a hero something else moves (seized, thrown, knocked: placed by what holds him, his own velocity

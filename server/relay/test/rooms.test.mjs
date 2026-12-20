@@ -4,7 +4,8 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import { RELAY_VERSION, startRelay } from '../relay.mjs';
-import { cardOf, siteOf } from '../rooms.mjs';
+import { cardOf, openingOf, siteOf } from '../rooms.mjs';
+import { ROOM_MOST } from '../relay.mjs';
 
 
 test('an eight-player village lists every guest and refuses a ninth', async () => {
@@ -21,6 +22,30 @@ test('an eight-player village lists every guest and refuses a ninth', async () =
     assert.equal(listed.players, 8);
     assert.equal((await connect(code, 'extra').t('denied')).why, 'full');
   } finally { for (const p of peers) p.ws.close(1000); }
+});
+
+test('a room of 64 holds 64 and refuses the 65th, and its hi says so', async () => {
+  const { code, host } = await openRoom({ pub: true, max: ROOM_MOST });
+  const peers = [host];
+  try {
+    for (let i = 1; i < ROOM_MOST; i++) peers.push(connect(code, 'villager' + i));
+    const his = await Promise.all(peers.slice(1).map((peer) => peer.t('hi')));
+    assert.ok(his.every((hi) => hi.table === ROOM_MOST));
+    const listing = await list();
+    assert.equal(listing.most, ROOM_MOST);
+    const listed = listing.rooms.find(r => r.code === code);
+    assert.equal(listed.max, ROOM_MOST);
+    assert.equal(listed.players, ROOM_MOST);
+    assert.equal((await connect(code, 'extra').t('denied')).why, 'full');
+  } finally { for (const p of peers) p.ws.close(1000); }
+});
+
+test('a room asked for more than the most opens for four, as one asked for none', () => {
+  const asked = (max) => openingOf(new URLSearchParams({ max: String(max) }), ROOM_MOST).max;
+  assert.equal(asked(64), 64);
+  assert.equal(asked(16), 16);
+  assert.equal(asked(65), 4);
+  assert.equal(asked(1), 4);
 });
 
 const ORIGIN = 'https://last-stand.cc', PREVIEW = 'https://pr-7.ls.wellscoped.dev';
@@ -66,7 +91,8 @@ function connect(code, id, { host = false, pub = false, lock = false, max, origi
 /** The list a page of `origin` gets. */
 async function list(origin = ORIGIN, app = APP) {
   const answer = await fetch(`http://${base}/rooms?app=${app}`, { headers: { origin } });
-  return { status: answer.status, rooms: answer.ok ? (await answer.json()).rooms : null, text: answer.ok ? '' : await answer.text() };
+  const body = answer.ok ? await answer.json() : null;
+  return { status: answer.status, rooms: body?.rooms ?? null, most: body?.most, text: answer.ok ? '' : await answer.text() };
 }
 
 /** A host's room opened, its password set if `pw`, its card sent if `card`. */
