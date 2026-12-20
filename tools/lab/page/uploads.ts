@@ -16,16 +16,29 @@ export interface UploadCount {
 
 /** the running count, by call, since the queue was first wrapped */
 const counted = new Map<string, UploadCount>();
+/** the running count of `writeBuffer`'s writes, by the buffer's label (Bulwark names its buffers) */
+const byBuffer = new Map<string, UploadCount>();
 /** who's told of each write as it's made (`uploadsOver`), if anyone */
 let listener: ((bytes: number) => void) | null = null;
 
-/** A write of `bytes` by `call` counted. */
-function count(call: string, bytes: number): void {
-  const now = counted.get(call) ?? { calls: 0, bytes: 0 };
+/** A write of `bytes` added to `name`'s count in `counts`. */
+function add(counts: Map<string, UploadCount>, name: string, bytes: number): void {
+  const now = counts.get(name) ?? { calls: 0, bytes: 0 };
   now.calls++;
   now.bytes += bytes;
-  counted.set(call, now);
+  counts.set(name, now);
+}
+
+/** A write of `bytes` by `call` counted. */
+function count(call: string, bytes: number): void {
+  add(counted, call, bytes);
   listener?.(bytes);
+}
+
+/** A buffer's name for the count: its label, else its size and use. */
+function bufferName(buffer: GPUBuffer): string {
+  if (buffer.label) return buffer.label;
+  return `unnamed, ${buffer.size} bytes, use ${buffer.usage}`;
 }
 
 /** The bytes `writeBuffer` sends: its `size` (in elements of a typed array, else bytes), else the data's from
@@ -60,8 +73,12 @@ function wrapQueue(): void {
   wrapped = true;
   // (each wrapped by its arguments as a list: the calls' overloads don't type as one function)
   const queue = GPUQueue.prototype as unknown as Record<string, (...args: unknown[]) => void>;
-  wrapCall(queue, 'writeBuffer', (args) => bufferBytes(args[2] as { byteLength: number },
-    args[3] as number | undefined, args[4] as number | undefined));
+  wrapCall(queue, 'writeBuffer', (args) => {
+    const bytes = bufferBytes(args[2] as { byteLength: number }, args[3] as number | undefined,
+      args[4] as number | undefined);
+    add(byBuffer, bufferName(args[0] as GPUBuffer), bytes);
+    return bytes;
+  });
   wrapCall(queue, 'writeTexture', (args) => textureBytes(args[2] as GPUTexelCopyBufferLayout,
     args[3] as GPUExtent3D, args[1] as { byteLength: number }));
   wrapCall(queue, 'copyExternalImageToTexture', (args) => pictureBytes(args[2] as GPUExtent3D));
@@ -84,6 +101,12 @@ function wrapCall(
 export function uploadsSoFar(): Map<string, UploadCount> {
   wrapQueue();
   return new Map([...counted].map(([call, now]) => [call, { ...now }]));
+}
+
+/** What `writeBuffer` has written so far, a running count by the buffer's name (`uploadsBetween` takes two). */
+export function bufferWritesSoFar(): Map<string, UploadCount> {
+  wrapQueue();
+  return new Map([...byBuffer].map(([name, now]) => [name, { ...now }]));
 }
 
 /** Every write's bytes told to `told` while `run` runs. */

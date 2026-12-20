@@ -31,7 +31,9 @@ import { quantile } from './timing';
 import { particleFill } from './particleFill';
 import { matrixWalks } from './matrixWalks';
 import { programSwitches } from './programSwitches';
-import { buffersChanged, uploadsBetween, uploadsSoFar, writesOver, type UploadCount } from './uploads';
+import {
+  bufferWritesSoFar, buffersChanged, uploadsBetween, uploadsSoFar, writesOver, type UploadCount,
+} from './uploads';
 import { materialSwitches } from './materialSwitches';
 import { reportRead } from './perfReport';
 import { gpuDone } from '../../../src/core/webgpu';
@@ -54,6 +56,8 @@ import { countHeroes, heroCensusLines } from './heroCensus';
 import { trianglesLines, trianglesSpent } from './trianglesSpent';
 import { filmRoundHero } from './perfFilm';
 import { firstShown, shownMaterials, watchAdds, type ShownMaterials } from './shownMaterials';
+import { partsSaid } from './rustParts';
+import { medianOf, timedRenders } from './gpuTurns';
 import { keysRead, readingProblem, storageReadsBetween, storageReadsSoFar, type StorageCount } from './storageReads';
 
 /** three's renderer as a tree before #973 has it (an A/B's other commit): its render, which this tree hasn't got */
@@ -123,6 +127,8 @@ export interface PerfOptions {
   canary: boolean;
   /** in the lobby's village instead: standing and walking, no foes, no casts */
   village?: boolean;
+  /** with `village`, each phase's last frame on the GPU by its parts, as the engine times them */
+  breakdown?: boolean;
   /** with `village`, the hour it's lit for (the page's own when not given) */
   hour?: number;
   /** with `village`, the view turned right round on the spot three times instead */
@@ -205,6 +211,8 @@ interface Timed {
   walked: number;
   /** what the frame sent to the GPU, by the call (`uploads.ts`) */
   uploads: Map<string, UploadCount>;
+  /** what the frame's `writeBuffer` calls wrote, by the engine's buffer (`uploads.ts`) */
+  buffers: Map<string, UploadCount>;
   /** the scene's buffers changed for the frame, each sent again (`uploads.ts`) */
   changed: { name: string; bytes: number }[];
   triangles: number;
@@ -243,6 +251,8 @@ interface Phase {
   census?: string[];
   /** with `--partners`: the last frame's triangles by what drew them (`trianglesSpent.ts`) */
   spent?: string[];
+  /** with `--breakdown`: the phase's last frame on the GPU by its parts, as the engine times them (`rustParts.ts`) */
+  breakdown?: string[];
 }
 
 /** the partners walking round the hero while a phase is timed (`--partners`), none solo */
@@ -307,6 +317,7 @@ async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMateria
   const materialsBefore = materialSwitches();
   const walksBefore = matrixWalks();
   const uploadsBefore = uploadsSoFar();
+  const buffersBefore = bufferWritesSoFar();
   const storageBefore = storageReadsSoFar();
   const lateFrom = lateCompiles.length;
   await lab.step(1, input);
@@ -316,6 +327,7 @@ async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMateria
   const changed = buffersChanged();
   const readFor = now() - readFrom;
   const uploads = uploadsBetween(uploadsBefore, uploadsSoFar());
+  const buffers = uploadsBetween(buffersBefore, bufferWritesSoFar());
   const switches = programSwitches() - switchesBefore;
   const materials = materialSwitches() - materialsBefore;
   const walked = matrixWalks() - walksBefore;
@@ -337,6 +349,7 @@ async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMateria
     materials,
     walked,
     uploads,
+    buffers,
     changed,
     triangles: drawn.triangles,
     particles: particles.glow.count + particles.smoke.count,
@@ -528,8 +541,10 @@ function phaseLines(phase: Phase, device?: Device): string[] {
       + `triangles ${millions(of((frame) => frame.triangles).median)} (most ${millions(most((frame) => frame.triangles))})`,
   ];
   lines.push(`  sent to the GPU a frame (mean): ${uploadsWords(phase)}`);
+  lines.push(`  the engine's buffers written most a frame (mean): ${bufferWords(phase)}`);
   lines.push(`  the buffers changed most often: ${changedWords(phase)}`);
   lines.push(`  storage read: ${storageWords(phase)}`);
+  lines.push(...(phase.breakdown ?? []));
   const fill = of((frame) => frame.fill);
   const pixels = phase.frames[0]?.pixels ?? 1;
   const times = (value: number) => (value / pixels).toFixed(1);
@@ -574,6 +589,30 @@ function uploadsWords(phase: Phase): string {
   });
   const share = `${Math.round((sending / frames) * 100)}% of its frames sent any`;
   return each.length ? `${each.join('; ')} (${share})` : 'nothing';
+}
+
+/** the engine's buffers listed by what's written to them */
+const BUFFERS_LISTED = 8;
+
+/** The engine's buffers a phase's frames wrote most, each its mean bytes and calls a frame: `skins 2400.0 KB in
+ *  63.0 calls; ...`. */
+function bufferWords(phase: Phase): string {
+  const sums = new Map<string, UploadCount>();
+  for (const frame of phase.frames) {
+    for (const [name, { calls, bytes }] of frame.buffers) {
+      const sum = sums.get(name) ?? { calls: 0, bytes: 0 };
+      sum.calls += calls;
+      sum.bytes += bytes;
+      sums.set(name, sum);
+    }
+  }
+  const frames = Math.max(1, phase.frames.length);
+  const sorted = [...sums].sort((a, b) => b[1].bytes - a[1].bytes);
+  const each = sorted.slice(0, BUFFERS_LISTED).map(([name, { calls, bytes }]) => {
+    const kilobytes = (bytes / frames / 1024).toFixed(1);
+    return `${name} ${kilobytes} KB in ${(calls / frames).toFixed(1)} calls`;
+  });
+  return each.length ? each.join('; ') : 'nothing';
 }
 
 /** the buffers changed listed */
@@ -814,17 +853,37 @@ function edgesPast(seen: Seen): string {
   return `left ${left}, right ${right}, top ${top}, bottom ${bottom}`;
 }
 
-/** The hero standing in the village, then walking ahead and to his side, each a phase. */
-async function villagePhases(lab: Lab): Promise<Phase[]> {
+/** The hero standing in the village, then walking ahead and to his side, each a phase; with `breakdown`, each
+ *  phase's last frame broken down on the GPU after it. */
+async function villagePhases(lab: Lab, breakdown: boolean): Promise<Phase[]> {
   const half = VILLAGE_FRAMES / 2;
-  return [
-    await timePhase(lab, 'standing', VILLAGE_FRAMES, () => ({})),
-    await timePhase(lab, 'walking', VILLAGE_FRAMES, (f) => ({ keys: f < half ? ['w'] : ['a'] })),
-    await intoTheHall(lab),
+  const phases = [
+    await brokenDown(await timePhase(lab, 'standing', VILLAGE_FRAMES, () => ({})), breakdown),
+    await brokenDown(await timePhase(lab, 'walking', VILLAGE_FRAMES, (f) => ({ keys: f < half ? ['w'] : ['a'] })),
+      breakdown),
+    await brokenDown(await intoTheHall(lab), breakdown),
     // (stood at the dais, the other heroes before him: the hall's own frame, the walk's frames left out)
-    await timePhase(lab, 'in the hall', VILLAGE_FRAMES, () => ({})),
-    await lookingOut(lab),
+    await brokenDown(await timePhase(lab, 'in the hall', VILLAGE_FRAMES, () => ({})), breakdown),
+    await brokenDown(await lookingOut(lab), breakdown),
   ];
+  return phases;
+}
+
+/** how many times the phase's last frame is drawn again, nothing stepped, each timed whole by the engine's clock */
+const REDRAWN = 16;
+
+/** A phase with its last frame broken down on the GPU (`--breakdown`), against the phase's median GPU frame, and
+ *  that frame drawn again whole with nothing stepped: what the GPU's frame takes in play beyond it is the game's
+ *  steps' (a cut made again as the camera moves, a buffer the step changed), not the frame's draws. */
+async function brokenDown(phase: Phase, breakdown: boolean): Promise<Phase> {
+  if (!breakdown) return phase;
+  const whole = spreadOf(gpuOf(phase).whole).median;
+  const redrawn = await timedRenders(renderer.render, REDRAWN);
+  const again = redrawn.length
+    ? `  the phase's last frame drawn again whole, nothing stepped: ${medianOf(redrawn).toFixed(1)} ms on the GPU `
+      + `(the median of ${redrawn.length}), against ${whole.toFixed(1)} in play`
+    : '  the phase\'s last frame drawn again: not timed';
+  return { ...phase, breakdown: [again, ...await partsSaid(whole)] };
 }
 
 /** Whether three has made a geometry's buffers: it listens for its disposal from then on (its `_listeners` are private,
@@ -1244,7 +1303,7 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
     problems.push(...(spun?.problems ?? []));
     const { phases, uncast } = options.parts ? { phases: [], uncast: [] }
       : spun ? { phases: spun.phases, uncast: [] }
-      : options.village ? { phases: await villagePhases(lab), uncast: [] }
+      : options.village ? { phases: await villagePhases(lab, Boolean(options.breakdown)), uncast: [] }
       : crowdOf ? { phases: [await comingPhase(lab, crowdOf, options.coming!, lines, problems)], uncast: [] }
       : await castPhases(lab, options, aim);
     for (const phase of phases) {
