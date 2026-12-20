@@ -1511,8 +1511,8 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_6808: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_6836: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6811: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6839: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

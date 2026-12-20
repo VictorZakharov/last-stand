@@ -1306,10 +1306,14 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
   the spec's defaults; what was used recorded as it's made by `gpuUse` in `node/gpuScripts.mjs`, the textures', the
   buffers', the bind groups' and their layouts', each pipeline layout's by stage, the vertex buffers'). The engine
   asks its adapter for all its own limits (Bulwark's `device_on`), so a desktop makes and draws what a phone's
-  device, given the defaults, refuses: #470's palettes, under three, hid the hero on an S25 by a limit of that kind.
-  It names a limit used within a tenth of its default (the lit shading's fragment stage: 15 sampled textures of 16)
-  and the features asked beyond WebGPU's core (`timestamp-query`). Its canary makes a texture one texel past the
-  defaults, which must be found. `--canary` hands the engine a box of a blending, side and depth nothing else has
+  device, given the defaults, refuses: #470's palettes, under three, hid the hero on an S25 by a limit of that kind,
+  and the lit shading's fragment stage grew from 15 sampled textures to 18 unseen while nothing ran this, every
+  scene pipeline invalid on a device of 16 (Chrome's for an adapter under 48, Firefox resisting fingerprinting).
+  Bulwark c55db7f binds 16 there and asks no more of its device than the defaults' sampled textures and samplers
+  (`held_to_least_textures`), so one more fails on every device. It names a limit used within a tenth of its
+  default (that fragment stage: 16 of 16) and the features asked beyond WebGPU's core (`timestamp-query`). Its
+  canaries make a texture one texel past the defaults and a pipeline layout one sampled texture past them in its
+  fragment stage (in an error scope of its own: the device refuses it), each of which must be found. `--canary` hands the engine a box of a blending, side and depth nothing else has
   together, never shown (it must be listed asked for and never drawn), then shows one of another such blending (it
   must be listed drawn). (Under three this read three's WebGL programs from a ledger of the game's, compiled their
   GLSL again for `--cost`, and held their uniform vectors to WebGL 2's minimums for `--limits`.)

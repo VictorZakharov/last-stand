@@ -1,0 +1,1 @@
+The world now shows on browsers that drew only menus, as Firefox could.
