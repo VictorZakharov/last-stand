@@ -114,8 +114,10 @@ export function welded(index: Uint32Array, positions: Float32Array, looks: Looks
 
 /** the most a connected part is simplified by: this share of its box's least side */
 const PART_SHARE = 0.05;
-/** how many times a rung's error is halved for a part too small for it, before the part is kept whole */
+/** how many times the first rung's error is halved for a part too small for it, before the part is kept whole */
 const HALVINGS = 3;
+/** the first rung's error (m): a part's halvings are counted against it on every rung (`partsBySize`) */
+export const FIRST_RUNG_ERROR = 0.004;
 
 /** A group of triangles and the error they're simplified by: 0 for none (kept whole). */
 export interface PartGroup {
@@ -172,12 +174,17 @@ function partSides(positions: Float32Array, rootOf: (point: number) => number): 
 }
 
 /** `index`'s triangles in groups by the connected parts they make, each part simplified by no more than
- *  `PART_SHARE` of its box's least side: the rung's `error`, or that halved as often as it takes (`HALVINGS` at most,
- *  past them kept whole, error 0). At 4 mm the staff's gold bands, open rings 8 cm across round a haft a few millimetres
+ *  `PART_SHARE` of its box's least side at the first rung: its `error`, or that halved as often as it takes
+ *  (`HALVINGS` at most, past them kept whole, error 0), and every rung's error halved as often. A rung is picked
+ *  where its error covers as many pixels as the first's where it's picked, so each part is drawn there as the first
+ *  draws it: held to its share in metres on every rung, the 2.5 and 6 cm rungs simplified almost no part (few are
+ *  50 cm thick), and the top rung held more of a hero than the first, the ranger's merged slots 29k on rung 1 and
+ *  59k on rung 4, the warrior's hands whole. At 4 mm the staff's gold bands, open rings 8 cm across round a haft a few millimetres
  *  narrower, went from 16 sides to 8, their flats sank in the haft and the bands were gone; the quivers' rims and the
  *  axes' edges likewise, on the nearest heroes' first rung (#1589). A part smaller than the error every way stays with
  *  the rung's own, which lets it go (`Prune`). The groups come largest error first. */
-export function partsBySize(index: Uint32Array, positions: Float32Array, error: number): PartGroup[] {
+export function partsBySize(index: Uint32Array, positions: Float32Array, error: number,
+  first = FIRST_RUNG_ERROR): PartGroup[] {
   const points = positions.length / 3;
   const rootOf = partRoots(index, points);
   const { least, most } = partSides(positions, rootOf);
@@ -185,7 +192,7 @@ export function partsBySize(index: Uint32Array, positions: Float32Array, error: 
     if (most[root] < error) return 0;
     const allowed = least[root] * PART_SHARE;
     let halvings = 0;
-    while (halvings <= HALVINGS && error / 2 ** halvings > allowed) halvings++;
+    while (halvings <= HALVINGS && first / 2 ** halvings > allowed) halvings++;
     return halvings;
   };
   const byHalvings: number[][] = Array.from({ length: HALVINGS + 2 }, () => []);

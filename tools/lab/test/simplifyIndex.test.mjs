@@ -49,6 +49,15 @@ test('a part too small for the error halved three times is kept whole', () => {
   assert.deepEqual(errorsOf(partsBySize(index, positions, ERROR)), [[12, 0]]);
 });
 
+test('every rung halves its error for a part as often as the first rung does', () => {
+  // (a strap 2.4 cm thick: 1.2 mm allowed at the first rung's 4 mm, halved twice; held to its 1.2 mm on every rung,
+  // the 6 cm rung was kept whole, and no coarser rung gave up more of it than the first)
+  const { positions, index } = piece([{ size: [0.3, 0.024, 0.3], at: [0, 0, 0] }]);
+  for (const error of [0.004, 0.01, 0.025, 0.06]) {
+    assert.deepEqual(errorsOf(partsBySize(index, positions, error)), [[12, error / 4]], `${error}`);
+  }
+});
+
 test('a speck smaller than the error every way stays with the rung\'s own', () => {
   const { positions, index } = piece([{ size: [0.003, 0.002, 0.003], at: [0, 0, 0] }]);
   assert.deepEqual(errorsOf(partsBySize(index, positions, ERROR)), [[12, ERROR]]);

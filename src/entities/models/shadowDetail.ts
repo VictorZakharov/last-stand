@@ -10,7 +10,7 @@
 // on every run (`detailWork`). `?shadowDetail=1` casts and draws every triangle, for A/B.
 import { Attribute, Geometry } from '../../engine/api/index.ts';
 import { perfClock } from '../../core/perfClock.ts';
-import { simplifiedIndex, type Detail, type Simplifier } from './simplifyIndex.ts';
+import { FIRST_RUNG_ERROR, simplifiedIndex, type Detail, type Simplifier } from './simplifyIndex.ts';
 import { lookBuffers, looksFrom, type LookPart, type LookParts } from './lookParts.ts';
 import type { SimplifyAsked, SimplifyMade } from './simplify.worker.ts';
 import { contentKey, SharedDetail } from './detailShared.ts';
@@ -47,7 +47,7 @@ const DETAIL: Record<Use, Detail> = {
   // few, the nearest heroes lost what their colours and normals draw, a quiver's gold bands, an axe's lit edge, a
   // staff's rings, the same pixels in the ladder's pictures and the pool's: a review of #1590's; and on every rung
   // each part by no more than a share of its own size, `partsBySize`, as the staff's bands folded into its haft)
-  rung0: { share: 0, error: 0.004, sloppy: 0.004, rung: true },
+  rung0: { share: 0, error: FIRST_RUNG_ERROR, sloppy: FIRST_RUNG_ERROR, rung: true },
   rung1: { share: 0, error: 0.01, sloppy: 0.01, rung: true },
   rung2: { share: 0, error: 0.025, sloppy: 0.025, rung: true },
   rung3: { share: 0, error: 0.06, sloppy: 0.06, rung: true },
