@@ -28,9 +28,10 @@ import { holdThroughDoor } from './housesDoor';
 import { portalWalk } from './trialsTunnel';
 import { shroudWalks } from './trialShroud';
 import { toVillage } from './village';
-import { drawFrame, pixelLight, type Canvas, type CanvasBox } from './light';
+import { drawFrame, pixelLight, wholeFrame, type Canvas, type CanvasBox } from './light';
 import { G } from '../../../src/state';
 import { villageObject } from '../../../src/game/village';
+import { leaveRoom } from '../../../src/game/rooms';
 import { faceCamera, holdAdaptation, lookBy, settleCamera, zoomBy, type ViewMode } from '../../../src/core/renderer';
 import { groundHeight } from '../../../src/world/ground';
 import { acceptTrials, openRuins, trialsOf, wakeChamber } from '../../../src/game/trialsQuest';
@@ -66,7 +67,15 @@ export interface TrialTunnelOptions {
   fogOnly?: boolean;
   /** the eyes along the tunnel and the boom alone, the portal's walks and the fog left out (`--eyes`) */
   eyesOnly?: boolean;
+  /** with `fogOnly`: the switches of views at the tunnel's other stands left out, `glidesOnly`'s (`--fog-head`) */
+  headOnly?: boolean;
+  /** the switches of views at the tunnel's stands past the steps' head alone (`--glides`) */
+  glidesOnly?: boolean;
 }
+
+/** Which of the fog's reads a run makes: the steps' head's (its fog, its switches of views), the other stands'
+ *  switches, or both. */
+interface FogParts { head: boolean; others: boolean }
 
 /** A stand along the tunnel: its name, where he stands (x, z), the way along it he faces, and how much of the
  *  chamber it opens onto (0 to 1: the room's `chamberSeenFrom`). */
@@ -98,8 +107,10 @@ interface Eye {
   lights: number;
 }
 
-/** the frames a turn settles for (the boom springs out over about a second) */
-const TURN_FRAMES = 40;
+/** the frames a turn is drawn for once the camera is settled where it's sent: the room's cut, held at once, follows
+ *  the eye in a frame. Settled before its zoom and pitch were set, the boom sprang out over 40 frames an eye, and the
+ *  check's 384 eyes were 15 thousand of its frames */
+const TURN_FRAMES = 4;
 /** the ways round the camera is turned at each stand */
 const YAWS = 16;
 /** the wheel's notches out, far past the zoom's and the boom's longest */
@@ -202,10 +213,11 @@ function outsideOf(p: Vec3): string | null {
   return null;
 }
 
-/** The frame after one drawn and left unread: drawn as the engine shows what's hidden or shown now. */
-function settledFrame(lab: Lab): Canvas {
+/** The frame after one drawn and left unread: drawn as the engine shows what's hidden or shown now, and whole, no
+ *  draw of it left out for a pipeline still compiling (`wholeFrame`). */
+function settledFrame(lab: Lab): Promise<Canvas> {
   drawFrame(lab, UNREAD);
-  return drawFrame(lab);
+  return wholeFrame(lab);
 }
 
 /** The share of `canvas` (sampled) lit past `LIT` and brighter than `alone` there (the frame with the tunnel alone
@@ -297,7 +309,7 @@ const isLight = (part: Node): boolean => Boolean((part as { isLight?: boolean })
 
 /** The frames at an eye outside the passage: how much more the frame as played, him hidden, shows than the frame with
  *  the tunnel alone shown (its lights kept), and how much his showing changes. */
-function framesAt(lab: Lab, room: Room, canary: TunnelCanary | null, opens: number): Framed {
+async function framesAt(lab: Lab, room: Room, canary: TunnelCanary | null, opens: number): Promise<Framed> {
   const tunnel = tunnelParts(room);
   const hero = G.player.model.root;
   const putBack = canary === 'room' ? showAround(room, tunnel)
@@ -315,16 +327,16 @@ function framesAt(lab: Lab, room: Room, canary: TunnelCanary | null, opens: numb
   // (the eye's adaptation held, so the three frames differ by what's shown alone)
   holdAdaptation(true);
   try {
-    const withHim = settledFrame(lab);
+    const withHim = await settledFrame(lab);
     hero.visible = false;
-    const played = settledFrame(lab);
+    const played = await settledFrame(lab);
     const shown = shownAround(room, tunnel);
     for (const part of room.group.children) if (!tunnel.includes(part) && !isLight(part)) part.visible = false;
-    const alone = settledFrame(lab);
+    const alone = await settledFrame(lab);
     for (const part of tunnel) part.visible = false;
-    const nothing = settledFrame(lab);
+    const nothing = await settledFrame(lab);
     hero.visible = true;
-    const himAlone = settledFrame(lab);
+    const himAlone = await settledFrame(lab);
     const heroAlone = changedShare(himAlone, nothing);
     return { lit: litShare(played, alone), hero: changedShare(withHim, played), heroAlone, shown, capped, lights };
   } finally {
@@ -352,6 +364,12 @@ function hideAround(room: Room, tunnel: Node[]): () => void {
 
 /** Down the crack into the chamber, the quest taken up for it. */
 export async function intoChamber(lab: Lab): Promise<void> {
+  // (out of it first where a part before this one on a check's kept page left him there: the village's way out of a
+  // run leaves him in his room, and the crack's door was never near)
+  if (G.arena.room === 'trials') {
+    leaveRoom();
+    await lab.until(() => G.arena.room !== 'trials', DOOR_FRAMES, 'he never left the chamber');
+  }
   G.profile.records.bestWave = TRIALS_WAVE;
   Object.assign(trialsOf(), { started: false, found: false, touched: false, done: false, key: false, open: false });
   acceptTrials();
@@ -368,9 +386,9 @@ export async function intoChamber(lab: Lab): Promise<void> {
 /** The camera at a stand tried one way, turned to `yaw` about him: where its eye settled. */
 async function triedAt(lab: Lab, tried: Try, yaw: number): Promise<Vec3> {
   faceCamera(yaw);
-  settleCamera(G.player.pos);
   zoomBy(ZOOM_OUT);
   lookBy(0, tried.pitch);
+  settleCamera(G.player.pos);
   await lab.step(TURN_FRAMES);
   return G.camera.position.clone();
 }
@@ -397,7 +415,7 @@ async function eyesAlong(lab: Lab, room: Room, canary: TunnelCanary | null): Pro
         read++;
         const why = outsideOf(eye);
         if (!why) continue;
-        const framed = framesAt(lab, room, canary, at.opens);
+        const framed = await framesAt(lab, room, canary, at.opens);
         const found: Eye = {
           stand: at.name, tried: tried.name, yaw, at: eye, outside: why, opens: at.opens, ...framed,
         };
@@ -531,14 +549,17 @@ const UNSEEN_TURNS = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 
 /** The chamber's fog of what he can't see read from above at the steps' head: the mouth's floor seen, the waterfall
  *  and the side walls unseen and drawn black (`trialFog.ts`; its canary `fog`). */
-async function fogAlong(lab: Lab, room: Room, canary: TunnelCanary | null, lines: string[], problems: string[]) {
+async function fogAlong(
+  lab: Lab, room: Room, canary: TunnelCanary | null, lines: string[], problems: string[], parts: FogParts,
+) {
   await viewAs(lab, 'top');
   const wrongs: string[] = [];
   const glidesAt: string[] = [];
   const unseenAt: string[] = [];
   const wallsAt: string[] = [];
   playRoomFog(canary === 'glow' ? 'greys' : null);
-  for (const at of stands().filter((stand) => FOG_STANDS.includes(stand.name))) {
+  const heads = parts.head ? stands().filter((stand) => FOG_STANDS.includes(stand.name)) : [];
+  for (const at of heads) {
     await stand(lab, at.at, at.facing);
     await triedAt(lab, { view: 'top', pitch: 0, name: '' }, at.facing);
     await lab.step(REVEAL_FRAMES);
@@ -567,7 +588,8 @@ async function fogAlong(lab: Lab, room: Room, canary: TunnelCanary | null, lines
   }
   // (and in the tunnel's other stands, from play: "some lights flicker in the fog of war when changing views", "In
   // the tunnel")
-  const others = glidesJudged(canary) ? stands().filter((stand) => !FOG_STANDS.includes(stand.name)) : [];
+  const othersRead = parts.others && glidesJudged(canary);
+  const others = othersRead ? stands().filter((stand) => !FOG_STANDS.includes(stand.name)) : [];
   for (const at of others) {
     await stand(lab, at.at, at.facing);
     await triedAt(lab, { view: 'top', pitch: 0, name: '' }, at.facing);
@@ -684,15 +706,21 @@ async function tunnelRead(lab: Lab, options: TrialTunnelOptions): Promise<Report
         problems.push('stairs preview did not settle facing the opening');
       moments.push(await lab.screen('stairs-preview', ['Arrival from the preview link']));
     } else await intoChamber(lab);
-    if (!options.canary && !options.fogOnly && !options.eyesOnly) await portalWalk(lab, lines, problems, moments);
+    // (the walk through the portal goes with the fog's half: `lab check` runs the parts side by side)
+    if (!options.canary && !options.eyesOnly && !options.glidesOnly) await portalWalk(lab, lines, problems, moments);
     if (options.portal && !options.canary) return { text: lines.join('\n'), problems, moments };
+    if (options.glidesOnly) {
+      await fogAlong(lab, room, options.canary, lines, problems, { head: false, others: true });
+      return { text: lines.join('\n'), problems, moments: [...moments, ...glideShots] };
+    }
     if (!options.fogOnly || options.canary === 'shroud') {
       lines.push('walked in at the mouth, over his shoulder and through the eyes:');
       problems.push(...await shroudWalks(lab, room, options.canary === 'shroud', lines));
     }
     if (options.canary === 'shroud') return { text: lines.join('\n'), problems, moments };
     if (!options.fogOnly) moments.push(...await eyesAndBoomAlone(lab, room, options.canary, lines, problems));
-    if (!options.eyesOnly) await fogAlong(lab, room, options.canary, lines, problems);
+    const fogParts = { head: true, others: !options.headOnly };
+    if (!options.eyesOnly) await fogAlong(lab, room, options.canary, lines, problems, fogParts);
     moments.push(...glideShots);
     if (options.canary === null && !options.fogOnly) moments.push(...(await pictured(lab)));
   } finally {

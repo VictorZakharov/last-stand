@@ -262,15 +262,41 @@ function spotsOf(pass: readonly Canary[]): readonly string[] | undefined {
   return pass.flatMap((canary) => canary.spots ?? []);
 }
 
-/** `lab trialzoom --spots`: the spots play found wrong, pictured turned round, the rock over the view read. */
-export async function trialSpots(lab: Lab, canary = false): Promise<Report> {
+/** A share of the spots: its `index`-th of `count`, from 1. */
+export interface SpotShare { index: number; count: number }
+
+/** what a turn costs against a plain one: a turning spot sweeps round before it settles */
+const TURNING_COST = 1.5;
+
+/** The names of the spots in `share` (every spot where none), dealt by their turns' cost, the costliest first to
+ *  the share with least so far, so the shares `lab check` runs side by side end together. */
+export function spotsShared(share: SpotShare | null): readonly string[] | undefined {
+  if (!share) return undefined;
+  const totals = new Array<number>(share.count).fill(0);
+  const dealt: string[][] = totals.map(() => []);
+  const costOf = (spot: Spot): number => spot.turns * (spot.turning ? TURNING_COST : 1);
+  const costliest = [...SPOTS].sort((a, b) => costOf(b) - costOf(a));
+  for (const spot of costliest) {
+    const least = totals.indexOf(Math.min(...totals));
+    totals[least] += costOf(spot);
+    dealt[least].push(spot.name);
+  }
+  return dealt[share.index - 1];
+}
+
+/** `lab trialzoom --spots`: the spots play found wrong, pictured turned round, the rock over the view read; with
+ *  `share`, that share of them alone (its canaries are read at every spot). */
+export async function trialSpots(lab: Lab, canary = false, share: SpotShare | null = null): Promise<Report> {
   await toVillage(lab);
   await intoChamber(lab);
   setView('top');
   const moments: Pictured[] = [];
   if (!canary) {
-    const read = await readSpots(lab, undefined, [], moments);
-    const lines = [`${moments.length} pictures at ${SPOTS.length} spots`, ...read.lines];
+    const names = spotsShared(share);
+    const read = await readSpots(lab, names, [], moments);
+    const count = names?.length ?? SPOTS.length;
+    const of = share ? ` (share ${share.index} of ${share.count})` : '';
+    const lines = [`${moments.length} pictures at ${count} spots${of}`, ...read.lines];
     const problems = [...read.problems.rock, ...read.problems.air, ...read.problems.turning];
     return { text: lines.join('\n'), problems, moments };
   }

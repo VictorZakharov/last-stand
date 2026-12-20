@@ -109,6 +109,10 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   placed once a frame (`PlacedMeshes`), and cast only at the chunks they pass: the API places a mesh's sphere again for
   every ray, 40% of `--fog`'s time, and it ran past the lab's 20 minutes three times on a loaded PC. `--fog --canary
   walls --profile` went from 275 s to 80, every reading the same.
+- `rayTiles.ts`: the rays one camera sends through the screen in a frame (`trialUnseen.ts`, `trialCovered.ts`,
+  `trialOutside.ts`) test only the chunks whose sphere's outline covers their tile of the screen (`ScreenTiles`, 48
+  tiles across), by `PlacedMeshes`' own tests, nearest first: the same hits. Each ray tested every chunk's sphere,
+  and `lab trialtunnel` spent 240 s of its 375 there.
 - `trialGlow.ts`: `lab trialglow` reads what the chamber's seam and fall add to the frame from the rim (the frame drawn with them shown against hidden, each drawn twice as the engine shows `visible` a frame late, the eye's adaptation held): the pixels they change by 0.01 or more, their mean light added, the share blown and the brightest. Neither is blown even at its loudest (the grade compresses it), so the light added is what tells neon: each feature has a limit of its own (`FEATURES`), as the fall at its old brightness added less than the seam toned down.
 - `trialRocks.ts`: `lab trialrocks` reads every loose piece the islands lay (`ROCKS_LAID`, dev builds) against the floor as drawn, its own lookup of the island's and the flagstones' triangles (not the game's `floorUnder.ts`, which it checks): a piece's foot is its points within 5 cm of its lowest, in the air where over a quarter of them stand 4 cm or more over the floor, over the drop where over a quarter have no floor under them, sunk whole where its top stands under 4 cm over the floor under its middle. 2.8 s for both rooms.
 - `trialShots.ts`: `lab trialshots` reads the way to the Trial and back with motion (the lab's page asks for less),
@@ -137,6 +141,11 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   (`trialtunnel-broken-<rule>`), and `--eyes` runs the eyes, the walks in and the boom alone (2 minutes). Each rule (the dark, him shown, the
   chamber seen from the stands that open onto it, the caps from above, the chamber's lights out) has its canary
   (`--canary room|chamber|caps|lights`); the chamber eases in, so each stand waits 60 frames before its turns.
+  The eyes read frames drawn whole (`wholeFrame` in `light.ts`: drawn again in the browser's next frames while a
+  pipeline the frame asks for still compiles aside, whose draw the engine leaves out): read at once, two eyes round
+  the bend from above read 1.45% of the chamber on a loaded PC where they read 2.82%, and `lab check` passed or
+  failed them by the PC's load. `--fog --fog-head` reads the steps' head alone and `--glides` the others' glides
+  alone, so `lab check` runs the tunnel in three parts side by side (`TRIALS_PARTS` in `node/check.mjs`).
 - `trialWalkClip.ts`: `lab trialfight`'s walk reads how far a guardian's legs stand through what hangs over them
   (round 18, Kenneth: no leg clipping through the tabard or plates): each tabard by its plate's outline and faces
   in its joint's space, each tasset by the least radius of its shell in bins of angle and height, against the
@@ -197,7 +206,7 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   engine. Its canaries: the room cut from the camera's own eye (`ROOM_CUT.fromCamera` in src/game/rooms.ts) and
   `TUNE.oneLayer` 0. First run: 24 views, none differ, 12 ghosts each one layer deep; before, zoomed in under the
   cut height the arch stood whole and the chamber undarkened, and the arch's ghost stacked its stones.
-- `trialSpots.ts`: `lab trialzoom --spots` (about 80 s) stands him at the spots play found wrong from above (before
+- `trialSpots.ts`: `lab trialzoom --spots` (about 80 s; `--share k/n` runs every n-th spot from the k-th, as `lab check` deals them to three sessions) stands him at the spots play found wrong from above (before
   the mouth, facing the portal, before the arch close, the steps' foot from the chamber, the steps' head and down
   the steps zoomed in as close as the tunnel goes, in the mouth from the steps), turns the
   camera round each and pictures every turn 8 frames in, as the cut eases, and settled. Its first run showed the walls

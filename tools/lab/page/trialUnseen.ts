@@ -12,8 +12,8 @@
 import type { Lab } from './lab';
 import { type Hit, type Mesh, Raycaster, Vec2, type Vec3 } from './sceneApi.ts';
 import { drawFrame, topLight, type Canvas } from './light';
-import { PlacedMeshes } from './placedMeshes';
 import { rayChunks } from './rayChunks';
+import { ScreenTiles } from './rayTiles';
 import { UNSEEN_MOST } from './trialFog';
 import { meshesUnder, seenThrough } from './trialSightline';
 import * as renderer from '../../../src/core/renderer';
@@ -23,6 +23,10 @@ import type { Room } from '../../../src/world/rooms';
 
 /** every how many of the frame's pixels across and down a ray is sent */
 const EVERY = 10;
+/** of those, every how many across and down a ray is sent through a dark pixel (under `GLOW_LEAST`), which can never
+ *  be a glow: read so that a frame whose fog hides all it should still reads what he can't see. Sent through every
+ *  one, the rays through the dark were most of `lab trialtunnel`'s time */
+const DARK_EVERY = 4;
 /** how far a ray reaches (m): past the cavern's far wall from the top view's highest eye */
 const RAY_REACH = 200;
 /** how bright a pixel of what he can't see must be to be a glow (linear, its brightest channel): what the fog hides
@@ -124,7 +128,7 @@ function nameOf(mesh: Mesh): string {
 export function unseenLit(lab: Lab, room: Room, every = EVERY): UnseenLit {
   const frame = worldAlone(lab);
   const { meshes, hero } = shownMeshes(room);
-  const placed = new PlacedMeshes(meshes);
+  const tiles = new ScreenTiles(meshes, G.camera);
   const ray = new Raycaster();
   ray.far = RAY_REACH;
   const read: UnseenLit = {
@@ -134,25 +138,27 @@ export function unseenLit(lab: Lab, room: Room, every = EVERY): UnseenLit {
   const seenAt = (column: number, row: number): boolean => {
     through.set((column / frame.width) * 2 - 1, (row / frame.height) * 2 - 1);
     ray.setFromCamera(through, G.camera);
-    return judgedAt(placed.hits(ray), hero) === null;
+    return judgedAt(tiles.hits(ray, through.x, through.y), hero) === null;
   };
   /** Whether a pixel stands on the silhouette of something he sees (a ray `EDGE` px round it shows it). */
   const besideSeen = (column: number, row: number): boolean =>
     seenAt(column + EDGE, row) || seenAt(column - EDGE, row)
     || seenAt(column, row + EDGE) || seenAt(column, row - EDGE);
   const through = new Vec2();
-  for (let row = every / 2; row < frame.height; row += every) {
-    for (let column = every / 2; column < frame.width; column += every) {
+  for (let row = every / 2, down = 0; row < frame.height; row += every, down++) {
+    for (let column = every / 2, across = 0; column < frame.width; column += every, across++) {
+      // (its brightest channel: a crystal's blue glow is a fourteenth of its light in luminance)
+      const light = topLight(frame, (row * frame.width + column) * 4);
+      const dark = light < GLOW_LEAST;
+      if (dark && (down % DARK_EVERY !== 0 || across % DARK_EVERY !== 0)) continue;
       // (the canvas reads from its bottom row up)
       through.set((column / frame.width) * 2 - 1, (row / frame.height) * 2 - 1);
       ray.setFromCamera(through, G.camera);
-      const hit = judgedAt(placed.hits(ray), hero);
+      const hit = judgedAt(tiles.hits(ray, through.x, through.y), hero);
       if (!hit) continue;
       read.points++;
-      // (its brightest channel: a crystal's blue glow is a fourteenth of its light in luminance)
-      const light = topLight(frame, (row * frame.width + column) * 4);
       read.most = Math.max(read.most, light);
-      if (light < GLOW_LEAST) continue;
+      if (dark) continue;
       const point = hit.point;
       if (point && FLOOR.includes(hit.name) && !deepUnseen(point.x, point.z, FLOOR_DEEP)) {
         read.floorLit++;

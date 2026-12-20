@@ -40,15 +40,29 @@ export default {
       help: 'the chamber\'s fog alone, from above and through the switches of views (the eyes along the tunnel, '
         + 'most of its 9 minutes, left out)',
     },
+    'fog-head': {
+      kind: 'switch',
+      help: 'with --fog: the steps\' head alone, the switches of views at the other stands left to --glides',
+    },
+    glides: {
+      kind: 'switch',
+      help: 'the switches of views at the tunnel\'s stands past the steps\' head alone (the fog\'s longest read)',
+    },
     tune: SETUP_OPTIONS.tune,
     ...COMMON_OPTIONS,
   },
+  // (a check runs its parts on pages kept for its own parts: each walks into the chamber from the village afresh, and
+  // a page booted for each part spent 70 to 137 s of four sessions' boots for 20 to 80 s of reading; on a page
+  // kept from trialzoom's spots, trialtunnel's eyes read 1.43% of the chamber from above where 2.82% is its own)
+  keepsPage: 'own',
   each(side, options) {
     return side.command('trialTunnel', {
       canary: options.canary ?? null,
       portal: Boolean(options.portal),
       fogOnly: Boolean(options.fog),
       eyesOnly: Boolean(options.eyes),
+      headOnly: Boolean(options['fog-head']),
+      glidesOnly: Boolean(options.glides),
       tune: options.tune === undefined ? undefined : tunesFrom(options.tune),
     });
   },

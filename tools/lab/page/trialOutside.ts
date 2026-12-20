@@ -16,6 +16,7 @@ import { inTunnel } from '../../../src/world/trials/tunnel';
 import { drawnInShadowsOnly } from '../../../src/world/culling';
 import { isShown, isUnder } from './geometry';
 import { rayChunks } from './rayChunks';
+import { ScreenTiles } from './rayTiles';
 import { builtRoom } from './roomFrame';
 import { stand } from './houses';
 
@@ -177,11 +178,12 @@ function readFrame(
 
 /** The rays through the grid over the screen, each counted into `read` by what it met. */
 function castOver(caster: Raycaster, chunks: Mesh[], rock: Set<Mesh>, reach: number[], read: Outside): void {
+  const tiles = new ScreenTiles(chunks, G.camera);
   for (let row = 0; row < DOWN; row++) {
     for (let column = 0; column < ACROSS; column++) {
       const through = new Vec2(((column + 0.5) / ACROSS) * 2 - 1, 1 - ((row + 0.5) / DOWN) * 2);
       caster.setFromCamera(through, G.camera);
-      const seen = seenAlong(caster.intersectObjects(chunks, false), rock, caster.ray.direction);
+      const seen = seenAlong(tiles.hits(caster, through.x, through.y), rock, caster.ray.direction);
       if (!seen.hit) {
         read.nothing++;
       } else if (rock.has(meshOf(seen.hit)) && looksOut(seen.hit)) {

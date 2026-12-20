@@ -7,7 +7,7 @@
 import { type Hit, type Mesh, type Raycaster, Sphere } from './sceneApi.ts';
 
 /** A mesh with the sphere round it as it stands now, or none where its own test must always run. */
-interface Placed {
+export interface Placed {
   mesh: Mesh;
   sphere: Sphere | null;
 }
@@ -25,12 +25,17 @@ function sphereOf(mesh: Mesh): Sphere {
   return geometry.boundingSphere!.clone().applyMatrix4(mesh.matrixWorld);
 }
 
+/** `mesh` with its sphere placed as it stands now (none where its own test must always run). */
+export function placedOf(mesh: Mesh): Placed {
+  return { mesh, sphere: testedWhole(mesh) ? null : sphereOf(mesh) };
+}
+
 /** Meshes for many rays in one frame: build it after they're placed, and again once they move. */
 export class PlacedMeshes {
   private readonly placed: Placed[];
 
   constructor(meshes: readonly Mesh[]) {
-    this.placed = meshes.map((mesh) => ({ mesh, sphere: testedWhole(mesh) ? null : sphereOf(mesh) }));
+    this.placed = meshes.map(placedOf);
   }
 
   /** What `caster`'s ray meets among them, nearest first (`intersectObjects`, not recursive). */

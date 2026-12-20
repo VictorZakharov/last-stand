@@ -270,15 +270,16 @@ function withRoom(id: RoomId, go: () => void): void {
 
 /** Every house's room built and readied, its folk seated, no bar, and every room kept (the lab's boot, which readies
  *  everything at once: its commands walk in and read a room or a villager in the same task, from anywhere; a room
- *  built only as it's first needed, the Guardian's Deep, among them: `lab houses` walks into every room). */
-export function readyEveryRoom(): Promise<void> {
+ *  built only as it's first needed, the Guardian's Deep, among them: `lab houses` walks into every room); `only`
+ *  those rooms alone (a lab check that reads one house's room and nothing of the others'). */
+export function readyEveryRoom(only: readonly RoomId[] = ROOM_IDS): Promise<void> {
   pinRooms(true);
-  const scenes = [...new Set(ROOM_IDS.map(sceneOf))];
+  const scenes = [...new Set(only.map(sceneOf))];
   return Promise.all(scenes.map((id) => roomComing(id, false))).then(() => undefined);
 }
 
 /** Whether every house's room is ready (the lab's boot waits for it with every need). */
-export const everyRoomReady = (): boolean => ROOM_IDS.every(roomReady);
+export const everyRoomReady = (only: readonly RoomId[] = ROOM_IDS): boolean => only.every(roomReady);
 /** `readyEveryRoom` and `everyRoomReady` by their old names, which the lab's page code calls on main's side of an
  *  A/B too (tools/lab/page/pipelinesFolk.ts) */
 export const seatEveryFolk = readyEveryRoom;

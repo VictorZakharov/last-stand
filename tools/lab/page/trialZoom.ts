@@ -31,6 +31,8 @@ import { cutAtOnce, fadesFilmed, fadesRead, holdCutFades } from './trialFades';
  *  `same` reads the tunnel from above at both ends of the zoom alone (`trialZoomSame.ts`). */
 export interface TrialZoomOptions {
   canary: boolean; cover: boolean; film?: boolean; same?: boolean; rock?: boolean; spots?: boolean;
+  /** with `spots`, its `index`-th share of `count` (from 1), or all of them where null */
+  share?: { index: number; count: number } | null;
 }
 
 const { cameraTargetZoom, holdZoom } = renderer;
@@ -404,7 +406,7 @@ async function zoomRead(lab: Lab, options: TrialZoomOptions): Promise<Report> {
   if (options.cover) return coverAlone(lab, { lines, problems, moments }, options.canary);
   if (options.same) return (await import('./trialZoomSame')).zoomSame(lab, options.canary);
   if (options.rock) return (await import('./trialZoomRock')).zoomRock(lab, options.canary);
-  if (options.spots) return (await import('./trialSpots')).trialSpots(lab, options.canary);
+  if (options.spots) return (await import('./trialSpots')).trialSpots(lab, options.canary, options.share ?? null);
   const was = G.arena.biome;
   for (const biome of ['crypt', 'forest'] as BiomeId[]) {
     if (G.arena.biome !== biome) G.arena.setBiome(biome);

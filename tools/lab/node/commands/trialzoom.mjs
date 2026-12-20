@@ -1,5 +1,6 @@
 // `npm run lab -- trialzoom`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
 import { asText, picturePairs, problemsIn, textWithMoments } from '../commandKit.mjs';
+import { labError } from '../errors.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 import { filmWritten } from '../sceneFilm.mjs';
 
@@ -37,6 +38,11 @@ export default {
       kind: 'switch',
       help: 'only the spots play found wrong, from above, each turned round, a few frames in and settled',
     },
+    share: {
+      kind: 'text',
+      usage: 'k/n',
+      help: 'with --spots, its k-th share of n, the spots dealt by their turns (`lab check` runs each a job)',
+    },
     film: { kind: 'switch', help: 'film him walked out of the tunnel from above, the room\'s cut fading' },
     canary: {
       kind: 'switch',
@@ -45,12 +51,17 @@ export default {
     },
     ...COMMON_OPTIONS,
   },
+  // (a check runs its parts on pages kept for its own parts: each walks into the chamber from the village afresh, and
+  // a page booted for each part spent 70 to 137 s of four sessions' boots for 20 to 80 s of reading; on a page
+  // kept from trialzoom's spots, trialtunnel's eyes read 1.43% of the chamber from above where 2.82% is its own)
+  keepsPage: 'own',
   each(side, options) {
     const film = Boolean(options.film);
     const same = Boolean(options.same);
     const rock = Boolean(options.rock);
     const spots = Boolean(options.spots);
-    const asked = { canary: Boolean(options.canary), cover: Boolean(options.cover), film, same, rock, spots };
+    const share = shareOf(options.share, spots);
+    const asked = { canary: Boolean(options.canary), cover: Boolean(options.cover), film, same, rock, spots, share };
     return side.command('trialZoom', asked);
   },
   finish(results, options, session) {
@@ -61,3 +72,13 @@ export default {
   problemsOf: problemsIn,
   pictures: picturePairs,
 };
+
+/** `--share k/n` read: the spots' k-th share of n, or null for them all. */
+function shareOf(text, spots) {
+  if (text === undefined) return null;
+  const match = /^(\d+)\/(\d+)$/.exec(text);
+  const index = match ? Number(match[1]) : 0;
+  const count = match ? Number(match[2]) : 0;
+  if (!spots || index < 1 || index > count) throw labError(`trialzoom --share: k/n with --spots, not ${text}`);
+  return { index, count };
+}

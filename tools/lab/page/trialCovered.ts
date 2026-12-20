@@ -19,6 +19,7 @@ import { seenShareAt } from '../../../src/core/sight';
 import { inTunnel } from '../../../src/world/trials/tunnel';
 import { PORTAL } from '../../../src/world/trials/portal';
 import { rayChunks } from './rayChunks';
+import { ScreenTiles } from './rayTiles';
 import { builtRoom } from './roomFrame';
 import { stand } from './houses';
 import { meshOf, roomMeshes, settledView, standsIn } from './trialOutside';
@@ -130,11 +131,14 @@ export function coveredNow(id: RoomId, stand: string, at: [number, number], faci
   const cut = builtRoom(id).cutNow?.() ?? [];
   const read: Covered = { stand, at, facing, share: 0, by: new Map(), eye: [eye.x, eye.y, eye.z], cut };
   let covered = 0;
+  // (each ray tests only the chunks whose outline covers its tile: sent at them all, a ray placed every chunk's
+  // sphere again, and this read was 81% of `lab trialzoom --cover`'s 241 s)
+  const tiles = new ScreenTiles(chunks, G.camera);
   for (let row = 0; row < DOWN; row++) {
     for (let column = 0; column < ACROSS; column++) {
       const through = new Vec2(((column + 0.5) / ACROSS) * 2 - 1, 1 - ((row + 0.5) / DOWN) * 2);
       caster.setFromCamera(through, G.camera);
-      const hits = caster.intersectObjects(chunks, false);
+      const hits = tiles.hits(caster, through.x, through.y);
       const floor = hits.find((hit) => onIsland(hit, ends));
       if (!floor || !metFromAbove(floor)) continue;
       const first = firstInTheWay(hits, floor);
