@@ -476,6 +476,10 @@ export const holdingPiece = () => !!held && !held.returning && !glides.length;
 
 /** Follow the pointer in board coordinates without changing the position or move history. */
 export function holdPiece(sq: number, aim: Vec3 | null, side: Colour, take: Grasp): void {
+  if (held && !glides.length && (held.take !== take || held.n.userData.place !== sq)) {
+    returnPiece();
+    return;
+  }
   if (!held) {
     const n = pieceOn(sq);
     if (!n || glides.length) return;
@@ -504,7 +508,7 @@ export function returnPiece(immediate = false): void {
 
 // Lift vertically clear of the tallest piece, then follow the mouse with a
 // short, frame-rate-independent ease. Lower only once centred on the square.
-function guidePiece(h: Held, dt: number, target: Vec3, land: boolean): boolean {
+export function guidePiece(h: Pick<Held, 'n' | 'origin' | 'lift'>, dt: number, target: Vec3, land: boolean): boolean {
   const p = h.n.position;
   const gap = Math.hypot(target.x - p.x, target.z - p.z);
   if (land && gap < 0.001) {
@@ -688,6 +692,8 @@ function carry(want: readonly Wanted[], home = false): number {
     if (n) stays.add(n);
     else coming.push(w);
   }
+  // A late preview may still be returning when a different piece is played.
+  if (held && stays.has(held.n)) putBack();
   const leaving = standing.filter((n) => !stays.has(n));
   if (!coming.length && !leaving.length) return 0;
   const at = new Vec3(), there = new Vec3();

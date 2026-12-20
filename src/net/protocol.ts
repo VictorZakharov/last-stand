@@ -16,6 +16,7 @@ const PARTS = [
   'cantor-2: an encounter, its guards and its boss ward, the Cantor chant, its warnings (graveRing), grave hands and dirge, its choir\'s ring (choirRing), its risen graves (graveStone, graveLife), enemy fx (entities/bosses/cantor.ts)',
   'chair-field-1: the chair field, a house of ROOM_IDS whose file comes first, so StateMsg rm counts it (data/houses/chairs.ts)',
   'chess-2: a game of chess at the tavern, ctl cg?, cgy (and its table), cgs, cgr, cggo, cgm, cgd, cgq, cgc, cgdone, cgend, cgx, and the game at the table told to the room to watch, cgw (net/chessMatch.ts)',
+  'chess-drag-1: live board-relative hand targets on ctl chDrag, scoped to the active match and ply',
   'chess-four-2: fourChess invitations, seats, Wisp difficulty and validated plies in the tavern or a shared Homestead',
   'chess-house-2: invitations and seat choices include the Homestead, only public tables broadcast games',
   'chess-rating-1: a player\'s look says his chess rating, Look cr (chess/rating.ts)',

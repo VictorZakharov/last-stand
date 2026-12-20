@@ -29,7 +29,7 @@ export default {
       choices: [
         'walk', 'foes', 'shoot', 'evade', 'dodge', 'down', 'down-host', 'blink', 'staffs', 'rush', 'strike', 'throws', 'wave', 'ping',
         'down-touch',
-        'chess',
+        'chess', 'chess-drag',
         'chat', 'chat-keys', 'afk', 'colours', 'floor-pick', 'ghosts', 'duel', 'duel-damage', 'emotes', 'ends', 'houses', 'outline', 'seats',
         'duel-spawns',
         'trade', 'looks', 'wall',

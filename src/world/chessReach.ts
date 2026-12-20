@@ -40,6 +40,10 @@ export function chessReach(spot: SeatSpot, hands: readonly Hand[], board: Vec3, 
   let distance = Infinity, bend = 0, study = 0, worry = 0, clock = 0;
   const chestJoint = hands[0].vis.parent!.parent!.parent!.parent!;
   const at = new Vec3();
+  function gripPoint(node: Node, out: Vec3) {
+    node.getWorldPosition(out);
+    out.y += high[node.userData.piece.k as Kind] * node.scale.y;
+  }
   // Keep the free hand at the rim while the other reaches. Its fingers point in along the edge,
   // clear of the corner pieces, the candle and the captured men.
   const edge = BOARD.sq * 4 + BOARD.frame;
@@ -124,8 +128,7 @@ export function chessReach(spot: SeatSpot, hands: readonly Hand[], board: Vec3, 
     if (!piece.userData.moving && !releasing) {
       // Sample the landing too, even when a slow frame spanned the last part of
       // the descent. Keep it fixed until the fingers are clear.
-      piece.getWorldPosition(at);
-      at.y += high[piece.userData.piece.k as Kind];
+      gripPoint(piece, at);
       releasing = true;
     }
     const speed = dragging ? (releasing ? -2.5 : 3.5) : (releasing ? -1.3 : 1.5);
@@ -134,16 +137,10 @@ export function chessReach(spot: SeatSpot, hands: readonly Hand[], board: Vec3, 
     // Hold the wrist still while the finger pads let go. Ease the entire arm
     // (including the elbow's pole and palm roll) back into the exact resting pose.
     const k = ease(Math.min(1, time / 0.8));
-    if (!releasing) {
-      piece.getWorldPosition(at);
-      at.y += high[piece.userData.piece.k as Kind];
-    }
+    if (!releasing) gripPoint(piece, at);
     if (clearing) {
       const c = clearing;
-      if (c.piece.userData.moving) {
-        c.piece.getWorldPosition(c.at);
-        c.at.y += high[c.piece.userData.piece.k as Kind];
-      }
+      if (c.piece.userData.moving) gripPoint(c.piece, c.at);
       c.time = Math.max(0, Math.min(1, c.time + dt * (c.piece.userData.moving ? 2.6 : -2.8)));
       if (!c.time) clearing = null;
     }

@@ -869,7 +869,7 @@ export async function runCoop(side, options) {
   if (scenarios?.includes('outline') && scenarios.length !== 1) throw labError('coop: outline runs alone');
   if (scenarios?.includes('houses') && scenarios.length !== 1) throw labError('coop: houses runs alone');
   if (scenarios?.includes('emotes') && scenarios.length !== 1) throw labError('coop: emotes runs alone');
-  if (scenarios?.includes('chess') && scenarios.length !== 1) throw labError('coop: chess runs alone');
+  if (scenarios?.some(s => s === 'chess' || s === 'chess-drag') && scenarios.length !== 1) throw labError('coop: chess runs alone');
   if (scenarios?.includes('seats') && scenarios.length !== 1) throw labError('coop: seats runs alone');
   if (scenarios?.includes('inspect') && (scenarios.length !== 1 || party !== 2)) {
     throw labError('coop: inspect runs alone, on a pair, in the lobby');
@@ -1012,9 +1012,9 @@ export async function runCoop(side, options) {
     if (scenarios?.length === 1 && scenarios[0] === 'looks') {
       return await changeLooks(pair, { ping, jitter }, lines, canary, pictures);
     }
-    if (scenarios?.[0] === 'chess') {
+    if (scenarios?.[0] === 'chess' || scenarios?.[0] === 'chess-drag') {
       const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
-      problems.push(...await chessTogether(pair, callPage, lines, canary, pictures));
+      problems.push(...await chessTogether(pair, callPage, lines, canary, pictures, scenarios[0] === 'chess-drag'));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'houses') {

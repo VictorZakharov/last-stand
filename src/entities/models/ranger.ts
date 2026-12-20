@@ -627,16 +627,18 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     // (the sleeve on down the forearm into a bracer from the wrist, a brass band round the bracer's top)
     S.add(lathe([[0.052, -0.12], [0.057, -0.101], [0.065, -0.088], [0.058, -0.073],
       [0.068, -0.058], [0.057, -0.04], [0.064, -0.026], [0.056, 0]], 14), coat, el);
-    // (tapering down the forearm as one does, to the wrist's flattened oval: round and as wide at the wrist as below the
-    // elbow, 30 cm round where a wrist is 17, it stood out from the hand as a pipe)
-    S.add(ovalTube([[-0.25, 0.04, 0.029], [-0.2, 0.043, 0.035], [-0.16, 0.048, 0.043], [-0.13, 0.055, 0.054], [-0.095, 0.058, 0.058]], 18), hide, el);
-    // (and under its end a leather cuff over the wrist onto the heel of the hand, bending with it: the bracer a rigid tube to
-    // the wrist and the palm a box from it, a bent wrist swung the palm out of the tube's end, and the hand looked broken
-    // off; pinched in under the bracer's end, it read as a doll's joint)
-    // (bent through joints turned a quarter, half and three quarters as far as the hand, `wrists`, over 6 cm: blended
-    // straight from the forearm to the hand over 3.5, the cuff kinked at the wrist and its inside collapsed)
-    const cuff = wristBent(ovalTube([[-0.3, 0.04, 0.02], [-0.288, 0.04, 0.021], [-0.274, 0.038, 0.023], [-0.258, 0.038, 0.026], [-0.235, 0.039, 0.028]], 18), j.P.foreL);
-    S.skinChain(cuff, hide, el, wrists[hand === j.handL ? 0 : 1].chain);
+    // One leather surface from the heel of the hand to the brass band. A separate
+    // cuff could open under the bracer as the far player turned a chess piece.
+    // Follow each partial turn of the wrist, then flare into a rolled edge.
+    // Above the edge wristBent gives the forearm the whole weight.
+    const bracer = ovalTube([
+      [-0.300, 0.040, 0.020], [-0.288, 0.040, 0.021], [-0.279, 0.039, 0.022],
+      [-0.269, 0.038, 0.024], [-0.259, 0.038, 0.026], [-0.251, 0.038, 0.027],
+      [-0.249, 0.041, 0.030], [-0.245, 0.041, 0.030], [-0.242, 0.040, 0.030],
+      [-0.200, 0.043, 0.035], [-0.160, 0.048, 0.043], [-0.130, 0.055, 0.054],
+      [-0.095, 0.058, 0.058],
+    ], 18);
+    S.skinChain(wristBent(bracer, j.P.foreL), hide, el, wrists[hand === j.handL ? 0 : 1].chain);
     S.add(belt(0.059, 0.059, -0.1, 0.012, 0.004), brass, el);
     yield;
   }

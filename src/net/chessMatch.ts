@@ -115,7 +115,7 @@ export const partnerClass = (id: string): string | null => session.peers.get(id)
 const hasBoard = (room: unknown): room is Venue =>
   room === 'tavern' || room === 'library' || room === 'merchant' || room === 'home';
 const meHere = (): boolean => G.mode !== 'run' && hasBoard(G.arena?.room);
-function partnerHere(id: string): boolean {
+export function partnerHere(id: string): boolean {
   const room = G.arena?.room;
   const peer = session.peers.get(id);
   return hasBoard(room) && !!peer?.player && !peer.inRun && peer.room === ROOM_IDS.indexOf(room) + 1
@@ -687,7 +687,7 @@ const TELL_EVERY = 2500, WATCH_FOR = 7000, TELL_OVER = 3000, MOVES_MOST = 1200;
 const TABLE_TAKEN = 'A game is on at the table: you can watch it, and play once it ends.';
 
 /** A side of a watched game: who plays it and their chess rating (null: none, practice). */
-export interface WatchedSide { name: string; rating: number | null }
+export interface WatchedSide { name: string; rating: number | null; player?: string }
 
 /** A game of others at the table, as told: its sides, the game as its moves have it, each side's chosen square, when
  *  it began, who tells it and when each last did, and since when it's been over. */
@@ -804,6 +804,8 @@ function heardTable(from: string, m: Record<string, unknown>): void {
   }
   if (w.game.ending && !w.overAt) w.overAt = now;
   const chosenSide = side ?? w.game.turn;
+  // A spectator can pose each teller at their own chair, even with identical hero classes.
+  if (side) w.sides[side].player = from;
   w.chosen[chosenSide] = SQUARE(m.chosen) ? m.chosen : null;
   w.tellers.set(from, now);
   changed();

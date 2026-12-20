@@ -7,14 +7,17 @@ import { invitations } from '../../../src/game/home';
 import { enterRoom } from '../../../src/game/rooms';
 import { chessMatch, chessPartners, moveMatch } from '../../../src/net/chessMatch';
 import { squareAt } from '../../../src/chess/rules';
-import { chessTable, piecesMoving } from '../../../src/world/chessTable';
+import { chessTable, piecesMoving, squareWorld } from '../../../src/world/chessTable';
+import { fourPoint } from '../../../src/world/fourBoard';
+import { Vec3 } from './sceneApi';
 import { villageObject } from '../../../src/game/village';
 import { useOf } from '../../../src/game/villageUses';
 import type { Lab } from './lab';
 
 type Action = 'invite' | 'accept' | 'ready' | 'move' | 'resign' | 'leave' | 'read' | 'guests' | 'visit'
   | 'teams' | 'free' | 'inviteAll' | 'hard' | 'expert' | 'pawn' | 'room' | 'top';
-export function coopChess(_lab: Lab, { action }: { action: Action }) {
+interface Drag { event: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel'; x: number; rank: number }
+export function coopChess(_lab: Lab, { action, drag }: { action: Action | 'observe'; drag?: Drag }) {
   const press = (selector: string) => document.querySelector<HTMLButtonElement>('#chess ' + selector)?.click();
   if (action === 'guests') {
     useOf('chess').use(villageObject('homeChess')!);
@@ -44,7 +47,10 @@ export function coopChess(_lab: Lab, { action }: { action: Action }) {
     slider.value = action === 'hard' ? '2' : '3';
     slider.dispatchEvent(new Event('input', { bubbles: true }));
   }
-  if (action === 'room' || action === 'top') press('[data-view="' + action + '"]');
+  if (action === 'room' || action === 'top') {
+    document.querySelector<HTMLButtonElement>('#perf-ask:not(.hidden) .pa-later')?.click();
+    press('[data-view="' + action + '"]');
+  }
   if (action === 'pawn') {
     const i = fourMatch()!.mine;
     moveFour(home(i, 4, 1), home(i, 4, 3));
@@ -59,6 +65,38 @@ export function coopChess(_lab: Lab, { action }: { action: Action }) {
   if (action === 'resign') { press('.ch-b2'); press('.ch-b2'); }
   if (action === 'leave') press('.ch-close');
   const m = chessMatch(), f = fourMatch();
+  if (drag) {
+    const board = chessTable()!.board;
+    const at = f ? board.localToWorld(fourPoint(home(0, 4, 1))) : squareWorld(squareAt('e2'));
+    const across = f ? board.localToWorld(fourPoint(home(0, 5, 1))) : squareWorld(squareAt('f2'));
+    const ahead = f ? board.localToWorld(fourPoint(home(0, 4, 2))) : squareWorld(squareAt('e3'));
+    across.sub(at);
+    ahead.sub(at);
+    at.addScaledVector(across, drag.x).addScaledVector(ahead, drag.rank);
+    if (drag.event === 'pointerdown') at.y += .012;
+    at.project(G.camera);
+    document.querySelector('#rust-canvas')!.dispatchEvent(new PointerEvent(drag.event, {
+      pointerId: 11, isPrimary: true, bubbles: true, pointerType: f ? 'touch' : 'mouse', button: 0,
+      buttons: drag.event === 'pointerup' ? 0 : 1, clientX: (1 + at.x) * innerWidth / 2, clientY: (1 - at.y) * innerHeight / 2,
+    }));
+  }
+  if (action === 'observe') {
+    const board = chessTable()!.board;
+    const start = f ? fourPoint(home(0, 4, 1)) : board.worldToLocal(squareWorld(squareAt('e2')));
+    const player = chessPartners().find(p => p.id === (f ? f.players[0] : m?.with))?.player;
+    let lift = 0, offset = 0, gap = Infinity;
+    board.parent!.traverse(n => {
+      if (!n.userData.moving || n.userData.piece?.k !== 'p') return;
+      const at = n.getWorldPosition(new Vec3()), local = board.worldToLocal(at.clone());
+      lift = local.y - start.y;
+      offset = local.x - start.x;
+      at.y += .036 * n.scale.y;
+      const hands = player?.model.hands;
+      if (hands) gap = Math.min(...[hands.L, hands.R].map(h => Math.max(...[h.thumb, h.f[0]].map(d =>
+        d.j[2].localToWorld(new Vec3(0, -d.len[2] + d.r * .45, 0)).distanceTo(at)))));
+    });
+    return { lift, offset, gap, ply: f ? f.game.ply : m?.game.moves.length };
+  }
   return {
     four: f?.phase, army: f?.mine, ply: f?.game.ply, pending: f?.invited.size,
     available: fourAvailable(), room: G.arena.room, mode: G.mode,
