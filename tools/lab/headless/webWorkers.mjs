@@ -17,6 +17,17 @@ export function posted(target, message, transfer) {
   }
 }
 
+/** The worker threads alive (made, not yet ended), each a V8 heap and a module runner of its own: what the
+ *  memory series counts (`memorySeries.mjs`). */
+export const WORKER_THREADS = new Set();
+
+/** The threads alive by their module, the most first, as `module ×count`. */
+export function workerThreadsByModule() {
+  const counts = new Map();
+  for (const worker of WORKER_THREADS) counts.set(worker.module, (counts.get(worker.module) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([module, count]) => `${module} ×${count}`);
+}
+
 /** A message event as the page's worker hands one on. */
 const messageEvent = (data) => ({ type: 'message', data, target: null });
 
@@ -51,6 +62,8 @@ export function webWorkerClass(root, invoke) {
       this.runnerPort = runnerPort.port1;
       this.thread.on('message', (message) => this.heard(message));
       this.thread.on('error', (error) => this.failed(error));
+      WORKER_THREADS.add(this);
+      this.thread.on('exit', () => WORKER_THREADS.delete(this));
       this.thread.unref();
       this.runnerPort.unref();
     }

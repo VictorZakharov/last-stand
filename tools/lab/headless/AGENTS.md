@@ -17,6 +17,8 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
 | `page.mjs` | `standInPage`: what the game's modules read of a page as they load (`document`, `window`, storage, painting canvases by `@napi-rs/canvas`, observers, `fetch` of `file:` URLs) |
 | `unseen.mjs` | `UNSEEN`: elements nothing shows, every property a quiet stand-in |
 | `engine.mjs` | `startEngine(load)`: npm `webgpu`'s Dawn on its null backend as `navigator.gpu`, the canvas's context a null one, the game's `initRenderer` and Bulwark's wasm booted, its pipelines made at once; what the null device holds, by label (`buffersHeldLines`) |
+| `smallBuffers.mjs` | `largeBuffersSmall`: the null device's buffers past 64 KB made small, what writes or binds past that passed by: Dawn caps its buffers at 512 MB |
+| `memorySeries.mjs` | `MemorySeries`: what a run holds read after each collection, and how each part grew (`nodevillage --memory`) |
 | `stage.mjs` | `stageRoom(load, id)`: a house's room built, readied and shown as `world/arena.ts` does, by the arena's own rig (`world/arenaRig.ts`), with stand-ins for what its updaters read (`G.arena`, `G.player`); `step()` is a frame of the room and the camera |
 | `hero.mjs` | `buildHero(load, classId)`: the hero as the lab's boot rolls him (his profile from the seeded `Math.random`, his gear the same as Chrome's), a `Player` put in `G.player` and `G.players` |
 | `frameServer.mjs` | `FrameServer`: Bulwark's `serve`, a process of its own: a tape on its stdin, the frame's pixels on its stdout |
@@ -109,18 +111,24 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
   too). `cameraOutsideHim`: 18 s, passes. `sweepWithinBudgets` fails in Chrome too, on this branch's base (12
   readings with no budget, the houses over theirs); here it stops sooner, at a door (below). The weights
   are read on the game's own thread between its tasks, so a long check reads few of them.
-- **Open: the null device runs out of its memory.** Dawn's null backend counts every buffer and texture against a
-  cap and refuses past it ("Out of memory", `IncrementMemoryUsage` in DeviceNull.cpp:319), whatever the PC has.
-  `nodevillage` says what it holds as a run ends (`buffersHeldLines` in `engine.mjs`): after `fogOneGrey`,
-  buffers 224 MB and textures 490 MB, the frame's targets 189 MB of them and the maps 174, none of which the null
-  device ever reads (the server draws from its own). Little of it is let go and left to V8 (a few buffers a label),
-  so collecting more often changed nothing. Past the cap, `sweepWithinBudgets` failed at about 2,000 frames and a
-  batch of four checks died at 40,673, its readings lost; and a boot that waits out the warm-ups after the lobby, as
-  the lab's boot in Chrome does (`warmAll` in `node/side.mjs`), ran out before its first check. **This boot waits
-  for none of them**, so a door waits on the rooms' warm-up (`whenWarm`) and `sweepWithinBudgets` read "the
-  chairs's door never opened" where Chrome walked in. Next: things on the null device made cheaper than they say
-  (the targets and maps small, what writes to them passed by, as `passesRecordNothing` does for passes), then the
-  boot warmed as Chrome's is.
+- **Long runs died at Dawn's null device's cap, not of a leak.** Dawn's null backend counts every buffer (not its
+  textures) against 512 MB and refuses past it ("Out of memory", `IncrementMemoryUsage` in DeviceNull.cpp), whatever
+  the PC has. `nodevillage --memory <frames>` reads what the run holds after each collection (`memorySeries.mjs`:
+  Node's heap and outside it, the wasm, the null device's buffers and textures by what the engine asked, the worker
+  threads by module) and says how each part grew: over `cameraBeforeWalls`'s 13,000 frames every part stood flat
+  (the heap 491 to 505 MB, the buffers 198) till the hall's door, where the boot, cold here, built the other heroes
+  (the skin's buffers 21 to 67 MB, the vertices' 127 to 256) and Dawn refused a 3.4 MB buffer at some 400 MB asked
+  (`createdOrSaid` in `engine.mjs` says what was asked and held as it refuses). A batch of four checks died the
+  same way at 40,673 frames, and a boot warmed as Chrome's ran out before its first check. Nothing on the null
+  device is drawn or read, so a buffer past 64 KB is made 64 KB there (`smallBuffers.mjs`; not one read back),
+  and what writes, copies or binds past that is passed by or bound within it: after `fogOneGrey`, 378 buffers,
+  215 MB the engine asked for that Dawn never held, its readings as before. `cameraBeforeWalls` now runs its 13,209 frames to
+  the end in 85 s, Node at 2.1 GB, and reads as Chrome does character for character (both fail on one spot in the
+  hall's doorway that never settles). A few buffers a label the engine lets go
+  undestroyed (wgpu's web backend destroys nothing on its `Drop`), each freed when V8 collects it.
+- **This boot waits for none of the warm-ups** that the lab's boot in Chrome waits out after the lobby (`warmAll` in
+  `node/side.mjs`), so a door waits on the rooms' warm-up (`whenWarm`) and `sweepWithinBudgets` read "the chairs's
+  door never opened" where Chrome walked in. Next: the boot warmed as Chrome's is, now that it fits.
 - **Open: a frame drawn again at one moment isn't the same natively.** Four draws of the lobby at one moment, the
   eye's adaptation and the sun's shadows held, differ in 2 to 11 scattered pixels, each flipping between two values
   on alternate draws (by 0.02 to 0.06 of white). So `blendedOrderSteady`'s pixel test finds 47 pixels its shafts

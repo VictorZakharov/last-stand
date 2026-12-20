@@ -6,6 +6,7 @@
 // canvas's WebGPU context, both stood in for.
 import { create, globals } from 'webgpu';
 import { WEBGPU } from './page.mjs';
+import { MADE_SMALL, largeBuffersSmall } from './smallBuffers.mjs';
 
 /** A canvas's WebGPU context with no screen: its frame a texture of its own, which no one reads (the native server's
  *  frame is the one read). */
@@ -133,13 +134,27 @@ function heldCounted(device) {
   countMade(device, 'createTexture', 'texture', textureBytes, collected);
 }
 
+/** `create(descriptor)`, and where Dawn refuses it (past its cap, a `RangeError` the engine panics on), what was
+ *  asked and what the null device held then said first: the run ends at the engine's panic. */
+function createdOrSaid(create, descriptor, kind, bytes) {
+  try {
+    return create(descriptor);
+  } catch (error) {
+    const megabytes = (count) => (count / 1048576).toFixed(1);
+    const asked = `${kind} ${descriptor.label || '(none)'} of ${megabytes(bytes)} MB`;
+    console.error(`lab: the null device refused a ${asked} (${error?.message ?? error})`);
+    for (const line of buffersHeldLines()) console.error(`lab: ${line}`);
+    throw error;
+  }
+}
+
 /** The device's `make` (`createBuffer`, `createTexture`) counted under `kind`, each thing weighed by `bytesOf`. */
 function countMade(device, make, kind, bytesOf, collected) {
   const create = device[make].bind(device);
   device[make] = (descriptor) => {
-    const made = create(descriptor);
-    const held = heldOf(`${kind} ${descriptor.label || '(none)'}`);
     const bytes = bytesOf(descriptor);
+    const made = createdOrSaid(create, descriptor, kind, bytes);
+    const held = heldOf(`${kind} ${descriptor.label || '(none)'}`);
     const ended = { done: false };
     held.made++;
     held.madeBytes += bytes;
@@ -157,14 +172,20 @@ function countMade(device, make, kind, bytesOf, collected) {
   };
 }
 
+/** The bytes the null device holds of `kind` (`buffer`, `texture`). */
+export function heldBytes(kind) {
+  let sum = 0;
+  for (const [key, held] of BUFFERS_HELD) if (key.startsWith(kind)) sum += held.heldBytes;
+  return sum;
+}
+
 /** The bytes held in all, then the labels holding the most, `most` of them, a line each. */
 export function buffersHeldLines(most = 6) {
   const megabytes = (bytes) => (bytes / 1048576).toFixed(1);
   const tallies = [...BUFFERS_HELD];
-  const sumOf = (kind) => tallies.filter(([key]) => key.startsWith(kind))
-    .reduce((sum, [, held]) => sum + held.heldBytes, 0);
-  const total = `held on the null device: buffers ${megabytes(sumOf('buffer'))} MB, `
-    + `textures ${megabytes(sumOf('texture'))} MB`;
+  const total = `held on the null device: buffers ${megabytes(heldBytes('buffer'))} MB, `
+    + `textures ${megabytes(heldBytes('texture'))} MB; ${MADE_SMALL.buffers} buffers made small, `
+    + `${megabytes(MADE_SMALL.bytesNotHeld)} MB of them asked for and never held (smallBuffers.mjs)`;
   const labels = tallies.sort(([, a], [, b]) => b.heldBytes - a.heldBytes).slice(0, most);
   return [total, ...labels.map(([label, held]) => `${label}: ${megabytes(held.heldBytes)} MB held of `
     + `${held.made} made (${megabytes(held.madeBytes)} MB), ${held.gone} destroyed, `
@@ -205,6 +226,7 @@ export function nullGpu() {
     if (adapter) {
       adapter.requestDevice = async (descriptor) => {
         const device = await ownDevice(descriptor);
+        largeBuffersSmall(device);
         copiesPassByCanvases(device.queue);
         countsBackAsNone(device);
         heldCounted(device);

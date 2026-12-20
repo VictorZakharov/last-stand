@@ -7,6 +7,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { gameHost } from './host.mjs';
 import { nullGpu } from './engine.mjs';
+import { MemorySeries } from './memorySeries.mjs';
 import { ENGINE_FRAMES } from './markup.mjs';
 import { SyncFrames } from './syncFrames.mjs';
 import { PAGE_SCRIPTS } from '../node/browser.mjs';
@@ -159,19 +160,22 @@ function collectorByHand() {
   return runInNewContext('gc');
 }
 
-/** `frames` handed each tape, and the collector run every `FRAMES_A_COLLECTION` frames. */
-function handingAndCollecting(frames) {
+/** `frames` handed each tape, and the collector run every `FRAMES_A_COLLECTION` frames, what's left read into
+ *  `series` where there's one. */
+function handingAndCollecting(frames, series) {
   const collect = collectorByHand();
   return (tape) => {
     frames.hand(tape.parts);
-    if (frames.handed % FRAMES_A_COLLECTION === 0) collect();
+    if (frames.handed % FRAMES_A_COLLECTION !== 0) return;
+    collect();
+    series?.read(frames.handed);
   };
 }
 
 /** The tapes streamed from the moment the bridge is made, as the page's boot makes it, into `frames`. */
-function streamOnceMade(RUST, frames, width, height) {
+function streamOnceMade(RUST, frames, width, height, series) {
   let bridge = null;
-  const taken = handingAndCollecting(frames);
+  const taken = handingAndCollecting(frames, series);
   Object.defineProperty(RUST, 'bridge', {
     configurable: true,
     get: () => bridge,
@@ -194,9 +198,11 @@ async function loadingGone(failed) {
 
 /**
  * The game booted in Node for `heroClass` on a screen of `screen` (css px and ratio), at `quality`, the lab installed.
- * @param {{ heroClass: string, screen: { width: number, height: number, ratio?: number }, quality?: string }} how
+ * `memory`, where given, reads what the run holds at each collection and says it every `memory.every` frames.
+ * @param {{ heroClass: string, screen: { width: number, height: number, ratio?: number }, quality?: string,
+ *   memory?: { every: number, say: (line: string) => void } }} how
  */
-export async function bootGamePage({ heroClass, screen, quality }) {
+export async function bootGamePage({ heroClass, screen, quality, memory }) {
   const ratio = screen.ratio ?? 1;
   const width = Math.round(screen.width * ratio);
   const height = Math.round(screen.height * ratio);
@@ -214,7 +220,8 @@ export async function bootGamePage({ heroClass, screen, quality }) {
   await host.load('/src/core/pageCanvas.ts');
   await tapesAsParts(host.load);
   const { RUST } = await host.load('/src/engine/index.ts');
-  streamOnceMade(RUST, frames, width, height);
+  const series = memory ? new MemorySeries(() => RUST.bridge, memory.say, memory.every) : null;
+  streamOnceMade(RUST, frames, width, height, series);
   const failed = { error: null };
   host.load('/src/main.ts').catch((error) => {
     failed.error = error;
@@ -229,6 +236,7 @@ export async function bootGamePage({ heroClass, screen, quality }) {
     lab,
     booted,
     frames,
+    series,
     async close() {
       browser.stop();
       ENGINE_FRAMES.latest = null;

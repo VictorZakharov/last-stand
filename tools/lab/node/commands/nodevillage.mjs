@@ -24,7 +24,8 @@ function chromeReadingsOf(output) {
 async function villageInNode(options, said) {
   const { bootGamePage } = await import('../../headless/gamePage.mjs');
   const began = performance.now();
-  const page = await bootGamePage({ heroClass: HERO, screen: SCREEN });
+  const memory = options.memory ? { every: Number(options.memory), say: said } : undefined;
+  const page = await bootGamePage({ heroClass: HERO, screen: SCREEN, memory });
   said(`booted the ${HERO} in ${((performance.now() - began) / 1000).toFixed(1)} s`);
   try {
     const { village } = await page.load('/tools/lab/page/commands/village.ts');
@@ -34,6 +35,7 @@ async function villageInNode(options, said) {
     if (page.frames.unknown) said(`${page.frames.unknown} records named what no tape handed over`);
     const { buffersHeldLines } = await import('../../headless/engine.mjs');
     for (const line of buffersHeldLines()) said(line);
+    for (const line of page.series?.growthLines() ?? []) said(line);
     return report;
   } finally {
     const serverSaid = await page.close();
@@ -55,6 +57,12 @@ export default {
       usage: 'names',
       help: 'the checks whose names have any of these in them, as `village --only` takes them (needed: the whole '
         + 'suite is `village`\'s)',
+    },
+    memory: {
+      kind: 'text',
+      usage: 'frames',
+      help: 'what the run holds (Node\'s heap and outside it, the wasm, the null device) said every so many frames, '
+        + 'and how each part grew over the run: what a long run that dies leaks',
     },
     canary: { kind: 'switch', help: 'a fault planted for each check, as `village --canary`: all must be found' },
     chrome: {
