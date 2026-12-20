@@ -13,7 +13,7 @@ import { piecesMoving, pieceOn, squareWorld } from '../../../../src/world/chessT
 import { chessBox } from '../../../../src/ui/screens/chess/chessSheet';
 import { squareAt } from '../../../../src/chess/rules';
 import type { Lab } from '../lab';
-import { pauseAtTable as checkPauseControls } from '../uiTablePause';
+import { checkTableMusic, pauseAtTable as checkPauseControls } from '../uiTablePause';
 import type { Steps } from '../uiKit';
 
 /** the chess panel, a game on: its views and its row's buttons, each side's bar and the moves' frame */
@@ -70,6 +70,7 @@ export function checkOpponentView(side: 'w' | 'b'): void {
 async function openChess(lab: Lab): Promise<void> {
   await sitAtBoard(lab);
   await checkPauseControls(lab, 'chess');
+  await checkTableMusic(true);
   await lab.step(1, () => ({ keys: ['5'] }));
   for (const square of ['b1', 'g1', 'b8', 'g8']) {
     const knight = pieceOn(squareAt(square))!;
@@ -110,7 +111,10 @@ export async function closeChess(lab: Lab): Promise<void> {
 const STATE: Steps = {
   order: 271,
   open: openChess,
-  close: closeChess,
+  async close(lab) {
+    await closeChess(lab);
+    await checkTableMusic(false);
+  },
   check: (canary, lab) => screenShown('chess', CHESS, canary, lab),
   canary: caught(SCREEN_CANARY),
 };

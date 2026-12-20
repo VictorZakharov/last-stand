@@ -17,7 +17,7 @@ import { chooseParty } from './ui/screens/expedition/expedition';
 import { extendedParty, onExpedition, returnToVillage, selfId, takePortal, session } from './net/session';
 import { START_SPOTS, YARD_DUMMIES, YARD_DUMMY_FACING, biomeOfHour, inHall, type VillageObject } from './data/village';
 import { initInput, updateInputRay, endInputFrame, input, isDown, wasPressed, wantPointerLock, pointerLocked, onPointerLockLost, escapeSpentOnLock, releaseInput } from './core/input';
-import { initAudio, setCombatPaused, sfx } from './core/audio';
+import { initAudio, setCombatPaused, setTableMusic, sfx } from './core/audio';
 import { InputDelivery } from './core/inputDelivery';
 import { keyDeliveryDelay } from './core/keyDelivery';
 import { recitalMusic } from './furniture/game/recital';
@@ -1594,7 +1594,7 @@ function handleGlobalKeys() {
   // (G opens it anywhere but over the hero selection screen, and a run's end, whose summary has no pause)
   if (wasPressed('g') && !heroSelectOpen() && !(G.mode === 'run' && G.run && !G.player.inRun)) { showGuide(); return; }
   // Keep table shortcuts and exit handlers out of Pause, including the Escape that resumes.
-  if ((G.menuOpen && dialogOpen()) || (wasPressed('escape') && playingAtTable())) {
+  if ((G.menuOpen && dialogOpen()) || (wasPressed('escape') && playingAtTable('escape'))) {
     if (wasPressed('escape') && !escapeSpentOnLock()) openPause(!G.menuOpen);
     return;
   }
@@ -1986,6 +1986,7 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   joinWhenShown();
   // Photo mode, reports and returning to the village can bypass openPause.
   setCombatPaused(G.paused);
+  setTableMusic(G.mode === 'menu' && playingAtTable('music'));
   updateMusic(dt, musicWanted());
   framePart('music');
   const t0 = perfClock.now();

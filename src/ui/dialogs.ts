@@ -8,7 +8,7 @@ export interface Dialog {
   /** whether it's up */
   open(): boolean;
   /** A live table takes Escape as Pause. The seat and deal stay open behind the menu. */
-  table?: { id: string; playing(): boolean; suspend?(): void };
+  table?: { id: string; playing(): boolean; handlesEscape?(): boolean; suspend?(): void };
   /** put away on Escape with the others (none: it takes its own Escape first, as a trade does) */
   close?(): void;
   /** its own keys while it's up (a talk's replies by number) */
@@ -23,7 +23,9 @@ export function dialog(d: Dialog): void { DIALOGS.push(d); }
 /** Whether any dialog is up. */
 export const dialogOpen = (): boolean => DIALOGS.some((d) => d.open());
 
-export const playingAtTable = (): boolean => DIALOGS.some(d => d.table && d.open() && d.table.playing());
+/** A panel over a live game can take Escape without interrupting the game’s music mix. */
+export const playingAtTable = (forWhat: 'music' | 'escape'): boolean => DIALOGS.some(d =>
+  d.table && d.open() && d.table.playing() && (forWhat === 'music' || !d.table.handlesEscape?.()));
 
 /** Hide the table controls without closing the dialog or interrupting network updates. */
 export function coverTables(covered: boolean): void {
