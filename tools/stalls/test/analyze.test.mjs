@@ -13,6 +13,14 @@ test('loading progress accumulates across frames and still detects a pause and r
   assert.ok(Math.abs(back - 0.01) < 1e-6);
 });
 
+test('the bar crosses halfway between first paint and reveal, excluding navigation time', () => {
+  const frames = [{ at: 2100, bar: 0.025 }, { at: 5700, bar: 0.49 }, { at: 6000, bar: 0.51 }];
+  assert.equal(barOf(frames, 2000, 10000).halfway, 0.5);
+  assert.equal(barOf(frames.slice(0, 2), 2000, 10000).halfway, null);
+  assert.equal(barOf(frames, null, 10000).halfway, null);
+  assert.equal(barOf(frames.map(f => ({ ...f, bar: 1 })), 2000, 10000).halfway, null);
+});
+
 const MARK = 'stalls:start';
 /** the GPU process's main thread, and the page's renderer */
 const GPU = { pid: 7, tid: 70 };

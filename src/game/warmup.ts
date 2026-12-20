@@ -1,6 +1,7 @@
 // WebGPU waits for the actual opening view (sceneReady). The yard's skills follow the reveal
 // in slices, and enemies wait for a fight request. WebGL2 links synchronously under the bar.
 import { painted } from '../world/arena';
+import type { LoadingStep } from '../ui/loadingPace';
 import { AHEAD, PIPELINES, handOverPaced, pipelinesOf } from '../engine/pipelinesAside';
 import { isLazyFoe, loadFoe } from '../entities/bosses';
 import { lampsLetGo } from './village';
@@ -317,7 +318,7 @@ const dummies = (): Node[] => G.enemies.map((e) => e.obj);
 const outlined = (): (Node | OutlineTarget)[] => [...dummies(), ...G.arena.allSeats().flatMap((s) => s.outline)];
 
 /** A step of a warm-up told before it's taken: its name, and how far along the loading screen's bar it stands. */
-export type WarmStep = (label: string, progress: number) => Promise<void>;
+export type WarmStep = (label: LoadingStep) => Promise<void>;
 
 /** Prepare the opening view. Only WebGPU can draw it concurrently (`afterAhead`).
  *  On a first visit prepare the selection room as well as the village behind it. */
@@ -343,7 +344,7 @@ export async function warmLobby(hall = false, step: WarmStep = async () => undef
     await Promise.all([afterAhead(), AHEAD.handOver?.([G.player.model.root])]);
     performance.measure('warm the lobby', { start });
     if (hall) {
-      await step('Raising the hall of heroes', 0.66);
+      await step('Raising the hall of heroes');
       hallWarm = true;
     }
     clearEffects(); clearLights(); particles.clear();
@@ -369,14 +370,14 @@ export async function warmLobby(hall = false, step: WarmStep = async () => undef
   // (a first visit opens on the hall of heroes: its room warmed with the lobby, its other heroes after the reveal, a
   // hero at a time, each shown as he's warm: warmed with the lobby, the two held a low-end laptop's loading screen)
   if (hall) {
-    await step('Raising the hall of heroes', 0.66);
+    await step('Raising the hall of heroes');
     await warmBuilt([hallPart().build()]);
     hallWarm = true;
   }
   // (the outline a held skill draws round a foe: the dummies' meshes drawn into its mask)
   warmOutline(outlined());
   clearEffects(); clearLights(); particles.clear();
-  await step('Mustering the foes', 0.72);
+  await step('Mustering the foes');
   await ahead;
 }
 

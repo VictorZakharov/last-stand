@@ -160,8 +160,12 @@ export function bootRecording({ mark, stallBlow, stallLobby, blinkExit, blinkFra
   const barShare = () => {
     const fill = document.querySelector('#loading:not(.blowing) .ld-fill');
     if (!fill) return null;
-    const matrix = getComputedStyle(fill).transform.match(/^matrix\(([^,]+)/);
-    return matrix ? Number(matrix[1]) : null;
+    // The light translates from -100% of its own travel to zero. Its scale
+    // stays at one throughout, even while the bar is empty.
+    const style = getComputedStyle(fill);
+    const width = parseFloat(style.width);
+    if (!width || style.transform === 'none') return null;
+    return 1 + new DOMMatrixReadOnly(style.transform).m41 / width;
   };
   const tick = (now) => {
     record.frames.push({ at: now, ms: now - last, tip: false, bar: barShare() });

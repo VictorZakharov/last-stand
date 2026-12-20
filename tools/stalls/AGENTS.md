@@ -69,8 +69,10 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md); each direct
 - **Measure what the player did, the way they did it, at their pace** (`--item-ms`: the owner hovers "pretty quickly", 100 ms an item; 250 was gentler): moving between items isn't gliding over them. #269's first preview read 143 frames a second in every glide and 72 in the sweep, which the owner saw (34 in their overlay). A scenario for each way a complaint describes, before calling it fixed.
 - **A boot lists the loading screen's frames and its bar** (`loadingFramesOf` in `analyze.mjs`, `barShare` in
   `page.mjs`): from the first step to the reveal, the frames over 6.94 ms, the longest and those held 50 ms or more,
-  and how long the bar stood still and whether it went back (`barOf`, read off `.ld-fill`'s transform each frame).
-  The frames are the main thread's: the bar's creep runs on the compositor (`loading.ts` `creepTo`), so a frame held
+  how long the bar stood still, whether it went back and when it crossed halfway from first paint to reveal.
+  Read the horizontal translation of `.ld-fill` against its width. The scale in the first matrix entry is always one.
+  `--boot-video --seconds 2` saves each visit through the handoff using the lab's normal-speed encoder.
+  The frames are the main thread's: the bar moves on the compositor (`loading.ts` `paceBar`), so a frame held
   here may still have shown it moving. What the player sees is the compositor's frames, listed under `--film-boot`
   (`screenGapsOf`): a still one there is the GPU's process's main thread busy (a pipeline made with
   `createRenderPipeline`, a submit's fence), whatever the page's thread did; `--dawn` names it, each still frame's

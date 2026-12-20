@@ -3,6 +3,7 @@
 // caches, the offline worker and the saved profile kept), each traced from the navigation to a while after the
 // loading screen reveals the lobby.
 import { writeFileSync } from 'node:fs';
+import { parse } from 'node:path';
 import { noCapture } from '../lab/node/browser.mjs';
 import { analyzeBoot, REVEALED } from './analyze.mjs';
 import { slowCpu, touchScreen } from './chrome.mjs';
@@ -153,13 +154,19 @@ async function warmedBehind(page) {
  *  painted none within Playwright's 30 s) and slowed again after. */
 async function bootTraced(browser, page, url, visit, options, picture, setRate) {
   const trace = options.bootTime ? null : await startTrace(browser, { js: options.js, angle: options.angle, dawn: options.dawn });
-  const film = options.film ? await startFilm(page, { full: options.filmLogo }) : null;
+  const film = options.film || options.bootVideo ? await startFilm(page, { full: options.filmLogo }) : null;
   const uncover = options.covered ? await coverWindow(page) : null;
   await visit.load(page, url);
   const resized = options.resize ? resizeTrips(page, options) : null;
   await Promise.all([page.waitForFunction(loaded, null, { timeout: BOOT_TIMEOUT_MS, polling: 250 }), resized]);
   await uncover?.();
   await page.waitForTimeout(options.seconds * 1000);
+  // Include the handoff and stop before the harness chooses a hero.
+  if (options.bootVideo) {
+    await page.waitForSelector('body.loaded', { state: 'attached', timeout: 6000 });
+    await page.waitForTimeout(350);
+  }
+  const clip = options.bootVideo ? await film.stop() : null;
   const windFit = options.resize ? await page.evaluate(windFitRead) : null;
   const logo = options.filmLogo ? await page.evaluate(logoBox) : null;
   // (a first visit opens on the hero selection screen: `--hero` chosen there, else the hero in focus, as a player
@@ -182,8 +189,15 @@ async function bootTraced(browser, page, url, visit, options, picture, setRate) 
   if (options.read) writeFileSync(picture.read, `${JSON.stringify(await page.evaluate(options.read), null, 1)}\n`);
   const record = await page.evaluate(stopBootRecording);
   const events = trace ? await trace.stop() : [];
-  const shots = film ? await film.stop() : [];
+  const shots = options.film ? await film.stop() : [];
   await setRate(1);
+  if (clip) {
+    const { writeLoading } = await import('../lab/node/loadingFilm.mjs');
+    const { dir, name } = parse(picture.end);
+    const frames = clip.filter(frame => frame.wall >= record.origin);
+    if (!frames.length) throw new Error('No compositor frames for the loading clip');
+    await writeLoading([[{ filePrefix: name + '-' }, { frames }]], dir);
+  }
   await viewForPicture(page, options.view);
   if (options.before) writeBefore(await page.evaluate(options.before), picture.read);
   await pictureEnd(page, options.cast, picture.end);
