@@ -7,7 +7,11 @@ import { tradeLocked } from './trade';
 const units = 10000;
 const ticks = (value: number) => Math.round(value * units);
 export const creditOf = (p: Profile) => (cloudCredit(p.classId)?.balance ?? 0) / units;
-export const showValue = (value: number) => String(ticks(value) / units);
+/** A value as Odo's screens show one: to a tenth under a hundred, whole past it (src/ui/AGENTS.md). */
+export const showValue = (value: number) => {
+  const v = ticks(value) / units;
+  return v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10);
+};
 export const eligible = (p: Profile, it: Item) => {
   const reward = cloudCredit(p.classId)?.rewards[it.id];
   return reward?.rarity === it.rarity && reward.ilvl === it.ilvl;

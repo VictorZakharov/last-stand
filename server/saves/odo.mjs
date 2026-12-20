@@ -16,6 +16,8 @@ const nonce = () => randomBytes(16).toString('base64url');
 const ticks = value => Math.round(value * 10000);
 const bad = { status: 400, body: 'Invalid offer' };
 const changed = { status: 409, body: 'Sync your hero and review the offer again.' };
+/** the most rewards a hero's book keeps: three banks of a full inventory and stash */
+const REWARDS_MOST = 240;
 
 export const needsBook = save => heroes.some(id => save?.parts['hero.' + id] && !save.odo?.[id]);
 
@@ -50,17 +52,20 @@ function worth({ rarity, ilvl }) {
 function bank(book, p, receipt, hero, token) {
   const award = verifiedReward(token, receipt);
   if (!award || award.hero !== hero || award.nonce !== book.nonce) return changed;
-  const carried = [...p.inventory, ...(Array.isArray(p.stash) ? p.stash.slice(0, 40) : []),
-    ...Object.values(p.equipped ?? {}).slice(0, 7)];
-  const rewards = {};
-  for (const it of carried) {
-    if (typeof it?.id === 'string' && Object.hasOwn(book.rewards, it.id)) rewards[it.id] = book.rewards[it.id];
-  }
+  const carried = new Set([...p.inventory, ...(Array.isArray(p.stash) ? p.stash.slice(0, 40) : []),
+    ...Object.values(p.equipped ?? {}).slice(0, 7)].map(it => it?.id));
+  const fresh = {};
   for (const [id, rarity, ilvl] of award.gear) {
     if (!/^o[0-9a-f]{32}$/.test(id) || !worth({ rarity, ilvl })) return bad;
-    rewards[id] = { rarity, ilvl };
+    fresh[id] = { rarity, ilvl };
   }
-  book.rewards = rewards;
+  // A bank's upload may still be on its way when the next receipt comes: keep every reward not yet spent, the
+  // oldest ones not in the stored hero let go first once the book holds more than a few runs' worth.
+  const kept = Object.entries(book.rewards).filter(([id]) => !Object.hasOwn(fresh, id));
+  const loose = kept.filter(([id]) => !carried.has(id));
+  const over = kept.length + Object.keys(fresh).length - REWARDS_MOST;
+  const dropped = new Set(loose.slice(0, Math.max(0, over)).map(([id]) => id));
+  book.rewards = { ...Object.fromEntries(kept.filter(([id]) => !dropped.has(id))), ...fresh };
   book.nonce = nonce();
   return { status: 200, body: { book } };
 }

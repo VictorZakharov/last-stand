@@ -116,8 +116,10 @@ export function takeSlot(w: number, h: number, drain?: () => void): Slot | null 
   if (!shelf) {
     if (nextY + size.h + GUTTER > side) {
       // Idle labels still count as live until the next repack. Release them
-      // before deciding whether a repack would make room for a tall picture.
-      if (drain) {
+      // before deciding whether a repack would make room for a tall picture. Once a drain made no room the atlas
+      // is full till it's packed again: draining at every refused label after that threw the warm pool away and
+      // painted it again, frame after frame, in a fight's crowd of numbers.
+      if (drain && !full) {
         drain();
         return takeSlot(w, h);
       }

@@ -175,6 +175,16 @@ test('Odo accepts only attested loot, spends it once and ignores restored balanc
   assert.equal((await view()).balance, expected);
   assert.equal((await upload(version++, mixed)).status, 200);
   assert.equal((await post({ ...deposit, version, ids: [fresh.id] })).status, 400);
+
+  // A bank whose upload hasn't landed yet keeps its rewards through the next bank.
+  const late = { ...reward, id: 'o' + 'd'.repeat(32) }, later = { ...reward, id: 'o' + 'e'.repeat(32) };
+  for (const it of [late, later]) {
+    const signed = rewardReceipt(SETTINGS.FIGHT_TOKEN, (await view()).nonce, hero, [it]);
+    assert.equal((await post({ action: 'bank', receipt: signed })).status, 200);
+  }
+  assert.equal((await upload(version++, { ...profile, inventory: [late, later] })).status, 200);
+  const both = { action: 'deposit', ids: [late.id, later.id], version, expected: expected + 2 * deposit.expected };
+  assert.equal((await post(both)).status, 200);
 });
 
 test('a passkey makes an account, signs in again, and only once per challenge', async () => {
