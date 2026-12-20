@@ -9,6 +9,11 @@ const OPS: Record<string, number> = {
   add_mesh: 1, add_texture: 2, add_material: 3, add_shader: 4, add_custom_material: 5, set_instances: 6, set_sprites: 7, add_volume: 9,
 };
 const FRAME = 8;
+/** the calls a streamed tape keeps too (`recording`'s `streamed`): written in place and let go, which a frame captured
+ *  alone never names (tape.rs) */
+const STREAMED_OPS: Record<string, number> = {
+  set_mesh_vertices: 10, drop_mesh: 11, drop_texture: 12, drop_material: 13, drop_instances: 14,
+};
 const KIND = { number: 0, floats: 1, words: 2, shorts: 3, bytes: 4, text: 5 };
 
 /** `pageOnly`: a frame's tape holds the page's own records alone, as it did before it held what the engine drew (a lab canary's) */
@@ -60,13 +65,14 @@ export class Tape {
   }
 }
 
-/** `engine`, each call a tape keeps written on `tape` with what it returned. */
-export function recording(engine: Engine, tape: Tape): Engine {
+/** `engine`, each call a tape keeps written on `tape` with what it returned (a number, an id made); `streamed`, a
+ *  stream's tapes', with what's written in place and let go too. */
+export function recording(engine: Engine, tape: Tape, streamed = false): Engine {
   return new Proxy(engine, {
     get(target, name) {
       const value = Reflect.get(target, name) as unknown;
       if (typeof value !== 'function') return value;
-      const op = OPS[name as string];
+      const op = OPS[name as string] ?? (streamed ? STREAMED_OPS[name as string] : undefined);
       return (...args: TapeArg[]) => {
         const result = (value as (...given: TapeArg[]) => unknown).apply(target, args);
         if (op) tape.call(op, typeof result === 'number' ? [...args, result] : args);

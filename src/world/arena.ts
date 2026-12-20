@@ -7,13 +7,10 @@
 // selection screen is up (the hall on the village's terrace is its door).
 // The hemisphere light and the shadow-casting moon are shared; the place shown sets their look, the village's by the
 // hour (`setHour`).
-import {
-  Color, DirectionalLight, Fog, HemisphereLight, Node, OrthoCamera, PointLight, Vec3, World,
-} from '../engine/api/index.ts';
+import { Node, PointLight, Vec3, World } from '../engine/api/index.ts';
 import { ARENA } from '../data/balance';
 import { BIOME_IDS, type BiomeId, type PlaceId } from '../data/biomes';
 import { groundHeight, setRelief } from './ground';
-import { setAdaptScale } from '../core/renderer';
 import type { GameScreen } from '../core/screen';
 import { rigMorePointLights, rigPointLights } from '../core/webgpu';
 import { castBreakablesAsOne, type BreakableShadows } from './breakableShadows';
@@ -34,7 +31,8 @@ import { sortColumnsAsOne, villageDaylight, villageSteps, type Village } from '.
 import { builtInSlices } from '../entities/models/steps';
 import { buildHeroHall } from './heroHall';
 import { sceneSteps, stepsOf, type BuildSteps, type RoomBuild } from './houses';
-import { mergeRoom, type Room } from './rooms';
+import { type Room } from './rooms';
+import { arenaLights, readyRoom, setLookColours, shadowCameraFor } from './arenaRig';
 import { disposeGeometries } from '../entities/models/rig';
 import { sceneOf } from '../data/houses';
 import type { RoomId } from '../data/houses';
@@ -73,15 +71,6 @@ export type Arena = Awaited<ReturnType<typeof buildArena>>;
  *  takes away, and how long it takes to close or open (s: slow, nothing large changes faster than the flash rule) */
 const SHADE = { sky: 0.55, sun: 0.72, around: 0.5, ease: 2.5 };
 
-/** The moon's shadow camera as it's placed for a biome's `look` (the box it draws round the middle). */
-function shadowCameraFor(moon: DirectionalLight, look: BiomeLook): OrthoCamera {
-  const camera = moon.shadow.camera.clone();
-  camera.position.set(...look.moon.pos);
-  camera.lookAt(moon.target.position);
-  camera.updateProjectionMatrix();
-  return camera;
-}
-
 /** The hour the village is lit for before anyone sets it (a dusk) */
 const FIRST_HOUR = 18.5;
 
@@ -100,19 +89,11 @@ const VILLAGE_SLICE_MS = 24;
 const BIOME_SLICE_MS = 6;
 
 export async function buildArena(scene: World, renderer: GameScreen) {
-  const hemi = new HemisphereLight();
-  const moon = new DirectionalLight();
-  moon.target.position.set(0, 0, 0);
-  moon.castShadow = true;
-  moon.shadow.mapSize.set(4096, 4096);
-  const sc = moon.shadow.camera;
-  sc.left = sc.bottom = -34; sc.right = sc.top = 34; sc.near = 1; sc.far = 90;
-  moon.shadow.bias = -0.0004;
-  moon.shadow.normalBias = 0.03;
-  scene.add(hemi, moon, moon.target);
+  // (the sky, the moon and the fog: `arenaRig.ts`, shared with the lab's headless host)
+  const lights = arenaLights(scene);
+  const { hemi, moon } = lights;
   // (each point light's reach packed for the shaders' loop, before each render: `core/lightBounds.ts`)
   packWhileDrawn(scene);
-  const fog = scene.fog = new Fog(0);
 
   /** the places built (a fight's biome once a run first needs it: `buildBiome`) */
   const places = {} as Partial<Record<PlaceId, { group: Node; b: Biome; breakables?: BreakableShadows }>>;
@@ -242,18 +223,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   function* roomSteps(id: RoomId): BuildSteps<Room> {
     const built = yield* sceneSteps(id);
     const r = built[id]!;
-    // (baked and merged already where its room was built in a worker: `settleStill` in roomPrepare.ts)
-    const done = r.group.userData.stillDone === true;
-    yield;
-    if (!done) bakeStaticShadows(r.group, true);
-    yield;
-    trimShadowCasters(r.group, shadowCameraFor(moon, r.look));
-    yield;
-    if (!done) mergeRoom(r.group);
-    yield;
-    r.group.visible = false;
-    r.group.matrixAutoUpdate = false;
-    r.group.updateMatrixWorld(true);
+    yield* readyRoom(r, moon);
     scene.add(r.group);
     Object.assign(rooms, built);
     scenes.push(r);
@@ -421,14 +391,9 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   }
   /** what of a look changes with the hour: everything but its environment's map */
   function setColours(L: BiomeLook): void {
-    (scene.background as Color).set(L.background);
-    fog.color.set(L.fog.color); fog.near = L.fog.near; fog.far = L.fog.far;
-    hemi.color.set(L.hemi.sky); hemi.groundColor.set(L.hemi.ground); hemi.intensity = L.hemi.intensity;
-    moon.color.set(L.moon.color); moon.intensity = L.moon.intensity; moon.position.set(...L.moon.pos);
+    setLookColours(lights, L);
     moon.shadow.viewOrigin = L === villageLook
       ? skyLightDir(hour, villageShadow, moon.shadow.mapSize.x).multiplyScalar(SKY_LIGHT_FAR) : null;
-    scene.environmentIntensity = L.envIntensity;
-    setAdaptScale(L.adapt ?? 1);
   }
   show(shown);
 

@@ -6,6 +6,7 @@ import { createCanvas, ImageData, Path2D, DOMMatrix } from '@napi-rs/canvas';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { UnseenElement, unseenElement } from './unseen.mjs';
+import { seededRandom } from '../node/seededRandom.mjs';
 
 const scope = globalThis;
 const noop = () => undefined;
@@ -154,6 +155,7 @@ export function standInPage({ width = 1920, height = 1080, ratio = 1 } = {}) {
   scope.window = globalThis;
   scope.self = globalThis;
   scope.location = new URL('http://lab.localhost/play');
+  scope.Storage = MemoryStorage;
   scope.localStorage = new MemoryStorage();
   scope.sessionStorage = new MemoryStorage();
   Object.assign(scope, { innerWidth: width, innerHeight: height, devicePixelRatio: ratio });
@@ -177,5 +179,6 @@ export function standInPage({ width = 1920, height = 1080, ratio = 1 } = {}) {
   scope.screen = { width, height, availWidth: width, availHeight: height };
   for (const name of ELEMENT_CLASSES) scope[name] ??= UnseenElement;
   scope.document = unseenDocument();
-
+  // (the page's own: a hero's gear rolled from the lab's seed, as in its browser's pages)
+  seededRandom();
 }

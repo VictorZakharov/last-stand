@@ -86,6 +86,12 @@ export class Core {
   mostMap = MAX_MAP;
   /** the tape a frame is being written down as (`Bridge.capture`); the engine is its recorder meanwhile */
   tape: Tape | null = null;
+  /** the tape is one of a stream (`Bridge.streamTapes`): a mesh's vertices written again in place and what's let go
+   *  are written on it too, as the replay keeps what the tapes before handed over */
+  streaming = false;
+  /** a tape is written that holds what's handed over alone, so nothing is written in place or let go meanwhile (a
+   *  capture's: every id it names must be one it handed over) */
+  get tapeFrozen(): boolean { return this.tape !== null && !this.streaming; }
 
   constructor(public engine: Engine, private wasm: InitOutput) {
     this.takeViews(4096, 16 * 256);

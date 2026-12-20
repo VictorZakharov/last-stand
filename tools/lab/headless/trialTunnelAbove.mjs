@@ -2,15 +2,17 @@
 // the game's camera and the room's dark run as the game runs them, and each frame is drawn natively by Bulwark's frame
 // server from the tape the engine's bridge writes (`frameServer.mjs`). The stands, the turns, the frames read at each
 // eye outside the passage and the rules are `trialTunnel`'s own (`page/trialTunnelRules.ts`), so its readings are the
-// Chrome run's. No hero is drawn: the rule that he's shown is said unread; the others read the frames with him hidden,
-// as the Chrome run's do.
+// Chrome run's. The hero is the lab's own, the ranger in the gear the lab's seed rolls him (`hero.mjs`).
 import { gameHost } from './host.mjs';
 import { startEngine } from './engine.mjs';
 import { stageRoom } from './stage.mjs';
+import { buildHero, gearLine } from './hero.mjs';
 import { FrameServer } from './frameServer.mjs';
 
 /** The lab's screen (`node/side.mjs` boots every page on it at a ratio of 1). */
 const SCREEN = { width: 1920, height: 1080 };
+/** the hero the lab boots by default (`DEFAULT_CLASS` in `node/session.mjs`) */
+const HERO = 'ranger';
 /** the frames `stand` settles for after placing him (`page/houses.ts`) */
 const SETTLE = 15;
 /** the frames `viewAs` steps after the view comes (`page/houses.ts`) */
@@ -21,6 +23,11 @@ const VIEW_FRAMES = 60;
  * @typedef {{ lines: string[], problems: string[], frames: number, gpuMs: number, unknown: number,
  *   pids: { node: number, server: number } }} AboveRun
  */
+
+/** `bytes` in megabytes, said. */
+function megabytes(bytes) {
+  return `${Math.round(bytes / 2 ** 20)} MB`;
+}
 
 /** The frames the server draws, each awaited in turn: the last one's pixels kept as a canvas when asked. */
 class Frames {
@@ -57,6 +64,7 @@ class Frames {
 
 /** The hero put at (x, z) facing `facing` on the ground, and the room let settle (`stand` in `page/houses.ts`). */
 function standAt(staged, ground, [x, z], facing) {
+  staged.G.player.walkTo = null;
   staged.G.player.place(new staged.api.Vec3(x, ground(x, z), z), facing);
   for (let k = 0; k < SETTLE; k++) staged.step();
 }
@@ -73,7 +81,7 @@ function triedAt(staged, rules, tried, yaw) {
 }
 
 /** Every stand tried from above, each eye outside the passage read by its frames (`eyesAlong`). */
-async function eyesAbove(staged, rules, ground, draw, canary) {
+async function eyesAbove(staged, rules, ground, draw, canary, said) {
   const outside = [];
   let read = 0;
   const [tried] = rules.TRIES.filter((each) => each.view === 'top');
@@ -88,9 +96,10 @@ async function eyesAbove(staged, rules, ground, draw, canary) {
       read++;
       const why = rules.outsideOf(eye);
       if (!why) continue;
-      const framed = await rules.framesAt(staged.room, canary, at.opens, draw, null);
+      const framed = await rules.framesAt(staged.room, canary, at.opens, draw, staged.G.player.model.root);
       outside.push({ stand: at.name, tried: tried.name, yaw, at: eye, outside: why, opens: at.opens, ...framed });
     }
+    said(`${at.name}: ${read} eyes read, the process at ${megabytes(process.memoryUsage().rss)}`);
   }
   return { along: { outside, read }, tries: [tried] };
 }
@@ -119,6 +128,8 @@ export async function tunnelAbove({ canary, said }) {
     bridge.streamTapes(SCREEN.width, SCREEN.height, (tape) => frames.taken(tape));
     const staged = await stageRoom(host.load, 'trials');
     said(`the Trials' room staged: ${since()}`);
+    await buildHero(host.load, HERO);
+    said(`the ${HERO} built (${gearLine(staged.G.profile)}): ${since()}`);
     const rules = await host.load('/tools/lab/page/trialTunnelRules.ts');
     const { groundHeight } = await host.load('/src/world/ground.ts');
     /** A settled frame: one drawn and left unread, then the one after (`settledFrame` in `trialTunnel.ts`). */
@@ -127,7 +138,7 @@ export async function tunnelAbove({ canary, said }) {
       staged.renderer.render();
       return frames.lastCanvas();
     };
-    const { along, tries } = await eyesAbove(staged, rules, groundHeight, draw, canary);
+    const { along, tries } = await eyesAbove(staged, rules, groundHeight, draw, canary, said);
     said(`${along.read} eyes read, ${along.outside.length} outside: ${since()}`);
     const lines = [];
     const problems = [];

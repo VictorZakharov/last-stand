@@ -166,6 +166,7 @@ export class Bridge {
     if (!taken) {
       core.engine = this.streamed ?? core.engine;
       core.tape = null;
+      core.streaming = false;
       this.streamed = this.tapeTaken = null;
       this.forget();
       return;
@@ -174,8 +175,9 @@ export class Bridge {
     // (one recording for the whole run, writing on the frame's own tape)
     const writer = { call: (op: number, args: Parameters<Tape['call']>[1]) => tape.call(op, args) } as Tape;
     this.streamed ??= core.engine;
-    core.engine = recording(this.streamed, writer);
+    core.engine = recording(this.streamed, writer, true);
     core.tape = tape;
+    core.streaming = true;
     this.forget();
     this.tapeTaken = () => {
       const done = tape;

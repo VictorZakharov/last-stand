@@ -153,7 +153,7 @@ export class Maps {
     if (entry.dispose) return;
     const gen = this.forgetGen, core = this.core;
     entry.dispose = texture.onDispose(() => {
-      if (this.forgetGen !== gen || core.tape) return;
+      if (this.forgetGen !== gen || core.tapeFrozen) return;
       const held = this.textures.get(texture);
       if (!held) return;
       this.textures.delete(texture);

@@ -150,7 +150,7 @@ export class Materials {
     if (entry.dispose) return;
     const gen = this.forgetGen, core = this.core;
     entry.dispose = material.onDispose(() => {
-      if (this.forgetGen !== gen || core.tape) return;
+      if (this.forgetGen !== gen || core.tapeFrozen) return;
       const held = this.materials.get(material);
       if (!held) return;
       this.materials.delete(material);
