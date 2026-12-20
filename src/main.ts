@@ -143,7 +143,8 @@ import { initNetHud } from './ui/netHud';
 import { drawBattleLog, initBattleLog } from './ui/battleLog';
 import { initAltCursor, updateAltCursor } from './ui/altCursor';
 import {
-  compileTheBiome, compileTheLobby, otherHeroesSkillsAhead, queueHeroesBehind, sceneAhead, warmLobby, warmTheRest,
+  compileBodyMaterials, compileTheBiome, compileTheLobby, otherHeroesSkillsAhead, queueHeroesBehind, sceneAhead,
+  warmLobby, warmTheRest,
 } from './game/warmup';
 import { syncHeroesAsOne } from './entities/models/heroAsOne';
 import { anySheetDeferred } from './ui/kit/kitCounts';
@@ -151,7 +152,10 @@ import { sendPainted } from './ui/overlay/atlas';
 import { hurry, isAllWarm, isReadying, isWarming, warmingNote, whenWarm } from './game/warm';
 import { warmWaiting } from './game/warmWaiting';
 import { initReadying, isJoining, joiningShare, layOutReadyingAhead, READYING, settleReadying, showDuelWait, showJoining } from './ui/readying';
-import { autoRunBegins, hdrAllowedAtBoot, heroDetailAtBoot, holdQuality, initQuality, loadingFrame, sampleHallQuality, sampleQuality } from './core/quality';
+import {
+  autoRunBegins, hdrAllowedAtBoot, heroDetailAtBoot, holdQuality, initQuality, loadingFrame, prepareRenderQuality,
+  sampleHallQuality, sampleQuality,
+} from './core/quality';
 /** the heroes' detail at or under which their hands are sculpted coarse (Very low's 0.2) */
 const COARSE_HANDS_UNDER = 0.2;
 import { framesUncapped, runFrames } from './core/frameLoop';
@@ -290,6 +294,10 @@ async function boot() {
   const earlyDetail = RUST.backend === 'webgpu' ? heroDetailAtBoot() : null;
   const earlyHeads = earlyDetail === null ? null : preloadHeads(earlyDetail);
   const earlySteel = earlyHeads && textures.ready('steel').then(preloadEngraving);
+  if (RUST.backend === 'webgpu') {
+    prepareRenderQuality();
+    compileBodyMaterials();
+  }
   G.arena = await buildArena(scene, renderer);
   G.arena.setHour(hourNow());
   // (and its lamps' shadows of what stands still, drawn once)

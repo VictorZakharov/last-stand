@@ -80,14 +80,18 @@ export class Ahead {
   poolMay(geometry: Geometry, material: AnyMaterial): void {
     if (this.core.engine.backend() !== 'webgpu') return;
     this.mayPool.add(geometry);
-    this.poolMaterial(material);
+    const id = this.materials.materialId(material);
+    if (id) this.core.engine.ready_material_pooled(id);
     for (const readied of this.readiedOn.get(geometry) ?? []) this.core.engine.ready_material_pooled(readied);
   }
 
-  /** The pool keys its pipelines by the material and level. The mesh needn't have been built yet. */
-  poolMaterial(material: AnyMaterial): void {
+  /** The rigid, skinned and clustered draws share the material. None needs its geometry to compile. */
+  readyBodyMaterial(material: AnyMaterial, pooled: boolean): void {
     const id = this.materials.materialId(material);
-    if (id) this.core.engine.ready_material_pooled(id);
+    if (!id) return;
+    this.core.engine.ready_material(id, false, false);
+    this.core.engine.ready_material(id, true, false);
+    if (pooled) this.core.engine.ready_material_pooled(id);
   }
 
   /** `id` made ready on `geometry`: its pool's pipelines too where the pool may draw it. */

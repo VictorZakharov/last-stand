@@ -485,7 +485,19 @@ export function setResolution(choice: ResolutionSetting): void {
 
 /** The share of the screen's pixels each way the scene renders at: the player's Resolution where fixed, else the
  *  level's own (`sceneShare` in data/quality.ts). */
-export const sceneShareNow = (): number => resolution === 'auto' ? QUALITY[level].sceneShare : resolution;
+export const sceneShareNow = (): number => shareFor(level, resolution);
+
+const shareFor = (l: QualityLevel, choice: ResolutionSetting): number =>
+  choice === 'auto' ? QUALITY[l].sceneShare : choice;
+
+/** Use the same shader settings before the arena exists as when applying the full preset to it. */
+function presetFor(l: QualityLevel, choice: ResolutionSetting): QualityPreset {
+  return { ...QUALITY[l], ...advanced, sceneShare: shareFor(l, choice) };
+}
+
+export function prepareRenderQuality(): void {
+  setRenderQuality(presetFor(bootLevel(), resolutionFrom(readCookie(RESOLUTION_COOKIE))));
+}
 
 export function initQuality(): void {
   resolution = resolutionFrom(readCookie(RESOLUTION_COOKIE));
@@ -587,7 +599,7 @@ function apply(l: QualityLevel, most = Infinity): void {
   level = l;
   budget = most;
   // (the level's settings, with the player's advanced choices and Resolution over them)
-  const p: QualityPreset = { ...QUALITY[l], ...advanced, sceneShare: sceneShareNow() };
+  const p = presetFor(l, resolution);
   setRenderQuality(p, most);
   if (!hall) setHeroDetail(p.heroDetail);
   const shadow = G.arena.moon.shadow;
