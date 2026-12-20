@@ -31,7 +31,7 @@ import { HALL, TERRACE } from '../data/village';
 import { StillAsOne, stillAsOne } from '../entities/models/stillAsOne';
 import { registerCull } from '../world/culls';
 import { buildableLook, previewLooks, profileLook, readyLook } from './looks';
-import { AHEAD } from '../engine/pipelinesAside';
+import { AHEAD, PIPELINES } from '../engine/pipelinesAside';
 
 /** the way the heroes face (to the camera) */
 const ROW = { facing: 0 };
@@ -156,9 +156,10 @@ function displaySlice(id: string, ms: number): void {
   if (!queueDisplay(id)) buildOnly(`hall ${id}`, { ms, most: 48 });
 }
 
-/** Prepare the occupied plinths first, before a return's village shows. */
-export function prepareDaisBehind(ms: number): boolean {
-  const id = nextDisplay();
+/** A first visit opens on the whole row with the current class in focus. A return leaves its
+ *  plinth empty. Queue the displays with their final profiles so openHall can resume the same jobs. */
+export function prepareDaisBehind(ms: number, firstVisit = false): boolean {
+  const id = firstVisit && !kept.has(G.profile.classId) ? G.profile.classId : nextDisplay();
   if (id) displaySlice(id, ms);
   return !!id;
 }
@@ -880,7 +881,9 @@ export function focusHall(i: number, cut = false): void {
   // Ignore a plinth passed in a swipe. Only prepare while this hero is in focus.
   const target = slots[focus]?.hero;
   clearTimeout(previewTimer);
-  if (target) previewTimer = setTimeout(() => {
+  // The focused hero can now be ready before reveal. On that opening main already schedules
+  // cosmetic previews after the loading screen leaves. Avoid a second pair of workers here.
+  if (target && !PIPELINES.booting) previewTimer = setTimeout(() => {
     void previewLooks(target.id, target.player.heroLook.preset, () => slots[focus]?.hero === target);
   }, 150);
   if (left && left !== target && (left.cast || Math.abs(left.spin) > TURNING)) {

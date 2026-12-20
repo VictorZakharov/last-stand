@@ -147,7 +147,8 @@ import {
   warmLobby, warmTheRest,
 } from './game/warmup';
 import { syncHeroesAsOne } from './entities/models/heroAsOne';
-import { anySheetDeferred } from './ui/kit/kitCounts';
+import { anySheetDeferred, labelsWaiting } from './ui/kit/kitCounts';
+import { treesUnfinished } from './ui/kit/sheet';
 import { sendPainted } from './ui/overlay/atlas';
 import { hurry, isAllWarm, isReadying, isWarming, warmingNote, whenWarm } from './game/warm';
 import { warmWaiting } from './game/warmWaiting';
@@ -518,15 +519,24 @@ async function boot() {
   }
   await warmLobby(firstVisit, loadingStep, warmView ? async () => {
     await prepareFirstScene();
-    // A return can build the displays while the covered view waits for its shaders. No extra wait
-    // for the models. The exit and the walk to the Hall can resume either job in place.
-    let coveredFrame: number | undefined;
-    const prepareReturn = (): void => {
-      if (prepareDaisBehind(8)) coveredFrame = requestAnimationFrame(prepareReturn);
+    // sceneReady polls the GPU at intervals. Use the intervening frames for the hidden pause
+    // menu and the row, sharing one budget. A tree built in steps can still be unfinished even
+    // when no whole sheet was deferred. Never wait for either job to finish.
+    const panelsPending = () => treesUnfinished() || anySheetDeferred() || labelsWaiting();
+    const prepareCovered = (): void => {
+      const start = performance.now();
+      if (panelsPending()) {
+        overFrame.panels(true);
+        sendPainted();
+      }
+      const left = 8 - (performance.now() - start);
+      if (left <= 0 || prepareDaisBehind(left, firstVisit) || panelsPending()) {
+        coveredFrame = requestAnimationFrame(prepareCovered);
+      }
     };
-    if (!firstVisit) coveredFrame = requestAnimationFrame(prepareReturn);
+    let coveredFrame = requestAnimationFrame(prepareCovered);
     try { await sceneReady(render, undefined, false); }
-    finally { if (coveredFrame !== undefined) cancelAnimationFrame(coveredFrame); }
+    finally { cancelAnimationFrame(coveredFrame); }
   } : undefined);
   const { built: fightWarmed } = warmTheRest(loadingLeft);
   if (firstVisit) {

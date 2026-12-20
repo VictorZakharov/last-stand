@@ -13,7 +13,7 @@ import { painted } from '../world/arena';
 import { AHEAD, PIPELINES, handOverPaced, pipelinesOf } from '../engine/pipelinesAside';
 import { isLazyFoe, loadFoe } from '../entities/bosses';
 import { lampsLetGo } from './village';
-import { DoubleSide, Mesh, Node, Vec3 } from '../engine/api/index.ts';
+import { DoubleSide, LitMaterial, Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import { RUST } from '../engine';
 import { createKit } from '../core/materials';
 import { HERO_CLUSTERS } from '../entities/models/heroClusters';
@@ -142,10 +142,15 @@ export function compileBodyMaterials(): void {
   if (!ahead) return;
   const pooled = !!HERO_CLUSTERS.on && typeof Worker !== 'undefined';
   const kit = createKit();
+  // The kit uses joined looks. The plain two-sided pool also needs colour, depth and
+  // after-depth pipelines. Its first piece asked for all three after the pick (WWDY-XY97).
+  const plain = pooled ? new LitMaterial({ side: DoubleSide }) : null;
   try {
     ahead.readyBodyMaterial(kit.std(), pooled);
     ahead.readyBodyMaterial(kit.std({ side: DoubleSide }), pooled);
+    if (plain) ahead.readyPooledMaterial(plain);
   } finally {
+    plain?.dispose();
     kit.dispose();
   }
 }

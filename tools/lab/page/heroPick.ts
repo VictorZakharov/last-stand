@@ -16,12 +16,19 @@ import { heroShare, isReadying, readyingLabel, chill, heroWarming, isWarm, markW
 import { hasSavedClass } from '../../../src/loot/profile';
 import { heroSelectEatsClicks, heroSelectOpen, openHeroSelect } from '../../../src/ui/heroSelect';
 import { buildingBehind } from '../../../src/game/behind';
-import { boxOf, elementUnder, realWait, type Lab, type PagePoint, type Pictured, type Report } from './lab';
+import { boxOf, detailOnPage, elementUnder, realWait, type Lab, type PagePoint, type Pictured, type Report } from './lab';
 import { Player } from '../../../src/entities/player';
 import { ownColour, savedColour, saveColour } from '../../../src/net/heroColour';
 import { landscapeAsked, uprightPhone } from '../../../src/ui/landscape';
+import { perfClock } from '../../../src/core/perfClock';
+import { lastPerfFrame, observePerfHud } from '../../../src/ui/perfHud';
+import { PIPELINES, PIPELINES_ASKED } from '../../../src/engine/pipelinesAside';
+import { RUST } from '../../../src/engine';
+import { lastFrameParts } from '../../../src/perf/frameParts';
+import { columnsNow } from '../../../src/ui/whatsNewColumns';
 
 export interface HeroPickOptions {
+  startup?: boolean;
   silhouettes?: boolean;
   /** plant the fault the measure must catch: the click after a choosing tap let through to the lobby */
   canary?: boolean;
@@ -398,6 +405,7 @@ export async function heroPick(lab: Lab, options: HeroPickOptions): Promise<Repo
     throw new Error('lab: heropick: the page isn\'t a first visit on the hero selection screen (--first)');
   }
   const canary = Boolean(options.canary);
+  if (options.startup) return firstVillage(lab, canary);
   if (options.silhouettes) {
     const { traceHeroes } = await import('./heroContours');
     return traceHeroes(lab, canary);
@@ -497,4 +505,80 @@ export async function heroPick(lab: Lab, options: HeroPickOptions): Promise<Repo
   if (upright) lines.push('canary: the click-through canary not judged upright (the turn notice is under the finger)');
   lines.push(`canary: ${found.join('; ')}`);
   return { text: lines.join('\n'), problems: missed, moments };
+}
+
+/** WWDY-XY97: pick at the first opportunity the lab has, without waiting for the rest of the row. */
+async function firstVillage(lab: Lab, canary: boolean): Promise<Report> {
+  if (RUST.backend !== 'webgpu') throw new Error('heropick --startup needs WebGPU for the pool check');
+  const reveal = performance.getEntriesByName('hall revealed')[0] as PerformanceMark | undefined;
+  if (!reveal) throw new Error('heropick: missing first hall reveal');
+  const drawing = lab.drawing, clock = perfClock.now;
+  const { realNow } = window.__labClock;
+  const lines: string[] = [], problems: string[] = [];
+  const hero = hallSlots()[hallFocus()].id;
+  const start = realNow();
+  const samples: Record<string, number[]> = { CPU: [], update: [], render: [], place: [], walk: [], engine: [], panels: [], other: [] };
+  let unready = 0;
+  lab.drawing = true;
+  // Match the game and lobbystart. The lab normally simplifies all the meshes on the page.
+  detailOnPage(false);
+  perfClock.now = realNow;
+  observePerfHud(true);
+  try {
+    lines.push('visible at reveal: ' + (reveal.detail.join(', ') || 'none'));
+    lines.push('ready at input: ' + (hallHeroes().map(h => h.id).join(', ') || 'none'));
+    await lab.press('Enter');
+    for (let i = 0; heroSelectOpen() && i < 900; i++) {
+      await lab.step(1);
+      await realWait(4);
+    }
+    const entered = !heroSelectOpen() && G.mode === 'menu' && G.arena.place === 'village' && G.player.cls.id === hero;
+    if (!entered) throw new Error('heropick: first choice did not enter the village');
+    lines.push(`${hero} in village after ${Math.round(realNow() - start)} ms`);
+    const columnsAtPick = columnsNow().revision;
+    for (let i = 0; i < 600; i++) {
+      const missed = PIPELINES.unready;
+      await lab.step(1);
+      const timed = lastPerfFrame();
+      const stats = RUST.bridge?.stats;
+      if (timed && stats && !stats.still) {
+        samples.CPU.push(timed.upd + timed.rnd);
+        samples.update.push(timed.upd);
+        samples.render.push(timed.rnd);
+        samples.place.push(stats.placeMs);
+        samples.walk.push(stats.walkMs);
+        samples.engine.push(stats.engineMs);
+        let panels = 0;
+        for (const part of lastFrameParts()) if (part.name.startsWith('render: the panels')) panels += part.ms;
+        samples.panels.push(panels);
+        samples.other.push(timed.rnd - stats.placeMs - stats.walkMs - stats.engineMs - panels);
+      }
+      if (PIPELINES.unready > missed) unready++;
+      await realWait(1);
+    }
+    if (samples.CPU.length !== 600 || !samples.engine.some(ms => ms > 0)) problems.push('missing village timings');
+    lines.push(`news column revisions during play: ${columnsNow().revision - columnsAtPick}`);
+    for (const [name, values] of Object.entries(samples)) {
+      const sorted = (a: number[]) => a.sort((a, b) => a - b);
+      const first = sorted(values.slice(0, 120))[59]?.toFixed(2);
+      const last = sorted(values.slice(-120))[59]?.toFixed(2);
+      sorted(values);
+      const at = (p: number) => values[Math.ceil(values.length * p) - 1]?.toFixed(2);
+      lines.push(`${name} ms: median ${at(0.5)}, p95 ${at(0.95)}, max ${at(1)}, first/last 120 medians ${first}/${last}`);
+    }
+    // Warm-up work is exempt from PIPELINES.late even when it starts after the reveal.
+    const pools = PIPELINES_ASKED.filter(p => p.what.startsWith('vertex lit.vs_pooled,') && p.what.endsWith('cull none'));
+    if (!pools.length) problems.push('no plain double-sided pool pipelines observed');
+    const late = pools.filter((p, i) => !p.booting || (canary && i === 0));
+    lines.push(`${unready} frames missing draws, plain double-sided pool: ${pools.length - late.length} at boot, ${late.length} later`);
+    if (unready) problems.push('incomplete village draws');
+    if (canary && !late.length) problems.push('missed the delayed pool pipeline');
+    if (!canary) for (const p of late) problems.push('pool requested after boot: ' + p.what);
+    return { text: lines.join('\n'), problems };
+  } finally {
+    observePerfHud(false);
+    detailOnPage(true);
+    perfClock.now = clock;
+    lab.drawing = drawing;
+  }
 }

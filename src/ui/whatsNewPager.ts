@@ -13,12 +13,13 @@
 // every label showed for the frames till then (from play: "moving back and forth with mouse wheel has a render glitch
 // where it shows extra dates at the end"). Hidden where the window is narrow (one column that scrolls down) and where
 // all fits in view.
-import { drawnFor } from './kit/press';
+import { drawnFor, drawsItself } from './kit/press';
 import { onFrame } from './kit/kitCounts';
 import { cachedQuery, hasKept, idOpen } from './domCache';
 import { scrollRoom, scrollTo } from './kit/scroll';
 import { holdLayout, uiHolding } from '../engine/ui';
 import { uiScales } from './scale';
+import { pauseLayoutPending } from './pauseSheet';
 import { columnsNow, headColumns, type DayLaid } from './whatsNewColumns';
 import { DATES_GAP, PAGER_GAP, WIDE } from './whatsNewSheet';
 
@@ -111,20 +112,27 @@ function labelOf(day: DayLaid, index: number): string {
 }
 
 /** How many labels fit across the list beside the arrows, measured off the labels drawn (0 while none is). */
-function labelsFitting(view: View): number {
+function labelsFitting(view: View, labels: HTMLElement): number {
   const scale = uiScales[view.list.scaled];
-  const widthOf = (selector: string): number => {
-    const element = document.querySelector(`#pause ${selector}`);
-    return (element ? drawnFor(element)?.rect()?.w ?? 0 : 0) / scale;
-  };
-  const shown = [...document.querySelectorAll('#pause .wn-date:not(.none)')];
-  const widest = Math.max(0, ...shown.map((label) => (drawnFor(label)?.rect()?.w ?? 0) / scale));
-  if (widest <= 0) return 0;
+  // A label not made yet would measure its parent. While the closed menu is being prepared
+  // this made every frame search the entire UI for every date (WWDY-XY97 replay).
+  const widthOf = (element: Element | null): number =>
+    element && drawsItself(element) ? (drawnFor(element)?.rect()?.w ?? 0) / scale : 0;
   const across = view.column * IN_VIEW;
-  const arrows = widthOf('.wn-newer') + widthOf('.wn-older');
+  const newer = widthOf(cachedQuery('#pause .wn-newer'));
+  const older = widthOf(cachedQuery('#pause .wn-older'));
+  const arrows = newer + older;
   // (not laid out as a row yet: built unseen before the menu first opens, each arrow and label was first laid out as
   // wide as the list, and one label "fitted" till the labels were written again, #1557)
-  if (arrows >= across) return 0;
+  if (!newer || !older || arrows >= across) return 0;
+  let widest = 0;
+  for (const label of labels.children) {
+    if (label.classList.contains('none')) continue;
+    const width = widthOf(label);
+    if (!width) return 0;
+    widest = Math.max(widest, width);
+  }
+  if (!widest) return 0;
   const room = across - arrows - 2 * PAGER_GAP();
   return Math.max(1, Math.floor((room + DATES_GAP()) / (widest + DATES_GAP())));
 }
@@ -167,7 +175,7 @@ function show(view: View | null): void {
   const fitKey = `${writes},${Math.round(view.column)}`;
   framesWritten++;
   if (fittedFor !== fitKey && framesWritten > MEASURE_AFTER && labels.childElementCount > 0) {
-    const measured = labelsFitting(view);
+    const measured = labelsFitting(view, labels);
     if (measured > 0) {
       fitting = measured;
       fittedFor = fitKey;
@@ -208,7 +216,9 @@ function settle(view: View): void {
 /** The pager kept to where the list stands, each frame while the menu shows. */
 function follow(): void {
   const open = idOpen('pause');
-  if (NEWS_AHEAD.closedSkipped && !open) return;
+  // A partial pass over a hidden list can have both old and new row heights. Marking
+  // columns from those starts another pass before the previous one has even finished.
+  if (!open && (NEWS_AHEAD.closedSkipped || pauseLayoutPending())) return;
   if (NEWS_AHEAD.hiddenSkipped) {
     const page = cachedQuery('#pause .pb-news');
     if (page && hasKept(page, 'off')) return;

@@ -468,3 +468,12 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 - **Check a panel against main's page with `npm run lab -- ui --states <state> --ab`**: its box's lines and its
   pictures beside main's (`ui --states target`: the frame's box 384x52 at 113 on both, its name and line read off
   the engine's frame where the tree has it, off `#target` on main's).
+
+## Notes by module
+
+- `press.ts` returns the nearest ancestor from `drawnFor` while a child has no panel yet. A layout that
+  needs the child's own dimensions checks `drawsItself` first. In WWDY-XY97's replay, looking for every
+  missing date among thousands of stand-ins cost several ms per village frame.
+- `sheet.ts` exposes `unfinishedLayout` so the hidden What's new tab can wait for a complete pass before
+  marking column breaks. Reading partial rows changed the breaks 15 times after the hero pick. Check
+  `lab heropick --startup` for that work and `lab ui --states pauseNews` for the first open.

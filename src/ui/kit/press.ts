@@ -302,7 +302,12 @@ export function drawnFor(element: Element): Panel | null {
     if (!nearest || depth > nearest.depth) nearest = { panel, depth };
   };
   for (const p of pressables.values()) consider(p.mirror, p.panel);
-  for (const [shown, panel] of standIns) consider(shown, panel);
+  // While a sheet is still being built, its newest children have no stand-in yet. Look up
+  // their nearest ancestor instead of testing every panel on the page for each missing child.
+  for (let at = element.parentElement; at; at = at.parentElement) {
+    const panel = standIns.get(at);
+    if (panel) { consider(at, panel); break; }
+  }
   for (const [panel, mirror] of tipped) consider(mirror, panel);
   return (nearest as { panel: Panel } | null)?.panel ?? null;
 }
@@ -310,9 +315,10 @@ export function drawnFor(element: Element): Panel | null {
 /** Whether a panel is drawn in place of `element` itself (not only of what's round it). */
 export function drawsItself(element: Element): boolean {
   forgetGone();
+  if (standIns.has(element)) return true;
   for (const p of pressables.values()) if (p.mirror === element) return true;
   for (const mirror of tipped.values()) if (mirror === element) return true;
-  return standIns.has(element);
+  return false;
 }
 
 /** How deep in the page `element` is. */

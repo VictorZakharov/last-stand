@@ -80,9 +80,14 @@ export class Ahead {
   poolMay(geometry: Geometry, material: AnyMaterial): void {
     if (this.core.engine.backend() !== 'webgpu') return;
     this.mayPool.add(geometry);
+    this.readyPooledMaterial(material);
+    for (const readied of this.readiedOn.get(geometry) ?? []) this.core.engine.ready_material_pooled(readied);
+  }
+
+  /** Request only the clustered variants, before the first matching piece has a geometry. */
+  readyPooledMaterial(material: AnyMaterial): void {
     const id = this.materials.materialId(material);
     if (id) this.core.engine.ready_material_pooled(id);
-    for (const readied of this.readiedOn.get(geometry) ?? []) this.core.engine.ready_material_pooled(readied);
   }
 
   /** The rigid, skinned and clustered draws share the material. None needs its geometry to compile. */
