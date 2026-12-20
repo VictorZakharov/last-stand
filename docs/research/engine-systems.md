@@ -27,13 +27,15 @@ itself is 1,192 lines.
 
 ## What it adds up to
 
-- **The game: about 2 to 2.5 times smaller**, some 338k to 140 to 170k. The systems above cut about 150k of it, and
-  the comments that go with the code they sit in go too.
-- **The lab: about 2 times smaller from these systems alone**, 237k to about 120k; checks written as data, the
-  game's checks reading its state through a small query layer, takes it to about 5.
-- **Not 10 times**, from engine systems alone: what's left is the game's content (its models' shapes, its rooms'
-  layouts, its rules, its bosses' fights, its screens and words, its looks and sounds), about 120k written as code
-  today. Written as data the engine builds (recipes, footprints, keys, cases), it gets shorter again, but it stays.
+- **The systems where the engine takes the work whole reach 8 to 10 times**: the scene (24k to 3k), batching and
+  detail (9.5k to 1k), locomotion and IK (9k to 1.5k). That is the bar for each system's design.
+- **The rest of the table's "left to the game" is a guess, not a measure**: it keeps the game's content (models'
+  shapes, rooms, props, keys, screens) at the lines it takes as code today. Written against a system built for it,
+  content is shorter too: `buildCottage` pastes one window four times, where a kit takes a footprint and a style in
+  a few lines. So the totals above (the game 2 to 2.5 times smaller, the lab 2) are a floor, not a ceiling.
+- **Measure it before sizing it**: write one piece of each kind against the system's sketched API (one cottage, one
+  prop, one hero's walk and swing, one screen, one village check) and count the lines against today's. That says what
+  10 times takes, system by system, before any is built.
 - **Comments**: 63k lines in the game and 39k in the lab are comments, much of them the history of play reports and
   earlier readings, which git and the PRs already hold. Cutting that is a rule, not an engine.
 
