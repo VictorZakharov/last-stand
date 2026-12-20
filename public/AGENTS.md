@@ -1,10 +1,10 @@
 # `public`
 
-Files served as they are: `manifest.webmanifest` (the installable app), `404.html` (the site's page for a missing path: a pruned preview build sent to its PR's stable page, anything else to the game; `scripts/AGENTS.md`), `privacy.html` (what cloud saves keep and how to delete it, linked from the save slots screen and given to Google's console as the privacy policy: keep it true to `server/saves`), `icon.svg` (the app icon, which `scripts/pwa.ts` renders to the PNG icons at build time) and the browser tab icons `sword-16.png` and `sword-32.png`. Reference them root-absolute from `index.html` (`/sword-16.png`), so Vite rewrites them for the Pages base path.
+Files served as they are: `manifest.webmanifest` (the installable app), `404.html` (the site's page for a missing path: a pruned preview build sent to its PR's stable page, anything else to the game; `scripts/AGENTS.md`), `privacy.html` (what cloud saves keep and how to delete it, linked from the save slots screen and given to Google's console as the privacy policy: keep it true to `server/saves`) and the browser tab icons `sword-16.png` and `sword-32.png`. Reference them root-absolute from `index.html` (`/sword-16.png`), so Vite rewrites them for the Pages base path.
 
 The tab icons come from the supplied crimson banner artwork. Keep the bright edge of the blade and the crossguard visible at actual size on light and dark tabs. Letting the browser shrink the 464 px PNG lost both in shadow and cost 233 KiB in the offline cache. Give replacement icons new filenames because the worker matches across builds and ignores query strings.
 
-`brand/sword.png` is the supplied 464 px emblem from #1536 (commit `bd843d7e8a`). The home page uses it in development. The build emits a content-hashed 180 px WebP for the header and footer. Keep the source in its subfolder so the offline install takes only that smaller version.
+`brand/sword.png` is the supplied 464 px emblem from #1536 (commit `bd843d7e8a`). The home page uses it in development. The build emits a content-hashed 180 px WebP for the header and footer. `scripts/pwa.ts` also renders 192 and 512 px PNGs for the installed app and a 180 px Apple touch icon. Keep the full sword inside the central 80% circle on an opaque tile for launchers that mask it. The source stays in its subfolder so the offline install takes only the renditions.
 
 The rules across the game are the [root AGENTS.md](../AGENTS.md).
 
