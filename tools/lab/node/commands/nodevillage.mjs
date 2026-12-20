@@ -32,6 +32,8 @@ async function villageInNode(options, said) {
     const report = await village(page.lab, command);
     said(`${page.frames.handed} frames drawn natively, ${page.frames.reads} read back`);
     if (page.frames.unknown) said(`${page.frames.unknown} records named what no tape handed over`);
+    const { buffersHeldLines } = await import('../../headless/engine.mjs');
+    for (const line of buffersHeldLines()) said(line);
     return report;
   } finally {
     const serverSaid = await page.close();

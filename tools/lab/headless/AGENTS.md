@@ -16,7 +16,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
 | `host.mjs` | `gameHost(screen)`: Vite in middleware mode and its server-side module runner, so `load('/src/...')` imports the game's TypeScript as the page's dev server serves it, one copy of each module |
 | `page.mjs` | `standInPage`: what the game's modules read of a page as they load (`document`, `window`, storage, painting canvases by `@napi-rs/canvas`, observers, `fetch` of `file:` URLs) |
 | `unseen.mjs` | `UNSEEN`: elements nothing shows, every property a quiet stand-in |
-| `engine.mjs` | `startEngine(load)`: npm `webgpu`'s Dawn on its null backend as `navigator.gpu`, the canvas's context a null one, the game's `initRenderer` and Bulwark's wasm booted, its pipelines made at once |
+| `engine.mjs` | `startEngine(load)`: npm `webgpu`'s Dawn on its null backend as `navigator.gpu`, the canvas's context a null one, the game's `initRenderer` and Bulwark's wasm booted, its pipelines made at once; what the null device holds, by label (`buffersHeldLines`) |
 | `stage.mjs` | `stageRoom(load, id)`: a house's room built, readied and shown as `world/arena.ts` does, by the arena's own rig (`world/arenaRig.ts`), with stand-ins for what its updaters read (`G.arena`, `G.player`); `step()` is a frame of the room and the camera |
 | `hero.mjs` | `buildHero(load, classId)`: the hero as the lab's boot rolls him (his profile from the seeded `Math.random`, his gear the same as Chrome's), a `Player` put in `G.player` and `G.players` |
 | `frameServer.mjs` | `FrameServer`: Bulwark's `serve`, a process of its own: a tape on its stdin, the frame's pixels on its stdout |
@@ -104,8 +104,23 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
 - **What it measured** (`lab nodevillage --only fogOneGrey`, this PC): booted in 28 s (Chrome 44), the check 38 to
   41 s (Chrome 39), every reading Chrome's line for line; Node 2.4 GB and the server 0.2 GB at their heaviest
   (Chrome 4 to 6 GB a page). `hallEntrySteady`: 117 s (Chrome 130), its readings Chrome's within a label's text.
-  `blendedOrderSteady`: 54 s (Chrome 42), its readings Chrome's but the pixel test's stand (below). The weights
+  `blendedOrderSteady`: 54 s (Chrome 42), its readings Chrome's but the pixel test's stand (below).
+  `hallFacesSteady`: 10 s (Chrome 9), both failing alike (6 rays meet two faces in one plane, on this branch's base
+  too). `cameraOutsideHim`: 18 s, passes. `sweepWithinBudgets` fails in Chrome too, on this branch's base (12
+  readings with no budget, the houses over theirs); here it stops sooner, at a door (below). The weights
   are read on the game's own thread between its tasks, so a long check reads few of them.
+- **Open: the null device runs out of its memory.** Dawn's null backend counts every buffer and texture against a
+  cap and refuses past it ("Out of memory", `IncrementMemoryUsage` in DeviceNull.cpp:319), whatever the PC has.
+  `nodevillage` says what it holds as a run ends (`buffersHeldLines` in `engine.mjs`): after `fogOneGrey`,
+  buffers 224 MB and textures 490 MB, the frame's targets 189 MB of them and the maps 174, none of which the null
+  device ever reads (the server draws from its own). Little of it is let go and left to V8 (a few buffers a label),
+  so collecting more often changed nothing. Past the cap, `sweepWithinBudgets` failed at about 2,000 frames and a
+  batch of four checks died at 40,673, its readings lost; and a boot that waits out the warm-ups after the lobby, as
+  the lab's boot in Chrome does (`warmAll` in `node/side.mjs`), ran out before its first check. **This boot waits
+  for none of them**, so a door waits on the rooms' warm-up (`whenWarm`) and `sweepWithinBudgets` read "the
+  chairs's door never opened" where Chrome walked in. Next: things on the null device made cheaper than they say
+  (the targets and maps small, what writes to them passed by, as `passesRecordNothing` does for passes), then the
+  boot warmed as Chrome's is.
 - **Open: a frame drawn again at one moment isn't the same natively.** Four draws of the lobby at one moment, the
   eye's adaptation and the sun's shadows held, differ in 2 to 11 scattered pixels, each flipping between two values
   on alternate draws (by 0.02 to 0.06 of white). So `blendedOrderSteady`'s pixel test finds 47 pixels its shafts

@@ -79,6 +79,98 @@ function countsBackAsNone(device) {
   };
 }
 
+/** One label's buffers or textures on the null device: how many and their bytes made, destroyed, and collected
+ *  undestroyed. */
+class LabelHeld {
+  made = 0;
+  madeBytes = 0;
+  gone = 0;
+  goneBytes = 0;
+  collected = 0;
+  collectedBytes = 0;
+
+  /** The bytes neither destroyed nor collected. */
+  get heldBytes() {
+    return this.madeBytes - this.goneBytes - this.collectedBytes;
+  }
+}
+
+/** The null device's buffers and textures by kind and label (`heldCounted` in `nullGpu`): Dawn counts each against
+ *  a cap of memory and refuses past it, so what's held, and how it went, is what a run out of its memory asks. */
+export const BUFFERS_HELD = new Map();
+
+/** `key`'s tally, made as it's first asked for. */
+function heldOf(key) {
+  if (!BUFFERS_HELD.has(key)) BUFFERS_HELD.set(key, new LabelHeld());
+  return BUFFERS_HELD.get(key);
+}
+
+/** bytes a texel of a texture format, for the formats the engine makes (4 for any other) */
+const TEXEL_BYTES = {
+  r8unorm: 1, rg8unorm: 2, r16float: 2, rg16float: 4, r32float: 4, rgba16float: 8, rgba32float: 16,
+  depth16unorm: 2, rg32float: 8,
+};
+
+/** A texture's bytes as made: its texels, its layers, its samples, and a third more for its smaller levels. */
+function textureBytes(descriptor) {
+  const size = Array.isArray(descriptor.size)
+    ? { width: descriptor.size[0], height: descriptor.size[1] ?? 1, depthOrArrayLayers: descriptor.size[2] ?? 1 }
+    : descriptor.size;
+  const texels = size.width * (size.height ?? 1) * (size.depthOrArrayLayers ?? 1) * (descriptor.sampleCount ?? 1);
+  const levels = (descriptor.mipLevelCount ?? 1) > 1 ? 4 / 3 : 1;
+  return Math.round(texels * (TEXEL_BYTES[descriptor.format] ?? 4) * levels);
+}
+
+/** Each buffer and texture the device makes counted by its kind and label as made, as destroyed and as collected by
+ *  V8 undestroyed. */
+function heldCounted(device) {
+  const collected = new FinalizationRegistry(({ held, bytes, ended }) => {
+    if (ended.done) return;
+    held.collected++;
+    held.collectedBytes += bytes;
+  });
+  countMade(device, 'createBuffer', 'buffer', (descriptor) => descriptor.size, collected);
+  countMade(device, 'createTexture', 'texture', textureBytes, collected);
+}
+
+/** The device's `make` (`createBuffer`, `createTexture`) counted under `kind`, each thing weighed by `bytesOf`. */
+function countMade(device, make, kind, bytesOf, collected) {
+  const create = device[make].bind(device);
+  device[make] = (descriptor) => {
+    const made = create(descriptor);
+    const held = heldOf(`${kind} ${descriptor.label || '(none)'}`);
+    const bytes = bytesOf(descriptor);
+    const ended = { done: false };
+    held.made++;
+    held.madeBytes += bytes;
+    const destroy = made.destroy.bind(made);
+    made.destroy = () => {
+      if (!ended.done) {
+        ended.done = true;
+        held.gone++;
+        held.goneBytes += bytes;
+      }
+      return destroy();
+    };
+    collected.register(made, { held, bytes, ended });
+    return made;
+  };
+}
+
+/** The bytes held in all, then the labels holding the most, `most` of them, a line each. */
+export function buffersHeldLines(most = 6) {
+  const megabytes = (bytes) => (bytes / 1048576).toFixed(1);
+  const tallies = [...BUFFERS_HELD];
+  const sumOf = (kind) => tallies.filter(([key]) => key.startsWith(kind))
+    .reduce((sum, [, held]) => sum + held.heldBytes, 0);
+  const total = `held on the null device: buffers ${megabytes(sumOf('buffer'))} MB, `
+    + `textures ${megabytes(sumOf('texture'))} MB`;
+  const labels = tallies.sort(([, a], [, b]) => b.heldBytes - a.heldBytes).slice(0, most);
+  return [total, ...labels.map(([label, held]) => `${label}: ${megabytes(held.heldBytes)} MB held of `
+    + `${held.made} made (${megabytes(held.madeBytes)} MB), ${held.gone} destroyed, `
+    + `${held.collected} collected undestroyed`)];
+}
+
 /** A pass on the null device: whatever it's told, nothing. */
 const NOTHING_PASS = new Proxy({}, {
   get: (pass, name) => (name === 'label' ? '' : () => undefined),
@@ -115,6 +207,7 @@ export function nullGpu() {
         const device = await ownDevice(descriptor);
         copiesPassByCanvases(device.queue);
         countsBackAsNone(device);
+        heldCounted(device);
         passesRecordNothing(device);
         return device;
       };
