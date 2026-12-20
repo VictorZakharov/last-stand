@@ -21,7 +21,8 @@ import { SIGHT } from '../../../src/core/sight';
 import { coverRuleNow } from '../../../src/core/seeThrough';
 import { drawFrame, pixelLight, wholeFrame, type Canvas, type CanvasBox } from './light';
 import { toVillage } from './village';
-import { intoChamber, stands, type Stand } from './trialTunnel';
+import { intoChamber } from './trialTunnel';
+import { stands, type Stand } from './trialTunnelRules';
 
 /** the switch between the two cuts, where the commit has it (main's has none: its own cut alone) */
 const ROCK_COVER = (islandLive as { ROCK_COVER?: { on: boolean } }).ROCK_COVER ?? { on: false };

@@ -22,7 +22,8 @@ import type { Material, Mesh, Node } from '../../../src/engine/api/index.ts';
 import { builtRoom } from './roomFrame';
 import { stand } from './houses';
 import { toVillage } from './village';
-import { intoChamber, stands, type Stand } from './trialTunnel';
+import { intoChamber } from './trialTunnel';
+import { stands, type Stand } from './trialTunnelRules';
 
 /** the room cut from the camera's own eye, where the commit can say (an A/B's main can't: it always is) */
 const ROOM_CUT = (rooms as { ROOM_CUT?: { fromCamera: boolean } }).ROOM_CUT ?? { fromCamera: true };

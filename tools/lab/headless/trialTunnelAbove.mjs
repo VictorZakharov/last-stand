@@ -73,13 +73,14 @@ function standAt(staged, ground, [x, z], facing) {
   for (let k = 0; k < SETTLE; k++) staged.step();
 }
 
-/** The camera turned to `yaw`, settled, zoomed out and pitched as `tried` asks (`triedAt` in `trialTunnel.ts`). */
+/** The camera turned to `yaw`, zoomed out and pitched as `tried` asks, then settled (`triedAt` in
+ *  `trialTunnel.ts`: settled before its zoom and pitch, the boom springs out over more frames than `TURN_FRAMES`). */
 function triedAt(staged, rules, tried, yaw) {
   const { renderer, G } = staged;
   renderer.faceCamera(yaw);
-  renderer.settleCamera(G.player.pos);
   renderer.zoomBy(rules.ZOOM_OUT);
   renderer.lookBy(0, tried.pitch);
+  renderer.settleCamera(G.player.pos);
   for (let k = 0; k < rules.TURN_FRAMES; k++) staged.step();
   return G.camera.position.clone();
 }
