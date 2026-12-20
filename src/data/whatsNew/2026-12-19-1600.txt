@@ -1,0 +1,1 @@
+Choosing Four players now shows the chessboard before you start

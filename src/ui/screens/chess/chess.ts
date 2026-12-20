@@ -9,11 +9,11 @@ import { G } from '../../../state';
 import { sfx } from '../../../core/audio';
 import { input, isDown, wasPressed } from '../../../core/input';
 import { Vec3, type Node } from '../../../engine/api/index.ts';
-import { fourMatch, joinFour, leaveFour, revision, setFourLevel, startFour, stepFour } from '../../../net/fourChess';
-import { movingSide, showFour } from '../../../world/fourBoard';
+import { fourAvailable, fourMatch, joinFour, leaveFour, revision, setFourLevel, startFour, stepFour } from '../../../net/fourChess';
+import { movingSide, showFour, shownFour } from '../../../world/fourBoard';
 import { menuAction } from './chessMenu';
 import { fourSeats, seatSpot } from '../../../world/chessTable';
-import { SIDES } from '../../../chess/four';
+import { FourGame, SIDES } from '../../../chess/four';
 import { clearFour, fourCards, fourHint, fourResult, fourStatus, fourOptions, fourTouch, listenFour, selectedFour, squareAtFour } from './fourPanel';
 import { stageCamera, viewMode } from '../../../core/renderer';
 import { CLASSES } from '../../../data/classes';
@@ -220,7 +220,7 @@ function aim(cut = false): void {
   if (!chessOpen()) return;
   aimedSide = viewSide(chessMatch());
   const side = view === 'room' && chessMatch()?.visitor ? 'b' : aimedSide;
-  const shot = chessShot(view, side, G.camera.aspect, covered(), nudgeAt, fourMatch()?.mine);
+  const shot = chessShot(view, side, G.camera.aspect, covered(), nudgeAt, fourSeat());
   glideCamera(shot, G.camera, performance.now(), cut || reduced());
   stageCamera(cameraNow(performance.now()), cut || reduced());
   showHero();
@@ -264,8 +264,10 @@ function showHero(): void {
   const u = G.player.model.kit.u.uDissolve;
   const seated = G.player.sitting.sat;
   const gliding = cameraGliding(performance.now()) && !reduced();
+  // On the way overhead the lens clears the neck before it clears the crown.
+  const seatToTop = (view === 'top' && viewBefore === 'seat') || (view === 'seat' && viewBefore === 'top');
   const armsOnly = seated && gliding && G.player.model.joints
-    ? G.player.model.joints.neck.getWorldPosition(seatNeck).distanceTo(G.camera.position) < 0.38
+    ? seatToTop || G.player.model.joints.neck.getWorldPosition(seatNeck).distanceTo(G.camera.position) < 0.38
     : view === 'seat';
   showSeatedArms(seated && armsOnly ? G.player.model : null);
   if (seated) {
@@ -307,7 +309,7 @@ function followNudge(dt: number): void {
   nudgeAt.zoom += (nudgeTo.zoom - nudgeAt.zoom) * k;
   if (Math.abs(nudgeAt.yaw + nudgeAt.pitch * 7 + nudgeAt.zoom * 13 - before) < 1e-6) return;
   if (!chessOpen() || view !== 'seat' || cameraGliding(performance.now())) return;
-  const shot = chessShot(view, aimedSide ?? null, G.camera.aspect, covered(), nudgeAt, fourMatch()?.mine);
+  const shot = chessShot(view, aimedSide ?? null, G.camera.aspect, covered(), nudgeAt, fourSeat());
   glideCamera(shot, G.camera, performance.now(), true);
   stageCamera(cameraNow(performance.now()), true);
 }
@@ -370,6 +372,9 @@ function showChess(on: boolean, o: VillageObject | null = null): void {
   document.body.classList.toggle('chess-shown', on);
   if (!on) {
     if (!was) return;
+    fourPage = false;
+    clearFour();
+    showFour();
     clearRound();
     from = null;
     stageCamera(null, reduced());
@@ -550,6 +555,31 @@ function seatedSide(): Colour | undefined {
 }
 
 let fourPage = false;
+const preview = new FourGame();
+let duelView: ChessView = 'seat';
+
+function fourSeat(): number | undefined {
+  return fourMatch()?.mine ?? (shownFour() ? Math.max(0, fourSeats().findIndex(s => s === G.player.sitting.seat)) : undefined);
+}
+
+/** The picker borrows the tray, never a lobby or a chair. Reframe even if already looking straight down. */
+function previewBoard(): void {
+  const table = chessTable();
+  if (fourPage && chessOpen() && table && fourAvailable()) {
+    const opening = !shownFour();
+    showFour(table, preview);
+    if (!opening) return;
+    duelView = view;
+    if (view === 'top') aim();
+    else setView('top', true);
+  } else if (shownFour()) {
+    clearFour();
+    showFour();
+    if (view === duelView) aim();
+    else setView(duelView, true);
+  }
+}
+
 function cameraMenu(open: boolean) {
   $('#chess .ch-cam').classList.toggle('hidden', !open);
   $('#chess .ch-eye').setAttribute('aria-expanded', String(open));
@@ -810,7 +840,7 @@ function render(said?: string): void {
   $('#chess .ch-promo').classList.toggle('hidden', !promoting);
   const b1 = $<HTMLButtonElement>('#chess .ch-b1'), b2 = $<HTMLButtonElement>('#chess .ch-b2');
   if (four?.phase === 'lobby') {
-    button(b1, 'Back', () => { leaveFour(); fourSeen = revision; showFour(); render(); aim(); });
+    button(b1, 'Back', () => { leaveFour(); fourSeen = revision; render(); });
     button(b2, 'Start', four.invited.size ? null : startFour, 'primary');
   } else if (four?.phase === 'invite') {
     button(b1, null);
@@ -1099,7 +1129,7 @@ const KIND_NAMES: Record<Kind, string> = { p: 'Pawn', n: 'Knight', b: 'Bishop', 
 
 /** Name only a hit on the piece itself. A touch on the cross keeps the label up until release. */
 function nameUnderPointer(): void {
-  const four = fourMatch();
+  const four = shownFour();
   const touch = four && fourTouch;
   const x = touch?.clientX ?? input.mouse.x, y = touch?.clientY ?? input.mouse.y;
   let sq = -1, name = '';
@@ -1107,7 +1137,7 @@ function nameUnderPointer(): void {
       (touch || (!input.touchMode && !input.mouse.overUI))) {
     if (four) {
       sq = squareAtFour(x, y, true);
-      const p = four.game.board[sq];
+      const p = four.board[sq];
       if (p) name = SIDES[p.side] + ' ' + KIND_NAMES[p.kind].toLowerCase();
     } else if (!elementAt(x, y)) {
       const board = shownBoard();
@@ -1240,7 +1270,11 @@ function stepTable() {
     } else if (match.phase !== 'play') setView('top', true);
     render();
   }
-  if (t && match) {
+  if (!match) {
+    if (fourPage || shownFour()) previewBoard();
+    return;
+  }
+  if (t) {
     const last = match.game.last;
     const mover = last && match.game.board[last.to]?.side;
     const reach = mover === match.mine ? heroReach?.take : mover != null && !match.players[mover]
@@ -1423,7 +1457,7 @@ screen({
     }
     $('#chess .ch-won-ok').onclick = () => { sfx.click(); hidePrize(); };
     listenFour();
-    stepPress = pickSquares(() => !G.menuOpen && chessOpen() && !fourMatch(), pick, (sq) => standing(shownBoard())(sq), () => chosen, sq => {
+    stepPress = pickSquares(() => !G.menuOpen && chessOpen() && !shownFour(), pick, (sq) => standing(shownBoard())(sq), () => chosen, sq => {
       const m = chessMatch();
       return !promoting && ours(m) && !!m.game.legal(sq).length;
     }, hold, drop);

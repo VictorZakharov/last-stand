@@ -6,7 +6,7 @@ import { G } from '../../../state';
 import { Vec3 } from '../../../engine/api/index.ts';
 import { chessPartners, partnerName } from '../../../net/chessMatch';
 import { createFour, fourAvailable, fourMatch, inviteFour, moveFour } from '../../../net/fourChess';
-import { movingSide, pickFour, TINTS } from '../../../world/fourBoard';
+import { movingSide, pickFour, shownFour, TINTS } from '../../../world/fourBoard';
 import { fourSeats } from '../../../world/chessTable';
 import { hitBody } from './chessMarks';
 import { menuAction, seatRow } from './chessMenu';
@@ -89,18 +89,18 @@ let pointer = -1;
 export let fourTouch: PointerEvent | undefined;
 export function clearFour() { selectedFour = pointer = -1; fourTouch = undefined; }
 export function squareAtFour(clientX: number, clientY: number, piecesOnly: boolean) {
-  const t = fourMatch();
-  if (!t || elementAt(clientX, clientY)) return -1;
+  const game = shownFour();
+  if (!game || elementAt(clientX, clientY)) return -1;
   const x = 2 * clientX / innerWidth - 1, y = 1 - 2 * clientY / innerHeight;
-  return pickFour(new Vec3(x, y, -1).unproject(G.camera), new Vec3(x, y, 1).unproject(G.camera), t.game, piecesOnly, hitBody);
+  return pickFour(new Vec3(x, y, -1).unproject(G.camera), new Vec3(x, y, 1).unproject(G.camera), game, piecesOnly, hitBody);
 }
 export function listenFour() {
   addEventListener('pointerdown', e => {
     if (G.menuOpen) return;
     const t = fourMatch();
-    if (!t || e.button !== 0 || !(e.target instanceof HTMLCanvasElement) || elementAt(e.clientX, e.clientY)) return;
+    if (!shownFour() || e.button !== 0 || !(e.target instanceof HTMLCanvasElement) || elementAt(e.clientX, e.clientY)) return;
     if (e.pointerType === 'touch' && e.isPrimary) fourTouch = e;
-    if (t.phase !== 'play' || t.game.over || t.game.turn !== t.mine || movingSide(t.game) != null || !G.player.sitting.sat) return;
+    if (t?.phase !== 'play' || t.game.over || t.game.turn !== t.mine || movingSide(t.game) != null || !G.player.sitting.sat) return;
     const at = squareAtFour(e.clientX, e.clientY, false);
     if (selectedFour >= 0 && t.game.legal(selectedFour).some(m => m.to === at)) {
       moveFour(selectedFour, at);

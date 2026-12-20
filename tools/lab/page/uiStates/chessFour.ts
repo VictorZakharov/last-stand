@@ -3,6 +3,7 @@ import { home } from '../../../../src/chess/four';
 import { sfx } from '../../../../src/core/audio';
 import { input } from '../../../../src/core/input';
 import { G } from '../../../../src/state';
+import { HOME_WORDWATCH } from '../../../../src/data/houses/home';
 import { fourSeatsFit, problem } from '../../../../src/furniture/game/furniture';
 import { writeHome } from '../../../../src/game/rooms';
 import { Vec3 } from '../../../../src/engine/api/index.ts';
@@ -13,12 +14,14 @@ import { fourMatch, moveFour } from '../../../../src/net/fourChess';
 import { chessTable, fourSeats, seatSpot } from '../../../../src/world/chessTable';
 import { fourPoint, movingSide } from '../../../../src/world/fourBoard';
 import { chessOpen } from '../../../../src/ui/screens/chess/chess';
+import { shownBox } from '../../../../src/ui/kit/press';
 import { selectedFour, squareAtFour } from '../../../../src/ui/screens/chess/fourPanel';
 import { goInto, goOut, standAt } from '../decorStand';
 import type { Pictured } from '../lab';
 import { asked, caught, type Steps } from '../uiKit';
 
-const wall = { name: 'wall', what: 'treat the wall nook as four clear seats' };
+const wall = { name: 'Wall nook', what: 'treat the wall nook as four clear seats' };
+const preview = { name: 'preview', what: 'leave the duel set on the table until the lobby opens' };
 const shots: Pictured[] = [], lines: string[] = [], problems: string[] = [];
 export function click(selector: string) {
   const button = document.querySelector<HTMLElement>('#chess ' + selector);
@@ -39,19 +42,27 @@ function pointAt(type: string, at: number, height: number, pointerType = 'mouse'
 }
 
 function clearLayout() {
-  for (let z = 1; z < 12; z += .5) for (let x = -3; x <= 3; x += .5) {
-    const draft = { chess: { x, z, turn: 0 } };
+  // Move the War Table into the records hall so the chess chairs fit in the living room
+  // clear of the Wordwatch table. Face the first chair into the living room.
+  for (let z = 3.5; z >= 1; z -= .5) for (let x = -2; x <= 2; x += .5) {
+    if (Math.hypot(x - HOME_WORDWATCH.x, z - HOME_WORDWATCH.z) < 2.6) continue;
+    const draft = { chess: { x, z, turn: 2 }, war: { x: 0, z: 7, turn: 0 } };
     if (fourSeatsFit(draft) && !problem(draft)) return draft;
   }
   throw new Error('No accessible four-seat placement');
 }
+
+function dismissReport() {
+  document.querySelector<HTMLButtonElement>('#perf-ask.asking .pa-later')?.click();
+}
+
 const STATE: Steps = {
   order: 217,
   async open(lab) {
     shots.length = lines.length = problems.length = 0;
     for (const room of ['tavern', 'home'] as const) {
       await goInto(lab, room);
-      document.querySelector<HTMLButtonElement>('#perf-ask:not(.hidden) .pa-later')?.click();
+      dismissReport();
       if (room === 'home') {
         writeHome({});
         if (asked.canary || fourSeats().length || fourSeatsFit({})) problems.push('Wall nook accepted four chairs');
@@ -67,7 +78,7 @@ const STATE: Steps = {
       const spot = seatSpot(seats[0])!;
       await standAt(lab, spot.fx, spot.fz, spot.yaw);
       G.player.sitting.takeSeat(G.player, spot);
-      await lab.until(chessOpen, 400, 'Sitting did not open chess in ' + room);
+      await lab.until(chessOpen, 400, 'Sitting did not open chess in ' + room + ' at ' + spot.fx + ', ' + spot.fz);
       await lab.step(65);
       shots.push(await lab.screen(room + '-seated'));
       // Inspect both sets at a grazing angle for floating or overlapping trim.
@@ -84,14 +95,76 @@ const STATE: Steps = {
         await lab.step(3);
       };
       await corner(false);
+      const board = chessTable()!.board;
+      const tray = () => board.parent!.children.find(node =>
+        node.visible && node.children.filter(child => child.userData.piece).length === 64);
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      await lab.reduceMotion(false);
+      try {
+        if (!asked.canary) click('[data-mode="four"]');
+        await lab.step(1);
+        const cross = tray();
+        const width = cross?.scale.x;
+        if (board.visible || !cross || fourMatch()) problems.push(room + ' missing preview before choosing a game');
+        await lab.step(10);
+        if (cross && width && !(width < cross.scale.x && cross.scale.x < 1)) {
+          problems.push(room + ' tray did not expand smoothly');
+        }
+        await lab.step(60);
+        if (cross && (cross.scale.x !== 1 || tray() !== cross || fourMatch())) {
+          problems.push(room + ' tray did not settle before setup');
+        }
+      } finally {
+        await lab.reduceMotion(reduced);
+      }
+      click('[data-mode="duel"]');
+      await lab.step(70);
+      if (!board.visible || tray() || fourMatch()) problems.push(room + ' duel did not return');
       click('[data-mode="four"]');
-      await lab.step(6);
+      await lab.step(70);
+      dismissReport();
+      await lab.step(5);
       shots.push(await lab.screen(room + '-modes'));
+      if (room === 'tavern') {
+        const original = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio };
+        try {
+          const sizes = [[1920, 1080], [1024, 700], [844, 390], [1180, 820], [820, 1180], [384, 832], [360, 740]];
+          for (const [width, height] of sizes) {
+            await lab.showOn({ width, height, ratio: 1 });
+            await lab.step(65);
+            const panel = shownBox(document.querySelector('#chess .ch-box')!);
+            const right = width > height ? panel.left : width;
+            const foot = width > height ? height : panel.top;
+            for (let side = 0; side < 4; side++) {
+              const p = board.localToWorld(fourPoint(home(side, 4, 0))).project(G.camera);
+              const x = (1 + p.x) * width / 2;
+              const y = (1 - p.y) * height / 2;
+              if (x < 0 || x > right || y < 0 || y > foot) {
+                problems.push('Clipped army ' + side + ' at ' + width + 'x' + height);
+              }
+            }
+          }
+        } finally {
+          await lab.showOn(original);
+          await lab.step(65);
+        }
+      }
       const mode = room === 'home' ? 'Teams of two' : 'Free-for-all';
-      const options = [...document.querySelectorAll<HTMLButtonElement>('#chess .ch-card')];
-      const choice = options.find(b => b.textContent!.includes(mode));
-      if (!choice) throw new Error('Missing ' + mode + ' in ' + options.map(b => b.textContent));
-      choice.click();
+      function chooseMode() {
+        const options = [...document.querySelectorAll<HTMLButtonElement>('#chess .ch-card')];
+        const choice = options.find(button => button.textContent!.includes(mode));
+        if (!choice) throw new Error('Missing ' + mode + ' in ' + options.map(button => button.textContent));
+        choice.click();
+      }
+      chooseMode();
+      await lab.step(65);
+      const lobbyTray = tray();
+      click('.ch-b1');
+      await lab.step(1);
+      if (!lobbyTray || lobbyTray !== tray() || board.visible || fourMatch() || lobbyTray.scale.x !== 1) {
+        problems.push(room + ' lobby Back interrupted the cross');
+      }
+      chooseMode();
       await lab.step(65);
       const level = room === 'home' ? 'revenant' : 'wraith';
       const slider = document.querySelector<HTMLInputElement>('#chess .ch-level input');
@@ -128,6 +201,8 @@ const STATE: Steps = {
       await lab.step(65);
       const tooltip = () => document.querySelector('#tooltip:not(.hidden) .piece-name')?.textContent;
       if (!input.touchMode) {
+        // A slow frame can bring this dialog up over the far rank after we have entered the room.
+        dismissReport();
         const aim = chessTable()!.board.localToWorld(fourPoint(home(2, 3, 0)));
         aim.y += .025;
         await lab.step(5, () => ({ aim }));
@@ -250,14 +325,17 @@ const STATE: Steps = {
       if (fourMatch() || !chessTable()?.board.visible) problems.push('Duel set did not return');
       if (!document.querySelector('#chess:not(.hidden) .ch-modes:not(.hidden)')) problems.push('Leave skipped mode selection');
       if (room === 'home') break;
+      click('[data-mode="four"]');
+      await lab.step(4);
       click('.ch-x');
+      if (!board.visible || tray()) problems.push('Closing the picker kept the cross');
       await lab.until(() => !G.player.sitting.under, 200, 'Could not stand after closing picker');
       await goOut(lab);
     }
   },
   pictures: async () => shots,
   check: () => ({ lines, problems }),
-  canary: caught(wall),
+  canary: caught(wall, preview),
   async close(lab) {
     click('.ch-x');
     await lab.step(70);
