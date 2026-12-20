@@ -12,7 +12,7 @@ import { session } from '../../../../src/net/session';
 import { Playout, Smoother, Timeline, Track } from '../../../../src/net/timeline';
 import { G } from '../../../../src/state';
 import { chessOpen } from '../../../../src/ui/screens/chess/chess';
-import { chessTable, fourSeats, pieceOn, piecesMoving, seatSpot, squareWorld } from '../../../../src/world/chessTable';
+import { chessTable, fourSeats, holdingPiece, pieceOn, piecesMoving, seatSpot, squareWorld } from '../../../../src/world/chessTable';
 import { fourPoint } from '../../../../src/world/fourBoard';
 import { goInto, goOut, standAt } from '../decorStand';
 import type { Lab, Pictured } from '../lab';
@@ -71,6 +71,24 @@ async function watchDuel(lab: Lab) {
   tell('w');
   tell('b');
   await lab.step(10);
+  const send = hearerOf('chDrag')!;
+  const preview = { id: 'duel', sq: squareAt('e2'), ply: 0, x: 63, z: 0 };
+  send(preview, SIDES[2], black);
+  send({ ...preview, ply: 1 }, SIDES[1], white);
+  send({ ...preview, x: 999 }, SIDES[1], white);
+  await lab.step(3);
+  if (piecesMoving()) throw new Error('Spectator accepted a drag from the wrong side, turn or board bounds');
+  send(preview, SIDES[1], white);
+  await lab.step(3);
+  if (!piecesMoving()) throw new Error('Spectator missed the live drag');
+  await lab.step(78);
+  if (holdingPiece()) throw new Error('A stale drag did not expire');
+  // A timeout starts the return. Allow time to cross the board and lower the pawn.
+  await lab.until(() => !piecesMoving(), 60, 'Stale pawn never landed');
+  if (pieceOn(preview.sq)!.getWorldPosition(new Vec3()).distanceTo(squareWorld(preview.sq)) > .001) {
+    throw new Error('The expired drag left its pawn off the starting square');
+  }
+  await lab.step(50);
   for (const side of ['w', 'b'] as const) {
     const from = squareAt(side === 'w' ? 'e2' : 'e7'), to = squareAt(side === 'w' ? 'e4' : 'e5');
     const pawn = pieceOn(from)!;

@@ -3,22 +3,76 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT } from './paths.mjs';
 
-export async function chessTogether(pair, callPage, lines, canary, pictures) {
-  if (!canary) {
-    const errors = await playFour(pair, callPage, lines, pictures);
-    if (errors.length || pair.pages.length > 2) return errors;
+export async function chessTogether(pair, callPage, lines, canary, pictures, dragging) {
+  const failures = [];
+  const drag = dragging && (async (actor, observer, board) => {
+    const ok = await dragPawn(pair, callPage, lines, pictures, actor, observer, board, canary);
+    if (ok === canary) failures.push(board + (canary ? ' missed the withheld drag' : ' missing live grip or cancellation'));
+  });
+  if (!canary || dragging) {
+    const errors = await playFour(pair, callPage, lines, pictures && !dragging, drag);
+    if (errors.length || pair.pages.length > 2) return errors.concat(failures);
     await pair.run(90);
     await Promise.all(pair.pages.map(page => callPage(page, 'coopLeaveHouse', {})));
     await pair.run(45);
   }
   for (const venue of ['merchant', 'home']) {
-    const errors = await playAt(pair, callPage, lines, canary, venue);
+    const errors = await playAt(pair, callPage, lines, canary && !dragging, venue, drag);
+    if (dragging) return errors.concat(failures);
     if (errors.length || canary) return errors;
   }
   return [];
 }
 
-async function playFour(pair, callPage, lines, pictures) {
+// One clock, real pointer picks, only the partner's camera recorded. Swing over
+// both neighbouring files before dropping, so a replay of the ply cannot pass.
+async function dragPawn(pair, call, lines, pictures, actor, observer, board, canary) {
+  const folder = join(OUT, 'coop', 'drag-' + board);
+  if (pictures) mkdirSync(folder, { recursive: true });
+  const pages = [actor, observer];
+  const drawing = on => Promise.all(pages.map(p => call(p, 'coopDrawing', { on })));
+  await drawing(true);
+  try {
+    await Promise.all(pages.map(p => call(p, 'coopChess', { action: 'top' })));
+    await pair.run(72);
+    let captured = 0, left = 0, right = 0, worst = 0, early = false, returned = false, cancelled = false;
+    const point = (event, x = 0, rank = 0) => call(actor, 'coopChess', { action: 'read', drag: { event, x, rank } });
+    // Read the first landing before a Wisp may commit its reply at 1.45 s.
+    for (let frame = 0; frame < (board === 'four' ? 141 : 154); frame++) {
+      if (!canary) {
+        if (frame === 6 || frame === 60) await point('pointerdown');
+        if (frame === 11) await point('pointermove', 1.6, 2.3);
+        if (frame === 34) await point('pointercancel');
+        if (frame >= 66 && frame <= 112) {
+          const t = (frame - 66) / 46;
+          await point('pointermove', 2.3 * Math.sin(2 * Math.PI * t), 2 * t + 2.5 * Math.sin(Math.PI * t));
+        }
+      }
+      if (frame === 118) {
+        if (canary) await point('pointerdown');
+        await point('pointerup', 0, 2);
+      }
+      await pair.run(3);
+      const view = await call(observer, 'coopChess', { action: 'observe' });
+      if (frame < 118 && view.ply !== 0) early = true;
+      if (frame === 58) returned = view.lift < .001 && !view.ply;
+      if (frame < 34 && view.lift > .06 && view.offset > .03) cancelled = true;
+      if (frame >= 70 && frame < 118 && view.lift > .06) {
+        if (view.offset < -.03) left++;
+        if (view.offset > .03) right++;
+        worst = Math.max(worst, view.gap);
+      }
+      if (pictures) await observer.screenshot({ path: join(folder, String(captured++).padStart(4, '0') + '.jpg'),
+        type: 'jpeg', quality: 94 });
+    }
+    lines.push(board + ' observer · lifted left/right ' + left + '/' + right + ', grip ' + Math.round(1000 * worst)
+      + ' mm, cancelled lift ' + cancelled + ', returned ' + returned + ', premature ply ' + early
+      + (pictures ? ', ' + captured + ' frames at 20 fps in ' + folder : ''));
+    return cancelled && returned && !early && left >= 4 && right >= 4 && worst < .035;
+  } finally { await drawing(false); }
+}
+
+async function playFour(pair, callPage, lines, pictures, drag) {
   const [host, ...friends] = pair.pages;
   const humans = pair.pages.length, teams = humans !== 3;
   const difficulty = humans === 2 ? 'Hard' : 'Expert';
@@ -82,12 +136,13 @@ async function playFour(pair, callPage, lines, pictures) {
     await act(host, 'top');
     await advance(69);
   }
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < (drag ? 1 : 4); i++) {
     // Never inject a Wisp move. The host must choose it and replicate it to every guest.
     const player = seats.findIndex(s => s.army === i);
     if (player >= 0) {
       if (pictures && i) await advance(66);
-      await act(pair.pages[player], 'pawn');
+      if (drag && !i) await drag(pair.pages[player], pair.pages.find(p => p !== pair.pages[player]), 'four');
+      else await act(pair.pages[player], 'pawn');
     }
     if (!await waitFor((s, _, all) => s.ply === i + 1 && s.position === all[0].position, player >= 0 ? 90 : 180)) {
       return ['Positions differ at ply ' + (i + 1)];
@@ -108,11 +163,11 @@ async function playFour(pair, callPage, lines, pictures) {
   await Promise.all(friends.map(page => act(page, 'leave')));
   const lineup = [humans + ' players', ...seats[0].wisps].join(', ');
   lines.push((teams ? 'Teams' : 'Free-for-all') + ' · ' + lineup +
-    ' · four synchronized plies, seated pickers after guest left, independent exits.');
+    (drag ? ' · synchronized pawn drop.' : ' · four synchronized plies, seated pickers after guest left, independent exits.'));
   return [];
 }
 
-async function playAt(pair, callPage, lines, canary, venue) {
+async function playAt(pair, callPage, lines, canary, venue, drag) {
   const [host, guest] = pair.pages;
   const act = (page, action) => callPage(page, 'coopChess', { action });
   const both = (action) => Promise.all(pair.pages.map(page => act(page, action)));
@@ -150,10 +205,17 @@ async function playAt(pair, callPage, lines, canary, venue) {
   const { pressTogether } = await import('./coopChoiceKit.mjs');
   const black = seats[0].side === 'w' ? guest : host;
   const escape = () => pressTogether(pair, callPage, [pair.pages.indexOf(black)], 'escape');
-  await escape();
-  await pair.run(6);
-  await act(seats[0].side === 'w' ? host : guest, 'move');
-  await pair.run(155);
+  const white = seats[0].side === 'w' ? host : guest;
+  if (drag) {
+    await drag(white, black, 'duel');
+    await escape();
+    await pair.run(6);
+  } else {
+    await escape();
+    await pair.run(6);
+    await act(white, 'move');
+    await pair.run(155);
+  }
   const moved = await both('read');
   if (!moved.every(s => s.moves === 1 && !s.moving)) return ['Unfinished e4 ' + JSON.stringify(moved)];
   const behind = await act(black, 'read');
@@ -162,7 +224,7 @@ async function playAt(pair, callPage, lines, canary, venue) {
   await pair.run(6);
   const back = await act(black, 'read');
   if (back.menu || back.covered || !back.sat || back.moves !== 1) return ['Resume lost the updated board'];
-  lines.push('Black received e4 behind Pause and resumed in the same seat.');
+  if (!drag) lines.push('Black received e4 behind Pause and resumed in the same seat.');
   await act(guest, 'resign');
   await pair.run(45);
   if (!(await both('read')).every(s => s.phase === 'over' && s.sat && s.open)) return ['Lost seat or result after resignation'];

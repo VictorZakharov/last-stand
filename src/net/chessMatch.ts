@@ -115,7 +115,7 @@ export const partnerClass = (id: string): string | null => session.peers.get(id)
 const hasBoard = (room: unknown): room is Venue =>
   room === 'tavern' || room === 'library' || room === 'merchant' || room === 'home';
 const meHere = (): boolean => G.mode !== 'run' && hasBoard(G.arena?.room);
-function partnerHere(id: string): boolean {
+export function partnerHere(id: string): boolean {
   const room = G.arena?.room;
   const peer = session.peers.get(id);
   return hasBoard(room) && !!peer?.player && !peer.inRun && peer.room === ROOM_IDS.indexOf(room) + 1

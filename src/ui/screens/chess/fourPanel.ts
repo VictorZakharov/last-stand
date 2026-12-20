@@ -6,7 +6,8 @@ import { G } from '../../../state';
 import { Vec3 } from '../../../engine/api/index.ts';
 import { chessPartners, partnerName } from '../../../net/chessMatch';
 import { createFour, fourAvailable, fourMatch, inviteFour, moveFour } from '../../../net/fourChess';
-import { movingSide, pickFour, shownFour, TINTS } from '../../../world/fourBoard';
+import { fourPoint, movingSide, pickFour, shownFour, TINTS } from '../../../world/fourBoard';
+import { pointDrag, stopDrag } from '../../../net/chessDrag';
 import { fourSeats } from '../../../world/chessTable';
 import { hitBody } from './chessMarks';
 import { menuAction, seatRow } from './chessMenu';
@@ -85,18 +86,30 @@ export function fourCards(t: Match, card: Card) {
 }
 
 export let selectedFour = -1;
-let pointer = -1;
+let press: { id: number; x: number; y: number; since: number; held: boolean; reselect: boolean } | undefined;
 export let fourTouch: PointerEvent | undefined;
-export function clearFour() { selectedFour = pointer = -1; fourTouch = undefined; }
-export function squareAtFour(clientX: number, clientY: number, piecesOnly: boolean) {
+export function clearFour() {
+  if (press?.held) stopDrag();
+  press = fourTouch = undefined;
+  selectedFour = -1;
+}
+export function squareAtFour(clientX: number, clientY: number, piecesOnly: boolean, aim?: Vec3) {
   const game = shownFour();
   if (!game || elementAt(clientX, clientY)) return -1;
   const x = 2 * clientX / innerWidth - 1, y = 1 - 2 * clientY / innerHeight;
-  return pickFour(new Vec3(x, y, -1).unproject(G.camera), new Vec3(x, y, 1).unproject(G.camera), game, piecesOnly, hitBody);
+  return pickFour(new Vec3(x, y, -1).unproject(G.camera), new Vec3(x, y, 1).unproject(G.camera), game, piecesOnly, hitBody, aim);
+}
+export function stepFourPress() {
+  if (press && !press.held && performance.now() - press.since >= 140) {
+    press.held = true;
+    pointDrag(selectedFour, fourPoint(selectedFour));
+  }
 }
 export function listenFour() {
+  const aim = new Vec3();
+  const moved = (e: PointerEvent) => press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5;
   addEventListener('pointerdown', e => {
-    if (G.menuOpen) return;
+    if (G.menuOpen || press || !e.isPrimary) return;
     const t = fourMatch();
     if (!shownFour() || e.button !== 0 || !(e.target instanceof HTMLCanvasElement) || elementAt(e.clientX, e.clientY)) return;
     if (e.pointerType === 'touch' && e.isPrimary) fourTouch = e;
@@ -106,22 +119,44 @@ export function listenFour() {
       moveFour(selectedFour, at);
       clearFour();
     } else {
-      selectedFour = at !== selectedFour && t.game.board[at]?.side === t.mine ? at : -1;
-      pointer = selectedFour < 0 ? -1 : e.pointerId;
+      const reselect = at === selectedFour;
+      selectedFour = t.game.board[at]?.side === t.mine ? at : -1;
+      if (selectedFour >= 0) {
+        press = { id: e.pointerId, x: e.clientX, y: e.clientY, since: performance.now(), held: false, reselect };
+        if (e.isTrusted) e.target.setPointerCapture(e.pointerId);
+      }
     }
   }, true);
-  addEventListener('pointermove', e => { if (fourTouch?.pointerId === e.pointerId) fourTouch = e; }, true);
+  addEventListener('pointermove', e => {
+    if (fourTouch?.pointerId === e.pointerId) fourTouch = e;
+    if (press?.id !== e.pointerId || G.menuOpen) return;
+    if (!moved(e)) {
+      if (press.held) pointDrag(selectedFour, fourPoint(selectedFour));
+      return;
+    }
+    if (squareAtFour(e.clientX, e.clientY, false, aim) >= 0) {
+      press.held = true;
+      pointDrag(selectedFour, aim);
+    }
+  }, true);
   addEventListener('pointerup', e => {
     if (fourTouch?.pointerId === e.pointerId) fourTouch = undefined;
-    if (pointer !== e.pointerId) return;
-    pointer = -1;
-    const at = squareAtFour(e.clientX, e.clientY, false);
-    if (at === selectedFour) return;
-    if (fourMatch()?.game.legal(selectedFour).some(m => m.to === at)) moveFour(selectedFour, at);
+    if (press?.id !== e.pointerId) return;
+    const at = squareAtFour(e.clientX, e.clientY, false, aim);
+    const { reselect, held } = press;
+    const didMove = moved(e);
+    press = undefined;
+    if (!didMove && !held && !reselect) return;
+    if (!G.menuOpen && didMove && fourMatch()?.game.legal(selectedFour).some(m => m.to === at)) {
+      moveFour(selectedFour, at);
+    } else if (held) stopDrag();
     clearFour();
   }, true);
-  addEventListener('pointercancel', e => {
+  const cancel = (e: PointerEvent) => {
     if (fourTouch?.pointerId === e.pointerId) fourTouch = undefined;
-    if (pointer === e.pointerId) clearFour();
-  }, true);
+    if (press?.id === e.pointerId) clearFour();
+  };
+  addEventListener('pointercancel', cancel, true);
+  addEventListener('lostpointercapture', cancel, true);
+  addEventListener('blur', clearFour);
 }

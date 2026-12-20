@@ -47,6 +47,12 @@ and difficulty selection, switches to Room while players sit down, then shows th
 Use the reported frame count and rate for `out/coop/chess-<party>/%04d.jpg` starting at frame 0.
 A shorter take can leave frames from an earlier recording past the last reported frame.
 
+`coop --scenarios chess-drag --ping 100 --jitter 15 --pictures` records the other seat at 20 fps
+in `out/coop/drag-four` and, with two clients, `out/coop/drag-duel`. A touch drag on the cross and
+a mouse drag in the shop lift, cancel, then cross both neighbouring files before a legal drop.
+Check the receiving hand and pawn before release, the unchanged ply and the final move.
+`--canary` withholds the intervening drag and plays the same move on release.
+
 A pair also plays duels in Odo's shop and the Homestead. The host asks the guest through the table's opponent list.
 The guest accepts the popup and both ready up. Check that they sit on opposite sides, that e4 lands on both
 boards and that both see the resignation. With `--canary` the guest stays in the library and must get no invitation.

@@ -9,7 +9,7 @@ import { cell, shadows, top, tray } from './fourTray';
 import { lustre, polishPiece } from './chessFinish';
 import { mergeChildren } from './stillMerge';
 import { part } from './decorKit';
-import { BOARD, type ChessTable } from './chessTable';
+import { BOARD, guidePiece, type ChessTable } from './chessTable';
 
 export const TINTS = ['#d49892', '#92afcc', '#8cbda7', '#cdcdd0'];
 const CARRY_MS = 450;
@@ -57,9 +57,57 @@ function build(table: ChessTable) {
   const rings = [.012, .005, .015, .014].map((r,i) => ring(i === 1 ? 0 : r-.0025,r,32).rotateX(-Math.PI/2));
   let last = -1, selected = -2, game: FourGame | undefined, since = 0;
   let carried: Node | undefined, lifting = false;
+  let held: { n: Node; sq: number; take: Reach; origin: Vec3; target: Vec3; lift: number;
+    returning: boolean; landing: boolean; since: number; landed?: boolean } | undefined;
+  function release() {
+    if (!held) return;
+    held.n.userData.moving = false;
+    if (held.landing) {
+      node.remove(held.n);
+      if (carried) {
+        carried.position.copy(held.target);
+        carried.visible = true;
+      }
+      carried = undefined;
+      lifting = false;
+      since = -1;
+    } else held.n.position.copy(held.origin);
+    held = undefined;
+    shade();
+  }
+  function drag(sq: number, target?: Vec3, take?: Reach) {
+    if (held?.landing) return;
+    if (held && (held.sq !== sq || held.take !== take)) {
+      if (!held.lift) release();
+      else { held.returning = true; return; }
+    }
+    if (!target || !take || !game || (game.last && since >= 0)) return;
+    const man = game.board[sq], n = man && men.get(man);
+    if (!n) return;
+    if (!held) {
+      held = { n, sq, take, origin: fourPoint(sq), target, lift: 0, returning: false, landing: false, since: G.time };
+      n.userData.moving = true;
+    }
+    held.target = target;
+    held.returning = false;
+  }
   // Advance the piece before the players solve their arms. Keep the landing and
   // turn change in show(), where the panel sees the last frame of the carry.
   function advance(now: number) {
+    if (held) {
+      const h = held;
+      if (game && game.ply !== last) return;
+      if (h.take(h.n, true) || G.time - h.since > .65) {
+        const done = guidePiece(h, G.dt, h.returning ? h.origin : h.target, h.landing || h.returning);
+        if (done && h.returning) release();
+        else if (done && h.landing) {
+          h.n.userData.moving = false;
+          h.landed = true;
+        }
+        if (!h.landing) shade();
+      }
+      return;
+    }
     if (!carried || !game?.last || game.ply !== last || lifting) return;
     const m = game.last, t = Math.min(1, (now - since) / CARRY_MS);
     const u = t * t * (3 - 2 * t);
@@ -75,6 +123,13 @@ function build(table: ChessTable) {
     const changed = last !== g.ply || game !== g || selected !== choice;
     if (changed) {
       if (last !== g.ply || game !== g) {
+        if (held) {
+          if (game === g && g.ply === last + 1 && g.last?.from === held.sq && held.take === reach) {
+            held.landing = true;
+            held.returning = false;
+            held.target = fourPoint(g.last.to);
+          } else release();
+        }
         if (carried) carried.userData.moving = false;
         carried = undefined;
         lifting = !!reach;
@@ -83,7 +138,12 @@ function build(table: ChessTable) {
       last = g.ply;
       game = g;
       selected = choice;
-      for (const [p, n] of men) if (!g.board.includes(p)) { node.remove(n); men.delete(p); }
+      for (const [p, n] of men) if (!g.board.includes(p)) {
+        // A move replaces the man, including on promotion. Keep the hand on
+        // the original model until it touches down on the new square.
+        if (n !== held?.n) node.remove(n);
+        men.delete(p);
+      }
       for (const hint of hints) hint.visible = false;
       let used = 0;
       function mark(at: number, i: number) {
@@ -110,6 +170,7 @@ function build(table: ChessTable) {
           node.add(n);
         }
         const n = men.get(p)!;
+        if (n === held?.n) return;
         n.position.copy(fourPoint(at));
         if (choice === at) n.position.y += .009;
       });
@@ -119,6 +180,18 @@ function build(table: ChessTable) {
       const m = g.last, p = g.board[m.to];
       if (p) {
         carried = men.get(p)!;
+        if (held?.landing) {
+          // Let the panel see movingSide change during show(), as for a click.
+          if (held.landed) { release(); return; }
+          carried.visible = false;
+          carried.position.copy(held.n.position);
+          if (m.rook !== undefined && m.land !== undefined) {
+            const u = Math.min(1, (now - since) / 200);
+            men.get(g.board[m.land]!)!.position.copy(fourPoint(m.rook)).lerp(fourPoint(m.land), u * u * (3 - 2 * u));
+          }
+          shade();
+          return;
+        }
         const pos = carried.position;
         if (lifting) {
           pos.copy(fourPoint(m.from));
@@ -141,7 +214,7 @@ function build(table: ChessTable) {
       }
     }
   }
-  return { node, show, advance, table, men, get game() { return game; },
+  return { node, show, advance, table, men, drag, release, get game() { return game; },
     moving: (g: FourGame) => !!g.last && (game !== g || last !== g.ply || since >= 0) };
 }
 const trays = new WeakMap<ChessTable, ReturnType<typeof build>>();
@@ -150,8 +223,10 @@ export const shownFour = () => current?.game;
 let openedAt: number | undefined;
 export function stepFourCarry() { current?.advance(G.time * 1000); }
 type Reach = (piece: Node, held: boolean) => boolean;
+export function dragFour(sq: number, target?: Vec3, take?: Reach) { current?.drag(sq, target, take); }
 export function showFour(table?: ChessTable, g?: FourGame, choice = -1, reach?: Reach) {
   if (current && current.table !== table) {
+    current.release();
     current.node.visible = false;
     current.table.board.visible = true;
     current = undefined;
@@ -183,7 +258,7 @@ export function movingSide(g: FourGame) {
 
 // Use the tray's actual positions, including the rise of a selected or carried piece.
 export function pickFour(ray: Vec3, far: Vec3, g: FourGame, piecesOnly: boolean,
-  hit: (from: Vec3, dir: Vec3, foot: Vec3, high: number, radius: number) => number | null) {
+  hit: (from: Vec3, dir: Vec3, foot: Vec3, high: number, radius: number) => number | null, aim?: Vec3) {
   if (!current) return -1;
   const n = current.node;
   n.updateWorldMatrix(true, false);
@@ -194,13 +269,17 @@ export function pickFour(ray: Vec3, far: Vec3, g: FourGame, piecesOnly: boolean,
   let best = -1, distance = Infinity;
   for (let at = 0; at < g.board.length; at++) {
     const p = g.board[at], piece = p && men.get(p);
-    if (!p || !piece) continue;
+    if (!p || !piece || (aim && piece.userData.moving)) continue;
     const d = hit(ray, dir, piece.position, table.heights[p.kind] * piece.scale.y, .01);
     if (d !== null && d < distance) { best = at; distance = d; }
   }
-  if (best >= 0 || piecesOnly) return best;
+  if (best >= 0 || piecesOnly) {
+    if (best >= 0) aim?.copy(fourPoint(best));
+    return best;
+  }
   const t = (top - ray.y) / (far.y - ray.y);
   if (!(t > 0 && t < 1)) return -1;
   ray.lerp(far, t);
+  aim?.copy(ray);
   return square(Math.floor(ray.x/cell + 7), Math.floor(ray.z/cell + 7));
 }

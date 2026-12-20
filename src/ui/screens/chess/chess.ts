@@ -10,11 +10,12 @@ import { sfx } from '../../../core/audio';
 import { input, isDown, wasPressed } from '../../../core/input';
 import { Vec3, type Node } from '../../../engine/api/index.ts';
 import { fourAvailable, fourMatch, joinFour, leaveFour, revision, setFourLevel, startFour, stepFour } from '../../../net/fourChess';
-import { movingSide, showFour, shownFour } from '../../../world/fourBoard';
+import { dragFour, movingSide, showFour, shownFour } from '../../../world/fourBoard';
+import { localDrag, pointDrag, remoteDrag, sendDrag, stopDrag } from '../../../net/chessDrag';
 import { menuAction } from './chessMenu';
 import { fourSeats, seatSpot } from '../../../world/chessTable';
 import { FourGame, SIDES } from '../../../chess/four';
-import { clearFour, fourCards, fourHint, fourResult, fourStatus, fourOptions, fourTouch, listenFour, selectedFour, squareAtFour } from './fourPanel';
+import { clearFour, fourCards, fourHint, fourResult, fourStatus, fourOptions, fourTouch, listenFour, selectedFour, squareAtFour, stepFourPress } from './fourPanel';
 import { stageCamera, viewMode } from '../../../core/renderer';
 import { CLASSES } from '../../../data/classes';
 import { curioColour as colourOfCurio, DECOR, type DecorId } from '../../../data/decor';
@@ -23,7 +24,7 @@ import { itemPower, rarityIndex, rarityOf } from '../../../loot/items';
 import { offerProblem, tradeLocked } from '../../../loot/trade';
 import { ChessGame, endingText, fromFen, inCheck, kingOf, other, promotes, squareName, START_FEN, type Colour, type Kind, type Piece } from '../../../chess/rules';
 import { STAKE_MOST, type Stake } from '../../../chess/stakes';
-import { boardWorld, selectTable, chessSpot, chessTable, holdPiece, holdingPiece, returnPiece,
+import { boardWorld, selectTable, chessSpot, chessTable, holdPiece, holdingPiece, returnPiece, BOARD,
   onPieceLanded, piecesMoving, showPosition } from '../../../world/chessTable';
 import { chessReach } from '../../../world/chessReach';
 import type { Player } from '../../../entities/player';
@@ -1014,7 +1015,11 @@ function ours(m: Match | null, dropping = false): m is Match {
 
 function hold(sq: number, aim: Vec3 | null) {
   const m = chessMatch();
-  if (heroReach && ours(m, true) && !promoting) holdPiece(sq, aim, mySide(m), heroReach.take);
+  if (!heroReach || !ours(m, true) || promoting) return;
+  holdPiece(sq, aim, mySide(m), heroReach.take);
+  if (holdingPiece() && m.me) pointDrag(sq, aim ?? {
+    x: (sq % 8 - 3.5) * BOARD.sq, z: (3.5 - Math.floor(sq / 8)) * BOARD.sq,
+  });
 }
 
 function drop(to: number | null) {
@@ -1023,6 +1028,7 @@ function drop(to: number | null) {
     pick(to, true);
     return;
   }
+  stopDrag();
   returnPiece();
   chosen = null;
   if (chessOpen()) render();
@@ -1064,7 +1070,7 @@ function pick(sq: number | null, dropping = false): void {
 function play(a: number, b: number, promo?: Kind): void {
   chosen = null;
   promoting = null;
-  if (!moveMatch(a, b, promo)) returnPiece();
+  if (!moveMatch(a, b, promo)) { stopDrag(); returnPiece(); }
   render();
 }
 
@@ -1101,6 +1107,14 @@ function keepBoard(): void {
         const teller = b.watched?.sides[side].player;
         const id = teller && b.watched?.tellers.has(teller) ? teller : b.me === other(side) ? match?.with : undefined;
         peerHand(table.seats[side], id);
+      }
+      const side = b.game.turn;
+      if (b.me !== side && (b.watched || match?.with)) {
+        const drag = !b.over && remoteDrag(b.id, b.game.moves.length);
+        const hand = peers.get(table.seats[side]);
+        if (drag && hand && hand.player === partnerPlayer(drag.from)) {
+          holdPiece(drag.sq, new Vec3(drag.x / 1000, 0, drag.z / 1000), side, hand.take);
+        } else if (holdingPiece() && key === boardFor.key) returnPiece();
       }
     } else if (peers.size) releasePeers();
   }
@@ -1238,6 +1252,7 @@ function releasePeers() {
 }
 
 function releaseHands(): void {
+  stopDrag();
   returnPiece(true);
   heroReach?.release();
   releasePeers();
@@ -1331,6 +1346,13 @@ function stepTable() {
     const moving = movingSide(match.game);
     showFour(t, match.game, selectedFour, reach);
     const g = match.game;
+    stepFourPress();
+    const own = g.turn === match.mine;
+    const drag = own ? localDrag() : remoteDrag(match.id, g.ply);
+    const hand = own ? heroReach : peers.get(seats[g.turn]);
+    if (drag && drag.id === match.id && drag.ply === g.ply && hand && !g.over) {
+      dragFour(drag.sq, new Vec3(drag.x / 1000, 0, drag.z / 1000), hand.take);
+    } else dragFour(-1);
     if (movingSide(g) != null) return;
     if (moving != null) render();
     // Results belong to the landing, once per transition on each client.
@@ -1522,6 +1544,7 @@ screen({
     // Start the final carry before the visiting opponent can head home.
     keepBoard();
     stepPress();
+    sendDrag();
     tryRematch();
     stepVisit(Math.min(0.1, G.dt), chessOpen(), occupied() || boardFor.key !== 'start');
     const guest = visiting();
