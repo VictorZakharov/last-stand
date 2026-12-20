@@ -1,0 +1,1 @@
+Tree trunks stay visible when Auto raises graphics quality.
