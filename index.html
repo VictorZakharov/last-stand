@@ -2,2306 +2,341 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#050303" />
-  <title>Last Stand</title>
-  <meta name="description" content="Last Stand — a 3D wave-survival action RPG arena that runs in your browser." />
-  <!-- what a link to the game unfurls with (X, Discord, Slack, Facebook, LinkedIn): their crawlers run no script and
-       take only absolute URLs, so these are production's whole addresses, never the build's relative `./` (a PR
-       preview's nginx puts its own host in their place: server/game-preview/nginx.conf). The picture is the lab's
-       (public/AGENTS.md) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c0909" />
+  <title>Last Stand · Free browser action RPG</title>
+  <link rel="preload" as="image" href="./assets/sky-DGJ09zAW.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/crest-CleoSqB7.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/heroes-BgP2TQ_O.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/skills-DbD-RKw_.webp" fetchpriority="low">
+  <style>
+    body .skill-strip button[data-effect] span { background-image: url(./assets/skills-DbD-RKw_.webp) }
+    body .brand { background-image: url(./assets/sword-pLFT81P1.webp) }
+    body .portrait { background-image: url(./assets/heroes-BgP2TQ_O.webp) }
+    body .sky, body .classes .painting::before { background-image: url(./assets/sky-DGJ09zAW.webp) }
+  </style>
+  <meta name="description" content="Battle endless waves in Last Stand, a free 3D action RPG. Play solo or in four-player co-op, right in your browser." />
+  <link rel="canonical" href="https://last-stand.cc/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Last Stand" />
-  <meta property="og:title" content="Last Stand" />
-  <meta property="og:description" content="A 3D wave-survival action RPG that runs in your browser. Fight wave after wave, then bank your loot or push on: die and it's lost." />
+  <meta property="og:title" content="Last Stand · Free browser action RPG" />
+  <meta property="og:description" content="Meet the heroes, see the battles and play solo or with friends. Bank your loot or risk it all on one more wave." />
   <meta property="og:url" content="https://last-stand.cc/" />
-  <meta property="og:image" content="https://last-stand.cc/share.jpg" />
+  <meta property="og:image" content="https://last-stand.cc/assets/landing-BO_yLG18.jpg" />
   <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="A warrior fighting Mossbacks in the Thornwood, wave 3" />
+  <meta property="og:image:alt" content="Last Stand with the Mage, Warrior and Ranger beneath a sky of embers" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Last Stand" />
-  <meta name="twitter:description" content="A 3D wave-survival action RPG that runs in your browser. Fight wave after wave, then bank your loot or push on: die and it's lost." />
-  <meta name="twitter:image" content="https://last-stand.cc/share.jpg" />
-  <meta name="twitter:image:alt" content="A warrior fighting Mossbacks in the Thornwood, wave 3" />
+  <meta name="twitter:title" content="Last Stand · Free browser action RPG" />
+  <meta name="twitter:description" content="Meet the heroes, see the battles and play solo or with friends. Bank your loot or risk it all on one more wave." />
+  <meta name="twitter:image" content="https://last-stand.cc/assets/landing-BO_yLG18.jpg" />
+  <meta name="twitter:image:alt" content="Last Stand with the Mage, Warrior and Ranger beneath a sky of embers" />
   <link rel="icon" type="image/png" sizes="16x16" href="./sword-16.png" />
   <link rel="icon" type="image/png" sizes="32x32" href="./sword-32.png" />
-  <!-- installable, offline game: the build adds the Apple touch icon and the service worker (scripts/pwa.ts) -->
   <link rel="manifest" href="./manifest.webmanifest" />
-  <meta name="apple-mobile-web-app-title" content="Last Stand" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <script>
+    // Old invites, Google returns and installed shortcuts used the root. Keep the whole game URL intact.
+    const query = new URLSearchParams(location.search);
+    const gameKeys = ['room', 'net', 'server', 'renderer', 'go', 'at', 'intro', 'hdr', 'fullscreen', 'keyboardLock'];
+    if (location.pathname.endsWith('/play/')) {
+      location.replace('../play' + location.search + location.hash);
+    } else if (gameKeys.some(key => query.has(key)) || /^#cloud-google(-error)?=/.test(location.hash)
+        || navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) {
+      location.replace('./play' + location.search + location.hash);
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <!-- not render-blocking: the loading screen must paint even while the fonts are slow. Asked for as it always was:
-       the offline worker players have keeps a copy that answers only a request like it (tools/lab `pwa`) -->
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'; document.fonts.load('900 1em Cinzel').finally(() => document.documentElement.classList.add('fonts-ready'))" />
-  <!-- the logo waits for its font (no visible swap from the fallback), but not forever -->
-  <script>setTimeout(() => document.documentElement.classList.add('fonts-ready'), 3000);</script>
-  <!-- Loading screen styles inline, so it shows before the bundle has loaded. Everything that
-       moves animates transform/opacity only: those keep running on the compositor while a
-       loading step blocks the main thread. -->
-  <style>html,body{background:#050303}:root{--cursor-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fff0c4'/%3E%3Cstop offset='.5' stop-color='%23d4a65c'/%3E%3Cstop offset='1' stop-color='%236e4519'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M4.7 6v14.2M5 5.8l9.5 8.7' stroke='%23fff7de' stroke-opacity='.5' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");--cursor-hand-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fffaec'/%3E%3Cstop offset='.5' stop-color='%23f2c464'/%3E%3Cstop offset='1' stop-color='%23935a1c'/%3E%3C/linearGradient%3E%3Cfilter id='f' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeGaussianBlur stdDeviation='1.3'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='%23ff7a20' stroke='%23ff7a20' stroke-width='2' stroke-linejoin='round' filter='url(%23f)'/%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M4.7 6v14.2M5 5.8l9.5 8.7' stroke='%23fffbea' stroke-opacity='.7' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");--cursor-resize-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fff0c4'/%3E%3Cstop offset='.5' stop-color='%23d4a65c'/%3E%3Cstop offset='1' stop-color='%236e4519'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M16 2l7 8h-4.5v3.5H26v5h-7.5V22H23l-7 8-7-8h4.5v-3.5H6v-5h7.5V10H9z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M16 4.6v7.4M8 15.2h7' stroke='%23fff7de' stroke-opacity='.5' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");--cursor:var(--cursor-art) 3 2, default;--cursor-hand:var(--cursor-hand-art) 3 2, pointer;--cursor-resize:var(--cursor-resize-art) 16 16, row-resize}html{cursor:var(--cursor)}#loading{--u:max(.6px, min(100vw / 1500, 100vh / 780))}@media (orientation:portrait) and (width<=1000px){#loading{--u:max(.6px, min(1.25px, 100vw / 720))}}@media (height<=520px){#loading{--u:max(.6px, min(1px, 100vh / 520, 100vw / 1150))}}#loading{z-index:100;color:#c9b8a6;--scene:min(128vw, 177.47vh);--p:.025;font-family:Alegreya Sans,system-ui,sans-serif;position:fixed;inset:0;overflow:hidden}#loading .ld-back{pointer-events:none;isolation:isolate;background:radial-gradient(at 50% 40%,#0e0906,#060607 72%);position:absolute;inset:0;overflow:hidden}#loading.done{pointer-events:none}#loading.done>.ld-back,#loading.done.plain{opacity:0;transition:opacity .9s}#loading.blowing>:is(.ld-sub,.ld-tip,.ld-gh,.ld-powered){opacity:0;transition:opacity .4s}#loading .ld-logo{width:var(--scene);aspect-ratio:1670/941;position:absolute;top:50%;left:50%;translate:-50% -50%}#loading .ld-shield{width:100%;height:100%;position:absolute;inset:0}#loading.no-art .ld-logo:before{content:"Last Stand";text-align:center;color:#efc78e;width:100%;font:700 min(10vw,15vh) Georgia,serif;position:absolute;bottom:52%}#loading:not(.painted) .ld-fill{background:linear-gradient(#f9c987,#b45222) 50%/100% 2px no-repeat}#loading .ld-flag{z-index:1;aspect-ratio:448/400;width:min(54vw,51vh);position:absolute;top:-4%;left:-2.5%}#loading .ld-flag.b{aspect-ratio:320/424;width:min(43vw,37vh);top:30%;left:auto;right:-1%}#loading .ld-flag>div{transform-origin:0 0;position:absolute;top:100%;left:0;transform:rotate(-45deg)translateY(-50%)}#loading .ld-flag canvas{transform-origin:0 0;height:100%;position:absolute;top:0}#loading .ld-smoke{opacity:.85;width:86%;height:50%;animation:7s ease-in-out -5s infinite alternate ld-drift;position:absolute;bottom:-9%;left:-14%}#loading .ld-smoke.b{animation-duration:9s;animation-direction:alternate-reverse;left:auto;right:-14%}#loading .ld-plume{animation:linear infinite ld-roll;position:absolute;translate:-50% -50%}#loading .ld-plume.r{animation-name:ld-roll-r}#loading .ld-sparks{pointer-events:none;animation:linear infinite ld-sparks-a;position:absolute}#loading .ld-sparks.a{width:100%;height:100%;inset:0}#loading .ld-sparks.l{z-index:2;width:36%;height:70%;animation-name:ld-sparks-l;bottom:-10%;left:-2%}#loading .ld-sparks.r{z-index:2;width:36%;height:70%;animation-name:ld-sparks-r;bottom:-10%;right:-2%}#loading .ld-flare{aspect-ratio:3;background:radial-gradient(#ffebc9 0%,#ff8a3440 6%,#fc520b12 22%,#0000 68%);width:16%;animation:4s ease-in-out infinite ld-glint;position:absolute;translate:-50% -50%}#loading .ld-bar{--tip:calc(523 / 1088 * 100%);--gap:calc(34 / 1088 * 100%);--run:calc(100% - var(--gap));width:65.1497%;height:6.80128%;position:absolute;top:47.2901%;left:17.6647%}#loading .ld-side{--skip:0%;--edge:calc(var(--skip) + var(--p) * var(--run));clip-path:inset(0 calc(100% - var(--tip)) 0 0);position:absolute;inset:0}#loading .ld-side.b{--skip:var(--gap);clip-path:inset(0 0 0 calc(var(--tip) + var(--gap)))}#loading .ld-bar :is(.ld-window,canvas,.ld-fill){width:100%;height:100%;transition:transform .35s ease-out;position:absolute;inset:0}#loading .ld-window{transform:translateX(calc(var(--edge) - 100%));overflow:hidden}#loading .ld-window canvas{transform:translateX(calc(100% - var(--edge)))}#loading .ld-side .ld-fill{left:var(--skip);width:var(--run);transform:translateX(calc((var(--p) - 1) * 100%));background:radial-gradient(4.6% 46% at 100%,#fffef2 5%,#ffda73d9 20%,#f604 52%,#0000 82%)}#loading .ld-crystal{opacity:0;width:3.59281%;height:6.80128%;position:absolute;top:47.2901%;left:82.8144%}#loading .ld-burst{aspect-ratio:1;opacity:0;background:radial-gradient(49% 3%,#fff,#85f5ff85 24%,#0000),radial-gradient(2% 32%,#fff,#8bebff75 24%,#0000),radial-gradient(circle,#e6ffff 1%,#5ceaff91 10%,#009dff35 26%,#0000 65%);width:13%;position:absolute;top:50.6908%;left:84.3114%;translate:-50% -50%}#loading.painted.charged .ld-crystal{opacity:1}#loading.charged .ld-fill{opacity:0}@media (prefers-reduced-motion:no-preference){#loading.painted.charged .ld-burst{animation:.55s ease-out both ld-ignite}}@keyframes ld-ignite{0%{opacity:0;transform:scale(.25)}28%{opacity:1;transform:scale(1.15)}to{opacity:.5;transform:scale(.78)}}.logo-art{aspect-ratio:700/330;position:relative}.logo-art svg{width:100%;height:100%;position:absolute;inset:0;overflow:visible}#loading .ld-powered{font-family:Cinzel,Georgia,serif;font-size:max(9px, calc(10 * var(--u)));letter-spacing:.18em;text-transform:uppercase;color:#af9480;opacity:.7;position:absolute;bottom:2vh;left:2vw}#loading .ld-gh{align-items:center;gap:calc(6 * var(--u));min-height:28px;padding:0 calc(6 * var(--u));font-family:Cinzel,Georgia,serif;font-size:calc(11 * var(--u));letter-spacing:.2em;text-transform:uppercase;color:#8f7f70;opacity:.7;font-weight:700;text-decoration:none;transition:opacity .2s,color .2s;display:flex;position:absolute;bottom:1.4vh;right:2vw}#loading .ld-gh svg{width:max(14px, calc(15 * var(--u)));height:max(14px, calc(15 * var(--u)));fill:currentColor}#loading .ld-gh:hover,#loading .ld-gh:focus-visible{opacity:1;color:#c9b8a6}#loading.done .ld-gh{opacity:0}#loading .ld-sub{width:100%;font:700 max(11px, calc(13 * var(--u))) "Cinzel", Georgia, serif;text-align:center;color:#dfb98e;letter-spacing:.23em;text-transform:uppercase;text-shadow:0 1px 4px #000;position:absolute;top:87%}#loading .ld-tip{text-align:center;width:96%;font-style:italic;font-size:max(11px, calc(15 * var(--u)));opacity:0;color:#cbb09b;text-shadow:0 1px 4px #000;transition:opacity .6s;position:absolute;top:90.5%;left:2%}#loading .ld-tip.on{opacity:1}#loading .ld-tip b{color:#e08050;letter-spacing:.16em;margin-right:.6em;font-size:.8em;font-style:normal}#loading.failed :is(.ld-bar,.ld-tip,.ld-powered){display:none}#loading.failed .ld-sub{box-sizing:border-box;color:#ffcdac;text-transform:none;letter-spacing:normal;overflow-wrap:anywhere;background:#080606ee;max-width:44em;max-height:calc(45% - 42px);padding:1em;font:16px/1.35 system-ui,sans-serif;top:55%;left:50%;overflow:auto;translate:-50%}@keyframes ld-drift{0%{opacity:.7;transform:translate(-9%,8%)scale(1)}to{opacity:1;transform:translate(9%,-12%)scale(1.25)}}@keyframes ld-roll{0%{opacity:0;transform:translate(-14%,24%)rotate(-18deg)scale(.75)}26%{opacity:.94}65%{opacity:.8}to{opacity:0;transform:translate(26%,-37%)rotate(24deg)scale(1.55)}}@keyframes ld-roll-r{0%{opacity:0;transform:translate(14%,24%)rotate(18deg)scale(.75)}26%{opacity:.94}65%{opacity:.8}to{opacity:0;transform:translate(-26%,-37%)rotate(-24deg)scale(1.55)}}@keyframes ld-sparks-l{0%{opacity:0;transform:translateY(14%)scale(.92)}20%{opacity:.95}55%{opacity:.82;transform:translate(12%,-22%)scale(1.02)}to{opacity:0;transform:translate(20%,-52%)scale(.94)}}@keyframes ld-sparks-r{0%{opacity:0;transform:translateY(14%)scale(.92)}20%{opacity:.95}55%{opacity:.82;transform:translate(-12%,-22%)scale(1.02)}to{opacity:0;transform:translate(-20%,-52%)scale(.94)}}@keyframes ld-sparks-a{0%{opacity:0;transform:translate(-2%,12%)}22%{opacity:.85}60%{opacity:.72;transform:translate(3%,-14%)}to{opacity:0;transform:translate(6%,-34%)}}@keyframes ld-glint{0%,65%,to{opacity:0;transform:scale(.5)}80%{opacity:.96;transform:scale(1.3)}}@media (height<=720px){#loading .ld-sub{top:86%}#loading .ld-gh{bottom:0;right:1%}#loading .ld-tip{width:64%;top:90%;left:18%}}@media (height<=480px){#loading .ld-sub{top:85%}#loading .ld-tip{width:55%;line-height:1.15;top:90%;left:22.5%}}@media (orientation:portrait){#loading .ld-flag.b{width:min(31vw,21vh);top:auto;bottom:0}#loading .ld-smoke{width:135%;height:32%}#loading .ld-plume{min-width:110%}#loading .ld-sub{top:74%}#loading .ld-tip{text-shadow:0 1px 3px #000;width:64%;line-height:1.35;top:79%;left:18%}#loading .ld-gh{right:3%}}@media (prefers-reduced-motion:reduce){#loading :is(.ld-sparks,.ld-flare,.ld-smoke){animation:none}#loading :is(.ld-sparks,.ld-flare,.ld-plume){display:none}#loading .ld-flag canvas{transform:none!important}}</style>
-  <script type="module" crossorigin src="./assets/index-QgwsIxOM.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/meshopt_simplifier-D1bVA_9v.js">
-  <link rel="modulepreload" crossorigin href="./assets/api-DBhqHRHc.js">
-  <link rel="modulepreload" crossorigin href="./assets/textures-B6ubwDOU.js">
-  <link rel="modulepreload" crossorigin href="./assets/pose-CiOgkp51.js">
-  <link rel="modulepreload" crossorigin href="./assets/chairs-CjWdy8sJ.js">
-  <link rel="modulepreload" crossorigin href="./assets/wall-DX4OVmrT.js">
-  <link rel="modulepreload" crossorigin href="./assets/chairFieldGate-C6t-c4ki.js">
-  <link rel="modulepreload" crossorigin href="./assets/webglLinks-CQtFhFO4.js">
-  <link rel="modulepreload" crossorigin href="./assets/treant-bdyoMw1k.js">
-  <link rel="modulepreload" crossorigin href="./assets/brute-DAuA_s7Y.js">
-  <link rel="modulepreload" crossorigin href="./assets/projectiles-BgJXVFAL.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-BgQo7bOe.css">
-  <script id="boot-fullscreen">(() => {
-/** Self-contained because the build serializes this function into a classic script before any game imports. */
-function installBootFullScreen(force = false) {
-	if (window.__bootFullScreen) return;
-	const events = [
-		"pointerdown",
-		"pointerup",
-		"keydown"
-	];
-	const state = {
-		pending: null,
-		entered: false,
-		stop
-	};
-	window.__bootFullScreen = state;
-	function stop() {
-		for (const type of events) window.removeEventListener(type, gesture, true);
-	}
-	function gesture(event) {
-		if (state.pending || state.entered || document.fullscreenElement) return;
-		// A fullscreen button handles its own click. Entering on pointerdown would make that click exit again.
-		if (event.target instanceof Element && event.target.closest("#btn-fullscreen, #btn-full")) return;
-		if (event instanceof KeyboardEvent) {
-			if (event.key === "Escape") return;
-		} else if (event instanceof PointerEvent) {
-			const mouse = event.pointerType === "mouse";
-			if (event.type === "pointerdown" ? !mouse : mouse) return;
-		} else return;
-		try {
-			// Request synchronously inside the activating event; saving the gesture for boot loses user activation.
-			state.pending = document.documentElement.requestFullscreen({ navigationUI: "hide" });
-			void state.pending.then(() => {
-				state.entered = true;
-				state.pending = null;
-				stop();
-			}, () => {
-				state.pending = null;
-			});
-		} catch {
-			state.pending = null;
-		}
-	}
-	const off = document.cookie.split(";").some((part) => part.trim() === "last-stand-auto-full-screen=off");
-	// A standalone app can still enter HTML fullscreen; a fullscreen display-mode window is there already.
-	if (!document.fullscreenEnabled || off || matchMedia("(display-mode: fullscreen)").matches) return;
-	if (!force && (navigator.webdriver || new URLSearchParams(location.search).get("fullscreen") === "0")) return;
-	for (const type of events) window.addEventListener(type, gesture, true);
-}
-installBootFullScreen();
-
-})();</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <style>:root{--cursor-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fff0c4'/%3E%3Cstop offset='.5' stop-color='%23d4a65c'/%3E%3Cstop offset='1' stop-color='%236e4519'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M4.7 6v14.2M5 5.8l9.5 8.7' stroke='%23fff7de' stroke-opacity='.5' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");--cursor-hand-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fffaec'/%3E%3Cstop offset='.5' stop-color='%23f2c464'/%3E%3Cstop offset='1' stop-color='%23935a1c'/%3E%3C/linearGradient%3E%3Cfilter id='f' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeGaussianBlur stdDeviation='1.3'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='%23ff7a20' stroke='%23ff7a20' stroke-width='2' stroke-linejoin='round' filter='url(%23f)'/%3E%3Cpath d='M3 2v22.5l5.6-5.2 4 8.5 4-1.8-3.9-8.4H20z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M4.7 6v14.2M5 5.8l9.5 8.7' stroke='%23fffbea' stroke-opacity='.7' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");--cursor-resize-art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='.8' y2='1'%3E%3Cstop offset='0' stop-color='%23fff0c4'/%3E%3Cstop offset='.5' stop-color='%23d4a65c'/%3E%3Cstop offset='1' stop-color='%236e4519'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M16 2l7 8h-4.5v3.5H26v5h-7.5V22H23l-7 8-7-8h4.5v-3.5H6v-5h7.5V10H9z' fill='url(%23g)' stroke='%23140c05' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M16 4.6v7.4M8 15.2h7' stroke='%23fff7de' stroke-opacity='.5' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E");--cursor:var(--cursor-art) 3 2, default;--cursor-hand:var(--cursor-hand-art) 3 2, pointer;--cursor-resize:var(--cursor-resize-art) 16 16, row-resize}html{cursor:var(--cursor)}</style>
+  <script type="module" crossorigin src="./assets/index-DfR9x-2J.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-CRtnTob7.css">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 </head>
-<body>
-  <!-- The lobby's "LAST STAND" logo: brushed steel lit as a bevel over a crimson glow -->
-  <svg class="svg-defs" width="0" height="0" aria-hidden="true" style="position:absolute">
-    <defs>
-      <linearGradient id="logo-steel" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#fbfbfd"/><stop offset=".38" stop-color="#a9aeb6"/><stop offset=".5" stop-color="#3b3d44"/>
-            <stop offset=".56" stop-color="#8d6660"/><stop offset=".72" stop-color="#d7d9de"/><stop offset="1" stop-color="#595b63"/>
-          </linearGradient>
-      <filter id="logo-metal" x="-10%" y="-20%" width="120%" height="140%" color-interpolation-filters="sRGB">
-            <!-- brushed grain -->
-            <feTurbulence type="fractalNoise" baseFrequency=".9 .035" numOctaves="2" seed="11" result="noise"/>
-            <feColorMatrix in="noise" values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .55 0" result="grain"/>
-            <feComposite in="grain" in2="SourceGraphic" operator="in" result="grainIn"/>
-            <feBlend in="grainIn" in2="SourceGraphic" mode="multiply" result="base"/>
-            <!-- bevel: light the blurred glyph alpha as a height map -->
-            <feGaussianBlur in="SourceAlpha" stdDeviation="2.2" result="height"/>
-            <feSpecularLighting in="height" surfaceScale="5" specularConstant="1.2" specularExponent="22" lighting-color="#fff4ec" result="spec">
-              <feDistantLight azimuth="235" elevation="42"/>
-            </feSpecularLighting>
-            <feComposite in="spec" in2="SourceAlpha" operator="in" result="specIn"/>
-            <feComposite in="base" in2="specIn" operator="arithmetic" k2="1" k3=".9" result="lit"/>
-            <!-- dark forged rim and a drop shadow -->
-            <feMorphology in="SourceAlpha" operator="dilate" radius="3" result="fat"/>
-            <feFlood flood-color="#120606"/><feComposite in2="fat" operator="in" result="rim"/>
-            <feGaussianBlur in="fat" stdDeviation="5" result="soft"/>
-            <feOffset in="soft" dy="6" result="drop"/>
-            <feFlood flood-color="#000" flood-opacity=".85"/><feComposite in2="drop" operator="in" result="shadow"/>
-            <feMerge><feMergeNode in="shadow"/><feMergeNode in="rim"/><feMergeNode in="lit"/></feMerge>
-          </filter>
-      <filter id="logo-glow-blur" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="14"/></filter>
-      <g id="village-words"><text font-family="Cinzel, Georgia, serif" font-weight="900" text-anchor="middle" x="350" y="112" font-size="104" letter-spacing="4" textLength="670" lengthAdjust="spacingAndGlyphs">WARDENHOLLOW</text></g>
-      <g id="logo-words"><text font-family="Cinzel, Georgia, serif" font-weight="900" text-anchor="middle" x="350" y="118" font-size="104" letter-spacing="14" textLength="400" lengthAdjust="spacingAndGlyphs">LAST</text><text font-family="Cinzel, Georgia, serif" font-weight="900" text-anchor="middle" x="350" y="282" font-size="170" letter-spacing="10" textLength="640" lengthAdjust="spacingAndGlyphs">STAND</text><text font-family="Cinzel, Georgia, serif" font-weight="900" text-anchor="middle" x="350" y="118" font-size="104" letter-spacing="14" textLength="400" lengthAdjust="spacingAndGlyphs">LAST</text><text font-family="Cinzel, Georgia, serif" font-weight="900" text-anchor="middle" x="350" y="282" font-size="170" letter-spacing="10" textLength="640" lengthAdjust="spacingAndGlyphs">STAND</text></g>
-    </defs>
+<body id="overview">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="key" viewBox="0 0 48 48">
+      <path d="M24 2 36 14 24 26 12 14Z M24 9 29 14 24 19 19 14Z M24 26v19m0-5h9v-6h-4m-5-5h-4"/>
+    </symbol>
+    <symbol id="blades" viewBox="0 0 48 48">
+      <path d="m7 6 9 3 21 24-4 4L9 15Z M29 40l11-11m-5 6 8 8M27 17l6-8 9-3-3 9-8 7M18 26l-7 7 4 4 7-7m-3 10L8 29m5 6-8 8"/>
+    </symbol>
+    <symbol id="party" viewBox="0 0 48 48">
+      <circle cx="24" cy="15" r="7"/><path d="M11 40v-3a13 13 0 0 1 26 0v3zM13 14a6 6 0 1 0 0 12A10 10 0 0 0 3 36h4m28-22a6 6 0 1 1 0 12 10 10 0 0 1 10 10h-4"/>
+    </symbol>
+    <symbol id="restore" viewBox="0 0 24 24">
+      <path d="M10 3v7H3m11-7v7h7M10 21v-7H3m11 7v-7h7" fill="none" stroke="currentColor" stroke-width="2"/>
+    </symbol>
+    <symbol id="book" viewBox="0 0 24 24">
+      <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14M5 9l4 .5m-4 3 4 .5m6-3.5 4-.5m-4 4 4-.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24">
+      <path d="m9 4 8 8-8 8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    </symbol>
+    <symbol id="expand" viewBox="0 0 24 24">
+      <path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" fill="none" stroke="currentColor" stroke-width="2"/>
+    </symbol>
   </svg>
-  <div id="game"></div>
-
-  <!-- Optional performance, network and battle log overlays (pause menu toggles), stacked down the left; shown
-       once the loading screen has left (main.ts) -->
-  <div id="diag" class="booting">
-  <div id="perf" class="hidden" role="button" tabindex="0" title="Click to copy a performance report">
-    <div class="pf-head"><b data-p="fps">--</b><i>FPS</i><span class="pf-ms"><b data-p="ms">--</b> ms · p95 <b data-p="p95">--</b></span></div>
-    <div class="pf-graph">
-      <svg viewBox="0 0 160 40" preserveAspectRatio="none" aria-hidden="true">
-        <line x1="0" y1="1" x2="160" y2="1"></line><line x1="0" y1="20" x2="160" y2="20"></line>
-        <path class="pf-line" d=""></path>
-      </svg>
-      <span class="pf-top" data-p="top">60</span><span class="pf-mid" data-p="mid">30</span>
-    </div>
-    <div class="pf-sub">15s avg <b data-p="avg">--</b> · 1% low <b data-p="low">--</b></div>
-    <dl>
-      <dt>CPU</dt><dd><b data-p="cpu">--</b> ms</dd>
-      <dt>GPU</dt><dd><b data-p="gpu">--</b> ms</dd>
-      <dt>Draws</dt><dd data-p="calls">--</dd>
-      <dt>Tris</dt><dd data-p="tris">--</dd>
-      <dt>Shaders</dt><dd data-p="progs">--</dd>
-      <dt>Geo / Tex</dt><dd><span data-p="geo">--</span> / <span data-p="tex">--</span></dd>
-      <dt>Canvas</dt><dd data-p="res">--</dd>
-      <dt>Quality</dt><dd data-p="quality">--</dd>
-      <dt>Foes / Proj / Fx</dt><dd data-p="ents">--</dd>
-    </dl>
-    <div class="pf-gpu" data-p="gpuname"></div>
-    <div class="pf-copy" data-p="copy"><span class="mouse-only">Click</span><span class="touch-inline">Tap</span> to copy a report</div>
-  </div>
-  <div id="net" class="hidden"></div>
-  <div id="blog" class="hidden"></div>
-  </div>
-
-  <!-- In-run HUD -->
-  <div id="hud" class="hidden">
-    <div id="minimap-wrap">
-      <div class="mm-title">The Last Stand</div>
-      <canvas id="minimap" width="200" height="200"></canvas>
-      <!-- the minimap zoomed out and in (ui/minimapZoomButtons.ts: drawn by the engine in the round's foot corners) -->
-      <button id="mm-zoom-out" type="button" aria-label="Zoom the minimap out">&minus;</button>
-      <button id="mm-zoom-in" type="button" aria-label="Zoom the minimap in">+</button>
-      <div class="objectives">
-        <div class="obj-title">Objectives</div>
-        <div class="obj-line"><span class="box"></span><span class="obj-text">Prepare yourself</span></div>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="#overview" aria-label="Last Stand home"></a>
+      <nav aria-label="Main" id="sections">
+        <a href="#overview" aria-current="location">Overview</a>
+        <a href="#gameplay">Gameplay</a>
+        <a href="#heroes">Heroes</a>
+        <a href="#updates">What’s new</a>
+      </nav>
+      <div class="join">
+        <span id="online" role="status"><small>Players</small><strong>Checking…</strong></span>
+        <a class="play" href="./play">Play</a>
       </div>
-      <div id="spoils">
-        <div class="sp-title">Unbanked spoils <b class="sp-count">0</b></div>
-        <div class="sp-list"></div>
-      </div>
-      <!-- the first visit's training (ui/training.ts): its steps, ticked as they're done, under the village's minimap -->
-      <div id="training" class="hidden" role="status">
-        <div class="tr-title">Training</div>
-        <ol class="tr-steps"></ol>
-        <div class="tr-finished">Training complete: the portals are open.</div>
-        <button class="link tr-skip">Skip training</button>
-      </div>
-      <!-- Hollis's hunt (ui/questTracker.ts): its count beside the training's own card -->
-      <div id="quest" class="hidden" role="status">
-        <div class="q-title">Quest</div>
-        <button class="q-fold" aria-expanded="true" aria-label="Fold the quest">Fold</button>
-        <div class="q-count"></div>
-        <div class="q-hint"></div>
-        <div class="q-next"></div>
-        <div class="q-done"></div>
-      </div>
-    </div>
-
-    <div id="crosshair" class="hidden"></div>
-    <div id="charge-ring" class="hidden" aria-hidden="true"><b class="cr-right"><i></i></b><b class="cr-left"><i></i></b></div>
-    <div id="look-hint" class="hidden">Click to look around</div>
-
-    <div id="banner" class="hidden"><div class="b-title"></div><div class="b-sub"></div></div>
-    <!-- a duel (ui/duelHud.ts): the score either side of the round's badge, and the match's result -->
-    <div id="duel-score" class="hidden" role="status">
-      <span class="ds-a"></span><span class="ds-mid"><b class="ds-points"></b><i class="ds-note"></i></span><span class="ds-b"></span>
-    </div>
-    <div id="duel-result" class="hidden" role="status">
-      <div class="dr-title"></div><div class="dr-who"></div><div class="dr-score"></div><div class="dr-note"></div><div class="dr-back"></div><button class="dr-now">Back now</button>
-    </div>
-
-    <div id="buffs"></div>
-    <div id="wavebadge" class="gem"><span class="gem-label">Wave</span><span class="gem-num">1</span><span class="gem-mode"></span></div>
-    <div id="bottombar">
-      <div class="bar life"><div class="fill"></div><div class="lag"></div><span class="txt"></span><span class="bar-label">Health</span></div>
-      <div id="hotbar"></div>
-      <!-- the bag's chevron: opens the skill book over the bar to remap its keys (ui/loadoutEditor.ts; the bag open alone) -->
-      <button id="bb-toggle" aria-expanded="false" aria-controls="lo-book" title="Remap keys" aria-label="Remap keys"><svg viewBox="0 0 20 12" aria-hidden="true"><path d="M3 9.5l7-6.5 7 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <!-- over the bar: the Frenzy's pips, and under them the skill book while it's open (moved here with the bag open) -->
-      <div class="bb-above">
-        <!-- the warrior's Frenzy with both hands empty (ui/hud.ts, combat/frenzy.ts): a pip a stack, orange to deep red -->
-        <div id="frenzy" class="hidden" role="meter" aria-label="Frenzy" aria-valuemin="0"><span class="fz-label">Frenzy</span><div class="fz-pips"></div></div>
-        <div class="bb-book"></div>
-      </div>
-      <div class="bar energy"><div class="fill"></div><span class="txt"></span><span class="bar-label">Energy</span></div>
-    </div>
-
-    <!-- bank or continue (ui/hud.ts showDecision): unfolds from the wave badge, folds down to its
-         buttons after a while (not for a new player: ui/choiceLesson.ts), and back into the badge once chosen.
-         What each choice stakes is a small line inside its button (.stake), in main's height; never what an unbanked item is -->
-    <div id="decision" class="hidden">
-      <div class="dc-details"><div>
-        <div class="dc-title">The wave is broken</div>
-        <div class="dc-bag"></div>
-        <div class="dc-party hidden"></div>
-        <div class="dc-risk"></div>
-      </div></div>
-      <div class="dc-buttons">
-        <button class="btn bank"><span class="k">B</span> <span class="dc-label"><span class="bank-label">Bank spoils &amp; leave</span><span class="stake bank-stake"></span></span></button>
-        <button class="btn primary cont"><span class="k">C</span> <span class="dc-label"><span class="cont-label">Continue</span><span class="stake cont-stake"></span></span></button>
-      </div>
-    </div>
-    <!-- co-op (ui/coop.ts): partners' frames, being down, watching the rest of a run, reviving on touch -->
-    <div id="party"></div>
-    <div id="down-note" class="hidden"></div>
-    <div id="spectate" class="hidden">
-      <div class="sp-row">
-        <button class="sp-btn sp-prev" aria-label="Previous player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-        <span class="sp-name"></span>
-        <button class="sp-btn sp-next" aria-label="Next player"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-        <button class="sp-btn sp-free"></button>
-      </div>
-      <div class="sp-keys"></div>
-    </div>
-    <button id="btn-revive" class="hidden">Revive</button>
-    <div id="hurt-vignette"></div>
-    <button id="btn-view" class="touch-only" aria-label="Change view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
-    <button id="btn-pause" class="touch-only" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
-    <button id="btn-full" class="touch-only" aria-label="Full screen"><svg class="full-enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><svg class="full-leave" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
-  </div>
-
-  <!-- Touch controls (ui/touch.ts): move stick on the left half, skill buttons bottom right -->
-  <div id="touch" class="hidden">
-    <div id="touch-pad"></div>
-    <div id="touch-stick"><div class="knob"></div></div>
-    <div id="touch-skills"></div>
-    <!-- the village's (the lobby's alone): use what the hero is near, the inventory, the map -->
-    <div id="touch-village" class="hidden">
-      <button class="tv-use hidden"><span class="tv-fill"></span><span class="tv-says"></span></button>
-      <button class="tv-bag" aria-label="Inventory">Bag</button>
-      <button class="tv-map" aria-label="Map">Map</button>
-    </div>
-  </div>
-
-  <!-- Phones held upright: the arena needs the width -->
-  <div id="rotate" aria-live="polite">
-    <!-- (a phone upright, and over it the way to turn it: a curve sweeping clockwise, its head a solid arrowhead) -->
-    <svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="23" y="17" width="18" height="33" rx="3.5"/><path d="M29.5 21.5h5"/><path d="M10.3 22.9A24 24 0 0 1 49.8 16.9"/><path d="M45.5 20.3L54.2 13.6L54.8 23.2Z" fill="currentColor"/></svg>
-    <div>Turn your device sideways to play</div>
-  </div>
-
-  <!-- Main menu / sanctuary -->
-  <div id="readying" role="status" aria-live="polite"><div class="rd-box"><div class="rd-sub">Readying the fight</div><div class="rd-bar"><div class="rd-fill"></div></div></div></div>
-  <div id="menu" class="hidden">
-    <!-- short screens (phones held sideways) show one panel of the inventory at a time, picked here -->
-    <nav id="lobby-rail" class="panel" aria-label="Inventory">
-      <button data-lt="gear" class="active"><span class="ri">⛨</span>Gear</button>
-      <button data-lt="skills"><span class="ri">✦</span>Skills</button>
-      <button id="rail-close"><span class="ri">✕</span>Close</button>
-    </nav>
-    <!-- the village's crest: its name (the loading screen's logo gathers into it), and a co-op room's bar under it -->
-    <div class="menu-crest">
-      <div class="logo">
-        <div class="logo-art" role="img" aria-label="Wardenhollow">
-          <svg class="logo-glow" viewBox="0 0 700 150" aria-hidden="true"><use href="#village-words" fill="#e0280c" filter="url(#logo-glow-blur)"/></svg>
-          <svg viewBox="0 0 700 150" aria-hidden="true"><use href="#village-words" fill="url(#logo-steel)" filter="url(#logo-metal)"/></svg>
-        </div>
-      </div>
-      <div id="coop-bar" class="hidden" role="button" tabindex="0"></div>
-    </div>
-    <div class="menu-center">
-      <!-- the key bar; the skill book slides up over it only to remap (ui/loadoutEditor.ts) -->
-      <div id="loadout" class="panel">
-        <div class="lo-book" id="lo-book">
-          <div class="lo-head"><div class="lo-top"><span class="lo-title">Spellbook</span>
-            <span class="lo-style"><span class="lo-style-name"></span><button class="link" id="btn-lo-reset">Reset to defaults</button></span></div>
-            <span class="lo-hint touch-inline">Tap a key, then the skill to put on it · tap a picked key again to clear it</span></div>
-          <div id="spellbook"></div>
-          <span class="lo-hint mouse-only">Click a key, then a skill · Drag a skill to assign · Drag keys to swap · Right-click to clear</span>
-        </div>
-        <div class="lo-keys">
-          <div id="loadout-bar"></div>
-          <button id="lo-toggle" aria-expanded="false" aria-controls="lo-book" title="Remap keys" aria-label="Remap keys"><svg viewBox="0 0 20 12" aria-hidden="true"><path d="M3 9.5l7-6.5 7 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        </div>
-      </div>
-    </div>
-    <div class="menu-right panel">
-      <div class="tabs">
-        <button class="tab active" data-tab="gear">Equipment</button>
-        <button class="tab" data-tab="attrs">Attributes</button>
-      </div>
-      <div class="tab-page" data-page="gear">
-        <div id="equip">
-          <svg class="doll" data-class="mage" viewBox="0 0 240 340" aria-hidden="true">
-            <defs>
-              <linearGradient id="dollRobe" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#3a3350"/><stop offset="1" stop-color="#14121c"/>
-              </linearGradient>
-              <linearGradient id="dollGold" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#e2c07e"/><stop offset="1" stop-color="#7a5a2a"/>
-              </linearGradient>
-              <radialGradient id="dollGlow"><stop offset="0" stop-color="#9fffd0"/><stop offset=".4" stop-color="#5dffa8" stop-opacity=".6"/><stop offset="1" stop-color="#5dffa8" stop-opacity="0"/></radialGradient>
-              <radialGradient id="dollHalo" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#5dffa8" stop-opacity=".10"/><stop offset="1" stop-color="#5dffa8" stop-opacity="0"/></radialGradient>
-            </defs>
-            <ellipse cx="120" cy="150" rx="120" ry="170" fill="url(#dollHalo)"/>
-            <!-- staff (behind the right hand) -->
-            <line x1="196" y1="52" x2="186" y2="330" stroke="#5a3d24" stroke-width="5" stroke-linecap="round"/>
-            <path d="M184 60c-6-14 2-28 12-32 10 4 18 18 12 32" fill="none" stroke="url(#dollGold)" stroke-width="3"/>
-            <path d="M196 30l7 14-7 16-7-16z" fill="#5dffa8" opacity=".9"/>
-            <circle cx="196" cy="44" r="18" fill="url(#dollGlow)"/>
-            <!-- robe skirt with folds -->
-            <path d="M84 176c-10 50-20 100-26 142h124c-6-42-16-92-26-142z" fill="url(#dollRobe)" stroke="rgba(226,192,126,.35)" stroke-width="1.5"/>
-            <path d="M100 184l-12 132M120 186v132M140 184l12 132" stroke="rgba(0,0,0,.45)" stroke-width="2"/>
-            <path d="M58 316h124" stroke="url(#dollGold)" stroke-width="3"/>
-            <!-- boots -->
-            <path d="M92 318h22l2 14H86zM126 318h22l6 14h-30z" fill="#241a14"/>
-            <!-- torso -->
-            <path d="M82 92c10-8 24-12 38-12s28 4 38 12l6 84H76z" fill="url(#dollRobe)" stroke="rgba(226,192,126,.35)" stroke-width="1.5"/>
-            <path d="M108 96h24l-4 78h-16z" fill="#14121c"/>
-            <path d="M108 96l4 78M132 96l-4 78" stroke="url(#dollGold)" stroke-width="1.5"/>
-            <!-- belt -->
-            <rect x="78" y="168" width="84" height="10" rx="3" fill="url(#dollGold)"/>
-            <path d="M120 166l6 7-6 7-6-7z" fill="#5dffa8"/>
-            <!-- sleeves & hands -->
-            <path d="M80 96c-14 6-22 22-26 44l-10 46 16 4 14-40z" fill="url(#dollRobe)" stroke="rgba(226,192,126,.3)" stroke-width="1.5"/>
-            <path d="M42 184c-2 8 2 16 10 16 6 0 10-6 8-14z" fill="#2c1f18"/>
-            <circle cx="48" cy="206" r="10" fill="url(#dollGlow)"/>
-            <path d="M160 96c14 6 22 22 26 44l6 40-16 4-10-36z" fill="url(#dollRobe)" stroke="rgba(226,192,126,.3)" stroke-width="1.5"/>
-            <path d="M178 178c-2 8 2 16 10 16 6 0 10-6 8-14z" fill="#2c1f18"/>
-            <!-- mantle & pauldrons -->
-            <path d="M76 92c14-12 30-16 44-16s30 4 44 16l-8 16c-12-6-24-8-36-8s-24 2-36 8z" fill="#14121c" stroke="url(#dollGold)" stroke-width="1.5"/>
-            <ellipse cx="74" cy="100" rx="20" ry="13" fill="#3b3f4c" stroke="url(#dollGold)" stroke-width="2"/>
-            <ellipse cx="166" cy="100" rx="20" ry="13" fill="#3b3f4c" stroke="url(#dollGold)" stroke-width="2"/>
-            <path d="M60 94l-8-12M180 94l8-12" stroke="url(#dollGold)" stroke-width="3" stroke-linecap="round"/>
-            <!-- hood with shadowed face and glowing eyes -->
-            <path d="M120 12c-24 0-38 20-38 44 0 14 6 26 14 32h48c8-6 14-18 14-32 0-24-14-44-38-44z" fill="url(#dollRobe)" stroke="rgba(226,192,126,.4)" stroke-width="1.5"/>
-            <path d="M120 12c6-6 16-8 24-4-8 2-14 6-18 12" fill="#3a3350"/>
-            <path d="M120 30c-14 0-22 12-22 26 0 12 8 24 22 24s22-12 22-24c0-14-8-26-22-26z" fill="#050508"/>
-            <path d="M104 58h10M126 58h10" stroke="#5dffa8" stroke-width="3" stroke-linecap="round"/>
-            <circle cx="109" cy="58" r="7" fill="url(#dollGlow)" opacity=".7"/><circle cx="131" cy="58" r="7" fill="url(#dollGlow)" opacity=".7"/>
-            <path d="M84 60c4 16 16 26 36 26s32-10 36-26" fill="none" stroke="url(#dollGold)" stroke-width="2"/>
-          </svg>
-          <svg class="doll hidden" data-class="ranger" viewBox="0 0 240 340" aria-hidden="true">
-            <ellipse cx="120" cy="168" rx="106" ry="156" fill="#a9cf7c" opacity=".06"/>
-            <path d="M91 224h25v94H91zM125 224h25v94h-25z" fill="#292d24" stroke="#826b42"/>
-            <path d="M87 277h30v52H83zM123 277h30l5 52h-35z" fill="#65452b" stroke="#201710"/>
-            <path d="M87 82l33 14 33-14 14 144H73z" fill="#35472c" stroke="#a58a50" stroke-width="2"/>
-            <path d="M84 92l68 89M79 179h82" stroke="#65452b" stroke-width="10"/>
-            <rect x="112" y="173" width="16" height="14" rx="2" fill="#a58a50"/>
-            <path d="M87 91l-24 28-14 74 17 4 18-64M153 91l24 28 14 74-17 4-18-64" fill="#35472c" stroke="#826b42" stroke-width="2"/>
-            <path d="M50 159l19 4-5 39-19-4M171 163l19-4 5 39-19 4" fill="#65452b"/>
-            <path d="M190 77c-4 18 29 14 31 93-2 79-35 75-31 93" fill="none" stroke="#956f3d" stroke-width="6"/>
-            <path d="M190 77v186M174 170h56l-9-6m9 6-9 6" fill="none" stroke="#c6bb9a" stroke-width="1.5"/>
-            <ellipse cx="120" cy="55" rx="24" ry="29" fill="#c9957c"/>
-            <path d="M94 51c-4-37 52-40 52 0l-16-19-17 3z" fill="#473223"/>
-            <path d="M107 54h6M128 54h6M116 70h9" stroke="#3a2418" stroke-width="2"/>
-          </svg>
-          <svg class="doll hidden" data-class="warrior" viewBox="0 0 240 340" aria-hidden="true">
-            <defs>
-              <linearGradient id="dollSteel" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#9aa2b2"/><stop offset=".5" stop-color="#4c5260"/><stop offset="1" stop-color="#1c1f26"/>
-              </linearGradient>
-              <linearGradient id="dollCrimson" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#8a1a22"/><stop offset="1" stop-color="#2e060a"/>
-              </linearGradient>
-              <radialGradient id="dollEmber"><stop offset="0" stop-color="#ffd9a0"/><stop offset=".4" stop-color="#ff8a3a" stop-opacity=".6"/><stop offset="1" stop-color="#ff8a3a" stop-opacity="0"/></radialGradient>
-              <radialGradient id="dollHaloW" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#ffa050" stop-opacity=".10"/><stop offset="1" stop-color="#ffa050" stop-opacity="0"/></radialGradient>
-            </defs>
-            <ellipse cx="120" cy="150" rx="120" ry="170" fill="url(#dollHaloW)"/>
-            <!-- sword, point up behind the right hand -->
-            <path d="M184 186V46l5-16 5 16v140z" fill="url(#dollSteel)" stroke="#111" stroke-width="1"/>
-            <path d="M189 40v144" stroke="#fff" stroke-width="1" opacity=".35"/>
-            <rect x="170" y="186" width="38" height="7" rx="2" fill="url(#dollGold)"/>
-            <rect x="186" y="193" width="6" height="30" fill="#2e2018"/>
-            <circle cx="189" cy="227" r="5" fill="url(#dollGold)"/>
-            <!-- legs: greaves and knee cops -->
-            <path d="M90 236h26v82H90zM124 236h26v82h-26z" fill="url(#dollSteel)" stroke="rgba(226,192,126,.3)" stroke-width="1.5"/>
-            <circle cx="103" cy="262" r="9" fill="url(#dollSteel)" stroke="url(#dollGold)" stroke-width="1.5"/>
-            <circle cx="137" cy="262" r="9" fill="url(#dollSteel)" stroke="url(#dollGold)" stroke-width="1.5"/>
-            <path d="M86 318h30l2 14H82zM124 318h30l4 14h-34z" fill="#1c1f26"/>
-            <!-- faulds and tabard -->
-            <path d="M78 172h84l8 46H70z" fill="url(#dollSteel)" stroke="rgba(226,192,126,.3)" stroke-width="1.5"/>
-            <path d="M76 190h88M74 204h92" stroke="rgba(0,0,0,.4)" stroke-width="2"/>
-            <path d="M104 172h32l4 120h-40z" fill="url(#dollCrimson)" stroke="rgba(226,192,126,.35)" stroke-width="1.5"/>
-            <path d="M100 290h40" stroke="url(#dollGold)" stroke-width="3"/>
-            <!-- breastplate -->
-            <path d="M82 92c10-8 24-12 38-12s28 4 38 12l6 82H76z" fill="url(#dollSteel)" stroke="rgba(226,192,126,.4)" stroke-width="1.5"/>
-            <path d="M120 88v84" stroke="url(#dollGold)" stroke-width="2.5"/>
-            <path d="M92 110c10 6 46 6 56 0" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2"/>
-            <rect x="78" y="166" width="84" height="10" rx="3" fill="#2e2018"/>
-            <rect x="112" y="164" width="16" height="14" rx="2" fill="url(#dollGold)"/>
-            <!-- arms -->
-            <path d="M80 96c-14 6-22 22-26 44l-8 38 16 4 12-36z" fill="url(#dollSteel)" stroke="rgba(226,192,126,.3)" stroke-width="1.5"/>
-            <path d="M160 96c14 6 22 22 26 44l6 40-16 4-10-36z" fill="url(#dollSteel)" stroke="rgba(226,192,126,.3)" stroke-width="1.5"/>
-            <path d="M176 176c-2 10 2 18 12 18 8 0 12-8 10-16z" fill="#33363e"/>
-            <!-- round shield on the left arm -->
-            <circle cx="52" cy="192" r="40" fill="#1c1f26"/>
-            <circle cx="52" cy="192" r="35" fill="url(#dollCrimson)"/>
-            <circle cx="52" cy="192" r="37.5" fill="none" stroke="url(#dollGold)" stroke-width="3"/>
-            <path d="M28 168l48 48M76 168l-48 48" stroke="url(#dollGold)" stroke-width="3" opacity=".8"/>
-            <circle cx="52" cy="192" r="10" fill="url(#dollSteel)" stroke="url(#dollGold)" stroke-width="1.5"/>
-            <!-- pauldrons -->
-            <ellipse cx="72" cy="100" rx="25" ry="17" fill="url(#dollSteel)" stroke="url(#dollGold)" stroke-width="2"/>
-            <ellipse cx="168" cy="100" rx="25" ry="17" fill="url(#dollSteel)" stroke="url(#dollGold)" stroke-width="2"/>
-            <path d="M50 104c10 6 34 6 44 0M146 104c10 6 34 6 44 0" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="2"/>
-            <!-- great helm with a crimson crest and a glowing visor slit -->
-            <path d="M104 22c4-14 28-14 32 0l-4 8h-24z" fill="url(#dollCrimson)"/>
-            <path d="M120 20c-22 0-34 16-34 38v24c0 6 14 12 34 12s34-6 34-12V58c0-22-12-38-34-38z" fill="url(#dollSteel)" stroke="rgba(226,192,126,.45)" stroke-width="1.5"/>
-            <path d="M120 20v74" stroke="url(#dollGold)" stroke-width="2.5"/>
-            <rect x="94" y="54" width="52" height="6" rx="2" fill="#07060a"/>
-            <path d="M98 57h44" stroke="#ff8a3a" stroke-width="2.4" stroke-linecap="round"/>
-            <ellipse cx="120" cy="57" rx="26" ry="8" fill="url(#dollEmber)" opacity=".7"/>
-            <path d="M104 70v14M112 72v14M128 72v14M136 70v14" stroke="#1c1f26" stroke-width="2"/>
-          </svg>
-        </div>
-        <!-- what the hero carries (I, anywhere), and at the chest the stash under it: ui/menus.ts renderStores -->
-        <div class="panel-title stash-head">
-          <span>Inventory <span id="inventory-count"></span></span>
-          <span id="stash-chips"></span>
-          <button class="store-scale" id="store-smaller" type="button" aria-label="Smaller inventory and stash slots" title="Smaller slots (Ctrl + wheel down)" aria-controls="inventory stash">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12H20" stroke="#ffdf99" stroke-width="3" stroke-linecap="round"/></svg>
-          </button>
-          <button class="store-scale" id="store-larger" type="button" aria-label="Larger inventory and stash slots" title="Larger slots (Ctrl + wheel up)" aria-controls="inventory stash">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12H20M12 4V20" stroke="#ffdf99" stroke-width="3" stroke-linecap="round"/></svg>
-          </button>
-          <button id="stash-filter-btn" title="Filter by stat" aria-label="Filter the items by stat" aria-expanded="false" aria-controls="stash-filter">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="#ffdf99" stroke-width="3.6" stroke-dasharray="3.22 3.22"/><circle cx="12" cy="12" r="6" fill="none" stroke="#ffdf99" stroke-width="2.6"/></svg>
-          </button>
-          <div id="stash-filter" class="hidden"></div>
-        </div>
-        <div id="inventory" class="store" data-store="inventory"></div>
-        <!-- the stash's title, the grip that shares the room with the inventory: ui/storeSplit.ts -->
-        <div class="panel-title store-head vault-head" role="separator" aria-orientation="horizontal" tabindex="0"
-          aria-label="Drag to share the room between the inventory and the stash" aria-controls="inventory stash"><span>Stash <span id="stash-count"></span></span><span class="store-grip" aria-hidden="true"></span></div>
-        <div id="stash" class="store" data-store="stash"></div>
-      </div>
-      <div class="tab-page off" data-page="attrs">
-        <div id="stats"></div>
-      </div>
-    </div>
-    <!-- the card a village object opens (ui/villageCard.ts): a portal's starting wave and its way in, the chronicle's
-         save slots; the war table's custom battle (ui/warTable.ts) on the portal's page, its knobs beside the field -->
-    <div id="vcard" class="panel hidden" role="dialog" aria-labelledby="vc-title">
-      <div class="vc-title" id="vc-title"></div>
-      <div class="vc-sub"></div>
-      <div class="vc-page" data-page="portal">
-        <div class="war-modes vc-war hidden" id="war-modes" role="radiogroup" aria-label="How to fight">
-          <button class="war-mode" data-m="survival" role="radio"><span class="wm-icon"></span><span class="wm-text"><span class="wm-name"></span></span></button>
-          <button class="war-mode" data-m="gauntlet" role="radio"><span class="wm-icon"></span><span class="wm-text"><span class="wm-name"></span></span></button>
-          <button class="war-mode" data-m="challenge" role="radio"><span class="wm-icon"></span><span class="wm-text"><span class="wm-name">Challenges</span></span></button>
-          <button class="war-mode" data-m="custom" role="radio"><span class="wm-icon"></span><span class="wm-text"><span class="wm-name">Custom Battle</span></span></button>
-        </div>
-        <div class="vc-window">
-        <div class="vc-body">
-        <div class="vc-field">
-        <button class="war-feature vc-war hidden" id="war-feature" aria-expanded="false">
-          <span class="wf-top"><span class="wf-icon" id="wf-icon"></span><span class="wf-text"><span class="wf-name" id="wf-name"></span><span class="wf-line" id="wf-line"></span></span></span>
-        </button>
-        <div class="war-pick vc-war war-challenge hidden">
-          <div class="war-head war-list-title"><span>Challenges</span><span id="war-progress"></span></div>
-          <div class="war-chals" id="war-chals" role="radiogroup" aria-label="Which challenge"></div>
-        </div>
-        <div class="biome-row vc-wave"><span class="br-label">Starting wave</span>
-          <div class="seg" id="opt-wave">
-            <button data-d="-1000" aria-label="First wave">&laquo;</button><button data-d="-1" aria-label="Earlier wave">&lsaquo;</button><span class="wv-val"></span><button data-d="1" aria-label="Later wave">&rsaquo;</button><button data-d="1000" aria-label="Best wave">&raquo;</button>
-          </div>
-        </div>
-        <div class="war-head vc-war war-custom hidden">Battle rules</div>
-        <div class="tg-grid vc-grounds war-custom hidden">
-          <div class="tg-cell"><span class="br-label">Foe damage</span>
-            <div class="seg" id="opt-harm"><button data-v="1">On</button><button data-v="0">Off</button></div>
-          </div>
-          <div class="tg-cell"><span class="br-label">No cooldowns</span>
-            <div class="seg" id="opt-nocd"><button data-v="0">Off</button><button data-v="1">On</button></div>
-          </div>
-          <div class="tg-cell"><span class="br-label">Infinite energy</span>
-            <div class="seg" id="opt-inf"><button data-v="0">Off</button><button data-v="1">On</button></div>
-          </div>
-          <div class="tg-cell"><span class="br-label">Ghostly foes</span>
-            <div class="seg" id="opt-ghost"><button data-v="1">On</button><button data-v="0">Off</button></div>
-          </div>
-        </div>
-        <div class="war-how vc-war war-trial hidden">
-          <div class="war-head war-list-title" id="war-rules-title">
-            <button type="button" aria-controls="war-lines" aria-pressed="true">Rules</button>
-            <button type="button" aria-controls="war-lines" aria-pressed="false" id="war-changes">Wave changes</button>
-          </div>
-          <div class="war-lines" id="war-lines"></div>
-        </div>
-        </div>
-        <div class="war-board vc-war war-trial hidden" id="war-board">
-          <button id="war-record" aria-expanded="false" aria-controls="war-results">
-            <span id="war-laurels"></span>
-            <span id="war-best"></span>
-          </button>
-          <div id="war-results">
-            <div id="war-times">
-              <div class="war-head" id="war-board-head">Best times</div>
-              <div class="war-rows" id="war-rows"></div>
-              <div class="wf-stats">
-                <div class="wf-stat"><span class="ws-val" id="ws-best"></span><span class="ws-label">Best time</span></div>
-                <div class="wf-stat"><span class="ws-val" id="ws-goal"></span><span class="ws-label" id="ws-goal-label"></span></div>
-                <div class="wf-stat"><span class="ws-val" id="ws-third"></span><span class="ws-label" id="ws-third-label"></span></div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="war-host vc-war war-custom hidden">
-          <div class="war-head">Enemy forces</div>
-          <div class="biome-row"><span class="br-label">Foes</span>
-            <div class="seg war-step" id="war-foes"><button data-d="-1" aria-label="Fewer foes">&lsaquo;</button><span class="wv-val"></span><button data-d="1" aria-label="More foes">&rsaquo;</button></div>
-          </div>
-          <div class="biome-row"><span class="br-label">Might</span>
-            <div class="seg war-step" id="war-might"><button data-d="-1" aria-label="Weaker foes">&lsaquo;</button><span class="wv-val"></span><button data-d="1" aria-label="Stronger foes">&rsaquo;</button></div>
-          </div>
-          <div class="biome-row"><span class="br-label">Champions</span>
-            <div class="seg" id="war-champions"><button data-v="0">None</button><button data-v="1">Usual</button><button data-v="2">Many</button></div>
-          </div>
-          <div class="biome-row"><span class="br-label">Boss</span>
-            <div class="seg" id="war-boss"><button data-v="1"></button><button data-v="0">None</button></div>
-            <span class="war-noboss"></span>
-          </div>
-          <div class="war-head war-list-title"><span>Foe roster</span><span id="war-roster-count"></span></div>
-          <div class="war-roster" id="war-roster"></div>
-        </div>
-        </div>
-        </div>
-        <div class="vc-actions">
-          <p class="vc-war hidden" id="war-sum" role="status"></p>
-          <div class="vc-war war-challenge hidden" id="wf-rule"></div>
-          <div class="vc-start">
-            <button class="btn big hidden" id="war-solo">Start solo</button>
-            <button class="btn primary big" id="btn-start">Enter</button>
-          </div>
-        </div>
-        <div class="vc-grounds hidden" id="opt-biome" role="group" aria-label="Choose a battleground on the map"></div>
-        <button class="vc-war war-challenge hidden" id="war-reward" aria-label="Hollis’s reward" aria-expanded="false">
-          <span class="wr-details">
-            <span class="wr-kicker">Hollis’s reward</span>
-            <span class="wr-name"></span>
-            <span class="wr-line"></span>
-            <span class="wr-charge"><span class="wr-pips" aria-hidden="true"></span><span class="wr-count"></span></span>
-            <span class="wr-next"></span>
-          </span>
-          <span class="wr-icon"></span>
-        </button>
-        <div class="vc-training hidden">
-          <p>Your training isn't finished. Walk the village first: its tracker says what's left.</p>
-          <button class="btn vc-skip">Skip training</button>
-        </div>
-      </div>
-      <div class="vc-page" data-page="chronicle">
-        <div class="chronicle-rule" aria-hidden="true"></div>
-        <div class="records"></div>
-        <div class="vc-row"><button class="btn primary" id="btn-saves">Save slot 1</button><button class="btn danger" id="btn-reset">Reset profile</button></div>
-      </div>
-      <div class="vc-page" data-page="pvp">
-        <div class="pvp-choices">
-        <div class="biome-row"><span class="br-label">Battleground</span><div class="seg" id="pvp-ground"></div></div>
-        <div class="biome-row"><span class="br-label">Fight</span>
-          <div class="seg" id="pvp-size"><button data-v="1">1 v 1</button><button data-v="2">2 v 2</button></div>
-        </div>
-        <div class="biome-row"><span class="br-label">First to</span><div class="seg" id="pvp-wins"></div></div>
-        <div class="biome-row"><span class="br-label">Gear</span>
-          <div class="seg" id="pvp-gear"><button data-v="own">Own gear</button><button data-v="none">No gear</button></div>
-        </div>
-        </div>
-        <div id="pvp-sides">
-          <div class="pvp-side" data-part="0"><span class="br-label">Side one</span><div class="pvp-list"></div></div>
-          <div class="pvp-versus" aria-hidden="true">vs</div>
-          <div class="pvp-side" data-part="1"><span class="br-label">Side two</span><div class="pvp-list"></div></div>
-          <div class="pvp-side pvp-watch" data-part="watch"><span class="br-label">Watching</span><div class="pvp-list"></div></div>
-        </div>
-        <p id="pvp-note" role="status"></p>
-        <button class="btn primary big" id="pvp-go">Begin the duel</button>
-        <button class="btn primary" id="pvp-party">To the campfire</button>
-      </div>
-      <div class="vc-page" data-page="records">
-        <div class="rec-book"></div>
-      </div>
-      <button id="war-inspect" class="vc-war hidden" aria-pressed="false">View map</button>
-      <button class="link vc-close">Leave</button>
-    </div>
-  </div>
-
-  <!-- the village's map (ui/villageMap.ts): M in the lobby; its panels and names are filled in by it -->
-  <div id="vmap" class="hidden" aria-hidden="true" role="dialog" aria-label="Map of the village">
-    <div class="vm-sheet">
-      <div class="vm-panels"></div>
-      <div class="vm-names"></div>
-      <div class="vm-you"></div>
-      <button class="vm-close" aria-label="Close the map"><span class="vm-close-key">Close · M</span><svg class="vm-close-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
-    </div>
-  </div>
-
-  <!-- save slots (ui/saves.ts): the three saves side by side, to play one or delete one -->
-  <!-- the hero selection screen over the hall of heroes (ui/heroSelect.ts; its stage: game/hall.ts) -->
-  <div id="heroes" class="hidden" role="dialog" aria-modal="true" aria-label="Choose your hero">
-    <div class="hs-shade" aria-hidden="true"></div>
-    <header class="hs-top">
-      <div class="hs-heading"><div class="hs-title" role="heading" aria-level="1">Choose your hero</div><button class="hs-slot" title="Save slots"></button></div>
-    </header>
-    <button class="hs-arrow hs-prev" aria-label="Previous hero"><svg viewBox="0 0 20 40" aria-hidden="true"><path d="M15 4 4 20l11 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button class="hs-arrow hs-next" aria-label="Next hero"><svg viewBox="0 0 20 40" aria-hidden="true"><path d="M5 4l11 16L5 36" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <aside class="hs-panel panel">
-      <!-- the hero in focus's card, his look (ui/heroLook.ts), his gear (to look at: he's not the lobby's hero until chosen) and his attributes -->
-      <div class="tabs hs-pagetabs" role="tablist">
-        <button class="tab active" data-page="hero" role="tab">Hero</button>
-        <button class="tab" data-page="look" role="tab">Look</button>
-        <button class="tab" data-page="gear" role="tab">Equipment</button>
-        <button class="tab" data-page="attrs" role="tab">Attributes</button>
-      </div>
-      <div class="hs-pages">
-        <div class="hs-page hs-cards" data-page="hero" role="tabpanel"></div>
-        <div class="hs-page hs-look off" data-page="look" role="tabpanel"></div>
-        <div class="hs-page hs-gear off" data-page="gear" role="tabpanel">
-          <div class="hs-equip"></div>
-          <div class="panel-title">Inventory <span class="hs-stash-count"></span></div>
-          <div class="hs-stash"></div>
-        </div>
-        <div class="hs-page hs-stats off" data-page="attrs" role="tabpanel"></div>
-      </div>
-    </aside>
-    <div class="hs-choose" aria-hidden="true"></div>
-    <nav class="hs-tabs" aria-label="Heroes"></nav>
-    <button class="btn hs-back">&lsaquo; Back<span class="hs-long"> to the lobby</span><kbd class="hs-back-key">E</kbd></button>
-  </div>
-  <div id="saves" class="hidden" role="dialog" aria-modal="true" aria-label="Save slots"><div class="sv-box">
-    <header class="sv-top">
-      <button class="btn sv-back">&lsaquo; Back</button>
-      <!-- the title in the logo's forged steel (defs above) -->
-      <div class="pb-title sv-title" role="heading" aria-level="2" aria-label="Save slots">
-        <svg class="logo-glow" viewBox="0 0 900 120" aria-hidden="true"><text x="450" y="94" text-anchor="middle" font-family="Cinzel, Georgia, serif" font-weight="900" font-size="92" letter-spacing="12" textLength="780" lengthAdjust="spacingAndGlyphs" fill="#e0280c" filter="url(#logo-glow-blur)">SAVE SLOTS</text></svg>
-        <svg viewBox="0 0 900 120" aria-hidden="true"><text x="450" y="94" text-anchor="middle" font-family="Cinzel, Georgia, serif" font-weight="900" font-size="92" letter-spacing="12" textLength="780" lengthAdjust="spacingAndGlyphs" fill="url(#logo-steel)" filter="url(#logo-metal)">SAVE SLOTS</text></svg>
-      </div>
-      <div class="pb-rule"><i></i></div>
-      <p class="sv-intro">Each slot keeps its own heroes, gear, stash, records and skills.</p>
-      <!-- cloud saves (ui/cloudSaves.ts): signing in, and slot 1 as the cloud save -->
-      <div class="sv-cloud"></div>
-    </header>
-    <div class="sv-panes"></div>
-  </div></div>
-
-  <!-- deleting a save slot (ui/saves.ts): typing DELETE confirms -->
-  <div id="save-delete" class="modal hidden"><div class="modal-box">
-    <div class="sm-title dead"></div>
-    <div class="sd-what help-text"></div>
-    <form class="sd-form">
-      <label for="sd-input">Type <b>DELETE</b> to confirm</label>
-      <input id="sd-input" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12">
-      <div class="dc-buttons"><button class="btn danger sd-ok" type="submit" disabled></button><button class="btn sd-cancel" type="button">Cancel</button></div>
-    </form>
-  </div></div>
-
-  <!-- cloud saves' dialogs (ui/cloudSaves.ts): the cloud save chosen, a hero changed in two places, a code -->
-  <div id="cloud-dialog" class="modal hidden" role="dialog" aria-modal="true"><div class="modal-box">
-    <div class="sm-title"></div>
-    <div class="cd-body help-text"></div>
-    <div class="dc-buttons"></div>
-  </div></div>
-
-  <div id="summary" class="modal hidden"><div class="modal-box">
-    <div class="sm-title"></div>
-    <div class="bank-rule" aria-hidden="true"></div>
-    <div class="sm-sub"></div>
-    <div class="sm-stats"></div>
-    <div class="sm-items"></div>
-    <div class="sm-note"></div>
-    <button class="btn primary big" id="btn-fall-revive">Revive yourself</button>
-    <div class="sm-duo" id="fall-duo">
-      <button class="btn primary" id="btn-fall-restart">Restart the wave</button>
-      <button class="btn primary" id="btn-fall-next">Continue</button>
-    </div>
-    <button class="btn primary big" id="btn-summary">Return to the Sanctuary</button>
-  </div></div>
-
-  <!-- a new version was cached by the service worker (ui/pwa.ts) -->
-  <div id="update-toast" class="hidden" role="status">
-    <span>A new version of Last Stand is ready.</span>
-    <button class="btn primary ut-reload">Reload</button><button class="btn ut-later">Later</button>
-  </div>
-
-  <!-- the cloud save's trouble: signed out, refused, offline (ui/cloudToast.ts) -->
-  <div id="cloud-toast" class="hidden" role="status">
-    <span class="ct-text"></span>
-    <button class="btn primary ct-open">Save slots</button><button class="btn ct-later">Later</button>
-  </div>
-
-  <!-- gone full screen on its own: back to the window, offered for 10 s (ui/autoFullScreen.ts) -->
-  <div id="full-prompt" class="hidden" role="status">
-    <span>Full screen</span>
-    <button class="btn fp-back">Back to window</button>
-  </div>
-
-  <!-- a partner asks for the local player's place in the duel set up at the weapons rack (ui/pvpMenu.ts) -->
-  <div id="duel-ask" class="hidden" role="alertdialog" aria-labelledby="duel-ask-text">
-    <span id="duel-ask-text"></span>
-    <button class="btn primary" id="duel-ask-yes">Give it up and watch</button>
-    <button class="btn" id="duel-ask-no">Keep it</button>
-  </div>
-
-  <!-- the game ran slowly: may a performance report be sent? (perf/consent.ts) -->
-  <div id="perf-ask" class="hidden" role="dialog" aria-live="polite" aria-label="Performance report">
-    <div class="pa-ask">
-      <div class="pa-title">The game ran slowly</div>
-      <div class="pa-text">Send a performance report so it can be made to run better? It holds the last minute's frame timings, what was on screen, your device and graphics settings, nothing about you (<span class="pa-size"></span>).</div>
-      <div class="pa-buttons"><button class="btn primary pa-send">Send</button><button class="btn pa-later">Not now</button><button class="btn pa-always">Always send</button></div>
-    </div>
-    <div class="pa-done"><span class="pa-note"></span><button class="btn pa-close" aria-label="Close">&times;</button></div>
-  </div>
-
-  <!-- touch: what to do with a tapped item -->
-  <!-- the profiler at work (ui/profileTab.ts): every other panel hidden, the scene alone timed, this at the top -->
-  <div id="profiling" class="hidden" role="status" aria-live="polite">
-    <div class="prof-title">Profiling this spot</div>
-    <div class="prof-part"></div>
-    <div class="prof-bar"><div class="prof-fill"></div></div>
-    <div class="prof-foot"><span class="prof-left"></span><button class="btn" id="btn-profile-cancel">Cancel</button></div>
-  </div>
-  <!-- photo mode (ui/photo.ts): every other panel hidden, a pad over the world for the camera, its panel at the side,
-       the letterbox's bars; the photo is the canvas's alone, so nothing here is ever in it -->
-  <div id="photo" class="hidden">
-    <div class="ph-pad" aria-hidden="true"></div>
-    <div class="ph-bar ph-top hidden"></div><div class="ph-bar ph-foot-bar hidden"></div>
-    <div class="ph-panel" role="dialog" aria-label="Photo mode">
-      <div class="ph-head"><span class="ph-title">Photo mode</span>
-        <button class="btn" id="ph-hide" title="Hide this panel for the shot (H)">Hide</button>
-        <button class="btn" id="ph-leave" title="Back to the game (Esc)">Leave</button></div>
-      <div class="ph-coop hidden">Playing together, the world keeps moving.</div>
-      <div class="ph-body"></div>
-      <div class="ph-foot"><button class="btn" id="ph-reset">Reset</button>
-        <button class="btn primary" id="ph-take" title="Saves a PNG (Space)">Take photo</button></div>
-      <div class="ph-keys">Drag to turn, right drag to move, wheel to zoom (Shift: lens). WASD, Q/E fly, Z/C tilt,
-        R recentre, Space takes the photo, H hides this, Esc leaves.</div>
-      <div class="ph-keys-touch">Drag to turn, two fingers to move and zoom.</div>
-    </div>
-    <button class="btn ph-show hidden" id="ph-show" title="Show the panel (H)">Show panel</button>
-    <div class="ph-saved hidden" role="status" aria-live="polite"></div>
-  </div>
-  <div id="item-sheet" class="modal hidden"><div class="modal-box">
-    <div class="is-card"></div>
-    <div class="dc-buttons"><button class="btn is-a"></button><button class="btn is-move hidden"></button><button class="btn danger is-salvage">Drop</button><button class="btn is-close">Close</button></div>
-  </div></div>
-
-  <div id="pause" class="modal hidden"><div class="modal-box pause-box">
-    <!-- Abandon and Resume either side of the title in the logo's forged steel (defs above) -->
-    <div class="pb-top">
-    <button class="btn danger" id="btn-abandon" title="Hold for 2 s: your unbanked spoils are lost">Abandon run</button>
-    <div class="pb-title" role="heading" aria-level="2" aria-label="Paused">
-      <svg class="logo-glow" viewBox="0 0 600 120" aria-hidden="true"><text x="300" y="94" text-anchor="middle" font-family="Cinzel, Georgia, serif" font-weight="900" font-size="92" letter-spacing="12" textLength="470" lengthAdjust="spacingAndGlyphs" fill="#e0280c" filter="url(#logo-glow-blur)">PAUSED</text></svg>
-      <svg viewBox="0 0 600 120" aria-hidden="true"><text x="300" y="94" text-anchor="middle" font-family="Cinzel, Georgia, serif" font-weight="900" font-size="92" letter-spacing="12" textLength="470" lengthAdjust="spacingAndGlyphs" fill="url(#logo-steel)" filter="url(#logo-metal)">PAUSED</text></svg>
-    </div>
-    <button class="btn primary" id="btn-resume">Resume</button>
-    </div>
-    <div class="pb-rule"><i></i></div>
-    <div class="pause-note hidden">Playing together, the game goes on: your hero stands still until you resume.</div>
-    <!-- the pages in one cell (ui/menus.ts pauseTab): the box keeps its size on each, the last one chosen first -->
-    <div class="tabs pb-tabs" role="tablist">
-      <button class="tab active" data-pause-tab="controls" role="tab" aria-selected="true">Controls</button>
-      <button class="tab" data-pause-tab="settings" role="tab" aria-selected="false">Settings</button>
-      <button class="tab" data-pause-tab="performance" role="tab" aria-selected="false">Performance</button>
-      <button class="tab" data-pause-tab="guide" role="tab" aria-selected="false">Guide</button>
-      <!-- What's new (ui/whatsNew.ts): its badge the count of lines new since the tab was last opened -->
-      <button class="tab" data-pause-tab="news" role="tab" aria-selected="false"><span class="wn-label">What's new</span><span class="wn-badge hidden"></span></button>
-    </div>
-    <div class="pb-pages" data-kit-keyed="">
-      <section class="pb-page" data-pause-page="controls" role="tabpanel">
-        <div class="controls-help"></div>
-      </section>
-      <section class="pb-page pb-opts off" data-pause-page="settings" role="tabpanel">
-        <div id="hero-colour-settings"></div>
-        <div class="pb-opt-col">
-        <div class="pb-heading">Gameplay</div>
-        <!-- worn gear glowing in its rarity's colour (core/materials.ts `setGearGlow`): on by default -->
-        <div class="opt-row quality-row"><span>Gear glow</span>
-          <div class="seg" id="opt-gear-glow"><button data-g="on">On</button><button data-g="off">Off</button></div>
-        </div>
-        <!-- Void Lance's portal drawn through the eyes (core/eyesEffects.ts `setEyesPortal`): on by default -->
-        <div class="opt-row quality-row"><span title="The mage's Void Lance: its circle in first person. Off leaves the beam alone.">Spell circle (1st person)</span>
-          <div class="seg" id="opt-eyes-portal"><button data-g="on">On</button><button data-g="off">Off</button></div>
-        </div>
-        <!-- the lobby floor's item names (game/groundItems.ts `setFloorTags`): shown by default -->
-        <div class="opt-row quality-row"><span title="The names over gear thrown on the lobby's floor. Off leaves the shards: hover one to see its name.">Ground item tags</span>
-          <div class="seg" id="opt-floor-tags"><button data-g="on">On</button><button data-g="off">Off</button></div>
-        </div>
-        <!-- autopickup in the lobby (game/floorAuto.ts `setAutoPickup`, Z on a keyboard): off by default -->
-        <div class="opt-row quality-row"><span title="In the lobby, walking over an item on the floor picks it up. Z turns it on or off.">Autopickup (Z)</span>
-          <div class="seg" id="opt-floor-auto"><button data-g="on">On</button><button data-g="off">Off</button></div>
-        </div>
-        <!-- partners hidden behind foes or props outlined (ui/overlay/partyOutline.ts `setPartyOutline`): shown by default -->
-        <div class="opt-row quality-row"><span title="In co-op, an outline round a party member you cannot see for a foe or a prop in the way.">Outline hidden partners</span>
-          <div class="seg" id="opt-party-outline"><button data-g="on">On</button><button data-g="off">Off</button></div>
-        </div>
-        <!-- advanced graphics (core/quality.ts `setAdvanced`, #747): each of a level's live settings held to the
-             player's choice or left to the level (Auto, from review: "rename Level to Auto"); folded away, so the page keeps its size until opened -->
-        <details class="opt-advanced">
-          <summary>Advanced graphics</summary>
-          <div class="opt-row quality-row"><span title="The soft glow round bright light and effects">Bloom</span>
-            <div class="seg" id="opt-adv-bloomShare"><button data-v="" title="As the quality level sets it">Auto</button><button data-v="1">On</button><button data-v="0">Off</button></div></div>
-          <div class="opt-row quality-row"><span title="How close the village's blades of grass stand">Grass</span>
-            <div class="seg" id="opt-adv-grassSpread"><button data-v="" title="As the quality level sets it">Auto</button><button data-v="1">Dense</button><button data-v="2">Normal</button><button data-v="4">Sparse</button></div></div>
-          <div class="opt-row quality-row"><span title="Weeds, ferns and fallen leaves on the floors">Floor plants</span>
-            <div class="seg" id="opt-adv-floorPlants"><button data-v="" title="As the quality level sets it">Auto</button><button data-v="true">On</button><button data-v="false">Off</button></div></div>
-          <div class="opt-row quality-row"><span title="Trees grown in full, or a simpler tree in their place">Trees</span>
-            <div class="seg" id="opt-adv-simpleTrees"><button data-v="" title="As the quality level sets it">Auto</button><button data-v="false">Full</button><button data-v="true">Simple</button></div></div>
-          <div class="opt-row quality-row"><span title="Sparks, puffs and debris">Particles</span>
-            <div class="seg" id="opt-adv-particles"><button data-v="" title="As the quality level sets it">Auto</button><button data-v="1">All</button><button data-v="0.5">Half</button></div></div>
-          <div class="opt-row quality-row"><span title="The shadows the village's street lamps cast">Lamp shadows</span>
-            <div class="seg" id="opt-adv-lampShadows"><button data-v="" title="As the quality level sets it">Auto</button><button data-v="true">On</button><button data-v="false">Off</button></div></div>
-          <!-- (On is High's grid, 160 cells across: at Very low it draws the scene into a frame of light to lay the air
-               over, src/engine/air.ts) -->
-          <div class="opt-row quality-row"><span title="The sun's shafts through the trees and the lamps' glow in the air">Volumetric light</span>
-            <div class="seg" id="opt-adv-airCells"><button data-v="" title="As the quality level sets it">Auto</button><button data-v="160">On</button><button data-v="0">Off</button></div></div>
-          <div class="opt-row quality-row"><span title="The camera shaking with blows and skills">Screen shake</span>
-            <div class="seg" id="opt-shake"><button data-g="on">On</button><button data-g="off">Off</button></div></div>
-        </details>
-        <!-- HDR output (core/hdr.ts): its levels shown only while it's on -->
-        <div class="opt-row quality-row hdr-row"><span>HDR</span>
-          <div class="seg" id="opt-hdr"><button data-hdr="auto"><span>Auto</span><small></small></button><button data-hdr="off">Off</button></div>
-          <div class="opt-levels hdr-levels">
-            <label class="opt-level" title="How bright the game's white is, against your screen's white for everything else"><span>Brightness</span><input type="range" id="opt-hdr-paper" min="0.4" max="1.6" step="0.05"><output id="opt-hdr-paper-value"></output></label>
-            <label class="opt-level" title="How bright the brightest effects and glows may go, against your screen's white"><span>Highlights</span><input type="range" id="opt-hdr-peak" min="1.2" max="8" step="0.1"><output id="opt-hdr-peak-value"></output></label>
-          </div>
-        </div>
-        </div>
-        <div class="pb-opt-col">
-        <!-- the volumes (core/audio.ts): everything, the music and the effects, saved and heard as they're moved -->
-        <div class="opt-row quality-row volume-row"><span class="pb-heading">Volume</span>
-          <div class="opt-levels" id="opt-volume">
-            <label class="opt-level" title="Everything the game plays"><span>Master</span><input type="range" data-volume="master" min="0" max="1" step="0.01"><output></output></label>
-            <label class="opt-level" title="The music"><span>Music</span><input type="range" data-volume="music" min="0" max="1" step="0.01"><output></output></label>
-            <label class="opt-level" title="The sounds of the fight: skills, blows, foes"><span>Effects</span><input type="range" data-volume="effects" min="0" max="1" step="0.01"><output></output></label>
-          </div>
-        </div>
-        <div class="pb-heading">Display</div>
-        <label class="opt-row"><input type="checkbox" id="opt-blog"> Show battle log</label>
-        <div class="opt-row opt-buttons"><button class="btn" id="btn-fullscreen">Fullscreen</button>
-          <!-- photo mode (ui/photo.ts): the UI hidden, a camera of its own, the look set, the frame saved (P) -->
-          <button class="btn" id="btn-photo" title="Hide the UI, set up a shot and save it (P)">Photo mode</button></div>
-        </div>
-      </section>
-      <section class="pb-page pb-opts off" data-pause-page="performance" role="tabpanel">
-        <div class="pb-opt-col">
-        <div class="opt-row quality-row"><span class="pb-heading">Graphics</span>
-          <div class="seg" id="opt-quality">
-            <button data-q="auto"><span>Auto</span><small></small></button><button data-q="high">High</button><button data-q="medium">Medium</button><button data-q="low">Low</button><button data-q="verylow">Very low</button>
-          </div>
-        </div>
-        <!-- the share of the screen's pixels each way the scene renders (core/quality.ts setResolution): Auto, the
-             level's own, or one the player holds at every level -->
-        <div class="opt-row quality-row"><span>Resolution</span>
-          <div class="seg" id="opt-resolution">
-            <button data-r="auto"><span>Auto</span><small></small></button><button data-r="1">100%</button><button data-r="0.75">75%</button><button data-r="0.5">50%</button><button data-r="0.25">25%</button>
-          </div>
-        </div>
-        <!-- the performance overlay (ui/perfHud.ts): hidden, its frame rate and graph alone, or whole; beside it,
-             network stats in an opt-pair (as Slow-game reports pairs Anonymous play stats) so the Renderer row fits
-             a short phone without scrolling (751x298@3.75, lab ui --states pausePerformanceTouch) -->
-        <div class="opt-row quality-row"><span class="pb-heading">Performance stats</span>
-          <div class="opt-pair">
-            <div class="seg" id="opt-perf"><button data-perf="off">Off</button><button data-perf="mini">Mini</button><button data-perf="full">Full</button></div>
-            <label class="opt-inline"><input type="checkbox" id="opt-net"> Show network stats</label>
-          </div>
-        </div>
-        <!-- WebGPU / WebGL2 testing toggle (ui/rendererTab.ts): shown only on devices supporting both backends -->
-        <div class="opt-row quality-row seg-row hidden" id="row-renderer"><span>Renderer</span>
-          <div class="seg" id="opt-renderer"><button data-renderer="webgpu">WebGPU</button><button data-renderer="webgl2">WebGL2</button></div>
-          <button class="btn hidden" id="btn-renderer-reload">Reload</button>
-        </div>
-        <!-- the recording under the left column's settings, not the right's reports and profiler: there the right
-             column ran past a phone's menu with a recording and a profile shown (13.5 px at 832x384 on touch, lab ui
-             --states pausePerformanceTouch) while the left stood half empty -->
-        <div class="opt-row quality-row"><span class="pb-heading">Performance recording</span>
-          <div class="recording-controls">
-            <button class="btn" id="btn-recording">Start recording</button>
-            <button class="btn hidden" id="btn-recording-send">Send recording</button>
-            <button class="btn hidden" id="btn-recording-discard">Discard</button>
-            <!-- the last minute as it stands, sent slow or not (ui/recordingTab.ts sendNow); last in the row, so
-                 Start recording never moves as it comes and goes -->
-            <button class="btn" id="btn-report-now">Send last minute</button>
-          </div>
-          <div class="recording-note" id="recording-note" role="status">Send last minute: the frames and loading steps the game already keeps, slow or not. Or record up to 60 s, then stop and send; automatic reports pause meanwhile.</div>
-        </div>
-        </div>
-        <div class="pb-opt-col">
-        <!-- a report sent when the game runs slowly (perf/consent.ts): asked first, sent without asking, or never -->
-        <div class="opt-row quality-row"><span class="pb-heading">Slow-game reports</span>
-          <!-- beside the reports' choice, a heartbeat a minute for the dashboard's player counts (stats/heartbeat.ts): an
-               anonymous id, nothing else. On the choice's line: a row of its own, a line under it or one in the other
-               column scrolled a phone held sideways (lab ui --states pausePerformance --screen 844x390@3) -->
-          <div class="opt-pair">
-            <div class="seg" id="opt-traces"><button data-t="ask">Ask</button><button data-t="always">Always</button><button data-t="off">Off</button></div>
-            <label class="opt-inline"><input type="checkbox" id="opt-stats"> Anonymous play stats</label>
-          </div>
-        </div>
-        <!-- the profiler (perf/profiler.ts): each part of the frame taken out in turns where the hero stands, the
-             result sent as a performance report with the player's consent (perf/consent.ts sendProfile) -->
-        <div class="opt-row quality-row profile-row"><span class="pb-heading">Profiler</span>
-          <button class="btn" id="btn-profile">Profile this spot</button>
-          <div class="profile-note">What each part of the frame costs here, on this device (about 20 s)</div>
-          <ol class="profile-parts hidden"></ol>
-          <button class="btn hidden" id="btn-profile-send">Send the report</button>
-        </div>
-        <!-- the village's hour held for a look at it at any time (in the village alone: game/clock.ts), Auto its clock -->
-        <div class="opt-row hour-row"><label class="opt-level" title="The hour the village is lit for: Auto follows your clock"><span>Time of day</span><input type="range" id="opt-hour" min="-0.5" max="23.5" step="0.5"><output id="opt-hour-value"></output></label></div>
-        </div>
-      </section>
-      <!-- the guide's doors (ui/guide/): a section each, opened over the menu -->
-      <section class="pb-page off pb-guide" data-pause-page="guide" role="tabpanel">
-        <p class="pbg-intro">Every foe and boss, how each hero plays, and what helps you survive, with the game's own figures. <span class="pbg-key">Press <kbd>G</kbd> to open it anywhere.</span></p>
-        <div class="pbg-doors">
-          <button class="pbg-door" data-guide-open="foes"><b>Foes</b><span>What each one does and how to beat it</span></button>
-          <button class="pbg-door" data-guide-open="bosses"><b>Bosses</b><span>Their attacks and how to fight them</span></button>
-          <button class="pbg-door" data-guide-open="heroes"><b>Heroes</b><span>Skills, weapons, loadouts and combos</span></button>
-          <button class="pbg-door" data-guide-open="tips"><b>Tips</b><span>Banking, loot, blocking, co-op and more</span></button>
-        </div>
-      </section>
-      <!-- What's new (ui/whatsNew.ts, data/whatsNew.ts): written the first time it's opened; laid over the cell, so
-           it never makes the box taller, its list scrolling -->
-      <section class="pb-page off pb-news" data-pause-page="news" role="tabpanel">
-        <div class="wn-list"></div>
-        <!-- its pager (ui/whatsNewPager.ts): where the columns sweep across, a day's date and count written each -->
-        <div class="wn-pager none">
-          <button class="wn-turn wn-newer off" aria-label="Newer" title="Newer">‹</button>
-          <div class="wn-pages"></div>
-          <button class="wn-turn wn-older" aria-label="Older" title="Older">›</button>
-        </div>
-      </section>
-    </div>
-    <!-- Install alone: what the village's places open has no link here, the hall
-         of heroes, the campfire and the notice board walked to or picked on the map ("pls remove these links, they are
-         not supposed to be there") -->
-    <div class="pb-links menu-links">
-      <button class="link hidden" id="btn-install">Install</button>
-    </div>
-    <!-- the build and whether it's the newest: a line each, one line on a short screen -->
-    <div class="pb-build">
-      <div class="build-info"></div>
-      <!-- the status, and beside it the way to report a bug in this build (ui/bugReport.ts) -->
-      <div class="pb-build-line">
-        <div class="build-status"></div>
-        <button class="link report-link" id="btn-report">Report a bug</button>
-        <!-- the game's source (styles/_github.scss) -->
-        <a class="link gh-link pb-gh" href="https://github.com/VictorZakharov/last-stand" target="_blank" rel="noopener noreferrer" title="Last Stand on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span>Source on GitHub</span></a>
-      </div>
-    </div>
-  </div></div>
-
-  <!-- the bug report's form (ui/bugReport.ts, styles/_bugReport.scss): after the pause menu, so over it -->
-  <div id="bug-report" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="br-title"><div class="modal-box br-box">
-    <div class="sm-title" id="br-title">Report a bug</div>
-    <form class="br-form" autocomplete="off" novalidate>
-      <div class="br-cols">
-        <div class="br-col">
-          <div class="br-label" id="br-kind-label">What is it about?</div>
-          <div class="br-kinds" role="radiogroup" aria-labelledby="br-kind-label"></div>
-          <div class="br-hint" aria-live="polite"></div>
-          <div class="br-shot">
-            <div class="br-shot-frame"><img alt="The game as it was when you opened this form"></div>
-            <div class="br-shot-side">
-              <label class="br-check"><input type="checkbox" id="br-shot-on" checked> Include this picture</label>
-              <small class="br-shot-note"></small>
-            </div>
-          </div>
-        </div>
-        <div class="br-col">
-          <div class="br-what">
-            <label class="br-label" for="br-text">What happened? <small class="br-count"></small></label>
-            <textarea id="br-text" rows="4" enterkeyhint="done" placeholder="What you were doing, and what the game did"></textarea>
-          </div>
-          <div class="br-more">
-            <label class="br-label" for="br-expected">What did you expect? <small>optional</small></label>
-            <input id="br-expected" type="text" enterkeyhint="done" placeholder="What should have happened">
-            <details class="br-sent"><summary>See everything in the report</summary><pre></pre></details>
-          </div>
-        </div>
-      </div>
-      <div class="br-privacy">The game adds where you were, its version and your device's make, so the bug can be found. Never your name tag, a room's code or your saves. Nothing leaves this device until you press Send, which sends it to the game's own server.</div>
-      <div class="br-note" role="status"></div>
-      <div class="br-actions">
-        <button type="button" class="btn" id="br-cancel">Cancel</button>
-        <button type="button" class="btn" id="br-copy">Copy report</button>
-        <button type="button" class="btn primary" id="br-send">Send</button>
-      </div>
-    </form>
-    <div class="br-done hidden" role="status">
-      <div class="br-done-title"></div>
-      <p class="br-done-text"></p>
-      <div class="br-done-shot hidden">
-        <div class="br-shot-frame"><img alt="The picture that goes with your report"></div>
-        <div class="br-shot-side">
-          <small class="br-done-shot-note"></small>
-          <div class="br-done-shot-actions">
-            <button type="button" class="btn" id="br-shot-copy">Copy picture</button>
-            <a class="btn" id="br-shot-save">Save picture</a>
-          </div>
-        </div>
-      </div>
-      <p class="br-thanks">Thank you: reports like yours are how the game gets better.</p>
-      <div class="br-actions"><button type="button" class="btn primary" id="br-close">Done</button></div>
-    </div>
-  </div></div>
-
-  <!-- co-op rooms (ui/coop.ts) -->
-
-  <div id="coop" class="modal hidden"><div class="modal-box">
-    <div class="sm-title">Play together</div>
-    <div class="coop-body"></div>
-    <button class="btn" id="btn-coop-close">Close</button>
-  </div></div>
-
-  <!-- browsers with no install prompt (Safari, Firefox...): how to add the game to the home screen (ui/pwa.ts) -->
-
-  <div id="install" class="modal hidden"><div class="modal-box">
-    <div class="sm-title">Install Last Stand</div>
-    <div class="help-text"><div class="install-steps"></div><p>Installed, it opens fullscreen from its own icon and plays offline.</p></div>
-    <button class="btn primary" id="btn-install-close">Got it</button>
-  </div></div>
-
-
-  <div id="help" class="modal hidden"><div class="modal-box">
-    <div class="sm-title">How to play</div>
-    <!-- the village's tutorial (game/tutorial.ts): its stations and how far each was walked (the notice board alone) -->
-    <div class="help-tour hidden">
-      <div class="ht-lead"><b class="gold">Tutorial</b> — a walk round the village, one thing at a time. Leave it whenever you like.</div>
-      <div class="ht-stations"></div>
-    </div>
-    <div class="help-cols">
-    <div class="controls-help"></div>
-    <!-- the rules as the game plays them (#957; tools/lab/test/help.test.mjs holds them to its data): the portals'
-         battlegrounds (data/village.ts), a bank's keep and discard (loot/profile.ts `bankItems`, the guide's Bank or
-         continue), a boss every `WAVES.bossEvery`th wave, co-op's places (the campfire, the tavern's Party Board) and
-         its `COOP.maxPlayers` -->
-    <div class="help-text">
-      <p>Step through a portal to the Crypt or the Thornwood and survive endless waves. After <b>every</b> wave you choose:</p>
-      <p><b class="gold">Bank</b> — leave with the best gear that fits in your inventory and stash (the rest is discarded), or
-      <b class="gold">Continue</b> — face a harder wave with better loot.</p>
-      <p>You only see the rarity of the loot you carry: what it is shows once you bank.</p>
-      <p>If you die, <b class="red">all unbanked spoils are lost</b>. Every fifth wave, a boss comes.</p>
-      <p><b class="gold">Play together</b> at the campfire or the tavern's Party Board: open a room for up to four heroes and give a friend its code, or join theirs. Each keeps their own spoils; a fallen hero can be raised by a teammate before bleeding out.</p>
-    </div>
-    </div>
-    <div class="help-actions">
-      <!-- the game's source, quiet at the left, the box's buttons at the right (styles/_github.scss) -->
-      <a class="link gh-link help-gh" href="https://github.com/VictorZakharov/last-stand" target="_blank" rel="noopener noreferrer" title="Last Stand on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span>Open source on GitHub</span></a>
-      <button class="btn" id="btn-help-guide">Open the guide</button>
-      <!-- the tutorial's one way in, the notice board's alone (ui/menus.ts renderTour): Start, Go on or Walk it again -->
-      <button class="btn hidden" id="btn-tour">Start the tutorial</button>
-      <button class="btn primary" id="btn-help-close">Got it</button>
-    </div>
-  </div></div>
-
-  <!-- the guide (ui/guide/): its sections, a section's entries and the page, each made from the game's data as it opens -->
-  <div id="guide" class="modal hidden"><div class="modal-box gd-box" role="dialog" aria-label="Guide">
-    <div class="gd-head">
-      <div class="sm-title">Guide</div>
-      <div class="tabs gd-sections" role="tablist"></div>
-      <button class="btn" id="btn-guide-close">Close</button>
-    </div>
-    <div class="gd-body">
-      <nav class="gd-entries" aria-label="Entries"></nav>
-      <article class="gd-page"></article>
-    </div>
-  </div></div>
-  <!-- the screens of their own, a folder each (src/ui/screens/<id>/: its markup, its module, its styles) -->
-<div id="arrange" class="modal hidden" role="dialog" aria-modal="true" aria-label="Arrange Home">
-  <nav aria-label="Floor">
-    <button data-action="ground">Ground</button><button data-action="loft">Loft</button>
-  </nav>
-  <button class="ar-quick hidden" data-action="shipment" aria-label="Show deliveries" aria-controls="ar-orders">
-    <i class="ar-parcel"></i><span></span>
-  </button>
-  <section class="ar-tools">
-    <aside class="hidden">
-      <div class="ar-head">
-        <i class="ar-emblem"></i><span class="ar-heading">Furniture</span>
-        <button data-action="finish">Finishes</button>
-        <button data-action="plans">Layouts</button>
-      </div>
-      <div class="ar-plans hidden">
-        <span class="ar-caption">Both floors · Curios · Finishes</span>
-        <div class="ar-list"></div>
-        <input type="text" maxlength="24" aria-label="Layout name" placeholder="Layout name" autocomplete="off">
-        <div class="ar-tabs"><button data-action="record">Save slot</button><button data-action="load">Load</button></div>
-        <span class="ar-note" role="alert"></span>
-      </div>
-      <button data-action="deliveries" class="ar-fold hidden" aria-expanded="false" aria-controls="ar-orders">
-        <i class="ar-parcel"></i><span class="ar-label">Deliveries</span>
-        <span class="ar-ready"></span><span class="ar-next"></span><i class="ar-chevron"></i>
+      <button id="menu" aria-label="Navigation" aria-controls="sections" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20M2 12h20M2 19h20" stroke="currentColor" stroke-width="1.6"/></svg>
       </button>
-      <div class="ar-orders hidden" id="ar-orders"></div>
-      <div class="ar-finishes hidden">
-        <button data-action="floor"></button>
-        <button data-action="walls"></button>
-        <button data-action="stairs"></button>
-        <button data-action="light"></button>
-        <button data-action="colour"></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-label="Last Stand">
+      <div class="wrap scene">
+        <div class="company" aria-hidden="true">
+          <div class="sky"></div>
+          <div class="portrait mage"></div>
+          <div class="portrait ranger"></div>
+          <div class="portrait warrior"></div>
+          <div class="embers"></div>
+        </div>
+        <div class="intro">
+          <h1><img src="./assets/crest-CleoSqB7.webp" width="1670" height="941" alt="Last Stand" fetchpriority="high" /></h1>
+          <p class="genre">Wave survival action RPG</p>
+          <p class="pitch">Fight solo or with up to three friends. After each wave, bank your loot or risk it all for a better haul.</p>
+          <div class="actions">
+            <a class="play" href="./play"><svg viewBox="0 0 18 20" aria-hidden="true"><path d="M2 1 17 10 2 19Z" fill="currentColor"/></svg>Play now</a>
+            <button id="guide"><svg aria-hidden="true"><use href="#book"/></svg>How to play</button>
+          </div>
+          <div class="free">
+            <button aria-describedby="cost">Free to play</button>
+            <span role="tooltip" id="cost">The whole game is free. There are no paid cosmetics, subscriptions or other in-game purchases.</span>
+            <i></i>
+            <button aria-describedby="install">No download</button>
+            <span role="tooltip" id="install">No installer needed. Your browser downloads about 8 MB of core files on first play and caches them for offline play. Music and extra artwork load as you go.</span>
+            <i></i>
+            <button aria-describedby="account">No account needed</button>
+            <span role="tooltip" id="account">Your saves stay in this browser. To take your heroes and gear to another device, open Save Slots and sign in with Google or a passkey to sync your progress.</span>
+          </div>
+        </div>
       </div>
-      <div class="ar-actions">
-        <div class="ar-context">
-          <button data-action="top">Tabletop</button>
-          <button data-action="store">Put away</button>
-        </div>
-        <div class="ar-choices">
-          <button data-action="stored">Storage</button>
-          <button data-action="placed">In room</button>
-        </div>
-        <button data-action="options" class="ar-fold" aria-expanded="false" aria-controls="ar-options">
-          <i class="ar-sliders"></i><span class="ar-label">Options</span>
-          <span class="ar-grid-state"></span><i class="ar-chevron"></i>
+    </section>
+
+    <section class="wrap chapter" id="gameplay">
+      <h2>Gameplay</h2>
+      <div class="shots">
+        <button>
+          <img src="./assets/forest-thumb-DcL7Mcwn.webp" data-full="./assets/forest-DDxE6pTf.jpg" loading="lazy" fetchpriority="low" width="1600" height="900" alt="A warrior using Steel Tempest against Mossbacks in the Thornwood" />
+          <svg aria-hidden="true"><use href="#expand"/></svg>
+          <span>Survive the waves</span>
         </button>
-        <div class="ar-options hidden" id="ar-options">
-          <button data-action="redo">Redo</button>
-          <button data-action="snap">Grid on</button>
-          <button data-action="reset">Reset layout</button>
-        </div>
-        <div class="ar-stored" aria-label="Furniture"></div>
-        <span class="ar-empty">Unpack a delivery at home or put a piece away to see it here.</span>
-        <div class="ar-pages">
-          <button data-action="previous" aria-label="Previous page"><i></i></button>
-          <span class="ar-count"></span>
-          <button data-action="next" aria-label="Next page"><i></i></button>
-        </div>
-      </div>
-    </aside>
-    <span role="status"></span>
-    <footer>
-      <div class="ar-side">
-        <button data-action="more" aria-label="Furnish"><i class="ar-chair"></i><span>Furnish</span></button>
-        <button data-action="undo" aria-label="Undo"><i class="ar-undo"></i><span>Undo</span></button>
-        <button data-action="put" class="hidden" title="Put away in storage">Store</button>
-      </div>
-      <button data-action="rotate" aria-label="Rotate by 45 degrees" title="Rotate with the wheel or R">
-        <span class="ar-name"></span><i class="ar-turn"></i><span class="ar-angle"></span>
-      </button>
-      <div class="ar-side ar-end">
-        <button data-action="cancel">Cancel</button>
-        <button data-action="save"><i class="ar-check"></i><span>Save</span></button>
-      </div>
-    </footer>
-  </section>
-  <section class="ar-leave hidden" role="alertdialog" aria-modal="true" aria-label="Save changes?">
-    <div class="ar-dialog">
-      <b>Save changes?</b>
-      <span></span>
-      <button class="btn primary" data-action="saveExit">Save and exit</button>
-      <button class="btn" data-action="resume">Keep arranging</button>
-      <button data-action="discard">Discard changes</button>
-    </div>
-  </section>
-</div>
-  <div id="hollis-scene" class="modal hidden" role="dialog" aria-label="The Marshal’s Medallion">
-    <div class="hs-shade" aria-hidden="true"></div>
-    <div class="hs-caption"><strong>Brother Hollis</strong><div aria-live="polite"></div></div>
-  </div>
-  <!-- an artifact found (ui/screens/artifact): Hollis's circlet taken from his hand, what it does and where it stands, the hunt complete;
-       or the Marshal's Medallion, the war table's challenges' reward (its picture written in by artifact.ts, ui/medallionArt.ts) -->
-  <div id="artifact" class="modal hidden"><div class="modal-box af-box" role="dialog" aria-labelledby="af-name">
-    <div class="af-kicker">Artifact found</div>
-    <svg class="af-art af-circlet" viewBox="0 0 200 120" aria-hidden="true">
-      <defs>
-        <linearGradient id="af-gold" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#fbe3a0"/><stop offset=".45" stop-color="#d9a84e"/><stop offset="1" stop-color="#8a5f22"/>
-        </linearGradient>
-        <linearGradient id="af-back" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#a87a34"/><stop offset="1" stop-color="#5e3f16"/>
-        </linearGradient>
-        <radialGradient id="af-stone" cx=".38" cy=".32" r=".75">
-          <stop offset="0" stop-color="#b8ffd6"/><stop offset=".35" stop-color="#2fc274"/><stop offset="1" stop-color="#0a4f2a"/>
-        </radialGradient>
-        <radialGradient id="af-halo" cx=".5" cy=".5" r=".5">
-          <stop offset="0" stop-color="rgba(255,210,120,.35)"/><stop offset="1" stop-color="rgba(255,210,120,0)"/>
-        </radialGradient>
-        <radialGradient id="af-pearl" cx=".35" cy=".3" r=".8">
-          <stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#efe6d4"/><stop offset="1" stop-color="#a8987c"/>
-        </radialGradient>
-      </defs>
-      <ellipse cx="100" cy="60" rx="92" ry="52" fill="url(#af-halo)"/>
-      <!-- the band's back, its inside seen over its front (drawn from the model's own numbers, world/trophies/circlet.ts) -->
-      <path d="M178.7 52.7 L178.4 50.6 L177.7 48.5 L176.5 46.4 L174.8 44.4 L172.7 42.4 L170.1 40.5 L167.1 38.6 L163.7 36.9 L159.8 35.2 L155.6 33.7 L151.1 32.2 L146.3 30.9 L141.1 29.7 L135.7 28.7 L130.1 27.8 L124.3 27.1 L118.4 26.5 L112.3 26.1 L106.2 25.9 L100.0 25.8 L93.8 25.9 L87.7 26.1 L81.6 26.5 L75.7 27.1 L69.9 27.8 L64.3 28.7 L58.9 29.7 L53.7 30.9 L48.9 32.2 L44.4 33.7 L40.2 35.2 L36.3 36.9 L32.9 38.6 L29.9 40.5 L27.3 42.4 L25.2 44.4 L23.5 46.4 L22.3 48.5 L21.6 50.6 L21.3 52.7 L21.3 64.0 L21.6 61.9 L22.3 59.8 L23.5 57.7 L25.2 55.7 L27.3 53.7 L29.9 51.8 L32.9 49.9 L36.3 48.2 L40.2 46.5 L44.4 45.0 L48.9 43.5 L53.7 42.2 L58.9 41.1 L64.3 40.0 L69.9 39.1 L75.7 38.4 L81.6 37.8 L87.7 37.4 L93.8 37.2 L100.0 37.1 L106.2 37.2 L112.3 37.4 L118.4 37.8 L124.3 38.4 L130.1 39.1 L135.7 40.0 L141.1 41.1 L146.3 42.2 L151.1 43.5 L155.6 45.0 L159.8 46.5 L163.7 48.2 L167.1 49.9 L170.1 51.8 L172.7 53.7 L174.8 55.7 L176.5 57.7 L177.7 59.8 L178.4 61.9 L178.7 64.0 Z" fill="url(#af-back)"/>
-      <path d="M178.7 53.3 L178.4 51.2 L177.7 49.1 L176.5 47.0 L174.8 45.0 L172.7 43.0 L170.1 41.1 L167.1 39.3 L163.7 37.5 L159.8 35.9 L155.6 34.3 L151.1 32.9 L146.3 31.6 L141.1 30.4 L135.7 29.4 L130.1 28.5 L124.3 27.7 L118.4 27.2 L112.3 26.8 L106.2 26.5 L100.0 26.4 L93.8 26.5 L87.7 26.8 L81.6 27.2 L75.7 27.7 L69.9 28.5 L64.3 29.4 L58.9 30.4 L53.7 31.6 L48.9 32.9 L44.4 34.3 L40.2 35.9 L36.3 37.5 L32.9 39.3 L29.9 41.1 L27.3 43.0 L25.2 45.0 L23.5 47.0 L22.3 49.1 L21.6 51.2 L21.3 53.3" fill="none" stroke="#e9c77a" stroke-width="1.1" stroke-dasharray="0.9 1.3" stroke-linecap="round" opacity=".55"/>
-      <!-- its front, rising gently to the brow over the stone -->
-      <path d="M21.3 52.7 L21.6 54.8 L22.3 56.9 L23.5 59.0 L25.2 61.0 L27.3 62.9 L29.9 64.8 L32.9 66.5 L36.3 67.9 L40.2 69.1 L44.4 69.9 L48.9 70.3 L53.7 70.4 L58.9 70.0 L64.3 69.4 L69.9 68.5 L75.7 67.5 L81.6 66.6 L87.7 65.8 L93.8 65.2 L100.0 65.1 L106.2 65.2 L112.3 65.8 L118.4 66.6 L124.3 67.5 L130.1 68.5 L135.7 69.4 L141.1 70.0 L146.3 70.4 L151.1 70.3 L155.6 69.9 L159.8 69.1 L163.7 67.9 L167.1 66.5 L170.1 64.8 L172.7 62.9 L174.8 61.0 L176.5 59.0 L177.7 56.9 L178.4 54.8 L178.7 52.7 L178.7 64.0 L178.4 66.1 L177.7 68.2 L176.5 70.3 L174.8 72.3 L172.7 74.3 L170.1 76.2 L167.1 78.1 L163.7 79.8 L159.8 81.5 L155.6 83.0 L151.1 84.5 L146.3 85.8 L141.1 86.9 L135.7 88.0 L130.1 88.9 L124.3 89.6 L118.4 90.2 L112.3 90.6 L106.2 90.8 L100.0 90.9 L93.8 90.8 L87.7 90.6 L81.6 90.2 L75.7 89.6 L69.9 88.9 L64.3 88.0 L58.9 86.9 L53.7 85.8 L48.9 84.5 L44.4 83.0 L40.2 81.5 L36.3 79.8 L32.9 78.1 L29.9 76.2 L27.3 74.3 L25.2 72.3 L23.5 70.3 L22.3 68.2 L21.6 66.1 L21.3 64.0 Z" fill="url(#af-gold)" stroke="#6b4512" stroke-width=".5"/>
-      <!-- the running scroll chased into it -->
-      <path d="M21.9 61.6 L22.1 62.8 L22.3 64.0 L22.6 65.0 L22.8 65.9 L23.2 66.6 L23.5 67.1 L23.9 67.4 L24.3 67.4 L24.7 67.4 L25.2 67.2 L25.6 66.9 L26.2 66.7 L26.7 66.6 L27.3 66.5 L27.9 66.7 L28.5 67.0 L29.1 67.6 L29.8 68.3 L30.5 69.2 L31.2 70.3 L32.0 71.4 L32.8 72.6 L33.6 73.7 L34.4 74.8 L35.2 75.6 L36.1 76.3 L37.0 76.8 L37.9 77.0 L38.9 77.0 L39.9 76.8 L40.8 76.4 L41.9 75.9 L42.9 75.4 L44.0 74.9 L45.0 74.5 L46.1 74.2 L47.3 74.1 L48.4 74.3 L49.5 74.7 L50.7 75.3 L51.9 76.2 L53.1 77.2 L54.4 78.3 L55.6 79.4 L56.9 80.5 L58.2 81.4 L59.5 82.0 L60.8 82.4 L62.1 82.5 L63.4 82.2 L64.8 81.5 L66.2 80.6 L67.5 79.4 L68.9 78.1 L70.3 76.8 L71.7 75.6 L73.2 74.7 L74.6 74.0 L76.0 73.7 L77.5 73.8 L79.0 74.3 L80.4 75.2 L81.9 76.4 L83.4 77.9 L84.9 79.4 L86.4 80.8 L87.9 82.1 L89.4 83.0 L90.9 83.6 L92.4 83.6 L93.9 83.2 L95.4 82.4 L97.0 81.1 L98.5 79.6 L100.0 78.0 L101.5 76.3 L103.0 74.9 L104.6 73.7 L106.1 72.8 L107.6 72.5 L109.1 72.6 L110.6 73.2 L112.1 74.3 L113.6 75.6 L115.1 77.1 L116.6 78.7 L118.1 80.3 L119.6 81.6 L121.0 82.6 L122.5 83.2 L124.0 83.4 L125.4 83.2 L126.8 82.6 L128.3 81.7 L129.7 80.5 L131.1 79.2 L132.5 78.0 L133.8 76.8 L135.2 75.9 L136.6 75.2 L137.9 74.8 L139.2 74.7 L140.5 75.0 L141.8 75.5 L143.1 76.3 L144.4 77.1 L145.6 78.0 L146.9 78.8 L148.1 79.6 L149.3 80.1 L150.5 80.4 L151.6 80.4 L152.7 80.1 L153.9 79.6 L155.0 78.8 L156.0 77.9 L157.1 76.8 L158.1 75.7 L159.2 74.6 L160.1 73.6 L161.1 72.7 L162.1 72.0 L163.0 71.5 L163.9 71.2 L164.8 71.1 L165.6 71.2 L166.4 71.5 L167.2 71.8 L168.0 72.1 L168.8 72.4 L169.5 72.5 L170.2 72.6 L170.9 72.4 L171.5 72.0 L172.1 71.4 L172.7 70.6 L173.3 69.7 L173.8 68.5 L174.4 67.4 L174.8 66.1 L175.3 65.0 L175.7 63.9 L176.1 63.0 L176.5 62.2 L176.8 61.7 L177.2 61.3 L177.4 61.2 L177.7 61.2 L177.9 61.4 L178.1 61.6" fill="none" stroke="#6b4512" stroke-width=".8" opacity=".85"/>
-      <path d="M24.0 62.3 a0.8 0.8 0 1 0 -0.8 0.8 M29.6 71.6 a1.1 1.1 0 1 1 -1.1 -1.1 M38.2 71.9 a1.4 1.4 0 1 0 -1.4 1.4 M49.4 79.7 a1.6 1.6 0 1 1 -1.6 -1.6 M62.8 75.4 a1.8 1.8 0 1 0 -1.8 1.8 M140.7 81.8 a1.8 1.8 0 1 1 -1.8 -1.8 M153.8 74.7 a1.6 1.6 0 1 0 -1.6 1.6 M164.5 76.2 a1.4 1.4 0 1 1 -1.4 -1.4 M172.5 67.5 a1.1 1.1 0 1 0 -1.1 1.1 M177.5 66.4 a0.8 0.8 0 1 1 -0.8 -0.8" fill="none" stroke="#6b4512" stroke-width=".7" opacity=".8"/>
-      <!-- the beaded wires along its top and its foot -->
-      <path d="M21.3 53.3 L21.6 55.4 L22.3 57.5 L23.5 59.6 L25.2 61.6 L27.3 63.6 L29.9 65.4 L32.9 67.1 L36.3 68.6 L40.2 69.7 L44.4 70.5 L48.9 71.0 L53.7 71.0 L58.9 70.7 L64.3 70.0 L69.9 69.2 L75.7 68.2 L81.6 67.2 L87.7 66.4 L93.8 65.9 L100.0 65.7 L106.2 65.9 L112.3 66.4 L118.4 67.2 L124.3 68.2 L130.1 69.2 L135.7 70.0 L141.1 70.7 L146.3 71.0 L151.1 71.0 L155.6 70.5 L159.8 69.7 L163.7 68.6 L167.1 67.1 L170.1 65.4 L172.7 63.6 L174.8 61.6 L176.5 59.6 L177.7 57.5 L178.4 55.4 L178.7 53.3" fill="none" stroke="#7a5418" stroke-width="2"/>
-      <path d="M21.3 53.3 L21.6 55.4 L22.3 57.5 L23.5 59.6 L25.2 61.6 L27.3 63.6 L29.9 65.4 L32.9 67.1 L36.3 68.6 L40.2 69.7 L44.4 70.5 L48.9 71.0 L53.7 71.0 L58.9 70.7 L64.3 70.0 L69.9 69.2 L75.7 68.2 L81.6 67.2 L87.7 66.4 L93.8 65.9 L100.0 65.7 L106.2 65.9 L112.3 66.4 L118.4 67.2 L124.3 68.2 L130.1 69.2 L135.7 70.0 L141.1 70.7 L146.3 71.0 L151.1 71.0 L155.6 70.5 L159.8 69.7 L163.7 68.6 L167.1 67.1 L170.1 65.4 L172.7 63.6 L174.8 61.6 L176.5 59.6 L177.7 57.5 L178.4 55.4 L178.7 53.3" fill="none" stroke="#fff0c0" stroke-width="1.4" stroke-dasharray="1 1.4" stroke-linecap="round"/>
-      <path d="M21.3 63.4 L21.6 65.5 L22.3 67.6 L23.5 69.6 L25.2 71.7 L27.3 73.7 L29.9 75.6 L32.9 77.4 L36.3 79.2 L40.2 80.8 L44.4 82.4 L48.9 83.8 L53.7 85.1 L58.9 86.3 L64.3 87.3 L69.9 88.2 L75.7 88.9 L81.6 89.5 L87.7 89.9 L93.8 90.2 L100.0 90.3 L106.2 90.2 L112.3 89.9 L118.4 89.5 L124.3 88.9 L130.1 88.2 L135.7 87.3 L141.1 86.3 L146.3 85.1 L151.1 83.8 L155.6 82.4 L159.8 80.8 L163.7 79.2 L167.1 77.4 L170.1 75.6 L172.7 73.7 L174.8 71.7 L176.5 69.6 L177.7 67.6 L178.4 65.5 L178.7 63.4" fill="none" stroke="#7a5418" stroke-width="2"/>
-      <path d="M21.3 63.4 L21.6 65.5 L22.3 67.6 L23.5 69.6 L25.2 71.7 L27.3 73.7 L29.9 75.6 L32.9 77.4 L36.3 79.2 L40.2 80.8 L44.4 82.4 L48.9 83.8 L53.7 85.1 L58.9 86.3 L64.3 87.3 L69.9 88.2 L75.7 88.9 L81.6 89.5 L87.7 89.9 L93.8 90.2 L100.0 90.3 L106.2 90.2 L112.3 89.9 L118.4 89.5 L124.3 88.9 L130.1 88.2 L135.7 87.3 L141.1 86.3 L146.3 85.1 L151.1 83.8 L155.6 82.4 L159.8 80.8 L163.7 79.2 L167.1 77.4 L170.1 75.6 L172.7 73.7 L174.8 71.7 L176.5 69.6 L177.7 67.6 L178.4 65.5 L178.7 63.4" fill="none" stroke="#fff0c0" stroke-width="1.4" stroke-dasharray="1 1.4" stroke-linecap="round"/>
-      <!-- the oval emerald in its raised bezel, held by six prongs -->
-      <ellipse cx="100.0" cy="78.9" rx="13.1" ry="15.8" fill="#5e3f16"/>
-      <ellipse cx="100.0" cy="77.3" rx="12.5" ry="15.2" fill="url(#af-gold)" stroke="#6b4512" stroke-width=".7"/>
-      <ellipse cx="100.0" cy="77.3" rx="9.9" ry="12.1" fill="url(#af-stone)"/>
-      <ellipse cx="97.0" cy="72.7" rx="2.8" ry="2.4" fill="#e6fff0" opacity=".75"/>
-      <path d="M110.6 84.7 L107.7 82.7 M100.0 92.2 L100.0 88.2 M89.4 84.7 L92.3 82.7 M89.4 69.8 L92.3 71.8 M100.0 62.3 L100.0 66.4 M110.6 69.8 L107.7 71.8" fill="none" stroke="#f6d78c" stroke-width="2.4" stroke-linecap="round"/>
-      <path d="M110.6 84.7 L107.7 82.7 M100.0 92.2 L100.0 88.2 M89.4 84.7 L92.3 82.7 M89.4 69.8 L92.3 71.8 M100.0 62.3 L100.0 66.4 M110.6 69.8 L107.7 71.8" fill="none" stroke="#8a5f22" stroke-width=".6" stroke-linecap="round" opacity=".7"/>
-      <!-- a seed pearl either side of it -->
-      <circle cx="74.6" cy="79.3" r="3.6" fill="url(#af-pearl)" stroke="#9a8a70" stroke-width=".5"/>
-      <circle cx="125.4" cy="79.3" r="3.6" fill="url(#af-pearl)" stroke="#9a8a70" stroke-width=".5"/>
-    </svg>
-    <svg class="af-art af-medallion hidden" viewBox="0 0 200 120" aria-hidden="true"></svg>
-    <div class="af-name" id="af-name">Hollis’s Circlet</div>
-    <div class="af-does"></div>
-    <div class="af-where"></div>
-    <div class="af-quest">Quest complete: Hollis’s Lost Parchments</div>
-    <button class="btn primary af-ok">Take it to the records</button>
-  </div></div>
-  <div id="ch-arrival" class="hidden" role="status" aria-live="polite"><span></span></div>
-  <div id="chess" class="modal hidden"><div class="modal-box ch-box" role="dialog" aria-labelledby="ch-title">
-    <!-- a game of chess at the tavern's round table (ui/screens/chess/chess.ts): who to play, the stakes put up, then
-         the game: a bar for each side (its colour, its name, its stake, whose move) round the moves made, and the
-         views of the board; the board itself is in the room beside it -->
-    <button class="ch-x" aria-label="Close" title="Close">&times;</button>
-    <button class="ch-pause hidden" aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 20 20" width="20" height="20" fill="#f6da99"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
-    <button class="ch-min" aria-label="Make the panel small" title="Make the panel small, out of the way">&minus;</button>
-    <button class="ch-eye" aria-label="Camera views" aria-expanded="false" title="Camera views (1–5)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f6da99" stroke-width="1.8" stroke-linejoin="round"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg></button>
-    <div class="sm-title ch-title" id="ch-title">Chess</div>
-    <p class="ch-status" role="status"></p>
-    <div class="ch-modes tabs hidden" role="group" aria-label="Number of players">
-      <button class="ch-mode tab" data-mode="duel">Two players</button>
-      <button class="ch-mode tab" data-mode="four">Four players</button>
-    </div>
-    <div class="ch-cam hidden" role="group" aria-label="Camera view">
-      <div class="ch-views">
-        <button class="ch-view" data-view="seat" title="Camera: From your seat (1)"><span class="ch-view-name">Seat</span><kbd class="ch-key">1</kbd></button>
-        <button class="ch-view" data-view="top" title="Camera: Straight down over the board (2)"><span class="ch-view-name">Top</span><kbd class="ch-key">2</kbd></button>
-        <button class="ch-view" data-view="side" title="Camera: From the side of the board (3)"><span class="ch-view-name">Side</span><kbd class="ch-key">3</kbd></button>
-        <button class="ch-view" data-view="room" title="Camera: The room, from across the table (4)"><span class="ch-view-name">Room</span><kbd class="ch-key">4</kbd></button>
-        <button class="ch-view" data-view="opponent" title="From your opponent’s seat (5)"><span class="ch-view-name">Opponent</span><kbd class="ch-key">5</kbd></button>
-      </div>
-    </div>
-    <div class="ch-list" role="list" aria-label="The game"></div>
-    <div class="ch-side ch-them hidden" role="group" aria-label="The far side of the board"><span class="ch-swatch"></span><div class="ch-who"><span class="ch-who-name"></span><span class="ch-who-stake"></span></div><span class="ch-turn hidden"></span></div>
-    <div class="ch-moves hidden" role="group" aria-label="The moves made"><div class="ch-head" aria-hidden="true"><span class="ch-n"></span><span>White</span><span>Black</span></div><div class="ch-move-list" role="list"></div></div>
-    <div class="ch-side ch-us hidden" role="group" aria-label="Your side of the board"><span class="ch-swatch"></span><div class="ch-who"><span class="ch-who-name"></span><span class="ch-who-stake"></span></div><span class="ch-turn hidden"></span></div>
-    <div class="ch-promo hidden" role="group" aria-label="Promote the pawn to"><span class="ch-promo-said">Promote to</span><button class="btn ch-pick" data-kind="q">Queen</button><button class="btn ch-pick" data-kind="r">Rook</button><button class="btn ch-pick" data-kind="b">Bishop</button><button class="btn ch-pick" data-kind="n">Knight</button></div>
-    <p class="ch-said" role="status"></p>
-    <div class="ch-row"><button class="btn ch-b1"></button><button class="btn primary ch-b2"></button><button class="btn ch-close">Leave</button></div>
-  </div>
-  <!-- what a game won, centered on the screen: each item with its icon, name and kind, edged in its rarity's
-       colour, its whole card on the pointer over it (ui/screens/chess/chess.ts `showPrize`) -->
-  <div class="ch-won-layer">
-    <div class="modal-box ch-won hidden" role="dialog" aria-labelledby="ch-won-title">
-      <div class="sm-title ch-won-title" id="ch-won-title">Victory</div>
-      <p class="ch-won-said"></p>
-      <div class="ch-won-items" role="list" aria-label="What you won"></div>
-      <p class="ch-won-hint"></p>
-      <div class="ch-won-row"><button class="btn primary ch-won-ok">Done</button></div>
-    </div>
-  </div>
-</div>
-  <!-- the contributors' board inspected (ui/screens/contributors): a card each, written from data/contributors.ts -->
-  <div id="contributors" class="modal hidden"><div class="modal-box cb-box" role="dialog" aria-labelledby="cb-title">
-    <div class="sm-title" id="cb-title">Contributors</div>
-    <p class="cb-sub">Last Stand is open source. These are the people who built the most of it with us.</p>
-    <div class="cb-list"></div>
-    <p class="cb-foot">Want to help? <a href="https://github.com/VictorZakharov/last-stand" target="_blank" rel="noopener noreferrer">Contribute on GitHub</a></p>
-    <button class="btn primary cb-close">Close</button>
-  </div></div>
-  <div id="curio-spot" class="modal hidden"><div class="modal-box cs-box" role="dialog" aria-labelledby="cs-name">
-    <!-- a display spot in the player's house (ui/screens/curioSpot/curioSpot.ts): the curio on it as its card, or the
-         spot empty, and the curios owned to put there; every row keeps its height whatever it shows -->
-    <button class="cs-x" aria-label="Close" title="Close (Esc)">&times;</button>
-    <div class="cs-spot"><button class="cs-step cs-prev" aria-label="The spot before, counter-clockwise" title="The spot before (A or Left arrow)"><kbd class="cs-key">A</kbd>&#9664;</button><span class="cs-spot-name"></span><button class="cs-step cs-next" aria-label="The next spot, clockwise" title="The next spot (D or Right arrow)">&#9654;<kbd class="cs-key">D</kbd></button></div>
-    <div class="cs-top">
-      <div class="cs-pic"></div>
-      <div class="cs-about">
-        <div class="sm-title cs-name" id="cs-name"></div>
-        <div class="cs-rarity"></div>
-        <p class="cs-line"></p>
-      </div>
-    </div>
-    <div class="cs-head"><span class="cs-side">Your curios</span><span class="cs-count"></span></div>
-    <div class="cs-pieces" role="list" aria-label="Your curios"></div>
-    <p class="cs-said" role="status"></p>
-    <div class="cs-row"><button class="btn cs-store">Put away</button><button class="btn primary cs-place">Place here</button><button class="link cs-close">Leave</button></div>
-  </div></div>
-  <div id="homeBook" class="modal hidden"><div class="modal-box hb-box" role="dialog" aria-labelledby="hb-title">
-    <div id="hb-title" role="heading" aria-level="2" aria-label="Arrange Homestead"></div>
-    <div class="hb-rule" aria-hidden="true"></div>
-    <div class="hb-pages">
-      <button data-page="furniture"><span><b>Furniture</b><small>Move, rotate and store pieces</small></span></button>
-      <button data-page="curios"><span><b>Curios</b><small>Arrange your collection</small></span></button>
-      <button data-page="finishes"><span><b>Finishes</b><small>Floors, walls and railings</small></span></button>
-      <button data-page="plans"><span><b>Layouts</b><small>Save or restore both floors</small></span></button>
-    </div>
-    <button class="btn hb-close">Close</button>
-  </div></div>
-  <div id="curios" class="modal hidden"><div class="modal-box cu-box" role="dialog" aria-labelledby="cu-title">
-    <!-- where the slot's curios stand in the player's house (ui/screens/curios/curios.ts): the curios owned as cards first, then the room drawn with its spots, in the order they're chosen; on a phone each a tab -->
-    <div class="cu-top"><span class="cu-top-left"><button class="btn cu-auto" title="Lays out the ticked curios over the room, spread apart"><i class="cu-auto-mark" aria-hidden="true"></i>Auto-place</button></span><div class="sm-title" id="cu-title">Curios</div><span class="cu-count"></span></div>
-    <div class="cu-welcome hidden">
-      <div class="cu-engraving" aria-hidden="true"></div>
-      <div class="cu-invite">Start your collection</div>
-      <div class="cu-directions">Order a curio at Odo’s Wares. Open the crate at home, then choose a spot for it here.</div>
-    </div>
-    <div class="cu-cols">
-      <div class="cu-head cu-head-pieces tab-on"><button class="cu-tab" data-tab="pieces"><b class="cu-step">1</b>Choose a curio</button><label class="cu-all" title="Tick every curio for Auto-place, or none"><input type="checkbox" aria-label="Tick every curio for Auto-place">All</label></div>
-      <div class="cu-col cu-col-pieces"><div class="cu-pieces" role="list"></div><i class="cu-nudge" aria-hidden="true"></i><i class="cu-more" aria-hidden="true">More below</i></div>
-      <div class="cu-head cu-head-spots"><button class="cu-tab" data-tab="spots"><b class="cu-step">2</b>Choose its spot</button><span class="cu-hint"></span></div>
-      <div class="cu-col cu-col-spots tab-off"><div class="cu-room" role="group" aria-label="Your house"></div></div>
-    </div>
-    <p class="cu-said" role="status"></p>
-    <div class="cu-row"><button class="btn cu-store" disabled>Put away</button><button class="btn cu-arrange">Furniture</button><button class="btn primary cu-close">Done</button></div>
-    <!-- the replace warning, over the box: a curio placed on a filled spot, or Auto-place moving pieces set out -->
-    <div class="cu-confirm hidden" role="alertdialog" aria-modal="true" aria-labelledby="cu-confirm-words"><div class="cu-confirm-card"><p class="cu-confirm-words" id="cu-confirm-words"></p><div class="cu-confirm-row"><button class="btn cu-confirm-no">Cancel</button><button class="btn primary cu-confirm-yes">Replace</button></div></div></div>
-  </div></div>
-<div id="decor-look" class="modal hidden">
-    <div class="modal-box dl-box" role="dialog" aria-labelledby="dl-name" aria-describedby="dl-story">
-      <div class="dl-heading">
-        <button class="btn dl-step dl-prev" aria-label="Previous curio" title="Previous curio (A or Left arrow)">&#9664;</button>
-        <div id="dl-name" aria-live="polite"></div>
-        <button class="btn dl-step dl-next" aria-label="Next curio" title="Next curio (D or Right arrow)">&#9654;</button>
-      </div>
-      <div id="dl-story"></div>
-      <div class="dl-view">
-        <span>Drag to turn</span>
-        <button class="btn dl-out" aria-label="Zoom out">−</button>
-        <span>Zoom</span>
-        <button class="btn dl-in" aria-label="Zoom in">+</button>
-      </div>
-      <div class="dl-price">Price<span class="db-tag"><i class="db-gem" aria-hidden="true"></i><b></b></span></div>
-      <div class="dl-actions">
-        <button class="btn primary dl-talk">Talk to Odo</button>
-        <button class="btn dl-back" title="Back (Esc)">Back</button>
-      </div>
-    </div>
-  </div>
-  <div id="ale-fortified" class="hidden" role="status"><span class="af-mug" aria-hidden="true">🍺</span><span class="af-text"></span></div>
-  <div id="drink-choice" class="hidden" role="group" aria-label="Your ale">
-    <button class="dc-btn" data-pick="drink"><span class="k">E</span>Drink</button>
-    <button class="dc-btn" data-pick="down"><span class="k">F</span>Put down</button>
-  </div>
-  <button id="emote-btn" class="hidden" type="button" aria-label="Emotes"><span class="eb-face" aria-hidden="true">☺</span></button>
-  <div id="emotes" class="hidden" role="group" aria-label="Emotes"></div>
-<div id="expedition" class="modal hidden" role="dialog" aria-label="Choose your party">
-  <div class="modal-box">
-    <div class="trail-label destination"></div>
-    <div class="trail-title">Choose your party</div>
-    <div class="trail-note">Tap a hero or drag them between groups. The others can start their own battle.</div>
-    <div class="trail-columns">
-      <div class="trail-side party-side">
-        <div class="trail-label party-count"></div>
-        <div class="trail-list departing"></div>
-      </div>
-      <div class="trail-side village-side">
-        <div class="trail-label village-count"></div>
-        <div class="trail-list remaining"></div>
-      </div>
-    </div>
-    <div class="trail-actions">
-      <button class="btn trail-back">Back</button>
-      <button class="btn trail-solo">Solo</button>
-      <button class="btn trail-all">Select all</button>
-      <button class="btn primary trail-go">Enter</button>
-    </div>
-  </div>
-</div>
-  <div id="homestead" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="home-title">
-    <div class="modal-box home-box">
-      <div class="home-scene" aria-hidden="true"><span class="scene-light"></span></div>
-      <div id="home-title" role="heading" aria-level="2"></div>
-      <div id="home-rows"></div>
-      <div id="home-help"></div>
-      <button class="btn home-close" type="button">Cancel</button>
-    </div>
-  </div>
-  <div id="in-progress" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ip-title" aria-describedby="ip-what"><div class="modal-box ip-box">
-    <div class="sm-title" id="ip-title">Game in progress</div>
-    <div class="ip-what" id="ip-what"></div>
-    <div class="ip-then"></div>
-    <div class="ip-buttons"><button class="btn primary ip-watch" type="button">Spectate</button><button class="btn ip-stay" type="button">Stay in the village</button></div>
-  </div></div>
-  <button id="watch-run" class="hidden" type="button" aria-label="Match in progress: spectate"><span class="k" aria-hidden="true">O</span><span class="wr-what">Match in progress</span><span class="wr-dot" aria-hidden="true">·</span><b>Spectate</b></button>
-  <div id="inspect" class="modal hidden" role="dialog" aria-labelledby="inspect-title"><div class="modal-box">
-    <div class="in-head">
-      <span class="in-face" id="inspect-face"></span>
-      <div class="in-who"><div class="sm-title" id="inspect-title"></div><small id="inspect-class"></small></div>
-      <div class="in-stats" id="inspect-stats"></div>
-    </div>
-    <ul class="in-gear" id="inspect-gear"></ul>
-    <p class="in-line" id="inspect-line" role="status"></p>
-    <div class="in-buttons">
-      <button class="btn" id="inspect-trade">Trade</button>
-      <button class="btn" id="inspect-friend">Add friend</button>
-      <button class="btn" id="inspect-close">Close</button>
-    </div>
-  </div></div>
-  <div id="befriend-ask" class="hidden" role="alertdialog" aria-labelledby="befriend-ask-text">
-    <span id="befriend-ask-text"></span>
-    <button class="btn primary" id="befriend-ask-yes">Accept</button>
-    <button class="btn" id="befriend-ask-no">Not now</button>
-  </div>
-  <div id="invite-toast" class="hidden" role="alertdialog" aria-labelledby="it-who" aria-describedby="it-room"><div class="it-box">
-    <div class="it-text"><span id="it-who" class="it-who"></span><small id="it-room" class="it-room"></small></div>
-    <div class="it-buttons">
-      <button class="btn primary it-accept" type="button"><span class="k">Y</span>Accept</button>
-      <button class="btn it-decline" type="button"><span class="k">N</span>Decline</button>
-    </div>
-    <div class="it-time" aria-hidden="true"><i></i></div>
-  </div></div>
-  <div id="merchant" class="modal hidden"><div class="modal-box mc-box" role="dialog" aria-label="Odo the Merchant">
-    <!-- his face (a picture of his own model, ui/folkFace.ts: a spinner while it comes) beside his name and his terms -->
-    <div class="mc-who">
-      <div class="mc-face folk-face" aria-hidden="true"><canvas class="folk-photo"></canvas><div class="folk-wait"></div></div>
-      <div class="mc-whom"><div class="sm-title">Odo the Merchant</div><p class="mc-sub">Gear for gear, no coin. He sells nothing above legendary.</p></div>
-    </div>
-    <!-- Gear and barter share a frame so the tabs stay put when switching pages. -->
-    <div class="seg mc-tabs" role="tablist"><button class="mc-tab active" data-tab="gear" role="tab" aria-selected="true">Gear</button><button class="mc-tab" data-tab="curios" role="tab" aria-selected="false">Curios</button><button class="mc-tab" data-tab="furniture" role="tab" aria-selected="false">Furniture</button></div>
-    <div class="mc-pages">
-    <!-- (the gear page's two columns: the page's grid takes their children as its own, display: contents) -->
-    <div class="mc-page mc-cols"><div class="mc-left">
-    <div class="mc-step mc-want" data-step="1">
-      <div class="mc-head"><span class="mc-label"><b class="mc-num">1</b>Choose what you want</span><span class="mc-restock"></span></div>
-      <div class="mc-wares"></div>
-    </div>
-    <div class="mc-step mc-give" data-step="2">
-      <div class="mc-head"><span class="mc-label"><b class="mc-num">2</b>Your offer</span><span class="mc-count"></span></div>
-      <p class="mc-hint"></p>
-      <div class="mc-stash"></div>
-    </div>
-    </div><div class="mc-right">
-    <div class="mc-step mc-deal" data-step="3">
-      <div class="mc-head"><span class="mc-label"><b class="mc-num">3</b>Make the trade</span></div>
-      <div class="mc-deal-row">
-        <div class="mc-get"><span class="mc-side">You get</span><div class="mc-got"></div></div>
-        <span class="mc-swap" aria-hidden="true">&#8644;</span>
-        <div class="mc-pay"><span class="mc-side">You give <span class="mc-given"></span></span>
-          <div class="mc-bar"><div class="mc-fill"></div><span class="mc-sum"></span></div>
-          <p class="mc-need" role="status"></p>
-        </div>
-      </div>
-    </div>
-    <p class="mc-said" role="status"></p>
-    <div class="mc-row"><button class="btn mc-fill-best" disabled title="Fills your offer with the fewest of your lesser pieces that pay for it, the best first">Auto-fill cheapest</button><button class="btn primary mc-trade" disabled>Trade</button><button class="link mc-close">Leave</button></div>
-    <p class="mc-warn">Odo keeps everything you give him.</p>
-    </div></div>
-    <!-- Odo's curios (ui/screens/decor/decor.ts): how long till the next lot, the day's pieces as cards, and one shown
-         to buy; both views in one cell, the one not shown hidden, so the page keeps its size whichever shows -->
-    <div class="mc-page mc-curios off" id="decor-buy"><div class="db-box">
-    <p class="db-restock" role="status"></p>
-    <div class="db-views">
-    <div class="db-view db-list" aria-label="Today's curios">
-      <p class="db-sub">Today's pieces, set out about his shop.</p>
-      <div class="db-cards" role="list"></div>
-      <p class="db-empty hidden">Today’s collection is sold out. A fresh lot comes at the turn of the day.</p>
-      <div class="db-row">
-        <button class="link db-pages db-prev hidden">Prev</button>
-        <span class="db-pages db-count hidden"></span>
-        <button class="link db-pages db-next hidden">Next</button>
-        <button class="btn primary db-list-close">Done</button>
-      </div>
-    </div>
-    <div class="db-view db-one off">
-      <div class="db-top">
-        <div class="db-stage">
-          <div class="db-pic"></div>
-          <span class="db-turn hidden">Drag to rotate</span>
-        </div>
-        <div class="db-about">
-          <div class="sm-title" id="db-name"></div>
-          <p class="db-line"></p>
-          <div class="db-price"><span class="db-side">Odo asks</span><span class="db-tag"><i class="db-gem" aria-hidden="true"></i><b class="db-count-of"></b></span><b class="db-value" title="What it's worth, in your gear's values"></b></div>
-          <p class="db-unit">in gear or stored furniture</p>
-          <div class="db-tracking hidden"><span class="db-side">Furniture delivery</span><b class="db-time"></b></div>
-        </div>
-      </div>
-      <div class="db-pay">
-        <div class="db-head"><span class="db-side">You give <span class="db-count"></span></span><button class="btn db-fill" title="Picks the least of your gear that pays his price">Auto-fill cheapest</button></div>
-        <div class="db-given" role="list"></div>
-        <p class="db-need" role="status"></p>
-      </div>
-      <p class="db-said" role="status"></p>
-      <div class="db-row"><button class="link db-back">All curios</button><button class="btn primary db-buy">Buy</button><button class="link db-close">Leave</button></div>
-      <p class="db-warn">Odo accepts gear and stored furniture. No change given.</p>
-    </div>
-    </div>
-    </div></div>
-    </div>
-  </div></div>
-  <!-- a Trial skill earned (ui/screens/skillEarned): the skill, the key it's on and what it took the place of; then how to change skills -->
-  <div id="skill-earned" class="modal hidden"><div class="modal-box se-box" role="dialog" aria-labelledby="se-name">
-    <div class="se-step se-one">
-      <div class="se-kicker">Trial skill earned</div>
-      <div class="tr-vault" aria-hidden="true"><div class="se-icon"><i class="art"></i></div></div>
-      <div class="se-name" id="se-name"></div>
-      <div class="se-stats"></div>
-      <div class="se-desc"></div>
-      <div class="se-bar"></div>
-      <div class="se-kept"></div>
-      <button class="btn primary se-next">How to change skills</button>
-    </div>
-    <div class="se-step se-two hidden">
-      <div class="se-kicker">Skill book</div>
-      <div class="se-name" id="se-title">Change your skill bar</div>
-      <div class="se-row"><div class="se-number">1</div><div class="se-how"></div></div>
-      <div class="se-row"><div class="se-number">2</div><div class="se-slot"></div></div>
-      <div class="se-row"><div class="se-number">3</div><div class="se-pick"></div></div>
-      <div class="se-how2"></div>
-      <button class="btn primary se-ok">Got it</button>
-    </div>
-  </div></div>
-  <div id="study" class="modal hidden"><div class="modal-box sd-box" role="dialog" aria-label="Scrolls of foes">
-    <button class="sd-x sd-close" type="button" aria-label="Close" title="Close (Esc)">&times;</button>
-    <div class="sd-head">
-      <div class="sm-title">Scrolls of foes</div>
-      <div class="sd-tabs" role="tablist" aria-label="Scrolls of foes">
-        <button class="sd-tab" type="button" role="tab" id="sd-tab-study" data-tab="study" aria-controls="sd-study" aria-selected="true"><span class="k">1</span>Study</button>
-        <button class="sd-tab" type="button" role="tab" id="sd-tab-insights" data-tab="insights" aria-controls="sd-insights" aria-selected="false" tabindex="-1"><span class="k">2</span>Insights</button>
-      </div>
-    </div>
-    <div class="sd-panels">
-      <div class="sd-panel" id="sd-study" role="tabpanel" aria-labelledby="sd-tab-study">
-        <p class="sd-sub">Pick a foe you have met to study. Read its books about the library, and you strike it harder for a while.</p>
-        <p class="sd-note">An Insight wears off as you strike that foe: the bar shows how much is left.</p>
-        <div class="sd-list" role="list"></div>
-        <div class="sd-row sd-go-row"><p class="sd-said" role="status"></p><button class="btn primary sd-go" aria-disabled="true">Study</button><span class="sd-pad"></span></div>
-      </div>
-      <div class="sd-panel off" id="sd-insights" role="tabpanel" aria-labelledby="sd-tab-insights" aria-hidden="true">
-        <p class="in-sub">What you have learnt here. An Insight on deals its bonus to that foe, and wears off as you strike it: the bar shows how much is left. Off, it keeps what's left.</p>
-        <div class="in-head"><span class="in-count"></span><span class="in-ask" role="status"></span></div>
-        <div class="in-cols" aria-hidden="true"><span>Foe</span><span>Bonus</span><span>Left</span><span>On</span></div>
-        <div class="in-list" role="list"></div>
-        <div class="sd-row"><button class="btn in-keep hidden">Keep it off</button></div>
-      </div>
-    </div>
-  </div>
-  <div id="study-card" class="hidden" aria-hidden="true"><span class="sc-pic waiting"><canvas width="320" height="320"></canvas></span>
-    <div class="sc-text"><div class="sc-name"></div><div class="sc-where"></div><ul class="sc-facts"></ul><div class="sc-terms"></div></div></div>
-  <div id="study-tip" class="hidden" role="tooltip"></div>
-  </div>
-  <div id="study-track" class="hidden" role="status">
-    <div class="st-head"><span class="st-title"></span><span class="st-book"></span><button class="st-act hidden" type="button"><span class="k">E</span><span class="st-act-say"></span></button><button class="st-stop" type="button">Stop</button></div>
-    <div class="st-time" aria-hidden="true"></div>
-    <p class="st-fact"></p>
-  </div>
-  <div id="study-learnt" class="hidden" role="status" aria-live="polite"><div class="sl-box">
-    <span class="sl-pic waiting"><canvas width="320" height="320"></canvas></span>
-    <div class="sl-text"><div class="sl-head">Insight learnt</div><div class="sl-foe"></div><div class="sl-terms"></div><div class="sl-state"></div></div>
-    <div class="sl-time" aria-hidden="true"><i></i></div>
-  </div></div>
-  <button id="study-leave" class="hidden" type="button"><span class="k">F</span>Leave your studies?</button>
-  <div id="talk" class="modal hidden">
-    <div class="tk-shade hidden" aria-hidden="true"></div>
-    <div class="tk-caption hidden"><strong>Bertram Tunwell</strong><div aria-live="polite"></div></div>
-    <div class="modal-box tk-box" role="dialog" aria-labelledby="tk-name">
-    <!-- (the card's own child: the kit places it by its parent, and in `.tk-body` it hung low, over the replies) -->
-    <button class="tk-close" aria-label="Leave">&times;</button>
-    <!-- his face beside his name and words, the replies the card's whole width under them: the card is no taller than
-         what's in it (a column for his face left a blank block beside a short talk) -->
-    <div class="tk-head">
-      <!-- his portrait: a picture of his own model (ui/guide/portraits.ts), a spinner while it comes -->
-      <div class="tk-portrait folk-face" aria-hidden="true"><canvas class="tk-photo folk-photo"></canvas><div class="tk-wait folk-wait"></div></div>
-      <div class="tk-words">
-        <div class="tk-plate"><span class="tk-name" id="tk-name"></span><span class="tk-title"></span></div>
-        <div class="tk-says" aria-live="polite"></div>
-      </div>
-    </div>
-    <div class="tk-body">
-      <!-- what to do (headed by what he offers), then what can be asked about, each its own group -->
-      <div class="tk-group tk-do"><div class="tk-label"></div><div class="tk-replies"></div></div>
-      <div class="tk-group tk-ask"><div class="tk-label">Ask about</div><div class="tk-chat"></div></div>
-    </div>
-  </div></div>
-  <div id="trade-ask" class="hidden" role="alertdialog" aria-labelledby="trade-ask-text">
-    <span id="trade-ask-text"></span>
-    <button class="btn primary" id="trade-ask-yes">Trade</button>
-    <button class="btn" id="trade-ask-no">Decline</button>
-  </div>
-  <div id="trade-note" class="hidden" role="status"></div>
-  <div id="trade" class="modal hidden" role="dialog" aria-labelledby="trade-title"><div class="modal-box">
-    <div class="sm-title" id="trade-title">Trade</div>
-    <div class="tr-body">
-      <div class="tr-offers">
-        <section class="tr-side">
-          <div class="tr-h"><span>Your offer</span><span class="tr-count" id="trade-mine-count"></span></div>
-          <div class="tr-grid tr-offer" id="trade-mine"></div>
-          <div class="tr-ok" id="trade-mine-ok"></div>
-        </section>
-        <section class="tr-side">
-          <div class="tr-h"><span id="trade-their-h">Their offer</span><span class="tr-count" id="trade-their-count"></span></div>
-          <div class="tr-grid tr-offer" id="trade-theirs"></div>
-          <div class="tr-ok" id="trade-their-ok"></div>
-        </section>
-      </div>
-      <section class="tr-stash-side">
-        <div class="tr-h">
-          <button class="btn" id="trade-gear" aria-pressed="true">Inventory</button>
-          <button class="btn" id="trade-furniture" aria-pressed="false">Furniture</button>
-          <span class="tr-count" id="trade-stash-count"></span>
-        </div>
-        <div class="tr-grid tr-stash" id="trade-stash"></div>
-      </section>
-    </div>
-    <p class="tr-line" id="trade-line" role="status"></p>
-    <div class="tr-buttons">
-      <button class="btn primary" id="trade-accept">Accept</button>
-      <button class="btn" id="trade-cancel">Cancel</button>
-    </div>
-  </div></div>
-  <!-- the Trials' card (ui/screens/trials): the Waking Stone's, the class's trial and Begin -->
-  <div id="trials" class="modal hidden"><div class="modal-box tr-box" role="dialog" aria-labelledby="tr-name">
-    <div class="tr-kicker">Your trial</div>
-    <div class="tr-name" id="tr-name"></div>
-    <div class="tr-who"></div>
-    <div class="tr-vault" aria-hidden="true"><div class="tr-art"></div></div>
-    <div class="tr-earn"></div>
-    <div class="tr-says"></div>
-    <div class="tr-record">
-      <div class="tr-save"></div>
-      <div class="tr-rule" aria-hidden="true"></div>
-      <div class="tr-progress"></div>
-    </div>
-    <div class="tr-roster"></div>
-    <div class="tr-shut hidden" role="status">The stone is already awake: its guardians are up.</div>
-    <div class="tr-buttons">
-      <button class="btn primary tr-begin">Begin the trial</button>
-      <button class="btn tr-leave">Leave</button>
-    </div>
-  </div></div>
-<div id="wordwatch" class="modal hidden" role="dialog" aria-label="Wordwatch">
-  <div class="ww-top">
-    <div class="ww-tools">
-      <div class="ww-brand"><div class="ww-mark" data-mark="star"></div><div class="ww-nameplate"><div class="ww-title">Wordwatch</div></div></div>
-      <div class="ww-views">
-        <button class="ww-button ww-board active"><span class="ww-glyph" data-icon="board"></span><span class="ww-board-label">Board</span></button>
-        <button class="ww-button ww-angle"><span class="ww-glyph" data-icon="angle"></span><span class="ww-angle-label">Tilt</span></button>
-        <button class="ww-button ww-look"><span class="ww-glyph" data-icon="look"></span><span class="ww-look-label">Room</span></button>
-      </div>
-      <div class="ww-actions">
-        <button class="ww-button ww-rules"><span class="ww-glyph" data-icon="rules"></span><span class="ww-rules-label">Rules</span></button>
-        <button class="ww-button ww-book"><span class="ww-glyph" data-icon="book"></span><span class="ww-book-label">Log</span></button>
-        <button class="ww-button ww-react" aria-label="Emotes" title="Emotes (X)" aria-expanded="false" aria-controls="ww-gestures">
-          <span class="ww-smile" data-icon="smile" aria-hidden="true"></span>
-          <span class="ww-react-label">Emotes</span>
+        <button>
+          <img src="./assets/party-thumb-tnfJl9HU.webp" data-full="./assets/party-CkgRtFdW.jpg" loading="lazy" fetchpriority="low" width="1600" height="900" alt="A party of four fighting in the Crypt" />
+          <svg aria-hidden="true"><use href="#expand"/></svg>
+          <span>Fight together</span>
         </button>
-        <button class="ww-button ww-drinks"><span class="ww-glyph" data-icon="drinks"></span><span class="ww-drinks-label">Drinks</span></button>
-        <button class="ww-button ww-pause hidden" aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 20 20" width="20" height="20" fill="#f6da99"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
-        <button class="ww-button ww-leave"><span class="ww-glyph" data-icon="leave"></span><span class="ww-leave-label">Leave</span></button>
+        <button>
+          <img src="./assets/village-thumb-em_ZsFI8.webp" data-full="./assets/village-SpqFU4-2.jpg" loading="lazy" fetchpriority="low" width="1600" height="900" alt="The fountain and the hall of heroes in Wardenhollow" />
+          <svg aria-hidden="true"><use href="#expand"/></svg>
+          <span>Explore the village</span>
+        </button>
       </div>
-    </div>
-    <div class="ww-score">
-      <div class="ww-place"></div>
-      <div class="ww-tally"></div>
-      <div class="ww-danger"></div>
-    </div>
-  </div>
-  <div class="ww-grid"></div>
-  <div class="ww-seats hidden">
-    <div class="ww-heading">Choose your role</div>
-    <div class="ww-setup">
-      <div class="ww-limits hidden"></div>
-    </div>
-    <div class="ww-roles"></div>
-    <div class="ww-ready"></div>
-  </div>
-  <div class="ww-bottom">
-    <div class="ww-banner ww-sun-team sun hidden">
-      <div class="ww-sky"></div>
-      <div class="ww-count">
-        <div class="ww-caption">SUN</div>
-        <div class="ww-total ww-suns"></div>
-      </div>
-      <div class="ww-pair"></div>
-    </div>
-    <div class="ww-console">
-      <div class="ww-badge ww-seal" data-mark="star"></div>
-      <div class="ww-prompt">
-        <div class="ww-turn" aria-live="polite"></div>
-        <div class="ww-hint"></div>
-      </div>
-      <div class="ww-play">
-        <input class="ww-word" placeholder="Enter one clue word" aria-label="Clue" maxlength="16" autocomplete="off" spellcheck="false">
-        <button class="ww-button ww-number" aria-label="Clue count"></button>
-        <button class="ww-button ww-go"><span class="ww-glyph ww-deck" data-icon="reader"></span><span class="ww-go-label"></span></button>
-      </div>
-      <div class="ww-tray hidden">
-        <div class="ww-mug ww-cup-art"></div>
-        <div class="ww-cup-info">
-          <div class="ww-cup-title"></div>
-          <div class="ww-cup-status" aria-live="polite"></div>
-        </div>
-        <button class="ww-button ww-grab hidden">Grab mug</button>
-        <button class="ww-button ww-down hidden">Put down</button>
-        <button class="ww-button ww-sip hidden">Drink</button>
-      </div>
-      <button class="ww-button ww-resume hidden">Return to board</button>
-    </div>
-    <div class="ww-banner ww-moon-team moon hidden">
-      <div class="ww-pair"></div>
-      <div class="ww-count">
-        <div class="ww-caption ww-rival"></div>
-        <div class="ww-total ww-moons"></div>
-      </div>
-      <div class="ww-sky"></div>
-    </div>
-  </div>
-  <button class="ww-flash hidden" aria-label="Dismiss turn notice">
-    <span class="ww-badge ww-symbol"></span>
-    <span class="ww-call"><span class="ww-giver"></span><span class="ww-clue"></span></span>
-    <span class="ww-amount"></span>
-  </button>
-  <div class="ww-cover hidden">
-    <div class="ww-sheet">
-      <div class="ww-heading ww-panel-title"></div>
-      <div class="ww-tabs hidden"></div>
-      <div class="ww-paper">
-        <div class="ww-info"></div>
-        <div class="ww-orders hidden"></div>
-        <div id="ww-gestures" class="ww-gestures hidden"></div>
-      </div>
-      <button class="ww-button ww-end hidden">End deal and leave</button>
-      <button class="ww-button ww-back">Back to the table</button>
-    </div>
-    <div class="ww-sheet ww-finale hidden" role="dialog" aria-labelledby="ww-outcome">
-      <div class="ww-team-head">
-        <span class="ww-badge ww-medal"></span>
-        <div class="ww-headline">
-          <div class="ww-kicker">Wordwatch</div>
-          <div id="ww-outcome" class="ww-outcome" aria-live="assertive"></div>
-        </div>
-      </div>
-      <div class="ww-winners"></div>
-      <div class="ww-final-score"></div>
-      <div class="ww-reason"></div>
-      <div class="ww-final-actions">
-        <button class="ww-button ww-review">View board</button>
-        <button class="ww-button ww-rematch"></button>
-      </div>
-    </div>
-  </div>
-</div>
+    </section>
 
-  <div id="tooltip" class="hidden"></div>
-  <div id="alt-cursor" class="hidden" aria-hidden="true"></div>
-  <div id="charge-cursor" class="hidden" aria-hidden="true"><b><i></i></b></div>
-  <div id="loading" role="status" aria-live="polite">
-    <div class="ld-back">
-      <img hidden fetchpriority="high" src="./loading-shield.webp" alt="">
-      <canvas class="ld-smoke" width="300" height="150" aria-hidden="true"></canvas>
-      <canvas class="ld-smoke b" width="300" height="150" aria-hidden="true"></canvas>
-      <div class="ld-flag" aria-hidden="true"></div>
-      <div class="ld-flag b" aria-hidden="true"></div>
-    </div>
-    <div class="ld-logo" role="img" aria-label="Last Stand">
-      <canvas class="ld-shield" width="1670" height="941"></canvas>
-      <canvas class="ld-crystal" width="60" height="64"></canvas>
-      <i class="ld-burst"></i>
-      <div class="ld-bar">
-        <div class="ld-side">
-          <div class="ld-window"><canvas width="1088" height="64"></canvas></div>
-          <div class="ld-fill"></div>
-        </div>
-        <div class="ld-side b">
-          <div class="ld-window"><canvas width="1088" height="64"></canvas></div>
-          <div class="ld-fill"></div>
-        </div>
+    <section class="wrap chapter" id="heroes">
+      <h2>Meet the heroes</h2>
+      <div class="classes">
+        <article class="mage">
+          <div class="painting" aria-hidden="true"><div class="portrait"></div></div>
+          <h3>Mage</h3>
+          <p class="role">Spellcasting</p>
+          <div class="skills" role="group" aria-label="Mage skills">
+            <button class="back" aria-label="Previous mage skills"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+            <div class="skill-strip" style="--sheet-size:800% 400%">
+              <button aria-label="Glacial Nova" aria-pressed="true" data-effect="Freeze the foes around you to buy time for your next spell.">
+                <span style="background-position:85.71428571428571% 0%"></span>
+              </button>
+              <button aria-label="Starfall" aria-pressed="false" data-effect="Call down three crystals to crush the pack and chill the survivors.">
+                <span style="background-position:57.142857142857146% 0%"></span>
+              </button>
+              <button aria-label="Veilstep" aria-pressed="false" data-effect="Slip through the horde in a streak of light, leaving nearby foes dazed.">
+                <span style="background-position:14.285714285714286% 33.333333333333336%"></span>
+              </button>
+              <button aria-label="Cinderburst" aria-pressed="false" data-effect="Hurl a fireball that bursts on impact and can set nearby foes alight." inert>
+                <span style="background-position:0% 0%"></span>
+              </button>
+              <button aria-label="Stormcall" aria-pressed="false" data-effect="Charge your staff to unleash a wider, stronger bolt of lightning." inert>
+                <span style="background-position:14.285714285714286% 0%"></span>
+              </button>
+              <button aria-label="Lifethread" aria-pressed="false" data-effect="Keep a beam of light on an ally to mend their wounds." inert>
+                <span style="background-position:28.571428571428573% 0%"></span>
+              </button>
+              <button aria-label="Splintering Bolt" aria-pressed="false" data-effect="Fire a seeking bolt that splits on impact to hunt two more targets." inert>
+                <span style="background-position:42.857142857142854% 0%"></span>
+              </button>
+              <button aria-label="Void Lance" aria-pressed="false" data-effect="Open a portal and channel a beam through a whole line of foes." inert>
+                <span style="background-position:71.42857142857143% 0%"></span>
+              </button>
+              <button aria-label="Maelstrom" aria-pressed="false" data-effect="Send a rolling firestorm through the pack and lash it with lightning." inert>
+                <span style="background-position:0% 33.333333333333336%"></span>
+              </button>
+              <button aria-label="Hollow Star" aria-pressed="false" data-effect="Open a black hole that draws enemies in and swallows smaller foes." inert>
+                <span style="background-position:100% 0%"></span>
+              </button>
+            </div>
+            <button class="forward" aria-label="Next mage skills"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          </div>
+          <p class="effect" aria-live="polite"></p>
+        </article>
+        <article class="warrior">
+          <div class="painting" aria-hidden="true"><div class="portrait"></div></div>
+          <h3>Warrior</h3>
+          <p class="role">Close combat</p>
+          <div class="skills" role="group" aria-label="Warrior skills">
+            <button class="back" aria-label="Previous warrior skills"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+            <div class="skill-strip" style="--sheet-size:800% 400%">
+              <button aria-label="Steel Tempest" aria-pressed="true" data-effect="Spin through a crowd, cutting down foes until your energy runs out.">
+                <span style="background-position:71.42857142857143% 66.66666666666667%"></span>
+              </button>
+              <button aria-label="Rending Cleave" aria-pressed="false" data-effect="Sweep your blade across the front line. Each hit restores energy.">
+                <span style="background-position:14.285714285714286% 66.66666666666667%"></span>
+              </button>
+              <button aria-label="Thunder Crescent" aria-pressed="false" data-effect="Slam your weapon down and send lightning tearing through a line of foes.">
+                <span style="background-position:28.571428571428573% 66.66666666666667%"></span>
+              </button>
+              <button aria-label="Bull Rush" aria-pressed="false" data-effect="Charge into a pack and fling the foes you carry ahead of you." inert>
+                <span style="background-position:85.71428571428571% 66.66666666666667%"></span>
+              </button>
+              <button aria-label="Power Strike" aria-pressed="false" data-effect="Wind up for a crushing overhead blow." inert>
+                <span style="background-position:100% 66.66666666666667%"></span>
+              </button>
+              <button aria-label="Iron Bellow" aria-pressed="false" data-effect="Drive foes back with a roar and surround yourself with spectral shields." inert>
+                <span style="background-position:0% 100%"></span>
+              </button>
+              <button aria-label="Raise Shield" aria-pressed="false" data-effect="Brace against blows from the front. A heavy hit can break your guard." inert>
+                <span style="background-position:57.142857142857146% 66.66666666666667%"></span>
+              </button>
+              <button aria-label="Twin Fangs" aria-pressed="false" data-effect="Lunge forward and strike with both blades in quick succession." inert>
+                <span style="background-position:42.857142857142854% 66.66666666666667%"></span>
+              </button>
+              <button aria-label="Savage Fists" aria-pressed="false" data-effect="Charge a punch to stun a foe. Each hit builds Frenzy." inert>
+                <span style="background-position:28.571428571428573% 33.333333333333336%"></span>
+              </button>
+              <button aria-label="Pounce" aria-pressed="false" data-effect="Leap at a target and land a blow with both fists." inert>
+                <span style="background-position:42.857142857142854% 33.333333333333336%"></span>
+              </button>
+              <button aria-label="Rampage" aria-pressed="false" data-effect="Advance behind a flurry of punches. Each hit builds Frenzy." inert>
+                <span style="background-position:57.142857142857146% 33.333333333333336%"></span>
+              </button>
+              <button aria-label="Bloodrush" aria-pressed="false" data-effect="Dash through a line of foes, striking each one you pass." inert>
+                <span style="background-position:71.42857142857143% 33.333333333333336%"></span>
+              </button>
+              <button aria-label="Wrath" aria-pressed="false" data-effect="Spend your Frenzy on a single blow. At full strength it cracks the ground." inert>
+                <span style="background-position:85.71428571428571% 33.333333333333336%"></span>
+              </button>
+              <button aria-label="Unchained" aria-pressed="false" data-effect="Hold on to your Frenzy and build it beyond its usual limit." inert>
+                <span style="background-position:100% 33.333333333333336%"></span>
+              </button>
+              <button aria-label="Colossus Form" aria-pressed="false" data-effect="Grow into a giant. Hurl smaller foes and pummel the heavy ones." inert>
+                <span style="background-position:0% 66.66666666666667%"></span>
+              </button>
+            </div>
+            <button class="forward" aria-label="Next warrior skills"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          </div>
+          <p class="effect" aria-live="polite"></p>
+        </article>
+        <article class="ranger">
+          <div class="painting" aria-hidden="true"><div class="portrait"></div></div>
+          <h3>Ranger</h3>
+          <p class="role">Archery</p>
+          <div class="skills" role="group" aria-label="Ranger skills">
+            <button class="back" aria-label="Previous ranger skills"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+            <div class="skill-strip" style="--sheet-size:800% 400%">
+              <button aria-label="Hailfletch" aria-pressed="true" data-effect="Rain arrows on a distant pack. Move your aim to follow the horde.">
+                <span style="background-position:57.142857142857146% 100%"></span>
+              </button>
+              <button aria-label="Briarflight" aria-pressed="false" data-effect="Draw five arrows at once and loose them in a wide fan.">
+                <span style="background-position:28.571428571428573% 100%"></span>
+              </button>
+              <button aria-label="Seeker" aria-pressed="false" data-effect="Pick a target. One arrow hunts down more foes or circles back to strike again.">
+                <span style="background-position:71.42857142857143% 100%"></span>
+              </button>
+              <button aria-label="Nockshot" aria-pressed="false" data-effect="Tap to fire quickly or draw the bow further for a harder hit." inert>
+                <span style="background-position:14.285714285714286% 100%"></span>
+              </button>
+              <button aria-label="Lancewood Shot" aria-pressed="false" data-effect="Loose a heavy arrow that pierces every foe in its path." inert>
+                <span style="background-position:42.857142857142854% 100%"></span>
+              </button>
+              <button aria-label="Snarebloom Arrow" aria-pressed="false" data-effect="Fire a seed that erupts into vines, rooting nearby enemies." inert>
+                <span style="background-position:85.71428571428571% 100%"></span>
+              </button>
+              <button aria-label="Strawman" aria-pressed="false" data-effect="Raise a scarecrow to draw a crowd away from you." inert>
+                <span style="background-position:100% 100%"></span>
+              </button>
+            </div>
+            <button class="forward" aria-label="Next ranger skills"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          </div>
+          <p class="effect" aria-live="polite"></p>
+        </article>
       </div>
+    </section>
+
+    <section class="wrap chapter" id="updates">
+      <h2>What’s new</h2>
+      <ul id="news">
+        <li>
+          <svg aria-hidden="true"><use href="#key"/></svg>
+          <div><h3>New skills await in the Trials</h3>
+          <p>Find the Sunken Key to open the Trials. Overcome them to unlock new abilities for your hero.</p></div>
+        </li>
+        <li>
+          <svg aria-hidden="true"><use href="#blades"/></svg>
+          <div><h3>Race the clock at the War Table</h3>
+          <p>Head home to test yourself in Survival, run the Gauntlet or take on ten Challenges. You can start a solo run even while your friends are in the village.</p></div>
+        </li>
+        <li>
+          <svg aria-hidden="true"><use href="#party"/></svg>
+          <div><h3>Eight friends, one village</h3>
+          <p>Gather up to eight players in one room. Split into groups of four for a fight, then meet back at the tavern for four-player chess.</p></div>
+        </li>
+      </ul>
+      <a class="play" href="./play">Play now</a>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="#overview" aria-label="Last Stand home"></a>
+    <a href="./privacy.html">Privacy</a>
+    <a href="https://github.com/VictorZakharov/last-stand">Source on GitHub ↗</a>
+  </footer>
+
+  <dialog id="instructions" aria-labelledby="instructions-title">
+    <button class="close" aria-label="Close">×</button>
+    <h2 id="instructions-title">How to play</h2>
+    <ol>
+      <li><b>Pick a hero.</b> Start in Wardenhollow and train in the yard. To play with friends, open a room at the campfire and share the invite.</li>
+      <li><b>Enter a portal.</b> Choose the Crypt or the Thornwood. Move with WASD, aim with the mouse and use the skills on your bar. On a phone, turn sideways and use the touch controls.</li>
+      <li><b>Bank or continue.</b> Each wave puts unseen gear in your bag. Bank to reveal it and head home, or push on for better loot. If you fall, you lose everything you haven’t banked.</li>
+    </ol>
+    <a class="play" href="./play">Play now</a>
+  </dialog>
+  <dialog id="gallery" aria-label="Gameplay screenshots">
+    <div class="slides"></div>
+    <div class="toolbar">
+      <span class="paging"></span>
+      <button class="fullscreen" aria-label="Enter fullscreen"><svg aria-hidden="true"><use href="#expand"/></svg></button>
+      <button class="close" aria-label="Close">×</button>
     </div>
-    <div class="ld-powered">Powered by Bulwark</div>
-    <div class="ld-sub">Loading…</div>
-    <div class="ld-tip"></div>
-    <!-- the game's source, quiet in the corner (the pause menu and How to play have it too; never in a fight) -->
-    <a class="ld-gh" href="https://github.com/VictorZakharov/last-stand" target="_blank" rel="noopener noreferrer" title="Last Stand on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span>GitHub</span></a>
-  </div>
-
-  <script id="boot-art">(() => {
-function installLoadingArt() {
-	window.ldSmoke = paintLoading;
-	void paintLoading(document.getElementById("loading"));
-}
-async function paintLoading(root) {
-	const source = root.querySelector("img");
-	const scene = root.querySelector(".ld-logo");
-	const back = root.querySelector(".ld-back");
-	try {
-		await source.decode();
-	} catch {
-		root.classList.add("no-art");
-		return;
-	}
-	if (!root.isConnected) return;
-	const shield = scene.querySelector(".ld-shield");
-	const ctx = shield.getContext("2d", { willReadFrequently: true });
-	// The reference has example labels below the dial. The page supplies the live ones.
-	ctx.drawImage(source, 0, 0, shield.width, 812, 0, 0, shield.width, 812);
-	const art = ctx.getImageData(0, 0, shield.width, shield.height);
-	const pixels = art.data;
-	const w = art.width;
-	// Separate sky from crest along the rim of the dial and the silhouette of the wordmark.
-	// Feather the dark perimeter so a portrait layout can move the two banners to the corners.
-	// Rows y >= 812 were not drawn and stay transparent; skip Math.sqrt outside the dial annulus.
-	for (let y = 0; y < 812; y++) {
-		const top = y < 20 ? y / 20 : 1;
-		const bottom = y > 802 ? (812 - y) / 10 : 1;
-		const tb = 255 * top * bottom;
-		const sky = y <= 596 ? 1 : y >= 714 ? 0 : (714 - y) / 118;
-		const tMin = y - 270 < 524 - y ? y - 270 : 524 - y;
-		const titleBand = tMin <= 0 ? 0 : tMin >= 32 ? 1 : tMin / 32;
-		const bMin = y - 58 < 324 - y ? y - 58 : 324 - y;
-		const bowBand = bMin <= 0 ? 0 : bMin >= 42 ? 1 : bMin / 42;
-		const dy = y - 412;
-		const dy2 = dy * dy;
-		let off = y * w * 4;
-		for (let x = 0; x < w; x++, off += 4) {
-			const dx = x < 835 ? 835 - x : x - 835;
-			let title = 0;
-			if (titleBand > 0 && x > 215 && dx < 656) {
-				const tx = dx <= 618 ? 1 : (656 - dx) / 38;
-				const tl = x >= 260 ? 1 : (x - 215) / 45;
-				title = tx * titleBand * tl;
-			}
-			let bow = 0;
-			if (bowBand > 0 && dx < 441) {
-				bow = (dx <= 397 ? 1 : (441 - dx) / 44) * bowBand;
-			}
-			let edge = title > bow ? title : bow;
-			const red = pixels[off];
-			if (edge < 1) {
-				const r2 = dx * dx + dy2;
-				if (r2 <= 65536) {
-					edge = 1;
-				} else if (r2 < 211600) {
-					const radius = Math.sqrt(r2);
-					let dial = (460 - radius) / 204;
-					if (red > 14 && radius < 457) {
-						const metal = red >= 50 ? 1 : (red - 14) / 36;
-						const ring = radius <= 411 ? 1 : (457 - radius) / 46;
-						dial += metal * ring;
-					}
-					if (dial > 1) dial = 1;
-					if (dial > edge) edge = dial;
-				}
-			}
-			if (edge <= 0) {
-				pixels[off + 3] = 0;
-				continue;
-			}
-			let tail = sky;
-			if (tail < 1 && red > 47) {
-				const g = red >= 81 ? 1 : (red - 47) / 34;
-				if (g > tail) tail = g;
-			}
-			pixels[off + 3] = tb * edge * tail;
-		}
-	}
-	// Leave the unlit bronze in the crest. Only the illuminated metal travels through
-	// the two windows. The socket and the stone touch, but the stone lights separately.
-	const lines = scene.querySelectorAll(".ld-window canvas");
-	const strip = ctx.createImageData(lines[0].width, lines[0].height);
-	const crystal = scene.querySelector(".ld-crystal");
-	const gem = ctx.createImageData(crystal.width, crystal.height);
-	for (let x = 295; x < 1443; x++) {
-		if (x >= 818 && x < 852) continue;
-		const stone = x >= 1383;
-		const layer = stone ? gem : strip;
-		const half = x >= 1332 ? 31 : x < 375 ? 17 : 13;
-		const xBase = x - (stone ? 1383 : 295);
-		for (let y = 477 - half; y <= 477 + half; y++) {
-			const src = (y * w + x) * 4;
-			const dest = ((y - 445) * layer.width + xBase) * 4;
-			const red = pixels[src], green = pixels[src + 1], blue = pixels[src + 2];
-			// Keep the dark sky between the filigree transparent, including the painted smoke.
-			const hi = red > blue ? red : blue;
-			const metal = hi <= 16 ? 0 : hi >= 50 ? 1 : (hi - 16) / 34;
-			layer.data[dest] = red * (stone ? 1 : 1.26);
-			layer.data[dest + 1] = green * (stone ? 1.15 : 1.32);
-			layer.data[dest + 2] = blue * (stone ? 1.32 : 1.08);
-			layer.data[dest + 3] = 255 * metal;
-			const shade = 1 - metal * (stone ? .74 : .68);
-			pixels[src] *= shade;
-			pixels[src + 1] *= shade;
-			pixels[src + 2] *= shade;
-		}
-	}
-	// Bake the warm staff halo once into the strip canvases instead of running a live CSS
-	// filter: drop-shadow pass on every frame of the progress transition.
-	const rawStrip = document.createElement("canvas");
-	rawStrip.width = strip.width;
-	rawStrip.height = strip.height;
-	rawStrip.getContext("2d").putImageData(strip, 0, 0);
-	for (const line of lines) {
-		const lg = line.getContext("2d");
-		lg.clearRect(0, 0, line.width, line.height);
-		lg.save();
-		lg.shadowColor = "#ff7c24a8";
-		lg.shadowBlur = 6;
-		lg.drawImage(rawStrip, 0, 0);
-		lg.restore();
-	}
-	crystal.getContext("2d").putImageData(gem, 0, 0);
-	ctx.putImageData(art, 0, 0);
-	const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-	for (const [i, flag] of back.querySelectorAll(".ld-flag").entries()) {
-		cloth(source, flag, i === 1, reduced);
-	}
-	for (const [i, smoke] of back.querySelectorAll(".ld-smoke").entries()) {
-		haze(source, smoke, i === 1);
-	}
-	if (!reduced) {
-		smokePlumes(back);
-		sparks(back);
-	}
-	const flares = document.createDocumentFragment();
-	for (const [x, y, delay] of [
-		[
-			320,
-			318,
-			0
-		],
-		[
-			835,
-			166,
-			2.6
-		],
-		[
-			1301,
-			316,
-			1.3
-		],
-		[
-			460,
-			247,
-			3.4
-		]
-	]) {
-		const flare = document.createElement("i");
-		flare.className = "ld-flare";
-		flare.style.cssText = `left:${100 * x / w}%;top:${100 * y / art.height}%;animation-delay:-${delay}s`;
-		flares.append(flare);
-	}
-	scene.append(flares);
-	root.classList.add("painted");
-}
-// Cut across the weave, perpendicular to the diagonal running from the loose end to the
-// attachment. The normal of this axis points down and right, so a gust bows the cloth out
-// instead of shearing the painted folds vertically. One shared position per seam, at every key.
-function cloth(source, flag, right, still) {
-	const width = right ? 320 : 448, height = right ? 424 : 400;
-	const fabric = document.createElement("canvas");
-	fabric.width = width;
-	fabric.height = height;
-	const ctx = fabric.getContext("2d", { willReadFrequently: true });
-	ctx.drawImage(source, right ? width - source.naturalWidth : 0, right ? -280 : 0);
-	const image = ctx.getImageData(0, 0, width, height);
-	const rgba = image.data;
-	for (let y = 0, off = 0; y < height; y++) {
-		for (let x = 0; x < width; x++, off += 4) {
-			const sum = x + y;
-			const inside = right ? sum > (x < 115 ? 395 : 332) && sum < 530 : sum < 366;
-			const red = rgba[off] - rgba[off + 1] * 2;
-			rgba[off + 3] = inside && red > 4 ? (red - 4) * 17 : 0;
-			// Keep the lit folds opaque. Adjacent strips overlap by a pixel to cover raster rounding,
-			// and translucent highlights would draw a bright seam down every join.
-			rgba[off] *= 1.12;
-		}
-	}
-	ctx.putImageData(image, 0, 0);
-	const length = (width + height) * Math.SQRT1_2;
-	// 8 left + 6 right strips (14 total instead of 56) stay piecewise-linear to <1 px while
-	// cutting ~80 compositor layers and 10x fewer WAAPI keyframes.
-	const band = right ? 212 : 340, count = right ? 6 : 8;
-	const axis = document.createElement("div");
-	axis.style.cssText = `width:${100 * length / width}%;aspect-ratio:${length}/${band}`;
-	const step = length / count;
-	const duration = right ? 8700 : 10200;
-	const keys = 36;
-	for (let j = 0; j < count; j++) {
-		const strip = document.createElement("canvas");
-		strip.width = Math.ceil(step + 1);
-		strip.height = band;
-		strip.style.left = j * 100 / count + "%";
-		strip.style.width = strip.width / length * 100 + "%";
-		const g = strip.getContext("2d");
-		g.translate(-j * step, band / 2);
-		g.rotate(Math.PI / 4);
-		g.drawImage(fabric, 0, -height);
-		axis.append(strip);
-		if (still) continue;
-		const frames = new Array(keys + 1);
-		const u0 = 1 - j / count, u1 = 1 - (j + 1) / count;
-		for (let i = 0; i <= keys; i++) {
-			const t = 2 * Math.PI * i / keys;
-			const rise = billow(u0, t, right);
-			const slope = (billow(u1, t, right) - rise) / step;
-			frames[i] = { transform: `translateY(${(rise * 100 / band).toFixed(3)}%) skewY(${Math.atan(slope).toFixed(4)}rad)` };
-		}
-		strip.animate(frames, {
-			duration,
-			iterations: Infinity
-		});
-	}
-	flag.append(axis);
-}
-// u runs downwind. Both ends of the upper sash leave the frame, the lower one's tip hangs free.
-// Wind arrives in gusts. The long swell leads, the short folds travel faster along the edge.
-function billow(u, t, right) {
-	const loose = right ? Math.sin(Math.max(0, u - .22) * 2) ** 2 : Math.sin(Math.PI * u) ** 2;
-	const gust = .78 + .22 * Math.sin(t * 2 - u * 4);
-	const phase = 3 * t - 7 * u + .52 * Math.sin(t - u * 3);
-	const swell = (right ? 25 : 33) * Math.sin(phase);
-	const curl = 9 * Math.sin(5 * t - 14 * u + .8 * Math.sin(phase));
-	const flutter = 3.5 * Math.sin(9 * t - 22 * u);
-	return loose * (gust * (swell + curl + flutter) + 7 * Math.sin(t - 3 * u));
-}
-// Soft-knee tone rolloff LUTs so haze avoids Math.exp per channel per pixel.
-function makeKneeLut(knee) {
-	const lut = new Uint8Array(256);
-	for (let v = 0; v < 256; v++) {
-		const glow = v > 5 ? v - 5 : 0;
-		const mapped = 1.2 * (glow < knee ? glow : knee + 12 * (1 - Math.exp((knee - glow) / 12)));
-		lut[v] = mapped > 255 ? 255 : mapped;
-	}
-	return lut;
-}
-const HAZE_R = makeKneeLut(52);
-const HAZE_GB = makeKneeLut(37);
-// Drifting banks from the smoke along the lower edge, softened at the edges and lit from below.
-// Downsample to 120x60 first so bilinear filtering softens painted sparks without a 50 ms CPU blur.
-function haze(source, smoke, right) {
-	const sw = 120, sh = 60;
-	const small = document.createElement("canvas");
-	small.width = sw;
-	small.height = sh;
-	const sc = small.getContext("2d", { willReadFrequently: true });
-	sc.drawImage(source, right ? 1131 : 0, 730, 540, 168, 0, 0, sw, sh);
-	const image = sc.getImageData(0, 0, sw, sh);
-	const rgba = image.data;
-	const cx = sw * .5, cy = sh * .5;
-	for (let y = 0, off = 0; y < sh; y++) {
-		const dy = (y + .5 - cy) / cy;
-		const dy2 = dy * dy;
-		for (let x = 0; x < sw; x++, off += 4) {
-			const dx = (x + .5 - cx) / cx;
-			const dist = Math.sqrt(dx * dx + dy2);
-			const mask = dist <= .4 ? 1 : dist >= 1 ? 0 : (1 - dist) / .6;
-			rgba[off] = HAZE_R[rgba[off]];
-			rgba[off + 1] = HAZE_GB[rgba[off + 1]];
-			rgba[off + 2] = HAZE_GB[rgba[off + 2]];
-			rgba[off + 3] = 255 * mask;
-		}
-	}
-	sc.putImageData(image, 0, 0);
-	const ctx = smoke.getContext("2d");
-	ctx.clearRect(0, 0, smoke.width, smoke.height);
-	ctx.drawImage(small, 0, 0, smoke.width, smoke.height);
-	smoke.classList.add("on");
-}
-// Two heights of drifting smoke. Bake the eddies once at low resolution (160x112, 4 plumes).
-// Bilinear scaling softens the clouds while cutting boot CPU and GPU fragment overdraw.
-function smokePlumes(back) {
-	const cw = 160, ch = 112;
-	const cloud = document.createElement("canvas");
-	cloud.width = cw;
-	cloud.height = ch;
-	const ctx = cloud.getContext("2d", { willReadFrequently: true });
-	const noise = document.createElement("canvas");
-	noise.width = noise.height = 128;
-	const g = noise.getContext("2d");
-	const grain = g.createImageData(128, 128);
-	let seed = 71249;
-	for (let i = 0; i < grain.data.length; i += 4) {
-		seed = Math.imul(seed, 1664525) + 1013904223;
-		grain.data[i] = seed >>> 24;
-		grain.data[i + 3] = 255;
-	}
-	g.putImageData(grain, 0, 0);
-	const density = new Uint8Array(cw * ch);
-	const frag = document.createDocumentFragment();
-	for (const [index, [x, y, size, seconds]] of [
-		[
-			10,
-			88,
-			60,
-			10
-		],
-		[
-			90,
-			86,
-			62,
-			12
-		],
-		[
-			14,
-			24,
-			58,
-			15
-		],
-		[
-			84,
-			22,
-			64,
-			18
-		]
-	].entries()) {
-		const plume = document.createElement("canvas");
-		plume.width = cw;
-		plume.height = ch;
-		plume.className = index % 2 ? "ld-plume r" : "ld-plume";
-		const warm = index < 2;
-		plume.style.cssText = `left:${x}%;top:${y}%;width:${size}%;animation-duration:${seconds}s;` + `animation-delay:-${seconds * (.24 + index * .31)}s`;
-		for (let octave = 0; octave < 5; octave++) {
-			ctx.globalAlpha = octave === 0 ? 1 : .38 - .06 * octave;
-			const span = 6 << octave;
-			ctx.drawImage(noise, 3 + index * 5, 11 + index * 7, span, span * .7, 0, 0, cw, ch);
-		}
-		const billows = ctx.getImageData(0, 0, cw, ch);
-		const pixels = billows.data;
-		for (let i = 0; i < density.length; i++) density[i] = pixels[i * 4];
-		const halfW = cw * .5, halfH = ch * .5;
-		for (let py = 0, p = 0, off = 0; py < ch; py++) {
-			const dy = py / halfH - 1;
-			const dy2 = dy * dy;
-			const light = warm && dy > -.5 ? dy + .5 : 0;
-			const rCol = 138 + 80 * light;
-			const gCol = 127 - 50 * light;
-			const bCol = 124 - 84 * light;
-			const scaleA = warm ? 1.42 : 1.12;
-			for (let px = 0; px < cw; px++, p++, off += 4) {
-				const dx = px / halfW - 1;
-				const falloff = 1 - dx * dx - dy2;
-				if (falloff <= 0) {
-					pixels[off + 3] = 0;
-					continue;
-				}
-				const curl = 5.5 * Math.sin(7 * dx + dy * 4 + index) + 2 * Math.sin(15 * dx - dy * 7);
-				const sy = py + Math.round(curl * falloff);
-				const sample = sy >= 0 && sy < ch ? density[sy * cw + px] : 0;
-				pixels[off] = rCol;
-				pixels[off + 1] = gCol;
-				pixels[off + 2] = bCol;
-				pixels[off + 3] = sample > 98 ? (sample - 98) * falloff * scaleA : 0;
-			}
-		}
-		plume.getContext("2d").putImageData(billows, 0, 0);
-		frag.append(plume);
-	}
-	back.append(frag);
-}
-// Bake glowing embers onto 6 compositor canvas layers (2 left updraft, 2 right updraft, 2 ambient)
-// instead of 100 individual DOM elements with blurred box-shadows and custom-property keyframes.
-// Cuts ~94 compositor layers and eliminates ~1.5 ms/frame of main-thread UpdateLayoutTree.
-function drawSpark(ctx, x, y, r, hot, angle) {
-	const glowR = r * (hot ? 4.8 : 3.6);
-	const grad = ctx.createRadialGradient(x, y, 0, x, y, glowR);
-	if (hot) {
-		grad.addColorStop(0, "#fff2c2cc");
-		grad.addColorStop(.2, "#ff680088");
-		grad.addColorStop(.5, "#ff430030");
-		grad.addColorStop(1, "#ff410000");
-	} else {
-		grad.addColorStop(0, "#ffe4a4b0");
-		grad.addColorStop(.24, "#ff580060");
-		grad.addColorStop(.55, "#ff43001e");
-		grad.addColorStop(1, "#ff430000");
-	}
-	ctx.fillStyle = grad;
-	ctx.beginPath();
-	ctx.arc(x, y, glowR, 0, Math.PI * 2);
-	ctx.fill();
-	ctx.save();
-	ctx.translate(x, y);
-	ctx.rotate(angle);
-	ctx.fillStyle = hot ? "#fff6ce" : "#ffe7ac";
-	ctx.beginPath();
-	ctx.ellipse(0, 0, r * (hot ? .36 : .55), r * (hot ? 1.15 : .85), 0, 0, Math.PI * 2);
-	ctx.fill();
-	ctx.restore();
-}
-function sparks(back) {
-	const specs = [
-		{
-			cls: "ld-sparks l",
-			w: 300,
-			h: 350,
-			count: 16,
-			hot: true,
-			dur: 4.6,
-			delay: 0,
-			seed: 11
-		},
-		{
-			cls: "ld-sparks l",
-			w: 300,
-			h: 350,
-			count: 16,
-			hot: true,
-			dur: 4.6,
-			delay: -2.3,
-			seed: 29
-		},
-		{
-			cls: "ld-sparks r",
-			w: 300,
-			h: 350,
-			count: 16,
-			hot: true,
-			dur: 5,
-			delay: -1.1,
-			seed: 47
-		},
-		{
-			cls: "ld-sparks r",
-			w: 300,
-			h: 350,
-			count: 16,
-			hot: true,
-			dur: 5,
-			delay: -3.6,
-			seed: 67
-		},
-		{
-			cls: "ld-sparks a",
-			w: 512,
-			h: 288,
-			count: 26,
-			hot: false,
-			dur: 7.4,
-			delay: -1.2,
-			seed: 89
-		},
-		{
-			cls: "ld-sparks a",
-			w: 512,
-			h: 288,
-			count: 26,
-			hot: false,
-			dur: 7.4,
-			delay: -4.9,
-			seed: 113
-		}
-	];
-	const frag = document.createDocumentFragment();
-	for (const s of specs) {
-		const cv = document.createElement("canvas");
-		cv.width = s.w;
-		cv.height = s.h;
-		cv.className = s.cls;
-		cv.style.cssText = `animation-duration:${s.dur}s;animation-delay:${s.delay}s`;
-		const g = cv.getContext("2d");
-		const pad = 16;
-		for (let i = 0; i < s.count; i++) {
-			const k = i + s.seed;
-			const u = k * .6180339887 % 1;
-			const v = (k * .3819660113 + i * .17) % 1;
-			const x = pad + u * (s.w - pad * 2);
-			const y = pad + v * (s.h - pad * 2);
-			const r = s.hot ? .78 + k * .37 % 1 * .6 : .62 + k * .53 % 1 * .45;
-			const angle = (k * 17 % 40 - 20) * Math.PI / 180;
-			drawSpark(g, x, y, r, s.hot, angle);
-		}
-		frag.append(cv);
-	}
-	back.append(frag);
-}
-installLoadingArt();
-
-})();</script>
+    <button class="previous" aria-label="Previous screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+    <button class="next" aria-label="Next screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+    <p aria-live="polite"></p>
+  </dialog>
 </body>
 </html>
