@@ -21,6 +21,7 @@ import {
 } from '../../data/decor';
 import { INSIGHT_TIP } from './insights';
 import { WAR_TABLE_TIP } from './warTable';
+import { VERSUS_TIP } from './versus';
 import { CHAMBER, RUINS_KEY, TRIALS_QUEST, TRIALS_WAVE } from '../../data/sunkenTrials';
 import { STAKE_MOST } from '../../chess/stakes';
 import { PLAYERS } from '../../chess/villagers';
@@ -208,6 +209,8 @@ export const TIPS_PAGES: Tip[] = [
         'Blocks, wards and dodges work as they do against foes: a raised shield still turns a blow from the front.',
       ], 'plain'),
   },
+  // (playing the foes: ui/guide/versus.ts)
+  VERSUS_TIP,
   // (the war table's custom battles: ui/guide/warTable.ts)
   WAR_TABLE_TIP,
   // (studying foes in the library: ui/guide/insights.ts)

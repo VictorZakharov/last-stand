@@ -144,6 +144,17 @@ function letGo(e: Enemy, name: Throw, p: Player, from: Vec3, to: { x: number; z:
   fx('branch', e.id, from.x, from.y, from.z, to.x, to.z, flight, e.damage, hurt * phaseHurt(e), splash, stay);
 }
 
+/** A branch let go from her hand at (to.x, to.z), landing `late` s after its flight (a Versus player's aim: no hero
+ *  read, no aim kept). */
+function letGoAt(e: Enemy, from: Vec3, to: { x: number; z: number }, hurt: number, splash: number, stay: number,
+  late = 0): void {
+  // (kept inside the arena, as her own lead is)
+  const out = Math.hypot(to.x, to.z), most = ARENA.radius - B.lead.inside;
+  if (out > most) to = { x: (to.x * most) / out, z: (to.z * most) / out };
+  const flight = branchFlight(Math.hypot(to.x - from.x, to.z - from.z)) + late;
+  fx('branch', e.id, from.x, from.y, from.z, to.x, to.z, flight, e.damage, hurt * phaseHurt(e), splash, stay);
+}
+
 /** Her branches' hurt in her phase now. */
 const phaseHurt = (e: Enemy): number => B.phaseHurt[Math.min(2, e.bossPhase)];
 
@@ -183,6 +194,50 @@ export function hurl(e: Enemy, name: Throw, p: Player): void {
     const to = { x: middle.x + cx * across, z: middle.z + cz * across };
     letGo(e, name, p, from, to, share, hurt, B.smallSplash, stay, late, middle);
   }
+}
+
+/** Where simulated, as her arm comes over: throw `name`'s branches (all but her rain) at the floor's point `to`, as a
+ *  Versus player aims them: a branch on it, a pair on it and beside it across her line, a fan's or a line's middle on
+ *  it. Where he aims is his own lead. */
+export function hurlAt(e: Enemy, name: Throw, to: { x: number; z: number }): void {
+  if (!e.alive) return;
+  const from = releaseFrom(e, new Vec3());
+  const ax = to.x - e.pos.x, az = to.z - e.pos.z, d = Math.max(1, Math.hypot(ax, az));
+  const cx = az / d, cz = -ax / d;
+  if (name === 'branch') {
+    letGoAt(e, from, to, B.hurt, B.splash, 0);
+    return;
+  }
+  if (name === 'pair') {
+    const there = { x: to.x + cx * B.apart * 1.4, z: to.z + cz * B.apart * 1.4 };
+    letGoAt(e, from, to, B.pair.hurt, B.splash, 0);
+    letGoAt(e, from, there, B.pair.hurt, B.splash, 0, B.pair.later);
+    return;
+  }
+  const n = THROWS[name];
+  const apart = name === 'volley' ? B.lineApart : B.apart;
+  const hurt = name === 'fan' ? B.fanHurt : B.lineHurt;
+  const stay = name === 'volley' ? B.bramble : 0;
+  for (let i = 0; i < n; i++) {
+    const across = (i - (n - 1) / 2) * apart;
+    const late = name === 'volley' ? i * B.lineEvery : Math.abs(across) / apart * 0.1;
+    letGoAt(e, from, { x: to.x + cx * across, z: to.z + cz * across }, hurt, B.smallSplash, stay, late);
+  }
+}
+
+/** Where simulated: her rain as a Versus player throws it: each branch as it leaves her hand at where he aims then
+ *  (`aim`), the first as its warning ends. Its first throw, and its later ones as shares of its action. */
+export function rainAtAim(e: Enemy, warn: number, aim: () => { x: number; z: number }):
+  { first: () => void; later: [number, () => void][] } {
+  const one = (): void => {
+    if (!e.alive) return;
+    fx('branchTorn', e.id, 1);
+    letGoAt(e, releaseFrom(e, new Vec3()), aim(), B.rain.hurt, B.smallSplash, 0);
+  };
+  const length = warn + (e.def.bossKit!.attacks!.rain.recover ?? 0);
+  const later = Array.from({ length: B.rain.count - 1 }, (_, k) =>
+    [(warn + (k + 1) * B.rain.every) / length, one] as [number, () => void]);
+  return { first: one, later };
 }
 
 /** Where simulated: her rain's `i`th branch, aimed as it leaves her hand at the far hero whose turn it is (`at`), led

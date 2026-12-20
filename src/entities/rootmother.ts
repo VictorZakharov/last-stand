@@ -68,9 +68,13 @@ import { bossHooks } from './bossHooks';
 import { fx } from './enemyAI';
 import { VINE, coilRound, layVine, liftVine, releaseFrom, type LyingVine } from './throws';
 import { BRANCH_LENGTH, NO_SIZE } from './models/rootmother';
-import { cageDue, caged, tickCage } from './rootCage';
-import { burrowDue, tickBurrow } from './rootBurrow';
-import { THROWS, aheadOf, branchFlight, hurl, rainLater, rainOne, watchPaces, type Throw } from './rootVolleys';
+import { CAGE, cageAt, cageDue, caged, tickCage } from './rootCage';
+import { burrowDue, burrowTo, riseSpot, spotNear, tickBurrow } from './rootBurrow';
+import {
+  THROWS, aheadOf, branchFlight, hurl, hurlAt, rainAtAim, rainLater, rainOne, watchPaces, type Throw,
+} from './rootVolleys';
+import { controlFor } from './possessed';
+import type { FoeMove, MoveAim } from './foeMoves';
 import type { Enemy } from './enemy';
 import type { Player } from './player';
 
@@ -129,7 +133,7 @@ export function rootmotherAI(e: Enemy, dt: number): void {
   const { attack, at: p } = nextAttack(e);
   e.faceTo(p.pos.x, p.pos.z);
   // (none of her hits lands within `branch.gap` s of another: one that would waits a moment and is chosen again)
-  if (!claimed(e, attack, p)) {
+  if (!claimed(e, attack, p.pos.x, p.pos.z)) {
     e.cd = 0.25;
     b.round = (b.round ?? 0) - 1;
     return;
@@ -153,7 +157,7 @@ export function rootmotherAI(e: Enemy, dt: number): void {
     telegraphed(e, attack, () => hurl(e, attack, p));
   } else if (attack === 'chase') {
     telegraphed(e, 'chase', () => {});
-    chaseEarth(e, p);
+    chaseEarth(e, () => (p.active ? p.pos : null));
   } else {
     // (her eruption: where he'll be as it bursts, led as her branches are, so a stop or a turn still takes him out)
     const { x, z } = aheadOf(p, e.def.bossKit!.attacks!.erupt.warn);
@@ -168,10 +172,11 @@ export function rootmotherAI(e: Enemy, dt: number): void {
   e.cd = telegraphTime(e, attack) + e.def.cooldown * rand(0.85, 1.15) * R.tempo[Math.min(2, e.bossPhase)];
 }
 
-/** Where simulated: attack `attack` at hero `p` let land (`claimBeat`): its hits' first moment and their spread. */
-function claimed(e: Enemy, attack: Attack, p: Player): boolean {
+/** Where simulated: attack `attack` at (x, z) (its hero's place) let land (`claimBeat`): its hits' first moment and
+ *  their spread. */
+function claimed(e: Enemy, attack: Attack, x: number, z: number): boolean {
   const B = R.branch, warn = e.def.bossKit!.attacks![attack].warn;
-  const d = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
+  const d = Math.hypot(x - e.pos.x, z - e.pos.z);
   if (isThrow(attack)) {
     // (a fan's and a line's branches land a little apart, over their flights' differences too; a pair's second and a
     // rain's last a while after its first)
@@ -226,14 +231,16 @@ function farInTurn(e: Enemy, i: number, next = false): Player | null {
   return far[((e.brain.farTurn ?? 0) + i) % far.length];
 }
 
-/** Where simulated, her rage: the earth erupting under hero `p` `chase.count` times, each warned where he stands as
- *  it begins (its cracks and its ring), `chase.every` s apart, while she lives and stands undazed. */
-function chaseEarth(e: Enemy, p: Player): void {
+/** Where simulated, her rage: the earth erupting `chase.count` times under where `at` says (her hero's place, a Versus
+ *  player's aim; none: no more), each warned there as it begins (its cracks and its ring), `chase.every` s apart,
+ *  while she lives and stands undazed. */
+function chaseEarth(e: Enemy, at: () => { x: number; z: number } | null): void {
   const c = R.rage.chase;
   for (let i = 0; i < c.count; i++) {
     schedule(i * c.every, () => {
-      if (!e.alive || e.dazed > 0 || !p.active) return;
-      const x = p.pos.x, z = p.pos.z;
+      const spot = at();
+      if (!e.alive || e.dazed > 0 || !spot) return;
+      const x = spot.x, z = spot.z;
       fx('cracks', x, z, c.warn * 0.68);
       fx('tele', e.id, x, z, c.radius, c.warn, AMBER);
       // (its damage given so the eruption's own share of it comes to `chase.hurt`)
@@ -321,7 +328,11 @@ function heldHero(): Player | null {
 // --- the creeping vines -----------------------------------------------------------------------------------
 
 /** the host's vines as they creep: their heads, their way, how far each has gone and the next piece's moment */
-interface Creeping { id: number; boss: Enemy; x: number; z: number; angle: number; slot: number; grown: number }
+interface Creeping {
+  id: number; boss: Enemy; x: number; z: number; angle: number; slot: number; grown: number;
+  /** the floor's point it creeps for instead of a hero (a Versus player's aim) */
+  to?: { x: number; z: number };
+}
 let creeperIds = 0;
 
 /** Her vines sent out from her roots, each after a hero (shared round them), spread a little either side. */
@@ -333,6 +344,17 @@ function sendVines(e: Enemy): void {
     const angle = Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z) + (i - (n - 1) / 2) * 0.55;
     const out = e.radius + 0.4;
     creep({ id: ++creeperIds, boss: e, x: e.pos.x + Math.sin(angle) * out, z: e.pos.z + Math.cos(angle) * out, angle, slot: p.slot, grown: 0 });
+  }
+}
+
+/** Her vines as a Versus player sends them: each after the hero he aims at, or for the floor's point he aims at. */
+function sendVinesAt(e: Enemy, aim: MoveAim): void {
+  const v = R.vines, n = randInt(v.count[0], v.count[1]), out = e.radius + 0.4;
+  for (let i = 0; i < n; i++) {
+    const angle = Math.atan2(aim.x - e.pos.x, aim.z - e.pos.z) + (i - (n - 1) / 2) * 0.55;
+    const x = e.pos.x + Math.sin(angle) * out, z = e.pos.z + Math.cos(angle) * out;
+    const to = aim.hero ? undefined : { x: aim.x, z: aim.z };
+    creep({ id: ++creeperIds, boss: e, x, z, angle, slot: aim.hero?.slot ?? -1, grown: 0, to });
   }
 }
 
@@ -348,9 +370,10 @@ function creep(c: Creeping): void {
       if (wait > 0) return true;
       const laid = CREEPERS.get(c.id);
       if ((laid && laid.cut >= 0) || !c.boss.alive || c.grown >= v.length) return false;
-      const p = G.players.find((q) => q.slot === c.slot && q.active) ?? heroes()[0];
-      if (p) {
-        const want = Math.atan2(p.pos.x - c.x, p.pos.z - c.z), most = v.turn * every;
+      const p = c.to ?? (G.players.find((q) => q.slot === c.slot && q.active) ?? heroes()[0])?.pos;
+      // (one for a point goes on straight once it's there)
+      if (p && (!c.to || Math.hypot(p.x - c.x, p.z - c.z) > v.piece)) {
+        const want = Math.atan2(p.x - c.x, p.z - c.z), most = v.turn * every;
         const off = Math.atan2(Math.sin(want - c.angle), Math.cos(want - c.angle));
         c.angle += Math.max(-most, Math.min(most, off));
       }
@@ -804,15 +827,23 @@ function drift(e: Enemy, dt: number): void {
   b.sporeT = (b.sporeT ?? 1) - dt;
   if (b.sporeT > 0) return;
   b.sporeT = s.every;
+  loose(e);
+}
+
+/** Where simulated: a spore cloud let loose from somewhere round the arena towards a hero (give or take), while fewer
+ *  than `most` drift. True if it was. */
+function loose(e: Enemy): boolean {
+  const s = R.spores;
   const drifting = (cloudsOf.get(e) ?? []).filter((t) => t > G.time);
   cloudsOf.set(e, drifting);
-  const all = heroes(), p = all[randInt(0, Math.max(0, all.length - 1))];
-  if (drifting.length >= s.most || !p) return;
+  const all = heroes(), p = all[randInt(0, Math.max(0, all.length - 1))]?.pos;
+  if (drifting.length >= s.most || !p) return false;
   const a = Math.random() * Math.PI * 2, r = rand(8, ARENA.radius - 4);
   const x = Math.sin(a) * r, z = Math.cos(a) * r;
-  const tx = p.pos.x + rand(-5, 5), tz = p.pos.z + rand(-5, 5), d = Math.max(1, Math.hypot(tx - x, tz - z));
+  const tx = p.x + rand(-5, 5), tz = p.z + rand(-5, 5), d = Math.max(1, Math.hypot(tx - x, tz - z));
   fx('spores', e.id, x, z, ((tx - x) / d) * s.speed, ((tz - z) / d) * s.speed, s.life, e.damage);
   drifting.push(G.time + s.life);
+  return true;
 }
 /** when each of her drifting clouds is gone (game time), where simulated */
 const cloudsOf = new WeakMap<Enemy, number[]>();
@@ -889,3 +920,136 @@ bossHooks('rootmother', {
     }
   },
 });
+
+// --- a Versus player's moves (entities/foeMoves.ts) --------------------------------------------------------------
+/**
+ * Her own work each frame while a player has her, where the fight is simulated: her burrow carried on under the floor,
+ * and her heart on its own clock as her AI keeps it (opened, she meditates through it and flings her pods, his keys
+ * waiting): played, a heart that never opened would leave the heroes no window. True while either holds her.
+ */
+export function rootmotherFrame(e: Enemy, dt: number): boolean {
+  if (tickBurrow(e, dt)) return true;
+  if (e.weak > 0) {
+    e.desired.set(0, 0, 0);
+    meditate(e, dt);
+    return true;
+  }
+  return heartDue(e, dt);
+}
+
+// Her AI doesn't run while a player has her (entities/possessed.ts), so each of her attacks is on a key of his, four
+// in all: her throws, her roots, the earth, her burrow. Each comes no oftener than her round brings it.
+
+/** Her phase's round (0 to 2). */
+const phaseOf = (e: Enemy): number => Math.min(2, e.bossPhase);
+/** Her pause after attack `a`, as her AI keeps it: its own time and her cooldown by her phase's tempo. */
+const pause = (e: Enemy, a: Attack): number => telegraphTime(e, a) + e.def.cooldown * R.tempo[phaseOf(e)];
+/** Her phase's round end to end: what her round makes once comes no oftener than this. */
+const roundTime = (e: Enemy): number => ROUNDS[phaseOf(e)].reduce((t, a) => t + pause(e, a), 0);
+/** Where her player aims now (as he pressed, if nothing newer is heard). */
+const aimNow = (e: Enemy, aim: MoveAim): { x: number; z: number } => {
+  const c = controlFor(e.id);
+  return c ? { x: c.ax, z: c.az } : { x: aim.x, z: aim.z };
+};
+/** Whether she stands above the floor to attack (not under it, nor going under). */
+const up = (e: Enemy): boolean => !e.brain.burrowing && !e.buried;
+/** Move `slot` made: its cooldown `every` kept for the bar (its kinds' differ), her groan for attack `a`. */
+function made(e: Enemy, slot: number, every: number, a?: Attack): true {
+  e.brain[`rmEvery${slot}`] = every;
+  if (a) {
+    rootSounds.groan(telegraphTime(e, a) * 0.6);
+    e.brain.attacks = (e.brain.attacks ?? 0) + 1;
+    e.cd = pause(e, a);
+  }
+  return true;
+}
+const everyOf = (slot: number, least: (e: Enemy) => number) => (e: Enemy): number => e.brain[`rmEvery${slot}`] ?? least(e);
+
+/** Her phase's throws in her round's order: her player's throws go through them in turn. */
+const throwsOf = (e: Enemy): Throw[] => ROUNDS[phaseOf(e)].filter(isThrow);
+
+export const ROOTMOTHER_MOVES: FoeMove[] = [
+  {
+    name: 'Branches', about: "Hurl thorned branches where you aim, her phase's throws in turn: a pair or a single, then a fan and a rain of four, raging a line that stays as bramble.",
+    every: everyOf(0, (e) => pause(e, throwsOf(e)[0])),
+    go(e, aim) {
+      if (!up(e)) return false;
+      const list = throwsOf(e), name = list[(e.brain.rmThrow ?? 0) % list.length];
+      if (!claimed(e, name, aim.x, aim.z)) return false;
+      e.brain.rmThrow = (e.brain.rmThrow ?? 0) + 1;
+      fx('branchTorn', e.id, THROWS[name] > 1 && name !== 'rain' ? 2 : 1);
+      if (name === 'rain') {
+        const rain = rainAtAim(e, e.def.bossKit!.attacks!.rain.warn, () => aimNow(e, aim));
+        telegraphed(e, 'rain', rain.first, undefined, rain.later);
+      } else telegraphed(e, name, () => hurlAt(e, name, aimNow(e, aim)));
+      return made(e, 0, pause(e, name), name);
+    },
+  },
+  {
+    name: 'Roots', about: 'Vines creep along the floor for where you aim, holding a hero they touch; aimed close to her trunk, a ring of thorns rises round it instead.',
+    every: everyOf(1, (e) => roundTime(e) / 2),
+    go(e, aim) {
+      if (!up(e)) return false;
+      // (her round makes each once: the two together twice a round)
+      const every = roundTime(e) / 2;
+      if (Math.hypot(aim.x - e.pos.x, aim.z - e.pos.z) - e.radius < R.thorns.near) {
+        if (!claimed(e, 'thorns', e.pos.x, e.pos.z)) return false;
+        const t = R.thorns;
+        telegraphed(e, 'thorns', () => fx('thorns', e.id, e.pos.x, e.pos.z, t.radius, t.last, e.damage),
+          { x: e.pos.x, z: e.pos.z, radius: t.radius, color: SAP });
+        return made(e, 1, every, 'thorns');
+      }
+      telegraphed(e, 'vines', () => sendVinesAt(e, aim));
+      return made(e, 1, every, 'vines');
+    },
+  },
+  {
+    name: 'Earth', about: 'Aimed at a hero, roots cage him and a great root slams down on the cage; elsewhere, from her second phase, the earth erupts where you aim (raging, three times as you sweep it).',
+    every: everyOf(2, (e) => pause(e, 'erupt') * R.erupt.every),
+    go(e, aim) {
+      if (!up(e)) return false;
+      const hero = aim.hero;
+      // (her cage on its own clock, as her AI keeps it: one at a time, every `cage.every` s at most)
+      if (hero && !CAGE && !caged(hero) && G.time >= (e.brain.rmCageAt ?? 0) && cageAt(e, hero.pos.x, hero.pos.z)) {
+        e.brain.rmCageAt = G.time + R.cage.every;
+        return made(e, 2, telegraphTime(e, 'cage') + telegraphTime(e, 'crush'));
+      }
+      if (e.bossPhase < 1) return false;
+      if (e.bossPhase >= 2) {
+        if (!claimed(e, 'chase', aim.x, aim.z)) return false;
+        telegraphed(e, 'chase', () => {});
+        chaseEarth(e, () => aimNow(e, aim));
+        // (her round makes it once)
+        return made(e, 2, roundTime(e), 'chase');
+      }
+      if (!claimed(e, 'erupt', aim.x, aim.z)) return false;
+      const x = aim.x, z = aim.z;
+      fx('cracks', x, z, telegraphTime(e, 'erupt') * 0.68);
+      telegraphed(e, 'erupt', () => fx('erupt', e.id, x, z, R.erupt.radius, e.damage),
+        { x, z, radius: R.erupt.radius, color: AMBER });
+      // (one attack in `erupt.every` of her round)
+      return made(e, 2, pause(e, 'erupt') * R.erupt.every, 'erupt');
+    },
+  },
+  {
+    name: 'Burrow', about: 'Sink under the floor and rise again near where you aim; aimed at her own trunk, fling seed pods round the arena (and from her second phase loose a spore cloud).',
+    every: everyOf(3, () => R.burrow.farFor),
+    go(e, aim) {
+      if (!up(e)) return false;
+      if (Math.hypot(aim.x - e.pos.x, aim.z - e.pos.z) < e.radius + 2) {
+        // (her pods once a round, none raging, as her round has it; a cloud every `spores.every` s)
+        const seeds = e.bossPhase < 2, spores = e.bossPhase >= 1 && loose(e);
+        if (seeds) telegraphed(e, 'seeds', () => flingSeeds(e));
+        if (!seeds && !spores) return false;
+        return seeds ? made(e, 3, roundTime(e), 'seeds') : made(e, 3, R.spores.every);
+      }
+      // (never with her cage up: its great root rises on her side of it)
+      if (CAGE) return false;
+      const to = aim.hero ? riseSpot(e, aim.hero) : spotNear(e, aim.x, aim.z);
+      if (!to) return false;
+      // (moved under the floor by her frame while played, `rootmotherFrame`)
+      burrowTo(e, to, aim.hero);
+      return made(e, 3, e.cd + R.burrow.farFor);
+    },
+  },
+];

@@ -1,7 +1,10 @@
 // `npm run icons -- <command>`: the skill icons (`src/ui/skillArt/<impl>.webp`): each class's side by side at a slot's
 // size (`sheet`), how each fits the round touch buttons (`check`), a painted original made into one (`add`) and each
-// class's default keys drawn for the README (`keys`). README.md says how to run each.
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+// class's default keys drawn for the README (`keys`). The foes' moves a Versus player makes have icons of their own
+// (`src/ui/skillArt/foes/foe-<id>.webp`, named by the move's `art`: `add --foe`, `check --foes`; the prefix
+// keeps them out of the install's precache, scripts/pwa.ts). README.md says how
+// to run each.
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { exportIcon, squared } from './export.mjs';
@@ -15,17 +18,21 @@ import { ROOT, artOf, classSkills } from './skills.mjs';
 const SHEET = join(ROOT, 'tools', 'icons', 'out', 'sheet.png');
 /** where the classes' key diagrams go: the README's pictures */
 const KEYS = join(ROOT, 'docs', 'screenshots');
+/** where the foes' move icons are, each `foe-<art>.webp` by its move's `art` (entities/foeMoves.ts) */
+const FOE_ART = join(ROOT, 'src', 'ui', 'skillArt', 'foes');
 /** the width a skill's name is padded to in `check`'s lines */
 const NAME_WIDTH = 18;
 
 const USAGE = `usage: npm run icons -- <command>
   sheet [--try impl=picture]... [--zoom z] [--classes a,b] [--out file]
         each class's icons side by side, at a slot's size too (default: ${relative(ROOT, SHEET)})
-  check [--classes a,b]
-        how each icon fits the round touch buttons; exits with 1 when one doesn't, or a skill has none
-  add <impl> <picture> [--zoom z] [--out file]
+  check [--classes a,b] [--foes]
+        how each icon fits the round touch buttons; exits with 1 when one doesn't, or a skill has none;
+        --foes the foes' move icons instead (src/ui/skillArt/foes)
+  add <impl> <picture> [--zoom z] [--out file] [--foe]
         a painted original made into the skill's icon (default: src/ui/skillArt/<impl>.webp);
-        --zoom enlarges its middle z times, faded out to the round button's edge
+        --zoom enlarges its middle z times, faded out to the round button's edge;
+        --foe: <impl> is a foe move's art, its icon src/ui/skillArt/foes/foe-<impl>.webp
   keys [--classes a,b] [--out folder]
         each class's default keys as a diagram for the README (default: ${relative(ROOT, KEYS)})`;
 
@@ -98,6 +105,9 @@ async function runSheet(options) {
 
 /** `check`: how each class's icons fit the round buttons; 1 when one doesn't fit or a skill has none. */
 async function runCheck(options) {
+  if (options.foes) {
+    return runCheckFoes();
+  }
   let failed = false;
   for (const [name, skills] of chosenClasses(options.classes)) {
     console.log(name);
@@ -117,6 +127,36 @@ async function runCheck(options) {
   return failed ? 1 : 0;
 }
 
+/** `check --foes`: how each foe move's icon fits the round buttons; 1 when one doesn't. */
+async function runCheckFoes() {
+  let failed = false;
+  const icons = readdirSync(FOE_ART).filter((name) => name.startsWith('foe-') && name.endsWith('.webp')).sort();
+  console.log(`the foes' moves (${icons.length})`);
+  for (const name of icons) {
+    const fit = measure(await readRgb(join(FOE_ART, name)));
+    const found = problems(fit);
+    failed = failed || found.length > 0;
+    const label = name.slice('foe-'.length, -'.webp'.length).padEnd(NAME_WIDTH);
+    console.log(`  ${label} ${fitLine(fit)}${found.map((problem) => `\n    ${problem}`).join('')}`);
+  }
+  return failed ? 1 : 0;
+}
+
+/** Where `add` writes `impl`'s icon, and its name for the report: a class's skill's, or with `--foe` a foe move's. */
+function addTarget(impl, options) {
+  if (options.foe) {
+    if (!/^[a-z][A-Za-z0-9]*$/.test(impl)) {
+      refuse(`a foe move's art is a camelCase id: ${impl}`);
+    }
+    return { out: options.out ? resolve(options.out) : join(FOE_ART, `foe-${impl}.webp`), name: impl };
+  }
+  const skill = [...classSkills().values()].flat().find((listed) => listed.impl === impl);
+  if (!skill) {
+    refuse(`no skill has the impl ${impl} (a foe move's: --foe)`);
+  }
+  return { out: options.out ? resolve(options.out) : artOf(skill), name: skill.name };
+}
+
 /**
  * `add`: makes a painted original into a skill's icon, padded to fit the round buttons: into the game, or into
  * `--out` (to compare one made again with the one the game has).
@@ -129,18 +169,14 @@ async function runAdd(positionals, options) {
   if (!existsSync(picture)) {
     refuse(`no picture at ${picture}`);
   }
-  const skill = [...classSkills().values()].flat().find((listed) => listed.impl === impl);
-  if (!skill) {
-    refuse(`no skill has the impl ${impl}`);
-  }
-  const out = options.out ? resolve(options.out) : artOf(skill);
+  const { out, name } = addTarget(impl, options);
   mkdirSync(dirname(out), { recursive: true });
   const zoom = zoomOf(options);
   const before = measure(squared(await readRgb(picture)));
   const icon = await exportIcon(picture, out, zoom);
   const after = measure(icon);
   const size = statSync(out).size;
-  console.log(`${skill.name}: ${shown(out)} (${Math.round(size / 1024)} KB)`);
+  console.log(`${name}: ${shown(out)} (${Math.round(size / 1024)} KB)`);
   console.log(`  original  ${fitLine(before)}`);
   console.log(`  icon      ${fitLine(after)}`);
   return 0;
@@ -163,6 +199,8 @@ const OPTIONS = {
   classes: { type: 'string' },
   out: { type: 'string' },
   zoom: { type: 'string' },
+  foe: { type: 'boolean' },
+  foes: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
 };
 

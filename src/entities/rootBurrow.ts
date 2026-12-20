@@ -120,17 +120,35 @@ export function burrowDue(e: Enemy, setDone: boolean): boolean {
   if (!((b.farT ?? 0) >= B.farFor || (setDone && (b.burrowT ?? B.first) <= 0))) return false;
   const to = riseSpot(e, p);
   if (!to) return false;
+  burrowTo(e, to, p);
+  return true;
+}
+
+/** Where simulated: her burrow begun to rise at `to` (her AI's near hero `p`, a Versus player's near his aim). */
+export function burrowTo(e: Enemy, to: { x: number; z: number }, p: Player | null): void {
   const travel = Math.max(B.least, Math.hypot(to.x - e.pos.x, to.z - e.pos.z) / B.speed);
-  b.burrowing = 1;
+  e.brain.burrowing = 1;
   fx('burrow', e.id, e.pos.x, e.pos.z, to.x, to.z, travel);
   const log = BURROW_LOG[BURROW_LOG.length - 1];
-  if (log && log.id === e.id) {
+  if (p && log && log.id === e.id) {
     log.slot = p.slot;
     log.heroX = p.pos.x;
     log.heroZ = p.pos.z;
   }
   e.cd = stages(travel).rose + 0.4;
-  return true;
+}
+
+/** A clear spot on the floor's point (x, z) or as near it as one is (a Versus player's aim), or null. */
+export function spotNear(e: Enemy, x: number, z: number): { x: number; z: number } | null {
+  if (clearSpot(e, x, z)) return { x, z };
+  const from = Math.random() * Math.PI * 2;
+  for (const d of [1.5, 3, 4.5]) {
+    for (let i = 0; i < TRIES; i++) {
+      const a = from + (i / TRIES) * Math.PI * 2;
+      if (clearSpot(e, x + Math.sin(a) * d, z + Math.cos(a) * d)) return { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d };
+    }
+  }
+  return null;
 }
 
 /** Whether she may rise at (x, z): inside the arena and off its wall, clear of every prop and every hero (`clear` m

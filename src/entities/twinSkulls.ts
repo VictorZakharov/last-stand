@@ -40,6 +40,7 @@ import { claimBeat, telegraphShare, telegraphTime, telegraphed } from './bossKit
 import { fx } from './enemyAI';
 import { BELT_K, beltSkullMesh, SKULL_LIGHT, skullRest, type SkullKind } from './models/beltSkull';
 import type { Enemy } from './enemy';
+import type { MoveAim } from './foeMoves';
 import type { Player } from './player';
 
 /** the two kinds of belt skull: Slab's bomb and Reliquary's poison, by the number the `beltSkull` fx sends */
@@ -118,20 +119,39 @@ export function beltThrow(e: Enemy, dist: number): boolean {
   b.beltT ??= G.time + TWINS.belt.first;
   if (!kind || G.time < b.beltT || G.time < beltOf(e).out) return false;
   if (dist < TWINS.belt.reach[0] || dist > TWINS.belt.reach[1]) return false;
+  return throwSkull(e, kind, dist, () => e.target?.pos ?? null);
+}
+
+/**
+ * Where the fight is simulated, a Versus player's throw (entities/foeMoves.ts): a belt skull at the hero aimed at as it
+ * leaves the hand, or at the floor's point aimed at, `belt.reach` m off at most, if the belt has one and its last is no
+ * longer out (its time between throws is the move's cooldown). Returns whether it began one.
+ */
+export function beltThrowAt(e: Enemy, aim: MoveAim): boolean {
+  const kind = kindToThrow(e);
+  if (!kind || G.time < beltOf(e).out) return false;
+  const far = TWINS.belt.reach[1], dx = aim.x - e.pos.x, dz = aim.z - e.pos.z, d = Math.hypot(dx, dz);
+  const k = d > far ? far / d : 1, spot = { x: e.pos.x + dx * k, z: e.pos.z + dz * k };
+  return throwSkull(e, kind, d * k, () => (aim.hero?.active ? aim.hero.pos : spot));
+}
+
+/** A skull of `kind` thrown at what `at` gives as it leaves the hand, `dist` m off, if its landing (the bomb's: its
+ *  blast) has its turn in the fight. */
+function throwSkull(e: Enemy, kind: SkullKind, dist: number, at: () => { x: number; z: number } | null): boolean {
   const release = telegraphTime(e, kind) * telegraphShare(e, kind)!;
   const lands = release + skullFlight(dist) + (kind === 'bomb' ? TWINS.bomb.fuse : 0);
   // (a bomb's blast claims the fight's beat through the stun it gives: no other warned hit lands on a held hero)
   if (!claimBeat(lands, TWINS.beat, kind === 'bomb' ? TWINS.bomb.stun : 0)) return false;
-  b.beltT = G.time + TWINS.belt.every;
+  e.brain.beltT = G.time + TWINS.belt.every;
   e.cd = e.def.cooldown;
   telegraphed(e, kind, () => {
-    const p = e.target;
+    const p = at();
     if (!p) return;
     const from = handOf(e);
-    const d = Math.hypot(p.pos.x - from.x, p.pos.z - from.z);
+    const d = Math.hypot(p.x - from.x, p.z - from.z);
     // (a bomb hits harder from the slammer, the poison from the caster: each the other's when he's alone)
     const damage = e.damage * (kind === 'bomb' ? TWINS.bomb.hurt * (slabOf(e) ? 1 : 1.3) : TWINS.poison.hurt * (slabOf(e) ? 0.7 : 1));
-    fx('beltSkull', e.id, SKULL_KINDS.indexOf(kind), from.x, from.y, from.z, p.pos.x, p.pos.z, skullFlight(d), damage);
+    fx('beltSkull', e.id, SKULL_KINDS.indexOf(kind), from.x, from.y, from.z, p.x, p.z, skullFlight(d), damage);
   });
   return true;
 }

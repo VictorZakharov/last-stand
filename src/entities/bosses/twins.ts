@@ -3,9 +3,10 @@
 // the battle log names.
 import { foeAI, foeFx, foeModels } from '../foeKit';
 import { buildTwinReliquary, buildTwinSlab } from '../models/twins';
-import { chainSnapped, chargeRan, mendBegun, mendDone, skullsLoosed, twinFell, twinsAI } from '../twins';
+import { chainSnapped, chargeRan, mendBegun, mendDone, skullsLoosed, twinFell, twinsAI, TWINS_FRAME, TWINS_MOVES } from '../twins';
 import { skullThrown } from '../twinSkulls';
 import { readyBeltSkulls } from '../models/beltSkull';
+import { foeFrames, foeMoves } from '../foeMoves';
 
 declare module '../foeKit' {
   interface FoeFx {
@@ -33,6 +34,8 @@ export const ready = readyBeltSkulls();
 
 foeModels({ twinslab: buildTwinSlab, twinreliquary: buildTwinReliquary });
 foeAI({ twins: (e) => twinsAI(e) });
+foeMoves({ twins: TWINS_MOVES });
+foeFrames({ twins: TWINS_FRAME });
 foeFx({
   twinCharge: (id, ox, oz, tx, tz, damage) => chargeRan(id, ox, oz, tx, tz, damage),
   skullVolley: (id, ox, oz, tx, tz, n, damage) => skullsLoosed(id, ox, oz, tx, tz, n, damage),

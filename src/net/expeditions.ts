@@ -13,6 +13,8 @@ export interface Departure {
    *  leader's game runs it) */
   fs?: string;
   soloTable?: TrainingOpts;
+  /** a Versus room's mob team going along (net/versus.ts): players who play the foes, never in the party's slots */
+  mobs?: string[];
 }
 
 export class Departures {
@@ -22,7 +24,13 @@ export class Departures {
     if (!Array.isArray(d.party) || d.party.length < 1 || d.party.length > 4 ||
         new Set(d.party).size !== d.party.length ||
         !d.party.every(id => typeof id === 'string' && !this.occupied.has(id) && available(id))) return false;
-    for (const id of d.party) this.occupied.set(id, d);
+    // (a mob player taken already, or gone, is left out of the mob team rather than holding the party back)
+    if (d.mobs !== undefined) {
+      if (!Array.isArray(d.mobs) || d.mobs.length > 64) return false;
+      d.mobs = d.mobs.filter((id, i) => typeof id === 'string' && d.mobs!.indexOf(id) === i && !d.party.includes(id)
+        && !this.occupied.has(id) && available(id));
+    }
+    for (const id of [...d.party, ...(d.mobs ?? [])]) this.occupied.set(id, d);
     return true;
   }
 

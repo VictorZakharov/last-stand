@@ -91,6 +91,9 @@ let slots: HotbarSlot[] = [];
 /** the hero the hotbar was built for */
 let builtFor: Player | null = null;
 let giantBar = false;
+/** whether the bottom bar is lent to a foe a Versus mob player plays (ui/screens/versus): the hero's bars and slots
+ *  left alone meanwhile */
+let barLent = false;
 let bannerTimer: ReturnType<typeof setTimeout> | undefined;
 /** how many times the banner was shown: the engine's begins again at each (`bannerPanel.ts`) */
 let bannersShown = 0;
@@ -315,6 +318,8 @@ function setSlotFace(el: HTMLElement, def: SkillDef | null): void {
 /** Build the in-run hotbar from the player's current loadout, updating kept slot elements in place so weapon-style
  *  swaps never destroy and repaint all 7 hotbar slots. */
 export function buildHotbar(player: Player): void {
+  // (lent to a foe a Versus mob player plays: built for the hero as it's given back, lendBottomBar)
+  if (barLent) return;
   giantBar = !!player.colossus && !player.colossus.ending;
   const bar = $('#hotbar');
   const kept = slots.length === SKILL_KEYS.length && slots.every((s) => s.el.parentElement === bar);
@@ -588,22 +593,31 @@ function waitingFor(guests: string[]): string {
   return `Waiting for ${guests.join(' and ')}…`;
 }
 
+/**
+ * The bottom bar lent to a foe a Versus mob player plays (`on`, ui/screens/versus writes its bars and slots), or
+ * given back to the hero: his slots made again and his bars written afresh (what was written for them is forgotten:
+ * the foe's words stood there meanwhile).
+ */
+export function lendBottomBar(on: boolean): void {
+  if (barLent === on) return;
+  barLent = on;
+  if (on) return;
+  for (const part of ['.bar.life .fill', '.bar.life .lag', '.bar.life .txt', '.bar.energy .fill', '.bar.energy .txt']) {
+    written.delete(h(part));
+  }
+  classesWritten.delete(h('.bar.life'));
+  slots = [];
+  if (G.player) buildHotbar(G.player);
+}
+
 export function updateHud(): void {
   // (in the lobby's practice, the bottom bar alone: there is no run)
   const p = G.player, r = G.mode === 'run' ? G.run : null;
   if (!p) return;
   // (a skill's card showing keeps its raised cost up to the moment: Bloodrush's)
-  if (giantBar !== (!!p.colossus && !p.colossus.ending)) buildHotbar(p);
+  if (!barLent && giantBar !== (!!p.colossus && !p.colossus.ending)) buildHotbar(p);
   updateSkillCost();
-  const s = p.stats;
-  const lifeK = Math.max(0, p.healthNow / p.healthCap);
-  setStyle(h('.bar.life .fill'), 'width', pct(lifeK));
-  setStyle(h('.bar.life .lag'), 'width', pct(lifeK));
-  setClass(h('.bar.life'), 'low', lifeK < 0.3);
-  setText(h('.bar.life .txt'), barReading(p.healthNow, p.healthCap, 'up'));
-  setStyle(h('.bar.energy .fill'), 'width', pct(p.energy / s.maxEnergy));
-  setText(h('.bar.energy .txt'), barReading(p.energy, s.maxEnergy, 'down'));
-  updateFrenzy(p);
+  if (!barLent) writeHeroBars(p);
   // (against what it shows, not what it last wrote: a duel writes its rounds there (ui/duelHud.ts), and a run after
   // one at the wave last written here kept the duel's last round, from play: "players sometimes see the wrong wave
   // number (often wave 1)", #855)
@@ -617,20 +631,7 @@ export function updateHud(): void {
     showText(h('.gem-mode'), r.training ? trainingLabel() : '');
   }
 
-  const basicOnly = !!challengeRules()?.basicOnly;
-  for (const slot of slots) {
-    const sk = p.skillAt(slot.key);
-    if (!sk) continue;
-    // cooldowns belong to the skill, so duplicates on several keys share one timer
-    const left = p.cooldownLeft(sk.def.impl), total = p.cooldownOf(sk.def);
-    const k = total > 0 ? left / total : 0;
-    setStyle(slot.cd, '--p', pct(k));
-    setText(slot.cdt, cooldownText(left, p.costOf(sk.def) / sk.def.cost));
-    // (a challenge of basic attacks alone: every other skill greyed out as one he can't pay for)
-    setClass(slot.el, 'nomana', (basicOnly && slot.key !== 'mouse0') || p.energy < (sk.def.channel ? sk.def.cost * 0.2 : p.costOf(sk.def)));
-    setClass(slot.el, 'active', p.channel?.key === slot.key || p.casting?.skill === sk || p.aiming?.key === slot.key);
-    setClass(slot.el, 'busy', p.heldUp(sk));
-  }
+  if (!barLent) writeHeroSlots(p);
 
   // the status row over the health bar: his effects in a fight alone (ui/statusRow.ts)
   updateStatusRow(p, !!r);
@@ -666,6 +667,37 @@ export function updateHud(): void {
   if (r.phase === 'cleared' && isCoop()) { partyT -= G.dt; if (partyT <= 0) { partyT = 0.25; refreshDecision?.(); } }
 
   updateTarget();
+}
+
+/** The hero's health and energy on the bottom bar, and his Frenzy over it. */
+function writeHeroBars(p: Player): void {
+  const s = p.stats;
+  const lifeK = Math.max(0, p.healthNow / p.healthCap);
+  setStyle(h('.bar.life .fill'), 'width', pct(lifeK));
+  setStyle(h('.bar.life .lag'), 'width', pct(lifeK));
+  setClass(h('.bar.life'), 'low', lifeK < 0.3);
+  setText(h('.bar.life .txt'), barReading(p.healthNow, p.healthCap, 'up'));
+  setStyle(h('.bar.energy .fill'), 'width', pct(p.energy / s.maxEnergy));
+  setText(h('.bar.energy .txt'), barReading(p.energy, s.maxEnergy, 'down'));
+  updateFrenzy(p);
+}
+
+/** The hero's slots: each one's cooldown, and whether he can pay for it, casts it or is held from it. */
+function writeHeroSlots(p: Player): void {
+  const basicOnly = !!challengeRules()?.basicOnly;
+  for (const slot of slots) {
+    const sk = p.skillAt(slot.key);
+    if (!sk) continue;
+    // cooldowns belong to the skill, so duplicates on several keys share one timer
+    const left = p.cooldownLeft(sk.def.impl), total = p.cooldownOf(sk.def);
+    const k = total > 0 ? left / total : 0;
+    setStyle(slot.cd, '--p', pct(k));
+    setText(slot.cdt, cooldownText(left, p.costOf(sk.def) / sk.def.cost));
+    // (a challenge of basic attacks alone: every other skill greyed out as one he can't pay for)
+    setClass(slot.el, 'nomana', (basicOnly && slot.key !== 'mouse0') || p.energy < (sk.def.channel ? sk.def.cost * 0.2 : p.costOf(sk.def)));
+    setClass(slot.el, 'active', p.channel?.key === slot.key || p.casting?.skill === sk || p.aiming?.key === slot.key);
+    setClass(slot.el, 'busy', p.heldUp(sk));
+  }
 }
 
 /** A challenge's time limit left on the wave (data/challenges.ts), said after the clock, or nothing. */

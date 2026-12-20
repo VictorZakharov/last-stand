@@ -42,6 +42,7 @@ import { claimBeat, openWeak, telegraphed, telegraphShare, telegraphTime, wardWh
 import { bossHooks } from './bossHooks';
 import { fx, seek } from './enemyAI';
 import type { Enemy } from './enemy';
+import type { FoeMove } from './foeMoves';
 
 const C = CANTOR;
 /** its grave light, and the bone of the hands */
@@ -423,3 +424,63 @@ bossHooks('cantor', {
 });
 /** the Cantors whose fall sinks the stones */
 const sinksAtDeath = new WeakSet<Enemy>();
+
+// --- a Versus player's moves (entities/foeMoves.ts) --------------------------------------------------------------
+
+/** A cast's verse begun: its chant, and its turn in the fight claimed (false: another boss's hit lands then). */
+function verse(e: Enemy, name: string, span = 0): number | null {
+  const hitIn = telegraphTime(e, name) * telegraphShare(e, name)!;
+  if (!claimBeat(hitIn, C.beat, span)) return null;
+  fx('cantorChant', e.id, hitIn);
+  return hitIn;
+}
+
+/** Its moves for a Versus player who plays it: grave hands where he aims, a dirge his way, and its choir's ring. */
+export const CANTOR_MOVES: FoeMove[] = [
+  {
+    name: 'Hands', about: 'Grave hands burst out of the floor where you aim, after a ring of grave light warns of them.',
+    every: (e) => (e.bossPhase >= 2 ? C.lastEvery : C.every),
+    go(e, aim) {
+      const hitIn = verse(e, 'graveHands');
+      if (hitIn === null) return false;
+      fx('graveRing', e.id, aim.x, aim.z, C.hands.radius, hitIn);
+      raiseGraves(e, hitIn);
+      telegraphed(e, 'graveHands', () => {
+        fx('graveHands', e.id, aim.x, aim.z, e.damage);
+        bare(e);
+      });
+      return true;
+    },
+  },
+  {
+    name: 'Dirge', about: 'A line of rings marches out the way you aim, each bursting in turn. From its second phase.',
+    every: (e) => (e.bossPhase >= 2 ? C.lastEvery : C.every),
+    can: (e) => e.bossPhase >= 1,
+    go(e, aim) {
+      const hitIn = verse(e, 'dirge', (C.dirge.count - 1) * C.dirge.step);
+      if (hitIn === null) return false;
+      const d = C.dirge, start = e.radius + 1.2, ox = e.pos.x, oz = e.pos.z;
+      const angle = Math.atan2(aim.x - ox, aim.z - oz);
+      for (let i = 0; i < d.count; i++) {
+        const r = start + i * d.apart;
+        fx('graveRing', e.id, ox + Math.sin(angle) * r, oz + Math.cos(angle) * r, d.radius, hitIn + i * d.step);
+      }
+      raiseGraves(e, hitIn);
+      telegraphed(e, 'dirge', () => {
+        fx('dirge', e.id, ox, oz, angle, e.damage);
+        bare(e);
+      });
+      return true;
+    },
+  },
+  {
+    name: 'Choir', about: 'Singers rise in a ring round you, and the ground outside the ring hurts every hero on it until it fades. From its second phase.',
+    every: () => C.choir.every,
+    can: (e) => e.bossPhase >= C.choir.fromPhase,
+    go(e) {
+      const ring = rings.get(e);
+      if (ring && G.time < ring.until) return false;
+      return choir(e);
+    },
+  },
+];

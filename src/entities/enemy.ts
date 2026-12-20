@@ -16,6 +16,7 @@ import { resolveWorld } from '../world/collision';
 import { beginFoeGridBatch, clearFoeGrid, endFoeGridBatch, markFoeGridDirty, trackFoeGridRemove, trackFoeGridStep } from '../world/foeGrid';
 import { TRAMPLES_FROM, trampleProps } from '../world/destructible';
 import { AI, fx, lured } from './enemyAI';
+import { drive, possessed } from './possessed';
 import { swallowDone, swallowStep, type Swallowed } from './swallow';
 import { carrying, flown, HAND_OFF, placeBefore, throwOf, tipOf, tossOf, type Carry, type Toss } from './carry';
 import { lures, type Lure } from '../combat/lures';
@@ -904,7 +905,10 @@ export class Enemy {
 
   private tickAi(dt: number, t: number, frozen: boolean, dazed: boolean, allowWasmFlow: boolean): void {
     if (this.lure && (this.lure.until <= t || !lures.includes(this.lure))) this.lure = null;
-    if (frozen || dazed || this.ducked > 0 || !this.pickTarget()) return;
+    if (frozen || dazed || this.ducked > 0) return;
+    // (a Versus mob player's foe: driven by his controls, its own AI's attacks as he holds attack, entities/possessed.ts)
+    if (drive(this, dt)) { this.tickAction(dt); this.cd -= dt; return; }
+    if (!this.pickTarget()) return;
     if (allowWasmFlow && this.pooled && !this.action && !this.lure && this.target !== null) {
       const ai = this.def.ai;
       if (ai === 'melee' || ai === 'slam') {
@@ -947,7 +951,7 @@ export class Enemy {
     this.wasmFlowSteer = false;
     this.swarmFastPath = false;
     if (this.deadT >= 0) return this.updateDeath(dt) ? 'done' : 'remove';
-    if (this.standIn || this.boss || this.guard || this.spawning > 0 || this.net || this.carried || this.tossed) {
+    if (this.standIn || this.boss || this.guard || this.spawning > 0 || this.net || this.carried || this.tossed || possessed(this)) {
       return this.update(dt) ? 'done' : 'remove';
     }
     // Zero-overhead fast path for healthy distant flow-steered swarming foes: Rust handles flow steering, target yaw,

@@ -1,10 +1,11 @@
 // The Deepstone Guardian in the game, the stone chamber's guardian (its data: data/foes/deepstone.ts; its fight:
 // entities/deepstone.ts): its model, the attack effects every game plays (enemyAI.ts `fx`, which co-op guests replay),
 // its way of fighting and the attacks the battle log names. Loaded as its trial begins (game/trialFight.ts).
+import { foeMoves } from '../foeMoves';
 import { foeAI, foeFx, foeModels } from '../foeKit';
 import { buildDeepstone } from '../models/deepstone';
 import {
-  beamAimAt, beamAt, lightsAt, quakeAt, quakeWarnAt, shardFanAt, shardWarnAt, smiteAt, smiteWarnAt, swipeAt, deepstoneAI,
+  beamAimAt, beamAt, lightsAt, quakeAt, quakeWarnAt, shardFanAt, shardWarnAt, smiteAt, smiteWarnAt, swipeAt, deepstoneAI, GUARDIAN_MOVES,
 } from '../deepstone';
 
 declare module '../foeKit' {
@@ -38,6 +39,7 @@ declare module '../../combat/damage' { interface EnemyAttacks { swipe: true; sha
 
 foeModels({ deepstone: buildDeepstone });
 foeAI({ deepstone: (e) => deepstoneAI(e) });
+foeMoves({ deepstone: GUARDIAN_MOVES });
 foeFx({
   deepstoneSwipe: (id, x, z, facing, damage) => swipeAt(id, x, z, facing, damage),
   shardWarn: (id, x, z, facing, warn) => shardWarnAt(id, x, z, facing, warn),

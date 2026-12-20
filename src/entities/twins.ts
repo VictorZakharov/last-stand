@@ -18,6 +18,9 @@
 //   bombs bursting after a fuse and throwing a hero back, Reliquary's poison lying as a cloud; at half the one left
 //   standing takes its brother's belt.
 // Their warned hits never land together (`claimBeat`).
+// - **Played in Versus** (`TWINS_MOVES`, entities/foeMoves.ts): each attack its AI starts on a key of its own, made where
+//   the player aims, each twin showing its own; a possessed Slab's charge runs on by its own frame (`TWINS_FRAME`),
+//   his player's steering waiting, as no AI runs to step it.
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { TWINS } from '../data/foes/twins';
@@ -33,9 +36,10 @@ import { schedule } from '../core/timers';
 import { claimBeat, partnerOf, telegraphShare, telegraphTime, telegraphed } from './bossKit';
 import { bossHooks } from './bossHooks';
 import { fx, seek } from './enemyAI';
-import { beltThrow, heldByBomb, inherit, showBelt } from './twinSkulls';
+import { beltThrow, beltThrowAt, heldByBomb, inherit, showBelt } from './twinSkulls';
 import type { Enemy } from './enemy';
 import type { Player } from './player';
+import type { FoeMove, MoveAim } from './foeMoves';
 
 const T = TWINS;
 /** the chain's light, bone lit gold from within; Slab's slam's and charge's ember; Reliquary's skulls' cold light */
@@ -83,8 +87,8 @@ function slabAttack(e: Enemy, dist: number, lone: boolean): boolean {
   e.brain.chargeT ??= 0;
   if (dist < T.charge.reach + 1 && G.time >= e.brain.chargeT) {
     if (begin(e, 'charge', e.def.cooldown * 0.8) === null) return true;
-    e.brain.chargeT = G.time + 7;
-    charge(e);
+    e.brain.chargeT = G.time + CHARGE_EVERY;
+    charge(e, e.target!.pos.x, e.target!.pos.z);
     return true;
   }
   // (alone, his brother's skulls at a hero out of reach)
@@ -94,8 +98,7 @@ function slabAttack(e: Enemy, dist: number, lone: boolean): boolean {
 
 function reliquaryAttack(e: Enemy, dist: number, lone: boolean): boolean {
   const slab = partnerOf(e);
-  // (Slab's unhit time counted from the first look that finds the pair hurt, if no hit on him came first)
-  if (slab && !lone && slab.life < slab.maxLife * 0.98 && G.time - (slab.brain.hitAt ??= G.time) >= T.mend.untouched) return mend(e, slab);
+  if (slab && !lone && mendable(slab)) return mend(e, slab);
   // (alone, his brother's slab brought down on a hero who comes close)
   if (lone && dist < T.slam.ahead + T.slam.radius) return slam(e);
   if (beltThrow(e, dist)) return true;
@@ -103,10 +106,17 @@ function reliquaryAttack(e: Enemy, dist: number, lone: boolean): boolean {
   return false;
 }
 
-/** The grave slam: a ring `slam.ahead` m before it for the warning (the slab held up a second), then down. */
+/** The grave slam before it, as its AI brings it down (true: its turn taken, begun or not). */
 function slam(e: Enemy): boolean {
-  if (begin(e, 'slam', e.def.cooldown) === null) return true;
-  const x = e.pos.x + Math.sin(e.facing) * T.slam.ahead, z = e.pos.z + Math.cos(e.facing) * T.slam.ahead;
+  slamTo(e, e.facing);
+  return true;
+}
+
+/** The grave slam: a ring `slam.ahead` m out along `way` for the warning (the slab held up a second), then down.
+ *  False if its hit had no turn in the fight. */
+function slamTo(e: Enemy, way: number): boolean {
+  if (begin(e, 'slam', e.def.cooldown) === null) return false;
+  const x = e.pos.x + Math.sin(way) * T.slam.ahead, z = e.pos.z + Math.cos(way) * T.slam.ahead;
   // (Reliquary's slam, its brother's power taken up at half: his own damage is lighter, so raised to near Slab's)
   const damage = e.damage * (slabOf(e) ? 1 : 1.2);
   telegraphed(e, 'slam', () => {
@@ -115,11 +125,14 @@ function slam(e: Enemy): boolean {
   return true;
 }
 
-/** The shoulder charge: its line ringed for the warning, then a rush along it (`chargeStep`), each game judging its
- *  own hero as the charge passes him. */
-function charge(e: Enemy): void {
-  const p = e.target!, ox = e.pos.x, oz = e.pos.z;
-  const way = Math.atan2(p.pos.x - ox, p.pos.z - oz), reach = Math.min(T.charge.reach, Math.hypot(p.pos.x - ox, p.pos.z - oz) + 2);
+/** the shoulder charge's least time between two (s): its AI's own clock, `brain.chargeT` */
+const CHARGE_EVERY = 7;
+
+/** The shoulder charge at (ax, az), 2 m past it and `charge.reach` m at most: its line ringed for the warning, then a
+ *  rush along it (`chargeStep`), each game judging its own hero as the charge passes him. */
+function charge(e: Enemy, ax: number, az: number): void {
+  const ox = e.pos.x, oz = e.pos.z;
+  const way = Math.atan2(ax - ox, az - oz), reach = Math.min(T.charge.reach, Math.max(2, Math.hypot(ax - ox, az - oz) + 2));
   const tx = ox + Math.sin(way) * reach, tz = oz + Math.cos(way) * reach, warn = e.def.bossKit!.attacks!.charge.warn;
   for (let i = 1; i <= 3; i++) fx('tele', e.id, ox + Math.sin(way) * reach * i / 3, oz + Math.cos(way) * reach * i / 3, T.charge.width, warn, EMBER);
   e.brain.cx = tx; e.brain.cz = tz; e.facing = e.targetFacing = way;
@@ -138,21 +151,42 @@ function chargeStep(e: Enemy): void {
 
 /** A volley of skulls at its target: 3 to 5 (5 alone), each on an arc of its own ending where the hero stood. */
 function volley(e: Enemy): boolean {
-  if (begin(e, 'volley', e.def.cooldown) === null) return true;
+  volleyAt(e, () => e.target);
+  return true;
+}
+
+/** The volley at the hero `at` gives as it's loosed (led 0.3 s on his way), or at the floor's point it gives; false if
+ *  its hit had no turn in the fight. */
+function volleyAt(e: Enemy, at: () => { pos: { x: number; z: number }; vel?: { x: number; z: number } } | null): boolean {
+  if (begin(e, 'volley', e.def.cooldown) === null) return false;
   const n = alone(e) ? T.volley.most : T.volley.least + Math.floor(Math.random() * (T.volley.most - T.volley.least + 1));
   telegraphed(e, 'volley', () => {
-    const p = e.target;
+    const p = at();
     if (!p) return;
-    const tx = p.pos.x + p.vel.x * 0.3, tz = p.pos.z + p.vel.z * 0.3;
+    const tx = p.pos.x + (p.vel?.x ?? 0) * 0.3, tz = p.pos.z + (p.vel?.z ?? 0) * 0.3;
     fx('skullVolley', e.id, e.pos.x, e.pos.z, tx, tz, n, e.damage * (slabOf(e) ? 0.6 : 1));
   });
   return true;
 }
 
+/** the mend's cooldown, times Reliquary's own */
+const MEND_EVERY = 1.6;
+
+/** Whether the pair may be mended: Slab hurt and unhit `mend.untouched` s (his unhit time counted from the first look
+ *  that finds the pair hurt, if no hit on him came first). */
+const mendable = (slab: Enemy): boolean =>
+  slab.life < slab.maxLife * 0.98 && G.time - (slab.brain.hitAt ??= G.time) >= T.mend.untouched;
+
 /** Reliquary mending the pair's life through a channel (its hit at the channel's end): a stun or a freeze breaks it. */
 function mend(e: Enemy, slab: Enemy): boolean {
+  mendNow(e, slab);
+  return true;
+}
+
+/** The mend begun; false if its hit had no turn in the fight. */
+function mendNow(e: Enemy, slab: Enemy): boolean {
   const warn = e.def.bossKit!.attacks!.mend.warn;
-  if (begin(e, 'mend', e.def.cooldown * 1.6) === null) return true;
+  if (begin(e, 'mend', e.def.cooldown * MEND_EVERY) === null) return false;
   fx('twinMend', e.id, slab.id, warn);
   telegraphed(e, 'mend', () => {
     const s = partnerOf(e);
@@ -342,3 +376,82 @@ for (const kind of ['twinslab', 'twinreliquary'] as const) {
     },
   });
 }
+
+// --- a Versus player's twin (entities/foeMoves.ts) ------------------------------------------------
+
+/** a cooldown as `begin` sets it: shorter for the one left standing */
+const soon = (e: Enemy, s: number): number => s * (alone(e) ? T.alone.sooner : 1);
+/** the hero aimed at, if he's still in the fight, else the floor's point aimed at */
+const aimed = (aim: MoveAim) => (): { pos: { x: number; z: number }; vel?: { x: number; z: number } } =>
+  (aim.hero?.active ? aim.hero : { pos: aim });
+
+const slabSlam: FoeMove = {
+  name: 'Grave Slam', about: 'Raise the tombstone a second, a ring before you, then bring it down on every hero in it.',
+  every: (e) => soon(e, e.def.cooldown),
+  can: slabOf,
+  go: (e, aim) => slamTo(e, Math.atan2(aim.x - e.pos.x, aim.z - e.pos.z)),
+};
+/** Reliquary's own volley; Slab's is his brother's, taken up alone */
+const volleyMove = (mine: boolean): FoeMove => ({
+  name: 'Skull Volley',
+  about: mine
+    ? 'Loose 3 to 5 skulls that each curve in on an arc of its own to where you aim (5 alone).'
+    : 'Your fallen brother\'s volley: 5 skulls curving in on where you aim.',
+  every: (e) => soon(e, e.def.cooldown),
+  can: (e) => (mine ? !slabOf(e) : slabOf(e) && alone(e)),
+  go: (e, aim) => volleyAt(e, aimed(aim)),
+});
+const slabCharge: FoeMove = {
+  name: 'Shoulder Charge', about: 'Ring a line the way you aim, then rush along it up to 9 m, battering any hero you meet.',
+  every: () => CHARGE_EVERY,
+  can: slabOf,
+  go(e, aim) {
+    if (begin(e, 'charge', e.def.cooldown * 0.8) === null) return false;
+    e.brain.chargeT = G.time + CHARGE_EVERY;
+    const at = aim.hero?.active ? aim.hero.pos : aim;
+    charge(e, at.x, at.z);
+    return true;
+  },
+};
+const reliquaryMend: FoeMove = {
+  name: 'Mend', about: 'Channel the pair\'s life back once Slab has stood hurt and unhit 5 s; a stun or a freeze breaks it.',
+  every: (e) => e.def.cooldown * MEND_EVERY,
+  can: (e) => !slabOf(e) && !alone(e),
+  go(e) {
+    const slab = partnerOf(e);
+    return !!slab && mendable(slab) && mendNow(e, slab);
+  },
+};
+const reliquarySlam: FoeMove = {
+  name: 'Grave Slam', about: 'Your fallen brother\'s slam: a ring before you, then the slab brought down on every hero in it.',
+  every: (e) => soon(e, e.def.cooldown),
+  can: (e) => !slabOf(e) && alone(e),
+  go: (e, aim) => slamTo(e, Math.atan2(aim.x - e.pos.x, aim.z - e.pos.z)),
+};
+/** a skull off the belt, the kind it has most of (its own on a tie), as its AI throws */
+const beltMove = (slab: boolean): FoeMove => ({
+  name: slab ? 'Bomb Skull' : 'Poison Skull',
+  about: slab
+    ? 'Throw a skull off your rope: it bursts after its fuse, hurting and stunning heroes in its glow. Few on the rope.'
+    : 'Throw a skull off your rope: it lies in a poison cloud that hurts heroes inside. Few on the rope.',
+  every: () => T.belt.every,
+  can: (e) => slabOf(e) === slab,
+  go: (e, aim) => beltThrowAt(e, aim),
+});
+
+/**
+ * Each twin's moves, its main first (filtered by `can`: three each, Slab's brother's volley a fourth once he's alone):
+ * Slab's slam, charge, bomb skull and, alone, the volley; Reliquary's volley, its mend (its slam in its place once it's
+ * alone) and poison skull. The chain's snap isn't one: it snaps of itself as they drift apart.
+ */
+export const TWINS_MOVES: FoeMove[] = [
+  slabSlam, volleyMove(true), slabCharge, reliquaryMend, reliquarySlam, beltMove(true), beltMove(false), volleyMove(false),
+];
+
+/** A played twin's own frame (`foeFrames`): Slab's charge run on along its line, his player's steering waiting till
+ *  it's done. */
+export const TWINS_FRAME = (e: Enemy): boolean => {
+  if (e.action?.name !== 'charge') return false;
+  chargeStep(e);
+  return true;
+};

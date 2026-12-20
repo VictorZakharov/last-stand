@@ -46,6 +46,7 @@ import * as cloudApi from '../loot/cloudApi';
 import {
   appearOffline, changeFriends, friendsProblem, friendsView, initFriends, invite, onFriends,
   refreshFriends, setAppearOffline, watchFriends, olderVersionNow } from '../net/friends';
+import { onMobSide, pickSide, playsMobs, sideOf, versusOn, VERSUS } from '../net/versus';
 
 const $ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -109,6 +110,8 @@ const form = {
   heroFire: HERO_FIRE.share,
   /** the share of a foe's hit another foe takes in the room's runs (combat/foeFire.ts; 0: off) */
   foeFire: FRIENDLY_FIRE.share,
+  /** a Versus room (net/versus.ts: up to four heroes, the rest play the foes); off, PvE */
+  versus: false,
   /** the room picked in the list, and the password typed for it or for the room that asked for one */
   picked: '', joinPassword: '',
 };
@@ -504,7 +507,7 @@ function renderBody(body: HTMLElement): void {
           <p class="coop-intro">At either portal, choose up to three companions or enter solo. Others can start their own battle.</p>
           <div class="coop-camp" aria-hidden="true"><span class="scene-light"></span></div>
         </section>
-        <aside class="coop-pane coop-hero">${colourPickerHtml(true)}${portraitPickerHtml()}${roomFriendsHtml()}</aside>
+        <aside class="coop-pane coop-hero">${sideHtml()}${colourPickerHtml(true)}${portraitPickerHtml()}${roomFriendsHtml()}</aside>
       </div>
       ${footHtml('<button class="btn danger" id="btn-coop-leave">Leave room</button>')}`;
     if (s === 'hosting' && session.opening) openingRoom = room;
@@ -524,6 +527,7 @@ function renderBody(body: HTMLElement): void {
       navigator.clipboard?.writeText(inviteLink()).then(() => { copy.textContent = 'Copied'; }, () => $<HTMLInputElement>('.coop-link input', body).select());
     };
   }
+  bindSides(body);
   bindColourPicker(body);
   bindPortraitPicker(body, renderCoop);
   bindReportLinks(body);
@@ -558,6 +562,40 @@ const KINDS: { kind: RoomKind; label: string; says: string }[] = [
   { kind: 'public', label: 'Public', says: 'Listed, anyone can join' },
   { kind: 'private', label: 'Private', says: 'Hidden, joined by code or link' },
   { kind: 'password', label: 'Password', says: 'Listed, needs a password to join' },
+];
+/** A Versus room's side picked at the campfire (net/versus.ts): a hero, at most `VERSUS.heroes` of the room, or the
+ *  foes (from the owner: "4 players against mobs... but mobs can be possessed by human players on the other team"). */
+function sideHtml(): string {
+  if (!versusOn()) return '';
+  const mine = sideOf(), full = heroesFull();
+  const side = (id: 'hero' | 'mob', label: string, says: string): string => `<button class="tab coop-kind coop-side${
+    mine === id ? ' on active' : ''}" data-side="${id}" role="radio" aria-checked="${mine === id}"${
+    id === 'hero' && mine !== 'hero' && full ? ' disabled' : ''}><b>${label}</b><small>${says}</small></button>`;
+  return `<div class="coop-kinds coop-modes coop-sides tabs" role="radiogroup" aria-label="Your side">${
+    side('hero', 'Hero', full && mine !== 'hero' ? 'Four heroes already' : 'Fight the waves')}${
+    side('mob', 'Foes', 'Possess the foes')}</div>`;
+}
+/** Whether the room has its most heroes already, this player aside. */
+function heroesFull(): boolean {
+  const heroes = [...session.peers.values()].filter((p) => !onMobSide(p.id)).length;
+  return heroes >= VERSUS.heroes;
+}
+function bindSides(body: HTMLElement): void {
+  for (const side of body.querySelectorAll<HTMLButtonElement>('.coop-side')) {
+    side.onclick = () => {
+      const id = side.dataset.side === 'mob' ? 'mob' : 'hero';
+      if (id === 'hero' && sideOf() !== 'hero' && heroesFull()) return;
+      sfx.click();
+      pickSide(id);
+      renderCoop();
+    };
+  }
+}
+/** the create page's modes: every player a hero, or Versus (from the owner: "games will ask how they would like to be
+ *  created, if they were PvE, then no versus") */
+const MODES: { versus: boolean; label: string; says: string }[] = [
+  { versus: false, label: 'PvE', says: 'Every player a hero' },
+  { versus: true, label: 'Versus', says: 'Up to 4 heroes, the rest play the foes' },
 ];
 const PANES: { pane: Pane; label: string }[] = [
   { pane: 'browse', label: 'Browse rooms' }, { pane: 'create', label: 'Create room' }, { pane: 'friends', label: 'Friends' },
@@ -668,7 +706,10 @@ function createHtml(open: boolean, tag: string): string {
   const sizes = roomSizes().map((n) => `<button class="tab coop-size${shownMax === n ? ' on active' : ''}${
     experimental(n) ? ' exp' : ''}" data-max="${n}" role="radio" aria-checked="${shownMax === n}"${
     experimental(n) ? ' title="Experimental"' : ''}>${n}</button>`).join('');
-  return `<div class="coop-kinds tabs" role="radiogroup" aria-label="Kind of room">${kinds}</div>
+  const modes = MODES.map((m) => `<button class="tab coop-kind coop-mode${form.versus === m.versus ? ' on active' : ''}" data-versus="${m.versus ? 1 : 0}" role="radio" aria-checked="${form.versus === m.versus}">
+      <b>${m.label}</b><small>${m.says}</small></button>`).join('');
+  return `<div class="coop-kinds coop-modes tabs" role="radiogroup" aria-label="Mode">${modes}</div>
+    <div class="coop-kinds tabs" role="radiogroup" aria-label="Kind of room">${kinds}</div>
     <label class="coop-field"><span>Room name</span>
       <input id="coop-room-name" maxlength="${ROOM_NAME_MAX}" placeholder="${esc(tag ? `${tag}'s room` : 'Your room')}" value="${esc(form.name)}" autocomplete="off" spellcheck="false"${open ? '' : ' disabled'}></label>
     ${form.kind === 'password' ? `<label class="coop-field"><span>Password</span>
@@ -824,7 +865,10 @@ function bindOutOfRoom(body: HTMLElement, { open, rename, typingIn }: {
   const quick = body.querySelector<HTMLElement>('.coop-quick');
   if (quick) quick.onclick = () => { const r = quickRoom(); if (r) ask(body, 'join', (tag) => join(r.code, tag, '')); };
   // the create page
-  for (const kind of body.querySelectorAll<HTMLElement>('.coop-kind')) {
+  for (const mode of body.querySelectorAll<HTMLElement>('.coop-mode')) {
+    mode.onclick = () => { sfx.click(); form.versus = mode.dataset.versus === '1'; renderCoop(); };
+  }
+  for (const kind of body.querySelectorAll<HTMLElement>('.coop-kind:not(.coop-mode):not(.coop-side)')) {
     kind.onclick = () => { sfx.click(); form.kind = kind.dataset.kind as RoomKind; renderCoop(); };
   }
   for (const size of body.querySelectorAll<HTMLElement>('.coop-size')) {
@@ -861,7 +905,7 @@ function bindOutOfRoom(body: HTMLElement, { open, rename, typingIn }: {
     }
     ask(body, 'host', (tag) => host(tag, {
       kind: form.kind, name: form.name, max: form.max, password: form.password, friends: form.friends,
-      server: form.server, heroFire: form.heroFire, foeFire: form.foeFire,
+      server: form.server, heroFire: form.heroFire, foeFire: form.foeFire, versus: form.versus,
     }));
   };
   // the hero: the name tag
@@ -1612,7 +1656,8 @@ export function updateCoopHud(): void {
   }
 
   // watching the rest of the run: who, and the controls (game/spectate.ts)
-  const watching = !!me.out && !!G.run && G.run.phase !== 'over' && others.some((p) => p.inRun);
+  // (a Versus mob player is out of the run too, but plays its foes: his own bar, ui/screens/versus)
+  const watching = !!me.out && !!G.run && G.run.phase !== 'over' && others.some((p) => p.inRun) && !playsMobs();
   const spec = cachedId('spectate')!;
   followClass(spec, 'hidden', !watching || idOpen('summary'));
   if (watching) sayWatching(spec);

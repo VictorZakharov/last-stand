@@ -62,6 +62,7 @@ import { releaseFrom } from './throws';
 import { groundHeight } from '../world/ground';
 import { taperTube } from './models/shapes';
 import type { Enemy } from './enemy';
+import { CORE_MOVES, type FoeMove } from './foeMoves';
 
 const W = DEEPSTONE;
 const angleOff = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -1136,3 +1137,68 @@ bossHooks('deepstone', {
     if (phase >= 2) shockwave({ x: e.pos.x, z: e.pos.z }, { color: DEEPSTONE_LIGHT, intensity: 2, from: 1, to: 6, life: 0.7 });
   },
 });
+
+// --- a Versus player's moves (entities/foeMoves.ts) --------------------------------------------------------------
+
+/** A great attack's cooldown as its AI keeps it: its warning and the phase's rest. */
+const greatEvery = (e: Enemy, name: string): number => telegraphTime(e, name) + W.rest[Math.min(2, e.bossPhase)];
+/** A close blow's: its warning and a share of the phase's rest. */
+const closeEvery = (e: Enemy, name: string): number => telegraphTime(e, name) + W.rest[Math.min(2, e.bossPhase)] * W.closeRest;
+/** Nothing while it kneels asleep: the trial wakes it. */
+const awake = (e: Enemy): boolean => e.brain.dormant !== 1;
+
+/** The Guardian's moves for a Versus player who plays it: every attack it has, aimed where he aims. */
+export const GUARDIAN_MOVES: FoeMove[] = [
+  { name: 'Swipe', about: 'Sweep your gauntlet through a wide arc before you.', every: (e) => closeEvery(e, 'swipe'), can: awake,
+    go: (e) => { swipe(e); return true; } },
+  { name: 'Smite', about: 'Lock your fists over your helm and smite the floor before you, throwing heroes back.',
+    every: (e) => closeEvery(e, 'smite') * W.smite.every, can: awake, go: (e) => { smite(e); return true; } },
+  { name: 'Beam', about: 'Gather light in your lantern and burn a beam at where you aim, 44 metres long.',
+    every: (e) => greatEvery(e, 'beam'), can: awake,
+    go(e, aim) {
+      fx('beamAim', e.id, telegraphTime(e, 'beam') * telegraphShare(e, 'beam')!);
+      e.brain.aimX = aim.x;
+      e.brain.aimZ = aim.z;
+      telegraphed(e, 'beam', () => {
+        fx('beam', e.id, e.pos.x, e.pos.z, e.brain.aimX, e.brain.aimZ, e.damage);
+        e.brain.burning = G.time + W.beam.life;
+        openWeak(e, e.bossPhase >= 2 ? W.opens.after : W.opens.beam);
+      });
+      return true;
+    } },
+  { name: 'Shards', about: 'Slam the floor: a fan of crystals erupts along the ground before you.',
+    every: (e) => greatEvery(e, 'shards'), can: awake, go: (e) => { shards(e); return true; } },
+  { name: 'Lights', about: 'Strike bolts of light down where you aim, led ahead of a hero who runs.',
+    every: (e) => greatEvery(e, 'lights'), can: awake,
+    go(e, aim) {
+      const v = aim.hero?.vel;
+      fx('deepstoneLights', e.id, aim.x, aim.z, v?.x ?? 0, v?.z ?? 0,
+        telegraphTime(e, 'lights') * telegraphShare(e, 'lights')!, e.damage);
+      telegraphed(e, 'lights', () => {});
+      return true;
+    } },
+  { name: 'Quake', about: 'Stamp out a ring of runes that throws up the floor as it rolls. From its second phase.',
+    every: (e) => greatEvery(e, 'quake'), can: (e) => awake(e) && e.bossPhase >= 1, go: (e) => { quake(e); return true; } },
+];
+
+/** A Sentinel's moves: its brute's slam, its slash and its hurled stone at where he aims. */
+export const SENTINEL_MOVES: FoeMove[] = [
+  { ...CORE_MOVES.slam, can: awake },
+  { name: 'Slash', about: 'Sweep your gauntlet through an arc burnt onto the floor before you.',
+    every: (e) => SENTINEL.slash.warn + SENTINEL.slash.recover + e.def.cooldown * 0.5, can: awake,
+    go: (e) => { slash(e); return true; } },
+  { name: 'Hurl', about: 'Tear a stone from the floor and hurl it at where you aim; it bursts where it lands.',
+    every: () => SENTINEL.hurl.every, can: awake,
+    go(e, aim) {
+      const H = SENTINEL.hurl, whole = H.windup + H.recover;
+      const dx = aim.x - e.pos.x, dz = aim.z - e.pos.z, d = Math.hypot(dx, dz) || 1, r = Math.min(d, H.reach);
+      const tx = e.pos.x + (dx / d) * r, tz = e.pos.z + (dz / d) * r;
+      e.startAction('hurl', whole, [[H.windup / whole, () => {
+        const held = e.model.root.userData.stone as Node | undefined;
+        const from = held ? held.getWorldPosition(_from) : releaseFrom(e, _from);
+        const flight = H.flight[0] + H.flight[1] * Math.hypot(tx - from.x, tz - from.z);
+        fx('sentinelHurl', e.id, from.x, from.y, from.z, tx, tz, flight, e.damage);
+      }]]);
+      return true;
+    } },
+];

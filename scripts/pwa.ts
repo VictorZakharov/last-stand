@@ -75,7 +75,7 @@ export function pwa(): Plugin {
         // sounds, `assets/sfx-`, fetched as a hero first has the skill: `src/core/clips.ts`)
         // The gallery and the social card (share.jpg) are never needed to play.
         .filter((f) => !f.endsWith('.map') && !f.endsWith('.jpg') && !f.includes('-thumb-') && f !== NOT_FOUND && f !== VERSION
-          && !f.startsWith('assets/gear-') && !f.startsWith('assets/portrait-') && !f.startsWith('assets/bulwark-webgl') && !MUSIC.test(f)).sort();
+          && !f.startsWith('assets/gear-') && !f.startsWith('assets/portrait-') && !f.startsWith('assets/foe-') && !f.startsWith('assets/bulwark-webgl') && !MUSIC.test(f)).sort();
       hash.update(files.join('\n'));
       for (const name of publicFiles) {
         if (files.includes(name)) hash.update(readFileSync(join(publicDir, name)));
@@ -167,7 +167,7 @@ async function file(req) {
   // Optional item sheets, portraits, the WebGL2 fallback bundle and the music stay out of install downloads,
   // but remain available offline once requested on a device that needs them (the music: once heard).
   const pathname = new URL(req.url).pathname;
-  const onDemand = pathname.includes('/assets/gear-') || pathname.includes('/assets/portrait-') || pathname.includes('/assets/bulwark-webgl')
+  const onDemand = pathname.includes('/assets/gear-') || pathname.includes('/assets/portrait-') || pathname.includes('/assets/foe-') || pathname.includes('/assets/bulwark-webgl')
     || ${MUSIC}.test(pathname);
   if (response.ok && onDemand) {
     const cache = await caches.open(CACHE);

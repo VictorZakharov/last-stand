@@ -192,26 +192,8 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   its own: each boot rolls its own, and the first A/B's Thornwood lines differed for two arenas, not for the change.
   Its first use was the review of #1243 (the heap keyed by the cost pushed): on the lent 4080 laptop a field took
   1.05 to 3.5 ms on main, a big foe's three times a small one's, and 0.55 to 0.83 ms with it, every hash the same.
-- `odoGems.ts`: the bowl's gems are 5 px each from the game's own cameras over the shoulder or from above, the hero
-  or the hanging candles' ring before them, so the camera is aimed at the bowl itself (`aimAt`, `EYES`); and a frame
-  drawn again at the same moment differs in some 7000 px (the grain, the candle), so it's drawn twice and what differs
-  between the two is left out of what a gem changes (`steadyFrame`). Its pictures are read off the frame drawn from
-  that camera (`pictureBowl`): `lab.screen` steps frames first, and the game's camera went back behind the hero, every
-  picture the dark room.
-- `odoHands.ts`, `odoLedger.ts`: a hand's skin is posed as it's drawn, by dual quaternions (`dualSkinned`, `dqsBlend`'s
-  sum): a `Vec4` sum must start at `(0, 0, 0, 0)`, as its constructor's w is 1, and with the dual part's w off by one
-  every point read 1.6 m off its hand. Each point is checked to lie on its hand (`SKIN_REACH`), which caught it; with it
-  read so, nothing reached the ledger and the read passed. A point is judged by its least way out of the ledger's
-  solids (`ledgerDepth`), not straight down: a fingertip squaring the book's fore-edge, a millimetre inside it, read
-  10 mm into the pages.
-- `odoPosture.ts`: his eyes are read on the jar he reaches for alone: the one his left hand is sent to, his hand empty
-  and still where it stood on the crate. Read on any jar near his wrist, the one left on the crate as he carried
-  another past it read his look 112 degrees off, and the look was found 20 degrees short only once that was gone.
-- `odoTouch.ts`: a solid's deepest point is always near its middle once a hand passes through it, so a read of "0.1 cm
-  off its axis" is a hand through the jar, not a point misread: say which thing (a jar's number, held or not, how far
-  off its hold), where each hand is sent and the frame's task. Read so, the jar's faults were four different ones in
-  turn (the shelf's nudge, a jar beside the one taken, the jar's turn swapped as it was taken, the reach a few
-  centimetres short), each found by its line.
+- `odo*.ts`: the notes of Odo's measures (his gems, hands, ledger, posture and touch), a bullet a module, are
+  [`ODO.md`](ODO.md), moved out of this file as it passed 60k characters again: read it before changing one.
 - `outlineShape.ts`, `outlines.ts`: `lab outlines` holds every kind of outline (its cases: the file's header) to the
   thing's silhouette, read from frames drawn at one moment with no outline, the thing shown and hidden, its glow and
   the air's shade at its feet held (read with it, the shade by the mage's boots was taken for him). Deep inside is the
@@ -412,6 +394,8 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
 - `ui*.ts`: the notes of `lab ui`'s states and what they share, a bullet a module, are [`UI.md`](UI.md), moved
   out of this file as it passed 60k characters: read it before changing one of them.
 - `upscale.ts`: `lab upscale` makes its pictures from the pixels it read and draws without stepping the game (`render`, the eye held): `lab.screen` steps a frame or more, and two layings were compared at two moments. Its notes are `commands/upscale.md`.
+- `versusViews.ts`, `uiVersus.ts`: Versus's measures (the mob player's HUD, every foe in every view) are
+  [`docs/agents/versus.md`](../../../docs/agents/versus.md)'s Checking it.
 - `village*.ts`: the village's checks' notes, a bullet a module, are [`VILLAGE.md`](VILLAGE.md), moved out
   of this file as it neared 60k characters: read it before changing one of those checks.
 - `wearSwaps.ts`, `wearSwapSteps.ts`: `lab wearswaps` (its steps in `wearSwapSteps.ts`, each laid out, made and judged by `wearSwaps.ts`) lays the warrior's inventory out cell by cell (`Profile.cells` set and saved: rings, which no drag fits, round the piece dragged, one cell left empty where a step asks) and drags between the equipment slots and that cell, reading what he wears and the grid after, and what took the drop lit while held (a refused drop dark). The two-hander over a one-hander and a shield, and back, passed on main through the slots: what main lacked was worn gear dragged onto a stored piece, a worn one-hander to the other hand, and a refused slot dark. Steps away from the chest show the inventory alone (`showPanels(lab, 'inventory')`), the stash shut. What's said over the hero is read off the floating texts (`floatersSaying`, through a namespace import: main hasn't got it).

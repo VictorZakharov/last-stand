@@ -84,17 +84,23 @@ function standingStill(): Player | null {
 export function cageDue(e: Enemy): boolean {
   if ((e.brain.cageT ?? 0) > 0 || CAGE) return false;
   const p = standingStill();
-  if (!p) return false;
+  if (!p || !cageAt(e, p.pos.x, p.pos.z)) return false;
+  STILL.delete(p.slot);
+  return true;
+}
+
+/** Where simulated: her cage begun at (x, z) (her AI's at a hero standing still, a Versus player's at the hero he aims
+ *  at), if none stands and nothing else of hers lands near its shut or its blow (`claimBeat`). True as it begins. */
+export function cageAt(e: Enemy, x: number, z: number): boolean {
+  if (CAGE) return false;
   const kit = e.def.bossKit!.attacks!, warn = kit.cage.warn;
   if (!claimBeat(warn, C.gap, kit.crush.warn + 0.4)) return false;
-  const x = p.pos.x, z = p.pos.z;
   e.faceTo(x, z);
   fx('cageWarn', e.id, x, z, warn);
   telegraphed(e, 'cage', () => shut(e, x, z));
   rootSounds.groan(warn * 0.8);
   e.cd = telegraphTime(e, 'cage');
   e.brain.cageT = C.every;
-  STILL.delete(p.slot);
   return true;
 }
 

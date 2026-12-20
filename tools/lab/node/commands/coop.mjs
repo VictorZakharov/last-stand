@@ -51,6 +51,7 @@ export default {
         'wave-down',
         'swarm', 'outline-battle',
         'rootmother', 'rootcage', 'rootburrow', 'stag', 'tavern', 'tavern-recovery', 'wordwatch', 'wordwatch-home', 'hidden-host',
+        'versus',
       ],
       help: 'the scenarios (all the hero can play by default): walk, foes, shoot, evade (a ranger or a mage), dodge, '
         + 'outline-battle alone (the partner through a swarm, with the outline on and off), '
@@ -65,6 +66,9 @@ export default {
         + 'hitches (as walk, each game holding the messages come to it for 150 ms every 2 s, as a long frame does: '
         + 'the play-out must wait no longer for them; its canary the messages handed over unstamped); '
         + 'slow (as walk, the guest drawing a frame a second: its hero as fast and as smooth on the host\'s screen); '
+        + 'versus alone: a Versus room, the guest on the foes\' side going along with the host\'s portal, grey, '
+        + 'possessing a foe (its colour back, its moves on the bar), a move made once and pressed again within its '
+        + 'cooldown, let go (its canary the host forgetting the cooldowns); '
         + 'watch-join alone: a third player joining the run under way told "Game in progress" in the village, '
         + 'Spectate tapped and the run watched, the others counting him out of it (its canary his state never '
         + 'saying he watches); '

@@ -20,7 +20,7 @@ import { mine, freshNumbers, type RunNumbers } from '../game/stats';
 import { warTableChosen } from '../game/warTable';
 import { setTrainingNet } from '../game/run';
 import { fairTrainingOpts, readTrainingOpts, type TrainingOpts } from '../types';
-import { expedition, fight, fightHost, readying, role } from './role';
+import { expedition, fight, fightHost, fightRole, readying, role } from './role';
 import {
   fightPeer, fightServer, forgetFightServer, groupFightOn, isFightServer, isServerHello, serverFightNow, serverFightOff,
   serverFightTold, type FightStart,
@@ -68,6 +68,8 @@ import { PROTOCOL } from './protocol';
 import { cleanRecord } from '../chess/rating';
 import { setTavernLink } from './tavernLink';
 import { partnerWatches, readWatch, runToWatch, watchingRun, type RunWatch } from './watchJoin';
+import { heardSide, onMobSide, readVersusWelcome, setVersusNet, sideLeft, versusOn, versusReset, versusRoom, versusSaid,
+  versusWelcome } from './versus';
 import { stepNow } from '../core/steadySteps';
 import { formLeft, formOfPartner } from '../combat/colossusState';
 export { PROTOCOL };
@@ -88,6 +90,8 @@ export interface RoomPlan {
   heroFire?: number;
   /** the share of a foe's hit another foe takes in its runs (`FRIENDLY_FIRE`, combat/foeFire.ts; 0: none) */
   foeFire?: number;
+  /** a Versus room (net/versus.ts): its mob team possesses the foes; none, PvE */
+  versus?: boolean;
 }
 /** the most a room's name may be (characters, as the relay keeps it) */
 export const ROOM_NAME_MAX = 32;
@@ -252,10 +256,15 @@ function arrange(from: string, party: string[], biome: BiomeId, wave: number, ta
   // A private table may reserve only the sender. Party training still uses sendStart.
   const soloTable = table === undefined ? undefined : readTrainingOpts(table);
   if (soloTable && (party.length !== 1 || !(soloTable.trial || soloTable.knobs))) return;
+  // (a Versus room's mob side plays the foes: never one of a party's heroes, nor its leader)
+  if (versusOn() && party.some((id) => onMobSide(id))) return;
   // (a group no server takes is led by its fittest machine, its game simulating the fight: net/groupLeader.ts)
-  const fs = party.length > 1 ? freeServer() : '';
+  // (a Versus party takes every mob player free in the village along, net/versus.ts; its fight is its leader's)
+  const mobs = versusOn() && !soloTable ? mobPlayers(party) : [];
+  const fs = party.length > 1 && !mobs.length ? freeServer() : '';
   const led = fs ? party : fittestFirst(party, fitnessOf);
   const d: Departure = { party: led, biome, wave, soloTable, key: crypto.randomUUID(), seed: Math.floor(Math.random() * 2 ** 31) };
+  if (mobs.length) d.mobs = mobs;
   if (fs) d.fs = fs;
   // A legacy run (including dedicated fights and duels) owns the entire village.
   if ((!active && G.mode === 'run') || !departures.reserve(d, id =>
@@ -267,6 +276,15 @@ function arrange(from: string, party: string[], biome: BiomeId, wave: number, ta
   publishDeparture(d);
   if (party.length > 1) roomEvent(d.fs ? 'group-server' : 'group-self');
   if (d.fs) send('ctl', groupStart(d), d.fs);
+}
+
+/** A Versus room's mob players free in the village to go along with `party` (net/versus.ts). */
+function mobPlayers(party: string[]): string[] {
+  const peers = [...session.peers.values()].filter((p) => onMobSide(p.id) && !party.includes(p.id) && !!p.player
+    && !p.inRun && !departures.occupied.has(p.id)).map((p) => p.id);
+  const self = selfId();
+  const selfFree = onMobSide(self) && !party.includes(self) && G.mode === 'menu' && !departures.occupied.has(self);
+  return selfFree ? [self, ...peers] : peers;
 }
 
 /** A fight server of the room's that no portal group fights on now, where the room wants its fights on the server
@@ -288,7 +306,9 @@ function groupStart(d: Departure): FightStart {
 }
 
 function depart(d: Departure): void {
-  const index = d.party.indexOf(selfId());
+  // (a mob player plays the fight as its guest, his hero out of it from the start: his slot after the heroes')
+  const mob = d.mobs?.indexOf(selfId()) ?? -1;
+  const index = mob >= 0 ? d.party.length + mob : d.party.indexOf(selfId());
   for (const id of d.party) {
     const peer = session.peers.get(id);
     if (peer) peer.inRun = true;
@@ -298,7 +318,7 @@ function depart(d: Departure): void {
     active = d;
     // (on the room's server, every game of the group plays the fight as its guest, its leader's too)
     const onServer = !!d.fs && d.party.length > 1 && !!link?.isServer(d.fs);
-    expedition.role = d.party.length === 1 ? 'solo' : index === 0 && !onServer ? 'host' : 'guest';
+    expedition.role = d.party.length === 1 && !d.mobs?.length ? 'solo' : index === 0 && !onServer ? 'host' : 'guest';
     if (onServer) groupFightOn(d.fs as string);
     else serverFightOff();
     hostSync();
@@ -563,6 +583,8 @@ export async function hostRoom(tag: string, plan: RoomPlan = { kind: 'private', 
   session.friends = plan.friends !== false;
   heroFire.share = fireShare(plan.heroFire);
   foeFire.share = foeFireShare(plan.foeFire);
+  versusReset();
+  versusRoom.on = plan.versus === true;
   cardSent = '';
   role.current = 'host';
   G.player.slot = 0;
@@ -841,13 +863,16 @@ function tagTaken(tag: string, from: string): boolean {
 const names = (to: string | readonly string[] | undefined, id: string): boolean =>
   !to || (typeof to === 'string' ? to === id : to.includes(id));
 
+/** Everyone a departure takes: its heroes and its mob team. */
+const groupOf = (d: Departure): string[] => [...d.party, ...(d.mobs ?? [])];
+
 function send(ch: Parameters<Link['send']>[0], data: unknown, to?: string | readonly string[]): void {
   if (active && scoped(ch, data)) {
     // (the group's server hears its fight as a room's server does: unwrapped, a hero's state and actions among it)
     const server = active.fs;
     if (server && names(to, server) && ch !== 'st') link?.send(ch, data, server);
     // (the group's own, in one send to them all: one to each made a leader's upload three times a party host's)
-    const party = active.party.filter((id) => id !== selfId() && names(to, id) && alongside(id));
+    const party = groupOf(active).filter((id) => id !== selfId() && names(to, id) && alongside(id));
     if (party.length) link?.send(ch, { expedition: active.key, packet: data }, party);
   } else link?.send(ch, data, to);
 }
@@ -890,7 +915,7 @@ function onHello(from: string, m: Record<string, unknown>): void {
       t: 'welcome', slot, col: colour, biome: G.arena.biome, wave: session.wave, training: session.training,
       topts: session.topts, away: [...departures.occupied], inRun: !active && G.mode === 'run', tz: ownOffset(), rm: roomIndex(),
       kind: session.kind, name: session.roomName, max: session.max, fr: session.friends, ff: heroFire.share,
-      fff: foeFire.share, rw: active ? undefined : runToWatch(),
+      fff: foeFire.share, rw: active ? undefined : runToWatch(), ...versusWelcome(),
     };
     send('ctl', welcome, from);
     send('ctl', { t: 'gall', list: groundDrops() }, from);
@@ -984,6 +1009,7 @@ function onControl(from: string, m: Record<string, unknown>): void {
       // (the room's friendly fire, as its host set it: game/friendlyFire.ts)
       heroFire.share = fireShare(m.ff);
       foeFire.share = foeFireShare(m.fff);
+      readVersusWelcome(m.vs);
       if (G.mode === 'menu' && !warTableChosen() && BIOME_IDS.includes(session.biome)) G.arena.setBiome(session.biome);
       // (the village lit by the host's clock: the party stands in the same light)
       if (typeof m.tz === 'number') setHostOffset(m.tz);
@@ -1274,6 +1300,8 @@ interface StateMsg {
   hl?: number;
   /** 1 while the player watches a run it joined under way (net/watchJoin.ts): out of it on every game */
   wt?: 1;
+  /** on the mob side of a Versus room (net/versus.ts) */
+  vm?: 1;
 }
 /** A player's actions since its last frame, stamped with its clock (ms). */
 interface ActionsMsg { t: number; a: PlayerAction[] }
@@ -1289,6 +1317,7 @@ function onState(from: string, m: StateMsg, at: number): void {
   peer.clock.heard(m.t, at);
   heardFrom(peer.player, m.afk === 1);
   readingHeard(peer.player, m.rd);
+  heardSide(from, m.vm);
   // (gone into a house or out of one: its place in the other frame, never a slide across from the last)
   const room = m.rm ?? 0;
   const home = inOwnHouse(room) && typeof m.home === 'string' ? m.home : undefined;
@@ -1459,6 +1488,7 @@ function dropPlayer(peer: Peer): void {
 }
 
 function peerLeft(id: string, heir = ''): void {
+  sideLeft(id);
   // (the fight's server gone: a run it simulated goes on, the host's game taking the fight on, net/fightTakeover.ts;
   // and the host asks for a server again, for the runs after)
   if (id && id === active?.fs) {
@@ -1739,6 +1769,16 @@ export function partnersInTavern(): { id: string; player: Player }[] {
 export const partnerPlayer = (id: string): Player | null => session.peers.get(id)?.player ?? null;
 // (the keeper's way to the party: net/tavernLink.ts)
 setTavernLink({ send: sendTavern, self: selfId, host: hostOf, inTavern: partnersInTavern, partner: partnerPlayer });
+setVersusNet({
+  key: () => active?.key ?? '',
+  self: selfId,
+  simulator: () => simulator() ?? '',
+  group: () => (active ? groupOf(active).filter((id) => id !== selfId()) : [...session.peers.keys()]),
+  mobs: () => active?.mobs ?? [],
+  tagOf: (id) => (id === selfId() ? session.tag : session.peers.get(id)?.tag ?? ''),
+  send: (m, to) => send('ctl', m, to),
+  simulates: () => fightRole() !== 'guest',
+});
 
 export function sendControl(m: Record<string, unknown>): void { if (session.hostId) send('ctl', m, session.hostId); }
 /** A message of the fight's (a choice in the run, readying it, a foe asked about) to whoever simulates it: the room's
@@ -1808,6 +1848,7 @@ export function updateSession(dt: number, raising: number): void {
       ...readingSaid(),
       ...(p.lift > 0.01 ? { hl: r2(p.lift) } : {}),
       ...(watchingRun() ? { wt: 1 as const } : {}),
+      ...versusSaid(),
     } satisfies StateMsg;
     sendState(state);
   }

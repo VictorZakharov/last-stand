@@ -75,6 +75,7 @@ import { chase, fx } from './enemyAI';
 import type { Enemy } from './enemy';
 import type { Player } from './player';
 import type { Obstacle } from '../types';
+import type { FoeMove } from './foeMoves';
 import { NO_SIZE, STAKES, STAKE_LENGTH } from './models/stag';
 import { lowerProp, meshLook, raiseProp, setPropLife, type Prop } from '../world/destructible';
 
@@ -128,7 +129,7 @@ export function stagAI(e: Enemy, dt: number): void {
   // (up close: within its gore's reach, or behind it within its kick's)
   const behind = angleOff(Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z), e.facing) > Math.PI - S.kick.arc;
   if (d < e.radius + p.radius + (behind ? S.kick.reach : S.gore.reach)) { closeIn(e, p, d, dt); return; }
-  if (mayBreathe(e, d)) { breathe(e, p); return; }
+  if (mayBreathe(e, d)) { breathe(e, p.pos.x, p.pos.z); return; }
   if (b.chargeT <= 0 && d >= S.charge.near) {
     b.again = 0;
     pawAt(e, 'charge', p);
@@ -322,10 +323,10 @@ function mayBreathe(e: Enemy, d: number): boolean {
   return claimBeat(e.def.bossKit!.attacks!.breath.warn, w.gap, w.time);
 }
 
-/** Its breath drawn at `p`: its line its facing to him, its sweep from one side of it to the other (either way), the
+/** Its breath drawn at (x, z): its line its facing there, its sweep from one side of it to the other (either way), the
  *  side it begins on burning onto the floor through its warning (`breathAim` fx), then swept (`breath` fx). */
-function breathe(e: Enemy, p: Player): void {
-  const w = S.breath, at = Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z), side = Math.random() < 0.5 ? -1 : 1;
+function breathe(e: Enemy, x: number, z: number): void {
+  const w = S.breath, at = Math.atan2(x - e.pos.x, z - e.pos.z), side = Math.random() < 0.5 ? -1 : 1;
   const from = at - side * w.sweep / 2, to = at + side * w.sweep / 2;
   e.facing = e.targetFacing = at;
   const warn = e.def.bossKit!.attacks!.breath.warn;
@@ -346,12 +347,13 @@ function toss(e: Enemy): void {
 }
 
 /** The earth pawed through attack `name`'s warning as it turns after `p` (`track`); its lane locked and burnt onto
- *  the floor towards where he'll be (`ledTo`) `charge.lock` s before it runs, then it runs along it. */
-function pawAt(e: Enemy, name: 'charge' | 'again', p: Player): void {
+ *  the floor towards where he'll be (`ledTo`), or towards `at` where given (a Versus player's aim), `charge.lock` s
+ *  before it runs, then it runs along it. */
+function pawAt(e: Enemy, name: 'charge' | 'again', p: Player | null, at?: { x: number; z: number }): void {
   const warn = e.def.bossKit!.attacks![name].warn, dur = telegraphTime(e, name);
   const lane = { angle: e.facing, length: S.charge.least };
   const lock = (): void => {
-    const to = e.target?.active ? ledTo(e, e.target) : p.pos;
+    const to = at ?? (e.target?.active ? ledTo(e, e.target) : p?.pos ?? e.pos);
     lane.angle = e.facing = e.targetFacing = Math.atan2(to.x - e.pos.x, to.z - e.pos.z);
     const d = Math.hypot(to.x - e.pos.x, to.z - e.pos.z);
     lane.length = Math.min(S.charge.most, Math.max(S.charge.least, d + S.charge.over));
@@ -464,6 +466,81 @@ function rainEmbers(e: Enemy, dt: number): void {
     fx('ember', e.id, p.pos.x + Math.sin(a) * r, p.pos.z + Math.cos(a) * r, m.fall + i * 0.15, e.damage);
   }
 }
+
+// --- a Versus player's moves (entities/foeMoves.ts) --------------------------------------------------------------
+
+/**
+ * A frame of a possessed stag's own, where simulated (entities/possessed.ts `drive`, before its player's controls): a
+ * charge under way run on (`runOn`: its fire, what it meets, its crash or its end), a toss's lunge through its
+ * warning, its antlers shed as soon as it's free once its second phase has begun (its phase's, not a move), and that
+ * phase's embers. True while it moves itself this frame (a run, a toss): its player's steering and moves wait.
+ */
+export function stagBusy(e: Enemy, dt: number): boolean {
+  const b = e.brain;
+  if (e.bossPhase >= 1 && e.action?.name !== 'breath') rainEmbers(e, dt);
+  if (RUNS.has(e)) { runOn(e, dt); return true; }
+  if (e.action?.name === 'toss') {
+    e.desired.set(0, 0, 0);
+    lunge(e);
+    return true;
+  }
+  if (b.shedDue && !b.shed && !e.action && e.dazed <= 0 && e.frozen <= 0) shedAntlers(e);
+  return false;
+}
+
+/** the most it rests between two attacks up close, as its AI may (s): a move's cooldown is never shorter */
+const RESTS = S.close.rest[1];
+
+/** Its moves for a Versus player who plays it: its charge, its antlers (or hooves) up close, its breath, its toss. */
+export const STAG_MOVES: FoeMove[] = [
+  {
+    name: 'Charge', about: 'Paw the earth as a lane burns towards where you aim, then gallop down it, goring whoever is in it and leaving fire.',
+    every: (e) => telegraphTime(e, 'charge') + S.charge.every,
+    go(e, aim) {
+      // (a Versus charge runs once: its player wheels it round for the next, the AI's `again` never takes it over)
+      e.brain.again = S.charge.again[1];
+      let x = aim.x, z = aim.z;
+      if (Math.hypot(x - e.pos.x, z - e.pos.z) < 1) {
+        x = e.pos.x + Math.sin(e.facing) * S.charge.least;
+        z = e.pos.z + Math.cos(e.facing) * S.charge.least;
+      }
+      pawAt(e, 'charge', aim.hero, { x, z });
+      return true;
+    },
+  },
+  {
+    name: 'Gore', about: 'Rake your antlers down through the hero before you, or stamp on one under your chest; once they are shed, a hoof strike.',
+    every: (e) => (e.brain.shed ? telegraphTime(e, 'strike') + RESTS * 0.6
+      : Math.max(telegraphTime(e, 'gore'), telegraphTime(e, 'stamp')) + RESTS),
+    go(e, aim) {
+      const p = aim.hero;
+      const under = !!p && Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) < e.radius + p.radius + S.stamp.reach;
+      if (under) stamp(e);
+      else if (e.brain.shed) hoofStrike(e);
+      else gore(e);
+      return true;
+    },
+  },
+  {
+    name: 'Breath', about: 'Draw breath, then sweep a cone of fire across where you aim, leaving the ground and any wood it touches burning.',
+    every: () => S.breath.every,
+    go(e, aim) {
+      if (!claimBeat(e.def.bossKit!.attacks!.breath.warn, S.breath.gap, S.breath.time)) return false;
+      breathe(e, aim.x, aim.z);
+      return true;
+    },
+  },
+  {
+    name: 'Toss', about: 'Drop your head and lunge, then fling your antlers up: a hero before you is thrown far across the arena. Until they are shed.',
+    // (its AI tosses one close attack in three)
+    every: (e) => 3 * (telegraphTime(e, 'toss') + RESTS),
+    can: (e) => !e.brain.shed && !e.brain.shedDue,
+    go(e) {
+      toss(e);
+      return true;
+    },
+  },
+];
 
 // --- what every game plays (enemyAI's fx) ---------------------------------------------------------------
 

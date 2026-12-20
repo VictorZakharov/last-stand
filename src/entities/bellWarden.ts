@@ -35,6 +35,7 @@ import { claimBeat, telegraphShare, telegraphed, telegraphTime } from './bossKit
 import { bossHooks } from './bossHooks';
 import { fx } from './enemyAI';
 import type { Enemy } from './enemy';
+import type { FoeMove } from './foeMoves';
 
 const B = BELL_WARDEN;
 /** the pale light of the toll */
@@ -268,3 +269,28 @@ bossHooks('bellwarden', {
     haunt(e, dt);
   },
 });
+
+// --- a Versus player's moves (entities/foeMoves.ts) --------------------------------------------------------------
+
+/** Its moves for a Versus player who plays it: its toll, and its dead raised round it. */
+export const BELL_WARDEN_MOVES: FoeMove[] = [
+  {
+    name: 'Toll', about: 'Swing the bell: a ring rolls out round you, stunning and hurting every hero it reaches whose shield is not raised.',
+    every: (e) => e.def.cooldown,
+    go(e) {
+      if (!claimBeat(telegraphTime(e, 'toll') * telegraphShare(e, 'toll')!, CANTOR.beat)) return false;
+      fx('bellSwing', e.id, telegraphTime(e, 'toll') * 0.5);
+      telegraphed(e, 'toll', () => fx('toll', e.id, e.pos.x, e.pos.z, e.damage));
+      return true;
+    },
+  },
+  {
+    name: 'Raise', about: 'Raise a few of the dead round you, up to five of your own standing.',
+    every: () => B.raise.every[0],
+    go(e) {
+      e.brain.raiseAt = 0;
+      raiseInTurn(e);
+      return true;
+    },
+  },
+];
