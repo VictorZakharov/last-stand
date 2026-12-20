@@ -3,18 +3,18 @@
 
 // The three faces visible on arrival travel in the first stylesheet. No second request
 // can change the metrics after paint. Only the how-to-play dialog needs bold body text.
-@mixin face($family, $weight, $source) {
+@mixin face($family, $weight, $source, $display: block) {
   @font-face {
     font-family: $family;
     font-weight: $weight;
-    font-display: optional;
+    font-display: $display;
     src: url($source) format('woff2');
   }
 }
 @include face('Cinzel', 700, '@fontsource/cinzel/files/cinzel-latin-700-normal.woff2?inline');
 @include face('Alegreya Sans', 400, '@fontsource/alegreya-sans/files/alegreya-sans-latin-400-normal.woff2?inline');
 @include face('Alegreya Sans', 500, '@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2?inline');
-@include face('Alegreya Sans', 700, '@fontsource/alegreya-sans/files/alegreya-sans-latin-700-normal.woff2');
+@include face('Alegreya Sans', 700, '@fontsource/alegreya-sans/files/alegreya-sans-latin-700-normal.woff2', optional);
 
 $ground: #0c0909;
 $gold: #f0cb8a;
