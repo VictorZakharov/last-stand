@@ -593,10 +593,16 @@ function steerByClick(): void {
  *  greying what he can't see as the village's does, not hiding it (`greys`). */
 export const ROOM_FOG = { eased: false, always: false, greys: false };
 
-/** The village's frame: what the hero is near and may use, his walk to an object, his casting (the yard alone), the
- *  names over the objects; nothing while the lobby isn't up. */
-export function updateVillage(dt = 0): void {
-  lightLamps(dt);
+/** The village's own walls told to the fog (its hall, roofs and doors with them). */
+function tellVillageWalls(sight: typeof G.arena.village.sight): void {
+  sightWalls(sight.walls, sight.hall, sight.roofs, sight.doors);
+}
+
+/** What he can see told to the fog as the village's frame tells it: the village's walls or a room's own (the Trials'
+ *  chamber), from his place, from above alone. The lab's host without a browser calls it too
+ *  (`tools/lab/headless/stage.mjs`): its stage runs no village frame, and with no fog the Trials' room showed what
+ *  Chrome's frames hid, 3 eyes from above reading him hidden there where Chrome read none. */
+export function tellSight(dt: number): void {
   // (from above alone: there the camera sees what he can't, and in any other view it stands where he does)
   const lobby = G.mode === 'menu' && G.arena.place === 'village' && !G.arena.hallShown && !G.arena.room;
   // (a room with a fog of its own has the sight while he's in it, from above alone: the Trials' chamber)
@@ -604,9 +610,8 @@ export function updateVillage(dt = 0): void {
   const roomSight = room?.sight ?? null;
   if (sightTold !== (roomSight ?? true)) {
     sightTold = roomSight ?? true;
-    const sight = G.arena.village.sight;
     if (roomSight) sightWalls(roomSight.walls, null, [], [], roomSight.floorAt);
-    else sightWalls(sight.walls, sight.hall, sight.roofs, sight.doors);
+    else tellVillageWalls(G.arena.village.sight);
   }
   SIGHT.uSightHides.value = roomSight && !ROOM_FOG.greys ? 1 : 0;
   const eyeZ = roomSight ? G.player.pos.z : sightEyeZ(G.player.pos.x, G.player.pos.z);
@@ -620,6 +625,13 @@ export function updateVillage(dt = 0): void {
     && (ROOM_FOG.always || viewMode() === 'top' || viewShare('top') > 0 || !!roomSight.cut?.());
   const wanted = roomSight ? (fogHeld ? 1 : 0) : fromAbove ? viewShare('top') : 0;
   seeFrom(G.player.pos.x, eyeZ, wanted, roomSight && !ROOM_FOG.eased ? 1 : Math.min(1, dt * SIGHT_EASES), dt);
+}
+
+/** The village's frame: what the hero is near and may use, his walk to an object, his casting (the yard alone), the
+ *  names over the objects; nothing while the lobby isn't up. */
+export function updateVillage(dt = 0): void {
+  lightLamps(dt);
+  tellSight(dt);
   hallInside(dt);
   const p = G.player;
   // The scene owns E and touch until the handoff, including a hold begun beside the altar.

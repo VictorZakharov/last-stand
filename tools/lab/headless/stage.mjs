@@ -56,6 +56,7 @@ export async function stageRoom(load, id) {
   const pool = await load('/src/fx/lights.ts');
   const { glowDoors } = await load('/src/game/doorGlow.ts');
   const { HOUSE_OBJECTS } = await load('/src/data/houses.ts');
+  const { tellSight } = await load('/src/game/village.ts');
   const scene = G.scene;
   // (`main.ts` sets the pool up before the arena is built)
   pool.initLights(scene);
@@ -109,6 +110,9 @@ export async function stageRoom(load, id) {
     room.cutAway(G.camera.getWorldPosition(new api.Vec3()), renderer.viewMode() !== 'top');
     particles.update(dt);
     pool.updateLights(dt);
+    // (`updateVillage`'s fog of what he can see: the Trials' room hides what he can't from above, and without it 3
+    // eyes there read him hidden where Chrome's frames had him plainly shown)
+    tellSight(dt);
   }
   return { room, step, G, api, renderer };
 }
