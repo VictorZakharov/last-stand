@@ -13,7 +13,7 @@ import { bootRust, drawRust, drawRustOver, fitRustTargets, rustFrame, rustFrameS
 import { perfClock } from './perfClock';
 import { sunShadowStill } from '../world/props';
 import type { Wall, WallHit } from '../world/wall';
-import type { Grade } from '../engine/globals';
+import { PLAIN_GRADE, type Grade } from '../engine/globals';
 import { moonShadowKept } from '../world/moonShadow';
 import { groundHeight } from '../world/ground';
 import { keepOffPosts, postsReach } from './nearPosts';
@@ -316,7 +316,7 @@ const MOST_TEXTURE_SIDE = 8192;
 
 /** The engine made on the page's canvas in `container`, and the scene and camera the game is drawn from: its canvas
  *  in extended range where HDR is wanted as it starts and `hdrAllowed` (the level the boot starts at lets it). */
-export async function initRenderer(container: HTMLElement, hdrAllowed: boolean) {
+export async function initRenderer(container: HTMLElement, hdrAllowed: boolean, scene: World) {
   const { canvas, hdr } = await bootRust(container, initHdr(hdrAllowed));
   hdrCanvasMade(hdr);
   const renderer = gl = new GameScreen(canvas, MOST_TEXTURE_SIDE);
@@ -329,7 +329,6 @@ export async function initRenderer(container: HTMLElement, hdrAllowed: boolean) 
   // it. Fenced on three's own device, the fence waited for the overlays' canvas alone, never the engine's frame.)
   setFrameFence(gpuFence({ onSubmittedWorkDone: engineWorkDone }));
 
-  const scene = new World();
   scene.background = new Color(0x030307);
   lightThePasses(scene);
   const camera = new PerspectiveCamera(CAMERA.fov, window.innerWidth / window.innerHeight, 0.5, 300);
@@ -339,7 +338,7 @@ export async function initRenderer(container: HTMLElement, hdrAllowed: boolean) 
   sceneRT.width = size.x;
   sceneRT.height = size.y;
   grade.uniforms.tBlood.value = bloodMask;
-  G.scene = scene; G.camera = camera; G.renderer = renderer;
+  G.camera = camera; G.renderer = renderer;
   window.addEventListener('resize', fitViewport);
   fitViewport();
   return { scene, camera, renderer };
@@ -1782,6 +1781,14 @@ function frameKey(pixels: { width: number; height: number }, graded: object): st
   const numbers = JSON.stringify(graded, (key, value) => (SAME_DRAWN.has(key) ? undefined : value));
   return `${camera.matrixWorld.elements.join()}|${camera.projectionMatrix.elements.join()}|${pixels.width}x`
     + `${pixels.height}|${canvas.width}x${canvas.height}|${G.time}|${armsFov}|${numbers}`;
+}
+
+/** The village alone, before there are HUD panels to draw. Use the preset the visible
+ *  frame will use so its sample count and lighting pipelines stay the same. */
+export function drawVillageAhead(): void {
+  RUST.bridge?.draw(G.scene, G.camera, G.time, gl, {
+    ...PLAIN_GRADE, samples: sceneSamples(), lite: liteLevel, bare: bareLevel, casterLeast, airCells, bloomShare,
+  });
 }
 
 export function render(): void {

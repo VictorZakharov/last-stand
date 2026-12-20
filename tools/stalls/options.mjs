@@ -12,7 +12,7 @@ import { MOST_GPU_WAIT_MS } from './gpuWaits.mjs';
 /** the options a switch is (`--name`, `--name=false`); every other takes a value (`--name value`, `--name=value`) */
 const SWITCHES = new Set([
   'headed', 'touch', 'perf', 'js', 'angle', 'dawn', 'passes', 'paints', 'links', 'film', 'film-logo', 'film-boot', 'boot-time', 'cold-return', 'restart', 'covered',
-  'warm-behind', 'stay', 'change-hero', 'return', 'stale-wind',
+  'boot-video', 'warm-behind', 'stay', 'change-hero', 'return', 'stale-wind',
   'help',
 ]);
 /** the views the game is played in (core/renderer.ts `VIEWS`, in the order V steps through them), and the
@@ -77,6 +77,7 @@ const HELP = {
     + 'stalled by the GPU busy elsewhere (0 by default)'],
   'stall-lobby': ['ms', 'boot: each of the lobby\'s frames held up this long for a second after its reveal, the '
     + 'canary of its frames a second (0 by default)'],
+  'boot-video': ['', 'boot: include a normal-speed loading clip with --boot-time (out/end-N-loading.mp4, requires ffmpeg)'],
   'boot-time': ['', 'boot: time both visits through the lobby reveal without a browser trace or starting a fight. '
     + 'No GPU wait or pipeline budgets are checked.'],
   'cold-return': ['', 'boot: the first visit leaves without pressing Start, so the return finds its maps kept and the '
@@ -235,7 +236,8 @@ export function readOptions(argv) {
     links: written.links === true,
     before: beforeOf(written.before),
     read: beforeOf(written.read),
-    bootTime: written['boot-time'] === true,
+    bootTime: written['boot-time'] === true || written['boot-video'] === true,
+    bootVideo: written['boot-video'] === true,
     coldReturn: written['cold-return'] === true,
     restart: written.restart === true,
     covered: written.covered === true,

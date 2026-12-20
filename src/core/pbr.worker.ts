@@ -3,13 +3,14 @@
 // orders each was made with (its name): the page's main thread passes a worker its messages, so a map handed out
 // by it waited for its long tasks.
 import { RECIPES, photosFor, recipeKey, type PBRData } from './pbr';
-import { keepAll, keepAs, kept } from './kept';
+import { keepAll, keepAs, kept, keptKeys } from './kept';
 import type { Job, MapMade, MapOrders } from './textures';
 
 /** when this script ran, in this worker's clock (`MapMade.up`) */
 const up = performance.timeOrigin + performance.now();
 const orders = JSON.parse(self.name) as MapOrders;
 if (orders.keepAs) keepAs(orders.keepAs);
+const available = keptKeys().catch(() => undefined);
 
 /** the maps made here, kept once every worker has finished (`keep`, the page's word): a read of the store waits
  *  for every write asked before it (core/kept.ts `keepAll`) */
@@ -39,7 +40,8 @@ function claimed(key: string, index: number): Promise<boolean> {
 /** `job`'s map read back from the store, or made, and sent to the page. */
 async function make([name, args]: Job, key: string): Promise<void> {
   const begun = performance.now();
-  const read = await kept<PBRData>(key);
+  const keys = await available;
+  const read = !keys || keys.has(key) ? await kept<PBRData>(key) : undefined;
   const readMs = performance.now() - begun;
   if (!read) await photosFor(name);
   const data = read ?? (RECIPES[name] as (...a: unknown[]) => PBRData)(...args);

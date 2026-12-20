@@ -199,9 +199,14 @@ export async function bootRust(container: HTMLElement, hdr: boolean): Promise<{ 
       }
       ({ engine, wasm, canvas: made, loadedAt: loaded } = await bootWebgl2(container));
     } else {
-      const module = await import('./pkg/bulwark');
+      // Request both before the model and texture workers start fetching. Waiting
+      // for the JS wrapper first put the binary at the back of their queue.
+      const [module, binary] = await Promise.all([
+        import('./pkg/bulwark'),
+        fetch(new URL('./pkg/bulwark_bg.wasm', import.meta.url)),
+      ]);
       const { default: init, Engine } = module;
-      wasm = await init();
+      wasm = await init({ module_or_path: binary });
       rustCallsReady(module, wasm.memory);
       loaded = performance.now();
       canvas = createEngineCanvas(container);

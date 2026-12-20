@@ -178,7 +178,6 @@ export function initCoop(): void {
   bindSpectate();
   initFriends();
   onFriends(() => { if (friendsShown()) renderFriendsNews(); });
-  renderCoop();
 }
 
 /** the friends' news held while a field is typed in that a rewrite would take away, shown as it's let go */
@@ -301,20 +300,6 @@ function fieldTypedIn(body: HTMLElement): { id: string; from: number | null; to:
   return { id: field.id, from: field.selectionStart, to: field.selectionEnd };
 }
 
-/** The room dialog laid out under the loading screen as the server leaves it (`look`: nothing asked of it here, the
- *  campfire asks as it opens it), or put away (null): first rastered at the campfire, a first visit's held Chrome
- *  0.5 to 0.7 s; rehearsed as it is once the server's up alone, its look while it's checked (the choices dimmed)
- *  still held it 0.26 to 1.06 s. The boot lays out each look in turn. */
-export function layOutCoopAhead(look: typeof server | null): void {
-  const was = server;
-  if (look) {
-    server = look;
-    renderCoop();
-  }
-  server = was;
-  showId('coop', !!look);
-}
-
 /** Whether the room dialog is up. */
 export const coopOpen = (): boolean => idOpen('coop');
 dialog({ open: () => coopOpen(), close: () => openCoop(false) });
@@ -335,6 +320,12 @@ export function renderCoop(): void {
   if (invitedRefused()) return;
   renderLobbyOptions();
   renderBar();
+  // Session changes still update the village bar and deliver a pending invitation
+  // while the dialog is closed. Only an actual opening needs its contents.
+  if (!coopOpen()) {
+    inviteOnceOpen();
+    return;
+  }
   const body = $('#coop .coop-body');
   // (the dialog's Close lives in its foot: taken out before the body is written afresh, put back in its slot after)
   const close = $('#btn-coop-close');
@@ -1252,7 +1243,9 @@ function bindFriends(body: HTMLElement): void {
 /** The lobby's line about the room (hidden solo). */
 function renderBar(): void {
   const bar = $('#coop-bar');
-  bar.classList.toggle('hidden', session.status === 'off' || session.status === 'failed');
+  const hidden = session.status === 'off' || session.status === 'failed';
+  bar.classList.toggle('hidden', hidden);
+  if (hidden) return;
   const others = partners();
   const text = session.status === 'joining' ? `Joining room ${session.code}…`
     : session.opening ? 'Opening the room…'

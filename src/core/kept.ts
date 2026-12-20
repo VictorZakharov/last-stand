@@ -32,6 +32,20 @@ const open = (): Promise<void> => (opening ??= new Promise((resolve) => {
   } catch { resolve(); }
 }));
 
+/** Snapshot just the names before painting a batch. A cold worker can skip
+ *  absent maps without queuing a read behind each model or fire write.
+ *  Only kept() checks the version and returns the actual data. */
+export async function keptKeys(): Promise<Set<IDBValidKey>> {
+  if (!keeps) return new Set();
+  await open();
+  if (!db) return new Set();
+  const request = db.transaction(STORE).objectStore(STORE).getAllKeys();
+  return new Promise(resolve => {
+    request.onsuccess = () => resolve(new Set(request.result));
+    request.onerror = () => resolve(new Set());
+  });
+}
+
 /** What `key` was kept as by this build (undefined where it wasn't, or by another build). */
 export async function kept<T>(key: string): Promise<T | undefined> {
   if (!keeps) return undefined;

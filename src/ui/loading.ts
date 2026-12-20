@@ -2,7 +2,8 @@
 // bundle has loaded; boot() reports its steps here and yields so each one gets painted.
 import { AHEAD } from '../engine/pipelinesAside';
 import { TIPS } from '../data/tips';
-import { dropWind, prepareBlow, prepareWind, logoWindOff, type LogoBlow } from './logoWind';
+import { dropWind, prepareBlow, prepareWind, logoWindOff, REVEAL_AT, type LogoBlow } from './logoWind';
+import { loadingFraction, type LoadingStep } from './loadingPace';
 import { hasWebGpu } from '../core/rendererChoice';
 import { recorder } from '../perf/recorder';
 import { sfx } from '../core/audio';
@@ -20,56 +21,58 @@ function showTip(): void {
 /** each step the loading screen showed and when (the page's clock, ms), for the perf report's boot */
 export const loadingSteps: { at: number; label: string }[] = [];
 
-/** the bar's share at each of the boot's steps (main.ts's `loadingStep`s), balanced to real boot wall time */
-const SHARES = [0.05, 0.12, 0.24, 0.3, 0.42, 0.46, 0.66, 0.72, 0.74, 0.86, 0.88, 1];
-/** between two steps the bar creeps this share of the way to the next over `CREEP_S`, leaving the upper part of the
- *  step for live completion ticks (`loadingAdvance`) from WebGPU pipeline compilation and light-cache baking. */
-const CREEP_SHARE = 0.4;
-const CREEP_S = 8;
-const CREEP_EASE = 'cubic-bezier(.2, .45, .35, .95)';
+// The compositor keeps all six transforms moving together through long tasks.
+const TRAVEL_MS = 1000;
+let returning = false, visibleAt = 0;
+let waitingForHero: (() => boolean) | undefined;
+let update: number | undefined;
+let active: LoadingStep = 'Forging the arena', began = 0, completed = 0, target = 0.025;
 
-let stepStart = 0, stepEnd = 0.05, maxProgress = 0.025;
-
-/** Where the bar creeps to from a step at `progress`: partway to the next step's share, never past it. */
-function creepTo(progress: number, next: number): number {
-  return progress + CREEP_SHARE * (next - progress);
-}
-
-// Keep the window, its counter-moving image and the light at its edge on one transition.
 function advance(progress: number, transition = ''): void {
   const root = document.getElementById('loading');
-  if (!root) return;
-  const clamped = Math.max(maxProgress, Math.min(1, progress));
-  maxProgress = clamped;
+  if (!root || progress <= target) return;
+  target = progress;
   for (const layer of root.querySelectorAll<HTMLElement>('.ld-window, .ld-window canvas, .ld-fill')) {
     layer.style.transition = transition;
   }
-  root.style.setProperty('--p', String(clamped));
+  root.style.setProperty('--p', String(progress));
 }
 
-/** Advance smoothly within the active loading step as real work completes (e.g. WebGPU pipelines compiling). */
-export function loadingAdvance(share: number): void {
-  if (stepEnd <= stepStart) return;
-  const target = stepStart + Math.max(0, Math.min(1, share)) * 0.94 * (stepEnd - stepStart);
-  if (target <= maxProgress + 0.004) return;
-  advance(target, 'transform 0.45s ease-out');
+// Re-estimate on a phase change and during long waits. Only the final
+// covered draws can start the last stretch to the crystal.
+function paceBar(): void {
+  if (charging) return;
+  clearTimeout(update);
+  const next = performance.now() + TRAVEL_MS;
+  const share = loadingFraction(active, returning, !!AHEAD.boot,
+    next - visibleAt, next - began, completed, plainExit() ? 0 : REVEAL_AT * 1000, waitingForHero?.());
+  advance(share, `transform ${TRAVEL_MS}ms linear`);
+  update = window.setTimeout(paceBar, TRAVEL_MS * 0.75);
 }
-AHEAD.progress = loadingAdvance;
+
+AHEAD.progress = share => {
+  if (charging || !began || share <= completed + 0.05) return;
+  completed = Math.min(1, share);
+  paceBar();
+};
+
+export function startLoading(saved: boolean): Promise<void> {
+  returning = saved;
+  visibleAt = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? performance.now();
+  return loadingStep('Forging the arena');
+}
 
 /** Show a step, then wait until the browser has painted it: the work that follows blocks the main thread. */
-export async function loadingStep(label: string, progress: number): Promise<void> {
-  loadingSteps.push({ at: performance.now(), label });
+export async function loadingStep(label: LoadingStep, heroPending?: () => boolean): Promise<void> {
+  active = label;
+  waitingForHero = heroPending;
+  began = performance.now();
+  completed = 0;
+  loadingSteps.push({ at: began, label });
   if (!tipTimer) { showTip(); tipTimer = window.setInterval(showTip, 6000); }
   sub().textContent = label;
   recorder.bootStep(label);
-  const next = SHARES.find((share) => share > progress + 1e-6) ?? 1;
-  stepStart = Math.max(progress, maxProgress);
-  stepEnd = next;
-  // A cold WebGL2 driver can spend 20 s each on the village and hero.
-  const linking = AHEAD.boot && (progress === 0.24 || progress === 0.3);
-  advance(creepTo(stepStart, stepEnd), linking
-    ? 'transform 32s cubic-bezier(.025, .45, .5, .75)'
-    : `transform ${CREEP_S}s ${CREEP_EASE}`);
+  paceBar();
   await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r)));
 }
 
@@ -107,7 +110,7 @@ export function lobbyLaidOut(onHeroes?: boolean): void {
 
 /** The loading screen seen through by a thousandth (`on`), or opaque again: Chrome rasters and draws nothing an
  *  opaque layer covers, so what the boot rehearses under it to build Chrome's programs (the lobby's panels, the
- *  chest's opening, the practice's bar, the tracker, Play together, How to play) is drawn while it's seen through.
+ *  chest's opening, the practice's bar, the tracker, How to play) is drawn while it's seen through.
  *  Under it opaque, the first walks still met them: the practice's bar 1.3 s, Play together 0.5 to 0.8 s, the
  *  tracker 0.6 s (`npm run stalls -- --scenario walks`). A thousandth of the lobby under it shows by no level of a
  *  colour's 255. */
@@ -119,11 +122,30 @@ let resolveLeft = (): void => undefined;
 /** resolved once the loading screen has left the page: the logo's exit done, and its particles' frames with it */
 export const loadingLeft = new Promise<void>((resolve) => { resolveLeft = resolve; });
 
+// The final 350 ms of bar travel and the stone's 300 ms charge can run alongside
+// the covered frames. The wind still waits for the real scene and smooth frames.
+let charging = false, chargedAt = 0;
+export function finishLoadingBar(): void {
+  if (charging) return;
+  charging = true;
+  clearTimeout(update);
+  const l = el();
+  l.classList.add('finishing');
+  advance(1);
+  const start = performance.now();
+  const charge = (now: number): void => {
+    if (now - start < 350) { requestAnimationFrame(charge); return; }
+    l.classList.add('charged');
+    chargedAt = now;
+  };
+  requestAnimationFrame(charge);
+}
+
 /** Call when the game loop starts; once the lobby renders smoothly, calls `onReveal` and leaves (`loadingLeft`). */
 export function loadingDone(onReveal: () => void): void {
   const l = el();
-  // (its last stretch at the page's own pace, 0.35 s: the boot's work is done)
-  advance(1);
+  finishLoadingBar();
+  l.classList.remove('finishing');
   const plain = plainExit();
   if (plain) dropWind();
   let blow: LogoBlow | null | undefined = plain ? null : undefined;
@@ -132,18 +154,13 @@ export function loadingDone(onReveal: () => void): void {
     (exit ?? blowFor(l)).then((b) => { if (left) b?.cancel(); else blow = b; }, () => { blow = null; });
   }
   const start = performance.now();
-  let last = start, smooth = 0, chargedAt = 0;
+  let last = start, smooth = 0;
   const reveal = (): void => { l.classList.add('done'); onReveal(); setTimeout(resolveLeft, LEFT_MOST_MS); };
   // (`loaded`: the turn notice's styles read it, never `body:has(> #loading)`: ui/shownMark.ts)
   const leave = (): void => { l.remove(); document.body.classList.add('loaded'); resolveLeft(); };
   const tick = (now: number): void => {
     smooth = now - last < SMOOTH_MS ? smooth + 1 : 0;
     last = now;
-    // Only ignite the stone after the last .35s of travel, even if the lobby was ready sooner.
-    if (!chargedAt && now - start >= 350) {
-      l.classList.add('charged');
-      chargedAt = now;
-    }
     const waiting = smooth < SMOOTH_FRAMES || blow === undefined || !chargedAt || (!plain && now - chargedAt < 300);
     if (waiting && now - start < MAX_WAIT_MS) { requestAnimationFrame(tick); return; }
     left = true;
@@ -171,6 +188,7 @@ export function loadingDone(onReveal: () => void): void {
 }
 
 export function loadingFailed(err: unknown): void {
+  clearTimeout(update);
   clearInterval(tipTimer);
   el().classList.add('failed');
   const message = err instanceof Error ? err.message : String(err);

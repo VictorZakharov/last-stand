@@ -299,9 +299,9 @@ export async function preloadHands(coarse = false): Promise<void> {
       resolve();
       return;
     }
-    worker.onmessage = (e: MessageEvent<PackedHand>) => {
-      if (!SCULPTED.has(key)) keep(key, unpackHand(e.data), 'worker');
-      worker.terminate();
+    // Let the worker close itself after its cache write, as the head worker does.
+    worker.onmessage = (e: MessageEvent<PackedHand | null>) => {
+      if (e.data && !SCULPTED.has(key)) keep(key, unpackHand(e.data), 'worker');
       resolve();
     };
     worker.onerror = () => {

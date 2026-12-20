@@ -85,6 +85,14 @@ const DRAG = { over: 0.35, glide: 24 };
 /** how long after the camera starts towards a hero he shows off his skill (s), and how long before he can again */
 const SHOWCASE = { after: 0.8, again: 6 };
 
+// The hero can be inspected, rotated and chosen while the attack samples are queued.
+// Leave the due time intact so only the still-focused hero performs once they are ready.
+let skillsPending = false;
+export function holdShowcasesUntil(submitted: Promise<void>): void {
+  skillsPending = true;
+  void submitted.then(() => { skillsPending = false; });
+}
+
 /** A hero of the hall: his class, the profile he wears, his copy, and his showcase's clock. */
 export interface HallHero {
   id: string;
@@ -1041,7 +1049,7 @@ export function updateHall(dt: number): void {
       h.due = Math.max(h.due, t + SHOWCASE.after);
       continue;
     }
-    if (t >= h.due) showOff(h, t);
+    if (t >= h.due && !skillsPending && PIPELINES.compiling === 0) showOff(h, t);
     stepCast(h, t);
     // (his showcase first: no glance round while it's due or under way)
     h.player.glances = h.due === Infinity && !h.cast;

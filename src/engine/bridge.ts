@@ -19,7 +19,7 @@ import type { MeshClusters } from './clusters';
 import { lookOf } from './custom';
 import { Ahead } from './ahead';
 import { LampShadows } from './lampShadows';
-import { AHEAD } from './pipelinesAside';
+import { AHEAD, engineWorkDone } from './pipelinesAside';
 import { G } from '../state';
 import { syncHeroesAsOne } from '../entities/models/heroAsOne';
 import { lampShadowsAllowed } from '../core/lamps';
@@ -290,6 +290,17 @@ export class Bridge {
   /** Upload light-cache shadow-caster geometries in paced slices before the first live draw. */
   warmLampCasters(): Promise<void> {
     return this.ahead.handOver(this.lightCache.castersList());
+  }
+  /** The covered village draw has already supplied all the casters. Advance its
+   *  remaining light slices without redrawing the scene each time. Keep one submit
+   *  in flight and leave the next draw in charge as soon as rendering resumes. */
+  async bakeWhileCovered(): Promise<void> {
+    const frame = this.core.frame;
+    while (this.lightCache.baking()) {
+      await engineWorkDone();
+      if (this.core.frame !== frame || !this.lightCache.baking()) return;
+      if (this.lightCache.step(mesh => this.addMesh(mesh))) this.lampShadows.again();
+    }
   }
   /** A harness's: the meshes drawn by batches whose pipeline a frame's draw met first (`askedInDraw.ts`). */
   askedInDraw(scene: Node): AskedInDraw[] {

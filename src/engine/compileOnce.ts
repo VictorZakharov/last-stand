@@ -14,24 +14,26 @@ interface Stage { module?: object; entryPoint?: string; constants?: Record<strin
  *  each, settled (made or refused) once it's done. */
 const firsts = new WeakMap<object, Map<string, Promise<unknown>>>();
 
-/** A stage's key within its module: its entry point and constants. */
-function keyOf(stage: Stage): string {
+/** A pool draw has its own vertex path and bindings. On the 4070 Ti, waiting for a scene draw
+ *  with the same fragment before asking for the four pool variants made all four compile cold
+ *  together (5.1–5.5 s after a 6.9 s wait). Start one of each family immediately. */
+function keyOf(stage: Stage, pooled: boolean): string {
   const constants = Object.entries(stage.constants ?? {}).sort(([a], [b]) => (a < b ? -1 : 1));
-  return `${stage.entryPoint ?? ''} ${JSON.stringify(constants)}`;
+  return `${pooled ? 'pool' : 'scene'} ${stage.entryPoint ?? ''} ${JSON.stringify(constants)}`;
 }
 
 /**
  * `ask` (a pipeline's compile, of `fragment`'s stage) asked for once the first pipeline asked for of the same stage
  * is done, or at once where it's the first (and so where it has no fragment stage: a shadow's, compiled in a breath).
  */
-export function afterItsFirst<T>(fragment: Stage | undefined, ask: () => Promise<T>): Promise<T> {
+export function afterItsFirst<T>(fragment: Stage | undefined, pooled: boolean, ask: () => Promise<T>): Promise<T> {
   if (!fragment?.module) return ask();
   let ofModule = firsts.get(fragment.module);
   if (!ofModule) {
     ofModule = new Map();
     firsts.set(fragment.module, ofModule);
   }
-  const key = keyOf(fragment);
+  const key = keyOf(fragment, pooled);
   const first = ofModule.get(key);
   if (first) return first.then(ask, ask);
   const asked = ask();

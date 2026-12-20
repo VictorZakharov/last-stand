@@ -674,7 +674,7 @@ const BAR_MOVED = 0.0005;
 
 /** The loading bar as `frames` read it (`bar`, its share as drawn): the longest it stood still (ms) and the most it
  *  went back (a share); null where no frame read it. */
-export function barOf(frames) {
+export function barOf(frames, painted, revealed) {
   const read = frames.filter((frame) => typeof frame.bar === 'number');
   if (read.length < 2) return null;
   let still = 0;
@@ -692,7 +692,10 @@ export function barOf(frames) {
       last = read[index].bar;
     }
   }
-  return { still, back };
+  const half = read.find(frame => frame.bar >= 0.5);
+  const halfway = half && read[0].bar < 0.5 && painted != null && half.at >= painted && revealed > painted
+    ? (half.at - painted) / (revealed - painted) : null;
+  return { still, back, halfway };
 }
 
 /**
@@ -709,7 +712,8 @@ function loadingFramesOf(record, traced, from, revealedAt, listedMs) {
   const stalls = frames
     .filter((frame) => frame.ms >= listedMs)
     .map((frame) => ({ ...stallOf(frame, record, traced, links), at: (frame.at - from) / 1000 }));
-  return { count: frames.length, over: over.length, longest, stalls, bar: barOf(frames) };
+  return { count: frames.length, over: over.length, longest, stalls,
+    bar: barOf(frames, record.paint['first-contentful-paint'], revealedAt) };
 }
 
 /** The frames held up `listedMs` or longer from Start (`startedAt`) to `end`, its loading bar's and the run's, each

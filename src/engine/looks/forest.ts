@@ -10,6 +10,7 @@ import { RELIEF, reliefNumbers } from './relief';
 
 const MOSS: RustShader = rustShader({
   name: 'forest-moss',
+  group: 'battle',
   // (the moss's value noise read from the noise table's blue, a gather a value where its shader made four
   // `fract(sin(...))` hashes, 16 a pixel of the floor: the table holds those hashes' own lattice, so the patches
   // lie where they lay. #1238 first baked the whole moss into a map of its own, 1 MB: another pattern (the
@@ -40,6 +41,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 
 const GRASS: RustShader = rustShader({
   name: 'forest-grass',
+  group: 'battle',
   hooks: /* wgsl */ `
 fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
   // (each tuft out of step with its neighbours by where it stands)
@@ -73,6 +75,7 @@ fn moss_noise(p: vec2f) -> f32 {
 
 const SHAFTS: RustShader = rustShader({
   name: 'forest-shafts',
+  group: 'battle',
   hooks: DUST_NOISE + /* wgsl */ `
 fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {}
 

@@ -25,6 +25,7 @@ fn dimmed_outside(xz: vec2f) -> f32 {
 
 const OUTSIDE: RustShader = rustShader({
   name: 'crypt-outside',
+  group: 'battle',
   hooks: DIM + /* wgsl */ `
 fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {}
 
@@ -37,6 +38,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 
 const DAMP: RustShader = rustShader({
   name: 'crypt-damp',
+  group: 'battle',
   hooks: DIM + RELIEF + /* wgsl */ `
 fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {}
 
@@ -136,6 +138,7 @@ export function dampLook(damp: Damp, amount: { value: number }, outside: Outside
 
 const BEACON: RustShader = rustShader({
   name: 'crypt-beacon',
+  group: 'battle',
   hooks: /* wgsl */ `
 fn beacon_hash(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }
 fn beacon_noise(p: vec2f) -> f32 {

@@ -69,6 +69,9 @@
   };
 
   if (shown('#wavebadge')) return ['the page is in a run: give --cold-return and --warm-behind, which keep the lobby'];
+  const body = document.querySelector('#coop .coop-body');
+  if (!body || body.childElementCount) throw new Error('Expected an empty Play together dialog before opening it');
+  log.push('Play together empty before opening');
   document.querySelector('.tr-skip')?.click();
   document.querySelector('#perf-ask .pa-later')?.click();
   await wait(POLL_MS);

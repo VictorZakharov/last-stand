@@ -1300,8 +1300,8 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
   one module and the effects into another (Bulwark's `join_shaders`, `Materials.joinLooks`) and `LAYER_PART` read
   by the vertex stage, 4.2 s. What the browser compiles whole is listed without `--cost` (`page/programCompiles.ts`:
   each fragment stage by its module, named by the game's shader, its entry and its constants) and held to
-  `FRAGMENTS_MOST` (16; the boot compiles 13, 33 before). `--canary` also hands the engine a box of a look of its
-  own, a shader no list names, whose compile must be counted (13 to 15). `--limits`
+  separate budgets for base stages (16), paired blended entries (3) and the hero kit (3).
+  `--canary` adds an unlisted look whose shader must increase the count. `--limits`
   holds what the engine's device used of each of WebGPU's limits to what every device gives (`page/programLimits.ts`:
   the spec's defaults; what was used recorded as it's made by `gpuUse` in `node/gpuScripts.mjs`, the textures', the
   buffers', the bind groups' and their layouts', each pipeline layout's by stage, the vertex buffers'). The engine
