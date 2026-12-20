@@ -61,6 +61,7 @@ import { ilvlReached, legalFrom, legalGear } from '../loot/legal';
 import { LEGAL } from '../data/legal';
 import { lookOf as heroLookOf, type HeroLook } from '../data/heroLooks';
 import { buildableLook, readyLook } from '../game/looks';
+import { isWarm, want, warmed } from '../game/warm';
 
 import { PROTOCOL } from './protocol';
 import { cleanRecord } from '../chess/rating';
@@ -543,6 +544,12 @@ export function sendCard(again = false): void {
 export async function hostRoom(tag: string, plan: RoomPlan = { kind: 'private', name: '', max: COOP.maxPlayers, password: '' }): Promise<void> {
   if (link) return;
   if (!takeTag(tag)) return;
+  // A host can open the link straight away. Only a guest's first draw needs the other classes' pipelines.
+  // Recheck the current peers (including placement and room) if one arrived before they finished.
+  if (!isWarm('partners')) {
+    want('partners');
+    void warmed('partners').then(syncAway);
+  }
   session.code = newCode();
   session.status = 'hosting';
   netLog(`hosting room ${session.code} (${plan.kind}, ${plan.max})`);
@@ -1617,7 +1624,8 @@ export function syncAway(): void {
     p.away = !alongside(peer.id) || (!!occupied(peer.id) || peer.inRun) !== (G.mode === 'run')
       || (G.mode !== 'run' && !together && !placesIgnored);
     syncTable(peer, p);
-    p.show(!p.away && p.out !== 'banked' && p.out !== 'watching' && peer.placed && !heldHidden(p));
+    p.show(!p.away && p.out !== 'banked' && p.out !== 'watching' && peer.placed && !heldHidden(p)
+      && (role.current !== 'host' || isWarm('partners')));
   }
 }
 

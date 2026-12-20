@@ -65,9 +65,8 @@ const dotColour = (p: Player): string => {
 const who = (p: Player): string => `${nameOf(p)} · ${hostsRoom(p) ? 'host' : 'partner'} · ${p.cls.name}`;
 
 let touchRevive = false;
-/** Open a room or Join pressed and waiting for the partners' pipelines (`whenWarm`) before the room is asked for: the
- *  button pressed says so, and the dialog's choices wait with it (pressed, nothing showed it was taken) */
-let pressed: 'host' | 'join' | null = null;
+/** Join waits for the party's pipelines. The button and the dialog's choices wait with it. */
+let joining = false;
 /** What's typed in the dialog's fields (null: untouched), kept through its renders: a colour or portrait picked, the
  *  server's check answered and the session's changes render it again, and each rebuilt the name tag from the one
  *  kept, so a name typed was gone by the time the code was (#555). `for`: the form it was typed in (`formFor`), so a
@@ -75,20 +74,19 @@ let pressed: 'host' | 'join' | null = null;
 let typed: { for: string; tag: string | null; code: string | null } = { for: '', tag: null, code: null };
 /** The press answered: the room asked for, and what was typed for it done with (the session says what came of it). */
 function asked(): void {
-  pressed = null;
+  joining = false;
   invited = '';
   typed = { for: '', tag: null, code: null };
 }
 /** what was last asked of a room, a join or a host: a join that failed keeps its room's code (`session.code`) in Join's
  *  field, to try again (from play: a second tab's join failed, "it cleared the room code... it should not") */
 let lastAsked: 'host' | 'join' | '' = '';
-/** a room hosted or joined: before the partners' pipelines are warm, once they are (a partner's hero is any class;
- *  the other heroes' playable spares and the hall's are built behind the lobby after, game/warm.ts `partners`) */
-const host = whenWarm(['partners'], (tag: string, plan: RoomPlan) => {
+/** Open the link immediately. Joining an existing party still waits for its heroes. */
+function host(tag: string, plan: RoomPlan): void {
   asked();
   lastAsked = 'host';
   void hostRoom(tag, plan);
-}, READYING.coop);
+}
 const join = whenWarm(['partners'], (code: string, tag: string, password: string) => {
   asked();
   lastAsked = 'join';
@@ -461,7 +459,13 @@ function partyCardHtml(p: Player | null): string {
     <span class="coop-card-mark">${host}${home}${tradeButton(p)}</span></li>`;
 }
 
+/** The host's room while the relay answers. Keep the existing cards, art and controls when only the link
+ *  becomes available. A different player list, room limit or other change still gets a full render. */
+let openingRoom = '';
+
 function renderBody(body: HTMLElement): void {
+  const previous = openingRoom;
+  openingRoom = '';
   const others = partners();
   const s = session.status;
   if (s === 'off' || s === 'failed') {
@@ -480,10 +484,12 @@ function renderBody(body: HTMLElement): void {
     const max = Math.max(session.max, others.length + 1);
     const players: (Player | null)[] = [G.player, ...others];
     while (players.length < max) players.push(null);
-    const link = s === 'hosting' && session.opening ? '<p class="coop-wait" role="status">Opening the room on the co-op server…</p>'
-      : s === 'hosting' ? `<div class="coop-link"><input readonly value="${esc(inviteLink())}" aria-label="Invite link"><button class="btn" id="btn-coop-copy">Copy link</button></div>` : '';
+    // Keep the same row while the relay answers. A paragraph here resized the entire centred dialog.
+    const link = s === 'hosting' ? `<div class="coop-link">
+      <input readonly aria-label="Invite link">
+      <button class="btn" id="btn-coop-copy">Copy link</button></div>` : '';
     const line = roomKindLine(s);
-    body.innerHTML = `${headHtml(`<div class="coop-room">Room <b class="coop-code">${esc(session.code)}</b></div>`)}
+    const room = `${headHtml(`<div class="coop-room">Room <b class="coop-code">${esc(session.code)}</b></div>`)}
       ${line ? `<p class="coop-room-kind">${line}</p>` : ''}
       <div class="coop-main coop-in-room">
         <section class="coop-pane coop-party">
@@ -495,8 +501,19 @@ function renderBody(body: HTMLElement): void {
         <aside class="coop-pane coop-hero">${colourPickerHtml(true)}${portraitPickerHtml()}${roomFriendsHtml()}</aside>
       </div>
       ${footHtml('<button class="btn danger" id="btn-coop-leave">Leave room</button>')}`;
+    if (s === 'hosting' && session.opening) openingRoom = room;
+    if (room !== previous) body.innerHTML = room;
+    if (s === 'hosting') {
+      $<HTMLInputElement>('.coop-link input', body).value = session.opening ? 'Opening the room…' : inviteLink();
+      $<HTMLButtonElement>('#btn-coop-copy', body).disabled = session.opening;
+      for (const invite of body.querySelectorAll<HTMLButtonElement>('[data-act="invite"].primary')) {
+        invite.disabled = session.opening;
+      }
+    }
+    if (room === previous) { inviteOnceOpen(); return; }
     const copy = $('#btn-coop-copy', body) as HTMLElement | null;
     if (copy) copy.onclick = () => {
+      if (session.opening) return;
       sfx.click();
       navigator.clipboard?.writeText(inviteLink()).then(() => { copy.textContent = 'Copied'; }, () => $<HTMLInputElement>('.coop-link input', body).select());
     };
@@ -635,7 +652,7 @@ function createHtml(open: boolean, tag: string): string {
       : 'Listed for anyone, but only those with the password can join.'}
       <span class="coop-server-why${form.server ? '' : ' off'}">Its fights run on our server, so one slow game slows no one
       else; if it's busy, your game runs them.</span></p>
-    <button class="btn primary${pressed === 'host' ? ' pressed' : ''}" id="btn-coop-host"${open ? '' : ' disabled'}>${pressed === 'host' ? 'Opening a room…' : 'Open the room'}</button>
+    <button class="btn primary" id="btn-coop-host"${open ? '' : ' disabled'}>Open the room</button>
     <div class="coop-camp" aria-hidden="true"><span class="scene-light"></span></div>`;
 }
 
@@ -646,9 +663,8 @@ function statusHtml(s: string, code: string): string {
   // (the check said where the rooms are listed, `browseHtml`: a line here over the pages went as it answered, and
   // every page under it jumped up)
   if (server === 'checking') return '';
-  if (pressed) {
-    return `<p class="coop-checking" role="status">Getting co-op ready, then ${pressed === 'host' ? 'opening a room'
-      : `joining room <b>${esc(code.trim().toUpperCase())}</b>`}…</p>`;
+  if (joining) {
+    return `<p class="coop-checking" role="status">Getting co-op ready, then joining room <b>${esc(code.trim().toUpperCase())}</b>…</p>`;
   }
   if (s !== 'failed') return '';
   const pass = session.passwordAsked ? `<form class="coop-pass-ask"><input id="coop-pass" type="password" maxlength="64"
@@ -661,8 +677,7 @@ function statusHtml(s: string, code: string): string {
  *  of its own on a small screen), and Quick join and Join by code along its foot. */
 function renderOutOfRoom(body: HTMLElement, s: string): void {
   const up = server === 'up';
-  const busy = pressed !== null;
-  const open = up && !busy;
+  const open = up && !joining;
   // (asked to rename: the tag that was taken, picked for retyping, and the room's code kept to join again)
   const rename = s === 'failed' && session.renameAsked;
   const formKey = formFor(rename);
@@ -696,8 +711,8 @@ function renderOutOfRoom(body: HTMLElement, s: string): void {
       </aside>
     </div>
     ${footHtml(`<button class="btn coop-quick"${open && quick ? '' : ' disabled'} title="${quick ? 'Join the fullest open public room' : 'No open public room to join'}">Quick join</button>`,
-      `<form class="coop-join"><input id="coop-code" maxlength="8" placeholder="ROOM CODE" value="${esc(code)}" autocomplete="off" spellcheck="false" aria-label="Room code"${open ? '' : ' disabled'}><button class="btn${pressed === 'join' ? ' pressed' : ''}" type="submit"${open ? '' : ' disabled'}>${pressed === 'join' ? 'Joining…' : 'Join'}</button></form>`,
-      `${up ? '' : ' off'}${busy ? ' busy' : ''}`, busy ? ' aria-busy="true"' : '')}`;
+      `<form class="coop-join"><input id="coop-code" maxlength="8" placeholder="ROOM CODE" value="${esc(code)}" autocomplete="off" spellcheck="false" aria-label="Room code"${open ? '' : ' disabled'}><button class="btn${joining ? ' pressed' : ''}" type="submit"${open ? '' : ' disabled'}>${joining ? 'Joining…' : 'Join'}</button></form>`,
+      `${up ? '' : ' off'}${joining ? ' busy' : ''}`, joining ? ' aria-busy="true"' : '')}`;
   bindOutOfRoom(body, { open, rename, typingIn });
   // (a field tapped on a phone keeps the dialog where its keyboard leaves it in sight: the room code, in its foot,
   // lay under the keyboard held sideways; `lab phonetype --canary keyboard`)
@@ -713,7 +728,7 @@ const SMALL = '(max-width: 760px), (max-height: 520px)';
 /** The room asked for by name tag (said under it and its page shown if it can't be used): hosted with `plan`, or
  *  joined at `code` with `password`. */
 function ask(body: HTMLElement, which: 'host' | 'join', go: (tag: string) => void): void {
-  if (server !== 'up' || pressed) return;
+  if (server !== 'up' || joining) return;
   const tag = typedTag(body);
   if (tag === null) {
     // (the tag's field is on the hero's page on a small screen: shown, so the note under it is seen)
@@ -721,10 +736,10 @@ function ask(body: HTMLElement, which: 'host' | 'join', go: (tag: string) => voi
     return;
   }
   sfx.click();
-  pressed = which;
+  joining = which === 'join';
   go(tag);
   // (still cold: the room is asked for once the heroes are warm, and the dialog says it's waiting meanwhile)
-  if (pressed) renderCoop();
+  if (joining) renderCoop();
 }
 
 function bindOutOfRoom(body: HTMLElement, { open, rename, typingIn }: {
@@ -1046,7 +1061,7 @@ function roomFriendsListHtml(): string {
     if (f.busy) return personHtml(f, 'In a room you can\'t invite to', '', '', true);
     const sent = invitedFriends.has(f.id);
     const asks = actHtml('invite', f.id, sent ? 'Invited' : 'Invite', sent ? '' : 'primary',
-      kept || sent || session.opening);
+      kept || sent);
     return personHtml(f, f.room ? 'In another room' : 'Online', asks, '', true);
   });
   const inRoom = view.friends.filter(withUs).map((f) => personHtml(f, 'In this room', '', '', true));
@@ -1104,7 +1119,7 @@ export async function inviteFromAfar(id: string): Promise<string> {
   }
   const older = await olderVersionNow(id);
   if (older) return older;
-  if (session.status === 'joining' || pressed) return 'Joining a room: invite them once you are in.';
+  if (session.status === 'joining' || joining) return 'Joining a room: invite them once you are in.';
   const tag = savedTag();
   if (tagProblem(tag)) {
     pane = 'friends';
@@ -1112,7 +1127,6 @@ export async function inviteFromAfar(id: string): Promise<string> {
     return 'Choose a name tag, then press Invite.';
   }
   inviteWhenOpen = id;
-  pressed = 'host';
   host(tag, { kind: 'private', name: '', max: COOP.maxPlayers, password: '', friends: true });
   return 'opening';
 }

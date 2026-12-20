@@ -149,6 +149,23 @@ const reduced = (): boolean => reducedMotion?.matches ?? false;
 /** the other classes' heroes standing on the plinths in the village's hall (`standHeroes`), each on his class's */
 let standing: Player[] = [];
 
+// A close, empty plinth gets up to 4 ms. Uploads and merge slots yield after just a few meshes,
+// so allow more of those short pieces within the same time limit.
+const DAIS_SLICE = { ms: 4, most: 48 };
+let displayWanted = false;
+export const daisWaiting = (): boolean => displayWanted && isWarm('partners') && !isWarm('heroes');
+
+/** Give the next display one slice on the approach, even when the doorway is out of view. Its meshes and
+ *  merged slots go to the engine as it builds. Once the partner warm-up finishes, buildHallAhead takes
+ *  over the remaining jobs. Never take one out of its hands or wait for every effect to finish compiling. */
+export function prepareDais(near: boolean): void {
+  const id = near && CLASS_IDS.find(id => id !== G.profile.classId && !kept.has(id));
+  displayWanted = !!id;
+  if (!id || isWarm('partners') || hallOpen() || loadingRow || leaving.length) return;
+  if (!queued(`hall ${id}`)) queueHallBehind();
+  buildOnly(`hall ${id}`, DAIS_SLICE);
+}
+
 /** the objects of each standing hero whose matrices are held as they are (`holdStill`) */
 const heldOf = new Map<Player, Node[]>();
 
@@ -199,7 +216,7 @@ export function showStanding(seen: (x: number, z: number) => boolean): void {
     if (hidden === unseen.has(p)) continue;
     if (hidden) unseen.add(p);
     else unseen.delete(p);
-    p.obj.visible = !hidden && heroShare(p.cls.model) >= 1;
+    p.obj.visible = !hidden;
   }
 }
 
@@ -207,7 +224,7 @@ export function showStanding(seen: (x: number, z: number) => boolean): void {
 function standDown(): void {
   for (const p of standing) {
     holdStill(p, false);
-    if (unseen.delete(p)) p.obj.visible = heroShare(p.cls.model) >= 1;
+    if (unseen.delete(p)) p.obj.visible = true;
     G.scene.remove(p.obj);
     p.heroAsOne.muteShadows(false);
   }
@@ -282,20 +299,18 @@ export function standHeroes(on: boolean, dt: number, still = false): void {
   if (standing.length > want.length || standing.some((p, i) => p.cls.id !== want[i])) {
     standDown();
   }
-  // (and warm, as the hall's screen has him, `updateHall`: one stood cold had his pipelines first asked for in the
-  // frame the doorway came on screen, his robe's lining's in play, as he walked from the square before the heroes'
-  // warm-up behind the lobby reached him: `lab perf --village`'s walk, a frame of it in some runs. His plinth stays
-  // empty those frames; near the hall the warm-up is wanted at once, `approach` in game/village.ts)
   const next = want[standing.length];
-  if (next && heroShare(CLASSES[next].model) >= 1 && builtToStand(next)) {
-    const id = want[standing.length], i = CLASS_IDS.indexOf(id);
+  if (next && builtToStand(next)) {
+    const id = next, i = CLASS_IDS.indexOf(id);
     const player = heroIn(id, profileOf(id), false);
     const at = new Vec3(TERRACE.x + HALL.plinths[i], 0, HALL.plinthZ);
     at.y = groundHeight(at.x, at.z);
     // (facing the door, a little in toward the room's middle; at rest already unless the hall's screen has had him: the 11
     // poses, every time the doorway came on screen, took 47 ms of a frame as the view first turned to it)
     const facing = -HALL.plinths[i] * 0.06;
-    if (atRest.has(player)) place(player, at, facing);
+    // place() resets the leg solver. Keep the feet we just settled on this plinth, but settle again after
+    // a build in the selection room or with a different floor under him.
+    if (player.obj.position.distanceToSquared(at) > 1e-8 || player.facing !== facing) atRest.delete(player);
     if (restedToStand(player, at, facing)) {
       player.heroAsOne.muteShadows(true);
       G.scene.add(player.obj);
@@ -343,6 +358,8 @@ const STAND_POSES: Record<QualityLevel, number> = { high: Infinity, medium: 30, 
  * village --only heroesStandInPieces` and of 520 on an S25 (trace AT6X-8WER, the village's stage 468 ms).
  */
 function builtToStand(id: string): boolean {
+  // Until warm-up releases the queue, only take a completed display in the right gear.
+  if (!isWarm('heroes')) return kept.has(id) && shownInGear(id, profileOf(id));
   // (one kept in other gear, at another detail or in another look is built again behind the lobby too: stood by
   // `heroIn`, he was built whole in the frame, and after a detail change the heads the workers were still making for it
   // were sculpted there, two heroes' 13 pieces, `lab behind`)
@@ -453,7 +470,9 @@ export async function buildHallAhead(step: () => Promise<void>, ms?: SliceMs, pr
   // while a sliced build has temporarily taken its job out of the background queue.
   warmingRuns(true);
   try {
-    for (const [i, id] of CLASS_IDS.entries()) {
+    // The player's own plinth is empty until the selection screen opens.
+    const order = [...CLASS_IDS.filter(id => id !== G.profile.classId), G.profile.classId];
+    for (const [i, id] of order.entries()) {
       if (hallOpen()) return;
       const profile = profileOf(id);
       if (!shownInGear(id, profile)) {

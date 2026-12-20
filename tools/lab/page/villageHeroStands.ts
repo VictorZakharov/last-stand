@@ -62,7 +62,7 @@ const CANARY_LIFT = 0.3;
 const _ankle = new Vec3();
 
 /** The highest either ankle stands over the plinth under him, past its height at rest (m). */
-function riseOfAnkles(hero: Player): number {
+export function riseOfAnkles(hero: Player): number {
   const joints = hero.model.joints;
   if (!joints) throw new Error('lab: village: a standing hero has no joints');
   const floor = groundHeight(hero.pos.x, hero.pos.z);

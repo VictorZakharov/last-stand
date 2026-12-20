@@ -1947,7 +1947,9 @@ export class Player {
 
   /** Whether his pose is taken off the page now: a partner's in a worker (`POSE_APART.on`), not the lab's check. */
   private apartTaking(): boolean {
-    return POSE_APART.on > 0 && !POSE_APART.check && !this.local && !this.apart?.failedOnce;
+    // Hall displays also follow remote reports, but their reset and settling poses must reach the same rig
+    // synchronously. A worker can skip those poses while busy and later put the old feet back on the plinth.
+    return POSE_APART.on > 0 && !POSE_APART.check && !this.local && !this.apart?.failedOnce && G.players.includes(this);
   }
 
   /** His pose's inputs as plain numbers (`ApartState`), the look's target found as `lookAtFoe` finds it. */
