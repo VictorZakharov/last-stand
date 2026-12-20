@@ -72,16 +72,22 @@ function arrow(element: Element, w: number, h: number): Painted {
   };
 }
 
+/** whether the party list being laid out is compact (`.coop-list.compact`, coop.ts: more than four cards) */
+let compactList = false;
+/** A card drawn at a short screen's sizes: on one, or in a compact list (from the owner: "lets have a more compact
+ *  layout to see more players at once"). */
+const DENSE = (): boolean => SHORT() || compactList;
+
 /** A stat's figure and its name, as a card shows them now. */
-const statValue = (): TextStyle => ({ face: 'display', weight: 700, size: SHORT() ? 15 : 20, color: accent() });
+const statValue = (): TextStyle => ({ face: 'display', weight: 700, size: DENSE() ? 15 : 20, color: accent() });
 const statName = (): TextStyle =>
-  ({ face: 'body', size: SHORT() ? 9 : 11, spacing: 1, upper: true, color: INK_DIM });
+  ({ face: 'body', size: DENSE() ? 9 : 11, spacing: 1, upper: true, color: INK_DIM });
 /** a stat's least width, as the card's width leaves it */
-const statLeast = (): number => (SHORT() ? 44 : narrow(420) ? 34 : narrow(560) ? 40 : 58);
+const statLeast = (): number => (DENSE() ? 44 : narrow(420) ? 34 : narrow(560) ? 40 : 58);
 /** whether a stat says its short name (a narrow card) */
 const shortNames = (): boolean => narrow(560);
 /** the gap between a card's stats */
-const statsGap = (): number => (SHORT() || narrow(560) ? 8 : 18);
+const statsGap = (): number => (DENSE() || narrow(560) ? 8 : 18);
 
 /** The widest of a card's stats: its name or its figure, at least its least width. */
 function statWidth(card: Element): number {
@@ -106,21 +112,21 @@ function statsWidth(list: Element): number {
 
 /** The marks' column (the host's, a Trade, an open place's Invite), as wide as the card with the most, at least its least width. */
 function marksWidth(list: Element): number {
-  const [one, gap, least] = SHORT() ? [58, 6, 48] : [78, 8, 64];
+  const [one, gap, least] = DENSE() ? [58, 6, 48] : [78, 8, 64];
   let most = 0;
   for (const mark of list.querySelectorAll('.coop-card-mark')) most = Math.max(most, mark.children.length);
   return Math.max(least, most * one + Math.max(0, most - 1) * gap);
 }
 
 /** The gap between a card's columns, as the party's width leaves it. */
-const columnGap = (): number => (SHORT() ? 8 : narrow(420) ? 8 : narrow(560) ? 10 : 14);
+const columnGap = (): number => (DENSE() ? 8 : narrow(420) ? 8 : narrow(560) ? 10 : 14);
 
 /** The room's two columns, the party and the hero, or one. */
 const ROOM: Sheet = [
   { at: '.coop-in-room', box: () => ({ direction: TALL_NARROW() ? 'column' : 'row' }) },
   { at: '.coop-in-room .coop-hero', box: () => (TALL_NARROW()
     ? { width: 'auto', grow: 0, basis: 'auto' }
-    : { width: SHORT() ? 260 : HERO_COLUMN, minWidth: 0, shrink: SHORT() ? 1 : 0, grow: 0, basis: 'auto' }) },
+    : { width: DENSE() ? 260 : HERO_COLUMN, minWidth: 0, shrink: DENSE() ? 1 : 0, grow: 0, basis: 'auto' }) },
   { at: '.coop-in-room', box: { basis: 'auto' } },
   { at: '.coop-in-room .coop-party', box: () => ({ grow: 1, basis: TALL_NARROW() ? 'auto' : 0 }) },
   { at: '.coop-in-room.joining', box: { direction: 'column', justify: 'center' }, text: { align: 'center' } },
@@ -130,19 +136,24 @@ const ROOM: Sheet = [
     look: (element) => ({ fill: dotOf(element), radius: 4, shadow: { blur: 6, color: dotOf(element) } }) },
 ];
 
+/** the gap between the party's cards (px) */
+const CARD_GAP = 5;
+
 /** A card a place: one height for every card, its parts in columns as wide on every card. */
 const CARDS: Sheet = [
   { at: '.coop-party .coop-list', flex: true, scrolls: true, box: (_, party) => {
     const drawn = party?.rect();
     if (drawn) partyWidth = drawn.w / uiScales.ui;
-    return { direction: 'column', gap: 5, margin: 0, padding: 0, overflow: 'scroll', minHeight: 120, shrink: 1 };
+    compactList = _.classList.contains('compact');
+    return { direction: 'column', gap: CARD_GAP, margin: 0, padding: 0, overflow: 'scroll', minHeight: 120,
+      shrink: 1 };
   } },
   {
     at: '.coop-list > .coop-card',
     flex: true,
     box: element => {
-      const tall = SHORT() ? (TOUCH() ? Math.max(46, finger(42)) : 46) : (element.parentElement?.childElementCount ?? 0) > 4 ? 58 : 72;
-      const sides = SHORT() ? [8, 8] : narrow(420) ? [10, 8] : [16, 12];
+      const tall = DENSE() ? (TOUCH() ? Math.max(46, finger(42)) : 46) : 72;
+      const sides = DENSE() ? [8, 8] : narrow(420) ? [10, 8] : [16, 12];
       return { direction: 'row', alignItems: 'center', gap: columnGap(), height: tall, shrink: 0,
         padding: [0, sides[0], 0, sides[1]] };
     },
@@ -150,12 +161,12 @@ const CARDS: Sheet = [
   { at: '.coop-list > .coop-card.empty', text: { color: INK_DIM } },
   { at: '.coop-card-who', flex: true, box: { direction: 'column', gap: 3, grow: 1, basis: 0, minWidth: 0 } },
   { at: '.coop-card-who b', flex: true, box: { direction: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
-    text: () => ({ face: 'body', weight: 700, size: SHORT() ? 14 : narrow(420) ? 16 : 18, spacing: 0.3,
+    text: () => ({ face: 'body', weight: 700, size: DENSE() ? 14 : narrow(420) ? 16 : 18, spacing: 0.3,
       color: '#f3e7cf' }) },
   { at: '.coop-card-who .coop-dot', box: { margin: [0, 0, 0, 0] } },
   { at: '.coop-card-name', box: { minWidth: 0, overflow: 'hidden' }, text: { whole: true } },
   { at: '.coop-card-who small', box: { overflow: 'hidden' }, text: (element) => ({ face: 'display', weight: 600,
-    size: SHORT() ? 10 : 12, spacing: 1.5, upper: true, whole: true,
+    size: DENSE() ? 10 : 12, spacing: 1.5, upper: true, whole: true,
     color: (element as HTMLElement).style.color || INK }) },
   { at: '.coop-card.empty .coop-card-who b', text: { face: 'display', weight: 600, size: 15, spacing: 1.5,
     color: INK_DIM } },
@@ -174,15 +185,15 @@ const CARDS: Sheet = [
     ?.textContent ?? '', text: () => ({ ...statName(), whole: true }) },
   { at: '.coop-card-mark', flex: true, box: (element) => {
     const list = element.closest('.coop-list');
-    return { direction: 'row', justify: 'end', alignItems: 'center', gap: SHORT() ? 6 : 8, shrink: 0,
+    return { direction: 'row', justify: 'end', alignItems: 'center', gap: DENSE() ? 6 : 8, shrink: 0,
       width: list ? marksWidth(list) : 64 };
   } },
   {
     at: '.coop-card-mark > :is(.coop-card-host, .coop-guests, .coop-trade)',
-    box: () => ({ minWidth: SHORT() ? 58 : 78, height: SHORT() ? 22 : 28, padding: SHORT() ? [0, 8] : [0, 12],
+    box: () => ({ minWidth: DENSE() ? 58 : 78, height: DENSE() ? 22 : 28, padding: DENSE() ? [0, 8] : [0, 12],
       alignItems: 'center', justify: 'center', shrink: 0 }),
     look: { radius: 3 },
-    text: () => ({ face: 'display', weight: 700, size: SHORT() ? 11 : 13, spacing: 1, line: 1, whole: true,
+    text: () => ({ face: 'display', weight: 700, size: DENSE() ? 11 : 13, spacing: 1, line: 1, whole: true,
       align: 'center' }),
   },
   { at: '.coop-card-host', box: { border: 1 }, look: { fill: alpha(HIGHLIGHT, 0.08), border: alpha(HIGHLIGHT, 0.6) },

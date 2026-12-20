@@ -13,7 +13,7 @@ import { COOP } from '../data/balance';
 import { CLASSES } from '../data/classes/index';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
 import { Player, setActionSink, type PlayerAction } from '../entities/player';
-import { openLink, RoomRefused, ServerDown, SERVER_DOWN, type Link, type RefusedWhy, type RoomCard } from './transport';
+import { openLink, roomMost, RoomRefused, ServerDown, SERVER_DOWN, type Link, type RefusedWhy, type RoomCard } from './transport';
 import { netLog, serverPings } from './netlog';
 import { mine, freshNumbers, type RunNumbers } from '../game/stats';
 import { warTableChosen } from '../game/warTable';
@@ -558,7 +558,7 @@ export async function hostRoom(tag: string, plan: RoomPlan = { kind: 'private', 
   session.passwordAsked = false;
   session.kind = plan.kind;
   session.roomName = roomNameOf(plan.name, session.tag);
-  session.max = Math.max(2, Math.min(COOP.villagePlayers, Math.round(plan.max)));
+  session.max = Math.max(2, Math.min(roomMost(), Math.round(plan.max)));
   session.friends = plan.friends !== false;
   heroFire.share = fireShare(plan.heroFire);
   foeFire.share = foeFireShare(plan.foeFire);
@@ -1566,13 +1566,21 @@ function wearRoomColour(colour: HeroColourId | null): void {
 /** how far apart the party's spawn points are (m) */
 const SPAWN_APART = 1.6;
 
+/** the most spawn points in a row: a room of more stands in rows behind it (64 in one row ran 100 m) */
+const SPAWN_ROW = 8;
+
 /** Spawn points side by side, by slot, the row of every slot the party can have centred (solo: the middle): a fight's
- *  four, or as many as a village of more holds, its slots past four in the row too (they stood off its end). */
+ *  four, or as many as a village of more holds, its slots past four in the row too (they stood off its end), and past
+ *  `SPAWN_ROW` in rows behind. */
 function placeSpawns(): void {
   const highest = Math.max(0, ...G.players.map((p) => p.slot + 1));
   const most = Math.min(COOP.villagePlayers, Math.max(COOP.maxPlayers, highest));
-  const n = active?.party.length ?? (role.current === 'solo' ? 1 : most);
-  for (const p of G.players) p.spawn.set((p.slot - (n - 1) / 2) * SPAWN_APART, 0, 3);
+  const n = Math.min(SPAWN_ROW, active?.party.length ?? (role.current === 'solo' ? 1 : most));
+  for (const p of G.players) {
+    const along = p.slot % SPAWN_ROW;
+    const row = Math.floor(p.slot / SPAWN_ROW);
+    p.spawn.set((along - (n - 1) / 2) * SPAWN_APART, 0, 3 + row * SPAWN_APART);
+  }
 }
 
 /** The village's house this game's hero stands in, as the state says it: its room's index in `ROOM_IDS` + 1, or 0. */

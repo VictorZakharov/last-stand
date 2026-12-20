@@ -1,0 +1,1 @@
+Rooms can now hold up to 64 players; more than 8 is experimental.

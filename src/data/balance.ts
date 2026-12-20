@@ -118,7 +118,13 @@ export const ROOTED = {
 };
 
 export const COOP = {
-  villagePlayers: 8,
+  /** the most a room holds, all in the village at once; past `steadyPlayers` its host is told it's experimental (from
+   *  the owner: "make it possible to create rooms for up to 64 players, but anything above 8 will say experimental") */
+  villagePlayers: 64,
+  /** the most a room holds as played and measured: a room opened for more is said to be experimental */
+  steadyPlayers: 8,
+  /** the most in one home at once, its owner and his guests */
+  homePlayers: 8,
   maxPlayers: 4,
   /** the longest the host's countdown holds for a guest still readying its run (s): from play, "readying the fight for
    *  slower device takes forever, and first wave already launched, we should display waiting for player instead.. and

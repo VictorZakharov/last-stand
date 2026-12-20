@@ -46,6 +46,8 @@ export function originsFrom(list) {
 /** pages allowed to open a socket (a browser always sends its Origin; anything else is turned away) */
 const DEFAULT_ORIGINS = 'https://last-stand.cc,https://www.last-stand.cc,https://victorzakharov.github.io,https://ls.wellscoped.dev,https://pr-*.ls.wellscoped.dev,https://c-*.ls.wellscoped.dev,http://localhost:5173,http://localhost:5199';
 const ROOM_MAX = 4, ROOMS_MAX = 500, MSG_MAX = 64 * 1024, PING = 20000;
+/** the most a room opened for more holds (the game says one of over 8 is experimental) */
+export const ROOM_MOST = 64;
 /** each socket's budget: messages and bytes a second, with a burst of two seconds' worth (a game sends ~60 a second) */
 const RATE = { msgs: 400, bytes: 1 << 20 };
 const NAME = /^[\w.-]{1,48}$/;
@@ -90,7 +92,9 @@ export function startRelay({
       const app = url.searchParams.get('app') ?? '';
       if (!ORIGINS.has(origin) || !NAME.test(app)) { res.writeHead(403, cors); res.end(); return; }
       if (!lists.spend(addressOf(req))) { res.writeHead(429, { 'retry-after': '60', ...cors }); res.end(); return; }
-      const body = JSON.stringify({ rooms: listRooms(rooms, siteOf(origin), app, Date.now(), faults) });
+      // (`most`: how many a room may be opened for, so a game asks for no more; one before rooms of 64 said none)
+      const listed = listRooms(rooms, siteOf(origin), app, Date.now(), faults);
+      const body = JSON.stringify({ rooms: listed, most: ROOM_MOST });
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', ...cors });
       res.end(body);
       return;
@@ -134,7 +138,7 @@ export function startRelay({
     }
     const asHost = url.searchParams.get('host') === '1';
     // Older clients omit max and still expect four. Only an explicit choice opens a larger village.
-    const opening = asHost ? openingOf(url.searchParams, 8) : null;
+    const opening = asHost ? openingOf(url.searchParams, ROOM_MOST) : null;
     wss.handleUpgrade(req, socket, head, (ws) => arrive(ws, key, id, { site: siteOf(origin), opening, address: addressOf(req) }));
   });
 
@@ -236,7 +240,7 @@ export function startRelay({
     }
     log('join', key, id, `(${peers.size} in the room${fight ? ', the fight server' : ''})`);
     const servers = [...peers].filter(([p, other]) => p !== id && other.fight).map(([p]) => p);
-    const hi = { t: 'hi', self: id, peers: [...peers.keys()].filter((p) => p !== id), v: RELAY_VERSION, table: 8 };
+    const hi = { t: 'hi', self: id, peers: [...peers.keys()].filter((p) => p !== id), v: RELAY_VERSION, table: ROOM_MOST };
     ws.send(JSON.stringify(servers.length ? { ...hi, fs: servers } : hi));
     const bucket = { msgs: RATE.msgs * 2, bytes: RATE.bytes * 2, at: Date.now() };
     ws.alive = true;

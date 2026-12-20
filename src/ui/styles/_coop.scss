@@ -221,7 +221,12 @@ body.touch .cc-wheel input[type="range"] { height: calc(40px / var(--ui, 1)); }
 .coop-field { display: flex; flex-direction: column; gap: 4px; flex: none; span { font-size: 14px; color: var(--ink-dim); } }
 .coop-sizes-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; flex: none;
   > span:first-child { font-size: 14px; color: var(--ink-dim); } }
-.coop-sizes { display: grid; grid-template-columns: repeat(3, 48px); .coop-size { padding: 8px 0; font: 600 16px var(--font-display); } }
+// (2 to 8, then 16, 32 and 64: two rows of five; those over 8 in the highlight: experimental)
+.coop-sizes { display: grid; grid-template-columns: repeat(5, 48px);
+  .coop-size { padding: 8px 0; font: 600 16px var(--font-display); }
+  .coop-size.exp { color: $highlight; } }
+.coop-create .coop-intro.coop-exp { color: $highlight; }
+.coop-exp-tag { font-size: 12px; color: $highlight; text-transform: uppercase; letter-spacing: .04em; }
 .coop-pass-note { margin: -4px 0 0; color: var(--danger); font-size: 14px; }
 .coop-create #btn-coop-host { align-self: flex-start; min-width: 200px; }
 // (the create page's words a size up: from the owner, "lets make all fonts larger in this section, too small")
@@ -234,7 +239,7 @@ body.touch .cc-wheel input[type="range"] { height: calc(40px / var(--ui, 1)); }
   .coop-intro { font-size: 16px; }
 }
 // (laid out while unticked, so ticking Dedicated server moves nothing under it)
-.coop-server-why.off { visibility: hidden; }
+.coop-server-why.off, .coop-exp.off { visibility: hidden; }
 // the foot: Quick join, and a room's code typed and joined
 // (one row: its own controls, the network log's line in the room between, the code and Join, Close)
 .coop-foot {
@@ -356,6 +361,7 @@ body.touch .cc-wheel input[type="range"] { height: calc(40px / var(--ui, 1)); }
   .coop-kind { padding: 6px 4px; small { display: none; } }
   .coop-create { gap: 6px; }
   .coop-create .coop-intro { display: none; }
+  .coop-create .coop-intro.coop-exp { display: block; font-size: 14px; }
   // (no room for the network log's line beside the foot's controls: it's in the pause menu's Network stats too)
   .coop-foot > .coop-netlog { display: none; }
   .coop-title { display: none; }
