@@ -25,6 +25,7 @@ import { type Mesh, Vec3 } from '../../../src/engine/api/index.ts';
 import * as cavern from '../../../src/world/trials/cavern';
 import * as islandLive from '../../../src/world/trials/islandLive';
 import { cutAtOnce, fadesFilmed, fadesRead, holdCutFades } from './trialFades';
+import { withoutPrompt } from './trialPrompt';
 
 /** `lab trialzoom`'s options: `canary` holds the chamber's zoom from where it starts, as main's room did; `cover`
  *  reads what stands over the island's floor from above alone; `film` films the cut's fades by the stone alone;
@@ -396,7 +397,7 @@ async function coverAlone(lab: Lab, out: Gathered, canary: boolean): Promise<Rep
 
 /** `lab trialzoom`: the zoom wheeled in and out, and what the cut shows from above, read settled (`cutAtOnce`). */
 export async function trialZoom(lab: Lab, options: TrialZoomOptions): Promise<Report> {
-  return cutAtOnce(() => zoomRead(lab, options));
+  return withoutPrompt(() => cutAtOnce(() => zoomRead(lab, options)));
 }
 
 async function zoomRead(lab: Lab, options: TrialZoomOptions): Promise<Report> {

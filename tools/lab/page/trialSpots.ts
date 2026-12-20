@@ -194,7 +194,7 @@ async function sweptRound(lab: Lab, from: number, to: number): Promise<Swept> {
     for (let frame = 1; frame <= SWEEP_FRAMES; frame++) {
       faceCamera(from + ((to - from) * frame) / SWEEP_FRAMES);
       await lab.step(1);
-      swept.rock = Math.max(swept.rock, rockOverView(lab));
+      swept.rock = Math.max(swept.rock, await rockOverView(lab));
       const twins = twinsDrawn();
       if (twins.length > 0) swept.twinFrames++;
       for (const twin of twins) swept.twins.add(twin);
@@ -223,7 +223,7 @@ async function pictureSpot(lab: Lab, spot: Spot, out: Pictured[], read: SpotsRea
     putAway();
     out.push(await lab.screenNow(`${name}-${degrees}-easing`, [`${spot.name}, turned ${degrees}`, 'easing']));
     await lab.step(SETTLE);
-    const rock = rockOverView(lab);
+    const rock = await rockOverView(lab);
     const air = airBrightest(lab);
     const where = `${spot.name}, turned ${degrees}`;
     read.lines.push(`${where}: rock over the view ${percent(rock)}, the air's lamps at most ${air.toFixed(3)}`);

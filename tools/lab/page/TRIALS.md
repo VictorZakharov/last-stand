@@ -141,10 +141,12 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   (`trialtunnel-broken-<rule>`), and `--eyes` runs the eyes, the walks in and the boom alone (2 minutes). Each rule (the dark, him shown, the
   chamber seen from the stands that open onto it, the caps from above, the chamber's lights out) has its canary
   (`--canary room|chamber|caps|lights`); the chamber eases in, so each stand waits 60 frames before its turns.
-  The eyes read frames drawn whole (`wholeFrame` in `light.ts`: drawn again in the browser's next frames while a
-  pipeline the frame asks for still compiles aside, whose draw the engine leaves out): read at once, two eyes round
-  the bend from above read 1.45% of the chamber on a loaded PC where they read 2.82%, and `lab check` passed or
-  failed them by the PC's load. `--fog --fog-head` reads the steps' head alone and `--glides` the others' glides
+  Two eyes round the bend from above read 1.45% of the chamber on a loaded PC where they read 2.82%, and `lab
+  check` passed or failed them by the PC's load: a boot slow under load opens the performance prompt ("The game took
+  long to load") at the top of the screen, over the chamber from there (shown at once on an idle PC, `askNow`, the
+  eyes read 1.45% exactly). `trialtunnel` and `trialzoom` read with it put away (`withoutPrompt`,
+  `trialPrompt.ts`). Their frames are read whole too (`wholeFrame` in `light.ts`: the engine's reads of its
+  frames let land, then drawn again while a pipeline the frame asks for still compiles aside). `--fog --fog-head` reads the steps' head alone and `--glides` the others' glides
   alone, so `lab check` runs the tunnel in three parts side by side (`TRIALS_PARTS` in `node/check.mjs`).
 - `trialWalkClip.ts`: `lab trialfight`'s walk reads how far a guardian's legs stand through what hangs over them
   (round 18, Kenneth: no leg clipping through the tabard or plates): each tabard by its plate's outline and faces

@@ -19,7 +19,7 @@ import { builtRoom } from './roomFrame';
 import { TUNE } from '../../../src/engine/globals';
 import { SIGHT } from '../../../src/core/sight';
 import { coverRuleNow } from '../../../src/core/seeThrough';
-import { drawFrame, pixelLight, type Canvas, type CanvasBox } from './light';
+import { drawFrame, pixelLight, wholeFrame, type Canvas, type CanvasBox } from './light';
 import { toVillage } from './village';
 import { intoChamber, stands, type Stand } from './trialTunnel';
 
@@ -62,20 +62,21 @@ async function viewFrom(lab: Lab, yaw: number, zoom: number = ZOOM): Promise<voi
   await lab.step(SETTLE);
 }
 
-/** The frame after one drawn and left unread: drawn as the engine shows what's hidden or shown now. */
-function settledFrame(lab: Lab): Canvas {
+/** The frame after one drawn and left unread: drawn as the engine shows what's hidden or shown now, whole and with
+ *  the engine's reads landed (`wholeFrame`: read at once, "the rule hides him" passed or failed by the PC's load). */
+function settledFrame(lab: Lab): Promise<Canvas> {
   drawFrame(lab, UNREAD);
-  return drawFrame(lab);
+  return wholeFrame(lab);
 }
 
 /** How many of the frame's pixels (sampled) change as he's hidden: how much of him it shows. */
-function heroShown(lab: Lab): number {
+async function heroShown(lab: Lab): Promise<number> {
   const model = G.player.model.root;
   holdAdaptation(true);
   try {
-    const shown = settledFrame(lab);
+    const shown = await settledFrame(lab);
     model.visible = false;
-    const hidden = settledFrame(lab);
+    const hidden = await settledFrame(lab);
     let changed = 0;
     for (let y = 0; y < shown.height; y += SAMPLE) {
       for (let x = 0; x < shown.width; x += SAMPLE) {
@@ -101,13 +102,13 @@ function slicesShown(): Node[] {
 
 /** The share of the frame (sampled) that changes as the cavern's slices and their ghosts are hidden: how much of
  *  the view the rock draws. */
-export function rockOverView(lab: Lab): number {
+export async function rockOverView(lab: Lab): Promise<number> {
   const slices = slicesShown();
   holdAdaptation(true);
   try {
-    const shown = settledFrame(lab);
+    const shown = await settledFrame(lab);
     for (const slice of slices) slice.visible = false;
-    const hidden = settledFrame(lab);
+    const hidden = await settledFrame(lab);
     let changed = 0;
     let read = 0;
     for (let y = 0; y < shown.height; y += SAMPLE) {
@@ -169,14 +170,14 @@ async function standUnder(lab: Lab, at: Stand, byRule: boolean, out: Pictured[])
     const rocks: number[] = [];
     for (const zoom of ZOOMS) {
       await viewFrom(lab, at.facing + turn, zoom);
-      const rock = rockOverView(lab);
+      const rock = await rockOverView(lab);
       rocks.push(rock);
       const far = zoom === FARTHEST;
       const label = `${byRule ? 'rule' : 'own'}-${at.name.replace(/\W+/g, '-')}-${degrees}${far ? '-far' : ''}`;
       const view = `${at.name}, turned ${degrees}${far ? ', zoomed out' : ''}`;
       const said = [view, `zoom ${cameraTargetZoom().toFixed(2)}, rock over the view: ${percent(rock)}`];
       if (!far) {
-        const count = heroShown(lab);
+        const count = await heroShown(lab);
         read.hero.push(count);
         said.push(`his pixels shown: ${count}`);
         lastOver.set(`rule-${byRule}-${at.name}-${turn}`, [ruleNow()]);

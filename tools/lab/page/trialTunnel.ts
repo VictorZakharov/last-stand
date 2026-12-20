@@ -46,6 +46,7 @@ import type { Room } from '../../../src/world/rooms';
 import type { PointLight } from '../../../src/engine/api/index.ts';
 import { builtRoom } from './roomFrame';
 import { cutAtOnce, holdCutFades } from './trialFades';
+import { withoutPrompt } from './trialPrompt';
 import { fogGlides, playRoomFog } from './trialFogGlide';
 import { fogHides, fogLine, fogRead, fogWrong } from './trialFog';
 import { unseenLine, unseenLit, unseenWrong } from './trialUnseen';
@@ -680,7 +681,7 @@ async function eyesAndBoomAlone(
 
 /** `lab trialtunnel`, the room's cut read settled from each eye (`cutAtOnce`: its fades are `trialzoom`'s). */
 export async function trialTunnel(lab: Lab, options: TrialTunnelOptions): Promise<Report> {
-  return cutAtOnce(() => tunnelRead(lab, options));
+  return withoutPrompt(() => cutAtOnce(() => tunnelRead(lab, options)));
 }
 
 /** The dark round the tunnel read from every way along it; the chamber's boom past the mouth. */
