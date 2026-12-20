@@ -101,6 +101,11 @@ export class Fading {
     this.shown = this.wanted = 1;
   }
 
+  /** At `share` at once: what the houses' rule opens, which its twin, a plain blended copy, wouldn't. */
+  now(share: number): void {
+    this.shown = this.wanted = share;
+  }
+
   /** Its parts shown as its share stands. */
   show(): void {
     const whole = this.shown >= 1;

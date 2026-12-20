@@ -223,6 +223,15 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   taken away under him (`ARCH_UNDER.keptByRule` false) in a pass of its own in the mouth.
   On the steps turned round, the tunnel's walls stand their whole height. `rockOverView` counts a slice's fading
   twin as its rock (`rock n fade`): hidden with the slices alone, a slice easing read as nothing.
+  The spots marked `turning` (on the steps, and below the steps' foot, where the owner stood in a joined game) are
+  turned a quarter at a time over 12 frames with the fades let go (`holdCutFades(false)`, then held again): held at
+  once, as the rest of the command reads the cut, no twin was ever drawn, and the read passed the flash play saw
+  ("briefly geometry blocks after cam rotate, then renders fine"). A frame recorder in his own game (`lab join`)
+  found it: slice 15 drawn by its twin 65 frames, 450 ms, each way, as the view turned past it. A twin is a blended
+  copy the houses' rule doesn't open, so it stood whole over the screen. Any twin drawn as it turns is a problem;
+  its canary eases the slices as before (`SLICE_CUT_AT_ONCE` off): drawn 8 to 11 frames of 12 there, none now.
+  Below the steps' foot turned 270, the front's wall over the portal is 26 to 28% of the view, beyond him
+  (`rockMost` 0.3 there).
 - `trialZoomRock.ts`: `lab trialzoom --rock` (about 60 s) stands him at each of the tunnel's stands from above at
   0.8, turned 0 and 90, with the rock cut by the room's own slices (`ROCK_COVER` off) and by the houses' rule, each
   pictured and saying how many of his pixels it shows (drawn against hidden at one moment, from 0.003 of light as

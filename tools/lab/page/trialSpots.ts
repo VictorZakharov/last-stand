@@ -21,8 +21,10 @@ import { TUNNEL } from '../../../src/world/trials/shape';
 import { rockOverView } from './trialZoomRock';
 import { airBrightest, airCanary } from './trialAir';
 import { stand } from './houses';
+import { builtRoom } from './roomFrame';
 import { toVillage } from './village';
 import { intoChamber } from './trialTunnel';
+import { holdCutFades } from './trialFades';
 
 /** A spot from play: where he stands (x, z), the way he faces, the zoom from above and the turns of the camera. */
 interface Spot {
@@ -36,10 +38,15 @@ interface Spot {
    *  facing the portal turned across, 10.3 to 10.7% against 6.6 to 6.8%; in the mouth turned to the steps, the front's
    *  rock 13.6% round the arch, 24.1% with the arch taken away under him) */
   rockMost: number;
+  /** whether the rock over the view is read too frame by frame as the camera turns there, held to `rockMost`,
+   *  and whether a slice's fading twin is drawn as it turns (from play, turning round him by the steps: "briefly
+   *  geometry blocks after cam rotate, then renders fine": a slice cut as it turned eased out through its twin,
+   *  which the houses' rule doesn't open, whole between the camera and him) */
+  turning?: true;
 }
 
 /** What a turn reads, each held to its limit, a canary planted for each */
-type Reading = 'rock' | 'air';
+type Reading = 'rock' | 'air' | 'turning';
 
 /** A canary: what it plants (returning what puts it back), the reading it must be caught by, the spots it's read at
  *  (all where none are named) and what's said if it's missed. */
@@ -52,6 +59,8 @@ interface Canary {
 
 /** the closest the top view comes (`setZoom` holds it to the room's closest) */
 const CLOSEST = 0;
+/** the spot on the steps, the camera turned round him (from play: "why I only see half the wall ?") */
+const ON_THE_STEPS = 'on the steps, turned round';
 /** the spot in the mouth, turned to the steps, as play pictured the black wedges either side of them */
 const IN_THE_MOUTH = 'in the mouth, from the steps';
 /** the spots, as the owner's pictures stood */
@@ -66,9 +75,16 @@ const SPOTS: readonly Spot[] = [
     rockMost: 0.02 },
   { name: 'down the steps, close', at: [0.4, TUNNEL.stairs[0] + 0.6], facing: Math.PI, zoom: CLOSEST, turns: 4,
     rockMost: 0.02 },
-  // (from play, on the steps from above: "why I only see half the wall ?")
-  { name: 'on the steps, turned round', at: [0.3, TUNNEL.stairs[0] + 1.2], facing: Math.PI, zoom: 0.6, turns: 8,
-    rockMost: 0.05 },
+  // (from play, the camera turned round him on the steps: a slice against it stood over the screen as it turned)
+  { name: ON_THE_STEPS, at: [0.3, TUNNEL.stairs[0] + 1.2], facing: Math.PI, zoom: 0.6, turns: 8,
+    rockMost: 0.05, turning: true },
+  // (from play, turned round him on the chamber's floor below the steps' foot, where he stood in a joined game:
+  // "briefly geometry blocks after cam rotate"; at that frame slice 15 eased out through its twin over 450 ms.
+  // Turned 270 it looks across the chamber at the front's wall over the portal, beyond him: 26 to 28% of the view,
+  // as before the mouth. The flash is read by the twins drawn, none, where the old easing drew one 8 to 11 frames
+  // of 12)
+  { name: 'below the steps\' foot, turned round', at: [-0.3, TUNNEL.stairs[0] - 1.5], facing: Math.PI / 2,
+    zoom: 0.8, turns: 4, rockMost: 0.3, turning: true },
 ];
 /** the most light the air's lamps may add to a block of the frame (a share of white: over the chamber's floor and
  *  the steps 0.001 to 0.003; the place's lights read as 1 / d^2 close to them, 0.007 to 0.129, 0.088 at the
@@ -80,6 +96,18 @@ const EASING = 8;
 const SETTLE = 120;
 /** the switch the arch's canary turns, where the commit has it (main's has none: the arch went under him) */
 const ARCH_UNDER = (islandLive as { ARCH_UNDER?: { keptByRule: boolean } }).ARCH_UNDER ?? { keptByRule: false };
+
+/** the switch of a slice cut at once in a settled view, where the commit has it (an A/B's other side may not) */
+const SLICE_CUT_AT_ONCE = (islandLive as { SLICE_CUT_AT_ONCE?: { on: boolean } }).SLICE_CUT_AT_ONCE ?? { on: false };
+
+/** The turning canary: a slice the eye comes to stand outside of eased out, as before. */
+function turningCanary(): () => void {
+  const was = SLICE_CUT_AT_ONCE.on;
+  SLICE_CUT_AT_ONCE.on = false;
+  return () => {
+    SLICE_CUT_AT_ONCE.on = was;
+  };
+}
 
 /** The rock's canary: the rock near the camera left its ghost, as before (`TUNE.coverGone` at `coverBack`). */
 function rockCanary(): () => void {
@@ -109,7 +137,15 @@ const CANARY_PASSES: readonly (readonly Canary[])[] = [
     },
     { plant: airCanary, caughtBy: 'air', missed: 'the place\'s lights made stronger lit the air no more' },
   ],
-  [{ plant: archCanary, caughtBy: 'rock', spots: [IN_THE_MOUTH], missed: 'the arch gone under him read no more' }],
+  [
+    { plant: archCanary, caughtBy: 'rock', spots: [IN_THE_MOUTH], missed: 'the arch gone under him read no more' },
+    {
+      plant: turningCanary,
+      caughtBy: 'turning',
+      spots: SPOTS.filter((spot) => spot.turning).map((spot) => spot.name),
+      missed: 'the rock against the camera eased out as it turned read no more',
+    },
+  ],
 ];
 
 /** A share as a percentage, to a tenth. */
@@ -123,7 +159,51 @@ interface SpotsRead {
 }
 
 /** A fresh read. */
-const noneRead = (): SpotsRead => ({ lines: [], problems: { rock: [], air: [] } });
+const noneRead = (): SpotsRead => ({ lines: [], problems: { rock: [], air: [], turning: [] } });
+
+/** how many frames a turn is swept over as a drag turns it, the rock read in each */
+const SWEEP_FRAMES = 12;
+
+/** a slice's twin it eases through (`cutFade.ts`), a blended copy the houses' rule never opens */
+const SLICE_TWIN = /^rock \d+ fade$/;
+
+/** The slices' twins drawn now, by name. */
+function twinsDrawn(): string[] {
+  const drawn: string[] = [];
+  builtRoom('trials').group.traverse((node) => {
+    if (SLICE_TWIN.test(node.name) && node.visible) drawn.push(node.name);
+  });
+  return drawn;
+}
+
+/** What a turn swept reads: the most rock over the view, and the frames a slice's twin was drawn, each by name. */
+interface Swept {
+  rock: number;
+  twinFrames: number;
+  twins: Set<string>;
+}
+
+/** The view swept from `from` to `to` (radians) a frame a step, as a middle drag turns it, read every frame: a
+ *  turn at once read nothing, no slice coming or going at its ends. */
+async function sweptRound(lab: Lab, from: number, to: number): Promise<Swept> {
+  const swept: Swept = { rock: 0, twinFrames: 0, twins: new Set() };
+  // (the fades let go as the camera turns, as in play: the rest of the command reads the cut held at once, and
+  // held so no twin was ever drawn, and the turning read passed the flash the player saw)
+  holdCutFades(false);
+  try {
+    for (let frame = 1; frame <= SWEEP_FRAMES; frame++) {
+      faceCamera(from + ((to - from) * frame) / SWEEP_FRAMES);
+      await lab.step(1);
+      swept.rock = Math.max(swept.rock, rockOverView(lab));
+      const twins = twinsDrawn();
+      if (twins.length > 0) swept.twinFrames++;
+      for (const twin of twins) swept.twins.add(twin);
+    }
+  } finally {
+    holdCutFades(true);
+  }
+  return swept;
+}
 
 /** One spot: each turn pictured a few frames in and settled, and the rock over the view and the air read settled. */
 async function pictureSpot(lab: Lab, spot: Spot, out: Pictured[], read: SpotsRead): Promise<void> {
@@ -135,8 +215,10 @@ async function pictureSpot(lab: Lab, spot: Spot, out: Pictured[], read: SpotsRea
   const name = spot.name.replace(/\W+/g, '-');
   for (let turn = 0; turn < spot.turns; turn++) {
     const degrees = Math.round((turn * 360) / spot.turns);
-    faceCamera(spot.facing + (turn * Math.PI * 2) / spot.turns);
-    await lab.step(EASING);
+    const yaw = spot.facing + (turn * Math.PI * 2) / spot.turns;
+    const turning = spot.turning ? await sweptRound(lab, yaw - (Math.PI * 2) / spot.turns, yaw) : null;
+    faceCamera(yaw);
+    if (turning === null) await lab.step(EASING);
     // (the slow load's prompt put away: it comes up after the boot, and stood over the arch in every picture)
     putAway();
     out.push(await lab.screenNow(`${name}-${degrees}-easing`, [`${spot.name}, turned ${degrees}`, 'easing']));
@@ -147,6 +229,14 @@ async function pictureSpot(lab: Lab, spot: Spot, out: Pictured[], read: SpotsRea
     read.lines.push(`${where}: rock over the view ${percent(rock)}, the air's lamps at most ${air.toFixed(3)}`);
     if (rock > spot.rockMost) read.problems.rock.push(`${where}: rock over ${percent(rock)} of the view`);
     if (air > AIR_MOST) read.problems.air.push(`${where}: the air's lamps light a block by ${air.toFixed(3)}`);
+    if (turning !== null) {
+      const twins = [...turning.twins].join(', ') || 'none';
+      read.lines.push(`${where}: as it turned, rock over the view ${percent(turning.rock)} at most, a slice's `
+        + `fading twin drawn ${turning.twinFrames} of ${SWEEP_FRAMES} frames (${twins})`);
+      if (turning.twinFrames > 0) read.problems.turning.push(`${where}: as it turned, ${twins} eased through`);
+      const most = percent(turning.rock);
+      if (turning.rock > spot.rockMost) read.problems.rock.push(`${where}: as it turned, rock over ${most}`);
+    }
     out.push(await lab.screenNow(`${name}-${degrees}`, [where, 'settled', `rock over the view ${percent(rock)}`]));
   }
 }
@@ -181,7 +271,8 @@ export async function trialSpots(lab: Lab, canary = false): Promise<Report> {
   if (!canary) {
     const read = await readSpots(lab, undefined, [], moments);
     const lines = [`${moments.length} pictures at ${SPOTS.length} spots`, ...read.lines];
-    return { text: lines.join('\n'), problems: [...read.problems.rock, ...read.problems.air], moments };
+    const problems = [...read.problems.rock, ...read.problems.air, ...read.problems.turning];
+    return { text: lines.join('\n'), problems, moments };
   }
   const lines: string[] = [];
   const missed: string[] = [];

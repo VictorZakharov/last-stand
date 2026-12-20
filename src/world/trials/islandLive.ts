@@ -10,7 +10,7 @@ import { HOUSES } from '../../data/houses';
 import { STONE } from '../../data/houses/trials';
 import { CHAMBER, RIM_ORDER } from '../../data/sunkenTrials';
 import { col, particles } from '../../fx/particles';
-import { holdZoom, liftScene } from '../../core/renderer';
+import { holdZoom, liftScene, viewSettled } from '../../core/renderer';
 import { seeThrough } from '../../core/seeThrough';
 import { G } from '../../state';
 import { mulberry, rand, TAU } from '../../util';
@@ -102,6 +102,9 @@ export const ROCK_COVER = { on: true };
  *  rule opening it over the floor he sees). Off, a harness's canary (`lab trialzoom --spots`): taken away whole, as
  *  before the rule, the hole cut in the front's rock for it showing the room's black. */
 export const ARCH_UNDER = { keptByRule: true };
+/** Whether a slice goes and comes back at once under the rule in a settled view. Off, a harness's canary (`lab
+ *  trialzoom --spots`): eased as before, its twin's rock whole over the screen as the view turns. */
+export const SLICE_CUT_AT_ONCE = { on: true };
 
 /** `parts`' meshes drawn in copies of their materials made covers of the houses' rule (`rock`), one copy a
  *  material: the same material elsewhere in the room (the tunnel's walls) stays as it is. Returns a switch between
@@ -257,13 +260,13 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
   // rule it goes with the roof, the caps standing on the walls' foot)
   let wallsByRule = false;
   const sides = [
-    ...island.slices.map((s) => ({ group: s.group, name: s.name, outside: sliceCut(s) })),
+    ...island.slices.map((s) => ({ group: s.group, name: s.name, outside: sliceCut(s), slice: true })),
     { group: island.ceiling, name: 'ceiling', outside: (e: Vec3) => e.y > ceilingEye },
     ...(tunnel ? [{ group: tunnel.roof, name: 'tunnel roof', outside: (e: Vec3) => e.y > tunnel.top }] : []),
     ...(tunnel
       ? [{ group: tunnel.upper, name: 'tunnel walls high', outside: (e: Vec3) => !wallsByRule && e.y > tunnel.top }]
       : []),
-  ].map((side) => ({ ...side, fade: fading(side.group) }));
+  ].map((side) => ({ slice: false, ...side, fade: fading(side.group) }));
   // (anything on its way to cut or back, the arch's ghost too, for the room's fog: `RoomSight.cut`. What stays cut
   // over his shoulder, a slice before the camera, holds nothing: there the fog's off, from play "fog of war should not
   // apply in 3rd person or 1st, only top down")
@@ -345,11 +348,19 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       if (rockCovers && rockCovered !== ROCK_COVER.on) rockCovers(rockCovered = ROCK_COVER.on);
       const byRule = ROCK_COVER.on && !!tunnel && !close;
       wallsByRule = byRule;
+      // (under the rule, in a settled view, a slice goes and comes back at once: its twin it eases through is a
+      // blended copy the rule doesn't open, and as the view turned round him a slice coming back drew its rock
+      // whole over the screen till it was solid and the rule dropped it by the camera, from play: "this shows
+      // briefly when rotating the camera", "briefly geometry blocks after cam rotate, then renders fine": read in his
+      // own game, slice 15 drawn by its twin for 65 frames, 450 ms, each way. As the view glides, and without the
+      // rule, it eases)
+      const atOnce = byRule && viewSettled() && SLICE_CUT_AT_ONCE.on;
       for (const s of sides) {
         const over = OVER_TUNNEL.includes(s.name);
         const cut = s.outside(eye) || (!byRule && overMouth && over);
         const shown = !cut && (!dark || s.group === tunnel?.roof || s.group === tunnel?.upper || (chamber && !over));
-        s.fade.want(shown ? 1 : 0);
+        if (s.slice && atOnce) s.fade.now(shown ? 1 : 0);
+        else s.fade.want(shown ? 1 : 0);
         s.fade.show();
       }
       // (a slice cut away leaves its foot as a ghost, so the rock that stops him still shows: from play, "I should
