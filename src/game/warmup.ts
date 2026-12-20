@@ -787,8 +787,7 @@ async function warmAtOnce(need: Need, parts: Part[], progress: (share: number) =
  * a 143 Hz screen, where the queue behind it keeps to 2 ms a frame (from play, "should start above 100 FPS"; trace
  * Z7FP-MNKT, `npm run stalls -- --scenario boot --warm-behind --js`).
  */
-// A player looking at an empty plinth or preparing a room needs a piece each frame. Leave unrelated
-// background work, including spare playable copies, at the slower pace.
+// Use the full slice for a room's partners or for displays once buildHallAhead takes them over.
 const heroInDemand = (): boolean =>
   isReadying() || hallOpen() || daisWaiting() || (isAsked('partners') && !isWarm('partners'));
 const behindSlice = (): number => isReadying() || hallOpen() ? BAR_SLICE_MS

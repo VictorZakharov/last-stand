@@ -15,7 +15,7 @@ export default {
       kind: 'switch',
       help: 'stay outside the hall, or with --cold raise an ankle',
     },
-    film: { kind: 'switch', help: 'with --cold record the heroes from the first complete row at 30 fps' },
+    film: { kind: 'switch', help: 'with --cold record the heroes from first sight at 30 fps' },
     ...COMMON_OPTIONS,
   },
   each(side, options) {

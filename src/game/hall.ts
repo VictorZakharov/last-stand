@@ -31,7 +31,7 @@ import { HALL, TERRACE } from '../data/village';
 import { StillAsOne, stillAsOne } from '../entities/models/stillAsOne';
 import { registerCull } from '../world/culls';
 import { buildableLook, previewLooks, profileLook, readyLook } from './looks';
-import { AHEAD, pipelinesOf } from '../engine/pipelinesAside';
+import { AHEAD } from '../engine/pipelinesAside';
 
 /** the way the heroes face (to the camera) */
 const ROW = { facing: 0 };
@@ -149,9 +149,22 @@ const reduced = (): boolean => reducedMotion?.matches ?? false;
 /** the other classes' heroes standing on the plinths in the village's hall (`standHeroes`), each on his class's */
 let standing: Player[] = [];
 
-/** Spend the village's normal build budget while he can see an empty plinth up close. */
-let waitingForDais = false;
-export const daisWaiting = (): boolean => waitingForDais && !hallOpen();
+// A close, empty plinth gets up to 4 ms. Uploads and merge slots yield after just a few meshes,
+// so allow more of those short pieces within the same time limit.
+const DAIS_SLICE = { ms: 4, most: 48 };
+let displayWanted = false;
+export const daisWaiting = (): boolean => displayWanted && isWarm('partners') && !isWarm('heroes');
+
+/** Give the next display one slice on the approach, even when the doorway is out of view. Its meshes and
+ *  merged slots go to the engine as it builds. Once the partner warm-up finishes, buildHallAhead takes
+ *  over the remaining jobs. Never take one out of its hands or wait for every effect to finish compiling. */
+export function prepareDais(near: boolean): void {
+  const id = near && CLASS_IDS.find(id => id !== G.profile.classId && !kept.has(id));
+  displayWanted = !!id;
+  if (!id || isWarm('partners') || hallOpen() || loadingRow || leaving.length) return;
+  if (!queued(`hall ${id}`)) queueHallBehind();
+  buildOnly(`hall ${id}`, DAIS_SLICE);
+}
 
 /** the objects of each standing hero whose matrices are held as they are (`holdStill`) */
 const heldOf = new Map<Player, Node[]>();
@@ -287,8 +300,7 @@ export function standHeroes(on: boolean, dt: number, still = false): void {
     standDown();
   }
   const next = want[standing.length];
-  waitingForDais = !!next && !still;
-  if (next && readyToStand(next, still, want)) {
+  if (next && builtToStand(next)) {
     const id = next, i = CLASS_IDS.indexOf(id);
     const player = heroIn(id, profileOf(id), false);
     const at = new Vec3(TERRACE.x + HALL.plinths[i], 0, HALL.plinthZ);
@@ -337,33 +349,6 @@ export function standHeroes(on: boolean, dt: number, still = false): void {
  *  as it was) */
 const STAND_POSES: Record<QualityLevel, number> = { high: Infinity, medium: 30, low: 20, verylow: 15 };
 
-const pendingDais = new Set<() => boolean>();
-
-/** A close view can advance the queued display while the full set of gear and skills is still warming.
- *  handedOver and mergedSteps request this model's own pipelines. Once the partner pipelines finish,
- *  buildHallAhead owns any remaining jobs, so only take completed displays until it hands them back. */
-function readyToStand(id: string, still: boolean, row: string[]): boolean {
-  if (isWarm('partners')) {
-    pendingDais.clear();
-    return isWarm('heroes') ? builtToStand(id) : kept.has(id) && shownInGear(id, profileOf(id));
-  }
-  if (still) return false;
-  // Wait for the plinth's own pieces. The engine may be compiling unrelated rooms for several seconds.
-  let built = false;
-  const ready = pipelinesOf(() => {
-    const cached = kept.has(id);
-    built = builtToStand(id);
-    if (!cached || !built || !pendingDais.size) return;
-    // Use the frame while the GPU finishes this hero to advance the next display, one budget in all.
-    const other = row.find(next => !kept.has(next));
-    if (other) buildOnly(`hall ${other}`, BEHIND);
-  });
-  if (!ready()) pendingDais.add(ready);
-  if (!built) return false;
-  for (const done of pendingDais) if (done()) pendingDais.delete(done);
-  return !pendingDais.size;
-}
-
 /**
  * Whether class `id`'s hall hero is built to stand on his plinth now. One still being built behind the lobby has his
  * own pieces built here, `BEHIND`'s share of each frame whatever paces the queue, his plinth empty for those frames:
@@ -373,6 +358,8 @@ function readyToStand(id: string, still: boolean, row: string[]): boolean {
  * village --only heroesStandInPieces` and of 520 on an S25 (trace AT6X-8WER, the village's stage 468 ms).
  */
 function builtToStand(id: string): boolean {
+  // Until warm-up releases the queue, only take a completed display in the right gear.
+  if (!isWarm('heroes')) return kept.has(id) && shownInGear(id, profileOf(id));
   // (one kept in other gear, at another detail or in another look is built again behind the lobby too: stood by
   // `heroIn`, he was built whole in the frame, and after a detail change the heads the workers were still making for it
   // were sculpted there, two heroes' 13 pieces, `lab behind`)

@@ -21,6 +21,7 @@ import { dropHeroesBuilt, heroesStanding } from '../../../src/game/hall';
 import { viewBy } from './villageHallCull';
 import { riseOfAnkles } from './villageHeroStands';
 import { canvasOf, readOpaque } from './pixels';
+import { leftOut, PIPELINES } from '../../../src/engine/pipelinesAside';
 
 /** what `hallnear` takes */
 export interface HallNearOptions {
@@ -121,14 +122,20 @@ async function coldDais(lab: Lab, options: HallNearOptions): Promise<Report> {
     G.player.place(new Vec3(TERRACE.x - 0.4, 0, HALL.daisZ + 1.8), Math.PI);
     faceCamera(Math.PI);
     const start = realNow();
-    let shaders = -1, row = -1, sampled = 0;
+    let row = -1, sampled = 0, longest = 0, slowFrame = -1;
+    const late = PIPELINES.late;
     for (let frame = 0; frame < 4000; frame++) {
+      const began = realNow();
       await lab.step(1);
-      if (shaders < 0 && warm.isWarm('partners')) shaders = frame;
+      const elapsed = realNow() - began;
+      if (row < 0 && elapsed > longest) { longest = elapsed; slowFrame = frame; }
       const seen = heroesStanding().filter(p => p.obj.visible && p.obj.parent);
       for (const hero of seen) {
         const id = hero.cls.id;
-        if (!first.has(id)) first.set(id, frame);
+        if (!first.has(id)) {
+          first.set(id, frame);
+          lines.push(`${id} in ${Math.round(realNow() - start)} ms, waiting draws: ${leftOut() || 'none'}`);
+        }
         const up = riseOfAnkles(hero) + (options.canary ? 0.3 : 0);
         highest.set(id, Math.max(highest.get(id) ?? -Infinity, up));
         const { ankleL, ankleR } = hero.model.joints!;
@@ -141,25 +148,28 @@ async function coldDais(lab: Lab, options: HallNearOptions): Promise<Report> {
       }
       if (row < 0 && expected.every(id => seen.some(p => p.cls.id === id))) {
         row = frame;
-        lines.push(`both visible after ${Math.round(realNow() - start)} ms, frame ${frame}, shaders ${shaders}`);
+        lines.push(`full row at frame ${frame}, longest game frame #${slowFrame} took ${longest.toFixed(1)} ms, `
+          + `${PIPELINES.late - late} late pipelines, partners warm: ${warm.isWarm('partners')}`);
         if (options.cold && warm.isWarm('heroes')) {
           problems.push('the row waited for all the playable copies');
         }
       }
+      // Keep the first sight of the body and gear, including any effects still compiling, and the settled row.
+      const arrival = first.get(expected[0]);
+      if (options.film && arrival !== undefined && (frame - arrival) % 2 === 0) {
+        const shot = canvasOf(readOpaque({ left: 0, top: 0, width: innerWidth, height: innerHeight }));
+        const tile = { view: 'screen', png: shot.toDataURL('image/jpeg', 0.93), width: shot.width, height: shot.height };
+        moments.push({ label: `dais-${frame}`, tiles: [tile], notes: [] });
+      }
       if (row >= 0) {
         if (seen.length !== expected.length) throw new Error('hallnear: a hero disappeared');
-        if (options.film && (frame - row) % 2 === 0) {
-          const shot = canvasOf(readOpaque({ left: 0, top: 0, width: innerWidth, height: innerHeight }));
-          const tile = { view: 'screen', png: shot.toDataURL('image/jpeg', 0.93), width: shot.width, height: shot.height };
-          moments.push({ label: `dais-${frame}`, tiles: [tile], notes: [] });
-        }
         if (++sampled === 240) break;
         if (!await poseApartSettled()) throw new Error('hallnear: pose workers did not settle');
       }
       window.__labClock.flow(true);
       try { await window.__labClock.realFrame(); } finally { window.__labClock.flow(false); }
     }
-    if (sampled < 240) throw new Error(`hallnear: incomplete row, shaders ${shaders}, heroes ${warm.needShare('heroes')}`);
+    if (sampled < 240) throw new Error(`hallnear: incomplete row, heroes ${warm.needShare('heroes')}`);
     lines.push(`worker poses applied: ${POSE_APART_CHECK.laid - laid}`);
     for (const [key, [low, high]] of feet) {
       lines.push(`${key} ankle travel ${((high - low) * 100).toFixed(1)} cm`);
