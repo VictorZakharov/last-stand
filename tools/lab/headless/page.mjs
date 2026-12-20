@@ -171,6 +171,31 @@ class QuietObserver {
   }
 }
 
+/** `canvas` with a bitmap's `close`, which a clone leaves behind (posted to a worker, a function can't be cloned). */
+function closable(canvas) {
+  Object.defineProperty(canvas, 'close', { value: noop, enumerable: false });
+  return canvas;
+}
+
+/** A bitmap as `createImageBitmap` makes one, of what the page paints itself: pixels (`ImageData`: a room's
+ *  pictures as they cross from its worker, `picturesOf` in `world/roomPack/unpack.ts`) or a canvas, cut to
+ *  `crop` (x, y, width, height) where given; a canvas that paints, which the engine's copy of a picture passes by.
+ *  A picture fetched by address (a `Blob`) doesn't decode here, as `PageImage`'s doesn't. */
+function imageBitmap(source, ...crop) {
+  const [x, y, width, height] = crop.length >= 4 ? crop : [0, 0, source?.width, source?.height];
+  if (source instanceof ImageData) {
+    const bitmap = createCanvas(source.width, source.height);
+    bitmap.getContext('2d').putImageData(source, 0, 0);
+    return Promise.resolve(closable(bitmap));
+  }
+  if (typeof source?.getContext === 'function') {
+    const bitmap = createCanvas(width, height);
+    bitmap.getContext('2d').drawImage(source, x, y, width, height, 0, 0, width, height);
+    return Promise.resolve(closable(bitmap));
+  }
+  return Promise.reject(new Error('lab: no pictures decode in the headless host'));
+}
+
 /** `OffscreenCanvas` as the browser's: a canvas that paints, of the size asked. */
 class PaintingOffscreenCanvas {
   constructor(width, height) {
@@ -202,7 +227,7 @@ export function standInPage({ width = 1920, height = 1080, ratio = 1 } = {}) {
   scope.getComputedStyle = () => ({ getPropertyValue: () => '' });
   Object.assign(scope, { MutationObserver: QuietObserver, ResizeObserver: QuietObserver });
   scope.IntersectionObserver = QuietObserver;
-  scope.createImageBitmap = () => Promise.reject(new Error('lab: no pictures decode in the headless host'));
+  scope.createImageBitmap = imageBitmap;
   scope.fetch = fileFetch();
   // (a canvas is the class the engine's glue checks a canvas against)
   scope.HTMLCanvasElement = createCanvas(1, 1).constructor;

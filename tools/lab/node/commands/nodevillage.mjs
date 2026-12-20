@@ -25,7 +25,7 @@ async function villageInNode(options, said) {
   const { bootGamePage } = await import('../../headless/gamePage.mjs');
   const began = performance.now();
   const memory = options.memory ? { every: Number(options.memory), say: said } : undefined;
-  const page = await bootGamePage({ heroClass: HERO, screen: SCREEN, memory });
+  const page = await bootGamePage({ heroClass: HERO, screen: SCREEN, memory, cold: Boolean(options.cold) });
   said(`booted the ${HERO} in ${((performance.now() - began) / 1000).toFixed(1)} s`);
   try {
     const { village } = await page.load('/tools/lab/page/commands/village.ts');

@@ -9,10 +9,19 @@ import { posted } from './webWorkers.mjs';
 const scope = globalThis;
 const listeners = new Set();
 
-/** `OffscreenCanvas` as the worker's: a canvas that paints, of the size asked. */
+/** the class of @napi-rs/canvas's canvases, every canvas a worker makes */
+const NAPI_CANVAS = createCanvas(1, 1).constructor;
+
+/** `OffscreenCanvas` as the worker's: a canvas that paints, of the size asked, and what the game asks of one with
+ *  `instanceof` answered for it (a room's build tells the canvases it carries to the page so: `isCanvas` in
+ *  `world/roomPack/pack.ts`, which refused every one as "a CanvasElement, which has no codec"). */
 class PaintingOffscreenCanvas {
   constructor(width, height) {
     return createCanvas(width, height);
+  }
+
+  static [Symbol.hasInstance](value) {
+    return value instanceof NAPI_CANVAS;
   }
 }
 

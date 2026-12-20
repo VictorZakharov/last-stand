@@ -126,9 +126,23 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
   the end in 85 s, Node at 2.1 GB, and reads as Chrome does character for character (both fail on one spot in the
   hall's doorway that never settles). A few buffers a label the engine lets go
   undestroyed (wgpu's web backend destroys nothing on its `Drop`), each freed when V8 collects it.
-- **This boot waits for none of the warm-ups** that the lab's boot in Chrome waits out after the lobby (`warmAll` in
-  `node/side.mjs`), so a door waits on the rooms' warm-up (`whenWarm`) and `sweepWithinBudgets` read "the chairs's
-  door never opened" where Chrome walked in. Next: the boot warmed as Chrome's is, now that it fits.
+- **The boot waits out the warm-ups after the lobby, as the lab's boot in Chrome does** (`warmedAfterTheLobby` in
+  `gamePage.mjs`, `warmAll` in `node/side.mjs`; `--cold` leaves them unasked): the rooms, the fight, the other
+  heroes. Left cold, a door waited on the rooms' warm-up and `sweepWithinBudgets` read "the chairs's door never
+  opened" where Chrome walked in. It took three things: the buffers made small (above: warmed, the engine asks for
+  958 MB of them); a worker's canvases known as `OffscreenCanvas`es (`PaintingOffscreenCanvas`'s `hasInstance` in
+  `workerScope.mjs`: a room built in its worker refused its maps as "a CanvasElement, which has no codec"); and
+  `createImageBitmap` of pixels and canvases (`imageBitmap` in `page.mjs`), which the room's pictures cross as.
+  Every texture write is passed by on the null device too (`writesPassBy` in `smallBuffers.mjs`): Dawn staged each,
+  and Node held 5.8 GB at its heaviest over `fogOneGrey`, 3.7 GB without. Warmed, the boot is 52 to 70 s (Chrome 46),
+  `fogOneGrey`'s readings as before. `set_node_parent` is kept off the tapes (`UNTAPED_SETTINGS` in
+  `src/engine/tape.ts`): the scene's graph, which the page's engine resolves into the records a replay draws.
+- **Open: outdoors, Node draws far more triangles than Chrome.** `sweepWithinBudgets` now walks every room, and
+  inside them reads as Chrome does (the home 321 draws of 177, the records 542 of 336; the merchant 364 where Chrome
+  reads 368), but over the shoulder on the square and before each cottage it reads some 1.2 to 1.46 million
+  triangles where the budget is 0.7 to 0.86 (from above 250 thousand of 184), 80 readings Chrome's run doesn't fail.
+  Likely something a warm-up shows and Chrome's hides again (`warmUp` in `core/shaders.ts` hides what it showed):
+  find what those triangles are before trusting an outdoor count here. The check took 445 s here, Chrome 117.
 - **Open: a frame drawn again at one moment isn't the same natively.** Four draws of the lobby at one moment, the
   eye's adaptation and the sun's shadows held, differ in 2 to 11 scattered pixels, each flipping between two values
   on alternate draws (by 0.02 to 0.06 of white). So `blendedOrderSteady`'s pixel test finds 47 pixels its shafts

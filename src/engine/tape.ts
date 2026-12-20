@@ -27,6 +27,10 @@ const TAPED_CALLS = new Set([
   'overlay_atlas', 'overlay_repack', 'overlay_paint', 'overlay_rows',
 ]);
 
+/** the engine's `set_*` calls a stream leaves off: the scene's own graph (a node hung under another), which the page's
+ *  engine resolves into the frame's records the tape carries, and which a replay, holding no nodes, has no use for */
+const UNTAPED_SETTINGS = new Set(['set_node_parent']);
+
 /** A canvas the overlay paints from, as the tape reads its pixels. */
 interface PaintedCanvas {
   getContext(kind: '2d'): { getImageData(x: number, y: number, width: number, height: number): ImageData } | null;
@@ -106,7 +110,7 @@ export function recording(engine: Engine, tape: Tape, streamed = false): Engine 
       if (typeof value !== 'function') return value;
       const op = OPS[name as string] ?? (streamed ? STREAMED_OPS[name as string] : undefined);
       const setting = streamed && !op && typeof name === 'string'
-        && (name.startsWith('set_') || TAPED_CALLS.has(name));
+        && ((name.startsWith('set_') && !UNTAPED_SETTINGS.has(name)) || TAPED_CALLS.has(name));
       return (...args: TapeArg[]) => {
         const result = (value as (...given: TapeArg[]) => unknown).apply(target, args);
         if (op) tape.call(op, typeof result === 'number' ? [...args, result] : args);

@@ -196,13 +196,46 @@ async function loadingGone(failed) {
   }
 }
 
+/** How long the warm-ups after the lobby may go with nothing of them moving (ms), as `WARM_STALL_MS` in Chrome's. */
+const WARM_STALL_MS = 30_000;
+
+/** What the warm-ups still wait on, as the page says it (`__dev.warmWaiting`). */
+const warmWaiting = () => (globalThis.__dev?.warmWaiting?.() ?? ['allWarm']).join('; ');
+
+/**
+ * Everything the game warms after the lobby shows asked for at once and waited for, as the lab's boot in Chrome
+ * waits for it (`warmAll` in `node/side.mjs`): the rooms, the fight, the other heroes, the bosses. Left cold, a door
+ * waited on the rooms' warm-up and `sweepWithinBudgets` read "the chairs's door never opened" where Chrome walked
+ * in. A frame of the lab's clock is run, then the page let go a task for what it set off, then the next.
+ */
+async function warmedAfterTheLobby() {
+  const clock = globalThis.__labClock;
+  const began = Date.now();
+  let waiting = '';
+  let movedAt = began;
+  globalThis.__dev?.hurry?.();
+  while (globalThis.__dev?.allWarm?.() === false) {
+    const waitingThen = waiting;
+    waiting = warmWaiting();
+    if (waiting !== waitingThen) movedAt = Date.now();
+    if (Date.now() - movedAt > WARM_STALL_MS) {
+      throw new Error(`lab: the warm-ups after the lobby stood still in Node, waiting on ${waiting}`);
+    }
+    if (Date.now() - began > BOOT_MOST_MS) throw new Error(`lab: the warm-ups never ended, waiting on ${waiting}`);
+    clock.t += clock.frame;
+    for (const callback of clock.queue.splice(0)) callback(clock.t);
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+}
+
 /**
  * The game booted in Node for `heroClass` on a screen of `screen` (css px and ratio), at `quality`, the lab installed.
  * `memory`, where given, reads what the run holds at each collection and says it every `memory.every` frames.
+ * `cold` leaves the warm-ups after the lobby unasked, as a player's first visit (`--cold` in Chrome).
  * @param {{ heroClass: string, screen: { width: number, height: number, ratio?: number }, quality?: string,
- *   memory?: { every: number, say: (line: string) => void } }} how
+ *   memory?: { every: number, say: (line: string) => void }, cold?: boolean }} how
  */
-export async function bootGamePage({ heroClass, screen, quality, memory }) {
+export async function bootGamePage({ heroClass, screen, quality, memory, cold = false }) {
   const ratio = screen.ratio ?? 1;
   const width = Math.round(screen.width * ratio);
   const height = Math.round(screen.height * ratio);
@@ -227,6 +260,8 @@ export async function bootGamePage({ heroClass, screen, quality, memory }) {
     failed.error = error;
   });
   await loadingGone(failed);
+  if (!cold) await warmedAfterTheLobby();
+  if (failed.error) throw failed.error;
   const labModule = await host.load('/tools/lab/page/lab.ts');
   await labModule.mapsCome();
   const lab = labModule.install();

@@ -41,13 +41,15 @@ function buffersMadeSmall(device) {
   };
 }
 
-/** The queue's writes into a buffer made small passed by. */
+/** The queue's writes into a buffer made small passed by, and every write into a texture: nothing on the null device
+ *  reads one, and Dawn staged each write's bytes (the warm-ups write a gigabyte of maps and targets' worth). */
 function writesPassBy(queue) {
   const write = queue.writeBuffer.bind(queue);
   queue.writeBuffer = (buffer, ...rest) => {
     if (isSmall(buffer)) return undefined;
     return write(buffer, ...rest);
   };
+  queue.writeTexture = () => undefined;
 }
 
 /** A command encoder's copies to or from a buffer made small passed by. */
