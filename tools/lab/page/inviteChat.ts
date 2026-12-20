@@ -5,6 +5,8 @@ import { chatLines, chatNote } from '../../../src/net/chat';
 import { session } from '../../../src/net/session';
 import { G } from '../../../src/state';
 import { isTouch } from '../../../src/ui/touch';
+import { drawnFor } from '../../../src/ui/kit/press';
+import { uiScales } from '../../../src/ui/scale';
 import { middleOf as drawnMiddle, type Lab } from './lab';
 
 /** A line as the chat shows it: its kind (`chat-line`, `aside` the agent's, `note` the game's), name, text and tag. */
@@ -90,6 +92,47 @@ export async function chatPointer(lab: Lab, { touch }: { touch: boolean }): Prom
 /** A finger's tap on the chat's touch button, or on its Send. */
 export async function chatTap(lab: Lab, { what }: { what: 'button' | 'send' }): Promise<void> {
   await lab.tap(middleOf(what === 'button' ? '#btn-chat' : '#chat .chat-send'));
+}
+
+/** Enter pressed in the open box as a keyboard presses it (the box's own keydown sends its line). */
+export async function chatEnter(lab: Lab): Promise<void> {
+  await lab.press('Enter');
+}
+
+/** The open box's field emptied, as a line sent leaves it. */
+export function chatFieldCleared(): void {
+  const field = document.querySelector<HTMLTextAreaElement>('#chat .chat-input');
+  if (!field) throw new Error('invite chat: no chat field');
+  field.value = '';
+}
+
+/** The box's field as the kit draws it (css px): its height, and its right edge against the form's. */
+export function chatFieldDrawn(): { height: number; right: number; formRight: number } {
+  const field = document.querySelector('#chat .chat-input');
+  const box = field ? drawnFor(field)?.rect() : null;
+  const form = document.querySelector('#chat .chat-form');
+  const formBox = form ? drawnFor(form)?.rect() : null;
+  if (!box) throw new Error('invite chat: the chat field isn\'t drawn');
+  return { height: box.h, right: box.x + box.w, formRight: formBox ? formBox.x + formBox.w : 0 };
+}
+
+/** How a chat line is drawn: its box, the least width its words take there, both css px. */
+export interface DrawnLine { text: string; width: number; least: number; height: number; right: number; top: number }
+
+/** Each chat line as the kit draws it, and the right edge of the chat's log (css px). */
+export function chatDrawn(): { lines: DrawnLine[]; logRight: number } {
+  const lines: DrawnLine[] = [];
+  for (const element of document.querySelectorAll('#chat .chat-line')) {
+    const panel = drawnFor(element);
+    const box = panel?.rect();
+    if (!panel || !box) continue;
+    const least = panel.leastWidth * uiScales[panel.scaled];
+    const text = element.textContent ?? '';
+    lines.push({ text, width: box.w, least, height: box.h, right: box.x + box.w, top: box.y });
+  }
+  const log = document.querySelector('#chat .chat-log');
+  const logBox = log ? drawnFor(log)?.rect() : null;
+  return { lines, logRight: logBox ? logBox.x + logBox.w : 0 };
 }
 
 /** The canary's answer: a line of the game's own word, not under the agent's name. */

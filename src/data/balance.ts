@@ -210,8 +210,10 @@ export const PING = {
 
 /** Co-op text chat (net/chat.ts, ui/chat.ts). */
 export const CHAT = {
-  /** the most characters a message holds (the relay takes 64 KB a message: far more) */
+  /** the most characters a message holds (the relay takes 64 KB a message: far more), and the most lines (Shift+Enter
+   *  breaks one: from play, "we need multiline support for this") */
   most: 200,
+  lines: 6,
   /** the lines kept, and how many show at once while the box is shut */
   keep: 50,
   shownShut: 6,

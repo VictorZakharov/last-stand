@@ -1,7 +1,7 @@
 // Co-op text chat (#394): a player's messages to the party, in the lobby and in a run. A message has no gameplay
 // effect, so every game sends its own straight to every other (`ctl` `chat`, net/session.ts) and shows the others' as
-// they come (ui/chat.ts draws them). Every message is cleaned (no control characters, its spaces one, at most
-// `CHAT.most` characters) and held to `CHAT.burst` a player within `CHAT.per` s, by the game that sends it and again
+// they come (ui/chat.ts draws them). Every message is cleaned (no control characters but its line breaks, its spaces
+// one, at most `CHAT.lines` lines and `CHAT.most` characters) and held to `CHAT.burst` a player within `CHAT.per` s, by the game that sends it and again
 // by every game that hears it: a partner's game is another's code, and nothing it sends is trusted as it comes.
 import { CHAT } from '../data/balance';
 import type { Player } from '../entities/player';
@@ -46,11 +46,15 @@ function allowed(by: Player | string | null): boolean {
   return true;
 }
 
-/** A message as it's shown: no control or format characters (a line break, a bidi override), its spaces one,
- *  trimmed, at most `CHAT.most` characters (whole ones: an emoji isn't cut in half). */
+/** A message as it's shown: its lines (`\n` between them, an empty one left out, at most `CHAT.lines`), each with
+ *  no control or format characters (a bidi override, a line separator), its spaces one, trimmed; at most
+ *  `CHAT.most` characters (whole ones: an emoji isn't cut in half). */
 export function cleanChat(text: string): string {
-  const flat = text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim();
-  return Array.from(flat).slice(0, CHAT.most).join('').trim();
+  const lines = text.replace(/\r\n?/g, '\n').split('\n')
+    .map((line) => line.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim())
+    .filter((line) => line.length > 0)
+    .slice(0, CHAT.lines);
+  return Array.from(lines.join('\n')).slice(0, CHAT.most).join('').trim();
 }
 
 function add(line: ChatLine): void {

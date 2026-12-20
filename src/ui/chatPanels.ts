@@ -86,10 +86,16 @@ function runsOfLine(line: HTMLElement, touch: boolean): Run[] {
     } else if (node instanceof HTMLElement && node.classList.contains('chat-tag')) {
       runs.push({ text, style: { ...NOTE, size } });
     } else {
-      runs.push({ text, style: base });
+      runs.push(...linesOf(text, base));
     }
   }
   return runs;
+}
+
+/** A message's text as runs, a line of its own after each line break (`block`: `runsOf`'s `<br>`). */
+function linesOf(text: string, style: RunStyle): Run[] {
+  const lines = text.split('\n');
+  return lines.map((line, at) => ({ text: line, style: at < lines.length - 1 ? { ...style, block: true } : style }));
 }
 
 interface Chat {
@@ -104,7 +110,7 @@ function makeChat(page: HTMLElement, touch: boolean): Chat {
   const log = new Panel(root, { direction: 'column', maxHeight: hud(LOG_MOST, scaled) });
   scrolls(log);
   const form = new Panel(root, { direction: 'row', gap: hud(6, scaled) });
-  const inputEl = page.querySelector<HTMLInputElement>('.chat-input')!;
+  const inputEl = page.querySelector<HTMLTextAreaElement>('.chat-input')!;
   const fieldPanel = new Panel(form, { grow: 1, minWidth: 0, padding: [hud(6, scaled), hud(10, scaled)],
     border: css(1, scaled) }, { fill: BOX, border: BOX_LINE });
   const fieldSize = touch ? css(16, scaled) : 16;
@@ -124,6 +130,7 @@ function makeChat(page: HTMLElement, touch: boolean): Chat {
   if (touch) fieldPanel.style({ minHeight: css(40, scaled) });
   standIn(page, root);
   standIn(page.querySelector('.chat-log')!, log);
+  standIn(page.querySelector('.chat-form')!, form);
   return {
     touch, root, log, lines: new Map(), form, field, send, enter, opacity: 1,
     fade: { from: 1, to: 1, at: 0, time: 0 },

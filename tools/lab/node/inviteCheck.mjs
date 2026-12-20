@@ -48,6 +48,7 @@ const CANARY_FAULTS = {
   unseen: 'a made thing left undrawn',
   leak: 'the frame of the player drawn from the camera of the agent',
   plain: 'the drawing of the owner left out of the picture',
+  unfitted: 'the drawing of the owner painted past the atlas, gone on a full screen',
   unheard: 'a line typed with the chat shut',
   unnamed: 'an answer shown as the game\'s own word',
 };

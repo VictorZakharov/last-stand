@@ -3,12 +3,21 @@
 //   let in, the chat shows in the solo game (no co-op session), its prompt the agent's, the game's note saying so;
 //   a line said by the keyboard (Enter, typed, Enter) reaches the agent's link (`hear`) as it was typed;
 //   a line said by touch (a finger's tap turning touch mode on, the chat button, typed, Send) reaches it too;
+//   a message of two lines (a line break typed, as Shift+Enter types one, then Enter) reaches it as two lines, and
+//     is drawn on two (from play: "we need multiline support for this");
+//   a long answer with a path in it is drawn wrapped, every line holding its words and inside the chat: a word
+//     wider than its line squeezes the line's words across it (from play: "we need to fix this weird font");
 //   the agent's answer (`say`, `more`) shows under its name with "more in the session"; one over the chat's limit is
 //     refused, saying the limit;
+//   the game frozen, the chat's lines drawn as before after a full screen and back (none left stretched from the
+//     full screen's ratio, from play: "we need to fix this weird font", after going full screen and back);
 //   kicked, the chat is hidden and its lines gone (`chatEnded`, after inviteCheck.mjs's `kicked`).
 // The canary types the keyboard's line with the box never opened, and has the answer said as the game's own word in
 // place of the agent's: the check must say the first never reached the session and the second isn't the agent's.
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { callPage } from './inviteCheck.mjs';
+import { FULL, screenShot, screenTo } from './inviteDraw.mjs';
 
 /** the lines the player says, and the agent's answer */
 const KEYED = 'can you see the roof I drew on?';
@@ -20,6 +29,19 @@ const HEARD_MS = 3000;
 /** the game's chat's limit (`CHAT.most` in src/data/balance.ts), and an answer past it */
 const CHAT_MOST = 200;
 const TOO_LONG = 'x'.repeat(CHAT_MOST + 1);
+/** a message of two lines, and a long answer as an agent writes one, a path in it */
+const TWO_LINES = 'first line\nand a second';
+const LONG_ANSWER = 'Found it: tools/lab/page/trialSpots.ts and src/world/trials/wallGhost.ts both draw the rock '
+  + 'foot, and the blink comes from the ghost.';
+/** drawn frames let pass after the screen is put back, for the texts painted again at its ratio */
+const SETTLED_FRAMES = 6;
+/** a line typed longer than the box is wide (the owner's, cut off at the box's edge) */
+const LONG_TYPED = 'but I moved the cam back and forth and the strip at the foot of the rock blinked each time, '
+  + 'on both sides of the arch';
+/** how much taller than a one-line line a two-line one is drawn, at least */
+const TWO_TALL = 1.6;
+/** css px a drawn line may stand past what holds it */
+const EDGE_SLACK = 1;
 
 const page = (game, fn, args) => callPage(game.page, 'inviteChat', fn, args);
 
@@ -77,6 +99,9 @@ export async function chattedWithTheAgent(game, found, link, dir) {
   found.expect(keyed.length === 1 && keyed[0].text === KEYED, 'the line said by the keyboard never reached the agent',
     'unheard');
 
+  await longTypedWhole(game, found, link, dir);
+  await saidOnTwoLines(game, found, link);
+
   const touch = await sayByTouch(game, TAPPED, dir);
   const tapped = await heard(game, link);
   found.say(`by touch: the chat button ${touch.button ? 'shown' : 'NOT shown'} (touch mode ${touch.touch}), the agent `
@@ -98,7 +123,102 @@ export async function chattedWithTheAgent(game, found, link, dir) {
   const refused = await game.whileStepping(link.step('say', { text: TOO_LONG })).catch((error) => error.message);
   found.say(`an answer of ${TOO_LONG.length} characters: "${refused}"`);
   found.expect(/chat holds 200/.test(String(refused)), 'an answer over the chat\'s limit wasn\'t refused saying it');
+  await longAnswerWhole(game, found, link);
   await game.picture(dir, '3c-chat');
+  await chatThroughFullScreen(game, found, link, dir);
+}
+
+/** A line typed longer than the box is wide, shown whole: the box grows to wrap it, as tall as two lines at least
+ *  and no wider than its form; then sent by Enter. */
+async function longTypedWhole(game, found, link, dir) {
+  await page(game, 'chatOpenByKey');
+  await page(game, 'chatType', { text: 'short' });
+  await game.step(2);
+  const short = await page(game, 'chatFieldDrawn');
+  await page(game, 'chatFieldCleared');
+  await page(game, 'chatType', { text: LONG_TYPED });
+  await game.step(2);
+  const long = await page(game, 'chatFieldDrawn');
+  await game.picture(dir, '3b-chat-long-typed');
+  found.say(`a line typed longer than the box: the box drawn ${long.height.toFixed(1)} px tall (one line's: `
+    + `${short.height.toFixed(1)}), its right edge at ${long.right.toFixed(1)} (the form's at `
+    + `${long.formRight.toFixed(1)})`);
+  const grown = long.height >= short.height + (short.height - 2) * (TWO_TALL - 1);
+  found.expect(grown, 'a line typed longer than the box is cut off: the box doesn\'t grow to wrap it');
+  found.expect(long.right <= long.formRight + EDGE_SLACK, 'the box grew wider than its form');
+  await page(game, 'chatEnter');
+  await game.step(2);
+  const said = await heard(game, link);
+  found.expect(said.length === 1 && said[0].text === LONG_TYPED, 'the long line typed didn\'t reach the agent whole');
+}
+
+/** A message of two lines typed (its line break put in as Shift+Enter puts one) and sent by Enter: heard as two
+ *  lines, drawn on two. */
+async function saidOnTwoLines(game, found, link) {
+  await page(game, 'chatOpenByKey');
+  const [first, second] = TWO_LINES.split('\n');
+  await page(game, 'chatType', { text: `${first}\n${second}` });
+  await page(game, 'chatEnter');
+  await game.step(2);
+  const twice = await heard(game, link);
+  const drawn = await page(game, 'chatDrawn');
+  const mine = drawn.lines.find((line) => line.text.includes(first));
+  const others = drawn.lines.filter((line) => line !== mine).map((line) => line.height);
+  const one = others.length ? { height: Math.min(...others) } : null;
+  found.say(`a message of two lines sent by Enter: the agent heard ${JSON.stringify(twice.map((line) => line.text))}, `
+    + `drawn ${mine ? mine.height.toFixed(1) : 'nowhere'} px tall (a line of one: ${one?.height.toFixed(1)})`);
+  found.expect(twice.length === 1 && twice[0].text === TWO_LINES, 'a message of two lines didn\'t reach the agent as one');
+  const tall = Boolean(mine && one && mine.height >= one.height * TWO_TALL);
+  found.expect(tall, 'a message of two lines isn\'t drawn on two');
+}
+
+/** A long answer, a path in it, drawn wrapped: every line as wide as its words at least, inside the chat. */
+async function longAnswerWhole(game, found, link) {
+  await game.whileStepping(link.step('say', { text: LONG_ANSWER }));
+  await game.step(2);
+  const drawn = await page(game, 'chatDrawn');
+  const line = drawn.lines.find((each) => each.text.includes('trialSpots'));
+  found.say(`a long answer: drawn ${line ? `${line.width.toFixed(1)} px wide (its words at least `
+    + `${line.least.toFixed(1)}), ${line.height.toFixed(1)} tall, its right edge at ${line.right.toFixed(1)}` : 'nowhere'} `
+    + `(the chat's at ${drawn.logRight.toFixed(1)})`);
+  found.expect(Boolean(line), 'the long answer isn\'t drawn');
+  if (!line) return;
+  found.expect(line.least <= line.width + EDGE_SLACK, `the long answer's words are squeezed: they take `
+    + `${line.least.toFixed(1)} px, drawn in ${line.width.toFixed(1)}`);
+  found.expect(line.right <= drawn.logRight + EDGE_SLACK, 'the long answer stands past the chat\'s edge');
+}
+
+/** The chat's lines read, the page put on a full screen and back, and read again, the game frozen: each line
+ *  drawn in the same box, as wide as its words at least (from play, the agent's line drawn squeezed across its box). */
+async function chatThroughFullScreen(game, found, link, dir) {
+  const wasFrozen = Boolean((await game.whileStepping(link.step('look'))).time?.frozen);
+  await game.whileStepping(link.step('set', { values: { freeze: true } }));
+  const was = await callPage(game.page, 'inviteDraw', 'screenNow');
+  const before = await page(game, 'chatDrawn');
+  const cdp = await game.page.context().newCDPSession(game.page);
+  game.page.once('close', () => cdp.detach().catch(() => {}));
+  await screenTo(game, cdp, FULL);
+  await screenTo(game, cdp, was);
+  await game.step(SETTLED_FRAMES, true);
+  const after = await page(game, 'chatDrawn');
+  writeFileSync(join(dir, '3d-chat-after-full-screen.png'), Buffer.from(await screenShot(game), 'base64'));
+  await game.whileStepping(link.step('set', { values: { freeze: wasFrozen } }));
+  const moved = after.lines.filter((line, at) => !sameBox(line, before.lines[at]));
+  const squeezed = after.lines.filter((line) => line.least > line.width + EDGE_SLACK);
+  found.say(`the chat through a full screen and back: ${moved.length} of ${after.lines.length} lines drawn `
+    + `elsewhere, ${squeezed.length} squeezed`);
+  found.expect(after.lines.length === before.lines.length && !moved.length,
+    `the chat's lines are drawn elsewhere after a full screen and back: ${JSON.stringify(moved)}`);
+  found.expect(!squeezed.length, `a chat line is drawn squeezed after a full screen and back: `
+    + JSON.stringify(squeezed));
+}
+
+/** Two lines' boxes the same, within a hair. */
+function sameBox(line, other) {
+  if (!other) return false;
+  const near = (a, b) => Math.abs(a - b) <= EDGE_SLACK;
+  return near(line.width, other.width) && near(line.height, other.height) && near(line.right, other.right)
+    && near(line.top, other.top);
 }
 
 /** After the kick: the chat hidden, its lines gone. */
