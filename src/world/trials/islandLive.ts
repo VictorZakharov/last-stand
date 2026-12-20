@@ -102,9 +102,12 @@ export const ROCK_COVER = { on: true };
  *  rule opening it over the floor he sees). Off, a harness's canary (`lab trialzoom --spots`): taken away whole, as
  *  before the rule, the hole cut in the front's rock for it showing the room's black. */
 export const ARCH_UNDER = { keptByRule: true };
-/** Whether a slice goes and comes back at once under the rule in a settled view. Off, a harness's canary (`lab
- *  trialzoom --spots`): eased as before, its twin's rock whole over the screen as the view turns. */
-export const SLICE_CUT_AT_ONCE = { on: true };
+/** Whether a slice goes and comes back at once under the rule in a settled view. On, a harness's canary (`lab
+ *  trialzoom --spots`): as before, each slice the turning eye passes popping in or out in a frame. */
+export const SLICE_CUT_AT_ONCE = { on: false };
+/** Whether a cut part's fading twin is a cover of the rule too while the rule cuts the rock (`coverTwins`). Off, a
+ *  harness's canary (`lab trialzoom --spots`): a plain blended copy, its rock whole over the screen as it eases. */
+export const TWIN_COVER = { on: true };
 
 /** `parts`' meshes drawn in copies of their materials made covers of the houses' rule (`rock`), one copy a
  *  material: the same material elsewhere in the room (the tunnel's walls) stays as it is. Returns a switch between
@@ -123,6 +126,40 @@ function coverRock(parts: readonly Node[]): (on: boolean) => void {
   return (on) => {
     for (const [mesh, own, copy] of meshes) mesh.material = on ? copy : own;
   };
+}
+
+/** The fading twins of the parts the rule cuts (`coverRock`) drawn as covers of it too (`rock`: a copy of each
+ *  twin's material as the rock's own copies are made, its opacity the fade's), so a slice easing out or back is
+ *  opened round him as the slice is. A plain blended twin, which the rule never opens, drew its rock whole over the
+ *  screen as the view turned round him (from play: "briefly geometry blocks after cam rotate"), and cut at once
+ *  instead, each slice the eye passed popped in or out (from play, beside the arch: "if you rotate camera here, you
+ *  will see flicker in this area"). Returns a switch between the copies and the twins' own (`TWIN_COVER`). */
+function coverTwins(twins: readonly Node[]): (on: boolean) => void {
+  const copies = new Map<LitMaterial, LitMaterial>();
+  const meshes: [Mesh, LitMaterial, LitMaterial][] = [];
+  for (const twin of twins) twin.traverse((node) => {
+    const mesh = node as Mesh;
+    const material = mesh.material as LitMaterial | undefined;
+    if (!mesh.isMesh || !material || Array.isArray(material)) return;
+    let copy = copies.get(material);
+    if (!copy) copies.set(material, copy = twinCover(material));
+    meshes.push([mesh, material, copy]);
+  });
+  return (on) => {
+    for (const [mesh, own, copy] of meshes) mesh.material = on ? copy : own;
+  };
+}
+
+/** A twin's blended material made a cover of the rule, its opacity at full its fade's base. It keeps the twin's own
+ *  blending (in layers, no depth written): written as the rock's covers write it, the light in the air past it read
+ *  the twin's depth out over the drop, and glowed there in the fog of what he can't see (`lab trialtunnel --glides`,
+ *  0.005 of white). */
+function twinCover(material: LitMaterial): LitMaterial {
+  const copy = seeThrough(material.clone(), 'rock');
+  copy.depthWrite = false;
+  copy.userData.fadeBase = 1;
+  copy.opacity = 1;
+  return copy;
 }
 
 /** The dark round the tunnel's canary (`lab trialtunnel --canary shroud`): `anyView` lets it fall over his
@@ -247,6 +284,13 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
     ? coverRock([...island.slices.map((s) => s.group), ...(portal ? [portal.stones] : []), tunnel.upper])
     : null;
   let rockCovered: boolean | null = null;
+  // (and the twins they ease through: the arch eases through its ghost, which is the rule's to thin)
+  const coveredFades = tunnel ? [...island.slices.map((s) => s.group), tunnel.upper].map(fading) : [];
+  const twinCovers = tunnel
+    ? coverTwins(island.fades.filter(({ part }) => fadeOf.has(part) && coveredFades.includes(fading(part)))
+      .map(({ twin }) => twin))
+    : null;
+  let twinsCovered: boolean | null = null;
   const archFade = portal ? new Fading([portal.stones, portal.glyphs], portal.ghost) : null;
   const capsFade = tunnel ? fading(tunnel.caps) : null;
   const fades: { step(dt: number): void }[] = [...fadeOf.values(), ...ghostFades, ...(archFade ? [archFade] : [])];
@@ -346,14 +390,15 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       // from high up, from play: "this geometry in my face from high up, is not expected". The ceiling and the
       // tunnel's roof still go whole from over them: a roof over the room he's in, the rule's own exception)
       if (rockCovers && rockCovered !== ROCK_COVER.on) rockCovers(rockCovered = ROCK_COVER.on);
+      const twinsByRule = ROCK_COVER.on && TWIN_COVER.on;
+      if (twinCovers && twinsCovered !== twinsByRule) {
+        twinCovers(twinsCovered = twinsByRule);
+        for (const fade of coveredFades) fade.materialsSwapped();
+      }
       const byRule = ROCK_COVER.on && !!tunnel && !close;
       wallsByRule = byRule;
-      // (under the rule, in a settled view, a slice goes and comes back at once: its twin it eases through is a
-      // blended copy the rule doesn't open, and as the view turned round him a slice coming back drew its rock
-      // whole over the screen till it was solid and the rule dropped it by the camera, from play: "this shows
-      // briefly when rotating the camera", "briefly geometry blocks after cam rotate, then renders fine": read in his
-      // own game, slice 15 drawn by its twin for 65 frames, 450 ms, each way. As the view glides, and without the
-      // rule, it eases)
+      // (under the rule a slice eases out and back through its twin, a cover of the rule too (`coverTwins`): cut at
+      // once as the view turned round him, it popped, from play "if you rotate camera here, you will see flicker")
       const atOnce = byRule && viewSettled() && SLICE_CUT_AT_ONCE.on;
       for (const s of sides) {
         const over = OVER_TUNNEL.includes(s.name);

@@ -12,6 +12,7 @@
 // pass of its own judged by the reading it plants for: the rock's ghost kept near the camera (`TUNE.coverGone` 0)
 // and the place's lights stronger, over every spot; the arch taken away under him, in the mouth.
 import type { Lab, Pictured, Report } from './lab';
+import type { Mesh, Node } from '../../../src/engine/api/index.ts';
 import { G } from '../../../src/state';
 import { faceCamera, setView, setZoom, settleCamera } from '../../../src/core/renderer';
 import { TUNE } from '../../../src/engine/globals';
@@ -25,6 +26,8 @@ import { builtRoom } from './roomFrame';
 import { toVillage } from './village';
 import { intoChamber } from './trialTunnel';
 import { holdCutFades } from './trialFades';
+import { flickered, slowTurn, slowTurnLine } from './trialFlicker';
+import { shaftCanary, shaftRead } from './trialShaft';
 
 /** A spot from play: where he stands (x, z), the way he faces, the zoom from above and the turns of the camera. */
 interface Spot {
@@ -43,10 +46,13 @@ interface Spot {
    *  geometry blocks after cam rotate, then renders fine": a slice cut as it turned eased out through its twin,
    *  which the houses' rule doesn't open, whole between the camera and him) */
   turning?: true;
+  /** whether the camera is turned once round him slowly first, each slice's cut read every frame (from play,
+   *  beside the arch either side: "if you rotate camera here, you will see flicker in this area") */
+  slow?: true;
 }
 
 /** What a turn reads, each held to its limit, a canary planted for each */
-type Reading = 'rock' | 'air' | 'turning';
+type Reading = 'rock' | 'air' | 'turning' | 'flicker' | 'shaft';
 
 /** A canary: what it plants (returning what puts it back), the reading it must be caught by, the spots it's read at
  *  (all where none are named) and what's said if it's missed. */
@@ -63,6 +69,8 @@ const CLOSEST = 0;
 const ON_THE_STEPS = 'on the steps, turned round';
 /** the spot in the mouth, turned to the steps, as play pictured the black wedges either side of them */
 const IN_THE_MOUTH = 'in the mouth, from the steps';
+/** the spot whose camera stands in the shaft of light over the stone */
+const SHAFT_SPOT = 'before the stone, facing the portal';
 /** the spots, as the owner's pictures stood */
 const SPOTS: readonly Spot[] = [
   { name: 'before the mouth', at: [-1.5, TUNNEL.mouth - 3.5], facing: 0, zoom: 0.6, turns: 8, rockMost: 0.15 },
@@ -85,6 +93,14 @@ const SPOTS: readonly Spot[] = [
   // of 12)
   { name: 'below the steps\' foot, turned round', at: [-0.3, TUNNEL.stairs[0] - 1.5], facing: Math.PI / 2,
     zoom: 0.8, turns: 4, rockMost: 0.3, turning: true },
+  // (from play, turning round him beside the arch, on its left and its right: the front's rock beside it flickered)
+  { name: 'left of the arch, turned slowly', at: [-2.6, TUNNEL.mouth - 1.4], facing: 0, zoom: 0.45, turns: 4,
+    rockMost: 0.3, slow: true },
+  { name: 'right of the arch, turned slowly', at: [2.6, TUNNEL.mouth - 1.4], facing: 0, zoom: 0.45, turns: 4,
+    rockMost: 0.3, slow: true },
+  // (from play, facing the portal from the floor before the stone, the camera in the shaft of light over it:
+  // "also found some geometry poking my eyes", "its the beam from above")
+  { name: SHAFT_SPOT, at: [-0.5, 8], facing: 0, zoom: 0.7, turns: 4, rockMost: 0.3 },
 ];
 /** the most light the air's lamps may add to a block of the frame (a share of white: over the chamber's floor and
  *  the steps 0.001 to 0.003; the place's lights read as 1 / d^2 close to them, 0.007 to 0.129, 0.088 at the
@@ -99,15 +115,23 @@ const ARCH_UNDER = (islandLive as { ARCH_UNDER?: { keptByRule: boolean } }).ARCH
 
 /** the switch of a slice cut at once in a settled view, where the commit has it (an A/B's other side may not) */
 const SLICE_CUT_AT_ONCE = (islandLive as { SLICE_CUT_AT_ONCE?: { on: boolean } }).SLICE_CUT_AT_ONCE ?? { on: false };
+/** the switch of the slices' twins made covers of the rule, where the commit has it */
+const TWIN_COVER = (islandLive as { TWIN_COVER?: { on: boolean } }).TWIN_COVER ?? { on: false };
 
-/** The turning canary: a slice the eye comes to stand outside of eased out, as before. */
-function turningCanary(): () => void {
-  const was = SLICE_CUT_AT_ONCE.on;
-  SLICE_CUT_AT_ONCE.on = false;
+/** A switch of the game's set to `value` while planted, put back after. */
+function planted(switched: { on: boolean }, value: boolean): () => void {
+  const was = switched.on;
+  switched.on = value;
   return () => {
-    SLICE_CUT_AT_ONCE.on = was;
+    switched.on = was;
   };
 }
+
+/** The turning canary: a slice eased out through a plain blended twin, which the rule doesn't open. */
+const turningCanary = (): (() => void) => planted(TWIN_COVER, false);
+/** The slow turn's canary: a slice cut and given back at once in a settled view, as the camera turn's fix before
+ *  had it. */
+const slowCanary = (): (() => void) => planted(SLICE_CUT_AT_ONCE, true);
 
 /** The rock's canary: the rock near the camera left its ghost, as before (`TUNE.coverGone` at `coverBack`). */
 function rockCanary(): () => void {
@@ -145,6 +169,21 @@ const CANARY_PASSES: readonly (readonly Canary[])[] = [
       spots: SPOTS.filter((spot) => spot.turning).map((spot) => spot.name),
       missed: 'the rock against the camera eased out as it turned read no more',
     },
+    {
+      plant: shaftCanary,
+      caughtBy: 'shaft',
+      spots: [SHAFT_SPOT],
+      missed: 'the shaft of light drawn whole round the camera read no more',
+    },
+  ],
+  // (apart: cut at once, no twin is drawn, and the turning canary's plain twin went unseen with it)
+  [
+    {
+      plant: slowCanary,
+      caughtBy: 'flicker',
+      spots: SPOTS.filter((spot) => spot.slow).map((spot) => spot.name),
+      missed: 'the slices cut at once as the view turned read no more',
+    },
   ],
 ];
 
@@ -159,19 +198,32 @@ interface SpotsRead {
 }
 
 /** A fresh read. */
-const noneRead = (): SpotsRead => ({ lines: [], problems: { rock: [], air: [], turning: [] } });
+const noneRead = (): SpotsRead => ({
+  lines: [],
+  problems: { rock: [], air: [], turning: [], flicker: [], shaft: [] },
+});
 
 /** how many frames a turn is swept over as a drag turns it, the rock read in each */
 const SWEEP_FRAMES = 12;
 
-/** a slice's twin it eases through (`cutFade.ts`), a blended copy the houses' rule never opens */
+/** a slice's twin it eases through (`cutFade.ts`), drawn under the houses' rule as a cover of it too */
 const SLICE_TWIN = /^rock \d+ fade$/;
 
-/** The slices' twins drawn now, by name. */
+/** Whether a mesh under `twin` is drawn in a plain blended material, which the houses' rule never opens. */
+function drawnPlain(twin: Node): boolean {
+  let plain = false;
+  twin.traverse((node) => {
+    const material = (node as Mesh).material as { seeThrough?: unknown } | undefined;
+    if ((node as Mesh).isMesh && material && !material.seeThrough) plain = true;
+  });
+  return plain;
+}
+
+/** The slices' twins drawn now as plain blended copies, by name (a twin the rule opens round him is none). */
 function twinsDrawn(): string[] {
   const drawn: string[] = [];
   builtRoom('trials').group.traverse((node) => {
-    if (SLICE_TWIN.test(node.name) && node.visible) drawn.push(node.name);
+    if (SLICE_TWIN.test(node.name) && node.visible && drawnPlain(node)) drawn.push(node.name);
   });
   return drawn;
 }
@@ -213,6 +265,12 @@ async function pictureSpot(lab: Lab, spot: Spot, out: Pictured[], read: SpotsRea
   settleCamera(G.player.pos);
   await lab.step(SETTLE);
   const name = spot.name.replace(/\W+/g, '-');
+  if (spot.slow) {
+    const turn = await slowTurn(lab, spot.facing);
+    read.lines.push(slowTurnLine(spot.name, turn));
+    const often = flickered(turn);
+    if (often.length > 0) read.problems.flicker.push(`${spot.name}: turned slowly, ${often.join(', ')} cut`);
+  }
   for (let turn = 0; turn < spot.turns; turn++) {
     const degrees = Math.round((turn * 360) / spot.turns);
     const yaw = spot.facing + (turn * Math.PI * 2) / spot.turns;
@@ -225,6 +283,9 @@ async function pictureSpot(lab: Lab, spot: Spot, out: Pictured[], read: SpotsRea
     await lab.step(SETTLE);
     const rock = await rockOverView(lab);
     const air = airBrightest(lab);
+    const shaft = shaftRead();
+    read.lines.push(`${spot.name}, turned ${degrees}: ${shaft.line}`);
+    if (shaft.problem) read.problems.shaft.push(`${spot.name}, turned ${degrees}: ${shaft.problem}`);
     const where = `${spot.name}, turned ${degrees}`;
     read.lines.push(`${where}: rock over the view ${percent(rock)}, the air's lamps at most ${air.toFixed(3)}`);
     if (rock > spot.rockMost) read.problems.rock.push(`${where}: rock over ${percent(rock)} of the view`);
@@ -262,6 +323,12 @@ function spotsOf(pass: readonly Canary[]): readonly string[] | undefined {
   return pass.flatMap((canary) => canary.spots ?? []);
 }
 
+/** `names` (every spot where none) kept to those whose name holds `only`. */
+function onlyThose(names: readonly string[] | undefined, only: string | null): readonly string[] | undefined {
+  if (only === null) return names;
+  return (names ?? SPOTS.map((spot) => spot.name)).filter((name) => name.includes(only));
+}
+
 /** A share of the spots: its `index`-th of `count`, from 1. */
 export interface SpotShare { index: number; count: number }
 
@@ -286,26 +353,31 @@ export function spotsShared(share: SpotShare | null): readonly string[] | undefi
 
 /** `lab trialzoom --spots`: the spots play found wrong, pictured turned round, the rock over the view read; with
  *  `share`, that share of them alone (its canaries are read at every spot). */
-export async function trialSpots(lab: Lab, canary = false, share: SpotShare | null = null): Promise<Report> {
+export async function trialSpots(lab: Lab, canary = false, share: SpotShare | null = null,
+  only: string | null = null): Promise<Report> {
   await toVillage(lab);
   await intoChamber(lab);
   setView('top');
   const moments: Pictured[] = [];
   if (!canary) {
-    const names = spotsShared(share);
+    const names = onlyThose(spotsShared(share), only);
     const read = await readSpots(lab, names, [], moments);
     const count = names?.length ?? SPOTS.length;
     const of = share ? ` (share ${share.index} of ${share.count})` : '';
     const lines = [`${moments.length} pictures at ${count} spots${of}`, ...read.lines];
-    const problems = [...read.problems.rock, ...read.problems.air, ...read.problems.turning];
+    const problems = Object.values(read.problems).flat();
     return { text: lines.join('\n'), problems, moments };
   }
   const lines: string[] = [];
   const missed: string[] = [];
   for (const [index, pass] of CANARY_PASSES.entries()) {
-    const read = await readSpots(lab, spotsOf(pass), pass, moments);
+    const read = await readSpots(lab, onlyThose(spotsOf(pass), only), pass, moments);
     lines.push(`canary pass ${index + 1}:`, ...read.lines);
     for (const planted of pass) {
+      if (onlyThose(planted.spots, only)?.length === 0) {
+        lines.push(`canary (${planted.caughtBy}, pass ${index + 1}): not read, its spots left out by --only`);
+        continue;
+      }
       const caught = read.problems[planted.caughtBy].length > 0;
       lines.push(`canary (${planted.caughtBy}, pass ${index + 1}): ${caught ? 'caught' : 'missed'}`);
       if (!caught) missed.push(`canary missed: ${planted.missed}`);

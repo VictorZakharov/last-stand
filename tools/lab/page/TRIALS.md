@@ -239,8 +239,19 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   once, as the rest of the command reads the cut, no twin was ever drawn, and the read passed the flash play saw
   ("briefly geometry blocks after cam rotate, then renders fine"). A frame recorder in his own game (`lab join`)
   found it: slice 15 drawn by its twin 65 frames, 450 ms, each way, as the view turned past it. A twin is a blended
-  copy the houses' rule doesn't open, so it stood whole over the screen. Any twin drawn as it turns is a problem;
-  its canary eases the slices as before (`SLICE_CUT_AT_ONCE` off): drawn 8 to 11 frames of 12 there, none now.
+  copy the houses' rule doesn't open, so it stood whole over the screen. A twin drawn plain as it turns is a
+  problem (a twin made a cover of the rule, `TWIN_COVER`, is opened round him as its slice is); its canary eases
+  through plain twins as before (`TWIN_COVER` off): drawn 8 to 11 frames of 12 there, none now.
+  The spots marked `slow` (either side of the arch, from play: "if you rotate camera here, you will see flicker")
+  turn the camera once round him two degrees a frame first (`trialFlicker.ts`), each slice's cut read every frame:
+  cut and given back more than once each is a flicker, and a switch whose twin isn't drawn within 3 frames after
+  is a pop (a fade steps before the room's cut, so the twin shows from the frame after). Every slice switches twice
+  a turn there, 4 or 5 of them; cut at once (the camera turn's fix before, its canary `SLICE_CUT_AT_ONCE` on, a pass
+  of its own: planted with the plain twins, no twin was drawn and those went unseen) every switch popped. Each spot
+  reads the shaft of light over the stone too (`trialShaft.ts`): the eye within 1 m past its foot's half width with it drawn
+  over 5% of its strength is a problem; before the stone facing the portal the eye stands 3.0 m from its axis
+  (drawn at 0.73 before, none now), its canary the shaft drawn whole there. `--only <text>` runs the spots whose
+  name holds it, and says a canary whose spots it left out unread.
   Below the steps' foot turned 270, the front's wall over the portal is 26 to 28% of the view, beyond him
   (`rockMost` 0.3 there).
 - `trialZoomRock.ts`: `lab trialzoom --rock` (about 60 s) stands him at each of the tunnel's stands from above at

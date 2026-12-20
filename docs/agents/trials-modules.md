@@ -137,9 +137,17 @@ Paths in each section are relative to the directory named there. See [the scene 
   by the eye's side of the mouth (`overMouth`): turning the camera across it faded them in and out, and their fade's
   twins, blended copies the rule doesn't open, drew the rock whole over the passage until the fade ended ("the
   passage to the right (up the stairs) sometimes disappears briefly... while geometry thinning settles"). For the
-  same twins a slice goes and comes back at once under the rule while the view is settled (`SLICE_CUT_AT_ONCE`,
-  `Fading.now`): turned round him below the steps, slice 15 eased through its twin for 450 ms, whole over the
-  view ("briefly geometry blocks after cam rotate", read in his own game by `lab join`). The
+  same twins a slice went and came back at once under the rule for a while (`SLICE_CUT_AT_ONCE`, now a canary):
+  turned round him below the steps, slice 15 eased through its twin for 450 ms, whole over the view ("briefly
+  geometry blocks after cam rotate", read in his own game by `lab join`); cut at once, each slice the turning eye
+  passed popped in or out beside the arch ("if you rotate camera here, you will see flicker in this area"). Now the
+  twins of what the rule cuts are covers of the rule too (`coverTwins`, `TWIN_COVER`: a copy of each twin's
+  material marked as the rock's own covers are, its opacity the fade's, `Fading.materialsSwapped`; it keeps the
+  twin's blending, no depth written: written, the light in the air read it out past the drop and glowed in the fog,
+  `lab trialtunnel --glides`), so a slice eases out and back opened round him as it stands. The shaft of light over the stone goes as the camera stands in it
+  (`shaftInEye.ts`: from 4 m of its axis in to 1.5 m past its foot's half width; from above before the stone its
+  planes were a veil over the frame, "its the beam from above, we need to hide it too, when its directly in the
+  eye"). The
   cave's rock near the camera is dropped whole, its ghost too (`nearGone`, `docs/agents/sight.md`'s three
   rules): before the mouth turned across it, its ghost lay over the passage ("unless obstacle touches the camera").
   The tunnel's closest zoom keeps the camera over its walls' tops (`TUNNEL_ZOOM.least`, 0.34): at the game's closest

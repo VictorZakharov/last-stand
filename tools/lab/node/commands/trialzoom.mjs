@@ -43,6 +43,7 @@ export default {
       usage: 'k/n',
       help: 'with --spots, its k-th share of n, the spots dealt by their turns (`lab check` runs each a job)',
     },
+    only: { kind: 'text', usage: 'text', help: 'with --spots, only the spots whose name holds it' },
     film: { kind: 'switch', help: 'film him walked out of the tunnel from above, the room\'s cut fading' },
     canary: {
       kind: 'switch',
@@ -61,7 +62,9 @@ export default {
     const rock = Boolean(options.rock);
     const spots = Boolean(options.spots);
     const share = shareOf(options.share, spots);
-    const asked = { canary: Boolean(options.canary), cover: Boolean(options.cover), film, same, rock, spots, share };
+    const only = onlyOf(options.only, spots);
+    const canary = Boolean(options.canary);
+    const asked = { canary, cover: Boolean(options.cover), film, same, rock, spots, share, only };
     return side.command('trialZoom', asked);
   },
   finish(results, options, session) {
@@ -72,6 +75,13 @@ export default {
   problemsOf: problemsIn,
   pictures: picturePairs,
 };
+
+/** `--only text` read: the spots whose name holds it, or null for them all. */
+function onlyOf(text, spots) {
+  if (text === undefined) return null;
+  if (!spots) throw labError('trialzoom --only: with --spots');
+  return String(text);
+}
 
 /** `--share k/n` read: the spots' k-th share of n, or null for them all. */
 function shareOf(text, spots) {

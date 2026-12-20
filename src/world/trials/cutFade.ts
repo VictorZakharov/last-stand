@@ -78,7 +78,7 @@ export class Fading {
   /** its share shown now, and the share it's going to */
   shown = 1;
   wanted = 1;
-  private readonly materials: { material: Material; base: number }[];
+  private materials: { material: Material; base: number }[];
 
   constructor(private readonly solid: readonly Node[], private readonly twin: Node) {
     this.materials = fadingMaterials(twin);
@@ -88,6 +88,10 @@ export class Fading {
   step(dt: number): void {
     const most = CUT_FADE.rate * dt;
     this.shown += Math.max(-most, Math.min(most, this.wanted - this.shown));
+  }
+  /** Its twin's materials read again, once they've been swapped (the houses' rule's covers and back). */
+  materialsSwapped(): void {
+    this.materials = fadingMaterials(this.twin);
   }
 
   /** The share it goes to; at once under a harness's hold. */
