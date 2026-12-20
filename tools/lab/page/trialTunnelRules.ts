@@ -35,6 +35,9 @@ export interface Eye {
   lit: number;
   /** the share of the frame his showing changes (null: no hero drawn, the headless host's) */
   hero: number | null;
+  /** his body drawn: the share of the frame he changes at all, and how much a pixel of his changes on average (light,
+   *  0 to 1), null where no hero is drawn (one host's line beside another's says where their pictures of him part) */
+  drawn: HeroDrawn | null;
   /** the room's meshes shown round the tunnel, by name */
   shown: string[];
   /** how much of the chamber its stand opens onto */
@@ -46,7 +49,20 @@ export interface Eye {
 }
 
 /** What an eye's frames read: see `Eye`. */
-export interface Framed { lit: number; hero: number | null; shown: string[]; capped: boolean; lights: number }
+export interface Framed {
+  lit: number;
+  hero: number | null;
+  drawn: HeroDrawn | null;
+  shown: string[];
+  capped: boolean;
+  lights: number;
+}
+
+/** His body as drawn at an eye: the share of the frame it changes at all, and its pixels' mean change of light. */
+export interface HeroDrawn { share: number; change: number }
+
+/** the least change of light that counts as his drawing a pixel at all (a level of an 8-bit frame's darkest) */
+const ANY_CHANGE = 1e-5;
 
 /** What every stand tried every way found: the eyes outside the passage, and how many were read. */
 export interface Along { outside: Eye[]; read: number }
@@ -197,6 +213,22 @@ function changedShare(one: Canvas, other: Canvas): number {
   return changed / read;
 }
 
+/** His body as drawn between two frames, the one with him and the one without (`HeroDrawn`). */
+function heroDrawn(withHim: Canvas, without: Canvas): HeroDrawn {
+  let changed = 0, read = 0, summed = 0;
+  for (let y = 0; y < withHim.height; y += SAMPLE) {
+    for (let x = 0; x < withHim.width; x += SAMPLE) {
+      read++;
+      const at = (y * withHim.width + x) * 4;
+      const change = Math.abs(pixelLight(withHim, at) - pixelLight(without, at));
+      if (change <= ANY_CHANGE) continue;
+      changed++;
+      summed += change;
+    }
+  }
+  return { share: changed / read, change: changed ? summed / changed : 0 };
+}
+
 /** The tunnel's own parts in the room, by name (tunnel.ts' and the room's): its passage, its roof, its walls' caps and
  *  the veil over the chamber. */
 const TUNNEL_PARTS = ['tunnel', 'tunnel roof', 'tunnel caps', 'chamber veil'];
@@ -277,7 +309,8 @@ export async function framesAt(room: Room, canary: TunnelCanary | null, opens: n
     for (const part of room.group.children) if (!tunnel.includes(part) && !isLight(part)) part.visible = false;
     const alone = await draw();
     const heroShare = withHim ? changedShare(withHim, played) : null;
-    return { lit: litShare(played, alone), hero: heroShare, shown, capped, lights };
+    const drawn = withHim ? heroDrawn(withHim, played) : null;
+    return { lit: litShare(played, alone), hero: heroShare, drawn, shown, capped, lights };
   } finally {
     holdAdaptation(false);
     for (const [part, shown] of kept) part.visible = shown;
@@ -315,6 +348,23 @@ function eyeLine(eye: Eye): string {
   return `${eye.stand}, ${eye.tried}, turned ${turned} degrees: ${at} ${eye.outside}: ${read}${shown}`;
 }
 
+/** How much of the frame his showing changes from the eyes outside the passage at a stand that show his body, least
+ *  to most: one host's line beside another's says where their pictures of him part. */
+function heroAtStand(stand: string, outside: readonly Eye[]): string {
+  const eyes = outside.filter((eye) => eye.stand === stand && bodyShown(eye) && eye.hero !== null && eye.drawn);
+  if (!eyes.length) return `  ${stand}: no eye outside the passage shows him`;
+  const showing = spanOf(eyes.map((eye) => eye.hero! * 100), 3);
+  const drawn = spanOf(eyes.map((eye) => eye.drawn!.share * 100), 3);
+  const change = spanOf(eyes.map((eye) => eye.drawn!.change), 4);
+  return `  ${stand}: his showing ${showing}% of the frame, drawn over ${drawn}%, a pixel of his changed by `
+    + `${change} (${eyes.length} eyes)`;
+}
+
+/** The least and the most of `values`, said to `digits` places. */
+function spanOf(values: number[], digits: number): string {
+  return `${Math.min(...values).toFixed(digits)} to ${Math.max(...values).toFixed(digits)}`;
+}
+
 /** A rule every eye outside the passage is held to: its name, the eyes that break it, the canary that must, and
  *  whether it reads his body (none where no hero is drawn). */
 interface Rule { name: string; broken: (eye: Eye) => boolean; canary: TunnelCanary; readsHero?: boolean }
@@ -339,14 +389,17 @@ export function judged(along: Along, canary: TunnelCanary | null, tries: readonl
   const most = `at most ${LIT_SHARE * 100}%`;
   lines.push(`the most lit round him, shut off from the chamber: ${(worst * 100).toFixed(2)}% (${most})`);
   const seen = outside.filter((eye) => fromAbove(eye) && eye.opens > OPENS_SEEN);
-  const least = seen.length ? Math.min(...seen.map((eye) => eye.lit)) : 0;
+  const leastEye = seen.reduce<Eye | null>((low, eye) => (low && low.lit <= eye.lit ? low : eye), null);
+  const least = leastEye ? leastEye.lit : 0;
   lines.push(`the least of the chamber seen from above where it's opened onto: ${(least * 100).toFixed(2)}%`
     + ` (at least ${SEEN_SHARE * 100}%, ${seen.length} eyes)`);
+  if (leastEye) lines.push(`  read at ${eyeLine(leastEye)}`);
   if (!outside.length) problems.push('no eye stood outside the passage: nothing was read');
   if (tries.some((tried) => tried.view === 'top') && !seen.length) {
     problems.push('no eye from above stood over a stand that opens onto the chamber');
   }
   const heroRead = outside.some((eye) => eye.hero !== null);
+  if (heroRead) for (const at of stands()) lines.push(heroAtStand(at.name, outside));
   for (const rule of RULES) {
     if (rule.readsHero && !heroRead) {
       lines.push(`not read: whether any ${rule.name} (no hero drawn)`);

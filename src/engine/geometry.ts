@@ -94,7 +94,7 @@ export class Geometries {
     const color = attributes.color;
     // (the same vertices moved, none added or taken: written into the buffer it has. Made anew, the hero's cloth and a
     // blade's trail were three meshes made and dropped every frame)
-    if (entry?.id && sameShape && entry.indexVersion === (index?.version ?? 0) && !core.tape) {
+    if (entry?.id && sameShape && entry.indexVersion === (index?.version ?? 0) && !core.tapeFrozen) {
       const set = core.engine.set_mesh_vertices(entry.id, floatsOf(position), floatsOf(attributes.normal),
         floatsOf(attributes.uv), floatsOf(color), color?.itemSize ?? 3);
       core.freshViews();
@@ -163,7 +163,7 @@ export class Geometries {
     const core = this.core;
     const gen = this.forgetGen;
     const dispose = entry?.dispose ?? geometry.onDispose(() => {
-      if (this.forgetGen !== gen || core.tape) return;
+      if (this.forgetGen !== gen || core.tapeFrozen) return;
       const held = this.geometries.get(geometry);
       if (!held) return;
       this.geometries.delete(geometry);

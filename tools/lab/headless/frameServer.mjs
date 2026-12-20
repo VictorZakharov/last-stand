@@ -5,8 +5,9 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-/** Where Bulwark's checkout is (`BULWARK` overrides it), and the target folder its serve is built into. */
-const BULWARK = process.env.BULWARK ?? 'G:/Git/bulwark';
+/** Bulwark's checkout the server is built from (`BULWARK` overrides it): a worktree of its own on Bulwark's main,
+ *  as Bulwark's own checkout is some session's branch, and the target folder its serve is built into. */
+const BULWARK = process.env.BULWARK ?? 'G:/Git/bulwark-serve';
 const TARGET = process.env.BULWARK_TARGET ?? path.join(BULWARK, 'target-serve');
 
 /** The word each answer starts with. */
@@ -17,11 +18,14 @@ const HEAD_BYTES = 4 + 4 * 5 + 4 * 2;
 /** The serve binary's path, built by `cargo build --profile harness --bin serve` into `TARGET`. */
 export function serveBinary() {
   const binary = path.join(TARGET, 'harness', process.platform === 'win32' ? 'serve.exe' : 'serve');
-  if (!existsSync(binary)) {
-    const how = `cd ${BULWARK} && CARGO_TARGET_DIR=${TARGET} cargo build --profile harness --bin serve`;
-    throw new Error(`lab: no frame server at ${binary}: build it (${how})`);
-  }
+  if (!existsSync(binary)) throw new Error(`lab: no frame server at ${binary}: build it (${howToBuild()})`);
   return binary;
+}
+
+/** The commands that make the server's worktree on Bulwark's main and build the server in it. */
+function howToBuild() {
+  const worktree = existsSync(BULWARK) ? '' : `git -C G:/Git/bulwark worktree add --detach ${BULWARK} origin/main && `;
+  return `${worktree}cd ${BULWARK} && CARGO_TARGET_DIR=${TARGET} cargo build --profile harness --bin serve`;
 }
 
 /**
