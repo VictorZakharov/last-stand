@@ -14,6 +14,8 @@ on:
       - 'src/**'
       - 'public/**'
       - 'index.html'
+      - 'play.html'
+      - 'docs/screenshots/*.jpg'
       - 'vite.config.ts'
       - 'tsconfig.json'
       - 'package.json'

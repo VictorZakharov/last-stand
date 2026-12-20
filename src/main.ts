@@ -219,6 +219,9 @@ const drawn = async (): Promise<void> => {
 };
 
 async function boot() {
+  // On a launch from home, leave the short crest zoom clear of the texture workers and GPU
+  // startup. Direct visits and reduced-motion launches start immediately as before.
+  if (document.activeViewTransition) await document.activeViewTransition.finished;
   // (a page hidden while it loads keeps the boot's pace: core/hiddenBoot.ts)
   // (`?bootPace=0` the boot as it was, the canary of `npm run stalls -- --scenario boot --covered`)
   if (!location.search.includes('bootPace=0')) keepBootPaceHidden(loadingLeft);

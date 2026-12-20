@@ -13,5 +13,7 @@ RUN BUILD_SHA="$SOURCE_COMMIT" BUILD_PREVIEW=1 npx vite build
 
 FROM nginxinc/nginx-unprivileged:1.29-alpine
 COPY server/game-preview/nginx.conf /etc/nginx/conf.d/default.conf
+COPY server/game-preview/presence.js /etc/nginx/presence.js
 COPY --from=build /src/dist /usr/share/nginx/html
 EXPOSE 8080
+CMD ["nginx", "-g", "load_module /usr/lib/nginx/modules/ngx_http_js_module.so; daemon off;"]

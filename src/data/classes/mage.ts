@@ -2,7 +2,7 @@
 // A class = base stats + a skill loadout + a model id + starter gear.
 // Each skill's `impl` names a behavior registered in src/combat/skills/index.ts;
 // every other field is tuning data read by that behavior.
-import type { ClassDef } from '../../types';
+import type { ClassDef } from '../../types.ts';
 
 const mage: ClassDef = {
   id: 'mage',

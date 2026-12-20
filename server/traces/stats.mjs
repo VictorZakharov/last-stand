@@ -137,6 +137,7 @@ export function statsService(settings, { log, clock = Date.now, db = null }) {
       online: sql(`INSERT INTO stat_online (day, kind, slot, count) VALUES (?, ?, ?, ?)
         ON CONFLICT (day, kind, slot) DO UPDATE SET count = MAX(count, excluded.count)`),
       last: sql('SELECT at, counted, kind FROM stat_last WHERE id = ?'),
+      onlineNow: sql('SELECT kind, COUNT(*) AS n FROM stat_last WHERE at > ? GROUP BY kind'),
       setLast: sql(`INSERT INTO stat_last (id, kind, at, counted) VALUES (?, ?, ?, ?)
         ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, at = excluded.at, counted = excluded.counted`),
       dropLast: sql('DELETE FROM stat_last WHERE id = ?'),
@@ -288,13 +289,19 @@ export function statsService(settings, { log, clock = Date.now, db = null }) {
     });
   }
 
+  /** The landing page needs only the live count, without reading any of the dashboard's history. */
+  function onlineNow(now = clock()) {
+    const online = { live: 0, test: 0 };
+    for (const row of q.onlineNow.all(now - ONLINE_NOW)) {
+      online[row.kind] = Number(row.n);
+    }
+    return online;
+  }
+
   /** The dashboard's read: online now, active players by day, week and month, and each of the last `span` days. */
   function read(span) {
     const now = clock();
-    const online = { live: 0, test: 0 };
-    for (const row of db.prepare('SELECT kind, COUNT(*) AS n FROM stat_last WHERE at > ? GROUP BY kind').all(now - ONLINE_NOW)) {
-      online[row.kind] = Number(row.n);
-    }
+    const online = onlineNow(now);
     const activeOver = (kind, days) => Number(db.prepare(
       'SELECT COUNT(DISTINCT id) AS n FROM stat_ids WHERE kind = ? AND day > ? AND day <= ?',
     ).get(kind, dayOf(now - days * DAY), dayOf(now)).n);
@@ -361,5 +368,5 @@ export function statsService(settings, { log, clock = Date.now, db = null }) {
   /** Closes the database if this service opened it. */
   const close = () => { if (owned) db.close(); };
 
-  return { load, allowed, take, roomAllowed, takeRoom, read, prune, close };
+  return { load, allowed, take, roomAllowed, takeRoom, onlineNow, read, prune, close };
 }

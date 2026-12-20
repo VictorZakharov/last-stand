@@ -17,12 +17,14 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.ogg': 'audio/ogg',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
+  '.wasm': 'application/wasm',
   '.txt': 'text/plain; charset=utf-8',
 };
 /** how long the browser keeps a file before it revalidates it (s), as Pages has it */
@@ -95,7 +97,7 @@ export class StaticHost {
       root = folderRoot;
       relative = relative.slice(folder.length);
     }
-    return fileIn(root, relative || 'index.html');
+    return fileIn(root, relative === 'play' ? 'play.html' : relative || 'index.html');
   }
 
   /** The build's 404.html, which Pages serves for a path it has nothing for, or null. */

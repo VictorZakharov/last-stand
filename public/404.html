@@ -40,10 +40,10 @@
     const at = parts[1] === 'pr-preview' ? 1 : 0;
     const site = at === 1 ? `/${parts[0]}/` : '/';
     const preview = parts[at] === 'pr-preview' && /^pr-\d+$/.test(parts[at + 1] ?? '');
-    const target = preview && parts.length > at + 2 ? `${site}pr-preview/${parts[at + 1]}/` : site;
+    const target = preview && parts.length > at + 2 ? `${site}pr-preview/${parts[at + 1]}/` : site + 'play';
     document.getElementById('target').href = target;
     // (the site's own page missing would bring this page back: it stays, with the link)
-    if (target !== location.pathname) location.replace(target);
+    if (target !== location.pathname) location.replace(target + location.search + location.hash);
   })();
 </script>
 </body>

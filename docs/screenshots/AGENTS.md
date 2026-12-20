@@ -4,6 +4,7 @@ The README's screenshots (where else pictures may be committed: the root's Produ
 
 - **The screenshots** (`village`, `campfire`, `hall`, `stash`, `forest`, `crypt`, `choice`, `party`, `down`) are `npm run lab -- readme --screen 1600x900@1 --class mage`, and `forest` with `--class warrior --shots forest` (`tools/lab/COMMANDS.md`'s `readme`: what each poses). It writes PNGs to `tools/lab/out/readme`; save each here as a JPEG at quality 86 (150 to 460 KB at 1600x900; the PNGs are 2 MB each).
 - **The key diagrams** (`keys-<class>.png`) are `npm run icons -- keys`, read from the classes' data (`tools/icons/README.md`).
+- **The home page** (`landing.jpg`) is the 1200 × 630 link preview, made by `npm run lab -- landing` after a build and copied here from `tools/lab/out/landing`. The game at /play retains its own picture.
 
 What a picture is for:
 

@@ -14,9 +14,6 @@ import type { Plugin } from 'vite';
 const NOT_FOUND = '404.html';
 // the build the host serves now (vite.config.ts `buildVersion`): read past every cache, never precached
 const VERSION = 'version.json';
-// the picture a link to the game unfurls with (index.html's og:image): the sites' crawlers fetch it, the game never
-// does, so never precached (239 KB a player would download for nothing)
-const SHARE = 'share.jpg';
 // the music (src/core/musicStream.ts): its chunks fetched as they play and its whole MP3s where Opus can't be decoded,
 // never all at install (the music was half of what a first visit downloaded); each kept once fetched, for offline
 const MUSIC = /\.(webm|mp3)$/;
@@ -37,17 +34,27 @@ export function pwa(): Plugin {
         const source = new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render().asPng();
         this.emitFile({ type: 'asset', fileName, source });
       }
-      const files = [...new Set([...Object.keys(bundle), ...ICONS.map(([f]) => f), ...readdirSync(publicDir)])]
+      // A directory (e.g. the preview-only chair field) returns a 404 and aborts the whole cache.addAll.
+      const publicFiles = readdirSync(publicDir, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
+      const files = [...new Set([...Object.keys(bundle), ...ICONS.map(([f]) => f), ...publicFiles])]
         // (three's WebGPU build among them: the engine draws on WebGPU alone, and left out as a renderer no player
         // chose, a page of an older build asked for its chunk where no cache held it and the host had it no more,
         // #856: "Failed to fetch dynamically imported module: .../assets/three-webgpu-Dq2KBQmG.js"; the optional
         // WebGL2 fallback bundle `assets/bulwark-webgl*` stays out of install precaching and is cached on demand
         // only on devices that fall back to it, guaranteeing 0 KB extra download for WebGPU users; and a skill's recorded
         // sounds, `assets/sfx-`, fetched as a hero first has the skill: `src/core/clips.ts`)
-        .filter((f) => !f.endsWith('.map') && f !== NOT_FOUND && f !== VERSION && f !== SHARE
+        // The gallery and the social card (share.jpg) are never needed to play.
+        .filter((f) => !f.endsWith('.map') && !f.endsWith('.jpg') && !f.includes('-thumb-') && f !== NOT_FOUND && f !== VERSION
           && !f.startsWith('assets/gear-') && !f.startsWith('assets/portrait-') && !f.startsWith('assets/bulwark-webgl') && !MUSIC.test(f)).sort();
-      const html = bundle['index.html'];
-      const version = createHash('sha256').update(files.join('\n')).update(html && 'source' in html ? html.source : '').digest('hex').slice(0, 12);
+      const hash = createHash('sha256').update(files.join('\n'));
+      for (const name of publicFiles) {
+        if (files.includes(name)) hash.update(readFileSync(join(publicDir, name)));
+      }
+      for (const name of ['index.html', 'play.html']) {
+        const html = bundle[name];
+        if (html && 'source' in html) hash.update(html.source);
+      }
+      const version = hash.digest('hex').slice(0, 12);
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorker(version, files) });
     },
   };
@@ -102,7 +109,9 @@ self.addEventListener('fetch', (e) => {
   // PR previews live under the production scope but have workers of their own
   if (url.pathname.slice(SCOPE.length).startsWith('pr-preview/')) return;
   // OAuth's return window must never bootstrap the game, even if the network drops on the way back.
-  const fallback = url.pathname === SCOPE + 'google-signin.html' ? './google-signin.html' : './';
+  const route = url.pathname.slice(SCOPE.length);
+  const fallback = route === 'google-signin.html' ? './google-signin.html'
+    : route === 'play' || route === 'play.html' ? './play.html' : './';
   e.respondWith(req.mode === 'navigate' ? page(req, fallback) : file(req));
 });
 
@@ -118,10 +127,11 @@ async function page(req, fallback) {
   return hit || net;
 }
 
-// built files: from any build's cache (ignoreVary: module scripts send an Origin header the precache
-// requests lacked; ignoreSearch: built files never vary), else the network
+// A fixed public name (e.g. loading-shield.webp) may have different bytes in the previous cache.
+// Only content-hashed assets can safely come from an older build.
 async function file(req) {
-  const hit = await caches.match(req, { ignoreSearch: true, ignoreVary: true });
+  const hashed = new URL(req.url).pathname.startsWith(SCOPE + 'assets/');
+  const hit = await caches.match(req, { ignoreSearch: true, ignoreVary: true, cacheName: hashed ? undefined : CACHE });
   if (hit) return hit;
   const response = await fetch(req);
   // Optional item sheets, portraits, the WebGL2 fallback bundle and the music stay out of install downloads,

@@ -10,6 +10,8 @@ import { isCoop } from '../net/role';
 import { serverHttp } from '../net/transport';
 import { accountPlayId } from '../loot/cloud';
 
+declare const __DEV_TOOLS__: boolean;
+
 /** the player's choice, and the browser's id */
 const CHOICE_KEY = 'last-stand-play-stats';
 const ID_KEY = 'last-stand-play-id';
@@ -63,11 +65,25 @@ export const sendsStats = (): boolean => !import.meta.env.DEV && !navigator.webd
 
 let sessionStarted = false;
 
+function notifyHome(response: Response): void {
+  if (response.ok && typeof BroadcastChannel !== 'undefined') {
+    const channel = new BroadcastChannel('last-stand-online');
+    channel.postMessage('refresh');
+    channel.close();
+  }
+}
+
 /** One beat, if the player allows it and the tab shows. Fails quietly: stats never get in the game's way. */
 async function beat(): Promise<void> {
   if (document.visibilityState !== 'visible' || playStats() === 'off') return;
   const who = idOf();
   if (!who) return;
+  // Only in a Dokci build. The preview's own counter needs just this origin's anonymous id.
+  if (typeof __DEV_TOOLS__ !== 'undefined' && __DEV_TOOLS__) {
+    fetch('./traces/online', {
+      method: 'POST', body: who.id, credentials: 'omit', signal: AbortSignal.timeout(TIMEOUT_MS),
+    }).then(notifyHome).catch(() => undefined);
+  }
   // signed in: counted as the account (the same on every device), the browser's id as `was`, which the service
   // folds into it (its days before the sign-in count the account, never both)
   const account = await accountPlayId().catch(() => null);
@@ -80,6 +96,8 @@ async function beat(): Promise<void> {
   // (a plain request: a string body, no headers of its own, no cookies, so no preflight)
   fetch(`${serverHttp()}/traces/beat`, {
     method: 'POST', body, cache: 'no-store', credentials: 'omit', keepalive: true, signal: AbortSignal.timeout(TIMEOUT_MS),
+  }).then(response => {
+    if (typeof __DEV_TOOLS__ === 'undefined' || !__DEV_TOOLS__) notifyHome(response);
   }).catch(() => undefined);
 }
 

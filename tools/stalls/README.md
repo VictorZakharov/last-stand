@@ -8,9 +8,9 @@ stalls are the real browser's, at its own pace.
 
 ```bash
 npm run stalls                                   # this tree built and served, a 45 s fight in headless Chrome
-npm run stalls -- --url https://last-stand.cc/      # production
-npm run stalls -- --url https://pr-194.ls.wellscoped.dev/,https://last-stand.cc/
-npm run stalls -- --url this,https://last-stand.cc/  # this tree, then production
+npm run stalls -- --url https://last-stand.cc/play      # production
+npm run stalls -- --url https://pr-194.ls.wellscoped.dev/play,https://last-stand.cc/play
+npm run stalls -- --url this,https://last-stand.cc/play  # this tree, then production
 npm run stalls -- --headed --links --seconds 30  # a window on the screen, every program built listed
 npm run stalls -- --variants base,cpuCanvas      # the page as it is, then every 2D canvas drawn on the CPU
 npm run stalls -- --scenario boot --variants base,noParallelCompile  # then WebGL without parallel shader links
@@ -35,7 +35,7 @@ npm run stalls -- --scenario drag --seconds 14 --js  # the window cut to 2/3 of 
 npm run stalls -- --scenario news --seconds 5 --js --listed 30  # What's new opened, then the wheel over its columns
 npm run stalls -- --scenario hall --seconds 12 --listed 60 --js --return  # into the hall of heroes, a hero chosen there
 npm run stalls -- --scenario boot --cold-return --stay --seconds 6 --read @tools/stalls/walks/coopRoom.js --url "this?net=local"  # a co-op room opened soon after a return's lobby shows
-npm run stalls -- --scenario boot --url this,https://last-stand.cc/ --rounds 3  # the boot
+npm run stalls -- --scenario boot --url this,https://last-stand.cc/play --rounds 3  # the boot
 npm run stalls -- --scenario boot --cpu-slowdown 4 --js   # on a phone's CPU, its JS by function
 npm run stalls -- --scenario boot --url this,ref:HEAD~2 --rounds 3  # this tree beside a commit of its own
 npm run stalls -- --url "this,this?farDetail=0" --rounds 4 --js  # a switch of the game's, in turns, one build

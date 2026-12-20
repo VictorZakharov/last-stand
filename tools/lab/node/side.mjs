@@ -237,7 +237,7 @@ async function whyFailed(response) {
 const REPO_PORT = 5190;
 const OTHER_PORT = 5191;
 /** a change here boots this tree's page afresh before the next command */
-const WATCHED = /[\\/](src|tools[\\/]lab[\\/]page)[\\/]|[\\/]index\.html$/;
+const WATCHED = /[\\/](src|tools[\\/]lab[\\/]page)[\\/]|[\\/](index|play)\.html$/;
 /** the dev server's own config and what it reads: a change here starts this tree's server afresh, then the page */
 const SERVER_CONFIG = /[\\/](vite\.config\.ts|package(-lock)?\.json|scripts[\\/]pwa\.ts)$/;
 /** What this tree's server never watches, from the tree's root: scratch, other checkouts and generated harness
@@ -593,7 +593,7 @@ export class Side {
       else process.env.BUILD_SHA = buildSha;
     }
     await this.server.listen();
-    this.url = this.server.resolvedUrls.local[0];
+    this.url = this.server.resolvedUrls.local[0] + (existsSync(join(this.root, 'play.html')) ? 'play' : '');
     if (this.isRepo) this.server.watcher.on('all', (_event, file) => this.sourceChanged(file));
   }
 

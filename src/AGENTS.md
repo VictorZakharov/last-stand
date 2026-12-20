@@ -4,7 +4,9 @@ The game itself, booted by `main.ts`.
 
 The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory under this one has an AGENTS.md of its own.
 
-- `main.ts`: the entry point. Boots every system (behind the loading screen, yielding between steps) and owns the main loop and the flow between the lobby and a run: the lobby's sandbox and practice, starting and leaving a run, the bank and continue choices, a class or save slot switch, the views, and the music wanted where the player is.
+- `landing.ts`: the public home at / (`index.html`, `ui/styles/landing.scss`). Keep it independent of the game. Its What's new is a selection of major additions written for visitors in the HTML. Refresh those highlights when a feature changes what visitors can play. Play shares the visible crest with `play.html`'s actual loader during navigation. Run `npm run lab -- landing --film` after a build.
+- `landingGallery.ts`: the home page's screenshot dialog. Measure both ends of the zoom from the active image and its thumbnail. The next slide follows the pointer, with resistance at either end. Exercise both directions and skill swipes on touch with `npm run lab -- landing --launch`.
+- `main.ts`: the game at /play (`play.html`). Boots every system (behind the loading screen, yielding between steps) and owns the main loop and the flow between the lobby and a run: the lobby's sandbox and practice, starting and leaving a run, the bank and continue choices, a class or save slot switch, the views, and the music wanted where the player is.
 - `state.ts`: `G`, the shared mutable state systems read and write instead of passing long parameter lists. Keep it flat and documented.
 - `events.ts`: a typed event bus, so systems react to each other without importing each other.
 - `types.ts`: the shared types, data definitions (`SkillDef`, `ClassDef`, `EnemyDef`, `Item`...) and runtime ones (`Model`, `Effect`...). Type new data against them.

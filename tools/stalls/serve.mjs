@@ -3,6 +3,7 @@
 // exports one (`tools/lab/node/commits.mjs`: no worktree, its packages this tree's), each served by Vite's preview
 // server on a port of its own.
 import { build, preview } from 'vite';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { exportCommit, exportedTreePaths } from '../lab/node/commits.mjs';
 
@@ -35,7 +36,7 @@ async function serveBuild(root, outDir, { named = false, exported = null } = {})
     preview: { port: PORT, strictPort: false, open: false },
   });
   return {
-    url: server.resolvedUrls.local[0],
+    url: server.resolvedUrls.local[0] + (existsSync(join(distDir, 'play.html')) ? 'play' : ''),
     distDir,
     close: () => server.close(),
   };

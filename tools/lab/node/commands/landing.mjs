@@ -1,0 +1,485 @@
+// Public home page against the built site in a Pages subfolder. No game boot or production traffic.
+import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { setTimeout as wait } from 'node:timers/promises';
+import { gzipSync } from 'node:zlib';
+import { OUT, REPO } from '../paths.mjs';
+
+const SIZES = [
+  [1440, 900], [3840, 2160], [1920, 1080], [1366, 768], [1280, 720], [1180, 820], [1024, 700],
+  [820, 1180], [844, 390], [832, 384], [751, 298], [720, 545], [628, 545], [420, 560],
+  [390, 844], [384, 832], [360, 740], [320, 568],
+];
+
+/** The play links must stay under the deployed base. A link back to the landing page is the canary. */
+function badLinks(base) {
+  return [...document.querySelectorAll('a.play')].filter((link) => link.href !== base + 'play').length;
+}
+
+/** Install in a fresh scope and read the actual offline navigation responses. No renderer needed. */
+async function offlineRoutes(page, url) {
+  const start = await page.evaluate(async () => {
+    const manifest = await (await fetch('./manifest.webmanifest')).json();
+    const old = await caches.open('last-stand:' + location.pathname + ':older');
+    await old.put('./loading-shield.webp', new Response('old logo'));
+    await navigator.serviceWorker.register('./sw.js');
+    return new URL(manifest.start_url, location.href).href;
+  });
+  if (start !== url + 'play') throw new Error(`unexpected install URL ${start}`);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 10000 });
+  const current = await page.evaluate(async () => {
+    const logo = await (await fetch('./loading-shield.webp')).blob();
+    return logo.type === 'image/webp' && logo.size > 1000;
+  });
+  if (!current) throw new Error('Reload used the previous worker’s logo');
+  const context = page.context();
+  await context.setOffline(true);
+  const tab = await context.newPage();
+  const routes = [[url, 'id="overview"'], [start + '?net=local', 'id="loading"']];
+  for (const [address, marker] of routes) {
+    const response = await tab.goto(address, { waitUntil: 'commit', timeout: 8000 });
+    if (!response.fromServiceWorker() || !response.ok() || !(await response.text()).includes(marker)) {
+      throw new Error(`offline worker failed to serve ${marker} at ${address}`);
+    }
+  }
+  console.log('Offline home and installed game returned their own pages.');
+}
+
+// Estimate the first offline install using the real asset list and the preview's gzip types.
+function installSize() {
+  const dist = join(REPO, 'dist');
+  const files = JSON.parse(readFileSync(join(dist, 'sw.js'), 'utf8').match(/^const FILES = (.*);$/m)[1]);
+  const bytes = files.reduce((total, file) => {
+    const data = readFileSync(join(dist, file === './' ? 'index.html' : file));
+    return total + (/\.(css|js|html|json|webmanifest|svg)$/.test(file) ? gzipSync(data, { level: 1 }) : data).length;
+  }, 0);
+  console.log(`First install at gzip level 1: ${(bytes / 1e6).toFixed(1)} MB before music and on-demand art`);
+}
+
+// Picture the actual masthead at social-card size without controls, live numbers or navigation.
+async function cover(page, folder) {
+  await page.setViewportSize({ width: 1200, height: 630 });
+  const style = await page.addStyleTag({ content: `
+    header, .intro > :not(h1, .genre) { display: none }
+    .hero, .scene { height: 630px }
+    .scene { width: 100%; padding: 94px 0 0 36px }
+    .company { width: 76%; left: 37%; bottom: -10% }
+    .genre { font-size: 19px }
+  ` });
+  await page.screenshot({ path: join(folder, 'landing.jpg'), quality: 92 });
+  await style.evaluate((sheet) => sheet.remove());
+}
+
+async function recordGallery(page, folder) {
+  const { startFilm } = await import('../../../stalls/film.mjs');
+  const { writeLoading } = await import('../loadingFilm.mjs');
+  await page.locator('#gameplay').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+  const recording = await startFilm(page, { full: true });
+  await wait(250);
+  await page.click('.shots button');
+  await wait(600);
+  await page.mouse.move(1120, 420);
+  await page.mouse.down();
+  await page.mouse.move(260, 420, { steps: 28 });
+  await page.mouse.up();
+  await page.locator('#gallery img[aria-hidden="false"][alt*="party"]').waitFor();
+  await wait(570);
+  await page.keyboard.press('ArrowRight');
+  await wait(620);
+  await page.keyboard.press('Escape');
+  await page.locator('#gallery[open]').waitFor({ state: 'hidden' });
+  await page.locator('#heroes').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+  await wait(300);
+  const checkArrows = () => page.evaluate(() => {
+    let duration = 0;
+    for (const arrow of document.querySelectorAll('.skills button[aria-disabled]')) {
+      const pulse = arrow.querySelector('svg').getAnimations().find(a => a.animationName === 'skill-hint');
+      const expected = arrow.ariaDisabled === 'false' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!!pulse !== expected) throw Error('Unexpected arrow motion on ' + arrow.ariaLabel);
+      if (pulse) duration = pulse.effect.getTiming().duration;
+    }
+    return duration;
+  });
+  await checkArrows();
+  const strip = page.locator('.warrior .skill-strip');
+  const box = await strip.boundingBox();
+  const x = box.x + box.width * .88;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - box.width * .68, y, { steps: 26 });
+  if (await strip.evaluate(el => el.scrollLeft < el.clientWidth / 2)) throw Error('Skills did not follow the drag');
+  await page.mouse.up();
+  await wait(550);
+  await page.click('.warrior .forward');
+  await wait(550);
+  await page.click('.mage .forward');
+  await wait(500);
+  await page.click('.ranger .forward');
+  await page.mouse.move(10, 510);
+  await wait(500);
+  const loop = await checkArrows();
+  if (!loop) throw Error('No enabled skill arrows pulsed');
+  await wait(loop + 150);
+  const frames = await recording.stop();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await checkArrows();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  console.log(await writeLoading([[{ filePrefix: 'gallery-' }, { frames }]], folder));
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+}
+
+async function checkTouch(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = async (target, distance) => {
+    const { x, y, width, height } = await target.boundingBox();
+    for (let i = 0; i <= 12; i++) {
+      const point = { x: x + width / 2 + distance * (i / 12 - .5), y: y + height / 2 };
+      await cdp.send('Input.dispatchTouchEvent', { type: i ? 'touchMove' : 'touchStart', touchPoints: [point] });
+      await wait(15);
+    }
+    await wait(80);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const row = page.locator('.warrior .skills');
+  const strip = row.locator('.skill-strip');
+  const names = await row.locator('[data-effect]').evaluateAll(all => all.map(el => el.ariaLabel));
+  const chosen = () => row.locator('[aria-pressed="true"]').getAttribute('aria-label');
+  await row.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await row.locator('[data-effect]').nth(2).tap();
+  await row.locator(`[aria-pressed="true"][aria-label="${names[2]}"]`).waitFor({ timeout: 1200 });
+  await swipe(strip, -180);
+  await wait(500);
+  if (names.indexOf(await chosen()) < 3) throw Error('Swiping left did not reveal new Warrior skills');
+  await swipe(strip, 180);
+  await wait(500);
+  if (await chosen() !== names[0]) throw Error('Right swipe did not return to the first Warrior skill');
+  await row.locator('[data-effect]').nth(1).tap();
+  await row.locator(`[aria-pressed="true"][aria-label="${names[1]}"]`).waitFor({ timeout: 1200 });
+  await page.locator('.shots button').first().evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await page.tap('.shots button');
+  await wait(380);
+  const gallery = page.locator('#gallery');
+  await swipe(gallery, -240);
+  await page.locator('#gallery img[aria-hidden="false"][alt*="party"]').waitFor();
+  await wait(380);
+  await swipe(gallery, 240);
+  await page.locator('#gallery .previous:disabled').waitFor({ state: 'attached' });
+  await page.tap('#gallery .close');
+  await page.locator('#gallery[open]').waitFor({ state: 'hidden' });
+  await cdp.detach();
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  console.log('Touch swipes in both directions and skill tap passed');
+}
+
+async function filmVisit(page, url, folder, phone, launchOnly = false) {
+  const { startFilm } = await import('../../../stalls/film.mjs');
+  const { writeLoading } = await import('../loadingFilm.mjs');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  await page.addInitScript(checkWorkers => {
+    if (checkWorkers) {
+      window.Worker = new Proxy(Worker, {
+        construct(target, args) {
+          if (/\/(pbr|hands|stump|fireBake)\.worker-/.test(String(args[0]))) window.firstJob ??= performance.now();
+          return Reflect.construct(target, args);
+        },
+      });
+    }
+    window.addEventListener('pagereveal', event => {
+      event.viewTransition?.finished.then(() => { window.zoomEnd = performance.now(); });
+      event.viewTransition?.ready.then(() => {
+        const animations = document.getAnimations();
+        const names = animations.map(a => a.animationName);
+        window.held = animations.some(a => a.animationName === 'ld-arrive' && a.playState === 'paused');
+        window.launch = names.filter(name => name?.includes('launch-crest') || name === 'ld-arrive');
+      }, error => { window.launch = [error.message]; });
+    });
+  }, launchOnly);
+  await page.goto(url);
+  await page.evaluate(() => document.fonts.ready);
+  if (phone) await checkTouch(page);
+  if (!phone && !launchOnly) await recordGallery(page, folder);
+  // The screencast omits the OS pointer, so put its actual art at the same hotspot in the film.
+  await page.evaluate(() => {
+    const arrow = document.createElement('div');
+    arrow.style.cssText = 'position:fixed;z-index:8;width:32px;height:32px;pointer-events:none';
+    document.body.append(arrow);
+    document.addEventListener('pointermove', event => {
+      arrow.style.left = event.clientX - 3 + 'px';
+      arrow.style.top = event.clientY - 2 + 'px';
+      arrow.style.background = event.target.closest('a,button') ? 'var(--cursor-hand-art)' : 'var(--cursor-art)';
+    });
+    document.addEventListener('click', () => arrow.remove(), { once: true });
+  });
+  const recording = launchOnly ? null : await startFilm(page, { full: true });
+  if (!phone) await page.mouse.move(650, 470);
+  const start = Date.now();
+  while (!phone && !launchOnly && Date.now() - start < 4000) {
+    const t = (Date.now() - start) * Math.PI / 2000;
+    await page.mouse.move(770 + 500 * Math.sin(t), 380 + 173 * Math.cos(t * 2));
+    await wait(16);
+  }
+  if (!phone) await page.hover('.intro .play');
+  await wait(500);
+  if (!phone && !launchOnly && (!await page.locator('.wake').count() || !await page.locator('.company').evaluate(el => el.style.getPropertyValue('--dx')))) {
+    throw Error('Mouse moved without a wake or parallax');
+  }
+  // Films end on the real inline scene. The focused launch check also starts the game.
+  if (!launchOnly) await page.route('**/assets/*.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
+  if (launchOnly) await page.route('**/loading-shield.webp', async route => {
+    await wait(550);
+    await route.continue();
+  });
+  if (phone) await page.tap('.intro .play');
+  else await page.click('.intro .play', { noWaitAfter: true });
+  await page.waitForURL(url + 'play');
+  await page.locator('#loading.painted').waitFor();
+  await page.waitForFunction(() => window.launch, null, { polling: 100, timeout: 3500 });
+  if (launchOnly) {
+    await page.waitForFunction(() => window.zoomEnd && window.firstJob, null, { polling: 60, timeout: 6500 });
+    const gap = await page.evaluate(() => Math.round(window.firstJob - window.zoomEnd));
+    console.log('First game worker relative to zoom end:', gap, 'ms');
+    if (gap < 0) throw Error('Game startup competed with the Play zoom');
+  } else await wait(1200);
+  const frames = await recording?.stop();
+  if (frames && frames.length < 15) throw Error('Too few frames for a real-time film');
+  const launch = await page.evaluate(() => window.launch);
+  console.log('Live game transition', launch);
+  if (launchOnly && !await page.evaluate(() => window.held)) throw Error('Zoom started before delayed art arrived');
+  if (await page.evaluate(() => document.documentElement.matches(':active-view-transition, .preparing-scene'))) {
+    throw Error('Navigation still held after the scene was painted');
+  }
+  if (!launch.includes('ld-arrive') || !launch.some(name => name.includes('launch-crest'))) {
+    throw Error('Did not animate the crest across navigation');
+  }
+  if (!launchOnly) console.log(await writeLoading([[{ filePrefix: phone ? 'phone-' : 'landing-' }, { frames }]], folder));
+}
+
+async function checkZoom(browser, url, folder) {
+  // A window resized by browser zoom, including the combination of 125% OS scaling and 175% zoom.
+  for (const [width, height, deviceScaleFactor] of [[960, 600, 1.5], [823, 514, 1.75], [849, 548, 2.1875],
+    [1097, 548, 1.75], [1280, 620, 2], [844, 390, 2], [1440, 720, 1.25]]) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor, reducedMotion: 'reduce' });
+    try {
+      await page.route('**/traces/online', route => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } }));
+      await page.goto(url);
+      await page.evaluate(() => document.fonts.ready);
+      const gap = await page.evaluate(() => {
+        document.querySelector('#online small').textContent = 'This preview';
+        return innerHeight - document.querySelector('.free').getBoundingClientRect().bottom;
+      });
+      console.log(`Room beneath labels at ${width}×${height} @${deviceScaleFactor}: ${gap.toFixed(1)} px`);
+      if (deviceScaleFactor === 2.1875) await page.screenshot({ path: join(folder, 'zoom-175.jpg'), quality: 92 });
+      if (gap < 14) throw Error('Intro labels too close to the lower edge');
+    } finally { await page.close(); }
+  }
+}
+
+// Check the browser's actual CSS positions against the decoded sheet, before warming any
+// thumbnails. A row of empty buttons with the right labels used to pass the selector tests.
+async function checkSkills(page) {
+  const count = await page.evaluate(async () => {
+    const buttons = [...document.querySelectorAll('[data-effect] span')];
+    const sheet = new Image();
+    sheet.src = getComputedStyle(buttons[0]).backgroundImage.slice(5, -2);
+    if (!/\/assets\/skills-[\w-]+\.webp$/.test(sheet.src)) throw Error('Missing hashed skill sheet');
+    await sheet.decode().catch(() => { throw Error('Cannot decode ' + sheet.src); });
+    const cells = new Set();
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    for (const icon of buttons) {
+      const style = getComputedStyle(icon);
+      const [cols, rows] = style.backgroundSize.split(' ').map(parseFloat);
+      const w = sheet.width * 100 / cols;
+      const h = sheet.height * 100 / rows;
+      const x = Math.round(parseFloat(style.backgroundPositionX) * (sheet.width - w) / 100);
+      const y = Math.round(parseFloat(style.backgroundPositionY) * (sheet.height - h) / 100);
+      const cell = [x, y].join(',');
+      if (cells.has(cell) || !style.backgroundImage.includes(sheet.src)) throw Error('Incorrect skill sheet position');
+      cells.add(cell);
+      ctx.clearRect(0, 0, 32, 32);
+      ctx.drawImage(sheet, x, y, w, h, 0, 0, 32, 32);
+      const pixels = ctx.getImageData(0, 0, 32, 32).data;
+      if (!pixels.some((v, i) => i % 4 !== 3 && v > 90)) throw Error('Blank icon for ' + icon.parentElement.ariaLabel);
+    }
+    return cells.size;
+  });
+  console.log(count + ' distinct skill icons from a single sheet');
+}
+
+async function checkHome(page, url, { canary, film }) {
+  const failures = [];
+  const folder = join(OUT, 'landing');
+  let count = 7;
+  installSize();
+  await page.route('**/traces/online', (route) => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' },
+    json: { online: count },
+  }));
+  page.on('pageerror', (error) => failures.push(error.message));
+  page.on('response', response => {
+    if (response.url().startsWith(url) && response.status() >= 400) failures.push(response.url());
+  });
+  page.on('request', (request) => {
+    if (/\.wasm|\/play-.*\.js|\/traces\/beat|\/brand\/sword\.png/.test(request.url())) failures.push(request.url());
+  });
+  page.setDefaultTimeout(15000);
+  await page.goto(url);
+  await page.getByText('7 online').waitFor();
+  await checkSkills(page);
+  count = 8;
+  await page.evaluate(() => {
+    const game = new BroadcastChannel('last-stand-online');
+    game.postMessage('refresh');
+    game.close();
+  });
+  await page.getByText('8 online').waitFor({ timeout: 3000 });
+  count = 7;
+  await page.reload();
+  await page.getByText('7 online').waitFor();
+  await page.evaluate(async () => {
+    for (const layer of ['.company .sky', '.company .portrait', '.brand']) {
+      const image = new Image();
+      image.src = getComputedStyle(document.querySelector(layer)).backgroundImage.slice(5, -2);
+      await image.decode();
+      if (layer === '.brand' && (image.naturalWidth !== 180 || image.naturalHeight !== 180)) {
+        throw Error('Expected the square sword emblem in the header');
+      }
+    }
+  });
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => Promise.all([...document.images].filter((image) => image.src).map((image) => {
+    image.loading = 'eager';
+    return image.decode();
+  })));
+  if (canary) await page.locator('.play').first().evaluate((link) => link.href = './');
+  const wrong = await page.evaluate(badLinks, url);
+  if (wrong !== Number(!!canary)) failures.push(`${wrong} broken links, expected ${Number(!!canary)}`);
+  if (canary) await page.locator('.play').first().evaluate((link) => link.href = './play');
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    const fits = await page.evaluate(() => {
+      const play = document.querySelector('.intro .play').getBoundingClientRect();
+      const bar = document.querySelector('.bar');
+      const logo = bar.querySelector('.brand').getBoundingClientRect();
+      return document.documentElement.scrollWidth <= innerWidth && bar.scrollWidth <= bar.clientWidth + 12
+        && logo.width >= 42 && Math.abs(logo.width - logo.height) < 1 && logo.height <= bar.clientHeight
+        && play.width > 100 && play.left >= 0 && play.right <= innerWidth;
+    });
+    if (!fits) failures.push(`overflow at ${width}x${height}`);
+    if ([1440, 820, 390].includes(width)) {
+      console.log(`Picturing the home page at ${width}x${height}`);
+      await page.screenshot({ fullPage: true, path: join(folder, `${width}.jpg`), quality: 92 });
+    }
+  }
+  await cover(page, folder);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.click('#menu');
+  await page.click('nav a[href="#gameplay"]');
+  await page.click('.shots button');
+  await page.keyboard.press('ArrowRight');
+  await page.locator('#gallery[open] img[aria-hidden="false"][alt*="party"]').waitFor();
+  await page.click('#gallery .next');
+  await page.locator('#gallery[open] img[aria-hidden="false"][alt*="fountain"]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.click('.mage [aria-label="Starfall"]');
+  await page.locator('.mage .effect').getByText('Starfall').waitFor();
+  for (const hero of ['mage', 'warrior', 'ranger']) {
+    const row = page.locator('.' + hero + ' .skills');
+    const labels = await row.locator('[data-effect]').evaluateAll(all => all.map(el => el.ariaLabel));
+    const seen = new Set();
+    for (let i = 0; i < Math.ceil(labels.length / 3); i++) {
+      if (i) await row.locator('.forward').click();
+      const names = await row.locator('[data-effect]:not([inert])').evaluateAll(all => all.map(el => el.ariaLabel));
+      if (names.length !== 3) failures.push(`${hero} shows ${names.length} skills`);
+      names.forEach(name => seen.add(name));
+    }
+    if (seen.size !== labels.length || seen.size <= 3) failures.push('missing skills for ' + hero);
+    await row.locator('.back').click();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Home');
+    await row.locator('[aria-pressed="true"][aria-label="' + labels[0] + '"]').waitFor();
+  }
+  await page.mouse.move(0, 0);
+  await page.focus('[aria-describedby="install"]');
+  await page.keyboard.press('Tab');
+  await page.locator('#account').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#account').waitFor({ state: 'hidden' });
+  if (await page.locator('.wake').count()) failures.push('magic trail with reduced motion');
+  await page.click('#guide');
+  await page.locator('#instructions[open] a.play').waitFor();
+  await page.click('#instructions .close');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.locator('.shots button').first().click();
+  const full = page.locator('#gallery img[aria-hidden="false"]');
+  await full.evaluate(img => img.decode());
+  if (!await full.evaluate(img => img.naturalWidth === 1600)) failures.push('full image missing');
+  await page.screenshot({ path: join(folder, 'lightbox.jpg'), quality: 92 });
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => scrollTo(0, 0));
+  const counts = [[0, '0 online'], [1, '1 online'], [null, 'Unavailable']];
+  for (const [value, message] of counts) {
+    count = value;
+    await page.reload();
+    await page.getByText(message).waitFor();
+  }
+  // Stop at the navigation. The worker test boots the full game.
+  await page.route('**/play*', (route) => route.fulfill({ contentType: 'text/html', body: '<p>play</p>' }));
+  await page.click('.intro .play');
+  await page.waitForURL(url + 'play');
+  for (const suffix of ['?room=ABCDE&net=local', '#cloud-google=abc123']) {
+    await page.goto(url + suffix, { waitUntil: 'commit' });
+    await page.waitForURL(url + 'play' + suffix);
+  }
+  await page.unroute('**/play*');
+  await checkZoom(page.context().browser(), url, folder);
+  if (film) await launches(page.context().browser(), url, false);
+  await page.goto(url);
+  await offlineRoutes(page, url);
+  for (const failure of failures) console.error(failure);
+  if (failures.length) return 1;
+  console.log(`Home fits ${SIZES.length} sizes. Count, gallery, guide, play and old links passed. Pictures: ${folder}`);
+  return 0;
+}
+
+async function launches(browser, url, launchOnly) {
+  for (const phone of [true, false]) {
+    const tab = await browser.newPage({ hasTouch: phone, isMobile: phone });
+    tab.setDefaultTimeout(12000);
+    await tab.route('**/traces/online', route => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } }));
+    await filmVisit(tab, url, join(OUT, 'landing'), phone, launchOnly);
+    await tab.close();
+  }
+}
+
+/** Runs against npm run build's output, using the PWA command's browser and host. */
+export default {
+  summary: 'the built landing page, its player count, controls, links and phone to desktop layouts',
+  help: 'after npm run build, check the landing page and save pictures in out/landing',
+  options: {
+    canary: { kind: 'switch', help: 'break the main play link and require the check to catch it' },
+    film: { kind: 'switch', help: 'record pointer movement and the transition to the game loader at normal speed' },
+    launch: { kind: 'switch', help: 'only check the shared crest animation into the game loader' },
+  },
+  async run(options) {
+    const { launchBrowser } = await import('../browser.mjs');
+    const { StaticHost } = await import('../staticHost.mjs');
+    const host = new StaticHost('/last-stand/');
+    host.serve(join(REPO, 'dist'));
+    const browser = await launchBrowser({ nativeNavigation: true });
+    try {
+      const url = await host.start();
+      if (options.launch) {
+        await launches(browser, url, true);
+        return 0;
+      }
+      const context = await browser.newContext({ reducedMotion: 'reduce' });
+      return await checkHome(await context.newPage(), url, options);
+    } finally {
+      await browser.close();
+      await host.close();
+    }
+  },
+};

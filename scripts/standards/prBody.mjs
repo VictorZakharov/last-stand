@@ -16,7 +16,7 @@ import { posix } from 'node:path';
 export const NO_PICTURES = 'no-pictures';
 /** the folders and files whose changes a player sees drawn */
 const LOOKS = [
-  'index.html', 'src/entities/bosses/', 'src/entities/foes/', 'src/entities/models/', 'src/fx/', 'src/ui/',
+  'index.html', 'play.html', 'src/entities/bosses/', 'src/entities/foes/', 'src/entities/models/', 'src/fx/', 'src/ui/',
   'src/world/',
 ];
 /** a change in a look's folder that draws nothing: its notes, its tests */

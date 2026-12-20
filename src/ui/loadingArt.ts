@@ -4,7 +4,17 @@ type LoadingWindow = Window & { ldSmoke?: (root: HTMLElement) => Promise<void> }
 
 export function installLoadingArt(): void {
   (window as LoadingWindow).ldSmoke = paintLoading;
-  void paintLoading(document.getElementById('loading')!);
+  const art = paintLoading(document.getElementById('loading')!);
+  // During a cross-document Play zoom the new page may be ready before the art decodes.
+  // Leave direct visits alone and never hold navigation on a stalled image.
+  window.addEventListener('pagereveal', event => {
+    if (!event.viewTransition) return;
+    const classes = document.documentElement.classList;
+    classes.add('preparing-scene');
+    const resume = () => classes.remove('preparing-scene');
+    const timeout = setTimeout(resume, 1500);
+    void art.finally(() => { clearTimeout(timeout); resume(); });
+  }, { once: true });
 }
 
 async function paintLoading(root: HTMLElement): Promise<void> {

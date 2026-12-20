@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 760" fill="none">
+  <!-- The brass dial behind the party, lit through the smoke. -->
+  <defs>
+    <radialGradient id="fire">
+      <stop stop-color="#541308"/>
+      <stop offset=".47" stop-color="#c54312"/>
+      <stop offset=".65" stop-color="#f07623"/>
+      <stop offset=".8" stop-color="#651512"/>
+      <stop offset="1" stop-color="#0c0909" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="smoke" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".009 .014" numOctaves="6" seed="11"/>
+      <feColorMatrix values="0 0 0 0 .07  0 0 0 0 .018  0 0 0 0 .012  3 0 0 0 -.98"/>
+    </filter>
+    <g id="quarter" stroke="#ffcd82">
+      <path d="M0-383 5-330 0-288-5-330Z M-10-330 0-352 10-330 0-302Z"/>
+      <path d="M0-364V-257 M0-347V-300" transform="rotate(45)" />
+      <path d="m0-351 6 18-6 22-6-22z" transform="rotate(45)" />
+    </g>
+    <g id="spark" stroke-linecap="round">
+      <path d="M0 0l-3 5" stroke="#ff521b" stroke-width="6" opacity=".35"/>
+      <path d="M0 0l-2 3" stroke="#ffb154" stroke-width="2"/>
+    </g>
+    <g id="ash">
+      <use href="#spark" x="27" y="29"/><use href="#spark" x="11" y="10"/>
+      <use href="#spark" x="58" y="8"/><use href="#spark" x="-6" y="75"/>
+      <use href="#spark" x="128" y="45"/><use href="#spark" x="40" y="144"/>
+      <use href="#spark" x="88" y="112"/><use href="#spark" x="165" y="158"/>
+      <use href="#spark" x="185" y="-39"/><use href="#spark" x="93" y="188"/>
+    </g>
+  </defs>
+  <ellipse cx="475" cy="409" rx="470" ry="452" fill="url(#fire)"/>
+  <path fill="#000" filter="url(#smoke)" d="M0 0h940v760H0z"/>
+  <g transform="translate(470 395)" stroke="#f9af55">
+    <circle r="332" stroke-opacity=".72"/>
+    <circle r="328" stroke-width="2" stroke-dasharray="2 9.449"/>
+    <circle r="309" stroke-width=".8"/>
+    <circle r="302" stroke-width="9" stroke-dasharray="1 6.9" opacity=".64"/>
+    <circle r="287" stroke-opacity=".5"/>
+    <path d="m0-309 219 90 90 219-90 219L0 309l-219-90-90-219 90-219Z" opacity=".55"/>
+    <use href="#quarter"/><use href="#quarter" transform="rotate(90)"/>
+    <use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/>
+  </g>
+  <use href="#ash" transform="translate(120 215) scale(.77)"/>
+  <use href="#ash" transform="translate(683 224) rotate(-24)"/>
+  <use href="#ash" transform="translate(686 49) scale(.6)"/>
+  <use href="#ash" transform="translate(246 103) rotate(-15) scale(.7)"/>
+</svg>

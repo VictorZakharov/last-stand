@@ -57,7 +57,7 @@ export function playerSees(file) {
   if (isEntryPath(file) || file === `${WHATS_NEW}.ts`) return false;
   if (/\.md$|\.test\.ts$/.test(file)) return false;
   if (/^src\/(dev|headless)\//.test(file)) return false;
-  return file.startsWith('src/') || file.startsWith('public/') || file === 'index.html';
+  return file.startsWith('src/') || file.startsWith('public/') || file === 'index.html' || file === 'play.html';
 }
 
 /** A PR's entries against what it changes: `{ pr, labels, changed, added }`, `added` the paths of the entries it

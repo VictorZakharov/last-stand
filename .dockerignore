@@ -4,12 +4,16 @@
 !package.json
 !package-lock.json
 !index.html
+!play.html
+!docs/screenshots/*.jpg
 !vite.config.ts
 !tsconfig.json
 !src/
 !public/
+!scripts/landing.ts
 !scripts/pwa.ts
 !server/game-preview/nginx.conf
+!server/game-preview/presence.js
 !server/fight/*.mjs
 !server/fight/vite.config.ts
 **/AGENTS.md

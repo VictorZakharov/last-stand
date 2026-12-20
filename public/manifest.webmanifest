@@ -3,7 +3,7 @@
   "name": "Last Stand",
   "short_name": "Last Stand",
   "description": "A 3D wave-survival action RPG arena. Hold the line, bank the spoils, or risk it all.",
-  "start_url": "./",
+  "start_url": "./play",
   "scope": "./",
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],

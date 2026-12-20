@@ -3,7 +3,7 @@
 // frame, `npm run lab -- ui`'s `page paints` line, which needs a WebGPU browser and so never runs in the PR checks;
 // this holds what a script can, with no browser:
 //
-// 1. every element the page's markup puts in its body (index.html, the parts it names in src/ui/html, each screen's
+// 1. every element the page's markup puts in its body (play.html, the parts it names in src/ui/html, each screen's
 //    in src/ui/screens/<id>/) is named, by its id, in a module that draws with the kit: one that imports the kit or
 //    marks an element `kit-mirror` (kept on the page out of sight) or `kit-ghost` (laid out, painting nothing);
 // 2. a module that puts an element on the page itself (`document.body.append(...)`) is listed here with what it adds:
@@ -40,6 +40,7 @@ export const PUT_BY_CODE = new Map([
   ['src/dev/agentDraw.ts', { ids: ['dev-agent-draw'] }],
   ['src/dev/panel.ts', { ids: ['dev-panel', 'dev-tab', 'dev-fly'] }],
   ['src/engine/said.ts', { ids: ['rust-fault'] }],
+  ['src/landingMagic.ts', { why: 'cursor light and particles on the public home page' }],
   ['src/ui/altForms.ts', { ids: ['alt-select'] }],
   ['src/ui/chat.ts', { ids: ['chat', 'btn-chat'] }],
   ['src/ui/clipboard.ts', { why: 'a field selected for a copy where the clipboard is refused, taken away at once' }],
@@ -139,7 +140,7 @@ const drawnByKit = (id, sources) => [...sources.values()].some((text) => drawsWi
 
 /**
  * The roots of the page's markup that no module drawing with the kit names. `markup` is each file's path and text
- * (index.html's given as its body), `sources` each module's.
+ * (play.html's given as its body), `sources` each module's.
  */
 export function unportedRoots(markup, sources, notTheKits = NOT_THE_KITS) {
   const problems = [];
@@ -219,12 +220,12 @@ function filesUnder(dir, keep) {
   return found;
 }
 
-/** The page's markup as the build puts it together: index.html's body, the parts it names, every screen's. */
+/** The page's markup as the build puts it together: play.html's body, the parts it names, every screen's. */
 function pageMarkup() {
-  const index = read('index.html');
+  const index = read('play.html');
   const parts = [...index.matchAll(/^ {2}<!-- part: ([\w-]+) -->$/gm)].map((named) => `${PARTS_DIR}/${named[1]}.html`);
   const screens = filesUnder(SCREENS_DIR, (name) => name.endsWith('.html'));
-  return new Map([['index.html', bodyOf(index)], ...[...parts, ...screens].map((path) => [path, read(path)])]);
+  return new Map([['play.html', bodyOf(index)], ...[...parts, ...screens].map((path) => [path, read(path)])]);
 }
 
 /** The game's modules, each path's text. */

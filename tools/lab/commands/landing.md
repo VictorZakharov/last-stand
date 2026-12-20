@@ -1,0 +1,21 @@
+After `npm run build`, serve its result under a Pages subpath. Check the page's widths, the online count
+(sample responses including zero, a missing count and a game checking in from another tab), mobile navigation,
+guide, screenshot controls, every hero's full set of skills, Play links and old room invites and sign-in returns.
+Before warming the individual pictures, check that each icon's CSS position selects a distinct nonempty
+cell on one locally served sprite sheet. The recording checks that icons move while a drag is held.
+Desktop and phone pictures go to `out/landing`. The zoom checks combine seven window sizes and pixel ratios,
+including 175% zoom with 125% OS scaling in `zoom-175.jpg`.
+`--canary` points the main Play button back at the home page and must catch it. Finally install the
+worker over a previous cache with an old logo, check the current logo and read both navigation responses
+offline, including the app's start URL. `lab pwa` checks game loads.
+
+The lab reports the approximate first download at nginx's gzip level, excluding music and on-demand art.
+`out/landing/landing.jpg` is the 1200 × 630 masthead for the root link. After a change to the scene,
+review it and copy it to `docs/screenshots/landing.jpg`. The next build gives it a content-hashed URL.
+`--film` records the real-time cursor, parallax and Play zoom into the built game's inline loading scene
+in `out/landing/landing-loading.mp4`, the phone launch in `phone-loading.mp4` and gallery and skill navigation
+in `gallery-loading.mp4`. Only the game module is held back at launch. For just the touch swipes, taps and the
+two transitions without recording, run `npm run lab -- landing --launch`. This delays the loading artwork by
+550 ms to check that the zoom waits for it and then finishes. This run also starts the game through the
+first art worker and checks that the zoom finished before it. Both runs check for the shared crest animation
+on the incoming page. Seeing the destination URL alone still passes if Chrome skips the animation.

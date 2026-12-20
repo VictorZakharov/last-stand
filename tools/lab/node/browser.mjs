@@ -103,12 +103,17 @@ async function launchOnProfile(profile, channel, contextOptions) {
  * console program that opened a console window of its own.) On `profile`, a folder kept from run to run, where it
  * can (`launchOnProfile`), its own context there sized by `contextOptions` (`takeKeptContext`); else on a fresh one.
  */
-export async function launchBrowser({ profile = null, contextOptions = {} } = {}) {
+export async function launchBrowser({ profile = null, contextOptions = {}, nativeNavigation = false } = {}) {
   const failures = [];
   for (const channel of CHANNELS) {
     try {
       const kept = profile ? await launchOnProfile(profile, channel, contextOptions) : null;
-      const browser = kept ?? await chromium.launch({ headless: true, channel, args: gpuArgs() });
+      const args = gpuArgs();
+      // Playwright disables PaintHolding and RenderDocument. With its defaults a cross-document
+      // transition never gets pagereveal, even with both pages visible. Use Chrome's normal
+      // navigation for that check, overriding the disabled list only on this browser.
+      if (nativeNavigation) args.push('--disable-features=Translate');
+      const browser = kept ?? await chromium.launch({ headless: true, channel, args });
       OPEN_BROWSERS.add(browser);
       browser.on('disconnected', () => OPEN_BROWSERS.delete(browser));
       await lowerProcesses(browser);
