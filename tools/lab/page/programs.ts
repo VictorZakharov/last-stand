@@ -193,7 +193,7 @@ export async function programs(lab: Lab, options: ProgramsOptions): Promise<Repo
     Object.assign(counts, report.counts);
   }
   if (options.limits) {
-    const report = limitsReport(DEVICE_ASKED, engineDevice(), options.canary);
+    const report = await limitsReport(DEVICE_ASKED, engineDevice(), options.canary);
     lines.push(report.text);
     problems.push(...report.problems);
   }

@@ -34,10 +34,11 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
   harness --bin serve` (`BULWARK`, `BULWARK_TARGET` point elsewhere). It draws into an Rgba8Unorm target and answers
   `BWKP`, a status, the size, the records, the unknown, the CPU's and the GPU's ms, then the RGBA rows from the top
   (`canvasOfBytes` in `page/canvasLight.ts` reads them as the page's canvas is read).
-- **Dawn's null device refuses some of the engine's pipelines** (its limits are WebGPU's defaults: 16 sampled
-  textures a stage, where the lit shader asks 18; `allow_unsafe_apis` doesn't raise them): its validation errors on
-  stdout are noise. The engine's CPU side, which writes the records, doesn't need them; nothing reads the null
-  device's pictures.
+- **Dawn's null device has WebGPU's default limits** (16 sampled textures a stage; `allow_unsafe_apis` doesn't raise
+  them), a phone's least, so a validation error it prints is the engine's to fix, never noise. The lit shader asked
+  18 till Bulwark c55db7f, every lit pipeline invalid here and on any device of 16 (Chrome's for an adapter under
+  48, Firefox resisting fingerprinting): `lab programs --limits` holds the count in a browser. Nothing reads the
+  null device's pictures; the engine's CPU side writes the records.
 - **A frame's `visible` shows a frame late**, as on the page: a reading draws one frame and reads the next.
 
 ## What it measured (2026-12-20, this PC, the RTX 4070 Ti)
