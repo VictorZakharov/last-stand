@@ -30,7 +30,8 @@ import { shroudWalks } from './trialShroud';
 import { toVillage } from './village';
 import { drawFrame, wholeFrame, type Canvas, type CanvasBox } from './light';
 import {
-  framesAt, judged, outsideOf, stands, eyeLine, PITCH, REVEAL_FRAMES, RULES, TRIES, TURN_FRAMES, YAWS, ZOOM_OUT,
+  framesAt, judged, outsideOf, stands, eyeLine, walkFromOneTime, LeastSeen, PITCH, REVEAL_FRAMES, RULES, TRIES,
+  TURN_FRAMES, YAWS, ZOOM_OUT,
   type Along, type Eye, type Stand, type Try, type TunnelCanary,
 } from './trialTunnelRules';
 import { G } from '../../../src/state';
@@ -124,12 +125,13 @@ interface AlongPictured extends Along { shots: Pictured[] }
 
 /** Every stand tried each of `tries`, each eye outside the passage read by its frames. */
 async function eyesAlong(lab: Lab, room: Room, canary: TunnelCanary | null, tries: readonly Try[],
-): Promise<AlongPictured> {
+  least: LeastSeen): Promise<AlongPictured> {
   const draw = (): Promise<Canvas> => settledFrame(lab);
   const outside: Eye[] = [];
   const pictured = new Set<string>();
   const shots: Pictured[] = [];
   let read = 0;
+  walkFromOneTime();
   for (const tried of tries) {
     await viewAs(lab, tried.view);
     for (const at of stands()) {
@@ -142,11 +144,12 @@ async function eyesAlong(lab: Lab, room: Room, canary: TunnelCanary | null, trie
         read++;
         const why = outsideOf(eye);
         if (!why) continue;
-        const framed = await framesAt(room, canary, at.opens, draw, G.player.model.root);
+        const { frames, ...framed } = await framesAt(room, canary, at.opens, draw, G.player.model.root);
         const found: Eye = {
           stand: at.name, tried: tried.name, yaw, at: eye, outside: why, opens: at.opens, ...framed,
         };
         outside.push(found);
+        least.offer(found, frames);
         if (canary === null) await pictureBroken(lab, found, pictured, shots);
       }
     }
@@ -173,6 +176,20 @@ async function chamberBoom(lab: Lab): Promise<number> {
   const eye = await triedAt(lab, { view: 'third', pitch: 0, name: '' }, Math.PI);
   const p = G.player.pos;
   return Math.hypot(eye.x - p.x, eye.z - p.z);
+}
+
+/** The least of the chamber seen pictured, as `lab tunnelabove` pictures it headless: its frame as played, the tunnel
+ *  alone, and the pixels counted lit (`LeastSeen`). */
+function leastPictured(least: LeastSeen): Pictured[] {
+  return least.pictures().map(({ name, bytes, width, height }) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d')?.putImageData(new ImageData(bytes, width, height), 0, 0);
+    const tile = { view: 'screen', png: canvas.toDataURL('image/png'), width, height };
+    const kept = name.startsWith('least') ? least.least : least.first;
+    return { label: name, tiles: [tile], notes: [kept ? `${kept.eye.stand}, ${kept.eye.tried}` : ''] };
+  });
 }
 
 /** The views Kenneth's pictures showed, pictured: over the shoulder pitched lowest, turned square across the passage
@@ -314,9 +331,11 @@ async function eyesAndBoom(
   lab: Lab, room: Room, canary: TunnelCanary | null, lines: string[], problems: string[], above: boolean,
 ): Promise<Pictured[]> {
   const tries = above ? TRIES.filter((tried) => tried.view === 'top') : TRIES;
-  const along = await eyesAlong(lab, room, canary, tries);
+  const least = new LeastSeen();
+  const along = await eyesAlong(lab, room, canary, tries, least);
   judged(along, canary, tries, lines, problems);
-  if (above) return along.shots;
+  lines.push(...least.firstGrids());
+  if (above) return [...along.shots, ...leastPictured(least)];
   const boom = await chamberBoom(lab);
   lines.push(`in the chamber before the mouth the boom reaches ${boom.toFixed(2)} m (the chamber's own)`);
   if (boom < CHAMBER_BOOM) problems.push(`in the chamber the boom reached ${boom.toFixed(2)} m, under ${CHAMBER_BOOM}`);
