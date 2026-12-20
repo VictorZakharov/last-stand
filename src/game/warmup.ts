@@ -1059,12 +1059,13 @@ async function effectsQuartered(loaded: Promise<void>): Promise<void> {
 /** On WebGPU the yard is the only place in the village that casts skills. Submit a skill
  *  at a time after the reveal, starting with the current class. A portal or the tutorial
  *  can hurry these along. The samples are detached, so no live effects are ever cleared. */
-async function yardSkills(): Promise<void> {
+async function yardSkills(models: readonly string[], shared: boolean): Promise<void> {
   const step = pacedBehindStep();
   const pause = (): Promise<void> => isAsked('fight') ? inSlices() : step();
-  const models = [G.player.cls.model, ...otherHeroModels()];
-  await pause();
-  await AHEAD.handOver?.([...named('cores', coreSamples()), ...named('swing trail', swingTrailSamples())]);
+  if (shared) {
+    await pause();
+    await AHEAD.handOver?.([...named('cores', coreSamples()), ...named('swing trail', swingTrailSamples())]);
+  }
   for (const model of models) {
     await pause();
     for (const samples of skillsOf(model)) {
@@ -1072,14 +1073,21 @@ async function yardSkills(): Promise<void> {
       await pause();
     }
   }
-  performance.mark('yard skills submitted');
+  performance.mark(shared ? 'yard skills submitted' : 'other heroes skills submitted');
 }
 
 /** The portal, tutorial, co-op and lab all request the same fight. A pair of enemies
  *  can take a whole 30–90 ms task, so never build one during an ordinary village walk. */
 export function warmAfterReveal(shown: Promise<void>, left: Promise<void>): void {
   markWarm('rooms');
-  const skills = Promise.race([shown, wanted('fight')]).then(() => inTurn(yardSkills));
+  // Capture the opening roster before a pick changes it. A return can start at the
+  // yard gate, but only the selected class can practise there until a class switch.
+  const current = G.player.cls.model, others = otherHeroModels();
+  const yard = Promise.race([shown, wanted('fight')]).then(() => inTurn(() => yardSkills([current], true)));
+  const skills = yard.then(async () => {
+    if (!hallWarm) await Promise.race([approached('heroes'), wanted('fight')]);
+    await inTurn(() => yardSkills(others, false));
+  });
   holdShowcasesUntil(skills);
   void wanted('fight').then(async () => {
     await skills;
