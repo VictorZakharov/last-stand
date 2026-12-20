@@ -17,7 +17,7 @@ import { drawnFor } from './kit/press';
 import { onFrame } from './kit/kitCounts';
 import { cachedQuery, hasKept, idOpen } from './domCache';
 import { scrollRoom, scrollTo } from './kit/scroll';
-import { uiHolding } from '../engine/ui';
+import { holdLayout, uiHolding } from '../engine/ui';
 import { uiScales } from './scale';
 import { columnsNow, headColumns, type DayLaid } from './whatsNewColumns';
 import { DATES_GAP, PAGER_GAP, WIDE } from './whatsNewSheet';
@@ -207,11 +207,19 @@ function settle(view: View): void {
 
 /** The pager kept to where the list stands, each frame while the menu shows. */
 function follow(): void {
-  if (NEWS_AHEAD.closedSkipped && !idOpen('pause')) return;
+  const open = idOpen('pause');
+  if (NEWS_AHEAD.closedSkipped && !open) return;
   if (NEWS_AHEAD.hiddenSkipped) {
     const page = cachedQuery('#pause .pb-news');
     if (page && hasKept(page, 'off')) return;
   }
+  // Keep preparing the dates while closed, using the last layout like the other hidden sheets.
+  // Asking for fresh scroll bounds here forced a full engine layout every gameplay frame.
+  if (open) followColumns();
+  else holdLayout(followColumns);
+}
+
+function followColumns(): void {
   const view = viewNow();
   headColumns(view !== null);
   if (view) settle(view);

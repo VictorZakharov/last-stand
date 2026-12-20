@@ -162,7 +162,7 @@ export function prepareDais(near: boolean): void {
   const id = near && CLASS_IDS.find(id => id !== G.profile.classId && !kept.has(id));
   displayWanted = !!id;
   if (!id || isWarm('partners') || hallOpen() || loadingRow || leaving.length) return;
-  if (!queued(`hall ${id}`)) queueHallBehind();
+  if (queueDisplay(id)) return;
   buildOnly(`hall ${id}`, DAIS_SLICE);
 }
 
@@ -358,19 +358,20 @@ const STAND_POSES: Record<QualityLevel, number> = { high: Infinity, medium: 30, 
  * village --only heroesStandInPieces` and of 520 on an S25 (trace AT6X-8WER, the village's stage 468 ms).
  */
 function builtToStand(id: string): boolean {
-  // Until warm-up releases the queue, only take a completed display in the right gear.
-  if (!isWarm('heroes')) return kept.has(id) && shownInGear(id, profileOf(id));
+  // Only read a profile to check a finished display or queue a new one. Reading it on every
+  // unfinished frame reloads saved gear and can roll a second starter kit on the way to the door.
+  const hero = kept.get(id);
+  if (hero && shownInGear(id, profileOf(id))) return true;
+  if (!isWarm('heroes')) return false;
   // (one kept in other gear, at another detail or in another look is built again behind the lobby too: stood by
   // `heroIn`, he was built whole in the frame, and after a detail change the heads the workers were still making for it
   // were sculpted there, two heroes' 13 pieces, `lab behind`)
-  const hero = kept.get(id), profile = profileOf(id);
-  if (hero && (hero.gear !== gearOf(profile) || !inItsLook(hero.player, profile))) {
+  if (hero) {
     halos.delete(hero.player);
     hero.player.dispose();
     kept.delete(id);
   }
-  if (kept.has(id)) return true;
-  queueHallBehind();
+  if (queueDisplay(id)) return false;
   // (a build left unqueued, none here after the queue's call, is still made by `heroIn`)
   if (!buildOnly(`hall ${id}`, BEHIND)) return true;
   return kept.has(id);
@@ -588,6 +589,24 @@ export async function prepareSpareHero(id: string, step: () => Promise<void>, ms
   } finally { warmingRuns(false); }
 }
 
+/** Roll the starter gear only once, even if the player reaches the door before the idle queue starts. */
+function queueDisplay(id: string): boolean {
+  if (kept.has(id) || queued(`hall ${id}`)) return false;
+  const profile = profileOf(id);
+  const gear = gearOf(profile);
+  building.set(id, profile);
+  buildLater(`hall ${id}`, hallHeroSteps(id, profile), (player) => {
+    building.delete(id);
+    if (kept.has(id)) {
+      player.dispose();
+      return;
+    }
+    keepHero(id, profile, player).gear = gear;
+    G.scene.remove(player.obj);
+  });
+  return true;
+}
+
 /**
  * Each class's hero the hall would show, and a spare of each other class as the lobby's hero (`takeSpareHero`), queued
  * to be built behind the lobby a piece a frame (game/behind.ts) where none is kept or queued: built under the heroes'
@@ -595,21 +614,9 @@ export async function prepareSpareHero(id: string, step: () => Promise<void>, ms
  * two in one profile: a class never played rolls its starter gear afresh at each `profileOf`, and a spare in other
  * gear would be built again as he's chosen.
  */
-export function queueHallBehind(): void {
+export function queueHallBehind(howMany: 'one' | 'all' = 'all'): void {
   for (const id of CLASS_IDS) {
-    if (kept.has(id) || queued(`hall ${id}`)) continue;
-    const profile = profileOf(id);
-    const gear = gearOf(profile);
-    building.set(id, profile);
-    buildLater(`hall ${id}`, hallHeroSteps(id, profile), (player) => {
-      building.delete(id);
-      if (kept.has(id)) {
-        player.dispose();
-        return;
-      }
-      keepHero(id, profile, player).gear = gear;
-      G.scene.remove(player.obj);
-    });
+    if (queueDisplay(id) && howMany === 'one') return;
   }
   for (const id of CLASS_IDS) {
     if (id === G.profile.classId || spares.has(id) || queued(`spare ${id}`)) continue;
@@ -620,6 +627,7 @@ export function queueHallBehind(): void {
     buildLater(`spare ${id}`, spareSteps(id, profile, buildableLook(id, profileLook(profile))), (player) => {
       spares.set(id, { player, gear, slot, starter: profile.saved ? undefined : profile });
     });
+    if (howMany === 'one') return;
   }
 }
 

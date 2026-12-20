@@ -13,7 +13,10 @@ import { painted } from '../world/arena';
 import { AHEAD, PIPELINES, handOverPaced, pipelinesOf } from '../engine/pipelinesAside';
 import { isLazyFoe, loadFoe } from '../entities/bosses';
 import { lampsLetGo } from './village';
-import { Mesh, Node, Vec3 } from '../engine/api/index.ts';
+import { DoubleSide, Mesh, Node, Vec3 } from '../engine/api/index.ts';
+import { RUST } from '../engine';
+import { createKit } from '../core/materials';
+import { HERO_CLUSTERS } from '../entities/models/heroClusters';
 import { G } from '../state';
 import { behindTheLobby, warmUp, type Swap, type WarmedUp } from '../core/shaders';
 import { sceneTarget } from '../core/renderer';
@@ -140,6 +143,15 @@ const shownNow = (): Node => G.arena.shownGroup();
  */
 export async function compileTheBiome(villageFirst = true): Promise<void> {
   sceneAheadOn = villageFirst;
+  // Start the hero's two kit pipelines (one and two sided, three passes each) as soon as the level
+  // is set, before the village uploads. Waiting for his first pieces put them at the back of the
+  // queue and the first scene hit its 10 s limit (01AE-868T). Keep sceneReady's full reveal check.
+  if (RUST.backend === 'webgpu' && RUST.bridge && HERO_CLUSTERS.on && typeof Worker !== 'undefined') {
+    const kit = createKit();
+    RUST.bridge.ahead.poolMaterial(kit.std());
+    RUST.bridge.ahead.poolMaterial(kit.std({ side: DoubleSide }));
+    kit.dispose();
+  }
   const { staff, hand } = heroLights();
   G.scene.add(staff, hand);
   // (nothing of the scene is three's to compile ahead; the page let go)

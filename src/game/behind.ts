@@ -132,13 +132,24 @@ export function buildOnly(key: string, budget: { ms: number; most: number }): bo
 }
 
 /** The queued builds' next pieces, as many as fit `budgetMs` (`BEHIND.ms` by default): called each frame the lobby shows. */
-export function buildBehind(budgetMs = BEHIND.ms): void {
+export function buildBehind(budgetMs = BEHIND.ms, enqueue?: () => void): void {
   Object.assign(behindFrame, { ms: 0, pieces: 0, longest: 0, slowest: '' });
   if (owed > 0) {
     owed = Math.max(0, owed - budgetMs);
     return;
   }
   const start = perfClock.now();
+  // Registering a display loads its profile and rolls any starter kit. Charge that work to the same
+  // slice as its pieces, including the debt if setup alone used up the frame.
+  if (enqueue) {
+    const count = jobs.length;
+    enqueue();
+    if (jobs.length > count) {
+      behindFrame.longest = perfClock.now() - start;
+      behindFrame.slowest = `queueing ${jobs[jobs.length - 1].key}`;
+      behindFrame.pieces++;
+    }
+  }
   while (jobs.length && behindFrame.pieces < BEHIND.most) {
     const at = perfClock.now();
     if (behindFrame.pieces && at - start >= budgetMs) break;
