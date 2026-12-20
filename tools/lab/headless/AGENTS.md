@@ -27,6 +27,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
 | `markup.mjs` | `standInMarkup`: `play.html` as Vite serves it, parsed by `linkedom`; layout read as none, input events, canvases in the markup painting on a back of their own, the engine's canvas the last frame drawn (`ENGINE_FRAMES`) |
 | `syncFrames.mjs`, `frameWorker.mjs` | `SyncFrames`: the frame server on a thread of its own, each tape drawn unseen and the last frame read back synchronously (`Atomics.wait` on shared memory), as the page reads its canvas in the task that drew it |
 | `webWorkers.mjs`, `workerScope.mjs` | `webWorkerClass`: the page's `Worker` as a thread, each with a Vite module runner of its own asking the host's for modules over a port |
+| `CENSUS.md` | what of the lab moves to Bulwark, to Node with no drawing, or stays: each often-run check by where it reads |
 | `againstChrome.mjs` | `--chrome`'s side: the same command run in Chrome by the lab's command line, both runs weighed, their readings compared line by line |
 
 ## How a frame is drawn
