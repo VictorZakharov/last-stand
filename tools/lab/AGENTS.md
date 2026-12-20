@@ -1,6 +1,6 @@
 # `tools/lab`
 
-The lab as an agent works with it: what every command measures, in a line here and in full in [`COMMANDS.md`](COMMANDS.md); how to write a measure and what keeps it repeatable are [`WRITING.md`](WRITING.md), how the lab works [`WORKINGS.md`](WORKINGS.md). `README.md` is the short guide for people. The rules across the game are the [root AGENTS.md](../../AGENTS.md); `node/`, `page/`, `test/` and `examples/` have an AGENTS.md of their own.
+The lab as an agent works with it: what every command measures, in a line here and in full in [`COMMANDS.md`](COMMANDS.md); how to write a measure and what keeps it repeatable are [`WRITING.md`](WRITING.md), how the lab works [`WORKINGS.md`](WORKINGS.md). `README.md` is the short guide for people. The rules across the game are the [root AGENTS.md](../../AGENTS.md); `node/`, `page/`, `test/` and `examples/` have an AGENTS.md of their own, and so has `headless/`, the lab without a browser (the game's modules in Node, each frame drawn natively by Bulwark: `lab tunnelabove`, and the plan for porting the rest).
 
 ## Rules
 
