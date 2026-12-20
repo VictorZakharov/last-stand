@@ -9,7 +9,7 @@ test('portraits are excluded from install downloads and cached only after a succ
   const emitted = [];
   const plugin = pwa();
   plugin.configResolved({ base: './', publicDir: resolve('public') });
-  plugin.generateBundle.call({ emitFile: (file) => emitted.push(file) }, {}, {
+  await plugin.generateBundle.call({ emitFile: (file) => emitted.push(file) }, {}, {
     'index.html': { type: 'asset', fileName: 'index.html', source: '<html>game</html>' },
     'assets/portrait-mage-01-hash.webp': { type: 'asset', fileName: 'assets/portrait-mage-01-hash.webp' },
     'assets/portrait-warrior-01-hash.webp': { type: 'asset', fileName: 'assets/portrait-warrior-01-hash.webp' },
