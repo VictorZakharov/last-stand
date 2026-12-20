@@ -173,7 +173,7 @@ export function* tunicCutSteps(
  * outside, a quarter turn its front) as a share of the round one's (none: round). In the chest's frame, smooth-shaded all round; `capT` per vertex: 0 on the armhole's edge, 1 from the tube on; `seamY`:
  * the height of the point of the armhole's edge its column of the cap leaves from (the body's own point there).
  */
-export function setInSleeve(s: number, S: Vec3, o: { len: number; r0: number; r1: number; bulge: number; at: number; join: number; joinIn?: number; full?: number; fullIn?: number; around?: number; cap?: number; tube?: number; shape?: (t: number, phi: number) => number }): Geometry {
+function* setInSleeve(s: number, S: Vec3, o: { len: number; r0: number; r1: number; bulge: number; at: number; join: number; joinIn?: number; full?: number; fullIn?: number; around?: number; cap?: number; tube?: number; shape?: (t: number, phi: number) => number }): Generator<void, Geometry, undefined> {
   const M = o.around ?? 32, NC = o.cap ?? 8, NT = o.tube ?? 14, NE = 4, full = o.full ?? 1.4;
   // (the tube's top ring lower under the arm, `joinIn` more: cut level, the cap's underside was a short flap folded in
   // under the armpit, stretched three times its length when the arm went up)
@@ -183,9 +183,10 @@ export function setInSleeve(s: number, S: Vec3, o: { len: number; r0: number; r1
   const P0 = new Vec3(), P2 = new Vec3(), R = new Vec3(), m0 = new Vec3(), chord = new Vec3();
   const around = (h: number, phi: number, r: number) => new Vec3(S.x + s * Math.cos(phi) * r, S.y - h, S.z + Math.sin(phi) * r);
   // the cap: from the armhole's edge to the tube's top ring, a cubic leaving the edge along the tunic and reaching the ring going down
-  const caps: Vec3[][] = [];
+  const caps: Vec3[][] = [], rimNormals: Vec3[] = [];
   for (let i = 0; i < M; i++) {
     const t = i / M * H_TAU, [a, y] = armholeAt(s, t);
+    rimNormals.push(surfaceNormal(a, y));
     onTunic(a, y, 0, P0); onTunic(s * Math.PI / 2 + (a - s * Math.PI / 2) * 0.9, ARMHOLE.y + (y - ARMHOLE.y) * 0.9, 0, P2);
     R.copy(around(hj(t), t, rad(hj(t), t)));
     chord.subVectors(R, P0); const c = chord.length(); chord.divideScalar(c);
@@ -206,6 +207,7 @@ export function setInSleeve(s: number, S: Vec3, o: { len: number; r0: number; r1
   const MT = Math.max(8, Math.round(M / 3));
   for (let r = 1; r <= NT; r++) { rows.push(Array.from({ length: MT }, (_, i) => { const t = i / MT * H_TAU, h = hj(t) + (o.len - hj(t)) * r / NT; return around(h, t, rad(h, t)); })); capT.push(1); }
   for (let e = 1; e <= NE; e++) { const q = e / NE * Math.PI / 2; rows.push(Array.from({ length: MT }, (_, i) => around(o.len + Math.sin(q) * o.r1 * 0.8, i / MT * H_TAU, Math.max(1e-4, Math.cos(q) * o.r1)))); capT.push(1); }
+  yield;
   // smooth normals round it (closed round), each row to the next as quads, or zipped where their counts differ
   const nr = rows.length, start: number[] = [], flat: number[] = [], frac: number[] = [], rowOf: number[] = [];
   for (let k = 0; k < nr; k++) { start.push(flat.length / 3); rows[k].forEach((v, i) => { flat.push(v.x, v.y, v.z); frac.push(i / rows[k].length); rowOf.push(k); }); }
@@ -233,8 +235,11 @@ export function setInSleeve(s: number, S: Vec3, o: { len: number; r0: number; r1
     const i = f * M, i0 = Math.floor(i) % M, i1 = (i0 + 1) % M, end = down[i0][NC] + (down[i1][NC] - down[i0][NC]) * (i - Math.floor(i));
     return end + rows[k][Math.round(f * rows[k].length) % rows[k].length].distanceTo(rows[NC][Math.round(f * M) % M]) / TILE;
   };
-  const pos: number[] = [], nrm: number[] = [], uv: number[] = [], ct: number[] = [], sy: number[] = [], _top = new Vec3();
+  const pos: number[] = [], nrm: number[] = [], uv: number[] = [], ct: number[] = [], sy: number[] = [];
+  // Expanding a whole sleeve held a village frame for 8 ms on its first build.
+  // The top row and lining share the same normal at every point of the rim.
   for (let t = 0; t < tris.length; t += 3) {
+    if (t % (3 * 512) === 0) yield;
     const vs = flip ? [tris[t], tris[t + 2], tris[t + 1]] : [tris[t], tris[t + 1], tris[t + 2]];
     // (a triangle across the seam round the back: its points past it counted on round from there)
     const fs = vs.map((v) => frac[v]), wrap = Math.max(...fs) - Math.min(...fs) > 0.5;
@@ -243,7 +248,7 @@ export function setInSleeve(s: number, S: Vec3, o: { len: number; r0: number; r1
       pos.push(flat[v * 3], flat[v * 3 + 1], flat[v * 3 + 2]);
       // (the top ring shaded as the cloth it's sewn into: its own faces' normals alone met the cut's up to 15 degrees
       // apart round the shoulder, the seam a line in the light though its points were shared)
-      if (rowOf[v] === 0) { const [a, y] = armholeAt(s, Math.round(frac[v] * M) % M / M * H_TAU); surfaceNormal(a, y, _top); nrm.push(_top.x, _top.y, _top.z); }
+      if (rowOf[v] === 0) { const normal = rimNormals[v]; nrm.push(normal.x, normal.y, normal.z); }
       else nrm.push(N.getX(v) * f, N.getY(v) * f, N.getZ(v) * f);
       uv.push((wrap && fs[q] < 0.5 ? fs[q] + 1 : fs[q]) * ring, vAt(v)); ct.push(capT[rowOf[v]]);
       sy.push(rowOf[v] <= NC ? caps[Math.round(frac[v] * M) % M][0].y : S.y);
@@ -258,9 +263,8 @@ export function setInSleeve(s: number, S: Vec3, o: { len: number; r0: number; r1
     for (const v of flip ? [j, i, -1] : [i, j, -1]) {
       const p = v < 0 ? inside : rows[0][v];
       pos.push(p.x, p.y, p.z);
-      if (v < 0) _top.set(-s, 0, 0);
-      else surfaceNormal(...armholeAt(s, v / M * H_TAU), _top);
-      nrm.push(_top.x, _top.y, _top.z);
+      if (v < 0) nrm.push(-s, 0, 0);
+      else { const normal = rimNormals[v]; nrm.push(normal.x, normal.y, normal.z); }
       uv.push(p.z / TILE, p.y / TILE);
       ct.push(0);
       sy.push(p.y);
@@ -389,9 +393,11 @@ export class SetInShoulders {
   /** side s's sleeve (`setInSleeve`, in the shoulder's frame), its `skinK` along the chain on to the elbow: from the
    *  seam's share at its edge (`seamShare`, the body's there) to the arm's wholly a little way down it, and over the elbow
    *  onto the forearm */
-  sleeve(s: number, o: { len: number; r0: number; r1: number; bulge: number; at: number; full?: number; fullIn?: number; cap?: number; tube?: number; shape?: (t: number, phi: number) => number }): Geometry {
+  *sleeve(s: number, o: { len: number; r0: number; r1: number; bulge: number; at: number; full?: number; fullIn?: number; cap?: number; tube?: number; shape?: (t: number, phi: number) => number }): Generator<void, Geometry, undefined> {
     const at = this.restOf(s);
-    const g = setInSleeve(s, at, { ...o, join: this.K.join, joinIn: this.K.joinIn, around: this.around }).translate(-at.x, -at.y, -at.z);
+    const g = yield* setInSleeve(s, at, { ...o, join: this.K.join, joinIn: this.K.joinIn, around: this.around });
+    yield;
+    g.translate(-at.x, -at.y, -at.z);
     const p = g.attributes.position, c = g.attributes.capT, y = g.attributes.seamY, k = new Float32Array(p.count);
     for (let i = 0; i < p.count; i++) {
       const e = smooth(clamp((-p.getY(i) - 0.2) / 0.13, 0, 1)), seam = this.seamShare(y.getX(i), s);

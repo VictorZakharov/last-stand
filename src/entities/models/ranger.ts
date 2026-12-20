@@ -614,7 +614,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     const sa = sh === j.shoulderL ? 1 : -1;
     // (made, then skinned, each a step of its own: in one with the wrists' joints, a hero's picture held a frame 15 to
     // 20 ms, `lab guide`)
-    const madeSleeve = sets.sleeve(sa, { len: 0.38, r0: 0.06, r1: 0.056, bulge: 0.04, at: 0.24, cap: lod(10, 6), tube: lod(22, 14),
+    const madeSleeve = yield* sets.sleeve(sa, { len: 0.38, r0: 0.06, r1: 0.056, bulge: 0.04, at: 0.24, cap: lod(10, 6), tube: lod(22, 14),
       shape(t, a) {
         const phase = 16 * t + 0.64 * Math.sin(a + sa * t * 7);
         const gather = smooth(clamp((t - 0.44) * 4, 0, 1));

@@ -893,7 +893,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     // (set into its armhole, and shaped as the arm in it: `armShape`)
     // (made, then skinned, each a step of its own: in one with the wrists' joints, a hero's picture held a frame 15 to
     // 20 ms, `lab guide`)
-    const madeSleeve = sets.sleeve(s, { ...SLEEVE, bulge: 0, at: 0.24, cap: lod(10, 6), tube: lod(18, 9), shape: armShape });
+    const madeSleeve = yield* sets.sleeve(s, { ...SLEEVE, bulge: 0, at: 0.24, cap: lod(10, 6), tube: lod(18, 9), shape: armShape });
     yield;
     { const at = sets.restOf(s); S.skinChain(deepen(madeSleeve, at.x, at.y, at.z), cloth, sh, [...sets.chainOf(s), el]); }
     yield;

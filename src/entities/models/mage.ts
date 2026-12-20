@@ -504,7 +504,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     // shoulder as a thin tube under a shelf)
     // (made, then skinned, each a step of its own: in one with the wrists' joints, a hero's picture held a frame 15 to
     // 20 ms, `lab guide`)
-    const madeSleeve = sets.sleeve(s, { len: 0.31, r0: 0.076, r1: 0.057, bulge: 0.09, at: 0.12, full: 1, fullIn: 0.9, cap: lod(10, 6), tube: lod(18, 10),
+    const madeSleeve = yield* sets.sleeve(s, { len: 0.31, r0: 0.076, r1: 0.057, bulge: 0.09, at: 0.12, full: 1, fullIn: 0.9, cap: lod(10, 6), tube: lod(18, 10),
       shape: (t, a) => 1 + smooth(clamp((t - 0.24) / 0.34, 0, 1)) * (
         0.051 * Math.sin(30 * t + 1.2 * Math.sin(a + 0.6)) +
         0.034 * Math.sin(53 * t + 2.1 * Math.cos(a) + s))
