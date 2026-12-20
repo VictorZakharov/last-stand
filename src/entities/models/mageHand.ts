@@ -5,6 +5,7 @@ import { canvasOf, ctx2d, pbrMaterialMaps, type PBRCanvases } from '../../core/t
 import { clamp, mulberry, smooth } from '../../util';
 import { frameIn } from './sdf';
 import { ownShell, type Hand } from './hands';
+import { built } from './steps';
 
 const sideCache = new WeakMap<Geometry, { skin: Geometry; tips: Geometry; glove: Geometry; nails: Geometry }>();
 let skinMaps: PBRCanvases | undefined;
@@ -23,7 +24,7 @@ function ground(canvas: HTMLCanvasElement, fill: string) {
 
 // Four columns of folds across the middle and distal finger joints. Draw the
 // opposing slopes of each furrow into the normal map so it catches the cast light.
-function fingerMaps() {
+function* fingerMaps(): Generator<void, PBRCanvases, undefined> {
   const maps = sheet();
   const c = ground(maps.albedo, '#f8f4ef'), n = ground(maps.normal, '#8080ff');
   const r = ground(maps.rough, '#dadada'), random = mulberry(839);
@@ -60,6 +61,7 @@ function fingerMaps() {
     }
   }
   for (let i = 0; i < 6500; i++) {
+    if (i % 1500 === 0) yield;
     const x = random() * 512, y = random() * 512;
     c.fillStyle = '#72301d24'; c.fillRect(x, y, 1, 1);
     n.fillStyle = i % 2 ? '#9593fb' : '#6b70fb'; n.fillRect(x, y, 1, 1);
@@ -68,7 +70,7 @@ function fingerMaps() {
 }
 
 // Bound edge, overlapping panels and lockstitch, all on the leather itself.
-function leatherMaps() {
+function* leatherMaps(): Generator<void, PBRCanvases, undefined> {
   const maps = sheet();
   const c = ground(maps.albedo, '#492322'), n = ground(maps.normal, '#8080ff');
   ground(maps.rough, '#c8c8c8');
@@ -77,6 +79,7 @@ function leatherMaps() {
   c.beginPath(); c.moveTo(0, 116); c.quadraticCurveTo(278, 302, 512, 124);
   c.lineTo(512, 270); c.quadraticCurveTo(274, 395, 0, 265); c.fill();
   for (let i = 0; i < 14000; i++) {
+    if (i % 1500 === 0) yield;
     const x = random() * 512, y = random() * 512;
     c.fillStyle = i % 2 ? '#ffe4b617' : '#1908092b';
     c.fillRect(x, y, 2.4, 1.3);
@@ -250,8 +253,23 @@ function sculpt(h: Hand) {
   return { skin, tips, nails, glove };
 }
 
+// The first glove used to draw 28,000 flecks and bind both hands in one frame.
+// Keep partially painted sheets private if another build finishes between steps.
+export function* prepareHandMaps(): Generator<void, void, undefined> {
+  if (!skinMaps) {
+    const maps = yield* fingerMaps();
+    skinMaps ??= maps;
+    yield;
+  }
+  if (!hideMaps) {
+    const maps = yield* leatherMaps();
+    hideMaps ??= maps;
+    yield;
+  }
+}
+
 export function wristSkin(mat: LitMaterial) {
-  Object.assign(mat, pbrMaterialMaps(skinMaps ??= fingerMaps(), 1, 0.42));
+  Object.assign(mat, pbrMaterialMaps(skinMaps ??= built(fingerMaps()), 1, 0.42));
 }
 
 export function mageHand(h: Hand): void {
@@ -270,7 +288,7 @@ export function mageHand(h: Hand): void {
     mat.userData.triplanar = 0;
     const leather = mesh === h.glove;
     if (leather) {
-      Object.assign(mat, pbrMaterialMaps(hideMaps ??= leatherMaps(), 1, 0.6));
+      Object.assign(mat, pbrMaterialMaps(hideMaps ??= built(leatherMaps()), 1, 0.6));
       mat.color.set(0xffffff);
     } else wristSkin(mat);
   }
