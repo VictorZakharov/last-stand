@@ -40,6 +40,7 @@ import { PIPELINES } from '../../engine/pipelinesAside';
 import { now as clock, reducedMotion } from './motion';
 import { holdLayout, type PanelStyle } from '../../engine/ui';
 import { perfClock } from '../../core/perfClock';
+import { lastFrameMs } from '../../perf/frameParts';
 import type { TextStyle } from '../overlay/paint';
 
 export type { Dyn, Painted, Rule, Sheet, SheetText } from './sheetRules';
@@ -54,6 +55,10 @@ const FIRST_A_FRAME = 50;
  *  and the scene 15 to 25 ms, under 144 a second for the 40 frames it took. Under a harness's still clock, 50. */
 const STEPS_MS = 1.5;
 const FIRST_LEAST = 8;
+// A closed menu can use more of a covered frame. After reveal leave room for
+// the scene, but still advance on slower devices. Opening it bypasses this limit.
+const COVERED_STEPS_MS = 4;
+const SKIP_MOST = 3;
 
 /** the trees whose first build was left for the frames after (`FIRST_A_FRAME`) */
 const UNFINISHED = new Set<SheetTree>();
@@ -195,6 +200,8 @@ export class SheetTree implements Forwarded {
   /** when this frame's paced re-follows inside an unseen subtree began, and how many ran */
   private paceBegan = 0;
   private paceNodes = 0;
+  private stepMs = STEPS_MS;
+  private skipped = 0;
 
   /** whether any rule in this sheet uses `:has(` (mutations must then also mark ancestors lively) */
   private hasHasRule: boolean;
@@ -397,6 +404,16 @@ export class SheetTree implements Forwarded {
       return;
     }
     const whole = this.whole || envChanged;
+    const preparing = this.preparation === 'building' && this.root.element.classList.contains('hidden');
+    this.stepMs = preparing && PIPELINES.booting ? COVERED_STEPS_MS : STEPS_MS;
+    if (preparing && !PIPELINES.booting && !this.hold && this.unfinished
+      && lastFrameMs() + STEPS_MS > 1000 / 144 && this.skipped < SKIP_MOST) {
+      this.skipped++;
+      this.dirty = true;
+      if (whole) this.whole = true;
+      return;
+    }
+    this.skipped = 0;
     // While the loading screen covers the page (or for hidden/background-preparing sheets), pace dirty sheets across
     // frames once at least one sheet has run and the frame has spent 6 ms (12 ms while booting) following sheets
     // (always 0 under a frozen lab clock).
@@ -427,7 +444,10 @@ export class SheetTree implements Forwarded {
       // (built: its children no longer made in steps, followed where they change while it's closed)
       this.preparation = 'ready';
       this.builtOnce = true;
-      this.refresh();
+      // Only the root's inSteps flag changed. A whole pass visits every settled
+      // control and news row again, at the expense of the first village frames.
+      this.wake(this.root);
+      this.dirty = true;
     }
     const sent = takeUnlaid() || kitSent() !== before;
     if (this.unfinished || sent) this.dirty = true;
@@ -1067,7 +1087,7 @@ export class SheetTree implements Forwarded {
    *  spent their budget (`STEPS_MS` after `FIRST_LEAST` nodes). Under a frozen lab clock `perfClock.now()` does not
    *  advance, so harnesses finish in a single frame. */
   private paceSpent(): boolean {
-    return this.paceNodes >= FIRST_LEAST && perfClock.now() - this.paceBegan > STEPS_MS;
+    return this.paceNodes >= FIRST_LEAST && perfClock.now() - this.paceBegan > this.stepMs;
   }
 
   /** Defers `node.kids[from..]` to following frames via `followSome`, marking already-followed siblings to re-follow
@@ -1089,7 +1109,7 @@ export class SheetTree implements Forwarded {
   /** Whether this frame's first follows inside a panel made in steps are done (`FIRST_A_FRAME`, `STEPS_MS`). */
   private stepsSpent(): boolean {
     if (this.firstFollows >= FIRST_A_FRAME) return true;
-    return this.firstFollows >= FIRST_LEAST && perfClock.now() - this.stepsBegan > STEPS_MS;
+    return this.firstFollows >= FIRST_LEAST && perfClock.now() - this.stepsBegan > this.stepMs;
   }
 
   private firstFollowed(kid: Node): boolean {

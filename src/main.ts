@@ -117,7 +117,7 @@ import { landscapeOnly } from './ui/landscape';
 import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSelectKeys, heroSelectShift, heroSelectSlotSwitched, placeChoice } from './ui/heroSelect';
 import { hallHeroes, hallOpen, hallReady, prepareDaisBehind, queueHallBehind, takeSpareHero, updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
-import { behindBudget, buildBehind, noteFrameRoom } from './game/behind';
+import { behindBudget, buildBehind, buildingBehind, noteFrameRoom } from './game/behind';
 import { builtInSlices } from './entities/models/steps';
 import { hideTooltip } from './ui/tooltip';
 import { initUIScale } from './ui/scale';
@@ -134,7 +134,7 @@ import { initItemIcons } from './ui/itemIcons';
 import { initTraceConsent, layOutAskAhead } from './perf/consent';
 import { startHeartbeat } from './stats/heartbeat';
 import { recorder } from './perf/recorder';
-import { framePart, framePartsBegin, framePartsEnd, noteSlowFramesWith } from './perf/frameParts';
+import { framePart, framePartsBegin, framePartsEnd, lastFrameMs, noteSlowFramesWith } from './perf/frameParts';
 import { markPassesWith } from './core/renderer';
 import { traceNow } from './perf/upload';
 import { initBugReport, openBugReport, closeBugReport, bugReportOpen, bugReportAfterRender } from './ui/bugReport';
@@ -1688,9 +1688,31 @@ function checkRunOver() {
 
 /** Set up at most one Hall profile in a live frame. Its cost is part of the build budget. */
 function queueLobbyWork(): void {
-  queueHeroesBehind();
+  // The all-gear models are shader samples. Put the actual plinths and playable
+  // heroes first on WebGPU. An early request can still build the samples in slices.
+  if (RUST.backend !== 'webgpu') queueHeroesBehind();
   queueHallBehind('one');
   queueFurnitureAhead();
+  if (RUST.backend === 'webgpu' && !buildingBehind()) queueHeroesBehind();
+}
+
+// Repeated missed refreshes inflate the measured interval. Reserve the next
+// 144 Hz frame for play during startup, then use the device's measured budget
+// so displays with a longer interval can still finish the entire queue.
+// The doorway has its own priority path in prepareDais.
+let skippedBuilds = 0;
+function buildInSpareTime(): void {
+  let budget = behindBudget();
+  if (RUST.backend === 'webgpu' && G.time < 10) {
+    const room = 1000 / 144 - lastFrameMs() - 0.5;
+    if (room < 0.25 && skippedBuilds < 3) {
+      skippedBuilds++;
+      return buildBehind(0);
+    }
+    budget = Math.min(budget, Math.max(0.25, room));
+  }
+  skippedBuilds = 0;
+  buildBehind(budget, queueLobbyWork);
 }
 
 // perfLap() marks the end of each stage for the performance report's breakdown.
@@ -1762,7 +1784,7 @@ function update(dt: number, draw = true): void {
     // once the lobby's warm-ups behind it are done, not on top of them. Let the lobby settle first, then build in the
     // room its frames leave, `behindBudget`, so background slices don't push 144 Hz frames past 6.9 ms)
     if (G.mode === 'menu' && !hallOpen() && !isWarming() && G.time >= (RUST.backend !== 'webgl2' ? 2.5 : 5)) {
-      buildBehind(behindBudget(), queueLobbyWork);
+      buildInSpareTime();
     }
   }
   perfLap('hall');

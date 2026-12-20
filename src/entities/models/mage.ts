@@ -17,7 +17,7 @@ import { bareRings, forearmRolled, ovalTube, wristBent, wristOf } from './wrist'
 import { taperTube, finest, lod, plate, edgeTube, strap, belt, buckle, stud, disc, stitches, gem as gemGeo, Skirt, SkirtLimbs, armOffThigh, scaleUV, type SurfaceFn, type JointPoint } from './armor';
 import { heroHeads, headSteps, headFor, buildNeck, toGroup, handSkin, type HeadSpec } from './head';
 import { EYE } from './face';
-import { mageHand, wristRelief, wristSkin } from './mageHand';
+import { mageHand, prepareHandMaps, wristRelief, wristSkin } from './mageHand';
 import { buildHand, poseHand, strainHand, hold, seat, gripTurn, bare, handCapsules, glowOutline, SLANT, armSkin, fistReach, fistTurn, fistOn, loosen, seatHeld } from './hands';
 import { clamp, lerp, damp, TAU, mulberry, smooth } from '../../util';
 import type { BellCloth } from './sleeve';
@@ -371,6 +371,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   stripRig(j.root);
   const S = new Sculpt();
   yield;
+  yield* prepareHandMaps();
   // what comes off (setGear): the chest item's (the longcoat with its collar, shoulders, harness and skirts) and the
   // waistcoat shown without it, the hands item's (bracers over the forearms' runes)
   const A = new Sculpt(), T = new Sculpt(), H = new Sculpt(), cuffs = new Sculpt();
@@ -595,6 +596,7 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
     yield;
   }
   const handL = buildHand(j.handL, 1, gloveLeather, bareSkin, 1, bareSkin, undefined, mageHand);
+  yield;
   const handR = buildHand(j.handR, -1, gloveLeather, bareSkin, 1, bareSkin, undefined, mageHand);
   yield;
   // (his arcana: the free hand's outline lit green, breathing slowly: `HAND_GLOW`)
@@ -1219,7 +1221,11 @@ export function* mageSteps(look: HeadSpec = headFor('mage')): ModelSteps {
   const bright = kit.std({ color: 0xc0c9d6, metalness: 0.54, roughness: 0.32 });
   const crimson = kit.std({ color: 0x92192d, roughness: 0.83 });
   const headwear = mageHeadwear(head, piping, brass, silver, coatD, bezel, stone);
-  const orb = crystalOrb(kit), lantern = lanternLight(kit);
+  yield;
+  const orb = crystalOrb(kit);
+  yield;
+  const lantern = lanternLight(kit);
+  yield;
   const items = yield* wardrobe(j, handL, book, bookTop, BOOK_AT, staff,
     { gold: piping, brass, silver: bright, steel, amber, crimson, stone, bezel, paper, leather, coat: coatD, wood, orb: orb.root, lantern: lantern.root, brocade: silk });
   const glows = new ItemGlows(kit.mats)
