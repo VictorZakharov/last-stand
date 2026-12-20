@@ -358,18 +358,19 @@ const STAND_POSES: Record<QualityLevel, number> = { high: Infinity, medium: 30, 
  * village --only heroesStandInPieces` and of 520 on an S25 (trace AT6X-8WER, the village's stage 468 ms).
  */
 function builtToStand(id: string): boolean {
-  // Until warm-up releases the queue, only take a completed display in the right gear.
-  if (!isWarm('heroes')) return kept.has(id) && shownInGear(id, profileOf(id));
+  // Only read a profile to check a finished display or queue a new one. Reading it on every
+  // unfinished frame reloads saved gear and can roll a second starter kit on the way to the door.
+  const hero = kept.get(id);
+  if (hero && shownInGear(id, profileOf(id))) return true;
+  if (!isWarm('heroes')) return false;
   // (one kept in other gear, at another detail or in another look is built again behind the lobby too: stood by
   // `heroIn`, he was built whole in the frame, and after a detail change the heads the workers were still making for it
   // were sculpted there, two heroes' 13 pieces, `lab behind`)
-  const hero = kept.get(id), profile = profileOf(id);
-  if (hero && (hero.gear !== gearOf(profile) || !inItsLook(hero.player, profile))) {
+  if (hero) {
     halos.delete(hero.player);
     hero.player.dispose();
     kept.delete(id);
   }
-  if (kept.has(id)) return true;
   if (queueDisplay(id)) return false;
   // (a build left unqueued, none here after the queue's call, is still made by `heroIn`)
   if (!buildOnly(`hall ${id}`, BEHIND)) return true;
@@ -613,9 +614,9 @@ function queueDisplay(id: string): boolean {
  * two in one profile: a class never played rolls its starter gear afresh at each `profileOf`, and a spare in other
  * gear would be built again as he's chosen.
  */
-export function queueHallBehind(one = false): void {
+export function queueHallBehind(howMany: 'one' | 'all' = 'all'): void {
   for (const id of CLASS_IDS) {
-    if (queueDisplay(id) && one) return;
+    if (queueDisplay(id) && howMany === 'one') return;
   }
   for (const id of CLASS_IDS) {
     if (id === G.profile.classId || spares.has(id) || queued(`spare ${id}`)) continue;
@@ -626,7 +627,7 @@ export function queueHallBehind(one = false): void {
     buildLater(`spare ${id}`, spareSteps(id, profile, buildableLook(id, profileLook(profile))), (player) => {
       spares.set(id, { player, gear, slot, starter: profile.saved ? undefined : profile });
     });
-    if (one) return;
+    if (howMany === 'one') return;
   }
 }
 

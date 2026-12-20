@@ -1610,7 +1610,7 @@ function checkRunOver() {
 /** Set up at most one Hall profile in a live frame. Its cost is part of the build budget. */
 function queueLobbyWork(): void {
   queueHeroesBehind();
-  queueHallBehind(true);
+  queueHallBehind('one');
   queueFurnitureAhead();
 }
 
