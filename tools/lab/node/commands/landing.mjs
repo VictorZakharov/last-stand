@@ -474,7 +474,7 @@ async function launches(browser, url, launchOnly) {
   }
 }
 
-// No separate font download should be needed to draw the opening screen.
+// Only the three fonts preloaded in the head should be requested on arrival.
 async function fontVisit(browser, url, label) {
   const folder = join(OUT, 'landing');
   mkdirSync(folder, { recursive: true });
@@ -482,14 +482,19 @@ async function fontVisit(browser, url, label) {
   page.setDefaultTimeout(8000);
   const requests = [];
   await page.route(/^https?:\/\/(?:fonts\.(googleapis|gstatic)\.com\/|.*\.woff2(?:\?|$))/, route => {
-    requests.push(route.request().url());
-    return route.abort();
+    const address = route.request().url();
+    requests.push(address);
+    return address.startsWith(url) ? route.continue() : route.abort();
   });
   await page.route('**/traces/online', route => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } }));
   await page.goto(url);
   await page.getByText('7 online').waitFor();
   await checkFonts(page, label);
-  if (label === 'local' && requests.length) throw Error('Unexpected font requests: ' + requests.join(', '));
+  const preloads = await page.locator('link[rel=preload][as=font]').evaluateAll(links => links.map(link => link.href));
+  if (label === 'local' && (requests.length !== 3 || new Set(preloads).size !== 3
+      || preloads.some(href => !href.startsWith(url) || !requests.includes(href)))) {
+    throw Error('Unexpected font requests: ' + requests.join(', '));
+  }
   await page.screenshot({ path: join(folder, 'fonts-' + label + '.jpg'), quality: 93 });
   await page.close();
 }

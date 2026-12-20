@@ -20,7 +20,8 @@ two transitions without recording, run `npm run lab -- landing --launch`. This d
 first art worker and checks that the zoom finished before it. Both runs check for the shared crest animation
 on the incoming page. Seeing the destination URL alone still passes if Chrome skips the animation.
 
-`npm run lab -- landing --fonts` blocks Google Fonts and WOFF2 requests on a cold visit to `dist`.
+`npm run lab -- landing --fonts` blocks Google Fonts on a cold visit to `dist` and checks that
+only the three preloaded WOFF2 files were requested, each once from this build.
 Chrome reports the faces it drew in the heading, body and player count. The regular offline check
 also verifies these faces. If `lab pwa` built a previous release, compare `out/landing/fonts-previous.jpg`
 and `fonts-local.jpg`.
