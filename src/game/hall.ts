@@ -23,7 +23,7 @@ import { coarseIndex } from '../entities/models/shadowDetail';
 import { applyShadowDetail, endHallQuality, qualityLevel } from '../core/quality';
 import type { QualityLevel } from '../data/quality';
 import type { Profile } from '../types';
-import { BEHIND, buildLater, buildOnly, finishNow, finishInSlices, queued } from './behind';
+import { BEHIND, behindBudget, buildLater, buildOnly, finishNow, finishInSlices, queued } from './behind';
 import { approach, heroShare, isWarm, needShare, want, warmed, warmingRuns, type Progress } from './warm';
 import { preloadHeads } from '../entities/models/head';
 import { builtInSlices, type SliceMs } from '../entities/models/steps';
@@ -31,7 +31,7 @@ import { HALL, TERRACE } from '../data/village';
 import { StillAsOne, stillAsOne } from '../entities/models/stillAsOne';
 import { registerCull } from '../world/culls';
 import { buildableLook, previewLooks, profileLook, readyLook } from './looks';
-import { AHEAD } from '../engine/pipelinesAside';
+import { AHEAD, PIPELINES } from '../engine/pipelinesAside';
 
 /** the way the heroes face (to the camera) */
 const ROW = { facing: 0 };
@@ -149,9 +149,21 @@ const reduced = (): boolean => reducedMotion?.matches ?? false;
 /** the other classes' heroes standing on the plinths in the village's hall (`standHeroes`), each on his class's */
 let standing: Player[] = [];
 
-// A close, empty plinth gets up to 4 ms. Uploads and merge slots yield after just a few meshes,
-// so allow more of those short pieces within the same time limit.
-const DAIS_SLICE = { ms: 4, most: 48 };
+const nextDisplay = (): string | undefined => CLASS_IDS.find(id => id !== G.profile.classId && !kept.has(id));
+
+/** Uploads and merge slots yield after just a few meshes. Allow many cheap pieces in one slice. */
+function displaySlice(id: string, ms: number): void {
+  if (!queueDisplay(id)) buildOnly(`hall ${id}`, { ms, most: 48 });
+}
+
+/** A first visit opens on the whole row with the current class in focus. A return leaves its
+ *  plinth empty. Queue the displays with their final profiles so openHall can resume the same jobs. */
+export function prepareDaisBehind(ms: number, firstVisit = false): boolean {
+  const id = firstVisit && !kept.has(G.profile.classId) ? G.profile.classId : nextDisplay();
+  if (id) displaySlice(id, ms);
+  return !!id;
+}
+
 let displayWanted = false;
 export const daisWaiting = (): boolean => displayWanted && isWarm('partners') && !isWarm('heroes');
 
@@ -159,11 +171,10 @@ export const daisWaiting = (): boolean => displayWanted && isWarm('partners') &&
  *  merged slots go to the engine as it builds. Once the partner warm-up finishes, buildHallAhead takes
  *  over the remaining jobs. Never take one out of its hands or wait for every effect to finish compiling. */
 export function prepareDais(near: boolean): void {
-  const id = near && CLASS_IDS.find(id => id !== G.profile.classId && !kept.has(id));
+  const id = near && nextDisplay();
   displayWanted = !!id;
   if (!id || isWarm('partners') || hallOpen() || loadingRow || leaving.length) return;
-  if (queueDisplay(id)) return;
-  buildOnly(`hall ${id}`, DAIS_SLICE);
+  displaySlice(id, behindBudget());
 }
 
 /** the objects of each standing hero whose matrices are held as they are (`holdStill`) */
@@ -870,7 +881,9 @@ export function focusHall(i: number, cut = false): void {
   // Ignore a plinth passed in a swipe. Only prepare while this hero is in focus.
   const target = slots[focus]?.hero;
   clearTimeout(previewTimer);
-  if (target) previewTimer = setTimeout(() => {
+  // The focused hero can now be ready before reveal. On that opening main already schedules
+  // cosmetic previews after the loading screen leaves. Avoid a second pair of workers here.
+  if (target && !PIPELINES.booting) previewTimer = setTimeout(() => {
     void previewLooks(target.id, target.player.heroLook.preset, () => slots[focus]?.hero === target);
   }, 150);
   if (left && left !== target && (left.cast || Math.abs(left.spin) > TURNING)) {

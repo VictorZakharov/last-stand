@@ -10,7 +10,7 @@
 // opened, `npm run stalls -- --scenario news`). The page is laid out with the menu, unseen behind its other tabs,
 // so the marks are made before the tab is opened. The days, each with the columns it runs over and its count of
 // lines, are the pager's dates (`whatsNewPager.ts`).
-import { drawnFor } from './kit/press';
+import { drawnFor, drawsItself } from './kit/press';
 import { panelLaidGen, type Panel } from './kit/panel';
 import { uiScales } from './scale';
 import { cachedQuery } from './domCache';
@@ -128,14 +128,19 @@ function partsOf(list: Element): ListParts {
  *  while the list is laid out, its tab shown or not; its marks kept while it isn't (the menu shut). */
 export function headColumns(across: boolean): void {
   const list = cachedQuery('#pause .pb-news .wn-list');
-  const panel = list ? drawnFor(list) : null;
-  if (!list || !panel) return;
+  if (!list || !drawsItself(list)) return;
+  const panel = drawnFor(list);
+  if (!panel) return;
   const gen = panelLaidGen(panel);
   const count = list.childElementCount;
   if (across && laidFor !== '' && !COLUMNS_KEY.byDrawn && gen >= 0
     && panel === checkedPanel && gen === checkedGen && count === checkedCount) {
     return;
   }
+  // The hidden tab is built in order over many frames. Until its last child has a panel,
+  // drawnFor would return the list's own box for each missing row. Those provisional column
+  // breaks kept rewriting the dates and invalidating the layout during play.
+  if (across && list.lastElementChild && !drawsItself(list.lastElementChild)) return;
   const box = panel.rect();
   if (!box || panel.waitsPaint) return;
   if (!across) {

@@ -445,6 +445,9 @@ const SHEET: Sheet = [
 /** the pause menu's tree, once it's drawn by the engine */
 let tree: SheetTree | null = null;
 
+/** The closed menu still has rows to lay out in a later frame. */
+export const pauseLayoutPending = (): boolean => !!tree?.unfinishedLayout;
+
 /** The menu's markup is ready under the loading screen. Keep it closed while the kit lays it out. */
 export function preparePause(): void {
   tree?.prepareHidden();

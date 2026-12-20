@@ -181,6 +181,8 @@ export class SheetTree implements Forwarded {
   /** when this frame's first follows inside a panel made in steps began (by the game's clock) */
   private stepsBegan = 0;
   private unfinished = false;
+  /** A layout read now would mix children already followed with those left for the next frame. */
+  get unfinishedLayout(): boolean { return this.unfinished; }
   /** this frame's first node left for a later frame's steps (`firstFollowed`), none while none was */
   private firstWaiting: Node | null = null;
   /** a rewrite held while its new nodes get ready (`sheetHold.ts`): none while nothing is */

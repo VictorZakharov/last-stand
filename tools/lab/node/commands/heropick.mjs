@@ -9,13 +9,18 @@ export default {
     + 'past the screen; `--screen 640x360@3` puts Enter the Arena under the hero, `--canary` lets the tap\'s click '
     + 'through; on an upright phone\'s screen, `384x832@3.75`, the tap is held behind the turn notice and goes '
     + 'on as the screen turns sideways, `--canary` taking the notice off; `--quick` the mage picked at once on a slowed CPU, the others still warming, the view changed '
-    + 'meanwhile: every hero drawn where he stands, none on the fountain)',
+    + 'meanwhile: every hero drawn where he stands, none on the fountain; `--startup` the first 600 village '
+    + 'frames after Enter and any delayed two-sided pool pipelines on WebGPU)',
   help: 'a first visit\'s hero picked on the hero selection screen (booted as --first, the mage in focus): a '
     + 'finger\'s tap on him, then the screen opened again as a first visit\'s and the mouse\'s click; each must '
     + 'land in the lobby with no run started, the browser\'s click after the press reaching nothing of the lobby',
   // (`check --every`'s command line: a first visit's hero, the mage)
   audit: ['--class', 'mage'],
   options: {
+    startup: {
+      kind: 'switch',
+      help: 'choose the first hero immediately and time the first ten seconds of village frames, including late pooled shaders',
+    },
     silhouettes: {
       kind: 'switch',
       help: 'trace the posed first-visit models into out/heropick/heroContours.ts for the loading silhouettes',
@@ -34,11 +39,12 @@ export default {
   check(options) {
     // (a first visit's boot alone opens on the hero selection screen, its hero the mage)
     options.first = true;
+    if (options.startup) options.cold = true;
     options.class ??= 'mage';
   },
   each(side, options) {
     return side.command('heropick', { canary: Boolean(options.canary), quick: Boolean(options.quick),
-      silhouettes: Boolean(options.silhouettes) });
+      silhouettes: Boolean(options.silhouettes), startup: Boolean(options.startup) });
   },
   // (--quick's moment written: the screen as the other heroes first stand on the village's hall's dais)
   async finish(results, options, session) {

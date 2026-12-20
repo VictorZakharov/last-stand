@@ -15,6 +15,7 @@ import * as warm from '../../../src/game/warm';
 import { toLobby } from './hallMoves';
 import { faceCamera } from '../../../src/core/renderer';
 import { perfClock } from '../../../src/core/perfClock';
+import { lastPerfFrame, observePerfHud } from '../../../src/ui/perfHud';
 import { CLASS_IDS } from '../../../src/data/classes/index';
 import { poseApartSettled, POSE_APART_CHECK } from '../../../src/entities/poseApart';
 import { dropHeroesBuilt, heroesStanding } from '../../../src/game/hall';
@@ -115,6 +116,7 @@ async function coldDais(lab: Lab, options: HallNearOptions): Promise<Report> {
   const laid = POSE_APART_CHECK.laid;
   lab.drawing = true;
   perfClock.now = realNow;
+  observePerfHud(true);
   try {
     if (!options.cold) dropHeroesBuilt();
     await standFromDoor(lab, NEAR_DOOR);
@@ -123,11 +125,18 @@ async function coldDais(lab: Lab, options: HallNearOptions): Promise<Report> {
     faceCamera(Math.PI);
     const start = realNow();
     let row = -1, sampled = 0, longest = 0, slowFrame = -1;
+    const cpu: number[] = [], village: number[] = [];
     const late = PIPELINES.late;
     for (let frame = 0; frame < 4000; frame++) {
       const began = realNow();
       await lab.step(1);
       const elapsed = realNow() - began;
+      // Same window on both sides, even when both heroes are already standing on the first frame.
+      const timed = lastPerfFrame();
+      if (frame < 240 && timed) {
+        cpu.push(timed.upd + timed.rnd);
+        village.push(timed.stages.village ?? 0);
+      }
       if (row < 0 && elapsed > longest) { longest = elapsed; slowFrame = frame; }
       const seen = heroesStanding().filter(p => p.obj.visible && p.obj.parent);
       for (const hero of seen) {
@@ -170,6 +179,12 @@ async function coldDais(lab: Lab, options: HallNearOptions): Promise<Report> {
       try { await window.__labClock.realFrame(); } finally { window.__labClock.flow(false); }
     }
     if (sampled < 240) throw new Error(`hallnear: incomplete row, heroes ${warm.needShare('heroes')}`);
+    if (cpu.length !== 240 || !village.some(ms => ms > 0)) problems.push('hallnear: missing approach timings');
+    for (const [name, times] of [['update + render', cpu], ['village', village]] as const) {
+      times.sort((a, b) => a - b);
+      const at = (fraction: number) => times[Math.ceil(fraction * times.length) - 1]?.toFixed(2);
+      lines.push(`first ${times.length} frames, ${name} (ms): median ${at(0.5)}, p95 ${at(0.95)}, worst ${at(1)}`);
+    }
     lines.push(`worker poses applied: ${POSE_APART_CHECK.laid - laid}`);
     for (const [key, [low, high]] of feet) {
       lines.push(`${key} ankle travel ${((high - low) * 100).toFixed(1)} cm`);
@@ -181,6 +196,7 @@ async function coldDais(lab: Lab, options: HallNearOptions): Promise<Report> {
     }
     return { text: lines.join('\n'), moments, problems };
   } finally {
+    observePerfHud(false);
     perfClock.now = clock;
     lab.drawing = drawing;
     await lab.reduceMotion(true);
