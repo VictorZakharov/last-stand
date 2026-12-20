@@ -44,13 +44,83 @@ class NullContext {
   }
 }
 
+/** A picture copied onto the null device is never seen (the frame server draws from the tapes): a canvas of Node's,
+ *  which Dawn takes for no picture, is passed by. The labels' and the panels' atlas is painted so (`overlay_paint`). */
+function copiesPassByCanvases(queue) {
+  const prototype = Object.getPrototypeOf(queue);
+  const own = prototype.copyExternalImageToTexture;
+  if (own.passesByCanvases) return;
+  const copy = function copyExternalImageToTexture(from, to, size) {
+    if (typeof from?.source?.getContext === 'function') return undefined;
+    return own.call(this, from, to, size);
+  };
+  copy.passesByCanvases = true;
+  prototype.copyExternalImageToTexture = copy;
+}
+
+/** The buffers whose counts the engine reads back from its clusters' cut (Bulwark's `gpu/cut_room.rs`). */
+const COUNTS_BACK = 'cut counts back';
+
+/** The cut's counts read back as none: the null device runs no compute, so they were whatever its memory held, and the
+ *  engine grew the cut's room to terabytes, refused every frame after. Nothing on the null device is drawn: the server
+ *  cuts on the real GPU, its own counts its own. */
+function countsBackAsNone(device) {
+  const create = device.createBuffer.bind(device);
+  device.createBuffer = (descriptor) => {
+    const buffer = create(descriptor);
+    if (descriptor.label !== COUNTS_BACK) return buffer;
+    const range = buffer.getMappedRange.bind(buffer);
+    buffer.getMappedRange = (...args) => {
+      const bytes = range(...args);
+      new Uint8Array(bytes).fill(0);
+      return bytes;
+    };
+    return buffer;
+  };
+}
+
+/** A pass on the null device: whatever it's told, nothing. */
+const NOTHING_PASS = new Proxy({}, {
+  get: (pass, name) => (name === 'label' ? '' : () => undefined),
+  set: () => true,
+});
+
+/** The engine's passes record nothing on the null device: it draws nothing anyway (the server draws each frame from
+ *  its tape), and the engine's every `setBindGroup`, `setVertexBuffer`, `drawIndexed`... called through to Dawn
+ *  was some 10 s of a 75 s village check's thread. What else an encoder does (its copies, the counts read back) is
+ *  Dawn's as before. */
+function passesRecordNothing(device) {
+  const create = device.createCommandEncoder.bind(device);
+  device.createCommandEncoder = (descriptor) => {
+    const encoder = create(descriptor);
+    encoder.beginRenderPass = () => NOTHING_PASS;
+    encoder.beginComputePass = () => NOTHING_PASS;
+    return encoder;
+  };
+}
+
 /** Dawn's WebGPU on its null backend, put where wgpu looks for it, and the canvases' WebGPU context with it. */
-function nullGpu() {
+export function nullGpu() {
   Object.assign(globalThis, globals);
   globalThis.Window ??= class Window {};
   globalThis.GPUCanvasContext = NullContext;
   globalThis.ImageBitmap ??= class ImageBitmap {};
   const gpu = create(['backend=null']);
+  const requestDevice = gpu.requestAdapter.bind(gpu);
+  gpu.requestAdapter = async (options) => {
+    const adapter = await requestDevice(options);
+    const ownDevice = adapter?.requestDevice.bind(adapter);
+    if (adapter) {
+      adapter.requestDevice = async (descriptor) => {
+        const device = await ownDevice(descriptor);
+        copiesPassByCanvases(device.queue);
+        countsBackAsNone(device);
+        passesRecordNothing(device);
+        return device;
+      };
+    }
+    return adapter;
+  };
   if (!gpu.getPreferredCanvasFormat) gpu.getPreferredCanvasFormat = () => 'rgba8unorm';
   Object.defineProperty(globalThis.navigator, 'gpu', { value: gpu, configurable: true });
   WEBGPU.context = (canvas) => new NullContext(canvas);

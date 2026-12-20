@@ -2,9 +2,10 @@
 
 The lab without a browser: the game's code under test run in Node, its frames drawn natively by Bulwark. A lab page
 held 3 to 5 GB a Chrome and nearly froze the shared PC, and Chrome starts in 1 s one time and 15 the next. Here a
-check loads only the game's modules it tests (no `main.ts`, no UI, audio or warm-ups), the engine's CPU side runs
-on Dawn's null device, and each frame's tape is drawn by Bulwark's frame server, offscreen on the real GPU. The first
-check ported is `trialtunnel`'s from above (`lab tunnelabove`).
+check either loads only the game's modules it tests (no `main.ts`, no UI, audio or warm-ups: `lab tunnelabove`,
+`trialtunnel`'s from above) or boots the whole game on `play.html`'s markup, so a measure written for the page runs
+as it is (`lab nodevillage`, `village --only`'s checks). Either way the engine's CPU side runs on Dawn's null device,
+and each frame's tape is drawn by Bulwark's frame server, offscreen on the real GPU.
 
 The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab's own [`tools/lab/AGENTS.md`](../AGENTS.md).
 
@@ -20,6 +21,11 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
 | `hero.mjs` | `buildHero(load, classId)`: the hero as the lab's boot rolls him (his profile from the seeded `Math.random`, his gear the same as Chrome's), a `Player` put in `G.player` and `G.players` |
 | `frameServer.mjs` | `FrameServer`: Bulwark's `serve`, a process of its own: a tape on its stdin, the frame's pixels on its stdout |
 | `trialTunnelAbove.mjs` | `lab tunnelabove`'s run: the stands, turns and rules are `page/trialTunnelRules.ts`, shared with the Chrome run |
+| `gamePage.mjs` | `bootGamePage`: the whole game booted as the lab boots its page (its cookies, its clock and seeded random, `main.ts`, the loading screen waited out, `page/lab.ts` installed), its frames drawn by `SyncFrames` |
+| `markup.mjs` | `standInMarkup`: `play.html` as Vite serves it, parsed by `linkedom`; layout read as none, input events, canvases in the markup painting on a back of their own, the engine's canvas the last frame drawn (`ENGINE_FRAMES`) |
+| `syncFrames.mjs`, `frameWorker.mjs` | `SyncFrames`: the frame server on a thread of its own, each tape drawn unseen and the last frame read back synchronously (`Atomics.wait` on shared memory), as the page reads its canvas in the task that drew it |
+| `webWorkers.mjs`, `workerScope.mjs` | `webWorkerClass`: the page's `Worker` as a thread, each with a Vite module runner of its own asking the host's for modules over a port |
+| `againstChrome.mjs` | `--chrome`'s side: the same command run in Chrome by the lab's command line, both runs weighed, their readings compared line by line |
 
 ## How a frame is drawn
 
@@ -32,15 +38,17 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
   room's canary). The server counts such records (`unknown`) and says the first one's ids on its stderr.
 - **The server** is `src/bin/serve.rs` in Bulwark (`Replayer` in its `tape.rs` keeps what earlier tapes handed over),
   built from a worktree of Bulwark of its own (Bulwark's checkout is some session's branch) into a target folder of
-  its own: `git -C G:/Git/bulwark worktree add --detach G:/Git/bulwark-serve <commit>`, then `cd
+  its own, on Bulwark's branch `serve-on-trials` (the server's commits; 3279f15 draws unseen, reads the last frame
+  back and replays the overlay and particles `lab nodevillage` needs): `git -C G:/Git/bulwark worktree add
+  G:/Git/bulwark-serve serve-on-trials`, then `cd
   G:/Git/bulwark-serve && CARGO_TARGET_DIR=target-serve cargo build --profile harness --bin serve` (`BULWARK`,
   `BULWARK_TARGET` point elsewhere; the error with no server says both). **Build it from the engine the game
   vendors** (`src/engine/pkg/BUILT_FROM`), with the server's commits picked onto it where that commit hasn't them
-  (Bulwark's branch `serve-on-vendored`: 7a08133 and the server's three): built from Bulwark's main (5dc598e), whose
-  engine is ahead of the game's, the chamber read 6.86% and 8.31% where Chrome reads 6.99% and 8.43%. It draws into
-  an Rgba8Unorm target and answers `BWKP`, a status, the size, the records, the unknown, the CPU's and the GPU's
-  ms, then the RGBA rows from the top (`canvasOfBytes` in `page/canvasLight.ts` reads them as the page's canvas is
-  read).
+  (`serve-on-trials`: 7a08133's engine, picked again as 239864d, and the server's commits on it): built from
+  Bulwark's main (5dc598e), whose engine is ahead of the game's, the chamber read 6.86% and 8.31% where Chrome
+  reads 6.99% and 8.43%. It draws into an Rgba8Unorm target and answers `BWKP`, a status, the size, the records,
+  the unknown, the CPU's and the GPU's ms, then the RGBA rows from the top (`canvasOfBytes` in
+  `page/canvasLight.ts` reads them as the page's canvas is read).
 - **Dawn's null device has WebGPU's default limits** (16 sampled textures a stage; `allow_unsafe_apis` doesn't raise
   them), a phone's least, so a validation error it prints is the engine's to fix, never noise. The lit shader asked
   18 till Bulwark c55db7f, every lit pipeline invalid here and on any device of 16 (Chrome's for an adapter under
@@ -58,6 +66,52 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
   go, never handed over again. A capture's tape is one frame whole and keeps its old ops (`core.tapeFrozen`: a
   stream writes in place as the page does). Handed over again each frame, the replay kept every set ever written and
   the host grew past 20 GB in a minute; now it holds about 1.6 GB.
+
+## The whole game in Node (`lab nodevillage`)
+
+- **The page waits on its reads; a promise can't serve them**: a measure reads the engine's canvas in the task that
+  drew it (`webGpuPixels`: `drawImage`, then `getImageData`). So the server runs in a worker thread
+  (`frameWorker.mjs`) and a read blocks on shared memory till every tape handed is drawn and the last read back.
+  Each tape is drawn unseen (`FrameServer.draw(tape, { seen: false })`, Bulwark's `UNSEEN` length bit) and only a
+  read asks for pixels (`readLast`): a village check reads one frame in thirty, and the 8 MB of every frame's
+  pixels through the pipe held the game's thread 15 s of a 75 s check (2 s now). `Tape.blob` is a file of the
+  tape's parts here (`TapeFile`), made a `Blob` only if asked: copied each frame, 2.5 s of the same check.
+- **The null device records no passes** (`passesRecordNothing` in `engine.mjs`): nothing it draws is read, and the
+  engine's every `setBindGroup`, `setVertexBuffer`, `drawIndexed` called through to Dawn was some 10 s of the
+  check. **Its read backs are garbage**: the cut's counts grew a buffer to terabytes (`countsBackAsNone`).
+- **A stream's tapes carry what the engine simulates or paints itself** (`TAPED_CALLS` in `src/engine/tape.ts`,
+  Bulwark's `tape.rs` settings): the particles kept on the GPU, and the overlay's atlas and rows, a canvas's paint
+  kept as its pixels. Without the labels `hallEntrySteady` read 0.00% flicker on 9 of its 12 walks where Chrome
+  read up to 0.43% (the chest's "Open the chest" label: Chrome's own failing walk pictured it), and its canary
+  went unseen from above. A setting the server doesn't know it names once on its stderr, which the command says.
+- **What the engine lets go waits for V8's collector**: wgpu's web backend frees nothing itself (each `Drop` a
+  no-op), and V8 counts none of Dawn's memory behind a buffer, so it collected too seldom and `blendedOrderSteady`
+  ran Node out of memory at frame 7475 ("createBuffer failed to allocate a buffer mapped at creation"). The host
+  runs the collector every 300 frames (`handingAndCollecting` in `gamePage.mjs`): Node holds 2.2 GB through it.
+- **`@napi-rs/canvas`'s `drawImage` re-prototypes what it doesn't know**: given a canvas-like object (a
+  `linkedom` canvas with no back yet), it set its prototype to its own canvas's and threw "Failed to unwrap
+  exclusive reference". Every markup canvas hands its back (`MARKUP_BACK`), made as it's first asked for.
+- **A worker's messages wait for its module** (`held` in `workerScope.mjs`): a browser queues what's posted before
+  the script runs, and the boot hung at "Summoning the hero" with the heads' first jobs dropped.
+- **The game's timers are Node's but answer as the page's**: `hiddenBoot.ts` sets `window.setTimeout` to return
+  numbers, and Node's own `undici` then called `unref` on one (`timersNodeCanHold`, a `PageTimer` for a number).
+- **`linkedom`'s observers never hear a class change**, so the lab clock's switch to manual as `#loading` gets
+  `done` is made by `browserFrames` itself.
+- **Pictures decode** (`PageImage` in `page.mjs`, napi's `Image`): the kit's SVG icons, a `data:` address each;
+  `lab.screen` waits for every one. A picture fetched by address doesn't load (its `error` said).
+- **The labels' text is drawn without the game's web fonts**: they come from Google Fonts, which napi's canvas never
+  loads, so a label's pixels differ from Chrome's (`hallEntrySteady`'s worst walk 0.35% where Chrome reads 0.43%).
+- **What it measured** (`lab nodevillage --only fogOneGrey`, this PC): booted in 28 s (Chrome 44), the check 38 to
+  41 s (Chrome 39), every reading Chrome's line for line; Node 2.4 GB and the server 0.2 GB at their heaviest
+  (Chrome 4 to 6 GB a page). `hallEntrySteady`: 117 s (Chrome 130), its readings Chrome's within a label's text.
+  `blendedOrderSteady`: 54 s (Chrome 42), its readings Chrome's but the pixel test's stand (below). The weights
+  are read on the game's own thread between its tasks, so a long check reads few of them.
+- **Open: a frame drawn again at one moment isn't the same natively.** Four draws of the lobby at one moment, the
+  eye's adaptation and the sun's shadows held, differ in 2 to 11 scattered pixels, each flipping between two values
+  on alternate draws (by 0.02 to 0.06 of white). So `blendedOrderSteady`'s pixel test finds 47 pixels its shafts
+  and plinths "share" beside the first column, where Chrome's finds none and goes on to 1846 beside the next, the
+  check's verdict the same. Something on the server's engine steps each draw that the page's doesn't: find it
+  before porting a check that reads pixels hidden and shown.
 
 ## Drawing him as Chrome does
 

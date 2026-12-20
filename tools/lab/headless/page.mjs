@@ -2,7 +2,7 @@
 // the screen's size, storage in memory, no cookies, and canvases that really paint (`@napi-rs/canvas`), so the maps
 // a builder paints are the same pixels as in the browser. Nothing here draws the world: the engine does
 // (`engine.mjs`). Put in place before any of the game's modules is loaded (`host.mjs`).
-import { createCanvas, ImageData, Path2D, DOMMatrix } from '@napi-rs/canvas';
+import { createCanvas, Image, ImageData, Path2D, DOMMatrix, DOMPoint, DOMRect } from '@napi-rs/canvas';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { UnseenElement, unseenElement } from './unseen.mjs';
@@ -43,7 +43,7 @@ class MemoryStorage {
 }
 
 /** A canvas that paints, as `document.createElement('canvas')` gives one, with what an element has besides. */
-function paintingCanvas(width = 300, height = 150) {
+export function paintingCanvas(width = 300, height = 150) {
   const canvas = createCanvas(width, height);
   const element = new UnseenElement('canvas');
   for (const key of ['style', 'dataset', 'classList', 'setAttribute', 'getAttribute', 'addEventListener',
@@ -107,25 +107,54 @@ function unseenDocument() {
   });
 }
 
-/** A picture the page fetches (the UI's art, a portrait): it never loads, as nothing under test shows the UI. A map
- *  recipe's photo is fetched apart (`core/pbr.ts`' `photosFor`), and a check that needs one says so as it fails. */
-class UnloadedImage {
+/** A picture the page makes: one of a `data:` address (the kit's SVG icons, `ui/kit/svgArt.ts`) decoded by
+ *  @napi-rs/canvas and drawn as the page's is; one the page would fetch (the UI's art, a portrait) never loads, its
+ *  `error` said, as nothing under test needs one. A map recipe's photo is fetched apart (`core/pbr.ts`'
+ *  `photosFor`). */
+class PageImage extends Image {
   constructor() {
-    this.src = '';
-    this.width = 0;
-    this.height = 0;
-    this.naturalWidth = 0;
-    this.naturalHeight = 0;
-    this.complete = false;
+    super();
+    this.listeners = { load: new Set(), error: new Set() };
     this.decoding = 'auto';
+    this.onload = () => this.told('load', { type: 'load', target: this });
+    this.onerror = (error) => this.told('error', { type: 'error', target: this, error });
   }
 
-  addEventListener() {}
+  get src() {
+    return super.src ?? '';
+  }
 
-  removeEventListener() {}
+  set src(address) {
+    if (String(address).startsWith('data:')) {
+      super.src = String(address);
+      return;
+    }
+    setTimeout(() => this.onerror(new Error('lab: the headless host fetches no pictures')));
+  }
+
+  told(type, event) {
+    for (const listener of [...this.listeners[type]]) listener(event);
+  }
+
+  addEventListener(type, listener, options) {
+    const once = typeof options === 'object' && options?.once;
+    const heard = once ? (event) => {
+      this.listeners[type]?.delete(heard);
+      listener(event);
+    } : listener;
+    this.listeners[type]?.add(heard);
+  }
+
+  removeEventListener(type, listener) {
+    this.listeners[type]?.delete(listener);
+  }
 
   decode() {
-    return Promise.reject(new Error('lab: no pictures load in the headless host'));
+    if (this.complete && this.naturalWidth > 0) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      this.addEventListener('load', () => resolve(), { once: true });
+      this.addEventListener('error', (event) => reject(event.error), { once: true });
+    });
   }
 }
 
@@ -166,9 +195,10 @@ export function standInPage({ width = 1920, height = 1080, ratio = 1 } = {}) {
   scope.requestAnimationFrame = () => 0;
   scope.cancelAnimationFrame = noop;
   scope.requestIdleCallback = (callback) => setTimeout(() => callback({ timeRemaining: () => 0, didTimeout: true }), 0);
+  scope.cancelIdleCallback = (handle) => clearTimeout(handle);
   scope.OffscreenCanvas = PaintingOffscreenCanvas;
-  Object.assign(scope, { Image: UnloadedImage, ImageData, Path2D, DOMMatrix });
-  scope.HTMLImageElement = UnloadedImage;
+  Object.assign(scope, { Image: PageImage, ImageData, Path2D, DOMMatrix, DOMPoint, DOMRect });
+  scope.HTMLImageElement = PageImage;
   scope.getComputedStyle = () => ({ getPropertyValue: () => '' });
   Object.assign(scope, { MutationObserver: QuietObserver, ResizeObserver: QuietObserver });
   scope.IntersectionObserver = QuietObserver;
