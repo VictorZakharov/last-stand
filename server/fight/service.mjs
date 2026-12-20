@@ -2,7 +2,8 @@
 // relay (`/fight/service`, proved by `FIGHT_TOKEN`: server/relay/fights.mjs), takes each room whose host asks while its
 // measured headroom allows (headroom.mjs), and runs each room's fight in a worker of its own (room.worker.mjs, on the
 // server's build, `dist/fight.js`: `npm run fight:build`), a worker a room as `lab fight` found best (#1009).
-//   GET /health   200 with what it holds (its rooms, its cores' share, whether it would take one now)
+//   GET /health   200 with what it holds (its rooms, its cores' share, whether it would take one now), and its
+//                 rooms in play as Dokci reads them (`dokci`: `healthAnswer`)
 // Stopped (SIGTERM, as a deploy stops the old service once the new one serves), it takes no new room and each room's
 // worker leaves its room once no run is under way there; it exits when the last has. A second signal (or SIGINT)
 // leaves every room at once, as Docker's stop at the end of the service's `stop_grace_period` does.
@@ -187,6 +188,26 @@ function leaveRoom(worker) {
   return Promise.race([exited, late]).then(() => worker.terminate());
 }
 
+/** `/health`'s answer: what `service` holds (null while the relay isn't reached yet, or with no token), and its
+ *  rooms in play in the line Dokci looks for in the health check's output, `dokci-finishing: N rooms` (Dokci's ADR
+ *  0185: shown on the environment's page while an old service finishes after a deploy stopped it). Always said, 0
+ *  too, and short: Dokci keeps only the tail of the output. */
+export function healthAnswer(service, token) {
+  const waiting = { on: Boolean(token), relay: token ? 'not reached yet' : 'no token' };
+  const state = service ? { on: true, ...service.state() } : waiting;
+  return { ...state, dokci: `dokci-finishing: ${service ? state.rooms : 0} rooms` };
+}
+
+/** Serves `/health` on `port` (0: any free one), its answer `answer()`'s. Kept open while a stopped service finishes
+ *  its rooms, so Dokci's count goes down to the last. */
+export function serveHealth(port, answer) {
+  return createServer((req, res) => {
+    if (req.url !== '/health') { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(answer()));
+  }).listen(port);
+}
+
 function defaultLog(...words) { console.log(new Date().toISOString(), ...words); }
 
 // run as the deploy's process (not when the lab imports it)
@@ -197,12 +218,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   // (its health answered at once, the relay reached when it's up: it may start after the service)
   if (token) void startService({ relay, token }).then((started) => { service = started; });
   else defaultLog('no FIGHT_TOKEN: the service takes no room, and every room\'s host runs its own fight');
-  createServer((req, res) => {
-    if (req.url !== '/health') { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    const waiting = { on: Boolean(token), relay: token ? 'not reached yet' : 'no token' };
-    res.end(JSON.stringify(service ? { on: true, ...service.state() } : waiting));
-  }).listen(Number(process.env.PORT ?? 8080));
+  serveHealth(Number(process.env.PORT ?? 8080), () => healthAnswer(service, token));
   let signals = 0;
   for (const signal of ['SIGTERM', 'SIGINT']) {
     process.on(signal, async () => {

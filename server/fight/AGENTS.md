@@ -25,6 +25,13 @@ the servers' [`server/AGENTS.md`](../AGENTS.md).
 - `service.mjs`: a room past four may hold two of its workers (`n` 1 keys the second `<room>#1`), one for each
   portal group of a room of eight (`src/net/AGENTS.md`'s `session.ts`); a server sends its `w` to its own
   seats' party alone, a list the relay (v5) copies to each.
+- `service.mjs`: **its `/health` says its rooms in play for Dokci**, always (0 too) as `"dokci": "dokci-finishing: N
+  rooms"` (`healthAnswer`): the compose's health check prints the answer into Docker's health log, and Dokci reads the
+  last `dokci-finishing: COUNT WORD` of the latest probe (Dokci's ADR 0185) to show what an old service stopped by a
+  deploy is still finishing, and to hold a preview's memory until it's done. The HTTP server stays open after the
+  first SIGTERM until the last room is left, so the count goes down to the last; the answer stays short (Dokci keeps
+  the output's tail alone). `test/health.test.mjs` reads it with Dokci's own pattern (a canary: without the field
+  it reads nothing). Keep the line's form, or Dokci shows nothing.
 - `service.mjs`: the service, one socket to the relay (`/fight/service`, its first message the token, `FIGHT_TOKEN`:
   `server/relay/fights.mjs`). A room's host asks (the create page's Dedicated server box); the relay asks the service
   (`open`), which takes it while its headroom allows and answers yes, or no with the reason, which the host's game
