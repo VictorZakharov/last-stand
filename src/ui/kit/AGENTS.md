@@ -477,3 +477,6 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 - `sheet.ts` exposes `unfinishedLayout` so the hidden What's new tab can wait for a complete pass before
   marking column breaks. Reading partial rows changed the breaks 15 times after the hero pick. Check
   `lab heropick --startup` for that work and `lab ui --states pauseNews` for the first open.
+- `sheet.ts` wakes just the root when the closed pause menu finishes its first pass. Only its
+  `inSteps` flag changes. A full refresh repeated the settled controls and dates in the first village
+  frames. Time a return with `lab heropick --returning` and check the first open with `lab ui --states pauseNews`.

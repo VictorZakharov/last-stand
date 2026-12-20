@@ -28,6 +28,7 @@ import { lastFrameParts } from '../../../src/perf/frameParts';
 import { columnsNow } from '../../../src/ui/whatsNewColumns';
 
 export interface HeroPickOptions {
+  returning?: boolean;
   startup?: boolean;
   silhouettes?: boolean;
   /** plant the fault the measure must catch: the click after a choosing tap let through to the lobby */
@@ -401,6 +402,12 @@ async function pauseBeforeChoice(lab: Lab): Promise<string> {
  * reaching nothing outside the screen. `canary` lets the tap's click through, which must be found.
  */
 export async function heroPick(lab: Lab, options: HeroPickOptions): Promise<Report> {
+  if (options.returning) {
+    if (!hasSavedClass() || heroSelectOpen() || isWarm('fight')) {
+      throw new Error('heropick: expected a saved hero with the hall closed and combat cold');
+    }
+    return firstVillage(lab, Boolean(options.canary), true);
+  }
   if (hasSavedClass() || !heroSelectOpen()) {
     throw new Error('lab: heropick: the page isn\'t a first visit on the hero selection screen (--first)');
   }
@@ -508,14 +515,14 @@ export async function heroPick(lab: Lab, options: HeroPickOptions): Promise<Repo
 }
 
 /** WWDY-XY97: pick at the first opportunity the lab has, without waiting for the rest of the row. */
-async function firstVillage(lab: Lab, canary: boolean): Promise<Report> {
+async function firstVillage(lab: Lab, canary: boolean, returning = false): Promise<Report> {
   if (RUST.backend !== 'webgpu') throw new Error('heropick --startup needs WebGPU for the pool check');
   const reveal = performance.getEntriesByName('hall revealed')[0] as PerformanceMark | undefined;
-  if (!reveal) throw new Error('heropick: missing first hall reveal');
+  if (Boolean(reveal) === returning) throw new Error('heropick: unexpected hall reveal state');
   const drawing = lab.drawing, clock = perfClock.now;
   const { realNow } = window.__labClock;
   const lines: string[] = [], problems: string[] = [];
-  const hero = hallSlots()[hallFocus()].id;
+  const hero = returning ? G.player.cls.id : hallSlots()[hallFocus()].id;
   const start = realNow();
   const samples: Record<string, number[]> = { CPU: [], update: [], render: [], place: [], walk: [], engine: [], panels: [], other: [] };
   let unready = 0;
@@ -525,23 +532,28 @@ async function firstVillage(lab: Lab, canary: boolean): Promise<Report> {
   perfClock.now = realNow;
   observePerfHud(true);
   try {
-    lines.push('visible at reveal: ' + (reveal.detail.join(', ') || 'none'));
-    lines.push('ready at input: ' + (hallHeroes().map(h => h.id).join(', ') || 'none'));
-    await lab.press('Enter');
-    for (let i = 0; heroSelectOpen() && i < 900; i++) {
-      await lab.step(1);
-      await realWait(4);
+    if (reveal) {
+      lines.push('visible at reveal: ' + (reveal.detail.join(', ') || 'none'));
+      lines.push('ready at input: ' + (hallHeroes().map(h => h.id).join(', ') || 'none'));
+      await lab.press('Enter');
+      for (let i = 0; heroSelectOpen() && i < 900; i++) {
+        await lab.step(1);
+        await realWait(4);
+      }
     }
     const entered = !heroSelectOpen() && G.mode === 'menu' && G.arena.place === 'village' && G.player.cls.id === hero;
     if (!entered) throw new Error('heropick: first choice did not enter the village');
-    lines.push(`${hero} in village after ${Math.round(realNow() - start)} ms`);
+    lines.push(returning ? `saved ${hero} in village` : `${hero} in village after ${Math.round(realNow() - start)} ms`);
     const columnsAtPick = columnsNow().revision;
-    for (let i = 0; i < 600; i++) {
+    // The HUD needs two frame starts for its first interval. After a pick, Enter
+    // already stepped the game. On return watch the initial draw for omissions too.
+    const frames = returning ? 601 : 600;
+    for (let i = 0; i < frames; i++) {
       const missed = PIPELINES.unready;
       await lab.step(1);
       const timed = lastPerfFrame();
       const stats = RUST.bridge?.stats;
-      if (timed && stats && !stats.still) {
+      if ((!returning || i > 0) && timed && stats && !stats.still) {
         samples.CPU.push(timed.upd + timed.rnd);
         samples.update.push(timed.upd);
         samples.render.push(timed.rnd);
@@ -557,6 +569,8 @@ async function firstVillage(lab: Lab, canary: boolean): Promise<Report> {
       await realWait(1);
     }
     if (samples.CPU.length !== 600 || !samples.engine.some(ms => ms > 0)) problems.push('missing village timings');
+    const within = samples.CPU.filter(ms => ms <= 1000 / 144).length;
+    lines.push(`update + render within 144 Hz budget: ${within}/${samples.CPU.length} frames`);
     lines.push(`news column revisions during play: ${columnsNow().revision - columnsAtPick}`);
     for (const [name, values] of Object.entries(samples)) {
       const sorted = (a: number[]) => a.sort((a, b) => a - b);

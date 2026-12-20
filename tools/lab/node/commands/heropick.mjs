@@ -10,13 +10,18 @@ export default {
     + 'through; on an upright phone\'s screen, `384x832@3.75`, the tap is held behind the turn notice and goes '
     + 'on as the screen turns sideways, `--canary` taking the notice off; `--quick` the mage picked at once on a slowed CPU, the others still warming, the view changed '
     + 'meanwhile: every hero drawn where he stands, none on the fountain; `--startup` the first 600 village '
-    + 'frames after Enter and any delayed two-sided pool pipelines on WebGPU)',
+    + 'frames after Enter and any delayed two-sided pool pipelines on WebGPU, `--returning` the same frames '
+    + 'starting directly in the village with a saved hero)',
   help: 'a first visit\'s hero picked on the hero selection screen (booted as --first, the mage in focus): a '
     + 'finger\'s tap on him, then the screen opened again as a first visit\'s and the mouse\'s click; each must '
     + 'land in the lobby with no run started, the browser\'s click after the press reaching nothing of the lobby',
   // (`check --every`'s command line: a first visit's hero, the mage)
   audit: ['--class', 'mage'],
   options: {
+    returning: {
+      kind: 'switch',
+      help: 'time the first 600 drawn frames of a saved hero in the village with combat still cold',
+    },
     startup: {
       kind: 'switch',
       help: 'choose the first hero immediately and time the first ten seconds of village frames, including late pooled shaders',
@@ -37,6 +42,13 @@ export default {
     ...COMMON_OPTIONS,
   },
   check(options) {
+    if (options.returning) {
+      if (options.first || options.quick || options.silhouettes || options.startup) {
+        throw new Error('heropick: --returning requires a saved hero, without first-visit options');
+      }
+      options.cold = true;
+      return;
+    }
     // (a first visit's boot alone opens on the hero selection screen, its hero the mage)
     options.first = true;
     if (options.startup) options.cold = true;
@@ -44,7 +56,8 @@ export default {
   },
   each(side, options) {
     return side.command('heropick', { canary: Boolean(options.canary), quick: Boolean(options.quick),
-      silhouettes: Boolean(options.silhouettes), startup: Boolean(options.startup) });
+      silhouettes: Boolean(options.silhouettes), startup: Boolean(options.startup),
+      returning: Boolean(options.returning) });
   },
   // (--quick's moment written: the screen as the other heroes first stand on the village's hall's dais)
   async finish(results, options, session) {
