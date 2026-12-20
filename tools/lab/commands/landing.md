@@ -19,3 +19,7 @@ two transitions without recording, run `npm run lab -- landing --launch`. This d
 550 ms to check that the zoom waits for it and then finishes. This run also starts the game through the
 first art worker and checks that the zoom finished before it. Both runs check for the shared crest animation
 on the incoming page. Seeing the destination URL alone still passes if Chrome skips the animation.
+
+After `lab pwa` has built the previous release, `npm run lab -- landing --fonts` compares that release
+with `dist` in separate cold contexts with Google Fonts blocked. Chrome reports the faces it drew in
+the heading, body and player count. Compare `out/landing/fonts-previous.jpg` and `fonts-local.jpg`.

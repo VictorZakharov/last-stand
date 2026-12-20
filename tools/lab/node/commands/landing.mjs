@@ -1,6 +1,6 @@
 // Public home page against the built site in a Pages subfolder. No game boot or production traffic.
 import { join } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 import { gzipSync } from 'node:zlib';
 import { OUT, REPO } from '../paths.mjs';
@@ -470,6 +470,39 @@ async function launches(browser, url, launchOnly) {
   }
 }
 
+// Compare cold pages while external fonts are unavailable. Ask Chrome which fonts it
+// actually drew, since a declared family can still render with a system fallback.
+async function fontVisit(browser, url, label) {
+  const folder = join(OUT, 'landing');
+  mkdirSync(folder, { recursive: true });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 760 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(8000);
+  let remote = 0;
+  await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, route => {
+    remote++;
+    return route.abort();
+  });
+  await page.route('**/traces/online', route => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { online: 7 } }));
+  const session = await page.context().newCDPSession(page);
+  await session.send('DOM.enable');
+  await session.send('CSS.enable');
+  await page.goto(url);
+  await page.getByText('7 online').waitFor();
+  const { root } = await session.send('DOM.getDocument');
+  const checks = [['.genre', 'Cinzel'], ['.pitch', 'Alegreya Sans'], ['#online strong', 'Alegreya Sans']];
+  for (const [selector, family] of checks) {
+    const { nodeId } = await session.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+    const { fonts } = await session.send('CSS.getPlatformFontsForNode', { nodeId });
+    console.log(label, selector, fonts.map(f => f.familyName).join(', '));
+    if (label === 'local' && !fonts.some(f => f.isCustomFont && f.familyName === family)) {
+      throw Error('Missing local ' + family + ' for ' + selector);
+    }
+  }
+  if (label === 'local' && remote) throw Error('Home still requested an external font');
+  await page.screenshot({ path: join(folder, 'fonts-' + label + '.jpg'), quality: 93 });
+  await page.close();
+}
+
 /** Runs against npm run build's output, using the PWA command's browser and host. */
 export default {
   summary: 'the built landing page, its player count, controls, links and phone to desktop layouts',
@@ -477,6 +510,7 @@ export default {
   options: {
     canary: { kind: 'switch', help: 'break the main play link and require the check to catch it' },
     film: { kind: 'switch', help: 'record pointer movement and the transition to the game loader at normal speed' },
+    fonts: { kind: 'switch', help: 'compare the built page and lab pwa’s previous build without Google Fonts' },
     launch: { kind: 'switch', help: 'only check the shared crest animation into the game loader' },
   },
   async run(options) {
@@ -487,6 +521,12 @@ export default {
     const browser = await launchBrowser({ nativeNavigation: true });
     try {
       const url = await host.start();
+      if (options.fonts) {
+        await fontVisit(browser, url, 'local');
+        host.serve(join(OUT, 'pwa', 'from'));
+        await fontVisit(browser, url, 'previous');
+        return 0;
+      }
       if (options.launch) {
         await launches(browser, url, true);
         return 0;
