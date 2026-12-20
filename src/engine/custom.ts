@@ -10,8 +10,8 @@ export const LOOK_FLOATS = 192;
 
 /** A shader for the engine's lit one: its name (one module a name) and its hooks' WGSL. `group`: which of the
  *  engine's modules of looks joined draws it (`RUST_SHADERS`), the world's looks by default: the skills' effects
- *  are joined apart, so their weight is never in the shading of the world's pixels, nor the world's in theirs. */
-export interface RustShader { name: string; hooks: string; group?: 'effects' }
+ *  are joined apart. WebGPU also separates the biomes and swarms used only in battle. */
+export interface RustShader { name: string; hooks: string; group?: 'effects' | 'battle' }
 
 /** Every look's shader the game has, as its module makes it (`rustShader`): handed to the engine as it starts and
  *  joined into one of its modules (`Materials.joinLooks`, Bulwark's `join_shaders`). A browser compiles each module

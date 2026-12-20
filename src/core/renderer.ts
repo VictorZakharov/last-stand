@@ -316,7 +316,7 @@ const MOST_TEXTURE_SIDE = 8192;
 
 /** The engine made on the page's canvas in `container`, and the scene and camera the game is drawn from: its canvas
  *  in extended range where HDR is wanted as it starts and `hdrAllowed` (the level the boot starts at lets it). */
-export async function initRenderer(container: HTMLElement, hdrAllowed: boolean) {
+export async function initRenderer(container: HTMLElement, hdrAllowed: boolean, scene: World) {
   const { canvas, hdr } = await bootRust(container, initHdr(hdrAllowed));
   hdrCanvasMade(hdr);
   const renderer = gl = new GameScreen(canvas, MOST_TEXTURE_SIDE);
@@ -329,7 +329,6 @@ export async function initRenderer(container: HTMLElement, hdrAllowed: boolean) 
   // it. Fenced on three's own device, the fence waited for the overlays' canvas alone, never the engine's frame.)
   setFrameFence(gpuFence({ onSubmittedWorkDone: engineWorkDone }));
 
-  const scene = new World();
   scene.background = new Color(0x030307);
   lightThePasses(scene);
   const camera = new PerspectiveCamera(CAMERA.fov, window.innerWidth / window.innerHeight, 0.5, 300);
@@ -339,7 +338,7 @@ export async function initRenderer(container: HTMLElement, hdrAllowed: boolean) 
   sceneRT.width = size.x;
   sceneRT.height = size.y;
   grade.uniforms.tBlood.value = bloodMask;
-  G.scene = scene; G.camera = camera; G.renderer = renderer;
+  G.camera = camera; G.renderer = renderer;
   window.addEventListener('resize', fitViewport);
   fitViewport();
   return { scene, camera, renderer };

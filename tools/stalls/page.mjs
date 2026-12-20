@@ -85,7 +85,7 @@ export function stopRecording(mark) {
  * Records a boot from the document's start (an init script, run on every load): every animation frame's interval
  * (the loading screen's: a long one is the page held up), the long tasks, and the boot's steps as phases. A step
  * is what the loading screen shows: its label (`ui/loading.ts` `loadingStep`; the page's own, `Loading…`, while
- * the scripts are fetched and run), its bar full as the game's loop starts (`loadingDone`), the logo blown away,
+ * the scripts are fetched and run), the loop starting after the last covered draws (`loadingDone`), the logo blown away,
  * and the lobby revealed. Read from the page as it's drawn, a build without marks of its own (production) is timed
  * alike. Marks the trace as `startRecording` does. How the loading screen left: the logo blown away or a plain fade,
  * and the device's marks of a slow exit before the boot (`ui/logoWind.ts`: the slow launches in a row it counts,
@@ -191,7 +191,9 @@ export function bootRecording({ mark, stallBlow, stallLobby, blinkExit, blinkFra
       record.stalled = true;
       phase('the logo blown away');
     }
-    else if (loading.style.getPropertyValue('--p') === '1') phase('the loop started, waiting for smooth frames');
+    else if (loading.style.getPropertyValue('--p') === '1' && !loading.classList.contains('finishing')) {
+      phase('the loop started, waiting for smooth frames');
+    }
     else {
       const label = loading.querySelector('.ld-sub')?.textContent;
       if (label) phase(label);

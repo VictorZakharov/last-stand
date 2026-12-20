@@ -336,18 +336,15 @@ export async function warmLobby(hall = false, step: WarmStep = async () => undef
     await handSceneOver();
   }
   if (afterAhead) {
-    // Hand over even the hidden gear of the real hero. Rebuilding a second copy with
-    // every piece shown changed nothing here: Ahead.handOver walks hidden meshes too.
+    // Ahead.handOver walks the player's hidden gear too. Each real hall display
+    // does the same during its build, avoiding a second all-gear copy per class.
     // Only the draws of the actual view may hold the bar. warmUp waits for the entire
     // device's pipeline list, including samples the player won't see in the village.
-    await Promise.all([afterAhead(), AHEAD.handOver?.([G.player.model.root]),
-      hall ? buildHeroesAhead(true) : undefined]);
+    await Promise.all([afterAhead(), AHEAD.handOver?.([G.player.model.root])]);
     performance.measure('warm the lobby', { start });
     if (hall) {
       await step('Raising the hall of heroes', 0.66);
       hallWarm = true;
-      for (const hero of heroesAhead.values()) hero.dispose();
-      heroesAhead.clear();
     }
     clearEffects(); clearLights(); particles.clear();
     return;

@@ -16,7 +16,7 @@ import { rustLook } from '../../../src/engine/custom';
  *  to the plain, world and effect shaders separately, and the hero kit split from the world.
  *  A new look cannot borrow unused room from either group. */
 export const FRAGMENTS_MOST = 16;
-const BLENDS_MOST = 3, KIT_MOST = 3;
+const BLENDS_MOST = 3, KIT_MOST = 3, BATTLE_MOST = 3;
 
 /** A shader stage of a descriptor, as this reads it. */
 interface Stage { module?: { label?: string }; entryPoint?: string; constants?: Record<string, number> }
@@ -67,12 +67,17 @@ export function compilesReport(asked: readonly PipelineAsked[]): Report {
     ...fragments.map((fragment) => `    ${fragment}`),
   ];
   const kit = fragments.filter(stage => stage.includes(' (kit).'));
-  const blends = fragments.filter(stage => !kit.includes(stage) && stage.includes('BLENDED=1')
+  // The battle module has two colour variants and a depth entry of its own.
+  // None may be requested by a village or hall boot.
+  const isBattle = (stage: string): boolean => stage.includes(' (looks joined: battle).');
+  const battle = fragments.filter(isBattle);
+  const bootBattle = compiles(asked.filter(p => p.booting)).fragments.filter(isBattle);
+  const blends = fragments.filter(stage => !kit.includes(stage) && !isBattle(stage) && stage.includes('BLENDED=1')
     && fragments.includes(stage.replace('BLENDED=1', 'BLENDED=0')));
-  const base = fragments.length - kit.length - blends.length;
+  const base = fragments.length - kit.length - blends.length - battle.length;
   const problems: string[] = [];
   for (const [name, count, limit] of [['base', base, FRAGMENTS_MOST], ['paired blend', blends.length, BLENDS_MOST],
-    ['kit', kit.length, KIT_MOST]] as const) {
+    ['kit', kit.length, KIT_MOST], ['battle', battle.length, BATTLE_MOST], ['battle at boot', bootBattle.length, 0]] as const) {
     lines.push(`  ${name} fragment stages: ${count} of ${limit}`);
     if (count > limit) problems.push(`${count} ${name} fragment stages compiled whole, over ${limit}`);
   }

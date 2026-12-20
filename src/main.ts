@@ -1,7 +1,7 @@
 // Entry point: boots every system, owns the main loop and the lobby (the village) <-> run flow.
 // (first of all: the page's canvases for every picture drawn, core/canvasMaker.ts)
 import './core/pageCanvas';
-import { Vec3 } from './engine/api/index.ts';
+import { Vec3, World } from './engine/api/index.ts';
 import { FrameClock } from './core/clock';
 import { afterBiome, biomeReady, everyBiomeReady, readyBiome, readyEveryBiome } from './game/biomeReady';
 import { bossReady, everyBossWarm, readyEveryBoss, readyNextBoss } from './game/bossReady';
@@ -166,7 +166,7 @@ import { updateLowLife } from './core/lowLife';
 import { programsCompiledInGame } from './core/shaders';
 import { BIOMES, BIOME_IDS } from './data/biomes';
 import { CLASSES, CLASS_IDS } from './data/classes/index';
-import { loadingStep, loadingDone, loadingFailed, loadingLeft, lobbyLaidOut, prepareExit, seeThroughLoading } from './ui/loading';
+import { finishLoadingBar, loadingStep, loadingDone, loadingFailed, loadingLeft, lobbyLaidOut, prepareExit, seeThroughLoading } from './ui/loading';
 import { preloadTextures } from './core/textures';
 import { tickItemGlow } from './core/materials';
 import { preloadHands } from './entities/models/hands';
@@ -188,7 +188,7 @@ import { updateHouseMarks } from './ui/houseMarks';
 import { tradeOpen } from './ui/screens/trade/trade';
 import { frameScreens, initScreens } from './ui/screens';
 import { cancelTrade, endTrades, onTradeChange, tradeBusy } from './net/trade';
-import { initCoop, renderCoop, updateCoopHud, updateNameTags, touchReviving, joinInvited, hideRunBits, openCoop, coopOpen, layOutCoopAhead, nameOf } from './ui/coop';
+import { initCoop, renderCoop, updateCoopHud, updateNameTags, touchReviving, joinInvited, hideRunBits, openCoop, coopOpen, nameOf } from './ui/coop';
 import { updatePingInput } from './ui/ping';
 import { clearSitHint, updateSitHint } from './ui/sitHint';
 import { updateAttributes } from './ui/attributes';
@@ -217,7 +217,7 @@ async function paintedFrames(frames: number): Promise<void> {
  * What the boot rehearses for Chrome's programs waited on till Chrome has drawn it: its compositor draws on the GPU
  * process's main thread, behind the boot's own compiles there, so a look put back after a frame or two of the
  * page's was often never drawn (the chest's first opening still built its program in some walks and not others,
- * 0.12 to 0.5 s, and Play together's raster 0.2 s). WebGPU's context has no fence to say when the GPU's process has
+ * 0.12 to 0.5 s). WebGPU's context has no fence to say when the GPU's process has
  * done what was sent before it: its frames alone, painted twice over.
  */
 const drawn = async (): Promise<void> => {
@@ -235,7 +235,9 @@ async function boot() {
   // (full screen at the first gesture, the loading screen's too: armed after the hero, a click as it loaded did nothing)
   initAutoFullScreen();
   // Start fetching the renderer before the map and model workers compete for it.
-  const rendererReady = initRenderer($('#game'), hdrAllowedAtBoot());
+  const scene = new World();
+  G.scene = scene;
+  const rendererReady = initRenderer($('#game'), hdrAllowedAtBoot(), scene);
   // the ground, wall and bark maps are made in workers meanwhile (they'd block the page for a second), the lobby's
   // first, and the heroes' hands sculpted: started before anything waits, as nothing they make
   // waits on the page
@@ -263,7 +265,19 @@ async function boot() {
   initUIScale();
   releaseClickedFocus();
   initItemIcons();
-  const { scene, renderer } = await rendererReady;
+  // Only the scene is needed for the particle pools and effect artwork. Use the
+  // time while the device opens, before GPU pipeline work starts competing for CPU.
+  particles.init(scene);
+  initLights(scene);
+  initEffects();
+  initAudio();   // resumed by the first user gesture
+  const { renderer } = await rendererReady;
+  if (RUST.backend === 'webgpu') {
+    // The renderer knows its preset already. Start the long world and hero compiles
+    // before the rest of the page sets up its input and starts the arena.
+    prepareRenderQuality();
+    compileBodyMaterials();
+  }
   // (a slow frame's mark names the render's pass that held it: perf/frameParts.ts)
   markPassesWith(framePart);
   noteSlowFramesWith(() => renderer.info.programs?.length ?? 0, warmingNote);
@@ -295,23 +309,14 @@ async function boot() {
   });
   document.addEventListener('focusout', () => recorder.mark('keyboard focus released'));
   initAltCursor(renderer.domElement);
-  particles.init(scene);
-  initLights(scene);
-  initEffects();
-  initAudio();   // resumed by the first user gesture
   await painted();
   await loadingStep('Raising the walls', 0.12);
   if (headsIdle !== undefined) cancelIdleCallback(headsIdle);
   // (built on the maps' canvases as the workers paint them: nothing is drawn till all have come)
-  // The selected faces and boot detail are known before the village is built. Give
-  // their workers that time, before WebGPU starts compiling the village's pipelines.
+  // The selected faces and boot detail are known before the village is built.
   const earlyDetail = RUST.backend === 'webgpu' ? heroDetailAtBoot() : null;
   const earlyHeads = earlyDetail === null ? null : openingHeads(earlyDetail);
   const earlySteel = earlyHeads && textures.ready('steel').then(preloadEngraving);
-  if (RUST.backend === 'webgpu') {
-    prepareRenderQuality();
-    compileBodyMaterials();
-  }
   G.arena = await buildArena(scene, renderer);
   G.arena.setHour(hourNow());
   // (and its lamps' shadows of what stands still, drawn once)
@@ -327,11 +332,16 @@ async function boot() {
   // Start grouping the trees while their neighbours upload. Their first draw asks for
   // the bark pipelines, which otherwise start only after the hero and HUD are ready.
   const earlyVillage = RUST.backend === 'webgpu' && RUST.bridge;
+  const openingHall = !returning && RUST.backend === 'webgpu';
   if (earlyVillage) {
     earlyVillage.stage.show(scene);
     earlyVillage.stage.place();
     prepareClusters(earlyVillage.handle);
   }
+  // The map needs the village plan, not its GPU buffers. Paint the folds between
+  // uploads instead of adding a second series of frame waits after them.
+  initVillageMap({ go: goUse, walk: goTo });
+  const map = earlyVillage ? layOutMapAheadPaced('folding', painted) : undefined;
   await compileTheBiome(returning);
   let lighting: Promise<void> | undefined;
   if (earlyVillage) {
@@ -344,11 +354,13 @@ async function boot() {
   // (the lobby's panels rastered under the loading screen while the hero is built: ui/menus.ts)
   // (the loading screen seen through by a thousandth while the lobby's UI is rehearsed under it: opaque, Chrome
   // rastered and drew none of what it covered, ui/loading.ts)
-  seeThroughLoading(true);
-  layOutMenuAhead();
+  // First visits open on the hall. Leave the village dialogs closed until needed.
+  if (!openingHall) {
+    seeThroughLoading(true);
+    layOutMenuAhead();
+  }
   // (and the village's map over it unseen, half folded, then flat once he's built: ui/villageMap.ts)
-  initVillageMap({ go: goUse, walk: goTo });
-  await layOutMapAheadPaced('folding', painted);
+  await (map ?? layOutMapAheadPaced('folding', painted));
 
   await loadingStep('Summoning the hero', 0.3);
   await hands;
@@ -367,14 +379,23 @@ async function boot() {
   G.player = await builtInSlices(Player.inSteps(G.profile.classId, G.profile.equipped, true, profileLook(G.profile)),
     () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve))));
   G.players = [G.player];
+  // A new player's selection models upload all their meshes, including hidden gear.
+  // Give the real row the frames between menu layouts and shader submissions.
+  let rowFrame: number | undefined;
+  if (openingHall) {
+    const buildRow = (): void => {
+      if (prepareDaisBehind(6, true)) rowFrame = requestAnimationFrame(buildRow);
+    };
+    rowFrame = requestAnimationFrame(buildRow);
+  }
   // (a frame painted between the boot's long pieces, so the loading screen moves on)
   await painted();
   layOutMapAhead('flat');
-  slideMenuAhead(true);
+  if (!openingHall) slideMenuAhead(true);
   // (what the lobby can do compiled with him, before its page is laid out: game/warmup.ts)
   await compileTheLobby();
   await painted();
-  slideMenuAhead(false);
+  if (!openingHall) slideMenuAhead(false);
 
   initHud();
   initTouch({
@@ -387,20 +408,17 @@ async function boot() {
   initPerfHud(renderer);
   initTraceConsent();
   // (the slow game's prompt laid out under it too: perf/consent.ts)
-  layOutAskAhead(true);
+  if (!openingHall) layOutAskAhead(true);
   initNetHud();
   initBattleLog();
   buildHotbar(G.player);
   // (the run's HUD rastered under the loading screen, as the lobby's panels are: ui/hud.ts)
-  layOutHudAhead();
-  // (the practice's bar laid out under the loading screen too, so its first raster builds Chrome's Skia programs there:
-  // shown first as the hero walked into the yard, a first visit's held Chrome's GPU process 0.25 to 0.4 s; the lobby
-  // hides it as it's entered)
-  showHud(true, true, true);
-  // (held till it's drawn, the slots' busy look and the status row with it: after a frame the run's first cast still
-  // rastered both, 125 to 146 ms of the GPU process held, `npm run stalls -- --scenario status`)
-  await drawn();
-  slotsAhead(false);
+  if (!openingHall) {
+    layOutHudAhead();
+    showHud(true, true, true);
+    await drawn();
+    slotsAhead(false);
+  }
   // (and its bars' numbers, empty till the lobby's first frame: their blurred shadows' glyphs were first rastered as
   // the hero walked into the yard, 1.2 s of a first visit's GPU process in some walks)
   updateHud();
@@ -414,7 +432,7 @@ async function boot() {
   // (the rehearsed panels given his gear while they lie over the loading screen: rendered first at the lobby's entry,
   // into panels stowed (unseen, drawn by nothing), his items were rastered at the chest's first opening, 0.4 to 1.9 s
   // of a first visit's GPU process)
-  renderMenu();
+  if (!openingHall) renderMenu();
   await painted();
   initVillage({ use: useObject, leave: leaveObject, active: villageActive, shows: objectShows });
   // (in or out of a house: what was open put away, the partners told and shown only where they stand)
@@ -426,7 +444,7 @@ async function boot() {
   // (a player alone at the rack is walked to the campfire, where a party is gathered)
   initPvp(() => { const fire = villageObject('campfire'); if (fire) goUse(fire); }, biomeFirst(whenWarm(['fight'], startDuel, READYING.fight), startDuel, () => setupNow().ground));
   // (how to play laid out under the loading screen: ui/menus.ts)
-  layOutHelpAhead(true);
+  if (!openingHall) layOutHelpAhead(true);
   initTrainingTracker();
   initQuestTracker();
   initCrestBlow();
@@ -448,7 +466,7 @@ async function boot() {
   onHeroWrittenElsewhere(() => G.player.cls.id, () => G.mode === 'menu' && !tradeBusy(), heroWrittenElsewhere);
   initReadying();
   // (the fight's loading bar rastered under the loading screen too, hidden as the lobby is entered: ui/readying.ts)
-  layOutReadyingAhead();
+  if (!openingHall) layOutReadyingAhead();
   pr1339Floor(() => G.profile?.classId, () => (G.mode === 'menu' && G.player ? groundDrops().filter((d) => Math.hypot(d.x - G.player.pos.x, d.z - G.player.pos.z) < 8).length : 1), throwItem); // PR 1339's floor
   // Mark stored pickups as new. An item put straight on the hero is already visible.
   initGround((it) => {
@@ -468,12 +486,6 @@ async function boot() {
   onTradeChange(() => { if (coopOpen()) renderCoop(); });
   initBugReport(reportClosed);
   for (const link of document.querySelectorAll<HTMLElement>('.report-link')) link.onclick = () => { sfx.click(); openReport(); };
-  // (each look held till it's drawn: replaced after a frame, checking's still held the campfire 0.2 s)
-  layOutCoopAhead('checking');
-  await drawn();
-  layOutCoopAhead('down');
-  await drawn();
-  layOutCoopAhead('up');
   // losing the pointer mid-wave (Esc, switching windows) pauses, as mouse look can't carry on
   // (in the village too, but under the hall of heroes' screen: the Esc that lets go of the mouse look is the pause menu's)
   onPointerLockLost(() => {
@@ -500,10 +512,9 @@ async function boot() {
   const introBiome = developer && !invitedRoom() ? previewIntro() : null;
 
   await loadingStep('Conjuring spells', 0.42);
-  enterMenu();
-  await painted();
-  // a first visit opens on the hero selection screen, no hero chosen yet: the logo's exit gathers into its logo
   const firstVisit = !introBiome && !hasSavedClass();
+  enterMenu(false, openingHall && firstVisit);
+  await painted();
   initTraining(firstVisit);
   // Prepare the logo blow during `warmLobby` on first visits too (passing `firstVisit` so it doesn't look for
   // `#menu .logo-art` before `#heroes` is shown, avoiding a ~220 ms sync pixel scan right before `loadingDone`).
@@ -549,23 +560,20 @@ async function boot() {
     updateCamera(0, G.player.pos, G.player.model.height, floorUnder(G.player));
   }
   await warmLobby(firstVisit, loadingStep, warmView ? async () => {
+    // The first visit checks the village at the actual spawn in hallOverTheVillage.
+    // A second check from the default camera would also draw the practice samples.
+    if (firstVisit) return;
     await prepareFirstScene();
     // The village's grid builds in slices. Start it before the first live frame has to
     // share its budget with both pathfinding and the lobby's models.
-    if (!firstVisit) prepareWalks(HERO_RADIUS);
-    // Use spare time for the row only on a first visit. On a return the square opens
-    // on the saved hero. The other classes can wait for the live background queue.
+    prepareWalks(HERO_RADIUS);
     const panelsPending = () => treesUnfinished() || anySheetDeferred() || labelsWaiting();
     const prepareCovered = (): void => {
-      const start = performance.now();
       if (panelsPending()) {
         overFrame.panels(true);
         sendPainted();
       }
-      const left = 8 - (performance.now() - start);
-      if (left <= 0 || (firstVisit && prepareDaisBehind(left, true)) || panelsPending()) {
-        coveredFrame = requestAnimationFrame(prepareCovered);
-      }
+      if (panelsPending()) coveredFrame = requestAnimationFrame(prepareCovered);
     };
     let coveredFrame = requestAnimationFrame(prepareCovered);
     try { await sceneReady(render, undefined, false); }
@@ -590,11 +598,13 @@ async function boot() {
   // first visit is as smooth without it, its worst frame 14 ms against 21 (`npm run stalls -- --scenario walks
   // --stops stash`), where the rehearsal held the loading screen still 250 ms with its animations paused)
   layOutMapAhead('done');
-  layOutAskAhead(false);
-  layOutHelpAhead(false);
-  layOutCoopAhead(null);
-  seeThroughLoading(false);
+  if (!openingHall) {
+    layOutAskAhead(false);
+    layOutHelpAhead(false);
+    seeThroughLoading(false);
+  }
   await loadingStep('Lighting the lobby', 0.88);
+  if (warmView) finishLoadingBar();
   // the lobby renders behind the loading screen (to settle) but only starts moving at the
   // reveal, so its opening camera zoom is seen. (Placed before the last wait, which draws what it shows: placed
   // after it, a phone's lobby opened on a view the wait never drew, beige where its ground's pipelines were still
@@ -605,6 +615,7 @@ async function boot() {
   // (one full frame compiles the post-processing passes (bloom, grade...); drawn again until none of the pipelines
   // it draws with is still compiling, so the lobby is never shown with its ground left out: `sceneReady`)
   await prepareFirstScene();
+  if (rowFrame !== undefined) cancelAnimationFrame(rowFrame);
   if (firstVisit) {
     await hallOverTheVillage();
     await painted();
@@ -716,7 +727,7 @@ let fromDuel = false;
 const EXIT_APART = 1.2;
 
 /** The lobby. `keepSummary`: a co-op run's summary shown as it ended stays over it until closed (`checkRunOver`). */
-function enterMenu(keepSummary = false) {
+function enterMenu(keepSummary = false, choosingFirstHero = false) {
   endIntro(true);
   G.mode = 'menu';
   returnToVillage();
@@ -730,7 +741,9 @@ function enterMenu(keepSummary = false) {
   showPause(false);
   if (!keepSummary) hideSummary();
   G.arena.showVillage(true);
-  showMenu(true);
+  // Closing the hall fills the bag with the selected hero's kit. Leave it closed
+  // here instead of creating inventory rows for a temporary starter profile.
+  if (!choosingFirstHero) showMenu(true);
   G.arena.setCalm(1);
   syncAway();
   // A new challenge clear can charge the medallion before returning to the table.
@@ -764,7 +777,7 @@ function enterMenu(keepSummary = false) {
   practising = false;
   setZoom(CAMERA.lobbyZoom);
   spawnDummies();
-  renderCoop();
+  if (session.status !== 'off' || coopOpen()) renderCoop();
   buildNextRunAhead();
 }
 

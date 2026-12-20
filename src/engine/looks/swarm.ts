@@ -18,6 +18,7 @@ const GLOW_PACKS = 1 + SWARM_MAX_SLOTS * 3;
 
 const SWARM_SHADER: RustShader = rustShader({
   name: 'swarm-kit',
+  group: 'battle',
   hooks: /* wgsl */ `
 fn swarm_hash(start: vec3f) -> f32 {
   var p = fract(start * 0.3183099 + 0.1);

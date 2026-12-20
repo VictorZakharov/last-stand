@@ -43,6 +43,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 
 const NIGHT: RustShader = rustShader({
   name: 'sky-night',
+  group: 'battle',
   hooks: DOME_VERTEX + STAR_HASH + /* wgsl */ `
 fn sky_night(direction: vec3f, fog: vec3f, moon: vec3f, zenith: vec3f) -> vec3f {
   let d = normalize(direction);
@@ -67,6 +68,7 @@ fn sky_night(direction: vec3f, fog: vec3f, moon: vec3f, zenith: vec3f) -> vec3f 
 
 const DAY: RustShader = rustShader({
   name: 'sky-day',
+  group: 'battle',
   hooks: DOME_VERTEX + CLOUDS + /* wgsl */ `
 fn sky_day(direction: vec3f, horizon: vec3f, zenith: vec3f, sun: vec3f, time: f32) -> vec3f {
   let d = normalize(direction);
