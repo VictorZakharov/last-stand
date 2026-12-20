@@ -135,6 +135,21 @@ const otherBiomes = (): BiomeId[] => BIOME_IDS.filter((id) => G.arena.biomeBuilt
  *  arena's own (`shownGroup`), never worked out again here. */
 const shownNow = (): Node => G.arena.shownGroup();
 
+/** Start the joined lit shaders while the village is being built. Waiting for the meshes left five
+ *  whole and after-depth pipelines compiling at the first scene's 10 s limit (JAXK-4N9R). */
+export function compileBodyMaterials(): void {
+  const ahead = RUST.bridge?.ahead;
+  if (!ahead) return;
+  const pooled = !!HERO_CLUSTERS.on && typeof Worker !== 'undefined';
+  const kit = createKit();
+  try {
+    ahead.readyBodyMaterial(kit.std(), pooled);
+    ahead.readyBodyMaterial(kit.std({ side: DoubleSide }), pooled);
+  } finally {
+    kit.dispose();
+  }
+}
+
 /**
  * The lobby's village compiled as soon as it's built, the hero's lights in (built next, he takes them on: a program is
  * made for the scene's lights, `heroLights`), so the GPU's threads link its programs while the hero is built; the
@@ -143,15 +158,6 @@ const shownNow = (): Node => G.arena.shownGroup();
  */
 export async function compileTheBiome(villageFirst = true): Promise<void> {
   sceneAheadOn = villageFirst;
-  // Start the hero's two kit pipelines (one and two sided, three passes each) as soon as the level
-  // is set, before the village uploads. Waiting for his first pieces put them at the back of the
-  // queue and the first scene hit its 10 s limit (01AE-868T). Keep sceneReady's full reveal check.
-  if (RUST.backend === 'webgpu' && RUST.bridge && HERO_CLUSTERS.on && typeof Worker !== 'undefined') {
-    const kit = createKit();
-    RUST.bridge.ahead.poolMaterial(kit.std());
-    RUST.bridge.ahead.poolMaterial(kit.std({ side: DoubleSide }));
-    kit.dispose();
-  }
   const { staff, hand } = heroLights();
   G.scene.add(staff, hand);
   // (nothing of the scene is three's to compile ahead; the page let go)

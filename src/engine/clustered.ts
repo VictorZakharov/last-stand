@@ -11,6 +11,8 @@ import { HIDDEN_LAYER } from '../core/layers';
 import { tunable } from '../core/tuning';
 import { perfClock } from '../core/perfClock';
 import { clusterLevels } from './clusterLevels';
+import { PIPELINES } from './pipelinesAside';
+import { TUNE } from './globals';
 
 /** `on`: the named meshes drawn as clusters (0: as they were, to compare); `px`: the largest error drawn, in
  *  pixels of the scene's height; `cut`: 0 leaves the cut unasked while they're hidden (a lab canary's: they vanish) */
@@ -33,6 +35,8 @@ interface Entry {
   /** drawn as clusters this frame (its own records then for its shadows alone) */
   on: boolean;
   drawn: boolean;
+  /** Has a frame asked the engine for this mesh's clustered draw yet? */
+  warmed: boolean;
   clusters: number;
   levels: { triangles: number; error: number }[];
   /** how long its levels took to make, and its hand-over on the page's thread (ms) */
@@ -49,7 +53,7 @@ const state = { height: 1080, cutMs: 0 };
 export function drawAsClusters(mesh: InstancedMesh): void {
   entries.push({
     mesh, geometry: mesh.geometry, layers: mesh.layers.mask, id: 0, making: false, failed: '', on: false,
-    drawn: false, clusters: 0, levels: [], madeMs: 0, workMs: 0, handedMs: 0,
+    drawn: false, warmed: false, clusters: 0, levels: [], madeMs: 0, workMs: 0, handedMs: 0,
   });
 }
 
@@ -73,7 +77,11 @@ export function clusteredHeight(height: number): void { state.height = height ||
 /** Each mesh drawn as clusters this frame or as it was, its layers set so: called before the frame's records. */
 export function clusteredBefore(): void {
   for (const entry of entries) {
-    const on = CLUSTERS.on > 0 && entry.id > 0 && entry.mesh.geometry === entry.geometry;
+    // Desktop Low shares High's shaders but swaps in simple trees. Exercise the full bark once
+    // behind the loading screen, then restore the selected geometry for the reveal. Otherwise
+    // Auto's first climb compiles vs_pulled in play and drops the bark for a second (RKE8-TN65).
+    const warm = PIPELINES.booting && !entry.warmed && TUNE.plainShader === 0;
+    const on = CLUSTERS.on > 0 && entry.id > 0 && (entry.mesh.geometry === entry.geometry || warm);
     if (on === entry.on) continue;
     entry.on = on;
     // (its records kept for its shadows: the engine's clusters cast the sun's alone, not the lamps')
@@ -119,6 +127,7 @@ export function clusteredCut(engine: Engine, globals: Float32Array, world: Node 
       view[20] = CLUSTERS.px;
     }
     engine.cut_pulled(entry.id, material, view);
+    entry.warmed = true;
     entry.drawn = true;
   }
   state.cutMs = perfClock.now() - began;
