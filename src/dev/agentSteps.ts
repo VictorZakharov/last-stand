@@ -24,6 +24,7 @@ import { make, makes, unmake } from './agentMakes';
 import { drawnStrokes, paintStrokes } from './agentDraw';
 import { agentSays } from './agentChat';
 import { cheats, time } from './index';
+import { drawingShown } from './devSheet';
 
 /** A step as the agent sends it. */
 export interface AgentStep { step?: unknown; [key: string]: unknown }
@@ -288,7 +289,9 @@ export async function picture(args: AgentStep): Promise<unknown> {
       await frames(SETTLE_FRAMES);
     } else apart = cameraAt(place);
   }
-  const canvas = await shot(side, apart);
+  // (the kit's drawing of the strokes left out of the frame: painted below as the picture asks)
+  drawingShown(false);
+  const canvas = await shot(side, apart).finally(() => drawingShown(true));
   // (what the owner drew, over a picture of his own view: it points at what he sees there. `plain` leaves it out)
   const strokes = apart || args.plain ? 0 : drawnStrokes().length;
   if (strokes) paintStrokes(canvas.getContext('2d')!, canvas.width, canvas.height, canvas.width / innerWidth);

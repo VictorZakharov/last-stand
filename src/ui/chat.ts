@@ -17,7 +17,7 @@ import { followClass } from './domCache';
 let root: HTMLElement | null = null;
 let log: HTMLElement;
 let form: HTMLFormElement;
-let field: HTMLInputElement;
+let field: HTMLTextAreaElement;
 let button: HTMLButtonElement;
 /** the box is open to type in */
 let open = false;
@@ -42,8 +42,9 @@ function make(): void {
   root.id = 'chat';
   root.className = 'hidden';
   root.innerHTML = '<div class="chat-log" role="log" aria-live="polite" aria-label="Chat"></div>'
-    + '<form class="chat-form" autocomplete="off"><input class="chat-input" type="text" enterkeyhint="send" '
-    + `maxlength="${CHAT.most}" aria-label="Say to the party" placeholder="Say to the party…">`
+    // (a text area: Shift+Enter breaks the line, Enter sends)
+    + '<form class="chat-form" autocomplete="off"><textarea class="chat-input" rows="1" enterkeyhint="send" '
+    + `maxlength="${CHAT.most}" aria-label="Say to the party" placeholder="Say to the party…"></textarea>`
     // (its Enter key drawn on it with a keyboard, Enter sending; on touch, Send alone: _chat.scss)
     + '<button type="submit" class="chat-send" aria-label="Send">Send <span class="chat-enter" aria-hidden="true">⏎</span></button></form>';
   document.body.appendChild(root);
@@ -60,6 +61,8 @@ function make(): void {
   field.addEventListener('keydown', (e) => {
     // (the game's keys aren't the box's: Esc shuts it, and pauses nothing)
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); shut(); }
+    // (Enter sends, as the input's did; Shift+Enter breaks the line, and a word still being composed takes its Enter)
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
   });
   field.addEventListener('blur', () => { if (open) shut(); });
   field.addEventListener('input', () => { lastActive = now(); });

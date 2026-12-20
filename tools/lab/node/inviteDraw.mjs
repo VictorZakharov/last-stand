@@ -5,8 +5,12 @@
 //     what of the scene is under it;
 //   a picture of his view has the stroke on it (its red along the line drawn), and a picture asked for plain hasn't;
 //   Clear wipes it: `look` lists nothing; F6 turns drawing off and on;
+//   a stroke drawn on a full screen's size (`FULL`) is on the screen as the engine draws it: painted at the
+//     window's whole size it passed the atlas's tallest slot and was never drawn (from play: "disappears after going
+//     full screen");
 //   a stroke left through the kick: drawing ends with the agent, nothing left on screen (inviteCheck.mjs's `kicked`).
-// The canary asks for the picture plain: the check must say the drawing isn't on it.
+// The canary asks for the picture plain, and paints the strokes at the window's whole size (`DRAW_FIT` in
+// src/dev/devSheet.ts): the check must say the drawing isn't on the picture, nor on the full screen.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { callPage } from './inviteCheck.mjs';
@@ -21,12 +25,69 @@ const REACH = 4;
 const RED_LEAST = 60;
 /** how far a stroke's box in `look` may be from where the mouse drew it (css px) */
 const BOX_SLACK = 3;
+/** a full screen's size (css px) and pixel ratio, past the atlas's tallest slot (1024 px) whatever the UI's scale */
+export const FULL = { width: 2560, height: 1440, ratio: 1.5 };
+/** the frames run for the scales to be fitted to a new size and the stroke drawn */
+const SETTLE_FRAMES = 6;
 
 const page = (game, fn, args) => callPage(game.page, 'inviteDraw', fn, args);
 
 /** A picture's count of the drawing's red along the line drawn. */
 async function redOf(game, shot) {
   return page(game, 'redAlong', { type: shot.type, data: shot.data, from: FROM, to: TO, reach: REACH });
+}
+
+/** The page put on a screen of `screen`'s size and pixel ratio through `cdp`, as the lab's own `--screen` puts
+ *  it; the session is kept open, as an override lasts only as long as its session does (detached, the page stood
+ *  at the full screen's size, its ratio 1). */
+export async function screenTo(game, cdp, screen) {
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: screen.width,
+    height: screen.height,
+    deviceScaleFactor: screen.ratio,
+    mobile: false,
+  });
+  await game.step(SETTLE_FRAMES, true);
+}
+
+/** The screen as the player sees it, a PNG in base64. */
+export async function screenShot(game) {
+  await game.step(3, true);
+  const cdp = await game.page.context().newCDPSession(game.page);
+  try {
+    return (await cdp.send('Page.captureScreenshot', { format: 'png' })).data;
+  } finally {
+    await cdp.detach();
+  }
+}
+
+/** A stroke drawn on a full screen's size and read off the screen as the engine draws it; the page put back on the
+ *  size it had, the stroke cleared. */
+async function drawnOnFullScreen(game, found, dir) {
+  const was = await page(game, 'screenNow');
+  if (found.canary) await page(game, 'drawFitted', { fitted: false });
+  const cdp = await game.page.context().newCDPSession(game.page);
+  game.page.once('close', () => cdp.detach().catch(() => {}));
+  await screenTo(game, cdp, FULL);
+  try {
+    const from = [Math.round(FROM[0] * FULL.width), Math.round(FROM[1] * FULL.height)];
+    const to = [Math.round(TO[0] * FULL.width), Math.round(TO[1] * FULL.height)];
+    await page(game, 'drawStroke', { from, to });
+    const data = await screenShot(game);
+    writeFileSync(join(dir, '3c-drawn-full-screen.png'), Buffer.from(data, 'base64'));
+    const red = await redOf(game, { type: 'image/png', data });
+    found.say(`full screen (${FULL.width}x${FULL.height}@${FULL.ratio}): ${red} of the drawing's red pixels `
+      + 'along the stroke on the screen');
+    found.expect(red >= RED_LEAST, `a stroke drawn on a full screen shows ${red} red pixels on it`, 'unfitted');
+  } finally {
+    await screenTo(game, cdp, was);
+    await page(game, 'drawFitted', { fitted: true });
+    await game.press('clear');
+    await game.step(SETTLE_FRAMES, true);
+  }
+  const back = await page(game, 'screenNow');
+  const same = back.width === was.width && back.height === was.height && back.ratio === was.ratio;
+  found.expect(same, `the screen after the full screen's stroke is ${JSON.stringify(back)}, was ${JSON.stringify(was)}`);
 }
 
 /** Drawing turned on, a stroke drawn, read by `look` and seen in a picture; cleared; one more left for the kick. */
@@ -74,6 +135,8 @@ export async function drawnForTheAgent(game, found, link, dir) {
   const keyedOn = await page(game, 'drawState');
   found.say(`F6: drawing ${keyedOff.on ? 'on' : 'off'}, then ${keyedOn.on ? 'on' : 'off'}`);
   found.expect(!keyedOff.on && keyedOn.on, 'F6 didn\'t turn drawing off and on');
+
+  await drawnOnFullScreen(game, found, dir);
 
   // (left through the kick: drawing ends with the agent)
   await page(game, 'drawStroke', { from, to });

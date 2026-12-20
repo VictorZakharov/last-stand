@@ -13,6 +13,8 @@ import { layer } from '../ui/kit/panelLayers';
 import { SheetTree, type Rule, type Sheet } from '../ui/kit/sheet';
 import { seeThrough } from '../ui/kit/forward';
 import { uiScales } from '../ui/scale';
+import { TALLEST_SLOT, atlasSide } from '../ui/overlay/atlas';
+import { G } from '../state';
 import { paintStrokes } from './agentDraw';
 import type { PanelStyle } from '../engine/ui';
 
@@ -232,31 +234,70 @@ function agentButtons(at: string): Rule[] {
   ];
 }
 
+/** the most canvas pixels the strokes' picture is painted across and down, a few under the atlas's tallest slot
+ *  and its side: painted at the window's whole size, in full screen it passed the tallest slot, which is never
+ *  drawn, and the strokes went as the window went full screen (from play: "disappears after going full screen") */
+const DRAW_MOST = 8;
+
+/** whether the strokes are painted within the atlas (`lab invite`'s canary paints them at the window's whole
+ *  size, as before: in full screen they go) */
+export const DRAW_FIT = { fitted: true };
+
+/** How much of the window's size `w` by `h` (px) the strokes are painted at: all of it, or as much as keeps the
+ *  picture inside the atlas's tallest slot and its side. */
+function drawnShare(w: number, h: number): number {
+  if (!DRAW_FIT.fitted) return 1;
+  const ratio = G.renderer.getPixelRatio() * (uiScales.ui || 1);
+  const across = (atlasSide() - DRAW_MOST) / (w * ratio);
+  const down = (TALLEST_SLOT - DRAW_MOST) / (h * ratio);
+  return Math.min(1, across, down);
+}
+
 /** The owner's strokes for the agent (`agentDraw.ts`), over the whole window: the canvas lies laid out on the page
- *  painting nothing, taking the pointer while drawing is on, and its `data-drawn` counts up as a stroke changes. */
+ *  painting nothing, taking the pointer while drawing is on, and its `data-drawn` counts up as a stroke changes.
+ *  Painted no larger than the atlas holds and drawn stretched over the window (`drawnShare`). */
 const DRAW_SHEET: Sheet = [
   { at: '#dev-agent-draw', box: { display: 'none' } },
   {
     at: '#dev-agent-draw:not(.hidden)',
     box: { display: 'flex', position: 'absolute', inset: 0 },
-    paint: (element, w, h) => ({
-      key: `${(element as HTMLElement).dataset.drawn ?? 0} ${w}x${h}`,
-      // (its lines' widths are css px: a px of the lobby's scale is `uiScales.ui` of them)
-      paint: (c) => paintStrokes(c, w, h, 1 / (uiScales.ui || 1)),
-    }),
+    paint: (element, w, h) => {
+      const share = drawnShare(w, h);
+      return {
+        key: `${(element as HTMLElement).dataset.drawn ?? 0} ${w}x${h} ${share.toFixed(3)}`,
+        size: [w * share, h * share],
+        paint: (c) => {
+          c.scale(share, share);
+          // (its lines' widths are css px: a px of the lobby's scale is `uiScales.ui` of them)
+          paintStrokes(c, w, h, 1 / (uiScales.ui || 1));
+        },
+      };
+    },
   },
 ];
 
 /** `id`'s element drawn by `sheet` on layer `z`, kept out of sight on the page (`mirror`) or laid out there painting
  *  nothing (`ghost`). */
-function drawn(id: string, sheet: Sheet, z: number, way: 'kit-mirror' | 'kit-ghost', room: PanelStyle = WHOLE): void {
+function drawn(id: string, sheet: Sheet, z: number, way: 'kit-mirror' | 'kit-ghost', room: PanelStyle = WHOLE): Panel {
   const page = document.getElementById(id);
   if (!page) throw new Error(`dev: no #${id} to draw`);
   page.classList.add(way);
   // (a ghost lies over the engine's canvas, so over every screen the kit draws: a press where one of theirs is drawn
   // is theirs, as the panel over the fly's layer took its clicks on the page; anywhere else it's the ghost's own)
   if (way === 'kit-ghost') seeThrough(page);
-  new SheetTree(page, sheet, 'ui', new Panel(layer(z), room, {}, 'ui'));
+  const panel = new Panel(layer(z), room, {}, 'ui');
+  new SheetTree(page, sheet, 'ui', panel);
+  return panel;
+}
+
+/** the room the owner's strokes are drawn in, once drawn */
+let drawRoom: Panel | null = null;
+
+/** The owner's strokes drawn on the screen, or left out of the frames till they're shown again: the agent's
+ *  picture of his view paints them itself (or not, asked for plain), and the frame it's taken from has them
+ *  drawn by the kit since they're painted within the atlas. */
+export function drawingShown(shown: boolean): void {
+  drawRoom?.show(shown);
 }
 
 /** a room over the whole window, and one that centres what's in it at its top */
@@ -272,5 +313,5 @@ export function drawDev(): void {
   drawn('dev-fly', FLY_SHEET, FLY_LAYER, 'kit-ghost');
   drawn('dev-agent-ask', ASK_SHEET, ASK_LAYER, 'kit-mirror');
   drawn('dev-agent-badge', BADGE_SHEET, BADGE_LAYER, 'kit-mirror', TOP_MIDDLE);
-  drawn('dev-agent-draw', DRAW_SHEET, DRAW_LAYER, 'kit-ghost');
+  drawRoom = drawn('dev-agent-draw', DRAW_SHEET, DRAW_LAYER, 'kit-ghost');
 }

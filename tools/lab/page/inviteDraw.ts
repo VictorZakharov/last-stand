@@ -1,7 +1,18 @@
 // `lab invite`'s side of a page for the owner's drawing (tools/lab/node/inviteDraw.mjs, src/dev/agentDraw.ts): the
 // badge's Draw and Clear worked as he works them, a stroke drawn by the mouse held and moved, and how much of a
 // picture an agent was sent is the drawing's red.
+import { DRAW_FIT } from '../../../src/dev/devSheet';
 import type { Lab } from './lab';
+
+/** The strokes painted within the atlas, or (the canary) at the window's whole size, as before the fix. */
+export function drawFitted(_lab: Lab, { fitted }: { fitted: boolean }): void {
+  DRAW_FIT.fitted = fitted;
+}
+
+/** The window's size (css px) and its pixel ratio. */
+export function screenNow(): { width: number; height: number; ratio: number } {
+  return { width: innerWidth, height: innerHeight, ratio: devicePixelRatio };
+}
 
 /** What the page shows of the drawing. */
 export interface DrawState {
