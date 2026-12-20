@@ -189,11 +189,12 @@ export class Bridge {
     return { things, draws, triangles, clusters, kept };
   }
 
-  /** A harness's: the pool's vertex buffer in bytes, as made, as taken and as taken by meshes let go, and the
-   *  meshes it refused for want of room (each drawn as any mesh: past the device's largest buffer, #1595). */
-  poolHeld(): { made: number; taken: number; lost: number; refused: number } {
-    const [made = 0, taken = 0, lost = 0, refused = 0] = this.core.engine.pool_held();
-    return { made, taken, lost, refused };
+  /** A harness's: the pool's vertex buffer in bytes, as made, as taken and as taken by meshes let go, the meshes
+   *  it refused for want of room (each drawn as any mesh: past the device's largest buffer, #1595), and its cut's
+   *  buffers in bytes (the frame's draws and their corners). */
+  poolHeld(): { made: number; taken: number; lost: number; refused: number; cut: number } {
+    const [made = 0, taken = 0, lost = 0, refused = 0, cut = 0] = this.core.engine.pool_held();
+    return { made, taken, lost, refused, cut };
   }
 
   /** A harness's: the pool's buffers held to `bytes` at most from now on, as a smaller device's limit holds them. */
