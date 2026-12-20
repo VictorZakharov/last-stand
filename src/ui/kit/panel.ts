@@ -564,6 +564,15 @@ export class Panel {
     return opacity;
   }
 
+  /** Whether it and every panel round it is laid out (no `display: none`), at whatever opacity: a held page's are,
+   *  drawn at nothing till it shows (`sheetHold.ts`). */
+  get displayed(): boolean {
+    for (let panel: Panel | null = this; panel; panel = panel.parent) {
+      if (panel.styleNow.display === 'none') return false;
+    }
+    return true;
+  }
+
   get seen(): boolean {
     for (let panel: Panel | null = this; panel; panel = panel.parent) {
       if ((panel.lookNow.opacity ?? 1) <= 0 || panel.styleNow.display === 'none') return false;

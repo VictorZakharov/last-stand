@@ -12,7 +12,7 @@
 // (`enters`: CSS's `animation` from an opacity and an offset), a `z-index` over later siblings (`lift`). The
 // cascade is the sheet's order: a later rule wins, so a port lists its rules as the SCSS's specificity orders them.
 import { KeptText } from './keptText';
-import { decorate, dimmed, drawPicture, isField, markNode, stopFields, type Node } from './sheetNode';
+import { awaitedBoxes, decorate, dimmed, drawPicture, isField, markNode, stopFields, type Node } from './sheetNode';
 import { RuleIndex } from './ruleIndex';
 import { Switches, attributesNamed, undrawn } from './sheetReads';
 import { sameValue } from './panelCompare';
@@ -32,7 +32,10 @@ import { sizeMoving, uiScales } from '../scale';
 import { BODY, SKIPPED, aroundKey, isText, now, ownKey, whole, type Gathered, type Mark, type Rule, type Sheet,
   type SheetText } from './sheetRules';
 import { animatedNow, entering, gather, step } from './sheetParts';
-import { HOLD_MOST, LAID_AFTER, canHold, emptyHold, heldLook, release, standStill, type Hold } from './sheetHold';
+import {
+  HOLD_MOST, HOLD_SIZES, LAID_AFTER, canHold, emptyHold, heldLook, heldSize, holdSizes, release, standStill, type Hold,
+} from './sheetHold';
+import { takeWrittenSame } from './sheetAdopt';
 import {
   countFollowed, frameElapsedMs, labelsWaiting, layoutReads, markSheetDeferred, markSheetTickRan, sheetTicksRanNow,
 } from './kitCounts';
@@ -434,6 +437,8 @@ export class SheetTree implements Forwarded {
     this.firstWaiting = null;
     const before = kitSent();
     takeUnlaid();
+    // (what waits for its box is this follow's own: another tree's is said to it)
+    awaitedBoxes();
     this.some = !whole;
     // (as the tree a width it reads tells to follow whole as the width moves: `widthReads.ts`)
     if (whole) readingAs(this.againWhole, () => holdLayout(() => this.follow(this.root, this.base,
@@ -457,7 +462,9 @@ export class SheetTree implements Forwarded {
     // screen with anything moving in it, a spinner, was held its whole HOLD_MOST, and a tab showed seconds late. A
     // page still made in steps is ready once what's made reaches past what's seen: held till it was made whole, a
     // hero's guide page showed 8 frames after its click, `lab ui --states guideSwitch`)
-    if (this.hold) this.letGo((!this.unfinished || this.seenMade()) && !labelsWaiting());
+    // (and its painted pictures made: a picture sized by its box is made the follow after the box is laid out)
+    const boxesAwaited = awaitedBoxes();
+    if (this.hold) this.letGo((!this.unfinished || this.seenMade()) && !labelsWaiting() && !boxesAwaited);
     if (this.hold) HOLDING.add(this);
     else HOLDING.delete(this);
   }
@@ -692,6 +699,8 @@ export class SheetTree implements Forwarded {
     if (textLine) fitText(node, style.box);
     if (this.blocksDepth > 0 || style.blocks) flowOf(node, style.box, !!style.scrolls);
     if (isField(element)) Object.assign(style.box, fieldBox(element, style.text));
+    const sized = this.hold?.sized.get(node);
+    if (sized) heldSize(sized, style.box);
     node.panel.style(whole(style.box, node.given.box));
     // (the look sent is the one recorded: a held look's opacity is taken back as the hold lets go)
     const held = this.hold?.fresh.has(node) ?? false;
@@ -956,10 +965,21 @@ export class SheetTree implements Forwarded {
     for (const kid of node.kids) this.uncontrol(kid);
   }
 
+  /** Whether `node`'s children are `elements`: the same, or written again the same and taken by its children's
+   *  nodes, their panels drawn on (`sheetAdopt.ts`: a screen rendered again with nothing new, made afresh, flickered). */
+  private sameKids(node: Node, elements: (Element | Text)[]): boolean {
+    const same = elements.length === node.kids.length
+      && elements.every((child, at) => (node.kids[at].words ?? node.kids[at].element) === child);
+    return same || takeWrittenSame(node.kids, elements, (element) => this.boxesOf(element), (taken) => {
+      this.nodeOf.set(taken.element, taken);
+      standIn(taken.element, taken.panel);
+    });
+  }
+
   /** `node`'s elements, and any words of its own beside them, each a box. */
-  private boxesOf(node: Node): (Element | Text)[] {
+  private boxesOf(element: Element): (Element | Text)[] {
     const out: (Element | Text)[] = [];
-    for (let child = node.element.firstChild; child; child = child.nextSibling) {
+    for (let child = element.firstChild; child; child = child.nextSibling) {
       if (child instanceof Text) {
         if (child.textContent?.trim()) out.push(child);
       } else if (child instanceof Element && !SKIPPED.has(child.tagName.toUpperCase())) {
@@ -979,9 +999,8 @@ export class SheetTree implements Forwarded {
    * right click eventually brings FPS down to around 70, from 144").
    */
   private followKeyed(node: Node, text: TextStyle, key: string, hits: boolean): void {
-    const elements = this.boxesOf(node);
-    const same = elements.length === node.kids.length
-      && elements.every((child, at) => (node.kids[at].words ?? node.kids[at].element) === child);
+    const elements = this.boxesOf(node.element);
+    const same = this.sameKids(node, elements);
     if (!same) {
       const kept = new Map(node.kids.map((kid) => [kid.words ?? kid.element, kid] as const));
       const next = elements.map((child) => {
@@ -1040,11 +1059,21 @@ export class SheetTree implements Forwarded {
     }
   }
 
+  /** `node` and every node round it, out to the tree's root. */
+  private roundsOf(node: Node): Node[] {
+    const rounds: Node[] = [];
+    for (let at: Element | null = node.element; at; at = at.parentElement) {
+      const round = at === node.element ? node : this.nodeOf.get(at);
+      if (round) rounds.push(round);
+      if (round === this.root) break;
+    }
+    return rounds;
+  }
+
   /** Its elements' panels, made again where the markup changed. */
   private followKids(node: Node, text: TextStyle, key: string, hits: boolean): void {
-    const elements = this.boxesOf(node);
-    const same = elements.length === node.kids.length
-      && elements.every((child, at) => (node.kids[at].words ?? node.kids[at].element) === child);
+    const elements = this.boxesOf(node.element);
+    const same = this.sameKids(node, elements);
     if (!same) {
       // (children shown replaced: held where they stand till the new ones are ready; new ones not shown yet, gone)
       const held = this.hold;
@@ -1063,6 +1092,7 @@ export class SheetTree implements Forwarded {
       if (holding || held) {
         this.hold ??= emptyHold();
         this.hold.old.push(...old);
+        if (holding && HOLD_SIZES.on) holdSizes(this.hold, this.roundsOf(node), uiScales[this.scaled]);
         // (hidden as made: one in a panel made in steps waits frames to be followed, and drew its words unmeasured)
         for (const kid of node.kids) {
           this.hold.fresh.set(kid, null);

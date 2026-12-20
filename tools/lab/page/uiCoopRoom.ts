@@ -4,6 +4,7 @@
 // (especially on landscape touch phones where touch buttons are 36 css px tall), and stats align across cards.
 import { boxOf, type Lab } from './lab';
 import { plantInCoop } from './coopPlant';
+import { rendersStill } from './uiCoopStill';
 import { G } from '../../../src/state';
 import { CLASSES } from '../../../src/data/classes/index';
 import { session } from '../../../src/net/session';
@@ -216,7 +217,9 @@ const PLANT_FRAMES = 3;
 export async function coopRoomShown(state: 'coopRoom' | 'coopRoomTouch' | 'coopRoomMany', canary: boolean,
   lab: Lab): Promise<Found> {
   const touch = state === 'coopRoomTouch';
-  const found = measureRoom(state, touch);
+  const measured = measureRoom(state, touch);
+  const still = await rendersStill(state, canary, lab);
+  const found = { lines: [...measured.lines, ...still.lines], problems: [...measured.problems, ...still.problems] };
   if (!canary) return found;
   const hostCard = document.querySelector<HTMLElement>('#coop .coop-card:has(.coop-card-host)');
   if (!hostCard) return { lines: found.lines, problems: [...found.problems, `${state}: canary: no host card`] };

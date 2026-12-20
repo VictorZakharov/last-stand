@@ -9,7 +9,7 @@ import { caught, type Found } from './uiKit';
 /** frames for the page's writing to be drawn */
 const SETTLE = 3;
 /** the lines written: a name (with its colour) and its text, or the game's own word */
-const LINES: { name?: string; colour?: string; text: string }[] = [
+const LINES: { name?: string; colour?: string; text: string; aside?: boolean; tag?: string }[] = [
   { text: 'Briony joined the room' },
   { name: 'Ashkettle', colour: 'rgb(255, 170, 120)', text: 'ready when you are' },
   { name: 'Briony', colour: 'rgb(150, 210, 255)', text: 'one sec, swapping my staff' },
@@ -18,6 +18,9 @@ const LINES: { name?: string; colour?: string; text: string }[] = [
   { name: 'Ashkettle', colour: 'rgb(255, 170, 120)', text: 'on my way to the portal' },
   { name: 'Briony', colour: 'rgb(150, 210, 255)', text: 'wait for me at the gate, I need to drink first' },
   { name: 'Ashkettle', colour: 'rgb(255, 170, 120)', text: 'ok' },
+  { text: 'An agent is joined: what you say here goes to its session' },
+  { name: 'Agent', aside: true, text: 'The gate is east of the square, past the fountain' },
+  { name: 'Agent', aside: true, text: 'Its build is in the logs', tag: 'more in the session' },
 ];
 /** what's typed in the open box */
 const TYPED = 'On my way';
@@ -58,7 +61,7 @@ function letGo(id: string): void {
 /** A line as the game writes it. */
 function lineElement(line: (typeof LINES)[number]): HTMLElement {
   const row = document.createElement('div');
-  row.className = line.name ? 'chat-line lab-chat' : 'chat-line note lab-chat';
+  row.className = line.aside ? 'chat-line aside lab-chat' : line.name ? 'chat-line lab-chat' : 'chat-line note lab-chat';
   if (line.name) {
     const name = document.createElement('span');
     name.className = 'chat-name';
@@ -67,6 +70,12 @@ function lineElement(line: (typeof LINES)[number]): HTMLElement {
     row.append(name, ' ');
   }
   row.append(line.text);
+  if (line.tag) {
+    const tag = document.createElement('span');
+    tag.className = 'chat-tag';
+    tag.textContent = ` (${line.tag})`;
+    row.append(tag);
+  }
   return row;
 }
 

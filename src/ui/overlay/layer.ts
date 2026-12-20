@@ -237,9 +237,9 @@ function restartAtlas(ratio: number): void {
 }
 
 /**
- * The atlas packed again at the same ratio by moving what's painted: each label painted in its font now takes a slot
- * of the emptied atlas, and the engine copies its pixels there on the GPU (Bulwark's `overlay_repack`); one with
- * none, or that finds no room, is painted again. Painted again, every label of the guide's pages was 90 a frame, a
+ * The atlas packed again at the same ratio by moving what's painted: each label painted (in the fonts now, or before
+ * they last loaded: `REPACK_STALE`) takes a slot of the emptied atlas, and the engine copies its pixels there on the
+ * GPU (Bulwark's `overlay_repack`); one with none, or that finds no room, is painted again. Painted again, every label of the guide's pages was 90 a frame, a
  * frame of 20 to 40 ms each repack (`lab guidewalk`). False before the engine has its atlas.
  */
 function moveLabels(ratio: number): boolean {
@@ -248,7 +248,7 @@ function moveLabels(ratio: number): boolean {
   sendPainted();
   const from = new Map<Label, Slot>();
   for (const l of labels) {
-    if (l.slot && l.painted > 0 && l.paintedFonts === fontLoads) from.set(l, l.slot);
+    if (l.slot && l.painted > 0 && (l.paintedFonts === fontLoads || REPACK_STALE.moved)) from.set(l, l.slot);
   }
   clearAtlas(ratio);
   const moves: number[] = [];
@@ -297,6 +297,13 @@ export function keepAtlas(): void {
  *  labels were moved, and how many times it was emptied for every label to be painted again (no engine's atlas to
  *  move them in yet, or a canary's). */
 export const atlasRepacks = { count: 0, why: '', moved: 0, emptied: 0 };
+
+/** Whether a repack moves a label painted before the fonts last loaded too (`moveLabels`), its old pixels drawn
+ *  till it's painted again in its turn (`repaints`), as they were before the repack. Left out, it was drawn blank
+ *  till then: any face loaded makes every label stale, pictures that use no font as well, and a guide page that
+ *  loaded one and packed the full atlas drew its gold edge blank a frame (`lab ui --states attrsHealed,guideSwitch`,
+ *  2.16% of the frame). Off is a lab canary's plant. */
+export const REPACK_STALE = { moved: true };
 
 /** A lab canary's: the panels' frame keeps no atlas, as the game's step alone kept it before; a repack paints every
  *  label again, as before the engine moved them; a move copies from this many px right of the label (`lab

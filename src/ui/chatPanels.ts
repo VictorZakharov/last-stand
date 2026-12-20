@@ -20,12 +20,16 @@ import { statusRowSpan, type RowSpan } from './statusRowPanels';
 import type { Shadow, TextStyle } from './overlay/paint';
 
 const NAME_BLUE = '#7cc0ff';
+/** the name of one who is no player (src/dev's joined agent), in the badge's gold (`$highlight`, dev.scss) */
+const NAME_ASIDE = '#f0c860';
 const PANEL = 'rgba(12,12,16,.5)';
 const BOX = 'rgba(12,12,16,.8)';
 const BOX_LINE = 'rgba(124,192,255,.45)';
 const SHADE: Shadow[] = [{ x: 0, y: 1, blur: 1, color: '#000' }, { x: 0, y: 0, blur: 3, color: 'rgba(0,0,0,.6)' }];
 const LINE: RunStyle = { face: 'body', size: 15, line: 1.3, color: '#f4f1ea', shadows: SHADE };
-const NOTE: RunStyle = { ...LINE, color: '#b8b2a6', italic: true };
+/** the game's own words, and the word after an agent's answer: dimmed, upright (the game ships no italic face, and
+ *  the canvas slanted the upright one, the letters skewed) */
+const NOTE: RunStyle = { ...LINE, color: '#b8b2a6' };
 /** the corner (px of the HUD; the touch controls' on touch), the chat's widest, its gap, the log's tallest */
 const LEFT = 14;
 const UP = 132;
@@ -76,8 +80,11 @@ function runsOfLine(line: HTMLElement, touch: boolean): Run[] {
   for (const node of line.childNodes) {
     const text = node.textContent ?? '';
     if (node instanceof HTMLElement && node.classList.contains('chat-name')) {
-      const colour = node.style.color ? getComputedStyle(node).color : NAME_BLUE;
+      const unset = line.classList.contains('aside') ? NAME_ASIDE : NAME_BLUE;
+      const colour = node.style.color ? getComputedStyle(node).color : unset;
       runs.push({ text, style: { ...base, color: colour } });
+    } else if (node instanceof HTMLElement && node.classList.contains('chat-tag')) {
+      runs.push({ text, style: { ...NOTE, size } });
     } else {
       runs.push({ text, style: base });
     }

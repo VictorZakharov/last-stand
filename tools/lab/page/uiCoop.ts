@@ -13,6 +13,7 @@
 // Its canary hides Open a room (the engine draws none of it), which must be found.
 import { boxOf, elementUnder, revealOf, scrollMoreOf, type Lab } from './lab';
 import { serverTickStill } from './uiCoopServerTick';
+import { rendersStill } from './uiCoopStill';
 import { G } from '../../../src/state';
 import * as warm from '../../../src/game/warm';
 import { session, leaveRoom } from '../../../src/net/session';
@@ -513,10 +514,11 @@ export async function coopShown(state: 'coop' | 'coopRename' | 'coopTouch', cana
   const picked = state === 'coopRename' ? null : pickedFound(state, pickMade[state]);
   const typing = state === 'coop' ? seen : null;
   const tick = state === 'coop' ? await serverTickStill((selector) => onItsPage(selector), canary, lab) : null;
+  const still = state === 'coop' ? await rendersStill(state, canary, lab) : null;
   const lines = [...found.lines, ...(own?.lines ?? []), ...(picked?.lines ?? []), ...(typing?.lines ?? []),
-    ...(tick?.lines ?? [])];
+    ...(tick?.lines ?? []), ...(still?.lines ?? [])];
   const problems = [...found.problems, ...(own?.problems ?? []), ...(picked?.problems ?? []),
-    ...(typing?.problems ?? []), ...(tick?.problems ?? [])];
+    ...(typing?.problems ?? []), ...(tick?.problems ?? []), ...(still?.problems ?? [])];
   if (!canary) return { lines, problems };
   const host = (await onItsPage('#btn-coop-host'))!;
   // (hidden, as the engine follows the page's classes: a transform set on it moves nothing it draws)
