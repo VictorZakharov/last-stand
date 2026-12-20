@@ -24,6 +24,16 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
 ## Odo's store credit
 
 - `odo.mjs` keeps each hero's balance in ten-thousandths alongside a site's parts, outside all ordinary save uploads and production copies. The authorized `POST /saves/odo` request and the hero part commit under one account lock in one site file. `FIGHT_TOKEN` from the relay stack enables signed bank receipts. The browser carries a one-use challenge to the dedicated fight worker and its signed receipt back. Only the worker's banked IDs and their original rarity and level can earn credit. An ordinary save's checksum is never proof. Deleting a site removes its book.
+- **A run earns credit only where its hero has been** (`openBook`, `bank` in `odo.mjs`): the fight server's receipt
+  says the run's battleground, the wave it started at (its host's word: a patched host could start at wave 999 and
+  report every kill) and the wave banked, and the book keeps the furthest wave banked by such receipts in each
+  battleground (`reached`). A run started past it is answered 200 with `unproven`, its challenge spent and nothing
+  given; one started within it gives its rewards and raises `reached` to the wave banked. A book takes its first
+  `reached` from the save's own `bestBanked` only when it opens for a hero saved before books were kept (the GET at
+  the rollout, or the first PUT over such a part, read from the stored part, never the one replacing it); a hero
+  first written with his book starts at the first wave, and a preview copying production takes production's
+  `reached` with no credit (`copiedBooks`). A guest carried past his own best by his party earns nothing there,
+  which is the price of not trusting the host. `npm run saves:test` holds it (its canary: the start check off).
 - Prices, deliveries and the shop rotation come from the game. Build the image with the repository root as context. `npm run saves:test` covers tampering, replay and simultaneous orders. A PR preview talks to the deployed services, so a new protocol needs the matching saves and fight services to test there.
 
 ## Play stats

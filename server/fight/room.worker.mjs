@@ -35,8 +35,8 @@ function send(ch, data, to) {
 }
 
 const peer = fight.openPeer({ self: id, send,
-  bank(to, nonce, hero, gear) {
-    send('ctl', { t: 'odoBank', receipt: rewardReceipt(token, nonce, hero, gear) }, to);
+  bank(to, nonce, hero, gear, run) {
+    send('ctl', { t: 'odoBank', receipt: rewardReceipt(token, nonce, hero, gear, run) }, to);
   },
 });
 

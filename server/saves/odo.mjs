@@ -18,15 +18,47 @@ const bad = { status: 400, body: 'Invalid offer' };
 const changed = { status: 409, body: 'Sync your hero and review the offer again.' };
 /** the most rewards a hero's book keeps: three banks of a full inventory and stash */
 const REWARDS_MOST = 240;
+/** the furthest wave a book counts in a battleground */
+const WAVE_MOST = 1000;
+const BIOME = /^[a-z][a-z0-9-]{0,23}$/;
+const UNPACKED_MOST = 512 << 10;
 
 export const needsBook = save => heroes.some(id => save?.parts['hero.' + id] && !save.odo?.[id]);
 
-export function openBook(save, part) {
-  const hero = heroes.find(id => part === 'hero.' + id);
-  if (!hero) return;
-  save.odo ??= {};
-  save.odo[hero] ??= { nonce: nonce(), balance: 0, rewards: {} };
+/** A save's own banked bests (`records.bestBanked`), each a wave a run may start at. */
+function bankedIn(p) {
+  const best = p?.records?.bestBanked, reached = {};
+  if (!best || typeof best !== 'object') return reached;
+  for (const [biome, wave] of Object.entries(best)) {
+    if (BIOME.test(biome) && Number.isSafeInteger(wave) && wave > 0) reached[biome] = Math.min(wave, WAVE_MOST);
+  }
+  return reached;
 }
+
+/** A hero's book, opened once. It keeps, apart from his save, the furthest wave he has banked in each battleground:
+ *  where a run may start and still earn credit. `seeded` takes it from his save as stored now, which holds only for a
+ *  save written before books were kept (opened at the rollout); a hero first written with his book, or written over
+ *  since, has no say in it, and starts from the first wave. */
+export function openBook(save, part, seeded = false) {
+  const hero = heroes.find(id => part === 'hero.' + id);
+  if (!hero || save.odo?.[hero]) return;
+  const reached = seeded ? bankedIn(readHero(save, hero, UNPACKED_MOST)?.p) : {};
+  save.odo ??= {};
+  save.odo[hero] = { nonce: nonce(), balance: 0, rewards: {}, reached };
+}
+
+/** Production's books as a preview copying its heroes opens them: each hero's furthest waves, no credit or rewards. */
+export function copiedBooks(from) {
+  const books = {};
+  for (const hero of heroes) {
+    const book = from.odo?.[hero];
+    if (book) books[hero] = { nonce: nonce(), balance: 0, rewards: {}, reached: { ...book.reached } };
+  }
+  return books;
+}
+
+/** The furthest wave a run may start at in `biome` and earn credit, as the game's `bestStart` reads its save. */
+const startsAt = (book, biome) => Math.max(1, book.reached?.[biome] ?? 0);
 
 function readHero(save, hero, limit) {
   const part = save.parts['hero.' + hero];
@@ -52,6 +84,9 @@ function worth({ rarity, ilvl }) {
 function bank(book, p, receipt, hero, token) {
   const award = verifiedReward(token, receipt);
   if (!award || award.hero !== hero || award.nonce !== book.nonce) return changed;
+  const { biome, start, wave } = award.run ?? {};
+  if (!BIOME.test(biome) || !Number.isSafeInteger(start) || !Number.isSafeInteger(wave)
+    || start < 1 || wave < start || wave > WAVE_MOST || !Array.isArray(award.gear)) return bad;
   const carried = new Set([...p.inventory, ...(Array.isArray(p.stash) ? p.stash.slice(0, 40) : []),
     ...Object.values(p.equipped ?? {}).slice(0, 7)].map(it => it?.id));
   const fresh = {};
@@ -59,6 +94,13 @@ function bank(book, p, receipt, hero, token) {
     if (!/^o[0-9a-f]{32}$/.test(id) || !worth({ rarity, ilvl })) return bad;
     fresh[id] = { rarity, ilvl };
   }
+  // The run's start is the host's word: a run started past where this book has seen the hero bank there earns
+  // nothing and moves nothing, its challenge spent all the same (a guest carried by his party, or a patched host).
+  if (start > startsAt(book, biome)) {
+    book.nonce = nonce();
+    return { status: 200, body: { book, unproven: true } };
+  }
+  book.reached = { ...book.reached, [biome]: Math.max(book.reached?.[biome] ?? 0, wave) };
   // A bank's upload may still be on its way when the next receipt comes: keep every reward not yet spent, the
   // oldest ones not in the stored hero let go first once the book holds more than a few runs' worth.
   const kept = Object.entries(book.rewards).filter(([id]) => !Object.hasOwn(fresh, id));

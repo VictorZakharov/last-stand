@@ -28,8 +28,11 @@ import { beginWaves, openFight, stepFight } from './fight';
 export interface PeerWire {
   self: string;
   send(ch: string, data: unknown, to?: string | readonly string[]): void;
-  bank?(to: string, nonce: string, hero: string, gear: Item[]): void;
+  bank?(to: string, nonce: string, hero: string, gear: Item[], run: BankedRun): void;
 }
+
+/** A banked run as its receipt says it: its battleground, the wave it started at and the wave banked. */
+export interface BankedRun { biome: BiomeId; start: number; wave: number }
 
 /** What a server peer is told and asked of. */
 export interface FightPeer {
@@ -72,6 +75,8 @@ const bestDrops = (bag: Item[]) => bag.sort(byValue).slice(0, RUN.stores.invento
 
 let wire: PeerWire;
 let host = '';
+/** the run's battleground and the wave it started at, as its host asked (a receipt says them) */
+let begun = { biome: BIOME_IDS[0], start: 1 };
 const seats = new Map<string, Seat>();
 let runs = 0, hits = 0;
 /** the seconds to the next snapshot, at the send rate (as a host's game sends its own: `updateSession`) */
@@ -110,6 +115,7 @@ function start(m: FightStart, from: string): void {
   if (host && from !== host) return;
   if (!BIOME_IDS.includes(m.biome) || !Number.isInteger(m.wave) || !Array.isArray(m.party)) return;
   host = from;
+  begun = { biome: m.biome as BiomeId, start: m.wave };
   foeFire.share = foeFireShare(m.ff);
   clearProjectiles();
   clearEffects();
@@ -159,7 +165,7 @@ function controlled(seat: Seat, m: Record<string, unknown>, from: string): void 
     // Guest play tolerates a Bank arriving out of phase. Only a live hero
     // banking a cleared wave earns a receipt, once, on their own connection.
     if (m.t === 'bank' && seat.nonce && seat.copy.active && G.run?.phase === 'cleared' && seat.bag.length) {
-      wire.bank?.(from, seat.nonce, seat.copy.cls.id, bestDrops(seat.bag));
+      wire.bank?.(from, seat.nonce, seat.copy.cls.id, bestDrops(seat.bag), { ...begun, wave: G.run.wave });
       seat.nonce = undefined;
     }
     onGuestControl(seat.copy.asPlayer(), m);

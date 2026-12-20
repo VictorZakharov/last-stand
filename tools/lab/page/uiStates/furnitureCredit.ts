@@ -49,7 +49,9 @@ const steps = furnitureState({
       }
     };
     await click('.mc-tab[data-tab=gear]');
-    const ware = stockOf(p)[0], count = p.inventory.length;
+    // (the credit is a first wave's two pieces, the only run a new book pays for: his cheapest ware comes first)
+    const stock = stockOf(p).sort((a, b) => price(a) - price(b));
+    const ware = stock[0], count = p.inventory.length;
     saveProfile(p);
     await signUpWithPasskey();
     await linkByUpload(1);
@@ -64,6 +66,7 @@ const steps = furnitureState({
     holdShopClock(now);
     await lab.step(4);
     let balance = worth(pair[0]) + worth(pair[1]);
+    if (price(ware) > balance) throw new Error(`the bank's ${balance} of credit pays for no ware (${price(ware)})`);
     await shot('credit-gear');
     await click('.mc-tab[data-tab=credit]');
     if (drawnAt(el('.mc-want'))?.h || !drawnAt(el('.mc-balance'))?.h) throw new Error('Missing dedicated credit page');

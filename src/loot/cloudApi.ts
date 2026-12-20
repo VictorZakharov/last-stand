@@ -32,6 +32,8 @@ export interface Book {
   nonce: string;
   balance: number;
   rewards: Record<string, { rarity: string; ilvl: number }>;
+  /** the furthest wave banked in each battleground by a verified run: where a run may start and earn credit */
+  reached?: Record<string, number>;
 }
 export type Order = { action: 'gear' | 'curio' | 'furniture' | 'deposit'; target?: string; ids: string[]; expected: number };
 type Books = Record<string, Book>;

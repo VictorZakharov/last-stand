@@ -35,7 +35,7 @@ import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import * as store from './store.mjs';
-import { needsBook, openBook, order } from './odo.mjs';
+import { copiedBooks, needsBook, openBook, order } from './odo.mjs';
 import * as passkeys from './passkeys.mjs';
 import { cleanUp, forgetPrs, isCommitBuild, prOf } from './cleanup.mjs';
 import * as google from './google.mjs';
@@ -572,6 +572,8 @@ async function writePart(req, res, account, site, part, headers) {
       return answer(res, 413, `${settings.partsMax} parts at most`, headers);
     }
     const now = Date.now();
+    // (a hero saved before books were kept opens his from the save as stored, never from what replaces it)
+    if (settings.fightToken && kept) openBook(save, part, true);
     save.parts[part] = { version: version + 1, device, updated: now, data: body.toString('base64') };
     if (settings.fightToken) openBook(save, part);
     if (store.bytesOf(save) > settings.saveMax) {
@@ -608,7 +610,8 @@ async function copyProduction(res, account, sourceId, site, headers) {
       if (!source) continue; // a part production hasn't: dropped, as the copy is production's whole
       parts[name] = { ...source, version: Math.max(here.parts[name]?.version ?? 0, source.version) + 1, updated: now };
     }
-    await store.keepSite(changed, site, { site, parts }, now);
+    // (the books' furthest waves come with the heroes, their credit stays production's)
+    await store.keepSite(changed, site, { site, parts, odo: copiedBooks(from) }, now);
     return { status: 200, body: { parts: Object.keys(parts).length } };
   });
   if (result.gone) return answer(res, 401, 'signed out', headers);
@@ -630,7 +633,7 @@ async function siteSave(req, res, signedIn, site, headers) {
       await change(account.id, async changed => {
         save = await store.readSite(account.id, site);
         if (!needsBook(save)) return false;
-        for (const name of Object.keys(save.parts)) openBook(save, name);
+        for (const name of Object.keys(save.parts)) openBook(save, name, true);
         await store.keepSite(changed, site, save, changed.sites[site].updated);
         return false;
       });
