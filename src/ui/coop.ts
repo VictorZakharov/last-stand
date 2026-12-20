@@ -233,8 +233,11 @@ let server: 'checking' | 'up' | 'down' = 'checking';
 let checkNo = 0;
 async function checkServer(): Promise<void> {
   const n = ++checkNo;
-  server = 'checking';
-  renderCoop();
+  // (a server found up stays so while it's asked again: drawn as checking, every pane dimmed and lit again)
+  if (server !== 'up' || !COOP_STILL.on) {
+    server = 'checking';
+    renderCoop();
+  }
   const up = await serverUp();
   if (n !== checkNo) return;
   server = up ? 'up' : 'down';
@@ -330,13 +333,37 @@ export function renderCoop(): void {
     return;
   }
   const body = $('#coop .coop-body');
-  // (the dialog's Close lives in its foot: taken out before the body is written afresh, put back in its slot after)
-  const close = $('#btn-coop-close');
-  body.parentElement!.append(close);
-  const typing = setTypingAside(body);
   renderBody(body);
+  const typing = typingOut;
+  typingOut = null;
   if (typing) putTypingBack(body, typing);
-  body.querySelector('.coop-close-slot')?.append(close);
+  const close = $('#btn-coop-close');
+  const slot = body.querySelector('.coop-close-slot');
+  if (slot && close.parentElement !== slot) slot.append(close);
+}
+
+/** Whether the dialog is left as it is when nothing in it changed (off: `lab ui --canary`'s fault, it written
+ *  afresh at every render and dimmed while the server is asked again, `tools/lab/page/uiCoopStill.ts`). */
+export const COOP_STILL = { on: true };
+
+/** the markup the dialog's body was last written with */
+let written = '';
+/** the field typed in, set aside by the last write till the render is done (`putTypingBack`) */
+let typingOut: Typing | null = null;
+
+/**
+ * The dialog's body written with `html`, unless it holds it already: false then, and nothing is touched. Each write
+ * is a new tree for the engine's kit, drawn afresh, so one with nothing new flickered the dialog (from play, as a
+ * room opened and as the tab came back: the friends' views, as the room changes and as the page is looked at
+ * again, rendered it each time). Close lives in its foot: taken out before the write, put back in its slot after.
+ */
+function writeBody(body: HTMLElement, html: string): boolean {
+  if (html === written && body.childElementCount && COOP_STILL.on) return false;
+  body.parentElement!.append($('#btn-coop-close'));
+  typingOut = setTypingAside(body);
+  body.innerHTML = html;
+  written = html;
+  return true;
 }
 
 /** Whether this browser moves an element without it leaving the page (`moveBefore`): its focus, its caret and a
@@ -466,13 +493,8 @@ function partyCardHtml(p: Player): string {
 /** past how many cards the party list is compact (`.coop-list.compact`): its cards shorter, its faces smaller */
 const COMPACT_FROM = 4;
 
-/** The host's room while the relay answers. Keep the existing cards, art and controls when only the link
- *  becomes available. A different player list, room limit or other change still gets a full render. */
-let openingRoom = '';
 
 function renderBody(body: HTMLElement): void {
-  const previous = openingRoom;
-  openingRoom = '';
   const others = partners();
   const s = session.status;
   if (s === 'off' || s === 'failed') {
@@ -480,11 +502,12 @@ function renderBody(body: HTMLElement): void {
     return;
   }
   if (s === 'joining') {
-    body.innerHTML = `${headHtml('')}
+    const joining = `${headHtml('')}
       <div class="coop-main coop-in-room joining"><section class="coop-pane coop-party">
         <p class="coop-wait">Joining room <b class="coop-code">${esc(session.code)}</b>…</p>
         <p class="coop-intro">Finding the host on the co-op server.</p></section></div>
       ${footHtml('<button class="btn" id="btn-coop-leave">Cancel</button>')}`;
+    if (!writeBody(body, joining)) return;
   } else {
     // (a guest's room as big as its host opened it, its welcome saying so: counted by its players, a guest saw no open
     // place, so no Invite, and a guest may invite as the host does)
@@ -510,8 +533,8 @@ function renderBody(body: HTMLElement): void {
         <aside class="coop-pane coop-hero">${sideHtml()}${colourPickerHtml(true)}${portraitPickerHtml()}${roomFriendsHtml()}</aside>
       </div>
       ${footHtml('<button class="btn danger" id="btn-coop-leave">Leave room</button>')}`;
-    if (s === 'hosting' && session.opening) openingRoom = room;
-    if (room !== previous) body.innerHTML = room;
+    // (the room's cards, art and controls kept whenever its markup is: the link coming open among them)
+    const fresh = writeBody(body, room);
     if (s === 'hosting') {
       $<HTMLInputElement>('.coop-link input', body).value = session.opening ? 'Opening the room…' : inviteLink();
       $<HTMLButtonElement>('#btn-coop-copy', body).disabled = session.opening;
@@ -519,7 +542,7 @@ function renderBody(body: HTMLElement): void {
         invite.disabled = session.opening;
       }
     }
-    if (room === previous) { inviteOnceOpen(); return; }
+    if (!fresh) { inviteOnceOpen(); return; }
     const copy = $('#btn-coop-copy', body) as HTMLElement | null;
     if (copy) copy.onclick = () => {
       if (session.opening) return;
@@ -768,10 +791,11 @@ function renderOutOfRoom(body: HTMLElement, s: string): void {
   const failedJoin = s === 'failed' && (lastAsked === 'join' || rename || session.passwordAsked);
   const code = typed.code ?? (invited || (failedJoin ? session.code : ''));
   const tagValue = typed.tag ?? (rename ? session.tag : savedTag());
-  const typingIn = fieldTypedIn(body);
+  // (the field typed in as the rewrite will leave it: set aside where the browser can move it, `writeBody`)
+  const typingIn = TYPING_KEPT.on && movesKeeping ? null : fieldTypedIn(body);
   const tabs = PANES.map((p) => `<button class="coop-tab coop-tab-${p.pane}${pane === p.pane ? ' on' : ''}" data-pane="${p.pane}" role="tab" aria-selected="${pane === p.pane}">${p.label}${p.pane === 'friends' ? friendsBadge() : ''}</button>`).join('');
   const quick = quickRoom();
-  body.innerHTML = `
+  const page = `
     ${headHtml(`<div class="coop-tabs" role="tablist">${tabs}</div>`)}
     ${statusHtml(s, code)}
     <div class="coop-main" data-pane="${pane}">
@@ -790,6 +814,7 @@ function renderOutOfRoom(body: HTMLElement, s: string): void {
     ${footHtml(`<button class="btn coop-quick"${open && quick ? '' : ' disabled'} title="${quick ? 'Join the fullest open public room' : 'No open public room to join'}">Quick join</button>`,
       `<form class="coop-join"><input id="coop-code" maxlength="8" placeholder="ROOM CODE" value="${esc(code)}" autocomplete="off" spellcheck="false" aria-label="Room code"${open ? '' : ' disabled'}><button class="btn${joining ? ' pressed' : ''}" type="submit"${open ? '' : ' disabled'}>${joining ? 'Joining…' : 'Join'}</button></form>`,
       `${up ? '' : ' off'}${joining ? ' busy' : ''}`, joining ? ' aria-busy="true"' : '')}`;
+  if (!writeBody(body, page)) return;
   bindOutOfRoom(body, { open, rename, typingIn });
   // (a field tapped on a phone keeps the dialog where its keyboard leaves it in sight: the room code, in its foot,
   // lay under the keyboard held sideways; `lab phonetype --canary keyboard`)

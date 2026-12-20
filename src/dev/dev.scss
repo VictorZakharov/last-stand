@@ -186,7 +186,7 @@ body.profiling :is(#dev-panel, #dev-tab, #dev-fly) { display: none !important; }
 // the agent's lines in the game's chat (agentChat.ts): its name in the badge's gold, and the word that says the rest of
 // an answer is in the coding session's chat
 #chat .chat-line.aside .chat-name { color: $highlight; }
-#chat .chat-tag { color: #b8b2a6; font-style: italic; }
+#chat .chat-tag { color: #b8b2a6; }
 // (while he draws, the chat stays his to use, over the drawing as the badge is: drawn round a thing, he says what it is;
 // its lines still let every touch through, `_chat.scss`)
 body.dev-drawing :is(#chat, #btn-chat) { z-index: 61; }

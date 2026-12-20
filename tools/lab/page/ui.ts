@@ -16,6 +16,7 @@ import * as overlay from '../../../src/ui/overlay/layer';
 import { hdrOutput } from './hdrOutput';
 import { digitsShown } from './digits';
 import { pagePaintCaught, pagePaints } from './pagePaints';
+import { STILL_KIT_CANARY, standsStill } from './uiStill';
 import { kitCost, wholeFrames } from './uiKitCost';
 import { asked, boxText, describe, runSetUp, settleAnimations } from './uiKit';
 import { mouseBack } from './uiTouch';
@@ -152,9 +153,10 @@ function cursorsShown(canary: boolean): Found {
 
 /**
  * The canaries every state carries looked for: the system's cursor planted on the body (`cursorsShown`), old-style
- * digits in the page's text and the world's labels (`digitsShown`), and words painted by the page (`pagePaints`).
+ * digits in the page's text and the world's labels (`digitsShown`), words painted by the page (`pagePaints`), and
+ * a part of the screens written again the same with the kit making it afresh (`standsStill`).
  */
-function sharedCanaries(state: UiState, cursors: Found, digits: Found, painted: string[]): Found {
+function sharedCanaries(state: UiState, cursors: Found, digits: Found, painted: string[], still: Found): Found {
   const lines: string[] = [];
   const problems: string[] = [];
   const caught = cursors.problems.some((problem) => problem.includes('body'));
@@ -168,6 +170,9 @@ function sharedCanaries(state: UiState, cursors: Found, digits: Found, painted: 
   const pageCaught = pagePaintCaught(painted);
   lines.push(`  canary: words painted by the page ${pageCaught ? 'caught' : 'went unseen'}`);
   if (!pageCaught) problems.push(`${state}: the canary's words painted by the page went unseen`);
+  const stillCaught = still.problems.some((problem) => problem.includes(STILL_KIT_CANARY.name));
+  lines.push(`  canary: ${STILL_KIT_CANARY.what} ${stillCaught ? 'caught' : 'went unseen'}`);
+  if (!stillCaught) problems.push(`${state}: the canary's ${STILL_KIT_CANARY.what} went unseen`);
   return { lines, problems };
 }
 
@@ -221,6 +226,8 @@ export async function ui(lab: Lab, options: UiOptions): Promise<Report> {
   const found = { lines: [...cost.lines, ...checked.lines], problems: [...cost.problems, ...checked.problems] };
   stepSaid(state, 'taking its pictures');
   const extra = (await steps.pictures?.(lab)) ?? [];
+  stepSaid(state, 'standing still');
+  const still = await standsStill(lab, state, canary);
   stepSaid(state, 'reading its cursors, paints and digits');
   const cursors = cursorsShown(canary);
   const page = pagePaints(state, canary);
@@ -232,11 +239,13 @@ export async function ui(lab: Lab, options: UiOptions): Promise<Report> {
   // (the next state given the mouse, as a touch state leaves the page in touch mode)
   await mouseBack(lab);
   const after = steps.closed?.() ?? { lines: [], problems: [] };
-  const lines = [...pictured.lines, ...found.lines, ...after.lines, ...cursors.lines, page.line, ...digits.lines];
-  const problems = [...found.problems, ...after.problems, ...cursors.problems, ...page.problems, ...digits.problems];
+  const lines = [...pictured.lines, ...found.lines, ...still.lines, ...after.lines, ...cursors.lines, page.line,
+    ...digits.lines];
+  const problems = [...found.problems, ...still.problems, ...after.problems, ...cursors.problems,
+    ...page.problems, ...digits.problems];
   const moments = [pictured.moment, ...extra, ...digits.moments];
   if (!canary) return { text: lines.join('\n'), problems, moments };
-  const shared = sharedCanaries(state, cursors, digits, page.problems);
+  const shared = sharedCanaries(state, cursors, digits, page.problems, still);
   const own = steps.canary?.(found, state) ?? { lines: [], problems: [] };
   lines.push(...shared.lines, ...own.lines);
   return { text: lines.join('\n'), problems: [...shared.problems, ...own.problems], moments };

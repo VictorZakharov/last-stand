@@ -141,11 +141,24 @@ function paintedBox(node: Node, style: Gathered): [number, number] {
   return [laid.w / scale - border * 2, laid.h / scale - border * 2];
 }
 
+/** Whether a painted picture of a panel laid out waits for its box this frame (`decorate`): a held rewrite isn't
+ *  let go meanwhile (`awaitedBoxes`, `SheetTree.letGo`). Its words were all it waited for, and Play together's
+ *  tabs showed a frame of words with no bevels, arrows or art (`lab ui --states coopSwitch`). */
+let boxAwaited = false;
+
+/** Whether a painted picture waited for its box since the last call, and from now none. */
+export function awaitedBoxes(): boolean {
+  const awaited = boxAwaited;
+  boxAwaited = false;
+  return awaited;
+}
+
 /** Its ring, its brackets and its painted picture, made as first asked for, shown as asked. */
 export function decorate(node: Node, style: Gathered): void {
   // (the painted picture first, so under the ring: a slot's frame is drawn over its art, as `.slot.art::after`)
   const [w, h] = style.paint ? paintedBox(node, style) : [0, 0];
   const painted = w > 0 ? style.paint?.(node.element, w, h) ?? null : null;
+  if (style.paint && w <= 0 && node.panel.displayed) boxAwaited = true;
   if (painted && !node.painted) {
     // A store cell's width can arrive after its SVG has been placed.
     const first = node.panel.childSet.values().next().value;

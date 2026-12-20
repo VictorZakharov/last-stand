@@ -2,6 +2,7 @@
 import { closeCoopDialog, COOP_CANARY, coopShown, openCoopPicked } from '../uiCoop';
 import { plantsCaught } from '../uiKit';
 import { tickCanaries } from '../uiCoopServerTick';
+import { STILL_CANARY } from '../uiCoopStill';
 import type { Steps } from '../uiKit';
 
 const STATE: Steps = {
@@ -9,6 +10,6 @@ const STATE: Steps = {
   open: openCoopPicked,
   close: closeCoopDialog,
   check: (canary, lab) => coopShown('coop', canary, lab),
-  canary: (found, state) => plantsCaught(found, state, tickCanaries([COOP_CANARY])),
+  canary: (found, state) => plantsCaught(found, state, tickCanaries([COOP_CANARY, STILL_CANARY])),
 };
 export default STATE;

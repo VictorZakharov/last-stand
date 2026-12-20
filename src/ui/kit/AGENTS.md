@@ -480,3 +480,24 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 - `sheet.ts` wakes just the root when the closed pause menu finishes its first pass. Only its
   `inSteps` flag changes. A full refresh repeated the settled controls and dates in the first village
   frames. Time a return with `lab heropick --returning` and check the first open with `lab ui --states pauseNews`.
+- `sheetAdopt.ts`: elements written again as they were take the old ones' nodes, their panels drawn on (from
+  play, Play together: "bug when creating the room, it flickers a few times", "also when restoring the tab, it
+  flickers too"; then "we should have guardrails to prevent this issue by design"). Screens render by writing
+  their markup afresh, and their timers and events render them again with nothing new; each write was new
+  elements, every panel made again and drawn a frame or more late. A tree's children are taken whole or not at
+  all: each the same element, or one written the same (`outerHTML`) where the old was taken off the page, nothing
+  bound to its old element (a field or a control holds its input) and a box for each child it made. Anything else
+  is made afresh as before, held while it gets ready (`sheetHold.ts`: the hold can't keep a scrolled panel's).
+  `lab ui` holds every state to it (`tools/lab/page/uiStill.ts`: standing still, the tab looked at again, a part
+  written again the same, each counting the panels taken away); `KIT_ADOPT` off is its canary.
+- `sheetHold.ts`: a rewrite is held till its words are painted and its painted pictures made (`awaitedBoxes` in
+  `sheetNode.ts`: a bevel, an arrow or a picture sized by its box is made only the follow after the box is laid
+  out). Waiting for the words alone, Play together's tabs showed a frame of words with no buttons' bevels, no
+  dropdown arrows and no campfire (`lab ui --states coopSwitch`: 2.41% of the frame apart, on main too; 0.00% now,
+  each tab still shown in 2 frames). The boxes round what's held (the box whose children it holds and each out to
+  the tree's root) stand at their drawn size till it lets go (`holdSizes`): sized by their contents, they took the
+  new page's size at once, and opening a room in Play together drew the room's page in a box the size of Create
+  room's, its foot half way up it (from play: "switching screens seems to flicker with layout shift for previous
+  screen"; `lab ui --states coopOpenRoom`, 13.6% of the frame, 0.38% now). Run after `attrsHealed`, the wait for
+  pictures put a repack on a frame that shows, and `guideSwitch` drew the gold edge blank a frame (2.16%), as a repack
+  dropped every label painted before a font loaded (`REPACK_STALE`, `overlay/AGENTS.md`; 0.04% now).

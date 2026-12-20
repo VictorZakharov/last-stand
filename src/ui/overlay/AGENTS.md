@@ -24,9 +24,13 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   (`outlineInstance` in `entities/models/swarmBank.ts`). Borrowed each frame, 30 rigs a frame drew 48 targets whole.
 - **Party members hidden from the camera are outlined through what hides them** (`partyOutline.ts`, from Victor and the owner: friends "in outline... like Left 4 Dead"; the Settings' Outline hidden partners, the cookie `last-stand-party-outline`, and `partyOutline` in `data/quality.ts`): a style of the engine's own (`STYLE.party`), drawn beside a skill's targets and the shooters' warning. Each frame each remote partner's head, chest and hips are tried against the camera by lines to the biome's props (`behindProp`) and the live foes' columns; hidden at 2 of 3 points, shown again at none, held at least 0.5 s between changes and faded over 0.2 s (nothing may flash faster than 1.5 times a second), fainter past 30 m to 0.45 at 70 m. The engine's mask draws a flagged mesh whatever stands before it, so nothing is drawn twice and no pipeline is new. **Limits:** the engine has four styles a frame, so one hidden partner is outlined in his cloth's colour (lifted toward white) and several hidden at once share a pale one (their name tags, which show through, carry each colour); it is a line and a faint glow, with no fill. Only what the biome keeps among its obstacles and its live foes hides a partner: a wall or building outside them isn't found (foes are tried in code, not yet by a lab scenario). A fill and a depth test would need Bulwark (`gpu/outline.rs`). `lab coop --scenarios outline` (`--pictures`, `--canary`) stands a partner beside, then behind a prop, then with the setting off, and reads each game's outline and what it handed the engine (`outlineSent`).
 - **A full atlas is packed again by moving its pixels on the GPU** (`moveLabels` in `layer.ts`, Bulwark's
-  `overlay_repack`): each label painted in the fonts now takes a slot of the emptied packing, and the engine makes a
-  fresh atlas and copies each one's pixels to its new place; only a label with none, or none in the fonts loaded
-  since, is painted again, and a new ratio still empties it for all to be painted. A panel whose text moved writes its
+  `overlay_repack`): each label painted takes a slot of the emptied packing, and the engine makes a fresh atlas and
+  copies each one's pixels to its new place; only a label with none is painted again, and a new ratio still empties
+  it for all to be painted. A label painted before the fonts last loaded is moved too, its old pixels drawn till it's
+  painted again in its turn, as before the pack (`REPACK_STALE`): left out, it was drawn blank till then. Any face
+  loaded makes every label stale, pictures that use no font too, and a guide page that loaded one and packed a full
+  atlas drew 54 labels blank, its gold edge among them (`lab ui --states guideFontRepack`: 10.8% of the guide's box
+  for two frames, 0.00% now; its canary moves only the fresh ones). A panel whose text moved writes its
   look again (`Label.moves`: its picture's corners in the atlas), and the panels' pass keys the atlas by its own
   number (by its side, they read the old texture after a repack at the same side). Painted again, a repack was a
   frame of 20 to 40 ms (90 texts painted, 10 to 13 ms, and sent, 17 to 22 ms); moved, the guide's worst frames are 10

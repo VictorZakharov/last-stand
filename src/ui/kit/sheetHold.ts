@@ -7,7 +7,7 @@
 // words painted all the same, `keepsTexts`) until nothing is left to paint or lay out; then one frame swaps them.
 import type { Panel } from './panel';
 import type { Node } from './sheetNode';
-import { laidLength, relaidLength, type PanelLook } from '../../engine/ui';
+import { laidLength, relaidLength, type PanelLook, type PanelStyle } from '../../engine/ui';
 
 /** the most frames a rewrite is held: a page held longer shows as it comes, never late */
 export const HOLD_MOST = 8;
@@ -22,12 +22,60 @@ export const LAID_AFTER = 1;
 export interface Hold {
   old: Panel[];
   fresh: Map<Node, PanelLook | null>;
+  /** the boxes round what's held, each stood at its drawn size, with the sizes its rules give it now */
+  sized: Map<Node, Sized>;
   frames: number;
   painted: number;
 }
 
+/** A box held at its drawn size while a rewrite in it is held: the size it's held at, and its rules' own. */
+export interface Sized {
+  held: PanelStyle;
+  ruled: PanelStyle;
+}
+
 /** A new hold, nothing in it yet. */
-export const emptyHold = (): Hold => ({ old: [], fresh: new Map(), frames: 0, painted: 0 });
+export const emptyHold = (): Hold => ({ old: [], fresh: new Map(), sized: new Map(), frames: 0, painted: 0 });
+
+/** the fields a held box's size is kept in */
+const SIZE_FIELDS = ['width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight', 'grow', 'shrink'] as const;
+
+/** the size `panel` is drawn at, as fields that hold it there whatever its contents ask (null where not drawn) */
+function drawnSize(panel: Panel, scale: number): PanelStyle | null {
+  const box = panel.rect();
+  if (!box) return null;
+  const width = relaidLength(box.w, scale);
+  const height = relaidLength(box.h, scale);
+  return { width, height, minWidth: width, minHeight: height, maxWidth: width, maxHeight: height, grow: 0, shrink: 0 };
+}
+
+/** `style`'s size fields alone, each given (a field it lacks given as none, to be taken back). */
+function sizeOf(style: Readonly<PanelStyle>): PanelStyle {
+  const size: Record<string, unknown> = {};
+  for (const field of SIZE_FIELDS) size[field] = style[field];
+  return size as PanelStyle;
+}
+
+/** `nodes` (the box whose children are held and every box round it, out to the tree's root) each stood at its drawn
+ *  size till the hold lets go. A box sized by what's in it took the new page's size at once while the old one was still
+ *  drawn in it: opening a room in Play together drew the room's page in a box the size of Create room's, its foot
+ *  half way up it, for a frame (from play: "switching screens seems to flicker with layout shift for previous screen,
+ *  then shows next"; `lab ui --states coopOpenRoom`, 13.6% of the screen). */
+export function holdSizes(hold: Hold, nodes: Node[], scale: number): void {
+  for (const node of nodes) {
+    if (hold.sized.has(node)) continue;
+    const held = drawnSize(node.panel, scale);
+    if (!held) continue;
+    hold.sized.set(node, { held, ruled: sizeOf(node.panel.styled) });
+    node.panel.style(held);
+  }
+}
+
+/** `box` (a held box's style as its rules give it now) held at its drawn size, its rules' size kept for the release. */
+export function heldSize(sized: Sized, box: PanelStyle): void {
+  sized.ruled = sizeOf(box);
+  Object.assign(box, sized.held);
+}
 
 /** Whether `node`'s children can be held where they stand: it's drawn as last laid out, and isn't scrolled. A tree
  *  that a rewrite before changed this frame has no boxes to read (the guide's tabs, then its entries, then its page:
@@ -89,6 +137,9 @@ export function release(hold: Hold): void {
   for (const [node, look] of hold.fresh) {
     if (!node.panel.gone) node.panel.look({ opacity: look?.opacity, keepsTexts: look?.keepsTexts });
   }
+  for (const [node, sized] of hold.sized) {
+    if (!node.panel.gone) node.panel.style(sized.ruled);
+  }
   for (const panel of hold.old) panel.remove();
 }
 
@@ -96,3 +147,7 @@ export function release(hold: Hold): void {
 export function heldLook(look: PanelLook): PanelLook {
   return { ...look, opacity: 0, keepsTexts: true };
 }
+
+/** whether the boxes round a held rewrite are held at their size (`holdSizes`): off is `lab ui --states
+ *  coopOpenRoom`'s canary */
+export const HOLD_SIZES = { on: true };

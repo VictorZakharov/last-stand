@@ -69,6 +69,11 @@ place, never at the end.
   page's out-of-sight dialog it never moved, and the canary went unseen at every screen. The why is taken out by
   `hidden` (the kit leaves out an inline run by that, never by `style.display`), and only where its note is drawn:
   a short screen's create page leaves the note out (`coopSheet.ts`), so nothing there can move the button.
+- `uiCoopStill.ts`: Play together rendered again with nothing new rewrites nothing and dims no pane, out of a
+  room and in one (`rendersStill`, from `coopShown` and `coopRoomShown`): the friends' views render it every 8 s,
+  as the tab is looked at again and as a room opens, and each wrote the dialog afresh; out of a room each check
+  of the server drew its panes dimmed while it asked (`checkServer` keeps a server found up so while it asks
+  again). Its canary turns `COOP_STILL` off, the dialog written and dimmed as before.
 - `uiDecision.ts`: the choice drawn by the kit is read off its panels (`decisionShown`), its unfolding finished by
   the kit's clock (`unfolded`: `finishMotion` and three frames; 60 frames stepped moved the scene behind it). The
   mouse over Bank is read right after `lab.mouseTo`, before any step: `lab.step` writes the lab's own mouse into
@@ -280,6 +285,16 @@ place, never at the end.
   the table goes back to its place, the stored drawers and the chosen floor are kept, and what's kept passes
   `problem`; its canary refuses a failing plan whole (`READ_LAYOUT.pieceByPiece` off), as it was.
 - `uiStates/bagBar.ts`: the canary is planted and looked for only where the bar is the bag's (`barLayout`).
+- `uiStates/coopOpenRoom.ts`: a room opened from Play together as a player opens it, each step read off the whole
+  screen frame by frame (`switchesShown`): Create room, the room opening, open, left. The session is set as the
+  room's would be and the dialog rendered as its events render it, no relay asked. Opening and leaving a room
+  drew the old page in a box already the new one's size, its foot half way up it (9.8% and 13.6% of the frame);
+  0.02% and 0.38% now. Its canary lets the boxes round a held page take the new size at once (`HOLD_SIZES` off).
+- `uiStates/guideFontRepack.ts`: the guide's Tips page open as a font finishes loading (`loadingdone` sent as the
+  browser sends it) and the atlas is packed again, each read off the guide's box frame by frame. The pack runs from
+  the lab's `beforeFrame`, not the switch: the harness plants its canary after a switch's `go`, and a pack in `go`
+  came before the plant. The Tips page shows more texts than a frame paints (90), so what a pack drops can't all be
+  painted again before the frame; on the Bosses page it could, and the canary (`REPACK_STALE` off) went unseen.
 - `uiStates/roomsHeld.ts`: each house's opening is said by its phases where the commit times them (`its opening`,
   `its build's finish`, read through `import.meta.glob` or a namespace: main has neither), and on both sides when
   its room was built against when it showed (`built at`, read each frame), and each piece of 5 ms or more by the
@@ -310,6 +325,14 @@ place, never at the end.
   canaries (the row moved onto the bars, its lines stacked the other way, the row out of its place: off the bar's
   end, or six across in the corner; touch has the first two). `statusManyChat` shows the co-op chat's lines with
   it, which no icon may lie on (its canary moves the row onto them).
+- `uiStill.ts`: every state, once checked and pictured, is held still for 30 frames, brought back from another
+  tab (`visibilitychange` and the window's `focus`) and has a part planted in each screen drawn written again the
+  same, each moment counting the panels the kit took away (`panelsRemoved`) and reading each element whose
+  children were written as written the same or changed. Panels taken away where something was written the same are
+  a flicker the kit's take missed (a field or a control in it); a change of what shows is said, never judged
+  (`attrsHealed`: the heal let go as it stands, its icon gone, which it should). The planted part
+  is three lines in a `div`, so the kit makes it as boxes (an element of words alone is one line, and its
+  rewrite takes no panel away). Its canary turns `KIT_ADOPT` off, which every state must catch.
 - `uiTouch.ts`: after each state closes, `ui.ts` gives the mouse back (`mouseBack`: a move that moves, out of
   touch mode): a touch state left the game in touch mode, and the states after it read the touch layout, the
   skill bar hidden.
