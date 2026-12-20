@@ -250,8 +250,14 @@ async function pressesFound(lab: Lab): Promise<void> {
   if (!chill) return;
   for (const name of ['', 'The Watch']) {
     chillBoth(chill);
+    // Let the kit draw the Create pane after switching from the code field on Browse.
+    const create = document.querySelector<HTMLElement>('#coop .coop-tab[data-pane="create"]')!;
+    if (!create.classList.contains('on')) {
+      await lab.click(await drawnMiddle(lab, create));
+      await lab.step(DRAWN_FRAMES);
+    }
     if (name) await typeInto(lab, 'coop-room-name', name);
-    const host = (await onItsPage('#btn-coop-host', lab))!;
+    const host = document.getElementById('btn-coop-host')!;
     const at = await drawnMiddle(lab, host);
     seen.problems.push(...reachable(host, 'Open the room', 'coop'));
     await lab.click(at);
