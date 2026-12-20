@@ -50,15 +50,10 @@ export function chessWood(tone: number, rough: number = WAX.board): LitMaterial 
 }
 
 /** the set's two woods: a pale boxwood and an ebony, a little grain showing in each */
-let boxwood: LitMaterial | undefined;
 function chessWoods() {
-  if (!boxwood) {
-    boxwood = chessWood(0xfff4d9, WAX.piece);
-    // Pale end grain catches the fill even on the side away from the candle.
-    boxwood.emissive.setHex(0xfff2e4);
-    boxwood.emissiveIntensity = 0.025;
-  }
-  return { light: boxwood, dark: chessWood(0x241719, WAX.piece) };
+  // The candle already lights the pale end grain. A matte wax keeps the rounded
+  // pawn heads and collars from catching a bright rim in the seated view.
+  return { light: chessWood(0xeadfc7, WAX.board), dark: chessWood(0x241719, WAX.piece) };
 }
 
 /** A point of a profile: (radius, height) from the middle of the foot up, or (forward, up) of a cut outline (m). */
