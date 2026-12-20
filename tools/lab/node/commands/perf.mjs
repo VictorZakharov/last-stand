@@ -68,6 +68,11 @@ export default {
       help: 'in the lobby\'s village instead, no skills: the hero standing on its square, then walking (--at, '
         + '--facing where he stands)',
     },
+    breakdown: {
+      kind: 'switch',
+      help: 'with --village, each phase\'s last frame on the GPU by its parts, as the engine times them within one '
+        + 'frame (what a pass and each kind of draw takes, adding up to the frame)',
+    },
     parts: {
       kind: 'switch',
       help: 'after the phases, the biggest draws timed on the GPU, each drawn and hidden in turns',
@@ -278,6 +283,7 @@ export default {
       canary: Boolean(options.canary),
       village: Boolean(options.village),
       parts: Boolean(options.parts),
+      breakdown: Boolean(options.breakdown),
       hour: options.hour,
       spin: Boolean(options.spin),
       fly: Boolean(options.fly),
