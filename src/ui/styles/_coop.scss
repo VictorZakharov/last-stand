@@ -126,7 +126,7 @@ body.touch .cc-wheel input[type="range"] { height: calc(40px / var(--ui, 1)); }
    page, the hero beside them, Quick join and the code along the foot. The box keeps one size whatever the list holds,
    the list scrolling inside it, so nothing moves as rooms come and go. ---------- */
 #coop .modal-box:has(.coop-main) {
-  width: 1000px; height: min(700px, calc(92vh / var(--ui, 1))); display: flex; flex-direction: column; padding: 18px 22px 14px;
+  width: 1000px; height: min(760px, calc(92vh / var(--ui, 1))); display: flex; flex-direction: column; padding: 18px 22px 14px;
 }
 // (held upright the pages are taller: the create page's pairs stand one over another there)
 @media (orientation: portrait) { #coop .modal-box:has(.coop-main) { height: min(1040px, calc(92vh / var(--ui, 1))); } }

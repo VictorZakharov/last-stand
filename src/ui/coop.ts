@@ -826,7 +826,7 @@ function createHtml(open: boolean, tag: string): string {
   return `<div class="coop-create-body">${groupHtml('game', 'Game', game)}
     ${groupHtml('room', 'Room', room)}
     ${groupHtml('rules', 'Rules', rules)}
-    <div class="coop-camp" aria-hidden="true"><span class="scene-light"></span></div>
+    <div class="coop-camp" data-part="camp" aria-hidden="true"><span class="scene-light"></span></div>
     </div><div class="coop-act" data-part="open">${summary}
       <button class="btn primary" id="btn-coop-host"${disabled}>Open the room</button></div>`;
 }

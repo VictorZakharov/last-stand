@@ -26,7 +26,7 @@ const SHORTEST = mediaQuery('(max-height: 340px)');
 /** a screen held upright (a tablet's): the pages taller, as the create page's pairs stand one over another there */
 const UPRIGHT = mediaQuery('(orientation: portrait)');
 /** the pages' most height (px of the reference layout), and held upright */
-const PAGES_TALL = 700;
+const PAGES_TALL = 760;
 const PAGES_TALL_UPRIGHT = 1040;
 const FIELD_INK = '#ffe7b0';
 /** a finger's least height on touch (css px) */
