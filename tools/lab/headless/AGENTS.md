@@ -137,12 +137,15 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
   and Node held 5.8 GB at its heaviest over `fogOneGrey`, 3.7 GB without. Warmed, the boot is 52 to 70 s (Chrome 46),
   `fogOneGrey`'s readings as before. `set_node_parent` is kept off the tapes (`UNTAPED_SETTINGS` in
   `src/engine/tape.ts`): the scene's graph, which the page's engine resolves into the records a replay draws.
-- **Open: outdoors, Node draws far more triangles than Chrome.** `sweepWithinBudgets` now walks every room, and
-  inside them reads as Chrome does (the home 321 draws of 177, the records 542 of 336; the merchant 364 where Chrome
-  reads 368), but over the shoulder on the square and before each cottage it reads some 1.2 to 1.46 million
-  triangles where the budget is 0.7 to 0.86 (from above 250 thousand of 184), 80 readings Chrome's run doesn't fail.
-  Likely something a warm-up shows and Chrome's hides again (`warmUp` in `core/shaders.ts` hides what it showed):
-  find what those triangles are before trusting an outdoor count here. The check took 445 s here, Chrome 117.
+- **Open: the meadow's blades are counted whole.** `sweepWithinBudgets` now walks every room, and inside them
+  reads as Chrome does (the home 321 draws of 177, the records 542 of 336; the merchant 364 where Chrome reads 368),
+  but outdoors it read 1.2 to 1.46 million triangles where the budget is 0.7 to 0.86. `--census 0` (the square
+  facing 0) found it on both hosts: every place the same (127 draws, 320 records, 455 culled) but the meadow, 1,095,568
+  triangles here against Chrome's 430,052, the whole gap. The engine drops the blades it doesn't draw on the GPU and
+  reads back how many it kept (`fieldKept`: 275,188 here, 107,500 in Chrome); the null device runs no compute and
+  reads nothing back, so every blade counts. The server's GPU does drop them: its count is the one to read (the
+  server answering it with the frame), or the meadow's triangles judged in Bulwark's own lab. The check took 445 s
+  here, Chrome 117.
 - **Open: a frame drawn again at one moment isn't the same natively.** Four draws of the lobby at one moment, the
   eye's adaptation and the sun's shadows held, differ in 2 to 11 scattered pixels, each flipping between two values
   on alternate draws (by 0.02 to 0.06 of white). So `blendedOrderSteady`'s pixel test finds 47 pixels its shafts

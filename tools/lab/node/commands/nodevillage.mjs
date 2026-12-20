@@ -29,7 +29,9 @@ async function villageInNode(options, said) {
   said(`booted the ${HERO} in ${((performance.now() - began) / 1000).toFixed(1)} s`);
   try {
     const { village } = await page.load('/tools/lab/page/commands/village.ts');
-    const command = { only: options.only, canary: Boolean(options.canary), pictures: false, times: true };
+    const command = {
+      only: options.only, canary: Boolean(options.canary), pictures: false, times: true, census: options.census,
+    };
     const report = await village(page.lab, command);
     said(`${page.frames.handed} frames drawn natively, ${page.frames.reads} read back`);
     if (page.frames.unknown) said(`${page.frames.unknown} records named what no tape handed over`);
@@ -63,6 +65,11 @@ export default {
       usage: 'frames',
       help: 'what the run holds (Node\'s heap and outside it, the wasm, the null device) said every so many frames, '
         + 'and how each part grew over the run: what a long run that dies leaks',
+    },
+    census: {
+      kind: 'number',
+      usage: 'n',
+      help: 'the sweep\'s n-th stand alone broken down by place, as `village --census` takes it',
     },
     canary: { kind: 'switch', help: 'a fault planted for each check, as `village --canary`: all must be found' },
     chrome: {
