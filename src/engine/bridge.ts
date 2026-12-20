@@ -156,6 +156,38 @@ export class Bridge {
   }
 
   /**
+   * Every frame from now on written down as a tape and handed to `taken` as it's drawn (null: none from now on), each
+   * holding what was handed over since the one before: the first everything, as `capture`'s. A harness's (the lab's
+   * headless host, tools/lab/headless): the engine runs for its CPU side alone and the tapes are drawn natively by
+   * Bulwark's frame server, which keeps what each hands over.
+   */
+  streamTapes(width: number, height: number, taken: ((tape: Blob) => void) | null): void {
+    const core = this.core;
+    if (!taken) {
+      core.engine = this.streamed ?? core.engine;
+      core.tape = null;
+      this.streamed = this.tapeTaken = null;
+      this.forget();
+      return;
+    }
+    let tape = new Tape(width, height);
+    // (one recording for the whole run, writing on the frame's own tape)
+    const writer = { call: (op: number, args: Parameters<Tape['call']>[1]) => tape.call(op, args) } as Tape;
+    this.streamed ??= core.engine;
+    core.engine = recording(this.streamed, writer);
+    core.tape = tape;
+    this.forget();
+    this.tapeTaken = () => {
+      const done = tape;
+      tape = core.tape = new Tape(width, height);
+      taken(done.blob());
+    };
+  }
+  /** the engine as it was before `streamTapes` wrapped it, and what hands a streamed frame's tape on */
+  private streamed: Engine | null = null;
+  private tapeTaken: (() => void) | null = null;
+
+  /**
    * The frame just drawn written on `tape` as the engine drew it: the page's records, then those its nodes, its
    * crowd and its kept records drew, with their bones and bodies (`drawn_records`). The page's own records alone
    * were most of a frame once; the game draws through the nodes since, and a fight's tape held one record.
@@ -389,6 +421,7 @@ export class Bridge {
     core.engine.render(TUNE.scene > 0 ? core.count : 0, core.boneFloats, clear[0], clear[1], clear[2]);
     uiDidRender();
     if (core.tape && globalsSent) this.tapeFrame(core.tape, globalsSent, clear);
+    this.tapeTaken?.();
     const drawn = perfClock.now();
     const [draws, shadowDraws, objects, culled, triangles, gpuMs, gpuReads, gpuBusy, shadowTriangles, shadowsKept,
       lowDraws, lightsLeftOut, fieldKept, fieldCounted] = core.engine.stats();
