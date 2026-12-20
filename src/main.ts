@@ -1607,6 +1607,13 @@ function checkRunOver() {
   schedule(BACK_AFTER, () => { if (G.mode === 'run' && runOver && G.run === r) leaveBattle(keep); });
 }
 
+/** Set up at most one Hall profile in a live frame. Its cost is part of the build budget. */
+function queueLobbyWork(): void {
+  queueHeroesBehind();
+  queueHallBehind(true);
+  queueFurnitureAhead();
+}
+
 // perfLap() marks the end of each stage for the performance report's breakdown.
 // `draw` is false during non-rendered co-op catch-up ticks (`stepBetweenFrames`, `backgroundStep`, intermediate
 // `stepTo` steps) so simulation, input and network keep up without running expensive 3D posing or DOM updates.
@@ -1676,10 +1683,7 @@ function update(dt: number, draw = true): void {
     // once the lobby's warm-ups behind it are done, not on top of them. Let the lobby settle first, then build in the
     // room its frames leave, `behindBudget`, so background slices don't push 144 Hz frames past 6.9 ms)
     if (G.mode === 'menu' && !hallOpen() && !isWarming() && G.time >= (RUST.backend !== 'webgl2' ? 2.5 : 5)) {
-      queueHeroesBehind();
-      queueHallBehind();
-      queueFurnitureAhead();
-      buildBehind(behindBudget());
+      buildBehind(behindBudget(), queueLobbyWork);
     }
   }
   perfLap('hall');
