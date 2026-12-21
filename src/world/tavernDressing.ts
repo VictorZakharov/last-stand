@@ -163,7 +163,8 @@ function bottle(form: Form, rng: () => number, moulding: Moulding = 'plain', cle
   if (form.sides === 4) geometry.rotateY(Math.PI / 4);
   const body = new Color(form.bodies[Math.floor(rng() * form.bodies.length)]);
   // (clear glass tinted lighter, as thin pale glass is, the drink in it giving it its colour)
-  if (clear) body.lerp(new Color(0xd8e4d0), 0.35);
+  // (by a little: at 0.35 under its blend the glass read milky over its drink, #1003)
+  if (clear) body.lerp(new Color(0xd8e4d0), 0.12);
   const stopper = new Color(STOPPERS[Math.floor(rng() * STOPPERS.length)]);
   const dip = body.clone().multiplyScalar(0.55);
   const top = form.outline[form.outline.length - 1][1];
@@ -282,7 +283,7 @@ export function bottles(frame: Node, shelves: readonly number[], from: number, t
   // (dull, not dead: at 0.6 it read as "fired clay or cardboard", from review)
   const matte = new LitMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.1 });
   const clear = new LitMaterial({
-    vertexColors: true, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.3, depthWrite: false,
+    vertexColors: true, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.24, depthWrite: false,
   });
   const meshes = [
     [glassMade, glass, 'bottles'], [matteMade, matte, 'matte bottles'], [clearMade, clear, 'clear bottles'],
@@ -339,23 +340,41 @@ export function mantel(g: Node, M: Mats, x: number, top: number, z: number): voi
   }
 }
 
-/** A herb's look: its stalks' and leaves' greens, and the heads at its stalks' tips, if it flowers. */
+/** how a herb grows, as it reads hung: broad soft leaves (sage, mint), many tiny ones (thyme), a flower spike at each
+ *  stalk's end (lavender), or a flat head of tiny flowers (yarrow, tansy). One habit for all six, each stalk with five
+ *  leaves at even steps, read as "upside-down conifer sprigs, alike" (#1003, from #989's review) */
+type Habit = 'leafy' | 'fine' | 'spike' | 'umbel';
+
+/** A herb's look: its stalks' and leaves' greens, how it grows, and the heads at its stalks' tips, if it flowers. */
 interface Herb {
   stalk: number;
   leaves: readonly number[];
+  habit: Habit;
   head?: number;
 }
 
 /** dried herbs as they hang: sage, thyme, lavender, yarrow, tansy, mint, gone grey-olive, straw and brown as they
  *  dry (in fresh greens they read as live fronds, from review) */
 const HERBS: readonly Herb[] = [
-  { stalk: 0x6a6040, leaves: [0x8a8a68, 0x7a7a5a] },
-  { stalk: 0x5a4628, leaves: [0x6a6438, 0x5a5430] },
-  { stalk: 0x6a6040, leaves: [0x7a7a58], head: 0x6a4a8a },
-  { stalk: 0x7a6a40, leaves: [0x8a7a48, 0x9a8650], head: 0xd8cca0 },
-  { stalk: 0x5a5030, leaves: [0x7a7440, 0x8a7a3a], head: 0xc09a2a },
-  { stalk: 0x4a4028, leaves: [0x5a5a38, 0x6a5a34] },
+  { stalk: 0x6a6040, leaves: [0x8a8a68, 0x7a7a5a], habit: 'leafy' },
+  { stalk: 0x5a4628, leaves: [0x6a6438, 0x5a5430], habit: 'fine' },
+  { stalk: 0x6a6040, leaves: [0x7a7a58], head: 0x6a4a8a, habit: 'spike' },
+  { stalk: 0x7a6a40, leaves: [0x8a7a48, 0x9a8650], head: 0xd8cca0, habit: 'umbel' },
+  { stalk: 0x5a5030, leaves: [0x7a7440, 0x8a7a3a], head: 0xc09a2a, habit: 'umbel' },
+  { stalk: 0x4a4028, leaves: [0x5a5a38, 0x6a5a34], habit: 'leafy' },
 ];
+
+/** each habit's stalks (the least and how many more), their length (m: the least and up to how much more), and its
+ *  leaves on a stalk (the least and how many more), how wide and how long (m) and how far they hang down off it (the
+ *  downward share of their way out: more, closer along the stalk). Shorter than they were (0.34 to 0.46 m), from a
+ *  low view they hung in front of the shelf pottery under them */
+const HABITS: Record<Habit, { stalks: [number, number]; long: [number, number]; leaves: [number, number];
+  wide: number; leaf: [number, number]; droop: [number, number] }> = {
+  leafy: { stalks: [15, 5], long: [0.22, 0.08], leaves: [3, 2], wide: 0.032, leaf: [0.045, 0.03], droop: [1.4, 0.8] },
+  fine: { stalks: [26, 8], long: [0.2, 0.07], leaves: [6, 3], wide: 0.011, leaf: [0.015, 0.012], droop: [0.6, 0.8] },
+  spike: { stalks: [22, 6], long: [0.26, 0.08], leaves: [2, 2], wide: 0.012, leaf: [0.03, 0.015], droop: [1.6, 0.6] },
+  umbel: { stalks: [17, 5], long: [0.24, 0.1], leaves: [2, 3], wide: 0.02, leaf: [0.03, 0.02], droop: [0.9, 0.8] },
+};
 
 /** A thin strip from `a` to `b`, `wide` at `a` and to a point at `b`, facing `across`; both its faces. */
 function strip(into: number[], colours: number[], a: Vec3, b: Vec3, across: Vec3,
@@ -372,37 +391,52 @@ function strip(into: number[], colours: number[], a: Vec3, b: Vec3, across: Vec3
   }
 }
 
-/** One bunch hung head down from its tie at the origin: its stalks fanned out and down, leaves along them drooping,
- *  heads at their tips if it flowers, the twine round its neck. */
-function bunch(herb: Herb, rng: () => number): Geometry {
+/** One bunch hung head down from its tie at the origin, its cord `cord` m up to the beam: its stalks fanned out and down,
+ *  leaves along them drooping as its habit has them, heads at their tips if it flowers, the twine round its neck. */
+function bunch(herb: Herb, rng: () => number, cord = 0.1): Geometry {
   const at: number[] = [], colours: number[] = [];
+  const habit = HABITS[herb.habit];
   // (dense and gathered: a dozen sparse stalks read as a live frond, and from play as a few specks)
-  const stalks = 24 + Math.floor(rng() * 8), long = 0.34 + rng() * 0.12, spread = 0.06 + rng() * 0.035;
+  const stalks = habit.stalks[0] + Math.floor(rng() * habit.stalks[1]);
+  const long = habit.long[0] + rng() * habit.long[1], spread = 0.05 + rng() * 0.045;
   const stalkColour = new Color(herb.stalk);
   for (let s = 0; s < stalks; s++) {
-    const round = rng() * Math.PI * 2, out = spread * Math.sqrt(rng()), length = long * (0.75 + rng() * 0.3);
+    const round = rng() * Math.PI * 2, out = spread * Math.sqrt(rng()), length = long * (0.7 + rng() * 0.35);
     const foot = new Vec3(Math.cos(round) * 0.008, -0.03, Math.sin(round) * 0.008);
     const tip = new Vec3(Math.cos(round) * out, -0.03 - length, Math.sin(round) * out);
     const across = new Vec3(-Math.sin(round), 0, Math.cos(round));
     strip(at, colours, foot, tip, across, 0.006, stalkColour);
-    // (leaves along it, hanging from it out and down, as they dried)
-    for (let l = 0; l < 5; l++) {
-      const along = 0.22 + l * 0.15 + rng() * 0.05, base = foot.clone().lerp(tip, along);
-      const outward = new Vec3(Math.cos(round + (rng() - 0.5) * 1.6), -0.9, Math.sin(round + (rng() - 0.5) * 1.6));
-      const end = base.clone().addScaledVector(outward.normalize(), 0.04 + rng() * 0.03);
+    // (leaves along it where they grew, not at even steps, hanging from it out and down as they dried)
+    const leaves = habit.leaves[0] + Math.floor(rng() * (habit.leaves[1] + 1));
+    for (let l = 0; l < leaves; l++) {
+      const along = 0.15 + rng() * 0.7, base = foot.clone().lerp(tip, along);
+      const droop = habit.droop[0] + rng() * habit.droop[1];
+      const outward = new Vec3(Math.cos(round + (rng() - 0.5) * 1.8), -droop, Math.sin(round + (rng() - 0.5) * 1.8));
+      const end = base.clone().addScaledVector(outward.normalize(), habit.leaf[0] + rng() * habit.leaf[1]);
       const leaf = new Color(herb.leaves[Math.floor(rng() * herb.leaves.length)]).multiplyScalar(0.85 + rng() * 0.3);
-      strip(at, colours, base, end, across, 0.024, leaf);
+      strip(at, colours, base, end, across, habit.wide * (0.75 + rng() * 0.5), leaf);
     }
-    if (herb.head !== undefined) {
-      // (a spike on down the stalk's end, as wide at its end as its foot, two crossed: tapered to a point, the heads read
-      // as "triangle confetti", from review)
-      const head = new Color(herb.head).multiplyScalar(0.85 + rng() * 0.3);
-      const start = foot.clone().lerp(tip, 0.88);
-      const below = tip.clone().addScaledVector(tip.clone().sub(foot).normalize(), 0.028);
-      const facingOut = new Vec3(Math.cos(round), 0, Math.sin(round));
-      strip(at, colours, start, below, across, 0.011, head, 0.008);
-      strip(at, colours, start, below, facingOut, 0.011, head, 0.008);
+    if (herb.head === undefined) continue;
+    const head = new Color(herb.head).multiplyScalar(0.85 + rng() * 0.3);
+    if (herb.habit === 'umbel') {
+      // (a flat head of tiny flowers at its end: a few short spokes out across its tip, as a yarrow's or a tansy's
+      // flat top, which hung reads as a cushion under the bunch, not a cone)
+      const spokes = 5 + Math.floor(rng() * 3);
+      for (let k = 0; k < spokes; k++) {
+        const turn = round + (k / spokes) * Math.PI * 2 + rng() * 0.4;
+        const way = new Vec3(Math.cos(turn), -0.25, Math.sin(turn)).normalize();
+        const end = tip.clone().addScaledVector(way, 0.014 + rng() * 0.01);
+        strip(at, colours, tip, end, new Vec3(-Math.sin(turn), 0, Math.cos(turn)), 0.009, head, 0.007);
+      }
+      continue;
     }
+    // (a spike on down the stalk's end, as wide at its end as its foot, two crossed: tapered to a point, the heads read
+    // as "triangle confetti", from review)
+    const start = foot.clone().lerp(tip, 0.86);
+    const below = tip.clone().addScaledVector(tip.clone().sub(foot).normalize(), 0.03 + rng() * 0.015);
+    const facingOut = new Vec3(Math.cos(round), 0, Math.sin(round));
+    strip(at, colours, start, below, across, 0.011, head, 0.008);
+    strip(at, colours, start, below, facingOut, 0.011, head, 0.008);
   }
   const geometry = new Geometry();
   geometry.setAttribute('position', floats(at, 3));
@@ -411,8 +445,8 @@ function bunch(herb: Herb, rng: () => number): Geometry {
   // (the twine round its neck and up to the beam)
   // (a bound neck of twine, wound over the stalks' ends, and the cord up to the beam)
   const twine = shapes.cylinder(0.02, 0.017, 0.06, 7).translate(0, -0.02, 0);
-  const cord = shapes.cylinder(0.005, 0.005, 0.1, 4).translate(0, 0.05, 0);
-  const tied = [twine, cord].map((piece) => {
+  const tie = shapes.cylinder(0.005, 0.005, cord, 4).translate(0, cord / 2, 0);
+  const tied = [twine, tie].map((piece) => {
     const plain = piece.toNonIndexed();
     const twineColour = new Color(0x8a7450), count = plain.attributes.position.count;
     plain.setAttribute('color', floats(Array.from({ length: count }, () =>
@@ -423,16 +457,22 @@ function bunch(herb: Herb, rng: () => number): Geometry {
   return mergeGeometries([geometry, ...tied]);
 }
 
-/** Bunches of dried herbs hung under a beam, their ties at (x, y, z) and `n` along x a third of a metre apart: one
- *  mesh, each bunch a herb of its own. */
+/** Bunches of dried herbs hung under a beam, their cords from (x, y, z) and `n` along x over as much beam as a third of a
+ *  metre apart took: one mesh, each bunch a herb of its own, the gaps between them uneven and each hung a little
+ *  lower or higher on its cord (evenly spaced, one height, they read as a row of alike sprigs, #1003). */
 export function herbs(g: Node, x: number, y: number, z: number, n: number): Mesh {
   const rng = mulberry(7351), made: Geometry[] = [];
+  const gaps = Array.from({ length: Math.max(0, n - 1) }, () => 0.22 + rng() * 0.2);
+  const fit = gaps.length ? (gaps.length * 0.32) / gaps.reduce((sum, gap) => sum + gap, 0) : 1;
+  let along = x;
   for (let k = 0; k < n; k++) {
-    const one = bunch(HERBS[k % HERBS.length], rng);
+    const drop = rng() * 0.07;
+    const one = bunch(HERBS[k % HERBS.length], rng, 0.1 + drop);
     one.rotateY(rng() * Math.PI * 2);
     one.rotateZ((rng() - 0.5) * 0.12);
-    one.translate(x + k * 0.32 + (rng() - 0.5) * 0.06, y - 0.1, z + (rng() - 0.5) * 0.1);
+    one.translate(along, y - 0.1 - drop, z + (rng() - 0.5) * 0.1);
     made.push(one);
+    along += (gaps[k] ?? 0) * fit;
   }
   const mesh = new Mesh(mergeGeometries(made), new LitMaterial({ vertexColors: true, roughness: 0.95 }));
   mesh.name = 'herbs';

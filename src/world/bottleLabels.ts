@@ -48,8 +48,41 @@ const PRINTS: readonly LabelPrint[] = [
   { paper: '#e6d2a8', ink: '#3a2410', word: 'BRANDY', lines: ['FINE OLD', 'OF THE SOUTHERN VINES'] },
 ];
 
-/** One label painted in its cell (`cell` across, `columns` to a row): paper aged at its edges, a double rule, the
- *  word, a device, small print. */
+/** how a label is laid out: a double rule round it (a printer's plain card), a band of ink across it with its word
+ *  reversed out of it, an oval cartouche round its word, or bars at its head and foot. One layout for all eight read
+ *  as one label in eight colours (#1003, from #989's review: "the labels share one layout") */
+type Layout = 'ruled' | 'band' | 'oval' | 'bars';
+const LAYOUTS: readonly Layout[] = ['ruled', 'band', 'oval', 'bars'];
+
+/** The word's size for its length (px of the cell of 128), less where its layout gives it less room. */
+const wordSize = (word: string, room = 1): number => (word.length > 8 ? 17 : word.length > 5 ? 22 : 30) * room;
+
+/** The device over or under the word, its middle at `y` (px): a star, a sheaf or a ring, by `k`. */
+function device(context: CanvasRenderingContext2D, k: number, y: number): void {
+  context.beginPath();
+  if (k % 3 === 0) {
+    for (let p = 0; p < 10; p++) {
+      const angle = (p / 10) * Math.PI * 2 - Math.PI / 2, r = p % 2 ? 4 : 9;
+      context.lineTo(DRAWN / 2 + Math.cos(angle) * r, y + Math.sin(angle) * r);
+    }
+    context.closePath();
+    context.fill();
+  } else if (k % 3 === 1) {
+    for (const lean of [-0.35, 0, 0.35]) {
+      context.moveTo(DRAWN / 2, y + 7);
+      context.lineTo(DRAWN / 2 + Math.sin(lean) * 14, y + 7 - Math.cos(lean) * 14);
+    }
+    context.lineWidth = 2;
+    context.stroke();
+  } else {
+    context.lineWidth = 2;
+    context.arc(DRAWN / 2, y, 8, 0, Math.PI * 2);
+    context.stroke();
+  }
+}
+
+/** One label painted in its cell (`cell` across, `columns` to a row): paper aged at its edges, then its layout's rules,
+ *  its word, a device and small print. */
 function paint(context: CanvasRenderingContext2D, print: LabelPrint, k: number, columns: number, cell: number,
   rng: () => number): void {
   const { paper, ink, word, lines } = print;
@@ -73,42 +106,72 @@ function paint(context: CanvasRenderingContext2D, print: LabelPrint, k: number, 
     context.fill();
   }
   context.strokeStyle = ink;
-  context.lineWidth = 3;
-  context.strokeRect(7, 7, DRAWN - 14, DRAWN - 14);
-  context.lineWidth = 1;
-  context.strokeRect(12, 12, DRAWN - 24, DRAWN - 24);
   context.fillStyle = ink;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.font = `bold ${word.length > 8 ? 17 : word.length > 5 ? 22 : 30}px Georgia, 'Times New Roman', serif`;
-  context.fillText(word, DRAWN / 2, DRAWN * 0.42, DRAWN * 0.78);
-  // (a device over it: a star, a sheaf or a ring)
-  context.beginPath();
-  if (k % 3 === 0) {
-    for (let p = 0; p < 10; p++) {
-      const angle = (p / 10) * Math.PI * 2 - Math.PI / 2, r = p % 2 ? 4 : 9;
-      context.lineTo(DRAWN / 2 + Math.cos(angle) * r, DRAWN * 0.2 + Math.sin(angle) * r);
-    }
-    context.closePath();
-    context.fill();
-  } else if (k % 3 === 1) {
-    for (const lean of [-0.35, 0, 0.35]) {
-      context.moveTo(DRAWN / 2, DRAWN * 0.27);
-      context.lineTo(DRAWN / 2 + Math.sin(lean) * 14, DRAWN * 0.27 - Math.cos(lean) * 14);
-    }
-    context.lineWidth = 2;
+  const serif = 'Georgia, \'Times New Roman\', serif';
+  const small = (text: string, y: number, style = 'bold 8.5px'): void => {
+    context.font = `${style} ${serif}`;
+    context.fillText(text, DRAWN / 2, y, DRAWN * 0.74);
+  };
+  const number = `No. ${10 + Math.floor(rng() * 89)}`;
+  const layout = LAYOUTS[k % LAYOUTS.length];
+  if (layout === 'ruled') {
+    // (a double rule round it, the device over the word, small print under a rule, a number at its foot)
+    context.lineWidth = 3;
+    context.strokeRect(7, 7, DRAWN - 14, DRAWN - 14);
+    context.lineWidth = 1;
+    context.strokeRect(12, 12, DRAWN - 24, DRAWN - 24);
+    context.font = `bold ${wordSize(word)}px ${serif}`;
+    context.fillText(word, DRAWN / 2, DRAWN * 0.42, DRAWN * 0.78);
+    device(context, k, DRAWN * 0.2);
+    context.fillRect(DRAWN * 0.25, DRAWN * 0.56, DRAWN * 0.5, 1.5);
+    lines.forEach((line, at) => small(line, DRAWN * (0.66 + at * 0.09)));
+    small(number, DRAWN * 0.86, 'italic 7.5px');
+  } else if (layout === 'band') {
+    // (a band of ink across its upper half, the word in the paper's colour on it; the device and small print under)
+    context.lineWidth = 1.5;
+    context.strokeRect(5, 5, DRAWN - 10, DRAWN - 10);
+    context.fillRect(5, DRAWN * 0.2, DRAWN - 10, DRAWN * 0.26);
+    context.fillStyle = paper;
+    context.font = `bold ${wordSize(word, 0.92)}px ${serif}`;
+    context.fillText(word, DRAWN / 2, DRAWN * 0.33, DRAWN * 0.8);
+    context.fillStyle = ink;
+    small(lines[0] ?? '', DRAWN * 0.12);
+    device(context, k, DRAWN * 0.6);
+    lines.slice(1).forEach((line, at) => small(line, DRAWN * (0.78 + at * 0.09)));
+    small(number, DRAWN * 0.89, 'italic 7.5px');
+  } else if (layout === 'oval') {
+    // (an oval cartouche round the word, a fine rule inside it; a line of print over it and under it, dots in the
+    // corners)
+    context.lineWidth = 2.5;
+    context.beginPath();
+    context.ellipse(DRAWN / 2, DRAWN * 0.5, DRAWN * 0.42, DRAWN * 0.27, 0, 0, Math.PI * 2);
     context.stroke();
+    context.lineWidth = 0.8;
+    context.beginPath();
+    context.ellipse(DRAWN / 2, DRAWN * 0.5, DRAWN * 0.37, DRAWN * 0.22, 0, 0, Math.PI * 2);
+    context.stroke();
+    for (const [x, y] of [[10, 10], [DRAWN - 10, 10], [10, DRAWN - 10], [DRAWN - 10, DRAWN - 10]]) {
+      context.beginPath();
+      context.arc(x, y, 2.5, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.font = `bold ${wordSize(word, 0.85)}px ${serif}`;
+    context.fillText(word, DRAWN / 2, DRAWN * 0.5, DRAWN * 0.66);
+    small(lines[0] ?? '', DRAWN * 0.13);
+    small(lines[1] ?? number, DRAWN * 0.87, 'italic 8px');
   } else {
-    context.lineWidth = 2;
-    context.arc(DRAWN / 2, DRAWN * 0.2, 8, 0, Math.PI * 2);
-    context.stroke();
+    // (thick bars at its head and foot, no border: the word high, the device under it, the print between the bars)
+    context.fillRect(0, 4, DRAWN, 7);
+    context.fillRect(0, DRAWN - 11, DRAWN, 7);
+    context.fillRect(0, 14, DRAWN, 1);
+    context.fillRect(0, DRAWN - 15, DRAWN, 1);
+    context.font = `bold ${wordSize(word)}px ${serif}`;
+    context.fillText(word, DRAWN / 2, DRAWN * 0.33, DRAWN * 0.84);
+    device(context, k, DRAWN * 0.55);
+    lines.forEach((line, at) => small(line, DRAWN * (0.7 + at * 0.09), at ? 'italic 8px' : 'bold 8.5px'));
   }
-  // (small print under a rule: two lines of words, and a third of numbers)
-  context.fillRect(DRAWN * 0.25, DRAWN * 0.56, DRAWN * 0.5, 1.5);
-  context.font = `bold 8.5px Georgia, 'Times New Roman', serif`;
-  lines.forEach((line, at) => context.fillText(line, DRAWN / 2, DRAWN * (0.66 + at * 0.09), DRAWN * 0.74));
-  context.font = `italic 7.5px Georgia, 'Times New Roman', serif`;
-  context.fillText(`No. ${10 + Math.floor(rng() * 89)}`, DRAWN / 2, DRAWN * 0.86);
   context.restore();
 }
 
