@@ -16,6 +16,7 @@
 !server/game-preview/nginx.conf
 !server/game-preview/presence.js
 !server/fight/*.mjs
+!server/fight/fullMesh.ts
 !server/fight/vite.config.ts
 !server/saves/*.mjs
 !server/saves/package*.json
