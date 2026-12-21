@@ -2,6 +2,10 @@
 import assert from 'node:assert/strict';
 import { PROTOCOL } from '../../src/net/protocol.ts';
 import server from './dist/server/room.js';
+import { FIGHTS } from './frames.ts';
+
+/** The save of a room's fight, its first unless `fs` names another: none where nobody fights. */
+export const fightOf = (room, fs = FIGHTS[0]) => room.memory.fights?.[fs];
 
 export function makeRoom(code, ids = ['host', 'guest'], handlers = server, memory = {}) {
   const sent = [];
@@ -10,12 +14,12 @@ export function makeRoom(code, ids = ['host', 'guest'], handlers = server, memor
     code, host: players[0].id, players, memory,
     send(packet, options) { sent.push(structuredClone({ ...packet, to: options?.to })); },
   };
-  if (!memory.running) {
+  if (!memory.fights) {
     for (const p of players) handlers.join(room, p);
-    assert.deepEqual(sent.map(m => [m.ch, m.to, m.data.v]), ids.map(id => ['hello', id, PROTOCOL]));
+    assert.deepEqual(sent.map(m => [m.ch, m.to, m.data.v]), ids.flatMap(id => FIGHTS.map(() => ['hello', id, PROTOCOL])));
     sent.length = 0;
   }
-  const say = (i, data, ch = 'ctl') => handlers.message(room, players[i], { ch, data });
+  const say = (i, data, ch = 'ctl', to) => handlers.message(room, players[i], { ch, data, to });
   return {
     room, sent, say, handlers,
     start(seed, duel, who = 0) {
@@ -24,7 +28,7 @@ export function makeRoom(code, ids = ['host', 'guest'], handlers = server, memor
       for (const i of [0, 1]) say(i, { t: 'inrun' });
     },
     async ready() {
-      assert.equal(room.memory.running, true);
+      assert.ok(fightOf(room));
       const ready = () => sent.some(m => m.data.t === 'fight-ready');
       for (let i = 0; i < 300 && !ready(); i++) await handlers.tick(room);
       assert.ok(ready(), 'the arena finished loading within 10 seconds');
@@ -32,7 +36,7 @@ export function makeRoom(code, ids = ['host', 'guest'], handlers = server, memor
     },
     async step(n) { for (let i = 0; i < n; i++) await handlers.tick(room); },
     async resume() {
-      for (let i = 0; i < 800 && !sent.some(m => m.data.t === 'fight-resumed') && room.memory.running; i++) await handlers.tick(room);
+      for (let i = 0; i < 800 && !sent.some(m => m.data.t === 'fight-resumed') && fightOf(room); i++) await handlers.tick(room);
       assert.deepEqual(sent.map(m => m.data.t), ['fight-recovering', 'fight-resumed'], 'no historical messages');
       sent.length = 0;
     },

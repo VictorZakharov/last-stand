@@ -175,6 +175,8 @@ export interface SessionHooks {
   /** the host left, or the room broke up */
   hostGone(): void;
   roomLost?(why: string): void;
+  /** this game's fight can't go on, the room as it was: back to the village with nothing banked */
+  fightLost?(why: string): void;
   /** anything the lobby shows changed (status, partner, roster) */
   changed(): void;
 }
@@ -219,12 +221,19 @@ export const waitingForFight = () => fightWait !== undefined;
 function waitForFight(wait: boolean): void {
   if (!patchBuild) return;
   clearTimeout(fightWait);
-  fightWait = wait ? setTimeout(() => roomLost('The fight server did not answer.'), 30_000) : undefined;
+  fightWait = wait ? setTimeout(() => fightLost('The fight server did not answer.'), 30_000) : undefined;
 }
 
 function roomLost(why: string): void {
   hooks.roomLost?.(why);
   fail(why);
+}
+
+/** This game's own fight is lost with its server's memory of it. The room, and another group's fight in it, go on. */
+function fightLost(why: string): void {
+  waitForFight(false);
+  hooks.fightLost?.(why);
+  returnToVillage();
 }
 
 export const roomInvite = () => link?.invite?.();
@@ -274,6 +283,9 @@ export function takePortal(party: string[], biome: BiomeId, wave: number, soloTa
   else sendControl({ t: 'depart?', party, biome, wave, soloTable });
 }
 
+/** a Patch room asked for one more group than its fight servers (server/patch/frames.ts, FIGHTS) */
+const FULL_ROOM = 'Two groups are out fighting already. Leave once one of them is back.';
+
 function arrange(from: string, party: string[], biome: BiomeId, wave: number, table?: unknown): void {
   // (a mob player may lead a Versus room's run with AI heroes and no human one: game/aiHeroes.ts)
   const aiLed = Array.isArray(party) && !party.length && versusOn() && versusRoom.ai > 0 && onMobSide(from);
@@ -291,8 +303,8 @@ function arrange(from: string, party: string[], biome: BiomeId, wave: number, ta
   if (aiLed && !mobs.includes(from)) return;
   const fs = (patchBuild || party.length + mobs.length > 1) && !ai ? freeServer() : '';
   if (patchBuild && (!fs || soloTable)) {
-    if (from === selfId()) chatNote('Patch runs one portal party at a time. Try again in the village.');
-    else sendPeer({ t: 'departBusy' }, from);
+    if (from === selfId()) chatNote(FULL_ROOM);
+    else sendPeer({ t: 'departBusy', full: 1 }, from);
     return;
   }
   const led = fs ? party : fittestFirst(party, fitnessOf);
@@ -440,7 +452,7 @@ onMessages(['depart?', 'depart', 'returned', 'departBusy'], (m, from) => {
   if (m.t === 'depart?') return arrange(from, m.party as string[], m.biome as BiomeId, m.wave as number, m.soloTable);
   if (m.t === 'returned') return returned(from, String(m.key));
   if (from !== session.hostId || role.current !== 'guest') return;
-  if (m.t === 'departBusy') return chatNote('That group is no longer available.');
+  if (m.t === 'departBusy') return chatNote(m.full ? FULL_ROOM : 'That group is no longer available.');
   const d = m.d as Departure;
   if (!d || (patchBuild && (!d.fs || !link?.isServer(d.fs) || d.ai?.length)) || typeof d.key !== 'string' || !BIOME_IDS.includes(d.biome) ||
       !Number.isSafeInteger(d.seed) || !Number.isSafeInteger(d.wave) ||
@@ -1075,8 +1087,10 @@ function onHello(from: string, m: Record<string, unknown>): void {
 
 function onControl(from: string, m: Record<string, unknown>): void {
   if (isFightServer(from)) {
-    if (patchBuild) {
-      if (m.t === 'restart-required') return roomLost('Patch could not recover the fight.');
+    if (patchBuild && from === simulator()) {
+      if (m.t === 'restart-required') {
+        return fightLost(m.busy ? 'Both of the room\'s fights are taken.' : 'Patch could not recover the fight.');
+      }
       if (m.t === 'fight-recovering') return waitForFight(true);
       if (m.t === 'fight-ready' || m.t === 'fight-resumed') return waitForFight(false);
     }

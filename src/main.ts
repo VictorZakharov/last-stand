@@ -488,7 +488,7 @@ async function boot() {
     return into;
   });
   initSync();
-  initSession({ startRun: guestStarted, inProgress: (w) => showInProgress(w, guestWatch), startDuel: whenWarm(['fight'], guestDuel, READYING.fight), hostGone, roomLost, changed: () => { renderCoop(); renderPvp(); sendLobbyChoice(); } });
+  initSession({ startRun: guestStarted, inProgress: (w) => showInProgress(w, guestWatch), startDuel: whenWarm(['fight'], guestDuel, READYING.fight), hostGone, roomLost, fightLost, changed: () => { renderCoop(); renderPvp(); sendLobbyChoice(); } });
   initCoop();
   // (the screens of their own, src/ui/screens/: the trade, Odo's counter, a talk)
   initScreens();
@@ -1202,6 +1202,12 @@ function summaryDone() {
 function roomLost(why: string) {
   if (G.mode === 'run') toMenu();
   banner('Room closed', why);
+}
+
+/** This game's fight lost, the room still open: the same, back in its village. */
+function fightLost(why: string) {
+  if (G.mode === 'run') toMenu();
+  banner('Fight lost', why);
 }
 
 /** The host left mid-run: the guest keeps its spoils. */

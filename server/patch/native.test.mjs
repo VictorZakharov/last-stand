@@ -39,7 +39,7 @@ test('both arenas match a fresh native worker through spawns, damage and a kill'
     worlds.forEach((s, i) => assert.deepEqual(s, reference[i], 'snapshot ' + i));
     game.say(0, { t: 'abandon' });
     await game.step(1);
-    assert.deepEqual(game.room.memory, { running: false });
+    assert.deepEqual(game.room.memory, {});
   });
   game.close();
 });

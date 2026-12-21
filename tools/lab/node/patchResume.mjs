@@ -2,37 +2,19 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import server from '../../../server/patch/dist/server/room.js';
+import { PatchLoad, TICK_RATE } from './patchLoad.mjs';
 
-const input = readFileSync(0, 'utf8');
-const cpu = () => {
-  const { user, system } = process.cpuUsage();
-  return (user + system) / 1000;
-};
-const notices = [], snapshots = [];
-let ticks = 0, peak = 0, worst = 0;
-const epoch = Date.now();
-performance.now = () => ticks * 1000 / 30;
-Date.now = () => epoch + Math.floor(performance.now());
-const times = [cpu()];
-const memory = JSON.parse(input);
-const { host, start } = memory.fight;
-const room = {
-  code: 'trial', host, memory, players: [...start.party, ...start.versus.mobs].map(([id]) => ({ id })),
-  send({ ch, data }, options) {
-    if (!notices.includes('fight-resumed')) {
-      assert.equal(ch, 'ctl', 'recovery leaked historical combat events');
-      assert.equal(options?.to, undefined);
-      notices.push(data.t);
-    } else if (ch === 'w' && data.s) snapshots.push(data.s);
-  },
-};
-while (ticks < 300 && memory.running && !notices.includes('fight-resumed')) {
-  ticks++;
-  await server.tick(room);
-  times.push(cpu());
-  worst = Math.max(worst, Math.round(times[ticks] - times[ticks - 1]));
-  peak = Math.max(peak, Math.round(times[ticks] - times[Math.max(0, ticks - 30)]));
+const load = new PatchLoad(server, JSON.parse(process.argv[2]), { memory: JSON.parse(readFileSync(0, 'utf8')) });
+load.room.players.push(...load.players);
+const back = load.groups.map(() => 0);
+while (back.includes(0) && load.ticks.length < 900 && load.room.memory.fights) {
+  await load.tick();
+  for (const [i, group] of load.groups.entries()) {
+    if (group.ready && !back[i]) back[i] = load.ticks.length;
+    if (!group.ready) assert.equal(group.worlds.length, 0, 'recovery leaked historical combat events');
+  }
 }
-assert.deepEqual(notices, ['fight-recovering', 'fight-resumed']);
-for (let i = 0; i < 30; i++) await server.tick(room);
-console.log(JSON.stringify({ ticks, peak, worst, snapshots }));
+for (const group of load.groups) assert.deepEqual(group.notices, ['fight-recovering', 'fight-resumed']);
+const ticks = load.ticks.length, busiest = load.busiest();
+for (let i = 0; i < TICK_RATE; i++) await load.tick();
+console.log(JSON.stringify({ ticks, back, ...busiest, worlds: load.groups.map((group) => group.worlds) }));

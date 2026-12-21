@@ -38,8 +38,8 @@ The ordinary web build, fight worker and deployments do not read this folder.
   skulls. The fight reads none of them.
 - `link.ts` adapts a private SDK room to the game's Link. `openPatchLink(window.patch, { max }, hooks)`
   creates one, `{ code }` joins. Use the returned code, wait for the server hello and handle a live change
-  of host separately from a departure. A lost link must close the session. No native relay or local fight
-  fallback. The session discards callbacks from superseded opens and pauses combat during setup and recovery.
+  of host separately from a departure. A lost link must close the session, a lost fight only brings its group
+  back to the village. No native relay or local fight fallback. The session discards callbacks from superseded opens and pauses combat during setup and recovery.
   One flush per 40 ms combines the newest position, group report and mob controls into one stream packet.
   A long target list uses the reliable queue. One ordered batch holds up to 64 packets or 15,000 bytes.
   The queue closes at more than 256,000 bytes, including framing. Send each welcome roster once plus
@@ -48,6 +48,9 @@ The ordinary web build, fight worker and deployments do not read this folder.
   A restored save can predate events already seen by a page. Keep its highest clear, next, drop and
   wave reward counts across recovery. Only a new fight-ready resets them. Retry a choice only for the
   same clear. These counters last for one open link. They do not prove a permanent bank deposit.
+- `match.js` is one fight of the room's: its seats, setup, recovery, messages and leavers. It holds nothing of the
+  other fight and no SDK handle. `groups.test.mjs` plays two groups in one room, each beside the same fight alone in a
+  room, in either order, through a restart, a third group, leavers and a ruined save.
 - `pack.ts` packs a save's rows in one string, each long number and name once. A crowd's rows took 315 KB as JSON,
   164 KB packed, and room.memory has 512 KB, written out every second.
 - `played.mjs` plays a scripted fight (four heroes with every kind of blow, falls, votes, two mob players) and plays
@@ -58,9 +61,9 @@ The ordinary web build, fight worker and deployments do not read this folder.
   ignored dist. The player build goes first because it clears that folder. The SDK provides rooms at
   runtime. Never switch a web build to Patch with a query parameter. Keep cloud, stats, uploads and the
   PWA off in this target. Include the licenses with the local fonts.
-- `player.ts` replaces net/transport for the optional player. Only private rooms and one server fight
-  at a time. Run `npm run lab -- patch --player` to exercise the built pages through a local SDK stand-in,
-  including a change of host, a party starting at the message boundary and a lost room. The pictures
+- `player.ts` replaces net/transport for the optional player. Only private rooms, with two server
+  fights at a time. Run `npm run lab -- patch --player` to exercise the built pages through a local SDK stand-in,
+  including a change of host, a lost fight, two groups in the two arenas at once and a lost room. The pictures
   under tools/lab/out/patch-player compare the two builds. The hosted sandbox needs its own test.
 - `presentation.ts` omits player-facing text and shaders during the Patch build and evaluates the shared
   protocol at build time. It reads the tree presets from crypt.ts and forest.ts. If another module starts
@@ -70,22 +73,30 @@ The ordinary web build, fight worker and deployments do not read this folder.
   A restart builds the arena again, takes the checkpoint up a body a tick, then replays the tail at up to four steps
   and 96 inputs a tick, discarding historical sends. A running mark of all that is said since the checkpoint must come
   out the same, or the fight is cancelled. There is no bound on how long a fight may last. A tail too long to keep
-  drops the save only until the next checkpoint, which needs nothing before it. A refused checkpoint (a boss loading,
+  drops the save only until the next checkpoint, which needs nothing before it. Beside another fight a replay goes at
+  half its pace. A refused checkpoint (a boss loading,
   a problem, no room for it) leaves the last one standing for ten seconds of tail. A missing record, a mismatch or
   two interrupted attempts cancel once. Changes to the simulation or handlers invalidate existing saves. The
   [SDK](https://docs.patch.gg/game-sdk) can lose the most recent second of changes.
 - `room.js` implements the server handlers. Keep SDK room and player handles inside their handler. Only plain
-  data belongs in room.memory. This trial handles a single party. Clients should pause combat on
-  `fight-recovering` until `fight-ready` (interrupted setup) or `fight-resumed` (ongoing match).
-  A validated start reserves the room while loading. A builder piece gets three ticks of budget, the wall up
+  data belongs in room.memory: `fights`, a save by its fight server's id, there while that fight runs.
+  A room has two fight servers (`FIGHTS` in frames.ts), one a portal group's, which the page sees as the native
+  room of two groups does. **What the room can't hold it refuses:** a start for a server that still has other
+  players is answered `restart-required` with `busy` to that group alone, the running fight untouched, and the page
+  says so before it asks (`FULL_ROOM` in net/session.ts). The host's word that a player starts again takes them out of
+  the fight they were in. One arena or replay is made at a time and one checkpoint written a tick, whoever asked first,
+  and each fight's save may take half of the room's memory. A fault in one fight cancels it alone.
+  A validated start reserves its server while loading. A builder piece gets three ticks of budget, the wall up
   to three pieces a tick. Clocks can stand still within a handler. Keep each step bounded by work. Only the
-  last placement, ready and exit per member survive setup. Combat starts a tick after `fight-ready`.
+  last placement, ready and exit per member survive setup, and a member who leaves meanwhile, its leader too, is
+  dropped from it. Combat starts a tick after `fight-ready`. Clients pause combat on `fight-recovering` until
+  `fight-ready` (interrupted setup) or `fight-resumed` (ongoing match).
   During recovery keep in-flight falls in duels and choices on a cleared wave. Count rewards by clear
   because their timers can still fire after Continue. Number ordinary drops by the wave's start. They go
   with the checkpoint, and a silent replay counts on from it. The event is `clear`, the phase is `cleared`.
 - `route.js` routes both SDK channels. Patch's message handler receives even private sends. Use the SDK's
-  player id, honor recipient lists and keep the referee (`$fight`) separate from players. Server messages
-  reach the page with a null sender. A forwarded peer message carries its server-assigned sender inside.
+  player id, honor recipient lists and keep the fight servers (`$fight`, `$fight2`) separate from players. Server messages
+  reach the page with a null sender, and `by` names the second fight. What a page tells everyone reaches its own fight. A forwarded peer message carries its server-assigned sender inside.
   The link tests use the emitted server and in-memory SDK calls. The 64-seat test sends partner and
   referee updates for ten simulated seconds plus controls for one possessed foe. It checks routing and
   player send counts. Measure actual delivery, backpressure and CPU separately on Patch.
@@ -97,6 +108,8 @@ The ordinary web build, fight worker and deployments do not read this folder.
 
 `npm run patch:server` builds into this folder's ignored dist/server. `npm run patch:test` type-checks the
 adapter, tests it with the generated handlers locally and rebuilds the native worker for comparison in both arenas. `npm run lab -- patch`
-reports local cold room CPU for a hero and 63 waiting mob players, and what keeping the fight costs. Use `--profile` to find costly steps,
-`--recover` for a fresh process restored from JSON, `--wave 39 --seconds 20` for a crowd. Do not publish this experiment. Durable
+reports the handlers' time in a cold room of a hero and 63 mob players, and what keeping the fight costs. Use `--active` for
+players who move, strike and steer foes, `--groups 2` for a group in each arena at once, `--profile` to find costly steps,
+`--recover` for a fresh process restored from JSON, `--wave 39 --seconds 20` for a crowd. Take figures from a PC with
+nothing else on it: two crowds read 543 ms in the busiest second here beside other work, 216 ms on a lent laptop alone. Do not publish this experiment. Durable
 rewards and live sandbox limits need verification first.

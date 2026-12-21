@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import { readdirSync, statSync } from 'node:fs';
 import server from './dist/server/room.js';
 import { shareKeys } from './keys.ts';
-import { makeRoom } from './rooms.mjs';
+import { fightOf, makeRoom } from './rooms.mjs';
 
 const folder = new URL('./dist/server/', import.meta.url);
 
 test('the upload contains only the game and SDK handlers', t => {
   const files = readdirSync(folder).sort();
-  assert.deepEqual(files, ['fight.js', 'frames.js', 'recovery.js', 'room.js', 'route.js']);
+  assert.deepEqual(files, ['fight.js', 'frames.js', 'match.js', 'recovery.js', 'room.js', 'route.js']);
   const bytes = files.reduce((n, f) => n + statSync(new URL(f, folder)).size, 0);
   t.diagnostic(`${bytes} bytes, ${1_000_000 - bytes} bytes spare`);
   assert.ok(bytes <= 1_000_000, 'combined server source must fit one decimal MB');
@@ -42,7 +42,7 @@ test('a duel can end without stopping the other room with the same players', asy
   const a = makeRoom('first'), b = makeRoom('second');
   const duel = { ground: 'crypt', aSide: 1, wins: 1, gear: true, parts: [[0, 0], [1, 1]] };
   a.start(10, duel, 1);
-  assert.equal(a.room.memory.running, undefined, 'a guest cannot start the match');
+  assert.equal(fightOf(a.room), undefined, 'a guest cannot start the match');
   a.start(10, duel);
   b.start(17);
   await a.ready();
@@ -55,8 +55,8 @@ test('a duel can end without stopping the other room with the same players', asy
   a.say(0, { t: 'dquit' });
   await a.step(1);
   assert.equal(a.sent.at(-1).data.side, 1);
-  assert.equal(a.room.memory.running, false);
-  assert.equal(b.room.memory.running, true);
+  assert.equal(fightOf(a.room), undefined);
+  assert.ok(fightOf(b.room));
   assert.equal(Math.random, random);
   assert.equal(globalThis.document, page);
   a.close();
@@ -91,7 +91,7 @@ test('64 members in Versus, one hero, exclusive possession and handoff on discon
   const { room, sent, say } = game;
   const start = { t: 'fight', biome: 'crypt', seed: 12, wave: 1, party: [['host', 0, 'mage']] };
   say(0, { ...start, versus: { key: 'run', mobs: [['absent', 'Unknown']] } });
-  assert.ok(!room.memory.running);
+  assert.ok(!fightOf(room));
   say(0, { ...start, versus: { key: 'run', mobs } });
   ids.forEach((_, i) => say(i, { t: 'inrun' }));
   await game.ready();
@@ -128,18 +128,17 @@ test('a guest leaving during setup drops just that seat and a second start canno
   game.close();
 });
 
-test('rejected starts cannot reserve the room and losing the host cancels setup once', async () => {
+test('rejected starts cannot reserve the room and a leader lost during setup leaves the fight to the rest', async () => {
   const game = makeRoom('cancel');
   game.say(0, { t: 'fight', wave: 1, seed: 17, biome: 'bad', party: [['host', 0, 'mage']] });
-  assert.ok(!game.room.memory.running);
+  assert.ok(!fightOf(game.room));
   game.start(11);
   await game.step(5);
   game.room.host = 'guest';
   server.leave(game.room, game.room.players.shift());
-  await game.step(200);
-  assert.deepEqual(game.sent.map(m => m.data.t), ['restart-required']);
-  assert.equal(game.room.memory.running, false);
-  game.say(0, { t: 'fight', wave: 1, seed: 17, biome: 'crypt', party: [['guest', 0, 'mage']] });
   await game.ready();
+  await game.step(1);
+  assert.deepEqual(game.sent.map(m => m.ch), ['ctl', 'w']);
+  assert.deepEqual(game.sent.at(-1).data.s.p.map(row => row[0]), [1]);
   game.close();
 });

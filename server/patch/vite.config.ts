@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { minifySync } from 'rolldown/utils';
 import { mergeConfig, runnerImport, transformWithOxc, type Plugin } from 'vite';
+import { PROTOCOL } from '../../src/net/protocol.ts';
 import fight from '../fight/vite.config.ts';
 import { liftClosures } from './closures.ts';
 import { gameBodies } from './gameBodies.ts';
@@ -45,7 +46,7 @@ function roomModule(): Plugin {
       if (process.env.FIGHT_READABLE !== '1') chunk.code = shareKeys(chunk.code);
       // Never replay an old room under changed simulation rules or a different input layout.
       let sources = chunk.code;
-      for (const name of ['room.js', 'recovery.js', 'route.js', 'frames.ts']) {
+      for (const name of ['room.js', 'match.js', 'recovery.js', 'route.js', 'frames.ts']) {
         const code = readFileSync(resolve(import.meta.dirname, name), 'utf8');
         const fileName = name.replace(/\.ts$/, '.js');
         const js = name.endsWith('.ts') ? (await transformWithOxc(code, name)).code : code;
@@ -53,7 +54,7 @@ function roomModule(): Plugin {
         this.emitFile({ type: 'asset', fileName, source });
         sources += source;
       }
-      chunk.code += `\nexport const buildId = "${hash('sha256', sources).slice(0, 24)}";`;
+      chunk.code += `\nexport const buildId = "${hash('sha256', sources).slice(0, 24)}", protocol = ${PROTOCOL};`;
     },
     writeBundle(_, bundle) {
       if (process.env.FIGHT_READABLE === '1') return;

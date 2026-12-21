@@ -1,8 +1,7 @@
 // In a Patch room with handlers, all player traffic arrives here first. Only the SDK identifies
 // the sender. Forward peer messages with that identity, never a sender supplied in the payload.
-import { Assembly, BATCH, bytes, MAX_PACKET, MAX_WAIT, split } from './frames.js';
+import { Assembly, BATCH, bytes, FIGHTS, MAX_PACKET, MAX_WAIT, split } from './frames.js';
 
-export const FIGHT = '$fight';
 const peerChannels = new Set(['hello', 'look', 'pl', 'ev', 'st', 'ctl']);
 const hostOnly = new Set(['welcome', 'refuse', 'lobby', 'colours', 'duel', 'dstart', 'start', 'depart']);
 const refereeOnly = new Set([
@@ -17,13 +16,17 @@ function route(room, player, packet, fast, hear) {
   const { ch, data, to } = packet;
   if (!data || typeof data !== 'object') return;
   const from = player.id;
-  if (fast && ch !== 'pl' && !(ch === 'ctl' && data.t === 'vsc' && to === FIGHT)) return;
+  if (fast && ch !== 'pl' && !(ch === 'ctl' && data.t === 'vsc' && FIGHTS.includes(to))) return;
   if (ch === 'pl') {
     const state = data.expedition ? data.packet : data;
     if (!state || ![state.t, state.x, state.z].every(Number.isFinite)) return;
   }
-  if (to === FIGHT || (to === undefined && (ch === 'pl' || ch === 'ev'))) hear(room, player, { ch, data });
-  if (to === FIGHT || !peerChannels.has(ch)) return;
+  // (a mob player's return to the village is told to everyone, his fight among them)
+  const referee = FIGHTS.includes(to);
+  if (referee || (to === undefined && (ch === 'pl' || ch === 'ev' || data.t === 'returned'))) {
+    hear(room, player, { ch, data }, to);
+  }
+  if (referee || !peerChannels.has(ch)) return;
   if (ch === 'hello' && (data.fs || (data.host && from !== room.host))) return;
   if (ch === 'ctl' && (refereeOnly.has(data.t) || data.t === 'vsc' || (hostOnly.has(data.t) && from !== room.host))) return;
 
@@ -80,13 +83,13 @@ export function expire(room) {
 }
 
 export function messages(room, player, packets, hear) {
-  if (player.id === FIGHT || !room.players.some(p => p.id === player.id)) return;
+  if (FIGHTS.includes(player.id) || !room.players.some(p => p.id === player.id)) return;
   const id = player.id;
   let pending = partial.get(room.code)?.get(id);
   if (pending && (room.now() >= pending.until || !Array.isArray(packets) || packets.length > 64)) return broken(room, id);
   if (!Array.isArray(packets)) {
     // Single referee inputs from the local lab and the link's protocol probe.
-    if (packets) hear(room, player, packets);
+    if (packets) hear(room, player, packets, packets.to);
     return;
   }
   if (packets.length > 64) return;
@@ -108,7 +111,7 @@ export function messages(room, player, packets, hear) {
 }
 
 export function updates(room, player, bytes, hear) {
-  if (player.id === FIGHT || !room.players.some(p => p.id === player.id)) return;
+  if (FIGHTS.includes(player.id) || !room.players.some(p => p.id === player.id)) return;
   if (!(bytes instanceof Uint8Array) || bytes.byteLength > 1024) return;
   let packets;
   try { packets = JSON.parse(decode.decode(bytes)); } catch { return; }

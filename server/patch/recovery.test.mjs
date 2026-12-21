@@ -2,7 +2,8 @@
 // are duels.test.mjs's, the whole state compared in every kind of fight saves.*.test.mjs's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearFirstWave, makeRoom, restart } from './rooms.mjs';
+import { FIGHTS } from './frames.ts';
+import { clearFirstWave, fightOf, makeRoom, restart } from './rooms.mjs';
 
 test('losing a sandbox during setup preserves readiness and the latest early report', async () => {
   const game = makeRoom('setup');
@@ -16,7 +17,7 @@ test('losing a sandbox during setup preserves readiness and the latest early rep
   await fresh.step(120);
   await game.step(120);
   assert.deepEqual(fresh.sent.slice(1), game.sent);
-  assert.equal(fresh.room.memory.fight.ticks, 120);
+  assert.equal(fightOf(fresh.room).ticks, 120);
   fresh.close();
   game.close();
 });
@@ -168,26 +169,26 @@ test('missing, stale, divergent and oversized histories cancel once without gran
   game.start(12);
   await game.ready();
   await game.step(60);
-  const save = game.room.memory.fight;
-  for (const fight of [undefined, { ...save, buildId: 'old' }, { ...save, ticks: 999999 }, { ...save, mark: 'wrong' }, { ...save, mark: 12 },
+  const save = fightOf(game.room);
+  for (const fight of [null, { ...save, buildId: 'old' }, { ...save, ticks: 999999 }, { ...save, mark: 'wrong' }, { ...save, mark: 12 },
     { ...save, inputs: [[0, 0, ['fight']]] }, { ...save, attempts: 2 }]) {
-    const fresh = await restart(game, { running: true, fight });
+    const fresh = await restart(game, { fights: { [FIGHTS[0]]: fight } });
     await fresh.step(400);
     assert.deepEqual(fresh.sent.filter(m => m.data.t !== 'fight-recovering').map(m => m.data.t), ['restart-required']);
-    assert.deepEqual(fresh.room.memory, { running: false });
+    assert.deepEqual(fresh.room.memory, {});
     fresh.close();
   }
   // The live fight continues when a second's inputs are too many to keep. It cannot replay a part of them.
   const hit = [1, -1, 0, 0, 0, 0, 0, 0];
-  for (let i = 0; i < 240 && !game.room.memory.fight.lost; i++) game.say(0, Array(120).fill(hit), 'dmg');
+  for (let i = 0; i < 240 && !fightOf(game.room).lost; i++) game.say(0, Array(120).fill(hit), 'dmg');
   await game.step(2);
-  assert.equal(game.room.memory.running, true);
-  assert.ok(game.room.memory.fight.lost, 'the room drops a full tail while play continues');
+  assert.ok(fightOf(game.room));
+  assert.ok(fightOf(game.room).lost, 'the room drops a full tail while play continues');
   const fresh = await restart(game);
   await fresh.step(3);
   assert.deepEqual(fresh.sent.map(m => m.data.t), ['restart-required']);
   await game.step(28);
-  assert.ok(!game.room.memory.fight.lost, 'the next checkpoint needs none of them');
+  assert.ok(!fightOf(game.room).lost, 'the next checkpoint needs none of them');
   const again = await restart(game);
   await again.resume();
   again.close();

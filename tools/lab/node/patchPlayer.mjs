@@ -19,12 +19,14 @@ function install({ id, code }) {
     off(name, fn) { handlers.get(name)?.delete(fn); },
     send(value) {
       void window.forward('message', value).then(() => {
-        if (Array.isArray(value) && value.some(m => m.to === '$fight' && m.data.t === 'inrun')) window.readySent = true;
+        const ready = Array.isArray(value) && value.find(m => m.data.t === 'inrun');
+        if (ready) window.readySent = ready.to;
       });
     },
     stream(value) {
       const packets = JSON.parse(new TextDecoder().decode(value));
-      if (packets.some(m => m.to === '$fight' && m.ch === 'pl' && m.data.run === 1)) window.sentPlacement = true;
+      const placed = packets.find(m => String(m.to).startsWith('$fight') && m.ch === 'pl' && m.data.run === 1);
+      if (placed) window.sentPlacement = placed.to;
       void window.forward('stream', Array.from(value));
       return true;
     },
@@ -34,7 +36,7 @@ function install({ id, code }) {
   window.deliver = ({ name, args, players, host }) => {
     Object.assign(room, { players, host });
     if (name === 'stream') args[0] = Uint8Array.from(args[0]);
-    if (name === 'message' && args[0].ch === 'w' && args[0].data.s) window.worldSeen = true;
+    if (name === 'message' && args[0].ch === 'w' && args[0].data.s) window.worldSeen = '$fight' + (args[0].by ? args[0].by + 1 : '');
     for (const fn of handlers.get(name) ?? []) fn(...args);
   };
   async function connect(kind, data) {
@@ -51,7 +53,7 @@ export async function checkPlayer() {
   const server = (await import('../../../server/patch/dist/server/room.js')).default;
   const browser = await launchBrowser();
   const site = new StaticHost('/release/');
-  const errors = [], pages = new Map(), updates = new Set();
+  const errors = [], seated = new Map(), updates = new Set();
   // The engine draws the controls. Their DOM mirrors are off screen in the production build.
   const press = (page, selector) => page.locator(selector).evaluate(button => button.click());
   const room = {
@@ -63,7 +65,7 @@ export async function checkPlayer() {
     },
   };
   function notify(name, args, to) {
-    for (const [id, page] of pages) if (!to || id === to) {
+    for (const [id, page] of seated) if (!to || id === to) {
       void page.evaluate(data => window.deliver(data), { name, args, players: room.players, host: room.host })
         .catch(error => { if (!page.isClosed()) errors.push(error.message); });
     }
@@ -96,12 +98,12 @@ export async function checkPlayer() {
             assert.equal(data, kind === 'create' ? 4 : code);
             room.players.push(me);
             notify('join', [me]);
-            pages.set(id, page);
+            seated.set(id, page);
             server.join(room, me);
             return { players: room.players, host: room.host };
           }
           if (kind === 'leave') {
-            pages.delete(id);
+            seated.delete(id);
             room.players = room.players.filter(p => p.id !== id);
             if (id === room.host) room.host = room.players[0]?.id;
             server.leave(room, me);
@@ -159,36 +161,76 @@ export async function checkPlayer() {
     await guest.waitForSelector('.coop-card-name:text("Willow")', { state: 'attached' });
     await shot(host, 'party');
     assert.deepEqual([...updates].sort(), ['guest', 'host']);
-    room.host = 'guest';
-    notify('host', ['guest']);
+    const handRoomTo = (id) => {
+      room.host = id;
+      notify('host', [id]);
+    };
+    handRoomTo('guest');
     await guest.waitForSelector('#btn-coop-copy:enabled');
     await host.waitForSelector('#btn-coop-copy', { state: 'detached' });
     assert.equal(await guest.locator('.coop-card-name').count(), 2);
-    // Ask for the portal party at the wire boundary. The new host must send the server its actual
-    // fight command, not let the leader's page simulate it. Hold ticks until both pages report in.
-    server.message(room, { id: 'host' }, [{ ch: 'ctl', to: 'guest',
-      data: { t: 'depart?', party: ['host', 'guest'], biome: 'crypt', wave: 1 } }]);
-    await Promise.all([host, guest].map(p => p.waitForFunction(() => window.readySent, null, { timeout: 24000 })));
-    const { waiting } = room.memory.fight;
-    assert(room.memory.running && waiting[0].ready && waiting[1].ready);
-    for (const row of Object.values(waiting)) assert.notEqual(row.placed?.[3], 1, 'combat started before the server');
-    console.log('Both pages entered the Crypt and are waiting for the server');
-    for (let i = 0; i < 300 && !room.memory.fight?.loaded; i++) await server.tick(room);
-    assert(room.memory.fight?.loaded);
-    for (let i = 0; i < 12; i++) await server.tick(room);
-    await Promise.all([host, guest].map(p => p.waitForFunction(() => window.worldSeen)));
-    await host.waitForFunction(() => window.sentPlacement);
-    await guest.waitForFunction(() => window.sentPlacement);
-    // Loss must tear down a running room instead of handing combat over to the browser.
-    notify('close', [{ code: 'lost' }], 'guest');
-    await guest.waitForSelector('#coop-bar.hidden', { state: 'attached' });
-    notify('message', [{ ch: 'ctl', data: { t: 'restart-required' } }, null, Date.now()], 'host');
-    await host.waitForSelector('#coop-bar.hidden', { state: 'attached' });
+    // Ask for each portal party at the wire boundary. The room's host must send the server its actual fight
+    // command, not let the leader's page simulate it. Hold ticks until every page has reported in. A party led by
+    // the room's host has the room handed to the other page first, out fighting itself by then.
+    const pages = { host, guest };
+    const said = async (key, id) => {
+      await pages[id].waitForFunction(name => window[name], key, { timeout: 24000 });
+      return pages[id].evaluate(name => window[name], key);
+    };
+    const depart = async (parties) => {
+      for (const page of Object.values(pages)) {
+        await page.evaluate(() => { window.readySent = window.sentPlacement = window.worldSeen = undefined; });
+      }
+      const ids = parties.flatMap(({ party }) => party);
+      const servers = [];
+      for (const { biome, party } of parties) {
+        if (room.host === party[0]) handRoomTo(room.players.find(({ id }) => id !== party[0]).id);
+        const ask = { t: 'depart?', party, biome, wave: 1 };
+        server.message(room, { id: party[0] }, [{ ch: 'ctl', to: room.host, data: ask }]);
+        servers.push(...await Promise.all(party.map(id => said('readySent', id))));
+      }
+      const { fights } = room.memory;
+      assert.equal(Object.keys(fights).length, parties.length);
+      for (const [i, id] of ids.entries()) {
+        const { start, waiting } = fights[servers[i]];
+        const seat = start.party.findIndex(([member]) => member === id);
+        assert(waiting[seat].ready, id + ' reported in to a fight of its own group');
+        assert.notEqual(waiting[seat].placed?.[3], 1, 'combat started before the server');
+      }
+      for (let i = 0; i < 600 && Object.values(fights).some(fight => !fight.loaded); i++) await server.tick(room);
+      assert(Object.values(fights).every(fight => fight.loaded));
+      for (let i = 0; i < 12; i++) await server.tick(room);
+      // What a page is told of, and what it reports to, is its own group's fight.
+      assert.deepEqual(await Promise.all(ids.map(id => said('worldSeen', id))), servers);
+      assert.deepEqual(await Promise.all(ids.map(id => said('sentPlacement', id))), servers);
+      return servers;
+    };
+    const [first] = await depart([{ biome: 'crypt', party: ['host', 'guest'] }]);
+    console.log('Both pages fought in the Crypt on the room\'s server');
+    // A fight lost on the server brings its group back to the village, the room kept.
+    Object.assign(room.memory.fights[first], { buildId: 'an earlier upload', ticks: 0 });
+    await server.tick(room);
+    assert.equal(room.memory.fights, undefined);
+    for (const page of [host, guest]) {
+      await page.waitForFunction(() => document.querySelector('#banner .b-title').textContent === 'Fight lost');
+      assert.equal(await page.locator('#coop-bar.hidden').count(), 0);
+    }
+    const servers = await depart([{ biome: 'crypt', party: ['host'] }, { biome: 'forest', party: ['guest'] }]);
+    assert.notEqual(servers[0], servers[1]);
+    console.log('Each page fought alone, in the Crypt and the Thornwood at once');
+    // Losing the room must tear down a running fight instead of handing combat over to the browser.
+    for (const id of ['guest', 'host']) {
+      notify('close', [{ code: 'lost' }], id);
+      await pages[id].waitForSelector('#coop-bar.hidden', { state: 'attached' });
+    }
     assert.deepEqual(errors, []);
-    console.log('Invite, player updates, host transfer, server fight and lost room passed. Pictures in ' + out);
+    console.log('Invite, player updates, host transfer, server fights and lost room passed. Pictures in ' + out);
     return 0;
   } catch (error) {
     console.error(errors.slice(0, 5));
+    for (const [i, context] of browser.contexts().entries()) {
+      for (const page of context.pages()) await page.screenshot({ path: join(out, `failed-${i}.png`) }).catch(() => {});
+    }
     throw error;
   } finally {
     await browser.close();

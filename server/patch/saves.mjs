@@ -7,7 +7,7 @@ import { bossOfWave, bossesOf } from '../../src/data/biomes.ts';
 import { WAVES } from '../../src/data/waves.ts';
 import { createFight } from './dist/server/fight.js';
 import { command, Fight, play, playOn, PLAYERS, Script } from './played.mjs';
-import { makeRoom, restart } from './rooms.mjs';
+import { fightOf, makeRoom, restart } from './rooms.mjs';
 
 /** the most a crowded fight's save may take of the 512 KB a room keeps, two groups' to fit with what goes with them */
 const MOST = 200_000;
@@ -57,7 +57,7 @@ export async function longRun(biome) {
     if (snapshot) waves.add(snapshot.r[0]);
     inputs.push(players.at(inputs.length, snapshot));
     await playTick(game, inputs.at(-1));
-    assert.ok(!game.room.memory.fight.lost, 'kept at tick ' + inputs.length);
+    assert.ok(!fightOf(game.room).lost, 'kept at tick ' + inputs.length);
     if (inputs.length !== ticks - 29) continue;
     const text = JSON.stringify(game.room.memory);
     stale = { memory: JSON.parse(text), bytes: text.length, tick: inputs.length, sent: game.sent.length };
@@ -126,7 +126,7 @@ export function checkWaves(biome) {
     const { game, sent, stale, inputs } = await longRun(biome);
     const fresh = await restart(game, stale.memory);
     let ticks = 0;
-    while (fresh.room.memory.running && !fresh.sent.some((m) => m.data.t === 'fight-resumed')) {
+    while (fightOf(fresh.room) && !fresh.sent.some((m) => m.data.t === 'fight-resumed')) {
       await fresh.step(1);
       ticks++;
     }

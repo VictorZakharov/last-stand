@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COOP, PVP } from '../../src/data/balance.ts';
-import { makeRoom, restart } from './rooms.mjs';
+import { fightOf, makeRoom, restart } from './rooms.mjs';
 
 test('duel countdown and falls are replayed silently, the match ends once', async () => {
   const game = makeRoom('duel-restart');
@@ -22,7 +22,7 @@ test('duel countdown and falls are replayed silently, the match ends once', asyn
   fresh.say(1, { t: 'dquit' });
   await fresh.step(3);
   assert.equal(fresh.sent.filter(m => m.data.t === 'dend').length, 1);
-  assert.deepEqual(fresh.room.memory, { running: false });
+  assert.deepEqual(fresh.room.memory, {});
   fresh.close();
   game.close();
 });
@@ -43,7 +43,7 @@ test('a full 2v2 round recovers the life tiebreak, then a pending fall and the s
     });
     if (tick % 30 === 29) peak = Math.max(peak, Buffer.byteLength(JSON.stringify(game.room.memory)));
     await game.step(1);
-    if (!game.room.memory.fight) assert.fail('lost recovery after ' + (tick + 1) + ' ticks');
+    if (!fightOf(game.room)) assert.fail('lost recovery after ' + (tick + 1) + ' ticks');
   }
   assert.equal(game.sent.at(-1).data.t, 'dfight');
   const size = Buffer.byteLength(JSON.stringify(game.room.memory));
@@ -78,7 +78,7 @@ test('a full 2v2 round recovers the life tiebreak, then a pending fall and the s
     }
     await run.step(120);
     assert.deepEqual(run.sent.filter(m => m.data.t === 'dend').map(m => m.data.score), [[3, 1]]);
-    assert.deepEqual(run.room.memory, { running: false });
+    assert.deepEqual(run.room.memory, {});
   }
   assert.deepEqual(again.sent, game.sent);
   for (const run of [game, fresh, again]) run.close();
@@ -99,11 +99,11 @@ test('a duel checkpoint keeps a departure and rejects a damaged save', async () 
   await fresh.resume();
   await fresh.step(30);
   assert.deepEqual(fresh.sent.map(m => m.data.score), [[1, 0]]);
-  const memory = structuredClone(game.room.memory), { point } = memory.fight;
+  const memory = structuredClone(game.room.memory), { point } = fightOf({ memory });
   point.fight = point.fight.slice(0, point.fight.length / 2);
   const broken = await restart(game, memory);
   await broken.step(300);
   assert.deepEqual(broken.sent.map(m => m.data.t), ['fight-recovering', 'restart-required']);
-  assert.deepEqual(broken.room.memory, { running: false });
+  assert.deepEqual(broken.room.memory, {});
   for (const run of [game, fresh, broken]) run.close();
 });

@@ -542,7 +542,7 @@ function renderBody(body: HTMLElement): void {
         <section class="coop-pane coop-party">
           ${link}
           <ul class="coop-list${compact}">${cards}</ul>
-          <p class="coop-intro">At either portal, choose up to three companions or enter solo. ${patchBuild ? 'One party can fight at a time.' : 'Others can start their own battle.'}</p>
+          <p class="coop-intro">At either portal, choose up to three companions or enter solo. ${patchBuild ? 'Two groups can be out fighting at once.' : 'Others can start their own battle.'}</p>
           <div class="coop-camp" aria-hidden="true"><span class="scene-light"></span></div>
         </section>
         <aside class="coop-pane coop-hero">${sideHtml()}${colourPickerHtml(true)}${portraitPickerHtml()}${patchBuild ? '' : roomFriendsHtml()}</aside>

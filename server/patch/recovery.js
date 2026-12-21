@@ -6,11 +6,13 @@ import { buildId } from './fight.js';
  *  loading, a save refused) */
 export const EVERY = 30;
 const LONGEST_TAIL = 300;
-/** the inputs kept since the last checkpoint, and one fight's whole save (the platform keeps 512 KB of a room) */
-const TAIL_INPUTS = 6000, TAIL_BYTES = 150_000;
-export const MAX_BYTES = 480_000;
-/** a replay's work in one tick: by steps and inputs, as a handler's clock can stand still */
-const STEPS_PER_TICK = 4, INPUTS_PER_TICK = 96;
+/** one fight's whole save, half of the 512 KB the platform keeps of a room, and of it the inputs since the last
+ *  checkpoint: as many as the checkpoint leaves room for, but always enough for a second of them */
+export const MAX_BYTES = 250_000;
+const TAIL_INPUTS = 6000, TAIL_BYTES = 150_000, TAIL_ROOM = 20_000;
+/** a replay's work in one tick: by steps (alone in the room, or beside another fight) and inputs, as a handler's
+ *  clock can stand still */
+const STEPS_ALONE = 4, STEPS_BESIDE = 2, INPUTS_PER_TICK = 96;
 const encoder = new TextEncoder();
 const bytes = value => encoder.encode(JSON.stringify(value)).length;
 const countIn = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
@@ -83,11 +85,12 @@ function apply(game, index, action) {
 
 /** A player's `action` heard by the live fight, and kept for its replay. */
 export function play(save, game, index, action) {
-  if (save && !save.lost) {
+  if (!save.lost) {
     const row = [game.tick, index, action];
     save.tail += bytes(row) + 1;
     save.inputs.push(row);
-    if (save.tail > TAIL_BYTES || save.inputs.length > TAIL_INPUTS) lose(save);
+    const most = Math.min(TAIL_BYTES, MAX_BYTES - save.base - (save.point?.fight.length ?? 0) - 1000);
+    if (save.tail > most || save.inputs.length > TAIL_INPUTS) lose(save);
   }
   apply(game, index, action);
 }
@@ -124,24 +127,22 @@ function advance(game) {
 /** The live fight a step on; whether it's over. */
 export function step(save, game) {
   advance(game);
-  if (save) {
-    save.ticks = game.tick;
-    save.mark = game.mark;
-    if (!save.lost && game.tick - (save.point?.tick ?? 0) > LONGEST_TAIL) lose(save);
-  }
+  save.ticks = game.tick;
+  save.mark = game.mark;
+  if (!save.lost && game.tick - (save.point?.tick ?? 0) > LONGEST_TAIL) lose(save);
   return game.peer.state().phase === 'over';
 }
 
 /** The fight written down where it's due: between two steps, and never while a boss's code is on its way, a promise no
- *  save can hold. A refused one leaves the last standing, with the inputs since. `room` is what the save may take. */
-export function checkpoint(save, game, room = MAX_BYTES) {
+ *  save can hold. A refused one leaves the last standing, with the inputs since. Whether it was due. */
+export function checkpoint(save, game) {
   const due = game.tick - game.tick % EVERY;
-  if (!save || due <= game.saved || game.peer.bossesLoading()) return;
+  if (due <= game.saved || game.peer.bossesLoading()) return false;
   game.saved = due;
   const { save: fight, problems } = game.peer.save();
-  if (problems.length || save.base + fight.length + 1000 > room) {
+  if (problems.length || save.base + fight.length + TAIL_ROOM > MAX_BYTES) {
     game.refused = problems[0] ?? `${fight.length} bytes`;
-    return;
+    return true;
   }
   game.refused = undefined;
   save.point = { tick: game.tick, left: [...game.left], events: JSON.parse(JSON.stringify(game.events)), fight };
@@ -149,12 +150,13 @@ export function checkpoint(save, game, room = MAX_BYTES) {
   save.tail = 0;
   save.mark = game.mark = 0;
   delete save.lost;
+  return true;
 }
 
 /** The fight made again a piece a tick: the checkpoint, then exactly the saved ticks. Inputs received after the last
- *  belong to the next step and must be applied at handoff. Never publish historical grants, deaths or loot. Whether
- *  it's done. */
-export function catchUp(save, game) {
+ *  belong to the next step and must be applied at handoff. Never publish historical grants, deaths or loot. `alone`
+ *  in the room it goes faster. Whether it's done. */
+export function catchUp(save, game, alone) {
   const { point } = save;
   if (point && !game.tick) {
     game.thaw ??= game.peer.restore(point.fight);
@@ -172,7 +174,7 @@ export function catchUp(save, game) {
     return false;
   }
   let remaining = INPUTS_PER_TICK;
-  for (let n = 0; n < STEPS_PER_TICK; n++) {
+  for (let n = 0; n < (alone ? STEPS_ALONE : STEPS_BESIDE); n++) {
     while (game.cursor < save.inputs.length) {
       const [tick, index, action] = save.inputs[game.cursor];
       if (!countIn(tick, save.ticks) || tick < game.tick) throw Error('Invalid replay order');
