@@ -4,7 +4,7 @@ import { goUse, villageObject } from '../../../../src/game/village';
 import { boxOf, middleOf, type Lab } from '../lab';
 import { caught, type Steps } from '../uiKit';
 import { G } from '../../../../src/state';
-import { pauseAtTable } from '../uiTablePause';
+import { checkTableMusic, pauseAtTable } from '../uiTablePause';
 
 export const cells = () => [...document.querySelectorAll<HTMLButtonElement>('#wordwatch .ww-card')];
 export const part = (id: string) => document.querySelector<HTMLElement>('#wordwatch .ww-' + id)!;
@@ -32,8 +32,10 @@ const STATE: Steps = {
     await lab.step(20);
     const rules = await lab.screen('wordwatch-rules');
     if (part('cover').classList.contains('hidden')) throw Error('Rules did not open');
-    part('back').click();
+    await checkTableMusic(true);
+    await lab.step(1, () => ({ keys: ['escape'] }));
     await lab.step(4);
+    if (G.menuOpen || !part('cover').classList.contains('hidden')) throw Error('Escape did not close Rules');
     return [paused!, rules];
   },
   async check(canary, lab) {
@@ -56,6 +58,7 @@ const STATE: Steps = {
   async close(lab) {
     part('leave').click();
     if (G.arena.room) await goOut(lab);
+    await checkTableMusic(false);
   },
 };
 export default STATE;

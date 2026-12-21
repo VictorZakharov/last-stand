@@ -33,6 +33,10 @@ let volumes: Volumes = { ...FULL };
 let mix: { out: GainNode; effects: GainNode; combat: GainNode; music: GainNode } | null = null;
 /** how quickly a moved slider is eased to (s, a time constant: no zipper noise as it's dragged) */
 const VOLUME_EASE = 0.03;
+/** Leave room for table talk and pieces without changing the player's Music setting. */
+const TABLE_GAIN = 10 ** (-4 / 20);
+let atTable = false;
+const musicGain = () => loudness(volumes.music) * (atTable ? TABLE_GAIN : 1);
 
 /** Called at boot (the context starts suspended: opening the audio device is slow, so it happens
  *  behind the loading screen) and on every user gesture (which lets it resume). */
@@ -138,8 +142,15 @@ function applyVolumes(ease: boolean): void {
     else gain.value = to;
   };
   set(mix.out.gain, loudness(volumes.master));
-  set(mix.music.gain, loudness(volumes.music));
+  set(mix.music.gain, musicGain());
   set(mix.effects.gain, LEVEL * loudness(volumes.effects));
+}
+
+/** Ease down on the deal or first turn, then back to the current slider level on exit. */
+export function setTableMusic(playing: boolean): void {
+  if (atTable === playing) return;
+  atTable = playing;
+  if (live && mix) mix.music.gain.setTargetAtTime(musicGain(), live.currentTime, playing ? 0.12 : 0.2);
 }
 
 /** The volume settings now. */

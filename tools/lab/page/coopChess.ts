@@ -3,6 +3,7 @@ import { G } from '../../../src/state';
 import { home } from '../../../src/chess/four';
 import { fourAvailable, fourMatch, moveFour } from '../../../src/net/fourChess';
 import { fourSeats } from '../../../src/world/chessTable';
+import { emotePlayingOf } from '../../../src/game/emotes';
 import { invitations } from '../../../src/game/home';
 import { enterRoom } from '../../../src/game/rooms';
 import { chessMatch, chessPartners, moveMatch } from '../../../src/net/chessMatch';
@@ -13,12 +14,29 @@ import { Vec3 } from './sceneApi';
 import { villageObject } from '../../../src/game/village';
 import { useOf } from '../../../src/game/villageUses';
 import type { Lab } from './lab';
+import { putAway, setTraceConsent } from '../../../src/perf/consent';
+import { mouse } from './uiStates/chessReach';
 
-type Action = 'invite' | 'accept' | 'ready' | 'move' | 'resign' | 'leave' | 'read' | 'guests' | 'visit'
-  | 'teams' | 'free' | 'inviteAll' | 'hard' | 'expert' | 'pawn' | 'room' | 'top';
+type Action = 'think' | 'nod' | 'shake' | 'cheer' | 'invite' | 'accept' | 'ready' | 'move' | 'resign' | 'leave' | 'read' | 'guests' | 'visit'
+  | 'teams' | 'free' | 'hard' | 'expert' | 'inviteAll' | 'pawn';
+type FilmAction = 'setup' | 'open' | 'choose' | 'hold' | 'drop' | 'room' | 'seat' | 'top';
 interface Drag { event: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel'; x: number; rank: number }
-export function coopChess(_lab: Lab, { action, drag }: { action: Action | 'observe'; drag?: Drag }) {
+export function coopChess(_lab: Lab, { action, drag, from, to }: { action: Action | FilmAction | 'observe'; drag?: Drag; from?: string; to?: string }) {
   const press = (selector: string) => document.querySelector<HTMLButtonElement>('#chess ' + selector)?.click();
+  if (action === 'setup') {
+    // The two lab pages are disposable. Avoid a slow-load survey over the match.
+    setTraceConsent('off');
+    putAway();
+    const board = villageObject('merchantChess')!;
+    const [x, z] = board.stand;
+    G.player.walkTo = null;
+    G.player.place(new Vec3(x + (from === 'host' ? 0 : 1.45), G.player.pos.y, z), Math.PI);
+  }
+  if (action === 'hold') {
+    mouse('pointerdown', from);
+    mouse('pointermove', to);
+  }
+  if (action === 'drop') mouse('pointerup', to);
   if (action === 'guests') {
     useOf('chess').use(villageObject('homeChess')!);
     press('.ch-card:last-child');
@@ -47,7 +65,7 @@ export function coopChess(_lab: Lab, { action, drag }: { action: Action | 'obser
     slider.value = action === 'hard' ? '2' : '3';
     slider.dispatchEvent(new Event('input', { bubbles: true }));
   }
-  if (action === 'room' || action === 'top') {
+  if (action === 'room' || action === 'top' || action === 'seat') {
     document.querySelector<HTMLButtonElement>('#perf-ask:not(.hidden) .pa-later')?.click();
     press('[data-view="' + action + '"]');
   }
@@ -55,12 +73,16 @@ export function coopChess(_lab: Lab, { action, drag }: { action: Action | 'obser
     const i = fourMatch()!.mine;
     moveFour(home(i, 4, 1), home(i, 4, 3));
   }
-  if (action === 'invite') {
+  if (action === 'invite' || action === 'open') {
     const board = villageObject(G.arena.room + 'Chess')!;
     useOf('chess').use(board);
-    if (chessPartners().length) press('.ch-card:last-child');
   }
+  if ((action === 'invite' || action === 'choose') && chessPartners().length) press('.ch-card:last-child');
   if (action === 'accept' || action === 'ready') press('.ch-b2');
+  if (action === 'cheer' || action === 'think' || action === 'nod' || action === 'shake') {
+    press('.ch-react');
+    press('[data-emote="' + action + '"]');
+  }
   if (action === 'move') moveMatch(squareAt('e2'), squareAt('e4'));
   if (action === 'resign') { press('.ch-b2'); press('.ch-b2'); }
   if (action === 'leave') press('.ch-close');
@@ -97,6 +119,13 @@ export function coopChess(_lab: Lab, { action, drag }: { action: Action | 'obser
     });
     return { lift, offset, gap, ply: f ? f.game.ply : m?.game.moves.length };
   }
+  const peer = chessPartners().find(p => p.id === m?.with)?.player;
+  const cheering = [G.player, peer].map(p => {
+    const j = p?.model.joints;
+    if (!p || !j || emotePlayingOf(p) !== 'cheer') return false;
+    const neck = j.neck.getWorldPosition(new Vec3());
+    return [j.handL, j.handR].every(hand => hand.getWorldPosition(new Vec3()).y > neck.y);
+  });
   return {
     four: f?.phase, army: f?.mine, ply: f?.game.ply, pending: f?.invited.size,
     available: fourAvailable(), room: G.arena.room, mode: G.mode,
@@ -106,7 +135,9 @@ export function coopChess(_lab: Lab, { action, drag }: { action: Action | 'obser
     joined: f?.players.filter(Boolean).length, teams: f?.game.teams, slider: !!slider,
     wisps: [...document.querySelectorAll('#chess .ch-person')].map(b => b.textContent).filter(s => s?.startsWith('Wisp · ')),
     position: f?.game.board.map(p => p ? p.side + p.kind : '-').join(''),
-    phase: m?.phase, side: m?.me, venue: m?.venue, moves: m?.game.moves.length, moving: piecesMoving(),
+    history: m?.game.sans.join(' '), ending: m?.game.ending, playingPartner: !!m?.with && !m.ghost,
+    reactions: [G.player, peer].map(p => p && emotePlayingOf(p)),
+    cheering, phase: m?.phase, side: m?.me, venue: m?.venue, moves: m?.game.moves.length, moving: piecesMoving(),
     sat: G.player.sitting.sat && m?.me && G.player.sitting.seat === chessTable()?.seats[m.me],
     at: [G.player.pos.x, G.player.pos.z], walking: G.player.sitting.walking, guided: G.player.sitting.guided,
     picker: G.player.sitting.sat && !!document.querySelector('#chess:not(.hidden) .ch-list:not(.hidden) .ch-card'),

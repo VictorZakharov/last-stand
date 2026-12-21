@@ -505,7 +505,7 @@ function init(): void {
 }
 
 villageUse('wordwatch', { use: open, shows: seated, leave: close });
-dialog({ open: seated, table: { id: 'wordwatch', playing: () => !panel && locked() },
+dialog({ open: seated, table: { id: 'wordwatch', playing: locked, handlesEscape: () => !!panel },
   close: () => panel ? details('') : exitSeat() });
 screen({ init, frame() {
   if (!seated()) {

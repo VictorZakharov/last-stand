@@ -45,7 +45,7 @@ export function lineBag<T extends string>(...lines: T[]): () => T {
   };
 }
 
-type Scene = 'approach' | 'farewell' | 'talk' | 'chess' | 'shop' | 'order';
+type Scene = 'approach' | 'farewell' | 'talk' | 'chess' | 'chessFarewell' | 'shop' | 'order';
 type Speaker = 'scholar' | 'odo' | 'bertram';
 export interface Recording {
   url: string;
@@ -58,6 +58,8 @@ interface Speech {
   scene: Scene;
   speaker: Speaker;
   abort: AbortController;
+  line: Recording;
+  after?: Recording;
   sound?: { source: AudioBufferSourceNode; gain: GainNode; at: number; pose: (seconds: number) => SpeechPose };
 }
 let current: Speech | null = null;
@@ -72,7 +74,10 @@ on('roomShown', room => {
   }
 });
 
-export const speaking = (scene?: Scene): boolean => !!current && (!scene || current.scene === scene);
+/** Match the scene or a recording URL, including a queued chess response. */
+export const speaking = (sceneOrUrl?: string): boolean =>
+  !!current && (sceneOrUrl === undefined || current.scene === sceneOrUrl ||
+    current.line.url === sceneOrUrl || current.after?.url === sceneOrUrl);
 
 /** An audible line, excluding the fetch and the pause between chess replies. */
 export function addressing(who: Speaker): boolean {
@@ -124,13 +129,22 @@ export function prepareVoice(line: Recording, signal: AbortSignal): Recording {
   return ctx ? { ...line, prepared: decode(ctx, line.url, signal).catch(() => null) } : line;
 }
 
+/** Keep the result audible on a quick exit. Replace any queued rematch invitation
+ *  and let the room change or a new conversation cancel both lines together. */
+export function chessFarewell(speaker: Speaker, line: Recording): void {
+  if (current?.scene === 'chess' && current.speaker === speaker) {
+    current.scene = 'chessFarewell';
+    current.after = line;
+  } else playVoice(speaker, 'chessFarewell', line);
+}
+
 export function playVoice(speaker: Speaker, scene: Scene, line: Recording | null, after?: Recording, delay = 0): void {
   hush();
   const room = G.arena.room;
   if (!room) return;
   const ctx = audioContext(), output = effectsOutput('effects');
   if (!ctx || !output || !line) return;
-  const speech: Speech = { room, scene, speaker, abort: new AbortController() };
+  const speech: Speech = { room, scene, speaker, line, after, abort: new AbortController() };
   current = speech;
   const signal = speech.abort.signal;
   void (async () => {
@@ -153,7 +167,7 @@ export function playVoice(speaker: Speaker, scene: Scene, line: Recording | null
         gain.disconnect();
         if (current !== speech) return;
         current = null;
-        if (after) playVoice(speaker, scene, after, undefined, 0.55);
+        if (speech.after) playVoice(speaker, speech.scene, speech.after, undefined, 0.55);
       };
       const pose = line.pose(buffer), at = ctx.currentTime + delay;
       speech.sound = { source, gain, at, pose };

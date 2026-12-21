@@ -304,7 +304,7 @@ export async function pauseVolumeChecked(lab: Lab): Promise<PauseFound> {
 }
 
 /** Waits until the game's audio has run `seconds` by its own clock (false: it hadn't within `AUDIO_LIMIT_MS`). */
-async function audioRanFor(seconds: number): Promise<boolean> {
+export async function audioRanFor(seconds: number): Promise<boolean> {
   const context = audioContext();
   if (!context) return false;
   const until = context.currentTime + seconds;

@@ -1,7 +1,7 @@
 // The board's squares marked while the chess panel is up (ui/screens/chess/chess.ts), and picked there by a click or a
 // tap: the piece chosen outlined in gold, as a seat pointed at is outlined in white (entities/sitting.ts), with a gold
 // light under it; each square it can go to a bright dot, and a piece of the other side to be taken a red ring round it;
-// the last move's two squares a pale light, and a king in check a red one. A press on the room picks the piece or
+// the last move's squares a pale light, and a king in check a red one. A press on the room picks the piece or
 // the square under it (the pointer's ray tried against the pieces' bodies, then the board's top), and no press on the room goes through to it while the panel
 // shows (it would walk the hero up from his stool). Each light is the effects' own (an additive quad on the halo's map,
 // `groundFlash`'s program, as the display spots' marks, ui/screens/curioSpot/spotMarks.ts), so nothing compiles.
@@ -10,13 +10,13 @@ import * as shapes from '../../../engine/api/shapes/index.ts';
 import { additive } from '../../../core/materials';
 import { haloMap } from '../../../fx/effects';
 import { canvasOf, ctx2d, textureFromCanvas } from '../../../core/textures';
-import { BOARD, pieceApart, squareWorld } from '../../../world/chessTable';
+import { BOARD, holdingPiece, pieceApart, squareWorld } from '../../../world/chessTable';
 import { outline } from '../../overlay/outline';
 import { elementAt } from '../../kit/forward';
 import { G } from '../../../state';
 
 /** A square's mark: the piece chosen, a square it can go to (or take on), the last move, a king in check. */
-export type Mark = 'chosen' | 'to' | 'take' | 'last' | 'check';
+export type Mark = 'chosen' | 'to' | 'take' | 'castle' | 'last' | 'check';
 
 /** each mark's colour and light, the light's radius (squares), and its shape: the halo's soft ring, a dot with a hard
  *  edge, or a thin ring round the square's edge. Where a piece could go was a soft ring as dim as 0.6, and on the
@@ -24,6 +24,7 @@ export type Mark = 'chosen' | 'to' | 'take' | 'last' | 'check';
  *  to be more visible", Kenneth's): now a dot, near white and bright on both woods (pale blue, it went a dull grey on the darker squares' orange), and a piece to
  *  take a red ring round its foot. */
 const LOOK: Record<Mark, { color: number; light: number; radius: number; shape: Shape }> = {
+  castle: { color: 0xffc45c, light: 2.4, radius: 0.54, shape: 'ring' },
   chosen: { color: 0xffd27a, light: 1.3, radius: 0.62, shape: 'halo' },
   to: { color: 0xeef8ff, light: 3, radius: 0.4, shape: 'dot' },
   take: { color: 0xff5a3c, light: 2.6, radius: 0.52, shape: 'ring' },
@@ -86,7 +87,7 @@ export function markSquares(marks: ReadonlyMap<number, Mark> | null, chosen: num
   for (const [sq, mark] of marks) {
     if (i >= MOST) break;
     const { m, mat } = lights[i++];
-    const target = sq === dragOver && chosen !== null && (mark === 'to' || mark === 'take');
+    const target = sq === dragOver && chosen !== null && (mark === 'to' || mark === 'take' || mark === 'castle');
     const look = LOOK[mark];
     if (!m.parent) G.scene.add(m);
     m.position.copy(squareWorld(sq, at)).y += LIFT;
@@ -97,7 +98,8 @@ export function markSquares(marks: ReadonlyMap<number, Mark> | null, chosen: num
     if (mat.map !== map) { mat.map = map; mat.needsUpdate = true; }
   }
   for (; i < MOST; i++) lights[i].m.removeFromParent();
-  const want = chosen ?? -1;
+  // The selection outline draws through the fingers. While carrying, use the landing ring alone.
+  const want = holdingPiece() ? -1 : chosen ?? -1;
   if (want !== lit) {
     lit = want;
     const what = pieceApart(want);
@@ -195,7 +197,10 @@ export function pickSquares(open: () => boolean, pick: (sq: number | null) => vo
     e.stopPropagation();
     // (the left button alone picks: the right and the middle turn the seat's view, `chess.ts`'s `listenNudge`)
     if (e.type !== 'pointerdown' || e.button !== 0 || elementAt(e.clientX, e.clientY)) return;
-    if (!(e instanceof PointerEvent) || !e.isPrimary || drag) return;
+    if (!(e instanceof PointerEvent)) return;
+    // A second finger changes a possible piece drag into a camera gesture.
+    if (!e.isPrimary && e.pointerType === 'touch') { cancel(); return; }
+    if (!e.isPrimary || drag) return;
     let from = squareNear(e.clientX, e.clientY, standing);
     // From the seat, a queen's crown can overlap the pawn one rank ahead.
     // Look past a blocked piece only when starting a move, never on a capture.

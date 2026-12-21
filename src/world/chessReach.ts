@@ -32,6 +32,30 @@ function closeOn(d: Digit, target: Vec3, weight: number) {
   }
 }
 
+// Aiming each joint independently twists the
+// fingertip sideways and folds the skin. Share the curl between two hinges
+// and steer the whole digit from its base, keeping the nail on the outside.
+function pinch(d: Digit, target: Vec3, weight: number, thumb: boolean) {
+  const [base, middle, end] = d.j;
+  const local = base.worldToLocal(target);
+  const reach = local.lengthSq();
+  const [a, b, last] = d.len, c = last - d.r * 0.45;
+  const ratio = thumb ? 0.5 : 0.68;
+  let lo = 0, hi = thumb ? 1.04 : 1.65;
+  // The pad gets closer to the knuckle as both joints flex.
+  for (let i = 0; i < 9; i++) {
+    const bend = (lo + hi) / 2;
+    const y = a + b * Math.cos(bend) + c * Math.cos(bend * (1 + ratio));
+    const z = b * Math.sin(bend) + c * Math.sin(bend * (1 + ratio));
+    if (y * y + z * z > reach) lo = bend;
+    else hi = bend;
+  }
+  middle.rotation.x += (hi - middle.rotation.x) * weight;
+  end.rotation.x += (hi * ratio - end.rotation.x) * weight;
+  const axis = base.worldToLocal(tip(d)).normalize();
+  base.quaternion.multiply(new Quat().slerp(new Quat().setFromUnitVectors(axis, local.normalize()), weight));
+}
+
 export function chessReach(spot: SeatSpot, hands: readonly Hand[], board: Vec3, npc = false, cross = false) {
   const forward = new Vec3(Math.sin(spot.yaw), 0, Math.cos(spot.yaw));
   const left = new Vec3(forward.z, 0, -forward.x);
@@ -47,7 +71,7 @@ export function chessReach(spot: SeatSpot, hands: readonly Hand[], board: Vec3, 
   // Keep the free hand at the rim while the other reaches. Its fingers point in along the edge,
   // clear of the corner pieces, the candle and the captured men.
   const edge = BOARD.sq * 4 + BOARD.frame;
-  const setback = npc ? edge + 0.19 : cross ? 0.431 : 0.375;
+  const setback = npc ? edge + 0.19 : cross ? 0.431 : 0.35;
   const rests = hands.map(h => ({
     h, at: board.clone().addScaledVector(forward, -setback).addScaledVector(left, h.s * 0.19).addScaledVector(up, 0.04),
     pads: [...h.f, h.thumb],
@@ -163,7 +187,9 @@ export function chessReach(spot: SeatSpot, hands: readonly Hand[], board: Vec3, 
     const pitch = new Quat().setFromAxisAngle(new Vec3(1, 0, 0), -1.38);
     const across = at.clone().sub(seat).dot(left) - hand.s * 0.24;
     const turn = new Quat().setFromAxisAngle(up, spot.yaw + Math.atan2(across, far - 0.21)).multiply(pitch);
-    const grip = new Vec3(-hand.s * 0.028, -0.097, -0.072).multiplyScalar(hand.vis.scale.x);
+    const heavy = hand.build.fist;
+    const grip = heavy ? new Vec3(-hand.s * 0.032, -0.105, -0.076) : new Vec3(-hand.s * 0.028, -0.097, -0.072);
+    grip.multiplyScalar(hand.vis.scale.x);
     const start = wrist.getWorldPosition(new Vec3());
     const upper = elbow.position.length(), fore = wrist.position.length();
     const home = rests[hand === hands[0] ? 0 : 1];
@@ -185,9 +211,16 @@ export function chessReach(spot: SeatSpot, hands: readonly Hand[], board: Vec3, 
     bend = down.angleTo(down.clone().applyQuaternion(wrist.quaternion));
     poseHand(hand, 0.15 + k * 0.12 + close * 0.42, 0.18 - close * 0.13);
     if (close > 0) {
-      const gap = 0.014 + (1 - close) * 0.026;
-      closeOn(hand.f[0], at.clone().addScaledVector(forward, gap), close);
-      closeOn(hand.thumb, at.clone().addScaledVector(forward, -gap), close);
+      const gap = (heavy ? 0.015 : 0.014) + (1 - close) * 0.026;
+      const front = at.clone().addScaledVector(forward, gap);
+      const back = at.clone().addScaledVector(forward, -gap - (heavy ? 0.0015 : 0));
+      if (!npc || heavy) {
+        pinch(hand.f[0], front, close, false);
+        pinch(hand.thumb, back, close, true);
+      } else {
+        closeOn(hand.f[0], front, close);
+        closeOn(hand.thumb, back, close);
+      }
       distance = Math.max(tip(hand.f[0]).distanceTo(at), tip(hand.thumb).distanceTo(at));
     }
   }

@@ -5,6 +5,7 @@ import type { TalkContext } from '../data/talk';
 import { performanceOf } from './hollis/poses';
 
 export const clips = {
+  accept: new URL('./hollis/accept.mp3', import.meta.url).href,
   again: new URL('./hollis/again.mp3', import.meta.url).href,
   arrive1: new URL('./hollis/arrive1.mp3', import.meta.url).href,
   arrive2: new URL('./hollis/arrive2.mp3', import.meta.url).href,
@@ -17,9 +18,11 @@ export const clips = {
   check: new URL('./hollis/check.mp3', import.meta.url).href,
   checked: new URL('./hollis/checked.mp3', import.meta.url).href,
   chess: new URL('./hollis/chess.mp3', import.meta.url).href,
+  decline: new URL('./hollis/decline.mp3', import.meta.url).href,
   draw: new URL('./hollis/draw.mp3', import.meta.url).href,
   full: new URL('./hollis/full.mp3', import.meta.url).href,
   fullHand: new URL('./hollis/fullHand.mp3', import.meta.url).href,
+  goodbye: new URL('./hollis/goodbye.mp3', import.meta.url).href,
   hold1: new URL('./hollis/hold1.mp3', import.meta.url).href,
   hold2: new URL('./hollis/hold2.mp3', import.meta.url).href,
   hunt: new URL('./hollis/hunt.mp3', import.meta.url).href,

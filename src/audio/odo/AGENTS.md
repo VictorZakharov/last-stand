@@ -53,6 +53,9 @@ normalized to −18 LUFS. Keep the matching cue track with each take. Playback n
 - `boardchecked` — Oh! That's a tight corner.
 - `boardmate` — Checkmate. That settles the account.
 - `boardlost` — Checkmate! You've cleaned me out.
+- `boarddecline` — A draw? You'll have to sweeten that offer. Play on.
+- `boardaccept` — A draw? Done. We'll call it even.
+- `boardgoodbye` — Back to the counter for me. Good game!
 - `boarddraw` — Even, down to the last penny.
 - `boardagain` — Another game, perhaps?
 - `boardbrilliant` — Clever! I didn't see that coming.

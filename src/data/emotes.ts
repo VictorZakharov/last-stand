@@ -39,6 +39,8 @@ export const emoteOf = (id: unknown): EmoteDef | undefined =>
 export const EMOTE = {
   /** the key that opens the wheel while it is held (an unbound one: Z is autopickup's, beside it) */
   key: 'x',
+  /** Releasing sooner leaves either picker open for a click. */
+  tapMs: 220,
   /** how long his arms take to come into an emote and to go back out of it (s) */
   ease: 0.35,
   /** walking faster than this (m/s) once an emote has played `settle` s ends it: a push left over from a stop doesn't */

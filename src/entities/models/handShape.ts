@@ -972,8 +972,12 @@ function pastCuff(digit: DigitShape, frames: Float64Array[], thumb: boolean, x: 
   const lx = e[0] * x + e[4] * y + e[8] * z + e[12];
   const ly = e[1] * x + e[5] * y + e[9] * z + e[13];
   const lz = e[2] * x + e[6] * y + e[10] * z + e[14];
-  if (Math.hypot(lx, lz) > digit.width * (thumb ? THUMB_CUFF_REACH : CUFF_REACH) || ly > digit.width) return null;
-  return -ly - digit.len[n] * (thumb ? THUMB_CUFF_ALONG : CUFF_ALONG);
+  const past = -ly - digit.len[n] * (thumb ? THUMB_CUFF_ALONG : CUFF_ALONG);
+  // The Warrior's thumb is sculpted partly curled. A straight cut misses the
+  // far pad, removing skin and leaving a scrap of glove on the tip. Flare
+  // only past the hem. gloveCut still limits the cut to the thumb's own side.
+  const reach = thumb ? digit.width * THUMB_CUFF_REACH + Math.max(0, past) : digit.width * CUFF_REACH;
+  return ly > digit.width || Math.hypot(lx, lz) > reach ? null : past;
 }
 
 /** The glove: the hand's surface a little further out, cut off at each digit's cuff and at the wrist. */
@@ -1054,7 +1058,7 @@ function inSlit(a: DigitShape, b: DigitShape, ea: Float64Array, eb: Float64Array
 
 /** `skin`'s triangles the glove leaves bare, `TUCK` under its edge (the thumb's own `THUMB_TUCK`), on the skin's own
  *  vertices. (The skin whole under the glove showed through it where a bent thumb pressed the two together.) Round
- *  the thumb it is the thumb's own skin alone, and whole triangles of it: a triangle kept for one corner had its
+ *  the thumb's base require three corners inside the tuck: a triangle kept for one corner had its
  *  others on the palm's skin beside the thumb, which stays with the palm, and with the thumb brought away each was
  *  drawn out into a spike through the glove, a ragged flap over a gash. */
 function bareOf(skin: Geometry, digits: DigitShape[], frames: Float64Array[][], apart: ThumbApart): Geometry {
@@ -1062,9 +1066,14 @@ function bareOf(skin: Geometry, digits: DigitShape[], frames: Float64Array[][], 
   const cut = { past: 0, hem: 0, thumb: 0, others: 0 };
   const shown = new Uint8Array(position.count);
   const thumbs = new Uint8Array(position.count);
+  const { skinIndex, skinWeight } = skin.attributes;
   for (let i = 0; i < position.count; i++) {
     gloveCut(digits, frames, position.getX(i), position.getY(i), position.getZ(i), cut, apart);
-    shown[i] = cut.others > -TUCK ? 1 : 0;
+    // Preserve the complete ring of faces around vertices carried by the free
+    // thumb. At the web one corner can lie just outside the cuff even though
+    // the other two move entirely with the thumb when it opens for a pinch.
+    const free = skinIndex.getX(i) > apart.root && skinWeight.getX(i) > 0.5;
+    shown[i] = cut.others > -TUCK || free ? 1 : 0;
     thumbs[i] = cut.thumb > -THUMB_TUCK ? 1 : 0;
   }
   const index = skin.index!.array;

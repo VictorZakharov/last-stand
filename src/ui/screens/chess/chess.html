@@ -5,8 +5,15 @@
          views of the board; the board itself is in the room beside it -->
     <button class="ch-x" aria-label="Close" title="Close">&times;</button>
     <button class="ch-pause hidden" aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 20 20" width="20" height="20" fill="#f6da99"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg></button>
+    <button class="ch-react hidden" aria-label="Emotes" title="Emotes (X)" aria-expanded="false" aria-controls="ch-emotes">
+      <svg width="64" height="64" viewBox="0 0 32 32" aria-hidden="true" fill="#ffdf96">
+        <circle cx="16" cy="16" r="13" fill="none" stroke="#ffdf96" stroke-width="2"/>
+        <circle cx="11.5" cy="13" r="1.8"/><circle cx="20.5" cy="13" r="1.8"/>
+        <path d="M9 18Q16 22 23 18Q21 24 16 24T9 18Z"/>
+      </svg>
+    </button>
     <button class="ch-min" aria-label="Make the panel small" title="Make the panel small, out of the way">&minus;</button>
-    <button class="ch-eye" aria-label="Camera views" aria-expanded="false" title="Camera views (1–5)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f6da99" stroke-width="1.8" stroke-linejoin="round"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+    <button class="ch-eye" aria-label="Camera views" aria-expanded="false" title="Camera views (1–6)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f6da99" stroke-width="1.8" stroke-linejoin="round"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg></button>
     <div class="sm-title ch-title" id="ch-title">Chess</div>
     <p class="ch-status" role="status"></p>
     <div class="ch-modes tabs hidden" role="group" aria-label="Number of players">
@@ -16,19 +23,52 @@
     <div class="ch-cam hidden" role="group" aria-label="Camera view">
       <div class="ch-views">
         <button class="ch-view" data-view="seat" title="Camera: From your seat (1)"><span class="ch-view-name">Seat</span><kbd class="ch-key">1</kbd></button>
-        <button class="ch-view" data-view="top" title="Camera: Straight down over the board (2)"><span class="ch-view-name">Top</span><kbd class="ch-key">2</kbd></button>
-        <button class="ch-view" data-view="side" title="Camera: From the side of the board (3)"><span class="ch-view-name">Side</span><kbd class="ch-key">3</kbd></button>
+        <button class="ch-view" data-view="top" title="Top (2) · Right-drag to rotate and tilt"><span class="ch-view-name">Top</span><kbd class="ch-key">2</kbd></button>
+        <button class="ch-view" data-view="side" title="Side (3) · Scroll to zoom"><span class="ch-view-name">Side</span><kbd class="ch-key">3</kbd></button>
         <button class="ch-view" data-view="room" title="Camera: The room, from across the table (4)"><span class="ch-view-name">Room</span><kbd class="ch-key">4</kbd></button>
         <button class="ch-view" data-view="opponent" title="From your opponent’s seat (5)"><span class="ch-view-name">Opponent</span><kbd class="ch-key">5</kbd></button>
+        <button class="ch-view" data-view="free" title="Free (6) · WASD to move, Space/Ctrl up and down, right-drag to look"><span class="ch-view-name">Free</span><kbd class="ch-key">6</kbd></button>
+      </div>
+    </div>
+    <div class="ch-profile hidden">
+      <button class="ch-ratings" aria-label="Manage your Chess.com rating">
+        <span class="ch-local"></span><span class="ch-public"></span><span class="ch-change"></span>
+      </button>
+      <div class="ch-editor hidden">
+        <div class="ch-label">Chess.com username</div>
+        <input type="text" aria-label="Chess.com username" placeholder="Username" maxlength="25" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done">
+        <div class="ch-feedback hidden" role="status"></div>
+        <div class="ch-actions">
+          <button class="btn primary ch-save">Save</button>
+          <button class="btn ch-cancel">Cancel</button>
+          <button class="btn ch-remove hidden">Remove</button>
+        </div>
+        <div class="ch-help">Save on this device to display Rapid, Blitz, Bullet or Daily. Last Stand is unaffiliated with Chess.com.</div>
+        <div class="ch-proof" role="status"></div>
+        <div class="ch-actions">
+          <button class="btn ch-link hidden">Link account</button>
+          <button class="btn ch-copy hidden">Copy code</button>
+          <button class="btn ch-abort hidden">Stop linking</button>
+        </div>
       </div>
     </div>
     <div class="ch-list" role="list" aria-label="The game"></div>
     <div class="ch-side ch-them hidden" role="group" aria-label="The far side of the board"><span class="ch-swatch"></span><div class="ch-who"><span class="ch-who-name"></span><span class="ch-who-stake"></span></div><span class="ch-turn hidden"></span></div>
     <div class="ch-moves hidden" role="group" aria-label="The moves made"><div class="ch-head" aria-hidden="true"><span class="ch-n"></span><span>White</span><span>Black</span></div><div class="ch-move-list" role="list"></div></div>
-    <div class="ch-side ch-us hidden" role="group" aria-label="Your side of the board"><span class="ch-swatch"></span><div class="ch-who"><span class="ch-who-name"></span><span class="ch-who-stake"></span></div><span class="ch-turn hidden"></span></div>
+    <div class="ch-side ch-us hidden" role="group" aria-label="Your side of the board"><span class="ch-swatch"></span><div class="ch-who"><span class="ch-who-name"></span><span class="ch-who-stake"></span><span class="ch-personal hidden"></span></div><span class="ch-turn hidden"></span></div>
     <div class="ch-promo hidden" role="group" aria-label="Promote the pawn to"><span class="ch-promo-said">Promote to</span><button class="btn ch-pick" data-kind="q">Queen</button><button class="btn ch-pick" data-kind="r">Rook</button><button class="btn ch-pick" data-kind="b">Bishop</button><button class="btn ch-pick" data-kind="n">Knight</button></div>
     <p class="ch-said" role="status"></p>
     <div class="ch-row"><button class="btn ch-b1"></button><button class="btn primary ch-b2"></button><button class="btn ch-close">Leave</button></div>
+  </div>
+  <div class="modal-box ch-picker hidden" id="ch-emotes" role="dialog" aria-label="Seated emotes">
+    <div class="ch-preview">
+      <span class="ch-emote-title" id="ch-preview-title">1–3 · Reaction cam</span>
+      <button class="ch-reaction-cam" aria-label="Reaction camera for Wave, Cheer and Clap" aria-pressed="false">Off</button>
+    </div>
+    <div class="ch-gestures" role="group" aria-labelledby="ch-preview-title"></div>
+    <div class="ch-emote-title ch-still" id="ch-still-title">4–6 · Keep current view</div>
+    <div class="ch-gestures ch-reactions" role="group" aria-labelledby="ch-still-title"></div>
+    <button class="btn ch-back">Back to the table</button>
   </div>
   <!-- what a game won, centered on the screen: each item with its icon, name and kind, edged in its rarity's
        colour, its whole card on the pointer over it (ui/screens/chess/chess.ts `showPrize`) -->

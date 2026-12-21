@@ -45,6 +45,19 @@ body.touch .ch-box { padding-top: calc(50px / var(--ui, 1)); }
 body.chess-shown #touch-village { display: none; }
 
 .ch-box .ch-title { flex: none; margin: 0 84px 0 0; font-size: 26px; line-height: 1.1; text-align: left; }
+.ch-editing .ch-list, .ch-editing .ch-cam, .ch-editing .ch-row { display: none; }
+.ch-profile { min-height: 0; overflow: auto; }
+.ch-ratings { display: flex; gap: 8px; align-items: center; width: 100%; min-height: 34px; padding: 5px 9px;
+  background: rgba(#ffd27a, .06); border: 1px solid rgba($frame, .55); border-radius: 5px; color: #ffe7b0; font-size: 14px; }
+.ch-public { flex: 1; text-align: right; color: var(--ink); font-size: 13px; }
+.ch-change { color: #ffd27a; }
+.ch-editor { display: flex; flex-direction: column; gap: 7px; padding: 2px; }
+.ch-editor input { height: 36px; padding: 0 9px; font-size: 16px; color: var(--ink); background: #0d0a09; border: 1px solid $frame; }
+.ch-actions { display: flex; gap: 5px; }
+.ch-actions .btn { flex: 1; min-width: 0; padding: 4px 3px; font-size: 13px; }
+.ch-help { font-size: 13px; color: var(--ink-dim); }
+.ch-proof { font-size: 14px; line-height: 1.3; }
+.ch-feedback { font-size: 13px; color: #ffaf86; }
 .ch-status { flex: none; margin: 0; font-size: 14px; line-height: 1.35; color: var(--ink); }
 .ch-reward { margin-top: 3px; font-size: 14px; font-weight: 700; color: var(--rc); }
 
@@ -128,6 +141,7 @@ body.touch .ch-ghost-play { min-height: calc(44px / var(--ui, 1)); }
 .ch-swatch.b { background: linear-gradient(#3a332c, #0e0c0a); border-color: rgba($frame, .7); }
 .ch-who { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .ch-who-name { font: 700 15px/1.2 var(--font-display); color: #ffe7b0; overflow-wrap: anywhere; }
+.ch-personal { font-size: 12px; line-height: 1.25; color: #ffe7b0; }
 .ch-who-stake { font-size: 12px; line-height: 1.25; color: var(--ink-dim); }
 // (whose move, a check, how it ended: a small tag at the bar's end)
 .ch-turn { flex: none; padding: 2px 8px; font: 700 11px/1.3 var(--font-body); letter-spacing: .7px; text-transform: uppercase;
