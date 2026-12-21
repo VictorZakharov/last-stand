@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { minifySync } from 'rolldown/utils';
-import { mergeConfig, type Plugin } from 'vite';
+import { mergeConfig, runnerImport, type Plugin } from 'vite';
 import fight from '../fight/vite.config.ts';
 import { omitPresentation } from './presentation.ts';
 
@@ -17,6 +17,13 @@ function roomModule(): Plugin {
   return {
     name: 'patch-room-factory',
     enforce: 'post',
+    async config() {
+      const { module } = await runnerImport<typeof import('../../src/world/stumpPool.ts')>(
+        resolve(import.meta.dirname, '../../src/world/stumpPool.ts'),
+      );
+      const sizes = module.stumpPool().map(({ girth, height }) => ({ girth, height }));
+      return { define: { __STUMP_SIZES__: JSON.stringify(sizes) } };
+    },
     generateBundle(_, bundle) {
       const chunk = bundle['fight.js'];
       if (chunk?.type !== 'chunk' || chunk.imports.length || chunk.dynamicImports.some(id => id !== chunk.fileName)
@@ -39,6 +46,7 @@ function roomModule(): Plugin {
 
 export default mergeConfig(fight, {
   plugins: [omitPresentation(), roomModule()],
+  resolve: { alias: { './stumpPool': resolve(import.meta.dirname, 'stumps.ts') } },
   define: {
     'import.meta.url': JSON.stringify('about:blank'),
     globalThis: '__page',

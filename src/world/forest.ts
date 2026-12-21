@@ -32,7 +32,9 @@ import { valueNoise3 } from '../core/patterns';
 import { tubesRelief } from './ground';
 import type { Obstacle } from '../types';
 import { Wall } from './wall';
-import { buildStumpGeos } from './stump';
+import { built } from '../entities/models/steps';
+import { stumpPool, type Sculpt } from './stumpPool';
+import type { Biome } from './props';
 import { runPhase } from './runPhase';
 import { fireSeat, stoneSeat, whereSat, type Seat } from './seats';
 import { circlesOver, extentOf, seatOver } from './footprint';
@@ -109,7 +111,10 @@ function mossyGround<M extends Material>(m: M): M {
   return m;
 }
 
-export const buildForest: BiomeBuilder = (scene) => {
+export const buildForest: BiomeBuilder = (scene) => built(buildForestSteps(scene));
+
+/** Same build in fixed pieces for a server that has to give the next tick back to the room. */
+export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined> {
   const rng = mulberry(4242);
   const r = (a: number, b: number) => a + rng() * (b - a);
   const obstacles: Obstacle[] = [];
@@ -121,6 +126,7 @@ export const buildForest: BiomeBuilder = (scene) => {
 
   // --- Materials ------------------------------------------------------------
   const groundMat = mossyGround(new LitMaterial({ ...pbrMaterialMaps(forestFloor(), FLOOR_REPEAT, 1.2), color: 0xffffff }));
+  yield;
   const daisMat = new LitMaterial({ ...pbrMaterialMaps(flagstone(47, 5), 1, 1.2), color: 0xd6cdb1 });
   const paving = 0.36;
   rustLook(daisMat, inlaidStone(paving));
@@ -146,6 +152,7 @@ export const buildForest: BiomeBuilder = (scene) => {
   const archCore = seeThrough(new LitMaterial({ color: 0x2c3c22, roughness: 0.95 }), 'foliage');
   // (low, beside the hero: a hole as narrow as a prop's, or the ferns round him went wherever he stood)
   const fernMat = asLeaves(seeThrough(new LitMaterial({ map: fernTexture(), color: 0xe6d5b9, alphaTest: 0.5, side: DoubleSide, roughness: 0.8 }), 'prop'));
+  yield;
   const oneLeaf = leafTexture();
   const litterMat = asLeaves(new LitMaterial({ map: oneLeaf, alphaTest: 0.5, roughness: 0.9 }));
   const ivyMat = asLeaves(new LitMaterial({ map: oneLeaf, alphaTest: 0.5, side: DoubleSide, roughness: 0.8, color: 0x3e6a2a }));
@@ -166,6 +173,7 @@ export const buildForest: BiomeBuilder = (scene) => {
   // the props dissolve between the camera and the player in the close views (the camera never pulls in)
   for (const m of [stone, mossStone, ivyMat, mossMat, logMoss, hangMat, heartwood, capMat, stemMat, glyphMat]) seeThrough(m, 'prop');
 
+  yield;
   // --- Sky: a summer sky with slow clouds above the canopy -----------------------------
   const sky = buildDaySky(FOG, [0.2, 0.4, 0.75], SUN);
   scene.add(sky.mesh);
@@ -194,6 +202,7 @@ export const buildForest: BiomeBuilder = (scene) => {
     rune.rotation.y = -t * 0.025;
   });
 
+  yield;
   // standing stones at the dais corners, each with a glowing rune strip facing out
   const menhirGeo = buildMenhirGeo(rng);
   // (box-mapped in metres, as the boulders are: a tile a metre. A cylinder's own UVs ran a tile round each part and
@@ -201,6 +210,7 @@ export const buildForest: BiomeBuilder = (scene) => {
   const standing = seeThrough(new LitMaterial({ ...pbrMaterialMaps(rock(17), 1, 1.6), color: 0x989e90, roughness: 0.9 }), 'prop');
   const menhirProbe = new Mesh(menhirGeo);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    yield;
     // (its plinth reaches 1.16 m from its middle: 0.5 m in, it hung 0.66 m over the dais's edge, standing on air)
     const x = sx * (h - 1.3), z = sz * (h - 1.3), g = new Node();
     scene.add(g);
@@ -241,6 +251,7 @@ export const buildForest: BiomeBuilder = (scene) => {
     breakable.add(obstacles.length - 1, 60, 0x7a8070, groupLook(g, updaters, updaters.length));
   }
 
+  yield;
   // --- Boundary: a wall of thicket and boulders, trees beyond --------------------
   const edgeN = 150;
   const bush = canopyGeo(rng, [[0, 0, 0, 1], [0.55, -0.2, 0.25, 0.72], [-0.5, -0.15, -0.3, 0.75]], 14, 1.0);
@@ -266,6 +277,7 @@ export const buildForest: BiomeBuilder = (scene) => {
   bushes.receiveShadow = bushCards.castShadow = bushCards.receiveShadow = rocks.castShadow = rocks.receiveShadow = true;
   bushes.name = 'thicket'; bushCards.name = 'thicket leaves'; rocks.name = 'thicket rocks';
   thinLeaves(bush.cards);
+  yield;
   // (the thicket's leaves walked up to, its bushes' cores and rocks flown into: an arrow goes through the leaves)
   wall.add(bushes, false, 'wall', bush.lumps);
   // (walked up to, its lumps swollen partway into their leaves: they give, brushed through. A hull round a lump's cards
@@ -275,9 +287,14 @@ export const buildForest: BiomeBuilder = (scene) => {
   wall.add(rocks, true, 'wall', true);
   for (const mesh of [bushes, bushCards, rocks]) scene.add(...cullInCells(mesh, THICKET_CELLS));
 
+  yield;
   // trees: short near the clearing (they'd hide the player at the edge), taller further out; a few kinds grown by
   // ez-tree, each instanced, and the ancient giants among them
-  const treeN = 120, kinds = TREE_KINDS.map(growTree);
+  const treeN = 120, kinds: ReturnType<typeof growTree>[] = [];
+  for (const spec of TREE_KINDS) {
+    kinds.push(growTree(spec));
+    yield;
+  }
   const barks = kinds.map((k, i) => new InstancedMesh(k.bark, barkAt(TREE_KINDS[i].bark), treeN));
   const leaves = kinds.map((k) => new InstancedMesh(k.leaves, canopyMat, treeN));
   const used = kinds.map(() => 0);
@@ -329,12 +346,17 @@ export const buildForest: BiomeBuilder = (scene) => {
     simpleTree(kinds[k], bark, crown);
   });
 
+  yield;
   // --- Gates: arches of twisted roots around a green portal -----------------------
   const gateMats: GateMats = {
     canopyMat: archCanopy, coreMat: archCore, hangMat, ivyMat,
     archMat: barkAt(BARK_REPEATS.gateArch), vineMat: barkAt(BARK_REPEATS.gateVine), rootMat: barkAt(BARK_REPEATS.gateRoots),
   };
-  const portals: Portal[] = GATES.map((a) => buildRootGate(scene, wall, a, mossStone, gateMats, rng, updaters));
+  const portals: Portal[] = [];
+  for (const a of GATES) {
+    portals.push(buildRootGate(scene, wall, a, mossStone, gateMats, rng, updaters));
+    yield;
+  }
 
   // --- Glowcap clusters (teal) and bonfires (orange): 6 of the biome's 10 point lights (and a portal's each) --
   for (const [x, z] of [[-11, -11], [11, -11], [-11, 11], [11, 11]]) {
@@ -354,6 +376,7 @@ export const buildForest: BiomeBuilder = (scene) => {
     seats.push(fireSeat(obstacles[obstacles.length - 1], [{ root: g }]));
   }
 
+  yield;
   // --- Floor obstacles: stumps, fallen logs, boulders -------------------------------
   // (r, angle) spots clear of the gates' spawn areas, the lights and the lobby dummies
   const stumpSpots = [[15, 0.4], [19, 2.0], [14, 3.45], [20, 4.35], [18, 5.85], [9, 1.2]];
@@ -363,7 +386,7 @@ export const buildForest: BiomeBuilder = (scene) => {
   // prop placed after the stumps moved)
   for (let i = 0; i < OLD_STUMP_DRAWS; i++) rng();
   // (a mesh each, dealt one of the pool's sculpts, its size and its turn anew for every run: `rollStumps`)
-  const pool = stumpPool(buildStumpGeos());
+  const pool = stumpPool();
   const stumpMats = [stumpWood, barkAt(BARK_REPEATS.stumps)];
   const stumps: Stump[] = stumpSpots.map(([rr, a]) => {
     const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
@@ -426,6 +449,7 @@ export const buildForest: BiomeBuilder = (scene) => {
   boulders.name = 'boulders';
   scene.add(boulders);
 
+  yield;
   // --- Undergrowth: grass tufts, small glowing mushrooms, pebbles ---------------------
   const clump = makeFbm(5, 6, 3);
   const free = (x: number, z: number, pad: number) => Math.max(Math.abs(x), Math.abs(z)) > h + 0.9 && obstacles.every((o) => Math.hypot(x - o.x, z - o.z) > o.r + pad);
@@ -478,6 +502,7 @@ export const buildForest: BiomeBuilder = (scene) => {
   scene.add(caps, stems);
 
   // ferns: banks of them along the thicket, clumps round the stumps, logs and boulders
+  yield;
   const fernN = 300;
   const ferns = new InstancedMesh(fernClumpGeo(rng), fernMat, fernN);
   let fi = 0;
@@ -527,6 +552,7 @@ export const buildForest: BiomeBuilder = (scene) => {
   scene.add(rootMesh);
 
   // leaf litter: fallen leaves in drifts, thickest under the trees and against the thicket
+  yield;
   const litterN = 3000;
   const litter = new InstancedMesh(litterGeo(), litterMat, litterN);
   const litterCols: [number, number, number][] = [[0.62, 0.28, 0.08], [0.45, 0.32, 0.1], [0.7, 0.48, 0.12], [0.28, 0.36, 0.1], [0.4, 0.18, 0.07]];
@@ -564,6 +590,7 @@ export const buildForest: BiomeBuilder = (scene) => {
   scene.add(pebbles);
   asClutter(pebbles);
 
+  yield;
   // --- Young trees in the clearing: wood an arrow goes into ----------------------------
   // (last, from streams of their own: placed before, they'd move what's placed round the obstacles; their bark and
   // leaves the trees' programs)
@@ -591,6 +618,7 @@ export const buildForest: BiomeBuilder = (scene) => {
   sapLeaves.name = 'young trees\' leaves';
   updaters.push(contactShadows(scene, obstacles));
 
+  yield;
   // --- Ambient: drifting pollen and a light haze ---------------------------------------
   const due = runPhase({ motes: 0 });
   updaters.push((dt, t) => {
@@ -636,7 +664,7 @@ export const buildForest: BiomeBuilder = (scene) => {
     update(dt: number, t: number) { for (const u of updaters) u(dt, t); },
     roll(seed: number) { if (rolledSeed === seed) return; rolledSeed = seed; rollStumps(stumps, pool, seed); },
   };
-};
+}
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -811,35 +839,10 @@ const BOOT_ROLL = 1;
 /** a stump's size across and its height, each rolled between these (its girth and its break are its sculpt's) */
 const STUMP_SIZE = [0.85, 1.15];
 const STUMP_HEIGHT = [0.85, 1.25];
-/** the heights a sculpt's trunk is measured between for its girth (m: over its foot's flare, under its break) */
-const STUMP_GIRTH_AT = [0.3, 0.5];
-
 /** A stump standing in the forest: its mesh and its circle, both rolled anew for a run. */
 interface Stump {
   mesh: Mesh;
   circle: Obstacle;
-}
-
-/** One of the pool's sculpts, with its trunk's girth and its height (m, at a scale of 1). */
-interface Sculpt {
-  geometry: Geometry;
-  girth: number;
-  height: number;
-}
-
-/** The pool's sculpts, each measured: its trunk's farthest out between STUMP_GIRTH_AT, its top. */
-function stumpPool(geometries: Geometry[]): Sculpt[] {
-  return geometries.map((geometry) => {
-    const pos = geometry.attributes.position;
-    let girth = 0;
-    let height = 0;
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i);
-      height = Math.max(height, y);
-      if (y > STUMP_GIRTH_AT[0] && y < STUMP_GIRTH_AT[1]) girth = Math.max(girth, Math.hypot(pos.getX(i), pos.getZ(i)));
-    }
-    return { geometry, girth, height };
-  });
 }
 
 /** Every stump dealt a sculpt of the pool from `seed` (none twice), its size and turn: a run's own, the same on every

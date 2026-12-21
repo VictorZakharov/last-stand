@@ -15,14 +15,14 @@ import { updateEffects } from '../fx/effects';
 import { updateTimers } from '../core/timers';
 import { initRun, startRun, updateRun, vote, type RunUI } from '../game/run';
 import type { DuelSetup } from '../game/duel';
-import { buildCrypt } from '../world/crypt';
-import { buildForest } from '../world/forest';
+import { buildCryptSteps } from '../world/crypt';
+import { buildForestSteps } from '../world/forest';
 import type { BiomeId } from '../data/biomes';
 import type { EnemyId } from '../data/enemies';
 import type { Arena } from '../world/arena';
 import { HeroCopy } from './heroCopy';
 import type { Profile } from '../types';
-import type { Biome, BiomeBuilder } from '../world/props';
+import type { Biome } from '../world/props';
 import { WALL_R } from '../world/props';
 import { mulberry } from '../util';
 import { cutNewFoes, placesAlone } from './cuts';
@@ -32,7 +32,7 @@ export { cutNothing } from './cuts';
 export { bossesLoading } from './bossLoads';
 export { openPeer, type FightPeer, type PeerWire } from './fightPeer';
 
-const BUILDERS: Record<BiomeId, BiomeBuilder> = { crypt: buildCrypt, forest: buildForest };
+const BUILDERS = { crypt: buildCryptSteps, forest: buildForestSteps };
 
 /** A camera nothing is in view of (far under the ground, looking down): no foe is posed for an eye. */
 function unseeing(): PerspectiveCamera {
@@ -73,14 +73,27 @@ function unowned(): Profile {
  *  a hero's copy for each of `heroes` (x, z); the ms its build took. */
 export function openFight(id: BiomeId, seed: number, heroes: [number, number][]): number {
   const start = performance.now();
+  for (const _ of openFightSteps(id, seed, heroes)) { /* native workers load in one turn */ }
+  return performance.now() - start;
+}
+
+/** Each piece of the same build, with the next tick left to the caller. */
+export function* openFightSteps(id: BiomeId, seed: number, heroes: [number, number][]) {
   // (the room's every roll from its seed: its own thread's, or context's, `Math`, so a room fought again from the
   // same seed and the same guests' messages comes to the same)
   Math.random = mulberry(seed);
   G.scene = new World();
   G.camera = unseeing();
   const group = new Node();
-  const built = BUILDERS[id](group);
-  built.wall.seal();
+  const steps = BUILDERS[id](group);
+  let piece = steps.next();
+  while (!piece.done) {
+    yield id;
+    piece = steps.next();
+  }
+  const built = piece.value;
+  yield id;
+  for (const _ of built.wall.sealing(64)) yield 'wall' as const;
   built.roll?.(seed);
   placesAlone(group, built.wall);
   G.arena = fightArena(id, built);
@@ -88,7 +101,6 @@ export function openFight(id: BiomeId, seed: number, heroes: [number, number][])
   // (the server has no hero of its own: a blow judged on a hero's own game is no one's here)
   G.player = Object.assign(new HeroCopy(-1, 0, 1e4), { alive: false, away: true }).asPlayer();
   G.profile = unowned();
-  return performance.now() - start;
 }
 
 /** `count` foes of `type` spawned in a ring `radius` m round the middle, at wave `wave`'s strength. */

@@ -253,15 +253,19 @@ export class Wall {
 
   /** `seal` a step at a time: its parts sorted, then `SEAL_STEP` of its slices read a step (a house's two rooms
    *  joined on the page, world/houseScene.ts: sealed whole, the Homestead's wall was a piece of 43 ms there). */
-  *sealing(): Generator<void, void, undefined> {
+  *sealing(partsPerStep = Infinity): Generator<void, void, undefined> {
     let nearest = Infinity;
     let sorting = perfClock.now();
+    let sorted = 0;
     for (const part of this.parts) {
-      if (perfClock.now() - sorting >= SEAL_MS) {
+      // A server clock can stay still for the whole tick. Bound that work by part count too.
+      if (sorted === partsPerStep || perfClock.now() - sorting >= SEAL_MS) {
         yield;
         sorting = perfClock.now();
+        sorted = 0;
       }
       this.sort(part, this.bins);
+      sorted++;
       if (!part.hullGeometry || part.use === 'beyond') continue;
       part.outline = outlineOf(part.hullGeometry, part.matrix, HEIGHTS);
       if (!part.outline) continue;

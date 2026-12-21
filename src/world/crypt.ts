@@ -175,8 +175,8 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   // the ground reaches past the fog's far end, so its edge melts into the sky's horizon
   // (the earth round the small dead trees' feet, one a tree: set as they're placed)
   const earth = Array.from({ length: SMALL_TREES.n }, () => new Vec3());
-  const dampTex = yield* dampMapSteps();
-  const groundMat = dampGround(new LitMaterial({ ...pbrMaterialMaps(cob, COBBLE_REPEAT, 1.1), color: 0xd0d4e0 }), earth, dampTex);
+  const groundMat = new LitMaterial({ ...pbrMaterialMaps(cob, COBBLE_REPEAT, 1.1), color: 0xd0d4e0 });
+  if (!import.meta.env.SSR) dampGround(groundMat, earth, yield* dampMapSteps());
   yield;
   const wallMaps = ashlar(21, 6, 3);
   const wallMat = new LitMaterial({ ...pbrMaterialMaps(wallMaps, 1, 1.2), color: 0xb4b8c6 });
@@ -209,6 +209,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   // window openings: dark recesses
   const nicheMat = new LitMaterial({ color: 0x06070a, roughness: 1 });
 
+  yield;
   // --- Sky: a horizon glow, a painted moon and stars ------------------------------
   scene.add(buildSky(FOG, MOON_DIR));
 
@@ -263,6 +264,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
     breakable.add(obstacles.length - 1, 60, 0x4a4a58, groupLook(g, updaters, updaters.length));
   }
 
+  yield;
   // --- Flagstone paths from the gates to the dais, and a ring walk ---------------------
   const walkParts: Geometry[] = [];
   for (const a of GATES) {
@@ -283,6 +285,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   walks.receiveShadow = true;
   scene.add(walks);
 
+  yield;
   // --- Octagonal wall with gates, lancet windows and banners -------------------------
   const portals: Portal[] = [];
   const wallParts: Geometry[] = [];
@@ -292,6 +295,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   const rodParts: Geometry[] = [];
   const lancet = lancetGeo(0.5, 1.25);
   for (let k = 0; k < 8; k++) {
+    if (k % 2 === 0) yield;
     const a = (k / 8) * TAU;
     const side = 2 * WALL_R * Math.tan(Math.PI / 8) + 0.6;
     const isGate = k % 2 === 0;
@@ -384,6 +388,7 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   yield* rollColumnsSteps(columns, initialSeed);
   let rolledSeed = initialSeed;
 
+  yield;
   // fallen columns: a shaft lying across the floor and a couple of loose drums
   const drumGeo = shapes.cylinder(0.44, 0.44, 1, FLUTED_SEGMENTS, 4).rotateZ(Math.PI / 2);
   fluted(drumGeo, 'x');
@@ -528,7 +533,8 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
   yield;
 
   // --- Clutter: rubble, bones, grates -------------------------------------------
-  yield* scatterClutterSteps(scene, rng, darkStone, boneMat, iron);
+  // Last use of the builder's own random stream. No skull, bone or pebble is an obstacle.
+  if (!import.meta.env.SSR) yield* scatterClutterSteps(scene, rng, darkStone, boneMat, iron);
   yield;
 
   // --- Ambient motes & ground mist -------------------------------------------------

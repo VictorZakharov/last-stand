@@ -9,9 +9,16 @@ Patch target. The ordinary web build, fight worker and deployments do not read t
 - `room.js` implements the server handlers. Keep SDK room and player handles inside their handler. Only plain
   data belongs in room.memory. This trial handles a single party. Losing the live simulation cancels the fight.
   The [SDK](https://docs.patch.gg/game-sdk) can restart it at any time, so a release needs checkpoints.
+  A validated start reserves the room while loading. A builder piece gets three ticks of budget, the wall up
+  to three pieces a tick. Clocks can stand still within a handler. Keep each step bounded by work. Only the
+  last placement, ready and exit per member survive setup. Combat starts a tick after `fight-ready`.
+- `stumps.ts` uses girths and heights measured from the game's eight real sculpts by the Vite config.
+  Their own fixed seeds make the sizes independent of the run. Rays and top grids can still ask for the
+  original positions. The first such read costs a sculpt, so profile it if a new foe starts making those reads.
 - `vite.config.ts` reuses the worker swaps, inlines the boss chunks and scopes the fight's globals to one
   factory call. Keep real gameplay in the shared modules. No runtime code generation or Node imports in the output.
 
 `npm run patch:server` builds into this folder's ignored dist/server. `npm run patch:test` builds and tests
-the generated handlers locally and rebuilds the native worker for the Thornwood comparison. Do not publish
+the generated handlers locally and rebuilds the native worker for comparison in both arenas. `npm run lab -- patch`
+reports local cold room CPU for a hero and 63 waiting mob players. Use `--profile` to find costly steps. Do not publish
 this experiment. Recovery, the client transport and live sandbox limits need verification first.
