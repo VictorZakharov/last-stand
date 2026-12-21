@@ -1,14 +1,15 @@
 // Matched pictures of the default ground floor and the finishes shelf.
 import { caught, type Steps } from '../uiKit';
-import { closeCuriosState, openCuriosState, SCREEN_CANARY, screenShown } from '../uiScreens';
+import { backOutside, intoHouse, SCREEN_CANARY, screenShown } from '../uiScreens';
 
 const control = (id: string) => document.querySelector<HTMLButtonElement>('#arrange [data-action="' + id + '"]')!;
 const state: Steps = {
   order: 342,
   screen: '1366x768@1',
   async open(lab) {
-    await openCuriosState(lab);
-    await lab.clickOn(document.querySelector('#curios .cu-arrange')!);
+    // Compare the starter layout without populating the collection or opening Curios.
+    await intoHouse(lab, 'home');
+    await lab.step(1, () => ({ keys: ['h'] }));
     await lab.step(10);
   },
   async check(canary, lab) {
@@ -29,7 +30,11 @@ const state: Steps = {
     await lab.step(4);
     return [shelf];
   },
-  close: closeCuriosState,
+  async close(lab) {
+    await lab.step(1, () => ({ keys: ['escape'] }));
+    await lab.step(10);
+    await backOutside(lab);
+  },
   canary: caught(SCREEN_CANARY),
 };
 export default state;
