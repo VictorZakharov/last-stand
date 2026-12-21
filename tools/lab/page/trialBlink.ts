@@ -13,6 +13,7 @@ import { builtRoom } from './roomFrame';
 import { holdCutFades } from './trialFades';
 import { drawFrame } from './light';
 import { pixelLight, type Canvas, type CanvasBox } from './canvasLight';
+import { TUNE } from '../../../src/engine/globals';
 
 /** how far the camera turns a frame (radians: half a degree) */
 const STEP = Math.PI / 360;
@@ -194,6 +195,56 @@ export function shineTakenOut(): () => void {
   };
 }
 
+/** The layers' way of drawing taken out (`TUNE.oneLayer` 0: a blended stand-in drawn whole, each of its faces
+ *  over the last, not its nearest alone), and the call that puts it back: read so, a blink that goes is the
+ *  nearest layer's drawing, not the twin's look. */
+export function layersTakenOut(): () => void {
+  const was = TUNE.oneLayer;
+  const materials = sliceMaterials();
+  TUNE.oneLayer = 0;
+  told(materials);
+  return () => {
+    TUNE.oneLayer = was;
+    told(materials);
+  };
+}
+
+/** The slices' twins drawn in layers again, as before (each twin's material marked `inLayers`, the nearest of its
+ *  layers alone drawn), and the call that puts them back: `lab trialzoom --spots`' stipple canary. */
+export function twinsInLayers(): () => void {
+  const twins = twinMaterials();
+  const were = twins.map((material) => material.userData.inLayers);
+  for (const material of twins) material.userData.inLayers = true;
+  told(twins);
+  return () => {
+    twins.forEach((material, at) => {
+      material.userData.inLayers = were[at];
+    });
+    told(twins);
+  };
+}
+
+/** Every material the slices' twins are drawn with, once each. */
+function twinMaterials(): LitMaterial[] {
+  const found = new Set<LitMaterial>();
+  builtRoom('trials').group.traverse((node) => {
+    if (!(node instanceof Mesh) || !inTwin(node) || Array.isArray(node.material)) return;
+    found.add(node.material as LitMaterial);
+  });
+  return [...found];
+}
+
+/** Whether `node` is a slice's twin or under one (a twin is a group of the slice's meshes again). */
+function inTwin(node: Node): boolean {
+  for (let at: Node | null = node; at; at = at.parent) {
+    if (TWIN.test(at.name)) return true;
+  }
+  return false;
+}
+
+/** a slice's twin, by its node's name */
+const TWIN = /^rock \d+ fade$/;
+
 /** Every material the slices and their twins are drawn with, once each. */
 function sliceMaterials(): LitMaterial[] {
   const found = new Set<LitMaterial>();
@@ -220,6 +271,11 @@ export interface Blinks {
   drawnRuns: string;
   /** the blinks in the watched box, frame by frame ("frame:count", the frames with none left out) */
   watchedByFrame: string;
+  /** the blinks in the watched box in each frame, by its number (the first and last none: a blink needs both
+   *  frames beside it) */
+  watched: number[];
+  /** the frame the turn ends at, the frames after it held still */
+  turnEnd: number;
   /** the watched box in the frames either side of the one that blinked most there and in it, and what that frame
    *  had that neither beside it had, side by side at twice their size */
   film: Pictured;
@@ -328,6 +384,7 @@ export async function sweepBlinks(
   let down = 0;
   const drawnIn = new Map<string, number[]>();
   const inBox: string[] = [];
+  const watchedCounts: number[] = [];
   const crops: Float32Array[] = [];
   let box: BoxPixels = { left: 0, bottom: 0, width: 1, height: 1 };
   let worstInBox = 1;
@@ -373,6 +430,7 @@ export async function sweepBlinks(
       }
       total += count;
       if (boxed > 0) inBox.push(`${k}:${boxed}`);
+      watchedCounts[k] = boxed;
       if (boxed > mostInBox) {
         mostInBox = boxed;
         worstInBox = k;
@@ -396,7 +454,11 @@ export async function sweepBlinks(
   const watchedByFrame = inBox.join(' ') || 'none';
   const film = filmOf(crops, worstInBox, box, `${label}-film`);
   const handover = handedAt > 0 && whole.length === 4 ? handoverFilm(whole, handedAt, wholeBox, label) : null;
-  return { total, worstFrame, worstDegrees, worstTile, drawnRuns, watchedByFrame, film, handover, map };
+  const byFrame = Array.from({ length: last + 1 }, (_, k) => watchedCounts[k] ?? 0);
+  return {
+    total, worstFrame, worstDegrees, worstTile, drawnRuns, watchedByFrame,
+    watched: byFrame, turnEnd: steps, film, handover, map,
+  };
 }
 
 /** how many blinks make a pixel of the map wholly red */

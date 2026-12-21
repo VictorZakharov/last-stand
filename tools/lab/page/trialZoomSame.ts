@@ -93,9 +93,12 @@ function differences(far: Shown, near: Shown): string[] {
   return [...apart('cut', far.cut, near.cut), ...apart('drawn', far.drawn, near.drawn)];
 }
 
-/** Whether `material` is a blended stand-in for a solid thing: a ghost, or a fade's copy of a part not blended. */
+/** Whether `material` is a blended stand-in for a solid thing: a ghost, or a fade's copy of a part not blended. A
+ *  cover of the rule is read as a cover (`coversDrawn`), not here: a slice's fading twin under the rule is blended
+ *  whole, as drawn in layers the engine speckled it (`twinCover` in src/world/trials/islandLive.ts). */
 function standsIn(mesh: Mesh, material: Material): boolean {
   if (!material.transparent || material.opacity <= 0) return false;
+  if ((material as Material & { seeThrough?: { cover?: boolean } }).seeThrough?.cover) return false;
   return /ghost/.test(mesh.name) || material.userData.fadeBase === 1;
 }
 

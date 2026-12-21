@@ -174,8 +174,7 @@ very tall, its edge guarded but the drop plain).
   shoulder to above (`page/trialFades.ts`), its canary the cut at once (`holdCutFades`); its other checks and
   `lab trialtunnel` read the cut settled, the fades held at once (`cutAtOnce`): read a few frames after the camera's
   cut, a slice half faded read as 48% of the floor covered. `lab trialzoom --film` films him walked out of the tunnel
-  from above, the arch easing out as he leaves it.
-- `dressed.ts`: a dressed stone block (`dressedBlock`, round 15), what the old builders cut: a box in rows every
+  from above, the arch easing out as he leaves it.- `dressed.ts`: a dressed stone block (`dressedBlock`, round 15), what the old builders cut: a box in rows every
   11 cm, its edges rounded, worn and chipped by noise, painted in its vertices (a paler worn face, dark in its joints,
   `GREY` 0.26: at 0.33 the portal read as plaster), creased and box-mapped. Its `lay` places each point in the world
   after it's worn (an arch's voussoir laid round its ring as a wedge, a course's end cut along the ring's back), so one

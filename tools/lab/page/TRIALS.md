@@ -204,7 +204,8 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
 - `trialZoomSame.ts`: `lab trialzoom --same` (some 120 s with its canaries) stands him at each of the tunnel's
   stands, the camera from above turned four ways, and reads the room at the zoom's farthest and its closest: what
   it cut (`cutNow`) and which of its parts are drawn must be the same, the tunnel's caps left out (shown to a
-  camera over them alone). Every ghost and fade copy drawn must carry `inLayers` and be flagged `ONE_LAYER` by the
+  camera over them alone). Every ghost and fade copy drawn (but a cover of the rule's: a slice's twin, blended
+  whole, read with the covers) must carry `inLayers` and be flagged `ONE_LAYER` by the
   engine. Its canaries: the room cut from the camera's own eye (`ROOM_CUT.fromCamera` in src/game/rooms.ts) and
   `TUNE.oneLayer` 0. First run: 24 views, none differ, 12 ghosts each one layer deep; before, zoomed in under the
   cut height the arch stood whole and the chamber undarkened, and the arch's ghost stacked its stones.
@@ -252,6 +253,15 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   over 5% of its strength is a problem; before the stone facing the portal the eye stands 3.0 m from its axis
   (drawn at 0.73 before, none now), its canary the shaft drawn whole there. `--only <text>` runs the spots whose
   name holds it, and says a canary whose spots it left out unread.
+  The spot with a `blink` (the arch's foot, from play: "flickers ... right before it becomes solid") is swept half
+  a degree a frame through a few degrees and back (`trialBlink.ts`: a pixel lit or dark for one frame alone is a
+  blink, counted in the rock's foot frame by frame), then again with each part of the rock taken out (its relief,
+  its shine, the layers' drawing, the ghost feet, the twins, the slices), each saying what it adds. Swept back, a
+  slice comes back drawn as its twin, and its twin in layers (`inLayers`) speckled the foot pixel by pixel the
+  nearer it came to whole: 36 to 176 blinks a frame over the sweep back's last 8 frames, 4 to 13 with the twins
+  blended whole, as with the twins or the layers taken out (the thicker cracks and the ghost feet changed nothing).
+  Over those frames it's held to 30 (`stipple`), its canary the twins in layers again (`twinsInLayers`). The
+  owner's clip of it, frames 96 to 98 at 60 fps, shows the same hatched stipple at the foot, then a dark strip.
   Below the steps' foot turned 270, the front's wall over the portal is 26 to 28% of the view, beyond him
   (`rockMost` 0.3 there).
 - `trialZoomRock.ts`: `lab trialzoom --rock` (about 60 s) stands him at each of the tunnel's stands from above at

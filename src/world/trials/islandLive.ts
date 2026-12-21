@@ -151,11 +151,17 @@ function coverTwins(twins: readonly Node[]): (on: boolean) => void {
 }
 
 /** A twin's blended material made a cover of the rule, its opacity at full its fade's base. It keeps the twin's own
- *  blending (in layers, no depth written): written as the rock's covers write it, the light in the air past it read
- *  the twin's depth out over the drop, and glowed there in the fog of what he can't see (`lab trialtunnel --glides`,
- *  0.005 of white). */
+ *  blending (no depth written): written as the rock's covers write it, the light in the air past it read the twin's
+ *  depth out over the drop, and glowed there in the fog of what he can't see (`lab trialtunnel --glides`, 0.005 of
+ *  white). But it is blended whole, not in layers (`inLayers`): drawn by its nearest layer alone, the engine's way
+ *  for a cover of the rule speckled it pixel by pixel, the more the nearer it was to whole, so a slice coming back
+ *  flickered in the frames before it stood solid (from play, the rock's foot left of the arch: "it flickers ... right
+ *  before it becomes solid"; `lab trialzoom --spots`' sweep back, the foot's blinks a frame 36 to 176 over its last
+ *  frames, 5 to 12 with the twins blended whole). A slice is one sheet, eased out in under half a second: its folds
+ *  laid over one another meanwhile cost less than the speckle. */
 function twinCover(material: LitMaterial): LitMaterial {
   const copy = seeThrough(material.clone(), 'rock');
+  copy.userData.inLayers = false;
   copy.depthWrite = false;
   copy.userData.fadeBase = 1;
   copy.opacity = 1;

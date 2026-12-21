@@ -28,7 +28,8 @@ import { intoChamber } from './trialTunnel';
 import { holdCutFades } from './trialFades';
 import { flickered, slowTurn, slowTurnLine } from './trialFlicker';
 import { shaftCanary, shaftRead } from './trialShaft';
-import { LEFT_OUT, blinksLine, reliefTakenOut, shineTakenOut, sweepBlinks, type Blinks, type LeftOut }
+import { LEFT_OUT, blinksLine, layersTakenOut, reliefTakenOut, shineTakenOut, sweepBlinks, twinsInLayers,
+  type Blinks, type LeftOut }
   from './trialBlink';
 
 /** A spot from play: where he stands (x, z), the way he faces, the zoom from above and the turns of the camera. */
@@ -57,7 +58,7 @@ interface Spot {
 }
 
 /** What a turn reads, each held to its limit, a canary planted for each */
-type Reading = 'rock' | 'air' | 'turning' | 'flicker' | 'shaft';
+type Reading = 'rock' | 'air' | 'turning' | 'flicker' | 'shaft' | 'stipple';
 
 /** A canary: what it plants (returning what puts it back), the reading it must be caught by, the spots it's read at
  *  (all where none are named) and what's said if it's missed. */
@@ -146,6 +147,21 @@ const turningCanary = (): (() => void) => planted(TWIN_COVER, false);
  *  had it. */
 const slowCanary = (): (() => void) => planted(SLICE_CUT_AT_ONCE, true);
 
+/** The stipple's canary: the slices' twins drawn in layers, the nearest alone, as before. */
+const stippleCanary = (): (() => void) => twinsInLayers();
+
+/** the frames at the sweep back's end read for the stipple: the slice it brings back is drawn as its twin over
+ *  them, nearest whole (some 27 frames to come back, at 2.2 a second at the lab's 60) */
+const STIPPLE_FRAMES = 8;
+/** the most blinks a frame at the rock's foot over those frames (its crawl as the camera turns, 5 to 12 with the
+ *  twins blended whole; drawn in layers, the twin coming back speckled it, 36 to 176) */
+const STIPPLE_MOST = 30;
+
+/** The most blinks a frame at the rock's foot over the sweep back's last frames, while its slice comes back. */
+function stippleOf(back: Blinks): number {
+  return Math.max(...back.watched.slice(back.turnEnd - STIPPLE_FRAMES, back.turnEnd));
+}
+
 /** The rock's canary: the rock near the camera left its ghost, as before (`TUNE.coverGone` at `coverBack`). */
 function rockCanary(): () => void {
   const was = TUNE.coverGone;
@@ -192,6 +208,14 @@ const CANARY_PASSES: readonly (readonly Canary[])[] = [
   // (apart: cut at once, no twin is drawn, and the turning canary's plain twin went unseen with it)
   [
     {
+      plant: stippleCanary,
+      caughtBy: 'stipple',
+      spots: SPOTS.filter((spot) => spot.blink).map((spot) => spot.name),
+      missed: 'the slices\' twins drawn in layers speckled the rock\'s foot no more as it came back',
+    },
+  ],
+  [
+    {
       plant: slowCanary,
       caughtBy: 'flicker',
       spots: SPOTS.filter((spot) => spot.slow).map((spot) => spot.name),
@@ -213,7 +237,7 @@ interface SpotsRead {
 /** A fresh read. */
 const noneRead = (): SpotsRead => ({
   lines: [],
-  problems: { rock: [], air: [], turning: [], flicker: [], shaft: [] },
+  problems: { rock: [], air: [], turning: [], flicker: [], shaft: [], stipple: [] },
 });
 
 /** how many frames a turn is swept over as a drag turns it, the rock read in each */
@@ -275,6 +299,7 @@ async function sweptRound(lab: Lab, from: number, to: number): Promise<Swept> {
 const TAKEN_OUT: [string, () => () => void][] = [
   ['relief', reliefTakenOut],
   ['shine', shineTakenOut],
+  ['layers drawn nearest alone', layersTakenOut],
 ];
 
 /** A sweep from `from` to `to` begun from the view at `from` settled, as every forward sweep is, so they compare:
@@ -306,12 +331,22 @@ async function pictureSpot(lab: Lab, spot: Spot, out: Pictured[], read: SpotsRea
     read.lines.push(blinksLine(`${spot.name}, swept back`, back));
     out.push(back.map, back.film);
     if (back.handover) out.push(back.handover);
+    const stipple = stippleOf(back);
+    const stippleLine = `${spot.name}, swept back: at most ${stipple} blinks a frame at the rock's foot over the `
+      + `last ${STIPPLE_FRAMES} frames, as its slice comes back (at most ${STIPPLE_MOST})`;
+    read.lines.push(stippleLine);
+    if (stipple > STIPPLE_MOST) read.problems.stipple.push(stippleLine);
     for (const [what, takeOut] of TAKEN_OUT) {
       const putBack = takeOut();
       try {
         const swept = await settledSweep(lab, from, to);
         read.lines.push(blinksLine(`${spot.name}, swept with the slices' ${what} taken out`, swept));
         out.push(swept.map, swept.film);
+        faceCamera(to);
+        await lab.step(SETTLE);
+        const back = await sweepBlinks(lab, to, from, null, HELD_BACK);
+        read.lines.push(blinksLine(`${spot.name}, swept back with the slices' ${what} taken out`, back));
+        out.push(back.film);
       } finally {
         putBack();
       }
@@ -320,6 +355,13 @@ async function pictureSpot(lab: Lab, spot: Spot, out: Pictured[], read: SpotsRea
       const without = await settledSweep(lab, from, to, part);
       read.lines.push(blinksLine(`${spot.name}, swept without ${part.name}`, without));
       out.push(without.map);
+      // (and back, where a slice fading in to whole is drawn as its twin over its ghost foot: play's flicker
+      // "right before it becomes solid")
+      faceCamera(to);
+      await lab.step(SETTLE);
+      const backWithout = await sweepBlinks(lab, to, from, part, HELD_BACK);
+      read.lines.push(blinksLine(`${spot.name}, swept back without ${part.name}`, backWithout));
+      out.push(backWithout.film);
     }
   }
   if (spot.slow) {

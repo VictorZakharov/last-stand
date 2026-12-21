@@ -24,8 +24,8 @@ export function shaleSurface(): (u: number, v: number, out: PBRSample) => void {
     plates(x, y, cell);
     const edge = cell.f2 - cell.f1;
     const split = smoothstep(-0.11, 0.175, bed + 0.73 * shear + 0.46 * flake);
-    const bevel = (1 - smoothstep(0, 0.21, edge)) * split;
-    const crack = (1 - smoothstep(0.022, 0.085, edge)) * split;
+    const bevel = (1 - smoothstep(0, 0.145, edge)) * split;
+    const crack = (1 - smoothstep(0.007, 0.042, edge)) * split;
     const shelf = smoothstep(-0.04, 0.05, bed + 0.24 * flake);
     const iron = smoothstep(0.52, 0.78, oxide(u, v) + 0.13 * flake);
     const wet = smoothstep(0.5, 0.79, seep(u + shear * 0.035, v) - 0.22 * bed + 0.1 * chip);
