@@ -5,6 +5,7 @@ import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import { runnerImport } from 'vite';
 import { COOP, RUN } from '../../src/data/balance.ts';
+import { LOOT } from '../../src/data/waves.ts';
 import { SLOTS } from '../../src/data/items.ts';
 import { Departures } from '../../src/net/expeditions.ts';
 import { sendReliable } from './dist/server/route.js';
@@ -17,6 +18,7 @@ let serial = 0;
 function sandbox(t) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let time = 0;
+  let handlers = server;
   const pages = new Map();
   const code = 'ROOM' + String(++serial).padStart(2, '0');
   const room = {
@@ -39,19 +41,19 @@ function sandbox(t) {
       send(value) {
         assert.ok(Buffer.byteLength(JSON.stringify(value)) <= 15000);
         page.sent.push(copy(value));
-        server.message(room, me, copy(value));
+        handlers.message(room, me, copy(value));
       },
       stream(value) {
         assert.ok(value.byteLength <= 1024);
         page.streamed.push(value.slice());
         if (page.slow) return false;
-        server.stream(room, me, value.slice());
+        handlers.stream(room, me, value.slice());
         return true;
       },
       leave() {
         if (!pages.delete(id)) return;
         room.players.splice(room.players.indexOf(me), 1);
-        server.leave(room, me);
+        handlers.leave(room, me);
         for (const p of pages.values()) p.emit('leave', me);
         page.emit('close', { code: 'left' });
       },
@@ -60,7 +62,7 @@ function sandbox(t) {
     for (const p of pages.values()) p.emit('join', me);
     room.players.push(me);
     pages.set(id, page);
-    server.join(room, me);
+    handlers.join(room, me);
     return page;
   }
   async function open(id, max) {
@@ -88,7 +90,12 @@ function sandbox(t) {
   t.after(() => { for (const p of pages.values()) p.leave(); });
   return {
     room, connect, open, advance(ms = 40) { time += ms; t.mock.timers.tick(ms); },
-    async step(n) { for (let i = 0; i < n; i++) await server.tick(room); },
+    async step(n) { for (let i = 0; i < n; i++) await handlers.tick(room); },
+    async restart(memory) {
+      handlers.leave({ ...room, players: [], memory: {} }, room.players[0]);
+      handlers = (await import('./dist/server/room.js?stale=' + code)).default;
+      room.memory = copy(memory);
+    },
   };
 }
 
@@ -282,6 +289,70 @@ test('two pages start a real fight, move, land a hit and restart with the same s
     ['fight-ready', 'fight-recovering', 'fight-resumed']);
   assert.ok(!outside.heard.some(m => m.data.t === 'fight-resumed'));
   cold.leave({ ...game.room, players: [] }, game.room.players[0]);
+});
+
+test('a stale save repeats the missing decisions without granting the same wave rewards twice', { timeout: 12000 }, async t => {
+  const game = sandbox(t);
+  const a = await game.open('a', 4), b = await game.open('b');
+  const start = { t: 'fight', seed: 17, wave: 1, biome: 'crypt', party: [['a', 0, 'mage'], ['b', 1, 'ranger']] };
+  a.link.send('ctl', start, a.fs);
+  for (const p of [a, b]) p.link.send('ctl', { t: 'inrun' }, p.fs);
+  game.advance();
+  const events = p => p.heard.flatMap(m => m.data.x ?? []);
+  const world = () => a.heard.findLast(m => m.data.s)?.data.s;
+  const rewards = p => events(p).filter(e => e.k === 'loot' && e.w);
+  let seq = 0;
+  async function clearWave(player, wave) {
+    // Stop on the clear tick, before any reward timers fire.
+    for (let i = 0; i < 850; i++) {
+      const foes = world()?.e;
+      if (i % 8 === 0 && foes?.length) {
+        player.link.send('dmg', foes.map(([id]) => [++seq, id, 1000, 0, 0]), player.fs);
+        game.advance();
+      }
+      await game.step(1);
+      if (events(a).filter(e => e.k === 'clear').length === wave) return;
+    }
+    assert.fail('wave ' + wave + ' did not clear');
+  }
+  await clearWave(a, 1);
+  const saved = copy(game.room.memory);
+  await game.step(20);
+  const items = rewards(a);
+  assert.equal(items.length, LOOT.waveRewards(1) * 2);
+  a.link.send('ctl', { t: 'bank' }, a.fs);
+  b.link.send('ctl', { t: 'vote' }, b.fs);
+  game.advance();
+  await game.step(4);
+  assert.equal(world().r[0], 2, 'the players already saw the next wave');
+  await game.restart(saved);
+  for (let i = 0; i < 600 && !a.heard.some(m => m.data.t === 'fight-resumed'); i++) {
+    await game.step(1);
+    game.advance();
+  }
+  assert.ok(a.heard.some(m => m.data.t === 'fight-resumed'));
+  for (let i = 0; i < 50; i++) {
+    await game.step(1);
+    game.advance();
+  }
+  for (const p of [a, b]) {
+    assert.deepEqual(rewards(p), items, 'each reward reaches the player once');
+    assert.equal(events(p).filter(e => e.k === 'next').length, 1, 'one heal on Continue');
+    assert.deepEqual(p.closed, []);
+  }
+  assert.equal(world().r[0], 2);
+  assert.ok(game.room.memory.fight.inputs.some(([, i, [cmd]]) => !i && cmd === 'bank'));
+  assert.ok(game.room.memory.fight.inputs.some(([, i, [cmd]]) => i === 1 && cmd === 'vote'));
+  await clearWave(b, 2);
+  // A delayed retry from the previous wave cannot bank the remaining hero.
+  b.page.send([{ ch: 'ctl', data: { t: 'bank', decision: 1 }, to: b.fs }]);
+  await game.step(30);
+  assert.equal(game.room.memory.running, true);
+  assert.equal(rewards(b).length, items.length + LOOT.waveRewards(2));
+  b.link.send('ctl', { t: 'bank' }, b.fs);
+  game.advance();
+  await game.step(1);
+  assert.equal(game.room.memory.running, false);
 });
 
 test('duel hits go to the opponent while the room announces the winner', async t => {

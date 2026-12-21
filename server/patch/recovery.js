@@ -5,6 +5,7 @@ import { buildId } from './fight.js';
 // Leave room in the 512 KB JSON allowance for the last world, buffered controls and metadata.
 // Bound replay work independently of bytes, even for an empty room with no inputs.
 const MAX_BYTES = 400_000, MAX_TICKS = 1800, MAX_INPUTS = 12000;
+const DUEL_INTERVAL = 30;
 const STEPS_PER_TICK = 4, INPUTS_PER_TICK = 96;
 const encoder = new TextEncoder();
 const bytes = value => encoder.encode(JSON.stringify(value)).length;
@@ -18,9 +19,14 @@ export function saveStart(memory, origin, host, start) {
 }
 
 export function usable(save) {
-  return save?.buildId === buildId && Number.isSafeInteger(save.origin) && typeof save.host === 'string'
+  if (!save || !Number.isSafeInteger(save.ticks) || save.ticks < 0) return false;
+  if (save.start?.duel) {
+    const tick = save.ticks - save.ticks % DUEL_INTERVAL;
+    if (tick ? save.point?.tick !== tick : save.point !== undefined) return false;
+  } else if (save.point !== undefined || save.ticks > MAX_TICKS) return false;
+  return save.buildId === buildId && Number.isSafeInteger(save.origin) && typeof save.host === 'string'
     && save.start?.t === 'fight' && typeof save.loaded === 'boolean'
-    && countIn(save.attempts, 1) && countIn(save.ticks, MAX_TICKS) && countIn(save.size, MAX_BYTES)
+    && countIn(save.attempts, 1) && countIn(save.size, MAX_BYTES)
     && Array.isArray(save.inputs) && save.inputs.length <= MAX_INPUTS
     && (save.loaded || (!save.ticks && !save.inputs.length)) && bytes(save) <= 480_000;
 }
@@ -91,15 +97,23 @@ function advance(game) {
 }
 
 // Compare the referee's seats, hits and phase and the latest full snapshot before resuming.
-const stamp = (game, state) => JSON.stringify([state, game.world]);
+const stamp = (game, state, duel) => JSON.stringify([state, game.world, duel ?? game.events]);
 export function step(memory, game) {
   advance(game);
   const state = game.peer.state();
   const save = memory.fight;
   if (save) {
     save.ticks = game.tick;
-    save.mark = stamp(game, state);
-    if (game.tick > MAX_TICKS || save.mark.length > 20000) delete memory.fight;
+    const duel = save.start.duel ? game.peer.duelCheckpoint() : undefined;
+    save.mark = stamp(game, state, duel);
+    // Only the duel referee can be reconstructed without stepping the world. Keep at most a
+    // second of its inputs. A new journal starts exactly after this tick, including any later fall.
+    if (duel && game.tick % DUEL_INTERVAL === 0) {
+      save.point = { tick: game.tick, left: [...game.left], duel };
+      save.inputs = [];
+      save.size = bytes(save);
+    }
+    if ((!duel && game.tick > MAX_TICKS) || save.size > MAX_BYTES || save.mark.length > 20000) delete memory.fight;
   }
   return state.phase === 'over';
 }
@@ -107,6 +121,17 @@ export function step(memory, game) {
 // Replay exactly the saved ticks. Inputs received after the last saved tick belong to the next
 // step and must already be applied at handoff. Never publish historical grants, deaths or loot.
 export function catchUp(save, game) {
+  if (save.point && game.tick === 0) {
+    const { tick, left, duel } = save.point;
+    for (const id of left) {
+      if (!game.ids.includes(id)) throw Error('Invalid departed seat');
+      game.peer.left(id);
+      game.left.add(id);
+    }
+    game.peer.restoreDuel(duel);
+    game.tick = tick;
+    if (tick === save.ticks) verify(save, game);
+  }
   let remaining = INPUTS_PER_TICK;
   for (let n = 0; n < STEPS_PER_TICK; n++) {
     while (game.cursor < save.inputs.length) {
@@ -119,8 +144,13 @@ export function catchUp(save, game) {
     }
     if (game.tick === save.ticks) return true;
     advance(game);
-    if (game.tick === save.ticks && stamp(game, game.peer.state()) !== save.mark) throw Error('Fight diverged');
+    if (game.tick === save.ticks) verify(save, game);
     if (game.peer.bossesLoading()) break;
   }
   return false;
+}
+
+function verify(save, game) {
+  const duel = save.start.duel ? game.peer.duelCheckpoint() : undefined;
+  if (stamp(game, game.peer.state(), duel) !== save.mark) throw Error('Fight diverged');
 }

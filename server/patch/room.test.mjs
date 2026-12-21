@@ -5,6 +5,7 @@ import { Worker } from 'node:worker_threads';
 import assert from 'node:assert/strict';
 import { readdirSync, statSync } from 'node:fs';
 import { build } from 'vite';
+import { COOP, PVP } from '../../src/data/balance.ts';
 import { PROTOCOL } from '../../src/net/protocol.ts';
 import server from './dist/server/room.js';
 import { shareKeys } from './keys.ts';
@@ -257,17 +258,22 @@ test('a replay keeps hits, motion and inputs between ticks without repeating eve
   game.close();
 });
 
-test('a cleared wave retains votes without replaying the loot or issuing another result', async () => {
-  const game = makeRoom('cleared');
+async function clearFirstWave(game) {
   game.start(17);
   await game.ready();
   let seq = 0;
-  for (let i = 0; i < 80 && !game.sent.some(m => m.data.x?.some(e => e.k === 'cleared')); i++) {
+  for (let i = 0; i < 80 && !game.sent.some(m => m.data.x?.some(e => e.k === 'clear')); i++) {
     await game.step(8);
     const foes = game.sent.findLast(m => m.data.s)?.data.s.e ?? [];
     if (foes.length) game.say(0, foes.map(([id]) => [++seq, id, 1000, 0, 0]), 'dmg');
   }
   assert.ok(game.sent.some(m => m.data.x?.some(e => e.k === 'loot')));
+  assert.ok(game.sent.some(m => m.data.x?.some(e => e.k === 'clear')));
+}
+
+test('a cleared wave retains votes without replaying the loot or issuing another result', async () => {
+  const game = makeRoom('cleared');
+  await clearFirstWave(game);
   game.say(0, { t: 'vote' });
   await game.step(3);
   assert.deepEqual(game.sent.findLast(m => m.data.s).data.s.v, [0]);
@@ -281,6 +287,36 @@ test('a cleared wave retains votes without replaying the loot or issuing another
     run.close();
   }
   assert.deepEqual(fresh.sent, game.sent);
+});
+
+test('a bank and a Continue received during a restart settle once and never repeat loot', async () => {
+  const game = makeRoom('bank');
+  await clearFirstWave(game);
+  await game.step(90);
+  assert.equal(game.sent.findLast(m => m.data.s).data.s.r[1], 2);
+  const fresh = await restart(game);
+  for (const run of [fresh, game]) {
+    run.say(0, { t: 'bank' });
+    run.say(1, { t: 'vote' });
+  }
+  fresh.say(0, { t: 'bank' });
+  await fresh.resume();
+  game.sent.length = 0;
+  await game.step(45);
+  await fresh.step(45);
+  const events = fresh.sent.flatMap(m => m.data.x ?? []);
+  assert.deepEqual(events.filter(e => e.k === 'out'), [{ k: 'out', s: 0, o: 'banked' }]);
+  assert.deepEqual(events.filter(e => e.k === 'next').map(e => e.w), [2]);
+  assert.ok(!events.some(e => e.k === 'loot' || e.k === 'over'));
+  assert.deepEqual(fresh.sent, game.sent);
+  const later = await restart(fresh);
+  await later.resume();
+  fresh.sent.length = 0;
+  await fresh.step(90);
+  await later.step(90);
+  assert.deepEqual(later.sent, fresh.sent);
+  assert.ok(later.sent.every(m => !m.data.x?.some(e => e.k === 'out' || e.k === 'loot' || e.k === 'next')));
+  for (const run of [game, fresh, later]) run.close();
 });
 
 test('Versus recovers possession, denies a second claim and releases a disconnected mob', async () => {
@@ -353,20 +389,85 @@ test('duel countdown and falls are replayed silently, the match ends once', asyn
   game.close();
 });
 
-test('a minute of duel time restores and the next tick retires the journal without stopping play', async () => {
-  const game = makeRoom('minute');
-  game.start(13, { ground: 'crypt', aSide: 1, wins: 3, gear: true, parts: [[0, 0], [1, 1]] });
+test('a full 2v2 round recovers the life tiebreak, then a pending fall and the score', { timeout: 12000 }, async t => {
+  const game = makeRoom('long-duel', ['host', 'two', 'three', 'four']);
+  const duel = { ground: 'crypt', aSide: 2, wins: 3, gear: true, parts: [[0, 0], [1, 0], [2, 1], [3, 1]] };
+  const party = game.room.players.map(({ id }, i) => [id, i, 'mage']);
+  game.say(0, { t: 'fight', seed: 13, biome: 'crypt', wave: 1, party, duel });
+  party.forEach((_, i) => game.say(i, { t: 'inrun' }));
   await game.ready();
-  await game.step(1800);
-  assert.equal(game.room.memory.fight.ticks, 1800);
+  const seconds = PVP.roundTime + PVP.countdown - 1;
+  let peak = 0, reports = 0;
+  for (let tick = 0; tick < seconds * 30; tick++) {
+    if (tick % 3 !== 2) party.forEach((_, i) => {
+      game.say(i, { t: tick, x: i + tick / 100, z: -1, run: 1, duelLife: i === 3 ? 0.2 : 0.9 }, 'pl');
+      reports++;
+    });
+    if (tick % 30 === 29) peak = Math.max(peak, Buffer.byteLength(JSON.stringify(game.room.memory)));
+    await game.step(1);
+    if (!game.room.memory.fight) assert.fail('lost recovery after ' + (tick + 1) + ' ticks');
+  }
+  assert.equal(game.sent.at(-1).data.t, 'dfight');
+  const size = Buffer.byteLength(JSON.stringify(game.room.memory));
+  assert.equal(reports, seconds * COOP.sendRate * 4);
+  t.diagnostic(`${reports} reports in ${seconds}s, ${size} saved bytes, ${peak} peak before checkpoints`);
+  assert.ok(size < 10000 && peak < 10000);
   const fresh = await restart(game);
   await fresh.resume();
-  await fresh.step(1);
-  assert.deepEqual(fresh.room.memory, { running: true });
-  fresh.say(0, { t: 'dquit' });
-  assert.equal(fresh.sent.at(-1).data.t, 'dend');
-  fresh.close();
-  game.close();
+  game.sent.length = 0;
+  for (const run of [game, fresh]) {
+    await run.step(300);
+    assert.deepEqual(run.sent.find(m => m.data.t === 'dwon').data.score, [1, 0]);
+    assert.equal(run.sent.at(-1).data.t, 'dfight');
+    run.say(0, { a: [{ t: 'died' }] }, 'ev');
+    await run.step(3);
+    run.say(1, { a: [{ t: 'died' }] }, 'ev'); // between ticks
+  }
+  assert.deepEqual(fresh.sent, game.sent);
+  const again = await restart(fresh);
+  await again.resume();
+  game.sent.length = 0;
+  await game.step(30);
+  await again.step(30);
+  assert.deepEqual(again.sent, game.sent);
+  assert.deepEqual(again.sent.map(m => m.data.score), [[1, 1]]);
+  for (const run of [game, again]) {
+    for (let round = 3; round <= 4; round++) {
+      await run.step(210);
+      assert.equal(run.sent.at(-1).data.t, 'dfight');
+      for (const i of [2, 3]) run.say(i, { a: [{ t: 'died' }] }, 'ev');
+      await run.step(30);
+    }
+    await run.step(120);
+    assert.deepEqual(run.sent.filter(m => m.data.t === 'dend').map(m => m.data.score), [[3, 1]]);
+    assert.deepEqual(run.room.memory, { running: false });
+  }
+  assert.deepEqual(again.sent, game.sent);
+  for (const run of [game, fresh, again]) run.close();
+});
+
+test('a duel checkpoint keeps a departure and rejects a changed life share', async () => {
+  const game = makeRoom('seats', ['host', 'guest', 'watcher']);
+  const parts = [[0, 0], [1, 1], [2, 'watch']];
+  game.say(0, { t: 'fight', seed: 19, biome: 'crypt', wave: 1,
+    party: game.room.players.map(({ id }, i) => [id, i, 'mage']),
+    duel: { ground: 'crypt', aSide: 1, wins: 3, gear: true, parts } });
+  game.say(1, { t: 'inrun' });
+  await game.ready();
+  game.handlers.leave(game.room, game.room.players.pop());
+  await game.step(150);
+  const fresh = await restart(game);
+  fresh.say(1, { a: [{ t: 'died' }] }, 'ev'); // on the way when the server paused
+  await fresh.resume();
+  await fresh.step(30);
+  assert.deepEqual(fresh.sent.map(m => m.data.score), [[1, 0]]);
+  const memory = structuredClone(game.room.memory);
+  memory.fight.point.duel.heroes[0].life = 0.125;
+  const broken = await restart(game, memory);
+  await broken.step(300);
+  assert.deepEqual(broken.sent.map(m => m.data.t), ['fight-recovering', 'restart-required']);
+  assert.deepEqual(broken.room.memory, { running: false });
+  for (const run of [game, fresh, broken]) run.close();
 });
 
 test('missing, stale, divergent and oversized histories cancel once without granting a result', async () => {

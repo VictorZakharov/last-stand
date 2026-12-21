@@ -1,20 +1,40 @@
-// Local Patch trial. The live graph is a cache. Only the bounded replay and controls waiting
-// for the arena are persisted, as JSON. No callback holds an SDK room or player handle.
+// Local Patch trial. The live graph is a cache. Persist only the duel checkpoint, bounded
+// replay and buffered controls as JSON. No callback holds an SDK room or player handle.
 import { expire, FIGHT, forget, messages, sendReliable, updates } from './route.js';
 import { createFight } from './fight.js';
 import { catchUp, input, play, saveStart, step, usable } from './recovery.js';
 
 const live = new Map();
 
+// Rebuild these counts during silent replay too. Room saves can lag behind the pages. A wave's
+// timed rewards may still arrive after Continue. Count those by clear, ordinary drops by start.
+function numberEvents(counts, events) {
+  for (const event of events) {
+    if (event.k === 'clear' || event.k === 'next') {
+      event.receipt = [event.k, 0, ++counts[event.k]];
+    } else if (event.k === 'loot') {
+      const key = (event.w ? 'reward' : 'drop') + event.s;
+      const wave = event.w ? counts.clear : counts.next;
+      const prior = counts[key];
+      const n = prior?.wave === wave ? prior.n + 1 : 1;
+      counts[key] = { wave, n };
+      event.receipt = [key, wave, n];
+    }
+  }
+}
+
 function create(origin) {
   const game = {
-    origin, tick: 0, cursor: 0, out: [], ids: [], left: new Set(), loading: null, replay: false,
+    origin, tick: 0, cursor: 0, events: { clear: 0, next: 0 }, out: [], ids: [], left: new Set(), loading: null, replay: false,
   };
   const now = () => game.tick * 1000 / 30;
   game.peer = createFight({
     self: FIGHT, now, date: () => origin + Math.floor(now()),
     send(ch, data, to) {
-      if (ch === 'w' && data.s) game.world = data.s;
+      if (ch === 'w') {
+        if (data.s) game.world = data.s;
+        if (data.x) numberEvents(game.events, data.x);
+      }
       if (!game.replay || ch === 'hello') game.out.push({ ch, data, to });
     },
   });
@@ -32,7 +52,7 @@ function prepare(game, host, start, players) {
   const steps = game.peer.startSteps(start, host);
   if (steps.next().done) return false;
   game.ids = ids;
-  game.heroes = party.length;
+  game.slots = party.map(row => row[1]);
   game.key = versus?.key;
   game.host = host;
   game.loading = { steps, wait: 0 };
@@ -83,14 +103,20 @@ function load(room, game) {
   }
 }
 
-// At most one placement and one exit per member while the game is paused. A disconnect wins.
-// A client waits for ready/resumed before sending combat inputs.
+// Reliable decisions can still be in flight when players receive the pause. Keep one per seat.
+// A disconnect wins. Ignore early decisions during the original arena build.
 function hold(memory, i, action) {
   const row = (memory.waiting ??= {})[i] ??= {};
   switch (action[0]) {
     case 'left': row.left = true; break;
     case 'inrun': row.ready = true; break;
     case 'pl': row.placed = action; break;
+    case 'bank': case 'vote':
+      if (memory.fight?.loaded && row.choice?.[0] !== 'bank') row.choice = action;
+      break;
+    case 'died':
+      if (memory.fight?.loaded && memory.fight.start.duel) row.fell = true;
+      break;
     case 'abandon': case 'dquit': case 'returned': row.exit = action; break;
   }
 }
@@ -103,6 +129,7 @@ function ready(room, game) {
     fight.loaded = true;
     fight.attempts = 0;
   }
+  const cleared = resumed && game.peer.state().phase === 'cleared';
   for (const [i, id] of game.ids.entries()) {
     const row = waiting?.[i];
     if (!row || game.left.has(id)) continue;
@@ -110,6 +137,8 @@ function ready(room, game) {
     if (row.ready) play(room.memory, game, i, ['inrun']);
     if (row.placed) play(room.memory, game, i, row.placed);
     if (row.exit) play(room.memory, game, i, row.exit);
+    else if (row.fell) play(room.memory, game, i, ['died']);
+    else if (cleared && row.choice) play(room.memory, game, i, row.choice);
   }
   delete room.memory.waiting;
   notify(room, game, resumed ? 'fight-resumed' : 'fight-ready');
@@ -117,7 +146,9 @@ function ready(room, game) {
 
 function notify(room, game, t) {
   const to = game.ids.filter(id => !game.left.has(id) && room.players.some(p => p.id === id));
-  game.out.push({ ch: 'ctl', data: { t }, to });
+  const data = { t };
+  if (t === 'fight-resumed' && game.peer.state().phase === 'cleared') data.decision = game.events.clear;
+  game.out.push({ ch: 'ctl', data, to });
   flush(room, game);
 }
 
@@ -159,7 +190,14 @@ function hear(room, player, msg) {
   }
   const i = game.ids.indexOf(player.id);
   if (!room.memory.running || i < 0 || game.left.has(player.id)) return;
-  const action = input(msg.ch, msg.data, i < game.heroes, game.key);
+  const action = input(msg.ch, msg.data, i < game.slots.length, game.key);
+  // The page may have seen its choice acknowledged after the last save. A retry is valid
+  // only while the same decision is still open. Never bank someone in a later wave.
+  if (msg.data?.decision !== undefined && (action?.[0] === 'vote' || action?.[0] === 'bank')) {
+    if (game.loading || game.replay || msg.data.decision !== game.events.clear) return;
+    const state = game.peer.state();
+    if (state.phase !== 'cleared' || state.heroes.find(p => p.slot === game.slots[i])?.out) return;
+  }
   if (game.loading || game.replay) {
     if (action) hold(room.memory, i, action);
     return;

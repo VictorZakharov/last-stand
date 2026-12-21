@@ -27,6 +27,9 @@ The ordinary web build, fight worker and deployments do not read this folder.
   The queue closes at more than 256,000 bytes, including framing. Send each welcome roster once plus
   the explicit id assignments. Deriving those from the roster would reserve players who already returned.
   The 63-reservation test dropped from 167,185 to 5,440 bytes. Keep the native welcome format in session.ts.
+  A restored save can predate events already seen by a page. Keep its highest clear, next, drop and
+  wave reward counts across recovery. Only a new fight-ready resets them. Retry a choice only for the
+  same clear. These counters last for one open link. They do not prove a permanent bank deposit.
 - `player.config.ts` starts from the web config but serves play.html as index.html in this folder's
   ignored dist. The player build goes first because it clears that folder. The SDK provides rooms at
   runtime. Never switch a web build to Patch with a query parameter. Keep cloud, stats, uploads and the
@@ -43,14 +46,20 @@ The ordinary web build, fight worker and deployments do not read this folder.
   Replay up to four steps and 96 inputs per tick, discarding historical sends. Compare the last full world
   and referee state before resuming. A fresh fight needs its own clock and foe ids. Changes to the simulation
   or handlers invalidate existing saves. A missing record, a mismatch or two interrupted attempts cancel once.
-  Stop recording past 1,800 steps, 12,000 inputs or 400,000 bytes. The live fight continues. Never use a
-  partial log. The [SDK](https://docs.patch.gg/game-sdk) can lose the most recent second of changes.
+  Rack duels save the referee every 30 steps and replay only the tail, including inputs between ticks.
+  Rebuild the arena, remove the departed seats, restore the checkpoint and verify before resuming.
+  The 60-second cutoff still applies to waves. A journal also stops at 12,000 inputs or 400,000 bytes.
+  The live fight continues. Never use a partial log. The [SDK](https://docs.patch.gg/game-sdk) can lose
+  the most recent second of changes.
 - `room.js` implements the server handlers. Keep SDK room and player handles inside their handler. Only plain
   data belongs in room.memory. This trial handles a single party. Clients should pause combat on
   `fight-recovering` until `fight-ready` (interrupted setup) or `fight-resumed` (ongoing match).
   A validated start reserves the room while loading. A builder piece gets three ticks of budget, the wall up
   to three pieces a tick. Clocks can stand still within a handler. Keep each step bounded by work. Only the
   last placement, ready and exit per member survive setup. Combat starts a tick after `fight-ready`.
+  During recovery keep in-flight falls in duels and choices on a cleared wave. Count rewards by clear
+  because their timers can still fire after Continue. Number ordinary drops by the wave's start. Rebuild
+  these counters even on silent replay. The event is `clear`, the phase is `cleared`.
 - `route.js` routes both SDK channels. Patch's message handler receives even private sends. Use the SDK's
   player id, honor recipient lists and keep the referee (`$fight`) separate from players. Server messages
   reach the page with a null sender. A forwarded peer message carries its server-assigned sender inside.
