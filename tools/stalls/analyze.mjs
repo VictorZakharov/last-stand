@@ -712,7 +712,9 @@ function loadingFramesOf(record, traced, from, revealedAt, listedMs) {
   const stalls = frames
     .filter((frame) => frame.ms >= listedMs)
     .map((frame) => ({ ...stallOf(frame, record, traced, links), at: (frame.at - from) / 1000 }));
-  return { count: frames.length, over: over.length, longest, stalls,
+  const gust = record.phases.find(phase => phase.name === 'the logo blown away');
+  const sparkToGust = gust && record.sparkAt != null ? gust.at - record.sparkAt : null;
+  return { count: frames.length, over: over.length, longest, stalls, sparkToGust,
     bar: barOf(frames, record.paint['first-contentful-paint'], revealedAt) };
 }
 

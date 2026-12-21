@@ -71,6 +71,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md); each direct
   `page.mjs`): from the first step to the reveal, the frames over 6.94 ms, the longest and those held 50 ms or more,
   how long the bar stood still, whether it went back and when it crossed halfway from first paint to reveal.
   Read the horizontal translation of `.ld-fill` against its width. The scale in the first matrix entry is always one.
+  For a pause at 100%, read `staff spark to gust` on both visits. It times `.charged` to `.blowing` directly.
+  The bar targets 100% before it gets there, and the lobby appears 1.2 s after the gust starts.
   `--boot-video --seconds 2` saves each visit through the handoff using the lab's normal-speed encoder.
   The frames are the main thread's: the bar moves on the compositor (`loading.ts` `paceBar`), so a frame held
   here may still have shown it moving. What the player sees is the compositor's frames, listed under `--film-boot`

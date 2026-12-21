@@ -166,7 +166,7 @@ import { updateLowLife } from './core/lowLife';
 import { programsCompiledInGame } from './core/shaders';
 import { BIOMES, BIOME_IDS } from './data/biomes';
 import { CLASSES, CLASS_IDS } from './data/classes/index';
-import { finishLoadingBar, startLoading, loadingStep, loadingDone, loadingFailed, loadingLeft, lobbyLaidOut, prepareExit, seeThroughLoading } from './ui/loading';
+import { startLoading, loadingStep, loadingDone, loadingFailed, loadingLeft, lobbyLaidOut, prepareExit, seeThroughLoading } from './ui/loading';
 import { preloadTextures } from './core/textures';
 import { tickItemGlow } from './core/materials';
 import { preloadHands } from './entities/models/hands';
@@ -573,9 +573,6 @@ async function boot() {
     // A second check from the default camera would also draw the practice samples.
     if (firstVisit) return;
     await prepareFirstScene();
-    // On return there is no hall to build. Overlap the charge with the
-    // covered village draws, keeping the complete-frame check before reveal.
-    finishLoadingBar();
     // The village's grid builds in slices. Start it before the first live frame has to
     // share its budget with both pathfinding and the lobby's models.
     prepareWalks(HERO_RADIUS);
@@ -616,7 +613,6 @@ async function boot() {
     seeThroughLoading(false);
   }
   await loadingStep('Lighting the lobby');
-  if (warmView) finishLoadingBar();
   // the lobby renders behind the loading screen (to settle) but only starts moving at the
   // reveal, so its opening camera zoom is seen. (Placed before the last wait, which draws what it shows: placed
   // after it, a phone's lobby opened on a view the wait never drew, beige where its ground's pipelines were still
