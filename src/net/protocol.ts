@@ -7,6 +7,7 @@
 // sorted
 const PARTS = [
   'afk-1: a player away from the game, StateMsg afk (net/afk.ts)',
+  'ai-heroes-1: a Versus room\'s AI heroes, the welcome\'s vai and val, a departure\'s ai and aiLevel, their state and actions on ctl aip and aie from the game that simulates them (game/aiHeroes.ts)',
   'base-41: every message as of PROTOCOL 41, the last number bumped by hand (net/AGENTS.md tells their history)',
   'befriend-1: a partner in the room asked to be friends, ctl fr? (the asker\'s friend code), fry (a yes, with the other\'s code) and frn (a no, and why) (net/befriend.ts)',
   'bellwarden-2: the Bell-Warden as the Cantor guard alone, its toll and its swing, enemy fx toll and bellSwing (entities/bosses/bellwarden.ts)',

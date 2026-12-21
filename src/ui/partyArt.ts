@@ -98,6 +98,14 @@ const CLASS_MARKS: Record<string, (c: CanvasRenderingContext2D) => void> = {
     c.closePath();
     c.fill();
   },
+  // (a Versus foe player's: a horned head, the foes' side, in place of a hero's class)
+  foes: (c) => {
+    line(c, 0.34, 0.5, 0.16, 0.12, 0.11, 'round');
+    line(c, 0.66, 0.5, 0.84, 0.12, 0.11, 'round');
+    c.beginPath();
+    c.arc(0.5, 0.6, 0.24, 0, Math.PI * 2);
+    c.fill();
+  },
   mage: (c) => {
     line(c, 0.2, 0.84, 0.58, 0.4, 0.13, 'round');
     c.beginPath();

@@ -50,7 +50,9 @@ import { fireShare, heroFire, setHeroFireNet } from '../game/friendlyFire';
 import { foeFire, foeFireShare } from '../combat/foeFire';
 
 import { setChatNet, chatNote, clearChat } from './chat';
-import { Departures, type Departure } from './expeditions';
+import { Departures, heroCount, leaderOf, type Departure } from './expeditions';
+import { aiHeroes, aiHeroesHandedOn, aiHeroSpecs, endAiHeroes, startAiHeroes } from '../game/aiHeroes';
+import { aiLevelOf, type AiLevelId } from '../data/aiHeroes';
 import { fittestFirst, msOf, type Fitness } from './groupLeader';
 import { hearersOf } from './villageReports';
 import { MACHINE } from './machinePower';
@@ -68,7 +70,7 @@ import { PROTOCOL } from './protocol';
 import { cleanRecord } from '../chess/rating';
 import { setTavernLink } from './tavernLink';
 import { partnerWatches, readWatch, runToWatch, watchingRun, type RunWatch } from './watchJoin';
-import { heardSide, onMobSide, readVersusWelcome, setVersusNet, sideLeft, versusOn, versusReset, versusRoom, versusSaid,
+import { aiCountOf, heardSide, possessionsLeft, onMobSide, readVersusWelcome, setVersusNet, sideLeft, versusOn, versusReset, VERSUS, versusRoom, versusSaid,
   versusWelcome } from './versus';
 import { stepNow } from '../core/steadySteps';
 import { formLeft, formOfPartner } from '../combat/colossusState';
@@ -92,6 +94,9 @@ export interface RoomPlan {
   foeFire?: number;
   /** a Versus room (net/versus.ts): its mob team possesses the foes; none, PvE */
   versus?: boolean;
+  /** a Versus room's heroes the game plays (game/aiHeroes.ts) and how well */
+  ai?: number;
+  aiLevel?: AiLevelId;
 }
 /** the most a room's name may be (characters, as the relay keeps it) */
 export const ROOM_NAME_MAX = 32;
@@ -223,7 +228,7 @@ const departures = new Departures();
 let active: Departure | undefined;
 let originalSlot = 0;
 const villageSlot = () => active ? originalSlot : G.player.slot;
-const simulator = () => (active ? active.fs || active.party[0] : fightPeer(session.hostId));
+const simulator = () => (active ? active.fs || leaderOf(active) : fightPeer(session.hostId));
 export const onExpedition = () => !!active;
 export const occupied = (id: string) => departures.occupied.get(id)?.biome;
 export const unavailable = (id: string) => !!occupied(id) || !!session.peers.get(id)?.inRun;
@@ -251,7 +256,9 @@ export function takePortal(party: string[], biome: BiomeId, wave: number, soloTa
 }
 
 function arrange(from: string, party: string[], biome: BiomeId, wave: number, table?: unknown): void {
-  if (!link || role.current !== 'host' || !Array.isArray(party) || party[0] !== from ||
+  // (a mob player may lead a Versus room's run with AI heroes and no human one: game/aiHeroes.ts)
+  const aiLed = Array.isArray(party) && !party.length && versusOn() && versusRoom.ai > 0 && onMobSide(from);
+  if (!link || role.current !== 'host' || !Array.isArray(party) || (party[0] !== from && !aiLed) ||
       !BIOME_IDS.includes(biome) || !Number.isSafeInteger(wave) || wave < 1 || wave > 100000) return;
   // A private table may reserve only the sender. Party training still uses sendStart.
   const soloTable = table === undefined ? undefined : readTrainingOpts(table);
@@ -261,10 +268,16 @@ function arrange(from: string, party: string[], biome: BiomeId, wave: number, ta
   // (a group no server takes is led by its fittest machine, its game simulating the fight: net/groupLeader.ts)
   // (a Versus party takes every mob player free in the village along, net/versus.ts; its fight is its leader's)
   const mobs = versusOn() && !soloTable ? mobPlayers(party) : [];
-  const fs = party.length > 1 && !mobs.length ? freeServer() : '';
+  const ai = versusOn() && !soloTable ? Math.min(versusRoom.ai, VERSUS.heroes - party.length) : 0;
+  if (aiLed && !mobs.includes(from)) return;
+  const fs = party.length > 1 && !mobs.length && !ai ? freeServer() : '';
   const led = fs ? party : fittestFirst(party, fitnessOf);
   const d: Departure = { party: led, biome, wave, soloTable, key: crypto.randomUUID(), seed: Math.floor(Math.random() * 2 ** 31) };
-  if (mobs.length) d.mobs = mobs;
+  if (mobs.length) d.mobs = aiLed ? [from, ...mobs.filter((id) => id !== from)] : mobs;
+  if (ai > 0) {
+    d.ai = aiHeroSpecs(ai, wave, versusRoom.level, d.seed);
+    d.aiLevel = versusRoom.level;
+  }
   if (fs) d.fs = fs;
   // A legacy run (including dedicated fights and duels) owns the entire village.
   if ((!active && G.mode === 'run') || !departures.reserve(d, id =>
@@ -308,7 +321,7 @@ function groupStart(d: Departure): FightStart {
 function depart(d: Departure): void {
   // (a mob player plays the fight as its guest, his hero out of it from the start: his slot after the heroes')
   const mob = d.mobs?.indexOf(selfId()) ?? -1;
-  const index = mob >= 0 ? d.party.length + mob : d.party.indexOf(selfId());
+  const index = mob >= 0 ? heroCount(d) + mob : d.party.indexOf(selfId());
   for (const id of d.party) {
     const peer = session.peers.get(id);
     if (peer) peer.inRun = true;
@@ -318,7 +331,8 @@ function depart(d: Departure): void {
     active = d;
     // (on the room's server, every game of the group plays the fight as its guest, its leader's too)
     const onServer = !!d.fs && d.party.length > 1 && !!link?.isServer(d.fs);
-    expedition.role = d.party.length === 1 && !d.mobs?.length ? 'solo' : index === 0 && !onServer ? 'host' : 'guest';
+    const alone = d.party.length === 1 && !d.mobs?.length && !d.ai?.length;
+    expedition.role = alone ? 'solo' : leaderOf(d) === selfId() && !onServer ? 'host' : 'guest';
     if (onServer) groupFightOn(d.fs as string);
     else serverFightOff();
     hostSync();
@@ -341,6 +355,8 @@ function depart(d: Departure): void {
     }
     actions = [];
     syncReadying();
+    // (the run's AI heroes in the slots after the party's, driven by the game that runs the fight)
+    startAiHeroes(d.ai, d.aiLevel, d.party.length, d.seed, leaderOf(d) === selfId() && !onServer);
     placeSpawns();
     const table = d.party.length === 1 ? d.soloTable : undefined;
     hooks.startRun(d.biome, d.wave, d.seed, !!table, table ? readTrainingOpts(table) : fairTrainingOpts());
@@ -350,6 +366,8 @@ function depart(d: Departure): void {
 }
 
 function returned(id: string, key: string): void {
+  // (a mob team's leader back in the village: the next of it in the run takes its AI heroes' fight on)
+  if (active?.key === key) aiFightHandedOn(id);
   if (!departures.release(id, key)) return;
   const peer = session.peers.get(id);
   if (peer) {
@@ -372,6 +390,7 @@ export function returnToVillage(): void {
   expedition.role = null;
   serverFightOff();
   G.player.slot = originalSlot;
+  endAiHeroes();
   stopSync();
   actions = [];
   for (const peer of session.peers.values()) {
@@ -585,6 +604,8 @@ export async function hostRoom(tag: string, plan: RoomPlan = { kind: 'private', 
   foeFire.share = foeFireShare(plan.foeFire);
   versusReset();
   versusRoom.on = plan.versus === true;
+  versusRoom.ai = versusRoom.on ? aiCountOf(plan.ai) : 0;
+  versusRoom.level = aiLevelOf(plan.aiLevel);
   cardSent = '';
   role.current = 'host';
   G.player.slot = 0;
@@ -658,7 +679,7 @@ function groupServerGone(): void {
   netLog('the group\'s fight server left the room');
   fightServer.all.delete(d.fs ?? '');
   d.fs = undefined;
-  const leads = d.party[0] === selfId();
+  const leads = leaderOf(d) === selfId();
   expedition.role = leads ? 'host' : 'guest';
   if (G.mode === 'run' && G.run) {
     fightServer.group = '';
@@ -668,6 +689,44 @@ function groupServerGone(): void {
   }
   serverFightOff();
   for (const peer of session.peers.values()) if (d.party.includes(peer.id)) peer.readying = false;
+}
+
+/** Whether this game's mob team fights on without it: a Versus group of AI heroes alone with another of its mob
+ *  team still in the run, who takes its fight on as this game leaves (`aiFightHandedOn` on his game). */
+export function mobTeamFightsOn(): boolean {
+  const d = active;
+  if (aiHandOnFaults.endRun) return false;
+  return !!d && !d.party.length && !!d.mobs?.some((id) => id !== selfId() && departures.together(id, d.key));
+}
+
+/** the lab's canary alone: a mob team's leader leaving ends the AI heroes' run, as it did before */
+export const aiHandOnFaults = { endRun: false };
+
+/** A Versus group of AI heroes alone (no human hero: its leader its first mob player, whose game simulates the
+ *  fight) whose mob player `gone` left the run or the room: he's off its mob team, and if he led it the next of it
+ *  still in the run takes the fight on, his game driving the AI heroes and simulating the foes from where its copies
+ *  stand (`fightHandedOn`, as a group's server gone hands it on), the others following it. Before, the run ended for
+ *  the whole mob team as its leader left. Returns whether the fight was handed on (false: he led no such fight, or
+ *  no one is left to take it). */
+function aiFightHandedOn(gone: string): boolean {
+  const d = active;
+  if (!d || d.party.length || !d.mobs?.includes(gone) || gone === selfId()) return false;
+  const led = leaderOf(d) === gone;
+  const rest = d.mobs.filter((id) => id !== gone && departures.together(id, d.key));
+  const fighting = G.mode === 'run' && G.run && G.run.phase !== 'over' && aiHeroes().some((p) => p.inRun);
+  if (!rest.length) return false;
+  d.mobs = d.mobs.filter((id) => id !== gone);
+  possessionsLeft(gone);
+  if (!led || !fighting) return false;
+  d.mobs = [...rest, ...d.mobs.filter((id) => !rest.includes(id))];
+  const leads = leaderOf(d) === selfId();
+  expedition.role = leads ? 'host' : 'guest';
+  fightHandedOn(leads);
+  aiHeroesHandedOn(leads, d.seed);
+  netLog(leads ? 'the mob team\'s leader left: this game runs the AI heroes\' fight' : 'the mob team\'s leader left: its next runs the fight');
+  chatNote(leads ? 'The mob team\'s leader left: your game runs this fight now.' : 'The mob team\'s leader left: the next of the team runs this fight now.');
+  hooks.changed();
+  return true;
 }
 
 /** Joins room `code` as `tag`, with the room's `password` if it's locked (the host refuses a tag the room already
@@ -1009,7 +1068,7 @@ function onControl(from: string, m: Record<string, unknown>): void {
       // (the room's friendly fire, as its host set it: game/friendlyFire.ts)
       heroFire.share = fireShare(m.ff);
       foeFire.share = foeFireShare(m.fff);
-      readVersusWelcome(m.vs);
+      readVersusWelcome(m.vs, m.vai, m.val);
       if (G.mode === 'menu' && !warTableChosen() && BIOME_IDS.includes(session.biome)) G.arena.setBiome(session.biome);
       // (the village lit by the host's clock: the party stands in the same light)
       if (typeof m.tz === 'number') setHostOffset(m.tz);
@@ -1519,7 +1578,7 @@ function peerLeft(id: string, heir = ''): void {
   const peer = session.peers.get(id);
   if (!peer) return;
   const wasHost = id === session.hostId;
-  const led = active?.party[0] === id;
+  const led = !!active && leaderOf(active) === id && !aiFightHandedOn(id);
   departures.occupied.delete(id);
   if (led) {
     if (G.mode === 'run') hooks.hostGone();
@@ -1606,7 +1665,7 @@ const SPAWN_ROW = 8;
 function placeSpawns(): void {
   const highest = Math.max(0, ...G.players.map((p) => p.slot + 1));
   const most = Math.min(COOP.villagePlayers, Math.max(COOP.maxPlayers, highest));
-  const n = Math.min(SPAWN_ROW, active?.party.length ?? (role.current === 'solo' ? 1 : most));
+  const n = Math.min(SPAWN_ROW, active ? heroCount(active) : role.current === 'solo' ? 1 : most);
   for (const p of G.players) {
     const along = p.slot % SPAWN_ROW;
     const row = Math.floor(p.slot / SPAWN_ROW);

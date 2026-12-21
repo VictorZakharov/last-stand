@@ -36,22 +36,40 @@ export const readying = { guests: [] as string[] };
 /**
  * Whether this game, its own player out of the run, still runs the fight for partners playing on: the host's, until
  * the run is over. It can't go back to the lobby before them (it did, from the pause menu's Leave the run held a
- * second time: the guests' fight stopped where it stood, no wave to come and no end to send them back).
+ * second time: the guests' fight stopped where it stood, no wave to come and no end to send them back). An AI hero
+ * driven here (`bot`) is no partner: its fight ends with this game's leaving (`aiHeroesLeave`).
  */
 export const runsOthersFight = (): boolean =>
   fightHost() && G.mode === 'run' && !!G.run && G.run.phase !== 'over' && !G.player.inRun
-  && G.players.some((p) => !p.local && p.inRun);
+  && G.players.some((p) => !p.local && !p.bot && p.inRun);
 
 /** This game runs the world: always in the lobby (each practises on its own dummies), in a run unless a guest. */
 export const simulates = (): boolean => G.mode === 'menu' || fightRole() !== 'guest';
 
 /** Whether a player's skill deals its damage to the foes here: only its own game's (a partner's casts
- *  are replayed for show; its own game reports what they hit, net/sync). */
-export const dealsDamage = (by: Player): boolean => by.local;
+ *  are replayed for show; its own game reports what they hit, net/sync), an AI hero's the game that drives him. */
+export const dealsDamage = (by: Player): boolean => by.driven;
 
 /** Whether a heal on `on` counts here: a hero is healed by his own game, as its screen shows the heal on him (a
  *  partner's healing beam is replayed here as every skill is), the way a blow on him is his own game's. */
-export const healsHere = (on: Player): boolean => on.local;
+export const healsHere = (on: Player): boolean => on.driven;
+
+/** The heroes a foe's attack is judged against on this game: its own player's, and the AI heroes it drives (Versus,
+ *  game/aiHeroes.ts). Each game judges the heroes it moves, as their screens would show the blow. */
+export const heroesJudgedHere = (): Player[] => G.players.filter((p) => p.driven);
+
+/** The hero judged here nearest (x, z) that's up, for an attack that follows one (a beam swung after him): this game's
+ *  own while he's up, as before AI heroes, else the nearest AI hero it drives; this game's own (down or out) if none. */
+export function heroJudgedNear(x: number, z: number): Player {
+  if (G.player.active) return G.player;
+  let best = G.player, near = Infinity;
+  for (const p of G.players) {
+    if (!p.driven || !p.active) continue;
+    const d = Math.hypot(p.pos.x - x, p.pos.z - z);
+    if (d < near) { near = d; best = p; }
+  }
+  return best;
+}
 
 /** Whether a player's skill wears the props down here: in a run where the fight is simulated (the
  *  props are the host's), in the lobby only the local player's. */

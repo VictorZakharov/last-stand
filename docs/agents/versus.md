@@ -28,11 +28,34 @@ protocol's part `versus-1`.
   off (`playsMobs` in `ui/coop.ts`'s run HUD). `game/versus.ts`'s `versusFocus` is the camera's first word
   (`cameraFocus` in main.ts): a free camera from above, flown with the hero's keys at `FLY` m/s inside the arena, the
   world greyed (`engine/greyGrade.ts`: the grade's saturation, a uniform, so nothing compiles), eased back to colour
-  at `GREY_RATE` a second as a foe is taken.
+  at `GREY_RATE` a second as a foe is taken. **The heroes and foes keep their colour in it** (from play: "highlight
+  all foes and hero in their natural color, to make it easier to see, but keep environment greyscale"): while it's
+  grey a body built from a kit has its records flagged `KEEPS_COLOUR` (`engine/draws.ts`, the frame's key moved so
+  every mesh is written again as it greys and comes back), and Bulwark's lit pass writes such a pixel's alpha a half
+  in the frame of light (`lettered`), which its grade reads to leave that pixel's saturation and grey
+  (`colour_kept` in post.wgsl): no pipeline is made, what blends over a body greys it by its own cover.
+- **Mouse look is a mob player's as it is a hero's** (`syncView` in main.ts: `playing` is his hero in the run or a
+  foe possessed here): his hero is out of the fight, so the close views never held the pointer, and the camera
+  turned with nothing (from play: "after possessing a foe, I dont have camera control with mouse in 3rd or 1st
+  person").
+- **A portal's card says the Versus room's sides** (`ui/versusCard.ts`, `villageCard.ts`'s `portalSub`, said again
+  as the lobby's options render): "Versus against AI: 4 foe players against 1 AI hero (Expert)", the AI heroes
+  those that fill the heroes' places left as the run's start fills them (from play: "portal dialog/pane should say
+  something like Play Versus against AI... show some stats who is playing against whom there, at least numbers").
+  `lab coop --scenarios ai-heroes` reads it on the host's card before the portal (its canary, `PORTAL_SIDES.said`
+  off, has it say the run's rule).
 - **Possession is the simulator's** (`net/versus.ts`): the mob player asks (`vs?`), the simulating game answers
   (`vsy`, or `vsn` with why: taken, dead, a duel's stand-in...), and tells everyone who plays which foe; his controls go
   at 20 Hz (`vsc`, `CONTROL.every`), and a foe dead, let go (`vsx`) or unheard for 3 s (`CONTROL.lost`) is released.
   Every message names the departure's key and is dropped on any other run's game.
+- **A possessed foe walks on its own player's screen as he steers it** (`net/ownFoeLead.ts`, from `sync.ts`'s
+  `playWorld`): there it's a copy the simulator's reports move, and his steering reached it a round trip and the
+  play-out's wait late (31 frames at the lab's 300 ms). His steering walks the copy from the frame he steers, eased
+  onto where the reports have it plus the walk they haven't shown yet (his steering over the lag, measured from his
+  steering's start to the reports' walk, and never longer than he has steered: led a whole lag ahead from the first
+  frame, it rushed there at twice its pace); his aim turns it at once. Stood still, the reports catch it up where it
+  stopped. Its moves, its life and every hit stay the simulator's: only where it stands and faces is led. On the
+  simulator's own game a mob player's foe is driven there, with nothing to lead.
 - **A possessed foe thinks no more** (`entities/possessed.ts`'s `drive`, from `Enemy.tickAi`): it walks where its
   player steers and faces his aim, and makes the move he presses (`vsc`'s `m`). Its lure is dropped as it's taken. It
   runs the JS path (`updatePreWasm`), as the batched path has no player's steering.
@@ -47,6 +70,15 @@ protocol's part `versus-1`.
   phase (`FoeMove.can`). The left button or Space the first, the right the second, then keys 1 to 4 the rest (a hero's bar's order; 1 and 2 once doubled the buttons and the third sat on 3) (`MOVE_KEYS` in
   `game/versus.ts`), a press held 0.15 s so a send carries it (`pressMove`). The simulator says each move's cooldown
   back (`vsm`), which the bar counts down (`moveReadyIn`).
+- **A played foe has no reflexes of its own** (`canEvade` in `entities/evade.ts`, `playedByPlayer` in
+  `net/versus.ts`; from play: "mushrooms have autohide that doesn't trigger a cooldown.... when possessed it should be
+  up to player to autohide, check witches too... they should not autoteleport"): the sporecaller's duck and the
+  witch's blink out of a hero's attack it sees coming are its player's keys alone while it's possessed, on their
+  cooldowns and energy; it ducked and blinked by itself, free, as an unplayed one does.
+- **The line over the bar stands clear of its slots** (`footRoom`, `followVersusFoot` in
+  `ui/screens/versus/versusSheet.ts`): its foot is laid by the lent bar's row as drawn (`barTopNow`), and the
+  sheet's tree is told to lay it out again as that changes; read once, before the bar was lent, the line stood at the
+  screen's foot over LMB, RMB and 1 (from play: "Playing The Elder Thornheart" over the keys).
 - **Energy** (`FOE_ENERGY` in `entities/foeMoves.ts`; from the owner: "for mobs, do we need energy at all ? we need
   to find use for it, then implement proper energy bar"): what keeps a mob player from making his strong moves back
   to back as each cooldown ends. A played foe has a pool of 100, full as it's taken (`fillEnergy`), filling at 6 a
@@ -60,7 +92,23 @@ protocol's part `versus-1`.
   `syncView`: set on the camera alone, its view was put back the next frame). Through a foe's eyes its body is hidden
   (`hideThroughEyes`: its head and arms filled the view), and the crosshair the watching HUD hides comes back while
   a foe is played (`#hud.plays-foe`). A boss's own clock keeps running while it's played (`foeFrames`: the
-  Rootmother's heart opens its weak window on time, `rootmotherFrame`).
+  Rootmother's heart opens its weak window on time, `rootmotherFrame`). **With no foe (a ghost) he sees from above
+  alone** (`ghostSeesFromAbove` in `game/versus.ts`, read by main.ts's `syncView` and its V): his foe killed or let
+  go under him over its shoulder or through its eyes, the view goes back from above, and V turns nothing till he
+  takes another (from play: "being killed in 3rd person or 1st, should move back to top down view.... while in ghost
+  mode should not be possible to change to 3rd or 1st").
+- **Every list names a foe player by his side, never his hero's class** (`ui/versusRoles.ts`: `playsFoes`,
+  `roleOf`, `foesStateOf`; from play: "it shows "watching" at the top... but I'm not a spectator in versus mode",
+  "when selecting to play as foes.... it still shows I'm a mage in the list of players"). His party card says Foes in
+  the foes' colour with a horned mark in place of the class's (`CLASS_MARKS.foes`), the foe he plays ("Playing Hollow
+  Husk", "Choosing a foe") in place of Watching, and keeps his hero's Health bar's room unseen (`Card.foes`: every
+  card stays one height); the room's cards, the choice's line ("plays the foes"), the scores and the party picker say
+  the same. **Every game lists the run's foe players** (`foePlayersOut` in `ui/coop.ts`, from `mobTeam()`): a run's
+  start drops every player outside the heroes' party from `G.players` (`net/session.ts`), so a hero's game had no
+  card for them at all while theirs showed the heroes.
+- **A portal's button says what a foe player's press does** (`portalFoeStart` in `ui/menus.ts`): "Lead the foes in"
+  where the room has AI heroes, else "Waiting for the heroes", held off (a heroes' party takes him along); never
+  "Choose party" (from play: "to play before portal I need to "choose party" this is also false").
 - **Each game shows who plays a foe** (`updateVersusTags`): the player's name tag and the foe's life over its head;
   his own game hides his tag through the foe's eyes.
 - **Loot** (`giveLoot` in `game/run.ts`): each find has a `versusLootBonus()` chance of a second, a quarter a mob
@@ -88,18 +136,89 @@ protocol's part `versus-1`.
   less than a hero's) and its boom with its height over a hero's. Framed as a hero is, the Deepstone covered 79% of
   the screen's middle; at 1.5 times its radius the Thornheart's arm still covered 45%; at 2.2, 3%.
 
+## AI heroes
+
+From the owner: "should be possible to play as mobs against AI playing characters, and choose difficulty level of how
+smart/accurate AI plays... Easy, Medium, Hard, Expert", "should be possible to put 4 human mob players against 1 AI
+controlled character", and of their play: "AI should be fair tho.... they should not dodge projectiles they cannot
+see". The protocol's part `ai-heroes-1`.
+
+- **The room's host chooses them** (`ui/coop.ts`'s create page: AI heroes 0 to 4, its level; `RoomPlan.ai`,
+  `aiLevel`), told every guest in the welcome (`vai`, `val`, `versusRoom`). A group's heroes are its party and
+  then AI heroes up to `VERSUS.heroes` (`arrange`: `Departure.ai`, `aiLevel`, made by `aiHeroSpecs`: a class in
+  turn from the departure's seed, gear of the level's rarity at the wave in every slot). **A mob player leads a group
+  of AI heroes alone** (`takePortal([], ...)` from `start()` in main.ts, `aiLed` in `arrange`): the mob team goes
+  through with no human hero, `leaderOf` its first mob player, whose game simulates the fight.
+- **Every game builds them with the run** (`startAiHeroes`, `game/aiHeroes.ts`), each a `Player` in a slot after the
+  human heroes'. **The simulator drives them** (`Player.driveBy`: keys of their own, `entities/heroKeys.ts`'s
+  `BrainKeys`, in place of the page's `PAGE_KEYS`, and a `tell` for what they did): they walk, cast, are struck and
+  fall there as a player's hero does on his own game, so every check that was `local` is `driven` (`local || bot`:
+  `dealsDamage`, `healsHere`, `hurtPlayer`, `heroesJudgedHere`). It tells the group their state on ctl `aip` at the
+  send rate and their actions on `aie` as they come, and every other game plays a copy out on a timeline of its own,
+  as a partner is (`net/timeline.ts`). They choose Continue after every wave, never Bank, and find no loot.
+- **The brain** (`entities/heroBrain.ts`, its levels `data/aiHeroes.ts`'s `AI_LEVELS`, shared numbers `AI_HERO`): a
+  foe picked in reach, the current one kept; a melee hero walks in and steps out of a crowd, a ranged one keeps its
+  distance (and strafes, at Hard and Expert); skills by cooldown, an area skill only for 3 or more foes at Hard and
+  up, a drawn shot loosed near its full draw (`timing`), a channel held past its opening; a draught when low.
+  A level sets how slowly it thinks, how far its aim misses and leads, how many of its chances it takes for a skill,
+  and its gear. **Fair play:** it never dodges, and raises a guard only for a blow wound up within `swingReach` and
+  inside its sight (`AI_HERO.sight`, 60 degrees of its facing), when hurt below `guardBelow`.
+- **Leaving:** the mob player whose game simulates the fight (the mob team's first, `leaderOf`) leaving the run or
+  the room hands the fight on to the next of the team still in it (`aiFightHandedOn` in `net/session.ts`, from
+  `returned` and `peerLeft` on every game alike): he's off `d.mobs`, so `simulator()` and Versus's own are the
+  next's, whose game takes its copies of the foes as its own (`fightHandedOn`, as a group's server gone hands it on)
+  and drives the AI heroes from where its copies stand (`aiHeroesHandedOn`: a brain each, seeded afresh from the
+  departure's); every other game begins each copy's timeline again, the reports now stamped by another game's clock,
+  and the foes he possessed are let go (`possessionsLeft`). His own game just goes back to the village
+  (`mobTeamFightsOn` in main.ts's abandon). Only the last of the mob team takes the AI heroes out with him
+  (`aiHeroesLeave`, `playerOut` 'banked'): with no hero left the run is over. An AI hero is no partner fighting
+  on (`runsOthersFight` passes over `bot`). Another mob player's Leave takes him alone back.
+- **The bosses judge every hero driven here** (`heroesJudgedHere`, `heroJudgedNear` in `net/role.ts`): every
+  attack that kept a state of its own and judged `G.player` alone (the Bell-Warden's toll and dive, the Deepstone's
+  smite, lanes, beam, lights, quake and shards, the Rootmother's thorns, eruptions, bramble, branches and spores, her
+  root cage's crush, the Stag's gore, stamp, kick, toss, breath, fire, embers, burning wood and shed, the Twins'
+  charge, chain, bombs and poison, the Cantor's shove) keeps it a hero (`Set<Player>`, `WeakMap<Player, number>`,
+  `Map<Player, ...>`), so the simulator's AI heroes meet them as a player's hero does on his own game. What the
+  lab reads of them (`BLOWS`, `BREATHS`, `tossed`, `thrown.struck`, the cage's log) stays this game's own hero's.
+
 ## Checking it
 
+- `npm run lab -- aiheroes` (`--class`, `--canary`; `tools/lab/commands/aiheroes.md`): an AI hero of each level
+  alone against a ring of foes, three seeded rounds a level, ranked by what it traded (damage dealt less Health
+  lost): each level must trade better than the one below, Expert within 5% of Hard's. Its canary plays Medium's
+  brain at every level. It found every fault of the brain's that its notes list.
+- `npm run lab -- coop --scenarios ai-heroes` (`--canary`): a Versus room with an Expert AI hero, both pages on the
+  foes' side: the portal's card reads the sides in numbers and its button "Lead the foes in" (its canary: the card
+  saying the run's rule and the button asking for a party, `PORTAL_SIDES`, `FOES_SHOWN`); the host's portal takes both in, the AI hero driven on the host's game, walking and striking, his copy
+  on the guest's kept to his way; the host's Leave hands the fight on, the guest's game driving the AI hero, who
+  walks and strikes there; the guest's Leave, the last of the team, ends the run for both. Its canary leaves his keys
+  dead (his Health kept up) and has the leader's Leave end the run as it did before (`aiHandOnFaults`).
+- `npm run lab -- aiheroes --blows` (`--canary`): an AI hero stood 14 m from this game's own hero, seven boss
+  attacks played at his feet (the Deepstone's smite, the Rootmother's eruption and thorns, the cage's crush, the
+  Twins' chain, the Stag's fire and ember): each must hurt him and leave the own hero whole. Its canary leaves him
+  undriven, so every one passes him by.
 - `npm run lab -- coop --scenarios versus` (`--canary`, `--pictures`): two pages over the lab's link, the guest on
   the mob side; out and grey as the host's run starts, a foe taken (its tag on both screens, the colour back, the
-  bottom bar's slots its moves), a move made and held to its cooldown (its canary forgets the cooldowns and lets the
-  foe's action go: the Husk's swing alone holds a press as long as its cooldown does), let go, both back. It opens
+  bottom bar's slots its moves), steered a second (walking on the guest's screen within 3 frames, 2 against the
+  host's 17, and once stood still within 30 cm of the host's; its canary turns the lead off, 31 frames late), a move
+  made and held to its cooldown (its canary forgets the cooldowns and lets the
+  foe's action go: the Husk's swing alone holds a press as long as its cooldown does), let go, both back. Before
+  the steering the guest's game must want the pointer for mouse look over the foe's shoulder and through its eyes,
+  and not from above (`looksAround`). It opens
   its room in the village, ahead of the run every other scenario starts first.
+- `lab coop --scenarios versus`'s sides (`node/coopVersusSides.mjs`, `page/coopVersusSides.ts`): the guest's party
+  card on both games says Foes with the horned mark and what it plays, never Watching, and the host's its class; V
+  pressed as a ghost leaves the view from above; a foe taken again and killed on the host's game under the guest's
+  view over its shoulder brings it back from above. Its canaries name the foe player by his class (`FOES_SHOWN` off)
+  and free the ghost's view (`GHOST_VIEW` off): before, his card read "Ranger", "Watching" and the host's game had
+  none, and the view stayed over the shoulder through the foe's death.
 - `npm run lab -- versusviews` (`--only <name>`, `--canary`): every foe and boss possessed alone in its
   battleground and pictured from above, over its shoulder and through its eyes, each frame held to be coloured
   against the free camera's grey, its bar its moves and its body hidden through its eyes alone (its canary leaves
   the world grey). The pictures are the PR's. Over the shoulder it reads how much of the screen's middle (a box of
-  12% by 24% round the crosshair) the foe covers, the frame drawn with it against without it, and fails one over 15%
+  12% by 24% round the crosshair) the foe covers, and each foe let go is read in the grey world, its frame's colour
+  with the bodies kept in theirs over the same frame with them drained too (1.1 times at least; its canary drains
+  them), the frame drawn with it against without it, and fails one over 15%
   (`versusMiddle.ts`; pixels changed by 0.08 of white or more: at 0.02 the Deepstone's own lanterns, hidden with it,
   read its clear middle 15.5% covered); its canary frames every foe as a hero is (`frameAsHero`). Every foe 0 to 12%.
 
@@ -110,7 +229,11 @@ protocol's part `versus-1`.
   `makeMove`, aimed at open ground) spending its cost and the orb reading what's left, then the energy planted at
   none: the slot dimmed and the Blink refused. The witch rises at open ground near the arena's middle: by the hero,
   in the crypt's lab spot, every blink spot was in a prop and the Blink was never made. Its canary fills the energy
-  every frame.
+  every frame. Then its Bolt pressed as its player presses it (`uiVersusCooldown.ts`, `pressMove`) and its slot's
+  seconds and sweep read, a picture of the bar mid-cooldown with them (`versus-cooldown.png`; canary: `moveMade.tell`
+  silenced); the played witch shot at 12 times in her sight, never evading (`uiVersusEvade.ts`; canary:
+  `EVADE_PLAYED.left` off, 7 of 12 evaded); and the line over the bar's foot above the slots' top (canary:
+  `FOOT_KEPT.over` off).
 - `tools/lab/page/versusViews.ts`: `lab versusviews` stands each foe alone by `lab.spawnFoe` (a foe the measure didn't spawn is
   cleared by the set-up's hold of the wave: spawned by the game's own call it was gone a frame later, "still
   rising" for good), the lab's own game its mob team (`ownMobTeam`), and changes the view by V (`lab.useView`: set
@@ -121,7 +244,5 @@ protocol's part `versus-1`.
 
 ## Not yet
 
-- AI heroes (a count of 1 to 4 and Easy to Expert) are the next PR: `Player` reads the global input, and about 210
-  places take the local hero as `G.player`.
-- A possessed foe on its own player's game is a copy moved by the simulator's reports, so it answers his keys a round
-  trip late. Predicting it there is a follow-up.
+- A possessed foe's moves (a swing, a bolt, a blink) still begin on its player's screen as the simulator's reports
+  show them, a round trip after his key: only its walk and its facing are led (`net/ownFoeLead.ts`).

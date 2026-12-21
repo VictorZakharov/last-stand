@@ -7,7 +7,7 @@ import { syncCrowdUnder } from '../engine/crowd';
 import { G } from '../state';
 import { DAMAGE_COLORS, FOE_SPACE, FRIENDLY_FIRE, partyScale, STRIKE_MOVING } from '../data/balance';
 import { foeFire, foesFire } from '../combat/foeFire';
-import { simulates } from '../net/role';
+import { heroesJudgedHere, simulates } from '../net/role';
 import { hurtPlayer, DAMAGE_TYPES, type Attacker } from '../combat/damage';
 import { spawnProjectile, type Projectile } from '../combat/projectiles';
 import { sporeOrb, sporeOrbTick } from '../fx/sporeOrb';
@@ -215,8 +215,8 @@ const CORE_FX = {
   /** enemy `id`'s blow at the player in `slot`, judged by that player's game where it shows the enemy (dazed there,
    *  by its own hero's blink on its way to the host, it strikes no one) */
   melee(id: number, slot: number, damage: number) {
-    const e = enemyById(id), p = G.player;
-    if (!e || p.slot !== slot || !p.active || e.dazed > 0) return;
+    const e = enemyById(id), p = heroesJudgedHere().find((q) => q.slot === slot);
+    if (!e || !p || !p.active || e.dazed > 0) return;
     const dist = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
     if (dist >= e.def.range + p.radius + 0.3 || !e.inFront(p.pos.x, p.pos.z, 1.3)) return;
     hurtPlayer(p, damage, e.def.damageType, e.pos, { foe: e, attack: 'strike' });
@@ -227,10 +227,11 @@ const CORE_FX = {
     // (it wears the breakable props it lands on, as a hero's blow does: dealt where the fight is simulated alone)
     if (damage > 0) hurtPropsNear(x, z, radius, PROP_DAMAGE.swing);
     const pos = new Vec3(x, 0, z);
-    const p = G.player;
     const slammer = id >= 0 ? enemyById(id) ?? null : null;
-    if (damage > 0 && p.active && Math.hypot(p.pos.x - x, p.pos.z - z) < radius + p.radius) {
-      hurtPlayer(p, damage, DAMAGE_TYPES[type], pos, { foe: slammer, attack: 'slam' });
+    for (const p of heroesJudgedHere()) {
+      if (damage > 0 && p.active && Math.hypot(p.pos.x - x, p.pos.z - z) < radius + p.radius) {
+        hurtPlayer(p, damage, DAMAGE_TYPES[type], pos, { foe: slammer, attack: 'slam' });
+      }
     }
     // (and every other foe in its ring, a boss's own guard too: `FRIENDLY_FIRE`; its own kind too unless it spares
     // them, `sparesItsKind`: a brute's slam leaves brutes standing)

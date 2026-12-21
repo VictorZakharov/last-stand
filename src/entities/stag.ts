@@ -56,6 +56,7 @@ import { G } from '../state';
 import { STAG } from '../data/foes/stag';
 import { BLOCK } from '../data/balance';
 import { hurtPlayer } from '../combat/damage';
+import { heroesJudgedHere } from '../net/role';
 import { addEffect, fireLine, groundFlash, laneMark, shockwave, telegraph } from '../fx/effects';
 import { scorchMark } from '../fx/marks';
 import { burst, col, debris, particles, smokePuff } from '../fx/particles';
@@ -604,7 +605,13 @@ export function fireAt(id: number, x0: number, z0: number, x1: number, z1: numbe
 /** the fires burning on this game: their lines, until when and the stag's damage */
 interface Fire { id: number; x0: number; z0: number; x1: number; z1: number; until: number; damage: number }
 export const FIRES: Fire[] = [];
-let burning = false, burnt = -Infinity;
+let burning = false;
+/** when each hero judged here was last burnt by the fires */
+const burnt = new WeakMap<Player, number>();
+/** whether hero `p` may be hurt again by a tick of `tick` s, by when `clock` says he last was */
+function tickedOn(clock: WeakMap<Player, number>, p: Player, tick: number): boolean {
+  return G.time - (clock.get(p) ?? -Infinity) >= tick;
+}
 
 /** How far (x, z) is from fire `f`'s line (m). */
 function offFire(f: Fire, x: number, z: number): number {
@@ -613,20 +620,19 @@ function offFire(f: Fire, x: number, z: number): number {
   return Math.hypot(x - f.x0 - lx * k, z - f.z0 - lz * k);
 }
 
-/** This game's hero burnt every `tick` s he stands in any fire (once a tick, however many he stands in), while any
+/** Each hero judged here burnt every `tick` s he stands in any fire (once a tick, however many he stands in), while any
  *  burns. */
 function watchFires(): void {
   burning = true;
   addEffect({
     update() {
       for (let i = FIRES.length - 1; i >= 0; i--) if (FIRES[i].until <= G.time) FIRES.splice(i, 1);
-      const p = G.player;
-      if (p.active && !p.airborne && G.time - burnt >= S.fire.tick) {
+      for (const p of heroesJudgedHere()) {
+        if (!p.active || p.airborne || !tickedOn(burnt, p, S.fire.tick)) continue;
         const f = FIRES.find((x) => offFire(x, p.pos.x, p.pos.z) < S.fire.reach + p.radius * 0.5);
-        if (f) {
-          burnt = G.time;
-          hurtPlayer(p, f.damage * S.fire.hurt, 'fire', new Vec3(p.pos.x, 0, p.pos.z), { foe: foeOf(f.id), attack: 'fire' });
-        }
+        if (!f) continue;
+        burnt.set(p, G.time);
+        hurtPlayer(p, f.damage * S.fire.hurt, 'fire', new Vec3(p.pos.x, 0, p.pos.z), { foe: foeOf(f.id), attack: 'fire' });
       }
       if (FIRES.length) return true;
       burning = false;
@@ -644,7 +650,7 @@ export function goreAt(id: number, slot: number, damage: number, dx: number, dz:
   burst(new Vec3(p.pos.x, 1.2, p.pos.z), { count: 18, color: 0xff7a30, speed: 5, life: 0.45, size: 0.22 });
   debris(p.pos, { count: 8, speed: 4 });
   sfx.slam();
-  if (!p.local || !p.active) return;
+  if (!p.driven || !p.active) return;
   addShake(0.5);
   hurtPlayer(p, damage * S.charge.hurt, 'fire', foe?.pos ?? null, { foe, attack: 'charge' });
   // (thrown off its line, to whichever side of it he stood, and on along it)
@@ -673,7 +679,7 @@ export function stagCrashed(id: number, x: number, z: number, how: number, slot:
   if (how !== CRASH.shield) return;
   sfx.shieldBlock();
   const p = G.players.find((q) => q.slot === slot);
-  if (p?.local && foe) {
+  if (p?.driven && foe) {
     // (the shield held; its weight drives him back a step)
     const d = Math.max(0.1, Math.hypot(p.pos.x - foe.pos.x, p.pos.z - foe.pos.z));
     p.knock.set(((p.pos.x - foe.pos.x) / d) * 6, 0, ((p.pos.z - foe.pos.z) / d) * 6);
@@ -708,12 +714,11 @@ export function antlerGoreAt(id: number, damage: number): void {
   keepBlow(blow);
   sfx.swing();
   addShake(0.25);
-  const at = new Vec3();
+  const at = new Vec3(), struck = new Set<Player>();
   let t = 0, sparked = false;
   addEffect({
     update(dt) {
       t += dt;
-      const p = G.player;
       if (!foe.alive || !tips?.length) return false;
       for (const tip of tips) {
         tip.getWorldPosition(at);
@@ -723,14 +728,17 @@ export function antlerGoreAt(id: number, damage: number): void {
           debris(at, { count: 10, speed: 4, size: 0.16 });
           burst(at, { count: 14, color: 0xffa040, colorEnd: 0xff3010, speed: 3.5, up: 2.5, life: 0.5, size: 0.18 });
         }
-        if (!p.active || blow.struck) continue;
-        const near = offBody(p, at);
-        blow.nearest = Math.min(blow.nearest, near);
-        if (near > w.tines) continue;
-        blow.struck = true;
-        hurtPlayer(p, damage * w.hurt, 'physical', foe.pos.clone(), { foe, attack: 'antlers' });
-        const rx = p.pos.x - foe.pos.x, rz = p.pos.z - foe.pos.z, d = Math.max(0.1, Math.hypot(rx, rz));
-        p.knock.set((rx / d) * w.knock, 0, (rz / d) * w.knock);
+        for (const p of heroesJudgedHere()) {
+          if (!p.active || struck.has(p)) continue;
+          const near = offBody(p, at);
+          if (p === G.player) blow.nearest = Math.min(blow.nearest, near);
+          if (near > w.tines) continue;
+          struck.add(p);
+          if (p === G.player) blow.struck = true;
+          hurtPlayer(p, damage * w.hurt, 'physical', foe.pos.clone(), { foe, attack: 'antlers' });
+          const rx = p.pos.x - foe.pos.x, rz = p.pos.z - foe.pos.z, d = Math.max(0.1, Math.hypot(rx, rz));
+          p.knock.set((rx / d) * w.knock, 0, (rz / d) * w.knock);
+        }
       }
       return t < w.window;
     },
@@ -747,28 +755,33 @@ export function stampAt(id: number, damage: number, what: 'stamp' | 'strike' = '
   keepBlow(blow);
   sfx.slam();
   addShake(0.4);
-  const p = G.player;
-  const at = new Vec3();
+  const at = new Vec3(), heroes = heroesJudgedHere(), nearest = heroes.map(() => Infinity);
   for (const hoof of hooves ?? []) {
     hoof.getWorldPosition(at);
     const floor = new Vec3(at.x, groundHeight(at.x, at.z), at.z);
     debris(floor, { count: 12, speed: 5, size: 0.18 });
     smokePuff(floor, { count: 3, color: 0x2a2018, alpha: 0.45, size: 0.9, sizeEnd: 2.4, speed: 1.6, life: 0.9 });
     shockwave(floor, { color: EMBER, intensity: 1.1, from: 0.2, to: w.radius, life: 0.35 });
-    if (!p.active) continue;
-    blow.nearest = Math.min(blow.nearest, Math.hypot(p.pos.x - at.x, p.pos.z - at.z) - p.radius);
+    heroes.forEach((p, i) => {
+      if (p.active) nearest[i] = Math.min(nearest[i], Math.hypot(p.pos.x - at.x, p.pos.z - at.z) - p.radius);
+    });
   }
-  if (!p.active || blow.nearest > w.radius) return;
-  blow.struck = true;
-  hurtPlayer(p, damage * w.hurt, 'physical', foe.pos.clone(), { foe, attack: 'hooves' });
-  const rx = p.pos.x - foe.pos.x, rz = p.pos.z - foe.pos.z, d = Math.max(0.1, Math.hypot(rx, rz));
-  p.knock.set((rx / d) * w.knock, 0, (rz / d) * w.knock);
+  heroes.forEach((p, i) => {
+    if (p === G.player) blow.nearest = nearest[i];
+    if (!p.active || nearest[i] > w.radius) return;
+    if (p === G.player) blow.struck = true;
+    hurtPlayer(p, damage * w.hurt, 'physical', foe.pos.clone(), { foe, attack: 'hooves' });
+    const rx = p.pos.x - foe.pos.x, rz = p.pos.z - foe.pos.z, d = Math.max(0.1, Math.hypot(rx, rz));
+    p.knock.set((rx / d) * w.knock, 0, (rz / d) * w.knock);
+  });
 }
 
 /** A hero on its antlers or thrown off them: the stag, where he was scooped from and where he lands, how long since,
  *  how high he was held and its damage. */
 export interface Tossed { foe: Enemy | null; from: Vec3; to: Vec3; t: number; up: number; damage: number }
-/** this game's hero tossed now, if he is (his own game alone moves him: a partner's copy is placed by his reports) */
+/** each hero judged here tossed now (his own game alone moves him: a partner's copy is placed by his reports) */
+const tossings = new Map<Player, Tossed>();
+/** this game's own hero's toss, if he's tossed now (the lab reads it) */
 export let tossed: Tossed | null = null;
 /** where its antlers hold a hero where its model isn't there to say (m over the floor, and before it past its
  *  radius), and how far under its tines his feet hang (m) */
@@ -788,8 +801,15 @@ export function tossAt(id: number, x: number, z: number, facing: number, damage:
   burst(front.setY(front.y + 0.6), { count: 20, color: 0xffa040, colorEnd: 0xff3010, speed: 4, up: 6, life: 0.7, size: 0.2 });
   sfx.swing();
   addShake(0.25);
-  const p = G.player;
-  if (!p.active || tossed) return;
+  for (const p of heroesJudgedHere()) tossHero(p, foe, x, z, dx, dz, reach, radius, facing, damage);
+}
+
+/** Hero `p` (judged here) tossed by the antlers flung up from (x, z) along (dx, dz), if they reach him and nothing
+ *  saves him. */
+function tossHero(p: Player, foe: Enemy | null, x: number, z: number, dx: number, dz: number, reach: number,
+  radius: number, facing: number, damage: number): void {
+  const w = S.toss;
+  if (!p.active || tossings.has(p)) return;
   const rx = p.pos.x - x, rz = p.pos.z - z, d = Math.hypot(rx, rz);
   if (d > reach + p.radius || angleOff(Math.atan2(rx, rz), facing) > w.arc) return;
   if (p.shieldRaised && angleOff(Math.atan2(-rx, -rz), p.facing) < BLOCK.arc) {
@@ -801,13 +821,14 @@ export function tossAt(id: number, x: number, z: number, facing: number, damage:
   if (!p.seize(w.hold + w.fly)) return;
   const held = new Vec3(x + dx * (radius + HELD.ahead), 0, z + dz * (radius + HELD.ahead));
   const me: Tossed = { foe, from: p.pos.clone(), to: landing(held, dx, dz, p.radius), t: 0, up: HELD.up, damage };
-  tossed = me;
+  tossings.set(p, me);
+  if (p === G.player) tossed = me;
   sfx.slam();
   addShake(0.45);
   burst(new Vec3(p.pos.x, 1.4, p.pos.z), { count: 16, color: 0xff7a30, speed: 4, life: 0.45, size: 0.2 });
   addEffect({
-    update(dt) { return tossed === me && flyOn(me, held, dt); },
-    dispose() { if (tossed === me) letGo(); },
+    update(dt) { return tossings.get(p) === me && flyOn(p, me, held, dt); },
+    dispose() { if (tossings.get(p) === me) letGo(p); },
   });
 }
 
@@ -832,10 +853,10 @@ function landing(from: Vec3, dx: number, dz: number, radius: number): Vec3 {
 
 /** A tossed hero carried on by `dt`: up onto its antlers (`hold` s), then thrown in a high arc to where he lands, hurt
  *  as he lands. False once he has. */
-function flyOn(s: Tossed, held: Vec3, dt: number): boolean {
-  const p = G.player, w = S.toss;
+function flyOn(p: Player, s: Tossed, held: Vec3, dt: number): boolean {
+  const w = S.toss;
   s.t += dt;
-  if (!p.active) { letGo(); return false; }
+  if (!p.active) { letGo(p); return false; }
   p.vel.set(0, 0, 0);
   p.knock.set(0, 0, 0);
   if (s.t < w.hold) {
@@ -863,15 +884,16 @@ function flyOn(s: Tossed, held: Vec3, dt: number): boolean {
   debris(p.pos, { count: 10, speed: 4 });
   addShake(0.55);
   sfx.bodyFall(1);
-  letGo();
+  letGo(p);
   return false;
 }
 
-/** This game's tossed hero let go (landed, or the run left): on the ground again. */
-function letGo(): void {
-  G.player.lift = 0;
-  G.player.flying = false;
-  tossed = null;
+/** A tossed hero judged here let go (landed, or the run left): on the ground again. */
+function letGo(p: Player): void {
+  p.lift = 0;
+  p.flying = false;
+  tossings.delete(p);
+  if (p === G.player) tossed = null;
 }
 
 /** how high an ember falls from (m) */
@@ -902,9 +924,10 @@ export function emberAt(id: number, x: number, z: number, fall: number, damage: 
       groundFlash({ x, z }, { color: EMBER, intensity: 1.4, radius: m.radius * 1.2, life: 0.5 });
       scorchMark({ x, z }, { size: m.radius * 2.6, life: 5 });
       sfx.thud();
-      const p = G.player;
-      if (p.active && Math.hypot(p.pos.x - x, p.pos.z - z) < m.radius + p.radius) {
-        hurtPlayer(p, damage * m.hurt, 'fire', new Vec3(x, 0, z), { foe, attack: 'embers' });
+      for (const p of heroesJudgedHere()) {
+        if (p.active && Math.hypot(p.pos.x - x, p.pos.z - z) < m.radius + p.radius) {
+          hurtPlayer(p, damage * m.hurt, 'fire', new Vec3(x, 0, z), { foe, attack: 'embers' });
+        }
       }
       return false;
     },
@@ -921,18 +944,23 @@ export function kickAt(id: number, damage: number): void {
   keepBlow(blow);
   sfx.slam();
   addShake(0.35);
-  const p = G.player, at = new Vec3();
+  const at = new Vec3(), heroes = heroesJudgedHere(), nearest = heroes.map(() => Infinity);
   for (const hoof of hooves ?? []) {
     hoof.getWorldPosition(at);
     debris(new Vec3(at.x, groundHeight(at.x, at.z), at.z), { count: 10, speed: 5, size: 0.16 });
     burst(at, { count: 8, color: 0xffa040, colorEnd: 0xff3010, speed: 3, up: 1.5, life: 0.4, size: 0.16 });
-    if (p.active && !p.airborne) blow.nearest = Math.min(blow.nearest, offBody(p, at));
+    heroes.forEach((p, i) => {
+      if (p.active && !p.airborne) nearest[i] = Math.min(nearest[i], offBody(p, at));
+    });
   }
-  if (!p.active || blow.nearest > w.radius) return;
-  blow.struck = true;
-  hurtPlayer(p, damage * w.hurt, 'physical', foe.pos.clone(), { foe, attack: 'kick' });
-  const rx = p.pos.x - foe.pos.x, rz = p.pos.z - foe.pos.z, d = Math.max(0.1, Math.hypot(rx, rz));
-  p.knock.set((rx / d) * w.knock, 0, (rz / d) * w.knock);
+  heroes.forEach((p, i) => {
+    if (p === G.player) blow.nearest = nearest[i];
+    if (!p.active || nearest[i] > w.radius) return;
+    if (p === G.player) blow.struck = true;
+    hurtPlayer(p, damage * w.hurt, 'physical', foe.pos.clone(), { foe, attack: 'kick' });
+    const rx = p.pos.x - foe.pos.x, rz = p.pos.z - foe.pos.z, d = Math.max(0.1, Math.hypot(rx, rz));
+    p.knock.set((rx / d) * w.knock, 0, (rz / d) * w.knock);
+  });
 }
 
 /** its breath's orange, and its white-hot heart */
@@ -967,6 +995,8 @@ export function breathAt(id: number, x: number, z: number, from: number, to: num
   const mouth = foe?.model.root.userData.mouth as Node | undefined;
   const turned = foe?.model.root.userData.breath as { turn: number } | undefined;
   const judged: Breathed = { t: G.time, over: false, struck: false, blocked: false };
+  /** the AI heroes this game drives, each judged once a breath as its own hero is (`judged`, the lab's) */
+  const others = new Map<Player, Breathed>();
   BREATHS.push(judged);
   if (BREATHS.length > 8) BREATHS.shift();
   const lit = new Set<number>(), at = new Vec3();
@@ -989,7 +1019,10 @@ export function breathAt(id: number, x: number, z: number, from: number, to: num
         fireAt(id, x + dx * near, z + dz * near, x + dx * far, z + dz * far, w.burn, damage);
         laid++;
       }
-      burnHero(foe, judged, x, z, angle, damage);
+      for (const p of heroesJudgedHere()) {
+        if (p !== G.player && !others.has(p)) others.set(p, { t: G.time, over: false, struck: false, blocked: false });
+        burnHero(p, foe, p === G.player ? judged : others.get(p)!, x, z, angle, damage);
+      }
       if (!foe.net) lightWood(foe, lit, x, z, angle, damage);
       return k < 1;
     },
@@ -1017,10 +1050,10 @@ function stream(mouth: Node | undefined, angle: number, x: number, z: number): v
   }
 }
 
-/** This game's hero, once a breath, burnt where its cone sweeping along `angle` from (x, z) passes over him: no prop
+/** Hero `p` (judged here), once a breath, burnt where its cone sweeping along `angle` from (x, z) passes over him: no prop
  *  between him and it, no shield raised towards it. */
-function burnHero(foe: Enemy, judged: Breathed, x: number, z: number, angle: number, damage: number): void {
-  const p = G.player, w = S.breath;
+function burnHero(p: Player, foe: Enemy, judged: Breathed, x: number, z: number, angle: number, damage: number): void {
+  const w = S.breath;
   if (judged.over || !p.active || p.airborne) return;
   const rx = p.pos.x - x, rz = p.pos.z - z, d = Math.hypot(rx, rz);
   if (d > w.reach + p.radius || angleOff(Math.atan2(rx, rz), angle) > w.cone + Math.atan2(p.radius, Math.max(0.5, d))) return;
@@ -1052,7 +1085,8 @@ function lightWood(foe: Enemy, lit: Set<number>, x: number, z: number, angle: nu
 export interface Burning { parts: Obstacle[]; until: number; light: LightSlot | null; out(): void }
 /** the wood burning on this game, the oldest first */
 export const BURNING: Burning[] = [];
-let woodBurnt = -Infinity;
+/** when each hero judged here was last burnt beside burning wood */
+const woodBurnt = new WeakMap<Player, number>();
 
 /** The wood standing at (x, z) set alight by its breath (`woodFire` fx, the host's say): flames and smoke off it for
  *  `forestFire.life` s and a pooled light while it burns (`forestFire.most` at once, the oldest put out first), this
@@ -1095,11 +1129,12 @@ export function woodFireAt(id: number, x: number, z: number, damage: number): vo
       }
       if (flame <= 0) flame = 0.06;
       if (smoke <= 0) smoke = 0.35;
-      const p = G.player;
-      if (p.active && !p.airborne && G.time - woodBurnt >= w.tick
-        && prop.parts.some((c) => Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < c.r + w.near + p.radius)) {
-        woodBurnt = G.time;
-        hurtPlayer(p, damage * w.hurt, 'fire', new Vec3(p.pos.x, 0, p.pos.z), { foe, attack: 'burning' });
+      for (const p of heroesJudgedHere()) {
+        if (p.active && !p.airborne && tickedOn(woodBurnt, p, w.tick)
+          && prop.parts.some((c) => Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < c.r + w.near + p.radius)) {
+          woodBurnt.set(p, G.time);
+          hurtPlayer(p, damage * w.hurt, 'fire', new Vec3(p.pos.x, 0, p.pos.z), { foe, attack: 'burning' });
+        }
       }
       return true;
     },
@@ -1112,7 +1147,8 @@ export function woodFireAt(id: number, x: number, z: number, damage: number): vo
 export interface Stake { prop: Prop; joint: Node; x: number; z: number; until: number; out(): void }
 /** the stakes standing on this game */
 export const STAKES_STANDING: Stake[] = [];
-let touched = -Infinity;
+/** when each hero judged here last touched a burning stake */
+const touched = new WeakMap<Player, number>();
 
 /** Its antlers smashed into the earth at (x, z) and broken off (`antlerShed` fx): its copy's antlers shed, earth and
  *  sparks thrown up, a hero in the smash's ring hurt (each game its own), and its stakes thrown out to the spots given
@@ -1129,8 +1165,8 @@ export function shedAt(id: number, x: number, z: number, damage: number, ...spot
   addShake(0.7);
   sfx.crumble();
   sfx.slam();
-  const p = G.player;
-  if (p.active && !p.airborne && Math.hypot(p.pos.x - x, p.pos.z - z) < w.near + p.radius) {
+  for (const p of heroesJudgedHere()) {
+    if (!p.active || p.airborne || Math.hypot(p.pos.x - x, p.pos.z - z) >= w.near + p.radius) continue;
     hurtPlayer(p, damage * w.hurt, 'physical', at.clone(), { foe, attack: 'antlers' });
     const rx = p.pos.x - x, rz = p.pos.z - z, d = Math.max(0.1, Math.hypot(rx, rz));
     p.knock.set((rx / d) * w.knock, 0, (rz / d) * w.knock);
@@ -1205,9 +1241,10 @@ function throwStake(foe: Enemy, joint: Node, x: number, z: number, tx: number, t
         const top = new Vec3(0, STAKE_LENGTH, 0).applyQuaternion(lean).add(to);
         burst(top, { count: 2, color: 0xffa040, colorEnd: 0xff3010, speed: 0.4, up: 1.6, life: 0.6, size: 0.18, gravity: -1.5 });
       }
-      const p = G.player;
-      if (p.active && !p.airborne && G.time - touched >= w.tick && Math.hypot(p.pos.x - tx, p.pos.z - tz) < w.stake + w.touch + p.radius) {
-        touched = G.time;
+      for (const p of heroesJudgedHere()) {
+        if (!p.active || p.airborne || !tickedOn(touched, p, w.tick)) continue;
+        if (Math.hypot(p.pos.x - tx, p.pos.z - tz) >= w.stake + w.touch + p.radius) continue;
+        touched.set(p, G.time);
         hurtPlayer(p, damage * w.hurtTouch, 'fire', new Vec3(tx, 0, tz), { foe, attack: 'burning' });
       }
       return true;

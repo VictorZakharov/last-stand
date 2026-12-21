@@ -346,7 +346,7 @@ world on the screen the fingers' way (a point east of the hero followed, round t
 turned it against them). The bar is then fitted on a desktop's, phones' held sideways (751x298 at 3.75 the shortest)
 and tablets' screens each way (`coopBarFit`, `BAR_SCREENS`): within the window, each button 28 px tall at least on
 touch, over no other part of the HUD (on an upright tablet its two stacked rows lay over the partners' frames) and
-no further than 40% down the window, over the hero it follows (on the short phone it reached 48%). Then the others
+no further than 40% down the window, over the hero it follows (on the short phone it reached 48%), under the touch buttons at the top right (it lay over them at 751x298, 1024x768 and 768x1024), and the performance report's prompt, asked on each screen, under it (it stood over the bar's buttons and took the free camera's taps). Then the others
 leave and the host last, every game back in the lobby by itself. `--party 4` plays the watching over three partners
 (LMB and RMB round them in their slots' order: its taps on the bar's next button caught the bar laid out again for
 touch as the first tap went down, its click landing on another button). `--pictures` pictures the guest's screen as
@@ -354,7 +354,7 @@ it watches (`out/coop/watching-guest.png`), the bar on each screen it's fitted o
 guest's lobby before and after its middle drag, its panels shown (`lobby-turn-guest-before.png`, `-after.png`: the
 proof asked for when the lobby's turn was reported again, 2026-11-15, the report #389's own).
 `--canary` (a pair's) also begins a cast on the banked guest (its sight drawn with it, a ranger's), shows its summary
-again over its lobby and gives the watching bar a name wider than the window: each must be caught. (It padded the
+again over its lobby and gives the watching bar a name wider than the window, one placed with no heed of the touch buttons, and the report's prompt placed with no heed of the bar: each must be caught. (It padded the
 page's bar a window tall before, which the engine, drawing the bar from the page's texts alone, never drew.) Each
 lobby's middle drag says what lies over its canvas there (a middle press there turns nothing): a party of 4's lobby has what a pair's has.
 

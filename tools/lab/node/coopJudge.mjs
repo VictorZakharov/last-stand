@@ -893,7 +893,8 @@ function describeBelt(host, guest) {
     return there ? Math.hypot(there.x - skull.x, there.z - skull.z) : Infinity;
   });
   const most = apart.length ? Math.max(...apart) : 0;
-  const lastBelts = (samples) => samples.at(-1)?.belt?.belts ?? {};
+  // (each twin's belt by its name, in one order: the two games list the twins in the order each made them)
+  const lastBelts = (samples) => Object.fromEntries(Object.entries(samples.at(-1)?.belt?.belts ?? {}).sort());
   const hostBelts = JSON.stringify(lastBelts(host));
   const guestBelts = JSON.stringify(lastBelts(guest));
   const hurtsOf = (samples) => samples.reduce((sum, sample) => sum + (sample.belt?.hurts ?? 0), 0);

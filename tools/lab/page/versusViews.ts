@@ -6,6 +6,8 @@
 // colour back; its hero stands far off, unseen. Each foe is checked possessed, coloured and its bar its moves before
 // it's pictured. The colour is read off the frame drawn (its pixels' mean chroma, held to the free camera's grey
 // frame's), never off the game's own number. Its canary draws each possessed frame grey, which every view must catch.
+// Let go, the foe stands in the grey world in its own colour (`KEEPS_COLOUR`): the frame then has more colour than
+// the same frame with every body drained too, which the canary draws.
 import { Vec3 } from '../../../src/engine/api/index.ts';
 import { G } from '../../../src/state';
 import { ENEMIES, type EnemyId } from '../../../src/data/enemies';
@@ -36,6 +38,9 @@ const RISE_FRAMES = 1200;
 const VIEW_FRAMES = 75;
 /** the least mean chroma a possessed frame shows (of white), and the least it shows over the free camera's grey one */
 const COLOURED = { least: 0.004, over: 1.5 };
+/** the colour a pixel of a body gains kept in its colour over drained with the world (of white), and the least
+ *  count of such pixels a foe stood in the grey world shows (a Husk from above: some thousands) */
+const KEPT = { gain: 0.04, least: 150 };
 
 /** The battleground a foe is met in: its roster's, its ladder's or its special waves'; the Crypt for the Trials'. */
 function biomeOf(id: EnemyId): BiomeId {
@@ -109,6 +114,41 @@ function colourNow(lab: Lab, grey: boolean): number {
   } finally {
     greyView.share = share;
   }
+}
+
+/** A pixel's chroma in `frame` (the most of its channels less the least). */
+function chromaAt(frame: Canvas, at: number): number {
+  const { pixels } = frame;
+  return Math.max(pixels[at], pixels[at + 1], pixels[at + 2]) - Math.min(pixels[at], pixels[at + 1], pixels[at + 2]);
+}
+
+/** The pixels of the grey world drawn with its bodies kept in their colour (unless `canary`) that gained it over the
+ *  same frame with them drained too: the bodies' own, as nothing else is flagged. */
+function keptPixels(lab: Lab, canary: boolean): number {
+  const kept = greyView.bodiesKept;
+  try {
+    greyView.bodiesKept = !canary;
+    const shown = drawFrame(lab);
+    greyView.bodiesKept = false;
+    const drained = drawFrame(lab);
+    let count = 0;
+    for (let at = 0; at < shown.pixels.length; at += 4) {
+      if (chromaAt(shown, at) - chromaAt(drained, at) > KEPT.gain) count++;
+    }
+    return count;
+  } finally {
+    greyView.bodiesKept = kept;
+  }
+}
+
+/** Foe `foe` let go, read and pictured in the grey world: it keeps its colour there. */
+async function keptInColour(lab: Lab, foe: Enemy, canary: boolean, read: ViewsRead): Promise<void> {
+  await lab.step(VIEW_FRAMES);
+  const count = keptPixels(lab, canary);
+  const name = foe.def.name;
+  read.lines.push(`${name}, let go: ${count} pixels kept in colour in the grey world`);
+  if (count < KEPT.least) read.problems.push(`${name}, let go: not kept in colour in the grey world`);
+  read.moments.push(await lab.screen(`${name} · let go, grey world`));
 }
 
 /** Foe `foe` played in each view, pictured; its problems and a line a view (`free` the grey frame's colour). */
@@ -190,6 +230,7 @@ async function possessEach(lab: Lab, wanted: EnemyId[], canary: boolean, read: V
     }
     await pictureViews(lab, foe, free, canary, read);
     letGo();
+    await keptInColour(lab, foe, canary, read);
   }
 }
 
@@ -209,15 +250,19 @@ export async function versusViews(lab: Lab, only: string, canary: boolean): Prom
   await lab.useView('top');
   clearEnemies();
   if (!canary) return { text: [`${wanted.length} foes possessed`, ...read.lines].join('\n'), ...read };
-  const planted = (problem: string): boolean => problem.includes('drawn grey') || problem.includes('covers the middle');
+  const planted = (problem: string): boolean => problem.includes('drawn grey') || problem.includes('covers the middle')
+    || problem.includes('not kept in colour');
+  const drained = read.problems.filter((problem) => problem.includes('not kept in colour')).length;
   const caught = read.problems.filter((problem) => problem.includes('drawn grey')).length === wanted.length * VIEWS.length;
   const over = read.problems.filter((problem) => problem.includes('covers the middle')).length;
   const lines = [
     `canary: the world left grey ${caught ? 'caught in every view' : 'missed'}`,
     `canary: every foe framed as a hero ${over > 0 ? `caught (${over} over the middle)` : 'missed'}`,
+    `canary: the foes drained with the world ${drained === wanted.length ? 'caught' : 'missed'}`,
   ];
   const problems = read.problems.filter((problem) => !planted(problem));
   if (!caught) problems.push('canary missed: a possessed frame drawn grey went unseen');
   if (!over) problems.push('canary missed: no foe framed as a hero covered the middle');
+  if (drained !== wanted.length) problems.push('canary missed: a foe drained with the grey world went unseen');
   return { text: [...read.lines, ...lines].join('\n'), problems, moments: read.moments };
 }

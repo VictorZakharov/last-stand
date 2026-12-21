@@ -235,7 +235,9 @@ async function warmJoin(pair, call, lines, guestTag) {
 /**
  * The guest's watching bar fitted on a desktop's, phones' and tablets' screens (page/coopEnd.ts `BAR_SCREENS`), in
  * touch mode as its bar's buttons were tapped: within the window, its buttons a finger's size, over no other part of
- * the HUD. With `canary`, a name wider than the window, whose run past it must be found.
+ * the HUD. With `canary`, a name wider than the window, whose run past it must be found, and the bar placed with no
+ * heed of the touch buttons along the top right, which must be found lying over them, and the performance report's
+ * prompt placed with no heed of the bar, which must be found under it.
  */
 async function barFits(guest, call, lines, { canary, pictures }) {
   const problems = [];
@@ -248,9 +250,16 @@ async function barFits(guest, call, lines, { canary, pictures }) {
   }
   await call(guest, 'coopBarBack');
   if (!canary) return problems;
-  const caught = problems.some((problem) => problem.includes('runs past the window'));
-  lines.push(`canary: a watching bar wider than the window ${caught ? 'caught' : 'missed'}`);
-  return caught ? [] : ['canary: a watching bar wider than the window was never found past it'];
+  const wide = problems.some((problem) => problem.includes('runs past the window'));
+  const over = problems.some((problem) => /the watching bar lies over .*#btn-/.test(problem));
+  const asked = problems.some((problem) => /the watching bar lies over .*#perf-ask/.test(problem));
+  lines.push(`canary: a watching bar wider than the window ${wide ? 'caught' : 'missed'}, one placed over the touch `
+    + `buttons ${over ? 'caught' : 'missed'}, the report's prompt left over it ${asked ? 'caught' : 'missed'}`);
+  const missed = [];
+  if (!wide) missed.push('canary: a watching bar wider than the window was never found past it');
+  if (!over) missed.push('canary: a watching bar placed over the touch buttons was never found over them');
+  if (!asked) missed.push('canary: the report\'s prompt left over the watching bar was never found under it');
+  return missed;
 }
 
 /** The guest's screen as its watching bar is fitted on screen `index` (`--pictures`). */
@@ -376,12 +385,14 @@ async function flyFree(pair, call, lines, slot, canary) {
   if (back.free) problems.push('F again: the guest\'s camera still flew free');
   problems.push(...following(back, slot, 'F again'));
   const had = await call(guest, 'coopTapBar', { name: 'free' });
+  const atOnce = await call(guest, 'coopFlyingFree');
   const tapped = await settled(pair, call);
   await call(guest, 'coopTapBar', { name: 'free' });
   const untapped = await settled(pair, call);
   if (!had) problems.push('the watching bar has no free camera button to tap');
   else if (!tapped.free || untapped.free) {
-    problems.push('the bar\'s free camera button, tapped twice, never flew and came back');
+    problems.push(`the bar's free camera button, tapped twice, never flew and came back (flying free as the `
+      + `first tap was heard ${atOnce}, a few frames after it ${tapped.free}, after the second ${untapped.free})`);
   }
   return problems;
 }

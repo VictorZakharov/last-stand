@@ -28,6 +28,8 @@ import type { Player } from '../../../src/entities/player';
 import type { ActionState, School, SkillKey } from '../../../src/types';
 import { devSteps, type Frame, type Lab } from './lab';
 import type { ServerSeen } from './coopServer';
+import type { AiLevelId } from '../../../src/data/aiHeroes';
+import type { AiHeroesSeen, AiHeroesStep } from './coopAiHeroes';
 import type { VersusAfter, VersusStep } from './coopVersus';
 import { watchHeroCost } from './coopCost';
 export { coopHeroCost } from './coopCost';
@@ -93,8 +95,9 @@ export {
 } from './coopTavern';
 export { coopHomeWordwatch, coopWordwatch } from './coopWordwatch';
 export {
-  coopBarBack, coopBarFit, coopBarScreens, coopCanvasCover, coopClick, coopDrag, coopDragEnd, coopFloor, coopHold,
-  coopOutCanary, coopOutSeen, coopOutWatch, coopSummaryCanary, coopTapBar, coopThrowItem, coopTwist, coopWatching,
+  coopBarBack, coopBarFit, coopBarScreens, coopCanvasCover, coopClick, coopDrag, coopDragEnd, coopFloor, coopFlyingFree,
+  coopHold, coopOutCanary, coopOutSeen, coopOutWatch, coopSummaryCanary, coopTapBar, coopThrowItem, coopTwist,
+  coopWatching,
   coopWorldAngle,
 } from './coopEnd';
 import { togetherNow, type Together } from './coopEnds';
@@ -125,6 +128,9 @@ export {
 // here at once they stopped every scenario loading on main's side of an A/B)
 const serverSteps = (): Promise<typeof import('./coopServer')> => import('./coopServer');
 export const coopServerSeen = async (): Promise<ServerSeen> => (await serverSteps()).coopServerSeen();
+/** a step of `ai-heroes` (coopAiHeroes.ts), loaded as it's called as the server's are */
+export const coopAiHeroes = async (_lab: Lab, step: AiHeroesStep): Promise<AiHeroesSeen> =>
+  (await import('./coopAiHeroes')).aiHeroesStep(step);
 /** a step of `versus` (coopVersus.ts), loaded as it's called as the server's are */
 export const coopVersus = async (lab: Lab, step: VersusStep): Promise<VersusAfter> =>
   (await import('./coopVersus')).versusStep(lab, step);
@@ -1287,6 +1293,9 @@ interface CoopOpening {
   max?: number;
   /** the host's room opened as Versus (net/versus.ts), its guests told by the welcome */
   versus?: boolean;
+  /** with `versus`, the room's AI heroes and their level (data/aiHeroes.ts) */
+  ai?: number;
+  aiLevel?: AiLevelId;
 }
 
 /** The room opened (the host) or joined (the guest) over the lab's channels. Returns the room's code. */
@@ -1313,7 +1322,8 @@ export async function coopOpen(lab: Lab, open: CoopOpening): Promise<string> {
   for (let draw = 0; draw < Math.max(0, (open.extra ?? 0) - 1) * 97; draw++) Math.random();
   // (four, the game's default, where only Versus is asked for)
   const max = open.max ?? (open.versus ? 4 : 0);
-  const plan = max ? { kind: 'private' as const, name: '', max, password: '', versus: open.versus } : undefined;
+  const ai = open.ai ? { ai: open.ai, aiLevel: open.aiLevel } : {};
+  const plan = max ? { kind: 'private' as const, name: '', max, password: '', versus: open.versus, ...ai } : undefined;
   if (role === 'host') await hostRoom(open.tag ?? 'Host', plan);
   else await joinRoom(code!, open.tag ?? 'Guest');
   return session.code;

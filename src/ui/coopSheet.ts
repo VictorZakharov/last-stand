@@ -268,6 +268,9 @@ const BROWSE: Sheet = [
 /** The create page: the kind of room, its name, its password, how many it holds, Open the room. */
 const CREATE: Sheet = [
   { at: '.coop-create', box: () => ({ gap: SHORT() ? 6 : 10 }) },
+  // (the settings scroll here, Open the room under them: `ui/coop.ts`'s `createHtml`)
+  { at: '.coop-create-body', flex: true, scrolls: true, box: () => ({ direction: 'column', gap: SHORT() ? 6 : 10,
+    grow: 1, shrink: 1, basis: 0, minHeight: 0 }) },
   { at: '.coop-kinds', flex: true, box: { direction: 'row', shrink: 0 } },
   {
     at: '.coop-kind, .coop-size',
@@ -292,8 +295,12 @@ const CREATE: Sheet = [
   { at: '.coop-sizes .coop-size', box: { grow: 1, basis: 0, minWidth: 28, padding: [8, 0] },
     text: { face: 'display', weight: 600, size: 16 } },
   { at: '.coop-size.on', text: () => ({ color: accent() }) },
+  // (a Versus room's AI heroes: their skill's four words want more room than a size's digits)
+  { at: '.coop-levels', box: { minWidth: 320 } },
+  { at: '.coop-levels .coop-size', box: { minWidth: 72, padding: [8, 10] } },
+  { at: '.coop-levels .coop-size:disabled', look: { opacity: 0.35 } },
   { at: '.coop-pass-note', box: { margin: [-4, 0, 0, 0] }, text: { size: 14, color: DANGER } },
-  { at: '.coop-create #btn-coop-host', box: { alignSelf: 'center', minWidth: 260, justify: 'center' } },
+  { at: '.coop-create #btn-coop-host', box: { alignSelf: 'center', minWidth: 260, justify: 'center', shrink: 0 } },
   { at: '.coop-create .coop-intro', box: () => ({ display: SHORT() ? 'none' : 'flex' }), text: { size: 14 } },
   { at: '.coop-check', flex: true, hits: true, box: { direction: 'row', alignItems: 'center', gap: 6 },
     text: { size: 14, color: INK_DIM } },

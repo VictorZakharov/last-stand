@@ -119,7 +119,7 @@ const skill: InstantSkill = {
     const d = def as Def;
     return [{ per: 'foe', base: d.damage + d.perStack, type: 'physical', note: `${d.damage} and ${d.perStack} for each stack of Frenzy spent` }];
   },
-  canCast: (player) => !player.local || player.frenzy >= 1,
+  canCast: (player) => !player.driven || player.frenzy >= 1,
   pose(player, _def, action) { action.form = formOf(player); },
   charging(player, _def, k, dt) { gather(player, k, dt, formOf(player)); },
   cast(player, rawDef) {

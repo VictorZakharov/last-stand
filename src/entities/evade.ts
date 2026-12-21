@@ -14,6 +14,7 @@ import { burst, smokePuff } from '../fx/particles';
 import { flash } from '../fx/lights';
 import { sfx } from '../core/audio';
 import { rand } from '../util';
+import { playedByPlayer } from '../net/versus';
 import type { Enemy } from './enemy';
 import type { Player } from './player';
 import type { ThreatKind, XZ } from '../types';
@@ -23,6 +24,9 @@ import type { ThreatKind, XZ } from '../types';
  * side (a shot, a wave, a charge, a beam), or with no `way`, a circle of `half` round (`x`, `z`), an area coming down.
  */
 export interface Threat { kind: ThreatKind; x: number; z: number; way?: XZ; half: number }
+
+/** A lab canary's switch: off, a possessed foe ducks and blinks by itself as attacks come, as it did. */
+export const EVADE_PLAYED = { left: true };
 
 /** How an evade goes, as the `evade` fx and a guest's hit report carry it. */
 export const EVADE_HOW = { duck: 1, blink: 2 } as const;
@@ -64,8 +68,12 @@ export function evades(e: Enemy, by: Player, threat: Threat): boolean {
   return true;
 }
 
-/** Up and about, seeing what comes: not rising, dazed, frozen, carried or thrown, nor already out of the way. */
+/** Up and about, seeing what comes: not rising, dazed, frozen, carried or thrown, nor already out of the way, nor
+ *  played by a player: a possessed foe's duck and blink are his keys' alone, on their cooldowns (from play: "mushrooms
+ *  have autohide that doesn't trigger a cooldown.... when possessed it should be up to player to autohide, check
+ *  witches too... they should not autoteleport"). */
 function canEvade(e: Enemy): boolean {
+  if (EVADE_PLAYED.left && playedByPlayer(e)) return false;
   return e.alive && !e.invulnerable && e.spawning <= 0 && e.dazed <= 0 && e.frozen <= 0 && !e.carried && !e.tossed
     && e.ducked <= 0 && e.gone <= 0;
 }

@@ -46,7 +46,9 @@ import * as cloudApi from '../loot/cloudApi';
 import {
   appearOffline, changeFriends, friendsProblem, friendsView, initFriends, invite, onFriends,
   refreshFriends, setAppearOffline, watchFriends, olderVersionNow } from '../net/friends';
-import { onMobSide, pickSide, playsMobs, sideOf, versusOn, VERSUS } from '../net/versus';
+import { mobTeam, onMobSide, pickSide, playsMobs, sideOf, versusOn, VERSUS, versusRoom } from '../net/versus';
+import { FOES_SIDE, foesStateOf, playsFoes, roleAccent, roleOf } from './versusRoles';
+import { AI_HERO, AI_LEVEL_ORDER, AI_LEVELS, type AiLevelId } from '../data/aiHeroes';
 
 const $ = <T extends Element = HTMLElement>(s: string, root: ParentNode = document): T => root.querySelector<T>(s)!;
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -63,7 +65,7 @@ const dotColour = (p: Player): string => {
   return c ? ` style="--dot:${c.swatch}"` : '';
 };
 
-const who = (p: Player): string => `${nameOf(p)} · ${hostsRoom(p) ? 'host' : 'partner'} · ${p.cls.name}`;
+const who = (p: Player): string => `${nameOf(p)} · ${hostsRoom(p) ? 'host' : 'partner'} · ${roleOf(p)}`;
 
 let touchRevive = false;
 /** Join waits for the party's pipelines. The button and the dialog's choices wait with it. */
@@ -112,6 +114,8 @@ const form = {
   foeFire: FRIENDLY_FIRE.share,
   /** a Versus room (net/versus.ts: up to four heroes, the rest play the foes); off, PvE */
   versus: false,
+  /** a Versus room's heroes the game plays (game/aiHeroes.ts: 0 to 4), and how well they play */
+  ai: 0, aiLevel: AI_HERO.level as AiLevelId,
   /** the room picked in the list, and the password typed for it or for the room that asked for one */
   picked: '', joinPassword: '',
 };
@@ -477,7 +481,7 @@ function openPlacesHtml(open: number): string {
 
 function partyCardHtml(p: Player): string {
   const busy = !p.local && unavailable(peerIdOf(p) ?? '');
-  const accent = busy ? '#ffad86' : CLASSES[p.cls.id]?.accent;
+  const accent = busy ? '#ffad86' : playsFoes(p) ? FOES_SIDE.accent : CLASSES[p.cls.id]?.accent;
   const look = lookOf(p);
   const best = bestOf(look);
   const host = hostsRoom(p) ? '<span class="coop-card-host" title="Host">Host</span>' : '';
@@ -485,7 +489,7 @@ function partyCardHtml(p: Player): string {
     ? '<button class="btn primary coop-guests" title="Invite players to your Homestead">Guests</button>' : '';
   return `<li class="coop-card${p.local ? ' own' : ''}">${faceHtml(p, true)}
     <span class="coop-card-who"><b><span class="coop-dot"${dotColour(p)}></span><span class="coop-card-name">${esc(nameOf(p))}</span></b>
-      <small${accent ? ` style="color:${accent}"` : ''}>${busy ? 'In battle' : esc(p.cls.name)}</small></span>
+      <small${accent ? ` style="color:${accent}"` : ''}>${busy ? 'In battle' : esc(roleOf(p))}</small></span>
     <span class="coop-card-stats">${statHtml(String(gearLevel(look)), 'Gear level', 'Gear')}${statHtml(best === null ? '–' : String(best), 'Best wave', 'Best')}</span>
     <span class="coop-card-mark">${host}${home}${tradeButton(p)}</span></li>`;
 }
@@ -596,7 +600,14 @@ function sideHtml(): string {
     id === 'hero' && mine !== 'hero' && full ? ' disabled' : ''}><b>${label}</b><small>${says}</small></button>`;
   return `<div class="coop-kinds coop-modes coop-sides tabs" role="radiogroup" aria-label="Your side">${
     side('hero', 'Hero', full && mine !== 'hero' ? 'Four heroes already' : 'Fight the waves')}${
-    side('mob', 'Foes', 'Possess the foes')}</div>`;
+    side('mob', 'Foes', 'Possess the foes')}</div>${aiSaid()}`;
+}
+/** The room's AI heroes said under its sides: how many the game plays, beside the human heroes, and how well. */
+function aiSaid(): string {
+  if (!versusRoom.ai) return '';
+  const level = AI_LEVELS[versusRoom.level];
+  return `<p class="coop-intro coop-ai-said">${versusRoom.ai} AI hero${versusRoom.ai === 1 ? '' : 'es'}, ${level.label}: they fill the
+    heroes' places the room's players leave, and a foe player can start the fight with them.</p>`;
 }
 /** Whether the room has its most heroes already, this player aside. */
 function heroesFull(): boolean {
@@ -712,13 +723,30 @@ const experimental = (max: number): boolean => max > COOP.steadyPlayers;
 /** The size chosen shown on the create page in place: its button lit, the experimental note shown or not (written
  *  afresh, the whole dialog flickered as a size was chosen). */
 function sizeShown(body: HTMLElement): void {
-  for (const size of body.querySelectorAll<HTMLElement>('.coop-size')) {
+  // (the room's sizes alone: the AI heroes' counts and levels are sized buttons too, and lost their light here)
+  for (const size of body.querySelectorAll<HTMLElement>('.coop-size[data-max]')) {
     const on = Number(size.dataset.max) === Math.min(form.max, roomMost());
     size.classList.toggle('on', on);
     size.classList.toggle('active', on);
     size.setAttribute('aria-checked', String(on));
   }
   body.querySelector('.coop-exp')?.classList.toggle('off', !experimental(Math.min(form.max, roomMost())));
+}
+
+/** A Versus room's AI heroes on the create page: how many the game plays and how well (from the owner: "choose how
+ *  many AI characters are playing, should be possible to put 4 human mob players against 1 AI controlled character",
+ *  "choose difficulty level of how smart/accurate AI plays... Easy, Medium, Hard, Expert"). */
+function aiHtml(): string {
+  const counts = Array.from({ length: AI_HERO.most + 1 }, (_, n) => `<button class="tab coop-size coop-ai${
+    form.ai === n ? ' on active' : ''}" data-ai="${n}" role="radio" aria-checked="${form.ai === n}">${n}</button>`).join('');
+  const levels = AI_LEVEL_ORDER.map((id) => `<button class="tab coop-size coop-ai-level${form.aiLevel === id ? ' on active' : ''}"
+    data-level="${id}" role="radio" aria-checked="${form.aiLevel === id}" title="${esc(AI_LEVELS[id].says)}"${
+    form.ai ? '' : ' disabled'}>${AI_LEVELS[id].label}</button>`).join('');
+  // (one row, the count and the skill side by side, wrapped where it can't fit: as two rows they pushed Open the room
+  // under the page's foot on a 1080p screen, from play: "where is open room button? lol")
+  return `<div class="coop-sizes-row coop-ai-row"><span>AI heroes</span>
+      <div class="coop-sizes coop-ai-counts tabs" role="radiogroup" aria-label="AI heroes">${counts}</div>
+      <div class="coop-sizes coop-levels tabs" role="radiogroup" aria-label="AI skill">${levels}</div></div>`;
 }
 
 /** The create page: what kind of room, its name, its password, how many it holds, and Open the room. */
@@ -731,7 +759,11 @@ function createHtml(open: boolean, tag: string): string {
     experimental(n) ? ' title="Experimental"' : ''}>${n}</button>`).join('');
   const modes = MODES.map((m) => `<button class="tab coop-kind coop-mode${form.versus === m.versus ? ' on active' : ''}" data-versus="${m.versus ? 1 : 0}" role="radio" aria-checked="${form.versus === m.versus}">
       <b>${m.label}</b><small>${m.says}</small></button>`).join('');
-  return `<div class="coop-kinds coop-modes tabs" role="radiogroup" aria-label="Mode">${modes}</div>
+  // (the settings scroll in a body of their own, Open the room under it at the page's foot whatever its height: in the
+  // page's scroll a Versus room's AI heroes pushed it under the foot on a 1080p screen, from play: "where is open room
+  // button? lol")
+  return `<div class="coop-create-body"><div class="coop-kinds coop-modes tabs" role="radiogroup" aria-label="Mode">${modes}</div>
+    ${form.versus ? aiHtml() : ''}
     <div class="coop-kinds tabs" role="radiogroup" aria-label="Kind of room">${kinds}</div>
     <label class="coop-field"><span>Room name</span>
       <input id="coop-room-name" maxlength="${ROOM_NAME_MAX}" placeholder="${esc(tag ? `${tag}'s room` : 'Your room')}" value="${esc(form.name)}" autocomplete="off" spellcheck="false"${open ? '' : ' disabled'}></label>
@@ -752,8 +784,8 @@ function createHtml(open: boolean, tag: string): string {
       else; if it's busy, your game runs them.</span></p>
     <p class="coop-intro coop-exp${experimental(shownMax) ? '' : ' off'}">Experimental: a room of more than ${COOP.steadyPlayers}
       may lag, on your machine and everyone's.</p>
-    <button class="btn primary" id="btn-coop-host"${open ? '' : ' disabled'}>Open the room</button>
-    <div class="coop-camp" aria-hidden="true"><span class="scene-light"></span></div>`;
+    <div class="coop-camp" aria-hidden="true"><span class="scene-light"></span></div></div>
+    <button class="btn primary" id="btn-coop-host"${open ? '' : ' disabled'}>Open the room</button>`;
 }
 
 /** The dialog's status line over its pages: the server's state, the press waiting, or what went wrong (a password
@@ -893,10 +925,17 @@ function bindOutOfRoom(body: HTMLElement, { open, rename, typingIn }: {
   for (const mode of body.querySelectorAll<HTMLElement>('.coop-mode')) {
     mode.onclick = () => { sfx.click(); form.versus = mode.dataset.versus === '1'; renderCoop(); };
   }
+  for (const count of body.querySelectorAll<HTMLElement>('.coop-ai')) {
+    count.onclick = () => { sfx.click(); form.ai = Number(count.dataset.ai); renderCoop(); };
+  }
+  for (const level of body.querySelectorAll<HTMLButtonElement>('.coop-ai-level')) {
+    level.onclick = () => { if (level.disabled) return; sfx.click(); form.aiLevel = level.dataset.level as AiLevelId; renderCoop(); };
+  }
   for (const kind of body.querySelectorAll<HTMLElement>('.coop-kind:not(.coop-mode):not(.coop-side)')) {
     kind.onclick = () => { sfx.click(); form.kind = kind.dataset.kind as RoomKind; renderCoop(); };
   }
-  for (const size of body.querySelectorAll<HTMLElement>('.coop-size')) {
+  // (the room's sizes alone: the AI heroes' buttons are sized too, and this took their clicks for a size of NaN)
+  for (const size of body.querySelectorAll<HTMLElement>('.coop-size[data-max]')) {
     size.onclick = () => {
       sfx.click();
       form.max = Number(size.dataset.max);
@@ -931,6 +970,7 @@ function bindOutOfRoom(body: HTMLElement, { open, rename, typingIn }: {
     ask(body, 'host', (tag) => host(tag, {
       kind: form.kind, name: form.name, max: form.max, password: form.password, friends: form.friends,
       server: form.server, heroFire: form.heroFire, foeFire: form.foeFire, versus: form.versus,
+      ai: form.versus ? form.ai : 0, aiLevel: form.aiLevel,
     }));
   };
   // the hero: the name tag
@@ -1380,7 +1420,7 @@ export function nameTagLabels(): { player: Player; label: Label }[] {
 // --- in a run ------------------------------------------------------------------------------
 /** A partner's frame in the corner. */
 interface Tag {
-  frame: HTMLElement; frameFill: HTMLElement; state: HTMLElement; portrait: HTMLElement;
+  frame: HTMLElement; frameFill: HTMLElement; bar: HTMLElement; role: HTMLElement; state: HTMLElement; portrait: HTMLElement;
   /** the player's Health at the last sample and when (game time), and until when the frame shows them healed */
   life: number; lifeAt: number; healedUntil: number;
 }
@@ -1619,18 +1659,31 @@ function tagFor(p: Player): Tag {
   frame.setAttribute('aria-label', who(p));
   frame.style.setProperty('--class-colour', p.cls.accent);
   frame.dataset.cls = p.cls.id;
-  frame.innerHTML = `<span class="pf-portrait${hostsRoom(p) ? ' host' : ''}"${hostsRoom(p) ? ' role="img" aria-label="Host" title="Host"' : ''} hidden></span><div class="pf-content"><div class="pf-heading"><span class="pf-name">${esc(nameOf(p))}</span><span class="pf-class">${esc(p.cls.name)}</span></div><div class="pf-bar"><div class="pf-fill"></div><div class="pf-mend"></div></div><div class="pf-state"></div></div><div class="pf-plus">+</div>`;
+  frame.innerHTML = `<span class="pf-portrait${hostsRoom(p) ? ' host' : ''}"${hostsRoom(p) ? ' role="img" aria-label="Host" title="Host"' : ''} hidden></span><div class="pf-content"><div class="pf-heading"><span class="pf-name">${esc(nameOf(p))}</span><span class="pf-class">${esc(roleOf(p))}</span></div><div class="pf-bar"><div class="pf-fill"></div><div class="pf-mend"></div></div><div class="pf-state"></div></div><div class="pf-plus">+</div>`;
   if (p.local) $('#party').prepend(frame);
   else $('#party').appendChild(frame);
-  t = { frame, frameFill: $('.pf-fill', frame), state: $('.pf-state', frame), portrait: $('.pf-portrait', frame), life: p.life, lifeAt: G.time, healedUntil: -1 };
+  t = { frame, frameFill: $('.pf-fill', frame), bar: $('.pf-bar', frame), role: $('.pf-class', frame), state: $('.pf-state', frame), portrait: $('.pf-portrait', frame), life: p.life, lifeAt: G.time, healedUntil: -1 };
   tags.set(p, t);
   return t;
+}
+
+/** A Versus run's foe players whose heroes aren't in it (every game but each one's own drops them from `G.players`
+ *  as the run starts: net/session.ts), so the heroes' games list them too, under the heroes (from play: "can you
+ *  analyze how we can consistently display versus teams and update all relavant places ?"). */
+function foePlayersOut(): Player[] {
+  const out: Player[] = [];
+  for (const id of mobTeam()) {
+    const p = session.peers.get(id)?.player;
+    if (p && !G.players.includes(p)) out.push(p);
+  }
+  return out;
 }
 
 /** Every frame of a co-op run: the party frame, nameplates, the downed note and the revive prompt. */
 export function updateCoopHud(): void {
   // partners gone from the room take their nameplate and frame with them
-  for (const [p, t] of tags) if (!G.players.includes(p)) { t.frame.remove(); tags.delete(p); }
+  const foePlayers = foePlayersOut();
+  for (const [p, t] of tags) if (!G.players.includes(p) && !foePlayers.includes(p)) { t.frame.remove(); tags.delete(p); }
   if (!isCoop()) {
     for (const tag of tags.values()) tag.frame.remove();
     tags.clear();
@@ -1640,18 +1693,28 @@ export function updateCoopHud(): void {
   // out of the run and watching: our bars, skills and spoils have nothing more to show
   followClass(cachedId('hud')!, 'watching', !!G.player.out);
   const others = G.players.filter((p) => !p.local);
-  for (const p of [G.player, ...others]) {
+  for (const p of [G.player, ...others, ...foePlayers]) {
     const t = tagFor(p);
     syncPortrait(t.portrait, p);
     const share = Math.max(0, p.healthNow / p.healthCap);
     t.frameFill.style.width = `${(share * 100).toFixed(1)}%`;
+    // (a Versus foe player's frame: his side for his class, the foe he plays for a hero's state, no hero's Health)
+    const foes = playsFoes(p);
+    if (wordsKept(t.role, true) !== roleOf(p)) t.role.textContent = roleOf(p);
+    followClass(t.bar, 'hidden', foes);
+    followClass(t.frame, 'foes', foes);
+    // (his mark and colour on the card: the foes' horned head for a foe player, his class's for a hero)
+    const mark = foes ? 'foes' : p.cls.id;
+    if (t.frame.dataset.cls !== mark) t.frame.dataset.cls = mark;
+    const accent = roleAccent(p);
+    if (t.frame.style.getPropertyValue('--class-colour') !== accent) t.frame.style.setProperty('--class-colour', accent);
     // (on the host, a guest still readying the run it started: how far along, from its `rdy` reports)
     const ready = readyingOf(p);
-    const state = ready !== null ? `Readying ${Math.round(ready * 100)}%` : p.away ? 'In the lobby' : p.out === 'watching' ? 'Watching' : p.out === 'banked' ? (G.run?.duel ? 'Watching' : G.run?.training ? 'Left training' : 'Banked') : p.out === 'dead' ? 'Fallen'
+    const state = ready !== null ? `Readying ${Math.round(ready * 100)}%` : p.away ? 'In the lobby' : foes ? foesStateOf(p) : p.out === 'watching' ? 'Watching' : p.out === 'banked' ? (G.run?.duel ? 'Watching' : G.run?.training ? 'Left training' : 'Banked') : p.out === 'dead' ? 'Fallen'
       : p.downed ? (p.revive > 0 ? 'Being revived…' : G.run?.topts.trial ? 'Down' : `Down · ${Math.ceil(p.bleed)}s`) : '';
     if (wordsKept(t.state, true) !== state) t.state.textContent = state;
     followClass(t.frame, 'down', p.downed);
-    followClass(t.frame, 'out', !!p.out || p.away || ready !== null);
+    followClass(t.frame, 'out', (!!p.out && !foes) || p.away || ready !== null);
     followClass(t.frame, 'readying', ready !== null);
     if (p.life - t.life > p.stats.maxLife * HEALED.share) t.healedUntil = G.time + HEALED.shown;
     if (G.time - t.lifeAt > HEALED.over || p.life < t.life) { t.life = p.life; t.lifeAt = G.time; }
@@ -1757,8 +1820,8 @@ export function partyDecision(): string {
   if (!isCoop() || !G.run) return '';
   const r = G.run;
   const rows = G.players.filter((p) => !p.local && !p.away).map((p) => {
-    const s = p.out === 'watching' ? 'is watching' : p.out === 'banked' ? (r.training ? 'left training' : 'banked and left') : p.out === 'dead' ? 'fell' : r.votes.has(p.slot) ? 'continues' : 'is deciding…';
-    return `${nameOf(p)} (${hostsRoom(p) ? 'host, ' : ''}${p.cls.name}) ${s}`;
+    const s = playsFoes(p) ? 'plays the foes' : p.out === 'watching' ? 'is watching' : p.out === 'banked' ? (r.training ? 'left training' : 'banked and left') : p.out === 'dead' ? 'fell' : r.votes.has(p.slot) ? 'continues' : 'is deciding…';
+    return `${nameOf(p)} (${hostsRoom(p) ? 'host, ' : ''}${roleOf(p)}) ${s}`;
   });
   return rows.join(' · ');
 }

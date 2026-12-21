@@ -37,6 +37,7 @@ import { claimBeat, partnerOf, telegraphShare, telegraphTime, telegraphed } from
 import { bossHooks } from './bossHooks';
 import { fx, seek } from './enemyAI';
 import { beltThrow, beltThrowAt, heldByBomb, inherit, showBelt } from './twinSkulls';
+import { heroesJudgedHere } from '../net/role';
 import type { Enemy } from './enemy';
 import type { Player } from './player';
 import type { FoeMove, MoveAim } from './foeMoves';
@@ -203,25 +204,26 @@ function mendNow(e: Enemy, slab: Enemy): boolean {
 // --- what every game plays (enemyAI's fx) ---------------------------------------------------------
 
 const foeOf = (id: number): Enemy | null => G.enemies.find((x) => x.id === id) ?? null;
-/** this game's hero, if he can be hit on the ground */
-const grounded = (): Player | null => (G.player.active && !G.player.airborne ? G.player : null);
+/** the heroes judged here (its own, an AI hero it drives) that can be hit on the ground */
+const grounded = (): Player[] => heroesJudgedHere().filter((p) => p.active && !p.airborne);
 
-/** Slab's shoulder charge from (ox, oz) to (tx, tz) (`twinCharge` fx): this game's hero hurt once if the charge's front
+/** Slab's shoulder charge from (ox, oz) to (tx, tz) (`twinCharge` fx): each hero judged here hurt once if the charge's front
  *  passes within its width of him as it runs. */
 export function chargeRan(id: number, ox: number, oz: number, tx: number, tz: number, damage: number): void {
   const len = Math.hypot(tx - ox, tz - oz), dur = len / T.charge.speed, ux = (tx - ox) / len, uz = (tz - oz) / len;
-  let hit = false;
+  const hit = new Set<Player>();
   const steps = Math.ceil(dur / 0.04);
   for (let i = 0; i <= steps; i++) {
     schedule((i / steps) * dur, () => {
       const at = (i / steps) * len, x = ox + ux * at, z = oz + uz * at;
       if (i % 3 === 0) smokePuff({ x, y: 0, z }, { count: 3, color: 0x2a241c, alpha: 0.35, size: 0.8, sizeEnd: 2, speed: 1.4, life: 0.7 });
-      const p = grounded();
-      if (hit || !p || Math.hypot(p.pos.x - x, p.pos.z - z) > T.charge.width / 2 + p.radius + 0.4) return;
-      hit = true;
-      hurtPlayer(p, damage, 'physical', new Vec3(x, 0, z), { foe: foeOf(id), attack: 'charge' });
-      burst(p.pos, { count: 14, color: EMBER, speed: 5, life: 0.4, size: 0.25 });
-      addShake(0.35);
+      for (const p of grounded()) {
+        if (hit.has(p) || Math.hypot(p.pos.x - x, p.pos.z - z) > T.charge.width / 2 + p.radius + 0.4) continue;
+        hit.add(p);
+        hurtPlayer(p, damage, 'physical', new Vec3(x, 0, z), { foe: foeOf(id), attack: 'charge' });
+        burst(p.pos, { count: 14, color: EMBER, speed: 5, life: 0.4, size: 0.25 });
+        if (p === G.player) addShake(0.35);
+      }
     });
   }
   sfx.slam();
@@ -262,12 +264,13 @@ export function skullsLoosed(id: number, ox: number, oz: number, tx: number, tz:
   twinSounds.skulls();
 }
 
-/** The chain snapping tight between (ax, az) and (bx, bz) (`chainSnap` fx): this game's hero hurt if he stands within its
+/** The chain snapping tight between (ax, az) and (bx, bz) (`chainSnap` fx): each hero judged here hurt if he stands within its
  *  reach of the line between them; light and bone dust down its length. */
 export function chainSnapped(id: number, ax: number, az: number, bx: number, bz: number, damage: number): void {
-  const p = grounded(), lx = bx - ax, lz = bz - az, len2 = lx * lx + lz * lz || 1;
+  const lx = bx - ax, lz = bz - az, len2 = lx * lx + lz * lz || 1;
   // (a hero a bomb holds stunned is passed by: its stun is never a free hit for the chain)
-  if (p && !heldByBomb(p)) {
+  for (const p of grounded()) {
+    if (heldByBomb(p)) continue;
     const k = Math.max(0, Math.min(1, ((p.pos.x - ax) * lx + (p.pos.z - az) * lz) / len2));
     const cx = ax + lx * k, cz = az + lz * k;
     if (Math.hypot(p.pos.x - cx, p.pos.z - cz) < T.chain.reach + p.radius) {

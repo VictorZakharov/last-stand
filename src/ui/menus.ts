@@ -69,6 +69,8 @@ import { bestStart, type Bests } from '../game/biome';
 import { cachedId, classNameKept, idOpen, showId, idHas, setIdClass, readWhenWritten } from './domCache';
 import { heldHour, holdHour, hourNow } from '../game/clock';
 import { isCoop, isGuest, isHost, runsOthersFight } from '../net/role';
+import { sideOf, versusOn, versusRoom } from '../net/versus';
+import { FOES_SHOWN } from './versusRoles';
 import { extendedParty, partnerInRun } from '../net/session';
 
 import type { RunSummary } from '../game/run';
@@ -822,21 +824,33 @@ function parseSVG(markup: string): Element {
   return tpl.cloneNode(true) as Element;
 }
 
+/** a foe player's portal button with no AI heroes in the room: held off till heroes go */
+const WAIT_FOR_HEROES = 'Waiting for the heroes';
+/** What a portal's button says for a Versus foe player (null: not one, its usual words). */
+function portalFoeStart(): string | null {
+  if (!versusOn() || sideOf() !== 'mob' || !FOES_SHOWN.on) return null;
+  return versusRoom.ai > 0 ? 'Lead the foes in' : WAIT_FOR_HEROES;
+}
+
 function renderStart(): void {
   const grounds = trainingSelected(), table = grounds && warTableChosen();
   const start = $<HTMLButtonElement>('#btn-start');
   const pending = table && choosingChallenge();
   const party = table && isHost();
   const busy = party && partnerInRun(), full = party && extendedParty();
-  const disabled = pending || busy || full;
+  // (a Versus foe player at a portal: he leads the foes out against the room's AI heroes, or waits for a heroes' party
+  // to take him along; no party of his to choose: from play, "to play before portal I need to "choose party" this is
+  // also false")
+  const foes = !grounds && portalFoeStart();
+  const disabled = pending || busy || full || foes === WAIT_FOR_HEROES;
   if (start.disabled !== disabled) start.disabled = disabled;
   $('#war-solo').classList.toggle('hidden', !party || pending);
   setText(start, pending ? 'Select a challenge' : busy ? 'Party busy' : full ? 'Max 4 heroes'
     : party ? 'Start party' : table && isGuest() ? 'Start solo'
     : table ? (warMode() === 'custom' ? 'Begin the Battle' : warMode() === 'challenge' ? 'Begin the Challenge'
       : TRIALS[warMode() as keyof typeof TRIALS].begin)
-      : grounds ? 'Enter the Training Grounds' : isCoop() ? 'Choose party' : `Enter ${BIOMES[G.arena.biome].title}`);
-  const title = pending ? 'Choose a challenge first.' : busy ? 'Wait for everyone to return or start solo.'
+      : grounds ? 'Enter the Training Grounds' : foes || (isCoop() ? 'Choose party' : `Enter ${BIOMES[G.arena.biome].title}`));
+  const title = foes === WAIT_FOR_HEROES ? 'A party of heroes takes you along as it goes.' : pending ? 'Choose a challenge first.' : busy ? 'Wait for everyone to return or start solo.'
     : full ? 'Party battles support up to four heroes.' : !grounds ? '' : table && warMode() !== 'custom' ? 'On the clock, your time kept. No loot or score.'
     : `${table ? 'Your battle, as the table has it' : 'Replay any wave'}. No loot, score or progress.`;
   if (start.title !== title) start.title = title;

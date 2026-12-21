@@ -30,6 +30,7 @@ import { creditRaise } from '../game/stats';
 import { netLog } from './netlog';
 import { fight, fightRole } from './role';
 import { Playout, Smoother, Track, type Pose } from './timeline';
+import { leadOwn, ledHere } from './ownFoeLead';
 import { clearEnemies, type Enemy } from '../entities/enemy';
 import { clearProjectiles } from '../combat/projectiles';
 import { clearEffects } from '../fx/effects';
@@ -394,6 +395,8 @@ export function playWorld(at: number, dt: number): void {
     if (e.handOff) smoother.easeFrom(e.pos.x, e.pos.z);
     e.handOff = false;
     smoother.follow(_pose, track, dt, e.net);
+    // (a Versus foe this game's player plays: walked by his keys at once, ahead of the reports)
+    if (ledHere(e)) leadOwn(e, e.net, dt);
   }
 }
 

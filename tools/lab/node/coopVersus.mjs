@@ -13,12 +13,17 @@
 //   within the cooldown, the host makes nothing more.
 // - It lets go: free again on both games, the world grey again. Then the host leaves the run, both back in the village.
 //
-// Its canary: the host's game forgets the moves' cooldowns before every frame, and the presses within one must be
-// caught as moves made again.
+// - It steers its foe: on its own screen the foe walks within a few frames of the steering, ahead of the simulator's
+//   reports (net/ownFoeLead.ts), and once let go stands where the host's game has it.
+//
+// Its canaries: the host's game forgets the moves' cooldowns before every frame, and the presses within one must be
+// caught as moves made again; the guest's lead is off, and its foe must be caught answering a round trip late.
+// The foe player's frames and his ghost's view: node/coopVersusSides.mjs.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { waitFor } from './coopEnd.mjs';
 import { OUT } from './paths.mjs';
+import { sidesAndGhost } from './coopVersusSides.mjs';
 
 /** where `--pictures` puts every screen */
 const PICTURES = join(OUT, 'coop');
@@ -43,9 +48,16 @@ const SCREENS = ['host', 'guest'];
 
 /** what the problem of a move made again within its cooldown says (the canary must be caught by it) */
 export const COOLDOWN_CANARY = 'made a move again within its cooldown';
+/** what the problem of a foe answering its player's steering late on his screen says (the lead's canary's) */
+export const LEAD_CANARY = 'answered its player\'s steering';
+/** the frames the guest steers its foe, and then stands it still for the reports to catch up */
+const STEER = { frames: 60, still: 150 };
+/** how far a foe must move to be walking (m), the most frames its own player's screen may take to show it, how far
+ *  apart it may end on the two screens (m) and the most it may move in a frame on its player's (m) */
+const LEAD = { moved: 0.05, frames: 3, apart: 0.3, jump: 0.12 };
 
 /** A step of the scenario on `page` (page/coopVersus.ts), what that game makes of Versus after it returned. */
-const step = (call, page, args) => call(page, 'coopVersus', args);
+export const step = (call, page, args) => call(page, 'coopVersus', args);
 
 /** Every screen pictured as the game draws it, into `versus-<name>-<screen>.png` (`--pictures`). */
 async function picture(pair, call, lines, name) {
@@ -63,7 +75,7 @@ async function picture(pair, call, lines, name) {
 
 /** The pair stepped `every` frames at a time, at most `limit`, until `done` holds of the guest's Versus as it's seen.
  *  Returns the last seen and whether it held. */
-async function untilGuest(pair, call, done, limit, every = 30) {
+export async function untilGuest(pair, call, done, limit, every = 30) {
   let seen = await step(call, pair.guest, { step: 'seen' });
   for (let frames = 0; frames < limit && !done(seen); frames += every) {
     await pair.run(every);
@@ -121,6 +133,69 @@ async function possessFoe(pair, call, lines, tags) {
   if (!guestSeen.moves.length) problems.push(`versus: the ${asked.name} had no moves`);
   if (names.join('|') !== guestSeen.moves.join('|')) problems.push('versus: the bar\'s slots weren\'t the foe\'s moves');
   return { foe: asked, problems };
+}
+
+/** The guest looks round its foe by the mouse in the close views, as its hero would (from play: "after possessing a
+ *  foe, I dont have camera control with mouse in 3rd or 1st person"), and not from above. Returns the problems. */
+async function looksAround(pair, call, lines) {
+  const wanted = {};
+  for (const view of ['third', 'first', 'top']) {
+    wanted[view] = (await step(call, pair.guest, { step: 'view', view })).look;
+  }
+  lines.push(`the guest's mouse looks round its foe: over the shoulder ${wanted.third}, through its eyes `
+    + `${wanted.first}, from above ${wanted.top}`);
+  const problems = [];
+  if (!wanted.third) problems.push('versus: no mouse look over the possessed foe\'s shoulder');
+  if (!wanted.first) problems.push('versus: no mouse look through the possessed foe\'s eyes');
+  if (wanted.top) problems.push('versus: the mouse held for look from above');
+  return problems;
+}
+
+/** The frame of `track` the foe first moved `LEAD.moved` from where it stood (-1 never). */
+function firstMoved(track) {
+  const [start] = track;
+  return track.findIndex((at) => Math.hypot(at.x - start.x, at.z - start.z) > LEAD.moved);
+}
+
+/** The most the foe moved in one frame of `track` (m). */
+function mostJump(track) {
+  let most = 0;
+  for (let index = 1; index < track.length; index++) {
+    const [was, now] = [track[index - 1], track[index]];
+    most = Math.max(most, Math.hypot(now.x - was.x, now.z - was.z));
+  }
+  return most;
+}
+
+/** The guest steers its foe a second, then stands it still: on its own screen it walks within `LEAD.frames`, and
+ *  ends where the host's game has it. With `canary`, the guest's lead is off. Returns the problems. */
+async function steersAtOnce(pair, call, lines, foe, { canary }) {
+  if (canary) await step(call, pair.guest, { step: 'lead', on: false });
+  await step(call, pair.guest, { step: 'track', id: -1, on: true });
+  await step(call, pair.host, { step: 'track', id: foe.id, on: true });
+  await step(call, pair.guest, { step: 'steer', x: 1, z: 0 });
+  await pair.run(STEER.frames);
+  await step(call, pair.guest, { step: 'steer', x: 0, z: 0 });
+  await pair.run(STEER.still);
+  const { track: own } = await step(call, pair.guest, { step: 'track', id: -1, on: false });
+  const { track: host } = await step(call, pair.host, { step: 'track', id: foe.id, on: false });
+  if (canary) await step(call, pair.guest, { step: 'lead', on: true });
+  const [guestFirst, hostFirst] = [firstMoved(own), firstMoved(host)];
+  const [ownEnd, hostEnd] = [own.at(-1), host.at(-1)];
+  const apart = ownEnd && hostEnd ? Math.hypot(ownEnd.x - hostEnd.x, ownEnd.z - hostEnd.z) : Infinity;
+  const jump = mostJump(own);
+  const said = (frame) => (frame < 0 ? 'never' : `after ${frame} frames`);
+  lines.push(`the guest steered its ${foe.name} ${STEER.frames} frames: it walked on its own screen ${said(guestFirst)}, `
+    + `on the host's ${said(hostFirst)}; stood still, ${(apart * 100).toFixed(0)} cm apart on the two screens, its most `
+    + `in a frame on its own ${(jump * 100).toFixed(0)} cm`);
+  const problems = [];
+  if (guestFirst < 0 || guestFirst > LEAD.frames) {
+    problems.push(`versus: the possessed foe ${LEAD_CANARY} ${said(guestFirst)} on his screen`);
+  }
+  if (hostFirst < 0) problems.push('versus: the host\'s game never walked the steered foe');
+  if (apart > LEAD.apart) problems.push(`versus: the steered foe stood ${(apart * 100).toFixed(0)} cm apart on the two screens`);
+  if (jump > LEAD.jump) problems.push(`versus: the steered foe jumped ${(jump * 100).toFixed(0)} cm in a frame on its player's screen`);
+  return problems;
 }
 
 /** The first move pressed until the host's game makes it (a foe busy with an action makes none). Returns the host's
@@ -213,12 +288,20 @@ export async function versusRun(pair, call, lines, { tags, canary = false, pictu
   const { foe, problems: taking } = await possessFoe(pair, call, lines, tags);
   problems.push(...taking);
   if (!foe) return problems;
+  problems.push(...await looksAround(pair, call, lines));
+  problems.push(...await steersAtOnce(pair, call, lines, foe, { canary }));
   problems.push(...await movesHeld(pair, call, lines, { canary, pictures }));
   problems.push(...await letsGo(pair, call, lines, foe));
+  problems.push(...await sidesAndGhost(pair, call, lines, { tags, canary }));
   problems.push(...await bothBack(pair, call, lines));
   if (!canary) return problems;
   const caught = problems.some((problem) => problem.includes(COOLDOWN_CANARY));
-  lines.push(`canary: the host's cooldowns forgotten ${caught ? 'caught' : 'missed'}`);
-  if (!caught) return [...problems, 'canary missed: the host\'s cooldowns forgotten went unseen'];
-  return problems.filter((problem) => !problem.includes(COOLDOWN_CANARY));
+  const late = problems.some((problem) => problem.includes(LEAD_CANARY));
+  lines.push(`canary: the host's cooldowns forgotten ${caught ? 'caught' : 'missed'}, `
+    + `the guest's foe led no more ${late ? 'caught' : 'missed'}`);
+  const missed = [];
+  if (!caught) missed.push('canary missed: the host\'s cooldowns forgotten went unseen');
+  if (!late) missed.push('canary missed: the guest\'s foe shown a round trip late went unseen');
+  const kept = problems.filter((problem) => !problem.includes(COOLDOWN_CANARY) && !problem.includes(LEAD_CANARY));
+  return [...kept, ...missed];
 }

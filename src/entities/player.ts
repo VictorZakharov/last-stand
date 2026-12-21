@@ -49,7 +49,8 @@ import { skillLocked } from '../loot/earnedSkills';
 import { SKILL_KEYS, loadLoadout, saveLoadout, defaultLoadout, usableWith, resolveFor, weaponStyle, forStyle, type Loadout } from '../loot/loadout';
 import { groundHeight } from '../world/arena';
 import { resolveProps, topsNear } from '../world/collision';
-import { cursorRay, input, isDown, wasPressed } from '../core/input';
+import { cursorRay } from '../core/input';
+import { PAGE_KEYS, type HeroKeys } from './heroKeys';
 import { flashHurt, addShake, cameraYaw, lookFacing, viewMode, viewSettled, seenFromArms } from '../core/renderer';
 import { dialogOpen } from '../ui/dialogs';
 import { floatText } from '../ui/floaters';
@@ -274,6 +275,18 @@ export class Player {
   private chessQuiet = 0;
   /** played here (a co-op partner is remote: driven by what its own game reports) */
   readonly local: boolean;
+  /** an AI hero's brain (Versus, game/aiHeroes.ts): driven on the game that runs the fight, as its own hero is */
+  bot: { readonly keys: HeroKeys; readonly tell: (a: PlayerAction) => void } | null = null;
+  /** played on this game: its own hero, or an AI hero it runs (`bot`); a partner's copy is neither */
+  get driven(): boolean { return this.local || !!this.bot; }
+  /** what drives his keys, his aim and his stick: the page's, or his brain's */
+  get keys(): HeroKeys { return this.bot?.keys ?? PAGE_KEYS; }
+  /** An action of his for the other games to replay: the session's sink for the player's own, his brain's for an AI
+   *  hero (which the game running him sends on his behalf). */
+  private tell(a: PlayerAction): void {
+    if (this.bot) this.bot.tell(a);
+    else if (actionSink) actionSink(a);
+  }
   /** co-op: the player's place in the party (0 = the host), and its spawn point */
   slot = 0;
   /** co-op: a partner's name tag, as its player chose it (net/nameTag; the local player's is `session.tag`) */
@@ -303,7 +316,7 @@ export class Player {
   get shotAim(): Vec3 {
     const cast = this.casting;
     if (cast && !cast.fired && cast.bowContact) return cast.bowContact.at;
-    return this.local && input.foe && input.foe === this.aimFoe ? input.foePoint : this.aim;
+    return this.driven && this.keys.foe && this.keys.foe === this.aimFoe ? this.keys.foePoint : this.aim;
   }
   /** A close foe or its floor handoff can keep clipping the bow's trace after the reticle leaves the body. */
   get bowAimHandoff(): boolean { return !!this.casting?.bowContact?.handoff; }
@@ -318,6 +331,8 @@ export class Player {
   /** a drawn shot pressed for while busy (a tap during the last one's reload): it's drawn as soon as the hero is free, and
    *  forgotten when any other skill is pressed or cast; an aimed skill let go meanwhile, cast `at` where it was let go */
   private queued: { skill: KnownSkill; key: SkillKey; at?: Vec3 } | null = null;
+  /** The key whose skill waits for the hero to be free (a brain's hold runs from its cast's start). */
+  get queuedKey(): SkillKey | null { return this.queued?.key ?? null; }
   /** the keys whose hold has cast its skill once a press already (`SkillDef.onPress`), forgotten as each goes up */
   private readonly castThisHold = new Set<SkillKey>();
   /** an aimed skill (`SkillDef.aimed`) whose key is held: where it would land is shown, and it's cast as the key is
@@ -742,6 +757,14 @@ export class Player {
     saveLoadout(this.cls, this.gear, this.loadout);
   }
 
+  /** An AI hero (Versus, game/aiHeroes.ts): driven by `bot` on this game, his casts paid for as a player's are, his
+   *  keys his class's defaults (a player's saved loadout is his own hero's). */
+  driveBy(bot: NonNullable<Player['bot']>): void {
+    this.bot = bot;
+    this.sandbox = false;
+    this.loadout = this.unlocked(defaultLoadout(this.cls, this.gear));
+  }
+
   /** The weapon style the loadout belongs to (null: the class has one loadout). */
   get weaponStyle(): HeldStyle | null { return this.style; }
 
@@ -796,7 +819,7 @@ export class Player {
     this.style = style;
     this.frenzy = 0;
     this.unchainedUntil = -1;
-    this.loadout = this.unlocked(loadLoadout(this.cls, this.gear));
+    this.loadout = this.unlocked(this.bot ? defaultLoadout(this.cls, this.gear) : loadLoadout(this.cls, this.gear));
     for (const def of this.cls.skills) {
       const known = this.known.get(def.impl);
       if (known) known.def = forStyle(def, style);
@@ -991,23 +1014,23 @@ export class Player {
     }
     // movement is screen-relative: W is away from the camera, whatever its yaw
     let mx = 0, mz = 0;
-    if (isDown('w') || isDown('arrowup')) mz -= 1;
-    if (isDown('s') || isDown('arrowdown')) mz += 1;
-    if (isDown('a') || isDown('arrowleft')) mx -= 1;
-    if (isDown('d') || isDown('arrowright')) mx += 1;
+    if (this.keys.down('w') || this.keys.down('arrowup')) mz -= 1;
+    if (this.keys.down('s') || this.keys.down('arrowdown')) mz += 1;
+    if (this.keys.down('a') || this.keys.down('arrowleft')) mx -= 1;
+    if (this.keys.down('d') || this.keys.down('arrowright')) mx += 1;
     // the touch stick is analog: a small push walks
-    if (!mx && !mz) { mx = input.stick.x; mz = input.stick.y; }
+    if (!mx && !mz) { mx = this.keys.stick.x; mz = this.keys.stick.y; }
     if (mx || mz) this.walkTo = null;
     const len = Math.hypot(mx, mz);
     // (E sits him down at once, and gets him up again; a partner down within reach is raised by it instead)
     // (sat by something that takes E, the campfire: E is its, and doesn't get him up, #721)
     const keyLeft = this.sitting.keyLeft;
-    const sitKey = this.local && wasPressed('e') && !keyLeft && !this.downedNear() && !this.sitting.ask();
+    const sitKey = this.local && this.keys.pressed('e') && !keyLeft && !this.downedNear() && !this.sitting.ask();
     // (sat or getting up: any key gets him up, and nothing else is done until he's up; a key still held then acts)
     // (a click that took the tavern's mug is the mug's: sat at the bar, he stays sat)
     const clickedThing = clickTaken();
     const acted = sitKey || len > 0 || (this.sitting.placed && !!this.walkTo) ||
-      SKILL_KEYS.some((k) => !(k === 'mouse0' && clickedThing) && (isDown(k) || wasPressed(k)));
+      SKILL_KEYS.some((k) => !(k === 'mouse0' && clickedThing) && (this.keys.down(k) || this.keys.pressed(k)));
     if (this.sitting.update(this, dt, this.freeToSit(), acted)) {
       this.goal.set(0, 0, 0);
       this.vel.set(0, 0, 0);
@@ -1030,7 +1053,8 @@ export class Player {
     // (talking to one of the village's folk: ambling along at half his pace while the talk's card is up, whether he
     // walks himself or is walked to what he uses)
     if (this.local && G.talkFace) speed *= TALK_PACE;
-    const yaw = cameraYaw(), cy = Math.cos(yaw), sy = Math.sin(yaw);
+    // (an AI hero's stick is the world's way: no camera turns it)
+    const yaw = this.keys.world ? 0 : cameraYaw(), cy = Math.cos(yaw), sy = Math.sin(yaw);
     const k = len ? speed * Math.min(1, len) / len : 0;
     let tx = (mx * cy + mz * sy) * k, tz = (mz * cy - mx * sy) * k;
     // (walking of himself to a spot: along its way round what's in it, slowing over its last metre)
@@ -1058,14 +1082,14 @@ export class Player {
     stepVelocity(this.vel, this.goal, dt);
     this.steered = true;
 
-    this.aim.copy(input.ground);
-    this.aimFoe = input.foe;
+    this.aim.copy(this.keys.ground);
+    this.aimFoe = this.keys.foe;
     // (a key let go: its next press casts again, whatever held the hero up meanwhile)
-    for (const key of this.castThisHold) if (!isDown(key)) this.castThisHold.delete(key);
+    for (const key of this.castThisHold) if (!this.keys.down(key)) this.castThisHold.delete(key);
 
     // a channel ends when every key that casts it is released (the same skill on two keys is held by either)
     if (this.channel) {
-      const keys = this.keysOf(this.channel.skill), held = keys.filter((key) => isDown(key));
+      const keys = this.keysOf(this.channel.skill), held = keys.filter((key) => this.keys.down(key));
       if (!held.length) this.stopChannel();
       else this.holdWith(keys, held);
     }
@@ -1086,14 +1110,14 @@ export class Player {
     const basicOnly = !!challengeRules()?.basicOnly;
     for (const key of SKILL_KEYS) {
       if (this.heldOffByUI(key)) continue;
-      if (basicOnly && key !== 'mouse0') { if (wasPressed(key) && this.skillAt(key)) this.lockedSkill(); continue; }
-      const pressed = wasPressed(key);
-      if (!isDown(key) && !pressed) continue;
+      if (basicOnly && key !== 'mouse0') { if (this.keys.pressed(key) && this.skillAt(key)) this.lockedSkill(); continue; }
+      const pressed = this.keys.pressed(key);
+      if (!this.keys.down(key) && !pressed) continue;
       const skill = this.skillAt(key);
       if (!skill) continue;
       if (pressed && busy) this.queued = skill.def.draw && !skill.impl.channel ? { skill, key } : null;
       // (a tap up again within the frame still casts: read only while held, a 60 ms tap was lost at 10 fps)
-      if (!isDown(key) && busy) continue;
+      if (!this.keys.down(key) && busy) continue;
       this.refused = null;
       if (skill.impl.channel) {
         if ((!this.channel || this.channel.skill.def.block) && !this.casting) {
@@ -1117,8 +1141,7 @@ export class Player {
    *  off, the pointer resting on the skill bar in a fight made 1 to 4 and Q do nothing (from play: "mouse was
    *  hovering over skill, in that case they dont do anything", #816). */
   private heldOffByUI(key: SkillKey): boolean {
-    if (input.touchMode) return false;
-    return (key === 'mouse0' && input.mouse.overUI) || (key === 'mouse2' && input.mouse.overUIRight);
+    return this.keys.overUI(key);
   }
 
   /** An aimed skill's key held: aimed from now on (another being aimed is given up). */
@@ -1134,7 +1157,7 @@ export class Player {
   private holdAim(): void {
     const a = this.aiming;
     if (!a) return;
-    const held = isDown(a.key);
+    const held = this.keys.down(a.key);
     if (held && this.skillAt(a.key) === a.skill) return;
     this.endAim();
     // (its key's skill changed under it, a style's loadout: given up)
@@ -1202,7 +1225,7 @@ export class Player {
       const drawT = s.def.draw / this.haste;
       this.casting = { skill: s, t: 0, dur: Infinity, fireAt: Infinity, fired: false, target, key, drawT, nockT };
       if (facesAim(s)) this.faceTowards(target);
-      actionSink?.({ t: 'cast', s: s.def.impl, dur: drawT, x: target.x, z: target.z, h: 1, ...n });
+      this.tell({ t: 'cast', s: s.def.impl, dur: drawT, x: target.x, z: target.z, h: 1, ...n });
       if (this.local) emit('skillUsed', s.def.impl);
       return true;
     }
@@ -1212,7 +1235,7 @@ export class Player {
     // the hero turns after the live aim, never snapping to each cast's: with fire held while the mouse
     // moves, a snap per cast (and holding that aim through the cast) turns it in steps
     if (!s.def.freeMove) this.faceTowards(target);
-    actionSink?.({ t: 'cast', s: s.def.impl, dur: nockT + dur, x: target.x, z: target.z, ...n });
+    this.tell({ t: 'cast', s: s.def.impl, dur: nockT + dur, x: target.x, z: target.z, ...n });
     return true;
   }
 
@@ -1255,7 +1278,7 @@ export class Player {
         if (s.def.overCooldownCost) this.runCost(s.def);
       }
     }
-    if (this.local) actionSink?.({ t: 'fire', s: s.def.impl, x: target.x, z: target.z, px: this.pos.x, pz: this.pos.z, f: this.facing, ...(s.def.draw ? { k: power } : {}), ...(target.y > 0 ? { y: Math.round(target.y * 100) / 100 } : {}) });
+    if (this.driven) this.tell({ t: 'fire', s: s.def.impl, x: target.x, z: target.z, px: this.pos.x, pz: this.pos.z, f: this.facing, ...(s.def.draw ? { k: power } : {}), ...(target.y > 0 ? { y: Math.round(target.y * 100) / 100 } : {}) });
     if (this.local) recorder.mark(`cast ${s.def.impl}`);
     s.impl.cast(this, s.def, target, power);
     slamAfter(this, s, target);
@@ -1271,13 +1294,13 @@ export class Player {
   /** Follow the close foe under the ray and ease across its silhouette onto the live floor aim. */
   private updateBowContact(cast: CastState, dt: number): void {
     const seen = this.aimFoe;
-    const foe = seen && input.foe === seen
+    const foe = seen && this.keys.foe === seen
       && Math.hypot(seen.pos.x - this.pos.x, seen.pos.z - this.pos.z) <= BOW_CONTACT.range ? seen : null;
-    if (!foe && (input.foe || input.touchMode || this.aim.y > 0.02)) {
+    if (!foe && (this.keys.foe || this.keys.touch || this.aim.y > 0.02)) {
       cast.bowContact = undefined;
       return;
     }
-    const target = foe ? input.foePoint : this.aim;
+    const target = foe ? this.keys.foePoint : this.aim;
     const contact = cast.bowContact;
     if (!contact) {
       cast.bowContact = { foe, touched: !!foe, at: target.clone(), foeAt: foe?.pos.clone() ?? new Vec3() };
@@ -1388,7 +1411,7 @@ export class Player {
     sfx.bullDazed();
     if (!this.local) return;
     addShake(0.2);
-    actionSink?.({ t: 'stun', d: round2(seconds) });
+    this.tell({ t: 'stun', d: round2(seconds) });
   }
 
   /** The dash stopped short where he is (a Bull Rush its load or a boss stopped, #397): its hold after it as ever. His
@@ -1397,7 +1420,7 @@ export class Player {
     const d = this.dash;
     if (!d || d.t >= d.dur) return;
     d.t = d.dur;
-    if (this.local) actionSink?.({ t: 'halt' });
+    if (this.driven) this.tell({ t: 'halt' });
   }
 
   /** How far through his stagger he is (0..1): a stun's, else a broken guard's. */
@@ -1550,7 +1573,7 @@ export class Player {
     this.hands = handsOf(keys, [key]);
     this.channel = { skill: s, key, state: s.impl.start(this, s.def), t: 0, held: 0 };
     this.queued = null;
-    actionSink?.({ t: 'chs', s: s.def.impl, k: key, ...(this.bare ? { h: this.hands } : {}) });
+    this.tell({ t: 'chs', s: s.def.impl, k: key, ...(this.bare ? { h: this.hands } : {}) });
     if (this.local) emit('skillUsed', s.def.impl);
   }
 
@@ -1558,7 +1581,7 @@ export class Player {
   private resumeHeldBlock(): void {
     if (this.idle || !this.active || this.casting || this.channel || this.dash || this.staggered) return;
     for (const key of SKILL_KEYS) {
-      if (!isDown(key) || this.heldOffByUI(key)) continue;
+      if (!this.keys.down(key) || this.heldOffByUI(key)) continue;
       const skill = this.skillAt(key);
       if (skill?.def.block) { this.startChannel(skill, key); return; }
     }
@@ -1574,7 +1597,7 @@ export class Player {
     const hands = handsOf(keys, held);
     if (hands === this.hands) return;
     this.hands = hands;
-    if (this.bare) actionSink?.({ t: 'chh', h: hands });
+    if (this.bare) this.tell({ t: 'chh', h: hands });
   }
 
   /** No weapon held by a hero whose weapons have schools: both his hands are free to cast (the mage's lance). */
@@ -1588,7 +1611,7 @@ export class Player {
     if (!ch) return;
     this.channel = null;
     (ch.skill.impl as ChannelSkill).stop(this, ch.skill.def, ch.state);
-    if (this.local) actionSink?.({ t: 'che' });
+    if (this.driven) this.tell({ t: 'che' });
   }
 
   /** A bound key pressed with the bag open outside the village's training yard, where nothing is cast: a note over
@@ -1599,7 +1622,7 @@ export class Player {
    *  that message for LMB"). */
   private unarmedPress(): void {
     const pressed = SKILL_KEYS.some((key) =>
-      key !== 'mouse0' && wasPressed(key) && !this.heldOffByUI(key) && this.skillAt(key));
+      key !== 'mouse0' && this.keys.pressed(key) && !this.heldOffByUI(key) && this.skillAt(key));
     if (!pressed || G.time - this.lastUnarmed < 1.2) return;
     this.lastUnarmed = G.time;
     this.unarmedSaid++;
@@ -1651,9 +1674,9 @@ export class Player {
   // --- update -----------------------------------------------------------------------
   update(dt: number, draw = true): void {
     const t = G.time;
-    if (!this.local) this.follow();
+    if (!this.driven) this.follow();
     if (!this.alive) { this.updateDeath(dt); return; }
-    if (!this.local) { this.updateRemote(dt, t, draw); return; }
+    if (!this.driven) { this.updateRemote(dt, t, draw); return; }
 
     // A queued shot, a draw or a wind-up can survive input processing after leaving the yard.
     // Stand down before any of them can tick or fire. The tavern's ale is a room interaction.
@@ -1675,7 +1698,7 @@ export class Player {
         const k = drawShare(c);
         if (!c.fired && isBowShot(c.skill)) this.updateBowContact(c, dt);
         if (!c.fired && !impl.channel) impl.charging?.(this, c.skill.def, k, dt);
-        if (!c.fired && c.t >= (c.nockT ?? 0) && !(c.key && isDown(c.key)) && k >= (c.skill.def.minDraw ?? 0)) {
+        if (!c.fired && c.t >= (c.nockT ?? 0) && !(c.key && this.keys.down(c.key)) && k >= (c.skill.def.minDraw ?? 0)) {
           const target = (isBowShot(c.skill) ? this.shotAim : this.aim).clone();
           this.loose(c, k);
           this.fire(c.skill, target, k);
@@ -2248,7 +2271,7 @@ export class Player {
    *  walking nowhere until it lets go or a dash tears him free (`startDash`). A dash under way is never caught.
    *  Returns whether it held him. */
   root(seconds: number): boolean {
-    if (!this.active || !this.local || this.dash || unshaken(this)) return false;
+    if (!this.active || !this.driven || this.dash || unshaken(this)) return false;
     this.rootedUntil = Math.max(this.rootedUntil, G.time + seconds);
     this.vineHolds = this.vineHolds.filter((until) => until > G.time);
     this.vineHolds.push(G.time + seconds);
@@ -2282,7 +2305,7 @@ export class Player {
    * next. Returns whether it held him.
    */
   hold(seconds: number, frozen: boolean): boolean {
-    if (!this.active || !this.local || seconds <= 0 || G.time < this.holdRest) return false;
+    if (!this.active || !this.driven || seconds <= 0 || G.time < this.holdRest) return false;
     this.heldUntil = G.time + seconds;
     this.heldFrozen = frozen;
     this.holdRest = this.heldUntil + PVP.holdRest;
@@ -2292,7 +2315,7 @@ export class Player {
     this.queued = null;
     this.dash = null;
     this.vel.set(0, 0, 0);
-    actionSink?.({ t: 'held', s: round2(seconds), f: frozen ? 1 : 0 });
+    this.tell({ t: 'held', s: round2(seconds), f: frozen ? 1 : 0 });
     return true;
   }
 
@@ -2300,7 +2323,7 @@ export class Player {
    *  within `STUN.grace` of the last such stun's end, so two guards tolling in turn can't hold him stunned for good.
    *  His own game alone judges it. Returns whether it took him. */
   stunAfterGrace(seconds: number): boolean {
-    if (!this.active || !this.local || G.time < this.stunGraceUntil) return false;
+    if (!this.active || !this.driven || G.time < this.stunGraceUntil) return false;
     this.stun(seconds);
     this.vel.set(0, 0, 0);
     this.stunGraceUntil = this.stunnedUntil + STUN.grace;
@@ -2311,7 +2334,7 @@ export class Player {
    *  neither walks nor acts while what holds him places him and lifts him (`lift`). Not while he's dashing, held
    *  already or stunned. Returns whether it took him. */
   seize(seconds: number): boolean {
-    if (!this.active || !this.local || this.dash || this.seized || this.stunned || unshaken(this)) return false;
+    if (!this.active || !this.driven || this.dash || this.seized || this.stunned || unshaken(this)) return false;
     this.seizedUntil = G.time + seconds;
     this.stopChannel();
     this.endAim();
@@ -2361,9 +2384,9 @@ export class Player {
     const glass = G.mode === 'run' ? challengeRules()?.hurt ?? 1 : 1;
     const r = this.resolveHit(amount * glass * (1 + this.frenzy * FRENZY.frail / 100), from);
     this.showHit(r);
-    if (this.local) {
-      actionSink?.({ t: 'hurt', r: { taken: round2(r.taken), blocked: round2(r.blocked), broke: r.broke, absorbed: round2(r.absorbed) } });
-      countTaken(r.taken, r.blocked + r.absorbed);
+    if (this.driven) {
+      this.tell({ t: 'hurt', r: { taken: round2(r.taken), blocked: round2(r.blocked), broke: r.broke, absorbed: round2(r.absorbed) } });
+      if (this.local) countTaken(r.taken, r.blocked + r.absorbed);
     }
     if (this.life <= 0) this.die();
     return r;
@@ -2460,9 +2483,9 @@ export class Player {
     this.ward?.onEnd?.();
     this.ward = null;
     sfx.death();
-    if (this.local) {
-      actionSink?.({ t: 'died' });
-      countDown();
+    if (this.driven) {
+      this.tell({ t: 'died' });
+      if (this.local) countDown();
     }
     emit('playerDied', this);
   }

@@ -14,6 +14,7 @@
 // leader's game runs it. The heroes' spoils grow with the mob team (`versusLootBonus`: a quarter more a mob player,
 // doubled at four); the mob team gets none (from the owner: "mob team doesn't get any loot, they only get fun").
 import { G } from '../state';
+import { AI_HERO, aiLevelOf, type AiLevelId } from '../data/aiHeroes';
 import { isCoop } from './role';
 import { onMessages } from './messages';
 import type { Player } from '../entities/player';
@@ -21,6 +22,7 @@ import type { Enemy } from '../entities/enemy';
 import { enemyById } from '../entities/enemyAI';
 import { energyFilled, energyOf, FOE_ENERGY } from '../entities/foeMoves';
 import { controlled, controlFor, letGoOf, moveMade, takeOver, type Control } from '../entities/possessed';
+import { leadNone, steerOwn } from './ownFoeLead';
 
 /** the most heroes a Versus party fights with, and the mob players at which the heroes' spoils are doubled */
 export const VERSUS = { heroes: 4, fullBonusAt: 4 } as const;
@@ -28,16 +30,20 @@ export const VERSUS = { heroes: 4, fullBonusAt: 4 } as const;
  *  lets the foe go (his game gone, his link dropped) */
 export const CONTROL = { every: 0.05, lost: 3 } as const;
 
-/** The room's mode: Versus or not (PvE), as its host opened it. */
-export const versusRoom = { on: false };
+/** The room's mode: Versus or not (PvE), as its host opened it, and the AI heroes its runs bring (`ai`, 0 to 4, at
+ *  `level`: game/aiHeroes.ts), so mob players can fight with no human heroes at all. */
+export const versusRoom: { on: boolean; ai: number; level: AiLevelId } = { on: false, ai: 0, level: AI_HERO.level };
 /** Whether this room is a Versus room now. */
 export const versusOn = (): boolean => versusRoom.on && isCoop();
 
 /** The welcome's word of the room's mode (`vs`), from the host. */
-export const versusWelcome = (): { vs?: 1 } => (versusRoom.on ? { vs: 1 } : {});
+export const versusWelcome = (): { vs?: 1; vai?: number; val?: AiLevelId } =>
+  (versusRoom.on ? { vs: 1, vai: versusRoom.ai, val: versusRoom.level } : {});
 /** A guest told the room's mode by its host's welcome. */
-export function readVersusWelcome(vs: unknown): void {
+export function readVersusWelcome(vs: unknown, ai?: unknown, level?: unknown): void {
   versusRoom.on = vs === 1;
+  versusRoom.ai = aiCountOf(ai);
+  versusRoom.level = aiLevelOf(level);
   sides.clear();
 }
 
@@ -46,6 +52,10 @@ export function readVersusWelcome(vs: unknown): void {
 let ownSide: 'hero' | 'mob' = 'hero';
 /** the partners on the mob side, by peer id, as their states say */
 const sides = new Set<string>();
+
+/** How many AI heroes a message says: a whole number from 0 to `AI_HERO.most`, else none. */
+export const aiCountOf = (v: unknown): number =>
+  (typeof v === 'number' && Number.isInteger(v) ? Math.max(0, Math.min(AI_HERO.most, v)) : 0);
 
 /** The local player's side picked (the campfire's choice in a Versus room). */
 export function pickSide(side: 'hero' | 'mob'): void { ownSide = side; }
@@ -65,6 +75,8 @@ export function sideLeft(id: string): void { sides.delete(id); }
 /** The room left or opened afresh: no Versus, no sides. */
 export function versusReset(): void {
   versusRoom.on = false;
+  versusRoom.ai = 0;
+  versusRoom.level = AI_HERO.level;
   sides.clear();
   possessions.clear();
   mine.foe = null;
@@ -137,6 +149,8 @@ export const possessedHere = (): Enemy | null => mine.foe;
 export const possessionAsked = (): number => mine.asked;
 /** Why the last ask was refused ('' none), for the HUD. */
 export const refusedWhy = (): string => mine.refused;
+/** Whether a player possesses foe `e`, on every game of the group (its reflexes are his to use then). */
+export const playedByPlayer = (e: Enemy): boolean => possessions.has(e.id);
 /** Who possesses foe `e` here, its player's name tag ('' none). */
 export const possessorOf = (e: Enemy): string => possessions.get(e.id)?.tag ?? '';
 /** Every possessed foe and its player's tag, for the name tags over them. */
@@ -177,6 +191,7 @@ export function letGo(): void {
   if (!net || !mine.foe) return;
   const id = mine.foe.id;
   mine.foe = null;
+  leadNone();
   if (net.simulates()) release(id);
   else net.send({ t: 'vsx', k: net.key(), id }, net.simulator());
 }
@@ -185,6 +200,7 @@ export function letGo(): void {
  *  at once). */
 export function sendControls(c: Omit<Control, 'by' | 'heard'>): void {
   if (!net || !mine.foe) return;
+  steerOwn(mine.foe.id, c.mx, c.mz, c.ax, c.az);
   if (net.simulates()) {
     heardControls(net.self(), mine.foe.id, c);
     return;
@@ -268,14 +284,28 @@ function granted(id: number, by: string, tag: string): void {
 
 function released(id: number): void {
   possessions.delete(id);
-  if (mine.foe?.id === id) mine.foe = null;
+  if (mine.foe?.id === id) {
+    mine.foe = null;
+    leadNone();
+  }
   if (mine.asked === id) mine.asked = -1;
+}
+
+/** Player `by` gone from the run (its fight handed on as he left: net/session.ts `aiFightHandedOn`): every foe he
+ *  played let go on this game, the foe its own again. */
+export function possessionsLeft(by: string): void {
+  for (const [id, held] of possessions) {
+    if (held.by !== by) continue;
+    released(id);
+    letGoOf(id);
+  }
 }
 
 /** A run left or begun: no foe possessed, none asked for. */
 export function versusRunReset(): void {
   possessions.clear();
   mine.foe = null;
+  leadNone();
   mine.asked = -1;
   mine.refused = '';
   for (const [id] of controlled()) letGoOf(id);

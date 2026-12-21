@@ -1,6 +1,7 @@
 // The guide's tip on Versus (net/versus.ts, game/versus.ts): a room opened as Versus, its sides, playing the foes and
-// the heroes' bonus loot. Read into the guide's tips (ui/guide/tips.ts) after the duels'.
+// the heroes' bonus loot, and the AI heroes a room may bring (game/aiHeroes.ts). Read into the guide's tips (ui/guide/tips.ts) after the duels'.
 import { VERSUS } from '../../net/versus';
+import { AI_HERO, AI_LEVELS, AI_LEVEL_ORDER } from '../../data/aiHeroes';
 import { para, points } from './parts';
 import type { Tip } from './tips';
 
@@ -11,6 +12,12 @@ export const VERSUS_TIP: Tip = {
     + points('Sides', [
       `At the campfire each player picks Hero or Foes. A room holds ${VERSUS.heroes} heroes at most.`,
       'When the heroes go through a portal, every player on the foes\u2019 side who is in the village goes with them.',
+    ])
+    + points('AI heroes', [
+      `The room's host can add up to ${AI_HERO.most} heroes played by the game (Create room, AI heroes), so players on the foes\u2019 side have heroes to fight even with no hero player at all.`,
+      `Their level is ${AI_LEVEL_ORDER.map((id) => AI_LEVELS[id].label).join(', ')}: the higher, the quicker they react, the better they aim and the more of their skills they use, and the better their gear.`,
+      'They play fair: they see what a hero would see, and raise a guard only against a blow wound up in front of them.',
+      'On the foes\u2019 side, go through a portal and the AI heroes and the rest of your side go with you. When you leave the run from the pause menu, it ends for your whole side; when another player leaves, only they go back.',
     ])
     + points('Playing the foes', [
       'You start as a free camera over the battleground, the world in black and white. Fly with WASD or the stick.',

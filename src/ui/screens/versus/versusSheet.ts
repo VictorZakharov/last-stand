@@ -17,10 +17,15 @@ const FILL = 'rgba(18,12,8,.86)';
 /** How far up the bar stands (px of its scale): over the bottom bar where a foe played has it (a desktop's), else at
  *  the screen's foot. */
 function footRoom(): number {
-  const top = barTopNow();
+  const top = FOOT_KEPT.over ? barTopNow() : null;
   if (top === null || TOUCH()) return 16;
   return (innerHeight - top) / uiScales.ui + 4;
 }
+
+/** A lab canary's switch: off, the line stands at the screen's foot over the bottom bar's keys, as it did. */
+export const FOOT_KEPT = { over: true };
+/** the foot's room as the tree last laid the bar out by */
+let footLaid = -1;
 
 const BAR: Sheet = [
   ...CONTROLS,
@@ -63,4 +68,14 @@ export function drawVersusBar(page: HTMLElement): void {
   page.classList.toggle('kit-mirror', true);
   const room = new Panel(layer(BAR_LAYER), { position: 'absolute', inset: 0 }, {}, 'ui');
   tree = new SheetTree(page, BAR, 'ui', room);
+}
+
+/** The bar laid out again where the bottom bar's top moved (lent to a foe played, given back, the window resized): its
+ *  tree follows the page only when told, and the line stood at the screen's foot over the keys it lent, worked out
+ *  before the bar was shown (from play, a screenshot of "Playing The Elder Thornheart" over LMB, RMB and 1). */
+export function followVersusFoot(): void {
+  const room = footRoom();
+  if (!tree || room === footLaid) return;
+  footLaid = room;
+  tree.refresh();
 }

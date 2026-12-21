@@ -2,6 +2,7 @@
 // combat slots. A late return can release only its own reservation.
 import type { BiomeId } from '../data/biomes';
 import type { TrainingOpts } from '../types';
+import type { AiHeroSpec } from '../game/aiHeroes';
 
 export interface Departure {
   key: string;
@@ -15,13 +16,23 @@ export interface Departure {
   soloTable?: TrainingOpts;
   /** a Versus room's mob team going along (net/versus.ts): players who play the foes, never in the party's slots */
   mobs?: string[];
+  /** a Versus run's AI heroes (game/aiHeroes.ts), in the slots after the party's, and the level they play at */
+  ai?: AiHeroSpec[];
+  aiLevel?: string;
 }
+
+/** Who leads a departure, its game simulating the fight where no server takes it: its first hero, or with AI heroes
+ *  and no human one, its first mob player. */
+export const leaderOf = (d: Departure): string => d.party[0] ?? d.mobs?.[0] ?? '';
+/** The heroes a departure fights with: its party and its AI heroes. */
+export const heroCount = (d: Departure): number => d.party.length + (Array.isArray(d.ai) ? d.ai.length : 0);
 
 export class Departures {
   readonly occupied = new Map<string, Departure>();
 
   reserve(d: Departure, available: (id: string) => boolean): boolean {
-    if (!Array.isArray(d.party) || d.party.length < 1 || d.party.length > 4 ||
+    if (d.ai !== undefined && (!Array.isArray(d.ai) || d.ai.length > 4)) return false;
+    if (!Array.isArray(d.party) || d.party.length > 4 || heroCount(d) < 1 || heroCount(d) > 4 ||
         new Set(d.party).size !== d.party.length ||
         !d.party.every(id => typeof id === 'string' && !this.occupied.has(id) && available(id))) return false;
     // (a mob player taken already, or gone, is left out of the mob team rather than holding the party back)
@@ -30,6 +41,8 @@ export class Departures {
       d.mobs = d.mobs.filter((id, i) => typeof id === 'string' && d.mobs!.indexOf(id) === i && !d.party.includes(id)
         && !this.occupied.has(id) && available(id));
     }
+    // (heroes of AI alone fight for a mob team: none left, nobody goes)
+    if (!d.party.length && !d.mobs?.length) return false;
     for (const id of [...d.party, ...(d.mobs ?? [])]) this.occupied.set(id, d);
     return true;
   }

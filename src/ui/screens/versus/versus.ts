@@ -8,7 +8,7 @@
 // buttons are the hero's), so there the moves stand as a row of buttons a tap makes (`pressMove`). Over the bar, what
 // he does now (flying free and pointing at a foe, asking for it, playing it, refused) and its keys, and on touch
 // Possess and Let go. Written only as what it says changes.
-import { drawVersusBar } from './versusSheet';
+import { drawVersusBar, followVersusFoot } from './versusSheet';
 import { moveArt, moveFace } from './moveFaces';
 import { G } from '../../../state';
 import { input } from '../../../core/input';
@@ -222,6 +222,7 @@ screen({
       }
     }
     if (want) render();
+    if (want) followVersusFoot();
     // (a foe played: the crosshair the watching HUD hides is its aim in the close views, and its bar shows)
     followClass(cachedId('hud')!, 'plays-foe', want && !!possessedHere());
   },

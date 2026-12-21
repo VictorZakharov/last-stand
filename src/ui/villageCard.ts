@@ -5,7 +5,8 @@ import { G } from '../state';
 import { BIOMES, BIOME_IDS } from '../data/biomes';
 import { CLASSES } from '../data/classes/index';
 import { saveSlot } from '../loot/saveSlots';
-import { renderLobbyOptions } from './menus';
+import { onLobbyRender, renderLobbyOptions } from './menus';
+import { versusCardLine } from './versusCard';
 import { sfx } from '../core/audio';
 import { on } from '../events';
 import { skipTraining } from '../game/training';
@@ -68,7 +69,7 @@ export function showVillageCard(o: VillageObject | null): void {
   card.querySelectorAll<HTMLElement>('.vc-page').forEach((p) => p.classList.toggle('hidden', p.dataset.page !== page));
   if (o.use === 'portal' && o.biome) {
     title.textContent = BIOMES[o.biome].title;
-    $('.vc-sub', card).textContent = 'Every wave, bank what you found or fight on for more.';
+    portalSub();
     renderLobbyOptions();
   } else if (o.use === 'warTable') {
     title.textContent = 'War Table';
@@ -91,6 +92,18 @@ export function showVillageCard(o: VillageObject | null): void {
     $('.vc-sub', card).textContent = `${CLASSES[G.profile.classId].name} · Save slot ${saveSlot()}`;
   }
 }
+
+/** a lab canary's switch: off, a portal's card says the run's rule in a Versus room too, as it did */
+export const PORTAL_SIDES = { said: true };
+
+/** A portal's line under its name: a Versus room's sides in numbers, else the run's rule (`versusCard.ts`). */
+function portalSub(): void {
+  if (shown?.use !== 'portal') return;
+  const sides = PORTAL_SIDES.said ? versusCardLine() : null;
+  $('.vc-sub', $('#vcard')).textContent = sides ?? 'Every wave, bank what you found or fight on for more.';
+}
+// (said again as the room's sides or its AI heroes change, which render the lobby's options)
+onLobbyRender(portalSub);
 
 /** The great ledger's pages as the house of records shows them (game/rooms.ts `recordsShown`), each a board of rows. */
 function renderBook(book: HTMLElement): void {

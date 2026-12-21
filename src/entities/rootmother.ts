@@ -51,6 +51,7 @@ import type { EnemyId } from '../data/enemies';
 import { ROOTMOTHER } from '../data/foes/rootmother';
 import { ARENA, partyScale } from '../data/balance';
 import { hurtPlayer } from '../combat/damage';
+import { heroesJudgedHere } from '../net/role';
 import { addEffect, crackDecal, driftGlow, iceSpikes, shockwave, telegraph } from '../fx/effects';
 import { groundVine, type Vine } from '../fx/vine';
 import { burst, debris, smokePuff } from '../fx/particles';
@@ -428,7 +429,7 @@ function cutCreeper(c: Creeper, at: Vec3): void {
   if (c.cut >= 0) return;
   c.cut = G.time;
   for (const p of c.pieces) liftVine(p.lying);
-  for (const p of c.caught) if (p.local) p.letGo();
+  for (const p of c.caught) if (p.driven) p.letGo();
   burst(at.clone().setY(groundHeight(at.x, at.z) + 0.15), { count: 18, color: VINE.sap, speed: 3.5, life: 0.5, size: 0.16 });
   debris(at, { count: 8, speed: 2.5 });
   sfx.thud();
@@ -477,7 +478,7 @@ function touch(c: Creeper, p: Player): void {
     const rx = p.pos.x - piece.ox, rz = p.pos.z - piece.oz;
     const along = rx * piece.dx + rz * piece.dz, off = Math.abs(rx * piece.dz - rz * piece.dx);
     if (along < -p.radius || along > piece.vine.grow + v.reach * 0.5 || off > v.reach + p.radius) continue;
-    if (p.local ? !p.root(v.hold) : !!p.dash) return;
+    if (p.driven ? !p.root(v.hold) : !!p.dash) return;
     c.caught.add(p);
     c.heldUntil = Math.max(c.heldUntil, G.time + v.hold);
     coilRound(p, v.hold, () => c.cut >= 0);
@@ -596,8 +597,10 @@ export function thornsAt(id: number, x: number, z: number, radius: number, last:
       time += dt;
       if (time >= next) {
         next += t.tick;
-        const p = G.player, d = Math.hypot(p.pos.x - x, p.pos.z - z);
-        if (p.active && d < radius + p.radius * 0.5) hurtPlayer(p, damage * t.hurt, 'physical', new Vec3(x, 0, z), { foe, attack: 'thorns' });
+        for (const p of heroesJudgedHere()) {
+          const d = Math.hypot(p.pos.x - x, p.pos.z - z);
+          if (p.active && d < radius + p.radius * 0.5) hurtPlayer(p, damage * t.hurt, 'physical', new Vec3(x, 0, z), { foe, attack: 'thorns' });
+        }
       }
       return time < last;
     },
@@ -638,9 +641,10 @@ export function eruptAt(id: number, x: number, z: number, radius: number, damage
   flash({ color: AMBER, intensity: 14, distance: radius * 4, life: 0.5, pos: { x, y: 1, z } });
   addShake(0.5);
   sfx.crumble();
-  const p = G.player;
-  if (p.active && Math.hypot(p.pos.x - x, p.pos.z - z) < radius + p.radius) {
-    hurtPlayer(p, damage * R.erupt.hurt, 'physical', pos, { foe, attack: 'roots' });
+  for (const p of heroesJudgedHere()) {
+    if (p.active && Math.hypot(p.pos.x - x, p.pos.z - z) < radius + p.radius) {
+      hurtPlayer(p, damage * R.erupt.hurt, 'physical', pos, { foe, attack: 'roots' });
+    }
   }
 }
 
@@ -739,10 +743,11 @@ export function branchAt(id: number, ox: number, oy: number, oz: number, tx: num
       const lasts = stay > 0 ? stay : B.sticks;
       if (stay > 0 && !inProp && stuck >= hurtNext) {
         hurtNext += B.brambleTick;
-        const p = G.player;
-        if (p.active && Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) < B.brambleReach + p.radius * 0.5) {
-          hurtPlayer(p, damage * B.brambleHurt, 'physical', pos, { foe, attack: 'bramble' });
-          kept.struck.push({ slot: p.slot, t: G.time, bramble: true });
+        for (const p of heroesJudgedHere()) {
+          if (p.active && Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) < B.brambleReach + p.radius * 0.5) {
+            hurtPlayer(p, damage * B.brambleHurt, 'physical', pos, { foe, attack: 'bramble' });
+            kept.struck.push({ slot: p.slot, t: G.time, bramble: true });
+          }
         }
       }
       if (stuck < lasts) return true;
@@ -811,10 +816,11 @@ function landed(at: Vec3, inProp: boolean, from: Vec3, damage: number, splash: n
   smokePuff(floor, { count: 3, color: 0x2a2418, size: 0.6, sizeEnd: 1.6, speed: 1, life: 0.6 });
   shockwave(floor, { color: SAP, intensity: 0.9, from: 0.2, to: splash, life: 0.35 });
   addShake(0.12);
-  const p = G.player;
-  if (p.active && Math.hypot(p.pos.x - at.x, p.pos.z - at.z) < splash + p.radius) {
-    hurtPlayer(p, damage, 'physical', from, { foe, attack: 'branch' });
-    kept.struck.push({ slot: p.slot, t: G.time, bramble: false });
+  for (const p of heroesJudgedHere()) {
+    if (p.active && Math.hypot(p.pos.x - at.x, p.pos.z - at.z) < splash + p.radius) {
+      hurtPlayer(p, damage, 'physical', from, { foe, attack: 'branch' });
+      kept.struck.push({ slot: p.slot, t: G.time, bramble: false });
+    }
   }
 }
 
@@ -877,9 +883,10 @@ export function sporesAt(id: number, x: number, z: number, vx: number, vz: numbe
       }
       if (t >= next) {
         next += s.tick;
-        const p = G.player;
-        if (p.active && Math.hypot(p.pos.x - at.x, p.pos.z - at.z) < s.radius + p.radius * 0.3) {
-          hurtPlayer(p, damage * s.hurt, 'vitality', at, { foe, attack: 'spores' });
+        for (const p of heroesJudgedHere()) {
+          if (p.active && Math.hypot(p.pos.x - at.x, p.pos.z - at.z) < s.radius + p.radius * 0.3) {
+            hurtPlayer(p, damage * s.hurt, 'vitality', at, { foe, attack: 'spores' });
+          }
         }
       }
       return t < ends;

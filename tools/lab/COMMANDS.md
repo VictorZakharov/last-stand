@@ -8,6 +8,7 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
 ## At a glance
 
 <!-- made by `npm run lab -- docs` from each command's module: edit those, not this list -->
+- `aiheroes`: a Versus room's AI hero (entities/heroBrain.ts) played at each level in three rounds of 20 s against a ring of husks and voidlings, his Health held: what he dealt, felled and lost and his casts a level a line, each level trading (dealt less lost) better than the one under it, Expert as Hard within 5% (`--canary`: every level Medium's brain); `--blows`: the bosses' attacks played at an AI hero, each taking his Health (`--canary`: his driver taken away; in full: commands/aiheroes.md)
 - `ales`: the three beers of the tavern (Oakheart Ale, Quickstep Cider, Bramblebite Bitter): each served and drunk by E, a new one taking the place of the last, then in a run the health, walk and hit of the hero under each against none (5% on its own figure alone), their mugs pictured side by side and the replies of Bertram within the window (`--canary`: each beer left out as it is measured)
 - `armik`: the engine's arm IK held to the script's: every solve done both ways as the hero stands, walks, attacks, casts each skill and sits, over the shoulder and through the eyes, every joint compared
 - `audio-load`: live Web Audio during a particle-heavy 20 FPS fight fixture. Counts overlapping sources, finished feedback loops, and whether music and important cues still play (in full: [`commands/audio-load.md`](commands/audio-load.md))

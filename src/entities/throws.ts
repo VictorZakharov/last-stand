@@ -16,6 +16,7 @@
 import { Node, Vec3 } from '../engine/api/index.ts';
 import { syncCrowdUnder } from '../engine/crowd';
 import { G } from '../state';
+import { heroesJudgedHere } from '../net/role';
 import { ENEMIES, type EnemyId } from '../data/enemies';
 import { hurtPlayer, type Attacker } from '../combat/damage';
 import { addEffect, telegraph, lavaPool, shockwave } from '../fx/effects';
@@ -207,8 +208,8 @@ function land(
   flash({ color: LAVA.color, intensity: 30, distance: splash * 4, life: 0.3, pos: { x: pos.x, y: pos.y + 1, z: pos.z } });
   addShake(0.25);
   sfx.crumble();
-  const p = G.player;
-  if (p.active && Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) < splash + p.radius) {
+  for (const p of heroesJudgedHere()) {
+    if (!p.active || Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) >= splash + p.radius) continue;
     hurtPlayer(p, damage, 'fire', pos, by);
     thrown.struck.push({ slot: p.slot, t: G.time });
   }
@@ -241,8 +242,8 @@ function lavaBurns(def: ThrowDef, at: Vec3, damage: number, by: Attacker, thrown
       }
       if (t >= next) {
         next += BURN_EVERY;
-        const p = G.player;
-        if (p.active && Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) < radius + p.radius * 0.5) {
+        for (const p of heroesJudgedHere()) {
+          if (!p.active || Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) >= radius + p.radius * 0.5) continue;
           hurtPlayer(p, damage * perSecond * BURN_EVERY, 'fire', pos, burn);
           thrown.struck.push({ slot: p.slot, t: G.time });
         }
@@ -275,7 +276,7 @@ export function vineAt(kind: EnemyId, ox: number, oz: number, angle: number, len
       cutAt = t;
       lying.delete(onFloor);
       // (each game lets its own hero go: a partner's copy's coils fall as `cutAt` says)
-      for (const p of caught) if (p.local) p.letGo();
+      for (const p of caught) if (p.driven) p.letGo();
       burst(at.clone().setY(groundHeight(at.x, at.z) + 0.15), { count: 14, color: VINE.sap, speed: 3, life: 0.45, size: 0.15 });
       debris(at, { count: 6, speed: 2 });
       sfx.thud();
@@ -299,7 +300,7 @@ export function vineAt(kind: EnemyId, ox: number, oz: number, angle: number, len
         const along = rx * dx + rz * dz, off = Math.abs(rx * dz - rz * dx);
         // anywhere along what it has laid, its head reaching a little ahead of it
         if (along < -p.radius || along > vine.grow + reach || off > reach + p.radius) continue;
-        if (p.local ? !p.root(hold) : !!p.dash) continue;
+        if (p.driven ? !p.root(hold) : !!p.dash) continue;
         caught.add(p);
         held = Math.max(held, t + hold);
         thrown.struck.push({ slot: p.slot, t: G.time });
@@ -334,7 +335,7 @@ export function coilRound(p: Player, hold: number, cut: () => boolean): void {
       t += dt;
       c.mesh.position.set(p.pos.x, groundHeight(p.pos.x, p.pos.z), p.pos.z);
       c.grow = c.length * Math.min(1, t / COILS.wind);
-      const holding = !cut() && (p.local ? p.rooted : G.time < until && !p.dash && p.active);
+      const holding = !cut() && (p.driven ? p.rooted : G.time < until && !p.dash && p.active);
       if (!holding && off < 0) {
         off = t;
         burst(new Vec3(p.pos.x, c.mesh.position.y + 0.3, p.pos.z), { count: 10, color: VINE.sap, speed: 3, life: 0.4, size: 0.15 });
