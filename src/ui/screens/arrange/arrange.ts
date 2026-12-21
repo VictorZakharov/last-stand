@@ -8,7 +8,7 @@ import { roomHere, writeHome } from '../../../game/rooms';
 import { onClaimPress } from '../../kit/scroll';
 import { closedFrom } from '../../../game/village';
 import { plansOf, rememberPlan, restorePlan, planSlots } from '../../../loot/decor';
-import { furnitureOf, keepFurniture, ordersOf } from '../../../loot/decor';
+import { furnitureOf, homeOrdersOf, keepFurniture, ordersOf } from '../../../loot/decor';
 import { saveSlot } from '../../../loot/saveSlots';
 import { tradeLocked } from '../../../loot/trade';
 import { onTradeChange } from '../../../net/trade';
@@ -97,8 +97,7 @@ export function arrangeHome(section?: 'furniture' | 'finishes' | 'plans'): void 
   holdFurnitureApart(true);
   G.player.walkTo = null;
   history.push({ legal: furnitureOf(G.profile), loose: new Map() });
-  orders = ordersOf(G.profile);
-  deliveries(orders);
+  deliveries(ordersOf(G.profile));
   showSection('furniture');
   angle = 0;
   leaveView = stageHouse();
@@ -186,7 +185,7 @@ const swaps = (id: FurnitureId) => selected && !loose().has(selected) && !placin
 
 function refresh(): void {
   // (read again each time: a trade made while Arrange is open takes a design away, or brings one)
-  orders = ordersOf(G.profile);
+  orders = homeOrdersOf(G.profile);
   const transfer = canTransfer() && !placing();
   button('rotate').querySelector('.ar-name')!.textContent = selected ? furnishing(selected).name : '';
   button('ground').textContent = upstairs() && transfer ? '↓ To ground' : 'Ground';

@@ -12,6 +12,7 @@ import {
 } from '../data/decor';
 import { RARITY_VALUE, VALUE_PER_LEVEL } from '../data/merchant';
 import { peekProfile, saveProfile } from './profile';
+import { onPr1666, previewCurios, previewFurniture } from './pr1666Home';
 import { saveSlot } from './saveSlots';
 import { tradeLocked } from './trade';
 import type { Item, Profile } from '../types';
@@ -33,7 +34,7 @@ export function furnitureOf(current: Profile): Layout {
   const latest = slotHeroes(current).map(p => p.furniture).filter(f => f && Number.isFinite(f.at))
     .sort((a, b) => b!.at - a!.at)[0];
   const layout = readLayout(latest?.layout) ?? {};
-  const orders = ordersOf(current);
+  const orders = homeOrdersOf(current);
   for (const id of designs) if (orders[id] !== 0) delete layout[id];
   return layout;
 }
@@ -56,7 +57,7 @@ export function plansOf(p: Profile) {
 /** `layout` with every design the slot doesn't own now (sold, traded away, still on its way) put back in storage:
  *  the names of those it placed. */
 function ownedOnly(p: Profile, layout: Layout): string[] {
-  const orders = ordersOf(p), left: string[] = [];
+  const orders = homeOrdersOf(p), left: string[] = [];
   for (const id of designs) {
     if (orders[id] === 0 || !(id in layout)) continue;
     if (!position(layout, id).stored) left.push(CATALOGUE[id].name);
@@ -108,11 +109,12 @@ export function keepFurniture(current: Profile, layout: Layout): void {
 /** Every copy of a curio the slot's heroes own: those bought, and Hollis's Circlet once any of them has done his hunt
  *  (one, whoever did it: its pace is the hunt's, game/hollisQuest.ts `hollisMoveBonus`, wherever it stands), and the
  *  Marshal's Medallion once any has taken the challenges' reward (game/challengeReward.ts, its energy the same way). */
-function slotPieces(current: Profile): DecorId[] {
+function slotPieces(current: Profile, includeLoans = true): DecorId[] {
   const heroes = slotHeroes(current);
   const gifts: DecorId[] = heroes.some((p) => p.questHollis?.done) ? ['circlet'] : [];
   if (heroes.some((p) => p.questChallenges?.done)) gifts.push('medallion');
-  return [...heroes.flatMap(decorOf), ...gifts];
+  const pieces = [...heroes.flatMap(decorOf), ...gifts];
+  return includeLoans && onPr1666() ? previewCurios(pieces) : pieces;
 }
 
 /** Every curio the save slot in play owns. */
@@ -121,9 +123,9 @@ export function slotDecor(current: Profile): Set<DecorId> {
 }
 
 /** How many of each curio the save slot in play owns (every hero's copies counted). */
-export function slotCopies(current: Profile): Map<DecorId, number> {
+export function slotCopies(current: Profile, includeLoans = true): Map<DecorId, number> {
   const copies = new Map<DecorId, number>();
-  for (const id of slotPieces(current)) copies.set(id, (copies.get(id) ?? 0) + 1);
+  for (const id of slotPieces(current, includeLoans)) copies.set(id, (copies.get(id) ?? 0) + 1);
   return copies;
 }
 
@@ -158,8 +160,9 @@ const HOUSE_ARRANGED = 2;
  * took it, while the cap allows, in the data's order.
  */
 export function arrangementOf(current: Profile): Arrangement {
-  const owned = slotCopies(current);
   const newest = newestKept(current);
+  // A saved display can use borrowed pieces. Never auto-place them on a first visit.
+  const owned = slotCopies(current, !!newest);
   if (newest) return newest.v === HOUSE_ARRANGED ? heldTo(newest.spots, owned) : new Map();
   const spots: Record<string, string> = {};
   for (const id of DECOR_IDS) {
@@ -389,6 +392,11 @@ function takePayment(p: Profile, price: number, ids: readonly string[]): boolean
   exchangeFurniture(p, saveSlot(), used.pieces, []);
   p.inventory = p.inventory.filter((it) => !unique.has(it.id));
   return true;
+}
+
+// Only home placement and its model builder see the loan. Orders, deliveries and trades use real receipts.
+export function homeOrdersOf(current: Profile): Orders {
+  return onPr1666() ? previewFurniture() : ordersOf(current);
 }
 
 // A collected receipt always wins across the slot. A different hero may pick up the order.
