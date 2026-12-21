@@ -43,7 +43,7 @@ function roomModule(): Plugin {
       if (process.env.FIGHT_READABLE !== '1') chunk.code = shareKeys(chunk.code);
       // Never replay an old room under changed simulation rules or a different input layout.
       let sources = chunk.code;
-      for (const fileName of ['room.js', 'recovery.js']) {
+      for (const fileName of ['room.js', 'recovery.js', 'route.js']) {
         const source = minifySync(fileName, readFileSync(resolve(import.meta.dirname, fileName), 'utf8')).code;
         this.emitFile({ type: 'asset', fileName, source });
         sources += source;

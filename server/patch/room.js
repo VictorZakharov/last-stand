@@ -1,5 +1,6 @@
 // Local Patch trial. The live graph is a cache. Only the bounded replay and controls waiting
 // for the arena are persisted, as JSON. No callback holds an SDK room or player handle.
+import { FIGHT, messages, updates } from './route.js';
 import { createFight } from './fight.js';
 import { catchUp, input, play, saveStart, step, usable } from './recovery.js';
 
@@ -11,7 +12,7 @@ function create(origin) {
   };
   const now = () => game.tick * 1000 / 30;
   game.peer = createFight({
-    self: 'fight', now, date: () => origin + Math.floor(now()),
+    self: FIGHT, now, date: () => origin + Math.floor(now()),
     send(ch, data, to) {
       if (ch === 'w' && data.s) game.world = data.s;
       if (!game.replay || ch === 'hello') game.out.push({ ch, data, to });
@@ -143,6 +144,34 @@ function flush(room, game) {
   }
 }
 
+function hear(room, player, msg) {
+  if (msg.probe === 1) {
+    const game = current(room) ?? idle(room);
+    game.peer.joined(player.id);
+    flush(room, game);
+    return;
+  }
+  const game = current(room);
+  if (!game) return;
+  if (msg.ch === 'ctl' && msg.data?.t === 'fight') {
+    if (player.id !== room.host || room.memory.running) return;
+    if (!prepare(game, player.id, msg.data, room.players)) return;
+    saveStart(room.memory, game.origin, player.id, msg.data);
+    room.memory.running = true;
+    return;
+  }
+  const i = game.ids.indexOf(player.id);
+  if (!room.memory.running || i < 0 || game.left.has(player.id)) return;
+  const action = input(msg.ch, msg.data, i < game.heroes, game.key);
+  if (game.loading || game.replay) {
+    if (action) hold(room.memory, i, action);
+    return;
+  }
+  if (action) play(room.memory, game, i, action);
+  else if (msg.ch === 'ctl' && msg.data?.t === 'foes?') game.peer.hear('ctl', msg.data, player.id);
+  flush(room, game);
+}
+
 export default {
   join(room, player) {
     const game = current(room) ?? idle(room);
@@ -160,28 +189,8 @@ export default {
     play(room.memory, game, i, ['left']);
     flush(room, game);
   },
-  message(room, player, msg) {
-    if (!msg || !room.players.some(p => p.id === player.id)) return;
-    const game = current(room);
-    if (!game) return;
-    if (msg.ch === 'ctl' && msg.data?.t === 'fight') {
-      if (player.id !== room.host || room.memory.running) return;
-      if (!prepare(game, player.id, msg.data, room.players)) return;
-      saveStart(room.memory, game.origin, player.id, msg.data);
-      room.memory.running = true;
-      return;
-    }
-    const i = game.ids.indexOf(player.id);
-    if (!room.memory.running || i < 0 || game.left.has(player.id)) return;
-    const action = input(msg.ch, msg.data, i < game.heroes, game.key);
-    if (game.loading || game.replay) {
-      if (action) hold(room.memory, i, action);
-      return;
-    }
-    if (action) play(room.memory, game, i, action);
-    else if (msg.ch === 'ctl' && msg.data?.t === 'foes?') game.peer.hear('ctl', msg.data, player.id);
-    flush(room, game);
-  },
+  message(room, player, msg) { messages(room, player, msg, hear); },
+  stream(room, player, bytes) { updates(room, player, bytes, hear); },
   tick(room) {
     if (!room.memory.running) return;
     const game = current(room);
