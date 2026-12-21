@@ -447,15 +447,12 @@ export function collectDelivery(p: Profile, now: number) {
     for (const id of furniture) p.furnitureOrders[id] = 0;
   }
   if (parcels.length) {
-    // Preserve the previous positions and rotations. Set out each new copy only if there is room.
+    // New copies stay in storage, even on the first delivery in a fresh slot.
     const shown = arrangementOf(p), turns = turnsOf(p);
     p.curioOrders = { ...p.curioOrders };
     p.decor = [...decorOf(p), ...curios];
     for (const [key, { id }] of parcels) {
       p.curioOrders[key] = { id, at: 0 };
-      if (shown.size >= DISPLAY_MOST) continue;
-      const spot = !shown.has(DECOR[id].spot) ? DECOR[id].spot : SPOT_IDS.find(s => !shown.has(s));
-      if (spot) shown.set(spot, id);
     }
     keepArrangement(p, shown, turns);
   } else if (furniture.length) saveProfile(p);

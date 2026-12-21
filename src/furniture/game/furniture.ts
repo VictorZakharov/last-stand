@@ -1,5 +1,5 @@
 // The editor, save reader and visitor all judge the same floor plan, in metres.
-import { FINISHES, TABLETOPS, CATALOGUE, birds, isDesign, type Finish } from '../data/joinery';
+import { CUSTOM, FINISHES, TABLETOPS, CATALOGUE, birds, isDesign, type Finish } from '../data/joinery';
 import { HERO_RADIUS } from '../../data/balance';
 import { furnishing, furnitureIds, STEP_TURN, type FurnitureId, type Layout, type Placement } from '../data/furniture';
 import { HOUSE_OBJECTS, insideOf, sceneBounds } from '../../data/houses';
@@ -10,7 +10,7 @@ import { SPOT_IDS, spotObjectId, type SpotId } from '../../data/decor';
 export const floor = sceneBounds('home');
 export function position(layout: Layout, id: FurnitureId): Placement {
   const { x, z, loft, ordered } = furnishing(id);
-  return layout[id] ?? { x, z, turn: 0, loft, stored: ordered };
+  return layout[id] ?? { x, z, turn: 0, loft, stored: id === 'wordwatch' || ordered };
 }
 
 /** Move a point on the furniture or in front of it. Positive yaw turns +z towards +x. */
@@ -41,7 +41,7 @@ export function support(spot: string): FurnitureId | undefined {
 export const level = (p: { loft?: boolean }) => p.loft ? LOFT.top : 0;
 export function fixtures() {
   const on: Record<string, FurnitureId> = {
-    warTable: 'war', hourglass: 'war', chest: 'chest', homeChess: 'chess', homeStill: 'kettle',
+    warTable: 'war', hourglass: 'war', chest: 'chest', homeChess: 'chess', homeWordwatch: 'wordwatch', homeStill: 'kettle',
     lantern: 'lantern', ...Object.fromEntries(birds.map(id => [id, id])),
     ...Object.fromEntries(Object.entries(supports).map(([spot, id]) => [spotObjectId(spot as keyof typeof supports), id])),
   };
@@ -66,7 +66,7 @@ export const loftFloor = { x0: stair.x0, x1: floor.x1, z0: floor.z0, z1: LOFT.fr
 export function fitsLoft(id: FurnitureId): boolean {
   const { w, d } = furnishing(id);
   const margin = furnishing(id).rug ? 0 : .05;
-  return id !== 'war' && id !== 'chess' && Math.min(w, d) <= loftFloor.z1 - loftFloor.z0 - margin;
+  return id !== 'wordwatch' && id !== 'war' && id !== 'chess' && Math.min(w, d) <= loftFloor.z1 - loftFloor.z0 - margin;
 }
 
 /** Let a rug settle flush with a wall or the rail, even between grid steps. */
@@ -142,7 +142,7 @@ export function fourSeatsFit(layout: Layout): boolean {
   return !routes(layout, false, false, true);
 }
 
-function routes(layout: Layout, up: boolean, placing: boolean, four = false): string {
+function routes(layout: Layout, up: boolean, placing: boolean, four = false, previous?: Layout, checkOnly?: FurnitureId): string {
   let base = bases.get(up);
   if (!base) {
     const area = up ? loftFloor : floor;
@@ -157,7 +157,10 @@ function routes(layout: Layout, up: boolean, placing: boolean, four = false): st
   const grid = base.slice();
   for (const id of furnitureIds) {
     const p = position(layout, id), f = furnishing(id);
-    if (!!p.loft === up && !p.stored && !f.rug && !f.stool) block(grid, box(p.x, p.z, f.w, f.d, p.turn * STEP_TURN));
+    if (!!p.loft === up && !p.stored && !f.rug && !f.stool) {
+      // Like the other stools, the chairs are walkable. Reserve the full set for furniture collisions only.
+      block(grid, id === 'wordwatch' ? box(p.x, p.z, 1.44, 1.44) : box(p.x, p.z, f.w, f.d, p.turn * STEP_TURN));
+    }
   }
   const queue = new Uint16Array(count);
   let end = 0;
@@ -182,9 +185,9 @@ function routes(layout: Layout, up: boolean, placing: boolean, four = false): st
     ['chronicle', -2.6, 9.8], ['hearth', 2.75, 0.25],
     ['War Table', ...offset(war, 0, 1.4)], ['hourglass', ...offset(war, HOURGLASS.x, HOURGLASS.z - 0.8)],
   ];
-  // Old layouts may have a tap or a stool against a wall. Keep those
-  // saves readable and ask for the aisle on the next placement.
+  // Test each stool separately so one blocked stool cannot mask another.
   if (placing) for (const id of stools) {
+    if (checkOnly && checkOnly !== id) continue;
     const p = position(layout, id);
     if (p.stored || !!p.loft !== up) continue;
     const [x, z] = stoolFront(p);
@@ -200,9 +203,15 @@ function routes(layout: Layout, up: boolean, placing: boolean, four = false): st
         if (q.stored || !!q.loft !== up || f.rug) return false;
         return near(box(q.x, q.z, f.w, f.d, q.turn * STEP_TURN), x, z, HERO_RADIUS);
       })) {
-      return 'Leave room in front of the ' + furnishing(id).name;
+      const warning = 'Leave room in front of the ' + furnishing(id).name;
+      // A saved stool may already lack an aisle. Only reject a new obstruction.
+      if (previous && previous[id] === layout[id] && routes(previous, up, true, false, undefined, id) === warning) continue;
+      return warning;
     }
   }
+  if (checkOnly) return '';
+  const watch = layout.wordwatch;
+  if (!up && watch && !watch.stored) goals.push(['Wordwatch table', ...offset(watch, 0, 1.6)]);
   const still = placing && layout.kettle;
   if (still && !still.stored && !!still.loft === up) goals.push(['copper still', ...offset(still, -.13, .91)]);
   const chess = layout.chess;
@@ -235,7 +244,7 @@ function inChessNook(p: Placement) {
   return !p.turn && p.x === start.x && p.z === start.z;
 }
 
-export function problem(layout: Layout, placing = true): string {
+export function problem(layout: Layout, placing = true, previous?: Layout): string {
   const placed: { id: FurnitureId; b: Box }[] = [];
   for (const id of furnitureIds) {
     const p = position(layout, id), f = furnishing(id);
@@ -259,7 +268,7 @@ export function problem(layout: Layout, placing = true): string {
     }
     placed.push({ id, b });
   }
-  return routes(layout, false, placing) || routes(layout, true, placing);
+  return routes(layout, false, placing, false, previous) || routes(layout, true, placing, false, previous);
 }
 
 /** How a saved plan that fails its check is read: `pieceByPiece` off is the lab's canary
@@ -280,7 +289,8 @@ export function readLayout(value: unknown, mode: 'recover' | 'exact' = 'recover'
     for (const key of Object.keys(FINISHES) as Finish[]) {
       const index = palette[key];
       if (index === undefined) continue;
-      if (!Number.isInteger(index) || !FINISHES[key][index]) return null;
+      const custom = key !== 'stairs' && index >= CUSTOM && index < CUSTOM * 2;
+      if (!Number.isInteger(index) || (!custom && !FINISHES[key][index])) return null;
       result.palette[key] = index;
     }
   }

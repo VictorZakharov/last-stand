@@ -210,7 +210,7 @@ export function keepBox(b: Build, x0: number, z0: number, x1: number, z1: number
 // Each flight and gallery has its own batches so it follows the loft cutaway.
 // Keep the original handrails, posts, stair rise, walking surface and wall.
 function balusters(parent: Node, M: Mats, alongX: boolean) {
-  const styles = [0, 1, 2].map(index => {
+  const styles = [0, 1, 2, 3, 4].map(index => {
     const g = new Node();
     g.userData.railStyle = index;
     g.visible = !index;
@@ -221,6 +221,12 @@ function balusters(parent: Node, M: Mats, alongX: boolean) {
   const brass = new LitMaterial({ color: 0xc78a45, roughness: .34, metalness: .69 });
   const at = (x: number, y: number, z: number, h: number) => {
     box(styles[0], RAIL.baluster, h, RAIL.baluster, x, y, z, M.timber);
+    drum(styles[3], .014, .014, h, x, y, z, black, 8);
+    for (const s of [-1, 1]) {
+      drum(styles[3], .039, .039, .035, x, y + h * .5 + s * .11, z, brass, 12);
+      box(styles[4], .022, h, .022, x + (alongX ? s * .026 : 0), y, z + (alongX ? 0 : s * .026), M.oak);
+    }
+    box(styles[4], alongX ? .086 : .04, .068, alongX ? .04 : .086, x, y + h * .5 - .034, z, brass);
     const stem = styles[1], diamond = styles[2];
     drum(stem, .016, .016, h, x, y, z, M.oak, 8);
     for (const s of [-1, 1]) {

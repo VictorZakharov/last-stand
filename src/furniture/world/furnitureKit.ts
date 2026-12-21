@@ -36,7 +36,7 @@ export function movable<T>(b: Build, room: RoomId, id: FurnitureId, build: (node
     if (id !== 'chess' && part.userData.noMerge && !part.parent?.userData.mergeWithin) part.userData.moving = true;
     part.userData.noBake = true;
   });
-  keepApart(node, id !== 'chess' && id !== 'chest' && !furnishing(id).stool && !furnishing(id).ordered);
+  keepApart(node, id !== 'chess' && id !== 'wordwatch' && id !== 'chest' && !furnishing(id).stool && !furnishing(id).ordered);
   const shift = roomAt(room), f = furnishing(id);
   const circles = b.obstacles.slice(start).map(o => {
     o.aloft = !!f.loft;

@@ -1,6 +1,6 @@
 // Undo and redo hold immutable drafts. Only Save writes the profile and publishes to guests.
 import { wasPressed } from '../../../core/input';
-import { CATALOGUE, designs, FINISHES, TABLETOPS, isDesign, type Finish, type Orders } from '../../../furniture/data/joinery';
+import { CATALOGUE, designs, CUSTOM, finishRGB, FINISHES, TABLETOPS, isDesign, type Finish, type Orders } from '../../../furniture/data/joinery';
 import { furnishing, furnitureIds, type FurnitureId, type Layout, type Placement } from '../../../furniture/data/furniture';
 import { inOwnHouseRoom, visiting } from '../../../game/home';
 import { fitsLoft, level, position, problem, settleRug } from '../../../furniture/game/furniture';
@@ -224,10 +224,7 @@ function refresh(): void {
   root().querySelector('.ar-empty')!.classList.toggle('hidden', !!(inRoom ? placed : stored));
   button('store').classList.toggle('hidden', !selected || !furnishing(selected).store || !!placing());
   button('put').classList.toggle('hidden', button('store').classList.contains('hidden') || opened);
-  for (const key of keys) {
-    const label = key[0].toUpperCase() + key.slice(1);
-    button(key).textContent = label + ' · ' + FINISHES[key][layout().palette?.[key] ?? 0];
-  }
+  if (!finishes().classList.contains('hidden')) samples();
   const table = selected && isDesign(selected) && CATALOGUE[selected].top && !placing() && !loose().has(selected);
   button('top').classList.toggle('hidden', !table);
   root().querySelector('.ar-context')!.classList.toggle('hidden', !table && button('store').classList.contains('hidden'));
@@ -286,6 +283,48 @@ function planAction(action: 'load' | 'record'): void {
   } else note.textContent = 'Finish placing furniture first.';
 }
 
+let surface: Finish = 'floor';
+function samples(): void {
+  const key = surface, value = layout().palette?.[key] ?? 0;
+  const tray = finishes().querySelector<HTMLElement>('.ar-samples')!;
+  const token = key + ':' + value;
+  if (tray.dataset.token === token) return;
+  tray.dataset.token = token;
+  tray.replaceChildren();
+  for (const k of keys) button(k).setAttribute('aria-pressed', String(key === k));
+  const choose = (index: number) => {
+    if (arranging() && index !== value) {
+      commit({ ...layout(), palette: { ...layout().palette, [key]: index } }, null);
+      openShelf('finishes');
+    }
+  };
+  const add = (name: string, index: number, custom = false) => {
+    const chip = document.createElement('button'), dot = document.createElement('span');
+    const hex = '#' + finishRGB(key, index).toString(16).padStart(6, '0');
+    chip.className = 'btn ar-chip';
+    chip.setAttribute('aria-label', custom ? name + ' ' + hex : name);
+    chip.setAttribute('aria-pressed', String(custom ? value >= CUSTOM : value === index));
+    dot.className = 'ar-swatch';
+    dot.dataset.hex = hex;
+    chip.append(dot, Object.assign(document.createElement('span'), { textContent: name }));
+    chip.onclick = () => {
+      if (!custom) return choose(index);
+      const picker = document.createElement('input');
+      picker.type = 'color';
+      picker.value = hex;
+      picker.onchange = () => choose(CUSTOM + parseInt(picker.value.slice(1), 16));
+      picker.hidden = true;
+      document.body.append(picker);
+      picker.addEventListener('change', () => picker.remove());
+      picker.oncancel = () => picker.remove();
+      picker.click();
+    };
+    tray.append(chip);
+  };
+  if (key !== 'stairs') add('Custom colour', value, true);
+  FINISHES[key].forEach((name, i) => add(name, i));
+}
+
 function showOptions(on: boolean): void {
   button('options').setAttribute('aria-expanded', String(on));
   root().querySelector('.ar-options')!.classList.toggle('hidden', !on);
@@ -299,6 +338,8 @@ function panel(on: boolean): void {
 }
 
 function openShelf(section: 'furniture' | 'deliveries' | 'finishes' | 'plans'): void {
+  // A shelf takes pointer movement away from the floor. Return any preview first.
+  if (drag || ghost || placing() || orbit) select(null);
   panel(true);
   inRoom = false;
   page = 0;
@@ -315,6 +356,7 @@ function showSection(section: 'furniture' | 'deliveries' | 'finishes' | 'plans')
   button('plans').textContent = naming ? 'Furniture' : 'Layouts';
   if (naming) pickPlan(chosen);
   finishes().classList.toggle('hidden', !on);
+  if (on) samples();
   actions().classList.toggle('hidden', section !== 'furniture');
   root().querySelector('.ar-heading')!.textContent = naming ? 'Layouts' : on ? 'Finishes' : 'Furniture';
   button('finish').textContent = on ? 'Furniture' : 'Finishes';
@@ -347,7 +389,7 @@ function commit(next: Layout, id = selected, blocked?: Placement): void {
       // Moving a neighbour may have freed a red spot. A later promotion
       // must also respect the spots already accepted in this pass.
       const candidate = { ...next, [piece]: at };
-      if (!problem(candidate)) {
+      if (!problem(candidate, true, next)) {
         next = candidate;
         pending.delete(piece);
       }
@@ -362,7 +404,7 @@ function preview(p: Placement): void {
   held ??= carry(selected, here());
   held.move(spin ? { ...p, turn: spin.turn } : p);
   ghost = p;
-  warning = problem({ ...layout(), [selected]: p });
+  warning = problem({ ...layout(), [selected]: p }, true, layout());
   paint();
 }
 
@@ -525,10 +567,8 @@ screen({
     title().onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') title().blur(); };
     for (const key of keys) button(key).onclick = () => {
       if (drag || placing()) return;
-      const palette = { ...layout().palette };
-      palette[key] = ((palette[key] ?? 0) + 1) % FINISHES[key].length;
-      commit({ ...layout(), palette });
-      panel(true);
+      surface = key;
+      samples();
     };
     button('top').onclick = () => {
       if (!selected || placing() || loose().has(selected)) return;

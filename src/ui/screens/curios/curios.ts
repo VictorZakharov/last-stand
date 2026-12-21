@@ -150,9 +150,10 @@ function showPeek(by: HTMLElement, head: string, id: DecorId | null, bare: strin
 function showPicture(id: DecorId, by: HTMLElement): void {
   peeked = { kind: 'curio', id };
   const shown = arrangementOf(G.profile);
-  const spot = [...shown].find(([, there]) => there === id)?.[0];
+  const spot = [...shown].filter(([s]) => spotAvailable(s)).find(([, there]) => there === id)?.[0];
   const copies = slotCopies(G.profile).get(id) ?? 1;
-  const where = copies > 1 ? `${shownCopies(shown, id)} of ${copies} on display` : spot ? DISPLAY_SPOTS[spot].name : 'In storage';
+  const where = copies > 1 ? `${[...shown].filter(([s, piece]) => piece === id && spotAvailable(s)).length} of ${copies} on display`
+    : spot && spotAvailable(spot) ? DISPLAY_SPOTS[spot].name : 'In storage';
   showPeek(by, '', id, '', where);
 }
 
@@ -285,7 +286,8 @@ function spotPicked(spot: SpotId, shown: Arrangement): void {
     return;
   }
   const id = chosen;
-  const after = placed(shown, id, spot, slotCopies(G.profile).get(id) ?? 1, chosenFrom);
+  const packed = [...shown].find(([s, piece]) => piece === id && !spotAvailable(s));
+  const after = placed(shown, id, spot, slotCopies(G.profile).get(id) ?? 1, chosenFrom ?? packed?.[0]);
   if (!after) {
     $('#curios .cu-said').textContent = `${DISPLAY_MOST} curios are on display, the most at once: put one away first.`;
     render(false);
@@ -358,6 +360,16 @@ function drawRoom(): void {
     box.style.height = `${wall.height}px`;
     box.innerHTML = `<span class="cu-wall-name">${wall.name}</span><svg viewBox="0 0 ${wall.width} ${wall.height}" `
       + `width="${wall.width}" height="${wall.height}" aria-hidden="true">${wall.svg}</svg>`;
+    const hearth = wall.pieces.find(p => p.spots.includes('mantel-1'));
+    if (hearth) {
+      const flame = document.createElement('span');
+      flame.className = 'cu-coals';
+      const width = (hearth.right - hearth.left) * .43;
+      flame.style.left = String((hearth.left + hearth.right - width) / 2) + 'px';
+      flame.style.top = String(hearth.bottom - width * .52 - 5) + 'px';
+      flame.style.width = width + 'px';
+      box.append(flame);
+    }
     box.append(...wall.markers.map((m) => marker(m.spot, m.left, m.top)));
     return box;
   }));
@@ -399,9 +411,9 @@ function card(id: DecorId, spot: SpotId | undefined, pieces: readonly DecorId[],
     n.textContent = `x${copies}`;
     $('.cu-pic', b).append(n);
   }
-  const where = copies > 1 ? `${out} of ${copies} out` : spot ? PLACE[DISPLAY_SPOTS[spot].on] : 'In storage';
+  const where = copies > 1 ? `${copies - out} stored / ${copies}` : spot && spotAvailable(spot) ? PLACE[DISPLAY_SPOTS[spot].on] : 'In storage';
   $('.cu-where', b).textContent = where;
-  b.setAttribute('aria-label', `${DECOR[id].name}${copies > 1 ? `, ${copies} owned` : ''}: ${copies > 1 ? where : spot ? DISPLAY_SPOTS[spot].name : 'in storage'}`);
+  b.setAttribute('aria-label', `${DECOR[id].name}${copies > 1 ? `, ${copies} owned` : ''}: ${copies > 1 ? where : spot && spotAvailable(spot) ? DISPLAY_SPOTS[spot].name : 'in storage'}`);
   b.addEventListener('click', () => {
     if (dropped) return;
     sfx.click();
@@ -441,11 +453,14 @@ function render(clear = true): void {
   const owned = slotDecor(G.profile);
   const copies = slotCopies(G.profile);
   const shown = arrangementOf(G.profile);
-  const spotOf = new Map([...shown].map(([spot, id]) => [id, spot]));
+  const visible = new Map([...shown].filter(([spot]) => spotAvailable(spot)));
+  const spotOf = new Map([...visible].map(([spot, id]) => [id, spot]));
   if (chosen && !owned.has(chosen)) chosen = null;
   if (chosenFrom && shown.get(chosenFrom) !== chosen) chosenFrom = null;
   if (clear) $('#curios .cu-said').textContent = '';
-  const pieces = DECOR_IDS.filter((id) => owned.has(id));
+  // Storage first, including spare copies of a design already on display.
+  const spare = (id: DecorId) => (copies.get(id) ?? 0) > shownCopies(visible, id);
+  const pieces = DECOR_IDS.filter(id => owned.has(id)).sort((a, b) => Number(spare(b)) - Number(spare(a)));
   const empty = pieces.length === 0;
   $('#curios .cu-box').classList.toggle('uncollected', empty);
   $('#curios .cu-welcome').classList.toggle('hidden', !empty);
@@ -458,7 +473,7 @@ function render(clear = true): void {
     showMarkers(shown);
   }
   const list = $('#curios .cu-pieces');
-  list.replaceChildren(...pieces.map((id) => card(id, spotOf.get(id), pieces, copies.get(id) ?? 1, shownCopies(shown, id))));
+  list.replaceChildren(...pieces.map((id) => card(id, spotOf.get(id), pieces, copies.get(id) ?? 1, shownCopies(visible, id))));
   showTicks(pieces);
   // (the step to take now lit: the curios' till one is chosen, then the room's)
   for (const sel of ['.cu-col-pieces', '.cu-head-pieces']) $(`#curios ${sel}`).classList.toggle('now', !chosen);

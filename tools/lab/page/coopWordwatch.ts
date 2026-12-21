@@ -8,7 +8,8 @@ import { invitations, visitedHome } from '../../../src/game/home';
 import { inviteHome } from '../../../src/net/homeVisits';
 import { session } from '../../../src/net/session';
 import { watchSounds } from '../../../src/core/sounds/wordwatch';
-import { HOME_WORDWATCH } from '../../../src/data/houses/home';
+import { keepFurniture, furnitureOf } from '../../../src/loot/decor';
+const homeTable = { x: 0, z: 4, turn: 0 };
 import { cells, part, sitDown } from './uiStates/wordwatch';
 
 export function coopWordwatch(_lab: Lab, action: { cup?: 'order' | 'grab' | 'sip' | 'down'; sit?: boolean; go?: boolean; clue?: string; pick?: number; leave?: boolean; role?: number }) {
@@ -47,6 +48,7 @@ export function coopHomeWordwatch(lab: Lab, action: Parameters<typeof coopWordwa
   invite?: boolean; enter?: boolean; visitor?: boolean; stand?: boolean; endCheck?: boolean; review?: boolean;
 }) {
   if (action.invite) {
+    keepFurniture(G.profile, { ...furnitureOf(G.profile), wordwatch: homeTable });
     for (const id of session.peers.keys()) inviteHome(id, true);
   }
   if (action.enter) {
@@ -56,7 +58,7 @@ export function coopHomeWordwatch(lab: Lab, action: Parameters<typeof coopWordwa
   }
   if (action.stand) {
     const item = villageObject('homeWordwatch')!;
-    if (item.away?.() || item.at[0] !== HOME_WORDWATCH.x || item.at[1] !== HOME_WORDWATCH.z) throw Error('Missing home table');
+    if (item.away?.() || item.at[0] !== homeTable.x || item.at[1] !== homeTable.z) throw Error('Missing home table');
     G.player.walkTo = null;
     G.player.place(new Vec3(item.stand[0], 0, item.stand[1]), 0);
   }

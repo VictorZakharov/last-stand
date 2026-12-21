@@ -42,7 +42,7 @@ import { leaveSeatsTo, useWhileSatBy } from '../entities/sitting';
 import { clickTaken, keyTaken, objectsAimedBy, objectsNearBy, objectsPointedBy, pointClaimed } from './keyTakers';
 import { invitations, visiting } from './home';
 import { aimScore, type Upright } from './useAim';
-import { seatPointed, type Seat } from '../world/seats';
+import { seatPointed, SIT_REACH, type Seat } from '../world/seats';
 import { flash, release, type LightSlot } from '../fx/lights';
 import { glowDoors } from './doorGlow';
 import { lampReachBy, lampsOut, lightLamp, placeLamps, type LampPlace } from '../core/lamps';
@@ -514,7 +514,7 @@ function bindPointer(): void {
       && !dropNameAt(at.clientX, at.clientY) && G.arena.seats.some(s => s.wordwatch !== undefined || s.piano || s.bed)) {
       ndc.set(at.clientX * 2 / innerWidth - 1, 1 - at.clientY * 2 / innerHeight);
       ray.setFromCamera(ndc, G.camera);
-      const hit = seatPointed(ray.ray, G.arena.seats, G.player.pos, 25);
+      const hit = seatPointed(ray.ray, G.arena.seats, G.player.pos, SIT_REACH);
       if (hit && (hit.seat.wordwatch !== undefined
         ? G.player.sitting.playAt(G.player, hit.seat)
         : !o && G.player.sitting.useAt(G.player, hit.seat))) {

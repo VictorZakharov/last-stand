@@ -84,6 +84,11 @@ const STATE: Steps = {
     };
     const found = await screenShown('arrange', { ...controls, least: 5 }, canary, lab);
     if (canary || found.problems.length) return found;
+    const cards = HOUSE_OBJECTS.find(o => o.id === 'homeWordwatch')!;
+    if (!cards.away?.() || builtRoom('home').seats.some(s => s.wordwatch !== undefined)) found.problems.push('Stored Wordwatch still interactive');
+    writeHome({ wordwatch: { x: 0, z: 4, turn: 1 } });
+    if (cards.away?.() || cards.at[1] !== 4 || builtRoom('home').seats.filter(s => s.wordwatch !== undefined).length !== 4)
+      found.problems.push('Wordwatch did not bring its four seats');
     // Test a backed seat and low ottoman through the ordinary sit solver,
     // then restore the draft before the pointer checks.
     writeHome({});
@@ -428,6 +433,10 @@ const STATE: Steps = {
       await press('more');
       await press('finish');
       await press('colour');
+      const peacock = [...document.querySelectorAll<HTMLButtonElement>('#arrange .ar-chip')].find(b => b.textContent === 'Peacock');
+      if (!peacock) throw Error('Missing Peacock swatch');
+      await lab.clickOn(peacock);
+      await lab.step(4);
       await press('plans');
       const names = ['Dawn room', 'Reading nook', 'Market day'];
       for (const [i, name] of names.entries()) {

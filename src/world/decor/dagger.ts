@@ -23,10 +23,19 @@ export function model(g: Node, M: Mats): void {
   part(g, shapes.box(0.05, 0.008, 0.0015), F.brass, [0, PLINTH.high / 2, PLINTH.d / 2 + 0.0007]);
   slab(g, BLOCK.w, BLOCK.high, BLOCK.d, [0, PLINTH.high, 0], F.slate);
   const blockTop = PLINTH.high + BLOCK.high;
+  for (const y of [.003, .014, blockTop - .01]) {
+    const base = y < PLINTH.high;
+    slab(g, base ? .132 : .107, .0025, base ? .102 : .08, [0, y, 0], F.gold);
+  }
+  slab(g, .094, .004, .068, [0, blockTop, 0], F.ebony);
+  for (const s of [-1, 1]) {
+    part(g, shapes.box(.013, .013, .003), F.gold, [s * .036, .037, .039], [0, 0, Math.PI / 4]);
+  }
+  setStone(g, .011, new Vec3(0, .037, .04), new Vec3(0, 0, 1), F.garnet, F.gold);
   // (the dagger in its own frame, its blade along +x and its face up, turned point down with its face to the room:
   // laid as it lay on the board, then stood)
   const stood = new Node();
-  stood.rotation.z = -Math.PI / 2;
+  stood.rotation.z = -Math.PI / 2 + .14;
   stood.scale.setScalar(SCALE);
   g.add(stood);
   const faced = new Node();
@@ -61,9 +70,16 @@ export function model(g: Node, M: Mats): void {
   for (let k = 0; k < 12; k++) {
     part(knife, shapes.torus(0.0088, 0.0012, 5, 12).rotateY(Math.PI / 2), F.gold, [-0.052 + k * 0.0055, 0.0065, 0]);
   }
-  part(knife, shapes.sphere(0.0125, 12, 8), F.gold, [-0.022, 0.0065, 0]);
+  // The two front stones face the viewer in the small inventory portrait.
+  for (const x of [-.064, .013]) {
+    setStone(knife, .0105, new Vec3(x, .018, 0), new Vec3(0, 1, 0), F.garnet, F.gold);
+  }
+  for (const s of [-1, 1]) {
+    part(knife, shapes.box(.037, .005, .004), F.gold, [.035, .011, s * .007], [0, s * .35, 0]);
+  }
   part(knife, shapes.sphere(0.014, 12, 8).scale(1.2, 1, 1), F.gold, [-0.064, 0.0065, 0]);
   setStone(knife, 0.0085, new Vec3(-0.0775, 0.0065, 0), new Vec3(-1, 0, 0), F.garnet, F.gold);
   const point = bladeX + blade + 0.028;
-  stood.position.set(0, blockTop + (point - SUNK) * SCALE, 0);
+  const exposed = (point - SUNK) * SCALE;
+  stood.position.set(-Math.cos(stood.rotation.z) * exposed, blockTop - Math.sin(stood.rotation.z) * exposed, 0);
 }

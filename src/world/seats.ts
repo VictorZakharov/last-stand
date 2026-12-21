@@ -12,6 +12,8 @@ export {
   chairSeat, fireSeat, lengthSeat, nearOf, SEAT, seatTopAt, stoneSeat, stoolSeat, type Relaxed, type Seat, type SeatSpot,
 };
 
+export const SIT_REACH = 2.25;
+
 /** A seat the cursor points at: where its ray met it. */
 export interface Pointed { seat: Seat; x: number; y: number; z: number }
 

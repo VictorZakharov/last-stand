@@ -6,15 +6,13 @@ import { stageCamera } from '../../../../src/core/renderer';
 import { holdShopClock, shopDay, shopNow, shopShows } from '../../../../src/game/decorShop';
 import { writeHome } from '../../../../src/game/rooms';
 import { objectNear, villageObject } from '../../../../src/game/village';
-import { curioOrdersOf, ordersOf, slotCopies } from '../../../../src/loot/decor';
+import { arrangementOf, curioOrdersOf, ordersOf, slotCopies } from '../../../../src/loot/decor';
 import { peekProfile } from '../../../../src/loot/profile';
 import { saveSlot } from '../../../../src/loot/saveSlots';
 import { G } from '../../../../src/state';
-import { spotShot } from '../../../../src/ui/screens/curioSpot/spotShot';
 import { showFurnitureList } from '../../../../src/ui/screens/decor/decor';
 import { deliveryNoticeShown } from '../../../../src/ui/screens/merchant/deliveryNotice';
 import { unpacking } from '../../../../src/furniture/world/deliveryCases';
-import { homeDecor } from '../../../../src/world/homeDecor';
 import { Vec3 } from '../../../../src/engine/api/index.ts';
 import { goInto, goOut, standAt } from '../decorStand';
 import type { Lab } from '../lab';
@@ -181,12 +179,9 @@ async function fragileSteps(lab: Lab, start: number): Promise<void> {
   }
   for (const { id } of pending) {
     if (slotCopies(profile).get(id) !== 1) throw new Error(`Wrong copy count for ${id}`);
-    const item = homeDecor().find((shown) => shown.id === id && shown.shown);
-    if (!item?.spot) throw new Error(`Missing display for ${id}`);
-    const display = spotShot(item.spot, id, innerWidth / innerHeight, { side: 0, foot: 0 });
-    stageCamera({ ...display, fov: 20 }, true);
-    await lab.step(6);
-    pictures.push(await lab.screen(`fragile-display-${id}`));
+    const saved = peekProfile(profile.classId, saveSlot())!;
+    if (slotCopies(saved).get(id) !== 1 || [...arrangementOf(saved).values()].includes(id))
+      throw new Error('Delivered curio missing from storage after reload: ' + id);
   }
   stageCamera(null, true);
   await lab.reduceMotion(true);

@@ -2,6 +2,7 @@ import { LitMaterial, Node, Outline } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { part, turned } from './decorKit';
 import { TABLES } from '../data/tavern';
+import { movable } from '../furniture/world/furnitureKit';
 import { HOME_WORDWATCH } from '../data/houses/home';
 import { box, drum, keepApart, stoolSeatOf, type Build, type Mats } from './rooms';
 import { placeHomeWatch, registerHomeStool, stoolAngle } from './wordwatchSeats';
@@ -105,12 +106,14 @@ function chairAt(g: Node, a: number, wood: Mats, cloth: LitMaterial) {
 export function homeWordwatchAt(b: Build): void {
   const node = new Node(), start = b.obstacles.length, { x, z } = HOME_WORDWATCH;
   node.position.set(x, 0, z);
-  b.g.add(node);
-  homeWordwatch(b, node);
-  for (const o of b.obstacles.slice(start)) {
-    o.x += x;
-    o.z += z;
-  }
+  movable(b, 'home', 'wordwatch', root => {
+    root.add(node);
+    homeWordwatch(b, node);
+    for (const o of b.obstacles.slice(start)) {
+      o.x += x;
+      o.z += z;
+    }
+  });
   placeHomeWatch(b.seats);
 }
 

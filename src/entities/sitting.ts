@@ -12,7 +12,7 @@ import type { Hand } from './models/hands';
 import type { SitHands, SitState, SitTurn } from '../types';
 import { G } from '../state';
 import { angleDamp } from '../util';
-import { floorFree, nearOf, SEAT, seatPointed, seatSpot, seatSpotAt, seatStands, seatTaken, type Relaxed, type Seat, type SeatSpot } from '../world/seats';
+import { floorFree, nearOf, SEAT, SIT_REACH, seatPointed, seatSpot, seatSpotAt, seatStands, seatTaken, type Relaxed, type Seat, type SeatSpot } from '../world/seats';
 import { outline } from '../ui/overlay/outline';
 import { lineClear, navTarget, steerClear } from '../world/navigation';
 import { walkPath } from '../world/walkPath';
@@ -71,9 +71,9 @@ export const SIT = {
    *  after an attack, his aim still held, was lost */
   asked: 1,
   /** how long the cursor rests on a seat before it's outlined and E sits him on it (s: at once, from the owner, "point
-   *  at item it highlights right away (no wait)"; it was 2), how far off it may be (m: "12m max distance"), and how high
+   *  at item it highlights right away (no wait)"; it was 2), how far off it may be (m), and how high
    *  over where the cursor met it its prompt stands (m, `ui/sitHint.ts`) */
-  look: 0, reach: 12, hintOver: 0.45,
+  look: 0, reach: SIT_REACH, hintOver: 0.45,
   /** after one he can't reach or finds no seat, how long before he looks again (s) */
   retry: 3,
 };
@@ -405,6 +405,7 @@ export class Sitting {
     this.asked = asked ? 0 : Math.max(0, this.asked - dt);
     if (!asked && (!SIT.auto || this.idleFor < SIT.after || this.retryIn > 0)) return;
     const at = this.askedAt;
+    if (asked && (Math.hypot(me.pos.x - at.x, me.pos.z - at.z) > SIT_REACH || !G.arena.seats.includes(this.askedSeat!))) return;
     this.spot = asked ? seatSpotAt(this.askedSeat!, at.x, at.z, me.pos, me.radius)
       : nearestSpot(me, this.only ? [this.only] : G.arena.seats);
     if (this.spot && seatTaken(this.spot, me)) this.spot = null;
