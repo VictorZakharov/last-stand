@@ -47,6 +47,8 @@
     "saves:test": "node --test \"server/saves/test/*.test.mjs\"",
     "relay:test": "node --test \"server/relay/test/*.test.mjs\"",
     "fight:build": "vite build --config server/fight/vite.config.ts",
+    "patch:server": "vite build --config server/patch/vite.config.ts",
+    "patch:test": "npm run patch:server && node --test server/patch/room.test.mjs",
     "fight:test": "node --test \"server/fight/test/*.test.mjs\"",
     "saves:drive-token": "node server/saves/driveToken.mjs",
     "saves:restore": "node server/saves/restore.mjs"

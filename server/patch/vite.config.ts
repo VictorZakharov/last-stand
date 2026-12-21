@@ -1,0 +1,55 @@
+// Compile once, instantiate per room. Patch shares a module between rooms, while the native game has
+// one G, page shim and seeded Math.random per worker. Put the entire dependency graph inside the factory.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { minifySync } from 'rolldown/utils';
+import { mergeConfig, type Plugin } from 'vite';
+import fight from '../fight/vite.config.ts';
+import { omitPresentation } from './presentation.ts';
+
+const pageNames = [
+  'window', 'location', 'document', 'localStorage', 'sessionStorage', 'innerWidth', 'innerHeight',
+  'devicePixelRatio', 'addEventListener', 'removeEventListener', 'matchMedia', 'requestAnimationFrame',
+  'cancelAnimationFrame', 'OffscreenCanvas', 'getComputedStyle', 'ImageData',
+];
+
+function roomModule(): Plugin {
+  return {
+    name: 'patch-room-factory',
+    enforce: 'post',
+    generateBundle(_, bundle) {
+      const chunk = bundle['fight.js'];
+      if (chunk?.type !== 'chunk' || chunk.imports.length || chunk.dynamicImports.some(id => id !== chunk.fileName)
+        || Object.keys(bundle).length !== 1) {
+        this.error('The Patch fight must be self-contained: ' + JSON.stringify(Object.values(bundle).map(
+          file => file.type === 'chunk' ? [file.fileName, file.imports, file.dynamicImports] : file.fileName)));
+      }
+      chunk.code = [
+        'export function createFight(wire) {',
+        'const __page = Object.create(null), __roll = { random: Math.random };',
+        chunk.code,
+        'return simulation.openPeer(wire);',
+        '}',
+      ].join('\n');
+      const room = readFileSync(resolve(import.meta.dirname, 'room.js'), 'utf8');
+      this.emitFile({ type: 'asset', fileName: 'room.js', source: minifySync('room.js', room).code });
+    },
+  };
+}
+
+export default mergeConfig(fight, {
+  plugins: [omitPresentation(), roomModule()],
+  define: {
+    'import.meta.url': JSON.stringify('about:blank'),
+    globalThis: '__page',
+    ...Object.fromEntries(pageNames.map(name => [name, '__page.' + name])),
+    'Math.random': '__roll.random',
+  },
+  build: {
+    ssr: 'server/patch/entry.ts',
+    outDir: resolve(import.meta.dirname, 'dist/server'),
+    target: 'es2023',
+    sourcemap: false,
+    rollupOptions: { output: { format: 'iife', name: 'simulation', codeSplitting: false, entryFileNames: 'fight.js' } },
+  },
+});
