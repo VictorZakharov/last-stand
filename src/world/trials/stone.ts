@@ -14,6 +14,7 @@ import { G } from '../../state';
 import { col, particles } from '../../fx/particles';
 import { stoneSounds } from '../../core/sounds/stone';
 import { liveVortex } from './stoneVortex';
+import { shaftShown } from './shaftInEye';
 import { ease } from './shape';
 import { tunable } from '../../core/tuning';
 import {
@@ -580,7 +581,8 @@ export function liveStone(laid: StoneLaid, updaters: Updater[], afloat = true): 
     else SHARD_MIDDLE.copy(capRounds(shards, lyingNow, dt));
     SHARD_MIDDLE.x += STONE.x;
     SHARD_MIDDLE.z += STONE.z;
-    shaftLook.opacity = SHAFT.opacity * (0.85 + 0.15 * Math.sin(t * TAU * 0.05)) * wake.beam * (1 - open);
+    shaftLook.opacity = SHAFT.opacity * (0.85 + 0.15 * Math.sin(t * TAU * 0.05)) * wake.beam * (1 - open)
+      * shaftShown(shaft);
   });
   return { group: stone, pulse: () => glow };
 }

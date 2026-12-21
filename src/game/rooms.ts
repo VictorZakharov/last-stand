@@ -16,7 +16,7 @@ import { ENEMIES, type EnemyId } from '../data/enemies';
 import { RARITIES } from '../data/items';
 import { peekProfile } from '../loot/profile';
 import { saveSlot } from '../loot/saveSlots';
-import { faceCamera, holdZoom, setZoom, settleCamera, updateCamera, viewMode } from '../core/renderer';
+import { faceCamera, holdZoom, setZoom, settleCamera, topEyeFarthest, updateCamera, viewMode } from '../core/renderer';
 import { HERO_RADIUS } from '../entities/player';
 import { resolveWorld } from '../world/collision';
 import { groundHeight, upperSeen } from '../world/ground';
@@ -270,15 +270,16 @@ function withRoom(id: RoomId, go: () => void): void {
 
 /** Every house's room built and readied, its folk seated, no bar, and every room kept (the lab's boot, which readies
  *  everything at once: its commands walk in and read a room or a villager in the same task, from anywhere; a room
- *  built only as it's first needed, the Guardian's Deep, among them: `lab houses` walks into every room). */
-export function readyEveryRoom(): Promise<void> {
+ *  built only as it's first needed, the Guardian's Deep, among them: `lab houses` walks into every room); `only`
+ *  those rooms alone (a lab check that reads one house's room and nothing of the others'). */
+export function readyEveryRoom(only: readonly RoomId[] = ROOM_IDS): Promise<void> {
   pinRooms(true);
-  const scenes = [...new Set(ROOM_IDS.map(sceneOf))];
+  const scenes = [...new Set(only.map(sceneOf))];
   return Promise.all(scenes.map((id) => roomComing(id, false))).then(() => undefined);
 }
 
 /** Whether every house's room is ready (the lab's boot waits for it with every need). */
-export const everyRoomReady = (): boolean => ROOM_IDS.every(roomReady);
+export const everyRoomReady = (only: readonly RoomId[] = ROOM_IDS): boolean => only.every(roomReady);
 /** `readyEveryRoom` and `everyRoomReady` by their old names, which the lab's page code calls on main's side of an
  *  A/B too (tools/lab/page/pipelinesFolk.ts) */
 export const seatEveryFolk = readyEveryRoom;
@@ -313,7 +314,7 @@ function goIntoRoom(id: RoomId, slot = 0): void {
   // (his zoom reset as he comes into a house, each view's: from above the village's own, held to the room's range,
   // a house's own where it has one: the Trials' chamber is wider)
   holdZoom({ ...(HOUSES[id].zoom ?? ROOM_ZOOM), boom: ROOM_BOOM });
-  setZoom(CAMERA.lobbyZoom);
+  setZoom(HOUSES[id].zoom?.start ?? CAMERA.lobbyZoom);
   if (slot > 0) {
     const [ox, oz] = JOIN_SPOTS[(slot - 1) % JOIN_SPOTS.length];
     const pos = { x: at.x + ox, z: at.z + oz };
@@ -493,6 +494,9 @@ function showFoes(on: boolean): void {
 }
 
 const _eye = new Vec3();
+/** For a harness (tools/lab `trialzoom --same`'s canary): a room cut from above from the camera's own eye, as it was,
+ *  so the wheel changed what's cut; or from the top view's farthest (`topEyeFarthest`). */
+export const ROOM_CUT = { fromCamera: false };
 /** The room's frame: the walls the camera stands outside of left out; out of it if the lobby's gone from under him;
  *  the room of a house of two he's in as his side of the wall between them says (one scene: nothing moves). */
 export function updateRooms(): void {
@@ -505,7 +509,9 @@ export function updateRooms(): void {
   // (every frame: the dummies' own update shows them again)
   showFoes(false);
   const room = G.arena.roomOf(now);
-  room.cutAway(G.camera.getWorldPosition(_eye), viewMode() !== 'top');
+  // (from above, cut as from the top view's farthest zoom: the wheel brings the eye nearer, never changes what's cut)
+  const fromAbove = viewMode() === 'top' && !ROOM_CUT.fromCamera;
+  room.cutAway(fromAbove ? topEyeFarthest(_eye) : G.camera.getWorldPosition(_eye), !fromAbove);
   if (room === G.arena.rooms.home) {
     updateDisplays(() => visitedHome()?.exhibits ?? ownExhibits());
     showHomeFloor(room.arranging ? loftInView() : upperSeen());

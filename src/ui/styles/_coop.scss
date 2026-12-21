@@ -126,8 +126,10 @@ body.touch .cc-wheel input[type="range"] { height: calc(40px / var(--ui, 1)); }
    page, the hero beside them, Quick join and the code along the foot. The box keeps one size whatever the list holds,
    the list scrolling inside it, so nothing moves as rooms come and go. ---------- */
 #coop .modal-box:has(.coop-main) {
-  width: 1000px; height: min(700px, calc(92vh / var(--ui, 1))); display: flex; flex-direction: column; padding: 18px 22px 14px;
+  width: 1000px; height: min(760px, calc(92vh / var(--ui, 1))); display: flex; flex-direction: column; padding: 18px 22px 14px;
 }
+// (held upright the pages are taller: the create page's pairs stand one over another there)
+@media (orientation: portrait) { #coop .modal-box:has(.coop-main) { height: min(1040px, calc(92vh / var(--ui, 1))); } }
 // (the title is the head row's own, beside the tabs or the room: the box's stands aside)
 #coop .modal-box:has(.coop-head) > .sm-title { display: none; }
 .coop-head {
@@ -157,7 +159,6 @@ body.touch .cc-wheel input[type="range"] { height: calc(40px / var(--ui, 1)); }
 .coop-pane.off { opacity: .45; }
 // (the create page's settings scroll on their own, Open the room under them: ui/coop.ts's `createHtml`)
 .coop-create-body { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: inherit; }
-.coop-create > #btn-coop-host { flex: none; }
 .coop-main[data-pane="browse"] .coop-create, .coop-main[data-pane="create"] .coop-browse,
 .coop-main[data-pane="hero"] .coop-create, .coop-main[data-pane="friends"] .coop-browse,
 .coop-main[data-pane="friends"] .coop-create, .coop-main:not([data-pane="friends"]) .coop-friends { display: none; }
@@ -213,38 +214,48 @@ body.touch .cc-wheel input[type="range"] { height: calc(40px / var(--ui, 1)); }
   font-size: 14px; color: var(--ink-dim);
   #coop-room-pass { flex: 0 1 220px; }
 }
-// the create page
-.coop-kinds { display: grid; grid-template-columns: repeat(3, 1fr); flex: none; }
-.coop-modes { grid-template-columns: repeat(2, 1fr); }
+// the create page (from the owner: "this UI is total crap, lets redesign it and make professional"): three
+// sections under their headings, Game, Room and Rules, a pair of fields side by side in each where there's room, and
+// a bar along the page's foot saying what room it opens beside Open the room
+.coop-create { gap: 14px; }
+.coop-group { display: flex; flex-direction: column; gap: 8px; flex: none; }
+.coop-group-head {
+  margin: 0; padding-bottom: 4px; border-bottom: 1px solid rgba($frame, .35); font: 600 13px var(--font-display);
+  letter-spacing: 2px; text-transform: uppercase; color: var(--accent);
+}
+.coop-pair { display: flex; flex-wrap: wrap; gap: 8px 16px; flex: none; > * { flex: 1 1 240px; min-width: 0; } }
+.coop-kinds { display: flex; flex: none; }
 .coop-kind, .coop-size {
-  padding: 10px 6px; text-align: center; color: var(--ink-dim); cursor: $cursor-hand; background: $well; border: 1px solid rgba($frame, .3);
-  b { display: block; font: 600 16px var(--font-display); color: var(--ink); }
-  small { display: block; margin-top: 2px; font-size: 13px; }
+  flex: 1 1 0; min-width: 0; padding: 8px 6px; text-align: center; color: var(--ink-dim); cursor: $cursor-hand;
+  background: $well; border: 1px solid rgba($frame, .3);
+  b { display: block; font: 600 17px var(--font-display); color: var(--ink); }
+  small { display: block; margin-top: 2px; font-size: 14px; }
   &.on { border-color: rgba($frame, .95); background: $well-lit; b { color: var(--accent); } }
 }
-.coop-field { display: flex; flex-direction: column; gap: 4px; flex: none; span { font-size: 14px; color: var(--ink-dim); } }
-.coop-sizes-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; flex: none;
-  > span:first-child { font-size: 14px; color: var(--ink-dim); } }
-// (2 to 8, then 16, 32 and 64: two rows of five; those over 8 in the highlight: experimental)
-.coop-sizes { display: grid; grid-template-columns: repeat(5, 48px);
-  .coop-size { padding: 8px 0; font: 600 16px var(--font-display); }
-  .coop-size.exp { color: $highlight; } }
-// (a Versus room's AI heroes: 0 to 4, and their skill in four words)
-.coop-levels { grid-template-columns: repeat(4, minmax(80px, auto)); gap: 0;
-  .coop-size { padding: 8px 10px; }
-  .coop-size:disabled { cursor: $cursor; opacity: .35; } }
-.coop-create .coop-intro.coop-exp { color: $highlight; }
-.coop-exp-tag { font-size: 12px; color: $highlight; text-transform: uppercase; letter-spacing: .04em; }
-.coop-pass-note { margin: -4px 0 0; color: var(--danger); font-size: 14px; }
-.coop-create #btn-coop-host { align-self: flex-start; min-width: 200px; }
-// (the create page's words a size up: from the owner, "lets make all fonts larger in this section, too small")
-.coop-create {
-  .coop-kind b, .coop-size { font-size: 18px; }
-  .coop-kind small { font-size: 15px; }
-  .coop-field span, .coop-sizes-row > span:first-child, .coop-check, .coop-pass-note { font-size: 16px; }
-  .coop-field input { font-size: 17px; }
-  .coop-fire { font-size: 17px; small { font-size: 15px; } }
-  .coop-intro { font-size: 16px; }
+.coop-who-kind b { font-size: 15px; }
+.coop-field { display: flex; flex-direction: column; gap: 4px; flex: none; > span { font-size: 15px; color: var(--ink-dim); } }
+.coop-field input { font-size: 17px; }
+.coop-hint { margin: -2px 0 0; font-size: 15px; color: var(--ink-dim); }
+.coop-sizes { display: flex; .coop-size { padding: 7px 0; font: 600 17px var(--font-display); } .coop-size.exp { color: $highlight; } }
+.coop-ai-row {
+  display: flex; flex: none; align-items: center; flex-wrap: wrap; gap: 8px 12px; font-size: 15px; color: var(--ink-dim);
+  .coop-ai-counts { flex: 1 1 160px; }
+  .coop-levels { flex: 2 1 320px; }
+  .coop-size:disabled { cursor: $cursor; opacity: .35; }
+}
+.coop-exp-tag { font-style: normal; font-size: 12px; color: $highlight; text-transform: uppercase; letter-spacing: .04em; }
+.coop-pass-note { margin: -4px 0 0; color: var(--danger); font-size: 15px; }
+.coop-checks .coop-check { align-items: flex-start; font-size: 16px; color: var(--ink); }
+.coop-check-words { display: flex; flex-direction: column; small { font-size: 14px; color: var(--ink-dim); } }
+.coop-create .coop-fire { font-size: 17px; small { font-size: 14px; } }
+.coop-act {
+  display: flex; align-items: center; gap: 14px; flex: none; margin-top: auto; padding-top: 10px;
+  border-top: 1px solid rgba($frame, .35);
+  #btn-coop-host { flex: none; min-width: 220px; }
+}
+.coop-summary {
+  flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; font-size: 15px; color: var(--ink-dim);
+  .coop-exp { font-size: 14px; color: $highlight; }
 }
 // (laid out while unticked, so ticking Dedicated server moves nothing under it)
 .coop-server-why.off, .coop-exp.off { visibility: hidden; }
@@ -277,7 +288,7 @@ body.touch .cc-wheel input[type="range"] { height: calc(40px / var(--ui, 1)); }
   input { width: 16px; height: 16px; accent-color: var(--accent); cursor: $cursor-hand; } }
 // (the room's two ticks, its friends' and the dedicated server's (net/fightServer.ts), at the row's end; on a
 // narrow page under the sizes)
-.coop-checks { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-left: auto; }
+.coop-checks { display: flex; flex-wrap: wrap; gap: 8px 16px; > * { flex: 1 1 240px; min-width: 0; } }
 // (the room's friendly fire, the heroes' (game/friendlyFire.ts) and the foes' (combat/foeFire.ts) side by side: each
 // a slider from off to the whole hit, its name and its share over it; one over the other on a narrow page)
 .coop-fires { display: flex; flex-wrap: wrap; gap: 8px 32px; flex: none; }
@@ -367,9 +378,11 @@ body.touch .cc-wheel input[type="range"] { height: calc(40px / var(--ui, 1)); }
   .coop-body:has(.coop-main) { gap: 5px; }
   .coop-room-pick { padding: 3px 8px; }
   .coop-kind { padding: 6px 4px; small { display: none; } }
-  .coop-create { gap: 6px; }
-  .coop-create .coop-intro { display: none; }
-  .coop-create .coop-intro.coop-exp { display: block; font-size: 14px; }
+  // (the page's headings, the line under Who can join and the server's why left out: the choices alone fit)
+  .coop-create { gap: 8px; }
+  .coop-group { gap: 4px; }
+  .coop-group-head, .coop-hint, .coop-server-why { display: none; }
+  .coop-act { padding-top: 6px; }
   // (no room for the network log's line beside the foot's controls: it's in the pause menu's Network stats too)
   .coop-foot > .coop-netlog { display: none; }
   .coop-title { display: none; }
@@ -547,6 +560,12 @@ body.touch .coop-card-mark > .coop-card-host { min-height: calc(36px / var(--ui,
 // full width instead of squeezing beside the 290 px sidebar)
 @media (max-width: 900px) and (min-height: 521px) {
   .coop-in-room { grid-template-columns: minmax(0, 1fr); }
+  // (the pages too: the hero under them, so the create page's pairs keep their width, `coopSheet.ts`)
+  .coop-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  // (under them, the hero's controls two to a row, so the create page keeps room for its campfire)
+  .coop-main > .coop-hero { flex-direction: row; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  .coop-main > .coop-hero > * { flex: 1 1 240px; min-width: 0; }
+  .coop-main > .coop-hero > :is(.coop-intro, .coop-tag-note) { flex-basis: 100%; }
 }
 @media (max-height: 520px) {
   // (a phone held sideways: smaller cards, still one size; the mark column auto-sizes via subgrid so Host + Trade

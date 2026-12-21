@@ -64,6 +64,10 @@ folder beside it.
   foes otherwise in some of a check's casts and not others, so two checks' casts differed with nothing changed. A
   command that counts the shaders compiled late (`countsCompiles`: `cast`) runs only on a page that has compiled
   none since it loaded.
+- **Boots one at a time** (`inBootTurn` in `node/side.mjs`): a boot is the CPU's, and four at once held this PC's
+  12 cores at 100% for 80 s, each taking 100 to 107 s where one alone takes 25; in turn the first part starts in 25 s
+  and the parts run side by side behind it. A command may boot with fewer rooms warmed (`cold: 'rooms:trials,trialsDeep'`
+  in `CHECK_OPTIONS`, `warmRooms` in `node/side.mjs`: the Trials' checks ready their two rooms alone).
 - **`--reuse=false`** boots a page for every job, as the check did before; **`--like <dir>`** compares each report
   with the one of the same name in another check's `out/check` (copy it aside first), the lines that say how the run
   went left out (a boot's time, a side read back, the command's time, the range's frame times by the browser's

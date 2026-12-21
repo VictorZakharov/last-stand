@@ -18,6 +18,7 @@ import type { Keeper } from '../entities/models/keeper';
 import type { Player } from '../entities/player';
 import type { Scholar } from '../entities/models/scholar';
 import type { Rounds } from './scholarRounds';
+import type { AreaSight } from '../core/areaSight';
 import { HOUSES, roomAt, roomBehind, ROOM_IDS, type RoomId, type TrophyKind, type TrophyPlace } from '../data/houses';
 import type { Odo } from '../entities/models/merchant';
 import type { EnemyId } from '../data/enemies';
@@ -93,6 +94,8 @@ export interface Room {
   /** the camera's own wall, where it has one: none in a room, which the camera passes, but for the ceilings it
    *  stays under (the Homestead's loft, world/homeLoft.ts) */
   camera?: Wall;
+  /** Optional visibility from above. Rooms without a map keep fog off. */
+  sight?: AreaSight;
   /** what a staged camera's flight keeps off besides the room's walls, where it has any: what the camera's boom passes
    *  and a body is kept off as a line alone (the Homestead's loft's railings, posts and stair, world/homeLoft.ts) */
   flight?: Wall;

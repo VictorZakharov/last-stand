@@ -51,9 +51,12 @@ export interface SeeThrough {
   cover?: boolean;
   floor?: number;
   floorBoxes?: readonly (readonly [number, number, number, number])[];
+  /** of a cover: its floor read off the sight's floors map (`Kind.floorMap`) */
+  floorMap?: boolean;
   roofs?: readonly [number, number, number, number];
   walls?: readonly [number, number, number, number];
   porch?: readonly [number, number, number, number];
+  nearGone?: boolean;
   pale?: boolean;
   oneLayer?: boolean;
   sight?: boolean;

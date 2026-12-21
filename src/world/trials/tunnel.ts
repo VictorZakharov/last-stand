@@ -27,6 +27,7 @@ import {
 } from './masonry';
 import { ease, MOUTH, TUNNEL, TUNNEL_BOUNDS, tunnelFloor, UP_STAIR } from './shape';
 import { bracket, lantern } from './lantern';
+import { PORTAL } from './portal';
 
 /** the bend's middle and radius (m): the north leg's middle line turns west round it into the west leg's */
 const BEND = { x: -2, z: TUNNEL.stairs[1], r: 2 };
@@ -117,9 +118,15 @@ function rockShade(p: Vec3, pushed: number, out: number[]): void {
   out.push(k * 0.86, k * (0.92 + 0.03 * wet), k * (1 + 0.08 * wet));
 }
 
+/** the arch's row its walls' upper part ends at, either side (of `ROUND` + 3 round it): over it the roof, under it
+ *  the walls, which stand from above (from play, "why I only see half the wall?": cut with the roof from its fourth
+ *  row, a wall stood half its height from above, the room's black over it) */
+const WALLS_UP_TO = 9;
+
 /** The walls and roof: an arch swept along the way, pushed out by the rock's noise, split into its foot (`low`, kept
- *  from every view) and the rest (`high`, cut away as the eye looks down from over it). */
-function arches(way: WayPoint[]): { low: Geometry; high: Geometry; tops: WallTops } {
+ *  from every view), its walls' upper part (`upper`, kept from above too, where the houses' rule opens it) and its
+ *  roof (`high`, cut away as the eye looks down from over it). */
+function arches(way: WayPoint[]): { low: Geometry; upper: Geometry; high: Geometry; tops: WallTops } {
   const ring = ROUND + 3;
   const pos: number[][] = way.map(() => []), colour: number[][] = way.map(() => []), uv: number[][] = way.map(() => []);
   const p = new Vec3();
@@ -213,7 +220,9 @@ function arches(way: WayPoint[]): { low: Geometry; high: Geometry; tops: WallTop
   const split = 4;
   const low = mergeGeometries([sheet(0, split), sheet(ring - 1 - split, ring - 1)]);
   const top = (j: number) => pos.map((row) => new Vec3(row[j * 3], row[j * 3 + 1], row[j * 3 + 2]));
-  return { low, high: sheet(split, ring - 1 - split), tops: { right: top(split), left: top(ring - 1 - split) } };
+  const upper = mergeGeometries([sheet(split, WALLS_UP_TO), sheet(ring - 1 - WALLS_UP_TO, ring - 1 - split)]);
+  const high = sheet(WALLS_UP_TO, ring - 1 - WALLS_UP_TO);
+  return { low, upper, high, tops: { right: top(split), left: top(ring - 1 - split) } };
 }
 
 /** Scree along the walls' foot where the rock has shed it, in the stone the steps are: none over the steps, and none
@@ -620,9 +629,18 @@ function capAt(k: number): number {
   return CAP.out + (CAP.far - CAP.out) * ((k - CAP.columns) / CAP.farColumns) ** 1.5;
 }
 
-/** How far out from `top` along (dx, dz) a cap may reach before it comes over the passage (m): the north leg's west
- *  caps and the west leg's south ones meet beside the bend, and one laid there whole hung over the other's passage. */
+/** How far out from `top` along (dx, dz) a cap may reach before it comes over the passage or the chamber (m): the
+ *  north leg's west caps and the west leg's south ones meet beside the bend, and one laid there whole hung over the
+ *  other's passage; the west leg's north caps reached past the portal's face over the chamber's floor, which shows
+ *  from the steps' head on (from play, a black slab over the floor beside the arch: "its good but bugs"). */
 function capReach(way: WayPoint[], top: Vec3, dx: number, dz: number): number {
+  // (cut at the portal's face exactly: the far columns are metres apart)
+  const toFace = dz < 0 ? Math.max(0, (PORTAL.z - top.z) / dz) : Infinity;
+  return Math.min(toFace, passageReach(way, top, dx, dz));
+}
+
+/** How far out from `top` along (dx, dz) a cap may reach before it comes over the passage (m). */
+function passageReach(way: WayPoint[], top: Vec3, dx: number, dz: number): number {
   for (let k = 1; k <= CAP.columns + CAP.farColumns; k++) {
     const t = capAt(k), x = top.x + dx * t, z = top.z + dz * t;
     for (const w of way) {
@@ -744,8 +762,10 @@ export function eyeInTunnel(p: Vec3): boolean {
 export interface Tunnel {
   /** its walls' foot, floor, steps and the stair up at its end, always drawn */
   group: Node;
-  /** its walls' upper part and roof, cut away as the eye looks down from over it */
+  /** its roof, cut away as the eye looks down from over it */
   roof: Node;
+  /** its walls' upper part: kept from above, where the houses' rule opens it, cut with the roof without the rule */
+  upper: Node;
   /** what the eye over it sees in their place, shown alone as they're cut away: the caps over its walls' cut tops and
    *  the mist lying over the stair up */
   caps: Node;
@@ -767,7 +787,14 @@ export function buildTunnel(room: Node, M: { rock: LitMaterial; stone: LitMateri
   const roofNode = new Node();
   roofNode.name = 'tunnel roof';
   room.add(roofNode);
-  const { low, high, tops } = arches(way);
+  const { low, upper, high, tops } = arches(way);
+  const upperNode = new Node();
+  upperNode.name = 'tunnel walls high';
+  room.add(upperNode);
+  const upperWalls = new Mesh(upper, M.rock);
+  upperWalls.receiveShadow = true;
+  upperWalls.name = 'tunnel walls high';
+  upperNode.add(upperWalls);
   const down = steps(rng), up = upStair(rng);
   const walls = new Mesh(mergeGeometries([low, wallFoot(way, rng)]), M.rock);
   walls.receiveShadow = true;
@@ -827,7 +854,7 @@ export function buildTunnel(room: Node, M: { rock: LitMaterial; stone: LitMateri
   hung.add(new Mesh(lamp.iron, M.iron), new Mesh(lamp.panes, M.panes));
   // Cast the light into the passage. Centring the point source in the glass blew out the rock behind it.
   const lanternAt = new Vec3(wx + (BEND.x - wx) / wallR * 0.79, hy - 0.4, wz + (BEND.z - wz) / wallR * 0.79);
-  return { group, roof: roofNode, caps: capNode, bounds: tunnelBounds(), lanternAt, top: TUNNEL.rise + ARCH.high + 0.8 };
+  return { group, roof: roofNode, upper: upperNode, caps: capNode, bounds: tunnelBounds(), lanternAt, top: TUNNEL.rise + ARCH.high + 0.8 };
 }
 
 /** The tunnel's bounds: its boxes of rock from the floor up past the roof, the box turned square to its bend, and its

@@ -22,9 +22,11 @@ export default {
       usage: 'a,b',
       choices: [
         'gait', 'stops', 'range', 'form', 'feet', 'carry', 'eyes', 'cast', 'swing', 'rush', 'hits', 'log', 'village',
+        'trialzoom', 'trialtunnel',
       ],
       help: 'the commands (gait, stops, range, form, feet, carry, eyes, cast, swing, rush, hits, log by default; '
-        + 'village: the village\'s checks in shards side by side, 4 unless --shards says, only when named)',
+        + 'village: the village\'s checks in shards side by side, 4 unless --shards says, only when named; '
+        + 'trialzoom, trialtunnel: the Trials\' checks in parts side by side, only when named)',
     },
     jobs: {
       kind: 'number',

@@ -4,6 +4,7 @@
 import type { Geometry, InstancedGeometry, Material, Mesh, Node, SkinnedMesh, World } from './api/index.ts';
 import { perfClock } from '../core/perfClock';
 import type { SeeThrough } from '../core/seeThrough';
+import { liesInLayers } from '../core/inLayers';
 import type { BootRequest } from './webglLinks';
 import type { Core } from './core';
 import { lookOf } from './custom';
@@ -32,6 +33,7 @@ const AHEAD_REST_LOADING = 4;
  *  seeKinds.ts: a roof's own layers, and a house's part under the houses' rule that isn't a column). */
 function mayLayer(material: Material): boolean {
   const see = (material as Material & { seeThrough?: SeeThrough }).seeThrough;
+  if (liesInLayers(material)) return true;
   return !!see?.blended && (!!see.oneLayer || (!!see.cover && !see.reach));
 }
 

@@ -23,7 +23,9 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
   hero selection (the menu opens early, and a room entered then let `openAtOneOfTheStarts` overwrite his place
   while the room stayed shown; `lab training --preview` checks the first frame and the settled place, its canary
   outside the room), its boards given three clears (`seedTableRecords`, which the lab's war table pictures use too)
-  and `window.__table` to stand him or fly the camera; `trophiesLink.ts`, `?trophies=all`, opens the Hall of
+  and `window.__table` to stand him or fly the camera; `trialsLink.ts`, `?at=trials`, takes him down into the Stone
+  Chamber before the Waking Stone, and `?at=deep` on into the Guardian's Deep, the way taken as open and the chamber
+  as awake for the page alone (his quest untouched; `lab trialzoom` checks their camera); `trophiesLink.ts`, `?trophies=all`, opens the Hall of
   Records with all seven boss trophies, the display alone given sample counts (`lab trophies --preview`). A PR that
   changes an unlockable display seeds its preview for new and returning visitors alike and checks it after a reload.
 - **Saves:** the gear and records it makes are saved as play saves them, into that host's own storage: a preview's or the dev server's, never production's.

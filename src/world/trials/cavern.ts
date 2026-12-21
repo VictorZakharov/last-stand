@@ -27,6 +27,7 @@ import { crystalCluster, crystalMaterial, crystalTip, crystalsAfresh, growingFro
   from './crystals';
 import { STONE } from '../../data/houses/trials';
 import { gridGround } from './gridGround';
+import { ghostMaterial, wallGhost } from './wallGhost';
 
 /** the cavern's slices round the middle, its columns and rows (the walls up to `WALLS_TO`, the roof over them) */
 const SLICES = 16, AROUND = 160, WALL_ROWS = 68, ROOF_ROWS = 26;
@@ -295,6 +296,23 @@ function nearestRock(g: Geometry): number {
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i);
     if (y > -1 && y < 8) near = Math.min(near, Math.hypot(p.getX(i), p.getZ(i)));
+  }
+  return near;
+}
+
+/** the bands of height a slice's nearest rock is kept by (m: from its foot over the floor, a band this tall) */
+const CUT_BAND = { from: -1, tall: 1 } as const;
+/** the eye's height the slices are read up to past it (m): a top view's eye looks down past the rock under it */
+const CUT_OVER = 2;
+
+/** How near the middle `g`'s rock comes in each band of height from `CUT_BAND.from` up (m; none, Infinity). */
+function nearestByHeight(g: Geometry): number[] {
+  const p = g.attributes.position, near: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    const band = Math.floor((p.getY(i) - CUT_BAND.from) / CUT_BAND.tall);
+    if (band < 0) continue;
+    while (near.length <= band) near.push(Infinity);
+    near[band] = Math.min(near[band], Math.hypot(p.getX(i), p.getZ(i)));
   }
   return near;
 }
@@ -591,7 +609,9 @@ function addCrystals(node: Node, parts: CrystalParts, glass: LitMaterial, name: 
 /** What the cavern gives the room. */
 export interface Cavern {
   /** the walls' slices, each with where it's cut away (`sliceOutside`) */
-  slices: { group: Node; name: string; cut: SliceCut }[];
+  slices: { group: Node; name: string; cut: SliceCut; ghost: Mesh }[];
+  /** the slices' ghosts, shown where a slice is cut away (`wallGhost.ts`) */
+  ghosts: Node;
   /** the roof and what hangs from it */
   ceiling: Node;
   /** how far the way up's face stands (m along +z): its steps start just past it */
@@ -632,18 +652,57 @@ function lightCrack(rng: () => number): Geometry {
   return g;
 }
 
-/** Where a slice of the walls is cut away: its middle's way round (rad) and its nearest rock (m from the middle). */
-export interface SliceCut { mid: number; inner: number; atPortal: boolean }
+/** The slices cut as they were, a lab canary's (`lab trialzoom --canary`): by their rock where a body is alone, each
+ *  slice by its own way round. */
+export const SLICE_CUT_OLD = { on: false };
+
+/** Where a slice of the walls is cut away: its middle's way round (rad), its nearest rock where a body is (m from the
+ *  middle), its nearest in each band of height (`CUT_BAND`), and whether it stands beside the portal. */
+export interface SliceCut { mid: number; inner: number; byHeight: number[]; atPortal: boolean }
+
+/** How near the middle a slice's rock comes from its foot up to an eye `y` m up (m): where a body is at the least,
+ *  and up past the eye's own height. From above the eye stood 21 m up just inside the front's rock where a body is,
+ *  and the walls leaning in over the mouth stood round it, between it and him (from play, before the stone: "you
+ *  only fixed part", half the frame dark rock; `lab trialzoom --cover`). */
+function innerUpTo(cut: SliceCut, y: number): number {
+  if (SLICE_CUT_OLD.on) return cut.inner;
+  const top = Math.floor((Math.max(y + CUT_OVER, 8) - CUT_BAND.from) / CUT_BAND.tall);
+  let near = cut.inner;
+  for (let band = 0; band <= top && band < cut.byHeight.length; band++) near = Math.min(near, cut.byHeight[band]);
+  return near;
+}
+
+/** how high an eye stands over the walls' foot before a slice is cut wherever the line from it to him crosses its rock
+ *  (m): up there the walls lean in over the island, and a slice beside the eye's way round stood between it and him
+ *  (from above before the tunnel's mouth, the front's rock either side of it over 15 to 30% of the frame). Cut a
+ *  slice or half of one past its own way round instead, the frame from round the island showed the void past them */
+const CUT_HIGH = 8;
+/** the points along the line from the eye to him read for a slice's rock, and his height on it (m: his chest) */
+const SIGHT_POINTS = 12;
+const SIGHT_AT = 1.2;
+
+/** Whether point `p` stands within a slice's way round and out past its nearest rock up to its height. */
+function pastSlice(cut: SliceCut, p: { x: number; y: number; z: number }): boolean {
+  const d = Math.abs(wrap(Math.atan2(p.x, p.z) - cut.mid));
+  return d < Math.PI / SLICES + SLICE_SLACK && Math.hypot(p.x, p.z) > innerUpTo(cut, p.y) - 0.3;
+}
 
 /** Whether the eye at `e` stands out past a slice cut as `cut` says: within its own way round and out past its
- *  nearest rock. */
-export function sliceOutside(cut: SliceCut, e: { x: number; y: number; z: number }): boolean {
-  const a = Math.atan2(e.x, e.z);
+ *  nearest rock up to its own height; or, from high up, whether the line from it to him at `him` crosses its rock. */
+export function sliceOutside(
+  cut: SliceCut, e: { x: number; y: number; z: number }, him?: { x: number; y: number; z: number },
+): boolean {
   // The shoulder camera is held inside the cliff. Its nearest point can be
   // metres closer than the rock behind the hero when looking along the arch.
-  if (cut.atPortal && e.y < MOUTH.high && Math.hypot(e.x, e.z) <= cavernReach(a)) return false;
-  const d = Math.abs(wrap(a - cut.mid));
-  return d < Math.PI / SLICES + SLICE_SLACK && Math.hypot(e.x, e.z) > cut.inner - 0.3;
+  if (cut.atPortal && e.y < MOUTH.high && Math.hypot(e.x, e.z) <= cavernReach(Math.atan2(e.x, e.z))) return false;
+  if (pastSlice(cut, e)) return true;
+  if (!him || e.y <= CUT_HIGH || SLICE_CUT_OLD.on) return false;
+  for (let i = 1; i < SIGHT_POINTS; i++) {
+    const t = i / SIGHT_POINTS;
+    const at = { x: e.x + (him.x - e.x) * t, y: e.y + (him.y + SIGHT_AT - e.y) * t, z: e.z + (him.z - e.z) * t };
+    if (pastSlice(cut, at)) return true;
+  }
+  return false;
 }
 
 /** the name of the crystals' glass rooted in the cavern's rock, which glows slowly (`liveCavern`) */
@@ -674,6 +733,9 @@ export function buildCavern(group: Node, M: { rock: LitMaterial; loose: LitMater
   const slices: Cavern['slices'] = [], sliceRock: Geometry[] = [], at: RockPoint = { p: new Vec3(), pushed: 0 };
   const entrance: Mesh[] = [];
   const wallShare = 0.72;
+  const ghosts = new Node();
+  ghosts.name = 'rock ghosts';
+  group.add(ghosts);
   for (let s = 0; s < SLICES; s++) {
     const a0 = (s / SLICES) * TAU - Math.PI / SLICES, mid = a0 + Math.PI / SLICES;
     const slice = new Node();
@@ -696,7 +758,10 @@ export function buildCavern(group: Node, M: { rock: LitMaterial; loose: LitMater
     const inner = nearestRock(g);
     const atPortal = MOUTH.open && Math.abs(wrap(mid)) <= TAU / SLICES + 0.001;
     if (atPortal) entrance.push(mesh);
-    slices.push({ group: slice, name: slice.name, cut: { mid, inner, atPortal } });
+    // (a material a slice's ghost: each fades in by itself as its slice is cut, `cutFade.ts`)
+    const ghost = wallGhost(g, ghostMaterial(M.rock), slice.name);
+    ghosts.add(ghost);
+    slices.push({ group: slice, name: slice.name, cut: { mid, inner, byHeight: nearestByHeight(g), atPortal }, ghost });
   }
   // --- what makes each wall its own: the Wardens in their niches, the fall, the columns, the seam (`walls.ts`) ---
   const wallFace = (a: number, y: number): Vec3 =>
@@ -1040,7 +1105,7 @@ export function buildCavern(group: Node, M: { rock: LitMaterial; loose: LitMater
     return 0;
   }, (_p, _pushed, out, i) => out.set([0, 0, 0], i * 3), (u, p) => [u, p.y]), new LitMaterial({ color: 0x000000 }));
   guard.add(band);
-  return { slices, ceiling, front, guard, entrance };
+  return { slices, ghosts, ceiling, front, guard, entrance };
 }
 
 /** The cavern built into its room `group` (`buildCavern`) made to move, its updaters into `updaters`: its crystals'

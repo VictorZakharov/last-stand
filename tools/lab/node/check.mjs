@@ -38,6 +38,9 @@ export const CHECK_PLAN = {
   gait: null, stops: null, range: null, form: null, feet: ['ranger'], carry: ['ranger'], eyes: ['warrior'],
   cast: ['warrior'], swing: ['warrior'], rush: ['warrior'], hits: ['warrior'], log: null,
 };
+/** the rooms the Trials' parts boot with (`roomsOfBoot` in side.mjs): the chamber under the ruins and the Deep */
+const TRIALS_ROOMS = 'rooms:trials,trialsDeep';
+
 /** each command's options in a check: the gait's steps listed, and no films nor pictures (a check reads the numbers:
  *  the form's of both sides, to compare, were more than the browser held, which closed); the basic attack through
  *  the eyes; a cast's light through the eyes in both biomes (its options in full: a check's aren't read from the
@@ -52,6 +55,12 @@ const CHECK_OPTIONS = {
   // (every weapon each way on one page: a page for each, the check's ten jobs spent 547 s booting for 3 of stepping)
   swing: { _: ['all'], canary: true },
   rush: { pictures: false },
+  // (the Trials' read the village and the chamber alone: the fight's warm-ups, the bosses' and the other heroes' were
+  // 62 to 69 s of a page's 112 s boot with four booting at once, so their pages warm the rooms alone, side.mjs
+  // `warmRooms`: cold, the chamber's room was never built and the crack never took him down), and of the rooms the
+  // chamber and the Deep alone
+  trialzoom: { cold: TRIALS_ROOMS },
+  trialtunnel: { cold: TRIALS_ROOMS },
   hits: { _: ['twinFangs'], than: 'cleave', apart: 0.2, gear: 'dual' },
 };
 /**
@@ -122,7 +131,27 @@ export const RUSH_PARTS = [
  * the commands a check runs only when `--commands` names them, and the heroes each is for: the village's checks, the
  * hero `lab village` boots by default (the ranger: the fountain's arrows need his bow)
  */
-export const CHECK_NAMED = { village: ['ranger'] };
+export const CHECK_NAMED = { village: ['ranger'], trialzoom: ['ranger'], trialtunnel: ['ranger'] };
+/**
+ * the Trials' checks' parts, a job each: `trialzoom`'s spots in shares (`--share`, dealt by their turns) beside its
+ * cover, rock and both ends of the zoom, and `trialtunnel`'s eyes along the tunnel beside its fog at the steps'
+ * head and its switches of views at the other stands. Run one after
+ * another, each booting a page of its own, the five commands were 24 minutes; their parts side by side on four
+ * sessions, about three (`lab check --commands trialzoom,trialtunnel`)
+ */
+export const TRIALS_PARTS = {
+  trialzoom: [
+    ...[1, 2, 3].map((index) => ({ part: `spots${index}`, options: { spots: true, share: `${index}/3` } })),
+    { part: 'cover', options: { cover: true } },
+    { part: 'rock', options: { rock: true } },
+    { part: 'same', options: { same: true } },
+  ],
+  trialtunnel: [
+    { part: 'eyes', options: { eyes: true } },
+    { part: 'fog', options: { fog: true, 'fog-head': true } },
+    { part: 'glides', options: { glides: true } },
+  ],
+};
 /**
  * how many shards the village's checks are run in, a job each (`lab village --shard k/n`): one after another on one
  * page, the whole took over half an hour on the 4080. `--shards` asks for another count: each is about as long as
@@ -199,6 +228,7 @@ function partsOf(command, starts, shards) {
   if (command === 'eyes') return eyesParts();
   if (command === 'cast') return castParts();
   if (command === 'rush') return RUSH_PARTS;
+  if (command in TRIALS_PARTS) return TRIALS_PARTS[command];
   if (command === 'village') return villageParts(shards);
   return [null];
 }

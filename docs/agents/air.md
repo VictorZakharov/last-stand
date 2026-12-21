@@ -14,12 +14,22 @@ lamp's light a glow in the mist round it. Read this before changing the air's lo
   each pixel taking the sum at its depth (`dst * through + light`). The scene's depth is read for it at any samples
   (sample 0 where it has four). It is a part of the frame of its own, "the light in the air" (`FramePart::Volume`),
   so the profile and `lab rust --parts` time it alone.
+- **Where a fog that hides whole hides, the air sends nothing** (Bulwark 48157da: the sum reads the watcher's sight
+  as the lit shader does, `air_kept` in `volume.wgsl`, a cell's light kept by `1 - unseen * sight[3].w` at its
+  middle): the Trials' chamber from above, its lights in the part he can't see glowed in the air round them, blobs
+  of blue over the black, standing at the steps' head and fading out as the view rose from the tunnel (from play:
+  "some lights flicker in the fog of war when changing views"). A fog that greys (the village's, `sight[3].w` 0)
+  leaves the air as it was. The WebGL2 build's air (`volume_webgl.wgsl`) isn't fogged. `lab trialtunnel --fog`
+  reads it.
 - **The game's** (`src/engine/air.ts`): the look, `AIR`, a tunable (`--tune air.thick=0.05`, `air.on=0` leaves it
   out), told the engine each frame by the bridge (`Air.tell`) and only when its numbers change. The air lies low:
   thickest on the ground and halving every `halves` m up, so the camera over the hero looks down through thin air.
   It takes from what's behind it as much as it scatters (`kept` 0, the share of its thickness that scatters light
   without taking any), so it veils the distance without lifting the frame. The lamps' share is low (`lamps` 0.2): at
-  1.5 the night square was an orange fog. The crypt's air is lit by its moon at `crypt` (0.3) of the sun's share
+  1.5 the night square was an orange fog. A point light is as soft close to it in the air as a lamp at least (Bulwark
+  da84dcf, `AIR_SOFT` in volume.wgsl: 4 m² added to the distance's square): read as 1 / d^2, a light whose softness
+  is none made a ball in the air a hundred times its strength round its place, with nothing there to give it (the
+  Trials' fill light over the way up, from play: "this whitespot seems like a glitch"; `lab trialzoom --spots`). The crypt's air is lit by its moon at `crypt` (0.3) of the sun's share
   (`Air.tell` takes the place shown, `G.arena.place`): its dark is lifted by thin air the forest's day hides.
 - **How bright** (`lab light --biomes forest,crypt,village --places outdoors --views third`, each view's mean light
   with the air against without it, `--tune air.on=0`): the first look (`kept` 0.6, `thick` 0.025, `sun` 1)

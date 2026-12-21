@@ -118,6 +118,33 @@ async function warmAll({ mostMs, stallMs }) {
   return null;
 }
 
+/**
+ * In the page: every house's room readied (`readyEveryRoom`, src/game/rooms.ts, imported by the address the game's
+ * own modules import it by, so it's the game's), each frame run on the lab's clock and the page let go between, as
+ * `warmAll` does, and nothing else the lab's boot warms: a boot `cold: 'rooms'` (`lab check`'s Trials' parts, whose
+ * walk into the chamber needs its room ready and reads nothing of the fight's, the bosses' or the other heroes'
+ * programs: those were 62 to 69 s of a 112 s boot with four booting at once). Returns null once they're ready, else
+ * why it gave up.
+ */
+async function warmRooms({ mostMs, only }) {
+  const clock = window.__labClock;
+  const start = clock.realNow();
+  const rooms = await import('/src/game/rooms.ts');
+  // (no list: every room, as main's side of an A/B reads one, whose functions take none)
+  const ids = only ?? undefined;
+  void rooms.readyEveryRoom(ids);
+  while (!rooms.everyRoomReady(ids)) {
+    if (clock.realNow() - start > mostMs) return { waiting: 'the rooms', why: `not done in ${mostMs / 1000} s` };
+    if (clock.mode === 'manual') {
+      clock.t += clock.frame;
+      const callbacks = clock.queue.splice(0);
+      for (const callback of callbacks) callback(clock.t);
+    }
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+  return null;
+}
+
 /** how long a boot's warm-ups may go with nothing of them moving before it gives up (a warm-up step is well under a
  *  second on the lent laptops; held up, every boot waited out its whole `BOOT_TIMEOUT_MS`) */
 const WARM_STALL_MS = 30_000;
@@ -143,7 +170,9 @@ export function bootOf(options) {
   const first = Boolean(options.first);
   return {
     quality: options.boot ?? null,
-    cold: first || Boolean(options.cold),
+    // (`'rooms'`: the rooms alone warmed, `warmRooms`, `'rooms:trials,trialsDeep'` those alone; a check's option,
+    // never the command line's)
+    cold: first || (roomsBoot(options.cold) ? options.cold : Boolean(options.cold)),
     first,
     hdr: Boolean(options.hdr),
     noOpus: Boolean(options['no-opus']),
@@ -151,14 +180,48 @@ export function bootOf(options) {
   };
 }
 
+/** Whether a boot's `cold` warms the rooms alone (`'rooms'`, or `'rooms:<id>,<id>'` those rooms). */
+export function roomsBoot(cold) {
+  return typeof cold === 'string' && /^rooms(:|$)/.test(cold);
+}
+
+/** The rooms a rooms' boot warms (`'rooms:trials,trialsDeep'`), or null for every room. */
+export function roomsOfBoot(cold) {
+  const listed = cold.split(':')[1];
+  return listed ? listed.split(',') : null;
+}
+
 /** How `boot` is said after the hero it booted: ` at low@518400`, `, cold`, `, a first visit`, or nothing for the
  *  lab's own. */
 export function bootText(boot) {
   const at = boot.quality ? ` at ${boot.quality}` : '';
-  const kind = boot.first ? ', a first visit' : boot.cold ? ', cold' : '';
+  const cold = roomsBoot(boot.cold) ? `, ${roomsWarmed(boot.cold)} alone warmed` : ', cold';
+  const kind = boot.first ? ', a first visit' : boot.cold ? cold : '';
   const hdr = boot.hdr ? ', in HDR' : '';
   const opus = boot.noOpus ? ', without Opus' : '';
   return `${at}${kind}${hdr}${opus}${boot.webgl2 ? ', WebGL2' : ''}`;
+}
+
+/** The rooms a rooms' boot warms, as its line says them: `the rooms`, or `trials and trialsDeep`. */
+function roomsWarmed(cold) {
+  const only = roomsOfBoot(cold);
+  return only ? only.join(' and ') : 'the rooms';
+}
+
+/** the boot under way in this process, which the next waits for (`inBootTurn`) */
+let bootUnderWay = Promise.resolve();
+
+/**
+ * `boot` run once the boot before it in this process is done: a check's sessions boot one at a time and run their
+ * parts side by side. A boot is the CPU's work (Vite serving the game's modules, the game's workers making its maps and
+ * heads, each page as many as the machine has threads): four booting at once held all 24 of the 5900X's threads at
+ * 100% for 80 s, and each took 100 to 107 s where one alone takes 25, so the first part began at 100 s. One at a time,
+ * the first begins at 25 s and the last at about 100.
+ */
+export function inBootTurn(boot) {
+  const turn = bootUnderWay.then(boot);
+  bootUnderWay = turn.catch(() => {});
+  return turn;
 }
 
 /** Whether two boots are the same. */
@@ -711,13 +774,7 @@ export class Side {
     this.bootedAs = null;
     this.pageKind = null;
     try {
-      await this.openPage(heroClass, how);
-      const booted = await this.page.evaluate(async () => {
-        const lab = await import('/tools/lab/page/lab.ts');
-        await lab.mapsCome();
-        return lab.install().heroes();
-      });
-      this.bootSteps?.done('the lab installed');
+      const booted = await inBootTurn(() => this.bootPage(heroClass, how));
       if (booted.hero !== heroClass && how.first) {
         throw labError(`--first boots a first visit's hero, the ${booted.hero}: run it with --class ${booted.hero}`);
       }
@@ -730,6 +787,20 @@ export class Side {
     }
     this.heroClass = heroClass;
     this.bootedAs = how;
+  }
+
+  /** `boot`'s page opened and the lab installed in it, the boots before it in this process done first: the boot's
+   *  heroes. */
+  async bootPage(heroClass, how) {
+    this.bootSteps?.done('its turn to boot');
+    await this.openPage(heroClass, how);
+    const booted = await this.page.evaluate(async () => {
+      const lab = await import('/tools/lab/page/lab.ts');
+      await lab.mapsCome();
+      return lab.install().heroes();
+    });
+    this.bootSteps?.done('the lab installed');
+    return booted;
   }
 
   /** Opens a page on the game for `heroClass` (booted as `how` asks, as `boot` takes it) and waits out its loading
@@ -901,14 +972,16 @@ export class Side {
       this.bootSteps?.done('the loading screen');
       // (a cold boot asks for nothing: over once the lobby shows, the fight's and the other heroes' programs left cold
       // as a first visit's)
-      if (!cold) {
-        this.waitingFor = 'the warm-ups';
-        const unwarmed = await page.evaluate(warmAll, { mostMs: BOOT_TIMEOUT_MS, stallMs: WARM_STALL_MS });
+      if (!cold || roomsBoot(cold)) {
+        this.waitingFor = cold ? 'the rooms' : 'the warm-ups';
+        const warm = cold ? warmRooms : warmAll;
+        const only = cold ? roomsOfBoot(cold) : null;
+        const unwarmed = await page.evaluate(warm, { mostMs: BOOT_TIMEOUT_MS, stallMs: WARM_STALL_MS, only });
         if (unwarmed) {
           const { why, waiting } = unwarmed;
           throw labError(`${prefix}the warm-ups after the lobby gave up (${why}), waiting on ${waiting}`);
         }
-        this.bootSteps?.done('the warm-ups');
+        this.bootSteps?.done(cold ? 'the rooms' : 'the warm-ups');
       }
     } catch (error) {
       const stage = await page.evaluate(() => {

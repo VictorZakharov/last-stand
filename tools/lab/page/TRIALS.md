@@ -80,6 +80,39 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   (stepped with the browser let go: the way waits on the Deep's build), and the way back. Direct edits reset both camera springs. The lab
   reads `sceneCut` to separate them from jumps inside shots. Its canary hides the edit markers and must be caught. Round 27's camera read 4952, 9241, 4311 and 113 degrees a second at the
   most, with 12, 81, 85 and 0 jumps; round 28's 31, 16, 30 and 25, none.
+- `trialFog.ts`, `trialFogGlide.ts`, `trialSightline.ts`, `trialUnseen.ts`: `lab trialtunnel`'s fog of the
+  chamber from above (`src/world/trials/chamberSight.ts`). `lab trialtunnel` reads every tenth pixel of the frame from above at the steps' head, four ways round, by a ray
+  naming what it meets (`trialUnseen.ts`): nothing he can't see glows, the dark past everything too, by a
+  pixel's brightest channel from 0.0005 (`--canary glow`: the fog greying it). The engine's light in the air was
+  never fogged: the floor crystals' lights glowed blue over the black at the steps' head (0.003, 13 pixels) and in
+  the dark round the tunnel as the view rose from it, fading with the chamber's share seen (from play: "some lights
+  flicker in the fog of war when changing views"); it is now (`docs/agents/air.md`). Every switch of views at the
+  six stands is read too, frame by frame (`trialFogGlide.ts`); `--fog` runs the fog's checks alone. A
+  spot's light is read round where it falls on screen only where nothing drawn hides it (`trialSightline.ts`):
+  at the bend, coming down over his shoulder, the east wall's foot fell on the tunnel's rock by the lantern and read
+  the rock, 0.023 of white; a seen-through thing in front hides it too where it stands where he sees: down the
+  steps the waterfall's foot fell behind the Waking Stone's shaft of light, 0.022. The switches run only where they're judged: the fog's and the glow's canaries read the
+  settled view alone, and ran past 15 minutes with them (2 now).
+  A lit pixel beside something he sees (a ray 2 px round it shows it) is that thing's silhouette, said apart and not
+  judged: with MSAA 4 its samples share the pixel, while the ray through its middle meets what's past it. Judged, the
+  steps' head read the water 58 m down lit 0.012 (3 pixels), and the switches of views 0.003 to 0.027 on towers and
+  the drop, all on 70bc0066f too; the light in the air, bloom, the additive planes and the upscale's cubic each
+  taken out (`--tune air.on=0`, `rust.bloom=0`, `rust.upscale=0`) left them as they were.
+- `trialWallsShown.ts`: `lab trialtunnel`'s tunnel walls from above at the steps' head, four ways round: the walls'
+  pixels within 6 m of him lit with the fog told no lines must be lit with its own, 2% black at most. Read against
+  black alone, the stair up's wall in its own shade (the fog had it seen) read 30% black; a read at every 8 px sent
+  through the whole cavern took over a minute (rays end 10 m past him now, every 12 px). A point whose line from him
+  runs through the bend's inner post is round the corner and left out (`roundTheBend`): the fog's line through that
+  post, which keeps the west leg from seeing out of the mouth, darkens the west leg's south wall, 23% of the read.
+  `--canary walls`: the old lines at 1.6 m, 30% black.
+- `placedMeshes.ts`: the rays of `trialUnseen.ts` and `trialWallsShown.ts` are tested against each chunk's sphere
+  placed once a frame (`PlacedMeshes`), and cast only at the chunks they pass: the API places a mesh's sphere again for
+  every ray, 40% of `--fog`'s time, and it ran past the lab's 20 minutes three times on a loaded PC. `--fog --canary
+  walls --profile` went from 275 s to 80, every reading the same.
+- `rayTiles.ts`: the rays one camera sends through the screen in a frame (`trialUnseen.ts`, `trialCovered.ts`,
+  `trialOutside.ts`) test only the chunks whose sphere's outline covers their tile of the screen (`ScreenTiles`, 48
+  tiles across), by `PlacedMeshes`' own tests, nearest first: the same hits. Each ray tested every chunk's sphere,
+  and `lab trialtunnel` spent 240 s of its 375 there.
 - `trialGlow.ts`: `lab trialglow` reads what the chamber's seam and fall add to the frame from the rim (the frame drawn with them shown against hidden, each drawn twice as the engine shows `visible` a frame late, the eye's adaptation held): the pixels they change by 0.01 or more, their mean light added, the share blown and the brightest. Neither is blown even at its loudest (the grade compresses it), so the light added is what tells neon: each feature has a limit of its own (`FEATURES`), as the fall at its old brightness added less than the seam toned down.
 - `trialRocks.ts`: `lab trialrocks` reads every loose piece the islands lay (`ROCKS_LAID`, dev builds) against the floor as drawn, its own lookup of the island's and the flagstones' triangles (not the game's `floorUnder.ts`, which it checks): a piece's foot is its points within 5 cm of its lowest, in the air where over a quarter of them stand 4 cm or more over the floor, over the drop where over a quarter have no floor under them, sunk whole where its top stands under 4 cm over the floor under its middle. 2.8 s for both rooms.
 - `trialShots.ts`: `lab trialshots` reads the way to the Trial and back with motion (the lab's page asks for less),
@@ -88,6 +121,12 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   absent there). Drawn into the stone and for half his throw out of it he's inside its black hole, so the moments he
   must show at are the rise's and the throw's last half (at 10% of the throw he read 0.00%, rightly). The skip's
   hold of E is stepped frame by frame (`holdToSkip`), as a player's comes.
+- `trialShroud.ts`: `lab trialtunnel`'s walks in at the mouth, over his shoulder and through the eyes, up the
+  middle and from beside either jamb, W held 110 frames: on no frame may the room's dark round the tunnel hide its
+  parts shown as the walk began (the cut's own slices left out) or dim the chamber's lights. Stepping in, the eye
+  stood a moment beside the arch, outside the passage, before the camera wall brought it in, and the dark fell for
+  those frames (from play: "drag shroud briefly covers some field of view, then disappears"). Its canary
+  (`--canary shroud`, the walks alone) lets it fall in every view (`TUNNEL_DARK.anyView`).
 - `trialStatues.ts`: `lab trialstatues` reads the Wardens' parts as the builder records them (`WARDEN_PARTS`, dev builds) and builds one again through the game's own builder for its canary (`wardenStatue`'s `skip`): the room is built once a page (at the lab's boot: `readyEveryRoom`), so a canary planted in the room's build would need the room built again. Pictured from the rim, the statues were specks too dark to judge; they're pictured from before them over the drop, whole and close, and from below at an angle to catch a hand or cuff left hanging clear of its arm. The triangle and CPU geometry byte totals include the eyes, which move with the body but draw separately. The body count alone compares with older lab reports.
 - `trialTunnel.ts`: `lab trialtunnel` finds the eyes outside the tunnel's passage by its rock as a body meets it
   (`TUNNEL_BOUNDS`' boxes, 0.2 m in from the walls as drawn, and the mouth's flare), its floor and its roof's top,
@@ -95,10 +134,20 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   shown (its lights kept, the eye's adaptation held): read as lit pixels alone, the HUD, which the engine draws on its
   canvas, read 3% lit at every eye, and read against the bounds alone, eyes inside the drawn walls by the mouth looked
   out of it into the chamber and failed. The bounds' last box is the rubble a body stops at by the stair up, not rock.
-  Him shown is his showing changing 0.04% of the frame by 0.003 or more: from above zoomed out he is some 0.1% of it,
-  and counted from 0.01 he read hidden in the west leg, lit by the lantern alone. Each rule (the dark, him shown, the
+  Him shown is what his showing changes (by 0.003 or more, a sampled pixel) at half or more of what it changes drawn
+  with nothing else of the room (`heroAlone`): held to 0.04% of the frame, the ranger in his dark green, from above
+  zoomed out in the west leg lit by the lantern alone, read 0.02 to 0.03% and failed, plainly shown in his picture;
+  counted from 0.01, the mage's robe read hidden there. The first eye to break each rule is pictured
+  (`trialtunnel-broken-<rule>`), and `--eyes` runs the eyes, the walks in and the boom alone (2 minutes). Each rule (the dark, him shown, the
   chamber seen from the stands that open onto it, the caps from above, the chamber's lights out) has its canary
   (`--canary room|chamber|caps|lights`); the chamber eases in, so each stand waits 60 frames before its turns.
+  Two eyes round the bend from above read 1.45% of the chamber on a loaded PC where they read 2.82%, and `lab
+  check` passed or failed them by the PC's load: a boot slow under load opens the performance prompt ("The game took
+  long to load") at the top of the screen, over the chamber from there (shown at once on an idle PC, `askNow`, the
+  eyes read 1.45% exactly). `trialtunnel` and `trialzoom` read with it put away (`withoutPrompt`,
+  `trialPrompt.ts`). Their frames are read whole too (`wholeFrame` in `light.ts`: the engine's reads of its
+  frames let land, then drawn again while a pipeline the frame asks for still compiles aside). `--fog --fog-head` reads the steps' head alone and `--glides` the others' glides
+  alone, so `lab check` runs the tunnel in three parts side by side (`TRIALS_PARTS` in `node/check.mjs`).
 - `trialWalkClip.ts`: `lab trialfight`'s walk reads how far a guardian's legs stand through what hangs over them
   (round 18, Kenneth: no leg clipping through the tabard or plates): each tabard by its plate's outline and faces
   in its joint's space, each tasset by the least radius of its shell in bins of angle and height, against the
@@ -150,6 +199,115 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   Run as each class for the stationary fight. The hero wears a seeded set of level 15 Rare gear and casts
   attacks without movement or healing potions for up to 40 seconds. The Sentinels stay asleep. Check both
   sides attacked and stayed close. The hero must fall unless `--canary` keeps the guard timer up.
+- `trialZoom.ts`: `lab trialzoom` turns the wheel in at the window's middle from where the camera starts (a run in the crypt and the Thornwood, the village, the tunnel, the chamber by the stone, the Deep; from above and over the shoulder: a pinch goes through the same `zoomBy`), reading the camera's target before and after: the wheel in never takes it out, three notches bring it in by 15% where it starts past the view's closest (a room's boom starts at its closest, 1.6 m), and from above it reaches `CAMERA.minZoom`. Out by `leaveRoom`, his own zoom and boom must be given back. On main the chamber's 0.75, the tunnel's 0.6 and the Deep's 0.95 stopped the wheel ("cannot zoom in the camera in top down"), and over the shoulder the chamber's wheel in pushed the camera out. Its canary puts the chamber's zoom as main had it (from its start out to 1.3) on the room's data, as the room
+  holds it again whenever he leaves the tunnel.
+- `trialZoomSame.ts`: `lab trialzoom --same` (some 120 s with its canaries) stands him at each of the tunnel's
+  stands, the camera from above turned four ways, and reads the room at the zoom's farthest and its closest: what
+  it cut (`cutNow`) and which of its parts are drawn must be the same, the tunnel's caps left out (shown to a
+  camera over them alone). Every ghost and fade copy drawn (but a cover of the rule's: a slice's twin, blended
+  whole, read with the covers) must carry `inLayers` and be flagged `ONE_LAYER` by the
+  engine. Its canaries: the room cut from the camera's own eye (`ROOM_CUT.fromCamera` in src/game/rooms.ts) and
+  `TUNE.oneLayer` 0. First run: 24 views, none differ, 12 ghosts each one layer deep; before, zoomed in under the
+  cut height the arch stood whole and the chamber undarkened, and the arch's ghost stacked its stones.
+- `trialSpots.ts`: `lab trialzoom --spots` (about 80 s; `--share k/n` runs every n-th spot from the k-th, as `lab check` deals them to three sessions) stands him at the spots play found wrong from above (before
+  the mouth, facing the portal, before the arch close, the steps' foot from the chamber, the steps' head and down
+  the steps zoomed in as close as the tunnel goes, in the mouth from the steps), turns the
+  camera round each and pictures every turn 8 frames in, as the cut eases, and settled. Its first run showed the walls
+  black over half their height zoomed in at the steps' head, the arch whole over him from over the chamber looking
+  back, and the rule's third of the cavern's rock over the passage before the mouth, turned 90 (all since fixed);
+  the arch close and the steps' foot showed the arch whole over the passage and the walls' caps stepped black either
+  side of the stairs (both fixed). The slow load's prompt is put away before each picture (`putAway`): it stood over
+  the arch.
+  Settled, each turn reads the share of the frame the rock lies over (`rockOverView`, hidden against shown), held to a
+  most a spot (`rockMost`): before the mouth turned 90, 18.2% with the rock by the camera kept as a ghost, 3.4% now
+  it's opened whole (`nearGone`); facing on, the far rock's ghost reads 12 to 13% either way. Each turn reads too
+  the most light the air's lamps add to a 24 px block of the frame (`trialAir.ts`, the frame with `AIR.lamps`
+  against without, held to 0.03): the engine read a point light with no softness as 1 / d^2 close to it, and the way
+  up's fill light, 6 m over the floor, was a white ball over the steps' foot from above (0.007 to 0.129 at every
+  stand, 0.088 there; 0.003 at most since Bulwark softened it as a lamp). In the mouth turned to the steps, with
+  him under the arch, the arch was taken away whole, and the hole cut in the front's rock for it showed black wedges
+  either side of the steps (8,642 black pixels in their box, 54 with the arch kept): the rock read over 24.1% of the
+  view, 13.6% with the arch kept (`rockMost` 0.18 there). Not the background: cleared to green, the frame's empty
+  share there was 1.2% either way; the wedges were fogged surfaces past the hole, black in the fog of war. Neither the
+  background's share nor the frame's black can hold it: from over the chamber the tunnel's dark by design is 0.4 to
+  59% of a view. Its canaries, each caught by its own reading: the ghost near the camera kept (`TUNE.coverGone` set
+  to `coverBack`) and the place's lights 60 times stronger (`airCanary`) in one pass over every spot, then the arch
+  taken away under him (`ARCH_UNDER.keptByRule` false) in a pass of its own in the mouth.
+  On the steps turned round, the tunnel's walls stand their whole height. `rockOverView` counts a slice's fading
+  twin as its rock (`rock n fade`): hidden with the slices alone, a slice easing read as nothing.
+  The spots marked `turning` (on the steps, and below the steps' foot, where the owner stood in a joined game) are
+  turned a quarter at a time over 12 frames with the fades let go (`holdCutFades(false)`, then held again): held at
+  once, as the rest of the command reads the cut, no twin was ever drawn, and the read passed the flash play saw
+  ("briefly geometry blocks after cam rotate, then renders fine"). A frame recorder in his own game (`lab join`)
+  found it: slice 15 drawn by its twin 65 frames, 450 ms, each way, as the view turned past it. A twin is a blended
+  copy the houses' rule doesn't open, so it stood whole over the screen. A twin drawn plain as it turns is a
+  problem (a twin made a cover of the rule, `TWIN_COVER`, is opened round him as its slice is); its canary eases
+  through plain twins as before (`TWIN_COVER` off): drawn 8 to 11 frames of 12 there, none now.
+  The spots marked `slow` (either side of the arch, from play: "if you rotate camera here, you will see flicker")
+  turn the camera once round him two degrees a frame first (`trialFlicker.ts`), each slice's cut read every frame:
+  cut and given back more than once each is a flicker, and a switch whose twin isn't drawn within 3 frames after
+  is a pop (a fade steps before the room's cut, so the twin shows from the frame after). Every slice switches twice
+  a turn there, 4 or 5 of them; cut at once (the camera turn's fix before, its canary `SLICE_CUT_AT_ONCE` on, a pass
+  of its own: planted with the plain twins, no twin was drawn and those went unseen) every switch popped. Each spot
+  reads the shaft of light over the stone too (`trialShaft.ts`): the eye within 1 m past its foot's half width with it drawn
+  over 5% of its strength is a problem; before the stone facing the portal the eye stands 3.0 m from its axis
+  (drawn at 0.73 before, none now), its canary the shaft drawn whole there. `--only <text>` runs the spots whose
+  name holds it, and says a canary whose spots it left out unread.
+  The spot with a `blink` (the arch's foot, from play: "flickers ... right before it becomes solid") is swept half
+  a degree a frame through a few degrees and back (`trialBlink.ts`: a pixel lit or dark for one frame alone is a
+  blink, counted in the rock's foot frame by frame), then again with each part of the rock taken out (its relief,
+  its shine, the layers' drawing, the ghost feet, the twins, the slices), each saying what it adds. Swept back, a
+  slice comes back drawn as its twin, and its twin in layers (`inLayers`) speckled the foot pixel by pixel the
+  nearer it came to whole: 36 to 176 blinks a frame over the sweep back's last 8 frames, 4 to 13 with the twins
+  blended whole, as with the twins or the layers taken out (the thicker cracks and the ghost feet changed nothing).
+  Over those frames it's held to 30 (`stipple`), its canary the twins in layers again (`twinsInLayers`). The
+  owner's clip of it, frames 96 to 98 at 60 fps, shows the same hatched stipple at the foot, then a dark strip.
+  Below the steps' foot turned 270, the front's wall over the portal is 26 to 28% of the view, beyond him
+  (`rockMost` 0.3 there).
+- `trialZoomRock.ts`: `lab trialzoom --rock` (about 60 s) stands him at each of the tunnel's stands from above at
+  0.8, turned 0 and 90, with the rock cut by the room's own slices (`ROCK_COVER` off) and by the houses' rule, each
+  pictured and saying how many of his pixels it shows (drawn against hidden at one moment, from 0.003 of light as
+  `HERO_CHANGE` counts: from 0.02, under the rock's ghost he read 19 of 383 pixels where the picture showed him
+  plainly). The rule must show 90% of what the old cut did wherever that showed 100 or more; what stands between the
+  camera and his chest is named with a failure, and the rule's and the fog's share. First runs: with the rock's own
+  ghost at a half, rock 2 hid him down the steps and at the mouth, turned 90 (8 of 546 pixels at a half, 242 at the
+  houses' third); now every view within 4% of the old cut. It reads too, at 0.8 and as far out as the room's zoom
+  goes, how much of the frame the cavern's slices and their ghosts draw (`rockOverView`: the frame with them
+  against without them): the rule may lay no more than a point more than the old cut. With every slice left to the
+  rule, turned 90 down the steps and at the mouth it laid 25.8% and 27.2% of the frame where the old cut laid none,
+  the slices between the camera and him a third whole across the chamber's floor (from play: "this geometry in my
+  face from high up, is not expected"); with those the eye stands outside of cut whole, 0.0%. Its canary turns the
+  houses' rule off (`TUNE.houseRule` 0), the rock left whole where the room no longer cuts it, which must be caught.
+- `trialCovered.ts`, `trialFades.ts` (with the houses' rule on the rock): the cover's rays pass a cover (a material
+  marked `cover`) where the floor behind it is seen (`seenShareAt`, 0.5), as the engine opens it there, and count
+  the floor only met from above (its face up): read as any rock, the rule's rock covered 38% of the frame before the
+  Waking Stone where the picture showed the floor under its ghost, and passed through over the chasm, the rays met
+  the island from below past its cliffs and water (1 to 1.7% of a frame). The fades switch to above by V, the glide
+  whole (`glideAbove`): `lab.useView` cuts the glide to a frame, and the rule, which comes in with it (the roofs'
+  ghost, `coverRuleNow`, by the view's share), read as come at once; the arch has no ghost of its own under the rule,
+  so the rule's shares stand for it.
+  The canaries of the room's own cut from above (the zoom out to 1.3, the walls cut by their foot) run with the
+  rule off for the rock (`withRoomsOwnCut` in `trialZoom.ts`): under it the slices are never cut from above, and both
+  were missed, nothing planted reaching the measure.
+- `trialCovered.ts`: `lab trialzoom`'s cover (`--cover` alone, some 130 s), the chamber and the Deep from above at
+  their outermost zoom, at the outside's stands and three before the tunnel's mouth, each turned four ways: the
+  share of the frame where the rays' first hit is anything off the island's floor with that floor behind it, named
+  by what covers it, with the eye and the slices cut (from play, "you only fixed part": the front's rock over 48% of
+  the frame before the stone; the tunnel's portal and steps beside the mouth). Read a frame after the eye settles,
+  the room's cut was the view before's (`settledView`, `CUT_FOLLOWS`: it's cut before the camera is placed in a
+  frame), and the rock stood over half the frame where the game had cut it away. The cut by the rock up to the
+  eye's height took it to 3%, the slices crossing the line to him cut from high up and the tunnel left out from outside to under
+  1%. The chamber's floor ends at the portal's face (`FLOOR_ENDS`): past it the arch stands over it as built. Its canary cuts the slices as they were (`SLICE_CUT_OLD`), read apart from the chamber's own.
+- `trialOutside.ts`: `lab trialzoom`'s outside, the chamber and the Deep from above at their outermost zoom, from
+  the middle, the stone and 8 stands round the island (one in the tunnel left out), each view turned four ways, a
+  64 by 36 grid of rays through the frame. A ray is outside where it meets nothing, a slice's rock on a face that
+  looks out of the cavern, or anything further out than the cavern reaches at its bearing (its slices' rock and
+  its tunnel; the chasm's water is its floor). The rock is two-sided for the rays and a back face passed through,
+  as the frame draws it. Ways that read wrong against the pictures: one bearing (every first view from the top
+  view's default turn read clean at 1.3); any rock reached past a wall's back (the far wall's inner face over the
+  chasm, a fifth of a clean frame); an up face past a wall's back as a wall's top (the far walls' ledges, 5%);
+  the eye before the zoom eased there (some metres short). Each reading names what its rays outside met most.
+  At 1.3, 6% (the void past the walls turned west); at 0.85 under 0.5% everywhere.
 - `trials.ts`: the shut stair held at must be heard (`shutCrack`: round 15's "satisfying sound", its fallen stone shoved, `rubbleSounds.shut` counted as the hold tries it; the lock is the game's own `trialsLock`, put back so after the canary lets it go). What it sounds like and how loud is `lab sound rubble.shut` (-37.5 dB over its loudest half second); going down plays the teleport now (`lab waysound`).
 - `trials.ts`, `trialsCavern.ts`, `trialsStone.ts`, `trialsTunnel.ts`: the tunnel and the chamber's pieces (`trialsTunnel.ts`): pictured over his shoulder as he arrives and goes down, and from the free camera; the stair up climbed with W held from the way up's stand (`stairUpClimbed`: how far, his feet on its slope, Climb out's reach every frame; it found the guard round the island's edge stopping him short of the mist's box), the stairs walked with W held, his body's height (`obj.position.y`, never `pos.y`, the floor's plane) held to `groundHeight` within 0.25 m (the game damps it, so it trails a ramp by 0.21); every point of the room as drawn within 120 m (a merged mesh hides a stray part's group, so it reads the room's meshes as merged); the walls from 192 eyes, a slice cut more than π/16 off the eye's way a problem, its canary the slice across cut. Round 6 pictures the crack looked up from the tunnel (its daylight over the
   rockfall), a boulder up close, the rim's stones, and the towers from back on the island, 10 m up (round 7: from a

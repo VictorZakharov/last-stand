@@ -73,6 +73,67 @@ The overhead film ends with three V presses at normal speed. The test follows ea
 both overhead banks still show at shoulder height and flags opacity jumps over 0.3. The canary hides a
 bank for one frame.
 
+## Giving an area its own fog and cut
+
+Keep one `AreaSight` from `core/areaSight.ts` per map. A room puts it in `Room.sight`. Another area can call
+`updateAreaSight` with that map, the eye on the ground, the top view flag and share, and the frame's seconds.
+Supply wall segments in world metres. Add roofs, doors, sealed bounds and `floorAt` as needed. Replace the map
+when the walls change. On entry `sightWalls` hands Bulwark's `SightLines` the segments once. Both eyes use it.
+A settled cast keeps its strip in the engine. Door opacity can still change the visibility grid without a new cast.
+
+Grey fog eases with the camera. For unexplored ground use `fog: 'black'` with `cut` reporting any unfinished
+fades so a glide never reveals the far side. Build a `fadeTwin` after merging the scene, even in a worker.
+On the page use `Fading` from `core/cutFade.ts` to move between the solid and that twin. Apply `areaCovers`
+from `core/areaCovers.ts` to selected solids and in `'fade'` mode to their twins. If switching a twin's
+materials after making its fade, call `materialsSwapped()`. The area decides which parts to hide and when.
+
+## Any place cut away from above: three rules
+
+Any place that cuts itself away round the eye (`Room.cutAway`: a house, the Trials, a place of the future) keeps
+all three, learned over days in the Trials (#1518 and after):
+
+- **From above, what stands between the eye and the ground is cut by the houses' rule, not by a place's own
+  slices** (the `areaCover` kind of `core/seeThrough.ts`, a cover as a house's wall is): a pixel of it is opened where
+  the eye's line through it ends on ground he sees, a third of it left as its ghost, and stands whole elsewhere. A
+  place of many floors says each one's height (`AreaSight.floorAt`: the Trials' tunnel, its steps and its stair up,
+  `floorDrawn` in `world/trials/shape.ts`), painted as the roofs' map's second byte (`paintFloors` in
+  `core/sight.ts`, handed over by `engine/sightFog.ts`), and a cover marked `floorMap` reads its floor there
+  (Bulwark's `floor_past_map`: from the lowest floor, read again on the floor it came to). The Trials cut their rock
+  by slices of the cavern round the eye, with ghosts of their feet, fades and an arch thinned by the eye's height,
+  each found by a play report over days ("I should see obstacles too", "why the arch disappears when looking from
+  another direction?", "why didn't you thin part of the arch similar to hall of heroes?"); the rule gives each of
+  those as the houses have it, but a slice the eye stands outside of, still cut whole with its foot a ghost: left to
+  the rule, the slices between a camera high up and him stood a third whole across the floor below him (`lab
+  trialzoom --rock`'s rock over the view).
+  Over the shoulder and through the eyes the place's own cut stays (the rule is the
+  fog's, from above alone). A place's materials made covers are copies of their own (`areaCovers` in
+  `core/areaCovers.ts`): the tunnel's walls share the slices' stone and stay whole. `lab trialzoom --rock`
+  holds him shown as the old cut showed him, at every tunnel stand turned two ways.
+
+- **From above, it's cut from the top view's farthest eye, never the camera's own** (`topEyeFarthest` in
+  `core/renderer.ts`, passed by `game/rooms.ts`): the wheel brings the camera nearer and changes nothing else.
+  Cut from the camera, every rule keyed to the eye's height (the rock's cut height, the arch thinned once the eye
+  is over it, the chamber darkened while it's over the tunnel) flipped as the wheel took the eye under it, and
+  zoomed in the tunnel showed its arch whole and the chamber undarkened ("this is top down, and this is top down,
+  but zoomed, why are they different?"). What must follow the camera itself (a lid over a wall's top, shown only
+  to an eye over it: the tunnel's caps) reads `G.camera` on its own. `lab trialzoom --same` holds it.
+- **A blended stand-in for a solid thing is drawn its nearest layer alone** (`inLayers` in `core/inLayers.ts`,
+  the engine's `ONE_LAYER` as the hall's roof has it, `flagsOf` in `engine/seeKinds.ts`; worker-safe, kept by
+  a clone): a ghost of rock, a fade's blended copy of a part. Blended whole, each face along the eye's line is laid
+  over the last, and the Trials' arch's ghost seen from above along its tunnel was a stack of glass panes ("also wth
+  is this?"). Mark every such material where it's made (`ghostMaterial` in `world/trials/wallGhost.ts`, the fade
+  copies in `cutFade.ts` do); it needs no kind of see-through.
+- **An obstacle is a ghost from above, unless it touches the camera** (from play: "obstacles should be semi
+  transparent, unless obstacle touches the camera (in my face)"; "this means dynamic thinning rules, because camera
+  distance is configurable"): a cover whose kind says `nearGone` (the cave's `areaCover`) is dropped whole, ghost and
+  all, nearer the camera than `TUNE.coverGone` of the way from the camera to him, its ghost back by
+  `TUNE.coverBack` (0.6 and 0.8), each pixel by its own distance from the eye, so the zoom moves it (Bulwark's
+  `cover_kept`, the kind's `k.x..y`, which a cover that doesn't stand as one leaves unread). Before the Trials'
+  mouth with the camera turned across it, the rock the camera stood by lay as a veil over the passage. Fixed metres
+  missed it (at 8 m nothing changed; the camera stands 18 m from him there); the houses ask for none: on every cover
+  the village's walls opened over ground he doesn't see (`lab houserule`). `lab trialzoom --spots` reads the rock
+  over the view at each turn, its canary the ghost kept.
+
 ## A house from above: the rule, and the portico case
 
 Keep the village fog on through the last frame of a view switch that still has a share of the view from above

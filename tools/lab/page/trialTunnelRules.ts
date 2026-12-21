@@ -1,7 +1,7 @@
 // `lab trialtunnel`'s readings and rules, apart from how its frames are drawn (`trialTunnel.ts`, which says what it
 // measures): the stands along the tunnel and the ways the camera is tried, where an eye stands outside the passage,
-// the three frames read at such an eye and the rules every eye is held to. Its frames are drawn by whoever runs it:
-// the page's lab (`trialTunnel.ts`), or the lab's headless host (`tools/lab/headless/trialTunnelAbove.mjs`), which
+// the frames read at such an eye and the rules every eye is held to. Its frames are drawn by whoever runs it: the
+// page's lab (`trialTunnel.ts`), or the lab's headless host (`tools/lab/headless/trialTunnelAbove.mjs`), which
 // stages the room in Node and has Bulwark draw each frame natively. Imports nothing of the page.
 import { Node, Vec3 } from './sceneApi.ts';
 import { pixelLight, type Canvas } from './canvasLight';
@@ -9,6 +9,7 @@ import { holdAdaptation, showOverlays, showPanels, type ViewMode } from '../../.
 import { groundHeight } from '../../../src/world/ground';
 import { insideOf } from '../../../src/data/houses';
 import { TUNNEL, TUNNEL_BOUNDS } from '../../../src/world/trials/shape';
+import * as islandLive from '../../../src/world/trials/islandLive';
 import { chamberSeenFrom } from '../../../src/world/houses/trials';
 import type { Room } from '../../../src/world/rooms';
 import type { PointLight } from '../../../src/engine/api/index.ts';
@@ -16,8 +17,10 @@ import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine';
 
 /** A canary `lab trialtunnel` plants: the room shown round the tunnel, the chamber kept hidden where it's seen, the
- *  caps hidden, the chamber's lights left lit. */
-export type TunnelCanary = 'room' | 'chamber' | 'caps' | 'lights';
+ *  caps hidden, the chamber's lights left lit, the room's fog taken away, the fog eased with a switch of views,
+ *  the fog held over his shoulder, the chamber's lights lit through the fog, the fog's old lines through the walls. */
+export type TunnelCanary =
+  'room' | 'chamber' | 'caps' | 'lights' | 'fog' | 'glide' | 'third' | 'glow' | 'shroud' | 'walls';
 
 /** A stand along the tunnel: its name, where he stands (x, z), the way along it he faces, and how much of the
  *  chamber it opens onto (0 to 1: the room's `chamberSeenFrom`). */
@@ -40,6 +43,9 @@ export interface Eye {
   /** his body drawn: the share of the frame he changes at all, and how much a pixel of his changes on average (light,
    *  0 to 1), null where no hero is drawn (one host's line beside another's says where their pictures of him part) */
   drawn: HeroDrawn | null;
+  /** the share of the frame his showing changes with nothing else of the room drawn: what nothing hides (null: no
+   *  hero drawn) */
+  heroAlone: number | null;
   /** the room's meshes shown round the tunnel, by name */
   shown: string[];
   /** how much of the chamber its stand opens onto */
@@ -55,6 +61,7 @@ export interface Framed {
   lit: number;
   hero: number | null;
   drawn: HeroDrawn | null;
+  heroAlone: number | null;
   shown: string[];
   capped: boolean;
   lights: number;
@@ -73,8 +80,10 @@ export interface Along { outside: Eye[]; read: number }
  *  `visible` a frame late). */
 export type DrawSettled = () => Promise<Canvas>;
 
-/** the frames a turn settles for (the boom springs out over about a second) */
-export const TURN_FRAMES = 40;
+/** the frames a turn is drawn for once the camera is settled where it's sent, its zoom and pitch set first: the
+ *  room's cut, held at once, follows the eye in a frame. Settled before its zoom and pitch were set, the boom sprang
+ *  out over 40 frames an eye, and the check's 384 eyes were 15 thousand of its frames */
+export const TURN_FRAMES = 4;
 /** the ways round the camera is turned at each stand */
 export const YAWS = 16;
 /** the wheel's notches out, far past the zoom's and the boom's longest */
@@ -89,7 +98,8 @@ const ROOF_TOP = TUNNEL.rise + TUNNEL.high + 1.6;
 const UNDER_SLACK = 0.05;
 /** where the tunnel's mouth opens into the chamber (z): an eye short of it is out in the chamber, which shows */
 const MOUTH_OUT = TUNNEL.mouth - 0.6;
-/** how far past the body's bounds the walls stand as drawn (m: tunnel.ts' `ARCH.half` 1.6 against `TUNNEL.half` 1.4) */
+/** how far past the body's bounds the walls stand as drawn (m: tunnel.ts' `ARCH.half` 1.6 against `TUNNEL.half`
+ *  1.4) */
 const WALL_PAST = 0.2;
 /** the mouth's flare into the chamber: how far in from the mouth it reaches and its half width there at the most
  *  (m: tunnel.ts' `archAt`, its arch eased from `MOUTH.half` + 0.35 to its own over 1.8 m) */
@@ -98,22 +108,28 @@ const MOUTH_FLARE = { long: 1.8, half: 2.65 };
 const PASSAGE_END = -12.5;
 /** a pixel's light (linear) past which it's lit: the room's background, 0x050a10, is some 0.003 */
 const LIT = 0.02;
-/** the share of the frame (sampled) that may be lit with him and the tunnel hidden: a mote or two of the room's dust */
+/** the share of the frame (sampled) that may be lit with him and the tunnel hidden: a mote or two of the room's
+ *  dust */
 export const LIT_SHARE = 0.004;
 /** every how many pixels across and down the frame is sampled */
 const SAMPLE = 3;
-/** the least share of the frame (sampled) his showing must change, where his body is drawn (not through the eyes):
- *  from above zoomed out he is some 0.1% of it */
-const HERO_SHARE = 0.0004;
+/** the least share of what his showing changes with nothing else drawn that it must change as played, where his body
+ *  is drawn (not through the eyes): held to a share of the frame (0.04%), the ranger in his dark green, lit by the
+ *  west leg's lantern alone and seen from above zoomed out, changed 0.02 to 0.03% of it, plainly shown in its
+ *  picture */
+const HERO_SEEN = 0.5;
+/** the least share of the frame his showing with nothing else drawn must change for him to be read at all */
+const HERO_READ = 0.00005;
 /** how much a pixel's light must change for him to count as shown there: lit by the tunnel's lantern alone (the
  *  chamber's lights out), his robe is some 0.01 to 0.05 against the dark's 0.003, and counted from 0.01 the west leg
  *  read him 0.01% of the frame from above, plainly shown */
 const HERO_CHANGE = 0.003;
 /** how much brighter than the tunnel alone a pixel must be to count as lit round him */
 const LIT_CHANGE = 0.01;
-/** the least share of the frame lit past the tunnel alone, from above, at a stand that opens onto the chamber: its
- *  floor and crystals fill a third of the frame or more */
-export const SEEN_SHARE = 0.03;
+/** the least share of the frame lit past the tunnel alone, from above, at a stand that opens onto the chamber: what
+ *  of its floor the mouth shows him (the fog of what he can't see hides the rest: round the bend 2.8%, where before it
+ *  his whole chamber showed and a third of the frame was lit) */
+export const SEEN_SHARE = 0.02;
 /** the share of the chamber a stand opens onto past which it must be seen (the steps' middle eases it in) */
 const OPENS_SEEN = 0.5;
 /** the chamber's lights' summed strength that counts as lit (they're scaled by its share seen, out at 0) */
@@ -199,8 +215,8 @@ function shownAround(room: Room, tunnel: Node[]): string[] {
   for (const part of room.group.children) {
     if (tunnel.includes(part)) continue;
     part.traverse((node) => {
-      const isMesh = (node as { isMesh?: boolean }).isMesh;
-      if (isMesh && shownUnder(node, room.group)) names.add(node.name || part.name || '?');
+      const mesh = (node as { isMesh?: boolean }).isMesh;
+      if (mesh && shownUnder(node, room.group)) names.add(node.name || part.name || '?');
     });
   }
   return [...names].slice(0, 6);
@@ -235,9 +251,9 @@ function heroDrawn(withHim: Canvas, without: Canvas): HeroDrawn {
   return { share: changed / read, change: changed ? summed / changed : 0 };
 }
 
-/** The tunnel's own parts in the room, by name (tunnel.ts' and the room's): its passage, its roof, its walls' caps and
- *  the veil over the chamber. */
-const TUNNEL_PARTS = ['tunnel', 'tunnel roof', 'tunnel caps', 'chamber veil'];
+/** The tunnel's own parts in the room, by name (tunnel.ts' and the room's): its passage, its walls'
+ *  upper part, its roof, its walls' caps and the veil over the chamber. */
+const TUNNEL_PARTS = ['tunnel', 'tunnel walls high', 'tunnel roof', 'tunnel caps', 'chamber veil'];
 
 /** The tunnel's own parts in the room. */
 function tunnelParts(room: Room): Node[] {
@@ -251,7 +267,7 @@ function tunnelParts(room: Room): Node[] {
 /** The walls' caps (from above, over the cut walls). */
 function capsOf(room: Room): Node {
   const caps = room.group.children.find((part) => part.name === 'tunnel caps');
-  if (!caps) throw new Error("lab: trialtunnel: the tunnel has no caps");
+  if (!caps) throw new Error('lab: trialtunnel: the tunnel has no caps');
   return caps;
 }
 
@@ -286,10 +302,23 @@ function hideAround(room: Room, tunnel: Node[]): () => void {
   };
 }
 
+/** How much his showing changes, as played and with nothing else of the room drawn, read with `played` (him hidden)
+ *  drawn: the tunnel too hidden and him drawn alone. Leaves the room's parts hidden. */
+async function heroRead(room: Room, tunnel: Node[], hero: Node, withHim: Canvas, played: Canvas, draw: DrawSettled,
+): Promise<{ hero: number; heroAlone: number }> {
+  for (const part of room.group.children) if (!tunnel.includes(part) && !isLight(part)) part.visible = false;
+  for (const part of tunnel) part.visible = false;
+  const nothing = await draw();
+  hero.visible = true;
+  const himAlone = await draw();
+  return { hero: changedShare(withHim, played), heroAlone: changedShare(himAlone, nothing) };
+}
+
 /**
  * The frames at an eye outside the passage: how much more the frame as played, him hidden, shows than the frame with
- * the tunnel alone shown (its lights kept), and how much his showing changes. `hero` is his body (null where none is
- * drawn: the headless host's, which reads no `hero`), `draw` draws a settled frame as things stand.
+ * the tunnel alone shown (its lights kept), and how much his showing changes, as played and against nothing else of
+ * the room drawn. `hero` is his body (null where none is drawn: the headless host's, which reads no `hero`), `draw`
+ * draws a settled frame as things stand.
  */
 export async function framesAt(room: Room, canary: TunnelCanary | null, opens: number, draw: DrawSettled,
   hero: Node | null): Promise<Framed & { frames: EyeFrames }> {
@@ -299,13 +328,14 @@ export async function framesAt(room: Room, canary: TunnelCanary | null, opens: n
       : null;
   const caps = capsOf(room);
   const capsShown = caps.visible;
-  if (canary === 'caps') caps.visible = false;
+  // (the caps' canary turns them the wrong way: hidden where they're wanted, shown under the rock's rule)
+  if (canary === 'caps') caps.visible = !caps.visible;
   const capped = caps.visible;
   const lightsWere = chamberLights(room).map((light) => [light, light.intensity] as const);
   if (canary === 'lights') for (const [light] of lightsWere) light.intensity = Math.max(light.intensity, 1);
   const lights = lightsSum(room);
   const kept = room.group.children.map((part) => [part, part.visible] as const);
-  // (the eye's adaptation held, so the three frames differ by what's shown alone; and the world drawn alone, the UI's
+  // (the eye's adaptation held, so the frames differ by what's shown alone; and the world drawn alone, the UI's
   // panels and the labels left out: the host in Node draws no UI, and Chrome's frames had the quest's card over the
   // chamber's far corner, a few hundredths of a point of its share seen)
   holdAdaptation(true);
@@ -318,10 +348,12 @@ export async function framesAt(room: Room, canary: TunnelCanary | null, opens: n
     const shown = shownAround(room, tunnel);
     for (const part of room.group.children) if (!tunnel.includes(part) && !isLight(part)) part.visible = false;
     const alone = await draw();
-    const heroShare = withHim ? changedShare(withHim, played) : null;
+    const lit = litShare(played, alone);
     const drawn = withHim ? heroDrawn(withHim, played) : null;
     const frames = { played, alone };
-    return { lit: litShare(played, alone), hero: heroShare, drawn, shown, capped, lights, frames };
+    if (!hero || !withHim) return { lit, hero: null, heroAlone: null, drawn, shown, capped, lights, frames };
+    const seen = await heroRead(room, tunnel, hero, withHim, played, draw);
+    return { lit, ...seen, drawn, shown, capped, lights, frames };
   } finally {
     holdAdaptation(false);
     showPanels(true);
@@ -344,12 +376,18 @@ const shut = (eye: Eye): boolean => eye.opens <= 0;
 const notDark = (eye: Eye): boolean => shut(eye) && eye.lit > LIT_SHARE;
 /** An eye from above at a stand that opens onto the chamber that doesn't see it. */
 const chamberUnseen = (eye: Eye): boolean => fromAbove(eye) && eye.opens > OPENS_SEEN && eye.lit < SEEN_SHARE;
-/** An eye from above with the walls' caps not shown. */
-const uncapped = (eye: Eye): boolean => fromAbove(eye) && !eye.capped;
+/** Whether the cavern's rock is cut by the houses' rule from above (main's has no rule: off there). */
+const rockByRule = (): boolean => (islandLive as { ROCK_COVER?: { on: boolean } }).ROCK_COVER?.on ?? false;
+/** An eye from above with the walls' caps the wrong way: none without the rock's rule, or shown under it (from
+ *  play, "this christmas tree is an odd way to thin": they fade to the room's black, stepped slabs over its ghost). */
+const capsWrong = (eye: Eye): boolean => fromAbove(eye) && eye.capped === rockByRule();
 /** An eye at a stand shut off from the chamber with its lights lit. */
 const lightsOn = (eye: Eye): boolean => shut(eye) && eye.lights > LIGHTS_OUT;
-/** An eye outside the passage from which he's hidden. */
-const heroHidden = (eye: Eye): boolean => bodyShown(eye) && eye.hero !== null && eye.hero < HERO_SHARE;
+/** An eye outside the passage from which he's hidden (none read where no hero is drawn). */
+function heroHidden(eye: Eye): boolean {
+  if (!bodyShown(eye) || eye.hero === null || eye.heroAlone === null) return false;
+  return eye.heroAlone < HERO_READ || eye.hero < HERO_SEEN * eye.heroAlone;
+}
 
 /** The two frames an eye's light round him is read from: as played (him hidden) and with the tunnel alone shown. */
 export interface EyeFrames { played: Canvas; alone: Canvas }
@@ -484,10 +522,12 @@ export class LeastSeen {
 }
 
 /** An eye's line: where it stood, which way, why it's outside and what its frames read. */
-function eyeLine(eye: Eye): string {
+export function eyeLine(eye: Eye): string {
   const at = `(${eye.at.x.toFixed(2)}, ${eye.at.y.toFixed(2)}, ${eye.at.z.toFixed(2)})`;
   const turned = Math.round((eye.yaw * 180) / Math.PI) % 360;
-  const showing = eye.hero === null ? 'his showing unread' : `his showing ${(eye.hero * 100).toFixed(2)}% of it`;
+  const alone = eye.heroAlone === null ? '' : ` (${(eye.heroAlone * 100).toFixed(3)}% with nothing else drawn)`;
+  const share = eye.hero === null ? '' : (eye.hero * 100).toFixed(3);
+  const showing = eye.hero === null ? 'his showing unread' : `his showing ${share}% of it${alone}`;
   const read = `${(eye.lit * 100).toFixed(2)}% lit round him, ${showing}`;
   const shown = eye.shown.length ? ` (shown: ${eye.shown.join(', ')})` : '';
   return `${eye.stand}, ${eye.tried}, turned ${turned} degrees: ${at} ${eye.outside}: ${read}${shown}`;
@@ -512,14 +552,14 @@ function spanOf(values: number[], digits: number): string {
 
 /** A rule every eye outside the passage is held to: its name, the eyes that break it, the canary that must, and
  *  whether it reads his body (none where no hero is drawn). */
-interface Rule { name: string; broken: (eye: Eye) => boolean; canary: TunnelCanary; readsHero?: boolean }
+export interface Rule { name: string; broken: (eye: Eye) => boolean; canary: TunnelCanary; readsHero?: boolean }
 
 /** The rules: the dark round the tunnel, him shown, the chamber seen where it's opened onto, the caps, the lights. */
-const RULES: readonly Rule[] = [
+export const RULES: readonly Rule[] = [
   { name: 'saw more than the dark', broken: notDark, canary: 'room' },
   { name: 'had him hidden', broken: heroHidden, canary: 'room', readsHero: true },
   { name: 'saw none of the chamber its stand opens onto', broken: chamberUnseen, canary: 'chamber' },
-  { name: 'had the walls uncapped from above', broken: uncapped, canary: 'caps' },
+  { name: 'had the walls\' caps the wrong way from above', broken: capsWrong, canary: 'caps' },
   { name: 'had the chamber\'s lights lit, shut off from it', broken: lightsOn, canary: 'lights' },
 ];
 

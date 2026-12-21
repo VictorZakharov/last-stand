@@ -18,9 +18,21 @@ export interface CanvasBox {
   height: number;
 }
 
-/** An encoded channel's light: by the sRGB curve (extended past 1) for an HDR frame, gamma 2.2 for an SDR one. */
+/** An SDR channel's light by gamma 2.2. */
+const sdrLight = (encoded: number): number => Math.max(0, encoded) ** 2.2;
+
+/** the light of each of an SDR channel's 256 values: a byte's light worked out at each read was a sixth of a
+ *  `trialzoom --spots` share's time (12 of 71 s), every frame's sampled pixels decoded by a power */
+const SDR_LIGHTS = Float64Array.from({ length: 256 }, (_, byte) => sdrLight(Math.fround(byte / 255)));
+
+/** An encoded channel's light: by the sRGB curve (extended past 1) for an HDR frame, gamma 2.2 for an SDR one (a
+ *  byte's own, `SDR_LIGHTS`, where the channel is one: the canvas's pixels are its bytes over 255, as floats). */
 export function decoded(encoded: number, hdr: boolean): number {
-  if (!hdr) return Math.max(0, encoded) ** 2.2;
+  if (!hdr) {
+    const byte = Math.round(encoded * 255);
+    const isByte = byte >= 0 && byte <= 255 && Math.fround(byte / 255) === encoded;
+    return isByte ? SDR_LIGHTS[byte] : sdrLight(encoded);
+  }
   if (encoded <= 0.04045) return encoded / 12.92;
   return ((encoded + 0.055) / 1.055) ** 2.4;
 }

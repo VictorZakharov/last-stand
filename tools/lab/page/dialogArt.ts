@@ -2,11 +2,11 @@
 // The surroundings of the dialog include a moving village, so crop to the art.
 import { drawnFor } from '../../../src/ui/kit/press';
 import { boxOf, type Lab, type Pictured, type Report } from './lab';
-import coop from './uiStates/coop';
+import coopCreate from './uiStates/coopCreate';
 import homestead from './uiStates/homestead';
 
 const scenes = [
-  { name: 'camp', state: coop, selector: '.coop-create .coop-camp', control: '#btn-coop-host' },
+  { name: 'camp', state: coopCreate, selector: '.coop-create .coop-camp', control: '#btn-coop-host' },
   { name: 'house', state: homestead, selector: '.home-scene', control: '.home-row' },
 ];
 

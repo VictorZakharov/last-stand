@@ -163,6 +163,15 @@ export function tunnelFloor(x: number, z: number): number {
   return (step + 1) * (TUNNEL.rise / TUNNEL.steps);
 }
 
+/** The floor's height at (x, z) as drawn (m): the tunnel's steps down and the old stair up's, the chamber's floor 0.
+ *  For the rock cut away over them from above (`AreaSight.floorAt`, the houses' rule's floors map). */
+export function floorDrawn(x: number, z: number): number {
+  const drawn = tunnelFloor(x, z);
+  if (drawn < TUNNEL.rise || x >= UP_STAIR.from) return drawn;
+  const up = Math.floor((UP_STAIR.from - x) / UP_STAIR.tread) + 1;
+  return TUNNEL.rise + UP_STAIR.rise * Math.min(UP_STAIR.steps, up);
+}
+
 /** The height a body walks at over the tunnel's floor (m): over the stairs a slope through their treads' middles, so a
  *  body eased to the floor's height follows them smoothly (stepped, it lagged a step behind, 0.25 m off the treads);
  *  the floor as drawn elsewhere (`tunnelFloor`). */

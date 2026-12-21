@@ -43,6 +43,10 @@ interface Kind {
   /** of `floor`: where that floor lies when it's raised over the ground, in up to two boxes (each its least x and z,
    *  its most): past them the ground is the village's, 0 */
   floorBoxes?: readonly (readonly [number, number, number, number])[];
+  /** of `cover`: its floor read off the sight's map of the floors' heights (`sightWalls`' `floorAt`, a room's
+   *  `AreaSight.floorAt`), where the eye's line through it ends: a place of many floors, a tunnel's steps and a stair
+   *  up out of it (Bulwark's `floor_past_map`). `floor` is then the lowest of them */
+  floorMap?: boolean;
   /** of `cover`, a roof: the room it roofs (its least x and z, its most). While he stands in it all of the roof
    *  opens, the one exception to the rule: "if the player is inside a building... we will thin whole roof no
    *  matter what" */
@@ -55,6 +59,10 @@ interface Kind {
    *  a wall across the room still opens by the rule: "forgot to thin the portico wall that covers visible
    *  ground". Past both, the meadow, it opens on nothing */
   porch?: readonly [number, number, number, number];
+  /** of `cover`: whether it's dropped whole close to the camera, its ghost too (`TUNE.coverGone`): an obstacle
+   *  is a ghost from above unless it touches the camera (from play: "obstacles should be semi transparent, unless
+   *  obstacle touches the camera (in my face)") */
+  nearGone?: boolean;
   /** of `blended`: whether a pale surface of it keeps less of itself than a dark one (`PALE`) */
   pale?: boolean;
   /** of `blended`: its meshes lie in layers (a roof's slabs over its deck over its beams), and the Rust engine draws
@@ -83,6 +91,8 @@ interface Kind {
   /** how far that cone is open (a share of what's in it dropped) */
   doorOn?: { value: number };
 }
+/** no hole round him: what has none */
+const NO_HOLE = { value: new Vec4(0, 0, 0, 0) };
 /** what thins whole reaching all of it */
 const ALL_OF_IT = { value: new Vec2(1e5, 1e6) };
 /** how far the hall's walls aside of him and behind thin where they hide the floor he sees (`hallSightCone`): not at
@@ -223,6 +233,13 @@ const kinds = {
     roofs: HALL_IN },
   /** the other roofs: as what's built, and a ghost from above (`ROOF_GHOST_ABOVE`) */
   roof: { k: ROOF_K, minY: PROP_MIN_Y, across: PROP_ACROSS_NOW, whole: { value: 0 }, ramp: WALL_RAMP, blended: true, cover: true, floor: 0 },
+  /** an area's cuttable walls, arches and roofs over floors of many heights. From
+   *  above a cover as a house is, its floor read off the sight's floors map, the houses' third of it left as its ghost
+   *  (half was as solid as the rock over his dark figure in the tunnel: `lab trialzoom --rock` read 8 of his 546
+   *  pixels). The ghost is what says the rock stops him (from play: "I should see obstacles too").
+   *  No hole round him over the shoulder: the place's own cut keeps the rock between the camera and him away there */
+  areaCover: { k: NO_HOLE, minY: PROP_MIN_Y, across: PROP_ACROSS_NOW, whole: { value: 0 }, ramp: WALL_RAMP, blended: true, cover: true, floor: 0,
+    floorMap: true, nearGone: true },
   /** a house's gables from above, fainter than its roof: at the roof's own ghost, plaster that pale read as a strip
    *  standing off the roof's end, edge on (a review; from play, "chimney/gable needs work") */
   gable: { k: ROOF_K, minY: PROP_MIN_Y, across: PROP_ACROSS_NOW, whole: { value: 0 }, ramp: WALL_RAMP, blended: true, cover: true, floor: 0 },
@@ -386,7 +403,8 @@ export function seeThrough<M extends Material>(m: M, kind: keyof typeof kinds): 
     // the portico, "without 'slanted roof' on it"; an interior column keeps normal blending so its alpha stays 1 under
     // a thinned front wall, letting the fog dark-tint it whole instead of showing through the wall)
     if (kind === 'roof' || kind === 'gable' || (kind === 'hallColumn' && !inHallColumn(m))) tellsItsShare(m);
-    if (kind !== 'built' && kind !== 'fence') thinningWhole.set(kind, [...(thinningWhole.get(kind) ?? []), m]);
+    // Rebuilt areas must leave no material references here after exit.
+    if (kind !== 'built' && kind !== 'fence' && kind !== 'areaCover') thinningWhole.set(kind, [...(thinningWhole.get(kind) ?? []), m]);
   }
   return m;
 }

@@ -176,7 +176,10 @@ function night(c: Brush, t: number) {
   c.globalAlpha = 1;
 }
 
-const fitsCamp = (w: number, h: number) => h >= 68 && w >= 320;
+// A campfire laid out 0 tall paints its pictures too, unseen: a rewrite held in the box the page before had
+// (`sheetHold.ts`) lays it out so till it lets go, and painted only then, it showed a frame late (leaving a room
+// on an upright tablet, `lab ui --states coopOpenRoom`).
+const fitsCamp = (w: number, h: number) => h === 0 || (h >= 68 && w >= 320);
 const FPS = 30;
 
 // The artwork is 560 × 104, regardless of the UI scale. Measure against
@@ -240,8 +243,9 @@ export const sceneLight: Rule = {
     if (!parent) return [];
     const box = parent.rect(), scale = uiScales[parent.scaled];
     const home = element.parentElement!.classList.contains('home-scene');
-    if (!box || !box.w || !box.h || (!home && !fitsCamp(box.w / scale, box.h / scale))) return [];
-    const still = reducedMotion(), time = now();
+    if (!box || !box.w || (!box.h && home) || (!home && !fitsCamp(box.w / scale, box.h / scale))) return [];
+    // (unseen at 0 tall: its light held still, so it runs nothing on the clock)
+    const still = reducedMotion() || !box.h, time = now();
     if (!still) runsOnTheClock();
     const aim = drift(element, box, time, still);
     // At the edges the nearer plane travels 1.5% across or 2% vertically.

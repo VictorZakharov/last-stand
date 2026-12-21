@@ -550,6 +550,31 @@ export function flashHurt(amount: number): void { rig.hurt = Math.min(1, rig.hur
 export function setLowLife(low: number, beat: number): void { grade.uniforms.uLow.value = low; grade.uniforms.uBeat.value = beat; }
 export function setZoom(z: number): void { rig.targetZoom = clamp(z, zoomLeast(), zoomMost()); }
 
+/** How far the top view is tilted from its closest towards its usual pitch at `zoom` (0 to 1). */
+const topTilt = (zoom: number): number => clamp((zoom - CAMERA.minZoom) / (1 - CAMERA.minZoom), 0, 1);
+
+/** Where the top view's camera stands at `zoom`, over what it follows now and turned as it's turned. From the floor he
+ *  stands on: from the ground whatever it was, zoomed in he rose up the frame as he climbed to the terrace, "this one
+ *  is not (head cut off), and I didn't do anything, just climbed up". */
+function topEyeAt(zoom: number, out: Vec3): Vec3 {
+  const distance = CAMERA.distance * zoom;
+  const pitch = CAMERA.closePitch + (CAMERA.pitch - CAMERA.closePitch) * topTilt(zoom);
+  const across = Math.cos(pitch) * distance;
+  return out.set(rig.focus.x + Math.sin(rig.yaw) * across, rig.floor + Math.sin(pitch) * distance,
+    rig.focus.z + Math.cos(rig.yaw) * across);
+}
+
+/**
+ * Where the top view's camera would stand at the farthest it zooms out here (the room's hold, or the game's): what a
+ * place cut by the eye (`Room.cutAway`) is cut from above, so the wheel never changes what's shown, only how near.
+ * Cut from the eye as it stood, zoomed in from above the Trials' tunnel stood under its rock's cut height, its arch
+ * whole and the chamber undarkened, where zoomed out both were from above (from play: "this is top down, and this is
+ * top down, but zoomed, why are they different?").
+ */
+export function topEyeFarthest(out: Vec3): Vec3 {
+  return topEyeAt(zoomMost(), out);
+}
+
 /** a room's zoom (a house's: game/rooms.ts): the top view's range, and where the camera over the shoulder starts */
 interface RoomHold { least: number; most: number; boom?: number }
 /** the room's zoom held now, and the player's own zooms as they were when it was held, given back as it's let go */
@@ -571,7 +596,10 @@ export function holdZoom(range: RoomHold | null, giveBack = true): void {
   if (range) {
     const own = zoomHeld?.own ?? rig.targetZoom;
     const ownBoom = zoomHeld?.ownBoom ?? rig.targetBoom;
-    zoomHeld = { ...range, own, ownBoom };
+    // (a room's hold changed within it, the Trials' tunnel's and its chamber's, keeps the room's boom where the new one
+    // gives none: dropped, the wheel in over the shoulder pushed the camera out to the village's closest and his own
+    // boom was never given back as he left)
+    zoomHeld = { ...range, boom: range.boom ?? zoomHeld?.boom, own, ownBoom };
     rig.targetZoom = clamp(rig.targetZoom, range.least, range.most);
     rig.zoom = clamp(rig.zoom, range.least, range.most);
     if (range.boom !== undefined) rig.targetBoom = rig.boom = range.boom;
@@ -1392,15 +1420,10 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
   rig.yaw = damp(rig.yaw, rig.targetYaw, 18, dt);
   let fov: number = CAMERA.fov, near = 0.5;
   if (rig.view === 'top') {
-    const d = CAMERA.distance * rig.zoom;
-    // tilt towards the horizon as we zoom in
-    const k = clamp((rig.zoom - CAMERA.minZoom) / (1 - CAMERA.minZoom), 0, 1);
-    const pitch = CAMERA.closePitch + (CAMERA.pitch - CAMERA.closePitch) * k;
+    // (tilted towards the horizon as it zooms in)
+    const k = topTilt(rig.zoom);
     const lookY = 0.6 + (1 - k) * 0.7;
-    const r = Math.cos(pitch) * d;
-    // (from the floor he stands on: from the ground whatever it was, zoomed in he rose up the frame as he climbed to the
-    // terrace, "this one is not (head cut off), and I didn't do anything, just climbed up")
-    cam.position.set(rig.focus.x + Math.sin(rig.yaw) * r, rig.floor + Math.sin(pitch) * d, rig.focus.z + Math.cos(rig.yaw) * r);
+    topEyeAt(rig.zoom, cam.position);
     _look.set(rig.focus.x, rig.floor + lookY, rig.focus.z);
     cam.lookAt(_look);
   } else {

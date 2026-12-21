@@ -27,6 +27,7 @@ import { webGpuPixels } from './pixels';
 import { pixelLight, topLight, type Canvas, type CanvasBox } from './canvasLight';
 export { pixelLight, topLight, type Canvas, type CanvasBox };
 import { drawnWhole } from './gpuTurns';
+import { engineWorkDone } from '../../../src/engine/pipelinesAside';
 import { extendedPixels } from './extendedPixels';
 import { QUALITY, type QualityLevel } from '../../../src/data/quality';
 import type { BiomeId } from '../../../src/data/biomes';
@@ -214,6 +215,12 @@ function readWebGpuCanvas(box: CanvasBox): Canvas {
 
 /** The frame drawn now by the game's own camera, as the player sees it; returns its pixels, or those of `box`. */
 export function drawFrame(lab: Lab, box?: CanvasBox): Canvas {
+  drawNow(lab);
+  return readCanvas(box);
+}
+
+/** The frame drawn now by the game's own camera, the lab's drawing on for it. */
+function drawNow(lab: Lab): void {
   const drawing = lab.drawing;
   lab.drawing = true;
   try {
@@ -221,6 +228,34 @@ export function drawFrame(lab: Lab, box?: CanvasBox): Canvas {
   } finally {
     lab.drawing = drawing;
   }
+}
+
+/** how many frames `wholeFrame` draws at one moment, the browser let go after each, before the frame it reads */
+const READS_LANDED_FRAMES = 3;
+
+/**
+ * The engine's reads of its own frames let land (`READS_LANDED_FRAMES` frames drawn at one moment, each waited for
+ * on the GPU with the browser let go): the pool's culling keeps the clusters a frame read back, which come on the
+ * browser's time, never within a stepped frame, as the grass count's do (`drainReads` in `grassCount.ts`).
+ */
+async function readsLanded(lab: Lab): Promise<void> {
+  for (let frame = 0; frame < READS_LANDED_FRAMES; frame++) {
+    drawNow(lab);
+    await engineWorkDone();
+    await window.__labClock.realFrame();
+  }
+}
+
+/**
+ * The frame drawn now as `drawFrame` draws it, once the engine's reads have landed (`readsLanded`) and it draws
+ * whole: drawn again in the browser's next frames while a pipeline it asks for still compiles aside (`drawnWhole`:
+ * the engine leaves that draw out), and read in the task that drew it. Read at once, the Trials' chamber from above
+ * round the tunnel's bend read 1.45% lit on a loaded PC where it reads 2.82%, and `lab check` failed or passed it
+ * by the load; drawn whole alone, it still did under main's engine, which culls by clusters read back.
+ */
+export async function wholeFrame(lab: Lab, box?: CanvasBox): Promise<Canvas> {
+  await readsLanded(lab);
+  await drawnWhole(() => drawNow(lab));
   return readCanvas(box);
 }
 
