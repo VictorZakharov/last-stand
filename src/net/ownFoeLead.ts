@@ -13,6 +13,8 @@ import type { Pose } from './timeline';
 
 /** how fast the led copy is eased onto the reports' place ahead (s) */
 const EASE = 0.25;
+/** Catch up at most a tenth faster than the foe walks. At a stop the last steering is still in flight. */
+const CATCH_UP = 1.1;
 /** the lag before any is measured (s), and the most taken as one (a stall's isn't the link's) */
 const LAG = { first: 0.3, most: 1.5 };
 /** how much of a new measure of the lag is taken */
@@ -79,12 +81,16 @@ export function leadOwn(e: Enemy, shown: Pose, dt: number): void {
   const vx = OWN_LEAD.mx * pace;
   const vz = OWN_LEAD.mz * pace;
   led.held = steers ? Math.min(OWN_LEAD.lag, led.held + dt) : 0;
-  led.x += vx * dt;
-  led.z += vz * dt;
   const keep = Math.exp(-dt / EASE);
   const [aheadX, aheadZ] = [shown.x + vx * led.held, shown.z + vz * led.held];
-  led.x = aheadX + (led.x - aheadX) * keep;
-  led.z = aheadZ + (led.z - aheadZ) * keep;
+  const dx = vx * dt * keep + (aheadX - led.x) * (1 - keep);
+  const dz = vz * dt * keep + (aheadZ - led.z) * (1 - keep);
+  const distance = Math.hypot(dx, dz);
+  const limit = e.speed * CATCH_UP * dt;
+  // Leave a foe's own actions (a rush or blink) and immobile foes to the reports.
+  const share = !e.action && limit > 0 && distance > limit ? limit / distance : 1;
+  led.x += dx * share;
+  led.z += dz * share;
   resolveWorld(led, e.radius);
   shown.x = led.x;
   shown.z = led.z;

@@ -14,6 +14,7 @@ import { separateEnemies } from '../world/collision';
 import { updateEffects } from '../fx/effects';
 import { updateTimers } from '../core/timers';
 import { initRun, startRun, updateRun, vote, type RunUI } from '../game/run';
+import type { DuelSetup } from '../game/duel';
 import { buildCrypt } from '../world/crypt';
 import { buildForest } from '../world/forest';
 import type { BiomeId } from '../data/biomes';
@@ -111,11 +112,11 @@ let runReady = false;
 
 /** A run begun at `wave` on the fight opened (a training round's, `training`), as the host's Start begins one: its
  *  countdown, then its waves. */
-export function beginWaves(wave: number, training = false): void {
+export function beginWaves(wave: number, training = false, duel: DuelSetup | null = null): void {
   if (!runReady) initRun(UNSHOWN);
   runReady = true;
   G.mode = 'run';
-  startRun(wave, training);
+  startRun(wave, training, duel);
 }
 
 /** Hero `slot`'s blow on every foe within `reach` m of him, `share` of each one's most life, dealt as the host deals

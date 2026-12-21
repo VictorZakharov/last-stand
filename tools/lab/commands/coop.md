@@ -25,6 +25,11 @@ host's kill drops in his bag and receive the wave reward. The worktree must send
 the mass kill. The fixture forces the drop roll so an item sent to the wrong player always fails. `--canary` drops the guest's
 nonlethal damage packet and must detect the missing damage and freeze. `--pictures` captures both pages of the fight.
 
+`coop --scenarios server-duel` and `coop --scenarios server-versus` run alone on a pair with the built server.
+The first plays the weapons rack match through the result. The second checks a hero and a mob player entering
+together, possessing, steering, attacking, releasing and returning. Both require one run on the worker.
+`--canary` leaves the host in charge and checks that the worker received no run.
+
 `coop --scenarios server` runs alone, on a pair (`node/coopServer.mjs`, `page/coopServer.ts`): a run's fight on our
 server, the room's host keeping the room. The server's build of the fight (`server/fight`, built as it starts) is the
 room's third party, in a worker of its own (`node/coopServer.worker.mjs`, `src/headless/fightPeer.ts`), on the pages'

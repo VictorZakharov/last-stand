@@ -7,6 +7,7 @@
 import { COOP } from '../data/balance';
 import type { BiomeId } from '../data/biomes';
 import type { Profile } from '../types';
+import type { DuelSetup } from '../game/duel';
 import { fight } from './role';
 import { Timeline } from './timeline';
 import { netLog } from './netlog';
@@ -22,6 +23,10 @@ export interface FightStart {
   wave: number;
   seed: number;
   training: boolean;
+  /** A weapons rack duel, with the agreed sides and watchers. */
+  duel?: DuelSetup;
+  /** Players controlling the foes, kept separate from the four hero slots. */
+  versus?: { key: string; mobs: [string, string][] };
   /** each player: [peer id, slot, class, worn gear, best wave reached] (the gear his hits are held to: combat/hitMost.ts) */
   party: [string, number, string, Profile['equipped']?, number?][];
   /** foes' friendly fire in the room (combat/foeFire.ts; none said: the default) */
@@ -87,7 +92,7 @@ export function serverFightTold(fs: unknown): void {
   fightServer.clock = new Timeline(1000 / COOP.sendRate);
 }
 
-/** A duel, a portal group with no server, or the room left: the fight a player's game's. */
+/** A portal group with no server, or the room left. */
 export function serverFightOff(): void {
   fight.server = false;
   fightServer.group = '';

@@ -196,7 +196,7 @@ function canaryLines(problems, lines) {
  * The run's fight on the server, the room already open on `pair` (the host and a guest). Returns the problems; its
  * lines pushed onto `lines`.
  */
-export async function fightOnServer(pair, call, lines, { tags, canary }) {
+export async function fightOnServer(pair, call, lines, { tags, canary, pvp }) {
   const built = await buildFight(false);
   lines.push(`the server's fight built in ${built.toFixed(1)} s, stepped at ${SERVER_STEP_HZ} Hz`);
   await call(pair.host, 'coopWantServer', { on: !canary });
@@ -206,6 +206,13 @@ export async function fightOnServer(pair, call, lines, { tags, canary }) {
     const met = await untilServer(pair, call, server, (seen) => seen[0].server !== '', MEET_FRAMES);
     lines.push(`the host's game met the server: ${met.met ? 'yes' : 'no'}`);
     if (!met.met) return ['server: the host\'s game never met the server'];
+    if (pvp) {
+      const problems = await pvp(pair, call, lines, { tags, dedicated: true });
+      const runs = server.last?.runs ?? 0;
+      lines.push(`the server ran ${runs} PvP match(es)`);
+      if (canary ? runs !== 0 : runs !== 1) problems.push('server: the wrong peer ran the PvP match');
+      return problems;
+    }
     const problems = await fightTheWave(pair, call, server, lines, tags);
     if (!problems.some((problem) => problem.includes('never started'))) {
       if (!canary) problems.push(...await raiseOnServer(pair, call, server, lines));

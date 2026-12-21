@@ -43,7 +43,7 @@ import { setGroundNet, addDrop, removeDrop, receiveItem, groundDrops, clearGroun
 import { setPingNet, clearPings } from '../game/ping';
 import { setWardTouchNet } from './wardTouch';
 import {
-  answerPlace, duelQuit, duelSetup, duelWord, heldHidden, readSetup, setDuelNet, setupNow, takeSetup, wantPlace,
+  answerPlace, duelQuit, duelSetup, duelTurns, duelWord, heldHidden, readSetup, setDuelNet, setupNow, takeSetup, wantPlace,
   type AskRefusal, type DuelPart, type DuelSetup,
 } from '../game/duel';
 import { fireShare, heroFire, setHeroFireNet } from '../game/friendlyFire';
@@ -70,7 +70,7 @@ import { PROTOCOL } from './protocol';
 import { cleanRecord } from '../chess/rating';
 import { setTavernLink } from './tavernLink';
 import { partnerWatches, readWatch, runToWatch, watchingRun, type RunWatch } from './watchJoin';
-import { aiCountOf, heardSide, possessionsLeft, onMobSide, readVersusWelcome, setVersusNet, sideLeft, versusOn, versusReset, VERSUS, versusRoom, versusSaid,
+import { aiCountOf, heardSide, possessionsLeft, onMobSide, readVersusWelcome, resumePossessions, setVersusNet, sideLeft, versusOn, versusReset, VERSUS, versusRoom, versusSaid,
   versusWelcome } from './versus';
 import { stepNow } from '../core/steadySteps';
 import { formLeft, formOfPartner } from '../combat/colossusState';
@@ -266,11 +266,11 @@ function arrange(from: string, party: string[], biome: BiomeId, wave: number, ta
   // (a Versus room's mob side plays the foes: never one of a party's heroes, nor its leader)
   if (versusOn() && party.some((id) => onMobSide(id))) return;
   // (a group no server takes is led by its fittest machine, its game simulating the fight: net/groupLeader.ts)
-  // (a Versus party takes every mob player free in the village along, net/versus.ts; its fight is its leader's)
+  // (a Versus party takes every mob player free in the village along, net/versus.ts)
   const mobs = versusOn() && !soloTable ? mobPlayers(party) : [];
   const ai = versusOn() && !soloTable ? Math.min(versusRoom.ai, VERSUS.heroes - party.length) : 0;
   if (aiLed && !mobs.includes(from)) return;
-  const fs = party.length > 1 && !mobs.length && !ai ? freeServer() : '';
+  const fs = party.length + mobs.length > 1 && !ai ? freeServer() : '';
   const led = fs ? party : fittestFirst(party, fitnessOf);
   const d: Departure = { party: led, biome, wave, soloTable, key: crypto.randomUUID(), seed: Math.floor(Math.random() * 2 ** 31) };
   if (mobs.length) d.mobs = aiLed ? [from, ...mobs.filter((id) => id !== from)] : mobs;
@@ -286,9 +286,10 @@ function arrange(from: string, party: string[], biome: BiomeId, wave: number, ta
     else sendPeer({ t: 'departBusy' }, from);
     return;
   }
-  publishDeparture(d);
-  if (party.length > 1) roomEvent(d.fs ? 'group-server' : 'group-self');
+  // The server must know the group before even the first ready message arrives.
   if (d.fs) send('ctl', groupStart(d), d.fs);
+  publishDeparture(d);
+  if (party.length + mobs.length > 1) roomEvent(d.fs ? 'group-server' : 'group-self');
 }
 
 /** A Versus room's mob players free in the village to go along with `party` (net/versus.ts). */
@@ -315,7 +316,10 @@ function groupStart(d: Departure): FightStart {
     const look = session.peers.get(id)?.look;
     return [id, slot, look?.cls ?? G.player.cls.id, look?.eq, look?.best];
   });
-  return { t: 'fight', biome: d.biome, wave: d.wave, seed: d.seed, training: false, party, ff: foeFire.share };
+  const versus: FightStart['versus'] = d.mobs?.length ? {
+    key: d.key, mobs: d.mobs.map(id => [id, id === selfId() ? session.tag : session.peers.get(id)?.tag ?? '']),
+  } : undefined;
+  return { t: 'fight', biome: d.biome, wave: d.wave, seed: d.seed, training: false, party, ff: foeFire.share, versus };
 }
 
 function depart(d: Departure): void {
@@ -330,7 +334,8 @@ function depart(d: Departure): void {
     originalSlot = G.player.slot;
     active = d;
     // (on the room's server, every game of the group plays the fight as its guest, its leader's too)
-    const onServer = !!d.fs && d.party.length > 1 && !!link?.isServer(d.fs);
+    if (d.fs && !link?.isServer(d.fs)) d.fs = undefined;
+    const onServer = !!d.fs;
     const alone = d.party.length === 1 && !d.mobs?.length && !d.ai?.length;
     expedition.role = alone ? 'solo' : leaderOf(d) === selfId() && !onServer ? 'host' : 'guest';
     if (onServer) groupFightOn(d.fs as string);
@@ -677,13 +682,15 @@ function groupServerGone(): void {
   const d = active;
   if (!d) return;
   netLog('the group\'s fight server left the room');
-  fightServer.all.delete(d.fs ?? '');
   d.fs = undefined;
+  // A server may have outlasted the original leader. Keep the remaining heroes in departure order.
+  d.party = d.party.filter(id => departures.together(id, d.key));
   const leads = leaderOf(d) === selfId();
   expedition.role = leads ? 'host' : 'guest';
   if (G.mode === 'run' && G.run) {
     fightServer.group = '';
     fightHandedOn(leads);
+    if (leads && d.mobs?.length) resumePossessions();
     if (leads) roomEvent('group-took-over');
     chatNote(leads ? 'The fight server left: your game runs this fight now.' : 'The fight server left: your group\'s leader runs this fight now.');
   }
@@ -880,17 +887,14 @@ function wire(l: Link): void {
     inRun: (id) => { const peer = session.peers.get(id); return !peer || peer.inRun || peer.readying; },
     best: (id) => session.peers.get(id)?.look?.best ?? 0,
   });
-  // a duel (game/duel.ts): the host's word of its turns to everyone, each game's hits to the hero they struck
+  // A duel's turns come from the referee. Hits still go straight to the hero they struck.
   setDuelNet({
-    round: (n, score) => send('ctl', { t: 'dround', n, score }),
-    fight: (n) => send('ctl', { t: 'dfight', n }),
-    won: (n, side, score) => send('ctl', { t: 'dwon', n, side, score }),
-    end: (side, score) => send('ctl', { t: 'dend', side, score }),
+    ...duelTurns(m => send('ctl', m)),
     hits: (to, n, rows) => {
       const peer = [...session.peers.values()].find((p) => p.player === to);
       if (peer) send('ctl', { t: 'pvp', n, rows }, peer.id);
     },
-    quit: () => sendControl({ t: 'dquit' }),
+    quit: () => sendFight({ t: 'dquit' }),
   });
   // friendly fire in a run (game/friendlyFire.ts): each game's hits to the partner they struck
   setHeroFireNet({
@@ -1011,7 +1015,12 @@ function onHello(from: string, m: Record<string, unknown>): void {
 function onControl(from: string, m: Record<string, unknown>): void {
   if (isFightServer(from)) {
     if (m.t === 'odoBank') void bankReceipt(G.profile.classId, m.receipt);
-    if (m.t === 'foes' && fight.server && from === simulator()) foesTold(m.list as SpawnEvent[]);
+    if (!fight.server || from !== simulator()) return;
+    if (m.t === 'foes') foesTold(m.list as SpawnEvent[]);
+    else if (G.run?.duel) duelWord(m);
+    else if (active && m.k === active.key && ['vsy', 'vsn', 'vsx', 'vsm'].includes(String(m.t))) {
+      hearerOf(m.t)?.(m, from, undefined);
+    }
     return;
   }
   if (m.t === 'colours') {
@@ -1105,9 +1114,9 @@ function onControl(from: string, m: Record<string, unknown>): void {
       hooks.changed();
     } else if (m.t === 'dstart' && from === session.hostId && G.mode === 'menu') {
       endTrades('a duel started');
-      serverFightOff();
       const setup = readSetup(m.setup);
       if (!setup) return;
+      serverFightTold(typeof m.fs === 'string' && link?.isServer(m.fs) ? m.fs : '');
       const host = session.peers.get(from);
       if (host) host.inRun = true;
       // (our Ready was for this duel: the next asks it again, as the host's own list does; kept here, the menu after
@@ -1120,7 +1129,7 @@ function onControl(from: string, m: Record<string, unknown>): void {
       // (our ask for a place came to nothing: its holder kept it, or was asked already)
       if (Number.isInteger(m.holder) && (m.why === 'declined' || m.why === 'busy')) refused(m.holder as number, m.why);
     } else if (typeof m.t === 'string' && ['dround', 'dfight', 'dwon', 'dend'].includes(m.t) && from === session.hostId) {
-      duelWord(m);
+      if (!fight.server) duelWord(m);
     } else if (m.t === 'foes' && from === session.hostId) {
       foesTold(m.list as SpawnEvent[]);
     } else if (m.t === 'start' && !active && from === session.hostId && G.mode === 'menu') {
@@ -1255,11 +1264,15 @@ export function sendDuelReady(on: boolean): void {
 /** The host starts the duel: every guest in the lobby comes along, its props shaped by the same `seed`. */
 export function sendDuelStart(setup: DuelSetup, seed: number): void {
   if (role.current !== 'host') return;
-  serverFightOff();
   endRoomTrades();
+  const fs = serverFightNow() ? fightServer.id : '';
+  if (fs) {
+    const start: FightStart = { t: 'fight', duel: setup, biome: setup.ground, seed, training: false, wave: 1, party: fightParty() };
+    send('ctl', start, fs);
+  }
   for (const peer of session.peers.values()) {
     if (peer.inRun) continue;
-    send('ctl', { t: 'dstart', setup, seed }, peer.id);
+    send('ctl', { t: 'dstart', setup, seed, fs }, peer.id);
     peer.readying = true;
   }
   for (const peer of session.peers.values()) peer.inRun = true;
@@ -1338,6 +1351,8 @@ function reportedVelocity(p: Player): [number, number] {
  *  the slot of the partner it raises (`rs`, none: raising nobody), its energy's share and its life, and how far it's sat on a seat (`entities/sitting.ts`: its
  *  share, its hips' height and its feet's way ahead, m). */
 interface StateMsg {
+  /** Life share for the duel referee's tie-break, with the rack's gear setting applied. */
+  duelLife?: number;
   /** Only visitors name the owner. */
   home?: string;
   table?: 1;
@@ -1550,10 +1565,7 @@ function peerLeft(id: string, heir = ''): void {
   sideLeft(id);
   // (the fight's server gone: a run it simulated goes on, the host's game taking the fight on, net/fightTakeover.ts;
   // and the host asks for a server again, for the runs after)
-  if (id && id === active?.fs) {
-    groupServerGone();
-    return;
-  }
+  if (id && id === active?.fs) groupServerGone();
   if (id && fightServer.all.delete(id) && id !== fightServer.id) {
     netLog('the room\'s second fight server left the room');
     if (role.current === 'host' && fightServer.wanted && link) void askForSecond(link, session.code);
@@ -1562,7 +1574,7 @@ function peerLeft(id: string, heir = ''): void {
   if (id && id === fightServer.id) {
     netLog('the fight server left the room');
     fightServer.id = [...fightServer.all][0] ?? '';
-    const midRun = fight.server && G.mode === 'run';
+    const midRun = !active && fight.server && G.mode === 'run';
     if (midRun) {
       if (serverGoneMidRun()) chatNote(role.current === 'host' ? 'The fight server left: your game runs this fight now.' : 'The fight server left: the host\'s game runs this fight now.');
       else hooks.hostGone();
@@ -1578,7 +1590,7 @@ function peerLeft(id: string, heir = ''): void {
   const peer = session.peers.get(id);
   if (!peer) return;
   const wasHost = id === session.hostId;
-  const led = !!active && leaderOf(active) === id && !aiFightHandedOn(id);
+  const led = !!active && !active.fs && leaderOf(active) === id && !aiFightHandedOn(id);
   departures.occupied.delete(id);
   if (led) {
     if (G.mode === 'run') hooks.hostGone();
@@ -1746,7 +1758,7 @@ export function sendStart(biome: BiomeId, wave: number, seed: number, training =
   // (its fight the server's, if wanted and there: told the party and the run first, and each guest which peer it is;
   // the guests' readying is then the server's to wait for)
   // A table match needs the chosen rules and the host's Try again. FightStart only carries a training
-  // flag and the dedicated server cannot reset a trial, so keep these fights on the host like duels.
+  // flag and the dedicated server cannot reset a trial, so keep these fights on the host.
   const atTable = training && (topts.trial || topts.knobs);
   if (atTable) serverFightOff();
   const fs = !atTable && serverFightNow() ? fightServer.id : '';
@@ -1777,7 +1789,8 @@ function fightParty(): FightStart['party'] {
 /** A guest (or every game, in a run the server simulates): our run begun as the start asked (its fight's programs
  *  warm): the fight's countdown goes on. */
 export function sendInRun(): void {
-  sendFight({ t: 'inrun', odo: fight.server && !G.run?.training ? cloudCredit(G.profile.classId)?.nonce : undefined });
+  sendFight({ t: 'inrun', odo: fight.server && !G.run?.training && !G.run?.duel ? cloudCredit(G.profile.classId)?.nonce : undefined });
+  if (fight.server && G.run?.duel && role.current === 'guest') sendControl({ t: 'inrun' });
 }
 
 /** the least time between a guest's reports of how far its readying is (ms), and the least change that's sent */
@@ -1833,7 +1846,7 @@ setVersusNet({
   self: selfId,
   simulator: () => simulator() ?? '',
   group: () => (active ? groupOf(active).filter((id) => id !== selfId()) : [...session.peers.keys()]),
-  mobs: () => active?.mobs ?? [],
+  mobs: () => active?.mobs?.filter(alongside) ?? [],
   tagOf: (id) => (id === selfId() ? session.tag : session.peers.get(id)?.tag ?? ''),
   send: (m, to) => send('ctl', m, to),
   simulates: () => fightRole() !== 'guest',
@@ -1908,6 +1921,7 @@ export function updateSession(dt: number, raising: number): void {
       ...(p.lift > 0.01 ? { hl: r2(p.lift) } : {}),
       ...(watchingRun() ? { wt: 1 as const } : {}),
       ...versusSaid(),
+      ...(fight.server && G.run?.duel ? { duelLife: p.life / s.maxLife } : {}),
     } satisfies StateMsg;
     sendState(state);
   }

@@ -995,12 +995,14 @@ export async function runCoop(side, options) {
       problems.push(...await chatKeys(pair, callPage, lines, { canary }));
       return { text: lines.join('\n'), problems };
     }
-    if (scenarios?.includes('server')) {
+    if (scenarios?.some(name => ['server', 'server-duel', 'server-versus'].includes(name))) {
       // (the run's fight on our server, a party of the link: node/coopServer.mjs)
       if (scenarios.length !== 1 || party !== 2) throw labError('coop: server runs alone, on a pair');
-      const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
+      const versus = scenarios[0] === 'server-versus';
+      const { problems } = await openTogether(pair, { ping, jitter, versus }, lines, false);
       const tags = PARTY_TAGS.slice(0, 2);
-      problems.push(...await fightOnServer(pair, callPage, lines, { tags, canary }));
+      const pvp = versus ? versusRun : scenarios[0] === 'server-duel' ? fightDuel : null;
+      problems.push(...await fightOnServer(pair, callPage, lines, { tags, canary, pvp }));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'duel-spawns') {

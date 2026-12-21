@@ -57,9 +57,11 @@ function gone(p) {
 function heard(text) {
   let m;
   try { m = JSON.parse(text); } catch { return; }
-  const servers = new Set(m.fs ?? []);
-  if (m.t === 'hi') for (const p of m.peers ?? []) met(p, servers.has(p));
-  else if (m.t === 'join') met(m.p, m.fs === 1);
+  // Only the roster carries an array. A second server joins with the scalar flag fs=1.
+  if (m.t === 'hi') {
+    const servers = new Set(m.fs ?? []);
+    for (const p of m.peers ?? []) met(p, servers.has(p));
+  } else if (m.t === 'join') met(m.p, m.fs === 1);
   else if (m.t === 'leave') gone(m.p);
   else if (typeof m.ch === 'string' && players.has(m.from)) {
     // (a run's start builds its battleground, a second of a core: the service counts the builds under way)

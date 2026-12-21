@@ -10,8 +10,8 @@
 // to the asker), drives the foe by the player's controls as they come (`vsc`, `entities/possessed.ts`: its own AI's
 // attacks, aimed at the hero nearest the player's aim), and lets it go (`vsx`) as it dies, as its player lets go or
 // as his controls stop coming. Each message names the departure's key (`k`), so a word of an old run never takes a
-// foe of a new one. A Versus party's fight is never our server's (the server's fight hears no possession): its
-// leader's game runs it. The heroes' spoils grow with the mob team (`versusLootBonus`: a quarter more a mob player,
+// foe of a new one. The server or the party's leader runs the fight. The heroes' spoils grow with the mob team
+// (`versusLootBonus`: a quarter more a mob player,
 // doubled at four); the mob team gets none (from the owner: "mob team doesn't get any loot, they only get fun").
 import { G } from '../state';
 import { AI_HERO, aiLevelOf, type AiLevelId } from '../data/aiHeroes';
@@ -296,8 +296,17 @@ function released(id: number): void {
 export function possessionsLeft(by: string): void {
   for (const [id, held] of possessions) {
     if (held.by !== by) continue;
-    released(id);
-    letGoOf(id);
+    if (net?.simulates()) release(id);
+    else { released(id); letGoOf(id); }
+  }
+}
+
+/** The new simulator already knows the grants. Restore the controls so the next input reaches each foe. */
+export function resumePossessions(): void {
+  for (const [id, held] of possessions) {
+    const e = enemyById(id);
+    if (e?.alive && net?.mobs().includes(held.by)) takeOver(e, held.by);
+    else release(id);
   }
 }
 

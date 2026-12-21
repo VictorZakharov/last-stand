@@ -28,6 +28,7 @@ const PARTS = [
   'expeditions-1: eight village members, independent portal parties with compact fight slots and scoped packets',
   'fight-gear-1: the fight\'s party says each player\'s worn gear and best wave, its hits held to them on the server (FightStart party, combat/hitMost.ts)',
   'fight-groups-1: a portal group\'s fight on one of the room\'s servers (Departure fs, a room\'s second server asked with fight? n), its packets sent once to the group\'s list, its leader its fittest machine where no server takes it (ctl pw, net/groupLeader.ts)',
+  'fight-pvp-1: dstart fs and duel life shares, fight duel setup or Versus group key and mob roster',
   'fight-server-1: a run\'s fight on our server, a peer that is no player: its hello fs, the host\'s ctl fight (the run and the party), the start\'s fs (net/fightServer.ts)',
   'fight-takeover-1: the fight server gone mid-run, the host\'s game takes the fight on and every guest follows its reports, its foes keeping the server\'s ids (net/fightTakeover.ts)',
   'floor-1: a drop on the lobby floor carries its seconds left, GroundDrop left (game/groundItems.ts)',

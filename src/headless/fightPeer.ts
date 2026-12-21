@@ -11,12 +11,15 @@ import type { Item } from '../types';
 import { byValue } from '../loot/items';
 import { role, readying } from '../net/role';
 import { PROTOCOL } from '../net/protocol';
-import { initSync, hostSync, sendWorld, onGuestHits, onGuestControl, foesAsked, type HitReport } from '../net/sync';
+import { initSync, hostSync, sendWorld, onGuestHits, onGuestControl, foesAsked } from '../net/sync';
 import { clearEnemies } from '../entities/enemy';
 import { foeFire, foeFireShare } from '../combat/foeFire';
 import { clearProjectiles } from '../combat/projectiles';
 import { clearEffects } from '../fx/effects';
 import { endRun } from '../game/run';
+import { duelQuit, duelTurns, readSetup, setDuelNet } from '../game/duel';
+import { hearerOf } from '../net/messages';
+import { possessionsLeft, setVersusNet, versusRunReset, versusTick } from '../net/versus';
 import { COOP, RUN } from '../data/balance';
 import { COLOSSUS } from '../data/colossusForm';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
@@ -65,7 +68,7 @@ export interface PeerState {
 }
 
 /** a game's state, as much of it as the server reads (`StateMsg` in net/session.ts) */
-interface StateReport { x?: number; z?: number; run?: number; rs?: number; l?: number; cs?: number }
+interface StateReport { x?: number; z?: number; run?: number; rs?: number; l?: number; cs?: number; duelLife?: number }
 
 /** One room's hero held here, by its peer id. */
 interface Seat { copy: HeroCopy; seen: boolean; nonce?: string; bag: Item[]; beforeWave: number }
@@ -78,6 +81,10 @@ let host = '';
 /** the run's battleground and the wave it started at, as its host asked (a receipt says them) */
 let begun = { biome: BIOME_IDS[0], start: 1 };
 const seats = new Map<string, Seat>();
+// Mob players hear the same world but have no hero, vote, inventory or damage channel.
+const mobs = new Map<string, string>();
+let groupKey = '';
+const group = () => [...seats.keys(), ...mobs.keys()];
 let runs = 0, hits = 0;
 /** the seconds to the next snapshot, at the send rate (as a host's game sends its own: `updateSession`) */
 let snapshotIn = 0;
@@ -98,13 +105,27 @@ function joined(from: string): void {
 }
 
 function hear(ch: string, data: unknown, from: string): void {
+  if (!data || typeof data !== 'object') return;
   const m = data as Record<string, unknown>;
   if (ch === 'ctl' && m.t === 'fight') { start(m as unknown as FightStart, from); return; }
+  if (G.mode !== 'run' || !G.run) return;
   const seat = seats.get(from);
-  if (!seat || G.mode !== 'run' || !G.run) return;
+  if (!seat && !mobs.has(from)) return;
+  if (ch === 'ctl' && m.t === 'foes?' && !G.run.duel && Array.isArray(m.ids)) {
+    const list = foesAsked((m.ids as number[]).slice(0, 64));
+    if (list.length) wire.send('ctl', { t: 'foes', list }, from);
+    return;
+  }
+  if (!seat) {
+    if (ch !== 'ctl') return;
+    if (m.t === 'returned' && m.key === groupKey) dropMob(from);
+    else if (m.t === 'inrun') readying.guests = readying.guests.filter(id => id !== from);
+    else if (m.t === 'vs?' || m.t === 'vsc' || m.t === 'vsx') hearerOf(m.t)?.(m, from, undefined);
+    return;
+  }
   if (ch === 'pl') placed(seat, m as StateReport);
   else if (ch === 'ev') acted(seat, m.a as { t?: string }[]);
-  else if (ch === 'dmg') { hits += (m as unknown as HitReport[]).length; onGuestHits(seat.copy.asPlayer(), m as unknown as HitReport[]); }
+  else if (ch === 'dmg' && !G.run.duel && Array.isArray(data)) { hits += data.length; onGuestHits(seat.copy.asPlayer(), data); }
   else if (ch === 'ctl') controlled(seat, m, from);
 }
 
@@ -114,23 +135,45 @@ function start(m: FightStart, from: string): void {
   // (the room's first to start one is its host: no other peer starts a run here)
   if (host && from !== host) return;
   if (!BIOME_IDS.includes(m.biome) || !Number.isInteger(m.wave) || !Array.isArray(m.party)) return;
+  const duel = readSetup(m.duel);
+  if (m.duel && (!duel || m.versus || m.training || duel.ground !== m.biome)) return;
+  if (m.versus && (typeof m.versus.key !== 'string' || !Array.isArray(m.versus.mobs)
+    || m.versus.mobs.length + m.party.length > COOP.villagePlayers
+    || m.versus.mobs.some(row => !Array.isArray(row) || typeof row[0] !== 'string' || typeof row[1] !== 'string'))) return;
+  const n = COOP.maxPlayers;
+  if (!m.party.length || m.party.length > n
+    || m.party.some(row => !Array.isArray(row) || typeof row[0] !== 'string' || !Number.isInteger(row[1]))
+    || new Set(m.party.map(row => row[0])).size !== m.party.length
+    || new Set(m.party.map(row => row[1])).size !== m.party.length) return;
   host = from;
   begun = { biome: m.biome as BiomeId, start: m.wave };
   foeFire.share = foeFireShare(m.ff);
   clearProjectiles();
   clearEffects();
   clearEnemies();
+  versusRunReset();
+  mobs.clear();
   seats.clear();
-  const n = COOP.maxPlayers;
   // (each on his slot's spawn, as `placeSpawns` puts them, till his reports place him)
-  const party = m.party.slice(0, n).map(([id, slot, cls, eq, best]) => [id, new HeroCopy(slot, (slot - (n - 1) / 2) * 1.6, 3, cls, eq, best)] as const);
-  if (new Set(party.map(([, copy]) => copy.slot)).size !== party.length) return;
+  const party = m.party.map(([id, slot, cls, eq, best]) => [id, new HeroCopy(slot, (slot - (n - 1) / 2) * 1.6, 3, cls, eq, best)] as const);
   openFight(m.biome as BiomeId, m.seed, []);
   G.players = party.map(([, copy]) => copy.asPlayer());
   for (const [id, copy] of party) seats.set(id, { copy, seen: false, bag: [], beforeWave: 0 });
+  groupKey = m.versus?.key ?? '';
+  for (const [id, tag] of m.versus?.mobs ?? []) if (!seats.has(id)) mobs.set(id, tag.slice(0, 32));
+  setVersusNet(m.versus ? {
+    key: () => groupKey, self: () => wire.self, simulator: () => wire.self, simulates: () => true,
+    group, mobs: () => [...mobs.keys()], tagOf: id => mobs.get(id) ?? '',
+    send: (word, to) => wire.send('ctl', word, to),
+  } : null);
+  setDuelNet(duel ? {
+    ...duelTurns(word => wire.send('ctl', word, group())),
+    hits: () => {}, quit: () => {},
+  } : null);
   hostSync();
-  beginWaves(m.wave, m.training === true);
-  readying.guests = party.map(([id]) => id);
+  beginWaves(m.wave, m.training === true, duel);
+  // A rack host starts synchronously, after loading the battleground.
+  readying.guests = group().filter(id => !duel || id !== from);
   snapshotIn = 0;
   runs++;
 }
@@ -139,6 +182,7 @@ function start(m: FightStart, from: string): void {
  *  readying it, and counted in). */
 function placed(seat: Seat, m: StateReport): void {
   const copy = seat.copy;
+  if (G.run?.duel && copy.alive && Number.isFinite(m.duelLife)) copy.life = Math.max(0, Math.min(1, m.duelLife!));
   if (typeof m.x === 'number' && typeof m.z === 'number') copy.pos.set(m.x, 0, m.z);
   copy.raising = typeof m.rs === 'number' ? m.rs : -1;
   // (Colossus Form's seconds left: his slams held to their bound till then, combat/hitMost.ts)
@@ -150,17 +194,17 @@ function placed(seat: Seat, m: StateReport): void {
 /** A hero's actions: his fall alone is the fight's (his game judged the blow). */
 function acted(seat: Seat, actions: { t?: string }[]): void {
   if (!Array.isArray(actions)) return;
+  if (G.run?.duel && G.run.duel.phase !== 'fight') return;
   for (const a of actions) if (a?.t === 'died') seat.copy.die();
 }
 
 function controlled(seat: Seat, m: Record<string, unknown>, from: string): void {
-  if (m.t === 'foes?' && Array.isArray(m.ids)) {
-    const list = foesAsked((m.ids as number[]).slice(0, 64));
-    if (list.length) wire.send('ctl', { t: 'foes', list }, from);
-  } else if (m.t === 'inrun') {
-    if (wire.bank && !G.run?.training && readying.guests.includes(from)
+  if (m.t === 'inrun') {
+    if (wire.bank && !G.run?.training && !G.run?.duel && readying.guests.includes(from)
       && typeof m.odo === 'string' && /^[\w-]{22}$/.test(m.odo)) seat.nonce = m.odo;
     readying.guests = readying.guests.filter((id) => id !== from);
+  } else if (G.run?.duel) {
+    if (m.t === 'dquit') duelQuit(seat.copy.asPlayer());
   } else if (m.t === 'vote' || m.t === 'bank' || m.t === 'abandon') {
     // Guest play tolerates a Bank arriving out of phase. Only a live hero
     // banking a cleared wave earns a receipt, once, on their own connection.
@@ -172,8 +216,16 @@ function controlled(seat: Seat, m: Record<string, unknown>, from: string): void 
   }
 }
 
+function dropMob(from: string): void {
+  if (!mobs.delete(from)) return;
+  readying.guests = readying.guests.filter(id => id !== from);
+  possessionsLeft(from);
+}
+
 /** A game gone from the room: its hero gone from the fight, as a host drops a partner who left (`peerLeft`). */
 function left(from: string): void {
+  if (from === host) host = '';
+  if (mobs.has(from)) { dropMob(from); return; }
   const seat = seats.get(from);
   readying.guests = readying.guests.filter((id) => id !== from);
   if (!seat) return;
@@ -181,19 +233,24 @@ function left(from: string): void {
   const p = seat.copy.asPlayer();
   G.players.splice(G.players.indexOf(p), 1);
   for (const e of G.enemies) if (e.target === p) e.target = null;
-  if (from === host) host = '';
 }
 
 function step(dt: number): void {
   if (G.mode !== 'run' || !G.run) return;
   stepFight(dt);
+  if (G.run.duel) {
+    if (G.run.duel.phase === 'done') { G.run.phase = 'over'; G.mode = 'menu'; }
+    return;
+  }
+  if (mobs.size) versusTick();
   // (no one left in it: over, as the host's own `checkRunOver` ends it)
   if (G.run.phase !== 'over' && !G.players.some((p) => p.inRun)) endRun();
   snapshotIn -= dt;
   const due = snapshotIn <= 0;
-  if (due) snapshotIn = 1 / COOP.sendRate;
+  // Keep the fractional tick. Resetting the interval every send turns 20 Hz into 15 Hz at a 30 Hz step.
+  if (due) snapshotIn = Math.max(0, snapshotIn + 1 / COOP.sendRate);
   // (to the run's party alone: in a room of two portal groups, the other group and the village have no part in it)
-  const party = [...seats.keys()];
+  const party = group();
   sendWorld((m) => {
     // Observe only our own generated loot. Mirror the game's wave forfeits,
     // including a reward still counting in after Continue.

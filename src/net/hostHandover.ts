@@ -3,7 +3,7 @@
 // takes that word alike, so no game votes or guesses. The heir's game becomes the room's host (its slots, colours,
 // card, trades, the tavern, the fights on our server: `becomeHost` in net/session.ts) and every other guest's follows
 // it. A run under way goes on: its fight on our server stays the server's; one the old host's game simulated is the
-// new host's, taken on as the server's going hands it on (net/fightTakeover.ts). A duel ends, as it did. Before, a
+// new host's, taken on as the server's going hands it on (net/fightTakeover.ts). A host-run duel ends. Before, a
 // room broke up as its host left, every guest's run ended with "The host left the game" and each was back alone.
 import { G } from '../state';
 import { fight } from './role';
@@ -19,12 +19,12 @@ export const handedOn = (heir: string, joined: boolean): boolean => heir !== '' 
 
 /**
  * The run under way as the room is handed on (`ours`: to this game): a fight the old host's game simulated taken on
- * by the new host's, every other game following it; one on our server left as it is. A duel is the old host's, and
+ * by the new host's, every other game following it; one on our server left as it is. A duel the old host judged
  * ends (`endDuel`): its rounds were his to rule. Whether the run goes on.
  */
 export function runHandedOn(ours: boolean, endDuel: () => void): boolean {
   if (G.mode !== 'run' || !G.run) return true;
-  if (G.run.duel) {
+  if (G.run.duel && !fight.server) {
     endDuel();
     return false;
   }

@@ -8,7 +8,7 @@ Moved out of `src/net/AGENTS.md` as it passed 60k characters. Read it before cha
 A run's fight on our server (the dedicated server, its side of a room `src/headless/fightPeer.ts`;
 the protocol's part `fight-server-1`). The server is a peer of the room's that is no player: its `hello` says `fs`
 1 and no look, tag or slot, and every game takes no player of it (`isServerHello` in `onHello`). The room's host
-keeps the room (slots, colours, the tavern, trades, duels: a duel is always the host's, `serverFightOff`) and starts
+keeps the room (slots, colours, the tavern, trades and the weapons rack's setup) and starts
 the run: wanting the server (`fightServer.wanted`: the create page's Dedicated server box, `RoomPlan.server`,
 asked of the relay as the room opens, `askFight` in `transport.ts`, and answered by the fight service's yes or its
 reason, `fightServer.answer`, which the room's view says, `fightLine`; a refusal is a chat note too, and the host's
