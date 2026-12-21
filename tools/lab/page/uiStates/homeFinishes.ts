@@ -3,8 +3,8 @@ import { caught, type Steps } from '../uiKit';
 import { backOutside, intoHouse, SCREEN_CANARY, screenShown } from '../uiScreens';
 
 const control = (id: string) => document.querySelector<HTMLButtonElement>('#arrange [data-action="' + id + '"]')!;
-const state: Steps = {
-  order: 342,
+const STATE: Steps = {
+  order: 196,
   screen: '1366x768@1',
   async open(lab) {
     // Compare the starter layout without populating the collection or opening Curios.
@@ -37,4 +37,4 @@ const state: Steps = {
   },
   canary: caught(SCREEN_CANARY),
 };
-export default state;
+export default STATE;
