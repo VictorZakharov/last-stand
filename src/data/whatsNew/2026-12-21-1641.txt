@@ -1,0 +1,1 @@
+Rooms over 8 players now select a dedicated server by default.

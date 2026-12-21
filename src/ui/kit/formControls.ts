@@ -50,11 +50,28 @@ export function tickBox(panel: Panel, input: HTMLInputElement): Control {
   const box = new Panel(panel, { position: 'absolute', inset: 0, border: 1, alignItems: 'center', justify: 'center' });
   const tick: TextStyle = { ...BODY, size: 12, weight: 900, color: TICK };
   let shown = '';
+  let checked = input.checked;
+  let pulse = -1;
   return {
     follow(): void {
       const colour = accent();
-      const key = `${input.checked} ${colour}`;
+      // Only a newly selected opt-in box pulses. Opening a menu with an existing tick stays still.
+      if (input.checked !== checked) {
+        checked = input.checked;
+        pulse = checked && input.hasAttribute('data-pulse-on-check') && !reducedMotion() ? now() : -1;
+      }
+      let glow = 0;
+      if (pulse >= 0) {
+        const t = along(pulse, 0.72);
+        if (t === 1 || reducedMotion()) pulse = -1;
+        else glow = easeInOut(Math.min(t / 0.24, (1 - t) / 0.76));
+      }
+      const key = `${checked} ${colour} ${glow}`;
       if (key === shown) return;
+      if (shown && input.hasAttribute('data-pulse-on-check')) {
+        box.style({ inset: -3 * glow });
+        box.look({ shadow: { blur: 18 * glow, color: alpha(colour, glow) } });
+      }
       shown = key;
       const radius = round ? THUMB : 2;
       box.look(input.checked ? { fill: colour, border: colour, radius } : { ...hollow, radius });

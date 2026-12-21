@@ -397,13 +397,19 @@ export class SheetTree implements Forwarded {
     return at === this.root;
   }
 
+  /** Checkbox and slider values are DOM properties. Following only unsettled branches would skip a
+   *  changed value or stop its animation while another part of the same screen is moving. */
+  private followControls(): void {
+    for (const node of this.controlled) node.control!.follow();
+  }
+
   /** A frame: its element followed where something it reads may have changed, and again the frame after one that
    *  sent the engine anything (a layout read back, an easing), until one sends nothing; else its controls alone. */
   private tick(): void {
     takeMutations();
     const envChanged = environmentChanged();
     if (!this.dirty && !envChanged) {
-      for (const node of this.controlled) node.control!.follow();
+      this.followControls();
       return;
     }
     const whole = this.whole || envChanged;
@@ -445,6 +451,7 @@ export class SheetTree implements Forwarded {
       aroundKey(this.root.element), false, null)));
     else readingAs(this.againWhole, () => holdLayout(() => this.followSome(this.root)));
     this.some = false;
+    this.followControls();
     if (this.preparation === 'building' && !this.unfinished) {
       // (built: its children no longer made in steps, followed where they change while it's closed)
       this.preparation = 'ready';
@@ -730,7 +737,6 @@ export class SheetTree implements Forwarded {
     else if (isTicked(element) || isSlider(element)) {
       node.control ??= isTicked(element) ? tickBox(node.panel, element) : slider(node.panel, element);
       this.controlled.add(node);
-      node.control.follow();
     }
     else if (element.tagName === 'PRE') this.sayKept(node, style.text);
     else if (textLine) this.sayText(node, style.text, style.after,

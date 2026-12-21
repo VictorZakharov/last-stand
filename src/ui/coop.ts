@@ -28,6 +28,8 @@ import { drawText, measure, OUTLINE, type TextStyle } from './overlay/paint';
 import { renderLobbyOptions } from './menus';
 import { openSaves } from './saves';
 import { isTouch } from './touch';
+import { accent } from './diagFrame';
+import { bindTooltip, hideTooltip } from './tooltip';
 import { aboveKeyboard } from './aboveKeyboard';
 import { focusAtEnd } from './kit/field';
 import { cachedId, followClass, idOpen, showId, wordsKept } from './domCache';
@@ -106,8 +108,8 @@ let pane: Pane = 'browse';
 const form = {
   search: '', map: '' as BiomeId | '', notFull: false,
   kind: 'private' as RoomKind, name: '', password: '', max: COOP.maxPlayers, friends: true,
-  /** whether the room's fights are asked of our server (net/fightServer.ts) */
-  server: false,
+  /** Follow the room size until the host explicitly picks either setting. */
+  server: undefined as boolean | undefined,
   /** the share of a partner's hit a hero takes in the room's runs (game/friendlyFire.ts; 0: off) */
   heroFire: HERO_FIRE.share,
   /** the share of a foe's hit another foe takes in the room's runs (combat/foeFire.ts; 0: off) */
@@ -320,7 +322,14 @@ export function openCoop(open: boolean, tab?: Pane): void {
   watchFriends(open);
   // (kept above a phone's keyboard till it closes: opened again, it stands where a dialog does)
   if (!open) $('#coop').classList.remove('typing');
-  if (!open) { watchRooms(false); return; }
+  if (!open) {
+    // The tick changes in place. Its old checked property can differ from the cached HTML on reopen.
+    if (form.server !== undefined) written = '';
+    form.server = undefined; // A fresh dialog follows its size again.
+    hideTooltip();
+    watchRooms(false);
+    return;
+  }
   if (session.status === 'off' || session.status === 'failed') void checkServer();
   else renderCoop();
 }
@@ -719,6 +728,24 @@ let sizesShown = '';
 
 /** Whether a room of `max` is experimental: more than has been played and measured. */
 const experimental = (max: number): boolean => max > COOP.steadyPlayers;
+const largeRoom = (): boolean => experimental(Math.min(form.max, roomMost()));
+const useServer = (): boolean => form.server ?? largeRoom();
+
+/** A setting requests a worker. A run with AI heroes still needs a player's game. */
+function serverReason(): string {
+  const auto = form.server === undefined && largeRoom();
+  const why = auto ? `Checked automatically for more than ${COOP.steadyPlayers} slots. ` : '';
+  const ai = form.versus && form.ai ? ' A player still hosts fights with AI heroes.' : '';
+  return why + 'A server runs the fight when available, reducing the load on the host’s device and connection.' + ai;
+}
+
+/** The footer stays visible even when the room settings scroll. */
+function largeRoomAdvice(): string {
+  if (form.versus && form.ai) return 'With AI heroes, a player hosts the fight.';
+  return useServer()
+    ? `Over ${COOP.steadyPlayers} may still lag. Try fewer players.`
+    : `Over ${COOP.steadyPlayers} players? Try a dedicated server.`;
+}
 
 /** The size chosen shown on the create page in place: its button lit, the experimental note shown or not (written
  *  afresh, the whole dialog flickered as a size was chosen). */
@@ -732,7 +759,18 @@ function sizeShown(body: HTMLElement): void {
   }
   const players = body.querySelector('.coop-summary-players');
   if (players) players.textContent = playersWords();
-  body.querySelector('.coop-exp')?.classList.toggle('off', !experimental(Math.min(form.max, roomMost())));
+  const server = body.querySelector<HTMLInputElement>('#coop-room-server');
+  if (server) {
+    server.checked = useServer();
+    server.setAttribute('aria-description', serverReason());
+  }
+  const advice = body.querySelector('.coop-exp');
+  if (advice) {
+    const large = largeRoom();
+    advice.classList.toggle('off', !large);
+    advice.setAttribute('aria-hidden', String(!large));
+    advice.textContent = largeRoomAdvice();
+  }
 }
 
 /** A Versus room's AI heroes on the create page: how many the game plays and how well (from the owner: "choose how
@@ -783,10 +821,10 @@ function sizesHtml(): string {
 const groupHtml = (part: string, head: string, inside: string): string =>
   `<div class="coop-group" data-part="${part}"><p class="coop-group-head">${head}</p>${inside}</div>`;
 
-/** A tick of the create page, its words and, under them, what it means where it says more. */
-function tickHtml(id: string, on: boolean, open: boolean, words: string, more = ''): string {
+/** A tick of the create page with its whole label clickable. */
+function tickHtml(id: string, on: boolean, open: boolean, words: string): string {
   return `<label class="coop-check"><input type="checkbox" id="${id}"${on ? ' checked' : ''}${open ? '' : ' disabled'}>
-    <span class="coop-check-words">${words}${more}</span></label>`;
+    <span>${words}</span></label>`;
 }
 
 /** The create page (from the owner, of the page before: "this UI is total crap, lets redesign it and make
@@ -809,18 +847,15 @@ function createHtml(open: boolean, tag: string): string {
         value="${esc(form.password)}" autocomplete="new-password"${disabled}></label>
       <p class="coop-pass-note hidden" role="alert"></p>` : '';
   const room = `<div class="coop-pair">${name}${who}</div><p class="coop-hint">${kind.says}</p>${password}${sizesHtml()}`;
-  const why = `<small class="coop-server-why${form.server ? '' : ' off'}">Its fights run on our server, so one slow
-    game slows no one else</small>`;
   const rules = `<div class="coop-fires">
       ${fireSliderHtml('coop-room-fire', 'Friendly fire', 'How much of a partner\'s hit you take', HERO_FIRE, form.heroFire, open)}
       ${fireSliderHtml('coop-room-foe-fire', 'Foes\' friendly fire', 'How much of a foe\'s hit other foes take', FRIENDLY_FIRE, form.foeFire, open)}
     </div>
-    <div class="coop-checks">${tickHtml('coop-room-friends', form.friends, open, 'Friends can see and join it')}${
-      tickHtml('coop-room-server', form.server, open, 'Dedicated server', why)}</div>`;
-  const shownMax = Math.min(form.max, roomMost());
+    <div class="coop-checks">${tickHtml('coop-room-friends', form.friends, open, 'Friends can see and join it')}</div>`;
+  const large = largeRoom();
   const summary = `<p class="coop-summary"><span>${form.versus ? 'Versus' : 'PvE'} · ${kind.label} · <span
-    class="coop-summary-players">${playersWords()}</span></span><span class="coop-exp${experimental(shownMax) ? '' : ' off'}">
-    More than ${COOP.steadyPlayers} may lag, on every machine</span></p>`;
+    class="coop-summary-players">${playersWords()}</span></span><span class="coop-exp${large ? '' : ' off'}"
+    role="status" aria-hidden="${!large}">${largeRoomAdvice()}</span></p>`;
   // Keep the action below the scrolling controls even when a password and AI settings are both shown.
   const game = choicesHtml('Mode', 'coop-kinds coop-modes', modes) + (form.versus ? aiHtml() : '');
   return `<div class="coop-create-body">${groupHtml('game', 'Game', game)}
@@ -828,6 +863,7 @@ function createHtml(open: boolean, tag: string): string {
     ${groupHtml('rules', 'Rules', rules)}
     <div class="coop-camp" data-part="camp" aria-hidden="true"><span class="scene-light"></span></div>
     </div><div class="coop-act" data-part="open">${summary}
+      ${tickHtml('coop-room-server', useServer(), open, 'Dedicated server')}
       <button class="btn primary" id="btn-coop-host"${disabled}>Open the room</button></div>`;
 }
 
@@ -883,7 +919,7 @@ function renderOutOfRoom(body: HTMLElement, s: string): void {
         <p class="coop-tag-note${tagNote ? '' : ' hidden'}" role="alert">${esc(tagNote)}</p>
         ${colourPickerHtml(true)}
         ${portraitPickerHtml()}
-        <p class="coop-intro">Up to ${COOP.steadyPlayers} in the village${roomMost() > COOP.steadyPlayers ? ` (${roomMost()} experimental)` : ''} and ${COOP.maxPlayers} per battle. Starting over together? <button class="link coop-saves">Pick an empty save slot</button> first.</p>
+        <p class="coop-intro">Up to ${COOP.steadyPlayers} in the village${roomMost() > COOP.steadyPlayers ? ` (${roomMost()} experimental)` : ''} and ${COOP.maxPlayers} heroes per fight. Starting over together? <button class="link coop-saves">Pick an empty save slot</button> first.</p>
       </aside>
     </div>
     ${footHtml(`<button class="btn coop-quick"${open && quick ? '' : ' disabled'} title="${quick ? 'Join the fullest open public room' : 'No open public room to join'}">Quick join</button>`,
@@ -988,12 +1024,18 @@ function bindOutOfRoom(body: HTMLElement, { open, rename, typingIn }: {
   const roomFriends = field('coop-room-friends');
   if (roomFriends) roomFriends.onchange = () => { form.friends = roomFriends.checked; };
   const roomServer = field('coop-room-server');
-  // (the note under the sliders says what the server does while it's ticked: there always, shown or not, so the
-  // button under it never moves)
   if (roomServer) {
+    roomServer.setAttribute('aria-description', serverReason());
+    roomServer.dataset.pulseOnCheck = '';
+    bindTooltip(roomServer.closest('label')!, () => {
+      const color = accent();
+      return { color, html: `<div class="tt-card" style="--c:${color}"><div class="tt-name" style="color:${color}">Dedicated server</div>
+        <div class="tt-desc">${serverReason()}</div></div>` };
+    });
     roomServer.onchange = () => {
       form.server = roomServer.checked;
-      body.querySelector('.coop-server-why')?.classList.toggle('off', !form.server);
+      if (!isTouch()) hideTooltip();
+      sizeShown(body);
     };
   }
   onFireSlid(body, 'coop-room-fire', (share) => { form.heroFire = share; });
@@ -1012,7 +1054,7 @@ function bindOutOfRoom(body: HTMLElement, { open, rename, typingIn }: {
     }
     ask(body, 'host', (tag) => host(tag, {
       kind: form.kind, name: form.name, max: form.max, password: form.password, friends: form.friends,
-      server: form.server, heroFire: form.heroFire, foeFire: form.foeFire, versus: form.versus,
+      server: useServer(), heroFire: form.heroFire, foeFire: form.foeFire, versus: form.versus,
       ai: form.versus ? form.ai : 0, aiLevel: form.aiLevel,
     }));
   };

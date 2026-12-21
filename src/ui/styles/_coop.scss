@@ -245,20 +245,20 @@ body.touch .cc-wheel input[type="range"] { height: calc(40px / var(--ui, 1)); }
 }
 .coop-exp-tag { font-style: normal; font-size: 12px; color: $highlight; text-transform: uppercase; letter-spacing: .04em; }
 .coop-pass-note { margin: -4px 0 0; color: var(--danger); font-size: 15px; }
-.coop-checks .coop-check { align-items: flex-start; font-size: 16px; color: var(--ink); }
-.coop-check-words { display: flex; flex-direction: column; small { font-size: 14px; color: var(--ink-dim); } }
+.coop-create .coop-check { font-size: 16px; color: var(--ink); }
 .coop-create .coop-fire { font-size: 17px; small { font-size: 14px; } }
 .coop-act {
   display: flex; align-items: center; gap: 14px; flex: none; margin-top: auto; padding-top: 10px;
   border-top: 1px solid rgba($frame, .35);
+  .coop-check { flex: none; min-height: 36px; }
   #btn-coop-host { flex: none; min-width: 220px; }
 }
 .coop-summary {
   flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; font-size: 15px; color: var(--ink-dim);
   .coop-exp { font-size: 14px; color: $highlight; }
 }
-// (laid out while unticked, so ticking Dedicated server moves nothing under it)
-.coop-server-why.off, .coop-exp.off { visibility: hidden; }
+// Reserve the advice line at smaller sizes so Open the room stays in place.
+.coop-exp.off { visibility: hidden; }
 // the foot: Quick join, and a room's code typed and joined
 // (one row: its own controls, the network log's line in the room between, the code and Join, Close)
 .coop-foot {
@@ -286,8 +286,7 @@ body.touch .cc-wheel input[type="range"] { height: calc(40px / var(--ui, 1)); }
 }
 .coop-check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-dim); cursor: $cursor-hand;
   input { width: 16px; height: 16px; accent-color: var(--accent); cursor: $cursor-hand; } }
-// (the room's two ticks, its friends' and the dedicated server's (net/fightServer.ts), at the row's end; on a
-// narrow page under the sizes)
+// Friends stays in Rules. Dedicated server is in the fixed action bar.
 .coop-checks { display: flex; flex-wrap: wrap; gap: 8px 16px; > * { flex: 1 1 240px; min-width: 0; } }
 // (the room's friendly fire, the heroes' (game/friendlyFire.ts) and the foes' (combat/foeFire.ts) side by side: each
 // a slider from off to the whole hit, its name and its share over it; one over the other on a narrow page)
@@ -381,7 +380,7 @@ body.touch .cc-wheel input[type="range"] { height: calc(40px / var(--ui, 1)); }
   // (the page's headings, the line under Who can join and the server's why left out: the choices alone fit)
   .coop-create { gap: 8px; }
   .coop-group { gap: 4px; }
-  .coop-group-head, .coop-hint, .coop-server-why { display: none; }
+  .coop-group-head, .coop-hint { display: none; }
   .coop-act { padding-top: 6px; }
   // (no room for the network log's line beside the foot's controls: it's in the pause menu's Network stats too)
   .coop-foot > .coop-netlog { display: none; }
