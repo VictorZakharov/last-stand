@@ -24,6 +24,7 @@
 import { Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import { RUST } from '../engine';
 import { G } from '../state';
+import { on } from '../events';
 import { QUALITY, QUALITY_ORDER, AUTO_QUALITY, LEVEL_COST, type QualityLevel, type QualityPreset, type QualitySetting } from '../data/quality';
 import { screenPixels, setBloomShare, setRenderQuality, setShadowInTurns } from './renderer';
 import { comeBackTo, freshDip, judgedOver, reached, retryWait, screenShrank } from './autoPace.ts';
@@ -142,9 +143,16 @@ function inFight(): boolean {
   return G.mode === 'run' && run !== null && (run.phase === 'countdown' || run.phase === 'fighting');
 }
 
-/** Whether Auto may try a level (the level above, the lowest one's read): in the village alone, never in a run,
- *  as a trial's frames would carry on into the fight. */
+/** Whether Auto may look at the hall of heroes' own level: in the village alone (`sampleHallQuality`). */
 const inVillage = (): boolean => anyTime || G.mode === 'menu';
+
+/** Whether Auto may try a level (the level above, the lowest one's read): in the village, and between a run's waves,
+ *  while its choice is up (#1351, from the owner: Auto "may step back up between waves. It must never switch during an
+ *  actual fight"). Tried in the village alone, a level stepped down in a wave stayed down till the run was left. A
+ *  trial still under way as the next wave's countdown starts ends at the level it left (`autoWaveBegins`), as one
+ *  under way as a run begins does (`autoRunBegins`): its frames never run on into the fight. A guest's phase is the
+ *  host's, as its reports give it. */
+const mayTry = (): boolean => inVillage() || (G.mode === 'run' && G.run?.phase === 'cleared');
 
 /** a harness's canary: Auto switching mid-fight as it did before (`__autoAnyTime`, a dev build's alone) */
 let anyTime = false;
@@ -698,6 +706,17 @@ export function autoRunBegins(): string | null {
   return `${level} for the fight`;
 }
 
+/**
+ * The party continued, the next wave's countdown beginning (`waveContinued`, from game/run.ts `startNextWave` on every
+ * game: a guest's on the host's word): a trial of the level above, or the lowest level's read, begun between the waves
+ * and still under way is ended at the level it left and tried again at the next wave's end or in the village (no miss
+ * counted), as `autoRunBegins` ends one as a run begins. What it went to, or null.
+ */
+export function autoWaveBegins(): string | null {
+  return autoRunBegins();
+}
+on('waveContinued', () => { autoWaveBegins(); });
+
 // The selection room can remain on screen indefinitely on a first visit.
 // Measure it separately. Its three staged heroes don't predict a village or a
 // fight. Never run the Very low probe here or change the prepared heroes' LOD.
@@ -773,9 +792,9 @@ export function sampleQuality(dt: number): string | null {
   if (probeFrom) return probing(dt);
   // (a jump measures its level first, and reads the lowest only where the device shows fewer frames than its screen)
   const measureFirst = AUTO_QUALITY.jump && aboveNext && !noJump;
-  if (!trialFrom && probeDue() && inVillage() && !measureFirst) return probe();
-  // (a level tried in the village alone: in a run it waits for the village)
-  if (aboveNext && inVillage()) {
+  if (!trialFrom && probeDue() && mayTry() && !measureFirst) return probe();
+  // (a level tried in the village and between waves: in a wave it waits for the wave's end)
+  if (aboveNext && mayTry()) {
     // (a quick window read at this level first: the level above tried only where the GPU has room, `roomAbove`)
     aheadFrames.push(dt);
     aheadTime += dt;

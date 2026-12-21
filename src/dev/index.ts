@@ -16,6 +16,7 @@ import { startTrophiesLink } from './trophiesLink';
 import type { BiomeId } from '../data/biomes';
 import { offerStartsUpTo } from '../ui/menus';
 import { startPr1468 } from './pr1468';
+import { startPr1674 } from './pr1674';
 
 /** the last starting wave the village's cards offer in the developer mode */
 const DEV_STARTS = 50;
@@ -99,6 +100,7 @@ export function initDev(hooks: DevHooks): DevApi {
   startHollisLink();
   startTrophiesLink();
   startPr1468(hooks.toLobby);
+  startPr1674();
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLElement && e.target.matches('input, textarea, select')) return;
     if (e.code === 'F8') { e.preventDefault(); togglePanel(); }

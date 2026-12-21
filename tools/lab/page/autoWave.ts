@@ -5,12 +5,15 @@
 // the engine's clock hands them) until Auto decides a step. The level must stay High through the wave, the step held
 // (`autoHeld`), and come once the wave is won, at the choice after it. The state it measures is checked to have
 // happened: a wave fought, Auto's step decided, the wave won. Then Auto's trial of the level above, begun in the
-// village, must end at the level it left as a run begins, never carried into the fight. `--canary` lets Auto switch
+// village, must end at the level it left as a run begins, never carried into the fight; and between the waves, the
+// GPU fast again, Auto must try back up from the wave's step, that trial ending at the level it left as the next
+// wave's countdown begins (#1351: main tried nothing till the village). `--canary` lets Auto switch
 // any time, as it did before (`__autoAnyTime`, a dev build's): the level then switches mid-wave and the trial goes on
 // into the fight, both of which must be caught. On a commit from before the hold (an A/B's main) the measure fails as
 // its canary does.
 import type { Fixture, Lab, Report } from './lab';
 import { G } from '../../../src/state';
+import { continueRun } from '../../../src/game/run';
 import * as quality from '../../../src/core/quality';
 import { readCookie, removeCookie, writeCookie } from '../../../src/core/cookies';
 import type { QualityLevel } from '../../../src/data/quality';
@@ -62,6 +65,38 @@ const TRIAL_FROM: QualityLevel = 'medium';
 const FAST_GPU_MS = 2;
 /** the most frames in the village before Auto tries the level above (its settle and a window read first) */
 const TRIAL_MOST = 600;
+
+/** the most frames between the waves before Auto tries back up from the step the wave held (a step's settle, the wait
+ *  to try it again, the level read: `BACK_MOST_S`'s 20 s in autoBack.ts, at 60 a second, and some to spare) */
+const BETWEEN_MOST = 1500;
+
+/**
+ * Auto back up between the waves (#1351, from the owner: Auto "may step back up between waves. It must never switch
+ * during an actual fight"): the wave won and its held step come, the GPU fast again, Auto must try the level above
+ * while the choice is up; and that trial, still under way as the party continues, must end at the level it left as the
+ * next wave's countdown begins (`autoWaveBegins`), never judged in the wave. Main tried nothing till the village.
+ */
+async function backUpBetweenWaves(lab: Lab, lines: string[], problems: string[]): Promise<void> {
+  const run = G.run!;
+  if (run.phase !== 'cleared') { problems.push('between the waves: the choice after the wave was never up'); return; }
+  const down = quality.qualityLevel();
+  let tried: QualityLevel | null = null;
+  for (let f = 0; f < BETWEEN_MOST && !tried && run.phase === 'cleared'; f++) {
+    quality.noteGpuFrame(FAST_GPU_MS);
+    await lab.step(1);
+    if (quality.autoTrying() && quality.qualityLevel() !== down) tried = quality.qualityLevel();
+  }
+  lines.push(tried ? `between the waves: a trial of ${tried} from ${down}` : `between the waves: nothing tried from ${down}`);
+  if (!tried) { problems.push(`Auto never tried back up from ${down} between the waves`); return; }
+  continueRun();
+  await lab.until(() => run.phase === 'countdown', WAIT, 'autowave: the next wave\'s countdown never began');
+  await lab.step(1);
+  const atCountdown = quality.qualityLevel();
+  lines.push(`the next wave's countdown at ${atCountdown}${quality.autoTrying() ? ', still trying' : ''}`);
+  if (atCountdown !== down || quality.autoTrying()) {
+    problems.push(`the trial between the waves went on into the next wave (at ${atCountdown}): it must end at ${down}`);
+  }
+}
 
 /**
  * Auto's trial of the level above, begun in the village and still under way as a run begins: the run's fight must
@@ -150,6 +185,7 @@ export async function measureAutoWave(lab: Lab, options: AutoWaveOptions): Promi
     if (decidedAt > 0 && quality.qualityLevel() === start) {
       problems.push(`the step Auto decided never came after the wave (still ${start})`);
     }
+    await backUpBetweenWaves(lab, lines, problems);
     await trialIntoARun(lab, options, lines, problems);
   } finally {
     clock.frame = frameMs;
@@ -161,8 +197,10 @@ export async function measureAutoWave(lab: Lab, options: AutoWaveOptions): Promi
   // (both plants: the switch mid-wave, and the trial carried into the fight)
   const switchCaught = problems.some((problem) => problem.startsWith('the level switched mid-wave'));
   const trialCaught = problems.some((problem) => problem.startsWith('the trial of'));
-  const caught = switchCaught && trialCaught;
+  const nextCaught = problems.some((problem) => problem.startsWith('the trial between the waves'));
+  const caught = switchCaught && trialCaught && nextCaught;
   lines.push(`canary: Auto let switch any time, ${caught ? 'caught' : 'missed'} (the switch mid-wave `
-    + `${switchCaught ? 'caught' : 'missed'}, the trial into the fight ${trialCaught ? 'caught' : 'missed'})`);
+    + `${switchCaught ? 'caught' : 'missed'}, the trial into the fight ${trialCaught ? 'caught' : 'missed'}, `
+    + `the trial between the waves into the next ${nextCaught ? 'caught' : 'missed'})`);
   return { text: lines.join('\n'), problems: caught ? [] : ['the canary went unseen'] };
 }
