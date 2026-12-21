@@ -720,6 +720,14 @@ let sizesShown = '';
 /** Whether a room of `max` is experimental: more than has been played and measured. */
 const experimental = (max: number): boolean => max > COOP.steadyPlayers;
 
+/** The footer stays visible even on phones where the checkbox explanation is hidden. */
+function largeRoomAdvice(): string {
+  if (form.versus && form.ai) return 'With AI heroes, a player hosts the fight.';
+  return form.server
+    ? `Over ${COOP.steadyPlayers} may still lag. Try fewer players.`
+    : `Over ${COOP.steadyPlayers} players? Try a dedicated server.`;
+}
+
 /** The size chosen shown on the create page in place: its button lit, the experimental note shown or not (written
  *  afresh, the whole dialog flickered as a size was chosen). */
 function sizeShown(body: HTMLElement): void {
@@ -732,7 +740,13 @@ function sizeShown(body: HTMLElement): void {
   }
   const players = body.querySelector('.coop-summary-players');
   if (players) players.textContent = playersWords();
-  body.querySelector('.coop-exp')?.classList.toggle('off', !experimental(Math.min(form.max, roomMost())));
+  const advice = body.querySelector('.coop-exp');
+  if (advice) {
+    const large = experimental(Math.min(form.max, roomMost()));
+    advice.classList.toggle('off', !large);
+    advice.setAttribute('aria-hidden', String(!large));
+    advice.textContent = largeRoomAdvice();
+  }
 }
 
 /** A Versus room's AI heroes on the create page: how many the game plays and how well (from the owner: "choose how
@@ -809,8 +823,9 @@ function createHtml(open: boolean, tag: string): string {
         value="${esc(form.password)}" autocomplete="new-password"${disabled}></label>
       <p class="coop-pass-note hidden" role="alert"></p>` : '';
   const room = `<div class="coop-pair">${name}${who}</div><p class="coop-hint">${kind.says}</p>${password}${sizesHtml()}`;
-  const why = `<small class="coop-server-why${form.server ? '' : ' off'}">Its fights run on our server, so one slow
-    game slows no one else</small>`;
+  const why = `<small class="coop-server-why${form.server ? '' : ' off'}">${form.versus && form.ai
+    ? 'Runs fights without AI heroes when a server is free.'
+    : 'Helps if the host is slow or has a poor connection.'}</small>`;
   const rules = `<div class="coop-fires">
       ${fireSliderHtml('coop-room-fire', 'Friendly fire', 'How much of a partner\'s hit you take', HERO_FIRE, form.heroFire, open)}
       ${fireSliderHtml('coop-room-foe-fire', 'Foes\' friendly fire', 'How much of a foe\'s hit other foes take', FRIENDLY_FIRE, form.foeFire, open)}
@@ -819,8 +834,8 @@ function createHtml(open: boolean, tag: string): string {
       tickHtml('coop-room-server', form.server, open, 'Dedicated server', why)}</div>`;
   const shownMax = Math.min(form.max, roomMost());
   const summary = `<p class="coop-summary"><span>${form.versus ? 'Versus' : 'PvE'} · ${kind.label} · <span
-    class="coop-summary-players">${playersWords()}</span></span><span class="coop-exp${experimental(shownMax) ? '' : ' off'}">
-    More than ${COOP.steadyPlayers} may lag, on every machine</span></p>`;
+    class="coop-summary-players">${playersWords()}</span></span><span class="coop-exp${experimental(shownMax) ? '' : ' off'}"
+    role="status" aria-hidden="${!experimental(shownMax)}">${largeRoomAdvice()}</span></p>`;
   // Keep the action below the scrolling controls even when a password and AI settings are both shown.
   const game = choicesHtml('Mode', 'coop-kinds coop-modes', modes) + (form.versus ? aiHtml() : '');
   return `<div class="coop-create-body">${groupHtml('game', 'Game', game)}
@@ -883,7 +898,7 @@ function renderOutOfRoom(body: HTMLElement, s: string): void {
         <p class="coop-tag-note${tagNote ? '' : ' hidden'}" role="alert">${esc(tagNote)}</p>
         ${colourPickerHtml(true)}
         ${portraitPickerHtml()}
-        <p class="coop-intro">Up to ${COOP.steadyPlayers} in the village${roomMost() > COOP.steadyPlayers ? ` (${roomMost()} experimental)` : ''} and ${COOP.maxPlayers} per battle. Starting over together? <button class="link coop-saves">Pick an empty save slot</button> first.</p>
+        <p class="coop-intro">Up to ${COOP.steadyPlayers} in the village${roomMost() > COOP.steadyPlayers ? ` (${roomMost()} experimental)` : ''} and ${COOP.maxPlayers} heroes per fight. Starting over together? <button class="link coop-saves">Pick an empty save slot</button> first.</p>
       </aside>
     </div>
     ${footHtml(`<button class="btn coop-quick"${open && quick ? '' : ' disabled'} title="${quick ? 'Join the fullest open public room' : 'No open public room to join'}">Quick join</button>`,
@@ -994,6 +1009,7 @@ function bindOutOfRoom(body: HTMLElement, { open, rename, typingIn }: {
     roomServer.onchange = () => {
       form.server = roomServer.checked;
       body.querySelector('.coop-server-why')?.classList.toggle('off', !form.server);
+      sizeShown(body);
     };
   }
   onFireSlid(body, 'coop-room-fire', (share) => { form.heroFire = share; });
