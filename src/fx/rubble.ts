@@ -206,6 +206,17 @@ function updatePool({ mesh, chunks }: Pool, dt: number): void {
       continue;
     }
     c.t += dt;
+    // (shrunk to nothing this frame: written as the gone are, a plain zero scale. Composed, its rotation times a
+    // scale of 0 left signed zeros in the matrix, which the engine read as a mirrored instance and drew back faces
+    // only, a cull-front pipeline first asked for in play: `lab cast`'s "shaders compiled after loading" on whichever
+    // cast came as the first piece of a broken prop's rubble vanished, #1225)
+    if (c.t >= c.life) {
+      _m.makeScale(0, 0, 0);
+      mesh.setMatrixAt(i, _m);
+      c.zeroed = true;
+      wrote = true;
+      continue;
+    }
     live++;
     const shrinking = c.life - c.t < SHRINK;
     if (c.still && !shrinking) continue;
