@@ -4,7 +4,7 @@
 // run with no waves (`RunState.duel`): rounds to the wins chosen, each from the gates with a count, over when a side
 // is all down or its time is up, everyone whole again for the next. Nothing is won or lost, nothing saved.
 //
-// The host's game rules the rounds and says each turn of them to the others (`DuelNet`); each game judges its own
+// The fight server or host rules the rounds and says each turn to the others (`DuelNet`). Each game judges its own
 // hero's hits on its rivals as its own screen shows them (entities/rival.ts) and tells the struck hero's game, which
 // works each hit out as its own screen has him (his block, his ward, a blink away) and reports his life and his fall
 // as it does in any run.
@@ -19,7 +19,7 @@ import { clearTimers } from '../core/timers';
 import { Rival, type RivalHit } from '../entities/rival';
 import type { Player } from '../entities/player';
 import { resolveWorld } from '../world/collision';
-import { isGuest, readying } from '../net/role';
+import { fightGuest, readying } from '../net/role';
 import { floatText } from '../ui/floaters';
 import { sfx } from '../core/audio';
 import { onMessages } from '../net/messages';
@@ -194,6 +194,16 @@ export interface DuelNet {
 let net: DuelNet | null = null;
 export function setDuelNet(n: DuelNet | null): void { net = n; }
 
+/** The same round announcements from a hosting player or the dedicated referee. */
+export function duelTurns(send: (word: Record<string, unknown>) => void): Omit<DuelNet, 'hits' | 'quit'> {
+  return {
+    round: (n, score) => send({ t: 'dround', n, score }),
+    fight: (n) => send({ t: 'dfight', n }),
+    won: (n, side, score) => send({ t: 'dwon', n, side, score }),
+    end: (side, score) => send({ t: 'dend', side, score }),
+  };
+}
+
 /** What the duel shows and asks of the rest of the game (set by main). */
 export interface DuelUI {
   banner(title: string, sub?: string): void;
@@ -310,7 +320,7 @@ function showHeld(all = false): void {
 
 /** The players in the duel on this game (theirs begun too: a partner still readying it is away), as a share. */
 function inShare(): number {
-  const waiting = G.players.filter((p) => !p.local && p.away).length + (isGuest() ? 0 : readying.guests.length);
+  const waiting = G.players.filter((p) => !p.local && p.away).length + (fightGuest() ? 0 : readying.guests.length);
   return Math.max(0, G.players.length - waiting) / Math.max(1, G.players.length);
 }
 
@@ -323,6 +333,11 @@ function round(d: DuelState, n: number, score: [number, number]): void {
   d.timer = PVP.countdown;
   d.judgeAt = -1;
   d.drunk = 0;
+  // The dedicated referee has only hero copies. It needs their falls and life shares, never gates or rivals.
+  if (!ui) {
+    for (const p of G.players) { p.reset(); p.life = p.stats.maxLife; }
+    return;
+  }
   clearFight();
   standAll(d);
   ui.waiting(null);
@@ -335,6 +350,7 @@ function fight(d: DuelState, n: number): void {
   if (d.round !== n) return;
   d.phase = 'fight';
   d.timer = PVP.roundTime;
+  if (!ui) return;
   G.player.truce = false;
   showHeld(true);
   sfx.waveStart();
@@ -347,6 +363,7 @@ function won(d: DuelState, n: number, side: Side | 'draw', score: [number, numbe
   d.timer = PVP.between;
   d.score = score;
   d.last = side;
+  if (!ui) return;
   G.player.truce = true;
   ui.banner(side === 'draw' ? 'A draw' : `${sideName(d, side)} ${fighters(d, side).length > 1 ? 'take' : 'takes'} the round`, `${score[0]} : ${score[1]}`);
 }
@@ -357,6 +374,7 @@ function end(d: DuelState, winner: Side, score: [number, number]): void {
   d.timer = PVP.result;
   d.score = score;
   d.winner = winner;
+  if (!ui) return;
   G.player.truce = true;
   clearFight();
   ui.result(d);
@@ -365,7 +383,7 @@ function end(d: DuelState, winner: Side, score: [number, number]): void {
 /** A guest: the host's word of the duel's turn (`DuelNet`), by its name. */
 export function duelWord(m: Record<string, unknown>): void {
   const d = duelOn();
-  if (!d || !isGuest()) return;
+  if (!d || !fightGuest()) return;
   const score = (Array.isArray(m.score) ? m.score.map(Number) : d.score) as [number, number];
   const n = Number(m.n);
   if (m.t === 'dround') round(d, n, score);
@@ -395,14 +413,14 @@ function hostEnd(d: DuelState, winner: Side): void {
  *  fell together draw. */
 export function duelFall(_p: Player): void {
   const d = duelOn();
-  if (d && !isGuest() && d.phase === 'fight' && d.judgeAt < 0) d.judgeAt = G.time + PVP.trade;
+  if (d && !fightGuest() && d.phase === 'fight' && d.judgeAt < 0) d.judgeAt = G.time + PVP.trade;
 }
 
 /** Host: a guest left the duel from its pause menu: its side gives the match up (a watcher just leaves). */
 export function duelQuit(p: Player): void {
   const d = duelOn();
   const side = sideOf(p, d);
-  if (d && !isGuest() && d.phase !== 'done' && side !== null) hostEnd(d, other(side));
+  if (d && !fightGuest() && d.phase !== 'done' && side !== null) hostEnd(d, other(side));
 }
 
 /** The local player leaves the duel from the pause menu: a fighter's side gives the match up, a watcher goes back to
@@ -412,7 +430,7 @@ export function quitDuel(): void {
   if (!d) return;
   const side = sideOf(G.player, d);
   if (side === null || d.phase === 'done') { ui.back(); return; }
-  if (isGuest()) net?.quit();
+  if (fightGuest()) net?.quit();
   else hostEnd(d, other(side));
 }
 
@@ -422,15 +440,15 @@ export function updateDuel(dt: number): void {
   if (!d) return;
   sendHits(d);
   if (held.size) showHeld();
-  if (d.round === 0 && !spawnsOfOld) ui.waiting(inShare());
+  if (d.round === 0 && !spawnsOfOld) ui?.waiting(inShare());
   if (d.phase === 'done') {
     d.timer -= dt;
-    if (d.timer <= 0) ui.back();
+    if (d.timer <= 0) ui?.back();
     return;
   }
   const waiting = d.round === 0;
   if (!waiting) d.timer = Math.max(0, d.timer - dt);
-  if (isGuest()) return;
+  if (fightGuest()) return;
   // (a side with no one left in the room gives the match up)
   for (const side of [0, 1] as const) if (!fighters(d, side).length) { hostEnd(d, other(side)); return; }
   if (waiting) {
@@ -476,6 +494,7 @@ export function leaveDuel(): void {
  *  the host called the round, which waits for every guest to have readied it: from play, "everyone spawns in the
  *  middle for a couple seconds, include spectators"), the screen held over it till that round is called. */
 export function enterDuel(d: DuelState): void {
+  if (!ui) return;
   for (const p of G.players) {
     p.gearless = !d.setup.gear;
     p.recomputeStats(p.equipped);

@@ -44,7 +44,7 @@ export default {
         'marks',
         'raised',
         'restore',
-        'server',
+        'server', 'server-duel', 'server-versus',
         'belt', 'choir',
         'hitches', 'slow',
         'watch-join',
@@ -113,6 +113,7 @@ export default {
         + 'wordwatch alone: each seat at the tavern table plays, with --party 4 for rival teams; '
         + 'wordwatch-home alone: a partner invites the host to play in their furnished Homestead; '
         + 'tavern-recovery alone: joining with a mug held, then its holder disconnecting; '
+        + 'server-duel or server-versus alone: the rack duel or a foe possessed on a dedicated fight server. '
         + 'server alone: a run\'s fight on our server (the room\'s third party), the host\'s game its guest; '
         + 'tavern alone: the keeper and his mugs as the host rules them, a guest served, '
         + 'both served at once with a mug each, both games\' mugs agreeing; '

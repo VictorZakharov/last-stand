@@ -19,7 +19,10 @@ export const takeoverFaults = { endRun: false };
 export function serverGoneMidRun(): boolean {
   if (takeoverFaults.endRun) return false;
   fight.server = false;
-  fightHandedOn(role.current === 'host');
+  // The duel clock and score are already on every game. There is no wave to rebuild.
+  if (G.run?.duel) {
+    if (role.current === 'host') G.run.duel.judgeAt = G.time;
+  } else fightHandedOn(role.current === 'host');
   netLog(role.current === 'host' ? 'the fight server left: this game takes the fight on' : 'the fight server left: the host takes the fight on');
   return true;
 }

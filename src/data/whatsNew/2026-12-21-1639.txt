@@ -1,0 +1,1 @@
+Dedicated servers can run duels and Versus without AI heroes.

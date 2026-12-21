@@ -17,7 +17,7 @@ export const isGuest = (): boolean => role.current === 'guest';
 export const isHost = (): boolean => role.current === 'host';
 
 /** Whether this run's fight is simulated by our server (a peer of the room's, not a player: net/fightServer.ts), set
- *  by the room's host as it starts a run and told to its guests with the start; a duel is always the host's. */
+ *  by the room's host as it starts a run or duel and told to its guests with the start. */
 export const fight = { server: false };
 
 /**

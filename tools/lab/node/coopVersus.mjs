@@ -87,7 +87,7 @@ export async function untilGuest(pair, call, done, limit, every = 30) {
 /** The guest on the foes' side, the host through a portal alone: the guest along as its mob team, grey. Returns the
  *  problems, none if the run began as it should. */
 async function intoTheRun(pair, call, lines) {
-  const [hostSeen, guestSeen] = await Promise.all(pair.pages.map((page) => step(call, page, { step: 'seen' })));
+  const [hostSeen, guestSeen] = await Promise.all(pair.pageParties().map((page) => step(call, page, { step: 'seen' })));
   lines.push(`the room: Versus on the host's game ${hostSeen.on ? 'yes' : 'no'}, told the guest's ${guestSeen.on ? 'yes' : 'no'}`);
   if (!hostSeen.on || !guestSeen.on) return ['versus: the room wasn\'t Versus on every game'];
   await step(call, pair.guest, { step: 'side', side: 'mob' });
@@ -120,7 +120,7 @@ async function possessFoe(pair, call, lines, tags) {
     return { foe: null, problems: [`versus: the guest's ask for the ${asked.name} was never granted (${why})`] };
   }
   await pair.run(GREY_FRAMES);
-  const [hostSeen, guestSeen] = await Promise.all(pair.pages.map((page) => step(call, page, { step: 'seen' })));
+  const [hostSeen, guestSeen] = await Promise.all(pair.pageParties().map((page) => step(call, page, { step: 'seen' })));
   const named = (seen) => seen.possessed.find((each) => each.id === asked.id)?.tag ?? '';
   const names = guestSeen.slots.map((slot) => slot.name);
   lines.push(`the guest possessed the ${asked.name}: named "${named(hostSeen)}" on the host's game, `
@@ -247,7 +247,7 @@ async function letsGo(pair, call, lines, foe) {
   await step(call, pair.guest, { step: 'letGo' });
   const free = await untilGuest(pair, call, (seen) => seen.foe < 0 && !seen.possessed.length, STEP_FRAMES, 10);
   await pair.run(SETTLE_FRAMES);
-  const [hostSeen, guestSeen] = await Promise.all(pair.pages.map((page) => step(call, page, { step: 'seen' })));
+  const [hostSeen, guestSeen] = await Promise.all(pair.pageParties().map((page) => step(call, page, { step: 'seen' })));
   lines.push(`the guest let go of the ${foe.name}: ${free.met ? 'free' : 'still playing it'}, the host's game `
     + `${hostSeen.possessed.length ? 'still has it possessed' : 'has it free'}, the world ${guestSeen.grey.toFixed(2)} grey`);
   const problems = [];
@@ -281,7 +281,7 @@ async function bothBack(pair, call, lines) {
  * A Versus run on a pair already in a Versus room (`tags` their name tags): the guest plays a foe, its moves held to
  * their cooldowns. Returns the problems (`canary`: the host's cooldowns forgotten, which must be caught).
  */
-export async function versusRun(pair, call, lines, { tags, canary = false, pictures = false }) {
+export async function versusRun(pair, call, lines, { tags, canary = false, pictures = false, dedicated = false }) {
   const problems = await intoTheRun(pair, call, lines);
   if (problems.length) return problems;
   if (pictures) await picture(pair, call, lines, 'free');
@@ -290,6 +290,15 @@ export async function versusRun(pair, call, lines, { tags, canary = false, pictu
   if (!foe) return problems;
   problems.push(...await looksAround(pair, call, lines));
   problems.push(...await steersAtOnce(pair, call, lines, foe, { canary }));
+  if (dedicated) {
+    // Only the server sees the attack itself. The player's bar has to receive its cooldown.
+    await step(call, pair.guest, { step: 'press', move: 0 });
+    const used = await untilGuest(pair, call, seen => seen.readyIn > 0, MADE_FRAMES, 5);
+    if (!used.met) problems.push('versus: no cooldown reached the foe player from the server');
+    problems.push(...await letsGo(pair, call, lines, foe));
+    problems.push(...await bothBack(pair, call, lines));
+    return problems;
+  }
   problems.push(...await movesHeld(pair, call, lines, { canary, pictures }));
   problems.push(...await letsGo(pair, call, lines, foe));
   problems.push(...await sidesAndGhost(pair, call, lines, { tags, canary }));

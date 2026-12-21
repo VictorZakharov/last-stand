@@ -16,6 +16,10 @@ anything here. The rules across the game are the [root AGENTS.md](../../AGENTS.m
   `beginWaves` a run (`game/run.ts` itself, its UI shown to no one), `stepFight` a step as the host's game steps the
   fight (`update` in `main.ts`: projectiles, burns, the run, the foes, their separation, effects, timers), and
   `strikeAround`, `continueAll` what the guests send (a hit dealt as `onGuestHits` deals it, a vote).
+- `fightPeer.ts`: for a rack duel, the server runs the same round clock and scoring as a host. Hero copies have
+  one life point, so `pl.duelLife` is a fraction. Only falls in combat count. Hits stay between the players.
+  Versus keeps the mob ids outside the hero seats. They can control a foe and see the world, never deal a hero's
+  damage or bank. `npm run fight:test` checks both on the built worker.
 - `fightPeer.ts`: the server's side of a room (the dedicated server's step 2): a peer of the room's that is no
   player, simulating each run's fight as a host's game does with the game's own `net/sync.ts` (the world's events and
   snapshots, the guests' hits, their choices, the foes they ask about) and `game/run.ts` (waves, loot, downs, the

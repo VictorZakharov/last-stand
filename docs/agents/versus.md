@@ -19,8 +19,10 @@ protocol's part `versus-1`.
   takes him along, and the party picker (`ui/screens/expedition/`) can't pick him (`onMobSide`). The room's host
   turns away a party naming one (`arrange`).
 - **Every mob player free in the village goes with the group** (`mobPlayers`: `Departure.mobs`, reserved as its party
-  is, `net/expeditions.ts`), with slots after the heroes'. A Versus group never goes to a fight server: its leader's
-  game simulates it, as possession is the simulator's to rule.
+  is, `net/expeditions.ts`), with slots after the heroes'. A spare dedicated server can take a human party and
+  its mob team, even one hero against one mob player. `FightStart.versus` names the departure and the mob players
+  separately from the heroes. The same possession rules run on either simulator. A party with AI heroes still
+  needs its leader's game to drive them. Check both with `lab coop --scenarios server-versus` and `versus`.
 
 ## Playing the foes
 
