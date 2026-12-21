@@ -27,6 +27,7 @@ import type { Stair } from './stair';
 import { gapUnder, solidsIn } from './settle';
 import { KEY_GLOW, KEY_SIZE, keyMetal, keyParts } from './sunkenKey';
 import { boundsOf, type LitMaterial } from '../../engine/api/index.ts';
+import type { WornOptions } from './worn';
 
 /** the door into the hill and the gate pillars, as the stair has them (world/trials/stair.ts's `DOOR`, `PILLAR`) */
 export interface StairPlan {
@@ -42,11 +43,13 @@ export interface WakeStone {
   coping: Material;
   ashlar: Material;
   /** a worn block `w` by `h` by `d` at (x, y, z), turned `turn` about its upright, in `parent` */
-  block: (parent: Node, m: Material, w: number, h: number, d: number, x: number, y: number, z: number) => Mesh;
+  block: (parent: Node, m: Material, w: number, h: number, d: number, x: number, y: number, z: number,
+    worn?: WornOptions) => Mesh;
 }
 
 /** One of the gate's lost stones: its mesh, where it lies fallen and where it's laid home (place and turn), and
- *  whether home it rests on what's under it (the drums and the cap; the arch's stones are held in their ring). */
+ *  whether home it rests on what's under it (the drums, the cap and the arch's last
+ *  stone on it; its others are held in their ring). */
 interface LostStone {
   mesh: Mesh; glow: Mesh; fallen: { at: Vec3; turn: Vec3 }; home: { at: Vec3; turn: Vec3 }; rests: boolean;
 }
@@ -95,7 +98,9 @@ export interface WakeLook {
 /** the gate's lost stones: the east pillar's drums (each this tall) and the arch's stones (its ring's step round, rad,
  *  as the west pillar's springing stones are laid: world/trials/stair.ts), how far the arch's stones lie from the gate
  *  fallen (m), and how high a stone flies over its way home (m) */
-const LOST = { drum: 0.62, step: 0.22, firstArch: 3, lastArch: 13, spread: 3.2, arc: 1.6 } as const;
+const LOST = { drum: 0.62, step: Math.PI / 14, firstArch: 3, lastArch: 13, spread: 3.2, arc: 1.6 } as const;
+/** how many stones the gate has lost: the pillar's two drums and cap, and the arch's from its third on */
+export const LOST_STONES = 3 + LOST.lastArch - LOST.firstArch + 2;
 /** Each lost stone in `w` set down where it lies fallen onto what's under it in `place` (the court's paving, the
  *  village's ground: built after the stair, so read once the ruins are built whole). Laid at half its smaller side
  *  whatever way it was turned, a stone tipped onto its side hung 10 to 20 cm over the court (round 23, Kenneth: "some
@@ -229,7 +234,8 @@ export function haloPicture(): ReturnType<typeof textureFromCanvas> {
 
 /** What wakes with the ruins, built into the stair's `node`. */
 export function buildWake(node: Node, stone: WakeStone, plan: StairPlan): StairWake {
-  const rng = mulberry(5021), { door, pillar } = plan;
+  const rolls = mulberry(5021), { door, pillar } = plan;
+  let rng = rolls;
   const glowMaterial = coldGlow(haloPicture());
   // --- the gate's lost stones ---
   const lost: LostStone[] = [];
@@ -254,15 +260,26 @@ export function buildWake(node: Node, stone: WakeStone, plan: StairPlan): StairW
       pillar.side, LOST.drum);
   }
   const capAt = eastTop + 2 * LOST.drum + 0.12;
-  lay(stone.block(node, stone.ashlar, pillar.side + 0.22, 0.24, pillar.side + 0.22, 0, 0, 0),
+  lay(stone.block(node, stone.coping, pillar.side + 0.22, 0.24, pillar.side + 0.22, 0, 0, 0, { whole: true }),
     new Vec3(east, capAt, pillar.up), new Vec3(0, 0, 0), pillar.side + 0.22, 0.24);
-  // (the arch's ring on from the west springing's three stones over to the east pillar)
+  // (the arch's ring on from the west springing's two stones over to the east pillar: its third stone too, which
+  // the springing leaves out asleep as it would hang over nothing, and which was never laid, a gap in the arch made
+  // whole. It rolls its own numbers, so every other stone lies as it did)
+  // (fourteen stones to the half circle, the last set down on the east cap as the first is on the west: stepped by
+  // 0.22 the ring ended short of the pillar, and its last stone stood 26 cm over the cap)
+  const third = LOST.firstArch - 1;
   const spring = 0.32 + pillar.tall[0] + 0.24;
-  for (let v = LOST.firstArch; v <= LOST.lastArch; v++) {
+  for (let v = third; v <= LOST.lastArch; v++) {
+    rng = v === third ? mulberry(5077) : rolls;
     const a = Math.PI - (v + 0.5) * LOST.step;
-    const mesh = stone.block(node, stone.coping, 0.5, 0.42, pillar.side - 0.06, 0, 0, 0);
+    // (at least as wide as its share of the ring: at the crown the stones lie 0.55 m apart, and at 0.5 m wide showed
+    // the sky. Every other one stands 1 cm in, front and back, so where two overlap no two faces lie in one plane)
+    const share = LOST.step * pillar.out * Math.hypot(Math.sin(a), Math.cos(a) * 0.55);
+    const wide = Math.max(0.5, share + 0.02);
+    const deep = pillar.side - 0.06 - (v % 2) * 0.02;
+    const mesh = stone.block(node, stone.coping, wide, 0.42, deep, 0, 0, 0, { whole: true });
     lay(mesh, new Vec3(Math.cos(a) * pillar.out, spring + 0.21 + Math.sin(a) * pillar.out * 0.55, pillar.up),
-      new Vec3(0, 0, a - Math.PI / 2), 0.5, 0.42, false);
+      new Vec3(0, 0, a - Math.PI / 2), wide, 0.42, v === LOST.lastArch);
   }
   // --- the sunken door: two leaves behind the arch, a seal where they meet ---
   const leafZ = plan.back - LEAF.behind, leafHigh = door.jamb + door.half + 0.25;

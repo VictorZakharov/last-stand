@@ -32,6 +32,8 @@ export interface WornOptions {
   panel?: { w: number; h: number };
   /** each point placed after it's worn, before it's creased (a voussoir tapered round its ring) */
   lay?: (v: Vec3) => void;
+  /** never cracked through: a stone held up by its neighbours, whose halves would fall */
+  whole?: boolean;
 }
 /** a dressed panel's flat margin past its rectangle, the ease into the worn face, and the finer rows (m: a triangle
  *  of the face must lie flat whole under the rune, so the flat margin is wider than a row) */
@@ -45,7 +47,7 @@ const nearFace = (half: number, at: number): number => 1 - Math.min(1, (half - M
 export function wornBox(w: number, h: number, d: number, seed: number, texel = 0.5, opts: WornOptions = {}): Geometry {
   const rng = mulberry(seed * 7919 + 13);
   const long = Math.max(w, d);
-  if (!opts.panel && !opts.lay && long >= CRACKED.from && Math.min(w, d) > 0.2 && h > 0.15 && rng() < CRACKED.share) {
+  if (!opts.panel && !opts.lay && !opts.whole && long >= CRACKED.from && Math.min(w, d) > 0.2 && h > 0.15 && rng() < CRACKED.share) {
     // (cracked across its length, the crack wandering a little from its middle, its halves drawn apart)
     const alongX = w >= d, cut = long * (0.35 + rng() * 0.3), gap = CRACKED.gap;
     const a = cut - gap / 2, b = long - cut - gap / 2;

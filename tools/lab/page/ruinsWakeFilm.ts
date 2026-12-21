@@ -18,6 +18,8 @@ import { RUINS_WAKE } from '../../../src/world/trials/stairWake';
 
 /** the film's span (s on the waking's song) and its pictures a second */
 export const WAKE_FILM = { from: 4.5, to: 13.5, rate: 15 } as const;
+/** the gate's stones flying home and the arch made whole (`--film --stones`) */
+const STONES_FILM = { from: 15, to: 23 } as const;
 /** how far from the frame's middle to its edge the key may be (a share of the way, across and up) */
 const KEY_CLEAR = 0.9;
 /** the clock's frames a second */
@@ -46,12 +48,12 @@ function keyOnScreen(): number | null {
 const keyFollow = (): { lead: number } | undefined => (wake as { KEY_FOLLOW?: { lead: number } }).KEY_FOLLOW;
 
 /** The waking filmed, its canary the key's lead taken away: the camera trails it to the frame's edge again. */
-export async function filmWake(lab: Lab, begin: () => Promise<void>, unled: boolean): Promise<Report> {
+export async function filmWake(lab: Lab, begin: () => Promise<void>, unled: boolean, stones: boolean): Promise<Report> {
   const follow = keyFollow();
   const lead = follow?.lead ?? 0;
   if (unled && follow) follow.lead = 0;
   try {
-    const read = await filmed(lab, begin);
+    const read = await filmed(lab, begin, stones ? STONES_FILM : WAKE_FILM);
     if (!unled) return read;
     const caught = read.problems.some((problem) => problem.startsWith('the key off'));
     const said = `canary: the key's lead taken away: ${caught ? 'caught' : 'missed'} (${read.text})`;
@@ -61,23 +63,23 @@ export async function filmWake(lab: Lab, begin: () => Promise<void>, unled: bool
   }
 }
 
-/** The waking begun by `begin` and filmed over `WAKE_FILM`'s span: its frames as moments named `wake-<n>`. */
-async function filmed(lab: Lab, begin: () => Promise<void>): Promise<Report> {
+/** The waking begun by `begin` and filmed over `span` (s on its song): its frames as moments named `wake-<n>`. */
+async function filmed(lab: Lab, begin: () => Promise<void>, span: { from: number; to: number }): Promise<Report> {
   const problems: string[] = [];
   const moments: Pictured[] = [];
   await lab.reduceMotion(false);
   await begin();
   if (wakeTime() === null) return { text: 'the waking never began', problems: ['film: E held began no waking'] };
   feedWake(labSong());
-  const reachMost = Math.ceil(WAKE_FILM.from * FRAME_RATE) + FRAME_RATE;
-  await lab.until(() => (wakeTime() ?? 0) >= WAKE_FILM.from, reachMost, 'film: the waking never reached its span');
+  const reachMost = Math.ceil(span.from * FRAME_RATE) + FRAME_RATE;
+  await lab.until(() => (wakeTime() ?? 0) >= span.from, reachMost, 'film: the waking never reached its span');
   // (each picture taken as the song reaches its time: `lab.screen` steps a frame of its own, and a picture every
   // four frames was one every five, the film a quarter too fast)
   const offAt: string[] = [];
   let furthest = 0;
-  const count = Math.floor((WAKE_FILM.to - WAKE_FILM.from) * WAKE_FILM.rate) + 1;
+  const count = Math.floor((span.to - span.from) * WAKE_FILM.rate) + 1;
   for (let n = 0; n < count; n++) {
-    const due = WAKE_FILM.from + n / WAKE_FILM.rate;
+    const due = span.from + n / WAKE_FILM.rate;
     await lab.until(() => (wakeTime() ?? due) >= due, FRAME_RATE, 'film: the waking stood still');
     const time = wakeTime();
     if (time === null) break;
@@ -88,10 +90,10 @@ async function filmed(lab: Lab, begin: () => Promise<void>): Promise<Report> {
     moments.push(await lab.screen(name, [`${time.toFixed(2)} s on the song`]));
   }
   feedWake(null);
-  const span = `${WAKE_FILM.from}-${WAKE_FILM.to} s`;
-  if (moments.length === 0) problems.push(`film: no frame of the waking's ${span}`);
+  const spanSaid = `${span.from}-${span.to} s`;
+  if (moments.length === 0) problems.push(`film: no frame of the waking's ${spanSaid}`);
   if (offAt.length) problems.push(`the key off the frame's middle past ${KEY_CLEAR} at ${offAt.join(', ')} s`);
-  const text = `filmed ${moments.length} frames of the waking, ${span} on its song; the key at most `
+  const text = `filmed ${moments.length} frames of the waking, ${spanSaid} on its song; the key at most `
     + `${furthest.toFixed(2)} of the way to the frame's edge`;
   return { text, problems, moments };
 }

@@ -47,6 +47,7 @@ import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
 import { RUINS_WAKE } from '../../../src/world/trials/stairWake';
 import { plantVanish, rubbleFlight, rubbleInWay } from './rubbleAside';
 import { stand } from './houses';
+import { archWhole } from './archWhole';
 import { handsClose, type HandMoment } from './sceneHands';
 import { keyOnPalm } from './keyOnPalm';
 import {
@@ -63,6 +64,10 @@ export interface RuinsWakeOptions {
   canary: RuinsWakeCanary | null;
   /** the waking filmed at its real pace, begun as a player begins it, and nothing else read */
   film?: boolean;
+  /** with `film`: the stones flying home filmed, not the key carried to the lock */
+  stones?: boolean;
+  /** the arch of the woken gate alone, read and pictured */
+  arch?: boolean;
 }
 
 /** when the smoothness is read from (s on the song: the first lost stone lifting and flying home) */
@@ -94,6 +99,12 @@ const VIEWS = [
   { name: 'door', eye: [0.8, -1.2, -1.5], at: [0, -2.0, -6.0] },
   // (round 26: high over the court, the whole door area and both sides of the stair, where the rubble rests)
   { name: 'above', eye: [0.4, 11, 0.6], at: [0, -1.0, -4.4] },
+] as const satisfies readonly View[];
+
+/** the gate's arch from over the sunken door, and close from under its west side, as a player looks up at it */
+const ARCH_VIEWS = [
+  { name: 'door', eye: [0, 3.2, -7], at: [0, 4.0, 0.5] },
+  { name: 'west', eye: [0.4, 1.7, 4.2], at: [-2.2, 4.0, 0.5] },
 ] as const satisfies readonly View[];
 
 /** the quest's API where the game sets it */
@@ -175,13 +186,13 @@ async function keySeen(lab: Lab, lines: string[], problems: string[]): Promise<v
   }
 }
 
-/** The stair pictured from each of `VIEWS` by the free camera (the game frozen meanwhile), labelled `state`. */
-async function pictured(lab: Lab, state: string): Promise<Pictured[]> {
+/** The stair pictured from each of `views` by the free camera (the game frozen meanwhile), labelled `state`. */
+async function pictured(lab: Lab, state: string, views: readonly View[] = VIEWS): Promise<Pictured[]> {
   const shots: Pictured[] = [];
   setFreeCam(true);
   if (!freeCamOn()) throw new Error('lab: ruinswake: the free camera never came on (a dev build has it)');
   try {
-    for (const view of VIEWS) {
+    for (const view of views) {
       const eye = world(view.eye), at = world(view.at);
       const dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
       placeFreeCam(eye, Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)));
@@ -393,13 +404,27 @@ async function skipCanary(lab: Lab): Promise<Report> {
   return { text: lines.join('\n'), problems };
 }
 
+/** The ruins woken at once, and their gate's arch alone read and pictured at noon (`--arch`). */
+async function archAlone(lab: Lab, api: TrialsQuestApi): Promise<Report> {
+  const lines: string[] = [], problems: string[] = [];
+  api.setRuins('awake');
+  await atStair(lab);
+  holdHour(12);
+  await lab.step(SETTLE);
+  archWhole(lines, problems);
+  const moments = await pictured(lab, 'arch', ARCH_VIEWS);
+  holdHour(null);
+  return { text: lines.join('\n'), problems, moments };
+}
+
 export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   const api = quest(), stair = RUINS_WAKE.stair;
   if (!stair) throw new Error('lab: ruinswake: the ruins\' stair was never built');
   const count = stair.runes.count;
   holdHour(22);
-  if (options.film) return filmWake(lab, () => beginForReal(lab), options.canary === 'lead');
+  if (options.arch) return archAlone(lab, api);
+  if (options.film) return filmWake(lab, () => beginForReal(lab), options.canary === 'lead', Boolean(options.stones));
   // --- dormant ---
   api.setRuins('dormant');
   const isOpen = RUINS_WAKE.isOpen, dormantCanary = options.canary === 'dormant';
@@ -543,6 +568,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   const lost = stair.wake.lost.length;
   if (alive.stonesHome < lost) asleep.push(`${alive.stonesHome}/${lost} stones home`);
   if (alive.rubble) asleep.push('the fallen stone still there');
+  archWhole(lines, problems);
   if (asleep.length) problems.push(`the woken ruins: ${asleep.join(', ')}`);
   moments.push(...await pictured(lab, 'alive'));
   // (and at noon, where the rubble's rest can be judged: round 26, Kenneth's picture of the door by day)

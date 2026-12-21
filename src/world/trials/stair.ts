@@ -483,12 +483,16 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
       runes.push(runeOn(drum, deep, RUNE_ON.drum, runeRng));
     }
     if (i === 0) {
-      const capital = block(node, stone.ashlar, PILLAR.side + 0.22, 0.24, PILLAR.side + 0.22, x, 0.32 + tall + 0.12, z);
+      // (of the pillar's pale stone: of the dark ashlar it was lost against the hall's wall behind it, and the arch
+      // read as a stone short at each end)
+      const capital = block(node, stone.coping, PILLAR.side + 0.22, 0.24, PILLAR.side + 0.22, x, 0.32 + tall + 0.12, z,
+        0, { whole: true });
       // (the arch's first stones springing toward the other pillar, the rest of it fallen)
       // (on a flattened arch from pillar to pillar, its middle over the stair's: x = R cos a, y over the springing)
       const spring = 0.32 + tall + 0.24;
       // (two stones: a third, as built, stood out past the second with nothing under it, round 26's "loose block
-      // hanging"; its seed is still drawn, so no block laid after it wears otherwise)
+      // hanging"; it's among the stones that fly home as the ruins wake, `buildWake`. Its seed is still drawn, so no block
+      // laid after it wears otherwise)
       const springing: Mesh[] = [];
       for (let v = 0; v < 3; v++) {
         if (v === 2) {
@@ -497,7 +501,7 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
         }
         const a = Math.PI - (v + 0.5) * 0.22;
         const mesh = block(node, stone.coping, 0.5, 0.42, PILLAR.side - 0.06, Math.cos(a) * PILLAR.out,
-          spring + 0.21 + Math.sin(a) * PILLAR.out * 0.55, z);
+          spring + 0.21 + Math.sin(a) * PILLAR.out * 0.55, z, 0, { whole: true });
         mesh.rotation.z = a - Math.PI / 2;
         springing.push(mesh);
       }
@@ -583,7 +587,7 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   yield;
   const wake = buildWake(node, {
     coping: stone.coping, ashlar: stone.ashlar,
-    block: (parent, m, w, h, d, x, y, z) => block(parent, m, w, h, d, x, y, z),
+    block: (parent, m, w, h, d, x, y, z, worn) => block(parent, m, w, h, d, x, y, z, 0, worn),
   }, { door: DOOR, pillar: PILLAR, foot: STAIR_FOOT, back: STAIR_BACK });
   const per = (glyphs.geometry.index?.count ?? glyphs.geometry.attributes.position.count) / ranked.length;
   return {
