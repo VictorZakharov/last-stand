@@ -159,6 +159,7 @@ export function playVoice(speaker: Speaker, scene: Scene, line: Recording | null
       }
       const source = ctx.createBufferSource(), gain = ctx.createGain();
       source.buffer = buffer;
+      if (scene === 'farewell' || scene === 'chessFarewell') gain.gain.value = 1.32;
       space ??= new VoiceRoom(room, output);
       placeVoice(space, speaker, true);
       source.connect(gain).connect(space.input);
