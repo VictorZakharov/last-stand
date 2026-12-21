@@ -30,9 +30,10 @@ import {
 import * as shapes from '../engine/api/shapes/index.ts';
 import type { SightDoor, SightRoof, SightWall } from '../core/sight';
 import {
-  CAMPFIRE, CAMPFIRE_LOGS, CHEST, CHRONICLE, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, PORTICO, RACK, STEP_RISE, TERRACE, YARD, exitPlace, portalPlace,
-  type Cottage, type Spot,
+  CAMPFIRE, CAMPFIRE_LOGS, CHEST, CHRONICLE, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, PORTICO, RACK, STEP_RISE, TERRACE, YARD, YARD_DUMMIES, exitPlace, portalPlace,
+  yardToWorld, type Cottage, type Spot,
 } from '../data/village';
+import { YARD_DRESSING } from '../data/yardDressing';
 import { grown } from '../data/villageGrown';
 import { SKY_LIGHT_FAR, sunHeight } from './skyClock';
 import { NIGHT, NOON, TWILIGHT, VILLAGE_ENV, lookAt, villageDaylight } from './villageLook';
@@ -895,7 +896,7 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   for (const { light } of stair) lights.push(light);
   // (the stair's lamps lit as the street lamps are, and casting as they do: lit by a point light of their own, dim
   // and never casting, the hero by one cast "no shadows FROM LIGHT, only from moon")
-  const lamps = [...stair, ...stillBuilt(scene, () => buildStreetLamps(scene, M, obstacles))];
+  const lamps = [...stair, ...stillBuilt(scene, () => [...buildStreetLamps(scene, M, obstacles), ...buildYardLamps(scene, M, obstacles)])];
   const lanterns = lamps.map(({ lantern }) => lantern);
   pools.place(lanterns);
   updaters.push(lampDust(lanterns, pools));
@@ -1310,6 +1311,32 @@ function roadStrip(line: readonly Spot[], width: number, m: Material, seed: numb
   return mesh;
 }
 
+/** The yard's ground: trodden thin, a tuft left along the fence where no foot comes, worn to the earth where they train
+ *  (the way in from the gate, the sparring ring, round each dummy, before the targets, the stone and the posts). */
+function wearYard(mask: MeadowMask): void {
+  const { halfX, halfZ, turn, gateAt } = YARD, { ring, butts, stone, pell, quintain, toeBoard, table } = YARD_DRESSING;
+  const over = (inset: number, left: number): void => mask.clearRect(
+    YARD.x - halfX + inset, YARD.z - halfZ + inset, YARD.x + halfX - inset, YARD.z + halfZ - inset, left, turn);
+  over(0, 0.8);
+  over(0.4, 0.5);
+  const worn = (x: number, z: number, r: number, left: number): void => mask.clearCircle(...yardToWorld(x, z), r, left);
+  const way = (points: readonly Spot[], width: number, left: number): void =>
+    mask.clearPath(points.map(([x, z]) => yardToWorld(x, z)), width, left);
+  way([[gateAt, -halfZ], [gateAt + 0.6, -5], ring.at], 1.7, 0.45);
+  way([ring.at, toeBoard.at], 1.3, 0.55);
+  way([[gateAt, -5.6], [table.at[0], -5.9]], 1.0, 0.6);
+  worn(...ring.at, ring.r - 0.1, 0.3);
+  for (const [x, z] of YARD_DUMMIES) {
+    mask.clearCircle(x, z, 1.5, 0.55);
+    mask.clearCircle(x, z, 0.95, 0.3);
+  }
+  for (const { at } of butts) worn(at[0] - 0.5, at[1], 1.0, 0.45);
+  way([[toeBoard.at[0] - 0.4, toeBoard.at[1] - 1.5], [toeBoard.at[0] - 0.4, toeBoard.at[1] + 1.5]], 0.9, 0.35);
+  worn(stone.at[0] + 0.9, stone.at[1], 1.5, 0.2);
+  worn(pell.at[0], pell.at[1] - 0.6, 1.0, 0.35);
+  worn(quintain.at[0] + 0.6, quintain.at[1] - 0.6, 1.2, 0.35);
+}
+
 /** Where grass grows: everywhere but the roads, the square, what's built and where feet wear it (the footpaths, the
  *  yard, round the campfire, the trees' feet). */
 function meadowMask(trees: readonly TreeSpot[]): MeadowMask {
@@ -1336,7 +1363,7 @@ function meadowMask(trees: readonly TreeSpot[]): MeadowMask {
   // (the hall of heroes' footing past the terrace's back: blades grew under its stone)
   mask.clearRect(X - HALL.half - 0.6, HALL.wall - HALL.half + HALL.inHalf - 0.6, X + HALL.half + 0.6, TERRACE.back);
   mask.clearRect(X - TERRACE.stairHalf - 0.3, TERRACE.front, X + TERRACE.stairHalf + 0.3, TERRACE.stairFoot + 0.4);
-  mask.clearRect(YARD.x - YARD.halfX, YARD.z - YARD.halfZ, YARD.x + YARD.halfX, YARD.z + YARD.halfZ, 0.4, YARD.turn);
+  wearYard(mask);
   for (const c of COTTAGES) {
     const w = (COTTAGE.w / 2 + 0.5) * c.size, d = (COTTAGE.d / 2 + 0.5) * c.size;
     mask.clearRect(c.x - w, c.z - d, c.x + w, c.z + d, 0, c.facing);
@@ -2959,11 +2986,7 @@ function buildYard(parent: Node, wall: Wall, M: Mats): void {
     light.position.set(px, YARD_GATE.up, n0);
     scene.add(light);
   }
-  // a rack of practice weapons against the fence's south side, and straw bales
-  for (let k = 0; k < 3; k++) {
-    const bale = block(scene, 1.1, 0.55, 0.6, x + halfX - 1.0, 0, n1 - 0.6 - k * 0.7, M.yardFloor, 0.5, 0.1 * k);
-    bale.castShadow = true;
-  }
+  // (what it's dressed with, its bales among it: world/places/yard.ts)
   // (each post, its two caps and each rail a box of its own: drawn so, the fence was 95 draws of the square's frame,
   // 143 meshes no batch could join; one a material now)
   mergeChildren(scene);
@@ -3253,6 +3276,14 @@ function buildStreetLamps(scene: Node, M: Mats, obstacles: Obstacle[]): { lanter
   return spots.map((spot) => ({
     lantern: lampPost(scene, spot.x, spot.z, spot.turn, M, obstacles), post: [spot.x, spot.z],
   }));
+}
+
+/** The training yard's two lamps, outside its fence, their lanterns hung over it (`YARD_DRESSING.lamps`). */
+function buildYardLamps(scene: Node, M: Mats, obstacles: Obstacle[]): { lantern: Vec3; post: [number, number] }[] {
+  return YARD_DRESSING.lamps.map(({ at, into }) => {
+    const [x, z] = yardToWorld(...at), [ix, iz] = yardToWorld(at[0] + into, at[1]);
+    return { lantern: lampPost(scene, x, z, Math.atan2(iz - z, ix - x), M, obstacles), post: [x, z] };
+  });
 }
 
 // --- the trees ------------------------------------------------------------------------------------------------------

@@ -17,6 +17,7 @@ import {
   CAMPFIRE, CAMPFIRE_LOGS, COTTAGES, ENTRANCES, GAP_HALF, HALL, TERRACE, VILLAGE_OBJECTS, YARD, YARD_DUMMIES,
   YARD_DUMMY_FACING, portalPlace, type Spot,
 } from '../data/village';
+import { YARD_DRESSING, type YardPiece } from '../data/yardDressing';
 import { RING as FIRE_RING } from '../world/fireRing';
 import { FOUNTAIN } from '../world/fountain';
 import {
@@ -55,6 +56,7 @@ const ROOF = { cottage: '#8c5236', tomb: '#85817a', eave: 'rgba(20,12,6,.85)' };
  *  "also training dummies missing on minimap") */
 const YARD_LOOK = {
   earth: '#80673f', scuff: 'rgba(58,40,22,.32)', rail: '#3a2716', post: '#73512c', straw: '#cfb067', arms: '#a57c48',
+  ring: 'rgba(160,152,136,.75)', stone: '#77757a', paint: '#8c2a20', water: '#3c5a66',
 };
 /** a dummy as drawn: its straw body's radius and its arms' half reach (m) */
 const DUMMY = { body: 0.3, arms: 0.75, post: 0.09 };
@@ -293,18 +295,46 @@ function drawYard(c: CanvasRenderingContext2D, s: number): void {
     c.fillStyle = YARD_LOOK.rail;
     c.fillRect((gateAt + side * gate) * s - gatePost / 2, -halfZ * s - gatePost / 2, gatePost, gatePost);
   }
-  for (let k = 0; k < 3; k++) {
-    c.save();
-    c.translate((halfX - 1.0) * s, (halfZ - 0.6 - k * 0.7) * s);
-    c.rotate(-0.1 * k);
-    c.fillStyle = YARD_LOOK.rail;
-    c.fillRect(-0.6 * s, -0.33 * s, 1.2 * s, 0.66 * s);
-    c.fillStyle = YARD_LOOK.straw;
-    c.fillRect(-0.55 * s, -0.28 * s, 1.1 * s, 0.56 * s);
-    c.restore();
-  }
+  drawYardDressing(c, s);
   c.restore();
   for (const [x, z] of YARD_DUMMIES) drawDummy(c, s, x, z);
+}
+
+/** What the yard is dressed with, in its own frame (data/yardDressing.ts): the sparring ring, the targets, the standing
+ *  stone, the posts, the table, the barrels and the bales. */
+function drawYardDressing(c: CanvasRenderingContext2D, s: number): void {
+  const { ring, butts, stone, quintain, pell, table, tally, water, wasters, bales } = YARD_DRESSING;
+  c.strokeStyle = YARD_LOOK.ring;
+  c.lineWidth = Math.max(0.7, 0.2 * s);
+  c.beginPath();
+  c.arc(ring.at[0] * s, ring.at[1] * s, ring.r * s, 0, Math.PI * 2);
+  c.stroke();
+  const slab = ({ at, facing }: YardPiece, w: number, d: number, fill: string): void => {
+    c.save();
+    c.translate(at[0] * s, at[1] * s);
+    c.rotate(-facing);
+    c.fillStyle = YARD_LOOK.rail;
+    c.fillRect((-w / 2 - 0.05) * s, (-d / 2 - 0.05) * s, (w + 0.1) * s, (d + 0.1) * s);
+    c.fillStyle = fill;
+    c.fillRect(-w / 2 * s, -d / 2 * s, w * s, d * s);
+    c.restore();
+  };
+  const round = ([x, z]: Spot, r: number, fill: string): void => {
+    dot(c, s, x, z, (r + 0.05) * s, YARD_LOOK.rail);
+    dot(c, s, x, z, r * s, fill);
+  };
+  for (const butt of butts) {
+    slab(butt, 1.2, 0.3, YARD_LOOK.straw);
+    slab(butt, 0.4, 0.3, YARD_LOOK.paint);
+  }
+  slab(stone, 1.0, 0.45, YARD_LOOK.stone);
+  slab(quintain, 2.2, 0.14, YARD_LOOK.post);
+  round(pell.at, 0.18, YARD_LOOK.arms);
+  slab(table, 1.7, 0.6, YARD_LOOK.arms);
+  slab(tally, 1.4, 0.2, YARD_LOOK.post);
+  round(water, 0.33, YARD_LOOK.water);
+  round(wasters, 0.31, YARD_LOOK.arms);
+  for (const bale of bales) slab(bale, 1.08, 0.56, YARD_LOOK.straw);
 }
 
 /** A training dummy from above: its arms across the way it faces, its straw body ringed dark over them. */
