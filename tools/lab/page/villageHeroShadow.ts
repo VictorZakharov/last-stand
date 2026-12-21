@@ -326,6 +326,10 @@ export async function heroShadowByLamp(lab: Lab, canary: boolean): Promise<Light
 const BETWEEN_MOST = 24;
 const ALONG = [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7];
 const LEAST_PAVED = 7;
+/** the farthest he's read from either lamp (m): past it the far lamp's shadow of him has faded, as the shares above
+ *  say. Lamps 2 and 7 have too little paving at halfway, and he was read 0.3 of the way, 9.7 m from lamp 7, whose
+ *  shadow took 2% there (lamps 1 and 7 at 7.8 m took 13%): such a pair is left out, as one with no paving is */
+const FARTHEST_READ = 8.5;
 
 /** Two lamps and the spots between them where those two are the nearest lamps (the two casting there). */
 interface Pair { lamps: [number, number]; spots: Vec3[] }
@@ -345,6 +349,7 @@ function spotsBetween(a: number, b: number): Vec3[] {
     spot.y = groundHeight(spot.x, spot.z);
     const farthest = Math.max(off(lanterns[a], spot), off(lanterns[b], spot));
     const nearer = lanterns.some((lamp, i) => i !== a && i !== b && off(lamp, spot) < farthest);
+    if (farthest > FARTHEST_READ) continue;
     const paving = [a, b].every((i) => pavedBehind(spot, lanterns[i]).length >= LEAST_PAVED);
     if (!nearer && paving) spots.push(spot);
   }
@@ -367,7 +372,13 @@ function pairsToStandBetween(): Pair[] {
 
 /** Two lamps' readings, the most his shadow takes behind him away from each, as he stands between them, and the
  *  most his moon shadow takes of a patch's light there. */
-interface BetweenRead { lamps: [number, number]; his: [number, number] | null; moon: number | null }
+interface BetweenRead { lamps: [number, number]; his: [number, number] | null; moon: number | null; off?: string }
+
+/** How far he stands from each of two lamps (m), as a reading says it. */
+function offEach(a: Vec3, b: Vec3): string {
+  const at = G.player.pos;
+  return `${Math.hypot(a.x - at.x, a.z - at.z).toFixed(1)}/${Math.hypot(b.x - at.x, b.z - at.z).toFixed(1)} m`;
+}
 
 /** The hero halfway between every two lamps near each other at midnight: his shadow from each (from play, "supposed
  *  to be 2 shadows here, right ? from both lights"). `canary` stops him casting for the last pair's second lamp's
@@ -401,7 +412,7 @@ export async function heroShadowBetweenLamps(lab: Lab, canary: boolean): Promise
       const hisA = mostHeTakes(lab, pavedBehind(G.player.pos.clone(), lanterns[a]), casts, false);
       const hisB = mostHeTakes(lab, fromB, casts, planted);
       const moon = mostOfTheMoon(lab, behindFromMoon(G.player.pos.clone()), casts, false);
-      read.push({ lamps: [a, b], his: [hisA, hisB], moon });
+      read.push({ lamps: [a, b], his: [hisA, hisB], moon, off: offEach(lanterns[a], lanterns[b]) });
     }
   } finally {
     holdShadowsOnMove('level');
@@ -414,8 +425,8 @@ export async function heroShadowBetweenLamps(lab: Lab, canary: boolean): Promise
 
 /** The readings between lamps as lines and problems; with `canary`, whether the last pair's second was missing. */
 function betweenChecked(read: BetweenRead[], canary: boolean): LightsChecked {
-  const each = read.map(({ lamps: [a, b], his, moon }) => his === null ? `${a}|${b} no stand`
-    : `${a}|${b} ${his.map(percent).join('/')} moon ${percent(moon)}`);
+  const each = read.map(({ lamps: [a, b], his, moon, off }) => his === null ? `${a}|${b} no stand`
+    : `${a}|${b} ${his.map(percent).join('/')} moon ${percent(moon)} (${off} off)`);
   const line = `hero's two lamp shadows: between two lamps, the most each one's shadows take of a patch behind him `
     + `away from it while he casts, over while he doesn't, and the most his moon shadow takes of a patch's light: `
     + `${each.join(', ')}`;

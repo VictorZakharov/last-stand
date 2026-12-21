@@ -20,11 +20,13 @@ function roundApart(a: number, b: number): number {
   return Math.min(apart, 1 - apart);
 }
 
-/** The front wall's walling: its meshes drawn in the material most of it is (the largest's). */
+/** The front wall's walling: its meshes drawn in the material of its tallest, the walling up to the eaves. By the
+ *  largest box, the doorway's stones in and out (#1541's portico, merged as one coping mesh 12.4 m by 5.4 by 1.3)
+ *  outweighed the wall's 11.2 by 6.5 by 0.6, and their box-laid map read as walling 49.8% of a tile out. */
 function wallingOf(front: Node): Mesh[] {
   const meshes: Mesh[] = [];
   front.traverse((o) => { if ((o as Mesh).isMesh) meshes.push(o as Mesh); });
-  const size = (m: Mesh): number => boundsOf(m).getSize(new Vec3()).lengthSq();
+  const size = (m: Mesh): number => boundsOf(m).getSize(new Vec3()).y;
   const largest = meshes.reduce((a, b) => (size(a) >= size(b) ? a : b));
   return meshes.filter((m) => m.material === largest.material);
 }

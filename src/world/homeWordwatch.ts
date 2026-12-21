@@ -7,6 +7,7 @@ import { box, drum, keepApart, pedestal, stoolSeatOf, type Build, type Mats } fr
 import { placeHomeWatch, registerHomeStool, stoolAngle } from './wordwatchSeats';
 import { joinParts } from './stool';
 import { woodTint } from './woodTint';
+import { standing, walkedPast } from './solids';
 import { roundTop } from './tavernJoinery';
 
 // The ray that seats the hero reads this cushion alone. Crown the centre at
@@ -93,6 +94,8 @@ function chairAt(g: Node, a: number, wood: Mats, cloth: LitMaterial) {
   chairBack(chair, wood, cloth);
   joinParts(chair, [top]);
   keepApart(chair);
+  // (walked past as the room's stools are, `stoolSeat`: a circle of its own as its seat, none among the obstacles)
+  walkedPast(chair);
   return stoolSeatOf({ group: chair, top }, x, z);
 }
 
@@ -115,7 +118,7 @@ function homeWordwatch({ M, obstacles }: Build, g: Node): void {
   g.add(table, idle);
   const wood = { ...M, oak: woodTint(M.oak, 0xe9c390), timber: woodTint(M.timber, 0x784533) };
   const cloth = new LitMaterial({ color: 0x244d82, roughness: .92 });
-  pedestal(table, wood, 0, 0, 2 * r, obstacles, top - .012);
+  pedestal(table, wood, 0, 0, 2 * r, top - .012);
   // A turned base with a blue apron and paired brass fillets.
   drum(table, .115, .26, .19, 0, .055, 0, wood.timber, 12);
   drum(table, .112, .112, .29, 0, .24, 0, wood.oak, 12);
@@ -124,8 +127,8 @@ function homeWordwatch({ M, obstacles }: Build, g: Node): void {
   drum(table, .705, .695, .052, 0, .641, 0, cloth, 64);
   for (const y of [.634, .684]) drum(table, .712, .709, .01, 0, y, 0, M.brass, 64);
   roundTop(table, wood, 0, top, 0, r, wood.oak, wood.timber, true);
+  const [base] = standing(table, g, obstacles, { one: true });
   keepApart(table, true);
-  const base = obstacles[obstacles.length - 1];
   // A common back on every card. No deal or private textures until play.
   box(idle, 1.14, .012, .68, 0, top, 0, M.brass);
   box(idle, 1.12, .004, .66, 0, top + .012, 0, M.dark);

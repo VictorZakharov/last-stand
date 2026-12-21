@@ -1241,6 +1241,15 @@ const cameraWallOf = {
 };
 type CameraWall = typeof cameraWallOf;
 
+/** For a harness (`lab village --only cameraBeforeWalls`): while `on`, where the over-the-shoulder camera stood after
+ *  each of the steps that move it in the frame drawn last (a jerk in the hall's doorway was one step's push flipping
+ *  between frames: the near plane's off a seam of two faces). */
+export const BOOM_SAID = { on: false, steps: [] as { step: string; at: [number, number, number] }[] };
+/** The camera's place after `step`, said for a harness while it asks. */
+function saidStep(step: string, at: Vec3): void {
+  if (BOOM_SAID.on) BOOM_SAID.steps.push({ step, at: [at.x, at.y, at.z] });
+}
+
 /** The boom back from `pivot` along the view, short of the first wall or elevated floor the line to the camera meets. */
 function boomClear(pivot: Vec3, x: number, chest: number, z: number, dt: number): number {
   const wall = cameraWall();
@@ -1336,6 +1345,7 @@ function nearClear(camera: Vec3, sy: number, cy: number, fov: number): number {
   const checkFloor = !boomThrough && !floorHeroOnly;
   if ((!wall && !checkFloor) || farNearKept) return FAR_NEAR;
   keepOffPosts(G.arena?.place, camera, POST_ROOM);
+  saidStep('posts', camera);
   _nearRight.set(cy, 0, -sy);
   if (wall) {
     // (either side, and an eave over it)
@@ -1344,6 +1354,7 @@ function nearClear(camera: Vec3, sy: number, cy: number, fov: number): number {
       if (way === 0) _nearWay.set(0, 1, 0);
       if (!wall.cast(camera, _boomAt.copy(camera).addScaledVector(_nearWay, SIDE_REACH), _boomHit)) continue;
       camera.addScaledVector(_nearWay, Math.min(0, _boomHit.t * SIDE_REACH - SIDE_ROOM));
+      saidStep('side', camera);
     }
   }
   _nearUp.crossVectors(_nearRight, _fwd);
@@ -1353,8 +1364,11 @@ function nearClear(camera: Vec3, sy: number, cy: number, fov: number): number {
   for (const [x, y] of NEAR_POINTS) {
     _nearWay.copy(_fwd).addScaledVector(_nearRight, x * wide).addScaledVector(_nearUp, y * high).multiplyScalar(FAR_NEAR);
     if (wall && wall.cast(camera, _boomAt.copy(camera).add(_nearWay), _boomHit)) {
-      // (off what slopes over it, an eave, as the plane comes no nearer than BOOM_NEAR)
-      camera.addScaledVector(_boomHit.normal, Math.max(0, NEAR_HELD - _boomHit.t) * _nearWay.length());
+      // (off what slopes over it, an eave, as the plane comes no nearer than BOOM_NEAR: back along the ray, by its
+      // distance alone; along the face's normal, a ray at a seam of two faces met at one distance flipped its push, and
+      // in the hall's doorway the camera jumped 5 cm in a frame, "never settling", `lab village --only cameraBeforeWalls`)
+      camera.addScaledVector(_nearWay, -Math.max(0, NEAR_HELD - _boomHit.t));
+      saidStep('corner', camera);
       share = Math.min(share, Math.max(_boomHit.t, NEAR_HELD));
     }
     // (and short of a column it would cut, which the wall's casts never meet: at 0.5 m a column a hand before the
@@ -1441,20 +1455,26 @@ export function updateCamera(dt: number, focus: Vec3, height: number, floor = 0)
       // moved it, the boom changed where it stands, which changed the boom, and in the doorway it jerked 0.65 m a frame,
       // "camera starts to jerk back and forth, never settling")
       _pivot.set(focus.x + cy * side, floor + height * 0.82, focus.z - sy * side);
+      if (BOOM_SAID.on) BOOM_SAID.steps.length = 0;
       shoulderClear(_pivot, focus.x, focus.z);
+      saidStep('pivot', _pivot);
       const boom = boomClear(_pivot, focus.x, floor + height * 0.7, focus.z, dt);
       const over = overHead();
       _pivot.x += (focus.x - _pivot.x) * over;
       _pivot.z += (focus.z - _pivot.z) * over;
       _pivot.y += BOOM_RISE * over;
       cam.position.copy(_pivot).addScaledVector(_fwd, -boom);
+      saidStep('boom', cam.position);
       cameraClear(cam.position, focus.x, floor + height * 0.7, focus.z);
+      saidStep('wall', cam.position);
       const floorLimit = (cx: number, cz: number): number =>
         (floorHeroOnly ? floor : Math.max(floor, cameraFloorAt(cx, cz))) + CAMERA_FLOOR_CLEAR;
       cam.position.y = Math.max(floorLimit(cam.position.x, cam.position.z), cam.position.y);
       headClear(cam.position, focus.x, floor + height * HEAD_AT, focus.z);
+      saidStep('head', cam.position);
       near = Math.min(0.5 + (BOOM_NEAR - 0.5) * over, nearClear(cam.position, sy, cy, fov + BOOM_WIDER * over));
       fov += BOOM_WIDER * over;
+      saidStep('near', cam.position);
       // (and on his side of the wall again after the near plane's moves: by the grown village's palisade it stood a hand
       // before a log, the side's cast moved it along the row into a slit between two, and the plane's cast from there
       // met the log's back and pushed it out through, the palisade between it and him: `lab village --only

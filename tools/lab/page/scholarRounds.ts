@@ -21,7 +21,8 @@ import type { Rounds } from '../../../src/world/scholarRounds';
 import { jointsOf, offHero } from './scholar';
 import { HOOD, scholarPlant } from '../../../src/entities/models/scholar';
 import { GRIP_SHUT, roundsPlant } from '../../../src/world/scholarRounds';
-import { CASE_R, type LadderPart } from '../../../src/world/houses/library';
+import type { LadderPart } from '../../../src/world/houses/library';
+import { study } from '../../../src/world/studyBooks';
 import { SCHOLAR_DOES } from '../../../src/data/houses/library';
 import type { Obstacle } from '../../../src/types';
 import { CHAIR, TABLE_INTO_MOST, chairHandOff, chairRead, intoTable } from './scholarChair';
@@ -206,7 +207,7 @@ export function intoFurniture(s: Scholar, obstacles: readonly Obstacle[]): numbe
   // (his own table and chair aside: he handles his chair, drawing it out and pushing it in)
   const desk = s.root.parent!.getWorldPosition(new Vec3());
   for (const o of obstacles) {
-    if (o.r === CASE_R || Math.hypot(o.x - globe.x, o.z - globe.z) < 0.1 || Math.hypot(o.x - desk.x, o.z - desk.z) < OWN_DESK) continue;
+    if (study.cases.includes(o) || Math.hypot(o.x - globe.x, o.z - globe.z) < 0.1 || Math.hypot(o.x - desk.x, o.z - desk.z) < OWN_DESK) continue;
     for (const p of points) if (p.y < o.h - 0.01) into = Math.max(into, o.r - Math.hypot(p.x - o.x, p.z - o.z));
   }
   return into;
@@ -449,7 +450,7 @@ export async function follow(lab: Lab, s: Scholar, rounds: Rounds, canary: boole
    *  down as the wide bell hung, a frame as he looks a book over */
   let mouthOff = 0, mouthAt = '', linenOut = 0, linenAt = '';
   let tableInto = 0, tableAt = '', chairFloor = 0, chairInto = 0, chairAt = '', chairMoved = 0, chairHand = 0, chairHandAt = '', chairOutMost = 0, chairWas = -1;
-  const cases = G.arena.obstacles.filter((o) => o.r === CASE_R);
+  const cases = study.cases;
   const held = G.scene.getObjectByName('library held book') as Mesh;
   const obstacles = G.arena.obstacles.filter((o) => o !== rounds.body);
   const joints = jointsOf(s), before = joints.map((o) => o.quaternion.clone());

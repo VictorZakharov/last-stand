@@ -9,6 +9,7 @@
 import { Mesh, Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
+import * as renderer from '../../../src/core/renderer';
 import { boomKeepsShoulder, boomStandsBehind, faceCamera, lookBy } from '../../../src/core/renderer';
 import { hideBodyNearCamera } from '../../../src/entities/viewModel';
 import { HIDDEN_LAYER } from '../../../src/core/layers';
@@ -124,14 +125,52 @@ export function wallAlong(from: { x: number; z: number }, angle: number, foliage
   return new Vec3(x, floor, z);
 }
 
-/** The most the camera moves in a frame while nothing else does (m). */
-async function mostMoved(lab: Lab): Promise<number> {
-  const last = G.camera.position.clone();
+/** The steps that move the camera, as the game says them while asked (none on a commit without them, an A/B's). */
+const boomSaid = (renderer as Partial<typeof renderer>).BOOM_SAID;
+
+/** How far each step moved the camera in the frame drawn last, all its moves together. */
+function stepPushes(): Map<string, Vec3> {
+  const pushes = new Map<string, Vec3>();
+  const steps = boomSaid?.steps ?? [];
+  for (let index = 1; index < steps.length; index++) {
+    const { step, at } = steps[index];
+    const push = pushes.get(step) ?? new Vec3();
+    pushes.set(step, push.add(new Vec3(...at)).sub(new Vec3(...steps[index - 1].at)));
+  }
+  return pushes;
+}
+
+/** The step whose push changed the most between two frames. */
+function stepChanged(before: Map<string, Vec3>, after: Map<string, Vec3>): string {
+  const none = new Vec3();
   let most = 0;
-  await lab.step(WATCHED, undefined, () => {
-    most = Math.max(most, G.camera.position.distanceTo(last));
-    last.copy(G.camera.position);
-  });
+  let name = '';
+  for (const step of new Set([...before.keys(), ...after.keys()])) {
+    const change = (before.get(step) ?? none).distanceTo(after.get(step) ?? none);
+    if (change <= most) continue;
+    most = change;
+    name = step;
+  }
+  return name;
+}
+
+/** The most the camera moves in a frame while nothing else does (m), and the step that moved it so. */
+async function mostMoved(lab: Lab): Promise<{ moved: number; step: string }> {
+  const last = G.camera.position.clone();
+  let most = { moved: 0, step: '' };
+  if (boomSaid) boomSaid.on = true;
+  try {
+    let before: Map<string, Vec3> | undefined;
+    await lab.step(WATCHED, undefined, () => {
+      const pushes = stepPushes();
+      const moved = G.camera.position.distanceTo(last);
+      if (moved > most.moved) most = { moved, step: before ? stepChanged(before, pushes) : '' };
+      last.copy(G.camera.position);
+      before = pushes;
+    });
+  } finally {
+    if (boomSaid) boomSaid.on = false;
+  }
   return most;
 }
 
@@ -158,8 +197,10 @@ export async function readSpot(lab: Lab, read: Read, at: Vec3, facing: number, l
   lookDown(down);
   await lab.step(SETTLE);
   read.spots++;
-  const moved = await mostMoved(lab);
-  if (moved > MOST_A_FRAME) read.unsteady.push(`${label} ${moved.toFixed(2)} m`);
+  const { moved, step } = await mostMoved(lab);
+  if (moved > MOST_A_FRAME) {
+    read.unsteady.push(`${label} ${moved.toFixed(2)} m${step ? ` by its ${step} step` : ''}`);
+  }
   const chest = G.player.obj.position.clone();
   chest.y += CHEST;
   const head = chest.clone();

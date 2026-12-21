@@ -12,6 +12,7 @@ import { buildRoomParchment } from '../parchments';
 import { cabinet as blockCabinet, movable } from '../../furniture/world/furnitureKit';
 import { deskFrame, stoolTrim } from '../../furniture/world/homeCarving';
 import { buildWarTable } from '../warTable';
+import { SOLID_BAND, standing } from '../solids';
 import { recordsDesk } from '../recordsDesk';
 import { placeCirclet } from '../trophies/circlet';
 import { placeMedallion } from '../trophies/medallion';
@@ -20,7 +21,7 @@ import { lieBook, shelveAsOne, shelvingOf } from '../books';
 import type { EnemyId } from '../../data/enemies';
 import {
   banner, begin, keepApart, type Board, BODY, bookcase, box, CANDLE, candle, chandelier, CHANDELIER_DROP, DISPLAY, drum,
-  framed, inkedPage, lantern, LANTERN, type Mats, onWall, parchment, rug,
+  framed, inkedPage, lantern, LANTERN, type Mats, onWall, parchment, piece, rug,
   stool, stoolSeatOf, table, writing, built, type Built, type Writing,
 } from '../rooms';
 
@@ -448,7 +449,6 @@ export function* build(group: Node): Generator<void, Built<RecordsBuilt>, undefi
   const { places } = movable(b, id, 'trophies', node => {
     const frame = onWall(node, id, 'east');
     delete frame.userData.againstWall;
-    blockCabinet(b, 'trophies', CABINET.high, id);
     const mounts = trophyPlaces(west, east, frame, M);
     // (Hollis's circlet, issue #929: lying on its cushion on a stand of its own on the cabinet's middle shelf, between
     // the trophies' stands, a brass ring round its top as theirs; its cushion's tassels hang clear of the stand's edge;
@@ -460,6 +460,7 @@ export function* build(group: Node): Generator<void, Built<RecordsBuilt>, undefi
     // easel in the middle of the top shelf, between the trophies' stands, half as big again as the curio, so it reads
     // across the room; hidden until it's taken, refreshed from the game)
     placeMedallion(frame, CABINET.x, SHELVES.top, CABINET.back + STAND.out - 0.02, MEDALLION_SCALE);
+    blockCabinet(b, 'trophies', CABINET.high, id, node);
     return mounts;
   });
   // (one lost page among the ledgers while the hunt shows it: world/parchments.ts)
@@ -485,7 +486,7 @@ export function* build(group: Node): Generator<void, Built<RecordsBuilt>, undefi
   yield;
   // (the war table on it, half in each room: where the trials are begun and battles set up, #995; from Kenneth's
   // review, "place war table at house -- Homestead, in middle somwhere")
-  movable(b, id, 'war', node => buildWarTable(node, M, WAR_TABLE_AT.x, WAR_TABLE_AT.z, obstacles));
+  movable(b, id, 'war', node => buildWarTable(node, M, WAR_TABLE_AT.x, WAR_TABLE_AT.z, obstacles, g));
   yield;
   const glassAt = b.updaters.length;
   // (its reader at +x, facing the wall: on the rug in the middle it stood in the way, from Kenneth's review of the one
@@ -513,12 +514,13 @@ export function* build(group: Node): Generator<void, Built<RecordsBuilt>, undefi
   // (a brass candlestand beside it, its candle at the book's height, on its front side: toward the back it stood
   // before the inner shield)
   const cx = LEDGER.x + 0.4, cz = LEDGER.z + 0.6;
-  drum(g, 0.12, 0.15, 0.04, cx, 0, cz, M.brass, 12);
-  drum(g, 0.018, 0.022, 1.12, cx, 0.04, cz, M.brass, 8);
-  drum(g, 0.06, 0.03, 0.04, cx, 1.16, cz, M.brass, 10);
-  candle(g, M, cx, 1.2, cz, 0.16, CANDLE);
-  obstacles.push({ x: cx, z: cz, r: 0.16, h: 1.3 });
-  obstacles.push({ x: LEDGER.x, z: LEDGER.z, r: 0.42, h: 1.2 });
+  const stand = piece(g, 'ledger candlestand');
+  drum(stand, 0.12, 0.15, 0.04, cx, 0, cz, M.brass, 12);
+  drum(stand, 0.018, 0.022, 1.12, cx, 0.04, cz, M.brass, 8);
+  drum(stand, 0.06, 0.03, 0.04, cx, 1.16, cz, M.brass, 10);
+  candle(stand, M, cx, 1.2, cz, 0.16, CANDLE);
+  standing(stand, g, obstacles, { one: true });
+  standing(lectern, g, obstacles, { one: true });
   // (the camera kept off the lectern and its book as off a wall: let into it, the book's slab filled the frame over the
   // back wall and read as cut through the trophy shield beyond, from Kenneth's review of #1076; arrows meet it too,
   // bodies are kept off by its circle)
@@ -532,7 +534,7 @@ export function* build(group: Node): Generator<void, Built<RecordsBuilt>, undefi
     const books = new Node();
     node.add(books);
     shelveAsOne(books, shelving);
-    blockCabinet(b, 'hallCase', 2.6, id);
+    blockCabinet(b, 'hallCase', 2.6, id, node);
   });
   // (raised over the great ledger's book on its lectern before it)
   const bests = writing(M, 512, 640, 1.1, 1.38);
@@ -543,7 +545,7 @@ export function* build(group: Node): Generator<void, Built<RecordsBuilt>, undefi
   chron.rotation.y = Math.PI / 2;
   g.add(chron);
   chronicleStand(chron, M);
-  obstacles.push({ x: -hx + 0.9, z: hz - 1.6, r: 0.32, h: 1.2 });
+  standing(chron, g, obstacles, { one: true });
   // --- the east wall: the board of feats, a reading desk with scrolls (no hearth: the living room's, in the one room) ---
   const DESK = 0;
   const feats = writing(M, 512, 640, 1.0, 1.25);
@@ -578,6 +580,9 @@ export function* build(group: Node): Generator<void, Built<RecordsBuilt>, undefi
       lieBook(ledgers, floor, x + (rng() - 0.5) * 0.05, k * 0.06, z + (rng() - 0.5) * 0.05, 0.06, 0.3 - k * 0.004, 0.22,
         (rng() - 0.5) * 0.6 + (k % 2 ? Math.PI : 0), rng);
     }
+    // (a stack a body doesn't step over is stood round, as the library's: its books are drawn with the room's, so its
+    // circle is from their own sizes, its bottom ledger's corners however it's turned, and the 2.5 cm it's laid off)
+    if (n * 0.06 >= SOLID_BAND.low) obstacles.push({ x, z, r: Math.hypot(0.3, 0.22) / 2 + 0.025, h: n * 0.06 });
   }
   shelveAsOne(g, ledgers);
   // (the boards, the pages and the plates written from the game, the trophies' cards and the hourglass on the page)

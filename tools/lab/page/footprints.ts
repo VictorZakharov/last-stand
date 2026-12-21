@@ -2,12 +2,14 @@
 // what's drawn of it (tools/lab, #1634's pilot of facts and what follows from them). Every drawn vertex of the seat
 // above its foot is read in the world, as the frame draws it: one outside every circle is where a body or a shot
 // passes through the prop. Its top over the circles' height is where a shot flies through it. Every battleground is
-// readied first, so the crypt's and the forest's seats are read beside the village's. `--canary` shrinks the first
+// readied first, so the crypt's and the forest's seats are read beside the village's, and every house's room (the
+// tavern's benches). `--canary` shrinks the first
 // seat's circles to half their size: the vertices left outside them must be found.
 import { InstancedMesh, Mat4, Mesh, Vec3, type Node } from './sceneApi.ts';
 import type { Lab, Report } from './lab';
 import { G } from '../../../src/state';
 import { readyEveryBiome } from '../../../src/game/biomeReady';
+import { readyEveryRoom } from '../../../src/game/rooms';
 import type { Seat } from '../../../src/world/seatKit';
 import type { Obstacle } from '../../../src/types';
 
@@ -82,23 +84,31 @@ function readSeat(seat: Seat, name: string): Read {
   };
 }
 
-/** The seats laid along a length (a stone's, a stool's and a chair's are a point; a fire's is its floor). */
+/** Every place's seats and every house's room's, by its name. */
+function seatsByPlace(): (readonly [string, readonly Seat[]])[] {
+  const places = (['village', 'crypt', 'forest'] as const).map((place) => [place, G.arena.seatsOf(place)] as const);
+  const rooms = Object.entries(G.arena.rooms).map(([id, room]) => [id, room?.seats ?? []] as const);
+  return [...places, ...rooms];
+}
+
+/** The seats laid along a length, a line sat on (a stone's, a stool's and a chair's are a point, whatever its
+ *  circles: a chess chair's are its own and its table's; a fire's is its floor). */
 function laidAlong(seats: readonly Seat[]): Seat[] {
   return seats.filter((seat) => {
     const drawn = !seat.ground && !seat.cushion && seat.circles.length > 0 && seat.outline.length > 0;
-    const long = seat.ax !== seat.bx || seat.az !== seat.bz || seat.circles.length > 1;
+    const long = seat.ax !== seat.bx || seat.az !== seat.bz;
     return drawn && long;
   });
 }
 
 export async function footprintsCheck(_lab: Lab, options: FootprintsOptions): Promise<Report> {
   await readyEveryBiome();
+  await readyEveryRoom();
   const lines: string[] = [];
   const problems: string[] = [];
-  const places = ['village', 'crypt', 'forest'] as const;
   let canaryLeft = options.canary;
-  for (const place of places) {
-    const seats = laidAlong(G.arena.seatsOf(place));
+  for (const [place, every] of seatsByPlace()) {
+    const seats = laidAlong(every);
     seats.forEach((seat, k) => {
       if (canaryLeft) {
         seat.circles = seat.circles.map((c) => ({ ...c, r: c.r / 2 }));

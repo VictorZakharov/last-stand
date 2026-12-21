@@ -19,6 +19,8 @@ import { RUST } from '../../../src/engine';
 import { countedFrame } from './villageHallCull';
 import { goInto, goOut } from './decorStand';
 import type { LightsChecked } from './villageLights';
+import { RUN } from '../../../src/data/balance';
+import type { Item } from '../../../src/types';
 
 /** the frames the lid is given to swing once he stands somewhere */
 const SWING = 90;
@@ -157,6 +159,18 @@ export async function hallChestOpensNear(lab: Lab, canary: boolean): Promise<Lig
   return { lines: [line], problems, caught: null, moments };
 }
 
+/** The hero's stash half filled with copies of a piece he wears, as a stash with coins in its chest shows them; puts
+ *  it back as it was. An empty stash's chest shows no coins (since de4a5ce52), and the lab's hero has none stored:
+ *  read so, the open chest's coins were none, and the check failed on a chest drawn right. */
+function halfStash(): () => void {
+  const kept = G.profile.stash;
+  const worn = Object.values(G.profile.equipped).find((item): item is Item => Boolean(item));
+  if (!worn) throw new Error('lab: village: the hero wears nothing to copy into his stash');
+  const count = Math.ceil(RUN.stores.stash / 2);
+  G.profile.stash = Array.from({ length: count }, (_, i) => ({ ...structuredClone(worn), id: `lab-hoard-${i}` }));
+  return () => { G.profile.stash = kept; };
+}
+
 /** The lid shut with him in at its room's door, open at the chest's stand, shut again as he goes back to the door. */
 export async function chestOpensNear(lab: Lab, canary: boolean): Promise<LightsChecked> {
   const chest = villageObject('chest');
@@ -165,19 +179,24 @@ export async function chestOpensNear(lab: Lab, canary: boolean): Promise<LightsC
   const [x, z] = chest.at;
   const out = Math.hypot(standBy[0] - x, standBy[1] - z);
   const atDoor: Spot = [x + ((standBy[0] - x) / out) * AT_DOOR, z + ((standBy[1] - z) / out) * AT_DOOR];
-  await goInto(lab, chest.room);
+  const putBack = halfStash();
   let before = 0, near = 0, after = 0;
   let coins = { drawn: 0, whole: 0 };
   let coinsOpen = 0;
   try {
-    before = await lidWith(lab, atDoor);
-    coins = await coinsDrawn(lab, chest.at, canary);
-    near = await lidWith(lab, canary ? atDoor : standBy);
-    // (and with the lid open they're drawn: a range that came back from none must reach the engine too)
-    coinsOpen = (await coinsDrawn(lab, chest.at, false)).drawn;
-    after = await lidWith(lab, atDoor);
+    await goInto(lab, chest.room);
+    try {
+      before = await lidWith(lab, atDoor);
+      coins = await coinsDrawn(lab, chest.at, canary);
+      near = await lidWith(lab, canary ? atDoor : standBy);
+      // (and with the lid open they're drawn: a range that came back from none must reach the engine too)
+      coinsOpen = (await coinsDrawn(lab, chest.at, false)).drawn;
+      after = await lidWith(lab, atDoor);
+    } finally {
+      await goOut(lab);
+    }
   } finally {
-    await goOut(lab);
+    putBack();
   }
   const read = (turn: number): string => turn.toFixed(2);
   const line = `chest's lid (rad), in his house: in at the door ${read(before)}, at its stand ${read(near)}, `
@@ -192,7 +211,7 @@ export async function chestOpensNear(lab: Lab, canary: boolean): Promise<LightsC
   // (the canary's two plants, each to be found: the lid kept shut at its stand, and every coin drawn)
   if (canary) return { lines: [line], problems: [], caught: problems.length > 0 && coinsSeen, moments: [] };
   if (coinsSeen) problems.push(`${line}: its coins drawn where none can be seen`);
-  // (an empty stash's chest shows its least, a few coins on its floor)
+  // (a stash half full shows its coins with the lid open)
   if (coinsOpen <= 0) problems.push(`${line}: no coins drawn in the open chest`);
   return { lines: [line], problems, caught: null, moments: [] };
 }

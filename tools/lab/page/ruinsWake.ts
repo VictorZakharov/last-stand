@@ -28,7 +28,7 @@ import { Vec3 } from './sceneApi.ts';
 import { SCENE_STOW } from '../../../src/entities/floatPose';
 import { G } from '../../../src/state';
 import { RUINS_WAIT } from '../../../src/data/music';
-import { CRACK, RUINS_KEY, TRIALS_QUEST } from '../../../src/data/sunkenTrials';
+import { CHAMBER, CRACK, RUINS_KEY, TRIALS_QUEST } from '../../../src/data/sunkenTrials';
 import { villageObject } from '../../../src/game/village';
 import { lockRoom } from '../../../src/game/rooms';
 import { holdHour } from '../../../src/game/clock';
@@ -86,7 +86,9 @@ const HAND_MOMENTS: readonly HandMoment[] = [
 const SETTLE = 30, HOLD_E = 75, BEGIN = 40;
 /** frames each held shot is stepped before it's read and pictured (1.5 s at 60 a second) */
 const SHOT_SETTLE = 90;
-/** how near the stair's door a pooled light counts as the depths' (m) and how bright it must be (candela) */
+/** how near the stair's door a pooled light in the depths' colour (`CHAMBER.vein`) counts as theirs (m) and how bright
+ *  it must be (candela). By nearness alone the hero's own light at dusk (#1431's, `lightHim`, which follows him)
+ *  counted as the depths' wherever he stood by the stair, and the sleeping ruins read lit. */
 const DEPTHS_NEAR = 9, LIT = 0.3;
 /** the longest a shot may be (s: the manager's "none over about 5 s") */
 const LONGEST_SHOT = 5;
@@ -137,7 +139,9 @@ function shownNow(): Shown {
   const runesLit = stair.runes.mesh.visible && stair.glyphs.opacity > 0.001
     ? Math.round(Math.min(range, stair.runes.count * stair.runes.per) / stair.runes.per) : 0;
   const door = world([0, -2, -6]);
-  const depths = pooledLights().filter((l) => l.intensity > LIT && l.position.distanceTo(door) < DEPTHS_NEAR).length;
+  const theirs = (l: { color: { getHex(): number } }): boolean => l.color.getHex() === CHAMBER.vein;
+  const depths = pooledLights()
+    .filter((l) => theirs(l) && l.intensity > LIT && l.position.distanceTo(door) < DEPTHS_NEAR).length;
   const lanternsLit = stair.glass.filter((glass) => glass.material === glass.userData.lit).length;
   const home = stair.wake.lost.filter((stone) => drawnAt(stone.mesh).distanceTo(world(pointOf(stone.home.at))) < 0.05)
     .length;

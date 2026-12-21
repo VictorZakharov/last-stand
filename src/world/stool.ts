@@ -10,6 +10,7 @@ import { Geometry, LitMaterial, Material, mergeGeometries, Mesh, Node, Vec3 } fr
 import * as shapes from '../engine/api/shapes/index.ts';
 import type { Furniture, Mats } from './rooms';
 import { woodTint } from './woodTint';
+import { walkedPast } from './solids';
 
 /** A stool's top's radius (m). */
 export const STOOL_R = 0.17;
@@ -96,6 +97,8 @@ export function stool(g: Node, M: Mats, x: number, z: number, high = 0.5, ring?:
   const s = new Node();
   // (named: `lab tavern` reads the keeper and his broom against it)
   s.name = 'stool';
+  // (walked past: a room's stools are none of its obstacles, `stoolSeat` in seatKit.ts)
+  walkedPast(s);
   g.add(s);
   const { seat: seatWood, frame: legWood } = seatWoods(M);
   const under = high - SEAT;

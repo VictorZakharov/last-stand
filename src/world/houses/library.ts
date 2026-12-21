@@ -27,10 +27,11 @@ import { buildStudy } from '../studyBooks';
 import { buildScrollShelf } from '../scrollShelf';
 import { hangKnownLands } from '../knownLands';
 import { chairSeat } from '../seatKit';
+import { SOLID_BAND, standing } from '../solids';
 import { joinParts, seatWoods } from '../stool';
 import {
   BODY, CANDLE, CROSS_UNDER, DISPLAY, LANTERN, ROOM_LOOK, againstWall, begin, box, candle, chandelier, drum, framed, hearth, inkedPage, lantern, onWall,
-  parchment, rug, stool, table, writing, keepApart, built, type Build, type Built, type Furniture, type Mats,
+  parchment, piece, rug, stool, table, writing, keepApart, built, type Build, type Built, type Furniture, type Mats,
 } from '../rooms';
 
 /** the library's light: as every room's, its sky's share fuller, for the books down every wall to read
@@ -43,28 +44,25 @@ const libraryLook = (): typeof ROOM_LOOK =>
 /** A tall bookcase against a wall (its frame, facing +z) at x, `w` wide and `high`: a plinth, a carved crown, its
  *  carcass and back, shelves every 36 cm, filled. */
 function bookcase(g: Node, M: Mats, shelving: Shelving, frame: Node, x: number, w: number, high: number,
-  rng: () => number, obstacles: Obstacle[]): void {
+  rng: () => number, obstacles: Obstacle[], cases: Obstacle[]): void {
   const D = 0.4;
-  // (circles along its front, where they stand in the room: a body is kept off the shelves, the wall behind them
-  // being the room's own)
-  frame.updateMatrix();
-  for (let t = -w / 2 + 0.25; t <= w / 2 - 0.25 + 1e-6; t += 0.45) {
-    const at = new Vec3(x + t, 0, 0.2).applyMatrix4(frame.matrix);
-    obstacles.push({ x: at.x, z: at.z, r: CASE_R, h: high });
-  }
-  box(frame, w + 0.06, 0.12, D + 0.04, x, 0, D / 2, M.timber);
-  for (const sx of [-1, 1]) box(frame, 0.06, high, D, x + sx * (w / 2 - 0.03), 0, D / 2, M.panel);
-  box(frame, w - 0.08, high, 0.02, x, 0, 0.012, M.timber);
-  box(frame, w + 0.14, 0.08, D + 0.1, x, high, D / 2 + 0.02, M.timber);
-  box(frame, w + 0.08, 0.06, D + 0.06, x, high - 0.06, D / 2 + 0.01, M.panel);
+  const carcass = piece(frame, 'bookcase');
+  box(carcass, w + 0.06, 0.12, D + 0.04, x, 0, D / 2, M.timber);
+  for (const sx of [-1, 1]) box(carcass, 0.06, high, D, x + sx * (w / 2 - 0.03), 0, D / 2, M.panel);
+  box(carcass, w - 0.08, high, 0.02, x, 0, 0.012, M.timber);
+  box(carcass, w + 0.14, 0.08, D + 0.1, x, high, D / 2 + 0.02, M.timber);
+  box(carcass, w + 0.08, 0.06, D + 0.06, x, high - 0.06, D / 2 + 0.01, M.panel);
   const shelves = Math.floor((high - 0.2) / 0.36);
   for (let k = 0; k < shelves; k++) {
     const y = 0.12 + k * ((high - 0.18) / shelves);
-    box(frame, w - 0.1, 0.03, D - 0.02, x, y, D / 2, M.panel);
+    box(carcass, w - 0.1, 0.03, D - 0.02, x, y, D / 2, M.panel);
     // (the shelf's lip, a hair proud)
-    box(frame, w - 0.1, 0.035, 0.02, x, y, D - 0.005, M.timber);
+    box(carcass, w - 0.1, 0.035, 0.02, x, y, D - 0.005, M.timber);
     shelfOfBooks(g, M, shelving, frame, x - w / 2 + 0.07, x + w / 2 - 0.07, y + 0.03, (high - 0.18) / shelves - 0.04, rng);
   }
+  // (stood round as drawn, where it stands in the room: a body is kept off the shelves, the wall behind them being the
+  // room's own; a row of circles along its front left its plinth's and crown's ends walked through, `lab solids`)
+  cases.push(...standing(carcass, g, obstacles));
 }
 
 /** A rolling ladder leaning on a case (the case's frame), its foot `out` from the wall: two rails and rungs, a rail
@@ -96,27 +94,17 @@ function ladder(frame: Node, M: Mats, x: number, high: number, out: number, obst
     parts.push({ matrix: frame.matrix.clone().multiply(l.matrix).multiply(m.matrix), box: m.geometry.boundingBox!.clone() });
   }
   frame.parent!.userData.ladderParts = parts;
-  // (its circles reach as far out as it stands at a hip's height, its foot under a passing body: reaching past the
-  // foot, they closed the way between it and Brother Hollis's table)
-  const reach = out - LADDER_IN - LADDER_R;
-  for (let z = 0.5; z <= reach + 0.01; z += (reach - 0.5) / 2) {
-    const at = new Vec3(x, 0, z).applyMatrix4(frame.matrix);
-    obstacles.push({ x: at.x, z: at.z, r: LADDER_R, h: high });
-  }
+  // (stood round as drawn from a shin's height up: its circles typed to stop at a hip's, Brother Hollis read standing
+  // beside its lean, his book 14 cm into its rails, and walked back past its foot; `lab scholar`)
+  standing(l, frame.parent!, obstacles, { h: high });
   return new Vec3(x, 0, out).applyMatrix4(frame.matrix);
 }
-/** how wide each of the ladder's footprint's circles is (m: its rails are 0.44 apart, 0.49 over their sides), how far
- *  its foot stands out from the case's wall (m), and how far in from its foot the footprint ends (m: the leaning
- *  ladder stands 0.85 out at a hip's height, its foot at a shin's under a passing body's shoulders). With its foot at
- *  1.15 and its footprint's last circle round the foot, 1.45 out, the way between it and Brother Hollis's chair was
- *  0.73 m, where a hero needs 1.06 and a cell of the room's walk grid more (from Kenneth: "The hero can't walk between
- *  Hollis's table and the ladder"); 1.31 now */
-const LADDER_R = 0.25, LADDER_OUT = 1.0, LADDER_IN = 0.15;
+/** how far the ladder's foot stands out from the case's wall (m). With its foot at 1.15 and a circle round the foot,
+ *  1.45 out, the way between it and Brother Hollis's chair was 0.73 m, where a hero needs 1.06 and a cell of the
+ *  room's walk grid more (from Kenneth: "The hero can't walk between Hollis's table and the ladder") */
+const LADDER_OUT = 1.0;
 /** a rail or rung of the ladder: its box in its own frame, and that frame in the room's */
 export interface LadderPart { matrix: Mat4; box: Box3 }
-/** how wide each circle along a case's front is (m; a harness tells the cases' from the room's other furniture by it:
- *  his hands reach into a case for its books) */
-export const CASE_R = 0.28;
 
 /** A globe on a turned wooden stand at (x, z): its sphere a map of seas and lands drawn on a canvas, a brass
  *  meridian round it, tilted. */
@@ -162,8 +150,7 @@ function readingDesk(g: Node, M: Mats, b: Build, loose: Shelving, x: number, z: 
   d.position.set(x, 0, z);
   d.rotation.y = turn;
   g.add(d);
-  const temp = { obstacles: [] as typeof b.obstacles };
-  table(d, M, 0, 0, 1.4, 0.8, temp.obstacles, 0.78);
+  table(d, M, 0, 0, 1.4, 0.8, [], 0.78);
   box(d, 0.5, 0.12, 0.02, 0, 0.6, 0.41, M.timber);
   drum(d, 0.015, 0.015, 0.02, 0, 0.66, 0.43, M.brass, 6);
   openBook(d, M, -0.15, 0.78, 0.02, 0.1, 0.42, seed);
@@ -183,16 +170,12 @@ function readingDesk(g: Node, M: Mats, b: Build, loose: Shelving, x: number, z: 
   drum(d, 0.05, 0.06, 0.02, -0.5, 0.78, 0.22, M.brass, 10);
   candle(d, M, -0.5, 0.8, 0.22, 0.2, CANDLE);
   stool(d, M, 0, 0.75, 0.5);
-  temp.obstacles.push({ x: 0, z: 0.75, r: 0.22, h: 0.5 });
-  // A walk past a desk must clear its corners as well as its legs.
-  for (const dx of [-0.52, 0.52]) temp.obstacles.push({ x: dx, z: 0, r: 0.43, h: 0.78 });
-  // (its circles where they stand in the room)
-  d.updateMatrix();
-  for (const o of temp.obstacles) {
-    const at = new Vec3(o.x, 0, o.z).applyMatrix4(d.matrix);
-    b.obstacles.push({ x: at.x, z: at.z, r: o.r, h: o.h });
-  }
+  // (stood round whole, its stool with it, as drawn: a walk past it clears its corners as well as its legs)
+  standing(d, g, b.obstacles);
 }
+
+/** a book lying in a stack on the floor: how thick, long and deep (m) */
+const STACKED = { thick: 0.055, long: 0.32, deep: 0.24 };
 
 /** an armchair's width (m): wide enough for a hero sat in it to rest a weapon or a shield beside his thigh within its
  *  arms (at 0.8 m, from review, every one he set down went through an arm) */
@@ -298,8 +281,7 @@ function codex(g: Node, M: Mats, b: Build, x: number, z: number): void {
     drum(c, 0.08, 0.04, 0.04, sx * 0.85, 1.46, 0.2, M.brass, 12);
     candle(c, M, sx * 0.85, 1.5, 0.2, 0.22, CANDLE);
   }
-  b.obstacles.push({ x, z, r: 0.55, h: 1.3 });
-  for (const sx of [-1, 1]) b.obstacles.push({ x: x + sx * 0.85, z: z + 0.2, r: 0.16, h: 1.6 });
+  standing(c, g, b.obstacles);
 }
 
 /** Whether Brother Hollis is talked to now (main.ts sets it as his dialogue opens and closes, ui/talk.ts): he looks up
@@ -423,10 +405,14 @@ export interface LibraryBuilt {
   scholarAt: ScholarBook; desk: Node; sat: Vec3; stack: Mesh[]; chair: Node; book: Node;
   shelfMeshes: ReturnType<typeof shelve>; held: Mesh; openHeld: Node; cloth: Node; gift: Node; giftMedallion: Node;
   globe: Node; ladder: Vec3; ledger: Ledger; mantel: HearthKey; updatersAt: number;
+  /** the bookcases' circles, by their place among the room's obstacles (it crosses from a worker: `Built`) */
+  caseAt: number[];
 }
 
 export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefined> {
   const id: RoomId = 'library', b = begin(id, group, 2718), { g, M, rng } = b;
+  /** the bookcases' circles: Brother Hollis comes nearer them than other things, to take a book */
+  const cases: Obstacle[] = [];
   const [hx, hz] = HOUSES[id].half, high = HOUSES[id].high;
   // (its windows lit warm from outside, as an evening's sun)
   M.glass.color.setHex(0x2a1a0a);
@@ -437,7 +423,7 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   const caseHigh = high - 0.35;
   // --- the back wall: cases either side of an alcove with the Codex before it, its name over it, sconces ---
   const back = onWall(g, id, 'back');
-  for (const [x, w] of [[-4.5, 1.6], [-2.55, 2.0], [2.55, 2.0], [4.5, 1.6]] as const) bookcase(g, M, shelves.back, back, x, w, caseHigh, rng, b.obstacles);
+  for (const [x, w] of [[-4.5, 1.6], [-2.55, 2.0], [2.55, 2.0], [4.5, 1.6]] as const) bookcase(g, M, shelves.back, back, x, w, caseHigh, rng, b.obstacles, cases);
   // (its name board and banner hung as one, clear of the wainscot rail below and the ceiling's beams above: the
   // banner's foot stood 25 cm behind the rail, #990)
   const boards = new Node();
@@ -468,13 +454,13 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   for (const sx of [-1, 1]) lantern(back, M, sx * 1.15, 2.55, 0, 0, 1, { ...LANTERN, intensity: 7, reach: 7 });
   // --- the west wall: two cases, the ladder on the first, a scroll rack by the front, a lantern ---
   const west = onWall(g, id, 'west');
-  bookcase(g, M, shelves.west, west, -1.4, 2.2, caseHigh, rng, b.obstacles);
-  bookcase(g, M, shelves.west, west, 1.05, 2.2, caseHigh, rng, b.obstacles);
-  bookcase(g, M, shelves.west, west, 3.2, 1.0, caseHigh, rng, b.obstacles);
+  bookcase(g, M, shelves.west, west, -1.4, 2.2, caseHigh, rng, b.obstacles, cases);
+  bookcase(g, M, shelves.west, west, 1.05, 2.2, caseHigh, rng, b.obstacles, cases);
+  bookcase(g, M, shelves.west, west, 3.2, 1.0, caseHigh, rng, b.obstacles, cases);
   const ladderFoot = ladder(west, M, -0.9, caseHigh, LADDER_OUT, b.obstacles);
   // (the study corner, #964: the scroll shelf a foe is studied from, dressed as the place for it: world/scrollShelf.ts)
   oldRackDraws(rng);
-  buildScrollShelf(west, M, -3.1, mulberry(964), b.obstacles, (along, out) => [-hx + out, -along],
+  buildScrollShelf(west, M, -3.1, mulberry(964), b.obstacles,
     (top) => { openBook(top, M, 0, 0, 0, 0, 0.36, 7); });
   lantern(west, M, -(hz - 0.45), 2.4, 0, 0, 1, { ...LANTERN, intensity: 8, reach: 8 });
   // --- the east wall: the hearth between two cases, an armchair before it, a lantern by the front ---
@@ -482,14 +468,14 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   hearth(g, M, fireAt, -Math.PI / 2, high, b.updaters, b.obstacles);
   const mantel = hearthKey(g, fireAt, M);
   const east = onWall(g, id, 'east');
-  bookcase(g, M, shelves.east, east, 2.25, 1.7, caseHigh, rng, b.obstacles);
-  bookcase(g, M, shelves.east, east, -2.95, 1.6, caseHigh, rng, b.obstacles);
+  bookcase(g, M, shelves.east, east, 2.25, 1.7, caseHigh, rng, b.obstacles, cases);
+  bookcase(g, M, shelves.east, east, -2.95, 1.6, caseHigh, rng, b.obstacles, cases);
   lantern(east, M, hz - 0.45, 2.4, 0, 0, 1, { ...LANTERN, intensity: 8, reach: 8 });
   // (a framed chart of the Known Lands between the hearth and the case by the front: Kenneth's own map, world/knownLands.ts;
   // its frame's foot 15 cm over the wainscot's rail: at 5 cm a sliver of lit plaster read as a gap under it)
   hangKnownLands(east, M, 0.9, 1.85);
-  const chair = armchair(g, M, hx - 1.9, 0.9, CHAIR_TURN), chairAt = { x: hx - 1.9, z: 0.9, r: 0.58, h: 1.1 };
-  b.obstacles.push(chairAt);
+  const chair = armchair(g, M, hx - 1.9, 0.9, CHAIR_TURN);
+  const [chairAt] = standing(chair.group, g, b.obstacles, { one: true });
   b.seats.push(chairSeat(chairAt, CHAIR_TURN, CHAIR.sit, CHAIR.near, [chair.top], [{ root: chair.group }], CHAIR.reach));
   // --- the floor: rugs, the Codex, two reading desks, the globe, stacks of books, the chandelier ---
   rug(g, M, 0, -2.4, 3.2, 2.0, ['#4a1414', '#c09a50', '#1e2a40'], 41);
@@ -505,13 +491,18 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   const theGlobe = globe(g, M, 3.1, -2.2);
   // (he sets it turning: out of the room's merge)
   keepApart(theGlobe);
-  b.obstacles.push({ x: 3.1, z: -2.2, r: 0.35, h: 1.3 });
+  standing(theGlobe, g, b.obstacles, { one: true });
   const floor = new Node();
   for (const [x, z, n] of [[-1.3, -3.3, 6], [4.68, 1.64, 4], [-4.6, -0.2, 3]] as const) {
     for (let k = 0; k < n; k++) {
       const at = [x + (rng() - 0.5) * 0.04, z + (rng() - 0.5) * 0.04];
-      lieBook(loose, floor, at[0], k * 0.055, at[1], 0.055, 0.32 - k * 0.012, 0.24, (rng() - 0.5) * 0.7, rng);
+      lieBook(loose, floor, at[0], k * STACKED.thick, at[1], STACKED.thick, STACKED.long - k * 0.012, STACKED.deep,
+        (rng() - 0.5) * 0.7, rng);
     }
+    // (a stack a body doesn't step over is stood round: its books are drawn with the room's, so its circle is from its
+    // own sizes, its bottom book's corners however it's turned, and the 2 cm each is laid off its middle)
+    const high = n * STACKED.thick;
+    if (high >= SOLID_BAND.low) b.obstacles.push({ x, z, r: Math.hypot(STACKED.long, STACKED.deep) / 2 + 0.02, h: high });
   }
   shelve(g, loose, M.paper);
   openBook(g, M, -1.0, 0.012, -3.0, 0.6, 0.36, 3);
@@ -605,6 +596,7 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   });
   return built(id, b, { look: libraryLook() }, {
     ...seat, shelfMeshes, held, openHeld, cloth, gift, giftMedallion, globe: theGlobe, ladder: ladderFoot, ledger, mantel,
+    caseAt: cases.map((o) => b.obstacles.indexOf(o)),
     updatersAt,
   });
 }

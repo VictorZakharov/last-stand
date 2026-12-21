@@ -67,7 +67,7 @@ export function mergeStill(root: Node): void {
  * on its shield) drawn by three as it is turns its winding round, which a merge's identity matrix doesn't, and its
  * faces were culled as backs.
  */
-function placedPart(geometry: Geometry, matrix: Mat4): Geometry {
+export function placedPart(geometry: Geometry, matrix: Mat4): Geometry {
   const part = geometry.clone().applyMatrix4(matrix);
   if (matrix.determinant() >= 0) return part;
   if (part.index) {

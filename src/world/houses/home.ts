@@ -133,7 +133,7 @@ export function* build(group: Node): Generator<void, Built<HomeBuilt>, undefined
   dresser(drawers, DRAWERS.w, DRAWERS.d, DRAWERS.high);
   movable(b, id, 'drawers', node => {
     node.add(drawers);
-    cabinet(b, 'drawers');
+    cabinet(b, 'drawers', undefined, 'home', node);
   });
   const portrait = writing(M, 512, 640, 0.8, 1.0, true);
   (portrait.mesh.material as LitMaterial).color.setHex(0xffffff);

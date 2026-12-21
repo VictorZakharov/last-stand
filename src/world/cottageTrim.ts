@@ -16,14 +16,18 @@ export function cottageTrim(g: Node, M: Finish, block: Board, h: number, rise: n
     return part;
   };
   for (const end of [-1, 1]) {
-    // Raking verge boards over the slate ends, a drip edge and short projecting rafter tails.
+    // Raking verge boards over the slate ends, a drip edge and short projecting rafter tails. The back slope's
+    // boards stand 4 mm further out: level with the front's, their faces past the ridge were one plane and flickered
+    // (`lab village --only hallFacesSteady`); the ridge's end block covers the step.
     for (const side of [-1, 1]) {
-      const verge = beam(0.115, 0.2, slope + 0.12, side * (w / 2 + eave), h + rise / 2,
+      const out = end > 0 ? 0.004 : 0;
+      const verge = beam(0.115, 0.2, slope + 0.12, side * (w / 2 + eave + out), h + rise / 2,
         end * run / 2, M.chimneyLead);
       verge.rotation.x = end * Math.atan2(rise, run);
     }
-    // Keep the lip above the slate's lower corner. Any lower hides the door sign from overhead.
-    beam(w + 2 * eave, 0.12, 0.09, 0, h + 0.038, end * run, M.chimneyLead);
+    // Keep the lip above the slate's lower corner. Any lower hides the door sign from overhead. It stops 5 mm short
+    // of the slate's ends, whose faces it shared a plane with.
+    beam(w + 2 * eave - 0.01, 0.12, 0.09, 0, h + 0.038, end * run, M.chimneyLead);
     if (wing && end > 0) continue;
     for (const x of [-2.94, -1.02, 1.02, 2.94]) {
       beam(0.14, 0.16, 0.49, x, h - 0.15, end * (d / 2 + 0.23), M.planks);

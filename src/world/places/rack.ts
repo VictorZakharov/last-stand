@@ -8,6 +8,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { RACK } from '../../data/village';
 import { boxWithUV } from '../props';
 import type { Obstacle } from '../../types';
+import { standing } from '../solids';
 import type { PlaceKit } from '../placeKit';
 
 /** The rack's materials, the village's own (world/village.ts `Mats`): all of what stands free, thinned as one. */
@@ -180,8 +181,8 @@ function buildWeaponsRack(scene: Node, M: RackMats, obstacles: Obstacle[]): void
     part(rack, shapes.torus(0.05, 0.006, 6, 12, Math.PI).rotateX(-Math.PI / 2), M.iron, crossX, restY - 0.05, face);
   }
   scene.add(rack);
-  const cos = Math.cos(RACK.facing), sin = Math.sin(RACK.facing);
-  for (const x of [-0.85, 0, 0.85]) obstacles.push({ x: RACK.x + x * cos, z: RACK.z - x * sin, r: 0.48, h: high });
+  // (stood round as drawn, its swords leaning out over its trough with it: three circles in a row left its ends out)
+  standing(rack, scene, obstacles, { h: high });
 }
 
 /** The rack built into the village, in the village's own materials. */

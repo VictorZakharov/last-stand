@@ -350,7 +350,7 @@ function restsAt(steel: Material, weapon: Node, apart: number): [number, number]
  * Each is the warrior's smith's own make (`smithed`). Its arms are settled into a group of their own in the frame;
  * each hung weapon is recorded as resting on its pegs (`restRecord`).
  */
-export function armsRack(room: Node, frame: Node, M: Mats, A: ArmsMats, x: number): void {
+export function armsRack(room: Node, frame: Node, M: Mats, A: ArmsMats, x: number): Node {
   const W = 2.2, top = 1.22, low = 0.46, rail = 0.07, railD = 0.035;
   const rack = new Node();
   rack.name = 'rack arms';
@@ -396,6 +396,7 @@ export function armsRack(room: Node, frame: Node, M: Mats, A: ArmsMats, x: numbe
   put(rack, shapes.torus(0.03, 0.004, 5, 16).rotateX(Math.PI / 2), M.iron, V(sx, top + 0.035, hang));
   for (const [thing, name] of hung) restRecord(room, thing, name, [M.oak]);
   settle(rack);
+  return rack;
 }
 
 /** The warrior's sword made in materials of its own (`W`: a showpiece's polish and gold), `k` its size, hung point

@@ -301,17 +301,24 @@ export function buildForestWay(scene: Node, wall: Wall, updaters: Updater[]): Po
   return buildRootGate(scene, wall, 0, rockMat, gate, rng, updaters, portalPlace('forest'));
 }
 
-/** The grove's trees (x, z in the village's frame): close round the path either side and behind the gate. */
-export function groveTrees(): [number, number][] {
+/** how far out past the gap the grove's trees grow (m): nearer, the camera that greets him back from the Thornwood,
+ *  turned to look in at him from over the way (`faceCamera` at `exitSpot`), looked down through their crowns, and
+ *  an ash 3.9 m out hid 21% of the ground round him (`lab village --only portalReturn`) */
+const GROVE_FROM = 4.5;
+
+/** The grove's trees (x, z in the village's frame, and whether it grows there): close round the path either side and
+ *  behind the gate. A spot too near the gap is still given, grown nowhere (`GROVE_FROM`), so the village's trees
+ *  drawn after it, rolled from one stream with it, stand where they stood. */
+export function groveTrees(): [number, number, boolean][] {
   const rng = mulberry(4501);
   const { gap, out } = ENTRANCES.forest;
-  const spots: [number, number][] = [];
+  const spots: [number, number, boolean][] = [];
   const place = (x: number, zOut: number): void => {
     // (the frame's x across: the way out turned a quarter to its right)
     const at: [number, number] = [gap[0] + out[0] * zOut + out[1] * x, gap[1] + out[1] * zOut - out[0] * x];
     // (none on the camera's side of the path near it: the top view looks north, and their trunks stood over the hero)
     if (at[1] > gap[1] + out[1] * zOut + 2 && zOut < WAY.forest.out) return;
-    spots.push(at);
+    spots.push([at[0], at[1], zOut >= GROVE_FROM]);
   };
   for (let k = 0; k < 12; k++) {
     const s = k % 2 ? 1 : -1;

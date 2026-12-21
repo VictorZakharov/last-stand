@@ -9,6 +9,7 @@ import { pieces } from './furnitureKit';
 import { homeBoard } from '../../world/chessTable';
 import { finishHome } from './homeFinishes';
 import { disposeGeometries } from '../../entities/models/rig';
+import { joinStillFurniture, showLoftAsOne } from './furnitureAsOne';
 
 let actions: ReturnType<typeof fixtures> | undefined;
 let current: Layout = {};
@@ -64,6 +65,7 @@ export function showDeckPieces(visible: boolean): void {
   for (const { node } of pieces.values()) {
     node.visible = !node.userData.stored && (!node.userData.aloft || visible);
   }
+  showLoftAsOne(visible);
 }
 
 // The chair obstacles have already moved with the set. Their shared third circle
@@ -173,6 +175,8 @@ export function showFurniture(room: Room, layout: Layout): void {
     object.stand = id === 'chess' && homeBoard()?.fourReady
       ? offset(p, 1.07, 1.07) : offset(p, stand[0] - f.x, stand[1] - f.z);
   }
+  // (the still pieces drawn as one a look across them, as the room's merge drew them before they could move)
+  joinStillFurniture(layout);
 }
 
 export function spotAvailable(spot: SpotId): boolean {

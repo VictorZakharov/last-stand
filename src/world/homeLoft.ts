@@ -745,7 +745,7 @@ export function buildLoft(b: Build, high: number): { relief: Relief; camera: Wal
   // Keep the movable models out of the deck's batch. A piece moved downstairs stays visible under the cutaway.
   const piece = (id: FurnitureId, build: (g: Node) => void) => movable(b, 'home', id, node => {
     build(node);
-    if (!furnishing(id).rug) cabinet(b, id);
+    if (!furnishing(id).rug) cabinet(b, id, undefined, 'home', node);
   });
   piece('bed', node => bed(node, M));
   piece('blanket', node => blanketChest(node, M));

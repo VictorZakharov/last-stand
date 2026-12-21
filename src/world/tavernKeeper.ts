@@ -49,7 +49,8 @@ import { outline } from '../ui/overlay/outline';
 import { claimPointWhen, objectNearAt, objectPointed, takeClickWhen, takeKeyWhen } from '../game/keyTakers';
 import { drinkChoice, type DrinkPick } from '../game/drinkChoice';
 import { tunable } from '../core/tuning';
-import { box, drum, type Build } from './rooms';
+import { box, drum, piece, type Build } from './rooms';
+import { standing } from './solids';
 import { buildBroom } from './tavernBroom';
 import type { ShelfBottle } from './tavernDressing';
 import { TavernNav, type NavBox, type Point } from './tavernNav';
@@ -743,8 +744,11 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   }
   // --- the back counter against the east wall under the bottles: his clean mugs in a row, the wash tub ---
   const backX = (BACK.front + BACK.wall) / 2;
-  box(g, BACK.wall - BACK.front, BACK.top - 0.04, BACK.to - BACK.from, backX, 0, (BACK.from + BACK.to) / 2, M.panel);
-  box(g, BACK.wall - BACK.front + 0.04, 0.04, BACK.to - BACK.from + 0.04, backX, BACK.top - 0.04, (BACK.from + BACK.to) / 2, M.oak);
+  // (stood round: no circle kept bodies off it, and a hero walked into it behind the bar, `lab solids`)
+  const back = piece(g, 'back counter');
+  box(back, BACK.wall - BACK.front, BACK.top - 0.04, BACK.to - BACK.from, backX, 0, (BACK.from + BACK.to) / 2, M.panel);
+  box(back, BACK.wall - BACK.front + 0.04, 0.04, BACK.to - BACK.from + 0.04, backX, BACK.top - 0.04, (BACK.from + BACK.to) / 2, M.oak);
+  standing(back, g, b.obstacles);
   // (open: a closed drum's oak lid stood 5 cm over the water and was the dark disc seen in the tub, Kenneth's round 4)
   for (const wall of tubGeometry(TUB.r)) {
     const mesh = new Mesh(wall, M.oak);

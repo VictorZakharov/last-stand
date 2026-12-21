@@ -11,7 +11,8 @@ import {
   CatmullRom3, Geometry, InstancedMesh, LitMaterial, Mat4, Material, Node, Quat, Vec2, Vec3, mergeGeometries,
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { box, candle, drum, framed, writing, keepApart, DISPLAY, BODY, type Mats } from './rooms';
+import { box, candle, drum, framed, piece, writing, keepApart, DISPLAY, BODY, type Mats } from './rooms';
+import { standing } from './solids';
 import type { Texture } from '../engine/api/index.ts';
 import type { Obstacle } from '../types';
 
@@ -139,7 +140,7 @@ function scrolls(frame: Node, M: Mats, x: number, rng: () => number): LitMateria
 }
 
 /** The cabinet of pigeonholes against the wall (its frame) at x: its back, uprights and shelves. */
-function cabinet(wall: Node, M: Mats, x: number): void {
+function cabinet(wall: Node, M: Mats, x: number): Node {
   const { wide, high, deep, cols, rows, board } = CABINET;
   // (its parts under a node of its own, named, so a check finds them: `lab insights`' `lecternStands`)
   const frame = new Node();
@@ -150,6 +151,7 @@ function cabinet(wall: Node, M: Mats, x: number): void {
   for (let r = 0; r <= rows; r++) box(frame, wide, board, deep, x, (r * high) / rows - (r === rows ? board : 0), deep / 2, M.panel);
   // (a cornice along its top, so it reads as a piece of furniture, not a crate)
   box(frame, wide + 0.06, 0.05, deep + 0.04, x, high, deep / 2 + 0.01, M.timber);
+  return frame;
 }
 
 /** The carved board over the cabinet: "Of the Foes" in gold on dark wood, "Bestiary" under it. */
@@ -193,7 +195,7 @@ export const LECTERN = { place: (x: number): [number, number, number] => [x - 0.
 
 /** A lectern at (x, z) in the wall's frame, turned `turn`: a post on a foot, a slanted top with a lip, a bestiary
  *  open on it (`open`), an unlit candle on its corner. */
-function lectern(frame: Node, M: Mats, x: number, z: number, turn: number, open: (g: Node) => void): void {
+function lectern(frame: Node, M: Mats, x: number, z: number, turn: number, open: (g: Node) => void): Node {
   const l = new Node();
   l.name = 'bestiary lectern';
   l.position.set(x, 0, z);
@@ -213,14 +215,17 @@ function lectern(frame: Node, M: Mats, x: number, z: number, turn: number, open:
   candle(l, M, -0.15, 1.02, -0.2, 0.12);
   box(l, 0.1, 0.02, 0.1, -0.15, 1.0, -0.2, M.brass);
   box(l, 0.02, 0.1, 0.02, -0.06, 0.9, -0.16, M.panel);
+  return l;
 }
 
-/** The study corner on the west wall (its frame `frame`, the room's group `g`), the cabinet at x along it: the cabinet
- *  and its scrolls, the board and the plate over it, the lectern toward the front wall, a candle stand on its other
- *  side; their circles into `obstacles` (the room's frame). `open(g)` lays an open book on a lectern's top. */
+/** The study corner on the west wall (its frame `frame`, the room's group its parent), the cabinet at x along it: the
+ *  cabinet and its scrolls, the board and the plate over it, the lectern toward the front wall, a candle stand on its
+ *  other side; each stood round as drawn, their circles into `obstacles` (the room's frame). `open(g)` lays an open
+ *  book on a lectern's top. */
 export function buildScrollShelf(frame: Node, M: Mats, x: number, rng: () => number, obstacles: Obstacle[],
-  toRoom: (along: number, out: number) => [number, number], open: (g: Node) => void): void {
-  cabinet(frame, M, x);
+  open: (g: Node) => void): void {
+  const room = frame.parent!;
+  standing(cabinet(frame, M, x), room, obstacles);
   shelf.glow = scrolls(frame, M, x, rng);
   header(frame, M, x, CABINET.high + 0.27);
   plate(frame, M, x, CABINET.high + 1.03);
@@ -228,16 +233,14 @@ export function buildScrollShelf(frame: Node, M: Mats, x: number, rng: () => num
   // middle; a candle stand by the cabinet's other side. From Kenneth's play: jammed into the corner, its book to the
   // wall and its candle's ledge against the cabinet, "position of the stand in the corner needs to be fixed")
   const [lecternAt, lecternOut, lecternTurn] = LECTERN.place(x);
-  lectern(frame, M, lecternAt, lecternOut, lecternTurn, open);
-  const [lx, lz] = toRoom(lecternAt, lecternOut);
-  obstacles.push({ x: lx, z: lz, r: 0.26, h: 1.2 });
+  standing(lectern(frame, M, lecternAt, lecternOut, lecternTurn, open), room, obstacles, { one: true });
   const standAt = x + 0.68, standOut = 0.17;
-  drum(frame, 0.13, 0.16, 0.04, standAt, 0, standOut, M.iron);
-  drum(frame, 0.02, 0.025, 1.0, standAt, 0.04, standOut, M.iron);
-  drum(frame, 0.06, 0.04, 0.03, standAt, 1.04, standOut, M.brass);
-  candle(frame, M, standAt, 1.07, standOut, 0.2);
-  const [sx, sz] = toRoom(standAt, standOut);
-  obstacles.push({ x: sx, z: sz, r: 0.17, h: 1.3 });
-  const [mx, mz] = toRoom(x, CABINET.deep / 2);
-  shelf.at.set(mx, CABINET.high + 0.62, mz);
+  const stand = piece(frame, 'candle stand');
+  drum(stand, 0.13, 0.16, 0.04, standAt, 0, standOut, M.iron);
+  drum(stand, 0.02, 0.025, 1.0, standAt, 0.04, standOut, M.iron);
+  drum(stand, 0.06, 0.04, 0.03, standAt, 1.04, standOut, M.brass);
+  candle(stand, M, standAt, 1.07, standOut, 0.2);
+  standing(stand, room, obstacles, { one: true });
+  room.updateMatrixWorld(true);
+  shelf.at.copy(room.worldToLocal(frame.localToWorld(new Vec3(x, CABINET.high + 0.62, CABINET.deep / 2))));
 }

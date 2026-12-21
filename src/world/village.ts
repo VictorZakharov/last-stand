@@ -91,6 +91,7 @@ import { buildSignposts, type BuiltArm } from './signposts';
 import { SIGNPOSTS } from '../data/signposts';
 import { HOUSES, ROOM_IDS, type RoomId } from '../data/houses';
 import { solidsOverSteps } from './meadowSolids';
+import { piece, standing, walkedPast } from './solids';
 import { fireRing } from './fireRing';
 import { torchFire } from './torchFire';
 import { seeVillageTrees } from './villageTreesSeen';
@@ -934,7 +935,7 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   hallChest.rotation.y = CHEST.facing;
   keepChestApart(hallChest);
   scene.add(hallChest);
-  obstacles.push({ x: CHEST.x, z: CHEST.z, r: 0.7, h: 0.9 });
+  standing(hallChest, scene, obstacles, { one: true, floor: TERRACE.high, h: 0.9 });
   // (named apart: the house's chest and its lid keep their names, which the lab's checks find them by)
   hallLid.name = 'hall-chest-lid';
   hallChest.getObjectByName('chest-hoard')!.name = 'hall-chest-hoard';
@@ -1580,11 +1581,12 @@ function* buildHallSteps(scene: Node, wall: Wall, levels: Levels, M: Mats, obsta
   const daisTop = y0 + HALL.daisHigh;
   for (const s of [-1, 1]) {
     const x = X + s * BRAZIERS.x;
-    const brazier = buildBrazier(scene, x, BRAZIERS.z, Math.PI / 2, M.iron, M.granite, updaters, daisTop, BRAZIERS.glow,
+    const built = piece(scene, 'hall brazier');
+    const brazier = buildBrazier(built, x, BRAZIERS.z, Math.PI / 2, M.iron, M.granite, updaters, daisTop, BRAZIERS.glow,
       BRAZIERS.flames, BRAZIERS.slabs);
     // (a renderer that bakes its still lights takes it with the hall's torches: src/engine/lightCache.ts `StillLight`)
     brazier.userData.still = { side: 'inside', full: BRAZIERS.glow };
-    obstacles.push({ x, z: BRAZIERS.z, r: 0.75, h: daisTop + 1.8 });
+    standing(built, scene, obstacles, { one: true, floor: daisTop, h: daisTop + 1.8 });
   }
   // the torches either side of the door, on the front wall's face (cut away with it over the hero inside), their fires
   // in a group of their own the game hides with them: from above in the hall they hung in the air where the wall had
@@ -1753,10 +1755,12 @@ function hallColumns(scene: Node, capital: Material, M: Mats, lit: TorchLit, obs
   for (const z of HALL.columnZ) {
     for (const s of [-1, 1]) {
       const x = TERRACE.x + s * HALL.columnX;
-      block(scene, 0.82, 0.35, 0.82, x, y0, z, M.granite);
-      solid(scene, shaft, M.column).position.set(x, y0 + 0.35, z);
-      block(scene, 0.78, 0.3, 0.78, x, ceiling - 0.3, z, capital);
-      obstacles.push({ x, z, r: 0.5, h: ceiling });
+      const column = piece(scene, 'hall column');
+      block(column, 0.82, 0.35, 0.82, x, y0, z, M.granite);
+      solid(column, shaft, M.column).position.set(x, y0 + 0.35, z);
+      block(column, 0.78, 0.3, 0.78, x, ceiling - 0.3, z, capital);
+      // (its base's corners in: a circle of 0.5 m left them 8 cm outside)
+      standing(column, scene, obstacles, { one: true, floor: y0, h: ceiling });
       // the torch on its aisle side, at a man's reach and a half
       torches.push(wallTorch(scene, M, lit, x - s * (COLUMN_IN.radius + 0.02), y0 + 2.7, z, -s, 0, false));
       // (held by an iron band round the shaft: a flat plate on it stood off its curve at one edge and cut into it at
@@ -1898,12 +1902,15 @@ function hallDais(scene: Node, backWall: Node, levels: Levels, M: Mats, obstacle
   const { plinthHalf: half, plinthHigh: high, plinthZ: z } = HALL;
   for (const dx of HALL.plinths) {
     const x = X + dx;
-    block(scene, half * 2, high - 0.06, half * 2, x, top, z, M.granite);
+    const plinth = piece(scene, 'plinth');
+    block(plinth, half * 2, high - 0.06, half * 2, x, top, z, M.granite);
     // (free stone, as the dais's edge: of a wall's coping, a house's part, a plinth's top was a ghost where it hid
     // floor he saw and whole behind the hero on it, from play "these half colored pedestals")
-    block(scene, half * 2 + 0.08, 0.06, half * 2 + 0.08, x, top + high - 0.06, z, M.freeCoping);
+    block(plinth, half * 2 + 0.08, 0.06, half * 2 + 0.08, x, top + high - 0.06, z, M.freeCoping);
     levels.paint(x - half, z - half, x + half, z + half, () => top + high);
-    obstacles.push({ x, z, r: half * 1.2, h: top + high });
+    // (stood round as drawn over the hall's floor, the dais under it, its corners in: a circle 1.2 half-widths out left
+    // them 22 cm outside)
+    standing(plinth, scene, obstacles, { one: true, floor: y0, h: top + high });
   }
   // behind each plinth its class's banner on the back wall, on an iron rod, as the selection screen's room hangs them
   // (a standard material: the room's velvet is a physical one, a program the village would compile for three banners)
@@ -2392,6 +2399,7 @@ function buildLectern(scene: Node, M: Mats, obstacles: Obstacle[]): void {
   const { x, z, facing } = CHRONICLE, high = TERRACE.high;
   // (laid out facing -x, turned to its facing)
   const lectern = new Node();
+  lectern.name = 'chronicle lectern';
   lectern.position.set(x, high, z);
   lectern.rotation.y = facing + Math.PI / 2;
   block(lectern, 0.5, 0.08, 0.5, 0, 0, 0, M.freeTimber);
@@ -2446,7 +2454,7 @@ function buildLectern(scene: Node, M: Mats, obstacles: Obstacle[]): void {
   taperWax(stick, M.wax, 0.122, true);
   taperWick(stick, M.iron, 0.122);
   scene.add(lectern);
-  obstacles.push({ x, z, r: 0.45, h: high + 1.1 });
+  standing(lectern, scene, obstacles, { one: true, floor: high, h: high + 1.1 });
 }
 
 // --- the palisade, the cottages ------------------------------------------------------------------------
@@ -2717,6 +2725,8 @@ function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => n
   scene.add(g);
   g.updateMatrixWorld(true);
   chimneys.push(chimney.smoke.applyMatrix4(g.matrixWorld));
+  // (its door's steps walked past, their outline in the village's floor: the merge takes their meshes)
+  for (const steps of g.children) if (steps.userData.climbed) walkedPast(steps, scene);
   wall.add(body, true, 'wall', true);
   for (const part of [...roofParts, ...chimney.parts]) wall.add(part, true, 'beyond');
 }
@@ -2817,8 +2827,11 @@ function houseDoor(g: Node, M: Mats, id: RoomId, face: number): void {
   // (the steps out from the footing, 0.1 m past the wall's face; the upper one narrower, on the lower, and its top a
   // hair under the footing's: no two of their faces lie in one plane)
   const foot = face + 0.1;
-  block(g, DOOR_STEPS.wide[0], DOOR_STEPS.rise, DOOR_STEPS.lower, 0, 0, foot + DOOR_STEPS.lower / 2, M.ashlar);
-  block(g, DOOR_STEPS.wide[1], DOOR_STEPS.rise - 0.005, DOOR_STEPS.upper, 0, DOOR_STEPS.rise, foot + DOOR_STEPS.upper / 2 - 0.001, M.ashlar);
+  const steps = piece(g, 'door steps');
+  block(steps, DOOR_STEPS.wide[0], DOOR_STEPS.rise, DOOR_STEPS.lower, 0, 0, foot + DOOR_STEPS.lower / 2, M.ashlar);
+  block(steps, DOOR_STEPS.wide[1], DOOR_STEPS.rise - 0.005, DOOR_STEPS.upper, 0, DOOR_STEPS.rise, foot + DOOR_STEPS.upper / 2 - 0.001, M.ashlar);
+  // (climbed to the door, a rise at a time: walked past, its outline read once the cottage stands in the village)
+  steps.userData.climbed = true;
   const sign = doorSign(HOUSES[id].name, M.planks, M.doorIron, M.signFace, HOUSE_DOOR.sill + door.top + 0.005);
   sign.position.z = face;
   g.add(sign);
@@ -3175,8 +3188,9 @@ function lampPost(scene: Node, x: number, z: number, turn: number, M: Mats, obst
     mesh.receiveShadow = true;
     g.add(mesh);
   }
-  obstacles.push({ x, z, r: 0.35, h: LAMPS.high });
+  g.name = 'street lamp';
   g.updateMatrixWorld(true);
+  standing(g, scene, obstacles, { one: true, h: LAMPS.high });
   // (its light at the middle of its glass: 0.25 m out from it, it lit the iron and the glass from a hand's breadth)
   return g.localToWorld(new Vec3(LANTERN.out, LAMPS.high + LANTERN.y, 0));
 }
@@ -3274,7 +3288,13 @@ function treeSpots(rng: () => number): TreeSpot[] {
       placed++;
     }
   }
-  for (const [x, z] of groveTrees()) add(x, z, r(9, 13));
+  // (a grove's spot not grown is rolled and kept among the spots a wood tree keeps clear of all the same, so every
+  // tree after it stands where it stood)
+  const notGrown = new Set<TreeSpot>();
+  for (const [x, z, grows] of groveTrees()) {
+    add(x, z, r(9, 13));
+    if (!grows) notGrown.add(spots[spots.length - 1]);
+  }
   const line = palisadeCurve.getSpacedPoints(400);
   for (let tries = 0, n = 0; n < WOOD.n && tries < WOOD.n * 40; tries++) {
     const p = line[Math.floor(r(0, line.length))], len = Math.hypot(p.x, p.z);
@@ -3285,7 +3305,7 @@ function treeSpots(rng: () => number): TreeSpot[] {
     add(x, z, Math.min(WOOD.high, WOOD.low + past * 0.5) * r(0.85, 1.15));
     n++;
   }
-  return spots;
+  return spots.filter((spot) => !notGrown.has(spot));
 }
 
 /** The trees, a pair of instanced meshes a kind (bark, leaves), each culled tree by tree; each in the village is an

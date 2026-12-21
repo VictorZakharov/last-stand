@@ -17,6 +17,7 @@ import { boxWithUV } from './props';
 import { groundHeight } from './ground';
 import { PAINT, boardBand, boardGround, boardWideFor, paintBoard, paintedFace } from './signPaint';
 import type { Obstacle } from '../types';
+import { standing } from './solids';
 
 /** what a signpost is made of: its post's timber, its arms' planks, its foot's stone, and the material its arms'
  *  faces are painted in (given their picture) */
@@ -182,7 +183,9 @@ export function buildSignposts(scene: Node, M: SignpostMats, obstacles: Obstacle
       built.push({ post, name: arm.name, way, y, group, long });
       row++;
     });
-    obstacles.push({ x, z, r: POST.foot / 2 + 0.05, h: POST.high });
+    // (its foot stood round as drawn, over the ground it stands on: its arms hang over a head)
+    g.name = 'signpost';
+    standing(g, scene, obstacles, { one: true, floor: g.position.y, h: POST.high });
   }
   return built;
 }

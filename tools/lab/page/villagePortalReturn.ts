@@ -5,7 +5,7 @@
 // him: the share met first by something standing over a man's height (an arch, a lintel, a roof). He's stood as
 // `enterMenu` in main.ts stands him (the lab's runs begin at no portal, so their end stands him on the square).
 // `canary` stands him where the exits were, which must be found.
-import { Mesh, Node, Raycaster, Vec3 } from './sceneApi.ts';
+import { InstancedMesh, Mat4, Mesh, Node, Raycaster, Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { BIOME_IDS, type BiomeId } from '../../../src/data/biomes';
@@ -41,31 +41,59 @@ function drawnScenery(object: Node): boolean {
   return (object as Mesh).isMesh === true;
 }
 
-/** Whether the line from the camera to the ground at (x, z) first meets something over a man's height. */
-function covered(x: number, z: number): boolean {
+/** What `object` is called, with the nodes it hangs under up to the village (`Mesh < sunken stair < ruins`). */
+function namedUp(object: Node): string {
+  const names: string[] = [];
+  for (let node: Node | null = object; node && node !== G.arena.groupOf('village'); node = node.parent) {
+    const unnamed = (node as Mesh).isMesh ? 'Mesh' : 'a group';
+    names.push(node.name || unnamed);
+  }
+  return names.join(' < ');
+}
+
+/** Where an instance of `mesh` stands (its place in the world, x and z), or nothing for a mesh that has none. */
+function instanceAt(mesh: InstancedMesh, id: number | undefined): string {
+  if (!mesh.isInstancedMesh || id === undefined) return '';
+  const matrix = mesh.getMatrixAt(id, new Mat4()) as unknown as Mat4;
+  const at = new Vec3().setFromMatrixPosition(matrix).applyMatrix4(mesh.matrixWorld);
+  return ` #${id} at ${at.x.toFixed(1)},${at.z.toFixed(1)}`;
+}
+
+/** What the line from the camera to the ground at (x, z) first meets over a man's height, named, or null. */
+function coveredBy(x: number, z: number): string | null {
   const ground = new Vec3(x, groundHeight(x, z), z);
   const from = G.camera.getWorldPosition(new Vec3());
   const way = ground.clone().sub(from);
   const far = way.length();
   const ray = new Raycaster(from, way.normalize(), 0, far - 0.3);
   const hit = ray.intersectObject(G.arena.groupOf('village'), true).find((h) => drawnScenery(h.object));
-  if (!hit) return false;
-  return hit.point.y - groundHeight(hit.point.x, hit.point.z) > OVER_A_MAN;
+  if (!hit) return null;
+  if (hit.point.y - groundHeight(hit.point.x, hit.point.z) <= OVER_A_MAN) return null;
+  return namedUp(hit.object) + instanceAt(hit.object as InstancedMesh, hit.instanceId);
 }
 
-/** The share of the ground round him that's covered from the camera. */
-function coveredShare(): number {
+/** The ground round him that's covered from the camera: its share, and what covers the most of it. */
+interface Cover { share: number; most: string }
+
+/** The share of the ground round him that's covered from the camera, and what covers the most. */
+function coveredShare(): Cover {
   const { x, z } = G.player.pos;
   let read = 0;
   let hidden = 0;
+  const by = new Map<string, number>();
   for (let dx = -ROUND_HIM; dx <= ROUND_HIM; dx += GRID) {
     for (let dz = -ROUND_HIM; dz <= ROUND_HIM; dz += GRID) {
       if (Math.hypot(dx, dz) > ROUND_HIM) continue;
       read++;
-      if (covered(x + dx, z + dz)) hidden++;
+      const what = coveredBy(x + dx, z + dz);
+      if (!what) continue;
+      hidden++;
+      by.set(what, (by.get(what) ?? 0) + 1);
     }
   }
-  return hidden / read;
+  const ranked = [...by.entries()].sort((a, b) => b[1] - a[1]);
+  const most = ranked.length ? `, the most by ${ranked[0][0]} (${percent(ranked[0][1] / read)})` : '';
+  return { share: hidden / read, most };
 }
 
 /** He stood back from `biome`'s portal as the game stands him (`enterMenu` in main.ts), or where the exits were. */
@@ -94,12 +122,12 @@ export async function portalReturn(lab: Lab, canary: boolean): Promise<LightsChe
   for (const biome of BIOME_IDS) {
     for (const old of canary ? [false, true] : [false]) {
       await standBack(lab, biome, old);
-      const share = coveredShare();
+      const { share, most } = coveredShare();
       const where = old ? `${biome} (where the exits were)` : biome;
-      lines.push(`${where}: ${percent(share)} of the ground round him covered from the camera`);
+      lines.push(`${where}: ${percent(share)} of the ground round him covered from the camera${most}`);
       if (share <= MOST_COVERED) continue;
       if (old) caught = true;
-      else problems.push(`portalReturn: back from the ${biome}, ${percent(share)} of the ground round him covered`);
+      else problems.push(`portalReturn: back from the ${biome}, ${percent(share)} of the ground round him covered${most}`);
     }
     if (!canary) moments.push(await lab.screen(`back from the ${biome}`, []));
   }

@@ -59,6 +59,7 @@ place, never at the end.
 - `villageFountain.ts`: since #1198 an arrow past the training yard's fence is ended in the lobby (`yardBinds`),
   so none reached the basin and all five readings failed on main. The check holds the fence off (`holdYardOff`) as it
   arms him everywhere: what it reads, the basin stopping an arrow, no player's arrow meets while the fence binds.
+- `villageFurnitureAsOne.ts`: the living room from above at one moment, its still furniture laid as one against each piece drawn apart (as Arrange holds them) and laid as one again: 0.01% of its pixels apart (0.1% at most), with fewer draws. A page script that imports the game's modules anew (an `eval` after the source changed) may read another copy of the module than the game's, and read nothing laid as one; the check runs on the page's own.
 - `villageGhostShowsBehind.ts`: from play, "column disappears briefly, when behind other columns... fire disappears
   too". The room's columns fade to their ghost over the shoulder as one (`fadeWhole('hallColumn')`, eased to 0.4 in
   about a second), and kept their depth until 0.3 (`DEPTH_LET_GO`, the walls' rule for the fog): for some 28 frames a
@@ -121,6 +122,11 @@ place, never at the end.
   while the engine drew every coin at every size (11,792 triangles at 0, 1, 20 and 40 with the game's code as
   main has it; 11,792, 11,792, 29,008 and 68,048 now). It's the frame's own triangles, with the hoard against
   without it. A count is read off the engine's frame, never off what the game asked for.
+- `villageLampShadows.ts`: `everyLampCasts` holds the shadows off once and back on once, each toggle settled (the
+  light cache baked, at once with `setLightCacheSync`, and no lamp's maps waiting), and reads each lamp's ground light
+  kept from both, pixel by pixel. Toggled for each side of each lamp and read a frame after, every toggle baked the
+  cache again, a bake done cleared every lamp's maps, drawn again a lamp a frame, and lamps 2 to 9 read 0.0% (on main
+  from the paced bake, 6d77b1fa1, to #1637).
 - `villageMinimap.ts`: the houses read upright are those the minimap marks (`MARKED`: each walked into from the
   village), not every room: a room within another's (the living room, behind the house of records) has no mark of
   its own, and looked for at its own cottage it read "home (no gold at 104.7, 138.7)" on main from the day the

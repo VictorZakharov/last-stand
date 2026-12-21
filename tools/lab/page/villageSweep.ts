@@ -109,6 +109,7 @@ export function stands(): Stand[] {
   list.push({ name: 'in the hall facing out', at: inHall, facing: 0, above: false });
   list.push({ name: 'in the hall facing the dais', at: inHall, facing: Math.PI, above: false });
   for (const room of ROOM_IDS) {
+    if (NOT_SWEPT.has(room)) continue;
     const entry = insideOf(room);
     const at: readonly [number, number] = [entry.x, entry.z];
     list.push({ name: `in the ${room} facing in`, at, facing: entry.facing, above: true, room });
@@ -116,6 +117,11 @@ export function stands(): Stand[] {
   }
   return list;
 }
+
+/** Rooms the sweep leaves out: the chair field (#1537) is the engine's demonstration of its clustered path, reached
+ *  by its address alone, its draws the GPU's cut of a billion triangles, measured by `lab chairfield`; swept, its 12
+ *  readings had no budget and every sweep built its 10,000 chairs. */
+const NOT_SWEPT: ReadonlySet<RoomId> = new Set<RoomId>(['chairs']);
 
 /** One reading's counts, as its budget has them. */
 const countsOf = (frame: Counted, materials: number, programs: number): Budget =>

@@ -9,7 +9,8 @@ import {
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { HOUSES } from '../data/houses';
-import { box, drum, onWall, type Mats } from './rooms';
+import { box, drum, onWall, piece as solidPiece, type Mats } from './rooms';
+import { standing } from './solids';
 import {
   armour, bowOnPegs, clothBolt, clothOf, crossedSwords, hangRecord, lanternBody, quiver, restRecord, sack, settle,
   shieldOnPegs, swordOnPegs, type ArmsMats, type ShieldLook,
@@ -189,7 +190,8 @@ const SCROLL_R = 0.022;
  * the scrolls under it (`restRecord`): set over its floor by a few centimetres, one in each pile stood in the air
  * (from review).
  */
-function scrollRack(room: Node, g: Node, M: Mats, G: Goods, hx: number, hz: number, obstacles: Obstacle[]): void {
+function scrollRack(room: Node, into: Node, M: Mats, G: Goods, hx: number, hz: number, obstacles: Obstacle[]): void {
+  const g = solidPiece(into, 'scroll rack');
   const x = hx - 3.12, z = hz - 0.22, W = 0.8, H = 0.9, D = 0.34, y0 = 0.7;
   box(g, W, 0.03, D, x, y0, z, M.panel);
   box(g, W, 0.03, D, x, y0 + H, z, M.panel);
@@ -222,11 +224,12 @@ function scrollRack(room: Node, g: Node, M: Mats, G: Goods, hx: number, hz: numb
       });
     }
   }
-  obstacles.push({ x, z, r: 0.45, h: 1.6 });
+  standing(g, into.parent ?? into, obstacles);
 }
 
 /** Bolts of cloth on a low bench against the west wall: rolled, in five dyes, stacked two high. */
-function clothBench(g: Node, M: Mats, G: Goods, hx: number, obstacles: Obstacle[]): void {
+function clothBench(into: Node, M: Mats, G: Goods, hx: number, obstacles: Obstacle[]): void {
+  const g = solidPiece(into, 'cloth bench');
   const x = -hx + 0.32, z = 1.45, L = 1.0;
   box(g, 0.42, 0.05, L, x, 0.4, z, M.oak);
   for (const sz of [-1, 1]) box(g, 0.38, 0.4, 0.05, x, 0, z + sz * (L / 2 - 0.04), M.timber);
@@ -238,11 +241,12 @@ function clothBench(g: Node, M: Mats, G: Goods, hx: number, obstacles: Obstacle[
     bolt.rotation.y = Math.PI / 2 + 0.03 * k;
     g.add(bolt);
   }
-  obstacles.push({ x, z, r: 0.5, h: 0.75 });
+  standing(g, into.parent ?? into, obstacles);
 }
 
 /** Sacks of grain and goods slumped by the crates at the door. */
-function sacks(g: Node, A: ArmsMats, hx: number, hz: number, obstacles: Obstacle[]): void {
+function sacks(into: Node, A: ArmsMats, hx: number, hz: number, obstacles: Obstacle[]): void {
+  const g = solidPiece(into, 'sacks');
   ([[hx - 2.65, hz - 0.65, 0.2], [hx - 2.26, hz - 0.66, 0.17], [hx - 2.48, hz - 0.31, 0.18]] as const).forEach(([x, z, r], i) => {
     // (burlap filled and slumped, gathered and tied at its neck: shopArms.ts)
     const s = sack(A, r, 11 + i * 7);
@@ -250,7 +254,7 @@ function sacks(g: Node, A: ArmsMats, hx: number, hz: number, obstacles: Obstacle
     s.rotation.set(0, i * 1.9, 0.05 * (i - 1));
     g.add(s);
   });
-  obstacles.push({ x: hx - 2.45, z: hz - 0.5, r: 0.4, h: 0.6 });
+  standing(g, into.parent ?? into, obstacles);
 }
 
 /** A bottle's glass as a lathe's profile (radius, height from its foot), and how high its body is filled. */
@@ -337,13 +341,14 @@ function potionShelf(g: Node, M: Mats, G: Goods, hx: number): void {
 
 /** A mannequin by the door wearing a suit of plate over mail (shopArms.ts `armour`, with its mail skirt and
  *  aventail), turned a little to the room. */
-function mannequin(g: Node, M: Mats, A: ArmsMats, at: Vec3, obstacles: Obstacle[]): void {
+function mannequin(into: Node, M: Mats, A: ArmsMats, at: Vec3, obstacles: Obstacle[]): void {
+  const g = solidPiece(into, 'mannequin');
   const suit = armour(M, A, new LitMaterial({ color: 0x8a9098, metalness: 0.75, roughness: 0.5,
     ...pbrMaterialMaps(mail(), 6) }));
   suit.position.copy(at);
   suit.rotation.y = Math.PI + 0.5;
   g.add(suit);
-  obstacles.push({ x: at.x, z: at.z, r: 0.32, h: 1.8 });
+  standing(g, into.parent ?? into, obstacles, { one: true });
 }
 
 /** Two lanterns hung on chains over the room, their panes glowing (no light of their own: the room keeps its ten). */
