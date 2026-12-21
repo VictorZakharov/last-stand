@@ -943,6 +943,12 @@ export class SheetTree implements Forwarded {
   /** Its words as styled runs, each inline element in it styled by its rules. */
   private sayText(node: Node, text: TextStyle & SheetText, after: Rule['after'], before?: Rule['before'],
     says?: string): void {
+    // A container returning to a line no longer goes through followKids. Retire the panels it used
+    // to draw, or its old children (and their controls) stay beside the new text indefinitely.
+    if (node.kids.length) {
+      for (const kid of node.kids) this.dropKid(kid);
+      node.kids = [];
+    }
     node.line ??= new RunLine(node.panel);
     const runs = says !== undefined ? [{ text: says, style: text }] : runsOf(node.element, text, (inline, outer) => {
       if (inline.classList.contains('hidden') || (inline as HTMLElement).hidden) return null;
@@ -963,6 +969,15 @@ export class SheetTree implements Forwarded {
   private uncontrol(node: Node): void {
     this.controlled.delete(node);
     for (const kid of node.kids) this.uncontrol(kid);
+  }
+
+  /** A child taken out of its parent without a replacement to wait for. */
+  private dropKid(kid: Node): void {
+    this.uncontrol(kid);
+    stopFields(kid);
+    this.hold?.fresh.delete(kid);
+    kid.panel.remove();
+    kid.anchor?.remove();
   }
 
   /** Whether `node`'s children are `elements`: the same, or written again the same and taken by its children's
@@ -1018,13 +1033,7 @@ export class SheetTree implements Forwarded {
         return made;
       });
       const nextSet = new Set(next);
-      for (const kid of node.kids) {
-        if (nextSet.has(kid)) continue;
-        this.uncontrol(kid);
-        stopFields(kid);
-        kid.panel.remove();
-        kid.anchor?.remove();
-      }
+      for (const kid of node.kids) if (!nextSet.has(kid)) this.dropKid(kid);
       // (its marks taken away before ordering, then made again after the children to stay over them)
       for (const mark of node.marks.splice(0)) mark.remove();
       // (only panels outside the longest already-ordered run move, from the last: 0–1 engine moves for one item
