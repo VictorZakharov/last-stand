@@ -23,6 +23,10 @@ anything here. The rules across the game are the [root AGENTS.md](../../AGENTS.m
   The optional Patch server steps the same build across ticks. Reject an invalid start before the first yield.
   Keep all seat changes and combat outside a partially built arena. The wall bounds its sorting by part count
   too, since a server clock can stand still in a handler. Compare both builds with `npm run patch:test`.
+- `fightPeer.ts`: `duelCheckpoint` and `restoreDuel` are imported only by the Patch entry. In a rack duel
+  the referee has hero copies, a round clock and a score. Preserve the actual time of a pending fall and
+  each fighter's life fraction for a time limit. The page judges individual hits. Never use this checkpoint
+  for a fight with foes, scheduled loot, world damage or active possessions.
 - `fightPeer.ts`: for a rack duel, the server runs the same round clock and scoring as a host. Hero copies have
   one life point, so `pl.duelLife` is a fraction. Only falls in combat count. Hits stay between the players.
   Versus keeps the mob ids outside the hero seats. They can control a foe and see the world, never deal a hero's
