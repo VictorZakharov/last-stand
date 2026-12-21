@@ -6,9 +6,25 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer, createServerModuleRunner } from 'vite';
 import { standInPage } from './page.mjs';
+import { servedPage, standInMarkup } from './markup.mjs';
+import { webWorkerClass } from './webWorkers.mjs';
 
 /** The game's root, three folders up from this one. */
 export const ROOT = path.resolve(fileURLToPath(new URL('../../..', import.meta.url)));
+
+/** A stylesheet's import, which Node never draws: the engine's kit draws the UI from its own sheets (`ui/kit/`). */
+const STYLESHEET = /\.(s?css|sass)(\?.*)?$/;
+
+/** The module every stylesheet's import is in Node. */
+const NO_STYLE = '\0lab-headless-no-style';
+
+/** The page's stylesheets loaded empty in Node: compiled under the module runner, one threw in Sass itself. */
+const noStyles = () => ({
+  name: 'lab-headless-no-styles',
+  enforce: 'pre',
+  resolveId: (id) => (STYLESHEET.test(id) ? NO_STYLE : undefined),
+  load: (id) => (id === NO_STYLE ? 'export default "";' : undefined),
+});
 
 /**
  * The game's modules served to Node: `load('/src/...')` imports one (and what it imports) as the page would, once.
@@ -16,8 +32,10 @@ export const ROOT = path.resolve(fileURLToPath(new URL('../../..', import.meta.u
  */
 
 /**
- * A host for the game's modules, on a screen of `screen`'s size (css pixels, as the page's window).
- * @param {{ width: number, height: number, ratio?: number }} screen
+ * A host for the game's modules, on a screen of `screen`'s size (css pixels, as the page's window); with
+ * `markup`, the page's document is `play.html`'s own, for a boot of the whole game (`markup.mjs`), and the page's
+ * workers are threads of Node's served by this host's Vite (`webWorkers.mjs`).
+ * @param {{ width: number, height: number, ratio?: number, markup?: boolean }} screen
  * @returns {Promise<GameHost>}
  */
 export async function gameHost(screen) {
@@ -29,7 +47,13 @@ export async function gameHost(screen) {
     appType: 'custom',
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true, include: [] },
+    plugins: [noStyles()],
   });
+  if (screen.markup) {
+    standInMarkup(await servedPage(server, ROOT));
+    const environment = server.environments.ssr;
+    globalThis.Worker = webWorkerClass(ROOT, (payload) => environment.hot.handleInvoke(payload));
+  }
   const runner = createServerModuleRunner(server.environments.ssr, { hmr: false });
   return {
     load: (id) => runner.import(id),

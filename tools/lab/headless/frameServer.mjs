@@ -14,6 +14,12 @@ const TARGET = process.env.BULWARK_TARGET ?? path.join(BULWARK, 'target-serve');
 const ANSWER = 'BWKP';
 /** An answer's head before its pixels: the word, the status, width, height, records, records unknown, two times. */
 const HEAD_BYTES = 4 + 4 * 5 + 4 * 2;
+/** A tape's length with this bit set is drawn unseen: its answer has no pixels. */
+const UNSEEN = 2 ** 31;
+/** A length that asks for the last frame's pixels, no tape after it. */
+const READ_LAST = 2 ** 32 - 1;
+/** An answer's status: a frame with its pixels, a problem, a frame drawn unseen. */
+const STATUS = { seen: 0, problem: 1, unseen: 2 };
 
 /** The serve binary's path, built by `cargo build --profile harness --bin serve` into `TARGET`. */
 export function serveBinary() {
@@ -30,9 +36,9 @@ function howToBuild() {
 
 /**
  * A frame as the server drew it: its size, its records and those naming nothing it was handed, the engine's CPU
- * time and the GPU's (ms), and its pixels, RGBA a row after another from the top.
+ * time and the GPU's (ms), and its pixels, RGBA a row after another from the top (null for a frame drawn unseen).
  * @typedef {{ width: number, height: number, records: number, unknown: number, cpuMs: number, gpuMs: number,
- *   pixels: Uint8Array }} ServedFrame
+ *   pixels: Uint8Array | null }} ServedFrame
  */
 
 /** Bytes come in on a stream and are read off it by count, as answers need them. */
@@ -89,12 +95,29 @@ export class FrameServer {
     return this.process.pid;
   }
 
-  /** `tape` drawn: its frame. @param {Uint8Array} tape @returns {Promise<ServedFrame>} */
-  draw(tape) {
+  /**
+   * `tape` drawn: its frame, its pixels with it unless it's drawn unseen (`seen: false`), which a harness that reads
+   * few of its frames asks for: each 1920x1080 frame's pixels are 8 MB through the pipe.
+   * @param {Uint8Array} tape @param {{ seen?: boolean }} [options] @returns {Promise<ServedFrame>}
+   */
+  draw(tape, { seen = true } = {}) {
     const length = Buffer.alloc(4);
-    length.writeUInt32LE(tape.byteLength);
+    length.writeUInt32LE(seen ? tape.byteLength : tape.byteLength + UNSEEN);
     this.process.stdin.write(length);
     this.process.stdin.write(tape);
+    return this.answered();
+  }
+
+  /** The last frame drawn, read again with its pixels. @returns {Promise<ServedFrame>} */
+  readLast() {
+    const length = Buffer.alloc(4);
+    length.writeUInt32LE(READ_LAST);
+    this.process.stdin.write(length);
+    return this.answered();
+  }
+
+  /** The answer to what was just asked, after every answer before it. @returns {Promise<ServedFrame>} */
+  answered() {
     const answer = this.queue.then(() => this.answer());
     this.queue = answer.catch(() => {});
     return answer;
@@ -107,7 +130,7 @@ export class FrameServer {
       throw new Error(`lab: the frame server answered ${JSON.stringify(word)}: ${this.said.join(' ')}`);
     }
     const status = (await this.bytes.take(4)).readUInt32LE(0);
-    if (status !== 0) {
+    if (status === STATUS.problem) {
       const length = (await this.bytes.take(4)).readUInt32LE(0);
       const problem = (await this.bytes.take(length)).toString('utf8');
       throw new Error(`lab: the frame server refused a tape: ${problem}`);
@@ -115,7 +138,7 @@ export class FrameServer {
     const head = await this.bytes.take(HEAD_BYTES - 8);
     const [width, height, records, unknown] = [0, 4, 8, 12].map((at) => head.readUInt32LE(at));
     const [cpuMs, gpuMs] = [16, 20].map((at) => head.readFloatLE(at));
-    const pixels = new Uint8Array(await this.bytes.take(width * height * 4));
+    const pixels = status === STATUS.seen ? new Uint8Array(await this.bytes.take(width * height * 4)) : null;
     return { width, height, records, unknown, cpuMs, gpuMs, pixels };
   }
 

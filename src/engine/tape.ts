@@ -19,6 +19,31 @@ const LAMP_FACE = 15;
 /** a stream's setting: a `set_*` call of the engine's by its name, then its arguments (the level's samples, the air,
  *  the grade's look...), which a frame drawn natively is drawn by as the page's was */
 const SETTING = 17;
+/** the engine's calls besides its `set_*` a stream keeps as settings: the particles kept on the GPU, made, spawned,
+ *  shown and moved on (`sprites.ts`), which the engine simulates itself, and the overlay's atlas and rows (the
+ *  world's labels: `overlay.ts`), so a frame drawn natively has its flames, motes and labels only if it's told them */
+const TAPED_CALLS = new Set([
+  'particles_make', 'particles_spawn', 'particles_step', 'particles_clear', 'particles_show',
+  'overlay_atlas', 'overlay_repack', 'overlay_paint', 'overlay_rows',
+]);
+
+/** the engine's `set_*` calls a stream leaves off: the scene's own graph (a node hung under another), which the page's
+ *  engine resolves into the frame's records the tape carries, and which a replay, holding no nodes, has no use for */
+const UNTAPED_SETTINGS = new Set(['set_node_parent']);
+
+/** A canvas the overlay paints from, as the tape reads its pixels. */
+interface PaintedCanvas {
+  getContext(kind: '2d'): { getImageData(x: number, y: number, width: number, height: number): ImageData } | null;
+}
+
+/** A call's arguments as a stream's tape keeps them: the overlay's paint names a canvas, which a native frame can't
+ *  read, so its rectangle's pixels are kept in its place (straight RGBA; the engine premultiplies them as it copies). */
+function tapedArgs(name: string, args: unknown[]): TapeArg[] {
+  if (name !== 'overlay_paint') return args as TapeArg[];
+  const [source, fromX, fromY, width, height, x, y] = args as [PaintedCanvas, number, number, number, number, number, number];
+  const pixels = source.getContext('2d')?.getImageData(fromX, fromY, width, height).data;
+  return [new Uint8Array(pixels ?? new Uint8ClampedArray(width * height * 4)), width, height, x, y];
+}
 const KIND = { number: 0, floats: 1, words: 2, shorts: 3, bytes: 4, text: 5 };
 
 /** `pageOnly`: a frame's tape holds the page's own records alone, as it did before it held what the engine drew (a lab canary's) */
@@ -84,11 +109,12 @@ export function recording(engine: Engine, tape: Tape, streamed = false): Engine 
       const value = Reflect.get(target, name) as unknown;
       if (typeof value !== 'function') return value;
       const op = OPS[name as string] ?? (streamed ? STREAMED_OPS[name as string] : undefined);
-      const setting = streamed && !op && typeof name === 'string' && name.startsWith('set_');
+      const setting = streamed && !op && typeof name === 'string'
+        && ((name.startsWith('set_') && !UNTAPED_SETTINGS.has(name)) || TAPED_CALLS.has(name));
       return (...args: TapeArg[]) => {
         const result = (value as (...given: TapeArg[]) => unknown).apply(target, args);
         if (op) tape.call(op, typeof result === 'number' ? [...args, result] : args);
-        else if (setting) tape.call(SETTING, [name, ...args]);
+        else if (setting) tape.call(SETTING, [name, ...tapedArgs(name, args)]);
         return result;
       };
     },
