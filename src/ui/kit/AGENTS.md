@@ -471,6 +471,10 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 
 ## Notes by module
 
+- `formControls.ts`: an input with `data-pulse-on-check` lights up once as it becomes checked. Follow
+  controls even on frames that visit only unsettled branches. The server checkbox stayed visually empty
+  while the room page animated, although the footer already said 64. `lab ui --states coopLarge` checks
+  the drawn tick grows and settles, then repeats under reduced motion and checks it stays still.
 - `panel.ts`: a layout a panel misses while it isn't seen is kept for the frame it's seen again (`wrapMissed`):
   `refreshTree` skips an unseen panel, and a line said into the shut chat's log, faded to nothing, was laid at its
   one-line width with the wrap skipped, then drawn squeezed into its box for good, as no layout came after (from

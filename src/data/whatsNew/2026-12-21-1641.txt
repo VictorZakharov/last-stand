@@ -1,1 +1,1 @@
-Large rooms now suggest when to use a dedicated server.
+Rooms over 8 players now select a dedicated server by default.

@@ -280,8 +280,7 @@ const BROWSE: Sheet = [
 
 /** The create page (from the owner: "this UI is total crap, lets redesign it and make professional"): Game, Room
  *  and Rules under their headings, a pair of fields side by side in each where there's room, and a bar along its foot
- *  saying what room it opens beside Open the room. On a short screen the headings, the line under Who can join and
- *  the server's why are left out, so the choices alone fit. */
+ *  with the server choice beside Open the room. A short screen omits the headings and the line under Who can join. */
 const CREATE: Sheet = [
   { at: '.coop-create', box: () => ({ gap: SHORT() ? 8 : 14 }) },
   // (the settings scroll here, Open the room under them: `ui/coop.ts`'s `createHtml`)
@@ -328,11 +327,8 @@ const CREATE: Sheet = [
   { at: '.coop-check', flex: true, hits: true, box: { direction: 'row', alignItems: 'center', gap: 6 },
     text: { size: 14, color: INK_DIM } },
   { at: '.coop-check input', box: { width: 16, height: 16, shrink: 0 } },
-  { at: '.coop-checks .coop-check', box: { alignItems: 'start' }, text: { size: 16, color: INK } },
-  { at: '.coop-check-words', flex: true, box: { direction: 'column' } },
-  { at: '.coop-check-words small', text: { size: 14, color: INK_DIM } },
-  { at: '.coop-server-why', box: () => ({ display: SHORT() ? 'none' : 'flex' }) },
-  { at: '.coop-server-why.off', text: { color: 'rgba(0,0,0,0)' } },
+  { at: '.coop-create .coop-check', text: { size: 16, color: INK } },
+  { at: '.coop-act .coop-check', box: () => ({ shrink: 0, minHeight: TOUCH() ? finger(FINGER) : 36 }) },
   { at: '.coop-fires', flex: true, box: { direction: 'row', wrap: true, gap: [16, 8], shrink: 0 } },
   // (its grid `1fr auto`: the name and its words, the share at their right, the slider across both under them)
   { at: '.coop-fire', flex: true, hits: true, box: { direction: 'row', wrap: true, alignItems: 'end', gap: [10, 6],
