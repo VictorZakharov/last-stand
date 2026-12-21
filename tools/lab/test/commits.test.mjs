@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT } from '../node/paths.mjs';
-import { apiStandIn } from '../node/commits.mjs';
+import { apiStandIn, exportedTreePaths } from '../node/commits.mjs';
 
 /** A tree of its own under the lab's out folder, with the API's index or without; removed by `done`. */
 function treeOf(hasApi) {
@@ -17,6 +17,22 @@ function treeOf(hasApi) {
   }
   return { root, done: () => rmSync(root, { recursive: true, force: true }) };
 }
+
+test('shared ez-tree sources use the exported revision’s Bulwark adapter only where present', t => {
+  const tree = treeOf(false);
+  t.after(tree.done);
+  const repo = join(OUT, 'working-copy');
+  const importer = join(repo, 'node_modules/@dgreenheck/ez-tree/src/lib/tree.js');
+  const plugin = exportedTreePaths(tree.root, repo);
+  assert.equal(plugin.resolveId('three', importer), null);
+  const adapter = join(tree.root, 'src/world/ezTreeThree.ts');
+  mkdirSync(join(tree.root, 'src/world'), { recursive: true });
+  writeFileSync(adapter, '');
+  assert.equal(plugin.resolveId('three', importer), adapter);
+  assert.equal(plugin.resolveId('./textures', importer), join(tree.root, 'src/world/ezTreeTextures.ts'));
+  assert.equal(plugin.resolveId('three', join(repo, 'src/main.ts')), null);
+  assert.equal(plugin.resolveId('three/examples', importer), null);
+});
 
 test('a tree without the API is handed the stand-ins where sceneApi.ts asks', () => {
   const tree = treeOf(false);
