@@ -12,7 +12,7 @@ import { shareKeys } from './keys.ts';
 const folder = new URL('./dist/server/', import.meta.url);
 test('the upload contains only the game and SDK handlers', t => {
   const files = readdirSync(folder).sort();
-  assert.deepEqual(files, ['fight.js', 'recovery.js', 'room.js', 'route.js']);
+  assert.deepEqual(files, ['fight.js', 'frames.js', 'recovery.js', 'room.js', 'route.js']);
   const bytes = files.reduce((n, f) => n + statSync(new URL(f, folder)).size, 0);
   t.diagnostic(`${bytes} bytes, ${1_000_000 - bytes} bytes spare`);
   assert.ok(bytes <= 1_000_000, 'combined server source must fit one decimal MB');
