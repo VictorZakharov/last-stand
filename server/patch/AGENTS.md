@@ -3,8 +3,16 @@
 The root AGENTS.md and server/AGENTS.md apply. This is a local build and SDK contract test for the optional
 Patch target. The ordinary web build, fight worker and deployments do not read this folder.
 
+- `crowd.ts` keeps JS enemy movement, separation and poses. The native worker has no WASM host and its
+  bodyAsOne swap returns no swarm data. Keep the first rig build, even for unpooled foes, for its seeded draws.
+- `display.ts` skips the atlas, health bar art and camera fades. Keep the game's floatText random offsets,
+  dummy meter presence and the material flags the arena wall reads. Check collision before adding a blended
+  fade kind to a battleground.
+- `keys.ts` shares repeated property names as constants in the minified fight before hashing. Keep the keys
+  themselves intact for computed reads, network messages and recovery. Readable lab profiles skip this pass.
 - `presentation.ts` omits player-facing text and shaders during the Patch build and evaluates the shared
-  protocol at build time. Keep the terrain geometry, random draws and CPU pose scripts. The size test counts
+  protocol at build time. It reads the tree presets from crypt.ts and forest.ts. If another module starts
+  choosing presets, include it too. Keep terrain geometry, random draws and CPU pose scripts. The size test counts
   all the emitted JS together against a decimal MB ([server limits](https://docs.patch.gg/llms.txt)).
 - `recovery.js` keeps the fight command and the validated inputs needed to reproduce the simulation.
   Replay up to four steps and 96 inputs per tick, discarding historical sends. Compare the last full world

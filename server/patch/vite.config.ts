@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { minifySync } from 'rolldown/utils';
 import { mergeConfig, runnerImport, type Plugin } from 'vite';
 import fight from '../fight/vite.config.ts';
+import { shareKeys } from './keys.ts';
 import { omitPresentation } from './presentation.ts';
 
 const pageNames = [
@@ -39,6 +40,7 @@ function roomModule(): Plugin {
         'return simulation.openPeer(wire);',
         '}',
       ].join('\n');
+      if (process.env.FIGHT_READABLE !== '1') chunk.code = shareKeys(chunk.code);
       // Never replay an old room under changed simulation rules or a different input layout.
       let sources = chunk.code;
       for (const fileName of ['room.js', 'recovery.js']) {
@@ -47,6 +49,12 @@ function roomModule(): Plugin {
         sources += source;
       }
       chunk.code += `\nexport const buildId = "${hash('sha256', sources).slice(0, 24)}";`;
+    },
+    writeBundle(_, bundle) {
+      if (process.env.FIGHT_READABLE === '1') return;
+      const bytes = Object.values(bundle).reduce((n, file) =>
+        n + Buffer.byteLength(file.type === 'chunk' ? file.code : file.source), 0);
+      console.log(`Patch server uses ${bytes} bytes, ${1_000_000 - bytes} bytes spare`);
     },
   };
 }

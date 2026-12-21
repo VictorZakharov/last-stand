@@ -7,6 +7,10 @@ const peer = openPeer({
   self: 'fight',
   send(ch, data) { if (ch === 'w' && data.s) snapshots.push(structuredClone(data.s)); },
 });
-for (const [ch, data] of workerData) peer.hear(ch, data, 'host');
+for (const [ch, data] of workerData.messages) peer.hear(ch, data, 'host');
 for (let i = 0; i < 300; i++) peer.step(1 / 30);
+for (const report of workerData.hits) {
+  peer.hear('dmg', report, 'host');
+  for (let i = 0; i < 30; i++) peer.step(1 / 30);
+}
 parentPort.postMessage(snapshots);
