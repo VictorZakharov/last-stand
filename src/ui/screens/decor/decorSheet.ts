@@ -2,8 +2,7 @@
 // (merchant/merchantSheet.ts): how long till the next lot, the day's pieces
 // as picture cards edged in their price's rarity, and one shown to buy, its picture large beside its name, story and
 // price (a gem of the rarity's colour before its count, as his paper tags), the stash's pieces that pay it in tiles
-// with their icons, Buy the main button. The two views lie side by side in one row, the second pulled back over the
-// first, the one not shown unseen and taking nothing (the pause menu's pages' way), so the box keeps the larger's size.
+// with their icons, Buy the main button. Only the current view takes space below the fixed tabs.
 // The page's `#decor-buy` is written and listened to by `decor.ts`. Sizes are px of the lobby's
 // scale. Not drawn: the gem's glow, a name's ellipsis.
 import { SHORT, TOUCH, mediaQuery } from '../../controlsSheet';
@@ -69,26 +68,20 @@ function gem(element: Element, w: number, h: number): Painted {
   };
 }
 
-/** The page: the countdown over the two views, which lie in one cell, in the page's middle. */
+/** The countdown over the current view. */
 const FRAMEWORK: Sheet = [
   { at: '.mc-curios', flex: true, box: { direction: 'column', alignItems: 'center' } },
-  { at: '.db-box', flex: true, box: { width: '100%', maxWidth: 920, direction: 'column', gap: 8 },
+  { at: '.db-box', flex: true, box: { width: '100%', maxWidth: 920, direction: 'column', gap: 8, grow: 1 },
     text: { align: 'start' } },
-  // (furniture alone fills the shared merchant page, its compact receipt in the payment grid's place: grown, a
-  // curio's card took the tallest page's height and ran past a 1080 px window, `lab decor`)
-  { at: '.db-furniture .db-box', box: { maxWidth: 982, grow: 1 } },
+  { at: '.db-furniture .db-box', box: { maxWidth: 982 } },
   { at: '.db-kind', box: { width: '100%', padding: [3, 0] },
     text: { size: 13, color: GOLD, align: 'center', weight: 700, upper: true, spacing: .7 } },
   { at: '.db-furniture .db-list', box: { gap: 6 } },
   { at: '.db-restock', box: { margin: 0 }, text: { size: 16, color: GOLD, align: 'center' } },
-  { at: '.db-views', flex: true, box: { direction: 'row', alignItems: 'stretch' } },
-  { at: '.db-furniture .db-views', box: { grow: 1 } },
+  { at: '.db-views', flex: true, box: { direction: 'column', grow: 1 } },
   { at: '.db-view', flex: true, box: () => ({ direction: 'column', gap: SHORT() ? 4 : 8, width: '100%', shrink: 0,
-    minWidth: 0 }) },
-  { at: '.db-view + .db-view', box: { margin: [0, 0, 0, '-100%'] } },
-  { at: '.db-view.off', shut: true, look: { opacity: 0, keepsTexts: true } },
-  // Do not let an inactive grid push the order controls below the frame.
-  { at: '.db-furniture .db-view.off', box: { height: 0, overflow: 'hidden' } },
+    grow: 1, minWidth: 0 }) },
+  { at: '.db-view.off', box: { display: 'none' } },
   { at: '.db-box .sm-title', box: { margin: 0 },
     text: () => ({ size: SHORT() ? 20 : UPRIGHT() ? 22 : 26, align: 'center' }) },
   { at: '.db-about .sm-title', text: { align: 'start' } },
@@ -101,7 +94,7 @@ const FRAMEWORK: Sheet = [
 export const TAG: Sheet = [
   { at: '.db-tag', flex: true, box: { direction: 'row', alignItems: 'center', gap: 6 },
     text: (element) => ({ color: rarityOf(element), whole: true }) },
-  { at: '.db-tag b', text: (element) => ({ size: element.closest('.db-card') ? 12 : 14, color: rarityOf(element),
+  { at: '.db-tag b', text: (element) => ({ size: 14, color: rarityOf(element),
     weight: 700, whole: true }) },
   { at: '.db-gem', box: { width: 12, height: 12, margin: [0, -1.5], shrink: 0 }, paint: gem },
 ];
@@ -128,9 +121,8 @@ function hand(_: Element, w: number, h: number): Painted {
 const LIST: Sheet = [
   { at: '.db-sub', box: () => ({ margin: 0, display: SHORT() ? 'none' : 'flex' }),
     text: { size: 13, color: INK_DIM, align: 'center' } },
-  { at: '.db-cards', flex: true, box: element => ({ direction: 'row', wrap: true, gap: CARD_GAP,
-    justify: element.closest('.db-furniture') ? 'center' : 'start',
-    alignContent: element.closest('.db-furniture') ? 'center' : 'start', grow: element.closest('.db-furniture') ? 1 : 0,
+  { at: '.db-cards', flex: true, box: () => ({ direction: 'row', wrap: true, gap: CARD_GAP,
+    justify: 'center', alignContent: 'center', grow: 1,
     minHeight: SHORT() || UPRIGHT() ? 0 : 240 }) },
   {
     at: '.db-card',
@@ -170,10 +162,9 @@ const LIST: Sheet = [
   }, paint: curioPicture },
   { at: '.db-cname', box: { minHeight: 13 * 1.15 * 2, width: '100%' },
     text: { size: 13, line: 1.15, weight: 700, color: PALE, align: 'center' } },
-  // Lay the title over the foot of the portrait. The price keeps its own line below the fade.
+  // Keep the title off the piece's foot and give the price its own line.
   { at: '.db-card:not([data-design]) .db-cname',
-    box: { margin: [-26, 0, 0, 0], padding: [10, 3, 3, 3], minHeight: 32 },
-    look: { fill: ['rgba(20,17,16,0)', '#141110'] },
+    box: { padding: [5, 3], minHeight: 28 },
     text: () => ({ size: stacked() ? 18 : SHORT() || UPRIGHT() ? 13 : 16 }) },
   { at: '.db-furniture .db-cname', box: { minHeight: 19 }, text: () => ({ size: stacked() ? 21 : 16, weight: 700 }) },
   { at: '.db-furniture .db-card .db-tag b', text: () => ({ size: stacked() ? 18 : 14 }) },

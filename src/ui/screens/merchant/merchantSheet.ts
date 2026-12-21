@@ -11,7 +11,7 @@ import { curioPicture } from '../../curioPictureSheet';
 import { SHORT, TOUCH } from '../../controlsSheet';
 import { FOLK_FACE, faceBox } from '../../folkFaceSheet';
 import { HELP_TEXT } from '../../helpTextSheet';
-import { drawModal, finger } from '../../modalSheet';
+import { drawModal, finger, windowShare } from '../../modalSheet';
 import { FRAME, INK, INK_DIM, alpha } from '../../kit/theme';
 import { mediaQuery } from '../../controlsSheet';
 import { CARDS } from '../../tooltipPanel';
@@ -72,7 +72,8 @@ const FRAMEWORK: Sheet = [
   ...HELP_TEXT,
   ...FOLK_FACE,
   ...CARDS,
-  { at: '.mc-box', box: () => ({ width: 1040, gap: SHORT() ? 5 : 8 }), text: { align: 'start' } },
+  { at: '.mc-box', box: () => ({ width: 1040, height: windowShare(.94).h, gap: SHORT() ? 5 : 8,
+    padding: SHORT() ? [8, 14] : [18, 26] }), text: { align: 'start' } },
   { at: '.mc-who', flex: true, box: { direction: 'row', alignItems: 'center', justify: 'center', gap: 16 } },
   { at: '.mc-face', box: () => (SHORT() ? faceBox(40, 47) : faceBox(64, 75)) },
   { at: '.mc-whom', flex: true, box: { direction: 'column', gap: 2 } },
@@ -89,16 +90,13 @@ const FRAMEWORK: Sheet = [
   { at: '.mc-right', box: () => ({ grow: UPRIGHT() ? 0 : 1 }) },
 ];
 
-/** The tabs, and the two pages under them laid in one row, the second pulled back over the first, the one not shown
- *  unseen and taking nothing, so the box keeps the larger's size. */
+/** Keep the frame and tabs fixed. Only the active page contributes to the scroll range below them. */
 const PAGES: Sheet = [
   { at: '.mc-tabs button', box: () => ({ minWidth: 94, minHeight: TOUCH() ? finger(40) : undefined,
     padding: [5, 12] }), text: { size: 16 } },
-  { at: '.mc-pages', flex: true, box: { direction: 'row', alignItems: 'stretch' } },
-  { at: '.mc-page', box: { width: '100%', shrink: 0, minWidth: 0 } },
-  { at: '.mc-page + .mc-page', box: { margin: [0, 0, 0, '-100%'] } },
-  { at: '.mc-page.off', shut: true, look: { opacity: 0, keepsTexts: true } },
-  { at: '.mc-browsing .mc-cols.off', box: { height: 0, overflow: 'hidden' } },
+  { at: '.mc-pages', flex: true, scrolls: true, box: { direction: 'column', grow: 1, shrink: 1, basis: 0, minHeight: 0 } },
+  { at: '.mc-page', box: { width: '100%', grow: 1, shrink: 0, minWidth: 0 } },
+  { at: '.mc-page.off', box: { display: 'none' } },
 ];
 
 /** The steps: framed, each with its numbered disc, the next lit, those before ticked. */

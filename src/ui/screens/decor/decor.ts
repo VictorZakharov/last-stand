@@ -3,8 +3,7 @@
 // Victor's review of #1076: "buying goes through Odo"). Talk to Odo in the close-up walks the hero to his counter and
 // opens his talk about it (ui/screens/talk: its line and his price, then I'll take it), and his talk's Show me your
 // curios lists the day's pieces here, as the window's Curios tab does. Over them how long till the next lot, kept to
-// the minute while it shows; a lot turned over under it is listed afresh. Two views, laid in one cell so the page keeps
-// its size whichever shows:
+// the minute while it shows; a lot turned over under it is listed afresh. Two views share the space beneath the tabs:
 // the list, a card a piece (its picture, name and price as his tag says it, a gem of the rarity's colour), and one
 // Trade value and store credit are shared with the Gear tab. Auto-fill
 // suggests only enough inventory gear to cover the unpaid balance.
@@ -262,8 +261,9 @@ function render(): void {
   $('#decor-buy .db-close').textContent = bought ? 'Done' : 'Leave';
 }
 
-/** One view shown, the other hidden in its place (the box keeps the larger's size). */
+/** Start each view at its own top, even when the previous view needed scrolling. */
 function showView(which: 'list' | 'one'): void {
+  scrollToTop($('.mc-pages'));
   view = which;
   $('#decor-buy .db-list').classList.toggle('off', which !== 'list');
   $('#decor-buy .db-one').classList.toggle('off', which !== 'one');
@@ -319,8 +319,8 @@ function showOne(spot: number): void {
     return;
   }
   open = { spot, id };
-  lookingAt(needsLargeCrate(id) ? 'largeFurniture' : 'browse');
   bought = isDesign(id) ? orders[id] !== undefined : !shopShows()[spot] && receipts.has(id);
+  lookingAt(bought ? null : needsLargeCrate(id) ? 'largeFurniture' : 'browse');
   if (!bought) autoFill();
   $('#decor-buy .db-said').textContent = '';
   scrollToTop($('#decor-buy .db-given'));
@@ -329,9 +329,6 @@ function showOne(spot: number): void {
   else $('#decor-buy .db-top').after(pay, said);
   showView('one');
   renderRestock();
-  if (furniture) {
-    scrollToTop($('.mc-box'));
-  }
   render();
 }
 
@@ -351,7 +348,6 @@ export function showFurnitureList(next = 0): void {
   showView('list');
   renderList();
   renderRestock();
-  scrollToTop($('.mc-box'));
 }
 
 /** Odo's curios of the day listed from his talk or the shop tabs. */
@@ -408,7 +404,6 @@ async function buy(): Promise<void> {
     if (day !== shopDay()) { showFurnitureList(page); return; }
     if (!payment.remote && !orderFurniture(G.profile, id, ids, shopNow(), day)) return;
     orders = ordersOf(G.profile);
-    scrollToTop($('.mc-box'));
   } else {
     const now = shopNow();
     if (!payment.remote && (shopShows()[open.spot] !== id || !buyDecor(G.profile, id, ids, now))) return;
@@ -418,6 +413,7 @@ async function buy(): Promise<void> {
   sfx.loot(2);
   odoNods();
   sold();
+  scrollToTop($('.mc-pages'));
   bought = true;
   given.clear();
   renderRestock();

@@ -8,17 +8,16 @@
 
 // two columns: choosing and offering down the left, the deal and Trade down the right (in one, the box was taller than
 // a 1080p window and scrolled its title away)
-.mc-box { width: 1040px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
-// (Gear and Curios, over the two pages; the pages in one cell, the one not shown hidden there, so the box keeps the
-// larger's size and the tabs their place)
+.mc-box { width: 1040px; height: calc(94vh / var(--ui, 1)); display: flex; flex-direction: column;
+  gap: 8px; padding: 18px 26px; text-align: left; overflow: hidden; }
 .mc-tabs { align-self: center; }
 .mc-tabs button { min-width: 94px; font-size: 16px; }
 @media (orientation: portrait) and (max-width: 1000px) {
   .mc-tabs button { min-width: 0; padding: 5px 8px; font-size: 14px; }
 }
-.mc-pages { display: grid; }
-.mc-page { grid-area: 1 / 1; min-width: 0; }
-.mc-page.off { visibility: hidden; pointer-events: none; }
+.mc-pages { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
+.mc-page { flex: 1 0 auto; min-width: 0; }
+.mc-page.off { display: none; }
 .mc-cols { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); column-gap: 12px; row-gap: 8px;
   grid-template-areas: 'want deal' 'give deal' 'give said' 'give row' 'give warn';
   grid-template-rows: auto auto auto auto 1fr; align-items: start; }
@@ -125,7 +124,7 @@
 
 // --- a short screen (a phone held sideways): tighter, the deal's card cut shorter ---
 @media (max-height: 520px) {
-  .mc-box { gap: 5px; }
+  .mc-box { gap: 5px; padding: 8px 14px; }
   .mc-box .sm-title { font-size: 22px; }
   .mc-face { width: 40px; height: 47px; }
   .mc-sub, .mc-warn { display: none; }

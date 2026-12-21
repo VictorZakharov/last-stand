@@ -127,6 +127,7 @@ export type MerchantTab = 'gear' | 'curios' | 'furniture' | 'credit';
 export function showMerchantTab(tab: MerchantTab): void {
   if (tab === 'credit' && !cloudCredit(G.profile.classId)) tab = 'gear';
   hideTooltip();
+  scrollToTop($('#merchant .mc-pages'));
   // (gear paid for a curio is gone from an offer made before it)
   for (const id of given) if (!G.profile.inventory.some((it) => it.id === id)) given.delete(id);
   const barter = tab === 'curios' || tab === 'furniture';

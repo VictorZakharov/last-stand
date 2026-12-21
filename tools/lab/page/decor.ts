@@ -21,7 +21,8 @@ import { curioWorth, decorOf, payFor, worthOf } from '../../../src/loot/decor';
 import * as decorLoot from '../../../src/loot/decor';
 import { CLASSES } from '../../../src/data/classes/index';
 import { labelSays, objectNear, villageObject } from '../../../src/game/village';
-import { holdShopClock, shopShows } from '../../../src/game/decorShop';
+import { holdShopClock, shopDay, shopShows, stockOf } from '../../../src/game/decorShop';
+import { putAway } from '../../../src/perf/consent';
 import { shopDecor } from '../../../src/world/shopDecor';
 import { decorCardOpen, showCurioCard } from '../../../src/ui/screens/decor/decor';
 import { talkOpen } from '../../../src/ui/screens/talk/talk';
@@ -214,8 +215,7 @@ async function tabbed(lab: Lab, f: Findings): Promise<void> {
   if (new Set(sizes).size !== 1) f.problems.push(`the window moves as its tabs turn: ${sizes.join(', ')}`);
 }
 
-/** His talk's Today’s curios: the list shows a card for each piece still on his spots, and a card clicked shows
- *  that piece to buy. */
+/** Today’s curios keeps the sold spot as a receipt. A piece still on its stand opens for sale. */
 async function listFromTalk(lab: Lab, f: Findings): Promise<void> {
   const counter = villageObject('shopCounter')!;
   await standAt(lab, counter.stand[0], counter.stand[1], Math.PI, 'third');
@@ -227,30 +227,41 @@ async function listFromTalk(lab: Lab, f: Findings): Promise<void> {
   }
   await lab.step(SETTLE);
   const cards = [...card().querySelectorAll<HTMLElement>('.db-card')];
-  const left = shopShows().filter(Boolean).length;
-  f.lines.push(`Today’s curios: ${cardShown() ? `${cards.length} cards for the ${left} pieces left` : 'nothing shown'}`);
-  if (!cardShown() || cards.length !== left) f.problems.push(`the curios' list shows ${cards.length} of ${left} pieces`);
+  const shows = shopShows(), lot = stockOf(shopDay());
+  const paid = cards.filter(c => c.classList.contains('db-paid')).length;
+  f.lines.push(`Today’s curios: ${cards.length} cards, ${paid} paid, ${shows.filter(Boolean).length} on stands`);
+  if (!cardShown() || cards.length !== SHOP_SPOTS) f.problems.push(`the curios' list shows ${cards.length} of ${SHOP_SPOTS} pieces`);
+  for (const [spot, c] of cards.entries()) {
+    if (Number(c.dataset.spot) !== spot || c.querySelector('.db-cname')?.textContent !== DECOR[lot[spot]]?.name
+      || c.classList.contains('db-paid') !== !shows[spot]) f.problems.push(`wrong curio or receipt at spot ${spot}`);
+  }
   if (!cardWithinWindow()) f.problems.push('the curios\' list leaves the window');
   // Capture the actual portraits, not the spinners from the first frames of a cold shop.
   const images = cards.flatMap(c => [...c.querySelectorAll<HTMLImageElement>('.db-cpic img')]);
   if (images.length !== cards.length) f.problems.push('missing shop portrait holders');
   await picturesCome(lab, f, false, images);
+  putAway(); // a slow boot's report prompt can cover the tabs
   await lab.mouseTo({ x: 2, y: 2 });
   await lab.step(2);
   f.moments.push(await lab.screen('decor-list', ['Odo\'s curios of the day'], '#merchant .mc-box'));
   await tabbed(lab, f);
   // (turning back to the tab lists them afresh: the cards taken again)
-  cards.splice(0, cards.length, ...card().querySelectorAll<HTMLElement>('.db-card'));
-  if (!cards.length) return;
+  const available = card().querySelector<HTMLElement>('.db-card:not(.db-paid)');
+  if (!available) {
+    f.problems.push('no curio left to buy');
+    return;
+  }
   const sized = cardSize();
-  const first = shopShows()[Number(cards[0].dataset.spot)];
-  await lab.clickOn(cards[0]);
+  const first = shows[Number(available.dataset.spot)];
+  await lab.clickOn(available);
   await lab.step(SETTLE);
   const name = card().querySelector('#db-name')?.textContent ?? '';
   const now = cardSize();
   f.lines.push(`a card clicked: the buy view shows "${name}"; the box ${sized.width.toFixed(0)} by `
     + `${sized.height.toFixed(0)} px as a list, ${now.width.toFixed(0)} by ${now.height.toFixed(0)} as one piece`);
-  if (!first || name !== DECOR[first].name) f.problems.push(`a card of the list opened "${name}"`);
+  if (!first || name !== DECOR[first].name || card().querySelector('.db-one.db-receipt')) {
+    f.problems.push(`expected a piece for sale, opened "${name}"`);
+  }
   if (Math.abs(now.width - sized.width) > 1 || Math.abs(now.height - sized.height) > 1) {
     f.problems.push('the curios\' box changed its size from the list to one piece');
   }
