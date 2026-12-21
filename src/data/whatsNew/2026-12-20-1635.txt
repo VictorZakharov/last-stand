@@ -1,0 +1,1 @@
+Arrows and foes can no longer pass through fallen logs and columns.
