@@ -1,0 +1,1 @@
+Auto graphics now come back to full sharpness between waves.
