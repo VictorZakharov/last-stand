@@ -33,18 +33,22 @@ export default {
     + 'read frame by frame by the cutscene\'s clock: never hidden on its way, turning under the stone\'s cap, its '
     + 'steps smooth, never through the stair\'s walls, and by its end out of the stair and its door and resting on '
     + 'what\'s under it; the ruins alive pictured at noon too, from the court, the door and above. '
+    + 'The woken gate\'s arch has stone all along its ring, its third stone hidden each run as a canary (from play, '
+    + '"arch is visually broken": that stone was never laid); `--arch` reads and pictures it alone. '
     + '`--film` plays the waking as a player begins it, its camera on its springs, and films the key carried to the '
     + 'lock (4.5 to 13.5 s) as an mp4, the key read clear of the frame\'s edge in every frame of the shot that follows '
     + 'it; `--film --canary lead` takes the camera\'s lead on the key away, which must be caught',
   help: 'the ruins dormant, the Sunken Key\'s prompt, the awakening shot by shot, the ruins woken',
   options: {
     canary: { kind: 'choice', choices: CANARIES, usage: CANARIES.join('|'), help: 'a fault that must be caught' },
+    arch: { kind: 'switch', help: 'the woken gate\'s arch alone, read for gaps and pictured (under a minute)' },
     film: { kind: 'switch', help: 'film the key carried down the stair to the lock, in out/ruinswake/film' },
+    stones: { kind: 'switch', help: 'with --film: the gate\'s stones flying home (15 to 23 s) in its place' },
     ...COMMON_OPTIONS,
   },
   each(side, options) {
     if (options.canary === 'lead' && !options.film) throw new Error('--canary lead is the film\'s: give --film');
-    return side.command('ruinsWake', { canary: options.canary ?? null, film: Boolean(options.film) });
+    return side.command('ruinsWake', { canary: options.canary ?? null, film: Boolean(options.film), stones: Boolean(options.stones), arch: Boolean(options.arch) });
   },
   finish(results, options, session) {
     if (options.film) return filmSaid(results, session.outFor('ruinswake'));

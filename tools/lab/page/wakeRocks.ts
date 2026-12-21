@@ -4,7 +4,7 @@
 // set-down, is what this checks). A stone is still before its flight and after it (its place is its fallen one till
 // it lifts and its home one from the moment it's laid), so those two looks are every frame it rests. Lying, each must
 // rest within `REST` of the ground and sink no deeper than `SUNK`; home, each that rests (`rests`: the drums, the
-// cap) must rest on what's under it the same. The arch's stones are held by their neighbours in the ring, not resting on what's
+// cap, the arch's last stone on it) must rest on what's under it the same. The arch's other stones are held by their neighbours in the ring, not resting on what's
 // under them, and are left to `lab ruinswake`'s pictures. Its canary lifts one fallen stone `CANARY_LIFT` m.
 import { G } from '../../../src/state';
 import { lookWake, RUINS_WAKE, wakeAll, type StairWake } from '../../../src/world/trials/stairWake';

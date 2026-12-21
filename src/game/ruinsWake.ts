@@ -43,7 +43,7 @@ import { sendTavern } from '../net/session';
 import { isCoop } from '../net/role';
 import type { Player } from '../entities/player';
 import type { PoseName, PoseNow } from '../entities/scenePose';
-import { FLIGHT, RUINS_WAKE, STORM_AT, type WakeLook } from '../world/trials/stairWake';
+import { FLIGHT, LOST_STONES, RUINS_WAKE, STORM_AT, type WakeLook } from '../world/trials/stairWake';
 import { flightOf } from '../world/trials/stairRubble';
 import { STAIR_BACK, STAIR_FOOT } from '../world/trials/stair';
 import { SceneClock } from './sceneClock';
@@ -461,7 +461,7 @@ function keyAt(w: Waking, t: number): WakeLook['key'] {
 
 /** Each lost stone's share of its flight at `t` (0 lying, 1 home), one after another, overlapping. */
 function stonesAt(t: number): number[] {
-  return Array.from({ length: 14 }, (_s, i) => {
+  return Array.from({ length: LOST_STONES }, (_s, i) => {
     const at = WHEN.stones.at + i * WHEN.stones.step;
     return Math.max(0, Math.min(1, (t - at) / WHEN.stones.flies));
   });
@@ -593,7 +593,7 @@ function moments(w: Waking, t: number, dt: number): void {
     stoneSounds.wake();
   });
   const lost = RUINS_WAKE.stair?.wake.lost;
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < LOST_STONES; i++) {
     const at = WHEN.stones.at + i * WHEN.stones.step;
     once(`stone${i}`, at, () => {
       const from = RUINS_WAKE.fallen?.[i];

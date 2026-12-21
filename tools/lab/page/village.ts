@@ -303,6 +303,7 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     },
     topKeepsHim: () => topKeepsHim(lab, options.canary),
     staffAtNight: () => staffAtNight(lab, options.canary),
+    handsFromAllSides: async () => (await import('./villageHandsAllSides')).handsFromAllSides(lab, options.canary),
     dummyLabelsFade: () => dummyLabelsFade(lab, options.canary),
     fountainStopsArrows: () => fountainStopsArrows(lab, options.canary),
     fountainWaterFlows: async () => (await import('./villageFountainFlow'))
