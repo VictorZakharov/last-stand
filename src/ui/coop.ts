@@ -323,6 +323,8 @@ export function openCoop(open: boolean, tab?: Pane): void {
   // (kept above a phone's keyboard till it closes: opened again, it stands where a dialog does)
   if (!open) $('#coop').classList.remove('typing');
   if (!open) {
+    // The tick changes in place. Its old checked property can differ from the cached HTML on reopen.
+    if (form.server !== undefined) written = '';
     form.server = undefined; // A fresh dialog follows its size again.
     hideTooltip();
     watchRooms(false);

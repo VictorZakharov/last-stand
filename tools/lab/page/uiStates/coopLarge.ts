@@ -97,6 +97,14 @@ const STATE: Steps = {
     document.querySelector<HTMLButtonElement>(`#coop .coop-ai[data-ai="${ai}"]`)!.click();
     mode(false);
     await lab.step(3);
+    server().click();
+    closeCoopDialog();
+    await openCoopDialog(lab);
+    document.querySelector<HTMLElement>('#coop .coop-tab-create')!.click();
+    await lab.step(3);
+    if (!server().checked || !server().getAttribute('aria-description')?.includes('Checked automatically')) {
+      result.problems.push('coopLarge: stale override on reopening the dialog');
+    }
     return result;
   },
   async pictures() { return pictures; },
