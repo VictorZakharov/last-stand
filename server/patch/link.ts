@@ -266,7 +266,11 @@ export async function openPatchLink(patch: SDK, plan: { max: number } | { code: 
           resolve(link);
         } else if (ch === 'ctl') {
           if (data.t === 'fight-ready') { received.clear(); choice = undefined; }
-          if (data.t === 'fight-resumed') retry(data.decision, fight);
+          if (data.t === 'fight-resumed') {
+            // (his wave is on again: he is asked afresh as it's won. A bank he has already.)
+            if (data.decision === undefined && choice?.t === 'vote') choice = undefined;
+            retry(data.decision, fight);
+          }
           deliver(ch, data, fight);
         } else if (ch === 'w') deliver(ch, world(data as unknown as WorldMessage, fight), fight);
       },

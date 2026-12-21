@@ -38,7 +38,7 @@ export function makeRoom(code, ids = ['host', 'guest'], handlers = server, memor
     async resume() {
       for (let i = 0; i < 800 && !sent.some(m => m.data.t === 'fight-resumed') && fightOf(room); i++) await handlers.tick(room);
       assert.deepEqual(sent.map(m => m.data.t), ['fight-recovering', 'fight-resumed'], 'no historical messages');
-      sent.length = 0;
+      return sent.splice(0)[1].data;
     },
     close() {
       while (players.length) handlers.leave(room, players.pop());
@@ -58,6 +58,11 @@ export async function restart({ room }, memory = room.memory) {
 export async function clearFirstWave(game) {
   game.start(17);
   await game.ready();
+  await clearWave(game);
+}
+
+/** The wave fought to its end by the host's blows, its first rewards in. */
+export async function clearWave(game) {
   let seq = 0;
   for (let i = 0; i < 80 && !game.sent.some(m => m.data.x?.some(e => e.k === 'clear')); i++) {
     await game.step(8);

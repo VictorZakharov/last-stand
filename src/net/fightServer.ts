@@ -44,6 +44,8 @@ export const fightServer = {
   wanted: false,
   /** the server's reports' timeline, as a host's is kept on its peer (`Peer.clock` in net/session.ts) */
   clock: new Timeline(1000 / COOP.sendRate),
+  /** the name the server gave the run it fights (a Patch room's: what a bank of it is known by; '' none) */
+  run: '',
   /** the fight service's answer to the host's ask: '' none asked, 'asking', 'yes', or why not */
   answer: '',
 };
@@ -96,6 +98,7 @@ export function serverFightTold(fs: unknown): void {
 export function serverFightOff(): void {
   fight.server = false;
   fightServer.group = '';
+  fightServer.run = '';
 }
 
 /** The room left: no server known. */
@@ -104,6 +107,7 @@ export function forgetFightServer(): void {
   fightServer.id = '';
   fightServer.all.clear();
   fightServer.group = '';
+  fightServer.run = '';
   fightServer.wanted = false;
   fightServer.answer = '';
 }

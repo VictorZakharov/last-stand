@@ -30,6 +30,12 @@ never wanting the server, its own game running the fight). Only the relay says w
 `join.fs`: `Link.isServer`), so a player's socket whose hello says `fs` is no server and no player; a relay before
 v3 is never asked. `npm run lab -- fightservice` plays it end to end, the service's yes and its refusal.
 
+## A server taken up again from its save
+
+A Patch room's alone (`server/patch/recovery.js`): `fightTakenUp` in `net/sync.ts` brings a guest back to a server up
+to a second behind it (why each step: server/patch/AGENTS.md). It is the one way a guest's copy of a foe is let go for
+another of the same number, and the one time a guest's turn of the run follows the snapshots backwards (`turnBackTo`).
+
 ## Rooms of eight
 
 A room of eight (#1521's review, the protocol's part `fight-groups-1`, `lab coop --scenarios load|load-servers

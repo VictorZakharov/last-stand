@@ -33,6 +33,7 @@ import { seedPr1321Curios } from './pr1321Curios'; // PR 1321's test curios: to 
 import { seedPr1414Curios } from './pr1414Curios'; // PR 1414's test curios: to remove, unbind these lines only
 import type { Item, Profile, Slot } from '../types';
 import { emit } from '../events';
+import { BANKS_NAMED, banksStored, oweBank, owedTo, type Bank } from './keptBanks';
 import { placesOff, takenOff, type Hands, type Room } from './wear';
 import { forgetSaves, keptSave } from './savesKept';
 
@@ -177,6 +178,7 @@ export function loadProfile(classId: string): Profile {
     const hero = id === classId ? current : loadOne(id);
     if (!hero.saved) saveProfile(hero);
   }
+  creditOwed(current);
   return current;
 }
 
@@ -227,13 +229,17 @@ function loadOne(classId: string): Profile {
   return fresh(classId);
 }
 
-/** Saves `p` in the save slot in use, or in `slot` (a trade settled after the player switched slot: loot/trade.ts). */
-export function saveProfile(p: Profile, slot = saveSlot()): void {
+/** Saves `p` in the save slot in use, or in `slot` (a trade settled after the player switched slot: loot/trade.ts).
+ *  Whether the browser took it. */
+export function saveProfile(p: Profile, slot = saveSlot()): boolean {
   p.saved = Date.now();
   arrange(p);
-  try { localStorage.setItem(KEY(p.classId, slot), signedProfile(p)); } catch { /* ignore */ }
+  let stored = true;
+  try { localStorage.setItem(KEY(p.classId, slot), signedProfile(p)); } catch { stored = false; }
   forgetSaves(KEY(p.classId, slot));
   if (slot === 1) cloudTouched();
+  if (stored) banksStored(p, slot);
+  return stored;
 }
 
 /** A read-only view of a class's profile (null: never played there), cached until the save is written.
@@ -487,8 +493,13 @@ export function addFromFloor(p: Profile, item: Item): 'inventory' | 'equipped' |
   return 'stash';
 }
 
-/** Keep the best gear that fits and report how many lower-ranked items were discarded. */
-export function bankItems(p: Profile, items: Item[]): { inventory: number; stash: number; discarded: number } {
+/** Keep the best gear that fits and report how many lower-ranked items were discarded. `id`: the bank's name, where
+ *  its run has one, kept in the same write: the same bank again gives nothing (loot/keptBanks.ts). */
+export function bankItems(p: Profile, items: Item[], id?: string): { inventory: number; stash: number; discarded: number } {
+  if (id) {
+    if (p.banks?.includes(id)) return { inventory: 0, stash: 0, discarded: 0 };
+    p.banks = [id, ...(p.banks ?? [])].slice(0, BANKS_NAMED);
+  }
   const placed = placeBanked(p, items, byValue, RUN.stores, tradeLocked);
   p.inventory = placed.inventory;
   p.stash = placed.stash;
@@ -502,4 +513,27 @@ export function bankItems(p: Profile, items: Item[]): { inventory: number; stash
     stash: placed.stash.filter((it) => spoils.has(it)).length,
     discarded: placed.overflow.length,
   };
+}
+
+/** `bank`, given to `p` here, that the browser didn't store: owed to him until it does. What the player is told. */
+export const keepUnstored = (p: Profile, bank: Bank): string => oweBank({
+  ...bank, hero: p.classId, slot: saveSlot(),
+  items: bank.items.slice().sort(byValue).slice(0, RUN.stores.inventory + RUN.stores.stash),
+});
+
+/** The banks owed to `p` (loot/keptBanks.ts) given to him, each he hasn't had. How many items they held. */
+export function creditOwed(p: Profile): number {
+  let items = 0;
+  const banks = owedTo(p.classId, saveSlot());
+  for (const bank of banks) {
+    if (p.banks?.includes(bank.id)) continue;
+    const { bestBanked } = p.records;
+    bestBanked[bank.biome] = Math.max(bestBanked[bank.biome] ?? 0, bank.wave);
+    p.records.bestWave = Math.max(p.records.bestWave, bank.wave);
+    bankItems(p, bank.items, bank.id);
+    items += bank.items.length;
+  }
+  // (one he has had, still owed as the account wasn't told so: stored, it's settled)
+  if (banks.length) saveProfile(p);
+  return items;
 }

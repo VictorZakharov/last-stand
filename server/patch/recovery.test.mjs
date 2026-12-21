@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIGHTS } from './frames.ts';
-import { clearFirstWave, fightOf, makeRoom, restart } from './rooms.mjs';
+import { clearFirstWave, clearWave, fightOf, makeRoom, restart } from './rooms.mjs';
 
 test('losing a sandbox during setup preserves readiness and the latest early report', async () => {
   const game = makeRoom('setup');
@@ -115,6 +115,50 @@ test('a bank and a Continue received during a restart settle once and never repe
   assert.deepEqual(later.sent, fresh.sent);
   assert.ok(later.sent.every(m => !m.data.x?.some(e => e.k === 'out' || e.k === 'loot' || e.k === 'next')));
   for (const run of [game, fresh, later]) run.close();
+});
+
+test('a hero who banked a wave its server forgot is let go at once, and the rest win it again', async () => {
+  const game = makeRoom('bank-ahead');
+  game.start(17);
+  await game.ready();
+  const { run } = game.sent.find(m => m.data.t === 'fight-ready').data;
+  await game.step(240);
+  game.say(1, { a: [{ t: 'died' }] }, 'ev');
+  await game.step(3);
+  const saved = structuredClone(game.room.memory);
+  await clearWave(game);
+  game.say(0, { t: 'bank' });
+  await game.step(3);
+  assert.ok(game.sent.some(m => m.data.x?.some(e => e.k === 'out' && e.o === 'banked')));
+  const fresh = await restart(game, saved);
+  const resumed = await fresh.resume();
+  assert.deepEqual(resumed, { t: 'fight-resumed', run, down: [1] }, 'the same run, its wave on, who lies down in it');
+  // His page has him out already, and says so again. A Continue of his has no place in a wave still on.
+  fresh.say(0, { t: 'vote', decision: 1 });
+  fresh.say(0, { t: 'bank' });
+  await fresh.step(3);
+  const events = () => fresh.sent.flatMap(m => m.data.x ?? []);
+  assert.deepEqual(events().filter(e => e.k === 'out').map(e => [e.s, e.o]), [[0, 'banked']]);
+  assert.equal(fresh.sent.findLast(m => m.data.s).data.s.r[1], 1);
+  assert.ok(!events().some(e => e.k === 'clear' || e.k === 'over'));
+  game.close();
+  fresh.close();
+});
+
+test('one hero\'s Bank and Continue pressed together end his run once, in either order', async () => {
+  for (const choices of [['vote', 'bank'], ['bank', 'vote']]) {
+    const game = makeRoom('both-' + choices[0]);
+    await clearFirstWave(game);
+    game.say(1, { t: 'abandon' });
+    game.sent.length = 0;
+    for (const t of choices) game.say(0, { t });
+    await game.step(5);
+    const events = game.sent.flatMap(m => m.data.x ?? []);
+    assert.deepEqual(events.filter(e => e.k === 'out' && !e.s).map(e => e.o), ['banked']);
+    assert.equal(events.filter(e => e.k === 'over').length, 1);
+    assert.deepEqual(game.room.memory, {});
+    game.close();
+  }
 });
 
 test('Versus recovers possession, denies a second claim and releases a disconnected mob', async () => {

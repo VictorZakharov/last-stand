@@ -8,7 +8,10 @@ import { G } from '../state';
 import { fight, role } from './role';
 import { idsAfter } from '../entities/enemy';
 import { takeOverWave } from '../game/run';
-import { reportsLetGo } from './sync';
+import { COOP } from '../data/balance';
+import { fightServer } from './fightServer';
+import { fightTakenUp, reportsLetGo } from './sync';
+import { Timeline } from './timeline';
 import { netLog } from './netlog';
 
 /** the lab's canary alone: the run ended as the server goes, as it was before */
@@ -25,6 +28,17 @@ export function serverGoneMidRun(): boolean {
   } else fightHandedOn(role.current === 'host');
   netLog(role.current === 'host' ? 'the fight server left: this game takes the fight on' : 'the fight server left: the host takes the fight on');
   return true;
+}
+
+/** The server's fight taken up again from its save after its server was lost (a Patch room's `fight-resumed`,
+ *  server/patch/recovery.js), its clock up to a second and all the while it was gone behind the one we played it by.
+ *  Whether our hero's fall must be said again. */
+export function serverTakenUp(m: Record<string, unknown>): boolean {
+  fightServer.clock = new Timeline(1000 / COOP.sendRate);
+  const down: number[] = Array.isArray(m.down) ? m.down : [];
+  fightTakenUp(down);
+  netLog('the fight server took the fight up again from its save');
+  return !G.player.alive && !G.player.out && !down.includes(G.player.slot);
 }
 
 /** The fight that another game simulated (the server, or the room's host gone: net/hostHandover.ts) handed on, to

@@ -19,14 +19,14 @@ import { openLink, roomMost, RoomRefused, ServerDown, SERVER_DOWN, type Link, ty
 import { netLog, serverPings } from './netlog';
 import { mine, freshNumbers, type RunNumbers } from '../game/stats';
 import { warTableChosen } from '../game/warTable';
-import { setTrainingNet } from '../game/run';
+import { runHooks, setTrainingNet } from '../game/run';
 import { fairTrainingOpts, readTrainingOpts, type TrainingOpts } from '../types';
 import { expedition, fight, fightHost, fightRole, readying, role } from './role';
 import {
   fightPeer, fightServer, forgetFightServer, groupFightOn, isFightServer, isServerHello, serverFightNow, serverFightOff,
   serverFightTold, type FightStart,
 } from './fightServer';
-import { fightHandedOn, serverGoneMidRun } from './fightTakeover';
+import { fightHandedOn, serverGoneMidRun, serverTakenUp } from './fightTakeover';
 import { handedOn, handoverNote, runHandedOn } from './hostHandover';
 import { answerEvent, roomEvent } from '../stats/roomEvents';
 import { reportMachine } from './machinePower';
@@ -535,6 +535,7 @@ export function initSession(h: SessionHooks): void {
   hooks = h;
   setToHost((m) => sendFight(m));
   setActionSink((a) => { if (link) actions.push(a); });
+  if (patchBuild) runHooks.bankId = () => fightServer.run && `${fightServer.run}-${G.player.slot}`;
   window.addEventListener('pagehide', () => leaveRoom());
 }
 
@@ -1092,7 +1093,12 @@ function onControl(from: string, m: Record<string, unknown>): void {
         return fightLost(m.busy ? 'Both of the room\'s fights are taken.' : 'Patch could not recover the fight.');
       }
       if (m.t === 'fight-recovering') return waitForFight(true);
-      if (m.t === 'fight-ready' || m.t === 'fight-resumed') return waitForFight(false);
+      if (m.t === 'fight-ready' || m.t === 'fight-resumed') {
+        waitForFight(false);
+        fightServer.run = String(m.run ?? '');
+        if (m.t === 'fight-resumed' && G.mode === 'run' && serverTakenUp(m)) actions.push({ t: 'died' });
+        return;
+      }
     }
     if (m.t === 'odoBank') void bankReceipt(G.profile.classId, m.receipt);
     if (!fight.server || from !== simulator()) return;

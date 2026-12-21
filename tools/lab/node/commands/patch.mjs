@@ -42,13 +42,14 @@ export default {
     biome: { kind: 'choice', choices: ['forest', 'crypt'], usage: 'forest|crypt', help: 'only this arena (default both)' },
     groups: { kind: 'number', usage: '1|2', default: 1, help: '2: one room with a group in each arena at once, 32 players each' },
     player: { kind: 'switch', help: 'after build and build:patch, play a private room in two browser pages and compare the web build' },
+    part: { kind: 'choice', choices: ['room', 'bank'], usage: 'room|bank', help: 'with --player, only this part of it' },
     profile: { kind: 'switch', help: 'keep function names and save a Node CPU profile per room under out/profile' },
     recover: { kind: 'switch', help: 'then restart in a fresh process and compare the next second' },
     seconds: { kind: 'number', usage: 'n', default: 10, help: 'how long it is fought' },
     wave: { kind: 'number', usage: 'n', default: 1, help: 'the wave fought (39: a crowd of some 45 in 20 s)' },
   },
-  async run({ biome, groups, profile, recover, player, wave, seconds, active }) {
-    if (player) return (await import('../patchPlayer.mjs')).checkPlayer();
+  async run({ biome, groups, profile, recover, player, part, wave, seconds, active }) {
+    if (player) return (await import('../patchPlayer.mjs')).checkPlayer(part);
     const { execFile } = await import('node:child_process');
     const { join } = await import('node:path');
     const { promisify } = await import('node:util');

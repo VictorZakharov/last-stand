@@ -30,7 +30,7 @@ import { particles, col } from '../fx/particles';
 
 import { rollDrop, rarityOf, rarityIndex } from '../loot/items';
 import { pr499WaveReward } from '../loot/pr499Gear'; // PR 499's test gear: to remove, unbind these lines only
-import { bankItems, saveProfile } from '../loot/profile';
+import { bankItems, keepUnstored, saveProfile } from '../loot/profile';
 import { recordRunEnd } from './chronicle';
 import { clearFloaters, floatText } from '../ui/floaters';
 import { sfx } from '../core/audio';
@@ -160,6 +160,9 @@ export const runHooks = {
   /** `reward`: a wave's reward, won as the wave before was cleared, never the spoils of the wave under way */
   loot(_p: Player, _item: Item, _reward = false): void {},
   out(_p: Player, _kind: 'banked' | 'dead'): void {},
+  /** the name of the local hero's bank of this run, where a server gives the run one (a Patch room): credited once,
+   *  however often it's tried (none: the run is this game's own to bank) */
+  bankId(): string | undefined { return undefined; },
   voted(_p: Player): void {},
   down(_p: Player): void {},
   /** `waveEnd`: up by himself as the wave was won, what that wave gave him left behind */
@@ -226,7 +229,7 @@ export function startRun(wave = 1, training = false, duel: DuelSetup | null = nu
   // (a challenge's weak start: each game's own hero begins at its share of his Health, data/challenges.ts)
   const startLife = challengeRules()?.startLife;
   if (startLife) for (const p of G.players) if (p.local) p.life = p.stats.maxLife * startLife;
-  bagAtWave = 0;
+  waveBegins(0);
   // (a run begun on a boss wave: its boss readied over the countdown, its spawn held till then)
   void readyNextBoss(wave);
   if (watching) {
@@ -603,12 +606,21 @@ function upAtWaveEnd(p: Player, forfeit: boolean): void {
 
 /** the local hero's bag as this wave began (`startNextWave`, `startRun`): what he gained after it is the wave's */
 let bagAtWave = 0;
+/** what he left behind as this wave was won, and how much of its reward is in his bag: a wave its server takes back
+ *  (`turnBackTo`) gives the one again, and counts the other as that wave's still */
+let leftBehind: Item[] = [], wonAtEnd = 0;
+
+function waveBegins(bag: number): void {
+  bagAtWave = bag;
+  leftBehind = [];
+  wonAtEnd = 0;
+}
 
 /** The local hero's finds of this wave left behind, his bag as it was when the wave began (each game its own hero's). */
 export function forfeitWave(): void {
   const r = G.run;
   if (!r || r.bag.length <= bagAtWave) return;
-  r.bag.length = bagAtWave;
+  leftBehind = r.bag.splice(bagAtWave);
   emit('lootGained');
 }
 
@@ -669,6 +681,20 @@ export function refreshDecision(): void {
   if (G.run?.phase === 'cleared' && !trialOf() && G.player.active) ui.showDecision();
 }
 
+/** The run put back to the turn its server has it at, that turn's rewards and records given here already (net/sync.ts). */
+export function turnBackTo(phase: RunState['phase']): void {
+  const r = G.run!;
+  if (phase === 'fighting' && r.phase === 'cleared') {
+    r.bag.push(...leftBehind);
+    waveBegins(bagAtWave - wonAtEnd);
+    emit('lootGained');
+  }
+  r.phase = phase;
+  G.arena.setCalm(phase === 'cleared' ? 1 : 0);
+  if (phase === 'cleared') refreshDecision();
+  else ui.hideDecision();
+}
+
 /** A player's Continue (the host counts them all). */
 export function vote(p: Player): void {
   if (trialOf()) return;
@@ -690,7 +716,7 @@ function nextWave(): void {
 /** The next wave's countdown here (a guest's on the host's word). */
 export function startNextWave(): void {
   const r = G.run!;
-  bagAtWave = r.bag.length;
+  waveBegins(r.bag.length);
   rememberReached();
   // Continue makes the local hero whole, on every game for its own (a player's Health and cooldowns are his own
   // game's: healed on the host alone, a guest's hero got nothing)
@@ -906,11 +932,12 @@ function finishLocal(kind: 'banked' | 'dead', note?: string): void {
   const rec = G.profile.records;
   ui.hideDecision();
   let bank: RunSummary['bank'];
+  const id = r.training || kind !== 'banked' ? undefined : runHooks.bankId();
   if (!r.training && kind === 'banked') {
     // banking unlocks this wave as a start; dying does not
     const best = rec.bestBanked;
     best[G.arena.biome] = Math.max(best[G.arena.biome] ?? 0, r.wave);
-    bank = bankItems(G.profile, r.bag);
+    bank = bankItems(G.profile, r.bag, id);
   }
   if (!r.training) {
     rec.bestScore = Math.max(rec.bestScore, Math.round(r.score));
@@ -918,7 +945,8 @@ function finishLocal(kind: 'banked' | 'dead', note?: string): void {
     const cleared = r.wave - r.first + (kind === 'banked' ? 1 : 0);
     recordRunEnd(kind, cleared, G.time - r.started, kind === 'banked' ? r.bag : []);
     if (!r.tallied) tally(r);
-    saveProfile(G.profile);
+    const stored = saveProfile(G.profile);
+    if (id && !stored) note = keepUnstored(G.profile, { id, biome: G.arena.biome, wave: r.wave, items: r.bag });
   }
   const show = () => {
     r.summarized = true;
@@ -1035,7 +1063,10 @@ export function gainLoot(item: Item, reward = false): void {
   if (!r || r.training || G.player.out) return;
   r.bag.push(item);
   // (a wave's reward still counting in as the next wave's countdown begins is the wave before's: never left behind)
-  if (reward) bagAtWave++;
+  if (reward) {
+    bagAtWave++;
+    if (r.phase === 'cleared') wonAtEnd++;
+  }
   if (lootFxAt !== G.time) {
     lootFxAt = G.time;
     lootFxCount = 0;

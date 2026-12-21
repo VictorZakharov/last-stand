@@ -47,7 +47,8 @@ import { updateBurns, clearBurns } from './combat/burn';
 import { barPiecesReady } from './ui/barPieceStore';
 import { updateChargeMark } from './ui/chargeMark';
 import { onPr1352 } from './loot/pr1352Homestead'; // PR 1352's Homestead seed: to remove, unbind these lines only
-import { loadProfile, savedClass, saveClass, addFromFloor, hasSavedClass, peekProfile, saveProfile } from './loot/profile';
+import { openKeptBanks } from './loot/keptBanks';
+import { creditOwed, loadProfile, savedClass, saveClass, addFromFloor, hasSavedClass, peekProfile, saveProfile } from './loot/profile';
 import { initGround, updateGround, clearGround, groundDrops, throwItem } from './game/groundItems';
 import { pr1339Floor } from './loot/pr1339Gear'; // PR 1339's legendary on the floor: to remove, unbind these lines only
 import { saveSlot, setSaveSlot } from './loot/saveSlots';
@@ -180,7 +181,7 @@ import { preloadFlames } from './world/fire';
 import { initSync } from './net/sync';
 import { runBegun, type RunWatch } from './net/watchJoin';
 import { patchBuild } from './platform';
-import { launchRoom } from './net/transport';
+import { bankKeeper, launchRoom } from './net/transport';
 import { fightServer, serverFightTold } from './net/fightServer';
 import { showInProgress } from './ui/screens/inProgress/inProgress';
 import { initSession, invitedRoom, waitingForFight, readyingAfresh, sendInRun, sendReadying, sendLook, sendLobby, sendStart, sendFight, syncAway, updateSession, playSession, partnerInRun, sendDuelStart, duelOverAtRack } from './net/session';
@@ -649,6 +650,7 @@ async function boot() {
   const invitation = launchRoom ? await launchRoom : null;
   loadingDone(() => {
     revealed = true;
+    if (bankKeeper) void openKeptBanks(bankKeeper, () => void saveProfile(G.profile), giveOwed);
     showVillage();
     if (firstVisit) performance.mark('hall revealed', {
       detail: hallHeroes().filter(h => h.player.obj.visible).map(h => h.id),
@@ -1196,6 +1198,14 @@ function summaryDone() {
   if (G.run?.trialEnd) { if (!fightGuest()) endRun(); leaveBattle(); return; }
   if (G.run && G.run.phase !== 'over' && G.players.some((p) => !p.local && p.inRun)) { hideSummary(); return; }
   leaveBattle();
+}
+
+/** A bank this browser refused to store before, found again on the player's Patch account (loot/keptBanks.ts). */
+function giveOwed() {
+  const items = creditOwed(G.profile);
+  if (!items) return;
+  if (G.mode === 'menu') renderMenu();
+  banner('Bank recovered', `${items} item${items === 1 ? '' : 's'} sorted into your inventory and stash`);
 }
 
 /** Losing the platform room ends its fight. Never turn a lost referee into a local bank. */

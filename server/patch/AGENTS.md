@@ -3,6 +3,15 @@
 The root AGENTS.md and server/AGENTS.md apply. Build both halves locally with `npm run build:patch`.
 The ordinary web build, fight worker and deployments do not read this folder.
 
+- `banks.ts` keeps a bank the browser refused to store on the player's own Patch saves, one value for all of them,
+  behind `src/loot/keptBanks.ts`. **What persists:** a hero, his gear and records are in this browser's storage, for a
+  guest and a signed-in player alike; only a bank waiting to be stored goes on the account, and only a signed-in
+  player has one (a guest's waits in the open page, which says so). Nothing reads or writes the regular game's
+  accounts or shop credit. A bank is the page's: it played the hero and saw the wave cleared, the server never holds a
+  bag, and a room lost before Bank grants nothing. The name it's credited by, once, is the run's (`game.run` in
+  `match.js`, told with `fight-ready` and `fight-resumed`, the same after any restart) and the hero's seat.
+  `banks.test.mjs` loses the page at each step of it, refuses every write there is, and has a bank with no name
+  doubled as its canary.
 - `bodies.ts` takes a foe's drawn surface out of its model as it is compiled: the joints, the poses and the draws
   from the run's stream stay. `foeBodies.ts` registers what is left and answers how far a body reaches from sizes
   `gameBodies.ts` measured on the game's own models while building (`measure.ts`). `bodies.test.mjs` holds every
@@ -63,7 +72,8 @@ The ordinary web build, fight worker and deployments do not read this folder.
   PWA off in this target. Include the licenses with the local fonts.
 - `player.ts` replaces net/transport for the optional player. Only private rooms, with two server
   fights at a time. Run `npm run lab -- patch --player` to exercise the built pages through a local SDK stand-in,
-  including a change of host, a lost fight, two groups in the two arenas at once and a lost room. The pictures
+  including a change of host, a lost fight, two groups in the two arenas at once and a lost room, and a bank across lost
+  servers, a full browser and a reload. The pictures
   under tools/lab/out/patch-player compare the two builds. The hosted sandbox needs its own test.
 - `presentation.ts` omits player-facing text and shaders during the Patch build and evaluates the shared
   protocol at build time. It reads the tree presets from crypt.ts and forest.ts. If another module starts
@@ -78,6 +88,15 @@ The ordinary web build, fight worker and deployments do not read this folder.
   a problem, no room for it) leaves the last one standing for ten seconds of tail. A missing record, a mismatch or
   two interrupted attempts cancel once. Changes to the simulation or handlers invalidate existing saves. The
   [SDK](https://docs.patch.gg/game-sdk) can lose the most recent second of changes.
+- **A page is up to a second ahead of a server taken up again**, and must come back to it (`serverTakenUp` in
+  `net/fightTakeover.ts`, `fightTakenUp` in `net/sync.ts`): the foes felled since stand there, so every foe is asked
+  about afresh; a wave cleared since is on again, its choice put away (the link lets no clear or item through twice, so
+  the turn is read off the snapshots till the next one is told); those lying down there (`down` in `fight-resumed`)
+  lie down, and their pages don't say it back (said back, it could come after the wave's end had raised him: he lay
+  down again for his whole 25 s, and died); a fall of the page's own hero that the server doesn't know of, or his
+  leaving, is said again, and he is asked for his Continue anew (`link.ts`); the spoils he left behind at that wave's
+  end are his again (`turnBackTo`); the clock is made anew. What the page had heard and not yet played is played first: a tab in the background lost its spoils there. `lab patch --player --part bank` loses
+  the server right after a kill and right after a clear.
 - `room.js` implements the server handlers. Keep SDK room and player handles inside their handler. Only plain
   data belongs in room.memory: `fights`, a save by its fight server's id, there while that fight runs.
   A room has two fight servers (`FIGHTS` in frames.ts), one a portal group's, which the page sees as the native

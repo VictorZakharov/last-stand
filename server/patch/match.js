@@ -62,6 +62,9 @@ export function begin(fs, origin, host, start) {
   game.ids = ids;
   game.slots = start.party.map(row => row[1]);
   game.key = start.versus?.key;
+  game.duel = !!start.duel;
+  // What a page's bank of this run is known by: the same after any restart, never another run's.
+  game.run = [origin, start.seed, FIGHTS.indexOf(fs)].map(n => n.toString(36)).join('-');
   game.loading = { steps, wait: 0, naming: null };
   return game;
 }
@@ -155,7 +158,13 @@ function ready(room, game, save) {
 function notify(room, game, t) {
   const to = game.ids.filter(id => !game.left.has(id) && room.players.some(p => p.id === id));
   const data = { t };
-  if (t === 'fight-resumed' && game.peer.state().phase === 'cleared') data.decision = game.events.clear;
+  if (t !== 'fight-recovering') data.run = game.run;
+  if (t === 'fight-resumed') {
+    const { phase, heroes } = game.peer.state();
+    if (phase === 'cleared') data.decision = game.events.clear;
+    // (a page may have seen one of them raised since the save)
+    data.down = game.duel ? [] : heroes.filter(p => !p.alive && !p.out).map(p => p.slot);
+  }
   game.out.push({ ch: 'ctl', data, to });
   flush(room, game);
 }

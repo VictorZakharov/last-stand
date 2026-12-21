@@ -356,6 +356,55 @@ test('a stale save repeats the missing decisions without granting the same wave 
   assert.equal(fightOf(game.room), undefined);
 });
 
+test('a wave its server forgot: a Continue is asked for again as it is won, a Bank is said again', async t => {
+  const game = sandbox(t);
+  const a = await game.open('a', 4), b = await game.open('b');
+  const start = { t: 'fight', seed: 17, wave: 1, biome: 'crypt', party: [['a', 0, 'mage'], ['b', 1, 'ranger']] };
+  a.link.send('ctl', start, a.fs);
+  for (const p of [a, b]) p.link.send('ctl', { t: 'inrun' }, p.fs);
+  game.advance();
+  const world = () => b.heard.findLast(m => m.data.s)?.data.s;
+  let seq = 0, saved;
+  async function winWave() {
+    for (let i = 0; i < 850 && world()?.r[1] !== 2; i++) {
+      const foes = world()?.e;
+      if (foes?.length) saved = copy(game.room.memory);
+      if (i % 8 === 0 && foes?.length) {
+        b.link.send('dmg', foes.map(([id]) => [++seq, id, 1000, 0, 0]), b.fs);
+        game.advance();
+      }
+      await game.step(1);
+    }
+    assert.equal(world().r[1], 2);
+  }
+  await winWave();
+  a.link.send('ctl', { t: 'bank' }, a.fs);
+  b.link.send('ctl', { t: 'vote' }, b.fs);
+  game.advance();
+  await game.step(4);
+  assert.equal(world().r[0], 2);
+  const earlier = b.heard.length;
+  await game.restart(saved);
+  for (let i = 0; i < 600 && !b.heard.some(m => m.data.t === 'fight-resumed'); i++) {
+    await game.step(1);
+    game.advance();
+  }
+  await game.step(4);
+  assert.deepEqual(world().r.slice(0, 2), [1, 1], 'back in the first wave');
+  await winWave();
+  for (let i = 0; i < 40; i++) {
+    game.advance();
+    await game.step(1);
+  }
+  assert.deepEqual(world().r.slice(0, 2), [1, 2], 'nobody continued for him');
+  const outs = b.heard.slice(earlier).flatMap(m => m.data.x ?? []).filter(e => e.k === 'out');
+  assert.deepEqual(outs.map(e => [e.s, e.o]), [[0, 'banked']]);
+  b.link.send('ctl', { t: 'vote' }, b.fs);
+  game.advance();
+  await game.step(4);
+  assert.equal(world().r[0], 2);
+});
+
 test('duel hits go to the opponent while the room announces the winner', async t => {
   const game = sandbox(t);
   const a = await game.open('a', 4), b = await game.open('b'), outside = await game.open('observer');

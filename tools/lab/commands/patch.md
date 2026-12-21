@@ -1,23 +1,35 @@
 # `lab patch`
 
-`npm run lab -- patch [--biome crypt|forest] [--profile] [--recover]` builds the optional server, then runs the emitted
-handlers locally in a fresh Node process for each arena. Use `--profile` to see the functions in
-`out/profile/patch-<biome>.cpuprofile`. That run leaves a readable build in server/patch/dist. Rebuild
-without the flag for size or timing comparisons.
+`npm run lab -- patch [--biome crypt|forest] [--groups 1|2] [--active] [--wave n] [--seconds n] [--recover] [--profile]`
+builds the optional server, then runs the emitted handlers locally in a fresh Node process for each room. Use
+`--profile` to see the functions in `out/profile/patch-<room>.cpuprofile`. That run leaves a readable build in
+server/patch/dist. Rebuild without the flag for size or timing comparisons.
 
-One hero and 63 waiting mob players join. A guest tries to start the fight first and must fail. The host then
-starts wave one with seed 42. Everyone readies up. The measure requires all 64 greetings, a shared ready
-signal within 300 ticks, a running fight, 200 broadcast snapshots with the hero and at least one spawn.
-It counts the largest outgoing JSON packet before fanout.
+One hero and 63 mob players join a room, or with `--groups 2` four heroes and 28 mob players in each arena at once.
+A guest tries to start the fight first and must fail. Everyone readies up. The measure requires all 64 greetings, a
+shared ready signal, a running fight and its snapshots with heroes and foes in them. With `--active` every player
+moves, strikes or steers a possessed foe at the game's rate, else they stand and listen. `--wave 39 --seconds 20` is a
+crowd.
 
-`--recover` gives a cold process only the saved JSON after ten seconds. It measures the recovery separately,
-including parsing that JSON, and checks the only messages before play resumes are the two recovery notices.
-Every one of the next 20 snapshots must match the uninterrupted process. The test stops after 300 recovery
-ticks. A cold process gets its own CPU counters and JIT compilation. The profile flag covers the original room.
+`--recover` gives a cold process only the saved JSON. It measures the recovery separately, including parsing that JSON.
+Every one of the next snapshots must match the uninterrupted process.
 
-CPU is process user plus system time in ms. The simulated clock stands still inside a handler. The first
-second includes joins, start, ready messages and 30 ticks. The peak includes that and every subsequent
-rolling window of 30 ticks. The combat peak excludes setup. Windows rounds short samples to clock
-quanta. Compare with the [SDK's approximate 500 ms per second](https://docs.patch.gg/game-sdk) as a local
-estimate. This excludes module import, SDK calls, network, saving room memory and ongoing player inputs.
-Use the sandbox to verify those costs before release.
+Figures are time inside the handlers, beside the whole process's user and system time in brackets (its helper threads
+too; Windows rounds short samples to clock quanta). The simulated clock stands still inside a handler. The first second
+includes joins, start and ready messages. The peak is the busiest rolling window of 30 ticks. Compare with the
+[SDK's approximate 500 ms per second](https://docs.patch.gg/game-sdk) as a local estimate. This excludes module import,
+SDK calls, network and saving room memory. Use the sandbox to verify those costs before release.
+
+## `--player`
+
+After `npm run build` and `npm run build:patch`, two production pages play in a room on a stand-in for the SDK
+(`node/patchPages.mjs`), its two parts side by side in browsers of their own (about a minute and a half; `--part` runs
+one). The pages have no hooks: they are read by the wire, their markup and their storage, and any request off the page's
+own host fails the check.
+
+- `room`: created, invited to, handed to the other page, a fight for both, one lost, one each at once, the room lost.
+  Its pictures in `out/patch-player` compare the two builds.
+- `bank`: the server lost right after a foe is felled, then right after the wave is cleared, the host's page drawing
+  nothing meanwhile (without `fightTakenUp` playing what it had heard, that page banked 2 of its 4 items). No item is
+  named on the page before Bank. The browser then refuses to store the bank: it goes to the stand-in account, comes back
+  after a reload once, and a second reload gives nothing more.
