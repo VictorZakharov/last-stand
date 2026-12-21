@@ -12,3 +12,7 @@ export function loadingBoss<T>(load: Promise<T>): Promise<T> {
 
 /** Whether a boss's code is loading in this room. */
 export const bossesLoading = (): boolean => pending.size > 0;
+
+/** A room handler must settle any loads it started before returning control to the SDK. */
+export const waitForBosses = (): Promise<void> | undefined =>
+  pending.size ? Promise.all(pending).then(() => undefined) : undefined;

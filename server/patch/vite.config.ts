@@ -1,5 +1,6 @@
 // Compile once, instantiate per room. Patch shares a module between rooms, while the native game has
 // one G, page shim and seeded Math.random per worker. Put the entire dependency graph inside the factory.
+import { hash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { minifySync } from 'rolldown/utils';
@@ -38,8 +39,14 @@ function roomModule(): Plugin {
         'return simulation.openPeer(wire);',
         '}',
       ].join('\n');
-      const room = readFileSync(resolve(import.meta.dirname, 'room.js'), 'utf8');
-      this.emitFile({ type: 'asset', fileName: 'room.js', source: minifySync('room.js', room).code });
+      // Never replay an old room under changed simulation rules or a different input layout.
+      let sources = chunk.code;
+      for (const fileName of ['room.js', 'recovery.js']) {
+        const source = minifySync(fileName, readFileSync(resolve(import.meta.dirname, fileName), 'utf8')).code;
+        this.emitFile({ type: 'asset', fileName, source });
+        sources += source;
+      }
+      chunk.code += `\nexport const buildId = "${hash('sha256', sources).slice(0, 24)}";`;
     },
   };
 }
@@ -52,6 +59,8 @@ export default mergeConfig(fight, {
     globalThis: '__page',
     ...Object.fromEntries(pageNames.map(name => [name, '__page.' + name])),
     'Math.random': '__roll.random',
+    'Date.now': 'wire.date',
+    'performance.now': 'wire.now',
   },
   build: {
     ssr: 'server/patch/entry.ts',
