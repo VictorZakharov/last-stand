@@ -3,6 +3,12 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
+import { runnerImport } from 'vite';
+import { COOP, RUN } from '../../src/data/balance.ts';
+import { SLOTS } from '../../src/data/items.ts';
+import { Departures } from '../../src/net/expeditions.ts';
+import { sendReliable } from './dist/server/route.js';
+import { MAX_PACKET, MAX_WAIT, split } from './frames.ts';
 import { openPatchLink } from './link.ts';
 import server from './dist/server/room.js';
 
@@ -10,15 +16,18 @@ const copy = value => JSON.parse(JSON.stringify(value));
 let serial = 0;
 function sandbox(t) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
+  let time = 0;
   const pages = new Map();
   const code = 'ROOM' + String(++serial).padStart(2, '0');
   const room = {
-    code, memory: {}, players: [], broadcasts: 0,
+    code, memory: {}, players: [], broadcasts: 0, now: () => time,
     get host() { return this.players[0]?.id; },
     send(value, { to } = {}) {
+      assert.ok(Buffer.byteLength(JSON.stringify(value)) <= 15000);
       for (const [id, p] of pages) if (!to || to === id) p.emit('message', copy(value), null, Date.now());
     },
     stream(value, { from, to }) {
+      assert.ok(value.byteLength <= 1024);
       if (!to) this.broadcasts++;
       for (const [id, p] of pages) if (id !== from && (!to || to === id)) p.emit('stream', value.slice(), from);
     },
@@ -78,7 +87,7 @@ function sandbox(t) {
   }
   t.after(() => { for (const p of pages.values()) p.leave(); });
   return {
-    room, connect, open, advance: (ms = 40) => t.mock.timers.tick(ms),
+    room, connect, open, advance(ms = 40) { time += ms; t.mock.timers.tick(ms); },
     async step(n) { for (let i = 0; i < n; i++) await server.tick(room); },
   };
 }
@@ -169,8 +178,74 @@ test('fast movement coalesces, reliable messages keep their order within the pla
   a.page.status = 'connected';
   game.advance();
   assert.deepEqual(c.heard.map(m => m.data.i), [120]);
-  a.link.send('ctl', { t: 'chat', text: '雪'.repeat(5000) });
+  a.link.send('ctl', { t: 'chat', text: '雪'.repeat(40000) });
   assert.equal(a.closed.length, 1, 'an oversized reliable packet must not silently disappear');
+});
+
+test('large private messages survive UTF-8 boundaries, escaping and a pause between sends', async t => {
+  const game = sandbox(t);
+  const a = await game.open('a', 4), b = await game.open('b'), c = await game.open('c');
+  const text = '雪🌊\uFEFF"\\\n'.repeat(3000);
+  for (const value of ['first', text, 'last']) a.link.send('ctl', { t: 'chat', text: value }, ['b']);
+  game.advance();
+  a.page.status = 'reconnecting';
+  game.advance(1000);
+  assert.deepEqual(b.heard.map(m => m.data.text), ['first']);
+  a.page.status = 'connected';
+  for (let i = 0; i < 10; i++) game.advance();
+  assert.deepEqual(b.heard.map(m => m.data.text), ['first', text, 'last']);
+  assert.ok(b.heard.every(m => m.from === 'a'));
+  assert.deepEqual(c.heard, []);
+  assert.deepEqual(a.closed, []);
+  assert.deepEqual(b.closed, []);
+});
+
+test('reassembled player commands still pass the sender and channel checks', async t => {
+  const game = sandbox(t);
+  const a = await game.open('host', 4), b = await game.open('guest');
+  for (const [ch, t] of [['ctl', 'welcome'], ['ctl', 'fight-ready'], ['w', 'world'], ['ctl', 'chat']]) {
+    for (const piece of split(JSON.stringify({ ch, from: a.fs, data: { t, body: 'a'.repeat(16000) } }))) {
+      b.page.send([piece]);
+    }
+  }
+  assert.deepEqual(a.heard.map(m => [m.from, m.data.t]), [['guest', 'chat']]);
+});
+
+test('a forwarded packet exceeding the limit after adding its sender cannot close the other seats', async t => {
+  const game = sandbox(t);
+  const a = await game.open('a', 4), b = await game.open('b');
+  const data = { t: 'chat', text: '' };
+  data.text = 'x'.repeat(MAX_PACKET - JSON.stringify({ ch: 'ctl', data }).length);
+  b.link.send('ctl', data);
+  for (let i = 0; i < 18; i++) game.advance();
+  assert.deepEqual(b.closed, ['Incomplete Patch message']);
+  assert.deepEqual(a.heard, []);
+  assert.deepEqual(a.closed, []);
+});
+
+test('an out-of-order, interrupted or expired packet closes only its sender, even in an idle village', async t => {
+  const game = sandbox(t);
+  const a = await game.open('a', 5), b = await game.open('b'), c = await game.open('c'), d = await game.open('d');
+  const msg = { ch: 'ctl', data: { t: 'chat', text: 'a'.repeat(19000) }, to: 'a' };
+  const parts = split(JSON.stringify(msg));
+  for (const p of [b, c, d]) p.page.send([parts[0]]);
+  b.page.send([parts[2], { ch: 'ctl', data: { t: 'chat' } }]);
+  c.page.send([{ ch: 'ctl', data: { t: 'chat' } }]);
+  assert.equal(b.closed.length, 1);
+  assert.equal(c.closed.length, 1);
+  game.advance(MAX_WAIT);
+  await game.step(1);
+  assert.equal(d.closed.length, 1);
+  assert.deepEqual(game.room.memory, {});
+  assert.deepEqual(a.heard, []);
+  const again = await game.open('d');
+  again.link.send('ctl', { t: 'chat' }, 'a');
+  game.advance();
+  assert.deepEqual(a.heard, [{ from: 'd', ch: 'ctl', data: { t: 'chat' } }]);
+  a.page.emit('message', parts[0], null);
+  game.advance(MAX_WAIT);
+  assert.equal(a.closed.length, 1);
+  assert.deepEqual(again.closed, []);
 });
 
 test('two pages start a real fight, move, land a hit and restart with the same seats', async t => {
@@ -232,7 +307,73 @@ test('duel hits go to the opponent while the room announces the winner', async t
   assert.deepEqual(outside.heard, []);
 });
 
-test('64-seat Versus keeps mob controls and partner placement in one fast update', async t => {
+// Use the game's item generator and room reservations. Give every item a full receipt id,
+// every member a UUID-sized seat and every mob a full-length multibyte tag.
+async function fullRoom(t) {
+  const { module: { makeItem } } = await runnerImport('src/loot/items.ts');
+  const ids = Array.from({ length: 64 }, (_, i) => '00000000-0000-4000-8000-' + String(i).padStart(12, '0'));
+  const random = t.mock.method(Math, 'random', () => 0.42);
+  let serial = 0;
+  function item(slot) {
+    const gear = makeItem({ slot, rarity: 'ultimate', ilvl: 100, best: true });
+    return { ...gear, id: 'o' + String(++serial).padStart(32, '0') };
+  }
+  const party = ids.slice(0, 4).map((id, slot) => [id, slot, 'mage',
+    Object.fromEntries(SLOTS.map(s => [s, item(s)])), 100]);
+  const loot = Array.from({ length: RUN.stores.inventory + RUN.stores.stash },
+    (_, i) => ({ k: 'loot', s: 0, item: item(SLOTS[i % SLOTS.length]) }));
+  random.mock.restore();
+  const key = '10000000-0000-4000-8000-000000000000';
+  const mobs = ids.slice(4).map((id, i) => [id, '雪'.repeat(14) + String(i).padStart(2, '0')]);
+  const start = { t: 'fight', wave: 1, seed: 12, biome: 'crypt', party, versus: { key, mobs } };
+  const runs = new Departures();
+  assert(runs.reserve({ key, biome: 'crypt', seed: 12, wave: 1, party: ids.slice(0, 4), mobs: ids.slice(4), fs: '$fight' }, () => true));
+  assert(runs.release(ids.at(-1), key));
+  const welcome = { t: 'welcome', slot: 63, max: 64, away: [...runs.occupied] };
+  const world = { ch: 'w', data: { t: 100, x: loot } };
+  const size = value => Buffer.byteLength(JSON.stringify(value));
+  t.diagnostic(`UTF-8 bytes before packing: late welcome ${size([{ ch: 'ctl', data: welcome, to: ids[63] }])}, `
+    + `equipped Versus start ${size([{ ch: 'ctl', data: start, to: '$fight' }])}, ${loot.length} loot events ${size(world)}`);
+  return { ids, welcome, start, world };
+}
+
+test('a late welcome keeps all 63 reservations in a single send', async t => {
+  const { ids, welcome } = await fullRoom(t);
+  const game = sandbox(t);
+  const host = await game.open(ids[0], 64), guest = await game.open(ids[63]);
+  host.link.send('ctl', welcome, guest.link.self);
+  game.advance();
+  assert.deepEqual(host.closed, []);
+  assert.deepEqual(guest.heard, [{ ch: 'ctl', data: welcome, from: host.link.self }]);
+  const reservations = guest.heard[0].data.away;
+  assert.ok(reservations.every(([, group]) => group === reservations[0][1]), 'a new host can share the same roster');
+  t.diagnostic(`Packed welcome: ${Buffer.byteLength(JSON.stringify(host.page.sent.at(-1)))} bytes`);
+});
+
+test('a split 64-seat start finishes before ready, and a large private world reaches only its hero', async t => {
+  const { ids, start, world } = await fullRoom(t);
+  // Stretch the synthetic seat ids to take this start just beyond a single batch.
+  const game = sandbox(t);
+  const seats = ids.map(id => id + 'x'.repeat(28));
+  const pages = [];
+  for (const id of seats) pages.push(await game.open(id, pages.length ? undefined : 64));
+  const [a] = pages;
+  for (const row of [...start.party, ...start.versus.mobs]) row[0] = seats[ids.indexOf(row[0])];
+  a.link.send('ctl', start, a.fs);
+  a.link.send('ctl', { t: 'inrun' }, a.fs);
+  game.advance();
+  assert.equal(game.room.memory.running, undefined);
+  game.advance();
+  assert.deepEqual(game.room.memory.fight.start, start);
+  assert.ok(game.room.memory.waiting[0].ready);
+  assert.ok(Buffer.byteLength(JSON.stringify(world)) > 15000);
+  sendReliable(game.room, world, [a.link.self]);
+  assert.deepEqual(a.heard, [{ ...world, from: a.fs }]);
+  assert.ok(pages.slice(1).every(p => !p.heard.length));
+  assert.ok(pages.every(p => !p.closed.length));
+});
+
+test('64-seat Versus keeps mob controls and partner placement through ten seconds of traffic', { timeout: 18000 }, async t => {
   const game = sandbox(t);
   const a = await game.open('hero', 64);
   const mobs = [];
@@ -255,21 +396,44 @@ test('64-seat Versus keeps mob controls and partner placement in one fast update
   assert.equal(b.page.streamed.length, 1);
   assert.deepEqual(a.heard.at(-1), { ch: 'pl', from: b.link.self, data: { expedition: 'run', packet: report } });
   assert.equal(game.room.memory.fight.inputs.at(-1)[2][0], 'vsc');
-  // With realistic id lengths the 63 recipients alone exceed 1 KB. All 64 pages send one
-  // position each. Each other page gets one copy, even with a full party list.
+  // Exercise both copies sent by a group member. A list of 63 full seat ids alone exceeds
+  // the stream budget. The room can still relay the position once over the stream.
   const players = [a, ...mobs];
+  const others = players.map(p => players.filter(q => p !== q).map(q => q.link.self));
+  const rounds = 10 * COOP.sendRate;
+  const start = game.room.broadcasts;
   for (const p of players) {
-    p.heard.length = 0;
-    const others = players.filter(q => q !== p).map(q => q.link.self);
-    p.link.send('pl', { expedition: 'run', packet: report }, others);
+    p.page.sent.length = p.page.streamed.length = 0;
   }
-  game.advance();
-  assert.equal(game.room.broadcasts, 64);
-  for (const p of players) {
-    assert.equal(p.heard.length, 63);
-    assert.equal(new Set(p.heard.map(m => m.from)).size, 63);
-    assert.ok(p.heard.every(m => m.ch === 'pl' && m.from !== p.link.self));
+  for (let i = 0; i < rounds; i++) {
+    const time = i * 1000 / COOP.sendRate;
+    for (const [index, p] of players.entries()) {
+      p.heard.length = 0;
+      const state = { t: time, x: index / 10, z: i / 100, vx: 0, vz: 1, f: 1.57, ax: 1, az: 0, run: 1,
+        e: 0.9, l: 100, av: 1, rm: 0, sw: 0, sh: 0, sf: 0, sb: 0, sa: 0, ...(index ? { vm: 1 } : {}) };
+      p.link.send('pl', state, p.fs);
+      p.link.send('pl', { expedition: 'run', packet: state }, others[index]);
+    }
+    b.link.send('ctl', { t: 'vsc', k: 'run', id, mx: 1, mz: 0, ax: 3, az: 2, m: -1 }, b.fs);
+    game.advance(1000 / COOP.sendRate);
+    await game.step(Math.floor((i + 1) * 30 / COOP.sendRate) - Math.floor(i * 30 / COOP.sendRate));
+    for (const p of players) {
+      const heard = p.heard.filter(m => m.ch === 'pl');
+      assert.equal(heard.length, 63);
+      assert.equal(new Set(heard.map(m => m.from)).size, 63);
+      assert.ok(heard.every(m => m.from !== p.link.self && m.data.packet.t === time));
+      if ((i + 1) % COOP.sendRate === 0) {
+        assert.equal(p.page.sent.length, COOP.sendRate);
+        assert.equal(p.page.streamed.length, COOP.sendRate);
+        p.page.sent.length = p.page.streamed.length = 0;
+      }
+    }
   }
+  assert.equal(game.room.broadcasts - start, rounds * 64);
+  assert.ok(players.every(p => !p.closed.length));
+  assert.ok(game.room.memory.running);
+  assert.ok(game.room.memory.fight.inputs.filter(row => row[2][0] === 'vsc').length >= rounds);
+  t.diagnostic(`${rounds * 64 * 63} partner reports at ${COOP.sendRate} Hz over 300 fight ticks`);
   b.link.leave();
   assert.equal(a.heard.at(-1).data.t, 'vsx');
 });

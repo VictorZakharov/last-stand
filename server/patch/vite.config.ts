@@ -4,7 +4,7 @@ import { hash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { minifySync } from 'rolldown/utils';
-import { mergeConfig, runnerImport, type Plugin } from 'vite';
+import { mergeConfig, runnerImport, transformWithOxc, type Plugin } from 'vite';
 import fight from '../fight/vite.config.ts';
 import { shareKeys } from './keys.ts';
 import { omitPresentation } from './presentation.ts';
@@ -26,7 +26,7 @@ function roomModule(): Plugin {
       const sizes = module.stumpPool().map(({ girth, height }) => ({ girth, height }));
       return { define: { __STUMP_SIZES__: JSON.stringify(sizes) } };
     },
-    generateBundle(_, bundle) {
+    async generateBundle(_, bundle) {
       const chunk = bundle['fight.js'];
       if (chunk?.type !== 'chunk' || chunk.imports.length || chunk.dynamicImports.some(id => id !== chunk.fileName)
         || Object.keys(bundle).length !== 1) {
@@ -43,8 +43,11 @@ function roomModule(): Plugin {
       if (process.env.FIGHT_READABLE !== '1') chunk.code = shareKeys(chunk.code);
       // Never replay an old room under changed simulation rules or a different input layout.
       let sources = chunk.code;
-      for (const fileName of ['room.js', 'recovery.js', 'route.js']) {
-        const source = minifySync(fileName, readFileSync(resolve(import.meta.dirname, fileName), 'utf8')).code;
+      for (const name of ['room.js', 'recovery.js', 'route.js', 'frames.ts']) {
+        const code = readFileSync(resolve(import.meta.dirname, name), 'utf8');
+        const fileName = name.replace(/\.ts$/, '.js');
+        const js = name.endsWith('.ts') ? (await transformWithOxc(code, name)).code : code;
+        const source = minifySync(fileName, js).code;
         this.emitFile({ type: 'asset', fileName, source });
         sources += source;
       }

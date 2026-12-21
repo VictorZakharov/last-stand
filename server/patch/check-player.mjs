@@ -11,7 +11,7 @@ const files = readdirSync(root, { recursive: true, withFileTypes: true })
 const read = name => readFileSync(join(root, name), 'utf8');
 const bytes = names => names.reduce((total, name) => total + statSync(join(root, name)).size, 0);
 const server = files.filter(name => name.startsWith('server/'));
-for (const name of ['room.js', 'fight.js', 'route.js', 'recovery.js']) assert(server.includes('server/' + name), name);
+for (const name of ['room.js', 'fight.js', 'route.js', 'recovery.js', 'frames.js']) assert(server.includes('server/' + name), name);
 assert(bytes(server) <= 1_000_000, 'Server exceeds 1 MB');
 assert.deepEqual(files.filter(name => name.endsWith('.html')), ['index.html']);
 assert(files.every(name => !/\.webmanifest$|^sw\.js$|relaySocket|\.map$/.test(name)), 'Unexpected site files');

@@ -11,6 +11,11 @@ The ordinary web build, fight worker and deployments do not read this folder.
 - `display.ts` skips the atlas, health bar art and camera fades. Keep the game's floatText random offsets,
   dummy meter presence and the material flags the arena wall reads. Check collision before adding a blended
   fade kind to a battleground.
+- `frames.ts` is shared by the player and the emitted server. A reliable batch has a local budget of
+  15,000 UTF-8 bytes. Split larger packets at character boundaries, leaving space for the JSON escaping
+  of each piece. One packet can reach 120,000 bytes. Check count, order, size and a five-second deadline.
+  Never persist partial packets, or hand them to the referee or a player. A broken transfer closes that
+  seat. Forwarded peer messages must pass the usual permissions after assembly.
 - `keys.ts` shares repeated property names as constants in the minified fight before hashing. Keep the keys
   themselves intact for computed reads, network messages and recovery. Readable lab profiles skip this pass.
 - `link.ts` adapts a private SDK room to the game's Link. `openPatchLink(window.patch, { max }, hooks)`
@@ -19,8 +24,9 @@ The ordinary web build, fight worker and deployments do not read this folder.
   fallback. The session discards callbacks from superseded opens and pauses combat during setup and recovery.
   One flush per 40 ms combines the newest position, group report and mob controls into one stream packet.
   A long target list uses the reliable queue. One ordered batch holds up to 64 packets or 15,000 bytes.
-  A larger individual message or more than 256,000 queued bytes closes the link. Test full gear, large
-  banks and group starts before the sandbox trial.
+  The queue closes at more than 256,000 bytes, including framing. Send each welcome roster once plus
+  the explicit id assignments. Deriving those from the roster would reserve players who already returned.
+  The 63-reservation test dropped from 167,185 to 5,440 bytes. Keep the native welcome format in session.ts.
 - `player.config.ts` starts from the web config but serves play.html as index.html in this folder's
   ignored dist. The player build goes first because it clears that folder. The SDK provides rooms at
   runtime. Never switch a web build to Patch with a query parameter. Keep cloud, stats, uploads and the
@@ -48,8 +54,9 @@ The ordinary web build, fight worker and deployments do not read this folder.
 - `route.js` routes both SDK channels. Patch's message handler receives even private sends. Use the SDK's
   player id, honor recipient lists and keep the referee (`$fight`) separate from players. Server messages
   reach the page with a null sender. A forwarded peer message carries its server-assigned sender inside.
-  The link tests use the emitted server and in-memory SDK calls. The 64-seat test checks a single round of
-  updates. Sustained traffic needs its own test.
+  The link tests use the emitted server and in-memory SDK calls. The 64-seat test sends partner and
+  referee updates for ten simulated seconds plus controls for one possessed foe. It checks routing and
+  player send counts. Measure actual delivery, backpressure and CPU separately on Patch.
 - `stumps.ts` uses girths and heights measured from the game's eight real sculpts by the Vite config.
   Their own fixed seeds make the sizes independent of the run. Rays and top grids can still ask for the
   original positions. The first such read costs a sculpt, so profile it if a new foe starts making those reads.

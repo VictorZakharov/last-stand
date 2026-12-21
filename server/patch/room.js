@@ -1,6 +1,6 @@
 // Local Patch trial. The live graph is a cache. Only the bounded replay and controls waiting
 // for the arena are persisted, as JSON. No callback holds an SDK room or player handle.
-import { FIGHT, messages, updates } from './route.js';
+import { expire, FIGHT, forget, messages, sendReliable, updates } from './route.js';
 import { createFight } from './fight.js';
 import { catchUp, input, play, saveStart, step, usable } from './recovery.js';
 
@@ -136,11 +136,8 @@ function cancel(room) {
 
 function flush(room, game) {
   for (const { ch, data, to } of game.out.splice(0)) {
-    const msg = { ch, data };
-    if (!to || (Array.isArray(to) && to.length === room.players.length && room.players.every(p => to.includes(p.id)))) {
-      room.send(msg);
-    } else if (typeof to === 'string') room.send(msg, { to });
-    else for (const id of to) room.send(msg, { to: id });
+    const all = Array.isArray(to) && to.length === room.players.length && room.players.every(p => to.includes(p.id));
+    sendReliable(room, { ch, data }, all ? undefined : to);
   }
 }
 
@@ -174,11 +171,13 @@ function hear(room, player, msg) {
 
 export default {
   join(room, player) {
+    forget(room, player.id);
     const game = current(room) ?? idle(room);
     game.peer.joined(player.id);
     flush(room, game);
   },
   leave(room, player) {
+    forget(room, player.id);
     if (!room.players.length) { finish(room); return; }
     const game = current(room);
     if (!game || !room.memory.running) return;
@@ -192,6 +191,7 @@ export default {
   message(room, player, msg) { messages(room, player, msg, hear); },
   stream(room, player, bytes) { updates(room, player, bytes, hear); },
   tick(room) {
+    expire(room);
     if (!room.memory.running) return;
     const game = current(room);
     if (!game) return;

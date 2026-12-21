@@ -1,12 +1,31 @@
 // A private Patch room as the game's Link. This is a separate entry for the optional build.
 // Only type imports from the native transport. Never open a relay socket from here.
+import type { Departure } from '../../src/net/expeditions.ts';
+import { Assembly, BATCH, bytes, MAX_WAIT, split } from './frames.ts';
 import { PROTOCOL } from '../../src/net/protocol.ts';
 import type { Channel, Link } from '../../src/net/transport.ts';
 
 const FIGHT = '$fight';
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
-const bytes = (s: string) => encoder.encode(s).byteLength;
+
+// Departures.occupied holds the same roster for every reserved id. Share that roster on the
+// wire too. Keep the explicit ids: a player can return while their group is still fighting.
+function pack(data: unknown) {
+  const welcome = data as { t?: string; away?: [string, Departure][] };
+  if (welcome?.t !== 'welcome' || !welcome.away?.length) return data;
+  const groups = [...new Set(welcome.away.map(([, d]) => d))];
+  return { ...welcome, groups, away: welcome.away.map(([id, d]) => [id, groups.indexOf(d)]) };
+}
+
+function unpack(data: Record<string, unknown>) {
+  const { groups, away, ...welcome } = data;
+  if (!Array.isArray(groups) || !Array.isArray(away) || groups.length > 64 || away.length > 64 ||
+      !away.every(row => Array.isArray(row) && Number.isInteger(row[1]) && row[1] >= 0 && row[1] < groups.length)) {
+    return;
+  }
+  return { ...welcome, away: away.map(([id, index]) => [id, groups[index]]) };
+}
 
 type Seat = { id: string };
 interface Events {
@@ -58,7 +77,14 @@ function sender(room: Room, fail: (why: string) => void) {
   const schedule = () => { timer ??= setTimeout(flush, 40); }; // <=25 reliable sends/s, leaving room for setup
   function reliable(text: string) {
     const size = bytes(text) + 1;
-    if (size >= 15000) throw Error('Patch message is too large');
+    if (size < BATCH) return enqueue(text, size);
+    for (const piece of split(text)) {
+      const part = JSON.stringify(piece);
+      enqueue(part, bytes(part) + 1);
+    }
+  }
+  function enqueue(text: string, size: number) {
+    if (size >= BATCH) throw Error('Patch message is too large');
     if (queued + size > 256000) throw Error('Patch message queue full');
     queue.push({ text, size });
     queued += size;
@@ -82,7 +108,7 @@ function sender(room: Room, fail: (why: string) => void) {
       latest.clear();
       const batch = [];
       let total = 1;
-      while (queue.length && batch.length < 64 && total + queue[0].size <= 15000) {
+      while (queue.length && batch.length < 64 && total + queue[0].size <= BATCH) {
         const { text, size } = queue.shift()!;
         batch.push(JSON.parse(text));
         queued -= size;
@@ -96,7 +122,7 @@ function sender(room: Room, fail: (why: string) => void) {
   }
   const send: Link['send'] = (ch, data, to) => {
     try {
-      const text = JSON.stringify({ ch, data, to });
+      const text = JSON.stringify({ ch, data: ch === 'ctl' ? pack(data) : data, to });
       if (ch === 'pl') latest.set(to === FIGHT ? 'referee' : 'partners', text);
       else if (ch === 'ctl' && to === FIGHT && (data as { t?: string })?.t === 'vsc') latest.set('mob', text);
       else reliable(text);
@@ -119,11 +145,15 @@ export async function openPatchLink(patch: SDK, plan: { max: number } | { code: 
     const pending: Parameters<Listener>[] = [];
     const timeout = setTimeout(() => end('No Patch fight server'), 10000);
     const output = sender(room, end);
+    let incoming: Assembly | undefined;
+    let expiry: ReturnType<typeof setTimeout> | undefined;
 
     function end(reason: string, departed = false) {
       if (closed) return;
       closed = true;
       clearTimeout(timeout);
+      clearTimeout(expiry);
+      incoming = undefined;
       output.stop();
       for (const [name, fn] of Object.entries(events)) room.off(name, fn);
       if (!departed) room.leave();
@@ -164,12 +194,27 @@ export async function openPatchLink(patch: SDK, plan: { max: number } | { code: 
       error(e) { end(e.code); },
       message(value, source) {
         if (source !== null || !value || typeof value !== 'object') return;
+        if ('piece' in value) {
+          if (!incoming) {
+            incoming = new Assembly();
+            expiry = setTimeout(() => end('Incomplete Patch message'), MAX_WAIT);
+          }
+          try { value = incoming.append(value); }
+          catch { return end('Invalid Patch message'); }
+          if (!value) return;
+          incoming = undefined;
+          clearTimeout(expiry);
+        } else if (incoming || 'broken' in value) return end('Incomplete Patch message');
         const { ch, data, from } = value as { ch: Channel; data: Record<string, unknown>; from?: string };
         if (!data || typeof data !== 'object') return;
         if (from !== undefined) {
           if (from === self || from === FIGHT || !room.players.some(p => p.id === from)) return;
           if (ch === 'w' || ch === 'dmg' || (ch === 'hello' && data.fs)) return;
-          deliver(ch, data, from);
+          if (ch === 'ctl' && data.t === 'welcome' && 'groups' in data) {
+            const welcome = unpack(data);
+            if (!welcome) return end('Invalid Patch welcome');
+            deliver(ch, welcome, from);
+          } else deliver(ch, data, from);
         } else if (ch === 'hello' && data.fs === 1) {
           if (data.v !== PROTOCOL) return end('Patch fight protocol mismatch');
           if (ready) return;
