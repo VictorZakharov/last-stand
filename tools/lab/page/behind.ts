@@ -19,7 +19,7 @@ import { openHall, toLobby } from './hallMoves';
 import { headsMadeHere, headsMadeHereSince } from '../../../src/entities/models/head';
 import { setQuality } from '../../../src/core/quality';
 import { portraitPieces, startPortraits } from '../../../src/ui/guide/portraits';
-import { BuildingWait } from './behindQueue';
+import { BuildingWait, queueAllAtOnce } from './behindQueue';
 import { HANDED, PIPELINES } from '../../../src/engine/pipelinesAside';
 import { Geometries } from '../../../src/engine/geometry';
 import { Vec3, type Geometry } from './sceneApi';
@@ -106,13 +106,6 @@ function guideMadeUnopened(): string[] {
   return portraitPieces.map((piece) => piece.what);
 }
 
-/** The lobby passes its own time budget to buildBehind. Raising the default no longer forces a stall.
- *  Run the queued hero builds in a single measured piece, leaving the real frame budget intact. */
-function* allAtOnce(): Generator<void, void, undefined> {
-  for (const id of CLASS_IDS) behind.finishNow(`hall ${id}`);
-  for (const id of CLASS_IDS) behind.finishNow(`spare ${id}`);
-}
-
 /** The heroes let go and built again behind the lobby, timed by the browser's clock (`canary`: all in one frame). */
 async function builtAgain(lab: Lab, canary: boolean): Promise<Building> {
   const now = perfClock.now;
@@ -124,11 +117,7 @@ async function builtAgain(lab: Lab, canary: boolean): Promise<Building> {
   if (lights.staff.parent !== G.scene || lights.hand.parent !== G.scene) {
     throw new Error('lab: behind: disposing cached spares detached the active hero lights');
   }
-  if (canary) {
-    hall.queueHallBehind();
-    behind.buildLater('all heroes', allAtOnce(), () => {});
-    behind.buildFirst('all heroes');
-  }
+  if (canary) queueAllAtOnce();
   try {
     return await frameByFrame(lab, true);
   } finally {

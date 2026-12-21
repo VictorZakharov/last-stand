@@ -4,9 +4,11 @@
 // pipelines, kept through the switch. From a phone's profile (an Adreno 810 at Very low, 4YT2-QTZW): the lit
 // shading 11.9 ms of a 38.5 ms frame.
 import type { Lab } from './lab';
-import { type Checked, failed, passed, pixelsIn } from './rustPixels';
+import { poolDrawnSteady } from './poolSteady';
+import { type Checked, failed, heldStill, passed, pixelsIn } from './rustPixels';
 import { RUST, rustSwitching } from '../../../src/engine';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
+import { LEFT_OUT, stretchSaid, watchLeftOut } from '../../../src/engine/leftOutWatch';
 import { G } from '../../../src/state';
 import { qualityLevel, setQuality } from '../../../src/core/quality';
 
@@ -44,6 +46,23 @@ async function switched(lab: Lab, value: number): Promise<number> {
   return PIPELINES.made - before;
 }
 
+/** Where two pictures `width` px across are apart: the box round it, and by how much at most (of 255). */
+export function apartBox(one: Uint8ClampedArray, other: Uint8ClampedArray, width: number): string {
+  let [left, top, right, bottom, most] = [Infinity, Infinity, -1, -1, 0];
+  for (let at = 0; at < one.length; at += 4) {
+    const off = Math.max(...[0, 1, 2].map((channel) => Math.abs(one[at + channel] - other[at + channel])));
+    if (off <= SAME_WITHIN) continue;
+    const x = (at / 4) % width;
+    const y = Math.floor(at / 4 / width);
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+    most = Math.max(most, off);
+  }
+  return right < 0 ? 'nowhere' : `${left},${top} to ${right},${bottom} px, by ${most} of 255 at most`;
+}
+
 /** The share of two pictures' pixels with a channel more than `SAME_WITHIN` apart. */
 export function apartShare(one: Uint8ClampedArray, other: Uint8ClampedArray): number {
   let apart = 0;
@@ -57,6 +76,18 @@ export function apartShare(one: Uint8ClampedArray, other: Uint8ClampedArray): nu
 
 export const percent = (share: number): string => `${(share * 100).toFixed(2)}%`;
 
+
+/** Frames drawn, the browser let go after each, till one leaves no draw out and nothing compiles: whether one did. */
+async function drawnWholeNow(lab: Lab): Promise<boolean> {
+  const began = window.__labClock.realNow();
+  while (window.__labClock.realNow() - began < COMPILE_MS) {
+    const before = PIPELINES.unready;
+    await lab.step(1);
+    if (!waiting() && PIPELINES.unready === before) return true;
+    await window.__labClock.realFrame();
+  }
+  return false;
+}
 
 /**
  * A level stepped to in play leaves nothing out of a frame: the plain levels' shaders, not made yet, are made aside
@@ -74,8 +105,12 @@ export async function levelSwitchLeavesNothingOut(lab: Lab): Promise<Checked> {
     RUST.tune.plainShader = 1;
     setQuality('high');
     await lab.step(SETTLE_FRAMES);
+    // (what the checks before asked for made first: still compiling, its draws were counted as the switch's, 300 to
+    // 3,300 of them, where a step from a frame drawn whole leaves none out)
+    if (!await drawnWholeNow(lab)) return failed(`before the step the frame was never drawn whole in ${COMPILE_MS / 1000} s`);
     const made = PIPELINES.made;
     PIPELINES.unready = 0;
+    watchLeftOut();
     setQuality('verylow');
     // (the browser's own time to compile them, as `switched` gives it: counted in frames, the switch took 592 of
     // 600 on a quiet PC, and one more pass of the frame's own put it past)
@@ -95,7 +130,7 @@ export async function levelSwitchLeavesNothingOut(lab: Lab): Promise<Checked> {
     if (asked === 0) return failed('the switch to Very low asked for no pipeline: the plain making was made before');
     if (leftOut > 0) {
       return failed(`stepping High to Very low in play left ${leftOut} draws out while its ${asked} pipelines `
-        + 'compiled: the plain making switched to before it was made');
+        + `compiled: ${LEFT_OUT.stretches.map(stretchSaid).join(', ')}`);
     }
     return passed(`stepping High to Very low in play made ${asked} pipelines aside over ${frames} frames, no draw `
       + 'left out');
@@ -113,7 +148,10 @@ export async function levelSwitchLeavesNothingOut(lab: Lab): Promise<Checked> {
  * are kept; the plain one's were first made by `levelSwitchLeavesNothingOut`). The canary: the switch forced at High (`rust.plainShader=2`),
  * where the plain levels' shaders must draw another frame, the normal maps and the lights' shine gone from it.
  */
-export async function plainShaderSameFrame(lab: Lab): Promise<Checked> {
+export const plainShaderSameFrame = (lab: Lab): Promise<Checked> => heldStill(() => plainPictured(lab));
+
+/** The frame at Very low by each making of the shaders, and High by the plain levels'. */
+async function plainPictured(lab: Lab): Promise<Checked> {
   const level = qualityLevel();
   const tuned = RUST.tune.plainShader;
   const drawing = lab.drawing;
@@ -126,6 +164,7 @@ export async function plainShaderSameFrame(lab: Lab): Promise<Checked> {
     await lab.step(LEVEL_FRAMES);
     G.paused = true;
     await switched(lab, 0);
+    await poolDrawnSteady(lab);
     const whole = await pixelsIn(lab, undefined, 'plain: the whole shaders');
     // (their own pipelines were made by the level switch before, `levelSwitchLeavesNothingOut`)
     await switched(lab, 1);
@@ -146,7 +185,8 @@ export async function plainShaderSameFrame(lab: Lab): Promise<Checked> {
     const apart = apartShare(whole, plain);
     const canary = apartShare(high, forced);
     if (still > STILL_SHARE) {
-      return failed(`the frame held still moved between two pictures of it (${percent(still)} of its pixels)`);
+      const where = apartBox(whole, again, innerWidth);
+      return failed(`the frame held still moved between two pictures of it (${percent(still)} of its pixels: ${where})`);
     }
     if (apart > STILL_SHARE) {
       return failed(`at Very low the plain levels' shaders draw ${percent(apart)} of the frame's pixels apart from `

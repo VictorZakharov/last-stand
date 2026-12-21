@@ -2,7 +2,9 @@
 // the heroes' builds, counted in frames, and the guide's pictures queued after them, which wait on the browser's own
 // compiles and so are waited for by its clock. Counted in frames with the heroes, the lent 4080 laptop's slower
 // compiles ran the frames out with only the guide's pictures left ("still building", the heroes long built).
+import { CLASS_IDS } from '../../../src/data/classes/index';
 import * as behind from '../../../src/game/behind';
+import * as hall from '../../../src/game/hall';
 
 /** the guide's pictures' job (`JOB` in ui/guide/portraits.ts) */
 const GUIDE_JOB = 'guide portraits';
@@ -16,6 +18,20 @@ const HEROES_WAIT_MS = 45000;
 
 /** Whether anything but the guide's pictures is queued. */
 export const heroesQueued = (): boolean => behind.queuedBehind().some((job) => !job.startsWith(GUIDE_JOB));
+
+/** Every queued hero, the hall's and the spares, built in one piece. */
+function* allAtOnce(): Generator<void, void, undefined> {
+  for (const id of CLASS_IDS) behind.finishNow(`hall ${id}`);
+  for (const id of CLASS_IDS) behind.finishNow(`spare ${id}`);
+}
+
+/** A canary's plant: every hero queued and built in one piece of one frame. The lobby hands its own time to
+ *  `buildBehind`, so a raised default (`BEHIND`) forces no stall; one long piece does, the frame's budget as it is. */
+export function queueAllAtOnce(): void {
+  hall.queueHallBehind();
+  behind.buildLater('all heroes', allAtOnce(), () => {});
+  behind.buildFirst('all heroes');
+}
 
 /** A wait for the building: the heroes' within `mostFrames` (or `HEROES_WAIT_MS`, whichever is later), then the
  *  guide's within `GUIDE_WAIT_MS` of their end. */

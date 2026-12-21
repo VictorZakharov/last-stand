@@ -1,0 +1,1 @@
+Your hero no longer blinks out when the graphics quality steps down.

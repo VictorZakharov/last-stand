@@ -10,7 +10,7 @@ import { Player } from '../../../src/entities/player';
 import { perfClock } from '../../../src/ui/perfHud';
 import { CLASS_IDS } from '../../../src/data/classes/index';
 import { toLobby } from './hallMoves';
-import { BuildingWait } from './behindQueue';
+import { BuildingWait, queueAllAtOnce } from './behindQueue';
 import type { LightsChecked } from './villageLights';
 
 /** the most a frame's building may take (ms): its pieces take 1 to 10 ms on the owner's PC, the coat's cut the longest
@@ -45,11 +45,15 @@ interface Building {
   left: string;
 }
 
-/** Frames run until nothing is building behind the lobby, each frame's building read as `perfClock` timed it. */
+/** Frames run until every hero is built and nothing is building behind the lobby, each frame's building read as
+ *  `perfClock` timed it. The game queues a hero as the one before is done (`queueLobbyWork` in main.ts), so the
+ *  queue stands empty between two: ended at the first empty one, it read 1 hero built for 5. */
 async function frameByFrame(lab: Lab): Promise<Building> {
   const building: Building = { frames: 0, pieces: 0, longest: 0, piece: 0, slowest: [], done: false, made: [], left: '' };
   const wait = new BuildingWait(MOST_FRAMES, realNow);
-  while (wait.more(building.frames)) {
+  const before = Player.built;
+  const heroesLeft = (): boolean => Player.built - before < HEROES && building.frames < MOST_FRAMES;
+  while (wait.more(building.frames) || heroesLeft()) {
     const was = Player.built;
     await lab.step(1);
     // (the browser let go each frame: the guide's pictures, queued behind the heroes, wait a piece a frame for a
@@ -74,7 +78,6 @@ const HEROES = CLASS_IDS.length * 2 - 1;
 
 /** The hall's heroes and the spares let go and built again behind the lobby, frame by frame. */
 async function buildAgain(lab: Lab, canary: boolean): Promise<Building> {
-  const { ms, most } = behind.BEHIND;
   const now = perfClock.now;
   perfClock.now = realNow;
   // (what's building now built first: a spare begun before this is a hero made before the count, and the spares
@@ -84,7 +87,7 @@ async function buildAgain(lab: Lab, canary: boolean): Promise<Building> {
     behind.finishNow(`spare ${id}`);
   }
   hall.dropHeroesBuilt();
-  if (canary) Object.assign(behind.BEHIND, { ms: Infinity, most: Infinity });
+  if (canary) queueAllAtOnce();
   let building: Building;
   let built = 0;
   try {
@@ -93,7 +96,6 @@ async function buildAgain(lab: Lab, canary: boolean): Promise<Building> {
     built = Player.built - before;
   } finally {
     perfClock.now = now;
-    Object.assign(behind.BEHIND, { ms, most });
   }
   if (!building!.done) throw new Error(`lab: village: ${building!.left}`);
   if (built !== HEROES) {

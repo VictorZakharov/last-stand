@@ -8,7 +8,7 @@
 import { Mesh, type Node } from './sceneApi.ts';
 import type { Lab } from './lab';
 import { apartShare, percent } from './rustPlain';
-import { type Checked, failed, passed, pixelsIn } from './rustPixels';
+import { type Checked, failed, heldStill, passed, pixelsIn } from './rustPixels';
 import { RUST } from '../../../src/engine';
 import type { Bridge } from '../../../src/engine/bridge';
 import { G } from '../../../src/state';
@@ -101,7 +101,10 @@ function stillMeshes(scene: Node): Mesh[] {
  * still hidden must change it (the canary: hidden, a part that's never written again must still go), and shown again
  * must give it back to the pixel.
  */
-export async function stillSameFrame(lab: Lab): Promise<Checked> {
+export const stillSameFrame = (lab: Lab): Promise<Checked> => heldStill(() => stillPictured(lab));
+
+/** The frame held still pictured twice, without its still meshes, and with them again. */
+async function stillPictured(lab: Lab): Promise<Checked> {
   const drawing = lab.drawing;
   const paused = G.paused;
   lab.drawing = true;

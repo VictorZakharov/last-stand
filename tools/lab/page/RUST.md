@@ -5,7 +5,10 @@ moved out of [`AGENTS.md`](AGENTS.md) as it passed 60k characters again. The rul
 in its alphabetical place, never at the end.
 
 <!-- sorted -->
-- `rustAir.ts`, `airSwitch.ts`: the light in the air read by the frame with it against the frame without it (`docs/agents/air.md`): how far its blocks moved, its canary the level's cells none, and its mean light held under x1.05, its canary the first look, which brightened every place. A check that reads parts of the frame taken out turns the air off with them (`rustHouseRule.ts`: the houses hidden took their shadows out of the air, read as cover left); a page module reaches the switch through `airSwitch.ts`, which an A/B's main, with no air, loads.
+- `poolSteady.ts`: a hero whose level was just stepped is drawn by a coarse rung (2,693 of the pool's triangles, his
+  coat's stripes broken up) until his clusters come from their worker (18,454), and the lab's steps never let them
+  come: a picture after a step waits for `poolDrawnSteady`. `plainShaderSameFrame` read it as the held frame moving.
+- `rustAir.ts`, `airSwitch.ts`: the light in the air read by the frame with it against the frame without it (`docs/agents/air.md`): how far its blocks moved, its canary the level's cells none, and its mean light held under x1.02, its canary the first look, which brightened every place. A check that reads parts of the frame taken out turns the air off with them (`rustHouseRule.ts`: the houses hidden took their shadows out of the air, read as cover left); a page module reaches the switch through `airSwitch.ts`, which an A/B's main, with no air, loads. `AIR.on` switches the contact shade (`occlusion`) with the air, so the shade is held out of every reading, the steps are drawn, and the eye is held: with it in, the first look read x0.976 to 0.991, and a frame with no light in the air would have passed on the shade alone.
 - `rustAsOne.ts`: a wave's foe is asked about by the body it's drawn as (`Enemy.crowdMember`: its pooled rig's while
   it borrows one, itself where its model is its own), never by the foe itself: since the swarm (#1149) a wave's foe
   has no model of its own, the map of bodies drawn as one is keyed by the rig's body, and asked of the foe every one
@@ -33,6 +36,12 @@ in its alphabetical place, never at the end.
   mean tint, over the screen's middle: the engine draws the HUD's panels on its canvas, the grain is coloured pixel
   by pixel, and the grade tints shadows cool and highlights warm after the look, so on the village's square
   saturation 0 kept 0.36 of the colour with the look plainly grey on screen.
+- `rustPixels.ts`: `heldStill` holds what moves over a paused game, the eye's adaptation and the UI's own fades:
+  without it `stillSameFrame` read 29% of a held frame moving (run alone with `--only`), with it 0.00%.
+- `rustPlain.ts`: `levelSwitchLeavesNothingOut` starts from a frame drawn whole and names the draws a switch leaves
+  out. It found the hero gone for 28 frames as High stepped to Very low (26 draws, "pool lit"): the page makes the
+  other making's pipelines aside, and Bulwark's pool kept one set, replaced at its next draw. It keeps one a making and
+  makes them with the scene's (Bulwark 7dc27f1).
 - `rustRange.ts`: a ball 6 m before the camera drawn by its range alone (whole, a third, none, whole again), each
   read by the engine's triangle count against a frame without it, within 64 (#1275: a range set alone reached
   nothing, and the stash's coins stood whole under the shut lid). A range of none must draw nothing: a record's
