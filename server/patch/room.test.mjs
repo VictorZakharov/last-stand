@@ -1,5 +1,7 @@
 // Local contract tests for the emitted server. No SDK connection, token or publication.
 import { test } from 'node:test';
+import { once } from 'node:events';
+import { Worker } from 'node:worker_threads';
 import assert from 'node:assert/strict';
 import { readdirSync, statSync } from 'node:fs';
 import { build } from 'vite';
@@ -9,45 +11,60 @@ import server from './dist/server/room.js';
 const folder = new URL('./dist/server/', import.meta.url);
 test('the upload contains only the game and SDK handlers', t => {
   const files = readdirSync(folder).sort();
-  assert.deepEqual(files, ['fight.js', 'room.js']);
+  assert.deepEqual(files, ['fight.js', 'recovery.js', 'room.js']);
   const bytes = files.reduce((n, f) => n + statSync(new URL(f, folder)).size, 0);
   t.diagnostic(`${bytes} bytes, ${1_000_000 - bytes} bytes spare`);
   assert.ok(bytes <= 1_000_000, 'combined server source must fit one decimal MB');
 });
 
-function makeRoom(code, ids = ['host', 'guest']) {
+function makeRoom(code, ids = ['host', 'guest'], handlers = server, memory = {}) {
   const sent = [];
   const players = ids.map(id => ({ id }));
   const room = {
-    code, host: players[0].id, players, memory: {},
+    code, host: players[0].id, players, memory,
     send(packet, options) { sent.push(structuredClone({ ...packet, to: options?.to })); },
   };
-  for (const p of players) server.join(room, p);
-  assert.deepEqual(sent.map(m => [m.ch, m.to, m.data.v]), ids.map(id => ['hello', id, PROTOCOL]));
-  sent.length = 0;
-  const say = (i, data, ch = 'ctl') => server.message(room, players[i], { ch, data });
+  if (!memory.running) {
+    for (const p of players) handlers.join(room, p);
+    assert.deepEqual(sent.map(m => [m.ch, m.to, m.data.v]), ids.map(id => ['hello', id, PROTOCOL]));
+    sent.length = 0;
+  }
+  const say = (i, data, ch = 'ctl') => handlers.message(room, players[i], { ch, data });
   return {
-    room, sent, say,
+    room, sent, say, handlers,
     start(seed, duel, who = 0) {
       say(who, { t: 'fight', seed, biome: 'crypt', wave: 1, training: false,
         party: [['host', 0, 'mage'], ['guest', 1, 'ranger']], duel });
       for (const i of [0, 1]) say(i, { t: 'inrun' });
     },
-    ready(handlers = server) {
+    async ready() {
       assert.equal(room.memory.running, true);
       const ready = () => sent.some(m => m.data.t === 'fight-ready');
-      for (let i = 0; i < 300 && !ready(); i++) handlers.tick(room);
+      for (let i = 0; i < 300 && !ready(); i++) await handlers.tick(room);
       assert.ok(ready(), 'the arena finished loading within 10 seconds');
       assert.ok(!sent.some(m => m.ch === 'w'), 'no world before the first combat tick');
     },
-    step(n) { for (let i = 0; i < n; i++) server.tick(room); },
-    close(handlers = server) {
+    async step(n) { for (let i = 0; i < n; i++) await handlers.tick(room); },
+    async resume() {
+      for (let i = 0; i < 800 && !sent.some(m => m.data.t === 'fight-resumed') && room.memory.running; i++) await handlers.tick(room);
+      assert.deepEqual(sent.map(m => m.data.t), ['fight-recovering', 'fight-resumed'], 'no historical messages');
+      sent.length = 0;
+    },
+    close() {
       while (players.length) handlers.leave(room, players.pop());
     },
   };
 }
 
-test('a duel can end without stopping the other room with the same players', () => {
+let cold = 0;
+async function restart({ room }, memory = room.memory) {
+  const fresh = (await import('./dist/server/room.js?restart=' + ++cold)).default;
+  const copy = JSON.stringify(memory);
+  assert.ok(Buffer.byteLength(copy) < 512_000);
+  return makeRoom(room.code, room.players.map(p => p.id), fresh, JSON.parse(copy));
+}
+
+test('a duel can end without stopping the other room with the same players', async () => {
   const random = Math.random;
   const page = globalThis.document;
   const a = makeRoom('first'), b = makeRoom('second');
@@ -56,15 +73,15 @@ test('a duel can end without stopping the other room with the same players', () 
   assert.equal(a.room.memory.running, undefined, 'a guest cannot start the match');
   a.start(10, duel);
   b.start(17);
-  a.ready();
-  b.ready();
-  for (let i = 0; i < 150; i++) { a.step(1); b.step(1); }
+  await a.ready();
+  await b.ready();
+  for (let i = 0; i < 150; i++) { await a.step(1); await b.step(1); }
   assert.ok(a.sent.some(m => m.data.t === 'dfight'));
   assert.ok(a.sent.every(m => m.ch === 'ctl'));
   assert.ok(b.sent.some(m => m.ch === 'w' && m.data.s));
   assert.ok(b.sent.every(m => m.ch === 'w' || m.data.t === 'fight-ready'));
   a.say(0, { t: 'dquit' });
-  a.step(1);
+  await a.step(1);
   assert.equal(a.sent.at(-1).data.side, 1);
   assert.equal(a.room.memory.running, false);
   assert.equal(b.room.memory.running, true);
@@ -74,14 +91,14 @@ test('a duel can end without stopping the other room with the same players', () 
   b.close();
 });
 
-test('interleaving two seeds preserves every snapshot of the same run in isolation', () => {
+test('interleaving two seeds preserves every snapshot of the same run in isolation', async () => {
   const snapshots = game => game.sent.filter(m => m.data.s).map(m => m.data.s);
   const a = makeRoom('a'), b = makeRoom('b');
   a.start(12);
   b.start(23);
-  a.ready();
-  b.ready();
-  for (let i = 0; i < 300; i++) { a.step(1); b.step(1); }
+  await a.ready();
+  await b.ready();
+  for (let i = 0; i < 300; i++) { await a.step(1); await b.step(1); }
   const first = snapshots(a), second = snapshots(b);
   assert.ok(first.at(-1).e.length > 0);
   assert.notDeepEqual(first.at(-1).e, second.at(-1).e);
@@ -89,13 +106,13 @@ test('interleaving two seeds preserves every snapshot of the same run in isolati
   b.close();
   const again = makeRoom('a');
   again.start(12);
-  again.ready();
-  again.step(300);
+  await again.ready();
+  await again.step(300);
   assert.deepEqual(snapshots(again), first);
   again.close();
 });
 
-test('64 members in Versus, one hero, exclusive possession and handoff on disconnect', () => {
+test('64 members in Versus, one hero, exclusive possession and handoff on disconnect', async () => {
   const mobs = Array.from({ length: 63 }, (_, i) => ['m' + i, 'Mob ' + i]);
   const ids = ['host', ...mobs.map(([id]) => id)];
   const game = makeRoom('versus', ids);
@@ -105,8 +122,8 @@ test('64 members in Versus, one hero, exclusive possession and handoff on discon
   assert.ok(!room.memory.running);
   say(0, { ...start, versus: { key: 'run', mobs } });
   ids.forEach((_, i) => say(i, { t: 'inrun' }));
-  game.ready();
-  game.step(300);
+  await game.ready();
+  await game.step(300);
   const world = sent.findLast(m => m.data.s);
   assert.equal(world.to, undefined, 'one broadcast to all 64');
   assert.equal(world.data.s.p.length, 1);
@@ -124,93 +141,269 @@ test('64 members in Versus, one hero, exclusive possession and handoff on discon
   game.close();
 });
 
-test('a guest leaving during setup drops just that seat and a second start cannot replace the first', () => {
+test('a guest leaving during setup drops just that seat and a second start cannot replace the first', async () => {
   const game = makeRoom('leaving');
   game.start(11);
-  game.step(8);
+  await game.step(8);
   assert.deepEqual(game.sent, []);
   game.say(0, { t: 'fight', wave: 8, seed: 9, biome: 'forest', party: [['host', 0, 'mage']] });
   server.leave(game.room, game.room.players.pop());
-  game.ready();
-  game.step(1);
+  await game.ready();
+  await game.step(1);
   const world = game.sent.at(-1).data.s;
   assert.equal(world.p.length, 1);
   assert.equal(world.r[0], 1);
   game.close();
 });
 
-test('rejected starts cannot reserve the room and losing the host cancels setup once', () => {
+test('rejected starts cannot reserve the room and losing the host cancels setup once', async () => {
   const game = makeRoom('cancel');
   game.say(0, { t: 'fight', wave: 1, seed: 17, biome: 'bad', party: [['host', 0, 'mage']] });
   assert.ok(!game.room.memory.running);
   game.start(11);
-  game.step(5);
+  await game.step(5);
   game.room.host = 'guest';
   server.leave(game.room, game.room.players.shift());
-  game.step(200);
+  await game.step(200);
   assert.deepEqual(game.sent.map(m => m.data.t), ['restart-required']);
   assert.equal(game.room.memory.running, false);
   game.say(0, { t: 'fight', wave: 1, seed: 17, biome: 'crypt', party: [['guest', 0, 'mage']] });
-  game.ready();
+  await game.ready();
   game.close();
 });
 
-test('cold restart aborts once, without awarding a result, and a fresh fight can start', async () => {
-  const game = makeRoom('cold');
-  game.start(12);
-  game.ready();
-  game.step(60);
-  const fresh = (await import('./dist/server/room.js?restart')).default;
-  game.sent.length = 0;
-  fresh.tick(game.room);
-  fresh.tick(game.room);
-  assert.deepEqual(game.sent.map(m => m.data.t), ['restart-required']);
-  fresh.message(game.room, game.room.players[0], { ch: 'ctl', data: {
-    t: 'fight', biome: 'crypt', seed: 13, wave: 1, party: [['host', 0, 'mage']],
-  } });
-  game.ready(fresh);
-  fresh.tick(game.room);
-  assert.equal(game.room.memory.running, true);
-  assert.equal(game.sent.at(-1).to, 'host', 'a bystander receives no private world');
-  game.close(fresh);
+test('losing a sandbox during setup preserves readiness and the latest early report', async () => {
+  const game = makeRoom('setup');
+  game.start(13);
+  game.say(1, { x: 8, z: 2, run: 1 }, 'pl');
+  await game.step(8);
+  const fresh = await restart(game);
+  await fresh.ready();
+  assert.deepEqual(fresh.sent.map(m => m.data.t), ['fight-recovering', 'fight-ready']);
+  await game.ready();
+  await fresh.step(120);
+  await game.step(120);
+  assert.deepEqual(fresh.sent.slice(1), game.sent);
+  assert.equal(fresh.room.memory.fight.ticks, 120);
+  fresh.close();
+  game.close();
 });
 
-// Load the native module last. It installs a page shim in this test process like in its own worker.
-test('both arenas match the native worker through the first spawns', { timeout: 30000 }, async t => {
+test('a missed departure is reconciled on restart and a bystander receives no recovery messages', async () => {
+  const game = makeRoom('members', ['host', 'guest', 'watcher']);
+  game.start(10);
+  await game.ready();
+  await game.step(30);
+  // The membership service lost the guest since the last JSON save.
+  game.room.players.splice(1, 1);
+  const fresh = await restart(game);
+  fresh.say(1, { x: 3, z: 2, run: 1 }, 'pl');
+  await fresh.step(250);
+  assert.ok(fresh.sent.some(m => m.data.t === 'fight-resumed'));
+  assert.ok(fresh.sent.every(m => m.to === 'host'));
+  assert.deepEqual(fresh.sent.find(m => m.data.s).data.s.p.map(row => row[0]), [0]);
+  fresh.close();
+  game.close();
+});
+
+test('a replay keeps hits, motion and inputs between ticks without repeating events', async () => {
+  const game = makeRoom('moving');
+  game.start(12);
+  await game.ready();
+  for (let i = 0; i < 270; i++) {
+    if (!(i % 2)) game.say(0, { x: i / 28, z: -4, run: 1, cs: 4, pose: 'ignored'.repeat(100) }, 'pl');
+    await game.step(1);
+  }
+  const foe = game.sent.findLast(m => m.data.s).data.s.e[0];
+  game.say(0, [[1, foe[0], 10, 0, 0]], 'dmg');
+  await game.step(30);
+  game.say(1, { x: 2, z: -3, run: 1 }, 'pl');
+  assert.ok(!JSON.stringify(game.room.memory).includes('ignored'));
+  const fresh = await restart(game);
+  const update = { x: 1, z: 0, run: 1 };
+  fresh.say(0, update, 'pl'); // message, rather than tick, is the first callback after a restart
+  fresh.say(0, { t: 'fight', wave: 8, seed: 4, biome: 'forest', party: [['host', 0, 'mage']] });
+  await fresh.resume();
+  game.say(0, update, 'pl');
+  game.sent.length = 0;
+  await fresh.step(120);
+  await game.step(120);
+  assert.equal(fresh.sent.filter(m => m.data.s).length, 80);
+  assert.deepEqual(fresh.sent, game.sent);
+  assert.deepEqual(fresh.sent.find(m => m.data.s).data.s.a, [[0, 1]]);
+  assert.deepEqual(fresh.room.memory, game.room.memory);
+  fresh.close();
+  game.close();
+});
+
+test('a cleared wave retains votes without replaying the loot or issuing another result', async () => {
+  const game = makeRoom('cleared');
+  game.start(17);
+  await game.ready();
+  let seq = 0;
+  for (let i = 0; i < 80 && !game.sent.some(m => m.data.x?.some(e => e.k === 'cleared')); i++) {
+    await game.step(8);
+    const foes = game.sent.findLast(m => m.data.s)?.data.s.e ?? [];
+    if (foes.length) game.say(0, foes.map(([id]) => [++seq, id, 1000, 0, 0]), 'dmg');
+  }
+  assert.ok(game.sent.some(m => m.data.x?.some(e => e.k === 'loot')));
+  game.say(0, { t: 'vote' });
+  await game.step(3);
+  assert.deepEqual(game.sent.findLast(m => m.data.s).data.s.v, [0]);
+  const fresh = await restart(game);
+  await fresh.resume();
+  game.sent.length = 0;
+  for (const run of [game, fresh]) {
+    run.say(1, { t: 'vote' });
+    await run.step(180);
+    assert.equal(run.sent.findLast(m => m.data.s).data.s.r[0], 2);
+    run.close();
+  }
+  assert.deepEqual(fresh.sent, game.sent);
+});
+
+test('Versus recovers possession, denies a second claim and releases a disconnected mob', async () => {
+  const mobs = Array.from({ length: 63 }, (_, i) => ['m' + i, 'Mob ' + i]);
+  const ids = ['host', ...mobs.map(([id]) => id)];
+  const game = makeRoom('mob-restart', ids);
+  game.say(0, { t: 'fight', biome: 'forest', seed: 42, wave: 1, party: [['host', 0, 'mage']], versus: { key: 'k', mobs } });
+  ids.forEach((_, i) => game.say(i, { t: 'inrun' }));
+  await game.ready();
+  await game.step(300);
+  const id = game.sent.findLast(m => m.data.s).data.s.e[0][0];
+  const pick = { t: 'vs?', k: 'k', id };
+  game.say(63, pick);
+  assert.equal(game.sent.at(-1).data.t, 'vsy');
+  game.say(63, { t: 'vsc', k: 'k', id, mx: 1, mz: 0, ax: 3, az: 2, m: -1 });
+  await game.step(3);
+  const fresh = await restart(game);
+  await fresh.resume();
+  fresh.say(1, pick);
+  assert.equal(fresh.sent.at(-1).data.t, 'vsn');
+  fresh.handlers.leave(fresh.room, fresh.room.players.pop());
+  assert.equal(fresh.sent.at(-1).data.t, 'vsx');
+  fresh.say(1, pick);
+  assert.equal(fresh.sent.at(-1).data.by, 'm0');
+  fresh.close();
+  game.close();
+});
+
+test('both sides of a restart load the boss before the same simulation step', async () => {
+  const game = makeRoom('boss', ['host']);
+  game.say(0, { t: 'fight', biome: 'crypt', seed: 42, wave: 5, party: [['host', 0, 'mage']] });
+  game.say(0, { t: 'inrun' });
+  const tick = run => run.handlers.tick(run.room);
+  const seen = (run, t) => run.sent.some(m => m.data.t === t);
+  const spawned = () => game.sent.some(m => m.data.x?.some(e => e.k === 'spawn' && e.ty === 'colossus'));
+  for (let i = 0; i < 900 && !spawned(); i++) await tick(game);
+  assert.ok(spawned(), 'the boss must actually spawn');
+  for (let i = 0; i < 60; i++) await tick(game);
+  const fresh = await restart(game);
+  for (let i = 0; i < 550 && !seen(fresh, 'fight-resumed'); i++) await tick(fresh);
+  assert.deepEqual(fresh.sent.map(m => m.data.t), ['fight-recovering', 'fight-resumed']);
+  fresh.sent.length = game.sent.length = 0;
+  for (let i = 0; i < 90; i++) { await tick(game); await tick(fresh); }
+  assert.equal(fresh.sent.filter(m => m.data.s).length, 60);
+  assert.deepEqual(fresh.sent, game.sent);
+  fresh.close();
+  game.close();
+});
+
+test('duel countdown and falls are replayed silently, the match ends once', async () => {
+  const game = makeRoom('duel-restart');
+  game.start(15, { ground: 'crypt', aSide: 1, wins: 3, gear: true, parts: [[0, 0], [1, 1]] });
+  await game.ready();
+  await game.step(150);
+  game.say(1, { a: [{ t: 'died' }] }, 'ev');
+  await game.step(30);
+  assert.ok(game.sent.some(m => m.data.t === 'dwon'));
+  const fresh = await restart(game);
+  await fresh.resume();
+  game.sent.length = 0;
+  await fresh.step(240);
+  await game.step(240);
+  assert.ok(fresh.sent.some(m => m.data.t === 'dfight'));
+  assert.deepEqual(fresh.sent, game.sent);
+  fresh.say(1, { t: 'dquit' });
+  await fresh.step(3);
+  assert.equal(fresh.sent.filter(m => m.data.t === 'dend').length, 1);
+  assert.deepEqual(fresh.room.memory, { running: false });
+  fresh.close();
+  game.close();
+});
+
+test('a minute of duel time restores and the next tick retires the journal without stopping play', async () => {
+  const game = makeRoom('minute');
+  game.start(13, { ground: 'crypt', aSide: 1, wins: 3, gear: true, parts: [[0, 0], [1, 1]] });
+  await game.ready();
+  await game.step(1800);
+  assert.equal(game.room.memory.fight.ticks, 1800);
+  const fresh = await restart(game);
+  await fresh.resume();
+  await fresh.step(1);
+  assert.deepEqual(fresh.room.memory, { running: true });
+  fresh.say(0, { t: 'dquit' });
+  assert.equal(fresh.sent.at(-1).data.t, 'dend');
+  fresh.close();
+  game.close();
+});
+
+test('missing, stale, divergent and oversized histories cancel once without granting a result', async () => {
+  const game = makeRoom('cold');
+  game.start(12);
+  await game.ready();
+  await game.step(60);
+  const save = game.room.memory.fight;
+  for (const fight of [undefined, { ...save, buildId: 'old' }, { ...save, ticks: 999999 }, { ...save, mark: 'wrong' },
+    { ...save, inputs: [[0, 0, ['fight']]] }, { ...save, attempts: 2 }]) {
+    const fresh = await restart(game, { running: true, fight });
+    await fresh.step(400);
+    assert.deepEqual(fresh.sent.filter(m => m.data.t !== 'fight-recovering').map(m => m.data.t), ['restart-required']);
+    assert.deepEqual(fresh.room.memory, { running: false });
+    fresh.close();
+  }
+  // The live fight continues when the JSON budget is gone. It cannot replay a truncated history.
+  const hit = [1, -1, 0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < 240 && game.room.memory.fight; i++) game.say(0, Array(120).fill(hit), 'dmg');
+  await game.step(2);
+  assert.equal(game.room.memory.running, true);
+  assert.ok(!game.room.memory.fight, 'the room drops a full journal while play continues');
+  const fresh = await restart(game);
+  await fresh.step(3);
+  assert.deepEqual(fresh.sent.map(m => m.data.t), ['restart-required']);
+  fresh.say(0, { t: 'fight', biome: 'crypt', seed: 13, wave: 1, party: [['host', 0, 'mage']] });
+  await fresh.ready();
+  await fresh.step(1);
+  assert.equal(fresh.sent.at(-1).to, 'host', 'a bystander receives no private world');
+  fresh.close();
+  game.close();
+});
+
+// Each run starts with a fresh fight, including its foe ids and module clock.
+test('both arenas match a fresh native worker through the first spawns', { timeout: 30000 }, async t => {
   await build({ configFile: 'server/fight/vite.config.ts' });
-  const { openPeer } = await import('../fight/dist/fight.js');
   const game = makeRoom('comparison', ['host']);
-  const reference = [];
-  const native = openPeer({
-    self: 'fight',
-    send(ch, data) { if (ch === 'w' && data.s) reference.push(structuredClone(data.s)); },
-  });
   for (const biome of ['forest', 'crypt']) await t.test(biome, async () => {
-    game.sent.length = reference.length = 0;
-    const start = { t: 'fight', biome, seed: 42, wave: 1, party: [['host', 0, 'mage']] };
-    game.say(0, structuredClone(start));
-    native.hear('ctl', start, 'host');
-    // Load the client first. The last reported position has to survive the rest of setup.
-    game.say(0, { x: -20, z: -10, run: 1 }, 'pl');
-    for (const [ch, data] of [['ctl', { t: 'inrun' }], ['pl', { x: 12, z: 5, run: 1 }]]) {
-      game.say(0, structuredClone(data), ch);
-      native.hear(ch, data, 'host');
-    }
-    game.ready();
-    for (let i = 0; i < 300; i++) {
-      native.step(1 / 30);
-      game.step(1);
-    }
+    game.sent.length = 0;
+    const messages = [
+      ['ctl', { t: 'fight', biome, seed: 42, wave: 1, party: [['host', 0, 'mage']] }],
+      ['ctl', { t: 'inrun' }], ['pl', { x: 12, z: 5, run: 1 }],
+    ];
+    for (const [ch, data] of messages) game.say(0, data, ch);
+    await game.ready();
+    await game.step(300);
+    const worker = new Worker(new URL('./native.worker.mjs', import.meta.url), { workerData: messages });
+    let reference;
+    try { [reference] = await once(worker, 'message'); }
+    finally { await worker.terminate(); }
     const worlds = game.sent.filter(m => m.data.s).map(m => m.data.s);
     assert.ok(reference.at(-1).e.length > 0);
     assert.equal(worlds.length, 200);
     assert.equal(worlds.length, reference.length);
     worlds.forEach((s, i) => assert.deepEqual(s, reference[i], 'snapshot ' + i));
     game.say(0, { t: 'abandon' });
-    native.hear('ctl', { t: 'abandon' }, 'host');
-    native.step(1 / 30);
-    game.step(1);
-    assert.equal(game.room.memory.running, false);
+    await game.step(1);
+    assert.deepEqual(game.room.memory, { running: false });
   });
   game.close();
 });

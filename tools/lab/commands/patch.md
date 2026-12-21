@@ -1,6 +1,6 @@
 # `lab patch`
 
-`npm run lab -- patch [--biome crypt|forest] [--profile]` builds the optional server, then runs the emitted
+`npm run lab -- patch [--biome crypt|forest] [--profile] [--recover]` builds the optional server, then runs the emitted
 handlers locally in a fresh Node process for each arena. Use `--profile` to see the functions in
 `out/profile/patch-<biome>.cpuprofile`. That run leaves a readable build in server/patch/dist. Rebuild
 without the flag for size or timing comparisons.
@@ -9,6 +9,11 @@ One hero and 63 waiting mob players join. A guest tries to start the fight first
 starts wave one with seed 42. Everyone readies up. The measure requires all 64 greetings, a shared ready
 signal within 300 ticks, a running fight, 200 broadcast snapshots with the hero and at least one spawn.
 It counts the largest outgoing JSON packet before fanout.
+
+`--recover` gives a cold process only the saved JSON after ten seconds. It measures the recovery separately,
+including parsing that JSON, and checks the only messages before play resumes are the two recovery notices.
+Every one of the next 20 snapshots must match the uninterrupted process. The test stops after 300 recovery
+ticks. A cold process gets its own CPU counters and JIT compilation. The profile flag covers the original room.
 
 CPU is process user plus system time in ms. The simulated clock stands still inside a handler. The first
 second includes joins, start, ready messages and 30 ticks. The peak includes that and every subsequent

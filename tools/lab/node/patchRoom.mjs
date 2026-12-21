@@ -1,5 +1,7 @@
 // One cold room for lab patch. Keep module loading and build work outside the handlers' CPU time.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import server from '../../../server/patch/dist/server/room.js';
 
 const biome = process.argv[2];
@@ -12,6 +14,7 @@ const players = Array.from({ length: 64 }, (_, i) => ({ id: 'p' + i }));
 const [host, ...mobs] = players;
 const greeted = new Set();
 let loaded = false;
+const after = [];
 let worlds = 0, foes = 0, largest = 0;
 const room = {
   code: 'trial', host: host.id, players: [], memory: {},
@@ -22,6 +25,7 @@ const room = {
     if (ch !== 'w' || !data.s || options?.to != null) return;
     assert.equal(data.s.p.length, 1);
     worlds++;
+    if (worlds > 200) after.push(data.s);
     foes = Math.max(foes, data.s.e.length);
   },
 };
@@ -60,7 +64,7 @@ while (ticks < 300 && (loaded || loading < 300)) {
   else loading++;
   now += 1000 / 30;
   const at = cpu();
-  server.tick(room);
+  await server.tick(room);
   const i = times.length;
   times.push(cpu());
   worst = Math.max(worst, Math.round(times[i] - at));
@@ -72,4 +76,16 @@ while (ticks < 300 && (loaded || loading < 300)) {
     if (ticks >= 30) combat = Math.max(combat, window);
   }
 }
-console.log(JSON.stringify({ joins, start, first, peak, combat, loading, cost, worst, worlds, foes, largest, ready: ready() }));
+const result = { joins, start, first, peak, combat, loading, cost, worst, worlds, foes, largest, ready: ready() };
+if (process.argv.includes('--recover') && result.ready) {
+  const input = JSON.stringify(room.memory);
+  const child = fileURLToPath(new URL('./patchResume.mjs', import.meta.url));
+  const { ticks, peak, worst, snapshots } = JSON.parse(execFileSync(process.execPath, [child], {
+    input, encoding: 'utf8', timeout: 10000,
+  }));
+  for (let i = 0; i < 30; i++) await server.tick(room);
+  assert.equal(after.length, 20);
+  assert.deepEqual(snapshots, JSON.parse(JSON.stringify(after)), 'recovered worlds changed');
+  result.recovery = { bytes: Buffer.byteLength(input), ticks, peak, worst };
+}
+console.log(JSON.stringify(result));

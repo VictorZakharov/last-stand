@@ -1,23 +1,69 @@
-// Local Patch trial. A worker's output is buffered only through the current SDK call.
+// Local Patch trial. The live graph is a cache. Only the bounded replay and controls waiting
+// for the arena are persisted, as JSON. No callback holds an SDK room or player handle.
 import { createFight } from './fight.js';
+import { catchUp, input, play, saveStart, step, usable } from './recovery.js';
 
 const live = new Map();
-const referee = 'fight';
+
+function create(origin) {
+  const game = {
+    origin, tick: 0, cursor: 0, out: [], ids: [], left: new Set(), loading: null, replay: false,
+  };
+  const now = () => game.tick * 1000 / 30;
+  game.peer = createFight({
+    self: 'fight', now, date: () => origin + Math.floor(now()),
+    send(ch, data, to) {
+      if (ch === 'w' && data.s) game.world = data.s;
+      if (!game.replay || ch === 'hello') game.out.push({ ch, data, to });
+    },
+  });
+  return game;
+}
+
+function prepare(game, host, start, players) {
+  const { party, versus, seed, wave } = start;
+  if (!Array.isArray(party) || (versus && !Array.isArray(versus.mobs))) return false;
+  if (!Number.isSafeInteger(seed) || !Number.isSafeInteger(wave) || wave < 1 || wave > 100000) return false;
+  if (party.some(row => !Array.isArray(row) || !Number.isInteger(row[1]) || row[1] < 0 || row[1] >= 4)) return false;
+  const ids = [...party, ...(versus?.mobs ?? [])].map(row => row?.[0]);
+  if (new Set(ids).size !== ids.length) return false;
+  if (players && ids.some(id => !players.some(p => p.id === id))) return false;
+  const steps = game.peer.startSteps(start, host);
+  if (steps.next().done) return false;
+  game.ids = ids;
+  game.heroes = party.length;
+  game.key = versus?.key;
+  game.host = host;
+  game.loading = { steps, wait: 0 };
+  return true;
+}
+
+function idle(room) {
+  const game = create(Date.now());
+  live.set(room.code, game);
+  return game;
+}
 
 function current(room) {
   const existing = live.get(room.code);
   if (existing) return existing;
-  // A restarted sandbox has the room's JSON but no live graph. Until we can rehydrate it, abort
-  // once, without reporting a win or awarding loot, and allow the host to start a fresh match.
-  if (room.memory.running) cancel(room);
-  const out = [];
-  const peer = createFight({
-    self: referee,
-    send(ch, data, to) { out.push({ ch, data, to }); },
-  });
-  const game = { peer, out, loading: null };
-  live.set(room.code, game);
-  return game;
+  if (room.memory.running) {
+    const save = room.memory.fight;
+    if (!usable(save)) return cancel(room);
+    const game = create(save.origin);
+    if (!prepare(game, save.host, JSON.parse(JSON.stringify(save.start)))) return cancel(room);
+    save.attempts++;
+    game.replay = save.loaded;
+    // A departure since the last periodic save can be missing from the journal.
+    for (const [i, id] of game.ids.entries()) {
+      if (!room.players.some(p => p.id === id)) hold(room.memory, i, ['left']);
+    }
+    if (!game.replay && !room.players.some(p => p.id === game.host)) return cancel(room);
+    live.set(room.code, game);
+    notify(room, game, 'fight-recovering');
+    return game;
+  }
+  return idle(room);
 }
 
 // Patch's clock can stand still inside a handler. Bound the work by pieces of the arena instead.
@@ -29,21 +75,61 @@ function load(room, game) {
     const piece = pending.steps.next();
     if (piece.done) {
       game.loading = null;
-      for (const id of pending.left) game.peer.left(id);
-      for (const id of pending.ready) game.peer.hear('ctl', { t: 'inrun' }, id);
-      for (const [id, data] of pending.placed) game.peer.hear('pl', data, id);
-      for (const [id, data] of pending.exits) game.peer.hear('ctl', data, id);
-      game.out.push({ ch: 'ctl', data: { t: 'fight-ready' }, to: pending.ids.filter(id => !pending.left.has(id)) });
-      flush(room, game);
+      if (!game.replay) ready(room, game);
       return;
     }
     if (piece.value !== 'wall') { pending.wait = 2; return; }
   }
 }
 
-function cancel(room) {
+// At most one placement and one exit per member while the game is paused. A disconnect wins.
+// A client waits for ready/resumed before sending combat inputs.
+function hold(memory, i, action) {
+  const row = (memory.waiting ??= {})[i] ??= {};
+  switch (action[0]) {
+    case 'left': row.left = true; break;
+    case 'inrun': row.ready = true; break;
+    case 'pl': row.placed = action; break;
+    case 'abandon': case 'dquit': case 'returned': row.exit = action; break;
+  }
+}
+
+function ready(room, game) {
+  const resumed = game.replay;
+  game.replay = false;
+  const { waiting, fight } = room.memory;
+  if (fight) {
+    fight.loaded = true;
+    fight.attempts = 0;
+  }
+  for (const [i, id] of game.ids.entries()) {
+    const row = waiting?.[i];
+    if (!row || game.left.has(id)) continue;
+    if (row.left) { play(room.memory, game, i, ['left']); continue; }
+    if (row.ready) play(room.memory, game, i, ['inrun']);
+    if (row.placed) play(room.memory, game, i, row.placed);
+    if (row.exit) play(room.memory, game, i, row.exit);
+  }
+  delete room.memory.waiting;
+  notify(room, game, resumed ? 'fight-resumed' : 'fight-ready');
+}
+
+function notify(room, game, t) {
+  const to = game.ids.filter(id => !game.left.has(id) && room.players.some(p => p.id === id));
+  game.out.push({ ch: 'ctl', data: { t }, to });
+  flush(room, game);
+}
+
+function finish(room) {
+  // Start the next match with a fresh clock, item and foe ids, just as a cold restore will.
   live.delete(room.code);
   room.memory.running = false;
+  delete room.memory.fight;
+  delete room.memory.waiting;
+}
+
+function cancel(room) {
+  finish(room);
   room.send({ ch: 'ctl', data: { t: 'restart-required' } });
 }
 
@@ -59,69 +145,62 @@ function flush(room, game) {
 
 export default {
   join(room, player) {
-    const game = current(room);
+    const game = current(room) ?? idle(room);
     game.peer.joined(player.id);
     flush(room, game);
   },
   leave(room, player) {
-    if (!room.players.length) {
-      live.delete(room.code);
-      room.memory.running = false;
-      return;
-    }
+    if (!room.players.length) { finish(room); return; }
     const game = current(room);
-    const pending = game.loading;
-    if (pending) {
-      if (player.id === pending.host) cancel(room);
-      else if (pending.ids.includes(player.id)) pending.left.add(player.id);
-      return;
-    }
-    game.peer.left(player.id);
+    if (!game || !room.memory.running) return;
+    if (game.loading && !game.replay && player.id === game.host) return cancel(room);
+    const i = game.ids.indexOf(player.id);
+    if (i < 0 || game.left.has(player.id)) return;
+    if (game.loading || game.replay) return hold(room.memory, i, ['left']);
+    play(room.memory, game, i, ['left']);
     flush(room, game);
   },
   message(room, player, msg) {
     if (!msg || !room.players.some(p => p.id === player.id)) return;
     const game = current(room);
-    const starting = msg.ch === 'ctl' && msg.data?.t === 'fight';
-    if (starting) {
+    if (!game) return;
+    if (msg.ch === 'ctl' && msg.data?.t === 'fight') {
       if (player.id !== room.host || room.memory.running) return;
-      const { party, versus } = msg.data;
-      if (!Array.isArray(party) || (versus && !Array.isArray(versus.mobs))) return;
-      const { seed, wave } = msg.data;
-      if (!Number.isSafeInteger(seed) || !Number.isSafeInteger(wave) || wave < 1 || wave > 100000) return;
-      if (party.some(row => !Array.isArray(row) || !Number.isInteger(row[1]) || row[1] < 0 || row[1] >= 4)) return;
-      const ids = [...party, ...(versus?.mobs ?? [])].map(row => row?.[0]);
-      if (new Set(ids).size !== ids.length || ids.some(id => !room.players.some(p => p.id === id))) return;
-      const steps = game.peer.startSteps(msg.data, player.id);
-      if (steps.next().done) return;
-      game.loading = {
-        steps, ids, host: player.id, wait: 0,
-        ready: new Set(), placed: new Map(), exits: new Map(), left: new Set(),
-      };
+      if (!prepare(game, player.id, msg.data, room.players)) return;
+      saveStart(room.memory, game.origin, player.id, msg.data);
       room.memory.running = true;
       return;
     }
-    if (!room.memory.running) return;
-    const pending = game.loading;
-    if (pending) {
-      if (!pending.ids.includes(player.id)) return;
-      // Bound the backlog even if guests finish loading long before us. Combat hasn't begun yet.
-      if (msg.ch === 'ctl' && msg.data?.t === 'inrun') pending.ready.add(player.id);
-      if (msg.ch === 'pl') pending.placed.set(player.id, msg.data);
-      if (msg.ch === 'ctl' && ['abandon', 'dquit', 'returned'].includes(msg.data?.t)) pending.exits.set(player.id, msg.data);
+    const i = game.ids.indexOf(player.id);
+    if (!room.memory.running || i < 0 || game.left.has(player.id)) return;
+    const action = input(msg.ch, msg.data, i < game.heroes, game.key);
+    if (game.loading || game.replay) {
+      if (action) hold(room.memory, i, action);
       return;
     }
-    if (msg.ch === 'dmg' && (!Array.isArray(msg.data) || !msg.data.every(Array.isArray))) return;
-    game.peer.hear(msg.ch, msg.data, player.id);
+    if (action) play(room.memory, game, i, action);
+    else if (msg.ch === 'ctl' && msg.data?.t === 'foes?') game.peer.hear('ctl', msg.data, player.id);
     flush(room, game);
   },
   tick(room) {
     if (!room.memory.running) return;
-    const game = live.get(room.code);
-    if (!game) { current(room); return; }
-    if (game.loading) { load(room, game); return; }
-    game.peer.step(1 / 30);
+    const game = current(room);
+    if (!game) return;
+    if (game.loading) {
+      load(room, game);
+      if (!game.loading) return game.peer.waitForBosses();
+      return;
+    }
+    if (game.replay) {
+      let done;
+      try { done = catchUp(room.memory.fight, game); }
+      catch { cancel(room); return; }
+      if (done) ready(room, game);
+      return game.peer.waitForBosses();
+    }
+    const over = step(room.memory, game);
     flush(room, game);
-    if (game.peer.state().phase === 'over') room.memory.running = false;
+    if (over) finish(room);
+    return game.peer.waitForBosses();
   },
 };
