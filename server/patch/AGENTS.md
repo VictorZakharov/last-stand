@@ -1,7 +1,10 @@
-# Patch server trial
+# Patch player and server trial
 
-The root AGENTS.md and server/AGENTS.md apply. This is a local build and SDK contract test for the optional
-Patch target. The ordinary web build, fight worker and deployments do not read this folder.
+The root AGENTS.md and server/AGENTS.md apply. Build both halves locally with `npm run build:patch`.
+The ordinary web build, fight worker and deployments do not read this folder.
+
+- `check-player.mjs` checks the final tree, including both renderers, local typefaces and the combined
+  size of the server files. Use `npm run build` too before comparing the two builds in the lab.
 
 - `crowd.ts` keeps JS enemy movement, separation and poses. The native worker has no WASM host and its
   bodyAsOne swap returns no swarm data. Keep the first rig build, even for unpooled foes, for its seeded draws.
@@ -13,11 +16,19 @@ Patch target. The ordinary web build, fight worker and deployments do not read t
 - `link.ts` adapts a private SDK room to the game's Link. `openPatchLink(window.patch, { max }, hooks)`
   creates one, `{ code }` joins. Use the returned code, wait for the server hello and handle a live change
   of host separately from a departure. A lost link must close the session. No native relay or local fight
-  fallback. The adapter is tested locally and still needs the separate player build and session hooks.
+  fallback. The session discards callbacks from superseded opens and pauses combat during setup and recovery.
   One flush per 40 ms combines the newest position, group report and mob controls into one stream packet.
   A long target list uses the reliable queue. One ordered batch holds up to 64 packets or 15,000 bytes.
   A larger individual message or more than 256,000 queued bytes closes the link. Test full gear, large
   banks and group starts before the sandbox trial.
+- `player.config.ts` starts from the web config but serves play.html as index.html in this folder's
+  ignored dist. The player build goes first because it clears that folder. The SDK provides rooms at
+  runtime. Never switch a web build to Patch with a query parameter. Keep cloud, stats, uploads and the
+  PWA off in this target. Include the licenses with the local fonts.
+- `player.ts` replaces net/transport for the optional player. Only private rooms and one server fight
+  at a time. Run `npm run lab -- patch --player` to exercise the built pages through a local SDK stand-in,
+  including a change of host, a party starting at the message boundary and a lost room. The pictures
+  under tools/lab/out/patch-player compare the two builds. The hosted sandbox needs its own test.
 - `presentation.ts` omits player-facing text and shaders during the Patch build and evaluates the shared
   protocol at build time. It reads the tree presets from crypt.ts and forest.ts. If another module starts
   choosing presets, include it too. Keep terrain geometry, random draws and CPU pose scripts. The size test counts
@@ -49,4 +60,4 @@ Patch target. The ordinary web build, fight worker and deployments do not read t
 adapter, tests it with the generated handlers locally and rebuilds the native worker for comparison in both arenas. `npm run lab -- patch`
 reports local cold room CPU for a hero and 63 waiting mob players. Use `--profile` to find costly steps and
 `--recover` for a fresh process restored from JSON. Do not publish this experiment. Long runs, durable
-rewards, the player build and live sandbox limits need verification first.
+rewards and live sandbox limits need verification first.
