@@ -92,6 +92,12 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
 - `foeEngraving.ts`, `foePlate.ts`, `plateShown.ts`: the library's bestiary plate (#964), engraved from the
   guide's picture of each foe: [`docs/agents/insights.md`](../../docs/agents/insights.md)'s The library's
   pictures. `lab foeplates`.
+- `footprint.ts`: a prop sat on along its length (the square's benches, the campfire's logs, the forest's fallen logs,
+  the crypt's fallen shafts and drums) takes its circles, their height and its seat from its drawn extent and where
+  it's laid (#1634's pilot of facts and what follows from them); what stays typed is how it's sat on (`SatOn`) and
+  its minimap mark. Typed by hand, the circles left drawn wood outside them where bodies and shots passed through:
+  the forest's logs 40 cm at their ends, the crypt's shafts 12 cm at the joints, the bench's back 8 cm over their
+  height. `npm run lab -- footprints` holds every such seat's drawn vertices inside its circles.
 - `gemTray.ts`: Odo's stones lie on a silver salver on his counter, on a burgundy velvet pad, one in the middle and
   six round it, tables up (from Kenneth's play of #1114: "they are a little small, maybe they should be placed on a
   silver plate or something, just laying on the counter"). In a dark wooden bowl sunk in the counter, heaped and half

@@ -71,7 +71,8 @@ import { campSeats } from './campSeats';
 import { porticoShaft, terraceStep } from './portico';
 import { verge } from './verge';
 import { cottageTrim } from './cottageTrim';
-import { fireSeat, lengthSeat, type Seat } from './seats';
+import { fireSeat, type Seat } from './seats';
+import { circlesOver, extentOf, seatOver } from './footprint';
 import {
   COTTAGE, PODIUM, SQUARE_R, TOMB, builtAt, cottageHigh, footpathOf, fromGap, inWay, insidePalisade, toPolyline, palisadeCurve, palisadePolygon, roadLines, solidAt,
   withinVillage,
@@ -3025,15 +3026,14 @@ function buildBenches(scene: Node, obstacles: Obstacle[]): Seat[] {
   const [cx, cz] = CAMPFIRE;
   const parts = campSeats();
   const seats: Seat[] = [];
+  const extent = extentOf(parts.map((part) => part.geometry));
   BENCH.at.forEach((a, i) => {
     const x = cx + Math.cos(a) * BENCH.out, z = cz + Math.sin(a) * BENCH.out, yaw = -a + Math.PI / 2;
     for (const part of parts) setInstance(part, i, x, BENCH.y, z, 0, yaw, 0, 1);
-    const n0 = obstacles.length;
-    for (const k of [-0.5, 0, 0.5]) {
-      const along = a + Math.PI / 2;
-      obstacles.push({ x: x + Math.cos(along) * k, z: z + Math.sin(along) * k, r: BENCH.r[1] + 0.04, h: BENCH.y + BENCH.r[1] });
-    }
-    seats.push(lengthSeat(x, z, yaw, BENCH.long / 2 - 0.25, BENCH.sit, obstacles.slice(n0), parts,
+    const at = { x, z, yaw, y: BENCH.y };
+    const circles = circlesOver(extent, at);
+    obstacles.push(...circles);
+    seats.push(seatOver(extent, at, { sit: BENCH.sit, ends: 0.25 }, circles, parts,
       parts.map((root) => ({ root, instance: i }))));
   });
   for (const part of parts) {

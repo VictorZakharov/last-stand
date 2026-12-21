@@ -30,11 +30,12 @@ import { standingSigil } from './standingSigil';
 import { grassWindLook, mossLook } from '../engine/looks/forest';
 import { valueNoise3 } from '../core/patterns';
 import { tubesRelief } from './ground';
-import type { Obstacle, PropMark } from '../types';
+import type { Obstacle } from '../types';
 import { Wall } from './wall';
 import { buildStumpGeos } from './stump';
 import { runPhase } from './runPhase';
-import { fireSeat, lengthSeat, stoneSeat, whereSat, type Seat } from './seats';
+import { fireSeat, stoneSeat, whereSat, type Seat } from './seats';
+import { circlesOver, extentOf, seatOver } from './footprint';
 
 const GATES = [0, 1, 2, 3].map((k) => (k / 4) * TAU);
 /** daylight haze: the fog, and the sky at the horizon */
@@ -387,6 +388,8 @@ export const buildForest: BiomeBuilder = (scene) => {
   // showed the floor through the log's wall)
   const log = buildLogGeo(rng), logBark = barkAt(BARK_REPEATS.log);
   logBark.side = DoubleSide;
+  const logExtent = extentOf([log.bark, log.inner, log.moss, log.fungus]);
+  const barkExtent = extentOf([log.bark]);
   for (const [rr, a, rot] of logSpots) {
     const x = Math.cos(a) * rr, z = Math.sin(a) * rr, yaw = a + rot, parts: Mesh[] = [], n0 = obstacles.length;
     for (const [geo, mat] of [[log.bark, logBark], [log.inner, heartwood], [log.moss, logMoss], [log.fungus, capMat]] as const) {
@@ -398,14 +401,13 @@ export const buildForest: BiomeBuilder = (scene) => {
       scene.add(m);
       parts.push(m);
     }
-    // collision: circles along the log
-    for (const u of [-1.6, 0, 1.6]) {
-      const mark: PropMark = u === 0 ? { shape: 'log', along: -yaw } : { shape: 'part' };
-      obstacles.push({ x: x + Math.cos(yaw) * u, z: z - Math.sin(yaw) * u, r: 0.55, h: 0.9, mark });
-    }
+    const at = { x, z, yaw, y: 0.38 };
+    const circles = circlesOver(logExtent, at, 'log');
+    obstacles.push(...circles);
     breakable.add(n0, 10, 0x4a3520, meshLook(...parts), 'wood');
     // (sat on along its middle, a little past its top on the side sat on: the fungus and the ends left out)
-    seats.push(lengthSeat(x, z, yaw, 1.4, 0.22, obstacles.slice(n0), parts.slice(0, 3), parts.map((root) => ({ root }))));
+    seats.push(seatOver(barkExtent, at, { sit: 0.22, ends: 0.9 }, circles, parts.slice(0, 3),
+      parts.map((root) => ({ root }))));
   }
 
   const boulderSpots = [[24, 0.75, 1.1], [16, 2.75, 0.8], [23, 3.6, 1.2], [13, 5.2, 0.7], [24, 5.2, 1.0], [8, 3.9, 0.6], [17, 1.55, 0.7]];
