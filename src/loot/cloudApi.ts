@@ -3,6 +3,7 @@
 // the session is a bearer token kept on this device (`cloud.ts`). Every call fails as a `CloudError`, its
 // HTTP status 0 when the network didn't answer (offline: the game plays on and syncs later).
 import type { Build } from '../net/version';
+import { patchBuild } from '../platform';
 import { cloudServerHttp } from './cloudServer';
 
 const SAVES_SERVER: string = import.meta.env.VITE_COOP_SERVER ?? 'wss://ls.wellscoped.dev';
@@ -46,6 +47,7 @@ export const bookOf = (hero: string): Book | undefined => books[hero];
 const TIMEOUT_MS = 15_000;
 
 async function call(method: string, path: string, init: { json?: unknown; body?: BodyInit; headers?: Record<string, string>; public?: boolean; signal?: AbortSignal; keepalive?: boolean } = {}): Promise<Response> {
+  if (patchBuild) throw new CloudError(0, 'Patch saves stay on this device.');
   const headers: Record<string, string> = { ...init.headers };
   if (token && !init.public) headers.authorization = `Bearer ${token}`;
   if (init.json !== undefined) headers['content-type'] = 'application/json';

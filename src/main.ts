@@ -179,9 +179,11 @@ import { preloadStump } from './world/stump';
 import { preloadFlames } from './world/fire';
 import { initSync } from './net/sync';
 import { runBegun, type RunWatch } from './net/watchJoin';
-import { serverFightTold } from './net/fightServer';
+import { patchBuild } from './platform';
+import { launchRoom } from './net/transport';
+import { fightServer, serverFightTold } from './net/fightServer';
 import { showInProgress } from './ui/screens/inProgress/inProgress';
-import { initSession, invitedRoom, readyingAfresh, sendInRun, sendReadying, sendLook, sendLobby, sendStart, sendFight, syncAway, updateSession, playSession, partnerInRun, sendDuelStart, duelOverAtRack } from './net/session';
+import { initSession, invitedRoom, waitingForFight, readyingAfresh, sendInRun, sendReadying, sendLook, sendLobby, sendStart, sendFight, syncAway, updateSession, playSession, partnerInRun, sendDuelStart, duelOverAtRack } from './net/session';
 import { isCoop, isGuest, isHost, fightGuest, fightHost, runsOthersFight, simulates } from './net/role';
 import { updateChat } from './ui/chat';
 import { updateHouseMarks } from './ui/houseMarks';
@@ -486,7 +488,7 @@ async function boot() {
     return into;
   });
   initSync();
-  initSession({ startRun: guestStarted, inProgress: (w) => showInProgress(w, guestWatch), startDuel: whenWarm(['fight'], guestDuel, READYING.fight), hostGone, changed: () => { renderCoop(); renderPvp(); sendLobbyChoice(); } });
+  initSession({ startRun: guestStarted, inProgress: (w) => showInProgress(w, guestWatch), startDuel: whenWarm(['fight'], guestDuel, READYING.fight), hostGone, roomLost, changed: () => { renderCoop(); renderPvp(); sendLobbyChoice(); } });
   initCoop();
   // (the screens of their own, src/ui/screens/: the trade, Odo's counter, a talk)
   initScreens();
@@ -644,6 +646,7 @@ async function boot() {
   readyMinimap();
   // Only the forest uses these. Let the hands, faces and village finish first.
   preloadStump();
+  const invitation = launchRoom ? await launchRoom : null;
   loadingDone(() => {
     revealed = true;
     showVillage();
@@ -657,7 +660,7 @@ async function boot() {
     // PR 1352's preview opens inside the Homestead (loot/pr1352Homestead.ts)
     if (onPr1352()) void loadingLeft.then(() => { if (G.mode === 'menu' && !G.arena.hallShown && !roomHere()) enterRoom('records'); });
     // an invite link: straight into the friend's room (asked for a name tag first if none is kept)
-    const room = invitedRoom();
+    const room = invitation ?? invitedRoom();
     if (room) joinInvited(room);
     else if (introBiome) void loadingLeft.then(() => {
       if (G.mode !== 'menu' || isCoop() || G.menuOpen) return;
@@ -925,6 +928,7 @@ const tableBattle = (training: boolean, opts: TrainingOpts) => training && !!(op
 /** Reserve just this hero in the village, keeping the room and everyone else's plans intact. */
 function startSolo() {
   if (G.mode !== 'menu' || !isCoop() || villageCardOf()?.use !== 'warTable' || choosingChallenge()) return;
+  if (patchBuild) return banner('War Table', 'Leave the Patch room to play a custom battle.');
   const opts = selectedTrainingOpts();
   takePortal([selfId()], G.arena.biome, opts.trial ? 1 : selectedWave(), opts);
 }
@@ -956,6 +960,7 @@ function start() {
   const wave = training && topts.trial ? 1 : selectedWave();
   // Keep the party start, seed and local scene switch together, after the table is covered.
   if (tableBattle(training, topts)) {
+    if (patchBuild && isCoop()) return banner('War Table', 'Leave the Patch room to play a custom battle.');
     const biome = G.arena.biome;
     tableTransition(() => {
       if (!isGuest() && !partnerInRun() && G.arena.biome === biome) launch(wave, training, topts);
@@ -964,6 +969,9 @@ function start() {
 }
 
 function launch(wave: number, training: boolean, topts: TrainingOpts) {
+  if (patchBuild && isCoop() && (!isHost() || !fightServer.id || !fightServer.wanted || tableBattle(training, topts))) {
+    return banner('Patch server unavailable', 'Wait for the room to open before starting a fight.');
+  }
   if (extendedParty()) return banner('Training supports four heroes', 'Use a portal to choose a smaller party for a battle');
   // (the props a run shapes anew: its columns, its stumps; the guests' built from the same)
   const seed = nextSeed;
@@ -977,6 +985,7 @@ function launch(wave: number, training: boolean, topts: TrainingOpts) {
 /** The host begins the duel as set up at the rack (ui/pvpMenu.ts): every game in the room goes to its battleground. */
 function startDuel() {
   if (!isHost() || G.mode !== 'menu' || partnerInRun()) return;
+  if (patchBuild && (!fightServer.id || !fightServer.wanted)) return banner('Patch server unavailable', 'Wait for the room to open before starting a duel.');
   if (extendedParty()) return banner('Four heroes per duel', 'Duels require a village group of four or fewer');
   const setup = setupNow();
   if (!biomeReady(setup.ground)) { void readyBiome(setup.ground).then(startDuel); return; }
@@ -989,6 +998,7 @@ function startDuel() {
 
 /** A guest: the host began a duel. */
 function guestDuel(setup: DuelSetup, seed: number) {
+  if (patchBuild && !isCoop()) return;
   if (!biomeReady(setup.ground)) { void readyBiome(setup.ground).then(() => guestDuel(setup, seed)); return; }
   G.arena.setBiome(setup.ground);
   beginRun(1, seed, false, setup);
@@ -1186,6 +1196,12 @@ function summaryDone() {
   if (G.run?.trialEnd) { if (!fightGuest()) endRun(); leaveBattle(); return; }
   if (G.run && G.run.phase !== 'over' && G.players.some((p) => !p.local && p.inRun)) { hideSummary(); return; }
   leaveBattle();
+}
+
+/** Losing the platform room ends its fight. Never turn a lost referee into a local bank. */
+function roomLost(why: string) {
+  if (G.mode === 'run') toMenu();
+  banner('Room closed', why);
 }
 
 /** The host left mid-run: the guest keeps its spoils. */
@@ -1904,6 +1920,7 @@ everyTickEvenHidden(backgroundStep);
 
 /** One step of the game, `dt` s long (`draw` false on non-rendered co-op catch-up ticks). */
 function stepGame(dt: number, draw = true): void {
+  if (patchBuild && G.mode === 'run' && waitingForFight()) return;
   G.dt = dt;
   G.time += dt;
   update(dt, draw);

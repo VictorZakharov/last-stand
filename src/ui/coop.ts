@@ -1,10 +1,11 @@
 // Co-op UI: the "Play together" room dialog, the lobby's room bar, and in a run the partners'
 // frames and nameplates, the downed state and the revive prompt.
+import { patchBuild } from '../platform';
 import { dialog } from './dialogs';
 import { G } from '../state';
 import { COOP, FRIENDLY_FIRE, HERO_FIRE } from '../data/balance';
 import {
-  session, unavailable, hostRoom, joinRoom, leaveRoom, inviteLink, partners, peerIdOf, readyingOf, lookOf, PROTOCOL, ROOM_NAME_MAX, type Look,
+  session, unavailable, hostRoom, joinRoom, leaveRoom, inviteLink, roomInvite, partners, peerIdOf, readyingOf, lookOf, PROTOCOL, ROOM_NAME_MAX, type Look,
   type RoomKind,
   type RoomPlan,
   hostsRoom,
@@ -101,7 +102,7 @@ const join = whenWarm(['partners'], (code: string, tag: string, password: string
 /** The dialog's page out of a room: the public rooms, a room of one's own to open, or (on a small screen, where it
  *  has no column beside them) the player's hero: name tag, colour, portrait. */
 type Pane = 'browse' | 'create' | 'friends' | 'hero';
-let pane: Pane = 'browse';
+let pane: Pane = patchBuild ? 'create' : 'browse';
 /** what the dialog's own fields hold, kept through its renders as `typed` is (the browser's filters, the room to
  *  create, a password; a room is private until its host picks otherwise: from the owner, "games should be private by
  *  default, not public") */
@@ -185,7 +186,7 @@ export function initCoop(): void {
   rv.addEventListener('pointerdown', hold(true));
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) rv.addEventListener(ev, hold(false));
   bindSpectate();
-  initFriends();
+  if (!patchBuild) initFriends();
   onFriends(() => { if (friendsShown()) renderFriendsNews(); });
 }
 
@@ -318,8 +319,9 @@ dialog({ open: () => coopOpen(), close: () => openCoop(false) });
 
 export function openCoop(open: boolean, tab?: Pane): void {
   if (open && tab) pane = tab;
+  if (patchBuild && pane !== 'hero') pane = 'create';
   showId('coop', open);
-  watchFriends(open);
+  if (!patchBuild) watchFriends(open);
   // (kept above a phone's keyboard till it closes: opened again, it stands where a dialog does)
   if (!open) $('#coop').classList.remove('typing');
   if (!open) {
@@ -459,7 +461,7 @@ const footHtml = (first: string, after = '', cls = '', attrs = ''): string =>
 function roomKindLine(s: string): string {
   const kind = session.kind === 'public' ? 'Public: listed for anyone'
     : session.kind === 'password' ? 'Locked with a password' : 'Private: joined by its code';
-  const fights = fightLine();
+  const fights = patchBuild ? 'Fights run on Patch.' : fightLine();
   const size = `up to ${session.max}${experimental(session.max) ? ' (experimental)' : ''}`;
   if (s === 'hosting') return `${esc(session.roomName)} · ${kind} · ${size}${fights ? `<br>${esc(fights)}` : ''}`;
   return session.kind === 'password' ? 'Locked with a password' : '';
@@ -531,7 +533,7 @@ function renderBody(body: HTMLElement): void {
     const compact = players.length + (open ? 1 : 0) > COMPACT_FROM ? ' compact' : '';
     // Keep the same row while the relay answers. A paragraph here resized the entire centred dialog.
     const link = s === 'hosting' ? `<div class="coop-link">
-      <input readonly aria-label="Invite link">
+      <input readonly aria-label="${patchBuild ? 'Room code or invite link' : 'Invite link'}">
       <button class="btn" id="btn-coop-copy">Copy link</button></div>` : '';
     const line = roomKindLine(s);
     const room = `${headHtml(`<div class="coop-room">Room <b class="coop-code">${esc(session.code)}</b></div>`)}
@@ -540,16 +542,16 @@ function renderBody(body: HTMLElement): void {
         <section class="coop-pane coop-party">
           ${link}
           <ul class="coop-list${compact}">${cards}</ul>
-          <p class="coop-intro">At either portal, choose up to three companions or enter solo. Others can start their own battle.</p>
+          <p class="coop-intro">At either portal, choose up to three companions or enter solo. ${patchBuild ? 'One party can fight at a time.' : 'Others can start their own battle.'}</p>
           <div class="coop-camp" aria-hidden="true"><span class="scene-light"></span></div>
         </section>
-        <aside class="coop-pane coop-hero">${sideHtml()}${colourPickerHtml(true)}${portraitPickerHtml()}${roomFriendsHtml()}</aside>
+        <aside class="coop-pane coop-hero">${sideHtml()}${colourPickerHtml(true)}${portraitPickerHtml()}${patchBuild ? '' : roomFriendsHtml()}</aside>
       </div>
       ${footHtml('<button class="btn danger" id="btn-coop-leave">Leave room</button>')}`;
     // (the room's cards, art and controls kept whenever its markup is: the link coming open among them)
     const fresh = writeBody(body, room);
     if (s === 'hosting') {
-      $<HTMLInputElement>('.coop-link input', body).value = session.opening ? 'Opening the room…' : inviteLink();
+      $<HTMLInputElement>('.coop-link input', body).value = session.opening ? 'Opening the room…' : patchBuild ? session.code : inviteLink();
       $<HTMLButtonElement>('#btn-coop-copy', body).disabled = session.opening;
       for (const invite of body.querySelectorAll<HTMLButtonElement>('[data-act="invite"].primary')) {
         invite.disabled = session.opening;
@@ -560,6 +562,15 @@ function renderBody(body: HTMLElement): void {
     if (copy) copy.onclick = () => {
       if (session.opening) return;
       sfx.click();
+      if (patchBuild) {
+        const field = $<HTMLInputElement>('.coop-link input', body);
+        void roomInvite()?.then(({ link, copied }) => {
+          field.value = link;
+          if (copied) copy.textContent = 'Copied';
+          else field.select();
+        }, () => { field.value = session.code; field.select(); });
+        return;
+      }
       navigator.clipboard?.writeText(inviteLink()).then(() => { copy.textContent = 'Copied'; }, () => $<HTMLInputElement>('.coop-link input', body).select());
     };
   }
@@ -729,7 +740,7 @@ let sizesShown = '';
 /** Whether a room of `max` is experimental: more than has been played and measured. */
 const experimental = (max: number): boolean => max > COOP.steadyPlayers;
 const largeRoom = (): boolean => experimental(Math.min(form.max, roomMost()));
-const useServer = (): boolean => form.server ?? largeRoom();
+const useServer = (): boolean => patchBuild || (form.server ?? largeRoom());
 
 /** A setting requests a worker. A run with AI heroes still needs a player's game. */
 function serverReason(): string {
@@ -846,24 +857,25 @@ function createHtml(open: boolean, tag: string): string {
       <input id="coop-room-password" type="password" maxlength="64" placeholder="What your friends type to join"
         value="${esc(form.password)}" autocomplete="new-password"${disabled}></label>
       <p class="coop-pass-note hidden" role="alert"></p>` : '';
-  const room = `<div class="coop-pair">${name}${who}</div><p class="coop-hint">${kind.says}</p>${password}${sizesHtml()}`;
+  const room = patchBuild ? `<p class="coop-hint">Private room on Patch. Share the code or invite link to play together.</p>${sizesHtml()}`
+    : `<div class="coop-pair">${name}${who}</div><p class="coop-hint">${kind.says}</p>${password}${sizesHtml()}`;
   const rules = `<div class="coop-fires">
       ${fireSliderHtml('coop-room-fire', 'Friendly fire', 'How much of a partner\'s hit you take', HERO_FIRE, form.heroFire, open)}
       ${fireSliderHtml('coop-room-foe-fire', 'Foes\' friendly fire', 'How much of a foe\'s hit other foes take', FRIENDLY_FIRE, form.foeFire, open)}
     </div>
-    <div class="coop-checks">${tickHtml('coop-room-friends', form.friends, open, 'Friends can see and join it')}</div>`;
+    ${patchBuild ? '' : `<div class="coop-checks">${tickHtml('coop-room-friends', form.friends, open, 'Friends can see and join it')}</div>`}`;
   const large = largeRoom();
   const summary = `<p class="coop-summary"><span>${form.versus ? 'Versus' : 'PvE'} · ${kind.label} · <span
     class="coop-summary-players">${playersWords()}</span></span><span class="coop-exp${large ? '' : ' off'}"
     role="status" aria-hidden="${!large}">${largeRoomAdvice()}</span></p>`;
   // Keep the action below the scrolling controls even when a password and AI settings are both shown.
-  const game = choicesHtml('Mode', 'coop-kinds coop-modes', modes) + (form.versus ? aiHtml() : '');
+  const game = choicesHtml('Mode', 'coop-kinds coop-modes', modes) + (form.versus && !patchBuild ? aiHtml() : '');
   return `<div class="coop-create-body">${groupHtml('game', 'Game', game)}
     ${groupHtml('room', 'Room', room)}
     ${groupHtml('rules', 'Rules', rules)}
     <div class="coop-camp" data-part="camp" aria-hidden="true"><span class="scene-light"></span></div>
     </div><div class="coop-act" data-part="open">${summary}
-      ${tickHtml('coop-room-server', useServer(), open, 'Dedicated server')}
+      ${patchBuild ? '' : tickHtml('coop-room-server', useServer(), open, 'Dedicated server')}
       <button class="btn primary" id="btn-coop-host"${disabled}>Open the room</button></div>`;
 }
 
@@ -904,7 +916,8 @@ function renderOutOfRoom(body: HTMLElement, s: string): void {
   const tagValue = typed.tag ?? (rename ? session.tag : savedTag());
   // (the field typed in as the rewrite will leave it: set aside where the browser can move it, `writeBody`)
   const typingIn = TYPING_KEPT.on && movesKeeping ? null : fieldTypedIn(body);
-  const tabs = PANES.map((p) => `<button class="coop-tab coop-tab-${p.pane}${pane === p.pane ? ' on' : ''}" data-pane="${p.pane}" role="tab" aria-selected="${pane === p.pane}">${p.label}${p.pane === 'friends' ? friendsBadge() : ''}</button>`).join('');
+  const panes = patchBuild ? PANES.filter(p => p.pane === 'create' || p.pane === 'hero') : PANES;
+  const tabs = panes.map((p) => `<button class="coop-tab coop-tab-${p.pane}${pane === p.pane ? ' on' : ''}" data-pane="${p.pane}" role="tab" aria-selected="${pane === p.pane}">${p.label}${p.pane === 'friends' ? friendsBadge() : ''}</button>`).join('');
   const quick = quickRoom();
   const page = `
     ${headHtml(`<div class="coop-tabs" role="tablist">${tabs}</div>`)}
@@ -922,7 +935,7 @@ function renderOutOfRoom(body: HTMLElement, s: string): void {
         <p class="coop-intro">Up to ${COOP.steadyPlayers} in the village${roomMost() > COOP.steadyPlayers ? ` (${roomMost()} experimental)` : ''} and ${COOP.maxPlayers} heroes per fight. Starting over together? <button class="link coop-saves">Pick an empty save slot</button> first.</p>
       </aside>
     </div>
-    ${footHtml(`<button class="btn coop-quick"${open && quick ? '' : ' disabled'} title="${quick ? 'Join the fullest open public room' : 'No open public room to join'}">Quick join</button>`,
+    ${footHtml(patchBuild ? '' : `<button class="btn coop-quick"${open && quick ? '' : ' disabled'} title="${quick ? 'Join the fullest open public room' : 'No open public room to join'}">Quick join</button>`,
       `<form class="coop-join"><input id="coop-code" maxlength="8" placeholder="ROOM CODE" value="${esc(code)}" autocomplete="off" spellcheck="false" aria-label="Room code"${open ? '' : ' disabled'}><button class="btn${joining ? ' pressed' : ''}" type="submit"${open ? '' : ' disabled'}>${joining ? 'Joining…' : 'Join'}</button></form>`,
       `${up ? '' : ' off'}${joining ? ' busy' : ''}`, joining ? ' aria-busy="true"' : '')}`;
   if (!writeBody(body, page)) return;

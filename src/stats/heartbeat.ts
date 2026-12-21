@@ -5,6 +5,7 @@
 // browser's first. Signed in to cloud saves, it holds the account's play id instead (the saves service makes it from
 // the account, which it never names) and the browser's id beside it, so one account on every device is one player. The pause menu's Anonymous play stats turns it off; a browser asking sites not to track it (Global
 // Privacy Control) starts with it off. The dev server and automated browsers (the lab) send nothing.
+import { patchBuild } from '../platform';
 import { G } from '../state';
 import { isCoop } from '../net/role';
 import { serverHttp } from '../net/transport';
@@ -61,7 +62,7 @@ function idOf(): { id: string; first: boolean } | null {
 }
 
 /** Whether this page may send at all: a built game, played by a person (the room events too, roomEvents.ts). */
-export const sendsStats = (): boolean => !import.meta.env.DEV && !navigator.webdriver && typeof fetch === 'function';
+export const sendsStats = (): boolean => !patchBuild && !import.meta.env.DEV && !navigator.webdriver && typeof fetch === 'function';
 
 let sessionStarted = false;
 

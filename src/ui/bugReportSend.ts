@@ -4,6 +4,7 @@
 // (bugReportText.ts: no name tag, no room's code, no save) and the picture if they left it ticked, as JSON in a plain
 // request (a string body: no preflight, no cookies). The service worker never sees it: it answers GETs alone.
 import { BUG_REPORT } from '../data/bugReport';
+import { patchBuild } from '../platform';
 import { serverHttp } from '../net/transport';
 import type { ReportDraft } from './bugReportText';
 
@@ -52,6 +53,7 @@ function refusal(status: number, retryAfter: string | null, said: string): strin
 
 /** The report's JSON posted to the server (`base`: another's, the lab's own); its code back, or why not. */
 export async function sendReport(body: string, base = serverHttp()): Promise<ReportSent> {
+  if (patchBuild) return { error: 'Uploads are unavailable in this build.' };
   try {
     const response = await fetch(`${base}/traces/reports`, {
       method: 'POST', body, cache: 'no-store', credentials: 'omit',

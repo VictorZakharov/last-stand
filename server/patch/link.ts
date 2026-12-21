@@ -30,9 +30,10 @@ interface Room {
   off(name: string, fn: (...args: never[]) => void): void;
   send(packet: unknown): void;
   stream(packet: Uint8Array): boolean;
+  invite(): Promise<{ link: string; copied: boolean }>;
   leave(): void;
 }
-interface SDK {
+export interface SDK {
   rooms: {
     create(options: { max: number }): Promise<Room>;
     join(code: string): Promise<Room>;
@@ -144,6 +145,7 @@ export async function openPatchLink(patch: SDK, plan: { max: number } | { code: 
       onLeave(fn) { leave = fn; },
       onMessage(fn) { message = fn; for (const row of pending.splice(0)) fn(...row); },
       send(ch, data, to) { if (!closed) output.send(ch, data, to); },
+      invite: () => room.invite(),
       leave() { end('left'); },
       isServer: id => id === FIGHT && ready && !closed,
       askFight: async n => n || closed ? { ok: false, why: 'unavailable' } : { ok: true, why: '' },

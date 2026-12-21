@@ -14,6 +14,7 @@ import { COOP } from '../data/balance';
 import { CLASSES } from '../data/classes/index';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
 import { Player, setActionSink, type PlayerAction } from '../entities/player';
+import { patchBuild } from '../platform';
 import { openLink, roomMost, RoomRefused, ServerDown, SERVER_DOWN, type Link, type RefusedWhy, type RoomCard } from './transport';
 import { netLog, serverPings } from './netlog';
 import { mine, freshNumbers, type RunNumbers } from '../game/stats';
@@ -173,6 +174,7 @@ export interface SessionHooks {
   inProgress(watch: RunWatch | null): void;
   /** the host left, or the room broke up */
   hostGone(): void;
+  roomLost?(why: string): void;
   /** anything the lobby shows changed (status, partner, roster) */
   changed(): void;
 }
@@ -209,6 +211,23 @@ export const session = {
 };
 
 let link: Link | null = null;
+let openingId = 0;
+let fightWait: ReturnType<typeof setTimeout> | undefined;
+
+/** The server builds or restores the arena over several ticks. Keep drawing, but send no combat input. */
+export const waitingForFight = () => fightWait !== undefined;
+function waitForFight(wait: boolean): void {
+  if (!patchBuild) return;
+  clearTimeout(fightWait);
+  fightWait = wait ? setTimeout(() => roomLost('The fight server did not answer.'), 30_000) : undefined;
+}
+
+function roomLost(why: string): void {
+  hooks.roomLost?.(why);
+  fail(why);
+}
+
+export const roomInvite = () => link?.invite?.();
 let tableLimit: number = COOP.maxPlayers;
 export function privateTableSize(n: number): boolean {
   if (role.current !== 'host' || session.kind !== 'private' || session.max !== COOP.maxPlayers ||
@@ -270,7 +289,12 @@ function arrange(from: string, party: string[], biome: BiomeId, wave: number, ta
   const mobs = versusOn() && !soloTable ? mobPlayers(party) : [];
   const ai = versusOn() && !soloTable ? Math.min(versusRoom.ai, VERSUS.heroes - party.length) : 0;
   if (aiLed && !mobs.includes(from)) return;
-  const fs = party.length + mobs.length > 1 && !ai ? freeServer() : '';
+  const fs = (patchBuild || party.length + mobs.length > 1) && !ai ? freeServer() : '';
+  if (patchBuild && (!fs || soloTable)) {
+    if (from === selfId()) chatNote('Patch runs one portal party at a time. Try again in the village.');
+    else sendPeer({ t: 'departBusy' }, from);
+    return;
+  }
   const led = fs ? party : fittestFirst(party, fitnessOf);
   const d: Departure = { party: led, biome, wave, soloTable, key: crypto.randomUUID(), seed: Math.floor(Math.random() * 2 ** 31) };
   if (mobs.length) d.mobs = aiLed ? [from, ...mobs.filter((id) => id !== from)] : mobs;
@@ -337,7 +361,8 @@ function depart(d: Departure): void {
     if (d.fs && !link?.isServer(d.fs)) d.fs = undefined;
     const onServer = !!d.fs;
     const alone = d.party.length === 1 && !d.mobs?.length && !d.ai?.length;
-    expedition.role = alone ? 'solo' : leaderOf(d) === selfId() && !onServer ? 'host' : 'guest';
+    if (onServer) waitForFight(true);
+    expedition.role = alone && !onServer ? 'solo' : leaderOf(d) === selfId() && !onServer ? 'host' : 'guest';
     if (onServer) groupFightOn(d.fs as string);
     else serverFightOff();
     hostSync();
@@ -389,6 +414,7 @@ function returned(id: string, key: string): void {
 }
 
 export function returnToVillage(): void {
+  waitForFight(false);
   if (!active) return;
   const { key } = active;
   active = undefined;
@@ -416,7 +442,7 @@ onMessages(['depart?', 'depart', 'returned', 'departBusy'], (m, from) => {
   if (from !== session.hostId || role.current !== 'guest') return;
   if (m.t === 'departBusy') return chatNote('That group is no longer available.');
   const d = m.d as Departure;
-  if (!d || typeof d.key !== 'string' || !BIOME_IDS.includes(d.biome) ||
+  if (!d || (patchBuild && (!d.fs || !link?.isServer(d.fs) || d.ai?.length)) || typeof d.key !== 'string' || !BIOME_IDS.includes(d.biome) ||
       !Number.isSafeInteger(d.seed) || !Number.isSafeInteger(d.wave) ||
       !departures.reserve(d, () => true)) return;
   depart(d);
@@ -522,6 +548,7 @@ function addressWithoutRoom(): string {
 
 /** A room code from the address bar (an invite link), if any. */
 export function invitedRoom(): string | null {
+  if (patchBuild) return null;
   const c = new URLSearchParams(location.search).get('room');
   return c && /^[A-Z0-9]{4,8}$/i.test(c) ? c.toUpperCase() : null;
 }
@@ -595,7 +622,9 @@ export async function hostRoom(tag: string, plan: RoomPlan = { kind: 'private', 
     want('partners');
     void warmed('partners').then(syncAway);
   }
-  session.code = newCode();
+  if (patchBuild) plan = { ...plan, kind: 'private', password: '', server: true, friends: false, ai: 0 };
+  const id = ++openingId;
+  session.code = patchBuild ? '' : newCode();
   session.status = 'hosting';
   netLog(`hosting room ${session.code} (${plan.kind}, ${plan.max})`);
   session.error = '';
@@ -622,19 +651,20 @@ export async function hostRoom(tag: string, plan: RoomPlan = { kind: 'private', 
   let opened: Link;
   const opening = { pub: plan.kind !== 'private', max: session.max, password: plan.kind === 'password' ? plan.password : '' };
   try {
-    opened = await openLink(code, { host: opening });
+    opened = await openLink(code, { host: opening, ...roomHandlers(id) });
   } catch (e) {
     netLog((e as Error).message);
     // (left while it opened: nothing to say)
-    if (session.status === 'hosting' && session.code === code) {
+    if (id === openingId && session.status === 'hosting' && session.code === code) {
       fail(e instanceof ServerDown ? SERVER_DOWN : e instanceof RoomRefused ? REFUSED[e.why]
         : `Couldn't open a room (${(e as Error).message})`);
     }
     return;
   }
   // (left, or another room asked for, while it opened: this link isn't wanted)
-  if (session.status !== 'hosting' || session.code !== code) { opened.leave(); return; }
+  if (id !== openingId || session.status !== 'hosting' || session.code !== code) { opened.leave(); return; }
   link = opened;
+  session.code = opened.code ?? code;
   session.max = Math.min(session.max, link.villageLimit?.() ?? COOP.villagePlayers);
   tableLimit = session.max;
   session.opening = false;
@@ -645,7 +675,7 @@ export async function hostRoom(tag: string, plan: RoomPlan = { kind: 'private', 
   if (session.kind !== 'private') cardTimer = setInterval(() => sendCard(true), CARD_EVERY);
   hooks.changed();
   roomEvent(plan.server ? 'asked' : 'self');
-  if (plan.server) void askForServer(link, code);
+  if (plan.server) void askForServer(link, session.code);
 }
 
 /** The room's host asks the relay for its runs' fights on our server: wanted while the service takes it, else this
@@ -663,7 +693,7 @@ async function askForServer(asking: Link, code: string, again = false): Promise<
   netLog(answer.ok ? 'the fight server takes the room' : `the fight server can't take the room (${answer.why})`);
   if (!answer.ok) chatNote(`The fight server can't take this room (${answer.why}): your game runs its fights.`);
   hooks.changed();
-  if (answer.ok) void askForSecond(asking, code);
+  if (!patchBuild && answer.ok) void askForSecond(asking, code);
 }
 
 /** A room of two portal groups (more than four players) asks for a second server, so both groups' fights are the
@@ -742,6 +772,7 @@ export async function joinRoom(code: string, tag: string, password = ''): Promis
   if (link) leaveRoom();
   session.code = code.toUpperCase();
   if (!takeTag(tag)) return;
+  const id = ++openingId;
   session.status = 'joining';
   netLog(`joining room ${session.code}`);
   session.error = '';
@@ -752,8 +783,12 @@ export async function joinRoom(code: string, tag: string, password = ''): Promis
   session.friends = false;
   hooks.changed();
   try {
-    link = await openLink(session.code, { password: password || undefined });
+    const opened = await openLink(session.code, { password: password || undefined, ...roomHandlers(id) });
+    if (id !== openingId) { opened.leave(); return; }
+    link = opened;
+    session.code = opened.code ?? session.code;
   } catch (e) {
+    if (id !== openingId) return;
     netLog((e as Error).message);
     if (e instanceof RoomRefused) {
       fail(REFUSED[e.why]);
@@ -774,6 +809,7 @@ export async function joinRoom(code: string, tag: string, password = ''): Promis
 
 /** Leave the room (the partners' characters go with it). */
 export function leaveRoom(): void {
+  openingId++;
   returnToVillage();
   departures.occupied.clear();
   tableLimit = COOP.maxPlayers;
@@ -833,6 +869,31 @@ function fail(why: string, rename = false): void {
   session.renameAsked = rename;
   session.passwordAsked = false;
   hooks.changed();
+}
+
+// A platform may name a new host while the old one is still playing. Keep both seats, and ignore
+// callbacks from a cancelled open or a room we have already left.
+function roomHandlers(id: number) {
+  if (!patchBuild) return {};
+  return {
+    closed(reason: string) {
+      queueMicrotask(() => { if (id === openingId) roomLost(`Patch room closed (${reason}).`); });
+    },
+    hostChanged(heir: string) {
+      if (id !== openingId || !link || !heir || heir === (role.current === 'host' ? link.self : session.hostId)) return;
+      if (session.status === 'joining') {
+        if (heir === link.self) roomLost('The host left before you joined.');
+        else send('hello', hello(), heir);
+        return;
+      }
+      if (role.current === 'host') {
+        endRoomTrades();
+        role.current = 'guest';
+        session.status = 'joined';
+      }
+      handOver('', heir);
+    },
+  };
 }
 
 function wire(l: Link): void {
@@ -1014,6 +1075,11 @@ function onHello(from: string, m: Record<string, unknown>): void {
 
 function onControl(from: string, m: Record<string, unknown>): void {
   if (isFightServer(from)) {
+    if (patchBuild) {
+      if (m.t === 'restart-required') return roomLost('Patch could not recover the fight.');
+      if (m.t === 'fight-recovering') return waitForFight(true);
+      if (m.t === 'fight-ready' || m.t === 'fight-resumed') return waitForFight(false);
+    }
     if (m.t === 'odoBank') void bankReceipt(G.profile.classId, m.receipt);
     if (!fight.server || from !== simulator()) return;
     if (m.t === 'foes') foesTold(m.list as SpawnEvent[]);
@@ -1113,9 +1179,11 @@ function onControl(from: string, m: Record<string, unknown>): void {
       takeSetup(m.setup, m.ready, m.asks);
       hooks.changed();
     } else if (m.t === 'dstart' && from === session.hostId && G.mode === 'menu') {
-      endTrades('a duel started');
+      if (patchBuild && (typeof m.fs !== 'string' || !link?.isServer(m.fs))) return;
       const setup = readSetup(m.setup);
       if (!setup) return;
+      waitForFight(true);
+      endTrades('a duel started');
       serverFightTold(typeof m.fs === 'string' && link?.isServer(m.fs) ? m.fs : '');
       const host = session.peers.get(from);
       if (host) host.inRun = true;
@@ -1133,6 +1201,8 @@ function onControl(from: string, m: Record<string, unknown>): void {
     } else if (m.t === 'foes' && from === session.hostId) {
       foesTold(m.list as SpawnEvent[]);
     } else if (m.t === 'start' && !active && from === session.hostId && G.mode === 'menu') {
+      if (patchBuild && (typeof m.fs !== 'string' || !link?.isServer(m.fs))) return;
+      waitForFight(true);
       endTrades('a run started');
       serverFightTold(typeof m.fs === 'string' && link?.isServer(m.fs) ? m.fs : '');
       const host = session.peers.get(from);
@@ -1267,6 +1337,7 @@ export function sendDuelStart(setup: DuelSetup, seed: number): void {
   endRoomTrades();
   const fs = serverFightNow() ? fightServer.id : '';
   if (fs) {
+    waitForFight(true);
     const start: FightStart = { t: 'fight', duel: setup, biome: setup.ground, seed, training: false, wave: 1, party: fightParty() };
     send('ctl', start, fs);
   }
@@ -1612,6 +1683,7 @@ function peerLeft(id: string, heir = ''): void {
     handOver(id, heir);
     return;
   }
+  if (wasHost && patchBuild) return roomLost('The Patch room lost its host.');
   if (wasHost) { hooks.hostGone(); leaveRoom(); return; }
   hooks.changed();
 }
@@ -1643,7 +1715,7 @@ function becomeHost(gone: string): void {
     fightServer.answer = 'yes';
   }
   endRoomTrades();
-  G.arena.rooms.tavern?.tavern?.()?.guestLeft(gone);
+  if (gone) G.arena.rooms.tavern?.tavern?.()?.guestLeft(gone);
   publishColours();
   // (its hello says it's the host: a partner who missed the relay's word takes it from this)
   send('hello', hello());
@@ -1764,6 +1836,7 @@ export function sendStart(biome: BiomeId, wave: number, seed: number, training =
   const fs = !atTable && serverFightNow() ? fightServer.id : '';
   roomEvent(fs ? 'run-server' : 'run-self');
   if (fs) {
+    waitForFight(true);
     const start: FightStart = { t: 'fight', biome, wave, seed, training, party: fightParty(), ff: foeFire.share };
     send('ctl', start, fs);
   }

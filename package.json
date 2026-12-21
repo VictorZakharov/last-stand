@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:patch": "tsc -p server/patch && vite build --config server/patch/player.config.ts && npm run patch:server && node server/patch/check-player.mjs",
     "typecheck": "tsc --noEmit",
     "check:engine": "node scripts/engine-pkg.mjs",
     "check:three": "node scripts/three-imports.mjs",
