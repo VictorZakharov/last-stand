@@ -99,6 +99,10 @@ export class Panel {
   private poolSeen = false;
   /** whether this panel was seen on the last `releaseTree` pass */
   private wasSeen = false;
+  /** whether a layout ran while it wasn't seen, its wrapped texts not broken again at their widths since: the
+   *  shut chat's log, faded out while quiet, took a line laid out at the window's width, and seen again with no
+   *  layout that frame, drew it squeezed into its box (from play: "you didn't fix the unreadable message") */
+  private wrapMissed = false;
   /** whether this panel currently has a text/picture waiting to be painted or bound (painted at another ratio too,
    *  drawn stretched meanwhile), and whether it draws none (`blank`: nothing painted to draw) */
   private unpainted = false;
@@ -722,8 +726,13 @@ export class Panel {
     this.needsRescale = false;
     if (!rescaling && this.subtreeTexts === 0) return false;
     const seen = this.seenIn(seenRound);
-    if (!rescaling && !seen) return false;
-    const localLayout = isIsolatedLayer(this) ? (globalLayout || this.subtreeLayoutGen > prevLayout) : layoutRan;
+    const laidOut = isIsolatedLayer(this) ? (globalLayout || this.subtreeLayoutGen > prevLayout) : layoutRan;
+    if (!rescaling && !seen) {
+      if (laidOut && this.subtreeWrapped > 0) this.wrapMissed = true;
+      return false;
+    }
+    const localLayout = laidOut || this.wrapMissed;
+    this.wrapMissed = false;
     const needsWrap = localLayout && this.subtreeWrapped > 0;
     const needsPaint = repacked || (this.subtreeUnpainted > 0 && this.unpaintedIdleAt !== paintWakeGen);
     if (!rescaling && !needsWrap && !needsPaint) return false;

@@ -471,6 +471,11 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 
 ## Notes by module
 
+- `panel.ts`: a layout a panel misses while it isn't seen is kept for the frame it's seen again (`wrapMissed`):
+  `refreshTree` skips an unseen panel, and a line said into the shut chat's log, faded to nothing, was laid at its
+  one-line width with the wrap skipped, then drawn squeezed into its box for good, as no layout came after (from
+  play: "you didn't fix the unreadable message"). `lab invite` lets the chat go quiet first and holds every line's
+  laid width to its box (`chatLinesLaid` in `ui/chatPanels.ts`).
 - `press.ts` returns the nearest ancestor from `drawnFor` while a child has no panel yet. A layout that
   needs the child's own dimensions checks `drawsItself` first. In WWDY-XY97's replay, looking for every
   missing date among thousands of stand-ins cost several ms per village frame.
