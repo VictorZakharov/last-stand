@@ -485,6 +485,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 - `sheet.ts` wakes just the root when the closed pause menu finishes its first pass. Only its
   `inSteps` flag changes. A full refresh repeated the settled controls and dates in the first village
   frames. Time a return with `lab heropick --returning` and check the first open with `lab ui --states pauseNews`.
+- `sheet.ts`: when a container becomes a line, `sayText` must retire its old children. It skips `followKids`
+  entirely. The DEV button kept drawing the flicker test's three removed labels in every later screenshot.
+  `lab ui --states coopCreate,coopAiHeroes` checks the removed elements have no drawn box after the rewrite.
 - `sheetAdopt.ts`: elements written again as they were take the old ones' nodes, their panels drawn on (from
   play, Play together: "bug when creating the room, it flickers a few times", "also when restoring the tab, it
   flickers too"; then "we should have guardrails to prevent this issue by design"). Screens render by writing

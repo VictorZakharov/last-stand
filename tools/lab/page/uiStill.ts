@@ -163,7 +163,11 @@ export async function standsStill(lab: Lab, state: string, canary: boolean): Pro
   } finally {
     adopting(true);
     unplant();
+    await lab.madeWhole();
     await lab.step(SETTLE_FRAMES);
+    for (const [i, part] of parts.entries()) {
+      if (drawnAt(part)) problems.push(`${state}: removed lines still drawn in ${named(screens[i])}`);
+    }
   }
   return { lines, problems };
 }
