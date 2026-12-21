@@ -132,9 +132,10 @@
 // through, #1518), and out of doors on Very low up to 44 (the hall's front, #1541, the fountain's stone, #1511, the
 // firefly lantern, #1543, the Trials' portal).
 // With the training yard dressed (#1668), 50 outdoor readings updated against #1637 on 2026-12-21. The targets,
-// stone, posts, bales and banners (world/places/yard.ts) and the two lamps add up to 7 draws and about 24 thousand
+// posts, bales and banners (world/places/yard.ts) and the two lamps add up to 7 draws and about 24 thousand
 // triangles in these views. These include the original twelve Very low readings and views that were already over
-// budget before #1637 refreshed the village counts.
+// budget before #1637 refreshed the village counts. Read with the yard's first dressing, 4 draws more and 262 triangles
+// fewer than what stands there now.
 
 /** draws, triangles, materials switched, programs switched */
 export type Budget = [number, number, number, number];

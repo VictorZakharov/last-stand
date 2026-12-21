@@ -56,7 +56,7 @@ const ROOF = { cottage: '#8c5236', tomb: '#85817a', eave: 'rgba(20,12,6,.85)' };
  *  "also training dummies missing on minimap") */
 const YARD_LOOK = {
   earth: '#80673f', scuff: 'rgba(58,40,22,.32)', rail: '#3a2716', post: '#73512c', straw: '#cfb067', arms: '#a57c48',
-  ring: 'rgba(160,152,136,.75)', stone: '#77757a', paint: '#8c2a20', water: '#3c5a66',
+  paint: '#8c2a20', water: '#3c5a66',
 };
 /** a dummy as drawn: its straw body's radius and its arms' half reach (m) */
 const DUMMY = { body: 0.3, arms: 0.75, post: 0.09 };
@@ -300,15 +300,10 @@ function drawYard(c: CanvasRenderingContext2D, s: number): void {
   for (const [x, z] of YARD_DUMMIES) drawDummy(c, s, x, z);
 }
 
-/** What the yard is dressed with, in its own frame (data/yardDressing.ts): the sparring ring, the targets, the standing
- *  stone, the posts, the table, the barrels and the bales. */
+/** What the yard is dressed with, in its own frame (data/yardDressing.ts): the targets, the posts, the table, the
+ *  barrels and the bales. */
 function drawYardDressing(c: CanvasRenderingContext2D, s: number): void {
-  const { ring, butts, stone, quintain, pell, table, tally, water, wasters, bales } = YARD_DRESSING;
-  c.strokeStyle = YARD_LOOK.ring;
-  c.lineWidth = Math.max(0.7, 0.2 * s);
-  c.beginPath();
-  c.arc(ring.at[0] * s, ring.at[1] * s, ring.r * s, 0, Math.PI * 2);
-  c.stroke();
+  const { butts, quintain, pell, table, tally, water, wasters, bales } = YARD_DRESSING;
   const slab = ({ at, facing }: YardPiece, w: number, d: number, fill: string): void => {
     c.save();
     c.translate(at[0] * s, at[1] * s);
@@ -327,7 +322,6 @@ function drawYardDressing(c: CanvasRenderingContext2D, s: number): void {
     slab(butt, 1.2, 0.3, YARD_LOOK.straw);
     slab(butt, 0.4, 0.3, YARD_LOOK.paint);
   }
-  slab(stone, 1.0, 0.45, YARD_LOOK.stone);
   slab(quintain, 2.2, 0.14, YARD_LOOK.post);
   round(pell.at, 0.18, YARD_LOOK.arms);
   slab(table, 1.7, 0.6, YARD_LOOK.arms);

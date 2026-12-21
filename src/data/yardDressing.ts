@@ -14,11 +14,8 @@ export interface YardPiece {
 const EAST = Math.PI / 2, WEST = -Math.PI / 2, SOUTH = Math.PI;
 
 export const YARD_DRESSING = {
-  /** the archers' straw targets on their easels, and the board their toes stand to */
+  /** the archers' straw targets on their easels */
   butts: [{ at: [8.95, -2.9], facing: WEST }, { at: [8.95, -0.7], facing: WEST }] as readonly YardPiece[],
-  toeBoard: { at: [2.9, -1.8] as Spot, long: 3.6 },
-  /** the mages' standing stone, burnt and split by what's thrown at it */
-  stone: { at: [-9.0, -0.9], facing: EAST } as YardPiece,
   /** the warriors' posts: the quintain (a shield and a sandbag on a swinging arm) across the back corner, a pell by it */
   quintain: { at: [-8.3, 6.05], facing: SOUTH - Math.PI / 4 } as YardPiece,
   pell: { at: [-6.35, 6.6], facing: SOUTH } as YardPiece,
@@ -33,9 +30,7 @@ export const YARD_DRESSING = {
   /** the tally board, and the barrel of wooden weapons beside it */
   tally: { at: [-8.35, -7.05], facing: 0 } as YardPiece,
   wasters: [-9.2, -6.0] as Spot,
-  /** the sparring ring's stones, set flush in the ground */
-  ring: { at: [0, -1.5] as Spot, r: 2.2, stones: 30 },
-  /** each class's banner, on its side of the fence */
+  /** each class's flag, on its side of the fence */
   banners: [
     { id: 'ranger', at: [9.62, -4.6], facing: WEST + 0.35 }, { id: 'mage', at: [-9.62, -2.9], facing: EAST - 0.35 },
     { id: 'warrior', at: [-9.62, 4.0], facing: EAST + 0.35 },

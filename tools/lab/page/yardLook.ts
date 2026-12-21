@@ -5,7 +5,7 @@
 import { Color, Vec3, type Node } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
-import { YARD, yardToWorld } from '../../../src/data/village';
+import { YARD, yardToWorld, type Spot } from '../../../src/data/village';
 import { holdHour } from '../../../src/game/clock';
 import { holdAdaptation } from '../../../src/core/renderer';
 import { YARD_DRESSING } from '../../../src/data/yardDressing';
@@ -16,6 +16,7 @@ import { lightLamp } from '../../../src/core/lamps';
 import { costInTurns, sure, type TurnsCost } from './gpuTurns';
 import { toLobby } from './hallMoves';
 import { tileOf } from './hallGlow';
+import { canvasOf, readOpaque } from './pixels';
 import { countedFrame, viewBy } from './villageHallCull';
 
 export interface YardLookOptions {
@@ -27,7 +28,12 @@ export interface YardLookOptions {
   canary: boolean;
   /** time the dressing and its two lamps on the GPU from each camera */
   cost: boolean;
+  /** film the cameras' views in place of picturing them */
+  film: boolean;
 }
+
+/** a film's length (s) at 30 frames a second, two of the lab's a picture */
+const FILM_SECONDS = 6;
 
 /** A camera on the yard, all in the yard's own frame (x across, z from the gate's side to the back) and m up. */
 interface YardCamera {
@@ -47,9 +53,14 @@ const CAMERAS: readonly YardCamera[] = [
   { name: 'inside', eye: [YARD.gateAt, 1.75, -6.6], at: [1.6, 1.0, 4], hero: [-3.4, -4.4] },
   { name: 'above', eye: [0, 22, -9], at: [0, 0, -0.2], hero: [0, -2.4] },
   { name: 'archers', eye: [4.4, 1.9, -1.6], at: [9.2, 0.8, 0.2], hero: [2.4, -2.6], close: true },
-  { name: 'mages', eye: [-5.6, 1.9, 1.6], at: [-9.3, 0.8, 0.3], hero: [-2, -2.4], close: true },
+  { name: 'target', eye: [7.3, 1.35, -2.5], at: [8.95, 1.1, -2.9], hero: [2.4, 1.6], close: true },
+  { name: 'sandbag', eye: [-6.6, 1.55, 4.0], at: [-7.6, 1.2, 5.4], hero: [-2, -2.4], close: true },
+  { name: 'post', eye: [-5.7, 1.6, 5.2], at: [-6.35, 1.15, 6.6], hero: [-2, -2.4], close: true },
   { name: 'warriors', eye: [-5.6, 2.0, 2.0], at: [-8.6, 0.9, 6.2], hero: [-2, -2.4], close: true },
   { name: 'mending', eye: [2.6, 1.9, -3.4], at: [1.6, 0.6, -7.2], hero: [-2, -2.4], close: true },
+  { name: 'barrel', eye: [2.5, 1.9, -5.7], at: [3.1, 0.55, -6.95], hero: [-2, -2.4], close: true },
+  { name: 'weapons', eye: [-8.2, 1.7, -4.7], at: [-9.2, 0.6, -6.0], hero: [-2, -2.4], close: true },
+  { name: 'flag', eye: [6.9, 2.4, -3.4], at: [9.6, 2.5, -4.6], hero: [2.4, 1.6], close: true },
   { name: 'tally', eye: [-6.6, 1.8, -3.2], at: [-8.4, 1.0, -7], hero: [-2, -2.4], close: true },
 ];
 const HOURS = [11, 0];
@@ -87,13 +98,16 @@ const STOPPED = 0.45;
 /** the open ground, in the yard's frame (its half width, from its gate's side to its back) */
 const OPEN = { halfX: 7.2, from: -5.6, to: 5.3, step: 0.6 };
 
-/** What the dressing's pieces do to a body and an arrow: each stops a hero walking at it from the ring; the targets and
- *  the bales hold an arrow and the stone turns it; and the open middle moves nobody. Its lines, and what's wrong. */
+/** where he walks at each piece from */
+const MIDDLE: Spot = [0, -1.5];
+
+/** What the dressing's pieces do to a body and an arrow: each stops a hero walking at it from the middle; the targets
+ *  and the bales hold an arrow; and the open middle moves nobody. Its lines, and what's wrong. */
 function piecesMet(): { line: string; problems: string[] } {
-  const { ring, butts, stone, quintain, pell, bales, table, water, wasters, tally } = YARD_DRESSING, problems: string[] = [];
-  const all = [...butts, stone, quintain, pell, ...bales, table, tally].map(({ at }) => at).concat([water, wasters]);
+  const { butts, quintain, pell, bales, table, water, wasters, tally } = YARD_DRESSING, problems: string[] = [];
+  const all = [...butts, quintain, pell, ...bales, table, tally].map(({ at }) => at).concat([water, wasters]);
   for (const at of all) {
-    const [x, z] = yardToWorld(...at), [fx, fz] = yardToWorld(...ring.at), far = Math.hypot(x - fx, z - fz);
+    const [x, z] = yardToWorld(...at), [fx, fz] = yardToWorld(...MIDDLE), far = Math.hypot(x - fx, z - fz);
     const body = { x: fx, z: fz };
     for (let gone = 0; gone < far + 1; gone += 0.1) {
       const left = Math.hypot(x - body.x, z - body.z);
@@ -105,12 +119,11 @@ function piecesMet(): { line: string; problems: string[] } {
     const left = Math.hypot(x - body.x, z - body.z);
     if (left < STOPPED) problems.push(`yardlook: a hero walks into the piece at ${at.join(', ')}`);
   }
-  const shots = [...butts.map(({ at }) => ({ at, high: 1.1, glances: false })), { at: stone.at, high: 1.2, glances: true },
-    { at: bales[2].at, high: 0.3, glances: false }];
-  for (const { at, high, glances } of shots) {
+  const shots = [...butts.map(({ at }) => ({ at, high: 1.1 })), { at: bales[2].at, high: 0.3 }];
+  for (const { at, high } of shots) {
     const [x, z] = yardToWorld(...at), [fx, fz] = yardToWorld(at[0] - Math.sign(at[0]) * 4, at[1]), hit = wallHit();
     if (!G.arena.wall.cast(new Vec3(fx, high, fz), new Vec3(x, high, z), hit)) problems.push(`yardlook: an arrow passes the piece at ${at.join(', ')}`);
-    else if (hit.stone !== glances) problems.push(`yardlook: an arrow ${glances ? 'sticks in' : 'glances off'} the piece at ${at.join(', ')}`);
+    else if (hit.stone) problems.push(`yardlook: an arrow glances off the piece at ${at.join(', ')}`);
   }
   let open = 0;
   for (let x = -OPEN.halfX; x <= OPEN.halfX; x += OPEN.step) {
@@ -122,6 +135,18 @@ function piecesMet(): { line: string; problems: string[] } {
     }
   }
   return { line: `${all.length} pieces walked at, ${shots.length} shot at, ${open} places in the open ground stood on: ${problems.length} wrong`, problems };
+}
+
+/** The view from `camera` as the game runs on, a picture every other frame: the flags in the wind. */
+async function filmed(lab: Lab, camera: YardCamera): Promise<Pictured[]> {
+  const pictures: Pictured[] = [];
+  for (let frame = 0; frame < FILM_SECONDS * 30; frame++) {
+    await lab.step(2);
+    frameFrom(lab, camera);
+    const png = canvasOf(readOpaque({ left: 0, top: 0, width: innerWidth, height: innerHeight })).toDataURL('image/jpeg', 0.92);
+    pictures.push({ label: `${camera.name}-${frame}`, tiles: [{ view: camera.name, png, width: innerWidth, height: innerHeight }], notes: [] });
+  }
+  return pictures;
 }
 
 /** A cost in words: what it takes, how sure, and the frame with it. */
@@ -166,6 +191,10 @@ export async function lookAtYard(lab: Lab, options: YardLookOptions): Promise<Re
         standHero(camera);
         await lab.step(SETTLE);
         holdAdaptation(true);
+        if (options.film) {
+          moments.push(...await filmed(lab, camera));
+          continue;
+        }
         const label = `${camera.name} at ${hour}:00`;
         const shown = frameFrom(lab, camera);
         moments.push({ label, tiles: [tileOf(camera.name, shown.canvas)], notes: [] });
@@ -189,7 +218,7 @@ export async function lookAtYard(lab: Lab, options: YardLookOptions): Promise<Re
     holdHour(null);
   }
   if (dressing && options.canary) lines.push(`canary: the dressing taken out ${mostAdded === 0 ? 'caught' : 'missed'}`);
-  if (dressing && (mostAdded === 0) !== options.canary) {
+  if (dressing && !options.film && (mostAdded === 0) !== options.canary) {
     problems.push(options.canary ? 'yardlook: the canary was missed' : 'yardlook: the dressing draws nothing in any picture');
   }
   return { text: lines.join('\n'), problems, moments };

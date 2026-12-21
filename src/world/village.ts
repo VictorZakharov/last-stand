@@ -1312,9 +1312,9 @@ function roadStrip(line: readonly Spot[], width: number, m: Material, seed: numb
 }
 
 /** The yard's ground: trodden thin, a tuft left along the fence where no foot comes, worn to the earth where they train
- *  (the way in from the gate, the sparring ring, round each dummy, before the targets, the stone and the posts). */
+ *  (the way in from the gate to the dummies, round each of them, before the targets and the posts). */
 function wearYard(mask: MeadowMask): void {
-  const { halfX, halfZ, turn, gateAt } = YARD, { ring, butts, stone, pell, quintain, toeBoard, table } = YARD_DRESSING;
+  const { halfX, halfZ, turn, gateAt } = YARD, { butts, pell, quintain, table } = YARD_DRESSING;
   const over = (inset: number, left: number): void => mask.clearRect(
     YARD.x - halfX + inset, YARD.z - halfZ + inset, YARD.x + halfX - inset, YARD.z + halfZ - inset, left, turn);
   over(0, 0.8);
@@ -1322,17 +1322,14 @@ function wearYard(mask: MeadowMask): void {
   const worn = (x: number, z: number, r: number, left: number): void => mask.clearCircle(...yardToWorld(x, z), r, left);
   const way = (points: readonly Spot[], width: number, left: number): void =>
     mask.clearPath(points.map(([x, z]) => yardToWorld(x, z)), width, left);
-  way([[gateAt, -halfZ], [gateAt + 0.6, -5], ring.at], 1.7, 0.45);
-  way([ring.at, toeBoard.at], 1.3, 0.55);
+  way([[gateAt, -halfZ], [gateAt + 0.6, -5], [-0.6, -1.2], [0.4, 1.6]], 1.7, 0.45);
+  way([[-0.6, -1.2], [2.6, -2.1], [7.6, -1.8]], 1.2, 0.55);
   way([[gateAt, -5.6], [table.at[0], -5.9]], 1.0, 0.6);
-  worn(...ring.at, ring.r - 0.1, 0.3);
   for (const [x, z] of YARD_DUMMIES) {
     mask.clearCircle(x, z, 1.5, 0.55);
     mask.clearCircle(x, z, 0.95, 0.3);
   }
   for (const { at } of butts) worn(at[0] - 0.5, at[1], 1.0, 0.45);
-  way([[toeBoard.at[0] - 0.4, toeBoard.at[1] - 1.5], [toeBoard.at[0] - 0.4, toeBoard.at[1] + 1.5]], 0.9, 0.35);
-  worn(stone.at[0] + 0.9, stone.at[1], 1.5, 0.2);
   worn(pell.at[0], pell.at[1] - 0.6, 1.0, 0.35);
   worn(quintain.at[0] + 0.6, quintain.at[1] - 0.6, 1.2, 0.35);
 }
