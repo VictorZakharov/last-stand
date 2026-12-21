@@ -12,6 +12,7 @@ import { sceneRatio, sceneSamples, sceneSize, viewMode } from '../core/renderer'
 import { hdrActive } from '../core/hdr';
 import { lateCompiles, shaderErrors } from '../core/shaders';
 import { isCoop } from '../net/role';
+import { patchBuild } from '../platform';
 import { serverHttp } from '../net/transport';
 import { bootStallSummary } from './bootStalls';
 import { perfBundle, perfGpuName, perfJsBench } from '../ui/perfHud';
@@ -208,6 +209,7 @@ function timeoutSignal(ms: number): { signal?: AbortSignal; clear: () => void } 
 
 /** A packed trace sent to the traces service (`base`: another's, the lab's own); its report's code back. */
 export async function sendTrace(body: Uint8Array, base = serverHttp()): Promise<Sent> {
+  if (patchBuild) return { error: 'Uploads are unavailable in this build.' };
   if (body.length > TRACE_MAX_BYTES) return { error: `the trace came to ${Math.round(body.length / 1024)} KB, over the 1 MB the server takes` };
   const timeout = timeoutSignal(20_000);
   try {

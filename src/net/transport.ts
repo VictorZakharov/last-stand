@@ -12,6 +12,10 @@ export type Channel = 'hello' | 'look' | 'pl' | 'ev' | 'w' | 'dmg' | 'st' | 'ctl
 export interface Link {
   /** this peer's id in the room */
   readonly self: string;
+  /** A platform room assigns its own code and host, and creates invitations inside the game window. */
+  readonly code?: string;
+  readonly host?: string;
+  invite?(): Promise<{ link: string; copied: boolean }>;
   villageLimit?(): number;
   /** a public room's card, sent to the relay by its host for the list (`server/relay/rooms.mjs`) */
   card(c: RoomCard): void;
@@ -148,7 +152,15 @@ export async function serverUp(): Promise<boolean> {
 const CHECK_TIMEOUT = 5;
 
 /** What a link is opened as: a host opening its room (how), or a joiner with the room's password if it has one. */
-export interface LinkAs { host?: RoomOpening; password?: string }
+export interface LinkAs {
+  host?: RoomOpening;
+  password?: string;
+  closed?(reason: string): void;
+  hostChanged?(id: string): void;
+}
+
+/** A platform can supply an invitation at launch. The web game reads its address instead. */
+export const launchRoom: Promise<string | null> | undefined = undefined;
 
 export async function openLink(code: string, as: LinkAs = {}): Promise<Link> {
   const q = new URLSearchParams(location.search);

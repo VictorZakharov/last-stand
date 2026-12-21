@@ -2,6 +2,7 @@
 // the browser's install prompt from the lobby, and once a new version took over (as the page runs, or already while it
 // booted: #930), reloads onto it by itself while the player hasn't started playing (#578), else offers the reload in the
 // lobby. Production builds only: the dev server has no worker.
+import { patchBuild } from '../platform';
 import { G } from '../state';
 import { sfx } from '../core/audio';
 import { olderThanWorker } from './pwaOlder';
@@ -54,6 +55,7 @@ function reloadUnplayed(): boolean {
 }
 
 export function initPwa(): void {
+  if (patchBuild) return;
   initInstall();
   if (!('serviceWorker' in navigator) || import.meta.env.DEV) return;
   const playing = () => { played = true; };

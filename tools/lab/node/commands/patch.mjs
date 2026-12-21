@@ -4,10 +4,12 @@ export default {
   help: 'build the optional Patch server and time its handlers locally in a cold process per arena',
   options: {
     biome: { kind: 'choice', choices: ['forest', 'crypt'], usage: 'forest|crypt', help: 'only this arena (default both)' },
+    player: { kind: 'switch', help: 'after build and build:patch, play a private room in two browser pages and compare the web build' },
     profile: { kind: 'switch', help: 'keep function names and save a Node CPU profile per arena under out/profile' },
     recover: { kind: 'switch', help: 'restart in a fresh process after ten seconds and compare the next 20 worlds' },
   },
-  async run({ biome, profile, recover }) {
+  async run({ biome, profile, recover, player }) {
+    if (player) return (await import('../patchPlayer.mjs')).checkPlayer();
     const { execFile } = await import('node:child_process');
     const { join } = await import('node:path');
     const { promisify } = await import('node:util');
