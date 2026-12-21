@@ -322,6 +322,18 @@ function lobbyBoot(rates, seconds) {
   return boot;
 }
 
+test('times the spark to the gust independently of the loop and the later reveal', () => {
+  const boot = lobbyBoot([60], 1);
+  boot.sparkAt = 100;
+  boot.phases.splice(1, 0, { name: 'the loop started, waiting for smooth frames', at: 450 });
+  const report = () => bootText({ name: 'x', notes: [], findings: analyzeBoot(boot, trace(), MARK) });
+  assert.match(report(), /staff spark to gust: 500 ms/);
+  boot.sparkAt = 300;
+  assert.match(report(), /staff spark to gust: 300 ms/);
+  boot.phases = boot.phases.filter(phase => phase.name !== 'the logo blown away');
+  assert.doesNotMatch(report(), /staff spark to gust/);
+});
+
 test('counts the lobby\'s frames a second as the overlay does, the fewest, till when short of the screen\'s', () => {
   // (a second at 17 frames, as the owner read off the overlay, then the screen's 143)
   const findings = analyzeBoot(lobbyBoot([17, 143], 3), trace(), MARK);

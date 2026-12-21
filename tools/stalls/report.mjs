@@ -541,8 +541,9 @@ function loadingLines({ loading, listedMs }) {
       + (loading.bar.back > 0 ? `went back ${loading.bar.back.toFixed(3)} of its length` : 'never went back')
       + (loading.bar.halfway == null ? '' : `, half full at ${Math.round(100 * loading.bar.halfway)}% of the wait from first paint to reveal`)]
     : [];
+  const spark = loading.sparkToGust == null ? [] : [`  staff spark to gust: ${Math.round(loading.sparkToGust)} ms`];
   const stalls = loading.stalls.flatMap((stall) => stallLines(stall).map((line) => `  ${line}`));
-  return [head, ...bar, ...screenLines(loading.screen), ...stalls];
+  return [head, ...bar, ...spark, ...screenLines(loading.screen), ...stalls];
 }
 
 /** The loading screen as the compositor drew it (`film.mjs` `screenGapsOf`, `--film-boot`): its frames, the gaps

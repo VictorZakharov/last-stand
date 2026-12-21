@@ -183,6 +183,9 @@ export function bootRecording({ mark, stallBlow, stallLobby, blinkExit, blinkFra
       if (record.exit) record.goneAt ??= performance.now();
       return;
     }
+    // The crystal can light while the village is still drawing behind the loading screen.
+    // Read the spark itself, independent of the bar's target and the start of the game loop.
+    if (loading.classList.contains('charged')) record.sparkAt ??= performance.now();
     if (loading.classList.contains('done')) {
       record.exit ??= loading.classList.contains('blowing') ? 'blown' : 'plain';
       if (stallLobby && !record.lobbyHeld) holdLobby(performance.now());
@@ -358,8 +361,8 @@ export function stopBootRecording() {
     .filter((entry) => entry.name.startsWith('warm '))
     .map((entry) => ({ name: entry.name.slice('warm '.length), at: entry.startTime, ...entry.detail }));
   const paint = Object.fromEntries(paints);
-  const { goneAt = null, origin, blinks, under } = record;
-  const ends = { exit, goneAt, origin, blinks, under, warm, pressed, ran, pressedWhat };
+  const { goneAt = null, sparkAt, origin, blinks, under } = record;
+  const ends = { exit, goneAt, sparkAt, origin, blinks, under, warm, pressed, ran, pressedWhat };
   return { start, frames, changes: [], phases, longTasks, paint, files, maps, ...ends, warmUps };
 }
 
