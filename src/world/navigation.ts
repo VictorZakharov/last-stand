@@ -46,8 +46,10 @@ interface Laid { x: number; z: number; r: number; breaks: boolean }
 const laidOf = (o: Obstacle): Laid => ({ x: o.x, z: o.z, r: o.r, breaks: !!o.prop });
 const sameLaid = (laid: Laid, o: Obstacle): boolean =>
   laid.x === o.x && laid.z === o.z && laid.r === o.r && laid.breaks === !!o.prop;
+/** `x`, `z`: where the player stood as it was last found. */
 interface Field {
   r: number; open: Uint8Array; cost: Float32Array; dirX: Float32Array; dirZ: Float32Array; t: number; cell: number;
+  x: number; z: number;
 }
 
 let grid: Grid | null = null;
@@ -306,17 +308,25 @@ function getField(g: Grid, r: number, tx: number, tz: number, slot: number): Fie
   // at most one field is rebuilt per frame (a couple of ms each): the others wait their turn
   if (f && (f.cell === target || G.time - f.t < REFRESH || rebuiltAt === G.time)) return f;
   rebuiltAt = G.time;
-  if (!f) {
-    const open = new Uint8Array(g.n * g.n);
-    const clear = through ? g.firm : g.clear;
-    for (let c = 0; c < open.length; c++) open[c] = clear[c] >= size + MARGIN * 0.5 ? 1 : 0;
-    f = {
-      r: size, open, cost: new Float32Array(g.n * g.n),
-      dirX: new Float32Array(g.n * g.n), dirZ: new Float32Array(g.n * g.n), t: 0, cell: -1,
-    };
-    fields.set(key, f);
-  }
-  const { open, cost } = f, { n } = g;
+  if (!f) fields.set(key, f = emptyField(g, size, through));
+  findField(g, f, tx, tz, through);
+  return f;
+}
+
+/** A field over the cells wide enough for `size`, its paths not yet found. */
+function emptyField(g: Grid, size: number, through: boolean): Field {
+  const open = new Uint8Array(g.n * g.n);
+  const clear = through ? g.firm : g.clear;
+  for (let c = 0; c < open.length; c++) open[c] = clear[c] >= size + MARGIN * 0.5 ? 1 : 0;
+  return {
+    r: size, open, cost: new Float32Array(g.n * g.n),
+    dirX: new Float32Array(g.n * g.n), dirZ: new Float32Array(g.n * g.n), t: 0, cell: -1, x: 0, z: 0,
+  };
+}
+
+/** Every open cell's path to (tx, tz) found, and the way down it. */
+function findField(g: Grid, f: Field, tx: number, tz: number, through: boolean): void {
+  const { open, cost, r: size } = f, { n } = g, target = cellOf(g, tx, tz);
   cost.fill(Infinity);
   // seeded from the cells around the player that this body fits in (the player may stand closer
   // to a pillar than a big enemy can), each at its straight distance
@@ -354,8 +364,30 @@ function getField(g: Grid, r: number, tx: number, tz: number, slot: number): Fie
     }
   }
   flowGradient(g, f);
-  f.t = G.time; f.cell = target;
-  return f;
+  f.t = G.time; f.cell = target; f.x = tx; f.z = tz;
+}
+
+/** What each field is found from: its key, its size, where the player stood and when. */
+export type FieldSeed = [key: number, r: number, x: number, z: number, t: number];
+
+/** The fields as a save keeps them: an arena's worth of cells each, all found again from a few numbers. */
+export function fieldSeeds(): FieldSeed[] {
+  // (a prop broken since the grid was last read drops the fields it was in, here as at the next read)
+  if (grid) getGrid();
+  return [...fields].map(([key, f]) => [key, f.r, f.x, f.z, f.t]);
+}
+
+/** The fields of a save found again, once its obstacles stand as they did. */
+export function* growFields(seeds: FieldSeed[]): Generator<void> {
+  grid = null;
+  const g = getGrid();
+  for (const [key, r, x, z, t] of seeds) {
+    const through = key >= 100000, f = emptyField(g, r, through);
+    findField(g, f, x, z, through);
+    f.t = t;
+    fields.set(key, f);
+    yield;
+  }
 }
 
 /** Precomputes smooth downhill steering gradients for O(1) flow-field lookups (JS + Bulwark WASM). */

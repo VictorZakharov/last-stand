@@ -291,38 +291,6 @@ function clearWave(): void {
   run.phase = 'fighting';
 }
 
-/** A rack referee has no enemies or loot. Its next ruling depends only on the current round, clock
- *  and seats. Leave setup with the original start and keep copies independent of the running match. */
-export function duelCheckpoint() {
-  const duel = G.run?.duel;
-  if (!duel) throw Error('No duel to save');
-  const { setup, ...turn } = duel;
-  return {
-    time: G.time, turn: { ...turn, score: [...turn.score] as [number, number] },
-    waiting: [...readying.guests],
-    heroes: [...seats].map(([id, { copy: p, seen }]) => ({
-      id, seen, x: p.pos.x, z: p.pos.z, life: p.life, alive: p.alive, deadT: p.deadT,
-      away: p.away, out: p.out, raising: p.raising, slamsUntil: p.slamsUntil,
-    })),
-  };
-}
-
-/** Called only on a freshly built copy of this duel, after removing seats that already left. */
-export function restoreDuel(saved: ReturnType<typeof duelCheckpoint>): void {
-  const duel = G.run?.duel;
-  if (!duel || seats.size !== saved.heroes.length) throw Error('Invalid duel checkpoint');
-  G.time = saved.time;
-  readying.guests = [...saved.waiting];
-  G.run!.duel = { ...saved.turn, setup: duel.setup, score: [...saved.turn.score] };
-  for (const { id, seen, x, z, ...fields } of saved.heroes) {
-    const seat = seats.get(id);
-    if (!seat) throw Error('Missing duel seat');
-    seat.seen = seen;
-    seat.copy.pos.set(x, 0, z);
-    Object.assign(seat.copy, fields);
-  }
-}
-
 function state(): PeerState {
   const r = G.run;
   return {

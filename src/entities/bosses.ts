@@ -12,7 +12,7 @@ const CHUNKS = import.meta.glob('./bosses/*.ts');
 interface BossFile { ready?: Promise<unknown> }
 const chunkOf = (id: EnemyId): string => `./bosses/${FOE_FILE[id]}.ts`;
 
-/** the boss files loaded (or loading) */
+/** the boss files loading (none once here: a fight's save can't hold a promise, server/patch/freeze.ts), and loaded */
 const loading = new Map<string, Promise<void>>();
 const loaded = new Set<string>();
 
@@ -41,6 +41,7 @@ export function loadFoe(id: EnemyId): Promise<void> {
     load = CHUNKS[chunk]().then(async (file) => {
       await (file as BossFile).ready;
       loaded.add(chunk);
+      loading.delete(chunk);
     });
     loading.set(chunk, load);
   }

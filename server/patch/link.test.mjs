@@ -267,7 +267,7 @@ test('two pages start a real fight, move, land a hit and restart with the same s
   b.link.send('ctl', { t: 'inrun' }, b.fs);
   b.link.send('pl', { t: 0, x: 5, z: -1, run: 1 });
   game.advance();
-  assert.equal(game.room.memory.waiting[1].placed[1], 5);
+  assert.equal(game.room.memory.fight.waiting[1].placed[1], 5);
   await game.step(400);
   const snapshots = p => p.heard.filter(m => m.ch === 'w' && m.data.s);
   const worlds = snapshots(a);
@@ -331,7 +331,9 @@ test('a stale save repeats the missing decisions without granting the same wave 
     game.advance();
   }
   assert.ok(a.heard.some(m => m.data.t === 'fight-resumed'));
+  const heard = new Set();
   for (let i = 0; i < 50; i++) {
+    for (const [, seat, [cmd]] of game.room.memory.fight.inputs) heard.add(seat + cmd);
     await game.step(1);
     game.advance();
   }
@@ -341,8 +343,7 @@ test('a stale save repeats the missing decisions without granting the same wave 
     assert.deepEqual(p.closed, []);
   }
   assert.equal(world().r[0], 2);
-  assert.ok(game.room.memory.fight.inputs.some(([, i, [cmd]]) => !i && cmd === 'bank'));
-  assert.ok(game.room.memory.fight.inputs.some(([, i, [cmd]]) => i === 1 && cmd === 'vote'));
+  assert.ok(heard.has('0bank') && heard.has('1vote'), 'both choices were asked again');
   await clearWave(b, 2);
   // A delayed retry from the previous wave cannot bank the remaining hero.
   b.page.send([{ ch: 'ctl', data: { t: 'bank', decision: 1 }, to: b.fs }]);
@@ -436,7 +437,7 @@ test('a split 64-seat start finishes before ready, and a large private world rea
   assert.equal(game.room.memory.running, undefined);
   game.advance();
   assert.deepEqual(game.room.memory.fight.start, start);
-  assert.ok(game.room.memory.waiting[0].ready);
+  assert.ok(game.room.memory.fight.waiting[0].ready);
   assert.ok(Buffer.byteLength(JSON.stringify(world)) > 15000);
   sendReliable(game.room, world, [a.link.self]);
   assert.deepEqual(a.heard, [{ ...world, from: a.fs }]);
@@ -487,6 +488,7 @@ test('64-seat Versus keeps mob controls and partner placement through ten second
     }
     b.link.send('ctl', { t: 'vsc', k: 'run', id, mx: 1, mz: 0, ax: 3, az: 2, m: -1 }, b.fs);
     game.advance(1000 / COOP.sendRate);
+    assert.ok(game.room.memory.fight.inputs.some(row => row[2][0] === 'vsc'), 'the possessed foe is steered');
     await game.step(Math.floor((i + 1) * 30 / COOP.sendRate) - Math.floor(i * 30 / COOP.sendRate));
     for (const p of players) {
       const heard = p.heard.filter(m => m.ch === 'pl');
@@ -503,7 +505,6 @@ test('64-seat Versus keeps mob controls and partner placement through ten second
   assert.equal(game.room.broadcasts - start, rounds * 64);
   assert.ok(players.every(p => !p.closed.length));
   assert.ok(game.room.memory.running);
-  assert.ok(game.room.memory.fight.inputs.filter(row => row[2][0] === 'vsc').length >= rounds);
   t.diagnostic(`${rounds * 64 * 63} partner reports at ${COOP.sendRate} Hz over 300 fight ticks`);
   b.link.leave();
   assert.equal(a.heard.at(-1).data.t, 'vsx');

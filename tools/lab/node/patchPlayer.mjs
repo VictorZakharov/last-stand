@@ -169,8 +169,9 @@ export async function checkPlayer() {
     server.message(room, { id: 'host' }, [{ ch: 'ctl', to: 'guest',
       data: { t: 'depart?', party: ['host', 'guest'], biome: 'crypt', wave: 1 } }]);
     await Promise.all([host, guest].map(p => p.waitForFunction(() => window.readySent, null, { timeout: 24000 })));
-    assert(room.memory.running && room.memory.waiting[0].ready && room.memory.waiting[1].ready);
-    for (const row of Object.values(room.memory.waiting)) assert.notEqual(row.placed?.[3], 1, 'combat started before the server');
+    const { waiting } = room.memory.fight;
+    assert(room.memory.running && waiting[0].ready && waiting[1].ready);
+    for (const row of Object.values(waiting)) assert.notEqual(row.placed?.[3], 1, 'combat started before the server');
     console.log('Both pages entered the Crypt and are waiting for the server');
     for (let i = 0; i < 300 && !room.memory.fight?.loaded; i++) await server.tick(room);
     assert(room.memory.fight?.loaded);

@@ -1,8 +1,8 @@
-// Local Patch trial. The live graph is a cache. Persist only the duel checkpoint, bounded
-// replay and buffered controls as JSON. No callback holds an SDK room or player handle.
+// Local Patch trial. The live graph is a cache. Persist only the fight's last checkpoint, the inputs
+// since and buffered controls as JSON. No callback holds an SDK room or player handle.
 import { expire, FIGHT, forget, messages, sendReliable, updates } from './route.js';
 import { createFight } from './fight.js';
-import { catchUp, input, play, saveStart, step, usable } from './recovery.js';
+import { catchUp, checkpoint, input, marked, play, saveStart, step, usable } from './recovery.js';
 
 const live = new Map();
 
@@ -25,16 +25,16 @@ function numberEvents(counts, events) {
 
 function create(origin) {
   const game = {
-    origin, tick: 0, cursor: 0, events: { clear: 0, next: 0 }, out: [], ids: [], left: new Set(), loading: null, replay: false,
+    origin, tick: 0, cursor: 0, saved: 0, mark: 0, events: { clear: 0, next: 0 }, out: [], ids: [], left: new Set(),
+    loading: null, replay: false,
   };
   const now = () => game.tick * 1000 / 30;
   game.peer = createFight({
     self: FIGHT, now, date: () => origin + Math.floor(now()),
     send(ch, data, to) {
-      if (ch === 'w') {
-        if (data.s) game.world = data.s;
-        if (data.x) numberEvents(game.events, data.x);
-      }
+      if (ch === 'w' && data.x) numberEvents(game.events, data.x);
+      // (all but the answers no input asked for: a greeting, a page's question about foes)
+      if (ch !== 'hello' && data.t !== 'foes') game.mark = marked(game.mark, JSON.stringify([ch, data, to]));
       if (!game.replay || ch === 'hello') game.out.push({ ch, data, to });
     },
   });
@@ -55,7 +55,7 @@ function prepare(game, host, start, players) {
   game.slots = party.map(row => row[1]);
   game.key = versus?.key;
   game.host = host;
-  game.loading = { steps, wait: 0 };
+  game.loading = { steps, wait: 0, naming: null };
   return true;
 }
 
@@ -77,7 +77,7 @@ function current(room) {
     game.replay = save.loaded;
     // A departure since the last periodic save can be missing from the journal.
     for (const [i, id] of game.ids.entries()) {
-      if (!room.players.some(p => p.id === id)) hold(room.memory, i, ['left']);
+      if (!room.players.some(p => p.id === id)) hold(save, i, ['left']);
     }
     if (!game.replay && !room.players.some(p => p.id === game.host)) return cancel(room);
     live.set(room.code, game);
@@ -92,11 +92,17 @@ function current(room) {
 function load(room, game) {
   const pending = game.loading;
   if (pending.wait > 0) { pending.wait--; return; }
+  // (the arena stands: what of it a save can name, the same in the live room and in one made again)
+  if (pending.naming) {
+    if (!pending.naming.next().done) return;
+    game.loading = null;
+    if (!game.replay) ready(room, game);
+    return;
+  }
   for (let i = 0; i < 3; i++) {
     const piece = pending.steps.next();
     if (piece.done) {
-      game.loading = null;
-      if (!game.replay) ready(room, game);
+      pending.naming = game.peer.nameArena();
       return;
     }
     if (piece.value !== 'wall') { pending.wait = 2; return; }
@@ -105,17 +111,18 @@ function load(room, game) {
 
 // Reliable decisions can still be in flight when players receive the pause. Keep one per seat.
 // A disconnect wins. Ignore early decisions during the original arena build.
-function hold(memory, i, action) {
-  const row = (memory.waiting ??= {})[i] ??= {};
+function hold(save, i, action) {
+  if (!save) return;
+  const row = (save.waiting ??= {})[i] ??= {};
   switch (action[0]) {
     case 'left': row.left = true; break;
     case 'inrun': row.ready = true; break;
     case 'pl': row.placed = action; break;
     case 'bank': case 'vote':
-      if (memory.fight?.loaded && row.choice?.[0] !== 'bank') row.choice = action;
+      if (save.loaded && row.choice?.[0] !== 'bank') row.choice = action;
       break;
     case 'died':
-      if (memory.fight?.loaded && memory.fight.start.duel) row.fell = true;
+      if (save.loaded && save.start.duel) row.fell = true;
       break;
     case 'abandon': case 'dquit': case 'returned': row.exit = action; break;
   }
@@ -124,23 +131,21 @@ function hold(memory, i, action) {
 function ready(room, game) {
   const resumed = game.replay;
   game.replay = false;
-  const { waiting, fight } = room.memory;
-  if (fight) {
-    fight.loaded = true;
-    fight.attempts = 0;
-  }
+  const save = room.memory.fight, { waiting } = save;
+  delete save.waiting;
+  save.loaded = true;
+  save.attempts = 0;
   const cleared = resumed && game.peer.state().phase === 'cleared';
   for (const [i, id] of game.ids.entries()) {
     const row = waiting?.[i];
     if (!row || game.left.has(id)) continue;
-    if (row.left) { play(room.memory, game, i, ['left']); continue; }
-    if (row.ready) play(room.memory, game, i, ['inrun']);
-    if (row.placed) play(room.memory, game, i, row.placed);
-    if (row.exit) play(room.memory, game, i, row.exit);
-    else if (row.fell) play(room.memory, game, i, ['died']);
-    else if (cleared && row.choice) play(room.memory, game, i, row.choice);
+    if (row.left) { play(save, game, i, ['left']); continue; }
+    if (row.ready) play(save, game, i, ['inrun']);
+    if (row.placed) play(save, game, i, row.placed);
+    if (row.exit) play(save, game, i, row.exit);
+    else if (row.fell) play(save, game, i, ['died']);
+    else if (cleared && row.choice) play(save, game, i, row.choice);
   }
-  delete room.memory.waiting;
   notify(room, game, resumed ? 'fight-resumed' : 'fight-ready');
 }
 
@@ -157,7 +162,6 @@ function finish(room) {
   live.delete(room.code);
   room.memory.running = false;
   delete room.memory.fight;
-  delete room.memory.waiting;
 }
 
 function cancel(room) {
@@ -183,8 +187,9 @@ function hear(room, player, msg) {
   if (!game) return;
   if (msg.ch === 'ctl' && msg.data?.t === 'fight') {
     if (player.id !== room.host || room.memory.running) return;
-    if (!prepare(game, player.id, msg.data, room.players)) return;
-    saveStart(room.memory, game.origin, player.id, msg.data);
+    const save = saveStart(game.origin, player.id, msg.data);
+    if (!save || !prepare(game, player.id, msg.data, room.players)) return;
+    room.memory.fight = save;
     room.memory.running = true;
     return;
   }
@@ -199,10 +204,10 @@ function hear(room, player, msg) {
     if (state.phase !== 'cleared' || state.heroes.find(p => p.slot === game.slots[i])?.out) return;
   }
   if (game.loading || game.replay) {
-    if (action) hold(room.memory, i, action);
+    if (action) hold(room.memory.fight, i, action);
     return;
   }
-  if (action) play(room.memory, game, i, action);
+  if (action) play(room.memory.fight, game, i, action);
   else if (msg.ch === 'ctl' && msg.data?.t === 'foes?') game.peer.hear('ctl', msg.data, player.id);
   flush(room, game);
 }
@@ -222,8 +227,8 @@ export default {
     if (game.loading && !game.replay && player.id === game.host) return cancel(room);
     const i = game.ids.indexOf(player.id);
     if (i < 0 || game.left.has(player.id)) return;
-    if (game.loading || game.replay) return hold(room.memory, i, ['left']);
-    play(room.memory, game, i, ['left']);
+    if (game.loading || game.replay) return hold(room.memory.fight, i, ['left']);
+    play(room.memory.fight, game, i, ['left']);
     flush(room, game);
   },
   message(room, player, msg) { messages(room, player, msg, hear); },
@@ -235,19 +240,24 @@ export default {
     if (!game) return;
     if (game.loading) {
       load(room, game);
-      if (!game.loading) return game.peer.waitForBosses();
-      return;
+      // (a boss's code on its way when the arena is named would be one more thing in one room than in another)
+      return game.peer.waitForBosses();
     }
     if (game.replay) {
       let done;
       try { done = catchUp(room.memory.fight, game); }
-      catch { cancel(room); return; }
+      catch (error) {
+        console.warn('Fight not recovered: ' + error.message);
+        cancel(room);
+        return;
+      }
       if (done) ready(room, game);
       return game.peer.waitForBosses();
     }
-    const over = step(room.memory, game);
+    const over = step(room.memory.fight, game);
     flush(room, game);
     if (over) finish(room);
+    else checkpoint(room.memory.fight, game);
     return game.peer.waitForBosses();
   },
 };

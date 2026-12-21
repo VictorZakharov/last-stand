@@ -1,34 +1,39 @@
-// The fight owns a graph of meshes, timers and closures. Keep only what went into the seeded
-// simulation, in order. Never keep a reference to the SDK's room or memory between calls.
+// A fight kept through a restart of the room's server: the whole fight written down once a second (`peer.save`) and
+// what the players sent since, in order. Never keep a reference to the SDK's room or memory between calls.
 import { buildId } from './fight.js';
 
-// Leave room in the 512 KB JSON allowance for the last world, buffered controls and metadata.
-// Bound replay work independently of bytes, even for an empty room with no inputs.
-const MAX_BYTES = 400_000, MAX_TICKS = 1800, MAX_INPUTS = 12000;
-const DUEL_INTERVAL = 30;
+/** a checkpoint's pace (ticks), and how long one may be put off before the fight can't be made again (a boss still
+ *  loading, a save refused) */
+export const EVERY = 30;
+const LONGEST_TAIL = 300;
+/** the inputs kept since the last checkpoint, and one fight's whole save (the platform keeps 512 KB of a room) */
+const TAIL_INPUTS = 6000, TAIL_BYTES = 150_000;
+export const MAX_BYTES = 480_000;
+/** a replay's work in one tick: by steps and inputs, as a handler's clock can stand still */
 const STEPS_PER_TICK = 4, INPUTS_PER_TICK = 96;
 const encoder = new TextEncoder();
 const bytes = value => encoder.encode(JSON.stringify(value)).length;
 const countIn = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
 
-export function saveStart(memory, origin, host, start) {
-  const save = { buildId, origin, host, start, loaded: false, ticks: 0, inputs: [], attempts: 0 };
-  save.size = bytes(save);
+/** The save of a fight just asked for, none where even that is too long. */
+export function saveStart(origin, host, start) {
+  const save = { buildId, origin, host, start, loaded: false, ticks: 0, inputs: [], tail: 0, mark: 0, attempts: 0 };
+  save.base = bytes(save);
   // The hero constructor can normalize gear in place. Keep the original command independent.
-  if (save.size <= MAX_BYTES) memory.fight = JSON.parse(JSON.stringify(save));
+  if (save.base <= TAIL_BYTES) return JSON.parse(JSON.stringify(save));
 }
 
 export function usable(save) {
-  if (!save || !Number.isSafeInteger(save.ticks) || save.ticks < 0) return false;
-  if (save.start?.duel) {
-    const tick = save.ticks - save.ticks % DUEL_INTERVAL;
-    if (tick ? save.point?.tick !== tick : save.point !== undefined) return false;
-  } else if (save.point !== undefined || save.ticks > MAX_TICKS) return false;
-  return save.buildId === buildId && Number.isSafeInteger(save.origin) && typeof save.host === 'string'
-    && save.start?.t === 'fight' && typeof save.loaded === 'boolean'
-    && countIn(save.attempts, 1) && countIn(save.size, MAX_BYTES)
-    && Array.isArray(save.inputs) && save.inputs.length <= MAX_INPUTS
-    && (save.loaded || (!save.ticks && !save.inputs.length)) && bytes(save) <= 480_000;
+  if (!save || save.buildId !== buildId || save.lost || !Number.isSafeInteger(save.ticks) || save.ticks < 0) return false;
+  const { point, inputs } = save;
+  if (point !== undefined && !(point && Number.isSafeInteger(point.tick) && point.tick > 0 && point.tick <= save.ticks
+    && typeof point.fight === 'string' && Array.isArray(point.left) && point.events && typeof point.events === 'object')) return false;
+  return save.ticks - (point?.tick ?? 0) <= LONGEST_TAIL
+    && Number.isSafeInteger(save.origin) && typeof save.host === 'string'
+    && save.start?.t === 'fight' && typeof save.loaded === 'boolean' && Number.isSafeInteger(save.mark)
+    && countIn(save.attempts, 1) && countIn(save.tail, TAIL_BYTES)
+    && Array.isArray(inputs) && inputs.length <= TAIL_INPUTS
+    && (save.loaded || (!save.ticks && !inputs.length)) && bytes(save) <= MAX_BYTES;
 }
 
 // Compact the frequent messages. In particular a hero report contains appearance, effects and
@@ -76,61 +81,95 @@ function apply(game, index, action) {
   }
 }
 
-export function play(memory, game, index, action) {
-  const save = memory.fight;
-  if (save) {
+/** A player's `action` heard by the live fight, and kept for its replay. */
+export function play(save, game, index, action) {
+  if (save && !save.lost) {
     const row = [game.tick, index, action];
-    const size = save.size + bytes(row) + 1;
-    // Keep the live match running. Never restore a truncated replay as if it were complete.
-    if (size > MAX_BYTES || save.inputs.length >= MAX_INPUTS) delete memory.fight;
-    else {
-      save.inputs.push(row);
-      save.size = size;
-    }
+    save.tail += bytes(row) + 1;
+    save.inputs.push(row);
+    if (save.tail > TAIL_BYTES || save.inputs.length > TAIL_INPUTS) lose(save);
   }
   apply(game, index, action);
+}
+
+/** The tail is too long to keep: never replay a part of it. The match plays on, and the next checkpoint, which needs
+ *  nothing from before it, makes the save good again. */
+function lose(save) {
+  save.lost = true;
+  save.inputs = [];
+  save.tail = 0;
+  delete save.point;
+}
+
+/** The mark of everything said since the checkpoint, `text` after it (cyrb53, seeded with the mark so far). */
+export function marked(mark, text) {
+  let a = 0xdeadbeef ^ mark, b = 0x41c6ce57 ^ Math.floor(mark / 0x100000000);
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return 4294967296 * (2097151 & b) + (a >>> 0);
 }
 
 function advance(game) {
   game.tick++;
   game.peer.step(1 / 30);
+  // (a step that says nothing still counts: a foe's place shows in what's said later)
+  game.mark = marked(game.mark, JSON.stringify(game.peer.state()));
 }
 
-// Compare the referee's seats, hits and phase and the latest full snapshot before resuming.
-const stamp = (game, state, duel) => JSON.stringify([state, game.world, duel ?? game.events]);
-export function step(memory, game) {
+/** The live fight a step on; whether it's over. */
+export function step(save, game) {
   advance(game);
-  const state = game.peer.state();
-  const save = memory.fight;
   if (save) {
     save.ticks = game.tick;
-    const duel = save.start.duel ? game.peer.duelCheckpoint() : undefined;
-    save.mark = stamp(game, state, duel);
-    // Only the duel referee can be reconstructed without stepping the world. Keep at most a
-    // second of its inputs. A new journal starts exactly after this tick, including any later fall.
-    if (duel && game.tick % DUEL_INTERVAL === 0) {
-      save.point = { tick: game.tick, left: [...game.left], duel };
-      save.inputs = [];
-      save.size = bytes(save);
-    }
-    if ((!duel && game.tick > MAX_TICKS) || save.size > MAX_BYTES || save.mark.length > 20000) delete memory.fight;
+    save.mark = game.mark;
+    if (!save.lost && game.tick - (save.point?.tick ?? 0) > LONGEST_TAIL) lose(save);
   }
-  return state.phase === 'over';
+  return game.peer.state().phase === 'over';
 }
 
-// Replay exactly the saved ticks. Inputs received after the last saved tick belong to the next
-// step and must already be applied at handoff. Never publish historical grants, deaths or loot.
+/** The fight written down where it's due: between two steps, and never while a boss's code is on its way, a promise no
+ *  save can hold. A refused one leaves the last standing, with the inputs since. `room` is what the save may take. */
+export function checkpoint(save, game, room = MAX_BYTES) {
+  const due = game.tick - game.tick % EVERY;
+  if (!save || due <= game.saved || game.peer.bossesLoading()) return;
+  game.saved = due;
+  const { save: fight, problems } = game.peer.save();
+  if (problems.length || save.base + fight.length + 1000 > room) {
+    game.refused = problems[0] ?? `${fight.length} bytes`;
+    return;
+  }
+  game.refused = undefined;
+  save.point = { tick: game.tick, left: [...game.left], events: JSON.parse(JSON.stringify(game.events)), fight };
+  save.inputs = [];
+  save.tail = 0;
+  save.mark = game.mark = 0;
+  delete save.lost;
+}
+
+/** The fight made again a piece a tick: the checkpoint, then exactly the saved ticks. Inputs received after the last
+ *  belong to the next step and must be applied at handoff. Never publish historical grants, deaths or loot. Whether
+ *  it's done. */
 export function catchUp(save, game) {
-  if (save.point && game.tick === 0) {
-    const { tick, left, duel } = save.point;
-    for (const id of left) {
+  const { point } = save;
+  if (point && !game.tick) {
+    game.thaw ??= game.peer.restore(point.fight);
+    if (!game.thaw.next().done) return false;
+    delete game.thaw;
+    for (const id of point.left) {
       if (!game.ids.includes(id)) throw Error('Invalid departed seat');
-      game.peer.left(id);
       game.left.add(id);
     }
-    game.peer.restoreDuel(duel);
-    game.tick = tick;
-    if (tick === save.ticks) verify(save, game);
+    game.tick = point.tick;
+    game.saved = point.tick - point.tick % EVERY;
+    game.events = JSON.parse(JSON.stringify(point.events));
+    game.mark = 0;
+    if (game.tick === save.ticks) verify(save, game);
+    return false;
   }
   let remaining = INPUTS_PER_TICK;
   for (let n = 0; n < STEPS_PER_TICK; n++) {
@@ -151,6 +190,5 @@ export function catchUp(save, game) {
 }
 
 function verify(save, game) {
-  const duel = save.start.duel ? game.peer.duelCheckpoint() : undefined;
-  if (stamp(game, game.peer.state(), duel) !== save.mark) throw Error('Fight diverged');
+  if (game.mark !== save.mark) throw Error('Fight diverged');
 }

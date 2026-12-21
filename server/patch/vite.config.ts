@@ -6,6 +6,8 @@ import { resolve } from 'node:path';
 import { minifySync } from 'rolldown/utils';
 import { mergeConfig, runnerImport, transformWithOxc, type Plugin } from 'vite';
 import fight from '../fight/vite.config.ts';
+import { liftClosures } from './closures.ts';
+import { gameBodies } from './gameBodies.ts';
 import { shareKeys } from './keys.ts';
 import { omitPresentation } from './presentation.ts';
 
@@ -24,7 +26,7 @@ function roomModule(): Plugin {
         resolve(import.meta.dirname, '../../src/world/stumpPool.ts'),
       );
       const sizes = module.stumpPool().map(({ girth, height }) => ({ girth, height }));
-      return { define: { __STUMP_SIZES__: JSON.stringify(sizes) } };
+      return { define: { __STUMP_SIZES__: JSON.stringify(sizes), __REACHES__: JSON.stringify((await gameBodies()).reaches()) } };
     },
     async generateBundle(_, bundle) {
       const chunk = bundle['fight.js'];
@@ -62,8 +64,16 @@ function roomModule(): Plugin {
   };
 }
 
+/** The fight's closures made from a table, so a save can write them down (closures.ts, freeze.ts). */
+function savedClosures(): Plugin {
+  return {
+    name: 'patch-saved-closures',
+    renderChunk: (code) => ({ code: liftClosures(code, process.env.FIGHT_READABLE === '1').code, map: null }),
+  };
+}
+
 export default mergeConfig(fight, {
-  plugins: [omitPresentation(), roomModule()],
+  plugins: [omitPresentation(), savedClosures(), roomModule()],
   resolve: { alias: { './stumpPool': resolve(import.meta.dirname, 'stumps.ts') } },
   define: {
     'import.meta.url': JSON.stringify('about:blank'),

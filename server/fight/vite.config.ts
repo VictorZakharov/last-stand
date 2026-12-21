@@ -30,7 +30,7 @@ const headlessSwaps = (): Plugin => ({
     if (!resolved || resolved.external) return resolved;
     const swap = swapOf(resolved.id.split('?')[0]);
     // (a swap may import the module it stands in for, to keep what the fight reads of it)
-    return swap && swap !== importer.split('?')[0] ? swap : resolved;
+    return swap && swap !== resolve(importer.split('?')[0]) ? swap : resolved;
   },
   generateBundle(_, bundle) {
     // The runtime image receives dist alone. Check lazy boss chunks as well as the entry point.

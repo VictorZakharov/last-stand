@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { parseSync, Visitor } from 'rolldown/utils';
 import type { Plugin } from 'vite';
 import { PROTOCOL } from '../../src/net/protocol.ts';
+import { bodyAlone } from './bodies.ts';
 
 // Resolve by source path after the native worker's swaps, independent of relative import spelling.
 const swaps = new Map<string, string>();
@@ -20,6 +21,7 @@ replaceWith('crowd.ts', [
 replaceWith('display.ts', [
   'core/seeThrough', 'core/sight', 'ui/damageMeter', 'ui/overlay/bars', 'ui/overlay/glyphs', 'ui/overlay/layer',
 ]);
+replaceWith('foeBodies.ts', ['headless/swap/entities/models/hulls', 'headless/swap/entities/models/index']);
 
 // The library exposes every tree through one lookup table. Keep the entries used by either arena.
 // If an arena starts choosing a preset dynamically, keep the complete table until we know its choices.
@@ -51,6 +53,34 @@ function arenaPresets(code: string): string {
   return result;
 }
 
+/** The bosses' files imported with the rest, still handed over as a load that has settled. */
+function bossesAtHand(code: string): string {
+  const glob = "import.meta.glob('./bosses/*.ts')", load = 'CHUNKS[chunk]()';
+  if (!code.includes(glob) || !code.includes(load)) throw new Error('entities/bosses.ts loads its files another way now');
+  return code.replace(glob, "import.meta.glob('./bosses/*.ts', { eager: true })").replace(load, 'Promise.resolve(CHUNKS[chunk])');
+}
+
+/** The leg IK's class exchanged for legs.ts, the gait and the look at a target kept as they are. */
+const legsUnplanted = (code: string, id: string) => swapped(code, id, 'legs.ts', 'LegIK');
+const poolsUndrawn = (code: string, id: string) => swapped(code, id, 'pools.ts', 'AdditivePool');
+const skullsUnmade = (code: string, id: string) => swapped(code, id, 'skulls.ts', 'parts', 'readyBeltSkulls', 'skullRest');
+
+/** The module's classes and functions `names` taken from `file` of this folder instead. */
+function swapped(code: string, id: string, file: string, ...names: string[]): string {
+  const from = JSON.stringify(resolve(import.meta.dirname, file)), left = new Set(names);
+  let out = '', at = 0;
+  for (const node of parseSync(id, code).program.body) {
+    const exported = node.type === 'ExportNamedDeclaration', declared = exported ? node.declaration : node;
+    if (declared?.type !== 'ClassDeclaration' && declared?.type !== 'FunctionDeclaration') continue;
+    const name = declared.id?.name;
+    if (!name || !left.delete(name)) continue;
+    out += `${code.slice(at, node.start)}import { ${name} } from ${from};${exported ? ` export { ${name} };` : ''}`;
+    at = node.end;
+  }
+  if (left.size) throw new Error(`${id} has no ${[...left].join(', ')} to leave out`);
+  return out + code.slice(at);
+}
+
 export function omitPresentation(): Plugin {
   return {
     name: 'patch-presentation',
@@ -62,6 +92,12 @@ export function omitPresentation(): Plugin {
       if (source.endsWith('/@dgreenheck/ez-tree/src/lib/presets/index.js')) return arenaPresets(code);
       // Compute the shared version once at build time. Rooms don't need the list of protocol changes.
       if (source.endsWith('/src/net/protocol.ts')) return `export const PROTOCOL = ${PROTOCOL};`;
+      // One file holds every boss, so nothing is saved by keeping each behind a wrapper of its own (30 KB of them).
+      if (source.endsWith('/src/entities/bosses.ts')) return bossesAtHand(code);
+      if (source.endsWith('/src/entities/models/ik.ts')) return legsUnplanted(code, id);
+      if (source.endsWith('/src/fx/effects.ts')) code = poolsUndrawn(code, id);
+      if (source.endsWith('/src/entities/models/beltSkull.ts')) code = skullsUnmade(code, id);
+      code = bodyAlone(code, id) ?? code;
       const fields = source.includes('/src/data/foes/') ? ['note', 'trophy']
         : source.includes('/src/data/classes/') ? ['desc', 'tagline', 'hall']
         : source.endsWith('/src/data/insights.ts') ? ['facts']
@@ -70,7 +106,7 @@ export function omitPresentation(): Plugin {
         : source.includes('/src/entities/') && code.includes('about:') ? ['about'] : [];
       const effects = /\/src\/(fx|combat)\//.test(source) && code.includes('engine/effects');
       const tree = source.endsWith('/@dgreenheck/ez-tree/src/lib/tree.js');
-      if (!fields.length && !effects && !tree) return;
+      if (!fields.length && !effects && !tree) return code;
       const cuts: [number, number][] = [];
       new Visitor({
         // The headless effects module ignores shader source. Trees never compile their wind shader.

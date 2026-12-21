@@ -3,9 +3,18 @@
 The root AGENTS.md and server/AGENTS.md apply. Build both halves locally with `npm run build:patch`.
 The ordinary web build, fight worker and deployments do not read this folder.
 
+- `bodies.ts` takes a foe's drawn surface out of its model as it is compiled: the joints, the poses and the draws
+  from the run's stream stay. `foeBodies.ts` registers what is left and answers how far a body reaches from sizes
+  `gameBodies.ts` measured on the game's own models while building (`measure.ts`). `bodies.test.mjs` holds every
+  foe's joints against the game's through walks, actions and a fall. A ray meets no surface here, so whatever judges
+  a shot by one must fall back to the body's circle and height.
 - `check-player.mjs` checks the final tree, including both renderers, local typefaces and the combined
   size of the server files. Use `npm run build` too before comparing the two builds in the lab.
-
+- `closures.ts` (with `scopes.ts`) rewrites, before minifying, each function a fight makes that can outlive its call
+  (an effect's update, a timer) as an entry of one table, made by number with what it holds, so a save can write it
+  down. A variable written after such a function holds it becomes a box `{ v }` both share. It also lists the state of
+  the modules that hold any (`STATE`): a new directory with fight state belongs there. Code it can't rewrite fails the
+  build, naming the place.
 - `crowd.ts` keeps JS enemy movement, separation and poses. The native worker has no WASM host and its
   bodyAsOne swap returns no swarm data. Keep the first rig build, even for unpooled foes, for its seeded draws.
 - `display.ts` skips the atlas, health bar art and camera fades. Keep the game's floatText random offsets,
@@ -16,8 +25,17 @@ The ordinary web build, fight worker and deployments do not read this folder.
   of each piece. One packet can reach 120,000 bytes. Check count, order, size and a five-second deadline.
   Never persist partial packets, or hand them to the referee or a player. A broken transfer closes that
   seat. Forwarded peer messages must pass the usual permissions after assembly.
+- `freeze.ts` writes the live fight down as rows and makes it again. The arena is built from the start command on
+  both sides, so its objects are only numbered (`nameArena`), and a save holds what changed in them, what the fight
+  made since, and each foe's body by its kind and its moved joints. Two rooms of one start must hold the same things
+  in the same order: nothing may load in its own time (`skulls.ts` replaces a sculpt that did, `load` in room.js
+  waits for a boss's code first). What it can't write (a promise, an object of a class it can't make) is a `problem`,
+  and the save is refused: `saves.mjs` fails on any. Weak maps and sets are read by asking them of everything saved.
+  `FIGHT_READABLE=1` keeps the names, and `nameOf` says what a number is.
 - `keys.ts` shares repeated property names as constants in the minified fight before hashing. Keep the keys
   themselves intact for computed reads, network messages and recovery. Readable lab profiles skip this pass.
+- `legs.ts`, `pools.ts`, `skulls.ts` stand in for the feet's planting, the effects' draw pools and the Twins' belt
+  skulls. The fight reads none of them.
 - `link.ts` adapts a private SDK room to the game's Link. `openPatchLink(window.patch, { max }, hooks)`
   creates one, `{ code }` joins. Use the returned code, wait for the server hello and handle a live change
   of host separately from a departure. A lost link must close the session. No native relay or local fight
@@ -30,6 +48,12 @@ The ordinary web build, fight worker and deployments do not read this folder.
   A restored save can predate events already seen by a page. Keep its highest clear, next, drop and
   wave reward counts across recovery. Only a new fight-ready resets them. Retry a choice only for the
   same clear. These counters last for one open link. They do not prove a permanent bank deposit.
+- `pack.ts` packs a save's rows in one string, each long number and name once. A crowd's rows took 315 KB as JSON,
+  164 KB packed, and room.memory has 512 KB, written out every second.
+- `played.mjs` plays a scripted fight (four heroes with every kind of blow, falls, votes, two mob players) and plays
+  on from any of its saves beside it, comparing all that is said and the whole state. `saves.mjs` has the cases by
+  arena: a crowd, a hero leaving, every boss the arena has (a new one is met by itself), and a room of 90 s taken up
+  again from a save a second old. A test file is a process: keep each under half a minute, split by arena.
 - `player.config.ts` starts from the web config but serves play.html as index.html in this folder's
   ignored dist. The player build goes first because it clears that folder. The SDK provides rooms at
   runtime. Never switch a web build to Patch with a query parameter. Keep cloud, stats, uploads and the
@@ -42,15 +66,14 @@ The ordinary web build, fight worker and deployments do not read this folder.
   protocol at build time. It reads the tree presets from crypt.ts and forest.ts. If another module starts
   choosing presets, include it too. Keep terrain geometry, random draws and CPU pose scripts. The size test counts
   all the emitted JS together against a decimal MB ([server limits](https://docs.patch.gg/llms.txt)).
-- `recovery.js` keeps the fight command and the validated inputs needed to reproduce the simulation.
-  Replay up to four steps and 96 inputs per tick, discarding historical sends. Compare the last full world
-  and referee state before resuming. A fresh fight needs its own clock and foe ids. Changes to the simulation
-  or handlers invalidate existing saves. A missing record, a mismatch or two interrupted attempts cancel once.
-  Rack duels save the referee every 30 steps and replay only the tail, including inputs between ticks.
-  Rebuild the arena, remove the departed seats, restore the checkpoint and verify before resuming.
-  The 60-second cutoff still applies to waves. A journal also stops at 12,000 inputs or 400,000 bytes.
-  The live fight continues. Never use a partial log. The [SDK](https://docs.patch.gg/game-sdk) can lose
-  the most recent second of changes.
+- `recovery.js` keeps a fight, wave or duel, by one checkpoint a second (`peer.save()`) and the validated inputs since.
+  A restart builds the arena again, takes the checkpoint up a body a tick, then replays the tail at up to four steps
+  and 96 inputs a tick, discarding historical sends. A running mark of all that is said since the checkpoint must come
+  out the same, or the fight is cancelled. There is no bound on how long a fight may last. A tail too long to keep
+  drops the save only until the next checkpoint, which needs nothing before it. A refused checkpoint (a boss loading,
+  a problem, no room for it) leaves the last one standing for ten seconds of tail. A missing record, a mismatch or
+  two interrupted attempts cancel once. Changes to the simulation or handlers invalidate existing saves. The
+  [SDK](https://docs.patch.gg/game-sdk) can lose the most recent second of changes.
 - `room.js` implements the server handlers. Keep SDK room and player handles inside their handler. Only plain
   data belongs in room.memory. This trial handles a single party. Clients should pause combat on
   `fight-recovering` until `fight-ready` (interrupted setup) or `fight-resumed` (ongoing match).
@@ -58,8 +81,8 @@ The ordinary web build, fight worker and deployments do not read this folder.
   to three pieces a tick. Clocks can stand still within a handler. Keep each step bounded by work. Only the
   last placement, ready and exit per member survive setup. Combat starts a tick after `fight-ready`.
   During recovery keep in-flight falls in duels and choices on a cleared wave. Count rewards by clear
-  because their timers can still fire after Continue. Number ordinary drops by the wave's start. Rebuild
-  these counters even on silent replay. The event is `clear`, the phase is `cleared`.
+  because their timers can still fire after Continue. Number ordinary drops by the wave's start. They go
+  with the checkpoint, and a silent replay counts on from it. The event is `clear`, the phase is `cleared`.
 - `route.js` routes both SDK channels. Patch's message handler receives even private sends. Use the SDK's
   player id, honor recipient lists and keep the referee (`$fight`) separate from players. Server messages
   reach the page with a null sender. A forwarded peer message carries its server-assigned sender inside.
@@ -74,6 +97,6 @@ The ordinary web build, fight worker and deployments do not read this folder.
 
 `npm run patch:server` builds into this folder's ignored dist/server. `npm run patch:test` type-checks the
 adapter, tests it with the generated handlers locally and rebuilds the native worker for comparison in both arenas. `npm run lab -- patch`
-reports local cold room CPU for a hero and 63 waiting mob players. Use `--profile` to find costly steps and
-`--recover` for a fresh process restored from JSON. Do not publish this experiment. Long runs, durable
+reports local cold room CPU for a hero and 63 waiting mob players, and what keeping the fight costs. Use `--profile` to find costly steps,
+`--recover` for a fresh process restored from JSON, `--wave 39 --seconds 20` for a crowd. Do not publish this experiment. Durable
 rewards and live sandbox limits need verification first.
