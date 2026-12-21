@@ -91,19 +91,31 @@ export function sheetNotes(sheet) {
 
 /**
  * The pictures two sheets (or two reports with moments) took of the same moment from the same view, paired, each
- * pair named for the verdict.
+ * pair named for the verdict. A moment with several tiles of one view (a film's frames) pairs them in turn, each
+ * named by its place among them: matched by its view alone, every frame was held to the other side's first, and
+ * `sit --ab` of a commit against itself read its films 80 to 96% apart.
  */
 export function picturePairs(before, after) {
   const pairs = [];
   for (const moment of after?.moments ?? []) {
     const other = (before?.moments ?? []).find((candidate) => candidate.label === moment.label);
     if (!other) continue;
-    for (const tile of moment.tiles) {
-      const match = other.tiles.find((candidate) => candidate.view === tile.view);
-      if (match) pairs.push({ name: `${moment.label} / ${tile.view}`, before: match.png, after: tile.png });
+    for (const view of viewsOf(moment.tiles)) {
+      const ours = moment.tiles.filter((tile) => tile.view === view);
+      const theirs = other.tiles.filter((tile) => tile.view === view);
+      const count = Math.min(ours.length, theirs.length);
+      for (let i = 0; i < count; i++) {
+        const nth = ours.length > 1 ? ` ${i + 1}` : '';
+        pairs.push({ name: `${moment.label} / ${view}${nth}`, before: theirs[i].png, after: ours[i].png });
+      }
     }
   }
   return pairs;
+}
+
+/** The views of `tiles`, each once, in their first tile's order. */
+function viewsOf(tiles) {
+  return [...new Set(tiles.map((tile) => tile.view))];
 }
 
 /** Whether a result is a report (page/lab.ts `Report`): its text and the problems it found. */
