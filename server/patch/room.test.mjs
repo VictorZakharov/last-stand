@@ -7,6 +7,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { build } from 'vite';
 import { PROTOCOL } from '../../src/net/protocol.ts';
 import server from './dist/server/room.js';
+import { shareKeys } from './keys.ts';
 
 const folder = new URL('./dist/server/', import.meta.url);
 test('the upload contains only the game and SDK handlers', t => {
@@ -15,6 +16,26 @@ test('the upload contains only the game and SDK handlers', t => {
   const bytes = files.reduce((n, f) => n + statSync(new URL(f, folder)).size, 0);
   t.diagnostic(`${bytes} bytes, ${1_000_000 - bytes} bytes spare`);
   assert.ok(bytes <= 1_000_000, 'combined server source must fit one decimal MB');
+});
+
+test('shared keys preserve methods, local bindings, optional chains and serialized field names', async () => {
+  const source = `
+    export function run($00) {
+      const o = { longFieldName: 1, nestedValue: { longFieldName: 2 },
+        incrementValue() { this.longFieldName += $00; } };
+      o.incrementValue();
+      o.incrementValue();
+      o.incrementValue();
+      o.nestedValue.longFieldName += o.longFieldName;
+      o.nestedValue.longFieldName += o.nestedValue.longFieldName;
+      return [JSON.stringify(o), o['longFieldName'], o?.longFieldName, '.longFieldName'];
+    }
+  `;
+  const packed = shareKeys(source);
+  assert.ok(packed.length < source.length);
+  const { run } = await import('data:text/javascript,' + encodeURIComponent(packed));
+  assert.deepEqual(run(3), ['{"longFieldName":10,"nestedValue":{"longFieldName":24}}', 10, 10, '.longFieldName']);
+  assert.equal(shareKeys('o.onlyUsedOnce()'), 'o.onlyUsedOnce()');
 });
 
 function makeRoom(code, ids = ['host', 'guest'], handlers = server, memory = {}) {
@@ -380,7 +401,7 @@ test('missing, stale, divergent and oversized histories cancel once without gran
 });
 
 // Each run starts with a fresh fight, including its foe ids and module clock.
-test('both arenas match a fresh native worker through the first spawns', { timeout: 30000 }, async t => {
+test('both arenas match a fresh native worker through spawns, damage and a kill', { timeout: 30000 }, async t => {
   await build({ configFile: 'server/fight/vite.config.ts' });
   const game = makeRoom('comparison', ['host']);
   for (const biome of ['forest', 'crypt']) await t.test(biome, async () => {
@@ -392,13 +413,22 @@ test('both arenas match a fresh native worker through the first spawns', { timeo
     for (const [ch, data] of messages) game.say(0, data, ch);
     await game.ready();
     await game.step(300);
-    const worker = new Worker(new URL('./native.worker.mjs', import.meta.url), { workerData: messages });
+    const latest = () => game.sent.findLast(m => m.data.s).data.s;
+    const [id, , , , life] = latest().e[0];
+    const hits = [[[1, id, 3, 0, 0]], [[2, id, 1000, 0, 0]]];
+    game.say(0, hits[0], 'dmg');
+    await game.step(30);
+    assert.equal(latest().e.find(e => e[0] === id)?.[4], life - 3, 'the health bar changed');
+    game.say(0, hits[1], 'dmg');
+    await game.step(30);
+    assert.ok(game.sent.some(m => m.data.x?.some(e => e.k === 'die' && e.id === id)), 'the foe died');
+    const worker = new Worker(new URL('./native.worker.mjs', import.meta.url), { workerData: { messages, hits } });
     let reference;
     try { [reference] = await once(worker, 'message'); }
     finally { await worker.terminate(); }
     const worlds = game.sent.filter(m => m.data.s).map(m => m.data.s);
     assert.ok(reference.at(-1).e.length > 0);
-    assert.equal(worlds.length, 200);
+    assert.equal(worlds.length, 240);
     assert.equal(worlds.length, reference.length);
     worlds.forEach((s, i) => assert.deepEqual(s, reference[i], 'snapshot ' + i));
     game.say(0, { t: 'abandon' });
