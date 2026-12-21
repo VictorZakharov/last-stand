@@ -850,6 +850,21 @@ export class Lab {
   }
 
   /** Sets the run up as `fixture` says and checks that it took (throws if not). Returns what it is, for the report. */
+  /**
+   * The same moment and the same random numbers from here on, however long what came before took: the game's clock
+   * moved on to its next whole `SETUP_TIME`, the random numbers started again and the emitters with them. The clock is
+   * only ever moved forward, so nothing the game stamped with it is left in the future; but a hero built afresh
+   * (`fresh`) has stamped nothing, and starts at the same moment exactly: at the next multiple, the idle's sway came
+   * out a fraction of a millimetre elsewhere, and a run's every number in its last decimal. A measure that waits on
+   * the browser's clock after its set-up (a button held, a door's hold) calls it again once it's done waiting.
+   */
+  sameMoment(fresh = false): void {
+    const later = Math.max(SETUP_TIME, Math.ceil(G.time / SETUP_TIME) * SETUP_TIME);
+    G.time = fresh ? SETUP_TIME : later;
+    window.__labSeed(SETUP_SEED);
+    restartEmitters();
+  }
+
   async setup(given: Fixture = {}): Promise<Record<string, unknown>> {
     // (the hero built afresh unless the command asks for the boot's own (`compiles`): the boot steps the lobby by the
     // browser's time while its warm-ups run, and the boot's hero came to each command in a state of its own, `lab
@@ -893,14 +908,7 @@ export class Lab {
     lookAlong(facing);
     this.model.reset?.();
     this.aim = new Vec3(x + Math.sin(facing) * AIM_AHEAD, 0, z + Math.cos(facing) * AIM_AHEAD);
-    // (the same moment and the same random numbers from here on, however long the run took to start: the clock is
-    // only ever moved forward, so nothing the game stamped with it is left in the future; but a hero built afresh
-    // has stamped nothing, and starts at the same moment exactly: at the next multiple, the idle's sway came out a
-    // fraction of a millimetre elsewhere, and a run's every number in its last decimal)
-    const later = Math.max(SETUP_TIME, Math.ceil(G.time / SETUP_TIME) * SETUP_TIME);
-    G.time = fixture.fresh ? SETUP_TIME : later;
-    window.__labSeed(SETUP_SEED);
-    restartEmitters();
+    this.sameMoment(fixture.fresh);
     // (standing a moment: what was still moving as the run started, the camera gliding in and the hero settling on
     // his spot, comes to rest, so it reaches the measure the same however many frames the start took)
     await this.step(SETTLE_FRAMES);

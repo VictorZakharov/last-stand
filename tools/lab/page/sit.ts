@@ -44,6 +44,7 @@ import { FRAMED_MOST, neckOnScreen, type Framed } from './sitFraming';
 import { toLobby } from './hallMoves';
 import * as village from '../../../src/game/village';
 import { enterRoom } from '../../../src/game/rooms';
+import { heldHour, holdHour } from '../../../src/game/clock';
 import type { RoomId } from '../../../src/data/houses';
 import { coopOpen } from '../../../src/ui/coop';
 
@@ -337,7 +338,21 @@ interface Read {
 }
 
 /** Runs `lab sit`. */
+/** the village's hour its seats are sat on at (`holdHour`), as `tour` stands in it: followed, the village was lit
+ *  for the browser's own clock, and two runs minutes apart pictured the moon's shadows elsewhere on the paving */
+const SIT_HOUR = 16;
+
 export async function sit(lab: Lab, options: SitOptions): Promise<Report> {
+  const before = heldHour();
+  holdHour(SIT_HOUR);
+  try {
+    return await sitAtHour(lab, options);
+  } finally {
+    holdHour(before);
+  }
+}
+
+async function sitAtHour(lab: Lab, options: SitOptions): Promise<Report> {
   const text: string[] = [`the ${lab.player.cls.id} sitting`];
   const problems: string[] = [];
   const moments: Pictured[] = [];
@@ -1084,6 +1099,10 @@ export async function showPlace(lab: Lab, c: SeatCase, fixture: Fixture): Promis
     // (the lobby dresses him in his profile's gear as it shows)
     lab.wield(fixture);
     if (c.room) await intoRoom(lab, c.room);
+    // (the run left by Abandon held for the browser's time, and the frames till the lobby showed counted as the browser
+    // gave them: the sit began at another moment of the game's clock each run, the wind's sway, the puddles' glint and
+    // the films' frames with it, and `sit --ab` of a commit against itself pictured all 62 of its pictures apart)
+    lab.sameMoment();
     return;
   }
   if (G.arena.biome !== c.place) G.arena.setBiome(c.place);
