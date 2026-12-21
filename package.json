@@ -2,7 +2,7 @@
   "name": "last-stand",
   "version": "0.1.0",
   "private": true,
-  "description": "Last Stand - a 3D wave-survival ARPG arena in the browser (Three.js)",
+  "description": "Last Stand - a 3D wave-survival ARPG in the browser powered by Bulwark",
   "type": "module",
   "scripts": {
     "dev": "vite",
