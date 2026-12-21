@@ -21,12 +21,15 @@ away with a 403 till the relay was deployed again), holds 4 peers a room, caps e
   service started last, a later one taking over and an earlier one turned away (4009
   `older`), so the old service of a deploy never takes the relay back from the new (`server/fight/AGENTS.md`). A room's host asks `{ t: 'fight?' }`
   (only the host may; `n` 1 asks for the room's second, for a room past four whose portal groups fight apart:
-  relay v5, which also copies a message whose `to` is a list to each it names, at most 8); the relay asks the
+  relay v5, which also copies a message whose `to` is a list to each it names, up to `ROOM_MOST`); the relay asks the
   service `{ t: 'open', room, ask, n }` and passes its answer back
   (`{ t: 'fight', ok, why }`; no service, or none within 8 s, a no). The service's worker joins the room at
   `/room/<app>/<code>?id=..&fs=1` with no `Origin`, proved by the same token, and only into a room whose host asked.
   Such a peer is marked to the games (`hi.fs`, `join.fs`), which take no player of it, and counts in no room's
   players (`fights.players`: a room for two holds its two players and its server). `faults.counted` (the server
   counted) is the lab's canary. Tests: `test/fights.test.mjs`; `lab fightservice` end to end.
+- `relay.mjs` uses `ROOM_MOST` for recipient lists too. A Versus leader can address all 63 guests in one update.
+  The old limit of eight dropped the update for 55 of them. The 64-player socket test in `test/rooms.test.mjs`
+  follows a targeted update with a broadcast so each guest can tell if it missed the first.
 - `startRelay(options)` runs it in-process (the tests and `lab rooms`); run as a script it's the deploy's. `faults` (`anyPassword`, `listPrivate`, `holdLeft`) are the lab's canaries alone, never set by the deploy. Tests: `npm run relay:test` (once: `npm ci --prefix server/relay`), through real sockets; the PR build runs them. Its one secret is `FIGHT_TOKEN` (Dokci's `LS_FIGHT_TOKEN`, optional); the image copies `rooms.mjs`, `agents.mjs`,
   `fights.mjs` and `heirs.mjs`.

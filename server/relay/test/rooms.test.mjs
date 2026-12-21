@@ -24,12 +24,13 @@ test('an eight-player village lists every guest and refuses a ninth', async () =
   } finally { for (const p of peers) p.ws.close(1000); }
 });
 
-test('a room of 64 holds 64 and refuses the 65th, and its hi says so', async () => {
+test('a room of 64 delivers a Versus update to all 63 guests and refuses the 65th player', async () => {
   const { code, host } = await openRoom({ pub: true, max: ROOM_MOST });
   const peers = [host];
   try {
     for (let i = 1; i < ROOM_MOST; i++) peers.push(connect(code, 'villager' + i));
-    const his = await Promise.all(peers.slice(1).map((peer) => peer.t('hi')));
+    const guests = peers.slice(1);
+    const his = await Promise.all(guests.map((peer) => peer.t('hi')));
     assert.ok(his.every((hi) => hi.table === ROOM_MOST));
     const listing = await list();
     assert.equal(listing.most, ROOM_MOST);
@@ -37,6 +38,13 @@ test('a room of 64 holds 64 and refuses the 65th, and its hi says so', async () 
     assert.equal(listed.max, ROOM_MOST);
     assert.equal(listed.players, ROOM_MOST);
     assert.equal((await connect(code, 'extra').t('denied')).why, 'full');
+
+    // A broadcast follows the group's update on the same sockets, so a missed update shows up without a timeout.
+    host.send({ ch: 'w', d: 1, to: his.map(hi => hi.self) });
+    host.send({ ch: 'w', d: 2 });
+    const first = await Promise.all(guests.map(peer => peer.next(m => m.ch === 'w')));
+    const missed = his.filter((_, i) => first[i].d !== 1);
+    assert.equal(missed.length, 0, `${missed.length} guests missed the group update, starting at ${missed[0]?.self}`);
   } finally { for (const p of peers) p.ws.close(1000); }
 });
 

@@ -29,8 +29,6 @@ import {
  *  (fights.mjs), 4 a room handed on as its host leaves (heirs.mjs), 5 a message sent to a list of peers (`to`: a
  *  group's fight, one send of its leader's in place of one a member) and more than one fight server a room */
 export const RELAY_VERSION = 5;
-/** the most peers one message may name: a room's most */
-const TO_MOST = 8;
 
 /** Origins from a comma-separated list, a `*` standing for one DNS label's worth (`https://pr-*.ls.wellscoped.dev`:
  *  each PR's preview, at a host of its own), as something with `has(origin)` and the list as `names`. */
@@ -144,9 +142,9 @@ export function startRelay({
 
   function send(peer, msg) { if (peer.ws?.readyState === 1) peer.ws.send(msg); }
   function others(room, id, msg) { for (const [pid, p] of room.peers) if (pid !== id) send(p, msg); }
-  /** A message to each peer a list names, once each, the sender and any past `TO_MOST` left out. */
+  /** A Versus group can name the whole room. Skip the sender and send once per peer. */
   function toEach(peers, id, to, msg) {
-    const named = new Set(to.slice(0, TO_MOST).filter((pid) => typeof pid === 'string' && pid !== id));
+    const named = new Set(to.slice(0, ROOM_MOST).filter((pid) => typeof pid === 'string' && pid !== id));
     for (const pid of named) {
       const p = peers.get(pid);
       if (p) send(p, msg);
