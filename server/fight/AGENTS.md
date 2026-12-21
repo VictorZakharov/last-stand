@@ -8,15 +8,11 @@ it beside the relay. The rules across the game are the [root AGENTS.md](../../AG
 the servers' [`server/AGENTS.md`](../AGENTS.md).
 
 - `vite.config.ts`: the server's build alone. Its plugin resolves every import of `src/<path>` to
-  `src/headless/swap/<path>` where one stands; the game's own aliases it needs (ez-tree from its source) and defines
-  (`__BUILD__`, `__DEV_TOOLS__` off) are set here, not taken from the game's config, whose plugins are the page's.
-  It bundles three too (`ssr.noExternal`) and minifies, with a source map for the server's stacks: every room loads
-  the code again in its worker, and three left outside loaded its whole builds (WebGPU and TSL among them) as source
-  a room kept, 13.5 MB of a room's buffers against 3.7 then. `FIGHT_READABLE=1` builds it unminified, its names kept
-  (`lab fight --weigh` names what a room holds by them). What's in it is weighed by `lab fight` itself
-  (`tools/lab/node/fightCode.mjs`, by source off the maps): 1.0 MB, three's core 0.24 of it, failing past 1.25 or with
-  three's WebGPU build or its node language in it (2.5 MB with them and the heroes' models, which the server never
-  builds: `src/headless/swap/entities/models/index.ts`).
+  `src/headless/swap/<path>` where one stands. The server and page both use `scripts/ezTree.ts` to build the
+  Thornwood with Bulwark. The server once resolved ez-tree's peer to real Three.js and bundled its core. Sharing
+  the page's adapter cut the worker from 1,226,192 to 1,075,277 bytes. A build fails on any Three.js module,
+  including an external import. `lab fight` checks the source maps for it too and holds the 1.25 MB budget.
+  `FIGHT_READABLE=1` keeps names for `lab fight --weigh`.
 - `vite.contexts.config.ts`: the same build as one script with no imports (`dist/contexts/fight.cjs`, the boss chunks
   inlined), for rooms run as V8 contexts of one worker (`lab fight --pack`). Built after `vite.config.ts`, whose build
   empties `dist/`. Packed four to a worker, rooms held 37 MB of the process each against 43 a worker each (24 against

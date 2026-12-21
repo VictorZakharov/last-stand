@@ -10,6 +10,7 @@
 !tsconfig.json
 !src/
 !public/
+!scripts/ezTree.ts
 !scripts/landing.ts
 !scripts/pwa.ts
 !server/game-preview/nginx.conf

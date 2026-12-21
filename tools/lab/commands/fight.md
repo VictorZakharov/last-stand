@@ -12,9 +12,8 @@ at him are judged on his own game), spawns the wave's foes in a ring 12 m out an
 It first weighs the server's code (`node/fightCode.mjs`): every built file's bytes charged to the source they were
 built from, off the build's source maps, by package and directory and its largest modules. A room holds its code's
 text on its heap (V8 keeps a script's source for its lazy compiles), so what the fight never runs costs every room
-its bytes all the same. It fails past `CODE_BUDGET_MB` (1.25 MB) or with three's WebGPU build or its node language in
-it (`NEVER_IN_CODE`): both were in (0.7 MB), and the heroes' models, hands and heads (0.4), 2.5 MB in all; now 1.0,
-three's core 0.24 of it.
+its bytes all the same. It fails past `CODE_BUDGET_MB` (1.25 MB) or with any part of Three.js. The dedicated
+build once included its core through ez-tree. Sharing the browser's Bulwark adapter cut about 151 KB.
 
 It says, a room a line, the bundle's load, the battleground's build, the step's median, 90th percentile and most, the
 room's own heap kept (its garbage collected) and before, and how many of its foes alive came within 4 m of the hero;

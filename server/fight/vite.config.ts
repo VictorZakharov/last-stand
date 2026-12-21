@@ -6,12 +6,11 @@ import { defineConfig, type Plugin } from 'vite';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { relative, resolve } from 'node:path';
+import { bulwarkTrees, treeAliases } from '../../scripts/ezTree.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const SRC = resolve(ROOT, 'src');
 const SWAPS = resolve(SRC, 'headless', 'swap');
-// (ez-tree from its source, as the game's build takes it: vite.config.ts)
-const EZ_TREE = resolve(ROOT, 'node_modules/@dgreenheck/ez-tree/src/lib/index.js');
 
 /** The swap standing in for the source module at `file`, if there is one. */
 function swapOf(file: string): string | null {
@@ -39,9 +38,8 @@ export default defineConfig({
   root: ROOT,
   logLevel: 'warn',
   publicDir: false,
-  plugins: [headlessSwaps()],
-  resolve: { alias: { 'ez-tree': EZ_TREE } },
-  ssr: { noExternal: ['three'] },
+  plugins: [bulwarkTrees(), headlessSwaps()],
+  resolve: { alias: treeAliases },
   define: { __BUILD__: JSON.stringify({ ref: 'fight', time: '' }), __DEV_TOOLS__: 'false' },
   build: {
     ssr: 'src/headless/fight.ts',
