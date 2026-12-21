@@ -1,4 +1,4 @@
-// Loading screen. The markup and styles are inline in index.html so it paints before the
+// Loading screen. The markup and styles are inline in play.html so it paints before the
 // bundle has loaded; boot() reports its steps here and yields so each one gets painted.
 import { AHEAD } from '../engine/pipelinesAside';
 import { TIPS } from '../data/tips';
@@ -21,43 +21,44 @@ function showTip(): void {
 /** each step the loading screen showed and when (the page's clock, ms), for the perf report's boot */
 export const loadingSteps: { at: number; label: string }[] = [];
 
-// The compositor keeps all six transforms moving together through long tasks.
-const TRAVEL_MS = 1000;
+// All six transforms travel together on the compositor. A new transition during a long task can start
+// behind the last frame the compositor already showed. Let each short glide finish before the next.
+const TRAVEL_MS = 250, FINISH_MS = 350;
 let returning = false, visibleAt = 0;
 let waitingForHero: (() => boolean) | undefined;
-let update: number | undefined;
+let update = 0, nextEstimate = 0;
 let active: LoadingStep = 'Forging the arena', began = 0, completed = 0, target = 0.025;
 
-function advance(progress: number, transition = ''): void {
-  const root = document.getElementById('loading');
-  if (!root || progress <= target) return;
+const gliding = (): boolean => el().querySelector('.ld-fill')!.getAnimations().length > 0;
+
+function advance(progress: number, ms: number): void {
+  if (progress <= target) return;
+  const root = el();
   target = progress;
-  for (const layer of root.querySelectorAll<HTMLElement>('.ld-window, .ld-window canvas, .ld-fill')) {
-    layer.style.transition = transition;
-  }
+  root.style.setProperty('--travel', `${ms}ms ${progress === 1 ? 'ease-out' : 'linear'}`);
   root.style.setProperty('--p', String(progress));
 }
 
-// Keep estimating through the covered draws. Only loadingDone can reach the crystal.
-function paceBar(): void {
-  if (target === 1) return;
-  clearTimeout(update);
-  const next = performance.now() + TRAVEL_MS;
-  const share = loadingFraction(active, returning, !!AHEAD.boot,
-    next - visibleAt, next - began, completed, plainExit() ? 0 : REVEAL_AT * 1000, waitingForHero?.());
-  advance(share, `transform ${TRAVEL_MS}ms linear`);
-  update = window.setTimeout(paceBar, TRAVEL_MS * 0.75);
+// Read the latest phase and pipeline progress together, even when several changed during one glide.
+function paceBar(now: number): void {
+  if (now >= nextEstimate && !gliding()) {
+    nextEstimate = now + TRAVEL_MS;
+    const share = loadingFraction(active, returning, !!AHEAD.boot,
+      nextEstimate - visibleAt, nextEstimate - began, completed, plainExit() ? 0 : REVEAL_AT * 1000, waitingForHero?.());
+    advance(share, TRAVEL_MS);
+  }
+  update = requestAnimationFrame(paceBar);
 }
 
 AHEAD.progress = share => {
   if (target === 1 || !began || share <= completed + 0.05) return;
   completed = Math.min(1, share);
-  paceBar();
 };
 
 export function startLoading(saved: boolean): Promise<void> {
   returning = saved;
   visibleAt = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? performance.now();
+  update = requestAnimationFrame(paceBar);
   return loadingStep('Forging the arena');
 }
 
@@ -71,7 +72,6 @@ export async function loadingStep(label: LoadingStep, heroPending?: () => boolea
   if (!tipTimer) { showTip(); tipTimer = window.setInterval(showTip, 6000); }
   sub().textContent = label;
   recorder.bootStep(label);
-  paceBar();
   await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r)));
 }
 
@@ -126,8 +126,8 @@ export function loadingDone(onReveal: () => void): void {
   const l = el();
   // The village and hall can take seconds to draw. Overlap only the smooth-frame check
   // with the last 350 ms of travel, once the opening scene is ready.
-  clearTimeout(update);
-  advance(1);
+  cancelAnimationFrame(update);
+  l.classList.add('settling');
   const plain = plainExit();
   const sparkMs = plain ? 0 : 300;
   if (plain) dropWind();
@@ -142,11 +142,14 @@ export function loadingDone(onReveal: () => void): void {
   // (`loaded`: the turn notice's styles read it, never `body:has(> #loading)`: ui/shownMark.ts)
   const leave = (): void => { l.remove(); document.body.classList.add('loaded'); resolveLeft(); };
   const tick = (now: number): void => {
+    // Spend the rest of the same 350 ms on the final stretch, including any glide still in flight.
+    const due = now - start >= MAX_WAIT_MS - sparkMs;
+    if (target < 1 && (due || !gliding())) advance(1, Math.max(0, FINISH_MS - (now - start)));
     smooth = now - last < SMOOTH_MS ? smooth + 1 : 0;
     last = now;
     // Settle before the spark. A slow frame during the flash mustn't restart the wait.
     const settled = smooth >= SMOOTH_FRAMES && blow !== undefined;
-    if (!chargedAt && now - start >= 350 && (settled || now - start >= MAX_WAIT_MS - sparkMs)) {
+    if (!chargedAt && now - start >= FINISH_MS && (due || (settled && target === 1 && !gliding()))) {
       l.classList.add('charged');
       chargedAt = now;
     }
@@ -179,7 +182,7 @@ export function loadingDone(onReveal: () => void): void {
 }
 
 export function loadingFailed(err: unknown): void {
-  clearTimeout(update);
+  cancelAnimationFrame(update);
   clearInterval(tipTimer);
   el().classList.add('failed');
   const message = err instanceof Error ? err.message : String(err);
