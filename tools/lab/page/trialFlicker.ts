@@ -17,6 +17,12 @@ const SLICE = /^rock \d+$/;
  *  slice cut is still whole in its own frame and its twin drawn from the next) */
 const EASED_WITHIN = 3;
 const SWITCHES_MOST = 2;
+/** every how many frames of the slow turn are pictured (20 degrees): from play, a strip at the rock's foot left of
+ *  the arch came and went as it turned ("dude, come on"), which no picture at a quarter turn showed */
+const PICTURED_EVERY = 10;
+
+/** A picture of the slow turn, at its degrees from where it began. */
+export type TurnPicture = (degrees: number) => Promise<void>;
 
 /** Where a slice switched in a slow turn (the turn's degrees from where it began), and whether it eased there. */
 interface Switch {
@@ -42,8 +48,9 @@ function twinsShown(): Set<string> {
   return shown;
 }
 
-/** The camera turned once round him from `from` (radians), a step a frame, each slice's cut read every frame. */
-export async function slowTurn(lab: Lab, from: number): Promise<SlowTurn> {
+/** The camera turned once round him from `from` (radians), a step a frame, each slice's cut read every frame, and
+ *  pictured every `PICTURED_EVERY` frames where `picture` is given. */
+export async function slowTurn(lab: Lab, from: number, picture?: TurnPicture): Promise<SlowTurn> {
   const switches: SlowTurn = new Map();
   // (the fades let go, as in play: the rest of the command reads the cut held at once)
   holdCutFades(false);
@@ -63,6 +70,7 @@ export async function slowTurn(lab: Lab, from: number): Promise<SlowTurn> {
         if (before.has(name) !== now.has(name)) found.push({ name, frame: easing.length - 1, degrees });
       }
       before = now;
+      if (picture && frame % PICTURED_EVERY === 0) await picture(degrees);
     }
     for (const { name, frame, degrees } of found) {
       const eased = easing.slice(frame, frame + EASED_WITHIN + 1).some((shown) => shown.has(name));

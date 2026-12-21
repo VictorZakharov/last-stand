@@ -28,6 +28,8 @@ import { intoChamber } from './trialTunnel';
 import { holdCutFades } from './trialFades';
 import { flickered, slowTurn, slowTurnLine } from './trialFlicker';
 import { shaftCanary, shaftRead } from './trialShaft';
+import { LEFT_OUT, blinksLine, reliefTakenOut, shineTakenOut, sweepBlinks, type Blinks, type LeftOut }
+  from './trialBlink';
 
 /** A spot from play: where he stands (x, z), the way he faces, the zoom from above and the turns of the camera. */
 interface Spot {
@@ -49,6 +51,9 @@ interface Spot {
   /** whether the camera is turned once round him slowly first, each slice's cut read every frame (from play,
    *  beside the arch either side: "if you rotate camera here, you will see flicker in this area") */
   slow?: true;
+  /** the camera's turn from its facing swept half a degree a frame first, its pixels that blink read (radians, from
+   *  and to: `trialBlink.ts`), with each of the room's parts that may blink left out in turn */
+  blink?: [number, number];
 }
 
 /** What a turn reads, each held to its limit, a canary planted for each */
@@ -71,6 +76,9 @@ const ON_THE_STEPS = 'on the steps, turned round';
 const IN_THE_MOUTH = 'in the mouth, from the steps';
 /** the spot whose camera stands in the shaft of light over the stone */
 const SHAFT_SPOT = 'before the stone, facing the portal';
+/** frames the way back holds still at its end, as the slices it brought back fade in to whole (2.2 a second:
+ *  some 27 frames at the lab's 60) */
+const HELD_BACK = 40;
 /** the spots, as the owner's pictures stood */
 const SPOTS: readonly Spot[] = [
   { name: 'before the mouth', at: [-1.5, TUNNEL.mouth - 3.5], facing: 0, zoom: 0.6, turns: 8, rockMost: 0.15 },
@@ -98,6 +106,11 @@ const SPOTS: readonly Spot[] = [
     rockMost: 0.3, slow: true },
   { name: 'right of the arch, turned slowly', at: [2.6, TUNNEL.mouth - 1.4], facing: 0, zoom: 0.45, turns: 4,
     rockMost: 0.3, slow: true },
+  // (from play, at the arch's foot, the wall left of it running down the screen's left: as the view turned between
+  // the camera's yaw 2.33 and 2.18 the wall there went from lit to cut, its ghost foot a strip along it, "dude, come
+  // on", "main thing flicker is here only"; his place and camera as his game read them, `lab join look`)
+  { name: 'at the arch\'s foot, turned slowly', at: [-0.1, TUNNEL.mouth - 0.15], facing: 2.33 - Math.PI, zoom: 0.75,
+    turns: 4, rockMost: 0.3, slow: true, blink: [0.15, -0.3] },
   // (from play, facing the portal from the floor before the stone, the camera in the shaft of light over it:
   // "also found some geometry poking my eyes", "its the beam from above")
   { name: SHAFT_SPOT, at: [-0.5, 8], facing: 0, zoom: 0.7, turns: 4, rockMost: 0.3 },
@@ -257,6 +270,21 @@ async function sweptRound(lab: Lab, from: number, to: number): Promise<Swept> {
   return swept;
 }
 
+/** What of the slices' look is taken out for a sweep of its own, by name, and how (each gives the call that puts
+ *  it back): a blink that goes with it is its. */
+const TAKEN_OUT: [string, () => () => void][] = [
+  ['relief', reliefTakenOut],
+  ['shine', shineTakenOut],
+];
+
+/** A sweep from `from` to `to` begun from the view at `from` settled, as every forward sweep is, so they compare:
+ *  begun where the last one ended, its first frames read the cut coming back over the whole turn. */
+async function settledSweep(lab: Lab, from: number, to: number, part: LeftOut | null = null): Promise<Blinks> {
+  faceCamera(from);
+  await lab.step(SETTLE);
+  return sweepBlinks(lab, from, to, part);
+}
+
 /** One spot: each turn pictured a few frames in and settled, and the rock over the view and the air read settled. */
 async function pictureSpot(lab: Lab, spot: Spot, out: Pictured[], read: SpotsRead): Promise<void> {
   await stand(lab, spot.at, spot.facing);
@@ -265,8 +293,41 @@ async function pictureSpot(lab: Lab, spot: Spot, out: Pictured[], read: SpotsRea
   settleCamera(G.player.pos);
   await lab.step(SETTLE);
   const name = spot.name.replace(/\W+/g, '-');
+  if (spot.blink) {
+    const [from, to] = spot.blink.map((turn) => spot.facing + turn);
+    const all = await settledSweep(lab, from, to);
+    read.lines.push(blinksLine(`${spot.name}, swept`, all));
+    out.push(all.map, all.film);
+    if (all.handover) out.push(all.handover);
+    // (and back: the slices the way out cut come back, as play saw them flicker "right before it becomes solid")
+    faceCamera(to);
+    await lab.step(SETTLE);
+    const back = await sweepBlinks(lab, to, from, null, HELD_BACK);
+    read.lines.push(blinksLine(`${spot.name}, swept back`, back));
+    out.push(back.map, back.film);
+    if (back.handover) out.push(back.handover);
+    for (const [what, takeOut] of TAKEN_OUT) {
+      const putBack = takeOut();
+      try {
+        const swept = await settledSweep(lab, from, to);
+        read.lines.push(blinksLine(`${spot.name}, swept with the slices' ${what} taken out`, swept));
+        out.push(swept.map, swept.film);
+      } finally {
+        putBack();
+      }
+    }
+    for (const part of LEFT_OUT) {
+      const without = await settledSweep(lab, from, to, part);
+      read.lines.push(blinksLine(`${spot.name}, swept without ${part.name}`, without));
+      out.push(without.map);
+    }
+  }
   if (spot.slow) {
-    const turn = await slowTurn(lab, spot.facing);
+    const pictured = async (degrees: number): Promise<void> => {
+      putAway();
+      out.push(await lab.screenNow(`${name}-slow-${degrees}`, [`${spot.name}, turning slowly at ${degrees}`]));
+    };
+    const turn = await slowTurn(lab, spot.facing, pictured);
     read.lines.push(slowTurnLine(spot.name, turn));
     const often = flickered(turn);
     if (often.length > 0) read.problems.flicker.push(`${spot.name}: turned slowly, ${often.join(', ')} cut`);
