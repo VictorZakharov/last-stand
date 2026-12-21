@@ -164,7 +164,7 @@ export function tunnelFloor(x: number, z: number): number {
 }
 
 /** The floor's height at (x, z) as drawn (m): the tunnel's steps down and the old stair up's, the chamber's floor 0.
- *  For the rock cut away over them from above (`RoomSight.floorAt`, the houses' rule's floors map). */
+ *  For the rock cut away over them from above (`AreaSight.floorAt`, the houses' rule's floors map). */
 export function floorDrawn(x: number, z: number): number {
   const drawn = tunnelFloor(x, z);
   if (drawn < TUNNEL.rise || x >= UP_STAIR.from) return drawn;

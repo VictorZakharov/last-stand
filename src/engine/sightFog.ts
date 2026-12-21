@@ -14,7 +14,9 @@ const FLOATS = 16;
 export class SightFog {
   private readonly numbers = new Float32Array(FLOATS);
   private readonly none = new Uint16Array(0);
-  /** the roofs' map as last handed over */
+  /** One stream per engine. Starting a tape needs a full snapshot even if the player hasn't moved. */
+  private recipient: Core['engine'] | null = null;
+  private cast = -1;
   private roofs = -1;
   /** the roofs' map with the floors' heights, two bytes a texel (Bulwark's `set_sight_roofs`) */
   private both: Uint8Array | null = null;
@@ -38,14 +40,26 @@ export class SightFog {
     n[14] = TUNE.sightOffFace;
     // (how much of what's unseen goes black, Bulwark's `sight[3].w`)
     n[15] = hides;
+    const engine = this.core.engine;
+    if (this.recipient !== engine) {
+      this.recipient = engine;
+      this.cast = this.roofs = -1;
+    }
     const roofs = SIGHT.tSightRoofs.value as DataTexture;
     if (on > 0 && roofs.version !== this.roofs) {
       this.roofs = roofs.version;
-      this.core.engine.set_sight_roofs(this.withFloors(roofs.image.data as Uint8Array), roofs.image.width);
+      engine.set_sight_roofs(this.withFloors(roofs.image.data as Uint8Array), roofs.image.width);
       this.core.freshViews();
     }
-    const rays = (SIGHT.tSight.value as DataTexture).image.data as Uint16Array;
-    this.core.engine.set_sight(n, on > 0 ? rays : this.none);
+    // Bulwark retains both rows for its GPU map and its CPU particle test. Only the numbers (e.g. a
+    // doorway still opening) need to cross the bridge while the 16 KiB strip hasn't changed.
+    const rays = SIGHT.tSight.value as DataTexture;
+    const changed = on > 0 && rays.version !== this.cast;
+    engine.set_sight(n, changed ? rays.image.data as Uint16Array : this.none);
+    if (changed) {
+      this.cast = rays.version;
+      this.core.freshViews();
+    }
   }
 
   /** The roofs' map as the engine takes it: alone, or with the floors' heights as each texel's second byte. */

@@ -27,7 +27,7 @@ import { crystalCluster, crystalMaterial, crystalTip, growingFrom, growsOn, type
 import { bracket, lantern, lanternGlass } from '../trials/lantern';
 import { dressedBlock } from '../trials/dressed';
 import { buildPortal } from '../trials/portal';
-import { fadeTwin } from '../trials/cutFade';
+import { fadeTwin } from '../../core/cutFade';
 import { buildTunnel } from '../trials/tunnel';
 import { anyTurn, boulderSize, rockSpire, weatheredBoulder } from '../trials/boulders';
 import { brokenFlags } from '../trials/flags';

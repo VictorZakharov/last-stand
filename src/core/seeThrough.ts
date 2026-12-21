@@ -44,7 +44,7 @@ interface Kind {
    *  its most): past them the ground is the village's, 0 */
   floorBoxes?: readonly (readonly [number, number, number, number])[];
   /** of `cover`: its floor read off the sight's map of the floors' heights (`sightWalls`' `floorAt`, a room's
-   *  `RoomSight.floorAt`), where the eye's line through it ends: a place of many floors, a tunnel's steps and a stair
+   *  `AreaSight.floorAt`), where the eye's line through it ends: a place of many floors, a tunnel's steps and a stair
    *  up out of it (Bulwark's `floor_past_map`). `floor` is then the lowest of them */
   floorMap?: boolean;
   /** of `cover`, a roof: the room it roofs (its least x and z, its most). While he stands in it all of the roof
@@ -233,12 +233,12 @@ const kinds = {
     roofs: HALL_IN },
   /** the other roofs: as what's built, and a ghost from above (`ROOF_GHOST_ABOVE`) */
   roof: { k: ROOF_K, minY: PROP_MIN_Y, across: PROP_ACROSS_NOW, whole: { value: 0 }, ramp: WALL_RAMP, blended: true, cover: true, floor: 0 },
-  /** a cave's rock (its walls, its roof, a tunnel's roof, an arch built into it) over floors of many heights: from
+  /** an area's cuttable walls, arches and roofs over floors of many heights. From
    *  above a cover as a house is, its floor read off the sight's floors map, the houses' third of it left as its ghost
    *  (half was as solid as the rock over his dark figure in the tunnel: `lab trialzoom --rock` read 8 of his 546
    *  pixels). The ghost is what says the rock stops him (from play: "I should see obstacles too").
    *  No hole round him over the shoulder: the place's own cut keeps the rock between the camera and him away there */
-  rock: { k: NO_HOLE, minY: PROP_MIN_Y, across: PROP_ACROSS_NOW, whole: { value: 0 }, ramp: WALL_RAMP, blended: true, cover: true, floor: 0,
+  areaCover: { k: NO_HOLE, minY: PROP_MIN_Y, across: PROP_ACROSS_NOW, whole: { value: 0 }, ramp: WALL_RAMP, blended: true, cover: true, floor: 0,
     floorMap: true, nearGone: true },
   /** a house's gables from above, fainter than its roof: at the roof's own ghost, plaster that pale read as a strip
    *  standing off the roof's end, edge on (a review; from play, "chimney/gable needs work") */
@@ -403,8 +403,8 @@ export function seeThrough<M extends Material>(m: M, kind: keyof typeof kinds): 
     // the portico, "without 'slanted roof' on it"; an interior column keeps normal blending so its alpha stays 1 under
     // a thinned front wall, letting the fog dark-tint it whole instead of showing through the wall)
     if (kind === 'roof' || kind === 'gable' || (kind === 'hallColumn' && !inHallColumn(m))) tellsItsShare(m);
-    // (nor a cave's rock: a room built again at each visit would add its copies here for good)
-    if (kind !== 'built' && kind !== 'fence' && kind !== 'rock') thinningWhole.set(kind, [...(thinningWhole.get(kind) ?? []), m]);
+    // Rebuilt areas must leave no material references here after exit.
+    if (kind !== 'built' && kind !== 'fence' && kind !== 'areaCover') thinningWhole.set(kind, [...(thinningWhole.get(kind) ?? []), m]);
   }
   return m;
 }

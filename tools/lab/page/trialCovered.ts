@@ -4,7 +4,7 @@
 // the island over a third of the frame; and by the rim, a pale spike across the floor. A ray is covered where the
 // first thing it meets is no part of the island (further out than the island's floor reaches at its bearing, or
 // higher over it than anything stood on it) and it meets the island's floor after it. A part the houses' rule
-// opens (a cover, `seeThrough`'s `rock`) is passed through where the floor it stands over is seen, as the engine
+// opens (a cover, `seeThrough`'s `areaCover`) is passed through where the floor it stands over is seen, as the engine
 // leaves it a ghost there: read as any rock, the rule's rock covered 38% of the frame before the Waking Stone where
 // the picture showed the floor under its ghost. The floor counts only met from above: through the rule's opened rock
 // over the chasm a ray meets the island from under it, past its cliffs and the water (1 to 1.7% of a frame read

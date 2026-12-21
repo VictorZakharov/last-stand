@@ -56,17 +56,17 @@ function isWalls(mesh: Mesh): boolean {
 /** The tunnel's walls near him as the frame draws them, the fog's old lines told first where the canary asks. */
 export async function wallsShown(lab: Lab, room: Room, canary: boolean): Promise<WallsShown> {
   try {
-    const fogged = await drawnWithLines(lab, chamberSight(canary ? OLD_WALL : undefined).walls);
-    const clear = await drawnWithLines(lab, []);
+    const fogged = await drawnWithLines(lab, room, chamberSight(canary ? OLD_WALL : undefined).walls);
+    const clear = await drawnWithLines(lab, room, []);
     return wallsNow(room, fogged, clear);
   } finally {
-    await drawnWithLines(lab, chamberSight().walls);
+    await drawnWithLines(lab, room, chamberSight().walls);
   }
 }
 
 /** The world drawn alone with the fog told these lines (none: nothing hidden). */
-async function drawnWithLines(lab: Lab, lines: readonly SightWall[]): Promise<Canvas> {
-  sightWalls(lines, null, []);
+async function drawnWithLines(lab: Lab, room: Room, lines: readonly SightWall[]): Promise<Canvas> {
+  sightWalls(lines, null, [], [], room.sight?.floorAt);
   await lab.step(SETTLE_FRAMES);
   return worldAlone(lab);
 }

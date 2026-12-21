@@ -3,7 +3,8 @@
 // village? except here we cannot show outside of it... would ruin the surprise"). Its walls are the tunnel's and the
 // cavern's foot, as lines on the floor: from the tunnel he sees the chamber through its mouth alone ("should not be
 // able to see waterfall and most of the cave from here"), from the island all of it to the cavern's rock.
-import type { RoomSight, SightWall } from '../../core/sight';
+import type { AreaSight } from '../../core/areaSight';
+import type { SightWall } from '../../core/sight';
 import { TAU } from '../../util';
 import { cavernReach, floorDrawn, TUNNEL, UP_STAIR } from './shape';
 
@@ -36,9 +37,9 @@ const TUNNEL_SIDE = { west: -16, east: 2.6, south: 12 } as const;
 
 /** The chamber's walls, for its fog: the cavern's foot round it but by the mouth, and the tunnel's walls, `wall`
  *  either side of its middle (a harness's canary asks for the old 1.6). */
-export function chamberSight(wall = WALL): RoomSight {
+export function chamberSight(wall = WALL): AreaSight {
   const walls: SightWall[] = [...cavernFoot(wall), ...tunnelWalls(wall)];
-  return { walls, floorAt: floorDrawn };
+  return { walls, floorAt: floorDrawn, fog: 'black' };
 }
 
 /** The cavern's foot as a ring of lines a little past it, left out by the tunnel, each end of the gap joined to the

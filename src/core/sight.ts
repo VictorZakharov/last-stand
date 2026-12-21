@@ -9,6 +9,8 @@ import {
   Camera, ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, Mat4, Maths, NearestFilter,
   RedFormat, RepeatWrapping, RGBAFormat, Texture, toHalfFloat, UnsignedByteType, Vec2, Vec4,
 } from '../engine/api/index.ts';
+import { rustCalls } from '../engine/rustCalls';
+import type { SightLines } from '../engine/pkg/bulwark';
 import { onWholeView, wholeView } from './wholeView';
 import { mistCentre, mistEdge, mistReach, mistRevision } from './mist';
 
@@ -83,6 +85,7 @@ sightTexture.needsUpdate = true;
 const from = new Float32Array(RAYS).fill(FAR);
 const to = new Float32Array(RAYS).fill(FAR);
 const faded = new Float32Array(RAYS).fill(1);
+let fading = false;
 
 /** Where the roofs are, in a map of the ground: what stands high over what's unseen stays seen on a roof alone. By height
  *  alone a tree's lower crown read as one, bright green over the fog (from play, "and tree leaves should be grey too?"). */
@@ -156,17 +159,17 @@ let floorsPainted = false;
 
 /** The floors' heights painted into their map from `floorAt` (m at a place on the ground), or none. */
 function paintFloors(floorAt: ((x: number, z: number) => number) | undefined): void {
-  if (!floorAt && !floorsPainted) return;
+  // paintRoofs marks the combined map dirty. With no floor channel the engine reads zero.
   floorsPainted = !!floorAt;
+  if (!floorAt) return;
   const texel = (ROOFS_HALF * 2) / ROOFS_TEXELS;
   for (let row = 0; row < ROOFS_TEXELS; row++) {
     const z = (row + 0.5) * texel - ROOFS_HALF;
     for (let column = 0; column < ROOFS_TEXELS; column++) {
-      const height = floorAt ? floorAt((column + 0.5) * texel - ROOFS_HALF, z) : 0;
+      const height = floorAt((column + 0.5) * texel - ROOFS_HALF, z);
       floorMap[row * ROOFS_TEXELS + column] = Math.round(Math.max(0, Math.min(1, height / FLOOR_MAP_TOP)) * 255);
     }
   }
-  roofTexture.needsUpdate = true;
 }
 
 /** The floors' heights as painted (a byte a texel, `FLOOR_MAP_TOP` at 255), or null while none are. */
@@ -227,22 +230,9 @@ export const SIGHT = {
   uSightDoor: { value: new Vec4(0, 0, 0, 1) },
   uSightDoorOn: { value: 0 },
   /** how much of what he can't see is hidden whole, black, not greyed: a room's that keeps what's past his sight for him
-   *  to find (`RoomSight`: the Trials' chamber, from play, "would ruin the surprise") */
+   *  to find (`AreaSight`: the Trials' chamber, from play, "would ruin the surprise") */
   uSightHides: { value: 0 },
 };
-
-/** A room's own fog of what he can't see (`Room.sight`): its walls as lines on the floor, what he can't see past them
- *  hidden whole, from above alone, and while the view glides to or from it or anything of the room is on its way
- *  to cut or back (`cut`: eased in with the glide, the chamber showed whole as its walls went, from play "switching
- *  views briefly reveals everything"). */
-export interface RoomSight {
-  walls: readonly SightWall[];
-  /** the floor's height at a place on the ground (m), for what's cut away by the houses' rule over floors of many
-   *  heights (`Kind.floorMap`: the Trials' tunnel, its steps and its stair up) */
-  floorAt?: (x: number, z: number) => number;
-  /** whether any of the room is on its way to cut or back now */
-  cut?: () => boolean;
-}
 
 /** How far past a wall's near face the fog is whole, none of it nearer than `wallFrom` (m): from a wall's line the place
  *  past it is unseen at once, and it took 2.3 m past the wall to come in, a green band round the hall as he stood in it
@@ -264,7 +254,7 @@ export const SIGHT_LOOK = {
   tint: [0.72, 0.82, 1] as const,
 };
 
-let walls: readonly SightWall[] = [];
+let lines: SightLines | null = null;
 let doors: readonly SightDoor[] = [];
 let building: Vec4 | null = null;
 let castFrom: { x: number; z: number } | null = null;
@@ -284,13 +274,24 @@ let heldStep: number | null = null;
 /** The walls that stop his sight, the building a wall of which he may be outside (its least x and z, its most), and the
  *  roofs over what they stand round. */
 export function sightWalls(
-  lines: readonly SightWall[],
+  walls: readonly SightWall[],
   sealedBuilding: Vec4 | null,
   roofs: readonly SightRoof[],
   doorways: readonly SightDoor[] = [],
   floorAt?: (x: number, z: number) => number,
 ): void {
-  walls = lines;
+  const calls = rustCalls();
+  if (!calls) throw new Error('Sight needs Bulwark to be loaded');
+  const segments = new Float64Array(walls.length * 4);
+  for (let i = 0; i < walls.length; i++) {
+    const { x0, z0, x1, z1 } = walls[i];
+    segments[i * 4] = x0;
+    segments[i * 4 + 1] = z0;
+    segments[i * 4 + 2] = x1;
+    segments[i * 4 + 3] = z1;
+  }
+  lines?.free();
+  lines = new calls.SightLines(segments);
   doors = doorways;
   paintFloors(floorAt);
   paintRoofs(roofs);
@@ -363,19 +364,13 @@ export function seeWithin(metres: number | null): void {
 /** How far a ray from (x, z) along (dx, dz) goes before a wall. */
 function rayReach(x: number, z: number, dx: number, dz: number): number {
   if (within !== null) return mistReach(within, dx, dz);
-  let nearest = FAR;
-  for (const wall of walls) {
-    const ex = wall.x1 - wall.x0;
-    const ez = wall.z1 - wall.z0;
-    const facing = dx * ez - dz * ex;
-    if (Math.abs(facing) < 1e-6) continue;
-    const ox = wall.x0 - x;
-    const oz = wall.z0 - z;
-    const along = (ox * ez - oz * ex) / facing;
-    const on = (ox * dz - oz * dx) / facing;
-    if (along > 0 && along < nearest && on >= 0 && on <= 1) nearest = along;
-  }
-  return nearest;
+  return lines?.reach(x, z, dx, dz, FAR) ?? FAR;
+}
+
+/** Both the watcher and a doorway use the same retained segments, with independent origins. */
+function castWallRays(x: number, z: number): void {
+  if (lines) lines.cast(x, z, FAR, rayScratch);
+  else rayScratch.fill(FAR);
 }
 
 /** how far the eye may move between casts for the rays to fade as they jump (m): further, as it moves across a door's
@@ -388,53 +383,10 @@ const EYE_JUMPS = 0.3;
  *  its angle alone, a reach from the other side of the hall's door line was another line's, and the portico's columns,
  *  seen from both, went into the fog in a frame and came back over the fade (`lab village --only hallEntrySteady`);
  *  faded from what was shown along its own line, found by rounds along it, a frame of it stood brighter. */
-/** Fills `rayScratch` with the nearest wall reach for all `RAYS` rays from `(x, z)` by sweeping only the angular arc
- *  spanned by each wall segment (~15 rays/wall vs 1,024), falling back to a full sweep when `(x, z)` is nearly collinear
- *  with a wall. Bit-for-bit equivalent to calling `rayReach` for every ray. */
-function castAllWallRays(x: number, z: number): void {
-  rayScratch.fill(FAR);
-  for (let w = 0; w < walls.length; w++) {
-    const wall = walls[w];
-    const ox = wall.x0 - x;
-    const oz = wall.z0 - z;
-    const ex = wall.x1 - wall.x0;
-    const ez = wall.z1 - wall.z0;
-    const ox1 = wall.x1 - x;
-    const oz1 = wall.z1 - z;
-    const a0 = Math.atan2(oz, ox);
-    const a1 = Math.atan2(oz1, ox1);
-    let d = a1 - a0;
-    if (d > Math.PI) d -= TAU;
-    else if (d <= -Math.PI) d += TAU;
-    let i0: number, i1: number;
-    if (Math.abs(d) > Math.PI - 0.05) {
-      i0 = 0;
-      i1 = RAYS - 1;
-    } else {
-      const lo = d >= 0 ? a0 : a1;
-      const hi = d >= 0 ? a0 + d : a1 - d;
-      i0 = Math.floor((lo / TAU + 0.5) * RAYS - 0.5) - 1;
-      i1 = Math.ceil((hi / TAU + 0.5) * RAYS - 0.5) + 1;
-      if (i1 - i0 >= RAYS) { i0 = 0; i1 = RAYS - 1; }
-    }
-    const crossO = ox * ez - oz * ex;
-    for (let k = i0; k <= i1; k++) {
-      const i = (k + RAYS * 2) & (RAYS - 1);
-      const dx = RAY_COS[i];
-      const dz = RAY_SIN[i];
-      const facing = dx * ez - dz * ex;
-      if (Math.abs(facing) < 1e-6) continue;
-      const along = crossO / facing;
-      if (along <= 0 || along >= rayScratch[i]) continue;
-      const on = (ox * dz - oz * dx) / facing;
-      if (on >= 0 && on <= 1) rayScratch[i] = along;
-    }
-  }
-}
-
-function castRays(x: number, z: number, ox: number, oz: number): void {
-  const jumped = Math.hypot(x - ox, z - oz) > EYE_JUMPS;
-  if (within === null) castAllWallRays(x, z);
+function castRays(x: number, z: number): void {
+  // No earlier ray belongs to a new area. In particular, never fade the previous room into a black fog.
+  const jumped = !castFrom || Math.hypot(x - castFrom.x, z - castFrom.z) > EYE_JUMPS;
+  if (within === null) castWallRays(x, z);
   for (let i = 0; i < RAYS; i++) {
     // (as the shader reads them: an angle by `atan(z, x)`, from -pi to pi over the strip, a ray at a texel's middle)
     const now = within === null ? rayScratch[i] : within * mistEdge(((i + 0.5) / RAYS - 0.5) * TAU);
@@ -458,15 +410,13 @@ function castRays(x: number, z: number, ox: number, oz: number): void {
 
 /** Each ray's fade taken on by `by`, and the strip written if anything changed. */
 function showRays(moved: boolean, by: number): void {
-  let any = moved;
+  if (!moved && !fading) return;
+  fading = false;
   for (let i = 0; i < RAYS; i++) {
     if (faded[i] < 1) {
-      any = true;
       faded[i] = heldSharp ? 1 : Math.min(1, faded[i] + by);
-    }
-  }
-  if (!any) return;
-  for (let i = 0; i < RAYS; i++) {
+      if (faded[i] < 1) fading = true;
+    } else if (!moved) continue;
     const growing = to[i] > from[i];
     const r0 = growing ? from[i] : to[i];
     const r1 = growing ? to[i] : from[i];
@@ -568,7 +518,7 @@ function castDoor(door: SightDoor, hx: number, hz: number): void {
     az = door.z + (hz - door.z) * fromDoor;
     wedged = !wedgeLeft && fromDoor > 0;
   }
-  if (within === null) castAllWallRays(x, z);
+  if (within === null) castWallRays(x, z);
   const halfOne = toHalfFloat(1);
   for (let i = 0; i < RAYS; i++) {
     const dx = RAY_COS[i];
@@ -620,7 +570,7 @@ export function seeFrom(x: number, z: number, wanted: number, rate: number, dt: 
     || (within !== null && mistRevision() !== lastMist);
   if (moved) {
     if (within !== null) lastMist = mistRevision();
-    castRays(x, z, castFrom?.x ?? x, castFrom?.z ?? z);
+    castRays(x, z);
     castFrom = { x, z };
   }
   showRays(moved, dt / FADES_OVER);

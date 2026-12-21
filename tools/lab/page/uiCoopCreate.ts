@@ -59,7 +59,7 @@ function pageFound(state: string): Found {
   if (box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight) {
     problems.push(`${state}: the dialog reaches past the window`);
   }
-  const scrolled = scrollMoreOf(page);
+  const scrolled = scrollMoreOf(page.querySelector<HTMLElement>('.coop-create-body') ?? page);
   if (scrolled > 1) lines.push(`  the page scrolls: ${Math.round(scrolled)} px below its box`);
   const parts = inDialog('.coop-create [data-part]').filter((part) => boxOf(part).width > 0);
   const host = inDialog('#btn-coop-host')[0];

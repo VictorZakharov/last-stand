@@ -12,7 +12,7 @@ import { viewMode, viewSettled } from '../../../src/core/renderer';
 
 /** the room's fades' hold, where the tree has it (an A/B's other side may not: a named import would stop its page) */
 const FADE_MODULES = import.meta.glob<{ holdCutFades?: (held: boolean) => void }>(
-  '../../../src/world/trials/cutFade.ts', { eager: true },
+  ['../../../src/core/cutFade.ts', '../../../src/world/trials/cutFade.ts'], { eager: true },
 );
 
 /**

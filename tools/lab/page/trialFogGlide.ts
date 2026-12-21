@@ -2,7 +2,7 @@
 // down, frame by frame, the chamber's fog must be whole on every frame the room has anything cut away (from play:
 // "switching views briefly reveals everything": the fog eased in and out with the camera's glide while the cut took
 // the cavern's walls away at its own pace, and the waterfall and the far cave showed). Each frame reads the fog's
-// strength as handed to the engine (`SIGHT.uSightOn`) against what the room cuts (`RoomSight.cut`), and the frame's
+// strength as handed to the engine (`SIGHT.uSightOn`) against what the room cuts (`AreaSight.cut`), and the frame's
 // light round each spot he can't see that's on screen. Its canary (`--canary glide`) eases the fog with the glide again
 // (`ROOM_FOG.eased`). Settled back over his shoulder the fog must be off (from play: "fog of war should not apply in
 // 3rd person or 1st, only top down"); its canary (`--canary third`) holds it in every view (`ROOM_FOG.always`).

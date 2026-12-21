@@ -7,7 +7,7 @@ import { caught } from '../uiKit';
 import type { Steps } from '../uiKit';
 
 const STATE: Steps = {
-  order: 172,
+  order: 171,
   open: async (lab) => {
     await openCoopDialog(lab);
     await clickOn('#coop .coop-tab-create')();

@@ -151,7 +151,7 @@ very tall, its edge guarded but the drop plain).
   caves and buttresses stand back from it), left out by the tunnel and joined to the mouth's sides.
   The room hands them over (`Room.sight`, the chamber alone, not the Deep), and `game/village.ts` tells them while
   he's in it, `SIGHT.uSightHides` 1 (Bulwark's `sight[3].w`: the fog mixed to black, whole). From above alone, and while
-  the view glides or the cut eases (`RoomSight.cut`: a part fading, never one settled cut): over his shoulder and
+  the view glides or the cut eases (`AreaSight.cut`: a part fading, never one settled cut): over his shoulder and
   through the eyes there's none (from play: "fog of war should not apply in 3rd person or 1st, only top down").
   The engine's light in the air is fogged with it (`docs/agents/air.md`). `lab trialtunnel` reads the fog: its
   measures are `tools/lab/page/TRIALS.md`'s `trialFog.ts` bullet.
@@ -162,19 +162,12 @@ very tall, its edge guarded but the drop plain).
   matched pair of low and high views and checks the beam against a column. `lab trialrocks` checks support
   for the colonnade and fallen pieces in the village.
 - `crystals.ts`, `gridGround.ts`: every shaft of a cluster grown out of rock is rooted in it as drawn (round 17, Kenneth: "Some crystals appear to be floating still", a tower's face cluster seen from below, its shafts' open feet before the face and one stabbing in through it). A cluster's shafts stood on a plane square to its way out: on a tower's face, tilted up off it and flat across its curve, the lower and outer feet in the air. Now each shaft starts in its rock's heart (`ROOT.foot`) and is pushed back along itself till every corner of its foot is `ROOT.sunk` inside its ground (`rooted`), and is left out where it can't be, where too little of it would show, or where past coming out it runs into the rock again (a shaft leaning across a tower's curve). The ground is read off the drawn facets (`gridGround`: the triangles between the grid's nodes along the way into the rock, the towers', walls', roof's and cliffs'), never the smooth shape their nodes come from: a wall's facets are metres across and cut far inside its bumps, and 25 cm of sinking buried most small shafts. A line through a tower's axis met its far side under its broken top: a hit counts only among the cells round the point. A tower's top rim stood below the row under it, its skin folded back on itself; its break is eased in over its top rows now (`brokenHeight`), the rim at the same heights. The tower faces' clusters spread no wider than the face (`TOWER_CROWN.faceSpread`) and the cliffs' sit on the cliff as drawn. Some 950 of the 1,600 shafts are left, most of those left out buried before. Rooting costs some 140 ms of the room's build (about 2 s in a dev page, the same before within its noise). Dev builds record each cluster and the rock it grows out of as drawn (`growsOn`, `CRYSTALS_GROWN`) for `lab trials` to check.
-- `cutFade.ts`: what the room's cut takes away from above and gives back eases over a moment (`CUT_FADE.rate`, 2.2
-  a second), never in a frame (from play: "when I move forward, the area opens like fades in over time... but the
-  arch shows/hides instantly... can we make all geometry show/thin like a fade?"). Each cut part (the slices, the
-  ceiling, the tunnel's roof and caps) has a twin built with the room after its merge (`fadeTwin`: its meshes again,
-  geometry shared, in blended copies of its materials, writing no depth, casting nothing), drawn in its place while
-  it's part way (`Fading`): whole, its own meshes; gone, neither. The arch fades through its ghost to
-  `ARCH_GHOST`'s share, the cut walls' feet (`FadingGhost`, a material a slice now) in as their slice goes. The
-  twins are shown as built and by `showAll` (a warm-up readies their pipelines), and the room's dark round the
-  tunnel leaves them to the fades (`ownParts`). `lab trialzoom --cover` reads it frame by frame from over his
-  shoulder to above (`page/trialFades.ts`), its canary the cut at once (`holdCutFades`); its other checks and
-  `lab trialtunnel` read the cut settled, the fades held at once (`cutAtOnce`): read a few frames after the camera's
-  cut, a slice half faded read as 48% of the floor covered. `lab trialzoom --film` films him walked out of the tunnel
-  from above, the arch easing out as he leaves it.- `dressed.ts`: a dressed stone block (`dressedBlock`, round 15), what the old builders cut: a box in rows every
+- `cutFade.ts` lives in `src/core/` with `areaCovers.ts` and `areaSight.ts` now. See `docs/agents/sight.md` for
+  the shared cut and fog. The island builds twins after its merge and shows them in `showAll` to warm their
+  pipelines. The arch fades through its own ghost and each wall's foot fades up as its slice goes. Keep those
+  parts out of the tunnel's blanket hide. `lab trialzoom --cover` checks the fade frame by frame and catches
+  `holdCutFades`. Other still checks hold the cut settled or a half-faded slice can cover 48% of the floor.
+- `dressed.ts`: a dressed stone block (`dressedBlock`, round 15), what the old builders cut: a box in rows every
   11 cm, its edges rounded, worn and chipped by noise, painted in its vertices (a paler worn face, dark in its joints,
   `GREY` 0.26: at 0.33 the portal read as plaster), creased and box-mapped. Its `lay` places each point in the world
   after it's worn (an arch's voussoir laid round its ring as a wedge, a course's end cut along the ring's back), so one

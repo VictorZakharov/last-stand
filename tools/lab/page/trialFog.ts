@@ -115,4 +115,3 @@ export function fogLine(read: FogRead): string {
   const shown = read.light === null ? '' : `, the frame round it ${read.light.toFixed(3)}`;
   return `${read.spot.name}: ${(read.share * 100).toFixed(0)}% seen${shown}`;
 }
-

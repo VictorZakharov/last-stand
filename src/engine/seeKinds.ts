@@ -6,13 +6,14 @@ import { SIGHT, nearDoorAt, seesInAt, seesIntoRoom } from '../core/sight';
 import { HALL, TERRACE } from '../data/village';
 import type { Core } from './core';
 import { GLOBALS, TUNE, houseSmoothNow } from './globals';
-/** a cover's `room.x` saying its floor is the floors' map's (Bulwark's `FLOOR_FROM_MAP` is -2e5: under it) */
-const FLOOR_FROM_MAP = -3e5;
 import { ROOMS } from './ahead';
 import { PIPELINES } from './pipelinesAside';
 import { G } from '../state';
 import { isLettered } from '../core/lettered';
 import { liesInLayers } from '../core/inLayers';
+
+/** a cover's `room.x` saying its floor is the floors' map's (Bulwark's `FLOOR_FROM_MAP` is -2e5: under it) */
+const FLOOR_FROM_MAP = -3e5;
 
 /** the kinds of see-through the engine holds, the floats of each (`SeeKind` in its common.wgsl), and how far under
  *  the hero's floor is still clear of his hole (`FLOOR_CLEAR` in core/seeThrough.ts) */

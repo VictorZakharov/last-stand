@@ -11,7 +11,8 @@ import { STONE } from '../../data/houses/trials';
 import { CHAMBER, RIM_ORDER } from '../../data/sunkenTrials';
 import { col, particles } from '../../fx/particles';
 import { holdZoom, liftScene, viewSettled } from '../../core/renderer';
-import { seeThrough } from '../../core/seeThrough';
+import { areaCovers } from '../../core/areaCovers';
+import { Fading } from '../../core/cutFade';
 import { G } from '../../state';
 import { mulberry, rand, TAU } from '../../util';
 import type { Updater } from '../propKit';
@@ -24,7 +25,6 @@ import { CHAMBER_WAKE, chamberNow, lookChamber, readyWake } from './chamberWake'
 import { liveStone, PEDESTAL, STONE_WAKE } from './stone';
 import { ease, MOUTH, TUNNEL } from './shape';
 import { PORTAL } from './portal';
-import { Fading, FadingGhost } from './cutFade';
 import { ARCH_GHOST } from './wallGhost';
 import { eyeInTunnel, inTunnel } from './tunnel';
 import { liveFall } from './walls';
@@ -83,9 +83,9 @@ function archOnLine(eye: Vec3, at: Vec3): boolean {
       if (start < least || start > most) return false;
       continue;
     }
-    const [enter, leave] = [(least - start) / way, (most - start) / way].sort((p, q) => p - q);
-    from = Math.max(from, enter);
-    to = Math.min(to, leave);
+    const a = (least - start) / way, b = (most - start) / way;
+    from = Math.max(from, Math.min(a, b));
+    to = Math.min(to, Math.max(a, b));
     if (from > to) return false;
   }
   return true;
@@ -93,7 +93,7 @@ function archOnLine(eye: Vec3, at: Vec3): boolean {
 /** the cavern's slices over the tunnel (`rock n`, its way round): left out while the eye is over the tunnel, the caps
  *  standing for their rock (shown, the tunnel was hidden inside them from over the chamber) */
 const OVER_TUNNEL: readonly string[] = ['rock 15', 'rock 0', 'rock 1'];
-/** Whether the cavern's slices and the portal's arch are cut away from above by the houses' rule (`rock`, a cover of
+/** Whether the cavern's slices and the portal's arch are cut away from above by the houses' rule (`areaCover`, a cover of
  *  core/seeThrough.ts: opened where they hide ground he sees, a ghost of them left), the rule the village's houses
  *  are cut by (from play: "lets make sure the fixes we are doing here and reusable and generic enough to apply in
  *  other scenes"). Off, a harness's canary: cut by the room's own slices, ghosts and fades as before. */
@@ -105,68 +105,9 @@ export const ARCH_UNDER = { keptByRule: true };
 /** Whether a slice goes and comes back at once under the rule in a settled view. On, a harness's canary (`lab
  *  trialzoom --spots`): as before, each slice the turning eye passes popping in or out in a frame. */
 export const SLICE_CUT_AT_ONCE = { on: false };
-/** Whether a cut part's fading twin is a cover of the rule too while the rule cuts the rock (`coverTwins`). Off, a
+/** Whether a cut part's fading twin is a cover of the rule too while the rule cuts the rock (`areaCovers`). Off, a
  *  harness's canary (`lab trialzoom --spots`): a plain blended copy, its rock whole over the screen as it eases. */
 export const TWIN_COVER = { on: true };
-
-/** `parts`' meshes drawn in copies of their materials made covers of the houses' rule (`rock`), one copy a
- *  material: the same material elsewhere in the room (the tunnel's walls) stays as it is. Returns a switch between
- *  the copies and their own (`ROCK_COVER`). */
-function coverRock(parts: readonly Node[]): (on: boolean) => void {
-  const copies = new Map<LitMaterial, LitMaterial>();
-  const meshes: [Mesh, LitMaterial, LitMaterial][] = [];
-  for (const part of parts) part.traverse((node) => {
-    const mesh = node as Mesh;
-    const material = mesh.material as LitMaterial | undefined;
-    if (!mesh.isMesh || !material || Array.isArray(material) || material.transparent) return;
-    let copy = copies.get(material);
-    if (!copy) copies.set(material, copy = seeThrough(material.clone(), 'rock'));
-    meshes.push([mesh, material, copy]);
-  });
-  return (on) => {
-    for (const [mesh, own, copy] of meshes) mesh.material = on ? copy : own;
-  };
-}
-
-/** The fading twins of the parts the rule cuts (`coverRock`) drawn as covers of it too (`rock`: a copy of each
- *  twin's material as the rock's own copies are made, its opacity the fade's), so a slice easing out or back is
- *  opened round him as the slice is. A plain blended twin, which the rule never opens, drew its rock whole over the
- *  screen as the view turned round him (from play: "briefly geometry blocks after cam rotate"), and cut at once
- *  instead, each slice the eye passed popped in or out (from play, beside the arch: "if you rotate camera here, you
- *  will see flicker in this area"). Returns a switch between the copies and the twins' own (`TWIN_COVER`). */
-function coverTwins(twins: readonly Node[]): (on: boolean) => void {
-  const copies = new Map<LitMaterial, LitMaterial>();
-  const meshes: [Mesh, LitMaterial, LitMaterial][] = [];
-  for (const twin of twins) twin.traverse((node) => {
-    const mesh = node as Mesh;
-    const material = mesh.material as LitMaterial | undefined;
-    if (!mesh.isMesh || !material || Array.isArray(material)) return;
-    let copy = copies.get(material);
-    if (!copy) copies.set(material, copy = twinCover(material));
-    meshes.push([mesh, material, copy]);
-  });
-  return (on) => {
-    for (const [mesh, own, copy] of meshes) mesh.material = on ? copy : own;
-  };
-}
-
-/** A twin's blended material made a cover of the rule, its opacity at full its fade's base. It keeps the twin's own
- *  blending (no depth written): written as the rock's covers write it, the light in the air past it read the twin's
- *  depth out over the drop, and glowed there in the fog of what he can't see (`lab trialtunnel --glides`, 0.005 of
- *  white). But it is blended whole, not in layers (`inLayers`): drawn by its nearest layer alone, the engine's way
- *  for a cover of the rule speckled it pixel by pixel, the more the nearer it was to whole, so a slice coming back
- *  flickered in the frames before it stood solid (from play, the rock's foot left of the arch: "it flickers ... right
- *  before it becomes solid"; `lab trialzoom --spots`' sweep back, the foot's blinks a frame 36 to 176 over its last
- *  frames, 5 to 12 with the twins blended whole). A slice is one sheet, eased out in under half a second: its folds
- *  laid over one another meanwhile cost less than the speckle. */
-function twinCover(material: LitMaterial): LitMaterial {
-  const copy = seeThrough(material.clone(), 'rock');
-  copy.userData.inLayers = false;
-  copy.depthWrite = false;
-  copy.userData.fadeBase = 1;
-  copy.opacity = 1;
-  return copy;
-}
 
 /** The dark round the tunnel's canary (`lab trialtunnel --canary shroud`): `anyView` lets it fall over his
  *  shoulder and through the eyes too, as it did, wherever the eye stood a moment outside the passage, and the
@@ -282,30 +223,24 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
     if (!fade) throw new Error(`the Trials' room has no fade for ${part.name}`);
     return fade;
   };
-  const ghostFades = island.slices.map((s) => new FadingGhost(s.ghost));
+  const ghostFades = island.slices.map((s) => new Fading([], s.ghost));
   // (the slices and the arch cut from above by the houses' rule: the island with a tunnel alone, whose fog it reads)
   // (the arch among them: from above it thins where it hides the passage he sees, as the hall of heroes' walls do,
   // from play "the arch should partially thin too, to show passage")
-  const rockCovers = tunnel
-    ? coverRock([...island.slices.map((s) => s.group), ...(portal ? [portal.stones] : []), tunnel.upper])
-    : null;
-  let rockCovered: boolean | null = null;
-  // (and the twins they ease through: the arch eases through its ghost, which is the rule's to thin)
-  const coveredFades = tunnel ? [...island.slices.map((s) => s.group), tunnel.upper].map(fading) : [];
-  const twinCovers = tunnel
-    ? coverTwins(island.fades.filter(({ part }) => fadeOf.has(part) && coveredFades.includes(fading(part)))
-      .map(({ twin }) => twin))
-    : null;
-  let twinsCovered: boolean | null = null;
+  const rock = tunnel ? [...island.slices.map((s) => s.group), tunnel.upper] : [];
+  const rockCovers = tunnel ? areaCovers(portal ? [...rock, portal.stones] : rock) : null;
+  // The arch has its own ghost. Only the rock fades through copies of the solid meshes.
+  const coveredFades = rock.map(fading);
+  const twinCovers = tunnel ? areaCovers(coveredFades.map((f) => f.twin), 'fade') : null;
   const archFade = portal ? new Fading([portal.stones, portal.glyphs], portal.ghost) : null;
   const capsFade = tunnel ? fading(tunnel.caps) : null;
-  const fades: { step(dt: number): void }[] = [...fadeOf.values(), ...ghostFades, ...(archFade ? [archFade] : [])];
+  const parts = [...fadeOf.values(), ...(archFade ? [archFade] : [])];
+  const fades = [...parts, ...ghostFades];
   // (over his shoulder and through the eyes, an eye in the tunnel's passage cuts no slice: the tunnel runs into the
   // front's rock, and as he stepped in the rock round the mouth faded to its twin, "this place gets reshaded")
-  let closeView = false;
-  const keptWhole = (e: Vec3): boolean => closeView && !TUNNEL_DARK.anyView && !!tunnel && eyeInTunnel(e);
+  let keepSlices = false;
   const sliceCut = (s: (typeof island.slices)[number]) => (e: Vec3): boolean =>
-    !keptWhole(e) && sliceOutside(s.cut, e, G.player?.pos);
+    !keepSlices && sliceOutside(s.cut, e, G.player?.pos);
   // (the tunnel's walls' upper part stands from above while the houses' rule opens it, as the slices do; without the
   // rule it goes with the roof, the caps standing on the walls' foot)
   let wallsByRule = false;
@@ -316,8 +251,8 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
     ...(tunnel
       ? [{ group: tunnel.upper, name: 'tunnel walls high', outside: (e: Vec3) => !wallsByRule && e.y > tunnel.top }]
       : []),
-  ].map((side) => ({ slice: false, ...side, fade: fading(side.group) }));
-  // (anything on its way to cut or back, the arch's ghost too, for the room's fog: `RoomSight.cut`. What stays cut
+  ].map((side) => ({ slice: false, ...side, over: OVER_TUNNEL.includes(side.name), fade: fading(side.group) }));
+  // (anything on its way to cut or back, the arch's ghost too, for the room's fog: `AreaSight.cut`. What stays cut
   // over his shoulder, a slice before the camera, holds nothing: there the fog's off, from play "fog of war should not
   // apply in 3rd person or 1st, only top down")
   const cutFades = [...sides.map((s) => s.fade), ...(archFade ? [archFade] : [])];
@@ -375,7 +310,7 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       // where it stood a moment outside it, stepping in at the mouth, the chamber went black for a few frames and
       // came back, its lights dimmed with it; from play: "drag shroud briefly covers some field of view, then
       // disappears.... but in 3rd person it should not be active at all", "in 1st person less noticeable")
-      closeView = close;
+      keepSlices = close && !TUNNEL_DARK.anyView && !!tunnel && eyeInTunnel(eye);
       const dark = tunnelHeld && eyeOutside(eye) && (!close || TUNNEL_DARK.anyView);
       const p = G.player?.pos;
       // (what the hero's place opens onto, wherever the eye over it stands)
@@ -395,19 +330,17 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       // left to the rule, those between the camera and him were a third left too, slabs of rock across the view
       // from high up, from play: "this geometry in my face from high up, is not expected". The ceiling and the
       // tunnel's roof still go whole from over them: a roof over the room he's in, the rule's own exception)
-      if (rockCovers && rockCovered !== ROCK_COVER.on) rockCovers(rockCovered = ROCK_COVER.on);
-      const twinsByRule = ROCK_COVER.on && TWIN_COVER.on;
-      if (twinCovers && twinsCovered !== twinsByRule) {
-        twinCovers(twinsCovered = twinsByRule);
+      rockCovers?.(ROCK_COVER.on);
+      if (twinCovers?.(ROCK_COVER.on && TWIN_COVER.on)) {
         for (const fade of coveredFades) fade.materialsSwapped();
       }
       const byRule = ROCK_COVER.on && !!tunnel && !close;
       wallsByRule = byRule;
-      // (under the rule a slice eases out and back through its twin, a cover of the rule too (`coverTwins`): cut at
+      // (under the rule a slice eases out and back through its twin, a cover of the rule too (`areaCovers`): cut at
       // once as the view turned round him, it popped, from play "if you rotate camera here, you will see flicker")
       const atOnce = byRule && viewSettled() && SLICE_CUT_AT_ONCE.on;
       for (const s of sides) {
-        const over = OVER_TUNNEL.includes(s.name);
+        const over = s.over;
         const cut = s.outside(eye) || (!byRule && overMouth && over);
         const shown = !cut && (!dark || s.group === tunnel?.roof || s.group === tunnel?.upper || (chamber && !over));
         if (s.slice && atOnce) s.fade.now(shown ? 1 : 0);
@@ -419,9 +352,10 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
       // (but the rock over the tunnel, from over the tunnel behind its mouth: its foot there is the front's rock
       // round the mouth seen from behind, unlit, black teeth stepped either side of the steps, from play: "still
       // seeing christmas tree"; the tunnel's walls and the arch stand for what stops him there)
-      for (const [n, s] of island.slices.entries()) {
-        const behindMouth = !!tunnel && eye.y > tunnel.top && eye.z > TUNNEL.mouth && OVER_TUNNEL.includes(s.name);
-        ghostFades[n].want(!dark && !behindMouth && fading(s.group).wanted === 0 ? 1 : 0);
+      const behindMouth = !!tunnel && eye.y > tunnel.top && eye.z > TUNNEL.mouth;
+      for (let n = 0; n < ghostFades.length; n++) {
+        const s = sides[n];
+        ghostFades[n].want(!dark && !(behindMouth && s.over) && s.fade.wanted === 0 ? 1 : 0);
         ghostFades[n].show();
       }
       // (with him out in the chamber, an eye over the tunnel's roof with the front's rock over it cut away sees the
@@ -437,12 +371,13 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
         const behind = (!dark || eye.z > TUNNEL.mouth + PORTAL_BEHIND) && !outsideIt;
         const thinned = eye.y > PORTAL.top + ARCH_ABOVE;
         const p = G.player?.pos;
-        const under = thinned && !!p && Math.abs(p.x) < PORTAL.out
+        const testArch = thinned && !(byRule && ARCH_UNDER.keptByRule);
+        const under = testArch && !!p && Math.abs(p.x) < PORTAL.out
           && p.z > PORTAL.z - UNDER_ARCH && p.z < PORTAL.z + PORTAL.deep + UNDER_ARCH;
         // (and from over its top it goes while it stands between the camera and him, read from the lowest the
         // camera comes on its bearing so every zoom shows the same: from over the chamber looking back at him at the
         // steps' head, zoomed in, its stones' ghosts lay over each other and hid him whole)
-        const between = thinned && !!p && archOnLine(lowestEye(eye, p, _lowest), _chest.set(p.x, p.y + CHEST, p.z));
+        const between = testArch && !under && !!p && archOnLine(lowestEye(eye, p, _lowest), _chest.set(p.x, p.y + CHEST, p.z));
         // (by the rule it stands whole and the rule thins it, its ghost the rule's: the room's own ghost laid over
         // the rule's, the passage through it stayed hidden)
         const kept = byRule || (behind && !thinned) ? 1 : ARCH_GHOST.opacity;
@@ -450,7 +385,7 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
         // along the line, one layer as three. Taken away whole, the hole cut in the front's rock for it showed the
         // room's black either side of the steps, jagged wedges from over the chamber with him in the mouth, from
         // play: "still seeing christmas tree")
-        archFade.want(!(byRule && ARCH_UNDER.keptByRule) && (under || between) ? 0 : kept);
+        archFade.want(under || between ? 0 : kept);
         archFade.show();
       }
       // (by the camera as it stands, not the eye the room is cut from, the top view's farthest: zoomed in under the
@@ -472,7 +407,7 @@ export function liveIsland(made: Laid<IslandLaid>): Room {
     },
     showAll() {
       // (every part whole, and the fades' twins shown with them, so a warm-up readies their pipelines too)
-      for (const fade of [...fadeOf.values(), ...(archFade ? [archFade] : [])]) fade.whole();
+      for (const fade of parts) fade.now(1);
       for (const s of sides) s.group.visible = true;
       for (const { twin } of island.fades) twin.visible = true;
       if (portal) for (const part of [portal.stones, portal.glyphs, portal.ghost]) part.visible = true;

@@ -73,15 +73,29 @@ The overhead film ends with three V presses at normal speed. The test follows ea
 both overhead banks still show at shoulder height and flags opacity jumps over 0.3. The canary hides a
 bank for one frame.
 
+## Giving an area its own fog and cut
+
+Keep one `AreaSight` from `core/areaSight.ts` per map. A room puts it in `Room.sight`. Another area can call
+`updateAreaSight` with that map, the eye on the ground, the top view flag and share, and the frame's seconds.
+Supply wall segments in world metres. Add roofs, doors, sealed bounds and `floorAt` as needed. Replace the map
+when the walls change. On entry `sightWalls` hands Bulwark's `SightLines` the segments once. Both eyes use it.
+A settled cast keeps its strip in the engine. Door opacity can still change the visibility grid without a new cast.
+
+Grey fog eases with the camera. For unexplored ground use `fog: 'black'` with `cut` reporting any unfinished
+fades so a glide never reveals the far side. Build a `fadeTwin` after merging the scene, even in a worker.
+On the page use `Fading` from `core/cutFade.ts` to move between the solid and that twin. Apply `areaCovers`
+from `core/areaCovers.ts` to selected solids and in `'fade'` mode to their twins. If switching a twin's
+materials after making its fade, call `materialsSwapped()`. The area decides which parts to hide and when.
+
 ## Any place cut away from above: three rules
 
 Any place that cuts itself away round the eye (`Room.cutAway`: a house, the Trials, a place of the future) keeps
 all three, learned over days in the Trials (#1518 and after):
 
 - **From above, what stands between the eye and the ground is cut by the houses' rule, not by a place's own
-  slices** (the `rock` kind of `core/seeThrough.ts`, a cover as a house's wall is): a pixel of it is opened where
+  slices** (the `areaCover` kind of `core/seeThrough.ts`, a cover as a house's wall is): a pixel of it is opened where
   the eye's line through it ends on ground he sees, a third of it left as its ghost, and stands whole elsewhere. A
-  place of many floors says each one's height (`RoomSight.floorAt`: the Trials' tunnel, its steps and its stair up,
+  place of many floors says each one's height (`AreaSight.floorAt`: the Trials' tunnel, its steps and its stair up,
   `floorDrawn` in `world/trials/shape.ts`), painted as the roofs' map's second byte (`paintFloors` in
   `core/sight.ts`, handed over by `engine/sightFog.ts`), and a cover marked `floorMap` reads its floor there
   (Bulwark's `floor_past_map`: from the lowest floor, read again on the floor it came to). The Trials cut their rock
@@ -92,8 +106,8 @@ all three, learned over days in the Trials (#1518 and after):
   the rule, the slices between a camera high up and him stood a third whole across the floor below him (`lab
   trialzoom --rock`'s rock over the view).
   Over the shoulder and through the eyes the place's own cut stays (the rule is the
-  fog's, from above alone). A place's materials made covers are copies of their own (`coverRock` in
-  `world/trials/islandLive.ts`): the tunnel's walls share the slices' stone and stay whole. `lab trialzoom --rock`
+  fog's, from above alone). A place's materials made covers are copies of their own (`areaCovers` in
+  `core/areaCovers.ts`): the tunnel's walls share the slices' stone and stay whole. `lab trialzoom --rock`
   holds him shown as the old cut showed him, at every tunnel stand turned two ways.
 
 - **From above, it's cut from the top view's farthest eye, never the camera's own** (`topEyeFarthest` in
@@ -111,7 +125,7 @@ all three, learned over days in the Trials (#1518 and after):
   copies in `cutFade.ts` do); it needs no kind of see-through.
 - **An obstacle is a ghost from above, unless it touches the camera** (from play: "obstacles should be semi
   transparent, unless obstacle touches the camera (in my face)"; "this means dynamic thinning rules, because camera
-  distance is configurable"): a cover whose kind says `nearGone` (the cave's `rock`) is dropped whole, ghost and
+  distance is configurable"): a cover whose kind says `nearGone` (the cave's `areaCover`) is dropped whole, ghost and
   all, nearer the camera than `TUNE.coverGone` of the way from the camera to him, its ghost back by
   `TUNE.coverBack` (0.6 and 0.8), each pixel by its own distance from the eye, so the zoom moves it (Bulwark's
   `cover_kept`, the kind's `k.x..y`, which a cover that doesn't stand as one leaves unread). Before the Trials'

@@ -1,14 +1,10 @@
-// What the Trials' room cuts away from above eased out and back over a moment, never shown or hidden in a frame (from
-// play: "we seem to have different thinning rules... when I move forward, the area opens like fades in over time...
-// but the arch shows/hides instantly... can we make all geometry show/thin like a fade?"). A part that fades has a
-// twin built beside it (`fadeTwin`): its meshes again, their geometry shared, in blended copies of their materials,
-// drawn in its place while it's on its way between shown and gone (`Fading`).
-import type { Material, Mesh, Node } from '../../engine/api/index.ts';
-import { inLayers } from '../../core/inLayers';
+// Worker-safe. Build the blended copy after merging the scene, then drive its opacity on the page.
+// A cut part shares geometry with its twin and keeps the original solid materials for the settled view.
+import type { Material, Mesh, Node } from '../engine/api/index.ts';
+import { inLayers } from './inLayers';
 
-/** how fast a part fades (its share a second: the chamber's own reveal's pace, `REVEAL.rate`, a little quicker, as a
- *  part is cut as the camera turns and the chamber as he walks) */
-export const CUT_FADE = { rate: 2.2 } as const;
+/** Default share of a part revealed or hidden per second. */
+const FADE_RATE = 2.2;
 
 /** whether every part is shown or cut at once, as before (a harness's: tools/lab reads its stills settled) */
 let atOnce = false;
@@ -70,81 +66,45 @@ function fadingMaterials(twin: Node): { material: Material; base: number }[] {
   return [...found].map(([material, base]) => ({ material, base }));
 }
 
-/**
- * A part of the room eased between shown (1) and gone (0), or held at a share between (the arch's ghost): whole, its
- * own parts drawn (`solid`); on its way or held between, its twin at that share; gone, neither.
- */
+/** Show the solid at full strength and its blended twin during the fade. A ghost has only a twin. */
 export class Fading {
-  /** its share shown now, and the share it's going to */
   shown = 1;
   wanted = 1;
-  private materials: { material: Material; base: number }[];
+  private materials: ReturnType<typeof fadingMaterials>;
+  private applied = -1;
 
-  constructor(private readonly solid: readonly Node[], private readonly twin: Node) {
+  constructor(private readonly solid: readonly Node[], readonly twin: Node, private readonly rate = FADE_RATE) {
     this.materials = fadingMaterials(twin);
+    if (!solid.length) this.now(0);
   }
 
-  /** `dt` s more of its way to the share wanted. */
   step(dt: number): void {
-    const most = CUT_FADE.rate * dt;
+    if (this.shown === this.wanted) return;
+    const most = this.rate * dt;
     this.shown += Math.max(-most, Math.min(most, this.wanted - this.shown));
   }
-  /** Its twin's materials read again, once they've been swapped (the houses' rule's covers and back). */
+
   materialsSwapped(): void {
     this.materials = fadingMaterials(this.twin);
+    this.applied = -1;
   }
 
-  /** The share it goes to; at once under a harness's hold. */
   want(share: number): void {
     this.wanted = share;
     if (atOnce) this.shown = share;
   }
 
-  /** Shown and gone at once, as a whole view or a warm-up asks. */
-  whole(): void {
-    this.shown = this.wanted = 1;
-  }
-
-  /** At `share` at once: what the houses' rule opens, which its twin, a plain blended copy, wouldn't. */
   now(share: number): void {
     this.shown = this.wanted = share;
   }
 
-  /** Its parts shown as its share stands. */
   show(): void {
-    const whole = this.shown >= 1;
-    const gone = this.shown <= 0;
+    // The area can override visibility between frames. Only the opacity belongs to this fade alone.
+    const whole = this.shown >= 1 && this.solid.length > 0;
     for (const part of this.solid) part.visible = whole;
-    this.twin.visible = !whole && !gone;
+    this.twin.visible = !whole && this.shown > 0;
+    if (this.applied === this.shown) return;
+    this.applied = this.shown;
     for (const { material, base } of this.materials) material.opacity = base * this.shown;
-  }
-}
-
-/** A ghost eased in and out as its part is cut away (a cut slice's foot): shown at its share of its own opacity. */
-export class FadingGhost {
-  shown = 0;
-  wanted = 0;
-  private readonly base: number;
-
-  constructor(private readonly ghost: Mesh) {
-    this.base = (ghost.material as Material).opacity;
-  }
-
-  /** `dt` s more of its way. */
-  step(dt: number): void {
-    const most = CUT_FADE.rate * dt;
-    this.shown += Math.max(-most, Math.min(most, this.wanted - this.shown));
-  }
-
-  /** The share it goes to; at once under a harness's hold. */
-  want(share: number): void {
-    this.wanted = share;
-    if (atOnce) this.shown = share;
-  }
-
-  /** Shown as its share stands. */
-  show(): void {
-    this.ghost.visible = this.shown > 0;
-    (this.ghost.material as Material).opacity = this.base * this.shown;
   }
 }

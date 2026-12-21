@@ -119,7 +119,7 @@ Paths in each section are relative to the directory named there. See [the scene 
 - `groundDisk.ts`: the village's ground is one disk with rectangular holes where something goes down under it (the ruins' sunken stair, `stairHole` in `data/trials.ts`), its uvs the plain disk's so its maps lie as they did. A hole is cut 0.12 m inside the walls round it: cut to their outer faces, a hairline of the sky showed between the ground and the stair's side wall from above.
 - `houses/trials.ts`: the Stone Chamber under the ruins (the Trials, part 1), a room as a house's is but under no cottage (`House.way`, `House.out`, `House.zoom`): an island of rock in a vast cavern, its edge broken into crevices dropping 58 m to dark water, its roof of rough layered rock 46 m up, the Waking Stone floating at its middle; built of the pieces in `trials/`, whose AGENTS.md says how (its shape, its guard, its 10 lights, its costs). No foe is in it but the Trial's own, once its stone's Begin is pressed (`game/trialFight.ts`, among `ruins.ts`). `lab trials` reads the stone's light off the frame and walks him at the rim. Built by `buildIsland` with the chamber's own options (`CHAMBER_ISLAND`), which the Guardian's Deep builds again larger. Round 16 (Kenneth: "make sure you can go around the rocks ... shuffle them a bit, more around the edges"): the island's rocks stand from 0.6 to 0.95 of the way out to the guard, and two a body is kept off stand either heaped against each other or 1.5 m apart by their footprints as drawn (`WAYS`, `narrows`, `footOf`), the stalagmites the same; the stone's stir and wake (`core/sounds/stone.ts`) are a low grind and a rumble alone, their hiss of grit and air taken out ("some static sound ... remove it").
 - `trials/islandLive.ts`: from above, the cavern's slices and the portal's stones are covers of the houses' rule
-  (`ROCK_COVER`, `coverRock`: copies of their materials marked `rock`, swapped back with the switch off), so the
+  (`ROCK_COVER`, `areaCovers`: copies of their materials marked `areaCover`, swapped back with the switch off), so the
   arch's ghost by the eye's height applies over the shoulder alone; under the rule the arch's own fade stays whole
   (but under it or between the camera and his chest, `archOnLine`) and the rule thins it where it hides the passage
   (from play: "the arch should partially thin too, to show passage"; its own ghost laid over the rule's hid it). The
@@ -141,7 +141,7 @@ Paths in each section are relative to the directory named there. See [the scene 
   turned round him below the steps, slice 15 eased through its twin for 450 ms, whole over the view ("briefly
   geometry blocks after cam rotate", read in his own game by `lab join`); cut at once, each slice the turning eye
   passed popped in or out beside the arch ("if you rotate camera here, you will see flicker in this area"). Now the
-  twins of what the rule cuts are covers of the rule too (`coverTwins`, `TWIN_COVER`: a copy of each twin's
+  twins of what the rule cuts are covers of the rule too (`areaCovers` in `fade` mode, `TWIN_COVER`: a copy of each twin's
   material marked as the rock's own covers are, its opacity the fade's, `Fading.materialsSwapped`; it keeps the
   twin's blending, no depth written: written, the light in the air read it out past the drop and glowed in the fog,
   `lab trialtunnel --glides`), so a slice eases out and back opened round him as it stands. The shaft of light over the stone goes as the camera stands in it
