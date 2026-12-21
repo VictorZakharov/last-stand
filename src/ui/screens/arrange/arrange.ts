@@ -309,14 +309,9 @@ function samples(): void {
     chip.append(dot, Object.assign(document.createElement('span'), { textContent: name }));
     chip.onclick = () => {
       if (!custom) return choose(index);
-      const picker = document.createElement('input');
-      picker.type = 'color';
+      const picker = finishes().querySelector<HTMLInputElement>('.ar-colour')!;
       picker.value = hex;
       picker.onchange = () => choose(CUSTOM + parseInt(picker.value.slice(1), 16));
-      picker.hidden = true;
-      document.body.append(picker);
-      picker.addEventListener('change', () => picker.remove());
-      picker.oncancel = () => picker.remove();
       picker.click();
     };
     tray.append(chip);
