@@ -42,6 +42,12 @@ const LONG_TYPED = 'but I moved the cam back and forth and the strip at the foot
 const TWO_TALL = 1.6;
 /** css px a drawn line may stand past what holds it */
 const EDGE_SLACK = 1;
+/** a line said into the chat faded through a full screen and back */
+const FADED_LINE = 'Back from full screen: this line and those before it are laid to the chat\'s width.';
+/** frames stepped at a time while the chat goes quiet, the most of them, and those let pass for its fade (0.8 s) */
+const QUIET_STEP = 60;
+const QUIET_MOST = 3600;
+const FADE_FRAMES = 60;
 
 const page = (game, fn, args) => callPage(game.page, 'inviteChat', fn, args);
 
@@ -126,6 +132,7 @@ export async function chattedWithTheAgent(game, found, link, dir) {
   await longAnswerWhole(game, found, link);
   await game.picture(dir, '3c-chat');
   await chatThroughFullScreen(game, found, link, dir);
+  await fadedThroughFullScreen(game, found, link);
 }
 
 /** A line typed longer than the box is wide, shown whole: the box grows to wrap it, as tall as two lines at least
@@ -172,8 +179,11 @@ async function saidOnTwoLines(game, found, link) {
   found.expect(tall, 'a message of two lines isn\'t drawn on two');
 }
 
-/** A long answer, a path in it, drawn wrapped: every line as wide as its words at least, inside the chat. */
+/** A long answer, a path in it, drawn wrapped: every line as wide as its words at least, inside the chat, laid no
+ *  wider than its box. Said into the chat gone quiet, its lines faded out, as the owner's squeezed line came: the
+ *  log comes back from opacity 0, unseen the frame the line is laid out. */
 async function longAnswerWhole(game, found, link) {
+  await quietened(game, found, 'before the long answer');
   await game.whileStepping(link.step('say', { text: LONG_ANSWER }));
   await game.step(2);
   const drawn = await page(game, 'chatDrawn');
@@ -186,6 +196,36 @@ async function longAnswerWhole(game, found, link) {
   found.expect(line.least <= line.width + EDGE_SLACK, `the long answer's words are squeezed: they take `
     + `${line.least.toFixed(1)} px, drawn in ${line.width.toFixed(1)}`);
   found.expect(line.right <= drawn.logRight + EDGE_SLACK, 'the long answer stands past the chat\'s edge');
+  await laidInside(game, found, 'the long answer said');
+}
+
+/** Frames stepped till the chat reads quiet, its lines faded out (from play, the agent's line came into a chat
+ *  quiet since the join's note): stepped by a count, the chat's clock was the browser's own, and the line came
+ *  into a chat never faded, so the check passed with the fault in. */
+async function quietened(game, found, when) {
+  let stepped = 0;
+  while (stepped < QUIET_MOST && !(await page(game, 'chatQuiet'))) {
+    await game.step(QUIET_STEP);
+    stepped += QUIET_STEP;
+  }
+  await game.step(FADE_FRAMES);
+  const quiet = await page(game, 'chatQuiet');
+  found.say(`${when}: the chat ${quiet ? 'quiet, its lines faded' : 'never went quiet'} (${stepped} frames)`);
+  found.expect(quiet, `${when}: the chat never went quiet in ${QUIET_MOST} frames`);
+}
+
+/** Every drawn line laid no wider than its box's inside: its words are drawn across the box, so one laid wider is
+ *  drawn squeezed (from play, the agent's line squeezed in the shut chat; its widest word fitted, so the reading of
+ *  the words' least width passed it). */
+async function laidInside(game, found, when, unseenToo = false) {
+  const { open, lines: all } = await page(game, 'chatLaid');
+  const lines = all.filter((line) => unseenToo || line.seen);
+  const squeezed = lines.filter((line) => line.laid > line.inside + EDGE_SLACK);
+  const widest = lines.reduce((most, line) => Math.max(most, line.laid - line.inside), -Infinity);
+  found.say(`${when}, the chat ${open ? 'open' : 'shut'}: ${squeezed.length} of ${lines.length} lines laid wider `
+    + `than their box (at most ${widest.toFixed(1)} px over)`);
+  found.expect(!squeezed.length, `${when}: chat lines laid wider than their box, drawn squeezed: `
+    + JSON.stringify(squeezed));
 }
 
 /** The chat's lines read, the page put on a full screen and back, and read again, the game frozen: each line
@@ -211,6 +251,25 @@ async function chatThroughFullScreen(game, found, link, dir) {
     `the chat's lines are drawn elsewhere after a full screen and back: ${JSON.stringify(moved)}`);
   found.expect(!squeezed.length, `a chat line is drawn squeezed after a full screen and back: `
     + JSON.stringify(squeezed));
+  await laidInside(game, found, 'after a full screen and back');
+}
+
+/** The chat gone quiet and faded out, the page put on a full screen and back while it is, then a line said: every
+ *  line laid no wider than its box (from play, the agent's line squeezed in the shut chat, after a full screen
+ *  and back: a layout the faded log was skipped in, its lines laid for the other screen). */
+async function fadedThroughFullScreen(game, found, link) {
+  await quietened(game, found, 'before the full screen');
+  const was = await callPage(game.page, 'inviteDraw', 'screenNow');
+  const cdp = await game.page.context().newCDPSession(game.page);
+  game.page.once('close', () => cdp.detach().catch(() => {}));
+  await screenTo(game, cdp, FULL);
+  await game.step(SETTLED_FRAMES, true);
+  await screenTo(game, cdp, was);
+  await game.step(SETTLED_FRAMES, true);
+  await laidInside(game, found, 'faded through a full screen and back, still faded', true);
+  await game.whileStepping(link.step('say', { text: FADED_LINE }));
+  await game.step(SETTLED_FRAMES, true);
+  await laidInside(game, found, 'faded through a full screen and back, a line said');
 }
 
 /** Two lines' boxes the same, within a hair. */

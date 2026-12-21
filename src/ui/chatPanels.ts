@@ -201,6 +201,26 @@ function followLines(c: Chat, page: HTMLElement, open: boolean, room: number): v
   });
 }
 
+/** A chat line as laid and drawn (css px): the width its words were broken at, and its box's width inside its
+ *  padding. Words are drawn across their box, so a line laid wider than its box is drawn squeezed (a harness's:
+ *  `lab invite`, from play, the agent's line squeezed in the shut chat). */
+export interface LaidLine { text: string; laid: number; inside: number; seen: boolean }
+
+/** Each drawn chat line, as laid and drawn (a harness's). */
+export function chatLinesLaid(): LaidLine[] {
+  if (!chat) return [];
+  const scaled: Scaled = chat.touch ? 'touch' : 'hud';
+  const scale = uiScales[scaled];
+  const sides = 2 * hud(7, scaled) * scale;
+  const laid: LaidLine[] = [];
+  for (const line of chat.lines.values()) {
+    const box = line.panel.rect();
+    if (!box) continue;
+    laid.push({ text: line.text, laid: line.panel.wrapWidth * scale, inside: box.w - sides, seen: line.panel.seen });
+  }
+  return laid;
+}
+
 /** Its fade: out over `--chat-fade` (eased in) once quiet, back at once as a line comes. */
 function fadeTo(c: Chat, page: HTMLElement, idle: boolean): number {
   const to = idle ? 0 : 1;

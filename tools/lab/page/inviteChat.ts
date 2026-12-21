@@ -2,6 +2,8 @@
 // the game's chat read as it shows, and worked as the player works it, by the keyboard (Enter for the game, a line
 // typed, its form sent) and by touch (a finger's tap turning touch mode on, the chat button, Send).
 import { chatLines, chatNote } from '../../../src/net/chat';
+import { chatLinesLaid, type LaidLine } from '../../../src/ui/chatPanels';
+import { chatIdle } from '../../../src/ui/chat';
 import { session } from '../../../src/net/session';
 import { G } from '../../../src/state';
 import { isTouch } from '../../../src/ui/touch';
@@ -133,6 +135,18 @@ export function chatDrawn(): { lines: DrawnLine[]; logRight: number } {
   const log = document.querySelector('#chat .chat-log');
   const logBox = log ? drawnFor(log)?.rect() : null;
   return { lines, logRight: logBox ? logBox.x + logBox.w : 0 };
+}
+
+/** Each drawn chat line as laid and drawn: the width its words were broken at against its box's inside (css px), and
+ *  whether the box is open. */
+export function chatLaid(): { open: boolean; lines: LaidLine[] } {
+  const open = Boolean(document.querySelector('#chat')?.classList.contains('open'));
+  return { open, lines: chatLinesLaid() };
+}
+
+/** Whether the chat's lines are faded for quiet, as the game's own clock has it. */
+export function chatQuiet(): boolean {
+  return chatIdle();
 }
 
 /** The canary's answer: a line of the game's own word, not under the agent's name. */
