@@ -71,6 +71,11 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md); each direct
   `page.mjs`): from the first step to the reveal, the frames over 6.94 ms, the longest and those held 50 ms or more,
   how long the bar stood still, whether it went back and when it crossed halfway from first paint to reveal.
   Read the horizontal translation of `.ld-fill` against its width. The scale in the first matrix entry is always one.
+  Check `loading bar transitions interrupted` too. A replacement can start behind the compositor during a long
+  task, invisible in page samples. Count one fill's transform cancellations against its starts. On the production
+  reload in #1650 the light jumped about 17 px back at 7.1 s in the 640 px film. To see the path in a film of
+  that size (640×324), stack the staff's centre rows in time order with ffmpeg's `crop=400:4:128:162,tile=1x270`
+  for the first nine seconds. The sword leaves a gap in the middle.
   For a pause at 100%, read `staff spark to gust` on both visits. It times `.charged` to `.blowing` directly.
   The bar targets 100% before it gets there, and the lobby appears 1.2 s after the gust starts.
   `--boot-video --seconds 2` saves each visit through the handoff using the lab's normal-speed encoder.

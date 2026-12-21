@@ -322,6 +322,17 @@ function lobbyBoot(rates, seconds) {
   return boot;
 }
 
+test('reports interrupted glides even when the page sees only forward progress', () => {
+  const boot = lobbyBoot([60], 1);
+  boot.frames.forEach((frame, index) => { frame.bar = index / boot.frames.length; });
+  boot.glides = { started: 8, cancelled: 3 };
+  const report = () => bootText({ name: 'x', notes: [], findings: analyzeBoot(boot, trace(), MARK) });
+  assert.match(report(), /never went back in page samples/);
+  assert.match(report(), /loading bar transitions interrupted: 3 of 8/);
+  boot.glides.cancelled = 0;
+  assert.match(report(), /loading bar transitions interrupted: 0 of 8/);
+});
+
 test('times the spark to the gust independently of the loop and the later reveal', () => {
   const boot = lobbyBoot([60], 1);
   boot.sparkAt = 100;

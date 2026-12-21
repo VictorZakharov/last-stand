@@ -156,7 +156,17 @@ export function bootRecording({ mark, stallBlow, stallLobby, blinkExit, blinkFra
     if (plantGpuWait && name === 'Forging the arena') waitOnGpu(plantGpuWait);
   };
   let last = record.start;
-  // (the loading bar's share as drawn, read off its fill's transform while the loading screen shows)
+  // A replacement can start behind a compositor frame that requestAnimationFrame never saw. Watch one
+  // of the two synchronised halves so each cancelled glide counts once.
+  const glides = record.glides = { started: 0, cancelled: 0 };
+  const watchGlide = (event) => {
+    if (event.propertyName !== 'transform' || !event.target.matches('#loading .ld-side:first-child .ld-fill')) return;
+    if (event.type === 'transitionrun') glides.started++;
+    else glides.cancelled++;
+  };
+  document.addEventListener('transitionrun', watchGlide);
+  document.addEventListener('transitioncancel', watchGlide);
+  // The loading bar's share as drawn on the page's own frames.
   const barShare = () => {
     const fill = document.querySelector('#loading:not(.blowing) .ld-fill');
     if (!fill) return null;
@@ -198,7 +208,8 @@ export function bootRecording({ mark, stallBlow, stallLobby, blinkExit, blinkFra
       record.stalled = true;
       phase('the logo blown away');
     }
-    else if (loading.style.getPropertyValue('--p') === '1' && !loading.classList.contains('finishing')) {
+    else if (loading.classList.contains('settling')
+      || (loading.style.getPropertyValue('--p') === '1' && !loading.classList.contains('finishing'))) {
       phase('the loop started, waiting for smooth frames');
     }
     else {
@@ -361,8 +372,8 @@ export function stopBootRecording() {
     .filter((entry) => entry.name.startsWith('warm '))
     .map((entry) => ({ name: entry.name.slice('warm '.length), at: entry.startTime, ...entry.detail }));
   const paint = Object.fromEntries(paints);
-  const { goneAt = null, sparkAt, origin, blinks, under } = record;
-  const ends = { exit, goneAt, sparkAt, origin, blinks, under, warm, pressed, ran, pressedWhat };
+  const { goneAt = null, sparkAt, glides, origin, blinks, under } = record;
+  const ends = { exit, goneAt, sparkAt, glides, origin, blinks, under, warm, pressed, ran, pressedWhat };
   return { start, frames, changes: [], phases, longTasks, paint, files, maps, ...ends, warmUps };
 }
 

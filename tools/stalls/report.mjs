@@ -538,12 +538,15 @@ function loadingLines({ loading, listedMs }) {
     + (loading.stalls.length ? ' (times from the first step)' : '');
   const bar = loading.bar
     ? [`  the loading bar stood still ${Math.round(loading.bar.still)} ms at most, `
-      + (loading.bar.back > 0 ? `went back ${loading.bar.back.toFixed(3)} of its length` : 'never went back')
+      + (loading.bar.back > 0
+        ? `went back ${loading.bar.back.toFixed(3)} of its length` : 'never went back in page samples')
       + (loading.bar.halfway == null ? '' : `, half full at ${Math.round(100 * loading.bar.halfway)}% of the wait from first paint to reveal`)]
     : [];
+  const glides = loading.glides
+    ? [`  loading bar transitions interrupted: ${loading.glides.cancelled} of ${loading.glides.started}`] : [];
   const spark = loading.sparkToGust == null ? [] : [`  staff spark to gust: ${Math.round(loading.sparkToGust)} ms`];
   const stalls = loading.stalls.flatMap((stall) => stallLines(stall).map((line) => `  ${line}`));
-  return [head, ...bar, ...spark, ...screenLines(loading.screen), ...stalls];
+  return [head, ...bar, ...glides, ...spark, ...screenLines(loading.screen), ...stalls];
 }
 
 /** The loading screen as the compositor drew it (`film.mjs` `screenGapsOf`, `--film-boot`): its frames, the gaps
