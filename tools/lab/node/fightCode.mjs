@@ -1,14 +1,12 @@
 // `lab fight`'s weighing of the server's code: the fight's build (server/fight/dist), each byte charged to the source
 // module it was built from, read off the build's source maps. A room holds its code's source on its heap (V8 keeps a
 // script's text for its lazy compiles), so a module the fight never runs still costs every room its bytes: this says
-// what's in the build and fails on what must never be (three's renderer and its node language: nothing is drawn).
+// what's in the build and fails on any part of Three.js, including its core.
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { REPO } from './paths.mjs';
 
 const MB = 1e6;
-/** what the server's build must not hold: three's WebGPU renderer and its node language (TSL) */
-export const NEVER_IN_CODE = ['node_modules/three/build/three.webgpu.js', 'node_modules/three/build/three.tsl.js'];
 /** the most the server's code may weigh (MB of built source): 1.0 with three's node side and the heroes' models left
  *  out, 2.5 with them */
 export const CODE_BUDGET_MB = 1.25;
@@ -106,8 +104,8 @@ export function codeLines(code) {
 
 /** What's wrong with `code`: what must never be in it, and its weight past the budget. */
 export function judgeCode(code) {
-  const problems = NEVER_IN_CODE.filter((source) => code.bytes.has(source))
-    .map((source) => `the server's code holds ${source} (${inMb(code.bytes.get(source))} MB): nothing is drawn`);
+  const problems = [...code.bytes].filter(([source]) => groupOf(source) === 'three')
+    .map(([source, bytes]) => `the server's code holds ${source} (${inMb(bytes)} MB)`);
   if (code.total > CODE_BUDGET_MB * MB) {
     problems.push(`the server's code is ${inMb(code.total)} MB, past its ${CODE_BUDGET_MB} MB`);
   }

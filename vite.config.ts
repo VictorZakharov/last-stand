@@ -2,6 +2,7 @@ import { defineConfig, transformWithOxc, type IndexHtmlTransformContext, type Pl
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readdirSync, readFileSync } from 'node:fs';
+import { bulwarkTrees, treeAliases } from './scripts/ezTree.ts';
 import { landingArt, landingSkills } from './scripts/landing.ts';
 import { pwa } from './scripts/pwa.ts';
 
@@ -91,23 +92,7 @@ const htmlParts = (): Plugin => ({
   },
 });
 
-// ez-tree (procedural trees) from its source, not its build, which carries its bark and leaf pictures inlined: its
-// texture module is swapped for a stub (src/world/ezTreeTextures.ts), so none of them ship, and the `three` it imports
-// is three's names for the engine's scene API (src/world/ezTreeThree.ts), so three is in no bundle (#973)
 const slash = (p: string): string => p.split('\\').join('/').toLowerCase();
-const EZ_TREE = fileURLToPath(new URL('./node_modules/@dgreenheck/ez-tree/src/lib/', import.meta.url)).split('\\').join('/');
-const ezTreeTextures = () => ({
-  name: 'ez-tree-textures',
-  enforce: 'pre' as const,
-  resolveId(source: string, importer?: string) {
-    const fromEzTree = !!importer && slash(importer).startsWith(slash(EZ_TREE));
-    if (!fromEzTree) return null;
-    if (source === './textures') return fileURLToPath(new URL('./src/world/ezTreeTextures.ts', import.meta.url));
-    if (source === 'three') return fileURLToPath(new URL('./src/world/ezTreeThree.ts', import.meta.url));
-    return null;
-  },
-});
-
 // what the pause menu shows as the build: commit (a PR preview's head, set by its workflow) and time
 function buildInfo(): { ref: string; time: string } {
   let sha = process.env.BUILD_SHA;
@@ -135,18 +120,13 @@ function buildVersion(): Plugin {
   };
 }
 
-/** three's builds: its core and WebGL renderer, which every page loads, and its WebGPU renderer and node language,
- *  which only `?renderer=webgpu` does (core/webgpu.ts; its addons go with whatever imports them) */
-const THREE_BUILD = /node_modules[\\/]three[\\/]build[\\/]three\.(core|module)\.js/;
-const WEBGPU_BUILD = /node_modules[\\/]three[\\/]build[\\/]three\.(webgpu|tsl)\.js/;
-
 export default defineConfig({
   base: './',              // relative asset paths so dist/ works on any static host (e.g. GitHub Pages)
   plugins: [webglLinks(), htmlParts(), screenStyles(), landingSkills(),
     bootScript('bootFullScreen', 'boot-fullscreen', 'installBootFullScreen();', 'head'),
     bootScript('loadingArt', 'boot-art', 'installLoadingArt();', 'body'),
-    ezTreeTextures(), buildVersion(), landingArt(), pwa()],
-  resolve: { alias: { 'ez-tree': EZ_TREE + 'index.js' } },
+    bulwarkTrees(), buildVersion(), landingArt(), pwa()],
+  resolve: { alias: treeAliases },
   // (a screen's styles, in its own folder, take the theme and the mixins by name as every other stylesheet does)
   css: { preprocessorOptions: { scss: { loadPaths: [fileURLToPath(new URL('./src/ui/styles/', import.meta.url))] } } },
   // (served from its source as it is, not pre-bundled: the dev server's pre-bundling is esbuild's and never meets the
@@ -162,16 +142,6 @@ export default defineConfig({
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
       input: ['index.html', 'play.html'].map((name) => fileURLToPath(new URL(name, import.meta.url))),
-      // (groups, not `manualChunks`: rolldown's manual chunk took three's WebGPU build into `three` with the rest)
-      output: {
-        codeSplitting: {
-          groups: [
-            // (its dependencies left out: they'd take three's core, which every page loads, along)
-            { name: 'three-webgpu', test: WEBGPU_BUILD, priority: 2, includeDependenciesRecursively: false },
-            { name: 'three', test: THREE_BUILD, priority: 1 },
-          ],
-        },
-      },
     },
   },
   // the tools' output is never the game's: the lab and stalls keep their browsers' profiles there (`tools/lab/out/tmp`),

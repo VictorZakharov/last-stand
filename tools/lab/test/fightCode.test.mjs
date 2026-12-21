@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bytesBySource, CODE_BUDGET_MB, decodeSegment, groupOf, judgeCode, NEVER_IN_CODE, UNMAPPED,
+  bytesBySource, CODE_BUDGET_MB, decodeSegment, groupOf, judgeCode, UNMAPPED,
 } from '../node/fightCode.mjs';
 
 const MB = 1e6;
@@ -36,12 +36,13 @@ test("a source's group is its package's name, or the game's directory", () => {
   assert.equal(groupOf('src/entities/enemy.ts'), 'src/entities');
 });
 
-test("the server's code passes with three's core alone, and fails on its renderer or past its budget", () => {
+test("the server's code fails with any part of three or past its budget", () => {
   const code = (entries, total) => ({ total, bytes: new Map(entries) });
-  assert.deepEqual(judgeCode(code([['node_modules/three/build/three.core.js', 0.2 * MB]], 0.9 * MB)), []);
-  // (the canary: three's WebGPU build bundled in, as it was)
-  const drawn = judgeCode(code([[NEVER_IN_CODE[0], 0.4 * MB]], 0.9 * MB));
-  assert.equal(drawn.length, 1);
-  assert.match(drawn[0], /three\.webgpu\.js/);
+  assert.deepEqual(judgeCode(code([['src/world/ezTreeThree.ts', 100]], 0.9 * MB)), []);
+  for (const file of ['build/three.core.js', 'build/three.webgpu.js', 'build/three.tsl.js', 'src/Three.js']) {
+    const problems = judgeCode(code([['node_modules/three/' + file, 0.2 * MB]], 0.9 * MB));
+    assert.equal(problems.length, 1);
+    assert.ok(problems[0].includes(file));
+  }
   assert.equal(judgeCode(code([], (CODE_BUDGET_MB + 0.1) * MB)).length, 1);
 });

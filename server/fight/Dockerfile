@@ -1,11 +1,10 @@
 # The fight service (service.mjs, a worker a room: room.worker.mjs) as Dokci deploys it beside the relay
 # (server/relay/compose.yaml). Built with the repo's root as its context, the root's .dockerignore letting in what the
-# server's build reads: the game's source, its packages, and this folder. The build is self-contained (three bundled,
-# no bare import left), so the runtime is Node and these files alone, no packages.
+# server's build reads. The self-contained build uses Bulwark for ez-tree, as the browser build does.
 FROM node:24-alpine AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --omit=peer --no-audit --no-fund
 COPY . .
 RUN npx vite build --config server/fight/vite.config.ts
 
