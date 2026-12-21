@@ -1,6 +1,7 @@
 // What `lab rustcheck`'s checks share: a check's outcome, and the page's pixels as the browser pictures them (the
 // engine's frame is on a canvas of its own, which no read of three's drawing buffer sees).
 import type { Clip, Lab } from './lab';
+import { holdAdaptation, showOverlays, showPanels } from '../../../src/core/renderer';
 
 /** A check's outcome: a line for the report, and what it found wrong. */
 export interface Checked {
@@ -13,6 +14,21 @@ export const failed = (line: string): Checked => ({ line: `  WRONG: ${line}`, pr
 
 /** how much a pixel's three channels must differ in all to count as changed (of 255 each) */
 const CHANGED = 24;
+
+/** What moves over a scene held still, held off while `read` runs: the eye's adaptation, which goes on in a paused
+ *  game, and the UI's labels and panels, whose words and fades run on their own time. */
+export async function heldStill<Read>(read: () => Promise<Read>): Promise<Read> {
+  holdAdaptation(true);
+  showOverlays(false);
+  showPanels(false);
+  try {
+    return await read();
+  } finally {
+    holdAdaptation(false);
+    showOverlays(true);
+    showPanels(true);
+  }
+}
 
 /** The page's pixels within `clip` (the whole page with none), as the browser pictures them. */
 export async function pixelsIn(lab: Lab, clip: Clip | undefined, label: string): Promise<Uint8ClampedArray> {

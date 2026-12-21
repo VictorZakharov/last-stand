@@ -5,7 +5,7 @@
 // so at points there the frame must not change with the capitals taken out: where it does, a capital is drawn over
 // its shaft. Read once before he goes (the steady view), then frame by frame as he walks back and after. `canary`
 // draws the columns as other blended things while the read after runs (`rust.columnsUnder` 0), the fault as it was.
-import { Material, Mesh, Vec3 } from './sceneApi.ts';
+import { Box3, Material, Mesh, Ray, Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { TUNE } from '../../../src/engine/globals';
@@ -35,6 +35,8 @@ const LOOKING_IN = Math.PI;
 /** the capital's height (its foot under its top) and the shaft's radius at its top (m: `COLUMN_IN.radius * 0.9` in
  *  world/village.ts) */
 const CAPITAL_HIGH = 0.3;
+/** how wide a capital is (m: `hallColumns` in world/village.ts) */
+const CAPITAL_WIDE = 0.78;
 const SHAFT_TOP_RADIUS = 0.288;
 /** the points read on a shaft's front: how far under its top, and how far across its face (shares of its radius) */
 const UNDER_TOP = [0.04, 0.1, 0.18];
@@ -55,13 +57,35 @@ function capitals(material: Material): Mesh[] {
   return found;
 }
 
-/** Points on each room column's shaft just under its capital, on the side facing the camera. */
+/** Each room column's capital, as the box it fills. */
+function capitalBoxes(): Box3[] {
+  const half = new Vec3(CAPITAL_WIDE / 2, CAPITAL_HIGH / 2, CAPITAL_WIDE / 2);
+  return HALL.columnZ.flatMap((z) => [-1, 1].map((side) => {
+    const middle = new Vec3(TERRACE.x + side * HALL.columnX, CAPITAL_TOP - CAPITAL_HIGH / 2, z);
+    return new Box3(middle.clone().sub(half), middle.clone().add(half));
+  }));
+}
+
+/** Whether another column's capital stands before `point` from the camera: down the row a near one's rightly hides a
+ *  far one's shaft (its own, box `own`, never may). */
+function behindAnother(point: Vec3, boxes: Box3[], own: number): boolean {
+  const eye = G.camera.getWorldPosition(new Vec3());
+  const away = eye.distanceTo(point);
+  const sight = new Ray(eye, point.clone().sub(eye).normalize());
+  const met = new Vec3();
+  return boxes.some((box, at) => at !== own && sight.intersectBox(box, met) !== null && met.distanceTo(eye) < away);
+}
+
+/** Points on each room column's shaft just under its capital, on the side facing the camera, no other's before it. */
 function shaftTops(): Vec3[] {
   const camera = G.camera.getWorldPosition(new Vec3());
   const foot = CAPITAL_TOP - CAPITAL_HIGH;
   const points: Vec3[] = [];
+  const boxes = capitalBoxes();
+  let column = -1;
   for (const z of HALL.columnZ) {
     for (const side of [-1, 1]) {
+      column++;
       const middle = new Vec3(TERRACE.x + side * HALL.columnX, 0, z);
       const toward = new Vec3(camera.x - middle.x, 0, camera.z - middle.z).normalize();
       const across = new Vec3(-toward.z, 0, toward.x);
@@ -70,7 +94,7 @@ function shaftTops(): Vec3[] {
           const out = Math.sqrt(1 - share * share) * SHAFT_TOP_RADIUS;
           const point = middle.clone().addScaledVector(toward, out).addScaledVector(across, share * SHAFT_TOP_RADIUS);
           point.y = foot - under;
-          points.push(point);
+          if (!behindAnother(point, boxes, column)) points.push(point);
         }
       }
     }

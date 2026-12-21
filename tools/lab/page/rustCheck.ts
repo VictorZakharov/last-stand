@@ -52,6 +52,8 @@ export interface RustCheckCommand {
   room: string;
   /** foes stood before the hero in the fight */
   foes: number;
+  /** the checks run, by their functions' names (every one where none is named) */
+  only?: string[];
 }
 
 /** how far a shown object's place in the world may be from where its own position puts it (m) */
@@ -63,17 +65,19 @@ const CAST_AHEAD = 8;
 /** what an address once chose a renderer by: nothing reads them now, and nothing of the lab's may ask */
 const RENDERER_QUERIES = ['renderer', 'meshlets', 'lights'];
 
-/** The page is the one a player gets: the engine on the plain address, the pause menu with no renderer to
- *  choose (from the owner: "since we only have 1 renderer, we dont need to display an option for it"). */
+/** the renderers the pause menu's Performance tab offers (#1323: WebGL2 where WebGPU is missing, or by choice) */
+const RENDERERS = 'WebGPU, WebGL2';
+
+/** The page is the one a player gets: the engine on the plain address, the pause menu offering its two builds. */
 function playersPage(): Checked {
   const asked = RENDERER_QUERIES.filter((name) => new URLSearchParams(location.search).has(name));
   if (asked.length) return failed(`the page's address asks for a renderer (${asked.join(', ')}): there is one`);
   if (!RUST.bridge) return failed(`the engine isn't drawing: ${RUST.failed || 'not booted'}`);
   const offered = [...document.querySelectorAll('#opt-renderer button')].map((button) => button.textContent);
-  if (offered.length) return failed(`the pause menu offers ${offered.join(', ')}: there's one renderer, none to choose`);
+  if (offered.join(', ') !== RENDERERS) return failed(`the pause menu offers ${offered.join(', ') || 'none'}, not ${RENDERERS}`);
   // (on the loading screen alone, which is gone from the page by now: from the owner, off the lobby's logo "so that users dont need to stare at it all the time")
   if (document.querySelector('.logo-powered')) return failed('the logo of the lobby says Powered by Bulwark');
-  return passed('the plain address draws by the engine, the pause menu has no renderer to choose');
+  return passed('the plain address draws by the engine, the pause menu offers ' + RENDERERS);
 }
 
 /** An object by its name and its parents', nearest first, up to the scene: what a list of the misplaced names. */
@@ -304,73 +308,89 @@ export async function rustCheck(lab: Lab, command: RustCheckCommand): Promise<Re
     said.push(parts.map(String).join(' '));
     consoleError(...parts);
   };
-  const checks: Checked[] = [playersPage()];
+  const checks: Checked[] = [];
+  const only = command.only ?? [];
+  const unknown = new Set(only);
+  /** One check run, unless `--only` names others. */
+  const held = async (name: string, check: () => Checked | Checked[] | Promise<Checked | Checked[]>): Promise<void> => {
+    unknown.delete(name);
+    if (!only.length || only.includes(name)) checks.push(...[await check()].flat());
+  };
+  await held('playersPage', playersPage);
   try {
     if (bridge) {
       await standAt(lab, { biome: command.biome, view: 'top', village: true, hour: 12 });
       lab.drawing = true;
       await lab.step(5);
-      checks.push(placedRight('the village'));
-      checks.push(shelter(bridge, 'the village', true));
-      checks.push(quality(bridge));
+      await held('placedRight', () => placedRight('the village'));
+      await held('shelter', () => shelter(bridge, 'the village', true));
+      await held('quality', () => quality(bridge));
       // (early, from above over the village: read later in the run, after the checks that hold a frame or a look,
       // its card read the grey of the place behind it)
-      checks.push(await mapWrittenAgain(lab));
-      checks.push(viewOffsetKept());
-      checks.push(await rangeReachesTheEngine(lab));
-      checks.push(await lampShadows(lab, bridge));
-      checks.push(lightCache(bridge));
-      checks.push(grassBandsEdgeToEdge());
-      checks.push(grassDrawnByItsRings());
-      checks.push(await grassPlacedOnce(lab, bridge));
-      checks.push(await sunCastsShadows(lab));
-      checks.push(await airAsTheLevelAsks(lab));
-      checks.push(await glowGoneInTheFog(lab));
-      checks.push(await photoLookDrawn(lab));
-      checks.push(await frameShotHoldsTheFrame(lab));
-      checks.push(await lookTakesItsMapAgain(lab, bridge));
-      checks.push(await hallFromAbove(lab, bridge));
-      checks.push(await solidAndCoarse(lab, bridge));
-      checks.push(await flamesAtFewerPixels(lab, bridge));
-      checks.push(await sunShadowInTurns(lab, bridge));
-      checks.push(await overCanvas(lab));
-      checks.push(await overCanvasCleared(lab));
-      checks.push(await labelsByTheEngine(lab));
-      checks.push(await uiAtTheScreensPixels(lab));
-      checks.push(await house(lab, bridge, command.room as RoomId));
-      checks.push(await blankCanvas(lab, bridge));
-      checks.push(await mapPaintedLate(lab, bridge));
-      checks.push(await levelSwitchLeavesNothingOut(lab));
-      checks.push(await plainShaderSameFrame(lab));
-      checks.push(await sceneWaitsItsPipelines(lab));
-      checks.push(await revealDrawnWhole(lab));
-      checks.push(await stillSameFrame(lab));
-      checks.push(await brokenDownSameFrame(lab, bridge));
-      checks.push(await doorwaysLeaveTheFrame(lab, bridge));
-      checks.push(await goneWholeLeftOut(lab, bridge));
-      checks.push(await houseRuleHolds(lab));
+      await held('mapWrittenAgain', () => mapWrittenAgain(lab));
+      await held('viewOffsetKept', () => viewOffsetKept());
+      await held('rangeReachesTheEngine', () => rangeReachesTheEngine(lab));
+      await held('lampShadows', () => lampShadows(lab, bridge));
+      await held('lightCache', () => lightCache(bridge));
+      await held('grassBandsEdgeToEdge', () => grassBandsEdgeToEdge());
+      await held('grassDrawnByItsRings', () => grassDrawnByItsRings());
+      await held('grassPlacedOnce', () => grassPlacedOnce(lab, bridge));
+      await held('sunCastsShadows', () => sunCastsShadows(lab));
+      await held('airAsTheLevelAsks', () => airAsTheLevelAsks(lab));
+      await held('glowGoneInTheFog', () => glowGoneInTheFog(lab));
+      await held('photoLookDrawn', () => photoLookDrawn(lab));
+      await held('frameShotHoldsTheFrame', () => frameShotHoldsTheFrame(lab));
+      await held('lookTakesItsMapAgain', () => lookTakesItsMapAgain(lab, bridge));
+      await held('hallFromAbove', () => hallFromAbove(lab, bridge));
+      await held('solidAndCoarse', () => solidAndCoarse(lab, bridge));
+      await held('flamesAtFewerPixels', () => flamesAtFewerPixels(lab, bridge));
+      await held('sunShadowInTurns', () => sunShadowInTurns(lab, bridge));
+      await held('overCanvas', () => overCanvas(lab));
+      await held('overCanvasCleared', () => overCanvasCleared(lab));
+      await held('labelsByTheEngine', () => labelsByTheEngine(lab));
+      await held('uiAtTheScreensPixels', () => uiAtTheScreensPixels(lab));
+      await held('house', () => house(lab, bridge, command.room as RoomId));
+      await held('blankCanvas', () => blankCanvas(lab, bridge));
+      await held('mapPaintedLate', () => mapPaintedLate(lab, bridge));
+      await held('levelSwitchLeavesNothingOut', () => levelSwitchLeavesNothingOut(lab));
+      await held('plainShaderSameFrame', () => plainShaderSameFrame(lab));
+      await held('sceneWaitsItsPipelines', () => sceneWaitsItsPipelines(lab));
+      await held('revealDrawnWhole', () => revealDrawnWhole(lab));
+      await held('stillSameFrame', () => stillSameFrame(lab));
+      await held('brokenDownSameFrame', () => brokenDownSameFrame(lab, bridge));
+      await held('doorwaysLeaveTheFrame', () => doorwaysLeaveTheFrame(lab, bridge));
+      await held('goneWholeLeftOut', () => goneWholeLeftOut(lab, bridge));
+      await held('houseRuleHolds', () => houseRuleHolds(lab));
+      // (none of the fight's asked for: its run isn't set up)
+      if (only.length && !unknown.size) return report(lab, checks, said);
       await standIn(lab, { biome: command.biome, view: 'third', facing: 0, fresh: true });
       lab.drawing = true;
       await lab.step(5);
-      checks.push(placedRight(`the ${command.biome}`));
-      checks.push(shelter(bridge, `the ${command.biome}`, false));
+      await held('placedRight', () => placedRight(`the ${command.biome}`));
+      await held('shelter', () => shelter(bridge, `the ${command.biome}`, false));
       // (in a run: the lobby shows no low-Health look)
-      checks.push(await bloodAtLowHealth(lab));
-      checks.push(...await fight(lab, bridge, command.foes));
-      checks.push(...await casts(lab, bridge));
-      checks.push(await armsThroughTheEyes(lab, bridge, command.biome));
+      await held('bloodAtLowHealth', () => bloodAtLowHealth(lab));
+      await held('fight', () => fight(lab, bridge, command.foes));
+      await held('casts', () => casts(lab, bridge));
+      await held('armsThroughTheEyes', () => armsThroughTheEyes(lab, bridge, command.biome));
     }
   } finally {
     console.error = consoleError;
     lab.drawing = false;
   }
+  if (unknown.size) throw new Error(`lab: rustcheck: no check is called ${[...unknown].join(', ')}`);
   // (last, with the checks' own ear off the console: a plant says a panic there)
-  if (bridge) {
+  if (bridge && !only.length) {
     lab.drawing = true;
     const faults = await plantedFaults(lab);
     lab.drawing = false;
     checks.push(faults.problems.length ? { line: `  WRONG: ${faults.line}`, problems: faults.problems } : passed(faults.line));
   }
+  return report(lab, checks, said);
+}
+
+/** The checks' report, what the console said while they drew among its problems. */
+async function report(lab: Lab, checks: Checked[], said: string[]): Promise<Report> {
   const problems = checks.flatMap((check) => check.problems);
   for (const line of new Set(said)) problems.push(`said while drawing: ${line.slice(0, 600)}`);
   const pictured = await lab.screen(`the ${G.player.cls.id}'s fight as the check left it`);

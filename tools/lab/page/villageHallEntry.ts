@@ -9,8 +9,8 @@ import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { holdHour } from '../../../src/game/clock';
 import { groundHeight } from '../../../src/world/ground';
-import { faceCamera, viewMode, type ViewMode } from '../../../src/core/renderer';
-import { fadeWhole } from '../../../src/core/seeThrough';
+import { faceCamera, showOverlays, showPanels, viewMode, type ViewMode } from '../../../src/core/renderer';
+import { fadeWhole, hideHallColumns } from '../../../src/core/seeThrough';
 import { aimSight, holdDoorsOff, holdSightOff, holdSightSharp } from '../../../src/core/sight';
 import { HALL, TERRACE } from '../../../src/data/village';
 import { canvasOf, drawRaw, type Canvas, type RawFrame } from './light';
@@ -161,19 +161,32 @@ function holdCamera(held: HeldCamera): void {
   aimSight(camera);
 }
 
-/** The frame drawn now, `held` let go for its draw alone (the game sets the thinning again each frame). */
+/** The frame drawn now, `held` let go for its draw alone (the game sets the thinning again each frame), with none of
+ *  the UI over it: the chest's "Open the stash" on the porch slides over the paving as he passes, and its words were
+ *  every patch that flickered of the one walk that failed, over the shoulder at noon (0.43%). */
 function drawnWithout(lab: Lab, held?: Held): RawFrame {
   const putBack = held === 'thinning' ? nothingThinned() : null;
+  showOverlays(false);
+  showPanels(false);
   try {
     return drawRaw(lab);
   } finally {
+    showOverlays(true);
+    showPanels(true);
     putBack?.();
   }
 }
 
+/** The canary's fault, a frame on and a frame off: the front wall thinned whole, which shows over the shoulder, and
+ *  the columns hidden, which shows from above too (thinned, only what stands before him goes, and from above none of
+ *  the hall does: every walk from above read 0.00 to 0.09% with the fault planted). */
+function plantFlicker(on: boolean): void {
+  fadeWhole('hallFront', on ? 0.8 : 0);
+  hideHallColumns(on);
+}
+
 /** One walk in through the door along `line`, the camera held where it settled at its start; its worst frame.
- *  `canary` thins the front wall and the columns whole and keeps them in turns, frame by frame, which must be
- *  caught (the columns alone thin only on the way to him, and from the door most stand aside of it). */
+ *  `canary` plants `plantFlicker`'s fault, which must be caught. */
 async function walkIn(lab: Lab, line: number, canary: boolean, held?: Held): Promise<Worst> {
   standAt(line, FROM_OUT);
   faceCamera(Math.PI);
@@ -190,7 +203,7 @@ async function walkIn(lab: Lab, line: number, canary: boolean, held?: Held): Pro
       standAt(line, FROM_OUT - step * STEP);
       await lab.step(1);
       holdCamera(camera);
-      if (canary) for (const kind of ['hallFront', 'hallColumn'] as const) fadeWhole(kind, step % 2 ? 0.8 : 0);
+      if (canary) plantFlicker(step % 2 === 1);
       frames.push(drawnWithout(lab, held));
       lights.push(patchLight(frames[frames.length - 1]));
       if (frames.length > 3) frames.shift();
@@ -205,6 +218,7 @@ async function walkIn(lab: Lab, line: number, canary: boolean, held?: Held): Pro
     }
   } finally {
     G.player.obj.visible = true;
+    if (canary) hideHallColumns(false);
   }
   worst.round = lightRound(lights, worstCells, worst.step);
   return worst;
@@ -248,8 +262,8 @@ function pictured(walk: Walk): Pictured {
 /**
  * `hallEntrySteady`: the hero walked in through the hall's door along each line, in each view and hour, the camera
  * held: no frame may have more than `MOST_FLICKER` of its patches jump and jump straight back. A walk that does is
- * walked again without each of `HOLDS`, to name what flickers, and pictured. `canary` flickers the front wall's and
- * the columns' whole thinning frame by frame, which every walk must catch.
+ * walked again without each of `HOLDS`, to name what flickers, and pictured. `canary` flickers the front wall's
+ * thinning and the columns frame by frame (`plantFlicker`), which every walk must catch.
  */
 export async function hallEntrySteady(lab: Lab, canary: boolean): Promise<LightsChecked> {
   const kept = viewMode();

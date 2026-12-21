@@ -17,6 +17,7 @@ export default {
     biome: { kind: 'choice', choices: ['crypt', 'forest'], usage: 'crypt|forest', help: 'the fight\'s biome (forest)' },
     room: { kind: 'text', usage: 'id', help: 'the house walked into and out of (library)' },
     foes: { kind: 'number', usage: 'n', help: 'foes stood before the hero in the fight (6)' },
+    only: { kind: 'text', usage: 'a,b', help: 'these checks alone, by their functions\' names in page/rustCheck.ts (every one)' },
     ...COMMON_OPTIONS,
   },
   async each(side, options) {
@@ -24,6 +25,7 @@ export default {
       biome: options.biome ?? 'forest',
       room: options.room ?? 'library',
       foes: Math.round(options.foes ?? 6),
+      only: options.only ? options.only.split(',') : [],
     };
     return side.command('rustCheckHere', command);
   },
