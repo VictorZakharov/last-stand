@@ -132,7 +132,7 @@ export function apiStandIn(treeRoot, source, importer) {
 /**
  * A Vite plugin for an exported tree, whose config finds its packages in its own node_modules, which it hasn't
  * unless its lockfile differs (`packagesRoot`): they are this tree's. It points the tree's ez-tree alias, and the
- * stub for ez-tree's textures, at them, written exactly as this tree's config writes them: a path cased otherwise
+ * its texture and scene imports, at them, written exactly as this tree's config writes them: a path cased otherwise
  * opens the same file on Windows but is another module to Vite (its lowercased alias bundled ez-tree with a second
  * copy of three, and the two sides drew random numbers apart). A tree from before the scene API is handed the lab's
  * three-backed stand-ins for it (`apiStandIn`), so the lab's measures, written against the API, run there too.
@@ -154,8 +154,12 @@ export function exportedTreePaths(treeRoot, repoRoot) {
       const standIn = apiStandIn(treeRoot, source, importer);
       if (standIn) return standIn;
       const fromEzTree = importer && toSlashes(importer).toLowerCase().startsWith(ezTree.toLowerCase());
-      if (source !== './textures' || !fromEzTree) return null;
-      return join(treeRoot, 'src/world/ezTreeTextures.ts');
+      if (!fromEzTree) return null;
+      if (source === './textures') return join(treeRoot, 'src/world/ezTreeTextures.ts');
+      // The export's bulwark-trees plugin watches its own node_modules, not the shared one.
+      // Older revisions without the adapter still need their original dependency.
+      const adapter = join(treeRoot, 'src/world/ezTreeThree.ts');
+      return source === 'three' && existsSync(adapter) ? adapter : null;
     },
   };
 }
