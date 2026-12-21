@@ -18,6 +18,7 @@ import type { BiomeId } from '../data/biomes';
 import { offerStartsUpTo } from '../ui/menus';
 import { startPr1468 } from './pr1468';
 import { startPr1671 } from './pr1671';
+import { startPr1672 } from './pr1672';
 import { startPr1673 } from './pr1673';
 import { startPr1674 } from './pr1674';
 
@@ -106,6 +107,7 @@ export function initDev(hooks: DevHooks): DevApi {
   startTrophiesLink();
   startPr1468(hooks.toLobby);
   startPr1671();
+  startPr1672();
   startPr1673();
   startPr1674();
   window.addEventListener('keydown', (e) => {
