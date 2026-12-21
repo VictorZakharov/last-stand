@@ -19,10 +19,12 @@ import { GOLD, LEARNT, LEAVE, TRACK, fromCss, pictureOf } from './studyHudSheet'
 const NARROW = mediaQuery('(max-width: 560px)');
 /** a very narrow one (`max-width: 480px`): the Insights tab's columns narrower */
 const NARROWEST = mediaQuery('(max-width: 480px)');
-/** the layers they're drawn in among the page's (`z-index` 40 to 42, under the modals') */
-const TRACK_LAYER = 40;
-const LEAVE_LAYER = 41;
-const LEARNT_LAYER = 42;
+/** the layers they're drawn in among the page's (`z-index` 37 to 39, under the modals'): at 40 to 42 they stood in
+ *  the modals' own layer and over it, so the tracker, the leave prompt and "Insight learnt" were drawn over the pause
+ *  menu (#1400, from Kenneth: "pause menu should be in front of Insights UI") */
+const TRACK_LAYER = 37;
+const LEAVE_LAYER = 38;
+const LEARNT_LAYER = 39;
 const GREEN = '#8ae88e';
 /** a card on a panel (`$panel-raised`) */
 const RAISED = 'rgba(22,20,24,.95)';
@@ -134,11 +136,19 @@ const STUDY_LIST: Sheet = [
   { at: '.sd-list', flex: true, scrolls: 'bar', box: () => ({ direction: 'row', wrap: true, alignContent: 'start',
     gap: CARD_GAP, overflow: 'scroll', padding: [0, LIST_BAR, 0, 0], shrink: 1, minHeight: 0,
     maxHeight: SHORT() ? innerHeight * 0.48 : fromCss(innerHeight * 0.7) }) },
+  // (a battleground's column: its foes, then its bosses, each group under its heading; a card's width across)
+  { at: '.sd-col', flex: true, box: () => ({ direction: 'column', gap: CARD_GAP, width: cardWidth(), shrink: 0 }) },
+  { at: '.sd-group', box: () => ({ width: '100%', padding: [6, 2, 1, 2], border: [0, 0, 1, 0], shrink: 0 }),
+    look: { border: alpha(FRAME, 0.35) },
+    text: () => ({ face: 'display', weight: 700, size: readable(13, 11), upper: true, spacing: 0.8, color: INK_DIM,
+      whole: true }) },
+  { at: '.sd-group:first-child', box: () => ({ width: '100%', padding: [0, 2, 1, 2], border: [0, 0, 1, 0],
+    shrink: 0 }) },
   {
     at: '.sd-foe',
     flex: true,
     hits: true,
-    box: () => ({ direction: 'column', justify: 'center', gap: 2, width: cardWidth(), minHeight: 44,
+    box: () => ({ direction: 'column', justify: 'center', gap: 2, width: '100%', minHeight: 44,
       padding: [5, 12], border: 1, shrink: 0 }),
     look: { fill: 'rgba(255,255,255,.05)', border: alpha(FRAME, 0.35), radius: 3 },
     text: { color: INK, align: 'start' },

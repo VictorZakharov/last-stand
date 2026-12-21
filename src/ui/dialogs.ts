@@ -9,6 +9,9 @@ export interface Dialog {
   open(): boolean;
   /** A live table takes Escape as Pause. The seat and deal stay open behind the menu. */
   table?: { id: string; playing(): boolean; handlesEscape?(): boolean; suspend?(): void };
+  /** a window that isn't a table but stays up under the pause menu, its own element's id: hidden while the menu is up,
+   *  as a table is, or it was drawn over the menu (the library's study, #1400) */
+  covered?: string;
   /** put away on Escape with the others (none: it takes its own Escape first, as a trade does) */
   close?(): void;
   /** its own keys while it's up (a talk's replies by number) */
@@ -30,9 +33,10 @@ export const playingAtTable = (forWhat: 'music' | 'escape'): boolean => DIALOGS.
 /** Hide the table controls without closing the dialog or interrupting network updates. */
 export function coverTables(covered: boolean): void {
   for (const d of DIALOGS) {
-    if (!d.table) continue;
-    const root = document.getElementById(d.table.id)!;
-    if (covered && d.open()) d.table.suspend?.();
+    const id = d.table?.id ?? d.covered;
+    if (!id) continue;
+    const root = document.getElementById(id)!;
+    if (covered && d.open()) d.table?.suspend?.();
     root.inert = covered;
     root.classList.toggle('table-covered', covered);
   }

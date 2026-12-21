@@ -27,7 +27,9 @@ import {
 } from '../../../game/study';
 import { isTouch } from '../../touch';
 import { cachedId, idOpen, showId } from '../../domCache';
-import { cardOnRow, hideFoeCard } from './foeCard';
+import { cardOnRow, hideFoeCard, queueStudyPictures } from './foeCard';
+import { foes } from '../../guide/foes';
+import { BIOMES, BIOME_IDS } from '../../../data/biomes';
 import { foeName } from './foeNames';
 import { askRoomFor, keepItOff, renderInsights } from './insightsTab';
 import { initLearnt, learntFrame } from './learnt';
@@ -68,6 +70,7 @@ export function showStudy(on: boolean, open: StudyTab = 'study', ask: EnemyId | 
   $('#study .sd-said').textContent = '';
   askRoomFor(ask);
   render();
+  queueStudyPictures(studyColumns().flat().flatMap((group) => group.rows.map((row) => row.id)));
   renderInsights();
   showTab(tabPlant.opensOnInsights ? 'insights' : open);
 }
@@ -93,10 +96,41 @@ const pct = (share: number): string => `+${Math.round(share * 100)}%`;
 /** Why `id` can't be studied yet. */
 const lockedWhy = (id: EnemyId): string => (ENEMIES[id].boss ? 'Beat it first' : 'Meet it in a run first');
 
+/** a group of the Study tab's list: its heading and its foes */
+interface StudyGroup { head: string; rows: { id: EnemyId; open: boolean }[] }
+
+/**
+ * The Study tab's foes in groups, a column of groups a battleground (#1400, from Kenneth: "lets organize Foes by Env
+ * and Bosses vs non bosses. Currently its a mix of everything in a pile"): each battleground's foes, then its bosses,
+ * in the order the guide gives them (where they're met first, the earlier wave first); a foe the guide meets nowhere
+ * last, under its own heading in the last column. Side by side, the columns keep the list as tall as its longest
+ * battleground: as groups one under another the headings and the odd card left in a group's last row made a
+ * desktop's list scroll.
+ */
+export function studyColumns(): StudyGroup[][] {
+  const rows = new Map(studyList().map((row) => [row.id, row]));
+  const { common, bosses } = foes();
+  const columns: StudyGroup[][] = [];
+  for (const biome of BIOME_IDS) {
+    const groups: StudyGroup[] = [];
+    for (const [kind, all] of [['foes', common], ['bosses', bosses]] as const) {
+      const here = all.filter((foe) => foe.biome === biome && rows.has(foe.id)).map((foe) => rows.get(foe.id)!);
+      for (const row of here) rows.delete(row.id);
+      if (here.length) groups.push({ head: `${BIOMES[biome].title}: ${kind}`, rows: here });
+    }
+    if (groups.length) columns.push(groups);
+  }
+  if (rows.size) {
+    const left = { head: 'Elsewhere', rows: [...rows.values()] };
+    if (columns.length) columns[columns.length - 1].push(left); else columns.push([left]);
+  }
+  return columns;
+}
+
 /** The Study tab's list drawn. */
 function render(): void {
   const list = $('#study .sd-list');
-  list.replaceChildren(...studyList().map(({ id, open }) => {
+  list.replaceChildren(...studyColumns().map((groups) => column(groups.flatMap(({ head, rows }) => [groupHead(head), ...rows.map(({ id, open }) => {
     const def = INSIGHT_DEFS[id]!, k = known(id), { read, books } = studyLength(id);
     const b = document.createElement('button');
     b.className = 'sd-foe' + (open ? '' : ' locked') + (id === picked ? ' picked' : '');
@@ -124,12 +158,31 @@ function render(): void {
     });
     cardOnRow(b, id, foeName(id));
     return b;
-  }));
+  })]))));
   const go = $<HTMLButtonElement>('#study .sd-go');
   // (never disabled: pressed with no foe picked it says so in the line over it, whose room is kept; from Kenneth,
   // of a press that did nothing: "It should tell the player, for example 'Select a foe to study'")
   go.setAttribute('aria-disabled', String(!picked));
   go.textContent = picked ? `Study ${foeName(picked)}` : 'Study';
+}
+
+/** A battleground's column of the list, holding `parts` (its groups' headings and cards). */
+function column(parts: HTMLElement[]): HTMLElement {
+  const c = document.createElement('div');
+  c.className = 'sd-col';
+  c.setAttribute('role', 'presentation');
+  c.append(...parts);
+  return c;
+}
+
+/** A group's heading in its column, the whole of its width. */
+function groupHead(head: string): HTMLElement {
+  const h = document.createElement('div');
+  h.className = 'sd-group';
+  h.setAttribute('role', 'heading');
+  h.setAttribute('aria-level', '3');
+  h.textContent = head;
+  return h;
 }
 
 /** The tab row's keys on a focused tab: the arrows to the next or the one before (round the end), Home and End. */
@@ -201,6 +254,9 @@ villageUse('study', {
 });
 dialog({
   open: () => studyOpen(),
+  // (under the pause menu opened by its button over it: the two windows share a layer, and the study, made later,
+  // was drawn over the menu)
+  covered: 'study',
   close: () => showStudy(false),
   // (1 and 2 pick a tab, as its number on it says)
   keys() {

@@ -51,6 +51,10 @@ body.touch .sd-tab .k { display: none; }
   padding-right: 4px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba($frame, .55) $panel; }
 @media (max-width: 560px) { .sd-list { grid-template-columns: minmax(0, 1fr); } }
 // (each card two lines: its name and what's left of it, then its bonus and its time)
+.sd-col { display: flex; flex-direction: column; gap: $sd-gap; min-width: 0; }
+.sd-group { padding: 6px 2px 1px; border-bottom: 1px solid rgba($frame, .35);
+  font: 700 readable(13px, 11px) var(--font-display); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-dim); }
+.sd-group:first-child { padding-top: 0; }
 .sd-foe { display: flex; flex-direction: column; gap: 2px; }
 .sd-line { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; }
 .sd-name, .sd-time { flex: 1 1 0; min-width: 0; }
@@ -77,7 +81,7 @@ body.touch .sd-tab .k { display: none; }
 body.touch .sd-foe { min-height: 44px; }
 
 // --- the tracker: its title and book on one line, the fact under it in two lines' room ---
-#study-track { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + #{ui(10px)}); z-index: 40;
+#study-track { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + #{ui(10px)}); z-index: 37;
   width: min(#{ui(560px)}, 92vw); padding: ui(6px) ui(12px); transform: translateX(-50%); color: #ffe7b0;
   background: rgba(18, 12, 8, .82); border: 1px solid rgba($frame, .6); border-radius: 4px; }
 #study-track.hidden { display: none; }
@@ -94,7 +98,7 @@ body.touch .st-stop { height: max(36px, #{ui(24px)}); }
 // the right edge"), slid down under the tracker and what stands in the top right corner, its time along its foot ---
 // (its top placed by its module in the window's px; its box takes the UI's scale, with a floor in css px so a phone's
 // small scale keeps it readable, and never wider than the window)
-#study-learnt { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); right: 0; z-index: 42;
+#study-learnt { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); right: 0; z-index: 39;
   transform: translateY(-30px); opacity: 0; will-change: transform, opacity;
   transition: transform .35s cubic-bezier(.2, .9, .3, 1), opacity .35s ease-out; pointer-events: none; cursor: $cursor-hand; }
 #study-learnt.hidden { display: none; }
@@ -126,7 +130,7 @@ body.touch .st-stop { height: max(36px, #{ui(24px)}); }
 }
 
 // --- the leave prompt, where the drink's buttons stand ---
-#study-leave { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + #{ui(120px)}); z-index: 41;
+#study-leave { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + #{ui(120px)}); z-index: 38;
   display: flex; align-items: center; justify-content: center; gap: ui(8px); width: ui(240px); height: ui(40px);
   transform: translateX(-50%); font: 700 ui(16px) var(--font-display); letter-spacing: .5px; color: #ffe7b0; cursor: $cursor-hand;
   background: rgba(18, 12, 8, .86); border: 1px solid rgba($frame, .7); border-radius: 3px; box-shadow: 0 0 10px rgba(0, 0, 0, .7); }
