@@ -25,7 +25,7 @@ import { COLOSSUS } from '../data/colossusForm';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
 import type { FightStart } from '../net/fightServer';
 import { HeroCopy } from './heroCopy';
-import { beginWaves, openFight, stepFight } from './fight';
+import { beginWaves, openFightSteps, stepFight } from './fight';
 
 /** How a room's messages reach the server and leave it: its own id in the room, and a send (to one peer, or all). */
 export interface PeerWire {
@@ -107,7 +107,10 @@ function joined(from: string): void {
 function hear(ch: string, data: unknown, from: string): void {
   if (!data || typeof data !== 'object') return;
   const m = data as Record<string, unknown>;
-  if (ch === 'ctl' && m.t === 'fight') { start(m as unknown as FightStart, from); return; }
+  if (ch === 'ctl' && m.t === 'fight') {
+    for (const _ of startSteps(m as unknown as FightStart, from)) { /* a native worker loads at once */ }
+    return;
+  }
   if (G.mode !== 'run' || !G.run) return;
   const seat = seats.get(from);
   if (!seat && !mobs.has(from)) return;
@@ -131,7 +134,7 @@ function hear(ch: string, data: unknown, from: string): void {
 
 /** The room's host starts a run: its party held as copies, the battleground built from its seed, the run begun,
  *  its countdown held while any game readies it (each says `inrun` as its run begins). */
-function start(m: FightStart, from: string): void {
+export function* startSteps(m: FightStart, from: string) {
   // (the room's first to start one is its host: no other peer starts a run here)
   if (host && from !== host) return;
   if (!BIOME_IDS.includes(m.biome) || !Number.isInteger(m.wave) || !Array.isArray(m.party)) return;
@@ -145,6 +148,8 @@ function start(m: FightStart, from: string): void {
     || m.party.some(row => !Array.isArray(row) || typeof row[0] !== 'string' || !Number.isInteger(row[1]))
     || new Set(m.party.map(row => row[0])).size !== m.party.length
     || new Set(m.party.map(row => row[1])).size !== m.party.length) return;
+  // Rejected starts return without yielding. The room can now reserve the fight before it starts loading.
+  yield 'accepted' as const;
   host = from;
   begun = { biome: m.biome as BiomeId, start: m.wave };
   foeFire.share = foeFireShare(m.ff);
@@ -156,7 +161,7 @@ function start(m: FightStart, from: string): void {
   seats.clear();
   // (each on his slot's spawn, as `placeSpawns` puts them, till his reports place him)
   const party = m.party.map(([id, slot, cls, eq, best]) => [id, new HeroCopy(slot, (slot - (n - 1) / 2) * 1.6, 3, cls, eq, best)] as const);
-  openFight(m.biome as BiomeId, m.seed, []);
+  yield* openFightSteps(m.biome as BiomeId, m.seed, []);
   G.players = party.map(([, copy]) => copy.asPlayer());
   for (const [id, copy] of party) seats.set(id, { copy, seen: false, bag: [], beforeWave: 0 });
   groupKey = m.versus?.key ?? '';

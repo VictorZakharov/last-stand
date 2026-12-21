@@ -33,6 +33,13 @@ function makeRoom(code, ids = ['host', 'guest']) {
         party: [['host', 0, 'mage'], ['guest', 1, 'ranger']], duel });
       for (const i of [0, 1]) say(i, { t: 'inrun' });
     },
+    ready(handlers = server) {
+      assert.equal(room.memory.running, true);
+      const ready = () => sent.some(m => m.data.t === 'fight-ready');
+      for (let i = 0; i < 300 && !ready(); i++) handlers.tick(room);
+      assert.ok(ready(), 'the arena finished loading within 10 seconds');
+      assert.ok(!sent.some(m => m.ch === 'w'), 'no world before the first combat tick');
+    },
     step(n) { for (let i = 0; i < n; i++) server.tick(room); },
     close(handlers = server) {
       while (players.length) handlers.leave(room, players.pop());
@@ -49,11 +56,13 @@ test('a duel can end without stopping the other room with the same players', () 
   assert.equal(a.room.memory.running, undefined, 'a guest cannot start the match');
   a.start(10, duel);
   b.start(17);
+  a.ready();
+  b.ready();
   for (let i = 0; i < 150; i++) { a.step(1); b.step(1); }
   assert.ok(a.sent.some(m => m.data.t === 'dfight'));
   assert.ok(a.sent.every(m => m.ch === 'ctl'));
   assert.ok(b.sent.some(m => m.ch === 'w' && m.data.s));
-  assert.ok(b.sent.every(m => m.ch === 'w'));
+  assert.ok(b.sent.every(m => m.ch === 'w' || m.data.t === 'fight-ready'));
   a.say(0, { t: 'dquit' });
   a.step(1);
   assert.equal(a.sent.at(-1).data.side, 1);
@@ -70,6 +79,8 @@ test('interleaving two seeds preserves every snapshot of the same run in isolati
   const a = makeRoom('a'), b = makeRoom('b');
   a.start(12);
   b.start(23);
+  a.ready();
+  b.ready();
   for (let i = 0; i < 300; i++) { a.step(1); b.step(1); }
   const first = snapshots(a), second = snapshots(b);
   assert.ok(first.at(-1).e.length > 0);
@@ -78,6 +89,7 @@ test('interleaving two seeds preserves every snapshot of the same run in isolati
   b.close();
   const again = makeRoom('a');
   again.start(12);
+  again.ready();
   again.step(300);
   assert.deepEqual(snapshots(again), first);
   again.close();
@@ -93,6 +105,7 @@ test('64 members in Versus, one hero, exclusive possession and handoff on discon
   assert.ok(!room.memory.running);
   say(0, { ...start, versus: { key: 'run', mobs } });
   ids.forEach((_, i) => say(i, { t: 'inrun' }));
+  game.ready();
   game.step(300);
   const world = sent.findLast(m => m.data.s);
   assert.equal(world.to, undefined, 'one broadcast to all 64');
@@ -111,9 +124,41 @@ test('64 members in Versus, one hero, exclusive possession and handoff on discon
   game.close();
 });
 
+test('a guest leaving during setup drops just that seat and a second start cannot replace the first', () => {
+  const game = makeRoom('leaving');
+  game.start(11);
+  game.step(8);
+  assert.deepEqual(game.sent, []);
+  game.say(0, { t: 'fight', wave: 8, seed: 9, biome: 'forest', party: [['host', 0, 'mage']] });
+  server.leave(game.room, game.room.players.pop());
+  game.ready();
+  game.step(1);
+  const world = game.sent.at(-1).data.s;
+  assert.equal(world.p.length, 1);
+  assert.equal(world.r[0], 1);
+  game.close();
+});
+
+test('rejected starts cannot reserve the room and losing the host cancels setup once', () => {
+  const game = makeRoom('cancel');
+  game.say(0, { t: 'fight', wave: 1, seed: 17, biome: 'bad', party: [['host', 0, 'mage']] });
+  assert.ok(!game.room.memory.running);
+  game.start(11);
+  game.step(5);
+  game.room.host = 'guest';
+  server.leave(game.room, game.room.players.shift());
+  game.step(200);
+  assert.deepEqual(game.sent.map(m => m.data.t), ['restart-required']);
+  assert.equal(game.room.memory.running, false);
+  game.say(0, { t: 'fight', wave: 1, seed: 17, biome: 'crypt', party: [['guest', 0, 'mage']] });
+  game.ready();
+  game.close();
+});
+
 test('cold restart aborts once, without awarding a result, and a fresh fight can start', async () => {
   const game = makeRoom('cold');
   game.start(12);
+  game.ready();
   game.step(60);
   const fresh = (await import('./dist/server/room.js?restart')).default;
   game.sent.length = 0;
@@ -123,6 +168,7 @@ test('cold restart aborts once, without awarding a result, and a fresh fight can
   fresh.message(game.room, game.room.players[0], { ch: 'ctl', data: {
     t: 'fight', biome: 'crypt', seed: 13, wave: 1, party: [['host', 0, 'mage']],
   } });
+  game.ready(fresh);
   fresh.tick(game.room);
   assert.equal(game.room.memory.running, true);
   assert.equal(game.sent.at(-1).to, 'host', 'a bystander receives no private world');
@@ -130,29 +176,41 @@ test('cold restart aborts once, without awarding a result, and a fresh fight can
 });
 
 // Load the native module last. It installs a page shim in this test process like in its own worker.
-test('Thornwood matches the native server through the first spawns', { timeout: 30000 }, async () => {
+test('both arenas match the native worker through the first spawns', { timeout: 30000 }, async t => {
   await build({ configFile: 'server/fight/vite.config.ts' });
   const { openPeer } = await import('../fight/dist/fight.js');
-  const game = makeRoom('forest', ['host']);
+  const game = makeRoom('comparison', ['host']);
   const reference = [];
   const native = openPeer({
     self: 'fight',
     send(ch, data) { if (ch === 'w' && data.s) reference.push(structuredClone(data.s)); },
   });
-  for (const data of [
-    { t: 'fight', biome: 'forest', seed: 42, wave: 1, party: [['host', 0, 'mage']] },
-    { t: 'inrun' },
-  ]) {
-    game.say(0, structuredClone(data));
-    native.hear('ctl', data, 'host');
-  }
-  for (let i = 0; i < 300; i++) {
+  for (const biome of ['forest', 'crypt']) await t.test(biome, async () => {
+    game.sent.length = reference.length = 0;
+    const start = { t: 'fight', biome, seed: 42, wave: 1, party: [['host', 0, 'mage']] };
+    game.say(0, structuredClone(start));
+    native.hear('ctl', start, 'host');
+    // Load the client first. The last reported position has to survive the rest of setup.
+    game.say(0, { x: -20, z: -10, run: 1 }, 'pl');
+    for (const [ch, data] of [['ctl', { t: 'inrun' }], ['pl', { x: 12, z: 5, run: 1 }]]) {
+      game.say(0, structuredClone(data), ch);
+      native.hear(ch, data, 'host');
+    }
+    game.ready();
+    for (let i = 0; i < 300; i++) {
+      native.step(1 / 30);
+      game.step(1);
+    }
+    const worlds = game.sent.filter(m => m.data.s).map(m => m.data.s);
+    assert.ok(reference.at(-1).e.length > 0);
+    assert.equal(worlds.length, 200);
+    assert.equal(worlds.length, reference.length);
+    worlds.forEach((s, i) => assert.deepEqual(s, reference[i], 'snapshot ' + i));
+    game.say(0, { t: 'abandon' });
+    native.hear('ctl', { t: 'abandon' }, 'host');
     native.step(1 / 30);
     game.step(1);
-  }
-  const worlds = game.sent.filter(m => m.data.s).map(m => m.data.s);
-  assert.ok(reference.at(-1).e.length > 0);
-  assert.equal(worlds.length, reference.length);
-  worlds.forEach((s, i) => assert.deepEqual(s, reference[i], 'snapshot ' + i));
+    assert.equal(game.room.memory.running, false);
+  });
   game.close();
 });
