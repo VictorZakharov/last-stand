@@ -31,7 +31,8 @@ its kills, and each boss that came, fallen or standing; a room fails if it clear
 with no one striking: it must clear none. From wave 4, 90 s: both rooms reached wave 7, 3 waves cleared, the Elder
 Thornheart came and fell; a step 0.13 ms at its median (the boss's first, its model built, 170 to 200 ms).
 
-After its rooms a run follows each boss's body (every part of its model, `bodyAt` in `node/fightRoom.worker.mjs`)
+After its rooms a run follows each boss's body (the local transforms below its root, `bodyAt` in
+`node/fightRoom.worker.mjs`, since the root moves and faces every frame even when posing in turns)
 and fails a boss posed in fewer than 95% of the steps it lived (`POSED_SHARE`), as a host poses a boss in view every
 frame; its canary is room 1 again posing its foes in turns, as Very low does (`poseInTurns`), and must fall short.
 From wave 15, 90 s: the Stag of Ash posed in 185 of 186 steps (in turns, 105 of 176), the Ossuary Twins in 87 of 88

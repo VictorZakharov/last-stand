@@ -91,14 +91,15 @@ function partyStrikes(fight, strikes) {
   }
 }
 
-/** Where a model's every part stands, summed (m): it moves whenever any part of it was posed anew. Its matrices
- *  updated first, as the game's renderer updates them each frame. */
+/** Each joint relative to its parent. A walking boss moves and turns the root even on skipped pose frames,
+ *  so its world matrices cannot tell us whether the thrower's hand was posed. */
 function bodyAt(model) {
   model.root.updateMatrixWorld(true);
   let sum = 0;
   model.root.traverse((part) => {
-    const at = part.matrixWorld.elements;
-    sum += at[12] + at[13] * 3 + at[14] * 7;
+    if (part === model.root) return;
+    const at = part.matrix.elements;
+    sum += at[12] + at[13] * 3 + at[14] * 7 + at[1] + at[6] * 5 + at[8] * 11;
   });
   return sum;
 }

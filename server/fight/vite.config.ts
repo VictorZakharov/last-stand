@@ -32,6 +32,15 @@ const headlessSwaps = (): Plugin => ({
     // (a swap may import the module it stands in for, to keep what the fight reads of it)
     return swap && swap !== importer.split('?')[0] ? swap : resolved;
   },
+  generateBundle(_, bundle) {
+    // The runtime image receives dist alone. Check lazy boss chunks as well as the entry point.
+    for (const file of Object.values(bundle)) {
+      if (file.type !== 'chunk') continue;
+      for (const dep of [...file.imports, ...file.dynamicImports]) {
+        if (!bundle[dep] && !dep.startsWith('node:')) this.error(`${file.fileName} needs an unpackaged dependency: ${dep}`);
+      }
+    }
+  },
 });
 
 export default defineConfig({
@@ -39,7 +48,7 @@ export default defineConfig({
   logLevel: 'warn',
   publicDir: false,
   plugins: [bulwarkTrees(), headlessSwaps()],
-  resolve: { alias: treeAliases },
+  resolve: { alias: { ...treeAliases, 'meshoptimizer/simplifier': resolve(ROOT, 'server/fight/fullMesh.ts') } },
   define: { __BUILD__: JSON.stringify({ ref: 'fight', time: '' }), __DEV_TOOLS__: 'false' },
   build: {
     ssr: 'src/headless/fight.ts',

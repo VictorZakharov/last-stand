@@ -7,6 +7,10 @@ alone. The fight service (`service.mjs`) joins co-op rooms as their fight's serv
 it beside the relay. The rules across the game are the [root AGENTS.md](../../AGENTS.md),
 the servers' [`server/AGENTS.md`](../AGENTS.md).
 
+- `fullMesh.ts`: the worker keeps the full bone meshes. Loading the Twins used to import
+  `meshoptimizer/simplifier` at runtime. Only a checkout has the package. The image has the bundle alone.
+  The build now checks every chunk's static and dynamic imports. Check the Twins with
+  `npm run lab -- fight --biome crypt --wave 15 --rooms 1 --seconds 100`.
 - `vite.config.ts`: the server's build alone. Its plugin resolves every import of `src/<path>` to
   `src/headless/swap/<path>` where one stands. The server and page both use `scripts/ezTree.ts` to build the
   Thornwood with Bulwark. The server once resolved ez-tree's peer to real Three.js and bundled its core. Sharing
