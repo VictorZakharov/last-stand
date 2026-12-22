@@ -1,4 +1,5 @@
 // One step from each party page. Read only what the player has in the kit, including the card buttons' names.
+import { HOME_WORDWATCH } from '../../../src/data/houses/home';
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { Vec3 } from '../../../src/engine/api/index.ts';
@@ -9,7 +10,8 @@ import { inviteHome } from '../../../src/net/homeVisits';
 import { session } from '../../../src/net/session';
 import { watchSounds } from '../../../src/core/sounds/wordwatch';
 import { keepFurniture, furnitureOf } from '../../../src/loot/decor';
-const homeTable = { x: 0, z: 4, turn: 0 };
+/** where a new home has its card table */
+const homeTable = { x: HOME_WORDWATCH.x, z: HOME_WORDWATCH.z, turn: 0 };
 import { cells, part, sitDown } from './uiStates/wordwatch';
 
 export function coopWordwatch(_lab: Lab, action: { cup?: 'order' | 'grab' | 'sip' | 'down'; sit?: boolean; go?: boolean; clue?: string; pick?: number; leave?: boolean; role?: number }) {

@@ -69,6 +69,11 @@ export default {
       help: 'in the lobby\'s village instead, no skills: the hero standing on its square, then walking (--at, '
         + '--facing where he stands)',
     },
+    home: {
+      kind: 'switch',
+      help: 'with --village, the hero in his Homestead: standing, walking, '
+        + 'the Wordwatch table set out, other finishes on',
+    },
     breakdown: {
       kind: 'switch',
       help: 'with --village, each phase\'s last frame on the GPU by its parts, as the engine times them within one '
@@ -238,6 +243,7 @@ export default {
     if (!castless && options._.length === 0) throw labError('perf needs its skills (or --village, --coming)');
     if (options.spin && !options.village) throw labError('perf --spin: with --village');
     if (options.fly && !options.village) throw labError('perf --fly: with --village');
+    if (options.home && !options.village) throw labError('perf --home: with --village');
     if (options.fly && options.spin) throw labError('perf --fly: without --spin');
   },
   each(side, options) {
@@ -282,6 +288,7 @@ export default {
       film: options.film === undefined ? undefined : Math.round(options.film),
       canary: Boolean(options.canary),
       village: Boolean(options.village),
+      home: Boolean(options.home),
       parts: Boolean(options.parts),
       breakdown: Boolean(options.breakdown),
       hour: options.hour,
