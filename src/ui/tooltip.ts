@@ -5,6 +5,7 @@ import { SLOT_INFO, STATS } from '../data/items';
 import { rarityOf, formatStat, itemPower, statEntries, implicitsFor, isTwoHanded, fitsOffhand } from '../loot/items';
 import { G } from '../state';
 import { BLOCK } from '../data/balance';
+import { bowTraits } from '../data/classes/ranger';
 import { SCHOOLS, schoolCss } from '../data/schools';
 import { input } from '../core/input';
 import { itemIconSVG } from './itemIcons';
@@ -168,6 +169,8 @@ function card(item: Item, { header = '', other = null as Item | null, showDelta 
   const pw = itemPower(item), opw = other ? itemPower(other) : 0;
   const pdelta = showDelta && other && pw !== opw ? `<span class="tt-delta ${pw > opw ? 'up' : 'down'}">${pw > opw ? '▲' : '▼'} ${Math.abs(pw - opw)}</span>` : '';
   html += `<div class="tt-type">${r.name} ${isTwoHanded(item, cls) ? 'Two-handed ' : fitsOffhand(item, cls) ? 'One-handed ' : ''}${SLOT_INFO[item.slot].label} · Item level ${item.ilvl} · Power ${pw}${pdelta ? ' ' + pdelta : ''}</div>`;
+  const trait = bowTraits[item.base];
+  if (trait) html += `<div class="tt-stat implicit">${trait}</div>`;
   if (item.school) html += `<div class="tt-stat implicit" style="color:${schoolCss(item.school)}">School of ${SCHOOLS[item.school].name}</div>`;
   for (const [k, v] of statEntries(item.stats)) {
     const d = showDelta ? v - (other?.stats[k] || 0) : 0;

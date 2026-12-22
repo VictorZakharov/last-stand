@@ -1,5 +1,7 @@
 // Resolve by base so a trade or inspection can also show another hero's gear.
 // The SVG remains available for new bases and offline cache misses.
+import { CROSSBOW_FINISH, CROSSBOW_FINISHES, type CrossbowFinish } from '../data/crossbowFinishes';
+import crossbow from './gear-crossbow.webp?url';
 import mage from './gear-mage.webp?url';
 import ranger from './gear-ranger.webp?url';
 import warrior from './gear-warrior.webp?url';
@@ -13,6 +15,7 @@ function atlas(url: string, columns: number, bases: string[]) {
 }
 
 const tiles = [
+  ...atlas(crossbow, 1, ['Crossbow']),
   ...atlas(warrior, 5, [
     'Sword', 'Axe', 'Mace', 'Greatsword', 'Greataxe',
     'Maul', 'Shield', 'Buckler', 'Helm', 'Greathelm',
@@ -41,13 +44,15 @@ const cutouts = new Map<string, HTMLCanvasElement>();
 
 /** The lab checks the actual decoded item sheets, including those opened during warm-up. */
 export function loadedItemSheets(): string[] {
-  return Object.entries({ mage, ranger, warrior, shared })
+  return Object.entries({ mage, ranger, warrior, shared, crossbow })
     .filter(([, url]) => sheets.get(url)?.naturalWidth).map(([name]) => name);
 }
 
 export function gearTag(item: Item): string {
   const i = offsets.get(item.base);
+  const finish = item.base === 'Crossbow' ? CROSSBOW_FINISH[item.rarity] : undefined;
   return i === undefined ? '' : ' data-art="' + i + '"'
+    + (finish ? ' data-finish="' + finish + '"' : '')
     + (item.school ? ' data-school="' + item.school + '"' : '');
 }
 
@@ -71,13 +76,35 @@ function crystal(c: CanvasRenderingContext2D, side: number, school: School) {
   c.putImageData(image, 0, 0);
 }
 
+// The painted tile has warm wood, yellow bindings and cool steel. Keep its light
+// and shade when changing finishes, once per finish as for a school crystal.
+function tintCrossbow(c: CanvasRenderingContext2D, side: number, finish: CrossbowFinish) {
+  if (finish === 'cherry') return;
+  const palette = CROSSBOW_FINISHES[finish];
+  const image = c.getImageData(0, 0, side, side), data = image.data;
+  for (let i = 0; i < data.length; i += 4) {
+    if (!data[i + 3]) continue;
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    const warm = r - b > 16;
+    const wood = warm && (r - g) > (g - b) * 1.08;
+    const color = !warm ? palette.iron : wood ? palette.wood : palette.brass;
+    const light = Math.max(r, g, b) / (wood ? 177 : warm ? 214 : 112);
+    for (let j = 0; j < 3; j++) {
+      const channel = (color >> (16 - 8 * j)) & 255;
+      data[i + j] = light <= 1 ? channel * light : channel + (255 - channel) * (light - 1) * 0.8;
+    }
+  }
+  c.putImageData(image, 0, 0);
+}
+
 export function gearArt(svg: SVGSVGElement, wait: (loading: Promise<void>) => void) {
   const portrait = svg.classList.contains('doll');
   if (!portrait && !svg.dataset.art) return;
   const i = portrait ? portraits.indexOf(svg.dataset.class ?? '') : Number(svg.dataset.art);
   if (i < 0 || !Number.isInteger(i) || (!portrait && i >= tiles.length)) return;
   const school = svg.dataset.school as School | undefined;
-  const key = (portrait ? 'portrait-' : 'item-') + i + (school ?? '');
+  const finish = svg.dataset.finish as CrossbowFinish | undefined;
+  const key = (portrait ? 'portrait-' : 'item-') + i + (school ?? '') + (finish ?? '');
   const ready = cutouts.get(key);
   if (ready) return { key, image: ready };
   const url = portrait ? heroes : tiles[i].url;
@@ -109,6 +136,7 @@ export function gearArt(svg: SVGSVGElement, wait: (loading: Promise<void>) => vo
   } else {
     const { x, y } = tiles[i];
     c.drawImage(sheet, x + 0.5, y + 0.5, w - 1, h - 1, 2, 2, w - 4, h - 4);
+    if (finish && CROSSBOW_FINISHES[finish]) tintCrossbow(c, w, finish);
     if (school && SCHOOLS[school]) crystal(c, w, school);
   }
   cutouts.set(key, tile);
