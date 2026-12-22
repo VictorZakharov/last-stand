@@ -251,6 +251,11 @@ export interface Village extends Biome {
   /** what stands loose in the hall's room, wholly within its walls (left undrawn from outside it in the close views,
    *  its doorway out of sight: game/village.ts) */
   hallRoom: readonly Node[];
+  /** the hall's footing past the terrace and its floor (left undrawn with the camera within its bulk from above and him
+   *  outside it: game/village.ts) */
+  hallBase: Node;
+  /** the hall's back wall (left undrawn there too, once thinned) */
+  hallBack: Node;
   /** the lights on the hall's dais (its first two, lit whenever the hero is inside) and its torches' flames (the
    *  nearest lit), by the pooled lights */
   hallTorches: readonly Vec3[];
@@ -973,7 +978,9 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
     hallCutaway: hall.cutaway,
     meadow,
     mats: M,
-    hallRoom: roomApart(scene, looseInHall(scene, hall.cutaway)),
+    hallRoom: roomApart(scene, looseInHall(scene, [...hall.cutaway, hall.base])),
+    hallBase: hall.base,
+    hallBack: hall.back,
     hallTorches: [...hall.dais, ...hall.torches],
     porchTorches: hall.porch,
     porchFires: hall.porchFires,
@@ -1514,18 +1521,23 @@ function cheek(scene: Node, wall: Wall, M: Mats, x: number, z0: number, z1: numb
 function* buildHallSteps(scene: Node, wall: Wall, levels: Levels, M: Mats, obstacles: Obstacle[],
   updaters: Updater[]): Generator<void, {
     cutaway: Node[]; torches: Vec3[]; dais: Vec3[]; porch: Vec3[];
-    porchFires: Node; flickers: PointLight[];
+    porchFires: Node; flickers: PointLight[]; base: Node; back: Node;
   }, undefined> {
   const y0 = TERRACE.high, X = TERRACE.x, half = HALL.half, thick = HALL.half - HALL.inHalf;
   const eaves = HALL.wallHigh;
   const back = HALL.wall - thick, face = HALL.door, front = COLONNADE.z + 0.5;
   // its footing past the terrace's back, as high as the terrace, and its floor on it
+  // (merged apart, so the game can leave it out of the frame, `hallBase`)
+  const base = new Node();
+  base.name = 'hall base';
+  base.userData.mergeApart = true;
+  scene.add(base);
   const past = TERRACE.back - back;
-  block(scene, half * 2 + 0.6, y0, past + 0.3, X, 0, back - 0.3 + (past + 0.3) / 2, M.ashlar, 0.5).receiveShadow = true;
+  block(base, half * 2 + 0.6, y0, past + 0.3, X, 0, back - 0.3 + (past + 0.3) / 2, M.ashlar, 0.5).receiveShadow = true;
   // (its edges in the walls: on their inner faces, its sides fought them in a sawtooth along their feet)
   // (down its whole length to the door: stopped at the terrace's back, the terrace's paving met it across the room in a
   // straight seam, another stone in another light, a review)
-  const floor = block(scene, HALL.inHalf * 2 + 0.1, 0.05, face - HALL.wall, X, y0 - 0.045, (face + HALL.wall) / 2, M.flags,
+  const floor = block(base, HALL.inHalf * 2 + 0.1, 0.05, face - HALL.wall, X, y0 - 0.045, (face + HALL.wall) / 2, M.flags,
     1 / 2.25);
   floor.receiveShadow = true;
   pavedAsTheTerrace(floor);
@@ -1534,6 +1546,7 @@ function* buildHallSteps(scene: Node, wall: Wall, levels: Levels, M: Mats, obsta
   // own, thinned from above as the front wall is where they stand before him: the camera can turn to see over any)
   // (each wall a group of its own: it thins by itself, as it stands between the camera and him, `hallInside`)
   const walls = new Node();
+  walls.userData.mergeApart = true;
   scene.add(walls);
   const sideWalls = [new Node(), new Node()];
   for (const side of sideWalls) scene.add(side);
@@ -1666,7 +1679,7 @@ function* buildHallSteps(scene: Node, wall: Wall, levels: Levels, M: Mats, obsta
   const turns = [M.granite, M.column, M.iron, capital];
   columnSets.push(inTurns(fadesWhole(roomColumns, 'hallColumn', true), turns),
     inTurns(fadesWhole(portico, 'hallColumn'), [M.granite, fluted, capital]));
-  return { cutaway: [roof, frontWall], torches, dais, porch, porchFires, flickers: lit.flickers };
+  return { cutaway: [roof, frontWall], torches, dais, porch, porchFires, flickers: lit.flickers, base, back: walls };
 }
 
 /** Whether a point of the world lies inside the hall of heroes as it stands: within its walls' feet and under its roof
@@ -2513,7 +2526,9 @@ function roomApart(root: Node, parts: readonly Node[]): Node[] {
 
 /** What stands loose under `root` wholly within the hall's room, but `kept` (its roof and walls) and what holds a
  *  light (hidden, its light would go with it, and every lit program compile again): a group not wholly within is
- *  gone into, two deep (merged apart from the village's still meshes, `roomApart`). */
+ *  gone into, two deep (merged apart from the village's still meshes, `roomApart`), and so is one within that holds a
+ *  light, for all of it but the light: left whole, the dais's two braziers stood before the camera with the rest of the
+ *  room gone. */
 function looseInHall(root: Node, kept: readonly Node[]): Node[] {
   const found: Node[] = [];
   const box = new Box3();
@@ -2530,11 +2545,8 @@ function looseInHall(root: Node, kept: readonly Node[]): Node[] {
       if (box.isEmpty()) continue;
       const within = box.min.x > X - HALL.inHalf - 0.05 && box.max.x < X + HALL.inHalf + 0.05
         && box.min.z > HALL.wall - 0.05 && box.max.z < HALL.inFront + 0.05 && box.min.y > TERRACE.high - 0.3;
-      if (within) {
-        if (!holdsLight(child)) found.push(child);
-      } else if (deep < 2 && !(child as Mesh).isMesh) {
-        visit(child, deep + 1);
-      }
+      if (within && !holdsLight(child)) found.push(child);
+      else if (deep < 2 && !(child as Mesh).isMesh && !(child as Light).isLight) visit(child, deep + 1);
     }
   };
   root.updateMatrixWorld(true);

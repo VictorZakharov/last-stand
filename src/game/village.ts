@@ -863,6 +863,12 @@ function hallInside(dt: number): void {
   roomSeen = !eyeIn && (!lobby || view === 'top' || inside || cameraInHall()
     || (doorwayOnScreen() && roomThroughDoor()) || windowOnScreen());
   showRoom(roomSeen || wholeView());
+  // (nor the raised floor it stands on, there: by the back wall it hid his legs, a review of #1670)
+  baseSeen = !eyeIn;
+  village.hallBase.visible = baseSeen || wholeView();
+  // (nor the back wall once it has thinned all the way: its foot, whole on that floor, was a black bar over his legs)
+  backSeen = !eyeIn || (wallFades.get('hallBack') ?? 0) < GONE_WHOLE;
+  village.hallBack.visible = backSeen || wholeView();
   // (from above, the camera sees past the walls: while he can see a plinth, from play, "pedestals are empty from this
   // position, they should display heroes if character can see them from their cone of view")
   // (from however far: within 12 m of the door alone, the plinths stood empty through it from the fountain and the
@@ -881,6 +887,11 @@ function hallInside(dt: number): void {
  *  meadow */
 let roomShown = true;
 let roomSeen = true;
+/** whether the hall's raised floor is in the frame (`hallBase`) */
+let baseSeen = true;
+/** whether the hall's back wall is in the frame, and the share thinned it's left out from */
+let backSeen = true;
+const GONE_WHOLE = 0.97;
 let meadowSeen = true;
 
 /** The hall's room's loose parts shown or left out of the frame. */
@@ -895,6 +906,8 @@ onWholeView((whole) => {
   if (!G.arena?.village) return;
   G.arena.village.meadow.visible = meadowSeen || whole;
   showRoom(roomSeen || whole);
+  G.arena.village.hallBase.visible = baseSeen || whole;
+  G.arena.village.hallBack.visible = backSeen || whole;
 });
 
 /** How much of the hall's floor just past its door he sees, by the rays round him (0 to 1). */
