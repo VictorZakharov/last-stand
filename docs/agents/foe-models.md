@@ -21,13 +21,14 @@ model".
 
 1. **Picture main's**: `npm run lab -- foelook --foes <foe>` on main, or the studio from a checkout of it; keep the
    folder for `--before`.
-2. **References**, made with Codex's image generation in the background (10 to 20 minutes a set, so ask for every
-   foe's at once): head, head from the side, three-quarter figure, a sheet of all sides, framed as ours are, our
-   picture given with `-i`. The brief says what the foe is on main and must stay, the friendly mood, the light (soft,
-   even, a plain blue-grey backdrop), and names no game, film or artist. They stay in `.tmp`. A fresh reviewer
-   subagent passes each before it's used: possible, original, still that foe, not frightening.
+2. **References**: write `tools/foes/briefs/<foe>.md` (what the foe is on main and must stay) and run `npm run
+   foes:refs -- <foes>` in the background, every foe's at once (10 to 20 minutes): head, head from the side,
+   three-quarter figure, a sheet of all sides, framed as ours are; the mood, the light and the rules are the command's.
+   They stay in `.tmp`. A fresh reviewer subagent passes each before it's used: possible, original, still that foe,
+   not frightening.
 3. **Measure the reference's face first**, at one scale with ours: the outline's width at the brow, the cheeks, the jaw.
-   Three rounds went into a witch's face whose skull was a tenth too narrow at the top.
+   Three rounds went into a witch's face whose skull was a tenth too narrow at the top. The figure's widths by height
+   the studio says itself with `--refs`: lay the body to them before its first picture.
 4. **Sculpt**, the studio watching (`tools/foes/README.md`): `npm run foes -- <foe> --watch --refs <folder>` pictures
    each save in 4 to 14 s. The first sheet is shape alone: outline, proportions, face. The second: colour, material,
    glow.
@@ -126,15 +127,92 @@ The crowd's copies (`swarmBank.ts`, `engine/looks/swarm.ts`)
   ridges go on the near copies.
 
 Motion
-- Film it (`npm run lab -- foelook --foes <foe> --shots film`, some 25 s a foe, `--ab` beside main's): it rises, comes,
-  strikes, is killed and dissolves, from its side, as a clip for the PR. What a fallen foe's hands hold is let down by
-  `Model.limp`: the Sporecaller's staff stood up out of his, which no still picture showed.
+- Film it (`npm run lab -- foelook --foes <foe> --shots film`, some 25 s a foe, `--ab` beside main's): it rises,
+  comes, strikes, is killed and dissolves, from its side, as a clip for the PR. A boss walks 2.4 m before it may
+  strike, in its own battleground, the camera going along beside it and its lamp of its size: from one spot, its way
+  went out of the picture or behind a column, and a man's lamp left a tall one dark. What a fallen foe's hands hold is
+  let down by `Model.limp`: the Sporecaller's staff stood up out of his, which no still picture showed.
 - A measure of a body reads its joints, never the box of all that's drawn: a longer staff read as a body flying up.
 - A broad trunk bends over a wide band (`bendSoftly`): bent at a joint, a fallen Brute's back was drawn out to a ridge.
 - What hangs on a stooping body's hips is hidden in front by the chest leaning over it: set it ahead (the
   Sporecaller's rope).
 - A tail straight out behind is seen from the front as nothing and from behind as a stub: curl it to a side.
 - A pose is written twice, `animate` and the pose script's string, held together by `npm run lab -- posetape`.
+
+## The bosses
+
+Remade the same way, right after the foes (from the owner: "I merged, lets do bosses next", "if you need to improve your
+tools to sculpt bosses faster, then pls do it first"). Each is a folder in `sculpts/bosses/`, its list of pieces fetched
+and sculpted with its wave alone (`bossList` in `form/lay.ts`, the boss file's `ready`).
+
+- **What each is and must stay:** the Hollow Colossus a giant of dark rock with violet crystals in his chest and down
+  his back; the Elder Thornheart a stern old man of wound roots, his heart in a cage of them; the Bell-Warden a
+  cracked bronze bell and the one ghost that holds it up; the Ossuary Cantor a tall skeletal priest under a halo of
+  nine little skulls; the Rootmother a tree grown into a mother's shape, bark from crown to root; the Stag of Ash a
+  deer of charcoal with embers in its cracks; the Ossuary Twins a broad skeleton with a tombstone and a thin hooded
+  one with a casket; and the Trials' two, the Deepstone Guardian an armoured statue of dark slate edged in gold, his
+  Sentinels grey-green stone edged in silver.
+- **She is a tree, never a woman of wood.** Her first remake had skin, lips and a dress of roots (from the owner:
+  "rootmother was a tree before, you made her almost human"). Wound roots up her front to her chin were a beard, her
+  heart in a long slit read as no tree's: it burns in a knothole. In her stump's own tones her arms were lost over it
+  from above: they're paler, but in her face's tone they were a skeleton's. Her sap's light, laid between her roots,
+  was a green plastic lining: it's in her eyes. Her head has the trunk's bark, fine and shallow (its own `triplanar`
+  and half the relief): in the trunk's own plates her nose and mouth were lost.
+- **Plate armour of stone** (`form/armour.ts`, the Guardian and his Sentinels): plates turned round a limb or cut to
+  an outline, each a field to chip and carve, their edges knocked pale (`BodyForm.worn`), flat bevelled trims along
+  their rims. A round tube for a trim was a cable, and swirls painted on read as clouds: carved bands trace them. A
+  disc on a bare plate stands off it as a pipe's flange: the stone swells up round it (`seat`). Eyes close under a
+  brow are hidden from the camera over them: they're low and proud of the mask.
+- **The fight's joints stay.** What the fight, the cage, the burrow, an arrow or a grab reads is written in metres in
+  the boss's `rig.ts`: its names, places and lengths are main's. Anything else may be grown: a scale on a joint whose
+  turns alone are read (the Rootmother's waist) moves nothing in the fight.
+- **Size.** `form.size` says how large a creature is against a man, and the grain of its tones and blends follows it;
+  `trueSize`, set before the form is laid, keeps its nets' cells in metres. The Twins are sculpted at a man's size on a
+  small rig and grown onto theirs (`resized.ts`), so every bone, hand and cloth of the kit fits as written.
+- **An outline first.** `npm run foes -- <boss> --refs <folder>` says how wide the boss is at thirteen heights against
+  its reference. Lay the body to those numbers before its first picture.
+- **A face.** A woman's or an old man's is the heroes' own field (`headSDF` in `face.ts`) at a giant's size, its shape
+  a `FaceShape`: its lids are opened by the kit's `lid`, its lips, brows and the line of its mouth are pieces of their
+  own, as a net can't hold them. A skull is `boneFace.ts`'s table.
+- **Rock and crystal:** `facetsOf` chips the field and `creased.ts` gives each facet an edge; without it, rock is clay.
+  Crystals (`crystals.ts`) take their light from a ramp: a flat glow hides every facet.
+- **Metal, cloth and bone:** `forged.ts` (lames, rivets, chains), `ropes.ts`, `drapes.ts` (vestments hung by a radius at
+  each height), `stitches.ts`, `skeleton.ts`, `skulls.ts` (a little friendly skull).
+- **Fire and embers:** `staves.ts` and `flames.ts`. A ramp repeats, so a v of 0 or 1 takes in the other end: the Stag's
+  nose glowed red until its dead parts were put at `DEAD` (0.05).
+- **Two nets that overlap tear** where they cross (the Stag's neck, the Rootmother's throat): one stops where the
+  other begins, and the seam goes under a mane, a collar or a belt. A grain that changes its direction at a height is
+  a line cut there: blend the two over some 15 cm.
+- **A limb over a bent joint is one net on both joints** (`FormNet.on` with two): the Rootmother's roots, each a piece
+  above the rim and one below, met at the knee as a torn collar; one skinned form a root (`rootmother/roots.ts`) has
+  no join.
+- **A groove no wider than the net's cell tears a hole.** Cut the Stag's mouth 1.5 cm wide in a net of 2 cm cells and
+  the sky showed through its lips: a line that thin is a shade (`stain`), or a wide shallow groove over added flesh.
+- **A giant's lids are shells** (`lidShells.ts`): its net is too coarse to hold a lid's edge, so each is a piece of
+  its own over the ball, from its rolled edge back into the face.
+- **Moss, fur and leaf litter are a coat, never cushions:** a `BodyForm` laid over what it grows on. Sprigs on cushions
+  round the stump's rim read as lily pads.
+- **A leg at 98% of its reach can't plant.** Main's Stag stands at 91%: made longer in the trunk alone, its hoof slid
+  4 cm in a charge. Read the rest pose's share of the leg before the picture (`lab boss --parts stagStride`).
+- **A boss is sculpted a wave ahead.** One worker begins it as the wave before its own begins (`sculptAhead`, one boss
+  after another, none on fewer than four cores), and three more join as the choice shows (`sculptNextBoss` in
+  `game/bossReady.ts`, `SHARES` in `form/sculpts.ts`), each asking the page for the next piece no other has begun. The
+  Trials' two are begun as their chamber is entered. A boss is as slow as its slowest piece, so one over 2 s is worth
+  parting. No more than `HURRIED` (12) work at once, a boss's and its guards': the lab readies every boss together,
+  and with a worker for every core its boot failed one time in several on a desktop of 32
+  (`ERR_INSUFFICIENT_RESOURCES`). `npm run lab -- bosswave --biome crypt --fought 25 --after 3` says how long each
+  boss wave waited after Continue, and when its pieces came; `--ab` with neither, the worst case beside main's.
+- **A map made for one boss** is made in a worker as its wave loads (`readyMap` in `core/textures.ts`, the Stag's
+  `charcoal`) and stays out of `PRELOAD`, or every player waits for it at the boot.
+- **Review them twice.** A reviewer who had only the pictures failed five of the first six (roots like sausages, a
+  mane of planks, a rock giant of clay), after each had looked finished to whoever made it.
+- **`lab winding` before the pictures are taken for good.** The Stag's mane was drawn by its staves' insides, 240 of
+  them, and read only as thin planks: a quad's corners laid round the wrong way (`staves.ts`), as was a stretched
+  prism (the Reliquary's gables) and every leather strap (`strap` in `ropes.ts`: only the closed ones were plain
+  enough to be judged, so try a new shared piece on a straight line of its own first). It passes over a lining (a
+  helm's inside) and an open sheet.
+- Look at a boss's hands, heart and weapon with `--close x,y,z,size` and at its moves with `--act`; then `lab boss` for
+  its fight (`tools/lab/commands/boss.md`), `lab bosswave` for how long its wave takes to ready.
 
 ## What it costs to load
 
@@ -146,9 +224,9 @@ after another, and fails over 10 s (1 to 4 s each on this PC when it's free, twi
 itself before calling a model done: `npm run stalls -- --scenario boot --view third --biome crypt --url
 "ref:origin/main,this"`.
 
-A foe is built a piece a step (`foeModelSteps`, `sculptSteps` in `form/lay.ts`): its kind is made behind the village as
-the hero walks up to a portal, in the room each frame leaves. A model's file hands over a generator, yielding between its
-joints, its sculpt and its glow, and nothing in it takes more than a few ms (`docs/agents/warm-up.md`).
+A foe is built a piece a step (`foeModelSteps`, `sculptSteps` in `form/lay.ts`): its kind is made behind the village
+as the hero walks up to a portal, in the room each frame leaves. A model's file hands over a generator, yielding
+between its joints, its sculpt and its glow, and nothing in it takes more than a few ms (`docs/agents/warm-up.md`).
 
 ## Before the PR
 
@@ -168,8 +246,8 @@ useful first:
 1. a check of a sculpt with no picture (the studio reads its holes): limbs fused, parts cut flat by their box, parts
    hidden or poking out, lids cut away, sheets inside out, untoned vertices, its triangles, the same twice, the
    attributes that must match;
-2. a score against the reference: both outlines at one scale, laid over each other, the widths by height;
-3. only the pieces that changed sculpted again;
-4. `npm run new -- foe` starting the folder of sculpts too;
-5. one command for references: the brief with the mood and main's picture built in, Codex, the reviewer, a sheet;
-6. "is it still that foe": main's picture beside the reference in that review.
+2. only the pieces that changed sculpted again;
+3. `npm run new -- foe` starting the folder of sculpts too.
+
+Built for the bosses: the outline against the reference and its widths, the references in one command, an action's
+strip, a close look anywhere.
