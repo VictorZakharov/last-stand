@@ -368,8 +368,9 @@ test('a wave its server forgot: a Continue is asked for again as it is won, a Ba
   async function winWave() {
     for (let i = 0; i < 850 && world()?.r[1] !== 2; i++) {
       const foes = world()?.e;
-      if (foes?.length) saved = copy(game.room.memory);
       if (i % 8 === 0 && foes?.length) {
+        // (before a blow, never after one: the memory can hold the last kill a tick or two before a world says so)
+        saved = copy(game.room.memory);
         b.link.send('dmg', foes.map(([id]) => [++seq, id, 1000, 0, 0]), b.fs);
         game.advance();
       }
