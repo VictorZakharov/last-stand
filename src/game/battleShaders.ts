@@ -73,9 +73,8 @@ function ask({ group, side, blending, depthWrite = blending === undefined, count
   }
 }
 
-/** All of them not asked for yet asked for now. None on WebGL2, whose links are made under the boot's screen. */
+/** All of them not asked for yet asked for now. */
 export function askBattleShaders(): void {
-  if (RUST.backend !== 'webgpu') return;
   for (const together of left.splice(0)) together.forEach(ask);
 }
 
@@ -86,7 +85,6 @@ export function askBattleShaders(): void {
  * village for 18.
  */
 export async function askBattleShadersBehind(): Promise<void> {
-  if (RUST.backend !== 'webgpu') return;
   while (left.length) {
     if (PIPELINES.compiling < BEHIND_MOST) left.shift()!.forEach(ask);
     await new Promise((next) => { requestAnimationFrame(next); });

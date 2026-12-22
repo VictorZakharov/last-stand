@@ -23,7 +23,8 @@ import {
   stopRecording, useStyle,
 } from './page.mjs';
 import {
-  bootRoundsText, bootText, builtInMainProblems, gpuWaitProblems, measureText, roundsText, summaryText,
+  bootRoundsText, bootText, builtInMainProblems, gpuWaitProblems, measureText, pageErrorProblems, roundsText,
+  summaryText,
 } from './report.mjs';
 import { pickHero, SCENARIOS } from './scenarios.mjs';
 import { serveTrees, THIS_TREE } from './serve.mjs';
@@ -87,7 +88,7 @@ async function openGame(context, url, options) {
 
 /**
  * Waits out the loading screen and the lobby's panels (a first visit's hero chosen on the screen it opens on), and
- * the fight's warm-up behind the lobby, begun as the loading screen leaves (`warmTheRest` in
+ * the fight's warm-up behind the lobby, begun as the loading screen leaves (`warmAfterReveal` in
  * `src/game/warmup.ts`): a lobby's scenario read its frames as the fight compiled under them, a median of 20.8 ms.
  */
 async function waitLoaded(page) {
@@ -380,8 +381,10 @@ async function main() {
     ? [bootRoundsText(measures)]
     : [summaryText(measures), ...(options.rounds > 1 ? [roundsText(measures)] : [])];
   // (a boot's steps over the budget of the main thread's waits on the GPU's process fail the run, and so does a
-  // lobby whose GPU process compiled pipelines whole in its main thread, and a fight's loading bar that stood still)
+  // lobby whose GPU process compiled pipelines whole in its main thread, a fight's loading bar that stood still, and
+  // any error of the page's own)
   const problemsOf = (measure) => [
+    ...pageErrorProblems(measure),
     ...gpuWaitProblems(measure, options.mostGpuWait),
     ...builtInMainProblems(measure, options.mostBuilt),
     ...fightBarProblems(measure),

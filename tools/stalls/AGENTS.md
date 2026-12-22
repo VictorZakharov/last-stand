@@ -16,7 +16,7 @@
   0.5sec but noticeable"). Read its `first status effect` phase's worst frames with `--listed 40`. Chrome rasters
   the page through Skia on Dawn, so a first raster shows as `DawnPlatformImpl::RunWorkerTask` on the GPU process
   holding its main thread, and `Skia programs linked` reads 0. Before the row was laid out under the loading screen
-  (`statusRowAhead` in `src/ui/statusRow.ts`), the phase held 257 and 97 ms in one run and 292 and 139 ms in
+  (taken out since: the engine's kit draws it), the phase held 257 and 97 ms in one run and 292 and 139 ms in
   another. The variant `noStatusRow` (the row taken out) is its canary: that run held 146 ms alone. With the fix the
   phase held 111 ms, against the commit before's 271 and 132. That 111 to 146 ms frame is the war cry's own and comes
   with the row hidden too; not looked into.
@@ -136,7 +136,11 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md); each direct
 - **A boot's end is a picture of the fight it started** (`out/end-N.png`), in `--view` (V pressed in the fight), each
   biome's by `--biome`: two renderers' or two builds' side by side show what one draws and the other doesn't (the
   WebGPU port's shaders were checked so). Its notes list the page's errors, uncaught and logged, each once with its
-  count (`page errors`): three logs a shader that failed to compile and draws on without it. A boot that never
+  count (`page errors`), and **any of the page's own fails the run** (`pageErrorProblems`, each visit's its own;
+  a request that couldn't be made is left out, as a lent PC's closed network refuses the relay's files and our own
+  service refuses a localhost page's heartbeat: `NOT_FETCHED`): on WebGL2 the engine
+  was called while a program's link had it borrowed, six times a visit, and every report only noted it. The canary is
+  `--variants engineReentered`, the engine called inside one of its own calls. A boot that never
   reaches its lobby fails saying what the loading screen said last and the page's errors (`withErrorsTold`): it
   timed out bare, where the page had shown "Something went wrong while loading" with its cause. `--cast key@ms`
   holds a skill's key that long before the picture (`pictureEnd`), so its look is pictured on each build: the

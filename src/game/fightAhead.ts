@@ -11,7 +11,6 @@ import { isLazyFoe } from '../entities/bosses';
 import { sculptCome, sculptReady } from '../entities/models/form/sculpts';
 import { kindAhead } from '../entities/models/rigPool';
 import { stumpPreloaded } from '../world/stump';
-import { RUST } from '../engine';
 import { buildLater, wantedSoon } from './behind';
 import { biomeReady } from './biomeReady';
 import { handBiomeOver, handSkillsOver } from './warmup';
@@ -58,7 +57,7 @@ export function fightNear(id: BiomeId, seed: number): void {
     const job = `the ${id}'s fight`;
     buildLater(job, fightSteps(id, seed), () => {
       performance.mark(`fight in the ${id} built ahead`);
-      if (RUST.backend === 'webgpu') void handBiomeOver(id).then(handSkillsOver);
+      void handBiomeOver(id).then(handSkillsOver);
     });
     wantedSoon(job);
   });

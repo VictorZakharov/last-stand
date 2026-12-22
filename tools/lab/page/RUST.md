@@ -47,6 +47,13 @@ in its alphabetical place, never at the end.
   nothing, and the stash's coins stood whole under the shut lid). A range of none must draw nothing: a record's
   count of 0 is the whole geometry to the engine. Its canary writes the range into `drawRange`'s fields, which
   nothing is told of: the ball must still be drawn whole.
+- `rustScreen.ts`: a label's middle with the scene at a quarter of the pixels is held to the same pixels at full, and
+  the canary's label is checked to be there. It wasn't: `overlayRows` scaled the labels' rows in place, so a frame
+  drawn twice from one layout (a step, then the picture's own draw) had them scaled twice, the label at a sixteenth
+  of the screen, and the canary read the scene behind where it should stand, dark pixels counted as the label's
+  black: caught over the village's bright square with `--only`, "stayed sharp" (47%) in a whole run, where the
+  flames' check had left him in the hall over its dark floor. Two guesses were wrong (the label past the smaller
+  canvas's edge; its pipeline still compiling) till a probe pictured the whole screen: picture it first.
 - `rustStripCanary.ts`: the strip canary (`lab houserule --canary`, `lab rustcheck`) lets his sight out through
   the hall's side walls, as through the windows the strips were first seen out of, then reads the door view twice:
   as played (the guard, `SEEN_IN` and the engine's `crosses`: 0 pixels opened past the room) and planted

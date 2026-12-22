@@ -13,12 +13,11 @@ import { keptPipeline } from './pipelinesKept';
 import { frameShown } from './leftOutWatch';
 import { probeDepthOnly } from './depthProbe';
 import { fault, watchDevice } from './said';
+import type { AsideCount } from './webglAside';
 
 /** what the page asks of the engine ahead of a frame, set as the engine boots (`index.ts`): for the game's code
  *  that can't import the engine (core/shaders.ts' warm-ups, a cycle through the renderer) */
 export const AHEAD = {
-  /** WebGL2 alone, during the single-owner part of startup, before parallel warm-ups begin. */
-  boot: null as ((objects: readonly Node[]) => Promise<void>) | null,
   /** `objects` and all under them handed to the engine with the pipelines they'll draw with, shown or not */
   prepare: null as ((objects: readonly Node[]) => void) | null,
   /** `prepare`'s work in turns: the GPU's queue waited for every `HAND_OVER_MOST` bytes handed over
@@ -302,8 +301,49 @@ export const PIPELINES_ASKED: PipelineAsked[] = [];
  *  what they are: what still holds the loading screen's compositor (`lab pipelines` lists them). */
 export const MADE_AT_ONCE: string[] = [];
 
+/** What's compiling aside, as a report names it: a pipeline of WebGPU's, or a program of WebGL2's (`countAside`). */
+interface Compiling { what: string; asked: { drawn: boolean } }
 /** the pipelines still compiling */
-const compiling = new Set<StandIn>();
+const compiling = new Set<Compiling>();
+
+/** the programs WebGL2 was asked to link so far, for their names: the engine's labels never reach the driver */
+let programsAsked = 0;
+
+/** A program of WebGL2's linked aside (`webglAside.ts`), counted as a pipeline compiled aside is: among those the
+ *  loading screens wait for, those left out of a frame, those first asked for in play and the refused. */
+export function countAside(kept: boolean): AsideCount {
+  const what = `program ${++programsAsked}${ASKING.mesh ? ` (${ASKING.mesh})` : ''}`;
+  const program: Compiling = { what, asked: { drawn: false } };
+  const at = performance.now();
+  compiling.add(program);
+  PIPELINES.compiling++;
+  if (!kept) PIPELINES.made++;
+  if (inPlay()) countLate(what);
+  return {
+    leftOut: () => {
+      program.asked.drawn = true;
+      PIPELINES.unready++;
+    },
+    done: (why) => {
+      if (!compiling.delete(program)) return;
+      PIPELINES.compiling--;
+      if (why !== undefined) {
+        PIPELINES.refused++;
+        fault(`the ${what} was refused`, why);
+      }
+      performance.measure(`link ${what}`, { start: at });
+    },
+  };
+}
+
+/** `what` counted as first asked for in play, and said among the boot's notes (the first `LATE_NOTED` of them). */
+function countLate(what: string): void {
+  if (PIPELINES.late < LATE_NOTED) {
+    PIPELINES.notes.push([Math.round(performance.now()), `(a pipeline first asked for in play: ${what})`]);
+  }
+  PIPELINES.late++;
+  LATE_PIPELINES.push(what);
+}
 
 /** The pipelines still compiling that a pass has set, by what they are with how many of each: what a frame is
  *  drawn without. */

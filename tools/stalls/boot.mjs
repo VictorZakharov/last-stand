@@ -331,6 +331,16 @@ async function pictureEnd(page, cast, path) {
   await page.keyboard.up(cast.key);
 }
 
+/** what the browser logs of a request it couldn't make: a file the network refused (a lent PC's closed network
+ *  refuses the relay's), or an answer our service gives no page served from this PC (its heartbeat, by CORS) */
+const NOT_FETCHED = [
+  /^logged: Failed to load resource/,
+  /^logged: Access to \w+ at '[^']*' from origin '[^']*' has been blocked by CORS/,
+];
+
+/** `errors` without those of requests that couldn't be made, which every boot of a tree served here has. */
+export const ownErrors = (errors) => errors.filter((error) => !NOT_FETCHED.some((said) => said.test(error)));
+
 /** the most distinct errors a boot's notes list */
 const ERRORS_SHOWN = 6;
 
@@ -343,11 +353,21 @@ function distinctErrors(errors) {
   return [...told.slice(0, ERRORS_SHOWN), ...more];
 }
 
-/** An uncaught error with the function that threw it and the one under that: its message alone doesn't say where a
- *  frame's error came from, and each frame then draws nothing (`--js` builds this tree with its functions named). */
-function errorWithPlace(error) {
-  const frames = (error.stack ?? '').split('\n').filter((line) => line.trim().startsWith('at '));
-  const named = frames.slice(0, 2).map((line) => line.trim().replace(/^at /, '').replace(/\s*\(.*\)$/, ''));
+/** how many of an error's own callers a boot's notes name */
+const PLACES_SHOWN = 6;
+
+/** Whether a stack's line is the engine's own side of a call (its wasm, or the glue wasm-bindgen writes round it):
+ *  every error thrown by the engine begins with the same few, which say nothing of who called it. */
+const isGlue = (line) => /\.wasm|bulwark|wasm-function/.test(line);
+
+/** An uncaught error with the functions that led to it, the nearest first, the engine's glue left out: its message
+ *  alone doesn't say where a frame's error came from, and each frame then draws nothing (`--js` builds this tree with
+ *  its functions named). */
+export function errorWithPlace(error) {
+  const lines = (error.stack ?? '').split('\n').filter((line) => line.trim().startsWith('at '));
+  const own = lines.filter((line) => !isGlue(line));
+  const named = (own.length ? own : lines).slice(0, PLACES_SHOWN)
+    .map((line) => line.trim().replace(/^at (async )?/, '').replace(/\s*\(.*\)$/, ''));
   return named.length ? `${error} (in ${named.join(' < ')})` : String(error);
 }
 
@@ -408,12 +428,15 @@ export async function measureBoots(urls, options, { chromeFor, sourcesFor, pictu
               options.sourceOf = sourcesFor(url);
             }
             console.log(`booting ${options.nameOf(url)} ${variant}, ${visit.name}, round ${round}`);
+            // (each visit's errors its own: the return's told the first visit's again)
+            errors.length = 0;
             const picture = pictureAt();
             const traced = bootTraced(chrome.browser, page, url, visit, options, picture, setRate);
             const { findings, left } = await withErrorsTold(traced, page, errors);
             const group = `${options.nameOf(url)} ${variant}, ${visit.name}`;
             const notes = bootNotes(visit, options, left, errors, picture);
-            measured({ name: `${group} (round ${round})`, group, notes, findings });
+            const own = distinctErrors(ownErrors(errors));
+            measured({ name: `${group} (round ${round})`, group, notes, findings, errors: own });
           }
         } finally {
           await chrome.close();

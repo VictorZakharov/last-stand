@@ -110,15 +110,14 @@ export class Materials {
   private joinLooks(): void {
     // Keep kit separate on both backends. The skinned and pooled hero shaders otherwise
     // compile the entire village too, and the village's layers compile the hero's kit.
-    // WebGL2 also splits the effects so no synchronous FXC compile stalls the bar for ~9 s (PATC-8TW2).
+    // WebGL2 also splits the effects: whole, FXC takes some 9 s over them (PATC-8TW2), and in parts
+    // the driver compiles them side by side.
     const webgl = this.core.engine.backend() === 'webgl2';
-    // On WebGPU the Crypt, Thornwood and swarms can wait for their first battle.
+    // The Crypt, Thornwood and swarms can wait for their first battle.
     // Their hooks otherwise get compiled in every layer of the village on a cold boot.
     for (const group of [undefined, 'effects', 'battle'] as const) {
-      if (webgl && group === 'battle') continue;
       const ids = RUST_SHADERS
-        .filter(shader => shader.name !== 'kit'
-          && (webgl && shader.group === 'battle' ? undefined : shader.group) === group)
+        .filter(shader => shader.name !== 'kit' && shader.group === group)
         .map((shader) => this.shaderIdOf(shader));
       if (webgl && group === 'effects') {
         for (let at = 0; at < ids.length; at += 6) {

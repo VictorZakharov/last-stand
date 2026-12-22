@@ -65,6 +65,30 @@ function linksTold() {
   };
 }
 
+/** The engine called from inside one of its own calls, once, some way into the boot: what a boot's check for page
+ *  errors must catch (a WebGL2 link that let the page run on had the engine borrowed the same way). The engine's own
+ *  refusal is thrown apart from the frame it came in, which goes on. */
+function engineReentered(calls) {
+  const reenterIn = (proto, name) => {
+    const own = proto?.[name];
+    if (!own) return;
+    let left = calls;
+    proto[name] = function (...rest) {
+      const engine = window.__rust?.bridge?.handle;
+      if (engine && left > 0 && --left === 0) {
+        try {
+          engine.backend();
+        } catch (error) {
+          setTimeout(() => { throw error; });
+        }
+      }
+      return own.apply(this, rest);
+    };
+  };
+  reenterIn(globalThis.WebGL2RenderingContext?.prototype, 'bindFramebuffer');
+  reenterIn(globalThis.GPUQueue?.prototype, 'submit');
+}
+
 /** None: the page as it is. */
 function base() {}
 
@@ -692,6 +716,7 @@ export const VARIANTS = {
   returningMage: { script: returningMage },
   workerTimes: { script: workerTimes },
   plantBuilt: { script: plantBuilt, arg: 2 },
+  engineReentered: { script: engineReentered, arg: 40 },
   builtAtOnceTold: { script: builtAtOnceTold },
   builtAsideTold: { script: builtAsideTold },
   madeUnderLoadingTold: { script: madeUnderLoadingTold },

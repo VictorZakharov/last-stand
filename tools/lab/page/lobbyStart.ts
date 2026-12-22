@@ -1,7 +1,7 @@
 // `lab lobbystart`: a return's lobby from its reveal, frame by frame, as the player meets it (from play, "it's slow
 // for the first 20 sec of the village... should start above 100 FPS", trace Z7FP-MNKT; and "we should not wait for
 // users to report slowness"). Opened again as a return (node/commands/lobbystart.mjs `asReturn`), the warm-ups the
-// game runs behind the lobby (game/warmup.ts `warmTheRest`: the fight's, the other heroes', the rooms') are still to
+// game runs behind the lobby (game/warmup.ts `warmAfterReveal`: the fight's, the other heroes', the rooms') are still to
 // come, and the queue behind it
 // (game/behind.ts) still holds the heroes it builds. Each frame is stepped and drawn, then the browser let go for the
 // warm-ups' slice of it (a step of theirs waits for a frame and then a task), and timed by the browser's own clock:

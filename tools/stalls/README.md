@@ -46,6 +46,7 @@ npm run stalls -- --scenario boot --film --blink-exit 2   # the film's canary: t
 npm run stalls -- --scenario boot --film-boot --touch --window 799x384 --scale 3.75 --gpu-memory 64  # a phone's tiles
 npm run stalls -- --scenario boot --resize 1920x1080       # full screen and back 5 times: the exit follows the window
 npm run stalls -- --scenario boot --resize 1920x1080 --stale-wind  # its canary: an exit placed once is caught
+npm run stalls -- --scenario boot --cold-return --untraced --seconds 1 --url "this?renderer=webgl2"  # no page error on WebGL2; --variants engineReentered: its canary
 npm run stalls -- --scenario boot --url "this?frameWaits" --read "window.__frameWaits"  # a page's own record
 npm run stalls -- --scenario lobby --before "window.__G.someMesh.visible = false"  # a change just before the picture
 npm run stalls -- --scenario sweep --stash 60 --seconds 8 --rounds 3 --variants base,iconFilter,stillGlow+noTooltip
@@ -141,7 +142,7 @@ The report is printed and written to `tools/stalls/out/report.txt`.
   - `boot` (`boot.mjs`): no set-up and nothing played. In a fresh Chrome the game is loaded as a first visit has it
     (every cache empty, no saved game, its own settings: Auto's quality, its battleground; the perf overlay with
     `--perf`), then loaded again as a return (its caches, the offline worker and the saved game kept), each
-    recorded from the document's start and traced from the navigation to `--seconds` after the lobby's reveal (3
+    recorded from the document's start (an error of the page's own in either visit fails the run: `ownErrors`) and traced from the navigation to `--seconds` after the lobby's reveal (3
     by default). Its steps are the loading screen's, read off it as it's drawn (`page.mjs` `bootRecording`), so
     a build without marks of its own is timed alike: the document fetched, `Loading…` (the scripts fetched and
     run), each label `loadingStep` shows, the loop started (the bar full, waiting for smooth frames), the logo
