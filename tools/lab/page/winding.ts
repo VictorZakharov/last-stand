@@ -11,7 +11,7 @@ import type { Lab, Report } from './lab';
 import { BIOME_IDS, type BiomeId } from '../../../src/data/biomes';
 import { G } from '../../../src/state';
 import { MODELS } from '../../../src/entities/models';
-import { facingOf, partsOf } from './windingParts';
+import { facingOf, isLining, partsOf } from './windingParts';
 import { builtRoom } from './roomFrame';
 
 export interface WindingOptions {
@@ -73,10 +73,11 @@ function readOf(subject: Node): Read {
     if (!mesh.isMesh || !mesh.geometry.attributes.position || seen.has(mesh.geometry)) return;
     seen.add(mesh.geometry);
     const index = mesh.geometry.index;
-    for (const part of partsOf(mesh.geometry.attributes.position.array, index ? index.array : null)) {
+    const parts = partsOf(mesh.geometry.attributes.position.array, index ? index.array : null);
+    for (const part of parts) {
       const facing = facingOf(part);
       const material = materialAt(mesh, part.first);
-      if (facing === 'open' || material.side === BackSide) {
+      if (facing === 'open' || material.side === BackSide || (facing === 'in' && isLining(part, parts))) {
         read.open++;
         continue;
       }

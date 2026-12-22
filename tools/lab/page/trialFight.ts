@@ -12,20 +12,21 @@
 // or jumping foot (`trialWalk.ts`). Its canary clears the beam's way (it must then reach him) and snaps the guardians'
 // walk as it was (`GUARDIAN_WALK`: its cycle snapped, no leg IK; the walk must then read as glitching).
 import type { Lab, Pictured, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { Vec3, type Node } from './sceneApi.ts';
-import { stand, useByE, viewAs, DOOR_FRAMES } from './houses';
+import { stand, useByE, viewAs } from './houses';
 import { holdThroughDoor } from './housesDoor';
 import { toVillage } from './village';
 import { G } from '../../../src/state';
 import { villageObject } from '../../../src/game/village';
-import { acceptTrials, openRuins, trialsOf, wakeChamber } from '../../../src/game/trialsQuest';
+import { trialsOf } from '../../../src/game/trialsQuest';
 import { TRIAL_FIGHT, trialUnderway } from '../../../src/game/trialFight';
 import { victoryPlaying } from '../../../src/game/victoryScene';
 import { holdToSkip } from './sceneSkip';
 import { DRAWN, RISE, showUi, wayStep } from '../../../src/game/trialRise';
 import { TRIAL } from '../../../src/game/trialState';
 import { deepstoneSounding, deepstoneSounds } from '../../../src/core/sounds/deepstone';
-import { CRACK, TRIAL_ARENA, TRIALS_WAVE } from '../../../src/data/sunkenTrials';
+import { TRIAL_ARENA } from '../../../src/data/sunkenTrials';
 import { STONE } from '../../../src/data/houses/trials';
 import { DEEPSTONE } from '../../../src/data/foes/deepstone';
 import { ENEMIES } from '../../../src/data/enemies';
@@ -160,21 +161,6 @@ export async function standBefore(lab: Lab, on: Vec3, far: number, view: ViewMod
 async function shot(lab: Lab, seen: Seen, label: string, note: string): Promise<void> {
   G.player.life = G.player.stats.maxLife;
   seen.moments.push(await lab.screen(label, [note]));
-}
-
-/** Down the crack into the chamber, the quest taken up for it. */
-export async function intoChamber(lab: Lab): Promise<void> {
-  G.profile.records.bestWave = TRIALS_WAVE;
-  Object.assign(trialsOf(), { started: false, found: false, touched: false, done: false, key: false, open: false });
-  acceptTrials();
-  // (the Sunken Key turned without its cutscene, lab ruinswake's: round 20)
-  openRuins();
-  wakeChamber(); // (the chamber awake: its waking is `lab chamberwake`'s)
-  const crack = villageObject('crack');
-  if (!crack) throw new Error('lab: trialfight: the village has no crack');
-  await stand(lab, crack.stand, CRACK.facing + Math.PI);
-  await holdThroughDoor(lab, crack, [], null);
-  await lab.until(() => G.arena.room === 'trials', DOOR_FRAMES, 'the crack never took him down');
 }
 
 /** The page's own panels hidden now (by their style's visibility). */

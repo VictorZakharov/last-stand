@@ -12,7 +12,7 @@ const CUT = 2.5;
 /** The holes in the surface of `corners` (three a triangle, each a vertex of `positions`), which `box` cuts, its grid
  *  `cell` fine. */
 export function holesIn(corners: ArrayLike<number>, positions: ArrayLike<number>, box: Box3, cell: number): Hole[] {
-  const next = openEdges(corners);
+  const next = openEdges(welded(corners, positions));
   const holes: Hole[] = [];
   const seen = new Set<number>();
   for (const start of next.keys()) {
@@ -29,6 +29,16 @@ export function holesIn(corners: ArrayLike<number>, positions: ArrayLike<number>
     holes.push({ at: mean as Hole['at'], edge });
   }
   return holes.sort((a, b) => b.edge - a.edge);
+}
+
+/** `corners` with those in one place one vertex: a ridge drawn as an edge has its corners twice (form/creased.ts). */
+function welded(corners: ArrayLike<number>, positions: ArrayLike<number>): number[] {
+  const first = new Map<string, number>();
+  return Array.from(corners, (vertex) => {
+    const at = [0, 1, 2].map((axis) => positions[vertex * 3 + axis]).join();
+    if (!first.has(at)) first.set(at, vertex);
+    return first.get(at)!;
+  });
 }
 
 /** Each open edge of a surface, from its first vertex to its second: an edge only one triangle has, whichever way round

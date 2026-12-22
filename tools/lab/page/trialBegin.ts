@@ -12,13 +12,13 @@
 //   longest frame and long task by the browser's clock, while the screen is seen and under the dark (`SEEN_MOST`).
 // Its canary lets the fight start as he's put down under the dark (`TRIAL_HOLD.untilLit` off) and readies the Deep
 // before the rise (`readyFirst`), over the chamber: both must be caught.
-import type { Lab, Pictured, Report } from './lab';
-import { stand, useByE, DOOR_FRAMES } from './houses';
+import { detailOnPage, type Lab, type Pictured, type Report } from './lab';
+import { intoChamber } from './intoChamber';
+import { stand, useByE } from './houses';
 import { holdThroughDoor } from './housesDoor';
 import { toVillage } from './village';
 import { G } from '../../../src/state';
 import { villageObject } from '../../../src/game/village';
-import { acceptTrials, openRuins, trialsOf, wakeChamber } from '../../../src/game/trialsQuest';
 import { TRIAL_FIGHT, TRIAL_HOLD } from '../../../src/game/trialFight';
 import { wayStep } from '../../../src/game/trialRise';
 import { TRIAL, trialFoe } from '../../../src/game/trialState';
@@ -26,7 +26,7 @@ import { caveMusic } from '../../../src/game/caveMusic';
 import { intoRoomNow } from '../../../src/game/rooms';
 import { CAVE } from '../../../src/data/music';
 import { ENEMIES } from '../../../src/data/enemies';
-import { CRACK, TRIALS_WAVE } from '../../../src/data/sunkenTrials';
+import { perfClock } from '../../../src/core/perfClock';
 import { frameDarkened } from '../../../src/core/renderer';
 import { isReadying } from '../../../src/game/warm';
 import { trialsOpen } from '../../../src/ui/screens/trials/trials';
@@ -123,21 +123,6 @@ const said = (now: FightNow): string =>
  *  fight must not come before the way is done (its canary brings it as he's put down, the way still holding dark). */
 const arrived = (): boolean => G.arena.room === DEEP && !wayStep();
 
-/** Into the chamber by the sunken stair, as a player goes. */
-async function intoChamber(lab: Lab): Promise<void> {
-  G.profile.records.bestWave = TRIALS_WAVE;
-  Object.assign(trialsOf(), { started: false, found: false, touched: false, done: false, key: false, open: false });
-  acceptTrials();
-  // (the Sunken Key turned without its cutscene, lab ruinswake's: round 20)
-  openRuins();
-  wakeChamber(); // (the chamber awake: its waking is `lab chamberwake`'s)
-  const crack = villageObject('crack');
-  if (!crack) throw new Error('lab: trialbegin: the village has no crack');
-  await stand(lab, crack.stand, CRACK.facing + Math.PI);
-  await holdThroughDoor(lab, crack, [], null);
-  await lab.until(() => G.arena.room === 'trials', DOOR_FRAMES, 'the crack never took him down');
-}
-
 /** `frames` frames watched: a problem for any frame with any of the fight, `where` naming them. */
 async function watchedQuiet(lab: Lab, frames: number, where: string, problems: string[]): Promise<string> {
   let seen = 0, first = '';
@@ -161,6 +146,21 @@ async function deepWithoutBegin(lab: Lab, problems: string[]): Promise<string> {
   intoRoomNow('trials');
   await lab.step(10);
   return `${built}; ${inDeep}`;
+}
+
+/** `body` run with the foes' fewer triangles made in the game's worker, a slice a frame by the browser's clock, as a
+ *  player's page makes them: made on the page, as the lab has them, they were two thirds of the frame the guardians
+ *  stand up in (87 of 135 ms), which no player waits for. */
+async function asPlayed<T>(body: () => Promise<T>): Promise<T> {
+  const clock = perfClock.now;
+  detailOnPage(false);
+  perfClock.now = realNow;
+  try {
+    return await body();
+  } finally {
+    detailOnPage(true);
+    perfClock.now = clock;
+  }
 }
 
 /** The stone's card opened by E and its Begin pressed, then each frame till the fight has been on `WATCH` frames:
@@ -250,7 +250,7 @@ export async function trialBegin(lab: Lab, options: TrialBeginOptions): Promise<
   await lab.reduceMotion(false);
   try {
     const round = async (label: string): Promise<void> => {
-      const at = await begunAndWatched(lab, label, problems, moments);
+      const at = await asPlayed(() => begunAndWatched(lab, label, problems, moments));
       const now = fightNow();
       lines.push(`${label}: he arrived at frame ${at.arrivedAt}, the fight came at frame ${at.cameAt}, `
         + `the first guardian woke at frame ${at.wokeAt}; now ${said(now)}`);

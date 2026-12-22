@@ -3,10 +3,8 @@
 // (src/entities/models/form/sculpt.worker.ts).
 import { readyForms } from '../../src/entities/models/form/bodyForm';
 import { packed, type PackedPiece } from '../../src/entities/models/form/packed';
-import type { Pieces } from '../../src/entities/models/form/pieces';
 import { holesIn, type Hole } from './holes';
-
-const LISTS = import.meta.glob<{ sculpt: () => Pieces }>('../../src/entities/models/sculpts/*/pieces.ts');
+import { listOf } from './lists';
 
 /** a piece asked for */
 export interface PieceAsked { kind: string; name: string }
@@ -17,7 +15,7 @@ self.onmessage = async ({ data }: MessageEvent<PieceAsked>): Promise<void> => {
   const began = performance.now();
   try {
     const [{ sculpt }] = await Promise.all([
-      LISTS[`../../src/entities/models/sculpts/${data.kind}/pieces.ts`](),
+      listOf(data.kind)!(),
       readyForms(),
     ]);
     const buffers = new Set<ArrayBuffer>();

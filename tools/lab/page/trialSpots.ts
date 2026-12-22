@@ -12,6 +12,7 @@
 // pass of its own judged by the reading it plants for: the rock's ghost kept near the camera (`TUNE.coverGone` 0)
 // and the place's lights stronger, over every spot; the arch taken away under him, in the mouth.
 import type { Lab, Pictured, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import type { Mesh, Node } from '../../../src/engine/api/index.ts';
 import { G } from '../../../src/state';
 import { faceCamera, setView, setZoom, settleCamera } from '../../../src/core/renderer';
@@ -24,7 +25,6 @@ import { airBrightest, airCanary } from './trialAir';
 import { stand } from './houses';
 import { builtRoom } from './roomFrame';
 import { toVillage } from './village';
-import { intoChamber } from './trialTunnel';
 import { holdCutFades } from './trialFades';
 import { flickered, slowTurn, slowTurnLine } from './trialFlicker';
 import { shaftCanary, shaftRead } from './trialShaft';

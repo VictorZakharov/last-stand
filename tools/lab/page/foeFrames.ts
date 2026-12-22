@@ -27,11 +27,20 @@ export const FRAMES: Record<string, Frame> = {
   thornling: { wide: 1.0, high: 1.2, head: [1.02, 0.15], headSize: 0.62 },
 };
 
-/** The bosses built on a regular foe's rig, pictured only where they're asked for by name: `foelook --foes
- *  colossus,thornheart --shots studio --ab` after changing the Brute's rig or the Hulk's. */
-export const RIG_SHARERS: Record<string, Frame> = {
-  colossus: { wide: 4.4, high: 5.2, head: [3.9, 0.7], headSize: 1.9 },
-  thornheart: { wide: 5, high: 6, head: [4, 0.8], headSize: 2.2 },
+/** The bosses, pictured only where they're asked for by name: `foelook --foes colossus,thornheart --shots studio
+ *  --ab` after changing the Brute's rig or the Hulk's. */
+export const BOSS_FRAMES: Record<string, Frame> = {
+  // sorted
+  bellwarden: { wide: 4.2, high: 6.2, head: [3.6, 1], headSize: 2.6 },
+  cantor: { wide: 4.2, high: 8.1, head: [5.9, 0.35], headSize: 1.7 },
+  colossus: { wide: 3.7, high: 5.2, head: [3.95, 0.7], headSize: 1.7 },
+  deepstone: { wide: 4, high: 6.7, head: [5.5, 0.35], headSize: 1.7 },
+  rootmother: { wide: 6.6, high: 8.4, head: [5.8, 0.15], headSize: 1.6 },
+  sentinel: { wide: 2.1, high: 3.2, head: [2.68, 0.15], headSize: 0.85 },
+  stag: { wide: 7, high: 9.6, head: [5.4, 2.6], headSize: 2 },
+  thornheart: { wide: 3.9, high: 6.2, head: [4, 0.7], headSize: 1.9 },
+  twinreliquary: { wide: 3.4, high: 6.1, head: [5.15, 0.2], headSize: 1.3 },
+  twinslab: { wide: 4.4, high: 5.8, head: [4.85, 0.25], headSize: 1.3 },
 };
 
 /** A side the studio's camera looks from (a foe faces +z, its left +x) and what it frames. */

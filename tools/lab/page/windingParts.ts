@@ -4,7 +4,10 @@
 // middle: a closed part whose faces point out encloses a positive volume, one wound inside out a negative one. An
 // open part isn't judged: a card, a leaf or a cloth encloses next to none either way, and a groove (a blade's
 // fuller) reads a volume below 0 about its middle, wound as it is. A part is open when more than a quarter of its
-// edges are its alone (a tube open at its foot has 3% so, a sleeve open at both ends about 20%, a groove half).
+// edges are its alone (a tube open at its foot has 3% so, a sleeve open at both ends about 20%, a groove half), or
+// when it faces one way on the whole: a closed part's faces cancel out, a floor's, a bowl's or a nose drawn on a face
+// don't, and a hollow in one is no fault. A lining isn't one either: a sleeve open at an end, wound in, within a part
+// wound out (a helm's inside, a plate's back).
 
 /** a corner's place rounded to this (m) to weld it to the corners at the same place */
 const WELD = 1e-5;
@@ -12,6 +15,11 @@ const WELD = 1e-5;
 const SOLID_SHARE = 0.05;
 /** a part is judged only if at most this share of its edges border one triangle */
 const OPEN_EDGES_MOST = 0.25;
+/** a part whose faces add up to more than this share of their area faces one way: a sheet (a bowl half a ball deep 0.5,
+ *  a tube open at its foot next to 0) */
+const SHEET_NET = 0.4;
+/** how far a lining's box may stand past the box of what it lines (a share of that box's longest side) */
+const LINING_PAST = 0.03;
 
 /** A part of a mesh: its triangles' count, its first triangle, its corners' mean, its signed volume and its box's
  *  volume (its units). */
@@ -21,6 +29,10 @@ export interface Part {
   middle: number[];
   volume: number;
   box: number;
+  /** its box's corners, and how far its faces point one way on the whole (0 closed, 1 flat) */
+  low: number[];
+  high: number[];
+  net: number;
   /** its edges, and those that border only one of its triangles */
   edges: number;
   openEdges: number;
@@ -152,19 +164,44 @@ function partOf(positions: ArrayLike<number>, index: ArrayLike<number> | null, p
     return [0, 1, 2].map((axis) => positions[at + axis] - middle[axis]);
   };
   let volume = 0;
+  let area = 0;
+  const facing = [0, 0, 0];
   for (const triangle of part.triangles) {
     const [a, b, c] = [0, 1, 2].map((which) => corner(triangle, which));
     volume += a[0] * (b[1] * c[2] - b[2] * c[1]);
     volume += a[1] * (b[2] * c[0] - b[0] * c[2]);
     volume += a[2] * (b[0] * c[1] - b[1] * c[0]);
+    const across = crossOf(a, b, c);
+    area += Math.hypot(...across);
+    across.forEach((value, axis) => { facing[axis] += value; });
   }
   const box = part.high.reduce((product, high, axis) => product * (high - part.low[axis]), 1);
-  return { triangles: part.triangles.length, first: part.triangles[0], middle, volume: volume / 6, box };
+  return {
+    triangles: part.triangles.length, first: part.triangles[0], middle, volume: volume / 6, box,
+    low: part.low, high: part.high, net: area > 0 ? Math.hypot(...facing) / area : 0,
+  };
+}
+
+/** The triangle `a`, `b`, `c`'s own way, twice its area long. */
+function crossOf(a: number[], b: number[], c: number[]): number[] {
+  const [u, v] = [b, c].map((corner) => corner.map((value, axis) => value - a[axis]));
+  return [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
 }
 
 /** Which way `part`'s faces point. */
 export function facingOf(part: Part): Facing {
   if (part.openEdges > OPEN_EDGES_MOST * part.edges) return 'open';
   if (!(part.box > 0) || Math.abs(part.volume) < SOLID_SHARE * part.box) return 'open';
+  if (part.net > SHEET_NET) return 'open';
   return part.volume > 0 ? 'out' : 'in';
+}
+
+/** Whether `part`, wound in, lines another of its mesh's `parts`: open at an end, and within one wound out. */
+export function isLining(part: Part, parts: readonly Part[]): boolean {
+  if (!part.openEdges) return false;
+  return parts.some((other) => {
+    if (other === part || other.volume <= 0) return false;
+    const past = LINING_PAST * Math.max(...other.high.map((high, axis) => high - other.low[axis]));
+    return other.high.every((high, axis) => part.high[axis] <= high + past && part.low[axis] >= other.low[axis] - past);
+  });
 }

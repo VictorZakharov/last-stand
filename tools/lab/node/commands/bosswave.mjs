@@ -17,6 +17,10 @@ export default {
   options: {
     biome: { kind: 'choice', usage: 'crypt|forest', choices: ['crypt', 'forest'], help: 'the battleground (crypt by default)' },
     wave: { kind: 'number', usage: '5|10|15', help: 'only the selected boss wave (all three by default)' },
+    fought: {
+      kind: 'number', usage: 's', help: 'how long the wave before each is fought (0 by default: cleared at once)',
+    },
+    after: { kind: 'number', usage: 's', help: 'how long the choice stands before Continue (0 by default)' },
     canary: { kind: 'switch', help: 'load the last selected boss early and draw a new pipeline after Continue' },
     ...COMMON_OPTIONS,
   },
@@ -28,7 +32,8 @@ export default {
     options.cold = true;
   },
   each: (side, options) => side.command('bossWave', {
-    biome: options.biome ?? 'crypt', wave: options.wave, canary: Boolean(options.canary),
+    biome: options.biome ?? 'crypt', wave: options.wave, fought: options.fought ?? 0,
+    after: options.after ?? 0, canary: Boolean(options.canary),
   }),
   textOf: asText,
   problemsOf: problemsIn,

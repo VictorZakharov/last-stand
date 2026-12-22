@@ -19,7 +19,9 @@ import * as warm from '../../../src/game/warm';
 import { spawnEnemy } from '../../../src/entities/spawner';
 import { clearEnemies, Enemy, RISE_TIME } from '../../../src/entities/enemy';
 import * as crowd from '../../../src/entities/models/crowd';
-import { Projectile } from '../../../src/combat/projectiles';
+import { clearProjectiles, Projectile } from '../../../src/combat/projectiles';
+import { clearTimers } from '../../../src/core/timers';
+import { clearEffects } from '../../../src/fx/effects';
 import { SKILL_KEYS } from '../../../src/loot/loadout';
 import { menuStowed, pauseTab } from '../../../src/ui/menus';
 import { openFromLobby } from './uiCoop';
@@ -1564,13 +1566,23 @@ function makeUnhurt(player: Player): void {
   player.life = UNHURT;
 }
 
+/** What the last scenario left going taken off, as a run's end does (`cleanupWorld`, game/run.ts): a pod the
+ *  Rootmother had flung as she was cleared still landed, and its Thornlings struck the guest through `belt`. */
+function clearLeftovers(): void {
+  clearTimers();
+  clearProjectiles();
+  clearEffects();
+}
+
 /** Sets scenario `name` up on this page: its hero on its spot, the foes spawned on the host, nothing recorded yet. */
 export async function coopScenario(lab: Lab, { name, canary }: { name: string; canary?: boolean }): Promise<void> {
   const scenario = SCENARIOS[name];
   if (!scenario) throw new Error(`lab: coop: no scenario ${name}`);
   // (the wall's module loaded only for its scenario: a tree without the wall still plays the others)
   wallNow = name === 'wall' ? (await import('./coopWall')).wallNow : null;
+  belt?.watchHeldHurts(false);
   belt = name === 'belt' ? await import('./coopBelt') : null;
+  belt?.watchHeldHurts(true);
   rootCage = name === 'rootcage' ? await import('./coopRootCage') : null;
   rootBurrow?.deafToBurrow(false);
   rootBurrow = name === 'rootburrow' ? await import('./coopRootBurrow') : null;
@@ -1610,6 +1622,7 @@ export async function coopScenario(lab: Lab, { name, canary }: { name: string; c
   if (play.role === 'host' && scenario.hostLife !== undefined) G.player.life = scenario.hostLife;
   // (on both: the host clears its foes without a word to the guest, whose copies of them would stay where they were)
   clearEnemies();
+  clearLeftovers();
   if (play.role !== 'host') return;
   if (scenario.wave && G.run) {
     G.run.wave = scenario.wave;

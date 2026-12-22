@@ -5,8 +5,8 @@
 // pose; each is pictured whole and close from before it by the free camera. Its canary builds a statue again through the game's
 // own builder with its belt left out (`wardenStatue`'s `skip`), which the parts' check must catch.
 import type { Lab, Pictured, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { Vec3 } from './sceneApi.ts';
-import { intoChamber } from './trialTunnel';
 import { stand } from './houses';
 import { G } from '../../../src/state';
 import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';

@@ -1,6 +1,7 @@
 // `foelook --shots film`: a foe in motion, as the game moves it and at its own pace: it rises in its battleground,
 // comes at the hero, strikes at him as its own AI has it, is killed by a blow and lies till it has dissolved. The
-// camera is held still at its side at a man's eye (bossSideView.ts), so a foot that slides or a joint that tears shows.
+// camera is held still at its side at a man's eye (bossSideView.ts), so a foot that slides or a joint that tears shows;
+// a boss that comes at him covers more ground than a picture holds, and the camera goes along beside it.
 // For the eye alone, and a PR's clips; what is judged is that each moment came: it walked, it struck, it died.
 import { Vec3 } from './sceneApi.ts';
 import type { Clip, Lab, Pictured, Tile } from './lab';
@@ -8,27 +9,38 @@ import type { Enemy } from '../../../src/entities/enemy';
 import { ENEMIES, type EnemyId } from '../../../src/data/enemies';
 import { G } from '../../../src/state';
 import { lineClear } from '../../../src/world/navigation';
-import { FRAMES } from './foeFrames';
+import { BOSS_FRAMES, FRAMES } from './foeFrames';
 import { drawFrame } from './light';
 import { canvasOf, readOpaque } from './pixels';
 import { endSideView, holdSideView, sideClip, sideView, type SideView } from './bossSideView';
+import { showRoot } from './rootShown';
 
 /** the film's rate (a second), and the game's frames to one of its own */
 export const FILM_RATE = 30;
 const EVERY = 2;
 /** where the hero may stand: on rings this far from the arena's middle (m), this many places round each, facing round
  *  the ring either way or across it */
-const RINGS = [13, 17, 21];
-const ROUND = 10;
+const RINGS = [13, 17, 21, 9, 6];
+const ROUND = 20;
 const TURNS = [Math.PI / 2, -Math.PI / 2, Math.PI];
-/** how far before him a foe rises (m), and how far past its range a shooter does: it comes into it, filmed alone */
+/** the bosses that keep their ground, one rooted in it and one hung where it rose: neither comes at him */
+const STAYS: EnemyId[] = ['bellwarden', 'rootmother'];
+/** how far before him a foe rises (m; a boss further off by its own width), and how far past its range a shooter
+ *  does: it comes into it, filmed alone */
 const RISES_OFF = 5;
 const SHOOTER_PAST = 2.5;
+/** how far ahead of a boss the camera going along with it looks (m), the share of what it lags made up a picture, and
+ *  how far along its way the sight to it is tried (m) */
+const LEADS = 1;
+const FOLLOWS = 0.16;
+const TRIED_ALONG = [-1, 1, 3, 5, 7];
 /** the length of the way the film takes in (m) */
 const SPAN = 5;
 /** the points of the foe's way the camera must see (shares of it), and the room its sight has from a prop (m) */
 const SEEN_ALONG = [-0.5, -0.25, 0, 0.25, 0.5];
 const SIGHT_ROOM = 0.5;
+/** the room a boss's sight has from one, by its radius: it stood behind a column in what its middle's sight passed */
+const SIGHT_WIDE = 1;
 /** how far to its side the camera stands (m) for a man's height of foe, how high on the foe it looks (a share), and how
  *  much more of the floor before it is shown (a share of the picture's height: a body falls towards the camera) */
 const SIDE = 6;
@@ -37,15 +49,23 @@ const NEARER = 0.22;
 /** the share of the side view's raking light it's filmed by in the crypt's night: a husk's bones are pale */
 const LIT = 0.14;
 /** the frames given each part at most (rising, coming and striking, dead till it's gone), and shown after its strike */
-const MOST = { rise: 600, strike: 420, dead: 420 };
+const MOST = { rise: 600, walk: 180, strike: 420, dead: 420 };
 const AFTER_STRIKE = 24;
 /** the frames shown once it's gone */
 const END = 16;
 /** a picture's width at the most (px), and how well its JPEG is kept */
 const WIDE = 960;
 const QUALITY = 0.86;
-/** the least way walked to count as having come at him (m) */
+/** the least way walked to count as having come at him (m), and how far a boss is let walk before it may strike: from
+ *  where it rises most reach him with one attack or another, and were filmed standing */
 const WALKED = 0.5;
+const WALKS = 2.4;
+
+/** the timers of a boss's attacks from afar held off for the whole film, so it comes up to him and strikes there: the
+ *  Stag stood and breathed fire from where it rose */
+const FROM_AFAR: Partial<Record<EnemyId, readonly string[]>> = { stag: ['breathT', 'chargeT'] };
+/** its attacks held off meanwhile (s till the next, set again each frame) */
+const HELD = 1;
 
 /** What a film showed of its foe. */
 export interface FoeFilmed {
@@ -57,20 +77,34 @@ export interface FoeFilmed {
 /** Foe `id` filmed from its rising to its end (its battleground up already). `canary` holds it still and unhurt: its
  *  walk, its strike and its death must each be missed. */
 export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean): Promise<FoeFilmed> {
-  const height = FRAMES[id].high;
-  const { radius, range, keepAway } = ENEMIES[id];
-  const off = keepAway ? range + SHOOTER_PAST : RISES_OFF;
+  const height = (FRAMES[id] ?? BOSS_FRAMES[id]).high;
+  const { radius, range, keepAway, boss } = ENEMIES[id];
+  const bossOff = boss ? 2 * radius + (STAYS.includes(id) ? 0 : WALKS / 2) : 0;
+  const off = keepAway ? range + SHOOTER_PAST : RISES_OFF + bossOff;
   const size = Math.max(1, height / 1.8);
   await lab.setup({});
-  const { at, facing, view, middle, way } = stage(size, radius, off);
+  const follows = !!boss && !STAYS.includes(id);
+  const { at, facing, view, middle, way, hidden } = stage(size, radius, off, follows);
   await lab.setup({ at, facing, view: 'top', yaw: 0 });
   lab.drawing = true;
   const hero = G.player;
   const foe = lab.spawnFoe(id, hero.pos.clone().addScaledVector(way, off));
   const from = foe.pos.clone();
   view.look.y = height * LOOKS_AT;
-  holdSideView(view, G.arena.biome === 'crypt' && LIT);
+  const rake = G.arena.biome === 'crypt' && LIT;
+  const lamp = boss ? size : 1;
+  holdSideView(view, rake, lamp);
+  const gone = new Vec3();
+  const alongside = (): void => {
+    const step = foe.pos.clone().sub(from).sub(gone).multiplyScalar(FOLLOWS);
+    step.y = 0;
+    gone.add(step);
+    view.pos.add(step);
+    view.look.add(step);
+    holdSideView(view, rake, lamp);
+  };
   const film: Tile[] = [];
+  const hudShown = !document.getElementById('hud')!.classList.contains('hidden');
   try {
     await lab.step(2);
     const area = sideClip(middle, way, 0, SPAN / 2 + 0.6 * size, height * 1.2);
@@ -80,46 +114,62 @@ export async function filmFoe(lab: Lab, id: EnemyId, canary: boolean): Promise<F
       for (let frame = 0; frame < frames; frame += EVERY) {
         await lab.step(EVERY, () => {
           if (canary) foe.dazed = Infinity;
+          for (const timer of FROM_AFAR[id] ?? []) (foe.brain as Record<string, unknown>)[timer] = Infinity;
           return {};
         });
+        clearOverFilm();
+        if (follows) alongside();
         shoot();
         if (done()) return true;
       }
       return false;
     };
     await filmed(MOST.rise, () => foe.spawning <= 0);
+    const stays = STAYS.includes(id);
+    if (boss && !stays && !FROM_AFAR[id]) {
+      await filmed(MOST.walk, () => {
+        foe.cd = HELD;
+        return strikes(foe) || foe.pos.distanceTo(from) >= WALKS;
+      });
+    }
     foe.cd = 0;
     const struck = await filmed(MOST.strike, () => strikes(foe));
-    const walked = foe.pos.distanceTo(from);
     if (struck) await filmed(MOST.strike, () => !strikes(foe));
+    // (its attack's own way with it: the Stag comes at him in a charge)
+    const walked = foe.pos.distanceTo(from);
     await filmed(AFTER_STRIKE, () => false);
     if (!canary) foe.takeDamage(foe.life * 1.3, { from: hero.pos, type: 'physical' });
     const died = !foe.alive;
-    const gone = died && await filmed(MOST.dead, () => !G.enemies.includes(foe));
+    const ended = died && await filmed(MOST.dead, () => !G.enemies.includes(foe));
     await filmed(END, () => false);
     const seconds = (film.length / FILM_RATE).toFixed(1);
-    const line = `${ENEMIES[id].name}, filmed ${seconds} s: came ${walked.toFixed(1)} m, `
-      + `${struck ? 'struck' : 'never struck'}, ${died ? 'died' : 'never died'}${gone ? ' and dissolved' : ''}`;
-    const missing = [walked < WALKED && 'never came', !struck && 'never struck', !died && 'never died'].filter(Boolean);
+    const past = hidden ? ` (${hidden} sights past a prop)` : '';
+    const line = `${ENEMIES[id].name}, filmed ${seconds} s${past}: came ${walked.toFixed(1)} m, `
+      + `${struck ? 'struck' : 'never struck'}, ${died ? 'died' : 'never died'}${ended ? ' and dissolved' : ''}`;
+    const came = walked >= WALKED || stays;
+    const missing = [!came && 'never came', !struck && 'never struck', !died && 'never died'].filter(Boolean);
     const problems = missing.length ? [`${id}'s film: ${missing.join(', ')}`] : [];
     return { moments: [{ label: `${id}-film`, tiles: film, notes: [] }], line, problems };
   } finally {
+    showRoot('hud', hudShown);
     endSideView();
   }
 }
 
 /** A place to film at: the hero's, his facing (deg), the camera beside the foe's way to him, the way's middle and its
- *  heading out from him. */
+ *  heading out from him, and how many of the sights to the way a prop stands in. */
 interface Stage {
   at: [number, number];
   facing: number;
   view: SideView;
   middle: Vec3;
   way: Vec3;
+  hidden: number;
 }
 
-/** The place whose camera sees the foe's way best: a clear line to it, and the least drawn before it. */
-function stage(size: number, radius: number, off: number): Stage {
+/** The place whose camera sees the foe's way best: a clear line to it, and the least drawn before it (all along the
+ *  way where it `follows` the foe). */
+function stage(size: number, radius: number, off: number, follows: boolean): Stage {
   let best: Stage | null = null;
   let fewest = Infinity;
   for (const ring of RINGS) {
@@ -128,7 +178,7 @@ function stage(size: number, radius: number, off: number): Stage {
       const at: [number, number] = [ring * Math.sin(turn), ring * Math.cos(turn)];
       const heading = turn + TURNS[Math.floor(k / ROUND)];
       const way = new Vec3(Math.sin(heading), 0, Math.cos(heading));
-      const midway = off > RISES_OFF ? off - SHOOTER_PAST / 2 : off / 2 + radius;
+      const midway = follows ? off - LEADS : off > RISES_OFF ? off - SHOOTER_PAST / 2 : off / 2 + radius;
       const middle = new Vec3(at[0], 0, at[1]).addScaledVector(way, midway);
       if (!lineClear(at[0], at[1], at[0] + way.x * off, at[1] + way.z * off, radius)) continue;
       let view: SideView;
@@ -137,21 +187,32 @@ function stage(size: number, radius: number, off: number): Stage {
       } catch {
         continue;
       }
-      const hidden = hiddenFrom(view.pos, middle, way);
+      const room = Math.max(SIGHT_ROOM, radius * SIGHT_WIDE);
+      const hidden = (follows ? TRIED_ALONG : [0]).reduce((sum, along) => {
+        const [eye, on] = [view.pos, middle].map((spot) => spot.clone().addScaledVector(way, -along));
+        return sum + hiddenFrom(eye, on, way, room);
+      }, 0);
       if (hidden >= fewest) continue;
       fewest = hidden;
-      best = { at, facing: heading * 180 / Math.PI, view, middle, way };
+      best = { at, facing: heading * 180 / Math.PI, view, middle, way, hidden };
     }
   }
   if (!best) throw new Error('lab: foelook: no place in the arena to film a foe from its side');
   return best;
 }
 
-/** How many of the way's points (`SEEN_ALONG`) a prop stands before, seen from `eye`. */
-const hiddenFrom = (eye: Vec3, middle: Vec3, way: Vec3): number => SEEN_ALONG.filter((along) => {
+/** How many of the way's points (`SEEN_ALONG`) a prop stands before, or within `room` of its sight, from `eye`. */
+const hiddenFrom = (eye: Vec3, middle: Vec3, way: Vec3, room: number): number => SEEN_ALONG.filter((along) => {
   const to = middle.clone().addScaledVector(way, along * SPAN);
-  return !lineClear(eye.x, eye.z, to.x, to.z, SIGHT_ROOM);
+  return !lineClear(eye.x, eye.z, to.x, to.z, room);
 }).length;
+
+/** What the page draws over the fight taken off: a boss's bar and the question about slow frames (asked again as it
+ *  likes) lay across the top of a tall one. */
+function clearOverFilm(): void {
+  showRoot('hud', false);
+  document.querySelector<HTMLButtonElement>('#perf-ask:not(.hidden) .pa-later')?.click();
+}
 
 /** Whether a foe is in the middle of an attack (or a throw) of its own. */
 const strikes = (foe: Enemy): boolean => foe.action !== null;

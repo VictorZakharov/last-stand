@@ -38,6 +38,7 @@ const GROUPS: Record<RecipeName, string> = {
   granite: 'stone',
   limestone: 'stone',
   lavaCrust: 'stone',
+  charcoal: 'wood',
   driedHide: 'cloth',
   grunge: 'stone',
   limewash: 'stone',

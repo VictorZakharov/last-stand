@@ -153,10 +153,20 @@ export function propLane(): Lane {
       const stag = hero.clone().addScaledVector(way, -AWAY);
       const toProp = AWAY - o.r - 1.6 - o.r;
       if (inObstacle(hero, 0.6) || pastWall(G.arena.biome, hero.x, hero.z, _n).by > -1) continue;
-      if (clearAlong(stag, way, toProp - ROOM, o)) return { hero, stag, way };
+      if (clearAlong(stag, way, toProp - ROOM, o)) return { hero, stag, way, prop: o };
     }
   }
   throw new Error('lab: no prop in the Thornwood with a lane to it');
+}
+
+/** The hero placed at the head of a lane `pick`ed once he's set up: a set-up may start a run of its own, which rolls
+ *  anew which props stand, and the prop of a lane picked before it was gone from its way. */
+async function pickedLane(lab: Lab, options: BossOptions, pick: () => Lane): Promise<Lane> {
+  await lab.setup(options.fixture);
+  const lane = pick();
+  G.player.place(lane.hero.clone(), Math.atan2(-lane.way.x, -lane.way.z));
+  forgetBeats();
+  return lane;
 }
 
 /** The hero set up at the lane's spot facing the stag, and the stag risen at its own, dazed until a case lets it. */
@@ -164,6 +174,11 @@ export async function onLane(lab: Lab, options: BossOptions, lane: Lane): Promis
   await lab.setup({ ...options.fixture, at: [lane.hero.x, lane.hero.z], facing: Math.atan2(-lane.way.x, -lane.way.z) });
   // (the clock set back by the set-up: the last case's warned hits forgotten)
   forgetBeats();
+  return risenOn(lab, lane);
+}
+
+/** The stag risen at `lane`'s start, facing along it, dazed until a case lets it. */
+async function risenOn(lab: Lab, lane: Lane): Promise<Enemy> {
   const boss = lab.spawnFoe('stag', lane.stag.clone());
   lab.letWavesCome();
   await lab.until(() => boss.spawning <= 0, RISE_FRAMES, 'the Stag of Ash never rose');
@@ -173,14 +188,15 @@ export async function onLane(lab: Lab, options: BossOptions, lane: Lane): Promis
 }
 
 /** Each of the hero's hurts while `body` runs, by type, and when (frames). */
-export interface Hurt { frame: number; type: string; amount: number }
+export interface Hurt { frame: number; type: string; amount: number; from?: { x: number; z: number } | null }
 
 /** `body` run with every hurt the hero takes noted (his own `takeDamage`, which the lab's hold of his life passes). */
 export async function noting<T>(hurts: Hurt[], frameOf: () => number, body: () => Promise<T>): Promise<T> {
   const hero = G.player, take = hero.takeDamage.bind(hero);
   hero.takeDamage = (amount, type, from) => {
     const dealt = take(amount, type, from);
-    if (dealt) hurts.push({ frame: frameOf(), type: type ?? 'physical', amount: dealt.taken });
+    const at = from && { x: from.x, z: from.z };
+    if (dealt) hurts.push({ frame: frameOf(), type: type ?? 'physical', amount: dealt.taken, from: at });
     return dealt;
   };
   try {
@@ -210,7 +226,11 @@ interface ChargeCase {
 
 /** The stag let charge once at the hero on `lane`, `held` the frame's input (a shield raised): what came of it. */
 async function chargeOn(lab: Lab, options: BossOptions, lane: Lane, held: SkillKey | null, dodge = false): Promise<ChargeCase> {
-  const boss = await onLane(lab, options, lane);
+  return charged(lab, await onLane(lab, options, lane), held, dodge);
+}
+
+/** `boss`'s charge at the hero, followed to its end. */
+async function charged(lab: Lab, boss: Enemy, held: SkillKey | null, dodge: boolean): Promise<ChargeCase> {
   const hero = G.player;
   const result: ChargeCase = { pawedAt: -1, setOffAt: -1, ranTo: 0, lanes: [], crashes: [], stunned: 0, weakFor: 0, taken: 1, hurts: [], run: null };
   let frame = 0;
@@ -330,12 +350,24 @@ export async function stagCrash(lab: Lab, options: BossOptions, lines: string[],
     if (G.player.gear.shield && key) cases.push(['his raised shield', CRASH.shield, openLane, key, false]);
     else lines.push('stagCrash: a raised shield: not run (--class warrior --gear shield)');
     for (const [what, how, lane, held, dodge] of cases) {
-      const c = await chargeOn(lab, options, lane(), held, dodge);
+      const along = await pickedLane(lab, options, lane);
+      const c = await charged(lab, await risenOn(lab, along), held, dodge);
+      if (along.prop) lines.push(propLine(along, c));
       crashProblems(what, how, c, stun, lines, problems);
     }
   } finally {
     STAG.charge.stun = stun;
   }
+}
+
+/** Where the prop of `lane` stood beside the way charge `c` ran, and whether it still stands. */
+function propLine({ prop, stag }: Lane, { run }: ChargeCase): string {
+  if (!prop || !run) return 'stagCrash: the prop: no run to read it beside';
+  const [x, z] = [prop.x - run.ox, prop.z - run.oz];
+  const [ahead, aside] = [x * run.dx + z * run.dz, x * run.dz - z * run.dx];
+  return `stagCrash: the prop: ${fixed(prop.r)} m round, ${fixed(ahead)} m on and ${fixed(aside)} m aside of its run, `
+    + `which set off ${fixed(Math.hypot(run.ox - stag.x, run.oz - stag.z))} m from its lane's start; `
+    + (G.arena.obstacles.includes(prop) ? 'standing' : 'gone');
 }
 
 /** A charge `c` meant to crash into `what` (`how`): its stun, its window and its hurt to the hero, judged. */
@@ -678,7 +710,7 @@ export function stagTtkLines(dps: number): string[] {
 // --- pictures ----------------------------------------------------------------------------------------------------
 
 /** the most triangles its model may draw (a phone's budget for one boss, as the Rootmother's) */
-const STAG_TRIANGLES = 45_000;
+const STAG_TRIANGLES = 55_000;
 
 /**
  * The stag and its fight for the eye (`stagPictures`, asked for alone): as the player meets it from above and over the
@@ -780,7 +812,8 @@ export async function stagMoves(lab: Lab, options: BossOptions): Promise<Picture
   const tosser = await closeTo(lab, options, sideLane());
   tosser.dazed = 0;
   tosser.cd = 0;
-  tosser.brain.closeN = 0;
+  // (its third close attack is the toss where he stands before it: its turn set for it)
+  tosser.brain.closeN = 2;
   const hold = (): void => { tosser.brain.chargeT = 99; };
   await lab.until(() => tosser.action?.name === 'toss' && tosser.action.t > 0.4, CHARGE_FRAMES, 'it never tossed', () => {
     hold();

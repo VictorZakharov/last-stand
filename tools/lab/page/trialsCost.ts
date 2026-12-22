@@ -3,20 +3,17 @@
 // `lab trials` says what the engine draws there (its draws and triangles); this times them. `perf --device` times
 // the forest or the village alone, and the chamber is reached only through Hollis's quest and the crack.
 import type { Lab, Report } from './lab';
-import { stand, viewAs, DOOR_FRAMES } from './houses';
-import { holdThroughDoor } from './housesDoor';
+import { intoChamber } from './intoChamber';
+import { stand, viewAs } from './houses';
 import { toVillage } from './village';
 import { costInTurns, drawnWhole, timedRenders } from './gpuTurns';
 import { quantile } from './timing';
 import { countedFrame } from './villageHallCull';
 import { G } from '../../../src/state';
-import { villageObject } from '../../../src/game/village';
 import { faceCamera, settleCamera, render } from '../../../src/core/renderer';
 import * as quality from '../../../src/core/quality';
 import type { QualityLevel } from '../../../src/data/quality';
-import { acceptTrials, openRuins, trialsOf, wakeChamber } from '../../../src/game/trialsQuest';
 import { insideOf } from '../../../src/data/houses';
-import { CRACK, TRIALS_WAVE } from '../../../src/data/sunkenTrials';
 import { guardReach } from '../../../src/world/trials/shape';
 import { begun, kept, type Seen } from './trialFight';
 import { TexturesMade } from './texturesMade';
@@ -91,22 +88,6 @@ const DEEP_STANDS: readonly Stand[] = [
   { name: 'in the Deep over his shoulder', place: (lab) => viewAs(lab, 'third') },
   { name: 'in the Deep from above', place: (lab) => viewAs(lab, 'top') },
 ];
-
-/** Down the crack into the chamber, the quest taken up for it. */
-async function intoChamber(lab: Lab): Promise<void> {
-  const records = G.profile.records;
-  records.bestWave = TRIALS_WAVE;
-  Object.assign(trialsOf(), { started: false, found: false, touched: false, done: false, key: false, open: false });
-  acceptTrials();
-  // (the Sunken Key turned without its cutscene, lab ruinswake's: round 20)
-  openRuins();
-  wakeChamber(); // (the chamber awake: its waking is `lab chamberwake`'s)
-  const crack = villageObject('crack');
-  if (!crack) throw new Error('lab: trialscost: the village has no crack');
-  await stand(lab, crack.stand, CRACK.facing + Math.PI);
-  await holdThroughDoor(lab, crack, [], null);
-  await lab.until(() => G.arena.room === 'trials', DOOR_FRAMES, 'the crack never took him down');
-}
 
 /** The ms as text, to a tenth. */
 const ms = (value: number): string => value.toFixed(1);

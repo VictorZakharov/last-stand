@@ -25,6 +25,7 @@
     "preview": "vite preview",
     "facelab": "node tools/facelab/facelab.mjs",
     "foes": "node tools/foes/foes.mjs",
+    "foes:refs": "node tools/foes/references.mjs",
     "icons": "node tools/icons/icons.mjs",
     "music": "node tools/music/music.mjs",
     "music:test": "node --test \"tools/music/test/*.test.ts\"",

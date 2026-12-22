@@ -1,37 +1,55 @@
-// The sculpting studio's page (tools/foes): the engine and one foe, nothing else of the game. A picture of a foe took
-// a boot of the whole game, 20 to 80 s of each 55 to 95 s round; here the page is up in seconds. It draws through the
-// lab's own studio (tools/lab/page/studio.ts: the same light, lens and cameras as `lab foelook`), so a picture here and
-// one there are the same.
-import { World } from '../../src/engine/api/index.ts';
+// The sculpting studio's page (tools/foes): the engine and one foe or boss, nothing else of the game. A picture of a
+// foe took a boot of the whole game, 20 to 80 s of each 55 to 95 s round; here the page is up in seconds. It draws
+// through the lab's own studio (tools/lab/page/studio.ts: the same light, lens and cameras as `lab foelook`), so a
+// picture here and one there are the same.
+import { boundsOf, Vec3, World } from '../../src/engine/api/index.ts';
 import { photosFor } from '../../src/core/pbr';
 import { initRenderer } from '../../src/core/renderer';
 import { particles } from '../../src/fx/particles';
 import { G } from '../../src/state';
 import { envMap } from '../../src/world/props';
-import type { Pieces } from '../../src/entities/models/form/pieces';
+import { bossList, piecesReady } from '../../src/entities/models/form/lay';
 import type { PackedPieces } from '../../src/entities/models/form/packed';
-import { giveSculpted } from '../../src/entities/models/form/sculpts';
-import type { Model } from '../../src/types';
+import { giveSculpted, SCULPTED_BOSSES } from '../../src/entities/models/form/sculpts';
+import type { AnimState, Model } from '../../src/types';
 import type { Lab } from '../lab/page/lab';
-import { atEase, FRAMES, framedFrom } from '../lab/page/foeFrames';
+import { atEase, BOSS_FRAMES, FRAMES, framedFrom, type Frame } from '../lab/page/foeFrames';
 import { bytesOf, countsOf, shoot, studio } from '../lab/page/studio';
 import type { Hole } from './holes';
+import { listOf } from './lists';
 import type { PieceAsked, PieceMade } from './pieces.worker';
 
 /** Each foe's builder, its module loaded as it's asked for: the models' registry would load every hero with it. */
 const BUILDERS: Record<string, () => Promise<() => Model>> = {
   // sorted
   barkhulk: async () => (await import('../../src/entities/models/treant')).buildTreant,
+  bellwarden: async () => {
+    await piecesReady('bellghost');
+    return (await import('../../src/entities/models/bellWarden')).buildBellWarden;
+  },
   brute: async () => (await import('../../src/entities/models/brute')).buildBrute,
+  cantor: async () => (await import('../../src/entities/models/cantor')).buildCantor,
+  colossus: async () => {
+    const { buildBrute } = await import('../../src/entities/models/brute');
+    return () => buildBrute('colossus');
+  },
+  deepstone: async () => (await import('../../src/entities/models/deepstone')).buildDeepstone,
   husk: async () => (await import('../../src/entities/models/husk')).buildHusk,
   imp: async () => (await import('../../src/entities/models/imp')).buildImp,
   mossback: async () => (await import('../../src/entities/models/mossback')).buildMossback,
+  rootmother: async () => (await import('../../src/entities/models/rootmother')).buildRootmother,
+  sentinel: async () => (await import('../../src/entities/models/deepstone')).buildSentinel,
   sporecaller: async () => (await import('../../src/entities/models/sporecaller')).buildSporecaller,
+  stag: async () => (await import('../../src/entities/models/stag')).buildStag,
+  thornheart: async () => {
+    const { buildTreant } = await import('../../src/entities/models/treant');
+    return () => buildTreant('thornheart');
+  },
   thornling: async () => (await import('../../src/entities/models/thornling')).buildThornling,
+  twinreliquary: async () => (await import('../../src/entities/models/twins')).buildTwinReliquary,
+  twinslab: async () => (await import('../../src/entities/models/twins')).buildTwinSlab,
   witch: async () => (await import('../../src/entities/models/witch')).buildWitch,
 };
-
-const LISTS = import.meta.glob<{ sculpt: () => Pieces }>('../../src/entities/models/sculpts/*/pieces.ts');
 
 /** the pieces made at once: the PC is shared */
 const AT_ONCE = Math.min(6, Math.max(1, Math.floor(navigator.hardwareConcurrency / 3)));
@@ -39,8 +57,12 @@ const AT_ONCE = Math.min(6, Math.max(1, Math.floor(navigator.hardwareConcurrency
 /** a foe pictured: each view's picture (a data URL), what it's drawn with, and where the time went (ms) */
 export interface FoePictured {
   pictures: Record<string, string>;
+  /** each action's pictures, by its moments */
+  acting: Record<string, Record<string, string>>;
   triangles: number;
   bytes: number;
+  /** how wide, high and deep it stands as pictured (m) */
+  stands: [number, number, number];
   pieces: { name: string; triangles: number; holes: Hole[]; ms: number }[];
   took: Record<string, number>;
 }
@@ -63,9 +85,12 @@ async function boot(): Promise<void> {
 }
 
 /** `kind`'s pieces made, several workers at once, handed to its next build, those `without` names drawn as nothing;
- *  each one's triangles and time. */
+ *  each one's triangles and time (none for a model with no list of pieces, made whole as it's built). */
 async function sculpted(kind: string, without: string[]): Promise<FoePictured['pieces']> {
-  const list = (await LISTS[`../../src/entities/models/sculpts/${kind}/pieces.ts`]()).sculpt();
+  const listed = listOf(kind);
+  if (!listed) return [];
+  if (SCULPTED_BOSSES.includes(kind)) await bossList(kind);
+  const list = (await listed()).sculpt();
   const left = Object.keys(list);
   const unknown = without.filter((name) => !left.includes(name));
   if (unknown.length) throw new Error(`${kind} has no piece ${unknown.join(', ')} (its pieces: ${left.join(', ')})`);
@@ -94,8 +119,45 @@ async function sculpted(kind: string, without: string[]): Promise<FoePictured['p
 
 const booted = boot();
 
-/** Foe `kind` made and pictured from each of its views, but for the pieces `without` names. */
-export async function picture(kind: string, without: string[] = []): Promise<FoePictured> {
+/** What else a foe is pictured by: the pieces left out, a place to look at close (`Frame.hand`), and the actions it's
+ *  pictured through. */
+export interface Asked { without?: string[]; close?: Frame['hand'] | null; acts?: string[] }
+
+/** the moments of an action pictured (its shares; a blow lands on its `hit`), how long one is played (s), its step */
+const MOMENTS = [0.1, 0.3, 0.45, 0.55, 0.7, 0.92];
+const HIT = 0.55;
+const PLAYED = 1.8;
+const STEP = 1 / 60;
+/** the seconds of idle between two actions */
+const AT_REST = 0.6;
+/** how much more than its body an action's frame takes in */
+const REACHING = 1.35;
+
+/** `model` through action `act`, a picture a moment: an attack's name, `walk` (a stride and a half) or `die`. */
+async function acted(scene: World, model: Model, frame: Frame, act: string): Promise<Record<string, string>> {
+  const shot = framedFrom({ ...frame, wide: frame.wide * REACHING, high: frame.high * REACHING })
+    .filter(({ name }) => name === 'quarter');
+  const pictures: Record<string, string> = {};
+  let t = 1;
+  const step = (state: Partial<AnimState>): void => {
+    model.animate({ t: t += STEP, dt: STEP, phase: 0, move: 0, action: null, hit: 0, dead: -1, ...state });
+  };
+  for (let k = 0; k < AT_REST / STEP; k++) step({});
+  let share = 0;
+  for (const moment of MOMENTS) {
+    for (; share < moment; share += STEP / PLAYED) {
+      if (act === 'walk') step({ move: 1, phase: share * Math.PI * 3 });
+      else if (act === 'die') step({ dead: share });
+      else step({ action: { name: act, t: share, hit: HIT } });
+    }
+    scene.updateMatrixWorld(true);
+    pictures[`${act} ${moment}`] = (await shoot({ drawing: false } as Lab, scene, shot)).tiles[0].png;
+  }
+  return pictures;
+}
+
+/** Foe `kind` made and pictured from each of its views, and by what else is `asked`. */
+export async function picture(kind: string, { without = [], close, acts = [] }: Asked = {}): Promise<FoePictured> {
   const marks: [string, number][] = [['start', performance.now()]];
   const mark = (name: string): void => { marks.push([name, performance.now()]); };
   await booted;
@@ -107,15 +169,20 @@ export async function picture(kind: string, without: string[] = []): Promise<Foe
   const scene = studio(true);
   scene.add(model.root);
   scene.updateMatrixWorld(true);
-  const { tiles } = await shoot({ drawing: false } as Lab, scene, framedFrom(FRAMES[kind]));
+  const frame = { ...{ ...FRAMES, ...BOSS_FRAMES }[kind] };
+  if (close) frame.hand = close;
+  const { tiles } = await shoot({ drawing: false } as Lab, scene, framedFrom(frame));
   mark('pictures');
   const took = Object.fromEntries(marks.slice(1).map(([name, at], k) => [name, at - marks[k][1]]));
   const pictures = Object.fromEntries(tiles.map(({ view, png }) => [view, png]));
+  const acting: FoePictured['acting'] = {};
   const { triangles } = countsOf(model.root);
   const bytes = bytesOf(model.root);
+  const size = boundsOf(model.root).getSize(new Vec3());
+  for (const act of acts) acting[act] = await acted(scene, model, frame, act);
   scene.remove(model.root);
   model.dispose();
-  return { pictures, triangles, bytes, pieces, took };
+  return { pictures, acting, triangles, bytes, stands: [size.x, size.y, size.z], pieces, took };
 }
 
 Object.assign(window, { foeStudio: { picture, foes: Object.keys(BUILDERS) } });

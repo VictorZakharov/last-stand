@@ -11,6 +11,7 @@
 // (`ROOM_CUT`), the engine's layers off (`TUNE.oneLayer`, where a ghost was read) and the houses' rule off
 // (`TUNE.houseRule`, where a cover was), each of which must be caught.
 import type { Lab, Pictured, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { G } from '../../../src/state';
 import { faceCamera, setView, setZoom, settleCamera, zoomHeldTo } from '../../../src/core/renderer';
 import { CAMERA } from '../../../src/data/balance';
@@ -22,7 +23,6 @@ import type { Material, Mesh, Node } from '../../../src/engine/api/index.ts';
 import { builtRoom } from './roomFrame';
 import { stand } from './houses';
 import { toVillage } from './village';
-import { intoChamber } from './trialTunnel';
 import { stands, type Stand } from './trialTunnelRules';
 
 /** the room cut from the camera's own eye, where the commit can say (an A/B's main can't: it always is) */

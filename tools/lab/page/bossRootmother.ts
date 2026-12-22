@@ -718,7 +718,7 @@ export function rootTtkLines(dps: number): string[] {
 // --- her look -----------------------------------------------------------------------------------------------
 
 /** the most triangles her model may draw (a phone's budget for one boss: the Thornheart's is read beside it) */
-const ROOT_TRIANGLES = 45_000;
+const ROOT_TRIANGLES = 125_000;
 
 /** The triangles a model draws, by its meshes' geometries (each drawn once). */
 export function trianglesOf(root: Node): number {

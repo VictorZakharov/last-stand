@@ -1,7 +1,7 @@
 // Trial cutscenes entered through the eyes. Check the actual model drawn on each shot and both handoffs to play.
 import type { Lab, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { begin, kept, type Seen } from './trialShots';
-import { intoChamber } from './trialFight';
 import { letBrowserGo } from './browserTurns';
 import { drawnCanvas } from './pixels';
 import { G } from '../../../src/state';

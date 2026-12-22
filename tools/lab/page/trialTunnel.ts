@@ -22,9 +22,9 @@
 // every part shown again round the tunnel, as it stood before the dark; the chamber kept hidden from the stands that
 // open onto it; the caps hidden; the chamber's lights left lit.
 import type { Lab, Pictured, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { Vec3 } from './sceneApi.ts';
-import { stand, viewAs, DOOR_FRAMES } from './houses';
-import { holdThroughDoor } from './housesDoor';
+import { stand, viewAs } from './houses';
 import { portalWalk } from './trialsTunnel';
 import { shroudWalks } from './trialShroud';
 import { toVillage } from './village';
@@ -35,12 +35,8 @@ import {
   type Along, type Eye, type Stand, type Try, type TunnelCanary,
 } from './trialTunnelRules';
 import { G } from '../../../src/state';
-import { villageObject } from '../../../src/game/village';
-import { leaveRoom } from '../../../src/game/rooms';
 import { faceCamera, lookBy, settleCamera, zoomBy } from '../../../src/core/renderer';
-import { acceptTrials, openRuins, trialsOf, wakeChamber } from '../../../src/game/trialsQuest';
 import { goAsLoadedWith } from '../../../src/game/pr1286Go';
-import { CRACK, TRIALS_WAVE } from '../../../src/data/sunkenTrials';
 import { TUNNEL } from '../../../src/world/trials/shape';
 import * as shape from '../../../src/world/trials/shape';
 import type { Room } from '../../../src/world/rooms';
@@ -87,27 +83,6 @@ const UNREAD: CanvasBox = { left: 0, bottom: 0, width: 1, height: 1 };
 function settledFrame(lab: Lab): Promise<Canvas> {
   drawFrame(lab, UNREAD);
   return wholeFrame(lab);
-}
-
-/** Down the crack into the chamber, the quest taken up for it. */
-export async function intoChamber(lab: Lab): Promise<void> {
-  // (out of it first where a part before this one on a check's kept page left him there: the village's way out of a
-  // run leaves him in his room, and the crack's door was never near)
-  if (G.arena.room === 'trials') {
-    leaveRoom();
-    await lab.until(() => G.arena.room !== 'trials', DOOR_FRAMES, 'he never left the chamber');
-  }
-  G.profile.records.bestWave = TRIALS_WAVE;
-  Object.assign(trialsOf(), { started: false, found: false, touched: false, done: false, key: false, open: false });
-  acceptTrials();
-  // (the Sunken Key turned without its cutscene, lab ruinswake's: round 20)
-  openRuins();
-  wakeChamber(); // (the chamber awake: its waking is `lab chamberwake`'s)
-  const crack = villageObject('crack');
-  if (!crack) throw new Error('lab: trialtunnel: the village has no crack');
-  await stand(lab, crack.stand, CRACK.facing + Math.PI);
-  await holdThroughDoor(lab, crack, [], null);
-  await lab.until(() => G.arena.room === 'trials', DOOR_FRAMES, 'the crack never took him down');
 }
 
 /** The camera at a stand tried one way, turned to `yaw` about him: where its eye settled. */

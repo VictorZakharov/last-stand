@@ -6,6 +6,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchBrowser, lowerProcesses, useLocalTemp } from '../lab/node/browser.mjs';
 import { lowerPriority } from '../lab/node/priority.mjs';
+import { joined } from './joined.mjs';
+import { writeOutlines } from './outlines.mjs';
 import { writeSheets } from './sheets.mjs';
 import { writeTable } from './table.mjs';
 
@@ -24,11 +26,21 @@ const MOST_SCULPTED = 10_000;
 const MOST = 90_000;
 /** a save's files come in a burst, an edit script's a second apart: pictured once they've stopped for this long (ms) */
 const SAVED = 900;
-/** a foe's own modules outside its folder of sculpts */
-const MODELS = { barkhulk: 'treant' };
+/** a foe's own module outside its folder of sculpts, where it isn't named as it is */
+const MODELS = {
+  barkhulk: 'treant', bellwarden: 'bellWarden', colossus: 'brute', sentinel: 'deepstone', thornheart: 'treant',
+  twinreliquary: 'twins', twinslab: 'twins',
+};
 
+/** the bosses, pictured where they're named (`bosses` names them all) */
+const BOSSES = [
+  // sorted
+  'bellwarden', 'cantor', 'colossus', 'deepstone', 'rootmother', 'sentinel', 'stag', 'thornheart', 'twinreliquary',
+  'twinslab',
+];
+/** the regular foes: those with a folder of sculpts (the bosses' are in one of their own) */
 const FOES = readdirSync(SCULPTS, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
+  .filter((entry) => entry.isDirectory() && entry.name !== 'bosses')
   .map(({ name }) => name);
 
 /** The command line: the foes named, and its switches (README.md). */
@@ -42,25 +54,34 @@ function readArguments(words) {
     before: '',
     table: '',
     without: [],
+    acts: [],
+    close: null,
   };
   for (let k = 0; k < words.length; k++) {
     if (words[k] === '--watch') asked.watch = true;
     else if (['--parts', '--webgl2'].includes(words[k])) asked[words[k].slice(2)] = true;
     else if (['--refs', '--before', '--table'].includes(words[k])) asked[words[k].slice(2)] = resolve(words[++k]);
     else if (words[k] === '--without') asked.without = words[++k].split(',');
-    else if (FOES.includes(words[k])) asked.foes.push(words[k]);
-    else throw new Error(`foes: no foe or option "${words[k]}" (foes: ${FOES.join(', ')}; the options: README.md)`);
+    else if (words[k] === '--act') asked.acts = words[++k].split(',');
+    else if (words[k] === '--close') asked.close = words[++k].split(',').map(Number);
+    else if (words[k] === 'bosses') asked.foes.push(...BOSSES);
+    else if ([...FOES, ...BOSSES].includes(words[k])) asked.foes.push(words[k]);
+    else {
+      const known = `foes: ${FOES.join(', ')}; bosses: ${BOSSES.join(', ')}`;
+      throw new Error(`foes: no foe or option "${words[k]}" (${known}; the options: README.md)`);
+    }
   }
   if (!asked.foes.length) asked.foes = FOES;
   return asked;
 }
 
 /** The studio's page on a server and a browser of its own. */
-async function openStudio({ watch, webgl2 }) {
+async function openStudio({ foes, watch, webgl2 }) {
   const server = await createServer({
     root: ROOT,
     logLevel: 'error',
-    cacheDir: join(OUT, 'vite'),
+    // (a cache a boss, and the next free port: several bosses are sculpted side by side, each by its own agent)
+    cacheDir: join(OUT, 'vite', foes.length === 1 && BOSSES.includes(foes[0]) ? foes[0] : 'foes'),
     server: {
       port: 5190,
       hmr: false,
@@ -78,7 +99,8 @@ async function openStudio({ watch, webgl2 }) {
   const address = `${server.resolvedUrls.local[0]}tools/foes/studio.html${webgl2 ? '?renderer=webgl2' : ''}`;
   const load = async () => {
     errors.length = 0;
-    await page.goto(address);
+    // (a boss's first time fills a cache of its own, beside others' at work)
+    await page.goto(address, { timeout: MOST });
     await page.waitForFunction(() => window.foeStudio, null, { timeout: MOST })
       .catch((error) => { throw new Error(errors.join('\n') || error.message); });
   };
@@ -88,35 +110,47 @@ async function openStudio({ watch, webgl2 }) {
 }
 
 /** Foe `foe` pictured, its pictures and sheets written, and said in a few lines. */
-async function pictureFoe({ page, errors }, foe, { refs, parts, webgl2, without }) {
+async function pictureFoe({ page, errors }, foe, { refs, parts, webgl2, without, acts, close }) {
   const out = webgl2 ? OUT_WEBGL2 : OUT;
   const began = performance.now();
   const read = await Promise.race([
-    page.evaluate(([kind, left]) => window.foeStudio.picture(kind, left), [foe, without]),
+    page.evaluate(([kind, asked]) => window.foeStudio.picture(kind, asked), [foe, { without, acts, close }]),
     new Promise((_, fail) => {
       setTimeout(() => fail(new Error(`${foe}: no picture after ${MOST / 1000} s`)), MOST).unref();
     }),
   ]).catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
-  const pictures = Object.fromEntries(Object.entries(read.pictures)
+  const filesOf = (urls) => Object.fromEntries(Object.entries(urls)
     .map(([view, url]) => [view, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')]));
+  const pictures = filesOf(read.pictures);
   for (const [view, picture] of Object.entries(pictures)) {
     writeFileSync(join(out, `${foe}-studio-${view}.png`), picture);
   }
   const sheets = await writeSheets(foe, pictures, refs, out);
+  for (const [act, moments] of Object.entries(read.acting)) {
+    sheets.push(join(out, `${foe}-act-${act}.jpg`));
+    await joined(Object.values(filesOf(moments)), { high: 700, across: 6, crop: true }, sheets.at(-1));
+  }
+  const laid = join(out, `${foe}-outlines.jpg`);
+  const outlines = await writeOutlines(pictures, join(refs, foe, 'sheet.png'), read.stands[1], laid);
+  if (outlines.length) sheets.push(laid);
   const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
   const times = Object.entries(read.took).map(([name, ms]) => `${name} ${seconds(ms)}`).join(', ');
+  const stands = read.stands.map((side) => side.toFixed(1)).join(' x ');
   console.log(`${foe}: ${Math.round(read.triangles).toLocaleString('en')} triangles, `
-    + `${Math.round(read.bytes / 1024).toLocaleString('en')} KB of geometry, pictured in `
-    + `${seconds(performance.now() - began)} (${times})`);
+    + `${Math.round(read.bytes / 1024).toLocaleString('en')} KB of geometry, stands ${stands} m, `
+    + `pictured in ${seconds(performance.now() - began)} (${times})`);
   const sculpted = read.pieces.reduce((sum, { ms }) => sum + ms, 0);
   console.log(`  sculpted in ${seconds(sculpted)} of a worker's time${sculpted > MOST_SCULPTED ? ', OVER' : ''} `
     + `(${seconds(MOST_SCULPTED)} at most: a first visit's fight waits for every foe's)`);
   const heaviest = [...read.pieces].sort((a, b) => b.triangles - a.triangles).slice(0, parts ? undefined : 6);
   console.log(`  ${heaviest.map(({ name, triangles, ms }) => `${name} ${triangles} in ${seconds(ms)}`).join(', ')}`);
+  const slowest = [...read.pieces].sort((one, other) => other.ms - one.ms).slice(0, 14);
+  console.log(`  slowest: ${slowest.map(({ name, ms }) => `${name} ${seconds(ms)}`).join(', ')}`);
   const holed = read.pieces.filter(({ holes }) => holes.length);
   for (const { name, holes } of holed) {
     console.log(`  HOLES ${name}: ${holes.length}, ${holes.slice(0, 6).map(saidHole).join('; ')}`);
   }
+  for (const line of outlines) console.log(`  ${line}`);
   console.log(`  ${sheets.map((file) => relative(ROOT, file)).join('  ')}`);
 }
 
@@ -124,7 +158,8 @@ const saidHole = ({ at, edge }) => `at ${at.map((v) => v.toFixed(2)).join(' ')},
 
 /** The foes a saved file is part of: its own foe's, else all of them. */
 function foesOf(file, foes) {
-  const folder = relative(SCULPTS, file).split(sep)[0];
+  const [top, below] = relative(SCULPTS, file).split(sep);
+  const folder = top === 'bosses' ? below : top;
   if (foes.includes(folder)) return [folder];
   const own = foes.filter((foe) => file.endsWith(`${sep}models${sep}${MODELS[foe] ?? foe}.ts`));
   return own.length ? own : foes;
