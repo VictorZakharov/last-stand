@@ -8,7 +8,9 @@ import { BIOMES } from '../../../data/biomes';
 import { FOE_NOTES } from '../../../data/guide';
 import { INSIGHT_DEFS } from '../../../data/insights';
 import { foes } from '../../guide/foes';
-import { drawPortrait, hurryPortrait, portrait } from '../../guide/portraits';
+import { drawPortrait, hurryPortrait, portrait, portraitMade } from '../../guide/portraits';
+import { idOpen } from '../../domCache';
+import { studyList } from '../../../game/insights';
 import { shownBox } from '../../kit/press';
 import { uiScales } from '../../scale';
 
@@ -60,6 +62,18 @@ function picture(card: HTMLElement, id: EnemyId): void {
     pic.classList.remove('waiting');
   });
 }
+
+/** Every listed foe's picture queued as the menu opens, the list's first made first: asked for only as a row was
+ *  hovered, each was made behind the lobby at its pace, a few seconds to a card while its spinner turned (#1400, from
+ *  Kenneth: "Pictures for Foes take too long to load"). */
+export function queueStudyPictures(ids: readonly EnemyId[]): void {
+  // (each queued goes first: the last asked is made first)
+  for (const id of [...ids].reverse()) if (!portraitMade(id)) void portrait(id);
+}
+
+/** Whether the menu is up with a listed foe's picture still to make: made then each frame, as the guide's are while
+ *  it's open, whatever else holds the build behind the lobby (main.ts). */
+export const studyPicturesWaiting = (): boolean => idOpen('study') && studyList().some(({ id }) => !portraitMade(id));
 
 /** The card placed beside `box` (the list's box), level with `row`, inside the window. */
 function place(card: HTMLElement, box: DOMRect, row: DOMRect): void {

@@ -76,6 +76,7 @@ import { handOverOn } from './ui/screens/artifact/handOver';
 import { chessOpen, chessShift } from './ui/screens/chess/chess';
 import { closeTalk, welcoming } from './ui/screens/talk/talk';
 import { facesWaiting, stepFaces } from './ui/folkFace';
+import { studyPicturesWaiting } from './ui/screens/study/foeCard';
 import { closeDialogs, dialogKeys, dialogOpen, playingAtTable } from './ui/dialogs';
 import { useOf, villageUse, type UseOf } from './game/villageUses';
 import { initDuel, quitDuel, setupNow, type DuelSetup } from './game/duel';
@@ -2064,7 +2065,7 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   // (the guide open: its pictures made first, whatever else is building or warming, ui/guide/portraits.ts)
   // (and a card's face while it waits for it, whatever holds the build behind the lobby: a room's warm-up)
   if (guideOpen()) stepPortraits();
-  else if (facesWaiting() || curiosWaiting()) stepPortraits(false);
+  else if (facesWaiting() || curiosWaiting() || studyPicturesWaiting()) stepPortraits(false);
   // (the developer mode's free camera, flown by the browser's clock with the game frozen or not)
   if (dev && revealed) dev.frame(Math.min(rawDt, 0.1));
   // (photo mode's camera, flown by the browser's clock too: solo the game stands frozen meanwhile)

@@ -201,6 +201,20 @@ Hollis". `game/studyBooks.ts`:
   the guide's own portrait of the foe, its name and battleground, three quick facts from the guide's words (its part,
   a strength, a weakness: written once, in `data/foes/`) and its Insight's terms; gone as the pointer leaves, the focus
   goes or the finger lifts.
+- **The cards stand by battleground** (`studyColumns` in `ui/screens/study/study.ts`, #1400; from Kenneth: "lets
+  organize Foes by Env and Bosses vs non bosses. Currently its a mix of everything in a pile"): a column a
+  battleground (`.sd-col`), its foes and then its bosses each under a heading (`.sd-group`, "Crypt: foes"), in the
+  guide's order (`foes()`: where each is met first). Side by side, the list is as tall as its longest battleground:
+  laid one under another, the four headings and each group's odd last card made a 1500x780 window's list scroll. On a
+  narrow screen the columns stack.
+- **Every listed foe's picture is made as the menu opens** (`queueStudyPictures`, `studyPicturesWaiting` in
+  `foeCard.ts`, stepped from `main.ts` as the guide's are while it's open; #1400, from Kenneth: "Pictures for Foes take
+  too long too load"): asked for only as a row was hovered, each was made behind the lobby at its pace, and its card
+  spun for seconds. A hovered row's still goes first (`hurryPortrait`).
+- **Under the pause menu** (#1400, from Kenneth: "pause menu should be in front of Insights UI"): the tracker, the
+  leave prompt and "Insight learnt" are drawn at layers 37 to 39, under the modals' 40; at 40 to 42 they were in the
+  modals' own layer and over it, over the pause menu. The menu itself is hidden under the pause menu opened by its
+  button (`covered` in `ui/dialogs.ts`, as a table is): both are modals, and the study, made later, was drawn over it.
 
 ## The reading pose
 
