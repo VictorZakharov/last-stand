@@ -3,11 +3,13 @@
 // turns them into canvases and textures.
 import { makeFbm, mulberry, clamp, smooth } from '../util';
 import { shaleSurface } from './shale';
+import { driedHideSurface } from './driedHide';
 import { faceData, type HeadGrid } from '../entities/models/face';
 import { ashlarSpan, fract, hash3, jointBevel, latticeCells, latticeFbm, latticeNoise, mix, smoothstep, wrap, type Cells, type Field } from './patterns';
 
-/** Per-pixel output of a PBR sampler: height, albedo rgb (0..1), roughness. */
-export interface PBRSample { h: number; r: number; g: number; b: number; rough: number }
+/** Per-pixel output of a PBR sampler: height, albedo rgb (0..1), roughness; `molten` where the map says how near a
+ *  seam a point lies (a lava crust's: the roughness map's blue, which the kit's look lights). */
+export interface PBRSample { h: number; r: number; g: number; b: number; rough: number; molten?: number }
 type PBRSampler = (u: number, v: number, out: PBRSample) => void;
 /** A material's maps as RGBA pixels, `size` square (or `size` wide and `height` tall); a face's with the ray grid it
  *  was painted on, which its head is built on (cast once, by the worker painting it). */
@@ -29,7 +31,7 @@ function buildPBR(size: number, sampler: PBRSampler, normalStrength = 2.5): PBRD
       height[i] = out.h;
       albedo[i * 4] = out.r * 255; albedo[i * 4 + 1] = out.g * 255; albedo[i * 4 + 2] = out.b * 255; albedo[i * 4 + 3] = 255;
       const rv = out.rough * 255;
-      rough[i * 4] = rv; rough[i * 4 + 1] = rv; rough[i * 4 + 2] = rv; rough[i * 4 + 3] = 255;
+      rough[i * 4] = rv; rough[i * 4 + 1] = rv; rough[i * 4 + 2] = out.molten === undefined ? rv : out.molten * 255; rough[i * 4 + 3] = 255;
     }
   }
   const normal = new Uint8ClampedArray(n * 4);
@@ -513,6 +515,27 @@ function hammered(): PBRData {
     o.r = shade; o.g = shade; o.b = shade * 1.06;
     o.rough = clamp(0.42 + 0.2 * cell.id, 0, 1);
   }, 2);
+}
+
+/** Thick wool woven in a herringbone: ribs of yarn slanting one way in one column and back in the next, fuzzy. */
+function herringbone(): PBRData {
+  const fbm = makeFbm(57, 8, 4);
+  const [columns, ribs, slant] = [8, 26, 4];
+  return buildPBR(256, (u, v, o) => {
+    const across = u * columns;
+    const column = Math.floor(across);
+    const along = across - column;
+    const rib = v * ribs + (column % 2 ? 1 - along : along) * slant;
+    const yarn = Math.abs(Math.sin(rib * Math.PI)) ** 0.6;
+    // (the yarn's own twist along it, and the furrow where two columns meet)
+    const twist = 0.5 + 0.5 * Math.sin((along * slant * 2 - v * ribs * 0.5 + column) * Math.PI * 2);
+    const furrow = Math.min(1, Math.min(along, 1 - along) * 9);
+    const n = fbm(u, v);
+    o.h = yarn * (0.62 + 0.14 * twist) * (0.45 + 0.55 * furrow) + n * 0.34;
+    const k = 0.55 + yarn * 0.4 * furrow + (n - 0.5) * 0.35;
+    o.r = 0.62 * k; o.g = 0.56 * k; o.b = 0.5 * k;
+    o.rough = 0.95;
+  }, 2.4);
 }
 
 /** Coarse burlap weave. */
@@ -1049,10 +1072,41 @@ function fur(): PBRData {
   }, 3);
 }
 
+/**
+ * A crust of basalt over lava (the Cinder Brute), a tile about half a metre: rounded plates, pitted and rough, seams of
+ * two sizes between them. Its `molten` is 1 along a seam and falls away over the plates, so what lights it can open the
+ * seams as wide as it likes.
+ */
+function lavaCrust(): PBRData {
+  const plates = latticeCells(5, 5, 0.95, 71), chips = latticeCells(13, 13, 0.95, 72);
+  const warpU = latticeFbm(5, 5, 73), warpV = latticeFbm(5, 5, 74), lumps = latticeFbm(9, 9, 75, 3);
+  const grain = latticeFbm(56, 56, 76, 3), chipped = latticeFbm(4, 4, 77), pits = latticeCells(30, 30, 0.95, 78);
+  const plate: Cells = { f1: 0, f2: 0, id: 0, cx: 0, cy: 0 }, chip: Cells = { ...plate }, pit: Cells = { ...plate };
+  return buildPBR(512, (u, v, o) => {
+    const [across, down] = [u + 0.05 * (warpU(u, v) - 0.5) + 0.012 * (lumps(u, v) - 0.5), v + 0.05 * (warpV(u, v) - 0.5) + 0.012 * (grain(u, v) - 0.5)];
+    plates(across, down, plate);
+    chips(across, down, chip);
+    pits(u, v, pit);
+    const off = plate.f2 - plate.f1;
+    const seam = Math.max(0, 1 - off / 0.5);
+    // (finer cracks run in from the seams over some of the plates)
+    const cut = Math.max(0, 1 - (chip.f2 - chip.f1) / 0.22) * smoothstep(0.42, 0.62, chipped(u, v) + 0.12 * seam);
+    // (a crack is lit only where the crust stands open: lit as the seams are, he was one bright net)
+    const fine = 0.6 * cut;
+    const hole = (1 - smoothstep(0.1, 0.26, pit.f1)) * (pit.id % 3 === 0 ? 1 : 0.25);
+    const dome = smoothstep(0, 0.4, off);
+    o.molten = clamp(Math.max(seam, fine), 0, 1);
+    o.h = 0.95 * dome ** 0.6 + 0.3 * lumps(u, v) + 0.13 * grain(u, v) - 0.16 * hole - 0.24 * cut;
+    o.r = o.g = o.b = clamp(0.4 + 0.3 * dome + 0.3 * (grain(u, v) - 0.5) - 0.2 * hole, 0, 1);
+    o.rough = clamp(0.8 + 0.2 * grain(u, v), 0, 1);
+  }, 3.4);
+}
+
 const shale = (): PBRData => buildPBR(512, shaleSurface(), 2.2);
+const driedHide = (): PBRData => buildPBR(512, driedHideSurface(), 2.4);
 
 /** Every recipe, by name; its arguments are part of what it makes. */
-export const RECIPES = { shale, cobblestone, ashlar, flagstone, marble, slate, rock, granite, limestone, moss, grunge, wood, boards, floorboards, limewash, hammered, burlap, forestFloor, soil, bark, leather, oiled, skin, wool, felt, mail, cloth, steel, fur, bowWood, face: faceData };
+export const RECIPES = { herringbone, lavaCrust, shale, driedHide, cobblestone, ashlar, flagstone, marble, slate, rock, granite, limestone, moss, grunge, wood, boards, floorboards, limewash, hammered, burlap, forestFloor, soil, bark, leather, oiled, skin, wool, felt, mail, cloth, steel, fur, bowWood, face: faceData };
 export type RecipeName = keyof typeof RECIPES;
 export type RecipeArgs<N extends RecipeName> = Parameters<(typeof RECIPES)[N]>;
 export const recipeKey = (name: RecipeName, args: readonly unknown[]): string => `${name}(${args.join(',')})`;
@@ -1085,7 +1139,7 @@ export const PRELOAD: { [N in RecipeName]: [N, RecipeArgs<N>] }[RecipeName][] = 
   ['steel', []],
   ['face', ['warrior']], ['face', ['mage']], ['face', ['ranger']],
   ['rock', [17]], ['marble', [33, 5]], ['cobblestone', []], ['slate', [33, 2, 2]], ['bark', []], ['forestFloor', []], ['soil', []],
-  ['flagstone', [47, 5]], ['moss', [5]], ['granite', [7]], ['limestone', [11]], ['ashlar', [33, 2, 2]], ['ashlar', [21, 6, 3]], ['grunge', []], ['wood', []], ['burlap', []],
-  ['floorboards', []], ['limewash', []], ['shale', []],
-  ['boards', []], ['hammered', []], ['leather', []], ['oiled', []], ['skin', []], ['wool', []], ['felt', []], ['mail', []], ['cloth', []], ['fur', []], ['bowWood', []],
+  ['flagstone', [47, 5]], ['moss', [5]], ['granite', [7]], ['limestone', [11]], ['ashlar', [33, 2, 2]], ['ashlar', [21, 6, 3]], ['grunge', []], ['wood', []], ['burlap', []], ['herringbone', []],
+  ['floorboards', []], ['limewash', []], ['lavaCrust', []], ['shale', []],
+  ['boards', []], ['driedHide', []], ['hammered', []], ['leather', []], ['oiled', []], ['skin', []], ['wool', []], ['felt', []], ['mail', []], ['cloth', []], ['fur', []], ['bowWood', []],
 ];

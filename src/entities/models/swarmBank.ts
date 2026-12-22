@@ -7,7 +7,9 @@ import {
   LitMaterial, Mat4, Mesh, Node, Quat, type Texture, type UnlitMaterial, Vec3,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { SWARM_MAPS, SWARM_MAX_SLOTS, attachSwarmLook, type SwarmPaletteEntry } from '../../engine/looks/swarm';
+import {
+  SWARM_MAPS, SWARM_MAX_SLOTS, attachSwarmLook, boundToOne, packedVertex, type SwarmCrust, type SwarmPaletteEntry,
+} from '../../engine/looks/swarm';
 import { G } from '../../state';
 import { clearCrowdOutlines, crowdMembers, outlineCrowdInstance, outlineCrowdInstances } from '../../engine/outlined';
 import { groundSlope } from '../../world/ground';
@@ -161,6 +163,9 @@ interface SwarmKind {
   vertCounts: number[];
   simplified: boolean;
   farSimplified: boolean;
+  /** the triangles each slot's copies near and far are drawn from (0 till they're made: `copiesDrawn`) */
+  nearDrawn: number[];
+  farDrawn: number[];
   buf: Float32Array;
   capacity: number;
   count: number;
@@ -274,6 +279,7 @@ interface SwarmMaps {
   slotMap: number[];
   slotGlowMap: number[];
   places: UvPlace[];
+  crust: SwarmCrust | null;
 }
 
 /** How many triangles a geometry has. */
@@ -282,38 +288,48 @@ function trianglesOf(geometry: Geometry): number {
 }
 
 /** The colour and glow maps a kind's slots wear, the first `SWARM_MAPS` of them by the triangles that wear each (a
- *  map past them is read as its mean, as before): the Cinder Brute's lava cracks are its glow map, its stone its
- *  colour map. */
+ *  map past them is read as its mean, as before), a crust over lava's own map before them all (`SwarmCrust`). A sculpt
+ *  whose maps are read along its axes (`triplanar`) has no place on its colour map: its mean, under its own colours. */
 function swarmMapsOf(materials: readonly LitMaterial[], geometries: readonly Geometry[]): SwarmMaps {
+  const molten = materials.findIndex((material) => material.userData.molten && material.roughnessMap);
+  const colourOf = (material: LitMaterial): Texture | null => (material.userData.triplanar ? null : material.map);
   const weight = new Map<Texture, number>();
   const wear = (map: Texture | null | undefined, slot: number): void => {
     if (!map || !geometries[slot].attributes.uv) return;
     weight.set(map, (weight.get(map) ?? 0) + trianglesOf(geometries[slot]));
   };
   materials.forEach((material, slot) => {
-    wear(material.map, slot);
+    wear(colourOf(material), slot);
     wear(material.emissiveMap, slot);
   });
-  const maps = [...weight.keys()].sort((a, b) => weight.get(b)! - weight.get(a)!).slice(0, SWARM_MAPS);
+  const crustMap = molten < 0 ? [] : [materials[molten].roughnessMap!];
+  const worn = [...weight.keys()].sort((a, b) => weight.get(b)! - weight.get(a)!);
+  const maps = [...crustMap, ...worn].slice(0, SWARM_MAPS);
   const numberOf = (map: Texture | null | undefined, slot: number): number =>
     map && geometries[slot].attributes.uv ? maps.indexOf(map) + 1 : 0;
-  const slotMap = materials.map((material, slot) => numberOf(material.map, slot));
+  const slotMap = materials.map((material, slot) => numberOf(colourOf(material), slot));
   const slotGlowMap = materials.map((material, slot) => numberOf(material.emissiveMap, slot));
   const places = materials.map((material, slot) => {
     const placed = material.map ?? material.alphaMap ?? material.normalMap ?? null;
     if (!placed || slotMap[slot] + slotGlowMap[slot] === 0) return UNPLACED;
     return { repeatX: placed.repeat.x, repeatY: placed.repeat.y, offsetX: placed.offset.x, offsetY: placed.offset.y };
   });
-  return { maps, slotMap, slotGlowMap, places };
+  const crust = molten < 0 ? null : {
+    slot: molten,
+    width: materials[molten].userData.molten as number,
+    tiles: 1 / (materials[molten].userData.triplanar as number),
+  };
+  return { maps, slotMap, slotGlowMap, places, crust };
 }
 
 /** Merges all scene slots of a foe kind into ONE InstancedGeometry: each slot's own uv on its maps, and in color its
- *  2-bone skin (two bones, the first's weight) and its slot index.
+ *  2-bone skin (two bones, the first's weight), its slot index and its own colour (`packedVertex`).
  *  DoubleSide slots emit a second negated-normal vertex range so flipped backfaces light accurately under FrontSide culling. */
 function buildMergedSwarmGeometry(
   srcGeos: readonly Geometry[],
   slotCount: number,
   slotDoubleSided: readonly boolean[],
+  slotToned: readonly boolean[],
   places: readonly UvPlace[],
 ): {
   geo: InstancedGeometry;
@@ -350,6 +366,7 @@ function buildMergedSwarmGeometry(
     const sIdx = g.attributes.skinIndex as Attribute;
     const sWt = g.attributes.skinWeight as Attribute;
     const srcUv = g.attributes.uv as Attribute | undefined;
+    const tones = slotToned[s] ? g.attributes.color as Attribute | undefined : undefined;
     const place = places[s] ?? UNPLACED;
     const vCount = pos.count;
     const slotId = Math.min(s, SWARM_MAX_SLOTS - 1);
@@ -385,13 +402,10 @@ function buildMergedSwarmGeometry(
       if (w1 < 0) w1 = 0;
       const sum = w0 + w1;
       const inv = sum > 1e-6 ? 1 / sum : 1;
-      // (the two weights sum to 1, so the second is the shader's `1 - w0` and its channel carries the slot: the uv
-      // is the slot's own map's, as the textured foe reads it)
+      // (the two weights sum to 1, so the second is the shader's `1 - w0`)
       const sw0 = w0 * inv;
-      skinCol[vo * 4] = b0;
-      skinCol[vo * 4 + 1] = b1;
-      skinCol[vo * 4 + 2] = sw0;
-      skinCol[vo * 4 + 3] = slotId;
+      const tone: [number, number, number] = tones ? [tones.getX(i), tones.getY(i), tones.getZ(i)] : [1, 1, 1];
+      packedVertex(skinCol, vo * 4, [b0, b1], sw0, slotId, tone);
 
       if (dbl) {
         const bo = vo + vCount;
@@ -403,10 +417,7 @@ function buildMergedSwarmGeometry(
         normOut[bo * 3 + 2] = -nz;
         uvOut[bo * 2] = texU;
         uvOut[bo * 2 + 1] = texV;
-        skinCol[bo * 4] = b0;
-        skinCol[bo * 4 + 1] = b1;
-        skinCol[bo * 4 + 2] = sw0;
-        skinCol[bo * 4 + 3] = slotId;
+        packedVertex(skinCol, bo * 4, [b0, b1], sw0, slotId, tone);
       }
     }
 
@@ -478,10 +489,8 @@ function compactSwarmGeometry(
     const o2 = oldV * 2, n2 = newV * 2;
     cUv[n2] = srcUv[o2]; cUv[n2 + 1] = srcUv[o2 + 1];
     const o4 = oldV * 4, n4 = newV * 4;
-    cCol[n4] = srcCol[o4];
-    cCol[n4 + 1] = singleBone ? 0 : srcCol[o4 + 1];
-    cCol[n4 + 2] = singleBone ? 1 : srcCol[o4 + 2];
-    cCol[n4 + 3] = srcCol[o4 + 3];
+    cCol.set(srcCol.subarray(o4, o4 + 4), n4);
+    if (singleBone) boundToOne(cCol, n4);
   }
 
   geo.setAttribute('position', new Attribute(cPos, 3));
@@ -626,6 +635,7 @@ function trySimplifyTier(kind: SwarmKind, far: boolean): void {
         merged[iAt++] = merged[i + 1] + vCount;
       }
     }
+    (far ? kind.farDrawn : kind.nearDrawn)[s] = (iAt - startAt) / 3;
   }
   if (far) {
     const farGeo = new InstancedGeometry();
@@ -657,13 +667,6 @@ export function ensureSwarmKind(type: string, body: CrowdBody): boolean {
   if (!data || data.slotCount === 0 || data.slotCount > SWARM_MAX_SLOTS) {
     kinds.set(type, null);
     return false;
-  }
-  for (let s = 0; s < data.slotCount; s++) {
-    const mat = data.meshes[s].material as LitMaterial;
-    if (mat.vertexColors) {
-      kinds.set(type, null);
-      return false;
-    }
   }
 
   const { skeleton, meshes, geometries, slotCount } = data;
@@ -760,10 +763,14 @@ export function ensureSwarmKind(type: string, body: CrowdBody): boolean {
   const useHardwareDoubleSide = totalRawTris > 0 && dblRawTris > totalRawTris * 0.35;
   const slotDoubleSided = useHardwareDoubleSide ? rawDoubleSided.map(() => false) : rawDoubleSided;
   const { geo, vertOffsets, vertCounts, rawVerts } =
-    buildMergedSwarmGeometry(srcGeos, slotCount, slotDoubleSided, swarmMaps.places);
+    buildMergedSwarmGeometry(srcGeos, slotCount, slotDoubleSided, srcMats.map((m) => m.vertexColors), swarmMaps.places);
   // FrontSide enables hardware backface culling across solid enemy bodies (only small DoubleSide slots emit negated-normal backfaces).
-  const mat = new LitMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0, ...(useHardwareDoubleSide ? { side: DoubleSide } : {}) });
-  const farMat = new LitMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0, ...(useHardwareDoubleSide ? { side: DoubleSide } : {}) });
+  // (vertex colours, for its vertices' own to reach its pixels: the look's vertex stage unpacks them)
+  const plain = (): LitMaterial => new LitMaterial({
+    color: 0xffffff, roughness: 0.75, metalness: 0, vertexColors: true, ...(useHardwareDoubleSide ? { side: DoubleSide } : {}),
+  });
+  const mat = plain();
+  const farMat = plain();
   const farBuf = new Float32Array(bankFloats + initialCap * 16);
   const bankData = buf.slice(0, bankFloats);
   farBuf.set(bankData);
@@ -792,6 +799,8 @@ export function ensureSwarmKind(type: string, body: CrowdBody): boolean {
     vertOffsets,
     vertCounts,
     simplified: false,
+    nearDrawn: srcGeos.map(() => 0),
+    farDrawn: srcGeos.map(() => 0),
     farSimplified: false,
     buf,
     capacity: initialCap,
@@ -811,6 +820,7 @@ export function ensureSwarmKind(type: string, body: CrowdBody): boolean {
     maps: swarmMaps.maps,
     slotMap: swarmMaps.slotMap,
     slotGlowMap: swarmMaps.slotGlowMap,
+    crust: swarmMaps.crust,
     list: () => {
       if (isSwarmCoreFrameActive() && kind.coreKindId >= 0) {
         const view = swarmCoreMidView(kind.coreKindId, kind.bankFloats);
@@ -827,6 +837,7 @@ export function ensureSwarmKind(type: string, body: CrowdBody): boolean {
     maps: swarmMaps.maps,
     slotMap: swarmMaps.slotMap,
     slotGlowMap: swarmMaps.slotGlowMap,
+    crust: swarmMaps.crust,
     list: () => {
       if (isSwarmCoreFrameActive() && kind.coreKindId >= 0) {
         const view = swarmCoreFarView(kind.coreKindId, kind.bankFloats);
@@ -862,6 +873,19 @@ export function ensureSwarmKind(type: string, body: CrowdBody): boolean {
 
 export function canSwarmKind(type: string): boolean {
   return !!kinds.get(type);
+}
+
+/** What `type`'s copies are drawn from, a row a material: its triangles whole, on a copy near and on one far; null
+ *  while they're still being thinned, or where the kind has none (`lab foelook`). */
+export function copiesDrawn(type: string): { material: string; whole: number; near: number; far: number }[] | null {
+  const kind = kinds.get(type);
+  if (!kind?.simplified || !kind.farSimplified) return null;
+  return kind.srcGeos.map((geometry, slot) => ({
+    material: `#${kind.srcMats[slot].color.getHexString()}${kind.srcMats[slot].side === DoubleSide ? ', two-sided' : ''}`,
+    whole: trianglesOf(geometry),
+    near: kind.nearDrawn[slot],
+    far: kind.farDrawn[slot],
+  }));
 }
 
 /** Returns the GPU swarm meshes + shared instanced elite aura mesh for `type` so load-time warmup compiles their pipelines. */

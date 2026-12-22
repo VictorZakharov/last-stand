@@ -47,7 +47,9 @@ export function simplifiedIndex(simplify: Simplifier, index: Uint32Array, positi
     // meshes such as foliage canopies still keep >= 60 triangles so they aren't rejected back to 100% full detail;
     // far swarm silhouettes allow a looser floor so disconnected sub-parts like armor plates don't stall at ~70%)
     const floor = detail.sloppy >= 0.06 ? Math.min(target * 0.4, 36) : Math.min(target * 0.6, 180);
-    if (sloppy.length >= floor) fewer = sloppy;
+    // (and only where it is the fewer: held to its cell, the grid left the Barkhide Hulk's bark 11,200 triangles
+    // where the first way had left it 3,800)
+    if (sloppy.length >= floor && sloppy.length < fewer.length) fewer = sloppy;
   }
   return fewer.length <= count * WORTH_UNDER ? fewer.slice() : null;
 }

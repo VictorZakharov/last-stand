@@ -3,9 +3,11 @@
 // Dual-Quaternion pose bank packed into `bones[(*v).list + ...]` with Warmap-style sign-matched 2-row
 // blending, analytic ground-slope foot conformity, per-slot material palette (base, emissive, rim, nearGlow)
 // in m.c[1..45], each slot's colour map read under its colour as the foe drawn whole reads it (up to SWARM_MAPS of
-// a kind's, `t_extra0..3`), and full kit surface effects (dissolve, frost, char, hit flash, rim, near-glow).
+// a kind's, `t_extra0..3`), its vertices' own colours (a sculpted foe's: `packedVertex`), its crust over lava (the
+// Cinder Brute's), and full kit surface effects (dissolve, frost, char, hit flash, rim, near-glow).
 import type { LitMaterial, Texture } from '../api/index.ts';
 import { NEAR_GLOW } from '../../core/materials';
+import { CRUST_WGSL } from './lavaCrust';
 import { rustLook, rustShader, type RustLook, type RustShader } from '../custom';
 
 export const SWARM_MAX_SLOTS = 15;
@@ -15,11 +17,34 @@ export const SWARM_MAPS = 4;
 const SLOTS_A_FLOAT = 8;
 /** the vec4 of the look's numbers whose first two hold the slots' glow map numbers, past the palette */
 const GLOW_PACKS = 1 + SWARM_MAX_SLOTS * 3;
+/** the vec4 after them: its crust over lava (`SwarmCrust`) */
+const CRUST = GLOW_PACKS + 1;
+/** how many bones a packed vertex's number holds, and how finely a colour's channel is kept (12 bits: two and a bone
+ *  number fit a float whole) */
+const BONES_PACKED = 128;
+const TONE_STEPS = 4095;
+
+/** A copy's vertex as the four floats of its colour hold it: its two bones and its slot in the first, the first
+ *  bone's weight in the second, its own colour (linear, 0 to 1) in the last two. */
+export function packedVertex(out: Float32Array, at: number, bones: readonly [number, number], weight: number, slot: number,
+  tone: readonly [number, number, number]): void {
+  const step = (channel: number): number => Math.round(Math.min(1, Math.max(0, channel)) * TONE_STEPS);
+  out[at] = bones[0] + BONES_PACKED * (bones[1] + BONES_PACKED * slot);
+  out[at + 1] = weight;
+  out[at + 2] = step(tone[0]) + (TONE_STEPS + 1) * step(tone[1]);
+  out[at + 3] = step(tone[2]);
+}
+/** A packed vertex bound to its first bone alone (the far copies'), in place. */
+export function boundToOne(out: Float32Array, at: number): void {
+  const slot = Math.floor(out[at] / (BONES_PACKED * BONES_PACKED));
+  out[at] = (out[at] % BONES_PACKED) + BONES_PACKED * BONES_PACKED * slot;
+  out[at + 1] = 1;
+}
 
 const SWARM_SHADER: RustShader = rustShader({
   name: 'swarm-kit',
   group: 'battle',
-  hooks: /* wgsl */ `
+  hooks: /* wgsl */ `${CRUST_WGSL}
 fn swarm_hash(start: vec3f) -> f32 {
   var p = fract(start * 0.3183099 + 0.1);
   p *= 17.0;
@@ -65,11 +90,15 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
   let slope = inst[3].xy;
   let sy = inst[3].z;
 
-  // 2-bone indices and normalized weights packed into vertex color (material.vertexColors = false).
-  let skin = (*v).color;
-  let b0 = u32(skin.x + 0.5);
-  let b1 = u32(skin.y + 0.5);
-  let w0 = skin.z;
+  // (its two bones, their weight, its slot and its own colour in its four floats: packedVertex)
+  let packed = (*v).color;
+  let numbers = u32(packed.x + 0.5);
+  let b0 = numbers % ${BONES_PACKED}u;
+  let b1 = (numbers / ${BONES_PACKED}u) % ${BONES_PACKED}u;
+  let slot = f32(numbers / ${BONES_PACKED * BONES_PACKED}u);
+  let tones = u32(packed.z + 0.5);
+  (*v).color = vec4f(vec3f(f32(tones % ${TONE_STEPS + 1}u), f32(tones / ${TONE_STEPS + 1}u), packed.w) / ${TONE_STEPS}.0, 1.0);
+  let w0 = packed.y;
   let w1 = 1.0 - w0;
 
   let dq0 = swarm_blend_row(list, rowA, rowB, blendW, stride, b0);
@@ -101,9 +130,22 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
 
   (*v).position = vec3f(pos.x + rx, pos.y + ry + slopeShift, pos.z + rz);
   (*v).normal = normalize(vec3f(sn.x * cy + sn.z * sy, sn.y, -sn.x * sy + sn.z * cy));
-  (*v).c0 = vec4f(p, skin.w);
+  (*v).c0 = vec4f(p, slot);
   (*v).c1 = inst[3];
   (*v).c2 = inst[2];
+}
+
+// how alight a crust over lava is at a point (kit.ts's own, its map read along each axis of the body at rest): the way
+// it faces there is its faces', as no room is left to hand it over
+fn swarm_crust(at: vec3f, gx: vec3f, gy: vec3f, open: f32) -> vec2f {
+  let crust = m.c[${CRUST}u];
+  var share = pow(abs(normalize(cross(gx, gy) + vec3f(1e-9))), vec3f(4.0));
+  share = share / (share.x + share.y + share.z);
+  let t = crust.z;
+  let near_seam = textureSampleGrad(t_extra0, samp, at.zy * t, gx.zy * t, gy.zy * t).b * share.x
+    + textureSampleGrad(t_extra0, samp, at.xz * t, gx.xz * t, gy.xz * t).b * share.y
+    + textureSampleGrad(t_extra0, samp, at.xy * t, gx.xy * t, gy.xy * t).b * share.z;
+  return crust_heat(near_seam, crust.y, open, max(length(gx), length(gy)) * t);
 }
 
 const SWARM_POW5 = array<u32, 8>(1u, 5u, 25u, 125u, 625u, 3125u, 15625u, 78125u);
@@ -129,15 +171,20 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let char = in.c2.z;
   let hit = in.c2.w;
   let at = in.c0.xyz;
+  let slot = min(u32(in.c0.w + 0.5), ${SWARM_MAX_SLOTS - 1}u);
+  let at_across = dpdx(at);
+  let at_down = dpdy(at);
+  var heat = vec2f(-1.0, 0.0);
+  if (abs(in.c0.w + 1.0 - m.c[${CRUST}u].x) < 0.5) { heat = swarm_crust(at, at_across, at_down, in.uv.x); }
   var dn = 0.0;
   if (max(dissolve, char) > 0.0) { dn = swarm_noise3(at * 7.0) * 0.65 + swarm_noise3(at * 19.0) * 0.35; }
   if (dissolve > 0.0 && dn < dissolve) { return false; }
 
-  let slot = min(u32(in.c0.w + 0.5), ${SWARM_MAX_SLOTS - 1}u);
   let pal0 = m.c[1u + slot * 3u];
   let pal1 = m.c[2u + slot * 3u];
   let pal2 = m.c[3u + slot * 3u];
-  let frost = mix(pal0.rgb * swarm_map(m.c[0].zw, slot, in.uv, across, down), vec3f(0.55, 0.8, 1.0), frozen * 0.75);
+  let own = pal0.rgb * in.color.rgb * swarm_map(m.c[0].zw, slot, in.uv, across, down);
+  let frost = mix(own * (1.0 - 0.8 * max(heat.x, 0.0) * heat.y), vec3f(0.55, 0.8, 1.0), frozen * 0.75);
   (*s).base = vec4f(mix(frost, vec3f(0.045, 0.035, 0.03), char * 0.9), 1.0);
   (*s).roughness = pal0.w;
   (*s).metalness = pal1.w;
@@ -147,7 +194,8 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
   let facing = clamp(dot((*s).normal, normalize(g.cam_pos.xyz - in.world)), 0.0, 1.0);
   let near = clamp(pow(in.depth / ${NEAR_GLOW.ref.toFixed(1)}, ${NEAR_GLOW.pow.toFixed(2)}), ${NEAR_GLOW.min.toFixed(2)}, 1.0);
   let glowScale = in.c1.w;
-  let glowMap = swarm_map(m.c[${GLOW_PACKS}u].xy, slot, in.uv, across, down);
+  var glowMap = swarm_map(m.c[${GLOW_PACKS}u].xy, slot, in.uv, across, down);
+  if (heat.x >= 0.0) { glowMap = crust_light(heat); }
   (*s).emissive = (pal1.rgb * glowMap * glowScale * mix(1.0, near, pal2.w) + pal2.rgb * pow(1.0 - facing, 3.0)
       + vec3f(0.49, 1.0, 0.82) * edge * 3.0 + vec3f(0.25, 0.55, 0.9) * frozen * 0.35) * (1.0 - 0.7 * char)
     + vec3f(1.0, 0.32, 0.06) * char * smoothstep(0.6, 0.78, dn) * 1.6 * near
@@ -172,6 +220,14 @@ export interface SwarmPaletteEntry {
   nearGlow: number;
 }
 
+/** A kind's crust over lava: which slot wears it, how wide its seams stand (its material's `molten`), its map's tiles a metre;
+ *  its map is the kind's first. */
+export interface SwarmCrust {
+  slot: number;
+  width: number;
+  tiles: number;
+}
+
 export interface SwarmLookConfig {
   bankMatRows: number;
   boneStride: number;
@@ -181,6 +237,7 @@ export interface SwarmLookConfig {
   maps: readonly Texture[];
   slotMap: readonly number[];
   slotGlowMap: readonly number[];
+  crust: SwarmCrust | null;
   list: () => Float32Array;
 }
 
@@ -195,7 +252,7 @@ function packedSlotMaps(slotMap: readonly number[], half: number): number {
 
 /** Attaches the single-draw GPU pose-banked swarm look (only re-describes if a deferred PBR map mean arrives). */
 export function attachSwarmLook(material: LitMaterial, cfg: SwarmLookConfig): RustLook {
-  const numbersUsed = GLOW_PACKS * 4 + 2;
+  const numbersUsed = CRUST * 4 + 4;
   let lastVersion = cfg.paletteVersion();
   const look: RustLook = {
     shader: SWARM_SHADER,
@@ -216,6 +273,9 @@ export function attachSwarmLook(material: LitMaterial, cfg: SwarmLookConfig): Ru
       out[3] = packedSlotMaps(cfg.slotMap, 1);
       out[GLOW_PACKS * 4] = packedSlotMaps(cfg.slotGlowMap, 0);
       out[GLOW_PACKS * 4 + 1] = packedSlotMaps(cfg.slotGlowMap, 1);
+      out[CRUST * 4] = cfg.crust ? cfg.crust.slot + 1 : 0;
+      out[CRUST * 4 + 1] = cfg.crust?.width ?? 0;
+      out[CRUST * 4 + 2] = cfg.crust?.tiles ?? 0;
       const n = Math.min(cfg.palette.length, SWARM_MAX_SLOTS);
       for (let i = 0; i < n; i++) {
         const p = cfg.palette[i];
