@@ -731,8 +731,10 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   seats.push(...stillBuilt(scene, () => buildBenches(scene, obstacles)));
   // These meshes stay separate from the static merge for pointing, outlining and finding the seat top.
   seats.push(...squareBenches(scene, M.rackPlanks, obstacles));
-  seats.push(...stillBuilt(scene, () => tavernYard(scene, TAVERN, M, obstacles)));
-  yield;
+  for (const { c, yard } of DRESSED) {
+    seats.push(...stillBuilt(scene, () => yard(scene, c, M, obstacles)));
+    yield;
+  }
   stillBuilt(scene, () => buildNoticeBoard(scene, wall, M));
   // (the places of their own, world/places/: the weapons rack; before the lamps, which keep off what stands)
   const placesFrom = scene.children.length;
@@ -2212,13 +2214,25 @@ function buildPalisade(scene: Node, wall: Wall, M: Mats, rng: () => number): voi
   }
 }
 
-/** Cottages with their own walls and roof. */
-const TAVERN = COTTAGES[HOUSES.tavern.cottage!];
 const LIBRARY = COTTAGES[HOUSES.library.cottage!];
+/** A house of a look of its own: its cottage, its outside, what stands before it and the ground worn there. */
+interface Dressed {
+  id: RoomId; c: Cottage; worn: readonly Worn[];
+  house(g: Node, M: Mats, h: number, rise: number): Outside;
+  yard(scene: Node, c: Cottage, M: Mats, obstacles: Obstacle[]): Seat[];
+}
+/** the houses of a look of their own (`docs/agents/house-exteriors.md`) */
+const DRESSED: readonly Dressed[] = [
+  // sorted
+  { id: 'library', c: COTTAGES[HOUSES.library.cottage!], house: libraryHouse, yard: libraryYard, worn: LIBRARY_WORN },
+  { id: 'merchant', c: COTTAGES[HOUSES.merchant.cottage!], house: merchantHouse, yard: merchantYard, worn: MERCHANT_WORN },
+  { id: 'tavern', c: COTTAGES[HOUSES.tavern.cottage!], house: tavernHouse, yard: tavernYard, worn: TAVERN_WORN },
+];
 
-/** Register a custom shell with the same door, steps, wall and camera rules as a cottage. */
-function buildHouse(scene: Node, wall: Wall, M: Mats, c: Cottage): void {
-  const g = new Node(), { h, rise } = cottageHigh(c), face = COTTAGE.d / 2;
+/** A house of a look of its own where its cottage says: its walls, roof and chimney met as a cottage's are, its door a
+ *  house's. */
+function buildDressed(scene: Node, wall: Wall, M: Mats, { id, c, house }: Dressed): void {
+  const g = new Node(), { h, rise } = cottageHigh(c);
   g.position.set(c.x, 0, c.z);
   g.rotation.y = c.facing;
   g.scale.setScalar(c.size);
@@ -2227,20 +2241,21 @@ function buildHouse(scene: Node, wall: Wall, M: Mats, c: Cottage): void {
   houseDoor(g, M, id, face, sign, steps);
   scene.add(g);
   g.updateMatrixWorld(true);
-  if (smoke) chimneys.push(smoke.applyMatrix4(g.matrixWorld));
+  chimneys.push((smoke ?? flue!.smoke).applyMatrix4(g.matrixWorld));
   for (const steps of g.children) if (steps.userData.climbed) walkedPast(steps, scene);
   for (const part of walls) wall.add(part, true, 'wall', true);
-  for (const part of roof) wall.add(part, true, 'beyond');
+  for (const part of [...roof, ...(flue?.parts ?? [])]) wall.add(part, true, 'beyond');
 }
 
 /** A cottage where `c` says, its door the way it faces, `size` its scale: a stone footing, lime walls
  *  framed in dark timber, a door and shuttered windows (lit by night), a slate roof and its chimney. Its walls are a
  *  part of the wall a body is kept off; its roof is flown into. */
 function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => number): void {
-  if (c === TAVERN || c === LIBRARY) {
+  const dressed = DRESSED.find((one) => one.c === c);
+  if (dressed) {
     // (its shutters' numbers drawn all the same, or everything placed after it would move)
     for (let k = 0; k < 4; k++) rng();
-    buildHouse(scene, wall, M, c);
+    buildDressed(scene, wall, M, dressed);
     return;
   }
   const g = new Node();

@@ -30,6 +30,12 @@ export interface Outside {
   steps: readonly number[];
 }
 
+/** What a house of a look of its own takes of the village's: the kit's materials, a lamp's glass and iron, a door's iron. */
+export interface OutsideMats { house: HouseMats; doorIron: Material; lantern: Material; lanternIron: Material }
+/** A house of a look of its own as built: what bodies and the camera meet, what's flown into, where it smokes (none: the
+ *  cottages' own chimney is built on it), and where its name hangs if not over the door (m up, and out from the wall). */
+export interface Outside { walls: Mesh[]; roof: Mesh[]; smoke?: Vec3; sign?: { y: number; out: number } }
+
 /** how bright a warm house's panes burn, by day and by night: seen at noon, under the bloom at midnight */
 const PANE_GLOW = { day: 0.5, night: 1.75 };
 
