@@ -8,6 +8,8 @@
 // probe that scripted the game before its run began twice reported no clips at full draw, because it never drew.
 import { Camera, Maths, Mesh, Node, PerspectiveCamera, Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
+import { RUST } from '../../../src/engine/index';
+import { unread } from './unposed';
 import { input } from '../../../src/core/input';
 import { CAMERA } from '../../../src/data/balance';
 import { spawnEnemy } from '../../../src/entities/spawner';
@@ -39,6 +41,8 @@ import * as shadowDetail from '../../../src/entities/models/shadowDetail';
 import { drawLook, jointsByObject, partName, withBones, type Look, type PartOnScreen } from './looks';
 import { canvasOf, readOpaque, type Area } from './pixels';
 
+/** how many of `settle`'s last frames are drawn: the thinning's fades and the sun's map drawn in turns are caught up */
+const DRAWN_LAST = 8;
 /** three's renderer as a tree before #973 has it (an A/B's other commit): its render, which this tree hasn't got */
 type ThreesRender = { render?: (scene: Node, camera: Camera) => unknown };
 
@@ -594,7 +598,8 @@ export function devSteps(): { stepBetweenFrames?: (now: number) => void; holdTic
 export class Lab {
   /** the anatomy warnings the page logged, since the session last read them (its errors the session sees itself) */
   readonly warnings: string[] = [];
-  /** draw each frame as the game does (off: only the scene's matrices are updated) */
+  /** draw each frame as the game does, in a tree of three's (an A/B's older commit). The engine draws every frame but
+   *  those of `settle` and of a check run `unposed` */
   drawing = false;
   /** Whether a report's screen shots are encoded after the scene has settled. */
   captureScreens = true;
@@ -788,11 +793,29 @@ export class Lab {
       for (const before of this.beforeFrame) before();
       for (const keep of this.keepUp) keep();
       this.applyInput(frame?.(f) ?? {});
-      if (!this.framed || this.framed()) this.runGameFrame();
+      if (!this.framed || this.framed()) this.runGameFrame(unread.on);
       else this.runWithoutFrame();
       if (measure) rows.push(measure(f));
     }
     return rows;
+  }
+
+  /**
+   * Runs `count` frames nothing reads, the last `DRAWN_LAST` alone drawn. For a check that knows what its reading
+   * needs of the frames before it, never the rule for every step: a draw asks for the pipelines not made yet, bakes the
+   * lamps' light a few frames at a time and lets what's built behind go on, so with it on by default the village's
+   * suite read wrong in five checks (the portico's wall thinned past him, Low's bloom, the hall culled by its door).
+   */
+  async settle(count: number, frame?: (f: number) => Frame): Promise<void> {
+    const passed = Math.max(0, count - DRAWN_LAST);
+    const was = unread.on;
+    unread.on = true;
+    try {
+      await this.step(passed, frame);
+    } finally {
+      unread.on = was;
+    }
+    await this.step(count - passed, frame && ((f) => frame(passed + f)));
   }
 
   /**
@@ -812,7 +835,17 @@ export class Lab {
     G.player.life = G.player.stats.maxLife * this.lifeShare;
   };
 
-  private runGameFrame(): void {
+  /** A frame of the game's, `passed` over by the engine or drawn. */
+  private runGameFrame(passed = false): void {
+    RUST.passing = passed;
+    try {
+      this.runCallbacks();
+    } finally {
+      RUST.passing = false;
+    }
+  }
+
+  private runCallbacks(): void {
     window.__labFrame();
     const clock = window.__labClock;
     const callbacks = clock.queue;

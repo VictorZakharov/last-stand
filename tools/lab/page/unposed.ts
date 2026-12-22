@@ -6,14 +6,20 @@
 // shadow, his feet, his pixels in the frame, the hand he casts from).
 import { G } from '../../../src/state';
 
-/** `run` with the local hero's rig left unanimated, put back after. */
+/** Whether the check running reads no frame: none of its steps' frames are drawn (`Lab.step`). A walk's single steps
+ *  each drew one, 57 s of `objectsWalkedShort`'s 134. */
+export const unread = { on: false };
+
+/** `run` with the local hero's rig left unanimated and no frame drawn, both put back after. */
 export async function unposed<T>(run: () => Promise<T>): Promise<T> {
   const model = G.player.model;
   const animate = model.animate;
   model.animate = () => undefined;
+  unread.on = true;
   try {
     return await run();
   } finally {
     model.animate = animate;
+    unread.on = false;
   }
 }

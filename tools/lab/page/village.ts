@@ -289,10 +289,10 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     wallsPastHimWhole: () => wallsPastHimWhole(lab, options.canary),
     portalOverAll: () => portalOverAll(lab, options.canary),
     columnsStayGhosts: () => columnsStayGhosts(lab, options.canary),
-    capitalAfterThinning: async () => (await import('./villageCapitalAfterThinning'))
+    capitalAfterThinning: async () => (await import('./villageHallSeen'))
       .capitalAfterThinning(lab, options.canary),
     firesAfterColumn: async () => (await import('./villageFiresAfterColumn')).firesAfterColumn(lab, options.canary),
-    ghostShowsBehind: async () => (await import('./villageGhostShowsBehind')).ghostShowsBehind(lab, options.canary),
+    ghostShowsBehind: async () => (await import('./villageHallSeen')).ghostShowsBehind(lab, options.canary),
     hallFacesSteady: () => hallFacesSteady(lab, options.canary),
     startSpots: () => startSpots(lab, options.canary),
     rackOpensDuel: () => unposed(() => rackOpensDuel(lab, options.canary)),
@@ -338,7 +338,7 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     heroBehindProps: () => heroBehindProps(lab, options.canary),
     wallsStayWhole: () => wallsStayWhole(lab, options.canary),
     blendedOrderSteady: async () => (await import('./villageOrderSteady')).blendedOrderSteady(lab, options.canary),
-    columnsNotCut: async () => (await import('./villageColumnCut')).columnsNotCut(lab, options.canary),
+    columnsNotCut: async () => (await import('./villageHallSeen')).columnsNotCut(lab, options.canary),
     curbsShownAgain: async () => (await import('./villageCurbsShown')).curbsShownAgain(lab, options.canary),
     stepPlainAtNight: async () => (await import('./villageStepNight')).stepPlainAtNight(lab, options.canary),
     eavesClosed: () => eavesClosed(lab, options.canary),

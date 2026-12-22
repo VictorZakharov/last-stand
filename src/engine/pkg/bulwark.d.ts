@@ -604,6 +604,11 @@ export class Engine {
      */
     screen_hdr(): boolean;
     /**
+     * The last frame's rows (`Engine::seen_rows`), six numbers each: the row as a pixel names it, its mesh's id, its
+     * material's and where it stands. Read right after the frame that asked, before another is drawn.
+     */
+    seen_rows(): Float64Array;
+    /**
      * The light in the air, as a game states it (`Gpu::set_air`: `AIR_FLOATS` numbers).
      */
     set_air(numbers: Float32Array | number[]): void;
@@ -836,6 +841,10 @@ export class Engine {
      * began.
      */
     take_clock_times(): Float64Array;
+    /**
+     * What the last frame drawn in look 13, 14 or 15 shows, pixel by pixel (`Gpu::take_seen`); none until it's back.
+     */
+    take_seen(): Float32Array | undefined;
     /**
      * A panel's picture `width` by `height` of the UI's pixels (a negative width: none).
      */
@@ -1356,6 +1365,7 @@ export interface InitOutput {
     readonly engine_resize_both: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_resize_scene: (a: number, b: number, c: number) => void;
     readonly engine_screen_hdr: (a: number) => number;
+    readonly engine_seen_rows: (a: number, b: number) => void;
     readonly engine_set_air: (a: number, b: number, c: number) => void;
     readonly engine_set_bloom: (a: number, b: number) => void;
     readonly engine_set_bloom_share: (a: number, b: number) => void;
@@ -1407,6 +1417,7 @@ export interface InitOutput {
     readonly engine_show_kept: (a: number, b: number, c: number, d: number) => void;
     readonly engine_stats: (a: number, b: number) => void;
     readonly engine_take_clock_times: (a: number, b: number) => void;
+    readonly engine_take_seen: (a: number, b: number) => void;
     readonly engine_ui_content: (a: number, b: number, c: number, d: number) => void;
     readonly engine_ui_cursor: (a: number, b: number, c: number) => number;
     readonly engine_ui_faults: (a: number, b: number) => void;
@@ -1555,12 +1566,12 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_1550: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1550_336: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1550_337: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3043: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3068: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1547: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_1557: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1557_338: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1557_339: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3052: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3077: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1554: (a: number, b: number, c: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;
