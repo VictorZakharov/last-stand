@@ -272,6 +272,7 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
 - `wordwatchhome`: find the home table, invite seven guests and play Wordwatch at home (in full: [`commands/wordwatchhome.md`](commands/wordwatchhome.md))
 - `wordwatchpreview`: seat four players on the live Wordwatch PR preview, verify hidden seals and record both Sun seats (in full: [`commands/wordwatchpreview.md`](commands/wordwatchpreview.md))
 - `yard`: every skill the hero can cast with his gear, cast in the training yard at each dummy, four empty spots and past its fence: each must land where aimed, strike the dummy aimed at and send nothing past the fence (in full: [`commands/yard.md`](commands/yard.md))
+- `yardlook`: the training yard from fixed cameras (its corner, its gate, inside, from above, each station close) by day and by night, with the draws and triangles its dressing adds to each frame (in full: [`commands/yardlook.md`](commands/yardlook.md))
 <!-- end of the list `npm run lab -- docs` makes -->
 
 ## In full

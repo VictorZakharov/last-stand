@@ -207,3 +207,4 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   main's, slice by slice). A ray from inside a box enters it at 0: three's `Ray.intersectBox` says where it leaves
   then, and the ranger's arrows over the thicket stood in the air (`lab beyond --class ranger --ab`).
 - `windowLight.ts` bakes the panes’ spill in the boards’ vertex colours in each room’s own frame before the two halves of the Homestead are joined. Keep the glass on one whole UV tile and leave the wall plaster uniform (`lab houses` checks its seams). The Library has amber glass and matching spill.
+- `yardPicture.ts` and the training yard's layout and limits are covered in [places/AGENTS.md](places/AGENTS.md).
