@@ -38,6 +38,7 @@ import { headFor, headOfPreset, presetOfHead } from './models/head';
 import { hairColour, type HeroLook } from '../data/heroLooks';
 import { SKILL_IMPLS } from '../combat/skills/index';
 import type { ChannelSkill, SkillImpl } from '../combat/skills/types';
+import { rangerShot } from '../data/classes/ranger';
 import { computeStats, gearOf } from '../loot/items';
 import { hollisMoveBonus } from '../game/hollisQuest';
 import { challengeEnergyBonus } from '../game/challengeReward';
@@ -494,6 +495,7 @@ export class Player {
   sword?: SwordReady;
   get travelSpeed(): number { return this.stats.moveSpeed * (this.sword?.walking ? SWORD_CARRY.walk : 1); }
   private tunedWeapon: string | null = null;
+  private bowBase: string | null = null;
   /** his bare fists' guard (`guarding`): game time he last struck with them, and was last hurt */
   private fistT = -9;
   private hurtT = -9;
@@ -1007,6 +1009,17 @@ export class Player {
    */
   fitToGear(): void {
     const style = weaponStyle(this.cls, this.gear);
+    // Bows share one bar, but a different base can change the shot even when the style stays the same.
+    if (this.cls.quiver && this.bowBase !== this.gear.weapon) {
+      if (this.bowBase === 'Crossbow' || this.gear.weapon === 'Crossbow') {
+        this.nocked = this.gear.weapon === 'Crossbow' ? 1 : 0;
+      }
+      if (this.casting || this.channel || this.queued) this.standDown();
+      this.bowBase = this.gear.weapon;
+      const shot = this.known.get('nockShot');
+      const base = this.cls.skills.find((s) => s.impl === 'nockShot');
+      if (shot && base) shot.def = rangerShot(base, this.bowBase);
+    }
     const same = this.loadout && style === this.style && !this.keysStale;
     this.keysStale = false;
     if (same && this.gear.weapon === this.tunedWeapon) return;
@@ -1015,7 +1028,7 @@ export class Player {
     for (const def of this.cls.skills) {
       if (same && !def.weapons) continue;
       const known = this.known.get(def.impl);
-      if (known) known.def = forStyle(def, style, this.tunedWeapon);
+      if (known && def.impl !== 'nockShot') known.def = forStyle(def, style, this.tunedWeapon);
     }
     if (same && !this.cls.skills.some(def => def.weapons)) return;
     this.combo = null;
@@ -1581,7 +1594,7 @@ export class Player {
     else if (c && isBowShot(c.skill)) {
       this.sinceShot = 0;
       if (!c.fired && c.t >= (c.nockT ?? 0)) this.nocked = Math.max(this.nocked, c.skill.def.missiles ?? 1);
-    } else if ((this.sinceShot += dt) > q.idle) this.nocked = 0;
+    } else if (this.gear.weapon !== 'Crossbow' && (this.sinceShot += dt) > q.idle) this.nocked = 0;
   }
 
   /** `power`: how far a drawn shot was drawn (1 for any other cast) */
