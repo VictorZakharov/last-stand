@@ -10,6 +10,7 @@
 // and the slivers (the walls carried up to the roof, the gables up to its underside) let through, as it was.
 import { Mat4, Mesh, Quat, Raycaster, Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
+import { resolveWorld } from '../../../src/world/collision';
 import { G } from '../../../src/state';
 import { faceCamera, viewMode, type ViewMode } from '../../../src/core/renderer';
 import { holdHour } from '../../../src/game/clock';
@@ -22,6 +23,8 @@ import type { LightsChecked } from './villageLights';
 
 /** how far past the point it's aimed at a ray may go before something stops it (m) */
 const STOPPED_PAST = 0.3;
+/** how much room an eye needs round it to be a player's (m) */
+const EYE_ROOM = 0.1;
 /** how far out from a side or an end the eye stands, and how high (m, in the cottage's own size) */
 const EYES_OUT = [0.8, 1.6, 2.8];
 const EYES_UP = [0.6, 1.6, 2.4];
@@ -130,6 +133,13 @@ function onTheClosing(own: Vec3): boolean {
   return wallTop || gableTop;
 }
 
+/** Whether a player's eye can be at `eye`: not inside a wall (the library's tower stands where an eye was placed). */
+function eyeFits(eye: Vec3): boolean {
+  const body = { x: eye.x, z: eye.z };
+  resolveWorld(body, EYE_ROOM);
+  return Math.hypot(body.x - eye.x, body.z - eye.z) < 0.01;
+}
+
 /** Every mesh shown, as chunks for rays. */
 function shownMeshes(): Mesh[] {
   const meshes: Mesh[] = [];
@@ -179,17 +189,23 @@ export async function eavesClosed(lab: Lab, canary: boolean): Promise<LightsChec
   try {
     const boxes = new MeshBoxes(shownMeshes());
     let sent = 0;
+    let walled = 0;
     const seen: string[] = [];
     COTTAGES.forEach((cottage, index) => {
-      const sights = sightsAt(cottage);
+      const placed = sightsAt(cottage);
+      const sights = placed.filter((sight) => eyeFits(sight.from));
       sent += sights.length;
+      walled += placed.length - sights.length;
       const through = sights.filter((sight) => peeks(sight, boxes, cottage, canary));
       if (through.length === 0) return;
       const sides = [...new Set(through.map((sight) => sight.where))].join(', ');
-      seen.push(`cottage ${index}: ${through.length} (${sides})`);
+      const { toOwn } = frameOf(cottage);
+      const own = (point: Vec3): string => toOwn(point).toArray().map((metres) => metres.toFixed(2)).join(', ');
+      const first = `first from ${own(through[0].from)} to ${own(through[0].to)}`;
+      seen.push(`cottage ${index}: ${through.length} (${sides}; ${first})`);
     });
     const line = `${sent} rays from low eyes at the bands under the cottages' eaves and over their gables: `
-      + `${seen.length ? seen.join('; ') : 'none'} went on under a roof`;
+      + `${seen.length ? seen.join('; ') : 'none'} went on under a roof (${walled} from eyes in a wall left out)`;
     if (canary) return { lines: [line], problems: [], caught: seen.length > 0, moments: [] };
     const moments: Pictured[] = [];
     for (const view of ['third', 'first'] as const) {
