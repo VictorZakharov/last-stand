@@ -18,6 +18,8 @@ import {
 } from './villagePlan';
 import { CURB, curbLines, roadEdges, squareOutline } from './villageCurbs';
 import { MeadowMask } from './meadowMask';
+import { HOUSES } from '../data/houses';
+import { wearTavernYard } from './tavernYard';
 
 export const VILLAGE_MEADOW_HALF = 56;
 export const VILLAGE_MEADOW_SIZE = 600;
@@ -119,6 +121,7 @@ export function buildVillageMeadowMask(trees: readonly TreeSpot[]): MeadowMask {
   mask.clearRect(X - HALL.half - 0.6, HALL.wall - HALL.half + HALL.inHalf - 0.6, X + HALL.half + 0.6, TERRACE.back);
   mask.clearRect(X - TERRACE.stairHalf - 0.3, TERRACE.front, X + TERRACE.stairHalf + 0.3, TERRACE.stairFoot + 0.4);
   wearYard(mask);
+  wearTavernYard(mask, COTTAGES[HOUSES.tavern.cottage!]);
   for (const c of COTTAGES) {
     const w = (COTTAGE.w / 2 + 0.5) * c.size, d = (COTTAGE.d / 2 + 0.5) * c.size;
     mask.clearRect(c.x - w, c.z - d, c.x + w, c.z + d, 0, c.facing);
