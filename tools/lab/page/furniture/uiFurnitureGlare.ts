@@ -23,7 +23,7 @@ import { Box3, Vec3, boundsOf, type LitMaterial, type Mesh, type Node } from '..
 import type { Lab } from '../lab';
 import { drawFrame, pixelLight, type Canvas } from '../light';
 import type { Found } from '../uiKit';
-import { pictures, squareCrop, stepPosed } from './uiFurnitureKit';
+import { fromInside, pictures, squareCrop, stepPosed } from './uiFurnitureKit';
 
 /** where each design stands to be read (the owl's views' spot) */
 const SPOT = { x: 1.25, z: 7.25, turn: 0 };
@@ -109,8 +109,7 @@ function aimAt(node: Node, fromHero: boolean): void {
   const look = box.getCenter(new Vec3());
   const size = box.getSize(new Vec3());
   const height = Math.max(size.x, size.y, size.z) / FILLS;
-  const fov = LENS.fov;
-  const distance = height / 2 / Math.tan((fov / 2) * Math.PI / 180);
+  const { distance, fov } = fromInside(height / 2 / Math.tan((LENS.fov / 2) * Math.PI / 180), LENS.fov);
   const front = fromHero ? Math.atan2(G.player.pos.x - look.x, G.player.pos.z - look.z) : 0;
   const turn = front + LENS.turn;
   const level = new Vec3(Math.sin(turn), 0, Math.cos(turn)).multiplyScalar(distance);
@@ -165,6 +164,15 @@ function pairWith(lab: Lab, node: Node, bloom: number): { shown: Canvas; hidden:
     TUNE.bloom = kept;
     node.visible = true;
   }
+}
+
+/** Whether any of `node` is in the frame as drawn now. */
+export function inFrame(lab: Lab, node: Node): boolean {
+  const { shown, hidden } = pairWith(lab, node, 0);
+  for (let at = 0; at < shown.pixels.length; at += 4) {
+    if (Math.abs(pixelLight(shown, at) - pixelLight(hidden, at)) >= CHANGED) return true;
+  }
+  return false;
 }
 
 /** What `node` adds to the frame as drawn now. */

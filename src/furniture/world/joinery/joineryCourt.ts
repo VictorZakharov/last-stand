@@ -224,6 +224,7 @@ export function rose(g: Node, m: Paint) {
       const twig = group(g, x, y, z);
       twig.rotation.z = s * (j * .77 - 1);
       for (const t of sides) leaf(twig, m.leaf, 0, 0, 0, .137, .069, t * 1.34, .422);
+      if (j % 2) bar(twig, m.leaf, .006, [0, 0, 0], [0, 0, .033]);
       if (j % 2) bloom(group(twig, 0, 0, .029), m, j === 3 ? blush : pink, red, .74);
     });
     const vine = Array.from({ length: 23 }, (_, i) => [s * (.477 + .069 * Math.sin(i * 1.12)) * Math.min(1, (22 - i) / 6),
@@ -237,6 +238,7 @@ export function rose(g: Node, m: Paint) {
         leaf(twig, m.leaf, 0, .021, 0, .073, .048, .801 * t, .44);
       }
       if (!i || (i + (s > 0 ? 1 : 0)) % 3) return;
+      bar(g, m.leaf, .006, [x, y, z], [x, y, z + .042]);
       const bud = group(g, x, y, z + .038);
       bud.rotation.y = .486 * Math.cos(i * 1.53);
       bud.rotation.x = -.32 + .4 * Math.sin(i * 2.4);

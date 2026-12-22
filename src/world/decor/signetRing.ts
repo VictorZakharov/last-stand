@@ -211,7 +211,7 @@ const paperMaterial = (): LitMaterial =>
 let sealingWax: LitMaterial | null = null;
 /** sealing wax, a deep red with a soft shine (the gems' garnet glowed of its own) */
 const waxMaterial = (): LitMaterial =>
-  (sealingWax ??= new LitMaterial({ color: 0x6a0a10, roughness: 0.34, metalness: 0.02, envMapIntensity: 1.1 }));
+  (sealingWax ??= new LitMaterial({ color: 0x6a0a10, roughness: 0.52, metalness: 0.02, envMapIntensity: 0.9 }));
 
 /** A sheet of the letter in the letter's frame: an outline in x and y stood `thick` along z from `z`, its paper laid on
  *  from where it lies on the unfolded sheet. */

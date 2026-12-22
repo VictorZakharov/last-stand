@@ -87,7 +87,7 @@ export function fineMats(): Fine {
     porcelain: new LitMaterial({ color: 0xeef0f2, roughness: 0.12, metalness: 0.02, envMapIntensity: 1.6 }),
     cobalt: new LitMaterial({ color: 0x1c3a8a, roughness: 0.14, metalness: 0.05, envMapIntensity: 1.6 }),
     jade: new LitMaterial({ color: 0x3a8a62, roughness: 0.25, metalness: 0.05, envMapIntensity: 1.4 }),
-    ebony: new LitMaterial({ color: 0x1c1410, roughness: 0.3, metalness: 0.05, envMapIntensity: 1.2 }),
+    ebony: new LitMaterial({ color: 0x1c1410, roughness: 0.46, metalness: 0.05, envMapIntensity: 1.2 }),
     ivory: new LitMaterial({ color: 0xe9dfc4, roughness: 0.35 }),
     slate: matte(0x4a4c52, 0.7),
     copper: metal(0xb8683c, 0.4, 0.95),

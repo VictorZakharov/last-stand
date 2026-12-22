@@ -98,7 +98,7 @@ function wardens(g: Node, m: Paint) {
 
 function coffer(g: Node, m: Paint) {
   plinth(g, 1.117, .572);
-  for (let j = 0; j < 4; j++) soft(g, m.oak, 0, .157 + j * .09, 0, 1.09, .089, .55, .008);
+  for (let j = 0; j < 4; j++) soft(g, m.oak, 0, j ? .157 + j * .09 : .151, 0, 1.09, j ? .089 : .101, .55, .008);
   const arc = group(g, 0, .47, 0);
   for (let i = -6; i <= 6; i++) {
     const plank = group(arc, 0, 0, 0);
@@ -238,7 +238,7 @@ function roseLight(g: Node, m: Paint) {
     turned(post, m.walnut, 0, 0, 0, [[.073, 0], [.061, .144], [.036, .288], [.031, .659],
       [.068, .754], [.054, .801], [.035, 1.221], [.002, 1.37]]);
     for (const h of [.12, .719, .799]) rim(post, h, .063);
-    for (const h of [.158, .618]) rim(post, h, .048, .006);
+    for (const [h, r] of [[.158, .06], [.618, .035]]) rim(post, h, r, .006);
     const bracket = group(g, 0, 0, 0);
     bracket.rotation.y = s < 0 ? Math.PI : 0;
     cord(bracket, m.bronze, .018, [[.497, .129, 0], [.268, .239, 0], [.073, .515, 0], [.105, .602, 0]]);
@@ -318,7 +318,9 @@ function bower(g: Node, m: Paint) {
       flower(rib, 0, .431, .383, .071, 5);
     }
     for (let i = 0; i < 12; i++) {
-      const sprig = group(g, .583 * s, .58 + i * .069, 0);
+      // (each grows from the climbing stem below, not from between the posts)
+      const k = 3 + 2 * i;
+      const sprig = group(g, s * .583 + .052 * Math.sin(.67 * k), .473 + k * .036, .155 * Math.cos(.67 * k));
       sprig.rotation.y = i * 1.941;
       cord(sprig, m.leaf, .008, [[0, 0, 0], [.033, .038, .135], [.051, .102, .194]]);
       for (const t of sides) {

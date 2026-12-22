@@ -168,6 +168,7 @@ function bed(style: number) {
         hoop(head, x, .844, .012, .059, .008);
         bead(head, m.gilt, x, y + .042, 0, .017);
       }
+      bar(head, m.gilt, .01, [0, .957, 0], [0, .957, .026]);
       disk(head, m.gilt, 0, .957, .026, .098);
       disk(head, m.blue, .03, .976, .028, .083);
       flower(head, .053, .967, .031, .038, 6);

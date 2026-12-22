@@ -197,6 +197,17 @@ export async function atHome(lab: Lab): Promise<void> {
   await standAt(lab, 3.8, -1.6, 0);
 }
 
+/** the farthest a piece's camera stands off in the Homestead (m) */
+const FARTHEST = 4.5;
+
+/** A camera `distance` off with a lens of `fov` degrees brought within the room, its lens widened to frame as much:
+ *  farther off, tall and wide pieces were looked at from beyond the wall, and their pictures were black. */
+export function fromInside(distance: number, fov: number): { distance: number; fov: number } {
+  if (distance <= FARTHEST) return { distance, fov };
+  const half = Math.tan((fov / 2) * Math.PI / 180) * distance;
+  return { distance: FARTHEST, fov: 2 * Math.atan(half / FARTHEST) * 180 / Math.PI };
+}
+
 /** `steps` run in the Homestead (`atHome`), the camera and the room's layout given back after. */
 export async function inHome(lab: Lab, steps: () => Promise<void>): Promise<void> {
   await atHome(lab);

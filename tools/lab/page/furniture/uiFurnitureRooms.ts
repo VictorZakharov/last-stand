@@ -8,7 +8,7 @@ import { RUN } from '../../../../src/data/balance';
 import { stageCamera } from '../../../../src/core/renderer';
 import { offset, problem } from '../../../../src/furniture/game/furniture';
 import { writeHome } from '../../../../src/game/rooms';
-import { villageObject } from '../../../../src/game/village';
+import { objectNear, villageObject } from '../../../../src/game/village';
 import { keepFurniture } from '../../../../src/loot/decor';
 import { basesFor, makeItem } from '../../../../src/loot/items';
 import { saveProfile } from '../../../../src/loot/profile';
@@ -224,9 +224,16 @@ export async function movedStash(lab: Lab): Promise<void> {
     }
     await shot('open');
     await standAt(lab, ...stand, -Math.PI * .75);
+    // (the pointer on the stash, as a player's: left at the lab's own aim, it lay on a seat across the room, and a seat
+    // pointed at has E)
+    const onStash = where.clone().setY(.6);
+    await lab.step(6, () => ({ aim: onStash }));
     await lab.press('KeyE');
-    await lab.step(5);
-    if (panelsOpen() !== 'chest') throw new Error('E at the new stand failed to open the stash');
+    await lab.step(5, () => ({ aim: onStash }));
+    if (panelsOpen() !== 'chest') {
+      throw new Error(`E at the new stand failed to open the stash: ${objectNear()?.id ?? 'no object'} near, `
+        + `a seat ${lab.player.sitting.takesKey ? 'takes' : 'leaves'} E`);
+    }
     await lab.press('Escape');
     await lab.step(6);
     await standAt(lab, ...HOME_CHEST.stand, 0);

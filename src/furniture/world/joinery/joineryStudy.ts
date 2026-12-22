@@ -154,7 +154,11 @@ export function globe(g: Node, m: Paint) {
   for (const s of sides) rim(axis, .153 * s, .333, .004);
   rim(axis, 0, .365, .005);
   for (let j = 0; j < 3; j++) hoop(axis, 0, 0, 0, .366, .003).rotation.y = j * tau / 6;
-  for (let i = 0; i < 48; i++) bead(g, m.brass, .43 * Math.sin(tau * i / 48), .866, .43 * Math.cos(tau * i / 48), i % 4 ? .006 : .013);
+  // (each mark reaches both rings: a small bead hung between them)
+  for (let i = 0; i < 48; i++) {
+    const mark = bead(g, m.brass, .43 * Math.sin(tau * i / 48), .866, .43 * Math.cos(tau * i / 48), .013);
+    if (i % 4) mark.scale.set(.4, 1, .4);
+  }
 }
 
 export function telescope(g: Node, m: Paint) {

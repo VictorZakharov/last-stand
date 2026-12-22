@@ -37,7 +37,7 @@ export function lancet(g: Node, m: Paint) {
     for (const t of sides) outline(arm, m.brass, clover(0, .618, .092), .036 * t, .005);
     panel(arm, m.inlay, 0, .781, s * .051, .615, .033).rotation.y = s < 0 ? Math.PI : 0;
     for (const t of sides) {
-      soft(arm, m.walnut, t * .273, .029, 0, .108, .055, .086, .009);
+      soft(arm, m.walnut, t * .273, .029, 0, .111, .055, .086, .009);
       bead(arm, m.brass, t * .273, .027, .045 * s, .011);
     }
     soft(arm, m.walnut, 0, .78, 0, .696, .046, .098, .014);
@@ -92,7 +92,7 @@ export function thorn(g: Node, m: Paint) {
   tuft(pad, { ...m, velvet: m.peacock }, .543, .82, 4, 6, 8);
   flower(back, 0, .455, .061, .074);
   for (const s of sides) {
-    for (let i = 0; i < 11; i++) bead(back, m.brass, s * .288, -.348 + i * .07, .082, .009);
+    for (let i = 0; i < 11; i++) bead(back, m.brass, s * .291, -.348 + i * .07, .058, .009);
     cord(back, m.gilt, .008, [[0, .574, .049], [s * .157, .453, .049], [s * .271, .308, .049]]);
     flower(g, s * .349, .713, .362, .046, 6);
     for (const y of [.135, .177]) drum(g, .05, .05, .009, s * .341, y, .293, m.brass);
@@ -232,7 +232,7 @@ export function vesperBed(g: Node, m: Paint) {
     soft(board, black, 0, (h + .17) / 2, 0, .911, h - .17, .054, .02);
     const pad = group(board, 0, h - .212, .028);
     tuft(pad, { ...m, velvet: leather, gilt: m.polish }, .83, .324, 6, 3, 8);
-    for (const edge of [-.392, -.029]) soft(board, m.polish, 0, h + edge, .044, .859, .008, .011, .003);
+    for (const edge of [-.392, -.029]) soft(board, m.polish, 0, h + edge, edge < -.3 ? .031 : .044, .859, .008, .011, .003);
     if (!head) {
       for (let j = -8; j <= 8; j++) bead(board, m.polish, j * .048, .335, .03, .007);
       panel(board, m.inlay, 0, .256, .029, .831, .082);

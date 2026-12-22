@@ -123,7 +123,7 @@ export function hutch(g: Node, m: Paint) {
     for (const t of sides) {
       box(door, .449, .009, .008, 0, t * .241, .046, m.brass);
       box(door, .009, .495, .008, .22 * t, -.247, .046, m.brass);
-      box(door, .117, .032, .012, .274 * s, t * .202, .043, m.bronze);
+      box(door, .12, .032, .012, .274 * s, t * .202, .043, m.bronze);
     }
     bead(door, m.gilt, -s * .246, 0, .061, .024);
     box(g, .052, .936, .327, s * .622, .89, -.086, m.oak);
@@ -312,6 +312,7 @@ function drawerFront(g: Node, m: Paint) {
   flower(g, 0, .89, .237, .038);
   hoop(g, .396, .895, 0, .049, .009).rotation.y = tau / 4;
   bar(g, m.brass, .012, [.356, .894, 0], [.424, .894, 0]);
+  for (const [y, z] of [[.049, 0], [0, .049]]) bar(g, m.brass, .005, [.396, .895 - y, -z], [.396, .895 + y, z]);
 }
 
 export function mosaic(g: Node, m: Paint) {

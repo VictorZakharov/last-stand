@@ -27,6 +27,7 @@ export function rack(g: Node, m: Paint, live = false) {
     bead(upright, m.brass, 0, 1.354, 0, .051);
     cord(upright, m.walnut, .033, [[0, .51, 0], [0, .246, .051], [0, .07, .212], [0, 0, .226]]);
     bar(g, m.brass, .009, [-.65, .142, s * .14], [.65, .142, s * .14]);
+    bar(g, m.brass, .009, [s * .59, .1, .14], [s * .59, .142, .14]);
   }
   for (const y of [.195, 1.081, 1.398]) {
     soft(g, m.walnut, 0, y, -.012, 1.302, .101, .148, .015);

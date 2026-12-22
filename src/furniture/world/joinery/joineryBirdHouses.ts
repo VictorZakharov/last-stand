@@ -103,7 +103,7 @@ function home(id: keyof typeof tenants) {
     } else {
       hoop(g, 0, apex + .096, 0, .066, .011);
     }
-    turned(g, frame, 0, apex - .034, 0, [[.085, 0], [.079, .021], [.046, .047], [.026, .066], [.02, .076]]);
+    turned(g, frame, 0, apex - .034, 0, [[0, 0], [.085, 0], [.079, .021], [.046, .047], [.026, .066], [.02, .076]]);
     rim(g, apex - .029, .083, .006);
     const swing = group(g, 0, apex - .026, 0);
     const perch = group(swing, 0, height - apex + .026, 0);
