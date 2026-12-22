@@ -210,6 +210,10 @@ async function watchMenu(lab: Lab, immediate: boolean) {
   }
 }
 
+/** the most of the triangle lists the chosen hero's first draw may send (bytes): the ladder of detail picks each
+ *  slot's list by his size on the screen, so the ones for where he stands come as he's drawn (0.31 MiB) */
+const LISTS_MOST = 0.5 * MIB;
+
 /** Draw the choice itself. A prepared Player can still merge and upload his whole body on this frame. */
 async function firstDraw(lab: Lab) {
   const drawing = lab.drawing;
@@ -220,13 +224,18 @@ async function firstDraw(lab: Lab) {
   let pieces = 0;
   let merged = 0;
   let shadows = 0;
+  let lists = 0;
   Geometries.prototype.geometryId = function (geometry, positions, owner) {
     const before = HANDED.bytes;
     const id = geometryId.call(this, geometry, positions, owner);
     const uploaded = HANDED.bytes - before;
     if (!owner || !id) return id;
     const slot = owner.userData.bodyOf === G.player.obj;
-    if (!slot) {
+    // (a slot's triangle list alone, its vertices on the GPU already)
+    const listAlone = slot && uploaded === (geometry.index?.count ?? 0) * 4;
+    if (listAlone) {
+      lists += uploaded;
+    } else if (!slot) {
       let node = owner.parent;
       while (node && node !== G.player.obj) node = node.parent;
       if (!node) return id;
@@ -259,7 +268,7 @@ async function firstDraw(lab: Lab) {
       throw new Error('lab: behind: the chosen hero was not drawn merged with shadows on his first frame');
     }
     if (!page || !gpu) throw new Error('lab: behind: the bridge never saw the chosen hero');
-    return { ...hero.lastRebuild, ms, bytes, pieces, merged, shadows, page, gpu };
+    return { ...hero.lastRebuild, ms, bytes, pieces, merged, shadows, lists, page, gpu };
   } finally {
     Geometries.prototype.geometryId = geometryId;
     lab.drawing = drawing;
@@ -445,9 +454,11 @@ export async function heroesBehind(lab: Lab, options: BehindOptions): Promise<Re
   lines.push(choice);
   const uploads = `chosen hero's new geometry in bytes: ${picked.pieces} pieces, ${picked.merged} merged, `
     + `${picked.shadows} shadows`;
+  const rungs = `chosen hero's triangle lists sent on his first draw: ${(picked.lists / MIB).toFixed(2)} MiB `
+    + `(at most ${LISTS_MOST / MIB})`;
   const buffers = `chosen hero's prepared buffers: up to ${(picked.page / MIB).toFixed(1)} MiB merged on page, `
     + `${(picked.gpu / MIB).toFixed(1)} MiB on GPU including pieces`;
-  lines.push(uploads, buffers, ...menu);
+  lines.push(uploads, rungs, buffers, ...menu);
   const slow = building.longest > MOST_MS;
   const builtThen = opening + choosing > 0;
   if (canary) {
@@ -464,6 +475,7 @@ export async function heroesBehind(lab: Lab, options: BehindOptions): Promise<Re
     made || !kept ? meshes : '', rendered ? menu[0] : '',
     picked.made || !picked.kept ? choice : '',
     picked.pieces || picked.merged || picked.shadows ? uploads : '',
+    picked.lists > LISTS_MOST ? rungs : '',
     picked.page > SPARE.page || picked.gpu > SPARE.gpu ? buffers : '',
     changed.misses || changed.building.longest > MOST_MS ? lines[4] : '', unopened.length ? lines[7] : '']
     .filter(Boolean);

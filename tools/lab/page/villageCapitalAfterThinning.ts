@@ -43,8 +43,9 @@ const UNDER_TOP = [0.04, 0.1, 0.18];
 const ACROSS = [-0.5, -0.25, 0, 0.25, 0.5];
 /** how far the mouse is moved to look up (px): past the view's least pitch, which it's held to */
 const LOOK_UP = -100000;
-/** how much a point's colour may change with the capitals taken out (of white, its channels' mean) */
-const OVER_APART = 0.01;
+/** how much a point's colour may change with the capitals taken out (of white, its channels' mean): what light a
+ *  capital throws on a shaft moved one point of 45 by 0.012, a capital drawn over it 89 of 90 by over this */
+const OVER_APART = 0.02;
 
 /** The capitals' meshes, by their material. */
 function capitals(material: Material): Mesh[] {
@@ -103,7 +104,12 @@ function shaftTops(): Vec3[] {
 }
 
 /** At how many of the shafts' points in the frame a capital is drawn over its shaft, and how many were read. */
-interface OverRead { over: number; read: number }
+interface OverRead {
+  over: number;
+  read: number;
+  /** the first point a capital lies over (m from the hall's middle, its height, its z), how far off, by how much */
+  where: string;
+}
 
 /** The frame now drawn with the capitals and without them, read at the shafts' tops. */
 function readOver(lab: Lab, meshes: Mesh[]): OverRead {
@@ -114,15 +120,19 @@ function readOver(lab: Lab, meshes: Mesh[]): OverRead {
   for (const mesh of meshes) mesh.visible = true;
   let over = 0;
   let read = 0;
+  let where = '';
   for (const point of shaftTops()) {
     const pixel = pixelOf(point, shown.width, shown.height);
     if (pixel === null) continue;
     read++;
     let apart = 0;
     for (let part = 0; part < 3; part++) apart += Math.abs(withThem[pixel + part] - without[pixel + part]);
-    if (apart / 3 > OVER_APART) over++;
+    if (apart / 3 <= OVER_APART) continue;
+    over++;
+    where ||= `(${[point.x - TERRACE.x, point.y, point.z].map((at) => at.toFixed(2)).join(', ')}) at `
+      + `${G.camera.getWorldPosition(new Vec3()).distanceTo(point).toFixed(1)} m, by ${(apart / 3).toFixed(3)}`;
   }
-  return { over, read };
+  return { over, read, where };
 }
 
 /** The hero stood at (x, z) looking down the hall, the camera turned behind him. */
@@ -135,7 +145,7 @@ function stand(x: number, z: number): void {
 }
 
 /** A frame of the read after that found a capital over its shaft: which, and at how many points of how many. */
-interface FrameOver { frame: number; over: number; read: number }
+interface FrameOver extends OverRead { frame: number }
 
 /** What the read after found: its frames with a capital over its shaft, and the first of them pictured both ways. */
 interface WalkBackRead { found: FrameOver[]; pictured: Pictured[] }
@@ -160,9 +170,9 @@ async function readWalkBack(lab: Lab, meshes: Mesh[], canary: boolean): Promise<
     for (let frame = 1; frame <= READ_FRAMES; frame++) {
       await lab.step(1);
       if (frame % READ_EVERY) continue;
-      const { over, read } = readOver(lab, meshes);
+      const { over, read, where } = readOver(lab, meshes);
       if (!over) continue;
-      found.push({ frame, over, read });
+      found.push({ frame, over, read, where });
       if (!pictured.length && !canary) pictured = await pictureBothWays(lab, meshes, frame);
     }
   } finally {
@@ -192,10 +202,10 @@ export async function capitalAfterThinning(lab: Lab, canary: boolean): Promise<L
     await lab.step(THINNED);
     const behind: Pictured = await lab.screen('behind a column, thinned', []);
     const { found: after, pictured } = await readWalkBack(lab, meshes, canary);
-    const worst = after.reduce((most, one) => (one.over > most.over ? one : most), { frame: 0, over: 0, read: 0 });
+    const worst = after.reduce((most, one) => (one.over > most.over ? one : most), { frame: 0, over: 0, read: 0, where: '' });
     const afterSaid = after.length
       ? `${after.length} of ${Math.floor(READ_FRAMES / READ_EVERY)} frames read, the worst frame ${worst.frame} at `
-        + `${worst.over} of ${worst.read} points`
+        + `${worst.over} of ${worst.read} points, the first ${worst.where}`
       : 'none';
     const line = `capitals over their shafts from the aisle: ${steady.over} of ${steady.read} points before he went `
       + `behind a column; after: ${afterSaid}`;

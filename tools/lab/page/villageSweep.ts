@@ -38,6 +38,7 @@ import { drawFrame } from './light';
 import { MUG_COUNT } from '../../../src/data/tavern';
 import { byPlace } from './rustCensus';
 import { drawnApart, drawnByMesh } from './drawnByMesh';
+import { holdShopClock } from '../../../src/game/decorShop';
 import { countSettled } from './grassCount';
 import { builtRoom } from './roomFrame';
 
@@ -419,6 +420,10 @@ async function censusLast(lab: Lab, census: number): Promise<{ lines: string[]; 
   return { lines, problems };
 }
 
+/** the day the shop is stocked for as it's counted (ms since the epoch): by the browser's own, the merchant's room
+ *  read 441 thousand triangles one evening and 488 thousand past midnight UTC, as the day's lot changed */
+const SHOP_DAY = 20400 * 24 * 60 * 60 * 1000;
+
 /** The village swept: every stand's counts held to its budget, and its culled frame to its frame drawn whole; then
  *  the frame at stand `census` by place, if asked (`censusLast`). */
 export async function sweepWithinBudgets(lab: Lab, canary: boolean, census?: number): Promise<LightsChecked> {
@@ -428,6 +433,7 @@ export async function sweepWithinBudgets(lab: Lab, canary: boolean, census?: num
   const levels = booted === LOW_LEVEL ? [booted] : [booted, LOW_LEVEL];
   const reads: Read[] = [];
   let taken: { lines: string[]; problems: string[] } = { lines: [], problems: [] };
+  holdShopClock(SHOP_DAY);
   try {
     // (a census alone reads its one stand: every stand's reading first took 4 minutes for one stand's breakdown)
     for (const level of census === undefined ? levels : []) {
@@ -449,6 +455,7 @@ export async function sweepWithinBudgets(lab: Lab, canary: boolean, census?: num
     holdCullsOff(false);
     setDoorCull('door');
     holdHour(null);
+    holdShopClock(null);
     await viewBy(lab, view);
   }
   const lines = [`culls: ${cullNames().join(', ')}`, ...reads.map(lineOf), ...taken.lines];

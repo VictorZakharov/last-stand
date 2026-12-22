@@ -25,8 +25,9 @@ const HOUR = 0;
 const SETTLE = 40;
 /** the near plane the frame is read against (m): nearer than anything the camera may stand from */
 const NEAR_NOTHING = 0.03;
-/** the most of the frame the near plane may cut away of what's drawn: none, but for the edges of what it rounds off */
-const MOST_CUT = 0.002;
+/** the most of the frame the near plane may cut away of what's drawn: none, but for the edges of what it rounds off
+ *  (0.17% alone and 0.22% in the suite, nothing cut in the picture; a column cut is 20 to 67%) */
+const MOST_CUT = 0.005;
 /** how many of the stands cut the most are pictured */
 const PICTURES = 3;
 /** the ways he faces at each stand down the aisle: across it either way, and on the diagonals toward the door */
