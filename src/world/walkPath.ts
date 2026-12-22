@@ -50,6 +50,9 @@ function placeGrids(obstacles: Obstacle[]): PlaceGrids {
   return slot;
 }
 
+/** what a check may break, to prove it's caught (`lab village --only objectsReached --canary`): a spot with no way
+ *  to it as near as it is straight */
+export const WAY_CANARY = { straight: false };
 /** Whether a walk finds its way (off: straight at the spot, as before it did; the lab's canary). */
 export const routing = { on: true };
 
@@ -409,22 +412,31 @@ export function prepareWalks(radius: number): void {
  * floor to the other goes by the stair.
  */
 export function walkPath(x: number, z: number, tx: number, tz: number, radius: number, toFloor = 0): [number, number][] {
-  if (!routing.on) return [[tx, tz]];
+  return routing.on ? wayTo(x, z, tx, tz, radius, toFloor).points : [[tx, tz]];
+}
+
+/** A way's points, and whether it's one he can walk: with none found it's the spot alone, straight at it. */
+interface Way { points: [number, number][]; found: boolean }
+
+/** `walkPath`'s way, over the stair where the spot is on the other floor. */
+function wayTo(x: number, z: number, tx: number, tz: number, radius: number, toFloor: number): Way {
   const storey = upperFloor(), up = standsAloft(), toUp = aloftAt(toFloor);
   if (!storey || up === toUp) return wayOver(x, z, tx, tz, radius, up);
   // (to the stair's end on this floor, along it to its other, and on over that floor's grid)
   const stair = up ? [...storey.stair].reverse() : storey.stair, [ax, az] = stair[0], [bx, bz] = stair[stair.length - 1];
-  return [...wayOver(x, z, ax, az, radius, up), ...stair.slice(1).map(([sx, sz]): [number, number] => [sx, sz]),
-    ...wayOver(bx, bz, tx, tz, radius, toUp)];
+  const before = wayOver(x, z, ax, az, radius, up), after = wayOver(bx, bz, tx, tz, radius, toUp);
+  return {
+    points: [...before.points, ...stair.slice(1).map(([sx, sz]): [number, number] => [sx, sz]), ...after.points],
+    found: before.found && after.found,
+  };
 }
 
 /** The way over floor `up`'s grid alone from (x, z) to (tx, tz) (`walkPath`'s). */
-function wayOver(x: number, z: number, tx: number, tz: number, radius: number, up: boolean): [number, number][] {
+function wayOver(x: number, z: number, tx: number, tz: number, radius: number, up: boolean): Way {
   const g = gridFor(radius, up);
   const to = nearestOpen(g, cellAt(g, tx), cellAt(g, tz));
-  if (to < 0) return [[tx, tz]];
-  const cells = wayFrom(g, x, z, to, radius);
-  if (!cells) return [[tx, tz]];
+  const cells = to < 0 ? null : wayFrom(g, x, z, to, radius);
+  if (!cells) return { points: [[tx, tz]], found: false };
   // (from where he stands to the first cell, unless he's in it or sees the spot itself)
   const corners: [number, number][] = [];
   const first = cells[0];
@@ -441,7 +453,7 @@ function wayOver(x: number, z: number, tx: number, tz: number, radius: number, u
     at = next;
   }
   corners.push([tx, tz]);
-  return corners;
+  return { points: corners, found: true };
 }
 
 /** Whether a body of `radius` at (x, z) has a way to (tx, tz): the grid's open cell nearest it within `last` m, the
@@ -456,12 +468,16 @@ export function reaches(x: number, z: number, tx: number, tz: number, radius: nu
   return !!wayFrom(g, x, z, to, radius);
 }
 
-/** How long the way `walkPath` finds from (x, z) to (tx, tz) is (m), the spot on a floor `toFloor` high. */
+/** How long the way `walkPath` finds from (x, z) to (tx, tz) is (m), the spot on a floor `toFloor` high; Infinity
+ *  where there's none. Taken straight at such a spot, one behind the crypt's court wall was the nearest place to use
+ *  its portal from, and he walked into the wall and stood there. */
 export function walkLength(x: number, z: number, tx: number, tz: number, radius: number, toFloor = 0): number {
+  const { points, found } = wayTo(x, z, tx, tz, radius, toFloor);
+  if (!found && !WAY_CANARY.straight) return Infinity;
   let length = 0;
   let fromX = x;
   let fromZ = z;
-  for (const [toX, toZ] of walkPath(x, z, tx, tz, radius, toFloor)) {
+  for (const [toX, toZ] of points) {
     length += Math.hypot(toX - fromX, toZ - fromZ);
     fromX = toX;
     fromZ = toZ;

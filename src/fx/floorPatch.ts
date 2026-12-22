@@ -8,6 +8,9 @@ import { GROUND_EDGES, GROUND_LEVELS } from '../world/ground';
 
 /** each patch's triangles as made, flat round its middle: the x and z of their corners */
 const FLAT = new WeakMap<Geometry, Float32Array>();
+/** how far each patch reaches from its middle at a scale of 1, and the height it lies at whole on one level (NaN: laid
+ *  over a step, or not laid yet) */
+const REACH = new WeakMap<Geometry, number>(), LEVEL = new WeakMap<Geometry, number>();
 
 /** A ring `inner`..`outer` from its middle (a disc for `inner` 0), `rings` x `segs` points, flat on y = 0 until laid. */
 export function floorPatch(inner: number, outer: number, rings: number, segs: number): Geometry {
@@ -24,6 +27,7 @@ export function floorPatch(inner: number, outer: number, rings: number, segs: nu
   for (let i = 0; i < corners; i++) { pos[i * 3] = flat[i * 2]; pos[i * 3 + 2] = flat[i * 2 + 1]; }
   g.setAttribute('position', new Attribute(pos, 3)); g.setDrawRange(0, corners);
   FLAT.set(g, new Float32Array(flat));
+  REACH.set(g, outer);
   return g;
 }
 
@@ -83,10 +87,33 @@ function emit(poly: number[], cuts: number[], x: number, z: number, lift: number
   }
 }
 
+/** Whether a square `reach` either way of (x, z) comes over a step's edge (`levelAt`'s, squares round the middle). */
+function overStep(x: number, z: number, reach: number, out: number): boolean {
+  const ax = Math.abs(x), az = Math.abs(z), most = Math.max(ax, az) + reach;
+  const least = Math.max(Math.max(0, ax - reach), Math.max(0, az - reach));
+  for (const edge of GROUND_EDGES) if (least <= edge + out && most >= edge + out) return true;
+  return false;
+}
+
+/** `g` whole on one level, `y` over the floor's own height: in its own space it's the same wherever it stands there and
+ *  however large, so a storm's ring that follows it over the floor is written once. */
+function layLevel(g: Geometry, flat: Float32Array, y: number): void {
+  if (LEVEL.get(g) === y) return;
+  LEVEL.set(g, y);
+  const p = g.attributes.position as Attribute, to = p.array as Float32Array, corners = flat.length / 2;
+  for (let i = 0; i < corners; i++) { to[i * 3] = flat[i * 2]; to[i * 3 + 1] = y; to[i * 3 + 2] = flat[i * 2 + 1]; }
+  p.clearUpdateRanges(); p.addUpdateRange(0, corners * 3);
+  p.needsUpdate = true;
+  g.setDrawRange(0, corners);
+}
+
 /** A patch's points onto the ground under them: its mesh at (x, 0, z), unturned, scaled `scale` across (not up), `lift`
  *  above the ground, each piece on one level and down the face of each step it crosses. */
 export function lay(g: Geometry, x: number, z: number, lift: number, scale = 1): void {
-  const flat = FLAT.get(g)!, cuts = GROUND_EDGES.map((e) => e + lift);
+  const flat = FLAT.get(g)!;
+  if (!overStep(x, z, REACH.get(g)! * scale, lift)) { layLevel(g, flat, levelAt(x, z, lift) + lift); return; }
+  LEVEL.set(g, NaN);
+  const cuts = GROUND_EDGES.map((e) => e + lift);
   _out.length = 0;
   const pieces: number[][] = [], next: number[][] = [];
   for (let t = 0; t < flat.length; t += 6) {

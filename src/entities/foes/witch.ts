@@ -1,5 +1,5 @@
 // The Rift Witch's model, registered for the game (its data: data/foes/witch.ts).
-import { foeModels } from '../foeKit';
-import { buildWitch } from '../models/witch';
+import { foeModelSteps } from '../foeKit';
+import { witchSteps } from '../models/witch';
 
-foeModels({ witch: buildWitch });
+foeModelSteps({ witch: witchSteps });

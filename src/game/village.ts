@@ -13,7 +13,7 @@ import {
 } from '../core/seeThrough';
 import { G } from '../state';
 import { RUN } from '../data/balance';
-import { CAMPFIRE, VILLAGE_OBJECTS, type VillageObject } from '../data/village';
+import { CAMPFIRE, PORTAL_NEAR, VILLAGE_OBJECTS, type VillageObject } from '../data/village';
 import { inVillageYard } from './yardBounds';
 import { HOUSE_OBJECTS, sameScene } from '../data/houses';
 import { roomAtDoor, roomsNear, roomWhileGoing, roomWhileHeld } from './roomsAhead';
@@ -55,6 +55,8 @@ export interface VillageHooks {
   use(object: VillageObject): void;
   /** the hero walked off from `object`, whose panel or card is open: put it away */
   leave(object: VillageObject): void;
+  /** the hero is within `PORTAL_NEAR` of `portal`, asked each frame (game/fightAhead.ts readies its fight) */
+  portalNear(portal: VillageObject): void;
   /** whether the village takes the hero's input now (the lobby up, nothing over it) */
   active(): boolean;
   /** whether what `object` opened is still up (its panel, card or dialog) */
@@ -67,6 +69,8 @@ export interface VillageHooks {
 const WAKES = { near: 2.0, far: 2.15 };
 /** how far past an object's reach the hero may walk before what it opened is put away (m) */
 const LEAVE = 1.5;
+/** the two ways to a fight */
+const PORTALS = VILLAGE_OBJECTS.filter((object) => object.use === 'portal');
 /** how far apart in height the hero and an object may stand for him to use it (m: the terrace's chest from under it) */
 const LEVEL = 0.9;
 /** how far out from the hall's door (m) its door's cone opens from above (`DOOR_CONE`), the dais's heroes are
@@ -699,6 +703,9 @@ export function updateVillage(dt = 0): void {
     want('heroes');
   }
   roomsNear(p.pos);
+  for (const portal of PORTALS) {
+    if (Math.hypot(p.pos.x - portal.at[0], p.pos.z - portal.at[1]) < PORTAL_NEAR) hooks.portalNear(portal);
+  }
   syncLabels();
 }
 

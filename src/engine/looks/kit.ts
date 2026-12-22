@@ -6,12 +6,13 @@
 // (entities/models/furSway.ts), and a hand's maps read triplanar (entities/models/triplanar.ts). A held blade's highlights through the eyes are held to a most (`kit.u.uShine`).
 import type { LitMaterial, Material, Vec3 } from '../api/index.ts';
 import { ITEM_GLOW, NEAR_GLOW, itemGlowUniforms, type KitLooks } from '../../core/materials';
+import { CRUST_WGSL } from './lavaCrust';
 import { rustLook, rustShader, type RustLook, type RustShader } from '../custom';
 
 /** how many of the look's numbers tell two materials apart (past them: the clocks, and the glow's shape) */
 const NUMBERS = 32;
 /** where the look's numbers are, in floats (`m.c`, four to a vec4) */
-const AT = { shade: 16, aura: 20, hairTinted: 23, hair: 24, fur: 27, lag: 28, triplanar: 31, auraClock: 32, furTime: 33, shape: 36,
+const AT = { molten: 5, shade: 16, aura: 20, hairTinted: 23, hair: 24, fur: 27, lag: 28, triplanar: 31, auraClock: 32, furTime: 33, shape: 36,
   loop: 40 };
 /** what each of `moved`'s numbers is, by where it starts: what a census says moved a material */
 const MOVED_BY: [number, string][] = [[0, 'version'], [2, 'glow strength'], [3, 'fur clock'], [4, 'fur lag'],
@@ -36,7 +37,7 @@ interface Fur { lag: { value: Vec3 }; time: { value: number } }
 
 const KIT: RustShader = rustShader({
   name: 'kit',
-  hooks: /* wgsl */ `
+  hooks: /* wgsl */ `${CRUST_WGSL}
 fn kit_hash(start: vec3f) -> f32 {
   var p = fract(start * 0.3183099 + 0.1);
   p *= 17.0;
@@ -127,11 +128,26 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     }
     if (m.flags.z > 0.5) {
       var face = normalize(in.normal);
-      if (dot(face, g.cam_pos.xyz - in.world) < 0.0) { face = -face; }
+      // (a back's normal turned to the eye: a back by its triangle too, not by its normal alone. A coarse net's face
+      // seen edge on has its smooth normal lean from the eye, and turned round for that it was lit from under it, a
+      // black patch: the Mossback's hump)
+      let eye = g.cam_pos.xyz - in.world;
+      var flat_face = cross(dpdx(in.world), dpdy(in.world));
+      if (dot(flat_face, eye) < 0.0) { flat_face = -flat_face; }
+      if (dot(face, eye) < 0.0 && dot(face, flat_face) < 0.0) { face = -face; }
       (*s).normal = normalize(
         mapped_normal(face, in.world, along_x, textureSample(t_normal, samp, along_x).xyz) * share.x
         + mapped_normal(face, in.world, along_y, textureSample(t_normal, samp, along_y).xyz) * share.y
         + mapped_normal(face, in.world, along_z, textureSample(t_normal, samp, along_z).xyz) * share.z);
+    }
+    // (a crust over lava: lavaCrust.ts)
+    if (m.c[1].y > 0.0) {
+      let near_seam = textureSample(t_orm, samp, along_x).b * share.x + textureSample(t_orm, samp, along_y).b * share.y
+        + textureSample(t_orm, samp, along_z).b * share.z;
+      let tiles = max(length(dpdx(in.c0.xyz)), length(dpdy(in.c0.xyz))) * m.c[7].w;
+      let heat = crust_heat(near_seam, m.c[1].y, in.uv.x, tiles);
+      (*s).emissive *= crust_light(heat);
+      (*s).base = vec4f((*s).base.rgb * (1.0 - 0.8 * heat.x * heat.y), (*s).base.a);
     }
   }
   // (the kit's own, its thing's alone: ownNumbers.ts)
@@ -260,7 +276,7 @@ function kitLook(kit: KitLooks, material: LitMaterial): RustLook {
       // (the dissolve, frost, char, flash, edge and shine are its thing's, not the material's: `ownNumbers.ts`)
       out.fill(0, 0, 4);
       out[4] = kit.near.value;
-      out[5] = 0;
+      out[AT.molten] = (material.userData.molten as number | undefined) ?? 0;
       kit.rim.value.toArray(out, 8);
       out.fill(0, 12, 15);
       kit.shade.value.toArray(out, AT.shade);

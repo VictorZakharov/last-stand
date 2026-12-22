@@ -6,6 +6,8 @@
 import { framesAhead } from './gpuAhead';
 import { G } from '../state';
 import { isReadying, isWarming } from '../game/warm';
+import { readyStepsSince } from '../game/readyingSteps';
+import { barStoodSaid } from '../ui/readyingDrawn';
 import { hallOpen } from '../game/hall';
 import { framesUncapped } from '../core/frameLoop';
 import { autoTrying, noteRefresh } from '../core/quality';
@@ -282,7 +284,8 @@ export const recorder = {
     else if (readyingSince) {
       const took = now - readyingSince;
       readyingSince = 0;
-      mark(`loading bar down after ${(took / 1000).toFixed(1)} s`, now);
+      const steps = readyStepsSince(now - took);
+      mark(`loading bar down after ${(took / 1000).toFixed(1)} s${barStoodSaid()}${steps && `: ${steps}`}`, now);
       if (slowReadying(took)) found('readying', null, took);
     }
     return head;

@@ -21,6 +21,7 @@ import { mulberry } from '../../util';
 import type { Model } from '../../types';
 import { baseOf, castsOf, piecesOf, placeAll, turnAll, type CrowdBody } from './crowd';
 import { farDetail, type FarDetail } from './farDetail';
+import { built } from './steps';
 import { setWholeGeometry } from './wholeGeometry';
 
 /** whether a creature's body is drawn as one under the engine (1) or piece by piece (0), as its body joins; and
@@ -80,6 +81,14 @@ let shadowGen = 0;
 export function markBodyShadowsDirty(): void { shadowGen++; }
 export function bodyShadowGen(): number { return shadowGen; }
 
+/** A body drawn as one as a ray meets it (`metAsOne`): the pieces it merged, and each mesh they're drawn as with its
+ *  kind's whole geometry (never the coarse one it's drawn from afar). */
+export interface MetAsOne {
+  readonly pieces: ReadonlySet<Node>;
+  readonly meshes: readonly SkinnedMesh[];
+  readonly geometries: readonly Geometry[];
+}
+
 /** A body drawn as one as the engine's nodes take it (`engine/bodies.ts`): its meshes, its joints (the skeleton's
  *  bones, in its order) and how far from its root it reaches. */
 export interface AsOne {
@@ -110,6 +119,8 @@ export function shadowOnlyMaterial(side: Side): LitMaterial {
 
 const kinds = new Map<string, Kind>();
 const drawn = new Map<CrowdBody, Drawn>();
+/** each body drawn as one by its model's root, as a ray meets it */
+const met = new WeakMap<Node, MetAsOne>();
 /** what the bodies' meshes hang under: the scene, never a body's own root, whose readers (the aim's hulls, an
  *  arrow's lodging) walk its meshes */
 let holder: Node | null = null;
@@ -151,9 +162,9 @@ function madeAside<T>(make: () => T): T {
   }
 }
 
-/** The kind of `model` (its pieces `pieces`) merged: its joints, and each slot's geometry. Null where its skinned
- *  pieces don't share one skeleton. */
-function kindOf(model: Model, pieces: Mesh[]): Kind | null {
+/** The kind of `model` (its pieces `pieces`) merged: its joints, and each slot's geometry, a few thousand vertices a
+ *  step. Null where its skinned pieces don't share one skeleton. */
+function* kindSteps(model: Model, pieces: Mesh[]): Generator<void, Kind | null, undefined> {
   model.root.updateMatrixWorld(true);
   const rootInv = model.root.matrixWorld.clone().invert();
   const skinned = pieces.filter((piece) => (piece as SkinnedMesh).isSkinnedMesh) as SkinnedMesh[];
@@ -205,18 +216,17 @@ function kindOf(model: Model, pieces: Mesh[]): Kind | null {
   });
   const shadowRanges: { start: number; count: number }[][] = [];
   const shadowMasked: Map<string, Geometry>[] = [];
-  const geometries = [
-    ...parts.map((list, slot) => {
-      const base = baseOf(model, pieces[slotFrom[slot]].material as Material)!;
-      return mergeParts(list, rootInv, base.vertexColors);
-    }),
-    ...shadowParts.map((list) => {
-      const ranges: { start: number; count: number }[] = [];
-      shadowRanges.push(ranges);
-      shadowMasked.push(new Map());
-      return mergeParts(list, rootInv, false, ranges);
-    }),
-  ];
+  const geometries: Geometry[] = [];
+  for (const [slot, list] of parts.entries()) {
+    const base = baseOf(model, pieces[slotFrom[slot]].material as Material)!;
+    geometries.push(yield* mergeSteps(list, rootInv, base.vertexColors));
+  }
+  for (const list of shadowParts) {
+    const ranges: { start: number; count: number }[] = [];
+    shadowRanges.push(ranges);
+    shadowMasked.push(new Map());
+    geometries.push(yield* mergeSteps(list, rootInv, false, ranges));
+  }
   const reach = Math.max(...geometries.map((geometry) => {
     const bounds = geometry.boundingSphere!;
     return bounds.center.length() + bounds.radius;
@@ -238,15 +248,19 @@ function nextPow2(n: number): number {
   return size;
 }
 
+/** how many vertices are merged a step: a millisecond's or so */
+const MERGED_A_STEP = 4000;
+
 /**
  * A slot's pieces merged into one indexed skinned geometry in the kind's bind pose, its vertices in the root's space:
  * a rigid piece put where it hangs at rest and skinned whole to its joint, a skinned piece kept on its bones.
  * Coincident vertices with matching attributes are welded so Bulwark skins ~3-4x fewer vertices and `meshoptimizer`
  * can collapse shared edges cleanly. Shared by every body of the kind, never disposed (`userData.shared`).
+ * `MERGED_A_STEP` vertices a step.
  */
-export function mergeParts(
+function* mergeSteps(
   list: Part[], rootInv: Mat4, colours: boolean, ranges?: { start: number; count: number }[],
-): Geometry {
+): Generator<void, Geometry, undefined> {
   let rawVerts = 0;
   let totalIndices = 0;
   let colourSize = 0;
@@ -274,6 +288,7 @@ export function mergeParts(
 
   let scratchPos = new Float32Array(0);
   let scratchNorm = new Float32Array(0);
+  let merged = 0;
   let unique = 0;
   let iAt = 0;
 
@@ -309,6 +324,7 @@ export function mergeParts(
 
     const remap = new Uint32Array(vCount);
     for (let i = 0; i < vCount; i++) {
+      if (++merged % MERGED_A_STEP === 0) yield;
       const i2 = i * 2, i3 = i * 3, i4 = i * 4;
       const px = scratchPos[i3], py = scratchPos[i3 + 1], pz = scratchPos[i3 + 2];
       const nx = scratchNorm[i3], ny = scratchNorm[i3 + 1], nz = scratchNorm[i3 + 2];
@@ -393,7 +409,8 @@ export function mergeParts(
     }
   }
 
-  const out = new Geometry();
+  yield;
+  const out = madeAside(() => new Geometry());
   out.setAttribute('position', new Attribute(position.slice(0, unique * 3), 3));
   out.setAttribute('normal', new Attribute(normal.slice(0, unique * 3), 3));
   out.setAttribute('uv', new Attribute(uv.slice(0, unique * 2), 2));
@@ -424,7 +441,8 @@ function slotMesh(kind: Kind, slot: number, body: CrowdBody, pieces: Mesh[], ske
   mesh.bind(skeleton, IDENTITY);
   mesh.updateMatrixWorld = () => undefined;
   mesh.frustumCulled = false;
-  // (met by no ray: its pieces, where they hang, are what a ray meets, an arrow or a foot finding the floor)
+  // (met by no ray cast at the scene: a ray at its body asks for it by name, `metAsOne`, or meets its pieces where
+  // they hang, an arrow or a foot finding the floor)
   mesh.raycast = () => undefined;
   mesh.receiveShadow = true;
   mesh.layers.mask = piece.layers.mask;
@@ -520,6 +538,15 @@ function shadowSlotMesh(kind: Kind, shadowIdx: number, body: CrowdBody, pieces: 
   return { mesh, sIdx: shadowIdx, pieces: memberPieces, mask };
 }
 
+/** `body`'s kind merged ahead of its joining (`drawAsOne`), where none of its kind was yet: a step at a time. */
+export function* kindMergedSteps(body: CrowdBody): Generator<void, void, undefined> {
+  const name = body.model.root.userData.crowdKind as string | undefined;
+  if (!BODY_AS_ONE.on || !name || kinds.has(name)) return;
+  const pieces = mergedPieces(body.model);
+  const kind = pieces.length ? yield* kindSteps(body.model, pieces) : null;
+  if (kind) kinds.set(name, kind);
+}
+
 /**
  * `body` drawn as one from now on (its pieces put on `CROWD_LAYER`): false where it isn't a creature whose kind shares
  * its geometry, or its pieces aren't its kind's, which is then drawn piece by piece.
@@ -532,10 +559,9 @@ export function drawAsOne(body: CrowdBody): boolean {
   if (!pieces.length) return false;
   let kind = kinds.get(name);
   if (!kind) {
-    const made = madeAside(() => kindOf(model, pieces));
-    if (!made) return false;
-    kind = made;
-    kinds.set(name, kind);
+    built(kindMergedSteps(body));
+    kind = kinds.get(name);
+    if (!kind) return false;
   }
   if (pieces.length !== kind.pieces) return false;
   const skinned = pieces.find((piece) => (piece as SkinnedMesh).isSkinnedMesh) as SkinnedMesh | undefined;
@@ -563,6 +589,12 @@ export function drawAsOne(body: CrowdBody): boolean {
   for (const piece of unplaced) leaveUnplaced(piece);
   const far = farDetail(meshes, true);
   const reach = kind.reach + REACH_SLACK + SHADOW_MARGIN;
+  const whole = kind.geometries;
+  met.set(model.root, {
+    pieces: new Set(pieces),
+    meshes: meshes.slice(0, kind.slotFrom.length),
+    geometries: whole.slice(0, kind.slotFrom.length),
+  });
   drawn.set(body, {
     kind, meshes, shadowCasters, skeleton, unplaced, pieces, layers,
     reach, far, lastCasts: body.castsShadow, lastShadowGen: shadowGen,
@@ -608,6 +640,22 @@ export function placeUnplaced(root: Node): void {
       skinned.bindMatrixInverse.copy(skinned.matrixWorld).invert();
     }
   });
+}
+
+/**
+ * The body at `root` (a model's root, or the node right over it) as a ray meets it, its joints put where the engine
+ * last posed them; null where it's drawn piece by piece.
+ */
+export function metAsOne(root: Node): MetAsOne | null {
+  syncCrowdUnder(root);
+  const own = met.get(root);
+  if (own) return own;
+  const children = root.children;
+  for (let i = 0; i < children.length; i++) {
+    const under = met.get(children[i]);
+    if (under) return under;
+  }
+  return null;
 }
 
 /** The pieces of `model` a body drawn as one merges: a pooled piece is placed by its own matrix, not its joint's,
@@ -695,6 +743,7 @@ export function leaveAsOne(body: CrowdBody): void {
   const one = drawn.get(body);
   if (!one) return;
   drawn.delete(body);
+  met.delete(body.model.root);
   one.far.dispose();
   for (const piece of one.unplaced) placedAgain(piece);
   // (its pieces on their own layers again: left on the crowd's, a body that joined again, the yard's ghost out of

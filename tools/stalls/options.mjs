@@ -11,8 +11,9 @@ import { MOST_GPU_WAIT_MS } from './gpuWaits.mjs';
 
 /** the options a switch is (`--name`, `--name=false`); every other takes a value (`--name value`, `--name=value`) */
 const SWITCHES = new Set([
-  'headed', 'touch', 'perf', 'js', 'angle', 'dawn', 'passes', 'paints', 'links', 'film', 'film-logo', 'film-boot', 'boot-time', 'cold-return', 'restart', 'covered',
-  'boot-video', 'warm-behind', 'stay', 'change-hero', 'return', 'stale-wind',
+  'headed', 'touch', 'perf', 'js', 'angle', 'dawn', 'passes', 'paints', 'links', 'film', 'film-logo', 'film-boot',
+  'boot-time', 'cold-return', 'walk-in', 'untraced', 'restart', 'covered',
+  'boot-video', 'fight-video', 'warm-behind', 'stay', 'change-hero', 'return', 'stale-wind',
   'help',
 ]);
 /** the views the game is played in (core/renderer.ts `VIEWS`, in the order V steps through them), and the
@@ -78,6 +79,8 @@ const HELP = {
   'stall-lobby': ['ms', 'boot: each of the lobby\'s frames held up this long for a second after its reveal, the '
     + 'canary of its frames a second (0 by default)'],
   'boot-video': ['', 'boot: include a normal-speed loading clip with --boot-time (out/end-N-loading.mp4, requires ffmpeg)'],
+  'fight-video': ['', 'boot: a normal-speed clip from Start\'s press into the run, the loading bar in it '
+    + '(out/end-N-fight-loading.mp4, requires ffmpeg)'],
   'boot-time': ['', 'boot: time both visits through the lobby reveal without a browser trace or starting a fight. '
     + 'No GPU wait or pipeline budgets are checked.'],
   'cold-return': ['', 'boot: the first visit leaves without pressing Start, so the return finds its maps kept and the '
@@ -91,6 +94,11 @@ const HELP = {
   stay: ['', 'boot: the return stays in its lobby, Start never pressed and nothing waited for: `--read`\'s walk runs '
     + 'right after the reveal and `--seconds`, traced, as a player presses something soon after the lobby shows, '
     + 'before anything has warmed behind it (`walks/coopRoom.js`: trace X9G1-EVEH, a room opened 8.6 s in)'],
+  untraced: ['', 'boot: no browser trace: the frames and the game\'s own measures alone, sooner done and with nothing '
+    + 'recording on the CPU as they\'re timed (what held a frame up isn\'t said)'],
+  'walk-in': ['', 'boot: each visit that fights walks to its battleground\'s portal (`--biome`) and presses Start as '
+    + 'its card shows, as a player does: the frames of the walk summed up apart, what the fight\'s readying behind the '
+    + 'village costs them (with `--cold-return` the return alone: its first visit leaves without a fight)'],
   'change-hero': ['', 'boot: the return presses Change hero, not Start, and watches the other heroes warm under the '
     + 'loading bar and the hall of heroes open (trace FD2V-NB48), every frame held from the press listed'],
   film: ['', 'boot: the loading screen\'s exit filmed, the screen\'s frames as the trace caught them, and any frame '
@@ -238,11 +246,14 @@ export function readOptions(argv) {
     read: beforeOf(written.read),
     bootTime: written['boot-time'] === true || written['boot-video'] === true,
     bootVideo: written['boot-video'] === true,
+    fightVideo: written['fight-video'] === true,
     coldReturn: written['cold-return'] === true,
     restart: written.restart === true,
     covered: written.covered === true,
     warmBehind: written['warm-behind'] === true,
     stay: written.stay === true,
+    untraced: written.untraced === true,
+    walkIn: written['walk-in'] === true,
     changeHero: written['change-hero'] === true,
     returning: written.return === true,
     film: written.film === true || written['film-logo'] === true || written['film-boot'] === true,

@@ -360,6 +360,20 @@ const LIFT_MORE = { foot: 0.045, back: 0.03, hand: 0.015 };
 /** an item a hand holds shorter than this (m) is left as held: a fist, a dagger's stub */
 const LAID_FROM = 0.35;
 
+/** `held` turned by `share` from how it's held to lie level in the world, its long axis (`along`, in its own frame)
+ *  keeping its heading: a staff in a fallen foe's hand, which stood up out of it. */
+export function layLevel(held: Node, along: Vec3, share: number): void {
+  held.updateWorldMatrix(true, false);
+  _axis.copy(along).transformDirection(held.matrixWorld);
+  _flat.set(_axis.x, 0, _axis.z);
+  if (_flat.lengthSq() < 1e-6) _flat.set(1, 0, 0);
+  _turn.setFromUnitVectors(_axis, _flat.normalize()).slerp(_handTurn.identity(), 1 - share);
+  held.parent!.getWorldQuaternion(_parentTurn);
+  held.getWorldQuaternion(_handTurn).premultiply(_turn);
+  held.quaternion.copy(_parentTurn.invert().multiply(_handTurn));
+  held.updateMatrixWorld(true);
+}
+
 /**
  * What `hand` holds turned to lie along the ground, by `share` (0 as held, 1 lying flat): the long axis of its bounds,
  * in the hand's own frame, levelled in the world's by turning the hand, its heading kept. Its matrices must be current.

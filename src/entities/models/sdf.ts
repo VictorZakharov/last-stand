@@ -2,8 +2,8 @@
 // (models/surfaceNets.ts): a tapering tube, an ellipsoid, a tapering rounded slab, a half-space, each in a frame of
 // its own (a joint's), joined softly to the rest or cut away. Each knows a sphere that holds it, so a point far from
 // it is never asked of it: asked of every part, a hand's field took 5 s to mesh.
-import { Mat4, Node, Vec3, Vec3Tuple } from '../../engine/api/index.ts';
-import { clamp } from '../../util';
+import { Mat4, type Node, Vec3, type Vec3Tuple } from '../../engine/api/index.ts';
+import { clamp } from '../../util.ts';
 import type { Field } from './surfaceNets';
 
 /** A shape in its own frame: its distance at a point (m: negative inside; near enough on its surface, and never more
@@ -12,6 +12,8 @@ export interface Shape {
   distance: (x: number, y: number, z: number) => number;
   centre: Vec3Tuple;
   radius: number;
+  /** what of a long shape may be within `reach` of a point, for the points near it (null: nothing) */
+  near?: (x: number, y: number, z: number, reach: number) => Shape | null;
 }
 
 /** A part of a sculpt: its shape, the frame it's in (from the sculpt's own, inverted: a joint's at the pose it's
@@ -32,7 +34,7 @@ export interface Part {
 
 /** how much nearer a part's distance may say a point is than its holding sphere does (a shape squashed to `depth`
  *  of its width says its distance that much smaller) */
-const BOUND_SHARE = 0.6;
+export const BOUND_SHARE = 0.6;
 
 export const smin = (a: number, b: number, k: number) => {
   const h = Math.max(k - Math.abs(a - b), 0) / k;

@@ -16,6 +16,7 @@ interface Job {
   done: (built: unknown) => void;
   piece: number;
   detail: number;
+  soon: boolean;
 }
 
 /** a piece that took this long (ms) is named in the performance trace's marks: a phone's lobby showed the stage
@@ -27,6 +28,10 @@ const jobs: Job[] = [];
 /** how long the pieces built behind the lobby may take of a frame (ms), and the most built in one: a hero built whole
  *  held a frame up 100 to 170 ms on the owner's PC; his pieces take 1 to 10 */
 export const BEHIND = { ms: 2, most: 6 };
+/** the same for a build that's wanted soon (`wantedSoon`: a fight's, as the hero walks up to its portal), its pieces
+ *  small and many: still no more than the room its frame leaves (`behindBudget`; at least 1 ms of every frame, the walk
+ *  to the portal missed 147 refreshes where it missed 70, for 0.1 s less of the fight's bar) */
+export const WANTED_SOON = { ms: 4, most: 200 };
 /** the last frame's building: its time (ms), its pieces, the longest piece's time and which it was, by `perfClock`
  *  (a harness's: `lab behind`) */
 export const behindFrame = { ms: 0, pieces: 0, longest: 0, slowest: '' };
@@ -57,14 +62,14 @@ export function noteFrameRoom(intervalMs: number, workMs: number): void {
 
 /** This frame's share for the queue (ms): what its fastest frames leave the page's work, `SLACK`'s bounds. */
 export function behindBudget(): number {
-  return Math.min(BEHIND.ms, Math.max(SLACK.least, room.fastest - room.work - SLACK.margin));
+  return Math.min(jobs[0]?.soon ? WANTED_SOON.ms : BEHIND.ms, Math.max(SLACK.least, room.fastest - room.work - SLACK.margin));
 }
 
 /** `steps` queued as `key` (once: a key queued already is left as it is), `done` given what it builds. */
 export function buildLater<T>(key: string, steps: Generator<void, T, undefined>, done: (built: T) => void): void {
   if (queued(key)) return;
   const detail = heroDetail();
-  jobs.push({ key, steps: atHeroDetail(steps, detail), detail, done: done as (built: unknown) => void, piece: 0 });
+  jobs.push({ key, steps: atHeroDetail(steps, detail), detail, done: done as (built: unknown) => void, piece: 0, soon: false });
 }
 
 /** Whether `key` is queued and not yet built. */
@@ -84,6 +89,14 @@ export function buildFirst(key: string): boolean {
   if (i > 0) jobs.unshift(...jobs.splice(i, 1));
   return true;
 }
+
+/** `key`'s build next, and with more of each frame (`WANTED_SOON`): it's wanted in a few seconds. */
+export function wantedSoon(key: string): void {
+  if (buildFirst(key)) jobs[0].soon = true;
+}
+
+/** Whether what's built next is wanted in a few seconds (`wantedSoon`). */
+export const buildingSoon = (): boolean => !!jobs[0]?.soon;
 
 /** `key`'s build finished now, all its pieces left at once: it's wanted. False if it isn't queued. */
 export function finishNow(key: string): boolean {
@@ -152,7 +165,7 @@ export function buildBehind(budgetMs = BEHIND.ms, enqueue?: () => void): void {
       behindFrame.pieces++;
     }
   }
-  while (jobs.length && behindFrame.pieces < BEHIND.most) {
+  while (jobs.length && behindFrame.pieces < (jobs[0].soon ? WANTED_SOON : BEHIND).most) {
     const at = perfClock.now();
     if (behindFrame.pieces && at - start >= budgetMs) break;
     const job = jobs[0];

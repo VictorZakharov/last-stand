@@ -126,6 +126,10 @@ place, never at the end.
   It reads the minimap at the whole village (`setMinimapAcross(Infinity)`, where the commit has the zoom), the
   arrow and the marks where that map puts them: the minimap opens at 24 m across now, and read there it found no
   arrow on the square or in the yard and no house upright.
+- `villageObjectsReached.ts` (`village --only objectsReached`): each object out of doors walked to from all over the
+  village on the walls alone, nothing stepped. A spot with no way to it was weighed by its straight line, so one
+  behind the crypt's court wall was the nearest to use its portal from and the hero stood against the wall; the
+  canary puts that rule back.
 - `villageOrderSteady.ts`, `blendedOverlap.ts`: a frame's `pixels` are floats of white, 0 to 1 (`readCanvas`): compared as levels of 255 no pixel ever differed, and a pair that shared a third of the frame read none, so the check proves its pixel test first (the room's plinths through a ghost) or throws. The frames compared are drawn at one moment of the game, with the eye's adaptation and the sun's shadows held: a game frame between them moved the torches' flicker, and a record hidden took its shadow and the eye's light with it, and a third of the frame changed either way. Pairs are judged by their pixels, not their boxes on the screen: by boxes, main read 134 pairs, the portico's columns behind the front wall and two windows across the room among them, none of which shared a pixel. Its stands are the hall's: the square, the cottages and the rooms read nothing in a sweep of 136 places, 9 minutes a side. A hall column, under the layers in every view now, is sorted before the rest of the thinned (`Sorted.under`), and its whole parts share no pixel: the pixel test looks beside a column first, where it's a ghost, and needs `LEAST_SHARED` (94 there; the aisle's 1981 were a plinth over a whole shaft).
 - `villagePathsFenced.ts`: `pathsInside` holds every road and footpath to meet the palisade only in a gap, read from
   the plan, and the minimap's palisade (`fenceRuns` in `ui/villageMinimap.ts`) to draw no logs over one. From the

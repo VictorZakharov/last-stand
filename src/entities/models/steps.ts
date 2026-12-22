@@ -14,6 +14,41 @@ export function built<T>(steps: Generator<void, T, undefined>): T {
   }
 }
 
+/**
+ * A build in pieces that whoever comes goes on with: stepped ahead of its need a slice a frame (`ahead`), and what's
+ * left of it done at once by the first who can't wait (`finish`: a foe spawned while its kind was still being built).
+ */
+export class OpenBuild<T> {
+  private steps: Generator<void, T, undefined>;
+  private made: T | undefined;
+  done = false;
+
+  constructor(steps: Generator<void, T, undefined>) {
+    this.steps = steps;
+  }
+
+  /** Its next piece built: whether that was the last. */
+  private next(): boolean {
+    if (this.done) return true;
+    const step = this.steps.next();
+    if (step.done) {
+      this.made = step.value;
+      this.done = true;
+    }
+    return this.done;
+  }
+
+  finish(): T {
+    while (!this.next());
+    return this.made as T;
+  }
+
+  *ahead(): Generator<void, T, undefined> {
+    while (!this.next()) yield;
+    return this.made as T;
+  }
+}
+
 /** How long a slice of a build goes on before it lets the page go (ms): a number, or read at each slice (a build
  *  behind the live lobby keeps to the lobby's budget while no loading bar is up: game/warmup.ts `behindSlice`). */
 export type SliceMs = number | (() => number);

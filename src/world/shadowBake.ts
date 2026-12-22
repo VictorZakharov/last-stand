@@ -2,6 +2,7 @@
 // still casters merged into one caster a side their faces cast. It names nothing of the page, so a room built in a
 // worker bakes its own there (#1506, roomPack/).
 import { Attribute, Geometry, type InstancedMesh, Mesh, type Node } from '../engine/api/index.ts';
+import { perfClock } from '../core/perfClock';
 import { bySide, casterMaterial, piecesOf, type Piece } from './breakableShadows';
 import { inShadowsOnly } from './culling';
 
@@ -39,14 +40,29 @@ function runsOf(pieces: Piece[], cut: boolean): Float32Array[] {
  * still go (`userData.noBake`: a breakable prop) is cast by its biome's breakables' casters (`breakableShadows.ts`).
  */
 export function bakeStaticShadows(group: Node, cut = false): void {
+  for (const _ of bakeStaticShadowsSteps(group, cut)) { /* each step at once */ }
+}
+
+/** how long a step of the bake goes on (ms) */
+const BAKE_MS = 1;
+
+/** `bakeStaticShadows`, a caster's few pieces a step (a battleground's, built behind the village). */
+export function* bakeStaticShadowsSteps(group: Node, cut = false): Generator<void, void, undefined> {
   group.updateMatrixWorld(true);
-  const pieces: Piece[] = [];
+  const casters: Mesh[] = [];
   group.traverse((o) => {
     const m = o as Mesh;
-    if (!m.isMesh || !m.castShadow || (m as InstancedMesh).isInstancedMesh || m.userData.noBake) return;
+    if (m.isMesh && m.castShadow && !(m as InstancedMesh).isInstancedMesh && !m.userData.noBake) casters.push(m);
+  });
+  const pieces: Piece[] = [];
+  let since = perfClock.now();
+  for (const m of casters) {
     pieces.push(...piecesOf(m));
     m.castShadow = false;
-  });
+    if (perfClock.now() - since < BAKE_MS) continue;
+    yield;
+    since = perfClock.now();
+  }
   for (const { side, shadowSide, pieces: ofSide } of bySide(pieces)) {
     const material = casterMaterial(side, shadowSide);
     for (const positions of runsOf(ofSide, cut)) {
@@ -56,6 +72,7 @@ export function bakeStaticShadows(group: Node, cut = false): void {
       inShadowsOnly(caster);
       caster.name = `${group.name} static shadow caster`;
       group.add(caster);
+      yield;
     }
   }
 }

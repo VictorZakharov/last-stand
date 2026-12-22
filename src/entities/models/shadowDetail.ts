@@ -39,9 +39,11 @@ const DETAIL: Record<Use, Detail> = {
   // (a foe's shadow caster: depth-only in the sun shadow map, softened over texels)
   foeShadow: { share: 0.2, error: 0.025, sloppy: 0.05 },
   // (GPU-instanced swarm mid LOD: nearby swarm foes right outside live rigs — preserves moss strands & fine silhouette)
-  swarm: { share: 0.16, error: 0.02, sloppy: 0.035 },
+  // (`most`: a copy is seen as small however finely its foe is sculpted. By the share alone a thousand husks of 34k
+  // drew 5.5M triangles, 4.4 ms of the lent 4080's GPU, where the 16k ones before them drew 2.3M in 3.2)
+  swarm: { share: 0.16, error: 0.02, sloppy: 0.035, most: 1400 },
   // (GPU-instanced swarm far LOD: clean 1-bone silhouette for distant crowds; tiny emissive accents stay crisp)
-  swarmFar: { share: 0.05, error: 0.055, sloppy: 0.085 },
+  swarmFar: { share: 0.05, error: 0.055, sloppy: 0.085, most: 450 },
   // (a hero's rungs, picked by how many pixels a centimetre of him covers: `heroLadder.ts`. The first at `far`'s
   // 4 mm, but by his looks as the rest are: made as `far` is, by his points alone and a grid where they gave up too
   // few, the nearest heroes lost what their colours and normals draw, a quiver's gold bands, an axe's lit edge, a

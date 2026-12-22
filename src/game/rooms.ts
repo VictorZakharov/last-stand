@@ -36,11 +36,13 @@ import { furnitureNode, showDeckPieces, showFurniture } from '../furniture/world
 import { arrangementOf, furnitureOf, turnsOf } from '../loot/decor';
 import { support } from '../furniture/game/furniture';
 import { homeDecor, showHomeDecor } from '../world/homeDecor';
+import { sayingStep } from './readyingSteps';
+import { SAYS } from './readyingWords';
 import { readyingWhile, whenWarm, type Progress } from './warm';
 import { furnitureLeft } from '../furniture/game/furnitureAhead';
 import { builtInSlices } from '../entities/models/steps';
 import { painted } from '../world/arena';
-import { PIPELINES, AHEAD, pipelinesReady } from '../engine/pipelinesAside';
+import { AHEAD, pipelinesReady } from '../engine/pipelinesAside';
 import { perfClock } from '../core/perfClock';
 import { markRoom } from '../world/roomMarks';
 import type { Board, RecordsShown } from '../world/rooms';
@@ -134,7 +136,7 @@ export const ROOM_BAR = { reports: true };
 /** the bar's share as a house's room and folk are built, as its pipelines compile and before its room shows, and how
  *  long it glides there (ms): a guess at the build, which tells no count of its pieces; the compiles are counted */
 const ROOM_BUILT = { share: 0.65, glideMs: 2000 };
-const ROOM_COMPILED = { from: 0.75, to: 0.95, every: 50 };
+const ROOM_COMPILED = { from: 0.75, to: 0.95 };
 const ROOM_FULL = { glideMs: 150, held: 100 };
 /** how long a room's opening goes on before its bar comes up (ms): one made ready within it is walked into with no bar.
  *  Brought up at once, the bar glided in and was held full 0.25 s at least, on top of the door's 0.9 s hold, for a room
@@ -177,9 +179,9 @@ function roomComing(id: RoomId, bar = true): Promise<void> | null {
     roomOpening(at, true);
     try {
       progress(ROOM_BUILT.share, ROOM_BUILT.glideMs);
-      await finishRoom(at, painted, ROOM_SLICE_MS);
+      await sayingStep(SAYS.room, () => finishRoom(at, painted, ROOM_SLICE_MS));
       timed('built');
-      for (const room of roomsOfScene(at)) await seatFolk(room);
+      await sayingStep(SAYS.folk, async () => { for (const room of roomsOfScene(at)) await seatFolk(room); });
       timed('folk seated');
       progress(ROOM_COMPILED.from);
       await AHEAD.handOver?.([G.arena.roomOf(at).group]);
@@ -245,14 +247,9 @@ const seatedAll = (id: RoomId): boolean =>
 
 /** The pipelines compiling waited for, the bar told how many of them are done. */
 async function compiled(progress: Progress): Promise<void> {
-  const most = Math.max(1, PIPELINES.compiling);
-  const { from, to, every } = ROOM_COMPILED;
-  const counted = setInterval(() => progress(from + (to - from) * (1 - PIPELINES.compiling / most)), every);
-  try {
-    await pipelinesReady(ROOM_PIPELINES_MOST);
-  } finally {
-    clearInterval(counted);
-  }
+  const { from, to } = ROOM_COMPILED;
+  await sayingStep(SAYS.shaders, () =>
+    pipelinesReady(ROOM_PIPELINES_MOST, (share) => progress(from + (to - from) * share)));
 }
 
 /** `go` once house `id`'s scene is ready to show (`roomComing`) and the Homestead's owned furniture built: at once

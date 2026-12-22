@@ -177,8 +177,17 @@ export function bootRecording({ mark, stallBlow, stallLobby, blinkExit, blinkFra
     if (!width || style.transform === 'none') return null;
     return 1 + new DOMMatrixReadOnly(style.transform).m41 / width;
   };
+  // The fight's loading bar as its page tells the engine to fill it: a build that says how it drew it
+  // (`src/ui/readyingDrawn.ts`) is read by its own word instead (`stopBootRecording`).
+  record.fightBar = [];
+  const readFightBar = (now) => {
+    const bar = document.getElementById('readying');
+    if (!bar?.classList.contains('on')) return;
+    record.fightBar.push({ at: now, bar: Number(bar.style.getPropertyValue('--p')) || 0 });
+  };
   const tick = (now) => {
     record.frames.push({ at: now, ms: now - last, tip: false, bar: barShare() });
+    readFightBar(now);
     last = now;
     if (!record.stopped) requestAnimationFrame(tick);
   };
@@ -256,6 +265,12 @@ export function fightWarm() {
   return !document.getElementById('readying') || performance.getEntriesByName('fight warm').length > 0;
 }
 
+/** Whether the fight's loading bar is gone, the run shown: a tree that builds its ground after its programs keeps it up
+ *  seconds past `fightWarm`. */
+export function fightBarGone() {
+  return !document.querySelector('#readying.on');
+}
+
 /** Whether the hero selection screen is up (a first visit opens on it; a tree from before it has none). */
 export function heroesShown() {
   const screen = document.getElementById('heroes');
@@ -309,6 +324,16 @@ export function changeHero() {
   window.__stalls.pressedWhat = 'Change hero';
   // (the village's hall of heroes is picked on the map, walked to and used)
   document.querySelector('.vm-name[data-use="heroes"]').click();
+}
+
+/** Sends the hero to `biome`'s portal by its name on the village's map (`--walk-in`). */
+export function goToPortal(biome) {
+  document.querySelector(`.vm-name[data-use="portal"][data-biome="${biome}"]`).click();
+}
+
+/** Whether a portal's card is up, its Start to be pressed. */
+export function portalCardShown() {
+  return document.getElementById('btn-start').checkVisibility();
 }
 
 /** Records when the hall of heroes showed after Change hero (`heroesShownAt`, the page's clock): its loading bar's end. */
@@ -371,10 +396,28 @@ export function stopBootRecording() {
   const warmUps = performance.getEntriesByType('measure')
     .filter((entry) => entry.name.startsWith('warm '))
     .map((entry) => ({ name: entry.name.slice('warm '.length), at: entry.startTime, ...entry.detail }));
+  // (what a loading bar before a fight waited on, step by step: `src/game/readyingSteps.ts`)
+  const readySteps = performance.getEntriesByType('measure')
+    .filter((entry) => entry.name.startsWith('ready '))
+    .map((entry) => ({ name: entry.name.slice('ready '.length), at: entry.startTime, ms: entry.duration }));
+  // (each scene pipeline compiled aside, from when it was asked for: `src/engine/pipelinesAside.ts`)
+  const pipelines = performance.getEntriesByType('measure')
+    .filter((entry) => entry.name.startsWith('pipeline '))
+    .map((entry) => ({ what: entry.name.slice('pipeline '.length), at: entry.startTime, ms: entry.duration }));
+  // (a fight readied on the way to its portal: when it began and when all of it was built, `src/game/fightAhead.ts`)
+  const readiedAhead = performance.getEntriesByType('mark')
+    .filter((entry) => entry.name.startsWith('fight in the '))
+    .map((entry) => ({ name: entry.name, at: entry.startTime }));
+  // (each loading bar before a fight as it was drawn, the longest it stood still: `src/ui/readyingDrawn.ts`)
+  const barsDrawn = performance.getEntriesByName('bar drawn')
+    .map((entry) => ({ at: entry.startTime, ...entry.detail }));
+  const begun = performance.getEntriesByName('run begun').map((entry) => entry.startTime);
+  const inRunAt = begun.find((at) => at >= (pressed ?? ran ?? Infinity)) ?? null;
   const paint = Object.fromEntries(paints);
-  const { goneAt = null, sparkAt, glides, origin, blinks, under } = record;
+  const { goneAt = null, sparkAt, glides, origin, blinks, under, fightBar } = record;
   const ends = { exit, goneAt, sparkAt, glides, origin, blinks, under, warm, pressed, ran, pressedWhat };
-  return { start, frames, changes: [], phases, longTasks, paint, files, maps, ...ends, warmUps };
+  const fight = { readySteps, readiedAhead, pipelines, inRunAt, barsDrawn, fightBar };
+  return { start, frames, changes: [], phases, longTasks, paint, files, maps, ...ends, warmUps, ...fight };
 }
 
 /** The boxes (css px) of the items shown in the lobby, each hovered for its tooltip: the hero's equipment slots,

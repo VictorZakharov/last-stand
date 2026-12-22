@@ -10,6 +10,7 @@
 import { Hit, InstancedMesh, Mat4, Mesh, Node, PointLight, Points, Raycaster, Vec3 } from '../engine/api/index.ts';
 import type { Obstacle } from '../types';
 import type { Updater } from './props';
+import { PropSquares } from './propSquares';
 import { simulates, hurtsProps } from '../net/role';
 import type { Player } from '../entities/player';
 import { burst, debris, smokePuff } from '../fx/particles';
@@ -174,6 +175,22 @@ function liveBreakables(): readonly Obstacle[] {
   return _breakables;
 }
 
+/** the breakables by the square of the floor, listed again as they change (`_breakRef`, `_breakRev`) */
+const squares = new PropSquares();
+let squaresRef: Obstacle[] | null = null;
+let squaresRev = -1;
+
+/** The breakables a body of `radius` at (x, z) might touch. */
+function breakablesNear(x: number, z: number, radius: number): readonly Obstacle[] {
+  const all = liveBreakables();
+  if (squaresRef !== _breakRef || squaresRev !== _breakRev) {
+    squaresRef = _breakRef;
+    squaresRev = _breakRev;
+    squares.clear();
+  }
+  return squares.near(all, x, z, radius);
+}
+
 /** Every prop a circle at (x, z) touches takes `amount`, once per call: a foe's blow or slam landing there, or a
  *  hero's area (`hurtPropsIn`). Where the fight is simulated alone (`hurtProp`). */
 export function hurtPropsNear(x: number, z: number, radius: number, amount: number, seen?: Set<Prop>): void {
@@ -199,7 +216,7 @@ export function hurtPropsNear(x: number, z: number, radius: number, amount: numb
  *  off the props, before it's pushed off one. Where the fight is simulated alone (`hurtProp`). */
 export function trampleProps(x: number, z: number, radius: number): void {
   if (radius < TRAMPLES_FROM) return;
-  const list = liveBreakables();
+  const list = breakablesNear(x, z, radius);
   if (list.length === 0) return;
   for (let i = 0; i < list.length; i++) {
     const o = list[i];

@@ -1,5 +1,6 @@
 // `lab ui`'s `readying` state (`../uiKit.ts` `Steps`): the fight's loading bar over the lobby.
 import { readyingBar, barPlaced, READYING_HOLD } from '../uiReadying';
+import { boxOf } from '../lab';
 import { plantsCaught, share } from '../uiKit';
 import type { Found, Steps } from '../uiKit';
 import type { Lab } from '../lab';
@@ -9,6 +10,8 @@ const LAID_OUT = 3;
 
 /** how far along the fight's loading bar is pictured, a share of its length */
 const READYING_SHARE = 0.4;
+/** what the line under the bar says as pictured */
+const STEP_SAID = 'Preparing the graphics: 12 of 25';
 /** how far the bar's fill may be off that, a share of its length */
 const READYING_SLACK = 0.02;
 /** the canary's plant: the label given the width of a letter (px of the lobby's scale), so it wraps */
@@ -24,12 +27,16 @@ function openReadying(): void {
   if (!bar) return;
   bar.classList.add('on');
   bar.style.setProperty('--p', String(READYING_SHARE));
+  const step = bar.querySelector('.rd-step');
+  if (step) step.textContent = STEP_SAID;
 }
 
 function closeReadying(): void {
   const bar = readyingBar();
   bar?.classList.remove('on');
   bar?.style.removeProperty('--p');
+  const step = bar?.querySelector('.rd-step');
+  if (step) step.textContent = '';
 }
 
 /**
@@ -56,6 +63,15 @@ async function readyingShown(canary: boolean, lab: Lab): Promise<Found> {
   const problems = [...placed.problems];
   if (Math.abs(along - READYING_SHARE) > READYING_SLACK) {
     problems.push(`readying: its fill is ${share(along, 1)}% along, painted ${share(READYING_SHARE, 1)}%`);
+  }
+  const step = bar.querySelector('.rd-step');
+  if (step) {
+    const said = boxOf(step);
+    const barFoot = boxOf(bar.querySelector('.rd-bar')!).bottom;
+    const panelFoot = boxOf(bar.querySelector('.rd-box')!).bottom;
+    const inside = said.height > 0 && said.top >= barFoot && said.bottom <= panelFoot;
+    lines.push(`  under it "${step.textContent}", ${inside ? '' : 'not '}between the bar and the panel's foot`);
+    if (!inside) problems.push('readying: the line under the bar is not drawn between it and the panel\'s foot');
   }
   return { lines, problems };
 }

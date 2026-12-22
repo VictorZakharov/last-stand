@@ -74,7 +74,7 @@ export const FOE_PLATES: Partial<Record<EnemyId, PlateWords>> = {
       { text: 'ridged horns', at: 0.04, side: 'right' },
       { text: 'torn wing', at: 0.25, side: 'left' },
       { text: 'hooked claws', at: 0.56, side: 'left' },
-      { text: 'clawed feet', at: 0.95, side: 'right' },
+      { text: 'clawed feet', at: 0.95, side: 'left' },
     ],
   },
   mossback: {

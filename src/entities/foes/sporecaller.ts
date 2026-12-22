@@ -1,5 +1,5 @@
 // The Sporecaller's model, registered for the game (its data: data/foes/sporecaller.ts).
-import { foeModels } from '../foeKit';
-import { buildSporecaller } from '../models/sporecaller';
+import { foeModelSteps } from '../foeKit';
+import { sporecallerSteps } from '../models/sporecaller';
 
-foeModels({ sporecaller: buildSporecaller });
+foeModelSteps({ sporecaller: sporecallerSteps });

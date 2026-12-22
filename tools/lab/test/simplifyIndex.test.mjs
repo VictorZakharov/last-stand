@@ -1,9 +1,10 @@
 // A rung of the ladder simplifies each connected part by no more than a share of its own least size: a staff's band
 // by a finer error than the body it's on, or kept whole; a speck smaller than the rung's error every way stays with
-// the rung's own, which lets it go (simplifyIndex.ts `partsBySize`, #1589).
+// the rung's own, which lets it go (simplifyIndex.ts `partsBySize`, #1589). And a crowd's copy is drawn from the fewer
+// of its two ways of being thinned (`simplifiedIndex`, #1677).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { partsBySize } from '../../../src/entities/models/simplifyIndex.ts';
+import { partsBySize, simplifiedIndex } from '../../../src/entities/models/simplifyIndex.ts';
 
 /** A box's eight corners and twelve triangles, its sides `size` (m), its corner at `at`, its points from `first`. */
 function box(size, at, first) {
@@ -71,4 +72,25 @@ test('parts joined by a shared point are judged as one', () => {
   const joined = Uint32Array.from(index);
   joined[36] = 0;
   assert.deepEqual(errorsOf(partsBySize(joined, positions, ERROR)), [[24, ERROR]]);
+});
+
+/** A simplifier whose two ways leave `fewer` and `sloppy` triangles, whatever they're given. */
+const leaving = ({ fewer, sloppy }) => ({
+  simplify: () => [new Uint32Array(fewer * 3), 0],
+  simplifySloppy: () => [new Uint32Array(sloppy * 3), 0],
+  getScale: () => 1,
+});
+/** the triangles left of a piece of 10,000 aimed at 1,000 */
+const leftOf = (ways) => {
+  const detail = { share: 0.1, error: 0.02, sloppy: 0.035 };
+  return simplifiedIndex(leaving(ways), new Uint32Array(30_000), new Float32Array(9), detail).length / 3;
+};
+
+test('a piece that gave up few triangles is thinned by the grid instead', () => {
+  assert.equal(leftOf({ fewer: 6000, sloppy: 900 }), 900);
+});
+
+test('the grid is not taken where it leaves more than the first way did', () => {
+  // (the Barkhide Hulk's bark: 3,800 left the first way, 11,200 by the grid, which was taken)
+  assert.equal(leftOf({ fewer: 3800, sloppy: 8000 }), 3800);
 });

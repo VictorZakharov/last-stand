@@ -1803,6 +1803,24 @@ export class Engine {
         return ret !== 0;
     }
     /**
+     * The last frame's rows (`Engine::seen_rows`), six numbers each: the row as a pixel names it, its mesh's id, its
+     * material's and where it stands. Read right after the frame that asked, before another is drawn.
+     * @returns {Float64Array}
+     */
+    seen_rows() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.engine_seen_rows(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var v1 = getArrayF64FromWasm0(r0, r1).slice();
+            wasm.__wbindgen_export3(r0, r1 * 8, 8);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
      * The light in the air, as a game states it (`Gpu::set_air`: `AIR_FLOATS` numbers).
      * @param {Float32Array | number[]} numbers
      */
@@ -2343,6 +2361,26 @@ export class Engine {
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             var v1 = getArrayF64FromWasm0(r0, r1).slice();
             wasm.__wbindgen_export3(r0, r1 * 8, 8);
+            return v1;
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * What the last frame drawn in look 13, 14 or 15 shows, pixel by pixel (`Gpu::take_seen`); none until it's back.
+     * @returns {Float32Array | undefined}
+     */
+    take_seen() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
+            wasm.engine_take_seen(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            let v1;
+            if (r0 !== 0) {
+                v1 = getArrayF32FromWasm0(r0, r1).slice();
+                wasm.__wbindgen_export3(r0, r1 * 4, 4);
+            }
             return v1;
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
@@ -2990,6 +3028,14 @@ export class SwarmKept {
         wasm.swarmkept_ensure_obstacles(this.__wbg_ptr, n);
     }
     /**
+     * A wall of any shape: its reach at `n` even angles written at `ptr_wall_reach`, then `wall_written` (0: the
+     * step's own wall).
+     * @param {number} n
+     */
+    ensure_wall(n) {
+        wasm.swarmkept_ensure_wall(this.__wbg_ptr, n);
+    }
+    /**
      * @returns {number}
      */
     featured_count() {
@@ -3358,6 +3404,13 @@ export class SwarmKept {
     /**
      * @returns {number}
      */
+    ptr_wall_reach() {
+        const ret = wasm.swarmkept_ptr_wall_reach(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
     ptr_yaw() {
         const ret = wasm.swarmkept_ptr_yaw(this.__wbg_ptr);
         return ret >>> 0;
@@ -3446,6 +3499,9 @@ export class SwarmKept {
      */
     tune(slow, ground_rate, keep_bias, walk_from, idle_period, grid_half, grid_pad, space_share, space_most, space_damp, idle_under) {
         wasm.swarmkept_tune(this.__wbg_ptr, slow, ground_rate, keep_bias, walk_from, idle_period, grid_half, grid_pad, space_share, space_most, space_damp, idle_under);
+    }
+    wall_written() {
+        wasm.swarmkept_wall_written(this.__wbg_ptr);
     }
 }
 if (Symbol.dispose) SwarmKept.prototype[Symbol.dispose] = SwarmKept.prototype.free;
@@ -4628,7 +4684,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_6894(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_6922(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -5045,8 +5101,8 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 1982, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_6866);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 1983, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_6894);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0) {
@@ -5109,14 +5165,14 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_6894(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_6894(arg0, arg1, arg2, arg3);
+function __wasm_bindgen_func_elem_6922(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_6922(arg0, arg1, arg2, arg3);
 }
 
-function __wasm_bindgen_func_elem_6866(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_6894(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_6866(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_6894(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {

@@ -37,7 +37,7 @@ export function readCtx2d(c: HTMLCanvasElement): CanvasRenderingContext2D {
   return c.getContext('2d', { willReadFrequently: true })!;
 }
 
-function toTexture(canvas: HTMLCanvasElement, srgb: boolean, u = 1, v = u): CanvasTexture {
+export function toTexture(canvas: HTMLCanvasElement, srgb: boolean, u = 1, v = u): CanvasTexture {
   const t = new CanvasTexture(canvas);
   t.wrapS = t.wrapT = RepeatWrapping;
   t.repeat.set(u, v);
@@ -164,6 +164,8 @@ export const marble = (seed: number, cells: number): PBRCanvases => pbrCanvases(
 export const slate = (seed: number, courses: number, blocks: number): PBRCanvases => pbrCanvases('slate', seed, courses, blocks);
 /** Weathered rock, cracked, mossy and crusted with lichen, a tile a metre (boulders, standing stones). */
 export const rock = (seed: number): PBRCanvases => pbrCanvases('rock', seed);
+/** A crust of basalt over lava, a tile half a metre; how near a seam a point lies in its roughness map's blue (`userData.molten`). */
+export const lavaCrust = (): PBRCanvases => pbrCanvases('lavaCrust');
 export const shale = (): PBRCanvases => pbrCanvases('shale');
 export const granite = (seed: number): PBRCanvases => pbrCanvases('granite', seed);
 /** Weathered limestone, pitted, streaked by the rain and cracked, a tile a metre (the crypt's carved stone). */
@@ -177,6 +179,7 @@ export const floorboards = (): PBRCanvases => pbrCanvases('floorboards');
 export const limewash = (): PBRCanvases => pbrCanvases('limewash');
 /** Hammered iron, shallow dents side by side (the stash's chest's straps). */
 export const hammered = (): PBRCanvases => pbrCanvases('hammered');
+export const herringbone = (): PBRCanvases => pbrCanvases('herringbone');
 export const burlap = (): PBRCanvases => pbrCanvases('burlap');
 export const forestFloor = (): PBRCanvases => pbrCanvases('forestFloor');
 /** Bare earth: clumpy soil and grit, no litter (where the crypt's dead trees grow). */
@@ -184,6 +187,8 @@ export const soil = (): PBRCanvases => pbrCanvases('soil');
 export const bark = (): PBRCanvases => pbrCanvases('bark');
 /** the heroes' materials: neutral albedo, tinted by the material's colour */
 export const leather = (): PBRCanvases => pbrCanvases('leather');
+/** skin dried onto sinew, its fibres along v (the undead) */
+export const driedHide = (): PBRCanvases => pbrCanvases('driedHide');
 export const oiled = (): PBRCanvases => pbrCanvases('oiled');
 /** bare skin: fine wrinkles and pores (the fingers a glove leaves bare) */
 export const skin = (): PBRCanvases => pbrCanvases('skin');

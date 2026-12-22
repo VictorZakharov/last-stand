@@ -764,6 +764,9 @@ export interface Model {
   root: Node;
   kit: MaterialKit;
   animate(st: AnimState): void;
+  /** its body gone limp (`entities/corpse.ts`), once its joints are placed each frame, `since` s after it fell: what
+   *  its hands hold let down to the ground */
+  limp?: (since: number) => void;
   height: number;
   /** cast origin (staff tip / orb) */
   tip?: Node;

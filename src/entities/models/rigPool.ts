@@ -4,11 +4,13 @@
 // an outline/ragdoll/toss) borrow a pre-built rig from the pool in O(1) and return it without ever calling dispose().
 import { type Color, type Mesh, Node, type SkinnedMesh } from '../../engine/api/index.ts';
 import { G } from '../../state';
-import { buildModel } from './index';
+import { modelSteps } from './index';
+import { built, OpenBuild } from './steps';
 import { readyHulls, reachOf, type Reach } from './hulls';
 import { applyShadowDetail } from '../../core/quality';
-import { joinCrowd, type CrowdBody } from './crowd';
+import { joinCrowd, mergeAhead, type CrowdBody } from './crowd';
 import { legLength, type LegIK } from './ik';
+import { SWARM_AHEAD } from './swarmAhead';
 import { ensureSwarmKind } from './swarmBank';
 import type { CrowdBody as EngineCrowdBody } from '../../engine/crowd';
 import type { EnemyId } from '../../data/enemies';
@@ -64,13 +66,15 @@ export interface KindTemplate {
 const pools = new Map<EnemyId, PooledRig[]>();
 const templates = new Map<EnemyId, KindTemplate>();
 
-function createRig(type: EnemyId, modelId: string): PooledRig {
-  const model = buildModel(modelId);
+const createRig = (type: EnemyId, modelId: string): PooledRig => built(rigSteps(type, modelId));
+
+/** A rig of `type` built, a piece a step (steps.ts): only a kind's first has more than a few. */
+function* rigSteps(type: EnemyId, modelId: string): Generator<void, PooledRig, undefined> {
+  const model = yield* modelSteps(modelId);
   const baseScale = model.root.scale.x || 1;
   const obj = new Node();
   obj.name = `${type}:pool`;
   obj.add(model.root);
-  readyHulls(model.root);
   applyShadowDetail(obj);
 
   const baseEdge = model.kit.u.uEdge.value.clone();
@@ -94,7 +98,9 @@ function createRig(type: EnemyId, modelId: string): PooledRig {
     casts: true,
     get castsShadow() { return this.casts; },
   };
+  yield* mergeAhead(crowdBody);
   joinCrowd(crowdBody);
+  readyHulls(model.root);
 
   model.root.visible = false;
   obj.visible = false;
@@ -128,6 +134,43 @@ function resetRigState(rig: PooledRig): void {
   u.uEdge.value.copy(rig.baseEdge);
 }
 
+/** the kinds' first builds under way, each stepped ahead of its need (`kindAhead`) */
+const building = new Map<EnemyId, OpenBuild<KindTemplate>>();
+
+/** A kind's template built (its first rig, its pose bank), a piece a step. */
+function* templateSteps(type: EnemyId, modelId: string): Generator<void, KindTemplate, undefined> {
+  const first = yield* rigSteps(type, modelId);
+  yield;
+  if (SWARM_AHEAD.steps) yield* SWARM_AHEAD.steps(type, first.crowdBody);
+  const swarmReady = ensureSwarmKind(type, first.crowdBody);
+  yield;
+  const tpl: KindTemplate = {
+    type,
+    height: first.model.height,
+    baseScale: first.baseScale,
+    legLen: legLength(first.model),
+    reach: reachOf(first.model.root),
+    model: first.model,
+    swarmReady,
+  };
+  templates.set(type, tpl);
+  pools.set(type, [first]);
+  building.delete(type);
+  return tpl;
+}
+
+function buildOf(type: EnemyId, modelId: string): OpenBuild<KindTemplate> {
+  let build = building.get(type);
+  if (!build) building.set(type, build = new OpenBuild(templateSteps(type, modelId)));
+  return build;
+}
+
+/** Kind `type`'s template made ahead of its first foe, a piece a step (none once it's made): a foe spawned meanwhile
+ *  has what's left of it made at once (`ensureKindTemplate`). */
+export function* kindAhead(type: EnemyId, modelId: string): Generator<void, void, undefined> {
+  if (!templates.has(type)) yield* buildOf(type, modelId).ahead();
+}
+
 /** Ensures a foe kind's template metadata & GPU pose bank are baked once (builds 1 reusable pooled rig). */
 export function ensureKindTemplate(type: EnemyId, modelId: string): KindTemplate {
   const existing = templates.get(type);
@@ -142,21 +185,7 @@ export function ensureKindTemplate(type: EnemyId, modelId: string): KindTemplate
     return existing;
   }
 
-  const first = createRig(type, modelId);
-  const swarmReady = ensureSwarmKind(type, first.crowdBody);
-  const reach = reachOf(first.model.root);
-  const tpl: KindTemplate = {
-    type,
-    height: first.model.height,
-    baseScale: first.baseScale,
-    legLen: legLength(first.model),
-    reach,
-    model: first.model,
-    swarmReady,
-  };
-  templates.set(type, tpl);
-  pools.set(type, [first]);
-  return tpl;
+  return buildOf(type, modelId).finish();
 }
 
 export type RigBorrowMode = 'paced' | 'urgent' | 'unbounded';

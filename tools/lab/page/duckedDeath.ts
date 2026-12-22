@@ -6,7 +6,7 @@
 // one's does, and it must be shown over the floor about as long. `--canary` plants each fault in turn
 // (`DUCKED_DEATH`: let fall limp from under the floor, and left in the ground), which must each be caught. A tree
 // without it (main) measures as it is.
-import { boundsOf, Box3, Vec3 } from './sceneApi.ts';
+import { Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
 import type { Enemy } from '../../../src/entities/enemy';
 import { G } from '../../../src/state';
@@ -43,19 +43,20 @@ const TRAVEL_SLACK = 1;
  *  was shown over the floor, and the farthest its place went from where it died (m, along the floor). */
 interface Fall { peak: number; deepest: number; shown: number; travel: number }
 
-/** The highest a point of `foe`'s body is over the floor under it now (m), and its lowest. */
+/** The highest a point of `foe`'s body is over the floor under it now (m), and its lowest: of its joints as posed,
+ *  or as it lies limp. (Never of what it holds: drawn, a staff held out before him stood 0.4 m higher as the blow
+ *  rocked him back, and only the ducked one was read so, the standing one going limp at once.) */
 function heightsOf(foe: Enemy): { high: number; low: number } {
   const ragdoll = foe.corpse?.ragdoll;
   const floor = groundHeight(foe.pos.x, foe.pos.z);
-  if (!ragdoll) {
-    foe.obj.updateMatrixWorld(true);
-    const box = boundsOf(foe.obj, new Box3(), true);
-    return { high: box.max.y - floor, low: box.min.y - floor };
-  }
+  const joints = foe.model.joints;
+  if (!joints) throw new Error('lab: the sporecaller has no joints to read');
+  if (!ragdoll) foe.obj.updateMatrixWorld(true);
   let high = -Infinity;
   let low = Infinity;
   for (let i = 0; i < RAGDOLL_POINTS.length; i++) {
-    const y = ragdoll.point(i, _point).y - floor;
+    const point = ragdoll ? ragdoll.point(i, _point) : joints[RAGDOLL_POINTS[i]].getWorldPosition(_point);
+    const y = point.y - floor;
     high = Math.max(high, y);
     low = Math.min(low, y);
   }
@@ -82,10 +83,11 @@ async function killedOne(lab: Lab, ducked: boolean): Promise<Fall> {
     await lab.step(DOWN_FRAMES, undefined, () => { foe.cd = 99; });
     if (foe.duckedTop === null) throw new Error('lab: the sporecaller came up before it was killed');
   }
-  const deepest = heightsOf(foe).low;
+  const { high: stood, low: deepest } = heightsOf(foe);
   foe.takeDamage(foe.life + foe.maxLife * OVERKILL, { type: 'physical', from: hero.pos.clone(), by: hero });
   const died = foe.pos.clone();
-  let peak = -Infinity;
+  // (the standing one's as it stood too: the ducked one comes up to that before it falls)
+  let peak = ducked ? -Infinity : stood;
   let shown = 0;
   let travel = 0;
   for (let frame = 0; frame < FALL_FRAMES && foe.corpse; frame++) {

@@ -15,7 +15,7 @@ export const FOES: FoeFile = {
     },
     note: {
       role: 'Bruiser',
-      does: 'A slow, shambling corpse with a long reach and a heavy blow. It walks straight at you and swings once in range.',
+      does: 'A slow, shambling skeleton with a long reach and a heavy blow. It walks straight at you and swings once in range.',
       strengths: ['Hits hard for a common foe and takes a while to bring down.', 'Its reach is longer than it looks.'],
       weaknesses: ['Slow on its feet: you can kite it forever.', 'Its swing has a clear wind-up you can step out of.'],
       beat: ['Step back as its arm rises, then punish the recovery.', 'Deal with the fast foes around it first; it will arrive later.', 'Ranged heroes: walk backwards and keep shooting.'],

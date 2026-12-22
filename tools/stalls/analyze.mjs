@@ -1,6 +1,7 @@
 // What a measure of the stalls found (tools/stalls): the page's frames and the trace's Skia program links put on one
 // clock, each stall with the programs built in it, the tasks they were built inside, and what the page changed just
 // before it.
+import { fightBarsOf } from './fightBar.mjs';
 import { gpuWaitsIn } from './gpuWaits.mjs';
 import { jsIn, jsSamples, jsUnder } from './profile.mjs';
 
@@ -56,6 +57,18 @@ const WAITING_THREADS = new Set(['GpuVSyncThread']);
 const PAGE_OWN_WORK = new Set(['FunctionCall', 'EvaluateScript', 'CommandBufferService:PutChanged']);
 /** Skia's own events, listed as the programs built rather than as tasks */
 const SKIA_EVENTS = new Set(['driver_link_program', 'driver_compile_shader']);
+
+/** a step of the way into a run this long (ms) has its JS listed (`--js`), and how many times a phase's functions */
+const READY_STEP_LISTED = 300;
+const READY_STEP_SHOWN = 3;
+
+/** The steps of the way into a run (`page.mjs`), each long one with what the page's JS did in it (`--js`). */
+function readyStepsOf(steps, samples) {
+  return steps.map((step) => {
+    if (step.ms < READY_STEP_LISTED || !samples.length) return step;
+    return { ...step, js: jsIn(samples, step.at, step.at + step.ms, 1, READY_STEP_SHOWN) };
+  });
+}
 
 /** The page's time (ms) of a trace time (µs), given the mark's trace time and the page's time at it. */
 const onPageClock = (ts, markTs, pageStart) => (ts - markTs) / 1000 + pageStart;
@@ -718,6 +731,35 @@ function loadingFramesOf(record, traced, from, revealedAt, listedMs) {
     bar: barOf(frames, record.paint['first-contentful-paint'], revealedAt) };
 }
 
+/** the phase of a return's walk to its portal (`boot.mjs`, `--walk-in`) */
+export const WALK_IN = 'walking to the portal';
+
+/** The frames of the walk to the portal (`--walk-in`): how long it was, their summary (`frameSummary`), their 99th
+ *  percentile and how many missed the screen's refresh (its median frame, as the walk's most are on time); null with no
+ *  walk. */
+function walkInOf(record) {
+  // (the last: a walk that never set off is begun again)
+  const at = record.phases.findLastIndex((phase) => phase.name === WALK_IN);
+  if (at < 0) return null;
+  const from = record.phases[at].at;
+  const to = record.phases[at + 1]?.at ?? Infinity;
+  const frames = record.frames.filter((frame) => frame.at - frame.ms >= from && frame.at <= to);
+  const refresh = frameSummary(frames).median;
+  const missed = frames.filter((frame) => frame.ms >= refresh * MISSED_SHARE);
+  const lost = missed.reduce((sum, frame) => sum + frame.ms - refresh, 0);
+  const sorted = frames.map((frame) => frame.ms).sort((a, b) => a - b);
+  // (how late the frames of each second before he was there were in all, the last first: two walks from one place end
+  // alike, however long each took to set off)
+  const end = frames.at(-1)?.at ?? from;
+  const lateBySecond = Array.from({ length: Math.ceil((end - from) / 1000) }, () => 0);
+  for (const frame of missed) lateBySecond[Math.floor((end - frame.at) / 1000)] += frame.ms - refresh;
+  return {
+    lateBySecond, at: from, ms: to - from, count: frames.length, median: refresh, p99: atShare(sorted, 0.99),
+    longest: atShare(sorted, 1),
+    missed: missed.length, lost,
+  };
+}
+
 /** The frames held up `listedMs` or longer from Start (`startedAt`) to `end`, its loading bar's and the run's, each
  *  with what was busy through it (`stallOf`), `at` in seconds from Start. */
 function runStallsOf(record, traced, startedAt, end, listedMs) {
@@ -1128,5 +1170,11 @@ export function analyzeBoot(record, events, mark, sourceOf = () => null, listedM
     pressedWhat: record.pressedWhat ?? 'Start',
     startedAt,
     warmUps: record.warmUps ?? [],
+    walkIn: walkInOf(record),
+    readySteps: readyStepsOf(record.readySteps ?? [], traced.samples),
+    readiedAhead: record.readiedAhead ?? [],
+    pipelines: record.pipelines ?? [],
+    fightBars: fightBarsOf(record, startedAt),
+    inRunAt: record.inRunAt ?? null,
   };
 }

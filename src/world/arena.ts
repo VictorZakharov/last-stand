@@ -14,7 +14,7 @@ import { groundHeight, setRelief } from './ground';
 import type { GameScreen } from '../core/screen';
 import { rigMorePointLights, rigPointLights } from '../core/webgpu';
 import { castBreakablesAsOne, type BreakableShadows } from './breakableShadows';
-import { bakeStaticShadows, drawStillShadows, envMap, lampFaceDrawn, lampShadowsAsked, nextLampFace, type Biome, type BiomeBuilder, type BiomeLook } from './props';
+import { bakeStaticShadows, bakeStaticShadowsSteps, drawStillShadows, envMap, lampFaceDrawn, lampShadowsAsked, nextLampFace, type Biome, type BiomeLook } from './props';
 import { mergeStillSteps } from './stillMerge';
 import { countGhosts, depthOfWhatStaysWhole } from '../core/seeThrough';
 import { GHOST_COUNT_LAYER } from '../core/layers';
@@ -24,11 +24,11 @@ import { holdMoonShadow } from './moonShadow';
 import { SKY_LIGHT_FAR, skyLightDir } from './skyClock';
 import { hallDoorway } from './hallPortal';
 import { addDoorway, cullByDoorways } from './doorways';
-import { buildCrypt, buildCryptSteps } from './crypt';
-import { buildForest } from './forest';
+import { buildCryptSteps } from './crypt';
+import { buildForestSteps } from './forest';
 import type { Obstacle } from '../types';
 import { sortColumnsAsOne, villageDaylight, villageSteps, type Village } from './village';
-import { builtInSlices } from '../entities/models/steps';
+import { builtInSlices, OpenBuild } from '../entities/models/steps';
 import { buildHeroHall } from './heroHall';
 import { sceneSteps, stepsOf, type BuildSteps, type RoomBuild } from './houses';
 import { type Room } from './rooms';
@@ -38,6 +38,7 @@ import { sceneOf } from '../data/houses';
 import type { RoomId } from '../data/houses';
 import { restoreProps, state as propState } from './destructible';
 import { emit } from '../events';
+import { isCoop } from '../net/role';
 import { G } from '../state';
 import { stumpPreloaded } from './stump';
 import type { Seat } from './seats';
@@ -46,7 +47,10 @@ import { markRoom } from './roomMarks';
 export { groundHeight };
 export type { Portal } from './props';
 
-const BUILDERS: Record<BiomeId, BiomeBuilder> = { crypt: buildCrypt, forest: buildForest };
+/** each biome's builder, a piece a step (the crypt's props a run's own, by its seed) */
+const BUILDERS: Record<BiomeId, (group: Node, seed?: number) => Generator<void, Biome, undefined>> = {
+  crypt: buildCryptSteps, forest: (group) => buildForestSteps(group),
+};
 
 /** A biome's build told how far along it will be once the step about to run is done (0 to 1), and how long that step
  *  is guessed to take (ms): game/biomeReady.ts glides the fight's bar through it. */
@@ -107,56 +111,54 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   const builtBiomes = (): BiomeId[] => BIOME_IDS.filter((id) => places[id]);
   /** the last seed rolled for each built biome (`rollProps`), avoiding a duplicate roll when `readyBiome` already rolled `nextSeed` */
   const rolledSeeds = new Map<BiomeId, number>();
-  /** Biome `id` built into its group and put in the scene, hidden. */
-  async function buildPlace(id: BiomeId, step: BuildStep = () => undefined, seed?: number): Promise<void> {
-    // (what a worker sculpts for a biome meanwhile: the forest's stump)
-    await stumpPreloaded();
-    // one place at a time, letting the page paint between them (a window moved to another monitor stays black until
-    // the main thread is free), and between its build and its wall's seal (on a phone the arena's build froze the
-    // loading screen 1 s at a time: on a CPU slowed six times the crypt's build was 3 s, the walls' seals 3.7); each
-    // step told before it, with its guessed time, so the fight's bar glides through it (game/biomeReady.ts)
-    const steps = buildSteps(id);
-    step(steps.build, guessMs());
-    await painted();
+  /** a fight biome's build under way: its steps, and who's told how far along it is (none while it goes on behind the
+   *  village) */
+  interface PlaceBuild { steps: OpenBuild<void>; told: BuildStep | null; at: [share: number, glideMs: number] | null }
+  /**
+   * Biome `id` built into its group and put in the scene, hidden, a piece a step: its builder's, its wall's seal, its
+   * still shadows' bake (built whole on a phone the arena froze the loading screen 1 s at a time: on a CPU slowed six
+   * times the crypt's build was 3 s, the walls' seals 3.7). Each stage is told before it begins, with its guessed
+   * time, so the fight's bar glides through it (game/biomeReady.ts).
+   */
+  function* placeSteps(id: BiomeId, tell: BuildStep, seed?: number): Generator<void, void, undefined> {
+    const shares = buildSteps(id);
+    tell(shares.build, guessMs());
+    yield;
     const group = new Node();
     group.name = id;
     let at = performance.now();
-    let b: Biome;
-    if (id === 'crypt') {
-      let paused = 0;
-      const pause = async (): Promise<void> => {
-        const from = performance.now();
-        await painted();
-        paused += performance.now() - from;
-      };
-      b = await builtInSlices(buildCryptSteps(group, seed), pause, BIOME_SLICE_MS);
-      if (seed !== undefined) rolledSeeds.set(id, seed);
-      const buildMs = performance.now() - at - paused;
-      performance.measure(`arena ${id} build`, { start: at });
-      step(steps.seal, buildMs * SEAL_OF_BUILD[id]);
-    } else {
-      b = BUILDERS[id](group);
-      const buildMs = performance.now() - at;
-      performance.measure(`arena ${id} build`, { start: at });
-      step(steps.seal, buildMs * SEAL_OF_BUILD[id]);
+    const steps = BUILDERS[id](group, seed);
+    let buildMs = 0, b: Biome;
+    for (;;) {
+      const since = performance.now();
+      const step = steps.next();
+      buildMs += performance.now() - since;
+      if (step.done) { b = step.value; break; }
+      yield;
     }
-    const buildMs = performance.now() - at;
-    await painted();
+    if (id === 'crypt' && seed !== undefined) rolledSeeds.set(id, seed);
+    performance.measure(`arena ${id} build`, { start: at });
+    tell(shares.seal, buildMs * SEAL_OF_BUILD[id]);
+    yield;
     at = performance.now();
-    b.wall.seal();
+    yield* b.wall.sealing();
     performance.measure(`arena ${id} seal`, { start: at });
-    step(steps.bake, buildMs * BAKE_OF_BUILD);
-    await painted();
+    tell(shares.bake, buildMs * BAKE_OF_BUILD);
+    yield;
     at = performance.now();
-    bakeStaticShadows(group);
+    yield* bakeStaticShadowsSteps(group);
     const breakables = castBreakablesAsOne(group);
+    yield;
     trimShadowCasters(group, shadowCameraFor(moon, b.look));
     performance.measure(`arena ${id} bake`, { start: at });
+    yield;
     group.visible = false;
     group.matrixAutoUpdate = false;
     b.setCalm(calm);
     scene.add(group);
     places[id] = { group, b, breakables };
+    rigMorePointLights(group);
+    if (import.meta.env.DEV) checkLights([placeOf('village').group, group]);
   }
   /** the village's build on this device (ms), the guess at a biome's before one is built (`guessMs`) */
   let villageBuildMs = 0;
@@ -293,21 +295,43 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   }
   if (import.meta.env.DEV) checkLights(groups);
 
-  /** the biomes being built, each its build (`buildBiome`) */
-  const building = new Map<BiomeId, Promise<void>>();
-  /** Biome `id` built, as a run first needs it (game/biomeReady.ts), its place rigged and checked as the boot's are. */
-  function buildBiome(id: BiomeId, step?: BuildStep, seed?: number): Promise<void> {
-    if (places[id]) return Promise.resolve();
+  /** the biomes being built, each its build (`buildBiome`, `biomeAhead`) */
+  const building = new Map<BiomeId, PlaceBuild>();
+  /** Biome `id`'s build, one for all who want it, begun with `seed`'s props if it isn't under way. */
+  function placeBuild(id: BiomeId, seed?: number): PlaceBuild {
     let build = building.get(id);
     if (!build) {
-      build = buildPlace(id, step, seed).then(() => {
-        const group = placeOf(id).group;
-        rigMorePointLights(group);
-        if (import.meta.env.DEV) checkLights([placeOf('village').group, group]);
-      }).finally(() => building.delete(id));
+      const tell: BuildStep = (share, glideMs) => {
+        build!.at = [share, glideMs];
+        build!.told?.(share, glideMs);
+      };
+      build = { steps: new OpenBuild(placeSteps(id, tell, seed)), told: null, at: null };
       building.set(id, build);
     }
     return build;
+  }
+  /** Biome `id` built, as a run first needs it (game/biomeReady.ts), its place rigged and checked as the boot's are:
+   *  what's left of its build where it was begun behind the village (`biomeAhead`), the page painting between its
+   *  slices (a window moved to another monitor stays black until the main thread is free). */
+  async function buildBiome(id: BiomeId, step?: BuildStep, seed?: number): Promise<void> {
+    if (places[id]) return;
+    // (what a worker sculpts for a biome meanwhile: the forest's stump)
+    await stumpPreloaded();
+    const build = placeBuild(id, seed);
+    if (step) {
+      build.told = step;
+      if (build.at) step(...build.at);
+    }
+    await painted();
+    await builtInSlices(build.steps.ahead(), painted, BIOME_SLICE_MS);
+    building.delete(id);
+  }
+  /** Biome `id`'s build a piece a step, for the queue behind the village (game/fightAhead.ts), once its stump is
+   *  sculpted: a run that needs it meanwhile finishes it (`buildBiome`). */
+  function* biomeAhead(id: BiomeId, seed?: number): Generator<void, void, undefined> {
+    if (places[id]) return;
+    yield* placeBuild(id, seed).steps.ahead();
+    building.delete(id);
   }
 
   /** the run's biome (the one a portal or a co-op host chose), and the place shown */
@@ -521,6 +545,8 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     setHour(h: number) { hour = h; },
     /** a place's own pieces (hidden while another is shown): what the warm-up leaves out or shows */
     groupOf(id: PlaceId): Node { return placeOf(id).group; },
+    /** the village's own places, the hall of heroes' room and the houses' with it: what no fight draws */
+    villagePlaces: new Set<Node>([villageGroup, hallGroup, ...roomGroups]) as ReadonlySet<Node>,
     /** what stands where the player is now: a house's room, the hall of heroes' room or the place shown */
     shownGroup,
     /** what's wrong with which places are shown, read as the frame would draw them (none: the shown one alone) */
@@ -528,6 +554,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     /** whether biome `id` is built (a run's biome is built as a run first needs it) */
     biomeBuilt(id: BiomeId): boolean { return Boolean(places[id]); },
     buildBiome,
+    biomeAhead,
     setCalm(v: number) {
       calm = v;
       for (const id of builtBiomes()) placeOf(id).b.setCalm(v);
@@ -546,8 +573,9 @@ export async function buildArena(scene: World, renderer: GameScreen) {
         applyShade();
       }
       if (import.meta.env.DEV) checkPlaces();
-      // (what goes on in the houses whether they're shown or not: the tavern's keeper at his work)
-      for (const r of scenes) r.always?.(dt);
+      // (what goes on in the houses whether they're shown or not: the tavern's keeper at his work; but not while a
+      // hero alone is away at a battle, where it took 0.2 to 0.3 ms of a frame with a thousand foes in it)
+      if (shown === 'village' || isCoop()) for (const r of scenes) r.always?.(dt);
       if (!draw) return;
       if (room) rooms[room]!.update(dt, t);
       else if (hallShown) hall.update(dt, t); else active.update(dt, t);

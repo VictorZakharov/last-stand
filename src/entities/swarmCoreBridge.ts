@@ -113,6 +113,8 @@ const kindIds = new Map<string, number>();
 
 let lastObsRef: unknown = null;
 let lastObsRev = -1;
+/** the arena's wall the kept swarm was last handed */
+let lastWall: unknown = null;
 let lastReliefStamp = -1;
 let lastFlowT = -1;
 let lastFlowN = 0;
@@ -345,6 +347,15 @@ function syncArenaToCore(): void {
       of[i] = (o.prop ? OBS_PROP : 0) | (o.prop?.broken ? OBS_BROKEN : 0);
     }
     c.rebuild_obstacle_grid();
+  }
+
+  // (its wall as it bounds the floor: an octagon at its furthest corner let foes 1.6 m into the stone)
+  const { wall } = G.arena;
+  if (wall && wall !== lastWall) {
+    lastWall = wall;
+    c.ensure_wall(wall.reaches.length);
+    new Float32Array(memory!.buffer, c.ptr_wall_reach(), wall.reaches.length).set(wall.reaches);
+    c.wall_written();
   }
 
   // 2. Arena static relief (heights + prebaked slopes uploaded once per biome load)

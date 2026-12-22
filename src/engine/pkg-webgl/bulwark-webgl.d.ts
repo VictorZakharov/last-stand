@@ -604,6 +604,11 @@ export class Engine {
      */
     screen_hdr(): boolean;
     /**
+     * The last frame's rows (`Engine::seen_rows`), six numbers each: the row as a pixel names it, its mesh's id, its
+     * material's and where it stands. Read right after the frame that asked, before another is drawn.
+     */
+    seen_rows(): Float64Array;
+    /**
      * The light in the air, as a game states it (`Gpu::set_air`: `AIR_FLOATS` numbers).
      */
     set_air(numbers: Float32Array | number[]): void;
@@ -837,6 +842,10 @@ export class Engine {
      */
     take_clock_times(): Float64Array;
     /**
+     * What the last frame drawn in look 13, 14 or 15 shows, pixel by pixel (`Gpu::take_seen`); none until it's back.
+     */
+    take_seen(): Float32Array | undefined;
+    /**
      * A panel's picture `width` by `height` of the UI's pixels (a negative width: none).
      */
     ui_content(id: number, width: number, height: number): void;
@@ -1046,6 +1055,11 @@ export class SwarmKept {
     ensure_cap(need: number): number;
     ensure_flow(n: number, cell: number, half: number): void;
     ensure_obstacles(n: number): void;
+    /**
+     * A wall of any shape: its reach at `n` even angles written at `ptr_wall_reach`, then `wall_written` (0: the
+     * step's own wall).
+     */
+    ensure_wall(n: number): void;
     featured_count(): number;
     /**
      * The slot freed by moving the last into it: the moved slot's id, 0 if it was the last.
@@ -1110,6 +1124,7 @@ export class SwarmKept {
     ptr_turn_rate(): number;
     ptr_vel_x(): number;
     ptr_vel_z(): number;
+    ptr_wall_reach(): number;
     ptr_yaw(): number;
     /**
      * An instance the page places itself in `kind`'s buffer: place, yaw, scale, its pose rows and their blend, its
@@ -1133,6 +1148,7 @@ export class SwarmKept {
      * The game's numbers for the step (`swarm::kept::Tuning`): set before the first step.
      */
     tune(slow: number, ground_rate: number, keep_bias: number, walk_from: number, idle_period: number, grid_half: number, grid_pad: number, space_share: number, space_most: number, space_damp: number, idle_under: number): void;
+    wall_written(): void;
 }
 
 export class SwarmSimulation {
@@ -1356,6 +1372,7 @@ export interface InitOutput {
     readonly engine_resize_both: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly engine_resize_scene: (a: number, b: number, c: number) => void;
     readonly engine_screen_hdr: (a: number) => number;
+    readonly engine_seen_rows: (a: number, b: number) => void;
     readonly engine_set_air: (a: number, b: number, c: number) => void;
     readonly engine_set_bloom: (a: number, b: number) => void;
     readonly engine_set_bloom_share: (a: number, b: number) => void;
@@ -1407,6 +1424,7 @@ export interface InitOutput {
     readonly engine_show_kept: (a: number, b: number, c: number, d: number) => void;
     readonly engine_stats: (a: number, b: number) => void;
     readonly engine_take_clock_times: (a: number, b: number) => void;
+    readonly engine_take_seen: (a: number, b: number) => void;
     readonly engine_ui_content: (a: number, b: number, c: number, d: number) => void;
     readonly engine_ui_cursor: (a: number, b: number, c: number) => number;
     readonly engine_ui_faults: (a: number, b: number) => void;
@@ -1466,6 +1484,7 @@ export interface InitOutput {
     readonly swarmkept_ensure_cap: (a: number, b: number) => number;
     readonly swarmkept_ensure_flow: (a: number, b: number, c: number, d: number) => void;
     readonly swarmkept_ensure_obstacles: (a: number, b: number) => void;
+    readonly swarmkept_ensure_wall: (a: number, b: number) => void;
     readonly swarmkept_featured_count: (a: number) => number;
     readonly swarmkept_free_slot: (a: number, b: number) => number;
     readonly swarmkept_is_empty: (a: number) => number;
@@ -1517,6 +1536,7 @@ export interface InitOutput {
     readonly swarmkept_ptr_turn_rate: (a: number) => number;
     readonly swarmkept_ptr_vel_x: (a: number) => number;
     readonly swarmkept_ptr_vel_z: (a: number) => number;
+    readonly swarmkept_ptr_wall_reach: (a: number) => number;
     readonly swarmkept_ptr_yaw: (a: number) => number;
     readonly swarmkept_push_kind_instance: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number) => void;
     readonly swarmkept_rebuild_obstacle_grid: (a: number) => void;
@@ -1524,6 +1544,7 @@ export interface InitOutput {
     readonly swarmkept_set_clip: (a: number, b: number, c: number, d: number) => void;
     readonly swarmkept_step_and_pack: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number) => number;
     readonly swarmkept_tune: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
+    readonly swarmkept_wall_written: (a: number) => void;
     readonly swarmsimulation_ensure: (a: number, b: number) => number;
     readonly swarmsimulation_ensure_flow: (a: number, b: number, c: number, d: number) => void;
     readonly swarmsimulation_ensure_obstacles: (a: number, b: number) => void;
@@ -1555,8 +1576,8 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_6866: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_6894: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6894: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_6922: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

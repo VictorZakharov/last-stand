@@ -4,6 +4,7 @@ import './core/pageCanvas';
 import { Vec3, World } from './engine/api/index.ts';
 import { FrameClock } from './core/clock';
 import { afterBiome, biomeReady, everyBiomeReady, readyBiome, readyEveryBiome } from './game/biomeReady';
+import { fightNear } from './game/fightAhead';
 import { bossReady, everyBossWarm, readyEveryBoss, readyNextBoss } from './game/bossReady';
 import { updateRaising } from './game/revive';
 import { G } from './state';
@@ -119,7 +120,7 @@ import { landscapeOnly } from './ui/landscape';
 import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSelectKeys, heroSelectShift, heroSelectSlotSwitched, placeChoice } from './ui/heroSelect';
 import { hallHeroes, hallOpen, hallReady, prepareDaisBehind, queueHallBehind, takeSpareHero, updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
-import { behindBudget, buildBehind, buildingBehind, noteFrameRoom } from './game/behind';
+import { behindBudget, buildBehind, buildingBehind, buildingSoon, noteFrameRoom } from './game/behind';
 import { builtInSlices } from './entities/models/steps';
 import { hideTooltip } from './ui/tooltip';
 import { initUIScale } from './ui/scale';
@@ -172,6 +173,7 @@ import { startLoading, loadingStep, loadingDone, loadingFailed, loadingLeft, lob
 import { preloadTextures } from './core/textures';
 import { tickItemGlow } from './core/materials';
 import { preloadHands } from './entities/models/hands';
+import { preloadSculpts } from './entities/models/form/sculpts';
 import { headFor, preloadHead, preloadHeads } from './entities/models/head';
 import { prepareClusters } from './engine/clustered';
 import { heroDetail } from './entities/models/armor';
@@ -336,6 +338,8 @@ async function boot() {
   const engraving = earlySteel ?? textures.ready('steel').then(preloadEngraving);
   let waitingForHero = true;
   const heroParts = Promise.all([hands, heads, engraving]).then(() => { waitingForHero = false; });
+  // (the foes' bodies in workers after them, for the fight's warm-up behind the lobby)
+  void heroParts.then(preloadSculpts);
   const heroPending = () => waitingForHero;
   // the village shown, and its programs compiled while the hero is built (game/warmup.ts)
   await loadingStep('Kindling the lamps', heroPending);
@@ -447,7 +451,8 @@ async function boot() {
   // of a first visit's GPU process)
   if (rehearsePanels) renderMenu();
   await painted();
-  initVillage({ use: useObject, leave: leaveObject, active: villageActive, shows: objectShows });
+  initVillage({ use: useObject, leave: leaveObject, active: villageActive, shows: objectShows,
+    portalNear: (portal) => { if (portal.biome) fightNear(portal.biome, nextSeed); } });
   // (in or out of a house: what was open put away, the partners told and shown only where they stand)
   // (a talk with the village's folk: he looks up from his book while it's open, and the village forgets it as it ends)
   // (into the library: Brother Hollis's portrait for his talk's card made as the hero comes in, behind the lobby a piece at a
@@ -1130,6 +1135,7 @@ function beginRun(wave: number, seed: number, training = false, duel: DuelSetup 
   startRun(wave, training, duel, watching, topts);
   renderSpoils();
   updateDuelHud();
+  performance.mark('run begun');
 }
 
 /** Whether the lobby shows the run's bottom bar this frame: in the village's yard (where alone skills are cast) with
@@ -1835,8 +1841,9 @@ function update(dt: number, draw = true): void {
     stepFaces(dt);
     // (the other heroes, the hall's and a spare of each class built behind the lobby, a piece a frame: game/behind.ts;
     // once the lobby's warm-ups behind it are done, not on top of them. Let the lobby settle first, then build in the
-    // room its frames leave, `behindBudget`, so background slices don't push 144 Hz frames past 6.9 ms)
-    if (G.mode === 'menu' && !hallOpen() && !isWarming() && G.time >= (RUST.backend !== 'webgl2' ? 2.5 : 5)) {
+    // room its frames leave, `behindBudget`, so background slices don't push 144 Hz frames past 6.9 ms; a fight whose
+    // portal he walks up to is built beside the warm-ups: they wait on compiles he'd be at the portal before)
+    if (G.mode === 'menu' && !hallOpen() && (!isWarming() || buildingSoon()) && G.time >= (RUST.backend !== 'webgl2' ? 2.5 : 5)) {
       buildInSpareTime();
     }
   }

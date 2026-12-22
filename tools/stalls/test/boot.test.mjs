@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { analyzeBoot, REVEALED, SLOW_LAUNCHES } from '../analyze.mjs';
+import { analyzeBoot, REVEALED, SLOW_LAUNCHES, WALK_IN } from '../analyze.mjs';
 import { bootRecording, loaded, stopBootRecording } from '../page.mjs';
 import { bootRoundsText, bootText, gpuWaitProblems } from '../report.mjs';
 
@@ -363,6 +363,47 @@ test('counts the lobby\'s frames a second as the overlay does, the fewest, till 
   const rounds = bootRoundsText([findings, smooth, endless].map((boot) => ({ group: 'x', findings: boot })));
   assert.match(rounds, /\n {4}the lobby's fewest frames a second 60 \(17–143\); 2 of 3 short of the screen's /);
   assert.match(rounds, /rate, till 1\.75 \(1\.75–1\.75 s\) in \(1 to the end\)\n/);
+});
+
+/** A walk to a portal of 100 frames at 7 ms, `late` of them 21 ms, Start pressed at its end and the run 1 s after. */
+function walkedIn(late) {
+  const from = 1000;
+  const frames = [];
+  let at = from;
+  for (let index = 0; index < 100; index++) {
+    const ms = index % 10 === 0 && index / 10 < late ? 21 : 7;
+    at += ms;
+    frames.push({ at, ms });
+  }
+  const made = record();
+  return {
+    ...made,
+    frames: [...made.frames, ...frames],
+    phases: [...made.phases, { name: WALK_IN, at: from }, { name: 'at the portal', at }],
+    pressed: at,
+    inRunAt: at + 1000,
+    readiedAhead: [{ name: 'fight in the crypt near', at: at - 500 }],
+    readySteps: [{ name: 'crypt built', at: at + 100, ms: 400 }],
+    pipelines: [{ what: 'whole: a look', at: at - 200, ms: 700 }, { what: 'made before the walk', at: 500, ms: 100 }],
+  };
+}
+
+test('sums up the walk to a portal apart, and catches frames held up on it', () => {
+  const smooth = analyzeBoot(walkedIn(0), trace(), MARK).walkIn;
+  assert.deepEqual([smooth.count, smooth.missed, Math.round(smooth.lost)], [100, 0, 0]);
+  const held = analyzeBoot(walkedIn(4), trace(), MARK);
+  assert.deepEqual([held.walkIn.missed, Math.round(held.walkIn.lost), held.walkIn.longest], [4, 56, 21]);
+  const text = bootText({ name: 'a return', notes: [], findings: held });
+  assert.match(text, /the walk to the portal 0\.76 s: 100 frames.*; 4 missed the screen's refresh, 56 ms late in all/);
+  assert.match(text, /late by the second, from the portal back: 56 ms/);
+  assert.match(text, /before Start: fight in the crypt near 0\.50 s/);
+});
+
+test('times the way from Start to the run by the game\'s steps, with the pipelines compiled since the walk began', () => {
+  const text = bootText({ name: 'a return', notes: [], findings: analyzeBoot(walkedIn(0), trace(), MARK) });
+  assert.match(text, /from Start to the run 1\.00 s: crypt built 400 ms from 0\.10 s/);
+  assert.match(text, /1 pipelines compiled meanwhile/);
+  assert.match(text, /asked at -0\.20 s, made at 0\.50 s: whole: a look/);
 });
 
 test('counts the lobby\'s frames till Start was pressed, and none for a lobby watched under a second', () => {

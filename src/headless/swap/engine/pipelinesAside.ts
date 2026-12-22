@@ -4,7 +4,7 @@ import type * as Real from '../../../engine/pipelinesAside';
 
 export const AHEAD: typeof Real.AHEAD = {
   boot: null, prepare: null, handOver: null, readyQuarters: null, useApart: null, bakeLamps: null, propsRev: 0, baking: null,
-  readying: null, progress: null,
+  readying: null, passedOver: null, progress: null,
 };
 export const HANDED: typeof Real.HANDED = { bytes: 0, pausedAt: 0 };
 export const handOverPaced: typeof Real.handOverPaced = () => Promise.resolve();
@@ -12,6 +12,7 @@ export const PIPELINES: typeof Real.PIPELINES = {
   made: 0, compiling: 0, refused: 0, depthRefused: false, notes: [], waitLeft: Infinity, late: 0, unready: 0,
   hold: false, atOnce: false, behind: false, booting: false,
 };
+export const WAITED: typeof Real.WAITED = { done: 0, of: 0 };
 export const LATE_PIPELINES: typeof Real.LATE_PIPELINES = [];
 export const PIPELINES_ASKED: typeof Real.PIPELINES_ASKED = [];
 export const DEVICE_ASKED: typeof Real.DEVICE_ASKED = { limits: {}, features: [] };

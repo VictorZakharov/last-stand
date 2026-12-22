@@ -4,8 +4,12 @@
 // S307-J274, HHKG-FKD9). A run in it waits for it (`beginRun` in main.ts), a co-op guest's too before it joins.
 import { G } from '../state';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
-import { biomeWarm, warmBiome } from './warmup';
-import { isWarm, needShare, readyingWhile, want } from './warm';
+import { PORTAL_AT, VILLAGE_OBJECTS } from '../data/village';
+import { readyStep } from './readyingSteps';
+import { SAYS } from './readyingWords';
+import { biomeWarm, fightFoesBuilt, handBiomeOver, warmBiome } from './warmup';
+import { isWarm, needShare, readyingWhile, want, warmed, type Progress } from './warm';
+import { AHEAD } from '../engine/pipelinesAside';
 import { readyBiomeMinimapArena, readyBiomeMinimapFloor } from '../ui/hud';
 
 /** the next frame (the fight's warm-up's share read once a frame meanwhile) */
@@ -17,17 +21,69 @@ const afterFrame = (): Promise<void> => new Promise((resolve) => {
 });
 import { READYING } from '../ui/readying';
 
-/** how much of the bar the fight's own warm-up takes, where it's cold as the run's biome is first needed (a first
- *  visit's Start): one bar from the press to the run, where the fight's filled and then the biome's began again */
-const FIGHT_SHARE = 0.4;
-/** how far along the rest building a biome takes its readying (0 to 1): its warm-up the rest */
-const BUILT_SHARE = 0.6;
+/** how much of the bar the fight's own warm-up takes beside the biome's build, where it's cold as the run's biome is
+ *  first needed (a first visit's Start): one bar from the press to the run, where the fight's filled and then the
+ *  biome's began again */
+const FIGHT_SHARE = 0.6;
+/** how far along the bar the two take a readying (0 to 1): the biome's pipelines still compiling after them the rest */
+const READIED_SHARE = 0.9;
 
 /** Whether a run can begin in biome `id` with nothing of it to build or warm. */
 export const biomeReady = (id: BiomeId): boolean => G.arena.biomeBuilt(id) && biomeWarm(id);
 
 /** the readyings under way, by biome */
 const readying = new Map<BiomeId, Promise<void>>();
+
+const PORTALS = VILLAGE_OBJECTS.filter((object) => object.use === 'portal');
+/** Whether the hero stands at a portal, a fight about to be asked for (none stands anywhere yet as the game loads). */
+function atPortal(): boolean {
+  const pos = (G.player as typeof G.player | undefined)?.pos;
+  return !!pos && PORTALS.some(({ at: [x, z] }) => Math.hypot(pos.x - x, pos.z - z) < PORTAL_AT);
+}
+// (no fight draws the village: left out of the engine's walk of the scene as one is readied, and through it, and as he
+// comes to a portal: a house's layers asked for as he stood there were compiling at the press, 1.7 s of a return's bar)
+AHEAD.passedOver = () => (readying.size || G.mode === 'run' || atPortal() ? G.arena.villagePlaces : null);
+
+/**
+ * Biome `id` built, its pipelines asked for, and the fight's warm-up with it where it's still cold, `progress` told how
+ * far the two have got (0 to 1). The battleground is built while the fight's pipelines compile, off the page: built
+ * after them, and its own asked for only then, the page stood idle through both waits (a cold portal's bar on the
+ * 4070 Ti 9.3 s, `npm run stalls -- --scenario boot --cold-return`).
+ */
+async function fightAndGround(id: BiomeId, seed: number | undefined, progress: Progress): Promise<void> {
+  const fight = isWarm('fight') ? 0 : FIGHT_SHARE;
+  let built = 0, glide = 0, done = false;
+  const tell = (): void => progress(fight * needShare('fight') + (1 - fight) * built, glide);
+  const ground = async (): Promise<void> => {
+    await Promise.race([fightFoesBuilt, warmed('fight')]);
+    await readyStep(`${id} built`, () => G.arena.buildBiome(id, (share, glideMs = 0) => {
+      built = share;
+      glide = glideMs;
+      tell();
+    }, seed), SAYS.ground(id));
+    if (seed !== undefined) {
+      await afterFrame();
+      await readyStep(`${id} props rolled`, () => G.arena.rollProps(seed));
+    }
+    await afterFrame();
+    await readyStep(`${id} handed over`, () => handBiomeOver(id));
+    await afterFrame();
+    await readyStep(`${id} map`, async () => {
+      readyBiomeMinimapFloor(id);
+      await afterFrame();
+      readyBiomeMinimapArena(id);
+    }, SAYS.map);
+    built = 1;
+    glide = 0;
+  };
+  if (fight) want('fight');
+  const both = Promise.all([warmed('fight'), ground()]).finally(() => { done = true; });
+  while (!done) {
+    tell();
+    await nextFrame();
+  }
+  await both;
+}
 
 /** Biome `id` built and warmed, under the fight's loading bar ("Readying the Crypt"). When `seed` is given (the
  *  upcoming run's `nextSeed`), its run-shaped props are rolled under the bar before `warmBiome` and `readyBiomeMinimap`
@@ -37,26 +93,9 @@ export function readyBiome(id: BiomeId, seed?: number): Promise<void> {
   let ready = readying.get(id);
   if (!ready) {
     ready = readyingWhile(READYING.biome(id), async (progress) => {
-      // (the fight's programs first, where they're still cold: its warm-up runs under this bar)
-      const fight = isWarm('fight') ? 0 : FIGHT_SHARE;
-      if (fight) want('fight');
-      while (!isWarm('fight')) {
-        progress(fight * needShare('fight'));
-        await nextFrame();
-      }
-      const rest = (share: number): number => fight + (1 - fight) * share;
-      progress(rest(0));
-      await G.arena.buildBiome(id, (share, glideMs) => progress(rest(BUILT_SHARE * share), glideMs), seed);
-      if (seed !== undefined) {
-        await afterFrame();
-        G.arena.rollProps(seed);
-      }
-      await afterFrame();
-      readyBiomeMinimapFloor(id);
-      await afterFrame();
-      readyBiomeMinimapArena(id);
-      await afterFrame();
-      await warmBiome(id, (share) => progress(rest(BUILT_SHARE + (1 - BUILT_SHARE) * share)));
+      await fightAndGround(id, seed, (share, glideMs) => progress(READIED_SHARE * share, glideMs));
+      await readyStep(`${id} pipelines`, () =>
+        warmBiome(id, (share) => progress(READIED_SHARE + (1 - READIED_SHARE) * share)));
     }).finally(() => readying.delete(id));
     readying.set(id, ready);
   }

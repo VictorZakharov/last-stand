@@ -43,7 +43,8 @@ export default {
     coming: {
       kind: 'text',
       usage: 'foe',
-      help: 'in place of skills: --foes of this one kind (mossback, husk...) risen in a block ahead and walking at '
+      help: 'with skills, --foes of this one kind closed in round the hero before they are cast (as the dev panel spawns '
+        + 'them); in place of skills, of this one kind (mossback, husk...) risen in a block ahead and walking at '
         + 'the hero, every one in view, timed as they come (the hero unhurt)',
     },
     pictures: {
@@ -232,7 +233,6 @@ export default {
     if (options.coming && (options.village || options.lobby || options.wave !== undefined)) {
       throw labError('perf --coming: in a run, without --wave');
     }
-    if (options.coming && options._.length) throw labError('perf --coming: no skills');
     if (options['one-foe'] && !options.pictures) throw labError('perf --one-foe: with --pictures');
     const castless = options.village || options.coming;
     if (!castless && options._.length === 0) throw labError('perf needs its skills (or --village, --coming)');

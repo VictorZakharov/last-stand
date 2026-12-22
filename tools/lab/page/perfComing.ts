@@ -64,6 +64,47 @@ export async function crowdComing(lab: Lab, kind: EnemyId, count: number): Promi
   }
 }
 
+/** the rings of a crowd closed round the hero: from this far off him to this far off the arena's middle (m) */
+const RING_FROM = 4;
+const RING_TO = 25;
+/** the frames the crowd is given to close in on him, none of them drawn */
+const CLOSE_IN_FRAMES = 240;
+
+/**
+ * `count` foes of `kind` risen in rings round the hero, as the dev panel spawns them, and closed in on him: what a
+ * cast in the middle of a thousand costs (from the owner, report FV7F-4FE7: "1000 foes exceed 12ms CPU/frame", the
+ * worst of it a Maelstrom with nearly all of them alive). The view's zoom is left as it is.
+ */
+export async function crowdClosedIn(lab: Lab, kind: EnemyId, count: number): Promise<Coming> {
+  if (!(kind in ENEMIES)) throw new Error(`perf --coming: no foe called ${kind}`);
+  const hero = G.player;
+  const room = ENEMIES[kind].radius * ROOM_IN_RADII;
+  const rings = Math.max(1, Math.floor((RING_TO - RING_FROM) / room));
+  const foes: Enemy[] = [];
+  // (a crowd wider than the arena begins again at the nearest ring, half a place round: they push each other apart)
+  for (let ring = 0; foes.length < count; ring++) {
+    const radius = RING_FROM + (ring % rings) * room;
+    const places = Math.max(1, Math.floor(2 * Math.PI * radius / room));
+    const turned = Math.floor(ring / rings) * Math.PI / places;
+    for (let place = 0; place < places && foes.length < count; place++) {
+      const way = place / places * 2 * Math.PI + turned;
+      foes.push(lab.spawnFoe(kind, hero.pos.clone().add(new Vec3(Math.sin(way), 0, Math.cos(way)).multiplyScalar(radius))));
+    }
+  }
+  const back = heroUnhurt();
+  try {
+    await lab.until(() => foes.every((foe) => foe.spawning <= 0), RISE_WAIT, 'the crowd never rose');
+    const drawing = lab.drawing;
+    lab.drawing = false;
+    await lab.step(CLOSE_IN_FRAMES);
+    lab.drawing = drawing;
+    return { foes, zoom: 1, back };
+  } catch (error) {
+    back();
+    throw error;
+  }
+}
+
 /** The living foes and how many the camera sees, and of those it doesn't, how many are past each edge. */
 export interface Seen {
   alive: number;

@@ -2,7 +2,7 @@
 // backdrop, a sky light and two lamps, a camera framing what's pictured, and its pictures read back with the share of
 // each the thing covers.
 import {
-  Box3, Camera, Color, DirectionalLight, HemisphereLight, Maths, Mesh, Node, PerspectiveCamera, Vec3, Vec3Tuple,
+  Box3, Camera, Color, DirectionalLight, Geometry, HemisphereLight, Maths, Mesh, Node, PerspectiveCamera, Vec3, Vec3Tuple,
   World,
 } from './sceneApi.ts';
 import type { Lab, Tile } from './lab';
@@ -264,6 +264,20 @@ export async function shoot(lab: Lab, scene: World, shots: Shot[]):
     lab.drawing = drawing;
   }
   return { tiles, least, most };
+}
+
+/** The bytes its geometry holds on the GPU, each shared buffer once. */
+export function bytesOf(root: Node): number {
+  const seen = new Set<Geometry>();
+  root.traverseVisible((child) => {
+    if ((child as Mesh).isMesh) seen.add((child as Mesh).geometry);
+  });
+  let bytes = 0;
+  for (const geometry of seen) {
+    for (const attribute of Object.values(geometry.attributes)) bytes += attribute.array.byteLength;
+    bytes += geometry.index?.array.byteLength ?? 0;
+  }
+  return bytes;
 }
 
 /** How many triangles and meshes `object` is drawn with. */
