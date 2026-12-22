@@ -84,7 +84,8 @@ export function bodyShadowGen(): number { return shadowGen; }
  *  kind's whole geometry (never the coarse one it's drawn from afar). */
 export interface MetAsOne {
   readonly pieces: ReadonlySet<Node>;
-  readonly meshes: readonly { mesh: SkinnedMesh; geometry: Geometry }[];
+  readonly meshes: readonly SkinnedMesh[];
+  readonly geometries: readonly Geometry[];
 }
 
 /** A body drawn as one as the engine's nodes take it (`engine/bodies.ts`): its meshes, its joints (the skeleton's
@@ -576,7 +577,8 @@ export function drawAsOne(body: CrowdBody): boolean {
   const whole = kind.geometries;
   met.set(model.root, {
     pieces: new Set(pieces),
-    meshes: meshes.slice(0, kind.slotFrom.length).map((mesh, slot) => ({ mesh, geometry: whole[slot] })),
+    meshes: meshes.slice(0, kind.slotFrom.length),
+    geometries: whole.slice(0, kind.slotFrom.length),
   });
   drawn.set(body, {
     kind, meshes, shadowCasters, skeleton, unplaced, pieces, layers,

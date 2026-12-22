@@ -7,7 +7,7 @@ import {
   Attribute, BackSide, Bone, DoubleSide, FrontSide, Geometry, Mesh, Node, Raycaster, Skeleton, SkinnedMesh,
   UnlitMaterial, Vec3,
 } from '../../../src/engine/api/index.ts';
-import { hullHit } from '../../../src/entities/models/hullHit.ts';
+import { bodyHit, hullHit } from '../../../src/entities/models/hullHit.ts';
 import { hullTreeOf } from '../../../src/entities/models/hullTree.ts';
 
 /** a body's joints in a chain, how far apart (m), and the points round it and along it */
@@ -120,6 +120,33 @@ test('a posed body is met where its triangles are, from either side of its faces
       alike(mesh, random, joints[3].getWorldPosition(new Vec3()), `side ${side}, pose ${pose}`);
     }
   }
+});
+
+test('a body of several meshes on one skeleton is met as each of its meshes is, those left out let through', () => {
+  const random = seeded(17);
+  const { root, joints, mesh } = skinnedBody(random, FrontSide);
+  const other = new SkinnedMesh(tube(random, true), new UnlitMaterial({ side: DoubleSide }));
+  root.add(other);
+  other.bind(mesh.skeleton, mesh.bindMatrix);
+  other.geometry.translate(0.1, 0.05, 0);
+  for (const joint of joints) joint.rotation.set(random() - 0.5, random() - 0.5, random() - 0.5);
+  const body = { meshes: [mesh, other], geometries: [mesh.geometry, other.geometry] };
+  const middle = joints[3].getWorldPosition(new Vec3());
+  let met = 0;
+  for (let at = 0; at < RAYS; at++) {
+    const ray = rayAt(random, middle);
+    const each = [hullHit(mesh, ray), hullHit(other, ray)];
+    for (const solid of [1, 2, 3]) {
+      const wanted = each.filter((hit, slot) => hit && solid >> slot & 1).sort((a, b) => a.distance - b.distance)[0];
+      const hit = bodyHit(body, ray, solid);
+      assert.equal(hit?.object, wanted?.object, `ray ${at}, meshes ${solid}`);
+      if (!wanted) continue;
+      met++;
+      assert.ok(Math.abs(hit.distance - wanted.distance) < SAME);
+      assert.equal(hit.joint, wanted.joint, `ray ${at}: the joint`);
+    }
+  }
+  assert.ok(met > RAYS / 20, `only ${met} met it`);
 });
 
 test('a rigid mesh is met where its triangles are, mirrored too', () => {

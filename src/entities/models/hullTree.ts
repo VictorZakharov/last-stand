@@ -1,5 +1,5 @@
-// A geometry's triangles in a tree of boxes, so a ray finds the few it may meet without looking at the rest
-// (`hulls.ts`). The tree is made once a geometry, in the pose it was built in, and every body of the kind shares it:
+// A body's triangles in a tree of boxes, so a ray finds the few it may meet without looking at the rest
+// (`hullHit.ts`). The tree is made once, in the pose the body was built in, and every body of the kind shares it:
 // each box keeps which bones move anything inside it, and a body in any pose is met by posing the boxes the ray comes
 // to and no others. A posed vertex is a weighted mean of where each of its bones puts it, so the box round a box as
 // each of those bones puts it holds what's inside it as it's drawn: a box missed is a branch missed whole.
@@ -28,8 +28,9 @@ export interface HullTree {
   held: Uint8Array;
   /** the bone that moves the most of a leaf's triangles' first corners (0 where none does) */
   bone: Uint16Array;
-  /** the triangles, three vertices each, a leaf's one after another */
+  /** the triangles, three vertices each, a leaf's one after another, and which of the geometries each is of */
   corners: Uint16Array | Uint32Array;
+  of: Uint8Array;
 }
 
 /** The sets of bones met so far while a tree is made, each found again by what it was made of: a tree of 6,000 boxes
@@ -70,44 +71,53 @@ class BoneSets {
   }
 }
 
-/** The tree of `geometry`'s triangles: a branch a bone (those it moves the most of), each split in two by the longer
- *  way of its triangles' middles until a leaf holds `LEAF` at most. */
-export function hullTreeOf(geometry: Geometry): HullTree {
-  const position = geometry.attributes.position, index = geometry.index;
-  const skin = geometry.attributes.skinIndex, weight = geometry.attributes.skinWeight;
-  const vertices = position.count, triangles = Math.floor((index ? index.count : vertices) / 3);
-  const points = new Float32Array(vertices * 3);
-  for (let i = 0; i < vertices; i++) {
-    points[i * 3] = position.getX(i);
-    points[i * 3 + 1] = position.getY(i);
-    points[i * 3 + 2] = position.getZ(i);
+/** The tree of the triangles of `geometries` (a body's, a material each, on the same bones): a branch a bone (those it
+ *  moves the most of), each split in two by the longer way of its triangles' middles until a leaf holds `LEAF` at
+ *  most. */
+export function hullTreeOf(...geometries: Geometry[]): HullTree {
+  const cornersOf = (geometry: Geometry): number => geometry.index?.count ?? geometry.attributes.position.count;
+  let vertices = 0, triangles = 0, vertexMost = 0;
+  for (const geometry of geometries) {
+    vertices += geometry.attributes.position.count;
+    triangles += Math.floor(cornersOf(geometry) / 3);
+    vertexMost = Math.max(vertexMost, geometry.attributes.position.count);
   }
+  const points = new Float32Array(vertices * 3);
   // each vertex's set of bones and the one that moves it the most
   const sets = new BoneSets();
   const setOf = new Uint32Array(vertices), most = new Uint16Array(vertices);
-  if (skin && weight) {
-    for (let i = 0; i < vertices; i++) {
+  const from = new Uint32Array(triangles * 3), middles = new Float32Array(triangles * 3);
+  const order = new Uint32Array(triangles), source = new Uint8Array(triangles), base = new Uint32Array(geometries.length);
+  let bonesMost = 0;
+  for (let g = 0, vertexAt = 0, triangleAt = 0; g < geometries.length; g++) {
+    const { position, skinIndex: skin, skinWeight: weight } = geometries[g].attributes, index = geometries[g].index;
+    base[g] = vertexAt;
+    for (let i = 0; i < position.count; i++) {
+      const vertex = vertexAt + i;
+      points[vertex * 3] = position.getX(i);
+      points[vertex * 3 + 1] = position.getY(i);
+      points[vertex * 3 + 2] = position.getZ(i);
+      if (!skin || !weight) continue;
       let set = 0, best = -1;
       for (let k = 0; k < 4; k++) {
         const share = weight.getComponent(i, k);
         if (share <= 0) continue;
         const bone = skin.getComponent(i, k);
         set = sets.with(set, bone);
-        if (share > best) { best = share; most[i] = bone; }
+        if (share > best) { best = share; most[vertex] = bone; }
       }
-      setOf[i] = set;
+      setOf[vertex] = set;
     }
-  }
-  const from = new Uint32Array(triangles * 3), middles = new Float32Array(triangles * 3);
-  const order = new Uint32Array(triangles);
-  let bonesMost = 0;
-  for (let t = 0; t < triangles; t++) {
-    for (let c = 0; c < 3; c++) {
-      const vertex = index ? index.getX(t * 3 + c) : t * 3 + c;
-      from[t * 3 + c] = vertex;
-      for (let axis = 0; axis < 3; axis++) middles[t * 3 + axis] += points[vertex * 3 + axis];
+    for (let t = 0, count = Math.floor(cornersOf(geometries[g]) / 3); t < count; t++, triangleAt++) {
+      source[triangleAt] = g;
+      for (let c = 0; c < 3; c++) {
+        const vertex = vertexAt + (index ? index.getX(t * 3 + c) : t * 3 + c);
+        from[triangleAt * 3 + c] = vertex;
+        for (let axis = 0; axis < 3; axis++) middles[triangleAt * 3 + axis] += points[vertex * 3 + axis];
+      }
+      bonesMost = Math.max(bonesMost, most[from[triangleAt * 3]] + 1);
     }
-    bonesMost = Math.max(bonesMost, most[from[t * 3]] + 1);
+    vertexAt += position.count;
   }
   // the triangles by the bone that moves the most of their first corner
   const starts = new Uint32Array(bonesMost + 1);
@@ -175,8 +185,12 @@ export function hullTreeOf(geometry: Geometry): HullTree {
   };
   for (let bone = 0; bone < bonesMost; bone++) if (starts[bone + 1] > starts[bone]) grow(starts[bone], starts[bone + 1], bone);
 
-  const corners = vertices > 65536 ? new Uint32Array(triangles * 3) : new Uint16Array(triangles * 3);
-  for (let k = 0; k < triangles; k++) for (let c = 0; c < 3; c++) corners[k * 3 + c] = from[order[k] * 3 + c];
+  const corners = vertexMost > 65536 ? new Uint32Array(triangles * 3) : new Uint16Array(triangles * 3);
+  const of = new Uint8Array(triangles);
+  for (let k = 0; k < triangles; k++) {
+    const triangle = order[k], g = of[k] = source[triangle];
+    for (let c = 0; c < 3; c++) corners[k * 3 + c] = from[triangle * 3 + c] - base[g];
+  }
   // each box's least and most turned into its middle and half its size
   for (let at = 0; at < count * BOX; at += BOX) {
     for (let axis = 0; axis < 3; axis++) {
@@ -188,7 +202,7 @@ export function hullTreeOf(geometry: Geometry): HullTree {
   return {
     count, boxes: boxes.slice(0, count * BOX), past: past.slice(0, count), boneSet: boneSet.slice(0, count),
     sets: sets.sets.map((bones) => Uint16Array.from(bones)), first: first.slice(0, count), held: held.slice(0, count),
-    bone: boneOf.slice(0, count), corners,
+    bone: boneOf.slice(0, count), corners, of,
   };
 }
 

@@ -4,9 +4,9 @@
 // 0.4 ms a body of 30,000 triangles, 7 ms of the frame with the crosshair on a crowd of a thousand (`lab perf
 // maelstrom --coming brute --foes 1000 --view third`). The aim meets a body so: met on its rigid meshes alone, the eye's
 // ray over a boss's skinned limbs went on to the floor behind it, and Quarry Mark marked a small foe there.
-import { BackSide, DetachedBindMode, DoubleSide, Mat4, Vec3 } from '../../engine/api/index.ts';
+import { BackSide, DetachedBindMode, DoubleSide, FrontSide, Mat4, Vec3 } from '../../engine/api/index.ts';
 import type {
-  Geometry, Hit, Material, Mesh, Node, Raycaster, Skeleton, SkinnedMesh,
+  Geometry, Hit, Material, Mesh, Node, Raycaster, Side, Skeleton, SkinnedMesh,
 } from '../../engine/api/index.ts';
 import { hullTreeOf, type HullTree } from './hullTree.ts';
 
@@ -23,8 +23,23 @@ function treeOf(geometry: Geometry): HullTree {
   return tree;
 }
 
-/** `geometry`'s tree made now, before a ray first meets it. */
+/** The meshes a body is drawn as, a material each, all on one skeleton, and the geometry each is met by: its kind's
+ *  whole one (from afar it draws fewer triangles). */
+export interface Body { meshes: readonly SkinnedMesh[]; geometries: readonly Geometry[] }
+
+/** each kind's tree of its body whole, by its first mesh's geometry: met mesh by mesh, a ray that misses a body
+ *  looked at each of its bones once a material */
+const BODY_TREES = new WeakMap<Geometry, HullTree>();
+
+function treeOfBody(body: Body): HullTree {
+  let tree = BODY_TREES.get(body.geometries[0]);
+  if (!tree) BODY_TREES.set(body.geometries[0], tree = hullTreeOf(...body.geometries));
+  return tree;
+}
+
+/** The trees made now, before a ray first meets them. */
 export function readyTree(geometry: Geometry): void { treeOf(geometry); }
+export function readyBody(body: Body): void { treeOfBody(body); }
 
 /** A skeleton's posing for a ray: each bone's matrix from where the mesh was built to the world now, made as it's first
  *  needed, for every mesh on it. */
@@ -37,11 +52,11 @@ class Posing {
   private mesh: SkinnedMesh | null = null;
   private outside = false;
 
-  /** For `mesh` now; `again`: nothing has moved since the last start, so a mesh on the same bones takes them as made. */
-  start(mesh: SkinnedMesh, again: boolean): void {
+  /** For `mesh` now; `still`: nothing has moved since the last start, so a mesh on the same bones takes them as made. */
+  start(mesh: SkinnedMesh, still: boolean): void {
     const had = this.mesh, bones = mesh.skeleton.bones.length;
     this.mesh = mesh;
-    if (again && had?.skeleton === mesh.skeleton && had.bindMatrix.equals(mesh.bindMatrix)) return;
+    if (still && had?.skeleton === mesh.skeleton && had.bindMatrix.equals(mesh.bindMatrix)) return;
     if (bones > this.madeFor.length) { this.madeFor = new Uint32Array(bones); this.test = 0; }
     if (++this.test === 0xffffffff) { this.madeFor.fill(0); this.test = 1; }
     // (bound where it stands, the mesh's own world and the binding undone are each other's inverse)
@@ -155,16 +170,15 @@ export function keepPoses(on: boolean): void {
   kept = null;
 }
 
-/** What poses `mesh` for a ray: its skeleton's posing (the one kept for it while poses are kept, or where `again`), or
- *  its own matrix. */
-function posesOf(mesh: Mesh, again: boolean): Poses {
+/** What poses `mesh` for a ray: its skeleton's posing (the one kept for it while poses are kept), or its own matrix. */
+function posesOf(mesh: Mesh): Poses {
   if (!(mesh as SkinnedMesh).isSkinnedMesh) {
     placed.elements = mesh.matrixWorld.elements;
     return placed;
   }
   const skinned = mesh as SkinnedMesh;
   if (!kept) {
-    posing.start(skinned, again);
+    posing.start(skinned, false);
     return posing;
   }
   let one = kept.get(skinned.skeleton);
@@ -175,36 +189,53 @@ function posesOf(mesh: Mesh, again: boolean): Poses {
 }
 
 const _a = new Vec3(), _b = new Vec3(), _c = new Vec3(), _p = new Vec3();
+
+/** Where `by`'s ray first meets `mesh` as it's drawn now (within `by.near` to `by.far`), or null. */
+export function hullHit(mesh: Mesh, by: Raycaster): HullHit | null {
+  return meet([mesh], [mesh.geometry], treeOf(mesh.geometry), by, 1);
+}
+
 /**
- * Where `by`'s ray first meets `mesh` as it's drawn now (within `by.near` to `by.far`), or null: by its geometry, or by
- * `geometry` on its bones. `again`: nothing has moved since the ray before it, at a mesh of the same body.
+ * Where `by`'s ray first meets `body`, or null: of its meshes, those whose bit is set in `solid`.
  */
-export function hullHit(mesh: Mesh, by: Raycaster, geometry = mesh.geometry, again = false): HullHit | null {
-  const ray = by.ray, o = ray.origin, d = ray.direction, skinned = (mesh as SkinnedMesh).isSkinnedMesh;
-  const side = ((Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as Material).side;
-  const cull = side !== DoubleSide;
-  // (a rigid mesh mirrored by its matrix shows the faces wound the other way)
-  const turned = (side === BackSide) !== (!skinned && cull && mesh.matrixWorld.determinant() < 0);
-  const tree = treeOf(geometry), { past, held, first, corners, count } = tree;
-  const poses = posesOf(mesh, again);
+export function bodyHit(body: Body, by: Raycaster, solid: number): HullHit | null {
+  return meet(body.meshes, body.geometries, treeOfBody(body), by, solid);
+}
+
+function meet(meshes: readonly Mesh[], geometries: readonly Geometry[], tree: HullTree, by: Raycaster,
+  solid: number): HullHit | null {
+  const ray = by.ray, o = ray.origin, d = ray.direction, skinned = (meshes[0] as SkinnedMesh).isSkinnedMesh;
+  const { past, held, first, corners, of, count } = tree, poses = posesOf(meshes[0]);
   let best: HullHit | null = null, far = by.far;
   for (let box = 0; box < count;) {
     if (entersBox(poses, tree, box, o, d, far) < 0) { box = past[box]; continue; }
-    for (let k = first[box] * 3, end = k + held[box] * 3; k < end; k += 3) {
-      const a = vertexOf(geometry, poses, corners[k], _a);
-      const b = vertexOf(geometry, poses, corners[k + 1], _b);
-      const c = vertexOf(geometry, poses, corners[k + 2], _c);
-      const hit = turned ? ray.intersectTriangle(c, b, a, cull, _p) : ray.intersectTriangle(a, b, c, cull, _p);
+    for (let at = first[box], end = at + held[box]; at < end; at++) {
+      const which = of[at];
+      if (!(solid >> which & 1)) continue;
+      const mesh = meshes[which], geometry = geometries[which], side = sideOf(mesh);
+      const a = vertexOf(geometry, poses, corners[at * 3], _a);
+      const b = vertexOf(geometry, poses, corners[at * 3 + 1], _b);
+      const c = vertexOf(geometry, poses, corners[at * 3 + 2], _c);
+      const cull = side !== DoubleSide;
+      const hit = side === BackSide ? ray.intersectTriangle(c, b, a, cull, _p) : ray.intersectTriangle(a, b, c, cull, _p);
       if (!hit) continue;
       const distance = o.distanceTo(hit);
       if (distance < by.near || distance > far) continue;
       far = distance;
       best ??= { distance, point: new Vec3(), object: mesh, joint: mesh };
       best.distance = distance;
+      best.object = mesh;
       best.point.copy(hit);
       if (skinned) best.joint = (mesh as SkinnedMesh).skeleton.bones[tree.bone[box]] ?? mesh;
     }
     box++;
   }
   return best;
+}
+
+/** The side of its faces `mesh` shows: its material's, turned round where its matrix mirrors it (no bone's does). */
+function sideOf(mesh: Mesh): Side {
+  const side = ((Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as Material).side;
+  if (side === DoubleSide || (mesh as SkinnedMesh).isSkinnedMesh || mesh.matrixWorld.determinant() >= 0) return side;
+  return side === BackSide ? FrontSide : BackSide;
 }

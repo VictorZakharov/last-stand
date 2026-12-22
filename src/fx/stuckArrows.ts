@@ -14,7 +14,7 @@ import {
 import { G } from '../state';
 import { addEffect } from './effects';
 import { arrowGeometry, arrowLite, ARROW } from '../entities/models/bow';
-import { hullHit, hullsOf, keepPoses, type Hull, type HullHit } from '../entities/models/hulls';
+import { bodyHit, hullHit, hullsOf, keepPoses, type HullHit, type Hulls } from '../entities/models/hulls';
 import { syncCrowdFor } from '../engine/crowd';
 import { groundHeight } from '../world/ground';
 import { pavedAt } from '../world/villagePlan';
@@ -361,13 +361,13 @@ export const BODIES_MET: boolean = true;
 /** The nearest solid surface `by` meets on a body (`root`), its meshes as they're drawn (models/hullHit.ts): the aim as
  *  it's drawn. */
 export function castSolid(root: Node, by: Raycaster): Hit | null {
-  let best: Hit | null = null, again = false;
-  const far = by.far;
-  for (const { mesh, whole } of solidsOf(root)) {
+  const { body, bits, rest } = solidsOf(root), far = by.far;
+  let best: Hit | null = body && bits ? bodyHit(body, by, bits) : null;
+  for (const mesh of rest) {
     // (each looked at only as far as what's met already)
-    const h = plainly(mesh) ? hullHit(mesh, by, whole ?? mesh.geometry, again) : raycastFirst(mesh, by);
-    again = true;
-    if (h && (!best || h.distance < best.distance)) by.far = (best = h).distance;
+    if (best) by.far = best.distance;
+    const h = plainly(mesh) ? hullHit(mesh, by) : raycastFirst(mesh, by);
+    if (h && (!best || h.distance < best.distance)) best = h;
   }
   by.far = far;
   return best;
@@ -386,23 +386,28 @@ function raycastFirst(mesh: Mesh, by: Raycaster): Hit | null {
   return best;
 }
 
-/** each body's solid meshes as gathered while the bodies stand still (`keepingBodies`), in the order walked */
-let gathered: Map<Node, Hull[]> | null = null;
-const _solids: Hull[] = [];
+/** Of a body's hulls those solid and shown: of what it's drawn as, a bit a mesh. */
+interface Solids { body: Hulls['body']; bits: number; rest: Mesh[] }
+
+/** each body's solid meshes as gathered while the bodies stand still (`keepingBodies`) */
+let gathered: Map<Node, Solids> | null = null;
+const _solids: Solids = { body: null, bits: 0, rest: [] };
 
 /** `root`'s solid meshes: gathered once a body while bodies are kept, else told solid and shown for this ray alone. */
-function solidsOf(root: Node): Hull[] {
+function solidsOf(root: Node): Solids {
   const had = gathered?.get(root);
   if (had) return had;
-  const list = gathered ? [] : _solids;
-  list.length = 0;
-  const bodyShown = shown(root);
-  for (const hull of hullsOf(root)) {
-    // (a mesh the body is drawn as shows with the body; left out off the camera's view, it's there all the same)
-    if (hull.whole ? bodyShown && drawnSolid(hull.mesh) : solid(hull.mesh)) list.push(hull);
+  const { body, rest } = hullsOf(root), solids = gathered ? { body, bits: 0, rest: [] } : _solids;
+  solids.body = body;
+  solids.bits = 0;
+  solids.rest.length = 0;
+  // (what the body is drawn as shows with it: left out off the camera's view, it's there all the same)
+  if (body && shown(root)) {
+    for (let k = 0; k < body.meshes.length; k++) if (drawnSolid(body.meshes[k])) solids.bits |= 1 << k;
   }
-  gathered?.set(root, list);
-  return list;
+  for (const mesh of rest) if (solid(mesh)) solids.rest.push(mesh);
+  gathered?.set(root, solids);
+  return solids;
 }
 
 /**
