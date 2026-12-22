@@ -1,7 +1,8 @@
 # Patch player and server trial
 
 The root AGENTS.md and server/AGENTS.md apply. Build both halves locally with `npm run build:patch`.
-The ordinary web build, fight worker and deployments do not read this folder.
+The ordinary web build, fight worker and deployments do not read this folder. Nothing here is uploaded without the
+owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before any hosted step.
 
 - `ai.mjs` holds the AI heroes the server plays (`aiParty.ts`) to the same rule as every fight: four of them, two
   beside two players, and four in a late crowd, each arena, played on from its saves and compared with the fight
@@ -25,8 +26,9 @@ The ordinary web build, fight worker and deployments do not read this folder.
   `gameBodies.ts` measured on the game's own models while building (`measure.ts`). `bodies.test.mjs` holds every
   foe's joints against the game's through walks, actions and a fall. A ray meets no surface here, so whatever judges
   a shot by one must fall back to the body's circle and height (`BODIES_MET` in fx/stuckArrows.ts).
-- `check-player.mjs` checks the final tree, including both renderers, local typefaces and the combined
-  size of the server files. Use `npm run build` too before comparing the two builds in the lab.
+- `check-player.mjs` checks the final tree, including both renderers, local typefaces, the combined
+  size of the server files and every address the page names: Patch refuses a game that asks another host. It found the
+  contributors' GitHub pictures and the chess table's Chess.com rating, both left out behind `patchBuild` now. Use `npm run build` too before comparing the two builds in the lab.
 - `closures.ts` (with `scopes.ts`) rewrites, before minifying, each function a fight makes that can outlive its call
   (an effect's update, a timer) as an entry of one table, made by number with what it holds, so a save can write it
   down. A variable written after such a function holds it becomes a box `{ v }` both share. It also lists the state of

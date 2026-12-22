@@ -1,6 +1,7 @@
 import { FRESH_FOR, publicRating, type PublicRating } from '../../../chess/publicRating';
 import { cloudStatus } from '../../../loot/cloud';
 import { chessLink, CloudError, type ChessAction, type ChessLink } from '../../../loot/cloudApi';
+import { patchBuild } from '../../../platform';
 
 const production = () => import.meta.env.DEV || ['last-stand.cc', 'www.last-stand.cc'].includes(location.hostname);
 
@@ -47,7 +48,7 @@ export function accountLink(editor: HTMLElement, refresh: () => void) {
   }
 
   async function run(request?: ChessAction) {
-    if (!owner || owner !== account()) return;
+    if (patchBuild || !owner || owner !== account()) return;
     const id = ++version;
     busy = true;
     message = '';

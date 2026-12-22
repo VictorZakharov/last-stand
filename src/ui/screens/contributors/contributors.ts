@@ -15,6 +15,7 @@ import { openPanels } from '../../menus';
 import { sfx } from '../../../core/audio';
 import { idOpen, showId } from '../../domCache';
 import { CONTRIBUTORS, initialsOf, type Contributor } from '../../../data/contributors';
+import { patchBuild } from '../../../platform';
 import { drawContributors } from './contributorsSheet';
 
 declare module '../../../data/village' {
@@ -68,6 +69,7 @@ export const avatarUrl = (who: Contributor): string =>
 function face(who: Contributor): HTMLElement {
   const f = el('div', 'cb-face');
   f.insertAdjacentHTML('afterbegin', badgeSVG(who));
+  if (patchBuild) return f; // (Patch lets a game ask no other host)
   const img = el('img', 'cb-avatar');
   img.alt = '';
   img.decoding = 'async';

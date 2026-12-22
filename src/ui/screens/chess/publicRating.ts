@@ -1,5 +1,6 @@
 import { FRESH_FOR, publicRating, savedRating, type PublicRating } from '../../../chess/publicRating';
 import { saveKey } from '../../../loot/saveSlots';
+import { patchBuild } from '../../../platform';
 import { aboveKeyboard } from '../../aboveKeyboard';
 import { accountLink } from './accountLink';
 
@@ -14,6 +15,11 @@ export function ratingPanel(root: HTMLElement) {
   const note = editor.querySelector<HTMLElement>('.ch-feedback')!;
   const box = root.querySelector<HTMLElement>('.ch-box')!;
   aboveKeyboard(root, field);
+  // (Patch lets a game ask no other host: its table shows the village's own rating alone)
+  if (patchBuild) {
+    summary.disabled = true;
+    for (const part of ['.ch-public', '.ch-change']) panel.querySelector(part)!.classList.add('hidden');
+  }
 
   let record: PublicRating | null = null;
   let key = '';
@@ -72,7 +78,7 @@ export function ratingPanel(root: HTMLElement) {
     update();
   }
   async function lookup(name: string, automatic = false) {
-    if (pending) return;
+    if (patchBuild || pending) return;
     const controller = pending = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     if (!automatic) {
