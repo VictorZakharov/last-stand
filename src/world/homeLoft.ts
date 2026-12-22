@@ -252,6 +252,9 @@ function balusters(parent: Node, M: Mats, alongX: boolean) {
   return { at, finish };
 }
 
+/** the name of the group a loft railing's balusters stand in */
+export const LOFT_BALUSTERS = 'loft balusters';
+
 /** A railing on the loft's floor from (x0, z0) to (x1, z1): posts at its ends and between, a handrail and a foot rail,
  *  balusters between them. */
 function railing(g: Node, M: Mats, x0: number, z0: number, x1: number, z1: number): void {
@@ -264,7 +267,11 @@ function railing(g: Node, M: Mats, x0: number, z0: number, x1: number, z1: numbe
   }
   beam(g, at(0, LOFT.rail), at(len, LOFT.rail), RAIL.rail[0], RAIL.rail[1], M.oak);
   beam(g, at(0, 0.09), at(len, 0.09), 0.05, 0.05, M.timber);
-  const spindles = balusters(g, M, !!ux);
+  // (in a group of their own: left out of the ground floor's view while arranging, `showBalusters`)
+  const between = new Node();
+  between.name = LOFT_BALUSTERS;
+  g.add(between);
+  const spindles = balusters(between, M, !!ux);
   const n = Math.floor(len / RAIL.gap);
   for (let k = 1; k < n; k++) {
     const t = (k / n) * len;

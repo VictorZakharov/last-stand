@@ -8,7 +8,7 @@ import { HOUSES } from '../data/houses';
 import { LOFT } from '../data/houses/home';
 import { seeThrough, seeValue, type SeeThrough } from '../core/seeThrough';
 import { showUpper, standAt, standsAloft } from './ground';
-import { LOFT_FADE, LOFT_FLOOR_PASSES, LOFT_NAME } from './homeLoft';
+import { LOFT_BALUSTERS, LOFT_FADE, LOFT_FLOOR_PASSES, LOFT_NAME } from './homeLoft';
 import type { Build } from './rooms';
 
 /** The eye over the loft while the hero stands under it, said to the floor's picking (`showUpper`: a click then goes to
@@ -112,6 +112,17 @@ export const loftThinned = (): { share: number; kind: SeeThrough | null } => ({ 
 /** For a harness (tools/lab): the loft thinned at once, as it was (its canary). */
 export const LOFT_FADE_HELD = { atOnce: false };
 
+let balusters: Node[] = [];
+/** The loft's railings' balusters in the frame or not: left with the railings as a guide over the ground floor, their
+ *  dark bars were lost and their brass rings hung in the air (#1666). The posts and handrails stay as the guide. */
+function showBalusters(shown: boolean): void {
+  for (const group of balusters) {
+    if (group.visible === shown) continue;
+    group.visible = shown;
+    AHEAD.propsRev++;
+  }
+}
+
 /** The loft's kind's numbers for this frame: its ghost's share by how far he's under it, eased. */
 function easeLoft(dt: number): void {
   if (!loftKind) return;
@@ -120,6 +131,7 @@ function easeLoft(dt: number): void {
   const step = LOFT_FADE_HELD.atOnce ? 1 : dt / LOFT_FADE;
   loftShare += Math.max(-step, Math.min(step, toward - loftShare));
   const eased = loftShare * loftShare * (3 - 2 * loftShare);
+  showBalusters(!arranging || loftProgress > 0);
   // Keep the deck and railings as a guide downstairs. Blend just the nearest
   // surface so boards, beams and joists don't stack their opacities.
   const deckOpacity = GROUND_DECK_OPACITY + (1 - GROUND_DECK_OPACITY) * loftProgress;
@@ -176,6 +188,8 @@ export function liveLoft(b: Build): void {
     AHEAD.propsRev++;
   });
   cutFromAbove(b, loft);
+  balusters = [];
+  loft.traverse((part) => { if (part.name === LOFT_BALUSTERS) balusters.push(part); });
   thinnedForHim(loft, b);
   b.wall.letPass(LOFT_FLOOR_PASSES, () => heroUnder());
   // (the floor he stands on, as his feet are: on the loft's at the stair's middle or over)
