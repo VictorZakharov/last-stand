@@ -13,6 +13,8 @@ export const ORIGIN = 'http://localhost:5199';
 const OPEN_MS = 10_000;
 /** a histogram's last bucket (ms) */
 const SLOWEST = 2000;
+/** more reports than are ever between two seats at once (2 s of them) */
+const ON_THEIR_WAY = 40;
 /** the run's turns a seat counts as it hears them */
 const TURNS = ['clear', 'next', 'over'];
 
@@ -20,7 +22,7 @@ const TURNS = ['clear', 'next', 'over'];
 export const clock = () => performance.timeOrigin + performance.now();
 
 /** A random source of a seat's own, the same every time: from its name alone. */
-function rollsOf(id) {
+export function rollsOf(id) {
   let seed = 7;
   for (const letter of id) seed = (seed * 31 + letter.charCodeAt(0)) >>> 0;
   return mulberry(seed);
@@ -33,12 +35,17 @@ const numberAfter = (text, key, from) => {
 
 /** What a seat counted since `begin`. */
 class Counts {
+  /** his own reports that went to some alone: the number of each, and to whom */
+  toSome = [];
+
   begin() {
     this.at = clock();
     this.up = { messages: 0, bytes: 0 };
     this.down = { messages: 0, bytes: 0 };
     /** by sender: the first, the last and how many of its numbered reports came */
     this.reports = new Map();
+    // (those still on their way as the measure begins are counted by whoever hears them)
+    this.toSome = this.toSome.slice(-ON_THEIR_WAY);
     /** how long each report was between the two sockets, in buckets of a millisecond */
     this.transit = new Uint32Array(SLOWEST + 1);
     this.worlds = 0;
@@ -190,8 +197,9 @@ export class Seat {
     this.out.push({ ch, d, ...(to ? { to } : {}) });
   }
 
-  /** A state report's number and the place of its stamp, first among its fields. */
-  numbered(state) {
+  /** A state report's number and the place of its stamp, first among its fields. `to` where it goes to some alone. */
+  numbered(state, to) {
+    if (to) this.counts.toSome.push([this.number, to]);
     return { q: this.number++, sent: 0, ...state };
   }
 

@@ -143,8 +143,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   `transport.ts`): the relay's `/rooms` answer says its `most`, and a relay that says none is one before rooms of 64,
   taken for 8. A PR's preview talks to production's relay, which deploys from main alone: asked for 64, the old one
   opened the room for 4 while the dialog, clamped to its `hi.table` of 8, said "up to 8" (from play on #1620's
-  preview: "think you forgot to update other UI"). `?net=local` takes the game's own most. Keep COOP.maxPlayers at four. `expeditions.ts` reserves heroes by link ID, with a fresh key and dense combat slots per group. The room host coordinates departures even while fighting. A War Table solo start reserves only its sender and carries cleaned `soloTable` options. Use the fight role for training resets. Check concurrent starts and return with `lab training --coop --map`. Never use a village slot as a combat index or send an unscoped fight packet. A room of eight's traffic and its
-  groups' servers: `docs/agents/fight-server.md`.
+  preview: "think you forgot to update other UI"). `?net=local` takes the game's own most. Keep COOP.maxPlayers at four. `expeditions.ts` reserves heroes by link ID, with a fresh key and dense combat slots per group. The room host coordinates departures even while fighting. A War Table solo start reserves only its sender and carries cleaned `soloTable` options. Use the fight role for training resets. Check concurrent starts and return with `lab training --coop --map`. Never use a village slot as a combat index or send an unscoped fight packet. What a room of
+  eight or of 64 sends, and its groups' servers: `docs/agents/fight-server.md`.
 
 - `session.ts`: a hero something else moves (seized, thrown, knocked: placed by what holds him, his own velocity
   none) reports how fast he went since his last report as his velocity (`reportedVelocity`), and how high he's held

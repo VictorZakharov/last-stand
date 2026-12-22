@@ -25,10 +25,6 @@ export default {
       help: 'instead, what goes wrong in a full room: players and the host leaving, cut off or slow, a foe handed on, '
         + 'the fight service lost',
     },
-    'mob-reports': {
-      kind: 'number', usage: 'n', default: 20,
-      help: 'how often a mob player says where his unseen hero is, a second: 20 as the game does, or a divisor of it',
-    },
     canary: { kind: 'switch', help: 'one player loses 2% of what he is sent: every run must fail' },
   },
   async run(options) {

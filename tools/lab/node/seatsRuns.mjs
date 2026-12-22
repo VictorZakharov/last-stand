@@ -1,7 +1,9 @@
 // The fights of `lab seats`, each played through as a room plays one: a wave held and measured, Continue, the boss's
 // wave, Bank, everyone told it's over. What is measured is read off every seat's own counts (seat.mjs).
 import { setTimeout as sleep } from 'node:timers/promises';
-import { REPORTS } from './seatPlay.mjs';
+import { FAR_EVERY, NEAREST } from '../../../src/net/villageReports.ts';
+import { UNSEEN_MS } from '../../../src/net/unseenReports.ts';
+import { phaseOf, REPORTS } from './seatPlay.mjs';
 import { SeatsRoom, seatId } from './seatsRoom.mjs';
 
 /** the wave measured: the one before a boss's */
@@ -63,12 +65,12 @@ export function startOf({ biome, heroes, mobs }, key, { wave = WAVE, duel = fals
 }
 
 /** Each player's plan in a group's fight on server `fs` (or led by its first hero's game). */
-export function plansOf({ heroes, mobs, fs = '', key, shown }, { hold, last, duel, mobReports = REPORTS }) {
+export function plansOf({ heroes, mobs, fs = '', key, shown }, { hold, last, duel }) {
   const party = [...heroes, ...mobs];
   return Object.fromEntries(party.map((id) => {
     const place = heroes.indexOf(id);
     const plan = {
-      kind: place < 0 ? 'mob' : 'hero', key, fs, party, leader: heroes[0], hold, last, mobReports,
+      kind: place < 0 ? 'mob' : 'hero', key, fs, party, leader: heroes[0], hold, last,
       shown: shown.includes(id), drawn: heroes,
     };
     if (!duel) return [id, plan];
@@ -80,7 +82,7 @@ export function plansOf({ heroes, mobs, fs = '', key, shown }, { hold, last, due
 /** The village's own: everyone in no group, hearing each other and not those away. */
 export function villagers(ids, away) {
   const home = ids.filter((id) => !away.has(id));
-  const partners = ids.map((id) => ({ id, fighting: away.has(id), away: false, x: 0, z: 0 }));
+  const partners = ids.map((id) => ({ id, fighting: away.has(id), away: false, phase: phaseOf(id) }));
   return Object.fromEntries(home.map((id) => [id, {
     kind: 'villager', shown: id === home[0], drawn: home, partners: partners.filter((partner) => partner.id !== id),
   }]));
@@ -137,12 +139,14 @@ function delivery(seats, groups, ids, duel) {
   let heard = 0;
   let expected = 0;
   const missing = [];
+  const toSome = new Map(seats.map((seat) => [seat.id, seat.toSome]));
   for (const { id, reports } of seats) {
     const from = new Map(reports);
     for (const other of hearersOf(id, groups, ids, duel)) {
       const { first, last, count } = from.get(other) ?? { first: 0, last: -1, count: 0 };
+      const notHis = toSome.get(other).filter(([number, to]) => number >= first && number <= last && !to.includes(id));
       heard += count;
-      expected += last - first + 1;
+      expected += last - first + 1 - notHis.length;
       if (!count) missing.push(`${other} to ${id}`);
     }
   }
@@ -207,14 +211,21 @@ function problemsOf(result, seats, groups, duel) {
 }
 
 /** The messages a second the relay has to send for every report to reach whom it's for. */
-function askedOf(ids, groups, { duel, mobReports }) {
+function askedOf(ids, groups, duel) {
   const mobs = new Set(groups.flatMap((group) => group.mobs));
-  return sum(ids.map((id) => hearersOf(id, groups, ids, duel).length * (mobs.has(id) ? mobReports : REPORTS)));
+  const heroes = new Set(groups.flatMap((group) => group.heroes));
+  return sum(ids.map((id) => {
+    const hears = hearersOf(id, groups, ids, duel).length;
+    if (mobs.has(id)) return hears * 1000 / UNSEEN_MS;
+    if (duel || heroes.has(id)) return hears * REPORTS;
+    const near = Math.min(NEAREST, hears);
+    return near * REPORTS + (hears - near) * REPORTS / FAR_EVERY;
+  }));
 }
 
 /** One room's fight of `mode` with `size` seats, measured for `seconds`: its figures and what was wrong. A relay that
  *  can't carry the room never gets to its end: it has no figures, and says so. */
-export async function playRun({ mode, size, seconds, link, canary, mobReports }) {
+export async function playRun({ mode, size, seconds, link, canary }) {
   const { groups: groupsOf, duel = false, led = false, seats: seatsOf, title } = MODES[mode];
   const seated = seatsOf?.(size) ?? size;
   const groups = groupsOf(size).map((group, n) => ({
@@ -224,11 +235,11 @@ export async function playRun({ mode, size, seconds, link, canary, mobReports })
   const host = seatId(0);
   const dropping = canary ? seatId(seated - 1) : null;
   const room = await SeatsRoom.open({ size: seated, max: size, link, scouts, dropping });
-  const run = { mode, title, size, seated, asked: askedOf(room.ids, groups, { duel, mobReports }), result: null };
+  const run = { mode, title, size, seated, asked: askedOf(room.ids, groups, duel), result: null };
   try {
     if (!led) for (const [n, group] of groups.entries()) group.fs = await room.askServer(host, n);
     const fought = new Set(groups.flatMap(({ heroes, mobs }) => [...heroes, ...mobs]));
-    const plans = { hold: SETTLE_S + seconds + 2, last: WAVE + 1, duel, mobReports };
+    const plans = { hold: SETTLE_S + seconds + 2, last: WAVE + 1, duel };
     await room.play(villagers(room.ids, fought));
     const since = room.words.length;
     for (const group of groups) {

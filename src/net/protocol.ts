@@ -73,6 +73,7 @@ const PARTS = [
   'ward-1: the Hedgeward rising, struck and breaking, the enemy fx `ward` (combat/skills/hedgeward.ts)',
   'ward-touch-1: a hero\'s wall broken in the village by a partner\'s touch, ctl wardTouch (net/wardTouch.ts)',
   'watch-joined-1: the welcome says the run under way to a joiner, rw, and a player watching it says so, StateMsg wt (net/watchJoin.ts)',
+  'welcome-groups-1: the welcome tells each group away once, groups, and each player away by his group\'s place among them, away (net/expeditions.ts)',
   'wordwatch-4: Readers can keep guessing until they end their turn, hit Fog or find a rival seal (ui/screens/wordwatch/table.ts)',
 ];
 

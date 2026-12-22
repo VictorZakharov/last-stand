@@ -101,7 +101,8 @@ const orders = {
   read() {
     const read = [...seats.values()].map(({ id, counts, screen, number: sent, turns }) => ({
       id, seconds: (performance.timeOrigin + performance.now() - counts.at) / 1000, up: counts.up, down: counts.down,
-      reports: [...counts.reports], transit: [...counts.transit], worlds: counts.worlds, worldGap: counts.worldGap,
+      reports: [...counts.reports], toSome: counts.toSome, transit: [...counts.transit],
+      worlds: counts.worlds, worldGap: counts.worldGap,
       fightMs: counts.fightMs,
       sent, turns, shown: screen?.read() ?? null,
     }));

@@ -6,7 +6,8 @@
 //
 // - The guest is told the room is Versus by the host's welcome, and picks the foes' side.
 // - The host takes a portal alone: the guest goes along as its mob team, its hero out of the run from its start, the
-//   world drawn grey.
+//   world drawn grey. No screen draws that hero, so its game says where he is about once a second (the host's hero, as
+//   always, 20 times: net/unseenReports.ts).
 // - It possesses a foe: the host's game rules it its, both games name its player over it, its colour comes back, and
 //   its bar's slots are the foe's moves by name.
 // - Its first move pressed: the host's game makes it once, and the guest's bar counts its cooldown down; pressed again
@@ -29,6 +30,9 @@ import { sidesAndGhost } from './coopVersusSides.mjs';
 const PICTURES = join(OUT, 'coop');
 /** the frames a step waits for what it plays (the run's start readies the fight under the joining bar first) */
 const STEP_FRAMES = 900;
+/** the frames each game's reports of its hero are counted for, and the most a second of an unseen one, the least of one
+ *  who fights */
+const REPORTS = { frames: 240, unseen: 2, fighting: 15 };
 /** the frames each game's reports have to reach the others' */
 const SETTLE_FRAMES = 120;
 /** the frames the first wave's foes have to rise (its countdown and their rise) */
@@ -84,6 +88,28 @@ export async function untilGuest(pair, call, done, limit, every = 30) {
   return { seen, met: done(seen) };
 }
 
+/** How often each game says where its hero is to any one listener, the guest's drawn on no screen. Returns the
+ *  problems. */
+async function reportsCounted(pair, lines) {
+  // (by whom they went to: with a fight server in the room, a report goes to it and to the players apart)
+  const heard = [new Map(), new Map()];
+  pair.onSent = (from, sent) => {
+    for (const { data } of sent) {
+      if (data?.ch !== 'pl') continue;
+      const to = JSON.stringify(data.to ?? 'all');
+      heard[from]?.set(to, (heard[from].get(to) ?? 0) + 1);
+    }
+  };
+  await pair.run(REPORTS.frames);
+  pair.onSent = null;
+  const [host, guest] = heard.map((counts) => Math.max(0, ...counts.values()) * 60 / REPORTS.frames);
+  lines.push(`reports of their heroes a second: the host's ${host.toFixed(1)}, `
+    + `the guest's unseen one ${guest.toFixed(1)}`);
+  if (host < REPORTS.fighting) return [`versus: the host's hero was reported ${host.toFixed(1)} times a second`];
+  if (guest && guest <= REPORTS.unseen) return [];
+  return [`versus: a hero no screen draws was reported ${guest.toFixed(1)} times a second`];
+}
+
 /** The guest on the foes' side, the host through a portal alone: the guest along as its mob team, grey. Returns the
  *  problems, none if the run began as it should. */
 async function intoTheRun(pair, call, lines) {
@@ -104,6 +130,7 @@ async function intoTheRun(pair, call, lines) {
   if (seen.out !== 'watching') problems.push(`versus: the guest's hero was in the run (out "${seen.out}")`);
   if (seen.grey < GREY.full) problems.push(`versus: the free camera's world was ${seen.grey.toFixed(2)} grey`);
   if (!seen.bar) problems.push('versus: the mob player\'s bar was down');
+  problems.push(...await reportsCounted(pair, lines));
   return problems;
 }
 
