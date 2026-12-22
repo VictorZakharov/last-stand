@@ -10,7 +10,17 @@ played as the player plays it for 8 s each way, then followed 1 s:
 
 Every shot the game looses is caught as it's loosed (`Player.fire`, with its draw) and every hit as it lands on the
 foe (`Enemy.takeDamage`). His own chance of a critical hit is put to nothing and the arrows are aimed low on the body
-(0.35 of its height), clear of the head, where an arrow is always a critical hit, so a hit is the shot's own damage.
+(0.52 of its height), clear of the head, where an arrow is always a critical hit, so a hit is the shot's own damage.
+
+Use `--weapon Crossbow` or `--weapon "Ember Bow"` to fit that two-handed weapon before both trials.
+The crossbow must reach full power even on taps and reload between them. Count fire ticks separately
+from direct hits so a burn cannot hide a missed arrow. Only the Ember Bow's full draws should burn.
+`--film` records a separate held shot through its return to idle at 30 fps in `out/quickdraw-film`.
+For a quicker look use `--clip` in place of `--film`. It skips the timing trials, checks that the recorded
+shot reached full power and struck once, and frames the side camera closer to the upper body.
+Use `--showcase --weapon Crossbow --views first,third` for three shots, one in each finish, moving between
+shots. The frames go to `out/quickdraw-showcase`. Each shot must land at full power.
+The top view uses a raised camera on the Ranger's right to show the reach to his quiver.
 
 The targets are the owner's choice of quick arrows (option C: a 0.8 s draw, loosed from 0.24 s, the next arrow in
 0.6 s, the damage in step with the pull): the first tapped arrow loosed within 0.26 s of the press, a full draw within
