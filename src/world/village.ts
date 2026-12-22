@@ -81,6 +81,9 @@ import { campSeats } from './campSeats';
 import { porticoShaft, terraceStep } from './portico';
 import { verge } from './verge';
 import { cottageTrim } from './cottageTrim';
+import { houseMats, paneGlow, type HouseMats } from './houseKit';
+import { JETTY, tavernHouse } from './tavernHouse';
+import { tavernYard, wearTavernYard } from './tavernYard';
 import { fireSeat, type Seat } from './seats';
 import { circlesOver, extentOf, seatOver } from './footprint';
 import {
@@ -372,6 +375,8 @@ export interface Mats {
   /** the palisade's logs and tips: a fence's hole, opened by it alone (`fence` in core/seeThrough.ts) */
   palisadeLogs: Material; palisadeTips: Material;
   iron: Material; window: LitMaterial;
+  /** what a house of its own look is dressed in (world/houseKit.ts) */
+  house: HouseMats;
   hallGlass: LitMaterial;
   glass: LitMaterial; paper: Material; pagesLeft: Material; pagesRight: Material; pagesEdge: Material; ribbon: Material;
   binding: Material; brass: Material; lining: Material; liningInside: Material; wax: Material;
@@ -492,6 +497,7 @@ function* makeMatsSteps(pools: LanternPools): Generator<void, Mats, undefined> {
       name: 'stairGranite', ...pbrMaterialMaps(granite(7), 2, 1.35), roughnessMap: null, color: 0xc8c4c0, vertexColors: true,
       roughness: STAIR_ROUGH,
     }),
+    house: undefined as unknown as HouseMats,
     gable: undefined as unknown as Material,
     chimney: undefined as unknown as Material,
     chimneyCap: undefined as unknown as Material,
@@ -581,6 +587,7 @@ function* makeMatsSteps(pools: LanternPools): Generator<void, Mats, undefined> {
     seeThrough(m, 'prop');
   }
   seeThrough(mats.footAshlar, 'propFoot');
+  mats.house = houseMats(mats.window);
   return mats;
 }
 
@@ -705,6 +712,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   seats.push(...stillBuilt(scene, () => buildBenches(scene, obstacles)));
   // These meshes stay separate from the static merge for pointing, outlining and finding the seat top.
   seats.push(...squareBenches(scene, M.rackPlanks, obstacles));
+  seats.push(...stillBuilt(scene, () => tavernYard(scene, TAVERN, M, obstacles)));
   yield;
   stillBuilt(scene, () => buildNoticeBoard(scene, wall, M));
   // (the places of their own, world/places/: the weapons rack; before the lamps, which keep off what stands)
@@ -808,6 +816,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
       leaves.color.copy(eveningLeaves).lerp(dayLeaves, dayness(hour));
       pools.night = 1 - Maths.smoothstep(sunHeight(hour), 0.01, 0.46);
       M.window.emissiveIntensity = WINDOW_GLOW * pools.night;
+      M.house.pane.emissiveIntensity = paneGlow(pools.night);
       // (a fire adds little to what the sun lights: at its night's strength, the sun on him too, a hand beside it burned
       // white, from play, "fire blinding skin issue again")
       campfire.intensity = BONFIRE_LIGHT * CAMPFIRE_LIGHT.by
@@ -2192,10 +2201,36 @@ function buildPalisade(scene: Node, wall: Wall, M: Mats, rng: () => number): voi
   }
 }
 
+/** the tavern's cottage, built a look of its own (world/tavernHouse.ts) */
+const TAVERN = COTTAGES[HOUSES.tavern.cottage!];
+
+/** The tavern where `c` says: its walls, roof and chimney met as a cottage's are, its door a house's, its sign on the
+ *  storey over it. */
+function buildTavern(scene: Node, wall: Wall, M: Mats, c: Cottage): void {
+  const g = new Node(), { h, rise } = cottageHigh(c), face = COTTAGE.d / 2;
+  g.position.set(c.x, 0, c.z);
+  g.rotation.y = c.facing;
+  g.scale.setScalar(c.size);
+  const { walls, roof, smoke } = tavernHouse(g, M, h, rise);
+  houseDoor(g, M, 'tavern', face, { y: JETTY.y + 0.02, out: JETTY.out + 0.02 });
+  scene.add(g);
+  g.updateMatrixWorld(true);
+  chimneys.push(smoke.applyMatrix4(g.matrixWorld));
+  for (const steps of g.children) if (steps.userData.climbed) walkedPast(steps, scene);
+  for (const part of walls) wall.add(part, true, 'wall', true);
+  for (const part of roof) wall.add(part, true, 'beyond');
+}
+
 /** A cottage where `c` says, its door the way it faces, `size` its scale: a stone footing, lime walls
  *  framed in dark timber, a door and shuttered windows (lit by night), a slate roof and its chimney. Its walls are a
  *  part of the wall a body is kept off; its roof is flown into. */
 function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => number): void {
+  if (c === TAVERN) {
+    // (its shutters' numbers drawn all the same, or everything placed after it would move)
+    for (let k = 0; k < 4; k++) rng();
+    buildTavern(scene, wall, M, c);
+    return;
+  }
   const g = new Node();
   g.position.set(c.x, 0, c.z);
   g.rotation.y = c.facing;
@@ -2396,9 +2431,10 @@ const DOOR_STEPS = { rise: 0.25, lower: 0.5, upper: 0.26, wide: [1.5, 1.3] };
  * of grooved boards dressed in its house's style outside (world/door.ts, `House.door`: nothing compiles, merged in the
  * place's own materials),
  * the dark of the room past it, and its name on a sign over it (from play, "door should look like a door", "show the
- * house name over the door").
+ * house name over the door"); `signAt`, where a house whose wall steps out over its door hangs its sign (m up, and out
+ * from its face).
  */
-function houseDoor(g: Node, M: Mats, id: RoomId, face: number): void {
+function houseDoor(g: Node, M: Mats, id: RoomId, face: number, signAt?: { y: number; out: number }): void {
   // (its leaf and iron its own, so it glows alone as the hero comes near it: world/doorGlow.ts; a copy of the
   // village's, its maps shared and its program the same, nothing compiles)
   const leaf = seeThrough(M.doorLeaf.clone(), 'built'), iron = seeThrough(M.doorIron.clone(), 'built');
@@ -2419,8 +2455,8 @@ function houseDoor(g: Node, M: Mats, id: RoomId, face: number): void {
   block(steps, DOOR_STEPS.wide[1], DOOR_STEPS.rise - 0.005, DOOR_STEPS.upper, 0, DOOR_STEPS.rise, foot + DOOR_STEPS.upper / 2 - 0.001, M.ashlar);
   // (climbed to the door, a rise at a time: walked past, its outline read once the cottage stands in the village)
   steps.userData.climbed = true;
-  const sign = doorSign(HOUSES[id].name, M.planks, M.doorIron, M.signFace, HOUSE_DOOR.sill + door.top + 0.005);
-  sign.position.z = face;
+  const sign = doorSign(HOUSES[id].name, M.planks, M.doorIron, M.signFace, signAt?.y ?? HOUSE_DOOR.sill + door.top + 0.005);
+  sign.position.z = face + (signAt?.out ?? 0);
   g.add(sign);
 }
 
