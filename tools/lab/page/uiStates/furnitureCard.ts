@@ -3,10 +3,26 @@ import { homeKey } from '../../../../src/loot/decor';
 import { G } from '../../../../src/state';
 import { drawnAt } from '../../../../src/ui/kit/press';
 import { el, everyFrame, furnitureState, pictures, waitCards } from '../furniture/uiFurnitureKit';
-import { middleOf } from '../lab';
+import { middleOf, type Lab } from '../lab';
 
 /** the pieces stored, the hovered one first */
 const STORED = ['bench', 'cellar', 'fountain', 'trestle', 'harp'] as const;
+
+/** the frames the hovered piece's portrait may take to be made and shown */
+const PORTRAIT_MOST = 120;
+
+/** Frames on, the browser let go, till the hovered piece's picture has come: on its row, and on its card where there is
+ *  one. Whether it came. */
+async function portraitShown(lab: Lab, tile: HTMLElement): Promise<boolean> {
+  const come = (holder: Element | null): boolean => !!holder?.querySelector('img')?.naturalWidth;
+  for (let i = 0; i < PORTRAIT_MOST; i++) {
+    const card = document.querySelector('#tooltip .tt-card');
+    if (come(tile) && (!card || come(card))) return true;
+    await lab.step(2);
+    await window.__labClock.realFrame();
+  }
+  return false;
+}
 
 const STATE = furnitureState({
   order: 176,
@@ -22,6 +38,8 @@ const STATE = furnitureState({
     if (!tile) throw new Error('No stored furniture among what may be given');
     await lab.mouseTo(middleOf(tile));
     await lab.step(12);
+    if (!await portraitShown(lab, tile)) found.problems.push('The hovered piece\'s picture never came');
+    await lab.step(4);
     pictures.push(await lab.screen('furniture-card'));
     const card = document.querySelector('#tooltip .tt-card');
     const box = card && drawnAt(card);

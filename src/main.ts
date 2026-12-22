@@ -1068,8 +1068,8 @@ function beginRun(wave: number, seed: number, training = false, duel: DuelSetup 
 
 /** Whether the lobby shows the run's bottom bar this frame: in the village's yard (where alone skills are cast) with
  *  its panels out of the way (practice), or anywhere with the bag open where the bar is its skill bar (`barInBag`).
- *  With the skill book open none is cast (`Player.rebinding`). Every other cast is real, the bag open or not: costs and cooldowns as in a run (from play: "lets remove free casting
- *  option... all casts will always be real"). */
+ *  With the skill book open none is cast (`Player.rebinding`). Every other cast is real, the bag open or not: costs
+ *  and cooldowns as in a run (from play: "lets remove free casting option... all casts will always be real"). */
 let practising = false;
 let bagBar = false;
 function syncPractice() {

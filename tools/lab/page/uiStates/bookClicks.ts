@@ -8,7 +8,7 @@ import { barLayout } from '../../../../src/ui/menus';
 import { yardToWorld } from '../../../../src/data/village';
 import { showPanels, panelsBack } from '../lobbyPanels';
 import { caught, type Found, type Steps } from '../uiKit';
-import { middleOf, type Lab, type PagePoint } from '../lab';
+import { middleOf, type Lab, type PagePoint, type Pictured } from '../lab';
 import type { SkillKey } from '../../../../src/types';
 
 /** the key clicked, and the frames each press is held and followed */
@@ -20,6 +20,9 @@ const PLANT = 'the skill book open';
 
 let kept: { x: number; z: number; loadout: Record<string, string | null> } | null = null;
 
+/** the screen as each press is held: on a broken build he is swinging in them */
+let pictures: Pictured[] = [];
+
 const element = (selector: string): HTMLElement => {
   const found = document.querySelector<HTMLElement>(selector);
   if (!found) throw new Error(`lab: ui: bookClicks: no ${selector}`);
@@ -30,9 +33,10 @@ const element = (selector: string): HTMLElement => {
 const casting = (): boolean => !!(G.player.casting || G.player.channel || G.player.aiming);
 
 /** Whether the left button pressed and held at `at` had him cast. */
-async function pressCasts(lab: Lab, at: PagePoint): Promise<boolean> {
+async function pressCasts(lab: Lab, at: PagePoint, name: string): Promise<boolean> {
   await lab.mouseDown(at);
   const held = await lab.step(HELD, undefined, casting);
+  pictures.push(await lab.screen(name));
   await lab.mouseUp(at);
   const after = await lab.step(HELD, undefined, casting);
   return [...held, ...after].includes(true);
@@ -48,6 +52,7 @@ async function keyCasts(lab: Lab): Promise<boolean> {
 const STATE: Steps = {
   order: 175,
   async open(lab) {
+    pictures = [];
     const hero = G.player;
     kept = { x: hero.pos.x, z: hero.pos.z, loadout: { ...hero.loadout } };
     const [x, z] = yardToWorld(0, 0);
@@ -80,11 +85,13 @@ const STATE: Steps = {
       const skill = wanted?.dataset.impl;
       if (!wanted || !skill) throw new Error('lab: ui: bookClicks: no other skill in the book');
       const key = element('#hotbar').children[SKILL_KEYS.indexOf(BOUND)];
-      if (await pressCasts(lab, middleOf(key))) problems.push(`${PLANT}: a click on a key cast its skill`);
+      if (await pressCasts(lab, middleOf(key), 'book-key')) {
+        problems.push(`${PLANT}: a click on a key cast its skill`);
+      }
       if (!key.classList.contains('picking')) problems.push('a click on a key didn\'t pick it');
-      if (await pressCasts(lab, middleOf(wanted))) problems.push(`${PLANT}: a click on a skill cast one`);
+      if (await pressCasts(lab, middleOf(wanted), 'book-skill')) problems.push(`${PLANT}: a click on a skill cast one`);
       if (hero.loadout[BOUND] !== skill) problems.push(`${skill} clicked, the key holds ${hero.loadout[BOUND]}`);
-      if (await pressCasts(lab, { x: innerWidth * 0.3, y: innerHeight * 0.35 })) {
+      if (await pressCasts(lab, { x: innerWidth * 0.3, y: innerHeight * 0.35 }, 'book-ground')) {
         problems.push(`${PLANT}: a click on the ground cast a skill`);
       }
       if (await keyCasts(lab)) problems.push(`${PLANT}: key ${CAST_KEY} cast its skill`);
@@ -100,6 +107,9 @@ const STATE: Steps = {
         hero.rebinding = false;
       }
     }
+  },
+  async pictures() {
+    return pictures;
   },
   canary: caught({ name: PLANT, what: 'casting let on with the book open' }),
 };
