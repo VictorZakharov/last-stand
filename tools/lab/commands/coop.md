@@ -577,8 +577,13 @@ came; 1.51 measured as it came).
 
 - `load-servers` (`--party 5` to 8): `load` with the room wanting its fights on our server, two of the lab's
   fight servers on the link (`node/coopLoadServers.mjs`): every game must meet both, each portal group fight on
-  a server of its own with every game of it the fight's guest and the server holding its heroes alone, and no
-  server's reports reach another group. Before #1526 a group never used the server.
+  a server of its own with every game of it the fight's guest and the server holding its heroes alone (one gone
+  alone, a room of 5's fifth, fights in his own game), and no server's reports reach another group. Before #1526 a
+  group never used the server. On a lent PC run it, and any scenario
+  of four pages or more, with `--exclusive`: beside another session's job, eight pages hadn't walked the village in
+  16 minutes, and four took over 8 for what is 3 alone. Each step is said as it ends, so a slow run shows from a hung one.
+  Eight pages go to the lent 3060 (64 GB): the 4080 (32 GB) had the room to itself and stalled as the last five joined
+  (its memory, at some 4 GB a page, is the likely cause, not measured).
 - `rootburrow` (`page/coopRootBurrow.ts`; `src/entities/rootBurrow.ts`): both heroes far off the Rootmother and
   standing still (the host at the arena's far side), her cage and heart held off and her wait given over, so she
   burrows to the one she goes for. Her sink must show on the guest's screen within 30 frames of the host's (16 over

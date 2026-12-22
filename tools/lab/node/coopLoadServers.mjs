@@ -2,8 +2,9 @@
 // lab's fight servers (coopServer.mjs's `ServerPeer`, the server's own build of the fight in a worker) join the room
 // on its link, one for each portal group a room of eight can have, and the host wants its fights on them. Judged:
 // every game met both servers; each group fights on a server of its own (every game in it the fight's guest, its
-// leader's too, and its server running one run of that group's heroes alone); and no server's reports reach a game
-// of another group (counted as astray by `Traffic`). Before #1521's review a group never used the server at all:
+// leader's too, and its server running one run of that group's heroes alone), but for a player gone alone, whose own
+// game runs his fight whatever the room asked for (`arrange` in src/net/session.ts); and no server's reports reach a
+// game of another group (counted as astray by `Traffic`). Before #1521's review a group never used the server at all:
 // its leader's game ran its fight, whatever the room had asked for.
 import { buildFight } from './fightRooms.mjs';
 import { ServerPeer } from './coopServer.mjs';
@@ -24,6 +25,8 @@ export class FightServers {
   constructor(servers) {
     this.servers = servers;
     this.ids = servers.map((server) => server.self);
+    /** the games that never met both, said ('' none) */
+    this.unmet = '';
   }
 
   /** Both servers built, opened on the pair's link and met by every game, the host wanting its fights on them. */
@@ -42,10 +45,14 @@ export class FightServers {
       await pair.run(pair.turnFrames);
       who = await whoAll(pair);
     }
-    const met = who.filter(metBoth).length;
-    lines.push(`servers: ${SERVER_IDS.length} fight servers built in ${built.toFixed(1)} s, met by ${met} of `
-      + `${who.length} games`);
-    return new FightServers(servers);
+    const fleet = new FightServers(servers);
+    const short = who.flatMap((each, index) => (metBoth(each) ? []
+      : [`${PARTY_TAGS[index]} met ${each.servers.join(', ') || 'none'}`]));
+    const met = `met by ${who.length - short.length} of ${who.length} games`;
+    lines.push(`servers: ${SERVER_IDS.length} fight servers built in ${built.toFixed(1)} s, ${met}`);
+    if (short.length) fleet.unmet = `servers: ${met} in ${MEET_FRAMES} frames (${short.join('; ')})`;
+    process.stderr.write(`load: ${fleet.unmet || met}\n`);
+    return fleet;
   }
 
   /**
@@ -67,7 +74,7 @@ export class FightServers {
    *  lines pushed onto `lines`, the problems returned. */
   async judge(pair, lines) {
     const who = await whoAll(pair);
-    const problems = [];
+    const problems = this.unmet ? [this.unmet] : [];
     const groups = [...new Set(this.pageGroups.filter((group) => group !== null))];
     const used = new Set();
     for (const group of groups) {
@@ -78,6 +85,11 @@ export class FightServers {
       const roles = [...new Set(members.map((each) => each.role))];
       lines.push(`servers: group ${group + 1} (${named}) fights on ${on.join(', ') || 'no server'}, `
         + `its games the fight's ${roles.join(', ')}`);
+      if (members.length === 1) {
+        const own = !on[0] && roles[0] === 'solo';
+        if (!own) problems.push(`servers: ${named}, gone alone, doesn't fight in his own game`);
+        continue;
+      }
       if (on.length !== 1 || !on[0]) problems.push(`servers: group ${group + 1}'s games aren't all on one server`);
       else if (used.has(on[0])) problems.push(`servers: two groups fight on ${on[0]}`);
       else used.add(on[0]);
