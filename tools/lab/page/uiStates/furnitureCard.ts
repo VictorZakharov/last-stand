@@ -9,7 +9,7 @@ import { middleOf } from '../lab';
 const STORED = ['bench', 'cellar', 'fountain', 'trestle', 'harp'] as const;
 
 const STATE = furnitureState({
-  order: 343,
+  order: 176,
   screen: '1152x720@1',
   async run(lab, found) {
     G.profile.furnitureOrders = Object.fromEntries(STORED.map((id) => [id, 0]));

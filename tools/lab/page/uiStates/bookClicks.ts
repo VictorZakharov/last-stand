@@ -46,7 +46,7 @@ async function keyCasts(lab: Lab): Promise<boolean> {
 }
 
 const STATE: Steps = {
-  order: 342,
+  order: 175,
   async open(lab) {
     const hero = G.player;
     kept = { x: hero.pos.x, z: hero.pos.z, loadout: { ...hero.loadout } };
