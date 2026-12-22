@@ -6,7 +6,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 
 ## Gotchas
 
-- **Skill icons** (`ui/skillArt.ts`): a skill's painted icon is `src/ui/skillArt/<impl>.webp`, found by its `impl` name, so one picture serves every class with that skill (the healing draught). A skill without one shows its glyph (`SkillDef.icon`).
+- **Skill icons** (`ui/skillArt.ts`): a skill's painted icon is `src/ui/skillArt/<impl>.webp`, found by its `impl` name, so one picture serves every class with that skill (the healing draught). The Ember Bow keeps Nockshot's bindings and uses `emberArrow.webp` when its definition has a burn. Export that variant with `npm run icons -- add nockShot <picture> --out src/ui/skillArt/emberArrow.webp`. A skill without one shows its glyph (`SkillDef.icon`).
   - **Size:** each is a 384 px square WebP made from the 1254 px original (WebP quality 88, 12 to 46 KB each). The largest slot is a tablet's touch attack button at 125 css px, and a phone's is 93 at three to three and a half device pixels each.
   - **Drawing:** the picture fills the slot (`.slot.art`), and the slot's frame and states (active, out of energy) are drawn again over it from its own `box-shadow` (`::after`, `inherit`), under the cooldown and the key. In the key diagram (How to play, the pause menu) a skill's picture fills its whole key, and the key, the skill's name and "hold" stand over it in a dark glow (at a keycap's icon size it was too small to read).
   - **Loading:** every picture is fetched at boot, and the service worker precaches them with the build.
