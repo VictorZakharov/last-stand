@@ -235,7 +235,8 @@ export const COTTAGES: readonly Cottage[] = [
   { x: -16.5, z: -15.2, facing: 0.75, size: 0.7 },
   { x: -15.6, z: 15.6, facing: Math.PI - 0.35, size: 0.9, path: [[-14.8, 12.8], [-15.6, 9.8], [-17.0, 7.0]] },
   // (this one and the next but one moved aside for the training yard grown half again, its sides near them)
-  { x: -7.8, z: 19.0, facing: Math.PI + 0.42, size: 1, path: [[-6.0, 15.8], [-2.8, 11.6], [1.4, 7.2]] },
+  // (its path out past the tower at its corner: world/libraryHouse.ts)
+  { x: -7.8, z: 19.0, facing: Math.PI + 0.42, size: 1, loft: 0.3, path: [[-9.04, 15.47], [-7.19, 13.98], [-2.8, 11.6], [1.4, 7.2]] },
   // (the tavern, a storey over its ground floor: world/tavernHouse.ts)
   { x: 19.2, z: 1.4, facing: Math.PI - 0.1, size: 1, loft: 1.25, path: [[19.0, -1.2], [18.6, -4.0], [18.0, -7.2]] },
   { x: 23.2, z: 8.4, facing: -2.3, size: 0.8, path: [[22.4, 6.4], [23.4, 1.5], [22.8, -3.6], [22.0, -7.4]] },

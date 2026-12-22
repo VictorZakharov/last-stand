@@ -105,6 +105,8 @@ export async function lookAtHouses(lab: Lab, options: HouseLookOptions): Promise
     return { text: `${walked.line}\ncanary: ${caught ? 'caught' : 'missed'}`, problems: caught ? [] : ['houselook: the canary was missed'], moments };
   }
   try {
+    // (the ask for a report after a slow boot lies over the roofs)
+    document.querySelector<HTMLButtonElement>('#perf-ask:not(.hidden) .pa-later')?.click();
     for (const camera of cameras) {
       await viewBy(lab, camera.eye ? 'third' : 'top');
       for (const hour of options.hours.length ? options.hours : HOURS) {
