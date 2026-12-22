@@ -106,7 +106,7 @@ export interface SkillDef {
   /** aimed while its key is held, where it would land shown (`InstantSkill.aim`), and cast as the key is let go (touch
    *  casts its buttons' skills on release already) */
   aimed?: boolean;
-  icon: { glyph: string; color: string };
+  icon: { glyph: string; color: string; art?: string };
   /** VFX colors */
   color?: number;
   trailEnd?: number;

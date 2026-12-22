@@ -134,6 +134,10 @@ async function playWay(lab: Lab, view: ViewMode, way: Way, plant: Plant | null, 
   if (options.weapon && G.player.gear.weapon !== options.weapon) throw new Error('Wrong Ranger weapon');
   bindKnown('nockShot');
   const skill = skillNamed('nockShot');
+  if (options.weapon === 'Crossbow' || options.weapon === 'Ember Bow') {
+    const expected = options.weapon === 'Crossbow' ? 'crossbowBolt' : 'emberArrow';
+    if (skill.def.icon.art !== expected) throw new Error('Wrong Nockshot art for ' + options.weapon);
+  }
   // (planted on the hero as this set-up built him: the next builds him afresh)
   const undo = plant ? plantFault(plant) : null;
   try {
@@ -202,7 +206,18 @@ async function shoot(lab: Lab, view: ViewMode, way: Way, def: SkillDef, film = f
       await lab.step(1, () => controls, each);
       if (t + 1e-6 < index / 30) continue;
       const [{ canvas }] = lab.drawn([camera], framing);
-      await send(view, index++, canvas.toDataURL('image/jpeg', 0.94).split(',')[1]);
+      await send(view, index, canvas.toDataURL('image/jpeg', 0.94).split(',')[1]);
+      // Check the far side of each hand where the fingertips could show through the wood.
+      if (clip && !showcase && hero.gear.weapon === 'Crossbow' && [0, 30, 45, 65, 89].includes(index)) {
+        const stock = hero.model.root.getObjectByName('crossbow');
+        for (const [part, direction, name] of [['bowGrip', 'right', 'frontGrip'], ['crossbowRear', 'left', 'rearGrip']] as const) {
+          const at = stock?.getObjectByName(part)?.getWorldPosition(new Vec3());
+          if (!at) throw new Error('Missing crossbow grip ' + part);
+          const [shot] = lab.drawn([direction], { at, distance: 0.57 });
+          await send(view + '-' + name, index, shot.canvas.toDataURL('image/jpeg', 0.96).split(',')[1]);
+        }
+      }
+      index++;
     }
     return clip ? played : sample;
   }

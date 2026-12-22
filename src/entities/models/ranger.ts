@@ -769,6 +769,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   });
   // (its grip's middle, the handle `Model.fists` reads the left fist round)
   const bowGrip = new Node();
+  bowGrip.name = 'bowGrip';
   bowGrip.position.copy(GRIP);
   bow.group.add(bowGrip);
   // (the carried bow's frame in the hero's, standing: its arrow along CARRY_ARROW, its top limb CARRY_TOP made square to it)
@@ -939,7 +940,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     const s = sc();
     _y.set(0, 1, 0).applyQuaternion(bp.q);
     // the wrist where the fist round the grip has it, the hand's length running back towards the shoulder
-    _c.copy(GRIP).multiplyScalar(s).applyQuaternion(bp.q).add(bp.p);
+    _c.copy(bowGrip.position).multiplyScalar(s).applyQuaternion(bp.q).add(bp.p);
     j.shoulderL.getWorldPosition(_d);
     _e.copy(_d).sub(_c).normalize();
     fistReach(handL, _y, _e, GRIP_R, _a);
@@ -956,7 +957,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     _y.set(0, 1, 0).applyQuaternion(bp.q);
     _e.set(0, 1, 0).applyQuaternion(j.handL.getWorldQuaternion(_q2));
     fistReach(handL, _y, _e, GRIP_R, _a, fit.slant);
-    bp.p.copy(j.handL.getWorldPosition(_c)).add(_a).sub(_b.copy(GRIP).multiplyScalar(s).applyQuaternion(bp.q));
+    bp.p.copy(j.handL.getWorldPosition(_c)).add(_a).sub(_b.copy(bowGrip.position).multiplyScalar(s).applyQuaternion(bp.q));
     hold(handL, _y, GRIP_R, _e, fit.slant);
     // the bow in the hand's frame
     j.handL.updateWorldMatrix(true, false);
@@ -1673,6 +1674,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       if (cross !== equipped) {
         cross = equipped;
         carried[0] = cross ? crossbow.group : bow.group;
+        bowGrip.position.copy(cross ? crossbow.frontGrip : GRIP);
         for (const node of [tip, arrowHead, limbTip, bowGrip]) carried[0].add(node);
         held.visible = false;
         strung = 0; fetchFrom = -1; stowT = -1; aimT = 0;

@@ -13,11 +13,11 @@ export const bowTraits: Partial<Record<string, string>> = {
 
 export function rangerShot(def: SkillDef, weapon: string | null): SkillDef {
   if (weapon === 'Crossbow') return {
-    ...def, draw: 0.24, minDraw: 1, castTime: 1.28, damage: 355, speed: 78,
+    ...def, icon: { ...def.icon, art: 'crossbowBolt' }, draw: 0.24, minDraw: 1, castTime: 1.28, damage: 355, speed: 78,
     desc: 'Tap to fire a full-power bolt or hold to aim. The crossbow stays loaded between shots but takes longer to reload. Costs no Energy.',
   };
   if (weapon === 'Ember Bow') return {
-    ...def, icon: { ...def.icon, color: '#ff8029' }, damage: 280, burn: { chance: 1, perSecond: 45, seconds: 2 },
+    ...def, icon: { ...def.icon, color: '#ff8029', art: 'emberArrow' }, damage: 280, burn: { chance: 1, perSecond: 45, seconds: 2 },
     desc: 'Hold until the arrow catches fire, then release to burn a foe for 2 seconds. Another hit at full draw refreshes the burn. Tap for a weaker, unlit shot. Costs no Energy.',
   };
   return def;
