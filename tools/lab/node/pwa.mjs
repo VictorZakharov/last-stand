@@ -156,7 +156,8 @@ async function pageShown({ families, wait, twinWait, poll }) {
   const entry = document.querySelector('script[type="module"][src]')?.getAttribute('src') ?? null;
   const loading = document.getElementById('loading');
   const failed = loading?.classList.contains('failed') ? loading.querySelector('.ld-sub')?.textContent ?? '' : null;
-  return { entry, fonts, twin, failed };
+  const sheet = document.querySelector('link[rel="stylesheet"][href*="fonts.googleapis.com"]')?.href;
+  return { entry, fonts, twin, failed, sheet };
 }
 
 /** Asks the page's worker for its cache as the page starts (run in every page before its own scripts), so a load is
@@ -172,10 +173,14 @@ function noteWorkerAtLoad() {
 }
 
 /** The page's state once it has loaded: what it shows, and the cache of the worker that served it. */
-async function stateOf(page, load) {
+async function stateOf(page, load, fontRequests) {
   const twinWait = load.shows === 'now' ? TWIN_WAIT : 0;
   const shown = await page.evaluate(pageShown, { families: FAMILIES, wait: FONTS_WAIT, twinWait, poll: POLL });
-  return { ...shown, cache: await page.evaluate(() => window.__labWorkerAtLoad) };
+  // Inspect the game's own reads. A later probe can get a fresh copy after the worker served an opaque one.
+  const reads = fontRequests.filter(request => request.url() === shown.sheet);
+  const responses = await Promise.all(reads.map(request => request.response()));
+  const readable = responses.filter(response => response?.ok()).length;
+  return { ...shown, reads: reads.length, readable, cache: await page.evaluate(() => window.__labWorkerAtLoad) };
 }
 
 /** Waits until the page's worker is the one with `cache` (null: any worker at all); throws after `WORKER_WAIT`. */
@@ -203,13 +208,18 @@ function judged(load, state, builds) {
   const shown = whichBuild(builds, 'entry', state.entry);
   const under = whichBuild(builds, 'cache', state.cache);
   const twin = state.twin ? '; the labels\' lining twin loaded' : '';
-  const line = `  ${load.name}: ${shown} build, under ${under} worker; fonts' faces ${fonts}${twin}`;
+  const reads = state.reads ? `font sheet fetches ${state.readable}/${state.reads} succeeded` : 'no font sheet fetches';
+  const checked = load.shows === 'now' ? `; ${reads}` : '';
+  const line = `  ${load.name}: ${shown} build, under ${under} worker; fonts' faces ${fonts}${twin}${checked}`;
   const problems = [];
   const missing = FAMILIES.filter((family) => !state.fonts[family]);
   if (missing.length) problems.push(`${load.name}: the page showed the system's fonts, no ${missing.join(' nor ')}`);
   if (state.failed !== null) problems.push(`${load.name}: the loading failed: ${state.failed}`);
   if (load.shows === 'now' && !state.twin) {
     problems.push(`${load.name}: the labels' lining twin never loaded (their digits old-style)`);
+  }
+  if (load.shows === 'now' && (!state.reads || state.readable !== state.reads)) {
+    problems.push(`${load.name}: ${reads}`);
   }
   const wanted = builds[load.shows];
   if (state.entry !== wanted.entry) problems.push(`${load.name}: the page showed ${shown} build, not ${wanted.name}'s`);
@@ -391,15 +401,21 @@ async function playLoads(builds, canary) {
         console.log(`${response.status()} ${response.url()}`);
       }
     });
+    const fontRequests = [];
+    page.on('request', request => {
+      if (request.resourceType() !== 'fetch') return;
+      if (request.url().startsWith('https://fonts.googleapis.com/')) fontRequests.push(request);
+    });
     for (const load of loadsOf(builds, canary)) {
       const awaited = load.under === 'any' ? null : load.under;
       if (load.under) await waitForWorker(page, awaited, `the worker for ${load.name}`);
       host.serve(...load.serve);
       await context.setOffline(Boolean(load.offline));
+      fontRequests.length = 0;
       // A legacy game URL must still reload into play across the first deploy with a landing page.
       if (load.first) await page.goto(url + (builds.old.game === 'index.html' ? '?net=local' : 'play'));
       else await page.reload();
-      const found = judged(load, await stateOf(page, load), builds);
+      const found = judged(load, await stateOf(page, load, fontRequests), builds);
       console.log(`checked ${load.name}`);
       lines.push(found.line);
       problems.push(...found.problems);
@@ -473,6 +489,7 @@ async function nextDeploy(builds, canary) {
 function canaryVerdict(problems) {
   const stale = problems.some((problem) => problem.includes('not this tree'));
   const fonts = problems.some((problem) => problem.includes('the system\'s fonts'));
+  const reads = problems.some((problem) => problem.includes('font sheet fetches'));
   const offline = problems.some((problem) => problem.startsWith('the app started offline'));
   const gone = problems.some((problem) => problem.startsWith('the app at a closed PR'));
   const kept = problems.some((problem) => problem.startsWith('the page never reloaded onto the next deploy'));
@@ -480,6 +497,7 @@ function canaryVerdict(problems) {
     ['stale page', stale],
     ['old build kept on the next deploy', kept],
     ['broken font stylesheet', fonts],
+    ['unreadable font stylesheet', reads],
     ['deleted production cache', offline],
     ['plain 404', gone],
   ];

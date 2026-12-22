@@ -35,6 +35,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
 - `commandKit.mjs`: an A/B pairs a moment's tiles by their view, and a film's frames of one view in turn, each
   named by its place (`picturePairs`, unit tested): by its view alone, every frame was held to the other side's first,
   and `sit --ab` of a commit against itself read its films 80 to 96% apart.
+- `commits.mjs` shares ez-tree with an exported build, so resolve its imports of both textures and Three.js to
+  that build's adapters. The export's own plugin only recognises an importer inside its own node_modules.
 - `coop.mjs`: a scenario that steps one page's frames alone (a `callPage` that plays, as `floor-pick`'s views do)
   calls `Pair.resync()` after it: that page's clock on the link ran on alone, and what it sent then came due on the
   others as many frames late. `floor-pick`'s second pick never reached the host within the 150 frames it waits, its
@@ -75,6 +77,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
 - `profile.mjs`: the garbage collector's samples have no stack of their own, so a stretch counts them in the task
   they fall in and says them apart (`, the garbage collector N ms`), and a collection alone is a stretch of its own:
   left out, a hold's 124 ms task read as no stretch at all, and in a task, its time went to the function it stopped.
+- `pwa.mjs` checks the game's actual font fetches on each reload. The page could display both fonts while
+  scripts got an opaque response. A later cache lookup saw the readable copy already refreshed by the worker.
 - `roomGames.mjs`: what the commands that play several games in one room against a relay of their own share
   (`fightservice`, `hostleaves`): a game's page called by its module's functions (`Game`), the findings with a
   canary's faults (`Findings`), and the games stepped together until a state comes (`until`, `settle`). Each game

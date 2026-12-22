@@ -51,21 +51,6 @@ function fontFaces(): Record<TextStyle['face'], string> {
 const LINING = ' Lining';
 let lining: Promise<void> | null = null;
 
-/**
- * `family`'s web font stylesheet alone, read with CORS: from an address of its own, as the page's own stylesheet is
- * asked for without, and the offline worker players have keeps a copy of it that can't answer a request with CORS
- * (asked for so, the page's lost its fonts under it: tools/lab `pwa`). Null if the page names no such family.
- */
-async function fontSheet(family: string): Promise<string | null> {
-  const link = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"][href*="fonts.googleapis.com"]');
-  if (!link) return null;
-  const url = new URL(link.href);
-  const wanted = url.searchParams.getAll('family').find((asked) => asked.split(':')[0] === family);
-  if (!wanted) return null;
-  const response = await fetch(`${url.origin}${url.pathname}?family=${wanted.replace(/ /g, '+')}&display=swap`);
-  return response.ok ? response.text() : null;
-}
-
 /** Each @font-face of a stylesheet's text, its descriptors by name. */
 function fontFaceRules(css: string): Record<string, string>[] {
   return css.split('@font-face').slice(1).map((block) => {
@@ -78,8 +63,12 @@ function fontFaceRules(css: string): Record<string, string>[] {
 /** `family`'s lining twin: each of its faces (a weight, a range of characters) added again under the twin's name with
  *  its lining digits on, and those of each weight that hold the digits loaded. */
 async function loadLining(family: string): Promise<void> {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="stylesheet"][href*="fonts.googleapis.com"]');
+  if (!link) return;
+  const response = await fetch(link.href);
+  if (!response.ok) return;
   const weights = new Set<string>();
-  for (const d of fontFaceRules((await fontSheet(family)) ?? '')) {
+  for (const d of fontFaceRules(await response.text())) {
     if (d['font-family']?.replace(/['"]/g, '') !== family || !d.src) continue;
     const weight = d['font-weight'] ?? 'normal';
     document.fonts.add(new FontFace(family + LINING, d.src, {

@@ -1702,7 +1702,8 @@ a channel, looked up once (matched against every part's colour, a picture took 1
   takes it over: a load under another than it's for measured nothing, a problem). Every load must show the game's
   fonts (a face of Cinzel and of Alegreya Sans loaded), every load after the swap this tree's build (its entry
   script: a plain reload must show a new deploy), and each of this tree's loads the labels' lining twin
-  (`overlay/paint.ts`).
+  (`overlay/paint.ts`). The game's script requests for the page's font stylesheet must succeed on each new build
+  load too. A worker can serve a copy the page can display but scripts cannot read.
   Then the installed app: this tree built twice more as a PR's preview builds (another commit stamped in each, so
   another bundle and worker's cache, as a PR's are), served in their folders under the site
   (`pr-preview/pr-1/aaaaaaa/`, `bbbbbbb/`) and visited in turn, each its worker installed; then the app opened
