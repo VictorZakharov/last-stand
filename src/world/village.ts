@@ -973,7 +973,7 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
     hallCutaway: hall.cutaway,
     meadow,
     mats: M,
-    hallRoom: looseInHall(scene, hall.cutaway),
+    hallRoom: roomApart(scene, looseInHall(scene, hall.cutaway)),
     hallTorches: [...hall.dais, ...hall.torches],
     porchTorches: hall.porch,
     porchFires: hall.porchFires,
@@ -2490,9 +2490,30 @@ function buildLectern(scene: Node, M: Mats, obstacles: Obstacle[]): void {
 
 // --- the palisade, the cottages ------------------------------------------------------------------------
 
+/** The hall's room's loose parts merged apart from the village's still meshes, so the game can leave them out of the
+ *  frame: merged with the village's (by material, the dais's granite with every granite stone of it), each went from
+ *  the scene, and hiding it hid nothing, the dais, plinths and braziers standing solid between the camera and him from
+ *  above behind the hall, #1665. Those standing in `root` itself go in one group of their own (merged within it, a
+ *  draw a material), those deeper in a group are merged apart where they stand. */
+function roomApart(root: Node, parts: readonly Node[]): Node[] {
+  const room = new Node();
+  room.name = 'hall room';
+  room.userData.mergeApart = true;
+  root.add(room);
+  const deeper: Node[] = [];
+  for (const part of parts) {
+    if (part.parent === root) room.add(part);
+    else {
+      part.userData.mergeApart = true;
+      deeper.push(part);
+    }
+  }
+  return [room, ...deeper];
+}
+
 /** What stands loose under `root` wholly within the hall's room, but `kept` (its roof and walls) and what holds a
  *  light (hidden, its light would go with it, and every lit program compile again): a group not wholly within is
- *  gone into, two deep. What's merged with the village's still meshes is drawn with them whatever. */
+ *  gone into, two deep (merged apart from the village's still meshes, `roomApart`). */
 function looseInHall(root: Node, kept: readonly Node[]): Node[] {
   const found: Node[] = [];
   const box = new Box3();
