@@ -1,6 +1,9 @@
 // `npm run lab -- quickdraw`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
 import { asText, problemsIn } from '../commandKit.mjs';
-import { COMMON_OPTIONS } from '../optionKit.mjs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { labError } from '../errors.mjs';
+import { COMMON_OPTIONS, SETUP_OPTIONS } from '../optionKit.mjs';
 
 /** `lab quickdraw`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -21,6 +24,10 @@ export default {
       choices: ['top', 'third', 'first'],
       help: 'the views played (third by default)',
     },
+    weapon: SETUP_OPTIONS.weapon,
+    film: { kind: 'switch', help: 'Record the first held shot and reload at 30 fps.' },
+    clip: { kind: 'switch', help: 'Record just one held shot and check that it struck, skipping the two timing trials.' },
+    showcase: { kind: 'switch', help: 'Record moving shots with each Crossbow finish.' },
     trace: {
       kind: 'switch',
       help: 'list each shot (its frame from the first press and its draw) and each hit (its frame and damage)',
@@ -30,8 +37,28 @@ export default {
       help: 'the least draw back to half the draw and the damage the pull\'s square: both must be caught',
     },
   },
-  each(side, options) {
+  check(options) {
+    if (options.showcase && (options.weapon !== 'Crossbow' || options.clip))
+      throw labError('quickdraw: use --showcase with --weapon Crossbow and without --clip');
+    if ((options.clip || options.showcase) && (options.trace || options.film)) throw labError('quickdraw: --clip runs without --trace or --film');
+    if (options.canary && (options.weapon || options.film || options.clip)) throw labError('quickdraw: the canary needs the ordinary bow');
+  },
+  async each(side, options, session) {
+    if (options.film || options.clip || options.showcase) {
+      const dir = session.outFor(options.showcase ? 'quickdraw-showcase' : 'quickdraw-film');
+      mkdirSync(dir, { recursive: true });
+      const name = (options.weapon ?? 'bow').replace(/[^a-z0-9]/gi, '');
+      await side.page.exposeFunction('__labShotFrame', (view, index, jpeg) => {
+        if (!['top', 'third', 'first'].includes(view) || !Number.isSafeInteger(index)) throw labError('Bad shot frame');
+        const file = `${side.filePrefix ?? ''}${name}-${view}-${String(index).padStart(4, '0')}.jpg`;
+        writeFileSync(join(dir, file), Buffer.from(jpeg, 'base64'));
+      });
+    }
     const command = {
+      weapon: options.weapon,
+      film: Boolean(options.film),
+      clip: Boolean(options.clip || options.showcase),
+      showcase: Boolean(options.showcase),
       views: options.views ?? ['third'],
       canary: Boolean(options.canary),
       trace: Boolean(options.trace),
