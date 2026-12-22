@@ -138,7 +138,11 @@ export function drinkIn(form: Form, fill: number, colour: Color): Geometry {
   }
   const last = points[points.length - 1];
   points.push(new Vec2(last.x, top), new Vec2(0, top));
-  return coloured(shapes.lathe(points, form.sides), colour);
+  const drink = shapes.lathe(points, form.sides);
+  // (turned with its case bottle's square, as `bottle` turns the glass: left as thrown, its corner stood out through the
+  // flat face and the label on it)
+  if (form.sides === 4) drink.rotateY(Math.PI / 4);
+  return coloured(drink, colour);
 }
 
 function bottle(form: Form, rng: () => number, moulding: Moulding = 'plain', clear = false): Geometry {
