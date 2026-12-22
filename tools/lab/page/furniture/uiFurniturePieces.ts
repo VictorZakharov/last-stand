@@ -15,7 +15,8 @@ import { seatSpot } from '../../../../src/world/seats';
 import { Vec3, type Node } from '../../../../src/engine/api/index.ts';
 import type { Lab } from '../lab';
 import type { Found } from '../uiKit';
-import { inHome, pictures, squareCrop, stepPosed } from './uiFurnitureKit';
+import { inFrame } from './uiFurnitureGlare';
+import { fromInside, inHome, pictures, squareCrop, stepPosed } from './uiFurnitureKit';
 import { movedStash, railsShown } from './uiFurnitureRooms';
 import { builtRoom } from '../roomFrame';
 
@@ -70,7 +71,8 @@ function pieceShot(id: FurnitureId): { pos: Vec3; look: Vec3; fov: number } {
   const reach = Math.max(width * .91 + depth * .48, height * Math.cos(pitch) + depth * Math.sin(pitch)) * 2.85;
   const look = new Vec3(AT.x, height * .52, AT.z);
   const way = new Vec3(Math.sin(turn) * Math.cos(pitch), Math.sin(pitch), Math.cos(turn) * Math.cos(pitch));
-  return { pos: look.clone().add(way.multiplyScalar(reach)), look, fov: 30 };
+  const { distance, fov } = fromInside(reach, 30);
+  return { pos: look.clone().add(way.multiplyScalar(distance)), look, fov };
 }
 
 /** `id` placed alone in the Homestead: it stands, seats, holds its exhibits and shows one tabletop at most. */
@@ -155,8 +157,11 @@ async function mover(lab: Lab, id: 'aviary' | 'fountain', moving: Moving): Promi
 
 /** Every one of `ids` placed alone and pictured; the moving ones read as `moving` asks. */
 export async function gallery(lab: Lab, ids: readonly FurnitureId[], moving: Moving): Promise<void> {
+  // (the pointer up in the roof: at rest on a chair, that was outlined in every picture)
+  lab.aim = new Vec3(AT.x, 6, AT.z);
   for (const id of ids) {
     await placeAlone(lab, id);
+    if (!inFrame(lab, furnitureNode(id))) throw new Error(`Nothing of the ${id} in its own picture`);
     pictures.push(await lab.screen(`piece-${id}`, [], squareCrop()));
     if (moving === 'still') continue;
     if (id === 'aviary' || id === 'fountain') await mover(lab, id, moving);

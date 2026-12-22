@@ -76,6 +76,9 @@ jobs:
       - name: Test the lab's own code
         run: npm run lab:test
 
+      - name: Check no piece of the furniture floats or flickers (where the PR changes it)
+        run: npm run lab -- furniturefaults --since origin/${{ github.base_ref }}
+
       - name: Test the rules of chess and its stakes at the tavern
         run: npm run chess:test
 

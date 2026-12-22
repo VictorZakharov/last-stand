@@ -51,7 +51,7 @@ export function braidRail(g: Node, m: Paint, width: number, y: number, z: number
     });
     cord(g, m.oak, .014, points);
   }
-  for (let i = 0; i < n * 2; i++) bead(g, m.brass, width * ((i + .5) / (2 * n) - .5), y, z, .012);
+  for (let i = 0; i < n * 2; i++) bead(g, m.brass, width * ((i + .5) / (2 * n) - .5), y, z - .018, .012);
 }
 
 export function hartRelief(g: Node, m: Paint) {

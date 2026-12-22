@@ -46,7 +46,7 @@ function materials() {
     get porcelain() { return print('porcelain'); },
     glass: new LitMaterial({ map: textile('silver'), color: 0xc7e0f0, roughness: .21, metalness: .38 }),
     jade: new LitMaterial({ color: 0x23736b, roughness: .28 }), terra: cloth(0xb94e29),
-    bronze: new LitMaterial({ color: 0x995125, metalness: .61, roughness: .4 }),
+    bronze: new LitMaterial({ color: 0x995125, metalness: .61, roughness: .54 }),
     gilt: new LitMaterial({ color: 0xdcb070, metalness: .61, roughness: .48 }),
     sage: new LitMaterial({ color: 0xb5cc69, map: foliage }), fruit: cloth(0xff881b), berry: cloth(0x9b193a),
     peacock: new LitMaterial({ color: 0x26787a, map: weave, roughness: .9 }),
@@ -135,7 +135,7 @@ export function orrery(g: Node, size: number, y: number): void {
   dial.position.y = y;
   dial.scale.setScalar(size);
   g.add(dial);
-  turned(dial, m.brass, 0, 0, 0, [[.15, 0], [.15, .022], [.11, .032], [.055, .048], [.024, .105], [.032, .122]]);
+  turned(dial, m.brass, 0, 0, 0, [[.15, 0], [.15, .022], [.11, .032], [.055, .048], [.024, .105], [.032, .122], [0, .122]]);
   bead(dial, m.map, 0, .29, 0, .102);
   for (let i = 0; i < 3; i++) {
     const r = .142 + .026 * i;
@@ -180,7 +180,7 @@ export function notes(g: Node, m: Paint): void {
     for (const y of [0, .054]) box(book, .334, .007, .235, 0, y, 0, cover);
     box(book, .316, .047, .214, 0, .007, 0, m.linen);
     soft(book, cover, 0, .03, .11, .331, .061, .021, .009);
-    for (const s of sides) box(book, .012, .061, .024, .132 * s, 0, .11, m.brass);
+    for (const s of sides) box(book, .012, .0622, .024, .132 * s, -.0006, .11, m.brass);
     box(book, .023, .013, .086, -.062, .012, -.129, m.velvet);
   }
 }

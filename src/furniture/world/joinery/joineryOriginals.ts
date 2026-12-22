@@ -77,7 +77,7 @@ export function atlas(g: Node, m: Paint): void {
     box(g, 1.264, .014, .49, 0, y + .063, 0, m.brass);
     soft(g, m.oak, 0, y + .092, 0, 1.312, .04, .522, .013);
   }
-  for (let i = -11; i <= 11; i++) box(g, .029, .038, .038, i * .049, 1.48, .22, m.oak);
+  for (let i = -11; i <= 11; i++) box(g, .029, .038, .038, i * .049, 1.479, .22, m.oak);
   const skins = [m.teal, m.leather, m.blue, m.berry, m.walnut, m.jade, m.terra];
   for (let j = 0; j < 3; j++) {
     const y = .34 + j * .377;
@@ -125,7 +125,7 @@ export function lodge(g: Node, m: Paint): void {
     for (const t of sides) {
       flower(side, t * .14, .023, .013, .047);
       box(g, .096, .069, .012, s * .499, .535, t * .318, m.gilt);
-      box(g, .107, .074, .012, s * .499, .017, t * .318, m.gilt);
+      box(g, .107, .074, .012, s * .499, .017, t * .31, m.gilt);
       box(g, .012, .512, .012, s * .343 + t * .027, .052, .322, m.bronze);
     }
     const buckle = group(g, s * .344, .365, .333);

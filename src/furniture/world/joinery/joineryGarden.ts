@@ -47,12 +47,15 @@ export function citrus(g: Node, m: Paint) {
     const r = .38 - .013 * j, y = 1.03 + j * .039;
     cord(stem, m.oak, .016, [[0, y - .327, 0], [.045, y - .16, r * .37], [0, y - .106, r * .79], [0, y, r]]);
     for (let i = 0; i < 10; i++) {
-      leaf(stem, i % 4 ? m.leaf : m.sage, 0, y - .012 * i, r - i * .011, .132 + .024 * (i % 3), .087,
+      // (down the twig, whatever its length)
+      leaf(stem, i % 4 ? m.leaf : m.sage, 0, y - .0118 * i, r * (1 - .0233 * i) + .004 * Math.sin(Math.PI * i / 9), .132 + .024 * (i % 3), .087,
         i * 2.4, .26 + .323 * (i % 6));
     }
+    bead(stem, m.oak, 0, y, r, .018);
     const orange = group(stem, 0, y - .079, r + .027);
     orange.scale.setScalar(.79 + .098 * (j % 4));
     bead(orange, m.fruit, 0, 0, 0, .066).scale.y = 1.04;
+    cord(stem, m.leaf, .004, [[0, y - .01, r], [.035, y - .004, r + .036], [.067, y, r + .057]]);
     for (let k = 0; k < 5; k++) {
       const a = tau * k / 5;
       const petal = bead(stem, m.linen, .067 + .015 * Math.cos(a), y + .015 * Math.sin(a), r + .058, .012);
@@ -66,7 +69,7 @@ export function citrus(g: Node, m: Paint) {
 
 export function fern(g: Node, m: Paint) {
   turned(g, m.marble, 0, 0, 0, [[.24, 0], [.24, .042], [.188, .081], [.187, .115], [.127, .142], [.086, .224],
-  [.071, .519], [.134, .591], [.182, .615], [.183, .646]]);
+  [.071, .519], [.134, .591], [.182, .615], [.183, .646], [0, .646]]);
   for (let i = 0; i < 12; i++) {
     const flute = group(g, 0, 0, 0);
     flute.rotation.y = i * tau / 12;
@@ -75,6 +78,7 @@ export function fern(g: Node, m: Paint) {
   for (const [y, r] of [[.048, .24], [.142, .127], [.607, .168]]) rim(g, y, r);
   const bowl = group(g, 0, .644, 0);
   turned(bowl, m.jade, 0, 0, 0, [[.127, 0], [.15, .065], [.216, .091], [.258, .226], [.243, .301], [.202, .301], [.196, .23]]);
+  drum(bowl, .2, .196, .036, 0, .21, 0, m.walnut);
   rim(bowl, .28, .253);
   rim(bowl, .115, .225);
   for (let i = 0; i < 24; i++) {
@@ -124,13 +128,14 @@ export function aviary(g: Node, m: Paint) {
   const swing = group(g, 0, 1.53, 0);
   const perch = group(swing, 0, -.521, 0);
   for (const s of sides) {
-    cord(perch, m.gilt, .006, [[s * .239, 0, 0], [s * .232, .304, 0], [s * .156, .419, 0], [0, .505, 0]]);
+    cord(perch, m.gilt, .006, [[s * .239, 0, 0], [s * .232, .304, 0], [s * .156, .419, 0], [0, .536, 0]]);
     bead(perch, m.jade, .241 * s, 0, 0, .023);
   }
   bar(perch, m.oak, .016, [-.246, 0, 0], [.246, 0, 0]);
   const flap = dove(perch, m);
   keepApart(swing, true);
-  const cup = group(g, -.163, .755, -.086);
+  disk(g, m.oak, 0, .741, 0, .341).rotation.x = -tau / 4;
+  const cup = group(g, -.163, .742, -.086);
   turned(cup, m.porcelain, 0, 0, 0, [[.048, 0], [.047, .022], [.087, .079], [.077, .08], [.051, .031]]);
   rim(cup, .079, .084, .005);
   drum(cup, .072, .047, .042, 0, .024, 0, m.oak);

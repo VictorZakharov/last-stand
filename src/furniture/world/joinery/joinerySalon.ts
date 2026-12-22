@@ -138,7 +138,7 @@ function salon(g: Node, m: Paint, wide: boolean) {
     cord(back, m.brass, .008, crest.map(([a, b, c]) => [a, b, c + .042]));
     for (let j = 0; j < 5; j++) {
       const t = (j + 1) / 14;
-      bead(back, m.gilt, s * t * x, h / 2 + .069 - t * .14, .006, .018).scale.set(1.5, .57, .5);
+      bead(back, m.gilt, s * t * x, h / 2 + .069 - t * .07, -.012, .018).scale.set(1.5, .57, .5);
     }
   }
   flower(back, 0, h / 2 + .082, .015, .074, 12);

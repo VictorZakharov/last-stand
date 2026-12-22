@@ -56,7 +56,7 @@ export function feast(g: Node, m: Paint) {
       soft(frame, m.steel, .332 * t, .035, 0, .135, .069, .17, .011);
       const plate = group(g, .965 * s, .752, t * .383);
       soft(plate, m.steel, .07 * s, 0, 0, .043, .113, .191, .007);
-      soft(plate, m.steel, 0, 0, .08 * t, .168, .116, .034, .007);
+      soft(plate, m.steel, 0, 0, .08 * t, .168, .118, .034, .007);
       for (let j = 0; j < 3; j++) bead(plate, m.brass, s * (.058 - .052 * j), 0, t * .099, .012);
       bar(g, m.walnut, .034, [s * .596, .347, t * .098], [s * .257, .723, t * .308]);
     }
@@ -195,6 +195,6 @@ export function lily(g: Node, m: Paint) {
   }
   drum(g, .275, .251, .032, 0, .631, 0, m.brass, 40);
   drum(g, .264, .264, .027, 0, .663, 0, m.jade, 40);
-  rim(g, .684, .265, .007);
+  rim(g, .686, .265, .007);
   disk(g, m.silk, 0, .691, 0, .239).rotation.x = -tau / 4;
 }

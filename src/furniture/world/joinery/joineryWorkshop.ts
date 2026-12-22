@@ -111,7 +111,7 @@ export function loom(g: Node, m: Paint) {
     bar(g, m.walnut, .034, [.57 * s, .061, .263], [.57 * s, .61, 0]);
     bead(g, m.brass, .57 * s, 1.671, 0, .06);
     for (const y of [.339, 1.528]) {
-      bar(g, m.brass, .061, [s * .596, y, 0], [s * .667, y, 0]);
+      bar(g, m.brass, .064, [s * .596, y, 0], [s * .667, y, 0]);
       flower(g, s * .57, y, .067, .038);
     }
   }
@@ -272,9 +272,9 @@ export function chart(g: Node, m: Paint) {
     box(board, .013, 1.033, .01, .61 * s, -.51, .048, m.brass);
     for (const t of sides) flower(board, s * .622, t * .516, .057, .035);
     const tip = .422 + .076 * s;
-    bar(board, m.brass, .009, [.422, .349, .073], [tip, .097, .074]);
-    bar(board, m.ebony, .005, [tip, .097, .074], [tip + s * .023, .018, .074]);
-    bead(board, m.gilt, tip, .097, .074, .013);
+    bar(board, m.brass, .009, [.422, .349, .061], [tip, .097, .062]);
+    bar(board, m.ebony, .005, [tip, .097, .062], [tip + s * .023, .018, .062]);
+    bead(board, m.gilt, tip, .097, .062, .013);
   }
   disk(board, m.compass, .411, -.32, .052, .12);
   for (let i = 0; i < 16; i++) {
@@ -291,9 +291,9 @@ export function chart(g: Node, m: Paint) {
     box(board, .005, j % 5 ? .016 : .03, .006, u * 1.16, -.493, .051, m.walnut);
     box(board, j % 5 ? .016 : .03, .005, .006, -.583, u * .94, .051, m.walnut);
   }
-  hoop(board, .422, .368, .075, .03, .006);
-  bead(board, m.brass, .422, .349, .076, .022);
-  bead(board, m.jade, .422, .349, .095, .01);
+  hoop(board, .422, .368, .063, .03, .006);
+  bead(board, m.brass, .422, .349, .064, .022);
+  bead(board, m.jade, .422, .349, .083, .01);
   bar(g, m.walnut, .026, [-.528, .235, .092], [.528, .235, .092]);
   soft(g, m.walnut, 0, .513, .153, 1.348, .062, .321, .018);
   for (let i = 0; i < 2; i++) {
@@ -398,7 +398,7 @@ export function orrery(g: Node, m: Paint) {
   for (let i = 0; i < 16; i++) {
     const ray = group(sun, 0, 0, 0);
     ray.rotation.z = tau * i / 16;
-    drum(ray, 0, .021, i % 2 ? .069 : .113, 0, i % 2 ? .131 : .15, 0, m.bronze, 6);
+    drum(ray, 0, .021, i % 2 ? .1 : .163, 0, .1, 0, m.bronze, 6);
     bead(ray, m.gilt, 0, .114, .014, .012);
   }
 }

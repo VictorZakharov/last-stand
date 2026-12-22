@@ -57,7 +57,7 @@ function lid(g: Node, m: Paint, light: LitMaterial, live: boolean) {
     bar(eave, m.brass, .006, [0, 1.5, .092], [0, 1.561, .042]);
     cord(eave, m.bronze, .014, [[0, 1.345, .302], [0, 1.312, .389], [0, 1.344, .447], [0, 1.389, .457]]);
     bead(eave, m.gilt, 0, 1.391, .457, .017);
-    bar(eave, m.brass, .004, [0, 1.327, .428], [0, 1.247, .428]);
+    bar(eave, m.brass, .004, [0, 1.327, .428], [0, 1.188, .428]);
     turned(eave, m.brass, 0, 1.192, .428, [[.03, .006], [.038, 0], [.038, .007], [.024, .02], [.019, .047], [0, .061]]);
     inlay(eave, m.jade, 0, 1.188, .428, .013, .019, .013);
   }
@@ -69,7 +69,7 @@ function lid(g: Node, m: Paint, light: LitMaterial, live: boolean) {
 }
 
 export function lantern(g: Node, m: Paint, live = false) {
-  const light = new LitMaterial({ color: 0xffdfa2, emissive: 0xff9629, emissiveIntensity: 2.1 });
+  const light = new LitMaterial({ color: 0xffdfa2, emissive: 0xff9629, emissiveIntensity: 1.4 });
   const base = group(g, 0, 0, 0);
   turned(base, m.slate, 0, 0, 0, [[.307, 0], [.316, .069], [.213, .127], [.115, .188], [.074, .519], [.201, .612], [.294, .668]]);
   for (const [y, r] of [[.073, .312], [.193, .115], [.593, .189], [.68, .302]]) rim(base, y, r);
