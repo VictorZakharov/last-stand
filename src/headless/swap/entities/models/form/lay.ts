@@ -25,7 +25,9 @@ function limbsOf(kind: string, proportions: Proportions): Limb[] {
   return limbs;
 }
 
-export const layPieces: typeof Real.layPieces = (_sculpt, kind, { j }) => {
+// (all in one step: the rooms wait for a kind whole)
+// eslint-disable-next-line require-yield
+export const sculptSteps: typeof Real.sculptSteps = function* limbSteps(sculpt, kind, { j }) {
   for (const { on, geometry, mesh } of limbsOf(kind, j.P)) {
     const limb = new Mesh(geometry, PLAIN);
     limb.position.copy(mesh.position);
@@ -33,5 +35,6 @@ export const layPieces: typeof Real.layPieces = (_sculpt, kind, { j }) => {
     limb.scale.copy(mesh.scale);
     (j[on] as Node).add(limb);
   }
+  sculpt.build();
 };
 export type { SculptRig } from '../../../../../entities/models/form/lay';

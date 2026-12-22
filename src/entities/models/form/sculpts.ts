@@ -1,5 +1,5 @@
 // Every foe's sculpted pieces made in workers as the game loads (form/sculpt.worker.ts, one a kind, a few at once) and
-// kept across visits, for the first model of each kind to take (form/lay.ts `layPieces`): on the page each was one
+// kept across visits, for the first model of each kind to take (form/lay.ts `sculptSteps`): on the page each was one
 // task of a second or more. A kind no worker brought is made on the page as it's first built.
 import type { Geometry } from '../../../engine/api/index.ts';
 import { unpacked, type PackedPieces } from './packed';

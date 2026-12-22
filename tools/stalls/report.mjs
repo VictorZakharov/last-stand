@@ -513,6 +513,8 @@ export function bootText(measure, { links = false } = {}) {
     ...workRow([measure]).map((row) => row.slice(2)),
     ...(findings.maps ? [mapsLine(findings.maps)] : []),
     ...(findings.warmUps?.length ? [warmUpsLine(findings.warmUps)] : []),
+    ...walkInLines(findings),
+    ...readyStepsLines(findings),
     ...(findings.exit ? [`  the loading screen left: ${exitText(findings.exit)}${goneText(findings)}`] : []),
     ...(findings.film ? filmLines(findings.film) : []),
     ...(findings.under ? underLines(findings.under) : []),
@@ -605,6 +607,42 @@ function runStallLines(findings) {
 function secondsText(values) {
   const range = `${bootSeconds(Math.min(...values)).slice(0, -2)}–${bootSeconds(Math.max(...values))}`;
   return `${bootSeconds(medianOf(values)).slice(0, -2)} (${range})`;
+}
+
+/** The frames of the walk to the portal (`--walk-in`). */
+function walkInLines({ walkIn, readiedAhead, startedAt }) {
+  if (!walkIn) return [];
+  const ahead = readiedAhead.map((mark) => `${mark.name} ${bootSeconds(startedAt - mark.at)}`).join(', ');
+  const { ms, count, median, p99, longest, missed, lost, lateBySecond } = walkIn;
+  return [`  the walk to the portal ${bootSeconds(ms)}: ${count} frames, the median ${median.toFixed(1)} ms, the 99th `
+    + `percentile ${p99.toFixed(1)}, the longest ${longest.toFixed(1)}; ${missed} missed the screen's refresh, `
+    + `${Math.round(lost)} ms late in all`,
+  `    late by the second, from the portal back: ${lateBySecond.map(Math.round).join(', ')} ms`,
+  ...(ahead ? [`    before Start: ${ahead}`] : [])];
+}
+
+/** The way from Start's press into the run, as the game timed its steps (`src/game/readyingSteps.ts`): each from when
+ *  it began, by the press, and how long it took. A build before them says nothing. */
+function readyStepsLines({ readySteps, pipelines, startedAt, inRunAt, walkIn }) {
+  if (startedAt === null || inRunAt === null) return [];
+  const compiled = pipelines
+    .filter((pipeline) => pipeline.at + pipeline.ms > (walkIn?.at ?? startedAt) && pipeline.at < inRunAt)
+    .sort((a, b) => a.at + a.ms - (b.at + b.ms));
+  const pipelineLines = compiled.map((pipeline) => {
+    const from = (pipeline.at - startedAt) / 1000;
+    const to = from + pipeline.ms / 1000;
+    return `    asked at ${from.toFixed(2)} s, made at ${to.toFixed(2)} s: ${pipeline.what}`;
+  });
+  const steps = readySteps.map((step) => {
+    const from = (step.at - startedAt) / 1000;
+    return `${step.name} ${Math.round(step.ms)} ms from ${from.toFixed(2)} s`;
+  });
+  const way = `  from Start to the run ${bootSeconds(inRunAt - startedAt)}${steps.length ? `: ${steps.join('; ')}` : ''}`;
+  const jsLines = readySteps.filter((step) => step.js?.own.length).flatMap((step) => [
+    jsLine(`${step.name}'s JS, each function's own time`, step.js.own),
+    jsLine(`${step.name}'s JS, each function with what it calls`, step.js.within),
+  ]);
+  return [way, ...jsLines, `  ${compiled.length} pipelines compiled meanwhile, as each was made:`, ...pipelineLines];
 }
 
 /** How the loading screen left a group's boots: each way, how many times (`the logo blown away 2, a plain fade 1`). */

@@ -48,6 +48,8 @@ test('fills in the defaults', () => {
     bootTime: false, bootVideo: false, coldReturn: false, restart: false, covered: false,
     warmBehind: false,
     stay: false,
+    untraced: false,
+    walkIn: false,
     changeHero: false,
     returning: false,
     film: false,

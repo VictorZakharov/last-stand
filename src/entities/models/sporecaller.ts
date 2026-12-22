@@ -10,7 +10,8 @@ import { LegIK } from './ik';
 import { foePose, glowLook, jointsByName } from './pose';
 import * as script from './pose/humanoid';
 import { glowRamp } from './form/eyes';
-import { layPieces } from './form/lay';
+import { sculptSteps } from './form/lay';
+import { built, type ModelSteps } from './steps';
 import { Sculpt, stripRig } from './shapes';
 import { sporecallerRig } from './sculpts/sporecaller/rig';
 import type { AnimState, Model } from '../../types';
@@ -63,7 +64,10 @@ function sporecallerPose(j: Parameters<typeof script.resetPose>[0]): string {
     ${script.fallOrLegs(1)}`;
 }
 
-export function buildSporecaller(): Model {
+export const buildSporecaller = (): Model => built(sporecallerSteps());
+
+/** Its build, a piece a step (steps.ts). */
+export function* sporecallerSteps(): ModelSteps {
   const kit = createKit(0xa0ff50);
   const weave = pbrMaterialMaps(burlap(), 1, 1);
   const g = pbrMaterialMaps(grunge(), 1, 1);
@@ -90,8 +94,7 @@ export function buildSporecaller(): Model {
   const { j, skirt, cap: capJ, staff, tip, podMesh } = rig;
   stripRig(j.root);
   const S = new Sculpt('sporecaller').glow(spots).glow(eye).glow(pod);
-  layPieces(S, 'sporecaller', rig, { robe, mossy, flesh, hair, cap, wood, spots, pod, eye });
-  S.build();
+  yield* sculptSteps(S, 'sporecaller', rig, { robe, mossy, flesh, hair, cap, wood, spots, pod, eye });
 
   const root = j.root;
   let acc = 0;

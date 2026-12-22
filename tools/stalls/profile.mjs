@@ -99,8 +99,9 @@ function listed(totals, count, shown) {
 }
 
 /** What the page's JS spent `count` frames' time on in `[from, to)` of the page's clock, by function: each one's own
- *  time (`own`: running it) and its time with what it calls (`within`: on the stack), the most first. */
-export function jsIn(samples, from, to, count) {
+ *  time (`own`: running it) and its time with what it calls (`within`: on the stack), the most first, `shown` times
+ *  as many listed as a phase's. */
+export function jsIn(samples, from, to, count, shown = 1) {
   const own = new Map();
   const within = new Map();
   for (const { at, ms, stack } of samples) {
@@ -108,7 +109,7 @@ export function jsIn(samples, from, to, count) {
     own.set(stack[0], (own.get(stack[0]) ?? 0) + ms);
     for (const name of new Set(stack)) within.set(name, (within.get(name) ?? 0) + ms);
   }
-  return { own: listed(own, count, OWN_SHOWN), within: listed(within, count, WITHIN_SHOWN) };
+  return { own: listed(own, count, OWN_SHOWN * shown), within: listed(within, count, WITHIN_SHOWN * shown) };
 }
 
 /** Whether a listed function's name (`nameOf`: its own, then where it's written) is `wanted`'s. */

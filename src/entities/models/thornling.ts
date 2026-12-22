@@ -10,7 +10,8 @@ import { foePose, glowLook, jointsByName } from './pose';
 import * as script from './pose/humanoid';
 import { Sculpt, stripRig } from './shapes';
 import { glowRamp } from './form/eyes';
-import { layPieces } from './form/lay';
+import { sculptSteps } from './form/lay';
+import { built, type ModelSteps } from './steps';
 import { thornlingRig } from './sculpts/thornling/rig';
 
 /** Its pose as pose script (`pose/script.ts`), line for line its `animate`'s (`tail0`...). */
@@ -59,7 +60,10 @@ function thornlingPose(j: Parameters<typeof script.resetPose>[0], tail: number):
     ${script.fallOrLegs(1)}`;
 }
 
-export function buildThornling(): Model {
+export const buildThornling = (): Model => built(thornlingSteps());
+
+/** Its build, a piece a step (steps.ts). */
+export function* thornlingSteps(): ModelSteps {
   const kit = createKit(0xb8ff60);
   const grain = pbrMaterialMaps(bark(), 1, 1.4);
   // its roots, thorns and tusks in one material, their colours the body's own (vertex colours)
@@ -82,8 +86,7 @@ export function buildThornling(): Model {
   const { j, jaw, crown, tail } = rig;
   stripRig(j.root);
   const S = new Sculpt('thornling').glow(eye).glow(sap).glow(leaf);
-  layPieces(S, 'thornling', rig, { wood, leaf, eye, sap });
-  S.build();
+  yield* sculptSteps(S, 'thornling', rig, { wood, leaf, eye, sap });
 
   const root = j.root;
 

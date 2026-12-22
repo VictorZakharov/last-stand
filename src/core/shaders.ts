@@ -12,8 +12,11 @@ export const lateCompiles: string[] = LATE_PIPELINES;
 export const shaderErrors: string[] = [];
 
 export function behindTheLobby(on: boolean): void {
-  PIPELINES.behind = on;
+  behind += on ? 1 : -1;
+  PIPELINES.behind = behind > 0;
 }
+/** how many warm-ups are on behind the lobby: a battleground is handed over as the fight's is (game/biomeReady.ts) */
+let behind = 0;
 
 /** The engine's pipelines first asked for in play, once the loading screens were done with (each a thing left out
  *  of frames while it compiles, the GPU's process busy with it). */

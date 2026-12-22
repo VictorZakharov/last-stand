@@ -5,15 +5,16 @@
 import { writeFileSync } from 'node:fs';
 import { parse } from 'node:path';
 import { noCapture } from '../lab/node/browser.mjs';
-import { analyzeBoot, REVEALED } from './analyze.mjs';
+import { analyzeBoot, REVEALED, WALK_IN } from './analyze.mjs';
 import { slowCpu, touchScreen } from './chrome.mjs';
 import { BLINK_FRAMES, filmFrames, filmOf, logoBox, screenGapsOf, startFilm } from './film.mjs';
 import {
-  bootRecording, changeHero, chooseIfAsked, fightWarm, heroesShown, heroesShownAt, loaded, startIfCold, startRun,
-  stopBootRecording,
+  bootRecording, changeHero, chooseIfAsked, fightWarm, goToPortal, heroesShown, heroesShownAt, loaded, markPhase,
+  portalCardShown, startIfCold, startRun, stopBootRecording,
 } from './page.mjs';
 import { startTrace } from './trace.mjs';
 import { partsOf, VARIANTS } from './variants.mjs';
+import { skipTraining } from './villageWalks.mjs';
 import { VIEWS } from './options.mjs';
 import { resizeTrips, windFitRead, windFitRecording } from './windFit.mjs';
 
@@ -108,6 +109,34 @@ const staysAtOnce = (visit, options) => options.stay && visit !== VISITS[0];
  *  every hero for the hall it opens on, and a return's heroes are cold till something needs them. */
 const changesHero = (visit, options) => options.changeHero && visit !== VISITS[0];
 
+/** Whether `visit` walks to its portal before it presses Start (`--walk-in`): the return alone, as a first visit has
+ *  its hero to choose. */
+const walksIn = (visit, options) => options.walkIn && visit !== VISITS[0];
+
+/** How long the walk to a portal may take before he's sent again (ms: some 7 s from where he stands), how many times
+ *  he's sent, and how long the training takes to go once it's skipped: sent while its card was still up, he never set
+ *  off. */
+const WALK_IN_MS = 15_000;
+const WALK_IN_TRIES = 2;
+const SKIPPED_MS = 500;
+
+/** The hero sent to `biome`'s portal by its name on the map, till its card shows. */
+async function walkedIn(page, biome, picture) {
+  await skipTraining(page);
+  await page.waitForTimeout(SKIPPED_MS);
+  for (let sent = 0; sent < WALK_IN_TRIES; sent++) {
+    await page.evaluate(markPhase, WALK_IN);
+    await page.evaluate(goToPortal, biome);
+    const there = await page.waitForFunction(portalCardShown, null, { timeout: WALK_IN_MS, polling: 50 })
+      .then(() => true, () => false);
+    if (!there) continue;
+    await page.evaluate(markPhase, 'at the portal');
+    return;
+  }
+  await page.screenshot({ path: picture.end });
+  throw new Error(`stalls: --walk-in: the ${biome}'s portal never reached, where he stands pictured in ${picture.end}`);
+}
+
 /** How long the hall of heroes is watched once it shows (ms): the camera's flight to the hero in focus and his
  *  showcase begun. */
 const HALL_WATCHED_MS = 4000;
@@ -153,7 +182,8 @@ async function warmedBehind(page) {
  *  (`picture.end`, the film's sheets beside it), taken at the CPU's full speed (`setRate`: slowed ten times, the page
  *  painted none within Playwright's 30 s) and slowed again after. */
 async function bootTraced(browser, page, url, visit, options, picture, setRate) {
-  const trace = options.bootTime ? null : await startTrace(browser, { js: options.js, angle: options.angle, dawn: options.dawn });
+  const traced = { js: options.js, angle: options.angle, dawn: options.dawn };
+  const trace = options.bootTime || options.untraced ? null : await startTrace(browser, traced);
   const film = options.film || options.bootVideo ? await startFilm(page, { full: options.filmLogo }) : null;
   const uncover = options.covered ? await coverWindow(page) : null;
   await visit.load(page, url);
@@ -180,6 +210,7 @@ async function bootTraced(browser, page, url, visit, options, picture, setRate) 
     else if (staysBehind(visit, options)) left = await warmedBehind(page);
     else if (changesHero(visit, options)) await hallOpened(page);
     else {
+      if (walksIn(visit, options)) await walkedIn(page, options.biome, picture);
       await page.evaluate(startIfCold);
       await page.waitForFunction(fightWarm, null, { timeout: WARM_TIMEOUT_MS, polling: 250 });
       await page.evaluate(startRun);

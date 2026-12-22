@@ -8,7 +8,8 @@ import { resetPose, idle, ramp } from './rig';
 import { Sculpt, stripRig } from './shapes';
 import { WOOL } from './form/cloth';
 import { glowRamp } from './form/eyes';
-import { layPieces } from './form/lay';
+import { sculptSteps } from './form/lay';
+import { built, type ModelSteps } from './steps';
 import { witchRig } from './sculpts/witch/rig';
 import type { AnimState, Model } from '../../types';
 import { particles, col } from '../../fx/particles';
@@ -70,7 +71,10 @@ function witchPose(j: Parameters<typeof script.resetPose>[0], ribbons: number): 
     }`;
 }
 
-export function buildWitch(): Model {
+export const buildWitch = (): Model => built(witchSteps());
+
+/** Its build, a piece a step (steps.ts). */
+export function* witchSteps(): ModelSteps {
   const kit = createKit(0xd070ff);
   const weave = pbrMaterialMaps(herringbone(), 1, 1);
   const g = pbrMaterialMaps(grunge(), 1, 1);
@@ -93,8 +97,7 @@ export function buildWitch(): Model {
   const { j, skirt, ribbons, orb: orbJ, orbCore, ringA, ringB } = rig;
   stripRig(j.root);
   const S = new Sculpt('witch').glow(eye).glow(orbMat).glow(hem).glow(shell);
-  layPieces(S, 'witch', rig, { robe, bone, gem, eye, orb: orbMat, hem, shell });
-  S.build();
+  yield* sculptSteps(S, 'witch', rig, { robe, bone, gem, eye, orb: orbMat, hem, shell });
 
   const root = j.root;
   let acc = 0;

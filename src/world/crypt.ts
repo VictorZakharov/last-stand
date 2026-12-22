@@ -20,7 +20,7 @@ import { damp, mulberry, rand, TAU } from '../util';
 import { viewMode } from '../core/renderer';
 import { seeThrough, seeThroughFade, seeValue } from '../core/seeThrough';
 import { reliefContext } from '../core/parallax';
-import { buildSky, boxWithUV, buildGrassGeo, lumpy, placeGate, portalMembrane, setInstance, taperedTube, treeSpots, asTree, asGrass, contactShadows, staticShadow, WALL_R, GATE_W, type Biome, type BiomeBuilder, type GatePlace, type Portal, type Updater } from './props';
+import { buildSky, boxWithUV, buildGrassGeo, lumpy, placeGate, portalMembrane, setInstance, taperedTube, treeSpots, asTree, asGrass, contactShadows, staticShadow, WALL_R, GATE_W, type Biome, type GatePlace, type Portal, type Updater } from './props';
 import { built } from '../entities/models/steps';
 import { bannerGeo, CRYPT_ENV } from './cryptKit';
 // (what the houses' rooms build with too, which names nothing of the page: world/cryptKit.ts)
@@ -580,8 +580,6 @@ export function* buildCryptSteps(scene: Node, initialSeed = BOOT_ROLL): Generato
     rollAhead(seed: number) { return columnsAhead(columns, seed); },
   };
 }
-
-export const buildCrypt: BiomeBuilder = (scene) => built(buildCryptSteps(scene));
 
 // ---------------------------------------------------------------------------
 // helpers

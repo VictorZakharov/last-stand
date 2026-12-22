@@ -1,5 +1,5 @@
 // The Voidling's model, registered for the game (its data: data/foes/imp.ts).
-import { foeModels } from '../foeKit';
-import { buildImp } from '../models/imp';
+import { foeModelSteps } from '../foeKit';
+import { impSteps } from '../models/imp';
 
-foeModels({ imp: buildImp });
+foeModelSteps({ imp: impSteps });

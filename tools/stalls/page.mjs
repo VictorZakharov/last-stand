@@ -311,6 +311,16 @@ export function changeHero() {
   document.querySelector('.vm-name[data-use="heroes"]').click();
 }
 
+/** Sends the hero to `biome`'s portal by its name on the village's map (`--walk-in`). */
+export function goToPortal(biome) {
+  document.querySelector(`.vm-name[data-use="portal"][data-biome="${biome}"]`).click();
+}
+
+/** Whether a portal's card is up, its Start to be pressed. */
+export function portalCardShown() {
+  return document.getElementById('btn-start').checkVisibility();
+}
+
 /** Records when the hall of heroes showed after Change hero (`heroesShownAt`, the page's clock): its loading bar's end. */
 export function heroesShownAt() {
   window.__stalls.heroesShownAt = performance.now();
@@ -371,10 +381,25 @@ export function stopBootRecording() {
   const warmUps = performance.getEntriesByType('measure')
     .filter((entry) => entry.name.startsWith('warm '))
     .map((entry) => ({ name: entry.name.slice('warm '.length), at: entry.startTime, ...entry.detail }));
+  // (what a loading bar before a fight waited on, step by step: `src/game/readyingSteps.ts`)
+  const readySteps = performance.getEntriesByType('measure')
+    .filter((entry) => entry.name.startsWith('ready '))
+    .map((entry) => ({ name: entry.name.slice('ready '.length), at: entry.startTime, ms: entry.duration }));
+  // (each scene pipeline compiled aside, from when it was asked for: `src/engine/pipelinesAside.ts`)
+  const pipelines = performance.getEntriesByType('measure')
+    .filter((entry) => entry.name.startsWith('pipeline '))
+    .map((entry) => ({ what: entry.name.slice('pipeline '.length), at: entry.startTime, ms: entry.duration }));
+  // (a fight readied on the way to its portal: when it began and when all of it was built, `src/game/fightAhead.ts`)
+  const readiedAhead = performance.getEntriesByType('mark')
+    .filter((entry) => entry.name.startsWith('fight in the '))
+    .map((entry) => ({ name: entry.name, at: entry.startTime }));
+  const begun = performance.getEntriesByName('run begun').map((entry) => entry.startTime);
+  const inRunAt = begun.find((at) => at >= (pressed ?? ran ?? Infinity)) ?? null;
   const paint = Object.fromEntries(paints);
   const { goneAt = null, sparkAt, glides, origin, blinks, under } = record;
   const ends = { exit, goneAt, sparkAt, glides, origin, blinks, under, warm, pressed, ran, pressedWhat };
-  return { start, frames, changes: [], phases, longTasks, paint, files, maps, ...ends, warmUps };
+  const fight = { readySteps, readiedAhead, pipelines, inRunAt };
+  return { start, frames, changes: [], phases, longTasks, paint, files, maps, ...ends, warmUps, ...fight };
 }
 
 /** The boxes (css px) of the items shown in the lobby, each hovered for its tooltip: the hero's equipment slots,

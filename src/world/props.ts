@@ -11,7 +11,7 @@ import { seeThroughFade } from '../core/seeThrough';
 import { membraneMaterial, spillMaterial } from './portalNodes';
 import { daySkyMaterial, nightSkyMaterial } from './skyNodes';
 import { ALL_STILL, type StillDrawn } from './culling';
-export { bakeStaticShadows } from './shadowBake';
+export { bakeStaticShadows, bakeStaticShadowsSteps } from './shadowBake';
 import { rand, TAU } from '../util';
 import { particles } from '../fx/particles';
 import { canvasOf, ctx2d, textureFromCanvas } from '../core/textures';
@@ -72,7 +72,6 @@ export interface Biome {
   rollAhead?(seed: number): boolean;
 }
 
-export type BiomeBuilder = (group: Node) => Biome;
 
 /** whether the sun's shadow is of what stands still alone, drawn with the still shadows (`setSunShadowStill`) */
 let sunStill = false;

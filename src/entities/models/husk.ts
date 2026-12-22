@@ -10,7 +10,8 @@ import type { AnimState, Model } from '../../types';
 import { foePose, glowLook, jointsByName } from './pose';
 import * as script from './pose/humanoid';
 import { WOOL } from './form/cloth';
-import { layPieces } from './form/lay';
+import { sculptSteps } from './form/lay';
+import { built, type ModelSteps } from './steps';
 import { glowRamp } from './form/eyes';
 import { shardGlow } from './sculpts/husk/glow';
 import { huskRig } from './sculpts/husk/rig';
@@ -73,7 +74,10 @@ function huskPose(j: Parameters<typeof script.resetPose>[0], chain: number): str
     out crystal = 1 + sin(t * 2.4) * 0.25`;
 }
 
-export function buildHusk(): Model {
+export const buildHusk = (): Model => built(huskSteps());
+
+/** Its build, a piece a step (steps.ts). */
+export function* huskSteps(): ModelSteps {
   const kit = createKit(0x7dffd0);
   const g = pbrMaterialMaps(grunge(), 2, 1);
   // (at a repeat of one: the glow's picture is read by the maps' own repeat)
@@ -102,8 +106,7 @@ export function buildHusk(): Model {
   const { j, jaw, chain, strips } = rig;
   stripRig(j.root);
   const S = new Sculpt('husk').glow(eye);
-  layPieces(S, 'husk', rig, { bone, cloth, iron, crystal, eye });
-  S.build();
+  yield* sculptSteps(S, 'husk', rig, { bone, cloth, iron, crystal, eye });
 
   const root = j.root;
   root.scale.setScalar(1.05);

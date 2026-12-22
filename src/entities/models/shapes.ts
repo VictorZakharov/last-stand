@@ -896,7 +896,11 @@ export class Sculpt {
   /** pieces in this material cast no shadow (glows, and leaves: small and thin, their shadows add little) */
   glow(mat: Material): this { this.noShadow.add(mat); return this; }
 
-  build(): Mesh[] {
+  build(): Mesh[] { return built(this.buildSteps()); }
+
+  /** `build`, a mesh a step (one step where it replays its kind's) */
+  *buildSteps(): Generator<void, Mesh[], undefined> {
+    const again = replaying;
     replaying = false;
     const out: Mesh[] = [], made: Geometry[] = [];
     let i = 0;
@@ -915,6 +919,7 @@ export class Sculpt {
       mesh.receiveShadow = true;
       parent.add(mesh);
       out.push(mesh);
+      if (!again) yield;
     }
     if (this.skins.size) {
       // one skeleton over the joints the spanning pieces use; each joint's pieces are a SkinnedMesh on it
@@ -940,6 +945,7 @@ export class Sculpt {
         mesh.updateWorldMatrix(true, false);
         mesh.bind(skeleton);
         out.push(mesh);
+        if (!again) yield;
       }
     }
     if (this.kind && !this.cached) CACHE.set(this.kind, made);

@@ -9,7 +9,8 @@ import { LegIK } from './ik';
 import { foePose, glowLook, jointsByName } from './pose';
 import * as script from './pose/humanoid';
 import { Sculpt, stripRig } from './shapes';
-import { layPieces } from './form/lay';
+import { sculptSteps } from './form/lay';
+import { built, type ModelSteps } from './steps';
 import { impVeins } from './sculpts/imp/glow';
 import { impRig } from './sculpts/imp/rig';
 
@@ -71,7 +72,10 @@ function impPose(j: Parameters<typeof script.resetPose>[0], tail: number): strin
     ${script.fallOrLegs(1)}`;
 }
 
-export function buildImp(): Model {
+export const buildImp = (): Model => built(impSteps());
+
+/** Its build, a piece a step (steps.ts). */
+export function* impSteps(): ModelSteps {
   const kit = createKit(0xff60ff);
   const g = pbrMaterialMaps(grunge(), 3, 3);
   // (at a repeat of one: the glow's picture is read by the maps' own repeat)
@@ -95,8 +99,7 @@ export function buildImp(): Model {
   const { j, jaw, wingL, wingR, tail } = rig;
   stripRig(j.root);
   const S = new Sculpt('imp').glow(eye).glow(glint);
-  layPieces(S, 'imp', rig, { flesh, horn, membrane, eye, glint, pupil });
-  S.build();
+  yield* sculptSteps(S, 'imp', rig, { flesh, horn, membrane, eye, glint, pupil });
 
   const root = j.root;
 

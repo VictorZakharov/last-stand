@@ -56,6 +56,8 @@ export class Ahead {
    *  and whether a walk has begun since they were */
   private late = false;
   private begunLate = false;
+  /** the places this walk passes over (`AHEAD.passedOver`) */
+  private passed: ReadonlySet<Node> | null = null;
   /** each effect's material met (its id, skinned, counted), by `id|skinned|counted`, till its pipeline at a
    *  quarter of the pixels is asked for (`readyQuarters`); after, each is asked for as it's met */
   private quarters = new Map<string, [number, boolean, boolean]>();
@@ -98,6 +100,12 @@ export class Ahead {
     if (id) this.core.engine.ready_material(id, false, false);
   }
 
+  /** A material's pipeline for a counted draw (a crowd's one mesh), asked before there's a geometry. */
+  readyCountedMaterial(material: AnyMaterial): void {
+    const id = this.materials.materialId(material);
+    if (id) this.core.engine.ready_material(id, false, true);
+  }
+
   /** The rigid, skinned and clustered draws share the material. None needs its geometry to compile. */
   readyBodyMaterial(material: AnyMaterial, pooled: boolean): void {
     const id = this.materials.materialId(material);
@@ -123,9 +131,19 @@ export class Ahead {
    * first drawn with: the village's first frame after the hero was picked waited 1.3 s on the GPU with no script
    * running, and the loading screen 5.7 s (a report from play, Q8CV-74H0). Walks the whole scene a part a call, then
    * rests `AHEAD_REST` frames before looking again (the battlegrounds are built later, at Start).
+   *
+   * The village isn't walked while a fight is readied or fought (`AHEAD.passedOver`): its houses' layers, asked for two
+   * at a time behind the lobby, were most of what a portal pressed early waited for (2.6 s of a cold 9.3 s bar, `npm run
+   * stalls -- --scenario boot --cold-return`), and the fight draws none of them. Back in it, it's walked at once.
    */
   walk(scene: World, budget: number): void {
     const shown = !Number.isFinite(PIPELINES.waitLeft);
+    const passed = AHEAD.passedOver?.() ?? null;
+    if (!passed !== !this.passed) {
+      this.stack.length = 0;
+      this.rest = 0;
+    }
+    this.passed = passed;
     // (the first walk after the loading screens begins at once, not after the rest of the last one's)
     if (shown && !this.begunLate && !this.stack.length) this.rest = 0;
     if (this.rest > 0) { this.rest--; return; }
@@ -137,7 +155,7 @@ export class Ahead {
     }
     if (!this.walkFor(budget)) return;
     this.rest = this.late ? AHEAD_REST : AHEAD_REST_LOADING;
-    if (this.late) ROOMS.asked = true;
+    if (this.late && !this.passed) ROOMS.asked = true;
   }
 
   /** The walk's stack met for up to `budget` ms: whether it was met whole. */
@@ -150,6 +168,7 @@ export class Ahead {
       // process doesn't stall presentation with a burst of 12 simultaneous compiles right after `loadingLeft`.
       if (this.late && PIPELINES.compiling >= 2) return false;
       const object = stack.pop()!;
+      if (this.passed?.has(object)) continue;
       const isMesh = !!(object as Mesh).isMesh;
       if (isMesh) this.prepareMesh(object as Mesh);
       const children = object.children;

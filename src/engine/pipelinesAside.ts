@@ -40,6 +40,9 @@ export const AHEAD = {
   baking: null as (() => boolean) | null,
   /** whether a readying loading bar (biome/room/heroes) is currently covering the screen (game/warm.ts `isReadying`) */
   readying: null as (() => boolean) | null,
+  /** the places the walk of the scene passes over now (`Ahead.walk`), none for every place met: the village's while a
+   *  fight is readied or fought (game/biomeReady.ts) */
+  passedOver: null as (() => ReadonlySet<Node> | null) | null,
   /** live sub-step progress (0..1) reported to the boot loading screen while pipelines compile or lamps bake */
   progress: null as ((share: number) => void) | null,
 };
@@ -218,10 +221,17 @@ interface Descriptor {
 /** What a pipeline is, for a report of its refusal: its shaders' entries, its targets, its depth, its samples. */
 function described(descriptor: Descriptor): string {
   const targets = descriptor.fragment?.targets?.map((target) => target?.format ?? 'none').join(',') ?? 'none';
-  return `vertex ${descriptor.vertex?.module?.label ?? ''}.${descriptor.vertex?.entryPoint ?? '?'}, `
+  return `${descriptor.label === 'pool' ? 'pooled ' : ''}vertex ${descriptor.vertex?.module?.label ?? ''}.${descriptor.vertex?.entryPoint ?? '?'}`
+    + `${constantsOf(descriptor.vertex?.constants)}, `
     + `fragment ${descriptor.fragment?.module?.label ?? ''}.${descriptor.fragment?.entryPoint ?? 'none'}, `
     + `onto ${targets}, depth ${descriptor.depthStencil?.format ?? 'none'} ${descriptor.depthStencil?.depthCompare ?? ''}, `
-    + `${descriptor.multisample?.count ?? 1} samples, cull ${descriptor.primitive?.cullMode ?? 'none'}`;
+    + `${descriptor.multisample?.count ?? 1} samples, cull ${descriptor.primitive?.cullMode ?? 'none'}`
+    + constantsOf(descriptor.fragment?.constants);
+}
+/** A stage's constants, but its samples (the target's): a browser compiles the stage whole for each set of them. */
+function constantsOf(constants: Record<string, number> = {}): string {
+  const set = Object.entries(constants).filter(([name, value]) => name !== 'SAMPLES' && value !== 0 || name === 'CUTS');
+  return set.length ? `, ${set.map(([name, value]) => `${name} ${value}`).join(' ')}` : '';
 }
 interface Device {
   createRenderPipeline(descriptor: Descriptor): object;
@@ -374,6 +384,8 @@ class StandIn {
         this.real = real;
         compiling.delete(this);
         PIPELINES.compiling--;
+        // (what a loading bar waited for: `npm run stalls -- --scenario boot` lists those from Start to the run)
+        performance.measure(`pipeline ${this.asked.kind}: ${this.asked.what}`, { start: this.asked.at });
       };
       if (PIPELINES.hold) held.push(ready);
       else ready();

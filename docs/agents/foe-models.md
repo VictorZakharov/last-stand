@@ -146,6 +146,10 @@ after another, and fails over 10 s (1 to 4 s each on this PC when it's free, twi
 itself before calling a model done: `npm run stalls -- --scenario boot --view third --biome crypt --url
 "ref:origin/main,this"`.
 
+A foe is built a piece a step (`foeModelSteps`, `sculptSteps` in `form/lay.ts`): its kind is made behind the village as
+the hero walks up to a portal, in the room each frame leaves. A model's file hands over a generator, yielding between its
+joints, its sculpt and its glow, and nothing in it takes more than a few ms (`docs/agents/warm-up.md`).
+
 ## Before the PR
 
 `npm run foes -- <foes> --refs <folder> --before <folder> --table <folder>` cuts the pictures and writes the table (a

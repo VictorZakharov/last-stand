@@ -16,6 +16,8 @@ import { groundSlope } from '../../world/ground';
 import { asOneSwarmData } from './bodyAsOne';
 import { swarmFoeIndex, swarmFarFoeIndex, detailSettled, tickDetail } from './shadowDetail';
 import type { CrowdBody } from './crowd';
+import { built } from './steps';
+import { SWARM_AHEAD } from './swarmAhead';
 import type { LegIK } from './ik';
 import { additive, type KitLooks } from '../../core/materials';
 import { mapMeanLinear } from '../../core/textures';
@@ -322,21 +324,27 @@ function swarmMapsOf(materials: readonly LitMaterial[], geometries: readonly Geo
   return { maps, slotMap, slotGlowMap, places, crust };
 }
 
+/** how many vertices are merged a step: a millisecond's or so */
+const MERGED_A_STEP = 4000;
+/** how many of the bank's poses are baked a step */
+const BAKED_A_STEP = 4;
+
 /** Merges all scene slots of a foe kind into ONE InstancedGeometry: each slot's own uv on its maps, and in color its
  *  2-bone skin (two bones, the first's weight), its slot index and its own colour (`packedVertex`).
- *  DoubleSide slots emit a second negated-normal vertex range so flipped backfaces light accurately under FrontSide culling. */
-function buildMergedSwarmGeometry(
+ *  DoubleSide slots emit a second negated-normal vertex range so flipped backfaces light accurately under FrontSide culling.
+ *  `MERGED_A_STEP` vertices a step. */
+function* mergedSwarmSteps(
   srcGeos: readonly Geometry[],
   slotCount: number,
   slotDoubleSided: readonly boolean[],
   slotToned: readonly boolean[],
   places: readonly UvPlace[],
-): {
+): Generator<void, {
   geo: InstancedGeometry;
   vertOffsets: number[];
   vertCounts: number[];
   rawVerts: RawSwarmVerts;
-} {
+}, undefined> {
   let totalVerts = 0;
   let totalIndices = 0;
   const vertOffsets: number[] = [];
@@ -357,7 +365,7 @@ function buildMergedSwarmGeometry(
   const skinCol = new Float32Array(totalVerts * 4);
   const idxOut = new Uint32Array(totalIndices);
 
-  let iAt = 0;
+  let iAt = 0, merged = 0;
   for (let s = 0; s < slotCount; s++) {
     const g = srcGeos[s];
     const vBase = vertOffsets[s];
@@ -373,6 +381,7 @@ function buildMergedSwarmGeometry(
     const dbl = slotDoubleSided[s];
 
     for (let i = 0; i < vCount; i++) {
+      if (++merged % MERGED_A_STEP === 0) yield;
       const vo = vBase + i;
       const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
       const nx = norm.getX(i), ny = norm.getY(i), nz = norm.getZ(i);
@@ -660,6 +669,11 @@ function trySimplifyKind(kind: SwarmKind): void {
 
 /** Lazily bakes a foe kind's Dual-Quaternion pose bank and single merged instanced draw once from its real clips. */
 export function ensureSwarmKind(type: string, body: CrowdBody): boolean {
+  return kinds.get(type) !== undefined ? kinds.get(type) !== null : built(swarmKindSteps(type, body));
+}
+
+/** `ensureSwarmKind`, a few poses or a few thousand vertices a step. */
+function* swarmKindSteps(type: string, body: CrowdBody): Generator<void, boolean, undefined> {
   const existing = kinds.get(type);
   if (existing !== undefined) return existing !== null;
 
@@ -707,25 +721,31 @@ export function ensureSwarmKind(type: string, body: CrowdBody): boolean {
   };
 
   for (let i = 0; i < IDLE_FRAMES; i++) {
+    if (i % BAKED_A_STEP === 0) yield;
     bakeFrame(IDLE_START + i, (i / IDLE_FRAMES) * 2.5, 0, 0, null, -1);
   }
   for (let i = 0; i < WALK_FRAMES; i++) {
+    if (i % BAKED_A_STEP === 0) yield;
     const frac = i / WALK_FRAMES;
     bakeFrame(WALK_START + i, frac * 1.2, frac * Math.PI * 2, 1, null, -1);
   }
   for (let i = 0; i < ATTACK_FRAMES; i++) {
+    if (i % BAKED_A_STEP === 0) yield;
     const frac = i / Math.max(1, ATTACK_FRAMES - 1);
     bakeFrame(ATTACK_START + i, frac * 0.8, 0, 0, 'attack', frac);
   }
   for (let i = 0; i < SLAM_FRAMES; i++) {
+    if (i % BAKED_A_STEP === 0) yield;
     const frac = i / Math.max(1, SLAM_FRAMES - 1);
     bakeFrame(SLAM_START + i, frac * 1.1, 0, 0, 'slam', frac);
   }
   for (let i = 0; i < THROW_FRAMES; i++) {
+    if (i % BAKED_A_STEP === 0) yield;
     const frac = i / Math.max(1, THROW_FRAMES - 1);
     bakeFrame(THROW_START + i, frac * 0.9, 0, 0, 'throw', frac);
   }
   for (let i = 0; i < DEAD_FRAMES; i++) {
+    if (i % BAKED_A_STEP === 0) yield;
     const frac = i / Math.max(1, DEAD_FRAMES - 1);
     bakeFrame(DEAD_START + i, frac * 0.8, 0, 0, null, -1, frac);
   }
@@ -763,12 +783,13 @@ export function ensureSwarmKind(type: string, body: CrowdBody): boolean {
   const useHardwareDoubleSide = totalRawTris > 0 && dblRawTris > totalRawTris * 0.35;
   const slotDoubleSided = useHardwareDoubleSide ? rawDoubleSided.map(() => false) : rawDoubleSided;
   const { geo, vertOffsets, vertCounts, rawVerts } =
-    buildMergedSwarmGeometry(srcGeos, slotCount, slotDoubleSided, srcMats.map((m) => m.vertexColors), swarmMaps.places);
+    yield* mergedSwarmSteps(srcGeos, slotCount, slotDoubleSided, srcMats.map((m) => m.vertexColors), swarmMaps.places);
   // FrontSide enables hardware backface culling across solid enemy bodies (only small DoubleSide slots emit negated-normal backfaces).
   // (vertex colours, for its vertices' own to reach its pixels: the look's vertex stage unpacks them)
   const plain = (): LitMaterial => new LitMaterial({
     color: 0xffffff, roughness: 0.75, metalness: 0, vertexColors: true, ...(useHardwareDoubleSide ? { side: DoubleSide } : {}),
   });
+  yield;
   const mat = plain();
   const farMat = plain();
   const farBuf = new Float32Array(bankFloats + initialCap * 16);
@@ -870,6 +891,8 @@ export function ensureSwarmKind(type: string, body: CrowdBody): boolean {
   kinds.set(type, kind);
   return true;
 }
+
+SWARM_AHEAD.steps = swarmKindSteps;
 
 export function canSwarmKind(type: string): boolean {
   return !!kinds.get(type);

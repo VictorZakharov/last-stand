@@ -12,7 +12,7 @@ import { ARENA } from '../data/balance';
 import { forestFloor, bark, flagstone, moss, rock, wood, pbrMaterialMaps, runeCircle, type Repeat } from '../core/textures';
 import { particles, col } from '../fx/particles';
 import { makeFbm, mulberry, rand, TAU } from '../util';
-import { boulderGeo, boxUVs, buildDaySky, boxWithUV, buildGrassTuft, lumpy, placeGate, portalMembrane, setInstance, taperedTube, treeSpots, asTree, asGrass, asLeaves, contactShadows, staticShadow, WALL_R, GATE_W, type BiomeBuilder, type EnvColours, type GatePlace, type Portal, type TuftColours, type Updater } from './props';
+import { boulderGeo, boxUVs, buildDaySky, boxWithUV, buildGrassTuft, lumpy, placeGate, portalMembrane, setInstance, taperedTube, treeSpots, asTree, asGrass, asLeaves, contactShadows, staticShadow, WALL_R, GATE_W, type EnvColours, type GatePlace, type Portal, type TuftColours, type Updater } from './props';
 
 /** the forest's environment's colours */
 export const FOREST_ENV: EnvColours = { sky: [0.55, 0.7, 0.8], panel: [1.3, 1.25, 1.1] };
@@ -32,7 +32,6 @@ import { valueNoise3 } from '../core/patterns';
 import { tubesRelief } from './ground';
 import type { Obstacle } from '../types';
 import { Wall } from './wall';
-import { built } from '../entities/models/steps';
 import { stumpPool, type Sculpt } from './stumpPool';
 import type { Biome } from './props';
 import { runPhase } from './runPhase';
@@ -110,8 +109,6 @@ function mossyGround<M extends Material>(m: M): M {
   reliefContext(m as unknown as LitMaterial, FLOOR_RELIEF);
   return m;
 }
-
-export const buildForest: BiomeBuilder = (scene) => built(buildForestSteps(scene));
 
 /** Same build in fixed pieces for a server that has to give the next tick back to the room. */
 export function* buildForestSteps(scene: Node): Generator<void, Biome, undefined> {

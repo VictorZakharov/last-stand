@@ -40,6 +40,7 @@ npm run stalls -- --scenario boot --cpu-slowdown 4 --js   # on a phone's CPU, it
 npm run stalls -- --scenario boot --url this,ref:HEAD~2 --rounds 3  # this tree beside a commit of its own
 npm run stalls -- --url "this,this?farDetail=0" --rounds 4 --js  # a switch of the game's, in turns, one build
 npm run stalls -- --scenario boot --film --perf --window 799x384 --scale 3.75 --auto low@518400  # a phone's exit
+npm run stalls -- --scenario boot --view third --biome crypt --cold-return --walk-in --untraced --seconds 1 --url "ref:origin/main,this"  # the walk to a portal and its fight's bar
 npm run stalls -- --scenario boot --boot-video --cold-return --stay --seconds 2  # halfway timing and real-time out/end-N-loading.mp4 clips (ffmpeg)
 npm run stalls -- --scenario boot --film --blink-exit 2   # the film's canary: two blinks to find
 npm run stalls -- --scenario boot --film-boot --touch --window 799x384 --scale 3.75 --gpu-memory 64  # a phone's tiles
@@ -155,7 +156,10 @@ The report is printed and written to `tools/stalls/out/report.txt`.
     leaves them for it (`page.mjs` `startIfCold`). `--before`'s value, if it gives one, goes to `out/read-N.before.json`, its trace stopped by then (the page's frames with no trace on them). `--warm-behind`: on the return Start is never pressed, and the lobby is watched till the fight has warmed behind it and 5 s after, or 30 s, the fight said given up behind it. `--change-hero`: the return presses Change hero, not Start, its other heroes warmed under the fight's loading bar, and the hall watched 4 s once it shows; every frame held from the press is listed (trace FD2V-NB48: a return's Change hero held its bar 618 ms in one task). `--cold-return`: the first visit leaves without pressing Start,
     so the return finds its maps kept and the fight's programs never compiled (a visit that never fought, a deploy
     that changed a shader); a build that warms its fight before the lobby is said to have left it warm all the
-    same, its return no cold one. `--stall-lobby ms` holds up each of the lobby's frames for a second after its reveal, the
+    same, its return no cold one. `--walk-in`: the return walks to its battleground's portal by the map and
+    presses Start there, as a player does: the walk's frames, how late they ran each second back from the portal, what was
+    readied before the press, each step of the bar after it and each pipeline made late. `--untraced` leaves the trace
+    off, which slows a boot by a third: for the times alone. `--stall-lobby ms` holds up each of the lobby's frames for a second after its reveal, the
     canary of its frames a second (50 ms: 16 to 17) and of the lobby's frames held up, listed below.
     Every frame of the lobby's held up 50 ms or more from its reveal to Start (`--listed` sets it) is listed as a
     scenario's stalls are, with what was busy in it and its JS by function, its time from the reveal: 50 ms is 20

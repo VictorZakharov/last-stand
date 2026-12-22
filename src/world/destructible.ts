@@ -10,6 +10,7 @@
 import { Hit, InstancedMesh, Mat4, Mesh, Node, PointLight, Points, Raycaster, Vec3 } from '../engine/api/index.ts';
 import type { Obstacle } from '../types';
 import type { Updater } from './props';
+import { PropSquares } from './propSquares';
 import { simulates, hurtsProps } from '../net/role';
 import type { Player } from '../entities/player';
 import { burst, debris, smokePuff } from '../fx/particles';
@@ -174,35 +175,20 @@ function liveBreakables(): readonly Obstacle[] {
   return _breakables;
 }
 
-/** how wide a square of the floor the breakables are listed by is (m), and the widest body asked about so far */
-const TRAMPLE_CELL = 4;
-let trampleMost = 0;
-/** the breakables a body in each square might touch, listed as the square is first walked: a thousand big foes each
- *  measured against every breakable of the arena were 0.2 ms a frame, and nearly all touch none */
-const trampled = new Map<number, Obstacle[]>();
-let trampledOf: readonly Obstacle[] | null = null, trampledRev = -1;
+/** the breakables by the square of the floor, listed again as they change (`_breakRef`, `_breakRev`) */
+const squares = new PropSquares();
+let squaresRef: Obstacle[] | null = null;
+let squaresRev = -1;
 
 /** The breakables a body of `radius` at (x, z) might touch. */
 function breakablesNear(x: number, z: number, radius: number): readonly Obstacle[] {
   const all = liveBreakables();
-  if (trampledOf !== _breakRef || trampledRev !== _breakRev || radius > trampleMost) {
-    trampledOf = _breakRef;
-    trampledRev = _breakRev;
-    trampleMost = Math.max(trampleMost, radius);
-    trampled.clear();
+  if (squaresRef !== _breakRef || squaresRev !== _breakRev) {
+    squaresRef = _breakRef;
+    squaresRev = _breakRev;
+    squares.clear();
   }
-  const cx = Math.floor(x / TRAMPLE_CELL), cz = Math.floor(z / TRAMPLE_CELL), key = cx * 65536 + cz;
-  let near = trampled.get(key);
-  if (!near) {
-    const x0 = cx * TRAMPLE_CELL, z0 = cz * TRAMPLE_CELL;
-    near = all.filter((o) => {
-      const dx = o.x - Math.min(Math.max(o.x, x0), x0 + TRAMPLE_CELL), dz = o.z - Math.min(Math.max(o.z, z0), z0 + TRAMPLE_CELL);
-      const lim = o.r + trampleMost;
-      return dx * dx + dz * dz < lim * lim;
-    });
-    trampled.set(key, near);
-  }
-  return near;
+  return squares.near(all, x, z, radius);
 }
 
 /** Every prop a circle at (x, z) touches takes `amount`, once per call: a foe's blow or slam landing there, or a

@@ -9,7 +9,8 @@ import { foePose, glowLook, jointsByName } from './pose';
 import * as script from './pose/humanoid';
 import { Sculpt, stripRig } from './shapes';
 import { glowRamp } from './form/eyes';
-import { layPieces } from './form/lay';
+import { sculptSteps } from './form/lay';
+import { built, type ModelSteps } from './steps';
 import { mossbackRig } from './sculpts/mossback/rig';
 import type { AnimState, Model } from '../../types';
 
@@ -49,7 +50,10 @@ function mossbackPose(j: Parameters<typeof script.resetPose>[0]): string {
     ${script.fallOrLegs(1)}`;
 }
 
-export function buildMossback(): Model {
+export const buildMossback = (): Model => built(mossbackSteps());
+
+/** Its build, a piece a step (steps.ts). */
+export function* mossbackSteps(): ModelSteps {
   const kit = createKit(0x9cff6a);
   const g = pbrMaterialMaps(grunge(), 2, 1);
   const creased = pbrMaterialMaps(driedHide(), 1, 1);
@@ -73,8 +77,7 @@ export function buildMossback(): Model {
   const { j, jaw } = rig;
   stripRig(j.root);
   const S = new Sculpt('mossback').glow(eye).glow(shroom);
-  layPieces(S, 'mossback', rig, { hide, moss, stone, shroom, eye });
-  S.build();
+  yield* sculptSteps(S, 'mossback', rig, { hide, moss, stone, shroom, eye });
   j.head.scale.setScalar(1.2);
 
   const root = j.root;

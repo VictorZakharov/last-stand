@@ -11,7 +11,8 @@ import { MOST_GPU_WAIT_MS } from './gpuWaits.mjs';
 
 /** the options a switch is (`--name`, `--name=false`); every other takes a value (`--name value`, `--name=value`) */
 const SWITCHES = new Set([
-  'headed', 'touch', 'perf', 'js', 'angle', 'dawn', 'passes', 'paints', 'links', 'film', 'film-logo', 'film-boot', 'boot-time', 'cold-return', 'restart', 'covered',
+  'headed', 'touch', 'perf', 'js', 'angle', 'dawn', 'passes', 'paints', 'links', 'film', 'film-logo', 'film-boot',
+  'boot-time', 'cold-return', 'walk-in', 'untraced', 'restart', 'covered',
   'boot-video', 'warm-behind', 'stay', 'change-hero', 'return', 'stale-wind',
   'help',
 ]);
@@ -91,6 +92,11 @@ const HELP = {
   stay: ['', 'boot: the return stays in its lobby, Start never pressed and nothing waited for: `--read`\'s walk runs '
     + 'right after the reveal and `--seconds`, traced, as a player presses something soon after the lobby shows, '
     + 'before anything has warmed behind it (`walks/coopRoom.js`: trace X9G1-EVEH, a room opened 8.6 s in)'],
+  untraced: ['', 'boot: no browser trace: the frames and the game\'s own measures alone, sooner done and with nothing '
+    + 'recording on the CPU as they\'re timed (what held a frame up isn\'t said)'],
+  'walk-in': ['', 'boot: the return walks to its battleground\'s portal (`--biome`) and presses Start as its card '
+    + 'shows, as a player does: the frames of the walk summed up apart, what the fight\'s readying behind the village '
+    + 'costs them'],
   'change-hero': ['', 'boot: the return presses Change hero, not Start, and watches the other heroes warm under the '
     + 'loading bar and the hall of heroes open (trace FD2V-NB48), every frame held from the press listed'],
   film: ['', 'boot: the loading screen\'s exit filmed, the screen\'s frames as the trace caught them, and any frame '
@@ -243,6 +249,8 @@ export function readOptions(argv) {
     covered: written.covered === true,
     warmBehind: written['warm-behind'] === true,
     stay: written.stay === true,
+    untraced: written.untraced === true,
+    walkIn: written['walk-in'] === true,
     changeHero: written['change-hero'] === true,
     returning: written.return === true,
     film: written.film === true || written['film-logo'] === true || written['film-boot'] === true,

@@ -21,6 +21,7 @@ import { mulberry } from '../../util';
 import type { Model } from '../../types';
 import { baseOf, castsOf, piecesOf, placeAll, turnAll, type CrowdBody } from './crowd';
 import { farDetail, type FarDetail } from './farDetail';
+import { built } from './steps';
 import { setWholeGeometry } from './wholeGeometry';
 
 /** whether a creature's body is drawn as one under the engine (1) or piece by piece (0), as its body joins; and
@@ -161,9 +162,9 @@ function madeAside<T>(make: () => T): T {
   }
 }
 
-/** The kind of `model` (its pieces `pieces`) merged: its joints, and each slot's geometry. Null where its skinned
- *  pieces don't share one skeleton. */
-function kindOf(model: Model, pieces: Mesh[]): Kind | null {
+/** The kind of `model` (its pieces `pieces`) merged: its joints, and each slot's geometry, a few thousand vertices a
+ *  step. Null where its skinned pieces don't share one skeleton. */
+function* kindSteps(model: Model, pieces: Mesh[]): Generator<void, Kind | null, undefined> {
   model.root.updateMatrixWorld(true);
   const rootInv = model.root.matrixWorld.clone().invert();
   const skinned = pieces.filter((piece) => (piece as SkinnedMesh).isSkinnedMesh) as SkinnedMesh[];
@@ -215,18 +216,17 @@ function kindOf(model: Model, pieces: Mesh[]): Kind | null {
   });
   const shadowRanges: { start: number; count: number }[][] = [];
   const shadowMasked: Map<string, Geometry>[] = [];
-  const geometries = [
-    ...parts.map((list, slot) => {
-      const base = baseOf(model, pieces[slotFrom[slot]].material as Material)!;
-      return mergeParts(list, rootInv, base.vertexColors);
-    }),
-    ...shadowParts.map((list) => {
-      const ranges: { start: number; count: number }[] = [];
-      shadowRanges.push(ranges);
-      shadowMasked.push(new Map());
-      return mergeParts(list, rootInv, false, ranges);
-    }),
-  ];
+  const geometries: Geometry[] = [];
+  for (const [slot, list] of parts.entries()) {
+    const base = baseOf(model, pieces[slotFrom[slot]].material as Material)!;
+    geometries.push(yield* mergeSteps(list, rootInv, base.vertexColors));
+  }
+  for (const list of shadowParts) {
+    const ranges: { start: number; count: number }[] = [];
+    shadowRanges.push(ranges);
+    shadowMasked.push(new Map());
+    geometries.push(yield* mergeSteps(list, rootInv, false, ranges));
+  }
   const reach = Math.max(...geometries.map((geometry) => {
     const bounds = geometry.boundingSphere!;
     return bounds.center.length() + bounds.radius;
@@ -248,15 +248,19 @@ function nextPow2(n: number): number {
   return size;
 }
 
+/** how many vertices are merged a step: a millisecond's or so */
+const MERGED_A_STEP = 4000;
+
 /**
  * A slot's pieces merged into one indexed skinned geometry in the kind's bind pose, its vertices in the root's space:
  * a rigid piece put where it hangs at rest and skinned whole to its joint, a skinned piece kept on its bones.
  * Coincident vertices with matching attributes are welded so Bulwark skins ~3-4x fewer vertices and `meshoptimizer`
  * can collapse shared edges cleanly. Shared by every body of the kind, never disposed (`userData.shared`).
+ * `MERGED_A_STEP` vertices a step.
  */
-export function mergeParts(
+function* mergeSteps(
   list: Part[], rootInv: Mat4, colours: boolean, ranges?: { start: number; count: number }[],
-): Geometry {
+): Generator<void, Geometry, undefined> {
   let rawVerts = 0;
   let totalIndices = 0;
   let colourSize = 0;
@@ -284,6 +288,7 @@ export function mergeParts(
 
   let scratchPos = new Float32Array(0);
   let scratchNorm = new Float32Array(0);
+  let merged = 0;
   let unique = 0;
   let iAt = 0;
 
@@ -319,6 +324,7 @@ export function mergeParts(
 
     const remap = new Uint32Array(vCount);
     for (let i = 0; i < vCount; i++) {
+      if (++merged % MERGED_A_STEP === 0) yield;
       const i2 = i * 2, i3 = i * 3, i4 = i * 4;
       const px = scratchPos[i3], py = scratchPos[i3 + 1], pz = scratchPos[i3 + 2];
       const nx = scratchNorm[i3], ny = scratchNorm[i3 + 1], nz = scratchNorm[i3 + 2];
@@ -403,7 +409,8 @@ export function mergeParts(
     }
   }
 
-  const out = new Geometry();
+  yield;
+  const out = madeAside(() => new Geometry());
   out.setAttribute('position', new Attribute(position.slice(0, unique * 3), 3));
   out.setAttribute('normal', new Attribute(normal.slice(0, unique * 3), 3));
   out.setAttribute('uv', new Attribute(uv.slice(0, unique * 2), 2));
@@ -531,6 +538,15 @@ function shadowSlotMesh(kind: Kind, shadowIdx: number, body: CrowdBody, pieces: 
   return { mesh, sIdx: shadowIdx, pieces: memberPieces, mask };
 }
 
+/** `body`'s kind merged ahead of its joining (`drawAsOne`), where none of its kind was yet: a step at a time. */
+export function* kindMergedSteps(body: CrowdBody): Generator<void, void, undefined> {
+  const name = body.model.root.userData.crowdKind as string | undefined;
+  if (!BODY_AS_ONE.on || !name || kinds.has(name)) return;
+  const pieces = mergedPieces(body.model);
+  const kind = pieces.length ? yield* kindSteps(body.model, pieces) : null;
+  if (kind) kinds.set(name, kind);
+}
+
 /**
  * `body` drawn as one from now on (its pieces put on `CROWD_LAYER`): false where it isn't a creature whose kind shares
  * its geometry, or its pieces aren't its kind's, which is then drawn piece by piece.
@@ -543,10 +559,9 @@ export function drawAsOne(body: CrowdBody): boolean {
   if (!pieces.length) return false;
   let kind = kinds.get(name);
   if (!kind) {
-    const made = madeAside(() => kindOf(model, pieces));
-    if (!made) return false;
-    kind = made;
-    kinds.set(name, kind);
+    built(kindMergedSteps(body));
+    kind = kinds.get(name);
+    if (!kind) return false;
   }
   if (pieces.length !== kind.pieces) return false;
   const skinned = pieces.find((piece) => (piece as SkinnedMesh).isSkinnedMesh) as SkinnedMesh | undefined;

@@ -8,7 +8,8 @@ import { resetPose, walkCycle, idle, deathFall, ramp } from './rig';
 import { LegIK } from './ik';
 import { colossusBody } from './colossusBody';
 import { glowRamp } from './form/eyes';
-import { layPieces } from './form/lay';
+import { sculptSteps } from './form/lay';
+import { built, type ModelSteps } from './steps';
 import { bruteRig, type BruteRig } from './sculpts/brute/rig';
 import { Sculpt, stripRig } from './shapes';
 import type { AnimState, Model } from '../../types';
@@ -111,7 +112,7 @@ function brutePose(j: Parameters<typeof script.resetPose>[0], chains: number[], 
 }
 
 /** The Brute's body on its rig; its molten rock, whose glow beats. */
-function bruteBody(kit: ReturnType<typeof createKit>, rig: BruteRig): LitMaterial {
+function* bruteBody(kit: ReturnType<typeof createKit>, rig: BruteRig): Generator<void, LitMaterial, undefined> {
   const crust = pbrMaterialMaps(lavaCrust(), 1, 1);
   const dents = pbrMaterialMaps(hammered(), 1, 1);
   const hide = pbrMaterialMaps(leatherMaps(), 1, 1);
@@ -136,19 +137,21 @@ function bruteBody(kit: ReturnType<typeof createKit>, rig: BruteRig): LitMateria
     color: 0xffffff, vertexColors: true, roughness: 0.25, emissive: 0xff6a10, emissiveMap: glowRamp(), emissiveIntensity: 1.2,
   });
   const S = new Sculpt('brute').glow(heat).glow(eye);
-  layPieces(S, 'brute', rig, { stone, iron, leather, horn, heat, eye });
-  S.build();
+  yield* sculptSteps(S, 'brute', rig, { stone, iron, leather, horn, heat, eye });
   return heat;
 }
 
-export function buildBrute(variant: Variant = 'brute'): Model {
+export const buildBrute = (variant: Variant = 'brute'): Model => built(bruteSteps(variant));
+
+/** Its build, a piece a step (steps.ts). */
+export function* bruteSteps(variant: Variant = 'brute'): ModelSteps {
   const C = VARIANTS[variant];
   const kit = createKit(C.crack);
   const rig = bruteRig(new Material());
   const { j, jaw, chains } = rig;
   stripRig(j.root);
   const colossus = variant === 'colossus' ? colossusBody(kit, rig) : null;
-  const heat = colossus?.heat ?? bruteBody(kit, rig);
+  const heat = colossus?.heat ?? (yield* bruteBody(kit, rig));
   const orbitRing = colossus?.orbitRing ?? null;
   const orbiters = colossus?.orbiters ?? [];
   const crystalMat = colossus?.crystal ?? null;

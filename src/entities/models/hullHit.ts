@@ -9,6 +9,7 @@ import type {
   Geometry, Hit, Material, Mesh, Node, Raycaster, Side, Skeleton, SkinnedMesh,
 } from '../../engine/api/index.ts';
 import { hullTreeOf, type HullTree } from './hullTree.ts';
+import { treeAside } from './hullsAside.ts';
 
 /** A ray's meeting with a mesh: what three's is, and the joint that moves what it met the most (the bone a headshot
  *  reads, combat/strikes.ts `onHead`; the mesh itself where no bone moves it). */
@@ -37,9 +38,16 @@ function treeOfBody(body: Body): HullTree {
   return tree;
 }
 
-/** The trees made now, before a ray first meets them. */
-export function readyTree(geometry: Geometry): void { treeOf(geometry); }
-export function readyBody(body: Body): void { treeOfBody(body); }
+/** The trees made before a ray first meets them, by a worker where there is one (`hullsAside.ts`): a ray that comes
+ *  sooner has its tree made then and there. */
+export function readyTree(geometry: Geometry): void {
+  if (!TREES.has(geometry)) treeAside([geometry], (tree) => { if (!TREES.has(geometry)) TREES.set(geometry, tree); });
+}
+export function readyBody({ geometries }: Body): void {
+  const [first] = geometries;
+  if (BODY_TREES.has(first)) return;
+  treeAside(geometries, (tree) => { if (!BODY_TREES.has(first)) BODY_TREES.set(first, tree); });
+}
 
 /** A skeleton's posing for a ray: each bone's matrix from where the mesh was built to the world now, made as it's first
  *  needed, for every mesh on it. */

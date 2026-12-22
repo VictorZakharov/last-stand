@@ -7,7 +7,8 @@ import { bark, pbrMaterialMaps, veins } from '../../core/textures';
 import { resetPose, walkCycle, idle, deathFall, ramp, type Joints } from './rig';
 import { LegIK } from './ik';
 import { glowRamp } from './form/eyes';
-import { layPieces } from './form/lay';
+import { sculptSteps } from './form/lay';
+import { built, type ModelSteps } from './steps';
 import { foePose, glowLook, jointsByName } from './pose';
 import * as script from './pose/humanoid';
 import { barkhulkRig } from './sculpts/barkhulk/rig';
@@ -108,7 +109,7 @@ string {
 }
 
 /** The Hulk's body on its rig; its sap, whose glow breathes. */
-function barkhulkBody(kit: ReturnType<typeof createKit>, j: Joints): LitMaterial {
+function* barkhulkBody(kit: ReturnType<typeof createKit>, j: Joints): Generator<void, LitMaterial, undefined> {
   const { sap: colour } = VARIANTS.barkhulk;
   const grain = pbrMaterialMaps(bark(), 1, 1.6);
   // (each its colours in its vertex colours; its sap in thin veins through the bark)
@@ -124,18 +125,20 @@ function barkhulkBody(kit: ReturnType<typeof createKit>, j: Joints): LitMaterial
   });
   const sap = kit.std({ color: 0xffffff, vertexColors: true, roughness: 0.4, emissive: colour, emissiveMap: glowRamp(), emissiveIntensity: 2.2 });
   const S = new Sculpt('barkhulk').glow(sap).glow(eye).glow(leaf);
-  layPieces(S, 'barkhulk', { j }, { wood, leaf, eye, sap });
-  S.build();
+  yield* sculptSteps(S, 'barkhulk', { j }, { wood, leaf, eye, sap });
   return sap;
 }
 
-export function buildTreant(variant: Variant = 'barkhulk'): Model {
+export const buildTreant = (variant: Variant = 'barkhulk'): Model => built(treantSteps(variant));
+
+/** Its build, a piece a step (steps.ts). */
+export function* treantSteps(variant: Variant = 'barkhulk'): ModelSteps {
   const C = VARIANTS[variant];
   const kit = createKit(C.sap);
   const { j } = barkhulkRig(new Material());
   stripRig(j.root);
   const boss = variant === 'thornheart' ? thornheartBody(kit, j) : null;
-  const sap = boss?.sap ?? barkhulkBody(kit, j);
+  const sap = boss?.sap ?? (yield* barkhulkBody(kit, j));
   const heart = boss?.heart ?? null;
   const heartMat = boss?.heartMat ?? null;
   const orbitRing: Node | null = boss?.orbitRing ?? null;

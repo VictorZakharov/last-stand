@@ -213,9 +213,17 @@ function settle(view: View): void {
   scrollTo(view.list, Math.min(to * view.column, view.room), true);
 }
 
-/** The pager kept to where the list stands, each frame while the menu shows. */
+/** how many frames the pager follows the shut menu's list after it was last laid out: enough for the columns it marks
+ *  to be laid out in turn and read again */
+const SHUT_FRAMES = 8;
+let shutFrames = 0;
+
+/** The pager kept to where the list stands, each frame while the menu shows; shut, till what was laid out is read
+ *  (followed on every frame of a fight, it was 0.1 to 0.17 ms of each). */
 function follow(): void {
   const open = idOpen('pause');
+  shutFrames = open || pauseLayoutPending() ? 0 : shutFrames + 1;
+  if (shutFrames > SHUT_FRAMES) return;
   // A partial pass over a hidden list can have both old and new row heights. Marking
   // columns from those starts another pass before the previous one has even finished.
   if (!open && (NEWS_AHEAD.closedSkipped || pauseLayoutPending())) return;

@@ -7,7 +7,7 @@
 // `bodyAsOne.ts`), for what reads them: an arrow lodges in them, the outline draws them.
 import { Attribute, LitMaterial, Mat3, Mat4, Material, Mesh, Node, Vec3 } from '../../engine/api/index.ts';
 import type { Model } from '../../types';
-import { drawAsOne, drawnAsOne, farAsOne, leaveAsOne } from './bodyAsOne';
+import { drawAsOne, drawnAsOne, farAsOne, kindMergedSteps, leaveAsOne } from './bodyAsOne';
 import { sameKitMaterial } from './kitTwin';
 
 /** A body drawn in its kind's crowd. */
@@ -83,6 +83,8 @@ export function turnAll(from: Attribute, m: Mat3,
  * isn't a creature whose kind shares its geometry (a hero), which is drawn on its own.
  */
 export const joinCrowd = (body: CrowdBody): boolean => drawAsOne(body);
+/** `body`'s kind's pieces merged before its first joins, a step at a time. */
+export const mergeAhead = (body: CrowdBody): Generator<void, void, undefined> => kindMergedSteps(body);
 
 /** The meshes `model`'s kind's crowd is drawn with, for a warm-up to compile (game/warmup.ts): none, as each body
  *  is drawn as one by meshes of its own (`bodyAsOne.ts`). */

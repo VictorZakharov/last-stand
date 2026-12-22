@@ -1,5 +1,5 @@
 // The Cinder Brute's model, registered for the game (its data: data/foes/brute.ts).
-import { foeModels } from '../foeKit';
-import { buildBrute } from '../models/brute';
+import { foeModelSteps } from '../foeKit';
+import { bruteSteps } from '../models/brute';
 
-foeModels({ brute: () => buildBrute('brute') });
+foeModelSteps({ brute: () => bruteSteps('brute') });
