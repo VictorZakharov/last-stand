@@ -9,8 +9,8 @@ import { analyzeBoot, REVEALED, WALK_IN } from './analyze.mjs';
 import { slowCpu, touchScreen } from './chrome.mjs';
 import { BLINK_FRAMES, filmFrames, filmOf, logoBox, screenGapsOf, startFilm } from './film.mjs';
 import {
-  bootRecording, changeHero, chooseIfAsked, fightWarm, goToPortal, heroesShown, heroesShownAt, loaded, markPhase,
-  portalCardShown, startIfCold, startRun, stopBootRecording,
+  bootRecording, changeHero, chooseIfAsked, fightBarGone, fightWarm, goToPortal, heroesShown, heroesShownAt, loaded,
+  markPhase, portalCardShown, startIfCold, startRun, stopBootRecording,
 } from './page.mjs';
 import { startTrace } from './trace.mjs';
 import { partsOf, VARIANTS } from './variants.mjs';
@@ -117,7 +117,7 @@ const WALK_IN_MS = 15_000;
 const WALK_IN_TRIES = 2;
 const SKIPPED_MS = 500;
 
-/** how long into the run the fight's clip goes on (ms): the bar gone and the run shown */
+/** how long into the run the fight's clip goes on (ms), once its bar is gone */
 const FIGHT_CLIP_MS = 1500;
 
 /** The fight started, once its programs are warm, and watched `RUN_WATCHED_MS`; with `clip`, filmed from the press into
@@ -128,6 +128,7 @@ async function fightStarted(page, clip, picture) {
   await page.waitForFunction(fightWarm, null, { timeout: WARM_TIMEOUT_MS, polling: 250 });
   await page.evaluate(startRun);
   if (film) {
+    await page.waitForFunction(fightBarGone, null, { timeout: WARM_TIMEOUT_MS, polling: 50 });
     await page.waitForTimeout(FIGHT_CLIP_MS);
     await writeClip(await film.stop(), picture.end, '-fight-');
   }

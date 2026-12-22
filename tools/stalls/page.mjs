@@ -265,6 +265,12 @@ export function fightWarm() {
   return !document.getElementById('readying') || performance.getEntriesByName('fight warm').length > 0;
 }
 
+/** Whether the fight's loading bar is gone, the run shown: a tree that builds its ground after its programs keeps it up
+ *  seconds past `fightWarm`. */
+export function fightBarGone() {
+  return !document.querySelector('#readying.on');
+}
+
 /** Whether the hero selection screen is up (a first visit opens on it; a tree from before it has none). */
 export function heroesShown() {
   const screen = document.getElementById('heroes');
