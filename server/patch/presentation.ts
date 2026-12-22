@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { parseSync, Visitor } from 'rolldown/utils';
 import type { Plugin } from 'vite';
 import { PROTOCOL } from '../../src/net/protocol.ts';
-import { bodyAlone } from './bodies.ts';
+import { bodyAlone } from '../fight/bodies.ts';
 
 // Resolve by source path after the native worker's swaps, independent of relative import spelling.
 const swaps = new Map<string, string>();

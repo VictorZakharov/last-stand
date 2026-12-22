@@ -27,6 +27,24 @@ export const leaderOf = (d: Departure): string => d.party[0] ?? d.mobs?.[0] ?? '
 /** The heroes a departure fights with: its party and its AI heroes. */
 export const heroCount = (d: Departure): number => d.party.length + (Array.isArray(d.ai) ? d.ai.length : 0);
 
+/** Who is away in which group's fight, as the welcome tells a newcomer: each group once, and each player by his
+ *  group's place among them. With every player's group told whole, 63 away made a welcome of 167 KB, and the relay
+ *  closes the socket of whoever sends more than 64 KB at once: the room's host's. */
+export function awayTold(occupied: ReadonlyMap<string, Departure>): { groups: Departure[]; away: [string, number][] } {
+  const groups = [...new Set(occupied.values())];
+  return { groups, away: [...occupied].map(([id, departure]) => [id, groups.indexOf(departure)]) };
+}
+
+/** `awayTold` as it came: whom it names, up to `most` of them, each with his group. */
+export function awayHeard(groups: unknown, away: unknown, most: number): [string, Departure][] {
+  if (!Array.isArray(groups) || !Array.isArray(away)) return [];
+  return away.slice(0, most).flatMap((told: unknown): [string, Departure][] => {
+    if (!Array.isArray(told) || typeof told[0] !== 'string') return [];
+    const departure = groups[told[1]] as Departure | undefined;
+    return typeof departure?.key === 'string' ? [[told[0], departure]] : [];
+  });
+}
+
 export class Departures {
   readonly occupied = new Map<string, Departure>();
 

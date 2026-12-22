@@ -27,8 +27,8 @@ class Trouble {
   gone = [];
   left = [];
 
-  constructor(room, { size, mobReports }) {
-    Object.assign(this, { room, size, mobReports });
+  constructor(room, { size }) {
+    Object.assign(this, { room, size });
     this.host = seatId(0);
     this.fights = 0;
   }
@@ -51,7 +51,7 @@ class Trouble {
     const group = { biome: 'crypt', key: `run${this.fights}`, heroes, mobs, fs, shown: [] };
     this.group = group;
     const begun = await begin(room, this.host, group, { wave: 3 });
-    await room.play(plansOf(group, { hold: FOREVER_S, last: 99, mobReports: this.mobReports }));
+    await room.play(plansOf(group, { hold: FOREVER_S, last: 99 }));
     await allIn(room, group, begun);
   }
 
@@ -220,11 +220,11 @@ async function serverLost(trouble) {
 }
 
 /** Every incident in one full room of `size`: what was wrong (none: nothing). */
-export async function playIncidents({ size, link, mobReports }) {
+export async function playIncidents({ size, link }) {
   // (the host and every hero and mob told of: whoever is left hears the room's words)
   const scouts = Array.from({ length: size }, (_, place) => seatId(place));
   const room = await SeatsRoom.open({ size, link, scouts });
-  const trouble = new Trouble(room, { size, mobReports });
+  const trouble = new Trouble(room, { size });
   console.log(`${size} players, Versus, four heroes against the rest, and what goes wrong:`);
   try {
     await trouble.fight(await room.askServer(trouble.host));

@@ -4,7 +4,7 @@ FROM node:24-alpine
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
-COPY relay.mjs rooms.mjs agents.mjs fights.mjs heirs.mjs ./
+COPY relay.mjs rooms.mjs agents.mjs fights.mjs gather.mjs heirs.mjs ./
 USER node
 EXPOSE 8080
 CMD ["node", "relay.mjs"]

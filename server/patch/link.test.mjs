@@ -7,7 +7,7 @@ import { runnerImport } from 'vite';
 import { COOP, RUN } from '../../src/data/balance.ts';
 import { LOOT } from '../../src/data/waves.ts';
 import { SLOTS } from '../../src/data/items.ts';
-import { Departures } from '../../src/net/expeditions.ts';
+import { awayTold, Departures } from '../../src/net/expeditions.ts';
 import { sendReliable } from './dist/server/route.js';
 import { FIGHTS, MAX_PACKET, MAX_WAIT, split } from './frames.ts';
 import { openPatchLink } from './link.ts';
@@ -368,8 +368,9 @@ test('a wave its server forgot: a Continue is asked for again as it is won, a Ba
   async function winWave() {
     for (let i = 0; i < 850 && world()?.r[1] !== 2; i++) {
       const foes = world()?.e;
-      if (foes?.length) saved = copy(game.room.memory);
       if (i % 8 === 0 && foes?.length) {
+        // (before a blow, never after one: the memory can hold the last kill a tick or two before a world says so)
+        saved = copy(game.room.memory);
         b.link.send('dmg', foes.map(([id]) => [++seq, id, 1000, 0, 0]), b.fs);
         game.advance();
       }
@@ -450,10 +451,10 @@ async function fullRoom(t) {
   const runs = new Departures();
   assert(runs.reserve({ key, biome: 'crypt', seed: 12, wave: 1, party: ids.slice(0, 4), mobs: ids.slice(4), fs: '$fight' }, () => true));
   assert(runs.release(ids.at(-1), key));
-  const welcome = { t: 'welcome', slot: 63, max: 64, away: [...runs.occupied] };
+  const welcome = { t: 'welcome', slot: 63, max: 64, ...awayTold(runs.occupied) };
   const world = { ch: 'w', data: { t: 100, x: loot } };
   const size = value => Buffer.byteLength(JSON.stringify(value));
-  t.diagnostic(`UTF-8 bytes before packing: late welcome ${size([{ ch: 'ctl', data: welcome, to: ids[63] }])}, `
+  t.diagnostic(`UTF-8 bytes: late welcome ${size([{ ch: 'ctl', data: welcome, to: ids[63] }])}, `
     + `equipped Versus start ${size([{ ch: 'ctl', data: start, to: '$fight' }])}, ${loot.length} loot events ${size(world)}`);
   return { ids, welcome, start, world };
 }
@@ -462,13 +463,12 @@ test('a late welcome keeps all 63 reservations in a single send', async t => {
   const { ids, welcome } = await fullRoom(t);
   const game = sandbox(t);
   const host = await game.open(ids[0], 64), guest = await game.open(ids[63]);
+  const before = host.page.sent.length;
   host.link.send('ctl', welcome, guest.link.self);
   game.advance();
   assert.deepEqual(host.closed, []);
   assert.deepEqual(guest.heard, [{ ch: 'ctl', data: welcome, from: host.link.self }]);
-  const reservations = guest.heard[0].data.away;
-  assert.ok(reservations.every(([, group]) => group === reservations[0][1]), 'a new host can share the same roster');
-  t.diagnostic(`Packed welcome: ${Buffer.byteLength(JSON.stringify(host.page.sent.at(-1)))} bytes`);
+  assert.equal(host.page.sent.length - before, 1);
 });
 
 test('a split 64-seat start finishes before ready, and a large private world reaches only its hero', async t => {

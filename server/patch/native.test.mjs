@@ -8,7 +8,7 @@ import { makeRoom } from './rooms.mjs';
 
 // Each run starts with a fresh fight, including its foe ids and module clock.
 test('both arenas match a fresh native worker through spawns, damage and a kill', { timeout: 30000 }, async t => {
-  await build({ configFile: 'server/fight/vite.config.ts' });
+  await build({ configFile: 'server/fight/whole.config.ts', build: { outDir: 'server/fight/dist/whole' } });
   const game = makeRoom('comparison', ['host']);
   for (const biome of ['forest', 'crypt']) await t.test(biome, async () => {
     game.sent.length = 0;

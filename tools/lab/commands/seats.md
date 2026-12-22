@@ -30,10 +30,10 @@ A room whose relay stops answering is `not carried`: it fails, with no figures.
 trip and up to 20 more each way). `--canary` loses 2% of what one player is sent: every run must fail. The table at
 the end is Markdown, for a PR; the figures go to `out/seats/runs.json`.
 
-`--mob-reports n` has a mob player say where his hero is `n` times a second and not the game's 20. His hero is out of
-the run and drawn on no screen, yet his game reports him to the whole room (`sendState` in `src/net/session.ts`), so a
-Versus room's traffic goes by the square of its players: 19,840 reports a second at 32 and 80,640 at 64, more than one
-relay process sends. It says what a rarer report would buy before the game is changed.
+How often each hero is reported, and to whom, is the game's own rule, read from its modules (`net/unseenReports.ts`,
+`net/villageReports.ts`): a mob player's unseen hero about once a second, a villager to the 7 nearest every time and to
+the rest one time in four. A report that went to some alone is owed to them alone, so the count of the lost stays exact.
+Villagers run to and fro at 4.8 m/s along a ring of 20 m, turning back every 2 s: where a copy carried on too far shows.
 
 `--incidents` plays what goes wrong instead, in one full room: a foe let go as its player leaves and taken by another,
 or left as his controls stop; a player who reads nothing for 4 s; one cut off and back in 3 s, one gone past the
@@ -41,11 +41,15 @@ relay's 8 s; the place left filled and the next newcomer refused; the host leavi
 the same server with the same players; the fight service killed, the room told, a new service's fight. How a page takes a
 lost server's fight on is `fightservice`'s, a host's page leaving `hostleaves`'s: both play real pages.
 
-Measured on 2026-12-21 on the lent RTX 3060 laptop alone, 10 s a fight: nothing lost at 8, 16 and 32 in any mode, 20
-snapshots a second. The relay's CPU in the Versus fights: 30 to 56 ms a second at 8, 122 to 253 at 16, 533 to 554 at 32
-(its deploy has half a core), and 64 not carried, co-op's villagers neither. With `--mob-reports 1` 64 are: 198 ms with
-one hero, 314 with four. A dedicated server takes the host's upload from 51 KB a second to 20 at 32. A laptop held to
-two thirds of its clock gave out at 32: say which PC a figure is from.
+Measured on 2026-12-22 on the lent RTX 3060 laptop alone, 10 s a fight: nothing lost and 20 snapshots a second at every
+size in every mode. The relay's CPU in Versus with four heroes: 50 ms a second at 8, 112 at 16, 95 at 32, 143 at 64
+(its deploy has half a core); with 56 in the village beside two fights, 172. The day before, on the same PC, 32 took it
+533 to 554 and 64 was not carried: every mob player's unseen hero was reported 20 times a second, a villager to
+everyone within 60 m, and each message was framed and written for each player apart. A partner heard one time in four
+is corrected by 7 cm at the middle, 29 at most; before his timeline knew how far apart his reports come, by 32 and 110. A
+dedicated server takes the host's upload from 51 KB a second to 21 at 32, from 78 to 31 at 64. A player hears 92 KB a
+second at most. A laptop held to two thirds of its clock gave out at 32: say which PC a figure is from, and take the
+relay's own cost from Linux, as it's deployed (`server/relay/AGENTS.md`).
 
 It can't say how the game draws 64 players, what a phone does with their messages, or what the internet loses: a room of
 more than eight stays experimental on more than this.

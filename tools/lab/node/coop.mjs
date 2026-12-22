@@ -800,6 +800,8 @@ async function fillTheRoom(pair, code, link, lines) {
   const third = pair.pages[2];
   const asTheGuest = { role: 'guest', code, tag: PARTY_TAGS[1], colour: PARTY_PICKS[2], extra: 0, ...link };
   await callPage(third, 'coopOpen', asTheGuest);
+  // (its time on the link counts from now, the host's from before: left unread, all it was sent came as late)
+  await pair.resync();
   const answered = (host, guest, states) => states[2].status !== 'joining';
   let states = await pair.until(answered, JOIN_FRAMES, 'the third never heard from the host');
   const taken = states[2];
@@ -812,6 +814,7 @@ async function fillTheRoom(pair, code, link, lines) {
     const opening = { role: 'guest', code, tag: PARTY_TAGS[index], colour: picked, extra: index - 2, ...link };
     await callPage(pair.pages[index], 'coopOpen', opening);
   }
+  await pair.resync();
   const everyone = pair.pages.length - 1;
   const full = (host, guest, all) => all.every((state) => state.status !== 'joining' && state.partners === everyone);
   states = await pair.until(full, JOIN_FRAMES, `the room never held all ${pair.pages.length}`);

@@ -21,9 +21,9 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   `match.js`, told with `fight-ready` and `fight-resumed`, the same after any restart) and the hero's seat.
   `banks.test.mjs` loses the page at each step of it, refuses every write there is, and has a bank with no name
   doubled as its canary.
-- `bodies.ts` takes a foe's drawn surface out of its model as it is compiled: the joints, the poses and the draws
+- `../fight/bodies.ts` (our own server's build uses it too: `server/fight/vite.config.ts`) takes a foe's drawn surface out of its model as it is compiled: the joints, the poses and the draws
   from the run's stream stay. `foeBodies.ts` registers what is left and answers how far a body reaches from sizes
-  `gameBodies.ts` measured on the game's own models while building (`measure.ts`). `bodies.test.mjs` holds every
+  `../fight/gameBodies.ts` measured on the game's own models while building (`measure.ts` there). `bodies.test.mjs` holds every
   foe's joints against the game's through walks, actions and a fall. A ray meets no surface here, so whatever judges
   a shot by one must fall back to the body's circle and height (`BODIES_MET` in fx/stuckArrows.ts).
 - `check-player.mjs` checks the final tree, including both renderers, local typefaces, the combined
@@ -143,7 +143,7 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   The link tests use the emitted server and in-memory SDK calls. The 64-seat test sends partner and
   referee updates for ten simulated seconds plus controls for one possessed foe. It checks routing and
   player send counts. Measure actual delivery, backpressure and CPU separately on Patch.
-- `stumps.ts` uses girths and heights measured from the game's eight real sculpts by the Vite config.
+- `../fight/stumps.ts` uses girths and heights measured from the game's eight real sculpts by the Vite config.
   Their own fixed seeds make the sizes independent of the run. Rays and top grids can still ask for the
   original positions. The first such read costs a sculpt, so profile it if a new foe starts making those reads.
 - `vite.config.ts` reuses the worker swaps, inlines the boss chunks and scopes the fight's globals to one

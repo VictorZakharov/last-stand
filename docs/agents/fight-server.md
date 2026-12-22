@@ -44,6 +44,29 @@ each made its leader's upload three times a party host's. A room wanting our ser
 a second (`askFight(1)`), and the room's host hands each departure a free one (`Departure.fs`, `freeServer`)
 with its `FightStart`, every member then the fight's guest (`groupFightOn`); its server leaving mid-run hands
 the fight to the group's leader (`groupServerGone`). With no server a group is led by its fittest machine
-(`groupLeader.ts`). In the village a hero's `pl` goes at the full rate to partners near him (`NEAR_M`) in his
-place, one in `FAR_EVERY` to the others, none to those fighting (`villageReports.ts`, `npm run net:test`); the keeper's `tv` place goes to
+(`groupLeader.ts`). In the village a hero's `pl` goes at the full rate to the partners in his place, within `NEAR_M`,
+who have fewer than `NEAREST` (7) heroes nearer them, one in `FAR_EVERY` to the others, none to those fighting
+(`villageReports.ts`, `npm run net:test`): in a room of eight, to everyone near. The keeper's `tv` place goes to
 the partners in the tavern alone. Spawns place a village's slots past four in the row (`placeSpawns`).
+
+## Rooms of up to 64
+
+What a full room sends goes by the square of its players, and it was what kept 64 from being carried (#1659):
+
+- **A hero no screen draws is reported once a second** (`unseenReports.ts`, `sendState` in `session.ts`): a mob player's
+  own hero is out of the run, as is one who banked, yet his page told the whole room where he was 20 times a second,
+  80,640 deliveries a second at 64. Anything else about him (away, possessing, back in the village) goes at once.
+  1 a second stays inside the 3 s a silent player is taken as away after (`net/afk.ts`). His `Timeline` stands still
+  between two of them and closes up as he speaks again (`SILENT`: stamps far apart are a silence, a late link's come
+  50 ms apart): eased back at 5%, a fight handed to him was shown up to 0.6 s late for some 12 s.
+- **A crowd in the village hears every report of the 7 heroes nearest each**, and one in four of the rest: 56 of them
+  sent 62,080 a second, now some 21,000. Heard so seldom, a partner was carried on past every turn he took, 32 cm at
+  the middle and 110 at most, so his `Timeline` is told of each place report in the village (`placed`) and plays him as
+  far behind as they come apart: 5 cm at the middle. Off to a run or
+  out of a house it is close again at once (`closeUp`).
+- **The welcome names each group once** (`awayTold`, `awayHeard` in `expeditions.ts`): each player away came with his
+  whole group's roster, 167 KB with 63 away, and the relay closes the socket of whoever sends over 64 KB at once: the
+  room's host's, as somebody joined. Now 5 KB.
+- The relay's own share is `server/relay/AGENTS.md`'s `gather.mjs`.
+
+`npm run lab -- seats` plays all of it by the same modules, so a change to a rate is measured as the game sends it.

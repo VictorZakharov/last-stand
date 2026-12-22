@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { runnerImport } from 'vite';
 import type * as AiHeroes from '../../src/game/aiHeroes';
 import type { AiLevelId } from '../../src/data/aiHeroes';
-import fight from '../fight/vite.config.ts';
+import fight from '../fight/whole.config.ts';
 import { omitPresentation } from './presentation.ts';
 
 const { module } = await runnerImport<typeof AiHeroes>(resolve(import.meta.dirname, '../../src/game/aiHeroes.ts'), {

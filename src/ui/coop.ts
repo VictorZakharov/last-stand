@@ -241,10 +241,9 @@ let checkNo = 0;
 async function checkServer(): Promise<void> {
   const n = ++checkNo;
   // (a server found up stays so while it's asked again: drawn as checking, every pane dimmed and lit again)
-  if (server !== 'up' || !COOP_STILL.on) {
-    server = 'checking';
-    renderCoop();
-  }
+  if (server !== 'up' || !COOP_STILL.on) server = 'checking';
+  // (nothing was drawn while it was closed: left till the answer, it opened on the room left before)
+  renderCoop();
   const up = await serverUp();
   if (n !== checkNo) return;
   server = up ? 'up' : 'down';

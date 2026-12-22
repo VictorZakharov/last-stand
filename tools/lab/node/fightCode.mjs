@@ -61,13 +61,13 @@ export function bytesBySource(code, map) {
   return bytes;
 }
 
-/** Every built file of the fight's build in `dir` (its chunks too) weighed by source, each source named from the
- *  repo's root: `{ total, bytes }`. */
+/** Every built file of the fight's build in `dir` (its chunks too, not the builds beside it) weighed by source, each
+ *  source named from the repo's root: `{ total, bytes }`. */
 export function codeOf(dir) {
   const bytes = new Map();
   let total = 0;
   for (const name of readdirSync(dir, { recursive: true })) {
-    if (!/\.(m?js|cjs)$/.test(name) || name.startsWith('contexts')) continue;
+    if (!/\.(m?js|cjs)$/.test(name) || /^(contexts|whole)\b/.test(name)) continue;
     const file = join(dir, name);
     const code = readFileSync(file, 'utf8');
     const map = JSON.parse(readFileSync(`${file}.map`, 'utf8'));

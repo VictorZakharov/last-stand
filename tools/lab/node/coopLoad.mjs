@@ -218,17 +218,20 @@ async function measurePhase(pair, ids, groups, frames = PHASE_FRAMES, servers = 
   return { traffic, times };
 }
 
-/** Times the steps of a run by the wall clock, said in a line at its end (`steps: village 41 s, ...`). */
+/** Times the steps of a run by the wall clock, said in a line at its end (`steps: village 41 s, ...`), and each as it
+ *  ends: a run of ten minutes and more said nothing till then, and one hung looked like one slow. */
 class StepTimes {
-  constructor() {
+  constructor(room) {
     this.steps = [];
     this.last = Date.now();
+    process.stderr.write(`load: ${room} up\n`);
   }
 
   /** The step since the last one ended, named. */
   done(name) {
     const now = Date.now();
     this.steps.push(`${name} ${Math.round((now - this.last) / 1000)} s`);
+    process.stderr.write(`load: ${this.steps.at(-1)}\n`);
     this.last = now;
   }
 
@@ -322,7 +325,7 @@ export async function measureLoad(pair, lines, { canary, pictures, servers: onSe
   const ids = who.map((each) => each.id);
   if (canary && who.length <= PARTY_MOST) throw labError('coop: load\'s canary needs a room past four (--party 5+)');
   lines.push(`a room of ${who.length} (it holds ${who[0].max}), each game stepped ${PHASE_FRAMES} frames a phase`);
-  const steps = new StepTimes();
+  const steps = new StepTimes(`a room of ${who.length}`);
   const seconds = (PHASE_FRAMES * pair.frameMs) / 1000;
   const problems = [];
   /** the room's fight servers, with `servers` */
@@ -336,6 +339,7 @@ export async function measureLoad(pair, lines, { canary, pictures, servers: onSe
     await moveEveryone(pair, false);
     steps.done('village');
     fleet = onServers ? await FightServers.open(pair, lines) : null;
+    if (fleet) steps.done('the servers met');
     const pageGroups = await startFights(pair, who, lines);
     steps.done('the fights started');
     const { groups, servers } = fleet ? await fleet.assign(pair, ids, pageGroups) : { groups: pageGroups };

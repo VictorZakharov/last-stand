@@ -46,6 +46,8 @@ export class Shown {
       this.partners.set(from, partner);
     }
     partner.clock.heard(state.t, now);
+    if (state.run) partner.clock.closeUp();
+    else partner.clock.placed(state.t);
     partner.copy.track.add(state.t, state);
   }
 

@@ -51,10 +51,11 @@ import { fireShare, heroFire, setHeroFireNet } from '../game/friendlyFire';
 import { foeFire, foeFireShare } from '../combat/foeFire';
 
 import { setChatNet, chatNote, clearChat } from './chat';
-import { Departures, heroCount, leaderOf, type Departure } from './expeditions';
+import { awayHeard, awayTold, Departures, heroCount, leaderOf, type Departure } from './expeditions';
 import { aiHeroes, aiHeroesHandedOn, aiHeroesTakenUp, aiHeroSpecs, endAiHeroes, startAiHeroes } from '../game/aiHeroes';
 import { aiLevelOf, type AiLevelId } from '../data/aiHeroes';
 import { fittestFirst, msOf, type Fitness } from './groupLeader';
+import { UnseenReports } from './unseenReports';
 import { hearersOf } from './villageReports';
 import { MACHINE } from './machinePower';
 import { onMessages, hearerOf } from './messages';
@@ -477,6 +478,8 @@ let sendT = 0;
 let numbersT = 0;
 /** this hero's village reports so far, for who hears each (net/villageReports.ts) */
 let villageTurn = 0;
+/** this hero's reports while no screen draws him (net/unseenReports.ts) */
+const unseen = new UnseenReports();
 /** the local player's actions since the last send, in order */
 let actions: PlayerAction[] = [];
 /** Host allocations can arrive before another guest's hello; keep them by slot until its body exists. */
@@ -1052,7 +1055,7 @@ function onHello(from: string, m: Record<string, unknown>): void {
     addPeer(from, slot, look, tag, colour);
     const welcome = {
       t: 'welcome', slot, col: colour, biome: G.arena.biome, wave: session.wave, training: session.training,
-      topts: session.topts, away: [...departures.occupied], inRun: !active && G.mode === 'run', tz: ownOffset(), rm: roomIndex(),
+      topts: session.topts, ...awayTold(departures.occupied), inRun: !active && G.mode === 'run', tz: ownOffset(), rm: roomIndex(),
       kind: session.kind, name: session.roomName, max: session.max, fr: session.friends, ff: heroFire.share,
       fff: foeFire.share, rw: active ? undefined : runToWatch(), ...versusWelcome(),
     };
@@ -1153,9 +1156,7 @@ function onControl(from: string, m: Record<string, unknown>): void {
       clearTimeout(joinTimer);
       session.status = 'joined';
       session.hostId = from;
-      if (Array.isArray(m.away)) for (const pair of m.away.slice(0, COOP.villagePlayers)) {
-        if (Array.isArray(pair) && typeof pair[0] === 'string' && typeof pair[1]?.key === 'string') departures.occupied.set(pair[0], pair[1]);
-      }
+      for (const [id, departure] of awayHeard(m.groups, m.away, COOP.villagePlayers)) departures.occupied.set(id, departure);
       G.player.slot = m.slot as number;
       wearRoomColour(colourOf(m.col));
       session.biome = m.biome as BiomeId;
@@ -1499,6 +1500,7 @@ function onState(from: string, m: StateMsg, at: number): void {
     peer.room = room;
     peer.track = new Track();
     peer.smooth = new Smoother();
+    peer.clock.closeUp();
     syncAway();
   }
   if (planning !== peer.planning) {
@@ -1507,6 +1509,8 @@ function onState(from: string, m: StateMsg, at: number): void {
   }
   peer.track.add(m.t, { x: m.x, z: m.z, vx: m.vx, vz: m.vz, f: m.f }, m);
   const inRun = m.run === 1;
+  if (inRun) peer.clock.closeUp();
+  else peer.clock.placed(m.t);
   const watches = partnerWatches(peer.player, m.wt);
   if (inRun !== peer.inRun || watches) { peer.inRun = inRun; syncAway(); hooks.changed(); }
 }
@@ -1970,10 +1974,12 @@ export const peerIdOf = (p: Player): string | null => [...session.peers.values()
 export const partnerInRun = (): boolean => [...session.peers.values()].some((p) => p.inRun || occupied(p.id));
 
 
-/** Every frame: report the local player (and the fight, on the host) at the send rate. */
-/** This hero's state to the partners who need it: in a run or a group, to them all; in the village, as
- *  `villageReports.ts` chooses. */
+/** This hero's state to the partners who need it: in a run or a group, to them all (seldom, while he is out of it and
+ *  drawn on no screen: `unseenReports.ts`); in the village, as `villageReports.ts` chooses. */
 function sendState(state: StateMsg): void {
+  const out = G.mode === 'run' && (G.player.out === 'watching' || G.player.out === 'banked');
+  if (!out) unseen.reset();
+  else if (!unseen.due(state, stepNow())) return;
   if (active || G.mode === 'run' || !link) { send('pl', state); return; }
   const partners = [...session.peers.values()].map((peer) => ({
     id: peer.id, fighting: !!occupied(peer.id), away: peer.player ? peer.player.away : null,
@@ -1984,6 +1990,7 @@ function sendState(state: StateMsg): void {
   else if (hears.length) send('pl', state, hears.map((partner) => partner.id));
 }
 
+/** Every frame: report the local player (and the fight, on the host) at the send rate. */
 export function updateSession(dt: number, raising: number): void {
   if (!link) return;
   updateTrade();

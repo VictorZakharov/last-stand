@@ -1,6 +1,8 @@
 // What the player in a seat of `lab seats` does, as his page would send it (src/net/session.ts's `send` and
 // `updateSession`, src/net/versus.ts): where he is 20 times a second to whoever hears it, his casts and numbers, a
 // hero's blows and his choice after a wave, a mob player's foe asked for and steered, a duel's hits and falls.
+import { clock, rollsOf } from './seat.mjs';
+import { UnseenReports } from '../../../src/net/unseenReports.ts';
 import { hearersOf } from '../../../src/net/villageReports.ts';
 
 /** the game's reports a second (COOP.sendRate; a foe's steering goes as often, `CONTROL.every`) */
@@ -8,10 +10,10 @@ export const REPORT_MS = 50;
 export const REPORTS = 1000 / REPORT_MS;
 /** the phases a snapshot's run says by number (src/net/sync.ts `PHASES`), and where its run says what */
 const PHASE = { fighting: 1, cleared: 2 };
-const RUN = { wave: 0, phase: 1, waveTime: 3 };
-/** how far a player runs before he turns back (radians of his ring), how fast (radians a second), and the ring (m) */
-const SWING = 1.6;
-const PACE = 0.8;
+const SAID = { wave: 0, phase: 1, waveTime: 3 };
+/** how far a player runs before he turns back (m), how fast (m/s), and the ring he runs along (m) */
+const RUN = 9.6;
+const SPEED = 4.8;
 const RING = 6;
 const VILLAGE_RING = 20;
 /** in reports: a hero's blow, a cast, his numbers, a duel's hits, a mob player's ask for a foe */
@@ -24,6 +26,25 @@ const ROUND_MS = 4000;
 
 const round = (value) => Math.round(value * 100) / 100;
 
+/** Where a player is: along a ring, turning back every other second, so there are reversals to follow. `phase` is
+ *  his own place on it (radians) and in time (s), so pages of one clock begin apart. */
+function placeOf(kind, phase) {
+  const now = clock() / 1000 + phase;
+  const ring = kind === 'villager' ? VILLAGE_RING : RING;
+  const lap = (now * SPEED) % (2 * RUN);
+  const back = lap > RUN;
+  const angle = phase + (back ? 2 * RUN - lap : lap) / ring;
+  const speed = back ? -SPEED : SPEED;
+  const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+  return {
+    x: round(sin * ring), z: round(cos * ring), vx: round(cos * speed), vz: round(-sin * speed),
+    f: round(angle % 6), ax: round(sin * 9), az: round(cos * 9),
+  };
+}
+
+/** A player's phase, from his id: every process knows where every player is. */
+export const phaseOf = (id) => rollsOf(id)() * 7;
+
 export class Play {
   blows = 0;
   held = null;
@@ -31,18 +52,17 @@ export class Play {
   chosen = 0;
   roundAt = Infinity;
   round = 0;
+  unseen = new UnseenReports();
 
   /**
    * `plan`: `kind` 'hero', 'mob', 'fighter' or 'villager'; `key`, `fs` and `party` (its players' ids) the group's, or
    * for a fight a player's own game runs `leader`, his id; `slot` his place; `hold` how long a wave is fought before
-   * it's ended (s), `last` the wave banked, `mobReports` how often a mob player says where his unseen hero is (a
-   * second). A villager has `partners`, the others in the village and those away.
+   * it's ended (s), `last` the wave banked. A villager has `partners`, the others in the village and those away.
    */
   constructor(seat, plan) {
     this.seat = seat;
     this.plan = plan;
-    // (each on a clock of his own, begun apart, as pages are)
-    this.phase = seat.roll() * 7;
+    this.phase = phaseOf(seat.id);
     this.turn = Math.floor(seat.roll() * REPORTS);
     seat.hear = (message) => this.hear(message);
   }
@@ -82,28 +102,15 @@ export class Play {
     return (d.packet ?? d).s;
   }
 
-  /** Where he is: along a ring, turning back every other second, so there are reversals to follow. */
-  place() {
-    const now = performance.now() / 1000 + this.phase;
-    const ring = this.plan.kind === 'villager' ? VILLAGE_RING : RING;
-    const lap = (now * PACE) % (2 * SWING);
-    const back = lap > SWING;
-    const angle = this.phase + (back ? 2 * SWING - lap : lap);
-    const speed = (back ? -PACE : PACE) * ring;
-    const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-    return {
-      x: round(sin * ring), z: round(cos * ring), vx: round(cos * speed), vz: round(-sin * speed),
-      f: round(angle % 6), ax: round(sin * 9), az: round(cos * 9),
-    };
-  }
+  place() { return placeOf(this.plan.kind, this.phase); }
 
   /** His state, as his page reports it. */
   state() {
-    return this.seat.numbered({
+    return {
       t: Math.round(performance.now() * 10) / 10, ...this.place(), run: this.plan.kind === 'villager' ? 0 : 1,
       e: 0.93, l: 412.5, av: 3, rm: 0, sw: 0, sh: 0, sf: 0, sb: 0, sa: 0,
       ...(this.plan.kind === 'fighter' ? { duelLife: 0.8 } : {}),
-    });
+    };
   }
 
   /** What he sends this twentieth of a second. */
@@ -113,8 +120,8 @@ export class Play {
     if (kind === 'villager') this.villager();
     else if (kind === 'fighter') this.fighter();
     else {
-      const every = kind === 'mob' ? REPORTS / this.plan.mobReports : 1;
-      if (this.turn % every === 0) this.toGroup('pl', this.state());
+      const state = this.state();
+      if (kind === 'hero' || this.unseen.due(state, performance.now())) this.toGroup('pl', this.seat.numbered(state));
       if (kind === 'hero') this.hero();
       else this.mob();
     }
@@ -122,8 +129,9 @@ export class Play {
 
   villager() {
     const state = this.state();
-    const hears = hearersOf(this.turn, state.x, state.z, this.plan.partners);
-    if (hears.length) this.seat.send('pl', state, hears.map(({ id }) => id));
+    const partners = this.plan.partners.map((partner) => ({ ...partner, ...placeOf('villager', partner.phase) }));
+    const hears = hearersOf(this.turn, state.x, state.z, partners).map(({ id }) => id);
+    if (hears.length) this.seat.send('pl', this.seat.numbered(state, hears), hears);
     if (this.turn % EVERY.numbers === 0) this.seat.send('st', this.numbers());
   }
 
@@ -143,7 +151,7 @@ export class Play {
     if (this.turn % EVERY.blow) return;
     const world = this.world();
     if (!world || this.gone) return;
-    const [wave, phase, waveTime] = [world.r[RUN.wave], world.r[RUN.phase], world.r[RUN.waveTime]];
+    const [wave, phase, waveTime] = [world.r[SAID.wave], world.r[SAID.phase], world.r[SAID.waveTime]];
     if (phase === PHASE.cleared && wave > this.chosen) {
       this.chosen = wave;
       this.gone = wave >= this.plan.last;
@@ -178,7 +186,7 @@ export class Play {
   /** A duel's fighter: heard by the whole room, as a run of the room's own is. */
   fighter() {
     const { rivals, side } = this.plan;
-    this.seat.send('pl', this.state());
+    this.seat.send('pl', this.seat.numbered(this.state()));
     if (this.turn % EVERY.numbers === 0) this.seat.send('st', this.numbers());
     if (this.turn % EVERY.cast === 0) this.seat.send('ev', this.cast());
     if (this.turn % EVERY.hits === 0) {

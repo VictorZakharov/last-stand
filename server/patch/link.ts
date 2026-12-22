@@ -1,7 +1,6 @@
 // A private Patch room as the game's Link. This is a separate entry for the optional build.
 // Only type imports from the native transport. Never open a relay socket from here.
 import type { WorldMessage } from '../../src/net/sync.ts';
-import type { Departure } from '../../src/net/expeditions.ts';
 import { Assembly, BATCH, bytes, FIGHTS, MAX_WAIT, split } from './frames.ts';
 import { PROTOCOL } from '../../src/net/protocol.ts';
 import type { Channel, Link } from '../../src/net/transport.ts';
@@ -9,24 +8,6 @@ import type { Channel, Link } from '../../src/net/transport.ts';
 const toFight = (to: unknown): to is string => FIGHTS.includes(to as string);
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
-
-// Departures.occupied holds the same roster for every reserved id. Share that roster on the
-// wire too. Keep the explicit ids: a player can return while their group is still fighting.
-function pack(data: unknown) {
-  const welcome = data as { t?: string; away?: [string, Departure][] };
-  if (welcome?.t !== 'welcome' || !welcome.away?.length) return data;
-  const groups = [...new Set(welcome.away.map(([, d]) => d))];
-  return { ...welcome, groups, away: welcome.away.map(([id, d]) => [id, groups.indexOf(d)]) };
-}
-
-function unpack(data: Record<string, unknown>) {
-  const { groups, away, ...welcome } = data;
-  if (!Array.isArray(groups) || !Array.isArray(away) || groups.length > 64 || away.length > 64 ||
-      !away.every(row => Array.isArray(row) && Number.isInteger(row[1]) && row[1] >= 0 && row[1] < groups.length)) {
-    return;
-  }
-  return { ...welcome, away: away.map(([id, index]) => [id, groups[index]]) };
-}
 
 type Seat = { id: string };
 interface Events {
@@ -123,7 +104,7 @@ function sender(room: Room, fail: (why: string) => void) {
   }
   const send: Link['send'] = (ch, data, to) => {
     try {
-      const text = JSON.stringify({ ch, data: ch === 'ctl' ? pack(data) : data, to });
+      const text = JSON.stringify({ ch, data, to });
       if (ch === 'pl') latest.set(toFight(to) ? 'referee' : 'partners', text);
       else if (ch === 'ctl' && toFight(to) && (data as { t?: string })?.t === 'vsc') latest.set('mob', text);
       else reliable(text);
@@ -248,11 +229,7 @@ export async function openPatchLink(patch: SDK, plan: { max: number } | { code: 
         if (from !== undefined) {
           if (from === self || toFight(from) || !room.players.some(p => p.id === from)) return;
           if (ch === 'w' || ch === 'dmg' || (ch === 'hello' && data.fs)) return;
-          if (ch === 'ctl' && data.t === 'welcome' && 'groups' in data) {
-            const welcome = unpack(data);
-            if (!welcome) return end('Invalid Patch welcome');
-            deliver(ch, welcome, from);
-          } else deliver(ch, data, from);
+          deliver(ch, data, from);
         } else if (!fight) {
           return;
         } else if (ch === 'hello' && data.fs === 1) {

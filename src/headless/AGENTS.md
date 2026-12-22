@@ -48,8 +48,11 @@ anything here. The rules across the game are the [root AGENTS.md](../../AGENTS.m
   pipelines made, and `gpuDone` waits for nothing.
 - `page.ts`: the little of a page the fight's modules read as they load (an address, a window's size, storage in
   memory, a blank canvas, an empty stylesheet), imported first. Nothing here draws.
+- `swap/engine/api/changes.ts`: nothing is noted of what moved its version, as no stage ever takes it. Noted, every
+  geometry and material a room had made was held for its whole life: 27 MB of buffers once a crypt was built, and more
+  with each foe.
 - `swap/<path>`: a module standing in for `src/<path>` in the server's build alone (the plugin in
-  `server/fight/vite.config.ts`), each export typed as the real one's (`typeof Real.name`), so the typecheck fails
+  `server/fight/whole.config.ts`), each export typed as the real one's (`typeof Real.name`), so the typecheck fails
   where the two drift apart and the bundler where a swap lacks an export the fight imports. A swap is for what draws,
   sounds, belongs to the local hero alone (his profile, his records, his ale) or readies what only a guest asks
   for (`game/biomeReady.ts`: the server is the host, and builds its battleground as a run starts); what the fight
@@ -104,9 +107,9 @@ anything here. The rules across the game are the [root AGENTS.md](../../AGENTS.m
   (`performance.now` in `hurtProp`, `Date.now` for an item's uid) pace its messages and its look alone.
 - **A boss's code is a chunk loaded as it runs** (`entities/bosses.ts`): the loop must give its thread back (the
   server's tick, `lab fight`'s `TURN_EVERY`), or the import never lands and the boss never comes.
-- **A boss's model is built as it comes**: the Twins' two, 320 to 360 ms of a crypt room's step, the Thornheart's
-  about 190: on the server a stall its guests would wait through, to be built ahead as its code is loaded ahead.
-- **What's left for the server**: a boss's model built ahead. A run whose room host leaves mid-run goes on, the
+- **A boss's model is built as it comes**, its joints alone (`server/fight/bodies.ts`): sculpted whole, the Twins' two
+  took 320 to 360 ms of a crypt room's step.
+- A run whose room host leaves mid-run goes on, the
   fight still the server's and the room the next player's (`src/net/hostHandover.ts`): the server takes the next
   run's start from whoever starts it once its host is gone (`left`, `start`). The service, its worker a room, its refusal by headroom,
   the create page's box and the deploy are `server/fight/AGENTS.md`.

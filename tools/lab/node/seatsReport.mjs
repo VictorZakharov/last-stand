@@ -2,7 +2,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT, REPO } from './paths.mjs';
-import { REPORTS } from './seatPlay.mjs';
 import { playIncidents } from './seatsIncidents.mjs';
 import { MODES, playRun } from './seatsRuns.mjs';
 
@@ -71,7 +70,7 @@ async function runIncidents(sizes, options) {
 }
 
 /** The command: every size and fight asked for, one at a time. Its exit code. */
-export async function runSeats({ seats, modes, seconds, ping, jitter, canary, incidents, 'mob-reports': mobReports }) {
+export async function runSeats({ seats, modes, seconds, ping, jitter, canary, incidents }) {
   const missing = BUILT.filter((path) => !existsSync(join(REPO, path)));
   if (missing.length) {
     console.error(`FAILED: not built: ${missing.join(', ')} (npm ci --prefix server/relay, npm run fight:build)`);
@@ -80,16 +79,13 @@ export async function runSeats({ seats, modes, seconds, ping, jitter, canary, in
   const link = { half: ping / 2, jitter };
   const sizes = seats?.map(Number) ?? SIZES;
   console.log(`Each player ${ping} ms round trip from the relay and up to ${jitter} ms more each way.`);
-  if (mobReports !== REPORTS) {
-    console.log(`Mob players say where their unseen heroes are ${mobReports} a second, not the game's ${REPORTS}.`);
-  }
-  if (incidents) return runIncidents(sizes, { link, mobReports });
+  if (incidents) return runIncidents(sizes, { link });
   console.log(`${seconds} s measured a fight.`);
   const runs = [];
   let failed = 0;
   for (const size of sizes) {
     for (const mode of modes ?? Object.keys(MODES)) {
-      const run = await playRun({ mode, size, seconds, link, canary, mobReports });
+      const run = await playRun({ mode, size, seconds, link, canary });
       runs.push(run);
       console.log(linesOf(run).join('\n'));
       for (const problem of run.problems) console.log(`  FAILED: ${problem}`);

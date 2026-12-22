@@ -31,6 +31,13 @@ const CATCH_MOST = 0.05;
 const PAST_NEWEST = 150;
 /** further off its place than this, it jumps there (a long stall, a reconnect), ms */
 const JUMP = 600;
+/** two messages sent further apart than this: the sender had nothing to say in between (an unseen hero's reports, one
+ *  a second: net/unseenReports.ts), ms. A late link brings messages late, never stamped apart. */
+const SILENT = 300;
+/** the most a crowd's reports are taken to be apart, ms (one in four of them: net/villageReports.ts), and how many of
+ *  the latest say how far apart they are */
+const APART_MOST = 250;
+const APART_OVER = 5;
 
 /** One partner's clock: the sender's time to show, a little behind its freshest report. */
 export class Timeline {
@@ -47,12 +54,39 @@ export class Timeline {
   /** its clock's rate in the last frame (1: in step with ours), and whether a stall held it at the newest report */
   rate = 1;
   held = false;
+  /** held through the sender's own silence, which has just ended */
+  private spokeAgain = false;
 
-  /** how far apart in time the partner's reports of where things are come, ms */
-  private readonly spacing: number;
+  /** how far apart in time the partner's reports of where things are come, ms: usually, and now */
+  private readonly usual: number;
+  private spacing: number;
+  /** when the latest of a crowd's reports were sent */
+  private placedAt: number[] = [];
 
-  // (a plain field: Node reads this file as it is, for `lab seats`)
-  constructor(spacing: number) { this.spacing = spacing; }
+  // (plain fields: Node reads this file as it is, for `lab seats`)
+  constructor(spacing: number) {
+    this.usual = spacing;
+    this.spacing = spacing;
+  }
+
+  /** A report of where he is, stamped `sent`, in the village: in a crowd they come further apart, and he's played that
+   *  much further behind, to be read between two of them still. Carried on past each, he overshot every turn he took by
+   *  some 30 cm at the middle, up to a metre. */
+  placed(sent: number): void {
+    this.placedAt.push(sent);
+    if (this.placedAt.length > APART_OVER) this.placedAt.shift();
+    let widest = this.usual;
+    for (let i = 1; i < this.placedAt.length; i++) widest = Math.max(widest, this.placedAt[i] - this.placedAt[i - 1]);
+    this.spacing = Math.min(APART_MOST, widest);
+  }
+
+  /** Every report comes from now on, or he was somewhere else till now: played as close behind as they allow at
+   *  once. */
+  closeUp(): void {
+    if (this.spacing > this.usual) this.behind = this.playing = NaN;
+    this.placedAt.length = 0;
+    this.spacing = this.usual;
+  }
 
   /** A message stamped `sent` (the sender's clock, ms) arrived now. */
   heard(sent: number, now = performance.now()): void {
@@ -60,6 +94,7 @@ export class Timeline {
     this.heardAt.push(now);
     this.gaps.push(gap);
     this.freshest = Math.max(this.freshest, gap);
+    if (this.held && sent - this.newest > SILENT) this.spokeAgain = true;
     this.newest = Math.max(this.newest, sent);
     while (this.heardAt.length > 1 && now - this.heardAt[0] > WINDOW) {
       this.heardAt.shift();
@@ -81,7 +116,11 @@ export class Timeline {
     this.behind = this.behindNow(step);
     const place = now + this.freshest - this.behind;
     const was = this.playing;
-    if (Number.isNaN(this.playing) || Math.abs(place - this.playing) > JUMP) this.playing = place;
+    // (held through a silence, it's behind by all of it, with nothing missed: caught up at 5%, a fight handed to a
+    // player who had been watching was shown up to 0.6 s late for some 12 s)
+    const missedNothing = this.spokeAgain && place > this.playing;
+    this.spokeAgain = false;
+    if (Number.isNaN(this.playing) || missedNothing || Math.abs(place - this.playing) > JUMP) this.playing = place;
     else {
       const off = place - this.playing;
       const rate = Math.abs(off) < STEADY ? 1 : 1 + Math.max(-CATCH_MOST, Math.min(CATCH_MOST, off / CATCH_UP));

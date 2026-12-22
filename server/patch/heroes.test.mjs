@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { runnerImport } from 'vite';
-import fight from '../fight/vite.config.ts';
+import fight from '../fight/whole.config.ts';
 
 /** The faces painted small: at their full size they were half this test's time, and no pixel is looked at. */
 const smallFaces = {

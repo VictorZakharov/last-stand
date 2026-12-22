@@ -39,8 +39,9 @@ From wave 15, 90 s: the Stag of Ash posed in 185 of 186 steps (in turns, 105 of 
 and 167 of 168 (52 of 88, 127 of 168). Every run fights room 1's twin too, from its seed, and fails if its print (each
 foe's kind, life and place to the millimetre, the clock, the kills: `printOf`) differs from room 1's, or if rooms 1
 and 2, seeded apart, came to the same (the print's canary). Every run fights room 1's whole twin too, from its seed
-with nothing it builds cut (`cutNothing`, `src/headless/cuts.ts`: the battleground's geometry kept whole, each foe's
-drawn attributes and rigid parts kept), and fails if its print differs: what a cut takes was never read.
+with nothing cut, and fails if its print differs: what a cut takes was never read. It runs a build of its own
+(`server/fight/whole.config.ts`, into `dist/whole`: the foes sculpted, the stumps too) and keeps all it builds
+(`cutNothing`, `src/headless/cuts.ts`: the battleground's geometry whole, each foe's drawn attributes and rigid parts).
 
 `--weigh <part>` fights one room and says what one of its parts made and kept (`node/fightHeap.mjs`), read off two
 heap snapshots its worker writes either side of the part, each collected: its heap by kind (an object's constructor, a
@@ -71,7 +72,15 @@ blank, its stumps and geometry kept as their places, its kits' materials one, an
 then, and 33 since the code was cut to 1.0 MB (three's node side and the heroes' models out: 11.5 MB of a room's to
 4.0), each foe's rigid parts were taken off, no vine was drawn (16 kept in the throws' pool, 6.5 MB of a Hulk run's
 buffers) and a room loaded its wave's bosses alone (every boss's code at the first boss wave, 3.6 MB compiled:
-`src/headless/AGENTS.md`). The crypt builds in 1.8 s. Every foe of both battlegrounds' rosters
+`src/headless/AGENTS.md`). The crypt builds in 1.8 s.
+
+On 2026-12-22, on the owner's PC with one room, the foes' surfaces were left out of the server's build
+(`server/fight/bodies.ts`) and what moved its version no longer noted (`src/headless/swap/engine/api/changes.ts`):
+the longest step of a crypt run from wave 15, the Twins built, 363 ms to 16 to 23; the crypt's build 450 ms to 178 to
+266, the forest's 3.1 s to under 1; a room's fight 11.7 + 33.7 MB to 4.9 + 0.8 in the crypt, 9.2 + 18.9 to 3.7 + 0.7 in
+the forest; the process's a room 117 MB to 57, and 87 to 44 to 54. Each came to its whole twin's fight.
+
+Every foe of both battlegrounds' rosters
 fights in Node (thornling, sporecaller, mossback, barkhulk; husk, imp, witch, brute), and a run's waves and bosses (`--wave`).
 
 With `--pack k` a worker holds k rooms, each a V8 context of the fight built as one script
