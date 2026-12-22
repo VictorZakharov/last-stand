@@ -83,6 +83,18 @@ export async function waitCards(lab: Lab): Promise<void> {
   await lab.step(8);
 }
 
+/** the frames a freshly opened card is given to be drawn where it will stay */
+const CARD_FRAMES = 8;
+
+/** Odo's card drawn for a few frames, the browser let go between them: on a busy PC its tab, clicked the moment the
+ *  card showed, took no click, and the parts then read the curio's card for the furniture's list. */
+async function settled(lab: Lab): Promise<void> {
+  for (let i = 0; i < CARD_FRAMES; i++) {
+    await lab.step(1);
+    await window.__labClock.realFrame();
+  }
+}
+
 /** the frames a preview's new picture may take */
 const PREVIEW_MOST = 60;
 
@@ -243,6 +255,7 @@ export function furnitureState(part: FurniturePart): Steps {
     async open(lab) {
       pictures.length = 0;
       await openDecorState(lab);
+      await settled(lab);
       await lab.clickOn(el('[data-tab="furniture"]'));
       await waitCards(lab);
     },
