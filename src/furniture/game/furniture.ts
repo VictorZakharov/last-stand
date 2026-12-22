@@ -10,7 +10,7 @@ import { SPOT_IDS, spotObjectId, type SpotId } from '../../data/decor';
 export const floor = sceneBounds('home');
 export function position(layout: Layout, id: FurnitureId): Placement {
   const { x, z, loft, ordered } = furnishing(id);
-  return layout[id] ?? { x, z, turn: 0, loft, stored: id === 'wordwatch' || ordered };
+  return layout[id] ?? { x, z, turn: 0, loft, stored: ordered };
 }
 
 /** Move a point on the furniture or in front of it. Positive yaw turns +z towards +x. */
@@ -139,10 +139,20 @@ export function fourSeatsFit(layout: Layout): boolean {
     const other = position(layout, id);
     if (id !== 'chess' && !other.loft && !other.stored && !furnishing(id).rug && blocked(bounds(id, other))) return false;
   }
-  return !routes(layout, false, false, true);
+  const { grid } = walkable(layout, false);
+  return [-1.07, 1.07].every(x => [-1.07, 1.07].every(z => grid[index(...offset(p, x, z))] === 2));
 }
 
-function routes(layout: Layout, up: boolean, placing: boolean, four = false, previous?: Layout, checkOnly?: FurnitureId): string {
+/** What of a piece stops a hero. Like the other stools, the card table's chairs are walkable: its full set is
+ *  reserved for furniture alone (counted here, it shut the Reading stool in a home nobody had touched). */
+function body(id: FurnitureId, p: Placement): Box {
+  const { w, d } = furnishing(id);
+  return id === 'wordwatch' ? box(p.x, p.z, 1.44, 1.44) : box(p.x, p.z, w, d, p.turn * STEP_TURN);
+}
+
+interface Walk { grid: Uint8Array; reached: Uint16Array }
+/** Everywhere a hero can walk on a floor, from the door or the stairs' top (grid cells marked 2). */
+function walkable(layout: Layout, up: boolean): Walk {
   let base = bases.get(up);
   if (!base) {
     const area = up ? loftFloor : floor;
@@ -158,8 +168,7 @@ function routes(layout: Layout, up: boolean, placing: boolean, four = false, pre
   for (const id of furnitureIds) {
     const p = position(layout, id), f = furnishing(id);
     if (!!p.loft === up && !p.stored && !f.rug && !f.stool) {
-      // Like the other stools, the chairs are walkable. Reserve the full set for furniture collisions only.
-      block(grid, id === 'wordwatch' ? box(p.x, p.z, 1.44, 1.44) : box(p.x, p.z, f.w, f.d, p.turn * STEP_TURN));
+      block(grid, body(id, p));
     }
   }
   const queue = new Uint16Array(count);
@@ -172,70 +181,75 @@ function routes(layout: Layout, up: boolean, placing: boolean, four = false, pre
     const i = queue[k];
     add(i - 1); add(i + 1); add(i - cols); add(i + cols);
   }
-  if (four) {
-    const p = position(layout, 'chess');
-    for (const x of [-1.07, 1.07]) for (const z of [-1.07, 1.07]) {
-      if (grid[index(...offset(p, x, z))] !== 2) return 'Leave space around the chess table';
-    }
-    return '';
-  }
-  const war = position(layout, 'war');
-  const goals: [string, number, number][] = up ? [['landing', landing.x, landing.z]] : [
-    ['stairs', -1.35, 2.15], ['curios lectern', -2.65, 2], ['ledger', -2.8, 7.5],
-    ['chronicle', -2.6, 9.8], ['hearth', 2.75, 0.25],
-    ['War Table', ...offset(war, 0, 1.4)], ['hourglass', ...offset(war, HOURGLASS.x, HOURGLASS.z - 0.8)],
+  return { grid, reached: queue.subarray(0, end) };
+}
+
+type Goal = [string, number, number];
+const unreached = ({ grid }: Walk, goals: Goal[]) => goals.filter(([, x, z]) => grid[index(x, z)] !== 2).map(([name]) => name);
+
+/** The ways a home can't do without: the stairs, and the lectern, which opens Furnish again where there's no H key. */
+function trapped(layout: Layout): string {
+  const [name] = [
+    ...unreached(walkable(layout, false), [['stairs', -1.35, 2.15], ['curios lectern', -2.65, 2]]),
+    ...unreached(walkable(layout, true), [['stairs', landing.x, landing.z]]),
   ];
-  // Test each stool separately so one blocked stool cannot mask another.
-  if (placing) for (const id of stools) {
-    if (checkOnly && checkOnly !== id) continue;
-    const p = position(layout, id);
-    if (p.stored || !!p.loft !== up) continue;
-    const [x, z] = stoolFront(p);
-    const wall = up ? loftFloor : floor;
-    // Stools aren't walk obstacles, but the hero cannot stand up inside the other stool.
-    // The nearest grid cell can be up to 10.6 cm away. Check the exact foot point too.
-    if (grid[index(x, z)] !== 2 || x <= wall.x0 + HERO_RADIUS || x >= wall.x1 - HERO_RADIUS
-      || z <= wall.z0 + HERO_RADIUS || z >= wall.z1 - HERO_RADIUS
-      || (up ? [pegs] : fixed.slice(0, -1)).some(b => near(b, x, z, HERO_RADIUS))
-      || furnitureIds.some(other => {
-        if (other === id) return false;
-        const q = position(layout, other), f = furnishing(other);
-        if (q.stored || !!q.loft !== up || f.rug) return false;
-        return near(box(q.x, q.z, f.w, f.d, q.turn * STEP_TURN), x, z, HERO_RADIUS);
-      })) {
-      const warning = 'Leave room in front of the ' + furnishing(id).name;
-      // A saved stool may already lack an aisle. Only reject a new obstruction.
-      if (previous && previous[id] === layout[id] && routes(previous, up, true, false, undefined, id) === warning) continue;
-      return warning;
+  return name ? 'Leave a path to the ' + name : '';
+}
+
+/** Whether a hero has no room to stand up from stool `id`. */
+function stoolShut(layout: Layout, id: FurnitureId, up: boolean, { grid }: Walk): boolean {
+  const [x, z] = stoolFront(position(layout, id)), wall = up ? loftFloor : floor;
+  // Stools aren't walk obstacles, but the hero cannot stand up inside the other stool.
+  // The nearest grid cell can be up to 10.6 cm away. Check the exact foot point too.
+  return grid[index(x, z)] !== 2 || x <= wall.x0 + HERO_RADIUS || x >= wall.x1 - HERO_RADIUS
+    || z <= wall.z0 + HERO_RADIUS || z >= wall.z1 - HERO_RADIUS
+    || (up ? [pegs] : fixed.slice(0, -1)).some(b => near(b, x, z, HERO_RADIUS))
+    || furnitureIds.some(other => {
+      if (other === id) return false;
+      const q = position(layout, other), f = furnishing(other);
+      if (q.stored || !!q.loft !== up || f.rug) return false;
+      return near(body(other, q), x, z, HERO_RADIUS);
+    });
+}
+
+/** What can't be used where the furniture stands. None of it refuses a placement: moving a piece brings it back. */
+export function hints(layout: Layout): string[] {
+  const found: string[] = [];
+  for (const up of [false, true]) {
+    const walk = walkable(layout, up), out = (p?: Placement) => p && !p.stored && !!p.loft === up;
+    for (const id of stools) {
+      if (out(position(layout, id)) && stoolShut(layout, id, up, walk)) found.push('No room to sit at the ' + furnishing(id).name);
     }
-  }
-  if (checkOnly) return '';
-  const watch = layout.wordwatch;
-  if (!up && watch && !watch.stored) goals.push(['Wordwatch table', ...offset(watch, 0, 1.6)]);
-  const still = placing && layout.kettle;
-  if (still && !still.stored && !!still.loft === up) goals.push(['copper still', ...offset(still, -.13, .91)]);
-  const chess = layout.chess;
-  if (!up && chess && !chess.stored && !inChessNook(chess)) {
-    for (const x of [-.76, 0, .67]) goals.push(['chess chairs', ...offset(chess, x, 1.12)]);
-  }
-  // A small loft surface may be reached from either side, including along the narrow strip by the bed.
-  for (const id of ['chest', 'round', 'reading', 'blanket', 'bedside'] as const) {
-    const p = position(layout, id);
-    if (p.stored || !!p.loft !== up) continue;
-    if (!up && id === 'chest') {
-      goals.push([furnishing(id).name, ...offset(p, 0, 1.05)]);
-      continue;
+    const goals: Goal[] = [];
+    const still = position(layout, 'kettle');
+    if (out(still)) goals.push(['copper still', ...offset(still, -.13, .91)]);
+    if (!up) {
+      const war = position(layout, 'war'), watch = position(layout, 'wordwatch'), chess = position(layout, 'chess');
+      goals.push(['ledger', -2.8, 7.5], ['chronicle', -2.6, 9.8], ['hearth', 2.75, 0.25],
+        ['War Table', ...offset(war, 0, 1.4)], ['hourglass', ...offset(war, HOURGLASS.x, HOURGLASS.z - 0.8)],
+        ['Stash', ...offset(position(layout, 'chest'), 0, 1.05)]);
+      if (out(watch)) goals.push(['Wordwatch table', ...offset(watch, 0, 1.6)]);
+      if (out(chess) && !inChessNook(chess)) {
+        for (const x of [-.76, 0, .67]) goals.push(['chess chairs', ...offset(chess, x, 1.12)]);
+      }
     }
-    const [x, z] = id === 'reading' ? offset(p, -.03, -.37) : [p.x, p.z];
-    let reachable = false;
-    for (let i = 0; i < end && !reachable; i++) {
-      const k = queue[i];
-      reachable = Math.hypot((k % cols - 30) * cell - x, Math.floor(k / cols) * cell - 3.6 - z) < 1.26;
+    // A small loft surface may be reached from either side, including along the narrow strip by the bed.
+    for (const id of ['round', 'reading', 'blanket', 'bedside'] as const) {
+      const p = position(layout, id);
+      if (!out(p)) continue;
+      const [x, z] = id === 'reading' ? offset(p, -.03, -.37) : [p.x, p.z];
+      const reachable = walk.reached.some(k => Math.hypot((k % cols - 30) * cell - x, Math.floor(k / cols) * cell - 3.6 - z) < 1.26);
+      if (!reachable) found.push('No way to reach the ' + furnishing(id).name);
     }
-    if (!reachable) return 'Leave a path to the ' + furnishing(id).name;
+    found.push(...unreached(walk, goals).map(name => 'No way to reach the ' + name));
   }
-  const blocked = goals.find(([, x, z]) => grid[index(x, z)] !== 2);
-  return blocked ? 'Leave a path to the ' + blocked[0] : '';
+  return found;
+}
+
+/** The first of `next`'s hints that `before` hadn't, so a move is never blamed for what was already so. */
+export function newHint(next: Layout, before: Layout): string {
+  const old = new Set(hints(before));
+  return hints(next).find(hint => !old.has(hint)) ?? '';
 }
 
 // The original alcove sits under the staircase, outside the ordinary placement grid.
@@ -244,7 +258,9 @@ function inChessNook(p: Placement) {
   return !p.turn && p.x === start.x && p.z === start.z;
 }
 
-export function problem(layout: Layout, placing = true, previous?: Layout): string {
+/** Why `layout` can't stand, or ''. Only walls, fixtures, pieces inside each other and a hero shut in refuse one
+ *  (from play: "not enough freedom, allow less restrictions when placing"): what merely can't be used is a hint. */
+export function problem(layout: Layout): string {
   const placed: { id: FurnitureId; b: Box }[] = [];
   for (const id of furnitureIds) {
     const p = position(layout, id), f = furnishing(id);
@@ -268,7 +284,31 @@ export function problem(layout: Layout, placing = true, previous?: Layout): stri
     }
     placed.push({ id, b });
   }
-  return routes(layout, false, placing, false, previous) || routes(layout, true, placing, false, previous);
+  return trapped(layout);
+}
+
+/** the card table's place for each saved plan without one of its own, found once */
+const cardSpots = new WeakMap<object, Placement>();
+/** how far apart the places tried are (m), and the most of them walked to before the table is stored */
+const CARD_STEP = .25, CARD_TRIES = 40;
+
+/** Where the card table stands in a plan saved before it could move: its own spot, or the nearest free one. */
+function cardSpot(layout: Layout): Placement {
+  const { x, z } = furnishing('wordwatch'), home = { x, z, turn: 0 };
+  const taken = furnitureIds.filter(id => id !== 'wordwatch' && !furnishing(id).rug)
+    .map(id => ({ id, p: position(layout, id) })).filter(({ p }) => !p.stored && !p.loft).map(({ id, p }) => bounds(id, p));
+  const spots: Placement[] = [home];
+  for (let i = Math.ceil(floor.x0 / CARD_STEP); i * CARD_STEP <= floor.x1; i++) {
+    for (let j = Math.ceil(floor.z0 / CARD_STEP); j * CARD_STEP <= floor.z1; j++) {
+      spots.push({ x: i * CARD_STEP, z: j * CARD_STEP, turn: 0 });
+    }
+  }
+  const far = (p: Placement) => Math.hypot(p.x - x, p.z - z);
+  const free = spots.sort((a, b) => far(a) - far(b)).filter(p => {
+    const b = bounds('wordwatch', p);
+    return [...fixed, ...taken].every(other => apart(b, other) || apart(other, b));
+  });
+  return free.slice(0, CARD_TRIES).find(p => !problem({ ...layout, wordwatch: p })) ?? { ...home, stored: true };
 }
 
 /** How a saved plan that fails its check is read: `pieceByPiece` off is the lab's canary
@@ -306,7 +346,17 @@ export function readLayout(value: unknown, mode: 'recover' | 'exact' = 'recover'
       result[id]!.top = p.top;
     }
   }
-  if (!problem(result, false)) return result;
+  // (a plan saved before the card table could move says nothing of it: checked without it, then given a free spot)
+  const cards = !result.wordwatch;
+  if (cards) result.wordwatch = { ...position({}, 'wordwatch'), stored: true };
+  function settled(): Layout {
+    if (cards) {
+      if (!cardSpots.has(value as object)) cardSpots.set(value as object, cardSpot(result));
+      result.wordwatch = { ...cardSpots.get(value as object)! };
+    }
+    return result;
+  }
+  if (!problem(result)) return settled();
   // A named slot must restore exactly. Only a normal load may put pieces away.
   if (mode === 'exact' || !READ_LAYOUT.pieceByPiece) return null;
   for (const id of [...furnitureIds].reverse()) {
@@ -314,7 +364,7 @@ export function readLayout(value: unknown, mode: 'recover' | 'exact' = 'recover'
     if (!at || at.stored) continue;
     if (furnishing(id).store) result[id] = { ...at, stored: true };
     else delete result[id];
-    if (!problem(result, false)) return result;
+    if (!problem(result)) return settled();
   }
   return null;
 }

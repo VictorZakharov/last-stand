@@ -3,7 +3,7 @@ import { wasPressed } from '../../../core/input';
 import { CATALOGUE, designs, CUSTOM, finishRGB, FINISHES, TABLETOPS, isDesign, type Finish, type Orders } from '../../../furniture/data/joinery';
 import { furnishing, furnitureIds, type FurnitureId, type Layout, type Placement } from '../../../furniture/data/furniture';
 import { inOwnHouseRoom, visiting } from '../../../game/home';
-import { fitsLoft, level, position, problem, settleRug } from '../../../furniture/game/furniture';
+import { fitsLoft, level, newHint, position, problem, settleRug } from '../../../furniture/game/furniture';
 import { roomHere, writeHome } from '../../../game/rooms';
 import { onClaimPress } from '../../kit/scroll';
 import { closedFrom } from '../../../game/village';
@@ -50,6 +50,8 @@ let leaveView: () => void;
 let angle = 0, orbit: { pointer: number; x: number; start: number } | null = null;
 let step = 0, slot = 0, snap = true;
 let selected: FurnitureId | null = null, ghost: Placement | null = null, warning = '';
+/** what the piece moved leaves unusable, said but never refused */
+let hint = '';
 let drag: { pointer: number; x: number; y: number; height: number; dx: number; dz: number; moved: boolean } | null = null;
 let held: ReturnType<typeof carry> | null = null;
 let hover: FurnitureId | null = null, pointer: PointerEvent | null = null;
@@ -111,7 +113,7 @@ function release(): void {
   held?.release();
   orbit = null;
   held = drag = ghost = null;
-  warning = '';
+  warning = hint = '';
 }
 
 const leaveDialog = () => root().querySelector('.ar-leave')!;
@@ -150,12 +152,12 @@ function close(save = false): void {
 
 function paint(): void {
   const status = root().querySelector<HTMLElement>('[role=status]')!;
-  status.toggleAttribute('data-blocked', !!warning || loose().size > 0);
+  status.toggleAttribute('data-blocked', !!warning || (!hint && loose().size > 0));
   const name = selected ? furnishing(selected).name : '';
   const where = upstairs() ? 'in the loft' : 'downstairs';
   const n = loose().size;
   const fallback = n === 1 ? '1 blocked piece will return on save' : n + ' blocked pieces will return on save';
-  const message = warning || (placing() && !drag ? 'Tap to place ' + name + ' ' + where : n ? fallback : '');
+  const message = warning || hint || (placing() && !drag ? 'Tap to place ' + name + ' ' + where : n ? fallback : '');
   if (status.textContent !== message) status.textContent = message;
   status.classList.toggle('hidden', !status.textContent);
   const turn = button('rotate');
@@ -383,7 +385,7 @@ function commit(next: Layout, id = selected, blocked?: Placement): void {
       // Moving a neighbour may have freed a red spot. A later promotion
       // must also respect the spots already accepted in this pass.
       const candidate = { ...next, [piece]: at };
-      if (!problem(candidate, true, next)) {
+      if (!problem(candidate)) {
         next = candidate;
         pending.delete(piece);
       }
@@ -398,7 +400,9 @@ function preview(p: Placement): void {
   held ??= carry(selected, here());
   held.move(spin ? { ...p, turn: spin.turn } : p);
   ghost = p;
-  warning = problem({ ...layout(), [selected]: p }, true, layout());
+  const next = { ...layout(), [selected]: p };
+  warning = problem(next);
+  hint = warning ? '' : newHint(next, layout());
   paint();
 }
 
@@ -410,9 +414,12 @@ function place(): void {
     paint();
     return;
   }
-  const finish = spin;
+  const finish = spin, said = hint;
   if (warning) commit(layout(), selected, ghost);
   else commit({ ...layout(), [selected]: ghost });
+  // (still said once it's down: a tap places a piece with no drag to read it in)
+  hint = said;
+  paint();
   spin = finish;
   if (spin) turnFrame(0);
 }

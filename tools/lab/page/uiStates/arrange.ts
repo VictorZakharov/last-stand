@@ -85,7 +85,10 @@ const STATE: Steps = {
     const found = await screenShown('arrange', { ...controls, least: 5 }, canary, lab);
     if (canary || found.problems.length) return found;
     const cards = HOUSE_OBJECTS.find(o => o.id === 'homeWordwatch')!;
-    if (!cards.away?.() || builtRoom('home').seats.some(s => s.wordwatch !== undefined)) found.problems.push('Stored Wordwatch still interactive');
+    const cardSeats = () => builtRoom('home').seats.filter(s => s.wordwatch !== undefined).length;
+    if (cards.away?.() || cardSeats() !== 4) found.problems.push('No card table out by default');
+    writeHome({ wordwatch: { x: 0, z: 4, turn: 0, stored: true } });
+    if (!cards.away?.() || cardSeats()) found.problems.push('Stored Wordwatch still interactive');
     writeHome({ wordwatch: { x: 0, z: 4, turn: 1 } });
     if (cards.away?.() || cards.at[1] !== 4 || builtRoom('home').seats.filter(s => s.wordwatch !== undefined).length !== 4)
       found.problems.push('Wordwatch did not bring its four seats');
@@ -321,7 +324,7 @@ const STATE: Steps = {
       pictures.push(await lab.screen('stool-aisle'));
       for (let i = 0; i < 4; i++) await lab.clickOn(item('rotate'));
       await lab.step(3);
-      if (!item('save').disabled || !status()?.includes('Reading stool')) found.problems.push('Allowed facing into desk');
+      if (item('save').disabled || !status()?.includes('Reading stool')) found.problems.push('Facing the desk: ' + status());
       pictures.push(await lab.screen('stool-blocked'));
       for (let i = 0; i < 4; i++) await lab.clickOn(item('rotate'));
       await lab.step(3);
