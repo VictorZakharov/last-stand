@@ -22,7 +22,9 @@ export const FIGHT_BUNDLE = join(REPO, 'server/fight/dist/fight.js');
 const FIGHT_DIST = join(REPO, 'server/fight/dist');
 /** the same as one script with no imports, for rooms as contexts (built after the bundle: its build empties dist) */
 export const FIGHT_SCRIPT = join(REPO, 'server/fight/dist/contexts/fight.cjs');
-const FIGHT_CONFIGS = ['vite.config.ts', 'vite.contexts.config.ts'].map((name) => join(REPO, 'server/fight', name));
+/** the fight with every body as the game builds it, which the server's own build must fight as */
+const WHOLE_DIST = join(FIGHT_DIST, 'whole');
+const WHOLE_BUNDLE = join(WHOLE_DIST, 'fight.js');
 const ROOM_WORKER = new URL('./fightRoom.worker.mjs', import.meta.url);
 
 /** the server's tick (s): the snapshots' rate, 20 a second */
@@ -49,15 +51,19 @@ export const CAME_SHARE = 0.9;
 /** the share of a boss's steps alive its body must have been posed in (a host poses a boss in view every frame) */
 export const POSED_SHARE = 0.95;
 
-/** The fight built for Node (`vite build` with each of the server's configs, in turn), its seconds; `readable`,
+/** The fight built for Node (`vite build` with each of the server's configs), its seconds; `readable`,
  *  unminified (its names kept, for `--weigh`). */
 export async function buildFight(readable = false) {
   const start = performance.now();
   const vite = join(REPO, 'node_modules/vite/bin/vite.js');
   const env = { ...process.env, FIGHT_READABLE: readable ? '1' : '0' };
-  for (const config of FIGHT_CONFIGS) {
-    await run(process.execPath, [vite, 'build', '--config', config], { cwd: REPO, env });
-  }
+  const built = (config, ...more) => {
+    const args = [vite, 'build', '--config', join(REPO, 'server/fight', config), ...more];
+    return run(process.execPath, args, { cwd: REPO, env });
+  };
+  // (the server's first: it empties the folder the others go in)
+  await built('vite.config.ts');
+  await Promise.all([built('vite.contexts.config.ts'), built('whole.config.ts', '--outDir', WHOLE_DIST)]);
   return (performance.now() - start) / 1000;
 }
 
@@ -74,7 +80,8 @@ export function workersOf(rooms, perWorker) {
 function openWorker(rooms, weigh) {
   return new Promise((resolve, reject) => {
     const { steps, dt } = rooms[0];
-    const workerData = { bundle: FIGHT_BUNDLE, script: FIGHT_SCRIPT, rooms, steps, dt, weigh };
+    const bundle = rooms[0].whole ? WHOLE_BUNDLE : FIGHT_BUNDLE;
+    const workerData = { bundle, script: FIGHT_SCRIPT, rooms, steps, dt, weigh };
     const worker = new Worker(ROOM_WORKER, { workerData, resourceLimits: limitsFor(rooms.length) });
     worker.once('message', (report) => resolve({ report, worker }));
     worker.once('error', reject);
@@ -106,10 +113,11 @@ export function judgeTwin(first, twin, second) {
   return problems;
 }
 
-/** The first room against its whole twin, fought from its seed with nothing it builds cut: they must come to the same
- *  (what's cut was never read). */
+/** The first room against its whole twin, fought from its seed with every body whole and nothing it builds cut: they
+ *  must come to the same (what's cut was never read). */
 export const judgeWhole = (first, whole) => (whole.print === first.print ? []
-  : [`room 1's whole twin, nothing cut, came to another fight: a cut changed it (src/headless/cuts.ts)`]);
+  : ["room 1's whole twin, nothing cut, came to another fight: a cut changed it (src/headless/cuts.ts, "
+    + 'server/fight/bodies.ts)']);
 
 /** The bosses a run followed that weren't posed in nearly every step they lived (`POSED_SHARE`), as problems. */
 export function judgePosed(report) {

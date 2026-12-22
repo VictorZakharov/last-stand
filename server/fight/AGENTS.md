@@ -7,11 +7,19 @@ alone. The fight service (`service.mjs`) joins co-op rooms as their fight's serv
 it beside the relay. The rules across the game are the [root AGENTS.md](../../AGENTS.md),
 the servers' [`server/AGENTS.md`](../AGENTS.md).
 
+- `bodies.ts`: the server's build takes each foe's drawn surface out of its model as it is compiled, its joints, poses
+  and seeded draws kept. A boss's sculpting was a step of 363 ms as the Ossuary Twins came and 63 with the
+  Thornheart, which every game of the room waited through: 16 to 41 and 20 to 29 now, and a room's fight keeps 6 MB in
+  the crypt where it kept 45 (part of it `swap/engine/api/changes.ts`: `src/headless/AGENTS.md`). How far each body reaches is measured on the game's own models as the server is built
+  (`gameBodies.ts`, `measure.ts`; read by `bodySizes.ts`), and so are the forest's eight stumps (`stumps.ts`, 3 s of a
+  battleground's build to under 1). `whole.config.ts` is the build with nothing cut: `lab fight` fights room 1's whole
+  twin on it, from its seed, and fails if the two come to other fights, and the Patch build is held to it too
+  (`server/patch/native.test.mjs`). `server/patch/bodies.test.mjs` holds every foe's joints against the game's.
 - `fullMesh.ts`: the worker keeps the full bone meshes. Loading the Twins used to import
   `meshoptimizer/simplifier` at runtime. Only a checkout has the package. The image has the bundle alone.
   The build now checks every chunk's static and dynamic imports. Check the Twins with
   `npm run lab -- fight --biome crypt --wave 15 --rooms 1 --seconds 100`.
-- `vite.config.ts`: the server's build alone. Its plugin resolves every import of `src/<path>` to
+- `whole.config.ts`: the server's build but for its cut bodies (`vite.config.ts` adds them). Its plugin resolves every import of `src/<path>` to
   `src/headless/swap/<path>` where one stands. The server and page both use `scripts/ezTree.ts` to build the
   Thornwood with Bulwark. The server once resolved ez-tree's peer to real Three.js and bundled its core. Sharing
   the page's adapter cut the worker from 1,226,192 to 1,075,277 bytes. A build fails on any Three.js module,

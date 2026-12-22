@@ -1,6 +1,6 @@
 // Independent native worker for room.test.mjs. Keep the worker's page shim and module globals local.
 import { parentPort, workerData } from 'node:worker_threads';
-import { openPeer } from '../fight/dist/fight.js';
+import { openPeer } from '../fight/dist/whole/fight.js';
 
 const snapshots = [];
 const peer = openPeer({

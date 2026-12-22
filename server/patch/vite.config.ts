@@ -4,11 +4,11 @@ import { hash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { minifySync } from 'rolldown/utils';
-import { mergeConfig, runnerImport, transformWithOxc, type Plugin } from 'vite';
+import { mergeConfig, transformWithOxc, type Plugin } from 'vite';
 import { PROTOCOL } from '../../src/net/protocol.ts';
-import fight from '../fight/vite.config.ts';
+import fight from '../fight/whole.config.ts';
 import { liftClosures } from './closures.ts';
-import { gameBodies } from './gameBodies.ts';
+import { measured } from '../fight/gameBodies.ts';
 import { shareKeys } from './keys.ts';
 import { omitPresentation } from './presentation.ts';
 
@@ -22,13 +22,7 @@ function roomModule(): Plugin {
   return {
     name: 'patch-room-factory',
     enforce: 'post',
-    async config() {
-      const { module } = await runnerImport<typeof import('../../src/world/stumpPool.ts')>(
-        resolve(import.meta.dirname, '../../src/world/stumpPool.ts'),
-      );
-      const sizes = module.stumpPool().map(({ girth, height }) => ({ girth, height }));
-      return { define: { __STUMP_SIZES__: JSON.stringify(sizes), __REACHES__: JSON.stringify((await gameBodies()).reaches()) } };
-    },
+    config: async () => ({ define: await measured() }),
     async generateBundle(_, bundle) {
       const chunk = bundle['fight.js'];
       if (chunk?.type !== 'chunk' || chunk.imports.length || chunk.dynamicImports.some(id => id !== chunk.fileName)
@@ -75,7 +69,7 @@ function savedClosures(): Plugin {
 
 export default mergeConfig(fight, {
   plugins: [omitPresentation(), savedClosures(), roomModule()],
-  resolve: { alias: { './stumpPool': resolve(import.meta.dirname, 'stumps.ts') } },
+  resolve: { alias: { './stumpPool': resolve(import.meta.dirname, '../fight/stumps.ts') } },
   define: {
     'import.meta.url': JSON.stringify('about:blank'),
     globalThis: '__page',

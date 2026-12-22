@@ -1,8 +1,8 @@
 // Every foe's joints, posed with its surface out as the Patch build has it, beside the native fight's own body.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bodyAlone } from './bodies.ts';
-import { gameBodies } from './gameBodies.ts';
+import { bodyAlone } from '../fight/bodies.ts';
+import { gameBodies } from '../fight/gameBodies.ts';
 import { omitPresentation } from './presentation.ts';
 
 const game = await gameBodies();
