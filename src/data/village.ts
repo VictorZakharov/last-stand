@@ -281,6 +281,9 @@ export const CHRONICLE = { x: TERRACE.x - PORCH_CORNER.x, z: PORCH_CORNER.z, fac
 /** how near a portal he comes before its fight is readied behind the village (m, game/fightAhead.ts): some 4 s of a run
  *  from it, and past the square's middle on the way there */
 export const PORTAL_NEAR = 30;
+/** how near a portal he's taken to be going in (m): nothing the fight won't draw is compiled from there
+ *  (game/biomeReady.ts), and no house's door is as near */
+export const PORTAL_AT = 12;
 
 /** The portals' objects: each before its way out's portal, used from in front of it. */
 function portalObject(id: BiomeId, name: string, verb: string): VillageObject {

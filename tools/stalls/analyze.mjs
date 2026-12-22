@@ -1,6 +1,7 @@
 // What a measure of the stalls found (tools/stalls): the page's frames and the trace's Skia program links put on one
 // clock, each stall with the programs built in it, the tasks they were built inside, and what the page changed just
 // before it.
+import { fightBarsOf } from './fightBar.mjs';
 import { gpuWaitsIn } from './gpuWaits.mjs';
 import { jsIn, jsSamples, jsUnder } from './profile.mjs';
 
@@ -1173,6 +1174,7 @@ export function analyzeBoot(record, events, mark, sourceOf = () => null, listedM
     readySteps: readyStepsOf(record.readySteps ?? [], traced.samples),
     readiedAhead: record.readiedAhead ?? [],
     pipelines: record.pipelines ?? [],
+    fightBars: fightBarsOf(record, startedAt),
     inRunAt: record.inRunAt ?? null,
   };
 }

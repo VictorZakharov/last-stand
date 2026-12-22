@@ -1,6 +1,7 @@
 // The stalls' report (tools/stalls): each measure's frames, the Skia programs built and every long stall with what
 // was built in it and what the page changed just before, then the measures side by side.
 import { GPU_STEP_MS, LISTED_MS, STALL_MS } from './analyze.mjs';
+import { fightBarLines } from './fightBar.mjs';
 import { BEFORE_THE_GAME, gpuWaitsOver } from './gpuWaits.mjs';
 import { FIT_MOST_PX } from './windFit.mjs';
 
@@ -515,6 +516,7 @@ export function bootText(measure, { links = false } = {}) {
     ...(findings.warmUps?.length ? [warmUpsLine(findings.warmUps)] : []),
     ...walkInLines(findings),
     ...readyStepsLines(findings),
+    ...fightBarLines(findings),
     ...(findings.exit ? [`  the loading screen left: ${exitText(findings.exit)}${goneText(findings)}`] : []),
     ...(findings.film ? filmLines(findings.film) : []),
     ...(findings.under ? underLines(findings.under) : []),
@@ -642,7 +644,10 @@ function readyStepsLines({ readySteps, pipelines, startedAt, inRunAt, walkIn }) 
     jsLine(`${step.name}'s JS, each function's own time`, step.js.own),
     jsLine(`${step.name}'s JS, each function with what it calls`, step.js.within),
   ]);
-  return [way, ...jsLines, `  ${compiled.length} pipelines compiled meanwhile, as each was made:`, ...pipelineLines];
+  const late = compiled.filter((pipeline) => pipeline.at > startedAt).length;
+  const meanwhile = `  ${compiled.length} pipelines compiled meanwhile (${late} first asked for after the press), `
+    + 'as each was made:';
+  return [way, ...jsLines, meanwhile, ...pipelineLines];
 }
 
 /** How the loading screen left a group's boots: each way, how many times (`the logo blown away 2, a plain fade 1`). */

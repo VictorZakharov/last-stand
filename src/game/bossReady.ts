@@ -9,6 +9,8 @@ import { bossOfWave, type BiomeId } from '../data/biomes';
 import { ENEMIES, type EnemyId } from '../data/enemies';
 import { bossesOfWave, isLazyFoe } from '../entities/bosses';
 import { foeWarm, warmFoes } from './warmup';
+import { sayingStep } from './readyingSteps';
+import { SAYS } from './readyingWords';
 import { readyingWhile } from './warm';
 import { READYING } from '../ui/readying';
 
@@ -30,7 +32,7 @@ export function readyBoss(biome: BiomeId, wave: number): Promise<void> {
   let ready = readying.get(key);
   if (!ready) {
     const name = bossOfWave(biome, wave)?.short ?? ENEMIES[ids[0]].name;
-    ready = readyingWhile(READYING.boss(name), (progress) => warmFoes(ids, progress))
+    ready = readyingWhile(READYING.boss(name), (progress) => sayingStep(SAYS.boss, () => warmFoes(ids, progress)))
       .finally(() => readying.delete(key));
     readying.set(key, ready);
   }

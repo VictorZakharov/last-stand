@@ -12,6 +12,7 @@ export const PIPELINES: typeof Real.PIPELINES = {
   made: 0, compiling: 0, refused: 0, depthRefused: false, notes: [], waitLeft: Infinity, late: 0, unready: 0,
   hold: false, atOnce: false, behind: false, booting: false,
 };
+export const WAITED: typeof Real.WAITED = { done: 0, of: 0 };
 export const LATE_PIPELINES: typeof Real.LATE_PIPELINES = [];
 export const PIPELINES_ASKED: typeof Real.PIPELINES_ASKED = [];
 export const DEVICE_ASKED: typeof Real.DEVICE_ASKED = { limits: {}, features: [] };

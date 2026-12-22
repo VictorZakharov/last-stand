@@ -16,6 +16,7 @@ import { slowCpu, startChrome } from './chrome.mjs';
 import { measureWebgpuCache, WEBGPU_CACHE } from './webgpuCache.mjs';
 import { AUTOPLAY, measureAutoplay } from './autoplay.mjs';
 import { measureBoots } from './boot.mjs';
+import { fightBarProblems } from './fightBar.mjs';
 import { BOOT, readOptions, usage, VIEWS } from './options.mjs';
 import {
   chooseIfAsked, equipmentShown, fightWarm, loaded, seededProfile, seedStash, startRecording,
@@ -379,10 +380,11 @@ async function main() {
     ? [bootRoundsText(measures)]
     : [summaryText(measures), ...(options.rounds > 1 ? [roundsText(measures)] : [])];
   // (a boot's steps over the budget of the main thread's waits on the GPU's process fail the run, and so does a
-  // lobby whose GPU process compiled pipelines whole in its main thread)
+  // lobby whose GPU process compiled pipelines whole in its main thread, and a fight's loading bar that stood still)
   const problemsOf = (measure) => [
     ...gpuWaitProblems(measure, options.mostGpuWait),
     ...builtInMainProblems(measure, options.mostBuilt),
+    ...fightBarProblems(measure),
   ];
   const problems = booting ? measures.flatMap(problemsOf) : [];
   const failed = problems.map((problem) => `FAILED: ${problem}`);

@@ -28,7 +28,7 @@ import { heroDetail } from '../entities/models/armor';
 import { Enemy } from '../entities/enemy';
 import { heroLights } from '../entities/player';
 import { crowdSlots, joinCrowd, leaveCrowd } from '../entities/models/crowd';
-import { sculptCome, sculptReady } from '../entities/models/form/sculpts';
+import { hurrySculpts, sculptCome, sculptReady } from '../entities/models/form/sculpts';
 import { swarmWarmMeshes } from '../entities/models/swarmBank';
 import { clearEffects, shockwave, groundFlash, telegraph, lightning, iceSpikes, glyphMarker, lightPillar, crackDecal, crystalBurst } from '../fx/effects';
 import { rubble } from '../fx/rubble';
@@ -44,8 +44,9 @@ import { compileOutline, warmOutline, type OutlineTarget } from '../ui/overlay/o
 import { pingSamples } from '../ui/ping';
 import { leavesSamples } from '../ui/villageMapLeaves';
 import { buildHallAhead, daisWaiting, hallOpen, heroBuildStep, holdShowcasesUntil, prepareSpareHero } from './hall';
-import { askBattleShaders } from './battleShaders';
-import { readyNow, readyStep } from './readyingSteps';
+import { askBattleShaders, askBattleShadersBehind } from './battleShaders';
+import { readyNow, readyStep, sayingStep } from './readyingSteps';
+import { SAYS } from './readyingWords';
 import { roomSamples } from './roomsAhead';
 import {
   approached, heroWarming, isAsked, isReadying, isWarm, markWarm, want, wanted, warming, warmingRuns, type Need,
@@ -753,7 +754,7 @@ interface Warming { step?: () => Promise<void>; progress?: (share: number) => vo
  */
 async function warmBuilt(built: Built[], { step, progress, patient, linkingMost, poll }: Warming = {}): Promise<WarmedUp> {
   const swaps = built.filter((b) => b.swap);
-  const took = await warmUp(G.renderer, G.scene, G.camera, sceneTarget(), {
+  const took = await sayingStep(SAYS.shaders, () => warmUp(G.renderer, G.scene, G.camera, sceneTarget(), {
     compile: built.flatMap((b) => b.compile),
     objects: built.flatMap((b) => b.objects),
     drawn: built.flatMap((b) => b.drawn),
@@ -767,7 +768,7 @@ async function warmBuilt(built: Built[], { step, progress, patient, linkingMost,
     giveUpMs: step && !patient ? COLD_LINK_MS : undefined,
     linkingMost,
     poll,
-  });
+  }));
   if (took.cold) return took;
   // (the other biomes each drawn in place of the lobby's, for their shadows' programs: compiled with the first)
   // (its links waited for a frame apart too: given none, the wait asked every step, and under the fight's bar spun
@@ -822,22 +823,42 @@ function pacedBehindStep(): () => Promise<void> {
 let fightBuilt = (): void => undefined;
 export const fightFoesBuilt = new Promise<void>((resolve) => { fightBuilt = resolve; });
 
+/** The next of `left` to build, taken out of it: the first in their order that waits for no worker's pieces, the
+ *  first pieces to come waited for where all do. Built strictly in their order, seven foes' pieces waited behind the
+ *  first's, and the bar's line stood at "1 of 8" for 2.5 s and then said 7. */
+async function nextPart(left: Part[]): Promise<Part> {
+  const coming = left.filter((part) => part.pieces && !part.built);
+  if (coming.length && !coming.some((part) => part.pieces!.come())) {
+    await Promise.race(coming.map((part) => part.pieces!.ready()));
+  }
+  const next = left.find((part) => part.built || !part.pieces || part.pieces.come()) ?? left[0];
+  left.splice(left.indexOf(next), 1);
+  return next;
+}
+
 async function warmAtOnce(need: Need, parts: Part[], progress: (share: number) => void): Promise<void> {
   const start = performance.now();
   const shaders = need === 'heroes' ? HERO_SHADERS : 1;
   const built: Built[] = [];
   const paced = need === 'heroes' ? pacedBehindStep() : nextFrame;
+  // (the line under the bar counts bodies: the fight's last part is its shots)
+  const bodies = parts.filter((part) => part.name !== 'shots').length;
+  const said = need === 'heroes' ? SAYS.heroes : SAYS.foes;
+  let at = 0;
   await readyStep(`${need} built`, async () => {
-    for (const [i, part] of parts.entries()) {
+    const left = [...parts];
+    while (left.length) {
+      at++;
+      const part = await nextPart(left);
       const next = (): Promise<void> => (isReadying() ? nextTask() : paced());
       await aheadOf(part, next);
       if (!part.built && part.before) await part.before(next);
       if (!part.built) await next();
       built.push(part.built ?? readyNow(`${part.name} built`, () => part.build()));
       part.built = undefined;
-      progress(shaders * BUILT * (i + 1) / parts.length);
+      progress(shaders * BUILT * at / parts.length);
     }
-  });
+  }, () => said(Math.min(at, bodies), bodies));
   if (need === 'fight') fightBuilt();
   const took = await readyStep(`${need} pipelines`, () =>
     warmBuilt(built, { progress: (s) => progress(shaders * (BUILT + (1 - BUILT) * s)) }));
@@ -1053,9 +1074,11 @@ async function warmNeed(
   // frame 290 to 400 ms, trace FD2V-NB48)
   timed.part = 'hall heroes';
   if (need === 'heroes') {
-    await buildHallAhead(timed.wrap(pacedBehindStep()), behindSlice,
-      s => warming(need, HERO_SHADERS + (HERO_DISPLAYS - HERO_SHADERS) * s));
-    await readyHeroes(parts, s => warming(need, HERO_DISPLAYS + (1 - HERO_DISPLAYS) * s));
+    await sayingStep(SAYS.hall, async () => {
+      await buildHallAhead(timed.wrap(pacedBehindStep()), behindSlice,
+        s => warming(need, HERO_SHADERS + (HERO_DISPLAYS - HERO_SHADERS) * s));
+      await readyHeroes(parts, s => warming(need, HERO_DISPLAYS + (1 - HERO_DISPLAYS) * s));
+    });
   }
   await last();
   warming(need, 1);
@@ -1122,14 +1145,16 @@ export function warmAfterReveal(shown: Promise<void>, left: Promise<void>): void
     await inTurn(() => yardSkills(others, false));
   });
   holdShowcasesUntil(skills);
-  // (its shaders first, as the hero comes up to a portal or at a press from afar: everything else of a fight is built
-  // while they compile)
+  // (its shaders first, one after another once the yard's are asked for, and all that's left as the hero comes up to a
+  // portal or at a press from afar: everything else of a fight is built while they compile)
+  void yard.then(askBattleShadersBehind);
   void approached('fight').then(askBattleShaders);
   void skillsWanted.then(() => skills).then(() => effectsQuartered(left));
   void wanted('fight').then(async () => {
-    await readyStep('skills handed over', () => skills);
+    hurrySculpts();
+    await readyStep('skills handed over', () => skills, SAYS.skills);
     await warmNeed('fight', theFight(), async () => undefined,
-      () => readyStep('effects at a quarter', () => effectsQuartered(left)));
+      () => readyStep('effects at a quarter', () => effectsQuartered(left), SAYS.shaders));
     rememberWarmed();
     performance.mark('fight warm');
   });

@@ -23,6 +23,8 @@ import { fx } from '../entities/enemyAI';
 import { banner } from '../ui/hud';
 import { READYING } from '../ui/readying';
 import { AHEAD, pipelinesReady } from '../engine/pipelinesAside';
+import { sayingStep } from './readyingSteps';
+import { SAYS } from './readyingWords';
 import { readyingWhile } from './warm';
 import { warmFoes } from './warmup';
 import { TRIAL } from './trialState';
@@ -104,12 +106,13 @@ export async function beginTrial(): Promise<void> {
   const ready = (): Promise<void> => readyingWhile(READYING.boss(ENEMIES.deepstone.name), async (progress) => {
     // (the Deep built the first time, a share of the bar; its pipelines handed over and waited for, as a house's folk)
     if (!G.arena.roomIsBuilt(DEEP)) {
-      await G.arena.buildRoom(DEEP);
+      await sayingStep(SAYS.room, () => G.arena.buildRoom(DEEP));
       await AHEAD.handOver?.([G.arena.roomOf(DEEP).group]);
-      await pipelinesReady(PIPELINES_MOST);
+      await sayingStep(SAYS.shaders, () => pipelinesReady(PIPELINES_MOST, (share) => progress(0.1 + 0.3 * share)));
     }
     progress(0.4);
-    await warmFoes(['deepstone', 'sentinel'], (share) => progress(0.4 + 0.6 * share));
+    await sayingStep(SAYS.boss, () =>
+      warmFoes(['deepstone', 'sentinel'], (share) => progress(0.4 + 0.6 * share)));
   });
   if (TRIAL_HOLD.readyFirst) {
     await ready();

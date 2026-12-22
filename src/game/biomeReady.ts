@@ -4,7 +4,9 @@
 // S307-J274, HHKG-FKD9). A run in it waits for it (`beginRun` in main.ts), a co-op guest's too before it joins.
 import { G } from '../state';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
+import { PORTAL_AT, VILLAGE_OBJECTS } from '../data/village';
 import { readyStep } from './readyingSteps';
+import { SAYS } from './readyingWords';
 import { biomeWarm, fightFoesBuilt, handBiomeOver, warmBiome } from './warmup';
 import { isWarm, needShare, readyingWhile, want, warmed, type Progress } from './warm';
 import { AHEAD } from '../engine/pipelinesAside';
@@ -32,8 +34,15 @@ export const biomeReady = (id: BiomeId): boolean => G.arena.biomeBuilt(id) && bi
 /** the readyings under way, by biome */
 const readying = new Map<BiomeId, Promise<void>>();
 
-// (no fight draws the village: left out of the engine's walk of the scene as one is readied, and through it)
-AHEAD.passedOver = () => (readying.size || G.mode === 'run' ? G.arena.villagePlaces : null);
+const PORTALS = VILLAGE_OBJECTS.filter((object) => object.use === 'portal');
+/** Whether the hero stands at a portal, a fight about to be asked for (none stands anywhere yet as the game loads). */
+function atPortal(): boolean {
+  const pos = (G.player as typeof G.player | undefined)?.pos;
+  return !!pos && PORTALS.some(({ at: [x, z] }) => Math.hypot(pos.x - x, pos.z - z) < PORTAL_AT);
+}
+// (no fight draws the village: left out of the engine's walk of the scene as one is readied, and through it, and as he
+// comes to a portal: a house's layers asked for as he stood there were compiling at the press, 1.7 s of a return's bar)
+AHEAD.passedOver = () => (readying.size || G.mode === 'run' || atPortal() ? G.arena.villagePlaces : null);
 
 /**
  * Biome `id` built, its pipelines asked for, and the fight's warm-up with it where it's still cold, `progress` told how
@@ -51,7 +60,7 @@ async function fightAndGround(id: BiomeId, seed: number | undefined, progress: P
       built = share;
       glide = glideMs;
       tell();
-    }, seed));
+    }, seed), SAYS.ground(id));
     if (seed !== undefined) {
       await afterFrame();
       await readyStep(`${id} props rolled`, () => G.arena.rollProps(seed));
@@ -63,7 +72,7 @@ async function fightAndGround(id: BiomeId, seed: number | undefined, progress: P
       readyBiomeMinimapFloor(id);
       await afterFrame();
       readyBiomeMinimapArena(id);
-    });
+    }, SAYS.map);
     built = 1;
     glide = 0;
   };

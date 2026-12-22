@@ -177,8 +177,17 @@ export function bootRecording({ mark, stallBlow, stallLobby, blinkExit, blinkFra
     if (!width || style.transform === 'none') return null;
     return 1 + new DOMMatrixReadOnly(style.transform).m41 / width;
   };
+  // The fight's loading bar as its page tells the engine to fill it: a build that says how it drew it
+  // (`src/ui/readyingDrawn.ts`) is read by its own word instead (`stopBootRecording`).
+  record.fightBar = [];
+  const readFightBar = (now) => {
+    const bar = document.getElementById('readying');
+    if (!bar?.classList.contains('on')) return;
+    record.fightBar.push({ at: now, bar: Number(bar.style.getPropertyValue('--p')) || 0 });
+  };
   const tick = (now) => {
     record.frames.push({ at: now, ms: now - last, tip: false, bar: barShare() });
+    readFightBar(now);
     last = now;
     if (!record.stopped) requestAnimationFrame(tick);
   };
@@ -393,12 +402,15 @@ export function stopBootRecording() {
   const readiedAhead = performance.getEntriesByType('mark')
     .filter((entry) => entry.name.startsWith('fight in the '))
     .map((entry) => ({ name: entry.name, at: entry.startTime }));
+  // (each loading bar before a fight as it was drawn, the longest it stood still: `src/ui/readyingDrawn.ts`)
+  const barsDrawn = performance.getEntriesByName('bar drawn')
+    .map((entry) => ({ at: entry.startTime, ...entry.detail }));
   const begun = performance.getEntriesByName('run begun').map((entry) => entry.startTime);
   const inRunAt = begun.find((at) => at >= (pressed ?? ran ?? Infinity)) ?? null;
   const paint = Object.fromEntries(paints);
-  const { goneAt = null, sparkAt, glides, origin, blinks, under } = record;
+  const { goneAt = null, sparkAt, glides, origin, blinks, under, fightBar } = record;
   const ends = { exit, goneAt, sparkAt, glides, origin, blinks, under, warm, pressed, ran, pressedWhat };
-  const fight = { readySteps, readiedAhead, pipelines, inRunAt };
+  const fight = { readySteps, readiedAhead, pipelines, inRunAt, barsDrawn, fightBar };
   return { start, frames, changes: [], phases, longTasks, paint, files, maps, ...ends, warmUps, ...fight };
 }
 

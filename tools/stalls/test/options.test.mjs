@@ -45,7 +45,7 @@ test('fills in the defaults', () => {
     links: false,
     before: null,
     read: null,
-    bootTime: false, bootVideo: false, coldReturn: false, restart: false, covered: false,
+    bootTime: false, bootVideo: false, fightVideo: false, coldReturn: false, restart: false, covered: false,
     warmBehind: false,
     stay: false,
     untraced: false,

@@ -555,6 +555,10 @@ export async function pipelinesAside<T>(boot: () => Promise<T>): Promise<T> {
   }
 }
 
+/** The pipelines a loading bar waits for now, or waited for last (`pipelinesReady`): how many of them are compiled, of
+ *  how many. What the line under the bar counts (game/readyingWords.ts). */
+export const WAITED = { done: 0, of: 0 };
+
 /** the shortest a wait is logged from (ms) */
 const NOTED_FROM = 400;
 
@@ -562,21 +566,27 @@ const NOTED_FROM = 400;
  * Resolves once no pipeline is compiling, or after `most` ms (a loading bar waits for what its place draws with),
  * or once the loading screens' waits together have used their budget (`PIPELINES.waitLeft`): each waited up to
  * 15 s, a boot's four 48 s in all on a desktop whose GPU's process was slow to compile, where the lobby shown with
- * a thing or two a few frames late is the lesser harm. A long wait is logged with what it waited for.
+ * a thing or two a few frames late is the lesser harm. A long wait is logged with what it waited for. `tell` hears
+ * the share of them done as it grows (told nothing, the fight's bar stood at 52% for 2 to 4 s, from play: "progress
+ * bar froze up for a couple of sec in the middle").
  */
-export async function pipelinesReady(most: number): Promise<void> {
+export async function pipelinesReady(most: number, tell?: (share: number) => void): Promise<void> {
   const began = performance.now();
   const until = began + Math.min(most, PIPELINES.waitLeft);
   const { made, compiling: compilingThen } = PIPELINES;
-  let peak = compilingThen;
-  let lastLeft = compilingThen;
+  WAITED.done = 0;
+  WAITED.of = compilingThen;
   await new Promise<void>((done) => {
     const look = (): void => {
       const left = PIPELINES.compiling;
-      if (left > peak) peak = left;
-      if (PIPELINES.booting && peak > 0 && left !== lastLeft) {
-        lastLeft = left;
-        AHEAD.progress?.((peak - left) / peak);
+      const compiled = Math.max(WAITED.done, WAITED.of - left);
+      const moved = compiled !== WAITED.done;
+      WAITED.done = compiled;
+      // (more asked for meanwhile are waited for too: what's done stays done)
+      WAITED.of = Math.max(WAITED.of, compiled + left);
+      if (moved) {
+        if (PIPELINES.booting) AHEAD.progress?.(compiled / WAITED.of);
+        tell?.(compiled / WAITED.of);
       }
       if (left === 0 || performance.now() >= until) done();
       else setTimeout(look, 30);

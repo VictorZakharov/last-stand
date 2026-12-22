@@ -109,9 +109,6 @@ const staysAtOnce = (visit, options) => options.stay && visit !== VISITS[0];
  *  every hero for the hall it opens on, and a return's heroes are cold till something needs them. */
 const changesHero = (visit, options) => options.changeHero && visit !== VISITS[0];
 
-/** Whether `visit` walks to its portal before it presses Start (`--walk-in`): the return alone, as a first visit has
- *  its hero to choose. */
-const walksIn = (visit, options) => options.walkIn && visit !== VISITS[0];
 
 /** How long the walk to a portal may take before he's sent again (ms: some 7 s from where he stands), how many times
  *  he's sent, and how long the training takes to go once it's skipped: sent while its card was still up, he never set
@@ -119,6 +116,30 @@ const walksIn = (visit, options) => options.walkIn && visit !== VISITS[0];
 const WALK_IN_MS = 15_000;
 const WALK_IN_TRIES = 2;
 const SKIPPED_MS = 500;
+
+/** how long into the run the fight's clip goes on (ms): the bar gone and the run shown */
+const FIGHT_CLIP_MS = 1500;
+
+/** The fight started, once its programs are warm, and watched `RUN_WATCHED_MS`; with `clip`, filmed from the press into
+ *  the run and written beside the picture (`end-N-fight-loading.mp4`, at normal speed). */
+async function fightStarted(page, clip, picture) {
+  const film = clip ? await startFilm(page, { full: true }) : null;
+  await page.evaluate(startIfCold);
+  await page.waitForFunction(fightWarm, null, { timeout: WARM_TIMEOUT_MS, polling: 250 });
+  await page.evaluate(startRun);
+  if (film) {
+    await page.waitForTimeout(FIGHT_CLIP_MS);
+    await writeClip(await film.stop(), picture.end, '-fight-');
+  }
+  await page.waitForTimeout(RUN_WATCHED_MS);
+}
+
+/** `frames` (`startFilm`'s) written as a normal-speed video beside `beside`, named after it with `suffix`. */
+async function writeClip(frames, beside, suffix) {
+  const { writeLoading } = await import('../lab/node/loadingFilm.mjs');
+  const { dir, name } = parse(beside);
+  await writeLoading([[{ filePrefix: name + suffix }, { frames }]], dir);
+}
 
 /** The hero sent to `biome`'s portal by its name on the map, till its card shows. */
 async function walkedIn(page, biome, picture) {
@@ -210,11 +231,8 @@ async function bootTraced(browser, page, url, visit, options, picture, setRate) 
     else if (staysBehind(visit, options)) left = await warmedBehind(page);
     else if (changesHero(visit, options)) await hallOpened(page);
     else {
-      if (walksIn(visit, options)) await walkedIn(page, options.biome, picture);
-      await page.evaluate(startIfCold);
-      await page.waitForFunction(fightWarm, null, { timeout: WARM_TIMEOUT_MS, polling: 250 });
-      await page.evaluate(startRun);
-      await page.waitForTimeout(RUN_WATCHED_MS);
+      if (options.walkIn) await walkedIn(page, options.biome, picture);
+      await fightStarted(page, options.fightVideo, picture);
     }
   }
   if (options.read) writeFileSync(picture.read, `${JSON.stringify(await page.evaluate(options.read), null, 1)}\n`);
@@ -223,11 +241,9 @@ async function bootTraced(browser, page, url, visit, options, picture, setRate) 
   const shots = options.film ? await film.stop() : [];
   await setRate(1);
   if (clip) {
-    const { writeLoading } = await import('../lab/node/loadingFilm.mjs');
-    const { dir, name } = parse(picture.end);
     const frames = clip.filter(frame => frame.wall >= record.origin);
     if (!frames.length) throw new Error('No compositor frames for the loading clip');
-    await writeLoading([[{ filePrefix: name + '-' }, { frames }]], dir);
+    await writeClip(frames, picture.end, '-');
   }
   await viewForPicture(page, options.view);
   if (options.before) writeBefore(await page.evaluate(options.before), picture.read);

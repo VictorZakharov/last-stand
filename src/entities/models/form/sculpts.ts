@@ -10,6 +10,7 @@ export const SCULPTED_KINDS: string[] = Object.keys(import.meta.glob('../sculpts
 
 /** the workers at once: they share the loading's cores with the maps', the heads' and the hands' */
 const AT_ONCE = 3;
+let atOnce = AT_ONCE;
 
 const made = new Map<string, Map<string, Geometry>>();
 const coming = new Map<string, Promise<void>>();
@@ -44,12 +45,25 @@ export const sculptCome = (kind: string): boolean => come.has(kind) || !SCULPTED
 /** Every kind's, begun. */
 export const preloadSculpts = (): Promise<void> => Promise.all(SCULPTED_KINDS.map(sculptReady)).then(() => undefined);
 
-async function inTurn(work: () => Promise<void>): Promise<void> {
-  if (running >= AT_ONCE) await new Promise<void>((go) => { queue.push(go); });
+/** The foes are waited for, under the fight's bar: every kind still queued begun now, a worker each while the device
+ *  has cores for them. Three at a time, the last kinds' pieces came 4.8 s after a first visit's Start. */
+export function hurrySculpts(): void {
+  atOnce = Math.max(AT_ONCE, (navigator.hardwareConcurrency ?? 0) - 2);
+  while (queue.length && running < atOnce) begin();
+}
+
+/** the next in the queue begun, its place taken as it's let go */
+function begin(): void {
   running++;
+  queue.shift()!();
+}
+
+async function inTurn(work: () => Promise<void>): Promise<void> {
+  if (running < atOnce) running++;
+  else await new Promise<void>((go) => { queue.push(go); });
   await work();
   running--;
-  queue.shift()?.();
+  if (queue.length && running < atOnce) begin();
 }
 
 function sculptApart(kind: string): Promise<void> {

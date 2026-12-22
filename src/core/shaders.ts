@@ -95,7 +95,7 @@ const PIPELINES_WAIT_MOST = 15000;
  */
 export async function warmUp(_renderer: unknown, _scene: World, _camera: Camera, _target: unknown, how: WarmUp = {}): Promise<WarmedUp> {
   await AHEAD.handOver?.([...(how.drawn ?? []), ...(how.objects ?? []), ...(how.swap ? [how.swap.show] : [])]);
-  await pipelinesReady(PIPELINES_WAIT_MOST);
+  await pipelinesReady(PIPELINES_WAIT_MOST, how.progress);
   // (left as a warm-up leaves it: what it shows to draw, hidden again)
   how.hide?.();
   how.progress?.(1);

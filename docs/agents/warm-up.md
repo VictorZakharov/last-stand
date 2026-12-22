@@ -22,12 +22,36 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
   `PORTAL_NEAR` (30 m, `data/village.ts`) before it, some 4 s of his walk: the fight's shaders are asked for, then its
   foes and its battleground are built behind the village in the room its frames leave (`wantedSoon` in `behind.ts`).
   What isn't done as he presses Start is finished under the bar.
+- **The battle's shaders are asked for behind the lobby from its reveal on, a compile's at a time**
+  (`askBattleShadersBehind` in `game/battleShaders.ts`): once the yard's skills are asked for and while fewer than two
+  pipelines compile, so the browser's threads are left the lobby's own; the portal's approach asks for what's left.
+  Asked for only from the approach, 4 to 7 s before the press, a first visit's bar waited 3.3 s more for them on the
+  owner's PC (trace Q3GQ-HMGS, from play: "readying crypt still took a while"), after 18 s in the hall and the village.
+- **A fight wanted now has every foe's sculpt worker at once** (`hurrySculpts` in `models/form/sculpts.ts`, two of the
+  device's cores left free): three at a time, as behind the loading, a first visit that pressed Start at once waited
+  4.9 s for the last foes' pieces, and 2.4 with all eight begun (this PC half busy with other work both times).
+  Each foe is built as its own pieces come (`nextPart` in `game/warmup.ts`), not in the roster's order: in order, the
+  bar's line stood at "Building the foes: 1 of 8" for 2.5 s and then said 7.
+- **By a portal the village is asked for nothing more** (`atPortal` in `game/biomeReady.ts`, `PORTAL_AT` 12 m): the
+  houses not looked at yet, handed over as the hero stood at a portal, had their pipelines compiling at the press, and
+  the forest's bar waited 2.2 s for them.
+- **A wait on the GPU's process tells how far it is** (`pipelinesReady`'s `tell`, `WAITED` the count the line under
+  the bar reads). Told nothing, the fight's bar stood at 52% for 2 to 4 s (from play: "main issue is that progress bar
+  froze up for a couple of sec in the middle, it should not happen"). Counting isn't enough alone: pipelines that share
+  a compile are done together, seconds apart, so the bar also creeps on between (`ui/readyingPace.ts`,
+  `ui-loading.md`). A new step of a readying takes its words from `game/readyingWords.ts` (`readyStep`'s `says`, or
+  `sayingStep` where it isn't timed).
 - **What a browser compiles whole is a module's fragment stage for each set of constants**, 1 to 5 s apiece, and every
   other pipeline of it is then a millisecond (`engine/compileOnce.ts`). `game/battleShaders.ts` asks for the battle's
   each way it's laid down (solid, added, a crowd's one mesh, both windings) by a stand-in material, before there is
   anything to draw: asked for by the foes and the ground as they were built, the last came 5 s after the press. A
-  stand-in cuts (`alphaTest`), or it compiles `fs_solid` and nothing meets it. A new way of laying a battle look down
-  is a line there: `npm run stalls -- --scenario boot --cold-return --walk-in` lists each pipeline made late.
+  stand-in cuts (`alphaTest`), or it compiles `fs_solid` and nothing meets it. **The browser keeps a compile a while,
+  no more**: the foes' shots shared the yard's skills' and were asked for only at the press, and on a visit that had
+  lingered in the village they met it thrown out and compiled it again, 3.6 s of a 4.6 s bar. So every pipeline a fight
+  draws with is asked for there, beside those it shares a compile with, and none after the press. A new way of laying a
+  battle look down, or a skill's look the fight alone draws, is a line there: `npm run stalls -- --scenario boot
+  --walk-in --seconds 5 --biome crypt` (and `forest`) lists each pipeline made late and says how many were first
+  asked for after the press, which should be none.
 - **The foes, the ground and their pipelines are readied side by side** (`fightAndGround` in `game/biomeReady.ts`): one
   after another, the page stood idle through both waits for the GPU's process.
 - **Everything built for a fight is a generator, a small piece a step** (`kindAhead`, `placeSteps`, the bakes, the
