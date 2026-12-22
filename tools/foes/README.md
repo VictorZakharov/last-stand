@@ -9,7 +9,7 @@ npm run foes                                          # every foe pictured, a sh
 npm run foes -- brute --watch                         # one foe, pictured again on each save (4 to 14 s a round)
 npm run foes -- brute --parts                         # each piece's triangles and the time it takes to sculpt
 npm run foes -- mossback --without moss,stones        # those pieces left out: which piece is that stray patch?
-npm run foes -- colossus --act slam,walk,die          # its moments through each, a strip an action
+npm run foes -- colossus --act slam,walk,die          # its moments through each, a strip an action (`open`: its weak spot; with `--close`, of that spot)
 npm run foes -- cantor --close 0.4,5.8,0.6,0.5        # a close look: the point (m, at its size) and how wide
 npm run foes -- bosses                                # every boss
 npm run foes -- brute --webgl2                        # drawn by the WebGL2 renderer, into out/webgl2/
@@ -22,6 +22,8 @@ npm run foes -- brute witch --refs .tmp/foe-refs \
 - The pictures are `out/<foe>-studio-<view>.png` (front, quarter, side, back, above, head, headside), the sheets
   `out/<foe>-body.png` and `out/<foe>-head.png`. The cameras and the light are the lab's `foelook`'s
   (`tools/lab/page/foeFrames.ts`), so the two compare.
+- A piece with a number in it that isn't one, or with faces wound against their own normals, is said as `FAULT <piece>`
+  each time it's sculpted (`faults.ts`): drawn, the first is a hole and the second its own inside.
 - `--refs` takes `<folder>/<foe>/head.png`, `headside.png`, `quarter.png` and `sheet.png`. With a `sheet.png` each
   view's outline is laid on the reference's (`outlines.mjs`): the share they have in common, both drawn over each other
   (`out/<foe>-outlines.jpg`), and how wide each is at thirteen heights, in metres to put straight in the sculpt. The

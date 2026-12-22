@@ -11,8 +11,10 @@ import * as pbr from '../../../src/core/pbr';
 import { PRELOAD, RECIPES, recipeKey, type PBRData, type RecipeName } from '../../../src/core/pbr';
 import { seamsOf, withRamp, type EdgeStep } from './mapSeams';
 
+type Job = (typeof PRELOAD)[number];
+
 export interface MapsOptions {
-  /** the recipes made, by name (every one `PRELOAD` lists by default) */
+  /** the recipes made, by name (every one by default) */
   maps?: string[];
   /** how many times each is made: its time is the fastest */
   runs: number;
@@ -32,6 +34,8 @@ interface Made {
   means: { albedo: number; rough: number };
 }
 
+/** the maps made as a boss's wave loads it (`readyMap`), never at the boot: made and held to the same checks */
+const WITH_THEIR_WAVE: Job[] = [['charcoal', []], ['needles', []], ['rootWood', []]];
 /** the maps no surface repeats: a face is painted on its head's grid once */
 const NOT_REPEATED: RecipeName[] = ['face'];
 
@@ -71,13 +75,15 @@ function meansOf(data: PBRData): Made['means'] {
   return { albedo: albedo / count, rough: rough / count };
 }
 
-/** The jobs `options.maps` names, in `PRELOAD`'s order (every one by default); an error for a name it lacks. */
-function jobsOf(options: MapsOptions): (typeof PRELOAD)[number][] {
-  if (!options.maps?.length) return PRELOAD;
-  const known = new Set<string>(PRELOAD.map(([name]) => name));
+/** The jobs `options.maps` names, in `PRELOAD`'s order, then the bosses' (every one by default); an error for a name
+ *  neither has. */
+function jobsOf(options: MapsOptions): Job[] {
+  const jobs = [...PRELOAD, ...WITH_THEIR_WAVE];
+  if (!options.maps?.length) return jobs;
+  const known = new Set<string>(jobs.map(([name]) => name));
   const unknown = options.maps.filter((name) => !known.has(name));
   if (unknown.length) throw new Error(`lab: maps: no map named ${unknown.join(', ')} (${[...known].join(', ')})`);
-  return PRELOAD.filter(([name]) => options.maps!.includes(name));
+  return jobs.filter(([name]) => options.maps!.includes(name));
 }
 
 /** `name(args)` made `runs` times: the last one's data and the fastest time (ms, the browser's own clock). */

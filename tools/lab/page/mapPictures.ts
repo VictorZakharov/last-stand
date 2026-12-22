@@ -46,6 +46,8 @@ const GROUPS: Record<RecipeName, string> = {
   soil: 'ground',
   moss: 'ground',
   wood: 'wood',
+  rootWood: 'wood',
+  needles: 'ground',
   boards: 'wood',
   floorboards: 'wood',
   hammered: 'metal',

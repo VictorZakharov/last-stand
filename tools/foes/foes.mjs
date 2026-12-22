@@ -150,6 +150,9 @@ async function pictureFoe({ page, errors }, foe, { refs, parts, webgl2, without,
   for (const { name, holes } of holed) {
     console.log(`  HOLES ${name}: ${holes.length}, ${holes.slice(0, 6).map(saidHole).join('; ')}`);
   }
+  for (const { name, faults } of read.pieces) {
+    if (faults.length) console.log(`  FAULT ${name}: ${faults.join('; ')}`);
+  }
   for (const line of outlines) console.log(`  ${line}`);
   console.log(`  ${sheets.map((file) => relative(ROOT, file)).join('  ')}`);
 }

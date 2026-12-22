@@ -63,7 +63,7 @@ export interface FoePictured {
   bytes: number;
   /** how wide, high and deep it stands as pictured (m) */
   stands: [number, number, number];
-  pieces: { name: string; triangles: number; holes: Hole[]; ms: number }[];
+  pieces: { name: string; triangles: number; holes: Hole[]; faults: string[]; ms: number }[];
   took: Record<string, number>;
 }
 
@@ -99,7 +99,7 @@ async function sculpted(kind: string, without: string[]): Promise<FoePictured['p
   const work = async (): Promise<void> => {
     const worker = new Worker(new URL('./pieces.worker.ts', import.meta.url), { type: 'module' });
     for (let name = left.shift(); name; name = left.shift()) {
-      const { piece, holes = [], ms, error } = await new Promise<PieceMade>((done, fail) => {
+      const { piece, holes = [], faults = [], ms, error } = await new Promise<PieceMade>((done, fail) => {
         worker.onmessage = ({ data }) => done(data);
         worker.onerror = (event) => fail(new Error(event.message));
         worker.postMessage({ kind, name } satisfies PieceAsked);
@@ -108,7 +108,7 @@ async function sculpted(kind: string, without: string[]): Promise<FoePictured['p
       if (without.includes(name)) piece.index = new Uint32Array(3);
       made[name] = piece;
       const corners = piece.index?.length ?? piece.attributes.position.array.length / 3;
-      told.push({ name, triangles: corners / 3 * (list[name].twin ? 2 : 1), holes, ms });
+      told.push({ name, triangles: corners / 3 * (list[name].twin ? 2 : 1), holes, faults, ms });
     }
     worker.terminate();
   };
@@ -133,10 +133,14 @@ const AT_REST = 0.6;
 /** how much more than its body an action's frame takes in */
 const REACHING = 1.35;
 
-/** `model` through action `act`, a picture a moment: an attack's name, `walk` (a stride and a half) or `die`. */
-async function acted(scene: World, model: Model, frame: Frame, act: string): Promise<Record<string, string>> {
-  const shot = framedFrom({ ...frame, wide: frame.wide * REACHING, high: frame.high * REACHING })
-    .filter(({ name }) => name === 'quarter');
+/** `model` through action `act`, a picture a moment: an attack's name, `walk` (a stride and a half), `die` or `open` (a
+ *  boss's weak spot bared); of the close-up asked for where `near`. */
+async function acted(
+  scene: World, model: Model, frame: Frame, act: string, near: boolean,
+): Promise<Record<string, string>> {
+  const wider = near ? 1 : REACHING;
+  const shot = framedFrom({ ...frame, wide: frame.wide * wider, high: frame.high * wider })
+    .filter(({ name }) => name === (near ? 'hand' : 'quarter'));
   const pictures: Record<string, string> = {};
   let t = 1;
   const step = (state: Partial<AnimState>): void => {
@@ -148,6 +152,7 @@ async function acted(scene: World, model: Model, frame: Frame, act: string): Pro
     for (; share < moment; share += STEP / PLAYED) {
       if (act === 'walk') step({ move: 1, phase: share * Math.PI * 3 });
       else if (act === 'die') step({ dead: share });
+      else if (act === 'open') step({ boss: { phase: 0, weak: 1, warded: false } });
       else step({ action: { name: act, t: share, hit: HIT } });
     }
     scene.updateMatrixWorld(true);
@@ -179,7 +184,7 @@ export async function picture(kind: string, { without = [], close, acts = [] }: 
   const { triangles } = countsOf(model.root);
   const bytes = bytesOf(model.root);
   const size = boundsOf(model.root).getSize(new Vec3());
-  for (const act of acts) acting[act] = await acted(scene, model, frame, act);
+  for (const act of acts) acting[act] = await acted(scene, model, frame, act, !!close);
   scene.remove(model.root);
   model.dispose();
   return { pictures, acting, triangles, bytes, stands: [size.x, size.y, size.z], pieces, took };

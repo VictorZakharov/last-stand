@@ -1360,7 +1360,7 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
   #243's mid-fight rubble shadow and #268's arms' pass lit by another count. The engine lights by a pool of
   uniforms, its pipelines alike whatever the lights.)
 - `maps`: the game's procedural maps (`page/maps.ts`; `--maps forestFloor,steel`, every one `PRELOAD` lists in
-  `src/core/pbr.ts` by default), each made on the page as a loading worker makes it, `--runs` times (its time the
+  `src/core/pbr.ts` and those made with a boss's wave, `WITH_THEIR_WAVE`, by default), each made on the page as a loading worker makes it, `--runs` times (its time the
   fastest, by the browser's own clock), with a digest of its pixels and of a face's grid. A map made faster must
   keep every pixel: with `--ab` each digest must be main's, the times side by side. A map a surface repeats must
   tile (`page/mapSeams.ts`): each edge (the last column against the first, the last row the first) is read on the
