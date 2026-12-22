@@ -22,6 +22,25 @@ replaceWith('display.ts', [
   'core/seeThrough', 'core/sight', 'ui/damageMeter', 'ui/overlay/bars', 'ui/overlay/glyphs', 'ui/overlay/layer',
 ]);
 replaceWith('foeBodies.ts', ['headless/swap/entities/models/hulls', 'headless/swap/entities/models/index']);
+replaceWith('heroLoadout.ts', ['loot/loadout']);
+replaceWith('heroLooks.ts', [
+  'core/input', 'entities/floatPose', 'entities/heldMap', 'entities/heroEmote', 'entities/heroLights',
+  'entities/heroReading', 'entities/landPose', 'entities/models/armor', 'entities/models/farDetail',
+  'entities/models/head', 'entities/models/heroAsOne', 'entities/poseApart', 'entities/posePace', 'entities/scenePose',
+  'entities/sitting',
+  'furniture/game/bedRest', 'furniture/game/copperStill', 'furniture/game/recital', 'game/challengeReward',
+  'game/drinkChoice', 'game/hollisQuest', 'game/hourglass', 'game/keyTakers', 'loot/earnedSkills', 'net/heroColour',
+  'perf/recorder', 'ui/dialogs', 'ui/kit/motion', 'world/walkPath', 'world/wordwatchSeats',
+]);
+replaceWith('skillLooks.ts', [
+  'core/eyesEffects', 'core/sounds/snarebloom', 'entities/models/scarecrow', 'fx/aimLaser', 'fx/castMarker',
+  'fx/cinder', 'fx/firestorm', 'fx/floorPatch', 'fx/glintMotes', 'fx/mageSeals', 'fx/mageStreams', 'fx/rangerWind',
+  'fx/stormArc', 'fx/stormCharge', 'fx/stuckArrows', 'fx/warriorLight', 'ui/overlay/outline',
+]);
+replaceWith('skills.ts', ['combat/skills/index']);
+// (all a hero's code reads of the arena's builder is the floor)
+replaceWith('../../src/world/ground.ts', ['world/arena']);
+replaceWith('unplayed.ts', ['combat/boltSwat', 'combat/colossusState', 'combat/skills/colossusActions']);
 
 // The library exposes every tree through one lookup table. Keep the entries used by either arena.
 // If an arena starts choosing a preset dynamically, keep the complete table until we know its choices.
@@ -63,7 +82,16 @@ function bossesAtHand(code: string): string {
 /** The leg IK's class exchanged for legs.ts, the gait and the look at a target kept as they are. */
 const legsUnplanted = (code: string, id: string) => swapped(code, id, 'legs.ts', 'LegIK');
 const poolsUndrawn = (code: string, id: string) => swapped(code, id, 'pools.ts', 'AdditivePool');
+const arrowsUnmade = (code: string, id: string) => swapped(code, id, 'skillLooks.ts', 'arrowGeometry');
 const skullsUnmade = (code: string, id: string) => swapped(code, id, 'skulls.ts', 'parts', 'readyBeltSkulls', 'skullRest');
+
+/** A body's drifting motes start alike in every body of its kind, not each from the next seed: a body built again from
+ *  a save would start from another than it did (freeze.ts writes what changed since it was built). They're only drawn. */
+function motesAlike(code: string, id: string): string {
+  const seed = /mulberry\((\w+Seed)\+\+\)/;
+  if (!seed.test(code)) throw new Error(`${id} seeds its motes another way now`);
+  return code.replace(seed, 'mulberry($1)');
+}
 
 /** The module's classes and functions `names` taken from `file` of this folder instead. */
 function swapped(code: string, id: string, file: string, ...names: string[]): string {
@@ -96,7 +124,9 @@ export function omitPresentation(): Plugin {
       if (source.endsWith('/src/entities/bosses.ts')) return bossesAtHand(code);
       if (source.endsWith('/src/entities/models/ik.ts')) return legsUnplanted(code, id);
       if (source.endsWith('/src/fx/effects.ts')) code = poolsUndrawn(code, id);
+      if (source.endsWith('/src/entities/models/bow.ts')) return arrowsUnmade(code, id);
       if (source.endsWith('/src/entities/models/beltSkull.ts')) code = skullsUnmade(code, id);
+      if (/\/src\/entities\/models\/(sporecaller|witch)\.ts$/.test(source)) code = motesAlike(code, id);
       code = bodyAlone(code, id) ?? code;
       const fields = source.includes('/src/data/foes/') ? ['note', 'trophy']
         : source.includes('/src/data/classes/') ? ['desc', 'tagline', 'hall']

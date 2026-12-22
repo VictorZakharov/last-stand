@@ -30,7 +30,8 @@ const result = {
   joins, start, loading, seconds: load.ticks.length / TICK_RATE, setup: load.busiest(), combat: load.busiest(loading + TICK_RATE), saved,
   write: middle(wrote) - middle(stepped), heap: process.memoryUsage().heapUsed,
   sends: { ...load.sends, second: load.sends.count / (load.ticks.length / TICK_RATE) },
-  groups: load.groups.map(({ biome, most, worlds, held }) => ({ biome, most, worlds: worlds.length, held: held.size })),
+  groups: load.groups.map(({ biome, most, worlds, held, aiWords }) => (
+    { biome, most, worlds: worlds.length, held: held.size, ai: aiWords.length })),
 };
 if (recover) {
   load.active = false;
@@ -38,16 +39,20 @@ if (recover) {
   const [first] = load.groups;
   while (load.save(first).ticks % TICK_RATE !== TICK_RATE - 1) await load.tick();
   const memory = JSON.stringify(load.room.memory);
-  for (const group of load.groups) group.worlds.length = 0;
+  for (const group of load.groups) group.worlds.length = group.aiWords.length = 0;
   const child = fileURLToPath(new URL('./patchResume.mjs', import.meta.url));
   const resumed = JSON.parse(execFileSync(process.execPath, [child, JSON.stringify(groups)], {
     input: memory, encoding: 'utf8', timeout: 30000,
   }));
   for (let i = 0; i < resumed.ticks + TICK_RATE; i++) await load.tick();
   for (const [index, group] of load.groups.entries()) {
-    const worlds = resumed.worlds[index];
+    const same = (told, uninterrupted, what) => assert.deepEqual(told,
+      JSON.parse(JSON.stringify(uninterrupted.slice(0, told.length))), `recovered ${what} changed`);
+    const worlds = resumed.worlds[index], aiWords = resumed.aiWords[index];
     assert.ok(worlds.length >= 20, 'the recovered fight went on');
-    assert.deepEqual(worlds, JSON.parse(JSON.stringify(group.worlds.slice(0, worlds.length))), 'recovered worlds changed');
+    assert.ok(aiWords.length >= 20 * Math.min(1, group.ai), 'the recovered AI heroes played on');
+    same(worlds, group.worlds, 'worlds');
+    same(aiWords, group.aiWords, 'AI heroes');
   }
   result.recovery = { bytes: Buffer.byteLength(memory), ...resumed, worlds: resumed.worlds.map((list) => list.length) };
 }

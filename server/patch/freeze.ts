@@ -5,7 +5,7 @@
 //
 // A row can only name what this file knows how to make again. Anything else is a `problem`: the save is refused, the
 // last good one stays, and the tests fail on it.
-import { Geometry, Material, Mesh, Node, Texture } from '../../src/engine/api/index.ts';
+import { Geometry, InstancedMesh, Material, Mesh, Node, Texture } from '../../src/engine/api/index.ts';
 import { WatchedEuler, WatchedQuat, WatchedVec3 } from '../../src/engine/api/scene/watched.ts';
 import type { Model } from '../../src/types';
 import { Wall } from '../../src/world/wall.ts';
@@ -74,6 +74,9 @@ let things: Thing[] = [];
 interface Was { thing: Thing; at: number; was: unknown[]; keys: string[] }
 /** Of the arena's, those the fight may write to. */
 let kept: Was[] = [];
+/** The nodes among them that move, an AI hero's (made as the run is set to begin): nothing else of the arena does. */
+let moving: { node: Node; at: number; was: Place }[] = [];
+const moves = (node: Node | null): boolean => !!node && (node.userData.mover === true || moves(node.parent));
 
 /** Where each of the arena's own things was found, for a check to report. */
 const arenaNames = new WeakMap<Thing, string>();
@@ -95,6 +98,7 @@ export function* nameArena(slice = 6000): Generator<void> {
   numberOf = new WeakMap();
   things = [];
   kept = [];
+  moving = [];
   bodies = new WeakMap();
   const waiting: unknown[] = [...values, ...holders];
   for (let i = 0; i < lets.length; i += 2) waiting.push(lets[i]());
@@ -105,6 +109,7 @@ export function* nameArena(slice = 6000): Generator<void> {
     things.push(thing);
     // (a node's place is in its own fields, and its owner leads back to it)
     if (isPlace(thing)) continue;
+    if (thing instanceof Node && moves(thing)) moving.push({ node: thing, at: things.length - 1, was: placed(thing) });
     for (const held of holds(thing)) if (isThing(held)) waiting.push(held);
     if (done % slice === slice - 1) yield;
   }
@@ -298,17 +303,27 @@ class Freezer {
     return row;
   }
 
+  /** A node, or a mesh with what it's drawn by. One drawn many times over is its room for them: where each lies is
+   *  drawn alone. */
   private writeNode(node: Node): Cell[] {
-    const mesh = node instanceof Mesh;
-    if (node.constructor !== Node && node.constructor !== Mesh) this.problems.push(`${this.at}: a ${node.type} of the fight's own`);
+    const mesh = node instanceof Mesh, many = node instanceof InstancedMesh;
+    if (![Node, Mesh, InstancedMesh].includes(node.constructor as typeof Node)) {
+      this.problems.push(`${this.at}: a ${node.type} of the fight's own`);
+    }
     return ['n', this.moved(node, UNMOVED) ?? 0, node.name, this.cell(node.parent), this.cell(node.userData),
-      ...(mesh ? [this.cell(node.geometry), this.cell(node.material)] : [])];
+      ...(mesh ? [this.cell(node.geometry), this.cell(node.material)] : []),
+      ...(many ? [node.instanceMatrix.count] : [])];
   }
 
   /** A body: its kind, its parts that changed, the nodes that moved, and where it hangs. */
   private writeBody(body: Body): Cell[] {
     const root = body.nodes.find(({ node }) => node === (body.parts[0] as Model).root)!.node;
     const parts: Cell[] = [], nodes: Cell[] = [];
+    // (what one the pass left as it was holds is out of sight, and so out of the save)
+    for (const part of body.parts) {
+      if (typeof part !== 'function' || (part as Made).held) continue;
+      this.problems.push(`${body.kind}: a function that doesn't say what it holds: ${String(part).slice(0, 80)}`);
+    }
     for (const was of body.kept) {
       const now = this.content(was);
       if (now) parts.push(was.at, now);
@@ -355,6 +370,10 @@ class Freezer {
       if (names.length) this.at = arenaNames.get(was.thing)!;
       const now = this.content(was);
       if (now) out.changed.push([was.at, ...now]);
+    }
+    for (const { node, at, was } of moving) {
+      const now = this.moved(node, was);
+      if (now) out.changed.push([at, ...now]);
     }
     this.drain();
     this.writeWeak();
@@ -438,7 +457,9 @@ export function* thaw(save: Frozen, build: (kind: string) => Model): Generator<v
       case 'm': return new Map();
       case 's': return new Set();
       case 'l': return new (read(row[1]) as new () => Material | Texture)();
-      case 'n': return row.length > 5 ? new Mesh(blank) : new Node();
+      case 'n':
+        if (row.length > 7) return new InstancedMesh(blank, new Material(), row[7] as number);
+        return row.length > 5 ? new Mesh(blank) : new Node();
       case 't': return new ARRAYS[row[1] as number](row.length - 2);
       case 'b': return build(row[1] as string);
       case 'f': return undefined;
@@ -480,7 +501,11 @@ export function* thaw(save: Frozen, build: (kind: string) => Model): Generator<v
     }
   });
 
-  for (const [number, ...content] of save.changed) refill(things[number as number], content, read);
+  for (const [number, ...content] of save.changed) {
+    const thing = things[number as number];
+    if (thing instanceof Node) stand(thing, content);
+    else refill(thing, content, read);
+  }
   save.lets.forEach((cell, i) => (lets[i * 2 + 1] as (value: unknown) => void)(read(cell)));
   // (an entry of the arena's own that the fight took out is one the save doesn't name)
   for (const map of holders) if (isWeak(map)) for (const { thing } of kept) map.delete(thing);

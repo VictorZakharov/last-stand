@@ -1,5 +1,6 @@
 // The foes' models with their surface out (bodies.ts), and how far each body reaches as the game's own build
-// measures it (gameBodies.ts). Nothing here can be met by a ray, so a hero's shot reads a foe's circle and height.
+// measures it (gameBodies.ts). Nothing here can be met by a ray, so a hero's shot reads a foe's circle and height. The
+// AI heroes' own bodies are heroBodies.ts.
 import '../../src/entities/allFoes';
 import { MODEL_BUILDERS } from '../../src/entities/foeKit';
 import { inOneStep } from '../../src/entities/models/steps';
@@ -7,13 +8,14 @@ import type { HullHit, Reach } from '../../src/entities/models/hulls';
 import type * as Hulls from '../../src/entities/models/hulls';
 import type * as Models from '../../src/entities/models/index';
 import { nameBody } from './freeze.ts';
+import { heroBodies } from './heroBodies.ts';
 
 export type { HullHit, Reach };
 
 /** each model's reach at its own size, and the scale its root is built at */
 declare const __REACHES__: Record<string, Reach & { scale: number }>;
 
-export const MODELS: typeof Models.MODELS = MODEL_BUILDERS;
+export const MODELS: typeof Models.MODELS = Object.assign(MODEL_BUILDERS, heroBodies);
 export const buildModel: typeof Models.buildModel = (id) => {
   const builder = MODELS[id];
   if (!builder) throw new Error(`Patch builds no model "${id}"`);

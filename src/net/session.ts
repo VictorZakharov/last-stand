@@ -52,7 +52,7 @@ import { foeFire, foeFireShare } from '../combat/foeFire';
 
 import { setChatNet, chatNote, clearChat } from './chat';
 import { Departures, heroCount, leaderOf, type Departure } from './expeditions';
-import { aiHeroes, aiHeroesHandedOn, aiHeroSpecs, endAiHeroes, startAiHeroes } from '../game/aiHeroes';
+import { aiHeroes, aiHeroesHandedOn, aiHeroesTakenUp, aiHeroSpecs, endAiHeroes, startAiHeroes } from '../game/aiHeroes';
 import { aiLevelOf, type AiLevelId } from '../data/aiHeroes';
 import { fittestFirst, msOf, type Fitness } from './groupLeader';
 import { hearersOf } from './villageReports';
@@ -301,7 +301,8 @@ function arrange(from: string, party: string[], biome: BiomeId, wave: number, ta
   const mobs = versusOn() && !soloTable ? mobPlayers(party) : [];
   const ai = versusOn() && !soloTable ? Math.min(versusRoom.ai, VERSUS.heroes - party.length) : 0;
   if (aiLed && !mobs.includes(from)) return;
-  const fs = (patchBuild || party.length + mobs.length > 1) && !ai ? freeServer() : '';
+  // (a Patch room's server plays the AI heroes too: nothing else there simulates a fight)
+  const fs = patchBuild || (party.length + mobs.length > 1 && !ai) ? freeServer() : '';
   if (patchBuild && (!fs || soloTable)) {
     if (from === selfId()) chatNote(FULL_ROOM);
     else sendPeer({ t: 'departBusy', full: 1 }, from);
@@ -355,7 +356,8 @@ function groupStart(d: Departure): FightStart {
   const versus: FightStart['versus'] = d.mobs?.length ? {
     key: d.key, mobs: d.mobs.map(id => [id, id === selfId() ? session.tag : session.peers.get(id)?.tag ?? '']),
   } : undefined;
-  return { t: 'fight', biome: d.biome, wave: d.wave, seed: d.seed, training: false, party, ff: foeFire.share, versus };
+  return { t: 'fight', biome: d.biome, wave: d.wave, seed: d.seed, training: false, party, ff: foeFire.share, versus,
+    ai: d.ai, aiLevel: d.aiLevel };
 }
 
 function depart(d: Departure): void {
@@ -454,7 +456,7 @@ onMessages(['depart?', 'depart', 'returned', 'departBusy'], (m, from) => {
   if (from !== session.hostId || role.current !== 'guest') return;
   if (m.t === 'departBusy') return chatNote(m.full ? FULL_ROOM : 'That group is no longer available.');
   const d = m.d as Departure;
-  if (!d || (patchBuild && (!d.fs || !link?.isServer(d.fs) || d.ai?.length)) || typeof d.key !== 'string' || !BIOME_IDS.includes(d.biome) ||
+  if (!d || (patchBuild && (!d.fs || !link?.isServer(d.fs))) || typeof d.key !== 'string' || !BIOME_IDS.includes(d.biome) ||
       !Number.isSafeInteger(d.seed) || !Number.isSafeInteger(d.wave) ||
       !departures.reserve(d, () => true)) return;
   depart(d);
@@ -635,7 +637,7 @@ export async function hostRoom(tag: string, plan: RoomPlan = { kind: 'private', 
     want('partners');
     void warmed('partners').then(syncAway);
   }
-  if (patchBuild) plan = { ...plan, kind: 'private', password: '', server: true, friends: false, ai: 0 };
+  if (patchBuild) plan = { ...plan, kind: 'private', password: '', server: true, friends: false };
   const id = ++openingId;
   session.code = patchBuild ? '' : newCode();
   session.status = 'hosting';
@@ -746,7 +748,7 @@ function groupServerGone(): void {
 export function mobTeamFightsOn(): boolean {
   const d = active;
   if (aiHandOnFaults.endRun) return false;
-  return !!d && !d.party.length && !!d.mobs?.some((id) => id !== selfId() && departures.together(id, d.key));
+  return !!d && !d.fs && !d.party.length && !!d.mobs?.some((id) => id !== selfId() && departures.together(id, d.key));
 }
 
 /** the lab's canary alone: a mob team's leader leaving ends the AI heroes' run, as it did before */
@@ -756,11 +758,11 @@ export const aiHandOnFaults = { endRun: false };
  *  fight) whose mob player `gone` left the run or the room: he's off its mob team, and if he led it the next of it
  *  still in the run takes the fight on, his game driving the AI heroes and simulating the foes from where its copies
  *  stand (`fightHandedOn`, as a group's server gone hands it on), the others following it. Before, the run ended for
- *  the whole mob team as its leader left. Returns whether the fight was handed on (false: he led no such fight, or
- *  no one is left to take it). */
+ *  the whole mob team as its leader left. Returns whether the fight was handed on (false: he led no such fight, no
+ *  one is left to take it, or the room's server plays it). */
 function aiFightHandedOn(gone: string): boolean {
   const d = active;
-  if (!d || d.party.length || !d.mobs?.includes(gone) || gone === selfId()) return false;
+  if (!d || d.fs || d.party.length || !d.mobs?.includes(gone) || gone === selfId()) return false;
   const led = leaderOf(d) === gone;
   const rest = d.mobs.filter((id) => id !== gone && departures.together(id, d.key));
   const fighting = G.mode === 'run' && G.run && G.run.phase !== 'over' && aiHeroes().some((p) => p.inRun);
@@ -1086,6 +1088,9 @@ function onHello(from: string, m: Record<string, unknown>): void {
   hooks.changed();
 }
 
+/** what a Versus run's server tells of its possessions, and of the AI heroes it plays */
+const SERVER_TELLS = new Set(['aie', 'aip', 'vsm', 'vsn', 'vsx', 'vsy']);
+
 function onControl(from: string, m: Record<string, unknown>): void {
   if (isFightServer(from)) {
     if (patchBuild && from === simulator()) {
@@ -1096,7 +1101,9 @@ function onControl(from: string, m: Record<string, unknown>): void {
       if (m.t === 'fight-ready' || m.t === 'fight-resumed') {
         waitForFight(false);
         fightServer.run = String(m.run ?? '');
-        if (m.t === 'fight-resumed' && G.mode === 'run' && serverTakenUp(m)) actions.push({ t: 'died' });
+        if (m.t !== 'fight-resumed' || G.mode !== 'run') return;
+        if (serverTakenUp(m)) actions.push({ t: 'died' });
+        aiHeroesTakenUp(Array.isArray(m.down) ? m.down : []);
         return;
       }
     }
@@ -1104,7 +1111,7 @@ function onControl(from: string, m: Record<string, unknown>): void {
     if (!fight.server || from !== simulator()) return;
     if (m.t === 'foes') foesTold(m.list as SpawnEvent[]);
     else if (G.run?.duel) duelWord(m);
-    else if (active && m.k === active.key && ['vsy', 'vsn', 'vsx', 'vsm'].includes(String(m.t))) {
+    else if (active && m.k === active.key && SERVER_TELLS.has(String(m.t))) {
       hearerOf(m.t)?.(m, from, undefined);
     }
     return;

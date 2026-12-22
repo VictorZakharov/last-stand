@@ -3,38 +3,11 @@
 // (patchPages.mjs).
 import assert from 'node:assert/strict';
 import { press } from './patchPages.mjs';
+import { events, meanwhile, play, restart, standing, strike, wait } from './patchPlay.mjs';
 
-/** ticks run a real second: faster than the room's 30, so a wave takes seconds, and slow enough for pages to follow */
-const TICKS_A_SECOND = 120;
 const PROFILE = 'last-stand.profile.mage.v1';
-/** more life than any foe of a first wave */
-const BLOW = 1000;
 /** the place in a snapshot's run of the wave's foes left to fell */
 const REMAINING = 7;
-let blows = 1e6;
-
-const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-const events = ({ told }) => told.flatMap(({ ch, data }) => (ch === 'w' && data.x) || []);
-
-/** The room's ticks run until `reached` answers. */
-async function play(patch, reached, what) {
-  for (let ticks = 0; ticks < 3000; ticks++) {
-    const answer = reached();
-    if (answer) return answer;
-    await patch.server.tick(patch.room);
-    if (ticks % 4 === 0) await wait(4000 / TICKS_A_SECOND);
-  }
-  throw Error('the room never came to: ' + what);
-}
-
-/** The room's ticks run while its pages come to `waited`. */
-async function meanwhile(patch, waited) {
-  let settled = false;
-  const done = () => { settled = true; };
-  waited.then(done, done);
-  await play(patch, () => settled, 'what its pages were waited for');
-  return waited;
-}
 
 /** The page drawing nothing till `window.thaw()`, as a tab in the background: what it hears waits unplayed. */
 const freeze = (page) => page.evaluate(() => {
@@ -74,19 +47,6 @@ const saying = (patch, page, selector, there, text) => meanwhile(patch, page.wai
   (want) => document.querySelector(want.selector).textContent.includes(want.text) === want.there,
   { selector, there, text }));
 
-/** The foes standing, as the server last told them. */
-function standing(patch) {
-  const told = patch.told.findLast(({ ch, data }) => ch === 'w' && data.s);
-  return (told?.data.s.e ?? []).map(([id]) => id);
-}
-
-/** Blows from the host's hero on each foe of `ids`, as his page would send them. */
-function strike(patch, server, ids) {
-  if (!ids.length) return;
-  const data = ids.map((id) => [++blows, id, BLOW, 0, 0]);
-  patch.server.message(patch.room, { id: 'host' }, [{ ch: 'dmg', to: server, data }]);
-}
-
 /** The wave fought to its end, `nearly` called with its last three foes to come. The room as it was saved while the
  *  last still stood. */
 async function clearWave(patch, server, nearly) {
@@ -106,12 +66,10 @@ async function clearWave(patch, server, nearly) {
   return saved;
 }
 
-/** The room's process lost, and a new one on what the room had saved in `memory`. */
-async function restart(patch, memory) {
+/** The server lost and back, what it had given by then noted. */
+async function lose(patch, memory) {
   patch.given.push(...lootTold(patch));
-  await patch.loseServer(memory);
-  const resumed = () => patch.told.find(({ data }) => data.t === 'fight-resumed');
-  return (await play(patch, resumed, 'the fight taken up again')).data;
+  return restart(patch, memory);
 }
 
 /** What the page's hero has stored: his banks' names and his gear, by name. */
@@ -143,7 +101,7 @@ export async function checkBank(patch) {
     return events(patch).some(({ k, id }) => k === 'die' && id === fallen);
   }, 'a foe felled');
   await wait(1000);
-  await restart(patch, standingYet);
+  await lose(patch, standingYet);
   await play(patch, () => standing(patch).includes(fallen), 'the foe up again');
   // Neither page may play on without it: it would stand there unseen, and the wave never end.
   const asked = (id) => patch.heard.some(({ from, packet }) => from === id && packet.data.t === 'foes?'
@@ -161,7 +119,7 @@ export async function checkBank(patch) {
   await play(patch, () => rewards().length === 2, 'two rewards for the one who stood');
   notSaidBack(patch);
   await lying(patch, guest, false);
-  const { run, decision, down } = await restart(patch, ahead);
+  const { run, decision, down } = await lose(patch, ahead);
   assert.equal(decision, undefined, 'the server is back in the wave');
   assert.equal(down.length, 1);
   await lying(patch, guest, true);

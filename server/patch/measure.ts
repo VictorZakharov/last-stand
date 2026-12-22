@@ -2,6 +2,7 @@
 // reaches, and where every joint stands through a fixed run of poses.
 import '../../src/headless/page';
 import { Mesh, type Node } from '../../src/engine/api/index.ts';
+import { CLASS_IDS } from '../../src/data/classes';
 import { buildModel, MODELS } from '../../src/entities/models/index';
 import { type Reach, reachOf } from '../../src/entities/models/hulls';
 import type { Model } from '../../src/types';
@@ -16,8 +17,11 @@ await import('meshoptimizer/simplifier');
 declare const __POSED_ACTIONS__: string[];
 const actions = __POSED_ACTIONS__;
 
+/** the foes (the Patch build's AI heroes are registered beside them: heroes.test.mjs) */
+export const models = Object.keys(MODELS).filter((id) => !CLASS_IDS.includes(id));
+
 export function reaches(): Record<string, Reach & { scale: number }> {
-  return Object.fromEntries(Object.keys(MODELS).map((id) => {
+  return Object.fromEntries(models.map((id) => {
     const { root } = buildModel(id);
     return [id, { ...reachOf(root), scale: root.scale.x }];
   }));
@@ -63,5 +67,3 @@ export function poses(id: string): { count: number; named: string[]; places: num
   for (let i = 0; i <= 30; i++) pose(step++, { dead: i / 30 });
   return { count: all.length, named: named(model, all), places };
 }
-
-export const models = Object.keys(MODELS);

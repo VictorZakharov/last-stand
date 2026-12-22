@@ -51,7 +51,7 @@ export class BrainKeys implements HeroKeys {
   readonly ground = new Vec3();
   foe: Enemy | null = null;
   readonly foePoint = new Vec3();
-  readonly stick = { x: 0, z: 0, get y() { return this.z; } } as { x: number; z: number; readonly y: number };
+  readonly stick = { x: 0, y: 0, z: 0 };
   readonly world = true;
   readonly touch = false;
 
@@ -71,7 +71,7 @@ export class BrainKeys implements HeroKeys {
   /** Walks the world's way (`x`, `z`, its length the share of his pace, at most 1). */
   walk(x: number, z: number): void {
     this.stick.x = x;
-    this.stick.z = z;
+    this.stick.y = this.stick.z = z;
   }
   /** Aims at `point` on the ground, at foe `foe`'s body if it's given. */
   aimAt(point: { x: number; z: number }, foe: Enemy | null): void {

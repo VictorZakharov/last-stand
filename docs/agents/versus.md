@@ -183,6 +183,12 @@ see". The protocol's part `ai-heroes-1`.
   `Map<Player, ...>`), so the simulator's AI heroes meet them as a player's hero does on his own game. What the
   lab reads of them (`BLOWS`, `BREATHS`, `tossed`, `thrown.struck`, the cage's log) stays this game's own hero's.
 
+- **On Patch the room's server plays them** (`server/patch/aiParty.ts`; #1663): the same heroes and brains, stepped
+  with the fight, no page driving or handing on (`mobTeamFightsOn` and `aiFightHandedOn` are for a fight a player's
+  game simulates). A leader, a host or every human hero may go and the fight stands while anyone, hero or foe player,
+  is in it. A lost server takes them up from its checkpoint, and each page begins their timelines afresh
+  (`aiHeroesTakenUp`). The native fight server has none of this: there a room with AI heroes is still a player's game's.
+
 ## Checking it
 
 - `npm run lab -- aiheroes` (`--class`, `--canary`; `tools/lab/commands/aiheroes.md`): an AI hero of each level
@@ -195,6 +201,8 @@ see". The protocol's part `ai-heroes-1`.
   on the guest's kept to his way; the host's Leave hands the fight on, the guest's game driving the AI hero, who
   walks and strikes there; the guest's Leave, the last of the team, ends the run for both. Its canary leaves his keys
   dead (his Health kept up) and has the leader's Leave end the run as it did before (`aiHandOnFaults`).
+- `npm run lab -- patch --player --part versus` and `--part party` (after both builds): the server's AI heroes on two
+  pages of the Patch player; `lab patch --ai` what they cost, `server/patch/ai*.test.mjs` their recovery.
 - `npm run lab -- aiheroes --blows` (`--canary`): an AI hero stood 14 m from this game's own hero, seven boss
   attacks played at his feet (the Deepstone's smite, the Rootmother's eruption and thorns, the cage's crush, the
   Twins' chain, the Stag's fire and ember): each must hurt him and leave the own hero whole. Its canary leaves him

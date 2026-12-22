@@ -3,6 +3,14 @@
 The root AGENTS.md and server/AGENTS.md apply. Build both halves locally with `npm run build:patch`.
 The ordinary web build, fight worker and deployments do not read this folder.
 
+- `ai.mjs` holds the AI heroes the server plays (`aiParty.ts`) to the same rule as every fight: four of them, two
+  beside two players, and four in a late crowd, each arena, played on from its saves and compared with the fight
+  never stopped, what each hero did included. `ai.room.test.mjs` plays them through the handlers: forged words of
+  mob players, a raise, whom loot falls to, the last human hero gone, a host gone, a lost server, refused starts.
+- `aiParty.ts` runs the game's own AI heroes (`game/aiHeroes.ts`, `entities/heroBrain.ts`) in a Versus run on the
+  server. There is no second AI: fix a brain there. Their pages only show them (`drives` false in net/session.ts), and
+  the last human out, hero or mob, takes them along. They take the slots after the human heroes', possess nothing,
+  vote Continue and find no loot. The native server refuses a start with `ai`, and there a player's game plays them.
 - `banks.ts` keeps a bank the browser refused to store on the player's own Patch saves, one value for all of them,
   behind `src/loot/keptBanks.ts`. **What persists:** a hero, his gear and records are in this browser's storage, for a
   guest and a signed-in player alike; only a bank waiting to be stored goes on the account, and only a signed-in
@@ -16,14 +24,16 @@ The ordinary web build, fight worker and deployments do not read this folder.
   from the run's stream stay. `foeBodies.ts` registers what is left and answers how far a body reaches from sizes
   `gameBodies.ts` measured on the game's own models while building (`measure.ts`). `bodies.test.mjs` holds every
   foe's joints against the game's through walks, actions and a fall. A ray meets no surface here, so whatever judges
-  a shot by one must fall back to the body's circle and height.
+  a shot by one must fall back to the body's circle and height (`BODIES_MET` in fx/stuckArrows.ts).
 - `check-player.mjs` checks the final tree, including both renderers, local typefaces and the combined
   size of the server files. Use `npm run build` too before comparing the two builds in the lab.
 - `closures.ts` (with `scopes.ts`) rewrites, before minifying, each function a fight makes that can outlive its call
   (an effect's update, a timer) as an entry of one table, made by number with what it holds, so a save can write it
   down. A variable written after such a function holds it becomes a box `{ v }` both share. It also lists the state of
   the modules that hold any (`STATE`): a new directory with fight state belongs there. Code it can't rewrite fails the
-  build, naming the place.
+  build, naming the place. A helper only called is left as it is. A named function handed out by its name
+  (`return { animate }`) lasts too: left alone, what it held was out of the save's sight, and a Stag taken up again was
+  posed from nothing. Any such function in a body is now a `problem` that refuses the save.
 - `crowd.ts` keeps JS enemy movement, separation and poses. The native worker has no WASM host and its
   bodyAsOne swap returns no swarm data. Keep the first rig build, even for unpooled foes, for its seeded draws.
 - `display.ts` skips the atlas, health bar art and camera fades. Keep the game's floatText random offsets,
@@ -41,6 +51,18 @@ The ordinary web build, fight worker and deployments do not read this folder.
   waits for a boss's code first). What it can't write (a promise, an object of a class it can't make) is a `problem`,
   and the save is refused: `saves.mjs` fails on any. Weak maps and sets are read by asking them of everything saved.
   `FIGHT_READABLE=1` keeps the names, and `nameOf` says what a number is.
+  A body is built again from its kind, so each must build alike: seeds counted up from body to body (the motes') are
+  made one in `presentation.ts`. AI heroes stand in the arena's part, their nodes written down as they move
+  (`userData.mover`).
+- `heroBodies.ts` is an AI hero's body: his place, and where his staff's tip, bow or blade and free hand stand as each
+  cast leaves, measured on the game's models with a middling weapon. `heroes.test.mjs` (`heroMeasure.ts`,
+  `pageStandIns.ts`) poses the real models with every weapon he may carry and holds the table to 25 cm: the tips move
+  up to that much between weapons. A changed cast pose fails there: read the new places off it.
+- `heroLooks.ts`, `heroLoadout.ts`, `skillLooks.ts`, `skills.ts` and `unplayed.ts` are what a hero asks of a page, his
+  keys, his skills' looks, the skills he may cast and what only a bare-handed warrior does. They stand in for the
+  game's modules in this build alone (`replaceWith` in `presentation.ts`), typed as the real ones, so a new export
+  fails the typecheck. A skill's rule must not live in a look: Stormcall's landing time and Maelstrom's place are kept
+  for that. A skill added to a class's default loadout goes in `skills.ts`, or his start is refused.
 - `keys.ts` shares repeated property names as constants in the minified fight before hashing. Keep the keys
   themselves intact for computed reads, network messages and recovery. Readable lab profiles skip this pass.
 - `legs.ts`, `pools.ts`, `skulls.ts` stand in for the feet's planting, the effects' draw pools and the Twins' belt
@@ -72,8 +94,8 @@ The ordinary web build, fight worker and deployments do not read this folder.
   PWA off in this target. Include the licenses with the local fonts.
 - `player.ts` replaces net/transport for the optional player. Only private rooms, with two server
   fights at a time. Run `npm run lab -- patch --player` to exercise the built pages through a local SDK stand-in,
-  including a change of host, a lost fight, two groups in the two arenas at once and a lost room, and a bank across lost
-  servers, a full browser and a reload. The pictures
+  including a change of host, a lost fight, two groups in the two arenas at once and a lost room, a bank across lost
+  servers, a full browser and a reload, and AI heroes against both pages and beside one. The pictures
   under tools/lab/out/patch-player compare the two builds. The hosted sandbox needs its own test.
 - `presentation.ts` omits player-facing text and shaders during the Patch build and evaluates the shared
   protocol at build time. It reads the tree presets from crypt.ts and forest.ts. If another module starts
@@ -128,7 +150,7 @@ The ordinary web build, fight worker and deployments do not read this folder.
 `npm run patch:server` builds into this folder's ignored dist/server. `npm run patch:test` type-checks the
 adapter, tests it with the generated handlers locally and rebuilds the native worker for comparison in both arenas. `npm run lab -- patch`
 reports the handlers' time in a cold room of a hero and 63 mob players, and what keeping the fight costs. Use `--active` for
-players who move, strike and steer foes, `--groups 2` for a group in each arena at once, `--profile` to find costly steps,
+players who move, strike and steer foes, `--groups 2` for a group in each arena at once, `--ai` for four AI heroes a group, `--profile` to find costly steps,
 `--recover` for a fresh process restored from JSON, `--wave 39 --seconds 20` for a crowd. Take figures from a PC with
 nothing else on it: two crowds read 543 ms in the busiest second here beside other work, 216 ms on a lent laptop alone. Do not publish this experiment. Durable
 rewards and live sandbox limits need verification first.

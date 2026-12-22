@@ -6,7 +6,7 @@
 import { Hit, Node, Raycaster, Vec3 } from '../engine/api/index.ts';
 import type { Enemy } from '../entities/enemy';
 import type { HullHit } from '../entities/models/hulls';
-import { castSolid } from '../fx/stuckArrows';
+import { BODIES_MET, castSolid } from '../fx/stuckArrows';
 
 const ray = new Raycaster(), _dir = new Vec3();
 
@@ -54,7 +54,7 @@ export function strikesBody(e: Enemy, a: Vec3, b: Vec3, around = 0, struck?: Str
   if (top !== null) return strikesDucked(e, top, a, b, around);
   const dx = b.x - a.x, dz = b.z - a.z, base = e.worldY;
   if (Math.min(a.y, b.y) > base + Math.max(e.height, e.reach.top) || Math.max(a.y, b.y) < base) return -1;
-  if (!e.hasRig) {
+  if (!e.hasRig || !BODIES_MET) {
     const r = e.radius + Math.min(around, BODY_THICK);
     const fx = a.x - e.pos.x, fz = a.z - e.pos.z;
     const qa = dx * dx + dz * dz, qb = 2 * (fx * dx + fz * dz), qc = fx * fx + fz * fz - r * r;

@@ -1,5 +1,6 @@
 // A fight played by a script, for the checks of a save: four heroes who run, strike foes with every kind of blow,
-// fall, get up and vote, and mob players who take foes over. What they send follows from the tick and from what the
+// fall, get up and vote, and mob players who take foes over; or fewer of them, beside AI heroes the fight plays itself.
+// What they send follows from the tick and from what the
 // fight last said, and is written down, so a fight made again from a save can be sent the very same.
 const TICK = 1 / 30;
 const HEROES = [['a', 0, 'mage'], ['b', 1, 'ranger'], ['c', 2, 'warrior'], ['d', 3, 'mage']];
@@ -28,38 +29,46 @@ function rolls(seed) {
   };
 }
 
-/** The run they ask for. */
-export const command = ({ seed = 7, biome = 'crypt', wave = 4 } = {}) =>
-  ({ t: 'fight', seed, biome, wave, training: false, party: HEROES, versus: { key: 'k', mobs: MOBS } });
+/** The run they ask for: `players` of the heroes a player's, and `ai` heroes at `aiLevel`. */
+export const command = ({ seed = 7, biome = 'crypt', wave = 4, players = HEROES.length, ai, aiLevel } = {}) => ({
+  t: 'fight', seed, biome, wave, training: false, party: HEROES.slice(0, players), versus: { key: 'k', mobs: MOBS },
+  ...(ai && { ai, aiLevel }),
+});
 /** everyone in it, its host first */
 export const PLAYERS = [...HEROES, ...MOBS].map(([id]) => id);
 
 /** What the players send at each tick. */
 export class Script {
-  /** `leaves`: the tick hero d leaves at; `sweeps`: every so many ticks, hero a strikes down every foe */
-  constructor(seed, { leaves = 0, sweeps = 0 } = {}) {
+  /** `leaves`: the tick hero d leaves at; `sweeps`: every so many ticks, hero a strikes down every foe; `falls`: the tick the
+   *  last hero falls at, to lie where he is; `players`: how many of the heroes a player's */
+  constructor(seed, { leaves = 0, sweeps = 0, falls = 0, players = HEROES.length } = {}) {
     this.roll = rolls(seed);
+    this.heroes = HEROES.slice(0, players);
     this.leaves = leaves;
     this.sweeps = sweeps;
+    this.falls = falls;
     this.hits = [0, 0, 0, 0];
   }
 
   /** the messages before step `tick`, given the last snapshot: `[channel, data, from]`, or `['left', from]` */
   at(tick, snapshot) {
     const said = [];
-    if (tick === 0) for (const [id] of [...HEROES, ...MOBS]) said.push(['ctl', { t: 'inrun' }, id]);
-    HEROES.forEach(([id], slot) => {
+    if (tick === 0) for (const [id] of [...this.heroes, ...MOBS]) said.push(['ctl', { t: 'inrun' }, id]);
+    this.heroes.forEach(([id], slot) => {
       if (slot === 3 && this.leaves && tick >= this.leaves) return;
-      const turn = tick * TICK * 0.7 + slot * 1.7, far = 5 + slot * 2 + 3 * Math.sin(tick * 0.01 + slot);
+      const down = this.falls && slot === this.heroes.length - 1 && tick >= this.falls;
+      const at = down ? this.falls : tick;
+      if (at === tick && down) said.push(['ev', { a: [{ t: 'died' }] }, id]);
+      const turn = at * TICK * 0.7 + slot * 1.7, far = 5 + slot * 2 + 3 * Math.sin(at * 0.01 + slot);
       const state = { x: Math.sin(turn) * far, z: Math.cos(turn) * far, run: 1 };
       if (slot === 1 && tick % 900 > 420 && tick % 900 < 600) state.rs = 2;
       said.push(['pl', state, id]);
       if ((tick + slot) % 4 === 0) this.strike(said, slot, id, snapshot);
     });
     if (this.sweeps && tick % this.sweeps === 0) this.sweep(said, snapshot);
-    if (tick % 900 === 400) said.push(['ev', { a: [{ t: 'died' }] }, 'c']);
+    if (tick % 900 === 400 && this.heroes.length > 2) said.push(['ev', { a: [{ t: 'died' }] }, 'c']);
     if (this.leaves && tick === this.leaves) said.push(['left', 'd']);
-    if (snapshot?.r[1] === 2 && tick % 30 === 0) for (const [id] of HEROES) said.push(['ctl', { t: 'vote' }, id]);
+    if (snapshot?.r[1] === 2 && tick % 30 === 0) for (const [id] of this.heroes) said.push(['ctl', { t: 'vote' }, id]);
     this.possess(said, tick, snapshot);
     return said;
   }
@@ -100,11 +109,12 @@ export class Fight {
     this.peer = createFight({
       self: '$fight', now: () => this.tick * TICK * 1000, date: () => 1e12 + Math.floor(this.tick * TICK * 1000),
       send: (ch, data, to) => {
-        if (data.s) this.snapshot = data.s;
+        if (ch === 'w' && data.s) this.snapshot = data.s;
         this.said.push(JSON.stringify([ch, data, to]));
       },
     });
-    for (const _ of this.peer.startSteps(command(options), 'a'));
+    const start = command(options), [host] = start.party[0] ?? MOBS[0];
+    for (const _ of this.peer.startSteps(start, host));
   }
 
   /** One set to begin, its arena named as the room names it. */
@@ -150,7 +160,8 @@ export async function playOn(createFight, played, save, ticks) {
   const fight = await Fight.open(createFight, played.options);
   for (const _ of fight.peer.restore(save.text));
   fight.tick = save.tick;
-  const again = fight.peer.save().save, parts = (a, b) => firstParting(fight.peer.unpack(a), fight.peer.unpack(b));
+  const again = fight.peer.save().save, { unpack, nameOf } = fight.peer;
+  const parts = (a, b) => firstParting(unpack(a), unpack(b), nameOf);
   if (again !== save.text) throw new Error(`Saved at tick ${save.tick}, made again and saved again, it differs: ${parts(save.text, again)}`);
   const end = Math.min(played.inputs.length, save.tick + ticks);
   while (fight.tick < end) {
@@ -166,12 +177,14 @@ export async function playOn(createFight, played, save, ticks) {
 }
 
 /** The way to the first thing two saves hold otherwise, from the modules' variables and the arena's things down, each
- *  row beside the one that stands for it (freeze.ts's rows and cells). */
-function firstParting(was, now) {
+ *  row beside the one that stands for it (freeze.ts's rows and cells). Built with `FIGHT_READABLE=1`, `nameOf` says
+ *  what a thing of the arena is. */
+function firstParting(was, now, nameOf) {
   const [shapes, rows, changed, lets, weak, ways] = was, [shapesNow, rowsNow, changedNow, letsNow, weakNow, waysNow] = now;
   const pairs = new Map(), waiting = [];
   const text = (value) => JSON.stringify(value)?.slice(0, 160);
-  const isRow = (cell) => Array.isArray(cell) && Number.isInteger(cell[0]) && cell[0] >= 0 && cell.length <= 2;
+  const isRow = (cell) => Array.isArray(cell) && Number.isInteger(cell[0]) && cell[0] >= 0 && cell.length <= 2
+    && rows[cell[0]];
   let found;
   const cells = (a, b, way) => {
     if (found) return;
@@ -189,14 +202,31 @@ function firstParting(was, now) {
     } else if (Array.isArray(a) && Array.isArray(b)) cells(a, b, way);
     else if (!Object.is(a, b)) found = `${way}: ${text(a)} against ${text(b)}`;
   };
+  // (a body's parts or nodes that changed: a place among them and what's there, in turn)
+  const places = (a, b, way) => {
+    const at = (list) => list.filter((_, i) => i % 2 === 0);
+    if (text(at(a)) !== text(at(b))) found ??= `${way}: ${text(at(a))} against ${text(at(b))}`;
+    else a.forEach((cell, i) => i % 2 && cells(cell, b[i], `${way} ${a[i - 1]}`));
+  };
   cells(lets, letsNow, 'variables');
-  cells(changed, changedNow, 'arena');
+  // (a thing of the arena is its number, then what changed in it)
+  const numbers = (list) => list.map(([number]) => number);
+  if (text(numbers(changed)) !== text(numbers(changedNow))) {
+    const [here, there] = [numbers(changed), numbers(changedNow)];
+    const only = (list, other) => list.filter((number) => !other.includes(number));
+    found ??= `arena: ${text(only(here, there))} changed there alone, ${text(only(there, here))} here alone`;
+  }
+  changed.forEach(([number, ...content], i) => cells(content, changedNow[i].slice(1), `arena ${nameOf(number) ?? number}`));
   while (waiting.length && !found) {
     const [a, b, way] = waiting.shift(), row = rows[a], other = rowsNow[b];
     const fields = typeof row[0] === 'number' ? shapes[row[0]] : null;
     if (fields && text(fields) !== text(shapesNow[other[0]])) found = `${way}: ${text(fields)} against ${text(shapesNow[other[0]])}`;
     else if (fields) row.slice(1).forEach((cell, i) => compare(cell, other[i + 1], `${way}.${fields[i + 1]}`));
-    else cells(row, other, `${way}(${row[0]}${row[0] === 'b' ? ' ' + row[1] : ''})`);
+    else if (row[0] === 'b' && row[1] === other[1]) {
+      compare(row[2], other[2], `${way}(${row[1]}).parent`);
+      places(row[3], other[3], `${way}(${row[1]}) part`);
+      places(row[4], other[4], `${way}(${row[1]}) node`);
+    } else cells(row, other, `${way}(${row[0]})`);
   }
   if (!found) cells(weak, weakNow, 'weak');
   if (!found) cells(ways, waysNow, 'ways');

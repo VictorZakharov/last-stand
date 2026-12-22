@@ -17,6 +17,8 @@ export interface Use {
   called: boolean;
   /** handed straight to an array's method: `rows.map(name)` */
   handed: boolean;
+  /** an argument of any call: `later(name)` */
+  given: boolean;
 }
 
 /** A declared name. */
@@ -167,8 +169,9 @@ export class Names {
     while (at && !at.names.has(node.name)) at = at.up;
     const binding = at?.names.get(node.name);
     if (!binding || binding.at === node) return;
+    const call = parent.type === 'CallExpression' || parent.type === 'NewExpression';
     binding.uses.push({
-      node, within, written, shorthand, called: parent.type === 'CallExpression' && parent.callee === node, handed: handedOver(node, parent),
+      node, within, written, shorthand, called: call && parent.callee === node, handed: handedOver(node, parent), given: call && parent.callee !== node,
     });
   }
 

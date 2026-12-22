@@ -2,6 +2,7 @@
 import type { Model } from '../../src/types';
 import { openPeer as nativePeer, type PeerWire } from '../../src/headless/fight.ts';
 import { startSteps } from '../../src/headless/fightPeer.ts';
+import { aiParty } from './aiParty.ts';
 import { bossesLoading, waitForBosses } from '../../src/headless/bossLoads.ts';
 import { buildModel } from '../../src/entities/models/index.ts';
 import { fieldSeeds, growFields } from '../../src/world/navigation.ts';
@@ -28,7 +29,7 @@ export { bindFight } from './freeze.ts';
 
 export function openPeer(wire: PeerWire) {
   return {
-    ...nativePeer(wire), startSteps, bossesLoading, waitForBosses,
+    ...nativePeer(wire, aiParty), startSteps, bossesLoading, waitForBosses,
     nameArena, nameOf, thingOf, watched, save, restore, unpack,
   };
 }

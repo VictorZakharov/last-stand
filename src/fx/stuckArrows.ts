@@ -365,6 +365,10 @@ function cast(root: Node, by: Raycaster = ray): Hit | null {
   return best;
 }
 
+/** Whether a body has a surface to meet: Patch's server builds none, and a shot there meets a foe's circle and height
+ *  (server/patch/skillLooks.ts). */
+export const BODIES_MET: boolean = true;
+
 /** The nearest solid surface `by` meets on a body (`root`): its rigid meshes as they're drawn, its skinned ones by a box
  *  a bone (models/hulls.ts): the aim as it's drawn. */
 export function castSolid(root: Node, by: Raycaster): Hit | null {

@@ -1,8 +1,9 @@
 // lab patch --player: the Patch player's own files played by two pages at once, beside the web build. Its parts run
-// side by side, each in a browser and a room of its own (patchPages.mjs).
+// two at a time, each in a browser and a room of its own (patchPages.mjs).
 import assert from 'node:assert/strict';
 import { checkBank } from './patchBanks.mjs';
 import { PatchPages, PICTURES, press } from './patchPages.mjs';
+import { checkParty, checkVersus } from './patchVersus.mjs';
 
 /** Pictures of the page at each of `sizes`, and back to the desktop's. */
 async function layouts(patch, page, sizes) {
@@ -62,15 +63,23 @@ async function checkRoom(patch) {
   }
 }
 
-const PARTS = { room: checkRoom, bank: checkBank };
+/** How many parts run at once: with four, eight games' pages starved each other and a page took over 20 s to open. */
+const AT_ONCE = 2;
+const PARTS = { bank: checkBank, party: checkParty, room: checkRoom, versus: checkVersus };
 
-/** The parts named by `only`, or both. */
+/** The part named by `only`, or all of them. */
 export async function checkPlayer(only) {
   const names = only ? [only] : Object.keys(PARTS);
-  const ends = await Promise.allSettled(names.map((name) => PatchPages.check(name, PARTS[name])));
-  const failed = ends.filter(({ status }) => status === 'rejected');
-  for (const { reason } of failed.slice(1)) console.error(reason);
-  if (failed.length) throw failed[0].reason;
+  const failures = [];
+  const playOn = async () => {
+    while (names.length) {
+      const name = names.shift();
+      await PatchPages.check(name, PARTS[name]).catch((reason) => failures.push(reason));
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, playOn));
+  for (const reason of failures.slice(1)) console.error(reason);
+  if (failures.length) throw failures[0];
   console.log('Passed on a local stand-in for the SDK. Pictures in ' + PICTURES);
   return 0;
 }

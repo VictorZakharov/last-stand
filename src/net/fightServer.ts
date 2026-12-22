@@ -7,6 +7,7 @@
 import { COOP } from '../data/balance';
 import type { BiomeId } from '../data/biomes';
 import type { Profile } from '../types';
+import type { AiHeroSpec } from '../game/aiHeroes';
 import type { DuelSetup } from '../game/duel';
 import { fight } from './role';
 import { Timeline } from './timeline';
@@ -29,6 +30,10 @@ export interface FightStart {
   versus?: { key: string; mobs: [string, string][] };
   /** each player: [peer id, slot, class, worn gear, best wave reached] (the gear his hits are held to: combat/hitMost.ts) */
   party: [string, number, string, Profile['equipped']?, number?][];
+  /** a Versus run's AI heroes, in the slots after the party's, and how well they play: a Patch room's server alone
+   *  plays them (server/patch/aiParty.ts) */
+  ai?: AiHeroSpec[];
+  aiLevel?: string;
   /** foes' friendly fire in the room (combat/foeFire.ts; none said: the default) */
   ff?: number;
 }

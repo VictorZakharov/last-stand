@@ -161,7 +161,11 @@ export class PatchPages {
     else if (kind === 'message') {
       for (const packet of [data].flat()) this.heard.push({ from: id, packet });
       this.server.message(room, { id }, data);
-    } else this.server.stream(room, { id }, Uint8Array.from(data));
+    } else {
+      const bytes = Uint8Array.from(data);
+      for (const packet of JSON.parse(new TextDecoder().decode(bytes))) this.heard.push({ from: id, packet });
+      this.server.stream(room, { id }, bytes);
+    }
     return null;
   }
 
@@ -285,26 +289,29 @@ export class PatchPages {
   /**
    * Each portal party of `parties` asked for at the wire boundary. The room's host must send the server its actual
    * fight command, not let the leader's page simulate it. Ticks are held until every page has reported in. A party led
-   * by the room's host has the room handed to the other page first, out fighting itself by then. The servers' names.
+   * by the room's host has the room handed to the other page first, out fighting itself by then. A Versus party's `mobs`
+   * go along, their first its leader where the heroes are all AI ones. The servers' names.
    */
   async depart(parties) {
     const { room } = this;
     for (const page of Object.values(this.pages)) {
       await page.evaluate(() => { window.readySent = window.sentPlacement = window.worldSeen = undefined; });
     }
-    const ids = parties.flatMap(({ party }) => party);
+    const members = ({ party, mobs = [] }) => [...party, ...mobs];
+    const ids = parties.flatMap(members);
     const servers = [];
-    for (const { biome, party } of parties) {
-      if (room.host === party[0]) this.handRoomTo(room.players.find(({ id }) => id !== party[0]).id);
-      const ask = { t: 'depart?', party, biome, wave: 1 };
-      this.server.message(room, { id: party[0] }, [{ ch: 'ctl', to: room.host, data: ask }]);
-      servers.push(...await Promise.all(party.map((id) => this.said('readySent', id))));
+    for (const group of parties) {
+      const { biome, party, wave = 1 } = group, [leader] = members(group);
+      if (room.host === leader) this.handRoomTo(room.players.find(({ id }) => id !== leader).id);
+      const ask = { t: 'depart?', party, biome, wave };
+      this.server.message(room, { id: leader }, [{ ch: 'ctl', to: room.host, data: ask }]);
+      servers.push(...await Promise.all(members(group).map((id) => this.said('readySent', id))));
     }
     const { fights } = room.memory;
     assert.equal(Object.keys(fights).length, parties.length);
     for (const [i, id] of ids.entries()) {
       const { start, waiting } = fights[servers[i]];
-      const seat = start.party.findIndex(([member]) => member === id);
+      const seat = [...start.party, ...(start.versus?.mobs ?? [])].findIndex(([member]) => member === id);
       assert(waiting[seat].ready, id + ' reported in to a fight of its own group');
       assert.notEqual(waiting[seat].placed?.[3], 1, 'combat started before the server');
     }

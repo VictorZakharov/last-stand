@@ -122,6 +122,14 @@ export function aiHeroesHandedOn(ours: boolean, seed: number): void {
   });
 }
 
+/** The server's fight taken up again from a save up to a second old (`serverTakenUp` in net/fightTakeover.ts), `down`
+ *  the slots lying down there: its heroes' reports begin afresh by its clock of then, and one who fell here since
+ *  stands. */
+export function aiHeroesTakenUp(down: readonly number[]): void {
+  aiHeroesHandedOn(false, 0);
+  for (const { player } of heroes) if (player.downed && !player.out && !down.includes(player.slot)) player.raise();
+}
+
 /** The mob player whose game drives the run's AI heroes leaves it with no other mob player in it to take their
  *  fight on (`aiFightHandedOn` in net/session.ts): they leave the field with him, and with no hero left the run is
  *  over for the whole mob team, every game back in the village. Returns whether there were any to take. */

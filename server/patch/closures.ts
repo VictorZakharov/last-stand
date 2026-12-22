@@ -6,22 +6,24 @@
 import { parseSync } from 'rolldown/utils';
 import { FUNCTIONS, handedOver, Names, type Binding, type Fn, type Node } from './scopes.ts';
 
-/** `round`: put on either side of a node, no part of it. */
-type Edit = { start: number; end: number; text: string; round?: boolean };
+/** `round`: put on either side of a node, no part of it. `rank`: of those put in at one place, the lower first. */
+type Edit = { start: number; end: number; text: string; round?: boolean; rank?: number };
 
 /** Modules whose closures can be alive between two steps. */
-const LASTING = /^src\/(combat|core\/timers|entities|fx|game|headless|net|util|world)\b/;
+const LASTING = /^server\/patch\/skillLooks\b|^src\/(combat|core\/timers|entities|fx|game|headless|net|util|world)\b/;
 /** Those that build something once: only what they hand back lasts, never what they pass to a shape's builder. */
 const BUILDERS = /^src\/(entities\/models|world)\//;
 /** Modules whose variables are the drawing side's, or the engine's own scratch. */
-const STATE = /^src\/(combat|core\/timers|entities|fx|game|headless|loot|net|state|util|world)\b/;
+const STATE = /^server\/patch\/skillLooks\b|^src\/(combat|core\/timers|entities|fx|game|headless|loot|net|state|util|world)\b/;
 
 /** What's written before it's read each time, so it holds nothing from one step to the next. */
 const SCRATCH = /^(_|scratch)/;
-/** What isn't written: the ways across the floor, which navigation.ts saves itself, and what only a mesh drawn needs. */
+/** What isn't written: the ways across the floor, which navigation.ts saves itself, what only a mesh drawn needs, and what
+ *  a ray met of the wall, cleared before each. */
 const LEFT_OUT: Record<string, string[]> = {
   'src/entities/models/ossuary.ts': ['simplifier'],
   'src/world/navigation.ts': ['grid', 'fields', 'heap', 'heapCost', 'hsize', 'popCost'],
+  'src/world/wall.ts': ['met', 'near'],
 };
 const MATHS = new Set(['Box3', 'Color', 'Euler', 'Mat4', 'Plane', 'Quat', 'Ray', 'Raycaster', 'Sphere', 'Vec2', 'Vec3', 'Vec4']);
 
@@ -72,6 +74,8 @@ class Closures {
   private readonly ahead = new Set<Binding>();
   /** where each named function is made */
   private readonly madeAt = new Map<Node, number>();
+  /** where each named function, lasting or not, is first needed */
+  private readonly neededAt = new Map<Binding, number>();
   private readonly edits: Edit[] = [];
   /** each closure's maker, by its number */
   private readonly makers: string[] = [];
@@ -103,39 +107,73 @@ class Closures {
     return !(BUILDERS.test(module) && /^(CallExpression|NewExpression)$/.test(parent.type));
   }
 
+  /** Those that last: whatever could be kept, but for a helper only ever called, which is as good as inlined until
+   *  something that lasts calls it. A named function lasts if one of these holds it, or if it's handed out by its name
+   *  (`return { animate }`). */
   private choose(): void {
-    const lasting = new Set([...this.names.functions.values()].filter((fn) => this.canLast(fn)));
+    const lasting = new Set<Fn>(), waiting = new Map<Fn, Binding>();
+    const named: Binding[] = [];
     const byNode = new Map<Node, Binding>();
     for (const binding of this.names.bindings) {
-      if (binding.kind === 'const' && binding.by.init && FUNCTIONS.has(binding.by.init.type)) byNode.set(binding.by.init, binding);
+      const { kind, by, owner } = binding;
+      if (kind === 'const' && by.init && FUNCTIONS.has(by.init.type)) byNode.set(by.init, binding);
+      if (kind === 'function' && by.type === 'FunctionDeclaration' && owner) named.push(binding);
     }
-    // A helper only ever called, by nothing that lasts, is as good as inlined.
+    for (const fn of this.names.functions.values()) {
+      if (!this.canLast(fn)) continue;
+      const binding = byNode.get(fn.node);
+      if (binding?.uses.every((use) => use.called || use.handed)) waiting.set(fn, binding);
+      else lasting.add(fn);
+    }
+    for (const binding of named) {
+      const own = this.names.functions.get(binding.by)!;
+      if (this.handsOut(binding)) lasting.add(own);
+      else waiting.set(own, binding);
+    }
     for (let settled = false; !settled;) {
       settled = true;
-      for (const fn of lasting) {
-        const binding = byNode.get(fn.node);
-        if (!binding || !binding.uses.every((use) => use.called || use.handed)) continue;
-        if (binding.uses.some((use) => this.ups(use.within).some((up) => up !== fn && lasting.has(up)))) continue;
-        lasting.delete(fn);
+      for (const [fn, { uses }] of waiting) {
+        if (!uses.some((use) => this.ups(use.within).some((up) => up !== fn && lasting.has(up)))) continue;
+        waiting.delete(fn);
+        lasting.add(fn);
         settled = false;
       }
     }
-    this.nameHeld(lasting);
+    for (const binding of named) {
+      const own = this.names.functions.get(binding.by)!;
+      if (!lasting.has(own)) continue;
+      // (made where it's first asked for)
+      const first = this.firstNeed(binding, named), beside = own.parent.body as Node[];
+      this.madeAt.set(binding.by, beside.find((statement) => statement.end > first)!.start);
+    }
     for (const fn of lasting) this.lifted.set(fn.node, { id: this.lifted.size, holds: [], self: fn.arrow && fn.self.length > 0 });
   }
 
-  /** A named inner function that one of these holds lasts as long. It's made where it's first asked for. */
-  private nameHeld(lasting: Set<Fn>): void {
-    for (const binding of this.names.bindings) {
-      if (binding.kind !== 'function' || binding.by.type !== 'FunctionDeclaration' || !binding.owner) continue;
-      const own = this.names.functions.get(binding.by)!;
-      const holders = binding.uses.flatMap((use) => this.ups(use.within).filter((up) => lasting.has(up)));
-      if (!holders.length) continue;
-      const first = Math.min(binding.by.start, ...binding.uses.map((use) => use.node.start));
-      const beside = own.parent.body as Node[];
-      this.madeAt.set(binding.by, beside.find((statement) => statement.end > first)!.start);
-      lasting.add(own);
+  /** Whether a named function goes further than the calls of it: a builder's own shapes are done with one at once. */
+  private handsOut({ by, uses }: Binding): boolean {
+    const module = this.moduleOf(by.start), builds = BUILDERS.test(module);
+    return LASTING.test(module) && uses.some((use) => !use.called && !use.handed && !(builds && use.given));
+  }
+
+  /** Where a named function is first needed: where it's first named, or for one named in another, where that one is. */
+  private firstNeed(binding: Binding, inner: Binding[]): number {
+    const known = this.neededAt.get(binding);
+    if (known !== undefined) return known;
+    this.neededAt.set(binding, Infinity); // (two that call each other are needed where anything else asks for either)
+    let first = Infinity;
+    for (const { node } of binding.uses) {
+      const other = inner.find(({ by }) => by !== binding.by && inside(node, by) && !inside(binding.by, by));
+      first = Math.min(first, other ? this.firstNeed(other, inner) : node.start);
     }
+    this.neededAt.set(binding, first);
+    return first;
+  }
+
+  /** How many named functions deep what `node` holds goes, so that each is made after those it holds. */
+  private rank(node: Node, over: Node[] = []): number {
+    if (over.includes(node)) this.fail(node, 'named functions that hold each other');
+    const held = this.lifted.get(node)!.holds.filter(({ by }) => this.madeAt.has(by));
+    return Math.max(0, ...held.map(({ by }) => 1 + this.rank(by, [...over, node])));
   }
 
   private ups(fn: Fn | null): Fn[] {
@@ -229,7 +267,8 @@ class Closures {
 
   private order(): void {
     // An edit round others comes first and hides them. At one place, the insertions come before what they precede.
-    this.edits.sort((a, b) => a.start - b.start || (a.end === a.start ? 0 : 1) - (b.end === b.start ? 0 : 1) || b.end - a.end);
+    this.edits.sort((a, b) => a.start - b.start || (a.end === a.start ? 0 : 1) - (b.end === b.start ? 0 : 1) || b.end - a.end
+      || (a.rank ?? 0) - (b.rank ?? 0));
   }
 
   /** The code with every lasting closure made from the table, innermost first. */
@@ -255,9 +294,11 @@ class Closures {
       if (method && parent.computed) this.fail(parent, 'a method with a computed name');
       const at = this.madeAt.get(node);
       if (at !== undefined) {
-        if (holds.some((binding) => binding.by.start >= at)) this.fail(node, 'a named function made before what it holds');
+        if (holds.some(({ by }) => (this.madeAt.get(by) ?? by.start) > at || by.start === at)) {
+          this.fail(node, 'a named function made before what it holds');
+        }
         this.edit(node, '');
-        this.edit({ start: at, end: at }, `const ${node.id.name} = ${call};\n`);
+        this.edits.push({ start: at, end: at, text: `const ${node.id.name} = ${call};\n`, rank: this.rank(node) });
       }
       else if (method) this.edit({ start: parent.start, end: parent.end }, `${this.code.slice(parent.key.start, parent.key.end)}: ${call}`);
       else this.edit(node, call);

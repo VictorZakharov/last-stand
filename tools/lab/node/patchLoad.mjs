@@ -1,6 +1,7 @@
 // A Patch room for lab patch: the emitted handlers with the SDK's part in memory, every call into them timed. The
 // players' packets are made outside the timed calls, as their pages would make them.
 import assert from 'node:assert/strict';
+import { aiSpecs } from '../../../server/patch/aiSpecs.ts';
 import { FIGHTS } from '../../../server/patch/frames.ts';
 
 export const TICK_RATE = 30;
@@ -17,7 +18,8 @@ const cpu = () => {
 };
 
 /**
- * The room at work. `groups` fight side by side, each `{ biome, seed, wave, heroes, mobs }`: their numbers of players.
+ * The room at work. `groups` fight side by side, each `{ biome, seed, wave, heroes, mobs, ai }`: their numbers of
+ * players and of AI heroes.
  * `active` players move, strike and steer the foes they possess; the others only stand and listen.
  */
 export class PatchLoad {
@@ -133,8 +135,8 @@ export class PatchLoad {
 
 /** One group of the room's, on a fight server of its own. */
 class LoadGroup {
-  constructor({ biome, seed, wave, heroes, mobs }, index) {
-    Object.assign(this, { biome, seed, wave, heroes });
+  constructor({ biome, seed, wave, heroes, mobs, ai = 0 }, index) {
+    Object.assign(this, { biome, seed, wave, heroes, ai });
     this.fs = FIGHTS[index];
     this.key = 'trial-' + index;
     // (ids as long as a signed-in player's)
@@ -143,6 +145,8 @@ class LoadGroup {
     this.ready = false;
     this.notices = [];
     this.worlds = [];
+    /** what the server's AI heroes did, as it told it */
+    this.aiWords = [];
     this.most = 0;
     this.held = new Map();
     this.blows = 0;
@@ -154,6 +158,7 @@ class LoadGroup {
       t: 'fight', seed: this.seed, biome: this.biome, wave: this.wave,
       party: heroes.map(({ id }, slot) => [id, slot, slot % 2 ? 'ranger' : 'mage']),
       versus: mobs.length ? { key: this.key, mobs: mobs.map(({ id }) => [id, id.slice(-16)]) } : undefined,
+      ...(this.ai ? { ai: aiSpecs(this.ai, this.wave, 'expert', this.seed), aiLevel: 'expert' } : {}),
     };
   }
 
@@ -167,7 +172,8 @@ class LoadGroup {
       this.worlds.push(data.s);
       this.most = Math.max(this.most, data.s.e.length);
     } else if (ch === 'ctl') {
-      if (data.t === 'vsy') this.held.set(data.by, data.id);
+      if (data.t === 'aip' || data.t === 'aie') this.aiWords.push(data);
+      else if (data.t === 'vsy') this.held.set(data.by, data.id);
       else if (data.t === 'vsx') for (const [id, foe] of this.held) if (foe === data.id) this.held.delete(id);
       if (!data.t.startsWith('fight-')) return;
       this.notices.push(data.t);

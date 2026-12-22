@@ -42,7 +42,8 @@ function create(fs, origin) {
   return game;
 }
 
-/** Everyone a start names, its heroes first: none where it's no start this server takes. */
+/** Every player a start names, its heroes first: none where it's no start this server takes. (Its AI heroes are the
+ *  fight's to check: `aiParty.ts`.) */
 export function seats(start) {
   const { party, versus, seed, wave } = start ?? {};
   if (!Array.isArray(party) || (versus && !Array.isArray(versus.mobs))) return;
