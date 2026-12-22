@@ -7,7 +7,7 @@
 import { bevel, warmEdge } from '../../pauseArt';
 import { TOUCH } from '../../controlsSheet';
 import { accent } from '../../diagFrame';
-import { ACCENT, FRAME, INK_DIM, alpha } from '../../kit/theme';
+import { ACCENT, FRAME, alpha } from '../../kit/theme';
 import { Panel, layer } from '../../kit/panel';
 import { safeInsets } from '../../kit/safeArea';
 import { SheetTree, type Sheet } from '../../kit/sheet';
@@ -43,16 +43,16 @@ const CHOICE: Sheet = [
 
 /** The ale's boost waiting for his next run, a small plate at the screen's top (`top: safe + 10px`). */
 const FORTIFIED: Sheet = [
-  { at: '#ale-fortified', flex: true, box: () => ({ direction: 'row', alignItems: 'center', gap: 7, height: 24,
+  { at: '#ale-fortified', flex: true, box: () => ({ direction: 'row', alignItems: 'center', gap: 8, height: 26,
     padding: [0, 10, 0, 7], border: 1, margin: [safeInsets().top / uiScales.ui + 10, 0, 0, 0] }),
   paint: bevel, marks: warmEdge,
   look: { fill: 'rgba(18,12,8,.86)', border: alpha(FRAME, 0.6), radius: 3, shadow: { blur: 8, color: 'rgba(0,0,0,.6)' } } },
   { at: '#ale-fortified.hidden', box: { display: 'none' } },
-  { at: '#ale-fortified .af-mug', flex: true, box: { width: 16, height: 16, shrink: 0 } },
-  { at: '#ale-fortified .af-mug svg', picture: [16, 16] },
-  { at: '#ale-fortified .af-name', text: { face: 'display', weight: 700, size: 12, color: GOLD, whole: true } },
-  { at: '#ale-fortified .af-gives', text: { weight: 700, size: 12, color: '#9fe07a', whole: true } },
-  { at: '#ale-fortified .af-when', text: { size: 12, color: INK_DIM, whole: true } },
+  { at: '#ale-fortified .af-mug', flex: true, box: { width: 18, height: 18, shrink: 0 } },
+  { at: '#ale-fortified .af-mug svg', picture: [18, 18] },
+  { at: '#ale-fortified .af-name', text: { face: 'display', weight: 700, size: 13, color: GOLD, whole: true } },
+  { at: '#ale-fortified .af-gives', text: { weight: 700, size: 13, color: '#9fe07a', whole: true } },
+  { at: '#ale-fortified .af-when', text: { size: 13, color: '#d4c7b2', whole: true } },
 ];
 
 const trees: SheetTree[] = [];
