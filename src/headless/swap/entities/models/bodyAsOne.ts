@@ -7,6 +7,7 @@ export const FAR_FOES: typeof Real.FAR_FOES = { on: 0 };
 export const drawAsOne: typeof Real.drawAsOne = () => false;
 export const farAsOne: typeof Real.farAsOne = () => undefined;
 export const placeUnplaced: typeof Real.placeUnplaced = () => undefined;
+export const metAsOne: typeof Real.metAsOne = () => null;
 export const slotPieces: typeof Real.slotPieces = () => [];
 export const eachAsOne: typeof Real.eachAsOne = () => undefined;
 export const holderAsOne: typeof Real.holderAsOne = () => null;

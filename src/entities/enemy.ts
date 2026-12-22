@@ -596,9 +596,9 @@ export class Enemy {
     if (size !== 1) model.root.scale.multiplyScalar(size);
     this.reach = standIn?.reach ?? reachOf(model.root);
     if (!standIn) {
-      readyHulls(model.root);
       applyShadowDetail(obj);
       joinCrowd(this);
+      readyHulls(model.root);
     }
     if ((hero || this.boss) && !this.unseen) {
       const c = this.boss ? def.accent ?? 0x9a40ff : pick(HERO.auraColors);

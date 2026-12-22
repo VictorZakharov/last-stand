@@ -9,13 +9,12 @@
 import { thinsByBlending } from '../core/seeThrough';
 import {
   DoubleSide, DynamicDrawUsage, Hit, InstancedMesh, LitMaterial, Mat4, Material, Mesh, Node, NormalBlending, Quat,
-  Raycaster, SkinnedMesh, Vec3,
+  Raycaster, Vec3,
 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { addEffect } from './effects';
 import { arrowGeometry, arrowLite, ARROW } from '../entities/models/bow';
-import { hullHit, keepPoses } from '../entities/models/hulls';
-import { placeUnplaced } from '../entities/models/bodyAsOne';
+import { hullHit, hullsOf, keepPoses, type Hull, type HullHit } from '../entities/models/hulls';
 import { syncCrowdFor } from '../engine/crowd';
 import { groundHeight } from '../world/ground';
 import { pavedAt } from '../world/villagePlan';
@@ -349,52 +348,59 @@ const shown = (o: Node): boolean => { for (let e: Node | null = o; e; e = e.pare
 /** what an arrow can lodge in: a solid, opaque mesh (not a glow, an aura or a see-through effect) */
 function solid(o: Node): boolean {
   const m = o as Mesh;
-  if (!m.isMesh || o.userData.noStick) return false;
+  return m.isMesh && !o.userData.noStick && drawnSolid(m) && shown(o);
+}
+function drawnSolid(m: Mesh): boolean {
   const mt = (Array.isArray(m.material) ? m.material[0] : m.material) as Material;
-  return (thinsByBlending(mt) || (mt.blending === NormalBlending && !(mt.transparent && mt.opacity < 0.9))) && shown(o);
+  return thinsByBlending(mt) || (mt.blending === NormalBlending && !(mt.transparent && mt.opacity < 0.9));
 }
-/** The nearest solid surface the ray meets on `root`'s rigid meshes (each on the joint it moves with). The skinned ones,
- *  which bend across the joints, are left out: a ray costs 1 to 9 ms against them, every vertex moved by its bones first,
- *  to the rigid ones' tenth of a millisecond. */
-function cast(root: Node, by: Raycaster = ray): Hit | null {
-  _hits.length = 0;
-  placeUnplaced(root);
-  root.traverse((o) => { if (!(o as SkinnedMesh).isSkinnedMesh && solid(o)) (o as Mesh).raycast(by, _hits); });
-  let best: Hit | null = null;
-  for (const h of _hits) if (!best || h.distance < best.distance) best = h;
-  return best;
-}
-
 /** Whether a body has a surface to meet: our fight server's build and Patch's have none, and a shot there meets a
  *  foe's circle and height (server/fight/vite.config.ts, server/patch/skillLooks.ts). */
 export const BODIES_MET: boolean = true;
 
-/** The nearest solid surface `by` meets on a body (`root`): its rigid meshes as they're drawn, its skinned ones by a box
- *  a bone (models/hulls.ts): the aim as it's drawn. */
+/** The nearest solid surface `by` meets on a body (`root`), its meshes as they're drawn (models/hullHit.ts): the aim as
+ *  it's drawn. */
 export function castSolid(root: Node, by: Raycaster): Hit | null {
-  _hits.length = 0;
-  for (const o of solidsOf(root)) {
-    if (!(o as SkinnedMesh).isSkinnedMesh) { (o as Mesh).raycast(by, _hits); continue; }
-    const h = hullHit(o as SkinnedMesh, by);
-    if (h) _hits.push(h);
+  let best: Hit | null = null, again = false;
+  const far = by.far;
+  for (const { mesh, whole } of solidsOf(root)) {
+    // (each looked at only as far as what's met already)
+    const h = plainly(mesh) ? hullHit(mesh, by, whole ?? mesh.geometry, again) : raycastFirst(mesh, by);
+    again = true;
+    if (h && (!best || h.distance < best.distance)) by.far = (best = h).distance;
   }
+  by.far = far;
+  return best;
+}
+
+/** Whether `mesh` is its geometry's triangles drawn once by one material, as `hullHit` meets it. */
+const plainly = (mesh: Mesh): boolean => !('isInstancedMesh' in mesh) && !Array.isArray(mesh.material)
+  && mesh.geometry.drawRange.count === Infinity;
+
+/** The nearest of what `by` meets on `mesh` triangle by triangle, or null. */
+function raycastFirst(mesh: Mesh, by: Raycaster): Hit | null {
+  _hits.length = 0;
+  mesh.raycast(by, _hits);
   let best: Hit | null = null;
   for (const h of _hits) if (!best || h.distance < best.distance) best = h;
   return best;
 }
 
 /** each body's solid meshes as gathered while the bodies stand still (`keepingBodies`), in the order walked */
-let gathered: Map<Node, Mesh[]> | null = null;
-const _solids: Mesh[] = [];
+let gathered: Map<Node, Hull[]> | null = null;
+const _solids: Hull[] = [];
 
-/** `root`'s solid meshes, placed: gathered once a body while bodies are kept, else walked for this ray alone */
-function solidsOf(root: Node): Mesh[] {
+/** `root`'s solid meshes: gathered once a body while bodies are kept, else told solid and shown for this ray alone. */
+function solidsOf(root: Node): Hull[] {
   const had = gathered?.get(root);
   if (had) return had;
   const list = gathered ? [] : _solids;
   list.length = 0;
-  placeUnplaced(root);
-  root.traverse((o) => { if (solid(o)) list.push(o as Mesh); });
+  const bodyShown = shown(root);
+  for (const hull of hullsOf(root)) {
+    // (a mesh the body is drawn as shows with the body; left out off the camera's view, it's there all the same)
+    if (hull.whole ? bodyShown && drawnSolid(hull.mesh) : solid(hull.mesh)) list.push(hull);
+  }
   gathered?.set(root, list);
   return list;
 }
@@ -402,7 +408,7 @@ function solidsOf(root: Node): Mesh[] {
 /**
  * Runs `look`, every body it casts at (`castSolid`) gathered and posed once, not again for each ray: nothing may
  * move, show or hide in it. The bow's preview casts five rays a step at each foe near its path, each walking the
- * foe's whole model and posing its bones anew (`models/hulls.ts` `keepPoses`).
+ * foe's whole model and posing its bones anew (`models/hullHit.ts` `keepPoses`).
  */
 export function keepingBodies<T>(look: () => T): T {
   if (gathered) return look();
@@ -418,15 +424,15 @@ export function keepingBodies<T>(look: () => T): T {
 
 /**
  * An arrow into a body (`root`, a foe's model): cast along `dir` from `from` (a point before it), it lodges where it
- * meets the first solid surface, riding the piece it struck (on its joint), until `gone` says the body has let go.
+ * meets the first solid surface, riding the joint that moves it, until `gone` says the body has let go.
  * Returns whether it found the body.
  */
 export function stickIn(root: Node, from: Vec3, dir: Vec3, gone: () => boolean): boolean {
   ray.set(from, dir); ray.far = 3;
-  const hit = cast(root);
+  const hit = castSolid(root, ray);
   if (!hit) return false;
-  // (a piece left unplaced from frame to frame, its body drawn as one, rides its joint: it hangs still on it)
-  const on = hit.object.userData.unplaced ? hit.object.parent! : hit.object;
+  // (on the joint that moves what it struck the most, as skin over it goes; a mesh of its own hangs still on its joint)
+  const on = (hit as Partial<HullHit>).joint ?? hit.object;
   const tip = hit.point.clone().addScaledVector(dir, SINK.body);
   const q = new Quat().setFromUnitVectors(FWD, dir), p = tip.clone().addScaledVector(dir, -ARROW / 2);
   on.updateWorldMatrix(true, false);

@@ -80,6 +80,13 @@ let shadowGen = 0;
 export function markBodyShadowsDirty(): void { shadowGen++; }
 export function bodyShadowGen(): number { return shadowGen; }
 
+/** A body drawn as one as a ray meets it (`metAsOne`): the pieces it merged, and each mesh they're drawn as with its
+ *  kind's whole geometry (never the coarse one it's drawn from afar). */
+export interface MetAsOne {
+  readonly pieces: ReadonlySet<Node>;
+  readonly meshes: readonly { mesh: SkinnedMesh; geometry: Geometry }[];
+}
+
 /** A body drawn as one as the engine's nodes take it (`engine/bodies.ts`): its meshes, its joints (the skeleton's
  *  bones, in its order) and how far from its root it reaches. */
 export interface AsOne {
@@ -110,6 +117,8 @@ export function shadowOnlyMaterial(side: Side): LitMaterial {
 
 const kinds = new Map<string, Kind>();
 const drawn = new Map<CrowdBody, Drawn>();
+/** each body drawn as one by its model's root, as a ray meets it */
+const met = new WeakMap<Node, MetAsOne>();
 /** what the bodies' meshes hang under: the scene, never a body's own root, whose readers (the aim's hulls, an
  *  arrow's lodging) walk its meshes */
 let holder: Node | null = null;
@@ -424,7 +433,8 @@ function slotMesh(kind: Kind, slot: number, body: CrowdBody, pieces: Mesh[], ske
   mesh.bind(skeleton, IDENTITY);
   mesh.updateMatrixWorld = () => undefined;
   mesh.frustumCulled = false;
-  // (met by no ray: its pieces, where they hang, are what a ray meets, an arrow or a foot finding the floor)
+  // (met by no ray cast at the scene: a ray at its body asks for it by name, `metAsOne`, or meets its pieces where
+  // they hang, an arrow or a foot finding the floor)
   mesh.raycast = () => undefined;
   mesh.receiveShadow = true;
   mesh.layers.mask = piece.layers.mask;
@@ -563,6 +573,11 @@ export function drawAsOne(body: CrowdBody): boolean {
   for (const piece of unplaced) leaveUnplaced(piece);
   const far = farDetail(meshes, true);
   const reach = kind.reach + REACH_SLACK + SHADOW_MARGIN;
+  const whole = kind.geometries;
+  met.set(model.root, {
+    pieces: new Set(pieces),
+    meshes: meshes.slice(0, kind.slotFrom.length).map((mesh, slot) => ({ mesh, geometry: whole[slot] })),
+  });
   drawn.set(body, {
     kind, meshes, shadowCasters, skeleton, unplaced, pieces, layers,
     reach, far, lastCasts: body.castsShadow, lastShadowGen: shadowGen,
@@ -608,6 +623,22 @@ export function placeUnplaced(root: Node): void {
       skinned.bindMatrixInverse.copy(skinned.matrixWorld).invert();
     }
   });
+}
+
+/**
+ * The body at `root` (a model's root, or the node right over it) as a ray meets it, its joints put where the engine
+ * last posed them; null where it's drawn piece by piece.
+ */
+export function metAsOne(root: Node): MetAsOne | null {
+  syncCrowdUnder(root);
+  const own = met.get(root);
+  if (own) return own;
+  const children = root.children;
+  for (let i = 0; i < children.length; i++) {
+    const under = met.get(children[i]);
+    if (under) return under;
+  }
+  return null;
 }
 
 /** The pieces of `model` a body drawn as one merges: a pooled piece is placed by its own matrix, not its joint's,
@@ -695,6 +726,7 @@ export function leaveAsOne(body: CrowdBody): void {
   const one = drawn.get(body);
   if (!one) return;
   drawn.delete(body);
+  met.delete(body.model.root);
   one.far.dispose();
   for (const piece of one.unplaced) placedAgain(piece);
   // (its pieces on their own layers again: left on the crowd's, a body that joined again, the yard's ghost out of

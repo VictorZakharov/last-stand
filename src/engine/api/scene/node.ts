@@ -80,6 +80,7 @@ export class Node implements LayersOwner {
    * --profile=update`: `traverse` 0.46 s).
    */
   private frozenUnder = 0;
+  private familyChanges = 0;
   private _world = new Mat4();
   /**
    * Whether its world matrix is to be made again before it's read: set as it or a node over it moves, pushed down to
@@ -277,6 +278,14 @@ export class Node implements LayersOwner {
     for (let at: Node | null = this; at; at = at.parent) at.frozenUnder += change;
   }
 
+  /** How many times a node came or went anywhere under it: a list made of what's under it stands while this does. */
+  get family(): number { return this.familyChanges; }
+
+  /** A node came or went right under it: counted on it and on every node over it. */
+  private countFamily(): void {
+    for (let at: Node | null = this; at; at = at.parent) at.familyChanges++;
+  }
+
   /** Kept for the game's calls (three's `updateWorldMatrix`): its own matrix taken as changed if the game writes
    *  it. */
   updateWorldMatrix(_parents?: boolean, children?: boolean): void {
@@ -293,6 +302,7 @@ export class Node implements LayersOwner {
       node.parent = this;
       this.children.push(node);
       this.countFrozen(node.frozenUnder);
+      this.countFamily();
       node.moved();
       if (within) this.link!.reparented(node);
       else if (this.link) this.link.entered(node);
@@ -314,6 +324,7 @@ export class Node implements LayersOwner {
     if (at < 0) return;
     this.children.splice(at, 1);
     this.countFrozen(-node.frozenUnder);
+    this.countFamily();
     if (!within && node.link) node.link.left(node);
     node.parent = null;
     node.moved();

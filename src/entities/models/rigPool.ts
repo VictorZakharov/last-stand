@@ -70,7 +70,6 @@ function createRig(type: EnemyId, modelId: string): PooledRig {
   const obj = new Node();
   obj.name = `${type}:pool`;
   obj.add(model.root);
-  readyHulls(model.root);
   applyShadowDetail(obj);
 
   const baseEdge = model.kit.u.uEdge.value.clone();
@@ -95,6 +94,7 @@ function createRig(type: EnemyId, modelId: string): PooledRig {
     get castsShadow() { return this.casts; },
   };
   joinCrowd(crowdBody);
+  readyHulls(model.root);
 
   model.root.visible = false;
   obj.visible = false;

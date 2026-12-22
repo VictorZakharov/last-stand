@@ -48,7 +48,7 @@ import { PLANTED, plantOverVillage } from './perfFly';
 import { waveCome, waveLine, type WaveCome } from './perfWave';
 import { bodyCensus, censusLines } from './bodyRecords';
 import type { EnemyId } from '../../../src/data/enemies';
-import { crowdComing, crowdPictures, foesSeen, wholeAndCopy, type Coming, type Seen } from './perfComing';
+import { crowdClosedIn, crowdComing, crowdPictures, foesSeen, wholeAndCopy, type Coming, type Seen } from './perfComing';
 import { isSwarmCoreFrameActive, SC_OUT_PACKED } from '../../../src/entities/swarmCoreBridge';
 import { watchSwaps } from './perfSwaps';
 import { watchJitter } from './perfJitter';
@@ -1230,7 +1230,9 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
   const crowdBack = crowd > 1 ? (await import('./crowdTimes')).moreMayStand(crowd) : () => {};
   if (!options.lobby && !options.village && options.wave) come = await waveCome(lab, options.wave, crowd);
   let crowdOf: Coming | null = null;
-  if (options.coming) crowdOf = await crowdComing(lab, options.coming, options.foes);
+  if (options.coming) {
+    crowdOf = await (options.casts.length ? crowdClosedIn : crowdComing)(lab, options.coming, options.foes);
+  }
   else if (!options.lobby && !options.village && options.foes) await foesAhead(lab, options.biome, options.foes);
   if (crowdOf && options.oneFoe) {
     const each = await wholeAndCopy(lab, crowdOf, options.coming!);
@@ -1304,7 +1306,7 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
     const { phases, uncast } = options.parts ? { phases: [], uncast: [] }
       : spun ? { phases: spun.phases, uncast: [] }
       : options.village ? { phases: await villagePhases(lab, Boolean(options.breakdown)), uncast: [] }
-      : crowdOf ? { phases: [await comingPhase(lab, crowdOf, options.coming!, lines, problems)], uncast: [] }
+      : crowdOf && !options.casts.length ? { phases: [await comingPhase(lab, crowdOf, options.coming!, lines, problems)], uncast: [] }
       : await castPhases(lab, options, aim);
     for (const phase of phases) {
       lines.push(...phaseLines(phase, options.device), ...(options.frames ? frameLines(phase) : []));
