@@ -1,7 +1,27 @@
 // Ranger: physical bow shots, a hunter's tricks (an arrow that blooms into rooting vines, a scarecrow to draw foes off),
 // a separate gear pool. Quarry Mark (`combat/skills/quarryMark.ts`) and Hedgeward's wall (`hedgeward.ts`, its data in
 // `data/retired.ts`) are kept in the code, off his skills, for their future (#401, #564, #1056).
-import type { ClassDef } from '../../types.ts';
+import type { ClassDef, SkillDef } from '../../types.ts';
+
+const bows = ['Hunting Bow', 'Recurve Bow', 'Longbow', 'Hornback Bow', 'Ironbound Flatbow', 'Thornglass Bow', 'Bronzerib Recurve', 'Gloamgold Bow', 'Crossbow', 'Ember Bow'];
+
+// Keep the same key and skill id, including on a partner's replay. Only the basic attack changes.
+export const bowTraits: Partial<Record<string, string>> = {
+  Crossbow: 'Nockshot fires at full power on a tap. Longer reload.',
+  'Ember Bow': 'A fully drawn Nockshot burns its target for 2 seconds.',
+};
+
+export function rangerShot(def: SkillDef, weapon: string | null): SkillDef {
+  if (weapon === 'Crossbow') return {
+    ...def, draw: 0.24, minDraw: 1, castTime: 1.28, damage: 355, speed: 78,
+    desc: 'Tap to fire a full-power bolt or hold to aim. The crossbow stays loaded between shots but takes longer to reload. Costs no Energy.',
+  };
+  if (weapon === 'Ember Bow') return {
+    ...def, icon: { ...def.icon, color: '#ff8029' }, damage: 280, burn: { chance: 1, perSecond: 45, seconds: 2 },
+    desc: 'Hold until the arrow catches fire, then release to burn a foe for 2 seconds. Another hit at full draw refreshes the burn. Tap for a weaker, unlit shot. Costs no Energy.',
+  };
+  return def;
+}
 
 const ranger: ClassDef = {
   id: 'ranger', name: 'Ranger', model: 'ranger',
@@ -94,10 +114,10 @@ const ranger: ClassDef = {
     },
   ],
   bases: {
-    weapon: ['Hunting Bow', 'Recurve Bow', 'Longbow', 'Hornback Bow', 'Ironbound Flatbow', 'Thornglass Bow', 'Bronzerib Recurve', 'Gloamgold Bow'],
+    weapon: bows,
     offhand: ['Trail Charm'], head: ['Scout Cap'], chest: ['Trailcoat'], hands: ['Bowguards'],
   },
-  twoHanded: ['Hunting Bow', 'Recurve Bow', 'Longbow', 'Hornback Bow', 'Ironbound Flatbow', 'Thornglass Bow', 'Bronzerib Recurve', 'Gloamgold Bow'],
+  twoHanded: bows,
   excludeStats: ['arcanePct', 'elementalPct', 'block', 'blockAmount'],
   excludeSlots: ['offhand'],
   implicits: { weapon: [['damagePct', 1]], offhand: [['crit', 1]], chest: [['life', 1], ['armor', 1]] },
