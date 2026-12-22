@@ -54,6 +54,14 @@ What the lab gives a probe (`page/lab.ts`):
   set-up; it rises first as a spawned foe does (`Enemy.spawning`), and a training dummy (`dummy`) stands still;
 - `lab.letWavesCome()`: the run's waves let come until the next set-up, the hero still kept whole; a measure sets one
   off itself (`G.run.wave`, its `timer` to 0) and reads its foes as they rise;
+- `await seenNow(lab)` (`page/seen.ts`): what the frame now shows, as the engine says it: `at(point)`, the mesh nearest at
+  a place, how far off it is and whether it stands thinned; `shown(of)`, how many pixels some meshes have;
+  `nearerThan(m)`. `'opaque'` leaves out what blends, `'through'` sees through what's thinned. Ask it what hides what or
+  how much of a thing shows, one frame a read: never hide a mesh, draw again and compare pictures for it (its light, its
+  shadow and the grade's rounding change too, and read as the fault). It says nothing of light: a flame is at no pixel;
+- `lab.settle(n)`: `n` frames nothing reads, the last 8 alone drawn, for a check whose reading needs only the fades and
+  the sun's map of the frames before it. `lab.step` draws every one, as pipelines, the lamps' baked light and what's
+  built behind go on in a draw: compare a check's lines both ways before giving it `settle`;
 - `lab.capture(views)`: pictures of this moment as PNGs (`lab.drawing = true` draws every frame instead), and
   `lab.picture(label, views, notes)` one moment of a report's `moments`: the lab writes them as a sheet
   (`out/probes/<probe>/sheet.png`, and `sheet-2.png`... past 8 rows: `writeSheet`, as one page of every row was too

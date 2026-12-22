@@ -223,7 +223,8 @@ export const TUNE = tunable('rust', {
   /** how far along its normal a surface is moved before the shadow map is read, world units */
   shadowBias: 0.06,
   /** a look to debug by: 1 how much of the sun reaches each pixel, 2 the normals, 3 a plain colour in place of
-   *  the lit shading (a profile's: what the lighting costs), 4 no normal, roughness or glow map read (a profile's) */
+   *  the lit shading (a profile's: what the lighting costs), 4 no normal, roughness or glow map read (a profile's), 13 to 15 which
+   *  thing shows in place of its light (a harness's: tools/lab/page/seen.ts) */
   debug: 0,
   /** every opaque mesh casts the sun's shadow, not only those three is told to draw into its own map (the
    *  village's still things are in maps three keeps, which the engine doesn't have) */

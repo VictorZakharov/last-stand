@@ -380,6 +380,14 @@ export class Bridge {
     this.lit.addLamps();
   }
 
+  /** A frame nothing reads passed over (a harness's, `RUST.passing`): what the game reads back of one drawn, the world's
+   *  matrices, and the count of frames the heroes' merged meshes wait by. */
+  passOver(world: World, camera: PerspectiveCamera): void {
+    if (world === G.scene) syncHeroesAsOne(camera.position);
+    world.updateMatrixWorld();
+    camera.updateMatrixWorld();
+  }
+
   /** A frame of `world` from `camera`, drawn by the engine. */
   draw(world: World, camera: PerspectiveCamera, time: number, _host: LookHost | null = null,
     grade: Grade = PLAIN_GRADE): void {

@@ -34,6 +34,8 @@ export const RUST = {
    *  geometry, map and material handed over) */
   boot: { wasmMs: 0, deviceMs: 0, firstFrameMs: 0 },
   frames: 0,
+  /** a harness's: a frame is passed over in place of drawn (`Bridge.passOver`), one nothing reads */
+  passing: false,
   /** whether the loading screen has left (set by ui/perfHud.ts, which knows: this module can't import the page's
    *  UI, a cycle through the renderer): under it a frame may take long, handing the places over ahead */
   loaded: false,
@@ -341,6 +343,7 @@ export function drawRust(scene: World, camera: PerspectiveCamera, time: number, 
   renderer: LookHost, grade?: Grade): void {
   const bridge = RUST.bridge;
   if (!bridge || !canvas) throw new Error('drawRust: the engine has not started');
+  if (RUST.passing) return bridge.passOver(scene, camera);
   fitRustTargets(width, height);
   chairFieldHeight(sceneAt.height);
   const began = perfClock.now();

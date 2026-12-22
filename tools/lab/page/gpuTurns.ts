@@ -62,7 +62,7 @@ function clockOf(): (() => ClockRead) | null {
 }
 
 /** The browser's next frame, by its own clock (the lab's page clock stands still within a frame). */
-const browserFrame = (): Promise<void> => window.__labClock.realFrame();
+export const browserFrame = (): Promise<void> => window.__labClock.realFrame();
 
 /** the most of the browser's frames a side's pipelines are waited for, compiling aside, before its turns: they
  *  compile one after another (`compileOnce.ts`), about a second each on the 4070 Ti, and half the scene's pixels asks

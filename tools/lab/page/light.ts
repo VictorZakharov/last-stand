@@ -220,7 +220,7 @@ export function drawFrame(lab: Lab, box?: CanvasBox): Canvas {
 }
 
 /** The frame drawn now by the game's own camera, the lab's drawing on for it. */
-function drawNow(lab: Lab): void {
+export function drawNow(lab: Lab): void {
   const drawing = lab.drawing;
   lab.drawing = true;
   try {
