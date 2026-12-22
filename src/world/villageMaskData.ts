@@ -18,8 +18,11 @@ import {
 } from './villagePlan';
 import { CURB, curbLines, roadEdges, squareOutline } from './villageCurbs';
 import { MeadowMask } from './meadowMask';
-import { HOUSES } from '../data/houses';
-import { wearTavernYard } from './tavernYard';
+import { HOUSES, type RoomId } from '../data/houses';
+import { LIBRARY_WORN } from './libraryYard';
+import { MERCHANT_WORN } from './merchantYard';
+import { TAVERN_WORN } from './tavernYard';
+import { wearGround, type Worn } from './yardKit';
 
 export const VILLAGE_MEADOW_HALF = 56;
 export const VILLAGE_MEADOW_SIZE = 600;
@@ -99,6 +102,14 @@ function wayPoint(id: BiomeId, across: number, out: number): Spot {
   return [gap[0] + dir[0] * out - dir[1] * across, gap[1] + dir[1] * out + dir[0] * across];
 }
 
+/** the ground trodden before each house of a look of its own (`DRESSED`, village.ts) */
+const HOUSE_WORN: readonly (readonly [RoomId, readonly Worn[]])[] = [
+  // sorted
+  ['library', LIBRARY_WORN],
+  ['merchant', MERCHANT_WORN],
+  ['tavern', TAVERN_WORN],
+];
+
 /** Paint the village's meadow mask from `trees` (worker-safe). */
 export function buildVillageMeadowMask(trees: readonly TreeSpot[]): MeadowMask {
   const mask = new MeadowMask(VILLAGE_MEADOW_HALF, VILLAGE_MEADOW_SIZE);
@@ -121,7 +132,7 @@ export function buildVillageMeadowMask(trees: readonly TreeSpot[]): MeadowMask {
   mask.clearRect(X - HALL.half - 0.6, HALL.wall - HALL.half + HALL.inHalf - 0.6, X + HALL.half + 0.6, TERRACE.back);
   mask.clearRect(X - TERRACE.stairHalf - 0.3, TERRACE.front, X + TERRACE.stairHalf + 0.3, TERRACE.stairFoot + 0.4);
   wearYard(mask);
-  wearTavernYard(mask, COTTAGES[HOUSES.tavern.cottage!]);
+  for (const [id, worn] of HOUSE_WORN) wearGround(mask, COTTAGES[HOUSES[id].cottage!], worn);
   for (const c of COTTAGES) {
     const w = (COTTAGE.w / 2 + 0.5) * c.size, d = (COTTAGE.d / 2 + 0.5) * c.size;
     mask.clearRect(c.x - w, c.z - d, c.x + w, c.z + d, 0, c.facing);

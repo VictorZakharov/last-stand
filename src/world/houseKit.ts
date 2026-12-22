@@ -6,19 +6,25 @@
 // cast is drawn again in every view of the shadows (`chimneyStack` in village.ts).
 import { Color, Geometry, Attribute, LitMaterial, Material, Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { flagstone, grunge, pbrMaterialMaps, wood } from '../core/textures';
+import { grunge, pbrMaterialMaps, wood } from '../core/textures';
 import { seeThrough } from '../core/seeThrough';
 import { mulberry } from '../util';
 import { boxWithUV } from './propKit';
 
 /** The houses' own materials: `tiles` thins with the roof, `gable` goes with it, `render` (plaster, paint, leaves on a
  *  wall) stands as the walls do and `dressed` is the same on what stands free; each takes its colour from its vertices.
- *  `stone` is field stone, `stack` the same over the roof; `oak` a frame's timber; `pane` glass lit from within, a
+ *  `oak` is a frame's timber, `pane` glass lit from within, a
  *  little by day too (`paneGlow`). */
 export interface HouseMats {
   tiles: LitMaterial; gable: LitMaterial; render: LitMaterial; dressed: LitMaterial;
-  stone: LitMaterial; stack: LitMaterial; oak: LitMaterial; pane: LitMaterial;
+  oak: LitMaterial; pane: LitMaterial;
 }
+
+/** What a house of a look of its own takes of the village's: the kit's materials, a lamp's glass and iron, a door's iron. */
+export interface OutsideMats { house: HouseMats; doorIron: Material; lantern: Material; lanternIron: Material }
+/** A house of a look of its own as built: what bodies and the camera meet, what's flown into, where it smokes (none: the
+ *  cottages' own chimney is built on it), and where its name hangs if not over the door (m up, and out from the wall). */
+export interface Outside { walls: Mesh[]; roof: Mesh[]; smoke?: Vec3; sign?: { y: number; out: number } }
 
 /** how bright a warm house's panes burn, by day and by night: seen at noon, under the bloom at midnight */
 const PANE_GLOW = { day: 0.5, night: 1.75 };
@@ -26,11 +32,6 @@ const PANE_GLOW = { day: 0.5, night: 1.75 };
 /** The houses' materials, on maps the village has made already; `window` is the cottages' glass. */
 export function houseMats(window: LitMaterial): HouseMats {
   const grain = () => new LitMaterial({ ...pbrMaterialMaps(grunge(), 1, 0.6), color: 0xffffff, vertexColors: true });
-  const stone = () => {
-    const m = new LitMaterial({ ...pbrMaterialMaps(flagstone(47, 5), 1, 1.5), vertexColors: true });
-    m.color.setRGB(5.2, 3.7, 2.35);
-    return m;
-  };
   const pane = window.clone();
   pane.name = 'warmWindow';
   // (duller than the cottages': from above, the hero's own light stood in a pane over the door as a white spot)
@@ -38,7 +39,7 @@ export function houseMats(window: LitMaterial): HouseMats {
   pane.metalness = 0;
   return {
     tiles: seeThrough(grain(), 'roof'), gable: seeThrough(grain(), 'gable'), render: seeThrough(grain(), 'built'),
-    dressed: seeThrough(grain(), 'prop'), stone: seeThrough(stone(), 'built'), stack: seeThrough(stone(), 'roof'),
+    dressed: seeThrough(grain(), 'prop'),
     oak: seeThrough(new LitMaterial({ ...pbrMaterialMaps(wood(), 1, 1), color: 0xd6a06c, userData: { grained: true } }), 'built'),
     pane: seeThrough(pane, 'built'),
   };
@@ -108,18 +109,6 @@ export class Blocks {
   }
 }
 
-/** Masonry `w` by `h` by `d` standing on `y`, its courses run on round its corners, each stone the wall's place's. */
-export function masonry(b: Blocks, w: number, h: number, d: number, x: number, y: number, z: number, material: Material, tone: Tone): Mesh {
-  const mesh = b.box(w, h, d, x, y, z, material, tone);
-  const at = mesh.geometry.attributes.position, n = mesh.geometry.attributes.normal, uv = mesh.geometry.attributes.uv;
-  for (let i = 0; i < at.count; i++) {
-    const across = Math.abs(n.getX(i)) > 0.5 ? at.getZ(i) + z + 0.37 : at.getX(i) + x;
-    const up = Math.abs(n.getY(i)) > 0.5 ? at.getZ(i) + z : at.getY(i) + y + h / 2;
-    uv.setXY(i, across * 0.55, up * 0.55);
-  }
-  return mesh;
-}
-
 // --- a tiled roof ---------------------------------------------------------------------------------------------------
 
 /** A slope to tile: its eave's corner, the ways along the eave and up the slope (`along` x `up` out of the roof), and
@@ -134,7 +123,7 @@ const TUCKED = 0.55, BUTT = 0.42;
 
 /**
  * `slope`'s tiles as one geometry: each a plate lifted at its foot, its corners cut, laid half over the two under it, a
- * little uneven in its height, lift and colour as clay is laid by hand; ten triangles each, none of the sides that no
+ * little uneven in its height, lift and colour as clay is laid by hand; six triangles each, none of the sides that no
  * view sees (the roof's slab closes what's between them).
  */
 export function layTiles(slope: Slope, how: Tiling, seed: number): Geometry {
@@ -168,8 +157,9 @@ export function layTiles(slope: Slope, how: Tiling, seed: number): Geometry {
       for (let k = 1; k + 1 < outline.length; k++) {
         for (const [a, c, l, s] of [outline[0], outline[k], outline[k + 1]]) point(a, c, l, normal, s, ou, ov);
       }
-      for (let k = 0; k + 1 < foot.length; k++) {
-        const [a, b] = [foot[k], foot[k + 1]], s = shade * BUTT;
+      // (its cut end between the corners alone: the corners' own two were four triangles in ten and never seen)
+      {
+        const [a, b] = [foot[1], foot[2]], s = shade * BUTT;
         for (const [c, l] of [[a, lift], [a, 0], [b, 0], [a, lift], [b, 0], [b, lift]] as [[number, number], number][]) {
           point(c[0], c[1], l, down, s, ou, ov);
         }
@@ -275,4 +265,12 @@ export function hungLantern(b: Blocks, lantern: Material, iron: Material, x: num
   put(bare(shapes.cylinder(0.09, 0.09, 0.025, 6)), iron, -0.12);
   put(bare(shapes.box(0.014, 0.16, 0.014)), iron, 0.27);
   for (let k = 0; k < 3; k++) put(bare(shapes.box(0.19, 0.012, 0.012).rotateY(k * Math.PI / 3)), iron, 0.105);
+}
+
+/** A lantern either side of a house's door, each off an iron arm from the wall's face at `face` (z). */
+export function doorLanterns(b: Blocks, M: OutsideMats, face: number): void {
+  for (const s of [-1, 1]) {
+    b.trim(0.03, 0.03, 0.3, s * 0.8, 2.36, face + 0.14, M.doorIron);
+    hungLantern(b, M.lantern, M.lanternIron, s * 0.8, 2.01, face + 0.26);
+  }
 }
