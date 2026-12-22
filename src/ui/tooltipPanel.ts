@@ -4,6 +4,7 @@
 // cards are drawn where it stands, over every other of the kit's screens (made after them). Sizes are px of the lobby's
 // scale (its cards' `zoom: var(--ui)`).
 import { itemFrame, slotTrim } from './gearTrim';
+import { curioPicture } from './curioPictureSheet';
 import { Panel, LAYERS, layer } from './kit/panel';
 import { SheetTree, type Sheet } from './kit/sheet';
 import { CONTROLS } from './controlsSheet';
@@ -60,6 +61,9 @@ export const CARDS: Sheet = [
     paint: slotTrim,
   },
   { at: '.tt-icon svg', picture: [44, 44] },
+  // a piece of furniture's (`furnitureCard`): its portrait fills the square
+  { at: '.tt-icon.home-art', box: { padding: 0 }, paint: curioPicture, ring: cardColour },
+  { at: '.tt-icon.home-art img', box: { display: 'none' } },
   // A long unequip hint can make the tooltip wider than the card. Give the
   // name only the space left in the header after the fixed icon and gap.
   { at: '.tt-head .tt-name', box: { basis: 0, grow: 1, minWidth: 0 } },

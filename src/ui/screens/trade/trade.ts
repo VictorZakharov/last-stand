@@ -8,6 +8,7 @@ import { G } from '../../../state';
 import { RUN, TRADE } from '../../../data/balance';
 import { byValue, rarityOf } from '../../../loot/items';
 import { CATALOGUE } from '../../../furniture/data/joinery';
+import { furnitureCard } from '../../../furniture/ui/furnitureOffer';
 import { storedFurniture, type FurnitureOffer, type Offer } from '../../../furniture/loot/furnitureTrade';
 import { picture } from '../../curioPicture';
 import { offerProblem, stakeLocked, tradeLocked, usableBy } from '../../../loot/trade';
@@ -178,8 +179,7 @@ const actFoot = (verb: string): string =>
 /** An item's square: its icon in its rarity's colour, its tooltip (its foot: why it can't be picked, or how it is),
  *  and what picking it does (none: nothing). */
 function furnitureTip(it: FurnitureOffer): () => TooltipContent {
-  const entry = CATALOGUE[it.design];
-  return () => ({ html: '<b>' + esc(entry.name) + '</b><br>Furniture · ' + esc(entry.line), color: rarityOf(entry.cost[1]).color });
+  return () => furnitureCard(it.design, 'Furniture');
 }
 
 function cell(it: Offer, o: { tip: () => TooltipContent; foot?: string; verb?: string; pick?: () => void; dim?: boolean }): HTMLElement {

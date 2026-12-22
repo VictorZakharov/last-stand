@@ -1,13 +1,13 @@
 // The ale's two buttons and its notice drawn by the engine (ui/kit's sheet; #973), rule for rule from `_drink.scss`:
 // Drink and Put down at the screen's foot while a hero holds a mug of the tavern's, in the village objects' prompt's
 // look (gold display letters, the key in a frame before each), a finger's height on touch with its keys left out; one
-// not on offer now faded, its key hidden, taking no press. The ale's boost waiting for his next run is a pill at the
-// screen's top. Each is centred across the screen by a room of its own (the page's `left: 50%` and `translateX`).
+// not on offer now faded, its key hidden, taking no press. The ale's boost waiting for his next run is a small plate at the
+// screen's top: its beer, what it gives, when. Each is centred across the screen by a room of its own (the page's `left: 50%` and `translateX`).
 // Both are `drink.ts`'s markup, written and listened to there as before. Sizes are px of the lobby's scale.
 import { bevel, warmEdge } from '../../pauseArt';
 import { TOUCH } from '../../controlsSheet';
 import { accent } from '../../diagFrame';
-import { ACCENT, FRAME, alpha } from '../../kit/theme';
+import { ACCENT, FRAME, INK_DIM, alpha } from '../../kit/theme';
 import { Panel, layer } from '../../kit/panel';
 import { safeInsets } from '../../kit/safeArea';
 import { SheetTree, type Sheet } from '../../kit/sheet';
@@ -41,14 +41,18 @@ const CHOICE: Sheet = [
   { at: '.dc-btn .k', when: TOUCH, box: { display: 'none' } },
 ];
 
-/** The ale's boost waiting for his next run, a pill at the screen's top (`top: safe + 10px`). */
+/** The ale's boost waiting for his next run, a small plate at the screen's top (`top: safe + 10px`). */
 const FORTIFIED: Sheet = [
-  { at: '#ale-fortified', flex: true, box: () => ({ direction: 'row', alignItems: 'center', gap: 6, height: 28,
-    padding: [0, 12], border: 1, margin: [safeInsets().top / uiScales.ui + 10, 0, 0, 0] }),
-  look: { fill: 'rgba(18,12,8,.78)', border: alpha(FRAME, 0.6), radius: 14 } },
+  { at: '#ale-fortified', flex: true, box: () => ({ direction: 'row', alignItems: 'center', gap: 7, height: 24,
+    padding: [0, 10, 0, 7], border: 1, margin: [safeInsets().top / uiScales.ui + 10, 0, 0, 0] }),
+  paint: bevel, marks: warmEdge,
+  look: { fill: 'rgba(18,12,8,.86)', border: alpha(FRAME, 0.6), radius: 3, shadow: { blur: 8, color: 'rgba(0,0,0,.6)' } } },
   { at: '#ale-fortified.hidden', box: { display: 'none' } },
-  { at: '#ale-fortified .af-mug', text: { size: 15, color: GOLD, whole: true } },
-  { at: '#ale-fortified .af-text', text: { face: 'display', weight: 700, size: 14, color: GOLD, whole: true } },
+  { at: '#ale-fortified .af-mug', flex: true, box: { width: 16, height: 16, shrink: 0 } },
+  { at: '#ale-fortified .af-mug svg', picture: [16, 16] },
+  { at: '#ale-fortified .af-name', text: { face: 'display', weight: 700, size: 12, color: GOLD, whole: true } },
+  { at: '#ale-fortified .af-gives', text: { weight: 700, size: 12, color: '#9fe07a', whole: true } },
+  { at: '#ale-fortified .af-when', text: { size: 12, color: INK_DIM, whole: true } },
 ];
 
 const trees: SheetTree[] = [];

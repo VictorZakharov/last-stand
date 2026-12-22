@@ -332,6 +332,9 @@ export const overPanels = {
  *  for the right button a part that acts on the left alone. */
 function elementsPressIsWorlds(element: Element, button: number): boolean {
   if (element.closest('input, textarea, select')) return false;
+  // (with the bag open the bar is its key bar: a slot takes a click, a drag and a right click of its own, and in the
+  // training yard each one cast the skill too, from play: "it triggers the ability instead of clicking which ability")
+  if (element.closest('#hud.bag')) return false;
   return element.closest(button === 2 ? `${TIP_ONLY}, ${LEFT_ONLY}` : TIP_ONLY) !== null;
 }
 

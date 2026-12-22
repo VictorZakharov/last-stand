@@ -8,11 +8,14 @@
 #drink-choice.hidden { display: none; }
 // (the ale's boost waiting for his next run, told in the village, where the run's buffs aren't shown)
 #ale-fortified { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + #{ui(10px)}); z-index: 40;
-  display: flex; align-items: center; gap: ui(6px); height: ui(28px); padding: 0 ui(12px); transform: translateX(-50%);
-  font: 700 ui(14px) var(--font-display); color: #ffe7b0; background: rgba(18, 12, 8, .78);
-  border: 1px solid rgba($frame, .6); border-radius: ui(14px); pointer-events: none; white-space: nowrap; }
+  display: flex; align-items: center; gap: ui(7px); height: ui(24px); padding: 0 ui(10px) 0 ui(7px); transform: translateX(-50%);
+  font-size: ui(12px); color: var(--ink-dim); background: rgba(18, 12, 8, .86);
+  border: 1px solid rgba($frame, .6); border-radius: 3px; pointer-events: none; white-space: nowrap; }
 #ale-fortified.hidden { display: none; }
-#ale-fortified .af-mug { font-size: ui(15px); }
+#ale-fortified .af-mug { flex: 0 0 ui(16px); height: ui(16px); }
+#ale-fortified .af-mug svg { display: block; width: 100%; height: 100%; }
+#ale-fortified .af-name { font: 700 ui(12px) var(--font-display); color: #ffe7b0; }
+#ale-fortified .af-gives { font-weight: 700; color: #9fe07a; }
 .dc-btn { display: flex; align-items: center; justify-content: center; gap: ui(8px); width: ui(150px); height: ui(40px);
   padding: 0 ui(12px); font: 700 ui(16px) var(--font-display); letter-spacing: .5px; color: #ffe7b0;
   background: rgba(18, 12, 8, .82); border: 1px solid rgba($frame, .7); border-radius: 3px; cursor: $cursor-hand;

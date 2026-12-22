@@ -473,6 +473,8 @@ export class Player {
   /** the bag open in the lobby (main.ts sets it each frame): a skill pressed outside the yard then says why it does
    *  nothing (`unarmedPress`) */
   inBag = false;
+  /** whether the skill book is open over the bag's key bar (main.ts): his keys are being changed and cast nothing */
+  rebinding = false;
   private lastUnarmed = -Infinity;
   /** how many times a press outside the yard said so (`unarmedPress`; the lab's `practice` reads it) */
   unarmedSaid = 0;
@@ -1095,8 +1097,9 @@ export class Player {
       if (!held.length) this.stopChannel();
       else this.holdWith(keys, held);
     }
-    // (out of the village's yard nothing is cast: what was held is let go, what was aimed given up)
-    if (!this.armed || this.truce) {
+    // (out of the village's yard, or with the skill book open, nothing is cast: what was held is let go, what was aimed
+    // given up)
+    if (!this.armed || this.truce || this.rebinding) {
       if (this.channel) this.stopChannel();
       this.endAim();
       this.queued = null;

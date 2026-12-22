@@ -70,6 +70,9 @@ export function placeBook(): void {
   if (!isBar) renderLoadoutEditor();
 }
 
+/** Whether the skill book is open over the key bar. */
+export const bookOpen = (): boolean => open;
+
 /** Open the skill book over the key bar, or close it (which drops a picked key). */
 export function openBook(v: boolean): void {
   open = v;
