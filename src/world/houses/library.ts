@@ -9,6 +9,7 @@ import {
   Box3, Color, DoubleSide, LitMaterial, Mat4, Material, Mesh, Node, Vec2, Vec3,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
+import { tableProp } from '../../data/joinery';
 import { HOUSES, type RoomId } from '../../data/houses';
 import type { Obstacle } from '../../types';
 import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
@@ -150,7 +151,7 @@ function readingDesk(g: Node, M: Mats, b: Build, loose: Shelving, x: number, z: 
   d.position.set(x, 0, z);
   d.rotation.y = turn;
   g.add(d);
-  table(d, M, 0, 0, 1.4, 0.8, [], 0.78);
+  table(d, { ...M }, tableProp(1.4, 0.8, 0.78), 0, 0, []);
   box(d, 0.5, 0.12, 0.02, 0, 0.6, 0.41, M.timber);
   drum(d, 0.015, 0.015, 0.02, 0, 0.66, 0.43, M.brass, 6);
   openBook(d, M, -0.15, 0.78, 0.02, 0.1, 0.42, seed);
@@ -309,7 +310,7 @@ function scholarDesk(g: Node, M: Mats, b: Build): {
   const temp: typeof b.obstacles = [];
   /** his table (in the desk's frame: its middle ahead of the chair, its size, its top's height), and where he sits */
   const TABLE = { z: 0.62, w: 1.2, d: 0.72, top: 0.76 }, SAT = -0.03;
-  table(d, M, 0, TABLE.z, TABLE.w, TABLE.d, temp, TABLE.top);
+  table(d, { ...M }, tableProp(TABLE.w, TABLE.d, TABLE.top), 0, TABLE.z, temp);
   // (his chair: a seat, legs, a high back of slats under a carved rail; a group of its own, which he draws out and in
   // as he sits down and gets up, its z how far out from the table it is, from play: "he needs to pull the chair, sit and
   // then fix the chair position")

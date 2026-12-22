@@ -6,6 +6,7 @@
 import { DoubleSide, Geometry, LitMaterial, Mesh, Node, Outline, Vec2, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { HOUSES, TROPHIES, TROPHY_AT, type RoomId, type TrophyDef, type TrophyKind, type TrophyPlace } from '../../data/houses';
+import { tableProp } from '../../data/joinery';
 import { LEDGER, TROPHY_PLACES, WAR_TABLE_AT } from '../../data/houses/records';
 import { glowOf, part, type TrophyModel } from '../trophyKit';
 import { buildRoomParchment } from '../parchments';
@@ -551,7 +552,7 @@ export function* build(group: Node): Generator<void, Built<RecordsBuilt>, undefi
   const feats = writing(M, 512, 640, 1.0, 1.25);
   framed(east, M, feats, DESK, 1.8, 1.0, 1.25);
   movable(b, id, 'writing', node => {
-    table(node, M, hx - 0.65, DESK, 0.7, 1.1, obstacles, 0.76);
+    table(node, { ...M }, tableProp(0.7, 1.1, 0.76), hx - 0.65, DESK, obstacles);
     recordsDesk(node, M, hx - 0.65, DESK);
     deskFrame(node, hx - .65, DESK, true);
   });

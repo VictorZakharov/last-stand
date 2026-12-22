@@ -8,9 +8,9 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { HOUSES, type RoomId } from '../../data/houses';
 import { boards, pbrMaterialMaps, wood } from '../../core/textures';
 import {
-  banner, barrel, begin, bench, benchProp, BODY, box, built, type Built, CANDLE, chandelier, CHANDELIER_DROP, DISPLAY,
+  banner, barrel, begin, bench, BODY, box, built, type Built, CANDLE, chandelier, CHANDELIER_DROP, DISPLAY,
   framed, hearth, heldCandle, keepApart, lantern, LANTERN, type Mats, onWall, parchment, RIDGE_UNDER, ROOM_LOOK, rug, sign, stool, stoolSeatOf, table,
-  pedestal, piece, writing,
+  piece, writing,
 } from '../rooms';
 import { keepPotteryApart, plateShelf, potteryOn } from '../potShelf';
 import { bottles, herbs, mantel, oldBottleDraws } from '../tavernDressing';
@@ -23,7 +23,9 @@ import { registerStool } from '../wordwatchSeats';
 import { mulberry } from '../../util';
 import { TOP_THINGS } from '../tavernTables';
 import { buildChessTable, takenSpots } from '../chessTable';
-import { fireside, houseCup, roundTop, shelfTrim, supperTable } from '../tavernJoinery';
+import { fireside, houseCup, shelfTrim } from '../tavernJoinery';
+import { roundTopRows } from '../roundTop';
+import { benchProp, pedestalRows, supperTableProp } from '../../data/joinery';
 import { part, turned } from '../decorKit';
 import { BAR_STOOL_HIGH, BAR_STOOL_RUNG, BAR_STOOL_X, BAR_STOOLS } from '../../data/tavern';
 import { buildRoomParchment } from '../parchments';
@@ -159,10 +161,9 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   lantern(east, M, 0.6, 2.6, 0, 0, 1, BAR_LIGHT);
   // --- Wordwatch. Extra chairs appear between the first four when players join. ---
   const [px, pz] = [-hx + 2.2, -hz + 2.4];
-  const party = piece(g, 'party table');
-  pedestal(party, T, px, pz, 1.5, TOP - WORN);
-  roundTop(party, T, px, TOP, pz, 0.75, top, band, true);
-  const [hearthTable] = standing(party, g, obstacles, { one: true });
+  const woods = { ...T, top, band };
+  const [hearthTable] = table(g, woods, { texel: 0.5, rows: [...pedestalRows(1.5, TOP - WORN), ...roundTopRows(TOP, 0.75, true)] },
+    px, pz, obstacles, { one: true });
   for (let k = 0; k < 8; k++) {
     const a = (k < 4 ? Math.PI / 4 : 0) - k * Math.PI / 2, dx = Math.cos(a), dz = Math.sin(a);
     const sx = px + dx * 1.09, sz = pz + dz * 1.09;
@@ -180,8 +181,7 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   TOP_THINGS.push({ x: px + PARTY_CANDLE[0], z: pz + PARTY_CANDLE[1], room: HELD_CANDLE_ROOM });
   // --- a long table with benches, west by the front ---
   const [lx, lz] = [-hx + 1.6, 1.4];
-  table(g, T, lx, lz, 0.9, 2.2, obstacles, TOP - WORN);
-  supperTable(g, T, lx, TOP, lz, top, band);
+  table(g, woods, supperTableProp(0.9, 2.2, TOP, WORN), lx, lz, obstacles);
   const benchRows = benchProp(2.0);
   for (const sx of [-1, 1]) {
     const at = { x: lx + sx * 0.75, z: lz, yaw: Math.PI / 2 };
@@ -193,10 +193,8 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   for (const [dx, dz] of [[-0.25, 0.6], [0.2, -0.7], [0.25, 0.3]]) houseCup(g, M, lx + dx, TOP, lz + dz, dz < 0);
   TOP_THINGS.push({ x: lx, z: lz - 0.2, room: HELD_CANDLE_ROOM }, ...[[-0.25, 0.6], [0.2, -0.7], [0.25, 0.3]].map(([dx, dz]) => ({ x: lx + dx, z: lz + dz })));
   // --- a small table in the middle, a chessboard on it (world/chessTable.ts) ---
-  const chess = piece(g, 'chess table');
-  pedestal(chess, T, 0.3, -0.2, 0.9, TOP - WORN);
-  roundTop(chess, T, 0.3, TOP, -0.2, 0.45, top, band);
-  const [smallTable] = standing(chess, g, obstacles, { one: true });
+  const [smallTable] = table(g, woods, { texel: 0.5, rows: [...pedestalRows(0.9, TOP - WORN), ...roundTopRows(TOP, 0.45)] },
+    0.3, -0.2, obstacles, { one: true });
   const stools = [0, 2, 1, -1].map((quarter) => {
     const a = CHESS_WHITE + quarter * Math.PI / 2;
     const [sx, sz] = [0.3 + Math.cos(a) * CHESS_STOOL, -0.2 + Math.sin(a) * CHESS_STOOL];

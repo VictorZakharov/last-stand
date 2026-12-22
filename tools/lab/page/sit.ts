@@ -231,8 +231,9 @@ export const CASES: SeatCase[] = [
     hangs: false, views: SEAT_VIEWS, asks: [{ what: 'step' as const, held: false }],
   })),
   // (the houses' furniture: "dont forget to add sitting in houses, where possible, some houses have armchair etc")
+  // (the records' desk's: the tavern's are its games' seats, sat on and got up from by their tables)
   {
-    name: 'stool', place: 'village', room: 'tavern', pick: stoolOf, hangs: false,
+    name: 'stool', place: 'village', room: 'records', pick: stoolOf, hangs: false,
     views: SEAT_VIEWS, asks: [{ what: 'step', held: false }],
   },
   // (the bar's own, higher, perched on: "the hero can sit on the bar stools", Kenneth's round 3)
@@ -252,7 +253,7 @@ export const CASES: SeatCase[] = [
 
 /** A room's first stool. */
 function stoolOf(seats: readonly Seat[]): Seat | undefined {
-  return seats.find((s) => lengthOf(s) < 1e-3 && !s.ground && !s.faces && !isBarStool(s));
+  return seats.find((s) => lengthOf(s) < 1e-3 && !s.ground && !isBarStool(s));
 }
 
 /** Whether `seat` is one of the tavern's bar stools (their middles a line along the bar). */

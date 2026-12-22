@@ -12,6 +12,7 @@ import { gamesTable } from '../chessFurniture';
 import { homeWordwatchAt } from '../homeWordwatch';
 import { LitMaterial, Node, Vec3 } from '../../engine/api/index.ts';
 import { HOUSES, type RoomId } from '../../data/houses';
+import { tableProp } from '../../data/joinery';
 import { HOME_CHEST } from '../../data/houses/home';
 import { cabinet, movable } from '../../furniture/world/furnitureKit';
 import { dressDesk } from '../homeDesk';
@@ -116,7 +117,7 @@ export function* build(group: Node): Generator<void, Built<HomeBuilt>, undefined
   const east = onWall(g, id, 'east');
   hearth(g, M, new Vec3(hx, 0, 0.25), -Math.PI / 2, high, b.updaters, obstacles);
   movable(b, id, 'reading', node => {
-    table(node, M, hx - 0.65, DESK, 0.7, 1.1, obstacles, 0.76);
+    table(node, { ...M }, tableProp(0.7, 1.1, 0.76), hx - 0.65, DESK, obstacles);
     dressDesk(node, M, { x: hx - 0.65, z: DESK, top: 0.76 });
     deskFrame(node, hx - .65, DESK, false);
   });
