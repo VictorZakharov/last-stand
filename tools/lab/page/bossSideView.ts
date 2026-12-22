@@ -83,9 +83,10 @@ const RAKE = { toward: 0.45, high: 0.6, intensity: 90, distance: 9, color: 0xfff
  * (the developer mode's Hide UI: the boss's bar lay over its antlers) and the grass isn't drawn (its Grass checkbox:
  * tufts at a man's eye hid the hooves and roots where they meet the earth); the floor and all else as the game has it.
  * With `rake`, a light of the pool (`fx/lights.ts`, the scene's count of lights kept) is held low between the camera
- * and the path for the strip alone: the Rootmother's dark roots on the dark earth showed no step without it.
+ * and the path for the strip alone: the Rootmother's dark roots on the dark earth showed no step without it. A share
+ * of it (`rake` a number) for a paler body: whole, it burnt a husk's bones out.
  */
-export function holdSideView(view: SideView, rake = false): void {
+export function holdSideView(view: SideView, rake: boolean | number = false): void {
   before ??= { clean: document.body.classList.contains(CLEAN), grass: markedShown('grass') };
   setFreeCam(true);
   if (!freeCamOn()) throw new Error('lab: the free camera never came on (a dev build has it)');
@@ -97,7 +98,7 @@ export function holdSideView(view: SideView, rake = false): void {
   if (rake && !raking) {
     const at = view.look.clone().lerp(view.pos, RAKE.toward);
     at.y = groundHeight(at.x, at.z) + RAKE.high;
-    raking = flash({ ...RAKE, pos: at, life: 1, hold: Infinity });
+    raking = flash({ ...RAKE, intensity: RAKE.intensity * Number(rake), pos: at, life: 1, hold: Infinity });
   }
 }
 
