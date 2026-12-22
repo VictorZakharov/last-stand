@@ -16,6 +16,10 @@ import { G } from '../../../src/state';
 import { bindKnown, skillNamed } from './cast';
 
 export interface QuickDrawOptions {
+  weapon?: string;
+  film?: boolean;
+  clip?: boolean;
+  showcase?: boolean;
   /** the views played (over the shoulder by default) */
   views: ViewMode[];
   /** list each shot (its frame and draw) and each hit (its frame and damage) */
@@ -29,11 +33,15 @@ const AHEAD = 9;
 /** where he stands (x, z) and the way he faces (rad): off the dais, clear of props */
 const SPOT: [number, number] = [-11, -12];
 const FACING = Math.PI / 2;
-/** how high on the foe the arrows are aimed, of its height: its legs and hips, clear of the head */
-const AIM_SHARE = 0.35;
+/** how high on the foe the arrows are aimed, of its height: the centre of the torso, clear of the head and the gap between the legs */
+const AIM_SHARE = 0.52;
 /** how long each way is played, and how long its last arrows are followed after (s: the button let go, the shot
  *  drawn or queued then is loosed at its least draw, and its arrow lands after) */
 const PLAYED = 8;
+/** One complete shot and recovery per finish. */
+const FINISHES = ['common', 'epic', 'legendary'] as const;
+const SHOT_SECONDS = 2.8;
+const RELEASE_AT = [0.28, 0.95, 1.22];
 const AFTER = 2;
 /** frames the aim is held on the foe before the first press: the close views' crosshair turned onto it (pressed at
  *  once, the first tapped arrow left before it was on the foe and missed) */
@@ -72,15 +80,16 @@ interface Played {
   hits: number[];
   /** the frame of each hit, from the way's first press */
   hitFrames: number[];
+  fire: number;
 }
 
 /** A Hollow Husk risen at `spot`, standing as the training dummy does, every hit on it caught. */
-async function standFoe(lab: Lab, spot: Vec3, hit: (amount: number) => void): Promise<Enemy> {
+async function standFoe(lab: Lab, spot: Vec3, hit: (amount: number, fire: boolean) => void): Promise<Enemy> {
   const foe = lab.spawnFoe('husk', spot);
   Object.assign(foe, { def: { ...foe.def, ai: 'idle', evade: undefined } });
   const takeDamage = foe.takeDamage.bind(foe);
   foe.takeDamage = (amount, info) => {
-    hit(amount);
+    hit(amount, info?.type === 'fire');
     return takeDamage(amount, info);
   };
   await lab.until(() => foe.spawning <= 0, RISE_FRAMES, 'the husk never rose');
@@ -115,28 +124,34 @@ function heldOn(way: Way, frame: number, letGo: { at: number }): boolean {
 }
 
 /** One way played for `PLAYED` s at the foe, then its last arrows followed down (with the canary's plants). */
-async function playWay(lab: Lab, view: ViewMode, way: Way, plant: Plant | null): Promise<Played> {
+async function playWay(lab: Lab, view: ViewMode, way: Way, plant: Plant | null, options: QuickDrawOptions): Promise<Played> {
   const fixture: Fixture = { at: SPOT, facing: FACING, view, nocked: true };
+  if (options.weapon) {
+    fixture.gear = 'twoHanded';
+    fixture.weapon = options.weapon;
+  }
   await lab.setup(fixture);
+  if (options.weapon && G.player.gear.weapon !== options.weapon) throw new Error('Wrong Ranger weapon');
   bindKnown('nockShot');
   const skill = skillNamed('nockShot');
   // (planted on the hero as this set-up built him: the next builds him afresh)
   const undo = plant ? plantFault(plant) : null;
   try {
-    return await shoot(lab, view, way, skill.def);
+    return await shoot(lab, view, way, skill.def, options.film && way === 'full', options.clip, options.showcase);
   } finally {
     undo?.();
   }
 }
 
 /** The way played with the hero as set up, Nockshot bound. */
-async function shoot(lab: Lab, view: ViewMode, way: Way, def: SkillDef): Promise<Played> {
-  const played: Played = { shots: [], hits: [], hitFrames: [] };
+async function shoot(lab: Lab, view: ViewMode, way: Way, def: SkillDef, film = false, clip = false, showcase = false): Promise<Played> {
+  const played: Played = { shots: [], hits: [], hitFrames: [], fire: 0 };
   const hero = G.player;
   const ahead = new Vec3(Math.sin(FACING), 0, Math.cos(FACING));
   const spot = hero.pos.clone().setY(0).addScaledVector(ahead, AHEAD);
   let frame = 0;
-  const foe = await standFoe(lab, spot, (amount) => {
+  const foe = await standFoe(lab, spot, (amount, fire) => {
+    if (fire) { played.fire += amount; return; }
     played.hits.push(amount);
     played.hitFrames.push(frame);
   });
@@ -146,8 +161,8 @@ async function shoot(lab: Lab, view: ViewMode, way: Way, def: SkillDef): Promise
     fire(known, target, power);
   };
   const letGo = { at: -1 };
-  const playedFrames = Math.round(PLAYED / frameTime());
-  const afterFrames = Math.round(AFTER / frameTime());
+  const playedFrames = clip ? 0 : Math.round(PLAYED / frameTime());
+  const afterFrames = clip ? 0 : Math.round(AFTER / frameTime());
   const each = (): void => keep(foe, spot);
   await lab.step(SETTLE, () => input(false, aimOn(foe), view), each);
   for (frame = 0; frame < playedFrames; frame++) {
@@ -155,6 +170,42 @@ async function shoot(lab: Lab, view: ViewMode, way: Way, def: SkillDef): Promise
     await lab.step(1, () => input(held, aimOn(foe), view), each);
   }
   for (; frame < playedFrames + afterFrames; frame++) await lab.step(1, () => input(false, aimOn(foe), view), each);
+  if (film || clip) {
+    // A separate shot, held long enough to see the ready cue. Keep it out of the timing and hit samples.
+    const sample = { ...played, shots: played.shots.slice(), hits: played.hits.slice(), hitFrames: played.hitFrames.slice() };
+    const send = (window as Window & {
+      __labShotFrame?: (view: string, index: number, jpeg: string) => Promise<void>;
+    }).__labShotFrame;
+    if (!send) throw new Error('Missing shot film writer');
+    const camera = view === 'first' ? 'eyes' : view === 'top' ? 'rightHigh' : 'third';
+    // Frame the raised side view around the torso and the space in front of it.
+    const framing = clip && view === 'top'
+      ? { at: lab.joints.chest.getWorldPosition(new Vec3()).addScaledVector(ahead, 0.15), distance: 2.75 }
+      : { fullFrame: true };
+    const step = frameTime();
+    let index = 0, finish = -1;
+    const duration = showcase ? FINISHES.length * SHOT_SECONDS : 3;
+    for (let f = 0; f * step < duration - 1e-6; f++) {
+      const t = f * step;
+      const segment = Math.floor((t + 1e-6) / SHOT_SECONDS);
+      if (showcase && segment !== finish) {
+        finish = segment;
+        hero.gear = { ...hero.gear, rarity: { ...hero.gear.rarity, weapon: FINISHES[segment] } };
+        hero.model.setGear?.(hero.gear);
+      }
+      const local = showcase ? t - segment * SHOT_SECONDS : t;
+      const release = showcase ? RELEASE_AT[segment] : 1.45;
+      const controls = input(local >= 0.2 && local < release, aimOn(foe), view);
+      // Strafe during recovery and settle before the next press.
+      if (showcase && local > release + 0.3 && local < release + 0.84)
+        controls.keys = [segment % 2 ? 'd' : 'a'];
+      await lab.step(1, () => controls, each);
+      if (t + 1e-6 < index / 30) continue;
+      const [{ canvas }] = lab.drawn([camera], framing);
+      await send(view, index++, canvas.toDataURL('image/jpeg', 0.94).split(',')[1]);
+    }
+    return clip ? played : sample;
+  }
   return played;
 }
 
@@ -250,8 +301,16 @@ async function playViews(lab: Lab, options: QuickDrawOptions, plant: Plant | nul
   const lines: string[] = [];
   const problems: string[] = [];
   for (const view of options.views) {
-    const tappedPlay = await playWay(lab, view, 'tapped', plant);
-    const plays = { tapped: tappedPlay, full: await playWay(lab, view, 'full', plant) };
+    if (options.clip) {
+      const { shots, hits } = await playWay(lab, view, 'full', plant, options);
+      lines.push(`${view} clip: ${hits.length} hits from ${shots.length} shots`);
+      const expected = options.showcase ? FINISHES.length : 1;
+      if (shots.length !== expected || shots.some(s => s.power < 0.99) || hits.length !== expected)
+        problems.push(`${view}: expected ${expected} full-power hits during the clip`);
+      continue;
+    }
+    const tappedPlay = await playWay(lab, view, 'tapped', plant, options);
+    const plays = { tapped: tappedPlay, full: await playWay(lab, view, 'full', plant, options) };
     const tapped = figuresOf(plays.tapped);
     const full = figuresOf(plays.full);
     lines.push(lineOf(view, 'tapped', plays.tapped, tapped));
@@ -259,6 +318,18 @@ async function playViews(lab: Lab, options: QuickDrawOptions, plant: Plant | nul
     lines.push(lineOf(view, 'full', plays.full, full));
     if (options.trace) lines.push(...traceOf(plays.full));
     const judged = judge(view, tapped, full, plays);
+    if (options.weapon === 'Crossbow') {
+      // Damage rolls vary independently even on identical shots. Compare the actual release powers.
+      if ([...plays.tapped.shots, ...plays.full.shots].some((s) => s.power !== 1)) {
+        judged.push(`${view}: a bolt left below full power`);
+      }
+      const gap = plays.tapped.shots[1]?.frame - plays.tapped.shots[0]?.frame;
+      if (!(gap * frameTime() >= 1.48 && gap * frameTime() <= 1.6)) judged.push(`${view}: wrong reload time`);
+    }
+    if (options.weapon === 'Ember Bow') {
+      lines.push(`${view}: fire damage tapped ${plays.tapped.fire.toFixed(0)}, held ${plays.full.fire.toFixed(0)}`);
+      if (plays.tapped.fire || !plays.full.fire) judged.push(`${view}: only full draws should burn`);
+    }
     lines.push(...judged.map((problem) => `  ! ${problem}`));
     problems.push(...judged);
   }

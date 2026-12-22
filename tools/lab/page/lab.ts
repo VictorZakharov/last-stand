@@ -590,6 +590,8 @@ export interface Drawn {
 }
 
 export interface CaptureOptions {
+  /** Keep the live game camera and full viewport for motion clips in the current view. */
+  fullFrame?: boolean;
   /** the joint a close-up is framed on (the whole body by default) */
   focus?: keyof Joints;
   /** a place in the world a close-up is framed on instead of the hero (a foe's body fallen there), from `distance` m
@@ -1640,7 +1642,7 @@ export class Lab {
     const closeUp = CLOSE_UPS[view];
     let crop: Crop;
     if (closeUp) crop = this.aimCloseUp(closeUp, options);
-    else if (view === 'eyes') crop = wholeFrame();
+    else if (view === 'eyes' || (options.fullFrame && view === renderer.viewMode())) crop = wholeFrame();
     else crop = this.aimGameView(view);
     const area = areaOf(crop);
     const look = options.look ?? 'lit';
