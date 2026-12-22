@@ -1,11 +1,13 @@
 // Replaces net/transport in the optional player only. Do not import the relay or read ?server= here.
 import type { LinkAs, RefusedWhy, RoomListing } from '../../src/net/transport.ts';
+import { accountBanks, type Account } from './banks.ts';
 import { openPatchLink, type SDK } from './link.ts';
 
-interface PlayerSDK extends SDK {
+interface PlayerSDK extends SDK, Account {
   getLaunch(): Promise<{ room: string | null }>;
 }
 const sdk = () => (window as Window & { patch?: PlayerSDK }).patch;
+export const bankKeeper = accountBanks(sdk);
 
 export class ServerDown extends Error {}
 export class RoomRefused extends Error {

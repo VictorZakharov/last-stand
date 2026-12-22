@@ -153,11 +153,12 @@ export function continueAll(): void {
 }
 
 /** One step of the fight, `dt` s, as the host's game steps it (`update` in main.ts, its fight's stages); the ms it
- *  took. */
-export function stepFight(dt: number): number {
+ *  took. `heroes`: what moves the heroes played here, before all else as there (a Patch room's AI ones). */
+export function stepFight(dt: number, heroes?: (dt: number) => void): number {
   const start = performance.now();
   G.time += dt;
   G.dt = dt;
+  heroes?.(dt);
   updateProjectiles(dt);
   updateBurns(dt);
   if (G.mode === 'run') updateRun(dt);

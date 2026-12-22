@@ -297,8 +297,9 @@ export class Enemy {
   phase = Math.random() * 10;
   /** scratch space for the AI */
   brain: Record<string, number> = {};
-  /** the same enemy in every co-op game */
-  readonly id: number;
+  /** the same enemy in every co-op game (its own for life, but where a guest gives it up to its server's foe of that
+   *  number: `fightTakenUp` in net/sync.ts) */
+  id: number;
   /** the player it goes for (the nearest in the fight, kept a while) */
   target: Player | null = null;
   /** the last player to hit it */

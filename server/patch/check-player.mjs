@@ -33,4 +33,9 @@ assert.match(js, /\.getLaunch\(/);
 assert.match(js, /\.rooms\.create\(/);
 assert.match(js, /\.rooms\.join\(/);
 assert.doesNotMatch(js, /new WebSocket\(|wss?:\/\/|https?:\/\/ls\.wellscoped\.dev|\.register\([^)]*sw\.js/);
+// Patch refuses a game that asks another host. These are the page's links, opened by a player, and a name of a namespace.
+const LINKS = ['www.w3.org', 'github.com', 'www.linkedin.com', 'x.com', 'fight.localhost'];
+const pages = [html, js, ...files.filter(name => name.endsWith('.css')).map(read)].join('\n');
+const asked = new Set([...pages.matchAll(/https?:\/\/([\w.-]+)/g)].map(([, host]) => host).filter(host => !LINKS.includes(host)));
+assert.deepEqual([...asked], [], 'The player names other hosts');
 console.log(`Patch package checked, ${files.length} files, ${bytes(files) - bytes(server)} player bytes, ${bytes(server)} server bytes`);

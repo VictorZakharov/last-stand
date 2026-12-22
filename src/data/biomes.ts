@@ -1,6 +1,6 @@
 // Biomes: each has its own arena (world/), enemy roster and ladder of bosses. The wave rules
 // (budget, groups, loot) in waves.ts are shared.
-import { WAVES } from './waves';
+import { WAVES } from './waves.ts';
 import type { EnemyId } from './enemies';
 import type { TrackId } from './music';
 

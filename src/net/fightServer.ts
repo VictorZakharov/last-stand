@@ -7,6 +7,7 @@
 import { COOP } from '../data/balance';
 import type { BiomeId } from '../data/biomes';
 import type { Profile } from '../types';
+import type { AiHeroSpec } from '../game/aiHeroes';
 import type { DuelSetup } from '../game/duel';
 import { fight } from './role';
 import { Timeline } from './timeline';
@@ -29,6 +30,10 @@ export interface FightStart {
   versus?: { key: string; mobs: [string, string][] };
   /** each player: [peer id, slot, class, worn gear, best wave reached] (the gear his hits are held to: combat/hitMost.ts) */
   party: [string, number, string, Profile['equipped']?, number?][];
+  /** a Versus run's AI heroes, in the slots after the party's, and how well they play: a Patch room's server alone
+   *  plays them (server/patch/aiParty.ts) */
+  ai?: AiHeroSpec[];
+  aiLevel?: string;
   /** foes' friendly fire in the room (combat/foeFire.ts; none said: the default) */
   ff?: number;
 }
@@ -44,6 +49,8 @@ export const fightServer = {
   wanted: false,
   /** the server's reports' timeline, as a host's is kept on its peer (`Peer.clock` in net/session.ts) */
   clock: new Timeline(1000 / COOP.sendRate),
+  /** the name the server gave the run it fights (a Patch room's: what a bank of it is known by; '' none) */
+  run: '',
   /** the fight service's answer to the host's ask: '' none asked, 'asking', 'yes', or why not */
   answer: '',
 };
@@ -96,6 +103,7 @@ export function serverFightTold(fs: unknown): void {
 export function serverFightOff(): void {
   fight.server = false;
   fightServer.group = '';
+  fightServer.run = '';
 }
 
 /** The room left: no server known. */
@@ -104,6 +112,7 @@ export function forgetFightServer(): void {
   fightServer.id = '';
   fightServer.all.clear();
   fightServer.group = '';
+  fightServer.run = '';
   fightServer.wanted = false;
   fightServer.answer = '';
 }

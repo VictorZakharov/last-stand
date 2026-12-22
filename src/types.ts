@@ -386,6 +386,8 @@ export interface Profile {
     chronicle?: ChronicleRecords;
     /** the war table's timed modes' best times (data/trials.ts, game/trials.ts), by mode and battleground */
     trials?: TrialRecords };
+  /** the last banks this hero was given of runs that name them (a Patch room's: `loot/keptBanks.ts`), the newest first */
+  banks?: string[];
   /** when it was last saved (ms since the epoch): shown as "last played" on the save slots screen */
   saved?: number;
   /** the village's merchant's stock for this hero (loot/merchant.ts), and the runs begun when he last restocked */

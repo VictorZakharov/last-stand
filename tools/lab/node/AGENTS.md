@@ -83,6 +83,12 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   (`fightservice`, `hostleaves`): a game's page called by its module's functions (`Game`), the findings with a
   canary's faults (`Findings`), and the games stepped together until a state comes (`until`, `settle`). Each game
   is read in its own browser context, so a state is the game's own, never another's copy of a module.
+- `seatsRuns.mjs`: `seats` plays a full room of scripted players (`seatPlay.mjs` says what a page sends, so a change to
+  the game's channels or their rates is made there too). The players sit eight to a process, the host alone in his, the
+  relay and the fight service in one each: in one process, the harness's own work read as the relay's delay. Each
+  player starts at a turn of his own in the 50 ms between reports; started together, 64 of them sent in one burst, and
+  the relay's queue read 221 ms where spread out it reads 13. Its figures are the loopback's: they give a server's
+  share and what the protocol loses, never the internet's.
 - `side.mjs`: a console error is the dev client's own only by its text (`[vite] ...`, `fromDevClient`): Vite's
   client wraps `console.error` to forward the page's console to the terminal, so every error in the page came from
   `/@vite/client`, and told by the file alone `perf --particles 10000` passed here with 260 of the engine's refused

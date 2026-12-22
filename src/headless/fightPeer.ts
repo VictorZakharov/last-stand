@@ -24,6 +24,7 @@ import { COOP, RUN } from '../data/balance';
 import { COLOSSUS } from '../data/colossusForm';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
 import type { FightStart } from '../net/fightServer';
+import type { Vec3 } from '../engine/api/index.ts';
 import { HeroCopy } from './heroCopy';
 import { beginWaves, openFightSteps, stepFight } from './fight';
 
@@ -36,6 +37,19 @@ export interface PeerWire {
 
 /** A banked run as its receipt says it: its battleground, the wave it started at and the wave banked. */
 export interface BankedRun { biome: BiomeId; start: number; wave: number }
+
+/** The AI heroes a server plays itself, where it can (a Patch room's: server/patch/aiParty.ts). */
+export interface AiParty {
+  /** whether `specs` are heroes it can play, `room` of them at most */
+  takes(specs: unknown, room: number): specs is NonNullable<FightStart['ai']>;
+  /** made in the slots from `slot` among `G.players`, each `stand` where his slot does */
+  begin(specs: NonNullable<FightStart['ai']>, level: unknown, slot: number, seed: number, wave: number,
+    stand: (slot: number, at: Vec3) => void): void;
+  /** their part of a step */
+  step(dt: number): void;
+  /** the last player gone: they leave the run too */
+  leave(): void;
+}
 
 /** What a server peer is told and asked of. */
 export interface FightPeer {
@@ -73,10 +87,13 @@ interface StateReport { x?: number; z?: number; run?: number; rs?: number; l?: n
 /** One room's hero held here, by its peer id. */
 interface Seat { copy: HeroCopy; seen: boolean; nonce?: string; bag: Item[]; beforeWave: number }
 
+/** the heroes' first places, side by side by slot (`placeSpawns` in net/session.ts) */
+const SPAWN_APART = 1.6;
 // At most these pieces can survive placeBanked, even with both stores empty.
 const bestDrops = (bag: Item[]) => bag.sort(byValue).slice(0, RUN.stores.inventory + RUN.stores.stash);
 
 let wire: PeerWire;
+let ai: AiParty | undefined;
 let host = '';
 /** the run's battleground and the wave it started at, as its host asked (a receipt says them) */
 let begun = { biome: BIOME_IDS[0], start: 1 };
@@ -91,8 +108,9 @@ let snapshotIn = 0;
 let synced = false;
 
 /** The server's side of one room, on its thread (the fight's state is module-wide: one room to a thread). */
-export function openPeer(on: PeerWire): FightPeer {
+export function openPeer(on: PeerWire, heroes?: AiParty): FightPeer {
   wire = on;
+  ai = heroes;
   role.current = 'host';
   if (!synced) initSync();
   synced = true;
@@ -144,7 +162,12 @@ export function* startSteps(m: FightStart, from: string) {
     || m.versus.mobs.length + m.party.length > COOP.villagePlayers
     || m.versus.mobs.some(row => !Array.isArray(row) || typeof row[0] !== 'string' || typeof row[1] !== 'string'))) return;
   const n = COOP.maxPlayers;
-  if (!m.party.length || m.party.length > n
+  const played = m.ai;
+  if (played !== undefined && !(m.versus?.mobs.length && ai?.takes(played, n - m.party.length))) return;
+  // (they take the slots after the players')
+  if (played && m.party.some(row => row[1] >= m.party.length)) return;
+  const count = m.party.length + (played?.length ?? 0);
+  if (!count || m.party.length > n
     || m.party.some(row => !Array.isArray(row) || typeof row[0] !== 'string' || !Number.isInteger(row[1]))
     || new Set(m.party.map(row => row[0])).size !== m.party.length
     || new Set(m.party.map(row => row[1])).size !== m.party.length) return;
@@ -160,10 +183,14 @@ export function* startSteps(m: FightStart, from: string) {
   mobs.clear();
   seats.clear();
   // (each on his slot's spawn, as `placeSpawns` puts them, till his reports place him)
-  const party = m.party.map(([id, slot, cls, eq, best]) => [id, new HeroCopy(slot, (slot - (n - 1) / 2) * 1.6, 3, cls, eq, best)] as const);
+  const party = m.party.map(([id, slot, cls, eq, best]) => [id, new HeroCopy(slot, (slot - (n - 1) / 2) * SPAWN_APART, 3, cls, eq, best)] as const);
   yield* openFightSteps(m.biome as BiomeId, m.seed, []);
   G.players = party.map(([, copy]) => copy.asPlayer());
   for (const [id, copy] of party) seats.set(id, { copy, seen: false, bag: [], beforeWave: 0 });
+  if (played) {
+    ai!.begin(played, m.aiLevel, m.party.length, m.seed, m.wave,
+      (slot, at) => at.set((slot - (count - 1) / 2) * SPAWN_APART, 0, 3));
+  }
   groupKey = m.versus?.key ?? '';
   for (const [id, tag] of m.versus?.mobs ?? []) if (!seats.has(id)) mobs.set(id, tag.slice(0, 32));
   setVersusNet(m.versus ? {
@@ -242,7 +269,8 @@ function left(from: string): void {
 
 function step(dt: number): void {
   if (G.mode !== 'run' || !G.run) return;
-  stepFight(dt);
+  if (ai && !seats.size && !mobs.size) ai.leave();
+  stepFight(dt, ai?.step);
   if (G.run.duel) {
     if (G.run.duel.phase === 'done') { G.run.phase = 'over'; G.mode = 'menu'; }
     return;
@@ -291,38 +319,6 @@ function clearWave(): void {
   run.phase = 'fighting';
 }
 
-/** A rack referee has no enemies or loot. Its next ruling depends only on the current round, clock
- *  and seats. Leave setup with the original start and keep copies independent of the running match. */
-export function duelCheckpoint() {
-  const duel = G.run?.duel;
-  if (!duel) throw Error('No duel to save');
-  const { setup, ...turn } = duel;
-  return {
-    time: G.time, turn: { ...turn, score: [...turn.score] as [number, number] },
-    waiting: [...readying.guests],
-    heroes: [...seats].map(([id, { copy: p, seen }]) => ({
-      id, seen, x: p.pos.x, z: p.pos.z, life: p.life, alive: p.alive, deadT: p.deadT,
-      away: p.away, out: p.out, raising: p.raising, slamsUntil: p.slamsUntil,
-    })),
-  };
-}
-
-/** Called only on a freshly built copy of this duel, after removing seats that already left. */
-export function restoreDuel(saved: ReturnType<typeof duelCheckpoint>): void {
-  const duel = G.run?.duel;
-  if (!duel || seats.size !== saved.heroes.length) throw Error('Invalid duel checkpoint');
-  G.time = saved.time;
-  readying.guests = [...saved.waiting];
-  G.run!.duel = { ...saved.turn, setup: duel.setup, score: [...saved.turn.score] };
-  for (const { id, seen, x, z, ...fields } of saved.heroes) {
-    const seat = seats.get(id);
-    if (!seat) throw Error('Missing duel seat');
-    seat.seen = seen;
-    seat.copy.pos.set(x, 0, z);
-    Object.assign(seat.copy, fields);
-  }
-}
-
 function state(): PeerState {
   const r = G.run;
   return {
@@ -331,9 +327,7 @@ function state(): PeerState {
     phase: r?.phase ?? '',
     kills: r?.kills ?? 0,
     foes: G.enemies.filter((e) => e.alive).length,
-    heroes: [...seats.values()].map(({ copy }) => ({
-      slot: copy.slot, x: copy.pos.x, z: copy.pos.z, alive: copy.alive, out: copy.out, away: copy.away,
-    })),
+    heroes: G.players.map(({ slot, pos, alive, out, away }) => ({ slot, x: pos.x, z: pos.z, alive, out, away })),
     runs,
     hits,
   };

@@ -2,11 +2,11 @@
 // Only type imports from the native transport. Never open a relay socket from here.
 import type { WorldMessage } from '../../src/net/sync.ts';
 import type { Departure } from '../../src/net/expeditions.ts';
-import { Assembly, BATCH, bytes, MAX_WAIT, split } from './frames.ts';
+import { Assembly, BATCH, bytes, FIGHTS, MAX_WAIT, split } from './frames.ts';
 import { PROTOCOL } from '../../src/net/protocol.ts';
 import type { Channel, Link } from '../../src/net/transport.ts';
 
-const FIGHT = '$fight';
+const toFight = (to: unknown): to is string => FIGHTS.includes(to as string);
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
@@ -124,8 +124,8 @@ function sender(room: Room, fail: (why: string) => void) {
   const send: Link['send'] = (ch, data, to) => {
     try {
       const text = JSON.stringify({ ch, data: ch === 'ctl' ? pack(data) : data, to });
-      if (ch === 'pl') latest.set(to === FIGHT ? 'referee' : 'partners', text);
-      else if (ch === 'ctl' && to === FIGHT && (data as { t?: string })?.t === 'vsc') latest.set('mob', text);
+      if (ch === 'pl') latest.set(toFight(to) ? 'referee' : 'partners', text);
+      else if (ch === 'ctl' && toFight(to) && (data as { t?: string })?.t === 'vsc') latest.set('mob', text);
       else reliable(text);
       schedule();
     } catch (error) { fail(String(error)); }
@@ -139,6 +139,8 @@ export async function openPatchLink(patch: SDK, plan: { max: number } | { code: 
   return new Promise<PatchLink>((resolve, reject) => {
     const self = room.me.id;
     let closed = false, ready = false;
+    // The fight servers that have greeted this page. The first opens the link.
+    const greeted = new Set<string>();
     let join: Parameters<Link['onJoin']>[0] | undefined;
     let leave: Parameters<Link['onLeave']>[0] | undefined;
     type Listener = Parameters<Link['onMessage']>[0];
@@ -148,12 +150,13 @@ export async function openPatchLink(patch: SDK, plan: { max: number } | { code: 
     const output = sender(room, end);
     // A room can resume just before events the page has already received. Remember only a
     // counter per event kind and slot. No items, profile data or awards persist on the link.
+    // A page is in one fight at a time, and only its server sends it these.
     const received = new Map<string, { wave: number; n: number }>();
     let choice: { t: 'vote' | 'bank'; decision: number } | undefined;
-    function retry(decision: unknown) {
-      if (choice && choice.decision === decision) output.send('ctl', choice, FIGHT);
+    function retry(decision: unknown, fight: string) {
+      if (choice && choice.decision === decision) output.send('ctl', choice, fight);
     }
-    function world(msg: WorldMessage) {
+    function world(msg: WorldMessage, fight: string) {
       if (!msg.x) return msg;
       return { ...msg, x: msg.x.filter(event => {
         const e = event as typeof event & { receipt?: [string, number, number] };
@@ -162,7 +165,7 @@ export async function openPatchLink(patch: SDK, plan: { max: number } | { code: 
         delete e.receipt;
         const prior = received.get(key);
         if (prior && (wave < prior.wave || (wave === prior.wave && n <= prior.n))) {
-          if (key === 'clear') retry(n);
+          if (key === 'clear') retry(n, fight);
           return false;
         }
         received.set(key, { wave, n });
@@ -200,7 +203,7 @@ export async function openPatchLink(patch: SDK, plan: { max: number } | { code: 
       onMessage(fn) { message = fn; for (const row of pending.splice(0)) fn(...row); },
       send(ch, data, to) {
         if (closed) return;
-        if (to === FIGHT && ch === 'ctl') {
+        if (toFight(to) && ch === 'ctl') {
           const t = (data as { t?: string })?.t;
           const decision = received.get('clear')?.n;
           if (decision && (t === 'bank' || t === 'vote')) choice = { t, decision };
@@ -209,15 +212,15 @@ export async function openPatchLink(patch: SDK, plan: { max: number } | { code: 
       },
       invite: () => room.invite(),
       leave() { end('left'); },
-      isServer: id => id === FIGHT && ready && !closed,
-      askFight: async n => n || closed ? { ok: false, why: 'unavailable' } : { ok: true, why: '' },
+      isServer: id => greeted.has(id) && !closed,
+      askFight: async (n = 0) => n >= FIGHTS.length || closed ? { ok: false, why: 'unavailable' } : { ok: true, why: '' },
       handsOn: () => true,
       card() {}, // Private rooms only. Patch chooses the lobby host.
       power() {},
     };
     const events: Events = {
       join(p) {
-        if (p.id === FIGHT) end('Reserved Patch identity');
+        if (toFight(p.id)) end('Reserved Patch identity');
         else if (p.id !== self) join?.(p.id);
       },
       leave(p) { leave?.(p.id, room.host === p.id ? '' : room.host); },
@@ -237,38 +240,49 @@ export async function openPatchLink(patch: SDK, plan: { max: number } | { code: 
           incoming = undefined;
           clearTimeout(expiry);
         } else if (incoming || 'broken' in value) return end('Incomplete Patch message');
-        const { ch, data, from } = value as { ch: Channel; data: Record<string, unknown>; from?: string };
+        const { ch, data, from, by = 0 } = value as {
+          ch: Channel; data: Record<string, unknown>; from?: string; by?: number;
+        };
+        const fight = FIGHTS[by];
         if (!data || typeof data !== 'object') return;
         if (from !== undefined) {
-          if (from === self || from === FIGHT || !room.players.some(p => p.id === from)) return;
+          if (from === self || toFight(from) || !room.players.some(p => p.id === from)) return;
           if (ch === 'w' || ch === 'dmg' || (ch === 'hello' && data.fs)) return;
           if (ch === 'ctl' && data.t === 'welcome' && 'groups' in data) {
             const welcome = unpack(data);
             if (!welcome) return end('Invalid Patch welcome');
             deliver(ch, welcome, from);
           } else deliver(ch, data, from);
+        } else if (!fight) {
+          return;
         } else if (ch === 'hello' && data.fs === 1) {
           if (data.v !== PROTOCOL) return end('Patch fight protocol mismatch');
+          if (greeted.has(fight)) return;
+          greeted.add(fight);
+          deliver(ch, data, fight);
           if (ready) return;
           ready = true;
           clearTimeout(timeout);
-          deliver(ch, data, FIGHT);
           resolve(link);
         } else if (ch === 'ctl') {
           if (data.t === 'fight-ready') { received.clear(); choice = undefined; }
-          if (data.t === 'fight-resumed') retry(data.decision);
-          deliver(ch, data, FIGHT);
-        } else if (ch === 'w') deliver(ch, world(data as unknown as WorldMessage), FIGHT);
+          if (data.t === 'fight-resumed') {
+            // (his wave is on again: he is asked afresh as it's won. A bank he has already.)
+            if (data.decision === undefined && choice?.t === 'vote') choice = undefined;
+            retry(data.decision, fight);
+          }
+          deliver(ch, data, fight);
+        } else if (ch === 'w') deliver(ch, world(data as unknown as WorldMessage, fight), fight);
       },
       stream(packet, from) {
-        if (!from || from === self || from === FIGHT || !room.players.some(p => p.id === from)) return;
+        if (!from || from === self || toFight(from) || !room.players.some(p => p.id === from)) return;
         let data;
         try { data = JSON.parse(decoder.decode(packet)); } catch { return; }
         deliver('pl', data, from);
       },
     };
     for (const name of Object.keys(events) as (keyof Events)[]) room.on(name, events[name]);
-    if (room.players.some(p => p.id === FIGHT)) return end('Reserved Patch identity');
+    if (room.players.some(p => toFight(p.id))) return end('Reserved Patch identity');
     // A hello sent during join can precede the page's listeners. Require a server-authored answer.
     try { room.send({ probe: 1 }); } catch (error) { end(String(error)); }
   });

@@ -5,6 +5,7 @@
 // between tabs of one browser, for testing with no server at all.
 import { netLog, countMsg, watchServer, serverState, serverRtt } from './netlog';
 import { arrivedAt, relaySocket, type RelaySocket } from './relaySocket';
+import type { BankKeeper } from '../loot/keptBanks';
 import { COOP } from '../data/balance';
 
 export type Channel = 'hello' | 'look' | 'pl' | 'ev' | 'w' | 'dmg' | 'st' | 'ctl';
@@ -161,6 +162,8 @@ export interface LinkAs {
 
 /** A platform can supply an invitation at launch. The web game reads its address instead. */
 export const launchRoom: Promise<string | null> | undefined = undefined;
+/** Or an account that keeps the banks a browser refuses to store (loot/keptBanks.ts). */
+export const bankKeeper: BankKeeper | undefined = undefined;
 
 export async function openLink(code: string, as: LinkAs = {}): Promise<Link> {
   const q = new URLSearchParams(location.search);

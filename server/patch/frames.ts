@@ -1,5 +1,7 @@
 // One logical packet can span several ordered SDK sends. Both directions use the same format.
 // Keep fragments out of room.memory: a restart in the middle must never replay part of a command.
+/** the room's fight servers, a portal group's fight to each: more would pass its share of the CPU and the memory */
+export const FIGHTS = ['$fight', '$fight2'];
 export const BATCH = 15_000;
 export const MAX_PACKET = 120_000;
 export const MAX_WAIT = 5000;

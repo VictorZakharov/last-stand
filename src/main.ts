@@ -47,7 +47,8 @@ import { updateBurns, clearBurns } from './combat/burn';
 import { barPiecesReady } from './ui/barPieceStore';
 import { updateChargeMark } from './ui/chargeMark';
 import { onPr1352 } from './loot/pr1352Homestead'; // PR 1352's Homestead seed: to remove, unbind these lines only
-import { loadProfile, savedClass, saveClass, addFromFloor, hasSavedClass, peekProfile, saveProfile } from './loot/profile';
+import { openKeptBanks } from './loot/keptBanks';
+import { creditOwed, loadProfile, savedClass, saveClass, addFromFloor, hasSavedClass, peekProfile, saveProfile } from './loot/profile';
 import { initGround, updateGround, clearGround, groundDrops, throwItem } from './game/groundItems';
 import { pr1339Floor } from './loot/pr1339Gear'; // PR 1339's legendary on the floor: to remove, unbind these lines only
 import { saveSlot, setSaveSlot } from './loot/saveSlots';
@@ -180,7 +181,7 @@ import { preloadFlames } from './world/fire';
 import { initSync } from './net/sync';
 import { runBegun, type RunWatch } from './net/watchJoin';
 import { patchBuild } from './platform';
-import { launchRoom } from './net/transport';
+import { bankKeeper, launchRoom } from './net/transport';
 import { fightServer, serverFightTold } from './net/fightServer';
 import { showInProgress } from './ui/screens/inProgress/inProgress';
 import { initSession, invitedRoom, waitingForFight, readyingAfresh, sendInRun, sendReadying, sendLook, sendLobby, sendStart, sendFight, syncAway, updateSession, playSession, partnerInRun, sendDuelStart, duelOverAtRack } from './net/session';
@@ -488,7 +489,7 @@ async function boot() {
     return into;
   });
   initSync();
-  initSession({ startRun: guestStarted, inProgress: (w) => showInProgress(w, guestWatch), startDuel: whenWarm(['fight'], guestDuel, READYING.fight), hostGone, roomLost, changed: () => { renderCoop(); renderPvp(); sendLobbyChoice(); } });
+  initSession({ startRun: guestStarted, inProgress: (w) => showInProgress(w, guestWatch), startDuel: whenWarm(['fight'], guestDuel, READYING.fight), hostGone, roomLost, fightLost, changed: () => { renderCoop(); renderPvp(); sendLobbyChoice(); } });
   initCoop();
   // (the screens of their own, src/ui/screens/: the trade, Odo's counter, a talk)
   initScreens();
@@ -649,6 +650,7 @@ async function boot() {
   const invitation = launchRoom ? await launchRoom : null;
   loadingDone(() => {
     revealed = true;
+    if (bankKeeper) void openKeptBanks(bankKeeper, () => void saveProfile(G.profile), giveOwed);
     showVillage();
     if (firstVisit) performance.mark('hall revealed', {
       detail: hallHeroes().filter(h => h.player.obj.visible).map(h => h.id),
@@ -1198,10 +1200,24 @@ function summaryDone() {
   leaveBattle();
 }
 
+/** A bank this browser refused to store before, found again on the player's Patch account (loot/keptBanks.ts). */
+function giveOwed() {
+  const items = creditOwed(G.profile);
+  if (!items) return;
+  if (G.mode === 'menu') renderMenu();
+  banner('Bank recovered', `${items} item${items === 1 ? '' : 's'} sorted into your inventory and stash`);
+}
+
 /** Losing the platform room ends its fight. Never turn a lost referee into a local bank. */
 function roomLost(why: string) {
   if (G.mode === 'run') toMenu();
   banner('Room closed', why);
+}
+
+/** This game's fight lost, the room still open: the same, back in its village. */
+function fightLost(why: string) {
+  if (G.mode === 'run') toMenu();
+  banner('Fight lost', why);
 }
 
 /** The host left mid-run: the guest keeps its spoils. */

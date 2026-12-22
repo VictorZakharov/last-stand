@@ -18,7 +18,7 @@ import { inObstacle } from '../world/collision';
 import { setDealtSink, DAMAGE_TYPES, type DealtHit } from '../combat/damage';
 import { flingFrom, flingRow } from '../combat/fling';
 import { setPropSink, setPropLife } from '../world/destructible';
-import { runHooks, vote, refreshDecision, playerOut, showCleared, startNextWave, gainLoot, localOut, endRun, trialOver, bankedAway, forfeitWave, type RunPhase } from '../game/run';
+import { runHooks, vote, refreshDecision, playerOut, showCleared, startNextWave, gainLoot, localOut, endRun, trialOver, bankedAway, forfeitWave, turnBackTo, type RunPhase } from '../game/run';
 import { on, emit } from '../events';
 import { sfx } from '../core/audio';
 
@@ -128,6 +128,10 @@ const LEAVE_AGAIN_MS = 1000;
 let continuing: { first: number; at: number } | null = null;
 const CONTINUE_WAIT_MS = 4000;
 
+/** guest: the fight's server was taken up again from an older save (`fightTakenUp`): till its next turn of the run
+ *  comes, the turn shown is the one its snapshots say */
+let takenUp = false;
+
 /** Guest: its Continue counted by the host, given up, or no longer wanted: the spinner gone, the choice drawn again. */
 function continueSettled(counted: boolean): void {
   continuing = null;
@@ -196,6 +200,26 @@ export function reportsLetGo(): { bossCame: boolean } {
 }
 export function stopSync(): void { forget(); }
 
+/**
+ * Guest: the fight's server taken up again from a save up to a second older than this screen (a Patch room,
+ * net/fightTakeover.ts), `down` the slots it has lying down. Foes felled since stand there again, unseen here for the
+ * rest of the wave if no one asked of them: every foe of its next snapshot is asked about afresh. A wave cleared since
+ * is on again, and a hero raised since lies down again. What our own hero did last may never have reached it: his
+ * leaving of the run is said again (and his fall, by the caller).
+ */
+export function fightTakenUp(down: readonly number[]): void {
+  // (what it had told and wasn't played here yet, its attacks aside: it may never say it again, and a wave's spoils
+  // among it were lost, as the link lets no item through twice)
+  for (const m of world.due(Infinity)) for (const ev of m.x ?? []) if (ev.k !== 'fx') apply(ev);
+  reportsLetGo();
+  copied.clear();
+  for (const e of G.enemies) if (e.net) e.handOff = true;
+  takenUp = true;
+  for (const slot of down) apply({ k: 'down', s: slot });
+  const { out } = G.player;
+  if (out === 'banked' || out === 'dead') leaving = { t: out === 'banked' ? 'bank' : 'abandon', at: -Infinity };
+}
+
 function forget(): void {
   events = [];
   dealtUpTo.clear();
@@ -209,6 +233,7 @@ function forget(): void {
   unseen.clear();
   leaving = null;
   continuing = null;
+  takenUp = false;
 }
 
 /** Guest, each frame: its leaving of the run, or its Continue, said to the host again while the host hasn't taken
@@ -415,7 +440,13 @@ function apply(ev: WorldEvent): void {
       copied.add(ev.id);
       asked.delete(ev.id);
       if (ENEMIES[ev.ty]?.boss || ev.gd) bossCame = { run: G.run, wave: ev.w };
-      if (G.enemies.some((e) => e.id === ev.id)) return;
+      const had = G.enemies.find((e) => e.id === ev.id);
+      if (had && !(takenUp && (!had.alive || had.type !== ev.ty))) return;
+      // (felled here in the second its server lost, or another foe's number there now: let go, the server's in its place)
+      if (had) {
+        if (had.alive) dropGhost(had);
+        had.id = -had.id;
+      }
       const e = spawnEnemy(ev.ty, new Vec3(ev.x, 0, ev.z), { id: ev.id, name: ev.n, maxLife: ev.ml, hero: !!ev.h, wave: ev.w, training: !!ev.tr, guard: !!ev.gd });
       e.facing = ev.f;
       e.net = { x: ev.x, z: ev.z, vx: 0, vz: 0, f: ev.f };
@@ -432,9 +463,10 @@ function apply(ev: WorldEvent): void {
     case 'clear':
       // (the host's wave ends with none of its foes standing: a copy still up here is a ghost)
       for (const e of G.enemies) if (e.net && e.alive) dropGhost(e);
+      takenUp = false;
       G.run!.phase = 'cleared'; G.run!.votes.clear(); G.arena.setCalm(1); showCleared(); emit('waveCleared', G.run!.wave);
       return;
-    case 'next': G.run!.wave = ev.w; G.run!.phase = 'countdown'; startNextWave(); return;
+    case 'next': takenUp = false; G.run!.wave = ev.w; G.run!.phase = 'countdown'; startNextWave(); return;
     // (the host's loot, cut down to what the wave it dropped at rolls: loot/legal.ts, #1058)
     case 'loot': if (ev.s === G.player.slot) gainLoot(lootFrom(ev.item), ev.w === 1); return;
     case 'out': {
@@ -449,7 +481,7 @@ function apply(ev: WorldEvent): void {
     }
     // (a player who left the run already, the host's word of its fall coming after it, is out, not down: a guest that
     // left saw "You are down" through the rest of the run)
-    case 'down': { const p = bySlot(ev.s); if (p && !p.out) { if (p.alive) p.die(); p.goDown(); } return; }
+    case 'down': { const p = bySlot(ev.s); if (p && !p.out) { if (p.alive) p.die(true); p.goDown(); } return; }
     case 'raise': {
       const p = bySlot(ev.s);
       if (!p) return;
@@ -509,10 +541,12 @@ function applySnapshot(s: Snapshot): void {
   Object.assign(r, { wave, timer, waveTime, score, multiplier: mult, kills, remaining, held: held === 1 });
   // (a timed mode's clock, the host's; held where its end was told)
   if (typeof clock === 'number' && !r.trialEnd) r.clock = clock;
+  const turn = PHASES[phase];
+  if (takenUp && turn !== r.phase && turn !== 'over' && !(turn === 'fighting' && r.phase === 'countdown')) turnBackTo(turn);
   // the wave starts when the host's countdown runs out (the other turns of the run come as events)
-  if (PHASES[phase] === 'fighting' && r.phase === 'countdown') { r.phase = 'fighting'; sfx.waveStart(); emit('waveStarted', r.wave); }
+  if (turn === 'fighting' && r.phase === 'countdown') { r.phase = 'fighting'; sfx.waveStart(); emit('waveStarted', r.wave); }
   // (a run joined under way: its turn as the host has it, whatever it was, as no event of its turns came before)
-  if (G.player.out === 'watching' && PHASES[phase] !== 'over') r.phase = PHASES[phase];
+  if (G.player.out === 'watching' && turn !== 'over') r.phase = turn;
   r.votes = new Set(s.v);
   // (our Continue counted by the host at last, or still on its way: counted here meanwhile, the choice still waiting)
   if (continuing && r.votes.has(G.player.slot)) continueSettled(true);

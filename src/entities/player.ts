@@ -2472,7 +2472,8 @@ export class Player {
     emit('playerHurt', r.taken);
   }
 
-  die(): void {
+  /** `told`: by the game that rules the fight, which isn't told it back (net/sync.ts). */
+  die(told = false): void {
     this.endAim();
     this.life = 0;
     this.alive = false;
@@ -2484,7 +2485,7 @@ export class Player {
     this.ward = null;
     sfx.death();
     if (this.driven) {
-      this.tell({ t: 'died' });
+      if (!told) this.tell({ t: 'died' });
       if (this.local) countDown();
     }
     emit('playerDied', this);

@@ -1,15 +1,58 @@
 // Build the exact SDK handlers, then measure each cold room in a fresh Node process.
+/** the platform's allowance: handlers' CPU a second, and what it keeps of a room */
+const BUDGET_MS = 500, MEMORY_BYTES = 512_000;
+const ARENAS = ['crypt', 'forest'];
+
+/** The rooms to measure, 64 players in each: an arena each with one hero and 63 mob players, or one room of two groups,
+ *  4 heroes and 28 mob players in each arena. With `ai` every hero is an AI one, four a group, and every player a mob. */
+function rooms({ biome, groups, wave, ai }) {
+  const party = (heroes, mobs) => (ai ? { heroes: 0, ai: 4, mobs: heroes + mobs } : { heroes, ai: 0, mobs });
+  if (groups === 2) {
+    const village = ARENAS.map((arena, i) => ({ biome: arena, seed: 42 + i, wave, ...party(4, 28) }));
+    return [{ name: 'two groups', groups: village }];
+  }
+  return (biome ? [biome] : ARENAS)
+    .map((arena) => ({ name: arena, groups: [{ biome: arena, seed: 42, wave, ...party(1, 63) }] }));
+}
+
+const whole = (value) => Math.round(value);
+
+/** What one room's process measured, in lines. */
+function report(name, result) {
+  const { joins, start, loading, setup, combat, saved, write, heap, sends, groups, recovery } = result;
+  const lines = [
+    `${name}: joins ${whole(joins)}, start ${whole(start)}, arenas up in ${loading} ticks. Busiest second `
+      + `${whole(setup.second)} in all, ${whole(combat.second)} in combat (the whole process ${whole(setup.process)} and `
+      + `${whole(combat.process)}); worst tick ${whole(setup.tick)} and ${whole(combat.tick)}.`,
+    ...groups.map((group) => `  ${group.biome}: ${group.worlds} worlds, up to ${group.most} foes, ${group.held} possessed at the end`
+      + (group.ai ? `, ${group.ai} reports of its AI heroes.` : '.')),
+    `  Kept every second: ${saved} bytes at most, ${write.toFixed(1)} ms to write. ${whole(sends.second)} sends a second, `
+      + `the largest ${sends.largest} bytes, ${whole(sends.bytes / 1000 / result.seconds)} KB a second. Heap ${whole(heap / 1e6)} MB.`,
+  ];
+  if (recovery) {
+    lines.push(`  Recovery from ${recovery.bytes} bytes: back after ${recovery.back.map((n) => (n / 30).toFixed(1) + ' s').join(' and ')}, `
+      + `busiest second ${whole(recovery.second)} (${whole(recovery.process)}), worst tick ${whole(recovery.tick)}. The next ${recovery.worlds.join(' and ')} worlds match.`);
+  }
+  return lines.join('\n');
+}
+
 export default {
-  summary: 'local CPU cost of starting a 64-member Patch Versus room and running its first ten seconds in each arena',
-  help: 'build the optional Patch server and time its handlers locally in a cold process per arena',
+  summary: 'local CPU, saved bytes and recovery of a 64-member Patch room, one Versus group or two at once',
+  help: 'build the optional Patch server and time its handlers locally in a cold process per room',
   options: {
+    ai: { kind: 'switch', help: 'four AI heroes a group, played by the server, against the room\'s 64 mob players' },
+    active: { kind: 'switch', help: 'every player moves, strikes or steers a possessed foe at the game\'s send rate' },
     biome: { kind: 'choice', choices: ['forest', 'crypt'], usage: 'forest|crypt', help: 'only this arena (default both)' },
+    groups: { kind: 'number', usage: '1|2', default: 1, help: '2: one room with a group in each arena at once, 32 players each' },
     player: { kind: 'switch', help: 'after build and build:patch, play a private room in two browser pages and compare the web build' },
-    profile: { kind: 'switch', help: 'keep function names and save a Node CPU profile per arena under out/profile' },
-    recover: { kind: 'switch', help: 'restart in a fresh process after ten seconds and compare the next 20 worlds' },
+    part: { kind: 'choice', choices: ['bank', 'party', 'room', 'versus'], usage: 'bank|party|room|versus', help: 'with --player, only this part of it' },
+    profile: { kind: 'switch', help: 'keep function names and save a Node CPU profile per room under out/profile' },
+    recover: { kind: 'switch', help: 'then restart in a fresh process and compare the next second' },
+    seconds: { kind: 'number', usage: 'n', default: 10, help: 'how long it is fought' },
+    wave: { kind: 'number', usage: 'n', default: 1, help: 'the wave fought (39: a crowd of some 45 in 20 s)' },
   },
-  async run({ biome, profile, recover, player }) {
-    if (player) return (await import('../patchPlayer.mjs')).checkPlayer();
+  async run({ biome, groups, ai, profile, recover, player, part, wave, seconds, active }) {
+    if (player) return (await import('../patchPlayer.mjs')).checkPlayer(part);
     const { execFile } = await import('node:child_process');
     const { join } = await import('node:path');
     const { promisify } = await import('node:util');
@@ -18,25 +61,24 @@ export default {
     await run(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--config', 'server/patch/vite.config.ts'], {
       cwd: REPO, timeout: 30000, env: { ...process.env, FIGHT_READABLE: profile ? '1' : '0' },
     });
-    console.log('Local Node CPU in ms, one hero and 63 waiting mob players. No Patch network or persistence.');
+    console.log('Local time in the handlers (ms), 64 players in a room. No Patch network or persistence.');
     if (profile) console.log('Profiling a readable build. Run again without --profile to measure the upload.');
     let failed = false;
-    for (const id of biome ? [biome] : ['crypt', 'forest']) {
-      const flags = profile ? ['--cpu-prof', '--cpu-prof-dir=' + join(OUT, 'profile'), '--cpu-prof-name=patch-' + id + '.cpuprofile'] : [];
-      const args = [...flags, 'tools/lab/node/patchRoom.mjs', id];
-      if (recover) args.push('--recover');
-      const { stdout } = await run(process.execPath, args, {
-        cwd: REPO, timeout: recover ? 25000 : 15000,
+    for (const room of rooms({ biome, groups, wave, ai })) {
+      const flags = profile
+        ? ['--cpu-prof', '--cpu-prof-dir=' + join(OUT, 'profile'), `--cpu-prof-name=patch-${room.name.replace(' ', '-')}.cpuprofile`]
+        : [];
+      const plan = JSON.stringify({ groups: room.groups, seconds, active, recover });
+      const { stdout } = await run(process.execPath, [...flags, 'tools/lab/node/patchRoom.mjs', plan], {
+        cwd: REPO, timeout: 60000 + seconds * 2000,
       });
-      const { joins, start, first, peak, combat, loading, cost, worst, worlds, foes, largest, ready, recovery } = JSON.parse(stdout);
-      console.log(`${id}: join ${joins}, start ${start}, ${loading} loading ticks (${cost} CPU). `
-        + `First second ${first}, peak second ${peak}, combat peak ${combat}, worst tick ${worst}. `
-        + `${worlds} worlds, up to ${foes} foes, largest packet ${largest} bytes.`);
-      if (recovery) console.log(`  Recovery from ${recovery.bytes} bytes: ${recovery.ticks} ticks, `
-        + `peak second ${recovery.peak}, worst tick ${recovery.worst}. Next 20 worlds match.`);
-      if (Math.max(peak, recovery?.peak ?? 0) >= 500) console.warn('At or above the approximate 500 ms room budget on this machine.');
-      if (!ready) {
-        console.error('FAILED: expected 64 greetings, setup in 300 ticks and 200 shared worlds with foes appearing');
+      const result = JSON.parse(stdout);
+      console.log(report(room.name, result));
+      const busiest = Math.max(result.setup.second, result.recovery?.second ?? 0);
+      if (busiest >= BUDGET_MS) console.warn(`At or above the approximate ${BUDGET_MS} ms room budget on this machine.`);
+      const quiet = result.groups.filter((group) => group.worlds < seconds * 20 || !group.most || (ai && !group.ai));
+      if (quiet.length || result.saved > MEMORY_BYTES) {
+        console.error('FAILED: expected 20 shared worlds a second with foes appearing, and a save the room can keep');
         failed = true;
       }
     }

@@ -9,9 +9,10 @@ import { LOOT } from '../../src/data/waves.ts';
 import { SLOTS } from '../../src/data/items.ts';
 import { Departures } from '../../src/net/expeditions.ts';
 import { sendReliable } from './dist/server/route.js';
-import { MAX_PACKET, MAX_WAIT, split } from './frames.ts';
+import { FIGHTS, MAX_PACKET, MAX_WAIT, split } from './frames.ts';
 import { openPatchLink } from './link.ts';
 import server from './dist/server/room.js';
+import { fightOf } from './rooms.mjs';
 
 const copy = value => JSON.parse(JSON.stringify(value));
 let serial = 0;
@@ -80,12 +81,10 @@ function sandbox(t) {
       assert.ok(Number.isFinite(at));
       heard.push({ ch, data, from });
     });
-    assert.equal(heard.length, 1);
-    const greeting = heard.pop();
-    assert.equal(greeting.ch, 'hello');
-    assert.equal(greeting.data.fs, 1);
-    assert.ok(link.isServer(greeting.from));
-    return { link, fs: greeting.from, heard, joined, gone, closed, hosts, page: pages.get(id) };
+    const greetings = heard.splice(0);
+    assert.deepEqual(greetings.map(m => m.from), FIGHTS);
+    assert.ok(greetings.every(m => m.ch === 'hello' && m.data.fs === 1 && link.isServer(m.from)));
+    return { link, fs: FIGHTS[0], heard, joined, gone, closed, hosts, page: pages.get(id) };
   }
   t.after(() => { for (const p of pages.values()) p.leave(); });
   return {
@@ -107,7 +106,8 @@ test('private create, join, late peers, message targets, host changes and cleanu
   assert.deepEqual(a.joined, ['guest', 'other']);
   assert.deepEqual(c.joined, ['host', 'guest']);
   assert.ok((await a.link.askFight()).ok);
-  assert.equal((await a.link.askFight(1)).ok, false);
+  assert.ok((await a.link.askFight(1)).ok);
+  assert.equal((await a.link.askFight(2)).ok, false);
   const data = { t: 'chat', text: 'private' };
   b.link.send('ctl', data, ['host', 'host', 'unknown']);
   data.text = 'changed later';
@@ -261,13 +261,13 @@ test('two pages start a real fight, move, land a hit and restart with the same s
   const start = { t: 'fight', seed: 42, wave: 1, biome: 'crypt', party: [['a', 0, 'mage'], ['b', 1, 'ranger']] };
   b.link.send('ctl', start, b.fs);
   game.advance();
-  assert.ok(!game.room.memory.running);
+  assert.ok(!fightOf(game.room));
   a.link.send('ctl', start, a.fs);
   a.link.send('ctl', { t: 'inrun' }, a.fs);
   b.link.send('ctl', { t: 'inrun' }, b.fs);
   b.link.send('pl', { t: 0, x: 5, z: -1, run: 1 });
   game.advance();
-  assert.equal(game.room.memory.waiting[1].placed[1], 5);
+  assert.equal(fightOf(game.room).waiting[1].placed[1], 5);
   await game.step(400);
   const snapshots = p => p.heard.filter(m => m.ch === 'w' && m.data.s);
   const worlds = snapshots(a);
@@ -331,7 +331,9 @@ test('a stale save repeats the missing decisions without granting the same wave 
     game.advance();
   }
   assert.ok(a.heard.some(m => m.data.t === 'fight-resumed'));
+  const heard = new Set();
   for (let i = 0; i < 50; i++) {
+    for (const [, seat, [cmd]] of fightOf(game.room).inputs) heard.add(seat + cmd);
     await game.step(1);
     game.advance();
   }
@@ -341,18 +343,66 @@ test('a stale save repeats the missing decisions without granting the same wave 
     assert.deepEqual(p.closed, []);
   }
   assert.equal(world().r[0], 2);
-  assert.ok(game.room.memory.fight.inputs.some(([, i, [cmd]]) => !i && cmd === 'bank'));
-  assert.ok(game.room.memory.fight.inputs.some(([, i, [cmd]]) => i === 1 && cmd === 'vote'));
+  assert.ok(heard.has('0bank') && heard.has('1vote'), 'both choices were asked again');
   await clearWave(b, 2);
   // A delayed retry from the previous wave cannot bank the remaining hero.
   b.page.send([{ ch: 'ctl', data: { t: 'bank', decision: 1 }, to: b.fs }]);
   await game.step(30);
-  assert.equal(game.room.memory.running, true);
+  assert.ok(fightOf(game.room));
   assert.equal(rewards(b).length, items.length + LOOT.waveRewards(2));
   b.link.send('ctl', { t: 'bank' }, b.fs);
   game.advance();
   await game.step(1);
-  assert.equal(game.room.memory.running, false);
+  assert.equal(fightOf(game.room), undefined);
+});
+
+test('a wave its server forgot: a Continue is asked for again as it is won, a Bank is said again', async t => {
+  const game = sandbox(t);
+  const a = await game.open('a', 4), b = await game.open('b');
+  const start = { t: 'fight', seed: 17, wave: 1, biome: 'crypt', party: [['a', 0, 'mage'], ['b', 1, 'ranger']] };
+  a.link.send('ctl', start, a.fs);
+  for (const p of [a, b]) p.link.send('ctl', { t: 'inrun' }, p.fs);
+  game.advance();
+  const world = () => b.heard.findLast(m => m.data.s)?.data.s;
+  let seq = 0, saved;
+  async function winWave() {
+    for (let i = 0; i < 850 && world()?.r[1] !== 2; i++) {
+      const foes = world()?.e;
+      if (foes?.length) saved = copy(game.room.memory);
+      if (i % 8 === 0 && foes?.length) {
+        b.link.send('dmg', foes.map(([id]) => [++seq, id, 1000, 0, 0]), b.fs);
+        game.advance();
+      }
+      await game.step(1);
+    }
+    assert.equal(world().r[1], 2);
+  }
+  await winWave();
+  a.link.send('ctl', { t: 'bank' }, a.fs);
+  b.link.send('ctl', { t: 'vote' }, b.fs);
+  game.advance();
+  await game.step(4);
+  assert.equal(world().r[0], 2);
+  const earlier = b.heard.length;
+  await game.restart(saved);
+  for (let i = 0; i < 600 && !b.heard.some(m => m.data.t === 'fight-resumed'); i++) {
+    await game.step(1);
+    game.advance();
+  }
+  await game.step(4);
+  assert.deepEqual(world().r.slice(0, 2), [1, 1], 'back in the first wave');
+  await winWave();
+  for (let i = 0; i < 40; i++) {
+    game.advance();
+    await game.step(1);
+  }
+  assert.deepEqual(world().r.slice(0, 2), [1, 2], 'nobody continued for him');
+  const outs = b.heard.slice(earlier).flatMap(m => m.data.x ?? []).filter(e => e.k === 'out');
+  assert.deepEqual(outs.map(e => [e.s, e.o]), [[0, 'banked']]);
+  b.link.send('ctl', { t: 'vote' }, b.fs);
+  game.advance();
+  await game.step(4);
+  assert.equal(world().r[0], 2);
 });
 
 test('duel hits go to the opponent while the room announces the winner', async t => {
@@ -433,10 +483,10 @@ test('a split 64-seat start finishes before ready, and a large private world rea
   a.link.send('ctl', start, a.fs);
   a.link.send('ctl', { t: 'inrun' }, a.fs);
   game.advance();
-  assert.equal(game.room.memory.running, undefined);
+  assert.equal(fightOf(game.room), undefined);
   game.advance();
-  assert.deepEqual(game.room.memory.fight.start, start);
-  assert.ok(game.room.memory.waiting[0].ready);
+  assert.deepEqual(fightOf(game.room).start, start);
+  assert.ok(fightOf(game.room).waiting[0].ready);
   assert.ok(Buffer.byteLength(JSON.stringify(world)) > 15000);
   sendReliable(game.room, world, [a.link.self]);
   assert.deepEqual(a.heard, [{ ...world, from: a.fs }]);
@@ -466,7 +516,7 @@ test('64-seat Versus keeps mob controls and partner placement through ten second
   game.advance();
   assert.equal(b.page.streamed.length, 1);
   assert.deepEqual(a.heard.at(-1), { ch: 'pl', from: b.link.self, data: { expedition: 'run', packet: report } });
-  assert.equal(game.room.memory.fight.inputs.at(-1)[2][0], 'vsc');
+  assert.equal(fightOf(game.room).inputs.at(-1)[2][0], 'vsc');
   // Exercise both copies sent by a group member. A list of 63 full seat ids alone exceeds
   // the stream budget. The room can still relay the position once over the stream.
   const players = [a, ...mobs];
@@ -487,6 +537,7 @@ test('64-seat Versus keeps mob controls and partner placement through ten second
     }
     b.link.send('ctl', { t: 'vsc', k: 'run', id, mx: 1, mz: 0, ax: 3, az: 2, m: -1 }, b.fs);
     game.advance(1000 / COOP.sendRate);
+    assert.ok(fightOf(game.room).inputs.some(row => row[2][0] === 'vsc'), 'the possessed foe is steered');
     await game.step(Math.floor((i + 1) * 30 / COOP.sendRate) - Math.floor(i * 30 / COOP.sendRate));
     for (const p of players) {
       const heard = p.heard.filter(m => m.ch === 'pl');
@@ -502,8 +553,7 @@ test('64-seat Versus keeps mob controls and partner placement through ten second
   }
   assert.equal(game.room.broadcasts - start, rounds * 64);
   assert.ok(players.every(p => !p.closed.length));
-  assert.ok(game.room.memory.running);
-  assert.ok(game.room.memory.fight.inputs.filter(row => row[2][0] === 'vsc').length >= rounds);
+  assert.ok(fightOf(game.room));
   t.diagnostic(`${rounds * 64 * 63} partner reports at ${COOP.sendRate} Hz over 300 fight ticks`);
   b.link.leave();
   assert.equal(a.heard.at(-1).data.t, 'vsx');

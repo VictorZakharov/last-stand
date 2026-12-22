@@ -1,11 +1,41 @@
 # Patch player and server trial
 
 The root AGENTS.md and server/AGENTS.md apply. Build both halves locally with `npm run build:patch`.
-The ordinary web build, fight worker and deployments do not read this folder.
+The ordinary web build, fight worker and deployments do not read this folder. Nothing here is uploaded without the
+owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before any hosted step.
 
-- `check-player.mjs` checks the final tree, including both renderers, local typefaces and the combined
-  size of the server files. Use `npm run build` too before comparing the two builds in the lab.
-
+- `ai.mjs` holds the AI heroes the server plays (`aiParty.ts`) to the same rule as every fight: four of them, two
+  beside two players, and four in a late crowd, each arena, played on from its saves and compared with the fight
+  never stopped, what each hero did included. `ai.room.test.mjs` plays them through the handlers: forged words of
+  mob players, a raise, whom loot falls to, the last human hero gone, a host gone, a lost server, refused starts.
+- `aiParty.ts` runs the game's own AI heroes (`game/aiHeroes.ts`, `entities/heroBrain.ts`) in a Versus run on the
+  server. There is no second AI: fix a brain there. Their pages only show them (`drives` false in net/session.ts), and
+  the last human out, hero or mob, takes them along. They take the slots after the human heroes', possess nothing,
+  vote Continue and find no loot. The native server refuses a start with `ai`, and there a player's game plays them.
+- `banks.ts` keeps a bank the browser refused to store on the player's own Patch saves, one value for all of them,
+  behind `src/loot/keptBanks.ts`. **What persists:** a hero, his gear and records are in this browser's storage, for a
+  guest and a signed-in player alike; only a bank waiting to be stored goes on the account, and only a signed-in
+  player has one (a guest's waits in the open page, which says so). Nothing reads or writes the regular game's
+  accounts or shop credit. A bank is the page's: it played the hero and saw the wave cleared, the server never holds a
+  bag, and a room lost before Bank grants nothing. The name it's credited by, once, is the run's (`game.run` in
+  `match.js`, told with `fight-ready` and `fight-resumed`, the same after any restart) and the hero's seat.
+  `banks.test.mjs` loses the page at each step of it, refuses every write there is, and has a bank with no name
+  doubled as its canary.
+- `bodies.ts` takes a foe's drawn surface out of its model as it is compiled: the joints, the poses and the draws
+  from the run's stream stay. `foeBodies.ts` registers what is left and answers how far a body reaches from sizes
+  `gameBodies.ts` measured on the game's own models while building (`measure.ts`). `bodies.test.mjs` holds every
+  foe's joints against the game's through walks, actions and a fall. A ray meets no surface here, so whatever judges
+  a shot by one must fall back to the body's circle and height (`BODIES_MET` in fx/stuckArrows.ts).
+- `check-player.mjs` checks the final tree, including both renderers, local typefaces, the combined
+  size of the server files and every address the page names: Patch refuses a game that asks another host. It found the
+  contributors' GitHub pictures and the chess table's Chess.com rating, both left out behind `patchBuild` now. Use `npm run build` too before comparing the two builds in the lab.
+- `closures.ts` (with `scopes.ts`) rewrites, before minifying, each function a fight makes that can outlive its call
+  (an effect's update, a timer) as an entry of one table, made by number with what it holds, so a save can write it
+  down. A variable written after such a function holds it becomes a box `{ v }` both share. It also lists the state of
+  the modules that hold any (`STATE`): a new directory with fight state belongs there. Code it can't rewrite fails the
+  build, naming the place. A helper only called is left as it is. A named function handed out by its name
+  (`return { animate }`) lasts too: left alone, what it held was out of the save's sight, and a Stag taken up again was
+  posed from nothing. Any such function in a body is now a `problem` that refuses the save.
 - `crowd.ts` keeps JS enemy movement, separation and poses. The native worker has no WASM host and its
   bodyAsOne swap returns no swarm data. Keep the first rig build, even for unpooled foes, for its seeded draws.
 - `display.ts` skips the atlas, health bar art and camera fades. Keep the game's floatText random offsets,
@@ -16,12 +46,33 @@ The ordinary web build, fight worker and deployments do not read this folder.
   of each piece. One packet can reach 120,000 bytes. Check count, order, size and a five-second deadline.
   Never persist partial packets, or hand them to the referee or a player. A broken transfer closes that
   seat. Forwarded peer messages must pass the usual permissions after assembly.
+- `freeze.ts` writes the live fight down as rows and makes it again. The arena is built from the start command on
+  both sides, so its objects are only numbered (`nameArena`), and a save holds what changed in them, what the fight
+  made since, and each foe's body by its kind and its moved joints. Two rooms of one start must hold the same things
+  in the same order: nothing may load in its own time (`skulls.ts` replaces a sculpt that did, `load` in room.js
+  waits for a boss's code first). What it can't write (a promise, an object of a class it can't make) is a `problem`,
+  and the save is refused: `saves.mjs` fails on any. Weak maps and sets are read by asking them of everything saved.
+  `FIGHT_READABLE=1` keeps the names, and `nameOf` says what a number is.
+  A body is built again from its kind, so each must build alike: seeds counted up from body to body (the motes') are
+  made one in `presentation.ts`. AI heroes stand in the arena's part, their nodes written down as they move
+  (`userData.mover`).
+- `heroBodies.ts` is an AI hero's body: his place, and where his staff's tip, bow or blade and free hand stand as each
+  cast leaves, measured on the game's models with a middling weapon. `heroes.test.mjs` (`heroMeasure.ts`,
+  `pageStandIns.ts`) poses the real models with every weapon he may carry and holds the table to 25 cm: the tips move
+  up to that much between weapons. A changed cast pose fails there: read the new places off it.
+- `heroLooks.ts`, `heroLoadout.ts`, `skillLooks.ts`, `skills.ts` and `unplayed.ts` are what a hero asks of a page, his
+  keys, his skills' looks, the skills he may cast and what only a bare-handed warrior does. They stand in for the
+  game's modules in this build alone (`replaceWith` in `presentation.ts`), typed as the real ones, so a new export
+  fails the typecheck. A skill's rule must not live in a look: Stormcall's landing time and Maelstrom's place are kept
+  for that. A skill added to a class's default loadout goes in `skills.ts`, or his start is refused.
 - `keys.ts` shares repeated property names as constants in the minified fight before hashing. Keep the keys
   themselves intact for computed reads, network messages and recovery. Readable lab profiles skip this pass.
+- `legs.ts`, `pools.ts`, `skulls.ts` stand in for the feet's planting, the effects' draw pools and the Twins' belt
+  skulls. The fight reads none of them.
 - `link.ts` adapts a private SDK room to the game's Link. `openPatchLink(window.patch, { max }, hooks)`
   creates one, `{ code }` joins. Use the returned code, wait for the server hello and handle a live change
-  of host separately from a departure. A lost link must close the session. No native relay or local fight
-  fallback. The session discards callbacks from superseded opens and pauses combat during setup and recovery.
+  of host separately from a departure. A lost link must close the session, a lost fight only brings its group
+  back to the village. No native relay or local fight fallback. The session discards callbacks from superseded opens and pauses combat during setup and recovery.
   One flush per 40 ms combines the newest position, group report and mob controls into one stream packet.
   A long target list uses the reliable queue. One ordered batch holds up to 64 packets or 15,000 bytes.
   The queue closes at more than 256,000 bytes, including framing. Send each welcome roster once plus
@@ -30,39 +81,65 @@ The ordinary web build, fight worker and deployments do not read this folder.
   A restored save can predate events already seen by a page. Keep its highest clear, next, drop and
   wave reward counts across recovery. Only a new fight-ready resets them. Retry a choice only for the
   same clear. These counters last for one open link. They do not prove a permanent bank deposit.
+- `match.js` is one fight of the room's: its seats, setup, recovery, messages and leavers. It holds nothing of the
+  other fight and no SDK handle. `groups.test.mjs` plays two groups in one room, each beside the same fight alone in a
+  room, in either order, through a restart, a third group, leavers and a ruined save.
+- `pack.ts` packs a save's rows in one string, each long number and name once. A crowd's rows took 315 KB as JSON,
+  164 KB packed, and room.memory has 512 KB, written out every second.
+- `played.mjs` plays a scripted fight (four heroes with every kind of blow, falls, votes, two mob players) and plays
+  on from any of its saves beside it, comparing all that is said and the whole state. `saves.mjs` has the cases by
+  arena: a crowd, a hero leaving, every boss the arena has (a new one is met by itself), and a room of 90 s taken up
+  again from a save a second old. A test file is a process: keep each under half a minute, split by arena.
 - `player.config.ts` starts from the web config but serves play.html as index.html in this folder's
   ignored dist. The player build goes first because it clears that folder. The SDK provides rooms at
   runtime. Never switch a web build to Patch with a query parameter. Keep cloud, stats, uploads and the
   PWA off in this target. Include the licenses with the local fonts.
-- `player.ts` replaces net/transport for the optional player. Only private rooms and one server fight
-  at a time. Run `npm run lab -- patch --player` to exercise the built pages through a local SDK stand-in,
-  including a change of host, a party starting at the message boundary and a lost room. The pictures
+- `player.ts` replaces net/transport for the optional player. Only private rooms, with two server
+  fights at a time. Run `npm run lab -- patch --player` to exercise the built pages through a local SDK stand-in,
+  including a change of host, a lost fight, two groups in the two arenas at once and a lost room, a bank across lost
+  servers, a full browser and a reload, and AI heroes against both pages and beside one. The pictures
   under tools/lab/out/patch-player compare the two builds. The hosted sandbox needs its own test.
 - `presentation.ts` omits player-facing text and shaders during the Patch build and evaluates the shared
   protocol at build time. It reads the tree presets from crypt.ts and forest.ts. If another module starts
   choosing presets, include it too. Keep terrain geometry, random draws and CPU pose scripts. The size test counts
   all the emitted JS together against a decimal MB ([server limits](https://docs.patch.gg/llms.txt)).
-- `recovery.js` keeps the fight command and the validated inputs needed to reproduce the simulation.
-  Replay up to four steps and 96 inputs per tick, discarding historical sends. Compare the last full world
-  and referee state before resuming. A fresh fight needs its own clock and foe ids. Changes to the simulation
-  or handlers invalidate existing saves. A missing record, a mismatch or two interrupted attempts cancel once.
-  Rack duels save the referee every 30 steps and replay only the tail, including inputs between ticks.
-  Rebuild the arena, remove the departed seats, restore the checkpoint and verify before resuming.
-  The 60-second cutoff still applies to waves. A journal also stops at 12,000 inputs or 400,000 bytes.
-  The live fight continues. Never use a partial log. The [SDK](https://docs.patch.gg/game-sdk) can lose
-  the most recent second of changes.
+- `recovery.js` keeps a fight, wave or duel, by one checkpoint a second (`peer.save()`) and the validated inputs since.
+  A restart builds the arena again, takes the checkpoint up a body a tick, then replays the tail at up to four steps
+  and 96 inputs a tick, discarding historical sends. A running mark of all that is said since the checkpoint must come
+  out the same, or the fight is cancelled. There is no bound on how long a fight may last. A tail too long to keep
+  drops the save only until the next checkpoint, which needs nothing before it. Beside another fight a replay goes at
+  half its pace. A refused checkpoint (a boss loading,
+  a problem, no room for it) leaves the last one standing for ten seconds of tail. A missing record, a mismatch or
+  two interrupted attempts cancel once. Changes to the simulation or handlers invalidate existing saves. The
+  [SDK](https://docs.patch.gg/game-sdk) can lose the most recent second of changes.
+- **A page is up to a second ahead of a server taken up again**, and must come back to it (`serverTakenUp` in
+  `net/fightTakeover.ts`, `fightTakenUp` in `net/sync.ts`): the foes felled since stand there, so every foe is asked
+  about afresh; a wave cleared since is on again, its choice put away (the link lets no clear or item through twice, so
+  the turn is read off the snapshots till the next one is told); those lying down there (`down` in `fight-resumed`)
+  lie down, and their pages don't say it back (said back, it could come after the wave's end had raised him: he lay
+  down again for his whole 25 s, and died); a fall of the page's own hero that the server doesn't know of, or his
+  leaving, is said again, and he is asked for his Continue anew (`link.ts`); the spoils he left behind at that wave's
+  end are his again (`turnBackTo`); the clock is made anew. What the page had heard and not yet played is played first: a tab in the background lost its spoils there. `lab patch --player --part bank` loses
+  the server right after a kill and right after a clear.
 - `room.js` implements the server handlers. Keep SDK room and player handles inside their handler. Only plain
-  data belongs in room.memory. This trial handles a single party. Clients should pause combat on
-  `fight-recovering` until `fight-ready` (interrupted setup) or `fight-resumed` (ongoing match).
-  A validated start reserves the room while loading. A builder piece gets three ticks of budget, the wall up
+  data belongs in room.memory: `fights`, a save by its fight server's id, there while that fight runs.
+  A room has two fight servers (`FIGHTS` in frames.ts), one a portal group's, which the page sees as the native
+  room of two groups does. **What the room can't hold it refuses:** a start for a server that still has other
+  players is answered `restart-required` with `busy` to that group alone, the running fight untouched, and the page
+  says so before it asks (`FULL_ROOM` in net/session.ts). The host's word that a player starts again takes them out of
+  the fight they were in. One arena or replay is made at a time and one checkpoint written a tick, whoever asked first,
+  and each fight's save may take half of the room's memory. A fault in one fight cancels it alone.
+  A validated start reserves its server while loading. A builder piece gets three ticks of budget, the wall up
   to three pieces a tick. Clocks can stand still within a handler. Keep each step bounded by work. Only the
-  last placement, ready and exit per member survive setup. Combat starts a tick after `fight-ready`.
+  last placement, ready and exit per member survive setup, and a member who leaves meanwhile, its leader too, is
+  dropped from it. Combat starts a tick after `fight-ready`. Clients pause combat on `fight-recovering` until
+  `fight-ready` (interrupted setup) or `fight-resumed` (ongoing match).
   During recovery keep in-flight falls in duels and choices on a cleared wave. Count rewards by clear
-  because their timers can still fire after Continue. Number ordinary drops by the wave's start. Rebuild
-  these counters even on silent replay. The event is `clear`, the phase is `cleared`.
+  because their timers can still fire after Continue. Number ordinary drops by the wave's start. They go
+  with the checkpoint, and a silent replay counts on from it. The event is `clear`, the phase is `cleared`.
 - `route.js` routes both SDK channels. Patch's message handler receives even private sends. Use the SDK's
-  player id, honor recipient lists and keep the referee (`$fight`) separate from players. Server messages
-  reach the page with a null sender. A forwarded peer message carries its server-assigned sender inside.
+  player id, honor recipient lists and keep the fight servers (`$fight`, `$fight2`) separate from players. Server messages
+  reach the page with a null sender, and `by` names the second fight. What a page tells everyone reaches its own fight. A forwarded peer message carries its server-assigned sender inside.
   The link tests use the emitted server and in-memory SDK calls. The 64-seat test sends partner and
   referee updates for ten simulated seconds plus controls for one possessed foe. It checks routing and
   player send counts. Measure actual delivery, backpressure and CPU separately on Patch.
@@ -74,6 +151,8 @@ The ordinary web build, fight worker and deployments do not read this folder.
 
 `npm run patch:server` builds into this folder's ignored dist/server. `npm run patch:test` type-checks the
 adapter, tests it with the generated handlers locally and rebuilds the native worker for comparison in both arenas. `npm run lab -- patch`
-reports local cold room CPU for a hero and 63 waiting mob players. Use `--profile` to find costly steps and
-`--recover` for a fresh process restored from JSON. Do not publish this experiment. Long runs, durable
+reports the handlers' time in a cold room of a hero and 63 mob players, and what keeping the fight costs. Use `--active` for
+players who move, strike and steer foes, `--groups 2` for a group in each arena at once, `--ai` for four AI heroes a group, `--profile` to find costly steps,
+`--recover` for a fresh process restored from JSON, `--wave 39 --seconds 20` for a crowd. Take figures from a PC with
+nothing else on it: two crowds read 543 ms in the busiest second here beside other work, 216 ms on a lent laptop alone. Do not publish this experiment. Durable
 rewards and live sandbox limits need verification first.

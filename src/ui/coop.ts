@@ -542,7 +542,7 @@ function renderBody(body: HTMLElement): void {
         <section class="coop-pane coop-party">
           ${link}
           <ul class="coop-list${compact}">${cards}</ul>
-          <p class="coop-intro">At either portal, choose up to three companions or enter solo. ${patchBuild ? 'One party can fight at a time.' : 'Others can start their own battle.'}</p>
+          <p class="coop-intro">At either portal, choose up to three companions or enter solo. ${patchBuild ? 'Two groups can be out fighting at once.' : 'Others can start their own battle.'}</p>
           <div class="coop-camp" aria-hidden="true"><span class="scene-light"></span></div>
         </section>
         <aside class="coop-pane coop-hero">${sideHtml()}${colourPickerHtml(true)}${portraitPickerHtml()}${patchBuild ? '' : roomFriendsHtml()}</aside>
@@ -742,17 +742,17 @@ const experimental = (max: number): boolean => max > COOP.steadyPlayers;
 const largeRoom = (): boolean => experimental(Math.min(form.max, roomMost()));
 const useServer = (): boolean => patchBuild || (form.server ?? largeRoom());
 
-/** A setting requests a worker. A run with AI heroes still needs a player's game. */
+/** A setting requests a worker. A run with AI heroes still needs a player's game, but on Patch. */
 function serverReason(): string {
   const auto = form.server === undefined && largeRoom();
   const why = auto ? `Checked automatically for more than ${COOP.steadyPlayers} slots. ` : '';
-  const ai = form.versus && form.ai ? ' A player still hosts fights with AI heroes.' : '';
+  const ai = form.versus && form.ai && !patchBuild ? ' A player still hosts fights with AI heroes.' : '';
   return why + 'A server runs the fight when available, reducing the load on the host’s device and connection.' + ai;
 }
 
 /** The footer stays visible even when the room settings scroll. */
 function largeRoomAdvice(): string {
-  if (form.versus && form.ai) return 'With AI heroes, a player hosts the fight.';
+  if (form.versus && form.ai && !patchBuild) return 'With AI heroes, a player hosts the fight.';
   return useServer()
     ? `Over ${COOP.steadyPlayers} may still lag. Try fewer players.`
     : `Over ${COOP.steadyPlayers} players? Try a dedicated server.`;
@@ -869,7 +869,7 @@ function createHtml(open: boolean, tag: string): string {
     class="coop-summary-players">${playersWords()}</span></span><span class="coop-exp${large ? '' : ' off'}"
     role="status" aria-hidden="${!large}">${largeRoomAdvice()}</span></p>`;
   // Keep the action below the scrolling controls even when a password and AI settings are both shown.
-  const game = choicesHtml('Mode', 'coop-kinds coop-modes', modes) + (form.versus && !patchBuild ? aiHtml() : '');
+  const game = choicesHtml('Mode', 'coop-kinds coop-modes', modes) + (form.versus ? aiHtml() : '');
   return `<div class="coop-create-body">${groupHtml('game', 'Game', game)}
     ${groupHtml('room', 'Room', room)}
     ${groupHtml('rules', 'Rules', rules)}
