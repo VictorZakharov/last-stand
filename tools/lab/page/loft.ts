@@ -379,9 +379,9 @@ function looking(from: Vec3, to: Vec3): Flown {
 /** A cottage's ridge's height over its floor (m). */
 const ridgeOf = (c: Cottage): number => (cottageHigh(c).h + cottageHigh(c).rise) * c.size;
 
-/** Its cottage's ridge against the others'. */
+/** Its cottage's ridge against the others' (the tavern's aside: it has an upper floor of its own, and may stand higher). */
 function heightRead(): Read {
-  const tallest = Math.max(...COTTAGES.filter((_, i) => i !== HOME_COTTAGE).map(ridgeOf));
+  const tallest = Math.max(...COTTAGES.filter((_, i) => i !== HOME_COTTAGE && i !== HOUSES.tavern.cottage).map(ridgeOf));
   const own = ridgeOf(COTTAGES[HOME_COTTAGE]);
   const lines = [`its cottage's ridge ${m(own)} m up, the tallest of the others' ${m(tallest)}`];
   const problems = own < tallest + TALLER_BY ? [`its cottage stands ${m(own)} m to its neighbours' ${m(tallest)}`] : [];
