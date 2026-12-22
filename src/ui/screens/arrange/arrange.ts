@@ -402,7 +402,7 @@ function preview(p: Placement): void {
   ghost = p;
   const next = { ...layout(), [selected]: p };
   warning = problem(next);
-  hint = warning ? '' : newHint(next, layout());
+  hint = warning ? '' : newHint(next, layout(), selected);
   paint();
 }
 

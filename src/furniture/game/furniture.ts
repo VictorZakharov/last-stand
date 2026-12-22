@@ -246,10 +246,11 @@ export function hints(layout: Layout): string[] {
   return found;
 }
 
-/** The first of `next`'s hints that `before` hadn't, so a move is never blamed for what was already so. */
-export function newHint(next: Layout, before: Layout): string {
-  const old = new Set(hints(before));
-  return hints(next).find(hint => !old.has(hint)) ?? '';
+/** What to say as `id` is put down: what of its own can't be used, turned or moved however often, else the first of
+ *  `next`'s hints that `before` hadn't (a move is never blamed for what was already so). */
+export function newHint(next: Layout, before: Layout, id: FurnitureId): string {
+  const old = new Set(hints(before)), { name } = furnishing(id), found = hints(next);
+  return found.find(hint => hint.endsWith(name)) ?? found.find(hint => !old.has(hint)) ?? '';
 }
 
 // The original alcove sits under the staircase, outside the ordinary placement grid.
