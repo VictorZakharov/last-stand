@@ -17,59 +17,86 @@ const HINT_MS = 1800;
 /** the keys that hold a focused button, as a click of it */
 const HOLD_KEYS = ['Enter', 'Space', 'NumpadEnter'];
 
+/** how much short of the whole hold still counts (ms): its fill is painted full a step before its end */
+const NEARLY_MS = 40;
+/** what lets each button's hold go unsaid (`resetHold`) */
+const lets = new WeakMap<HTMLElement, () => void>();
+
 /** `button` made to act only once held for `ms` (`.hold-btn`, `styles/_modals.scss`); a click alone does nothing. */
 export function holdToConfirm(button: HTMLElement, { ms, hint, done }: HoldOptions): void {
   let held = 0;
   let hinted = 0;
+  /** when it was pressed and how long it must be held, by the events' own times (ms) */
+  let since = 0;
+  let holdMs = ms;
+  /** whether a key holds it, not the pointer */
+  let byKey = false;
   button.classList.add('hold-btn');
   button.dataset.hint = hint;
   button.dataset.holdMs = String(ms);
 
-  const start = () => {
+  const start = (at: number, key: boolean) => {
     if (held) return;
     clearTimeout(hinted);
     button.classList.remove('hinting');
     // (read at each press: `lab ui --states pauseAbandon --canary` sets it to 0, and a click must be caught acting)
-    const holdMs = Number(button.dataset.holdMs);
+    holdMs = Number(button.dataset.holdMs);
+    since = at;
+    byKey = key;
     button.style.setProperty('--hold-ms', `${holdMs}ms`);
     button.classList.add('holding');
-    held = window.setTimeout(() => {
-      held = 0;
-      button.classList.remove('holding');
-      done();
-    }, holdMs);
+    held = window.setTimeout(finish, holdMs);
   };
-  const letGo = () => {
-    if (!held) return;
+  const stop = () => {
     clearTimeout(held);
     held = 0;
     button.classList.remove('holding');
+  };
+  const finish = () => {
+    stop();
+    done();
+  };
+  const letGo = () => {
+    if (!held) return;
+    stop();
     button.classList.add('hinting');
     hinted = window.setTimeout(() => button.classList.remove('hinting'), HINT_MS);
   };
+  // (held its whole time by the events' own clock it acts, its timer fired or not: with the game's frames long, the
+  // browser hands the page the lift before the timer due ahead of it, and a full hold let go as its fill ended only
+  // said to hold; from play, "abandoning a run sometimes does not work")
+  const lifted = (at: number) => {
+    if (held && at - since >= holdMs - NEARLY_MS) finish();
+    else letGo();
+  };
+  lets.set(button, stop);
 
   button.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     // (held on its own pointer: a finger drifting a little off it doesn't let go)
     button.setPointerCapture(e.pointerId);
-    start();
+    start(e.timeStamp, false);
   });
-  button.addEventListener('pointerup', letGo);
+  button.addEventListener('pointerup', (e) => lifted(e.timeStamp));
   button.addEventListener('pointercancel', letGo);
   // a long press on a phone opens no menu over it
   button.addEventListener('contextmenu', (e) => e.preventDefault());
   button.addEventListener('keydown', (e) => {
     if (!HOLD_KEYS.includes(e.code)) return;
     e.preventDefault();
-    if (!e.repeat) start();
+    if (!e.repeat) start(e.timeStamp, true);
   });
   button.addEventListener('keyup', (e) => {
-    if (HOLD_KEYS.includes(e.code)) letGo();
+    if (HOLD_KEYS.includes(e.code)) lifted(e.timeStamp);
   });
-  button.addEventListener('blur', letGo);
+  // (a key's hold alone: the pointer's press is on the engine's canvas, so pressing a button that had the focus takes
+  // it away, and the hold was let go as it began)
+  button.addEventListener('blur', () => { if (byKey) letGo(); });
+  window.addEventListener('blur', letGo);
 }
 
-/** `button`'s hold let go and its hint taken away, unsaid (the menu it's on closed). */
+/** `button`'s hold let go and its hint taken away, unsaid (the menu it's on closed: held on, it acted after it). */
 export function resetHold(button: HTMLElement): void {
-  button.classList.remove('holding', 'hinting');
+  lets.get(button)?.();
+  button.classList.remove('hinting');
 }

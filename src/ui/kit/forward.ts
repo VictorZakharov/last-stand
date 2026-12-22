@@ -102,13 +102,16 @@ function mouse(type: string, e: MouseEvent, bubbles = true, related: Element | n
   });
 }
 
-/** The pointer event `type` as the browser makes it at `e`'s place. */
+/** The pointer event `type` as the browser makes it at `e`'s place, at `e`'s own time (a copy's is when it's
+ *  told: behind a long frame, a short press would read as held through it, `ui/holdButton.ts`). */
 function pointer(type: string, e: PointerEvent, bubbles = true, related: Element | null = null): PointerEvent {
-  return new PointerEvent(type, {
+  const copy = new PointerEvent(type, {
     bubbles, cancelable: true, composed: true, clientX: e.clientX, clientY: e.clientY, button: e.button,
     buttons: e.buttons, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary,
     ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, relatedTarget: related,
   });
+  Object.defineProperty(copy, 'timeStamp', { value: e.timeStamp });
+  return copy;
 }
 
 /** `element` and every element round it, the outermost last. */
