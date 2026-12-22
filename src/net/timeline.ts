@@ -48,8 +48,11 @@ export class Timeline {
   rate = 1;
   held = false;
 
-  /** @param spacing how far apart in time the partner's reports of where things are come, ms */
-  constructor(private readonly spacing: number) {}
+  /** how far apart in time the partner's reports of where things are come, ms */
+  private readonly spacing: number;
+
+  // (a plain field: Node reads this file as it is, for `lab seats`)
+  constructor(spacing: number) { this.spacing = spacing; }
 
   /** A message stamped `sent` (the sender's clock, ms) arrived now. */
   heard(sent: number, now = performance.now()): void {
