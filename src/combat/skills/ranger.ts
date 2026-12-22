@@ -31,7 +31,7 @@ import { FULL_DRAW } from '../../data/balance';
 import type { Obstacle } from '../../types';
 import type { Enemy } from '../../entities/enemy';
 import type { Player } from '../../entities/player';
-import { yardBinds, yardClearance } from '../../game/yardBounds';
+import { FENCE_IN, yardBinds, yardClearance } from '../../game/yardBounds';
 import type { InstantSkill, Needs } from './types';
 import { foeGridMaxReach, queryFoeBox } from '../../world/foeGrid';
 import { foesWithin, outlineTargets } from './targetOutline';
@@ -221,33 +221,63 @@ export type BowDef = Needs<'damage' | 'missiles' | 'spread' | 'speed' | 'range'>
 /** an arrow's speed at a draw `k` (0..1 of its time) */
 const arrowSpeed = (def: BowDef, k: number): number => def.speed * pullAt(k);
 
-const _prev = new Vec3();
+/** The yard's fence holds arrows: a step from `a` to `b` that crosses it is cut short where it does (`b` moved there),
+ *  true if it was. Stopped by the step's end alone, a frame's metre of flight took an arrow past the straw target
+ *  standing before the fence with nothing met. */
+function cutAtFence(a: Vec3, b: Vec3): boolean {
+  if (!yardBinds()) return false;
+  const past = FENCE_IN - yardClearance(b.x, b.z);
+  if (past <= 0) return false;
+  const before = yardClearance(a.x, a.z) - FENCE_IN;
+  b.lerpVectors(a, b, before > 0 ? before / (before + past) : 0);
+  return true;
+}
+
+/** Where on the step from `a` to `b` an arrow's point goes under the floor, or the fountain's water, `b` lying under it. */
+function whereItGoesUnder(a: Vec3, b: Vec3, water: boolean, out: Vec3): Vec3 {
+  const g0 = a.y - (water ? FOUNTAIN.water : groundHeight(a.x, a.z));
+  const g1 = b.y - (water ? FOUNTAIN.water : groundHeight(b.x, b.z));
+  return out.lerpVectors(a, b, g0 > 0 ? g0 / (g0 - g1) : 0);
+}
+
+const _prev = new Vec3(), _under = new Vec3();
 /** An arrow's flight each frame: falling, turning to follow its path (its vanes keep it so), into the ground point first
  *  (off it on stone), and into the wall where it's drawn (off it if it's stone, into the thicket or a tree beyond it)
  *  or out through a gate. */
 function fly(proj: Projectile, dt: number): void {
   _prev.copy(proj.pos).addScaledVector(proj.vel, -dt);
+  // (the parabola it was aimed along, whatever a frame's length: moved and only then slowed, it flew long)
+  proj.pos.y -= GRAVITY * dt * dt / 2;
   proj.vel.y -= GRAVITY * dt;
   _v.copy(proj.vel).normalize();
   proj.mesh.quaternion.setFromUnitVectors(FWD, _v);
   _p.copy(proj.pos).addScaledVector(_v, ARROW / 2);
-  // (the yard's fence holds arrows: past it they dissipate, never sticking outside it)
-  if (yardBinds() && yardClearance(_p.x, _p.z) < 0) { proj.kill(); return; }
-  if (_p.y <= groundHeight(_p.x, _p.z)) { intoGround(_p, proj.vel); proj.kill(); return; }
-  if (inWater(_p)) { intoWater(_p, proj.vel); proj.kill(); return; }
   _prev.addScaledVector(_v, ARROW / 2);
+  // (the yard's fence holds arrows: at it they dissipate, never sticking outside it)
+  const fenced = cutAtFence(_prev, _p);
+  if (fenced) proj.pos.copy(_p).addScaledVector(_v, -ARROW / 2);
+  // (where it crossed the ground, as its line has it: at the step's end, it stood up to a metre past the line's dot)
+  if (_p.y <= groundHeight(_p.x, _p.z)) { intoGround(whereItGoesUnder(_prev, _p, false, _under), proj.vel); proj.kill(); return; }
+  if (inWater(_p)) { intoWater(whereItGoesUnder(_prev, _p, true, _under), proj.vel); proj.kill(); return; }
   if (throughGate(_prev, _p)) { proj.kill(); return; }
-  if (!G.arena.wall.cast(_prev, _p, _hit)) return;
+  if (!G.arena.wall.cast(_prev, _p, _hit)) { if (fenced) proj.kill(); return; }
   if (_hit.stone) glance(_hit.point, proj.vel, _hit.normal);
   else { stickAt(_hit.point, _v, SINK.prop); sfx.arrowLand('wood'); }
   proj.kill();
 }
 
+/** How far along its step (0..1) an arrow `wide` m thick came to a prop's circle: the circle's own edge, or its reach to
+ *  the arrow's side where the step ends or passes between the two. (Taken as the step's start there, the prop's surface
+ *  lay past `propSurface`'s reach, and a fast arrow flew on through it: Lancewood Shot, 1.3 m a frame.) */
+function cameTo(o: Obstacle, from: Vec3, to: Vec3, wide: number): number {
+  const dx = to.x - from.x, dz = to.z - from.z;
+  const t = entry(from.x, from.z, dx, dz, o.x, o.z, o.r);
+  return t >= 0 ? t : Math.max(0, entry(from.x, from.z, dx, dz, o.x, o.z, o.r + wide));
+}
+
 /** An arrow meeting a prop: where its point crossed into the prop's circle on its step from `from` to `to`. */
 function arrowProp(o: Obstacle, proj: Projectile, from: Vec3, to: Vec3): boolean {
-  const dx = to.x - from.x, dz = to.z - from.z;
-  const t = Math.max(0, entry(from.x, from.z, dx, dz, o.x, o.z, o.r));
-  return intoProp(o, _p.lerpVectors(from, to, t), proj.vel);
+  return intoProp(o, _p.lerpVectors(from, to, cameTo(o, from, to, proj.radius * 0.5)), proj.vel);
 }
 
 /** An arrow's way off the bow: heading `yaw`, `pitch` above level. */
@@ -325,8 +355,7 @@ function flightPath(
       if (o.h <= low || passed.has(o)) continue;
       const k = entry(_c.x, _c.z, tx, tz, o.x, o.z, o.r + radius * 0.5);
       if (k < 0 || k >= first) continue;
-      const c = Math.max(0, entry(_c.x, _c.z, tx, tz, o.x, o.z, o.r));
-      const surface = propSurface(o, _tip.lerpVectors(_c, _b, c), _e.copy(vel).normalize(), _wn);
+      const surface = propSurface(o, _tip.lerpVectors(_c, _b, cameTo(o, _c, _b, radius * 0.5)), _e.copy(vel).normalize(), _wn);
       if (!surface) { passed.add(o); continue; }
       first = k;
       propEnd = surface;
@@ -336,19 +365,19 @@ function flightPath(
     if (propEnd) return contact(propEnd);
 
     // Ground, water and walls follow the flight update, as they do in fly().
+    pos.y -= GRAVITY * PREVIEW_DT * PREVIEW_DT / 2;
     vel.y -= GRAVITY * PREVIEW_DT;
     ahead.copy(vel).setLength(ARROW / 2);
     _c.set(px, py, pz).add(ahead);
     _b.copy(pos).add(ahead);
+    const fenced = cutAtFence(_c, _b);
     const floor = groundHeight(_b.x, _b.z);
     if (_b.y <= floor || inWater(_b)) {
-      const water = _b.y > floor;
-      const g0 = _c.y - (water ? FOUNTAIN.water : groundHeight(_c.x, _c.z));
-      const g1 = _b.y - (water ? FOUNTAIN.water : floor);
-      return contact(new Vec3().lerpVectors(_c, _b, g0 > 0 ? g0 / (g0 - g1) : 0));
+      return contact(whereItGoesUnder(_c, _b, _b.y > floor, new Vec3()));
     }
     if (throughGate(_c, _b)) return { pts, end: null };
     if (G.arena.wall.cast(_c, _b, _hit)) return contact(_hit.point.clone());
+    if (fenced) return contact(_b.clone());
     pts.push(_b.clone());
   }
   return { pts, end: null };

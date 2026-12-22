@@ -473,7 +473,7 @@ export const floorIsStone = (x: number, z: number): boolean => (G.arena.place ==
   ? groundHeight(x, z) > 0 || pavedAt(x, z)
   : groundHeight(x, z) > 0 || BIOMES[G.arena.biome].surface.floor === 'stone');
 /** What a prop is made of: stone unless it's wood, a cap or embers (which an arrow goes into). */
-export const propIsStone = (o: Obstacle): boolean => (o.prop?.kind ?? 'stone') === 'stone';
+export const propIsStone = (o: Obstacle): boolean => (o.prop ? o.prop.kind === 'stone' : !o.soft);
 
 /** The spent arrows by what they're doing (standing in the ground or a prop, riding a body, falling, fading) and how many are drawn whole, for the probes. */
 export function spentStats(): { all: number; fixed: number; inProp: number; body: number; loose: number; fading: number; near: number } {

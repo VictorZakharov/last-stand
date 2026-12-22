@@ -318,7 +318,9 @@ export class Player {
   get shotAim(): Vec3 {
     const cast = this.casting;
     if (cast && !cast.fired && cast.bowContact) return cast.bowContact.at;
-    return this.driven && this.keys.foe && this.keys.foe === this.aimFoe ? this.keys.foePoint : this.aim;
+    if (!this.driven) return this.aim;
+    if (this.keys.foe) return this.keys.foe === this.aimFoe ? this.keys.foePoint : this.aim;
+    return this.keys.shot;
   }
   /** A close foe or its floor handoff can keep clipping the bow's trace after the reticle leaves the body. */
   get bowAimHandoff(): boolean { return !!this.casting?.bowContact?.handoff; }
@@ -1298,11 +1300,12 @@ export class Player {
     const seen = this.aimFoe;
     const foe = seen && this.keys.foe === seen
       && Math.hypot(seen.pos.x - this.pos.x, seen.pos.z - this.pos.z) <= BOW_CONTACT.range ? seen : null;
-    if (!foe && (this.keys.foe || this.keys.touch || this.aim.y > 0.02)) {
+    const shot = this.keys.shot;
+    if (!foe && (this.keys.foe || this.keys.touch || shot.y > 0.02)) {
       cast.bowContact = undefined;
       return;
     }
-    const target = foe ? this.keys.foePoint : this.aim;
+    const target = foe ? this.keys.foePoint : shot;
     const contact = cast.bowContact;
     if (!contact) {
       cast.bowContact = { foe, touched: !!foe, at: target.clone(), foeAt: foe?.pos.clone() ?? new Vec3() };
@@ -1693,7 +1696,9 @@ export class Player {
       c.t += dt;
       // (cast as a dash runs, it lands the way the dash goes: turned to the aim, the charge ran on with the body
       // wheeled off its way)
-      if (facesAim(c.skill) && !this.dashRunning()) this.faceTowards(this.aim);
+      // (from above a drawn shot's body turns to what the pointer is on: the floor behind a straw target under it was
+      // up to 27 degrees round from the target)
+      if (facesAim(c.skill) && !this.dashRunning()) this.faceTowards(isBowShot(c.skill) && this.local && viewMode() === 'top' ? this.shotAim : this.aim);
       const impl = c.skill.impl;
       if (c.drawT) {
         // a drawn shot: loosed when its key is let go, once it's drawn at least as far as its least draw (and the arrow is on the string)

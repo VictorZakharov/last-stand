@@ -21,6 +21,7 @@ import { flagLook } from '../../engine/looks/flag';
 import { mulberry, TAU } from '../../util';
 import { boxWithUV } from '../props';
 import type { PlaceKit } from '../placeKit';
+import type { WallUse } from '../wall';
 import { BOARDS, FLAGS_AT, inCell, yardPicture } from '../yardPicture';
 
 /** The dressing's group's name: `lab yardlook` counts it and takes it out by it. */
@@ -55,8 +56,10 @@ interface Yard {
   root: Node;
   /** a box bodies and arrows meet, unseen; `stone`: arrows glance off it, else they stick */
   solid(on: Node, size: [number, number, number], at: [number, number, number], stone: boolean): void;
-  /** a post's circle at (x, z) of the yard, `h` m high */
-  post(x: number, z: number, r: number, h: number): void;
+  /** a shape of `on`'s, unseen: a body and an arrow meet it (`wall`), or a body alone (`keep`) */
+  block(on: Node, shape: Geometry, use: WallUse): void;
+  /** a post's circle at (x, z) of the yard, `h` m high; what an arrow, and a bow's aim, meet there is what `of` draws */
+  post(x: number, z: number, r: number, h: number, of: Node): void;
 }
 
 type At = [number, number, number];
@@ -171,9 +174,10 @@ function butt(y: Yard, piece: YardPiece, k: number): void {
   for (const [ax, ay, fletch] of shots) {
     arrow(y, boss, [ax, ay, 0.1], [-0.03 - y.rng() * 0.09, (y.rng() - 0.5) * 0.14, y.rng() * TAU], fletch);
   }
-  y.solid(g, [1.2, 1.2, 0.24], [0, high, 0.04], false);
-  // (a body kept off the easel's legs as well)
-  y.solid(g, [1.3, 0.6, 0.86], [0, 0.3, -0.25], false);
+  // (the straw as round as it's drawn: a square box round it held an arrow in the air by its corners)
+  y.block(boss, shapes.cylinder(R, R, 0.2, 24).rotateX(Math.PI / 2), 'wall');
+  // (a body alone kept off the easel's legs: an arrow stood in the air between them)
+  y.block(g, shapes.box(1.3, 0.6, 0.86).translate(0, 0.3, -0.25), 'keep');
   litter(y, piece.at[0] - 0.4, piece.at[1], 0.7, 10);
 }
 
@@ -276,11 +280,12 @@ function warriors(y: Yard): void {
   shield(y, q, [-0.98, arm - 0.38, 0.07], [0, 0, 0], CLASS_CLOTH.warrior, true);
   timber(y, q, [0.07, 0.72, 0.035], [-0.98, arm - 0.3, 0.035]);
   sandbag(y, q, [1.0, arm, 0]);
-  y.post(PLAN.quintain.at[0], PLAN.quintain.at[1], 0.4, 2.1);
+  y.post(PLAN.quintain.at[0], PLAN.quintain.at[1], 0.4, 2.1, q);
   for (const s of [-1, 1]) {
     // (its arm's ends at a hero's head: he's kept from walking his through them)
     const end = new Vec3(s * 0.98, 0, 0).applyAxisAngle(new Vec3(0, 1, 0), PLAN.quintain.facing);
-    y.post(PLAN.quintain.at[0] + end.x, PLAN.quintain.at[1] + end.z, 0.3, 1.9);
+    // (as wide as what hangs there: the shield 0.38, the sandbag less)
+    y.post(PLAN.quintain.at[0] + end.x, PLAN.quintain.at[1] + end.z, s < 0 ? 0.38 : 0.3, 1.9, q);
   }
 
   // the pell: an oak post hacked at for years, bound where it split, an axe left in it
@@ -314,7 +319,7 @@ function warriors(y: Yard): void {
   head.computeVertexNormals();
   part(axe, plain(head.rotateY(-Math.PI / 2)), y.look.painted, 0x777a7c, [0, 0, 0.09]);
   part(axe, pole(0.014, 0.018, 0.6, 8), y.look.wood, PALE, [0, -0.52, 0.09]);
-  y.post(PLAN.pell.at[0], PLAN.pell.at[1], 0.22, 1.8);
+  y.post(PLAN.pell.at[0], PLAN.pell.at[1], 0.22, 1.85, p);
   // (chips round its foot)
   for (let k = 0; k < 14; k++) {
     const a = y.rng() * TAU, out = 0.25 + y.rng() * 0.55;
@@ -374,7 +379,7 @@ function bales(y: Yard): void {
 /** An open barrel standing at `at`, `r` across its belly and `h` tall: sixteen oak staves, each a little crowned, their
  *  inside and floor built too (with an outside alone, the grass showed through its far side), four iron hoops riveted
  *  round it. */
-function openBarrel(y: Yard, at: At, r: number, h: number): void {
+function openBarrel(y: Yard, at: At, r: number, h: number): Node {
   const g = new Node(), sides = 16, seg = TAU / sides, thick = 0.024;
   g.position.set(...at);
   g.rotation.y = y.rng() * TAU;
@@ -413,6 +418,7 @@ function openBarrel(y: Yard, at: At, r: number, h: number): void {
       part(g, plain(shapes.sphere(0.0075, 6, 4)), y.look.painted, 0x57534d, [Math.cos(up * 9 + k * 0.09) * (at01(up) + proud), up * h, Math.sin(up * 9 + k * 0.09) * (at01(up) + proud)]);
     }
   }
+  return g;
 }
 
 /** `g` in grey by how high each of its points is. */
@@ -452,7 +458,7 @@ function mending(y: Yard): void {
 
   // the water barrel, its lid pushed half off it
   const [wx, wz] = PLAN.water, r = 0.33, h = 0.84;
-  openBarrel(y, [wx, 0, wz], r, h);
+  const barrel = openBarrel(y, [wx, 0, wz], r, h);
   part(y.root, plain(shapes.circle(0.27, 20).rotateX(-Math.PI / 2)), y.look.painted, 0x33474c, [wx, h * 0.86, wz]);
   const lid = new Node();
   lid.position.set(wx - 0.2, h + 0.014, wz + 0.04);
@@ -460,7 +466,7 @@ function mending(y: Yard): void {
   y.root.add(lid);
   part(lid, inCell(shapes.cylinder(0.3, 0.3, 0.028, 28), 'boards', 0, 2), y.look.painted, 0xf0e8dc, [0, 0, 0], [0, 0, 0], true);
   board(y, lid, [0.46, 0.026, 0.06], [0, 0.026, 0], [0, 0, 0], 0xc8b09a);
-  y.post(wx, wz, r + 0.01, h);
+  y.post(wx, wz, r + 0.01, h, barrel);
 }
 
 function tally(y: Yard): void {
@@ -482,12 +488,12 @@ function tally(y: Yard): void {
 
   // the barrel of wooden weapons: three swords and a staff
   const [bx, bz] = PLAN.wasters;
-  openBarrel(y, [bx, 0, bz], 0.31, 0.7);
+  const barrel = openBarrel(y, [bx, 0, bz], 0.31, 0.7);
   for (const [x, z, tx, tz, long] of [[0.1, 0.06, 0.16, -0.2, 0.8], [-0.08, 0.1, 0.24, 0.16, 0.74], [0.02, -0.1, -0.2, -0.05, 0.84]]) {
     waster(y, y.root, [bx + x * 0.4, 0.14, bz + z * 0.4], [tx, x * 9, tz], long, x > 0 ? ASH : 0xa88254);
   }
   part(y.root, plain(shapes.cylinder(0.016, 0.018, 1.6, 8).translate(0, 0.8, 0)), y.look.painted, 0x8a6238, [bx - 0.04, 0.05, bz - 0.06], [-0.1, 0, 0.09]);
-  y.post(bx, bz, 0.33, 0.7);
+  y.post(bx, bz, 0.33, 0.7, barrel);
 }
 
 // --- the flags -----------------------------------------------------------------------------------------------------
@@ -517,6 +523,22 @@ function banners(y: Yard): void {
   });
 }
 
+/** The meshes `of` draws, where they stand, kept apart from the group they're merged into: for a ray alone, never drawn.
+ *  (The arrows and the aim both flew through the hanging sack, the pell and the barrels: circles that kept a body off, no
+ *  surface to stick in.) */
+function standing(of: Node): Mesh[] {
+  const meshes: Mesh[] = [];
+  of.updateWorldMatrix(true, true);
+  of.traverse((node) => {
+    if (!(node as Mesh).isMesh) return;
+    const mesh = new Mesh((node as Mesh).geometry, (node as Mesh).material);
+    mesh.matrixAutoUpdate = false;
+    mesh.matrixWorld.copy(node.matrixWorld);
+    meshes.push(mesh);
+  });
+  return meshes;
+}
+
 /** The dressing built into the yard. */
 export function build(kit: PlaceKit): void {
   const root = new Node();
@@ -536,9 +558,15 @@ export function build(kit: PlaceKit): void {
       kit.wall.add(box, stone, 'wall', true);
       on.remove(box);
     },
-    post(x, z, r, h) {
+    block(on, shape, use) {
+      const mesh = new Mesh(shape, kit.M.freeTimber);
+      on.add(mesh);
+      kit.wall.add(mesh, false, use, true);
+      on.remove(mesh);
+    },
+    post(x, z, r, h, of) {
       const [wx, wz] = yardToWorld(x, z);
-      kit.obstacles.push({ x: wx, z: wz, r, h });
+      kit.obstacles.push({ x: wx, z: wz, r, h, drawn: standing(of), soft: true });
     },
   };
   archers(y);
