@@ -1,31 +1,38 @@
-// Hollow Husk: a gaunt, hunched corpse animated by arcane crystal. Its skin has split over a bare
-// ribcage, crystals erupt from its back and shoulder, glowing veins run where they took root; a
-// rotted shroud hangs off its shoulders, a broken shackle and chain swing from one wrist.
-import { DoubleSide, Node, Vec2, Vec3 } from '../../engine/api/index.ts';
-import * as shapes from '../../engine/api/shapes/index.ts';
+// Hollow Husk: a gruff old skeleton woken by the crystals growing in it. Its body is sculpted whole on its rig
+// (sculpts/husk/pieces.ts); here are its materials and how it moves.
+import { Color, DoubleSide, Node, Vec2 } from '../../engine/api/index.ts';
 import { createKit } from '../../core/materials';
-import { grunge, pbrMaterialMaps, veins } from '../../core/textures';
-import { buildHumanoid, joint, resetPose, walkCycle, idle, deathFall, pulse, ramp } from './rig';
+import { driedHide, grunge, herringbone, pbrMaterialMaps } from '../../core/textures';
+import { resetPose, walkCycle, idle, deathFall, pulse, ramp } from './rig';
 import { LegIK } from './ik';
-import { Sculpt, bend, limb, organic, rag, stripRig, taperTube } from './shapes';
+import { Sculpt, stripRig } from './shapes';
 import type { AnimState, Model } from '../../types';
-import { mulberry } from '../../util';
 import { foePose, glowLook, jointsByName } from './pose';
 import * as script from './pose/humanoid';
+import { WOOL } from './form/cloth';
+import { layPieces } from './form/lay';
+import { glowRamp } from './form/eyes';
+import { shardGlow } from './sculpts/husk/glow';
+import { huskRig } from './sculpts/husk/rig';
 
-const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
+/** how each strip of its cloth sways: its phase, how far, and how much of the back's lean it gives up to hang (the
+ *  shroud's three from its right to its left, the loincloth's two) */
+const SWAYS = [
+  { ph: 1.7, amp: 0.1, hangs: 0.62 }, { ph: 2.8, amp: 0.11, hangs: 0.62 }, { ph: 3.9, amp: 0.12, hangs: 0.62 },
+  { ph: 6.8, amp: 0.12, hangs: 0 }, { ph: 8.5, amp: 0.12, hangs: 0 },
+];
 
 /** Its pose as pose script (`pose/script.ts`), line for line its `animate`'s (`chain0`..., `strip0`...). */
-function huskPose(j: Parameters<typeof script.resetPose>[0], chain: number, strips: { ph: number; amp: number }[]):
-string {
+function huskPose(j: Parameters<typeof script.resetPose>[0], chain: number): string {
   const lines: string[] = [];
   for (let i = 0; i < chain; i++) {
     lines.push(`chain${i}.rx = (${i === 0 ? '-arm' : '0'}) + sin(t * 3.1 - ${i} * 0.6) * 0.12 + move * 0.15`);
     lines.push(`chain${i}.rz = sin(t * 2.3 - ${i} * 0.5) * 0.1`);
   }
-  strips.forEach((strip, i) => {
+  SWAYS.forEach((strip, i) => {
     const { ph, amp } = { ph: script.num(strip.ph), amp: script.num(strip.amp) };
-    lines.push(`strip${i}.rx = sin(t * 2.2 + ${ph}) * ${amp} * 0.5 + move * ${amp}`);
+    const hangs = strip.hangs ? `(spine.rx + chest.rx) * -${script.num(strip.hangs)} + ` : '';
+    lines.push(`strip${i}.rx = ${hangs}sin(t * 2.2 + ${ph}) * ${amp} * 0.5 + move * ${amp}`);
   });
   return `
     ${script.resetPose(j)}
@@ -40,8 +47,11 @@ string {
     shoulderR.rx += -0.6 + sin(t * 2.1 + 1) * 0.12
     elbowL.rx += -0.3
     elbowR.rx += -0.35
+    // the hands hung limp from the wrists, twitching
+    handL.rx += 0.42 + sin(t * 1.9) * 0.08
+    handR.rx += 0.36 + sin(t * 1.7 + 2) * 0.08
     head.rz += sin(t * 1.3) * 0.15
-    jaw.rx = 0.18 + sin(t * 5) * 0.1 + max(0, sin(t * 0.9)) * 0.15
+    jaw.rx = 0.01 + sin(t * 5) * 0.01 + max(0, sin(t * 0.9)) * 0.05
     if (action == attack) {
       let k = actionT
       let h = either(actionHit, 0.5)
@@ -49,8 +59,10 @@ string {
       let swing = ramp(k, h - 0.14, h) * (1 - ramp(k, h + 0.05, 1))
       shoulderL.rx += -1.9 * up + 0.4 * swing
       shoulderR.rx += -1.7 * up + 0.4 * swing
+      handL.rx += -0.95 * up + 0.35 * swing
+      handR.rx += -0.9 * up + 0.35 * swing
       spine.rx += -0.25 * up + 0.45 * swing
-      jaw.rx += 0.5 * pulse(k, 0.4, 0.8)
+      jaw.rx += 0.3 * pulse(k, 0.4, 0.8)
     }
     if (hit > 0) {
       spine.rx += -0.4 * hit
@@ -58,123 +70,39 @@ string {
     ${script.fallOrLegs(1)}
     let arm = shoulderL.rx + elbowL.rx + spine.rx + chest.rx
     ${lines.join('\n')}
-    out crystal = 1.3 + sin(t * 2.4) * 0.35
-    out core = 3 + sin(t * 2.4) * 1`;
+    out crystal = 1 + sin(t * 2.4) * 0.25`;
 }
 
 export function buildHusk(): Model {
   const kit = createKit(0x7dffd0);
   const g = pbrMaterialMaps(grunge(), 2, 1);
-  // grey dead skin, a cold sheen at glancing angles, and glowing veins where the crystals took root
-  const flesh = kit.rim({
-    color: 0x7a7466, roughness: 0.78, map: g.map, normalMap: g.normalMap, normalScale: new Vec2(1.6, 1.6),
-    emissive: 0x2affd0, emissiveMap: veins(11), emissiveIntensity: 0.7,
-  }, 0x5a8a80, 0.35);
-  const bone = kit.std({ color: 0xd4c6a4, roughness: 0.55, normalMap: g.normalMap, normalScale: new Vec2(0.6, 0.6) });
-  const socket = kit.std({ color: 0x060504, roughness: 1 });
-  const cloth = kit.std({ color: 0x4a3c30, roughness: 0.95, map: g.map, normalMap: g.normalMap, side: DoubleSide });
-  const iron = kit.std({ color: 0x4a4744, metalness: 0.85, roughness: 0.55, roughnessMap: g.roughnessMap });
-  const crystal = kit.phys({ color: 0x2ad6c0, emissive: 0x19e8c8, emissiveIntensity: 1.5, roughness: 0.08, clearcoat: 1, flatShading: true });
-  const core = kit.glow(0x7affe6, 3.2);
-  const eye = kit.glow(0xffa030, 8);
-
-  const j = buildHumanoid({ skin: flesh }, {
-    hipY: 0.98, thighR: 0.07, shinR: 0.055, chestW: 0.19, chestD: 0.12, waistW: 0.12,
-    upperL: 0.36, foreL: 0.34, upperR: 0.045, foreR: 0.038, handR: 0.06, headR: 0.11,
+  // (at a repeat of one: the glow's picture is read by the maps' own repeat)
+  const hide = pbrMaterialMaps(driedHide(), 1, 1);
+  const weave = pbrMaterialMaps(herringbone(), 1, 1);
+  // its bones and teeth in one material, their colours the sculpt's own (vertex colours), a soft sheen at glancing angles
+  const bone = kit.rim({
+    color: 0xffffff, vertexColors: true, roughness: 0.5, normalMap: hide.normalMap, normalScale: new Vec2(0.35, 0.35),
+  }, 0x8a7a70, 0.18);
+  bone.userData.triplanar = 0.3;
+  const cloth = kit.std({
+    color: new Color(...WOOL), vertexColors: true, roughness: 0.95, map: weave.map, normalMap: weave.normalMap,
+    normalScale: new Vec2(1.6, 1.6), side: DoubleSide,
   });
+  cloth.userData.triplanar = 0.19;
+  const iron = kit.std({ color: 0x5a4334, metalness: 0.55, roughness: 0.8, map: g.map, normalMap: g.normalMap });
+  const crystal = kit.phys({
+    color: 0x18b8c4, vertexColors: true, emissive: 0x0ab4a8, emissiveMap: shardGlow(), emissiveIntensity: 1, roughness: 0.14,
+    clearcoat: 1, flatShading: true,
+  });
+  const eye = kit.std({
+    color: 0xffffff, vertexColors: true, roughness: 0.3, emissive: 0xff7a10, emissiveMap: glowRamp(), emissiveIntensity: 0.4,
+  });
+
+  const rig = huskRig(bone);
+  const { j, jaw, chain, strips } = rig;
   stripRig(j.root);
-  const P = j.P, S = new Sculpt('husk').glow(core).glow(eye);
-  const r = mulberry(7);
-  // sinew and knots under the skin
-  const lim = (len: number, r0: number, r1: number, b = 0, at = 0.35) => organic(limb(len, r0, r1, b, at), r0 * 0.12, 28, len * 100);
-
-  // --- legs: wasted thighs, knobbly knees, long bony feet
-  S.skinPair(lim(P.thighL + 0.065, 0.072, 0.048, 0.22, 0.3), flesh, j.thighL, j.kneeL, j.thighR, j.kneeR, P.thighL - 0.086, P.thighL);
-  S.pair(shapes.sphere(0.042, 10, 8), bone, j.kneeL, j.kneeR, [0, 0.01, 0.035], [0, 0, 0], [1, 1.1, 0.8]);
-  S.skinPair(lim(P.shinL + 0.045, 0.05, 0.032, 0.28, 0.22), flesh, j.kneeL, j.ankleL, j.kneeR, j.ankleR, P.shinL - 0.06, P.shinL);
-  S.pair(organic(shapes.sphere(1, 12, 8), 0.12, 3, 3), flesh, j.ankleL, j.ankleR, [0, -0.035, 0.05], [0, 0, 0], [0.045, 0.03, 0.11]);
-  for (const x of [-0.025, 0, 0.025]) {
-    S.pair(taperTube([V(0, 0, 0), V(0, -0.01, 0.05), V(0, -0.03, 0.08)], (t) => 0.012 * (1 - t * 0.7)), bone, j.ankleL, j.ankleR, [x, -0.03, 0.13]);
-  }
-
-  // --- pelvis and a starved waist, the spine showing through the back
-  S.add(organic(shapes.sphere(1, 16, 10), 0.08, 3, 1), flesh, j.hips, [0, 0.02, 0], [0, 0, 0], [0.13, 0.09, 0.09]);
-  S.pair(shapes.sphere(1, 10, 8), bone, j.hips, null, [0.1, 0.05, 0.01], [0, 0, 0.5], [0.05, 0.06, 0.035]);
-  S.add(organic(shapes.sphere(1, 14, 10), 0.1, 4, 2), flesh, j.spine, [0, 0.1, -0.01], [0, 0, 0], [0.095, 0.14, 0.07]);
-  for (let i = 0; i < 5; i++) S.add(shapes.sphere(0.022 - i * 0.001, 8, 6), bone, j.spine, [0, 0.02 + i * 0.05, -0.065], [0, 0, 0], [1, 0.8, 1]);
-
-  // --- chest: the skin has split open over the ribs; a crystal glows inside the cage
-  S.add(organic(shapes.sphere(1, 18, 12), 0.08, 3, 4), flesh, j.chest, [0, 0.1, -0.035], [0, 0, 0], [0.15, 0.2, 0.09]);
-  S.add(shapes.octahedron(0.05, 0), core, j.chest, [0, 0.08, 0.03], [0.3, 0.5, 0], [0.8, 1.4, 0.8]);
-  for (let i = 0; i < 6; i++) {
-    const y = 0.23 - i * 0.045, a = 0.15 - Math.abs(i - 1.5) * 0.012, dz = i > 3 ? -0.02 : 0;
-    S.pair(taperTube([V(0.03, y + 0.01, -0.085), V(a * 0.8, y, -0.06), V(a, y - 0.015, 0.015 + dz), V(a * 0.7, y - 0.035, 0.09 + dz), V(0.03, y - 0.05, 0.1 + dz)],
-      (t) => 0.011 * (1 - t * 0.3), 14, 6), bone, j.chest, null);
-  }
-  S.add(shapes.box(0.035, 0.2, 0.02), bone, j.chest, [0, 0.14, 0.1], [0.12, 0, 0]);
-  S.pair(taperTube([V(0.02, 0.27, 0.08), V(0.1, 0.29, 0.05), V(0.2, 0.3, 0)], () => 0.012, 8, 6), bone, j.chest, null);
-  // crystals erupting from the upper back and right shoulder
-  const shard = (len: number) => shapes.octahedron(0.06, 0).scale(0.6, len, 0.6);
-  for (let i = 0; i < 9; i++) {
-    const x = (r() - 0.5) * 0.24, y = 0.12 + r() * 0.2, len = 1.6 + r() * 2.2;
-    S.add(shard(len), crystal, j.chest, [x, y, -0.08], [-0.5 - r() * 0.7, r() * 3, -x * 3]);
-  }
-  S.add(shard(3.2), crystal, j.chest, [0.02, 0.2, -0.1], [-0.9, 0.4, 0.1], 1.3);
-  S.add(shard(2.4), crystal, j.shoulderR, [-0.02, 0.07, 0], [0, 0, 0.7]);
-  S.add(shard(1.6), crystal, j.shoulderR, [-0.05, 0.03, -0.03], [-0.4, 0, 1.1]);
-  S.add(shard(1.2), crystal, j.elbowR, [-0.03, -0.1, -0.02], [0, 0, 1.3]);
-
-  // --- neck and skull
-  S.add(limb(P.neckL + 0.08, 0.035, 0.04), flesh, j.neck, [0, P.neckL + 0.02, 0], [Math.PI, 0, 0]);
-  S.add(organic(shapes.sphere(1, 18, 14), 0.06, 5, 5), bone, j.head, [0, 0.12, -0.005], [0, 0, 0], [0.098, 0.108, 0.118]);
-  S.add(shapes.sphere(1, 12, 8), bone, j.head, [0, 0.06, 0.06], [0, 0, 0], [0.075, 0.06, 0.06]);   // cheeks and maxilla
-  S.pair(shapes.sphere(1, 10, 6), bone, j.head, null, [0.04, 0.132, 0.085], [0, 0, -0.25], [0.045, 0.018, 0.03]);  // brow
-  S.pair(shapes.sphere(1, 10, 6), bone, j.head, null, [0.06, 0.075, 0.075], [0, 0, 0], [0.028, 0.02, 0.03]);      // cheekbones
-  S.pair(shapes.sphere(0.028, 10, 8), socket, j.head, null, [0.037, 0.105, 0.09], [0, 0, 0], [1, 0.85, 0.6]);
-  S.pair(shapes.sphere(0.011, 8, 6), eye, j.head, null, [0.036, 0.103, 0.1]);
-  S.add(shapes.cone(0.014, 0.03, 3), socket, j.head, [0, 0.075, 0.113], [Math.PI + 0.3, 0, 0]);
-  for (let i = -3; i <= 3; i++) S.add(shapes.cone(0.007, 0.025, 4), bone, j.head, [i * 0.011, 0.038, 0.105 - Math.abs(i) * 0.005], [Math.PI, 0, 0]);
-  const jaw = joint(j.head, 0, 0.055, 0.0);
-  S.add(organic(shapes.box(0.1, 0.03, 0.1, 3, 1, 3), 0.004, 20, 6), bone, jaw, [0, -0.035, 0.05]);
-  for (let i = -3; i <= 3; i++) S.add(shapes.cone(0.007, 0.022, 4), bone, jaw, [i * 0.011, -0.012, 0.095 - Math.abs(i) * 0.005]);
-
-  // --- arms: long and thin, fingers like roots
-  S.pair(shapes.sphere(0.05, 10, 8), bone, j.shoulderL, j.shoulderR, [0, 0.01, 0]);
-  S.skinPair(lim(P.upperL + 0.043, 0.048, 0.034, 0.2), flesh, j.shoulderL, j.elbowL, j.shoulderR, j.elbowR, P.upperL - 0.058, P.upperL);
-  S.pair(shapes.sphere(0.03, 8, 6), bone, j.elbowL, j.elbowR, [0, 0, -0.025]);
-  S.skinPair(lim(P.foreL + 0.032, 0.036, 0.026, 0.25, 0.25), flesh, j.elbowL, j.handL, j.elbowR, j.handR, P.foreL - 0.043, P.foreL);
-  S.pair(organic(shapes.sphere(1, 10, 8), 0.1, 4, 8), flesh, j.handL, j.handR, [0, -0.04, 0.005], [0, 0, 0], [0.04, 0.05, 0.022]);
-  for (let f = 0; f < 4; f++) {
-    const x = (f - 1.5) * 0.017, len = f === 0 || f === 3 ? 0.085 : 0.1;
-    const finger = taperTube([V(0, 0, 0), V(0, -len * 0.5, 0.012), V(0, -len, 0.035), V(0, -len * 1.2, 0.065)], (t) => 0.009 * (1 - t * 0.75), 10, 6);
-    S.pair(finger, bone, j.handL, j.handR, [x, -0.075, 0.005]);
-  }
-  S.pair(taperTube([V(0, 0, 0), V(0, -0.03, 0.02), V(0, -0.05, 0.05)], (t) => 0.01 * (1 - t * 0.7), 8, 6), bone, j.handL, j.handR, [0.035, -0.05, 0.015], [0, 0, 0.6]);
-  // a broken shackle on the left wrist, its chain swinging free
-  S.add(shapes.torus(0.045, 0.014, 6, 14), iron, j.elbowL, [0, -P.foreL + 0.03, 0], [Math.PI / 2, 0, 0]);
-  const chain: Node[] = [];
-  let link: Node = joint(j.elbowL, 0, -P.foreL + 0.02, -0.04);
-  for (let i = 0; i < 4; i++) {
-    const lj = joint(link, 0, i === 0 ? 0 : -0.055, 0);
-    S.add(shapes.torus(0.022, 0.007, 5, 10), iron, lj, [0, -0.028, 0], [0, i % 2 ? Math.PI / 2 : 0, 0], [0.8, 1.35, 1]);
-    chain.push(lj); link = lj;
-  }
-
-  // --- the shroud: torn strips off the shoulders and the hips, each swaying on its own joint
-  const strips: { j: Node; ph: number; amp: number }[] = [];
-  const strip = (parent: Node, x: number, y: number, z: number, ry: number, w: number, h: number, seed: number, tilt = 0) => {
-    const sj = joint(parent, x, y, z);
-    sj.rotation.y = ry;
-    S.add(bend(rag(w, h, seed), 0.3), cloth, sj, [0, 0, 0], [tilt, 0, 0]);
-    strips.push({ j: sj, ph: seed * 1.7, amp: 0.1 + h * 0.2 });
-  };
-  strip(j.head, 0, 0.17, -0.07, 0, 0.16, 0.42, 7, 0.35);
-  strip(j.chest, 0, 0.28, -0.11, 0, 0.3, 0.52, 1, 0.25);
-  strip(j.chest, 0.15, 0.27, -0.05, 0.9, 0.16, 0.4, 2, 0.3);
-  strip(j.chest, -0.15, 0.27, -0.05, -0.9, 0.16, 0.36, 3, 0.3);
-  strip(j.hips, 0, 0.03, 0.1, 0, 0.18, 0.42, 4, -0.1);
-  strip(j.hips, 0, 0.03, -0.1, Math.PI, 0.22, 0.46, 5, -0.1);
-  S.add(shapes.torus(0.125, 0.018, 6, 20), cloth, j.hips, [0, 0.04, 0], [Math.PI / 2, 0, 0], [1, 0.75, 1]);
+  const S = new Sculpt('husk').glow(eye);
+  layPieces(S, 'husk', rig, { bone, cloth, iron, crystal, eye });
   S.build();
 
   const root = j.root;
@@ -190,8 +118,10 @@ export function buildHusk(): Model {
     j.spine.rotation.x += 0.35; j.chest.rotation.x += 0.15; j.neck.rotation.x += -0.35; j.head.rotation.x += -0.1;
     j.shoulderL.rotation.x += -0.7 + Math.sin(t * 2.3) * 0.12; j.shoulderR.rotation.x += -0.6 + Math.sin(t * 2.1 + 1) * 0.12;
     j.elbowL.rotation.x += -0.3; j.elbowR.rotation.x += -0.35;
+    // the hands hung limp from the wrists, twitching
+    j.handL.rotation.x += 0.42 + Math.sin(t * 1.9) * 0.08; j.handR.rotation.x += 0.36 + Math.sin(t * 1.7 + 2) * 0.08;
     j.head.rotation.z += Math.sin(t * 1.3) * 0.15;
-    jaw.rotation.x = 0.18 + Math.sin(t * 5) * 0.1 + Math.max(0, Math.sin(t * 0.9)) * 0.15;
+    jaw.rotation.x = 0.01 + Math.sin(t * 5) * 0.01 + Math.max(0, Math.sin(t * 0.9)) * 0.05;
 
     const a = st.action;
     if (a && a.name === 'attack') {
@@ -200,8 +130,9 @@ export function buildHusk(): Model {
       const up = ramp(k, 0, h - 0.16) * (1 - ramp(k, h - 0.14, h));
       const swing = ramp(k, h - 0.14, h) * (1 - ramp(k, h + 0.05, 1));
       j.shoulderL.rotation.x += -1.9 * up + 0.4 * swing; j.shoulderR.rotation.x += -1.7 * up + 0.4 * swing;
+      j.handL.rotation.x += -0.95 * up + 0.35 * swing; j.handR.rotation.x += -0.9 * up + 0.35 * swing;
       j.spine.rotation.x += -0.25 * up + 0.45 * swing;
-      jaw.rotation.x += 0.5 * pulse(k, 0.4, 0.8);
+      jaw.rotation.x += 0.3 * pulse(k, 0.4, 0.8);
     }
     if (st.hit > 0) j.spine.rotation.x += -0.4 * st.hit;
     if (st.dead >= 0) { deathFall(j, st.dead, 1); legs.reset(); } else legs.update(st.dt, st.phase, st.dead);
@@ -212,15 +143,17 @@ export function buildHusk(): Model {
       c.rotation.x = (i === 0 ? -arm : 0) + Math.sin(t * 3.1 - i * 0.6) * 0.12 + st.move * 0.15;
       c.rotation.z = Math.sin(t * 2.3 - i * 0.5) * 0.1;
     });
-    for (const s of strips) s.j.rotation.x = Math.sin(t * 2.2 + s.ph) * s.amp * 0.5 + st.move * s.amp;
-    crystal.emissiveIntensity = 1.3 + Math.sin(t * 2.4) * 0.35;
-    core.emissiveIntensity = 3 + Math.sin(t * 2.4) * 1;
+    const leans = j.spine.rotation.x + j.chest.rotation.x;
+    SWAYS.forEach(({ ph, amp, hangs }, i) => {
+      strips[i].rotation.x = -leans * hangs + Math.sin(t * 2.2 + ph) * amp * 0.5 + st.move * amp;
+    });
+    crystal.emissiveIntensity = 1 + Math.sin(t * 2.4) * 0.25;
   }
 
   const named: Record<string, Node> = { ...jointsByName(j), jaw };
   chain.forEach((link, i) => { named[`chain${i}`] = link; });
-  strips.forEach((strip, i) => { named[`strip${i}`] = strip.j; });
-  const pose = foePose(huskPose(j, chain.length, strips), named, legs, ['attack']);
-  const look = glowLook(pose, { crystal, core });
+  strips.forEach((strip, i) => { named[`strip${i}`] = strip; });
+  const pose = foePose(huskPose(j, chain.length), named, legs, ['attack']);
+  const look = glowLook(pose, { crystal });
   return { root, kit, joints: j, pose, look, animate, height: 1.9, dispose() { kit.dispose(); } };
 }
