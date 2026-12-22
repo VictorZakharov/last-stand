@@ -114,7 +114,7 @@ import {
   pushSwarmAura, pushSwarmFoe, selectFeaturedLive, setFeaturedLiveIds, swarmFocusParams,
 } from './models/swarmBank';
 import { isSwarmWasmActive, markWasmSeparated, stepSwarmWasm, wasmFlowMatches } from './swarmWasm';
-import { flowFieldForWasm } from '../world/navigation';
+import { flowFieldForWasm, flowLeads, type SwarmFlow } from '../world/navigation';
 import {
   clearSwarmCore, isSwarmCoreActive, releaseSwarmCoreSlot, SC_OUT_IN_VIEW, SC_OUT_PACKED,
   setSwarmCoreFrameActive, stepAndPackSwarmCore,
@@ -944,9 +944,7 @@ export class Enemy {
   updatePreWasm(
     dt: number,
     coreFast = false,
-    flowSlot = -1,
-    flowTrample = false,
-    flowMaxR = -1,
+    flow: SwarmFlow | null = null,
   ): 'wasm' | 'done' | 'remove' {
     const t = G.time;
     this.wasmFlowSteer = false;
@@ -958,15 +956,16 @@ export class Enemy {
     // Zero-overhead fast path for healthy distant flow-steered swarming foes: Rust handles flow steering, target yaw,
     // integration, separation, ground-Y damp, frustum culling, and direct GPU instance packing in one pass.
     if (
-      coreFast && flowSlot >= 0 && this.pooled && !this.rig && !this.action && !this.lure && !this.def.evade
+      coreFast && flow && this.pooled && !this.rig && !this.action && !this.lure && !this.def.evade
       && this.hitT === 0 && this.chill === 0 && this.burning === 0 && this.frozen === 0
       && this.dazed === 0 && this.rooted === 0 && this.ducked === 0 && this.forming === 0
       && this.weak === 0 && this.fxFrozen < 0.001 && this.fxChar === 0 && this.fxDissolve === 0
       && (this.def.ai === 'melee' || this.def.ai === 'slam')
-      && (this.radius >= TRAMPLES_FROM) === flowTrample && this.radius <= flowMaxR
+      && (this.radius >= TRAMPLES_FROM) === flow.trample && this.radius <= flow.r
+      && flowLeads(flow, this.pos.x, this.pos.z)
     ) {
       const target = (this.target && this.target.active && G.players.length <= 1) ? this.target : this.pickTarget();
-      if (target && target.slot === flowSlot) {
+      if (target && target.slot === flow.slot) {
         const meleeRange = this.def.range + target.radius + 2.0;
         // Keep 12 m for `melee` AI so normal-wave JS flanking seek stays identical; `slam` AI never flanks
         // (it purely calls chase() when not slamming/throwing), so cooldown throwers/slammers stay on SwarmCore
@@ -1690,14 +1689,11 @@ export function updateEnemies(dt: number): void {
         }
       }
       const flow = flowFieldForWasm(sampleR);
-      const flowSlot = flow ? flow.slot : -1;
-      const flowTrample = flow ? flow.trample : false;
-      const flowMaxR = flow ? flow.r : -1;
       const stamp = swarmFrameNum;
       for (let i = list.length - 1; i >= 0; i--) {
         const e = list[i];
         const ox = e.pos.x, oz = e.pos.z;
-        const res = e.updatePreWasm(dt, true, flowSlot, flowTrample, flowMaxR);
+        const res = e.updatePreWasm(dt, true, flow);
         if (res === 'remove') {
           e.removed = true;
           releaseSwarmCoreSlot(e);

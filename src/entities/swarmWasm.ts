@@ -5,7 +5,7 @@ import type { SwarmSimulation } from '../engine/pkg/bulwark';
 import { simulates } from '../net/role';
 import { BIOMES } from '../data/biomes';
 import { state as propState, TRAMPLES_FROM } from '../world/destructible';
-import { flowFieldForWasm } from '../world/navigation';
+import { flowFieldForWasm, flowLeads } from '../world/navigation';
 import { trackFoeGridStep } from '../world/foeGrid';
 import type { Enemy } from './enemy';
 
@@ -53,13 +53,14 @@ let lastFlowN = 0;
 let lastFlowCell = -1;
 let lastFlowX: Float32Array | null = null;
 
-/** True when an active flow field currently matches this foe's target slot, trample policy, and size. */
+/** True when an active flow field currently matches this foe's target slot, trample policy, and size, and leads
+ *  somewhere from where it stands. */
 export function wasmFlowMatches(e: Enemy): boolean {
   const flow = flowFieldForWasm();
   if (!flow || !e.target) return false;
   return e.target.slot === flow.slot
     && (e.radius >= TRAMPLES_FROM) === flow.trample
-    && e.radius <= flow.r;
+    && e.radius <= flow.r && flowLeads(flow, e.pos.x, e.pos.z);
 }
 
 /** Game timestamp when Rust WASM already ran pairwise separation (lets `separateEnemies` skip duplicate JS work). */

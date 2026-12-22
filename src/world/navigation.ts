@@ -46,11 +46,17 @@ interface Laid { x: number; z: number; r: number; breaks: boolean }
 const laidOf = (o: Obstacle): Laid => ({ x: o.x, z: o.z, r: o.r, breaks: !!o.prop });
 const sameLaid = (laid: Laid, o: Obstacle): boolean =>
   laid.x === o.x && laid.z === o.z && laid.r === o.r && laid.breaks === !!o.prop;
-/** `x`, `z`: where the player stood as it was last found. */
+/** `x`, `z`: where the player stood as it was last found; `edge`: the closed cells by the open ones, the nearest to
+ *  them first, and `ring` how many cells off an open one each cell is (0 an open one, 255 further than `EDGE_RINGS`). */
 interface Field {
-  r: number; open: Uint8Array; cost: Float32Array; dirX: Float32Array; dirZ: Float32Array; t: number; cell: number;
+  r: number; open: Uint8Array; edge: Int32Array; ring: Uint8Array; cost: Float32Array; dirX: Float32Array; dirZ: Float32Array; t: number; cell: number;
   x: number; z: number;
 }
+
+/** how far into the cells too narrow for a body its field leads it out of (cells: 2 m), pushed there by a crowd or
+ *  risen there: against the wall or a pillar such a cell had no way, and the foes the Rust swarm steers stood in it
+ *  for good, 22 to 26 of 656 (from the owner: "some foes were stuck behind obstacles and not moving with the crowd") */
+const EDGE_RINGS = 4;
 
 let grid: Grid | null = null;
 const fields = new Map<number, Field>();
@@ -64,10 +70,9 @@ export function forgetFields(): void {
   rebuiltAt = -1;
 }
 
-/** Exposes an active, up-to-date flow-field gradient buffer tagged with its player slot, trample policy, and max radius.
- *  When `ensureR` > 0 and no field is active yet for `G.player`, lazily builds one so SwarmCore stays on its fast path
- *  even when straight-line LOS succeeds or breakable props were recently trampled. */
-export function flowFieldForWasm(ensureR = 0): {
+/** A field as the Rust swarm's step takes it: its directions, whose player it leads to, whether it goes through the
+ *  props, and the largest body it's for. */
+export interface SwarmFlow {
   n: number;
   cell: number;
   half: number;
@@ -78,7 +83,21 @@ export function flowFieldForWasm(ensureR = 0): {
   r: number;
   dirX: Float32Array;
   dirZ: Float32Array;
-} | null {
+}
+
+/** Whether `flow` leads anywhere from (x, z): a foe shut in by props has none, and breaks its way through one by its
+ *  own AI (`chase` in enemyAI.ts). */
+export function flowLeads(flow: SwarmFlow, x: number, z: number): boolean {
+  const i = Math.floor((x + flow.half) / flow.cell), j = Math.floor((z + flow.half) / flow.cell);
+  if (i < 0 || j < 0 || i >= flow.n || j >= flow.n) return false;
+  const cell = j * flow.n + i;
+  return flow.dirX[cell] !== 0 || flow.dirZ[cell] !== 0 || NAV_CANARY.noWayOut;
+}
+
+/** Exposes an active, up-to-date flow-field gradient buffer tagged with its player slot, trample policy, and max radius.
+ *  When `ensureR` > 0 and no field is active yet for `G.player`, lazily builds one so SwarmCore stays on its fast path
+ *  even when straight-line LOS succeeds or breakable props were recently trampled. */
+export function flowFieldForWasm(ensureR = 0): SwarmFlow | null {
   if (!G.arena?.wall || G.arena.room) return null;
   if (grid && grid.obstacles === G.arena.obstacles && grid.rev !== propState.rev) getGrid();
   if (grid && fields.size > 0 && grid.obstacles === G.arena.obstacles && grid.rev === propState.rev) {
@@ -190,9 +209,9 @@ function clearUnder(g: Grid, o: Laid): void {
   for (const other of g.standing.values()) layWithin(g, other, i0, i1, j0, j1);
 }
 
-/** what a check may break in the patch, to prove it's caught (`lab navgrid --canary`): a gone obstacle's cells left
- *  as they were */
-export const NAV_CANARY = { leaveGone: false };
+/** what a check may break, to prove it's caught: a gone obstacle's cells left as they were (`lab navgrid --canary`),
+ *  the cells too narrow for a body left with no way out and taken to lead somewhere (`lab crossing --canary`) */
+export const NAV_CANARY = { leaveGone: false, noWayOut: false };
 
 /**
  * The grid as patched against one made whole for the obstacles standing now (the lab's, `lab navgrid`): how many
@@ -319,12 +338,57 @@ function emptyField(g: Grid, size: number, through: boolean): Field {
   const clear = through ? g.firm : g.clear;
   for (let c = 0; c < open.length; c++) open[c] = clear[c] >= size + MARGIN * 0.5 ? 1 : 0;
   return {
-    r: size, open, cost: new Float32Array(g.n * g.n),
+    r: size, open, ...edgeOf(g, open), cost: new Float32Array(g.n * g.n),
     dirX: new Float32Array(g.n * g.n), dirZ: new Float32Array(g.n * g.n), t: 0, cell: -1, x: 0, z: 0,
   };
 }
 
-/** Every open cell's path to (tx, tz) found, and the way down it. */
+/** The closed cells within `EDGE_RINGS` of an open one, the nearest first, and each cell's ring. */
+function edgeOf(g: Grid, open: Uint8Array): { edge: Int32Array; ring: Uint8Array } {
+  const { n, steps } = g;
+  const ring = new Uint8Array(n * n).fill(255);
+  const edge: number[] = [];
+  let from: number[] = [];
+  for (let c = 0; c < open.length; c++) if (open[c]) { ring[c] = 0; from.push(c); }
+  for (let away = 1; away <= EDGE_RINGS; away++) {
+    const next: number[] = [];
+    for (const c of from) {
+      for (const step of steps) {
+        const to = c + step, i = to % n;
+        // (the outermost cells are left out, so no step from an edge cell leaves the grid)
+        if (i < 1 || i >= n - 1 || to < n || to >= n * (n - 1) || ring[to] <= away) continue;
+        ring[to] = away;
+        next.push(to);
+      }
+    }
+    for (const c of next) edge.push(c);
+    from = next;
+  }
+  return { edge: Int32Array.from(edge), ring };
+}
+
+/** The way out of each closed cell by the open ones: to the neighbour nearer them with the shortest path. */
+function wayOut(g: Grid, f: Field): void {
+  const { n, steps } = g;
+  const { cost, dirX, dirZ, edge, ring } = f;
+  for (let at = 0; at < edge.length; at++) {
+    const c = edge[at], away = ring[c];
+    let best = -1, least = NO_WAY;
+    for (let d = 0; d < 8; d++) {
+      const to = c + steps[d];
+      const length = cost[to] + (d < 4 ? CELL : DIAG_W);
+      if (ring[to] < away && length < least) { least = length; best = to; }
+    }
+    if (best < 0) continue;
+    cost[c] = least;
+    const dx = (best % n) - (c % n), dz = Math.floor(best / n) - Math.floor(c / n);
+    const inv = 1 / Math.sqrt(dx * dx + dz * dz);
+    dirX[c] = dx * inv;
+    dirZ[c] = dz * inv;
+  }
+}
+
+/** Every open cell's path to (tx, tz) found, and the way down it; the closed cells' by them, the way out. */
 function findField(g: Grid, f: Field, tx: number, tz: number, through: boolean): void {
   const { open, cost, r: size } = f, { n } = g, target = cellOf(g, tx, tz);
   cost.fill(Infinity);
@@ -364,6 +428,7 @@ function findField(g: Grid, f: Field, tx: number, tz: number, through: boolean):
     }
   }
   flowGradient(g, f);
+  if (!NAV_CANARY.noWayOut) wayOut(g, f);
   f.t = G.time; f.cell = target; f.x = tx; f.z = tz;
 }
 

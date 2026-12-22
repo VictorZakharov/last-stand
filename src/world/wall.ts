@@ -415,6 +415,11 @@ export class Wall {
     return this.parts.filter((part) => part.name === name);
   }
 
+  /** How far out the floor goes at each slice's middle, from +x towards +z (m): what `reachAt` reads between. */
+  get reaches(): Readonly<Float32Array> {
+    return this.reach;
+  }
+
   /** What bounds the floor towards (x, z): the mesh, what it is to what moves, and the height it was met at (m); null
    *  where the wall's face or a gate's portal does. */
   boundAt(x: number, z: number): { name: string; use: WallUse; y: number } | null {
