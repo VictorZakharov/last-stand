@@ -7,7 +7,7 @@
 #perf-ask { position: fixed; top: 12px; left: 50%; translate: -50% 0; z-index: 46; zoom: var(--ui, 1);
   width: min(440px, calc((100vw - 24px) / var(--ui, 1))); box-sizing: border-box; padding: 10px 12px 12px 14px;
   font-size: 13px; line-height: 1.35; color: var(--ink);
-  background: linear-gradient(rgba(20,17,16,.97), rgba(8,7,8,.97)); @include frame(var(--frame), 0 6px 18px rgba(0,0,0,.7)); }
+  @include popup; }
 #perf-ask.hidden { display: none; }
 #perf-ask .pa-title { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: 15px; color: var(--accent); margin-bottom: 4px; }
 #perf-ask .pa-text { color: var(--ink-dim); }
@@ -28,7 +28,7 @@ body.profiling:not(.profiling-pause) > #pause { visibility: hidden !important; }
 #profiling { position: fixed; top: 12px; left: 50%; translate: -50% 0; z-index: 47; zoom: var(--ui, 1);
   width: min(360px, calc((100vw - 24px) / var(--ui, 1))); box-sizing: border-box; padding: 10px 12px 12px 14px;
   font-size: 13px; line-height: 1.35; color: var(--ink);
-  background: linear-gradient(rgba(20,17,16,.97), rgba(8,7,8,.97)); @include frame(var(--frame), 0 6px 18px rgba(0,0,0,.7)); }
+  @include popup; }
 #profiling.hidden { display: none; }
 #profiling .prof-title { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: 15px; color: var(--accent); }
 #profiling .prof-part { color: var(--ink-dim); margin: 2px 0 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

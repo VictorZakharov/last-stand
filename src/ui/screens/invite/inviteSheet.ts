@@ -6,11 +6,12 @@
 import { CONTROLS, TOUCH } from '../../controlsSheet';
 import { accent } from '../../diagFrame';
 import { finger } from '../../modalSheet';
-import { FRAME, INK, INK_DIM, alpha } from '../../kit/theme';
+import { INK, INK_DIM } from '../../kit/theme';
 import { Panel } from '../../kit/panel';
 import { layer } from '../../kit/panelLayers';
 import { SheetTree, type Sheet } from '../../kit/sheet';
 import { runsOnTheClock } from '../../kit/sheetDirty';
+import { popup } from '../../popupLook';
 import { uiScales } from '../../scale';
 import type { PanelStyle } from '../../../engine/ui';
 import { inviteTimeLeft, inviteTimeRunning } from './invite';
@@ -61,9 +62,7 @@ const TOAST: Sheet = [
     at: '#invite-toast .it-box',
     flex: true,
     box: { position: 'relative', direction: 'row', wrap: true, alignItems: 'center', justify: 'center', gap: [12, 8],
-      padding: [10, 14, 12, 14], maxWidth: '100%', border: 1, overflow: 'hidden' },
-    look: { fill: 'rgba(10,9,8,.94)', border: alpha(FRAME, 0.8), radius: 4,
-      shadow: { blur: 24, y: 6, color: 'rgba(0,0,0,.6)' } },
+      padding: [11, 14, 14, 14], maxWidth: '100%', border: 1, overflow: 'hidden' },
   },
   { at: '#invite-toast .it-text', flex: true, box: { direction: 'column', grow: 1, shrink: 1, basis: 200, minWidth: 0 },
     text: { size: 15, line: 1.3, color: INK } },
@@ -73,14 +72,15 @@ const TOAST: Sheet = [
   { at: '#invite-toast .btn', flex: true, box: { direction: 'row', alignItems: 'center', padding: [6, 14] } },
   { at: '#invite-toast .k', box: { minWidth: 18, margin: [0, 7, 0, 0] } },
   // (a friend come online: smaller than an invite, the friend's dot in the ally's blue)
-  { at: '#invite-toast.online .it-box', box: { padding: [6, 12, 8, 12], gap: [10, 6] } },
+  { at: '#invite-toast.online .it-box', box: { padding: [8, 12, 11, 12], gap: [10, 6] } },
   { at: '#invite-toast.online .it-text', box: { basis: 160 }, text: { size: 14 } },
   { at: '#invite-toast.online .it-who', before: { says: '●  ', text: { size: 9, color: ALLY } } },
   { at: '#invite-toast.online .it-room', text: { size: 12 } },
   { at: '#invite-toast.online .btn', box: { padding: [4, 12] } },
-  // (the time it stays, filling left to right along its foot)
+  ...popup('#invite-toast .it-box'),
+  // (the time it stays, filling left to right along its foot, inside the binding)
   { at: '#invite-toast .it-time', flex: true,
-    box: { position: 'absolute', inset: ['auto', 0, 0, 0], height: 3, direction: 'row' },
+    box: { position: 'absolute', inset: ['auto', 16, 5, 16], height: 3, direction: 'row' },
     look: { fill: 'rgba(255,255,255,.08)' } },
   { at: '#invite-toast .it-time i', box: timeLine,
     look: () => ({ fill: accent() }) },

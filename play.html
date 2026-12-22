@@ -288,18 +288,21 @@
 
   <!-- a new version was cached by the service worker (ui/pwa.ts) -->
   <div id="update-toast" class="hidden" role="status">
+    <i class="pop-badge" data-badge="new" aria-hidden="true"></i>
     <span>A new version of Last Stand is ready.</span>
     <button class="btn primary ut-reload">Reload</button><button class="btn ut-later">Later</button>
   </div>
 
   <!-- the cloud save's trouble: signed out, refused, offline (ui/cloudToast.ts) -->
   <div id="cloud-toast" class="hidden" role="status">
+    <i class="pop-badge" data-badge="cloud" aria-hidden="true"></i>
     <span class="ct-text"></span>
     <button class="btn primary ct-open">Save slots</button><button class="btn ct-later">Later</button>
   </div>
 
   <!-- gone full screen on its own: back to the window, offered for 10 s (ui/autoFullScreen.ts) -->
   <div id="full-prompt" class="hidden" role="status">
+    <i class="pop-badge" data-badge="window" aria-hidden="true"></i>
     <span>Full screen</span>
     <button class="btn fp-back">Back to window</button>
   </div>

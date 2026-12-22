@@ -12,6 +12,7 @@ import { drawModal, finger } from '../../modalSheet';
 import { INK, INK_DIM, FRAME, alpha, mix } from '../../kit/theme';
 import { Panel, LAYERS, layer } from '../../kit/panel';
 import { SheetTree, type Sheet } from '../../kit/sheet';
+import { popup } from '../../popupLook';
 import { uiScales } from '../../scale';
 
 /** the ask's top (px of the lobby's scale: a little under a trade's, so the two never lie on one another) */
@@ -94,16 +95,15 @@ const ASK: Sheet = [
     at: '#befriend-ask',
     flex: true,
     box: () => ({ direction: 'row', wrap: true, alignItems: 'center', justify: 'center', gap: [10, 6],
-      maxWidth: (innerWidth - 16) / uiScales.ui, padding: [8, 10, 8, 14], border: 1,
+      maxWidth: (innerWidth - 16) / uiScales.ui, padding: [9, 12, 9, 12], border: 1,
       margin: [SHORT() ? ASK_TOP_SHORT : ASK_TOP, 0, 0, 0], display: inspecting() ? 'none' : 'flex' }),
-    look: () => ({ fill: ['rgba(20,17,16,.97)', 'rgba(8,7,8,.97)'], border: accent(),
-      shadow: { blur: 18, y: 6, color: 'rgba(0,0,0,.7)' } }),
     text: { size: 14, color: INK },
   },
   { at: '#befriend-ask.hidden', box: { display: 'none' } },
   { at: '#befriend-ask .btn', hits: true, box: () => ({ padding: [5, 12], minHeight: TOUCH() ? finger(40) : undefined }),
     text: { size: 13 } },
   { at: '#befriend-ask-text', box: { minWidth: 0 } },
+  ...popup('#befriend-ask'),
 ];
 
 let ask: SheetTree | null = null;

@@ -63,3 +63,10 @@
   font: 700 13px var(--font-display); letter-spacing: 3px; text-transform: uppercase; color: $color;
   &::after { content: ''; flex: 1; height: 1px; background: fade-line(rgba($frame, .5)); }
 }
+
+// The look every small pop-up card shares (`ui/popupLook.ts`, which draws them; the page paints it only over the
+// loading screen): the pause menu's dark panel, its gilt line inside a dark edge.
+@mixin popup {
+  background: linear-gradient(#2a1a0ffa, #0d0906fa); border: 1px solid #090604; border-radius: 12px;
+  box-shadow: inset 0 0 0 1px #482611, inset 0 0 0 2px #c58a45, inset 0 0 0 3px #482611, 0 7px 22px rgba(0,0,0,.75);
+}

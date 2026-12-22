@@ -45,9 +45,8 @@ body.touch .in-buttons .btn { min-height: calc(44px / var(--ui, 1)); }
 // (a partner's ask to be friends: as a trade's ask is, a little lower so the two never lie on one another)
 #befriend-ask { position: fixed; top: 206px; left: 50%; translate: -50% 0; z-index: 102; box-sizing: border-box;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px;
-  width: max-content; max-width: calc((100vw - 16px) / var(--ui, 1)); padding: 8px 10px 8px 14px; font-size: 14px;
-  color: var(--ink); background: linear-gradient(rgba(20,17,16,.97), rgba(8,7,8,.97)); border: 1px solid var(--accent);
-  box-shadow: 0 6px 18px rgba(0,0,0,.7); zoom: var(--ui, 1); }
+  width: max-content; max-width: calc((100vw - 16px) / var(--ui, 1)); padding: 9px 12px; font-size: 14px;
+  color: var(--ink); @include popup; zoom: var(--ui, 1); }
 #befriend-ask.hidden { display: none; }
 // (it waits while the inspect window is up: zoomed with the UI, its place lay over the window's head at 1920x1080;
 // the window's own Accept friend answers a partner who asked, `friendButton`)

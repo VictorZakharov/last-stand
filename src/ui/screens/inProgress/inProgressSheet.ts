@@ -8,10 +8,11 @@ import { CONTROLS, SHORT, TOUCH } from '../../controlsSheet';
 import { accent } from '../../diagFrame';
 import { HELP_TEXT } from '../../helpTextSheet';
 import { drawModal, finger, windowShare } from '../../modalSheet';
-import { ACCENT, FRAME, INK, INK_DIM, alpha } from '../../kit/theme';
+import { FRAME, INK, INK_DIM } from '../../kit/theme';
 import { Panel, layer } from '../../kit/panel';
 import { SheetTree, type Sheet } from '../../kit/sheet';
 import { drawnSeen, shownBox } from '../../kit/press';
+import { bevel, warmEdge } from '../../pauseArt';
 import { uiScales } from '../../scale';
 import type { PanelStyle } from '../../../engine/ui';
 
@@ -49,10 +50,12 @@ const BUTTON: Sheet = [
     hits: true,
     box: (button) => ({ ...placed(button), direction: 'row', alignItems: 'center', gap: 7, padding: [0, 12],
       height: TOUCH() ? Math.max(finger(44), 30) : 30, border: 1 }),
-    look: { fill: 'rgba(18,12,8,.82)', border: alpha(FRAME, 0.7), radius: 3,
-      shadow: { blur: 10, color: 'rgba(0,0,0,.7)' } },
+    look: { fill: ['#2a1a0ff0', '#0d0906f0'], border: '#090604', radius: 6,
+      shadow: { blur: 12, y: 3, color: 'rgba(0,0,0,.7)' } },
+    paint: bevel,
+    marks: warmEdge,
     text: { face: 'display', weight: 700, size: 14, spacing: 0.4, color: INK, whole: true },
-    hover: { look: { fill: 'rgba(40,28,16,.9)', border: ACCENT } },
+    hover: { look: { fill: ['#4a2d12f5', '#1a1008f5'] } },
   },
   { at: '#watch-run b', text: () => ({ color: accent() }) },
   { at: '#watch-run .wr-dot', text: { color: INK_DIM } },

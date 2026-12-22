@@ -4,6 +4,7 @@
 // inner one takes the UI's scale (`--ui`, zoomed). Slid and faded by its transform and opacity alone, on a layer of
 // its own; the time's bar by its own transform.
 @use 'theme' as *;
+@use 'mixins' as *;
 
 #invite-toast { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); left: 50%; z-index: 70;
   translate: -50% 0; transform: translateY(-140%); opacity: 0; will-change: transform, opacity;
@@ -18,7 +19,7 @@
   justify-content: center; gap: 8px 12px; padding: 10px 14px 12px; box-sizing: border-box; overflow: hidden;
   // (the room its module found for it between what stands either side, in the window's px: zoomed, so divided back)
   width: max-content; max-width: calc(var(--it-room, 96vw) / var(--ui, 1));
-  background: rgba(10, 9, 8, .94); border: 1px solid rgba($frame, .8); border-radius: 4px; box-shadow: 0 6px 24px rgba(0, 0, 0, .6); }
+  @include popup; }
 #invite-toast .it-text { flex: 1 1 200px; min-width: 0; font-size: 15px; color: var(--ink); line-height: 1.3; }
 #invite-toast .it-who b { color: var(--accent); }
 #invite-toast .it-room { display: block; font-size: 13px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis;

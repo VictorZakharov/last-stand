@@ -8,6 +8,7 @@ import { FRAME, INK, INK_DIM, alpha } from '../../kit/theme';
 import { safeInsets } from '../../kit/safeArea';
 import { runsOnTheClock } from '../../kit/sheetDirty';
 import type { Sheet } from '../../kit/sheet';
+import { POPUP_LOOK, popupBindingLeft } from '../../popupLook';
 import { uiScales } from '../../scale';
 import { learntLeft, learntTop } from './learnt';
 import { trackPlaced } from './trackPlace';
@@ -94,8 +95,8 @@ export const LEARNT: Sheet = [
       maxWidth: fromCss(innerWidth * 0.94), border: [1, 0, 1, 1], overflow: 'hidden',
       padding: [Math.max(10, fromCss(7)), Math.max(16, fromCss(10)), Math.max(12, fromCss(9)),
         Math.max(16, fromCss(10))] }),
-    look: () => ({ fill: ['rgba(28,20,12,.97)', 'rgba(12,9,7,.97)'], border: accent(), radius: [4, 0, 0, 4],
-      shadow: { blur: 24, y: 6, color: 'rgba(0,0,0,.65)' } }),
+    look: { ...POPUP_LOOK, radius: [12, 0, 0, 12] },
+    marks: popupBindingLeft,
     text: { align: 'start' },
   },
   { at: '.sl-pic', box: () => ({ width: Math.max(72, fromCss(52)), height: Math.max(72, fromCss(52)), border: 1,
@@ -111,7 +112,7 @@ export const LEARNT: Sheet = [
   { at: '.sl-terms', text: () => ({ size: Math.max(14, fromCss(12)), color: INK }) },
   { at: '.sl-state', text: () => ({ size: Math.max(13, fromCss(11)), color: '#8fd18a' }) },
   { at: '.sl-state.off', text: { color: INK_DIM } },
-  { at: '.sl-time', box: { position: 'absolute', inset: [ 'auto', 0, 0, 0], height: 2 },
+  { at: '.sl-time', box: { position: 'absolute', inset: ['auto', 0, 5, 16], height: 2 },
     look: { fill: 'rgba(255,255,255,.08)' } },
   { at: '.sl-time i', box: () => {
     runsOnTheClock();
