@@ -49,7 +49,7 @@ export default {
       mkdirSync(dir, { recursive: true });
       const name = (options.weapon ?? 'bow').replace(/[^a-z0-9]/gi, '');
       await side.page.exposeFunction('__labShotFrame', (view, index, jpeg) => {
-        if (!['top', 'third', 'first'].includes(view) || !Number.isSafeInteger(index)) throw labError('Bad shot frame');
+        if (!/^(top|third|first)(-frontGrip|-rearGrip)?$/.test(view) || !Number.isSafeInteger(index)) throw labError('Bad shot frame');
         const file = `${side.filePrefix ?? ''}${name}-${view}-${String(index).padStart(4, '0')}.jpg`;
         writeFileSync(join(dir, file), Buffer.from(jpeg, 'base64'));
       });

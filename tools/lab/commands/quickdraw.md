@@ -18,6 +18,8 @@ from direct hits so a burn cannot hide a missed arrow. Only the Ember Bow's full
 `--film` records a separate held shot through its return to idle at 30 fps in `out/quickdraw-film`.
 For a quicker look use `--clip` in place of `--film`. It skips the timing trials, checks that the recorded
 shot reached full power and struck once, and frames the side camera closer to the upper body.
+With the Crossbow, `--clip` also saves both grips at rest, at aim, on release, during the reach and on return.
+Read the fingertips against the underside of the stock and the curve of the rear guard.
 Use `--showcase --weapon Crossbow --views first,third` for three shots, one in each finish, moving between
 shots. The frames go to `out/quickdraw-showcase`. Each shot must land at full power.
 The top view uses a raised camera on the Ranger's right to show the reach to his quiver.

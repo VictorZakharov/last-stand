@@ -23,6 +23,9 @@ function arc(out: Vec3, a: Vec3, b: Vec3, c: Vec3, d: Vec3, t: number): void {
     .addScaledVector(c, 3 * u * t * t).addScaledVector(d, t ** 3);
 }
 const BACK = -0.22, FRONT = 0.184, TRACK = 0.111, HALF = ARROW / 4;
+// Allow for the whole tilted fist below the stock. Its underside is lower at
+// the trigger than at the foregrip. Keep the two palm targets on the wraps.
+const FRONT_Y = -0.052, REAR_Y = -0.066;
 const end = new Vec3(0.468, 0.019, -0.13);
 const ease = (t: number, a: number, b: number) => smooth(ramp(t, a, b));
 
@@ -63,7 +66,8 @@ function carving(rows: Ring[], side = 0): Geometry {
 
 export class Crossbow {
   readonly group = new Node();
-  readonly rear = joint(this.group, 0, GRIP.y, BACK);
+  readonly frontGrip = new Vec3(0, FRONT_Y, GRIP.z);
+  readonly rear = joint(this.group, 0, REAR_Y, BACK);
   readonly point = new Vec3(0, TRACK, BACK + HALF);
   readonly edge = new Vec3();
   private readonly wings: { side: number; pivot: Node; line: Mesh }[] = [];
@@ -90,6 +94,7 @@ export class Crossbow {
   constructor(m: Finish) {
     const g = this.group, sculpt = new Sculpt('rangerCrossbow');
     g.name = 'crossbow';
+    this.rear.name = 'crossbowRear';
     g.visible = false;
     // Broad planes of figured timber, with a long straight back and a carved drop at the heel.
     const stock: Ring[] = [
@@ -117,11 +122,11 @@ export class Crossbow {
     };
     const stud = (on: Node, x: number, y: number, z: number, r: number, side = false) =>
       sculpt.add(shapes.sphere(r, 8, 4), m.brass, on, [x, y, z], [0, 0, 0], side ? [0.6, 1, 1] : [1, 0.6, 1]);
-    for (const z of [GRIP.z, BACK]) {
-      sculpt.add(shapes.cylinder(GRIP_R, GRIP_R, 0.119, 12), m.leather, g, [0, GRIP.y, z]);
+    for (const { y, z } of [this.frontGrip, this.rear.position]) {
+      sculpt.add(shapes.cylinder(GRIP_R, GRIP_R, 0.14, 12), m.leather, g, [0, y + 0.007, z]);
       for (let i = -2; i <= 2; i++)
-        sculpt.add(shapes.cylinder(0.024, 0.023, 0.015, 10), m.leather, g, [0, GRIP.y + i * 0.018, z], [0.18, 0, 0]);
-      sculpt.add(shapes.cylinder(0.025, 0.021, 0.011, 10), m.iron, g, [0, -0.077, z]);
+        sculpt.add(shapes.cylinder(0.024, 0.023, 0.015, 10), m.leather, g, [0, y + i * 0.018, z], [0.18, 0, 0]);
+      sculpt.add(shapes.cylinder(0.025, 0.021, 0.011, 10), m.iron, g, [0, y - 0.063, z]);
     }
     band(g, 0, stock, -0.398, 0.028, 0.005, m.iron);
     band(g, 0, stock, -0.38, 0.006, 0.003, m.brass);
@@ -132,8 +137,9 @@ export class Crossbow {
     trim(g, m.iron, [[-0.041, 0.045, 0.213], [-0.066, 0.032, 0.269], [-0.073, 0.029, 0.344],
       [-0.052, 0.026, 0.365], [0, 0.025, 0.369], [0.052, 0.026, 0.365], [0.073, 0.029, 0.344],
       [0.066, 0.032, 0.269], [0.041, 0.045, 0.213]], 0.01, 0, 24);
-    trim(g, m.iron, [[0, 0.012, -0.132], [0, -0.034, -0.148], [0, -0.056, -0.211],
-      [0, -0.062, -0.287], [0, -0.048, -0.304]], 0.008, 0.45);
+    // Run the knuckle guard around the outside of the fist and into the heel.
+    trim(g, m.iron, [[0, 0.026, -0.123], [0, -0.054, -0.122], [0, -0.116, -0.141],
+      [0, REAR_Y - 0.064, -0.181], [0, REAR_Y - 0.064, BACK]], 0.005, 0.15, 18);
     for (const side of [-1, 1]) {
       // Bone borders and a pointed escutcheon inlaid down each cheek.
       sculpt.add(shapes.box(0.009, 0.006, 0.33), m.bone, g, [side * 0.017, 0.1, -0.058]);
@@ -369,7 +375,7 @@ export class Crossbow {
     const seat = ease(t, SEAT, 0.995);
     const x = -0.046 * reach * (1 - ease(t, PULL, TAKE)) - 0.097 * Math.sin(reach * Math.PI);
     const z = t >= SEAT ? BACK + PINCH : lerp(FRONT + end.z, BACK, pull);
-    this.at.set(x, lerp(GRIP.y, TRACK + (t >= SEAT ? 0 : 0.016), reach), lerp(BACK, z, reach))
+    this.at.set(x, lerp(REAR_Y, TRACK + (t >= SEAT ? 0 : 0.016), reach), lerp(BACK, z, reach))
       .multiplyScalar(root.scale.x).applyQuaternion(q).add(p);
     const taking = t >= PULL && t < SEAT;
     const grasp = ease(t, TAKE - 0.054, TAKE) * (1 - ease(t, SEAT, SEAT + 0.048));

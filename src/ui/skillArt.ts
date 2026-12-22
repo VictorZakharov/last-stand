@@ -46,7 +46,7 @@ export const artBaked = (url: string): HTMLCanvasElement | undefined => BAKED.ge
 
 /** the skill's painted icon, if it has one */
 export const skillArt = (def: SkillDef): string | undefined =>
-  ART[def.impl === 'nockShot' && def.burn ? 'emberArrow' : def.impl];
+  ART[def.icon.art ?? def.impl];
 
 /** A skill's icon as an inline element: its picture, else its glyph in its colour (the key and mouse diagrams). */
 export function skillIconHTML(def: SkillDef): string {

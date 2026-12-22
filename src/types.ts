@@ -117,7 +117,7 @@ export interface SkillDef {
   charged?: string;
   /** whether it draws the foes about it off the hero (an AI hero low on Health covers his retreat with it) */
   lures?: boolean;
-  icon: { glyph: string; color: string };
+  icon: { glyph: string; color: string; art?: string };
   /** VFX colors */
   color?: number;
   trailEnd?: number;
