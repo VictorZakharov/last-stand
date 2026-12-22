@@ -3,6 +3,7 @@
 // second or two, so workers make every foe's as the game loads (form/sculpts.ts), and the page makes only what no
 // worker brought (form/lay.ts). A net of the body (`netPieces`) is a piece like any other.
 import { Box3, Euler, floats, Geometry, Node, Quat, Vec3, type Vec3Tuple } from '../../../engine/api/index.ts';
+import { creased } from './creased';
 import { formSimplifier, type BodyForm, type NetOptions } from './bodyForm';
 
 /** A piece of a creature. */
@@ -22,17 +23,19 @@ export interface Piece {
 /** A creature's pieces by name, in the order they're laid. */
 export type Pieces = Record<string, Piece>;
 
-/** A box of the body, the joints whose parts it holds, how it's meshed, and its own way onto the glow's picture. */
-export interface FormNet { box: Box3; on: Node[]; net: NetOptions; mapped?: BodyForm['mapped'] }
+/** A box of the body, the joints whose parts it holds, how it's meshed, its own way onto the glow's picture, and the
+ *  angle its faces meet by for the ridge between them to be an edge (rad; none, it's shaded smooth: form/creased.ts). */
+export interface FormNet { box: Box3; on: Node[]; net: NetOptions; mapped?: BodyForm['mapped']; crease?: number }
 
 /** The nets of one body as pieces in `material`: the body is laid once, as the first of them is made. */
 export function netPieces(material: string, joints: Node[], lay: () => BodyForm, nets: Record<string, FormNet>): Pieces {
   let form: BodyForm | null = null;
   const pieces: Pieces = {};
-  for (const [name, { on, box, net, mapped }] of Object.entries(nets)) {
+  for (const [name, { on, box, net, mapped, crease }] of Object.entries(nets)) {
     const make = (): Geometry => {
       form ??= lay();
-      return Object.assign(form.only(on), mapped && { mapped }).mesh(box, net, formSimplifier());
+      const mesh = Object.assign(form.only(on), mapped && { mapped }).mesh(box, net, formSimplifier());
+      return crease ? creased(mesh, crease) : mesh;
     };
     pieces[name] = { in: material, on: joints, net: { box, cell: net.cell }, make };
   }

@@ -1,6 +1,6 @@
 // Cinder Brute (and the Hollow Colossus boss variant): a hulking stone giant split by molten fissures, on one rig and
-// moving alike. The Brute's pieces are sculpts/brute/pieces.ts, the Colossus's body colossusBody.ts; here are the
-// Brute's materials and how both move.
+// moving alike. Their pieces are sculpts/brute/pieces.ts and sculpts/bosses/colossus/pieces.ts, the Colossus's materials
+// colossusBody.ts; here are the Brute's and how both move.
 import { LitMaterial, Material, Vec2, type Node } from '../../engine/api/index.ts';
 import { createKit } from '../../core/materials';
 import { grunge, hammered, lavaCrust, leather as leatherMaps, pbrMaterialMaps } from '../../core/textures';
@@ -10,6 +10,7 @@ import { colossusBody } from './colossusBody';
 import { glowRamp } from './form/eyes';
 import { sculptSteps } from './form/lay';
 import { built, type ModelSteps } from './steps';
+import { colossusRig } from './sculpts/bosses/colossus/rig';
 import { bruteRig, type BruteRig } from './sculpts/brute/rig';
 import { Sculpt, stripRig } from './shapes';
 import type { AnimState, Model } from '../../types';
@@ -147,13 +148,14 @@ export const buildBrute = (variant: Variant = 'brute'): Model => built(bruteStep
 export function* bruteSteps(variant: Variant = 'brute'): ModelSteps {
   const C = VARIANTS[variant];
   const kit = createKit(C.crack);
-  const rig = bruteRig(new Material());
+  const ringed = variant === 'colossus' ? colossusRig(new Material()) : null;
+  const rig = ringed ?? bruteRig(new Material());
   const { j, jaw, chains } = rig;
   stripRig(j.root);
-  const colossus = variant === 'colossus' ? colossusBody(kit, rig) : null;
+  const colossus = ringed && (yield* colossusBody(kit, ringed));
   const heat = colossus?.heat ?? (yield* bruteBody(kit, rig));
-  const orbitRing = colossus?.orbitRing ?? null;
-  const orbiters = colossus?.orbiters ?? [];
+  const orbitRing = ringed?.orbitRing ?? null;
+  const orbiters = ringed?.orbiters ?? [];
   const crystalMat = colossus?.crystal ?? null;
 
   const root = j.root;
@@ -225,9 +227,8 @@ export function* bruteSteps(variant: Variant = 'brute'): ModelSteps {
   chains.forEach((list, s) => list.forEach((link, i) => { named[`chain${s === 0 ? 'L' : 'R'}${i}`] = link; }));
   if (orbitRing) named.orbitRing = orbitRing;
   orbiters.forEach((orbiter, i) => { named[`orbiter${i}`] = orbiter; });
-  const ringed = orbitRing ? orbiters.length : null;
   const actions = ['attack', 'slam', 'throw', 'cast', 'roar'];
-  const pose = foePose(brutePose(j, chains.map((list) => list.length), ringed), named, legs, actions);
+  const pose = foePose(brutePose(j, chains.map((list) => list.length), ringed && orbiters.length), named, legs, actions);
   const look = glowLook(pose, { heat, crystal: crystalMat });
   return { root, kit, joints: j, pose, look, animate, height: 2.6, dispose() { kit.dispose(); } };
 }

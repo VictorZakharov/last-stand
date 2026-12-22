@@ -6,5 +6,7 @@ import { bossesOfWave, loadFoe } from '../../../entities/bosses';
 import type * as Real from '../../../game/bossReady';
 import { loadingBoss } from '../../bossLoads';
 
+/** (nothing is sculpted where nothing is drawn) */
+export const sculptNextBoss: typeof Real.sculptNextBoss = () => undefined;
 export const readyNextBoss: typeof Real.readyNextBoss = (wave) =>
   loadingBoss(Promise.all(bossesOfWave(G.arena.biome, wave).map(loadFoe)).then(() => undefined));

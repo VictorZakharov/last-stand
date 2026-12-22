@@ -34,6 +34,8 @@ export interface Sheet {
   tone?: (u: number, v: number) => Tone;
   /** round a body, its last column on its first: shaded as one cloth across the join */
   closed?: boolean;
+  /** how large its wearer is against a man, for how dark its folds' depth is read */
+  large?: number;
 }
 
 /** A sheet's geometry fixed to one joint, laid in that joint's space. */
@@ -156,7 +158,7 @@ function sewn(geometry: Geometry, cols: number, rows: number): void {
 
 /** The sheet's colours: a point lower than its neighbours along the row, by its normal, lies in a fold and is dark;
  *  the hem is dirtier than the shoulders. */
-function shadeFolds(geometry: Geometry, { cols, rows, hem, tone }: Sheet | Omit<Sheet, 'hung'>): void {
+function shadeFolds(geometry: Geometry, { cols, rows, hem, tone, large = 1 }: Sheet | Omit<Sheet, 'hung'>): void {
   const position = geometry.attributes.position;
   const normal = geometry.attributes.normal;
   const colour = geometry.attributes.color;
@@ -169,7 +171,7 @@ function shadeFolds(geometry: Geometry, { cols, rows, hem, tone }: Sheet | Omit<
       right.fromBufferAttribute(position, Math.min(cols, c + 1) * (rows + 1) + r);
       out.fromBufferAttribute(normal, i);
       const sunk = left.add(right).multiplyScalar(0.5).sub(here).dot(out);
-      const shade = 1.35 * clamp(0.86 - sunk * 42, 0.3, 1.2) * (1 - 0.3 * (r / rows));
+      const shade = 1.35 * clamp(0.86 - (sunk * 42) / large, 0.3, 1.2) * (1 - 0.3 * (r / rows));
       const [red, green, blue] = tone?.(c / cols, (r / rows) * hem(c / cols)) ?? [1, 0.98, 0.95];
       colour.setXYZ(i, shade * red, shade * green, shade * blue);
     }

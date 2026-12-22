@@ -26,11 +26,14 @@ export interface Digit {
   waist?: number;
   /** how proud each joint stands of the skin (1.12 of its radius) */
   knuckle?: number;
+  /** how far it melts into what it's laid on (m; half its radius): little, for thick digits side by side to stay
+   *  apart */
+  soft?: number;
 }
 
 /** The digit laid by `brush`; where its last bone ends. */
 export function digit(brush: Brush, spec: Digit, tones: DigitTones): Vec3 {
-  const { bones, bend, claw, taper = 0.87, waist = 0.78, knuckle = 1.12 } = spec;
+  const { bones, bend, claw, taper = 0.87, waist = 0.78, knuckle = 1.12, soft = spec.r * 0.5 } = spec;
   const at = new Vec3(...spec.from);
   const dir = new Vec3(...spec.way).normalize();
   const axis = new Vec3(0, 0, 1).cross(dir).normalize();
@@ -39,7 +42,6 @@ export function digit(brush: Brush, spec: Digit, tones: DigitTones): Vec3 {
     dir.applyAxisAngle(axis, bend[i]);
     const end = at.clone().addScaledVector(dir, long);
     const middle = at.clone().lerp(end, 0.5);
-    const soft = spec.r * 0.5;
     brush.in(tones.skin).hide(strand([at.toArray(), middle.toArray(), end.toArray()], [thick, thick * waist, thick * 0.92]), soft);
     brush.in(tones.joint).hide(ellipsoid(at.x, at.y, at.z, thick * knuckle, thick * knuckle, thick * knuckle), soft);
     at.copy(end);

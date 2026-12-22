@@ -15,6 +15,8 @@ export interface HandLook {
   claw?: Claw;
   /** a skeleton's: its joints' tone, its palm the bones to each finger with air between them */
   bony?: Tone;
+  /** its thumb's own way and bends, where its pose's isn't the one: round a staff thicker or thinner than a handle */
+  thumb?: { way: Vec3Tuple; bend: number[] };
 }
 
 /** the four fingers: where each knuckle is (across, down), its splay, its bones and its radius (m) */
@@ -52,7 +54,8 @@ export const looseHand = (b: Brush, look: HandLook): void => handIn(b, look, LOO
 /** Shut round a handle lying across the palm (along x), its middle about 2.6 cm before the palm and 7 cm down. */
 export const shutHand = (b: Brush, look: HandLook): void => handIn(b, look, SHUT);
 
-function handIn(b: Brush, { skin, nail, stout = 1, claw = NAIL, bony }: HandLook, { bends, splayed, thumb }: Pose): void {
+function handIn(b: Brush, look: HandLook, { bends, splayed, thumb: posed }: Pose): void {
+  const { skin, nail, stout = 1, claw = NAIL, bony, thumb = posed } = look;
   const tones: DigitTones = { skin, joint: bony ?? skin, nail };
   // (its fingers' roots apart as they're thick: a giant's stand wide)
   const spread = 0.8 + 0.2 * stout + Math.max(0, stout - 1.3) * 0.9;

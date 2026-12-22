@@ -38,5 +38,53 @@ export function platesOf(size: number, seed: number): (x: number, y: number, z: 
   };
 }
 
+/** how many cells of facets there are before they come round again, less one (a power of two, less one) */
+const ROUND = 15;
+
+/** Each cell's facet: its middle, its lean and how far it stands out, seven numbers a cell (worked out at each point
+ *  asked, they were half a giant's sculpting). */
+function facetCells(seed: number, lean: number): Float64Array {
+  const count = ROUND + 1;
+  const cells = new Float64Array(count ** 3 * 7);
+  for (let k = 0; k < count; k++) {
+    for (let j = 0; j < count; j++) {
+      for (let i = 0; i < count; i++) {
+        const numbers = Array.from({ length: 7 }, (_, axis) => own(i, j, k, seed, axis));
+        const middle = numbers.slice(0, 3).map((share) => 0.15 + 0.7 * share);
+        const leaning = numbers.slice(3, 6).map((share) => 2 * lean * (share - 0.5));
+        cells.set([...middle, ...leaning, 0.12 * numbers[6]], (i + count * (j + count * k)) * 7);
+      }
+    }
+  }
+  return cells;
+}
+
+/**
+ * Rock chipped into facets about `size` m across: how far out its surface stands at a point, 0 to about 0.3 of `size`,
+ * each facet a shallow bowl leaning its own way, the edges between them sharp ridges with no step across.
+ */
+export function facetsOf(size: number, seed: number, lean = 0.22): (x: number, y: number, z: number) => number {
+  const cells = facetCells(seed, lean);
+  return (x, y, z) => {
+    const [px, py, pz] = [x / size, y / size, z / size];
+    const [cx, cy, cz] = [Math.floor(px), Math.floor(py), Math.floor(pz)];
+    let least = 9;
+    for (let i = cx - 1; i <= cx + 1; i++) {
+      for (let j = cy - 1; j <= cy + 1; j++) {
+        for (let k = cz - 1; k <= cz + 1; k++) {
+          const at = ((i & ROUND) + (ROUND + 1) * ((j & ROUND) + (ROUND + 1) * (k & ROUND))) * 7;
+          const dx = px - i - cells[at];
+          const dy = py - j - cells[at + 1];
+          const dz = pz - k - cells[at + 2];
+          const height = 0.4 * (dx * dx + dy * dy + dz * dz) + dx * cells[at + 3] + dy * cells[at + 4] + dz * cells[at + 5]
+            + cells[at + 6];
+          if (height < least) least = height;
+        }
+      }
+    }
+    return (least + 0.05) * size;
+  };
+}
+
 /** A groove along a border: its depth (m) at `off` from it, `wide` m either side, its floor flat. */
 export const groove = (off: number, wide: number, deep: number): number => deep * smooth(wide, wide * 0.35, off);

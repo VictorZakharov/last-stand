@@ -1,26 +1,25 @@
 // Barkhide Hulk (and the Elder Thornheart boss variant): a giant of living wood, on one rig and moving alike. The Hulk's
-// pieces are sculpts/barkhulk/pieces.ts, the Thornheart's body thornheartBody.ts; here are the Hulk's materials and how
-// both move.
+// pieces are sculpts/barkhulk/pieces.ts, the Thornheart's sculpts/bosses/thornheart/pieces.ts; here are their materials
+// and how both move.
 import { Color, DoubleSide, LitMaterial, Material, Vec2, type Node } from '../../engine/api/index.ts';
 import { createKit } from '../../core/materials';
-import { bark, pbrMaterialMaps, veins } from '../../core/textures';
-import { resetPose, walkCycle, idle, deathFall, ramp, type Joints } from './rig';
+import { bark, bowWood, pbrMaterialMaps, veins } from '../../core/textures';
+import { resetPose, walkCycle, idle, deathFall, ramp } from './rig';
 import { LegIK } from './ik';
 import { glowRamp } from './form/eyes';
 import { sculptSteps } from './form/lay';
 import { built, type ModelSteps } from './steps';
 import { foePose, glowLook, jointsByName } from './pose';
 import * as script from './pose/humanoid';
-import { barkhulkRig } from './sculpts/barkhulk/rig';
+import { barkhulkRig, type BarkhulkRig } from './sculpts/barkhulk/rig';
+import { thornheartRig } from './sculpts/bosses/thornheart/rig';
 import { Sculpt, stripRig } from './shapes';
-import { thornheartBody } from './thornheartBody';
 import type { AnimState, Model } from '../../types';
 
 type Variant = 'barkhulk' | 'thornheart';
-// glow: the boss's yellow-green glows are much brighter to the eye than violet at the same strength, and it is big
 const VARIANTS: Record<Variant, { sap: number; scale: number; glow: number }> = {
   barkhulk: { sap: 0xb4e020, scale: 1.45, glow: 0.8 },
-  thornheart: { sap: 0x6aff50, scale: 2.35, glow: 0.3 },
+  thornheart: { sap: 0xb8ff30, scale: 2.35, glow: 0.8 },
 };
 
 /** Its pose as pose script (`pose/script.ts`), line for line its `animate`'s: `glow` its variant's, its heart and
@@ -30,7 +29,7 @@ string {
   const lines: string[] = [];
   if (heart) {
     lines.push('let beat = max(0, sin(t * 3.2)) ** 4');
-    lines.push('heart.size = 1 + beat * 0.35');
+    lines.push('heart.size = 1 + beat * 0.14');
     lines.push(`out heart = 3.5 * ${script.num(glow)} * (1 + beat * 0.5)`);
   }
   if (orbiters !== null) {
@@ -108,25 +107,44 @@ string {
     ${lines.join('\n')}`;
 }
 
-/** The Hulk's body on its rig; its sap, whose glow breathes. */
-function* barkhulkBody(kit: ReturnType<typeof createKit>, j: Joints): Generator<void, LitMaterial, undefined> {
-  const { sap: colour } = VARIANTS.barkhulk;
+/** The body of `kind` on its rig; its sap, whose glow breathes, and the Thornheart's heart, which beats. */
+function* treantBody(kit: ReturnType<typeof createKit>, kind: Variant, rig: BarkhulkRig):
+Generator<void, { sap: LitMaterial; heartMat: LitMaterial | null }, undefined> {
+  const { sap: colour } = VARIANTS[kind];
   const grain = pbrMaterialMaps(bark(), 1, 1.6);
   // (each its colours in its vertex colours; its sap in thin veins through the bark)
-  const wood = kit.rim({
+  // (the Thornheart in old wood under the bark's relief, their tiles large: in the wood's own fine relief it was
+  // corduroy, and under the bark's own colours none of its roots' winding showed. Its body in the deeper relief, its
+  // face, its hair and its crown in the softer)
+  const bare = kind === 'thornheart' ? pbrMaterialMaps(bowWood(), 1, 1.2) : null;
+  const wood = bare ? kit.rim({
+    color: new Color(1.7, 1.7, 1.7), vertexColors: true, roughness: 0.9, map: bare.map, normalMap: grain.normalMap,
+    normalScale: new Vec2(2.2, 2.2),
+  }, 0x90b070, 0.12) : kit.rim({
     // (over one: the bark's own picture is dark, and lays its furrows over the vertices' colours)
     color: new Color(30, 32, 34), vertexColors: true, roughness: 0.88, map: grain.map, normalMap: grain.normalMap, normalScale: new Vec2(1.6, 1.6),
     emissive: 0xc8e020, emissiveMap: veins(71, 3), emissiveIntensity: 0.16,
   }, 0x90b070, 0.2);
-  wood.userData.triplanar = 0.2;
+  wood.userData.triplanar = bare ? 0.9 : 0.2;
+  const old = bare && kit.rim({
+    color: new Color(1.3, 1.3, 1.3), vertexColors: true, roughness: 0.88, map: bare.map, normalMap: grain.normalMap,
+    normalScale: new Vec2(0.8, 0.8),
+  }, 0x90b070, 0.12);
+  if (old) old.userData.triplanar = 1.3;
   const leaf = kit.rim({ color: 0xffffff, vertexColors: true, roughness: 0.7, side: DoubleSide }, 0x80c050, 0.15);
   const eye = kit.std({
     color: 0xffffff, vertexColors: true, roughness: 0.15, emissive: 0xa8e010, emissiveMap: glowRamp(), emissiveIntensity: 0.6,
   });
   const sap = kit.std({ color: 0xffffff, vertexColors: true, roughness: 0.4, emissive: colour, emissiveMap: glowRamp(), emissiveIntensity: 2.2 });
-  const S = new Sculpt('barkhulk').glow(sap).glow(eye).glow(leaf);
-  yield* sculptSteps(S, 'barkhulk', { j }, { wood, leaf, eye, sap });
-  return sap;
+  const S = new Sculpt(kind).glow(sap).glow(eye).glow(leaf);
+  const heartMat = kind === 'thornheart' ? kit.std({
+    color: 0xffffff, vertexColors: true, roughness: 0.35, emissive: 0xe0e820, emissiveMap: glowRamp(), emissiveIntensity: 2.8,
+  }) : null;
+  if (heartMat) S.glow(heartMat);
+  yield* sculptSteps(S, kind, rig, {
+    wood, leaf, eye, sap, ...(heartMat && { heart: heartMat }), ...(old && { grain: old }),
+  });
+  return { sap, heartMat };
 }
 
 export const buildTreant = (variant: Variant = 'barkhulk'): Model => built(treantSteps(variant));
@@ -135,12 +153,12 @@ export const buildTreant = (variant: Variant = 'barkhulk'): Model => built(trean
 export function* treantSteps(variant: Variant = 'barkhulk'): ModelSteps {
   const C = VARIANTS[variant];
   const kit = createKit(C.sap);
-  const { j } = barkhulkRig(new Material());
+  const boss = variant === 'thornheart' ? thornheartRig(new Material()) : null;
+  const rig = boss ?? barkhulkRig(new Material());
+  const { j } = rig;
   stripRig(j.root);
-  const boss = variant === 'thornheart' ? thornheartBody(kit, j) : null;
-  const sap = boss?.sap ?? (yield* barkhulkBody(kit, j));
+  const { sap, heartMat } = yield* treantBody(kit, variant, rig);
   const heart = boss?.heart ?? null;
-  const heartMat = boss?.heartMat ?? null;
   const orbitRing: Node | null = boss?.orbitRing ?? null;
   const orbiters = boss?.orbiters ?? [];
 
@@ -199,7 +217,7 @@ export function* treantSteps(variant: Variant = 'barkhulk'): ModelSteps {
     sap.emissiveIntensity = 2.2 * C.glow * (0.85 + Math.sin(t * 1.4) * 0.15);
     if (heart && heartMat) {
       const beat = Math.max(0, Math.sin(t * 3.2)) ** 4;
-      heart.scale.setScalar(1 + beat * 0.35);
+      heart.scale.setScalar(1 + beat * 0.14);
       heartMat.emissiveIntensity = 3.5 * C.glow * (1 + beat * 0.5);
     }
     if (orbitRing) {

@@ -4,6 +4,7 @@
 import { foeMoves } from '../foeMoves';
 import { foeAI, foeFx, foeModels } from '../foeKit';
 import { buildDeepstone } from '../models/deepstone';
+import { bossList } from '../models/form/lay';
 import {
   beamAimAt, beamAt, lightsAt, quakeAt, quakeWarnAt, shardFanAt, shardWarnAt, smiteAt, smiteWarnAt, swipeAt, deepstoneAI, GUARDIAN_MOVES,
 } from '../deepstone';
@@ -36,6 +37,9 @@ declare module '../foeKit' {
 }
 declare module '../../types' { interface EnemyAIKinds { deepstone: true } }
 declare module '../../combat/damage' { interface EnemyAttacks { swipe: true; shards: true; beam: true; lights: true; quake: true; smite: true } }
+
+/** its list of pieces, which its model's build reads */
+export const ready = bossList('deepstone');
 
 foeModels({ deepstone: buildDeepstone });
 foeAI({ deepstone: (e) => deepstoneAI(e) });

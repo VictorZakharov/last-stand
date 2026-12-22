@@ -1,6 +1,6 @@
 // Horns, tusks, fangs, claws, spines and thorns: each a tapering, bending tube coming to a point, many in one geometry,
 // its colour going from its root to its tip in its vertex colours, ringed with ridges where it says so.
-import { Attribute, Geometry, Vec3, type Vec3Tuple } from '../../../engine/api/index.ts';
+import { Attribute, CatmullRom3, Geometry, Vec3, type Vec3Tuple } from '../../../engine/api/index.ts';
 import type { Tone } from './bodyForm';
 
 export interface Spike {
@@ -10,6 +10,9 @@ export interface Spike {
   long: number;
   /** its radius at its root (m) */
   r: number;
+  /** the way it goes instead of straight along `way`: points (m) a smooth curve runs through, `at` and `long` unread but
+   *  for its cone's lean */
+  path?: Vec3Tuple[];
   /** how far its tip is carried off its way, growing as the square of the distance along it (m) */
   hook?: Vec3Tuple;
   /** and as its cube: a curl that begins late */
@@ -46,7 +49,8 @@ void {
   const { long, r, hook = [0, 0, 0], curl = [0, 0, 0], ridges = 0, depth = 0.16, sides = 5, taper = 0.8 } = spike;
   const segments = spike.segments ?? (ridges ? ridges * 3 : 3);
   const way = new Vec3(...spike.way).normalize();
-  const at = (t: number): Vec3 => new Vec3(...spike.at).addScaledVector(way, long * t)
+  const curve = spike.path && new CatmullRom3(spike.path.map((point) => new Vec3(...point)));
+  const at = (t: number): Vec3 => curve ? curve.getPoint(t, new Vec3()) : new Vec3(...spike.at).addScaledVector(way, long * t)
     .add(new Vec3(...hook).multiplyScalar(t * t)).add(new Vec3(...curl).multiplyScalar(t * t * t));
   // (a frame carried along it, so its rings never twist)
   _across.set(Math.abs(way.y) < 0.9 ? 0 : 1, Math.abs(way.y) < 0.9 ? 1 : 0, 0);
@@ -67,7 +71,7 @@ void {
       // (a ridge's sides lean its normal along the spike, so it shades as a ridge)
       // (and the whole leans towards its point, as a cone's side does)
       const cone = Math.min(1, (r / long) * taper * (1 - t * 0.9) ** (taper - 1));
-      const lean = cone + (ridges ? (s % 3 === 1 ? 0.0 : s % 3 === 2 ? 0.55 : -0.55) : 0);
+      const lean = cone + (ridges ? (s % 3 === 1 ? 0.0 : s % 3 === 2 ? 0.55 : -0.55) * Math.min(1, depth / 0.1) : 0);
       const normal = new Vec3(out[0] + along.x * lean, out[1] + along.y * lean, out[2] + along.z * lean).normalize();
       normals.push(normal.x, normal.y, normal.z);
       const shade = ridges && s % 3 !== 1 ? 0.62 : 1;
@@ -86,5 +90,6 @@ export const bothSides = (list: Spike[]): Spike[] => list.flatMap((spike) => {
   return [spike, {
     ...spike, at: across(spike.at), way: across(spike.way),
     ...(spike.hook && { hook: across(spike.hook) }), ...(spike.curl && { curl: across(spike.curl) }),
+    ...(spike.path && { path: spike.path.map(across) }),
   }];
 });

@@ -5,6 +5,7 @@ import { foeAI, foeFx, foeModels } from '../foeKit';
 import { buildBellWarden } from '../models/bellWarden';
 import { BELL_WARDEN_MOVES, bellSwung, bellWardenAI, tollAt } from '../bellWarden';
 import { foeMoves } from '../foeMoves';
+import { bossList, piecesReady } from '../models/form/lay';
 
 declare module '../foeKit' {
   interface FoeFx {
@@ -16,6 +17,8 @@ declare module '../foeKit' {
 }
 declare module '../../types' { interface EnemyAIKinds { bellWarden: true } }
 declare module '../../combat/damage' { interface EnemyAttacks { toll: true; grab: true } }
+
+export const ready = Promise.all([bossList('bellwarden'), piecesReady('bellghost')]);
 
 foeModels({ bellwarden: buildBellWarden });
 foeAI({ bellWarden: (e) => bellWardenAI(e) });

@@ -32,11 +32,13 @@ export interface Strap {
   from?: number;
   to?: number;
   cols: number;
+  /** how taut it's drawn: the passes that bridge the grooves it crosses (3) */
+  taut?: number;
 }
 
 /** The strap on `field`, skinned by `hung` (a point's joints by its height). */
 export function strapped(field: Field, strap: Strap, tone: Sheet['tone'], hung: (y: number) => [number, number][]): Geometry {
-  const { from = 0, to = 1, cols, wide, off, reach } = strap;
+  const { from = 0, to = 1, cols, wide, off, reach, taut = 3 } = strap;
   const middle = new Vec3(...strap.middle);
   const ahead = new Vec3(...strap.ahead).normalize();
   const up = new Vec3(...strap.up).normalize();
@@ -57,7 +59,7 @@ export function strapped(field: Field, strap: Strap, tone: Sheet['tone'], hung: 
   let smoothed = points;
   const step = rows + 1;
   const round = to - from === 1 ? cols * step : 0;
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < taut; pass++) {
     smoothed = smoothed.map((p, i) => {
       const [before, after] = [smoothed[i - step] ?? smoothed[i - step + round], smoothed[i + step] ?? smoothed[i + step - round]].map((at) => at ?? p);
       return before.clone().add(after).multiplyScalar(0.25).addScaledVector(p, 0.5);

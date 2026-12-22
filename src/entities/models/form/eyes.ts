@@ -26,7 +26,7 @@ export interface Eye {
 const AROUND = 20;
 const TURN = Math.PI * 2;
 /** where on the ramp (`glowRamp`) a strength is read: clear of its two ends, which run into each other */
-const litAt = (glow: number): number => 0.02 + 0.96 * Math.min(1, glow);
+export const litAt = (glow: number): number => 0.02 + 0.96 * Math.min(1, glow);
 
 /** An eye looking along +z, its middle at the origin. */
 export function eyeball({ r, iris, pupil, slit = 1, parts, glint = 0.2 }: Eye): Geometry {

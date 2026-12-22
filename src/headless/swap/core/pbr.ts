@@ -16,7 +16,7 @@ const blank = (): Real.PBRData => ({
 const NAMES = [
   'cobblestone', 'ashlar', 'flagstone', 'marble', 'slate', 'rock', 'granite', 'limestone', 'moss', 'grunge', 'wood',
   'boards', 'hammered', 'burlap', 'forestFloor', 'soil', 'bark', 'leather', 'oiled', 'skin', 'wool', 'felt', 'mail',
-  'cloth', 'steel', 'fur', 'bowWood', 'face', 'driedHide', 'shale', 'herringbone', 'lavaCrust',
+  'cloth', 'steel', 'fur', 'bowWood', 'face', 'driedHide', 'shale', 'herringbone', 'lavaCrust', 'charcoal',
 ] as const satisfies readonly Real.RecipeName[];
 
 export const RECIPES = Object.fromEntries(NAMES.map((name) => [name, blank])) as unknown as typeof Real.RECIPES;

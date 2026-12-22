@@ -2,10 +2,10 @@
 // short pillars of legs, forearms as thick as its thighs, big loose hands, and a low grumpy head: a heavy brow over two
 // bright eyes, a flat nose, and a great underlip its tusks stand up from.
 import type { Node, Vec3Tuple } from '../../../../engine/api/index.ts';
-import { BodyForm, type Brush } from '../../form/bodyForm';
+import { BodyForm, type Brush, type Tone } from '../../form/bodyForm';
 import { strand } from '../../form/strand';
 import { smooth } from '../../form/cloth';
-import { toe } from '../../form/digits';
+import { toe, type DigitTones } from '../../form/digits';
 import { looseHand } from '../../form/hands';
 import { atRest } from '../../form/pieces';
 import { platesOf } from '../../form/plates';
@@ -42,9 +42,27 @@ export const fissured = (x: number, y: number, z: number): [number, number] => {
   return [open, 0];
 };
 
+/** What is its own of a giant built as it is: its tones, its head and its hands (`side` 1 its left). */
+export interface GiantLook {
+  stone: Tone;
+  pale: Tone;
+  nail: Tone;
+  head: (form: BodyForm, j: Joints) => void;
+  hand: (b: Brush) => void;
+  /** its legs, where they aren't the Brute's */
+  leg?: (form: BodyForm, side: 1 | -1, joints: [thigh: Node, knee: Node, ankle: Node]) => void;
+  trueSize?: boolean;
+}
+const BRUTE: GiantLook = {
+  stone: STONE, pale: PALE_STONE, nail: NAIL, head: headOf,
+  hand: (b) => looseHand(b.placed([0, 0.005, 0], [0, 1.15, 0], 2.4), {
+    skin: STONE, nail: NAIL, stout: 2.1, claw: { long: 0.013, r: 0.0068, drop: 0.001 },
+  }),
+};
+
 /** Its body, whole. */
 export function bruteForm(j: Joints, bones: Node[]): BodyForm {
-  const form = laid(j, bones);
+  const form = giantOf(j, bones, BRUTE);
   const [wrist, head] = atRest(j.root, j.handL, j.head);
   form.lumps = (x, y, z) => {
     // (its hands and its face finer than its bulk)
@@ -60,29 +78,30 @@ export function bruteForm(j: Joints, bones: Node[]): BodyForm {
   return form;
 }
 
-function laid(j: Joints, bones: Node[]): BodyForm {
+/** A giant's bulk on the Brute's rig, smooth: a barrel chest, short pillars of legs, forearms as thick as its thighs. */
+export function giantOf(j: Joints, bones: Node[], { stone, pale, nail, head, hand: handOf, leg, trueSize = false }: GiantLook): BodyForm {
   const form = new BodyForm(j.root, bones);
-  form.size = 1.6;
+  Object.assign(form, { size: 1.6, trueSize });
   form.bendSoftly(j.hips, j.spine, j.chest);
-  form.on(j.hips, STONE).hide(ellipsoid(0, 0.02, 0, 0.272, 0.15, 0.192), 0.05);
-  form.on(j.spine, STONE).hide(ellipsoid(0, 0.11, 0.015, 0.338, 0.25, 0.232), 0.06);
+  form.on(j.hips, stone).hide(ellipsoid(0, 0.02, 0, 0.272, 0.15, 0.192), 0.05);
+  form.on(j.spine, stone).hide(ellipsoid(0, 0.11, 0.015, 0.338, 0.25, 0.232), 0.06);
   form.pair(j.spine, j.spine, (b) => {
     b.hide(ellipsoid(0.075, 0.2, 0.19, 0.082, 0.05, 0.05), 0.02);
     b.hide(ellipsoid(0.07, 0.105, 0.19, 0.075, 0.048, 0.048), 0.02);
-  }, STONE);
-  form.on(j.chest, STONE).hide(ellipsoid(0, 0.1, -0.045, 0.418, 0.25, 0.272), 0.07)
+  }, stone);
+  form.on(j.chest, stone).hide(ellipsoid(0, 0.1, -0.045, 0.418, 0.25, 0.272), 0.07)
     .hide(ellipsoid(0, 0.33, -0.16, 0.27, 0.18, 0.16), 0.07);
   form.pair(j.chest, j.chest, (b) => {
     b.hide(ellipsoid(0.188, 0.12, 0.158, 0.2, 0.135, 0.11), 0.03);
     b.hide(ellipsoid(0.29, -0.03, -0.04, 0.135, 0.21, 0.165), 0.05);
     b.hide(strand([[0.1, 0.35, -0.03], [0.35, 0.27, -0.03]], [0.14, 0.125]), 0.05);
-  }, STONE);
-  form.on(j.neck, STONE).hide(strand([[0, -0.06, -0.12], [0, 0.05, 0.0]], [0.15, 0.115]), 0.05);
-  headOf(form, j);
+  }, stone);
+  form.on(j.neck, stone).hide(strand([[0, -0.06, -0.12], [0, 0.05, 0.0]], [0.15, 0.115]), 0.05);
+  head(form, j);
   for (const side of [1, -1] as const) {
     const [shoulder, elbow, hand] = side > 0 ? [j.shoulderL, j.elbowL, j.handL] : [j.shoulderR, j.elbowR, j.handR];
     const [thigh, knee, ankle] = side > 0 ? [j.thighL, j.kneeL, j.ankleL] : [j.thighR, j.kneeR, j.ankleR];
-    form.sided(shoulder, side, STONE, (b) => {
+    form.sided(shoulder, side, stone, (b) => {
       b.hide(ellipsoid(0.045, 0.0, 0, 0.178, 0.182, 0.18), 0.04);
       b.hide(strand([[0.045, -0.1, 0], [0.035, -0.38, 0]], [0.155, 0.128]), 0.05);
       b.hide(ellipsoid(0.055, -0.21, 0.06, 0.118, 0.13, 0.102), 0.03);
@@ -90,35 +109,38 @@ function laid(j: Joints, bones: Node[]): BodyForm {
       // (the shoulder no iron covers is a crag of its own)
       if (side < 0) b.hide(ellipsoid(0.05, 0.12, 0, 0.13, 0.11, 0.14), 0.02).hide(ellipsoid(0.13, 0.05, 0.05, 0.09, 0.09, 0.1), 0.02);
     });
-    form.sided(elbow, side, STONE, (b) => {
+    form.sided(elbow, side, stone, (b) => {
       b.hide(ellipsoid(0.02, 0, -0.02, 0.128, 0.115, 0.122), 0.04);
       b.hide(strand([[0.025, -0.03, 0.01], [0.032, -0.15, 0.012], [0.0, -0.34, 0.0]], [0.14, 0.168, 0.118]), 0.04);
       b.hide(ellipsoid(0.08, -0.11, 0.035, 0.112, 0.135, 0.115), 0.03);
     });
-    form.sided(hand, side, STONE, (b) => {
+    form.sided(hand, side, stone, (b) => {
       b.hide(strand([[0, 0.07, 0], [0, -0.01, 0]], [0.11, 0.1]), 0.04);
-      looseHand(b.placed([0, 0.005, 0], [0, 1.15, 0], 2.4), { skin: STONE, nail: NAIL, stout: 2.1, claw: { long: 0.013, r: 0.0068, drop: 0.001 } });
+      handOf(b);
     });
-    form.sided(thigh, side, STONE, (b) => {
+    if (leg) {
+      leg(form, side, [thigh, knee, ankle]);
+      continue;
+    }
+    form.sided(thigh, side, stone, (b) => {
       b.hide(strand([[0.012, 0.0, 0], [0.03, -0.2, 0.01], [0.016, -0.4, 0]], [0.168, 0.176, 0.142]), 0.05);
       b.hide(ellipsoid(0.05, -0.17, 0.075, 0.112, 0.16, 0.098), 0.03);
     });
-    form.sided(knee, side, STONE, (b) => {
+    form.sided(knee, side, stone, (b) => {
       b.hide(ellipsoid(0.012, -0.005, 0.055, 0.112, 0.09, 0.092), 0.025);
       b.hide(strand([[0.012, 0, 0], [0.026, -0.14, -0.018], [0.01, -0.33, 0]], [0.138, 0.166, 0.13]), 0.03);
     });
-    form.sided(ankle, side, STONE, footOf);
+    form.sided(ankle, side, stone, (b) => footOf(b, { skin: stone, joint: pale, nail }));
   }
   return form;
 }
 
-const TOES = { skin: STONE, joint: PALE_STONE, nail: NAIL };
 /** A broad foot of rock, its sole 10 cm under its joint. */
-function footOf(b: Brush): void {
+function footOf(b: Brush, tones: DigitTones): void {
   b.hide(ellipsoid(0.01, -0.02, -0.01, 0.128, 0.09, 0.122), 0.04);
   b.hide(strand([[0.01, -0.02, 0.03], [0.016, -0.05, 0.145]], [0.116, 0.084]), 0.04);
   for (const [x, ahead, r] of [[-0.09, 0.178, 0.045], [-0.018, 0.196, 0.042], [0.052, 0.19, 0.041], [0.118, 0.164, 0.038]]) {
-    toe(b.in(STONE), { from: [x * 0.7, -0.045, 0.08], ball: [x, -0.06, ahead], long: 0.055, r, claw: { long: 0.028, r: 0.019, drop: 0.012 } }, TOES);
+    toe(b.in(tones.skin), { from: [x * 0.7, -0.045, 0.08], ball: [x, -0.06, ahead], long: 0.055, r, claw: { long: 0.028, r: 0.019, drop: 0.012 } }, tones);
   }
   b.cut(ellipsoid(0, -8.1, 0, 14, 8, 14), 0.004);
 }

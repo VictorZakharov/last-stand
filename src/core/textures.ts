@@ -166,6 +166,9 @@ export const slate = (seed: number, courses: number, blocks: number): PBRCanvase
 export const rock = (seed: number): PBRCanvases => pbrCanvases('rock', seed);
 /** A crust of basalt over lava, a tile half a metre; how near a seam a point lies in its roughness map's blue (`userData.molten`). */
 export const lavaCrust = (): PBRCanvases => pbrCanvases('lavaCrust');
+/** Timber burnt to charcoal, split into blocks; how near a crack a point lies in its roughness map's blue, as
+ *  `lavaCrust`'s. Made as the Stag's wave loads it (`readyMap`), not at boot. */
+export const charcoal = (): PBRCanvases => pbrCanvases('charcoal');
 export const shale = (): PBRCanvases => pbrCanvases('shale');
 export const granite = (seed: number): PBRCanvases => pbrCanvases('granite', seed);
 /** Weathered limestone, pitted, streaked by the rain and cracked, a tile a metre (the crypt's carved stone). */
@@ -357,18 +360,21 @@ export function faceComing(who: FaceId): boolean {
   return cache.has(key) || made.has(key) || coming.has(key);
 }
 
+/** Face `who`'s maps made aside (`readyMap`): a look picked after the game loaded, a partner's. */
+export const readyFace = (who: FaceId): Promise<void> => readyMap('face', who);
+
 /**
- * Face `who`'s maps made in a worker of its own, where they aren't made or coming already (a look picked after the
- * game loaded, a partner's): resolved once they've come. Painted on the page as a build first asked for them, a face
- * held the main thread 1.5 s and more. Kept across visits as the loading workers' are.
+ * A map made in a worker of its own, where it isn't made or coming already (a look picked after the game loaded, what
+ * a boss alone wears, asked for as its wave loads it): resolved once it's come. Painted on the page as a build first
+ * asked for it, a face held the main thread 1.5 s and more. Kept across visits as the loading workers' are.
  */
-export function readyFace(who: FaceId): Promise<void> {
-  const key = recipeKey('face', [who]);
+export function readyMap<N extends RecipeName>(name: N, ...args: RecipeArgs<N>): Promise<void> {
+  const key = recipeKey(name, args);
   const has = coming.get(key);
   if (has) return has.arrived;
   if (cache.has(key) || made.has(key)) return Promise.resolve();
   if (typeof Worker === 'undefined') return Promise.resolve();
-  const job = ['face', [who]] as Job;
+  const job = [name, args] as Job;
   let arrive = (): void => undefined;
   const at = new Promise<void>((resolve) => { arrive = resolve; });
   coming.set(key, { job, arrive, arrived: at });
