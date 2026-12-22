@@ -26,6 +26,7 @@ import { drawnNow, SIZE, staged, type Framed } from './portraitDraw';
 import { PLAIN_GRADE, type Grade } from '../../engine/globals';
 import { CACHE, keep, kept } from './portraitStore';
 import { foeLoaded, loadFoe } from '../../entities/bosses';
+import { sculptCome, sculptReady } from '../../entities/models/form/sculpts';
 import { ENEMIES, type EnemyId } from '../../data/enemies';
 import { CLASSES, CLASS_IDS } from '../../data/classes/index';
 import { buildModel, modelSteps } from '../../entities/models/index';
@@ -541,7 +542,11 @@ function* modelOf(id: Who): Generator<void, Shown, undefined> {
     let here = foeLoaded(id as EnemyId);
     if (!here) void loadFoe(id as EnemyId).then(() => { here = true; });
     while (!here) yield;
-    return buildModel(ENEMIES[id as EnemyId].model);
+    // (and a foe's body, sculpted in a worker)
+    const { model } = ENEMIES[id as EnemyId];
+    void sculptReady(model);
+    while (!sculptCome(model)) yield;
+    return buildModel(model);
   }
   const cls = CLASSES[id.slice('hero:'.length)];
   const model = yield* modelSteps(cls.model);

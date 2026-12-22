@@ -169,6 +169,7 @@ export class Corpse {
       e.pos.z = _h.z;
       e.obj.position.set(_h.x, groundHeight(_h.x, _h.z), _h.z);
       rd.pose();
+      e.model.limp?.(this.t);
       this.still = rd.asleep ? this.still + dt : 0;
       if (rd.held) this.heldAt = this.t;
       this.landing(rd.impact);

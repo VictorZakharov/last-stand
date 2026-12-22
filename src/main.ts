@@ -172,6 +172,7 @@ import { startLoading, loadingStep, loadingDone, loadingFailed, loadingLeft, lob
 import { preloadTextures } from './core/textures';
 import { tickItemGlow } from './core/materials';
 import { preloadHands } from './entities/models/hands';
+import { preloadSculpts } from './entities/models/form/sculpts';
 import { headFor, preloadHead, preloadHeads } from './entities/models/head';
 import { prepareClusters } from './engine/clustered';
 import { heroDetail } from './entities/models/armor';
@@ -336,6 +337,8 @@ async function boot() {
   const engraving = earlySteel ?? textures.ready('steel').then(preloadEngraving);
   let waitingForHero = true;
   const heroParts = Promise.all([hands, heads, engraving]).then(() => { waitingForHero = false; });
+  // (the foes' bodies in workers after them, for the fight's warm-up behind the lobby)
+  void heroParts.then(preloadSculpts);
   const heroPending = () => waitingForHero;
   // the village shown, and its programs compiled while the hero is built (game/warmup.ts)
   await loadingStep('Kindling the lamps', heroPending);

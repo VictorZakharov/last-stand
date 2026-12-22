@@ -8,6 +8,8 @@ export interface Detail {
   share: number;
   error: number;
   sloppy: number;
+  /** the most triangles a geometry is aimed at, whatever its share */
+  most?: number;
   /** a rung of the screen's ladder (`heroLadder.ts`): as few triangles as `error` allows, a piece smaller than it
    *  let go whole (meshoptimizer's `Prune`), the grid taken where it gives fewer */
   rung?: boolean;
@@ -36,7 +38,7 @@ export function simplifiedIndex(simplify: Simplifier, index: Uint32Array, positi
   detail: Detail, looks: Looks | null = null): Uint32Array | null {
   if (detail.rung) return rungIndex(simplify, index, positions, detail, looks);
   const count = index.length;
-  const target = Math.max(3, Math.floor((count / 3) * detail.share) * 3);
+  const target = Math.max(3, Math.floor(Math.min((count / 3) * detail.share, detail.most ?? Infinity)) * 3);
   let [fewer] = simplify.simplify(index, positions, 3, target, detail.error, ['ErrorAbsolute']);
   // (a piece of faces that share no vertices, each its own normals', gives up few that way: by a grid of its points
   // then, which keeps its outline and its vertices' normals and nothing of its faces' edges)

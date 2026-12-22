@@ -28,6 +28,7 @@ import { heroDetail } from '../entities/models/armor';
 import { Enemy } from '../entities/enemy';
 import { heroLights } from '../entities/player';
 import { crowdSlots, joinCrowd, leaveCrowd } from '../entities/models/crowd';
+import { sculptCome, sculptReady } from '../entities/models/form/sculpts';
 import { swarmWarmMeshes } from '../entities/models/swarmBank';
 import { clearEffects, shockwave, groundFlash, telegraph, lightning, iceSpikes, glyphMarker, lightPillar, crackDecal, crystalBurst } from '../fx/effects';
 import { rubble } from '../fx/rubble';
@@ -387,6 +388,8 @@ interface Part {
   name: string;
   build(): Built;
   built?: Built;
+  /** What a worker makes for its build, waited for before it (a foe's sculpted pieces), and whether it's there. */
+  pieces?: { ready(): Promise<void>; come(): boolean };
   /** what of its build is made in a task of its own before it (a hero's head: `makeHeadAhead`) */
   ahead?: () => void;
   /** What its build would otherwise do whole, done first behind the lobby in slices (`behindSlice`, `warmPart`): a
@@ -462,6 +465,7 @@ export async function warmBiome(id: BiomeId, progress: (share: number) => void):
 function foePart(id: EnemyId): Part {
   return {
     name: id,
+    pieces: { ready: () => sculptReady(id), come: () => sculptCome(id) },
     build() {
       const pair = [new Enemy(id, { pos: AWAY }), new Enemy(id, { pos: AWAY, hero: true })];
       const members = pair.map((e) => {
@@ -537,6 +541,8 @@ const theFight = (): Part[] => (fight ??= fightParts());
  */
 async function buildAhead(parts: Part[], handOver = false): Promise<void> {
   for (const part of parts) {
+    // (a foe whose pieces are still being sculpted is left to its warm-up, which waits for them: never the lobby)
+    if (part.pieces && !part.pieces.come()) continue;
     await painted();
     const built = part.built ??= part.build();
     if (!handOver) continue;
@@ -768,7 +774,9 @@ async function warmBuilt(built: Built[], { step, progress, patient, linkingMost,
 /** What of `part`'s build is made ahead (`Part.ahead`), after `next`, where it isn't built yet: a task (or frame) of
  *  its own, its build left the rest. */
 async function aheadOf(part: Part, next: () => Promise<void>): Promise<void> {
-  if (part.built || !part.ahead) return;
+  if (part.built) return;
+  await part.pieces?.ready();
+  if (!part.ahead) return;
   await preloadHeads(heroDetail());
   await next();
   part.ahead();

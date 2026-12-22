@@ -675,6 +675,11 @@ export function noise3(seed: number): (x: number, y: number, z: number) => numbe
 export function mirrorX<G extends Geometry>(g: G): G {
   const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) { p.setX(i, -p.getX(i)); if (n) n.setX(i, -n.getX(i)); }
+  if (g.index) {
+    const corners = g.index.array;
+    for (let at = 0; at + 2 < corners.length; at += 3) [corners[at + 1], corners[at + 2]] = [corners[at + 2], corners[at + 1]];
+    return g;
+  }
   for (let i = 0; i + 2 < p.count; i += 3) for (const a of [p, n, uv]) {
     if (!a) continue;
     for (let c = 0; c < a.itemSize; c++) { const t = a.getComponent(i + 1, c); a.setComponent(i + 1, c, a.getComponent(i + 2, c)); a.setComponent(i + 2, c, t); }
@@ -724,11 +729,26 @@ export class Sculpt {
   private skins = new Map<Node, Map<Material, Geometry[]>>();
   private bones: Node[] = [];
   private noShadow = new Set<Material>();
+  private shared = false;
   private cached: Geometry[] | undefined;
 
   constructor(private kind?: string) {
     this.cached = kind ? CACHE.get(kind) : undefined;
     replaying = !!this.cached;
+  }
+
+  /** The pieces laid from here on keep the corners their triangles share (each piece's index, or one made for it): a
+   *  smooth body's are a quarter of the vertices to hold, to shade and to simplify that its triangles' own corners
+   *  are. Asked for before the first piece: one mesh's pieces are merged all this way or none. */
+  shareCorners(): this {
+    this.shared = true;
+    return this;
+  }
+
+  /** `geo`'s copy as the pieces are merged here: its triangles each with corners of their own, or sharing them. */
+  private cornersOf(geo: Geometry): Geometry {
+    if (this.shared) return geo.index ? geo.clone() : mergeVertices(geo);
+    return geo.index ? geo.toNonIndexed() : geo.clone();
   }
 
   /** add `geo` under `parent` at a position, Euler rotation (XYZ) and scale (number = uniform) */
@@ -737,7 +757,7 @@ export class Sculpt {
     if (this.cached) { this.push(parent, mat, NONE); return this; }
     const sc = typeof scale === 'number' ? _s.setScalar(scale) : _s.set(...scale);
     _m.compose(_v.set(...pos), _q.setFromEuler(_e.set(...rot)), sc);
-    const g = (geo.index ? geo.toNonIndexed() : geo.clone()).applyMatrix4(_m);
+    const g = this.cornersOf(geo).applyMatrix4(_m);
     if (geo.index) geo.dispose();
     // (a piece may give its own blend, b's share at each vertex: a `skinK` attribute)
     // (vertex colours kept for a material that uses them: they merge only with pieces of that material, which carry them too)
@@ -764,7 +784,7 @@ export class Sculpt {
     if (this.cached) { this.pushTo(this.skins, space, mat, NONE); return this; }
     const sc = typeof scale === 'number' ? _s.setScalar(scale) : _s.set(...scale);
     _m.compose(_v.set(...pos), _q.setFromEuler(_e.set(...rot)), sc);
-    const g = (geo.index ? geo.toNonIndexed() : geo.clone()).applyMatrix4(_m);
+    const g = this.cornersOf(geo).applyMatrix4(_m);
     if (geo.index) geo.dispose();
     // (a piece may give its own blend, b's share at each vertex: a `skinK` attribute)
     const own = g.attributes.skinK as Attribute | undefined;
@@ -799,7 +819,7 @@ export class Sculpt {
     let space = a;
     if (this.kind) while (space.parent) space = space.parent;
     if (this.cached) { this.pushTo(this.skins, space, mat, NONE); return this; }
-    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    const g = this.cornersOf(geo);
     if (geo.index) geo.dispose();
     const own = g.attributes.skinK as Attribute;
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv' && (k !== 'color' || !(mat as LitMaterial).vertexColors)) g.deleteAttribute(k);
@@ -819,10 +839,28 @@ export class Sculpt {
     this.pushTo(this.skins, space, mat, g);
     return this;
   }
+  /**
+   * A piece skinned already, its `skinIndex` numbering `joints`, in the root's space with the joints at rest: a
+   * body sculpted whole (models/bodyForm.ts), a cloth hung on several joints. Only a creature's (a `kind`).
+   */
+  body(geo: Geometry, mat: Material, joints: Node[]): this {
+    const ids = joints.map((b) => this.bone(b));
+    let space = joints[0];
+    while (space.parent) space = space.parent;
+    if (this.cached) { this.pushTo(this.skins, space, mat, NONE); return this; }
+    const g = geo.index || this.shared ? this.cornersOf(geo) : geo;
+    if (geo.index) geo.dispose();
+    if (!(mat as LitMaterial).vertexColors) g.deleteAttribute('color');
+    if (!g.attributes.uv) g.setAttribute('uv', floats(new Float32Array(g.attributes.position.count * 2), 2));
+    const bones = g.attributes.skinIndex.array as Float32Array;
+    for (let i = 0; i < bones.length; i++) bones[i] = ids[bones[i]];
+    this.pushTo(this.skins, space, mat, g);
+    return this;
+  }
   /** `skin` on both sides: the piece on the left joints and its mirror image on the right */
   skinPair(geo: Geometry, mat: Material, aL: Node, bL: Node, aR: Node, bR: Node, from: number, to: number,
     pos: [number, number, number] = [0, 0, 0]): this {
-    const mirror = this.cached ? geo.clone() : mirrorX(geo.index ? geo.toNonIndexed() : geo.clone());
+    const mirror = this.cached ? geo.clone() : mirrorX(this.cornersOf(geo));
     this.skin(geo, mat, aL, bL, from, to, pos);
     return this.skin(mirror, mat, aR, bR, from, to, [-pos[0], pos[1], pos[2]]);
   }
