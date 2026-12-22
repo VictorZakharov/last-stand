@@ -6,7 +6,7 @@
 // health goes down until a teammate raises them (or they bleed out); with nobody left standing
 // the run is lost for everyone still in it.
 import { Vec3 } from '../engine/api/index.ts';
-import { readyNextBoss } from './bossReady';
+import { readyNextBoss, sculptNextBoss } from './bossReady';
 import { foeWarm } from './warmup';
 import { G } from '../state';
 import { RUN, COOP, partyScale } from '../data/balance';
@@ -664,6 +664,7 @@ export function showCleared(): void {
   sfx.waveClear();
   // (a timed mode's next wave comes by itself: no choice)
   if (trialOf()) { ui.banner(`Wave ${r.wave} Cleared`, `Wave ${r.wave + 1} of ${TRIAL.gauntlet.waves} next · The clock waits`); return; }
+  sculptNextBoss(r.wave + 1);
   // a player still in gets the choice, which grows out of the wave badge and says it all
   if (G.player.active) ui.showDecision();
   else ui.banner(`Wave ${r.wave} Cleared`);

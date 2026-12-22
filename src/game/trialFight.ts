@@ -12,7 +12,7 @@
 // casts anywhere there (game/trialState.ts).
 import { Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
-import { emit } from '../events';
+import { emit, on } from '../events';
 import { STONE } from '../data/houses/trials';
 import { TRIAL_ARENA, TRIALS_WAVE } from '../data/sunkenTrials';
 import type { RoomId } from '../data/houses';
@@ -32,6 +32,7 @@ import { wonTrial } from './trialsQuest';
 import { updateKeyScene } from './keyScene';
 import { playVictory, updateVictory, endVictory } from './victoryScene';
 import { backFrom } from './rooms';
+import { sculptAhead } from '../entities/models/form/sculpts';
 import { backToChamber, cutShort, onTheWay, riseToDeep, updateRise } from './trialRise';
 import { endIntro, introOn, playIntro, updateIntro } from './trialIntro';
 import { collapseGuardian } from './trialBreak';
@@ -96,6 +97,9 @@ function trialFoe(id: EnemyId, at: Vec3, wave: number): Enemy {
   e.animate(0, G.time, 0);
   return e;
 }
+
+// (his guardians' pieces begun behind his walk up to the stone: he's in their chamber for the trial)
+on('roomShown', (room) => { if (room === 'trials') void sculptAhead(['deepstone', 'sentinel']); });
 
 /** Begin pressed on the stone's card: the trial readied and begun (once at a time, in the chamber alone). */
 export async function beginTrial(): Promise<void> {
