@@ -27,9 +27,11 @@ export function registerHomeStool(index: number, seat: Seat, root: Node, idle: N
 }
 
 /** The home chairs set round the table's middle in the room's frame, the four always out among the room's seats. */
-export function placeHomeWatch(seats: Seat[]): void {
+export function placeHomeWatch(seats: Seat[], x0 = HOME_WORDWATCH.x, z0 = HOME_WORDWATCH.z, yaw = 0): void {
+  home.x = x0;
+  home.z = z0;
   homeStools.forEach(({ seat }, i) => {
-    const a = stoolAngle(i), dx = Math.cos(a), dz = Math.sin(a);
+    const a = stoolAngle(i) - yaw, dx = Math.cos(a), dz = Math.sin(a);
     const x = home.x + dx * 1.09, z = home.z + dz * 1.09;
     seat.ax = seat.bx = seat.circles[0].x = x;
     seat.az = seat.bz = seat.circles[0].z = z;

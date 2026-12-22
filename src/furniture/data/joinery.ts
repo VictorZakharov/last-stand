@@ -5,13 +5,23 @@ export const CURIO_DELIVERY_MS = 2 * 60 * 1000;
 export const DELIVERY_MS = 5 * 60 * 1000;
 export const TABLETOPS = ['Bare', 'Field notes', 'Wildflowers', 'Star dial'] as const;
 export const FINISHES = {
-  floor: ['Honey oak', 'Walnut', 'White oak', 'Flagstone', 'Parquet', 'Check stone'],
-  walls: ['Limewash', 'Sage', 'Terracotta', 'Slate blue', 'Stone', 'Timber', 'Ivory', 'Sand', 'Greige', 'Ash grey', 'Charcoal'],
-  stairs: ['Oak', 'Turned wood', 'Ironwork'],
-  light: ['Firelight', 'Sunrise', 'Moonlight'],
-  colour: ['Claret', 'Peacock', 'Fir green', 'Saffron'],
+  floor: ['Honey oak', 'Walnut', 'White oak', 'Flagstone', 'Parquet', 'Check stone', 'Smoked oak', 'Birch', 'Rosewood', 'Dark parquet', 'Blue slate', 'Jade tile'],
+  walls: ['Limewash', 'Sage', 'Terracotta', 'Slate blue', 'Stone', 'Timber', 'Ivory', 'Sand', 'Greige', 'Ash grey', 'Charcoal', 'Olive', 'Dusty rose', 'Indigo', 'River stone'],
+  stairs: ['Oak', 'Turned wood', 'Ironwork', 'Brass rings', 'Twin spindles'],
+  light: ['Firelight', 'Sunrise', 'Moonlight', 'Candlelight', 'Daylight', 'Dusk'],
+  colour: ['Claret', 'Peacock', 'Fir green', 'Saffron', 'Sapphire', 'Plum', 'Ivory', 'Rose', 'Graphite', 'Mint'],
 };
 export type Finish = keyof typeof FINISHES;
+// Keep saved preset indices stable. Custom colours occupy a separate 24-bit range.
+export const CUSTOM = 0x1000000;
+export const swatches: Record<Finish, number[]> = {
+  floor: [0x9c8067, 0x734334, 0xf7e2be, 0xc0bdb5, 0xd1a77e, 0xdedbd1, 0x554942, 0xffedcf, 0xad6155, 0x725348, 0x718599, 0x82b8a5],
+  walls: [0xc3b9ad, 0x87af98, 0xc17e60, 0x728eb7, 0xe6dbca, 0xab805e, 0xfff8e9, 0xd1b797, 0xb5a99c, 0x929799, 0x545459, 0x969d64, 0xd39791, 0x58618d, 0x8ba2ab],
+  stairs: [0x976038, 0xcc9358, 0x494348, 0xd79f4e, 0x795034],
+  light: [0xffbf75, 0xffe6c5, 0x9fbfff, 0xffa453, 0xfff9ef, 0xe4b2ee],
+  colour: [0x9d213b, 0x15798c, 0x38704c, 0xd29126, 0x31559b, 0x73336d, 0xfff1cf, 0xcc637f, 0x383338, 0x89d6b3],
+};
+export const finishRGB = (key: Finish, value: number) => value >= CUSTOM ? value - CUSTOM : swatches[key][value];
 export type Palette = Partial<Record<Finish, number>>;
 
 function piece(name: string, line: string, w: number, d: number, count: number, rarity: 'magic' | 'rare' | 'epic', top = 0, rug = false) {

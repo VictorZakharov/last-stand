@@ -27,6 +27,9 @@ const item = (id: string) => document.querySelector<HTMLButtonElement>(`#arrange
 const table = () => HOUSE_OBJECTS.find(o => o.id === 'warTable')!;
 const status = () => document.querySelector('#arrange [role=status]')!.textContent;
 const pictures: Pictured[] = [];
+/** The card table put away: the pieces below are dragged over the floor it stands on by default. */
+const CARDS_AWAY = { wordwatch: { x: 0, z: 4, turn: 0, stored: true } };
+let kept: typeof G.profile.furniture;
 const aim = (x: number, z: number, height = .8) => {
   const p = new Vec3(x, height, z).project(G.camera);
   return { x: (1 + p.x) * innerWidth / 2, y: (1 - p.y) * innerHeight / 2 };
@@ -71,6 +74,8 @@ const STATE: Steps = {
     await openCuriosState(lab, false, async () => {
       pictures.push(await lab.screen('homestead-menu'));
     });
+    kept = G.profile.furniture;
+    G.profile.furniture = { at: Date.now(), layout: CARDS_AWAY };
     await lab.clickOn(document.querySelector('#curios .cu-arrange')!);
     const draw = lab.drawing;
     lab.drawing = true;
@@ -84,12 +89,23 @@ const STATE: Steps = {
     };
     const found = await screenShown('arrange', { ...controls, least: 5 }, canary, lab);
     if (canary || found.problems.length) return found;
+    const cards = HOUSE_OBJECTS.find(o => o.id === 'homeWordwatch')!;
+    const cardSeats = () => builtRoom('home').seats.filter(s => s.wordwatch !== undefined).length;
+    writeHome({});
+    if (cards.away?.() || cardSeats() !== 4) found.problems.push('No card table out by default');
+    await lab.step(4);
+    pictures.push(await lab.screen('cards-default'));
+    writeHome(CARDS_AWAY);
+    if (!cards.away?.() || cardSeats()) found.problems.push('Stored Wordwatch still interactive');
+    writeHome({ wordwatch: { x: 0, z: 4, turn: 1 } });
+    if (cards.away?.() || cards.at[1] !== 4 || builtRoom('home').seats.filter(s => s.wordwatch !== undefined).length !== 4)
+      found.problems.push('Wordwatch did not bring its four seats');
     // Test a backed seat and low ottoman through the ordinary sit solver,
     // then restore the draft before the pointer checks.
-    writeHome({});
+    writeHome(CARDS_AWAY);
     const [openX, openZ] = openFloor();
     for (const id of ['sofa', 'bench', 'chaise', 'coral', 'footstool'] as const) {
-      writeHome({ [id]: { x: openX, z: openZ, turn: 2 } });
+      writeHome({ ...CARDS_AWAY, [id]: { x: openX, z: openZ, turn: 2 } });
       const seat = builtRoom('home').seats.find(s => s.outline.some(o => o.root === furnitureNode(id)));
       if (!seat || !seatSpot(seat, openX + 1, openZ, HERO_RADIUS)) found.problems.push('No place to sit on ' + id);
     }
@@ -316,7 +332,7 @@ const STATE: Steps = {
       pictures.push(await lab.screen('stool-aisle'));
       for (let i = 0; i < 4; i++) await lab.clickOn(item('rotate'));
       await lab.step(3);
-      if (!item('save').disabled || !status()?.includes('Reading stool')) found.problems.push('Allowed facing into desk');
+      if (item('save').disabled || !status()?.includes('Reading stool')) found.problems.push('Facing the desk: ' + status());
       pictures.push(await lab.screen('stool-blocked'));
       for (let i = 0; i < 4; i++) await lab.clickOn(item('rotate'));
       await lab.step(3);
@@ -428,6 +444,10 @@ const STATE: Steps = {
       await press('more');
       await press('finish');
       await press('colour');
+      const peacock = [...document.querySelectorAll<HTMLButtonElement>('#arrange .ar-chip')].find(b => b.textContent === 'Peacock');
+      if (!peacock) throw Error('Missing Peacock swatch');
+      await lab.clickOn(peacock);
+      await lab.step(4);
       await press('plans');
       const names = ['Dawn room', 'Reading nook', 'Market day'];
       for (const [i, name] of names.entries()) {
@@ -485,7 +505,11 @@ const STATE: Steps = {
     return found;
   },
   async pictures() { return pictures; },
-  close: closeCuriosState,
+  async close(lab) {
+    G.profile.furniture = kept;
+    saveProfile(G.profile);
+    await closeCuriosState(lab);
+  },
   canary: caught(SCREEN_CANARY),
 };
 export default STATE;

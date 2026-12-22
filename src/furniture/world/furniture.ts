@@ -6,6 +6,7 @@ import { furnishing, furnitureIds, STEP_TURN, type FurnitureId, type Layout, typ
 import { fixtures, fourSeatsFit, level, offset, position, STOOL_FEET, stoolFront, support } from '../game/furniture';
 import type { Room } from '../../world/rooms';
 import { pieces } from './furnitureKit';
+import { placeHomeWatch } from '../../world/wordwatchSeats';
 import { homeBoard } from '../../world/chessTable';
 import { finishHome } from './homeFinishes';
 import { disposeGeometries } from '../../entities/models/rig';
@@ -131,6 +132,14 @@ export function showFurniture(room: Room, layout: Layout): void {
       [c.o.x, c.o.z] = offset(p, c.x, c.z);
       if (p.stored) obstacles.delete(c.o);
       else obstacles.add(c.o);
+    }
+    if (id === 'wordwatch') {
+      const chairs: Room['seats'] = [];
+      placeHomeWatch(chairs, p.x, p.z, p.turn * STEP_TURN);
+      for (const chair of chairs) {
+        if (p.stored) seats.delete(chair);
+        else seats.add(chair);
+      }
     }
     if (id === 'chess') {
       placeChess(p, seats, obstacles);

@@ -94,7 +94,7 @@ villageUse('delivery', {
     if (curios.length) showHomeDecor(arrangementOf(G.profile), true, turnsOf(G.profile));
     if (reducedMotion()) sfx.loot(2);
     floatText(o.at[0], 1.6, o.at[1], names.length === 1 ? names[0] + ' collected' : 'Delivery collected', 'info', 0xffd780);
-    chatNote('Collected ' + names.join(', ') + '. ' + (curios.length ? 'Arrange curios at the Homestead lectern. ' : '')
+    chatNote('Collected ' + names.join(', ') + '. ' + (curios.length ? 'Curios are in storage at the Homestead lectern. ' : '')
       + (furniture.length ? 'Open Arrange Home → Furnish.' : ''));
   },
   shows: () => false,

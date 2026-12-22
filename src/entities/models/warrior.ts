@@ -23,7 +23,7 @@ import { backcloth, fittings, guardHairs, sun } from './warriorDress';
 import { taperTube, plate, edgeTube, strap, belt, buckle, stud, disc, furTuftsSteps, Skirt, SkirtLimbs, armOffThigh, merge, scaleUV, lod, type SurfaceFn, type JointPoint } from './armor';
 import { heroHeads, headSteps, headFor, buildNeck, toGroup, handSkin, HEAD_MM, type HeadSpec } from './head';
 import { NECKLINE_BACK, onTunic, tunicCutSteps, SetInShoulders, type ArmBlend } from './tunic';
-import { buildHand, drawnSkin, poseHand, hold, loosen, closeFist, wrapPoses, readyShutSkinSteps, seat, seatHeld, fistReach, fistTurn, fistOn, gripTurn, bare, handCapsules, SLANT, fistLength } from './hands';
+import { buildHand, drawnSkin, poseHand, hold, loosen, closeFist, wrapPoses, readyShutSkinSteps, seat, seatHeld, fistReach, fistTurn, fistOn, gripTurn, bare as setBareHand, handCapsules, SLANT, fistLength } from './hands';
 import { sheetHeld } from './sheetHold';
 import { axe, greataxe, greatsword, mace, maul, sword, STRIKES_WITH, type WeaponMaterials } from './weapons';
 import { clamp, lerp, mulberry, damp } from '../../util';
@@ -1409,7 +1409,7 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
     for (const o of gloves) o.visible = gloved;
     for (const o of sleeves) o.visible = !gloved;
     for (const f of elbowFur) f.visible = gloved && !fp;
-    bare(handL, !gloved); bare(handR, !gloved);
+    setBareHand(handL, !gloved); setBareHand(handR, !gloved);
     for (const w of offWeapons.values()) { w.group.visible = false; gripL.add(w.group); w.group.position.set(0, 0, 0); }
     sheathed = false;
     offHeld = gear.offWeapon ? offWeapons.get(gear.offWeapon) ?? offWeapons.get('Sword')! : null;
@@ -4568,6 +4568,16 @@ export function* warriorSteps(look: HeadSpec = headFor('warrior')): ModelSteps {
       handR.vis.quaternion.copy(j.handR.quaternion).invert().multiply(_wg[0].setFromAxisAngle(PALM_AXIS, right));
     }
     if (st.giantHands && a?.name === 'punch' && a.form === 3 && st.dead < 0) reachForGrip(handR, st.charge ?? 0, fp);
+    // A seated grip can change to an open hand without a gear change. Restore the
+    // visible mesh for the actual glove or bare fist before bending the wrists.
+    if (st.sit) {
+      for (const hand of [handL, handR]) {
+        hand.vis.visible = true;
+        if (hand.glove.visible !== gloved || !(gloved ? hand.skin : drawnSkin(hand)).visible) {
+          setBareHand(hand, !gloved);
+        }
+      }
+    }
     if (st.sit?.tableTop !== undefined) tableHands(j, st.sit, handL, handR, 0, flaskWant);
     if (st.over) { st.over(); sets.bend(); }
     wrists.L.bend(handL.vis);

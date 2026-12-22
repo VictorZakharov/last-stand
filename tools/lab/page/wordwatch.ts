@@ -26,7 +26,7 @@ import { SCREENS } from './decorMenuText';
 import { builtRoom } from './roomFrame';
 import { goInto, standAt } from './decorStand';
 import { pauseAtTable } from './tablePause';
-import { HOME_WORDWATCH } from '../../../src/data/houses/home';
+import { writeHome } from '../../../src/game/rooms';
 import { villageObject } from '../../../src/game/village';
 import { SEAT, seatSpot } from '../../../src/world/seats';
 import { fillStools, homeSetKept, selectWatch, tableSeat, watchRoom, watchTable } from '../../../src/world/wordwatchSeats';
@@ -722,9 +722,10 @@ function chairShot(lab: Lab, seated: boolean): Pictured {
 
 async function findSet(lab: Lab) {
   await goInto(lab, 'home');
+  const x = 0, z = 4;
+  writeHome({ wordwatch: { x, z, turn: 0 } });
   const item = villageObject('homeWordwatch')!;
   if (item.away?.() || !selectWatch(true)) throw Error('Home table unavailable');
-  const { x, z } = HOME_WORDWATCH;
   if (item.at[0] !== x || item.at[1] !== z) throw Error('Home table away from its spot');
   const chairs = Array.from({ length: 8 }, (_, chair) => ({ chair, id: 'seat-' + chair }));
   fillStools(chairs);

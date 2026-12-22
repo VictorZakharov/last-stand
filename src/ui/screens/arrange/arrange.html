@@ -25,11 +25,17 @@
       </button>
       <div class="ar-orders hidden" id="ar-orders"></div>
       <div class="ar-finishes hidden">
-        <button data-action="floor"></button>
-        <button data-action="walls"></button>
-        <button data-action="stairs"></button>
-        <button data-action="light"></button>
-        <button data-action="colour"></button>
+        <div class="ar-tabs">
+          <button data-action="floor">Floor</button>
+          <button data-action="walls">Walls</button>
+          <button data-action="stairs">Railings</button>
+        </div>
+        <div class="ar-tabs">
+          <button data-action="light">Lighting</button>
+          <button data-action="colour">Fabric</button>
+        </div>
+        <div class="ar-samples"></div>
+        <input class="ar-colour hidden" type="color" aria-label="Custom colour" hidden>
       </div>
       <div class="ar-actions">
         <div class="ar-context">

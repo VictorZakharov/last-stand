@@ -210,7 +210,7 @@ export function keepBox(b: Build, x0: number, z0: number, x1: number, z1: number
 // Each flight and gallery has its own batches so it follows the loft cutaway.
 // Keep the original handrails, posts, stair rise, walking surface and wall.
 function balusters(parent: Node, M: Mats, alongX: boolean) {
-  const styles = [0, 1, 2].map(index => {
+  const styles = [0, 1, 2, 3, 4].map(index => {
     const g = new Node();
     g.userData.railStyle = index;
     g.visible = !index;
@@ -221,6 +221,12 @@ function balusters(parent: Node, M: Mats, alongX: boolean) {
   const brass = new LitMaterial({ color: 0xc78a45, roughness: .34, metalness: .69 });
   const at = (x: number, y: number, z: number, h: number) => {
     box(styles[0], RAIL.baluster, h, RAIL.baluster, x, y, z, M.timber);
+    drum(styles[3], .014, .014, h, x, y, z, black, 8);
+    for (const s of [-1, 1]) {
+      drum(styles[3], .039, .039, .035, x, y + h * .5 + s * .11, z, brass, 12);
+      box(styles[4], .022, h, .022, x + (alongX ? s * .026 : 0), y, z + (alongX ? 0 : s * .026), M.oak);
+    }
+    box(styles[4], alongX ? .086 : .04, .068, alongX ? .04 : .086, x, y + h * .5 - .034, z, brass);
     const stem = styles[1], diamond = styles[2];
     drum(stem, .016, .016, h, x, y, z, M.oak, 8);
     for (const s of [-1, 1]) {
@@ -246,6 +252,9 @@ function balusters(parent: Node, M: Mats, alongX: boolean) {
   return { at, finish };
 }
 
+/** the name of the group a loft railing's balusters stand in */
+export const LOFT_BALUSTERS = 'loft balusters';
+
 /** A railing on the loft's floor from (x0, z0) to (x1, z1): posts at its ends and between, a handrail and a foot rail,
  *  balusters between them. */
 function railing(g: Node, M: Mats, x0: number, z0: number, x1: number, z1: number): void {
@@ -258,7 +267,11 @@ function railing(g: Node, M: Mats, x0: number, z0: number, x1: number, z1: numbe
   }
   beam(g, at(0, LOFT.rail), at(len, LOFT.rail), RAIL.rail[0], RAIL.rail[1], M.oak);
   beam(g, at(0, 0.09), at(len, 0.09), 0.05, 0.05, M.timber);
-  const spindles = balusters(g, M, !!ux);
+  // (in a group of their own: left out of the ground floor's view while arranging, `showBalusters`)
+  const between = new Node();
+  between.name = LOFT_BALUSTERS;
+  g.add(between);
+  const spindles = balusters(between, M, !!ux);
   const n = Math.floor(len / RAIL.gap);
   for (let k = 1; k < n; k++) {
     const t = (k / n) * len;

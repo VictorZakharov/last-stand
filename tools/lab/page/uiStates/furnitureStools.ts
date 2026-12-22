@@ -1,8 +1,9 @@
 // Follow the planned direction even when approached from an angle, using the real E prompt.
 import { Vec3 } from '../../../../src/engine/api/index.ts';
 import { stageCamera } from '../../../../src/core/renderer';
-import { level, position, problem, stoolFront } from '../../../../src/furniture/game/furniture';
+import { hints, level, position, problem, stoolFront } from '../../../../src/furniture/game/furniture';
 import { writeHome } from '../../../../src/game/rooms';
+import type { Layout } from '../../../../src/furniture/data/furniture';
 import { G } from '../../../../src/state';
 import { standAt } from '../decorStand';
 import { everyFrame, furnitureState, inHome, pictures } from '../furniture/uiFurnitureKit';
@@ -14,10 +15,11 @@ const STATE = furnitureState({
     const loft = { x: 1, z: -2.25, turn: 0, loft: true };
     const layout = { stool: loft };
     if (problem(layout)) throw new Error(problem(layout));
-    if (!problem({ stool: { ...loft, turn: 2 } }).includes('Reading stool')) throw new Error('Facing railing allowed');
+    const shut = (tried: Layout, name: string) => !problem(tried) && hints(tried).some(hint => hint.includes(name));
+    if (!shut({ stool: { ...loft, turn: 2 } }, 'Reading stool')) throw new Error('No hint facing the railing');
     const clerk = position({}, 'clerk');
-    if (!problem({ clerk: { ...clerk, turn: 4 } }).includes('Records stool')) throw new Error('Facing desk allowed');
-    if (!problem({ stool: { ...clerk, x: clerk.x - .75 } }).includes('Records stool')) throw new Error('Blocked stool allowed');
+    if (!shut({ clerk: { ...clerk, turn: 4 } }, 'Records stool')) throw new Error('No hint facing the desk');
+    if (!shut({ stool: { ...clerk, x: clerk.x - .75 } }, 'Records stool')) throw new Error('No hint for the blocked stool');
     writeHome(layout);
     const hero = G.player, sit = hero.sitting, sits = hero.sits;
     hero.sits = true;

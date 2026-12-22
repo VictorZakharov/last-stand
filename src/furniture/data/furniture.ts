@@ -3,7 +3,7 @@ import { CATALOGUE, type Palette } from './joinery';
 import { HOME_CASES, HOME_LOFT, HOME_SHELF, HOME_TABLE } from '../../data/decor';
 import { roomAt } from '../../data/houses';
 import { TABLES } from '../../chess/villagers';
-import { HOME_CHEST } from '../../data/houses/home';
+import { HOME_CHEST, HOME_WORDWATCH } from '../../data/houses/home';
 import { WAR_TABLE_AT } from '../../data/houses/records';
 
 export interface Placement { x: number; z: number; turn: number; loft?: boolean; stored?: boolean; top?: number }
@@ -34,6 +34,7 @@ export const FURNITURE = {
   wash: { name: 'Washstand', x: -.1, z: -3.31, w: .6, d: .46, loft: true, store: true },
   war: { name: 'War Table', ...war, w: 2.2, d: 1.5 },
   chess: { store: true, name: 'Chess set', x: TABLES.home.x, z: TABLES.home.z, w: 1.95, d: .88 },
+  wordwatch: { store: true, name: 'Wordwatch table', ...HOME_WORDWATCH, w: 2.84, d: 2.84 },
   round: { store: true, name: 'Round table', x: HOME_TABLE.x, z: HOME_TABLE.z, w: 0.84, d: 0.84 },
   reading: { store: true, name: 'Reading desk', ...desk, z: 2.2 },
   writing: { name: 'Records desk', ...desk, z: hall, store: true },

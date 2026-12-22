@@ -13,7 +13,7 @@ import { designs, type Design } from '../data/joinery';
 import type { Mesh, Node } from '../../engine/api/index.ts';
 import { AHEAD } from '../../engine/pipelinesAside';
 import { perfClock } from '../../core/perfClock';
-import { ordersOf } from '../../loot/decor';
+import { homeOrdersOf } from '../../loot/decor';
 import { G } from '../../state';
 import { furnitureNode, packFurniture, unpacked, unpackFurniture } from '../world/furniture';
 import { askAgain, askBuilt, loadBuilders, stillComing, whenCome } from '../world/furnitureWorker';
@@ -46,7 +46,7 @@ let readFor: { profile: object; orders: object | undefined } | null = null;
 
 /** The designs the slot owns (collected: a receipt of 0) whose pieces aren't built yet. */
 export function ownedUnbuilt(): Design[] {
-  const orders = ordersOf(G.profile);
+  const orders = homeOrdersOf(G.profile);
   return designs.filter((id) => orders[id] === 0 && !unpacked(id));
 }
 
@@ -76,7 +76,7 @@ const sameHomes = (now: object[]): boolean => now.length === homesFor.length && 
 /** The Homestead's room let go (game/roomsAhead.ts): each design built there that the slot no longer owns (sold,
  *  traded, another slot's) let go with it, geometry and all, to be built again by the worker if it's wanted again. */
 export function letFurnitureGo(): void {
-  const orders = ordersOf(G.profile);
+  const orders = homeOrdersOf(G.profile);
   const gone = designs.filter((id) => orders[id] !== 0 && unpacked(id) && packFurniture(id));
   if (!gone.length) return;
   askAgain(gone);

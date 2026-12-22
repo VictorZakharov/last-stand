@@ -6,6 +6,7 @@
 // over one panel. A curio's picture by a card or a marker (`.cu-peek`) and a dragged card's (`.cu-ghost`) are placed by
 // `curios.ts` in window px. The page's `#curios` is its markup, written and listened to there as before. Sizes are px of
 // the lobby's scale. Not drawn: the picked card's and marker's glow, Auto-place's shadow.
+import { reducedMotion } from '../../kit/motion';
 import { homeArt } from '../../homeArt';
 import { guideDoor, guideSeal, ruleLine } from '../../pauseArt';
 import { SHORT, TOUCH, mediaQuery } from '../../controlsSheet';
@@ -326,7 +327,42 @@ const CARDS: Sheet = [
 ];
 
 /** Step 2: the room's walls and their markers. */
+function coals(_: Element, w: number, h: number): Painted {
+  const still = reducedMotion();
+  if (!still) runsOnTheClock();
+  // Reuse a small loop of textures. The masonry, markers and logs stay cached.
+  const frame = still ? 0 : Math.floor(performance.now() / 70) % 32;
+  return {
+    key: 'coals ' + w + 'x' + h + ':' + frame,
+    paint(c) {
+      const t = frame * Math.PI / 16;
+      const glow = c.createRadialGradient(w / 2, h, 0, w / 2, h, h);
+      glow.addColorStop(0, 'rgba(255,148,38,.56)');
+      glow.addColorStop(1, 'rgba(255,92,5,0)');
+      c.fillStyle = glow;
+      c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9; i++) {
+        const x = w * (.19 + (i * 5 % 9) * .077);
+        const y = h - 5, r = w * (i < 5 ? .096 : .056);
+        const rise = h * (1 - Math.abs(x / w - .5)) * (i < 5 ? .73 : .46)
+          * (1 + .17 * Math.sin(3 * t + i * 2) + .11 * Math.cos(7 * t + i));
+        const lean = r * Math.sin(2 * t + i);
+        c.fillStyle = i < 5 ? 'rgba(246,106,12,.77)' : '#ffd16a';
+        c.beginPath();
+        c.moveTo(x - r, y);
+        c.bezierCurveTo(x - r, y - rise * .45, x - lean, y - rise * .55, x + lean, y - rise);
+        c.quadraticCurveTo(x + r * 1.4, y - rise * .33, x + r, y);
+        c.fill();
+      }
+    },
+  };
+}
+
 const ROOM: Sheet = [
+  { at: '.cu-coals', hits: false, paint: coals, box: el => {
+    const style = (el as HTMLElement).style, width = parseFloat(style.width);
+    return { position: 'absolute', inset: [parseFloat(style.top), 'auto', 'auto', parseFloat(style.left)], width, height: width * .52 };
+  } },
   { at: '.cu-room', flex: true, scrolls: true, box: (room, round) => ({ direction: 'row', wrap: true,
     gap: [ROOM_ROW_GAP, 0], ...roomSpread(room, round), overflow: 'scroll', padding: ROOM_PAD,
     height: roomHeight(room) }) },

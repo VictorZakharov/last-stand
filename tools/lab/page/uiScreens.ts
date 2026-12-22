@@ -192,13 +192,13 @@ function gear(): Item[] {
 let stoodAt: { x: number; z: number; facing: number } | null = null;
 
 /** Into house `room`, where he stood kept for `backOutside`. */
-async function intoHouse(lab: Lab, room: RoomId): Promise<void> {
+export async function intoHouse(lab: Lab, room: RoomId): Promise<void> {
   stoodAt ??= { x: G.player.pos.x, z: G.player.pos.z, facing: G.player.facing };
   await goInto(lab, room);
 }
 
 /** Out of the house into the village, back where he stood. */
-async function backOutside(lab: Lab): Promise<void> {
+export async function backOutside(lab: Lab): Promise<void> {
   if (G.arena.room) await goOut(lab);
   if (stoodAt) await standAt(lab, stoodAt.x, stoodAt.z, stoodAt.facing);
   stoodAt = null;
