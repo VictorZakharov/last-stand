@@ -28,8 +28,16 @@ away with a 403 till the relay was deployed again), holds 4 peers a room, caps e
   Such a peer is marked to the games (`hi.fs`, `join.fs`), which take no player of it, and counts in no room's
   players (`fights.players`: a room for two holds its two players and its server). `faults.counted` (the server
   counted) is the lab's canary. Tests: `test/fights.test.mjs`; `lab fightservice` end to end.
+- `gather.mjs`: a message is framed once for everyone it goes to, and in a room of more than `CROWD` (10) peers what
+  a peer is sent is gathered for up to `HOLD` (4 ms) into one write; the first after a quiet `HOLD` goes at once. The
+  bytes are the same frames in the same order: no protocol of its own, and an older page gains as much. Written for
+  each peer apart, that was nearly all the relay's time in a full room. In a Linux container, 32 players and some
+  19,800 messages a second: 334 to 431 ms of CPU a second before, 240 to 263 framed once, 199 held 4 ms (3.7 ms more
+  delay at the middle), 132 to 172 held 8 ms (6.1), and 12 ms no less. A room of 8 cost 122 ms a second held against 92
+  to 106, so a small room isn't. Measure on Linux, as the deploy is: on Windows, whose socket writes are dear and
+  whose timers tick at 15.6 ms, the same change read as 8 to 10 times less.
 - `relay.mjs` uses `ROOM_MOST` for recipient lists too. A Versus leader can address all 63 guests in one update.
   The old limit of eight dropped the update for 55 of them. The 64-player socket test in `test/rooms.test.mjs`
   follows a targeted update with a broadcast so each guest can tell if it missed the first.
 - `startRelay(options)` runs it in-process (the tests and `lab rooms`); run as a script it's the deploy's. `faults` (`anyPassword`, `listPrivate`, `holdLeft`) are the lab's canaries alone, never set by the deploy. Tests: `npm run relay:test` (once: `npm ci --prefix server/relay`), through real sockets; the PR build runs them. Its one secret is `FIGHT_TOKEN` (Dokci's `LS_FIGHT_TOKEN`, optional); the image copies `rooms.mjs`, `agents.mjs`,
-  `fights.mjs` and `heirs.mjs`.
+  `fights.mjs`, `gather.mjs` and `heirs.mjs` (`npm run check:images` fails on one left out).

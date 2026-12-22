@@ -19,6 +19,7 @@ import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { agentRooms, DEFAULT_AGENT_ORIGINS } from './agents.mjs';
 import { fightRooms } from './fights.mjs';
+import { framed, Gather } from './gather.mjs';
 import { heirAmong, powerOf } from './heirs.mjs';
 import {
   addressOf, cardOf, hashPassword, LISTS_PER_MINUTE, listRooms, openingOf, passwordFits, passwordOf, PerMinute, siteOf,
@@ -44,6 +45,10 @@ export function originsFrom(list) {
 /** pages allowed to open a socket (a browser always sends its Origin; anything else is turned away) */
 const DEFAULT_ORIGINS = 'https://last-stand.cc,https://www.last-stand.cc,https://victorzakharov.github.io,https://ls.wellscoped.dev,https://pr-*.ls.wellscoped.dev,https://c-*.ls.wellscoped.dev,http://localhost:5173,http://localhost:5199';
 const ROOM_MAX = 4, ROOMS_MAX = 500, MSG_MAX = 64 * 1024, PING = 20000;
+/** in a room with more peers than `CROWD` (players and fight servers), how long what a peer is sent waits for more, to
+ *  go in one write (gather.mjs; ms). A smaller room is sent too little at once for that to save anything. */
+const HOLD = 4;
+const CROWD = 10;
 /** the most a room opened for more holds (the game says one of over 8 is experimental) */
 export const ROOM_MOST = 64;
 /** each socket's budget: messages and bytes a second, with a burst of two seconds' worth (a game sends ~60 a second) */
@@ -63,11 +68,13 @@ const LEFT = new Set([1000, 1005]);
  * or his way to the relay. `agentOrigins` the pages that may invite an agent (agents.mjs: previews and dev
  * builds, never production's), `agentTtl` how long an invitation's code is good unjoined (ms), `fightToken` the
  * token our fight server proves itself with (fights.mjs; '' none, no server let in), `ping` how often every socket is
- * pinged, one that answered none since the last closed (ms). Resolves to the HTTP server once it listens.
+ * pinged, one that answered none since the last closed (ms), `hold` how long what a peer of a crowded room is sent
+ * is gathered (ms).
+ * Resolves to the HTTP server once it listens.
  */
 export function startRelay({
   port = 0, origins = DEFAULT_ORIGINS, grace = 8000, faults = {}, log = defaultLog,
-  agentOrigins = DEFAULT_AGENT_ORIGINS, agentTtl, fightToken = '', ping = PING,
+  agentOrigins = DEFAULT_AGENT_ORIGINS, agentTtl, fightToken = '', ping = PING, hold = HOLD,
 } = {}) {
   const ORIGINS = originsFrom(origins);
   const agents = agentRooms({ origins: originsFrom(agentOrigins), ttl: agentTtl, faults, log });
@@ -128,7 +135,7 @@ export function startRelay({
       return;
     }
     if (fight) {
-      wss.handleUpgrade(req, socket, head, (ws) => fights.prove(ws, () => {
+      wss.handleUpgrade(req, socket, head, (ws) => fights.prove(Object.assign(ws, { wire: socket }), () => {
         if (rooms.get(key) === room) enter(ws, key, room, id, true);
         else ws.close(4003, 'gone');
       }));
@@ -137,17 +144,25 @@ export function startRelay({
     const asHost = url.searchParams.get('host') === '1';
     // Older clients omit max and still expect four. Only an explicit choice opens a larger village.
     const opening = asHost ? openingOf(url.searchParams, ROOM_MOST) : null;
-    wss.handleUpgrade(req, socket, head, (ws) => arrive(ws, key, id, { site: siteOf(origin), opening, address: addressOf(req) }));
+    wss.handleUpgrade(req, socket, head, (ws) => arrive(Object.assign(ws, { wire: socket }), key, id, { site: siteOf(origin), opening, address: addressOf(req) }));
   });
 
-  function send(peer, msg) { if (peer.ws?.readyState === 1) peer.ws.send(msg); }
-  function others(room, id, msg) { for (const [pid, p] of room.peers) if (pid !== id) send(p, msg); }
+  const gather = new Gather(hold);
+  function pass(peer, frame) {
+    if (peer.ws?.readyState === 1) gather.send(peer.ws.wire, frame, peer.peers.size > CROWD);
+  }
+  function send(peer, msg) { pass(peer, framed(msg)); }
+  function others(room, id, msg) {
+    const frame = framed(msg);
+    for (const [pid, p] of room.peers) if (pid !== id) pass(p, frame);
+  }
   /** A Versus group can name the whole room. Skip the sender and send once per peer. */
   function toEach(peers, id, to, msg) {
+    const frame = framed(msg);
     const named = new Set(to.slice(0, ROOM_MOST).filter((pid) => typeof pid === 'string' && pid !== id));
     for (const pid of named) {
       const p = peers.get(pid);
-      if (p) send(p, msg);
+      if (p) pass(p, frame);
     }
   }
   function deny(ws, why) { ws.send(JSON.stringify({ t: 'denied', why })); ws.close(4003, why); }
@@ -232,7 +247,7 @@ export function startRelay({
       try { peer.ws?.terminate(); } catch { /* */ }
       peer.ws = ws;
     } else {
-      peer = { ws, gone: null, fight };
+      peer = { ws, gone: null, fight, peers };
       peers.set(id, peer);
       others(room, id, JSON.stringify({ t: 'join', p: id, ...(fight ? { fs: 1 } : {}) }));
     }
