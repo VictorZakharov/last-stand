@@ -3,6 +3,7 @@
 // turns them into canvases and textures.
 import { makeFbm, mulberry, clamp, smooth } from '../util';
 import { charcoalSurface } from './charcoal';
+import { needlesSurface, rootWoodSurface } from './rootWood';
 import { shaleSurface } from './shale';
 import { driedHideSurface } from './driedHide';
 import { faceData, type HeadGrid } from '../entities/models/face';
@@ -1104,11 +1105,13 @@ function lavaCrust(): PBRData {
 }
 
 const charcoal = (): PBRData => buildPBR(512, charcoalSurface(), 2.6);
+const rootWood = (): PBRData => buildPBR(256, rootWoodSurface(makeVoronoi(163, 6)), 3);
+const needles = (): PBRData => buildPBR(256, needlesSurface(), 4);
 const shale = (): PBRData => buildPBR(512, shaleSurface(), 2.2);
 const driedHide = (): PBRData => buildPBR(512, driedHideSurface(), 2.4);
 
 /** Every recipe, by name; its arguments are part of what it makes. */
-export const RECIPES = { herringbone, lavaCrust, charcoal, shale, driedHide, cobblestone, ashlar, flagstone, marble, slate, rock, granite, limestone, moss, grunge, wood, boards, floorboards, limewash, hammered, burlap, forestFloor, soil, bark, leather, oiled, skin, wool, felt, mail, cloth, steel, fur, bowWood, face: faceData };
+export const RECIPES = { herringbone, lavaCrust, charcoal, shale, driedHide, cobblestone, ashlar, flagstone, marble, slate, rock, granite, limestone, moss, grunge, wood, rootWood, needles, boards, floorboards, limewash, hammered, burlap, forestFloor, soil, bark, leather, oiled, skin, wool, felt, mail, cloth, steel, fur, bowWood, face: faceData };
 export type RecipeName = keyof typeof RECIPES;
 export type RecipeArgs<N extends RecipeName> = Parameters<(typeof RECIPES)[N]>;
 export const recipeKey = (name: RecipeName, args: readonly unknown[]): string => `${name}(${args.join(',')})`;

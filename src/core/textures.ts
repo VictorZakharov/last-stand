@@ -176,6 +176,9 @@ export const limestone = (seed: number): PBRCanvases => pbrCanvases('limestone',
 export const moss = (seed: number): PBRCanvases => pbrCanvases('moss', seed);
 export const grunge = (): PBRCanvases => pbrCanvases('grunge');
 export const wood = (): PBRCanvases => pbrCanvases('wood');
+/** A living root's skin, and a twig clad in needles: made as the Rootmother's wave loads her (`readyMap`), not at boot. */
+export const rootWood = (): PBRCanvases => pbrCanvases('rootWood');
+export const needles = (): PBRCanvases => pbrCanvases('needles');
 /** Oak boards side by side, a dark line where they meet, along v (the stash's chest). */
 export const boards = (): PBRCanvases => pbrCanvases('boards');
 export const floorboards = (): PBRCanvases => pbrCanvases('floorboards');

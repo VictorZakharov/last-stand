@@ -1,6 +1,7 @@
 // The Rootmother in the game (her data: data/foes/rootmother.ts; her fight: entities/rootmother.ts): her model and her
 // seed pods', the attack effects every game plays (enemyAI.ts `fx`, which co-op guests replay), their ways of fighting
 // and the attacks the battle log names. Loaded at her wave (entities/bosses.ts), her pods with her.
+import { readyMap } from '../../core/textures';
 import { foeAI, foeFx, foeModels, foeModelSteps } from '../foeKit';
 import { foeFrames, foeMoves } from '../foeMoves';
 import { bossList } from '../models/form/lay';
@@ -57,7 +58,7 @@ declare module '../foeKit' {
 declare module '../../types' { interface EnemyAIKinds { rootmother: true; seedpod: true } }
 declare module '../../combat/damage' { interface EnemyAttacks { thorns: true; roots: true; spores: true; branch: true; bramble: true; crush: true } }
 
-export const ready = bossList('rootmother');
+export const ready = Promise.all([bossList('rootmother'), readyMap('rootWood'), readyMap('needles')]).then(() => undefined);
 
 foeModelSteps({ rootmother: rootmotherSteps });
 foeModels({ seedpod: buildSeedPod, bigpod: buildGreatPod });

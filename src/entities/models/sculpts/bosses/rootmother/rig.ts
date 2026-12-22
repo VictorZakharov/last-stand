@@ -142,9 +142,9 @@ function standing(rig: Omit<RootmotherRig, 'stand'>): { on: Node; geometry: Geom
     { on: rig.waist, geometry: moved(shapes.cylinder(0.42, 0.5, 1.1, 12), [0, 0.45, 0]) },
     { on: rig.chest, geometry: moved(shapes.box(1.1, 1, 0.66), [0, 0.42, 0]) },
     { on: rig.neck, geometry: moved(shapes.cylinder(0.15, 0.17, 0.4, 8), [0, 0.1, 0]) },
-    { on: rig.head, geometry: moved(shapes.sphere(0.34, 12, 8), [0, 0.1, 0]) },
-    ...rig.shoulder.map((on) => ({ on, geometry: limb(0.14, UPPER) })),
-    ...rig.elbow.map((on) => ({ on, geometry: limb(0.1, FORE) })),
+    { on: rig.head, geometry: moved(shapes.sphere(1, 12, 8).scale(0.38, 0.5, 0.42), [0, 0.3, -0.02]) },
+    ...rig.shoulder.map((on) => ({ on, geometry: limb(0.17, UPPER) })),
+    ...rig.elbow.map((on) => ({ on, geometry: limb(0.13, FORE) })),
     ...rig.crawlers.map(({ j: on, length }, i) => ({
       on, geometry: moved(shapes.cylinder(ROOTS[i].thick * 0.35, ROOTS[i].thick, length, 7).rotateX(Math.PI / 2),
         [0, 0, length / 2]),

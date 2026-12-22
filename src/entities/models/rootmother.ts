@@ -26,7 +26,7 @@
 // glow's strength, nothing hidden.
 import { Color, DoubleSide, Quat, Vec2, Vec3 } from '../../engine/api/index.ts';
 import { createKit } from '../../core/materials';
-import { bark, grunge, moss, pbrMaterialMaps } from '../../core/textures';
+import { bark, grunge, moss, needles, pbrMaterialMaps, rootWood } from '../../core/textures';
 import { ramp } from './rig';
 import { Sculpt } from './shapes';
 import { glowRamp } from './form/eyes';
@@ -45,9 +45,11 @@ export { BRANCH_LENGTH, NO_SIZE } from './sculpts/bosses/rootmother/rig';
 const DIVE = { down: 1.15, drawn: 0.4, thrust: 0.18 };
 /** her body's size against what it was laid at, about her waist */
 const BODY = 1.16;
+/** how much deeper in her hollow she sits than her waist's joint is laid (m) */
+const SUNK = 0.34;
 /** her arms with her hands on the hollow's rim, and as she lifts them to act (`x` back, less than 0 forward, `z` out,
- *  `el` the elbow's bend, `hand` the wrist's; rad) */
-const RESTING = { x: -0.13, y: -0.01, z: 0.23, el: -1.26, hand: 0.14 };
+ *  `el` the elbow's bend, `hand` the wrist's, `yaw` and `roll` its turn to lay her palm on the rim; rad) */
+const RESTING = { x: 0.15, y: -0.55, z: 0.77, el: -1.43, hand: 0.19, yaw: 0.78, roll: 0.45 };
 const LIFTED = { x: -0.1, z: 0.35, el: -0.35, hand: -0.2 };
 
 /** Her rain's throws, each a share of its action (data/foes/rootmother.ts: the first as its warning ends, one every
@@ -60,55 +62,64 @@ function rainShares(): number[] {
 
 const _q = new Quat(), _x = new Vec3(1, 0, 0);
 
+/** what undoes each map's mean colour (linear), so a surface is its vertices' */
+const BARE = { bark: [44, 55, 74], wood: [4.6, 5.1, 5.5], needles: [2.9, 2.9, 3.7] } as const;
+
 /** Her materials, by the names her pieces give them (sculpts/bosses/rootmother/pieces.ts), and the plain ones her cage
  *  and her burrow are in. */
 function materialsOf(kit: ReturnType<typeof createKit>) {
   const own = { color: 0xffffff, vertexColors: true };
   const barks = pbrMaterialMaps(bark(), 1, 1.8);
   const earth = pbrMaterialMaps(grunge(), 2, 1);
-  // her stump, her roots and her crown, their colours in their vertex colours over the bark's relief
-  // (the bark's own map is dark: its colour brings it back up to the vertices')
+  const fine = pbrMaterialMaps(rootWood(), 1, 1);
+  // her stump, its colours in its vertex colours over the bark's relief (each map's own mean undone in its material's
+  // colour, or the vertices' never show: `BARE`)
+  const stump = kit.rim({
+    ...own, color: new Color(...BARE.bark), roughness: 0.92, map: barks.map, normalMap: barks.normalMap,
+    normalScale: new Vec2(1.4, 1.4),
+  }, 0x90b070, 0.1);
+  stump.userData.triplanar = 0.7;
+  // her roots, her body, her crown: the bark's plates drawn out along each cord (its uv's: form/cords.ts)
   const wood = kit.rim({
-    ...own, color: new Color(14.5, 14.5, 14.5), roughness: 0.92, map: barks.map, normalMap: barks.normalMap,
-      normalScale: new Vec2(1.4, 1.4),
-  }, 0x90b070, 0.14);
-  wood.userData.triplanar = 0.7;
-  // her roots and the branches she throws, in the same bark (in the grain of old wood, its rings lay round each root as
-  // the folds of an elephant's trunk)
+    ...own, color: new Color(...BARE.wood), roughness: 0.86, map: fine.map, normalMap: fine.normalMap,
+    normalScale: new Vec2(1.3, 1.3),
+  }, 0xc0b090, 0.1);
+  // the branches she throws, in old bark
   const root = kit.rim({
-    ...own, color: new Color(19, 19, 19), roughness: 0.9, map: barks.map, normalMap: barks.normalMap,
-      normalScale: new Vec2(1.1, 1.1),
+    ...own, color: new Color(...BARE.bark), roughness: 0.9, map: barks.map, normalMap: barks.normalMap,
+    normalScale: new Vec2(1.1, 1.1),
   }, 0x90b070, 0.14);
   root.userData.triplanar = 0.95;
-  // her own bark: the stump's, its plates smaller on her
-  const hide = kit.rim({
-    ...own, color: new Color(14.5, 14.5, 14.5), roughness: 0.9, map: barks.map, normalMap: barks.normalMap,
-      normalScale: new Vec2(0.9, 0.9),
-  }, 0x90b070, 0.14);
-  hide.userData.triplanar = 1.3;
-  // her head in the same bark, its grain fine and shallow: in the trunk's plates her face's features were lost
+  // her face: old wood's fine rings, drawn out along the grain as it flows round her eyes (`grainMap`)
   const face = kit.rim({
-    ...own, color: new Color(14.5, 14.5, 14.5), roughness: 0.88, map: barks.map, normalMap: barks.normalMap,
-    normalScale: new Vec2(0.5, 0.5),
-  }, 0x9aa860, 0.1);
-  face.userData.triplanar = 0.42;
+    ...own, color: new Color(...BARE.wood), roughness: 0.8, map: fine.map, normalMap: fine.normalMap,
+    normalScale: new Vec2(1.1, 1.1),
+  }, 0xc0b090, 0.12);
+  // what has no grain to show: the old wood deep in her, the dark of her eyes' lids and her mouth, her knuckles
+  const dark = kit.rim({ ...own, roughness: 0.85 }, 0xc0b090, 0.08);
   const leaf = kit.rim({ ...own, roughness: 0.68, side: DoubleSide }, 0x80c050, 0.12);
-  // her hair, tufts of moss over its ropes: smooth, they read as leaves of lettuce
-  const tufts = pbrMaterialMaps(moss(5), 1, 1);
+  // her hair's ropes, clad in needles as a fir's twigs are (their uv's down each: sculpts/bosses/rootmother/hair.ts)
+  const twigs = pbrMaterialMaps(needles(), 1, 1);
   const hair = kit.rim({
+    ...own, color: new Color(...BARE.needles), roughness: 0.8, map: twigs.map, normalMap: twigs.normalMap,
+    normalScale: new Vec2(1.6, 1.6),
+  }, 0x4a6020, 0.05);
+  // moss in tufts: smooth, it read as leaves of lettuce
+  const tufts = pbrMaterialMaps(moss(5), 1, 1);
+  const mossy = kit.rim({
     ...own, roughness: 1, color: new Color(10, 5.6, 5), map: tufts.map, normalMap: tufts.normalMap,
     normalScale: new Vec2(2.4, 2.4),
   }, 0x80c050, 0.16);
-  hair.userData.triplanar = 0.42;
+  mossy.userData.triplanar = 0.42;
   const lit = { ...own, emissive: 0xffffff, emissiveMap: glowRamp() };
   return {
     pieces: {
-      bark: wood, root, hide, face, leaf, moss: hair,
-      eye: kit.std({ ...lit, emissive: 0xd8d840, roughness: 0.2, emissiveIntensity: 1 }),
-      bud: kit.std({ ...lit, emissive: 0xffd050, roughness: 0.5, emissiveIntensity: 1.1 }),
+      bark: stump, wood, root, face, dark, leaf, hair, moss: mossy,
+      eye: kit.std({ ...lit, emissive: 0xb4e010, roughness: 0.3, emissiveIntensity: 0.55 }),
+      bud: kit.std({ ...lit, emissive: 0x80d010, roughness: 0.42, emissiveIntensity: 0.45 }),
       // (a warm amber against her greens: the weak-spot window's colour, `bossKit.weak.edge`)
       heart: kit.std({ ...lit, emissive: 0xff5a14, roughness: 0.5, emissiveIntensity: 0.8 }),
-      // the hollow it hangs in: faint while it's shut, blazing as it opens
+      // the cracks in the wood round it: faint while it's shut, blazing as it opens
       crack: kit.std({ ...lit, emissive: 0xff5a18, roughness: 0.8, emissiveIntensity: 0.4 }),
     },
     rootWood: kit.rim({
@@ -282,7 +293,7 @@ export function* rootmotherSteps(): Generator<void, Model, undefined> {
     const under = Math.min(1, bury.depth / 2);
     waistX += 0.2 * under; headX += 0.3 * under;
     for (const s of arm) { s.x += -0.6 * under; s.z += -0.2 * under; s.el += -0.6 * under; }
-    waist.position.y = WAIST_Y - 1.1 * sag;
+    waist.position.y = WAIST_Y - SUNK - 0.8 * sag;
     waist.rotation.set(waistX, 0, waistZ);
     chest.rotation.x = chestX;
     // (her neck takes its share: turned about her ears alone, her head thrown back came off it)
@@ -296,19 +307,20 @@ export function* rootmotherSteps(): Generator<void, Model, undefined> {
       const s = arm[i], side = i === 0 ? 1 : -1;
       sh.rotation.set(s.x, side * s.y, side * s.z);
       elbow[i].rotation.x = s.el;
-      hand[i].rotation.x = between(RESTING.hand, LIFTED.hand) + Math.sin(t * 0.7 + i) * between(0.015, 0.08);
+      hand[i].rotation.set(between(RESTING.hand, LIFTED.hand) + Math.sin(t * 0.7 + i) * between(0.015, 0.08),
+        side * between(RESTING.yaw, 0), side * between(RESTING.roll, 0));
     });
 
     // her heart's doors open through the window, the heart beating bright (once a second: the flash rule)
     doors.forEach((d, i) => { d.rotation.y = (i === 0 ? 1 : -1) * 0.36 + (i === 0 ? 1 : -1) * 1.3 * open; });
     const beat = Math.max(0, Math.sin(t * Math.PI * 2)) ** 3;
-    heart.scale.setScalar(1 + (0.06 + 0.16 * open) * beat);
-    heartGlow.emissiveIntensity = (0.8 + open * (0.9 + 0.9 * beat) + (late ? 0.4 : 0)) * (1 - sag);
+    heart.scale.setScalar(1 + (0.04 + 0.07 * open) * beat);
+    heartGlow.emissiveIntensity = (1.7 + open * (1.1 + 1.1 * beat) + (late ? 0.4 : 0)) * (1 - sag);
     // (its light through the cracks round it: faint, a beat a second, blazing as it opens)
-    crack.emissiveIntensity = (0.35 + 0.15 * beat + open * (0.45 + 0.35 * beat) + (late ? 0.2 : 0)) * (1 - sag);
+    crack.emissiveIntensity = (0.75 + 0.2 * beat + open * (0.6 + 0.45 * beat) + (late ? 0.2 : 0)) * (1 - sag);
     // (her sap's light in her eyes, quickening as she casts and as she rages)
-    eye.emissiveIntensity = 0.85 * glow * (1 - sag);
-    bud.emissiveIntensity = (1.1 + 0.25 * Math.sin(t * 1.1)) * (1 - sag);
+    eye.emissiveIntensity = 0.55 * glow * (1 - sag);
+    bud.emissiveIntensity = (0.45 + 0.12 * Math.sin(t * 1.1)) * (1 - sag);
   }
 
   return {

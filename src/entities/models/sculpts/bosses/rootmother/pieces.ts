@@ -1,78 +1,87 @@
-// The Rootmother, built whole on her own rig: a second trunk of wound roots with a mother's face in its bark and boughs
-// for arms, moss hanging down her back, risen from a hollow stump whose doors of bark shut on a burning heart.
-import type { Geometry, Node, Vec3Tuple } from '../../../../../engine/api/index.ts';
-import type { BodyForm } from '../../../form/bodyForm';
-import { atRest, boxOf, netPieces, type FormNet, type Pieces } from '../../../form/pieces';
-import { bodyForm, heartwood, mossForm, ropesOf } from './body';
+// The Rootmother, built whole on her own rig: roots wound into a mother's body with a face carved of pale wood, arms of
+// roots, moss for hair and a crown of boughs in bud, risen from a hollow stump whose doors of bark stand before a
+// burning heart.
+import type { Geometry, Node } from '../../../../../engine/api/index.ts';
+import { BodyForm } from '../../../form/bodyForm';
+import { atRest, boxOf, netPieces, type Pieces } from '../../../form/pieces';
+import * as arms from './arms';
 import * as growth from './growth';
-import { eye } from './head';
+import * as hair from './hair';
+import { eye, furrowAt, grainMap, headOf, lines, sap, wrinkled } from './head';
 import { BRANCH_LENGTH, rootmotherRig, ROOTS, type RootmotherRig } from './rig';
-import { rootForm, rootNet } from './roots';
+import { rootJoints, rootWood } from './roots';
 import * as stump from './stump';
+import { WOOD } from './tones';
+import { heartwood, trunkJoints, trunkSap, trunkWood } from './torso';
 
 const SIDES = [1, -1] as const;
-const net = (on: Node[], low: Vec3Tuple, high: Vec3Tuple, side: 1 | -1, cell: number, triangles: number,
-  error: number): FormNet => (
-  { on, box: boxOf(low, high, side), net: { cell, triangles, error } }
-);
 
-/** Her body's nets: her trunk, her arms and hands, her head; and her moss's. */
-function bodyNets(rig: RootmotherRig, laid: () => BodyForm, bones: Node[]): Pieces {
-  const { waist, chest, neck, head, hair, shoulder, elbow, hand } = rig;
-  const limbs = Object.fromEntries(SIDES.flatMap((side, i): [string, FormNet][] => [
-    [`arm${i}`, net([shoulder[i], elbow[i]], [0.3, 2.68, -0.36], [0.95, 4.98, 0.34], side, 0.0205, 2700, 0.0045)],
-    [`hand${i}`, net([hand[i]], [0.12, 1.82, -0.62], [1.08, 2.92, 0.26], side, 0.0145, 2600, 0.003)],
-  ]));
-  return {
-    ...netPieces('hide', bones, laid, {
-      ...limbs,
-      trunk: net([waist, chest, neck, head], [-0.95, 2.4, -0.9], [0.95, 4.93, 0.9], 1, 0.025, 10000, 0.005),
-    }),
-    ...netPieces('face', bones, laid, {
-      head: net([chest, neck, head], [-0.42, 4.9, -0.38], [0.42, 5.98, 0.42], 1, 0.0098, 10000, 0.0018),
-    }),
-    ...netPieces('moss', [head, hair, chest], () => mossForm(rig, [head, hair, chest]), {
-      hair: net([head, hair, chest], [-0.98, 2.85, -0.9], [0.98, 6.0, 0.46], 1, 0.022, 7500, 0.008),
-    }),
+/** Her head: a net of its own, carried by her neck's roots. */
+function headForm({ root, head }: RootmotherRig): BodyForm {
+  const form = new BodyForm(root, [head]);
+  const [at] = atRest(root, head);
+  form.size = 2.6;
+  form.trueSize = true;
+  form.darkest = 0.4;
+  form.pair(head, head, headOf, WOOD);
+  form.lumps = (x, y, z) => wrinkled(x - at.x, y - at.y, z - at.z);
+  form.mottle = (x, y, z, out) => {
+    const dark = 1 - 0.34 * furrowAt(x - at.x, y - at.y, z - at.z);
+    out.set(dark, dark * (0.94 + 0.06 * dark), dark * (0.9 + 0.1 * dark));
   };
+  return form;
 }
 
 /** Her pieces on `rig`. */
 export function sculpt(rig: RootmotherRig = rootmotherRig()): Pieces {
-  const { root, tree, heart, doors, waist, chest, neck, head, hair, shoulder, elbow, hand, held, thrown, crawlers } =
-    rig;
-  const bones = [waist, chest, neck, head, ...shoulder, ...elbow, ...hand];
-  let whole: BodyForm | null = null;
-  const laid = (): BodyForm => whole ??= bodyForm(rig, bones);
-  const [waistAt, chestAt, hairAt] = atRest(root, waist, chest, hair);
-  const on = (material: string, node: Node, make: () => Geometry): Pieces[string] => ({ in: material, on: node, make });
+  const { root, tree, heart, doors, chest, head, hair: hanging, held, thrown } = rig;
+  const [chestAt, hairAt, headAt] = atRest(root, chest, hanging, head);
+  const on = (material: string, node: Node | Node[], make: () => Geometry): Pieces[string] => ({ in: material, on: node, make });
   const pieces: Pieces = {
-    ...bodyNets(rig, laid, bones),
+    trunk: on('wood', trunkJoints(rig), trunkWood),
+    heartwood: on('dark', trunkJoints(rig), heartwood),
+    trunkSap: on('eye', trunkJoints(rig), trunkSap),
+    ...netPieces('face', [head], () => headForm(rig), {
+      head: { on: [head], box: boxOf([-0.5, 5.05, -0.52], [0.5, 6.2, 0.7]), net: { cell: 0.0125, triangles: 9600, error: 0.0024 },
+        mapped: (x, y, z) => grainMap(x - headAt.x, y - headAt.y, z - headAt.z) },
+    }),
     eyes: { in: 'eye', on: head, twin: head, make: eye },
-    woodLow: on('root', waist, () => heartwood(2.65, 3.8, waistAt.y)),
-    woodHigh: on('root', chest, () => heartwood(3.7, 4.62, chestAt.y)),
-    onTrunk: on('leaf', chest, () => growth.onTrunk(laid().fieldOn([waist, chest, neck]), chestAt.y)),
-    inHair: on('leaf', hair, () => growth.inHair(ropesOf(), hairAt)),
-    crown: on('hide', head, growth.crownWood),
+    lines: { in: 'dark', on: head, twin: head, make: lines },
+    faceSap: { in: 'eye', on: head, twin: head, make: sap },
+    onHead: on('hair', head, hair.onHead),
+    cap: on('moss', head, hair.cap),
+    capTufts: on('leaf', head, hair.capTufts),
+    hair: on('hair', hanging, () => hair.hanging(hairAt)),
+    hairNeedles: on('leaf', hanging, () => hair.needles(hairAt)),
+    sprays: on('leaf', hanging, () => hair.sprays(hairAt)),
+    shoulderMoss: on('moss', chest, () => growth.shoulderMoss(chestAt.y)),
+    onShoulders: on('leaf', chest, () => growth.onShoulders(chestAt.y)),
+    crown: on('wood', head, growth.crownWood),
     crownLeaves: on('leaf', head, growth.crownLeaves),
     buds: on('bud', head, growth.buds),
     wall: on('bark', tree, stump.wall),
     hollowFloor: on('moss', tree, stump.hollowFloor),
-    hollow: on('crack', tree, stump.hollow),
+    hollowRoots: on('wood', tree, growth.hollowRoots),
+    hollow: on('wood', tree, stump.hollow),
+    hollowLight: on('crack', tree, stump.hollowLight),
     heart: on('heart', heart, stump.heart),
     ...netPieces('moss', [tree], () => growth.rimMoss(rig), {
-      rimMoss: net([tree], [-2.2, 2.5, -2.2], [2.2, 3.6, 2.2], 1, 0.036, 4200, 0.008),
+      rimMoss: { on: [tree], box: boxOf([-2.2, 2.5, -2.2], [2.2, 3.7, 2.2]), net: { cell: 0.036, triangles: 3200, error: 0.011 } },
     }),
     ivy: on('leaf', tree, growth.ivy),
     ferns: on('leaf', tree, growth.ferns),
     shelves: on('leaf', tree, growth.shelves),
   };
   SIDES.forEach((side, i) => {
+    pieces[`arm${i}`] = on('wood', arms.armJoints(rig, i), () => arms.arm(side));
+    pieces[`hand${i}`] = on('wood', arms.armJoints(rig, i), () => arms.hand(side));
+    pieces[`knuckles${i}`] = on('dark', arms.armJoints(rig, i), () => arms.knuckles(side));
+    pieces[`armSap${i}`] = on('eye', arms.armJoints(rig, i), () => arms.armSap(side));
     pieces[`door${i}`] = on('bark', doors[i], () => stump.door(side));
     pieces[`doorIvy${i}`] = on('leaf', doors[i], () => growth.doorIvy(side));
   });
   ROOTS.forEach((_, i) => {
-    Object.assign(pieces, netPieces('root', [tree, crawlers[i].j], () => rootForm(rig, i), { [`root${i}`]: rootNet(rig, i) }));
+    pieces[`root${i}`] = on('wood', rootJoints(rig, i), () => rootWood(rig, i));
   });
   // the branch grown out of her hand, and those she has thrown
   [held, ...thrown].forEach((joint, i) => {

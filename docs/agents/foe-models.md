@@ -148,16 +148,33 @@ and sculpted with its wave alone (`bossList` in `form/lay.ts`, the boss file's `
 - **What each is and must stay:** the Hollow Colossus a giant of dark rock with violet crystals in his chest and down
   his back; the Elder Thornheart a stern old man of wound roots, his heart in a cage of them; the Bell-Warden a
   cracked bronze bell and the one ghost that holds it up; the Ossuary Cantor a tall skeletal priest under a halo of
-  nine little skulls; the Rootmother a tree grown into a mother's shape, bark from crown to root; the Stag of Ash a
+  nine little skulls; the Rootmother a tree with an old mother's face, wound of roots in a dark stump; the Stag of Ash a
   deer of charcoal with embers in its cracks; the Ossuary Twins a broad skeleton with a tombstone and a thin hooded
   one with a casket; and the Trials' two, the Deepstone Guardian an armoured statue of dark slate edged in gold, his
   Sentinels grey-green stone edged in silver.
-- **She is a tree, never a woman of wood.** Her first remake had skin, lips and a dress of roots (from the owner:
-  "rootmother was a tree before, you made her almost human"). Wound roots up her front to her chin were a beard, her
-  heart in a long slit read as no tree's: it burns in a knothole. In her stump's own tones her arms were lost over it
-  from above: they're paler, but in her face's tone they were a skeleton's. Her sap's light, laid between her roots,
-  was a green plastic lining: it's in her eyes. Her head has the trunk's bark, fine and shallow (its own `triplanar`
-  and half the relief): in the trunk's own plates her nose and mouth were lost.
+- **She is a tree, never a woman of wood, and she is held to her reference** (from the owner: "rootmother was a tree
+  before, you made her almost human", then of the bark lump that followed, "very far from reference", "left is slop,
+  agree?"). She is three woods: the stump's dark plated bark, the pale wound roots of her body, arms and crown
+  (`rootWood` in `core/rootWood.ts`), and moss. One bark over everything lost her over her own stump.
+- **Wound wood is cords** (`form/cords.ts`): each a tube of strands with furrows between them, dark where it lies
+  against another, what is buried in another left out, skinned by where it is. `windings` lays them round a limb,
+  `grooveOf` gives a furrow's line for what runs in it (her sap). A trunk of them over a dark core (`heartwood`) has
+  no gaps to see the sky through.
+- **What read wrong on her, and why.** Grain straight across her mouth: stitched lips (it runs in rings round it).
+  Cheeks full down to the mouth: a smirk from ten metres, whatever the mouth did (cheekbones high, the cheek flat under
+  them). Roots up the front of her neck: a beard. Moss from a parting: a woman's hair. A rope of even thickness, however
+  rough its map: a snake (`TUFT` in `hair.ts`: tufts one out of another). Roots hung over the stump's rim: robed
+  knees. Twigs laid by the same numbers on two sides bent otherwise: they hung in the air (`boughsOf` moves each onto
+  its bough). A face's folds as deep on the nose as on the cheek: corduroy. Print the depths of a face over a grid
+  before filling or cutting it (`onBrow`): guessed, each try was a round.
+- **Her heart is a burl in the wood behind her doors** (`hollow`, `hollowLight` in `stump.ts`): wood burnt dark in
+  the roots' own map, swelling out and rolled over the heart's rim, with only cracks in it alight, and the heart a coal
+  in dark plates. All of it alight,
+  smooth and red, two reviewers read the inside of a throat. Hung before a flat back the heart was a slice of log;
+  ringed round a pale middle, or in a split shaped as an almond, an eye. Look at it open:
+  `npm run foes -- rootmother --act open --close 0,1.75,1.6,2.6`.
+- **Light a line lies in follows the skin it was measured on**: her sap crossed a roll laid on that skin later and came
+  out in dashes.
 - **Plate armour of stone** (`form/armour.ts`, the Guardian and his Sentinels): plates turned round a limb or cut to
   an outline, each a field to chip and carve, their edges knocked pale (`BodyForm.worn`), flat bevelled trims along
   their rims. A round tube for a trim was a cable, and swirls painted on read as clouds: carved bands trace them. A
@@ -203,7 +220,10 @@ and sculpted with its wave alone (`bossList` in `form/lay.ts`, the boss file's `
   (`ERR_INSUFFICIENT_RESOURCES`). `npm run lab -- bosswave --biome crypt --fought 25 --after 3` says how long each
   boss wave waited after Continue, and when its pieces came; `--ab` with neither, the worst case beside main's.
 - **A map made for one boss** is made in a worker as its wave loads (`readyMap` in `core/textures.ts`, the Stag's
-  `charcoal`) and stays out of `PRELOAD`, or every player waits for it at the boot.
+  `charcoal`, the Rootmother's `rootWood` and `needles`) and stays out of `PRELOAD`: every player would wait for it at boot.
+- **A new map's recipe is also named in the fight server's blank ones** (`src/headless/swap/core/pbr.ts`; the typecheck
+  says which is missing): it was no function there, and `npm run fight:build` failed.
+- **A material's glow set by `animate` is the one drawn.** Strengths tuned where the material is made changed nothing.
 - **Review them twice.** A reviewer who had only the pictures failed five of the first six (roots like sausages, a
   mane of planks, a rock giant of clay), after each had looked finished to whoever made it.
 - **`lab winding` before the pictures are taken for good.** The Stag's mane was drawn by its staves' insides, 240 of
