@@ -110,7 +110,7 @@ function valueKey(value: unknown): string {
  *  material it was copied from). Its fields are the API's store (`FIELDS`: its colour, maps, sides...), read beside
  *  its own properties: they're accessors on its class, and read by its own keys alone the parts of every dye of one
  *  kit material were merged under the first one's colour (`lab village --only heroesStillAsOne` close, 0.40%). */
-function lookOf(material: Material): string {
+export function lookOf(material: Material): string {
   const mark = kitMarkOf(material);
   const words = [material.type, mark ? String(idOf(mark)) : '-'];
   const fields = material[FIELDS];

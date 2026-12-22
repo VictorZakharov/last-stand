@@ -312,6 +312,8 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     cameraOutsideHim: async () => (await import('./villageCameraInside')).cameraOutsideHim(lab, options.canary),
     cameraOverFloors: async () => (await import('./villageCameraFloor')).cameraOverFloors(lab, options.canary),
     firesWhereTheyStand: () => firesWhereTheyStand(lab, options.canary),
+    // (loaded as it runs: an A/B's other commit hasn't got the game's module it reads)
+    furnitureLaidAsOne: async () => (await import('./villageFurnitureAsOne')).furnitureLaidAsOne(lab, options.canary),
     heroChosenQuick: () => heroChosenQuick(lab, options.canary),
     heroesBuiltAhead: () => heroesBuiltAhead(lab, options.canary),
     hallBuiltBehind: () => hallBuiltBehind(lab, options.canary),

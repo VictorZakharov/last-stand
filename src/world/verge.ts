@@ -4,6 +4,7 @@ import { Color, DoubleSide, floats, Geometry, LitMaterial, Mesh } from '../engin
 import type { Spot } from '../data/village';
 import { mulberry, TAU } from '../util';
 import { pavedAt, solidAt } from './villagePlan';
+import { walkedPast } from './solids';
 
 type Point = [number, number, number];
 
@@ -70,5 +71,8 @@ export function verge(runs: readonly { line: Spot[]; out: number }[]): Mesh {
   geo.computeVertexNormals();
   const mesh = new Mesh(geo, new LitMaterial({ roughness: 0.93, vertexColors: true, side: DoubleSide }));
   mesh.receiveShadow = true;
+  // (leaves a body brushes through: `lab solids` counts them apart from what's walked through)
+  mesh.name = 'verge';
+  walkedPast(mesh);
   return mesh;
 }

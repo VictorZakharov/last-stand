@@ -14,6 +14,7 @@ import { sketchOf } from './registerSketches';
 import { fineMats, setStone } from './decorKit';
 import { box, BODY, CANDLE, candle, DISPLAY, drum, parchment, writing, type Mats, type Room, type Writing } from './rooms';
 import { COVER, openBook } from './openBook';
+import { standing } from './solids';
 
 /** the desk's height at its middle, its tilt toward the reader (rad), its size; the book's open size */
 const DESK = { y: 0.98, tilt: 0.36, w: 0.52, d: 0.38 };
@@ -164,7 +165,7 @@ export function curiosLectern(room: Room, M: Mats): void {
   box(g, 0.13, 0.02, 0.13, -LEDGE.x, LEDGE.y - 0.02, 0, M.timber);
   drum(g, 0.045, 0.03, 0.02, -LEDGE.x, LEDGE.y, 0, M.brass, 12);
   candle(g, M, -LEDGE.x, LEDGE.y + 0.02, 0, 0.14, CANDLE);
-  // (its footprint its foot's round step, the ledges over a body's knee: between it and the stair's foot a body walks
-  // with the walk planner's margin to spare, Victor's review)
-  room.obstacles.push({ x, z, r: 0.25, h: 1.2 });
+  // (stood round as drawn, its ledges and book with its foot: its foot's round step alone left the ledges walked
+  // through, 13 cm; between it and the stair's foot a body still walks with the walk planner's margin, Victor's review)
+  standing(g, room.group, room.obstacles, { one: true });
 }

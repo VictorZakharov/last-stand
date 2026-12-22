@@ -219,9 +219,9 @@ function worldPoint(): PagePoint {
 /**
  * A right click on what the hero wears and on an inventory item, at the chest (from play: "when using right click to
  * remove/add, it says can only cast skills in training yard, we need to suppress that here"): each is the panels',
- * taking the item off into the inventory and moving it on into the stash (at the chest a right click moves an item
- * between the two stores), and the game takes neither as a press on the world, which casts or says where skills are
- * cast. `canary` presses on the world, which must be read as taken.
+ * taking the item off into the inventory and wearing it again (a right click on a stored piece wears it; Shift moves
+ * it between the stores at the chest, since 57146eb86), and the game takes neither as a press on the world, which
+ * casts or says where skills are cast. `canary` presses on the world, which must be read as taken.
  */
 export async function rightClickIsPanels(lab: Lab, canary: boolean): Promise<LightsChecked> {
   await viewBy(lab, 'top');
@@ -238,14 +238,14 @@ export async function rightClickIsPanels(lab: Lab, canary: boolean): Promise<Lig
     }
     const offTaken = await rightPressTaken(lab, middleOf(part(slotAt)));
     const cameOff = !G.profile.equipped[slot];
-    const back = document.querySelector<HTMLElement>(`#inventory .sitem[data-slot="${slot}"][draggable="true"]`);
-    const stashHeld = G.profile.stash.length;
+    // (the piece taken off, by its own id: the first stored piece of its slot may be another)
+    const back = document.querySelector<HTMLElement>(`#inventory .sitem[data-item="${item.id}"]`);
     const onTaken = back ? await rightPressTaken(lab, middleOf(back)) : false;
-    const moved = G.profile.stash.length === stashHeld + 1;
+    const wornAgain = G.profile.equipped[slot]?.id === item.id;
     const said = (taken: boolean): string => (taken ? 'taken by the game as a press on the world' : 'the panels\' alone');
     const line = `a right click on the worn ${slot}: ${cameOff ? 'came off' : 'still worn'}, ${said(offTaken)}; `
-      + `on an inventory ${slot}: ${moved ? 'moved to the stash' : 'stayed in the inventory'}, ${said(onTaken)}`;
-    const fine = cameOff && moved && !offTaken && !onTaken;
+      + `on it in the inventory: ${wornAgain ? 'worn again' : 'not worn'}, ${said(onTaken)}`;
+    const fine = cameOff && wornAgain && !offTaken && !onTaken;
     return { lines: [line], problems: fine ? [] : [line], caught: null, moments: [] };
   } finally {
     const stored = [...G.profile.inventory, ...G.profile.stash].some((one) => one.id === item.id);
@@ -279,7 +279,8 @@ export async function itemsDragged(lab: Lab, canary: boolean): Promise<LightsChe
     const idle = canary ? null : await timeFrames(lab);
     const worn = middleOf(part(slotAt));
     const off = await dragged(lab, worn, canary ? { x: worn.x + PULL, y: worn.y } : middleOf(part('#inventory')));
-    const cameOff = !G.profile.equipped[slot];
+    // (by its id: let go on a stored piece of its slot, the two swap, that one worn in its place, since b50aba123)
+    const cameOff = G.profile.equipped[slot]?.id !== item.id;
     const leftAfterOff = dragPictures();
     if (canary) {
       const line = `the worn ${slot} let go on its own slot: ${cameOff ? 'came off' : 'still worn'}`;

@@ -16,12 +16,15 @@ export function keepNearOff(place: string, boxes: readonly Box3[]): void {
 /**
  * `camera` moved out level from each of `place`'s posts it stands within `room` m of, taken as the round post its box
  * is drawn round (its half width): the near plane comes no nearer than a hand (`BOOM_NEAR` in core/renderer.ts), and
- * a camera a few centimetres off a column still cut it.
+ * a camera a few centimetres off a column still cut it. Over its top and under its foot the push eases off over
+ * `room` (`heldAt`): it stopped at the top at once, and in the hall's doorway, the boom easing out lifting the camera
+ * past a column's top, it jumped 5 cm back in a frame (`lab village --only cameraBeforeWalls`, "never settling").
  */
 export function keepOffPosts(place: string | undefined, camera: Vec3, room: number): void {
   const boxes = place === undefined ? undefined : posts.get(place);
   for (const box of boxes ?? []) {
-    if (camera.y < box.min.y || camera.y > box.max.y) continue;
+    const held = heldAt(camera.y, box, room);
+    if (held <= 0) continue;
     const x = (box.min.x + box.max.x) / 2;
     const z = (box.min.z + box.max.z) / 2;
     const least = (box.max.x - box.min.x) / 2 + room;
@@ -30,9 +33,15 @@ export function keepOffPosts(place: string | undefined, camera: Vec3, room: numb
     // (straight out from its middle; from the middle itself, any way out)
     const toX = off > 1e-4 ? (camera.x - x) / off : 1;
     const toZ = off > 1e-4 ? (camera.z - z) / off : 0;
-    camera.x = x + toX * least;
-    camera.z = z + toZ * least;
+    camera.x += (x + toX * least - camera.x) * held;
+    camera.z += (z + toZ * least - camera.z) * held;
   }
+}
+
+/** How wholly a camera `y` high is kept off `box`: wholly beside it, none `room` past its top or foot. */
+function heldAt(y: number, box: Box3, room: number): number {
+  const past = Math.max(box.min.y - y, y - box.max.y, 0);
+  return Math.max(0, 1 - past / room);
 }
 
 const _way = new Vec3();

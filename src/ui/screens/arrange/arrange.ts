@@ -15,6 +15,7 @@ import { onTradeChange } from '../../../net/trade';
 import { G } from '../../../state';
 import { floatText } from '../../floaters';
 import { furnitureNode } from '../../../furniture/world/furniture';
+import { holdFurnitureApart } from '../../../furniture/world/furnitureAsOne';
 import { AHEAD } from '../../../engine/pipelinesAside';
 import { dialog } from '../../dialogs';
 import { outline } from '../../overlay/outline';
@@ -92,6 +93,8 @@ function allowed(): boolean {
 export function arrangeHome(section?: 'furniture' | 'finishes' | 'plans'): void {
   if (arranging() || !allowed()) return;
   slot = saveSlot();
+  // (each piece drawn on its own while arranged: any is outlined and dragged)
+  holdFurnitureApart(true);
   G.player.walkTo = null;
   history.push({ legal: furnitureOf(G.profile), loose: new Map() });
   orders = ordersOf(G.profile);
@@ -139,6 +142,7 @@ function close(save = false): void {
     forgetRoomShot();
   }
   // (closed from anywhere, a run's start or a slot's switch too: the room is drawn as saved, never left as the draft)
+  holdFurnitureApart(false);
   writeHome();
   history.length = 0;
   root().classList.add('hidden');

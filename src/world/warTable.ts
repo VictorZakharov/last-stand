@@ -17,6 +17,7 @@ import { buildGlass } from './decor/hourglass';
 import { model as inkwellSet } from './decor/inkwellSet';
 import { model as spyglass } from './decor/spyglass';
 import { box, candle, DISPLAY, drum, type Mats, writing } from './rooms';
+import { standing } from './solids';
 import { buildKnownLands } from './warTableMap';
 import { Kit } from './warTableModels';
 
@@ -228,9 +229,9 @@ function buildPlate(t: Node, M: Mats): void {
   });
 }
 
-/** The war table built into `g` at (x, z), its long sides along x, its near side +z; what keeps bodies off it into
- *  `obstacles`. */
-export function buildWarTable(g: Node, M: Mats, x: number, z: number, obstacles: Obstacle[]): void {
+/** The war table built into `g` at (x, z), its long sides along x, its near side +z; stood round as drawn, its
+ *  circles into `obstacles` (`room`'s floor). */
+export function buildWarTable(g: Node, M: Mats, x: number, z: number, obstacles: Obstacle[], room: Node): void {
   const O = ownMats(), t = new Node();
   t.name = 'war table';
   t.position.set(x, 0, z);
@@ -240,14 +241,7 @@ export function buildWarTable(g: Node, M: Mats, x: number, z: number, obstacles:
   buildKnownLands(t, M, { ...FIELD, sand: WAR_TABLE.sand });
   buildLedges(t, M, O);
   buildPlate(t, M);
-  const { half, deep, top } = WAR_TABLE;
-  // Keep the circles inside the rim. The old centre row extended 0.55 m beyond
-  // both ends, stopping a hero outside the table's interaction radius.
-  const r = deep / 2;
-  for (const side of [-1, 1]) obstacles.push({ x: x + side * (half - r), z, r, h: top });
-  for (const dz of [-r, r]) {
-    for (const dx of [-1, -1 / 3, 1 / 3, 1]) {
-      obstacles.push({ x: x + dx * (half - r), z: z + dz, r, h: top });
-    }
-  }
+  // (its strips of circles reach 9 cm past its rim at most: a centre row once reached 0.55 m past both ends, and
+  // stopped a hero outside the table's interaction radius; typed inside the rim, its corners were walked through)
+  standing(t, room, obstacles);
 }

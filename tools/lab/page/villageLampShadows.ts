@@ -92,26 +92,49 @@ function groundPixels(canvas: Canvas, foot: Vec3): number[] {
   return [...pixels];
 }
 
-/** The share of the ground round `foot` the lamps' shadows darken, seen from the side `turn`: drawn with them and
- *  held off (with `canary`, held off for both). */
-function shadowedFrom(lab: Lab, foot: Vec3, turn: number, canary: boolean,
-  kept: Map<PointLight, number>): number {
-  const mapOn = lampShadowsOn();
-  if (canary) shadowsOff(true, kept, mapOn);
-  const shadowed = drawnFrom(lab, foot, turn).canvas;
-  shadowsOff(true, kept, mapOn);
-  const { canvas: bare, pixels } = drawnFrom(lab, foot, turn);
-  shadowsOff(false, kept, mapOn);
-  const darker = pixels.filter((at) => topLight(shadowed, at) < topLight(bare, at) * (1 - DARKER));
-  return darker.length / Math.max(pixels.length, 1);
+/** the most frames a toggle of the shadows is given to settle: the light cache baked again and every lamp's maps */
+const SETTLE_MOST = 240;
+
+/** Frames drawn till the light cache is baked and no lamp's maps wait to be drawn again. A toggle of
+ *  `rust.cacheShadows` bakes the cache again (its key), and a bake done clears every lamp's maps, drawn again a lamp
+ *  a frame: read a frame after a toggle, lamps 2 to 9 had none yet, and read as casting no shadow. */
+function settled(lab: Lab): void {
+  const bridge = RUST.bridge;
+  if (!bridge) throw new Error('lab: village: the engine is not drawing');
+  const drawing = lab.drawing;
+  lab.drawing = true;
+  try {
+    for (let frame = 0; frame < SETTLE_MOST; frame++) {
+      if (!bridge.lightCacheBaking() && bridge.lampShadowsNow().waiting === 0) return;
+      drawFrame(lab);
+    }
+  } finally {
+    lab.drawing = drawing;
+  }
+  throw new Error(`lab: village: the lamps' shadows still settling after ${SETTLE_MOST} frames`);
 }
 
-/** The share of the ground round lamp `index`'s foot its shadows darken, the most seen from any of `SIDES`. */
-function shadowedRound(lab: Lab, index: number, canary: boolean, kept: Map<PointLight, number>): number {
+/** The ground round a lamp's foot seen from one side: where the camera stood and the pixels it read there. */
+interface Side { foot: Vec3; turn: number }
+
+/** Each of `SIDES` round lamp `index`'s foot. */
+function sidesOf(index: number): Side[] {
   const lamp = G.arena.village.lanterns[index];
   const foot = new Vec3(lamp.x, groundHeight(lamp.x, lamp.z), lamp.z);
-  const turns = Array.from({ length: SIDES }, (_, k) => (k / SIDES) * Math.PI * 2);
-  return Math.max(...turns.map((turn) => shadowedFrom(lab, foot, turn, canary, kept)));
+  return Array.from({ length: SIDES }, (_, k) => ({ foot, turn: (k / SIDES) * Math.PI * 2 }));
+}
+
+/** The light of the ground round a side's foot as drawn from it: each pixel's (kept, not the frame: 40 frames held
+ *  whole were some 330 MB of the page's). */
+function groundLight(lab: Lab, side: Side): number[] {
+  const { canvas, pixels } = drawnFrom(lab, side.foot, side.turn);
+  return pixels.map((at) => topLight(canvas, at));
+}
+
+/** The share of the ground's pixels darker with the shadows (`shadowed`) than without (`bare`), pixel for pixel. */
+function darkerShare(shadowed: number[], bare: number[]): number {
+  const darker = bare.filter((light, k) => shadowed[k] < light * (1 - DARKER));
+  return darker.length / Math.max(bare.length, 1);
 }
 
 /** Every street lamp shadowing the ground round it at midnight, the hero in the hall (none holds a casting light). */
@@ -125,13 +148,28 @@ export async function everyLampCasts(lab: Lab, canary: boolean): Promise<LightsC
   G.player.place(at, 0);
   const shares: number[] = [];
   const mapOn = lampShadowsOn();
+  const last = lanterns.length - 1;
+  const sides = lanterns.map((_, lamp) => sidesOf(lamp));
+  // (each side drawn with the shadows, then all held off once and each drawn bare: two toggles, each settled, where a
+  // toggle a frame baked the light cache 80 times and read each lamp before its maps were drawn again)
+  RUST.bridge?.setLightCacheSync(true);
   try {
     await lab.step(SETTLE);
-    for (let lamp = 0; lamp < lanterns.length; lamp++) {
-      shares.push(shadowedRound(lab, lamp, canary && lamp === lanterns.length - 1, kept));
-    }
+    settled(lab);
+    const shadowed = sides.map((round, lamp) => (canary && lamp === last ? [] : round.map((side) => groundLight(lab,
+      side))));
+    shadowsOff(true, kept, mapOn);
+    settled(lab);
+    // (the canary's lamp read held off both ways)
+    if (canary) shadowed[last] = sides[last].map((side) => groundLight(lab, side));
+    sides.forEach((round, lamp) => {
+      const reads = round.map((side, k) => darkerShare(shadowed[lamp][k], groundLight(lab, side)));
+      shares.push(Math.max(...reads));
+    });
   } finally {
     shadowsOff(false, kept, mapOn);
+    settled(lab);
+    RUST.bridge?.setLightCacheSync(false);
     holdHour(null);
   }
   const line = `every lamp casting: the share of the ground within ${ROUND} m of each street lamp's foot its shadows `

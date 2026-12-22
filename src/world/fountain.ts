@@ -19,6 +19,7 @@ import { streakTexture } from './fallingStreaks';
 import { seeThrough } from '../core/seeThrough';
 import { mulberry } from '../util';
 import type { Obstacle } from '../types';
+import { standing } from './solids';
 import type { Updater } from './props';
 import { BOWL, carvedBasin, carvedTiers, CORNERS, FIRST_CORNER, FOUNTAIN, SPOUT, TOP } from './fountainStone';
 
@@ -147,7 +148,9 @@ export function buildFountain(scene: Node, coping: LitMaterial, obstacles: Obsta
   });
   // Keep the pools, the curtains and the jets in their original blending order.
   for (const still of [surfaces, curtains, streams]) asOne(g, still);
-  obstacles.push({ x: 0, z: 0, r: r + 0.1, h: high, sight: { r: BOWL.r + 0.4, h: TOP.tip }, drawn: [wall] });
+  // (its basin stood round as drawn, its corners in: a circle 10 cm past its sides left each corner 12 cm outside)
+  const [basin] = standing(wall, g, obstacles, { one: true, h: high });
+  Object.assign(basin, { sight: { r: BOWL.r + 0.4, h: TOP.tip }, drawn: [wall] });
   // (the tiers stand taller than the basin stops a body: from play, "fountain should be a valid obstacle for arrows")
   obstacles.push({ x: 0, z: 0, r: BOWL.r + TIERS_PAST, h: TOP.tip, drawn: [tiers] });
   updaters.push((_dt, t) => {

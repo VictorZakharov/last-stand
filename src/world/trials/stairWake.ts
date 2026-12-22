@@ -96,9 +96,13 @@ export interface WakeLook {
 }
 
 /** the gate's lost stones: the east pillar's drums (each this tall) and the arch's stones (its ring's step round, rad,
- *  as the west pillar's springing stones are laid: world/trials/stair.ts), how far the arch's stones lie from the gate
- *  fallen (m), and how high a stone flies over its way home (m) */
-const LOST = { drum: 0.62, step: Math.PI / 14, firstArch: 3, lastArch: 13, spread: 3.2, arc: 1.6 } as const;
+ *  as the west pillar's springing stones are laid: world/trials/stair.ts), how far along the court past the pillars
+ *  they lie fallen and how deep into it (m), and how high a stone flies over its way home (m). Kept to a band by the
+ *  gate: 2.6 m deep, they lay up to the hall's back wall, and stood round as solid (world/solids.ts) they closed the
+ *  court, neither way round the hall reaching the stair (`lab trials`); the lane along the hall stays clear. */
+const LOST = {
+  drum: 0.62, step: Math.PI / 14, firstArch: 3, lastArch: 13, spread: 4.2, deep: 0.5, arc: 1.6,
+} as const;
 /** how many stones the gate has lost: the pillar's two drums and cap, and the arch's from its third on */
 export const LOST_STONES = 3 + LOST.lastArch - LOST.firstArch + 2;
 /** Each lost stone in `w` set down where it lies fallen onto what's under it in `place` (the court's paving, the
@@ -243,7 +247,7 @@ export function buildWake(node: Node, stone: WakeStone, plan: StairPlan): StairW
     // (fallen: lying on its side in the court or the grass beside the gate, turned any way)
     const side = rng() < 0.62 ? 1 : -1;
     const fallen = new Vec3(side * (pillar.out + 0.4 + rng() * LOST.spread), Math.min(w, h) / 2 + 0.02,
-      pillar.up + 0.6 + rng() * 2.6);
+      pillar.up + 0.6 + rng() * LOST.deep);
     const turn = new Vec3(rng() < 0.5 ? Math.PI / 2 : 0, rng() * TAU, (rng() - 0.5) * 0.3);
     const glow = new Mesh(shapes.plane(Math.max(w, h) * 2.2, Math.max(w, h) * 2.2), glowMaterial);
     glow.userData.noBake = glow.userData.noMerge = true;

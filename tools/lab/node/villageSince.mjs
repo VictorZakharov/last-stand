@@ -39,6 +39,11 @@ export const AREAS = [
     files: /^src\/(game\/hall|world\/heroHall|entities\/models\/stillAsOne)\.ts$/,
     checks: /hero|hall|dais|built/i,
   },
+  {
+    name: 'the furniture laid as one',
+    files: /^src\/(furniture\/world\/furnitureAsOne|world\/mergeColours)\.ts$/,
+    checks: /furniture|sweep/i,
+  },
   { name: 'the kept shadows', files: /^src\/world\/(shadowsOnMove|culling)\.ts$/, checks: /shadow/i },
 ];
 

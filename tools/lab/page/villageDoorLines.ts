@@ -146,12 +146,17 @@ const sideOf = (aside: number): string => (aside < 0 ? 'from its left' : 'from i
 const readText = (read: Read): string =>
   `${read.hour} h ${read.aside < 0 ? 'left' : 'right'} ${read.found.top.toFixed(3)} (${percent(read.found.share)} out)`;
 
+/** The rooms with a door of their own in the village: a cottage's (`door`), not one `within` another (walked into
+ *  through its back wall) nor one under no cottage (the chair field's way on the square, the stone chamber's crack
+ *  and the deep under it: read as doors, their patches of the square and the rock failed the check, #1537 and #1286). */
+const DOORED = ROOM_IDS.filter((id) => HOUSES[id].door && !HOUSES[id].within);
+
 /** Each house's door read from afar at each hour and side; its worst pictured. */
 export async function doorsPlainFromAfar(lab: Lab, canary: boolean): Promise<LightsChecked> {
   const lines: string[] = [];
   const problems: string[] = [];
   const moments: Pictured[] = [];
-  const ids = canary ? ROOM_IDS.slice(0, 1) : ROOM_IDS;
+  const ids = canary ? DOORED.slice(0, 1) : DOORED;
   const takeDown = canary ? hangSlivers(ids[0]) : () => {};
   takeFlight();
   try {

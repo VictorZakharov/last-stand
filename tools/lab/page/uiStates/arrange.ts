@@ -33,6 +33,22 @@ const aim = (x: number, z: number, height = .8) => {
 };
 
 // Read the shared flame geometry, not just the candle holder's transform.
+/** how far round a seat tried the floor is open (m): the seat itself, and where he stands to sit on it */
+const OPEN_ROUND = 1.6;
+
+/** A point of the living room's floor with nothing within `OPEN_ROUND` of it, for a seat to be tried on: the seats
+ *  were tried at (1, 1), where a table of the room's (0.75 m round) has stood since, and none had a place to sit on. */
+function openFloor(): [number, number] {
+  for (let z = 2; z >= -3; z -= 0.25) {
+    for (let x = 2; x >= -3; x -= 0.25) {
+      if (G.arena.wall.roomOut(x, z, OPEN_ROUND) <= 0) continue;
+      const clear = G.arena.obstacles.every((o) => o.aloft || Math.hypot(x - o.x, z - o.z) >= o.r + OPEN_ROUND);
+      if (clear) return [x, z];
+    }
+  }
+  throw new Error('lab: arrange: no open floor in the living room to try a seat on');
+}
+
 function litDesk(): boolean {
   const wick = new Vec3(4.18, .93, 1.78).applyMatrix4(furnitureNode('reading').matrixWorld);
   const point = new Vec3();
@@ -70,10 +86,12 @@ const STATE: Steps = {
     if (canary || found.problems.length) return found;
     // Test a backed seat and low ottoman through the ordinary sit solver,
     // then restore the draft before the pointer checks.
+    writeHome({});
+    const [openX, openZ] = openFloor();
     for (const id of ['sofa', 'bench', 'chaise', 'coral', 'footstool'] as const) {
-      writeHome({ [id]: { x: 1, z: 1, turn: 2 } });
+      writeHome({ [id]: { x: openX, z: openZ, turn: 2 } });
       const seat = builtRoom('home').seats.find(s => s.outline.some(o => o.root === furnitureNode(id)));
-      if (!seat || !seatSpot(seat, 2, 1, HERO_RADIUS)) found.problems.push('No place to sit on ' + id);
+      if (!seat || !seatSpot(seat, openX + 1, openZ, HERO_RADIUS)) found.problems.push('No place to sit on ' + id);
     }
     writeHome();
     const rug = problem({ nightWeave: { x: 1, z: -2.12, turn: 0, loft: true } });

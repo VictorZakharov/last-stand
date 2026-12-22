@@ -15,8 +15,9 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { HOUSES, type RoomId } from '../../data/houses';
 import {
   BODY, CANDLE, CROSS_UNDER, DISPLAY, LANTERN, barrel, begin, box, candle, chandelier, drum, framed, hearth, lantern, onWall, rug,
-  writing, keepApart, built, type Build, type Built, type Mats,
+  piece, writing, keepApart, built, type Build, type Built, type Mats,
 } from '../rooms';
+import { standing } from '../solids';
 import { blockGeometry, bookShape, pageHeight, printGeometry } from '../../entities/models/book';
 import { coinGeometry } from '../../entities/models/coin';
 import { gripOf, handTurn, type Ledger, type OdoShop, type ScaleParts, type Thing } from '../../entities/models/odoLife';
@@ -33,7 +34,7 @@ import {
 } from '../shopArms';
 import { dressShopDecor } from '../shopSpots';
 import { buildCurios, curiosTold } from '../curiosBuilt';
-import { SHOP_PACKING, SHOP_TABLE } from '../../data/decor';
+import { SHOP_TABLE } from '../../data/decor';
 import { packingCrates } from '../../furniture/world/packingCrates';
 
 /** how much of the lowest left shelf is left bare for Odo to stock (m) */
@@ -73,13 +74,14 @@ function eastShields(room: Node, frame: Node, M: Mats, A: ArmsMats): void {
 
 /** An armour stand at (x, z), turned `turn`: a harness of plate on its stand (shopArms.ts), settled into a group of
  *  its own. */
-function armourStand(g: Node, M: Mats, A: ArmsMats, x: number, z: number, turn: number): void {
+function armourStand(g: Node, M: Mats, A: ArmsMats, x: number, z: number, turn: number): Node {
   const a = armour(M, A);
   a.name = 'armour stand';
   a.position.set(x, 0, z);
   a.rotation.y = turn;
   g.add(a);
   settle(a);
+  return a;
 }
 
 /** A brass balance scale at (x, y, z), as a merchant's stands: a stepped, weighted base on four feet; a turned post
@@ -461,7 +463,7 @@ function dagger(M: Mats, steel: Material): Node {
  * `SHOP_TABLE`; from play, Kenneth's: "its items should be buyable curios too"), with a price tag by it as on his
  * stands.
  */
-function displayTable(g: Node, M: Mats, tx: number, tz: number): void {
+function displayTable(g: Node, M: Mats, tx: number, tz: number): Node {
   const t = new Node();
   t.position.set(tx, 0, tz);
   g.add(t);
@@ -583,6 +585,7 @@ function displayTable(g: Node, M: Mats, tx: number, tz: number): void {
     pool.position.set(cxc, ON + 0.028, czc);
     t.add(pool);
   }
+  return t;
 }
 
 /** The shop: built into `group`. */
@@ -618,17 +621,19 @@ export function* build(group: Node): Generator<void, Built<MerchantBuilt>, undef
   for (const sx of [-1, 1]) lantern(back, M, sx * 2.6, 2.6, 0, 0, 1, { ...LANTERN, intensity: 6 }, onBracket);
   // --- the counter across the back, Odo behind it: his scale, his ledger, a candle, a tray of stones ---
   const cz = -hz + 1.55, cw = 4.2;
-  box(g, cw, 1.0, 0.6, 0, 0, cz, M.panel);
-  box(g, cw + 0.1, 0.06, 0.7, 0, 1.0, cz, oiledWood());
-  for (let x = -cw / 2 + 0.3; x < cw / 2; x += 0.7) box(g, 0.05, 0.9, 0.04, x, 0.06, cz + 0.31, M.timber);
+  const counter = piece(g, 'counter');
+  box(counter, cw, 1.0, 0.6, 0, 0, cz, M.panel);
+  box(counter, cw + 0.1, 0.06, 0.7, 0, 1.0, cz, oiledWood());
+  for (let x = -cw / 2 + 0.3; x < cw / 2; x += 0.7) box(counter, 0.05, 0.9, 0.04, x, 0.06, cz + 0.31, M.timber);
   // (raised panels between its posts, a plinth at its foot and a moulding under its top)
   for (let x = -cw / 2 + 0.65; x < cw / 2 - 0.3; x += 0.7) {
-    box(g, 0.56, 0.62, 0.02, x, 0.2, cz + 0.305, M.oak);
-    box(g, 0.48, 0.54, 0.012, x, 0.24, cz + 0.318, M.panel);
+    box(counter, 0.56, 0.62, 0.02, x, 0.2, cz + 0.305, M.oak);
+    box(counter, 0.48, 0.54, 0.012, x, 0.24, cz + 0.318, M.panel);
   }
-  box(g, cw + 0.04, 0.08, 0.64, 0, 0, cz, M.timber);
-  box(g, cw + 0.06, 0.03, 0.66, 0, 0.97, cz, M.timber);
-  for (let x = -cw / 2 + 0.3; x <= cw / 2 - 0.3 + 1e-6; x += 0.6) b.obstacles.push({ x, z: cz, r: 0.38, h: 1.06 });
+  box(counter, cw + 0.04, 0.08, 0.64, 0, 0, cz, M.timber);
+  box(counter, cw + 0.06, 0.03, 0.66, 0, 0.97, cz, M.timber);
+  // (stood round as drawn: its row of circles typed by hand left its ends' corners walked through, `lab solids`)
+  standing(counter, g, b.obstacles);
   // (his scale at his right hand, his ledger at his left, both within his reach)
   const ox = 0.1, oz = -hz + 0.85;
   const weighing = scale(g, M, ox - 0.55, 1.06, cz - 0.15);
@@ -659,9 +664,10 @@ export function* build(group: Node): Generator<void, Built<MerchantBuilt>, undef
   // feather duster in a pot at the counter's end, a dagger on the counter to look over ---
   const top = 1.06, near = cz - 0.35;
   const [kx, kz] = [-2.5, -hz + 0.45];
-  crate(g, M, kx, 0, kz, 0.56, 0.42, 0.46, 0.05);
-  crate(g, M, kx, 0.42, kz, 0.5, 0.38, 0.42, -0.08);
-  b.obstacles.push({ x: kx, z: kz, r: 0.36, h: 0.8 });
+  const stock = piece(g, 'stock crates');
+  crate(stock, M, kx, 0, kz, 0.56, 0.42, 0.46, 0.05);
+  crate(stock, M, kx, 0.42, kz, 0.5, 0.38, 0.42, -0.08);
+  standing(stock, g, b.obstacles, { one: true });
   // (a jar held round its belly from the side: his left hand's palm against it, its belly's widest before his palm's
   // middle, his fingers round its front curled only as far as its round. Laid out in his frame, the jar came on the
   // back of his hand, and nearer it into his palm, from the lab: set in his hand's own frame, `JAR_HOLD`. Held from
@@ -715,9 +721,10 @@ export function* build(group: Node): Generator<void, Built<MerchantBuilt>, undef
   const odoUpdaterAt = b.updaters.length;
   // --- the west wall: the weapon rack, a lantern over it; crates by the front ---
   const west = onWall(g, id, 'west');
-  armsRack(g, west, M, A, 0.2);
+  // (stood round as its rack and arms are drawn: three circles 0.65 m out from the wall kept bodies off two of their
+  // places where nothing hung, `lab solids`)
+  standing(armsRack(g, west, M, A, 0.2), g, b.obstacles);
   lantern(west, M, 0.2, 2.45, 0, 0, 1, { ...LANTERN, intensity: 5.5 }, onBracket);
-  for (const z of [-0.9, 0, 0.9]) b.obstacles.push({ x: -hx + 0.3, z, r: 0.35, h: 1.4 });
   lantern(west, M, -(hz - 0.5), 2.3, 0, 0, 1, LANTERN, onBracket);
   // --- the east wall: the hearth, shields over by the back, the armour stand ---
   hearth(g, M, new Vec3(hx, 0, 1.1), -Math.PI / 2, high, b.updaters, b.obstacles);
@@ -725,15 +732,14 @@ export function* build(group: Node): Generator<void, Built<MerchantBuilt>, undef
   eastShields(g, east, M, A);
   lantern(east, M, -1.5, 2.6, 0, 0, 1, { ...LANTERN, intensity: 5 }, onBracket);
   lantern(east, M, hz - 0.5, 2.3, 0, 0, 1, LANTERN, onBracket);
-  armourStand(g, M, A, hx - 0.9, -0.75, -Math.PI / 2 - 0.4);
-  b.obstacles.push({ x: hx - 0.9, z: -0.75, r: 0.35, h: 1.6 });
+  standing(armourStand(g, M, A, hx - 0.9, -0.75, -Math.PI / 2 - 0.4), g, b.obstacles, { one: true });
   // --- the floor: a rug, the display table, a strongbox, crates and barrels by the door ---
   rug(g, M, 0, 0.9, 3.0, 2.0, ['#3a1a2a', '#c09a50', '#1e3a2a'], 59);
   const { x: tx, z: tz } = SHOP_TABLE;
-  displayTable(g, M, tx, tz);
+  const shown = displayTable(g, M, tx, tz);
   // (the shop's goods round its walls and corners, and its two showpieces: merchantWares.ts)
   dressWares(g, M, A, steel, V3(-1.75, top, cz), b.obstacles, b.sides[1].group);
-  b.obstacles.push({ x: tx, z: tz, r: 0.52, h: 0.8 });
+  standing(shown, g, b.obstacles);
   // (a strongbox of oak boards bound in iron, a padlock on its hasp: shopArms.ts)
   const chest = strongbox(M, A, 0.8, 0.5, 0.5);
   chest.name = 'strongbox';
@@ -741,13 +747,12 @@ export function* build(group: Node): Generator<void, Built<MerchantBuilt>, undef
   chest.rotation.y = -0.2;
   g.add(chest);
   settle(chest);
-  b.obstacles.push({ x: 1.7, z: 2.0, r: 0.45, h: 0.5 });
-  const { x, z } = SHOP_PACKING;
-  packingCrates(g);
-  b.obstacles.push({ x, z, r: 0.6, h: 1.0 });
-  barrel(g, M, hx - 0.5, 0, hz - 0.5);
-  barrel(g, M, hx - 1.15, 0, hz - 0.45);
-  b.obstacles.push({ x: hx - 0.8, z: hz - 0.5, r: 0.6, h: 0.8 });
+  standing(chest, g, b.obstacles);
+  standing(packingCrates(g), g, b.obstacles);
+  const barrels = piece(g, 'door barrels');
+  barrel(barrels, M, hx - 0.5, 0, hz - 0.5);
+  barrel(barrels, M, hx - 1.15, 0, hz - 0.45);
+  standing(barrels, g, b.obstacles);
   // (over the rug, short of the counter: over it, from above it hid Odo; centred under the cross beam there and hung
   // from it, as the library's is: between two beams, 0.2 over the ceiling's height, its wheel and candles ran into
   // the one at -0.5, `lab houses`)

@@ -9,10 +9,12 @@
 // command's to hold (`lab merchant`, `lab decor`, `lab tavern`, `lab quest`, `lab coop`): these are its fit at every
 // screen size, and `page paints` reading it whenever `lab ui` runs.
 import { G } from '../../../src/state';
+import { Vec3 } from '../../../src/engine/api/index.ts';
+import { groundHeight } from '../../../src/world/ground';
 import { DECOR, DECOR_IDS, displaySpotObjects, type DecorId } from '../../../src/data/decor';
 import { makeItem } from '../../../src/loot/items';
 import { RARITIES } from '../../../src/data/items';
-import { villageObject } from '../../../src/game/village';
+import { villageObject, villageReport } from '../../../src/game/village';
 import { holdShopClock, shopShows, stockShop } from '../../../src/game/decorShop';
 import { shopDecor } from '../../../src/world/shopDecor';
 import { drinkChoice } from '../../../src/game/drinkChoice';
@@ -27,7 +29,7 @@ import { session } from '../../../src/net/session';
 import { boxOf, elementUnder, kitDrawsItself, seenOf } from './lab';
 import { plantLayout } from './kitPlant';
 import { goInto, goOut, SETTLE, standAt } from './decorStand';
-import type { Lab } from './lab';
+import type { Frame, Lab } from './lab';
 import type { Found, Planted } from './uiKit';
 import type { Item } from '../../../src/types';
 import type { RoomId } from '../../../src/data/houses';
@@ -202,13 +204,24 @@ async function backOutside(lab: Lab): Promise<void> {
   stoodAt = null;
 }
 
+/** how many frames an object stood at may take to come near */
+const NEAR_FRAMES = 10;
+/** how high over its floor an object used is pointed at (m) */
+const AIM_UP = 0.9;
+
 /** The hero stood at the village object `id`'s stand in the room he's in, turned to it, and E pressed. */
 async function useObject(lab: Lab, id: string): Promise<void> {
   const object = villageObject(id);
   if (!object) throw new Error(`lab: ui: no village object "${id}"`);
   const [x, z] = object.stand;
   await standAt(lab, x, z, Math.atan2(object.at[0] - x, object.at[1] - z), undefined, object.floor ?? 0);
-  await lab.step(1, () => ({ keys: ['e'] }));
+  // (the mouse on the object itself: the lab's rests on a point of its own, and at the Homestead's lectern it lay on a
+  // seat behind it, lit, which takes E before any object (`Sitting.takesKey`): its book never opened, and every
+  // curios and Arrange state failed so on main. Then a frame for what's near him to be found)
+  const [atX, atZ] = object.at;
+  const on = (): Frame => ({ aim: new Vec3(atX, groundHeight(atX, atZ) + AIM_UP, atZ) });
+  await lab.until(() => villageReport().near !== null, NEAR_FRAMES, `${id} never came near`, on);
+  await lab.step(1, () => ({ ...on(), keys: ['e'] }));
 }
 
 /** Escape, which a dialog takes first (ui/dialogs.ts), and the frames for it to go. */

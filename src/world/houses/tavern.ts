@@ -8,16 +8,17 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { HOUSES, type RoomId } from '../../data/houses';
 import { boards, pbrMaterialMaps, wood } from '../../core/textures';
 import {
-  banner, barrel, begin, bench, BENCH_SAT, BODY, box, built, type Built, CANDLE, chandelier, CHANDELIER_DROP, DISPLAY,
+  banner, barrel, begin, bench, benchProp, BODY, box, built, type Built, CANDLE, chandelier, CHANDELIER_DROP, DISPLAY,
   framed, hearth, heldCandle, keepApart, lantern, LANTERN, type Mats, onWall, parchment, RIDGE_UNDER, ROOM_LOOK, rug, sign, stool, stoolSeatOf, table,
-  pedestal, writing,
+  pedestal, piece, writing,
 } from '../rooms';
 import { keepPotteryApart, plateShelf, potteryOn } from '../potShelf';
 import { bottles, herbs, mantel, oldBottleDraws } from '../tavernDressing';
 import { buildFinch, type FinchParts } from '../finchPerch';
 import { bread } from '../tavernBread';
 import { barCounter } from '../tavernBar';
-import { lengthSeat } from '../seatKit';
+import { laidProp } from '../propRows';
+import { standing } from '../solids';
 import { registerStool } from '../wordwatchSeats';
 import { mulberry } from '../../util';
 import { TOP_THINGS } from '../tavernTables';
@@ -76,6 +77,8 @@ const PARTY_CANDLE = [0.25, -0.5] as const;
 const CHESS_WHITE = 0.6, CHESS_STOOL = 0.75, CHESS_CANDLE = 0.366, CHESS_BOARD_ROOM = 0.34, CHESS_TAKEN_ROOM = 0.07;
 /** the top of the hearth's mantel shelf (m: `hearth` in rooms.ts, its opening's 1.0 high, 0.35 over it, 0.1 thick) */
 const MANTEL_TOP = 1.45;
+/** how far (m) the kegs keep bodies off past what's drawn of them: the keeper's arm's swing as he walks by */
+const KEG_SWING = 0.2;
 
 /** the tavern's light: as every room's, its sky's share fuller, as the library's is (at the rooms' own, the
  *  walls, the floor and the corners stood near black round the bar's lit shelves, from play, #958: "too dark and
@@ -114,9 +117,9 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   // --- the bar: a counter down the east wall, a shelf of bottles behind it, kegs on a rack ---
   const barX = hx - 1.3, barFrom = -hz + 0.9, barTo = 1.0;
   // (framed and fielded, a thick top with its nosing, a brass foot rail: world/tavernBar.ts)
-  barCounter(g, M, barX, barFrom, barTo, { worn, rim });
-  for (let z = barFrom + 0.3; z < barTo - 0.2; z += 0.8) obstacles.push({ x: barX, z, r: 0.42, h: 1.07 });
-  obstacles.push({ x: barX, z: barTo - 0.2, r: 0.42, h: 1.07 });
+  const bar = piece(g, 'bar');
+  barCounter(bar, M, barX, barFrom, barTo, { worn, rim });
+  standing(bar, g, obstacles);
   // (the keeper's place clear: his cask stands at his left, his mug slides across before him)
   for (const [z, metal] of [[-1.9, false], [-1.4, true], [0.25, false], [0.6, false]] as const) houseCup(g, M, barX - 0.1, 1.07, z, metal);
   // (seats now, perched on at the bar, a ring of a rung round their legs: at 0.72 m his feet reached the floor only with
@@ -130,10 +133,13 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
     b.seats.push({ ...stoolSeatOf(barStool, BAR_STOOL_X, z), faces: { x: 1, z: 0 }, near: 0.06 });
   }
   const east = onWall(g, id, 'east');
+  // (stood round: hung at a chest's height, 30 cm out from the wall, a body walking behind the bar passed through them)
+  const shelves = piece(east, 'bottle shelves');
   for (const y of [1.35, 1.85]) {
-    box(east, 2.6, 0.05, 0.3, -1.0, y - 0.05, 0.15, M.oak);
-    shelfTrim(east, M, -1, y);
+    box(shelves, 2.6, 0.05, 0.3, -1.0, y - 0.05, 0.15, M.oak);
+    shelfTrim(shelves, M, -1, y);
   }
+  standing(shelves, g, obstacles);
   // (every form of bottle, from a stream of their own: one shape in five tints, they read as one bottle copied)
   oldBottleDraws(rng);
   // (where each stands in the room, for the keeper to wipe the real ones)
@@ -142,19 +148,21 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   // (kegs on a rack behind the bar, at its far end)
   // (a quarter metre further into the corner than first built: drawing in the mug at the back counter's end, the
   // keeper's hand went 14 cm into the nearer keg, Kenneth's round 8, `lab tavern`)
-  box(g, 0.7, 0.4, 1.5, hx - 0.4, 0, -hz + 0.85, M.timber);
-  for (const z of [-hz + 0.45, -hz + 1.2]) barrel(g, M, hx - 0.4, 0.4, z, true, Math.PI / 2);
-  // (round its barrels' ends and bellies with his arm's swing: at 0.6, walking past its end behind the bar the
+  const kegs = piece(g, 'kegs');
+  box(kegs, 0.7, 0.4, 1.5, hx - 0.4, 0, -hz + 0.85, M.timber);
+  for (const z of [-hz + 0.45, -hz + 1.2]) barrel(kegs, M, hx - 0.4, 0.4, z, true, Math.PI / 2);
+  // (kept off by his arm's swing past what's drawn: at 0.6 round its middle, walking past its end behind the bar the
   // keeper's hand went 18 cm into a barrel, Kenneth's round 8, `lab tavern`)
-  obstacles.push({ x: hx - 0.4, z: -hz + 0.85, r: 0.8, h: 1.0 });
+  standing(kegs, g, obstacles, { pad: KEG_SWING });
   // (lanterns over the bar)
   lantern(east, M, -2.6, 2.6, 0, 0, 1, BAR_LIGHT);
   lantern(east, M, 0.6, 2.6, 0, 0, 1, BAR_LIGHT);
   // --- Wordwatch. Extra chairs appear between the first four when players join. ---
   const [px, pz] = [-hx + 2.2, -hz + 2.4];
-  pedestal(g, T, px, pz, 1.5, obstacles, TOP - WORN);
-  roundTop(g, T, px, TOP, pz, 0.75, top, band, true);
-  const hearthTable = obstacles[obstacles.length - 1];
+  const party = piece(g, 'party table');
+  pedestal(party, T, px, pz, 1.5, TOP - WORN);
+  roundTop(party, T, px, TOP, pz, 0.75, top, band, true);
+  const [hearthTable] = standing(party, g, obstacles, { one: true });
   for (let k = 0; k < 8; k++) {
     const a = (k < 4 ? Math.PI / 4 : 0) - k * Math.PI / 2, dx = Math.cos(a), dz = Math.sin(a);
     const sx = px + dx * 1.09, sz = pz + dz * 1.09;
@@ -174,20 +182,21 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   const [lx, lz] = [-hx + 1.6, 1.4];
   table(g, T, lx, lz, 0.9, 2.2, obstacles, TOP - WORN);
   supperTable(g, T, lx, TOP, lz, top, band);
+  const benchRows = benchProp(2.0);
   for (const sx of [-1, 1]) {
-    const seat = bench(g, T, lx + sx * 0.75, lz, 2.0, Math.PI / 2), o = { x: lx + sx * 0.75, z: lz, r: 0.2, h: 0.45 };
-    obstacles.push(o);
-    // (along its length, its ends' legs left out)
-    b.seats.push(lengthSeat(o.x, o.z, Math.PI / 2, BENCH_SAT, 0.02, [o], [seat.top], [{ root: seat.group }]));
+    const at = { x: lx + sx * 0.75, z: lz, yaw: Math.PI / 2 };
+    const seat = bench(g, T, benchRows, at.x, at.z, at.yaw);
+    b.seats.push(laidProp(benchRows, at, obstacles, [seat.top], [{ root: seat.group }])!);
   }
   heldCandle(g, M, lx, TOP, lz - 0.2, 0.2, CANDLE, -0.4, true);
   supper(g, M, lx, lz + 0.44);
   for (const [dx, dz] of [[-0.25, 0.6], [0.2, -0.7], [0.25, 0.3]]) houseCup(g, M, lx + dx, TOP, lz + dz, dz < 0);
   TOP_THINGS.push({ x: lx, z: lz - 0.2, room: HELD_CANDLE_ROOM }, ...[[-0.25, 0.6], [0.2, -0.7], [0.25, 0.3]].map(([dx, dz]) => ({ x: lx + dx, z: lz + dz })));
   // --- a small table in the middle, a chessboard on it (world/chessTable.ts) ---
-  pedestal(g, T, 0.3, -0.2, 0.9, obstacles, TOP - WORN);
-  roundTop(g, T, 0.3, TOP, -0.2, 0.45, top, band);
-  const smallTable = obstacles[obstacles.length - 1];
+  const chess = piece(g, 'chess table');
+  pedestal(chess, T, 0.3, -0.2, 0.9, TOP - WORN);
+  roundTop(chess, T, 0.3, TOP, -0.2, 0.45, top, band);
+  const [smallTable] = standing(chess, g, obstacles, { one: true });
   const stools = [0, 2, 1, -1].map((quarter) => {
     const a = CHESS_WHITE + quarter * Math.PI / 2;
     const [sx, sz] = [0.3 + Math.cos(a) * CHESS_STOOL, -0.2 + Math.sin(a) * CHESS_STOOL];
@@ -213,12 +222,14 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   TOP_THINGS.push({ x: cx, z: cz, room: HELD_CANDLE_ROOM }, { x: 0.3, z: -0.2, room: CHESS_BOARD_ROOM },
     ...takenSpots().map((at) => ({ ...at, room: CHESS_TAKEN_ROOM })));
   // --- barrels by the door, the party board beside it ---
-  barrel(g, M, -hx + 0.5, 0, hz - 0.5);
-  barrel(g, M, -hx + 1.15, 0, hz - 0.45);
-  barrel(g, M, -hx + 0.75, 0.8, hz - 0.5, false, 0.4);
-  obstacles.push({ x: -hx + 0.8, z: hz - 0.5, r: 0.7, h: 1.6 });
-  barrel(g, M, hx - 0.45, 0, hz - 0.5);
-  obstacles.push({ x: hx - 0.45, z: hz - 0.5, r: 0.35, h: 0.8 });
+  const stacked = piece(g, 'barrels');
+  barrel(stacked, M, -hx + 0.5, 0, hz - 0.5);
+  barrel(stacked, M, -hx + 1.15, 0, hz - 0.45);
+  barrel(stacked, M, -hx + 0.75, 0.8, hz - 0.5, false, 0.4);
+  standing(stacked, g, obstacles);
+  const lone = piece(g, 'barrel');
+  barrel(lone, M, hx - 0.45, 0, hz - 0.5);
+  standing(lone, g, obstacles);
   // (his flight and song set going on the page: world/roomLives/tavern.ts)
   const finch = buildFinch(east, M, hz - 0.5);
   const board = writing(M, 512, 640, 0.9, 1.12);

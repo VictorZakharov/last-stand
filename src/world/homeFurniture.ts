@@ -17,6 +17,7 @@ import {
 import { cabinet, movable } from '../furniture/world/furnitureKit';
 import { paint, part, tau } from '../furniture/world/joinery/joineryKit';
 import { onWall, box, drum, keepApart, type Mats } from './rooms';
+import { standing } from './solids';
 import { SPINES, lieBook, shelfOfBooks, shelve, type Shelving } from './books';
 import { mulberry } from '../util';
 import type { Obstacle } from '../types';
@@ -73,7 +74,7 @@ function wayMade(group: Node, own: Shelving, M: Mats, id: SpotId): void {
 /** The small round table under the board of bests: a turned pedestal on three feet ending in scrolls on brass pads, an
  *  apron and a moulded top under a velvet cloth falling a hand's breadth over its edge, its hem bound in brass. Its
  *  circle in `obstacles`. */
-function roundTable(g: Node, M: Mats, obstacles: Obstacle[]): void {
+function roundTable(g: Node, M: Mats, obstacles: Obstacle[], room: Node): void {
   const { x, z, radius, top } = HOME_TABLE;
   const cloth = paint().velvet;
   const t = new Node();
@@ -125,8 +126,9 @@ function roundTable(g: Node, M: Mats, obstacles: Obstacle[]): void {
       .rotation.set(0, a, Math.PI / 4, 'YXZ');
   }
   for (const [h, r] of [[.143,.073],[.351,.076],[.598,.056]]) drum(t, r, r, .013, 0, h, 0, M.brass, 20);
-  // (tight to its cloth's hem: a circle wider than it stood in the way between it and the stair, Victor's review)
-  obstacles.push({ x, z, r: radius + 0.02, h: top });
+  // (tight to its cloth's hem as drawn: a circle wider than it stood in the way between it and the stair, Victor's
+  // review)
+  standing(t, room, obstacles, { one: true });
 }
 
 /** A bookcase against the west wall (its frame `west`, x along it, z out of it) at x, `w` wide: its carcass (a plinth,
@@ -234,7 +236,7 @@ function ledgerStacks(g: Node, M: Mats, obstacles: Obstacle[]): void {
 /** Keep each case together with its books, including the rows that make way for curios. */
 export function dressHomeFurniture(b: import('./rooms').Build): void {
   const { g, M, obstacles, rng } = b;
-  movable(b, 'home', 'round', node => roundTable(node, M, obstacles));
+  movable(b, 'home', 'round', node => roundTable(node, M, obstacles, b.g));
   for (const id of ['doorCase', 'trophyCase', 'openShelf'] as const) {
     movable(b, 'home', id, node => {
       const frame = onWall(node, 'home', 'west');
@@ -249,7 +251,7 @@ export function dressHomeFurniture(b: import('./rooms').Build): void {
         node.add(cases);
         shelve(cases, shelving, M.paper);
       }
-      cabinet(b, id, id === 'openShelf' ? HOME_SHELF.high : HOME_CASES.high);
+      cabinet(b, id, id === 'openShelf' ? HOME_SHELF.high : HOME_CASES.high, 'home', node);
     });
   }
   ledgerStacks(g, M, obstacles);

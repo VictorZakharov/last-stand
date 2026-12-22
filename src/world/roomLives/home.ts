@@ -26,7 +26,7 @@ export function life(made: Built<HomeBuilt>): ReturnType<RoomLife> {
   chest.node.rotation.set(0, HOME_CHEST.facing, 0);
   movable(b, 'home', 'chest', node => {
     node.add(chest.node);
-    cabinet(b, 'chest');
+    cabinet(b, 'chest', undefined, 'home', node);
   });
   // (kept out of the room's merge: its lid swings and its hoard rises. Not merged within itself either, which is for
   // what stands still: frozen and merged a material, its lid's wood and iron joined the box's and stayed shut while

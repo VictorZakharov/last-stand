@@ -8,7 +8,7 @@ import { HOME_LOFT, RESTOCK_EVERY } from '../../../../src/data/decor';
 import { houseDoor } from '../../../../src/data/houses';
 import { stageCamera } from '../../../../src/core/renderer';
 import { holdShopClock, shopDay, shopNow } from '../../../../src/game/decorShop';
-import { villageObject } from '../../../../src/game/village';
+import { villageObject, villageReport } from '../../../../src/game/village';
 import { furnitureOf, ordersOf } from '../../../../src/loot/decor';
 import { peekProfile } from '../../../../src/loot/profile';
 import { saveSlot } from '../../../../src/loot/saveSlots';
@@ -90,12 +90,23 @@ class Order {
     await this.lab.step(4);
   }
 
-  /** E pressed for a frame, then `settle` frames. */
-  async pressE(settle: number): Promise<void> {
-    await this.lab.step(1, () => ({ keys: ['e'] }));
-    await this.lab.step(settle);
+  /** E pressed for a frame, then `settle` frames; `on`, the mouse on that point through them (the lab's rests on a
+   *  point of its own, and in the Hall of Records it lay on a seat, lit, which takes E before the cases: on main they
+   *  were never collected). */
+  async pressE(settle: number, on?: Vec3): Promise<void> {
+    const aim = on && { aim: on };
+    await this.lab.step(1, () => ({ ...aim, keys: ['e'] }));
+    await this.lab.step(settle, aim && (() => aim));
+  }
+
+  /** The cases' middle, for the mouse to rest on as E takes them. */
+  cases(): Vec3 {
+    return this.stack().getWorldPosition(new Vec3()).add(new Vec3(0, CASES_UP, 0));
   }
 }
+
+/** how high over the cases' foot the mouse rests on them (m) */
+const CASES_UP = 0.4;
 
 /** On short wide screens Odo shows a whole row. A narrow phone gets a pair at a time. */
 function stockPages(lot: Design[]): Design[][] {
@@ -397,9 +408,12 @@ async function collectEach(order: Order): Promise<boolean> {
   if (ordersOf(profile).trestle === 0) order.fail('Missing cases or automatic pickup');
   await lab.step(45);
   pictures.push(await lab.screen('furniture-crates'));
-  await order.pressE(5);
+  await lab.step(2, () => ({ aim: order.cases() }));
+  await order.pressE(5, order.cases());
   if (order.saved().furnitureOrders?.trestle !== 0 || visible() || order.blocked() || !crates.away?.()) {
-    order.fail('E at the delivery failed to put away the crates and grant the order');
+    const near = villageReport().near;
+    order.fail(`E at the delivery failed to put away the crates and grant the order (near: ${near}, a seat `
+      + `taking E: ${G.player.sitting.takesKey})`);
     return false;
   }
   if (ordersOf(profile).beacon === 0) order.fail('The second order was granted early');
@@ -415,7 +429,8 @@ async function collectEach(order: Order): Promise<boolean> {
   order.checkDrop();
   await standAt(lab, ...crates.stand, -Math.PI / 2);
   if (!visible() || crates.away?.()) order.fail('Second order missing on return');
-  await order.pressE(4);
+  await lab.step(2, () => ({ aim: order.cases() }));
+  await order.pressE(4, order.cases());
   if (ordersOf(profile).beacon !== 0 || visible()) order.fail('Second delivery not collected');
   return true;
 }

@@ -13,7 +13,7 @@ import { rand } from '../../util';
 import { addressing } from '../../audio/speech';
 import { offDuty } from '../../chess/villagers';
 import type { Built, Room } from '../rooms';
-import { CASE_R, libraryHearths, OPEN_HELD, scholarTalk, type LibraryBuilt } from '../houses/library';
+import { libraryHearths, OPEN_HELD, scholarTalk, type LibraryBuilt } from '../houses/library';
 import { buildVault } from '../hollisVault';
 import { scholarRounds, type Rounds, type RoundsRoom } from '../scholarRounds';
 import { liveStudy, study, studyHidden } from '../studyBooks';
@@ -101,7 +101,7 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
   // (a hero's studies take, read and put back their books on Brother Hollis's own beats, his rounds run on the hero:
   // from Kenneth's play, "I want EXACT animation from Hollis, not similar". The room as his, without his table's
   // things, and its obstacles without his body)
-  study.cases = b.obstacles.filter((o) => o.r === CASE_R);
+  study.cases = built.caseAt.map((at) => b.obstacles[at]);
   study.reader = (actor, k, as) => scholarRounds(actor, {
     g, desk, sat, half: [hx, hz], obstacles: b.obstacles.filter((o) => o !== rounds?.body),
     cases: study.cases, shelves: shelfMeshes, stack: [], chair: new Node(),
@@ -116,7 +116,7 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
       desk.add(scholar.root);
       const talk = HOUSE_OBJECTS.find((o) => o.id === 'scholar')!;
       const room: RoundsRoom = {
-        g, desk, sat, half: [hx, hz], obstacles: b.obstacles, cases: b.obstacles.filter((o) => o.r === CASE_R),
+        g, desk, sat, half: [hx, hz], obstacles: b.obstacles, cases: study.cases,
         shelves: shelfMeshes, stack: built.stack, chair: built.chair, held, openHeld, talk, cloth, puff,
         globe: built.globe, openAs, ladder, gift,
       };

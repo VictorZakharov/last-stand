@@ -5,6 +5,7 @@ import { furnishing, type FurnitureId } from '../data/furniture';
 import { roomAt, type RoomId } from '../../data/houses';
 import type { Obstacle } from '../../types';
 import { keepApart, type Build } from '../../world/rooms';
+import { drawnAtHeight, standing } from '../../world/solids';
 import type { Seat } from '../../world/seatKit';
 
 interface Piece {
@@ -45,8 +46,16 @@ export function movable<T>(b: Build, room: RoomId, id: FurnitureId, build: (node
   return value;
 }
 
-/** Tight rows of circles instead of permanent keeps in the wall, which cannot move after sealing. */
-export function cabinet(b: Build, id: FurnitureId, height = id === 'press' ? 1.85 : .88, room: RoomId = 'home'): void {
+/** Circles instead of permanent keeps in the wall, which cannot move after sealing: round `drawn` as it's drawn
+ *  (`standing`, world/solids.ts), or, where it has nothing drawn yet (a piece built as it's first placed), a tight row
+ *  along its footprint. Typed by its footprint, a chest of drawers' and the stash's ends were 11 to 16 cm outside
+ *  every circle, a bookcase's crown 26 cm (`lab solids`). */
+export function cabinet(b: Build, id: FurnitureId, height = id === 'press' ? 1.85 : .88, room: RoomId = 'home',
+  drawn?: Node): void {
+  if (drawn && drawnAtHeight(drawn, b.g)) {
+    standing(drawn, b.g, b.obstacles);
+    return;
+  }
   const { x, z, w, d } = furnishing(id);
   const r = Math.min(w, d) / 2;
   const long = Math.max(w, d) - 2 * r;

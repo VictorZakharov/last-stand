@@ -7,6 +7,7 @@ import { part } from './decorKit';
 import { TABLES } from '../chess/villagers';
 import { box, drum, keepApart, type Build } from './rooms';
 import { chairSeat } from './seatKit';
+import { standing } from './solids';
 import { joinParts, seatWoods } from './stool';
 import { buildChessTable } from './chessTable';
 
@@ -109,8 +110,10 @@ export function gamesTable(b: Build, room: keyof typeof TABLES): void {
       for (const z of [-.251, -.177]) box(slide, .05, .05, .009, 0, .837, z, trim).rotation.z = .785;
     }
     joinParts(slide, [cushion], new Map());
-    const at = { x: base.position.x, z: base.position.z, r: 0.26, h: 1.13, aloft: foot.aloft };
-    obstacles.push(at);
+    // (one circle round it as drawn: 26 cm round its base's middle left its back legs and its seat's corners 10 cm
+    // out of it, `lab solids`)
+    const [at] = standing(slide, b.g, obstacles, { one: true });
+    at.aloft = foot.aloft;
     const seat = chairSeat(at, turn, -0.056, 0, [cushion], [{ root: slide }]);
     seat.entry = { x: at.x, z: at.z + (room === 'home' ? 0.91 : -0.77), slide, rail: merchant ? 0.96 : 1.137 };
     // The aisle under the stair fits a hero, but the path grid's extra clearance
