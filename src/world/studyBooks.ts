@@ -8,6 +8,7 @@ import { openAsOf } from './openBook';
 import type { Shelving } from './shelfSlots';
 import type { Obstacle } from '../types';
 import { HERO_RADIUS } from '../data/balance';
+import { roundTableProp } from '../data/joinery';
 import type { Rounds, RoundsActor, RoundsAs } from './scholarRounds';
 
 /** A reading spot: its table's middle and top (the room's frame, m), and where a hero stands to read there and which
@@ -76,7 +77,7 @@ const openName = (k: number): string => `study open book ${k}`;
  *  (`shelves`), and for each hero who may study at once a closed book and an open one. Returns what a
  *  warm-up's draw must show (a hidden mesh compiles nothing). */
 export function buildStudy(g: Node, M: Mats, obstacles: Obstacle[], parts: StudyParts): void {
-  for (const [x, z] of TABLES) table(g, M, x, z, TABLE.wide, TABLE.wide, obstacles, TABLE.high, true);
+  for (const [x, z] of TABLES) table(g, { ...M }, roundTableProp(TABLE.wide, TABLE.high), x, z, obstacles);
   for (let k = 0; k < STUDY_HEROES; k++) {
     const closed = parts.closed();
     closed.name = closedName(k);

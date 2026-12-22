@@ -28,8 +28,9 @@ import { wovenRug } from './roomRugs';
 import { LAMP_SOFT } from '../core/lamps';
 import { lettered } from '../core/lettered';
 import { mulberry } from '../util';
-import { joinParts, seatWoods, STOOL_R } from './stool';
-import { extentOfRows, meshesOfProp, type Prop } from './propRows';
+import { STOOL_R } from '../data/joinery';
+import { joinParts, seatWoods } from './stool';
+import { drawRows, extentOfRows, type Prop } from './propRows';
 import { bannerGeo, CRYPT_ENV } from './cryptKit';
 import { boxWithUV, staticShadow, type Updater } from './propKit';
 import type { BiomeLook } from './props';
@@ -773,55 +774,24 @@ export function shelveOnWall(g: Node, shelving: Shelving): void {
   shelveAsOne(books, shelving);
 }
 
-/** A round table's foot `w` across and `high` tall, also under the chess table's turned top: drawn into its
- *  table's piece, which is stood round once its top is on (`standing`). */
-export function pedestal(g: Node, M: Mats, x: number, z: number, w: number, high: number): void {
-  drum(g, 0.07, 0.09, high - 0.06, x, 0, z, M.timber, 10);
-  drum(g, w * 0.25, w * 0.3, 0.06, x, 0, z, M.timber, 14);
-}
-
-/** A table on its legs at (x, z), `w` by `d` and `high`, its top oak, a piece of its own in `g`. Its circles,
- *  from what's drawn of it, into `obstacles` (in `g`'s frame), and returned. */
-export function table(g: Node, M: Mats, x: number, z: number, w: number, d: number, obstacles: Obstacle[], high = 0.76,
-  round = false): Obstacle[] {
+/** A table (`prop`, its rows in `data/joinery.ts`) at (x, z), a piece of its own in `g`. Its circles, from what's drawn
+ *  of it, into `obstacles` (in `g`'s frame), and returned. */
+export function table(g: Node, woods: Readonly<Record<string, Material>>, prop: Prop, x: number, z: number, obstacles: Obstacle[],
+  how?: Parameters<typeof standing>[3]): Obstacle[] {
   const t = piece(g, 'table');
-  if (round) {
-    drum(t, w / 2, w / 2, 0.06, x, high - 0.06, z, M.oak, 24);
-    pedestal(t, M, x, z, w, high);
-    return standing(t, g, obstacles);
-  }
-  box(t, w, 0.06, d, x, high - 0.06, z, M.oak);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(t, 0.07, high - 0.06, 0.07, x + sx * (w / 2 - 0.1), 0, z + sz * (d / 2 - 0.1), M.timber);
-  for (const sz of [-1, 1]) box(t, w - 0.24, 0.06, 0.04, x, 0.2, z + sz * (d / 2 - 0.1), M.timber);
-  return standing(t, g, obstacles);
+  drawRows(t, prop, woods, [x, 0, z]);
+  return standing(t, g, obstacles, how);
 }
 
 /** A piece of furniture as built: all of it (outlined as a seat), and its top (what a body sits on). */
 export interface Furniture { group: Node; top: Mesh }
 
-/** A trestle bench `w` long along x, as a joiner builds one (from play, "they will break on first day of service"):
- *  its two ends joined by a stretcher through them, wedged outside each, and an apron along each side under its top;
- *  in the seats' woods (`seatWoods` in stool.ts). Sat on along its top, either side, its ends' legs left out. */
-export function benchProp(w: number): Prop {
-  const end = w / 2 - 0.15;
-  return {
-    texel: 0.5,
-    sat: { sit: 0.02, ends: 0.3 },
-    rows: [
-      { size: [w, 0.06, 0.32], at: [0, 0.42, 0], role: 'seat', wood: 'seat' },
-      { size: [0.06, 0.42, 0.28], at: [end, 0, 0], role: 'leg', wood: 'frame', mirror: 'x' },
-      { size: [0.03, 0.05, 0.025], at: [end + 0.045, 0.12, 0], role: 'rail', wood: 'frame', mirror: 'x' },
-      { size: [w - 0.24, 0.06, 0.022], at: [0, 0.36, 0.13], role: 'rail', wood: 'frame', mirror: 'z' },
-      { size: [end * 2 + 0.12, 0.07, 0.045], at: [0, 0.1, 0], role: 'rail', wood: 'frame' },
-    ],
-  };
-}
-
 /** A bench (`benchProp`) built at (x, z), turned `turn`, its frame joined into a mesh a wood. Its footprint in its own
  *  frame, x along it, from its rows (the room's circles keep bodies off it; the tavern's keeper stood in its length
  *  to take up a mug when its one circle covered its middle alone, Kenneth's round 9, `lab tavern --parts pickups`). */
 export function bench(g: Node, M: Mats, prop: Prop, x: number, z: number, turn = 0): Furniture {
-  const { group: b, top } = meshesOfProp(prop, seatWoods(M));
+  const b = new Node();
+  const top = drawRows(b, prop, seatWoods(M));
   b.position.set(x, 0, z);
   b.rotation.y = turn;
   b.name = 'bench';

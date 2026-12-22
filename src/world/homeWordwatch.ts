@@ -3,12 +3,14 @@ import * as shapes from '../engine/api/shapes/index.ts';
 import { part, turned } from './decorKit';
 import { TABLES } from '../data/tavern';
 import { HOME_WORDWATCH } from '../data/houses/home';
-import { box, drum, keepApart, pedestal, stoolSeatOf, type Build, type Mats } from './rooms';
+import { box, drum, keepApart, stoolSeatOf, type Build, type Mats } from './rooms';
 import { placeHomeWatch, registerHomeStool, stoolAngle } from './wordwatchSeats';
 import { joinParts } from './stool';
 import { woodTint } from './woodTint';
 import { standing, walkedPast } from './solids';
-import { roundTop } from './tavernJoinery';
+import { roundTopRows } from './roundTop';
+import { pedestalRows } from '../data/joinery';
+import { drawRows } from './propRows';
 
 // The ray that seats the hero reads this cushion alone. Crown the centre at
 // the original 48 cm and pull the cloth down around four recessed buttons.
@@ -118,7 +120,6 @@ function homeWordwatch({ M, obstacles }: Build, g: Node): void {
   g.add(table, idle);
   const wood = { ...M, oak: woodTint(M.oak, 0xe9c390), timber: woodTint(M.timber, 0x784533) };
   const cloth = new LitMaterial({ color: 0x244d82, roughness: .92 });
-  pedestal(table, wood, 0, 0, 2 * r, top - .012);
   // A turned base with a blue apron and paired brass fillets.
   drum(table, .115, .26, .19, 0, .055, 0, wood.timber, 12);
   drum(table, .112, .112, .29, 0, .24, 0, wood.oak, 12);
@@ -126,7 +127,8 @@ function homeWordwatch({ M, obstacles }: Build, g: Node): void {
   for (const y of [.24, .5]) drum(table, .13, .13, .026, 0, y, 0, M.brass, 12);
   drum(table, .705, .695, .052, 0, .641, 0, cloth, 64);
   for (const y of [.634, .684]) drum(table, .712, .709, .01, 0, y, 0, M.brass, 64);
-  roundTop(table, wood, 0, top, 0, r, wood.oak, wood.timber, true);
+  drawRows(table, { texel: 0.5, rows: [...pedestalRows(2 * r, top - .012), ...roundTopRows(top, r, true)] },
+    { ...wood, top: wood.oak, band: wood.timber });
   const [base] = standing(table, g, obstacles, { one: true });
   keepApart(table, true);
   // A common back on every card. No deal or private textures until play.

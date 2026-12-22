@@ -155,12 +155,12 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   Without depth, contact shadows trace the steps and doorway behind the Crypt even at full opacity. Check with
   `lab rust --village --hour 12 --view third --at=32.03,-18.47 --turned=-58`. With `--tune air.occlusion=0` the
   outlines vanish even on the broken version. Keep the clear corners out of the depth buffer and the camera fade on.
-- `propRows.ts`: a prop as a table of its parts (#1634's pilot, after `footprint.ts`): each row a box of a size, at a
-  place, in a wood, playing a role (seat, back, leg, rail), mirrored where it has a twin; its geometry, extent,
-  circles, seat and the way it's sat on (away from its back) follow from the rows. The square's settles and the
-  tavern's benches are rows (`SETTLE`, `benchProp`): the tavern's bench kept bodies off by one circle round its
-  middle, its wood 81 cm past it (`lab footprints`), 9 circles from its rows now; the keeper's ways keep him off
-  its box beyond them (`BENCH_WALK`), so they're as they were.
+- `propFaults.ts`, `propFrames.ts`, `propRows.ts`, `roundTop.ts`: a prop as a table of its parts (#1634; the props
+  in `data/joinery.ts`): each row a box, rod, disc, ring or turned piece, in a wood, with a role (seat, back, leg,
+  rail), mirrored where it has twins. Geometry, extent, circles and seat follow. Legs and stretchers come from
+  `propFrames.ts`, off the top they hold up. A new prop goes in `PROPS` of `tools/lab/test/propFaults.test.mjs`: a part
+  that floats, faces in one plane in sight, a tip or an unsittable seat fails there. The keeper's ways keep him
+  off the tavern's benches past their circles (`BENCH_WALK`).
 - `recordsDesk.ts` dresses the Hall of Records table with +z toward the stool. Keep the chamberstick in room coordinates so its moving flame and light stay together. The desk shares the library's scroll geometry and page atlas. See `lab trophies` for both desk angles.
 - `roomContact.ts`, `roomRugs.ts`: the boards and knotted rugs take contact shade from furniture vertices at ground level before merge. The 5 cm grid is temporary. Keep the Homestead opening free of edge shade. Its two halves share the coordinates of the four-metre oak tile. In overhead view the chandelier leaves with its flames, its light stays in the room. Compare with `lab light --biomes village --places records,tavern,library,merchant --views third,top --facings 180`.
 - `roomGhosts.ts`: a house's room's walls each a see-through kind of its own, a ghost as the camera passes it, and what stands free in it one more, opened round him (`docs/agents/village-rooms.md`). A wall's ghost material is a copy, and what counts a room's materials counts what it copies (`ghostOf`: `lab houses` holds the plaster to one). The rooms' kinds took the engine past its 32 (the village 26): it holds 64 now, and a kind past them is given none and drawn whole, so a new set of kinds is counted against it.
