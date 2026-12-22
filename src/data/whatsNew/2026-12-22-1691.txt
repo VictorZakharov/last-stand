@@ -1,0 +1,1 @@
+Browsers without WebGPU load a first visit in seconds, not minutes

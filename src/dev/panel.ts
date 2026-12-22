@@ -158,7 +158,6 @@ export function initPanel(h: DevHooks): void {
   });
   $<HTMLSelectElement>('[data-in=biome]').value = G.arena.biome;
   setFreeCamLabels(true);
-  // Reading the frame's switches while WebGL2 links a shader re-enters the borrowed engine.
   void loadingLeft.then(renderParts);
 }
 

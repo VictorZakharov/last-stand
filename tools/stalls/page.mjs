@@ -260,7 +260,7 @@ export function bootRecording({ mark, stallBlow, stallLobby, blinkExit, blinkFra
 }
 
 /** Whether the fight's programs are warm: the game's mark of it made (`fight warm`, `src/game/warmup.ts`
- *  `warmTheRest`), or a build that warms them before the lobby (one with no fight's loading bar, `#readying`). */
+ *  `warmAfterReveal`), or a build that warms them before the lobby (one with no fight's loading bar, `#readying`). */
 export function fightWarm() {
   return !document.getElementById('readying') || performance.getEntriesByName('fight warm').length > 0;
 }

@@ -12,9 +12,6 @@
 .menu-right { align-self: stretch; }
 .menu-center { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
 #menu .panel { pointer-events: auto; }
-/* (laid out over the loading screen unseen: ui/menus.ts layOutMenuAhead) */
-#menu.ahead { z-index: 101; opacity: .004; }
-#menu.ahead .panel { pointer-events: none; }
 /* the side panel wears the ornamented frame of the full-screen menus (see .pause-box; the village's card, drawn by
    the engine, ui/villageCardPanel.ts, too) */
 .menu-right { @include frame(var(--frame), 0 10px 40px rgba(0,0,0,.8)); }

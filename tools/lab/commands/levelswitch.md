@@ -10,6 +10,6 @@ after the switch settles. Timing skips screenshots because capturing them gives 
 time to compile. Omit `--timed` to see the first and fourth frames on a standard-density display.
 
 - Add `--canary` at 1× to force the other shaders after warm-up. The check must detect new pipeline requests.
-- Use `--webgl2` to time the fallback renderer. The WebGPU counter cannot measure WebGL2 program linking.
+- Use `--webgl2` to time the fallback renderer. Its programs, linked aside, are counted as pipelines are.
 - For the separate dense-screen test use `--boot verylow --stops verylow,high --screen 1280x720@3 --canary`.
   It forces a switch before direct rendering is ready and must detect missing draws.

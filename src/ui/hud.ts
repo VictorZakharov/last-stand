@@ -34,7 +34,7 @@ import { buildsFrenzy, frenzyCap } from '../combat/frenzy';
 import type { Player } from '../entities/player';
 import type { Enemy } from '../entities/enemy';
 import type { Item, SkillDef, SkillKey } from '../types';
-import { statusRowAhead, updateStatusRow } from './statusRow';
+import { updateStatusRow } from './statusRow';
 import { showTarget } from './targetFrame';
 import { TRIAL as guardianTrial } from '../game/trialState';
 import { drawWaveBadge } from './waveBadge';
@@ -247,33 +247,6 @@ export function readyBiomeMinimapArena(id: BiomeId): void {
   c.scale(pixels, pixels);
   readyBiomeArena(id, sharpPixels(c, W), W, W / MINIMAP_METRES, G.arena.obstaclesOf(id));
   c.restore();
-}
-
-/**
- * The run's HUD laid out under the loading screen, its banner with it (hidden again as the lobby is entered, the
- * banner by its own fade): their first raster builds Skia's programs on the GPU process's main thread, and on a
- * first visit the run's first frames after the fight's loading bar held up 285 ms for its 26 (`npm run stalls --
- * --scenario boot`, the frames held up from Start). The status row's icons with it (`statusRowAhead`).
- */
-export function layOutHudAhead(): void {
-  showHud(true);
-  banner('The Last Stand', 'Wave 1');
-  slotsAhead(true);
-  statusRowAhead();
-}
-
-/**
- * Each slot of the bar laid out ahead as a cooldown, a lack of energy and a cast show it (`busy`), or at rest (not):
- * the boot rasters both in turn under the loading screen (the cooldown's sweep first drawn as the hero walked into the
- * yard held a first visit's GPU process 1.1 s, and the bar at rest, rastered ahead in its busy look alone, 0.8 s:
- * `npm run stalls -- --scenario walks`). The next update puts each right.
- */
-export function slotsAhead(busy: boolean): void {
-  for (const slot of slots) {
-    setStyle(slot.cd, '--p', pct(busy ? 0.5 : 0));
-    setText(slot.cdt, busy ? '3' : '');
-    for (const look of ['nomana', 'active', 'busy']) setClass(slot.el, look, busy);
-  }
 }
 
 /** Whether two skill definitions show the same hotbar icon (a weapon-style switch makes fresh `SkillDef` objects via

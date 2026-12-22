@@ -1,5 +1,6 @@
-// WebGPU waits for the actual opening view (sceneReady). The yard's skills follow the reveal
-// in slices, and enemies wait for a fight request. WebGL2 links synchronously under the bar.
+// The boot waits for the actual opening view (sceneReady). The yard's skills follow the reveal
+// in slices, and enemies wait for a fight request. Both backends alike: WebGL2's programs link
+// aside as WebGPU's pipelines compile (engine/webglAside.ts).
 import { painted } from '../world/arena';
 import type { LoadingStep } from '../ui/loadingPace';
 import { AHEAD, handOverPaced, pipelinesOf } from '../engine/pipelinesAside';
@@ -40,7 +41,7 @@ import { riftBoltSamples } from '../fx/riftBolts';
 import { vineSamples } from '../fx/vine';
 import { swingTrailSamples } from '../fx/swingTrail';
 import { groundSamples } from './groundItems';
-import { compileOutline, warmOutline, type OutlineTarget } from '../ui/overlay/outline';
+import { compileOutline, warmOutline } from '../ui/overlay/outline';
 import { pingSamples } from '../ui/ping';
 import { leavesSamples } from '../ui/villageMapLeaves';
 import { buildHallAhead, daisWaiting, hallOpen, heroBuildStep, holdShowcasesUntil, prepareSpareHero } from './hall';
@@ -176,7 +177,7 @@ export async function compileTheBiome(villageFirst = true): Promise<void> {
   G.scene.add(staff, hand);
   // (nothing of the scene is three's to compile ahead; the page let go)
   await nextTask();
-  await handSceneOver(AHEAD.boot);
+  await handSceneOver();
 }
 
 /** Whether the boot hands what the scene gains after its village over as it's built (`sceneAhead`): not a first
@@ -199,15 +200,14 @@ const AHEAD_SLICE_MS = 20;
  * that frame's pipelines were first asked for there, and a laptop's boot waited 2.6 s for them with nothing else
  * left to do (trace 1FJ3-5Z5H; `npm run lab -- pipelines`). What it has met already costs a lookup. What's hidden
  * (the houses' rooms, the hall) is left to the engine's own walk behind the lobby, as it was: the first frame
- * never handed it over, and handed over here it's boot time the lobby doesn't need. The fight's follow the
- * hero's (`fightAhead`).
+ * never handed it over, and handed over here it's boot time the lobby doesn't need.
  */
 export async function sceneAhead(): Promise<void> {
   if (sceneAheadOn) await handSceneOver();
 }
 
 /** All the scene shows handed to the engine now, whatever boot this is (`sceneAhead`). */
-async function handSceneOver(boot: typeof AHEAD.boot = null): Promise<void> {
+async function handSceneOver(): Promise<void> {
   if (!AHEAD.prepare) return;
   const handed = handedAhead;
   const stack: Node[] = [G.scene];
@@ -219,8 +219,7 @@ async function handSceneOver(boot: typeof AHEAD.boot = null): Promise<void> {
     if (!(object as Mesh).isMesh) stack.push(...object.children);
     else if (!handed.has(object)) {
       handed.add(object);
-      if (boot) await boot([object]);
-      else AHEAD.prepare([object]);
+      AHEAD.prepare([object]);
       await handOverPaced();
     }
     if (performance.now() - from < AHEAD_SLICE_MS) continue;
@@ -251,14 +250,7 @@ function* skillsOf(model: string): Generator<Node[]> {
     if (warm) yield named(`skill: ${impl}`, warm());
   }
 }
-const skillSamples = (model: string): Node[] => [...skillsOf(model)].flat();
-
-/** what the lobby's warm-up draws besides its hero with all he can wear: made and compiled with the hero
- *  (`compileTheLobby`) */
-let lobbyExtras: Node[] = [];
-
-/** Submit the village and its shared effects before the menus' first paint. WebGL2
- *  also links combat here, while the loading screen owns the engine exclusively. */
+/** Submit the village and its shared effects before the menus' first paint. */
 export async function compileTheLobby(): Promise<void> {
   const at = new Vec3(), p = { x: 0, z: 0 };
   const effects: [string, () => unknown][] = [
@@ -278,115 +270,39 @@ export async function compileTheLobby(): Promise<void> {
   await nextTask();
   // (the outline's edge: the dummies' masks are the lobby's warm-up's, as they spawn when the lobby is entered)
   compileOutline([]);
-  if (RUST.backend === 'webgpu') {
-    await AHEAD.handOver?.(extra);
-    await handSceneOver();
-    return;
-  }
-  extra.push(...named('cores', coreSamples()), ...named('swing trail', swingTrailSamples()), ...skillSamples(G.player.cls.model));
-  lobbyExtras = extra;
-  // (the hero, the effects and the samples handed to the engine now, none waited for: the lobby's warm-up, after
-  // the page is laid out and the dummies stand, finds most of their pipelines made)
-  // A suspended WebGL2 link borrows the engine. Finish these before starting any concurrent
-  // work (fightAhead and warmLobby), including the effects a first visit needs in the hall.
-  if (AHEAD.boot) {
-    await AHEAD.boot(extra);
-    if (sceneAheadOn) await handSceneOver(AHEAD.boot);
-    await otherHeroesSkillsAhead();
-  } else {
-    await AHEAD.handOver?.(extra);
-    await handSceneOver();
-  }
-  // (and the fight's begun: `fightAhead`)
-  // (the other heroes' skills and the foes' shots first: quick to make, and most of the fight's pipelines)
-  const shotsFirst = (): Part[] => [...theFight()].sort((a, b) => Number(b.name === 'shots') - Number(a.name === 'shots'));
-  if (sceneAheadOn || !AHEAD.boot) {
-    fightAhead = otherHeroesSkillsAhead().then(() => buildAhead(shotsFirst(), true));
-    if (AHEAD.boot) await fightAhead;
-  }
+  await AHEAD.handOver?.(extra);
+  await handSceneOver();
 }
-
-/**
- * A return's fight built and handed to the engine from the moment its hero is, beside the boot's steps after it
- * (the lobby's page laid out, its dummies stood, its warm-up), none of its pipelines waited for there: the fight's
- * warm-up finds them asked for, and the other heroes' skills' with them. Built as the lobby's warm-up waited and
- * handed over only by their own warm-up after it, their pipelines were first asked for once the lobby's were all
- * made, a wait after a wait: 3.3 s and then 3.2 s on a laptop (trace 1FJ3-5Z5H, #843). Null on a first visit,
- * whose loading screen has the hall of heroes to ready first (`warmLobby` builds its fight as before).
- */
-let fightAhead: Promise<void> | null = null;
-
-/** the lobby's dummies' bodies, which its warm-up outlines, and every place's seats, outlined as E would sit on
- *  them */
-const dummies = (): Node[] => G.enemies.map((e) => e.obj);
-const outlined = (): (Node | OutlineTarget)[] => [...dummies(), ...G.arena.allSeats().flatMap((s) => s.outline)];
 
 /** A step of a warm-up told before it's taken: its name, and how far along the loading screen's bar it stands. */
 export type WarmStep = (label: LoadingStep) => Promise<void>;
 
-/** Prepare the opening view. Only WebGPU can draw it concurrently (`afterAhead`).
+/** Prepare the opening view, drawn meanwhile (`openingView`).
  *  On a first visit prepare the selection room as well as the village behind it. */
-export async function warmLobby(hall = false, step: WarmStep = async () => undefined,
-  afterAhead?: () => Promise<void>): Promise<void> {
-  const leaveOut = otherBiomes().map((id) => G.arena.groupOf(id));
+export async function warmLobby(hall: boolean, step: WarmStep, openingView: () => Promise<void>): Promise<void> {
   const start = performance.now();
   // (the dummies' crowd, shown from the first frame: hidden till then, its programs were made at the lobby's draws)
   for (const dummy of G.enemies) for (const slot of crowdSlots(dummy.model)) slot.visible = true;
   // (the hero, the dummies and what else the scene has gained since the village was handed over: paced before the
   // first live view draw so `sceneReady` never uploads the whole village synchronously in a 550-800 ms frame)
-  if (!AHEAD.boot) {
-    // The selection room is only on screen for a new player. On a return the
-    // heroes' own warm-up submits it as the player approaches the hall.
-    if (hall) await AHEAD.handOver?.([G.arena.hallGroup]);
-    await handSceneOver();
-  }
-  if (afterAhead) {
-    // Ahead.handOver walks the player's hidden gear too. Each real hall display
-    // does the same during its build, avoiding a second all-gear copy per class.
-    // Only the draws of the actual view may hold the bar. warmUp waits for the entire
-    // device's pipeline list, including samples the player won't see in the village.
-    await Promise.all([afterAhead(), AHEAD.handOver?.([G.player.model.root])]);
-    performance.measure('warm the lobby', { start });
-    if (hall) {
-      await step('Raising the hall of heroes');
-      hallWarm = true;
-    }
-    clearEffects(); clearLights(); particles.clear();
-    return;
-  }
-  await painted();
-  const hero = await builtInSlices(heroAllWornSteps(G.player.cls.model), painted);
-  const extra = [...lobbyExtras, hero.root];
-  lobbyExtras = [];
-  if (AHEAD.boot) {
-    await AHEAD.boot([hero.root]);
-    if (sceneAheadOn) await handSceneOver(AHEAD.boot);
-  }
-  const warming = warmUp(G.renderer, G.scene, G.camera, sceneTarget(), {
-    // (the hero's masks too: the hero selection screen outlines the hero under the mouse)
-    objects: extra, leaveOut, before: mapsArrived, also: () => compileOutline([...outlined(), hero.root]),
-  });
-  // (its compile is made as it's called, the scene walked before the foes are built, then the hall's heroes)
-  const ahead = (fightAhead ?? buildAhead(theFight(), !AHEAD.boot)).then(() => (hall ? buildHeroesAhead(!AHEAD.boot) : undefined));
-  const took = await warming;
-  performance.measure('warm the lobby', { start, duration: performance.now() - start, detail: took });
-  hero.dispose();
-  // (a first visit opens on the hall of heroes: its room warmed with the lobby, its other heroes after the reveal, a
-  // hero at a time, each shown as he's warm: warmed with the lobby, the two held a low-end laptop's loading screen)
+  // The selection room is only on screen for a new player. On a return the
+  // heroes' own warm-up submits it as the player approaches the hall.
+  if (hall) await AHEAD.handOver?.([G.arena.hallGroup]);
+  await handSceneOver();
+  // Ahead.handOver walks the player's hidden gear too. Each real hall display
+  // does the same during its build, avoiding a second all-gear copy per class.
+  // Only the draws of the actual view may hold the bar. warmUp waits for the entire
+  // device's pipeline list, including samples the player won't see in the village.
+  await Promise.all([openingView(), AHEAD.handOver?.([G.player.model.root])]);
+  performance.measure('warm the lobby', { start });
   if (hall) {
     await step('Raising the hall of heroes');
-    await warmBuilt([hallPart().build()]);
     hallWarm = true;
   }
-  // (the outline a held skill draws round a foe: the dummies' meshes drawn into its mask)
-  warmOutline(outlined());
   clearEffects(); clearLights(); particles.clear();
-  await step('Mustering the foes');
-  await ahead;
 }
 
-/** A part of the fight, built for its warm-up (one task: before the lobby shows, `buildAhead`), kept built till
- *  it's warmed (`warmPart`). */
+/** A part of the fight, built for its warm-up, kept built till it's warmed (`warmPart`). */
 interface Part {
   name: string;
   build(): Built;
@@ -544,59 +460,17 @@ async function warmCold(cold: EnemyId[], progress: (share: number) => void): Pro
   }
 }
 
-/** the fight's parts, made once: built ahead before the lobby shows, warmed after */
+/** the fight's parts, made once */
 let fight: Part[] | undefined;
 const theFight = (): Part[] => (fight ??= fightParts());
 
-/**
- * `parts` built, a task each, while the lobby's warm-up waits for its maps and its programs' links (before the lobby
- * shows): a foe kind's first build is one task of 30 to 90 ms (its geometry sculpted, its crowd's merged:
- * models/shapes.ts, crowd.ts), and built behind the live lobby each held its frames up as long.
- */
-async function buildAhead(parts: Part[], handOver = false): Promise<void> {
-  for (const part of parts) {
-    // (a foe whose pieces are still being sculpted is left to its warm-up, which waits for them: never the lobby)
-    if (part.pieces && !part.pieces.come()) continue;
-    await painted();
-    const built = part.built ??= part.build();
-    if (!handOver) continue;
-    // (handed to the engine in a task of its own, as its warm-up would hand it: `warmUp` in core/shaders.ts)
-    await painted();
-    await (AHEAD.boot ?? AHEAD.handOver)?.([...built.drawn, ...built.objects, ...(built.swap ? [built.swap.show] : [])]);
-  }
-}
-
-/** the models of the classes other than the lobby's hero's */
-/** the other classes' heroes with all they can wear, built before the lobby shows (`buildHeroesAhead`), each taken
- *  by his part's build */
+/** the other classes' heroes with all they can wear, built behind the lobby (`queueHeroesBehind`), each taken by his
+ *  part's build */
 const heroesAhead = new Map<string, Model>();
 
 /**
- * The other heroes built as the lobby's warm-up waits on the GPU, a task each, for their warm-up behind the lobby
- * (or under a loading bar): built there, each hero's build was a task of 75 to 135 ms that held the village's frame
- * up, on a first visit and a return alike (`npm run stalls -- --scenario boot --js`, the lobby's frames held up:
- * `warmInTasks`, `heroAllWorn`). Their skills' samples are made with the part, as the lobby's warm-up clears the
- * effects it ends with.
- */
-async function buildHeroesAhead(handOver = false): Promise<void> {
-  for (const model of otherHeroModels()) {
-    await painted();
-    let hero = heroesAhead.get(model);
-    if (!hero) {
-      hero = await builtInSlices(heroAllWornSteps(model, AWAY), painted);
-      heroesAhead.set(model, hero);
-    }
-    if (handOver) {
-      await painted();
-      await AHEAD.handOver?.([hero.root]);
-    }
-  }
-}
-
-/**
- * The other heroes queued to be built behind the lobby a piece a frame (game/behind.ts), for their warm-up behind it
- * where they come from the GPU's cache (a return's), once: built by their part there, each was a task of 80 to 130 ms
- * that held the lobby's frame up. A first visit's are built before the lobby shows (`buildHeroesAhead`).
+ * The other heroes queued to be built behind the lobby a piece a frame (game/behind.ts), for their warm-up behind it,
+ * once: built by their part there, each was a task of 80 to 130 ms that held the lobby's frame up.
  */
 export function queueHeroesBehind(): void {
   if (heroesQueued || isWarm('heroes')) return;
@@ -666,28 +540,7 @@ async function heroBuiltInSlices(model: string, step: () => Promise<void>): Prom
   heroesAhead.set(model, await builtInSlices(heroAllWornSteps(model, AWAY), step, behindSlice));
 }
 
-/** whether `otherHeroesSkillsAhead` has run: once a boot */
-let skillsAhead = false;
-
-/**
- * The other heroes' skills' own shaders handed to the Rust engine under the loading screen (nothing where it isn't
- * drawing): each is a shader module of the whole lit shader, made on the GPU process's main thread, and the five of
- * them (a slash's arc, a bellow's face, the aim's line and dot, the glint's motes) came together behind the lobby a
- * few seconds after it showed, the frames at 77 to 80 a second for one as the hero set off (`npm run stalls --
- * --scenario walks`: a task of 309 ms there, 1.4 s of compiles; from play, "when I start moving on desktop, it drops
- * to 70, then recovers back to 144"). The heroes themselves still warm behind the lobby.
- */
-export async function otherHeroesSkillsAhead(): Promise<void> {
-  if (!AHEAD.prepare || skillsAhead) return;
-  skillsAhead = true;
-  for (const model of otherHeroModels()) {
-    await painted();
-    if (AHEAD.boot) await AHEAD.boot(skillSamples(model));
-    else AHEAD.prepare(skillSamples(model));
-  }
-}
-
-/** Each other class's hero, with all he can wear, away from the arena, and his skills' samples. */
+/** Each other class's hero, with all he can wear, away from the arena. */
 function heroModelParts(): Part[] {
   return otherHeroModels().map((model): Part => ({
     name: model,
@@ -700,9 +553,8 @@ function heroModelParts(): Part[] {
       finishNow(`worn ${model}`);
       const hero = heroesAhead.get(model) ?? heroAllWorn(model, AWAY);
       heroesAhead.delete(model);
-      const parts = RUST.backend === 'webgpu' ? [hero.root] : [hero.root, ...skillSamples(model)];
       // (outlined too: the hero selection screen outlines the hero under the mouse)
-      return { compile: parts, objects: parts, drawn: [], outlined: [hero.root], done: () => hero.dispose() };
+      return { compile: [hero.root], objects: [hero.root], drawn: [], outlined: [hero.root], done: () => hero.dispose() };
     },
     ahead: heroesAhead.has(model) ? undefined : () => makeHeadAhead(model),
   }));
@@ -1167,50 +1019,4 @@ export function warmAfterReveal(shown: Promise<void>, left: Promise<void>): void
   } else {
     void approached('heroes').then(() => warmNeed('heroes', heroParts(), async () => undefined));
   }
-}
-
-/** WebGL2 keeps the fight's synchronous links under the loading screen. Wait only
- *  for `built` here, as the final effects need the screen to have left. */
-export function warmTheRest(left: Promise<void>): { fight: Promise<void>; built: Promise<void>; all: Promise<void> } {
-  const behind = async (): Promise<void> => {
-    await Promise.race([left, wanted('fight')]);
-  };
-  // (the fight built and handed over, what the loading screen waits for: its last step, the effects' pipelines at
-  // a quarter of the pixels, is asked for after it)
-  let builtNow = (): void => undefined;
-  const built = new Promise<void>((done) => { builtNow = done; });
-  const last = async (): Promise<void> => {
-    builtNow();
-    await effectsQuartered(left);
-  };
-  // A first visit has already built the all-gear models. Submit them with the fight,
-  // before the reveal queues unrelated scene and reduced-resolution pipelines.
-  // Their playable copies need the starter gear rolled by openHall, so keep those
-  // separate. A return still builds everything in small slices behind the village.
-  const jobs = heroParts();
-  const firstHall = hallWarm;
-  const combat = firstHall ? [...theFight(), ...jobs] : theFight();
-  const fightWarm = warmNeed('fight', combat, behind, last).then(() => {
-    rememberWarmed();
-    performance.mark('fight warm');
-  });
-  void fightWarm.then(builtNow);
-  // (begun under the loading screen, in its long slices: main.ts waits for it there, as long as `FIGHT_UNDER_LOADING`)
-  want('fight');
-  // The first hall builds each display model and playable copy together after the shaders.
-  // The final effects in fightWarm wait for the loading screen to leave.
-  // (the partners wanted, a co-op room pressed: the heroes' warm-up begins, and they're warm with its pipelines)
-  void wanted('partners').then(() => want('heroes'));
-  const heroes = firstHall ? Promise.all([wanted('heroes'), built]).then(() => {
-    markWarm('partners');
-    markWarm('heroes');
-  }) : warmNeed('heroes', jobs, async () => {
-    await behind();
-    await Promise.race([fightWarm, approached('heroes')]);
-  });
-  // (a house's room has nothing to warm: no program of three's is compiled for it, and the engine is handed it
-  // ahead, src/engine `prepareAhead`. Warmed in its turn behind the fight's and the heroes' builds, a house
-  // walked to straight from the hall waited 15 s under its bar, from play "this still took 15sec or so")
-  const rooms = Promise.resolve(markWarm('rooms'));
-  return { fight: fightWarm, built, all: Promise.all([fightWarm, heroes, rooms]).then(() => {}) };
 }

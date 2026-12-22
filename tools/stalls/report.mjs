@@ -325,6 +325,12 @@ export function builtInMainProblems(measure, most) {
     + `${ms(built.ms)} (most ${most})`];
 }
 
+/** A boot's errors of the page's own (`ownErrors` in boot.mjs), each as a problem's line. On the WebGL2 fallback the
+ *  engine was called while a program's link had it borrowed, six times a visit, and every report only noted it. */
+export function pageErrorProblems(measure) {
+  return (measure.errors ?? []).map((error) => `${measure.name}: a page error: ${error}`);
+}
+
 /** A boot's steps over the budget of the main thread's waits on the GPU's process (`mostMs`), each as a problem's
  *  line; none within it. */
 export function gpuWaitProblems(measure, mostMs) {

@@ -7,7 +7,7 @@
 // With it, the doorways' cull the engine's frame runs (`doorwaysLeaveTheFrame`).
 import { Mesh, type Node } from './sceneApi.ts';
 import type { Lab } from './lab';
-import { apartShare, percent } from './rustPlain';
+import { apartBox, apartShare, percent } from './rustPlain';
 import { type Checked, failed, heldStill, passed, pixelsIn } from './rustPixels';
 import { RUST } from '../../../src/engine';
 import type { Bridge } from '../../../src/engine/bridge';
@@ -66,13 +66,23 @@ export async function doorwaysLeaveTheFrame(lab: Lab, bridge: Bridge): Promise<C
     const all = bridge.stats.triangles;
     const whole = await pixelsIn(lab, undefined, 'doorways: everything walked');
     const apart = apartShare(culled, whole);
+    RUST.tune.doorways = 1;
+    await doorwaysSettled(lab);
+    const again = await pixelsIn(lab, undefined, 'doorways: what the doorway hides left out, again');
+    const moved = apartShare(culled, again);
     if (all - few < CULLED_LEAST * all) {
       const left = `${all - few} of ${all} triangles (${percent(CULLED_LEAST)} at least)`;
       const why = doorwayReport(G.camera, G.scene.getObjectByName('village')!);
       return failed(`in the hall the doorway's cull leaves out ${left}: ${why}`);
     }
+    if (moved > STILL_SHARE) {
+      return failed(`in the hall the frame moved by itself between two pictures of it with what the doorway hides `
+        + `left out (${percent(moved)} of its pixels: ${apartBox(culled, again, innerWidth)}), so whether the rest `
+        + `is the same can't be told (${percent(apart)} apart: ${apartBox(culled, whole, innerWidth)})`);
+    }
     if (apart > STILL_SHARE) {
-      return failed(`in the hall what the doorway hides changes ${percent(apart)} of the frame's pixels left out`);
+      return failed(`in the hall what the doorway hides changes ${percent(apart)} of the frame's pixels left out `
+        + `(${apartBox(culled, whole, innerWidth)})`);
     }
     return passed(`in the hall what its doorway hides is left out of the frame: ${few} triangles for ${all}, the frame `
       + `the same (${percent(apart)} of its pixels apart)`);

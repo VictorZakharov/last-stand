@@ -1,5 +1,5 @@
 // Whether the programs something needs are warm. The lobby shows once its own are compiled (game/warmup.ts
-// warmLobby); the rest in two needs (warmTheRest): the fight's (the foes, the other biomes), compiled behind the lobby
+// warmLobby); the rest in two needs (warmAfterReveal): the fight's (the foes, the other biomes), compiled behind the lobby
 // where they come from a cache, and the heroes' (the other classes'), compiled when something needs them. Until then
 // what needs them waits, pressed early, and goes ahead once they're warm, the fight's loading bar shown meanwhile
 // (ui/readying.ts), saying what it readies: Start and a biome pick need the fight's; a class pick the heroes'; a save

@@ -5,7 +5,6 @@ import type { Geometry, InstancedGeometry, Material, Mesh, Node, SkinnedMesh, Wo
 import { perfClock } from '../core/perfClock';
 import type { SeeThrough } from '../core/seeThrough';
 import { liesInLayers } from '../core/inLayers';
-import type { BootRequest } from './webglLinks';
 import type { Core } from './core';
 import { lookOf } from './custom';
 import { isEffect } from './quarter';
@@ -189,24 +188,18 @@ export class Ahead {
   }
 
   /** `prepare` in turns: the GPU's queue waited for every few MB handed over (`handOverPaced`), so the GPU's
-   *  process takes them in blocks the compositor draws between. On WebGL2, shader compiles block the main thread
-   *  synchronously: under the loading screen yield a macrotask every 50 ms so the loading bar keeps painting; once the
-   *  lobby is live (`!Number.isFinite(PIPELINES.waitLeft)`), keep slices to 2 ms and yield to the next animation frame
-   *  so background warm-ups never hold 144 Hz frames late after load. */
-  async handOver(objects: readonly Node[], boot?: BootRequest): Promise<void> {
+   *  process takes them in blocks the compositor draws between, in slices of the page's own time: long ones under a
+   *  loading screen, a painted frame between them so its bar goes on, and short ones once the lobby is live
+   *  (`!Number.isFinite(PIPELINES.waitLeft)`), so background warm-ups never hold 144 Hz frames late after load. */
+  async handOver(objects: readonly Node[]): Promise<void> {
     const meshes: Mesh[] = [];
     for (const object of objects) {
       object.traverse((part) => { if ((part as Mesh).isMesh) meshes.push(part as Mesh); });
     }
     const webgl = this.core.engine.backend() === 'webgl2';
     let lastYield = perfClock.now();
-    const queue: Parameters<BootRequest>[] = [];
     for (const mesh of meshes) {
-      if (boot) {
-        this.prepareMesh(mesh, queue);
-        for (const args of queue) await boot(...args);
-        queue.length = 0;
-      } else this.prepareMesh(mesh);
+      this.prepareMesh(mesh);
       const live = !Number.isFinite(PIPELINES.waitLeft) && !(AHEAD.readying?.() ?? false);
       const took = perfClock.now() - lastYield;
       if (took >= (live ? 1 : 25)) {
@@ -262,21 +255,21 @@ export class Ahead {
 
   /** A mesh's geometry, materials and pipelines made ready, as `addMesh` would meet them; in a dev build, the
    *  pipelines it asks for name it (`ASKING`). */
-  private prepareMesh(mesh: Mesh, queue?: Parameters<BootRequest>[]): void {
+  private prepareMesh(mesh: Mesh): void {
     if (mesh.userData.particles || mesh.name === 'dazed stars') return;
     if (!import.meta.env.DEV) {
-      this.prepareMeshNow(mesh, queue);
+      this.prepareMeshNow(mesh);
       this.prepared(mesh);
       return;
     }
     ASKING.mesh = meshPath(mesh);
-    this.prepareMeshNow(mesh, queue);
+    this.prepareMeshNow(mesh);
     ASKING.mesh = '';
     this.prepared(mesh);
   }
 
   /** `prepareMesh`'s work. */
-  private prepareMeshNow(mesh: Mesh, queue?: Parameters<BootRequest>[]): void {
+  private prepareMeshNow(mesh: Mesh): void {
     const geometry = mesh.geometry;
     const single = Array.isArray(mesh.material) ? undefined : mesh.material;
     const look = single ? lookOf(single) : undefined;
@@ -289,13 +282,10 @@ export class Ahead {
       if (!material) continue;
       const id = this.materials.materialId(material as AnyMaterial);
       if (!id) continue;
-      const sharp = isLettered(material) && !counted;
-      if (!queue) {
-        this.core.engine.ready_material(id, skinned, counted);
-        if (!counted) this.readiedFor(geometry, id);
-        // (what bears lettering: its pipeline at the screen's pixels with it, or its first draw there is left out)
-        if (sharp) this.core.engine.ready_material_sharp(id, skinned);
-      }
+      this.core.engine.ready_material(id, skinned, counted);
+      if (!counted) this.readiedFor(geometry, id);
+      // (what bears lettering: its pipeline at the screen's pixels with it, or its first draw there is left out)
+      if (isLettered(material) && !counted) this.core.engine.ready_material_sharp(id, skinned);
       if (isEffect(material)) this.quarterOf(id, skinned, counted);
       // (its look's own pipelines, asked with the quarters; never a layer's, whose layers' pipelines are other)
       if (!this.quartersAsked && !mayLayer(material) && !standsUnder(material)) {
@@ -307,23 +297,15 @@ export class Ahead {
       // are done with, on a later walk, as nothing draws with them till he's in a room, and under the loading
       // screen they were 12 pipelines more for a phone's boot to wait for. Every layer's, not the room's own
       // alone: a cottage's in view from the hall made its own at that draw, and was left out of the frame)
-      // (on WebGL2 pipeline compiles are synchronous on the main thread: deferring these past `shown` caused a
-      // 3.1 s freeze right after load while the player tried to move, HE03-43NP; compile them under loading instead)
-      const webgl = this.core.engine.backend() === 'webgl2';
-      const apart = this.late || webgl;
-      if (queue) {
-        queue.push([id, skinned, !!counted, mayLayer(material) ? apart : standsUnder(material) ? false : undefined, sharp]);
-        continue;
-      }
       // (the rooms' asked once the lobby shows are asked behind it, ahead of their need, as a warm-up's are:
       // counted as compiled in play, they failed the tutorial's walk into the hall, 6 pipelines)
       const wasBehind = PIPELINES.behind;
       PIPELINES.behind ||= this.late;
       try {
-        if (mayLayer(material)) this.core.engine.ready_material_layers(id, skinned, counted, apart);
+        if (mayLayer(material)) this.core.engine.ready_material_layers(id, skinned, counted, this.late);
         // (and a column's own depth, written before the layers' ghosts while a cover is opened whole: the
         // engine's `draw_under_depth`. With the rooms' own, after the lobby shows)
-        else if ((this.late || webgl) && standsUnder(material)) {
+        else if (this.late && standsUnder(material)) {
           this.core.engine.ready_material_layers(id, skinned, counted, false);
         }
       } finally {

@@ -1,5 +1,5 @@
 // The fight's loading bar. The lobby shows before the fight's and the other heroes' programs are compiled
-// (game/warmup.ts warmTheRest): pressed before they are, Start (or a class, save slot, biome or co-op pick) shows how
+// (game/warmup.ts warmAfterReveal): pressed before they are, Start (or a class, save slot, biome or co-op pick) shows how
 // far along their warm-up is, in the middle of the dimmed lobby, and goes ahead once it's done (game/warm.ts). It says
 // what it readies, the latest press's: the fight, the hero picked, the save slot, the battleground, co-op. A co-op
 // guest's start shows it too, warm or not, over whatever the guest has open, until its run has begun (`showJoining`).
@@ -10,7 +10,6 @@ import { isReadying, onReadying, readyingGlide, readyingLabel, readyingShare } f
 import { BIOMES, BIOME_IDS, type BiomeId } from '../data/biomes';
 import { SAVE_SLOTS } from '../loot/saveSlots';
 import { onStep, stepSaid } from '../game/readyingSteps';
-import { SAYS } from '../game/readyingWords';
 import { StepLine } from './readyingPace';
 
 /** What each press readies, as the bar says it (each `whenWarm`'s label): Start the fight (a guest's start too), the
@@ -129,18 +128,6 @@ export function showJoining(on: boolean): void {
 export function initReadying(): void {
   onReadying(paint);
   onStep(() => { if (isReadying()) paint(); });
-}
-
-/** The bar shown under the loading screen, full, its label set (hidden again as the lobby is entered, `paint`): its
- *  first raster builds Chrome's own programs for its shadows, gradient and text on the GPU's process, and as a first
- *  visit's Start showed it they were built with ANGLE's threads busy compiling the fight's, one of them waiting 121 ms
- *  for a thread, the bar's first frames held 132 ms (`npm run stalls -- --scenario boot --angle`). */
-export function layOutReadyingAhead(): void {
-  const bar = el();
-  bar.classList.add('on');
-  bar.style.setProperty('--p', '1');
-  bar.querySelector('.rd-sub')!.textContent = READYING.fight;
-  bar.querySelector('.rd-step')!.textContent = SAYS.skills;
 }
 
 /** The bar as the warm-ups have it: hidden but while something waits for them. */

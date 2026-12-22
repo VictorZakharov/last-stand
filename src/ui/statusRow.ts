@@ -5,7 +5,7 @@
 // Written only as it changes: an effect's element is made as it comes and taken out as it goes, its texts set only
 // when they differ, so a frame with nothing new writes nothing.
 import { G } from '../state';
-import { STATUS, STATUS_ORDER, type StatusId } from '../data/statusEffects';
+import { STATUS, type StatusId } from '../data/statusEffects';
 import { statusesOf, leftText, type Shown, type StatusHero } from './statusList';
 import { bindTooltip, hideTooltip, type TooltipContent } from './tooltip';
 import { heroHolds } from '../entities/heroHolds';
@@ -108,29 +108,6 @@ function drop(id: StatusId): void {
   shown.get(id)?.el.remove();
   shown.delete(id);
   if (tipOver === id) { hideTooltip(); tipOver = null; }
-}
-
-/** what the row lays out ahead: a count and a time left on every icon, as a fight shows them */
-const AHEAD: Pick<Shown, 'count' | 'left'> = { count: '×3', left: 2 };
-
-/**
- * Every effect's icon laid out in the row under the loading screen, with a count and a time left (`layOutHudAhead` in
- * ui/hud.ts, as the run's HUD is): their first raster builds Chrome's programs for them (its Skia, drawing through
- * Dawn's pipelines on the GPU process), and left to the fight the first effect held two frames, 139 and 292 ms, where
- * the row taken out held none (`npm run stalls -- --scenario status --variants base,noStatusRow`). The next update out
- * of a fight takes them out again.
- */
-export function statusRowAhead(): void {
-  row ??= document.getElementById('buffs');
-  if (!row) return;
-  for (const id of STATUS_ORDER) {
-    if (shown.has(id)) continue;
-    const it = make({ id, ...AHEAD });
-    shown.set(id, it);
-    row.appendChild(it.el);
-    setText(it.count, AHEAD.count);
-    setText(it.left, leftText(AHEAD.left));
-  }
 }
 
 /** The row brought to hero `p`'s effects now (each frame, from `updateHud`); in no fight, `fight` false, it's empty. */

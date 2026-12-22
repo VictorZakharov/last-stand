@@ -501,27 +501,6 @@ export function initMenus(h: MenuHooks): void {
   window.addEventListener('blur', () => setShift(false));
 }
 
-/**
- * The lobby's panels laid out under the loading screen before their content (`showMenu`'s render, which needs the
- * hero), at the boot's start: their first raster builds Skia's programs on the GPU process's main thread one after
- * another (a first visit's 86, 1.2 s), and shown with the hero, the lobby's warm-up waited behind it. Rastered while
- * he is built, it's done by then. Laid out open (the village keeps them stowed till I or the chest opens them, and
- * stowed they'd raster first there, mid-walk); `showMenu` stows them.
- */
-export function layOutMenuAhead(): void {
-  const menu = $('#menu');
-  setIdClass('menu', 'hidden', false);
-  setIdClass('menu', 'stowed', false);
-  // (the chest's, the stash under the inventory: first rastered at the chest, a first visit's held Chrome 1.3 s there;
-  // over the loading screen unseen, as the village's map is, as under it Chrome rasters them and draws nothing, and
-  // their slide in was drawn first at the chest, 0.66 s)
-  menu.dataset.open = 'chest';
-  menu.classList.add('ahead');
-}
-
-/** The panels laid out ahead slid away (`away`) or back, so their slide is drawn under the loading screen too. */
-export function slideMenuAhead(away: boolean): void { setIdClass('menu', 'stowed', away); }
-
 /** A class switch has already fitted the gear. Start and the wave are live immediately. The bag's
  *  panels are stowed, so let the village draw before filling them. I or the chest can ask sooner. */
 let waitingBag: (() => void) | null = null;
@@ -544,7 +523,6 @@ function stowAfterHall(menu: HTMLElement): void {
 export function showMenu(v: boolean, from?: 'hall'): void {
   const menu = $('#menu');
   waitingBag?.();
-  menu.classList.remove('ahead');
   setIdClass('menu', 'hidden', !v);
   if (v) {
     toggleMenuStowed(true);
@@ -594,16 +572,6 @@ function renderTour(board: boolean): void {
     row.append(name, state);
     return row;
   }));
-}
-
-/** How to play laid out under the loading screen (`on`) and put away (not), so its first raster builds Chrome's Skia
- *  programs there: 13 of them as the notice board was first used, held a first visit's GPU process 0.24 s. */
-export function layOutHelpAhead(on: boolean): void {
-  if (!on) return hideHelp();
-  showHelp(true);
-  // Both screens now have their controls. Preparing a saved News tab mustn't mark it read.
-  selectPausePage(keptPauseTab());
-  preparePause();
 }
 
 /** Whether how to play is up. */

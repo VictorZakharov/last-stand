@@ -6,24 +6,6 @@ import { bulwarkTrees, treeAliases } from './scripts/ezTree.ts';
 import { landingArt, landingSkills } from './scripts/landing.ts';
 import { pwa } from './scripts/pwa.ts';
 
-// Give only Bulwark's WebGL2 module a suspension point at linkProgram. Both loaders build their
-// imports here. Fail the build if a new wasm-bindgen stops using that entry point.
-function webglLinks(): Plugin {
-  return {
-    name: 'bulwark-webgl-links',
-    enforce: 'pre',
-    transform(code, id) {
-      if (!id.endsWith('/pkg-webgl/bulwark-webgl.js')) return;
-      const hook = 'const imports = __wbg_get_imports();';
-      if (!code.includes(hook) || !code.includes('__wbg_linkProgram_')) {
-        this.error('Check WebGL2 link imports against the new Bulwark glue');
-      }
-      return "import { linkImports } from '../webglLinks';\n"
-        + code.replaceAll(hook, 'const imports = linkImports(__wbg_get_imports());');
-    },
-  };
-}
-
 // The loading scene and gesture handler must both work before the first network-loaded module.
 const bootScript = (name: string, id: string, start: string, injectTo: 'head' | 'body') => ({
   name: id,
@@ -122,7 +104,7 @@ function buildVersion(): Plugin {
 
 export default defineConfig({
   base: './',              // relative asset paths so dist/ works on any static host (e.g. GitHub Pages)
-  plugins: [webglLinks(), htmlParts(), screenStyles(), landingSkills(),
+  plugins: [htmlParts(), screenStyles(), landingSkills(),
     bootScript('bootFullScreen', 'boot-fullscreen', 'installBootFullScreen();', 'head'),
     bootScript('loadingArt', 'boot-art', 'installLoadingArt();', 'body'),
     bulwarkTrees(), buildVersion(), landingArt(), pwa()],

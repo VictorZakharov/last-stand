@@ -62,19 +62,28 @@ export function overlayRows(rows: Float32Array, count: number, width: number, he
   const handle = engine();
   const canvas = engineCanvas();
   if (!handle || !canvas) return;
-  const sx = canvas.width / Math.max(1, width);
-  const sy = canvas.height / Math.max(1, height);
-  const used = rows.subarray(0, count * OVERLAY_ROW);
-  if (sx !== 1 || sy !== 1) {
-    for (let at = 0; at < used.length; at += OVERLAY_ROW) {
-      used[at] *= sx;
-      used[at + 1] *= sy;
-      used[at + 2] *= sx;
-      used[at + 3] *= sy;
-    }
-  }
+  const used = rowsAt(rows.subarray(0, count * OVERLAY_ROW), canvas.width / Math.max(1, width),
+    canvas.height / Math.max(1, height));
   if (rowsChanged(used, canvas.width, canvas.height)) overChanged('the labels');
   handle.overlay_rows(used, canvas.width, canvas.height);
+}
+
+/** the rows placed on a canvas of another size than the frame's (`rowsAt`) */
+let placed = new Float32Array(0);
+
+/** `rows` with their boxes `sx` and `sy` times as large, in a copy: placed where they were, a frame drawn twice from
+ *  one layout of its labels had them scaled twice, at a sixteenth of the screen on a quarter's canvas. */
+function rowsAt(rows: Float32Array, sx: number, sy: number): Float32Array {
+  if (sx === 1 && sy === 1) return rows;
+  if (placed.length < rows.length) placed = new Float32Array(rows.length);
+  placed.set(rows);
+  for (let at = 0; at < rows.length; at += OVERLAY_ROW) {
+    placed[at] *= sx;
+    placed[at + 1] *= sy;
+    placed[at + 2] *= sx;
+    placed[at + 3] *= sy;
+  }
+  return placed.subarray(0, rows.length);
 }
 
 /** the rows and the canvas's size as last sent (`overlayRows`) */

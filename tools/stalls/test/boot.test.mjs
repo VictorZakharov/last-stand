@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { analyzeBoot, REVEALED, SLOW_LAUNCHES, WALK_IN } from '../analyze.mjs';
 import { bootRecording, loaded, stopBootRecording } from '../page.mjs';
-import { bootRoundsText, bootText, gpuWaitProblems } from '../report.mjs';
+import { errorWithPlace, ownErrors } from '../boot.mjs';
+import { bootRoundsText, bootText, gpuWaitProblems, pageErrorProblems } from '../report.mjs';
 
 const MARK = 'stalls:boot';
 /** the page's renderer and one of its workers */
@@ -485,4 +486,28 @@ test('lists no maps for a build that times none', () => {
   assert.equal(findings.maps, null);
   assert.doesNotMatch(bootText({ name: 'x', notes: [], findings }), /maps made/);
   assert.doesNotMatch(bootRoundsText([{ group: 'x', findings }]), /maps done/);
+});
+test('an engine error names who called the engine, not the engine\'s own side of the call', () => {
+  const error = new Error('recursive use of an object detected which would lead to unsafe aliasing in rust');
+  error.stack = [
+    `Error: ${error.message}`,
+    '    at imports.wbg.__wbindgen_throw (http://localhost/assets/bulwark-webgl-1.js:9:1)',
+    '    at wasm://wasm/0123:wasm-function[77]:0x9a',
+    '    at Engine.set_size (http://localhost/assets/bulwark-webgl-1.js:20:3)',
+    '    at uiRect (http://localhost/assets/game-1.js:5:7)',
+    '    at async drawnAt (http://localhost/assets/game-1.js:6:2)',
+  ].join('\n');
+  assert.equal(errorWithPlace(error), `Error: ${error.message} (in uiRect < drawnAt)`);
+});
+
+test('a page error in a boot is a problem, a file the network refused none', () => {
+  const refused = 'logged: Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED';
+  const blocked = "logged: Access to fetch at 'https://a.test/beat' from origin 'http://localhost:4790' has been "
+    + "blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.";
+  assert.deepEqual(ownErrors([refused, blocked, 'Error: recursive use']), ['Error: recursive use']);
+  assert.deepEqual(ownErrors(['logged: THREE.X: failed']), ['logged: THREE.X: failed']);
+  assert.deepEqual(pageErrorProblems({ name: 'x', errors: ['Error: recursive use (x6)'] }), [
+    'x: a page error: Error: recursive use (x6)',
+  ]);
+  assert.deepEqual(pageErrorProblems({ name: 'x', errors: ownErrors([refused]) }), []);
 });

@@ -12,11 +12,11 @@ import { sceneHeld } from './heldScene';
 import { clusteredHeight } from './clustered';
 import { farHandOver } from '../entities/models/farDetail';
 import { rustCallsReady } from './rustCalls';
-import { AHEAD, PIPELINES, pipelinesAside } from './pipelinesAside';
+import { AHEAD, countAside, PIPELINES, pipelinesAside } from './pipelinesAside';
 import { readWebglRenderer, withAdapterFallback } from './adapterProbe';
 import { hasWebGpu, keptRendererChoice } from '../core/rendererChoice';
 import { deviceSaid, fault, keepWhatsSaid, noteDevice, watchFrame } from './said';
-import { bootRequest, resizeAfterLink } from './webglLinks';
+import { linksAsideOn } from './webglAside';
 import { uiDidRender } from './ui';
 
 /** the frames drawn since the loading screen left */
@@ -171,7 +171,11 @@ async function bootWebgl2(container: HTMLElement): Promise<{
   rustCallsReady(module, wasm.memory);
   const loadedAt = performance.now();
   noteDevice(`the device: webgl2 (${readWebglRenderer()})`);
+  const linksAside = linksAsideOn(made, countAside);
   const engine = await module.Engine.create(made, false);
+  // (what the engine makes as it starts draws what it keeps; from here on a draw may be left out of a frame)
+  const aside = linksAside();
+  if (aside) aside.keeps = false;
   return { module, wasm, engine, canvas: made, loadedAt };
 }
 
@@ -249,18 +253,13 @@ export async function bootRust(container: HTMLElement, hdr: boolean): Promise<{ 
     if (samplesWanted !== null) bridge.levels.samplesAhead(samplesWanted);
     if (liteWanted !== null) bridge.levels.plainAhead(liteWanted.lite, liteWanted.bare);
     AHEAD.prepare = (objects) => bridge.ahead.prepare(objects);
-    if (RUST.backend === 'webgl2') {
-      const request = bootRequest(engine, wasm, made);
-      if (request) AHEAD.boot = (objects) => bridge.ahead.handOver(objects, request);
-    }
     farHandOver.prepare = AHEAD.prepare;
     AHEAD.handOver = (objects) => bridge.ahead.handOver(objects);
     AHEAD.readyQuarters = () => bridge.ahead.readyQuarters();
     AHEAD.useApart = () => bridge.ahead.useApart();
     AHEAD.bakeLamps = (casters, lamps, place) => bridge.bakeLamps(casters, lamps, place);
     AHEAD.baking = () => engine.baking();
-    resizeBoth = (screen, scene) => resizeAfterLink(() =>
-      engine.resize_both(screen.width, screen.height, scene.width, scene.height));
+    resizeBoth = (screen, scene) => engine.resize_both(screen.width, screen.height, scene.width, scene.height);
     RUST.boot.wasmMs = loaded - began;
     RUST.boot.deviceMs = performance.now() - loaded;
     return { canvas: made, hdr: engine.hdr() };
@@ -359,7 +358,7 @@ export function drawRust(scene: World, camera: PerspectiveCamera, time: number, 
     const budget = settled ? TUNE.ahead : TUNE.aheadLoading;
     // Leave headroom during `loadingDone` / logo blowaway and the first village frames: keeping `aheadLoading`
     // (12 ms every 4 frames) active until `loadingLeft` stalled Hero Select and the logo exit to 25–37 FPS.
-    const entering = settled && RUST.backend === 'webgpu' && loadedFrames < 360;
+    const entering = settled && loadedFrames < 360;
     if (budget > 0) bridge.ahead.walk(scene, entering ? Math.min(0.5, budget) : budget);
   }
   shown?.();

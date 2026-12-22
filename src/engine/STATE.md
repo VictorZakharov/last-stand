@@ -238,7 +238,7 @@ Read, not fixed:
   them. `Materials.lookId` asks every frame (`lab rustcheck`: a look's own map marked changed is taken again,
   canary `rust.looksByMaps=0`). Confirmed in play. The lab's dev boot never showed it: its maps always came first.
 - [x] 70 frames a second as the hero set off, then 144: five shader modules (the other heroes' skills) first met
-  together behind the lobby. Handed over under the loading screen (`otherHeroesSkillsAhead`). `npm run stalls --
+  together behind the lobby. Handed over ahead, in slices (`warmAfterReveal`). `npm run stalls --
   --scenario walks --url "this?village=1" --return`: worst frame 222 ms to 28. A pipeline or a shader first asked
   for in play is said among a report's boot notes (`PIPELINES.late`).
 - [ ] The crypt entered from the village, a production boot (`stalls --scenario boot --url "this?village=1"`): its

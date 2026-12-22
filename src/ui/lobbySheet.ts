@@ -93,13 +93,11 @@ export const LOBBY: Sheet = [
     flex: true,
     box: () => ({ position: 'absolute', inset: 0, direction: 'row', alignItems: 'stretch', gap: css(16), padding: 0 }),
   },
-  { at: '#menu.ahead', look: { opacity: 0.004 } },
   { at: '#menu.from-hall', box: { display: 'none' } },
   // (the crest stays on the page: its letters are the loading screen's logo gathered into it, `logoWind.ts`; the card
   // is `villageCardPanel.ts`'s)
   { at: '.menu-crest, #vcard', apart: true },
   { at: '#menu .panel', hits: true, ease: 0.35 },
-  { at: '#menu.ahead .panel', hits: false },
   // (stowed: a switch of the tree's own element, `under`, and shut at the panel, not `hits: false` handed down to
   // everything in it: as `#menu.stowed .panel` with `hits: false`, the bag's opening and shutting followed all 92
   // of the lobby's nodes again for these three panels' fade, `npm run lab -- bagopen`)

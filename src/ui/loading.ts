@@ -43,7 +43,7 @@ function advance(progress: number, ms: number): void {
 function paceBar(now: number): void {
   if (now >= nextEstimate && !gliding()) {
     nextEstimate = now + TRAVEL_MS;
-    const share = loadingFraction(active, returning, !!AHEAD.boot,
+    const share = loadingFraction(active, returning,
       nextEstimate - visibleAt, nextEstimate - began, completed, plainExit() ? 0 : REVEAL_AT * 1000, waitingForHero?.());
     advance(share, TRAVEL_MS);
   }
@@ -106,14 +106,6 @@ const blowFor = (l: HTMLElement, onHeroes = document.querySelector('#heroes:not(
 export function lobbyLaidOut(onHeroes?: boolean): void {
   if (!exit && !plainExit()) exit = blowFor(el(), onHeroes);
 }
-
-/** The loading screen seen through by a thousandth (`on`), or opaque again: Chrome rasters and draws nothing an
- *  opaque layer covers, so what the boot rehearses under it to build Chrome's programs (the lobby's panels, the
- *  chest's opening, the practice's bar, the tracker, How to play) is drawn while it's seen through.
- *  Under it opaque, the first walks still met them: the practice's bar 1.3 s, Play together 0.5 to 0.8 s, the
- *  tracker 0.6 s (`npm run stalls -- --scenario walks`). A thousandth of the lobby under it shows by no level of a
- *  colour's 255. */
-export function seeThroughLoading(on: boolean): void { el().style.opacity = on ? '0.999' : ''; }
 
 /** the most the loading screen takes to leave after the reveal (ms): its logo's exit, or a fade whose end never came */
 const LEFT_MOST_MS = 4000;
