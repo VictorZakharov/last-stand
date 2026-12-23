@@ -73,7 +73,7 @@ export function startPr1706(): void {
   const host = location.hostname;
   if (host !== 'pr-1706.ls.wellscoped.dev' && host !== 'localhost' && host !== '127.0.0.1') return;
   Object.assign(window, { __pr1706: {
-    stand, cam, to, on, state, frames,
+    stand, cam, to, on, state, frames, forge,
     hour: (h: number | null) => holdHour(h),
     view: (v: ViewMode) => { setFreeCam(false); setView(v); },
     play: () => { setFreeCam(false); setFrozen(false); },

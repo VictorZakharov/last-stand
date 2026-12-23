@@ -27,7 +27,7 @@ export const FLOOR = { x0: -3.75, x1: 3.75, z0: -2.45, z1: 2.75, high: 0.016 };
 /** The hearth: its middle across, its back and front (z), its half width, its bed's height, the fire's middle and
  *  radius, and the stack that rises off its hood (its half sides, its top). */
 export const HEARTH = {
-  x: -0.9, back: -2.38, front: -0.95, half: 1.05, high: 0.84, fire: { x: -0.9, y: 0.9, z: -1.42, r: 0.36 },
+  x: -0.9, back: -2.38, front: -0.95, half: 1.05, high: 0.84, fire: { x: -0.9, y: 0.96, z: -1.44, r: 0.43 },
   mouth: { half: 0.68, spring: 1.42 }, hood: 2.3, stack: { half: 0.44, z: -1.72, from: 3.3, top: 6.15 },
 };
 /** What stands in the forge: each one's middle (x, z), and its height or size where the smith's hands need it (m). */

@@ -19,9 +19,9 @@ import type { PlaceKit } from '../placeKit';
  *  decay, as the campfire's), and its strength by night and by day. It takes the place of one of the stair lamps' unlit
  *  lights (world/village.ts `buildLamp`). It hangs before the hearth's mouth: no light here is cut by what's before it,
  *  and from inside, the hearth's own face was all it lit. */
-const LIGHT = { colour: 0xff8a3a, reach: 13, soft: 9, night: 62, day: 13, at: [HEARTH.x + 0.25, 1.75, HEARTH.front + 0.5] } as const;
+const LIGHT = { colour: 0xff8c40, reach: 14, soft: 9, night: 200, day: 55, at: [HEARTH.x + 0.25, 1.75, HEARTH.front + 0.5] } as const;
 /** the flames: how high they stand (m), how bright they burn at rest and at the bellows' breath */
-const FLAMES = { high: 0.62, rest: 0.8, blown: 0.75 };
+const FLAMES = { high: 1.0, rest: 1.15, blown: 1.0 };
 
 /** The forge as it was built, for its smith to come to work in (game/smith.ts): its root, its materials, what moves of it,
  *  its fire, what a body meets round it, and his own work each frame once he's there. */
@@ -45,7 +45,7 @@ export class ForgeFire {
     root.add(this.light);
     this.spec = {
       at: new Vec3(fire.x, fire.y, fire.z), radius: fire.r, height: FLAMES.high, dish: 0.02, light: this.light, intensity: LIGHT.night,
-      smoke: 0, smokeColour: 0x8a8580, embers: 3.5, glow: FLAMES.rest, clearance: 1.25,
+      smoke: 0, smokeColour: 0x8a8580, embers: 5, glow: FLAMES.rest, clearance: 1.2,
     };
     kit.updaters.push((dt) => {
       this.blown = damp(this.blown, this.wanted, this.wanted > this.blown ? 9 : 2.2, dt);

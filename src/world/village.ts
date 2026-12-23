@@ -3105,9 +3105,13 @@ function sightOfThePlace(): { walls: SightWall[]; hall: Vec4; roofs: SightRoof[]
     const corners = [turned(-halfW, -halfD), turned(halfW, -halfD), turned(halfW, halfD), turned(-halfW, halfD)];
     // (an open one, the forge, hides only what's behind its back wall)
     if (c.open) {
+      // (and has no room under its roof for the roofs' map: its floor is ground like any, and its roof opens over what
+      // of it he sees; marked as a house, the roof stood whole over him as he walked in under it)
       const [x0, z0] = forgeToWorld(-FRAME.postX, FRAME.back), [x1, z1] = forgeToWorld(FRAME.postX, FRAME.back);
       walls.push({ x0, z0, x1, z1 });
-    } else around(corners);
+      continue;
+    }
+    around(corners);
     // (a wing's footprint reaches on into the cottage it's built onto, `WING_INTO` past the wall they share: the
     // roofs' map is halfway up at a footprint's own edge, so where two met edge to edge it dipped along the shared
     // wall, and a cover over the house opened in a sliver along that line, ground within the one house's walls)
