@@ -27,6 +27,7 @@ import { caveMusic } from './game/caveMusic';
 import { talkMusic } from './game/talkMusic';
 import { wakeMusic, wakeReady } from './game/ruinsWake';
 import { FADES } from './data/music';
+import { queueSmith } from './game/smith';
 import { schedule, updateTimers } from './core/timers';
 import { updateSpectate } from './game/spectate';
 import { particles } from './fx/particles';
@@ -1716,6 +1717,7 @@ function checkRunOver() {
 function queueLobbyWork(): void {
   queueHallBehind('one');
   queueFurnitureAhead();
+  if (!buildingBehind()) queueSmith();
 }
 
 // Repeated missed refreshes inflate the measured interval. Reserve the next

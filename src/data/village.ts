@@ -204,9 +204,10 @@ export const ROADS: readonly { points: readonly Spot[]; width: number }[] = [
 /** The cottages: each one's middle, the way its door faces (rad about y: 0 faces +z) and its size (1 a cottage, under
  *  it a shed), and its footpath's way to a road from its door (worn into the grass), if it has one; `loft`, how much
  *  taller its walls stand for a loft inside (m, before its size); `wingOf`, the cottage it's built onto the back of, a
- *  wing of it with no door of its own (the player's living room behind the house of records, data/houses/home.ts). */
+ *  wing of it with no door of its own (the player's living room behind the house of records, data/houses/home.ts);
+ *  `open`, no house at all but a roof on posts, seen into and walked under (the blacksmith's forge, data/forge.ts). */
 export interface Cottage {
-  x: number; z: number; facing: number; size: number; path?: readonly Spot[]; loft?: number; wingOf?: number;
+  x: number; z: number; facing: number; size: number; path?: readonly Spot[]; loft?: number; wingOf?: number; open?: boolean;
 }
 
 /** a cottage's depth before its size (m: world/villagePlan.ts `COTTAGE.d`, which checks the two agree) */
@@ -238,7 +239,8 @@ export const COTTAGES: readonly Cottage[] = [
   { x: -7.8, z: 19.0, facing: Math.PI + 0.42, size: 1, path: [[-6.0, 15.8], [-2.8, 11.6], [1.4, 7.2]] },
   { x: 19.2, z: 1.4, facing: Math.PI - 0.1, size: 1, path: [[19.0, -1.2], [18.6, -4.0], [18.0, -7.2]] },
   { x: 23.2, z: 8.4, facing: -2.3, size: 0.8, path: [[22.4, 6.4], [23.4, 1.5], [22.8, -3.6], [22.0, -7.4]] },
-  { x: 14.6, z: -17.4, facing: -0.35, size: 0.9, path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]] },
+  // (the blacksmith's forge, open to its yard: data/forge.ts)
+  { x: 14.6, z: -17.4, facing: -0.35, size: 0.9, path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]], open: true },
   ] as Cottage[]).map(grownCottage),
   // (last, so no house's cottage moves: the living room's wing behind the house of records)
   wingBehind(RECORDS_COTTAGE, 0, LIVING_WING.size, LIVING_WING.loft),
