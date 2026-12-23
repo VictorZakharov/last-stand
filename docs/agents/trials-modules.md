@@ -234,3 +234,8 @@ Wardens over the ground as under it, paving in rings about what matters, ivy abo
   its place takes `wear` under 1.
 - The pieces that go over the door as the rubble clears fly over the gable (`ASIDE.gableTop`).
 - `window.__trialsLook()` (`src/dev/trialsLook.ts`, developer mode) flies the camera to set views, for pictures.
+- **The stair's side walls and the ruins' lanterns** (`stair.ts`, #1696): a wall seen down its length shows the end of
+  every stone that stands past its neighbour as a dark slot, so the side walls' stones are laid within 1 cm of flush,
+  6 mm apart, with the mortar's bed 24 mm behind their face; what's behind the bed or under a step is left out
+  (`bared`), all but the lowest 3 cm, which `lab trialrocks` reads a step's footing by. The ruins' lanterns are lit
+  iron and horn of their own (`ruinIron`, `ruinHorn`): the street lamps' unlit black read as holes by day.

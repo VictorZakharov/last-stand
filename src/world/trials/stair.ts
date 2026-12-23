@@ -75,8 +75,9 @@ export interface StairStone { stone: Material; field: Material; lantern: Materia
 
 /** the mortar behind the arch's and the jambs' joints: dark */
 const MORTAR: WornOptions = { tone: 0.45, moss: 0 };
-/** the mortar in the side walls: how thick its bed is (m, short of both faces) and its tone */
-const MORTAR_BED = { thick: 0.37, tone: 0.5 } as const;
+/** the mortar in the side walls: how far its bed stands back from the wall's face (m: as deep as a joint shows) and its
+ *  tone */
+const MORTAR_BED = { back: 0.024, tone: 0.72 } as const;
 /** The Wardens over the stair: how far out either side of its middle and how far behind its back wall's inner face they
  *  stand (m), their carving's scale (some 2.5 m to the hood); and the gable between them: its width, its eaves' and
  *  its peak's heights (m). */
@@ -102,6 +103,25 @@ function block(parent: Node, m: Material, w: number, h: number, d: number, x: nu
   mesh.castShadow = mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
+}
+
+/** a step's lowest stone kept (m), what it stands on the hill by (`lab trialrocks` reads it) */
+const FOOT_KEPT = 0.03;
+/** `mesh`'s stone without its triangles that lie whole where nothing sees them (`hidden(x, y, z)` at all three corners,
+ *  about the block's own middle): the backs of stones in the hill, a step's foot under the steps before it. */
+function bared(mesh: Mesh, hidden: (x: number, y: number, z: number) => boolean): void {
+  const g = mesh.geometry, p = g.attributes.position, keep: number[] = [];
+  for (let i = 0; i + 2 < p.count; i += 3) {
+    if ([i, i + 1, i + 2].some((k) => !hidden(p.getX(k), p.getY(k), p.getZ(k)))) keep.push(i, i + 1, i + 2);
+  }
+  if (keep.length === p.count) return;
+  const out = new Geometry();
+  for (const name of Object.keys(g.attributes)) {
+    const a = g.attributes[name], size = a.itemSize, data = new Float32Array(keep.length * size);
+    keep.forEach((from, to) => { for (let c = 0; c < size; c++) data[to * size + c] = a.array[from * size + c]; });
+    out.setAttribute(name, floats(data, size));
+  }
+  mesh.geometry = out;
 }
 
 /** A gate pillar's capital, about its middle. */
@@ -131,10 +151,16 @@ function coursed(parent: Node, m: Material, rng: () => number, from: number, to:
         blockSeed++;
         continue;
       }
-      const w = b - a - 0.02, h = high - 0.02, d = thick - rng() * 0.05;
-      const out = (rng() - 0.5) * 0.025;
-      if (alongZ) block(parent, m, d, h, w, at + out, y, mid, (rng() - 0.5) * 0.02, { wear: 0.6, tone: 0.94 });
-      else block(parent, m, w, h, d, mid, y, at + out, (rng() - 0.5) * 0.02);
+      // (a wall along the stair is seen down its length, where the end of each stone standing past its neighbour shows
+      // as a dark slot: its stones laid tight and near flush)
+      const w = b - a - (alongZ ? 0.006 : 0.02), h = high - (alongZ ? 0.012 : 0.02), d = thick - rng() * (alongZ ? 0.016 : 0.05);
+      const out = (rng() - 0.5) * (alongZ ? 0.008 : 0.025);
+      if (alongZ) {
+        const mesh = block(parent, m, d, h, w, at + out, y, mid, (rng() - 0.5) * 0.006, { wear: 0.4, tone: 0.94, whole: true });
+        // (what's behind the mortar's bed is in the hill: left there, a third of the ruins' triangles were its)
+        const inward = -Math.sign(at);
+        if (k > 0 && k < courses - 1) bared(mesh, (x) => x * inward < d / 2 - MORTAR_BED.back - 0.03);
+      } else block(parent, m, w, h, d, mid, y, at + out, (rng() - 0.5) * 0.02);
     }
   }
 }
@@ -342,7 +368,9 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
     while (x < half - 0.05) {
       const w = Math.min(half - x, 0.8 + rng() * 0.7);
       const wear = rng() * 0.015;
-      block(node, stone.stone, w - 0.015, top - wear - DEEP, tread - 0.012, x + w / 2, (top - wear + DEEP) / 2, z);
+      const high = top - wear - DEEP;
+      bared(block(node, stone.stone, w - 0.015, high, tread - 0.012, x + w / 2, (top - wear + DEEP) / 2, z),
+        (_x, y) => y < high / 2 - rise - 0.1 && y > FOOT_KEPT - high / 2);
       x += w;
     }
   }
@@ -351,8 +379,9 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   for (let x = -half; x < half - 0.05; x += 0.9) {
     for (let z = -STAIR_RUN; z > STAIR_BACK + 0.05; z -= 0.65) {
       const w = Math.min(0.9, half - x), d = Math.min(0.65, z - STAIR_BACK);
-      block(node, stone.stone, w - 0.02, STAIR_FOOT - DEEP - rng() * 0.012, d - 0.02, x + w / 2,
-        (STAIR_FOOT + DEEP) / 2, z - d / 2);
+      const high = STAIR_FOOT - DEEP - rng() * 0.012;
+      bared(block(node, stone.stone, w - 0.02, high, d - 0.02, x + w / 2, (STAIR_FOOT + DEEP) / 2, z - d / 2),
+        (_x, y) => y < high / 2 - 0.12 && y > FOOT_KEPT - high / 2);
     }
   }
   // --- its walls, down from the ground to under the landing, the back one with the door into the hill ---
@@ -360,7 +389,7 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
     yield;
     coursed(node, stone.stone, rng, STAIR_BACK, 0, side * (half + wall / 2), DEEP, 0, wall, true);
     // (mortar behind their joints, as the door's wall has: the hill's dark showed through them as black slots)
-    const bed = new Mesh(aged(shapes.box(MORTAR_BED.thick, -DEEP - 0.06, -STAIR_BACK - 0.06).toNonIndexed(),
+    const bed = new Mesh(aged(shapes.box(wall - MORTAR_BED.back * 2, -DEEP - 0.06, -STAIR_BACK - 0.06).toNonIndexed(),
       { seed: 19, tone: MORTAR_BED.tone, moss: 0.2, foot: 0.01 }), stone.stone);
     bed.position.set(side * (half + wall / 2), (DEEP - 0.06) / 2, STAIR_BACK / 2);
     bed.receiveShadow = true;

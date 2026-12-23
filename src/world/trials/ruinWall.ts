@@ -25,6 +25,8 @@ export interface WindowAt { x: number; half: number; sill: number; spring: numbe
  *  runners of ivy hang on each face. */
 export interface RuinWallPlan {
   long: number; thick: number; top: (x: number) => number; seed: number; window?: WindowAt; ivy?: number; tone?: number;
+  /** ivy on its front alone: its back stands against the palisade, where nobody goes */
+  ivyFront?: boolean;
   /** its stones cut to a line over it (a gable's rake): the line's height along it (m) */
   cutTo?: (x: number) => number;
 }
@@ -109,7 +111,7 @@ export function ruinWall(plan: RuinWallPlan): Geometry {
     .translate(long / 2, 0, 0));
   if (w) parts.push(...windowRing(w, thick, plan.seed, tone, top));
   if (plan.ivy) {
-    for (const turn of [0, Math.PI]) {
+    for (const turn of plan.ivyFront ? [0] : [0, Math.PI]) {
       const over = (x: number): number => (turn ? long - x : x);
       parts.push(ivy(plan.seed + (turn ? 9 : 4), plan.ivy, (_k, r) => {
         // (thickest at its tall end, hanging from the broken top)

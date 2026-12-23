@@ -130,7 +130,7 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
     return [CRACK.x + c * across + s * up, CRACK.z - s * across + c * up];
   };
   // --- the sunken stair, its walls, pillars, lanterns and glyphs ---
-  const stone = { stone: M.ruinStone, field: M.fireStones, lantern: M.lantern, iron: M.lanternIron };
+  const stone = { stone: M.ruinStone, field: M.fireStones, lantern: M.ruinHorn, iron: M.ruinIron };
   const stair = yield* buildStairSteps(stone);
   stair.node.position.set(CRACK.x, 0, CRACK.z);
   stair.node.rotation.y = CRACK.facing;
@@ -210,7 +210,7 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
     }
     const litCount = Math.round(look.lanterns * lampOrder.length);
     lampOrder.forEach((glass, i) => {
-      const lit = i < litCount ? M.lantern : M.lanternIron;
+      const lit = i < litCount ? M.lantern : M.ruinHorn;
       if (glass.material !== lit) glass.material = lit;
     });
     // (the rubble floated off the landing, out over the walls to rest beside and behind the stair, the nearest the door
@@ -284,7 +284,7 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   }
   // --- the old shrine's corner west of the stair: its back wall with a round window left in it, and its side ---
   yield;
-  laid('shrine\'s back wall', () => add(ruinWall({ long: SHRINE.back, thick: THICK, seed: 21, window: SHRINE.window, ivy: 9,
+  laid('shrine\'s back wall', () => add(ruinWall({ long: SHRINE.back, thick: THICK, seed: 21, window: SHRINE.window, ivy: 9, ivyFront: true,
     top: brokenAt(3.3, 3.0, SHRINE.back, 0.9, 1) }), M.ruinStone, SHRINE.x, 0, SHRINE.z));
   yield;
   laid('shrine\'s side wall', () => add(ruinWall({ long: SHRINE.side, thick: THICK, seed: 22, ivy: 6,
@@ -364,7 +364,7 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   }
   // (a wall's stub behind the colonnade, the building it fronted)
   yield;
-  laid('wall behind the colonnade', () => add(ruinWall({ long: 4.2, thick: THICK, seed: 23, ivy: 7,
+  laid('wall behind the colonnade', () => add(ruinWall({ long: 4.2, thick: THICK, seed: 23, ivy: 7, ivyFront: true,
     window: { x: 1.35, half: 0.42, sill: 0.95, spring: 1.45 }, top: brokenAt(2.75, 2.0, 4.2, 0.6, 3) }), M.ruinStone, 4.3, 0, -43.45, -0.04));
   yield;
   // --- the hill's boulders heaped behind the stair against the palisade ---

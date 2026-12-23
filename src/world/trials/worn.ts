@@ -45,7 +45,7 @@ export interface WornOptions {
 }
 /** a dressed panel's flat margin past its rectangle, the ease into the worn face, and the finer rows (m: a triangle
  *  of the face must lie flat whole under the rune, so the flat margin is wider than a row) */
-const PANEL = { flat: 0.1, ease: 0.06, row: 0.07, most: 10 };
+const PANEL = { flat: 0.1, ease: 0.06, row: 0.09, most: 10 };
 /** the raised border carved round a dressed panel: how far off the panel it runs, how wide and how proud it is (m) */
 const BORDER = { off: 0.026, wide: 0.034, proud: 0.013 } as const;
 
@@ -109,7 +109,7 @@ function block(w: number, h: number, d: number, seed: number, texel: number, opt
   const corner = rng() < BROKEN.share ? new Vec3(rng() < 0.5 ? -1 : 1, rng() < 0.6 ? 1 : -1, rng() < 0.5 ? -1 : 1) : null;
   // (a dressed face breaks none of its corners: the corner off its back instead)
   if (corner && panel) corner.z = -1;
-  const into = BROKEN.most * (0.4 + rng() * 0.6);
+  const into = BROKEN.most * (0.4 + rng() * 0.6) * (opts.wear ?? 1);
   const cornerAt = corner ? corner.clone().multiply(new Vec3(half[0], half[1], half[2])) : null;
   const cutN = corner ? corner.clone().multiply(new Vec3(1 + rng() * 0.6, 1 + rng() * 0.6, 1 + rng() * 0.6)).normalize() : null;
   const p = g.attributes.position, v = new Vec3(), out = new Vec3(), s = seed * 0.71;
@@ -130,7 +130,7 @@ function block(w: number, h: number, d: number, seed: number, texel: number, opt
     // (its dents, each a soft pit in its face)
     for (const dent of dents) {
       const off = Math.hypot(v.x - dent.at.x, v.y - dent.at.y, v.z - dent.at.z) / dent.reach;
-      if (off < 1) push += dent.deep * (1 - off * off) ** 2 * (Math.sign(v.getComponent(dent.axis)) === dent.sign ? 1 : 0);
+      if (off < 1) push += dent.deep * (opts.wear ?? 1) * (1 - off * off) ** 2 * (Math.sign(v.getComponent(dent.axis)) === dent.sign ? 1 : 0);
     }
     // (a dressed face kept flat under its panel: its wear eased out of it)
     if (panel && v.z > half[2] - 1e-4) push *= wearKept(panel, v.x, v.y);
