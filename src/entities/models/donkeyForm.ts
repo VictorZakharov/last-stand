@@ -40,7 +40,7 @@ export const EYE = { at: onHead(0.0752, 0.112, 0.012) as At, r: 0.0295 };
 export const EAR = { at: onHead(0.052, -0.03, 0.006) as At, to: [0.34, 0.93, 0.02] as At, long: 0.265 };
 /** where its jaw turns */
 /** the line of its mouth, from its corner (left) round to its middle */
-const MOUTH: readonly At[] = [onHead(0.0565, 0.226, 0.06), onHead(0.0465, 0.312, 0.066), onHead(0, 0.343, 0.068)];
+const MOUTH: readonly At[] = [onHead(0.047, 0.262, 0.069), onHead(0.041, 0.308, 0.0735), onHead(0, 0.337, 0.0745)];
 export const JAW: At = onHead(0, 0.05, 0.085);
 
 /** A limb's length from `a` to `b`, `ra` round at its one end and `rb` at the other, `wide` of its depth across. */
@@ -56,18 +56,6 @@ function taper(a: At, b: At, ra: number, rb: number, wide = 1): Shape {
     },
     centre: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2],
     radius: Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2 + Math.max(ra, rb) * Math.max(1, wide),
-  };
-}
-/** A block of its head, its corners rounded: its middle (`x`, `along`, `under`) and its half sides that way. */
-function blunt(x: number, along: number, under: number, hx: number, ha: number, hu: number, round: number): Shape {
-  const c = onHead(x, along, under), k = HEAD, r = round * k;
-  return {
-    distance: (px, py, pz) => {
-      const dy = py - c[1], dz = pz - c[2];
-      const qx = Math.abs(px - c[0]) - hx * k + r, qa = Math.abs(dy * FACE.y + dz * FACE.z) - ha * k + r, qu = Math.abs(dy * UNDER.y + dz * UNDER.z) - hu * k + r;
-      return Math.hypot(Math.max(qx, 0), Math.max(qa, 0), Math.max(qu, 0)) + Math.min(Math.max(qx, qa, qu), 0) - r;
-    },
-    centre: [c[0], c[1], c[2]], radius: Math.hypot(hx, ha, hu) * k,
   };
 }
 const egg = (at: At, x: number, y: number, z: number): Shape => ellipsoid(at[0], at[1], at[2], x, y, z);
@@ -122,24 +110,23 @@ function shapes(): Said[] {
   lay('nape', taper([0, 1.075, 0.5], [0, 1.225, 0.625], 0.143, 0.112, 0.72), 0.06);
   lay('neck', taper([0, 1.03, 0.24], [0, 1.18, 0.45], 0.05, 0.045, 0.8), 0.06);
   lay('nape', taper([0, 1.18, 0.45], [0, 1.318, 0.61], 0.045, 0.04, 0.8), 0.05);
-  // its head: a broad brow over a straight face, a deep round jaw, and a short blunt muzzle, square at its end
+  // its head: a broad brow, a straight face narrowing all the way to a round soft nose, a deep round jaw, a small chin
   const limb = (a: At, b: At, ra: number, rb: number, wide = 1): Shape => taper(a, b, ra * HEAD, rb * HEAD, wide);
   const lump = (at: At, x: number, y: number, z: number): Shape => egg(at, x * HEAD, y * HEAD, z * HEAD);
   lay('head', limb(onHead(0, 0.015, 0.022), onHead(0, 0.12, 0.02), 0.08, 0.079, 1.02), 0.05);
-  lay('head', limb(onHead(0, 0.11, 0.022), onHead(0, 0.27, 0.014), 0.071, 0.05, 0.95), 0.05);
-  lay('head', blunt(0, 0.294, 0.016, 0.0435, 0.046, 0.0485, 0.034), 0.04);
-  both('head', (m) => lump(m(onHead(0.035, 0.309, -0.006)), 0.0255, 0.03, 0.03), 0.022);
-  lay('head', blunt(0, 0.319, 0.044, 0.038, 0.021, 0.022, 0.018), 0.018);
+  lay('head', limb(onHead(0, 0.11, 0.022), onHead(0, 0.24, 0.024), 0.071, 0.0535, 0.94), 0.05);
+  lay('head', limb(onHead(0, 0.23, 0.024), onHead(0, 0.3, 0.027), 0.054, 0.0465, 0.95), 0.03);
+  both('head', (m) => lump(m(onHead(0.029, 0.313, 0.012)), 0.0205, 0.026, 0.026), 0.032);
+  lay('head', lump(onHead(0, 0.316, 0.05), 0.034, 0.0255, 0.024), 0.022);
   both('head', (m) => lump(m(onHead(0.042, 0.072, 0.092)), 0.037, 0.083, 0.083), 0.045);
   both('head', (m) => limb(m(onHead(0.07, 0.13, 0.036)), m(onHead(0.05, 0.225, 0.036)), 0.018, 0.012), 0.035);
   both('head', (m) => lump(m(onHead(0.064, 0.094, -0.016)), 0.026, 0.034, 0.03), 0.03);
-  lay('jaw', limb(onHead(0, 0.1, 0.115), onHead(0, 0.265, 0.082), 0.046, 0.034, 1.12), 0.035);
-  lay('jaw', blunt(0, 0.296, 0.082, 0.035, 0.031, 0.019, 0.017), 0.018);
-  lay('jaw', lump(onHead(0, 0.283, 0.096), 0.027, 0.024, 0.024), 0.02);
-  // what's cut: its nostrils, wide apart at the corners of its nose, and the line of its mouth round to its cheeks
-  both('head', (m) => limb(m(onHead(0.043, 0.337, -0.012)), m(onHead(0.057, 0.327, 0.014)), 0.0165, 0.0115), 0.007, true);
-  both('head', (m) => limb(m(MOUTH[0]), m(MOUTH[1]), 0.003, 0.004), 0.012, true);
-  both('head', (m) => limb(m(MOUTH[1]), m(MOUTH[2]), 0.004, 0.0045), 0.012, true);
+  lay('jaw', limb(onHead(0, 0.1, 0.115), onHead(0, 0.262, 0.084), 0.046, 0.032, 1.08), 0.035);
+  lay('jaw', lump(onHead(0, 0.293, 0.09), 0.029, 0.026, 0.0225), 0.02);
+  // what's cut: its nostrils, long and slanting at the sides of its nose, and the line of its mouth
+  both('head', (m) => limb(m(onHead(0.031, 0.35, 0.002)), m(onHead(0.053, 0.327, 0.021)), 0.0145, 0.0095), 0.01, true);
+  both('head', (m) => limb(m(MOUTH[0]), m(MOUTH[1]), 0.0015, 0.0026), 0.01, true);
+  both('head', (m) => limb(m(MOUTH[1]), m(MOUTH[2]), 0.0026, 0.003), 0.01, true);
   // the tail's dock
   lay('tail', taper([0, 0.965, -0.535], TAIL[1], 0.036, 0.024), 0.035);
   lay('tailMid', taper(TAIL[1], TAIL[2], 0.024, 0.017), 0.015);
@@ -204,8 +191,8 @@ function drift(x: number, y: number, z: number): number {
 }
 const rise = (from: number, to: number, at: number): number => { const t = clamp((at - from) / (to - from), 0, 1); return t * t * (3 - 2 * t); };
 
-const COAT = new Color(0x211916), WARM = new Color(0x3a2b23), DARK = new Color(0x120e0d), PALE = new Color(0xa3947f), GREY = new Color(0x837b75);
-const NOSE = new Color(0x3d3533), RING = new Color(0x8b7562);
+const COAT = new Color(0x211916), WARM = new Color(0x3a2b23), DARK = new Color(0x120e0d), PALE = new Color(0xa3947f), GREY = new Color(0x6f6763), RUST = new Color(0x4a2f24), MEAL = new Color(0xa59d95);
+const NOSE = new Color(0x2e2725), RING = new Color(0x8b7562);
 /** The coat's colour at a point of it, its hide facing `n`. */
 export function coat(at: Vec3, n: Vec3, into: Color): Color {
   const { x, y, z } = at, side = Math.abs(x);
@@ -222,14 +209,15 @@ export function coat(at: Vec3, n: Vec3, into: Color): Color {
   // its face: the muzzle grey-white with a dusk line round it, dark nostrils and lips, rings round its eyes
   if (y > 0.85 && z > 0.62) {
     const dy = (y - NECK[2][1]) / HEAD, dz = (z - NECK[2][2]) / HEAD, along = dy * FACE.y + dz * FACE.z, under = dy * UNDER.y + dz * UNDER.z, cheek = side / HEAD;
-    const muzzle = rise(0.205, 0.25, along + 0.03 * (drift(x * 60, y * 50, z * 50) - 0.5) + under * 0.12);
-    into.lerp(PALE, 0.9 * muzzle);
-    into.lerp(GREY, 0.75 * rise(0.262, 0.3, along - under * 0.1));
-    into.lerp(NOSE, 0.85 * rise(0.31, 0.336, along + 0.012 * (drift(x * 70, y * 60, z * 60) - 0.5)));
-    const nostril = Math.hypot((cheek - 0.05) * 0.75, (along - 0.332) * 0.85, (under - 0.001) * 0.75);
-    into.lerp(NOSE, 0.75 * (1 - rise(0.018, 0.034, nostril)));
-    into.lerp(DARK, 0.97 * (1 - rise(0.014, 0.0205, nostril)));
-    into.lerp(NOSE, 0.6 * (1 - rise(0.006, 0.02, Math.abs(under - 0.066))) * rise(0.24, 0.3, along));
+    const ragged = drift(x * 60, y * 50, z * 50) - 0.5, low = along + 0.03 * ragged + under * 0.12;
+    into.lerp(RUST, 0.55 * rise(0.18, 0.235, low));
+    into.lerp(MEAL, 0.94 * rise(0.222, 0.268, low));
+    into.lerp(GREY, 0.8 * rise(0.285, 0.33, along + under * 0.25 + 0.012 * ragged));
+    // (the nose's own dark skin: round each nostril, between them, and along its lips)
+    const nostril = Math.hypot((cheek - 0.043) * 0.8, (along - 0.337) * 0.8, (under - 0.012) * 0.7);
+    into.lerp(NOSE, 0.8 * (1 - rise(0.017, 0.038, nostril)));
+    into.lerp(DARK, 0.97 * (1 - rise(0.0135, 0.0195, nostril)));
+    into.lerp(NOSE, 0.7 * (1 - rise(0.004, 0.02, Math.abs(under - 0.074))) * rise(0.262, 0.31, along));
     // (a soft pale ring round each eye, most of it below, its lids' edges dark)
     const ex = along - 0.112, ey = under - 0.014, eye = Math.hypot(ex * 0.72, ey * (ey > 0 ? 0.72 : 1.25)) + (cheek < 0.045 ? 1 : 0);
     into.lerp(RING, 0.62 * (1 - rise(0.023, 0.038, eye)) * (0.35 + 0.65 * rise(-0.012, 0.012, ey)));
@@ -239,16 +227,31 @@ export function coat(at: Vec3, n: Vec3, into: Color): Color {
   return into.multiplyScalar(1 + 0.2 * lay + 0.26 * broad);
 }
 
-/** Its hide, meshed whole on a grid of `cell` (m): places, ways out, colours, and the joints each point follows. */
+/** Where its hide is meshed finer, by axis: from, to, and how much finer (its nose and lips, small beside its trunk). */
+const FINER = [[-0.075, 0.075, 1.7], [0.87, 1.1, 1.9], [0.74, 0.95, 1.9]] as const;
+/** a place along `axis` of the stretched space its grid is even in, and back; and how stretched it is there */
+const stretched = (axis: 0 | 1 | 2, v: number): number => { const [from, to, by] = FINER[axis]; return v + (by - 1) * (clamp(v, from, to) - from); };
+const drawnIn = (axis: 0 | 1 | 2, v: number): number => { const [from, to, by] = FINER[axis], end = from + (to - from) * by; return v <= from ? v : v < end ? from + (v - from) / by : v - (to - from) * (by - 1); };
+const stretch = (axis: 0 | 1 | 2, v: number): number => { const [from, to, by] = FINER[axis]; return v > from && v < to ? by : 1; };
+/** `field` asked in that space */
+function evened(field: Field): Field {
+  const out: Field = (x, y, z) => field(drawnIn(0, x), drawnIn(1, y), drawnIn(2, z));
+  if (field.within) out.within = (x, y, z, r) => evened(field.within!(drawnIn(0, x), drawnIn(1, y), drawnIn(2, z), r));
+  return out;
+}
+
+/** Its hide, meshed whole on a grid of `cell` (m, finer at its nose): places, ways out, colours, and the joints each point follows. */
 export function* hideSteps(form: DonkeyForm, cell: number): Generator<void, Geometry, undefined> {
-  const box = new Box3(new Vec3(-0.3, 0.045, -0.76), new Vec3(0.3, 1.45, 1.06));
-  const net = yield* surfaceNetsSteps(form.field, box, cell), n = net.positions.length / 3;
+  const box = new Box3(new Vec3(-0.3, 0.045, -0.76), new Vec3(stretched(0, 0.3), stretched(1, 1.45), stretched(2, 1.06)));
+  const net = yield* surfaceNetsSteps(evened(form.field), box, cell), n = net.positions.length / 3;
   const bones = new Float32Array(n * 4), shares = new Float32Array(n * 4), colours = new Float32Array(n * 3), uv = new Float32Array(n * 2);
   const at = new Vec3(), out = new Vec3(), c = new Color();
   for (let i = 0; i < n; i++) {
     if (i % 600 === 599) yield;
     at.fromArray(net.positions, i * 3);
+    at.set(drawnIn(0, at.x), drawnIn(1, at.y), drawnIn(2, at.z)).toArray(net.positions, i * 3);
     out.fromArray(net.normals, i * 3);
+    out.set(out.x * stretch(0, at.x), out.y * stretch(1, at.y), out.z * stretch(2, at.z)).normalize().toArray(net.normals, i * 3);
     form.follows(at.x, at.y, at.z, bones, shares, i * 4);
     coat(at, out, c).toArray(colours, i * 3);
     uv[i * 2] = (at.x + at.z) * 3;
@@ -438,7 +441,7 @@ export function* trimSteps(form: DonkeyForm): Generator<void, { horn: Geometry; 
   }
   const last = line.length - 1;
   horn.sheet(line.map((p, i) => {
-    const run = line[Math.min(last, i + 1)].clone().sub(line[Math.max(0, i - 1)]).normalize(), n = form.normal(p, form.head), over = run.cross(n), w = 0.0034 * Math.min(1, 0.25 + Math.min(i, last - i) * 0.3);
+    const run = line[Math.min(last, i + 1)].clone().sub(line[Math.max(0, i - 1)]).normalize(), n = form.normal(p, form.head), over = run.cross(n), w = 0.0022 * Math.min(1, 0.2 + Math.min(i, last - i) * 0.16);
     return [-1, 0, 1].map((k) => p.clone().addScaledVector(over, k * w).addScaledVector(n, k ? 0.0004 : 0.0016));
   }), () => c.copy(DARK).clone(), () => joint('head'));
   yield;

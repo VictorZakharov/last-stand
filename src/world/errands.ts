@@ -131,6 +131,8 @@ export class Errands {
     out.elbow = grip.elbow;
     out.open = 'tool' in grip ? false : grip.open;
     out.flat = 'tool' in grip || !grip.flat ? undefined : this.flats[i].copy(grip.flat).applyQuaternion(this.frame).normalize();
+    out.curl = 'tool' in grip ? undefined : grip.curl;
+    out.loose = 'tool' in grip ? undefined : grip.loose;
     this.ground.localToWorld(out.at);
     out.dir.applyQuaternion(this.frame).normalize();
     return out;

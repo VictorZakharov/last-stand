@@ -52,7 +52,7 @@ function cam(from: At, to: At): void {
 function state(): string {
   const life = smithNow.life, stats = perfHudStats();
   return JSON.stringify({
-    doing: life?.doing ?? 'not built', hung: life?.hung, crate: pickupNow.pickup?.full, on: pickupNow.pickup?.on, odoOut: pickupNow.odo?.out,
+    doing: life?.doing ?? 'not built', hung: life?.hung, crate: pickupNow.pickup?.box.full, on: pickupNow.pickup?.box.on, inShop: pickupNow.pickup?.shop?.full, odoOut: pickupNow.odo?.out,
     odo: pickupNow.odo && [pickupNow.odo.at.x, pickupNow.odo.at.z].map((n) => +n.toFixed(2)), donkey: pickupNow.pickup && [pickupNow.pickup.team.x, pickupNow.pickup.team.z].map((n) => +n.toFixed(2)), hero: G.player.pos.toArray().map((n) => +n.toFixed(2)),
     fps: stats?.fps, low: stats?.lowFps, cpu: stats?.cpu, gpu: stats?.gpu, counts: frameCounts(),
   });
@@ -80,7 +80,7 @@ function rack(count: number): void {
 function until(word: string, secs = 0): string {
   const { pickup } = pickupNow;
   if (!pickup) return 'the donkey is not built yet';
-  const done = (): boolean => (word === 'home' ? pickup.waits : pickup.heard(word));
+  const done = (): boolean => (word === 'home' ? pickup.waits : word === 'racked' ? !pickupNow.odo?.out : pickup.heard(word));
   let t = 0;
   for (; !done() && t < FETCHING; t += STEP) stepForge(STEP);
   for (let k = 0; k < secs; k += STEP) stepForge(STEP);

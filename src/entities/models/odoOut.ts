@@ -1,9 +1,10 @@
 // Odo out of doors, on his errand to the forge (world/odoErrand.ts): himself as his shop has him (merchant.ts
 // `odoFigure`), moved as the village's folk are at their work (folkWork.ts), his mouth going as he says a word.
-import type { Node } from '../../engine/api/index.ts';
+import { Mesh, type Node } from '../../engine/api/index.ts';
 import type { SpeechPose } from '../../audio/hollis/poses';
 import { workBody, type WorkBody, type WorkPose } from './folkWork';
-import { odoFigure } from './merchant';
+import { bare } from './hands';
+import { odoFigure, sleeve } from './merchant';
 import type { Joints } from './rig';
 
 /** how far each foot stands from his middle (m) */
@@ -13,12 +14,23 @@ export interface OdoOut extends WorkBody {
   root: Node; readonly joints: Joints;
   /** he says a line `secs` long */
   speak(secs: number): void;
+  /** the thick leather glove on his left hand (0) or his right, on or off */
+  glove(i: 0 | 1, on: boolean): void;
 }
 
 /** Him built a piece at a time (models/steps.ts); his head and hands are a hero's, made before him. */
 export function* odoOutSteps(): Generator<void, OdoOut, undefined> {
-  const { j, head, handL, handR, say } = yield* odoFigure();
+  const { j, head, handL, handR, say, hide } = yield* odoFigure(true);
   yield;
+  // (his gloves' cuffs, flared up his bare forearms)
+  const wrist = -j.P.foreL, cuffs = [j.elbowL, j.elbowR].map((elbow, i) => {
+    const cuff = new Mesh(sleeve([[0.049, wrist - 0.004], [0.05, wrist + 0.03], [0.057, wrist + 0.07], [0.066, wrist + 0.105], [0.064, wrist + 0.106], [0.052, wrist + 0.06]], 0.03, 61 + i), hide);
+    cuff.name = 'odo glove cuff';
+    cuff.castShadow = cuff.receiveShadow = true;
+    cuff.visible = false;
+    elbow.add(cuff);
+    return cuff;
+  });
   const work = workBody({
     j, hands: [handL, handR], eyes: head.eyes, stance: STANCE,
     rests: { out: 0.17, ahead: 0.05, turned: 0.16, bent: [0.3, 0.32] },
@@ -30,6 +42,7 @@ export function* odoOutSteps(): Generator<void, OdoOut, undefined> {
   return {
     root: j.root, joints: j, placed: work.placed, fists: work.fists,
     speak(secs) { left = secs; clock = 0; },
+    glove(i, on) { bare(i ? handR : handL, !on); cuffs[i].visible = on; },
     pose(dt: number, p: WorkPose) {
       work.pose(dt, p);
       left = Math.max(0, left - dt);

@@ -18,13 +18,20 @@ const RAISE = 0.62, ROUND_HIM = 0.11;
  *  as each other, the solve goes from one to the other in a frame */
 /** a hand laid flat: its palm's middle in its own frame, how far that is before its wrist and under it (m) */
 const FLAT = { palm: new Vec3(0, -0.05, -0.02), back: 0.07, over: 0.03 };
+/** how far a hand hung by his side is turned in, its thumb ahead (rad) */
+const HANGS = 0.8;
 const PALM = 0.15, SHIFT = 1.7, WRIST_TURN = 13, FINGERS = 16;
+/** an empty hand's turn about its forearm (rad: 0 its palm down before him, a quarter turn its thumb up, half a turn its
+ *  palm up): the least and most a man's goes, how far his wrist bends besides, and how fast each follows (1/s). Turned
+ *  the shortest way to where it was sent, it went round past its palm up at 745 degrees a second (from Kenneth: "they
+ *  flip their hand in a weird way") */
+const WRIST = { least: -0.6, most: 2.75, bends: 1.2, turns: 5.5, eases: 6 };
 /** how fast his body follows what's asked of it (1/s), and his gaze */
 const BODY_EASE = 9, LOOK_EASE = 6;
 
 
 /** A hand on a handle for the frame: where the handle is (world), the way it runs, how thick it is there. */
-export interface HandOn { at: Vec3; dir: Vec3; r: number; /** what it's on: a hand on one thing goes to another, never jumps */ key?: string; /** the elbow's way out, 0 hanging by his side to 1 lifted level */ elbow?: number; /** the open hand's wrist at `at`, nothing in it */ open?: boolean; /** the hand laid open on a thing: its palm's middle at `at`, its back to `dir`, its fingers this way */ flat?: Vec3 }
+export interface HandOn { at: Vec3; dir: Vec3; r: number; /** what it's on: a hand on one thing goes to another, never jumps */ key?: string; /** the elbow's way out, 0 hanging by his side to 1 lifted level */ elbow?: number; /** the open hand's wrist at `at`, nothing in it */ open?: boolean; /** the hand laid open on a thing: its palm's middle at `at`, its back to `dir`, its fingers this way */ flat?: Vec3; /** how far that hand's fingers are bent (rad: `poseHand`'s curl) */ curl?: number; /** shown, not laid on anything: its wrist near straight, whatever way the arm comes */ loose?: boolean }
 
 /** His body for the frame: his root's place and turn are set by his work beforehand. */
 export interface WorkPose {
@@ -80,6 +87,8 @@ class Ease {
   }
 }
 
+const ALONG = new Vec3(0, 1, 0), LEVEL = new Quat();
+
 /** `spec` made to move. */
 export function workBody(spec: FolkBuild): WorkBody {
   const { j, hands, rests } = spec, P = j.P, hipY = j.hips.position.y, hipZ = j.hips.position.z;
@@ -93,7 +102,7 @@ export function workBody(spec: FolkBuild): WorkBody {
     h, left: i === 0, weight: 0, last: null as HandOn | null, elbow: 0.4, key: '', moving: 0, off: new Vec3(), way: new Vec3(),
     shoulder: i ? j.shoulderR : j.shoulderL, joint: i ? j.elbowR : j.elbowL,
     // (how the wrist lay to what it held last frame, the hand's turn on it, its fingers' bends)
-    lay: new Vec3(), laid: false, clear: 0, palm: new Quat(), fingers: [...h.f, h.thumb].flatMap((d) => d.j).map((node) => ({ node, was: node.quaternion.clone() })),
+    lay: new Vec3(), laid: false, clear: 0, rolls: new Ease(), bent: new Quat(), palm: new Quat(), fingers: [...h.f, h.thumb].flatMap((d) => d.j).map((node) => ({ node, was: node.quaternion.clone() })),
   }));
   type Arm = (typeof arms)[number];
   const wrist = new Vec3(), at = new Vec3(), off = new Vec3(), pole = new Vec3(), local = new Vec3(), turn = new Quat(), back = new Quat();
@@ -118,7 +127,7 @@ export function workBody(spec: FolkBuild): WorkBody {
       flatTurn.setFromRotationMatrix(basis.makeBasis(_x.crossVectors(_y, g.dir), _y, g.dir));
       for (let pass = 0; pass < 3; pass++) {
         bend();
-        poseHand(a.h, 0.1, 0.05, 0, 0, 0);
+        poseHand(a.h, g.curl ?? 0.1, 0.05, 0, 0, 0);
         a.h.vis.quaternion.copy(a.h.vis.parent!.getWorldQuaternion(turn).invert().multiply(flatTurn));
         a.h.vis.updateWorldMatrix(true, false);
         wrist.add(off.subVectors(g.at, a.h.vis.localToWorld(at.copy(FLAT.palm))));
@@ -161,6 +170,12 @@ export function workBody(spec: FolkBuild): WorkBody {
     a.laid = true;
   }
 
+  /** A hand hung open, its thumb ahead. */
+  function hang(a: Arm, curl = 0.42): void {
+    poseHand(a.h, curl, 0.05, 0, 0, 0);
+    a.h.vis.quaternion.setFromAxisAngle(ALONG, HANGS * (a.left ? 1 : -1));
+  }
+
   /** An arm's elbow taken out from him while any of the arm is in his trunk, and let back slowly. */
   function keepClear(a: Arm, dt: number): void {
     a.shoulder.getWorldPosition(at);
@@ -174,10 +189,29 @@ export function workBody(spec: FolkBuild): WorkBody {
     a.clear = clamp(a.clear + (deep > 0 ? Math.min(3.2, deep * 90) : -0.7) * dt, 0, 0.85);
   }
 
-  /** A hand's turn on its wrist and its fingers' bends brought from last frame's to this one's, never in a snap. */
-  function ease(a: Arm, dt: number): void {
-    const vis = a.h.vis.quaternion, by = a.palm.angleTo(vis);
-    if (by > WRIST_TURN * dt) vis.copy(a.palm.slerp(vis, (WRIST_TURN * dt) / by));
+  /** A hand's turn on its wrist and its fingers' bends brought from last frame's to this one's, never in a snap: an
+   *  `empty` one's by its roll about its forearm, the way round a wrist goes, and its bend apart. */
+  function ease(a: Arm, dt: number, empty: boolean, loose = false): void {
+    const vis = a.h.vis.quaternion, side = a.left ? 1 : -1;
+    let roll = 2 * Math.atan2(vis.y, vis.w) * side;
+    roll = Math.atan2(Math.sin(roll), Math.cos(roll));
+    if (roll < -1.75) roll += Math.PI * 2;
+    if (empty) {
+      flatTurn.setFromAxisAngle(ALONG, roll * side);
+      const swing = flatTurn.invert().premultiply(vis), by = 2 * Math.acos(clamp(Math.abs(swing.w), 0, 1));
+      if (loose) swing.slerp(LEVEL, 0.7); else if (by > WRIST.bends) swing.slerp(LEVEL, 1 - WRIST.bends / by);
+      a.rolls.to(clamp(roll, WRIST.least, WRIST.most), WRIST.turns, dt);
+      a.bent.slerp(swing, 1 - Math.exp(-WRIST.eases * dt));
+      vis.copy(a.bent).multiply(flatTurn.setFromAxisAngle(ALONG, a.rolls.at * side));
+    } else {
+      const by = a.palm.angleTo(vis);
+      if (by > WRIST_TURN * dt) vis.copy(a.palm.slerp(vis, (WRIST_TURN * dt) / by));
+      // (what an empty hand goes on from)
+      roll = 2 * Math.atan2(vis.y, vis.w) * side;
+      roll = Math.atan2(Math.sin(roll), Math.cos(roll));
+      a.rolls.at = roll < -1.75 ? roll + Math.PI * 2 : roll;
+      a.bent.copy(flatTurn.setFromAxisAngle(ALONG, roll * side).invert().premultiply(vis));
+    }
     a.palm.copy(vis);
     const k = 1 - Math.exp(-FINGERS * dt);
     for (const f of a.fingers) f.node.quaternion.copy(f.was.slerp(f.node.quaternion, k));
@@ -249,7 +283,7 @@ export function workBody(spec: FolkBuild): WorkBody {
         a.key = goal.key ?? '';
         a.moving = Math.max(0, a.moving - dt / REGRIP);
         const m = smooth(a.moving);
-        a.last = { at: goal.at.clone(), dir: goal.dir.clone(), r: goal.r, elbow: goal.elbow, open: goal.open, flat: goal.flat?.clone() };
+        a.last = { at: goal.at.clone(), dir: goal.dir.clone(), r: goal.r, elbow: goal.elbow, open: goal.open, flat: goal.flat?.clone(), curl: goal.curl, loose: goal.loose };
         if (m > 0) {
           a.last.at.copy(j.root.localToWorld(j.root.worldToLocal(local.copy(goal.at)).addScaledVector(a.off, m)));
           // (the shorter way round to the new handle's: a fist takes a bar from either end)
@@ -261,8 +295,8 @@ export function workBody(spec: FolkBuild): WorkBody {
       if (!to || k <= 0) {
         a.last = null;
         a.laid = false;
-        poseHand(a.h, 0.42, 0.05, 0, 0, 0);
-        ease(a, dt);
+        hang(a);
+        ease(a, dt, true);
         continue;
       }
       if (k < 1) {
@@ -282,11 +316,11 @@ export function workBody(spec: FolkBuild): WorkBody {
         goes.z += ROUND_HIM * 0.7 * bow;
         pole.lerpVectors(bows.normalize(), pole, k).normalize();
         reachArm(a.shoulder, a.joint, P.upperL, P.foreL, goes, pole, 1, 0.05);
-        if (!goal || k < 0.35) poseHand(a.h, 0.42 * (1 - k) + 0.2, 0.08, 0, 0, 0);
+        if (!goal || k < 0.35) hang(a, 0.42 * (1 - k) + 0.2);
         j.root.updateMatrixWorld(true);
       }
       keepClear(a, dt);
-      ease(a, dt);
+      ease(a, dt, !goal || !!goal.flat || !!goal.open || k < 0.35, !!goal?.loose);
     }
     j.root.updateMatrixWorld(true);
   }

@@ -91,7 +91,8 @@ function straw(b: Batch, n: number, at: readonly [number, number, number], half:
 
 /** The cart built: `node` in the donkey's frame, `body` what tips with the shafts, its wheels to turn (about x), and
  *  its tailboard (`gate`: 0 shut, turned back about its foot to drop). */
-export interface Cart { node: Node; body: Node; wheels: Node[]; gate: Node; bed: Vec3 }
+/** Its nodes: `hooks`, the two that hold its tailboard up, its left one first. */
+export interface Cart { node: Node; body: Node; wheels: Node[]; gate: Node; hooks: [Node, Node]; bed: Vec3 }
 
 export function buildCart(M: ForgeMats): Cart {
   const node = new Node(), body = new Node(), gate = new Node(), rng = mulberry(8121);
@@ -164,6 +165,18 @@ export function buildCart(M: ForgeMats): Cart {
     gate.add(w.mesh(cartWood(), 'tailboard planks'), m.mesh(M.metal, 'tailboard irons', false));
     body.add(gate);
   }
+  // the hooks that hold it, each hung from its ring, over the board's own rod
+  const hooks = [1, -1].map((s) => {
+    const hook = new Node(), m = new Batch(1, 8135 + s, rusted);
+    m.rod([0, 0.006, 0.004], [0, 0.0095, -0.062], 0.0055, IRON, 0.005, 7);
+    m.rod([0, 0.0095, -0.062], [0, -0.016, -0.074], 0.005, IRON, 0.0036, 7);
+    m.put(solids.torus(0.0105, 0.0034, 6, 12), 0, 0, 0.004, IRON, [0, Math.PI / 2, 0]);
+    hook.name = 'cart hook';
+    hook.position.set(s * (half + thick + 0.0095), floor + high - 0.066, tail + 0.05);
+    hook.add(m.mesh(M.metal, 'hook iron', false));
+    body.add(hook);
+    return hook;
+  }) as [Node, Node];
   // its wheels: a turned hub, twelve spokes a little dished, six felloes and an iron tyre
   const wheels = [-1, 1].map((s) => {
     const spin = new Node(), w = new Batch(0.9, 8140 + s, (x, y, z, c) => weathered(y * 1.3, z * 1.3, x, c)), m = new Batch(1, 8150 + s, rusted), R = wheel;
@@ -188,7 +201,7 @@ export function buildCart(M: ForgeMats): Cart {
     body.add(spin);
     return spin;
   });
-  return { node, body, wheels, gate, bed: new Vec3(0, floor, mid) };
+  return { node, body, wheels, gate, hooks, bed: new Vec3(0, floor, mid) };
 }
 
 /** The crate the swords go off in: open-topped, its foot's middle at the node's origin, its length along z. */
@@ -234,12 +247,12 @@ export function buildCrate(M: ForgeMats, sword: (material: ForgeMats) => Mesh, c
   const flat = new Quat(), roll = new Quat(), X = new Vec3(1, 0, 0), Y = new Vec3(0, 1, 0);
   return {
     node, swords,
-    // (laid flat, hilts and points by turns, two layers of three on the straw)
+    // (laid flat and straight, hilts and points by turns, two layers of three on the straw, side by side)
     lie: (k, at, turn) => {
-      const way = k % 2 ? 1 : -1, row = k % 3, layer = Math.floor(k / 3), x = (row - 1) * 0.105 + (layer ? 0.03 : 0);
-      at.set(x, 0.135 + layer * 0.05, way * (SWORD.blade / 2 - SWORD.grip / 2 - 0.02));
+      const way = k % 2 ? 1 : -1, row = [1, 0, 2][k % 3], layer = Math.floor(k / 3);
+      at.set((row - 1) * 0.108, 0.135 + layer * 0.045, way * (SWORD.blade / 2 - SWORD.grip / 2 - 0.02));
       flat.setFromAxisAngle(X, way > 0 ? Math.PI / 2 : -Math.PI / 2);
-      turn.copy(flat).multiply(roll.setFromAxisAngle(Y, 0.18 * (row - 1) + (layer ? 0.2 : -0.1)));
+      turn.copy(flat).multiply(roll.setFromAxisAngle(Y, 0.02 * Math.sin(k * 2.3)));
     },
   };
 }

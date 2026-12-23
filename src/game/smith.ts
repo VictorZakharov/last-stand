@@ -2,7 +2,7 @@
 // entities/models/smith.ts): built behind the lobby, set to work once he is, and what his work throws off and sounds
 // like. He's scenery: no shop, no quest, nothing of him sent to a partner. He works only while a hero's near enough to
 // make him out.
-import { Vec3 } from '../engine/api/index.ts';
+import { Node, Vec3 } from '../engine/api/index.ts';
 import { HEARTH, SWORD_RACK } from '../data/forge';
 import { inTheFog } from '../core/sight';
 import { forgeSounds } from '../core/sounds/forge';
@@ -107,40 +107,50 @@ function employ(at: Forge, smith: Smith): void {
   for (const tool of [things.hammer, things.blade, things.hilt, things.shovel]) root.add(tool.node);
   smith.root.name = 'smith';
   smith.root.traverse((part) => { part.userData.noMerge = true; });
-  root.add(smith.root);
+  // (his own ground, lying where the forge does: moved with him into Odo's shop as he carries the swords in there)
+  const ground = new Node();
+  ground.name = 'smith ground';
+  ground.userData.noMerge = true;
+  ground.position.copy(root.position);
+  ground.quaternion.copy(root.quaternion);
+  root.parent!.add(ground);
+  ground.add(smith.root);
   // (drawn as a hero is: his pieces joined, fewer triangles the further off he is)
   new HeroAsOne(smith.root, { root: smith.root } as Model);
   let near = 0;
-  const life = smithNow.life = new SmithLife(smith, root, things, smithEvents(at, () => near));
-  const middle = root.localToWorld(new Vec3(0, 0, 0.4)), hero = new Vec3(), stands = new Vec3(), guest = new Vec3();
-  const body: Obstacle = { x: middle.x, z: middle.z, r: 0.34, h: 1.8, moves: true };
+  const life = smithNow.life = new SmithLife(smith, ground, things, smithEvents(at, () => near));
+  const hero = new Vec3(), guest = new Vec3();
+  const body: Obstacle = { x: life.stands.x, z: life.stands.z, r: 0.34, h: 1.8, moves: true };
   obstacles.push(body);
   let pickup: PickupRun | null = null, begun = false;
-  queuePickup(at, smith, life, (built) => { pickup = built; });
-  at.step = (dt) => {
-    if (!G.player || !(dt > 0)) return;
+  queuePickup(at, smith, life, ground, (built) => { pickup = built; });
+  at.step = (time) => {
+    if (!G.player || !(time > 0)) return;
     // (away at a run, the village stands still: whatever was under way is over by the time he's back)
     if (G.mode !== 'menu') {
       if (begun) { life.restart(life.hung % SWORD_RACK.slots); pickup?.reset(); begun = false; }
       return;
     }
     begun = true;
-    const shown = !G.arena.room && !G.arena.hallShown;
-    hero.copy(G.player.pos);
-    const off = Math.hypot(hero.x - middle.x, hero.z - middle.z);
-    pickup?.step(Math.min(dt, 0.05), shown);
+    const shown = !G.arena.room && !G.arena.hallShown, dt = Math.min(time, 0.05);
+    pickup?.step(dt, shown);
+    // (the hero as the village lies about them both, in Odo's shop too)
+    const { x, z } = life.stands, seen = (shown || !!pickup?.within) && (pickup?.sees(x, z) ?? true);
+    if (pickup) pickup.hero(hero); else hero.copy(G.player.pos);
+    const apart = Math.hypot(hero.x - x, hero.z - z);
+    smith.root.visible = seen;
     // (his time goes by all the same: Odo's on his way to him)
-    if (off > SEEN || !shown) { near = 0; life.step(Math.min(dt, 0.05), false); return; }
-    near = clamp((HEARD.none - off) / (HEARD.none - HEARD.all), 0, 1) ** 2;
-    smith.root.getWorldPosition(stands);
-    const apart = Math.hypot(hero.x - stands.x, hero.z - stands.z);
-    root.worldToLocal(guest.copy(hero));
-    life.blocked = apart < 1 ? guest : null;
-    life.guest = apart < 4.5 ? guest.setY(1.55) : null;
-    life.step(Math.min(dt, 0.05));
-    smith.root.getWorldPosition(stands);
-    body.x = stands.x;
-    body.z = stands.z;
+    if (apart > SEEN || !seen) near = 0;
+    else {
+      near = clamp((HEARD.none - apart) / (HEARD.none - HEARD.all), 0, 1) ** 2;
+      ground.worldToLocal(guest.copy(G.player.pos));
+      life.blocked = apart < 1 ? guest : null;
+      life.guest = apart < 4.5 ? guest.setY(1.55 + life.floor()) : null;
+    }
+    life.step(dt, near > 0 || (seen && apart <= SEEN));
+    const now = life.stands;
+    body.x = now.x;
+    body.z = shown && seen ? now.z : 99;
   };
 }
 

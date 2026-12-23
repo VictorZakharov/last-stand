@@ -9,8 +9,8 @@ import { createKit } from '../../core/materials';
 import { groundHeight } from '../../world/ground';
 import { clamp, damp, mulberry, smooth } from '../../util';
 import { fur, pbrMaterialMaps } from '../../core/textures';
-import { DonkeyForm, EAR, EYE, FORE, hideSteps, HIND, JAW, JOINTS, joint, NECK, TAIL, trimSteps, type At } from './donkeyForm';
-import { tackSteps } from './donkeyTack';
+import { EAR, EYE, FORE, HIND, JAW, JOINTS, joint, NECK, TAIL, type At } from './donkeyForm';
+import { donkeyMade, type DonkeyParts } from './donkeyParts';
 import { triplanar } from './triplanar';
 
 /** Where each joint stands, on the ground's middle under it, and which joint it hangs on. */
@@ -26,8 +26,10 @@ for (const [leg, points] of [['fore', FORE], ['hind', HIND]] as const) for (cons
 }
 
 /** A walk's stride (m), the share of it a hoof is down, how high one lifts (m), and when each leg lands in it (`LEGS`'
- *  order: fore left, fore right, hind left, hind right). */
-const WALK = { stride: 0.9, down: 0.63, lift: 0.075, lands: [0.25, 0.75, 0, 0.5] };
+ *  order: fore left, fore right, hind left, hind right); how far its trunk is let down for its legs to reach that far
+ *  (m), and how far a hoof's heel is up as it leaves the ground (rad). At 0.9 m it trotted along in short quick steps
+ *  (from Kenneth: "walking naimtion could be better"): a donkey of its height goes some 1.1 m a stride, one a second. */
+const WALK = { stride: 1.1, down: 0.6, lift: 0.085, lands: [0.25, 0.75, 0, 0.5], sinks: 0.036, heel: 0.5 };
 /** stood, a hoof further than this from its rest steps back under it (m), one at a time, in this long (s) */
 const STAND = { off: 0.055, step: 0.42, lift: 0.05 };
 /** how far each of a leg's joints turns as it folds (its elbow or stifle, its knee or hock; rad for each of `fold`) */
@@ -90,7 +92,7 @@ export class Donkey {
   private readonly v2 = new Vec3();
   private readonly v3 = new Vec3();
 
-  constructor(parts: { hide: Geometry; horn: Geometry; hair: Geometry; leather: Geometry; steel: Geometry; lead: Vec3; hook: Vec3 }) {
+  constructor(parts: DonkeyParts) {
     this.root.name = 'donkey';
     this.bones = JOINTS.map((name) => { const bone = new Bone(); bone.name = `donkey ${name}`; return bone; });
     for (const name of JOINTS) {
@@ -187,11 +189,11 @@ export class Donkey {
     this.stepLegs(dt, p.speed, walking);
     // its trunk: dipping as each fore leg takes it, rolling a little to the leg that bears it, breathing
     const beat = this.round * Math.PI * 2, breath = Math.sin(t * 1.55), w = this.walks;
-    this.bob = Math.cos(beat * 2 + 0.6) * 0.0095 * w;
+    this.bob = Math.cos(beat * 2 + 0.6) * 0.012 * w;
     this.rests = damp(this.rests, !walking && Math.sin(t * 0.11) > 0.1 ? 1 : 0, 1.6, dt);
     const slouch = this.rests * (1 - w);
-    body.position.set(Math.sin(beat) * 0.012 * w + 0.014 * slouch, TRUNK - GIVES + this.bob - 0.02 * w - GRAZES.down * this.graze, 0.004 * Math.sin(t * 0.37) * (1 - w));
-    body.rotation.set(Math.sin(beat * 2 + 1.2) * 0.012 * w + 0.018 * w * Math.sign(p.speed) + GRAZES.tips * this.graze, Math.sin(beat) * 0.018 * w, Math.sin(beat + 0.5) * 0.02 * w - 0.028 * slouch);
+    body.position.set(Math.sin(beat) * 0.012 * w + 0.014 * slouch, TRUNK - GIVES + this.bob - WALK.sinks * w - GRAZES.down * this.graze, 0.004 * Math.sin(t * 0.37) * (1 - w));
+    body.rotation.set(Math.sin(beat * 2 + 1.2) * 0.012 * w + 0.018 * w * Math.sign(p.speed) + GRAZES.tips * this.graze, Math.sin(beat) * 0.026 * w, Math.sin(beat + 0.5) * 0.027 * w - 0.028 * slouch);
     body.scale.set(1 + 0.007 * breath, 1 + 0.004 * breath, 1);
     root.updateMatrixWorld(true);
     for (const leg of this.legs) this.reach(leg);
@@ -216,7 +218,13 @@ export class Donkey {
       if (walking && leg.step < 0 && Math.abs(this.v2.subVectors(leg.at, rest).dot(ahead)) > WALK.stride * WALK.down * 0.5 + 0.09 && !(swing >= 0)) { leg.step = 0; leg.timed = true; leg.from.copy(leg.at); }
       if (leg.step >= 0 && (leg.timed || !walking)) { leg.timed = true; leg.step = Math.min(1, leg.step + dt / (walking ? 0.26 : STAND.step)); }
       if (leg.step < 0 && !walking && !busy && !this.legs.some((o) => o.step >= 0) && leg.at.distanceTo(rest) > STAND.off) { leg.step = 0; leg.timed = true; leg.from.copy(leg.at); }
-      if (leg.step < 0) { leg.now.copy(leg.at); leg.pitch = damp(leg.pitch, 0, 20, dt); return; }
+      if (leg.step < 0) {
+        // (its heel comes up behind it as its weight goes on over it, its toe planted till it goes)
+        const late = walking && dir > 0 ? smooth(clamp((turn / WALK.down - 0.74) / 0.26, 0, 1)) : 0;
+        leg.now.copy(leg.at);
+        leg.pitch = damp(leg.pitch, WALK.heel * late, 26, dt);
+        return;
+      }
       // (it lands as far ahead of its rest as the ground will carry it back by the time it lifts)
       const reach = leg.timed ? (walking ? 0.12 * dir : 0) : (WALK.stride * WALK.down * 0.5 + (1 - leg.step) * WALK.stride * (1 - WALK.down)) * dir;
       leg.at.copy(rest).addScaledVector(ahead, reach);
@@ -224,13 +232,14 @@ export class Donkey {
       const s = leg.step, k = smooth(clamp((s - 0.06) / 0.88, 0, 1));
       const was = this.v3.copy(leg.now);
       leg.now.lerpVectors(leg.from, leg.at, k);
-      const lift = Math.sin(Math.PI * Math.min(1, s ** 0.85)) ** 1.2;
+      // (up quick, folded under it, and let down slowly out before it)
+      const lift = Math.sin(Math.PI * Math.min(1, s ** 0.75)) ** 1.6;
       leg.now.y += lift * (leg.timed ? STAND.lift : WALK.lift * (leg.hind ? 0.85 : 1));
       // (stopped mid-stride, where it lands comes back under it: it goes there no faster than a leg swings)
       const far = leg.now.distanceTo(was);
       if (far > 5.5 * dt && dt > 0) { leg.now.lerpVectors(was, leg.now, (5.5 * dt) / far); if (s >= 1) leg.step = 0.999; }
       // (its toe trails as it leaves the ground, and comes up to land flat)
-      const pitch = leg.timed ? 0.5 * lift : 0.95 * Math.sin(Math.PI * clamp(s / 0.72, 0, 1)) - 0.16 * Math.sin(Math.PI * clamp((s - 0.62) / 0.38, 0, 1));
+      const pitch = leg.timed ? 0.5 * lift : (s < 0.3 ? WALK.heel + (1.12 - WALK.heel) * smooth(s / 0.3) : 1.12 * (1 - smooth((s - 0.3) / 0.42))) - 0.22 * Math.sin(Math.PI * clamp((s - 0.6) / 0.4, 0, 1));
       leg.pitch = damp(leg.pitch, pitch, 22, dt);
       if (leg.step >= 1) { leg.step = -1; leg.now.copy(leg.at); }
     });
@@ -283,7 +292,8 @@ export class Donkey {
     }
     this.lookYaw = damp(this.lookYaw, yaw * (1 - 0.8 * this.graze), 2.4, dt);
     this.lookPitch = damp(this.lookPitch, pitch * (1 - this.graze), 2.4, dt);
-    const nod = Math.sin(beat * 2 - 0.4) * 0.042 * w, g = this.graze, munch = Math.sin(t * 7.2), side = this.lookYaw + this.bend;
+    // (its head goes down as each fore leg takes its weight, and it swings its neck from its withers: a walk's nod)
+    const nod = Math.sin(beat * 2 - 0.55) * 0.07 * w, g = this.graze, munch = Math.sin(t * 7.2), side = this.lookYaw + this.bend;
     const idle = 0.02 * Math.sin(t * 0.8);
     for (const [bone, on, name] of [[nape, 'neck', 'nape'], [head, 'nape', 'head']] as const) {
       bone.position.set(...STANDS[name].at).sub(this.v2.set(...STANDS[on].at)).multiplyScalar(1 + GRAZES.reach * g);
@@ -327,12 +337,7 @@ export class Donkey {
 }
 
 export function* donkeySteps(): Generator<void, Donkey, undefined> {
-  const form = new DonkeyForm();
-  const hide = yield* hideSteps(form, 0.0125);
+  const parts = yield* donkeyMade();
   yield;
-  const { horn, hair } = yield* trimSteps(form);
-  yield;
-  const { leather, steel, lead, hook } = yield* tackSteps(form);
-  yield;
-  return new Donkey({ hide, horn, hair, leather, steel, lead, hook });
+  return new Donkey(parts);
 }

@@ -12,7 +12,7 @@ import { groundHeight } from './ground';
 export type Spot = readonly [number, number];
 export interface Stood { x: number; z: number; yaw: number }
 /** its walk (m/s) and its pace backing, how fast it gets to it (m/s²), and how much it slows for a bend */
-const PACE = { walks: 1.18, backs: 0.42, gets: 0.75, bends: 0.55 };
+const PACE = { walks: 1.1, backs: 0.42, gets: 0.75, bends: 0.55 };
 /** from the saddle back to the axle (m) */
 const DRAWS = TUGS.z - CART.axle.z;
 
@@ -98,7 +98,10 @@ export class DonkeyTeam {
     return out;
   }
 
-  /** A frame of its way; `seen` false, only its place is kept: nobody's there to see it. */
+  /** A point of the cart's own frame, as it stands and rocks, in the village's. */
+  onCart(at: Vec3): Vec3 { return this.cart.body.localToWorld(at); }
+
+  /** A frame of its way; `seen` false, only it and the cart are stood where they are, no leg moved: nobody's there to see it. */
   step(dt: number, seen = true): void {
     const { way } = this, STEP = 0.12;
     if (this.backs > 0) {
@@ -140,7 +143,7 @@ export class DonkeyTeam {
       this.speed = 0;
       this.bend = damp(this.bend, 0, 3, dt);
     }
-    if (seen) this.stand(dt); else this.unseen = true;
+    this.stand(dt, seen);
   }
 
   private on(far: number): Spot {
@@ -155,9 +158,9 @@ export class DonkeyTeam {
   }
 
   /** The donkey and the cart stood where it is. */
-  private stand(dt: number): void {
-    const fresh = this.unseen;
-    this.unseen = false;
+  private stand(dt: number, seen = true): void {
+    const fresh = seen && this.unseen;
+    this.unseen = !seen;
     const { donkey, cart, yaw } = this, at = this.spot(0, 0), foot = at.y;
     donkey.root.position.copy(at);
     donkey.root.rotation.set(0, yaw, 0);
@@ -175,7 +178,8 @@ export class DonkeyTeam {
     cart.body.rotation.set(-tip, 0, 0.009 * bump);
     const { y, z } = CART.axle, c = Math.cos(-tip), s = Math.sin(-tip);
     cart.body.position.set(0, y - (y * c - z * s) + 0.004 * Math.abs(bump), z - (y * s + z * c));
-    donkey.pose(dt, { speed: this.speed, bend: this.bend, ...this.mood });
+    if (seen) donkey.pose(dt, { speed: this.speed, bend: this.bend, ...this.mood });
+    else { donkey.root.updateMatrixWorld(false); cart.node.updateMatrixWorld(true); }
   }
 
   /** Where a wheel or a hoof is loudest: the cart's middle (a sound's place). */

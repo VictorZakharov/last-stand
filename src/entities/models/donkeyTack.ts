@@ -142,10 +142,10 @@ export function* tackSteps(form: DonkeyForm): Generator<void, { leather: Geometr
   const face = on(0, 1, 0).sub(on(0, 0, 0)).normalize(), below = on(0, 0, 1).sub(on(0, 0, 0)).normalize();
   const round = (n: number, along: number, slope: number, from = 0, to = 1, field = form.head): Vec3[] => over(n, () => on(0, along, 0.035),
     (t) => { const a = (from + (to - from) * t) * Math.PI * 2; return V(Math.sin(a), 0, 0).addScaledVector(below, -Math.cos(a)).addScaledVector(face, slope * -Math.cos(a)); }, field);
-  const noseband = strap(round(26, 0.205, 0.0), 0.022, 0.0045, LEATHER, head, false, form.head);
+  const noseband = strap(round(26, 0.188, 0.0), 0.021, 0.0045, LEATHER, head, false, form.head);
   strap(round(22, -0.002, 0.25, -0.3, 0.3, form.field), 0.02, 0.0045, LEATHER, head, false);
   for (const s of [-1, 1]) {
-    const cheek = strap(over(14, (t) => on(0, 0.018 + 0.187 * t, 0.06 + 0.03 * Math.sin(t * Math.PI) - 0.012 * t), () => V(s, 0, 0)), 0.019, 0.0045, LEATHER, head, false);
+    const cheek = strap(over(14, (t) => on(0, 0.018 + 0.17 * t, 0.06 + 0.03 * Math.sin(t * Math.PI) - 0.012 * t), () => V(s, 0, 0)), 0.019, 0.0045, LEATHER, head, false);
     buckle(cheek[4], 0.017, 0.005, head);
     ring(cheek[14].at.clone().addScaledVector(cheek[14].n, 0.0088), cheek[14].n, 0.0165, 0.0034, head);
     ring(cheek[0].at.clone().addScaledVector(cheek[0].n, 0.0088), cheek[0].n, 0.014, 0.003, head);
