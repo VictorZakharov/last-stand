@@ -75,6 +75,8 @@ export interface StairStone { stone: Material; field: Material; lantern: Materia
 
 /** the mortar behind the arch's and the jambs' joints: dark */
 const MORTAR: WornOptions = { tone: 0.45, moss: 0 };
+/** the mortar in the side walls: how thick its bed is (m, short of both faces) and its tone */
+const MORTAR_BED = { thick: 0.37, tone: 0.5 } as const;
 /** The Wardens over the stair: how far out either side of its middle and how far behind its back wall's inner face they
  *  stand (m), their carving's scale (some 2.5 m to the hood); and the gable between them: its width, its eaves' and
  *  its peak's heights (m). */
@@ -357,6 +359,12 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   for (const side of [-1, 1]) {
     yield;
     coursed(node, stone.stone, rng, STAIR_BACK, 0, side * (half + wall / 2), DEEP, 0, wall, true);
+    // (mortar behind their joints, as the door's wall has: the hill's dark showed through them as black slots)
+    const bed = new Mesh(aged(shapes.box(MORTAR_BED.thick, -DEEP - 0.06, -STAIR_BACK - 0.06).toNonIndexed(),
+      { seed: 19, tone: MORTAR_BED.tone, moss: 0.2, foot: 0.01 }), stone.stone);
+    bed.position.set(side * (half + wall / 2), (DEEP - 0.06) / 2, STAIR_BACK / 2);
+    bed.receiveShadow = true;
+    node.add(bed);
   }
   yield;
   const arch = (u: number, y: number): boolean => {
