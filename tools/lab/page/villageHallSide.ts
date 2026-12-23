@@ -118,7 +118,7 @@ export async function hallWallsHold(lab: Lab, canary: boolean): Promise<LightsCh
   const failed: string[] = [];
   routing.on = false;
   try {
-    for (const walk of [...WALKS, ...COTTAGES.flatMap(walksAtCottage)]) {
+    for (const walk of [...WALKS, ...COTTAGES.filter((c) => !c.open).flatMap(walksAtCottage)]) {
       const gap = (await walkUp(lab, walk)) - (canary ? CANARY_ON : 0);
       gaps.push(`${walk.name} ${gap.toFixed(2)}`);
       if (!(gap >= LEAST_OFF)) failed.push(`${walk.name}: his middle ${gap.toFixed(2)} m off the surface ahead`);

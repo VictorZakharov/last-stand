@@ -99,8 +99,8 @@ function cornersOf(c: Cottage): Spot[] {
   return [turned(-halfW, -halfD), turned(halfW, -halfD), turned(halfW, halfD), turned(-halfW, halfD)];
 }
 
-/** Every cottage's walls. */
-const WALLS: Line[] = COTTAGES.flatMap((c) => {
+/** Every cottage's walls (the forge, open, has but its back one). */
+const WALLS: Line[] = COTTAGES.filter((c) => !c.open).flatMap((c) => {
   const corners = cornersOf(c);
   return corners.map((corner, k): Line => [corner, corners[(k + 1) % corners.length]]);
 });
@@ -159,6 +159,7 @@ function standsRound(c: Cottage): { at: Spot; facing: number }[] {
 async function greenestPast(lab: Lab): Promise<{ share: number; name: string; at: Spot; facing: number }> {
   let worst = { share: 2, name: '', at: [0, 0] as Spot, facing: 0 };
   for (const [k, c] of COTTAGES.entries()) {
+    if (c.open) continue;
     for (const [s, stand] of standsRound(c).entries()) {
       G.player.walkTo = null;
       G.player.place(new Vec3(stand.at[0], groundHeight(...stand.at), stand.at[1]), stand.facing);
@@ -266,6 +267,7 @@ export async function fogOneGrey(lab: Lab, canary: boolean): Promise<LightsCheck
     let read = 0;
     let before = { green: 2, name: '' };
     for (const [k, c] of COTTAGES.entries()) {
+      if (c.open) continue;
       for (const [s, stand] of standsRound(c).entries()) {
         G.player.walkTo = null;
         G.player.place(new Vec3(stand.at[0], groundHeight(...stand.at), stand.at[1]), stand.facing);

@@ -123,6 +123,7 @@ async function readStand(lab: Lab, index: number, material: Material): Promise<S
 async function readStands(lab: Lab, material: Material): Promise<Stand[]> {
   const stands: Stand[] = [];
   for (let index = 0; index < COTTAGES.length && stands.length < STANDS; index++) {
+    if (COTTAGES[index].open) continue;
     const stand = await readStand(lab, index, material);
     if (stand) stands.push(stand);
   }
@@ -206,6 +207,7 @@ export async function housesPastFence(lab: Lab, canary: boolean): Promise<Lights
     await viewBy(lab, 'top');
     const stands: PastStand[] = [];
     for (let index = 0; index < COTTAGES.length && stands.length < STANDS; index++) {
+      if (COTTAGES[index].open) continue;
       const stand = await readPastStand(lab, index, material);
       if (stand) stands.push(stand);
     }
