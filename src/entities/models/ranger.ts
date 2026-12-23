@@ -257,6 +257,14 @@ const PITCH_BACK = 10;
 /** through the eyes, what each degree of the bow wrist's bend costs its elbow (armIK's `wristW`): turned as posed whatever
  *  its ranges, the fist took whatever bend the elbow left it, 45 to 66 degrees back, and the hand looked broken off */
 const FP_WRIST = 1;
+/** through the eyes, the bow arm comes in from the lower left, from where his left shoulder is: its shoulder's place
+ *  between shots and on the shot (the eyes' frame, m), the way its elbow is held out from there, and what that way is
+ *  worth to the solver (`keep`). With the elbow left to the wrist alone it had two places to settle: caught on the
+ *  inner side by a shot or a fan it stayed there, and the forearm ran down to the right, out of his chest (from play:
+ *  "make it come from left, not from heart"). On the shot the body turns side-on and took the shoulder to the view's
+ *  middle, so it's placed */
+const FP_ARM = tunable('rangerFpArm', { rest: [-0.2, -0.29, -0.01], shot: [-0.25, -0.32, -0.12], elbow: [-1, -0.2, 0],
+  elbowShot: [-1, -0.5, 0], keep: 60 });
 /** through the eyes, how far the bow sways with the stride at a run (m across and up the view, rad about it): across once a
  *  stride, up and down with each step, rolling with it; eased in and out with the pace (`FP_SWAY_EASE`, 1/s), and a
  *  `FP_SWAY_DRAWN` share of it while it's drawn (held still in the view as he walked, it read as stuck to it) */
@@ -910,20 +918,34 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   const ready = pose(), set = pose(), line = pose(), shown = pose(), nockW = new Vec3(), anchorW = new Vec3();
   const sc = () => root.scale.x;
 
+  /** where the bow arm's elbow is (world, into `out`) with its shoulder at `from`, its fist at `to` and its elbow
+   *  towards `way` */
+  const _way = new Vec3(), _side = new Vec3(), _shoulder = new Vec3(), shoulderAt = new Vec3();
+  const elbowAt = (from: Vec3, to: Vec3, way: Vec3, out: Vec3) => {
+    const s = sc(), upper = j.P.upperL * s, fore = j.P.foreL * s;
+    _way.copy(to).sub(from);
+    const d = clamp(_way.length(), Math.abs(upper - fore) + 1e-4, upper + fore - 1e-4);
+    _way.normalize();
+    const along = (upper * upper - fore * fore + d * d) / (2 * d);
+    _side.copy(way).addScaledVector(_way, -way.dot(_way)).normalize();
+    return out.copy(from).addScaledVector(_way, along).addScaledVector(_side, Math.sqrt(Math.max(0, upper * upper - along * along)));
+  };
   /** the bow placed at `bp` (world), in the left hand, its grip in the fist, the elbow towards `elbowTo` (world): the arm
    *  within a body's ranges (armIK.ts), the fist turning about the grip as far as it needs (the knuckles angled, as an
-   *  archer holds a bow) and holding it diagonally if the wrist needs; `bp` becomes where the bow went */
+   *  archer holds a bow) and holding it diagonally if the wrist needs; `bp` becomes where the bow went. With `shoulder`
+   *  (world; through the eyes) the arm hangs from there, its fist lined up with the forearm its elbow gives it */
   let dtNow = 0;
-  const placeBow = (bp: BowPose, elbowTo: Vec3) => {
+  const placeBow = (bp: BowPose, elbowTo: Vec3, shoulder?: Vec3) => {
     const s = sc();
     _y.set(0, 1, 0).applyQuaternion(bp.q);
     // the wrist where the fist round the grip has it, the hand's length running back towards the shoulder
     _c.copy(GRIP).multiplyScalar(s).applyQuaternion(bp.q).add(bp.p);
     j.shoulderL.getWorldPosition(_d);
+    if (shoulder) elbowAt(shoulder, _c, elbowTo, _d);
     _e.copy(_d).sub(_c).normalize();
     fistReach(handL, _y, _e, GRIP_R, _a);
     fistTurn(handL, _y, _e, _gq);
-    const fit = solveArm(j, true, { wrist: _b.copy(_c).sub(_a), hand: _gq, pole: elbowTo, keep: 20, body, roll: { axis: _y, range: 0.6, at: _c }, slant: [-SLANT, BOW_SLANT], glide: 1 - Math.exp(-GLIDE * dtNow), free: fp, wristW: fp ? FP_WRIST : 0,
+    const fit = solveArm(j, true, { wrist: _b.copy(_c).sub(_a), hand: _gq, pole: elbowTo, keep: shoulder ? FP_ARM.keep : 20, shoulder: shoulder && j.shoulderL.parent!.worldToLocal(_shoulder.copy(shoulder)), body, roll: { axis: _y, range: 0.6, at: _c }, slant: [-SLANT, BOW_SLANT], glide: 1 - Math.exp(-GLIDE * dtNow), free: fp, wristW: fp ? FP_WRIST : 0,
       // (the bow arm's elbow swung, not jumped, as the bow comes in from the side: free, it went 17 cm in a frame)
       maxMove: dtNow ? FETCH_V * dtNow : undefined, maxJerk: dtNow ? ELBOW_ACC * dtNow * dtNow : undefined, flexion: GRIPPED_FLEXION });
     updateJoints(root);
@@ -1407,7 +1429,12 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       recall(j.shoulderL, holdMemory);
       holdMemory = null;
     }
-    if (hasBow && !bowDown) placeBow(shown, elbowTo);
+    if (fp) {
+      const out = Math.max(aim, stowIn);
+      dirFromEyes(root, _a.fromArray(FP_ARM.elbow).lerp(_b.fromArray(FP_ARM.elbowShot), out).normalize(), elbowTo);
+      fromEyes(root, j.neck, _a.fromArray(FP_ARM.rest).lerp(_b.fromArray(FP_ARM.shot), out), shoulderAt);
+    }
+    if (hasBow && !bowDown) placeBow(shown, elbowTo, fp ? shoulderAt : undefined);
     else if (hasBow) {
       // (the hold he stood with remembered as he begins to sit, for it to be taken up again once he's up)
       holdMemory ??= remembered(j.shoulderL);
