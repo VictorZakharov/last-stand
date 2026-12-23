@@ -33,6 +33,7 @@ import { glowRamp } from './form/eyes';
 import { sculptSteps } from './form/lay';
 import { hangCagePool } from './rootCage';
 import { hangBurrowPool } from './rootBurrow';
+import { plantedHands } from './sculpts/bosses/rootmother/planted';
 import { NO_SIZE, rootmotherRig, WAIST_Y } from './sculpts/bosses/rootmother/rig';
 import { built } from './steps';
 import { FOES, ROOTMOTHER } from '../../data/foes/rootmother';
@@ -49,8 +50,10 @@ const BODY = 1.16;
 const SUNK = 0.34;
 /** her arms with her hands on the hollow's rim, and as she lifts them to act (`x` back, less than 0 forward, `z` out,
  *  `el` the elbow's bend, `hand` the wrist's, `yaw` and `roll` its turn to lay her palm on the rim; rad) */
-const RESTING = { x: 0.15, y: -0.55, z: 0.77, el: -1.43, hand: 0.19, yaw: 0.78, roll: 0.45 };
+const RESTING = { x: 0.2, y: -0.44, z: 0.77, el: -1.48, hand: 0.19, yaw: 0.56, roll: 0.36 };
 const LIFTED = { x: -0.1, z: 0.35, el: -0.35, hand: -0.2 };
+/** the lowest a lifted arm hangs (its shoulder's turn, rad): lower, her hand goes down through her stump */
+const HANGS = -0.75;
 
 /** Her rain's throws, each a share of its action (data/foes/rootmother.ts: the first as its warning ends, one every
  *  `rain.every` s after). */
@@ -95,7 +98,7 @@ function materialsOf(kit: ReturnType<typeof createKit>) {
     ...own, color: new Color(...BARE.wood), roughness: 0.8, map: fine.map, normalMap: fine.normalMap,
     normalScale: new Vec2(1.1, 1.1),
   }, 0xc0b090, 0.12);
-  // what has no grain to show: the old wood deep in her, the dark of her eyes' lids and her mouth, her knuckles
+  // what has no grain to show: the old wood deep in her, the dark of her eyes' lids and her mouth
   const dark = kit.rim({ ...own, roughness: 0.85 }, 0xc0b090, 0.08);
   const leaf = kit.rim({ ...own, roughness: 0.68, side: DoubleSide }, 0x80c050, 0.12);
   // her hair's ropes, clad in needles as a fir's twigs are (their uv's down each: sculpts/bosses/rootmother/hair.ts)
@@ -158,6 +161,8 @@ export function* rootmotherSteps(): Generator<void, Model, undefined> {
   /** for the lab: her roots' joints, and where each foot meets the floor at rest (in its joint's frame) */
   root.userData.roots = crawlers.map((c) => ({ joint: c.j, foot: c.footIn }));
 
+  const plant = plantedHands(rig, WAIST_Y - SUNK, RESTING);
+
   // (eased: her heart's doors opening through the window, her fall)
   let open = 0, sag = 0;
 
@@ -180,18 +185,19 @@ export function* rootmotherSteps(): Generator<void, Model, undefined> {
     sag += (dead - sag) * (1 - Math.exp(-dt * 3));
     const late = (look?.phase ?? 0) >= 1;
 
-    // at rest: a slow sway, her breath, her head turning a little, her hands on the hollow's rim; lifted off it as she
-    // acts, bares her heart, goes under or falls
+    // at rest: a slow sway, her breath, her head turning a little, her hands planted on the hollow's rim; lifted off it as
+    // she acts, bares her heart or goes under (an arm that throws nothing left where it lies)
     let waistX = Math.sin(t * 0.45) * 0.03, waistZ = Math.sin(t * 0.33) * 0.04, chestX = Math.sin(t * 0.9) * 0.02;
     let headX = Math.sin(t * 0.37) * 0.06, headY = Math.sin(t * 0.21) * 0.15;
     const acting = a ? ramp(a.t, 0, 0.12) * (1 - ramp(a.t, 0.86, 1)) : 0;
-    const lifted = Math.max(acting, Math.min(1, open * 1.6), sag, Math.min(1, bury.depth));
-    const between = (from: number, to: number): number => from + (to - from) * lifted;
+    const lifts = [0, 1].map((i) =>
+      Math.max(i === 1 && a?.name === 'branch' ? 0 : acting, Math.min(1, open * 1.6) * (1 - sag), Math.min(1, bury.depth)));
+    const between = (i: number, from: number, to: number): number => from + (to - from) * lifts[i];
     const arm = [0, 1].map((i) => ({
-      x: between(RESTING.x, LIFTED.x) + Math.sin(t * 0.6 + i * 2) * between(0.008, 0.05),
-      z: between(RESTING.z, LIFTED.z) + Math.sin(t * 0.5 + i) * between(0.006, 0.04),
-      y: between(RESTING.y, 0),
-      el: between(RESTING.el, LIFTED.el),
+      x: between(i, RESTING.x, LIFTED.x) + Math.sin(t * 0.6 + i * 2) * between(i, 0, 0.05),
+      z: between(i, RESTING.z, LIFTED.z) + Math.sin(t * 0.5 + i) * between(i, 0, 0.04),
+      y: between(i, RESTING.y, 0),
+      el: between(i, RESTING.el, LIFTED.el),
     }));
     let glow = late ? 1.5 : 1;
     // (the branch in her hand: grown through a throw's warning, gone as she lets go)
@@ -203,8 +209,9 @@ export function* rootmotherSteps(): Generator<void, Model, undefined> {
         down = ramp(w, h * 0.9, h) * (1 - ramp(w, h + 0.1, 1));
       const hold = ramp(w, 0, h * 0.8) * (1 - ramp(w, h + 0.1, 1));
       if (a.name === 'vines') {
-        // both arms drawn back and up, then driven down before her into the roots
-        for (const s of arm) { s.x += 1.2 * up - 1.0 * down; s.z += 0.25 * up; s.el += -0.6 * up; }
+        // both arms drawn up and out, her elbows wide (straight back, her hands went through the stump), then driven
+        // down before her into the roots
+        for (const s of arm) { s.x += -0.75 * up - 1.0 * down; s.z += 0.8 * up; s.el += -1.15 * up; }
         waistX += -0.15 * up + 0.3 * down;
         glow += 0.5 * up;
       } else if (a.name === 'seeds') {
@@ -262,7 +269,8 @@ export function* rootmotherSteps(): Generator<void, Model, undefined> {
           x += (-0.9 - x) * over;
           s.x += x * (w < h ? 1 : after);
           s.el += (-1.5 * back * (1 - over) - 0.1 * over) * (w < h ? 1 : after);
-          s.z += 0.15 * back;
+          // (out to her side as it's raised: straight up before her, it hid her face)
+          s.z += (0.45 * grow - 0.25 * back - 0.2 * over) * (w < h ? 1 : after);
         }
         waistX += (-0.14 * back + 0.34 * over) * (w < h ? 1 : after);
         chestX += (-0.1 * back + 0.18 * over) * (w < h ? 1 : after);
@@ -282,9 +290,9 @@ export function* rootmotherSteps(): Generator<void, Model, undefined> {
       });
     }
     if (st.hit > 0) chestX += -0.06 * st.hit;
-    // killed: she sags back and down into her tree, her arms falling
-    waistX += -0.5 * sag; headX += 0.6 * sag;
-    for (const s of arm) { s.x = s.x * (1 - sag) - 0.15 * sag; s.z = s.z * (1 - sag) + 0.1 * sag; s.el *= 1 - sag; }
+    // killed: she sags down into her tree, her head falling, her hands left lying on its rim (hung at her sides, her arms
+    // went down through the bark)
+    waistX += -0.1 * sag; headX += 0.6 * sag;
 
     // her burrow: her roots driven into the soil or thrust out of it, her body under the floor by its depth; going
     // under, her arms drawn in to her and her head bowed, rising, flung wide as she comes up
@@ -293,7 +301,8 @@ export function* rootmotherSteps(): Generator<void, Model, undefined> {
     const under = Math.min(1, bury.depth / 2);
     waistX += 0.2 * under; headX += 0.3 * under;
     for (const s of arm) { s.x += -0.6 * under; s.z += -0.2 * under; s.el += -0.6 * under; }
-    waist.position.y = WAIST_Y - SUNK - 0.8 * sag;
+    arm.forEach((s, i) => { s.x = Math.min(s.x, between(i, RESTING.x, HANGS + 0.3 * open)); });
+    waist.position.y = WAIST_Y - SUNK - 0.5 * sag;
     waist.rotation.set(waistX, 0, waistZ);
     chest.rotation.x = chestX;
     // (her neck takes its share: turned about her ears alone, her head thrown back came off it)
@@ -307,9 +316,10 @@ export function* rootmotherSteps(): Generator<void, Model, undefined> {
       const s = arm[i], side = i === 0 ? 1 : -1;
       sh.rotation.set(s.x, side * s.y, side * s.z);
       elbow[i].rotation.x = s.el;
-      hand[i].rotation.set(between(RESTING.hand, LIFTED.hand) + Math.sin(t * 0.7 + i) * between(0.015, 0.08),
-        side * between(RESTING.yaw, 0), side * between(RESTING.roll, 0));
+      hand[i].rotation.set(between(i, RESTING.hand, LIFTED.hand) + Math.sin(t * 0.7 + i) * between(i, 0, 0.08),
+        side * between(i, RESTING.yaw, 0), side * between(i, RESTING.roll, 0));
     });
+    plant(lifts.map((lift) => 1 - lift));
 
     // her heart's doors open through the window, the heart beating bright (once a second: the flash rule)
     doors.forEach((d, i) => { d.rotation.y = (i === 0 ? 1 : -1) * 0.36 + (i === 0 ? 1 : -1) * 1.3 * open; });

@@ -124,8 +124,9 @@ export function rootmotherRig(): RootmotherRig {
   const shoulder = [1, -1].map((side) => joint(chest, side * 0.6, 0.8, 0));
   const elbow = shoulder.map((from) => joint(from, 0, -UPPER, 0));
   const hand = elbow.map((from) => joint(from, 0, -FORE, 0));
-  const held = joint(hand[0], 0, -0.32, 0.05);
-  held.rotation.x = Math.PI;
+  // (across her palm, in the crook of her fingers)
+  const held = joint(hand[0], -0.5, -0.5, -0.2);
+  held.rotation.z = -1.85;
   const thrown = Array.from({ length: THROWN_POOL }, () => joint(root));
   for (const branch of [held, ...thrown]) branch.scale.setScalar(NO_SIZE);
   const rig = { root, tree, heart, doors, waist, chest, neck, head, hair, shoulder, elbow, hand, held, thrown,

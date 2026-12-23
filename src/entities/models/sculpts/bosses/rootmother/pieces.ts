@@ -7,6 +7,7 @@ import { atRest, boxOf, netPieces, type Pieces } from '../../../form/pieces';
 import * as arms from './arms';
 import * as growth from './growth';
 import * as hair from './hair';
+import { hand, tendons } from './hands';
 import { eye, furrowAt, grainMap, headOf, lines, sap, wrinkled } from './head';
 import { BRANCH_LENGTH, rootmotherRig, ROOTS, type RootmotherRig } from './rig';
 import { rootJoints, rootWood } from './roots';
@@ -74,8 +75,8 @@ export function sculpt(rig: RootmotherRig = rootmotherRig()): Pieces {
   };
   SIDES.forEach((side, i) => {
     pieces[`arm${i}`] = on('wood', arms.armJoints(rig, i), () => arms.arm(side));
-    pieces[`hand${i}`] = on('wood', arms.armJoints(rig, i), () => arms.hand(side));
-    pieces[`knuckles${i}`] = on('dark', arms.armJoints(rig, i), () => arms.knuckles(side));
+    pieces[`hand${i}`] = on('wood', arms.armJoints(rig, i), () => hand(side));
+    pieces[`tendons${i}`] = on('wood', arms.armJoints(rig, i), () => tendons(side));
     pieces[`armSap${i}`] = on('eye', arms.armJoints(rig, i), () => arms.armSap(side));
     pieces[`door${i}`] = on('bark', doors[i], () => stump.door(side));
     pieces[`doorIvy${i}`] = on('leaf', doors[i], () => growth.doorIvy(side));

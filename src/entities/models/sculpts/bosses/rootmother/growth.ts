@@ -258,7 +258,7 @@ function dimmed(geometry: Geometry, by: number): Geometry {
   return geometry;
 }
 /** The shelf fungi on her stump, in threes. */
-export const shelves = (): Geometry => joined(([[0.98, 1.15], [1.72, 0.95], [3.3, 1.25], [4.6, 1.2]] as const)
+export const shelves = (): Geometry => joined(([[0.98, 1.15], [2.1, 0.95], [4.4, 1.2]] as const)
   .flatMap(([turn, y], k) => [0, 1, 2].map((i) => {
     const r = 0.17 - 0.03 * ((i + k) % 3);
     const [at, aside] = [y + i * 0.17, turn + (i % 2 ? 0.06 : -0.04)];
@@ -289,7 +289,7 @@ function toSky(leaves: Geometry): Geometry {
   return leaves;
 }
 /** The ferns at her stump's foot, between her roots. */
-export const ferns = (): Geometry => joined([0.33, 0.95, 1.6, 2.36, 3.12, 3.9, 4.65, 5.34, -0.33].flatMap((turn, k) => {
+export const ferns = (): Geometry => joined([0.33, 0.95, 1.6, 2.4, 3.4, 4.5, 5.34, -0.33].flatMap((turn, k) => {
   const random = mulberry(80 + k);
   const front = Math.abs(turn) < 0.5;
   const from = round(turn, trunkAt(0.12) + (front ? 0.04 : 0), 0.06).toArray() as Vec3Tuple;
