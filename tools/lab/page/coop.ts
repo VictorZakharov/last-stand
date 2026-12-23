@@ -87,6 +87,7 @@ export { coopHeroFireRooted, coopHeroFireSnare } from './coopHeroFireVines';
 export {
   coopColossusHits, coopColossusHusk, coopColossusHuskHere, coopColossusReady, coopColossusSeen, coopColossusStep,
 } from './coopColossus';
+export { coopCrossbowHusk, coopCrossbowHuskHere, coopCrossbowLetGo, coopCrossbowPress, coopCrossbowReady, coopCrossbowSeen } from './coopCrossbow';
 export { coopMarksReady, coopMarksSeen } from './coopMarks';
 export {
   coopHeroFireDeal, coopHeroFireFramed, coopHeroFireHead, coopHeroFireHold, coopHeroFireShare, coopHeroFireTaken,

@@ -16,7 +16,7 @@ export {
   weaponStyle, type Loadout,
 } from './loadoutFit';
 
-const STYLES: HeldStyle[] = ['shield', 'twoHanded', 'dual', 'oneHanded', 'arcane', 'fire', 'lightning', 'healing', 'bare'];
+const STYLES: HeldStyle[] = ['shield', 'twoHanded', 'dual', 'oneHanded', 'arcane', 'fire', 'lightning', 'healing', 'bare', 'crossbow'];
 
 const COOKIE = (classId: string, style: HeldStyle | null, slot?: number) =>
   saveKey(`last-stand-loadout-${classId}${style ? '-' + style : ''}`, slot);

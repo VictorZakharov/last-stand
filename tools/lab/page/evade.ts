@@ -42,6 +42,8 @@ const THREATS: Record<string, ThreatKind> = {
   nockShot: 'shot',
   fanShot: 'shot',
   piercingShot: 'shot',
+  powderhead: 'shot',
+  rattlebox: 'shot',
   splinterBolt: 'shot',
   arrowRain: 'area',
   starfall: 'area',
@@ -66,7 +68,7 @@ const FOLLOW = 100;
 const DUCK_LEAD = 6;
 /** a channel's key held this long (s) in a try: the beam's first tick, and enough of the rain's showers that its
  *  arrows (each coming down anywhere in its area) strike the foe in every try */
-const CHANNELS: Record<string, number> = { voidLance: 1, arrowRain: 5 };
+const CHANNELS: Record<string, number> = { voidLance: 1, arrowRain: 5, rattlebox: 1.2 };
 /** an area is aimed on the ground this far short of the foe, towards the hero (m): aimed under its feet, the aim met
  *  its body first, and as it blinked away went on to the floor a metre off, carrying the rain onto where it went */
 const SHORT = 1.5;
@@ -311,6 +313,7 @@ async function measureAttack(lab: Lab, options: EvadeOptions, wanted: string): P
     const fixture: Fixture = { at: SPOT, facing: (FACING * Math.PI) / 180, view: 'third', ...options.fixture };
     // (a skill that needs only something in a hand is cast as the boot dressed him)
     fixture.gear = def.needs === 'armed' || def.needs === 'weapon' ? undefined : def.needs === 'fist' ? 'bare' : def.needs;
+    if (def.holds) fixture.gear = def.holds === 'crossbow' ? 'crossbow' : 'twoHanded';
     await lab.setup(fixture);
     bindKnown(wanted);
     const skill = skillNamed(wanted);

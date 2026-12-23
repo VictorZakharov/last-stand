@@ -34,6 +34,8 @@ import colossusForm from './colossusForm';
 import { bowShot, piercingShot } from './ranger';
 import arrowRain from './arrowRain';
 import crimsonFlight from './crimsonFlight';
+import powderhead from './powderhead';
+import rattlebox from './rattlebox';
 import moonleap from './moonleap';
 import quarryMark from './quarryMark';
 import strawman from './strawman';
@@ -47,4 +49,5 @@ export const SKILL_IMPLS: Record<string, SkillImpl> = {
   cleave, crescent, raiseShield, tempest, bullRush, powerStrike, ironBellow, twinFangs,
   savageFists, pounce, rampage, bloodrush, wrath, unchained, colossusForm,
   nockShot: bowShot, fanShot: bowShot, piercingShot, arrowRain, crimsonFlight, moonleap, quarryMark, strawman, hedgeward, snarebloom,
+  powderhead, rattlebox,
 };

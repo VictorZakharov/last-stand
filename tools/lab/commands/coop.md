@@ -112,6 +112,11 @@ on a husk beside him must strike it once on the host (his own game judges and re
 deals nothing: `dealsDamage(by)`), and each game must show the shell crumbling and the form over. It read 2.00x on both
 games, struck once, crumbled on both. `--canary`: the host's copy deals its step itself, which must read as two strikes.
 
+`coop --scenarios crossbow --class ranger` runs alone, on a pair (`node/coopCrossbow.mjs`, `page/coopCrossbow.ts`): the
+crossbow's own skills on both screens. The guest takes up a crossbow, casts Powderhead and holds Rattlebox at a husk 6 m
+off: each game must show the powder charge and the bolt box, and the host's husk must be struck as often as on the
+guest's game. `--canary` forgets the host's strikes.
+
 `coop --scenarios marks` runs alone, on a pair (`node/coopMarks.mjs`, `page/coopMarks.ts`): a skill's mark on the
 ground on both screens (#1176, `docs/agents/marks.md`). The guest casts Glacial Nova (its key held two frames,
 `coopHold`), and each game must lay a frost mark within 0.5 m of where it shows the guest standing: the partner's

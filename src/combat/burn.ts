@@ -6,6 +6,7 @@ import { hitEnemy, tellHost, damageNumber } from './damage';
 import { dealsDamage } from '../net/role';
 import { particles, col } from '../fx/particles';
 import { rand } from '../util';
+import { bodyFire } from '../fx/burning';
 import type { Enemy } from '../entities/enemy';
 import type { Player } from '../entities/player';
 import type { SkillDef } from '../types';
@@ -66,16 +67,18 @@ export function clearBurns(): void { burns.length = 0; }
 const FLAME = col(0xffb040, 3), FLAME_END = col(0xff3a10, 0.5);
 
 /** A burning foe's flames this frame: licks rising off its body (`Enemy.updateLooks`, on every game). */
-export function burnFlames(enemy: Enemy, dt: number): void {
+export function burnFlames(enemy: Enemy, dt: number, t: number, crowded = false): void {
+  bodyFire(enemy, t, crowded);
+  if (crowded) return;
   // (about 24 a second on a foe of a common size, more on a big one: a count a frame, its fraction by chance)
   const want = 24 * dt * Math.min(3, Math.max(1, enemy.radius / 0.5));
   const n = Math.floor(want) + (Math.random() < want % 1 ? 1 : 0);
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, r = enemy.radius * rand(0.2, 0.9);
     particles.glow.spawn({
-      x: enemy.pos.x + Math.cos(a) * r, y: enemy.height * rand(0.15, 0.8), z: enemy.pos.z + Math.sin(a) * r,
-      vx: rand(-0.3, 0.3), vy: rand(1.2, 2.6), vz: rand(-0.3, 0.3),
-      life: rand(0.3, 0.6), size: rand(0.16, 0.3), sizeEnd: 0.02, color: FLAME, colorEnd: FLAME_END, drag: 1, gravity: -1.5,
+      x: enemy.pos.x + Math.cos(a) * r, y: enemy.worldY + enemy.height * rand(0.25, 0.85), z: enemy.pos.z + Math.sin(a) * r,
+      vx: enemy.vel.x * 0.45 + rand(-0.5, 0.5), vy: rand(1.4, 3.1), vz: enemy.vel.z * 0.45 + rand(-0.5, 0.5),
+      life: rand(0.3, 0.65), size: rand(0.06, 0.135), sizeEnd: 0.01, color: FLAME, colorEnd: FLAME_END, drag: 1, gravity: -1.5,
     });
   }
 }

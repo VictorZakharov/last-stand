@@ -10,6 +10,7 @@ export type Loadout = Record<SkillKey, string | null>;
 
 export function weaponStyle(cls: ClassDef, gear: Gear): HeldStyle | null {
   if (cls.schools) return gear.school ?? 'bare';
+  if (gear.weapon === 'Crossbow' && cls.skills.some((s) => s.holds)) return 'crossbow';   // every bow shares the one kept before
   if (!cls.skills.some((s) => s.needs)) return null;   // one loadout, whatever is held
   return gear.shield ? 'shield' : gear.twoHanded ? 'twoHanded' : gear.offWeapon ? 'dual' : gear.weapon ? 'oneHanded' : 'bare';
 }
@@ -30,6 +31,7 @@ export function forStyle(def: SkillDef, style: HeldStyle | null): SkillDef {
 /** Whether the gear held allows a skill (some need a shield, a two-handed weapon or two weapons). */
 export function usableWith(def: SkillDef, gear: Gear): boolean {
   if (def.school) return gear.school === def.school;
+  if (def.holds) return (gear.weapon === 'Crossbow') === (def.holds === 'crossbow');
   if (def.needs === 'bare') return emptyHanded(gear);
   if (def.needs === 'armed') return !emptyHanded(gear);
   if (def.needs === 'weapon') return !!gear.weapon;
@@ -48,6 +50,7 @@ export function usableFirst(defs: readonly SkillDef[], gear: Gear): SkillDef[] {
 export function resolveFor(def: SkillDef, gear: Gear, cls?: ClassDef): string | null {
   if (usableWith(def, gear)) return def.impl;
   if (def.school) return (gear.school ? cls?.skills.find((s) => s.school === gear.school)?.impl : cls?.schools?.bare) ?? null;
+  if (def.holds) return def.swap ?? null;
   const fb = def.fallback;
   // (the main hand empty, the fists' skill where the gear allows it: a shield on the other arm too)
   const fists = !gear.weapon && fb?.bare ? cls?.skills.find((s) => s.impl === fb.bare) : undefined;

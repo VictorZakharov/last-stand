@@ -20,6 +20,7 @@ import { startPr1468 } from './pr1468';
 import { startPr1671 } from './pr1671';
 import { startPr1673 } from './pr1673';
 import { startPr1674 } from './pr1674';
+import { startPr1685 } from './pr1685';
 
 /** the last starting wave the village's cards offer in the developer mode */
 const DEV_STARTS = 50;
@@ -108,6 +109,7 @@ export function initDev(hooks: DevHooks): DevApi {
   startPr1671();
   startPr1673();
   startPr1674();
+  startPr1685(hooks);
   window.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLElement && e.target.matches('input, textarea, select')) return;
     if (e.code === 'F8') { e.preventDefault(); togglePanel(); }

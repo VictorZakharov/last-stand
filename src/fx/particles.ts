@@ -9,6 +9,7 @@ import {
 } from '../engine/api/index.ts';
 import { nearGlow } from '../core/materials';
 import { dazedField } from './dazed';
+import { burningField } from './burning';
 import { particleQuads } from './particleNodes';
 
 /** Options for spawning one particle. Colors are linear RGB and may exceed 1 (HDR). */
@@ -139,9 +140,10 @@ export const particles = {
     this.smoke.points.name = 'particles: smoke';
     scene.add(this.glow.points, this.smoke.points);
     dazedField.init(scene);
+    burningField.init(scene);
   },
-  update(dt: number): void { this.glow.update(dt); this.smoke.update(dt); dazedField.update(); },
-  clear(): void { this.glow.clear(); this.smoke.clear(); dazedField.clear(); },
+  update(dt: number): void { this.glow.update(dt); this.smoke.update(dt); dazedField.update(); burningField.update(); },
+  clear(): void { this.glow.clear(); this.smoke.clear(); dazedField.clear(); burningField.clear(); },
 };
 
 /** Color helper: hex (or color) scaled into HDR range. */

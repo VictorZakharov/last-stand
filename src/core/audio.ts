@@ -1771,6 +1771,30 @@ function nockArrow(delay: number, n: number): void {
   v.start(); v.stopAt(v.t + at + 0.25);
 }
 
+// A dry snap at release, followed by a pair of clicks as the Ranger's hand returns.
+function boltLoose(): void {
+  const v = voice(0, 0.14);
+  const k = 0.96 + Math.random() * 0.08;
+  crack(v, 0, 0.18, v.out, 2150);
+  knock(v, 0.006, 390 * k, 0.48, 0.09);
+  stringLoose(v, 0.008, 0.78, 1.28 * k, v.out);
+  arrowAway(v, 0.01, 0.42, 1.22 * k, 0, 0, 0.21);
+  v.start(); v.stopAt(v.t + 0.7);
+}
+
+function boltReload(duration: number): void {
+  const v = voice(0, 0.09);
+  const at = duration * 0.34;
+  const slide = glide(v, 'bandpass', 1.8, [[0, 430], [at * 0.6, 610], [at, 1650]]);
+  v.loop(slide); slide.connect(swellAt(v, at * 0.6, at, 0.055, 0.06, v.out));
+  knock(v, at, 610, 0.24, 0.065);
+  crack(v, at + 0.035, 0.075, v.out, 2600);
+  const rustle = glide(v, 'bandpass', 1.4, [[0, 1800], [duration * 0.55, 2100], [duration * 0.695, 4300]]);
+  v.loop(rustle); rustle.connect(swellAt(v, duration * 0.55, duration * 0.665, 0.033, 0.04, v.out));
+  knock(v, duration * 0.875, 1610, 0.15, 0.055);
+  v.start(); v.stopAt(v.t + duration + 0.15);
+}
+
 /** Nockshot loosed (`pull`: how far it was drawn, 0..1 of the bow's strength): the string let go and one arrow
  *  away, harder, brighter and longer the further it was drawn, each a little apart in colour and place. */
 function nockLoose(pull: number): void {
@@ -2122,6 +2146,8 @@ export const sfx = {
   bowReady: guard(() => { drawFull(); }),
   /** `n` arrows taken from the quiver, on the string `delay` s from now */
   nock: guard((delay: number, n: number = 1) => { nockArrow(delay, n); }),
+  crossbow: guard(() => { if (!throttle('bow', 60)) boltLoose(); }),
+  boltReload: guard((duration: number) => boltReload(duration)),
   /** Nockshot loosed (`pull` 0..1: how hard the bow drove it) */
   bow: guard((pull: number = 1) => { if (throttle('bow', 60)) return; nockLoose(pull); }),
   /** Briarflight's five loosed */

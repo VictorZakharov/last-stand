@@ -35,12 +35,12 @@ quad.userData.shared = true;
 function motesMaterial(): LookMaterial {
   return effectLook(new LookMaterial({
     uniforms: {
-      uStrength: { value: 0 }, uTime: { value: 0 }, uColor: { value: new Color(COLOR) },
+      uStrength: { value: 0 }, uFire: { value: 0 }, uTime: { value: 0 }, uColor: { value: new Color(COLOR) },
     },
     transparent: true, depthWrite: false, blending: AdditiveBlending,
   }), 'glint-motes', MOTES_HOOKS, {
     numbers(u, out) {
-      out[0] = num(u, 'uStrength'); out[1] = num(u, 'uTime');
+      out[0] = num(u, 'uStrength'); out[1] = num(u, 'uTime'); out[2] = num(u, 'uFire');
       rgb(u, 'uColor', out, 4);
     },
   });
@@ -97,7 +97,26 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     light += exp(-d * d / (dotWidth * dotWidth)) * (0.15 + 0.85 * u * u) * fade;
   }
   let k = light * ${BRIGHT.toFixed(2)} * strength;
-  (*s).base = vec4f(color * k, k);
+  var glow = color * k;
+  var alpha = k;
+  if (m.c[0].z > 0.5) {
+    // A steady hot core with three rising tongues. Bend only the tips, keeping the base on the arrowhead.
+    let h = at.y + 0.09;
+    let x = at.x + 0.08 * h * sin(13.0 * h - 6.0 * time);
+    let y = h / (0.86 + 0.08 * sin(5.0 * time));
+    let taper = 1.0 - smoothstep(0.0, 0.85, y);
+    let d = length(vec2f(x / (0.05 + 0.18 * taper), (y - 0.26) * 2.0));
+    let core = 1.0 - smoothstep(0.0, 0.78, d);
+    var flame = 1.0 - smoothstep(0.35, 1.0, d);
+    for (var side = -1; side <= 1; side += 2) {
+      let a = f32(side);
+      let offset = vec2f(x - a * (0.13 + 0.11 * h), h - 0.2 - 0.055 * sin(7.0 * time + a));
+      flame += 0.64 * (1.0 - smoothstep(0.1, 1.0, length(offset * vec2f(10.0, 4.0))));
+    }
+    alpha = max(k, strength * flame);
+    glow += strength * (vec3f(1.9, 0.18, 0.008) * flame + vec3f(2.0, 1.45, 0.21) * core);
+  }
+  (*s).base = vec4f(glow, alpha);
   (*s).fog = 0.0;
   return true;
 }
@@ -123,7 +142,8 @@ class Motes {
   }
 
   /** Shown this frame on `on` (the arrowhead). */
-  want(on: Node, color: number): void {
+  want(on: Node, color: number, fire: boolean): void {
+    this.mesh.material.uniforms.uFire.value = fire ? 1 : 0;
     (this.mesh.material.uniforms.uColor.value as Color).setHex(color);
     if (this.mesh.parent !== on) on.add(this.mesh);
     this.wanted = true;
@@ -152,7 +172,7 @@ class Motes {
 const motes = new WeakMap<Player, Motes>();
 
 /** `player`'s motes shown this frame on its arrowhead (none for a model without one). */
-export function glintMotes(player: Player, color = COLOR): void {
+export function glintMotes(player: Player, color = COLOR, fire = false): void {
   const head = player.model.arrowHead;
   if (!head) return;
   let shown = motes.get(player);
@@ -169,7 +189,7 @@ export function glintMotes(player: Player, color = COLOR): void {
     });
     shown = made;
   }
-  shown.want(head, color);
+  shown.want(head, color, fire);
 }
 
 /** How strongly `player`'s motes show this frame (0 to 1, 0 with none): what a measure reads (tools/lab `draw`). */

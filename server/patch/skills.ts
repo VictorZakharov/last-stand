@@ -15,9 +15,11 @@ import ironBellow from '../../src/combat/skills/ironBellow';
 import lifethread from '../../src/combat/skills/lifethread';
 import maelstrom from '../../src/combat/skills/maelstrom';
 import potion from '../../src/combat/skills/potion';
+import powderhead from '../../src/combat/skills/powderhead';
 import powerStrike from '../../src/combat/skills/powerStrike';
 import raiseShield from '../../src/combat/skills/raiseShield';
 import { bowShot, piercingShot } from '../../src/combat/skills/ranger';
+import rattlebox from '../../src/combat/skills/rattlebox';
 import snarebloom from '../../src/combat/skills/snarebloom';
 import splinterBolt from '../../src/combat/skills/splinterBolt';
 import starfall from '../../src/combat/skills/starfall';
@@ -32,7 +34,7 @@ const absent: SkillImpl = { anim: null, cast(_hero, def) { throw new Error(`Patc
 
 const PLAYED: Record<string, SkillImpl> = {
   arrowRain, blink, bullRush, cinderburst, cleave, crescent, fanShot: bowShot, glacialNova, ironBellow, lifethread,
-  maelstrom, nockShot: bowShot, piercingShot, potion, powerStrike, raiseShield, snarebloom, splinterBolt, starfall,
+  maelstrom, nockShot: bowShot, piercingShot, potion, powderhead, powerStrike, raiseShield, rattlebox, snarebloom, splinterBolt, starfall,
   stormcall, strawman, tempest, twinFangs, voidLance,
 };
 

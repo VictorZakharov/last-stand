@@ -1125,7 +1125,7 @@ export class Enemy {
       this.fxFrozen = damp(this.fxFrozen, frozen ? 1 : this.chill > 0 ? 0.35 : 0, 10, dt);
       if (this.burning > 0 && dt > 0) {
         this.fxChar = Math.min(1, this.fxChar + dt * 0.8);
-        if (G.enemies.length < 150) burnFlames(this, dt);
+        burnFlames(this, dt, t, G.enemies.length >= 150);
       }
       if (this.dazed > 0 && G.enemies.length < 150) dazedStars(this.pos.x, this.swarmY + this.overHead + 0.25, this.pos.z, t, this.dazed);
       if (this.hero) {
@@ -1145,7 +1145,7 @@ export class Enemy {
     this.fxFrozen = this.model.kit.u.uFrozen.value;
     this.fxDissolve = this.model.kit.u.uDissolve.value;
     this.fxChar = this.model.kit.u.uChar.value;
-    if (this.burning > 0 && dt > 0) burnFlames(this, dt);
+    if (this.burning > 0 && dt > 0) burnFlames(this, dt, t);
     if (this.dazed > 0) dazedStars(this.pos.x, this.obj.position.y + this.overHead + 0.25, this.pos.z, t, this.dazed);
     // Pooled foes skip createBar() at spawn; create it lazily if promoted to a live rig before taking damage.
     if (!this.bar && !this.def.dummy && (!this.boss || this.guard) && (this.hero || this.guard || this.life < this.maxLife)) {

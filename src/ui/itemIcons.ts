@@ -1,6 +1,7 @@
 // Hand-authored SVG item icons (64x64), one per item base type. Icons share a
 // single hidden <defs> block of gradients and filters (injected once), so each
 // icon is a small string of shapes. Gems and glows take the item's rarity color.
+import { CROSSBOW_FINISH, CROSSBOW_FINISHES } from '../data/crossbowFinishes';
 import { RARITIES, SLOT_INFO } from '../data/items';
 import { rarityOf, basesFor } from '../loot/items';
 import { gearTag } from './gearArt';
@@ -90,6 +91,24 @@ const band = (x: number, y: number, w: number, h: number, rot: number) =>
 
 // One drawing per base type ---------------------------------------------------
 const DRAW: Record<string, Draw> = {
+  Crossbow: (rarity) => {
+    const style = CROSSBOW_FINISHES[CROSSBOW_FINISH[rarity as RarityId] ?? 'cherry'];
+    const hex = (v: number) => '#' + v.toString(16).padStart(6, '0');
+    const trim = hex(style.brass), thread = hex(style.thread);
+    return `<g transform="rotate(44 32 32)" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M28 11V5Q28 1 32 1T36 5V11" fill="none" stroke="#9c9998" stroke-width="2"/>
+      <path d="M2 28Q11 6 32 9Q53 6 62 28Q47 14 32 15T2 28Z" fill="${hex(style.iron)}" stroke="#171525" stroke-width="1.6"/>
+      <path d="M3 26Q17 7 32 10T61 26" stroke="#fff" opacity=".55" fill="none"/>
+      <path d="M27 12H37L36 62H28Z" fill="${hex(style.wood)}" stroke="#391e17" stroke-width="1.6"/>
+      <path d="M32 13V43M32 49l2 4-2 4-2-4Z" stroke="#f4d499" stroke-width="1.3" fill="none"/>
+      <path d="M16 14l5-3 5 1-5 2ZM48 14l-5-3-5 1 5 2Z" fill="${trim}"/>
+      <path d="M2 28L32 44 62 28M27 15H37M27 18H37" fill="none" stroke="${thread}" stroke-width="1.7"/>
+      <path d="M28 60H36M28 47H36" stroke="${trim}" stroke-width="2.5"/>
+    </g>`;
+  },
+  'Ember Bow': (g) => `<path d="M13 5C12 16 38 9 38 32S12 48 13 59" fill="none" stroke="#a63714" stroke-width="7"/>` +
+    `<path d="M13 5C12 16 38 9 38 32S12 48 13 59M13 5V59M7 32H49" fill="none" stroke="url(#gold)" stroke-width="2"/>` +
+    `<path d="M51 38Q39 35 49 24L50 29Q56 25 54 17Q68 34 51 38" fill="#ff5915"/><path d="M51 36Q47 33 55 28Q57 35 51 36" fill="#ffe785"/>` + gemAt(38, 32, 3, g),
   'Hunting Bow': (g) => `<path d="M18 7c30 12 30 38 0 50" fill="none" stroke="url(#leather)" stroke-width="5" stroke-linecap="round"/>` +
     `<path d="M18 7v50M10 32h44l-7-5m7 5-7 5" fill="none" stroke="url(#steel)" stroke-width="1.5"/>` + gemAt(39, 32, 2.5, g),
   'Recurve Bow': (g) => `<path d="M15 7c-2 9 20 4 24 25-4 21-26 16-24 25" fill="none" stroke="url(#leather)" stroke-width="5"/>` +

@@ -381,7 +381,8 @@ export function layLevel(held: Node, along: Vec3, share: number): void {
 function layHeldFlat(hand: Node, share: number): void {
   _box.makeEmpty();
   _inv.copy(hand.matrixWorld).invert();
-  hand.traverse((o) => {
+  // The Ranger's other weapon stays built under the same hand, hidden at its root.
+  hand.traverseVisible((o) => {
     const mesh = o as Mesh;
     if (!mesh.isMesh || !mesh.visible || o === hand) return;
     const geometry = mesh.geometry;

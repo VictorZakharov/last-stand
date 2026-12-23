@@ -1,5 +1,7 @@
 // Resolve by base so a trade or inspection can also show another hero's gear.
 // The SVG remains available for new bases and offline cache misses.
+import { CROSSBOW_FINISH } from '../data/crossbowFinishes';
+import crossbow from './gear-crossbow.webp?url';
 import mage from './gear-mage.webp?url';
 import ranger from './gear-ranger.webp?url';
 import warrior from './gear-warrior.webp?url';
@@ -13,6 +15,7 @@ function atlas(url: string, columns: number, bases: string[]) {
 }
 
 const tiles = [
+  ...atlas(crossbow, 4, ['Crossbow-cherry', 'Crossbow-frost', 'Crossbow-crown', 'Ember Bow']),
   ...atlas(warrior, 5, [
     'Sword', 'Axe', 'Mace', 'Greatsword', 'Greataxe',
     'Maul', 'Shield', 'Buckler', 'Helm', 'Greathelm',
@@ -41,12 +44,17 @@ const cutouts = new Map<string, HTMLCanvasElement>();
 
 /** The lab checks the actual decoded item sheets, including those opened during warm-up. */
 export function loadedItemSheets(): string[] {
-  return Object.entries({ mage, ranger, warrior, shared })
+  return Object.entries({ mage, ranger, warrior, shared, crossbow })
     .filter(([, url]) => sheets.get(url)?.naturalWidth).map(([name]) => name);
 }
 
+function tileFor(item: Item) {
+  const base = item.base === 'Crossbow' ? 'Crossbow-' + (CROSSBOW_FINISH[item.rarity] ?? 'cherry') : item.base;
+  return offsets.get(base);
+}
+
 export function gearTag(item: Item): string {
-  const i = offsets.get(item.base);
+  const i = tileFor(item);
   return i === undefined ? '' : ' data-art="' + i + '"'
     + (item.school ? ' data-school="' + item.school + '"' : '');
 }
@@ -75,8 +83,20 @@ export function gearArt(svg: SVGSVGElement, wait: (loading: Promise<void>) => vo
   const portrait = svg.classList.contains('doll');
   if (!portrait && !svg.dataset.art) return;
   const i = portrait ? portraits.indexOf(svg.dataset.class ?? '') : Number(svg.dataset.art);
+  return cutout(i, portrait, svg.dataset.school as School | undefined, wait);
+}
+
+/** Use the same finish on a dropped weapon as in its inventory cell. */
+export function rangedDropArt(item: Item, redraw: () => void) {
+  const i = tileFor(item);
+  if (i === undefined || tiles[i].url !== crossbow) return;
+  const art = cutout(i, false, undefined, () => {});
+  if (art?.image === null) sheets.get(crossbow)?.addEventListener('load', redraw, { once: true });
+  return art?.image;
+}
+
+function cutout(i: number, portrait: boolean, school: School | undefined, wait: (loading: Promise<void>) => void) {
   if (i < 0 || !Number.isInteger(i) || (!portrait && i >= tiles.length)) return;
-  const school = svg.dataset.school as School | undefined;
   const key = (portrait ? 'portrait-' : 'item-') + i + (school ?? '');
   const ready = cutouts.get(key);
   if (ready) return { key, image: ready };

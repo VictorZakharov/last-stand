@@ -9,7 +9,7 @@
 import { DoubleSide, Geometry, LitMaterial, Mat4, Material, Mesh, Node, noteChanged, Quat, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
-import { leather, oiled, wool as woolMaps, felt as feltMaps, wood, bowWood as bowWoodMaps, pbrMaterialMaps } from '../../core/textures';
+import { leather, oiled, wool as woolMaps, felt as feltMaps, wood, bowWood as bowWoodMaps, steel, pbrMaterialMaps } from '../../core/textures';
 import { SKIRT_TUCK, WRIST_INSIDE, floorUnder, freeHands, onFloor, restHands, satBy, sitPose, tableHands, type RestTurn } from './sit';
 import { tunable } from '../../core/tuning';
 import { buildHumanoid, joint, part, resetPose, reachArm, walkCycle, idle, heroFall, groundFeet, disposeGeometries, ramp, updateJoints } from './rig';
@@ -20,6 +20,7 @@ import { tunicFront, tunicBack, tunicCutSteps, SetInShoulders, type ArmBlend } f
 import { heroHeads, headSteps, headFor, buildNeck, toGroup, handSkin, HEAD_MM, type Head, type HeadSpec } from './head';
 import { EYE } from './face';
 import { sameKitMaterial } from './kitTwin';
+import { CROSSBOW_FINISH, CROSSBOW_FINISHES } from '../../data/crossbowFinishes';
 import { RARITIES } from '../../data/items';
 import { finishOf, mantleLeather, needlework, bodyUV, tailUV } from './trailcoat';
 import { sprig, trailGear } from './rangerDress';
@@ -34,6 +35,7 @@ import { buildFlask, drink, holdFlask } from './flask';
 import { buildBoot } from './boot';
 import { Bow, pullAt, arrowGeometry, arrowPieces, fanHold, ARROW, FAN_PITCH, REST_Y, GRIP, GRIP_R } from './bow';
 import { BOW_STYLES, bowStyleOf } from './bowStyles';
+import { Crossbow } from './crossbow';
 import { fromEyes, dirFromEyes, toEyes } from '../eyesFrame';
 import { angleDamp, clamp, damp, lerp, smooth, TAU } from '../../util';
 import { built, type ModelSteps } from './steps';
@@ -722,10 +724,18 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     bow.prepare(style);
     yield;
   }
+  const iron = kit.std({ color: 0x66666a, metalness: 0.66, roughness: 1, ...pbrMaterialMaps(steel(), 1, 0.8) });
+  const edge = kit.std({ color: 0xaca899, metalness: 0.7, roughness: 0.4 });
+  const cherry = kit.std({ color: 0xab6236, roughness: 1, ...pbrMaterialMaps(bowWoodMaps(), 1, 0.6) });
+  const crossbow = new Crossbow({ wood: cherry, leather: strapLeather, brass, thread, arrow: fletched, iron, edge, bone: horn });
+  j.handL.add(crossbow.group);
+  let cross = false;
+  yield;
   // each item's parts glowing in its rarity's colour (itemGlow.ts): the bow, the cap, the trailcoat (every piece of
   // the coat's cloth), the bracers and cuffs, and the gloves (the hands' own copies kept)
   const glows = new ItemGlows(kit.mats)
     .add('weapon', [bow.group])
+    .add('weapon', [crossbow.group])
     .add('head', [cap])
     .add('ring', worn.parts('ring'))
     .add('amulet', worn.parts('amulet'))
@@ -743,12 +753,23 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       if (sameKitMaterial(m, tails)) panels.set(m, 'tails');
     }
   });
+  // Tint only the crossbow's glow copies. The coat, quiver and bow also use the original brass and thread.
+  const surfaces = { wood: cherry, iron, brass, thread };
+  const finishes = new Map<LitMaterial, keyof typeof surfaces>();
+  crossbow.group.traverse(o => {
+    if (!(o instanceof Mesh)) return;
+    for (const m of [o.material].flat()) if (m instanceof LitMaterial) {
+      for (const key of Object.keys(surfaces) as (keyof typeof surfaces)[])
+        if (sameKitMaterial(m, surfaces[key])) finishes.set(m, key);
+    }
+  });
   const fittings: Mesh[] = [];
   bow.group.traverse(o => {
     if (o instanceof Mesh && ['vine', 'riser'].includes(o.name)) fittings.push(o);
   });
   // (its grip's middle, the handle `Model.fists` reads the left fist round)
   const bowGrip = new Node();
+  bowGrip.name = 'bowGrip';
   bowGrip.position.copy(GRIP);
   bow.group.add(bowGrip);
   // (the carried bow's frame in the hero's, standing: its arrow along CARRY_ARROW, its top limb CARRY_TOP made square to it)
@@ -812,6 +833,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   // as the draw pivoting at the quiver's mouth swung its head out through the quiver's side into the hips). As many as a
   // fan lacks on the string are taken out together, side by side between the fingers as they'll lie on it
   const held = new Node(); held.visible = false; held.name = 'heldArrow'; j.handR.add(held);
+  const carried = [bow.group, held, quiver];
   const pieces = arrowPieces(), heldArrows = [0, 1, 2, 3, 4].map(() => {
     const g = new Node(), shaft = new Mesh(pieces.shaft, fletched), head = new Mesh(pieces.head, fletched);
     for (const m of [new Mesh(pieces.rear, fletched), shaft, head]) { m.castShadow = false; m.userData.drawsAlone = true; g.add(m); }
@@ -918,7 +940,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     const s = sc();
     _y.set(0, 1, 0).applyQuaternion(bp.q);
     // the wrist where the fist round the grip has it, the hand's length running back towards the shoulder
-    _c.copy(GRIP).multiplyScalar(s).applyQuaternion(bp.q).add(bp.p);
+    _c.copy(bowGrip.position).multiplyScalar(s).applyQuaternion(bp.q).add(bp.p);
     j.shoulderL.getWorldPosition(_d);
     _e.copy(_d).sub(_c).normalize();
     fistReach(handL, _y, _e, GRIP_R, _a);
@@ -935,13 +957,14 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     _y.set(0, 1, 0).applyQuaternion(bp.q);
     _e.set(0, 1, 0).applyQuaternion(j.handL.getWorldQuaternion(_q2));
     fistReach(handL, _y, _e, GRIP_R, _a, fit.slant);
-    bp.p.copy(j.handL.getWorldPosition(_c)).add(_a).sub(_b.copy(GRIP).multiplyScalar(s).applyQuaternion(bp.q));
+    bp.p.copy(j.handL.getWorldPosition(_c)).add(_a).sub(_b.copy(bowGrip.position).multiplyScalar(s).applyQuaternion(bp.q));
     hold(handL, _y, GRIP_R, _e, fit.slant);
     // the bow in the hand's frame
     j.handL.updateWorldMatrix(true, false);
     _m.compose(bp.p, bp.q, _s.setScalar(s));
-    _m2.copy(j.handL.matrixWorld).invert().multiply(_m).decompose(bow.group.position, bow.group.quaternion, bow.group.scale);
-    heldBow.p.copy(bow.group.position); heldBow.q.copy(bow.group.quaternion); heldBow.s.copy(bow.group.scale);
+    const weapon = carried[0];
+    _m2.copy(j.handL.matrixWorld).invert().multiply(_m).decompose(weapon.position, weapon.quaternion, weapon.scale);
+    heldBow.p.copy(weapon.position); heldBow.q.copy(weapon.quaternion); heldBow.s.copy(weapon.scale);
   };
   /** the bow as he sits, eased in by `w`: across his thighs, flat, its upper limb to his right, its grip on his left
    *  thigh (`placeBow` fits his hand to it there) */
@@ -1174,7 +1197,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     // hand as it turned for the string, the forearm hanging; the bow arm carries the bow at its side, swinging as at a
     // walk)
     // (an arrow to put back counts from as soon as the hero has it so: the stow waits for the arm to stop pumping)
-    const stowWanted = !a && (st.nocked ?? 1) <= 0 && strung > 0;
+    const stowWanted = !cross && !a && (st.nocked ?? 1) <= 0 && strung > 0;
     const drawBusy = Boolean(a) || stowT >= 0 || stowWanted || free > 0.01;
     drawPump = damp(drawPump, drawBusy ? 0 : 1, DRAW_PUMP_RATE, dt);
     walkCycle(j, st.phase, st.move, { run: true, arm: 0.25, stride: 0.5, dir: st.moveDir ?? 1, pump: drawPump, pumpL: 0 });
@@ -1192,13 +1215,20 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     else strung = fetchE >= FETCHED ? a!.arrows ?? 1 : fetchFrom;
     // between shots, as the hero has it (`AnimState.nocked`): stood a while without a shot, he puts it back in the quiver
     // (only with nothing else on: the other skills' gestures take the draw hand)
-    if (shooting || a) stowT = -1;
+    if (cross || shooting || a) stowT = -1;
     else if ((st.nocked ?? 1) > 0) { strung = Math.max(strung, 1); stowT = -1; }
     else if (stowT < 0 && strung > 0 && drawPump < STOW_PUMP) stowT = 0;
     if (stowT >= 0) { stowT += dt; if (stowWay(stowT / STOW) >= stowTake) strung = 0; if (stowT >= STOW) stowT = -1; }
     const stowE = stowT >= 0 ? stowT / STOW : -1;
     // (eased both ways: the bow comes up and goes down from a standstill)
-    aimT = clamp(aimT + (shooting ? dt / AIM_IN : -dt / AIM_OUT), 0, 1);
+    aimT = clamp(aimT + (shooting ? dt / (cross ? 0.19 : AIM_IN) : -dt / AIM_OUT), 0, 1);
+    // Lower the whole pose with the crossbow. Leaving the aim at one till the cast
+    // ends brings the arms back up on the first idle frame after every reload.
+    if (cross && shooting) {
+      if (loosed) aimT = 1 - ramp(after, 0.06, 0.38);
+      else if (fetchE >= 0 && fetchE < 1) aimT = 0;
+      else aimT = Math.max(aimT, k);
+    }
     const aim = smooth(aimT);
     // (the hand takes the string with the bow brought in before the chest, as the arrow is nocked; only then does the bow come up
     // and the string come back: drawn as the hand came for it, the string met the hand at the throat, the arm folded tight,
@@ -1219,7 +1249,11 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     const closedTo = !shooting ? lastClosed : loosed ? closeLoose * (1 - smooth(clamp((after - FOLLOW) / (NOCKED - FOLLOW), 0, 1))) : drawnAt(kv) * Math.min(1, aimT * 1.5);
     // (and never quicker than `CLOSE_V`: a shot cut short and another begun)
     const closed = lastClosed = lastClosed + clamp(closedTo - lastClosed, -CLOSE_V * dt, CLOSE_V * dt);
-    const side = aim * SIDE, hip = side * lerp(HIP_SIDE, HIP_SIDE_MOVING, st.move), open = aim * OPEN * (1 - closed);
+    const reload = cross ? (loosed ? after : fetchE) : -1;
+    const lookDown = smooth(ramp(reload, 0.32, 0.61)) * (1 - smooth(ramp(reload, 0.86, 1)));
+    j.head.rotation.x += 0.16 * lookDown;
+    j.neck.rotation.z += 0.09 * lookDown;
+    const side = aim * (cross ? 0.32 : SIDE) + 0.17 * lookDown, hip = side * lerp(HIP_SIDE, HIP_SIDE_MOVING, st.move), open = cross ? 0 : aim * OPEN * (1 - closed);
     j.hips.rotation.y -= hip; j.spine.rotation.y -= (side - hip - open) * 0.45; j.chest.rotation.y -= (side - hip - open) * 0.55;
     j.neck.rotation.y += side * 0.4; j.head.rotation.y += side * 0.6;
     // (the shoulders' line tilts with the shot's angle: the trunk bends at the waist, not the arms at the shoulders)
@@ -1227,7 +1261,8 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     // jumped 37 px in a frame)
     const pitch = lastPitch = shooting ? a.pitch ?? 0 : damp(lastPitch, 0, PITCH_BACK, dt);
     const lean = Math.max(-0.6, pitch);
-    j.chest.rotation.z += lean * 0.6 * aim; j.spine.rotation.z += lean * 0.25 * aim;
+    if (cross) { j.chest.rotation.x -= lean * 0.45 * aim; j.spine.rotation.x -= lean * 0.25 * aim; }
+    else { j.chest.rotation.z += lean * 0.6 * aim; j.spine.rotation.z += lean * 0.25 * aim; }
     // (the trunk a little forward over the stride, the head held up against it: at 0.1, with the whole body leant into the
     // speed by the leg IK, the trunk leant 16 degrees at a run, a runner's 12)
     j.spine.rotation.x += st.move * 0.06; j.neck.rotation.x -= st.move * 0.06;
@@ -1266,7 +1301,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     else {
       if (!fp) legs.captureArms();
       // (each foot on its own side of the pelvis's middle as the leg IK sees it: across it, it was moved back out and stepped again, over and over)
-      if (aim > 0.4) { legs.stance(0, 0.07, 0.2, -1.1); legs.stance(1, -0.07, -0.22, -1.39); }
+      if (!cross && aim > 0.4) { legs.stance(0, 0.07, 0.2, -1.1); legs.stance(1, -0.07, -0.22, -1.39); }
       else { legs.stance(0, 0.13, 0.06, 0.2); legs.stance(1, -0.13, -0.04, -0.24); }
       legs.update(dt, st.phase, st.dead, legW * (1 - leapOwn), fp ? 0 : 1);
       if (!fp) standTall(smooth(clamp(1 - st.move * 2, 0, 1)) * (1 - aim) * legW * (1 - leapOwn));
@@ -1290,6 +1325,16 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       const dy = Math.atan2(Math.sin(yaw - Math.atan2(_a.x, _a.z)), Math.cos(yaw - Math.atan2(_a.x, _a.z)));
       j.neck.rotation.y += dy * 0.4 * aim; j.head.rotation.y += dy * 0.6 * aim; j.head.rotation.x -= pitch * 0.5 * aim;
       updateJoints(root);
+    }
+    if (cross) {
+      held.visible = false;
+      crossbow.animate(j, body, handR, quiver, st, fp, u, aim, after, free, frame, placeBow);
+      tip.position.copy(crossbow.point);
+      arrowHead.position.copy(tip.position);
+      arrowHead.position.z += ARROW / 4 - HEAD_MIDDLE;
+      limbTip.position.copy(crossbow.edge);
+      finishPose(st, drinkOut);
+      return;
     }
     anchor.getWorldPosition(anchorW);
     // full draw: the bow arm reaching along the line from the anchor, its fist round the grip; how far that is, is the draw length
@@ -1571,6 +1616,10 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     }
     hook(handR, hk + (1 - hk) * 0.11 * resting, pinch);
     handR.thumb.j[0].rotation.z += handR.s * 0.32 * resting * (1 - hk);
+    finishPose(st, drinkOut);
+  }
+
+  function finishPose(st: AnimState, drinkOut: number): void {
     // (the draught's fist over the hook: the draw hand has let go of the string)
     if (flaskOut > 0.01) holdFlask(handR, flask, flaskOut);
     j.chest.worldToLocal(j.handR.getWorldPosition(lastHandC));
@@ -1579,7 +1628,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     legBodies.place(hem);
     // Solve the carry before blending away from it. Otherwise the hidden bow
     // pushes the arm off the hourglass, or the elbow jumps when the bow returns.
-    if (!fp && hasBow) stringOffThigh(1 - satBy(st.sit));
+    if (!fp && hasBow && !cross) stringOffThigh(1 - satBy(st.sit));
     if (st.sit?.tableTop !== undefined) tableHands(j, st.sit, handL, handR, 1, drinkOut);
     if (st.over) { st.over(); root.updateMatrixWorld(true); }
     // The skirt follows the hands as drawn, and only what they still hold.
@@ -1590,7 +1639,7 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
     // undraped, a tenth of the cost)
     const tuck = st.sit && onFloor(st.sit) ? satBy(st.sit) * SKIRT_TUCK : 0;
     tunic.bedFrame = st.sit?.recline !== undefined ? hem : undefined;
-    tunic.update(-j.thighL.rotation.x, -j.thighR.rotation.x, st.move, st.t, dt, fp ? undefined : legBodies.list, outer,
+    tunic.update(-j.thighL.rotation.x, -j.thighR.rotation.x, st.move, st.t, st.dt, fp ? undefined : legBodies.list, outer,
       satBy(st.sit), tuck);
     // (sat on the floor, the coat's hem lies on it)
     if (st.sit && !st.sit.recline) tunic.keepAbove(floorUnder(hem));
@@ -1604,21 +1653,34 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
   }
   return {
     root, kit, joints: j, hands: { L: handL, R: handR }, animate, tip, weaponTip: limbTip, palm, arrowHead, height: 2,
-    carried: [bow.group, held, quiver],
+    carried,
     // (the coat, its hem and the hat's felt: his green)
     dye: new Dye('green').cloth(coat, coatHem, felt, forest).cloth(jacket, tails),
     ...heads,
     setLook(spec) { heads.setLook(spec); head.shade(cap.visible ? brimShade : 0); },
     // (the left fist round the bow's grip: let go of on the floor by a fire, its fingers open)
     get fists(): Fist[] {
-      return hasBow && !fp ? [{ hand: 'left', ...fistOn(handL, bowGrip, GRIP_R * sc()) }] : [];
+      if (!hasBow || fp) return [];
+      const fists: Fist[] = [{ hand: 'left', ...fistOn(handL, bowGrip, GRIP_R * sc()) }];
+      if (cross && crossbow.gripped) fists.push({ hand: 'right', ...fistOn(handR, crossbow.rear, GRIP_R * sc()) });
+      return fists;
     },
     // (by a fire, the bow let go of on the floor and taken again: `layBow`)
-    sitHands: (floor: boolean) => ({ before: 0, after: floor && hasBow ? BOW_SIT.hands : 0 }),
+    sitHands: (floor: boolean) => ({ before: 0, after: floor && hasBow && !cross ? BOW_SIT.hands : 0 }),
     firstPerson(on) { fp = on; }, reset() { legs.reset(); aimT = 0; raise = 0; strung = 0; fetchFrom = -1; kHook = -1; stowT = -1; },
     setGear(gear) {
       hasBow = !!gear.weapon;
-      bow.group.visible = hasBow;
+      const equipped = gear.weapon === 'Crossbow';
+      if (cross !== equipped) {
+        cross = equipped;
+        carried[0] = cross ? crossbow.group : bow.group;
+        bowGrip.position.copy(cross ? crossbow.frontGrip : GRIP);
+        for (const node of [tip, arrowHead, limbTip, bowGrip]) carried[0].add(node);
+        held.visible = false;
+        strung = 0; fetchFrom = -1; stowT = -1; aimT = 0;
+      }
+      bow.group.visible = hasBow && !cross;
+      crossbow.group.visible = cross;
       if (cap.visible !== gear.helm) head.shade(gear.helm ? brimShade : 0);
       cap.visible = gear.helm;
       for (const h of head.hair.slice(1)) h.visible = !gear.helm;
@@ -1634,7 +1696,14 @@ export function* rangerSteps(look: HeadSpec = headFor('ranger')): ModelSteps {
       yoke.forEach(layer => {
         for (const m of layer.meshes) m.visible = gear.chest && rank >= layer.tier;
       });
-      if (gear.weapon) {
+      if (cross) {
+        const palette = CROSSBOW_FINISHES[CROSSBOW_FINISH[gear.rarity.weapon ?? 'common']];
+        for (const [material, role] of finishes) {
+          material.color.setHex(palette[role]);
+          noteChanged(material);
+        }
+      }
+      if (gear.weapon && !cross) {
         const style = bowStyleOf(gear.weapon);
         bow.style(style, true);
         const level = tier('weapon');

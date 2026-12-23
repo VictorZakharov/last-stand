@@ -58,7 +58,7 @@ const DISSOLVE_COLOR = col(0x7dffd0, 1.8), DISSOLVE_END = col(0x356a58, 0.2);
 
 type Mode = 'fixed' | 'body' | 'loose';
 interface Spent {
-  mode: Mode;
+  mode: Mode; half: number;
   /** its middle and turn in the world (riding: its middle as last drawn), and the point it shrinks into */
   p: Vec3; q: Quat; tip: Vec3;
   /** riding: the object it's in and its place in that object's frame, and when it lets go */
@@ -86,6 +86,7 @@ const order: Spent[] = [];
 /** the ones written every frame */
 const moving = new Set<Spent>();
 const _m = new Mat4(), _s = new Vec3(), _p = new Vec3(), _q = new Quat(), _d = new Vec3(), _n = new Vec3();
+const BOLT_SCALE = new Mat4().makeScale(1.1, 1.1, 0.5);
 const ONE = new Vec3(1, 1, 1);
 /** how far either way along an arrow's line a prop's surface is looked for from where it met the prop's circle (m) */
 const PROP_REACH = 1.5;
@@ -189,7 +190,7 @@ function write(s: Spent): void {
     syncCrowdFor(s.on!);
     _m.multiplyMatrices(s.on!.matrixWorld, s.local!);
     s.p.setFromMatrixPosition(_m);
-    if (s.fade >= 0) { _m.decompose(s.p, s.q, _s); s.tip.copy(s.p).addScaledVector(_d.copy(FWD).applyQuaternion(s.q), ARROW / 2); }
+    if (s.fade >= 0) { _m.decompose(s.p, s.q, _s); s.tip.copy(s.p).addScaledVector(_d.copy(FWD).applyQuaternion(s.q), s.half); }
   }
   if (s.mode !== 'body' || s.fade >= 0) {
     const f = s.fade >= 0 ? clamp(s.fade / FADE, 0, 1) : 0;
@@ -197,6 +198,7 @@ function write(s: Spent): void {
     _p.copy(s.p).sub(s.tip).multiplyScalar(k).add(s.tip);
     _m.compose(_p, s.q, _s.setScalar(k));
   }
+  if (s.half < ARROW / 2) _m.multiply(BOLT_SCALE);
   const m = meshes![s.lod], at = m.instanceMatrix, from = s.slot * 16, was = at.array as Float32Array, now = _m.elements;
   // (one riding a body that stands still hasn't moved: sent anyway, the whole of both meshes' matrices went up every frame
   // an arrow was in a dummy, 140 KB, and on WebGPU each new version refreshes their draws in full)
@@ -255,7 +257,7 @@ function step(dt: number): boolean {
 
 /** A bright mote lifts off the arrow as its body dissolves. */
 function dissolveMote(s: Spent): void {
-  const at = _p.copy(s.p).addScaledVector(_d.copy(FWD).applyQuaternion(s.q), rand(-ARROW / 2, ARROW / 2));
+  const at = _p.copy(s.p).addScaledVector(_d.copy(FWD).applyQuaternion(s.q), rand(-s.half, s.half));
   particles.glow.spawn({
     x: at.x + rand(-0.035, 0.035), y: at.y + rand(-0.025, 0.025), z: at.z + rand(-0.035, 0.035),
     vx: rand(-0.18, 0.18), vy: rand(0.35, 0.85), vz: rand(-0.18, 0.18),
@@ -325,19 +327,19 @@ function fall(s: Spent, dt: number): void {
 }
 
 /** An arrow into the ground or a prop: its point at `tip` going `dir` (unit), sunk `sink`; it drops if `prop` breaks. */
-export function stickAt(tip: Vec3, dir: Vec3, sink: number, prop?: Obstacle): void {
+export function stickAt(tip: Vec3, dir: Vec3, sink: number, prop?: Obstacle, half = ARROW / 2): void {
   const q = new Quat().setFromUnitVectors(FWD, dir), at = tip.clone().addScaledVector(dir, sink);
-  add({ mode: 'fixed', p: at.clone().addScaledVector(dir, -ARROW / 2), q, tip: at, prop });
+  add({ half, mode: 'fixed', p: at.clone().addScaledVector(dir, -half), q, tip: at, prop });
 }
 
 /** An arrow glancing off stone at `at`, which faces `normal`: it springs off with what's left of `vel` and tumbles down. */
-export function glance(at: Vec3, vel: Vec3, normal: Vec3): void {
+export function glance(at: Vec3, vel: Vec3, normal: Vec3, half = ARROW / 2): void {
   const vn = vel.dot(normal), e = restitution(GLANCE, GLANCE_V, vel.length());
   const v = vel.clone().addScaledVector(normal, -vn).multiplyScalar(e).addScaledVector(normal, Math.abs(vn) * e * GLANCE_UP);
   // (scattered a little: stone isn't flat)
   v.x += rand(-1, 1) * 0.15 * v.length(); v.z += rand(-1, 1) * 0.15 * v.length();
   const dir = vel.clone().normalize();
-  const s = add({ mode: 'loose', p: at.clone().addScaledVector(dir, -ARROW / 2).addScaledVector(normal, 0.03), q: new Quat().setFromUnitVectors(FWD, dir), tip: at.clone() });
+  const s = add({ half, mode: 'loose', p: at.clone().addScaledVector(dir, -half).addScaledVector(normal, 0.03), q: new Quat().setFromUnitVectors(FWD, dir), tip: at.clone() });
   s.v = v;
   s.w = new Vec3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(8, 18));
   sfx.ricochet();
@@ -432,17 +434,17 @@ export function keepingBodies<T>(look: () => T): T {
  * meets the first solid surface, riding the joint that moves it, until `gone` says the body has let go.
  * Returns whether it found the body.
  */
-export function stickIn(root: Node, from: Vec3, dir: Vec3, gone: () => boolean): boolean {
+export function stickIn(root: Node, from: Vec3, dir: Vec3, gone: () => boolean, half = ARROW / 2): boolean {
   ray.set(from, dir); ray.far = 3;
   const hit = castSolid(root, ray);
   if (!hit) return false;
   // (on the joint that moves what it struck the most, as skin over it goes; a mesh of its own hangs still on its joint)
   const on = (hit as Partial<HullHit>).joint ?? hit.object;
   const tip = hit.point.clone().addScaledVector(dir, SINK.body);
-  const q = new Quat().setFromUnitVectors(FWD, dir), p = tip.clone().addScaledVector(dir, -ARROW / 2);
+  const q = new Quat().setFromUnitVectors(FWD, dir), p = tip.clone().addScaledVector(dir, -half);
   on.updateWorldMatrix(true, false);
   const local = new Mat4().copy(on.matrixWorld).invert().multiply(_m.compose(p, q, ONE));
-  add({ mode: 'body', p, q, tip, on, local, gone });
+  add({ half, mode: 'body', p, q, tip, on, local, gone });
   return true;
 }
 

@@ -4,7 +4,7 @@
 // staffs' schools, the gear it wears, and the loadouts and combos of data/guide.ts whose skills it has.
 import { SLOTS, SLOT_INFO } from '../../data/items';
 import { SCHOOLS } from '../../data/schools';
-import { CLASS_NOTES, SCHOOL_NOTES, STYLE_NOTES, STYLE_TRIES, type ClassNote } from '../../data/guide';
+import { BOW_TRIES, CLASS_NOTES, SCHOOL_NOTES, STYLE_NOTES, STYLE_TRIES, type ClassNote } from '../../data/guide';
 import { basesFor, gearOf, makeItem } from '../../loot/items';
 import { SKILL_KEYS, defaultLoadout, forStyle, weaponStyle, type Loadout } from '../../loot/loadout';
 import { G } from '../../state';
@@ -86,7 +86,7 @@ function tuned(cls: ClassDef, style: string, l: Loadout): string {
     if (!def || !t) continue;
     const as = forStyle(def, style as never);
     const bits = [as.damage !== def.damage && `base damage ${whole(as.damage ?? 0)} (from ${whole(def.damage ?? 0)})`,
-      as.castTime !== def.castTime && `${secs(as.castTime)} a swing (from ${secs(def.castTime)})`,
+      as.castTime !== def.castTime && `${secs(as.castTime)} a ${def.draw ? 'reload' : 'swing'} (from ${secs(def.castTime)})`,
       as.gain !== def.gain && `+${as.gain} Energy a hit`, as.spin !== def.spin && `spins at ${num(as.spin ?? 0)} rad/s (from ${num(def.spin ?? 0)})`].filter(Boolean);
     if (bits.length) out.push(`<b>${def.name}:</b> ${bits.join(', ')}.`);
   }
@@ -96,19 +96,21 @@ function tuned(cls: ClassDef, style: string, l: Loadout): string {
 /** The ways of holding a class's gear that change its skills: tried with gear of its own bases, each shown where it
  *  gives a loadout no way before it has. */
 function styles(cls: ClassDef): string {
-  if (cls.schools || !cls.skills.some((s) => s.needs)) return '';
+  const bows = cls.skills.some((s) => s.holds);
+  if (cls.schools || !(bows || cls.skills.some((s) => s.needs))) return '';
   const weapons = basesFor('weapon', cls);
   const two = weapons.filter((b) => cls.twoHanded?.includes(b)), one = weapons.filter((b) => !cls.twoHanded?.includes(b));
   const shields = basesFor('offhand', cls);
   const seen = new Set<string>();
   const out: string[] = [];
   const cols: { name: string; l: Loadout }[] = [];
-  for (const t of STYLE_TRIES) {
+  for (const t of bows ? BOW_TRIES : STYLE_TRIES) {
     if ((t.weapon === 'two' && !two.length) || (t.weapon === 'one' && !one.length)) continue;
     if (t.off === 'one' && !(cls.dualWield && one.length)) continue;
     if (t.off === 'shield' && !shields.length) continue;
     const equipped: Profile['equipped'] = {};
-    if (t.weapon) equipped.weapon = sample(cls, 'weapon', t.weapon === 'two' ? two[0] : one[0]);
+    const held2 = t.base ? [t.base] : two.filter((b) => !(bows && b === 'Crossbow'));
+    if (t.weapon) equipped.weapon = sample(cls, 'weapon', t.weapon === 'two' ? held2[0] : one[0]);
     if (t.off === 'shield') equipped.offhand = sample(cls, 'offhand', shields[0]);
     if (t.off === 'one') equipped.offhand = { ...sample(cls, 'weapon', one[0]) };
     const gear = gearOf(cls, equipped);
@@ -119,7 +121,7 @@ function styles(cls: ClassDef): string {
     seen.add(sig);
     const note = STYLE_NOTES[t.id] ?? STYLE_NOTES[style];
     cols.push({ name: note?.name ?? t.id, l });
-    const held = [t.weapon === 'two' ? baseRow(cls, 'weapon', two) : t.weapon === 'one' ? baseRow(cls, 'weapon', one) : '',
+    const held = [t.weapon === 'two' ? baseRow(cls, 'weapon', held2) : t.weapon === 'one' ? baseRow(cls, 'weapon', one) : '',
       t.off === 'shield' ? baseRow(cls, 'offhand', shields) : t.off === 'one' ? '<span class="gd-dim">and a second one-handed weapon</span>' : ''].join('');
     out.push(`<div class="gd-style"><h4>${note?.name ?? esc(t.id)}</h4>${note?.how ? para(note.how) : ''}`
       + (held ? `<div class="gd-held">${held}</div>` : `<div class="gd-dim">Nothing in either hand.</div>`)

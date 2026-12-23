@@ -383,6 +383,7 @@ export function gearFor(skill: string): HeldStyle | undefined {
   const def = G.player.cls.skills.find(named);
   if (!def) return undefined;
   if (def.school) return def.school;
+  if (def.holds) return def.holds === 'crossbow' ? 'crossbow' : 'twoHanded';
   if (def.needs === 'bare' || def.needs === 'fist') return 'bare';
   if (def.needs === 'shield' || def.needs === 'twoHanded' || def.needs === 'dual') return def.needs;
   return undefined;

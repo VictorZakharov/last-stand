@@ -590,6 +590,8 @@ export interface Drawn {
 }
 
 export interface CaptureOptions {
+  /** Keep the live game camera and full viewport for motion clips in the current view. */
+  fullFrame?: boolean;
   /** the joint a close-up is framed on (the whole body by default) */
   focus?: keyof Joints;
   /** a place in the world a close-up is framed on instead of the hero (a foe's body fallen there), from `distance` m
@@ -1640,7 +1642,7 @@ export class Lab {
     const closeUp = CLOSE_UPS[view];
     let crop: Crop;
     if (closeUp) crop = this.aimCloseUp(closeUp, options);
-    else if (view === 'eyes') crop = wholeFrame();
+    else if (view === 'eyes' || (options.fullFrame && view === renderer.viewMode())) crop = wholeFrame();
     else crop = this.aimGameView(view);
     const area = areaOf(crop);
     const look = options.look ?? 'lit';
@@ -1874,7 +1876,8 @@ function schoolGear(cls: ClassDef, worn: Gear, school: School | 'bare', base?: s
   return { ...worn, weapon: held, school: school === 'bare' ? null : school };
 }
 
-export function gearFor(cls: ClassDef, worn: Gear, style: WeaponStyle, base?: string): Gear {
+export function gearFor(cls: ClassDef, worn: Gear, style: WeaponStyle | 'crossbow', base?: string): Gear {
+  if (style === 'crossbow') return gearFor(cls, worn, 'twoHanded', 'Crossbow');
   const { twoHanders, oneHanders } = handedBases(cls);
   const ofStyle = style === 'twoHanded' ? twoHanders : oneHanders;
   if (base && !ofStyle.includes(base)) {
@@ -1894,7 +1897,8 @@ export function gearFor(cls: ClassDef, worn: Gear, style: WeaponStyle, base?: st
   // (a class of one loadout has no style, whatever it holds: the ranger's bows are two-handers, and `lab weapons
   // --class ranger` stopped at its first bow)
   const held = weaponStyle(cls, gear);
-  const holds = held === null || held === style;
+  // (a crossbow is a two-hander with a bar of its own)
+  const holds = held === null || held === style || (held === 'crossbow' && style === 'twoHanded');
   if (!can || !holds) throw new Error(`lab: --gear ${style}: the ${cls.id} can't hold that`);
   return gear;
 }
