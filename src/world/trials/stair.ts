@@ -22,6 +22,9 @@ import { boxWithUV } from '../props';
 import { outcropStone } from './crack';
 import { wornBox, type WornOptions } from './worn';
 import { mulberry, TAU } from '../../util';
+import { aged, baseLines, capitalLines, copingLines, emblem, joinStone, type Moulding, moulded } from './orderStone';
+import { ruinWall } from './ruinWall';
+import { pedestal, PEDESTAL_STONE, standingWarden } from './wardenStand';
 import { buildWake, type StairWake } from './stairWake';
 import { buildDoorWall, DOOR, JAMB_WIDE } from './stairDoor';
 import { layAside, type RubblePiece } from './stairRubble';
@@ -66,22 +69,39 @@ export interface Stair {
   wake: StairWake;
 }
 
-/** The stone a stair is built of: the village's ashlar and coping, its field stones. */
-export interface StairStone { ashlar: Material; coping: Material; field: Material; lantern: Material; iron: Material }
+/** The stone a stair is built of: the ruins' limestone (`Mats.ruinStone`, weathered in its vertices), its field stones. */
+export interface StairStone { stone: Material; field: Material; lantern: Material; iron: Material }
 
+/** the mortar behind the arch's and the jambs' joints: dark */
+const MORTAR: WornOptions = { tone: 0.45, moss: 0 };
+/** The Wardens over the stair: how far out either side of its middle and how far behind its back wall's inner face they
+ *  stand (m), their carving's scale (some 2.5 m to the hood); and the gable between them: its width, its eaves' and
+ *  its peak's heights (m). */
+export const WARDENS = { out: 1.93, behind: 0.42, scale: 0.083 } as const;
+const GABLE = { wide: 2.62, eaves: 1.0, peak: 1.72, coping: 0.15 } as const;
+/** the parapet's sections: each its length (m) and how much of its height still stands (1 whole, with its coping) */
+const PARAPET = { high: 0.76, west: [[1.45, 1], [1.45, 1], [1.0, 0.45], [1.35, 1], [0.95, 0.3]],
+  east: [[1.2, 0.35], [1.45, 1], [0.8, 0], [1.45, 1], [1.3, 0.55]] } as const;
+const PARAPET_LINES: Moulding = [[0.05, -0.05, 0.6], [0.05, 0.1, 0.95], [0.03, 0.14, 1.05], [0, 0.17, 0.55], [0, 0.24, 1], [0, 0.42, 1],
+  [0, 0.53, 0.9], [0.02, 0.56, 0.5], [0.07, 0.6, 0.85], [0.075, 0.67, 1.05], [0.05, 0.71, 1.05], [0.0, 0.76, 1.1]];
 /** each block's own seed, in the order they're laid (worn.ts) */
 let blockSeed = 1;
 /** A block `w` by `h` by `d` in `m` at (x, y, z), turned `turn` about y, casting and taking shadow, into `parent`:
  *  old stone, worn, chipped and dented (`wornBox`), but the thinnest, which stay plain. */
 function block(parent: Node, m: Material, w: number, h: number, d: number, x: number, y: number, z: number,
   turn = 0, worn: WornOptions = {}): Mesh {
-  const mesh = new Mesh(Math.min(w, h, d) >= 0.1 ? wornBox(w, h, d, blockSeed++, 0.5, worn) : boxWithUV(w, h, d, 0.5), m);
+  const mesh = new Mesh(Math.min(w, h, d) >= 0.1 ? wornBox(w, h, d, blockSeed++, 0.5, worn)
+    : aged(boxWithUV(w, h, d, 0.5).toNonIndexed(), { seed: 17, tone: worn.tone, foot: 0.01 }), m);
   mesh.position.set(x, y, z);
   mesh.rotation.y = turn;
   mesh.castShadow = mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
 }
+
+/** A gate pillar's capital, about its middle. */
+const gateCapital = (seed: number): Geometry =>
+  moulded(PILLAR.side - 0.02, PILLAR.side - 0.02, capitalLines(0.24, 0.12), { seed, moss: 0.7, foot: 0.01 }).translate(0, -0.12, 0);
 
 /** A wall in courses of blocks from `x0` to `x1` along x (or z, `alongZ`), its face at `at`, from `y0` up to `y1`,
  *  `thick` deep; `skip(u, y)` leaves out a block whose middle is at (u along, y), and `laid(u, y)` one laid by other
@@ -108,7 +128,7 @@ function coursed(parent: Node, m: Material, rng: () => number, from: number, to:
       }
       const w = b - a - 0.02, h = high - 0.02, d = thick - rng() * 0.05;
       const out = (rng() - 0.5) * 0.025;
-      if (alongZ) block(parent, m, d, h, w, at + out, y, mid, (rng() - 0.5) * 0.02);
+      if (alongZ) block(parent, m, d, h, w, at + out, y, mid, (rng() - 0.5) * 0.02, { wear: 0.6, tone: 0.94 });
       else block(parent, m, w, h, d, mid, y, at + out, (rng() - 0.5) * 0.02);
     }
   }
@@ -183,7 +203,7 @@ function runePicture(): ReturnType<typeof textureFromCanvas> {
 const RUNE_ON = { drum: 0.27, jamb: 0.2, key: 0.2, proud: 0.002 } as const;
 
 /** The dressed panel a rune `tall` needs on a block's +z face (`WornOptions.panel`). */
-const panelFor = (tall: number): WornOptions => ({ panel: { w: tall * 0.86, h: tall } });
+const panelFor = (tall: number): WornOptions => ({ panel: { w: tall * 0.86, h: tall }, wear: 0.5 });
 
 /** A rune `tall` m centred on `stone`'s +z face (its dressed panel, `panelFor`) `deep` m from its middle, laid in
  *  the stone's own frame and placed as it stands in its parent: a cell of the picture chosen by `rng`. */
@@ -327,7 +347,7 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
     while (x < half - 0.05) {
       const w = Math.min(half - x, 0.8 + rng() * 0.7);
       const wear = rng() * 0.015;
-      block(node, stone.coping, w - 0.015, top - wear - DEEP, tread - 0.012, x + w / 2, (top - wear + DEEP) / 2, z);
+      block(node, stone.stone, w - 0.015, top - wear - DEEP, tread - 0.012, x + w / 2, (top - wear + DEEP) / 2, z);
       x += w;
     }
   }
@@ -336,14 +356,14 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   for (let x = -half; x < half - 0.05; x += 0.9) {
     for (let z = -STAIR_RUN; z > STAIR_BACK + 0.05; z -= 0.65) {
       const w = Math.min(0.9, half - x), d = Math.min(0.65, z - STAIR_BACK);
-      block(node, stone.coping, w - 0.02, STAIR_FOOT - DEEP - rng() * 0.012, d - 0.02, x + w / 2,
+      block(node, stone.stone, w - 0.02, STAIR_FOOT - DEEP - rng() * 0.012, d - 0.02, x + w / 2,
         (STAIR_FOOT + DEEP) / 2, z - d / 2);
     }
   }
   // --- its walls, down from the ground to under the landing, the back one with the door into the hill ---
   for (const side of [-1, 1]) {
     yield;
-    coursed(node, stone.ashlar, rng, STAIR_BACK, 0, side * (half + wall / 2), DEEP, 0, wall, true);
+    coursed(node, stone.stone, rng, STAIR_BACK, 0, side * (half + wall / 2), DEEP, 0, wall, true);
   }
   yield;
   const arch = (u: number, y: number): boolean => {
@@ -355,10 +375,10 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   // so, whole blocks were left out wherever one's middle fell in the door's frame, and holes ran down beside the
   // jambs and at the ring's foot, round 25; its courses here are the rest, under the landing)
   const laidAsDoor = (_u: number, y: number): boolean => y > STAIR_FOOT;
-  coursed(node, stone.ashlar, rng, -half - wall, half + wall, STAIR_BACK - wall / 2, DEEP, 0, wall, false, arch,
+  coursed(node, stone.stone, rng, -half - wall, half + wall, STAIR_BACK - wall / 2, DEEP, 0, wall, false, arch,
     laidAsDoor);
   yield;
-  node.add(buildDoorWall(stone.ashlar, { face: STAIR_BACK, foot: STAIR_FOOT, ends: half + wall }));
+  node.add(buildDoorWall(stone.stone, { face: STAIR_BACK, foot: STAIR_FOOT, ends: half + wall }));
   yield;
   // (the door's arch: its stones round it, a keystone at its head, a rune on the keystone and on each jamb stone)
   const runes: Geometry[] = [], order: number[] = [], runeRng = mulberry(2311);
@@ -368,7 +388,7 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
     // (each a wedge, as wide as its share of the ring at every radius less a tight joint: as boxes, the wedges of
     // open joint between them showed the dark through, Kenneth's round 17)
     const taper: WornOptions = { lay: (p) => p.setX(p.x * (r + p.y) / r), ...(key ? panelFor(RUNE_ON.key) : {}) };
-    const mesh = block(node, stone.coping, (Math.PI * r) / voussoirs - 0.004, DOOR.ring - 0.03, wall + 0.04,
+    const mesh = block(node, stone.stone, (Math.PI * r) / voussoirs - 0.004, DOOR.ring - 0.03, wall + 0.04,
       Math.cos(a) * r, springing + Math.sin(a) * r, archZ, 0, taper);
     mesh.rotation.z = a - Math.PI / 2;
     if (key) {
@@ -381,21 +401,22 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   // the joint's mortar, never the dark behind the wall)
   for (let j = 1; j < voussoirs; j++) {
     const a = (j / voussoirs) * Math.PI;
-    block(node, stone.ashlar, 0.05, DOOR.ring - 0.08, wall * 0.7, Math.cos(a) * r, springing + Math.sin(a) * r, archZ)
+    block(node, stone.stone, 0.05, DOOR.ring - 0.08, wall * 0.7, Math.cos(a) * r, springing + Math.sin(a) * r, archZ,
+      0, MORTAR)
       .rotation.z = a - Math.PI / 2;
   }
   // (the jambs, coping stones laid up either side of it, each with its rune, and mortar behind their joints)
   yield;
   for (const side of [-1, 1]) {
     for (let k = 0; k < 4; k++) {
-      const stoneMesh = block(node, stone.coping, JAMB_WIDE, DOOR.jamb / 4 - 0.02, wall + 0.04,
+      const stoneMesh = block(node, stone.stone, JAMB_WIDE, DOOR.jamb / 4 - 0.02, wall + 0.04,
         side * (DOOR.half + JAMB_WIDE / 2),
         STAIR_FOOT + (k + 0.5) * (DOOR.jamb / 4), archZ, 0, panelFor(RUNE_ON.jamb));
       order.push(k * 2 + (side > 0 ? 1 : 0));
       runes.push(runeOn(stoneMesh, wall + 0.04, RUNE_ON.jamb, runeRng));
     }
-    block(node, stone.ashlar, 0.24, DOOR.jamb + 0.04, wall * 0.7, side * (DOOR.half + 0.15), STAIR_FOOT + DOOR.jamb / 2,
-      archZ);
+    block(node, stone.stone, 0.24, DOOR.jamb + 0.04, wall * 0.7, side * (DOOR.half + 0.15), STAIR_FOOT + DOOR.jamb / 2,
+      archZ, 0, MORTAR);
   }
   // (the dark beyond the door: a passage going on under the hill)
   const dark = new UnlitMaterial({ color: 0x030405 });
@@ -445,26 +466,58 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   under.position.set(0, DEEP - 0.5, 0.1 - sideLong / 2);
   under.userData.noBake = under.userData.noSettle = true;
   node.add(under);
-  // --- the parapet round its top: courses broken off at ragged heights, gaps where its stones fell ---
-  const parapet = (from: number, to: number, at: number, alongZ: boolean, tallest: number): void => {
-    for (let u = from; u < to - 0.1; u += BLOCK) {
-      const b = Math.min(u + BLOCK, to), share = (u - from) / Math.max(0.1, to - from);
-      const courses = Math.round(Math.max(0, tallest * (0.35 + 0.65 * Math.abs(Math.sin(share * 3.1 + at))) + rng() * 1.4 - 0.9));
-      for (let k = 0; k < courses; k++) {
-        const w = b - u - 0.03, y = (k + 0.5) * COURSE;
-        const d = wall - 0.04 - rng() * 0.05, mid = (u + b) / 2 + (k % 2 ? 0.04 : -0.03);
-        if (alongZ) block(node, stone.coping, d, COURSE - 0.02, w, at, y, mid, (rng() - 0.5) * 0.08);
-        else block(node, stone.coping, w, COURSE - 0.02, d, mid, y, at, (rng() - 0.5) * 0.08);
-      }
-    }
+  // --- the parapet round its top: sections of a low moulded wall with a coping, some broken off, one gone ---
+  const build = (g: Geometry, x: number, y: number, z: number, turn = 0): Mesh => {
+    const mesh = new Mesh(g, stone.stone);
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = turn;
+    mesh.castShadow = mesh.receiveShadow = true;
+    node.add(mesh);
+    return mesh;
   };
   yield;
-  for (const side of [-1, 1]) parapet(STAIR_BACK - wall, -0.1, side * (half + wall / 2), true, side < 0 ? 2.2 : 1.6);
+  for (const [side, sections] of [[-1, PARAPET.west], [1, PARAPET.east]] as const) {
+    let z = -0.08;
+    for (const [k, [long, stands]] of sections.entries()) {
+      const mid = z - long / 2, at = side * (half + wall / 2), seedAt = 610 + k * 7 + side;
+      z -= long;
+      if (stands === 1) {
+        build(moulded(wall - 0.08, long - 0.015, PARAPET_LINES, { seed: seedAt, moss: 0.75, foot: 0.12 }), at, 0, mid);
+      } else if (stands) {
+        // (broken off: its foot, and what's left of its die in worn stones)
+        build(moulded(wall - 0.08, long - 0.015, PARAPET_LINES.slice(0, 5), { seed: seedAt, moss: 1, foot: 0.12 }), at, 0, mid);
+        const high = PARAPET.high * stands - 0.1;
+        if (high > 0.1) block(node, stone.stone, wall - 0.1, high, long * 0.55, at, 0.24 + high / 2 - 0.01, mid + long * 0.2, 0, { whole: true });
+      }
+    }
+  }
   yield;
-  parapet(-half - wall, half + wall, STAIR_BACK - wall / 2, false, 2.6);
+  // --- over the door, on the back wall: a gable with the order's mark, a Warden either side of it (from Kenneth:
+  // "I want you to rework the Trials area, with the ruins"): the giants of the chamber's far wall told above ground ---
+  const over = STAIR_BACK - wall / 2 - 0.02, slope = (GABLE.peak - GABLE.eaves) / (GABLE.wide / 2);
+  build(ruinWall({ long: GABLE.wide, thick: wall - 0.04, seed: 41, tone: 1.02,
+    top: () => GABLE.peak, cutTo: (u) => GABLE.peak + 0.05 - Math.abs(u - GABLE.wide / 2) * slope }), -GABLE.wide / 2, 0, over);
+  const rake = Math.hypot(GABLE.wide / 2, GABLE.peak - GABLE.eaves) + 0.1;
+  for (const side of [-1, 1]) {
+    const bar = moulded(rake, wall + 0.06, copingLines(GABLE.coping, 0.05), { seed: 47 + side, moss: 0.9, foot: 0.01 })
+      .rotateZ(-side * Math.atan(slope)).translate(side * GABLE.wide / 4, (GABLE.peak + GABLE.eaves) / 2 + 0.04, 0);
+    build(bar, 0, 0, over);
+  }
+  build(joinStone([moulded(0.4, wall + 0.1, [[0, 0, 0.7], [0.03, 0.05], [0.03, 0.2, 1.05], [-0.05, 0.3, 1.1], [-0.13, 0.42, 1.1]],
+    { seed: 53, moss: 0.8, foot: 0.01 })]), 0, GABLE.peak - 0.02, over);
+  build(emblem(0.27), 0, 0.98, over + wall / 2 - 0.022);
   yield;
+  const eyes: Geometry[] = [];
+  for (const [k, side] of [[0, -1], [1, 1]] as const) {
+    const x = side * WARDENS.out, z = STAIR_BACK - WARDENS.behind;
+    build(pedestal(70 + k * 5), x, 0, z);
+    const warden = standingWarden(k, WARDENS.scale, 81 + k, 1.04);
+    build(warden.stone, x, PEDESTAL_STONE.high - 0.01, z);
+    eyes.push(warden.eyes.translate(x, PEDESTAL_STONE.high - 0.01, z));
+    yield;
+  }
   // (the threshold at its head, one long worn stone across it)
-  block(node, stone.coping, half * 2 + wall * 2, 0.08, 0.32, 0, 0.0, 0.15);
+  block(node, stone.stone, half * 2 + wall * 2, 0.08, 0.32, 0, 0.0, 0.15);
   // --- the gate pillars at its head: the west whole, carrying a fallen arch's springing; the east broken off ---
   // (each rune's place in `order`, the order the runes light as the ruins wake: the jambs from their foot up, side
   // by side, the keystone, then the pillars' drums from their foot up, side by side)
@@ -472,21 +525,18 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   for (const [i, side] of [[0, -1], [1, 1]] as const) {
     const x = side * PILLAR.out, z = PILLAR.up, tall = PILLAR.tall[i];
     pillars.push([x, z]);
-    block(node, stone.ashlar, PILLAR.side + 0.28, 0.32, PILLAR.side + 0.28, x, 0.16, z);
+    build(moulded(PILLAR.side - 0.02, PILLAR.side - 0.02, baseLines(0.32, 0.14), { seed: 90 + i, moss: 0.9 }), x, 0, z);
     const drums = Math.round(tall / 0.62);
     for (let k = 0; k < drums; k++) {
       // (each drum with a rune centred on its face toward the court, dressed flat for it)
       const h = tall / drums, wide = PILLAR.side - rng() * 0.03, deep = PILLAR.side - rng() * 0.03;
-      const drum = block(node, stone.coping, wide, h - 0.02, deep, x, 0.32 + (k + 0.5) * h, z, (rng() - 0.5) * 0.05,
+      const drum = block(node, stone.stone, wide, h - 0.02, deep, x, 0.32 + (k + 0.5) * h, z, (rng() - 0.5) * 0.05,
         panelFor(RUNE_ON.drum));
       order.push(10 + k * 2 + i);
       runes.push(runeOn(drum, deep, RUNE_ON.drum, runeRng));
     }
     if (i === 0) {
-      // (of the pillar's pale stone: of the dark ashlar it was lost against the hall's wall behind it, and the arch
-      // read as a stone short at each end)
-      const capital = block(node, stone.coping, PILLAR.side + 0.22, 0.24, PILLAR.side + 0.22, x, 0.32 + tall + 0.12, z,
-        0, { whole: true });
+      const capital = build(gateCapital(95), x, 0.32 + tall + 0.12, z);
       // (the arch's first stones springing toward the other pillar, the rest of it fallen)
       // (on a flattened arch from pillar to pillar, its middle over the stair's: x = R cos a, y over the springing)
       const spring = 0.32 + tall + 0.24;
@@ -500,8 +550,8 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
           continue;
         }
         const a = Math.PI - (v + 0.5) * 0.22;
-        const mesh = block(node, stone.coping, 0.5, 0.42, PILLAR.side - 0.06, Math.cos(a) * PILLAR.out,
-          spring + 0.21 + Math.sin(a) * PILLAR.out * 0.55, z, 0, { whole: true });
+        const mesh = block(node, stone.stone, 0.5, 0.42, PILLAR.side - 0.06, Math.cos(a) * PILLAR.out,
+          spring + 0.21 + Math.sin(a) * PILLAR.out * 0.55, z, 0, { whole: true, wear: 0.6 });
         mesh.rotation.z = a - Math.PI / 2;
         springing.push(mesh);
       }
@@ -549,6 +599,11 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   rim.position.y = STAIR_FOOT;
   rim.userData.noBake = rim.userData.noMerge = true;
   node.add(rim);
+  // (the Wardens' eyes, lit as the runes are)
+  const watching = new Mesh(mergeGeometries(eyes), breath);
+  watching.name = 'wardens\' eyes';
+  watching.userData.noBake = watching.userData.noMerge = true;
+  node.add(watching);
   const pool = new Mesh(shaded(shapes.circle(1.6, 24).rotateX(-Math.PI / 2), (x, _y, z) => 1 - Math.hypot(x, z) / 1.6),
     breath);
   pool.scale.set(1, 1, 1.4);
@@ -557,7 +612,7 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   node.add(pool);
   // (the door's sill, under its leaves from the landing's end through the back wall: they stood over nothing,
   // round 26; worn by a seed of its own, so every block laid before keeps its wear)
-  const sill = new Mesh(wornBox(DOOR.half * 2 + 0.2, STAIR_FOOT - STAIR_BED, wall, SILL_SEED, 0.5), stone.coping);
+  const sill = new Mesh(wornBox(DOOR.half * 2 + 0.2, STAIR_FOOT - STAIR_BED, wall, SILL_SEED, 0.5), stone.stone);
   sill.position.set(0, (STAIR_FOOT + STAIR_BED) / 2, STAIR_BACK - wall / 2);
   sill.castShadow = sill.receiveShadow = true;
   node.add(sill);
@@ -578,7 +633,7 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
     rubble.add(stoneMesh);
   }
   for (let k = 0; k < 4; k++) {
-    const slab = block(rubble, stone.ashlar, 0.7, COURSE - 0.02, 0.45, (rng() - 0.5) * 2, STAIR_FOOT + 0.35 + k * 0.08,
+    const slab = block(rubble, stone.stone, 0.7, COURSE - 0.02, 0.45, (rng() - 0.5) * 2, STAIR_FOOT + 0.35 + k * 0.08,
       STAIR_BACK + 0.5 + rng() * 0.8, rng() * TAU);
     slab.rotation.z = (rng() - 0.5) * 0.7;
     slab.userData.noBake = slab.userData.noMerge = true;
@@ -586,7 +641,7 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   node.add(rubble);
   yield;
   const wake = buildWake(node, {
-    coping: stone.coping, ashlar: stone.ashlar,
+    stone: stone.stone, cap: () => gateCapital(96),
     block: (parent, m, w, h, d, x, y, z, worn) => block(parent, m, w, h, d, x, y, z, 0, worn),
   }, { door: DOOR, pillar: PILLAR, foot: STAIR_FOOT, back: STAIR_BACK });
   const per = (glyphs.geometry.index?.count ?? glyphs.geometry.attributes.position.count) / ranked.length;

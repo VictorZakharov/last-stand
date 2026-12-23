@@ -22,7 +22,7 @@ const LOOKS: Record<string, Look> = {
   deep: { room: 'trialsDeep', eye: [0, 11, 21], at: [0, 0, -4] },
   deepGuardian: { room: 'trialsDeep', eye: [4.5, 3, -7.5], at: [0, 1.7, -18] },
   deepShrine: { room: 'trialsDeep', eye: [9, 2.6, 5], at: [14.6, 1.1, 3.6] },
-  door: { room: null, eye: [0.5, -1.3, -39.4], at: [-1.6, -1.5, -43.7] },
+  door: { room: null, eye: [-1.4, -0.7, -38.7], at: [-1.5, -1.5, -43.7] },
   gate: { room: null, eye: [-0.9, 2.1, -34.1], at: [-1.6, 0.9, -44] },
   island: { room: 'trials', eye: [0, 11, 13], at: [0, 0, -3] },
   overview: { room: null, eye: [9.5, 8.5, -35], at: [-2, 0, -41.5] },

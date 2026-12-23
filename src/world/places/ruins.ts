@@ -14,14 +14,16 @@
 // the key turns they wake, as the cutscene has them (`RUINS_WAKE`), and stay awake after.
 // Built with the village's other places by world/places.ts.
 import { Mesh, Node, Vec3, type Geometry, type Material } from '../../engine/api/index.ts';
-import * as shapes from '../../engine/api/shapes/index.ts';
 import { alongPath, BACK_PATHS, CRACK, RUINS_BARE } from '../../data/sunkenTrials';
 import { G } from '../../state';
-import { boxWithUV } from '../props';
 import { wornBox } from '../trials/worn';
 import { trialColumn } from '../trials/columns';
 import { outcropStone } from '../trials/crack';
-import { buildStairSteps, driftMist, lantern, STAIR_BACK, STAIR_FOOT, type Stair } from '../trials/stair';
+import { baseLines, capitalLines, emblem, type Moulding, moulded } from '../trials/orderStone';
+import { emptyFloor, type FloorSpot, floorLaid, layPaver, layRing, cutFloor } from '../trials/paving';
+import { ruinWall } from '../trials/ruinWall';
+import { brokenWarden, pedestal, PEDESTAL_STONE } from '../trials/wardenStand';
+import { buildStairSteps, driftMist, lantern, STAIR_BACK, STAIR_FOOT, type Stair, WARDENS } from '../trials/stair';
 import { lookWake, RUINS_WAKE, settleFallen, wakeAll } from '../trials/stairWake';
 import { moveAside, settleAside } from '../trials/stairRubble';
 import { liftScene } from '../../core/renderer';
@@ -34,19 +36,19 @@ import { isSolid } from '../trials/settle';
 import { drawnAtHeight, piece, standing, type Standing } from '../solids';
 import type { Obstacle } from '../../types';
 
-/** the court of old paving before the stair: how far it reaches either side of the stair's middle and up toward the
- *  hall from its top step (m), a slab's size, the share of its slabs gone, and half the way kept clear of them up its
- *  middle to the stair (m: from play, the slabs lay across the walk to the stair as stones in the way) */
-const COURT = { half: 4.6, up: 3.3, slab: 0.72, gone: 0.12, way: 0.8 };
-/** an ashlar course's height, a block's length and a wall's thickness (m: the village's free stone) */
-const COURSE = 0.42, BLOCK = 0.78, THICK = 0.6;
+/** the court of old paving before the stair, laid in half rings about its top step's middle: each ring's reach (m), how
+ *  far up toward the hall the paving goes, a slab's length round, its tops' height (m: level and low, as slabs standing
+ *  proud read as stones in the way to the stair), and from where out its slabs are lost, more the farther */
+const COURT = { rings: [0.34, 1.0, 1.55, 1.72, 2.3, 2.9, 3.5, 4.1, 4.7], up: 3.45, long: 0.72, top: 0.022, lost: 2.9 };
+/** a fallen block's height, a wall's thickness (m) */
+const COURSE = 0.4, THICK = 0.56;
 /** the colonnade east of the stair: where its columns stand (x, the line's z), their radius, and each one's height (a
  *  whole column carries its capital, the first two the architrave across them) */
 const COLONNADE = { xs: [3.9, 5.8, 7.6, 9.2], z: -41.4, round: 0.3, tall: [3.0, 3.0, 1.45, 0.45] };
 /** the hill's boulders heaped behind the stair against the palisade: each (x, z, round, seed) */
 const HILL: readonly (readonly [number, number, number, number])[] = [
   [-4.6, -44.9, 0.95, 71], [-3.4, -45.4, 0.8, 72], [-2.2, -45.6, 0.7, 73], [-0.9, -45.6, 0.75, 74],
-  [0.4, -45.3, 0.85, 75], [1.6, -44.8, 0.9, 76], [-4.0, -43.6, 0.55, 77], [1.2, -43.8, 0.5, 78],
+  [0.4, -45.3, 0.85, 75], [1.6, -44.9, 0.8, 76], [-4.75, -44.2, 0.5, 77], [1.85, -44.0, 0.45, 78],
   [2.8, -44.2, 0.6, 79], [-5.6, -44.0, 0.6, 80],
 ];
 
@@ -55,8 +57,22 @@ const HILL: readonly (readonly [number, number, number, number])[] = [
 const POSTS: readonly (readonly [number, number, number])[] = [
   [-12.2, -26.8, Math.PI / 2], [-11.7, -33.4, Math.PI / 2], [10.9, -26.8, -Math.PI / 2], [9.2, -33.4, -Math.PI / 2],
 ];
-/** a lantern post: its side and height (m) */
-const POST = { side: 0.32, tall: 2.3 };
+/** a lantern post: its side and height (m), and its mouldings: a base, a shaft with a band, a cap run up to a point */
+const POST = { side: 0.3, tall: 2.3 };
+const POST_LINES: Moulding = [[0.13, -0.06, 0.6], [0.13, 0.12, 0.95], [0.1, 0.16, 1.06], [0.06, 0.18, 0.5], [0.07, 0.24, 0.95], [0.02, 0.32, 1],
+  [0, 0.36, 0.7], [0, 0.8, 1], [0, 1.3, 1], [0, 1.72, 0.9], [0.03, 1.75, 0.5], [0.045, 1.79, 1], [0.03, 1.83, 1.05], [0, 1.85, 0.6],
+  [0, 2.12, 0.9], [0.03, 2.16, 0.55], [0.1, 2.24, 0.9], [0.1, 2.31, 1.08], [-0.01, 2.42, 1.1], [-0.11, 2.6, 1.12]];
+/** the lintel over the colonnade: a plain band, a sunk frieze and a cornice (m) */
+const LINTEL: Moulding = [[0, 0, 0.6], [0, 0.13, 1], [0.02, 0.15, 1.08], [0.02, 0.18, 0.95], [-0.012, 0.19, 0.5], [-0.012, 0.35, 0.85],
+  [0.02, 0.37, 0.6], [0.08, 0.43, 0.9], [0.09, 0.5, 1.08], [0.04, 0.54, 1.1]];
+/** where the shrine's back wall starts (x, z) and its length, its side wall's length, and its window (m) */
+const SHRINE = { x: -11.9, z: -42.8, back: 5.5, side: 3.4, window: { x: 2.15, half: 0.5, sill: 1.0, spring: 1.72 } };
+/** a wall's top: `high` m to where it breaks (`from` m along), falling to `low` by its end, a stone at a time */
+const brokenAt = (high: number, from: number, to: number, low: number, seed: number) => (x: number): number => {
+  const t = Math.max(0, Math.min(1, (x - from) / (to - from))), step = Math.floor(x / 0.4);
+  return high + (low - high) * t + 0.22 * Math.sin(step * 2.7 + seed) * (0.4 + t);
+};
+
 /** the cold light coming up the stair from the depths (a pooled light): where it stands, up from the landing's floor
  *  and toward the court from the door (m), its strength by night and once the way is open (candela), its reach (m),
  *  how near the hero must be for it to be held (m), and how long it outlasts the last frame that held it (s: the
@@ -114,8 +130,8 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
     return [CRACK.x + c * across + s * up, CRACK.z - s * across + c * up];
   };
   // --- the sunken stair, its walls, pillars, lanterns and glyphs ---
-  const stair = yield* buildStairSteps({ ashlar: M.freeAshlar, coping: M.freeCoping, field: M.fireStones, lantern: M.lantern,
-    iron: M.lanternIron });
+  const stone = { stone: M.ruinStone, field: M.fireStones, lantern: M.lantern, iron: M.lanternIron };
+  const stair = yield* buildStairSteps(stone);
   stair.node.position.set(CRACK.x, 0, CRACK.z);
   stair.node.rotation.y = CRACK.facing;
   ruins.add(stair.node);
@@ -137,6 +153,10 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   for (const [px, pz] of stair.pillars) {
     const [x, z] = fromStair(px, pz);
     obstacles.push({ x, z, r: 0.62, h: 3 });
+  }
+  for (const side of [-1, 1]) {
+    const [x, z] = fromStair(side * WARDENS.out, STAIR_BACK - WARDENS.behind);
+    obstacles.push({ x, z, r: 0.6, h: 3 });
   }
   // (dead till the key turns: fallen stone at its foot, no glyph lit, no light, its lanterns dark, its door sealed;
   // woken, the glyphs and the light up it glow, brighter by night)
@@ -221,136 +241,131 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
     depths.peak = strength;
     depths.hold = DEPTHS.outlasts;
   });
-  // --- the court of old paving before it: slabs a little off each other, some gone, some cracked across ---
+  // --- the court of old paving before it: half rings about the stair's head, pale borders between them ---
   yield;
-  for (let up = 0.35; up < COURT.up; up += COURT.slab) {
-    const row = Math.round(up / COURT.slab);
-    for (let across = -COURT.half + (row % 2 ? COURT.slab / 2 : 0); across < COURT.half; across += COURT.slab) {
-      if (rng() < COURT.gone) continue;
-      // (thinning out toward its sides and the hall, as paving is lost at a court's edge)
-      if (Math.abs(across) > COURT.half - 1.2 && rng() < 0.35) continue;
-      const w = COURT.slab * (0.8 + rng() * 0.35), d = COURT.slab * (0.85 + rng() * 0.2);
-      const [x, z] = fromStair(across + (rng() - 0.5) * 0.08, up + (rng() - 0.5) * 0.06);
-      const pale = rng() < 0.75 ? M.freeCoping : M.freeAshlar;
-      const turn = CRACK.facing + (rng() - 0.5) * 0.08;
-      const cracked = rng() < 0.15;
-      const tilt = cracked ? 0 : (rng() - 0.5) * 0.04;
-      // (none on the way up its middle: rolled all the same, so every slab beside it and all drawn after lie as
-      // they lay)
-      if (Math.abs(across) - w / 2 < COURT.way) continue;
-      if (cracked) {
-        // (cracked across: two halves drawn a finger apart)
-        for (const half of [-1, 1]) add(boxWithUV(w / 2 - 0.02, 0.06, d, 0.5), pale, x + half * w / 4, 0, z, turn);
-      } else {
-        const slab = add(boxWithUV(w - 0.04, 0.06, d - 0.04, 0.5), pale, x, 0, z, turn);
-        slab.rotation.x = tilt;
-      }
+  /** laid paving as a mesh of the ruins, `floor`'s slabs whole */
+  const paved = (floor: ReturnType<typeof emptyFloor>): void => {
+    const mesh = add(floorLaid(floor), M.ruinStone, 0, 0, 0);
+    mesh.castShadow = false;
+    mesh.name = 'ruins paving';
+  };
+  {
+    const head: FloorSpot = [CRACK.x, CRACK.z], lost = mulberry(4417);
+    for (let k = 0; k + 1 < COURT.rings.length; k++) {
+      const court = emptyFloor(), r0 = COURT.rings[k], r1 = COURT.rings[k + 1], narrow = r1 - r0 < 0.3;
+      layRing(court, { seed: 4420 + k, tone: 0.86, moss: 0.55, joint: 0.022, top: COURT.top, gone: 0, cracked: narrow ? 0.05 : 0.16, warm: 0.08 },
+        head, r0, r1, narrow ? 0.5 : COURT.long, {
+          from: CRACK.facing - Math.PI / 2, to: CRACK.facing + Math.PI / 2, shade: narrow ? 1.22 : k % 2 ? 0.92 : 1.04,
+          // (cut along the threshold, and lost toward the court's edge)
+          trim: (poly) => cutFloor(poly, [head[0], head[1] + 0.335], [0, -1]),
+          allow: (x, z) => z - head[1] < COURT.up && lost() > Math.max(0, (Math.hypot(x - head[0], z - head[1]) - COURT.lost) / 2.6),
+        });
+      paved(court);
     }
   }
-  // --- old flagstones along the ways round either side of the hall, the grass trodden over them ---
-  for (const way of BACK_PATHS) {
-    for (const [px, pz] of alongPath(way, 0.85)) {
-      const x = px + (rng() - 0.5) * 0.3, z = pz + (rng() - 0.5) * 0.3;
-      const w = 0.5 + rng() * 0.25, d = 0.45 + rng() * 0.2;
-      add(boxWithUV(w, 0.05, d, 0.5), M.freeCoping, x, 0, z, rng() * TAU);
+  // --- old flagstones along the ways round either side of the hall, two abreast, trodden level with the grass ---
+  for (const [n, way] of BACK_PATHS.entries()) {
+    const spots = alongPath(way, 0.62), stones = mulberry(4461 + n);
+    for (let from = 0; from < spots.length; from += 10) {
+      const path = emptyFloor();
+      for (let i = from; i < Math.min(spots.length - 1, from + 10); i++) {
+        const [ax, az] = spots[i], [bx, bz] = spots[i + 1], long = Math.hypot(bx - ax, bz - az) || 1;
+        const dx = (bx - ax) / long, dz = (bz - az) / long, split = (stones() - 0.5) * 0.3;
+        for (const side of [-1, 1]) {
+          const lost = stones() < 0.16, edge = 0.5 + stones() * 0.2, k = 0.74 + stones() * 0.24, lean = (stones() - 0.5) * 0.02;
+          const at = (u: number, v: number): FloorSpot => [ax + dx * v - dz * u + (stones() - 0.5) * 0.06, az + dz * v + dx * u + (stones() - 0.5) * 0.06];
+          const slab = [at(split + side * 0.025, 0.03), at(side * edge, 0.05), at(side * edge * (0.86 + stones() * 0.2), 0.3),
+            at(side * edge * 0.95, 0.58), at(split + side * 0.025, 0.6)];
+          if (!lost) layPaver(path, slab, { top: 0.018, tint: [k * 1.03, k, k * 0.95], bevel: 0.03, moss: 0.9, lean: [lean, -lean] });
+        }
+      }
+      paved(path);
     }
   }
-  // --- the walls' stubs: courses of ashlar, each block a little off its neighbours, broken off at ragged heights ---
-  const stub = (x: number, z: number, turn: number, blocks: number, tallest: number): void => laid('wall stub', () => {
-    const s = Math.sin(turn), c = Math.cos(turn);
-    for (let b = 0; b < blocks; b++) {
-      // (taller toward one end, as a wall falls)
-      const courses = Math.max(1, Math.round(tallest * (1 - b / blocks) + rng() * 1.2 - 0.4));
-      for (let k = 0; k < courses; k++) {
-        const along = (b - (blocks - 1) / 2) * BLOCK + (k % 2 ? BLOCK / 2 : 0) * (b < blocks - 1 ? 1 : 0);
-        const w = BLOCK - 0.03 - rng() * 0.05, h = COURSE - 0.02, d = THICK - rng() * 0.06;
-        add(worn(w, h, d), M.freeAshlar, x + c * along, k * COURSE + h / 2, z - s * along,
-          turn + (rng() - 0.5) * 0.06);
-      }
-    }
-  });
-  // (the old shrine's corner west of the stair: its back wall and its side, the corner tallest, a window's jambs)
+  // --- the old shrine's corner west of the stair: its back wall with a round window left in it, and its side ---
   yield;
-  stub(-8.6, -42.8, 0, 7, 6);
+  laid('shrine\'s back wall', () => add(ruinWall({ long: SHRINE.back, thick: THICK, seed: 21, window: SHRINE.window, ivy: 9,
+    top: brokenAt(3.3, 3.0, SHRINE.back, 0.9, 1) }), M.ruinStone, SHRINE.x, 0, SHRINE.z));
   yield;
-  stub(-11.6, -40.9, Math.PI / 2, 4, 5);
-  stub(-6.0, -42.8, 0, 1, 7);
+  laid('shrine\'s side wall', () => add(ruinWall({ long: SHRINE.side, thick: THICK, seed: 22, ivy: 6,
+    top: brokenAt(3.1, 0.5, SHRINE.side, 0.55, 2) }), M.ruinStone, SHRINE.x + THICK / 2, 0, SHRINE.z + THICK / 2 + 0.07, -Math.PI / 2));
   yield;
+  // (the pier its back wall ended on, still whole)
+  laid('shrine\'s pier', () => {
+    const [x, z] = [SHRINE.x + SHRINE.back + 0.38, SHRINE.z];
+    add(moulded(0.68, 0.64, baseLines(0.32, 0.11), { seed: 23, moss: 0.95 }), M.ruinStone, x, 0, z);
+    for (let k = 0; k < 4; k++) add(worn(0.68, 0.53, 0.64), M.ruinStone, x, 0.32 + (k + 0.5) * 0.54, z);
+    add(moulded(0.68, 0.64, capitalLines(0.24, 0.11), { seed: 24, moss: 0.8, foot: 0.01 }), M.ruinStone, x, 2.48, z);
+    add(emblem(0.1), M.ruinStone, x, 1.4, z + 0.315);
+  }, { one: true });
   // --- a fallen column by the shrine: its base and stump, its drums lying in a line where it fell ---
   {
     const [bx, bz] = [-9.6, -38.8];
     laid('fallen column\'s stump', () => {
-      add(worn(0.95, 0.26, 0.95), M.freeAshlar, bx, 0.13, bz, 0.2);
-      add(trialColumn(0.32, 0.9, 11, 'broken', 0.45), M.fireStones, bx, 0.26, bz, 0.7);
+      add(moulded(0.74, 0.74, baseLines(0.28, 0.11), { seed: 25, moss: 0.95 }), M.ruinStone, bx, 0, bz, 0.2);
+      add(trialColumn(0.32, 0.9, 11, 'broken', 0.45), M.ruinStone, bx, 0.27, bz, 0.7);
     }, { one: true });
     for (let k = 0; k < 4; k++) {
       const x = bx + 1.0 + k * 0.78, z = bz - 0.45 - k * 0.28;
       laid('fallen drum', () => {
         const drum = add(trialColumn(0.32, 0.7, 31 + k, 'drum', 0.12).translate(0, -0.35, 0),
-          M.fireStones, x, 0.3, z, -0.34 + (rng() - 0.5) * 0.2);
+          M.ruinStone, x, 0.3, z, -0.34 + (rng() - 0.5) * 0.2);
         drum.rotation.z = Math.PI / 2;
       });
     }
     // (its capital fallen past them, on its side)
     laid('fallen capital', () => {
-      const cap = add(worn(0.85, 0.3, 0.85), M.freeAshlar, bx + 4.1, 0.38, bz - 1.5, 0.6);
+      const cap = add(moulded(0.62, 0.62, capitalLines(0.28, 0.13), { seed: 26, moss: 0.9, foot: 0.01 }).translate(0, -0.14, 0),
+        M.ruinStone, bx + 4.1, 0.36, bz - 1.5, 0.6);
       cap.rotation.x = 1.2;
     }, { one: true });
   }
-  // --- a statue's plinth in the shrine, only its feet left on it, its body lying broken by it ---
+  // --- a third Warden, thrown down in the shrine: his feet on his pedestal, the rest of him on his back in the grass ---
+  yield;
   {
-    const [x, z] = [-8.4, -41.2];
-    laid('statue\'s plinth', () => {
-      add(worn(1.3, 0.35, 1.3), M.freeAshlar, x, 0.175, z, 0.15);
-      add(worn(1.0, 0.5, 1.0), M.freeCoping, x, 0.6, z, 0.15);
-      for (const side of [-1, 1]) {
-        const foot = add(shapes.cylinder(0.11, 0.14, 0.5, 10), M.freeCoping, x + side * 0.17, 1.1, z + 0.05);
-        foot.rotation.z = side * 0.06;
-        add(worn(0.2, 0.1, 0.34), M.freeCoping, x + side * 0.17, 0.9, z + 0.12, 0.15);
-      }
+    const [x, z] = [-8.5, -41.35], big = 1.3, { feet, fallen } = brokenWarden(0.09, 0.85, 61);
+    laid('broken Warden\'s pedestal', () => {
+      add(pedestal(62, big), M.ruinStone, x, 0, z, 0.12);
+      add(feet, M.ruinStone, x, PEDESTAL_STONE.high * big - 0.01, z, 0.12);
     }, { one: true });
-    // (its body broken off at the shins, lying in the grass: a draped trunk, its head by it)
-    laid('fallen statue', () => {
-      const trunk = add(shapes.cylinder(0.24, 0.3, 1.3, 12), M.freeCoping, x + 1.5, 0.28, z + 1.0, 0.9);
-      trunk.rotation.z = Math.PI / 2;
-    });
-    // (its head a piece of its own: in the trunk's, its hull reached over the grass between)
-    laid('statue\'s head', () => add(shapes.sphere(0.2, 12, 8), M.freeCoping, x + 2.55, 0.18, z + 1.55), { one: true });
+    laid('fallen Warden', () => add(fallen, M.ruinStone, x - 0.85, 0, z + 0.95, 2.05));
   }
   // --- the colonnade east of the stair ---
   yield;
   {
     const { xs, z, round, tall } = COLONNADE;
     xs.forEach((x, i) => laid('column', () => {
-      add(worn(round * 3, 0.28, round * 3), M.freeAshlar, x, 0.14, z, 0.05);
+      add(moulded(round * 2.4, round * 2.4, baseLines(0.3, 0.1), { seed: 27 + i, moss: 0.95 }), M.ruinStone, x, 0, z, 0.05);
       if (tall[i] > 2) {
-        add(trialColumn(round, tall[i], 7 + i, 'whole'), M.fireStones, x, 0.28, z);
-        add(worn(round * 2.8, 0.26, round * 2.8), M.freeAshlar, x, 0.28 + tall[i] + 0.13, z);
+        add(trialColumn(round, tall[i], 7 + i, 'whole'), M.ruinStone, x, 0.28, z);
+        add(moulded(round * 2.1, round * 2.1, capitalLines(0.26, 0.12), { seed: 32 + i, moss: 0.6, foot: 0.01 }), M.ruinStone, x, 0.28 + tall[i], z);
       } else {
-        add(trialColumn(round, tall[i], 7 + i, 'broken', 0.6), M.fireStones, x, 0.28, z, i);
+        add(trialColumn(round, tall[i], 7 + i, 'broken', 0.6), M.ruinStone, x, 0.28, z, i);
       }
     }, { one: true }));
-    // (the architrave across the two whole ones, a crack across it, its far end broken off)
-    const top = 0.28 + tall[0] + 0.26 + 0.22;
-    const span = xs[1] - xs[0] + 0.9;
-    add(worn(span * 0.55, 0.44, 0.62), M.freeAshlar, xs[0] + span * 0.27 - 0.45, top, z);
-    add(worn(span * 0.43, 0.44, 0.62), M.freeAshlar, xs[1] - span * 0.2 + 0.45, top, z, 0.02);
+    // (the lintel across the two whole ones, a crack across it, its far end broken off; the order's mark over each)
+    const top = 0.28 + tall[0] + 0.26, span = xs[1] - xs[0] + 0.9;
+    for (const [at, long, turn, seed] of [[xs[0] + span * 0.27 - 0.45, span * 0.55, 0, 36], [xs[1] - span * 0.2 + 0.45, span * 0.43, 0.02, 37]]) {
+      add(moulded(long, 0.58, LINTEL, { seed, moss: 0.75, foot: 0.01 }), M.ruinStone, at, top, z, turn);
+    }
+    for (const x of [xs[0], (xs[0] + xs[1]) / 2 - 0.3, xs[1]]) add(emblem(0.05), M.ruinStone, x, top + 0.27, z + 0.276);
     // (its drums and its fallen architrave's piece in the grass before it)
     for (const [dx, dz, turn] of [[-0.3, 1.6, 0.4], [0.6, 2.3, 1.4], [1.4, 1.2, 0.2]] as const) {
       laid('fallen drum', () => {
         const drum = add(trialColumn(round, 0.66, Math.round(100 * turn), 'drum', 0.16).translate(0, -0.33, 0),
-          M.fireStones, xs[2] + dx, round - 0.015, z + dz, turn);
+          M.ruinStone, xs[2] + dx, round - 0.015, z + dz, turn);
         drum.rotation.z = Math.PI / 2;
       });
     }
     laid('fallen architrave', () => {
-      const fallen = add(worn(1.6, 0.44, 0.6), M.freeAshlar, xs[3] - 0.3, 0.2, z + 1.4, -0.4);
+      const fallen = add(moulded(1.6, 0.56, LINTEL, { seed: 38, moss: 0.9, foot: 0.1 }).translate(0, -0.27, 0), M.ruinStone, xs[3] - 0.3, 0.2, z + 1.4, -0.4);
       fallen.rotation.x = 0.1;
     });
   }
   // (a wall's stub behind the colonnade, the building it fronted)
   yield;
-  stub(6.3, -43.4, 0.05, 5, 4);
+  laid('wall behind the colonnade', () => add(ruinWall({ long: 4.2, thick: THICK, seed: 23, ivy: 7,
+    window: { x: 1.35, half: 0.42, sill: 0.95, spring: 1.45 }, top: brokenAt(2.75, 2.0, 4.2, 0.6, 3) }), M.ruinStone, 4.3, 0, -43.45, -0.04));
   yield;
   // --- the hill's boulders heaped behind the stair against the palisade ---
   let boulderCount = 0;
@@ -366,17 +381,16 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   }
   yield;
   // --- lanterns: on posts along the ways in, on the shrine's corner and on the colonnade's column (lit by night) ---
-  const stone = { ashlar: M.freeAshlar, coping: M.freeCoping, field: M.fireStones, lantern: M.lantern, iron: M.lanternIron };
   for (const [x, z, turn] of POSTS) {
     const s = Math.sin(turn), c = Math.cos(turn);
     // (its lantern with it: hung off its side at a head's height, it stood 45 cm outside the post's own circle)
     laid('lantern post', () => {
-      add(worn(POST.side, POST.tall, POST.side), M.freeAshlar, x, POST.tall / 2, z);
-      add(worn(POST.side + 0.12, 0.14, POST.side + 0.12), M.freeCoping, x, POST.tall + 0.07, z);
+      add(moulded(POST.side, POST.side, POST_LINES, { seed: Math.round(40 + x), moss: 0.8 }), M.ruinStone, x, 0, z);
+      add(emblem(0.06), M.ruinStone, x + s * (POST.side / 2 - 0.003), 1.0, z + c * (POST.side / 2 - 0.003), turn);
       lamps.push(lantern(into, stone, x + s * POST.side / 2, POST.tall - 0.15, z + c * POST.side / 2, turn));
     }, { one: true });
   }
-  lamps.push(lantern(ruins, stone, -6.0, 2.2, -42.8 + THICK / 2, 0));
+  lamps.push(lantern(ruins, stone, SHRINE.x + SHRINE.back + 0.38, 2.2, SHRINE.z + 0.31, 0));
   lamps.push(lantern(ruins, stone, COLONNADE.xs[0], 2.3, COLONNADE.z + COLONNADE.round, 0));
   // (each lantern's glass lit as the ruins wake, one by one: kept out of the village's merge)
   for (const glass of lamps) glass.userData.noMerge = glass.userData.noBake = true;
@@ -387,7 +401,7 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   ];
   for (const [x, z] of BLOCKS) {
     const w = 0.6 + rng() * 0.3;
-    laid('fallen block', () => add(worn(w, COURSE, THICK), rng() < 0.5 ? M.freeAshlar : M.freeCoping, x,
+    laid('fallen block', () => add(worn(w, COURSE, THICK), M.ruinStone, x,
       COURSE / 2 - 0.05, z, rng() * TAU), { one: true });
   }
   yield;

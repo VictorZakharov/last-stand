@@ -16,7 +16,7 @@
 // Built in the stair's frame (world/trials/stair.ts: x across, y up from the ground, -z down the stair). Every glow is
 // the glyphs' kind of material (unlit, additive, near-dimmed), whose pipeline the village has made already.
 import {
-  AdditiveBlending, Color, DoubleSide, Mesh, Node, UnlitMaterial, Vec3, type Material,
+  AdditiveBlending, Color, DoubleSide, Mesh, Node, UnlitMaterial, Vec3, type Geometry, type Material,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { CHAMBER } from '../../data/sunkenTrials';
@@ -27,7 +27,8 @@ import type { Stair } from './stair';
 import { gapUnder, solidsIn } from './settle';
 import { KEY_GLOW, KEY_SIZE, keyMetal, keyParts } from './sunkenKey';
 import { boundsOf, type LitMaterial } from '../../engine/api/index.ts';
-import type { WornOptions } from './worn';
+import { emblem, joinStone } from './orderStone';
+import { raisedBorder, type WornOptions } from './worn';
 
 /** the door into the hill and the gate pillars, as the stair has them (world/trials/stair.ts's `DOOR`, `PILLAR`) */
 export interface StairPlan {
@@ -40,8 +41,9 @@ export interface StairPlan {
 
 /** what the stair's builder hands the wake: how to lay a block of its stone, and its stone */
 export interface WakeStone {
-  coping: Material;
-  ashlar: Material;
+  stone: Material;
+  /** a gate pillar's capital, about its middle */
+  cap: () => Geometry;
   /** a worn block `w` by `h` by `d` at (x, y, z), turned `turn` about its upright, in `parent` */
   block: (parent: Node, m: Material, w: number, h: number, d: number, x: number, y: number, z: number,
     worn?: WornOptions) => Mesh;
@@ -259,13 +261,16 @@ export function buildWake(node: Node, stone: WakeStone, plan: StairPlan): StairW
   // (the east pillar's two top drums and its cap: whole again it stands as tall as the west)
   const east = pillar.out, eastTop = 0.32 + pillar.tall[1];
   for (let k = 0; k < 2; k++) {
-    const mesh = stone.block(node, stone.coping, pillar.side - 0.02, LOST.drum - 0.02, pillar.side - 0.02, 0, 0, 0);
+    const mesh = stone.block(node, stone.stone, pillar.side - 0.02, LOST.drum - 0.02, pillar.side - 0.02, 0, 0, 0,
+      { whole: true, wear: 0.6 });
     lay(mesh, new Vec3(east, eastTop + (k + 0.5) * LOST.drum, pillar.up), new Vec3(0, (rng() - 0.5) * 0.05, 0),
       pillar.side, LOST.drum);
   }
   const capAt = eastTop + 2 * LOST.drum + 0.12;
-  lay(stone.block(node, stone.coping, pillar.side + 0.22, 0.24, pillar.side + 0.22, 0, 0, 0, { whole: true }),
-    new Vec3(east, capAt, pillar.up), new Vec3(0, 0, 0), pillar.side + 0.22, 0.24);
+  const cap = new Mesh(stone.cap(), stone.stone);
+  cap.castShadow = cap.receiveShadow = true;
+  node.add(cap);
+  lay(cap, new Vec3(east, capAt, pillar.up), new Vec3(0, 0, 0), pillar.side + 0.22, 0.24);
   // (the arch's ring on from the west springing's two stones over to the east pillar: its third stone too, which
   // the springing leaves out asleep as it would hang over nothing, and which was never laid, a gap in the arch made
   // whole. It rolls its own numbers, so every other stone lies as it did)
@@ -281,25 +286,30 @@ export function buildWake(node: Node, stone: WakeStone, plan: StairPlan): StairW
     const share = LOST.step * pillar.out * Math.hypot(Math.sin(a), Math.cos(a) * 0.55);
     const wide = Math.max(0.5, share + 0.02);
     const deep = pillar.side - 0.06 - (v % 2) * 0.02;
-    const mesh = stone.block(node, stone.coping, wide, 0.42, deep, 0, 0, 0, { whole: true });
+    const mesh = stone.block(node, stone.stone, wide, 0.42, deep, 0, 0, 0, { whole: true, wear: 0.6 });
     lay(mesh, new Vec3(Math.cos(a) * pillar.out, spring + 0.21 + Math.sin(a) * pillar.out * 0.55, pillar.up),
       new Vec3(0, 0, a - Math.PI / 2), wide, 0.42, v === LOST.lastArch);
   }
   // --- the sunken door: two leaves behind the arch, a seal where they meet ---
   const leafZ = plan.back - LEAF.behind, leafHigh = door.jamb + door.half + 0.25;
   const leaves = [-1, 1].map((side) => {
-    const leaf = stone.block(node, stone.ashlar, door.half + 0.04, leafHigh, LEAF.thick, side * (door.half / 2 + 0.01),
-      plan.foot + leafHigh / 2, leafZ);
+    const leaf = stone.block(node, stone.stone, door.half + 0.04, leafHigh, LEAF.thick, side * (door.half / 2 + 0.01),
+      plan.foot + leafHigh / 2, leafZ, { whole: true });
+    // (carved: two sunk panels in raised borders, the order's mark in the upper one)
+    leaf.geometry = joinStone([leaf.geometry,
+      raisedBorder({ w: door.half * 0.56, h: leafHigh * 0.3 }, LEAF.thick / 2 - 0.004, 1).translate(0, -leafHigh * 0.27, 0),
+      raisedBorder({ w: door.half * 0.56, h: leafHigh * 0.34 }, LEAF.thick / 2 - 0.004, 1).translate(0, leafHigh * 0.14, 0),
+      emblem(0.1).translate(side * 0.1, leafHigh * 0.2, LEAF.thick / 2 - 0.006)]);
     leaf.userData.noBake = leaf.userData.noMerge = true;
     leaf.userData.side = side;
     return leaf;
   }) as [Mesh, Mesh];
   const seal = coldGlow(sealPicture());
   const sealMesh = new Mesh(shapes.circle(0.34, 28), seal);
-  sealMesh.position.set(0, plan.foot + door.jamb * 0.62, leafZ + LEAF.thick / 2 + 0.006);
+  sealMesh.position.set(0, plan.foot + door.jamb * 0.62, leafZ + LEAF.thick / 2 + 0.03);
   sealMesh.userData.noBake = sealMesh.userData.noMerge = true;
   node.add(sealMesh);
-  const lock = new Vec3(0, plan.foot + door.jamb * 0.62, leafZ + LEAF.thick / 2 + 0.02);
+  const lock = new Vec3(0, plan.foot + door.jamb * 0.62, leafZ + LEAF.thick / 2 + 0.04);
   // --- the portal's swirl in the doorway, behind where the leaves stand ---
   const portalMaterial = coldGlow(swirlPicture(5, 77));
   const portal = new Mesh(shapes.circle(door.half * PORTAL.reach * 1.6, 40), portalMaterial);

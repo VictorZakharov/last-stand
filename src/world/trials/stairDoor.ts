@@ -33,6 +33,8 @@ const LOOK = { wear: 0.25, round: 0.018 } as const;
 /** a course's stones: the first's length beside the door in turn long and short, the rest's, the least a stone is
  *  left (a shorter end is laid into the one before) (m) */
 const STONE = { long: 0.8, short: 0.5, least: 0.28 } as const;
+/** what brings the dressed stone's painted grey up to a share of the ruins' stone's colour */
+const SHADES = 3.3;
 /** points up a stone's end cut along the ring */
 const ALONG = 10;
 
@@ -122,7 +124,10 @@ export function buildDoorWall(stone: Material, at: DoorWallAt): Mesh {
       }
     }
   }
-  const mesh = new Mesh(mergeGeometries(parts), stone);
+  // (painted in the chamber's grey, `dressedBlock`: brought up to shares of the ruins' stone, orderStone.ts)
+  const laid = mergeGeometries(parts), shades = laid.attributes.color.array as Float32Array;
+  for (let i = 0; i < shades.length; i++) shades[i] *= SHADES;
+  const mesh = new Mesh(laid, stone);
   mesh.name = 'sunken stair door';
   mesh.castShadow = mesh.receiveShadow = true;
   // (kept a mesh of its own, its layout on it for `lab masonry`)

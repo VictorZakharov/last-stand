@@ -30,6 +30,8 @@ const PLOT_TURNS: readonly (keyof typeof PLOTS)[] = ['behind', 'left', 'right'];
 export const ASIDE = {
   /** the most of the walls' top over the ground (m: the parapet's tallest courses), and how far a piece clears it */
   wallTop: 1.26, clear: 0.3,
+  /** the same over the gable and the Wardens, for the pieces that go behind the door */
+  gableTop: 3.2,
   /** each piece's share of the rubble's span, the rest the ripple's spread from the first to the last */
   each: 0.7,
   /** the flight's parts, as shares of a piece's own: risen by `risen`, drifted out from `out` to `outBy`, and come down
@@ -113,7 +115,7 @@ export function layAside(rubble: Node, back: number): RubblePiece[] {
     const round = Math.max(reach.max.x - reach.min.x, reach.max.z - reach.min.z) / 2;
     const spot = spotIn(PLOTS[plot], round, laid[plot], rng);
     laid[plot].push({ x: spot.x, z: spot.z, round });
-    const top = ASIDE.wallTop + ASIDE.clear - reach.min.y;
+    const top = (plot === 'behind' ? ASIDE.gableTop : ASIDE.wallTop) + ASIDE.clear - reach.min.y;
     pieces.set(mesh, {
       mesh, plot, top,
       starts: byNear.length > 1 ? (rank / (byNear.length - 1)) * (1 - ASIDE.each) : 0,

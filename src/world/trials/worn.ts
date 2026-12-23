@@ -1,24 +1,27 @@
 // Old cut stone as the ruins behind the hall have it (world/places/ruins.ts, world/trials/stair.ts): a mason's block
-// left out in the weather for centuries, in the village's own textured stone (its colour its material's, so no paint
-// here: dressed.ts is the chamber's, painted in its vertices). Its edges rounded and worn back, chipped where it was
+// left out in the weather for centuries, weathered in its vertices as all the order's stone is (`aged`, orderStone.ts:
+// shares of its material's colour, where dressed.ts, the chamber's, paints its own grey). Its edges rounded and worn back, chipped where it was
 // knocked, a corner broken off now and then, its faces dented, and a long block now and then cracked clean through,
 // its two halves a finger apart and a little askew (Kenneth's round 16: "Blocks/ruins too blocky, more detail, look
 // like perfect bricks, have some dents, cracks etc"; they were plain boxes).
-import { Geometry, mergeVertices, Vec3, floats } from '../../engine/api/index.ts';
+import { type Geometry, mergeVertices, Vec3 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { valueNoise3 } from '../../core/patterns';
 import { mulberry } from '../../util';
-import { boxUVs } from '../rockGeo';
 import { creased } from './boulders';
+import { aged, soup } from './orderStone';
 
 /** a face's division: a row every so many metres, between these counts (coarser than the chamber's dressed stone:
  *  the ruins have some 200 blocks) */
 const ROW = { every: 0.15, least: 1, most: 7 };
 /** the edges: their rounding (m at the most), how far in their wear reaches (m), and the crease between faces */
-const EDGE = { round: 0.035, reach: 0.12, crease: 0.6 };
+const EDGE = { round: 0.02, reach: 0.075, crease: 0.5 };
+/** the wear along an edge, and what a knock takes off it at the most (m): at 7 cm over a 12 cm reach every block read
+ *  as a cushion */
+const WEAR = { all: 0.005, knock: 0.055 } as const;
 /** the dents in its faces: how many at the most, their reach and depth (m, least and most) */
-const DENT = { most: 4, reach: [0.05, 0.14], deep: [0.008, 0.03] } as const;
+const DENT = { most: 4, reach: [0.05, 0.14], deep: [0.006, 0.022] } as const;
 /** a corner broken off: how often, and how far in along its edges at the most (m) */
 const BROKEN = { share: 0.45, most: 0.14 };
 /** a long block cracked through: how often, the least length that cracks (m), the gap (m) and how askew (rad) */
@@ -34,10 +37,17 @@ export interface WornOptions {
   lay?: (v: Vec3) => void;
   /** never cracked through: a stone held up by its neighbours, whose halves would fall */
   whole?: boolean;
+  /** its tone, a share of the stone's colour, and how mossy it is (0 to 1) */
+  tone?: number;
+  moss?: number;
+  /** how worn it is (1 a block left lying; less, one still in its place) */
+  wear?: number;
 }
 /** a dressed panel's flat margin past its rectangle, the ease into the worn face, and the finer rows (m: a triangle
  *  of the face must lie flat whole under the rune, so the flat margin is wider than a row) */
 const PANEL = { flat: 0.1, ease: 0.06, row: 0.07, most: 10 };
+/** the raised border carved round a dressed panel: how far off the panel it runs, how wide and how proud it is (m) */
+const BORDER = { off: 0.026, wide: 0.034, proud: 0.013 } as const;
 
 /** How near a point is to a face, by how far in from it (1 on it, 0 past `EDGE.reach`). */
 const nearFace = (half: number, at: number): number => 1 - Math.min(1, (half - Math.abs(at)) / EDGE.reach);
@@ -51,8 +61,8 @@ export function wornBox(w: number, h: number, d: number, seed: number, texel = 0
     // (cracked across its length, the crack wandering a little from its middle, its halves drawn apart)
     const alongX = w >= d, cut = long * (0.35 + rng() * 0.3), gap = CRACKED.gap;
     const a = cut - gap / 2, b = long - cut - gap / 2;
-    const one = block(alongX ? a : w, h, alongX ? d : a, seed * 2 + 1, texel);
-    const two = block(alongX ? b : w, h, alongX ? d : b, seed * 2 + 2, texel);
+    const one = block(alongX ? a : w, h, alongX ? d : a, seed * 2 + 1, texel, opts);
+    const two = block(alongX ? b : w, h, alongX ? d : b, seed * 2 + 2, texel, opts);
     const at = (size: number, from: number): number => -long / 2 + from + size / 2;
     if (alongX) {
       one.translate(at(a, 0), 0, 0);
@@ -114,9 +124,9 @@ function block(w: number, h: number, d: number, seed: number, texel: number, opt
     // (worn back along its edges and chipped where it was knocked, deepest at a corner; grained all over)
     const fx = nearFace(half[0], v.x), fy = nearFace(half[1], v.y), fz = nearFace(half[2], v.z);
     const edge = Math.min(1, fx * fy + fy * fz + fz * fx);
-    const chip = Math.max(0, valueNoise3(v.x * 3.6 + s, v.y * 3.6, v.z * 3.6, seed) - 0.45) * 2.4;
+    const chip = Math.max(0, valueNoise3(v.x * 4.4 + s, v.y * 4.4, v.z * 4.4, seed) - 0.5) * 2.4;
     const lump = valueNoise3(v.x * 2.2 + s, v.y * 2.2, v.z * 2.2, seed + 3) - 0.5;
-    let push = edge * (0.01 + 0.06 * chip) + 0.006 * lump;
+    let push = (edge * (WEAR.all + WEAR.knock * chip) + 0.005 * lump) * (opts.wear ?? 1);
     // (its dents, each a soft pit in its face)
     for (const dent of dents) {
       const off = Math.hypot(v.x - dent.at.x, v.y - dent.at.y, v.z - dent.at.z) / dent.reach;
@@ -135,10 +145,23 @@ function block(w: number, h: number, d: number, seed: number, texel: number, opt
     opts.lay?.(v);
     p.setXYZ(i, v.x, v.y, v.z);
   }
-  const flat = creased(g, EDGE.crease);
-  flat.setAttribute('uv', floats(new Float32Array(flat.attributes.position.count * 2), 2));
-  boxUVs(flat);
-  const uv = flat.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * texel, uv.getY(i) * texel);
-  return flat;
+  const flat = aged(creased(g, EDGE.crease), { seed, tone: opts.tone, moss: opts.moss ?? 0.55, foot: 0.02 }, texel);
+  return panel ? mergeGeometries([flat, raisedBorder(panel, d / 2, opts.tone ?? 1)]) : flat;
+}
+
+/** The raised border round a dressed panel on the face at z `face`: four mitred bars, each up, over and down. */
+export function raisedBorder(panel: { w: number; h: number }, face: number, tone: number): Geometry {
+  const pos: number[] = [], colour: number[] = [], corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
+  // (from the outside in: how far off the panel, how proud, its shade; the last line dark, the panel's sunk edge)
+  const lines = [[BORDER.off + BORDER.wide, 0, 0.7], [BORDER.off + BORDER.wide * 0.7, 1, 1.12], [BORDER.off + BORDER.wide * 0.3, 1, 1.05],
+    [BORDER.off, 0.12, 0.5], [BORDER.off - 0.012, 0.09, 0.72]] as const;
+  const at = (line: number, k: number): void => {
+    const [out, up, shade] = lines[line], [u, v] = corners[k % 4];
+    pos.push(u * (panel.w / 2 + out), v * (panel.h / 2 + out), face + up * BORDER.proud);
+    colour.push(shade * tone, shade * tone, shade * tone);
+  };
+  for (let l = 0; l + 1 < lines.length; l++) {
+    for (let k = 0; k < 4; k++) for (const [line, c] of [[l, k], [l, k + 1], [l + 1, k], [l + 1, k], [l, k + 1], [l + 1, k + 1]]) at(line, c);
+  }
+  return soup(pos, colour);
 }
