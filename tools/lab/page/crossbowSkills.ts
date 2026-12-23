@@ -187,7 +187,8 @@ async function film(lab: Lab, impl: string, views: ViewMode[], old: boolean, lin
   for (const view of views) {
     await stand(lab, holds === 'bow' && !old ? 'Hunting Bow' : 'Crossbow', view, at);
     document.querySelector<HTMLButtonElement>('#perf-ask:not(.hidden) .pa-later')?.click();
-    document.querySelector('#look-hint')?.classList.add('hidden');
+    // (what a player's screen doesn't show: the dev tab, and the hint of a pointer the lab never locks)
+    for (const id of ['look-hint', 'dev-tab']) document.getElementById(id)?.style.setProperty('display', 'none', 'important');
     bindKnown(impl);
     const hero = G.player, middle = hero.pos.clone().setY(0).addScaledVector(ahead(), 9);
     let hits = 0;

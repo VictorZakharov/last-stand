@@ -69,7 +69,7 @@ export const NOTES = {
   powderhead: 'A bolt that sticks, then blows up',
   rattlebox: 'A stream of bolts as you walk',
   piercingShot: 'An arrow through every foe in line',
-  arrowRain: 'Showers of arrows over an area',
+  arrowRain: 'Showers of arrows. Crossbow: Rattlebox',
   quarryMark: 'Marked foe takes 25% more damage',
   hedgeward: 'A thorny wall that blocks foes',
   snarebloom: 'Vines that root foes where it lands',
