@@ -17,6 +17,7 @@ import {
   BODY, CANDLE, CROSS_UNDER, DISPLAY, LANTERN, barrel, begin, box, candle, chandelier, drum, framed, hearth, lantern, onWall, rug,
   piece, writing, keepApart, built, type Build, type Built, type Mats,
 } from '../rooms';
+import { dressWindows } from '../merchantWindows';
 import { standing } from '../solids';
 import { blockGeometry, bookShape, pageHeight, printGeometry } from '../../entities/models/book';
 import { coinGeometry } from '../../entities/models/coin';
@@ -592,6 +593,9 @@ function displayTable(g: Node, M: Mats, tx: number, tz: number): Node {
 /** What Odo's shop's life is made from (world/roomLives/merchant.ts): where he works, as the room laid it out. */
 export interface MerchantBuilt { plan: OdoShop; odoUpdaterAt: number }
 
+/** where the weapon rack stands along the west wall (m, the wall's frame): between its window and the counter's end */
+const RACK_X = 1.5;
+
 export function* build(group: Node): Generator<void, Built<MerchantBuilt>, undefined> {
   const id: RoomId = 'merchant', b: Build = begin(id, group, 1618), { g, M } = b;
   const [hx, hz] = HOUSES[id].half, high = HOUSES[id].high;
@@ -618,7 +622,7 @@ export function* build(group: Node): Generator<void, Built<MerchantBuilt>, undef
   shopSign(back, M, 2.75);
   // (each wall lantern on a scrolled bracket, its roof and ring: shopArms.ts)
   const onBracket = bracketLantern(M);
-  for (const sx of [-1, 1]) lantern(back, M, sx * 2.6, 2.6, 0, 0, 1, { ...LANTERN, intensity: 6 }, onBracket);
+  for (const sx of [-1, 1]) lantern(back, M, sx * 3.85, 2.5, 0, 0, 1, { ...LANTERN, intensity: 6 }, onBracket);
   // --- the counter across the back, Odo behind it: his scale, his ledger, a candle, a tray of stones ---
   const cz = -hz + 1.55, cw = 4.2;
   const counter = piece(g, 'counter');
@@ -723,8 +727,8 @@ export function* build(group: Node): Generator<void, Built<MerchantBuilt>, undef
   const west = onWall(g, id, 'west');
   // (stood round as its rack and arms are drawn: three circles 0.65 m out from the wall kept bodies off two of their
   // places where nothing hung, `lab solids`)
-  standing(armsRack(g, west, M, A, 0.2), g, b.obstacles);
-  lantern(west, M, 0.2, 2.45, 0, 0, 1, { ...LANTERN, intensity: 5.5 }, onBracket);
+  standing(armsRack(g, west, M, A, RACK_X), g, b.obstacles);
+  lantern(west, M, RACK_X, 2.45, 0, 0, 1, { ...LANTERN, intensity: 5.5 }, onBracket);
   lantern(west, M, -(hz - 0.5), 2.3, 0, 0, 1, LANTERN, onBracket);
   // --- the east wall: the hearth, shields over by the back, the armour stand ---
   hearth(g, M, new Vec3(hx, 0, 1.1), -Math.PI / 2, high, b.updaters, b.obstacles);
@@ -757,6 +761,7 @@ export function* build(group: Node): Generator<void, Built<MerchantBuilt>, undef
   // from it, as the library's is: between two beams, 0.2 over the ceiling's height, its wheel and candles ran into
   // the one at -0.5, `lab houses`)
   chandelier(g, M, -0.5, high, 1.5, high - CROSS_UNDER);
+  dressWindows(g, M);
   gamesTable(b, 'merchant');
   dressShopDecor(b); // (his curios for sale, each in its place: world/shopDecor.ts)
   // (the day's stock of them built with it, hidden, as the page told it: taken up as the shop is stocked)
