@@ -1,0 +1,1 @@
+import{I as e,p as t}from"./pose-DhERpDub.js";import{n}from"./brute-CLcFl_ju.js";var r=t(`colossus`);e({colossus:()=>n(`colossus`)});export{r as ready};
