@@ -52,6 +52,9 @@ export class Maps {
     return id && TUNE.mapsAsHanded ? (this.givenAt.get(id) ?? 0) : 0;
   }
 
+  /** How many pictures have been handed over in all: while it stands, a map's number names the picture it did. */
+  get handedOver(): number { return this.given; }
+
   /** Whether the engine holds a map of `texture` now (a harness's: a map let go of outside its place is none). */
   holds(texture: Texture): boolean {
     return (this.textures.get(texture)?.id ?? 0) > 0;
@@ -206,6 +209,7 @@ export class Maps {
     for (let i = 0; i < data.length; i += 4) data[i + 3] = cut.data[i + 1];
     const id = core.engine.add_texture(cut.width, cut.height, data, map?.colorSpace === SRGBColorSpace);
     this.cutOuts.set(key, id);
+    this.givenAt.set(id, ++this.given);
     core.held.textures++;
     core.freshViews();
     return id;
