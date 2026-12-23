@@ -1,0 +1,79 @@
+name: Lab on a Mac
+
+# Runs lab commands on an Apple GPU (GitHub's macOS machines are M1s), which draws by tiles as no PC of ours does: a
+# player's Mac took ten times as long over the village as the PCs' readings said it would. It runs only for a branch
+# named lab-mac/..., the commands listed in tools/lab/mac.json there, each on a machine of its own. It gets a
+# read-only token and no secrets, and publishes nothing but its own log and pictures.
+
+on:
+  push:
+    branches: ['lab-mac/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  commands:
+    name: Read the commands
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      list: ${{ steps.read.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: read
+        run: echo "list=$(node -p 'JSON.stringify(JSON.parse(require("fs").readFileSync("tools/lab/mac.json", "utf8")))')" >> "$GITHUB_OUTPUT"
+
+  lab:
+    name: ${{ matrix.command.name }}
+    needs: commands
+    runs-on: ${{ matrix.command.os || 'macos-15' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        command: ${{ fromJSON(needs.commands.outputs.list) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Say what the machine draws with
+        run: sysctl -n machdep.cpu.brand_string; system_profiler SPDisplaysDataType | head -20
+      - name: Run the lab
+        env:
+          LAB_ARGS: ${{ matrix.command.args }}
+          LAB_QUERY: ${{ matrix.command.query }}
+          LAB_TRIES: ${{ matrix.command.tries }}
+          # (Chrome's own log, which says why its GPU process ended)
+          DEBUG: pw:browser
+        run: |
+          set -o pipefail
+          # (the arguments are words with no quotes in them: tools/lab/mac.json)
+          # (the machine's GPU drops its device in the middle of a boot now and then: tried again, 3 times at most)
+          for try in $(seq ${LAB_TRIES:-3}); do
+            if npm run -s lab -- $LAB_ARGS 2> errors.txt | tee lab.txt; then exit 0; fi
+          done
+          grep -v pw:browser errors.txt
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-${{ matrix.command.name }}
+          path: |
+            lab.txt
+            errors.txt
+            tools/lab/out/**/*.png
+          retention-days: 7
+          if-no-files-found: ignore

@@ -1,5 +1,5 @@
 // `npm run check:standards`: the rules the AGENTS.md files state that a script can hold, run on every PR in a few
-// seconds. What's new (`standards/whatsNew.mjs`), shaders' `smoothstep` (`shaders.mjs`), the notes' size
+// seconds. What's new (`standards/whatsNew.mjs`), shaders' `smoothstep` and `switch` (`shaders.mjs`), the notes' size
 // (`notesSize.mjs`), the paths they name (`notePaths.mjs`) and the binary assets (`assets.mjs`). Each finding names
 // the file and the rule broken.
 //
@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import { assetProblem, isBinary } from './standards/assets.mjs';
 import { deadPaths, readingsOf, treeOf } from './standards/notePaths.mjs';
 import { isNote, sizeProblem } from './standards/notesSize.mjs';
-import { readsShaders, reversedSmoothsteps } from './standards/shaders.mjs';
+import { readsShaders, reversedSmoothsteps, shaderSwitches } from './standards/shaders.mjs';
 import { entryProblems, isEntryPath, prProblems } from './standards/whatsNew.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 2 ** 28 });
@@ -62,8 +62,11 @@ function whatsNewFindings(files, options) {
 }
 
 function shaderFindings(files) {
-  return files.filter(readsShaders).flatMap((file) => reversedSmoothsteps(file, readFileSync(file, 'utf8'))
-    .map((problem) => ({ rule: 'shaders', file: `${file}:${problem.line}`, message: problem.message })));
+  return files.filter(readsShaders).flatMap((file) => {
+    const source = readFileSync(file, 'utf8');
+    return [...reversedSmoothsteps(file, source), ...shaderSwitches(file, source)]
+      .map((problem) => ({ rule: 'shaders', file: `${file}:${problem.line}`, message: problem.message }));
+  });
 }
 
 /** Each of `files` as it stood at `commit` (null where it wasn't), read by one `git cat-file`. */

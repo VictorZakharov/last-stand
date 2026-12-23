@@ -31,8 +31,12 @@ export const CONTEXT_OPTIONS = { viewport: VIEWPORT, deviceScaleFactor: 1 };
 const BOOT_TIMEOUT_MS = Number(process.env.LAB_BOOT_TIMEOUT_MS) || 180_000;
 /** how often a booting page is asked whether the loading screen is gone, ms */
 const BOOT_POLL_MS = 16;
+/** how much of each is kept (a lost device's line names what the GPU was doing: gpuLost.mjs) */
+const LINE_KEPT = 600;
 /** the page's console lines kept, of every kind, for what a boot that failed says it last did */
 const LAST_LINES_KEPT = 6;
+/** what the page's GPU watch says (gpuLost.mjs) begins with, said by the lab as it comes */
+const GPU_SAID = 'lab: the GPU';
 /** how long an expression `evaluate` runs may take to settle, ms: one waiting on a frame of the page's, which the lab's
  *  clock holds, never settled, and every command after it waited on it, `status` too, till the server was stopped */
 const EVALUATE_TIMEOUT_MS = 60_000;
@@ -921,7 +925,8 @@ export class Side {
     });
     this.lastLines = [];
     page.on('console', (message) => {
-      this.lastLines = [...this.lastLines, message.text().slice(0, 200)].slice(-LAST_LINES_KEPT);
+      if (message.text().startsWith(GPU_SAID)) console.log(message.text());
+      this.lastLines = [...this.lastLines, message.text().slice(0, LINE_KEPT)].slice(-LAST_LINES_KEPT);
       if (message.type() !== 'error' || fromDevClient(message)) return;
       if (message.text().startsWith(LAB_PLANTED)) return;
       if (isSoundDeviceLost(message.text())) {
@@ -964,7 +969,9 @@ export class Side {
     // (the boot's time for the page's load too: Playwright's own 30 s ran out on the first page after the server
     // started, a cold dev server sending every module on a machine busy with other agents)
     const loading = { timeout: BOOT_TIMEOUT_MS, waitUntil: 'domcontentloaded' };
-    const address = hdr ? `${this.url}?hdr=1` : this.url;
+    // (LAB_QUERY: a switch of the game's own that its address takes, `lightCache=0`, for what a boot alone shows)
+    const asked = [hdr && 'hdr=1', process.env.LAB_QUERY].filter(Boolean).join('&');
+    const address = asked ? `${this.url}?${asked}` : this.url;
     await this.bootBy(page, () => page.goto(address, loading), prefix, cold);
     return page;
   }

@@ -11,8 +11,13 @@
 // and a side drawing its frame more than once (a canary's) is timed render by render and added. Between them the
 // frame is drawn untimed while the clock is busy, so the GPU never idles: left idle between frames a GPU clocks down,
 // and the same frame read 36 ms and 10 ms within one profile on a phone.
+//
+// A browser that gives no timestamps (GitHub's Macs, whose GPU is a real M1's lent to a virtual machine) is timed by
+// its own clock instead (`fencedTimes`): a turn's frames drawn one after another, the GPU waited for as the last is
+// done, their time shared out among them. That is the GPU's time only where it's slower than the page (100 ms a frame
+// there against 5 of the page's); where the page is the slower, it says so (`fencedByPage`).
 import { RUST } from '../../../src/engine';
-import { PIPELINES, leftOut } from '../../../src/engine/pipelinesAside';
+import { PIPELINES, engineWorkDone, leftOut } from '../../../src/engine/pipelinesAside';
 import { render } from '../../../src/core/renderer';
 import { quantile } from './timing';
 
@@ -52,6 +57,28 @@ interface ClockRead {
   reads: number;
   busy: boolean;
   ms: number;
+}
+
+/** Whether the browser gives the engine no timestamps, so a frame is timed by the page's clock and the GPU's fence. */
+export const fenced = (): boolean => RUST.frames > 0 && !!RUST.bridge && (!clockOf() || !!window.__labGpuWatch?.asked);
+
+/** the page's own work a frame in the last frames timed by their fence (ms), and those frames' time */
+const lastFenced = { page: 0, whole: 0 };
+
+/** Whether the page took over half the time of the last frames timed by their fence: they say little of the GPU. */
+export const fencedByPage = (): boolean => lastFenced.page > lastFenced.whole / 2;
+
+/** `count` frames drawn by `draw` one after another and the GPU waited for: what each took (ms, their mean). */
+async function fencedTime(draw: () => void, count: number): Promise<number> {
+  const clock = window.__labClock;
+  await engineWorkDone();
+  const began = clock.realNow();
+  for (let frame = 0; frame < count; frame++) draw();
+  const drawn = clock.realNow();
+  await engineWorkDone();
+  lastFenced.page = (drawn - began) / count;
+  lastFenced.whole = (clock.realNow() - began) / count;
+  return lastFenced.whole;
 }
 
 /** The engine's clock, or null where the engine isn't drawing or the browser gives it no timestamps. */
@@ -121,6 +148,7 @@ async function timedFrame(clock: () => ClockRead, draw: () => void): Promise<num
  *  engine times nothing. */
 export async function timedRenders(draw: () => void, count: number): Promise<number[]> {
   const clock = clockOf();
+  if (fenced()) return fencedTimes(draw, count);
   if (!clock) return [];
   const times: number[] = [];
   for (let frame = 0; frame < count; frame++) {
@@ -130,8 +158,57 @@ export async function timedRenders(draw: () => void, count: number): Promise<num
   return times;
 }
 
+/** the frames waited for together where they're timed by their fence */
+const FENCED_FRAMES = 3;
+
+/** `count` frames' times (ms) by the GPU's fence, `FENCED_FRAMES` together, the browser let go between. */
+async function fencedTimes(draw: () => void, count: number): Promise<number[]> {
+  const times: number[] = [];
+  for (let frame = 0; frame < count; frame += FENCED_FRAMES) {
+    times.push(await fencedTime(draw, FENCED_FRAMES));
+    await browserFrame();
+  }
+  return times;
+}
+
+/** the frames the passes are timed over by their fences */
+const PASS_FRAMES = 12;
+
+/**
+ * What each of the frame's passes takes by its own fence (ms a frame, the slowest first), `draw` drawing the frame:
+ * each sent to the GPU by itself and waited for (`window.__labGpuWatch`, node/gpuLost.mjs), so a browser with no
+ * timestamps has the frame by its passes. A pass sent alone keeps nothing on a tiled GPU's tiles for the next, as it
+ * doesn't in one submit either.
+ */
+export async function fencedPasses(draw: () => void): Promise<{ name: string; ms: number }[]> {
+  const watch = window.__labGpuWatch;
+  if (!watch?.asked) return [];
+  await engineWorkDone();
+  watch.took.clear();
+  watch.on = true;
+  try {
+    for (let frame = 0; frame < PASS_FRAMES; frame++) {
+      draw();
+      await engineWorkDone();
+      await browserFrame();
+    }
+  } finally {
+    watch.on = false;
+  }
+  const aFrame = (took: number[]): number => took.reduce((all, one) => all + one, 0) / PASS_FRAMES;
+  const passes = [...watch.took].map(([name, took]) => ({ name, ms: aFrame(took) }));
+  return passes.sort((a, b) => b.ms - a.ms);
+}
+
 /** One side's frames in a turn, each the frame drawn `times` times, each render timed and added (ms). */
-async function sideTimes(clock: () => ClockRead, draw: () => void, frames: number, times: number): Promise<number[]> {
+async function sideTimes(clock: (() => ClockRead) | null, draw: () => void, frames: number,
+  times: number): Promise<number[]> {
+  if (!clock) {
+    const whole = (): void => {
+      for (let drawn = 0; drawn < times; drawn++) draw();
+    };
+    return fencedTimes(whole, frames);
+  }
   const sides: number[] = [];
   for (let frame = 0; frame < frames; frame++) {
     let took = 0;
@@ -147,7 +224,7 @@ async function sideTimes(clock: () => ClockRead, draw: () => void, frames: numbe
 
 /**
  * The frame's time on the GPU as `draw` renders it once with `change(true)` and `change(false)` in turns, left on;
- * null where the engine times nothing. `times` is how many times a side draws its frame as it's timed (a canary's
+ * null where the engine draws nothing. `times` is how many times a side draws its frame as it's timed (a canary's
  * frame drawn twice), each render timed and added. The frame is drawn whole each way first (`drawnWhole`), so no
  * turn is timed with a pipeline compiling aside, and the GPU is warmed before the turns. A round's turns come in the
  * other order each round, so a drift along the run falls on both sides alike. A turn's median leaves out what a
@@ -159,8 +236,8 @@ export async function costInTurns(
   turns: Turns = TURNS,
   times: (on: boolean) => number = () => 1,
 ): Promise<TurnsCost | null> {
-  const clock = clockOf();
-  if (!clock) return null;
+  const clock = fenced() ? null : clockOf();
+  if (!clock && !fenced()) return null;
   const on: number[] = [];
   const off: number[] = [];
   const differences: number[] = [];

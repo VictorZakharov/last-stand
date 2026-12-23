@@ -6,7 +6,8 @@ export default {
     + '`tools/lab/traces.env` and read as the perf overlay\'s report reads (why it was sent, the boot\'s steps, the '
     + 'frame rate, timings, device and settings, the histories a second at a time, the worst stretches with what '
     + 'happened before each, the worst and long frames, the stages, and the `perf` command that plays it again on its '
-    + 'settings); `--latest`, `--build <sha>`, `--list`, `--file` (runs in its own process, no browser)',
+    + 'settings); `--latest`, `--build <sha>`, `--list` (`--find <text>`), `--file` (runs in its own '
+    + 'process, no browser)',
   help: 'a performance trace a slow game sent (src/perf/AGENTS.md), fetched from the traces service with the '
     + 'token in tools/lab/traces.env and read as the perf overlay\'s report reads: why it was sent, the frame '
     + 'rate and timings, the device and settings, the histories a second at a time, the worst stretches with what '
@@ -22,6 +23,11 @@ export default {
       help: 'the newest from this commit (or a PR\'s number, or a bundle\'s name)',
     },
     list: { kind: 'switch', help: 'list the traces kept (newest first; with --build, that build\'s alone)' },
+    find: {
+      kind: 'text',
+      usage: 'text',
+      help: 'with --list, those whose line holds this text alone (a scene, a reason such as profile, a level)',
+    },
     sizes: {
       kind: 'switch',
       help: 'what each part of the trace weighs gzipped (its header, each column by kind), for tuning its format',
