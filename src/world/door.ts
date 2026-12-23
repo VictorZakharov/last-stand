@@ -29,8 +29,8 @@ export interface Door {
   group: Node;
   /** how high its frame's head stands over its foot (m): a sign goes over it */
   top: number;
-  /** its leaf on its hinges, or null: an open doorway */
-  leaf: Node | null;
+  /** its leaf on its hinges, where it has one */
+  leaf?: Node;
 }
 
 /**
@@ -129,7 +129,7 @@ export function buildDoor(M: DoorMats, hang: DoorHang, seed = 1): Door {
     }
     group.add(merged(frame, M.frame, true));
   }
-  if (hang.open) return { group, top: inH + (hang.frame ? head : 0), leaf: null };
+  if (hang.open) return { group, top: inH + (hang.frame ? head : 0) };
   // the leaf, on its hinges' line at the hinge side's edge, standing on the threshold, its boards across from it
   const foot = hang.frame ? FRAME.sill.high : 0.004;
   const pivot = new Node();
