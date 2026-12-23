@@ -16,14 +16,18 @@ export interface AiLevel {
   think: number;
   /** metres its aim misses by at 10 m, at random each decision (spread more with the distance) */
   miss: number;
+  /** the share of its arrows it aims at the head, whose hits are always criticals (0: every one at the body) */
+  heads: number;
   /** the share of a foe's way it leads a shot by (0: shoots where the foe stands) */
   lead: number;
   /** how quickly its aim follows a moving target (a share of the way a second) */
   track: number;
   /** the share of its decisions it uses a skill beyond the left button's, when one is ready and fits */
   skills: number;
-  /** whether it keeps its distance (a ranged hero backing off, a melee one closing with a dash) */
+  /** whether a ranged hero dashes off from a foe near him (each walks back from one, at every level) */
   spacing: boolean;
+  /** the share of the time a hero up close steps out of a crowd on him, to have it all before him (0: he stands in it) */
+  crowd: number;
   /** whether it steps aside while it fights, harder to strike (strafing) */
   strafe: boolean;
   /** its share of health under which it drinks a draught (0: never) */
@@ -33,6 +37,8 @@ export interface AiLevel {
   timing: number;
   /** whether it raises a partner who's down */
   raises: boolean;
+  /** whether it aims an arrow where it does the most: down a line of foes, a fan at a pack */
+  lines: boolean;
   /** whether it goes for the weakest foe in reach and a player's foe over the rest */
   picks: boolean;
   /** the rarity of the gear it fights in, its item level the run's wave */
@@ -42,20 +48,20 @@ export interface AiLevel {
 // (by name; the order they're offered in is `AI_LEVEL_ORDER`)
 export const AI_LEVELS: Record<AiLevelId, AiLevel> = {
   easy: {
-    label: 'Easy', says: 'Slow to react, often misses', think: 0.7, miss: 2.6, lead: 0, track: 2.5, skills: 0.15,
-    spacing: false, strafe: false, heals: 0.2, timing: 0.5, raises: false, picks: false, gear: 'common',
+    label: 'Easy', says: 'Slow to react, often misses', think: 0.6, miss: 1.5, heads: 0.1, lead: 0.3, track: 4, skills: 0.25,
+    spacing: false, crowd: 0, strafe: false, heals: 0.2, timing: 0.35, raises: false, lines: false, picks: false, gear: 'common',
   },
   expert: {
-    label: 'Expert', says: 'Quick, deadly, uses everything', think: 0.12, miss: 0.25, lead: 1, track: 14, skills: 0.7,
-    spacing: true, strafe: true, heals: 0.5, timing: 0.03, raises: true, picks: true, gear: 'epic',
+    label: 'Expert', says: 'Quick, deadly, uses everything', think: 0.12, miss: 0.15, heads: 1, lead: 1, track: 14, skills: 0.85,
+    spacing: true, crowd: 1, strafe: true, heals: 0.5, timing: 0.03, raises: true, lines: true, picks: true, gear: 'epic',
   },
   hard: {
-    label: 'Hard', says: 'Keeps its distance, rarely misses', think: 0.25, miss: 0.8, lead: 0.8, track: 8, skills: 0.7,
-    spacing: true, strafe: true, heals: 0.4, timing: 0.15, raises: true, picks: true, gear: 'rare',
+    label: 'Hard', says: 'Keeps its distance, rarely misses', think: 0.3, miss: 0.7, heads: 0.5, lead: 0.8, track: 8, skills: 0.55,
+    spacing: true, crowd: 0.5, strafe: true, heals: 0.4, timing: 0.1, raises: true, lines: true, picks: true, gear: 'rare',
   },
   medium: {
-    label: 'Medium', says: 'A fair fight', think: 0.4, miss: 1.5, lead: 0.4, track: 4.5, skills: 0.4,
-    spacing: true, strafe: false, heals: 0.3, timing: 0.3, raises: false, picks: false, gear: 'magic',
+    label: 'Medium', says: 'A fair fight', think: 0.35, miss: 0.9, heads: 0.3, lead: 0.6, track: 6, skills: 0.65,
+    spacing: true, crowd: 0, strafe: false, heals: 0.3, timing: 0.2, raises: false, lines: true, picks: false, gear: 'magic',
   },
 };
 
@@ -74,7 +80,7 @@ export const AI_HERO = {
   closeTo: 0.75,
   /** the range a ranged hero keeps from the foes (m), and how near one may come before it backs off */
   keeps: 9,
-  tooNear: 4,
+  tooNear: 6,
   /** a ranged hero backing off at a level that picks: of this many ways round him, the one whose spot this far on (m)
    *  leaves the nearest foe farthest, the way he's going kept unless another leaves this much more (m) */
   backOff: { ways: 12, look: 4, keep: 0.7 },
@@ -105,7 +111,18 @@ export const AI_HERO = {
    *  aim a little off missed his own, and he no longer saw that foe's blow coming) */
   swing: { turns: 5, most: 0.7 },
   /** how much better (m nearer, or its worth in a level's picking) another foe must be to be fought instead */
-  keepFoe: 2,
+  keepFoe: 4,
+  /** how much more for its time than his first skill's shot another must do to be loosed (times): it costs Energy, more
+   *  arrows are longer in the taking, and some stray */
+  shotOver: 1.6,
+  /** a beam that still strikes `areaFor` foes is held on while none is nearer than `from` m (he walks slowly in it) and
+   *  he has `leaves` Energy for his other skills */
+  beam: { from: 4, leaves: 90 },
+  /** how long the key of a skill that lands where it's let go is held for his aim to come to its place: `eased` over the
+   *  level's `track`, `most` s of it */
+  aimFor: { eased: 2.5, most: 0.45 },
+  /** how much better for its time a drawn shot must be aimed at another foe to be turned to it (times) */
+  keepMark: 1.4,
   /** a crowd a hero up close steps out of: this many foes or more within `near` m of him */
   crowd: { most: 3, near: 3 },
   /** the names AI heroes take, in turn */

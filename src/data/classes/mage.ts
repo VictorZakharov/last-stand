@@ -81,7 +81,7 @@ const mage: ClassDef = {
       key: '1', impl: 'starfall', name: 'Starfall',
       desc: 'Call down three arcane crystals from the heavens on the target area. Each strikes hardest where it lands, and chills the foes it leaves alive.',
       tags: ['arcane', 'cold'], cost: 38, cooldown: 3, castTime: 0.75,
-      damage: 150, shards: 3, radius: 2.5, edge: 0.35, scatter: 1.9, chill: 2.0, aimed: true,
+      damage: 150, shards: 3, radius: 2.5, edge: 0.35, scatter: 1.9, chill: 2.0, falls: 0.38, aimed: true,
       icon: { glyph: '☄', color: '#8fd8ff' },
     },
     {

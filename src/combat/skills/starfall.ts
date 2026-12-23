@@ -27,12 +27,11 @@ import { yardClamp } from '../../data/village';
 import type { InstantSkill, Needs } from './types';
 import type { Player } from '../../entities/player';
 
-type Def = Needs<'damage' | 'shards' | 'radius' | 'edge' | 'scatter' | 'chill'>;
+type Def = Needs<'damage' | 'shards' | 'radius' | 'edge' | 'scatter' | 'chill' | 'falls'>;
 import { rand } from '../../util';
 import { queryFoeRadius } from '../../world/foeGrid';
 
 const COLOR = 0x5dffa8, ICE = 0x9fe6ff;
-const FALL_TIME = 0.38;
 // A long point, a twisted girdle and a broken crown. Shade the individual
 // planes in the mesh so the crystal still turns visibly in the dark.
 function skyShard(): Geometry {
@@ -82,7 +81,7 @@ function dropMeteor(player: Player, def: Def, landing: Vec3, delay: number, fall
   const dir = new Vec3().subVectors(landing, start).normalize();
   // Keep the long point aimed at the landing while the facets spin.
   group.quaternion.setFromUnitVectors(_up, dir.clone().negate());
-  const marker = glyphMarker(landing, { radius: def.radius * 0.55, color: COLOR, intensity: 0.9, life: delay + FALL_TIME });
+  const marker = glyphMarker(landing, { radius: def.radius * 0.55, color: COLOR, intensity: 0.9, life: delay + def.falls });
 
   let t = -delay, landed = false;
   addEffect({
@@ -91,7 +90,7 @@ function dropMeteor(player: Player, def: Def, landing: Vec3, delay: number, fall
       if (t < 0) return true;
       if (landed) return false;
       group.visible = true;
-      const k = Math.min(1, t / FALL_TIME);
+      const k = Math.min(1, t / def.falls);
       group.position.lerpVectors(start, landing, k * k);
       meteor.rotation.y += dt * 14;
       if (k >= 1) { landed = true; marker.cancel(); impact(player, def, landing, fall); }

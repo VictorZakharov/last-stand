@@ -6,9 +6,9 @@
 // the numbers one after another didn't.
 import type { Lab, Report } from './lab';
 import { AI_LEVEL_ORDER, AI_LEVELS, type AiLevel, type AiLevelId } from '../../../src/data/aiHeroes';
-import {
-  castsSaid, fight, gainOf, gainSaid, roundsFor, together, tradeOf, type AiHeroesOptions, type Fought,
-} from './aiHeroes';
+import { fightOnPage, roundsFor, type AiHeroesOptions } from './aiHeroes';
+import type { Fought } from './aiHeroFight';
+import { castsSaid, gainOf, gainSaid, partsBetween, together, tradeOf } from './aiHeroRank';
 import { undrawn } from './unposed';
 
 export interface PartsOptions extends AiHeroesOptions {
@@ -19,13 +19,6 @@ export interface PartsOptions extends AiHeroesOptions {
   /** the settings to try (every one the two levels differ in by default) */
   settings?: string[];
 }
-
-/** the settings that say what a level is called or wears, not how it plays */
-const NOT_PLAY = new Set(['label', 'says', 'gear']);
-
-/** The settings two levels play apart by. */
-export const partsBetween = (lower: AiLevel, higher: AiLevel): (keyof AiLevel)[] =>
-  (Object.keys(higher) as (keyof AiLevel)[]).filter((key) => !NOT_PLAY.has(key) && lower[key] !== higher[key]);
 
 /** Each of a level's settings played alone against the level under it, a line each. */
 export async function aiHeroParts(lab: Lab, options: PartsOptions): Promise<Report> {
@@ -41,7 +34,7 @@ export async function aiHeroParts(lab: Lab, options: PartsOptions): Promise<Repo
   const played = new Map<string, Fought[]>(brains.map(([name]) => [name, []]));
   for (const round of roundsFor(options)) {
     for (const [name, brain] of brains) {
-      played.get(name)!.push(await undrawn(() => fight(lab, options, options.parts, brain, round, null)));
+      played.get(name)!.push(await undrawn(() => fightOnPage(lab, options, options.parts, brain, round, null)));
     }
   }
   const trades = (name: string): number[] => played.get(name)!.map(tradeOf);

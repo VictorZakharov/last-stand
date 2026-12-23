@@ -22,9 +22,12 @@ one under it: what it gained a round, over the same rounds, and that mean's own 
 Problems:
 
 - a level that dealt or cast nothing;
-- a level that doesn't gain on the one under it by more than its gain's own spread (`TOLD_APART`), but Expert, which
-  may trade as Hard does, down to two spreads under it (`TOP_TIE`: two levels alike come out a spread apart one time
-  in six, two one in forty; the faults it found stood 2.6 to 4.5 under);
+- a level out of order. Over three deals or more (`--deals 3`, as `aifights` plays) each must gain on the one under it
+  by more than its gain's own spread (`TOLD_APART`), Expert over Hard too (it was let off till each hero's Expert was
+  the stronger). One deal, the usual run here, can't tell two levels that close apart (the mage's Medium over Easy read
+  318 ± 1063, Expert over Hard 290 ± 1189, where three deals tell both): there a level fails only where it stands
+  a spread or more under the one below it, or level with it to the digit, which is one brain at both
+  (`TOLD_BY_A_DEAL`);
 - a level above Easy that dealt under 0.6 of Easy's (`DEALS_OF_EASY`): keeping away alone is no play.
 
 `--canary` plays every level with Medium's brain: the ranking must fail.
@@ -34,9 +37,10 @@ playings to each other frame by frame: the props standing as it began, where he 
 foe's place and life, and what drew each random number. A fight that parts is a problem, with the first frame, what
 moved and what drew there (`node/fightTapes.mjs`). With `--canary` one random number more is drawn in each second
 playing, which must be seen. `--tape` keeps the fights in `out/aiheroes/<class>.json` and lays them beside the run before
-instead, for what differs from one boot to the next. **Lay runs beside each other from one PC alone:** on the two lent
-ones (an Intel laptop in Chrome, an AMD one in Edge; which of the two does it wasn't looked into) places part in their
-sixteenth digit some seconds into two fights in three of the warrior's, and what he traded came out up to 0.5% apart.
+instead, for what differs from one boot to the next. **Lay runs beside each other from one browser alone**, by the line that ends its text, the browser's own maths
+(`page/mathPrint.ts`): JavaScript leaves the last digit of `Math.sin` and its like to the browser. The lent 4080's
+Chrome 149 and the 3060's Edge 159 part in `sin`, `cos`, `tan`, `atan2`, `acos`, `exp` and `log` and agree in
+`pow`, `hypot` and `sqrt`, which is why one fight read a little apart on the two.
 
 `--parts medium|hard|expert` says what each of a level's settings is worth (`page/aiHeroParts.ts`): the level under it
 plays the rounds as it is, then with one of the settings at a time, then the level itself (`--without`: the level, one
@@ -44,14 +48,22 @@ setting at a time put back; `--settings a,b`: those alone). A gain under its spr
 frame by frame, nor does `--blows`: either with `--tape` or `--twice` is refused.
 
 What it reads: Easy stands among the foes (a mage loses about what he deals, a ranger over twice that);
-Medium steps out of a crowd and keeps its distance; Hard and Expert keep their foe, use an area skill only where it
-takes three foes, hold a channel past its opening and guard only a blow they see coming once hurt. Traded over
-the eight rounds, Easy to Expert: the ranger -34493, 19335, 37645, 35851; the mage 4173, 69292, 81339, 77194; the
-warrior 38621, 109998, 120508, 118769. Expert trades as Hard does, within the spread. A class takes 190 s on a lent PC,
-the mage longest, and about twice that with `--twice`: give it a level a job there (`--levels easy --twice`, 195 to
-370 s), as the whole of the mage's ran past every limit it was given.
+Medium steps out of a crowd and keeps its distance; Hard and Expert keep their foe, hold a channel past its opening
+and guard only a blow they see coming once hurt. From Medium up a drawn shot, a beam and an area are aimed where they
+do the most. Traded a round on the usual deal, on the lent 4080 (Easy, Medium, Hard, Expert):
 
-What it found in the brain, each a fault fixed in it:
+| Hero | Easy | Medium | Hard | Expert |
+| --- | --- | --- | --- | --- |
+| Ranger | 3401 | 4307 | 5761 | 8176 |
+| Mage | 7475 | 7793 | 10949 | 11239 |
+| Warrior | 9302 | 11924 | 14017 | 14589 |
+
+A class takes 190 to 480 s on a lent PC, the mage longest, and about twice that with `--twice`: give it a level a job
+there (`--levels easy --twice`, 195 to 370 s). Three deals of the mage ran past 1300 s: `aifights` plays three of
+every hero in under two minutes.
+
+What it found in the brain, each a fault fixed in it (those `aifights` found, which asks a change in a minute, are in
+[`docs/agents/versus.md`](../../../docs/agents/versus.md)'s AI heroes):
 
 - **A key let go and pressed again in one frame was never seen let go**: a drawn shot was held on and never loosed.
 - **A key pressed while the hero is busy waits in his queue** (`Player.queuedKey`): its hold ran meanwhile, and

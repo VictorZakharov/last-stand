@@ -180,6 +180,8 @@ export interface SkillDef {
   ram?: RamDef;
   /** a charge that carries what it meets is slowed and stopped by its load (Bull Rush, #397) */
   push?: PushDef;
+  /** how long what it calls down on its area falls for (s): an AI hero aims it where the foes will be by then */
+  falls?: number;
   /** a drawn shot's extra damage when loosed at full draw, as a share */
   fullBonus?: number;
   /** melee arc in radians */

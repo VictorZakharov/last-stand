@@ -92,5 +92,6 @@ export async function aiHeroBlows(lab: Lab, options: AiHeroBlowsOptions): Promis
   if (missed > 0) {
     return { text: lines.join('\n'), problems: [`canary: ${missed} attacks hurt a hero this game doesn't drive`] };
   }
-  return { text: [...lines, 'canary caught: no attack reached a hero this game doesn\'t drive'].join('\n'), problems: [] };
+  lines.push('canary caught: no attack reached a hero this game doesn\'t drive');
+  return { text: lines.join('\n'), problems: [] };
 }

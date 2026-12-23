@@ -22,7 +22,7 @@ function heldToSecond({ text, problems, tapes, again }, canary) {
 export default {
   summary: 'a Versus room\'s AI hero (entities/heroBrain.ts) played at each level in eight rounds of 20 s against '
     + 'a ring of husks and voidlings, his Health held: what he dealt, felled and lost and his casts a level a line, '
-    + 'each level gaining (dealt less lost) on the one under it by more than the gain\'s spread, Expert as Hard '
+    + 'each level gaining (dealt less lost) on the one under it by more than the gain\'s spread '
     + '(`--canary`: every level Medium\'s brain); `--blows`: the bosses\' attacks played at an AI hero, each '
     + 'taking his Health (`--canary`: his driver taken away; in full: commands/aiheroes.md)',
   help: 'the AI heroes\' levels (AI_LEVELS): each played in eight rounds against eight foes risen round him on the '
@@ -53,6 +53,12 @@ export default {
       kind: 'number',
       usage: 'n',
       help: 'eight other rounds, their seeds and turns that deal\'s own: whether an order holds past the usual eight',
+    },
+    deals: {
+      kind: 'number',
+      usage: 'n',
+      help: 'the deals of eight rounds each level plays (one by default, which tells only a level that trades worse '
+        + 'than the one under it; three hold each to gain on it)',
     },
     tape: {
       kind: 'switch',
@@ -91,6 +97,7 @@ export default {
       settings: options.settings,
       rounds: options.rounds,
       deal: options.deal,
+      deals: options.deals,
     };
     const result = await side.command('aiHeroes', command);
     if (options.twice) return heldToSecond(result, command.canary);

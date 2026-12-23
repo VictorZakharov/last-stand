@@ -1,0 +1,178 @@
+// `npm run lab -- aifights`: its command line (help, options) and its run, in the command line's own process
+// (node/commands/AGENTS.md).
+import { rm } from 'node:fs/promises';
+import { availableParallelism } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { labError } from '../errors.mjs';
+import { OUT } from '../paths.mjs';
+
+const HEROES = ['ranger', 'mage', 'warrior'];
+/** the levels, as src/data/aiHeroes.ts names them (`AI_LEVEL_ORDER`) */
+const LEVELS = ['easy', 'medium', 'hard', 'expert'];
+/** the deals of eight rounds a level plays: one deal's order can be a coin's toss between two levels near each other */
+const DEALS = 3;
+/** the most worker threads: each holds a game of its own, and this PC is shared */
+const WORKERS = 8;
+
+/** Settings as given, `miss=0.1,keeps=12`: a level's own, and those every level shares (`AI_HERO`). */
+function settingsOf(given, fights) {
+  const pairs = (given ?? '').split(',').filter(Boolean).map((pair) => pair.split('='));
+  const wrong = pairs.find(([name, value]) => !name || value === undefined);
+  if (wrong) throw labError(`aifights: a setting is name=value, not "${wrong.join('=')}"`);
+  const unknown = pairs.find(([name]) => !(name in fights.AI_LEVELS.easy) && !(name in fights.AI_HERO));
+  if (unknown) throw labError(`aifights: no level has a setting named ${unknown[0]}, nor AI_HERO`);
+  const those = (owner) => Object.fromEntries(pairs.filter(([name]) => name in owner)
+    .map(([name, value]) => [name, JSON.parse(value)]));
+  return { brain: those(fights.AI_LEVELS.easy), shared: those(fights.AI_HERO) };
+}
+
+/** The brains played: a level's own each, or with --parts the two levels' and each setting between them. */
+function brainsOf(options, fights) {
+  const levels = options.levels ?? LEVELS;
+  const { brain: set, shared } = settingsOf(options.set, fights);
+  if (options.try) {
+    const tried = ['', ...options.try.split('|')].map((given) => ({ given, ...settingsOf(given, fights) }));
+    return levels.flatMap((level) => tried.map(({ given, ...change }) => ({
+      name: `${level} ${given || 'as it is'}`,
+      level,
+      brain: { ...set, ...change.brain },
+      shared: { ...shared, ...change.shared },
+      first: `${level} as it is`,
+    })));
+  }
+  if (!options.parts) {
+    const brain = { ...(options.canary ? fights.AI_LEVELS.medium : {}), ...set };
+    return levels.map((level) => ({ name: level, level, brain, shared }));
+  }
+  const level = options.parts;
+  const lower = fights.AI_LEVELS[LEVELS[LEVELS.indexOf(level) - 1]];
+  const higher = { ...fights.AI_LEVELS[level], ...set };
+  const [from, to] = options.without ? [higher, lower] : [lower, higher];
+  const parts = fights.partsBetween(lower, higher).filter((key) => options.settings?.includes(key) ?? true);
+  return [
+    { name: from.label, level, brain: from, shared },
+    ...parts.map((key) => ({
+      name: `${from.label}, its ${key} ${to[key]}`,
+      level,
+      brain: { ...from, [key]: to[key] },
+      shared,
+    })),
+    { name: to.label, level, brain: to, shared },
+  ].map((brain) => ({ ...brain, first: from.label }));
+}
+
+/** The heroes' brains ranked: a line a level and hero, how the levels rank, and how near the heroes are. */
+function levelsRead(heroes, brains, played, detail, fights) {
+  const lines = [];
+  const problems = [];
+  const trades = new Map(brains.map(({ level }) => [level, new Map()]));
+  for (const hero of heroes) {
+    const rounds = new Map(brains.map(({ name, level }) => [level, played.get(`${hero} ${name}`)]));
+    const whole = [...rounds.values()].map(fights.together);
+    const rank = fights.rankOf(rounds);
+    lines.push(`${hero}`);
+    for (const fought of whole) {
+      const each = Math.round(fights.tradeOf(fought) / rounds.get(fought.level).length);
+      trades.get(fought.level).set(hero, each);
+      lines.push(detail ? `  ${fights.lineOf(fought)}` : `  ${fought.level}: ${each} a round `
+        + `(dealt ${Math.round(fought.dealt)}, lost ${Math.round(fought.hurt)}, felled ${fought.felled})`);
+    }
+    lines.push(...rank.lines.map((line) => `  ${line}`));
+    problems.push(...[...rank.problems, ...fights.problemsOf(whole)].map((problem) => `${hero}: ${problem}`));
+  }
+  if (heroes.length > 1) {
+    const even = fights.evenOf(trades);
+    lines.push(...even.lines);
+    problems.push(...even.problems);
+  }
+  return { lines, problems };
+}
+
+/** What each change is worth to each hero, against the brain it was made to (`first`). */
+function partsRead(heroes, brains, played, fights) {
+  const lines = [];
+  for (const hero of heroes) {
+    const tradesOf = (name) => played.get(`${hero} ${name}`).map(fights.tradeOf);
+    lines.push(hero);
+    for (const brain of brains) {
+      const trades = tradesOf(brain.name);
+      const each = Math.round(trades.reduce((sum, trade) => sum + trade, 0) / trades.length);
+      lines.push(`  ${brain.name}: ${each}, ${fights.gainSaid(fights.gainOf(tradesOf(brain.first), trades))}`);
+    }
+  }
+  return { lines, problems: [] };
+}
+
+/** `play` given the fights built for Node in a folder of this run's own, taken away as it ends. */
+async function withFightsBuilt(play) {
+  // (imported as it runs: the command line reads every command's module on each run)
+  const { buildAiFights } = await import('../../headless/aiFightsBuild.mjs');
+  const folder = join(OUT, 'aifights', String(process.pid));
+  try {
+    return await play(await buildAiFights(folder));
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
+/** `lab aifights`, run by the command line itself: the fights built for Node, no browser, no lab server. */
+export default {
+  summary: '`aiheroes` without a browser: every AI hero at every level against the same rings of foes, in Node on '
+    + 'the Patch server\'s fight, some 300 rounds in under a minute; fails where a level doesn\'t beat the one under '
+    + 'it, or a hero trades under a third of the strongest\'s at his level (in full: commands/aifights.md)',
+  help: 'the AI heroes\' levels ranked in Node, and the heroes held near each other at each level',
+  options: {
+    classes: { kind: 'list', usage: 'a,b', choices: HEROES, help: 'the heroes played (all three by default)' },
+    levels: { kind: 'list', usage: 'a,b', choices: LEVELS, help: 'the levels played (every one by default)' },
+    deals: { kind: 'number', usage: 'n', help: `the deals of eight rounds each level plays (${DEALS} by default)` },
+    deal: { kind: 'number', usage: 'n', help: 'the first deal (0 by default): others hold what was tuned on these' },
+    rounds: { kind: 'number', usage: 'n', help: 'each deal\'s first rounds alone (all eight by default)' },
+    set: {
+      kind: 'text',
+      usage: 'miss=0.1,picks=false',
+      help: 'settings changed for every brain played (a level\'s, or `AI_HERO`\'s)',
+    },
+    try: {
+      kind: 'text',
+      usage: 'miss=0.1|keeps=12,tooNear=6',
+      help: 'each of these changes against the levels as they are, side by side: a line each, its gain a round',
+    },
+    parts: {
+      kind: 'choice',
+      choices: LEVELS.slice(1),
+      usage: 'medium|hard|expert',
+      help: 'what each of a level\'s settings is worth: the level under it given them one at a time',
+    },
+    without: { kind: 'switch', help: 'with --parts: the level itself, one setting at a time put back to the lower\'s' },
+    settings: { kind: 'list', usage: 'skills,picks', help: 'with --parts: these settings alone' },
+    detail: { kind: 'switch', help: 'what each hero cast, struck and did at each level' },
+    workers: { kind: 'number', usage: 'n', help: `the threads the rounds are shared among (${WORKERS} at most)` },
+    canary: { kind: 'switch', help: 'every level played with Medium\'s brain: the ranking must catch it' },
+  },
+  run: (options) => withFightsBuilt(async (file) => {
+    const began = performance.now();
+    const { playShared } = await import('../../headless/aiFightsShared.mjs');
+    const fights = await import(pathToFileURL(file).href);
+    const heroes = options.classes ?? HEROES;
+    const brains = brainsOf(options, fights);
+    const deals = Array.from({ length: options.deals ?? DEALS }, (_, index) => (options.deal ?? 0) + index);
+    const jobs = heroes.flatMap((hero) => brains.flatMap(({ name, level, brain, shared }) =>
+      deals.map((deal) => ({ key: `${hero} ${name}`, hero, level, brain, deal, shared, rounds: options.rounds }))));
+    const workers = options.workers ?? Math.min(WORKERS, Math.ceil(availableParallelism() / 2));
+    const results = await playShared(file, jobs, workers);
+    const played = new Map();
+    for (const [index, { key }] of jobs.entries()) played.set(key, [...played.get(key) ?? [], ...results[index]]);
+    const { lines, problems } = options.parts || options.try ? partsRead(heroes, brains, played, fights)
+      : levelsRead(heroes, brains, played, Boolean(options.detail), fights);
+    console.log(lines.join('\n'));
+    console.log(`(${((performance.now() - began) / 1000).toFixed(1)} s)`);
+    if (!options.canary) {
+      for (const problem of problems) console.log(`FAILED: ${problem}`);
+      return problems.length ? 1 : 0;
+    }
+    const caught = problems.find((problem) => problem.includes('out of order'));
+    console.log(caught ? `canary caught: ${caught}` : 'FAILED: canary: the levels ranked with one brain');
+    return caught ? 0 : 1;
+  }),
+};
