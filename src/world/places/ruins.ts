@@ -19,7 +19,7 @@ import { G } from '../../state';
 import { wornBox } from '../trials/worn';
 import { trialColumn } from '../trials/columns';
 import { outcropStone } from '../trials/crack';
-import { baseLines, capitalLines, emblem, type Moulding, moulded } from '../trials/orderStone';
+import { baseLines, capitalLines, emblem, joinStone, type Moulding, moulded } from '../trials/orderStone';
 import { emptyFloor, type FloorSpot, floorLaid, layPaver, layRing, cutFloor } from '../trials/paving';
 import { ruinWall } from '../trials/ruinWall';
 import { brokenWarden, pedestal, PEDESTAL_STONE } from '../trials/wardenStand';
@@ -385,8 +385,8 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
     const s = Math.sin(turn), c = Math.cos(turn);
     // (its lantern with it: hung off its side at a head's height, it stood 45 cm outside the post's own circle)
     laid('lantern post', () => {
-      add(moulded(POST.side, POST.side, POST_LINES, { seed: Math.round(40 + x), moss: 0.8 }), M.ruinStone, x, 0, z);
-      add(emblem(0.06), M.ruinStone, x + s * (POST.side / 2 - 0.003), 1.0, z + c * (POST.side / 2 - 0.003), turn);
+      add(joinStone([moulded(POST.side, POST.side, POST_LINES, { seed: Math.round(40 + x), moss: 0.8 }),
+        emblem(0.06).translate(0, 1.0, POST.side / 2 - 0.003)]), M.ruinStone, x, 0, z, turn);
       lamps.push(lantern(into, stone, x + s * POST.side / 2, POST.tall - 0.15, z + c * POST.side / 2, turn));
     }, { one: true });
   }

@@ -574,7 +574,7 @@ export function buildIsland(group: Node, o: IslandOpts): Laid<IslandLaid> {
     group.add(tunnelLamp);
   }
   // --- the Trial's ruins round the stone: broken columns, the sentinels' plinths, old arms (part 2) ---
-  if (o.ruins) buildRuins(group, { stones: M.dressed, iron: M.iron }, obstacles);
+  if (o.ruins) buildRuins(group, { stones: M.dressed }, obstacles);
   // --- the Waking Stone, floating over its pedestal in its shaft of light (moved on the page: `liveStone`) ---
   const stone = layStone(group, o.stone);
   obstacles.push({ x: STONE.x, z: STONE.z, r: PEDESTAL.round + 0.1, h: o.stone ? STONE.high : PEDESTAL.high });

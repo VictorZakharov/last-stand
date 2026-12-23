@@ -25,7 +25,7 @@ const SINK = 0.6;
  *  course, its joint, and its worn underside chipped up to 2.5 cm more) */
 const REST = 0.045;
 /** how far the canary lifts a piece (m) */
-const CANARY_LIFT = 0.08;
+const CANARY_LIFT = 0.12;
 /** how many pieces in the air a problem names, and how many are pictured */
 const NAMED = 12;
 const PICTURED = 6;
@@ -117,10 +117,10 @@ function readPieces(lifted: number | null): PieceRead[] {
   return reads;
 }
 
-/** The piece the canary lifts: the colonnade stub's lowest block standing on the ground (the first such east of the
+/** The piece the canary lifts: a fallen block lying on the ground, a hand sunk in it (the first such east of the
  *  stair). */
 function canaryPiece(reads: readonly PieceRead[]): number | null {
-  const onGround = reads.filter((read) => read.middle.x > 5 && read.gap !== null && Math.abs(read.gap) < 0.01
+  const onGround = reads.filter((read) => read.middle.x > 5 && read.gap !== null && Math.abs(read.gap) < 0.06
     && read.middle.y - read.size.y / 2 < 0.05 && read.size.y > 0.3 && read.size.y < 0.5);
   return onGround[0]?.index ?? null;
 }
@@ -143,7 +143,7 @@ export function readRuinsPieces(canary: boolean, lines: string[], problems: stri
   if (!canary) return inAir;
   const lifted = canaryPiece(reads);
   if (lifted === null) {
-    problems.push('ruins canary: no block of the colonnade\'s stub found standing on the ground to lift');
+    problems.push('ruins canary: no fallen block found lying on the ground to lift');
     return inAir;
   }
   const read = readPieces(lifted).find((each) => each.index === lifted) as PieceRead;

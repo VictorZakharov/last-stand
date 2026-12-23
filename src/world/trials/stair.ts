@@ -80,6 +80,8 @@ const MORTAR: WornOptions = { tone: 0.45, moss: 0 };
  *  its peak's heights (m). */
 export const WARDENS = { out: 1.93, behind: 0.42, scale: 0.083 } as const;
 const GABLE = { wide: 2.62, eaves: 1.0, peak: 1.72, coping: 0.15 } as const;
+/** the stone at the gable's peak */
+const FINIAL: Moulding = [[0, 0, 0.7], [0.03, 0.05], [0.03, 0.2, 1.05], [-0.05, 0.3, 1.1], [-0.13, 0.42, 1.1]];
 /** the parapet's sections: each its length (m) and how much of its height still stands (1 whole, with its coping) */
 const PARAPET = { high: 0.76, west: [[1.45, 1], [1.45, 1], [1.0, 0.45], [1.35, 1], [0.95, 0.3]],
   east: [[1.2, 0.35], [1.45, 1], [0.8, 0], [1.45, 1], [1.3, 0.55]] } as const;
@@ -486,17 +488,16 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   // --- over the door, on the back wall: a gable with the order's mark, a Warden either side of it (from Kenneth:
   // "I want you to rework the Trials area, with the ruins"): the giants of the chamber's far wall told above ground ---
   const over = STAIR_BACK - wall / 2 - 0.02, slope = (GABLE.peak - GABLE.eaves) / (GABLE.wide / 2);
-  build(ruinWall({ long: GABLE.wide, thick: wall - 0.04, seed: 41, tone: 1.02,
-    top: () => GABLE.peak, cutTo: (u) => GABLE.peak + 0.05 - Math.abs(u - GABLE.wide / 2) * slope }), -GABLE.wide / 2, 0, over);
   const rake = Math.hypot(GABLE.wide / 2, GABLE.peak - GABLE.eaves) + 0.1;
-  for (const side of [-1, 1]) {
-    const bar = moulded(rake, wall + 0.06, copingLines(GABLE.coping, 0.05), { seed: 47 + side, moss: 0.9, foot: 0.01 })
-      .rotateZ(-side * Math.atan(slope)).translate(side * GABLE.wide / 4, (GABLE.peak + GABLE.eaves) / 2 + 0.04, 0);
-    build(bar, 0, 0, over);
-  }
-  build(joinStone([moulded(0.4, wall + 0.1, [[0, 0, 0.7], [0.03, 0.05], [0.03, 0.2, 1.05], [-0.05, 0.3, 1.1], [-0.13, 0.42, 1.1]],
-    { seed: 53, moss: 0.8, foot: 0.01 })]), 0, GABLE.peak - 0.02, over);
-  build(emblem(0.27), 0, 0.98, over + wall / 2 - 0.022);
+  // (one piece: its rakes and its finial rest on its wall, and nothing else does)
+  build(joinStone([
+    ruinWall({ long: GABLE.wide, thick: wall - 0.04, seed: 41, tone: 1.02, top: () => GABLE.peak,
+      cutTo: (u) => GABLE.peak + 0.05 - Math.abs(u - GABLE.wide / 2) * slope }).translate(-GABLE.wide / 2, 0, 0),
+    ...[-1, 1].map((side) => moulded(rake, wall + 0.06, copingLines(GABLE.coping, 0.05), { seed: 47 + side, moss: 0.9, foot: 0.01 })
+      .rotateZ(-side * Math.atan(slope)).translate(side * GABLE.wide / 4, (GABLE.peak + GABLE.eaves) / 2 + 0.04, 0)),
+    moulded(0.4, wall + 0.1, FINIAL, { seed: 53, moss: 0.8, foot: 0.01 }).translate(0, GABLE.peak - 0.02, 0),
+    emblem(0.27).translate(0, 0.98, wall / 2 - 0.022),
+  ]), 0, 0, over);
   yield;
   const eyes: Geometry[] = [];
   for (const [k, side] of [[0, -1], [1, 1]] as const) {

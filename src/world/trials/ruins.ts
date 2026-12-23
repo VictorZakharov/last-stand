@@ -3,8 +3,8 @@
 // stops it at the first thing taller than the beam, `propTopAt`), drums of the fallen ones lying by them, the five
 // shrines the guardians kneel asleep in till they wake (the four Sentinels' and the Guardian's, larger), and what's left
 // of those who came before: broken blades and split shields among the rubble. The columns, shrines and rubble share
-// the chamber's dressed stone material. The lanterns supply the old iron and the carved rings glow faintly.
-import { type Geometry, Mesh, type Material, type Node } from '../../engine/api/index.ts';
+// the chamber's dressed stone material. The carved rings glow faintly.
+import { floats, type Geometry, Mesh, type Material, type Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { STONE } from '../../data/houses/trials';
@@ -16,7 +16,7 @@ import { weatheredBoulder } from './boulders';
 import { trialColumn } from './columns';
 import { dressedBlock } from './dressed';
 import { boxUVs } from '../rockGeo';
-import { baseLines, emblem, joinStone, type Moulding, moulded } from './orderStone';
+import { aged, baseLines, emblem, joinStone, type Moulding, moulded } from './orderStone';
 import type { Obstacle } from '../../types';
 
 /** a column: its radius, its height standing whole (m), and how much its broken top falls short at most */
@@ -45,23 +45,42 @@ const inMetres = (g: Geometry): Geometry => {
 /** the carved rings' cold glow (the guardians' light, faint: they're carvings, not lamps) */
 const SHRINE_GLOW = 0x5fe8ff;
 
-/** The ruins share the island's masonry and iron. */
-export interface RuinMaterials { stones: Material; iron: Material }
+/** The ruins share the island's masonry. */
+export interface RuinMaterials { stones: Material }
 
-/** A broken blade lying flat, and a split shield face down, near (x, z). */
+/** what the old arms are painted: rusted steel, its bare edge, bronze gone green, dead wood */
+const ARMS = { steel: [0.3, 0.24, 0.2], edge: [0.62, 0.6, 0.58], bronze: [0.5, 0.36, 0.16], wood: [0.24, 0.15, 0.09] } as const;
+
+/** A broken blade lying flat, and a split shield leaning on its boss, near (x, z). */
 function oldArms(x: number, z: number, rng: () => number): Geometry[] {
-  const turn = rng() * TAU;
-  const blade = shapes.box(0.07, 0.02, 0.55 + rng() * 0.3).rotateY(turn).translate(x, 0.02, z);
-  const hilt = shapes.box(0.26, 0.04, 0.05).rotateY(turn).translate(x + Math.sin(turn) * 0.3, 0.03, z + Math.cos(turn) * 0.3);
-  const shield = shapes.cylinder(0.36, 0.36, 0.05, 12, 1, false, 0, TAU * (0.6 + rng() * 0.25))
-    .rotateX(0.18).rotateY(rng() * TAU).translate(x + 0.6, 0.06, z - 0.4);
-  return [blade, hilt, shield];
+  const turn = rng() * TAU, long = 0.55 + rng() * 0.3, open = TAU * (0.6 + rng() * 0.25), about = rng() * TAU;
+  const painted = (g: Geometry, tint: readonly number[], seed: number): Geometry => {
+    const flat = g.index ? g.toNonIndexed() : g, n = flat.attributes.position.count, c = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) c.set(tint, i * 3);
+    flat.computeVertexNormals();
+    flat.setAttribute('color', floats(c, 3));
+    return inMetres(aged(flat, { seed, moss: 0.15, foot: 0.01 }));
+  };
+  // (the blade: a ridge down its middle, snapped across; its guard, grip and pommel)
+  const at = (g: Geometry): Geometry => g.rotateY(turn).translate(x, 0.045, z);
+  const blade = shapes.cylinder(0.048, 0.056, long, 4).rotateX(Math.PI / 2).scale(1, 0.24, 1).translate(0, 0, -long / 2);
+  const parts = [
+    painted(at(blade), ARMS.edge, 3), painted(at(shapes.box(0.28, 0.035, 0.05).translate(0, 0, 0.02)), ARMS.bronze, 4),
+    painted(at(shapes.cylinder(0.018, 0.02, 0.17, 7).rotateX(Math.PI / 2).translate(0, 0, 0.13)), ARMS.wood, 5),
+    painted(at(shapes.sphere(0.034, 8, 6).translate(0, 0, 0.235)), ARMS.bronze, 6),
+  ];
+  // (the shield: boards, an iron rim round what's left of them, a boss)
+  const lie = (g: Geometry): Geometry => g.rotateX(0.18).rotateY(about).translate(x + 0.6, 0.1, z - 0.4);
+  parts.push(painted(lie(shapes.cylinder(0.35, 0.36, 0.035, 22, 1, false, 0, open)), ARMS.wood, 7),
+    painted(lie(shapes.torus(0.355, 0.022, 6, 24, open).rotateX(Math.PI / 2).rotateY(Math.PI / 2 - open).scale(1, 1.1, 1)), ARMS.steel, 8),
+    painted(lie(shapes.sphere(0.1, 12, 6, 0, TAU, 0, Math.PI / 2).scale(1, 0.75, 1).translate(0, 0.012, 0)), ARMS.bronze, 9));
+  return parts;
 }
 
 /** The ruins built into `group`; what a body meets pushed onto `obstacles`. */
 export function buildRuins(group: Node, M: RuinMaterials, obstacles: Obstacle[]): void {
   const rng = mulberry(7311);
-  const stone: Geometry[] = [], iron: Geometry[] = [];
+  const stone: Geometry[] = [], arms: Geometry[] = [];
   let chip = 0;
   for (const a of TRIAL_ARENA.columns) {
     const x = STONE.x + Math.sin(a) * TRIAL_ARENA.columnReach, z = STONE.z + Math.cos(a) * TRIAL_ARENA.columnReach;
@@ -96,11 +115,11 @@ export function buildRuins(group: Node, M: RuinMaterials, obstacles: Obstacle[])
   // (old arms of those who came before, among the columns)
   for (const a of TRIAL_ARENA.columns) {
     const r = TRIAL_ARENA.columnReach - 1.6 - rng() * 1.2, b = a + 0.45;
-    iron.push(...oldArms(STONE.x + Math.sin(b) * r, STONE.z + Math.cos(b) * r, rng));
+    arms.push(...oldArms(STONE.x + Math.sin(b) * r, STONE.z + Math.cos(b) * r, rng));
   }
   const parts: [Geometry[], Material, string, boolean][] = [
     [stone, M.stones, 'trial masonry', true],
-    [iron, M.iron, 'trial old arms', false],
+    [arms, M.stones, 'trial old arms', false],
   ];
   for (const [list, material, name, casts] of parts) {
     const mesh = new Mesh(mergeGeometries(list), material);
