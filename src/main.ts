@@ -27,7 +27,7 @@ import { caveMusic } from './game/caveMusic';
 import { talkMusic } from './game/talkMusic';
 import { wakeMusic, wakeReady } from './game/ruinsWake';
 import { FADES } from './data/music';
-import { queueSmith } from './game/smith';
+import { askSmith, queueSmith, smithAhead } from './game/smith';
 import { schedule, updateTimers } from './core/timers';
 import { updateSpectate } from './game/spectate';
 import { particles } from './fx/particles';
@@ -323,7 +323,7 @@ async function boot() {
   let waitingForHero = true;
   const heroParts = Promise.all([hands, heads, engraving]).then(() => { waitingForHero = false; });
   // (the foes' bodies in workers after them, for the fight's warm-up behind the lobby)
-  void heroParts.then(preloadSculpts);
+  void heroParts.then(() => { void askSmith(); preloadSculpts(); });
   const heroPending = () => waitingForHero;
   // the village shown, and its programs compiled while the hero is built (game/warmup.ts)
   await loadingStep('Kindling the lamps', heroPending);
@@ -382,6 +382,8 @@ async function boot() {
   await painted();
   layOutMapAhead('flat');
   await painted();
+  // (the smith in his forge, before the village's programs are asked for with him in it)
+  await smithAhead(painted);
   // (what the lobby can do compiled with him, before its page is laid out: game/warmup.ts)
   await compileTheLobby();
   await painted();
@@ -1715,9 +1717,9 @@ function checkRunOver() {
 
 /** Set up at most one Hall profile in a live frame. Its cost is part of the build budget. */
 function queueLobbyWork(): void {
+  queueSmith();
   queueHallBehind('one');
   queueFurnitureAhead();
-  if (!buildingBehind()) queueSmith();
 }
 
 // Repeated missed refreshes inflate the measured interval. Reserve the next

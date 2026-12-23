@@ -28,7 +28,7 @@ import type { SmithLife } from '../world/smithLife';
 import { smithPacks } from '../world/smithPacks';
 import { buildCarried, swordMesh } from '../world/smithTools';
 import { LOAD, SwordPickup } from '../world/swordPickup';
-import { buildLater } from './behind';
+import { buildLater, wantedSoon } from './behind';
 import { leaveRoom, lockRoom, placeHero, roomHere } from './rooms';
 
 /** heard this near (m: all of it, and nothing) */
@@ -168,5 +168,9 @@ function run({ donkey, cart, crate, odo: figure }: Crew, at: Forge, smith: Smith
 /** It all queued to be built behind the lobby for the smith at work in `at`, `done` told once it's there. */
 export function queuePickup(at: Forge, smith: Smith, life: SmithLife, done: (run: PickupRun) => void): void {
   void Promise.all([readyHead(HERO_HEADS.ranger, heroDetail()), readyFace(HERO_HEADS.ranger.who)])
-    .then(() => buildLater('pickup', crewSteps(at), (crew) => done(run(crew, at, smith, life))));
+    .then(() => {
+      buildLater('pickup', crewSteps(at), (crew) => done(run(crew, at, smith, life)));
+      // (the donkey waits by the forge: there by the time a hero can walk to it)
+      wantedSoon('pickup');
+    });
 }
