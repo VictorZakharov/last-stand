@@ -23,19 +23,27 @@ export function laid(up: Vec3, face: Vec3, out: Quat): Quat {
 export class Tool {
   readonly at = new Vec3();
   readonly turn = new Quat();
+  /** laid on something (the anvil, the bench, the stone): his hand comes to it, it never gives to his hand */
+  still = false;
   private readonly offAt = new Vec3();
   private readonly offTurn = new Quat();
-  private readonly still = new Quat();
+  private readonly level = new Quat();
   private left = 0;
   private long = 0;
   private begun = false;
+  private hop = 0;
+  /** where it went last frame (m/s), and the way it was going as its errand changed */
+  private readonly going = new Vec3();
+  private readonly carried = new Vec3();
+  private readonly before = new Vec3();
 
   constructor(readonly node: Node) {
     node.userData.noMerge = true;
   }
 
-  /** From now it goes to a new errand, eased from where it is over `secs`. */
-  ease(secs: number): void {
+  /** From now it goes to a new errand, eased from where it is over `secs`, lifted `hop` m over what's between. */
+  ease(secs: number, hop = 0): void {
+    this.hop = hop;
     this.long = this.left = secs;
     this.begun = true;
   }
@@ -44,17 +52,23 @@ export class Tool {
   to(at: Vec3, turn: Quat, dt: number): void {
     if (this.begun) {
       this.begun = false;
+      this.carried.copy(this.going);
       this.offAt.subVectors(this.at, at);
       this.offTurn.copy(turn).invert().multiply(this.turn);
     }
+    this.before.copy(this.at);
     this.at.copy(at);
     this.turn.copy(turn);
     if (this.left > 0) {
       const t = this.left / this.long, k = t * t * t * (t * (6 * t - 15) + 10);
       this.at.addScaledVector(this.offAt, k);
-      this.turn.multiply(this.still.identity().slerp(this.offTurn, k));
+      // (its way run on and spent, not stopped dead)
+      this.at.addScaledVector(this.carried, (this.long - this.left) * t * t * t);
+      this.at.y += this.hop * Math.sin(Math.PI * t) ** 2;
+      this.turn.multiply(this.level.identity().slerp(this.offTurn, k));
       this.left = Math.max(0, this.left - dt);
     }
+    if (dt > 0) this.going.subVectors(this.at, this.before).multiplyScalar(1 / dt);
     this.node.position.copy(this.at);
     this.node.quaternion.copy(this.turn);
   }
@@ -62,6 +76,11 @@ export class Tool {
   /** The point `along` m up its handle (the forge's frame). */
   point(along: number, out: Vec3): Vec3 {
     return out.set(0, along, 0).applyQuaternion(this.turn).add(this.at);
+  }
+
+  /** The way a bar across its handle runs (the forge's frame). */
+  side(out: Vec3): Vec3 {
+    return out.set(1, 0, 0).applyQuaternion(this.turn);
   }
 
   /** The way its handle runs (the forge's frame). */
@@ -85,7 +104,7 @@ export function buildHammer(M: ForgeMats): Tool {
 }
 
 /** The shovel: a long handle from its grip at 0 down to a scoop at `SHOVEL.scoop`, its hollow to +z. */
-export const SHOVEL = { scoop: -1.02, low: -0.34, r: 0.0165 };
+export const SHOVEL = { scoop: -1.02, low: -0.34, r: 0.0165, bar: 0.045 };
 export function buildShovel(M: ForgeMats): Tool {
   const node = new Node(), metal = new Batch(1, 5003), wood = new Batch(1, 5004);
   node.name = 'smith shovel';

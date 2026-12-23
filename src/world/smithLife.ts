@@ -20,24 +20,25 @@ export const MARKS = {
   fire: { x: -0.62, z: -0.36, yaw: NORTH + 0.1 },
   anvil: { x: ANVIL.x + 0.06, z: ANVIL.z - 0.62, yaw: 0.02 },
   tub: { x: QUENCH.x - 0.12, z: QUENCH.z - 0.7, yaw: 0.06 },
-  bench: { x: BENCH.x - 0.6, z: BENCH.z + 0.1, yaw: Math.PI / 2 },
+  bench: { x: BENCH.x - 0.6, z: BENCH.z + 0.2, yaw: Math.PI / 2 },
   stone: { x: GRINDSTONE.x - 0.06, z: GRINDSTONE.z - 0.76, yaw: 0 },
+  rest: { x: SWORD_RACK.x + 1.05, z: SWORD_RACK.z - 0.42, yaw: 0.35 },
   look: { x: GRINDSTONE.x - 0.75, z: GRINDSTONE.z - 0.95, yaw: -0.35 },
-  coal: { x: COAL.x + 0.3, z: COAL.z + 1.42, yaw: NORTH + 0.12 },
-  stoke: { x: HEARTH.x - 0.3, z: HEARTH.front + 1.0, yaw: NORTH - 0.2 },
+  coal: { x: COAL.x + 0.3, z: COAL.z + 1.22, yaw: NORTH + 0.12 },
+  stoke: { x: HEARTH.x - 0.3, z: HEARTH.front + 0.9, yaw: NORTH - 0.24 },
   stock: { x: HEARTH.x - 0.82, z: HEARTH.front + 0.68, yaw: NORTH + 0.05 },
 } as const satisfies Record<string, Mark>;
 /** where the hammer waits, laid on the anvil's heel, and the shovel, stuck in the coal */
 const HAMMER_REST = { at: V(ANVIL.x - 0.2, ANVIL.top + 0.032, ANVIL.z - 0.25), up: V(-0.08, 0, 1), face: V(0, 1, 0) };
-const SHOVEL_REST = { at: V(COAL.x + 0.5, 1.2, COAL.z + 0.94), up: V(0.25, 1, 0.8), face: V(0, 1, -0.8) };
-const HILT_REST = { at: V(BENCH.x - 0.17, BENCH.high + 0.024, BENCH.z + 0.44), up: V(-0.3, 0, 0.95), face: V(0, 1, 0) };
+const SHOVEL_REST = { at: V(COAL.x + 0.52, 1.2, COAL.z + 0.84), up: V(0.25, 1, 0.8), face: V(0, 1, -0.8) };
+const HILT_REST = { at: V(BENCH.x - 0.17, BENCH.high + 0.024, BENCH.z + 0.5), up: V(-0.3, 0, 0.95), face: V(0, 1, 0) };
 /** the bar in the fire: its tang out to him, its length in the coals */
 const IN_FIRE = { at: V(HEARTH.x + 0.14, HEARTH.high + 0.17, HEARTH.front + 0.03), up: V(0.24, 0.2, 1), face: V(0, 1, 0) };
 
 /** his walk (m/s), how fast he gets to it (m/s²) and how fast he turns (rad/s) */
 const WALK = 1.05, GETS_GOING = 2.6, TURNS = 3.4;
 /** the pace of a blow (s), the share of it the hammer falls in, and how many blows a side of the blade takes */
-const BLOW = { long: 0.92, falls: 0.24, side: 6 };
+const BLOW = { long: 0.96, falls: 0.25, side: 6 };
 /** how fast a blade cools in the air (its heat a second), and what each blow takes */
 const COOLS = 0.012, BLOW_TAKES = 0.018;
 
@@ -66,7 +67,9 @@ export interface SmithThings { hammer: Tool; blade: Blade; hilt: Tool; shovel: T
 
 type Work = Generator<void, void, number>;
 /** a hand's hold on a tool: `along` up its handle, `r` thick there */
-interface Grip { tool: Tool; along: number; r: number; elbow?: number }
+interface Grip { tool: Tool; along: number; r: number; elbow?: number; /** how far up and down it his hand may slide to where his arm reaches */ slide?: [number, number]; /** by the bar across its end, not along it */ across?: boolean }
+/** how far from his shoulder his hand works well (m) */
+const REACH = 0.565;
 
 /** The smith's round, run a frame at a time (`step`), his root and all he holds placed in the forge's frame. */
 export class SmithLife {
@@ -83,6 +86,8 @@ export class SmithLife {
   private readonly work: Work;
   private readonly body = { lean: 0.1, twist: 0, tip: 0, sink: 0.02, brisk: 1 };
   private look: Vec3 | null = null;
+  /** his head dipped besides (rad) */
+  private nod = 0;
   private left: Grip | HandOn | null = null;
   private right: Grip | HandOn | null = null;
   private dt = 0;
@@ -98,6 +103,7 @@ export class SmithLife {
   private readonly way = V(0, 0, 0);
   private readonly fists: [Vec3, Vec3] = [V(0, 0, 0), V(0, 0, 0)];
   private readonly slip = new Map<Tool, { by: number; share: number; off: Vec3 }>();
+  private readonly slid: [number, number] = [0, 0];
 
   constructor(private readonly smith: Smith, private readonly forge: Node, private readonly things: SmithThings, private readonly tell: SmithEvents) {
     const { hammer, blade, hilt, shovel, parts } = things;
@@ -135,6 +141,7 @@ export class SmithLife {
     forge.updateMatrixWorld(true);
     forge.getWorldQuaternion(this.frame);
     pose.look = this.lookNow();
+    pose.nod = this.nod;
     pose.left = this.holdOf(0, this.left);
     pose.right = this.holdOf(1, this.right);
     smith.pose(dt, pose);
@@ -158,8 +165,8 @@ export class SmithLife {
         tool.way(way);
         this.forge.worldToLocal(gap.copy(fists[i ? 1 : 0])).sub(tool.point(grip.along, this.gaze));
         gap.addScaledVector(way, -gap.dot(way));
-        gap.multiplyScalar(Math.min(1, 0.09 / Math.max(1e-6, gap.length())));
-        if (held.share > 0) held.off.lerp(gap, smooth(held.share)); else held.off.multiplyScalar(Math.exp(-9 * dt));
+        gap.multiplyScalar(tool.still ? 0 : Math.min(1, 0.06 / Math.max(1e-6, gap.length())));
+        if (held.share > 0) held.off.lerp(gap, smooth(held.share) * (1 - Math.exp(-14 * dt))); else held.off.multiplyScalar(Math.exp(-9 * dt));
       } else held.off.multiplyScalar(Math.exp(-9 * dt));
       held.by = i;
       tool.node.position.copy(tool.at).add(held.off);
@@ -185,8 +192,8 @@ export class SmithLife {
     if (!grip) return null;
     const out = this.holds[i];
     if ('tool' in grip) {
-      grip.tool.point(grip.along, out.at);
-      grip.tool.way(out.dir);
+      grip.tool.point(this.reached(i, grip), out.at);
+      if (grip.across) grip.tool.side(out.dir); else grip.tool.way(out.dir);
     } else {
       out.at.copy(grip.at);
       out.dir.copy(grip.dir);
@@ -194,15 +201,31 @@ export class SmithLife {
     out.key = 'tool' in grip ? `${grip.tool.node.name} ${grip.along}` : 'at';
     out.r = grip.r;
     out.elbow = grip.elbow;
+    out.open = 'tool' in grip ? false : grip.open;
     this.forge.localToWorld(out.at);
     out.dir.applyQuaternion(this.frame).normalize();
     return out;
+  }
+
+  /** How far up `grip`'s tool his hand is: where it's told, or slid along it toward where his arm reaches it. */
+  private reached(i: 0 | 1, grip: Grip): number {
+    if (!grip.slide) return (this.slid[i] = grip.along);
+    const { shoulderL, shoulderR } = this.smith.joints, { gaze, way, gap } = this;
+    this.forge.worldToLocal((i ? shoulderR : shoulderL).getWorldPosition(gaze));
+    grip.tool.way(way);
+    // (the stretch of it within his reach is `half` either side of its nearest to his shoulder)
+    const near = gap.subVectors(gaze, grip.tool.at).dot(way), off = gap.addScaledVector(way, -near).length();
+    const half = Math.sqrt(Math.max(0, REACH * REACH - off * off));
+    const to = clamp(clamp(grip.along, near - half, near + half), ...grip.slide);
+    if (this.slid[i] === 0 || Math.abs(this.slid[i] - to) > 0.5) this.slid[i] = to;
+    return (this.slid[i] += (to - this.slid[i]) * (1 - Math.exp(-10 * this.dt)));
   }
 
   // --- the pieces his errands are made of ----------------------------------------------------------------------------
 
   /** `tool` left lying where `at` says. */
   private rest(tool: Tool, { at, up, face }: { at: Vec3; up: Vec3; face: Vec3 }): void {
+    tool.still = true;
     tool.to(at, laid(up, face, this.q), this.dt);
   }
 
@@ -220,6 +243,7 @@ export class SmithLife {
 
   /** `tool` carried before him: at (x, y, z) of his own frame, laid `up` and `face` of it. */
   private carry(tool: Tool, x: number, y: number, z: number, up: Vec3, face: Vec3): void {
+    tool.still = false;
     tool.to(this.mine(x, y, z), laid(this.mineWay(up.x, up.y, up.z), this.mineWay(face.x, face.y, face.z), this.q), this.dt);
   }
 
@@ -355,6 +379,7 @@ export class SmithLife {
     const lay = (): void => {
       flat.set(0, Math.cos(roll), -Math.sin(roll));
       guard.copy(face).addScaledVector(out, drawn);
+      blade.still = true;
       blade.to(guard, laid(out, flat, this.q), this.dt);
     };
     this.look = face;
@@ -371,9 +396,10 @@ export class SmithLife {
       // (his fist rises before him and back as his elbow folds)
       grip.copy(face).add(V(0, 0.012 + HAMMER.face, 0)).addScaledVector(level, -HAMMER.head);
       grip.add(V(-0.1 * up, 0.46 * smooth(up) + 0.05 * Math.sin(up * Math.PI), -0.15 * up));
+      hammer.still = up < 0.4;
       hammer.to(grip, laid(handle, V(0, 0, 0).crossVectors(down, handle), this.q), this.dt);
     };
-    hammer.ease(0.45);
+    hammer.ease(0.5, 0.05);
     yield* this.act(0.5, (s) => { this.settle(0.26, -0.2 * s, 0.03); lay(); swing(0.72 * smooth(s)); });
     const blows = side * 2;
     for (let k = 0; k < blows; k++) {
@@ -392,7 +418,7 @@ export class SmithLife {
         lay();
         swing(Math.max(0, up));
         this.body.brisk = p < falls ? 1.1 : 3;
-        this.settle(0.24 + 0.17 * (1 - up), 0.05 - 0.24 * up, 0.025 + 0.045 * (1 - up), -0.03 * up);
+        this.settle(0.2 + 0.23 * (1 - up), 0.12 - 0.42 * up, 0.02 + 0.06 * (1 - up), -0.06 * up);
         if (p >= 0.995 && !struck) {
           struck = true;
           this.tell.blow(face, blade.heat);
@@ -403,7 +429,7 @@ export class SmithLife {
     }
     // the hammer laid back on the heel, the blade drawn clear of it
     this.body.brisk = 1;
-    hammer.ease(0.6);
+    hammer.ease(0.6, 0.1);
     const last = drawn;
     yield* this.act(0.62, (s) => { this.settle(0.28, -0.02, 0.03); drawn = last + (long() * 0.78 - last) * smooth(s); lay(); this.rest(hammer, HAMMER_REST); });
     this.tell.set(HAMMER_REST.at);
@@ -440,6 +466,7 @@ export class SmithLife {
       up.set(0.12 + Math.sin(stir) * 0.05, Math.cos(tilt), -Math.sin(tilt) + Math.cos(stir * 0.7) * 0.03).normalize();
       // (the point's way: down the tub's middle from over the water)
       guard.set(x + Math.sin(stir) * 0.03, 0.93 - 0.79 * deep, z + 0.03).addScaledVector(up, BLADE.long);
+      blade.still = false;
       blade.to(guard, laid(up, side, this.q), this.dt);
     };
     blade.ease(0.7);
@@ -467,7 +494,7 @@ export class SmithLife {
 
   /** At the bench: the blade laid down, a hilt slid up its tang and knocked home. */
   private* fitHilt(): Work {
-    const { blade, hilt } = this.things, top = BENCH.high + 0.009;
+    const { blade, hilt } = this.things, top = BENCH.high + BENCH.blocks;
     yield* this.walk(MARKS.bench, [1.35, 0.35]);
     this.doing = 'bench';
     this.bring = null;
@@ -484,6 +511,7 @@ export class SmithLife {
     const on = V(0, 0, 0), way = V(...lies.up.toArray()).normalize(), turn = new Quat();
     const slide = (off: number, twist = 0): void => {
       on.copy(lies.at).addScaledVector(way, off);
+      hilt.still = true;
       hilt.to(on, laid(way, V(Math.sin(twist), Math.cos(twist), 0), turn), this.dt);
     };
     hilt.ease(0.5);
@@ -527,10 +555,11 @@ export class SmithLife {
     const a = 0.86, out = V(0, Math.sin(a), -Math.cos(a)), touch = V(x, axle, z).addScaledVector(out, r + 0.005), way = V(-1, 0.03, 0.02).normalize();
     const guard = V(0, 0, 0), flat = V(0, 0, 0);
     this.look = touch;
-    let far = 0.2;
+    let far = 0.12;
     const lay = (off: number, side: number): void => {
       guard.copy(touch).addScaledVector(out, off).addScaledVector(way, far);
       flat.copy(out).addScaledVector(V(0, Math.cos(a), Math.sin(a)), 0.2 * side).multiplyScalar(side);
+      blade.still = true;
       blade.to(guard, laid(way, flat, this.q), this.dt);
     };
     blade.ease(0.7);
@@ -543,7 +572,7 @@ export class SmithLife {
       }
       yield* this.act(0.15, (s) => { lay(0.07 * (1 - s), side); this.treadle(); });
       yield* this.act(3.1, (s, t) => {
-        far = 0.36 - 0.22 * Math.cos(s * Math.PI * 4);
+        far = 0.29 - 0.17 * Math.cos(s * Math.PI * 4);
         lay(0, side);
         this.treadle();
         this.settle(0.33 + 0.02 * Math.sin(t * 5.6), 0.08 * Math.cos(s * Math.PI * 4), 0.035 + 0.008 * Math.sin(t * 5.6));
@@ -552,10 +581,12 @@ export class SmithLife {
       });
       yield* this.act(0.15, (s) => { lay(0.07 * s, side); this.treadle(); });
     }
+    // (up and off the stone before he turns with it)
+    yield* this.act(0.3, (s) => { lay(0.07 + 0.16 * smooth(s), -1); this.settle(0.2, 0, 0.02); });
     this.left = null;
     blade.ease(0.6);
     this.look = null;
-    this.bring = () => this.carry(blade, -0.24, 1.08, 0.36, V(0.1, -0.3, -1), V(0.3, 1, 0));
+    this.bring = () => this.carry(blade, -0.26, 1.1, 0.3, V(0.12, -0.9, -0.5), V(1, 0, 0.2));
     yield* this.act(0.3, () => { this.settle(0.1); this.bring!(); });
   }
 
@@ -612,19 +643,40 @@ export class SmithLife {
     this.look = null;
   }
 
-  /** The back of his right wrist across his brow, a long breath out. */
+  /** The heat got to him: his forearm drawn across his brow from one temple to the other, his head turned along it, the
+   *  sweat flicked off his fingers, and his shoulders let down with a long breath out. */
   private* wipeBrow(): Work {
+    yield* this.walk(MARKS.rest);
     this.doing = 'brow';
-    const at = V(0, 0, 0), dir = V(0, 0, 0);
-    this.right = { at, dir, r: 0.03, elbow: 1 };
-    yield* this.act(2.2, (s) => {
-      const across = Math.sin(clamp((s - 0.25) / 0.5, 0, 1) * Math.PI - Math.PI / 2);
-      this.mine(-0.02 + across * 0.09, 1.665, 0.2, at);
-      dir.copy(this.mineWay(0.3, 1, 0.25));
-      this.settle(-0.04, 0.05, 0.01, 0.04);
+    const at = V(0, 0, 0), dir = V(0, 1, 0), brow = V(0, 0, 0), side = V(0, 0, 0);
+    this.look = V(0, 0, 0);
+    this.right = { at, dir, r: 0.03, elbow: 1.25, open: true };
+    // (his wrist kept off the skin by its own thickness, wherever his head goes; a breath's room before and after)
+    const along = (az: number, off: number): void => { this.forge.worldToLocal(this.smith.brow(az, 0.047 + off, at)); };
+    const ahead = (down: number): Vec3 => this.mine(-0.05, 1.5 - down, 1.4, this.look!);
+    yield* this.act(0.75, (s) => { along(0.5, 0.05 * (1 - smooth(s))); ahead(0.35 * s); this.nod = 0.12 * smooth(s); this.settle(0.05 + 0.05 * s, 0.1, 0.02, 0.05); });
+    yield* this.act(0.95, (s) => {
+      const k = smooth(s);
+      along(0.5 - 1.55 * k, 0);
+      ahead(0.35);
+      this.nod = 0.12 + 0.05 * Math.sin(s * Math.PI);
+      this.settle(0.1 - 0.06 * k, 0.1 - 0.3 * k, 0.02, 0.05 - 0.09 * k);
+    });
+    // off his temple, out and down past his side, and a flick at the end of it
+    brow.copy(at);
+    yield* this.act(0.5, (s) => {
+      const k = smooth(s);
+      this.mine(-0.52, 0.98 + 0.05 * Math.sin(s * 9), 0.26, side);
+      at.lerpVectors(brow, side, k).add(this.mineWay(-0.14 * Math.sin(s * Math.PI), 0, 0.12 * Math.sin(s * Math.PI)));
+      this.nod = 0.12 * (1 - k);
+      ahead(0.35 * (1 - k));
+      this.settle(0.04, -0.2 + 0.1 * k, 0.01, -0.04);
     });
     this.right = null;
-    yield* this.act(0.4, () => this.settle(0.04));
+    this.look = null;
+    // a long breath: up through his chest, and let go
+    yield* this.act(1.5, (s) => { this.nod = -0.1 * Math.sin(Math.min(1, s * 1.7) * Math.PI); this.settle(s < 0.45 ? -0.07 : 0.07, 0, 0.005 + 0.02 * smooth(s), 0); });
+    this.nod = 0;
   }
 
   /** Two shovels of coal from the bin onto the fire. */
@@ -633,53 +685,68 @@ export class SmithLife {
     yield* this.walk(MARKS.coal, [-1.5, 0.35]);
     this.doing = 'coal';
     const heap = V(COAL.x + 0.02, 0.56, COAL.z + 0.2);
-    const top = V(0, 0, 0), aim = V(0, 0, 0), way = V(0, 0, 0);
+    const top = V(0, 0, 0), aim = V(0, 0, 0), way = V(0, 0, 0), a = V(0, 0, 0), b = V(0, 0, 0);
     // (laid by its two ends: the grip at `top`, the scoop toward `aim`, its hollow up)
-    const lay = (face = V(0, 1, 0.0)): void => { way.subVectors(top, aim).normalize(); shovel.to(top, laid(way, face, this.q), this.dt); };
-    this.right = { tool: shovel, along: -0.03, r: SHOVEL.r, elbow: 0.35 };
+    const lay = (face = V(0, 1, 0.0)): void => { shovel.still = false; way.subVectors(top, aim).normalize(); shovel.to(top, laid(way, face, this.q), this.dt); };
+    this.right = { tool: shovel, along: SHOVEL.bar, r: SHOVEL.r, elbow: 0.45, across: true };
     this.look = SHOVEL_REST.at;
-    yield* this.act(0.5, () => { this.settle(0.16, -0.1, 0.02); this.rest(shovel, SHOVEL_REST); });
-    this.left = { tool: shovel, along: SHOVEL.low, r: SHOVEL.r, elbow: 0.2 };
+    yield* this.act(0.7, () => { this.settle(0.14, -0.12, 0.02); this.rest(shovel, SHOVEL_REST); });
+    this.left = { tool: shovel, along: SHOVEL.low, r: SHOVEL.r, elbow: 0.75, slide: [-0.62, -0.2] };
+    // where it's drawn back to dig, in the heap, carried across him, and sent in at the fire's mouth
+    const poised = (): void => { this.mine(-0.21, 1.17, 0.2, top); aim.copy(heap).add(V(0, 0.2, 0.3)); };
+    const held = (): void => { this.mine(-0.3, 1.04, 0.3, top); this.mine(0.5, 0.94, 0.98, aim); };
+    const swing = (secs: number, from: () => void, to: (s: number) => void, each: (s: number) => void): Work => this.act(secs, (s) => {
+      from();
+      a.copy(top);
+      b.copy(aim);
+      to(s);
+      const k = smooth(s);
+      top.lerpVectors(a, top, k);
+      aim.lerpVectors(b, aim, k);
+      each(s);
+    });
     for (let k = 0; k < 2; k++) {
       this.look = heap;
-      shovel.ease(0.6);
-      const back = (): void => { this.mine(-0.26, 0.98, 0.04, top); aim.copy(heap).add(V(0, 0.16, 0.34)); };
-      yield* this.act(0.65, () => { back(); lay(); this.settle(0.3, -0.24, 0.06); });
+      shovel.ease(0.75);
+      yield* this.act(0.8, (s) => { poised(); lay(); this.settle(0.22, -0.3 - 0.1 * s, 0.05); });
       let bit = false;
-      yield* this.act(0.42, (s) => {
-        const in_ = Math.sin((s * Math.PI) / 2);
-        back();
-        top.lerp(this.mine(-0.2, 0.98, 0.08), in_);
-        aim.lerp(V(heap.x, heap.y - 0.05, heap.z - 0.12), in_);
+      // (driven in off his back leg, then levered up with the load on it)
+      const dug = (): void => { this.mine(-0.19, 1.02, 0.3, top); aim.set(heap.x, heap.y - 0.05, heap.z - 0.1); };
+      yield* swing(0.4, poised, dug, (s) => {
         lay();
-        this.settle(0.32 + 0.16 * in_, -0.26, 0.06 + 0.05 * in_);
-        if (s > 0.6 && !bit) { bit = true; this.tell.scoop(heap); load.visible = true; }
+        this.body.brisk = 1.6;
+        this.settle(0.26 + 0.2 * s, -0.4 + 0.12 * s, 0.05 + 0.07 * s);
+        if (s > 0.7 && !bit) { bit = true; this.tell.scoop(heap); load.visible = true; }
       });
-      const held = (): void => { this.mine(-0.3, 1.0, 0.03, top); this.mine(0.16, 0.9, 1.0, aim); };
-      shovel.ease(0.5);
-      yield* this.act(0.5, () => { held(); lay(); this.settle(0.12, -0.05, 0.03); });
-      this.bring = () => { held(); lay(); };
+      this.body.brisk = 1;
+      yield* swing(0.45, dug, () => { this.mine(-0.22, 1.0, 0.27, top); aim.copy(heap).add(V(0, 0.32, 0.12)); }, () => { lay(); this.settle(0.24, -0.26, 0.07); });
+      shovel.ease(0.7);
       this.look = null;
+      this.bring = () => { held(); lay(); };
+      yield* this.act(0.5, () => { this.settle(0.08, -0.12, 0.03); this.bring!(); });
       yield* this.walk(MARKS.stoke);
       this.doing = 'stoke';
       this.bring = null;
-      const mouth = V(HEARTH.fire.x, 1.14, HEARTH.fire.z);
+      const mouth = V(HEARTH.fire.x, 1.12, HEARTH.fire.z);
       this.look = mouth;
       let threw = false;
-      yield* this.act(0.7, (s) => {
-        // (drawn back a little, then sent in and tipped)
-        const go = s < 0.35 ? -0.35 * smooth(s / 0.35) : -0.35 + 1.35 * smooth((s - 0.35) / 0.4), tip = clamp((s - 0.6) / 0.3, 0, 1);
-        held();
-        top.lerp(this.mine(-0.25, 1.08, 0.12), Math.max(0, go)).add(this.mineWay(0, 0, Math.min(0, go) * 0.2));
-        aim.lerp(mouth, clamp(go, 0, 1));
-        lay(V(Math.sin(tip * 1.5) * 0.9, Math.cos(tip * 1.5), 0));
-        this.settle(0.12 + 0.3 * Math.max(0, go), -0.1 + 0.25 * Math.max(0, go), 0.03);
-        if (s > 0.66 && !threw) { threw = true; load.visible = false; this.tell.stoke(mouth); }
+      // (swung back past his hip, his weight with it; then in, his hips leading, tipped over as it stops, and drawn out)
+      const drawn = (): void => { this.mine(-0.33, 1.03, 0.24, top); this.mine(0.3, 0.98, 1.05, aim); };
+      const sent = (): void => { this.mine(-0.2, 1.12, 0.42, top); aim.copy(mouth); };
+      yield* swing(0.45, held, drawn, (s) => { lay(); this.settle(0.02, -0.12 - 0.22 * s, 0.05); });
+      yield* swing(0.36, drawn, sent, (s) => {
+        const tip = smooth(clamp((s - 0.65) / 0.35, 0, 1));
+        lay(V(Math.sin(tip * 1.3) * 0.9, Math.cos(tip * 1.3), 0));
+        this.body.brisk = 1.8;
+        this.settle(0.1 + 0.3 * s, -0.36, 0.05);
+        if (s > 0.82 && !threw) { threw = true; load.visible = false; this.tell.stoke(mouth); }
       });
-      shovel.ease(0.5);
+      this.body.brisk = 1;
+      yield* this.act(0.22, (s) => { sent(); const tip = 1.3 + 0.25 * Math.sin(s * Math.PI * 2); lay(V(Math.sin(tip) * 0.9, Math.cos(tip), 0)); this.settle(0.4, -0.36, 0.05); });
+      shovel.ease(0.75);
       this.look = null;
       this.bring = () => { held(); lay(); };
-      yield* this.act(0.3, () => this.bring!());
+      yield* this.act(0.55, () => { this.settle(0.1, -0.1, 0.02); this.bring!(); });
       yield* this.walk(MARKS.coal);
       this.doing = 'coal';
       this.bring = null;
