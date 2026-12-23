@@ -27,7 +27,7 @@ import { textField, type FieldInput } from './field';
 import { isSlider, isTicked, slider, tickBox } from './formControls';
 import { isScrolling, scrolls } from './scroll';
 import { scrollBar } from './scrollBar';
-import { collapseFlow, fitText, flowOf } from './sheetFlow';
+import { collapseFlow, fitSaid, fitText, flowOf } from './sheetFlow';
 import { sizeMoving, uiScales } from '../scale';
 import { BODY, SKIPPED, aroundKey, isText, now, ownKey, whole, type Gathered, type Mark, type Rule, type Sheet,
   type SheetText } from './sheetRules';
@@ -703,7 +703,7 @@ export class SheetTree implements Forwarded {
     if (style.lift) this.lift(node, round, style.box.display !== 'none');
     if (node.hits) style.look.hits = true;
     const textLine = !(style.flex && element.children.length) && isText(element);
-    if (textLine) fitText(node, style.box);
+    const fitsWords = textLine && fitText(node, style.box);
     if (this.blocksDepth > 0 || style.blocks) flowOf(node, style.box, !!style.scrolls);
     if (isField(element)) Object.assign(style.box, fieldBox(element, style.text));
     const sized = this.hold?.sized.get(node);
@@ -739,8 +739,11 @@ export class SheetTree implements Forwarded {
       this.controlled.add(node);
     }
     else if (element.tagName === 'PRE') this.sayKept(node, style.text);
-    else if (textLine) this.sayText(node, style.text, style.after,
-      style.before, style.says);
+    else if (textLine) {
+      this.sayText(node, style.text, style.after, style.before, style.says);
+      // (a box held at its drawn size keeps it till the hold lets go)
+      if (fitsWords && !sized) fitSaid(node, style.box);
+    }
     else {
       // (its words gone, the line that said them silenced: a text emptied, `.sd-said` as the study's menu opens, kept
       // saying what it last said)

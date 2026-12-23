@@ -75,6 +75,9 @@ export const AI_HERO = {
   /** the range a ranged hero keeps from the foes (m), and how near one may come before it backs off */
   keeps: 9,
   tooNear: 4,
+  /** a ranged hero backing off at a level that picks: of this many ways round him, the one whose spot this far on (m)
+   *  leaves the nearest foe farthest, the way he's going kept unless another leaves this much more (m) */
+  backOff: { ways: 12, look: 4, keep: 0.7 },
   /** a hero held where it is for this long (s), going nowhere, steps aside a while */
   stuckAfter: 0.8,
   stepAside: 0.7,
@@ -90,8 +93,17 @@ export const AI_HERO = {
   guardBelow: 0.6,
   /** how long a channel is held past its opening (s, give or take a fifth) */
   channelFor: 1.2,
-  /** the least foes an area attack must take for a level that picks to use it */
+  /** the least foes an area attack must take, or a beam pass through, for a level that picks to use it (Void Lance
+   *  deals each foe in it 129 a second, its opening counted, and drinks Energy; bolts and their splinters deal 233
+   *  among three foes for none) */
   areaFor: 3,
+  /** how many foes more than a blow would strike a spin must take, for the same: it deals each no more a second than a
+   *  blow does, comes up to speed first, and he loses more Health in it (one more was no better than his blows) */
+  spinFor: 2,
+  /** a melee hero at a level that picks swings where his blow strikes the most foes, his own among them: this many
+   *  `turns` tried either side of his foe's way, out to this share of half the blow's arc (`most`: at its very edge an
+   *  aim a little off missed his own, and he no longer saw that foe's blow coming) */
+  swing: { turns: 5, most: 0.7 },
   /** how much better (m nearer, or its worth in a level's picking) another foe must be to be fought instead */
   keepFoe: 2,
   /** a crowd a hero up close steps out of: this many foes or more within `near` m of him */

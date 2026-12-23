@@ -738,6 +738,7 @@ function groupServerGone(): void {
   if (G.mode === 'run' && G.run) {
     fightServer.group = '';
     fightHandedOn(leads);
+    aiHeroesHandedOn(leads, d.seed);
     if (leads && d.mobs?.length) resumePossessions();
     if (leads) roomEvent('group-took-over');
     chatNote(leads ? 'The fight server left: your game runs this fight now.' : 'The fight server left: your group\'s leader runs this fight now.');
@@ -778,6 +779,8 @@ function aiFightHandedOn(gone: string): boolean {
   expedition.role = leads ? 'host' : 'guest';
   fightHandedOn(leads);
   aiHeroesHandedOn(leads, d.seed);
+  // (the foes the rest of the team steers are theirs still: untold, each thought for itself again with its player on it)
+  if (leads) resumePossessions();
   netLog(leads ? 'the mob team\'s leader left: this game runs the AI heroes\' fight' : 'the mob team\'s leader left: its next runs the fight');
   chatNote(leads ? 'The mob team\'s leader left: your game runs this fight now.' : 'The mob team\'s leader left: the next of the team runs this fight now.');
   hooks.changed();

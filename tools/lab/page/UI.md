@@ -15,6 +15,9 @@ place, never at the end.
   game: the bar's pieces wanted at the narrow row's scale were let go as the row was given back, and the wait for
   every piece never ended (`allCome` in `src/ui/barPieceStore.ts`). A page hung so says nothing: the check's
   steps were found by beacons to a listener (`navigator.sendBeacon`), which leave the page though it never yields.
+- `kitSaidAnew.ts`: `lab kit`'s line said anew reads its height from an `onFrame` of its own, within the frame: read
+  after it, main's fault was never seen, the kit having laid the line again by then. A canary's problem starts with
+  the canary's name and a colon (`said:`), or `kitHere` counts it as missed.
 - `minimapBesideBag.ts`, `uiStates/bagMinimap.ts`: the minimap with the bag open on a desktop, in the village
   (`bagMinimap`) and between waves (`gearBetween`), read where the engine draws it against `.menu-right`: beside
   the panel, inside the window, and its glide with motion let run, the bag shut and opened by the state's own toggle
@@ -40,14 +43,34 @@ place, never at the end.
   lent 4080 laptop, as any hero, and failed run after run with the map inside its round (now at most 3%, the world
   up to 6%; the canary 64 to 66% in the village, 9% in the crypt against its 0). Planted at both reads, the grown
   village's meadow reads near the grass behind it, 23 to 29% changed, and the crypt's flagstones 8% off its floor.
+- `newsAhead.ts`: `pauseNews` opens the menu with the newest build asked for afresh (`ANSWER_KEPT` at 0), as a player
+  does 30 s after the last time: its status line then changes in the frame the menu opens, which is when the columns
+  were worked out twice. It failed only in a long run, 30 s after a state had opened the menu, and passed alone.
+  The lines painted are judged by where each stands (`farHeld`), never by their count: held to no more closed than
+  open, the check passed with every one of the 233 painted both ways. The last line, unpainted, is given a narrower
+  column and must break its words for it (`farBroken`).
+- `newsFits.ts`: `pauseNews` fits What's new's list to a line of its first column within 0.3 px either way
+  (`columnsFit`): whether a column falls half a pixel over is the day's own lines' and the window's to say, and
+  `pauseNews` passed for days, then failed on every PC once three lines were added.
+- `pauseNews.ts`: the date clicked is one whose lines run on into the view, looked for by turning Older on
+  (`olderToRunningOn`): the entries are the game's own, and on Dec 22 the first turn ended with a day, so the check
+  failed on "no day runs on into the view" with nothing wrong. A date the pager hides is drawn one frame more as it
+  moves on, so only one hidden a frame ago and still drawn is a stray.
+- `textsWhole.ts`: every state counts the kit's texts shown that are blank (a problem) and those too tall for a slot
+  (drawn soft, a problem); its canary takes the tallest slot for 1 px, so every text shown must read too tall.
 - `ui.ts`: a state's held keys (`held.keys`) are in `lab.keysHeld` from its opening to its close, through its
   picture, its `page paints`, its digits and its check: held for the picture alone, the scores (Tab held) were
-  closed before anything read them, and `page paints: 0` passed over a board the page painted (#1295).
+  closed before anything read them, and `page paints: 0` passed over a board the page painted (#1295). A state that
+  throws has its watches (`lab.beforeFrame`) and its held keys taken off and the page's motion put back
+  (`leavingNothingOn.ts`): a chess state's watch on its camera, left on, threw in every state after it in the run, and
+  with motion left running `chessHome`'s camera still glided as it was held to stand. It's closed as it closes itself
+  too, and any window still up put away (`putStateAway`): `furnitureCredit` left the saves' window over Odo's shop and
+  its account signed in, and ten states after it failed on them.
 - `uiArmSkin.ts`: a bare forearm's skin against its hand's where they meet, the map open through his eyes: each
   one's pixels what hiding it changes in the plain frame, those within 40 pixels of the other's, skin bright
-  (not the runes' ink); its plain colour within 0.08 of the hand's (from the owner: "why does his forearm look like
-  he's wearing something"): the mage reads 0.03 and 0.02 apart, and its canary, the forearm's maps taken off (the
-  plain skin it had), 0.14 and 0.12. Its grain (its light's step to its neighbours over its light) is said, not
+  (not the runes' ink); its plain colour's median within 0.08 of the hand's (from the owner: "why does his forearm look like
+  he's wearing something"): the mage reads 0.06 and 0.07 apart, and its canary, the forearm's maps taken off (the
+  plain skin it had), is past it. By the mean, the crease at the thumb's root read as another skin. Its grain (its light's step to its neighbours over its light) is said, not
   judged: in the hands' skin 0.52 to 0.75 of the hand's from run to run (the hand's nails and creases add to its
   own), in the plain skin 0.40 and 0.45. Judged where the forearm is bare alone (`userData.armSkin`).
 - `uiBars.ts`: the bottom bar as a fight leaves it (`barsBusy`, `barsBusyTouch`): the health set by the lab's own
@@ -225,9 +248,8 @@ place, never at the end.
   `ui --states pausePerformance --ab` stopped on main's side at a null. A state added while the lab's server was up was left out of its `--states`
   without a word (the server had read the folder as it started): the folder is in the server's stamp now
   (`node/codeStamp.mjs`), so the next command restarts it.
-- `uiPerfAsk.ts`, `uiStates/decisionTouch.ts`: a canary's plant must land where it's judged: the prompt's moved to the window's top, onto the choice (moved down to the middle it left the choice on a 1080 screen, and went unseen on main), and the choice's padding is planted and judged on a short screen alone. The game's own slow stretch (`recorder.pending()`) puts away a prompt asked for another, so `openPerfAsk`
-  lets it go first (`recorder.release()`): after the fight's states the prompt was put away the frame it came. The canary's top is written as `consent.ts` writes it, `calc(Npx / var(--ui, 1))`, the one form `toastSheet.ts`
-  reads, and read a few frames on. Its buttons are read where the engine draws them (`buttonRead`): their height,
+- `uiPerfAsk.ts`, `uiStates/decisionTouch.ts`: a canary's plant must land where it's judged: the prompt's takes no heed of the choice, so it stands on it (`PERF_ASK_PLACE.clearsChoice`; moved down to the middle it left the choice on a 1080 screen, and went unseen on main), and the choice's padding is planted and judged on a short screen alone. The prompt is up before the choice opens, the order a slow fight's end brings them in: opened after it, as it was, the second it lay over Bank went unread. The game's own slow stretch (`recorder.pending()`) puts away a prompt asked for another, so `openPerfAsk`
+  lets it go first (`recorder.release()`): after the fight's states the prompt was put away the frame it came. Its buttons are read where the engine draws them (`buttonRead`): their height,
   their box inside the prompt's, and their words' boxes inside theirs (`wordsSpill`). Read
   off the page's out-of-sight copy, every reading was the copy's. A button's words are a line of runs kept whole and
   centred, so a label too long is neither wrapped nor squeezed: the canary's (Not now, four times over) stood one
@@ -300,6 +322,19 @@ place, never at the end.
   the table goes back to its place, the stored drawers and the chosen floor are kept, and what's kept passes
   `problem`; its canary refuses a failing plan whole (`READ_LAYOUT.pieceByPiece` off), as it was.
 - `uiStates/bagBar.ts`: the canary is planted and looked for only where the bar is the bag's (`barLayout`).
+- `uiStates/cardWarTable.ts`: the page is given back to the mouse after the map marker's tap (`mouseBack`): in touch
+  mode the rules' two buttons are a finger tall, and the first challenge measured so read the rules 6.7 px off every
+  later one's, the mouse having taken the page out of it meanwhile. A move says which part over the rules grew, and at
+  which challenge.
+- `uiStates/chess.ts`, `uiStates/chessReach.ts`: `closeChess` presses Escape twice and says where each led: since a
+  finished game goes back to the choice of opponents, one Escape left the panel open as he was carried out, its camera
+  held, and `chessReach` waited for first person in vain. `chessReach` holds a pawn over a8 for 480 frames (a
+  glance comes within 7 s) and reads how far his head turns from it and his thumb slides on it: what he does
+  meanwhile hung on when the check looked, so `chessHollis`, whose start waits for a recording to load, failed on
+  some runs and passed on others. Its canary lets him glance as he did (39 degrees).
+- `uiStates/chessDrag.ts`: a tap is let go where it was pressed (`PRESSED_AT`, a piece's own height over its square).
+  Let go at the board's height it was over 5 px off from the top view, a drag onto its own square, which puts the
+  king down again: castling by two taps failed, and the board left open failed the states after it.
 - `uiStates/coopOpenRoom.ts`: a room opened from Play together as a player opens it, each step read off the whole
   screen frame by frame (`switchesShown`): Create room, the room opening, open, left. The session is set as the
   room's would be and the dialog rendered as its events render it, no relay asked. Opening and leaving a room
@@ -348,6 +383,9 @@ place, never at the end.
   (`attrsHealed`: the heal let go as it stands, its icon gone, which it should). The planted part
   is three lines in a `div`, so the kit makes it as boxes (an element of words alone is one line, and its
   rewrite takes no panel away). Its canary turns `KIT_ADOPT` off, which every state must catch.
+- `uiStudyCards.ts`, `uiStates/studyCards.ts`: each card that comes by itself at the top's middle shown over a study's
+  tracker, the report's prompt asked for as the game asks and the others by their class. A new one joins the game's
+  `TOP_CARDS`. `uiStates/cardsTogether.ts` shows every two of them at once: none over another, both in the window.
 - `uiTouch.ts`: after each state closes, `ui.ts` gives the mouse back (`mouseBack`: a move that moves, out of
   touch mode): a touch state left the game in touch mode, and the states after it read the touch layout, the
   skill bar hidden.
@@ -393,6 +431,14 @@ place, never at the end.
   the line from its tip to the eye (the sheet's node's origin), the open frames' worst at most 50 degrees: capped at
   0.7 rad of roll the nails stood 84 to 90 degrees off, the owner's "nails pointing in the proper direction"; now 12
   to 29. Its canaries are planted as tunables (`plantedFound`), each set back after its read; the nail's is that cap.
+- `uiVillageMapResized.ts`: a window resized with the map open is the game's to follow (`laidAtScale` in
+  `src/ui/villageMap.ts`). `villageMap` once read its names up to 56 px off for another reason: the state before it had
+  a screen of its own, and the window's change of size arrived as the map opened (`windowStands.ts`).
+- `uiVillageMapRims.ts`: the rim is read with the moment frozen (`momentDrawn`: the frame drawn again with nothing
+  moved on), with the panels, without them and without them again. Read across two frames, the grass that had moved in
+  between counted as the paper's rim. A point counts only where a point 3 px beside it, across the rim, changes less:
+  the sheet's soft shade on a signboard close behind it read as a line along 7% of the rim. A read over the limit is
+  pictured close up (`rimPairs`).
 - `uiVillageMapSheet.ts`: the map's parchment read off the engine's frame, its share of the sheet's box (the
   fixed map about 30%, the bare one 3%: the grass under it), read standing (walked with, it's seen through). The
   check read the names alone and passed while the map opened with no sheet (#1257). Its canary empties the
@@ -402,7 +448,8 @@ place, never at the end.
   off the page's style it agreed, the kit being what hadn't followed it. A player's report of a second map under
   the map was reproduced only by the owner's way, M pressed again and again from above; one clean open and close
   shows it too once the drawn opacity is read. The rim's read is `uiVillageMapRims.ts`'s, taken over the shoulder
-  where the fault shows (from above 0.3% of the rim's points differ, under its limit). Its canaries:
+  where the fault shows, from `RIM_STAND`, the far wood beyond the sheet: where the page had left him, by the
+  campfire, a signpost stood before the camera, and the canary read hardly more than the plain sheet. Its canaries:
   `MAP_FOLLOWED.onItsWay` off, and `paperCutAt(0)`.
 - `uiVillageMapWrist.ts`: a bare forearm's skin at the hand's rim (`WRIST_TOP`) as drawn, read where the
   triangles' edges cross the rim's height (the tube's rings lie either side of it), against where the drawn hand's
@@ -411,6 +458,15 @@ place, never at the end.
   its bones in their own world, before the mesh's matrix (through his eyes the arms' view), and a mesh is one whose
   points a `bare` joint carries: a skeleton is shared, and every mesh on it names them. A hero with a cuff or a wrap
   over each wrist says so and reads nothing.
+- `uiVillagerChess.ts`: a level of the Wisp's is looked up at each click (`stopsNow`): the picker is made anew as the
+  panel is drawn again, and a click on the one before it picked nothing ("Missing Wisp score 900" on some runs).
+- `uiVillagerChess.ts`: the way to the seat is asked for before he walks it (`wayToSeat`): with none the walk goes
+  straight at the chair, and all the run said was "Odo lost seat" 2 s later. Its canary turns the rooms' second look
+  off (`CLOSER` in `src/world/walkPath.ts`), and Odo's seat must read as having no way to it.
+- `uiVillagerChess.ts`: the villager's hand is followed home as he lets the piece go, in `open`: it takes 46 frames.
+  Followed in `close`, it was home before the check looked, once `lab ui` read more of a state in between ("Skipped
+  hand return"). A villager's goodbye is told by its recording: it is a scene of its own since the villagers walk back
+  as they say it, and asked for as the `chess` scene's it was never found.
 - `uiWorldWheel.ts`, `uiStates/worldWheel.ts`: the wheel turned three notches in over the world, from above in the
   village, at the screen's middle and left of the hero, after the pause menu has opened and closed: the zoom must
   come in by a fifth. From #1557 the closed menu was laid out unseen at opacity 0, and the engine placed its What's

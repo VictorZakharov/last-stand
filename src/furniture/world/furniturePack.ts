@@ -5,7 +5,7 @@
 // the shop's portraits' with them), a photo-made map by its recipe and repeat (`pbrMaterialMaps`). Any other is
 // sent once as a bitmap, by a hash of its pixels, and kept by that on the page (furniture/world/furnitureUnpack.ts). The
 // worker imports this as it first builds (it loads the builders): a return reads its packs back without either.
-import { LitMaterial, Mesh, type Box3, type EulerOrder, type Geometry, type Material, type Node, type Texture } from '../../engine/api/index.ts';
+import { LitMaterial, Mesh, type Box3, type Geometry, type Material, type Node, type NodeTurn, type Texture, turnOf } from '../../engine/api/index.ts';
 import { FIELDS } from '../../engine/api/material/index.ts';
 import { mapRecipeOf, type MapRecipe } from '../../core/textures';
 import { kitKeyOf, type Paint } from './joinery/joineryKit';
@@ -17,10 +17,10 @@ type Indices = Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer>;
 export interface PackedNode {
   parent: number;
   name: string;
-  /** position (3), quaternion (4), scale (3) */
+  /** position (3), scale (3) */
   place: number[];
-  /** the order its turn is read in as angles (a bird's wing is turned YZX: unpacked as XYZ, its angles were others) */
-  order: EulerOrder;
+  /** its turn, its angles with their order (a bird's wing is turned YZX: unpacked as XYZ, its angles were others) */
+  turn: NodeTurn;
   visible: boolean;
   castShadow: boolean;
   receiveShadow: boolean;
@@ -139,8 +139,8 @@ export function packPiece(root: Node): PackedPiece {
     piece.nodes.push({
       parent: node.parent === root ? -1 : nodeIndex.get(node.parent!)!,
       name: node.name,
-      place: [...node.position.toArray(), ...node.quaternion.toArray(), ...node.scale.toArray()],
-      order: node.rotation.order,
+      place: [...node.position.toArray(), ...node.scale.toArray()],
+      turn: turnOf(node),
       visible: node.visible,
       castShadow: node.castShadow,
       receiveShadow: node.receiveShadow,

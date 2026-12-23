@@ -11,15 +11,19 @@ import { Vec3 } from './sceneApi.ts';
 import { boxOf, kitDrawsItself, seenOf } from './lab';
 import type { Frame, Lab, Pictured, Report } from './lab';
 import { NUMBER_COLORS } from '../../../src/data/balance';
+import { closeDialogs } from '../../../src/ui/dialogs';
 import { floatText } from '../../../src/ui/floaters';
 import * as overlay from '../../../src/ui/overlay/layer';
 import { hdrOutput } from './hdrOutput';
 import { digitsShown } from './digits';
 import { pagePaintCaught, pagePaints } from './pagePaints';
+import { textsWhole } from './textsWhole';
 import { STILL_KIT_CANARY, standsStill } from './uiStill';
 import { kitCost, wholeFrames } from './uiKitCost';
 import { asked, boxText, describe, runSetUp, settleAnimations } from './uiKit';
+import { leavingNothingOn } from './leavingNothingOn';
 import { mouseBack } from './uiTouch';
+import { windowStands } from './windowStands';
 import type { Found, Steps } from './uiKit';
 
 /** A state pictured: the name of its module in `uiStates/` (node/commands/ui.mjs lists them in their `order`). */
@@ -184,12 +188,17 @@ function stepSaid(state: UiState, step: string): void {
   void window.__labProgress?.(`${state}: ${step}`);
 }
 
+/** `lab ui`'s work on one state (`playState`), a state that throws leaving nothing of its own on. */
+export async function ui(lab: Lab, options: UiOptions): Promise<Report> {
+  return leavingNothingOn(lab, () => playState(lab, options), () => putStateAway(lab, options.state));
+}
+
 /**
  * `lab ui`, a state at a time, the lobby's before the run's (the session asks for each: a 4K screen's ten pictures
  * sent back at once were too much for the browser, which closed): `state` opened, pictured whole with its named
  * elements' and labels' boxes as shares of the window, and closed again.
  */
-export async function ui(lab: Lab, options: UiOptions): Promise<Report> {
+async function playState(lab: Lab, options: UiOptions): Promise<Report> {
   const { state } = options;
   const canary = !!options.canary;
   stepSaid(state, 'loading its steps');
@@ -204,6 +213,8 @@ export async function ui(lab: Lab, options: UiOptions): Promise<Report> {
   asked.canary = canary;
   asked.cost = options.cost;
   asked.reports = options.reports;
+  // (a state's own screen, or the first one again after the last state's)
+  await windowStands(lab);
   stepSaid(state, 'opening');
   await steps.open(lab);
   stepSaid(state, 'making the kit whole');
@@ -232,6 +243,7 @@ export async function ui(lab: Lab, options: UiOptions): Promise<Report> {
   const cursors = cursorsShown(canary);
   const page = pagePaints(state, canary);
   const digits = await digitsShown(lab, canary);
+  const whole = await textsWhole(lab, state, canary);
   for (const key of heldKeys) lab.keysHeld.delete(key);
   stepSaid(state, 'closing');
   await steps.close(lab);
@@ -240,13 +252,28 @@ export async function ui(lab: Lab, options: UiOptions): Promise<Report> {
   await mouseBack(lab);
   const after = steps.closed?.() ?? { lines: [], problems: [] };
   const lines = [...pictured.lines, ...found.lines, ...still.lines, ...after.lines, ...cursors.lines, page.line,
-    ...digits.lines];
+    ...digits.lines, ...whole.lines];
   const problems = [...found.problems, ...still.problems, ...after.problems, ...cursors.problems,
-    ...page.problems, ...digits.problems];
+    ...page.problems, ...digits.problems, ...whole.problems];
   const moments = [pictured.moment, ...extra, ...digits.moments];
   if (!canary) return { text: lines.join('\n'), problems, moments };
   const shared = sharedCanaries(state, cursors, digits, page.problems, still);
+  if (!whole.problems.some((problem) => problem.includes('too tall'))) {
+    shared.problems.push(`${state}: the canary's texts taller than their slots went unseen`);
+  }
   const own = steps.canary?.(found, state) ?? { lines: [], problems: [] };
   lines.push(...shared.lines, ...own.lines);
   return { text: lines.join('\n'), problems: [...shared.problems, ...own.problems], moments };
+}
+
+/** The state `state` closed after it threw, as it closes itself, and any window still up put away: the store credit's
+ *  check left the saves' window over Odo's shop and its account signed in, and ten states after it failed on them. */
+async function putStateAway(lab: Lab, state: string): Promise<void> {
+  try {
+    await (await stepsOf(state)).close(lab);
+  } finally {
+    closeDialogs();
+    await lab.step(2);
+    await mouseBack(lab);
+  }
 }

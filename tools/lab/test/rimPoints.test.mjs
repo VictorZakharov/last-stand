@@ -14,6 +14,12 @@ test('a rim is read a pixel apart along all but its ends', () => {
   }
 });
 
+test('a point says the way across its rim', () => {
+  const [first] = rimPoints([{ from: { x: 0, y: 7 }, to: { x: 100, y: 7 } }]);
+  assert.equal(Math.abs(first.across.x), 0);
+  assert.equal(Math.abs(first.across.y), 1);
+});
+
 test('every rim is read, whichever way it runs', () => {
   const across = { from: { x: 0, y: 0 }, to: { x: 100, y: 0 } };
   const back = { from: { x: 0, y: 100 }, to: { x: 0, y: 0 } };

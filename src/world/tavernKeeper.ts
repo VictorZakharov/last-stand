@@ -1393,7 +1393,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
       return { ...BODY0, bend: 0.35, look, left: mugHold(W(...at.toArray())), right: null };
     }
     stirred = 1;
-    if (Math.random() < 0.3) bubble();
+    if (G.arena.room === 'tavern' && Math.random() < 0.3) bubble();
     if (k < scrubTo) {
       // (the mug held up out of the water, its mouth to him, turned in his hand; the rag worked round inside its rim)
       const held = inWater.clone().add(V(0, 0.05, 0)), spin = (k - dipIn) * 14, a = t * 9;
@@ -1415,7 +1415,6 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   }
   /** A soap bubble rising off the tub's water and bursting, as he scrubs: only while the tavern is shown. */
   function bubble(): void {
-    if (G.arena.room !== 'tavern') return;
     const a = Math.random() * Math.PI * 2, r = Math.random() * TUB.r * 0.8;
     const w = W(backX + Math.cos(a) * r, BACK.top + TUB.water + 0.01, TUB.z + Math.sin(a) * r);
     particles.smoke.spawn({
@@ -1795,7 +1794,9 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
         // side angled down past his knee into the coals: crouched at it, his boots were in the fire and the poker ran
         // through his thigh, "it goes through his body again")
         const jab = 0.12 * Math.max(0, Math.sin(t * 2.6)) ** 2, grip = ahead(0.45 + jab, 0.95, -0.2), point = W(0.6 + 0.1 * Math.sin(t * 0.8), 0.28, -3.55);
-        if (jab > 0.11 && Math.random() < 0.3) particles.glow.spawn({ x: point.x, y: point.y + 0.1, z: point.z, vx: (Math.random() - 0.5) * 0.4, vy: 1.2 + Math.random(), vz: (Math.random() - 0.5) * 0.4, life: 0.8, size: 0.03, sizeEnd: 0, color: col(0xffa040, 1.6), colorEnd: col(0x601000, 0.2), gravity: -0.5, drag: 0.6 });
+        // (nothing of his drawn at random while he's out of sight: how far on he is in his work is the page's age, and
+        // his draws moved the rolls of the fight the player was in, so one fight wasn't the same twice: `lab aiheroes`)
+        if (jab > 0.11 && G.arena.room === 'tavern' && Math.random() < 0.3) particles.glow.spawn({ x: point.x, y: point.y + 0.1, z: point.z, vx: (Math.random() - 0.5) * 0.4, vy: 1.2 + Math.random(), vz: (Math.random() - 0.5) * 0.4, life: 0.8, size: 0.03, sizeEnd: 0, color: col(0xffa040, 1.6), colorEnd: col(0x601000, 0.2), gravity: -0.5, drag: 0.6 });
         return { crouch: 0.2, bend: 0.45, look: point, right: { at: grip, held: poker, r: 0.012, dir: point.clone().sub(grip).normalize() } };
       },
     }, walkTo(PLACES.poker), toolStep('poker', false), ...walkBack()],

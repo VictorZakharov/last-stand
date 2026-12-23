@@ -5,8 +5,10 @@
 // typed is drawn, its caret stands at the end of it. A dashed border (CSS's `border-style: dashed`): its top edge
 // lit on its dashes alone, about half of it. A box ruled on one side (a row's rule under it), stood half a pixel off
 // the screen's pixels: none of its rule's colour along its other sides, and a filled box stood so half lit along its
-// edges (VictorZakharov/last-stand#1298). Each with a canary: the text left unwrapped, the scroll's clip taken off,
-// the field no longer following its input, the border drawn solid, the ruled box given a hairline up its sides.
+// edges (VictorZakharov/last-stand#1298). Words beside a button on a card held to a width (kitRow.ts): both inside it
+// from the first time they're shown. Each with a canary: the text left unwrapped, the scroll's clip taken off,
+// the field no longer following its input, the border drawn solid, the ruled box given a hairline up its sides, the
+// row's words given no least width as they're said.
 import type { Lab, Pictured } from './lab';
 import { drawFrame, type Canvas } from './light';
 import { Panel } from '../../../src/ui/kit/panel';
@@ -14,6 +16,8 @@ import { scrolls, scrollRoom } from '../../../src/ui/kit/scroll';
 import { textField, type Field } from '../../../src/ui/kit/field';
 import { measure, type TextStyle } from '../../../src/ui/overlay/paint';
 import { uiScales } from '../../../src/ui/scale';
+import { row } from './kitRow';
+import { saidAnew } from './kitSaidAnew';
 
 /** the colour every piece is drawn in here, which nothing else on the screen has, and the box each stands in */
 const INK = '#ff00ff';
@@ -44,7 +48,7 @@ const HALF_LIT: [number, number] = [0.4, 0.6];
 const SETTLE = 3;
 
 /** Which of the kit's pieces a canary breaks, if any. */
-export type KitCanary = '' | 'wrap' | 'scroll' | 'field' | 'dash' | 'rule';
+export type KitCanary = '' | 'wrap' | 'scroll' | 'field' | 'dash' | 'row' | 'rule' | 'said';
 
 /** A box on the screen (css px). */
 interface Box { x: number; y: number; w: number; h: number }
@@ -318,6 +322,10 @@ export async function kit(lab: Lab, canary: KitCanary): Promise<{ lines: string[
     made.push(field.panel);
     made.push(await dashing(lab, canary === 'dash', lines, problems));
     made.push(await ruling(lab, canary === 'rule', lines, problems));
+    const room = block(1, undefined, 1);
+    made.push(room);
+    await row(lab, room, canary === 'row', lines, problems);
+    await saidAnew(lab, room, canary === 'said', lines, problems);
     const moments = [await lab.screen('the kit')];
     return { lines, problems, moments };
   } finally {

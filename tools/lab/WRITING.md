@@ -164,12 +164,34 @@ out a level apart in a few pixels, the GPU's own rounding). What it takes:
   each lab frame, from the last seed and the frames since (`__labFrame`), so a draw one side made and the other didn't
   moves only what's random after it in its own frame (it moved every particle from then on: a crowd's pictures differed
   by 17% of their pixels where its bodies were drawn the same); timers' callbacks draw from a stream of their own,
-  since they fire by the browser's clock;
+  since they fire by the browser's clock, and so do a sound's (`soundDraws` in `src/core/audio.ts`), since whether it
+  plays is the audio clock's to say;
 - the game's clock moved forward to the next whole minute at a set-up, storage and cookies cleared at each boot, one
   page alive at a time, and every command on a page booted for it.
 
+- at a set-up, on a page kept from an earlier measure: the props that measure broke whole again and in their places
+  (`propsAgain`), the foes' ways to the hero found afresh (`forgetFields`) and the village's fog of war gone before
+  the clock is set. A new set-up on one page is the same as the first.
+
 Each of these was found as a cause of runs that differed:
+- something out of sight drawing random numbers at a moment the page's age sets: the tavern's keeper goes on with his
+  work whichever place is shown, and a soap bubble's draw as he scrubbed a mug moved that frame's blows in the crypt.
+  What isn't seen draws none;
+- what the fight before left on a page kept: its ways to the hero, fresh by a clock set back to the same minute; an urn
+  it broke; a prop put back at its list's end, so a blow met two in the other order; a stone chipped by its last shot,
+  still flying as the props were put back (they are once its shots are cleared);
+- the village's fog still going as a page's first set-up began: a brazier in it smoked at other moments from then on;
+- a sort by a random comparator (`sort(() => Math.random() - 0.5)`): how often it asks is the browser's own, 8 times
+  or 14 for the same eight foes and the same numbers, so the draws after it moved. `pickSome` (`src/util.ts`) draws
+  once a pick;
+- what a sound hands back to end it, called later and outside the sound's own draws: the tempest's end played or not
+  by the audio clock, and the frame's rolls after it moved. These six were found by `lab aiheroes --twice`, which plays
+  every fight again, each after another than before, and says what stood, moved or drew otherwise (played again at
+  once, a fight that took something from the one before took the same again, and the chipped stone went unseen);
 - frames run in real time between the reveal and the lab taking over;
+- a sound's own random numbers drawn from the game's: which sounds play follows the audio clock (their budget,
+  `throttle`), and one more or fewer before a blow moved the blow's roll. `lab aiheroes --class mage` read 14% apart
+  from run to run, its two tapes the same until frame 611, where three foes' lives parted;
 - a yield after every frame (async work landed between different frames);
 - the loading screen's tips drawing random numbers on a timer, so a slower boot rolled other weapons;
 - a saved profile and cookies kept between boots;

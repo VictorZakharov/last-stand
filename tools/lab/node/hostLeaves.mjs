@@ -195,8 +195,10 @@ export async function runHostLeaves(side, { canary = false } = {}) {
   const built = await buildFight(false);
   found.say(`the server's fight built in ${built.toFixed(1)} s`);
   const quiet = () => {};
-  // (the canary's relay fault, read as each room is handed on: set for the village's step alone)
-  const faults = { heirByJoin: false };
+  // (the canary's relay fault, read as each room is handed on: set for the village's step alone. The round trips held
+  // alike, as three pages of one PC are: on a lent PC busy with other jobs two of them came out over 15 ms apart, and
+  // the room rightly went to the nearer, not to the one in it longest)
+  const faults = { heirByJoin: false, tripsAlike: true };
   const origins = new URL(side.url).origin;
   const relay = await startRelay({ port: 0, origins, log: quiet, fightToken: TOKEN, faults });
   const ws = `ws://127.0.0.1:${relay.address().port}`;

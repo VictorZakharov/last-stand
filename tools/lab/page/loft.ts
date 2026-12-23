@@ -99,8 +99,9 @@ const SEAT = [2.65, -2.38] as const;
 /** the back corner west of the loft, by the open shelf */
 const CORNER = [-3.3, -2.85] as const;
 /** under the loft by the stair's head, east of the Homestead's chess board (chess/villagers.ts `TABLES.home`, its
- *  east chair at x -0.88): the stair's middle (-1.35, -2.3) was this spot until #1378 stood the board on it */
-const STAIR_HEAD_UNDER = [-1.0, -2.05] as const;
+ *  east chair at x -0.88): the stair's middle (-1.35, -2.3) was this spot until #1378 stood the board on it, and
+ *  5 cm east of here till what stands by it was stood round as drawn (#1637: 6.9 cm off its circle, of 8 asked) */
+const STAIR_HEAD_UNDER = [-1.05, -2.08] as const;
 /** between the round table and the stair */
 const TABLE_GAP = [(HOME_TABLE.x + HOME_TABLE.radius + X0) / 2, HOME_TABLE.z] as const;
 
@@ -275,6 +276,21 @@ function floorRead(): Read {
   return { lines: [line], problems };
 }
 
+/** What stands nearest a body at (x, z) on the room's floor: how far off his skin (cm, under nought: into him), its
+ *  circle and where. */
+function nearestThing([x, z]: readonly [number, number]): string {
+  let off = Infinity;
+  let what = 'nothing';
+  for (const thing of G.arena.obstacles) {
+    if (thing.aloft || thing.h < 0.3) continue;
+    const gap = Math.hypot(thing.x - x, thing.z - z) - thing.r - HERO_RADIUS;
+    if (gap >= off) continue;
+    off = gap;
+    what = `a circle of ${m(thing.r)} m at ${m(thing.x)}, ${m(thing.z)}`;
+  }
+  return `${(off * 100).toFixed(1)} cm off ${what}`;
+}
+
 /** The open floor Victor pointed at, each place read as a body stands there with the walk planner's margin, on the
  *  room's floor (`blocked`: a circle dropped there first, the canary's fault). */
 function openRead(blocked?: Obstacle): Read {
@@ -284,7 +300,8 @@ function openRead(blocked?: Obstacle): Read {
     for (const o of OPEN) {
       const open = standsThere(o.at[0], o.at[1], HERO_RADIUS, false);
       read.lines.push(`the open floor ${o.name} (${m(o.at[0])}, ${m(o.at[1])}): ${open ? 'a body stands there' : 'blocked'}`);
-      if (!open) read.problems.push(`the open floor ${o.name} is blocked to a body with the walk planner's margin`);
+      if (!open) read.problems.push(`the open floor ${o.name} is blocked to a body with the walk planner's margin: `
+        + nearestThing(o.at));
     }
   } finally {
     if (blocked) G.arena.obstacles.splice(G.arena.obstacles.indexOf(blocked), 1);

@@ -73,7 +73,7 @@ const mage: ClassDef = {
       key: 'mouse0', impl: 'splinterBolt', name: 'Splintering Bolt',
       desc: 'Launch a seeking arcane bolt that shatters on impact into two smaller bolts, which seek out other foes. Costs no Energy.',
       tags: ['arcane'], cost: 0, cooldown: 0, castTime: 0.34, school: 'arcane',
-      damage: 36, missiles: 1, spread: 0.22, speed: 24, splitCount: 2, splitDamage: 0.6, range: 22,
+      damage: 36, missiles: 1, spread: 0.22, speed: 24, homing: 2.2, splitCount: 2, splitDamage: 0.6, range: 22,
       color: 0xff4fd8, trailEnd: 0x6a1cff,   // VFX colors
       icon: { glyph: '✧', color: '#ff6fe0' },
     },

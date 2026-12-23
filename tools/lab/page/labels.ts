@@ -8,6 +8,7 @@ import { Label, ORDER } from '../../../src/ui/overlay/layer';
 import * as atlas from '../../../src/ui/overlay/atlas';
 import { ALLY_BAR, ALLY_NAME, barArt } from '../../../src/ui/overlay/bars';
 import type { Lab, Report } from './lab';
+import { keptOnCoarser } from './labelsFiner';
 
 /** the most labels laid in to fill the atlas (a 2048 px atlas holds about a thousand tags, grown once four times as
  *  many) */
@@ -20,7 +21,8 @@ const GIVEN_BACK = 0.05;
 const DRAWN_WITHIN = 3;
 
 export interface LabelsOptions {
-  /** plant a fault the measure must catch: no filler given back, so the tag can't be drawn */
+  /** plant faults the measure must catch: no filler given back, so the tag can't be drawn, and the atlas packed again
+   *  on a coarser screen at that screen's size, whatever its labels were painted at */
   canary?: boolean;
 }
 
@@ -37,36 +39,38 @@ function tagLabel(name: string): Label {
 /** the error a dev build logs as the atlas fills (src/ui/overlay/atlas.ts), which this measure fills on purpose */
 const ATLAS_FULL = 'overlay: the label atlas is full';
 
-/**
- * Lays in fillers until a label laid after them finds no slot; returns them, and whether the atlas filled. The
- * atlas's own error is held back meanwhile, as the fill is the measure's (said as the page's error, it failed every
- * check's run of `labels`), any other passed on.
- */
-async function fillAtlas(lab: Lab): Promise<{ fillers: Label[]; full: boolean }> {
-  const fillers: Label[] = [];
+/** Runs `fills` with the atlas's own error held back, as the fill is the measure's (said as the page's error, it
+ *  failed every check's run of `labels`), any other passed on. */
+async function fillingOnPurpose<T>(fills: () => Promise<T>): Promise<T> {
   const logError = console.error;
   console.error = (...args: unknown[]) => {
-    if (args[0] !== ATLAS_FULL) logError(...args);
+    if (!String(args[0]).startsWith(ATLAS_FULL)) logError(...args);
   };
   try {
-    while (fillers.length < MOST_FILLERS) {
-      for (let i = 0; i < FILLERS_A_FRAME; i++) fillers.push(tagLabel(`Filler ${fillers.length}`));
-      await lab.step(1);
-      if (!fillers.some((label) => !label.slot)) continue;
-      // (an atlas too small for what's shown grows once as it's next emptied, every label painted again: full only if
-      // some still find no slot two frames after: the frame after a miss empties it, the next paints them)
-      await lab.step(2);
-      if (fillers.some((label) => !label.slot)) return { fillers, full: true };
-    }
-    return { fillers, full: false };
+    return await fills();
   } finally {
     console.error = logError;
   }
 }
 
+/** Lays in fillers until a label laid after them finds no slot; returns them, and whether the atlas filled. */
+async function fillAtlas(lab: Lab): Promise<{ fillers: Label[]; full: boolean }> {
+  const fillers: Label[] = [];
+  while (fillers.length < MOST_FILLERS) {
+    for (let i = 0; i < FILLERS_A_FRAME; i++) fillers.push(tagLabel(`Filler ${fillers.length}`));
+    await lab.step(1);
+    if (!fillers.some((label) => !label.slot)) continue;
+    // (an atlas too small for what's shown grows once as it's next emptied, every label painted again: full only if
+    // some still find no slot two frames after: the frame after a miss empties it, the next paints them)
+    await lab.step(2);
+    if (fillers.some((label) => !label.slot)) return { fillers, full: true };
+  }
+  return { fillers, full: false };
+}
+
 export async function labels(lab: Lab, options: LabelsOptions): Promise<Report> {
   const problems: string[] = [];
-  const { fillers, full } = await fillAtlas(lab);
+  const { fillers, full } = await fillingOnPurpose(() => fillAtlas(lab));
   const side = atlas.atlasSide();
   const crowdedThen = atlas.atlasCrowded();
   // (named as wide as the fillers at least: a shorter name fitted a gap at a shelf's end they were too wide for)
@@ -85,12 +89,16 @@ export async function labels(lab: Lab, options: LabelsOptions): Promise<Report> 
   await lab.step(1);
 
   const ratio = G.renderer.getPixelRatio();
-  const filled = `the atlas (${side} px${crowdedThen ? ', to be packed again' : ''}) filled at ratio ${ratio} by ${placed.length} tags (${slotless} more with no slot)`;
+  const packs = crowdedThen ? ', to be packed again' : '';
+  const filled = `the atlas (${side} px${packs}) filled at ratio ${ratio} by ${placed.length} tags `
+    + `(${slotless} more with no slot)`;
   const drawn = drawnAt >= 0 ? `drawn ${drawnAt + 1} frames after` : `not drawn ${DRAWN_WITHIN} frames after`;
   const text = `${filled}; a tag that found it full, ${back} slots given back: ${drawn}`;
   if (drawnAt < 0 && !options.canary) {
     problems.push(`a tag that found the atlas full is ${drawn} ${back} were given back`);
   }
   if (drawnAt >= 0 && options.canary) problems.push('the canary (no slot given back) drew the tag all the same');
-  return { text, problems };
+  const fill = async (): Promise<Label[]> => (await fillAtlas(lab)).fillers;
+  const coarser = await fillingOnPurpose(() => keptOnCoarser(lab, fill, options.canary));
+  return { text: [text, ...coarser.lines].join('\n'), problems: [...problems, ...coarser.problems] };
 }

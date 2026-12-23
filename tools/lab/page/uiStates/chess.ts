@@ -10,6 +10,7 @@ import { G } from '../../../../src/state';
 import { villageObject } from '../../../../src/game/village';
 import { moveMatch, playAlone } from '../../../../src/net/chessMatch';
 import { piecesMoving, pieceOn, squareWorld } from '../../../../src/world/chessTable';
+import { chessOpen } from '../../../../src/ui/screens/chess/chess';
 import { chessBox } from '../../../../src/ui/screens/chess/chessSheet';
 import { squareAt } from '../../../../src/chess/rules';
 import type { Lab } from '../lab';
@@ -100,8 +101,13 @@ async function openChess(lab: Lab): Promise<void> {
 export async function closeChess(lab: Lab): Promise<void> {
   await press(lab, '#chess .ch-b2');
   await press(lab, '#chess .ch-b2');
-  await lab.step(1, () => ({ keys: ['escape'] }));
-  await lab.step(SETTLE);
+  // (the first Escape goes back to the table's choice of opponents, the second leaves it: pressed once, he was
+  // carried out with the panel open, its camera held, and first person never came back)
+  for (const step of ['the choice of opponents', 'the village']) {
+    await lab.step(1, () => ({ keys: ['escape'] }));
+    await lab.step(SETTLE);
+    if (chessOpen() !== (step !== 'the village')) throw new Error('Escape at the board never led to ' + step);
+  }
   G.player.sitting.clear();
   await goOut(lab);
   if (stoodAt) await standAt(lab, stoodAt.x, stoodAt.z, stoodAt.facing);

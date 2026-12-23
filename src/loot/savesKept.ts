@@ -5,6 +5,8 @@
 // hero's several times a frame (#1076): 150 ms of every village frame with a player's real saves (#1203). Nothing per
 // frame reads storage (`lab perf` fails a phase that does).
 
+import { saveSettled } from './unstored';
+
 /** what each storage key's save read as (a profile, or null for none), by key */
 const kept = new Map<string, unknown>();
 
@@ -16,8 +18,10 @@ export function keptSave<T>(key: string, read: () => T): T {
   return value;
 }
 
-/** The save under `key` let go, or every save without one: written, it's read again when next asked for. */
+/** The save under `key` let go, or every save without one: written, it's read again when next asked for, and one this
+ *  browser refused before is no longer waiting to be (unstored.ts). */
 export function forgetSaves(key?: string): void {
+  saveSettled(key);
   if (key === undefined) kept.clear();
   else kept.delete(key);
 }

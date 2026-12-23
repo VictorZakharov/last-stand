@@ -18,14 +18,22 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = do
 
 /** how long a finger holds a row before its card shows (ms), and the card's gap from what it stands beside (css px) */
 const CARD = { hold: 420, gap: 10 };
+/** how long after a held finger lifts a click is its own (ms) */
+const HELD_CLICK_MS = 400;
 
-/** a harness's planted fault (`lab insights --canary`): the card of the foe after the one hovered */
-export const cardPlant = { nextFoe: false };
+/** a harness's planted faults (`lab insights --canary`): the card of the foe after the one hovered, and a finger
+ *  held to read a card picking its foe as it lifts */
+export const cardPlant = { nextFoe: false, holdPicks: false };
 
 /** the foe whose card is up (null: none) */
 let shown: EnemyId | null = null;
-/** a held finger's timer */
+/** a held finger's timer, whether it brought a card up, and when that finger lifted (the browser's clock, ms) */
 let holding = 0;
+let readByFinger = false;
+let readAt = -Infinity;
+
+/** Whether this click is a finger's just lifted from a row held to read its card: it picks nothing. */
+export const cardJustRead = (): boolean => !cardPlant.holdPicks && performance.now() - readAt < HELD_CLICK_MS;
 
 /** Where each foe is met first, by the guide's own reading (its battleground). */
 function battleground(id: EnemyId): string {
@@ -131,10 +139,19 @@ export function cardOnRow(row: HTMLElement, id: EnemyId, name: string): void {
   row.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse') return;
     clearTimeout(holding);
-    holding = window.setTimeout(() => showFoeCard(id, name, row), CARD.hold);
+    readByFinger = false;
+    holding = window.setTimeout(() => {
+      readByFinger = true;
+      showFoeCard(id, name, row);
+    }, CARD.hold);
   });
   for (const end of ['pointerup', 'pointercancel'] as const) {
-    row.addEventListener(end, (e) => { if (e.pointerType !== 'mouse') hideFoeCard(id); });
+    row.addEventListener(end, (e) => {
+      if (e.pointerType === 'mouse') return;
+      if (readByFinger) readAt = performance.now();
+      readByFinger = false;
+      hideFoeCard(id);
+    });
   }
   // (a held finger's card is no long-press menu of the browser's)
   row.addEventListener('contextmenu', (e) => e.preventDefault());

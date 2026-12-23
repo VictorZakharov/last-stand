@@ -10,15 +10,17 @@
 // by the browser's clock, its handlers and the style and layout it leaves the browser to do (read at once, so the
 // browser's own restyle of the page counts where a player's frame pays it), and so is every frame after it till the
 // kit has made the page whole: each must fit a frame at 144 a second. Every text the kit shows must hold a slot of
-// the atlas once the page is made (`textsUnpainted`). Canaries: `atlas` keeps the atlas in the game's step alone, as
+// the atlas once the page is made (`textsUnpainted`), and every one short enough to be drawn sharp (`textsSoftened`).
+// Canaries: `atlas` keeps the atlas in the game's step alone, as
 // it was, and the blank words must be caught; `stall` makes the first entry's click wait 10 ms, which must be caught.
-import { drawEveryFrame, type Lab, type Report } from './lab';
+import { drawEveryFrame, type Lab, type Pictured, type Report } from './lab';
 import * as portraits from '../../../src/ui/guide/portraits';
 import { atlasPlant, atlasRepacks } from '../../../src/ui/overlay/layer';
 import { atlasSide, atlasUse } from '../../../src/ui/overlay/atlas';
-import { textsUnpainted } from '../../../src/ui/kit/panel';
+import * as panels from '../../../src/ui/kit/panel';
 import { stillMaking } from '../../../src/ui/kit/drawn';
 import { G } from '../../../src/state';
+import { holdAdaptation } from '../../../src/core/renderer';
 import { perfClock } from '../../../src/ui/perfHud';
 import { lastFrameParts } from '../../../src/perf/frameParts';
 import { repackHeld, repackLine, type RepackHeld } from './guideRepack';
@@ -34,6 +36,8 @@ export interface GuideWalkOptions {
    *  click made 10 ms slower (`stall`), a repack painting every label again (`repaint`), or a repack's moves copied
    *  from beside their labels (`moved`), or the frames to be drawn over a kept scene left as drawn (`over`) */
   canary?: 'atlas' | 'stall' | 'repaint' | 'moved' | 'over' | 'stale' | 'redrawn';
+  /** its last checks alone, on a still page (`stillPage`) */
+  still?: boolean;
 }
 
 /** how far right of its label the `moved` canary copies each label from in a repack (px) */
@@ -81,6 +85,8 @@ interface PageOpened {
   madeIn: number;
   /** the texts shown with no slot of the atlas once it was made */
   blank: string[];
+  /** its texts taller than any slot of the atlas, on the screen or scrolled off it, so drawn soft */
+  soft: string[];
   /** the times the atlas was emptied and every label painted again while it was made, and why the last */
   repacks: number;
   repackWhy: string;
@@ -169,9 +175,11 @@ async function openPage(lab: Lab, name: string, selector: string, clicks: ClickT
     }
   }
   const repacks = atlasRepacks.count - repacksBefore;
-  const blank = textsUnpainted();
-  return { name, click: handled + clickLayout, clickLayout, frames, frameLayouts, frameParts, madeIn, blank, repacks,
-    repackWhy: repacks ? atlasRepacks.why : '' };
+  const blank = panels.textsUnpainted();
+  // (asked through the module: main's side of an A/B may not have it)
+  const soft = panels.textsSoftened?.() ?? [];
+  return { name, click: handled + clickLayout, clickLayout, frames, frameLayouts, frameParts, madeIn, blank, soft,
+    repacks, repackWhy: repacks ? atlasRepacks.why : '' };
 }
 
 /** Whether the guide's page has words in it. */
@@ -267,6 +275,7 @@ export async function guideWalk(lab: Lab, options: GuideWalkOptions): Promise<Re
     watchSentLooks();
     await openByG(lab);
     const picturesMs = await picturesMade(lab);
+    if (options.still) return await stillPage(lab, canary, clicks);
     for (const section of SECTIONS) {
       pages.push(await openPage(lab, section, `#guide [data-gs="${section}"]`, clicks));
       const entries = [...document.querySelectorAll<HTMLElement>('#guide [data-ge]')].map((e) => e.dataset.ge!);
@@ -278,18 +287,13 @@ export async function guideWalk(lab: Lab, options: GuideWalkOptions): Promise<Re
     const moved = atlasRepacks.moved - movedBefore;
     const rapid = await rapidRounds(lab, clicks);
     if (canary === 'stale') return staleCanary();
-    const held = await repackHeld(lab, canary === 'moved' ? MOVED_OFF : 0);
-    // (the `redrawn` canary: no picture of a still scene kept, each frame over it drawing the scene again)
-    const keptOver = TUNE.keptOver;
-    if (canary === 'redrawn') TUNE.keptOver = 0;
-    const over = await overHeld(lab, canary === 'over').finally(() => {
-      TUNE.keptOver = keptOver;
-    });
+    const { held, over } = await stillHeld(lab, canary);
     const markup = markupLine(pagesMarkup(), MARKUP_LISTED);
     const report = reportOf(pages, picturesMs, canary, moved, held, over);
     const rapidSaid = rapid.map((round) => rapidLine(round)).join('\n');
     const rapidFound = canary ? [] : rapid.flatMap((round) => rapidProblems(round, MADE_FRAMES));
-    return { text: `${report.text}\n${rapidSaid}\n${markup}`, problems: [...report.problems, ...rapidFound] };
+    return { text: `${report.text}\n${rapidSaid}\n${markup}`, problems: [...report.problems, ...rapidFound],
+      moments: picturesOf(held, over) };
   } finally {
     clicks.stop();
     perfClock.now = clock;
@@ -298,6 +302,50 @@ export async function guideWalk(lab: Lab, options: GuideWalkOptions): Promise<Re
     drawEveryFrame(true);
     window.__labClock.flow(false);
   }
+}
+
+/** `overHeld` under its canaries: the `redrawn` one keeps no picture of a still scene, each frame over it drawing
+ *  the scene again. */
+async function overKept(lab: Lab, canary: GuideWalkOptions['canary']): Promise<OverHeld> {
+  const keptOver = TUNE.keptOver;
+  if (canary === 'redrawn') TUNE.keptOver = 0;
+  try {
+    return await overHeld(lab, canary === 'over');
+  } finally {
+    TUNE.keptOver = keptOver;
+  }
+}
+
+/** The page shown now packed again, and its UI changed over its kept scene, the eye's adaptation held off: the frame
+ *  drawn whole let the eye adapt a step more than the kept one, and the grass behind the guide was 3 levels and more
+ *  apart over 0.7% of the frame. */
+async function stillHeld(lab: Lab, canary: GuideWalkOptions['canary']): Promise<{ held: RepackHeld; over: OverHeld }> {
+  holdAdaptation(true);
+  try {
+    const held = await repackHeld(lab, canary === 'moved' ? MOVED_OFF : 0);
+    return { held, over: await overKept(lab, canary) };
+  } finally {
+    holdAdaptation(false);
+  }
+}
+
+/** What the still page's two checks found apart, pictured. */
+const picturesOf = (held: RepackHeld, over: OverHeld): Pictured[] =>
+  [held.shown, over.shown].filter((shown): shown is Pictured => shown !== null);
+
+/** The walk's last checks alone (`--still`), on the foes' page: packed again, and its UI changed. */
+async function stillPage(lab: Lab, canary: GuideWalkOptions['canary'], clicks: ClickTimer): Promise<Report> {
+  await openPage(lab, 'foes', '#guide [data-gs="foes"]', clicks);
+  await picturesMade(lab);
+  const { held, over } = await stillHeld(lab, canary);
+  const packed = repackLine(held);
+  const drawnOver = overLine(over);
+  const problems = [packed.problem, drawnOver.problem].filter((problem): problem is string => problem !== null);
+  const text = `${packed.line}\n${drawnOver.line}`;
+  const moments = picturesOf(held, over);
+  if (!canary) return { text, problems, moments };
+  const missed = `the ${canary} canary's fault on the still page was missed`;
+  return { text, moments, problems: problems.length ? [] : [missed] };
 }
 
 /** The `stale` canary: a text's look sent without its picture once the rapid clicks are done, which must be read
@@ -319,6 +367,7 @@ function reportOf(
   const slow = pages.filter((page) => worstOf(page) > FRAME_MS);
   const late = pages.filter((page) => page.madeIn > MADE_FRAMES);
   const blank = pages.filter((page) => page.blank.length);
+  const soft = pages.filter((page) => page.soft.length);
   const bySlowest = [...pages].sort((a, b) => worstOf(b) - worstOf(a));
   const pictures = Number.isFinite(picturesMs) ? `${(picturesMs / 1000).toFixed(1)} s` : `not in ${PICTURES_MS / 1000} s`;
   const lines = [
@@ -329,7 +378,8 @@ function reportOf(
       + ` (${atlasSide()} px, ${(atlasUse() * 100).toFixed(0)}% of its rows used at the end),`
       + ` ${moved} labels moved on the GPU`,
     `with texts shown blank (no slot of the atlas): ${blank.length}`
-      + (blank.length ? ` (${blank.slice(0, 3).map((page) => `${page.name}: ${blankWords(page)}`).join('; ')})` : ''),
+      + (blank.length ? ` (${blank.slice(0, 3).map((page) => `${page.name}: ${wordsOf(page.blank)}`).join('; ')})` : ''),
+    `with a text taller than any slot of the atlas, drawn soft: ${soft.length}`,
     still.line,
     drawnOver.line,
     'the slowest:',
@@ -369,7 +419,8 @@ function reportOf(
   const problems = [
     ...slow.map((page) => `slow: ${lineOf(page)}`),
     ...late.filter((page) => !slow.includes(page)).map((page) => `late: ${lineOf(page)}`),
-    ...blank.map((page) => `blank: ${page.name}: ${blankWords(page)}`),
+    ...blank.map((page) => `blank: ${page.name}: ${wordsOf(page.blank)}`),
+    ...soft.map((page) => `too tall to draw sharp: ${page.name}: ${wordsOf(page.soft)}`),
   ];
   if (!Number.isFinite(picturesMs)) problems.push(lines[0]);
   if (still.problem) problems.push(still.problem);
@@ -377,7 +428,7 @@ function reportOf(
   return { text, problems };
 }
 
-/** A few of a page's blank texts' words. */
-function blankWords(page: PageOpened): string {
-  return page.blank.slice(0, 3).map((key) => JSON.stringify(key.slice(0, 30))).join(', ');
+/** A few of `texts`' first words. */
+function wordsOf(texts: string[]): string {
+  return texts.slice(0, 3).map((key) => JSON.stringify(key.slice(0, 30))).join(', ');
 }

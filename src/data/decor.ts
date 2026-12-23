@@ -237,9 +237,10 @@ export interface ShopSpotDef {
  *  counter, seems too cluttered so close to entry") */
 export const SHOP_TABLE = { x: -1.75, z: -0.4, top: 0.797 };
 /** Left of the shop entrance, clear of both chess chairs and the path to the display table. */
-// The guest walks between these crates and White's chair (-2.22, 3.1) to reach Black.
-// Allow both obstacle radii plus the hero's diameter and the room grid's clearance.
-export const SHOP_PACKING = { x: -1.14, z: 1.32 };
+// The guest walks between these crates and White's chair (-2.22, 3.1) to reach Black, his only way there.
+// Leave a body and some 20 cm between their circles (`CLOSER` in world/walkPath.ts finds it). Further from the chair
+// they stand where he buys from the display table. `lab ui --states chessOdo` walks it.
+export const SHOP_PACKING = { x: -1.14, z: 1.22 };
 /** Stand on the aisle side. The packing crates block the walk from the front edge to Odo. */
 const TABLE_AISLE = 0.89;
 /** the grand plinth on the shop's floor, a stone block with a cap, and a plain piece's stand, slimmer and taller so a

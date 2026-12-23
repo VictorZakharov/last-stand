@@ -13,6 +13,8 @@
 //   village. Then the guest leaves, the last of its team: the AI hero leaves with it (`aiHeroesLeave`), the run over,
 //   both back in the village with no AI hero left on either.
 //
+// - The guest plays a foe as the host leaves: it must still take his keys on his own game, which runs the fight then.
+//
 // Its canary: the AI hero's keys swapped on the host for ones no brain presses, so he stands and strikes nothing,
 // which the fight's checks must catch (his Health kept up meanwhile), and the leader's leaving made to end the run
 // as it did before (`aiHandOnFaults`), which the hand-on's checks must catch.
@@ -177,15 +179,43 @@ async function theFight(pair, call, lines, canary) {
   return problems;
 }
 
-/** The host, the mob team's leader, leaves the run: the guest takes the fight on, its game driving the AI hero, and
- *  his foes still lose life there. Returns the problems. */
-async function handedOn(pair, call, lines) {
+/** The guest plays a foe, too hardy for the AI hero to fell. Whether he does. */
+async function playsAFoe(pair, call) {
+  for (let frames = 0; frames < FOES_FRAMES; frames += SETTLE_FRAMES) {
+    await step(call, pair.host, { step: 'hardy' });
+    await step(call, pair.guest, { step: 'possess' });
+    await pair.run(SETTLE_FRAMES);
+    if ((await step(call, pair.guest, { step: 'seen' })).played) return true;
+  }
+  return false;
+}
+
+/** The foe the guest played before the fight became his game's to run: his still, and taking his keys. Before, it was
+ *  his in name alone and thought for itself (its reading's canary: the foe let go must read so). */
+async function stillPlaysHisFoe(pair, call, lines, now) {
+  const { steered } = await step(call, pair.guest, { step: 'unsteer' });
+  lines.push(`the foe the guest played is ${now.played ? 'his' : 'gone from him'} and `
+    + `${now.steered ? 'takes his keys' : 'thinks for itself'} on his own game`);
+  if (steered) return ['ai-heroes: canary missed: a foe let go read as taking its player\'s keys'];
+  if (!now.played || !now.steered) {
+    return ['ai-heroes: the guest\'s foe took no keys of his once his game ran the fight'];
+  }
+  return [];
+}
+
+/** The host, the mob team's leader, leaves the run: the guest takes the fight on, its game driving the AI hero, his
+ *  foes still lose life there, and the one he played is his still. Returns the problems. */
+async function handedOn(pair, call, lines, ended) {
+  const played = !ended && await playsAFoe(pair, call);
   await call(pair.host, 'coopLeaveRun');
   const met = await waitFor(pair, (states) => states[0].mode === 'menu', STEP_FRAMES);
   await pair.run(SETTLE_FRAMES);
   const start = await step(call, pair.guest, { step: 'seen' });
   const hero = start.heroes[0];
   const taken = start.mode === 'run' && !!hero?.driven;
+  const problems = [];
+  if (!played && !ended) problems.push('ai-heroes: the guest was given no foe to play');
+  if (played && taken) problems.push(...await stillPlaysHisFoe(pair, call, lines, start));
   await pair.run(HANDED_FRAMES);
   const end = await step(call, pair.guest, { step: 'seen' });
   const dealt = end.foesLost - start.foesLost;
@@ -193,7 +223,6 @@ async function handedOn(pair, call, lines) {
   lines.push(`the host left the run: ${met.met ? 'back in the village' : 'not back'}; the guest ${start.mode === 'run' ? 'fights on' : 'out of the run'}, `
     + `the AI hero ${taken ? 'driven on its game' : 'not driven there'}, walked ${walked.toFixed(1)} m and the foes lost `
     + `${Math.round(dealt)} life there in ${HANDED_FRAMES / 60} s`);
-  const problems = [];
   if (!met.met) problems.push('ai-heroes: the host stayed in the run it left');
   if (!taken) return [...problems, `ai-heroes: ${HAND_ON_CANARY}`];
   if (end.mode !== 'run') problems.push('ai-heroes: the run the guest took on ended at once');
@@ -235,7 +264,7 @@ export async function aiHeroesRun(pair, call, lines, { canary = false }) {
   problems.push(...await theFight(pair, call, lines, canary));
   if (canary) for (const page of pair.pages) await step(call, page, { step: 'endOnLeave', on: true });
   const fighting = await step(call, pair.host, { step: 'seen' });
-  if (fighting.mode === 'run') problems.push(...await handedOn(pair, call, lines));
+  if (fighting.mode === 'run') problems.push(...await handedOn(pair, call, lines, canary));
   else lines.push('the run was over before the host left it: the AI hero fell, nothing to hand on');
   problems.push(...await bothBack(pair, call, lines));
   if (canary) for (const page of pair.pages) await step(call, page, { step: 'endOnLeave', on: false });

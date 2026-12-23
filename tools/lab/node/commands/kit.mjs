@@ -7,15 +7,18 @@ export default {
   summary: 'the UI kit\'s own pieces read off the engine\'s frame: text that wraps within its panel\'s width, a '
     + 'panel the wheel scrolls within what\'s inside it and clips to its box, a text field a click focuses and '
     + 'typing fills, its caret at its end, a border dashed along half its edge, a box ruled on one side with none '
-    + 'of its rule\'s colour up its others (`--canary wrap|scroll|field|dash|rule` breaks one, which must be '
-    + 'caught)',
-  help: 'the UI kit\'s text wrap, scrolling, text field, dashed border and one-sided rule, read off the engine\'s '
-    + 'frame',
+    + 'of its rule\'s colour up its others, words beside a button both inside their card from the first time '
+    + 'they show, a line one line tall from the first frame other words are said on it '
+    + '(`--canary wrap|scroll|field|dash|row|rule|said` breaks one, which must be caught)',
+  help: 'the UI kit\'s text wrap, scrolling, text field, dashed border, one-sided rule, row of words beside a '
+    + 'button and line said anew, read off the engine\'s frame',
   options: {
     canary: {
-      kind: 'choice', choices: ['wrap', 'scroll', 'field', 'dash', 'rule'], usage: 'wrap|scroll|field|dash|rule',
+      kind: 'choice', choices: ['wrap', 'scroll', 'field', 'dash', 'row', 'rule', 'said'],
+      usage: 'wrap|scroll|field|dash|row|rule|said',
       help: 'break that piece: its text unwrapped, its clip taken off, the field not following its input, the '
-        + 'border solid, the ruled box given a hairline up its other sides',
+        + 'border solid, the row\'s words given no least width, the ruled box given a hairline up its other sides, '
+        + 'new words laid out at the last ones\' width',
     },
     ...COMMON_OPTIONS,
   },

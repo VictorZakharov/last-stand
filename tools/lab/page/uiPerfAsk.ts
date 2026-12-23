@@ -1,15 +1,14 @@
 // `lab ui`'s states of the prompt asking to send a performance report (src/perf/consent.ts): over the lobby, over the
 // choice after a wave, and over it on touch. The prompt must lie inside the window, each button's label on one line
 // and a finger's height on touch, and over none of what the screen shows round it (the choice, the touch HUD's
-// corners, the bars). Its canary moves it up onto the choice, which must be found: the engine draws it, at the top
-// `perf/consent.ts` writes as `calc(Npx / var(--ui, 1))` (`toastSheet.ts` reads no other form) and a frame later, so
-// the plant is written so and read after the frames that draw it. Read at once as `0px`, the drawn prompt stood under
-// the choice still, and the canary went unseen at every screen. Its buttons are read as drawn too: their labels'
-// lines and heights were read off the page's out-of-sight copy, which the player never sees.
+// corners, the bars), the choice opening with the prompt already up too. Its canary has it take no heed of the choice
+// (`PERF_ASK_PLACE.clearsChoice`), which must be found, read after the frames that draw it. Its buttons are read as
+// drawn too: their labels' lines and heights were read off the page's out-of-sight copy, which the player never sees.
 import { boxOf as drawnBox, middleOf, type Clip, type Lab, type Pictured } from './lab';
 import { G } from '../../../src/state';
+import { closeGuide, openGuide } from '../../../src/ui/guide';
 import { showDecision } from '../../../src/ui/hud';
-import { askNow, putAway } from '../../../src/perf/consent';
+import { askNow, PERF_ASK_PLACE, putAway } from '../../../src/perf/consent';
 import { recorder } from '../../../src/perf/recorder';
 import { closeDecision, unfolded } from './uiDecision';
 import { buttonRead, SPILL_SLACK } from './uiButtonRead';
@@ -28,13 +27,14 @@ const BUTTON_PX = 28;
 /** where a finger taps the world to put the page in touch mode, as shares of the window (clear of every control) */
 const TAP_AT = { x: 0.5, y: 0.4 };
 const TOUCH_FRAMES = 2;
-/** the canary's prompt, moved to the window's top, where the choice stands (moved down to the middle, as it was, took
- *  it away from the choice: under it already on a 1080 screen, it was never planted there) */
-const CANARY_TOP = 'calc(0px / var(--ui, 1))';
-/** frames for the drawn prompt to follow its page's top */
+/** frames for the drawn prompt to follow the choice's foot */
 const FOLLOWED = 3;
 /** the problem the canary must raise */
-export const ASK_CANARY = { name: 'lies over', what: 'the prompt moved up onto the choice' };
+export const ASK_CANARY = { name: 'lies over', what: 'the prompt stood with no heed of the choice' };
+/** the problem of the prompt left over a window opened with it already up, planted by the canary */
+export const WINDOW_CANARY = {
+  name: 'the prompt lies over the guide opened under it', what: 'the prompt stood with no heed of a window',
+};
 /** the label canary's problem: its long label drawn past its button */
 export const LABEL_CANARY = { name: '"the canary\'s long label"', what: 'a label too long for its button' };
 /** the label the canary gives Not now: wider than the prompt on any screen */
@@ -61,12 +61,13 @@ export async function openPerfAsk(lab: Lab): Promise<void> {
   await lab.step(1);
 }
 
-/** The prompt shown over the choice after a wave (the run's state). */
+/** The choice after a wave opened with the prompt already up (the run's state): placed once a second, the prompt
+ *  stood over Bank and Continue till its next look, and a slow PC's fight ends with it waiting. */
 export async function openPerfAskBreak(lab: Lab): Promise<void> {
+  await openPerfAsk(lab);
   showDecision();
   for (const animation of document.getElementById('decision')!.getAnimations({ subtree: true })) animation.finish();
   await unfolded(lab);
-  await openPerfAsk(lab);
 }
 
 /** The same in touch mode, put there by a finger's tap on the world. */
@@ -76,6 +77,39 @@ export async function openPerfAskTouch(lab: Lab): Promise<void> {
     await lab.step(TOUCH_FRAMES);
   }
   await openPerfAskBreak(lab);
+}
+
+/** The guide opened with the prompt already up over the lobby. */
+export async function openPerfAskWindow(lab: Lab): Promise<void> {
+  await openPerfAsk(lab);
+  openGuide();
+  await lab.step(1);
+}
+
+export function closePerfAskWindow(): void {
+  closeGuide();
+  closePerfAsk();
+}
+
+/** The prompt gone from the guide's first frame on, and back once the guide shuts; with the canary, standing with
+ *  no heed of it. */
+export async function perfAskUnderWindow(canary: boolean, lab: Lab): Promise<AskFound> {
+  const problems: string[] = [];
+  if (canary) {
+    PERF_ASK_PLACE.clearsWindows = false;
+    await lab.step(1);
+  }
+  const over = boxOf('#perf-ask') !== null;
+  PERF_ASK_PLACE.clearsWindows = true;
+  if (over) problems.push(`perfAskWindow: ${WINDOW_CANARY.name}`);
+  closeGuide();
+  await lab.step(FOLLOWED);
+  const back = boxOf('#perf-ask') !== null;
+  if (!back) problems.push('perfAskWindow: the prompt did not come back as the guide shut');
+  openGuide();
+  await lab.step(1);
+  const line = `  over the guide: ${over ? 'shown' : 'away'}, the guide shut: ${back ? 'back' : 'gone'}`;
+  return { lines: [line], problems };
 }
 
 export function closePerfAsk(): void {
@@ -187,17 +221,15 @@ async function longLabelFound(state: string, lab: Lab): Promise<AskFound> {
   return planted;
 }
 
-/** The prompt checked; with the canary, again moved up onto the choice, and again with a label too long for its
+/** The prompt checked; with the canary, again with no heed of the choice, and again with a label too long for its
  *  button (the run's states: the lobby has none). */
 export async function perfAskShown(state: string, canary: boolean, lab: Lab): Promise<AskFound> {
   const found = askFound(state);
   if (!canary || !G.run) return found;
-  const box = document.getElementById('perf-ask')!;
-  const top = box.style.top;
-  box.style.top = CANARY_TOP;
+  PERF_ASK_PLACE.clearsChoice = false;
   await lab.step(FOLLOWED);
   const planted = askFound(state);
-  box.style.top = top;
+  PERF_ASK_PLACE.clearsChoice = true;
   await lab.step(FOLLOWED);
   const long = await longLabelFound(state, lab);
   return { lines: found.lines, problems: [...found.problems, ...planted.problems, ...long.problems] };

@@ -6,6 +6,7 @@
 // (tools/lab/node/cloud.mjs).
 import { Vec3 } from './sceneApi.ts';
 import { boxOf, seenOf } from './lab';
+import { cardFault } from './toastCard';
 import { CLASS_IDS } from '../../../src/data/classes/index';
 import { villageObject } from '../../../src/game/village';
 import { groundHeight } from '../../../src/world/ground';
@@ -423,13 +424,12 @@ export function cloudState(): CloudState {
   };
 }
 
-/** The cloud's trouble card as drawn: shown, its words, and whether it lies whole within the window. */
+/** The cloud's trouble card as drawn: shown, its words, and whether it stands whole, its buttons inside it. */
 function toastNow(): CloudState['toast'] {
   const card = document.getElementById('cloud-toast');
   if (!card || card.classList.contains('hidden')) return { shown: false, text: '', whole: true };
-  const box = boxOf(card);
-  const drawn = box.width >= 1 && box.height >= 1;
-  return { shown: drawn, text: card.querySelector('.ct-text')?.textContent ?? '', whole: drawn && pastWindow(box) <= 0.5 };
+  const fault = cardFault(card);
+  return { shown: fault !== 'not drawn', text: card.querySelector('.ct-text')?.textContent ?? '', whole: !fault };
 }
 
 const textOf = (element: Element): string => element.textContent ?? '';

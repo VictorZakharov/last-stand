@@ -13,6 +13,7 @@
 import { SHORT, TOUCH, mediaQuery } from './controlsSheet';
 import { cut, metal } from './bookArt';
 import { HIGHLIGHT } from './kit/theme';
+import { FITS } from './whatsNewColumns';
 import type { Painted, Sheet } from './kit/sheet';
 import type { Mark } from './kit/sheetRules';
 
@@ -119,6 +120,8 @@ export const WHATS_NEW_SHEET: Sheet = [
   { at: '.wn-list', under: 'news', when: WIDE, scrolls: 'across' },
   { at: '.wn-cell', flex: true, box: () => ({ direction: 'column', width: WIDE() ? '50%' : '100%', shrink: 0,
     padding: [0, WIDE() ? GUTTER : 6, 0, 0] }) },
+  // (the first of a column, a little down from its top, so the engine starts a column there: `FITS`)
+  { at: '.wn-cell.top', box: { margin: [FITS.gap, 0, 0, 0] } },
   { at: '.wn-cell.end', box: () => ({ padding: [0, WIDE() ? GUTTER : 6, SHORT() ? 9 : DAY_GAP, 0] }) },
   { at: '.wn-day', box: { padding: [7, 7, 7, 40], minHeight: 35 },
     paint: dateBand, text: { face: 'display', weight: 700, size: 15, line: 1.3, color: '#efca8a', spacing: .3 } },

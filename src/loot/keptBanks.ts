@@ -6,6 +6,7 @@
 import { cleanItem } from './trade';
 import { legalFrom } from './legal';
 import { LEGAL } from '../data/legal';
+import { SPOILS_UNSTORED } from './unstored';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
 import { CLASS_IDS } from '../data/classes/index';
 import type { Item, Profile } from '../types';
@@ -49,7 +50,18 @@ export function oweBank(bank: KeptBank): string {
   owed.set(bank.id, bank);
   told = false;
   tell();
-  return 'This browser could not save your spoils. Keep this page open while it tries again.';
+  return SPOILS_UNSTORED;
+}
+
+/** Save slot `slot` erased: what its heroes were owed goes with them. */
+export function forgetOwed(slot: number): void {
+  for (const bank of [...owed.values()]) {
+    if (bank.slot !== slot) continue;
+    owed.delete(bank.id);
+    settled.add(bank.id);
+    told = false;
+  }
+  if (!told) tell();
 }
 
 /** Profile `p` as it's now in the browser's storage: the banks it names are settled. */

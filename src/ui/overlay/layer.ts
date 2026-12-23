@@ -10,7 +10,7 @@ import { sizeMoving, uiScales } from '../scale';
 import { sendOutline } from './outline';
 import {
   atlasCrowded, atlasOutgrown, atlasReady, atlasSide, clearAtlas, crowdedWhy, fits, freeSlot, paintAt, sendPainted,
-  takeSlot, uploadSlot, type Slot,
+  slotArea, takeSlot, uploadSlot, ATLAS_HELD, type Slot,
 } from './atlas';
 
 /**
@@ -83,6 +83,8 @@ export class Label {
   scale = 1;
   /** how many times a repack moved its picture to another slot on the GPU, unpainted (`moveLabels`) */
   moves = 0;
+  /** what it shows, for a dev build's error (a panel's text or picture's key) */
+  about = '';
   /** a label the pointer can pick (the floor's names) */
   pickable = false;
   /** its box on screen as last drawn (css px) */
@@ -186,6 +188,23 @@ export class Label {
 }
 
 const labels = new Set<Label>();
+
+/** What holds most of the atlas: its slots by their size, the sizes with the most area first, each with one of the
+ *  labels in it (a dev build's error as it fills). */
+ATLAS_HELD.by = () => {
+  const sizes = new Map<string, { area: number; count: number; about: string }>();
+  for (const { slot, about, painted } of labels) {
+    if (!slot) continue;
+    const size = `${slot.w}x${slot.h}@${painted.toFixed(2)}`;
+    const held = sizes.get(size) ?? { area: 0, count: 0, about };
+    held.area += slot.w * slot.h;
+    held.count++;
+    sizes.set(size, held);
+  }
+  const most = [...sizes].sort((a, b) => b[1].area - a[1].area).slice(0, 8);
+  const share = (area: number): string => `${((100 * area) / atlasSide() ** 2).toFixed(1)}%`;
+  return most.map(([size, held]) => `${held.count} of ${size} (${share(held.area)}, ${held.about || 'unnamed'})`).join('; ');
+};
 /** times the page's fonts finished loading: a label painted before then is painted again in its font */
 let fontLoads = 0;
 const fontLoadListeners: (() => void)[] = [];
@@ -247,10 +266,15 @@ function moveLabels(ratio: number): boolean {
   // (what's painted this frame and not yet sent goes into the old atlas first, to move with the rest)
   sendPainted();
   const from = new Map<Label, Slot>();
+  // (sized for what's moved too: packed at a coarser ratio's size, a window taken from a phone's screen to a desktop's
+  // had no room for the texts still painted at the phone's, drawn blank till the rest were painted again)
+  let area = 0;
   for (const l of labels) {
-    if (l.slot && l.painted > 0 && (l.paintedFonts === fontLoads || REPACK_STALE.moved)) from.set(l, l.slot);
+    if (!l.slot || !l.painted || (l.paintedFonts !== fontLoads && !REPACK_STALE.moved)) continue;
+    from.set(l, l.slot);
+    area += slotArea(Math.ceil(l.size.w * l.painted), Math.ceil(l.size.h * l.painted));
   }
-  clearAtlas(ratio);
+  clearAtlas(ratio, atlasPlant.sizedByRatio ? 0 : area);
   const moves: number[] = [];
   for (const l of labels) {
     const old = from.get(l);
@@ -308,8 +332,11 @@ export const REPACK_STALE = { moved: true };
 /** A lab canary's: the panels' frame keeps no atlas, as the game's step alone kept it before; a repack paints every
  *  label again, as before the engine moved them; a move copies from this many px right of the label (`lab
  *  guidewalk`); a new ratio empties the atlas for every label to be painted again, as before #1236 (`lab resize
- *  --drag --canary`). */
-export const atlasPlant = { notByPanels: false, repaint: false, moveOff: 0, emptyAtRatio: false };
+ *  --drag --canary`); a repack sizes the atlas by the ratio alone, whatever the labels moved were painted at (`lab
+ *  labels --canary`). */
+export const atlasPlant = {
+  notByPanels: false, repaint: false, moveOff: 0, emptyAtRatio: false, sizedByRatio: false,
+};
 
 /** The atlas packed again now, as a full one is (a harness's: `lab guidewalk` holds a still page's frame to the one
  *  before). */

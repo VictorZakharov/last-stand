@@ -7,6 +7,7 @@
 import { G } from '../state';
 import { BrainKeys } from './heroKeys';
 import { controlFor } from './possessed';
+import { widestSwing } from '../combat/blowReach';
 import { COOP } from '../data/balance';
 import { AI_HERO, type AiLevel } from '../data/aiHeroes';
 import { SKILL_KEYS } from '../loot/loadoutFit';
@@ -39,8 +40,8 @@ export function useOf(def: SkillDef): SkillUse {
 
 /** How long a skill's key is held when the brain uses it (s): a bow drawn to near its full, a channel a while, a
  *  press a moment. */
-function holdFor(def: SkillDef, rand: () => number, timing = 0.15): number {
-  if (def.draw) return def.draw * Math.max(0.35, 1 + (rand() * 2 - 1) * timing);
+function holdFor(def: SkillDef, haste: number, rand: () => number, timing: number): number {
+  if (def.draw) return (def.draw / haste) * Math.max(0.35, 1 + (rand() * 2 - 1) * timing);
   // (a channel held past its opening, which deals nothing: Void Lance's beam comes 0.75 s in, and held 1 to 2 s it
   // dealt a fraction of a bolt's)
   if (def.channel) return (def.opening ?? 0) + AI_HERO.channelFor * (0.8 + rand() * 0.4);
@@ -65,9 +66,17 @@ export class HeroBrain {
   private readonly stray: Spot = { x: 0, z: 0 };
   /** where it aims now, easing after the foe as its hand would */
   private readonly aim: Spot = { x: 0, z: 0 };
+  /** how far off its foe's way it swings, to take in the most foes, looked for at each decision (rad), and the way
+   *  that came to: kept while no other strikes more, whichever of them it fights */
+  private swingTurn = 0;
+  private swingWay: number | null = null;
+  /** how much of that turn his hand has made: eased as his aim is */
+  private turned = 0;
   /** its strafe's way (1 or -1) and when it turns */
   private side = 1;
   private sideUntil = 0;
+  /** the way it backs off by, looked for at each decision (none: straight off its foe) */
+  private wayOut: Spot | null = null;
   /** where it stood a while ago, and since when: held in one place, it steps aside */
   private readonly was: Spot = { x: 0, z: 0 };
   private wasAt = 0;
@@ -90,9 +99,10 @@ export class HeroBrain {
       return;
     }
     for (const [key, until] of this.held) {
-      // (a key waiting in the hero's queue for him to be free: its hold runs from its cast's start, as a player's
-      // draw does, or the shot was loosed short)
-      if (p.queuedKey === key && p.casting?.key !== key) {
+      // (a key waiting in the hero's queue for him to be free, or an arrow still on its way from the quiver: its hold
+      // runs from its draw's start, as a player's does, or the shot was loosed short. Read by whether the cast under
+      // way was another key's, a shot waiting out the one before it on the same key ran its hold down)
+      if (p.queuedKey === key || this.fetching(key)) {
         this.held.set(key, until + dt);
         continue;
       }
@@ -123,6 +133,8 @@ export class HeroBrain {
     const turn = this.rand() * Math.PI * 2;
     this.stray.x = Math.cos(turn) * spread;
     this.stray.z = Math.sin(turn) * spread;
+    this.wayOut = this.level.picks && this.level.spacing && !this.melee() ? this.clearestWay() : null;
+    this.aimSwing();
     if (G.time >= this.sideUntil) {
       this.side = this.rand() < 0.5 ? -1 : 1;
       this.sideUntil = G.time + 1 + this.rand() * 1.5;
@@ -130,6 +142,14 @@ export class HeroBrain {
     // (a skill goes off between shots and blows, when no key is held: `strike`)
     if (this.rand() < this.level.skills) this.skillWanted = true;
     else this.drinkIfLow();
+  }
+
+  /** Where a melee hero at a level that picks swings: his blow's way that strikes the most foes. */
+  private aimSwing(): void {
+    this.swingTurn = 0;
+    if (!this.level.picks || !this.foe || !this.melee()) return;
+    this.swingTurn = this.bestSwing(this.foe).turn;
+    this.swingWay = this.wayTo(this.foe) + this.swingTurn;
   }
 
   /** The foe it goes for: the nearest it sees, or where the level picks, the weakest near and a player's foe first. */
@@ -158,9 +178,6 @@ export class HeroBrain {
   /** A skill beyond the first used if one is ready and of use now (one a decision). */
   private useSkill(): void {
     const p = this.hero;
-    // (one wanted while a shot is drawn or a blow is under way: its key held on until the hero is free for it, as a
-    // player holds it, nothing else drawn meanwhile)
-    if (p.channel && !p.channel.skill.def.block) return;
     const foe = this.foe;
     const near = this.foesWithin(7);
     const d = foe ? this.distanceTo(foe) : Infinity;
@@ -189,8 +206,10 @@ export class HeroBrain {
       if (use === 'heal' || use === 'drink') this.keys.aimAt(p.pos, null);
       if ((use === 'dash' && !melee) || use === 'heal' || use === 'drink') this.aimHeldUntil = G.time + 0.3;
       // (a guard held through the blow it was raised for, never a while on: it covers his front alone, and slows him)
-      this.press(key, use === 'guard' ? AI_HERO.guardFor : holdFor(skill.def, this.rand, this.level.timing));
+      this.press(key, use === 'guard' ? AI_HERO.guardFor : holdFor(skill.def, p.haste, this.rand, this.level.timing));
       this.triedAt.set(key, G.time);
+      // (one of no cast time goes this very frame, by where his pointer is as it's read)
+      if (foe && G.time >= this.aimHeldUntil) this.point(foe);
       return;
     }
   }
@@ -245,21 +264,45 @@ export class HeroBrain {
   private follow(dt: number): void {
     const foe = this.foe;
     if (!foe) return;
-    const p = this.hero;
-    const first = p.skillAt('mouse0')?.def;
     const d = this.distanceTo(foe);
-    // (a shot leads the foe by its flight; a blow lands where it stands)
-    const flight = first?.speed ? d / first.speed : 0.25;
-    const lead = this.level.lead * flight;
+    const lead = this.level.lead * this.flightTo(d);
     const far = Math.max(0.5, d / 10);
     const tx = foe.pos.x + foe.vel.x * lead + this.stray.x * far;
     const tz = foe.pos.z + foe.vel.z * lead + this.stray.z * far;
     const k = 1 - Math.exp(-this.level.track * dt);
     this.aim.x += (tx - this.aim.x) * k;
     this.aim.z += (tz - this.aim.z) * k;
+    this.turned += (this.swingTurn - this.turned) * k;
+    if (G.time >= this.aimHeldUntil) this.point(foe);
+  }
+
+  /** His pointer put where his aim is, for what he has in hand: a blow's turned to take in the most foes, anything
+   *  else straight at his foe (a charge turned as his sweep was passed his foe and every other). */
+  private point(foe: Enemy): void {
+    const p = this.hero;
+    if (this.inHand()?.arc && this.turned) {
+      const way = Math.atan2(this.aim.x - p.pos.x, this.aim.z - p.pos.z) + this.turned;
+      const out = Math.hypot(this.aim.x - p.pos.x, this.aim.z - p.pos.z);
+      this.keys.aimAt({ x: p.pos.x + Math.sin(way) * out, z: p.pos.z + Math.cos(way) * out }, null);
+      return;
+    }
     // (on the foe's body where the aim lands on it: the shot then goes at the body, as a player's does)
     const onBody = Math.hypot(this.aim.x - foe.pos.x, this.aim.z - foe.pos.z) < foe.radius;
-    if (G.time >= this.aimHeldUntil) this.keys.aimAt(this.aim, onBody ? foe : null);
+    this.keys.aimAt(this.aim, onBody ? foe : null);
+  }
+
+  /** How long what he casts now takes to reach a foe `d` m off (s), which his aim leads it by: a shot's flight. None for
+   *  a blow, which turns with his aim till it lands, for a beam, there at once, or for a bolt that seeks: aimed at the
+   *  foe's body it goes for that foe, aimed ahead of it for none (led like an arrow's, the better a level led and the
+   *  quicker its aim, the less it dealt). */
+  private flightTo(d: number): number {
+    const p = this.hero;
+    const first = p.skillAt('mouse0')?.def;
+    const def = this.inHand();
+    if (!def || def.arc || def.length || def.homing) return 0;
+    // (what drifts or stands for a while isn't a shot: put down where a shot of his first skill would meet the foe)
+    const speed = def.speed && !def.duration ? def.speed : first?.speed;
+    return speed ? d / speed : 0;
   }
 
   /** Where it walks: to its foe's reach, its distance kept, stepped aside while held, the arena's middle with no foe. */
@@ -280,9 +323,14 @@ export class HeroBrain {
       // come one or two at a time, as a player does)
       if (crowd) { wx = crowd.x; wz = crowd.z; }
       else if (d > want) { wx = ux; wz = uz; }
-      else if (this.level.spacing && !this.melee() && this.nearestFoe() < AI_HERO.tooNear) { wx = -ux; wz = -uz; }
-      // (a ranged hero strafes as he shoots; one up close keeps to his foe, whom a strafe would take him off)
-      if (this.level.strafe && !this.melee()) {
+      // (backed off from the foe he aims at alone, one who picks the weakest walked into those nearer him)
+      else if (this.level.spacing && !this.melee() && this.nearestFoe() < AI_HERO.tooNear) {
+        wx = this.wayOut?.x ?? -ux;
+        wz = this.wayOut?.z ?? -uz;
+      }
+      // (a ranged hero strafes while a foe who shoots has him in reach, never else: from foes who must walk up to him it
+      // only takes him to the next of them. One up close keeps to his foe, whom a strafe would take him off)
+      if (this.level.strafe && !this.melee() && this.inShotsReach()) {
         wx += -uz * this.side * 0.6;
         wz += ux * this.side * 0.6;
       }
@@ -318,14 +366,16 @@ export class HeroBrain {
     if (!foe || !first || this.held.has('mouse0') || this.letGo.has('mouse0')) return;
     // (another key held: its skill goes first, nothing drawn over it)
     if (this.held.size > 0) return;
-    // (a skill wanted goes now, between shots and blows, as a player casts one)
+    // (a skill wanted goes now, between shots and blows, as a player casts one: once the last blow is done. Pressed
+    // while it still swung, the cast was refused, the key let go before he was free, and the skill let be for 2 s)
     if (this.skillWanted) {
+      if (this.busy()) return;
       this.skillWanted = false;
       this.useSkill();
       if (this.held.size > 0) return;
     }
     if (this.distanceTo(foe) > rangeOf(first.def) * 1.05 + foe.radius) return;
-    this.press('mouse0', holdFor(first.def, this.rand, this.level.timing));
+    this.press('mouse0', holdFor(first.def, this.hero.haste, this.rand, this.level.timing));
   }
 
   /** A partner down nearby raised, where the level does and no foe is close: walked to, then the revive held. */
@@ -349,6 +399,24 @@ export class HeroBrain {
   }
 
   // --- helpers --------------------------------------------------------------------------------------------------
+  /** Whether he can cast nothing now: in a cast or a channel (a shield raised is lowered for the next), staggered, or
+   *  in a dash that lets nothing be cast. */
+  private busy(): boolean {
+    const p = this.hero;
+    return !!p.casting || (!!p.channel && !p.channel.skill.def.block) || p.staggered || p.dashShut();
+  }
+  /** Whether `key`'s shot is still taking its arrows from the quiver. */
+  private fetching(key: SkillKey): boolean {
+    const cast = this.hero.casting;
+    return cast?.key === key && !cast.fired && cast.t < (cast.nockT ?? 0);
+  }
+  /** What he casts now or has the key down for, else his first skill: what his aim is for. */
+  private inHand(): SkillDef | undefined {
+    const p = this.hero;
+    const under = (p.casting ?? (p.channel?.skill.def.block ? null : p.channel))?.skill;
+    const [pressed] = this.held.keys();
+    return (under ?? (pressed && p.skillAt(pressed)) ?? p.skillAt('mouse0'))?.def;
+  }
   private press(key: SkillKey, seconds: number): void {
     this.keys.hold(key);
     this.held.set(key, G.time + seconds);
@@ -368,22 +436,33 @@ export class HeroBrain {
     const first = this.hero.skillAt('mouse0')?.def;
     return !!first && rangeOf(first) < 6;
   }
+  /** The heading from him to a foe. */
+  private wayTo(e: Enemy): number {
+    return Math.atan2(e.pos.x - this.hero.pos.x, e.pos.z - this.hero.pos.z);
+  }
   private distanceTo(e: Enemy): number {
     return Math.hypot(e.pos.x - this.hero.pos.x, e.pos.z - this.hero.pos.z);
   }
   private nearestFoe(): number {
+    return this.nearestTo(this.hero.pos.x, this.hero.pos.z);
+  }
+  /** How far the nearest foe is from a spot. */
+  private nearestTo(x: number, z: number): number {
     let least = Infinity;
     for (const e of G.enemies) {
       if (!e.alive || e.standIn || e.ally || e.def.dummy) continue;
-      least = Math.min(least, this.distanceTo(e));
+      least = Math.min(least, Math.hypot(e.pos.x - x, e.pos.z - z));
     }
     return least;
   }
   /** Whether an attack is worth its time over the first skill: at a level that picks, an area's only where it
    *  takes `AI_HERO.areaFor` foes or more (round him for one cast round himself, round the foe for one cast at a
-   *  spot), as a strong player keeps a spin or a nova for a crowd; at the others, any. */
+   *  spot), as a strong player keeps a spin or a nova for a crowd, and a beam's only where as many stand in
+   *  its line; at the others, any. */
   private worthIt(def: SkillDef, foe: Enemy): boolean {
-    if (!this.level.picks || !def.radius) return true;
+    if (!this.level.picks) return true;
+    if (def.length) return this.foesInLine(foe, def.length, (def.width ?? 0) / 2) >= AI_HERO.areaFor;
+    if (!def.radius) return true;
     const p = this.hero;
     const at = def.range ? foe.pos : p.pos;
     let count = 0;
@@ -391,7 +470,41 @@ export class HeroBrain {
       if (!e.alive || e.standIn || e.ally || e.def.dummy) continue;
       if (Math.hypot(e.pos.x - at.x, e.pos.z - at.z) <= def.radius + e.radius) count++;
     }
+    // (a spin deals each foe what a blow does, a second: it's for the foes a blow would miss, those behind him and
+    // not at his elbows, whom a blow strikes too. Counted by the blow's arc alone, a crowd round him asked for a spin
+    // each time he decided: 570 to 720 a second dealt, where his blows dealt 850)
+    if (def.channel && !def.range && this.melee() && count < this.bestSwing(foe).foes + AI_HERO.spinFor) return false;
     return count >= AI_HERO.areaFor;
+  }
+
+  /** Where the blow in hand, else his first skill's, strikes the most foes, `foe` among them (`combat/blowReach.ts`). */
+  private bestSwing(foe: Enemy): { turn: number; foes: number } {
+    const inHand = this.inHand();
+    const def = inHand?.arc ? inHand : this.hero.skillAt('mouse0')?.def;
+    if (!def?.arc) return { turn: 0, foes: 0 };
+    const from = this.hero.pos;
+    const bodyOf = (e: Enemy) => ({ dx: e.pos.x - from.x, dz: e.pos.z - from.z, radius: e.radius });
+    const others = G.enemies.filter((e) => e.alive && !e.standIn && !e.ally && !e.def.dummy);
+    const blow = { range: rangeOf(def), arc: def.arc };
+    return widestSwing(blow, bodyOf(foe), others.map(bodyOf), this.swingWay, AI_HERO.swing);
+  }
+
+  /** The foes a beam from him at `foe` passes through, `long` m of it, `half` m either side of its middle. */
+  private foesInLine(foe: Enemy, long: number, half: number): number {
+    const p = this.hero;
+    const far = this.distanceTo(foe) || 1;
+    const wayX = (foe.pos.x - p.pos.x) / far;
+    const wayZ = (foe.pos.z - p.pos.z) / far;
+    let count = 0;
+    for (const e of G.enemies) {
+      if (!e.alive || e.standIn || e.ally || e.def.dummy) continue;
+      const dx = e.pos.x - p.pos.x;
+      const dz = e.pos.z - p.pos.z;
+      const along = dx * wayX + dz * wayZ;
+      if (along < 0 || along > long + e.radius) continue;
+      if (Math.abs(dx * wayZ - dz * wayX) < half + e.radius) count++;
+    }
+    return count;
   }
 
   /** The way out of the crowd on him (from the middle of the foes within `AI_HERO.crowd.near`), where there are
@@ -414,6 +527,35 @@ export class HeroBrain {
     const length = Math.hypot(awayX, awayZ);
     if (count < AI_HERO.crowd.most || length < 0.01) return null;
     return { x: awayX / length, z: awayZ / length };
+  }
+
+  /** The way that leaves him the most room: his spot `AI_HERO.backOff.look` on, the farthest from its nearest foe, the
+   *  arena's edge no way out. */
+  private clearestWay(): Spot | null {
+    const p = this.hero;
+    const { ways, look, keep } = AI_HERO.backOff;
+    const edge = G.arena.radius - 2;
+    let best: Spot | null = null;
+    let most = -Infinity;
+    for (let turn = 0; turn < ways; turn++) {
+      const way = { x: Math.sin((turn / ways) * Math.PI * 2), z: Math.cos((turn / ways) * Math.PI * 2) };
+      const x = p.pos.x + way.x * look;
+      const z = p.pos.z + way.z * look;
+      if (Math.hypot(x, z) > edge) continue;
+      let room = this.wayOut && this.wayOut.x * way.x + this.wayOut.z * way.z > 0.99 ? keep : 0;
+      room += this.nearestTo(x, z);
+      if (room > most) { most = room; best = way; }
+    }
+    return best;
+  }
+
+  /** Whether a foe who shoots has him in its reach. */
+  private inShotsReach(): boolean {
+    for (const e of G.enemies) {
+      if (!e.alive || e.standIn || e.ally || e.def.dummy || e.def.range <= AI_HERO.swingReach) continue;
+      if (this.distanceTo(e) <= e.def.range) return true;
+    }
+    return false;
   }
 
   private foesWithin(m: number): number {

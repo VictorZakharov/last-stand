@@ -11,7 +11,7 @@
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import {
-  DECOR, DECOR_IDS, DISPLAY_SPOTS, SPOT_IDS, spotObjectId, spotStack, type DecorId, type SpotId,
+  DECOR, DECOR_IDS, DISPLAY_SPOTS, spotObjectId, spotStack, type DecorId, type SpotId,
 } from '../../../src/data/decor';
 import { HOUSE_OBJECTS } from '../../../src/data/houses';
 import { arrangementOf, keepArrangement } from '../../../src/loot/decor';
@@ -28,6 +28,7 @@ import { boxOf, elementUnder, revealOf } from './lab';
 import { closedRead, flightCanaries, flightRead, framedRead } from './decorSpotFlight';
 import { clickRead } from './decorSpotClick';
 import { circletRead } from './decorCirclet';
+import { standingSpots } from './standingSpots';
 
 /** the spot the dialog is read at, and the other spot a curio is set out on for the swap */
 const SPOT: SpotId = 'mantel-1';
@@ -167,7 +168,8 @@ const changesFloor = (a: SpotId, b: SpotId): boolean => (DISPLAY_SPOTS[a].at[1] 
 async function steppedThrough(lab: Lab): Promise<{ seen: SpotId[]; leftward: string[] }> {
   const seen: SpotId[] = [];
   const leftward: string[] = [];
-  for (let k = 0; k < SPOT_IDS.length; k++) {
+  const standing = standingSpots().length;
+  for (let k = 0; k < standing; k++) {
     const was = curioSpotShown()!;
     await lab.step(1, () => ({ keys: ['arrowright'] }));
     await lab.step(1);
@@ -201,7 +203,7 @@ async function usedByE(lab: Lab, f: Findings, spot: SpotId, stepped: Set<string>
   if (came && !stepped.size) {
     stepped.add('room');
     const { seen, leftward } = await steppedThrough(lab);
-    const each = SPOT_IDS.every((other) => seen.filter((one) => one === other).length === 1);
+    const each = standingSpots().every((other) => seen.filter((one) => one === other).length === 1);
     f.lines.push(`the arrows round the room from ${wanted}: ${seen.join(', ')}; ${leftward.length} step(s) left on screen`);
     if (!each || seen[seen.length - 1] !== wanted) {
       f.problems.push(`the arrows didn't step through each spot in the room once (${seen.join(', ')})`);
@@ -237,19 +239,20 @@ async function everySpotUsed(lab: Lab, f: Findings): Promise<void> {
   const stepped = new Set<string>();
   const byE: SpotId[] = [];
   const noPlace: SpotId[] = [];
-  for (const spot of SPOT_IDS) {
+  const spots = standingSpots();
+  for (const spot of spots) {
     if (spotObjectId(spot) !== `curioSpot-${spot}`) continue;
     const came = await usedByE(lab, f, spot, stepped);
     if (came === null) noPlace.push(spot);
     else if (came) byE.push(...spotStack(spot));
   }
-  const byArrows = SPOT_IDS.filter((spot) => !byE.includes(spot) && stepped.has('room'));
-  const unreached = SPOT_IDS.filter((spot) => !byE.includes(spot) && !byArrows.includes(spot));
-  f.lines.push(`every spot: ${byE.length} of ${SPOT_IDS.length} by E at its object, ${byArrows.length} by its `
+  const byArrows = spots.filter((spot) => !byE.includes(spot) && stepped.has('room'));
+  const unreached = spots.filter((spot) => !byE.includes(spot) && !byArrows.includes(spot));
+  f.lines.push(`every spot: ${byE.length} of ${spots.length} by E at its object, ${byArrows.length} by its `
     + `arrows round the room${noPlace.length ? ` (nowhere it's the nearest: ${noPlace.join(', ')})` : ''}`);
   if (unreached.length) f.problems.push(`spots reached neither by E nor by the arrows: ${unreached.join(', ')}`);
   const unwalked: SpotId[] = [];
-  for (const spot of SPOT_IDS) {
+  for (const spot of spots) {
     if (spotObjectId(spot) === `curioSpot-${spot}` && !await walkedTo(lab, spot)) unwalked.push(spot);
   }
   f.lines.push(`every spot's object clicked from the room's middle: ${unwalked.length ? `not walked to: ${unwalked.join(', ')}` : 'each walked to'}`);

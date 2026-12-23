@@ -65,8 +65,8 @@ const LEFT = new Set([1000, 1005]);
  * Starts a relay on `port` (0: any free one). `origins` the pages it takes, `grace` how long a dropped peer is held
  * (ms). `faults` are the lab's canaries alone, never set by the deploy: `anyPassword` lets any password in,
  * `listPrivate` lists private rooms, `heirByJoin` hands a room to the player in it longest whatever his machine
- * or his way to the relay. `agentOrigins` the pages that may invite an agent (agents.mjs: previews and dev
- * builds, never production's), `agentTtl` how long an invitation's code is good unjoined (ms), `fightToken` the
+ * or his way to the relay, `tripsAlike` counts every way to it as alike (`lab hostleaves`). `agentOrigins` the
+ * pages that may invite an agent (agents.mjs: previews and dev builds, never production's), `agentTtl` how long an invitation's code is good unjoined (ms), `fightToken` the
  * token our fight server proves itself with (fights.mjs; '' none, no server let in), `ping` how often every socket is
  * pinged, one that answered none since the last closed (ms), `hold` how long what a peer of a crowded room is sent
  * is gathered (ms).
@@ -212,8 +212,9 @@ export function startRelay({
   /** The player a room passes to as its host leaves (heirs.mjs: his machine fit to run its fight, the least round
    *  trip, the one in it longest; '' none: only its fight server, or nobody, is left). */
   function heirOf(room) {
+    const tripOf = (peer) => (faults.tripsAlike ? 0 : peer.rtt ?? null);
     const players = [...room.peers].filter(([, peer]) => !peer.fight)
-      .map(([id, peer]) => ({ id, open: Boolean(peer.ws), power: peer.power ?? null, rtt: peer.rtt ?? null }));
+      .map(([id, peer]) => ({ id, open: Boolean(peer.ws), power: peer.power ?? null, rtt: tripOf(peer) }));
     // (our fight server in the room runs its fights: no player's machine does)
     const serverFights = [...room.peers.values()].some((peer) => peer.fight && peer.ws);
     return heirAmong(players, { serverFights, byJoin: Boolean(faults.heirByJoin) });

@@ -104,7 +104,7 @@ function tipOf(name: HTMLElement): number {
 }
 
 /** The names' boxes against each other and the sheet, and their tips against their places. */
-function namesFound(): TouchFound {
+export function namesFound(): TouchFound {
   const sheet = boxOf(document.querySelector('#vmap .vm-sheet')!);
   const shown = names().map((name) => ({ name, box: boxOf(name) }));
   const problems: string[] = [];

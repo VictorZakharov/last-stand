@@ -217,7 +217,23 @@ export function textWithPictureFiles(results, dir) {
       }
     }
   }
-  return written.length ? `${text}\n\n${pictureList(written, dir)}` : text;
+  if (!written.length) return text;
+  return [text, '', pictureList(written, dir), ...worldWaits(results)].join('\n');
+}
+
+/** how a picture's note begins when draws of the world were left out of it (`worldWhole` in page/lab.ts) */
+const WORLD_WAITS = ['waited ', 'drawn without '];
+
+/** Each picture that waited for a draw still compiling, or was taken without it, in a line. */
+function worldWaits(results) {
+  const lines = [];
+  for (const [side, result] of results) {
+    for (const moment of result?.moments ?? []) {
+      const waits = (moment.notes ?? []).filter((note) => WORLD_WAITS.some((begins) => note.startsWith(begins)));
+      for (const note of waits) lines.push(`  ${side.filePrefix}${moment.label}: ${note}`);
+    }
+  }
+  return lines;
 }
 
 /** the most picture files a run's text names one by one */

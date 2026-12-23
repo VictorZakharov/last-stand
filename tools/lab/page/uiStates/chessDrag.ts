@@ -5,7 +5,7 @@ import { pieceOn, piecesMoving } from '../../../../src/world/chessTable';
 import { caught, type Steps } from '../uiKit';
 import { screenShown, SCREEN_CANARY } from '../uiScreens';
 import { closeChess, sitAtBoard } from './chess';
-import { checkGrip, mouse } from './chessReach';
+import { checkGrip, mouse, PRESSED_AT } from './chessReach';
 
 const STATE: Steps = {
   order: 269,
@@ -38,7 +38,7 @@ const STATE: Steps = {
     for (const sq of ['e2', 'e4']) {
       mouse('pointerdown', sq);
       await lab.step(3);
-      mouse('pointerup', sq, 0.036);
+      mouse('pointerup', sq, PRESSED_AT);
       await lab.step(4);
     }
     await lab.until(() => !piecesMoving(), 160, 'Click move never landed');
@@ -93,7 +93,9 @@ const STATE: Steps = {
         mouse('pointermove', rook);
         await lab.step(56);
       } else {
-        mouse('pointerup', king);
+        // (let go where it was pressed: at the board's height, over 5 px off up here, it was a drag onto its own
+        // square)
+        mouse('pointerup', king, PRESSED_AT);
         await lab.step(4);
         mouse('pointerdown', rook);
       }

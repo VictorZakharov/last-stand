@@ -9,8 +9,8 @@
 // the flat sheet's opacity as the kit draws it against the share asked, and Close's against how far it's open.
 // And over the shoulder the frame along the real sheet's rim, in the clear margin round its paper, is drawn the same
 // with its panels as without them (`uiVillageMapRims.ts`): the margin wrote its depth, and the far wood seen through
-// it stood sharp and dark round the paper, a frame of it, where the rest was blurred and veiled by the air (23 to
-// 37% of the rim's points; from above, where the ground is near and the air thin, 0.3%). Pictured: put away from
+// it stood sharp and dark round the paper, a frame of it, where the rest was blurred and veiled by the air (4 to
+// 11% of the rim's points; now 0.1% at most). Pictured: put away from
 // above at three moments, and unfolding over the shoulder with its rim close up. Its canaries: the flat sheet
 // followed as it was, and the paper's margin left uncut.
 import { viewMode } from '../../../src/core/renderer';
@@ -20,7 +20,8 @@ import { setVillageMap } from '../../../src/ui/villageMap';
 import { PAPER_CUT, paperCutAt } from '../../../src/ui/villageMapLeaves';
 import { MAP_FOLLOWED } from '../../../src/ui/villageMapSheet';
 import { mulberry } from '../../../src/util';
-import { villageMapRims } from './uiVillageMapRims';
+import { rimPairs, villageMapRims } from './uiVillageMapRims';
+import { standAt } from './decorStand';
 import type { Found } from './uiKit';
 import type { Clip, Lab, Pictured } from './lab';
 
@@ -51,6 +52,9 @@ const AWAY_AT = [10, 30, 50];
 const UNFOLD_AT = [24, 50];
 /** the hour it's pictured at: noon, the sun high and the far wood lit */
 const HOUR = 12;
+/** where he stands for the rim (x, z, facing), the far wood beyond the sheet: at the campfire, one of the places a
+ *  game opens at, a signpost stood before the camera and the rim read its boards (the canary 5 to 12%, plain 7%) */
+const RIM_STAND = [-0.6, 7.2, 0] as const;
 /** a close-up's size (css px) and how many times its pixels it's pictured */
 const CLOSE = { width: 360, height: 130, magnify: 3 };
 
@@ -157,6 +161,8 @@ function pressedFound(frames: PressedFrame[]): Found {
 /** The real sheet's rim read over the shoulder as it unfolds, its problems this state's. */
 async function rimFound(lab: Lab): Promise<Found> {
   if (!await viewTaken(lab, 'third')) throw new Error(`lab: ${STATE}: the view over the shoulder wasn't reached`);
+  await standAt(lab, ...RIM_STAND);
+  await lab.step(GLIDE);
   const rims = await villageMapRims(false, lab, STATE);
   setVillageMap(false);
   await lab.step(FOLD_FRAMES);
@@ -227,9 +233,9 @@ export async function openVillageMapViews(lab: Lab): Promise<void> {
   await viewTaken(lab, 'top');
 }
 
-/** Put away from above and unfolding over the shoulder, pictured. */
+/** Put away from above and unfolding over the shoulder, pictured, and the rim close up where it was over its limit. */
 export async function villageMapViewsPictures(lab: Lab): Promise<Pictured[]> {
-  return [...await awayPictured(lab), ...await unfoldPictured(lab)];
+  return [...rimPairs(), ...await awayPictured(lab), ...await unfoldPictured(lab)];
 }
 
 /** The map put away, the view from above again, and motion reduced again. */

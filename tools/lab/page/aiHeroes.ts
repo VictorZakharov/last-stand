@@ -2,22 +2,27 @@
 // at each level against the same foes on the same clock: the hero driven by his brain alone (`Player.driveBy`), a
 // ring of husks risen round him, his Health held, the fight stepped `FIGHT_FRAMES`. Each level's line says what he
 // dealt, the foes he felled, the blows he took and the Health they took (after his block and his ward: counted as
-// blows alone, a guard bought nothing) and the casts he made. The levels must rank as their names do by how
-// well each trades (`tradeOf`: what he dealt less the Health he lost, the exchange's balance): a bow's damage is capped by how fast it shoots,
-// so a level that plays better keeps his life rather than dealing more, Easy standing among the foes and Expert
-// kiting them. A level must still deal `DEALS_OF_EASY` of what Easy deals (keeping away alone is no play), and a
-// hero that dealt or cast nothing is a problem. Gear is the hero's as
-// the set-up rolls him, the same at every level: the level's own gear (`AiLevel.gear`, game/aiHeroes.ts) is left
-// out, so the reading is the brain's play alone.
+// blows alone, a guard bought nothing) and the casts he made. The levels must rank as their names do by how well
+// each trades (`tradeOf`: what he dealt less the Health he lost, the exchange's balance): a bow's damage is capped by
+// how fast it shoots, so a level that plays better keeps his life rather than dealing more, Easy standing among the
+// foes and Expert kiting them. A level must still deal `DEALS_OF_EASY` of what Easy deals (keeping away alone is no
+// play), and a hero that dealt or cast nothing is a problem. Gear is the hero's as the set-up rolls him, the same at
+// every level: the level's own gear (`AiLevel.gear`, game/aiHeroes.ts) is left out, so the reading is the brain's
+// play alone.
 // `--canary` plays every level with Medium's brain: the ranking must fail.
+// `--twice` plays every fight again, the last first, so each comes after another than it did before: the two playings
+// are held to each other frame by frame (`fightTape.ts`, node/fightTapes.mjs). Played again at once, a fight that
+// took something from the one before it took the same again. Its canary draws one random number more in the second.
 import { Vec3 } from './sceneApi.ts';
 import type { Fixture, Lab, Report } from './lab';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { EnemyId } from '../../../src/data/enemies';
-import type { PlayerAction } from '../../../src/entities/player';
+import type { Player, PlayerAction } from '../../../src/entities/player';
 import { AI_LEVEL_ORDER, AI_LEVELS, type AiLevel, type AiLevelId } from '../../../src/data/aiHeroes';
 import { HeroBrain } from '../../../src/entities/heroBrain';
 import { mulberry } from '../../../src/util';
+import { TapeKeeper, type FightTape } from './fightTape';
+import { undrawn } from './unposed';
 
 /** What the command asks of the page. */
 export interface AiHeroesOptions {
@@ -26,6 +31,14 @@ export interface AiHeroesOptions {
   levels: AiLevelId[];
   /** every level played with Medium's brain, which the ranking must catch */
   canary: boolean;
+  /** each fight's frames handed back to be written down (`FightTape`) */
+  tape?: boolean;
+  /** every fight played again after another than before, both playings' frames handed back */
+  twice?: boolean;
+  /** how many of `ROUNDS` each level plays (every one by default) */
+  rounds?: number;
+  /** other rounds than `ROUNDS`, as many: each deal's seeds and turns its own (0, `ROUNDS` themselves) */
+  deal?: number;
 }
 
 /** where the hero stands, clear of the dais and the props (the crowd's own start, page/crowdDrag.ts) */
@@ -36,51 +49,70 @@ const RING = { kinds: ['husk', 'imp'] as EnemyId[], foes: 8, far: 12, wave: 30 }
 /** the fight's length (frames at 60 a second: 20 s) */
 const FIGHT_FRAMES = 1200;
 const FRAME_SECONDS = 1 / 60;
-/** the rounds each level plays, the same for every level: its brain's random numbers and how far its ring is turned
- *  (rad). One fight of 20 s was noise: a small change to the brain reordered the levels from run to run, and the same
- *  brain at four levels read 12% apart; the levels are ranked on the rounds' totals. */
-const ROUNDS = [
-  { seed: 1337, turn: 0 },
-  { seed: 7, turn: Math.PI / 8 },
-  { seed: 4242, turn: Math.PI / 4 },
-] as const;
-
-/** One round of `ROUNDS`. */
-type Round = (typeof ROUNDS)[number];
-/** each level's trade must pass the one under it by at least this share of what that one dealt (a ratio of dealt to
- *  lost was tried first: it ranks a hero who keeps away and deals little over one who wins the exchange) */
-const RANK_MARGIN = 0.03;
-/** Expert may trade as Hard does, within this share of what Hard dealt: its edge over Hard is its aim and how quickly
- *  it reacts, which a warrior's crowd at arm's length hardly tests (it read 3% under Hard there, and 1% over in
- *  another run, the spread between runs) */
-const TOP_TIE = 0.05;
+/** One round: its brain's random numbers and how far its ring is turned (rad). */
+export interface Round { seed: number; turn: number }
+/** the rounds each level plays, the same for every level. One fight of 20 s was noise: a small change to the brain
+ *  reordered the levels from run to run, and the same brain at four levels read 12% apart; the levels are ranked on
+ *  the rounds' totals. Three rounds were still a coin's toss between two levels near each other. */
+const ROUNDS: readonly Round[] = [1337, 7, 4242, 91, 2718, 555, 8080, 163]
+  .map((seed, index) => ({ seed, turn: (index / RING.foes) * (Math.PI / 4) }));
+/** how far a deal's seeds stand from the one before's, past the widest gap between two of `ROUNDS`' */
+const DEAL_APART = 10007;
+/** The rounds a run plays: every one, or its first `--rounds`, of the deal asked for. A level tuned on `ROUNDS` and
+ *  ranked on them may only have learnt those eight: another deal says whether the order holds. */
+export function roundsFor(options: AiHeroesOptions): readonly Round[] {
+  const deal = options.deal ?? 0;
+  return ROUNDS.slice(0, options.rounds)
+    .map(({ seed, turn }) => ({ seed: seed + deal * DEAL_APART, turn: turn + deal }));
+}
+/** each level's trade must pass the one under it by more than this many of the mean gain's own spreads, round against
+ *  the same round (a share of the damage was tried first, 3%: the mean of eight rounds wanders by more than that, so
+ *  two levels a coin's toss apart passed or failed as any change to the brain fell) */
+const TOLD_APART = 1;
+/** Expert may trade as Hard does, down to this many spreads under it: its edge over Hard is its aim and how quickly it
+ *  reacts, which a crowd at arm's length or a bolt that seeks hardly tests. Two levels alike come out a spread apart
+ *  one time in six, two spreads one in forty; the faults this check found stood 2.6 to 4.5 under */
+const TOP_TIE = 2;
+/** the frame of a fight the canary of `--twice` draws a number more in */
+const CANARY_DRAW = 300;
 /** the least share of Easy's damage a level above it must deal */
 const DEALS_OF_EASY = 0.6;
 
+/** The time one thing took of a fight, what the foes lost in it (a shot's as it lands) and the Health he lost. */
+interface Spent { seconds: number; dealt: number; hurt: number }
+
 /** What one level's fight made. */
-interface Fought {
+export interface Fought {
   level: AiLevelId;
   dealt: number;
+  /** the foes he fought, and those he felled */
+  faced: number;
   felled: number;
   blows: number;
   /** the Health the blows took, after his block and his ward */
   hurt: number;
   /** the casts by skill */
   casts: Map<string, number>;
+  /** what he was doing as he fought (a skill by its name, or nothing cast): for how long (s), and what it cost him */
+  doing: Map<string, Spent>;
   /** shots loosed (a drawn shot's, each as far as it was drawn) */
   shots: number[];
   walked: number;
 }
 
-/** The ring of foes round (`x`, `z`), turned by `by`, as strong as `RING.wave`, risen. */
-async function ringOfFoes(lab: Lab, x: number, z: number, by: number): Promise<Enemy[]> {
+/** The ring of foes round (`x`, `z`), turned by `by`, as strong as `RING.wave`, risen, each frame of it taped. */
+async function ringOfFoes(lab: Lab, x: number, z: number, by: number, tape: TapeKeeper | null): Promise<Enemy[]> {
   const foes: Enemy[] = [];
   for (let index = 0; index < RING.foes; index++) {
     const turn = by + (index / RING.foes) * Math.PI * 2;
     const at = new Vec3(x + Math.sin(turn) * RING.far, 0, z + Math.cos(turn) * RING.far);
     foes.push(lab.spawnFoe(RING.kinds[index % RING.kinds.length], at, { wave: RING.wave }));
   }
-  await lab.until(() => foes.every((foe) => !foe.spawning), 240, 'the ring never rose');
+  await lab.until(() => {
+    tape?.frame(lab.player, foes);
+    return foes.every((foe) => !foe.spawning);
+  }, 240, 'the ring never rose');
+  tape?.risen();
   return foes;
 }
 
@@ -109,13 +141,18 @@ function countBlows(lab: Lab): { count: () => number; hurt: () => number; stop: 
   };
 }
 
+/** What he does now: the skill he holds or casts, a dash, else nothing cast. */
+const doingNow = (hero: Player): string =>
+  (hero.channel ?? hero.casting)?.skill.def.impl ?? (hero.dash ? 'a dash' : 'free');
+
 /** One level's fight in a round: the hero set up afresh, driven by a brain of `brainLevel`, against a fresh ring. */
-async function fight(
+export async function fight(
   lab: Lab,
   options: AiHeroesOptions,
   level: AiLevelId,
   brainLevel: AiLevel,
   round: Round,
+  tape: TapeKeeper | null,
 ): Promise<Fought> {
   const [x, z] = options.fixture.at ?? START;
   await lab.setup({ ...options.fixture, at: [x, z] });
@@ -123,17 +160,29 @@ async function fight(
   const brain = new HeroBrain(hero, brainLevel, mulberry(round.seed));
   const casts = new Map<string, number>();
   const shots: number[] = [];
+  const begun = new Set<string>();
+  const count = (skill: string): void => void casts.set(skill, (casts.get(skill) ?? 0) + 1);
   const tell = (action: PlayerAction): void => {
-    if (action.t === 'cast' || action.t === 'chs') casts.set(action.s, (casts.get(action.s) ?? 0) + 1);
-    if (action.t === 'fire') shots.push(action.k ?? 1);
+    if (action.t === 'cast' || action.t === 'chs') {
+      begun.add(action.s);
+      count(action.s);
+    }
+    if (action.t !== 'fire') return;
+    shots.push(action.k ?? 1);
+    // (a skill of no cast time is told as it fires alone: a charge and a blink went uncounted)
+    if (!begun.has(action.s)) count(action.s);
   };
   hero.driveBy({ keys: brain.keys, tell });
   hero.energy = hero.stats.maxEnergy;
-  const foes = await ringOfFoes(lab, x, z, round.turn);
+  tape?.begin();
+  const foes = await ringOfFoes(lab, x, z, round.turn, tape);
   // (the page's random numbers started again from the round's seed, so a level's fight is the same whatever ran before)
   window.__labSeed(round.seed);
   const from = hero.pos.clone();
   let walked = 0;
+  const doing = new Map<string, Spent>();
+  let hurtBefore = 0;
+  let dealtBefore = 0;
   const blows = countBlows(lab);
   try {
     await lab.step(FIGHT_FRAMES, () => {
@@ -141,6 +190,16 @@ async function fight(
       return {};
     }, () => {
       walked = Math.max(walked, Math.hypot(hero.pos.x - from.x, hero.pos.z - from.z));
+      const now = doingNow(hero);
+      const spent = doing.get(now) ?? { seconds: 0, dealt: 0, hurt: 0 };
+      const dealtNow = lifeLost(foes);
+      spent.seconds += FRAME_SECONDS;
+      spent.dealt += dealtNow - dealtBefore;
+      spent.hurt += blows.hurt() - hurtBefore;
+      dealtBefore = dealtNow;
+      hurtBefore = blows.hurt();
+      doing.set(now, spent);
+      tape?.frame(hero, foes);
     });
   } finally {
     blows.stop();
@@ -148,34 +207,66 @@ async function fight(
     hero.bot = null;
   }
   const felled = foes.filter((foe) => !foe.alive).length;
-  return { level, dealt: lifeLost(foes), felled, blows: blows.count(), hurt: blows.hurt(), casts, shots, walked };
+  const dealt = lifeLost(foes);
+  const faced = foes.length;
+  return { level, dealt, faced, felled, blows: blows.count(), hurt: blows.hurt(), casts, doing, shots, walked };
 }
 
 /** A level's rounds as one: their numbers added, the casts by skill and the shots joined, the farthest walk kept. */
-function together(rounds: Fought[]): Fought {
+export function together(rounds: Fought[]): Fought {
   const casts = new Map<string, number>();
+  const doing = new Map<string, Spent>();
   for (const round of rounds) {
     for (const [skill, count] of round.casts) casts.set(skill, (casts.get(skill) ?? 0) + count);
+    for (const [name, spent] of round.doing) {
+      const whole = doing.get(name) ?? { seconds: 0, dealt: 0, hurt: 0 };
+      doing.set(name, {
+        seconds: whole.seconds + spent.seconds,
+        dealt: whole.dealt + spent.dealt,
+        hurt: whole.hurt + spent.hurt,
+      });
+    }
   }
   const sum = (part: (fought: Fought) => number): number => rounds.reduce((total, round) => total + part(round), 0);
   return {
     level: rounds[0].level,
     dealt: sum((round) => round.dealt),
+    faced: sum((round) => round.faced),
     felled: sum((round) => round.felled),
     blows: sum((round) => round.blows),
     hurt: sum((round) => round.hurt),
     casts,
+    doing,
     shots: rounds.flatMap((round) => round.shots),
     walked: Math.max(...rounds.map((round) => round.walked)),
   };
 }
 
 /** How well a level traded: what he dealt less the Health he lost. */
-const tradeOf = (fought: Fought): number => fought.dealt - fought.hurt;
+export const tradeOf = (fought: Fought): number => fought.dealt - fought.hurt;
 
 /** The casts by skill, the most first. */
-const castsSaid = (casts: Map<string, number>): string =>
+export const castsSaid = (casts: Map<string, number>): string =>
   [...casts].sort((a, b) => b[1] - a[1]).map(([skill, count]) => `${skill} ${count}`).join(' ') || 'none';
+
+/** What he was doing, the longest first: its seconds, and the Health lost a second of it. */
+export const doingSaid = (doing: Map<string, Spent>): string =>
+  [...doing].sort((a, b) => b[1].seconds - a[1].seconds)
+    .map(([name, { seconds, dealt, hurt }]) =>
+      `${name} ${Math.round(seconds)} s (${Math.round(dealt / seconds)} less ${Math.round(hurt / seconds)})`)
+    .join(', ');
+
+/** The mean of what each round's trade gained on the first's, and that mean's spread (its standard error). */
+export function gainOf(first: number[], other: number[]): { mean: number; spread: number } {
+  const gains = other.map((trade, round) => trade - first[round]);
+  const mean = gains.reduce((sum, gain) => sum + gain, 0) / gains.length;
+  const square = gains.reduce((sum, gain) => sum + (gain - mean) ** 2, 0);
+  return { mean, spread: Math.sqrt(square / Math.max(1, gains.length - 1) / gains.length) };
+}
+
+/** A gain as a report says it. */
+export const gainSaid = ({ mean, spread }: { mean: number; spread: number }): string =>
+  `${mean >= 0 ? '+' : ''}${Math.round(mean)} a round (± ${Math.round(spread)})`;
 
 /** The shots loosed and how far drawn on the mean. */
 const shotsSaid = (shots: number[]): string => {
@@ -184,10 +275,32 @@ const shotsSaid = (shots: number[]): string => {
 };
 
 const lineOf = (fought: Fought): string => `${AI_LEVELS[fought.level].label}: dealt ${Math.round(fought.dealt)}, `
-  + `felled ${fought.felled} of ${RING.foes * ROUNDS.length}, ${fought.blows} blows taken (${Math.round(fought.hurt)} Health), casts ${castsSaid(fought.casts)}, ${shotsSaid(fought.shots)}, `
-  + `walked up to ${fought.walked.toFixed(1)} m, traded ${Math.round(tradeOf(fought))}`;
+  + `felled ${fought.felled} of ${fought.faced}, ${fought.blows} blows taken (${Math.round(fought.hurt)} Health), `
+  + `casts ${castsSaid(fought.casts)}, ${shotsSaid(fought.shots)}, `
+  + `walked up to ${fought.walked.toFixed(1)} m, traded ${Math.round(tradeOf(fought))}`
+  + `\n  dealt less lost a second: ${doingSaid(fought.doing)}`;
 
-/** What's wrong with the levels' fights: a hero who did nothing, or levels out of their order. */
+/** The levels played, the lowest first. */
+const inOrder = (levels: Iterable<AiLevelId>): AiLevelId[] =>
+  [...levels].sort((a, b) => AI_LEVEL_ORDER.indexOf(a) - AI_LEVEL_ORDER.indexOf(b));
+
+/** What each level gained a round on the one under it, a line each, and the levels that gained too little. */
+function rankOf(rounds: Map<AiLevelId, Fought[]>): { lines: string[]; problems: string[] } {
+  const lines: string[] = [];
+  const problems: string[] = [];
+  const levels = inOrder(rounds.keys());
+  for (let index = 1; index < levels.length; index++) {
+    const [lower, higher] = [levels[index - 1], levels[index]];
+    const gain = gainOf(rounds.get(lower)!.map(tradeOf), rounds.get(higher)!.map(tradeOf));
+    const said = `${AI_LEVELS[higher].label} over ${AI_LEVELS[lower].label}: ${gainSaid(gain)}`;
+    lines.push(said);
+    const least = gain.spread * (higher === 'expert' ? -TOP_TIE : TOLD_APART);
+    if (gain.mean < least || (gain.mean === 0 && higher !== 'expert')) problems.push(`out of order: ${said}`);
+  }
+  return { lines, problems };
+}
+
+/** What's wrong with the levels' fights: a hero who did nothing, or kept away. */
 function problemsOf(fights: Fought[]): string[] {
   const problems: string[] = [];
   for (const fought of fights) {
@@ -195,17 +308,8 @@ function problemsOf(fights: Fought[]): string[] {
     if (fought.dealt <= 0) problems.push(`${name}: the AI hero dealt nothing in ${FIGHT_FRAMES / 60} s`);
     if (fought.casts.size === 0) problems.push(`${name}: the AI hero cast nothing`);
   }
-  const ranked = [...fights].sort((a, b) => AI_LEVEL_ORDER.indexOf(a.level) - AI_LEVEL_ORDER.indexOf(b.level));
-  for (let index = 1; index < ranked.length; index++) {
-    const lower = ranked[index - 1];
-    const higher = ranked[index];
-    const margin = higher.level === 'expert' ? -TOP_TIE : RANK_MARGIN;
-    if (tradeOf(higher) >= tradeOf(lower) + lower.dealt * margin) continue;
-    const said = `${Math.round(tradeOf(higher))} against ${Math.round(tradeOf(lower))}`;
-    problems.push(`${AI_LEVELS[higher.level].label} traded no better than ${AI_LEVELS[lower.level].label} (${said})`);
-  }
-  const easy = ranked.find((fought) => fought.level === 'easy');
-  for (const fought of ranked) {
+  const easy = fights.find((fought) => fought.level === 'easy');
+  for (const fought of fights) {
     if (!easy || fought === easy || fought.dealt >= easy.dealt * DEALS_OF_EASY) continue;
     const said = `${Math.round(fought.dealt)} against Easy's ${Math.round(easy.dealt)}`;
     problems.push(`${AI_LEVELS[fought.level].label} kept away and dealt little (${said})`);
@@ -213,21 +317,38 @@ function problemsOf(fights: Fought[]): string[] {
   return problems;
 }
 
+/** What the command is handed back: the ranking, and the fights' tapes where they were asked for (`again`: each
+ *  fight's second playing). */
+type Ranked = Report & { tapes?: FightTape[]; again?: FightTape[] };
+
 /** Plays each level asked for and ranks them. */
-export async function aiHeroes(lab: Lab, options: AiHeroesOptions): Promise<Report> {
+export async function aiHeroes(lab: Lab, options: AiHeroesOptions): Promise<Ranked> {
   const levels = options.levels.length ? options.levels : [...AI_LEVEL_ORDER];
   const rounds = new Map<AiLevelId, Fought[]>(levels.map((level) => [level, []]));
   // (round by round, every level in each: a level's rounds spread over the run, not one after another)
-  for (const round of ROUNDS) {
-    for (const level of levels) {
-      const brainLevel = options.canary ? AI_LEVELS.medium : AI_LEVELS[level];
-      rounds.get(level)!.push(await fight(lab, options, level, brainLevel, round));
-    }
+  const tapes: FightTape[] = [];
+  const again: FightTape[] = [];
+  const taped = options.tape || options.twice;
+  const program = roundsFor(options).flatMap((round) => levels.map((level) => ({ round, level })));
+  const named = ({ round, level }: { round: Round; level: AiLevelId }): string => `${level} seed ${round.seed}`;
+  for (const { round, level } of program) {
+    const brainLevel = options.canary && !options.twice ? AI_LEVELS.medium : AI_LEVELS[level];
+    const tape = taped ? new TapeKeeper() : null;
+    rounds.get(level)!.push(await undrawn(() => fight(lab, options, level, brainLevel, round, tape)));
+    if (tape) tapes.push(tape.end(named({ round, level })));
+  }
+  for (const { round, level } of options.twice ? [...program].reverse() : []) {
+    const second = new TapeKeeper(options.canary ? CANARY_DRAW : null);
+    await undrawn(() => fight(lab, options, level, AI_LEVELS[level], round, second));
+    again.unshift(second.end(named({ round, level })));
   }
   const fights = levels.map((level) => together(rounds.get(level)!));
-  const lines = fights.map(lineOf);
-  const problems = problemsOf(fights);
-  if (!options.canary) return { text: lines.join('\n'), problems };
-  if (!problems.length) return { text: lines.join('\n'), problems: ['canary: the levels ranked with one brain'] };
-  return { text: [...lines, `canary caught: ${problems[0]}`].join('\n'), problems: [] };
+  const rank = rankOf(rounds);
+  const problems = [...rank.problems, ...problemsOf(fights)];
+  const text = [...fights.map(lineOf), ...rank.lines].join('\n');
+  if (options.twice) return { text, problems, tapes, again };
+  const kept = options.tape ? { tapes } : {};
+  if (!options.canary) return { text, problems, ...kept };
+  if (!problems.length) return { text, problems: ['canary: the levels ranked with one brain'], ...kept };
+  return { text: `${text}\ncanary caught: ${problems[0]}`, problems: [], ...kept };
 }

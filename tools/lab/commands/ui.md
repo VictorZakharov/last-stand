@@ -271,6 +271,10 @@ aside; walked with it open, its opacity at most 0.5, and 0.99 at least standing 
 semi-transparent if user opens a map and attempts to walk"), the hero checked to have walked. Check on a phone's
 `--screen` too. `--canary` lays one name on another and walks again with the map held opaque.
 
+`villageMapResized` (`page/uiVillageMapResized.ts`): the flat map left open while the window is drawn in to two thirds
+and out again, its names within a few pixels of their places each time. `--canary` tells the page its new scale with no
+frame after, and the names must be found off.
+
 `villageMapUnfold` (`page/uiVillageMapUnfold.ts`, from play: "map unfolds flat... so it doesn't give a 3D feeling"):
 the map opened from above and read as it unfolds, the real sheet's corners (`leavesShown` in
 `src/ui/villageMapLeaves.ts`) put on the screen every 4 frames of 70: it begins a packet no wider than 0.3 of the

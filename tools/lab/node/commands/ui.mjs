@@ -87,6 +87,13 @@ async function stateReport(side, state, command) {
   }
 }
 
+/** The states left once one's page was closed under it (hung past its limit): said as not run, a problem, the reports
+ *  of the ones before kept. A state's screen set on a page gone threw the whole run's away. */
+function leftUnrun(states) {
+  const said = `not run, the page closed by the state before: ${states.join(', ')}`;
+  return { text: said, problems: [said], moments: [] };
+}
+
 /** the UI's states `ui` pictures, in the order it runs them: the lobby's, then the run's (page/uiStates) */
 export const UI_STATES = uiStatesIn(UI_STATES_DIR);
 /** the states' own screens, by their names (`uiStateScreensIn`) */
@@ -183,14 +190,18 @@ export default {
     const booting = withAsks({ text: 'boot', problems: [], moments: [] }, 'boot', side.production.take(), false);
     side.production.answersHealth = !canary;
     try {
-      for (const state of states) {
+      for (const [index, state] of states.entries()) {
+        if (!side.page) {
+          reports.push(leftUnrun(states.slice(index)));
+          break;
+        }
         const hdr = Boolean(options.hdr);
         const command = { state, hdr, cost: Boolean(options.cost), canary, reports: service?.url, tune, wear };
         // (a state's own screen where none is given: `--screen` and `--screens` picture every state on theirs)
         const own = options.screen || options.screens ? undefined : UI_STATE_SCREENS.get(state);
         if (own) await side.showOn(own);
         const report = await stateReport(side, state, command);
-        if (own) await side.showOn(BOOT_SCREEN);
+        if (own && side.page) await side.showOn(BOOT_SCREEN);
         const read = state === 'bugReport' ? await checkReportSent(report, service, canary) : report;
         reports.push(withAsks(read, state, side.production.take(), canary));
       }

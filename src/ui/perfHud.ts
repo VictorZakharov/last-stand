@@ -34,6 +34,8 @@ const BUILD = import.meta.url.split('/').pop()?.replace(/\?.*$/, '') ?? 'unknown
 const WINDOW_MS = 15_000;     // history shown in the graph
 const BUCKET_MS = 500;        // one graph point per bucket
 const REDRAW_MS = 250;
+/** the least time a rate is read over: just shown, one short frame of the overlay's own two read 112 fps on 60 */
+const RATED_MS = REDRAW_MS / 2;
 const GRAPH_W = 160, GRAPH_H = 40;
 
 const $ = (s: string): HTMLElement => document.querySelector<HTMLElement>(s)!;
@@ -285,8 +287,8 @@ function computeStats(now: number): Stats {
     return end <= first || covered < BUCKET_MS / 2 ? null : c * 1000 / covered;
   });
   return {
-    fps: recent.length * 1000 / Math.max(1, Math.min(1000, span)),
-    avgFps: span > 0 ? samples.length * 1000 / span : NaN,
+    fps: span < RATED_MS ? NaN : recent.length * 1000 / Math.min(1000, span),
+    avgFps: span < RATED_MS ? NaN : samples.length * 1000 / span,
     lowFps: 1000 / percentile(frames, 0.99),
     p50: percentile(frames, 0.5),
     p95: percentile(frames, 0.95),

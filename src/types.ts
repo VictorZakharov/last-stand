@@ -115,6 +115,8 @@ export interface SkillDef {
   missiles?: number;
   spread?: number;
   speed?: number;
+  /** how hard its shot turns after a foe (a share of its way a second): it seeks the foe aimed at */
+  homing?: number;
   splitCount?: number;
   splitDamage?: number;
   range?: number;

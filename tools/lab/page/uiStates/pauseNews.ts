@@ -30,8 +30,13 @@ import { WHATS_NEW_SEEN_KEY, initWhatsNew } from '../../../../src/ui/whatsNew';
 import { COLUMNS_KEY } from '../../../../src/ui/whatsNewColumns';
 import { NEWS_AHEAD, PAGER_LABELS } from '../../../../src/ui/whatsNewPager';
 import {
-  AHEAD_CANARY, FOLLOWS_CANARY, OPENED_CANARY, openedOnNews, plantWorkedOutLate, readyAhead,
+  AHEAD_CANARY, BROKEN_CANARY, FOLLOWS_CANARY, HOLDS_CANARY, OPENED_CANARY, farBroken, linesBlank, openedOnNews,
+  plantWorkedOutLate, readyAhead,
 } from '../newsAhead';
+import { columnsFit, FITS_CANARY } from '../newsFits';
+
+/** the most views Older turns to find a day that runs on into one */
+const MOST_TURNS = 6;
 
 /** the problems the canary must raise */
 const NEWS_CANARY = { name: 'badge stays', what: 'the tab\'s badge left shown once it was opened' };
@@ -235,12 +240,29 @@ function labelsChecked(problems: string[]): string {
   return `${now.labels.length} days, ${shown} shown, lit ${lit.join(', ')}`;
 }
 
+/** The place among the data's days of one that runs on into the view from before it, or -1. */
+function dayRunningOn(): number {
+  const inView = daysInView();
+  return daysOfData().findIndex((day) => inView.has(day.day) && !dayStartInView(day.day));
+}
+
+/** Older clicked on until a day runs on into the view, as the days' lines may end with a view (three days' did on
+ *  Dec 22, and the date clicked went unchecked); how many times. */
+async function olderToRunningOn(lab: Lab, most: number, problems: string[]): Promise<number> {
+  let turns = 0;
+  while (dayRunningOn() < 0 && turns < MOST_TURNS) {
+    if (!await clickShown(lab, '#pause .wn-older', 'Older', problems)) break;
+    straysSaid('Older clicked on', await glideRead(lab, most), problems);
+    turns++;
+  }
+  return turns;
+}
+
 /** The owner's case: a day running on from before the view, its label clicked, must bring its first line into view
  *  and stay lit ("why 17 scrolls to the end of 17 ?"). */
 async function dayClicked(lab: Lab, problems: string[]): Promise<string> {
   const days = daysOfData();
-  const inView = daysInView();
-  const index = days.findIndex((day) => inView.has(day.day) && !dayStartInView(day.day));
+  const index = dayRunningOn();
   if (index < 0) {
     problems.push('pause, news: no day runs on into the view after Older, so a date clicked was not checked');
     return 'no day ran on into the view';
@@ -267,8 +289,37 @@ async function dayClicked(lab: Lab, problems: string[]): Promise<string> {
   return `${days[index].date} clicked: its first line ${started ? 'in view' : 'out of view'}, ${glide}`;
 }
 
-/** What the pager draws wrong in a frame, or '': more dates than it showed at rest, or a date past the list's
- *  sides. */
+/** A date of the pager clicked and its glide read to its end. */
+async function dateSwept(lab: Lab, label: DateLabel, problems: string[]): Promise<void> {
+  const most = pagerNow().labels.filter((each) => each.shown).length;
+  label.element.setAttribute('data-lab-clicked', '');
+  await clickShown(lab, '#pause .wn-date[data-lab-clicked]', `${label.day}'s date`, problems);
+  label.element.removeAttribute('data-lab-clicked');
+  straysSaid(`${label.day} clicked, from views away`, await glideRead(lab, most), problems);
+}
+
+/** The last date the pager shows clicked, some views away, and the newest clicked back: every line the list passes
+ *  drawn as it comes into view (each is painted only once it's near, `src/ui/kit/scrolledOut.ts`). */
+async function farAndBack(lab: Lab, problems: string[]): Promise<string> {
+  const list = document.querySelector('#pause .wn-list')!;
+  const last = pagerNow().labels.filter((label) => label.shown).at(-1)!;
+  await dateSwept(lab, last, problems);
+  const swept = Math.round(scrolledBy(list));
+  // (the newest date is hidden once the pager has moved on: the first shown clicked till the list is back)
+  for (let turn = 0; turn < MOST_TURNS && scrolledBy(list) > ROUNDING_PX; turn++) {
+    await dateSwept(lab, pagerNow().labels.find((label) => label.shown)!, problems);
+  }
+  const back = Math.round(scrolledBy(list));
+  if (back > ROUNDING_PX) problems.push(`pause, news: the first date clicked again and again left it at ${back} px`);
+  return `${last.day} clicked ${swept} px away, back to ${back} px`;
+}
+
+/** the dates hidden as the frame before was read */
+let hiddenBefore = new Set<Element>();
+
+/** What the pager draws wrong in a frame, or '': more dates than it showed at rest, a date past the list's sides, or
+ *  one hidden a frame ago and drawn still (as the pager moves on to other dates, those it hides are drawn one frame
+ *  more, in their places). */
 function strayDates(most: number): string {
   const list = boxOf(document.querySelector('#pause .wn-list')!);
   const drawn = pagerNow().labels.filter((label) => label.shown);
@@ -279,7 +330,8 @@ function strayDates(most: number): string {
   const days = drawn.map((label) => label.day).join(', ');
   if (drawn.length > most) return `${drawn.length} dates where ${most} fit (${days})`;
   if (outside.length) return `${outside.map((label) => label.day).join(', ')} past the list's sides`;
-  const hidden = drawn.filter((label) => label.element.classList.contains('none'));
+  const hidden = drawn.filter((label) => label.element.classList.contains('none') && hiddenBefore.has(label.element));
+  hiddenBefore = new Set(document.querySelectorAll('#pause .wn-date.none'));
   if (hidden.length) return `${hidden.map((label) => label.day).join(', ')} drawn while hidden`;
   const newer = boxOf(document.querySelector('#pause .wn-newer')!);
   const older = boxOf(document.querySelector('#pause .wn-older')!);
@@ -350,6 +402,8 @@ async function glideRead(lab: Lab, most: number, pictured = false): Promise<stri
     await lab.step(1);
     const stray = strayDates(most);
     if (stray) strays.push(`${stray} ${frame} frames in`);
+    const blank = linesBlank();
+    if (blank) strays.push(`${blank} of the list's lines blank ${frame} frames in`);
     if (pictured && frame === GLIDE_PICTURED_AT) {
       gliding.push(await lab.screen('news-day-gliding', [], '#pause .wn-pager'));
     }
@@ -415,14 +469,16 @@ async function pagerChecked(lab: Lab, columns: number): Promise<Found> {
     problems.push(`pause, news: Older swept ${Math.round(turned)} px, a view is ${Math.round(width)}`);
   }
   const afterOlder = labelsChecked(problems);
+  const onward = await olderToRunningOn(lab, most, problems);
   const clicked = await dayClicked(lab, problems);
-  for (let turn = 0; turn < 2; turn++) {
+  for (let turn = 0; turn < onward + 2; turn++) {
     if (await clickShown(lab, '#pause .wn-newer', 'Newer', problems)) await lab.step(SETTLE_FRAMES);
   }
   const back = scrolledBy(list);
   if (back > COLUMN_PX) problems.push(`pause, news: Newer left the list ${Math.round(back)} px across`);
+  const far = await farAndBack(lab, problems);
   const column = width / 2;
-  const onward = await wheeled(lab, list, WHEEL_NOTCH, problems);
+  const notched = await wheeled(lab, list, WHEEL_NOTCH, problems);
   const backward = await wheeled(lab, list, -WHEEL_NOTCH, problems);
   const flicked = await wheelFlicked(lab, list, problems, 'at the start');
   scrollTo(drawnFor(list)!, scrollRoom(drawnFor(list)!));
@@ -433,8 +489,8 @@ async function pagerChecked(lab: Lab, columns: number): Promise<Found> {
     const off = Math.round(offColumn);
     problems.push(`pause, news: the wheel turned back and forth left the list ${off} px off a column`);
   }
-  if (Math.abs(onward - column) > COLUMN_PX) {
-    problems.push(`pause, news: a notch of the wheel left the list at ${Math.round(onward)} px, ` +
+  if (Math.abs(notched - column) > COLUMN_PX) {
+    problems.push(`pause, news: a notch of the wheel left the list at ${Math.round(notched)} px, ` +
       `a column is ${Math.round(column)}`);
   }
   if (backward > COLUMN_PX) problems.push(`pause, news: a notch back left the list at ${Math.round(backward)} px`);
@@ -443,7 +499,8 @@ async function pagerChecked(lab: Lab, columns: number): Promise<Found> {
       `  news tab: pager ${read}`,
       `  news tab: Older swept ${Math.round(turned)} px, ${afterOlder}`,
       `  news tab: ${clicked}, Newer back to ${Math.round(back)} px`,
-      `  news tab: a notch of the wheel settled at ${Math.round(onward)} px, one back at ${Math.round(backward)} px`,
+      `  news tab: ${far}`,
+      `  news tab: a notch of the wheel settled at ${Math.round(notched)} px, one back at ${Math.round(backward)} px`,
       `  news tab: pager spaced ${gaps.join(', ')}`,
     ],
     problems,
@@ -527,11 +584,13 @@ const STATE: Steps = {
     const pager = await pagerChecked(lab, columnsOf(entries));
     // (last: its list written afresh takes the other canaries' plants out)
     const opened = await openedOnNews(lab, seenAllButNewest);
-    const found = [ahead, shown, news, fresh, order, pager, opened];
+    const broken = await farBroken(lab);
+    const fits = await columnsFit(lab, columnsWithoutDate);
+    const found = [ahead, shown, news, fresh, order, pager, opened, broken, fits];
     return { lines: found.flatMap((one) => one.lines), problems: found.flatMap((one) => one.problems) };
   },
   canary: caught(NEWS_CANARY, FRESH_CANARY, ORDER_CANARY, PAGER_CANARY, HEADS_CANARY, STRAY_CANARY, AHEAD_CANARY,
-    FOLLOWS_CANARY, OPENED_CANARY),
+    FOLLOWS_CANARY, OPENED_CANARY, HOLDS_CANARY, BROKEN_CANARY, FITS_CANARY),
   pictures: async () => {
     const taken = gliding;
     gliding = [];

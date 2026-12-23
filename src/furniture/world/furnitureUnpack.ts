@@ -3,6 +3,7 @@
 // and the photo-made maps the page's own.
 import {
   Box3, CanvasTexture, Geometry, LitMaterial, Mesh, Node, Vec3, type Texture,
+  keepTurn,
 } from '../../engine/api/index.ts';
 import { Attribute } from '../../engine/api/geometry/attribute.ts';
 import { pbrMapsOf, pbrMaterialMaps } from '../../core/textures';
@@ -94,9 +95,8 @@ export function unpackPiece(packed: PackedPiece, root: Node): Node[] {
       : new Node();
     node.name = p.name;
     node.position.fromArray(p.place, 0);
-    node.rotation.order = p.order;
-    node.quaternion.fromArray(p.place, 3);
-    node.scale.fromArray(p.place, 7);
+    keepTurn(node, p.turn);
+    node.scale.fromArray(p.place, 3);
     node.visible = p.visible;
     node.castShadow = p.castShadow;
     node.receiveShadow = p.receiveShadow;

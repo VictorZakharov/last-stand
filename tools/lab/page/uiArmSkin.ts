@@ -7,7 +7,8 @@
 // - the hand's pixels and the forearm's, each what hiding it changes in the frame drawn in plain colours;
 // - of those, each within `BAND` pixels of the other's, `INSIDE` in from its own rim and plain enough to be skin, not
 //   the runes' ink (`SKIN_LEAST`);
-// - the tone: its plain colour's mean, the forearm's against the hand's, channel by channel (judged);
+// - the tone: its plain colour's median, the forearm's against the hand's, channel by channel (judged; by the mean, the
+//   dark crease at the thumb's root read as another skin, 0.08 apart where the skins beside it are 0.03);
 // - the grain: how far each pixel's light steps from its neighbours', over its light (the pores and wrinkles), the
 //   forearm's against the hand's (said).
 import { G } from '../../../src/state';
@@ -24,10 +25,11 @@ const BAND = 40;
 const INSIDE = 2;
 /** how bright a pixel's brightest channel must be in plain colours to be skin (of white): the runes' ink is dark */
 const SKIN_LEAST = 0.2;
-/** the most two plain channels' means may differ by (a share): in the hands' skin the mage's forearms read 0.03
- *  and 0.02 apart from their hands, in the plain skin they had (the canary) 0.14 and 0.12. The grain is said and
- *  not judged: in the same skin the forearm's read 0.52 to 0.75 of its hand's from run to run (the hand's has its
- *  nails' edges and its knuckles' creases too), the plain skin's 0.40 and 0.45, too near to tell apart. */
+/** the most two plain channels' medians may differ by (a share): in the hands' skin the mage's forearms read 0.06
+ *  and 0.07 apart from their hands; the plain skin they had (the canary) reads past it (0.14 and 0.12 by the mean).
+ *  The grain is said and not judged: in the same skin the forearm's read 0.52 to 0.75 of its hand's from run to run
+ *  (the hand's has its nails' edges and its knuckles' creases too), the plain skin's 0.40 and 0.45, too near to
+ *  tell apart. */
 const TONE_APART = 0.08;
 /** the fewest pixels each side must have to be read */
 const PIXELS_LEAST = 200;
@@ -126,26 +128,32 @@ function readHere(own: Uint8Array, near: Uint8Array, plain: Canvas, pixel: numbe
   return allWithin(own, pixel % plain.width, Math.floor(pixel / plain.width), INSIDE, plain);
 }
 
-/** The patch of `own`'s pixels within the band of `other`'s: its grain and its plain colour's mean. */
+/** The middle one of `values` by size (none: 0). */
+function middleOf(values: number[]): number {
+  values.sort((a, b) => a - b);
+  return values[values.length >> 1] ?? 0;
+}
+
+/** The patch of `own`'s pixels within the band of `other`'s: its grain and its plain colour's median. */
 function patchOf(shown: Canvas, plain: Canvas, own: Uint8Array, other: Uint8Array): SkinPatch {
   const near = grownMask(other, BAND, plain);
   const read = (pixel: number): boolean => readHere(own, near, plain, pixel);
-  const tone: [number, number, number] = [0, 0, 0];
+  const tones: [number[], number[], number[]] = [[], [], []];
   let pixels = 0;
   let steps = 0;
   let light = 0;
   for (let pixel = 0; pixel < own.length; pixel++) {
     if (!read(pixel)) continue;
     pixels++;
-    for (let channel = 0; channel < 3; channel++) tone[channel] += plain.pixels[pixel * 4 + channel];
+    for (let channel = 0; channel < 3; channel++) tones[channel].push(plain.pixels[pixel * 4 + channel]);
     const here = summed(shown, pixel);
     light += here;
     for (const next of [pixel + 1, pixel + shown.width]) {
       if (read(next)) steps += Math.abs(summed(shown, next) - here);
     }
   }
-  const mean = (sum: number): number => (pixels ? sum / pixels : 0);
-  return { pixels, grain: light ? steps / light : 0, tone: [mean(tone[0]), mean(tone[1]), mean(tone[2])] };
+  const tone: SkinPatch['tone'] = [middleOf(tones[0]), middleOf(tones[1]), middleOf(tones[2])];
+  return { pixels, grain: light ? steps / light : 0, tone };
 }
 
 /** Each hand's skin against its forearm's where they meet, as the frame shows them now; with `plant`, the forearms'
@@ -168,7 +176,7 @@ export function armSkinReads(lab: Lab, hands: Record<Side, Hand>, plant = false)
   }
 }
 
-/** how far apart two plain colours' means are, the most of their channels', a share of the brighter */
+/** how far apart two plain colours' medians are, the most of their channels', a share of the brighter */
 function toneApart(a: SkinPatch, b: SkinPatch): number {
   const apart = a.tone.map((channel, index) => Math.abs(channel - b.tone[index]) / Math.max(channel, b.tone[index]));
   return Math.max(...apart);

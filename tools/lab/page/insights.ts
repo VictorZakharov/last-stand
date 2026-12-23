@@ -45,7 +45,9 @@ import { readingSaid } from '../../../src/net/reading';
 import { learntSeen, learntShown } from '../../../src/ui/screens/study/learnt';
 import { studyBarPlant } from '../../../src/ui/screens/study/studyHudSheet';
 import { shelfMarkerFollows } from './insightsShelfMarker';
-import { eyesAlone, filmAlone, gapAlone, handsAlone, lookAlone, poseAlone, shakeAlone } from './insightsAlone';
+import {
+  eyesAlone, filmAlone, gapAlone, handsAlone, lookAlone, poseAlone, readAlone, shakeAlone,
+} from './insightsAlone';
 import {
   FOE, intoLibrary, placeSaid, readAtBook, routeSaid, SETTLE, stand, trail, WALK_MOST, whereHe,
 } from './insightsWalk';
@@ -57,7 +59,7 @@ import { builtRoom } from './roomFrame';
  *  close, for tuning the hold (`--tune readPose.<field>=...`). */
 export interface InsightsOptions {
   canary: boolean; pose: boolean; film: boolean; hollis: boolean; beside: boolean; eyes: boolean; gap: boolean;
-  hands: boolean; look: boolean; shake: boolean;
+  hands: boolean; look: boolean; shake: boolean; read: boolean;
 }
 
 /** the study's reading shortened for the run (s, all its books: its own is `INSIGHT_DEFS`'s) */
@@ -410,6 +412,7 @@ export async function insights(lab: Lab, options: InsightsOptions): Promise<Repo
     if (options.hands) return await handsAlone(lab, options.canary);
     if (options.look) return await lookAlone(lab, options.canary);
     if (options.shake) return await shakeAlone(lab, options.canary);
+    if (options.read) return await readAlone(lab);
     if (options.pose) return await poseAlone(lab);
     if (options.film || options.beside) return await filmAlone(lab, options.hollis, options.beside);
     await inTheRun(lab, lines, problems);

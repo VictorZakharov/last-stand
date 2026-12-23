@@ -76,7 +76,8 @@ const STATE: Steps = {
   pictures: async () => shots,
   check: (canary, lab) => screenShown('chess', {
     named: 'Personal ratings', root: '#chess', box: '#chess .ch-box',
-    controls: '#chess .ch-view, #chess .ch-row .btn', least: 7, also: ['#chess .ch-us'],
+    // (the views are in the camera's menu, shut)
+    controls: '#chess .ch-eye, #chess .ch-min, #chess .ch-row .btn', least: 5, also: ['#chess .ch-us'],
   }, canary, lab),
   canary: caught(SCREEN_CANARY),
   async close(lab) {

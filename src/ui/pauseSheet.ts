@@ -435,7 +435,7 @@ const SHEET: Sheet = [
     marks: [{ inset: [0, 0, 'auto', 0], picture: { key: 'pause-foot', size: [640, 9], shared: true,
       paint: (c) => engraving(c, 640, 4.5) } }] },
   ...WHATS_NEW_SHEET,
-  { at: '.wn-list', look: { bar: pageBar } },
+  { at: '.wn-list', look: { bar: pageBar, cutsTexts: true } },
   ...DEVELOPER,
   // (a row made taller by its inline style: the lab's canary, a page too tall for the window)
   { at: '#pause [style*="min-height"]', box: (element) =>

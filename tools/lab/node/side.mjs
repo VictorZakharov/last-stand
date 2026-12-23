@@ -17,6 +17,7 @@ import { isRefusedLine, ProductionGuard } from './production.mjs';
 import { mapsCodeOf } from './mapsCode.mjs';
 import { refuseOpus } from './opusRefused.mjs';
 import { watchLayers } from './layers.mjs';
+import { PageGone } from './pageGone.mjs';
 import { probeFiles } from './probeFiles.mjs';
 import { writeHeapSnapshot } from './pageHeap.mjs';
 import { stampOf } from './sideCache.mjs';
@@ -251,6 +252,18 @@ function fromDevClient(message) {
   return message.location().url.includes('/@vite/client') && message.text().startsWith('[vite]');
 }
 
+/** what begins Chrome's line for a sound device that stopped answering: the PC's own, on a lent laptop busy with
+ *  other jobs */
+const SOUND_DEVICE_LOST = 'The AudioContext encountered an error from the audio device';
+
+/**
+ * Whether a console message says the PC's sound device gave out under the page: no fault of the game's, whose check
+ * had passed (`saverefused`, `coop`). It's said, never counted; a measure of sound fails on its own readings.
+ */
+export function isSoundDeviceLost(text) {
+  return text.startsWith(SOUND_DEVICE_LOST);
+}
+
 /**
  * Whether `page` fails to load a script as it boots: `promise` settles with what its server answered for the first
  * script that failed (a module Vite couldn't compile never runs, so the loading screen never says it failed), or
@@ -332,6 +345,9 @@ async function devtoolsOf(page) {
   if (!DEVTOOLS.has(page)) DEVTOOLS.set(page, await page.context().newCDPSession(page));
   return DEVTOOLS.get(page);
 }
+
+/** what each page's going away is told by (pageGone.mjs) */
+const GONE = new WeakMap();
 
 /** the layers watched on a page while a command runs with `--layers` (layers.mjs), kept at each screen picture */
 const LAYER_WATCHES = new WeakMap();
@@ -895,6 +911,9 @@ export class Side {
     // (a renderer that died under a command, said as the page's error: its page reloaded and the command said only
     // "Execution context was destroyed")
     page.on('crash', () => this.errors.push(`${prefix}the page crashed: its renderer process died`));
+    const gone = new PageGone();
+    await gone.watch(page, await devtoolsOf(page));
+    GONE.set(page, gone);
     page.on('framenavigated', (frame) => {
       if (frame === page.mainFrame()) this.lastLines = [...(this.lastLines ?? []), `(navigated to ${frame.url()})`];
     });
@@ -903,6 +922,10 @@ export class Side {
       this.lastLines = [...this.lastLines, message.text().slice(0, 200)].slice(-LAST_LINES_KEPT);
       if (message.type() !== 'error' || fromDevClient(message)) return;
       if (message.text().startsWith(LAB_PLANTED)) return;
+      if (isSoundDeviceLost(message.text())) {
+        console.log(`lab: ${prefix}this PC's sound device gave out under the page (not the game's fault)`);
+        return;
+      }
       // (a request the guard refused is said as an ask of production's, which fails the command on its own)
       if (isRefusedLine(message.text(), message.location().url)) return;
       // (a resource that failed says which: the browser's line names none)
@@ -1010,6 +1033,7 @@ export class Side {
    * it has run past `limit` (`commandLimitOf`: a shorter one than every command's, and where it stopped).
    */
   command(fn, options, limit = {}) {
+    GONE.get(this.page)?.forget();
     const work = this.page.evaluate(async ([fn, options, afresh]) => {
       const command = await import(`/tools/lab/page/commands/${fn}.ts`);
       window.__lab.begin(afresh);
@@ -1028,10 +1052,12 @@ export class Side {
    */
   async saidWhereItWent(error) {
     if (!/Execution context was destroyed|navigation/.test(String(error?.message))) throw error;
+    const why = await GONE.get(this.page)?.why();
     const address = this.page.isClosed() ? 'closed' : this.page.url();
     const errors = this.errors.slice(-4).join(' | ');
     const lines = (this.lastLines ?? []).join(' | ');
-    throw labError(`${error.message}; the page now at ${address}; page errors: ${errors}; its last lines: ${lines}`);
+    const seen = `page errors: ${errors}; its last lines: ${lines}`;
+    throw labError(`${error.message}; ${why}; the page now at ${address}; ${seen}`);
   }
 
   /**
@@ -1162,7 +1188,9 @@ export class Side {
    *  `EVALUATE_TIMEOUT_MS` (what it started runs on in the page). */
   async evaluate(expression) {
     let timer;
-    const evaluated = this.page.evaluate(`(async (lab) => { lab.begin(); return (${expression}); })(window.__lab)`);
+    GONE.get(this.page)?.forget();
+    const evaluated = this.page.evaluate(`(async (lab) => { lab.begin(); return (${expression}); })(window.__lab)`)
+      .catch((error) => this.saidWhereItWent(error));
     const timedOut = new Promise((resolve, reject) => {
       timer = setTimeout(() => reject(new Error(evaluateTimeoutText())), EVALUATE_TIMEOUT_MS);
     });

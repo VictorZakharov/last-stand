@@ -240,6 +240,9 @@ const STATE: Steps = {
       await lab.step(4);
       if (G.arena.biome !== id || !document.querySelector(selector + '.active')) found.problems.push(`Cannot select ${id} on map`);
     }
+    // (the tap left the page in touch mode, where the rules' two buttons are a finger tall: measured so, the first
+    // challenge's rules stood 6.7 px off every later one's, the mouse having taken the page out of it meanwhile)
+    await mouseBack(lab);
     pin('war-feature');
     pin('war-record');
     await lab.step(3);
@@ -274,6 +277,11 @@ const STATE: Steps = {
     const top = (selector: string): number => boxOf(document.querySelector(selector)!).top;
     const initial = anchors.map(top);
     const shifts = anchors.map(() => 0);
+    // (what stands over the rules on the board: a move is told by the part that grew, and at which challenge)
+    const above = ['#war-record', '#war-board-head', '#war-rows', '#war-times .wf-stats', '#war-rules-title'];
+    const tall = (selector: string): number => boxOf(document.querySelector(selector)!).height;
+    const tallAtFirst = above.map(tall);
+    const grown = new Set<string>();
     // The lab normally requests reduced motion. Verify both the moving selection and its still version.
     const activeOpacity = () => drawnFor(document.querySelector<HTMLElement>('.war-chal.on')!)?.opacity;
     if (activeOpacity() !== 1) found.problems.push('War Table animated with reduced motion');
@@ -401,11 +409,15 @@ const STATE: Steps = {
       anchors.forEach((selector, i) => {
         shifts[i] = Math.max(shifts[i], Math.abs(top(selector) - initial[i]));
       });
+      above.forEach((selector, i) => {
+        const by = tall(selector) - tallAtFirst[i];
+        if (Math.abs(by) > 0.5) grown.add(`${selector} by ${by.toFixed(1)} px at ${id}`);
+      });
     }
     anchors.forEach((selector, i) => {
       const line = `${selector} moved ${shifts[i].toFixed(1)} px across ${CHALLENGE_IDS.length} challenges`;
       found.lines.push(line);
-      if (shifts[i] > 0.5) found.problems.push(line);
+      if (shifts[i] > 0.5) found.problems.push([line, ...grown].join(', '));
     });
     // Change only the lab hero's in-memory boards, then return to the unclaimed three-stone view.
     const trials = trialsBefore, quest = G.profile.questChallenges;

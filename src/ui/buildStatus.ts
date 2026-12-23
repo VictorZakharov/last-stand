@@ -15,8 +15,9 @@ const SAID: Record<Status, string> = {
   unknown: 'Could not check for updates',
 };
 
-/** a check's answer is kept this long (ms): the pause menu opened and shut again doesn't ask the host each time */
-const KEEP_MS = 30_000;
+/** a check's answer is kept this long (ms): the pause menu opened and shut again doesn't ask the host each time
+ *  (`lab ui --states pauseNews` has it asked at each opening, as after a while away) */
+export const ANSWER_KEPT = { ms: 30_000 };
 /** how long the host has to answer (ms) */
 const WAIT_MS = 5_000;
 
@@ -55,7 +56,7 @@ export function showBuildStatus(into: HTMLElement): void {
     into.textContent = SAID[status];
     into.dataset.status = status;
   };
-  if (performance.now() - checkedAt < KEEP_MS && last !== 'unknown') {
+  if (performance.now() - checkedAt < ANSWER_KEPT.ms && last !== 'unknown') {
     say(last);
     return;
   }

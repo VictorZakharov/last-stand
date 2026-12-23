@@ -35,8 +35,10 @@ const WIDTH_STEP = 16;
 /** a slot holds a label of up to this many times its size, and this many px more (more would waste it) */
 const SLACK = 2;
 const SLACK_PX = 16;
-/** px left clear after each slot, right and below: a label filling its slot was sampled, filtered, with a row of
- *  the slot under it (a party card's words underlined in its life bar's red, #973) */
+/** px left clear after each slot, right and below, and before the first of each, along the atlas's own edges: a label
+ *  filling its slot was sampled, filtered, with a row of the slot under it (a party card's words underlined in its
+ *  life bar's red, #973), and one at the atlas's edge with its own row again, not a clear one, so the guide's tabs
+ *  had a top edge a shade lighter wherever a repack put them there (`lab guidewalk --still`) */
 const GUTTER = 2;
 
 /** A slot: its region of the atlas, px from the top left. */
@@ -48,7 +50,7 @@ const shelves: Shelf[] = [];
 /** slots given back, by their height, for the next label of that height they hold (a fight's numbers come in every
  *  width: kept for their own width alone, the atlas filled with slots no new one fitted) */
 const spare = new Map<number, Slot[]>();
-let nextY = 0;
+let nextY = GUTTER;
 let side = SIDE_MIN;
 /** the area of the slots given back, px, and whether a slot was asked for that didn't fit */
 let spareArea = 0;
@@ -60,6 +62,8 @@ let wantedArea = 0;
 /** the rows labels are painted on, sent to the atlas as the frame is drawn */
 let rows = new AtlasRows(side, GUTTER, overlayPaint);
 let warned = false;
+/** what holds the atlas, said in a dev build's error as it fills (the labels': `layer.ts`) */
+export const ATLAS_HELD = { by: (): string => '' };
 /** how many times its ratio's side the atlas is: doubled each time what's shown filled it with nothing to give
  *  back (a guide page's words at a ratio of 1 took more than its 2048 px square, `lab ui --states guideKeys`) */
 let roomier = 1;
@@ -102,8 +106,15 @@ function reuse(height: number, w: number, h: number): Slot | null {
 /** The size class a label of `w` by `h` px takes: its slot's width and height. */
 function sizeClass(w: number, h: number): { w: number; h: number } | null {
   const height = HEIGHTS.find((x) => x >= h);
-  if (height === undefined || w > side) return null;
-  return { w: Math.ceil(w / WIDTH_STEP) * WIDTH_STEP, h: height };
+  const widest = side - GUTTER;
+  if (height === undefined || w > widest) return null;
+  return { w: Math.min(widest, Math.ceil(w / WIDTH_STEP) * WIDTH_STEP), h: height };
+}
+
+/** The area of the slot a label of `w` by `h` px takes (px; none for one no slot holds). */
+export function slotArea(w: number, h: number): number {
+  const size = sizeClass(w, h);
+  return size ? size.w * size.h : 0;
 }
 
 /** A slot for a label of `w` by `h` px, or null when none fits (the atlas is full: the label isn't drawn). */
@@ -126,11 +137,15 @@ export function takeSlot(w: number, h: number, drain?: () => void): Slot | null 
       full = true;
       wantedArea = size.w * size.h;
       if (!crowded()) cramped = roomier < MOST_ROOMIER && side < MOST_SIDE;
-      if (!crowded() && !cramped && !warned && import.meta.env.DEV) console.error('overlay: the label atlas is full');
+      if (!crowded() && !cramped && !warned && import.meta.env.DEV) {
+        const live = Math.round((100 * (placedArea - spareArea)) / (side * side));
+        const wanted = `${w}x${h} wanted`;
+        console.error(`overlay: the label atlas is full (${side} px, ${live}% of it shown now, ${wanted}): ${ATLAS_HELD.by()}`);
+      }
       warned = true;
       return null;
     }
-    shelf = { y: nextY, h: size.h, used: 0 };
+    shelf = { y: nextY, h: size.h, used: GUTTER };
     shelves.push(shelf);
     nextY += size.h + GUTTER;
   }
@@ -164,12 +179,14 @@ export const atlasOutgrown = (ratio: number): boolean => sideFor(ratio) > side;
 /**
  * Empties the atlas, for labels painted at up to `ratio` canvas pixels per px of their art: every slot is free again,
  * and the atlas is the size for that ratio (made again on its next use when that changed: the labels' material takes
- * it from `atlasTexture`).
+ * it from `atlasTexture`). Larger where `holds` px of slots go back into it at once (a repack's, painted at a finer
+ * ratio than this one), so they fill no more than `REPACK_LIVE` of it; the next time it's emptied it's the ratio's.
  */
-export function clearAtlas(ratio: number): void {
+export function clearAtlas(ratio: number, holds = 0): void {
   if (cramped) roomier *= 2;
   cramped = false;
-  const wanted = sideFor(ratio);
+  const room = Math.ceil(Math.sqrt(holds / REPACK_LIVE) / SIDE_STEP) * SIDE_STEP;
+  const wanted = Math.min(MOST_SIDE, Math.max(sideFor(ratio), room));
   if (wanted !== side) {
     side = wanted;
     rows = new AtlasRows(side, GUTTER, overlayPaint);
@@ -177,7 +194,7 @@ export function clearAtlas(ratio: number): void {
   shelves.length = 0;
   spare.clear();
   rows.forget();
-  nextY = 0;
+  nextY = GUTTER;
   spareArea = 0;
   placedArea = 0;
   full = false;

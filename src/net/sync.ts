@@ -18,7 +18,8 @@ import { inObstacle } from '../world/collision';
 import { setDealtSink, DAMAGE_TYPES, type DealtHit } from '../combat/damage';
 import { flingFrom, flingRow } from '../combat/fling';
 import { setPropSink, setPropLife } from '../world/destructible';
-import { runHooks, vote, refreshDecision, playerOut, showCleared, startNextWave, gainLoot, localOut, endRun, trialOver, bankedAway, forfeitWave, turnBackTo, type RunPhase } from '../game/run';
+import { LOOT_MARKS, lootKindOf } from '../game/owedSpoils';
+import { runHooks, vote, refreshDecision, playerOut, showCleared, startNextWave, gainLoot, localOut, endRun, trialOver, bankedAway, forfeitWave, turnBackTo, waveWonHere, bossFelledHere, type RunPhase } from '../game/run';
 import { on, emit } from '../events';
 import { sfx } from '../core/audio';
 
@@ -28,7 +29,7 @@ import { hitMost } from '../combat/hitMost';
 import { LEGAL } from '../data/legal';
 import { creditRaise } from '../game/stats';
 import { netLog } from './netlog';
-import { fight, fightRole } from './role';
+import { asGuest, fight, fightRole } from './role';
 import { Playout, Smoother, Track, type Pose } from './timeline';
 import { leadOwn, ledHere } from './ownFoeLead';
 import { clearEnemies, type Enemy } from '../entities/enemy';
@@ -51,7 +52,7 @@ type WorldEvent =
   | { k: 'prop'; i: number; l: number }
   | { k: 'clear' }
   | { k: 'next'; w: number }
-  | { k: 'loot'; s: number; item: Item; w?: 1 }
+  | { k: 'loot'; s: number; item: Item; /** why it came, but a find (`LOOT_MARKS`) */ w?: number }
   | { k: 'out'; s: number; o: 'banked' | 'dead' }
   | { k: 'down'; s: number }
   | { k: 'raise'; s: number; end?: 1 }
@@ -102,6 +103,9 @@ const copied = new Set<number>();
 const asked = new Map<number, number>();
 /** how long a guest waits for the host to answer about a foe before asking again (ms) */
 const ASK_AGAIN_MS = 1000;
+/** guest: the foes felled here that the host's last snapshot still counted among the wave's (its report of the fall came
+ *  after it, or our own hit's hasn't reached it): not to be drawn again if this game takes the fight on */
+let felled: Enemy[] = [];
 /** guest: how many of the host's snapshots in a row each copy has been missing from (a snapshot names every foe
  *  standing on the host), and how many make it a ghost: a foe the host no longer has, gone here too (`dropGhosts`) */
 const unseen = new Map<number, number>();
@@ -154,10 +158,16 @@ export function initSync(): void {
   setFxSink((n, a) => push({ k: 'fx', n, a: a.map(r2) }));
   setPropSink((i, l) => push({ k: 'prop', i, l }));
   setDealtSink(onDealt);
-  on('enemyKilled', (e) => push({ k: 'die', id: e.id, f: e.fling ? flingRow(e.fling) : undefined }));
+  on('enemyKilled', (e) => {
+    push({ k: 'die', id: e.id, f: e.fling ? flingRow(e.fling) : undefined });
+    if (fightRole() === 'guest' && G.run && !e.ally) felled.push(e);
+  });
   runHooks.cleared = () => push({ k: 'clear' });
   runHooks.nextWave = () => push({ k: 'next', w: G.run!.wave });
-  runHooks.loot = (p, item, reward) => push(reward ? { k: 'loot', s: p.slot, item, w: 1 } : { k: 'loot', s: p.slot, item });
+  // (what a wave won or a boss felled gives is marked, so a guest knows how much of it is still to come)
+  runHooks.loot = (p, item, kind = 'find') => push({
+    k: 'loot', s: p.slot, item, ...(kind === 'find' ? {} : { w: LOOT_MARKS[kind] }),
+  });
   runHooks.out = (p, o) => {
     push({ k: 'out', s: p.slot, o });
     // (a guest's own leaving, sent by main.ts as it chose: said again until the host's word of it comes)
@@ -181,12 +191,30 @@ export function initSync(): void {
 export function hostSync(): void { forget(); }
 
 /**
- * The fight's server gone mid-run (net/fightTakeover.ts): its reports still waiting let go, and every copy's track,
- * as the host's reports come on another clock; whether the run's wave had brought its boss yet. A guest's own leaving
- * or Continue on its way is kept, said again to the host now.
+ * Guest: what the fight's simulator told and wasn't shown here yet, played now, as it's gone and will never say it
+ * again: a foe's fall, an item found, the wave won. Its attacks aside (they would all strike at once). With
+ * `standings` its snapshots too, so the run's count of foes agrees with the falls just played.
  */
-export function reportsLetGo(): { bossCame: boolean } {
+export function playOut(standings: boolean): void {
+  asGuest(() => {
+    for (const m of world.due(Infinity)) {
+      for (const ev of m.x ?? []) if (ev.k !== 'fx') apply(ev);
+      if (standings && m.s && G.run) applySnapshot(m.s);
+      if (!G.run) return;
+    }
+  });
+}
+
+/**
+ * The fight's server gone mid-run (net/fightTakeover.ts): its reports still waiting let go (played out first,
+ * `playOut`), and every copy's track, as the host's reports come on another clock; whether the run's wave had brought
+ * its boss yet, and the foes felled that its last snapshot still counted. A guest's own leaving or Continue on its way
+ * is kept, said again to the host now.
+ */
+export function reportsLetGo(): { bossCame: boolean; uncounted: Enemy[] } {
   const came = bossCame.run === G.run && bossCame.wave === G.run?.wave;
+  const uncounted = felled;
+  felled = [];
   events = [];
   dealtUpTo.clear();
   world.clear();
@@ -196,7 +224,14 @@ export function reportsLetGo(): { bossCame: boolean } {
   outgoing = [];
   asked.clear();
   unseen.clear();
-  return { bossCame: came };
+  return { bossCame: came, uncounted };
+}
+
+/** This game simulates the fight from now on: its own Continue or leaving, still on its way to the game that did, is
+ *  counted here already. Left waiting, its Continue spun for the rest of the choice. */
+export function saidToOurselves(): void {
+  leaving = null;
+  if (continuing) continueSettled(true);
 }
 export function stopSync(): void { forget(); }
 
@@ -208,9 +243,9 @@ export function stopSync(): void { forget(); }
  * leaving of the run is said again (and his fall, by the caller).
  */
 export function fightTakenUp(down: readonly number[]): void {
-  // (what it had told and wasn't played here yet, its attacks aside: it may never say it again, and a wave's spoils
-  // among it were lost, as the link lets no item through twice)
-  for (const m of world.due(Infinity)) for (const ev of m.x ?? []) if (ev.k !== 'fx') apply(ev);
+  // (a wave's spoils waiting here were lost before, as the link lets no item through twice; its snapshots are not
+  // played: the server's next say where its save has everything)
+  playOut(false);
   reportsLetGo();
   copied.clear();
   for (const e of G.enemies) if (e.net) e.handOff = true;
@@ -231,6 +266,7 @@ function forget(): void {
   copied.clear();
   asked.clear();
   unseen.clear();
+  felled = [];
   leaving = null;
   continuing = null;
   takenUp = false;
@@ -455,6 +491,7 @@ function apply(ev: WorldEvent): void {
     case 'die': {
       const e = G.enemies.find((x) => x.id === ev.id);
       if (e?.alive) e.die(flingFrom(ev.f));
+      if (e) bossFelledHere(e);
       forgetCopy(ev.id);
       return;
     }
@@ -464,11 +501,12 @@ function apply(ev: WorldEvent): void {
       // (the host's wave ends with none of its foes standing: a copy still up here is a ghost)
       for (const e of G.enemies) if (e.net && e.alive) dropGhost(e);
       takenUp = false;
+      waveWonHere();
       G.run!.phase = 'cleared'; G.run!.votes.clear(); G.arena.setCalm(1); showCleared(); emit('waveCleared', G.run!.wave);
       return;
     case 'next': takenUp = false; G.run!.wave = ev.w; G.run!.phase = 'countdown'; startNextWave(); return;
     // (the host's loot, cut down to what the wave it dropped at rolls: loot/legal.ts, #1058)
-    case 'loot': if (ev.s === G.player.slot) gainLoot(lootFrom(ev.item), ev.w === 1); return;
+    case 'loot': if (ev.s === G.player.slot) gainLoot(lootFrom(ev.item), lootKindOf(ev.w)); return;
     case 'out': {
       const p = bySlot(ev.s);
       if (!p) return;
@@ -514,6 +552,7 @@ function forgetCopy(id: number): void {
  */
 function dropGhost(e: Enemy): void {
   e.die();
+  felled = felled.filter((one) => one !== e);
   forgetCopy(e.id);
 }
 
@@ -561,6 +600,8 @@ function applySnapshot(s: Snapshot): void {
   pending = pending.filter((h) => h.seq > acked);
   askAboutUnknown(s.e);
   dropGhosts(s.e);
+  const standing = new Set(s.e.map((row) => row[0]));
+  felled = felled.filter((e) => standing.has(e.id));
   for (const [id, , , , life, act, t, dur, flags] of s.e as [number, number, number, number, number, string, number, number, number][]) {
     const e = G.enemies.find((q) => q.id === id);
     if (!e || !e.alive) continue;

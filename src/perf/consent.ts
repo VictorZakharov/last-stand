@@ -1,11 +1,13 @@
 // Asking the player before a trace is sent (src/perf/AGENTS.md). A slow stretch the recorder found waits for a moment
-// that isn't a fight (the choice after a wave, the summary, the lobby, the hero selection screen), then the player is
+// that isn't a fight (the choice after a wave, the lobby, the hero selection screen), then the player is
 // asked in a small prompt that blocks nothing: Send, Not now or Always. Always is kept and sends from then on without
 // asking (the pause menu's Slow-game reports turns it back, or off); Not now asks no more this session, and after
 // three the game stops asking. However asked, a game sends at most 10 in any 24 hours, kept across reloads (the
 // traces server holds each address to the same). In co-op each game asks its own player about its own frames.
+import { idOpen } from '../ui/domCache';
 import { drawnAt } from '../ui/kit/press';
 import { uiScales } from '../ui/scale';
+import { cardsFoot, footOf, trackFoot, UNDER_GAP } from '../ui/topMiddle';
 import { G } from '../state';
 import { sfx } from '../core/audio';
 import { isReadying } from '../game/warm';
@@ -38,8 +40,6 @@ const SENT_APART_MS = 10 * 60_000;
 /** how often a waiting stretch looks for its moment (ms), how long after a moment starts it's shown (ms) */
 const LOOK_EVERY_MS = 1000;
 const CALM_MS = 1500;
-/** the gap under the choice after a wave, the prompt's place while it shows (css px) */
-const UNDER_GAP = 8;
 /** how long the sent note stays (ms) */
 const NOTE_MS = 9000;
 
@@ -74,12 +74,16 @@ function wanted(): boolean {
   return !askedThisSession && k.refusals < MOST_REFUSALS;
 }
 
-/** A moment the prompt may show in: no fight, no loading bar, the tab in view, the pause menu and every window but
- *  the bank's summary shut (it stood over Play together's name tag on a phone after a slow boot,
- *  `lab ui --states coopTouch`). */
+/** A moment the prompt may show in: no fight, no loading bar, the tab in view, the pause menu and every window
+ *  shut (it stood over Play together's name tag on a phone after a slow boot, `lab ui --states coopTouch`, and over
+ *  the bank's title and score: the lobby comes next, and it's asked there). */
 const calm = (): boolean =>
-  !(G.mode === 'run' && G.run?.phase === 'fighting') && !isReadying() && !document.hidden && !G.menuOpen
-  && !document.querySelector('#loading') && !document.querySelector('.modal:not(.hidden):not(#summary)');
+  !(G.mode === 'run' && G.run?.phase === 'fighting') && !isReadying() && !document.hidden && !windowUp()
+  && !document.querySelector('#loading');
+
+/** Whether the pause menu, the save slots or any other window of the game's is up. */
+const windowUp = (): boolean =>
+  G.menuOpen || idOpen('saves') || document.querySelector('.modal:not(.hidden)') !== null;
 
 export function initTraceConsent(): void {
   recorder.wanted = wanted;
@@ -101,14 +105,12 @@ function look(): void {
   if (recorder.automaticSuppressed()) { letGo(); return; }
   const slow = recorder.pending();
   const box = $('#perf-ask');
-  // (placed again while it shows: the minimap it stands clear of may have moved since, a window resized)
-  if (!slow) { if (!box.classList.contains('hidden')) place(); return; }
-  place();
+  if (!slow) return;
   // (turned off in the pause menu while it waited)
   if (kept().consent === 'off') { letGo(); return; }
   if (!calm()) {
     calmSince = 0;
-    if (box.classList.contains('asking')) box.classList.add('hidden');
+    if (box.classList.contains('asking')) showAs(box, 'hidden');
     return;
   }
   calmSince ||= performance.now();
@@ -142,7 +144,6 @@ function ask(slow: Slow, bytes: number): void {
   box.querySelector('.pa-title')!.textContent = `The game ${WHERE[slow.scene]}`;
   box.querySelector('.pa-size')!.textContent = `${Math.max(1, Math.round(bytes / 1024))} KB`;
   showAs(box, 'asking');
-  place();
 }
 
 async function send(): Promise<void> {
@@ -175,27 +176,37 @@ function letGo(close = true): void {
   if (close) hide();
 }
 
-/** the prompt's states, each a class of its own */
+/** the prompt's states, each a class of its own, and whether it shows in one */
 const STATES = ['hidden', 'asking', 'sending', 'sent'] as const;
+let standing = false;
 
-/** For the lab (`lab coop`'s watching bar): its canary stands the prompt with no heed of the bar, over it. */
-export const PERF_ASK_PLACE = { clearsWatch: true };
+/** For the lab's canaries: the prompt stood with no heed of the watching bar (`lab coop`) or of the choice after a
+ *  wave (`lab ui --states perfAskBreak`), over it, or of a window opened (`perfAskWindow`). */
+export const PERF_ASK_PLACE = { clearsWatch: true, clearsChoice: true, clearsWindows: true };
 
-/** The prompt at the top of the screen, or under the choice after a wave while it shows (both stand at the top
- *  middle: the prompt hid the choice's buttons). Its top is zoomed with it, so it's given in the UI's px. */
-function place(): void {
+/** Whether the prompt is drawn: under no window, from the frame one opens. Asked for by each frame, and the page
+ *  asked only while the prompt stands: put away by the look once a second alone, it lay over the guide's tabs and
+ *  took their clicks till the next one. It comes back as the window shuts. */
+export function promptShows(): boolean {
+  return !standing || !PERF_ASK_PLACE.clearsWindows || !windowUp();
+}
+
+/** the prompt's top with nothing at the top's middle to stand clear of (px of the UI's scale) */
+const PROMPT_TOP = 12;
+
+/** The prompt's top (px of the UI's scale, as it's zoomed with it): at the top of the screen, or under the choice
+ *  after a wave, the study's tracker or another small card while it shows (each stands at the top middle: the prompt
+ *  hid its buttons). Asked for by each frame drawn (`ui/toastSheet.ts`): looked at once a second, a prompt up as the choice came lay over Bank and
+ *  Continue till the next look and took their clicks. */
+export function promptTop(): number {
+  if (!standing) return PROMPT_TOP;
   // (the choice and the watching bar are drawn by the engine, their page's own out of sight: ui/decisionPanel.ts,
   // ui/downedPanels.ts. A player watching the rest of a run sees no choice between waves, and the prompt stood
   // over the bar's buttons there, taking their taps.)
-  const under = Math.max(footOf('decision'), PERF_ASK_PLACE.clearsWatch ? footOf('spectate') : 0, underMinimap());
-  $('#perf-ask').style.top = under > UNDER_GAP ? `calc(${Math.round(under)}px / var(--ui, 1))` : '';
-}
-
-/** The foot (css px) and a gap of the engine's drawing of the page's element `id` while it shows, else 0. */
-function footOf(id: string): number {
-  const element = document.getElementById(id);
-  const drawn = element && !element.classList.contains('hidden') ? drawnAt(element) : null;
-  return drawn ? drawn.y + drawn.h + UNDER_GAP : 0;
+  const under = Math.max(PERF_ASK_PLACE.clearsChoice ? footOf('decision') : 0,
+    PERF_ASK_PLACE.clearsWatch ? footOf('spectate') : 0, trackFoot(), cardsFoot('perf-ask'),
+    underMinimap());
+  return under > UNDER_GAP ? Math.round(under) / uiScales.ui : PROMPT_TOP;
 }
 
 /** Below the minimap (css px) where the prompt, centred at the top, would reach it (an upright phone's window is
@@ -214,6 +225,7 @@ function hide(): void { showAs($('#perf-ask'), 'hidden'); }
 
 /** The prompt's state its one class of `STATES`, its others (the kit's mirror) kept. */
 function showAs(box: HTMLElement, state: typeof STATES[number]): void {
+  standing = state !== 'hidden';
   box.classList.remove(...STATES);
   box.classList.add(state);
 }

@@ -2,17 +2,18 @@
 // the frames drawn over the scene the engine kept (Bulwark's `render_over`, `core/stillFrame.ts`) held to the same
 // frame drawn whole. Drawn over, a frame shows what changed in the UI and nothing of the scene's own work; a frame
 // left as drawn, or a grade or panel left out of the over draw, shows as pixels apart.
-import type { Lab } from './lab';
-import { drawnCanvas, webGpuPixels } from './pixels';
+import type { Lab, Pictured } from './lab';
+import { bothShown, pixelsApart, whereApart } from './framesApart';
+import { drawnCanvas, webGpuPixels, type Area } from './pixels';
 import { render } from '../../../src/core/renderer';
 import { STILL, drawNextFrame, stillCount } from '../../../src/core/stillFrame';
 import { overChanged } from '../../../src/engine/frameChanged';
 import { RUST } from '../../../src/engine';
 
-/** a pixel differs where a channel is more than this many levels of 255 apart */
-const LEVELS = 3;
 /** frames stepped after the UI changed, for the kit to follow it */
 const FOLLOW = 3;
+/** the two frames' picture, where they're apart */
+const STILL_LABEL = 'a still page drawn over its kept scene and whole';
 /** the share of the frame's pixels that may differ */
 const MOST_DIFFER = 0.0005;
 
@@ -31,6 +32,10 @@ export interface OverHeld {
   againDiffer: number;
   againDraws: number;
   direct: boolean;
+  /** where the frame drawn over differs, the most any pixel does (levels of 255), and that part of both frames */
+  where: Area | null;
+  most: number;
+  shown: Pictured | null;
 }
 
 /** The engine as the page holds it, where the tree has it so (an A/B's other commit may not). */
@@ -49,18 +54,6 @@ function sceneDrawn(): { draws: number; direct: boolean } {
 function frameShown(): ImageData {
   const canvas = drawnCanvas();
   return webGpuPixels({ left: 0, top: 0, width: canvas.width, height: canvas.height });
-}
-
-/** How many of `after`'s pixels are apart from `before`'s by more than `LEVELS`. */
-function pixelsApart(before: ImageData, after: ImageData): number {
-  let apart = 0;
-  for (let i = 0; i < before.data.length; i += 4) {
-    const red = Math.abs(before.data[i] - after.data[i]);
-    const green = Math.abs(before.data[i + 1] - after.data[i + 1]);
-    const blue = Math.abs(before.data[i + 2] - after.data[i + 2]);
-    if (Math.max(red, green, blue) > LEVELS) apart++;
-  }
-  return apart;
 }
 
 /** Another of the guide's entries marked than the one marked now (the UI's change), and the call that undoes it. */
@@ -102,8 +95,12 @@ export async function overHeld(lab: Lab, keeps: boolean): Promise<OverHeld> {
     render();
     const whole = frameShown();
     const total = whole.width * whole.height;
-    return { over: stillCount.over - overBefore, differ: pixelsApart(over, whole), total, why,
-      againDiffer: pixelsApart(again, whole), againDraws: draws, direct };
+    const apart = pixelsApart(over, whole);
+    const shown = apart.where && apart.count > total * MOST_DIFFER
+      ? bothShown(STILL_LABEL, ['over', over], ['whole', whole], apart.where)
+      : null;
+    return { over: stillCount.over - overBefore, differ: apart.count, where: apart.where, most: apart.most, shown,
+      total, why, againDiffer: pixelsApart(again, whole).count, againDraws: draws, direct };
   } finally {
     STILL.overKeeps = false;
     undo();
@@ -119,9 +116,10 @@ export const REDRAWN = 'the scene was drawn again';
 export function overLine(held: OverHeld): { line: string; problem: string | null } {
   const share = held.differ / held.total;
   const againShare = held.againDiffer / held.total;
+  const at = whereApart(held);
   const how = held.direct ? 'the scene drawn straight onto the screen' : 'the scene graded from its frame of light';
   const line = `a still page's UI changed: ${held.over} frames drawn over the kept scene, ${held.differ} pixels`
-    + ` apart from the frame drawn whole (${(share * 100).toFixed(3)}%); the next one ${held.againDiffer} apart, `
+    + ` apart from the frame drawn whole (${(share * 100).toFixed(3)}%${at}); the next one ${held.againDiffer} apart, `
     + `${held.againDraws} draws of the scene in it (${how})`;
   if (share > MOST_DIFFER) return { line, problem: `a frame drawn over the kept scene differs: ${line}` };
   if (againShare > MOST_DIFFER) return { line, problem: `a second frame drawn over the kept scene differs: ${line}` };

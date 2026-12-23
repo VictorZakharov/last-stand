@@ -1,8 +1,9 @@
 // The dev server of a tree (node/side.mjs): what it never watches (`unwatched`), from the tree's root alone, and the
-// mouse's button fields as the page sends them (`buttonFields`).
+// mouse's button fields as the page sends them (`buttonFields`). And which of the page's errors are the PC's own
+// (`isSoundDeviceLost`).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bootOf, bootText, buttonFields, unwatched } from '../node/side.mjs';
+import { bootOf, bootText, buttonFields, isSoundDeviceLost, unwatched } from '../node/side.mjs';
 
 const MAIN = 'G:\\Git\\gd-clone';
 const WORKTREE = 'G:\\Git\\gd-clone\\.claude\\worktrees\\hall-staff-glow';
@@ -12,6 +13,12 @@ test("scratch, other checkouts and the harnesses' output are left alone", () => 
     'server\\fight\\dist\\fight.js']) {
     assert.equal(unwatched(MAIN, `${MAIN}\\${path}`), true, path);
   }
+});
+
+test("a sound device that gave out is the PC's, another sound error the page's", () => {
+  const lost = 'The AudioContext encountered an error from the audio device or the WebAudio renderer.';
+  assert.equal(isSoundDeviceLost(lost), true);
+  assert.equal(isSoundDeviceLost('EncodingError: Unable to decode audio data'), false);
 });
 
 test('the game and the lab page are watched', () => {

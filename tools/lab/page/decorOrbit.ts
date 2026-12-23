@@ -14,7 +14,7 @@
 import { Box3, LitMaterial, Mesh, Node, Vec3, boundsOf, shapes } from './sceneApi.ts';
 import type { Lab, Pictured, Tile } from './lab';
 import { G } from '../../../src/state';
-import { DECOR, DISPLAY_SPOTS, SPOT_IDS, type DecorId, type SpotId } from '../../../src/data/decor';
+import { DECOR, DISPLAY_SPOTS, type DecorId, type SpotId } from '../../../src/data/decor';
 import { homeDecor, showHomeDecor } from '../../../src/world/homeDecor';
 import { drawFrame, type Canvas, type CanvasBox } from './light';
 import * as renderer from '../../../src/core/renderer';
@@ -22,6 +22,7 @@ import { shot } from './decorShots';
 import { canvasOf } from './pixels';
 import { goInto, SETTLE, standAt, type Findings } from './decorStand';
 import { builtRoom } from './roomFrame';
+import { standingSpots } from './standingSpots';
 
 /** the frames of a turn (a few pieces', the whole pool's), and the degrees the view turns between two (Q held turns it
  *  about as much) */
@@ -56,7 +57,7 @@ interface OrbitRead { id: DecorId; spot: SpotId; view: string; flicker: number; 
 /** One spot of each kind of furniture, the first of each kind in the menu's order. */
 function spotsOfEachKind(): SpotId[] {
   const kinds = new Set<string>();
-  return SPOT_IDS.filter((spot) => {
+  return standingSpots().filter((spot) => {
     const kind = DISPLAY_SPOTS[spot].on;
     if (kinds.has(kind)) return false;
     kinds.add(kind);

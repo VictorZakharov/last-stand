@@ -250,6 +250,8 @@ export class Player {
   readonly model: Model;
   /** A seated player's reach, before the model fits its sleeves and wrists. */
   chessPose?: (dt: number) => void;
+  /** Whether a piece is in his hand at the board: he watches it then (`looksAbout`). */
+  chessHolds?: () => boolean;
   /** the head turning to the nearest foe (models/ik.ts) */
   private look: LookAt | null = null;
   /** a bow's hero (`ClassDef.quiver`): how many arrows are on the string (one between shots, a fan's for it); put back in
@@ -1458,7 +1460,7 @@ export class Player {
 
   /** Whether a dash keeps the hero from casting (any but an open one, `DashOpts.open`, and one with a lunge riding
    *  on it, as its own would). */
-  private dashShut(): boolean {
+  dashShut(): boolean {
     return !!this.dash && (!this.dash.open || !!this.dash.ride);
   }
 
@@ -1961,7 +1963,14 @@ export class Player {
     const look = this.look ??= new LookAt(j, this.cls.id);
     if (dead >= 0 || this.eyes) { look.reset(); return; }
     _lookFrom.set(this.pos.x, this.obj.position.y, this.pos.z);
-    look.update(dt, _lookFrom, this.facing, this.foeLookedAt(idle), weight, idle && !this.sitting.staged);
+    look.update(dt, _lookFrom, this.facing, this.foeLookedAt(idle), weight, this.looksAbout(idle));
+  }
+
+  /** Whether he glances round now: idle, not on his way to a seat or up from it, and with no chess piece in his hand
+   *  (a glance turns his chest, which drew the shoulder back: his fingers left a pawn held over the far corner by
+   *  2.6 cm, and it hung in the air beside them). */
+  private looksAbout(idle: boolean): boolean {
+    return idle && !this.sitting.staged && !this.chessHolds?.();
   }
 
   /** where the head looks: the nearest foe within a dozen metres (a training dummy only while he isn't idle) */
@@ -1998,7 +2007,7 @@ export class Player {
       setOff: this.apartTaking(),
       look: this.model.joints ? {
         reset: dead >= 0 || !!this.eyes, from: [this.pos.x, this.obj.position.y, this.pos.z], facing: this.facing,
-        at: at ? [at.x, at.y, at.z] : null, idle: idle && !this.sitting.staged, dt: owed,
+        at: at ? [at.x, at.y, at.z] : null, idle: this.looksAbout(idle), dt: owed,
       } : null,
     };
   }

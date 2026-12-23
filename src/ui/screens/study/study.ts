@@ -27,7 +27,7 @@ import {
 } from '../../../game/study';
 import { isTouch } from '../../touch';
 import { cachedId, idOpen, showId } from '../../domCache';
-import { cardOnRow, hideFoeCard, queueStudyPictures } from './foeCard';
+import { cardJustRead, cardOnRow, hideFoeCard, queueStudyPictures } from './foeCard';
 import { foes } from '../../guide/foes';
 import { BIOMES, BIOME_IDS } from '../../../data/biomes';
 import { foeName } from './foeNames';
@@ -149,8 +149,8 @@ function render(): void {
     if (open && k && insightLasts(id)) state.append(budgetBar(id));
     else state.textContent = open && studiedBefore(id) ? 'Run out' : '';
     b.addEventListener('click', () => {
-      // (a finger's tap on its bar shows the bar's figure, and picks nothing)
-      if (barJustTapped()) return;
+      // (a finger's tap on its bar shows the bar's figure, and one held on the row its card: neither picks)
+      if (barJustTapped() || cardJustRead()) return;
       sfx.click();
       picked = picked === id ? null : id;
       if (picked) $('#study .sd-said').textContent = '';

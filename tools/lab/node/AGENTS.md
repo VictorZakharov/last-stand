@@ -55,6 +55,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   the constants each pipeline gave it for `naga`, `gpuUse` the most of each
   limit the devices have used for `programs --limits` (the engine asks its adapter's own limits, so nothing refuses
   past the defaults here). They key an A/B's kept side too (`labCodeOf` adds what `PAGE_SCRIPTS` reaches).
+- `hostLeaves.mjs`: the lab's relay takes the round trips as alike (`faults.tripsAlike`): on a lent PC busy with other
+  jobs two of its pages answered over 15 ms apart, the relay rightly handed the room to the nearer, and the check, which
+  names who should get it, failed.
 - `inputScripts.mjs`: the input's events are heard by the lab before any of the page's own listeners
   (`heardFirst`, a page script, `window.__labHeardFirst`, which `inputHandled` in `page/lab.ts` waits on): its own
   listener, made as a measure runs, came after the game's, and a press the engine's scrollers take, which
@@ -71,6 +74,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   before 17.4 (the lobby's track is first asked for during the boot, so a refusal set later would find its first
   chunks decoded already). A WebM is told by its first four bytes (EBML's), refused as the browser refuses it (an
   `EncodingError`), and each refusal counted (`__labOpusRefused`, which `lab music` reads to know the boot).
+- `pageGone.mjs`: a page that goes away under a command is said with why, the page's own ask (a reload, a link, where
+  to), its renderer's death or neither: Playwright's "Execution context was destroyed" was all a run of seven minutes
+  on a lent PC left, and what took its page wasn't found.
 - `pictures.mjs`: each picture an A/B finds different is written as a pair too (`<name>.pair.png`: the other
   side left, this tree right, each named over it, `pairOf`), the side-by-side view the owner reads a look by;
   the sides are named by `compareSides` in `session.mjs`.
@@ -96,6 +102,9 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   now (`pageStamp`, `isBooted`): it's copied into that tree as its page boots (`copyLabPage`), and a page `lab:serve`
   booted ahead before a measure was written ran it from the copy before (`lab seals --ab` threw on main's side
   alone). Its Vite server watches nothing (`watch: null`), so it's told to forget what it made of the old copy (`copyPageCode`, `moduleGraph.invalidateAll`): left, it served its first transform of a module copied over again, and main's side ran a measure as it was written edits before (`village --only blendedOrderSteady --ab` read 94 places there after a change to 112).
+- `side.mjs`: Chrome's line for a sound device that stopped answering ("The AudioContext encountered an error from the
+  audio device...") is the PC's, met on a lent laptop with other jobs beside: said, never an error of the page's
+  (`isSoundDeviceLost`). It failed a `saverefused` whose every reading was right.
 - `side.mjs`: one call of a command may be given a limit shorter than every command's 20 minutes (`command`'s
   `limit`, `commandLimitOf`: `ms`, `at` the part of the command it runs, `setBy`). One past its limit fails naming
   that part and the last step its page said it started (`__labProgress`, `commandProgress`), its page closed: `ui`

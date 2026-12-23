@@ -8,7 +8,8 @@ export default {
     + 'each tagged with its price. E inspects it up close. Talk to Odo leads to his counter and the buy card '
     + '(`--shop` for just the shop). Buy takes the least gear that pays, the curio his and saved, the spot '
     + "bare and unusable; gear of the rarity a piece is priced in paying its count exactly; back just before its restock still bare, back after it "
-    + "stocked with a piece the slot doesn't own; in the house of records the piece bought shown on its display spot, "
+    + "stocked with a piece the slot doesn't own; in the house of records the piece bought in storage till he "
+    + "sets it out, then shown on its spot, "
     + "then every piece owned, the most shown on the room's own furniture (the mantel, the bookcases' tops, the desk, "
     + "the small round table under the bests, the open shelf whose books make way for a piece, the stacks of ledgers), each resting on its "
     + "spot's top with furniture under all of it, every part on another down to its holder, none in another, none "

@@ -17,6 +17,10 @@ import { builtRoom } from './roomFrame';
 const EDGE = 1;
 /** how long a finger is held on a row for its card (ms: past the card's own hold) */
 const HELD_MS = 600;
+/** time for a lifted finger's click to come (ms of the browser's) */
+const CLICK_MS = 80;
+/** the row of the foe picked in the list, if any */
+const pickedRow = (): HTMLElement | null => document.querySelector<HTMLElement>('#study .sd-foe.picked');
 /** a desktop's window, where the whole list is shown without a scroll (css px: wider than a narrow screen's one
  *  card across, taller than a short screen) */
 const DESKTOP = { wide: 900, tall: 700 };
@@ -139,6 +143,7 @@ async function portraitDrawn(lab: Lab): Promise<boolean> {
  *  clear of its row; gone as the pointer leaves. */
 export async function cardShows(lab: Lab, lines: string[], problems: string[], canary: boolean): Promise<Pictured[]> {
   cardPlant.nextFoe = canary;
+  cardPlant.holdPicks = canary;
   const rows = [...document.querySelectorAll<HTMLButtonElement>('#study .sd-foe')];
   const tried = [rows[0], rows[Math.floor(rows.length / 2)], rows[rows.length - 1]].filter(Boolean);
   const said: string[] = [];
@@ -177,14 +182,24 @@ export async function cardShows(lab: Lab, lines: string[], problems: string[], c
     await lab.step(1);
     const byFinger = foeCardShown();
     await lab.touchUp();
+    // (the browser's click comes in a task after the lift)
+    await realWait(CLICK_MS);
     await lab.step(1);
-    said.push(`held by a finger: ${byFinger ?? 'none'}, lifted: ${foeCardShown() ?? 'none'}`);
+    const picks = pickedRow();
+    said.push(`held by a finger: ${byFinger ?? 'none'}, lifted: ${foeCardShown() ?? 'none'}, picked `
+      + `${picks?.dataset.id ?? 'none'}`);
+    if (picks) {
+      problems.push(`a finger held on ${held.dataset.id}'s row to read its card picked it as it lifted`);
+      await lab.clickOn(picks);
+      await lab.step(2);
+    }
     if (byFinger !== held.dataset.id) {
       problems.push(`a finger held on ${held.dataset.id}'s row showed ${byFinger ?? 'no'} card`);
     }
     if (foeCardShown()) problems.push('the card stays up after the finger lifted');
   } finally {
     cardPlant.nextFoe = false;
+    cardPlant.holdPicks = false;
   }
   lines.push(`the card as each row is hovered: ${said.join(', ')}`);
   return moments;

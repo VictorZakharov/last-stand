@@ -6,8 +6,9 @@ import assert from 'node:assert/strict';
 import { build } from 'vite';
 import { makeRoom } from './rooms.mjs';
 
-// Each run starts with a fresh fight, including its foe ids and module clock.
-test('both arenas match a fresh native worker through spawns, damage and a kill', { timeout: 30000 }, async t => {
+// Each run starts with a fresh fight, including its foe ids and module clock. (A whole build and two fights: 31 s on a
+// PC busy with other work, where 30 s failed it with nothing wrong.)
+test('both arenas match a fresh native worker through spawns, damage and a kill', { timeout: 90_000 }, async t => {
   await build({ configFile: 'server/fight/whole.config.ts', build: { outDir: 'server/fight/dist/whole' } });
   const game = makeRoom('comparison', ['host']);
   for (const biome of ['forest', 'crypt']) await t.test(biome, async () => {

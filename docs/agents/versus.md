@@ -160,8 +160,20 @@ see". The protocol's part `ai-heroes-1`.
   as a partner is (`net/timeline.ts`). They choose Continue after every wave, never Bank, and find no loot.
 - **The brain** (`entities/heroBrain.ts`, its levels `data/aiHeroes.ts`'s `AI_LEVELS`, shared numbers `AI_HERO`): a
   foe picked in reach, the current one kept; a melee hero walks in and steps out of a crowd, a ranged one keeps its
-  distance (and strafes, at Hard and Expert); skills by cooldown, an area skill only for 3 or more foes at Hard and
-  up, a drawn shot loosed near its full draw (`timing`), a channel held past its opening; a draught when low.
+  distance; skills by cooldown, a drawn shot loosed near its full draw (`timing`), a channel held past its opening; a draught when low.
+  What Hard and Expert do besides (`picks`, `strafe`): a ranged hero backs off by the way that leaves him the most
+  room of twelve (`clearestWay`; off the foe he aims at alone, one who picks the weakest walked into those nearer
+  him), and strafes only while a foe who shoots has him in reach (from foes who must walk up to him it took him to
+  the next of them, 1553 a round of the mage's trade); a melee hero swings where his blow strikes the most foes, the
+  one he fights among them (`bestSwing`, `widestSwing` in `combat/blowReach.ts`: turned within 0.7 of half its arc
+  and only where that strikes more than he would as he stands, a lone foe faced straight; for the blow he is winding
+  up too); an area skill or a beam is for 3 or
+  more foes, and a spin for two more than a blow would strike (`spinFor`: it deals each no more than a blow does),
+  what a blow strikes asked of the cleaves' own test (`combat/blowReach.ts`: a foe at his elbow too, whichever way
+  he swings). At every level a skill wanted waits for the blow or cast under way, a stagger or a dash that shuts
+  casting (`busy`), the aim is for the skill in hand (`inHand`: a charge or a shot goes straight at its foe, never
+  turned as a blow is), and only a shot is led (`flightTo`): a blow turns with the aim till it lands, a beam is there at once, and a bolt that seeks
+  (`SkillDef.homing`) goes for the foe whose body the aim is on, so led it locks on none.
   A level sets how slowly it thinks, how far its aim misses and leads, how many of its chances it takes for a skill,
   and its gear. **Fair play:** it never dodges, and raises a guard only for a blow wound up within `swingReach` and
   inside its sight (`AI_HERO.sight`, 60 degrees of its facing), when hurt below `guardBelow`.
@@ -170,7 +182,8 @@ see". The protocol's part `ai-heroes-1`.
   `returned` and `peerLeft` on every game alike): he's off `d.mobs`, so `simulator()` and Versus's own are the
   next's, whose game takes its copies of the foes as its own (`fightHandedOn`, as a group's server gone hands it on)
   and drives the AI heroes from where its copies stand (`aiHeroesHandedOn`: a brain each, seeded afresh from the
-  departure's); every other game begins each copy's timeline again, the reports now stamped by another game's clock,
+  departure's), and keeps the foe he plays himself, driven by his keys on his own game now (`resumePossessions`: it
+  stood still, waiting for reports of itself); every other game begins each copy's timeline again, the reports now stamped by another game's clock,
   and the foes he possessed are let go (`possessionsLeft`). His own game just goes back to the village
   (`mobTeamFightsOn` in main.ts's abandon). Only the last of the mob team takes the AI heroes out with him
   (`aiHeroesLeave`, `playerOut` 'banked'): with no hero left the run is over. An AI hero is no partner fighting
@@ -192,14 +205,16 @@ see". The protocol's part `ai-heroes-1`.
 ## Checking it
 
 - `npm run lab -- aiheroes` (`--class`, `--canary`; `tools/lab/commands/aiheroes.md`): an AI hero of each level
-  alone against a ring of foes, three seeded rounds a level, ranked by what it traded (damage dealt less Health
-  lost): each level must trade better than the one below, Expert within 5% of Hard's. Its canary plays Medium's
+  alone against a ring of foes, eight seeded rounds a level, ranked by what it traded (damage dealt less Health
+  lost): each level must gain on the one below, round against round, by more than the gain's own spread, and Expert
+  lose no more than that to Hard. `--parts <level>` says what each of a level's settings is worth. Its canary plays Medium's
   brain at every level. It found every fault of the brain's that its notes list.
 - `npm run lab -- coop --scenarios ai-heroes` (`--canary`): a Versus room with an Expert AI hero, both pages on the
   foes' side: the portal's card reads the sides in numbers and its button "Lead the foes in" (its canary: the card
   saying the run's rule and the button asking for a party, `PORTAL_SIDES`, `FOES_SHOWN`); the host's portal takes both in, the AI hero driven on the host's game, walking and striking, his copy
   on the guest's kept to his way; the host's Leave hands the fight on, the guest's game driving the AI hero, who
-  walks and strikes there; the guest's Leave, the last of the team, ends the run for both. Its canary leaves his keys
+  walks and strikes there, and the foe the guest plays his still, walking by his keys (its own canary lets go of
+  the foe, `unsteer`); the guest's Leave, the last of the team, ends the run for both. Its canary leaves his keys
   dead (his Health kept up) and has the leader's Leave end the run as it did before (`aiHandOnFaults`).
 - `npm run lab -- patch --player --part versus` and `--part party` (after both builds): the server's AI heroes on two
   pages of the Patch player; `lab patch --ai` what they cost, `server/patch/ai*.test.mjs` their recovery.

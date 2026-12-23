@@ -224,6 +224,11 @@ export function recitalPose(p: Player, dt: number): (() => void) | undefined {
     const j = p.model.joints!;
     const left = phrase(bass), right = phrase(treble);
     const x = (left.centre * .28 + right.centre * .72 - 17) * pitch;
+    // Square his shoulders to the keyboard, out of his stance's turn and the idle
+    // glance's (models/glance.ts): glancing away, the far shoulder drew back up to
+    // 0.35 rad and its straight arm stopped short of the keys at the hands' crossing.
+    j.spine.rotation.y *= 1 - w;
+    j.chest.rotation.y *= 1 - w;
     j.chest.rotation.x += w * (.158 + .036 * (left.press + right.press));
     // Bring the shoulder over the left-hand chord before opening the
     // fingers. A short arm otherwise falls just shy of both keys.

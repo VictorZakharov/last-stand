@@ -127,6 +127,9 @@ piece, all its pieces, the longest task, the hold and the worker's times; the me
 - **A way in is taken only where he still stands** (`stillAsked` in `game/rooms.ts`: in the lobby, in the room he
   asked from, within `ASKED_MOVED_MOST` of where he asked): one waited for (the rooms' warm-up, its room's
   build) put him in the library after he'd left it and walked to Odo's door (`roomsHeld --cold`).
+- **The demo's chair field is held by no spot on the square** (`nearDoors` in `game/roomsAhead.ts`): it has no door, and
+  its address leads from beside the fountain, so once visited its 10,000 chairs were kept for as long as he stood
+  within 10 m of there (`lab ui --states roomsAhead` waits for every room to be let go).
 - **A house walked to to go in is built on the way** (`roomWhileGoing` in `game/roomsAhead.ts`, from
   `game/village.ts`): a click on its name on the village's map, or on its door from afar, steps its build each frame
   of the walk as a held door does, and keeps it held. Begun as he reached the door, a map's way in was the whole

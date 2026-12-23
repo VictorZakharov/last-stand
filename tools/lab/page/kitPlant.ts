@@ -43,16 +43,19 @@ function pageStyle(planted: Planted): Partial<CSSStyleDeclaration> {
   return style;
 }
 
-/** The kit's layout for `planted`, in px of the panel's scale (`k` css px a px). */
+/** The kit's layout for `planted`, in px of the panel's scale (`k` css px a px). A size is its least too: an element
+ *  sized from a basis of 0, as the lobby's trouble card's words are, takes no heed of its width alone. */
 function kitStyle(planted: Planted, k: number): Record<string, unknown> {
   const style: Record<string, unknown> = {};
   if (planted.down !== undefined) Object.assign(style, { position: 'relative', inset: [planted.down / k, 'auto',
     'auto', 'auto'] });
   if (planted.height !== undefined) {
-    Object.assign(style, { height: planted.height / k, maxHeight: planted.height / k, shrink: 0 });
+    const height = planted.height / k;
+    Object.assign(style, { height, minHeight: height, maxHeight: height, shrink: 0 });
   }
   if (planted.width !== undefined) {
-    Object.assign(style, { width: planted.width / k, maxWidth: planted.width / k, shrink: 0 });
+    const width = planted.width / k;
+    Object.assign(style, { width, minWidth: width, maxWidth: width, shrink: 0 });
   }
   return style;
 }

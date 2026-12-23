@@ -18,7 +18,8 @@ import { CLASS_IDS } from '../data/classes/index';
 import { readCookie, writeCookie } from '../core/cookies';
 import * as api from './cloudApi';
 import {
-  CLASS_ENTRY, SEEN_LISTS, writeSeen, readHero, writeHero, readSlot, rearrangeSlots, slotEmpty, type Entries,
+  CLASS_ENTRY, NOT_STORED, SEEN_LISTS, writeSeen, readHero, writeHero, heroUnstored, readSlot, rearrangeSlots, slotEmpty,
+  type Entries,
 } from './slotData';
 import { SAVE_SLOTS, saveSlot, setSaveSlot } from './saveSlots';
 import { openGoogleWindow, type GoogleReply } from './googleWindow';
@@ -39,6 +40,8 @@ const SHARED_ENTRIES: { name: string; cookie: boolean }[] = [
   // a scene seen on any device is seen on every one, slotData.ts `SEEN_LISTS`)
   ...SEEN_LISTS.map((name) => ({ name, cookie: false })),
 ];
+/** what a choice between two copies says where this browser can't store it */
+const NO_ROOM = `${NOT_STORED} Free some of its storage, then choose again.`;
 /** a sync after a save waits this long for more (a bank saves several times) */
 const SETTLE_MS = 3_000;
 /** a quiet check this often while the page is in view and signed in */
@@ -176,7 +179,9 @@ function seenUnion(name: string, cloud: string): string {
   return JSON.stringify([...new Set([...seenList(here), ...seenList(cloud)])]);
 }
 
-function writeShared(entries: Entries): void {
+/** Whether the browser took them all. */
+function writeShared(entries: Entries): boolean {
+  let taken = true;
   for (const { name, cookie } of SHARED_ENTRIES) {
     const cloud = entries[name] ?? null;
     // (what's been seen is kept from both sides: a list that differs from the cloud's goes up at the next sync)
@@ -187,17 +192,24 @@ function writeShared(entries: Entries): void {
       if (cookie) writeCookie(name, value);
       else if (SEEN_LISTS.includes(name)) writeSeen(name, 1, value);
       else localStorage.setItem(name, value);
-    } catch { /* unavailable */ }
+    } catch { taken = false; /* unavailable, or full */ }
   }
+  return taken;
 }
 
 const partOf = (classId: string): string => HERO + classId;
 const localPart = (name: string): Entries => (name === SHARED ? readShared() : readHero(name.slice(HERO.length), 1));
 
-function applyPart(name: string, value: Entries): void {
-  if (name === SHARED) writeShared(value);
-  else writeHero(name.slice(HERO.length), 1, value);
+/** A part come down written here. Whether the browser took it: only then may it be called synced (`base`), or what
+ *  this device holds still would go up over the cloud's as a change made here. */
+function applyPart(name: string, value: Entries): boolean {
+  if (name === SHARED) return writeShared(value);
+  return writeHero(name.slice(HERO.length), 1, value);
 }
+
+/** Whether a part here isn't what was played: its hero's save is refused still (unstored.ts), so it can neither go up
+ *  nor be written over. */
+const heldBack = (name: string): boolean => name !== SHARED && heroUnstored(name.slice(HERO.length), 1);
 
 const partNames = (): string[] => [...CLASS_IDS.map(partOf), SHARED];
 
@@ -427,11 +439,17 @@ export async function copyProduction(code: string): Promise<void> {
     if (theirs) base[name] = { version: theirs.version, value };
   }
   if (kept !== state) throw new Error('The preview account changed during the copy. Sign in again to sync it.');
-  for (const { name, value } of values) applyPart(name, value);
+  // (one this browser refused isn't synced: it comes down again at the next sync)
+  const refused = values.filter(({ name, value }) => !applyPart(name, value)).map(({ name }) => name);
+  for (const name of refused) {
+    if (state.base[name]) base[name] = state.base[name];
+    else delete base[name];
+  }
   state.base = base;
   state.lastSync = Date.now();
   keep();
   hooks?.reloaded([...CLASS_IDS]);
+  if (refused.length) throw new Error(`${NOT_STORED} Free some of its storage, then sync again.`);
   setStatus('synced');
 }
 
@@ -546,6 +564,7 @@ function sendOnLeave(): void {
 
 /** A shop transaction and a sync must never race to advance the same base. */
 export const cloudCredit = (hero: string) => kept?.linked && saveSlot() === 1 && kept.base[partOf(hero)]
+  && !heldBack(partOf(hero))
   && !pending.length && status !== 'offline' && status !== 'error' && navigator.onLine ? api.bookOf(hero) : undefined;
 
 export async function bankReceipt(hero: string, receipt: unknown): Promise<void> {
@@ -577,9 +596,13 @@ export async function shopOrder(hero: string, order: api.Order, current: () => b
       return;
     }
     const value = { ...base.value, ['last-stand.profile.' + hero + '.v1']: profile };
-    applyPart(name, value);
-    state.base[name] = { version, value };
     noteWrite(state);
+    // (refused here: the order stands, and comes down with the next sync)
+    if (!applyPart(name, value)) {
+      again = true;
+      return;
+    }
+    state.base[name] = { version, value };
     keep();
     if (current()) result = profile;
     else hooks?.reloaded([hero]);
@@ -643,8 +666,13 @@ async function syncParts(state: Kept): Promise<boolean> {
   const conflicts: Conflict[] = [];
   let downloaded = false;
   let waited = false;
+  let refused = false;
   const heroes: string[] = [];
   for (const name of partNames()) {
+    if (heldBack(name)) {
+      refused = true;
+      continue;
+    }
     const here = localPart(name);
     const base = state.base[name];
     const cloud = remote[name];
@@ -692,7 +720,10 @@ async function syncParts(state: Kept): Promise<boolean> {
     if (!changedHere || alike || settled === 'download') {
       if (alike || hooks?.canApply() !== false) {
         if (!alike) {
-          applyPart(name, cloudValue);
+          if (!applyPart(name, cloudValue)) {
+            refused = true;
+            continue;
+          }
           downloaded = true;
           if (name !== SHARED) heroes.push(name.slice(HERO.length));
         }
@@ -701,7 +732,10 @@ async function syncParts(state: Kept): Promise<boolean> {
       continue;
     }
     if (name === SHARED) {
-      applyPart(name, cloudValue);
+      if (!applyPart(name, cloudValue)) {
+        refused = true;
+        continue;
+      }
       state.base[name] = { version: theirs.version, value: cloudValue };
       downloaded = true;
       continue;
@@ -713,6 +747,10 @@ async function syncParts(state: Kept): Promise<boolean> {
   if (waited) syncAt(Date.now());
   pending = conflicts;
   if (conflicts.length) hooks?.conflicted(conflicts);
+  if (refused) {
+    keep();
+    throw new Error('this browser is not saving your progress');
+  }
   return waited;
 }
 
@@ -720,19 +758,23 @@ async function syncParts(state: Kept): Promise<boolean> {
 export const freeSlot = (): number => SAVE_SLOTS.find((n) => n !== 1 && slotEmpty(n)) ?? 0;
 
 /** The player's choice for one hero changed on both sides: `keep` 'here' uploads this device's over the cloud's,
- *  'cloud' takes the cloud's. The copy not kept goes to a free slot when there is one (`freeSlot`). */
+ *  'cloud' takes the cloud's. The copy not kept goes to a free slot when there is one (`freeSlot`). Throws, both as
+ *  they were and the choice still to make, where this browser has no room for either. */
 export async function resolve(conflict: Conflict, keepWhich: 'here' | 'cloud'): Promise<number> {
   if (!kept) return 0;
   const name = partOf(conflict.classId);
   const other = keepWhich === 'here' ? conflict.cloud : conflict.here;
   const spare = freeSlot();
-  if (spare) writeHero(conflict.classId, spare, other);
+  if (spare && !writeHero(conflict.classId, spare, other)) throw new Error(NO_ROOM);
   if (keepWhich === 'here') {
     noteWrite(kept);
     const version = await api.writePart(name, conflict.here, conflict.cloudVersion, deviceName());
     kept.base[name] = { version, value: conflict.here };
   } else {
-    writeHero(conflict.classId, 1, conflict.cloud);
+    if (!writeHero(conflict.classId, 1, conflict.cloud)) {
+      if (spare) writeHero(conflict.classId, spare, {});
+      throw new Error(NO_ROOM);
+    }
     kept.base[name] = { version: conflict.cloudVersion, value: conflict.cloud };
     hooks?.reloaded([conflict.classId]);
   }

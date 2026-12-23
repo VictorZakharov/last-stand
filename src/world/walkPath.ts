@@ -17,6 +17,11 @@ import { aloftAt, onStorey, standsAloft, upperFloor } from './ground';
  *  was closed where no cell's middle fell in it, and a click into Homestead's back corner walked him into the table */
 const CELL = 0.5;
 const SMALL = { most: 10, cell: 0.25 };
+/** A room's second look where that grid finds no way: its cell (m), and how far a body keeps off what stands there (m).
+ *  The gap from Odo's crates to the chess chair by them is 13 cm wider than a body, slantwise: no cell's middle fell
+ *  in it with `ROOM_MARGIN` to spare, and a player sitting down to Odo's board walked straight at his chair into the
+ *  crates and stood there (`lab ui --states chessOdo`). `on` off: no second look (the lab's canary). */
+export const CLOSER = { cell: 0.125, margin: 0.02, on: true };
 /** how much of a body's radius its first step to the grid keeps clear (it stands nearer things than the grid's
  *  margin) */
 const STEP_BODY = 0.9;
@@ -28,8 +33,9 @@ interface StandGrid {
   obstacles: Obstacle[];
   standing: string;
   radius: number;
-  /** its cell's side (m) */
+  /** its cell's side (m), and how far a body keeps off what stands there (m) */
   cell: number;
+  margin: number;
   /** the floor of two it's for (`Relief.upper`): its upper, or its lower (or the place's one) */
   up: boolean;
   n: number;
@@ -39,12 +45,12 @@ interface StandGrid {
 
 /** the grids made for each place's obstacle array (lower floor and upper floor), kept across room transitions so
  *  entering a house never evicts the village's ~62k-cell walk grid (69-475 ms spikes in AT6X-8WER, HDCG-Q0M7, 1VD1-R4ZA) */
-type PlaceGrids = { down: StandGrid | null; up: StandGrid | null };
+type PlaceGrids = Record<'down' | 'up' | 'downCloser' | 'upCloser', StandGrid | null>;
 const gridsByPlace = new WeakMap<Obstacle[], PlaceGrids>();
 function placeGrids(obstacles: Obstacle[]): PlaceGrids {
   let slot = gridsByPlace.get(obstacles);
   if (!slot) {
-    slot = { down: null, up: null };
+    slot = { down: null, up: null, downCloser: null, upCloser: null };
     gridsByPlace.set(obstacles, slot);
   }
   return slot;
@@ -100,15 +106,19 @@ function current(g: StandGrid | undefined | null, radius: number, up: boolean): 
   return !!g && g.obstacles === obstacles && g.standing === standingOf(obstacles) && g.radius === radius && g.up === up;
 }
 
-/** A grid for the place shown now, a body of `radius` and its floor `up`, its rows still to make.
+/** A grid for the place shown now, a body of `radius` and its floor `up`, its rows still to make (`closer`: a room's
+ *  second look, `CLOSER`).
  *  Static obstacle discs are stamped once into `open` as `2` via each obstacle's cell bounding box (~2k cell checks
  *  instead of scanning every obstacle at every cell of the ~62k-cell grid). */
-function newGrid(radius: number, up: boolean): StandGrid {
+function newGrid(radius: number, up: boolean, closer = false): StandGrid {
   const obstacles = G.arena.obstacles;
-  const most = G.arena.wall.most, cell = G.arena.room || most < SMALL.most ? SMALL.cell : CELL, n = Math.ceil((2 * most) / cell) + 2;
+  const most = G.arena.wall.most;
+  const cell = closer ? CLOSER.cell : G.arena.room || most < SMALL.most ? SMALL.cell : CELL;
+  const margin = closer ? CLOSER.margin : G.arena.room ? ROOM_MARGIN : MARGIN;
+  const n = Math.ceil((2 * most) / cell) + 2;
   const half = (n * cell) / 2;
   const open = new Uint8Array(n * n);
-  const pad = radius + (G.arena.room ? ROOM_MARGIN : MARGIN);
+  const pad = radius + margin;
   for (let o = 0; o < obstacles.length; o++) {
     const ob = obstacles[o];
     if (ob.h < 0.3 || ob.moves || (ob.aloft !== undefined && ob.aloft !== up)) continue;
@@ -128,15 +138,14 @@ function newGrid(radius: number, up: boolean): StandGrid {
       }
     }
   }
-  return { obstacles, standing: standingOf(obstacles), radius, cell, up, n, half, open };
+  return { obstacles, standing: standingOf(obstacles), radius, cell, margin, up, n, half, open };
 }
 
 /** Remaining cells of `making`'s grid made (up to `budgetMs` if finite; all if Infinity); whether it's done. */
 function makeRows(m: GridMaking, budgetMs = Infinity): boolean {
-  const { n, half, open, radius, up, cell } = m.grid;
+  const { n, half, open, radius, up, cell, margin } = m.grid;
   const unlimited = !Number.isFinite(budgetMs);
   const began = unlimited ? 0 : perfClock.now();
-  const margin = G.arena.room ? ROOM_MARGIN : MARGIN;
   const pad = radius + margin;
   const wall = G.arena.wall;
   let done = false;
@@ -169,11 +178,14 @@ function makeRows(m: GridMaking, budgetMs = Infinity): boolean {
 }
 
 /** The grid for the place shown now, a body of `radius` and its floor `up`, made again when what stands in it changes
- *  (what's left of one being made behind the lobby made now). */
-function gridFor(radius: number, up = false): StandGrid {
-  const key = up ? 'up' : 'down', slot = placeGrids(G.arena.obstacles), made = slot[key];
+ *  (what's left of one being made behind the lobby made now). `closer`: a room's second look (`CLOSER`). */
+function gridFor(radius: number, up = false, closer = false): StandGrid {
+  const slot = placeGrids(G.arena.obstacles);
+  const key = up ? (closer ? 'upCloser' : 'up') : closer ? 'downCloser' : 'down';
+  const made = slot[key];
   if (current(made, radius, up)) return made;
-  const m = making && current(making.grid, radius, up) ? making : { grid: newGrid(radius, up), row: 1, col: 1 };
+  const begun = !closer && making && current(making.grid, radius, up);
+  const m = begun ? making! : { grid: newGrid(radius, up, closer), row: 1, col: 1 };
   makeRows(m);
   if (making === m) making = null;
   slot[key] = m.grid;
@@ -183,11 +195,15 @@ function gridFor(radius: number, up = false): StandGrid {
 const cellAt = (g: StandGrid, v: number): number => Math.min(g.n - 2, Math.max(1, Math.floor((v + g.half) / g.cell)));
 const middleOf = (g: StandGrid, i: number): number => (i + 0.5) * g.cell - g.half;
 
+/** how many cells round a spot are looked at for an open one: 4, a metre in a room, and as far on its closer grid */
+const cellsNear = (g: StandGrid): number => g.cell < SMALL.cell ? Math.round((4 * SMALL.cell) / g.cell) : 4;
+
 /** The open cells within a few cells of (i, j), nearest first. */
 function openNear(g: StandGrid, i: number, j: number): number[] {
   const found: [number, number][] = [];
-  for (let dj = -4; dj <= 4; dj++) {
-    for (let di = -4; di <= 4; di++) {
+  const near = cellsNear(g);
+  for (let dj = -near; dj <= near; dj++) {
+    for (let di = -near; di <= near; di++) {
       const c = (j + dj) * g.n + (i + di);
       if (c >= 0 && c < g.open.length && g.open[c]) found.push([c, di * di + dj * dj]);
     }
@@ -243,8 +259,9 @@ function wayFrom(g: StandGrid, x: number, z: number, to: number, radius: number)
 function nearestOpen(g: StandGrid, i: number, j: number): number {
   let best = -1;
   let bestD = Infinity;
-  for (let dj = -4; dj <= 4; dj++) {
-    for (let di = -4; di <= 4; di++) {
+  const near = cellsNear(g);
+  for (let dj = -near; dj <= near; dj++) {
+    for (let di = -near; di <= near; di++) {
       const c = (j + dj) * g.n + (i + di);
       if (c < 0 || c >= g.open.length || !g.open[c]) continue;
       const d = di * di + dj * dj;
@@ -431,9 +448,16 @@ function wayTo(x: number, z: number, tx: number, tz: number, radius: number, toF
   };
 }
 
-/** The way over floor `up`'s grid alone from (x, z) to (tx, tz) (`walkPath`'s). */
+/** The way over floor `up`'s grid alone from (x, z) to (tx, tz) (`walkPath`'s); in a room, one it finds none on is
+ *  looked at again closer (`CLOSER`) before he's sent straight at the spot. */
 function wayOver(x: number, z: number, tx: number, tz: number, radius: number, up: boolean): Way {
-  const g = gridFor(radius, up);
+  const way = wayOn(gridFor(radius, up), x, z, tx, tz, radius);
+  if (way.found || !G.arena.room || !CLOSER.on) return way;
+  return wayOn(gridFor(radius, up, true), x, z, tx, tz, radius);
+}
+
+/** The way over grid `g` from (x, z) to (tx, tz), or the spot alone, straight at it. */
+function wayOn(g: StandGrid, x: number, z: number, tx: number, tz: number, radius: number): Way {
   const to = nearestOpen(g, cellAt(g, tx), cellAt(g, tz));
   const cells = to < 0 ? null : wayFrom(g, x, z, to, radius);
   if (!cells) return { points: [[tx, tz]], found: false };
@@ -441,7 +465,7 @@ function wayOver(x: number, z: number, tx: number, tz: number, radius: number, u
   const corners: [number, number][] = [];
   const first = cells[0];
   const inFirst = cellAt(g, x) === first % g.n && cellAt(g, z) === Math.floor(first / g.n);
-  if (!inFirst && !lineClear(x, z, tx, tz, radius * STEP_BODY, -Infinity, false, up)) {
+  if (!inFirst && !lineClear(x, z, tx, tz, radius * STEP_BODY, -Infinity, false, g.up)) {
     corners.push([middleOf(g, first % g.n), middleOf(g, Math.floor(first / g.n))]);
   }
   // (straightened: from each corner on to the furthest cell still seen along open cells)

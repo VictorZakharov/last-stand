@@ -42,6 +42,16 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   uploaded in place of the copy (`getImageData`, premultiplied, Bulwark's `writeTexture`: 476 ms of `sendPainted`
   over the walk against the copy's 217 to 230, `getImageData` alone 353, as it rasterizes the canvas's pending text
   and divides its alpha out).
+- **A repack's atlas is sized for what's moved into it** (`clearAtlas`'s `holds`): the ratio's side, or larger where the
+  labels moved would fill over `REPACK_LIVE` of it, until it's next emptied. A window taken from a phone's screen to a
+  desktop's packed at the desktop's side what was still painted at the phone's: what found no room was drawn blank
+  till the rest were painted again, 8 a frame (`lab decor` on its way back from a phone's screen; `lab labels`: 702 of
+  1,071 labels). Sized by the finest label alone, one left at a phone's ratio would keep a phone's atlas.
+- **A dev build's "the label atlas is full" ends with what holds it** (`ATLAS_HELD`: the slots by size, their share
+  and one label of each, `Label.about`): read that before looking for the label refused, which is seldom the cause.
+- **Every slot has clear pixels on its four sides** (`GUTTER` in `atlas.ts`), those along the atlas's own edges too: a
+  picture there was sampled past its edge with its own row again, and the guide's tabs had a top edge up to 22 levels
+  lighter wherever a repack put them there (`lab guidewalk --still`).
 - **A nearly full atlas is packed again before a text is refused** (`NEAR_FULL` in `atlas.ts`: under a tenth of its
   side left below the last shelf, with the repack's spare area given back). Packed again only once a slot was
   refused (`full`), the text refused was drawn blank for a frame: Create room's first text after the guide walked
