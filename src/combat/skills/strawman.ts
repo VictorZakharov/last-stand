@@ -12,7 +12,7 @@ import { sfx } from '../../core/audio';
 import { groundHeight } from '../../world/arena';
 import { additive } from '../../core/materials';
 import { floorPatch, lay } from '../../fx/floorPatch';
-import { resolveWorld } from '../../world/collision';
+import { resolveWorld, staysInYard } from '../../world/collision';
 import { lures, lurable, LURE_SLOT, type Lure } from '../lures';
 import { buildScarecrow, scarecrowOutline } from '../../entities/models/scarecrow';
 import { Readiness } from './readiness';
@@ -34,14 +34,24 @@ const BODY_R = 0.32;
 const RISE = 0.3, SINK = 0.45, DEPTH = 2;
 let serial = 0;
 
-/** Where it stands for an aim at `target`: at the aim, within reach, out of the props and inside the arena. */
+/** how far a step back towards him its spot is looked for, where a piece of the training yard stands on the aim (m) */
+const SEARCH_STEP = 0.2;
+
+/** Where it stands for an aim at `target`: at the aim, within reach, out of the props and inside the arena; in the
+ *  training yard, back along the way from there to the first spot none of the yard's dressing stands on. */
 function standAt(player: { pos: Vec3 }, def: Def, target: Vec3): Vec3 {
   const pos = target.clone().sub(player.pos); pos.y = 0;
   if (pos.length() > def.range) pos.setLength(def.range);
   pos.add(player.pos); pos.y = 0;
   const R = G.arena.radius - 1.5, r = Math.hypot(pos.x, pos.z);
   if (r > R) { pos.x *= R / r; pos.z *= R / r; }
-  resolveWorld(pos, BODY_R + 0.1);
+  const body = BODY_R + 0.1;
+  const dx = player.pos.x - pos.x, dz = player.pos.z - pos.z, back = Math.hypot(dx, dz);
+  for (let gone = 0; gone < back && !staysInYard(pos.x, pos.z, body); gone += SEARCH_STEP) {
+    pos.x += dx / back * SEARCH_STEP;
+    pos.z += dz / back * SEARCH_STEP;
+  }
+  resolveWorld(pos, body);
   return pos;
 }
 
