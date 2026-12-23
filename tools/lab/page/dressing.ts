@@ -42,7 +42,6 @@ const CLOSE_UPS: readonly CloseUp[] = [
   { label: 'dressing-lantern', view: 'left', at: [5.1, 2.45, -2.6], distance: 1.2 },
   { label: 'dressing-bar', view: 'left', at: [3.7, 0.7, -0.9], distance: 3.4 },
   { label: 'dressing-bar-end', view: 'back', at: [4.1, 0.7, 1.0], distance: 4.5 },
-  { label: 'dressing-barrels', view: 'right', at: [-4.6, 0.7, 3.3], distance: 5.0 },
   { label: 'dressing-bar-stools', view: 'left', at: [2.95, 0.45, -1.2], distance: 2.6 },
   { label: 'dressing-table-stools', view: 'left', at: [0.92, 0.35, 0.22], distance: 1.8 },
   { label: 'dressing-bar-front', view: 'left', at: [5.0, 0.7, -2.6], distance: 4.5 },
@@ -68,8 +67,9 @@ async function pictured(lab: Lab): Promise<Pictured[]> {
       rim: { at: new Vec3(-3.2, 0.76, -1.6), from: new Vec3(0, 1, 0.01), distance: 2, fov: 46 },
     }),
     shot(lab, 'dressing-supper', [], {
-      benches: { at: new Vec3(-3.8, 0.56, 1.4), from: new Vec3(1, 1.1, 0.6), distance: 3, fov: 51 },
-      platter: { at: new Vec3(-3.8, 0.8, 1.84), from: new Vec3(0.5, 1.1, 1), distance: 0.85, fov: 44 },
+      benches: { at: new Vec3(-2.3, 0.56, 1.15), from: new Vec3(1, 1.1, 0.6), distance: 3, fov: 51 },
+      platter: { at: new Vec3(-2.3, 0.8, 1.59), from: new Vec3(0.5, 1.1, 1), distance: 0.85, fov: 44 },
+      barrels: { at: new Vec3(1.8, 0.6, 3.4), from: new Vec3(-0.2, 0.3, -1), distance: 3, fov: 51 },
     }),
     shot(lab, 'dressing-hearth', [], {
       fire: { at: new Vec3(0.6, 1.1, -3.3), from: new Vec3(0, 0.12, 1), distance: 2.7, fov: 54 },

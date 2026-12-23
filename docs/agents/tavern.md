@@ -111,7 +111,7 @@ for 24 frames): read that before a guess.
   of every `lab keeperday` part. The checks by his joints passed while his apron went 17 cm into the back counter. A hand's
   way frame by frame is `lab keeperday --parts <part> --trail left` (or `right`), and his boots' is `--trail feet` (#1689).
 - `keeperEdge.ts`: at the tables the same reading found his boots 11 cm in the west wall and his apron 10 in the benches:
-  the long table stands 12 cm further off that wall (`LONG_TABLE_X`), and his apron falls back against his legs as he
+  the long table was moved 12 cm further off that wall (it stands east of the stair now, `LONG_TABLE`), and his apron falls back against his legs as he
   leans, bent below his trousers' seat (`LegCloth.fallBack`). It stood out like a board (#1689).
 - `keeperEdge.ts`: a part of his day broken off is chance: each run times it a little differently, so one pass isn't a
   proof. His second boot landing beside one still turning on its ball (`STEP_BESIDE`) passed three rounds and failed the
