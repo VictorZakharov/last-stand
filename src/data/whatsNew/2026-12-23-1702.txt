@@ -1,0 +1,1 @@
+Shadowed words are drawn once, not three times; some look a bit lighter
