@@ -234,6 +234,8 @@ function sameBoot(a, b) {
 }
 /** how much of a failed script's answer is said (Vite's message of what wouldn't compile, the start of it) */
 const FAILED_ANSWER_CHARS = 600;
+/** what a call of the engine's says that failed, or that was refused as one before it had */
+const ENGINE_FAILED = /unreachable|recursive use of an object|memory access out of bounds/;
 /** where Vite's answer for a module it couldn't compile says why: a page of its error overlay, the error in it */
 const VITE_ERROR = /const error = (\{.*\})/;
 
@@ -1046,11 +1048,23 @@ export class Side {
   }
 
   /**
+   * `error`, with the engine's first failed call and its memory: a call refused after it says nothing of either. The
+   * page is closed, as its engine answers nothing more: kept, a check's page that died failed every job after it (12
+   * for the 2 that died, on a lent PC with eight browsers open).
+   */
+  async saidWhatFailed(error) {
+    const first = await this.page?.evaluate(() => window.__lab?.engineFailed?.() ?? null).catch(() => null);
+    await this.closePage();
+    return first ? labError(`${error.message.split('\n')[0]}; the engine's first failed call, ${first}`) : error;
+  }
+
+  /**
    * `error` thrown again, saying where the page went and its last lines and errors where it navigated away under a
    * command: Playwright says only "Execution context was destroyed", and the profile's page going away after a
    * change to the engine said nothing of why.
    */
   async saidWhereItWent(error) {
+    if (ENGINE_FAILED.test(String(error?.message))) throw await this.saidWhatFailed(error);
     if (!/Execution context was destroyed|navigation/.test(String(error?.message))) throw error;
     const why = await GONE.get(this.page)?.why();
     const address = this.page.isClosed() ? 'closed' : this.page.url();
@@ -1096,11 +1110,12 @@ export class Side {
    * each moment fetched over Playwright's pipe on its own.
    */
   async picturedCommand(fn, options) {
-    const report = await this.withinCommandLimit(fn, this.page.evaluateHandle(async ([fn, options, afresh]) => {
+    const run = this.page.evaluateHandle(async ([fn, options, afresh]) => {
       const command = await import(`/tools/lab/page/commands/${fn}.ts`);
       window.__lab.begin(afresh);
       return command[fn](window.__lab, options);
-    }, [fn, options, this.afresh]));
+    }, [fn, options, this.afresh]);
+    const report = await this.withinCommandLimit(fn, run.catch((error) => this.saidWhereItWent(error)));
     try {
       return await readPicturedReport(report);
     } finally {

@@ -12,6 +12,7 @@
 // frame, the stair walked at beside it into the terrace's wall, the pointer asked
 // of the square (where mouse look holds it), the notice board never read, a new material shown at one hour; walks to
 // a spot walked straight; an orb far past white hung in the first light read.
+import { engineThrew } from './engineThrew';
 import { fogOneGrey, fogPastCottages } from './villageFogPast';
 import { BackSide, CustomBlending, LitMaterial, Mesh, OneFactor, shapes, Vec2, Vec3 } from './sceneApi.ts';
 import { pressHeld } from './holdPress';
@@ -157,6 +158,16 @@ function wanted(name: string, only?: string): boolean {
   return !only || only.split(',').some((part) => name.toLowerCase().includes(part.toLowerCase()));
 }
 
+/** how many callers of what threw are named */
+const CALLERS = 8;
+
+/** Who called what threw, the nearest first: an engine that refuses a call says nothing of its caller. */
+function callersOf(error: Error): string {
+  const frames = (error.stack ?? '').split('\n').filter((line) => line.trim().startsWith('at '));
+  const names = frames.map((line) => line.trim().split(' ')[1]);
+  return names.filter((name) => !name.includes('/')).slice(0, CALLERS).join(' < ');
+}
+
 /**
  * The check called `name` run, or what it threw as its one problem (its canary, if any, counted as missed): thrown
  * out of the run, one check that found nothing it measures ended its shard, and every check after it went unrun
@@ -166,7 +177,9 @@ async function checkedOrThrown(name: string, check: () => Checked | Promise<Chec
   try {
     return await check();
   } catch (error) {
-    const said = error instanceof Error ? error.message : String(error);
+    const engine = engineThrew();
+    const said = (error instanceof Error ? `${error.message} (${callersOf(error)})` : String(error))
+      + (engine ? `; the engine's first failed call, ${engine}` : '');
     return { lines: [`${name}: threw: ${said}`], problems: [`${name}: threw: ${said}`], caught: false };
   }
 }

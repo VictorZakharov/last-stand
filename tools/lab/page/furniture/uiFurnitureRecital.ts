@@ -60,7 +60,8 @@ function strikes(root: Node, seen: Set<string>, misses: string[]): void {
       if (cap.rotation.x < .055 || Math.abs(pad.x) > .01 || Math.abs(pad.y - top) > .003
         || (black ? pad.z < .022 || pad.z > .125 : pad.z < .14 || pad.z > .222)) {
         const off = [pad.x, pad.y - top, pad.z].map((value) => Math.round(value * 1000));
-        misses.push(`${label} x/gap/z mm ${off} (${left ? 'left' : 'right'} arm ${(armDrawnOut(left) * 100).toFixed(1)}% out, `
+        const drawnOut = (armDrawnOut(left) * 100).toFixed(1);
+        misses.push(`${label} x/gap/z mm ${off} (${left ? 'left' : 'right'} arm ${drawnOut}% out, `
           + `finger ${digit}, the key ${cap.rotation.x.toFixed(3)} down)`);
       }
     }
@@ -250,7 +251,8 @@ export async function recital(lab: Lab, mode: RecitalMode): Promise<void> {
       const notes = [...spinetScore.bass, ...spinetScore.treble];
       const struck = notes.length;
       if (seen.size !== struck || misses.length) {
-        throw new Error(`Spinet contacts (${misses.length} misses) ${seen.size}/${struck} ${misses.slice(0, 12).join(' | ')}`);
+        const first = misses.slice(0, 12).join(' | ');
+        throw new Error(`Spinet contacts (${misses.length} misses) ${seen.size}/${struck} ${first}`);
       }
     }
     if (!check && player.sitting.under) throw new Error('Did not stand after the final chord');

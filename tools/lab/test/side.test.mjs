@@ -3,7 +3,7 @@
 // (`isSoundDeviceLost`).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bootOf, bootText, buttonFields, isSoundDeviceLost, unwatched } from '../node/side.mjs';
+import { bootOf, bootText, buttonFields, isSoundDeviceLost, Side, unwatched } from '../node/side.mjs';
 
 const MAIN = 'G:\\Git\\gd-clone';
 const WORKTREE = 'G:\\Git\\gd-clone\\.claude\\worktrees\\hall-staff-glow';
@@ -19,6 +19,26 @@ test("a sound device that gave out is the PC's, another sound error the page's",
   const lost = 'The AudioContext encountered an error from the audio device or the WebAudio renderer.';
   assert.equal(isSoundDeviceLost(lost), true);
   assert.equal(isSoundDeviceLost('EncodingError: Unable to decode audio data'), false);
+});
+
+/** a side whose page answers `first` as the engine's first failed call */
+function sideWhosePageSays(first) {
+  const page = { closed: false, evaluate: async () => first, close: async () => { page.closed = true; } };
+  return { side: Object.assign(Object.create(Side.prototype), { page }), page };
+}
+
+test("a page whose engine failed is closed, its first failed call named", async () => {
+  const { side, page } = sideWhosePageSays('render: unreachable (its memory 4295 MB, 273 as the command began)');
+  const refused = new Error('recursive use of an object detected which would lead to unsafe aliasing in rust');
+  await assert.rejects(side.saidWhereItWent(refused), /first failed call, render: unreachable \(its memory 4295 MB/);
+  assert.equal(page.closed, true);
+  assert.equal(side.page, null);
+});
+
+test("another error is thrown as it came, its page kept", async () => {
+  const { side, page } = sideWhosePageSays(null);
+  await assert.rejects(side.saidWhereItWent(new Error('lab: no foe in reach')), /^Error: lab: no foe in reach$/);
+  assert.equal(page.closed, false);
 });
 
 test('the game and the lab page are watched', () => {

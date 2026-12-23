@@ -30,12 +30,13 @@ in its alphabetical place, never at the end.
   alike things as one instanced draw, which a hidden one leaves with an instance fewer.
 - `rustGone.ts`, `rustStill.ts`: two pictures of one frame, a switch between them, are each taken once the frame
   draws whole (`drawnWhole`): a stand's pipelines are made aside on the browser's time, which `lab.step` never
-  gives, and a picture takes real time. "Leaving out what's thinned to nothing" read 6.12% of the frame changed in
-  two runs of eight on the shared PC, "what the doorway hides" 5.24% in one of those: the two runs whose level
-  switch took longest to make its 124 pipelines aside (985 and 1113 frames; 438 to 686 in the six that passed),
-  so the first picture is taken to have had draws still left out. **Not proved**: it never happened at will. A cold
-  browser profile with the waits taken out passed, and so did a page the server had booted ahead; the lent laptop,
-  nothing beside the run, passed both sides. A canary that holds pipelines back at these stands would settle it.
+  gives, and a picture takes real time. The interface is left out of both (`heldStill`, once he stands there:
+  getting there presses its buttons): "leaving out what's thinned
+  to nothing" read 6.12% of the frame changed in two runs of eight on the shared PC, "what the doorway hides" 5.24%
+  in one of those, and 5.68% on the lent 3060. It was no draw left out, as first taken, but the slow-game prompt
+  (`perf/consent.ts`), which a slow boot brings up on the browser's own time: 440 px at 1080p's scale, 587 px
+  centred at the top, the very box the pictures parted in (665,1 to 1252,231). A picture that parts only on a slow
+  PC is first read for where it parts.
 - `rustLook.ts`: photo mode's look is read at saturation 0 and 2, each 8 px block's colour apart from the frame's
   mean tint, over the screen's middle: the engine draws the HUD's panels on its canvas, the grain is coloured pixel
   by pixel, and the grade tints shadows cool and highlights warm after the look, so on the village's square

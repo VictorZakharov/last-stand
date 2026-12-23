@@ -9,6 +9,8 @@
 import { Camera, Maths, Mesh, Node, PerspectiveCamera, Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine/index';
+import { engineThrew, noteEngineHeld, watchEngineThrows } from './engineThrew';
+import { holdSlowAsk } from './slowAsk';
 import { unread } from './unposed';
 import { input } from '../../../src/core/input';
 import { CAMERA } from '../../../src/data/balance';
@@ -309,6 +311,10 @@ function runEveryFrame(): void {
 
 /** the seed each set-up starts the page's random numbers from */
 const SETUP_SEED = 0x2545f491;
+/** how many frames the browser is held for on WebGL2 at most. What a frame hands the graphics card there is kept in
+ *  the engine's memory till the card says it's done with it, which it only says to a page that lets the browser go:
+ *  held, the engine kept 1.5 MB a frame, came to WebAssembly's 4 GB and stopped (`lab memory --frames`) */
+const WEBGL_HELD_MOST = 30;
 /** the seed each command starts them from */
 const COMMAND_SEED = 0x1b873593;
 /** the game's clock at a set-up on a page booted for it, s (the idle's sway runs on it): past any moment the run's
@@ -641,6 +647,8 @@ export class Lab {
   private keepUp: (() => void)[] = [];
   /** the foes a measure spawned (`spawnFoe`), which the set-up's hold of the wave keeps */
   private readonly foes = new Set<Enemy>();
+  /** the frames stepped since the browser was last let go (`holdsTooLong`) */
+  private heldFrames = 0;
   /** what a command runs before every frame, ahead of the set-up's (co-op: the messages that arrived by then) */
   readonly beforeFrame: (() => void)[] = [];
   /** keys (the game's names) held through every frame until taken out, a picture's (`screen`) too, as a player holds
@@ -681,9 +689,15 @@ export class Lab {
    */
   begin(afresh = false): void {
     this.afresh = afresh;
+    noteEngineHeld();
     if (afresh) storeAgain(this.booted);
     window.__labSeed(COMMAND_SEED);
     (anatomy as { forgetReported?: () => void }).forgetReported?.();
+  }
+
+  /** The engine's first failed call and its memory, once one has failed: what every refused call after it hides. */
+  engineFailed(): string | null {
+    return engineThrew();
   }
 
   /** The hero the page booted, and the heroes the game has: the session checks it booted the one it asked for. */
@@ -694,6 +708,7 @@ export class Lab {
   /** Takes the game's clock over, makes its draws skippable, and starts keeping its anatomy warnings. */
   install(): void {
     this.booted = storedNow();
+    watchEngineThrows();
     // (no hero goes off to sit as he stands for a measure, the boot's or one built after: `sit` lets him; an older
     // commit has no sit)
     (Player as { sitsAtFirst?: boolean }).sitsAtFirst = false;
@@ -705,6 +720,7 @@ export class Lab {
     // (the engine's checks of its frame after the load held: each a read back from the GPU, they fell in a command's
     // first measure; an older commit has no `holdFrameChecks`)
     (said as { holdFrameChecks?: (held: boolean) => void }).holdFrameChecks?.(true);
+    holdSlowAsk();
     // (three's render, where the tree has a renderer of three's: an A/B's older commit)
     const gl = G.renderer as unknown as ThreesRender;
     const draw = gl.render?.bind(gl);
@@ -813,8 +829,16 @@ export class Lab {
       if (!this.framed || this.framed()) this.runGameFrame(unread.on);
       else this.runWithoutFrame();
       if (measure) rows.push(measure(f));
+      if (this.holdsTooLong()) await window.__labClock.realFrame();
     }
     return rows;
+  }
+
+  /** Whether the browser is let go after this frame: on WebGL2 alone, every `WEBGL_HELD_MOST` frames. */
+  private holdsTooLong(): boolean {
+    if (RUST.backend !== 'webgl2') return false;
+    this.heldFrames = (this.heldFrames + 1) % WEBGL_HELD_MOST;
+    return this.heldFrames === 0;
   }
 
   /**

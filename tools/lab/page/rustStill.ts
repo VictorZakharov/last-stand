@@ -32,9 +32,7 @@ const HIDDEN_SHARE = 0.01;
 
 /**
  * The doorways' switch given its frames, and the frame then drawn until it draws whole: a pipeline it asks for is
- * made aside on the browser's time, which the lab's steps never give. The two pictures read 5.24% of the frame
- * apart in one run of eight, a run whose pipelines were slow to compile (the PC loaded); never made to happen at
- * will, so the wait is the lab's rule for a frame read after a stand, not a cause proved (`RUST.md`).
+ * made aside on the browser's time, which the lab's steps never give.
  */
 async function doorwaysSettled(lab: Lab): Promise<void> {
   await lab.step(DOORWAY_SETTLE);
@@ -57,41 +55,47 @@ export async function doorwaysLeaveTheFrame(lab: Lab, bridge: Bridge): Promise<C
   await inHallLookingOut(lab);
   G.paused = true;
   try {
-    RUST.tune.doorways = 1;
-    await doorwaysSettled(lab);
-    const few = bridge.stats.triangles;
-    const culled = await pixelsIn(lab, undefined, 'doorways: what the doorway hides left out');
-    RUST.tune.doorways = 0;
-    await doorwaysSettled(lab);
-    const all = bridge.stats.triangles;
-    const whole = await pixelsIn(lab, undefined, 'doorways: everything walked');
-    const apart = apartShare(culled, whole);
-    RUST.tune.doorways = 1;
-    await doorwaysSettled(lab);
-    const again = await pixelsIn(lab, undefined, 'doorways: what the doorway hides left out, again');
-    const moved = apartShare(culled, again);
-    if (all - few < CULLED_LEAST * all) {
-      const left = `${all - few} of ${all} triangles (${percent(CULLED_LEAST)} at least)`;
-      const why = doorwayReport(G.camera, G.scene.getObjectByName('village')!);
-      return failed(`in the hall the doorway's cull leaves out ${left}: ${why}`);
-    }
-    if (moved > STILL_SHARE) {
-      return failed(`in the hall the frame moved by itself between two pictures of it with what the doorway hides `
-        + `left out (${percent(moved)} of its pixels: ${apartBox(culled, again, innerWidth)}), so whether the rest `
-        + `is the same can't be told (${percent(apart)} apart: ${apartBox(culled, whole, innerWidth)})`);
-    }
-    if (apart > STILL_SHARE) {
-      return failed(`in the hall what the doorway hides changes ${percent(apart)} of the frame's pixels left out `
-        + `(${apartBox(culled, whole, innerWidth)})`);
-    }
-    return passed(`in the hall what its doorway hides is left out of the frame: ${few} triangles for ${all}, the frame `
-      + `the same (${percent(apart)} of its pixels apart)`);
+    // (the interface hidden once he stands there: getting there presses the pause menu's drawn buttons)
+    return await heldStill(() => doorwaysPictured(lab, bridge));
   } finally {
     RUST.tune.doorways = 1;
     G.paused = paused;
     await lab.step(SETTLE_FRAMES);
     lab.drawing = drawing;
   }
+}
+
+/** The frame with what the doorway hides left out, with it all walked, and left out once more: whether they're one. */
+async function doorwaysPictured(lab: Lab, bridge: Bridge): Promise<Checked> {
+  RUST.tune.doorways = 1;
+  await doorwaysSettled(lab);
+  const few = bridge.stats.triangles;
+  const culled = await pixelsIn(lab, undefined, 'doorways: what the doorway hides left out');
+  RUST.tune.doorways = 0;
+  await doorwaysSettled(lab);
+  const all = bridge.stats.triangles;
+  const whole = await pixelsIn(lab, undefined, 'doorways: everything walked');
+  const apart = apartShare(culled, whole);
+  RUST.tune.doorways = 1;
+  await doorwaysSettled(lab);
+  const again = await pixelsIn(lab, undefined, 'doorways: what the doorway hides left out, again');
+  const moved = apartShare(culled, again);
+  if (all - few < CULLED_LEAST * all) {
+    const left = `${all - few} of ${all} triangles (${percent(CULLED_LEAST)} at least)`;
+    const why = doorwayReport(G.camera, G.scene.getObjectByName('village')!);
+    return failed(`in the hall the doorway's cull leaves out ${left}: ${why}`);
+  }
+  if (moved > STILL_SHARE) {
+    return failed(`in the hall the frame moved by itself between two pictures of it with what the doorway hides `
+      + `left out (${percent(moved)} of its pixels: ${apartBox(culled, again, innerWidth)}), so whether the rest `
+      + `is the same can't be told (${percent(apart)} apart: ${apartBox(culled, whole, innerWidth)})`);
+  }
+  if (apart > STILL_SHARE) {
+    return failed(`in the hall what the doorway hides changes ${percent(apart)} of the frame's pixels left out `
+      + `(${apartBox(culled, whole, innerWidth)})`);
+  }
+  return passed(`in the hall what its doorway hides is left out of the frame: ${few} triangles for ${all}, the frame `
+    + `the same (${percent(apart)} of its pixels apart)`);
 }
 
 /** The shown meshes under the parts of the scene the game says stand still. */

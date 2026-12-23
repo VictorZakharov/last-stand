@@ -369,7 +369,9 @@ function reportOf(
   const blank = pages.filter((page) => page.blank.length);
   const soft = pages.filter((page) => page.soft.length);
   const bySlowest = [...pages].sort((a, b) => worstOf(b) - worstOf(a));
-  const pictures = Number.isFinite(picturesMs) ? `${(picturesMs / 1000).toFixed(1)} s` : `not in ${PICTURES_MS / 1000} s`;
+  const firstBlank = blank.slice(0, 3).map((page) => `${page.name}: ${wordsOf(page.blank)}`);
+  const pictures = Number.isFinite(picturesMs) ? `${(picturesMs / 1000).toFixed(1)} s`
+    : `not in ${PICTURES_MS / 1000} s`;
   const lines = [
     `the guide opened by G in a run (paused), its pictures made in ${pictures}, then ${pages.length} pages clicked`,
     `over a frame at 144 a second (${FRAME_MS.toFixed(2)} ms), click or frame: ${slow.length} of ${pages.length}`,
@@ -378,7 +380,7 @@ function reportOf(
       + ` (${atlasSide()} px, ${(atlasUse() * 100).toFixed(0)}% of its rows used at the end),`
       + ` ${moved} labels moved on the GPU`,
     `with texts shown blank (no slot of the atlas): ${blank.length}`
-      + (blank.length ? ` (${blank.slice(0, 3).map((page) => `${page.name}: ${wordsOf(page.blank)}`).join('; ')})` : ''),
+      + (blank.length ? ` (${firstBlank.join('; ')})` : ''),
     `with a text taller than any slot of the atlas, drawn soft: ${soft.length}`,
     still.line,
     drawnOver.line,
