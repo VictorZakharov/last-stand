@@ -105,6 +105,8 @@ export {
   coopTurnaboutThrown,
 } from './coopTurnabout';
 import { turnaboutInput } from './coopTurnabout';
+export { coopCrossbowHusk, coopCrossbowHuskHere, coopCrossbowLetGo, coopCrossbowPress,
+  coopCrossbowReady, coopCrossbowSeen } from './coopCrossbow';
 export { coopMarksReady, coopMarksSeen } from './coopMarks';
 export {
   coopHeroFireDeal, coopHeroFireFramed, coopHeroFireHead, coopHeroFireHold, coopHeroFireShare, coopHeroFireTaken,

@@ -9,7 +9,7 @@ import type { Fixture, Lab, Report } from './lab';
 import { G } from '../../../src/state';
 import { sfx } from '../../../src/core/audio';
 import type { BiomeId } from '../../../src/data/biomes';
-import { holdFor } from './cast';
+import { gearFor, holdFor } from './cast';
 import { castAt, type Cast } from './hits';
 
 export interface HeardOptions {
@@ -137,7 +137,7 @@ export async function heard(lab: Lab, options: HeardOptions): Promise<Report> {
       // (a drawn shot's arrow comes out of the quiver before its draw: held through that too, to full)
       const fetch = (drawn: boolean): number => (drawn ? G.player.cls.quiver?.fetch ?? 0 : 0);
       const holding = (skill: { def: Parameters<typeof holdFor>[0] }): number => options.hold ?? holdFor(skill.def) + fetch(!!skill.def.draw);
-      const cast = await castAt(lab, options.fixture, wanted, holding, follow, undefined, 0);
+      const cast = await castAt(lab, { ...options.fixture, gear: options.fixture?.gear ?? gearFor(wanted) }, wanted, holding, follow, undefined, 0);
       const { def } = cast.skill;
       // (followed on past the cast: what it left in the air, and a held sound's stop)
       const rest = (def.castTime ?? 0) + (def.duration ?? 0) + AFTER;
