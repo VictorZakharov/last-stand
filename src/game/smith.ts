@@ -11,6 +11,7 @@ import { heroDetail } from '../entities/models/armor';
 import { readyHead } from '../entities/models/head';
 import { HeroAsOne } from '../entities/models/heroAsOne';
 import { SMITH_HEAD, smithSteps, type Smith } from '../entities/models/smith';
+import { builtInSlices } from '../entities/models/steps';
 import { burst, col, particles } from '../fx/particles';
 import { G } from '../state';
 import type { Model, Obstacle } from '../types';
@@ -18,7 +19,7 @@ import { clamp, rand } from '../util';
 import { type Forge, forge } from '../world/places/forge';
 import { type SmithEvents, SmithLife } from '../world/smithLife';
 import { buildBlade, buildHammer, buildHilt, buildShovel, heatColour } from '../world/smithTools';
-import { buildLater } from './behind';
+import { buildLater, wantedSoon } from './behind';
 import { queuePickup, type PickupRun } from './swordPickup';
 
 /** he's moved only where he can be made out (m from the hero), and heard this near (all of it, and nothing) */
@@ -146,12 +147,34 @@ function employ(at: Forge, smith: Smith): void {
 /** A frame of the forge: its smith at his work, and the swords' fetching (each frame, in a house or out). */
 export function stepForge(dt: number): void { forge.built?.step?.(dt); }
 
-let asked = false;
-/** The smith queued to be built behind the lobby, once: his own head and face made by the workers first. */
+/** how long the boot waits for the workers to make his head and face (ms), before he's left to be built behind the lobby */
+const WAITED = 2500;
+let hired = false;
+let made: Promise<unknown> | null = null;
+/** His own head and face asked of the workers, once. */
+export function askSmith(): Promise<unknown> {
+  return made ??= Promise.all([readyHead(SMITH_HEAD, heroDetail()), readyFace('smith')]);
+}
+
+/** Him built and set to work under the loading screen, `pause` between his slices, so he's there when the forge is first
+ *  seen (from Kenneth: "Make sure he is always there"). Queued behind the lobby after the hall's heroes, he came 39 s
+ *  after it opened. */
+export async function smithAhead(pause: () => Promise<void>): Promise<void> {
+  const at = forge.built;
+  if (hired || !at) return;
+  const came = await Promise.race([askSmith().then(() => true), new Promise<boolean>((done) => { setTimeout(() => done(false), WAITED); })]);
+  if (!came || hired) return;
+  hired = true;
+  employ(at, await builtInSlices(smithSteps(), pause));
+}
+
+/** Where his head came too late for the boot: he's built first behind the lobby. */
 export function queueSmith(): void {
   const at = forge.built;
-  if (asked || !at) return;
-  asked = true;
-  void Promise.all([readyHead(SMITH_HEAD, heroDetail()), readyFace('smith')])
-    .then(() => buildLater('smith', smithSteps(), (smith) => employ(at, smith)));
+  if (hired || !at) return;
+  hired = true;
+  void askSmith().then(() => {
+    buildLater('smith', smithSteps(), (smith) => employ(at, smith));
+    wantedSoon('smith');
+  });
 }

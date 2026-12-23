@@ -591,7 +591,7 @@ export function buildTools(root: Node, M: ForgeMats, t: Trays, water: Material):
   const one = new Batch(1, 4716);
   laySword(one);
   const swords = new InstancedMesh(one.geometry(), M.blade, SWORD_RACK.slots);
-  swords.count = 2;
+  swords.count = 4;
   swords.name = 'forged swords';
   swords.castShadow = swords.receiveShadow = true;
   const slot = (k: number, out: Vec3): Vec3 => {
