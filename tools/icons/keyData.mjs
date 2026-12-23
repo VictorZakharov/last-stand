@@ -14,6 +14,7 @@ export const ROW_KEYS = ['1', '2', '3', '4', 'q'];
 const KEYED = /key: '(\w+)', impl: '(\w+)', name: '([^']+)'/g;
 const SCHOOL = /school: '(\w+)'/;
 const NEEDS = /needs: '(\w+)'/;
+const SWAP = /swap: '(\w+)'/;
 const FALLBACK = /fallback: \{([^}]*)\}/;
 const PAIR = /(\w+): '(\w+)'/g;
 const HELD = /channel: true|draw: /;
@@ -65,6 +66,8 @@ export const NOTES = {
   unchained: 'Frenzy holds and climbs to 15',
   nockShot: 'Draw further for a harder shot',
   fanShot: 'Five arrows loosed in a fan',
+  powderhead: 'A bolt that sticks, then blows up',
+  rattlebox: 'A stream of bolts as you walk',
   piercingShot: 'An arrow through every foe in line',
   arrowRain: 'Showers of arrows over an area',
   quarryMark: 'Marked foe takes 25% more damage',
@@ -139,6 +142,8 @@ export function boundFor(key, blocks) {
   const last = listed[listed.length - 1];
   const needs = NEEDS.exec(last.text);
   const bound = [boundOf(last, needs ? gearWords(needs[1]) : '')];
+  const swap = SWAP.exec(last.text);
+  if (swap) bound.push(boundOf(blocks.findLast((block) => block.impl === swap[1]), 'Crossbow'));
   const fallback = FALLBACK.exec(last.text);
   const pairs = fallback ? [...fallback[1].matchAll(PAIR)] : [];
   for (const [, gear, other] of pairs) {

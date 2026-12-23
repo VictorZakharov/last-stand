@@ -48,7 +48,8 @@ export interface StyleNote { name: string; how: string; strengths: string[]; wea
 
 /** The ways of holding gear the guide shows for a class with gear-driven skills, each tried with gear made from its
  *  bases (`ui/guide/heroes.ts`): one shows only where it gives a loadout another hasn't already. */
-export const STYLE_TRIES: { id: string; weapon?: 'one' | 'two'; off?: 'shield' | 'one' }[] = [
+export interface StyleTry { id: string; weapon?: 'one' | 'two'; off?: 'shield' | 'one'; /** the base held */ base?: string }
+export const STYLE_TRIES: StyleTry[] = [
   { id: 'shield', weapon: 'one', off: 'shield' },
   { id: 'twoHanded', weapon: 'two' },
   { id: 'dual', weapon: 'one', off: 'one' },
@@ -57,7 +58,22 @@ export const STYLE_TRIES: { id: string; weapon?: 'one' | 'two'; off?: 'shield' |
   { id: 'bare' },
 ];
 
+/** The same for the ranger, whose crossbow has skills of its own (`SkillDef.holds`). */
+export const BOW_TRIES: StyleTry[] = [{ id: 'bow', weapon: 'two' }, { id: 'crossbow', weapon: 'two', base: 'Crossbow' }];
+
 export const STYLE_NOTES: Record<string, StyleNote> = {
+  bow: {
+    name: 'Bow',
+    how: 'Hold to draw, let go to loose: the fuller the draw, the harder the shot. Briarflight looses a fan of arrows and Hailfletch rains them on an area.',
+    strengths: ['Quick to shoot again.', 'Hailfletch reaches a pack behind other foes.'],
+    weaknesses: ['A shot drawn short is weak.', 'You cannot move while Hailfletch falls.'],
+  },
+  crossbow: {
+    name: 'Crossbow',
+    how: 'Every shot is at full power on a tap, with a longer reload after it. Powderhead and Rattlebox take the places of Briarflight and Hailfletch.',
+    strengths: ['No draw to hold: tap and it strikes its hardest.', 'Powderhead blasts a whole pack.', 'You can walk while Rattlebox fires.'],
+    weaknesses: ['Long reloads between single shots.', 'Rattlebox strikes only the first foe in its way.'],
+  },
   shield: {
     name: 'Weapon and shield',
     how: 'The safest way to fight. The shield can block a blow on its own, and right click raises it to block everything from the front.',
@@ -234,13 +250,15 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
       'Hailfletch roots you while you shoot: use it from a safe spot or behind a Strawman.',
       'Aim Seeker at your first foe. Keep moving or draw another shot while the red trail winds through the pack.',
       'Casters dodge or duck single arrows they see coming: hit them from the side or from above.',
-      'Every bow shoots the same way, whatever its base: the base only sets its look, from the plain hunting bow and the tall longbow to the horn-eared Hornback Bow and the crystal-tipped Thornglass Bow.',
+      'A crossbow changes your keys: Powderhead and Rattlebox take the places of Briarflight and Hailfletch, and it keeps a loadout of its own. An Ember Bow\'s full draw burns. Every other bow shoots the same way: its base only sets its look, from the plain hunting bow and the tall longbow to the horn-eared Hornback Bow and the crystal-tipped Thornglass Bow.',
     ],
     skills: {
       nockShot: 'Your bread and butter: draw to full on tough foes, or tap it for quick arrows on weak ones and while you back away.',
       fanShot: 'Up close, every arrow of the fan can hit the same big foe.',
       piercingShot: 'Line foes up: it goes through all of them.',
       arrowRain: 'Arrows fall at random across the area: best on a packed group. It never comes down close by, so it is no help against the foes at your side: shoot those, or step away first.',
+      powderhead: 'Shoot the foe in the middle of the pack: the charge rides it for half a second, then the blast strikes everyone round it.',
+      rattlebox: 'Hold it and sweep the aim across the pack. Walk backwards as it fires to keep your distance.',
       crimsonFlight: 'Aim at a foe and tap, or hold to adjust your aim before releasing. The arrow seeks fresh targets after that. When only one remains, it loops back through that foe until it runs out of strikes or time.',
       snarebloom: 'Loose it at the pack\'s feet, not just at a foe: it blooms wherever it lands. Drawn to full, the vines hold longest.',
       strawman: 'Place it between you and the pack. Elites and bosses ignore it.',
@@ -248,8 +266,10 @@ export const CLASS_NOTES: Record<string, ClassNote> = {
     },
     loadouts: [
       { name: 'The hunter', keys: { mouse0: 'nockShot', mouse2: 'fanShot', '1': 'piercingShot', '2': 'arrowRain', '3': 'snarebloom', '4': 'strawman' }, why: 'The default kit covers everything: single targets, lines, packs, a root and a lure.' },
+      { name: 'The bolt box', keys: { mouse0: 'nockShot', mouse2: 'powderhead', '1': 'piercingShot', '2': 'rattlebox', '3': 'snarebloom', '4': 'strawman' }, why: 'The default kit with a crossbow: every shot at full power on a tap, a blast for packs and a stream of bolts.' },
     ],
     combos: [
+      { name: 'Lure and blast', steps: ['strawman', 'powderhead'], how: 'With a crossbow: raise the Strawman, then lodge a Powderhead in the pack gathered round it.' },
       { name: 'Lure and rain', steps: ['strawman', 'arrowRain'], how: 'Raise the Strawman, let the pack gather round it, and rain arrows on the knot.' },
       { name: 'Crimson thicket', steps: ['snarebloom', 'crimsonFlight'], how: 'Root the pack with Snarebloom, then send the arrow through it. Each pass deals extra damage while the vines hold.' },
       { name: 'Hold and rain', steps: ['snarebloom', 'arrowRain'], how: 'Root the pack where it stands, step back past Hailfletch\'s least reach and rain on the held knot.' },

@@ -1876,7 +1876,8 @@ function schoolGear(cls: ClassDef, worn: Gear, school: School | 'bare', base?: s
   return { ...worn, weapon: held, school: school === 'bare' ? null : school };
 }
 
-export function gearFor(cls: ClassDef, worn: Gear, style: WeaponStyle, base?: string): Gear {
+export function gearFor(cls: ClassDef, worn: Gear, style: WeaponStyle | 'crossbow', base?: string): Gear {
+  if (style === 'crossbow') return gearFor(cls, worn, 'twoHanded', 'Crossbow');
   const { twoHanders, oneHanders } = handedBases(cls);
   const ofStyle = style === 'twoHanded' ? twoHanders : oneHanders;
   if (base && !ofStyle.includes(base)) {
@@ -1896,7 +1897,8 @@ export function gearFor(cls: ClassDef, worn: Gear, style: WeaponStyle, base?: st
   // (a class of one loadout has no style, whatever it holds: the ranger's bows are two-handers, and `lab weapons
   // --class ranger` stopped at its first bow)
   const held = weaponStyle(cls, gear);
-  const holds = held === null || held === style;
+  // (a crossbow is a two-hander with a bar of its own)
+  const holds = held === null || held === style || (held === 'crossbow' && style === 'twoHanded');
   if (!can || !holds) throw new Error(`lab: --gear ${style}: the ${cls.id} can't hold that`);
   return gear;
 }

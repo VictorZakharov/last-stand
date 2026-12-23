@@ -74,6 +74,8 @@ export const STANDS: Record<string, Stand> = {
   maelstrom: { count: 3, ahead: 4.5, across: 1.2 },
   nockShot: { count: 1, ahead: 9 },
   fanShot: { count: 3, ahead: 8, across: 1.4 },
+  powderhead: { count: 3, ahead: 8, across: 1.2 },
+  rattlebox: { count: 1, ahead: 8 },
   piercingShot: { count: 3, ahead: 6, along: 1.4 },
   // (held for five volleys: an arrow strikes only the foe it falls on, and the one volley of a channel's usual hold
   // fell round all four, every run alike)
@@ -85,7 +87,7 @@ const SWINGS = new Set(['cleave', 'twinFangs', 'tempest']);
 const WHIRLS = new Set(['maelstrom']);
 /** the skills that strike from elsewhere (a shower bursting over its area, crystals landing), whose kills go the way
  *  their throw drove them, not away from the hero (one nearer him than the shower's middle is thrown back at him) */
-const ELSEWHERE = new Set(['arrowRain', 'starfall']);
+const ELSEWHERE = new Set(['arrowRain', 'powderhead', 'starfall']);
 
 /** where the hero stands and faces (deg) unless the fixture says: open ground, off the dais, the arena before him */
 export const SPOT: [number, number] = [-11, -12];

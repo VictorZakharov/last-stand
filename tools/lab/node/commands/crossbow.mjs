@@ -1,0 +1,49 @@
+// `npm run lab -- crossbow`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { asText, problemsIn } from '../commandKit.mjs';
+import { labError } from '../errors.mjs';
+import { COMMON_OPTIONS } from '../optionKit.mjs';
+
+const PARTS = ['bar', 'tap', 'damage'];
+
+/** `lab crossbow`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
+export default {
+  summary: 'the ranger\'s crossbow and its own skills (#1685): the bar it brings from a saved bow\'s and the bow\'s bar '
+    + 'back after it, each shot at full power on a tap, and what Powderhead and Rattlebox deal a second beside '
+    + 'Briarflight and Hailfletch at one foe and a pack (`--parts bar,tap,damage`; `--film powderhead`: its cast at 30 '
+    + 'fps in `out/crossbow-film`; `--canary`: the bow\'s skills left on the crossbow\'s bar)',
+  help: 'the ranger\'s crossbow (--class ranger): its bar against the bow\'s, its shots tapped, and its own skills\' '
+    + 'damage beside the bow\'s on the same keys',
+  options: {
+    ...COMMON_OPTIONS,
+    class: { ...COMMON_OPTIONS.class, default: 'ranger' },
+    parts: { kind: 'list', usage: 'a,b', choices: PARTS, help: 'what is read (all by default)' },
+    film: { kind: 'text', usage: '<impl>', help: 'this skill\'s cast filmed instead, at a pack, 30 frames a second' },
+    views: { kind: 'list', usage: 'a,b', choices: ['top', 'third', 'first'], help: 'the views filmed (third by default)' },
+    canary: { kind: 'switch', help: 'the bow\'s skills left on the crossbow\'s bar: it must be caught' },
+  },
+  check(options) {
+    if (options.canary && options.film) throw labError('crossbow: --canary runs without --film');
+  },
+  async each(side, options, session) {
+    if (options.film) {
+      if (!/^\w+$/.test(options.film)) throw labError('crossbow: --film takes a skill\'s impl');
+      const dir = session.outFor('crossbow-film');
+      mkdirSync(dir, { recursive: true });
+      await side.page.exposeFunction('__labCrossbowFrame', (view, index, jpeg) => {
+        if (!/^(top|third|first)$/.test(view) || !Number.isSafeInteger(index)) throw labError('crossbow: a bad film frame');
+        const file = `${side.filePrefix ?? ''}${options.film}-${view}-${String(index).padStart(4, '0')}.jpg`;
+        writeFileSync(join(dir, file), Buffer.from(jpeg, 'base64'));
+      });
+    }
+    return side.command('crossbow', {
+      parts: options.canary ? ['bar'] : options.parts ?? PARTS,
+      film: options.film,
+      views: options.views ?? ['third'],
+      canary: Boolean(options.canary),
+    });
+  },
+  textOf: asText,
+  problemsOf: problemsIn,
+};

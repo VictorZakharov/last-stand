@@ -430,7 +430,10 @@ export function skillTooltip(raw: SkillDef, ofHero = true): () => TooltipContent
     html += skillRamHTML(def);
     if (def.both) html += `<div class="tt-foot">With no staff, put it on two keys: either casts it from one hand, both together from both hands, for ${def.both.cost} Energy / sec.</div>`;
     const alt = (id?: string) => (id ? G.player.known.get(id)?.def.name : undefined);
-    if (def.needs === 'shield') {
+    if (def.holds) {
+      const other = alt(def.swap), cross = def.holds === 'crossbow';
+      html += `<div class="tt-foot">Needs a ${def.holds}.${other ? ` With a ${cross ? 'bow' : 'crossbow'} this key uses ${other}.` : ''}</div>`;
+    } else if (def.needs === 'shield') {
       const two = alt(def.fallback?.twoHanded), dual = alt(def.fallback?.dual), one = alt(def.fallback?.oneHanded);
       const alts = [two && `${two} with a two-handed weapon`, dual && `${dual} with a weapon in each hand`, one && `${one} with a one-handed weapon`].filter(Boolean);
       html += `<div class="tt-foot">Needs a shield.${alts.length ? ` Without one this key uses ${alts.join(', or ')}.` : ''}</div>`;

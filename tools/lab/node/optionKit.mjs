@@ -4,6 +4,9 @@
 /** the ways a hero may hold his weapons (src/loot/loadout.ts `WeaponStyle`) */
 export const WEAPON_STYLES = ['oneHanded', 'shield', 'twoHanded', 'dual'];
 
+/** the ranger's crossbow, whose skills and bar are its own (src/types.ts `HeldStyle`) */
+export const BOW_STYLES = ['crossbow'];
+
 /** the schools a weapon may be attuned to, and none held (src/types.ts `School`, `HeldStyle`'s `bare`): the mage's */
 export const SCHOOL_STYLES = ['arcane', 'fire', 'lightning', 'healing', 'bare'];
 
@@ -27,7 +30,7 @@ export const SETUP_OPTIONS = {
   nocked: { kind: 'switch', help: 'a bow\'s hero with an arrow on the string (=false: none)' },
   gear: {
     kind: 'choice',
-    choices: [...WEAPON_STYLES, ...SCHOOL_STYLES],
+    choices: [...WEAPON_STYLES, ...SCHOOL_STYLES, ...BOW_STYLES],
     usage: [...WEAPON_STYLES, ...SCHOOL_STYLES].join('|'),
     help: 'the hero holding his weapons this way (a class with more than one; as rolled by default), or a staff of '
       + 'this school, or none (bare), for a class whose weapons have schools',

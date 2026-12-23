@@ -384,7 +384,7 @@ const bloomTakes = (foe: Enemy): boolean => foe.alive && !foe.ally && !foe.stand
 /** The aim preview of a drawn shot on the local hero's own screen: each arrow's path if it were loosed now
  *  (no weaker than the least draw, as it would leave), shown through `fx/aimLaser`, and the foes it would strike
  *  outlined in red (`bloom`: those within that radius of where the first arrow ends too, Snarebloom's vines). */
-function previewShot(player: Player, def: BowDef, k: number, radius: number, pierce: boolean, bloom = 0): void {
+export function previewShot(player: Player, def: BowDef, k: number, radius: number, pierce: boolean, bloom = 0): void {
   if (!player.local) return;
   const target = player.shotAim, origin = loosedFrom(player, target).clone();
   const v = arrowSpeed(def, Math.max(k, def.minDraw ?? 0));
@@ -465,7 +465,7 @@ export const SHORT_DRAW = 'less drawn short';
  *  the arrow's, `pierce` a shot through foes). */
 export function chargingShot(player: Player, def: BowDef, k: number, radius = 0.22, pierce = false, bloom = 0): void {
   previewShot(player, def, k, radius, pierce, bloom);
-  drawGlint(player, k, def.burn ? EMBER : def.impl === 'snarebloom' ? 0xb4ff68 : def.missiles > 1 ? 0x60ffcd : GLINT, !!def.burn);
+  drawGlint(player, k, def.burn ? EMBER : def.impl === 'snarebloom' ? 0xb4ff68 : def.impl === 'powderhead' ? 0xb06bff : def.missiles > 1 ? 0x60ffcd : GLINT, !!def.burn);
   drawSound(player, def, k);
 }
 
@@ -592,7 +592,8 @@ export const piercingShot: InstantSkill = {
     const def = rawDef as BowDef & Needs<'falloff'>;
     const bonus = def.fullBonus ?? 0;
     const shares = def.falloff.map((share) => `${Math.round(share * 100)}%`).join(', ');
-    const note = `at full draw (+${Math.round(bonus * 100)}%), ${SHORT_DRAW}; each foe it passes through takes less: ${shares}`;
+    const tap = def.minDraw === 1;
+    const note = `${tap ? 'full power on a tap' : `at full draw (+${Math.round(bonus * 100)}%), ${SHORT_DRAW}`}; each foe it passes through takes less: ${shares}`;
     return [{ per: 'foe', base: def.damage * (1 + bonus), least: 0, type: 'physical', note }];
   },
   charging(player, def, k) {

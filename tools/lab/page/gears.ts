@@ -13,5 +13,7 @@ export function gearsOf(fixture: Fixture): (HeldStyle | undefined)[] {
   if (fixture.gear) return [fixture.gear];
   const schools = G.player.cls.schools;
   if (schools) return [...schools.roll, 'bare'];
+  // (the ranger's: a bow, and the crossbow with its own skills)
+  if (G.player.cls.skills.some((skill) => skill.holds)) return ['twoHanded', 'crossbow'];
   return G.player.cls.skills.some((skill) => skill.needs) ? STYLES : [undefined];
 }
