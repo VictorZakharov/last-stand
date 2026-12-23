@@ -4,7 +4,7 @@
 import { Color, floats, type Geometry, LitMaterial, Node, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { featherCoat, layCoat } from './finchCoat';
-import { carving } from './chessKnight';
+import { carving } from './carving';
 import { part } from './decorKit';
 import { keepApart } from './rooms';
 

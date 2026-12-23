@@ -80,10 +80,10 @@ export function polishPiece(piece: Node, horse: boolean, only?: LitMaterial) {
     const pos = mesh.geometry.getAttribute('position');
     for (let i = 0; i < normal.count; i++) {
       const x = normal.getX(i), y = normal.getY(i);
-      // Curve the reflected window across the carved horse's broad cheek.
-      if (horse && pos.getY(i) > 0.012 && Math.abs(x) > 0.8) {
-        uv.setXY(i, 0.5 + 0.32 * x, 0.18 + 11 * pos.getY(i) + 5 * pos.getZ(i));
-      } else uv.setXY(i, 0.5 + 0.46 * x, 0.5 + 0.49 * y);
+      // (a carved horse turns its face a hundred ways in a few millimetres: over the whole of the window its mane
+      // flashed from white to black lock by lock, like crumpled foil. It sees the middle of it, softened)
+      if (horse && pos.getY(i) > 0.012) uv.setXY(i, 0.5 + 0.2 * x, 0.6 + 0.3 * y);
+      else uv.setXY(i, 0.5 + 0.46 * x, 0.5 + 0.49 * y);
     }
   }
 }

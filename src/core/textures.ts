@@ -205,6 +205,8 @@ export const cloth = (): PBRCanvases => pbrCanvases('cloth');
 export const steel = (): PBRCanvases => pbrCanvases('steel');
 export const fur = (): PBRCanvases => pbrCanvases('fur');
 export const bowWood = (): PBRCanvases => pbrCanvases('bowWood');
+/** close-grained cabinet wood, its fibre along v (the chess sets and their boards) */
+export const turnery = (): PBRCanvases => pbrCanvases('turnery');
 /** a hero's painted face (entities/models/face.ts), on its head's ray grid */
 export const faceCanvases = (who: FaceId): PBRCanvases => pbrCanvases('face', who);
 /** the ray grid a hero's face was painted on, once it has been (models/head.ts builds the head on it) */

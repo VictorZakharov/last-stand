@@ -17,7 +17,7 @@
 // the squares and rounded over at its edge, the files lettered and the ranks numbered on it (`boardOf`).
 // The game itself is the chess screen's (ui/screens/chess), its rules src/chess/rules.ts.
 import { boundsOf, CanvasTexture, LitMaterial, Mat4, mergeGeometries, Mesh, Node, SRGBColorSpace, Vec3, type Geometry,
-  UnlitMaterial, type Material } from '../engine/api/index.ts';
+  type Material } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { canvasOf, ctx2d } from '../core/textures';
 import { part } from './decorKit';
@@ -28,6 +28,7 @@ import type { Venue } from '../chess/villagers';
 import { polishPiece } from './chessFinish';
 import { keepApart } from './rooms';
 import { mergeChildren } from './stillMerge';
+import { type Lamp, lampsBy, shadeMaterial, shadowGeometry, type Stood } from './chessShadows';
 import { SEAT, seatTopAt, type Seat, type SeatSpot } from './seatKit';
 import { fromFen, START_FEN, other, type Colour, type Kind, type Piece } from '../chess/rules';
 import { takenBy } from '../chess/taken';
@@ -37,9 +38,9 @@ import { smooth } from '../util';
  *  bases, 2.1 to 2.5 cm across, fill a little over half a square: world/chessPieces.ts) */
 export const BOARD = { sq: 0.046, frame: 0.024, thick: 0.012, inlay: 0.002 } as const;
 /** the board's woods (tones of the table's grain, world/chessPieces.ts `chessWood`): the light squares' maple, a
- *  little warmer than the white pieces' boxwood so they stand off it; the dark squares' walnut; the frame's darker
- *  walnut, brown and not the old rosewood's pink */
-const WOODS = { maple: 0xefd09f, walnut: 0x341912, frame: 0x532a1b } as const;
+ *  honey darker than the white pieces' boxwood so they stand off it, and under what the candle takes to white; the dark
+ *  squares' walnut, brown and far enough over the black pieces' ebony; the frame's darker walnut */
+const WOODS = { maple: 0xd1a46a, walnut: 0x4c2b18, frame: 0x3c1e10 } as const;
 /** how far a tile of the grain reaches across the board (m: a square shows a quarter of one, a dozen of its lines) */
 const VENEER = 0.2;
 /** Border and stringing widths (m). Both sit flush with the playing surface. */
@@ -127,6 +128,8 @@ export interface ChessTable {
   x: number; z: number; top: number;
   /** the angle round the table white's stool stands at (rad, from +x toward +z) */
   white: number;
+  /** the lamps its pieces' shadows fall away from, once its room is shown (world/chessShadows.ts) */
+  lamps?: Lamp[];
 }
 
 let table: ChessTable | null = null;
@@ -137,6 +140,9 @@ let pool: Map<string, Node[]> = new Map();
  *  "we also dont know the impact to the scene", Victor's review: as one they're two. */
 let set: Mesh[] = [];
 let apart = -1;
+/** the name of the set's mesh of shadows, and each kind's foot, how far out (m: world/chessPieces.ts) */
+const SHADOWS = 'chess shadows';
+const FOOT: Record<Kind, number> = { p: 0.0125, n: 0.0145, b: 0.0135, r: 0.0145, q: 0.015, k: 0.0155 };
 /** the pieces being carried now and how long they've been (s), whether a position is set out (a move can glide from
  *  it), and who's told as each lands */
 let glides: Glide[] = [];
@@ -339,8 +345,6 @@ export function veneer(board: Node, wide: number, deep: number, at: readonly [nu
 export function boardWoods(home: boolean) {
   const pale = chessWood(home ? HOME_BOARD.ivory : WOODS.maple);
   const dark = chessWood(home ? HOME_BOARD.ebony : WOODS.walnut);
-  dark.metalness = home ? .32 : .38;
-  dark.envMapIntensity = home ? .06 : .08;
   return { pale, dark, frame: chessWood(home ? HOME_BOARD.frame : WOODS.frame),
     stringing: chessWood(home ? HOME_BOARD.trim : 0xd6a967) };
 }
@@ -774,6 +778,7 @@ function carry(want: readonly Wanted[], home = false): number {
 /** The pieces carried moved on by `dt` (s): lifted, carried over and set down on an eased arc, and as the last is set
  *  down, each told and the set drawn as one again. */
 export function stepGlides(dt: number): void {
+  shadeByLamps();
   if (!glides.length && !held) return;
   const current = glides.find(g => !g.told);
   if (held) {
@@ -855,20 +860,36 @@ function standsOn(n: Node, sq: number): boolean {
   return sq >= 0 && !!n.userData.used && n.userData.place === sq;
 }
 
-// Contact shadows share one draw. The candle is to the left of the board.
-// Keep a dark core at the foot and feather the penumbra away from the light.
-let contact: UnlitMaterial | undefined;
-export function footShadow() {
-  if (contact) return contact;
-  const c = canvasOf(96), ctx = ctx2d(c);
-  const shade = ctx.createRadialGradient(37, 48, 12, 47, 48, 46);
-  shade.addColorStop(0, 'rgba(16,5,2,.83)');
-  shade.addColorStop(0.4, 'rgba(16,5,2,.53)');
-  shade.addColorStop(1, 'rgba(16,5,2,0)');
-  ctx.fillStyle = shade;
-  ctx.fillRect(0, 0, 96, 96);
-  contact = new UnlitMaterial({ map: new CanvasTexture(c), transparent: true, depthWrite: false });
-  return contact;
+/** Where a shadow on the board may run to from (x, z), toward (dx, dz): its frame's outer edge, which stands over it. */
+export const toRim = (x: number, z: number, end: number) => (dx: number, dz: number): number =>
+  Math.min((end - Math.sign(dx) * x) / Math.max(1e-6, Math.abs(dx)), (end - Math.sign(dz) * z) / Math.max(1e-6, Math.abs(dz)));
+/** how far out from the board's middle the table under a piece taken is sure to reach (m) */
+const TABLE_TOP = 0.41;
+
+/** The shadows of `pieces`' pieces at rest, by the lamps of the board's room. */
+function shadowsOf(t: ChessTable, pieces: Iterable<Node[]>): Geometry {
+  const stood: Stood[] = [];
+  for (const list of pieces) for (const n of list) {
+    if (!n.userData.used || n.userData.moving || n.userData.waiting) continue;
+    const { x, y, z } = n.position, k = (n.userData.piece as Piece).k;
+    const room = n.userData.place < OFF_BOARD ? toRim(x, z, BOARD.sq * 4 + BOARD.frame - 0.002)
+      : () => Math.max(0, TABLE_TOP - Math.hypot(x, z));
+    stood.push({ x, y, z, r: FOOT[k], h: t.heights[k], room });
+  }
+  return shadowGeometry(stood, t.lamps ?? lampsBy(t.board));
+}
+
+/** Each board shown for the first time shaded by its room's lamps: a room's builder sets its board out before its
+ *  candle is stood by it. */
+function shadeByLamps(): void {
+  for (const { table: t, pool: pieces, set: drawn } of sets.values()) {
+    if (t.lamps || !shown(t.board)) continue;
+    t.lamps = lampsBy(t.board);
+    const mesh = drawn.find((one) => one.name === SHADOWS);
+    if (!mesh) continue;
+    mesh.geometry.dispose();
+    mesh.geometry = shadowsOf(t, pieces.values());
+  }
 }
 
 /** The pieces at rest drawn as one mesh a wood (and a shape's kind of geometry), made again from where they stand, on
@@ -886,15 +907,10 @@ function drawSet(): void {
   board.updateMatrixWorld(true);
   const toBoard = board.matrixWorld.clone().invert(), placed = new Mat4();
   const parts = new Map<string, { material: Material; geometries: Geometry[] }>();
-  const shadows: Geometry[] = [];
-  parts.set('shadows', { material: footShadow(), geometries: shadows });
   for (const list of pool.values()) for (const n of list) {
     const alone = standsOn(n, apart), moving = !!n.userData.moving, waiting = !!n.userData.waiting;
     n.visible = moving || (alone && !waiting);
     if (!n.userData.used || moving || waiting) continue;
-    const r = n.userData.piece.k === 'p' ? 0.022 : 0.026;
-    shadows.push(shapes.plane(2.6 * r, 2 * r).rotateX(-Math.PI / 2)
-      .translate(n.position.x + 0.006, n.position.y + 0.00028, n.position.z));
     if (alone) continue;
     n.traverse((part) => {
       const mesh = part as Mesh;
@@ -906,17 +922,21 @@ function drawSet(): void {
       group.geometries.push(geometry.clone().applyMatrix4(placed.multiplyMatrices(toBoard, mesh.matrixWorld)));
     });
   }
-  for (const { material, geometries } of parts.values()) {
-    if (!geometries.length) continue;
-    const merged = mergeGeometries(geometries);
-    for (const geometry of geometries) geometry.dispose();
-    if (!merged) continue;
-    const one = new Mesh(merged, material);
-    one.name = 'chess set';
+  const lay = (geometry: Geometry, material: Material, name: string): void => {
+    const one = new Mesh(geometry, material);
+    one.name = name;
     one.castShadow = false;
     keepApart(one);
     board.add(one);
     set.push(one);
+  };
+  const shadows = shadowsOf(table, pool.values());
+  if (shadows.index?.count) lay(shadows, shadeMaterial(), SHADOWS);
+  for (const { material, geometries } of parts.values()) {
+    if (!geometries.length) continue;
+    const merged = mergeGeometries(geometries);
+    for (const geometry of geometries) geometry.dispose();
+    if (merged) lay(merged, material, 'chess set');
   }
   board.updateMatrixWorld(true);
 }

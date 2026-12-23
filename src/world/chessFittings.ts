@@ -7,14 +7,13 @@ import { Facets } from './chessPieces';
 import { gemCut, part, turned } from './decorKit';
 
 const metal = (color: number) => new LitMaterial({
-  color, metalness: .46, roughness: .62, envMapIntensity: .18, emissive: color, emissiveIntensity: .064,
+  color, metalness: .7, roughness: .66, envMapIntensity: .4,
 });
-const brass = metal(0xd4a355), antique = metal(0x845123), recess = metal(0x301d18);
+const brass = metal(0xb58a48), antique = metal(0x6f4a26), recess = metal(0x2a1b14);
 const jewel = (color: number) =>
-  new LitMaterial({ color, emissive: color, emissiveIntensity: .32, metalness: .18,
-    roughness: .3, envMapIntensity: .38, flatShading: true });
-const stones = [0xa62431, 0x285698, 0x167856, 0xc6d6ec].map(jewel);
-const pearl = jewel(0xffdfaa), onyx = jewel(0x28181a);
+  new LitMaterial({ color, roughness: .34, envMapIntensity: .5, flatShading: true });
+const stones = [0xa62431, 0x285698, 0x167856, 0x8f9bad].map(jewel);
+const pearl = jewel(0x9c8a72), onyx = jewel(0x28181a);
 
 let lettering: LitMaterial | undefined;
 
@@ -24,7 +23,7 @@ function atlas() {
   if (lettering) return lettering;
   const c = canvasOf(1536, 512), g = ctx2d(c);
   const gold = g.createLinearGradient(0, 0, 1536, 0);
-  for (let k = 0; k <= 16; k++) gold.addColorStop(k / 16, k % 2 ? '#e4af65' : '#fff2c2');
+  for (let k = 0; k <= 16; k++) gold.addColorStop(k / 16, k % 2 ? '#8f6a37' : '#b8925a');
   g.font = 'bold 30px Georgia, serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';

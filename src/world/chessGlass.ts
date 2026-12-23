@@ -2,7 +2,7 @@
 import { Node, Vec3, type Material } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { part, turned } from './decorKit';
-import { carving } from './chessKnight';
+import { carving } from './carving';
 import type { Kind } from '../chess/rules';
 
 export function glassPiece(at: Node, kind: Kind, clear: Material, stain: Material): void {
