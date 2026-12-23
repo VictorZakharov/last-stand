@@ -22,6 +22,9 @@ import { standAt } from './villageFog';
 import { viewBy } from './villageHallCull';
 import type { LightsChecked } from './villageLights';
 
+/** the cottages with walls under their roofs (the forge is open) */
+const HOUSED = COTTAGES.filter((cottage) => !cottage.open);
+
 /** how far past a cottage's back wall the ground is read (m: seen through the eaves from above it lies metres past
  *  the wall, nearer than that the wall itself is what's drawn there), every how far along it, the frames the fog is
  *  given to ease off, and the least of their light the fog must take from those pixels, across the cottages' middle */
@@ -91,7 +94,7 @@ export async function fogUnderRoofs(lab: Lab, canary: boolean): Promise<LightsCh
     let least = 1;
     const all: number[] = [];
     let shot: Awaited<ReturnType<Lab['screen']>> | null = null;
-    for (const cottage of COTTAGES) {
+    for (const cottage of HOUSED) {
       all.push(await takenPastBack(lab, cottage));
       shot ??= canary ? null : await lab.screen('before a cottage, what shows through its roof in the fog', []);
     }
@@ -239,7 +242,7 @@ export async function roofShowsWhatHeSees(lab: Lab, canary: boolean): Promise<Li
     let worst = 0;
     let read = 0;
     let shot: Awaited<ReturnType<Lab['screen']>> | null = null;
-    for (const cottage of COTTAGES) {
+    for (const cottage of HOUSED) {
       const fog = await fogThroughRoof(lab, cottage, canary);
       all.push(fog ? `${(fog.taken * 100).toFixed(0)}% of ${fog.read}` : 'none');
       worst = Math.max(worst, fog?.taken ?? 0);
@@ -293,7 +296,7 @@ export async function fogUnderEaves(lab: Lab, canary: boolean): Promise<LightsCh
   try {
     await viewBy(lab, 'top');
     const all: number[] = [];
-    for (const cottage of COTTAGES) all.push(await greenUnderEaves(lab, cottage));
+    for (const cottage of HOUSED) all.push(await greenUnderEaves(lab, cottage));
     const worst = Math.min(...all);
     const shares = all.map((share) => (share * 100).toFixed(0)).join(' ');
     const line = `under a cottage's side eave, past its wall: the fog takes ${(worst * 100).toFixed(0)}% of its green `
@@ -302,7 +305,7 @@ export async function fogUnderEaves(lab: Lab, canary: boolean): Promise<LightsCh
     if (canary) return { lines: [line], problems: [], caught: wrong, moments: [] };
     // (the greenest cottage pictured, stood before again: the last one's picture showed none of what failed)
     const at = all.indexOf(worst);
-    await greenUnderEaves(lab, COTTAGES[at]);
+    await greenUnderEaves(lab, HOUSED[at]);
     const shot = await lab.screen(`before cottage ${at + 1}, the ground under its far eaves`, []);
     return { lines: [line], problems: wrong ? [line] : [], caught: null, moments: [shot] };
   } finally {
