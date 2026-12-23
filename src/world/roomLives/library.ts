@@ -18,6 +18,9 @@ import { libraryHearths, OPEN_HELD, scholarTalk, type LibraryBuilt } from '../ho
 import { buildVault } from '../hollisVault';
 import { heroesHere, nearestHero, placeOfHero, Talks } from '../heroesHere';
 import { scholarRounds, type HollisWhole, type Rounds, type RoundsRoom } from '../scholarRounds';
+import { liveLibraryGallery } from '../libraryGalleryLive';
+import { inTower } from '../libraryTower';
+import { aloftAt } from '../ground';
 import { liveStudy, study, studyHidden } from '../studyBooks';
 import { liveKnownLands } from '../knownLandsLive';
 import { letChartGo } from '../knownLands';
@@ -67,6 +70,10 @@ function puffIn(g: Node): (at: Vec3) => void {
 interface Heeds { eye: string; talk: string; lines: number; offer: boolean; away: boolean }
 const HEEDS_NO_ONE: Heeds = { eye: '', talk: '', lines: 0, offer: false, away: false };
 
+/** Whether `one` is on the floor he keeps to: a hero up on the gallery is over his head, neither looked up at nor waited
+ *  for as one in his way. */
+const onHisFloor = ({ pos }: { pos: Vec3 }): boolean => !aloftAt(pos.y);
+
 /** The library set to work as built. */
 export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinish').RoomLife> {
   const { b, life: built } = made;
@@ -75,6 +82,7 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
   const { desk, sat, held, openHeld, cloth, gift, giftMedallion, shelfMeshes, ladder } = built;
   libraryHearths.set(g, built.mantel);
   liveKnownLands(g);
+  liveLibraryGallery(b);
   hangPlate(writingOf(g.getObjectByName(PLATE_NAME) as Mesh));
   const openAs = openAsOf(openHeld, OPEN_HELD);
   const puff = puffIn(g);
@@ -88,7 +96,7 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
   let heeds = HEEDS_NO_ONE;
   /** Whom he heeds now, read off the heroes here (the lead's to say), told as it changes. */
   function heedNow(): void {
-    const heroes = heroesHere(), talk = talks.now(heeds.talk);
+    const heroes = heroesHere().filter(({ player }) => onHisFloor(player)), talk = talks.now(heeds.talk);
     const [lines, offer] = talks.wordOf<string>(talk)?.split(' ') ?? [];
     const now: Heeds = {
       eye: nearestHero(heroes, scholar!.root.getWorldPosition(hollisAt), heeds.eye)?.id ?? '', talk,
@@ -140,11 +148,11 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
       return;
     }
     // (talked to by this game's hero, he looks into the talk's camera: his glance adds a hero's eyes to where he stands)
-    const eye = talking ? G.talkEye : null, heroes = heroesHere();
-    const seen = placeOfHero(heroes, heeds.talk || heeds.eye) ?? G.player?.pos;
+    const eye = talking ? G.talkEye : null, own = G.player && onHisFloor(G.player) ? G.player.pos : null;
+    const seen = placeOfHero(heroesHere(), heeds.talk || heeds.eye) ?? own;
     if (eye) hero.copy(eye).setY(eye.y - 1.55);
     else if (seen) hero.copy(seen);
-    rounds.update(placeLife.livedBy('hollis'), seen ? hero : null, !!heeds.talk, talking ? scholarTalk.lines : heeds.lines,
+    rounds.update(placeLife.livedBy('hollis'), eye || seen ? hero : null, !!heeds.talk, talking ? scholarTalk.lines : heeds.lines,
       talking ? scholarTalk.offer : heeds.offer, addressing('scholar'));
   };
   // (where the builder's own stood among the room's: the dust, then Hollis)
@@ -156,7 +164,7 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
   // things, and its obstacles without his body)
   study.cases = built.caseAt.map((at) => b.obstacles[at]);
   study.reader = (actor, k, as) => scholarRounds(actor, {
-    g, desk, sat, half: [hx, hz], obstacles: b.obstacles.filter((o) => o !== rounds?.body),
+    g, desk, sat, half: [hx, hz], obstacles: b.obstacles.filter((o) => o !== rounds?.body), walled: inTower,
     cases: study.cases, shelves: shelfMeshes, stack: [], chair: new Node(),
     held: study.closed[k], openHeld: study.open[k], talk: { at: [0, 0], stand: [0, 0] } as unknown as VillageObject,
     cloth: new Node(), puff: () => undefined, globe: new Node(), openAs: study.openAs[k], ladder,
@@ -169,7 +177,7 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
       desk.add(scholar.root);
       const talk = HOUSE_OBJECTS.find((o) => o.id === 'scholar')!;
       const room: RoundsRoom = {
-        g, desk, sat, half: [hx, hz], obstacles: b.obstacles, cases: study.cases,
+        g, desk, sat, half: [hx, hz], obstacles: b.obstacles, walled: inTower, cases: study.cases,
         shelves: shelfMeshes, stack: built.stack, chair: built.chair, held, openHeld, talk, cloth, puff,
         globe: built.globe, openAs, ladder, gift,
       };

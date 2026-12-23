@@ -5,10 +5,13 @@
 // side. What stands before it is `libraryYard.ts`.
 import { Node, Vec2, Vec3, type Geometry, type Material, type Mesh } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
+import { LIBRARY_OUTSIDE } from '../data/houses/library';
 import { Blocks, doorLanterns, footLedge, type HouseMats, type Outside, type OutsideMats, type Tiling } from './houseKit';
 import { gableEnds, layCone, outlineOf, tiledRoof } from './houseRoof';
 import { MORTAR, layBlock, layStones, type Block, type Opening } from './stonework';
 import { COTTAGE } from './villagePlan';
+
+if (COTTAGE.w !== LIBRARY_OUTSIDE.size[0] || COTTAGE.d !== LIBRARY_OUTSIDE.size[1]) throw new Error("the library's windows are for another cottage's size");
 
 const PALE = [0xaaa394, 0xb4ad9e, 0xa09a8d, 0xbab2a0, 0xa7a092], DRESSED = 0xc6beac, JOINED = 0xbab29f, GOLD = 0xe0ad45;
 const SLATE = [0x40557e, 0x384a70, 0x4a6290, 0x344464, 0x556d99];
@@ -18,7 +21,7 @@ const BOARD = 0x4a4038;
 const FOOT = 0.5;
 /** the tower: its middle in the cottage's frame, how far out its eight faces stand, its walls' height, its roof's eave
  *  past them and how high the roof rises */
-export const TOWER = { x: -2.85, z: 2.05, out: 1.13, high: 5.6, eave: 0.32, roof: 2.5 };
+export const TOWER = { ...LIBRARY_OUTSIDE.tower, high: 5.6, eave: 0.32, roof: 2.5 };
 const SIDES = 8, FACE = 2 * TOWER.out * Math.tan(Math.PI / SIDES);
 
 /** A pointed window: its sill's middle on its wall, half its width, and how high its sides rise to the arch (m). */
@@ -28,12 +31,10 @@ const pointOf = (l: Lancet): number => l.side + l.half * Math.sqrt(3);
 /** the stone round a window, how broad and how far out (m) */
 const SURROUND = { wide: 0.12, out: 0.085 };
 
-const FRONT: Lancet[] = [
-  { x: -1.3, y: 1.25, half: 0.24, side: 1.05 }, { x: 1.28, y: 1.25, half: 0.24, side: 1.05 }, { x: 2.08, y: 1.25, half: 0.24, side: 1.05 },
-];
-const BACK: Lancet[] = [-2, -0.7, 0.7, 2].map((x) => ({ x, y: 1.25, half: 0.24, side: 1.05 }));
-const RIGHT: Lancet[] = [{ x: -0.62, y: 1.25, half: 0.24, side: 1.05 }, { x: 0.62, y: 1.25, half: 0.24, side: 1.05 }];
-const LEFT: Lancet[] = [{ x: -1.1, y: 1.25, half: 0.24, side: 1.05 }];
+// (where they stand is the data's, which the room inside is built from too)
+const lancets = (along: readonly number[]): Lancet[] => along.map((x) => ({ x, y: 1.25, half: LIBRARY_OUTSIDE.half, side: 1.05 }));
+const FRONT = lancets(LIBRARY_OUTSIDE.front), BACK = lancets(LIBRARY_OUTSIDE.back);
+const RIGHT = lancets(LIBRARY_OUTSIDE.right), LEFT = lancets(LIBRARY_OUTSIDE.left);
 
 /** The wall a lancet and its surround stand on, left open by the stones laid round it (from `foot` up, x from `left`). */
 const openingOf = (l: Lancet, left: number, foot: number): Opening => ({

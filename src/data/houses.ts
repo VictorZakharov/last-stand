@@ -43,9 +43,16 @@ export interface House {
   objects?: (half: [number, number]) => Omit<VillageObject, 'room'>[];
   /** windows of its own in its back and side walls (world/rooms.ts `shell`; the front's two are every room's): each
    *  its wall, its middle along it (the wall's frame, faced from inside: x to the right) and its sill's and head's
-   *  heights (m), half its width (`WINDOW.half` in world/rooms.ts unless given) and how many lights it's parted in side by
-   *  side (two unless given) */
-  windows?: readonly { side: 'back' | 'front' | 'west' | 'east'; x: number; low: number; high: number; half?: number; lights?: number }[];
+   *  heights (m) */
+  windows?: readonly { side: 'back' | 'front' | 'west' | 'east'; x: number; low: number; high: number;
+    /** half its width (m, `WINDOW.half` in world/rooms.ts unless given), whether it's pointed at its head, and how many
+     *  lights it's parted in side by side (two unless given) */
+    half?: number; pointed?: true; lights?: number }[];
+  /** its front wall's windows are those it names alone, not the two every room has */
+  ownFront?: true;
+  /** the corner its front and west walls leave open, for a tower that stands there: they start at this x and end at
+   *  this z (m, the room's frame) */
+  corner?: { x: number; z: number };
   /** how high a floor over all of it is (m): the windows over that light it, not the room's own boards */
   upper?: number;
   /** the room it's walked into from, through an open doorway in that room's back wall, the two one scene */

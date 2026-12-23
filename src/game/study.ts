@@ -21,6 +21,7 @@ import { eyesOf } from '../entities/models/readPose';
 import { poseByAct } from '../entities/models/actPose';
 import { study, STUDY_HEROES } from '../world/studyBooks';
 import { shelfClaims } from '../world/shelfSlots';
+import { standsAloft } from '../world/ground';
 import {
   beatOf, bookAt, dropReaders, heroSlots, letBook, pickSource, readerKept, readerOf, relaxedFor, roomYaw, showLit,
   standOf, standWorld, worldYaw, type BookBeat, type Reader, type Source,
@@ -289,7 +290,9 @@ function swingBehind(s: Study, p: Player, dt: number): void {
  *  way). */
 function walkToBook(s: Study, p: Player, reader: Reader): void {
   const at = standWorld(s.src, _stand);
-  const off = Math.hypot(at.x - p.pos.x, at.z - p.pos.z), still = Math.hypot(p.vel.x, p.vel.z) < ARRIVE.still;
+  // (up on the gallery he's over the shelves, not before them)
+  const off = standsAloft() ? Infinity : Math.hypot(at.x - p.pos.x, at.z - p.pos.z);
+  const still = Math.hypot(p.vel.x, p.vel.z) < ARRIVE.still;
   s.atBook = off < (s.atBook ? READ.leaves : READ.reach);
   if (!s.atBook) s.going = false;
   const askedNow = (wasPressed('e') || asked.read) && s.atBook;
