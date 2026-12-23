@@ -531,7 +531,7 @@ export function seatMiddle(seat: Seat): Vec3 {
 
 /** What the sit's pointing reads, said as why a seat pointed at wasn't outlined: a sit still under way, or the seat
  *  the cursor's ray met. */
-function whyUnlit(player: Lab['player'], pointed: Seat): string {
+export function whyUnlit(player: Lab['player'], pointed: Seat): string {
   const sitting = player.sitting as unknown as { phase: string | null; pointedSeat: Seat | null; pointedFor: number };
   const seat = sitting.pointedSeat ? 'a seat' : 'no seat';
   const broken = seatStands(pointed) ? '' : ', the seat broken';

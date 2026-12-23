@@ -146,9 +146,12 @@ second), which must read as held.
 `coop --scenarios seats` runs alone, in the village with no run (`node/coopSeats.mjs`, `page/coopSeats.ts`): a seat a
 partner sits on can't be used (`seatTaken` in `world/seats.ts`; from the owner, "need to check if another player is
 already sitting, if yes, then cannot use an object", "it should work in coop ofc (in village)"). The guest sits on one
-of the campfire's logs; the host, stood by it, points at it as a cursor over its middle would: it must not be outlined
-for him while the guest's game reports him sat, a free log beside it must be, and once the guest is up his log must be
-again. `--canary` clears the host's copy of the guest's sit just before it points, which must read as the log free.
+of the campfire's logs; the host, stood within his reach of it (`SIT_REACH`, `world/seats.ts`), points at it as a cursor
+over its middle would: it must not be outlined for him while the guest's game reports him sat, another log, free, must
+be, and once the guest is up his log must be again. A log that should be outlined and isn't is said with how far off it
+he stood and what was under the cursor (the host stood 3 m off after his reach was cut from 12 m to 2.25, no log was
+outlined, taken or free: #1708). `--canary` clears the host's copy of the guest's sit just before it points, which must
+read as the log free.
 
 `coop --scenarios helpers --party 3` (or `--party 4`) runs alone (`node/coopHelpers.mjs`, `page/coopHelpers.ts`;
 #1033 and its review: "should only raise where you're pointing at... it should be possible to move view away from
