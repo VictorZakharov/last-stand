@@ -1,0 +1,1 @@
+Hero selection runs faster on 4K screens at Low and Very low quality

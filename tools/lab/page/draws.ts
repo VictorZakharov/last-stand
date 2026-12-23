@@ -601,6 +601,8 @@ export interface Stand {
   hour?: number;
   /** with `village`, the camera's zoom from above (the lobby's own when not given; 1.7 the furthest out) */
   zoom?: number;
+  /** with `village`, on the hero selection screen, opened from where he stands */
+  heroes?: boolean;
 }
 
 /** the frames the camera is given to glide to a zoom asked for */
@@ -619,6 +621,8 @@ export async function standAt(lab: Lab, stand: Stand): Promise<void> {
     setZoom(stand.zoom);
     await lab.step(ZOOM_FRAMES);
   }
+  // (loaded as it's asked for: the hall's moves bring the lab's own modules of the heroes' screen with them)
+  if (stand.heroes) await (await import('./heroSelection')).onHeroSelection(lab);
 }
 
 /** The run the set-up started left for the village, the hero put at (x, z) facing `facing` and let settle. */

@@ -1,5 +1,5 @@
 // `npm run lab -- trialscost`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
-import { DEVICES } from '../devices.mjs';
+import { DEVICES, readTimes } from '../devices.mjs';
 import { playAsDevice, qualityOf, asText, problemsIn } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
@@ -35,7 +35,7 @@ export default {
   each(side, options) {
     const device = options.device ? DEVICES[options.device] : undefined;
     return side.command('trialsCost', {
-      device: device && { name: options.device, what: device.what, gpu: device.gpu },
+      device: device && { name: options.device, what: device.what, gpu: device.gpu, drawn: device.drawn, readTimes: readTimes(device) },
       quality: options.quality === undefined ? undefined : qualityOf(options.quality),
       canary: Boolean(options.canary),
     });

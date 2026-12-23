@@ -18,6 +18,7 @@ import { mulberry, rand } from '../util';
 import { buildBrazier, bannerGeo, CRYPT_ENV } from './crypt';
 import { buildFire } from './fire';
 import { bannerBays, stageInlay } from './hallInterior';
+import { stillRoom } from '../engine/stillRooms';
 import { boxWithUV, type BiomeLook, type Updater } from './props';
 import type { Relief } from './ground';
 
@@ -208,6 +209,8 @@ export function buildHeroHall(group: Node): HeroHall {
   const high = new PointLight(HIGH_LIGHT.color, HIGH_LIGHT.intensity, HIGH_LIGHT.distance, 2);
   high.position.set(...HIGH_LIGHT.at);
   group.add(high);
+  // (none of them moves: baked at the plain levels, over all the camera sees of the hall)
+  stillRoom(group, { low: [-WALL.side - 0.5, -0.3, WALL.z - 0.3], high: [WALL.side + 0.5, WALL.high + 0.3, 11] });
 
   let dustDue = 0;
   updaters.push((dt) => {

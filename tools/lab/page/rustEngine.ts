@@ -16,6 +16,7 @@ import { blendedSaid } from './rustBlended';
 import { bodiesSaid, hideBodies } from './rustBodies';
 import { byPlace, census, heaviest } from './rustCensus';
 import { standAt } from './draws';
+import { heroSelectionSaid } from './heroSelection';
 import { skyLightLines, turnToSkyLight } from './skyLight';
 import { foesAt } from './death';
 import { crowdPlaces } from './crowd';
@@ -37,6 +38,8 @@ export interface RustCommand {
   /** foes stood before the hero (not in the village) */
   foes: number;
   village: boolean;
+  /** on the hero selection screen, opened from the village once he stands there */
+  heroes?: boolean;
   /** a house's room he's stood in (the village's) */
   room?: string;
   /** a skill of his held through the frames timed and pictured */
@@ -146,6 +149,7 @@ async function stand(lab: Lab, command: RustCommand): Promise<string> {
     await lab.until(() => boss.spawning <= 0, BOSS_RISE_FRAMES, 'the boss never rose');
     boss.dazed = 999;
   }
+  if (command.heroes) return heroSelectionSaid();
   if (command.room) return `the ${command.room}'s room (${await inAndOut(lab, command.room as RoomId)})`;
   return command.village ? 'the village' : `${G.arena.biome}${command.foes ? `, ${command.foes} foes` : ''}`;
 }

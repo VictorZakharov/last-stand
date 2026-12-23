@@ -325,6 +325,10 @@ export class Engine {
     drop_skin(id: number): void;
     drop_texture(id: number): void;
     /**
+     * The light cache kept for `place` let go (`Gpu::forget_light_place`).
+     */
+    forget_light_place(place: number): void;
+    /**
      * Where the page writes the frame's globals (`Globals` in common.wgsl).
      */
     globals(): number;
@@ -685,10 +689,18 @@ export class Engine {
      */
     set_kept_flags(id: number, flags: number): void;
     /**
+     * The place's baked lights light a surface at the lower levels as their loop does (`Gpu::set_light_as_loop`).
+     */
+    set_light_as_loop(on: boolean): void;
+    /**
      * One baked light that's no lamp's read by a strength of its own within its reach
      * (`Gpu::set_light_of_its_own`).
      */
     set_light_of_its_own(x: number, y: number, z: number, reach: number, strength: number): void;
+    /**
+     * The light cache read and baked from here on is `place`'s own (`Gpu::set_light_place`).
+     */
+    set_light_place(place: number): void;
     /**
      * How bright the baked lights are read, out in the open and under the shelter (`Gpu::set_light_strength`).
      */
@@ -992,7 +1004,11 @@ export class Legs {
     feet(out: Float64Array): void;
     hips_turn(): number;
     hold_arms(weight: number): void;
-    intend(x: number, z: number, faces_way: boolean): void;
+    /**
+     * Where the body is steered, and how hard its feet push and brake it (`Footing`): left out, as a body moves
+     * whose game tells neither (`Footing::untold`).
+     */
+    intend(x: number, z: number, faces_way: boolean, push?: number | null, brake?: number | null): void;
     lean(): number;
     /**
      * A body of `parents.len()` joints depth first (-1 the root's), its named joints in `Named`'s order.
@@ -1322,6 +1338,7 @@ export interface InitOutput {
     readonly engine_drop_node_drawn: (a: number, b: number) => void;
     readonly engine_drop_skin: (a: number, b: number) => void;
     readonly engine_drop_texture: (a: number, b: number) => void;
+    readonly engine_forget_light_place: (a: number, b: number) => void;
     readonly engine_globals: (a: number) => number;
     readonly engine_hdr: (a: number) => number;
     readonly engine_hide_nodes: (a: number, b: number) => void;
@@ -1400,7 +1417,9 @@ export interface InitOutput {
     readonly engine_set_first_in_scene: (a: number, b: number) => void;
     readonly engine_set_instances: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly engine_set_kept_flags: (a: number, b: number, c: number) => void;
+    readonly engine_set_light_as_loop: (a: number, b: number) => void;
     readonly engine_set_light_of_its_own: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+    readonly engine_set_light_place: (a: number, b: number) => void;
     readonly engine_set_light_strength: (a: number, b: number, c: number, d: number) => void;
     readonly engine_set_lights_apart: (a: number, b: number, c: number) => void;
     readonly engine_set_lit_mode: (a: number, b: number, c: number, d: number) => void;
@@ -1471,7 +1490,7 @@ export interface InitOutput {
     readonly legs_ground: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => void;
     readonly legs_hips_turn: (a: number) => number;
     readonly legs_hold_arms: (a: number, b: number) => void;
-    readonly legs_intend: (a: number, b: number, c: number, d: number) => void;
+    readonly legs_intend: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
     readonly legs_lean: (a: number) => number;
     readonly legs_new: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly legs_pelvis_yaw: (a: number) => number;
@@ -1588,12 +1607,12 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_1575: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1575_343: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1575_344: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3070: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3095: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1572: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_1585: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1585_346: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1585_347: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3080: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3105: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1582: (a: number, b: number, c: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

@@ -39,7 +39,7 @@ measures skip this count.
   start to its end, its waits for the page's commands with it; on a desktop the scene pass's GPU time often matches
   the render's CPU time, as the GPU waits on it, so a triangle cut shows smaller there than on a phone whose GPU sets
   the pace.
-  `--device phone|phone-hot|laptop` plays a device players reported a slow game on (`node/devices.mjs`), at the frame
+  `--device phone|phone-hot|laptop|mac` plays a device players reported a slow game on (`node/devices.mjs`), at the frame
   rate it had: no browser slows its GPU and the shared PC's GPU isn't clocked down, so its GPU is played by this one
   drawing its screen (in css px, as its reports give it) at more pixels, the factor set so the GPU's time here reads
   what the device's reports read, on the owner's RTX 4070 Ti (another GPU needs its own); its quality is Auto's there
@@ -48,7 +48,10 @@ measures skip this count.
   `as the <device>: the frame N ms, M fps`, its GPU's. Set on the forest lobby (`--foes 0`): the phone cool 6 times
   its pixels, 75 fps (its reports: 65 to 83), hot 23, 24 fps (24 to 26, from its 15th s on Low, a cheaper level
   slower: the phone heating, not the game), the tester's laptop (AMD 0x15E7 at 1440x731@2) 25, 24 fps (its GPU 35
-  to 47 ms, 24 fps). It's an estimate: a phone's tiled GPU spends its time otherwise than a desktop's, so a scene
+  to 47 ms, 24 fps). The Mac in a 4K window (trace 1TME-VCJ0, 2560x1318@2) was set on its own report instead, the
+  hall of heroes' screen at Very low (its GPU 27.4 ms, 33 to 35 fps): 17 times. Its window is drawn at 1.44 times its
+  pixels, its ratio kept, and the time read taken for the rest (`drawn`, `readTimes`): at 17 times them it passes the
+  largest canvas there is, and another ratio changes the samples a pixel. It's an estimate: a phone's tiled GPU spends its time otherwise than a desktop's, so a scene
   far from the lobby may read off; set a new device on its own reports (`lab trace`) the same way. A cast pressed and never made, a shader compiled while it was timed, frames all read 0 ms, and a phase that
   reads the page's storage in more than 2 of its frames (`page/storageReads.ts`, each phase's `storage read` line)
   are problems. A pipeline first asked for in a timed frame is said with its phase and frame, with the materials
