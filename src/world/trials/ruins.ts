@@ -15,6 +15,8 @@ import { additive } from '../../core/effectGlow';
 import { weatheredBoulder } from './boulders';
 import { trialColumn } from './columns';
 import { dressedBlock } from './dressed';
+import { boxUVs } from '../rockGeo';
+import { baseLines, emblem, joinStone, type Moulding, moulded } from './orderStone';
 import type { Obstacle } from '../../types';
 
 /** a column: its radius, its height standing whole (m), and how much its broken top falls short at most */
@@ -30,6 +32,16 @@ const SHRINE = {
   glyph: { floor: 0.78, face: 0.24 },
 } as const;
 const DEEPSTONE_SHRINE = 1.8;
+/** the order's stone's tone down here (`aged`'s: a share of the dressed stone's colour), between the columns' pale
+ *  flutes and the flags' grey */
+const TONE = 0.46;
+/** a stele's head: a cornice, then its four slopes up to a blunt point (m, at a Sentinel's size) */
+const STELE_HEAD: Moulding = [[0, 0, 0.8], [0, 0.03, 0.6], [0.05, 0.08, 0.9], [0.06, 0.13, 1.06], [0.02, 0.16, 1.05], [-0.02, 0.17, 0.6], [-0.13, 0.44, 1.12]];
+/** `g` mapped a metre to the picture's tile, as the dressed stone is */
+const inMetres = (g: Geometry): Geometry => {
+  boxUVs(g);
+  return g;
+};
 /** the carved rings' cold glow (the guardians' light, faint: they're carvings, not lamps) */
 const SHRINE_GLOW = 0x5fe8ff;
 
@@ -56,7 +68,8 @@ export function buildRuins(group: Node, M: RuinMaterials, obstacles: Obstacle[])
     const high = COLUMN.high - rng() * COLUMN.broken;
     // Keep the two fracture draws here so changing the carving never moves a drum or a shrine.
     const seed = Math.floor(rng() * 65536), fall = 0.38 + rng() * 0.42;
-    stone.push(dressedBlock(seed, 1.05, 0.255, 1.05, 0.86, 1.36, undefined, 0.05, 0.25).translate(x, 0.103, z));
+    stone.push(inMetres(moulded(0.86, 0.86, baseLines(0.235, 0.1), { seed: seed % 97, tone: TONE * 1.1, moss: 0.5, foot: 0.12 }))
+      .rotateY(a).translate(x, 0, z));
     stone.push(trialColumn(COLUMN.round, high - 0.21, seed, 'broken', fall).translate(x, 0.21, z));
     obstacles.push({ x, z, r: COLUMN.round + 0.12, h: high - 0.3 });
     // (a drum of it fallen against its foot along the ring, toppled away from it, and chips of its break by it: lying
@@ -130,7 +143,7 @@ function shrine(a: number, reach: number, k: number, seed: number, out: Geometry
   const ring = S.ring * k, long = 2 * ring * Math.tan(Math.PI / 8) + S.curbDeep * k * 0.8;
   for (let n = 0; n < 8; n++) {
     const b = a + (n / 8) * TAU, sunk = rng() < 0.25 ? 0.5 + rng() * 0.3 : 1, high = S.curb * k * sunk;
-    out.push(dressedBlock(seed + n, long, high, S.curbDeep * k, 0.8, 0.85 + rng() * 0.2)
+    out.push(dressedBlock(seed + n, long, high, S.curbDeep * k, 0.6, 1.35 + rng() * 0.3)
       .rotateY(b + (rng() - 0.5) * 0.04)
       .translate(cx + Math.sin(b) * ring, high / 2 - 0.02, cz + Math.cos(b) * ring));
   }
@@ -138,18 +151,23 @@ function shrine(a: number, reach: number, k: number, seed: number, out: Geometry
   // across their joints, Kenneth's round 17, `lab runes`)
   const flag = (ring - S.curbDeep * k * 0.5) * 0.98;
   for (let n = 0; n < 4; n++) rng();
-  out.push(dressedBlock(seed + 10, flag * 2 - 0.03, 0.08, flag * 2 - 0.03, 0.6, 0.85)
+  out.push(dressedBlock(seed + 10, flag * 2 - 0.03, 0.08, flag * 2 - 0.03, 0.4, 1.2)
     .rotateY(a).translate(cx, S.flags - 0.04, cz));
   glyphs.push(shapes.ring(S.glyph.floor * k - 0.035, S.glyph.floor * k, 48).rotateX(-Math.PI / 2)
     .translate(cx, S.flags + 0.004, cz));
   glyphs.push(shapes.ring(S.glyph.floor * k * 0.62 - 0.02, S.glyph.floor * k * 0.62, 48).rotateX(-Math.PI / 2)
     .translate(cx, S.flags + 0.004, cz));
-  // (the stele behind it, its head a block turned on its corner: a point)
-  const st = S.stele, [tx, tz] = at(0, st.out * k), high = st.high * k;
-  out.push(dressedBlock(seed + 20, st.wide * k, high, st.deep * k, 0.55, 0.95).rotateY(a).translate(tx, high / 2 - 0.05, tz));
-  const head = st.wide * k * 0.71;
-  out.push(dressedBlock(seed + 21, head, head, st.deep * k * 0.96, 0.55, 0.95)
-    .rotateZ(Math.PI / 4).rotateY(a).translate(tx, high - 0.05, tz));
+  // (the stele behind it, on a moulded base under a cornice and a pointed head, the order's mark over its ring)
+  const st = S.stele, [tx, tz] = at(0, st.out * k), high = st.high * k, w0 = st.wide * k, d0 = st.deep * k;
+  const look = { seed: seed + 20, tone: TONE, moss: 0.5, foot: 0.3 };
+  out.push(dressedBlock(seed + 20, w0, high, d0, 0.3, 1.75, undefined, 0.02).rotateY(a).translate(tx, high / 2 - 0.05, tz));
+  const head = w0 * 0.71;
+  out.push(inMetres(joinStone([
+    moulded(w0, d0, baseLines(0.26 * k, 0.1 * k), look),
+    moulded(w0, d0, STELE_HEAD.map(([o, y, shade]) => [o * k, y * k, shade ?? 1] as const), { ...look, seed: seed + 21, foot: 0.01 })
+      .translate(0, high - 0.06, 0),
+    emblem(0.09 * k, TONE * 1.7).rotateY(Math.PI).translate(0, high * 0.9, -d0 / 2 + 0.004),
+  ])).rotateY(a).translate(tx, 0, tz));
   const face = st.out * k - st.deep * k / 2 - 0.001;
   glyphs.push(shapes.ring(S.glyph.face * k - 0.025 * k, S.glyph.face * k, 40).rotateY(a + Math.PI)
     .translate(...withY(at(0, face), high * 0.68)));

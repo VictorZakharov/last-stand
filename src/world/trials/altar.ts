@@ -1,27 +1,40 @@
 // The altar the Waking Stone floats over (world/trials/stone.ts puts it under the stone): an ancient carved round of
-// stone in three tiers, each stepping in from the one under it, their edges chiselled to a chamfer and chipped, worn
-// at the rim where hands and knees wore it; the middle tier's face cut back in a band with glyphs standing in relief
-// along it; cracks running down its faces; the rune circle sunk into its top, the swirl of light lying in it; moss in
-// its foot's joints and on the rubble lying round it, where it meets the floor. From Kenneth's round 5 (k11): "Circular
-// rock on which the rock is floating on top of, needs work as well" (an eleven-sided drum, its texture stretched round
-// it). Box-mapped in metres on every face, so the granite's grain is never stretched; its colour its vertices'.
+// stone in three tiers, each stepping in from the one under it, cut in the order's mouldings (`orderStone.ts`: a base
+// with a hollow and a roll, a band of runes sunk round the middle tier, a cornice under its top), its arrises chipped;
+// eight piers standing against it, the order's mark on each; the rune circle sunk into its top, the swirl of light
+// lying in it; moss in its foot's joints and on the rubble lying round it, where it meets the floor. From Kenneth's
+// round 5 (k11): "Circular rock on which the rock is floating on top of, needs work as well". Box-mapped in metres on
+// every face, so the granite's grain is never stretched; its colour its vertices'.
 import { floats, Geometry } from '../../engine/api/index.ts';
-import * as shapes from '../../engine/api/shapes/index.ts';
-import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { valueNoise3 } from '../../core/patterns';
 import { mulberry, TAU } from '../../util';
 import { boulderGeo, boxUVs } from '../rockGeo';
+import { baseLines, capitalLines, emblem, joinStone, type Moulding, moulded, turnedStone } from './orderStone';
+import { carvedRune } from './runes';
 
 /** its tiers, the lowest first: each its radius, its foot's and top's height (m) */
 const TIERS: readonly (readonly [number, number, number])[] = [[2.35, 0, 0.28], [2.05, 0.28, 0.65], [1.75, 0.65, 0.95]];
-/** the sides round a tier, its chamfer (m), the band cut back in the middle tier (from, to, how deep, m) */
-const SIDES = 40, CHAMFER = 0.055, BAND = { from: 0.38, to: 0.56, deep: 0.045 };
+/** the sides round a tier */
+const SIDES = 72;
+/** each tier's moulding, out of its radius (m) */
+const LINES: readonly Moulding[] = [
+  [[0, -0.02, 0.5], [0, 0.1, 0.95], [-0.012, 0.115, 1.08], [-0.05, 0.13, 0.42], [-0.035, 0.155, 0.75], [-0.015, 0.2, 1.05], [-0.03, 0.245, 1],
+    [-0.075, 0.28, 1.1]],
+  [[0.02, 0.26, 0.4], [0.02, 0.33, 0.9], [0, 0.355, 1.08], [0, 0.38, 0.95], [-0.05, 0.387, 0.4], [-0.05, 0.553, 0.62], [0, 0.56, 0.9], [0.0, 0.6, 1.05],
+    [-0.045, 0.65, 1.12]],
+  [[-0.12, 0.63, 0.4], [-0.12, 0.7, 0.85], [-0.105, 0.72, 1.05], [-0.11, 0.735, 0.45], [-0.06, 0.79, 0.72], [-0.01, 0.82, 0.92], [-0.02, 0.832, 0.5],
+    [0, 0.845, 1], [0, 0.915, 1.05], [-0.035, 0.95, 1.14]],
+];
+/** the runes round the middle tier's sunk band: how many, how tall, how high their middle and how far in it's cut (m) */
+const RUNES = { count: 30, tall: 0.125, up: 0.47, deep: 0.05 } as const;
+/** the piers against it: how many, how far out their middles stand, their width and depth, and their height (m) */
+const PIERS = { count: 8, out: 2.1, wide: 0.32, deep: 0.36, high: 0.6 } as const;
 /** the rune circle sunk in its top: its radius and how deep (m) */
 export const SUNK = { round: 1.25, deep: 0.03 };
 /** how far out it reaches at its foot (m): what a body is kept off */
 export const ALTAR_ROUND = TIERS[0][0];
-/** the stone's greys (linear): the faces, the band's recess, the cracks */
-const GREY = 0.27, RECESS = 0.15, CRACK = 0.06;
+/** the stone's greys (linear): the faces, the sunk circle's step */
+const GREY = 0.27, RECESS = 0.15;
 
 /** A colour for the stone at `p` facing up by `up` (`base` its grey before the stone's own blotches and moss). */
 function stoneShade(x: number, y: number, z: number, up: number, base: number): [number, number, number] {
@@ -31,42 +44,6 @@ function stoneShade(x: number, y: number, z: number, up: number, base: number): 
   const moss = Math.min(1, low * patch * (0.6 + 0.6 * Math.max(0, up)));
   const k = base * blotch;
   return [k * (1 - 0.45 * moss), k * (1 + 0.35 * moss), k * (0.95 - 0.4 * moss)];
-}
-
-/** One tier: its face round it (cut back in a band if `band`), its chamfered rim chipped, its top out to the tier over
- *  it (or, the top tier, to the sunk circle); `rng` chips its rim. */
-function tier(r: number, from: number, to: number, inner: number, band: boolean, rng: () => number): Geometry {
-  const ragged = Array.from({ length: SIDES }, () => 1 + (rng() - 0.5) * 0.025);
-  const chip = Array.from({ length: SIDES }, () => (rng() < 0.28 ? 0.02 + rng() * 0.05 : 0));
-  // (its profile out from the middle, as (radius, height, grey) up its face and in over its top)
-  const profile: [number, number, number][] = band
-    ? [[r, from - 0.02, GREY], [r, from + BAND.from - from, GREY], [r - BAND.deep, from + BAND.from - from, RECESS],
-      [r - BAND.deep, from + BAND.to - from, RECESS], [r, from + BAND.to - from, GREY]]
-    : [[r, from - 0.02, GREY], [r, (from + to) / 2, GREY]];
-  profile.push([r, to - CHAMFER, GREY], [r - CHAMFER, to, GREY * 1.08], [inner, to, GREY * 1.05]);
-  const pos: number[] = [], colour: number[] = [];
-  const point = (i: number, k: number): [number, number, number] => {
-    const a = (i % SIDES) / SIDES * TAU, [pr, py] = profile[k];
-    const rim = k >= profile.length - 3 && k <= profile.length - 2;
-    const worn = rim ? chip[i % SIDES] : 0;
-    const rr = (pr - (k === profile.length - 2 ? worn : 0)) * (k === profile.length - 1 ? 1 : ragged[i % SIDES]);
-    const y = py - (k === profile.length - 3 ? worn * 0.8 : 0);
-    return [Math.sin(a) * rr, y, Math.cos(a) * rr];
-  };
-  for (let i = 0; i < SIDES; i++) {
-    for (let k = 0; k + 1 < profile.length; k++) {
-      const a = point(i, k), b = point(i + 1, k), c = point(i, k + 1), d = point(i + 1, k + 1);
-      for (const q of [a, b, c, c, b, d]) {
-        pos.push(...q);
-        const kk = Math.min(k + 1, profile.length - 1);
-        colour.push(...stoneShade(q[0], q[1], q[2], kk >= profile.length - 2 ? 1 : 0, profile[kk][2]));
-      }
-    }
-  }
-  const g = new Geometry();
-  g.setAttribute('position', floats(new Float32Array(pos), 3));
-  g.setAttribute('color', floats(new Float32Array(colour), 3));
-  return g;
 }
 
 /** The top's sunk circle: its step down at its edge and its floor, where the swirl of runes lies. */
@@ -98,58 +75,27 @@ function sunk(top: number): Geometry {
   return g;
 }
 
-/** The glyphs standing in relief along the middle tier's band: short strokes and bars cut round, two or three to a
- *  glyph, a gap between glyphs. */
-function glyphs(rng: () => number): Geometry {
-  const [r, from] = TIERS[1], inner = r - BAND.deep, parts: Geometry[] = [];
-  const count = 30, mid = from + (BAND.from + BAND.to) / 2 - from;
-  for (let n = 0; n < count; n++) {
-    const a = (n / count) * TAU + (rng() - 0.5) * 0.03;
-    const strokes = 2 + Math.floor(rng() * 2);
-    for (let k = 0; k < strokes; k++) {
-      const tall = rng() < 0.6, w = tall ? 0.025 : 0.07, h = tall ? 0.09 + rng() * 0.05 : 0.022;
-      const g = shapes.box(w, h, BAND.deep * 0.8).toNonIndexed();
-      g.translate((rng() - 0.5) * 0.06, mid + (rng() - 0.5) * 0.08, inner + BAND.deep * 0.4);
-      g.rotateZ((rng() - 0.5) * 0.5 * (tall ? 1 : 0)).rotateY(a);
-      parts.push(g);
-    }
-  }
-  const g = mergeGeometries(parts);
-  const p = g.attributes.position, colour = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) colour.set(stoneShade(p.getX(i), p.getY(i), p.getZ(i), 0, GREY * 0.95), i * 3);
-  g.setAttribute('color', floats(colour, 3));
-  g.deleteAttribute('normal');
-  g.deleteAttribute('uv');
-  return g;
+/** The runes cut round the middle tier's band, each its own. */
+function runes(): Geometry[] {
+  const inner = TIERS[1][0] - RUNES.deep + 0.004;
+  return Array.from({ length: RUNES.count }, (_, n) => {
+    const g = carvedRune(n * 7 + 3, RUNES.tall, 0, RUNES.up, -inner, 0, GREY * 3.4).cut;
+    return g.rotateY(((n + 0.5) / RUNES.count) * TAU);
+  });
 }
 
-/** Cracks running down its faces from its rims: thin dark zigzags laid a hair proud of the stone. */
-function cracks(rng: () => number): Geometry {
-  const pos: number[] = [], colour: number[] = [];
-  for (let n = 0; n < 7; n++) {
-    const [r, from, to] = TIERS[n % TIERS.length];
-    let a = rng() * TAU, y = to - 0.01;
-    const end = from + (to - from) * (0.1 + rng() * 0.4), wide = 0.008 + rng() * 0.006;
-    while (y > end) {
-      const step = 0.04 + rng() * 0.05, na = a + (rng() - 0.5) * 0.05, ny = y - step;
-      const out = r * (n % 3 === 1 && y < BAND.to && y > BAND.from ? 1 : 1) + 0.004;
-      const p = (aa: number, yy: number, side: number): [number, number, number] => {
-        const s = Math.sin(aa), c = Math.cos(aa);
-        return [s * out + c * side * wide, yy, c * out - s * side * wide];
-      };
-      const quad = [p(a, y, -1), p(na, ny, -1), p(a, y, 1), p(a, y, 1), p(na, ny, -1), p(na, ny, 1)];
-      for (const q of quad) {
-        pos.push(...q);
-        colour.push(CRACK, CRACK, CRACK);
-      }
-      a = na;
-      y = ny;
-    }
-  }
-  const g = new Geometry();
-  g.setAttribute('position', floats(new Float32Array(pos), 3));
-  g.setAttribute('color', floats(new Float32Array(colour), 3));
-  return g;
+/** The piers standing against it, the order's mark on each one's face. */
+function piers(): Geometry[] {
+  const { wide, deep, high, out } = PIERS;
+  return Array.from({ length: PIERS.count }, (_, n) => {
+    const look = { seed: 640 + n, tone: GREY * 1.06, moss: 0.7 };
+    return joinStone([
+      moulded(wide, deep, baseLines(0.17, 0.05), look),
+      moulded(wide, deep, [[0, 0.16, 0.8], [0, 0.32], [0, high - 0.12, 0.8]], { ...look, moss: 0.2 }),
+      moulded(wide, deep, capitalLines(0.13, 0.05), { ...look, foot: 0.01 }).translate(0, high - 0.13, 0),
+      emblem(0.062, GREY * 2.4).translate(0, 0.32, deep / 2 - 0.003),
+    ]).translate(0, 0, out).rotateY(((n + 0.5) / PIERS.count) * TAU);
+  });
 }
 
 /** Rubble lying round its foot, broken from it, moss on it. */
@@ -159,11 +105,9 @@ function rubble(rng: () => number): Geometry {
     const a = rng() * TAU, r = ALTAR_ROUND + 0.05 + rng() * rng() * 0.7, size = 0.05 + rng() * rng() * 0.22;
     const g = boulderGeo(620 + k, 1, 1).toNonIndexed();
     g.scale(size * 1.3, size * 0.7, size).rotateY(rng() * TAU).translate(Math.sin(a) * r, size * 0.25 + 0.03, Math.cos(a) * r);
-    g.deleteAttribute('uv');
     parts.push(g);
   }
-  const g = mergeGeometries(parts);
-  g.deleteAttribute('normal');
+  const g = joinStone(parts);
   const p = g.attributes.position, colour = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
     const [r, gr, b] = stoneShade(p.getX(i), 0.05, p.getZ(i), 1, GREY * 0.85);
@@ -173,18 +117,18 @@ function rubble(rng: () => number): Geometry {
   return g;
 }
 
-/** The altar, one geometry: its tiers, the sunk circle, the glyphs, the cracks and the rubble round its foot. */
+/** The altar, one geometry: its tiers, the sunk circle, the runes, the piers and the rubble round its foot. */
 export function altar(): Geometry {
   const rng = mulberry(6127);
-  const parts = TIERS.map(([r, from, to], i) => tier(r, from, to, i + 1 < TIERS.length ? TIERS[i + 1][0] - 0.05 : SUNK.round,
-    i === 1, rng));
-  parts.push(sunk(TIERS[2][2]), glyphs(rng), cracks(rng), rubble(rng));
-  for (const p of parts) {
-    for (const name of Object.keys(p.attributes)) if (name !== 'position' && name !== 'color') p.deleteAttribute(name);
-  }
-  const g = mergeGeometries(parts);
-  g.setAttribute('uv', floats(new Float32Array(g.attributes.position.count * 2), 2));
+  const parts = TIERS.map(([r], i) => turnedStone(r, LINES[i], { seed: 601 + i, tone: GREY, moss: i ? 0.25 : 0.8, foot: 0.25 }, 0.7,
+    SIDES, i + 1 < TIERS.length ? TIERS[i + 1][0] - 0.15 : SUNK.round));
+  const plain = [sunk(TIERS[2][2]), rubble(rng)];
+  for (const g of plain) if (!g.attributes.uv) g.setAttribute('uv', floats(new Float32Array(g.attributes.position.count * 2), 2));
+  return joinStone([...parts.map((g) => boxed(g)), ...plain.map((g) => boxed(g)), ...runes(), ...piers().map((g) => boxed(g))]);
+}
+
+/** `g` mapped a metre to the picture's tile, as the chamber's rock is. */
+function boxed(g: Geometry): Geometry {
   boxUVs(g);
-  g.computeVertexNormals();
   return g;
 }

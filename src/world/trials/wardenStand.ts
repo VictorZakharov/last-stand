@@ -83,7 +83,7 @@ export function brokenWarden(scale: number, height: number, seed: number, tone =
     if (!g.attributes.normal) g.computeVertexNormals();
     return aged(g, { seed: seed + k, tone: tone * 1.12, moss: 0.1, foot: 0.01 }).scale(1.05, 0.55, 0.86);
   };
-  const feet = joinStone([halfOf(stone, line, true), core(1).translate(0, height - 0.08, 0)]);
+  const feet = joinStone([halfOf(stone, line, true), core(1).translate(0, height - 0.19, 0)]);
   const fallen = joinStone([halfOf(stone, line, false), core(2).translate(0, height + 0.02, 0)])
     .translate(0, -height, 0).rotateX(-Math.PI / 2);
   fallen.computeBoundingBox();

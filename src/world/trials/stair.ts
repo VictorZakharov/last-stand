@@ -27,6 +27,7 @@ import { ruinWall } from './ruinWall';
 import { pedestal, PEDESTAL_STONE, standingWarden } from './wardenStand';
 import { buildWake, type StairWake } from './stairWake';
 import { buildDoorWall, DOOR, JAMB_WIDE } from './stairDoor';
+import { bracket, lantern as ironLantern } from './lantern';
 import { layAside, type RubblePiece } from './stairRubble';
 import { settleOnto } from './settle';
 
@@ -304,32 +305,22 @@ export function driftMist(mist: readonly Node[], t: number): void {
 /** Whether the player asked for less motion (the mist then stands still). */
 const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** A lantern hung on an iron bracket from a pillar's face at (x, y, z), the bracket reaching out along `turn`. */
-/** A lantern on its iron arm, hung at (x, y, z) in `parent`, its arm out along +z turned by `turn`. */
+/** the lantern hung over the ground: how far its arm reaches out (m), and its size against the chamber's own */
+const HUNG = { reach: 0.42, size: 1.12 } as const;
+
+/** A lantern on its iron arm, hung at (x, y, z) in `parent`, its arm out along +z turned by `turn`: the one the
+ *  keepers hung in the tunnel and on the island's rim (`lantern.ts`); its panes, for its light. */
 export function lantern(parent: Node, stone: StairStone, x: number, y: number, z: number, turn: number): Mesh {
   const hang = new Node();
   hang.position.set(x, y, z);
   hang.rotation.y = turn;
   parent.add(hang);
-  const iron = (w: number, h: number, d: number, px: number, py: number, pz: number): Mesh => {
-    const mesh = new Mesh(shapes.box(w, h, d), stone.iron);
-    mesh.position.set(px, py, pz);
-    hang.add(mesh);
-    return mesh;
-  };
-  // (the arm out from the stone, its brace under it, the hook)
-  iron(0.04, 0.04, 0.42, 0, 0, 0.21);
-  iron(0.03, 0.03, 0.36, 0, -0.12, 0.14).rotation.x = 0.62;
-  iron(0.025, 0.12, 0.025, 0, -0.06, 0.4);
-  // (the lantern: a cap, the glass in a frame, a foot)
-  const cap = new Mesh(shapes.cone(0.16, 0.14, 4).rotateY(Math.PI / 4), stone.iron);
-  cap.position.set(0, -0.19, 0.4);
-  hang.add(cap);
-  const glass = new Mesh(shapes.box(0.17, 0.24, 0.17), stone.lantern);
-  glass.position.set(0, -0.38, 0.4);
+  const { iron, panes } = ironLantern();
+  hang.add(new Mesh(bracket(HUNG.reach), stone.iron));
+  const drop = (g: Geometry): Geometry => g.scale(HUNG.size, HUNG.size, HUNG.size).translate(0, -0.02, HUNG.reach - 0.01);
+  hang.add(new Mesh(drop(iron), stone.iron));
+  const glass = new Mesh(drop(panes), stone.lantern);
   hang.add(glass);
-  for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) iron(0.025, 0.26, 0.025, px * 0.09, -0.38, 0.4 + pz * 0.09);
-  iron(0.21, 0.03, 0.21, 0, -0.515, 0.4);
   return glass;
 }
 

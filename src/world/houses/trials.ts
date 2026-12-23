@@ -30,7 +30,7 @@ import { buildPortal } from '../trials/portal';
 import { fadeTwin } from '../../core/cutFade';
 import { buildTunnel } from '../trials/tunnel';
 import { anyTurn, boulderSize, rockSpire, weatheredBoulder } from '../trials/boulders';
-import { brokenFlags } from '../trials/flags';
+import { brokenFlags, CHAMBER_FLOOR, DEEP_FLOOR } from '../trials/flags';
 import { floorOf, setDown } from '../trials/floorUnder';
 import { layStone, PEDESTAL, type StoneLaid } from '../trials/stoneBuild';
 import { markWake } from '../trials/chamberParts';
@@ -342,7 +342,7 @@ export function buildIsland(group: Node, o: IslandOpts): Laid<IslandLaid> {
   const tunnel = o.tunnel ? buildTunnel(group, { rock: M.rock, stone: M.dressed, iron: M.iron, panes: M.panes }) : null;
   // (its mouth framed in dressed stone, an arch on jambs into the cliff: round 15's 328, the flared rock read unmade)
   const portal = tunnel ? buildPortal(group, M.dressed, tunnel.bounds) : null;
-  const flags = new Mesh(brokenFlags(o.ruins ? shrineFloors() : []), M.flags);
+  const flags = new Mesh(brokenFlags(o.ruins ? shrineFloors() : [], o.ruins ? DEEP_FLOOR : CHAMBER_FLOOR), M.flags);
   flags.receiveShadow = true;
   flags.name = 'flagstones';
   group.add(flags);
