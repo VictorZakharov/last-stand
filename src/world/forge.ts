@@ -237,6 +237,13 @@ export function raiseRoof(b: Batch): void {
     }
     b.stand(0.09, 0.72, 0.11, s * (half + 0.03), ridge - 0.12, ridgeZ, { edge: 0.03, tint: wood(), grain: 'y', top: [0.5, 0.5] });
   }
+  // (boards close under the slates, front and back: between two of them the day showed as specks)
+  for (const [z1, dir] of [[eaveFront, 1], [eaveBack, -1]] as const) {
+    const run = Math.abs(z1 - ridgeZ), drop = ridge - eave, long = Math.hypot(run, drop), pitch = Math.atan2(drop, run);
+    for (const [x0, x1] of dir > 0 ? [[-half + 0.03, half - 0.03]] : [[-half + 0.03, HEARTH.x - HEARTH.stack.half], [HEARTH.x + HEARTH.stack.half, half - 0.03]]) {
+      b.hewn(x1 - x0, 0.016, long - 0.06, (x0 + x1) / 2, (ridge + eave) / 2 - 0.012, (z1 + ridgeZ) / 2, { edge: 0.002, tint: 0x6b5340, grain: 'x', turn: [dir * pitch, 0, 0] });
+    }
+  }
   for (let k = 0; k <= 12; k++) {
     const x = -half + 0.14 + (k / 12) * (half * 2 - 0.28);
     // (none through the chimney)
