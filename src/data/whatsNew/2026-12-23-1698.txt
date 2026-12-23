@@ -1,0 +1,1 @@
+Heroes' faces no longer stay dark after an update until you reload
