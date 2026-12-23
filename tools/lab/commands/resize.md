@@ -20,7 +20,10 @@ What the window's change of size costs the page, three ways:
   canvas is the window's own at every size (#973), and bare `resize` failed on all of it until it was rewritten.
 - **The HUD through leaving full screen and coming back** (`--hud`, `page/resizeHud.ts`): every frame after the
   change whole (no text or picture unpainted), the bottom bar's new pieces shown in one frame, and made before the
-  lobby first showed. `--hud --canary` paints a few texts a frame and shows each piece as it comes.
+  lobby first showed. Then full screen left with the pause menu open. Each change counts the nodes the kit's sheets
+  matched against their rules anew (`nodesMatched`: 50 at the most, 250 with the menu, whose What's new is laid in
+  other rows) and the texts drawn stretched painted sharp in one frame (`textsSharpened`: 12 at the most): counts,
+  the same on a busy PC. `--hud --canary` paints a few texts a frame and shows each piece as it comes.
 - **A window dragged by its corner** (`--drag`, `page/resizeDrag.ts`, judged by `page/resizeDragRead.ts`): below.
 
 ## `--drag`

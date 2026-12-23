@@ -34,6 +34,15 @@ export const countFollowed = (): void => {
 /** How many nodes the sheets have followed so far (`countFollowed`). */
 export const nodesFollowed = (): number => followedNodes;
 
+let matchedNodes = 0;
+/** A node of a sheet matched against its rules anew, what it's matched by having changed (`ownKey`): most of what a
+ *  follow costs, counted by the lab. */
+export const countMatched = (): void => {
+  matchedNodes++;
+};
+/** How many nodes the sheets have matched anew so far (`countMatched`). */
+export const nodesMatched = (): number => matchedNodes;
+
 /** A change sent the engine. */
 export const countSent = (): void => {
   sent++;
@@ -106,6 +115,10 @@ let paintsBegan = 0;
 /** whether some text waited for a later frame to be painted */
 let paintsWaiting = false;
 
+let sharpened = 0;
+/** How many texts drawn stretched have been painted again at the ratio they're drawn at, so far (the lab's). */
+export const textsSharpened = (): number => sharpened;
+
 /** whether the frame begun paints every text asked for (`paintWhole`), and whether the next begun is to */
 let wholeNow = false;
 let wholeNext = false;
@@ -161,7 +174,10 @@ export function mayPaint(): boolean {
 /** Whether a text painted at another ratio, drawn stretched meanwhile, may be painted again at this frame's (counted
  *  apart, within the frame's time), else it waits for the next. */
 export function mayRestale(): boolean {
-  if (wholeNow) return true;
+  if (wholeNow) {
+    sharpened++;
+    return true;
+  }
   // (drawn stretched while the window's size moves, painted sharp once it stands)
   if (sizeMoving() || !restalesLeft || !paintsLeft || perfClock.now() - paintsBegan > PAINTS.ms) {
     paintsWaiting = true;
@@ -169,6 +185,7 @@ export function mayRestale(): boolean {
   }
   restalesLeft--;
   paintsLeft--;
+  sharpened++;
   return true;
 }
 
