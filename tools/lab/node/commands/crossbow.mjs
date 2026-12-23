@@ -22,6 +22,7 @@ export default {
     skill: { kind: 'text', usage: '<impl>', help: 'the damage of this skill\'s pair alone (powderhead or rattlebox)' },
     film: { kind: 'list', usage: 'a,b', help: 'these skills\' casts filmed instead (by impl), at a pack, 30 frames a second' },
     views: { kind: 'list', usage: 'a,b', choices: ['top', 'third', 'first'], help: 'the views filmed (third by default)' },
+    shots: { kind: 'list', usage: 'a,b', choices: ['cast', 'close', 'battle'], help: 'with --film: each cast at a still pack (the default), its effect close up, a fight against foes that come' },
     canary: { kind: 'switch', help: 'the bow\'s skills left on the crossbow: the bar must be caught (with --film: one filmed on it)' },
   },
   async each(side, options, session) {
@@ -30,7 +31,7 @@ export default {
       const dir = session.outFor('crossbow-film');
       mkdirSync(dir, { recursive: true });
       await side.page.exposeFunction('__labCrossbowFrame', (name, index, jpeg) => {
-        if (!/^\w+-(top|third|first)$/.test(name) || !Number.isSafeInteger(index)) throw labError('crossbow: a bad film frame');
+        if (!/^\w+-(top|third|first|close|battle)$/.test(name) || !Number.isSafeInteger(index)) throw labError('crossbow: a bad film frame');
         const file = `${side.filePrefix ?? ''}${name}-${String(index).padStart(4, '0')}.jpg`;
         writeFileSync(join(dir, file), Buffer.from(jpeg, 'base64'));
       });
@@ -40,6 +41,7 @@ export default {
       skill: options.skill,
       film: options.film,
       views: options.views ?? ['third'],
+      shots: options.shots ?? ['cast'],
       canary: Boolean(options.canary),
     });
   },

@@ -7,11 +7,13 @@ import { Vec3 } from './sceneApi.ts';
 import type { Frame, Lab, Report } from './lab';
 import type { ViewMode } from '../../../src/core/renderer';
 import type { SkillKey } from '../../../src/types';
+import type { EnemyId } from '../../../src/data/enemies';
 import { G } from '../../../src/state';
 import { readCookie, removeCookie, writeCookie } from '../../../src/core/cookies';
 import { saveKey } from '../../../src/loot/saveSlots';
 import { PIPELINES_ASKED } from '../../../src/engine/pipelinesAside';
 import { SKILL_KEYS } from '../../../src/loot/loadout';
+import { clearFloaters } from '../../../src/ui/floaters';
 import { laneClear } from './lanes';
 import { bindKnown } from './cast';
 
@@ -22,6 +24,8 @@ export interface CrossbowOptions {
   /** the skills' casts filmed instead, by their `impl` */
   film?: string[];
   views: ViewMode[];
+  /** what is filmed: a cast at a still pack in each view, its effect close up, a fight against foes that come */
+  shots: ('cast' | 'close' | 'battle')[];
   /** the bow's skills left on the crossbow (their `holds` taken away): the bar must be caught, or one filmed with it */
   canary: boolean;
 }
@@ -176,19 +180,99 @@ function openSpot(): [number, number] {
   return found;
 }
 
+type Send = (name: string, index: number, jpeg: string) => Promise<void>;
+
+/** (what a player's screen doesn't show: the dev tab, and the hint of a pointer the lab never locks) */
+function clearScreen(): void {
+  document.querySelector<HTMLButtonElement>('#perf-ask:not(.hidden) .pa-later')?.click();
+  for (const id of ['look-hint', 'dev-tab']) document.getElementById(id)?.style.setProperty('display', 'none', 'important');
+}
+
+/** Where each effect is watched from its side, 45 degrees up: the blast at the pack, the box on the crossbow. */
+const CLOSE: Record<string, { ahead: number; high: number; distance: number }> = {
+  powderhead: { ahead: 6, high: 0.8, distance: 6.5 },
+  rattlebox: { ahead: 1.1, high: 1.3, distance: 2.6 },
+};
+
+/** `impl` cast at a still pack, its effect filmed close up from the side. */
+async function filmClose(lab: Lab, send: Send, impl: string, lines: string[], problems: string[]): Promise<void> {
+  const spot = CLOSE[impl], def = G.player.cls.skills.find((s) => s.impl === impl);
+  if (!spot || !def) throw new Error(`lab: crossbow: no close-up of ${impl}`);
+  await stand(lab, 'Crossbow', 'third', openSpot());
+  bindKnown(impl);
+  const hero = G.player, middle = hero.pos.clone().setY(0).addScaledVector(ahead(), 6);
+  const hud = document.getElementById('hud');
+  let hits = 0, index = 0;
+  const keep = await pack(lab, middle, PACK.length, () => { hits++; });
+  const aim = aimAt(middle), at = hero.pos.clone().addScaledVector(ahead(), spot.ahead);
+  at.y += spot.high;
+  const held = hero.skillAt(def.key)?.impl.channel ? FILM.held : FILM.tap;
+  await lab.step(30, () => ({ aim, sight: aim }), keep);
+  for (let f = 0; f * frameTime() < FILM.seconds; f++) {
+    const t = f * frameTime();
+    const down = t >= FILM.press && t < FILM.press + held;
+    await lab.step(1, () => ({ ...(down ? press(def.key) : {}), aim, sight: aim }), keep);
+    if (t + 1e-6 < index / 30) continue;
+    clearScreen();
+    // (its numbers and the bar are placed for the game's own camera, not this one)
+    clearFloaters();
+    hud?.style.setProperty('display', 'none', 'important');
+    const [{ canvas }] = lab.drawn(['leftHigh'], { at, distance: spot.distance });
+    await send(`${impl}-close`, index++, canvas.toDataURL('image/jpeg', 0.92).split(',')[1]);
+  }
+  hud?.style.removeProperty('display');
+  lines.push(`${impl}, close: ${index} frames, ${hits} hits`);
+  if (!hits) problems.push(`${impl}, close: struck nothing on film`);
+}
+
+/** The fight filmed: who comes, from how far ahead (m) and to which side. */
+const COMING: [EnemyId, number, number][] = [
+  // (husks and imps alone: a brute's lava lit the whole picture over the skill's own light)
+  ['husk', 10, -0.8], ['husk', 10.4, 0.7], ['husk', 11.4, 0], ['husk', 11.8, -1.5], ['husk', 14, 1.4], ['husk', 14.6, 0],
+  ['husk', 15, -1.4], ['imp', 15.6, 2.6], ['husk', 17, 0.8], ['husk', 17.4, -0.7], ['husk', 18, 2], ['imp', 18, -2.6]];
+const BATTLE = { seconds: 9, turn: 0.12 };
+
+/** `impl` used in a fight: foes with their own minds and lives come at him, Nockshot between its casts. */
+async function filmBattle(lab: Lab, send: Send, impl: string, lines: string[], problems: string[]): Promise<void> {
+  const def = G.player.cls.skills.find((s) => s.impl === impl);
+  if (!def) throw new Error(`lab: the ranger has no ${impl}`);
+  await stand(lab, 'Crossbow', 'third', openSpot());
+  bindKnown(impl);
+  const hero = G.player, side = new Vec3(Math.cos(FACING), 0, -Math.sin(FACING));
+  const channel = !!hero.skillAt(def.key)?.impl.channel;
+  const foes = COMING.map(([type, off, across]) =>
+    lab.spawnFoe(type, hero.pos.clone().setY(0).addScaledVector(ahead(), off).addScaledVector(side, across)));
+  await lab.until(() => foes.every((foe) => foe.spawning <= 0), 120, 'the foes never rose');
+  const aim = aimAt(foes[0].pos);
+  let index = 0;
+  for (let f = 0; f * frameTime() < BATTLE.seconds; f++) {
+    const t = f * frameTime();
+    const nearest = foes.filter((foe) => foe.alive).sort((a, b) => a.pos.distanceTo(hero.pos) - b.pos.distanceTo(hero.pos))[0];
+    if (nearest) aim.lerp(aimAt(nearest.pos), BATTLE.turn);
+    // (a tapped shot's key is let go every other frame; the channel is held while any foe stands)
+    const ready = (hero.cooldowns.get(impl) ?? 0) <= 0;
+    const key = channel || ready ? def.key : 'mouse0';
+    const down = !!nearest && t >= FILM.press && (channel || f % 2 === 0);
+    await lab.step(1, () => ({ ...(down ? press(key) : {}), aim, sight: aim }));
+    if (t + 1e-6 < index / 30) continue;
+    clearScreen();
+    const [{ canvas }] = lab.drawn(['third'], { fullFrame: true });
+    await send(`${impl}-battle`, index++, canvas.toDataURL('image/jpeg', 0.92).split(',')[1]);
+  }
+  const fell = foes.filter((foe) => !foe.alive).length;
+  lines.push(`${impl}, battle: ${index} frames, ${fell} of ${foes.length} foes fell`);
+  if (!fell) problems.push(`${impl}, battle: no foe fell on film`);
+}
+
 /** `impl` cast at a pack, each view's frames at 30 a second sent to `__labCrossbowFrame`. */
-async function film(lab: Lab, impl: string, views: ViewMode[], old: boolean, lines: string[], problems: string[]): Promise<void> {
-  const send = (window as Window & { __labCrossbowFrame?: (view: string, index: number, jpeg: string) => Promise<void> }).__labCrossbowFrame;
-  if (!send) throw new Error('lab: no film writer');
+async function film(lab: Lab, send: Send, impl: string, views: ViewMode[], old: boolean, lines: string[], problems: string[]): Promise<void> {
   const cls = G.player.cls, def = cls.skills.find((s) => s.impl === impl);
   if (!def) throw new Error(`lab: the ranger has no ${impl}`);
   const at = openSpot(), holds = def.holds;
   if (old) def.holds = undefined;
   for (const view of views) {
     await stand(lab, holds === 'bow' && !old ? 'Hunting Bow' : 'Crossbow', view, at);
-    document.querySelector<HTMLButtonElement>('#perf-ask:not(.hidden) .pa-later')?.click();
-    // (what a player's screen doesn't show: the dev tab, and the hint of a pointer the lab never locks)
-    for (const id of ['look-hint', 'dev-tab']) document.getElementById(id)?.style.setProperty('display', 'none', 'important');
+    clearScreen();
     bindKnown(impl);
     const hero = G.player, middle = hero.pos.clone().setY(0).addScaledVector(ahead(), 9);
     let hits = 0;
@@ -219,7 +303,15 @@ async function film(lab: Lab, impl: string, views: ViewMode[], old: boolean, lin
 export async function crossbowSkills(lab: Lab, options: CrossbowOptions): Promise<Report> {
   if (G.player.cls.id !== 'ranger') throw new Error('lab: crossbow needs --class ranger');
   const lines: string[] = [], problems: string[] = [];
-  if (options.film) for (const impl of options.film) await film(lab, impl, options.views, options.canary, lines, problems);
+  if (options.film) {
+    const send = (window as Window & { __labCrossbowFrame?: Send }).__labCrossbowFrame;
+    if (!send) throw new Error('lab: no film writer');
+    for (const impl of options.film) {
+      if (options.shots.includes('cast')) await film(lab, send, impl, options.views, options.canary, lines, problems);
+      if (options.shots.includes('close')) await filmClose(lab, send, impl, lines, problems);
+      if (options.shots.includes('battle')) await filmBattle(lab, send, impl, lines, problems);
+    }
+  }
   else {
     if (options.parts.includes('bar')) await barPart(lab, options.canary, lines, problems);
     if (options.parts.includes('tap')) await tapPart(lab, lines, problems);
