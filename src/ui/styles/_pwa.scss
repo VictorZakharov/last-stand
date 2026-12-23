@@ -17,6 +17,5 @@
 /* (a finger's height on touch: --ui zooms it, so the floor is over it) */
 body.touch #full-prompt .btn { min-height: calc(40px / var(--ui, 1)); }
 
-/* (the badge of each, `ui/popupLook.ts`: painted here only over the loading screen) */
-.pop-badge { display: inline-block; flex: none; width: 30px; height: 30px; box-sizing: border-box; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
-  background: radial-gradient(circle at 50% 60%, #7a3f12, #1a0d05 65%); }
+/* (the badge of each, seen here only over the loading screen: its picture is `paintPageBadge`'s, `ui/popupLook.ts`) */
+.pop-badge { display: inline-block; flex: none; width: 30px; height: 30px; background: center / contain no-repeat; }

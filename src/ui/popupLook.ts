@@ -72,6 +72,24 @@ function badge(element: Element, w: number, h: number): Painted {
   } };
 }
 
+/** pixels a px of a badge the page paints is drawn at: sharp at any scale the UI takes */
+const PAGE_BADGE_SHARP = 4;
+
+/** `card`'s badge painted on the page as the engine draws it, for a card the page paints itself (over the loading
+ *  screen, `toastSheet.ts`'s `overLoading`). */
+export function paintPageBadge(card: HTMLElement): void {
+  const element = card.querySelector<HTMLElement>('.pop-badge');
+  if (!element || element.style.backgroundImage) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = BADGE * PAGE_BADGE_SHARP;
+  // (drawn by the page itself: read back off the GPU it would wait behind the boot's compiles)
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) return;
+  context.scale(PAGE_BADGE_SHARP, PAGE_BADGE_SHARP);
+  badge(element, BADGE, BADGE).paint(context, PAGE_BADGE_SHARP);
+  element.style.backgroundImage = `url(${canvas.toDataURL()})`;
+}
+
 /** A card's title, in the pause menu's display face. */
 export const POPUP_TITLE: Pick<Rule, 'text'> = { text: { face: 'display', weight: 700, size: 16, spacing: 0.6,
   color: '#ffda91' } };

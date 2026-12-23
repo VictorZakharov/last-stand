@@ -1,6 +1,7 @@
-// `lab ui`'s `pauseAbandon` state (`../uiKit.ts` `Steps`): the pause menu's Abandon run, held through
-// (`../uiPause.ts`).
+// `lab ui`'s `pauseAbandon` state (`../uiKit.ts` `Steps`): the pause menu's Abandon run, clicked and
+// held through at smooth and slow frame rates (`../uiPause.ts`, `../uiAbandonHeld.ts`).
 import { ABANDON_CANARY, closePauseAbandon, openPauseAbandon, pauseAbandonChecked } from '../uiPause';
+import { FILL_CANARY } from '../uiAbandonHeld';
 import { asked, caught, runSetUp } from '../uiKit';
 import type { Steps } from '../uiKit';
 
@@ -15,7 +16,7 @@ const STATE: Steps = {
   inRun: true,
   open: (lab) => openPauseAbandon(lab, asked.canary),
   close: closeAbandoned,
-  check: (_canary, lab) => pauseAbandonChecked(lab),
-  canary: caught(ABANDON_CANARY),
+  check: (canary, lab) => pauseAbandonChecked(lab, canary),
+  canary: caught(ABANDON_CANARY, FILL_CANARY),
 };
 export default STATE;

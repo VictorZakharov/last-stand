@@ -303,7 +303,7 @@ export function initMenus(h: MenuHooks): void {
   bindColourPicker($('#hero-colour-settings'));
   const built = new Date(__BUILD__.time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   $('#pause .build-info').textContent = `Build ${__BUILD__.ref} · ${built}${import.meta.env.DEV ? ' (dev server)' : ''}`;
-  // held 2 s, never a click: a stray click or tap lost the run's spoils
+  // held, never a click: a stray click or tap lost the run's spoils
   holdToConfirm($('#btn-abandon'), { ms: ABANDON_HOLD_MS, hint: 'Hold to abandon', done: () => { sfx.click(); hooks.abandon(); } });
   document.querySelectorAll<HTMLElement>('[data-pause-tab]').forEach((b) => {
     b.onclick = () => { sfx.click(); choosePauseTab(b.dataset.pauseTab as PauseTab); };
@@ -2056,7 +2056,7 @@ function selectPausePage(tab: PauseTab): void {
 }
 
 /** how long Abandon run is held before it abandons (ms) */
-export const ABANDON_HOLD_MS = 2000;
+export const ABANDON_HOLD_MS = 1500;
 
 /** The time of day's slider and its value: the hour held, or Auto with the clock's hour. */
 function renderHourOption(): void {

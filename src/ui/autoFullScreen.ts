@@ -12,6 +12,7 @@
 import { readCookie, removeCookie, writeCookie } from '../core/cookies';
 import { sfx } from '../core/audio';
 import { input, lockLostWithin } from '../core/input';
+import { paintPageBadge } from './popupLook';
 
 /** the choice kept: 'off' once the player went back to the window from the prompt */
 export const AUTO_FULL_COOKIE = 'last-stand-auto-full-screen';
@@ -35,7 +36,9 @@ function wanted(force: boolean): boolean {
 const prompt = (): HTMLElement => document.getElementById('full-prompt')!;
 
 /** The prompt shown for `PROMPT_MS`, then gone (or at once if the page leaves full screen meanwhile). */
-function showPrompt(): void {
+export function showPrompt(): void {
+  // (asked for at the loading screen's first click, it's the page's to paint until that has gone)
+  paintPageBadge(prompt());
   prompt().classList.remove('hidden');
   clearTimeout(hideTimer);
   hideTimer = window.setTimeout(hidePrompt, PROMPT_MS);

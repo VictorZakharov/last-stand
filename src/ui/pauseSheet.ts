@@ -5,6 +5,7 @@
 // listened to by `menus.ts` and the tabs' modules as before; How to play (`#help`) shares the controls' help, and the
 // install dialog opens over it. Sizes are px of the lobby's scale.
 import { drawModal, finger, windowShare } from './modalSheet';
+import { holdShare } from './holdButton';
 import { mediaQuery, SHORT, TOUCH } from './controlsSheet';
 import { CONTROLS_HELP } from './controlsHelpSheet';
 import { COLOUR_PICKER } from './colourPickerSheet';
@@ -16,14 +17,15 @@ import { bindSwitches } from './pauseSwitch';
 import { engraving, statHeading } from './gearTrim';
 import { TABS } from './lobbySheet';
 import { accent } from './diagFrame';
+import { cut } from './bookArt';
 import { FRAME, HIGHLIGHT, INK, INK_DIM, WELL, WELL_LIT, alpha } from './kit/theme';
-import { now } from './kit/motion';
 import { measure } from './overlay/paint';
 import { SCROLL_BAR_LOOK } from './kit/scrollBar';
 import { drawnAt } from './kit/press';
 import { runsOnTheClock } from './kit/sheetDirty';
 import { uiScales } from './scale';
 import type { Painted, Sheet, SheetTree } from './kit/sheet';
+import type { PanelStyle } from '../engine/ui';
 
 /** CSS's `(max-width: 720px)`: the settings in one column, the title over the two buttons */
 export const NARROW = mediaQuery('(max-width: 720px)');
@@ -89,31 +91,45 @@ export function diamondRule(_element: Element, w: number, h: number): Painted {
   };
 }
 
-/** when each held button's hold began (s, the kit's clock) */
-const heldSince = new WeakMap<Element, number>();
 /** a hold's fill is painted again at this many steps across */
 const HOLD_STEPS = 60;
+/** a held button's hint: its text's size and line */
+const HINT_SIZE = 15 * 0.85;
+const HINT_LINE = 1.2;
 
-/** A held button's fill running across it as it's held (`.hold-btn.holding::before`, scaled across in `--hold-ms`). */
-function holdFill(element: Element, w: number, h: number): Painted | null {
-  if (!element.classList.contains('holding')) {
-    heldSince.delete(element);
-    return null;
-  }
-  if (!heldSince.has(element)) heldSince.set(element, now());
-  const holdMs = parseFloat((element as HTMLElement).style.getPropertyValue('--hold-ms')) || 2000;
-  const share = Math.min(1, ((now() - heldSince.get(element)!) * 1000) / holdMs);
+/** A button's box while it says to hold: the one it has (its `::after` lies over its label on the page). Sized to the
+ *  hint's smaller words, it shrank as it was let go and grew back as it was pressed. */
+function hintBox(element: Element): PanelStyle {
+  const box = drawnAt(element);
+  if (!box) return {};
+  const width = box.w / uiScales.ui, height = box.h / uiScales.ui;
+  const above = Math.max(0, (height - 2 - HINT_SIZE * HINT_LINE) / 2);
+  // (its basis too: in a narrow window the buttons share their row from none, and it was drawn with no width at all)
+  return { width, height, basis: width, minWidth: 0, grow: 0, padding: [above, 0] };
+}
+
+/** A held button's fill running across it as it's held and back once let go (`.hold-btn::before`), within the
+ *  button's own rim. */
+function holdFill(element: Element, w: number, h: number): Painted {
+  const share = holdShare(element);
   const step = Math.round(share * HOLD_STEPS);
-  if (share < 1) runsOnTheClock();
+  // (none of it yet as it's pressed: still to run)
+  if (share > 0 ? share < 1 : element.classList.contains('holding')) runsOnTheClock();
+  const rim = bevel(element, w, h);
+  if (!step) return rim;
   return {
     key: `hold ${step} ${w}x${h}`,
-    paint: (c) => {
+    paint: (c, scale) => {
+      rim.paint(c, scale);
       const across = (w * step) / HOLD_STEPS;
       const fill = c.createLinearGradient(0, 0, across || 1, 0);
       fill.addColorStop(0, 'rgba(255,140,90,.25)');
       fill.addColorStop(1, 'rgba(255,170,110,.55)');
       c.fillStyle = fill;
+      c.save();
+      c.clip(cut(w, h, 1, Math.min(5, h * 0.17)));
       c.fillRect(0, 0, across, h);
+      c.restore();
     },
   };
 }
@@ -231,9 +247,9 @@ const SHEET: Sheet = [
   } },
   { at: '.pb-title svg', box: { position: 'absolute', inset: 0 }, picture: () => [titleWidth(), titleWidth() / 5] },
   { at: '.pb-title .logo-glow', look: { opacity: 0.28 } },
-  { at: '.hold-btn.holding', paint: holdFill },
-  { at: '.hold-btn.hinting', says: (element) => (element as HTMLElement).dataset.hint ?? '',
-    text: { size: 15 * 0.85 } },
+  { at: '.hold-btn:is(.holding, .hinting)', paint: holdFill },
+  { at: '.hold-btn.hinting', says: (element) => (element as HTMLElement).dataset.hint ?? '', box: hintBox,
+    text: { size: HINT_SIZE, line: HINT_LINE, align: 'center', whole: false } },
   { at: '.pb-rule', box: () => ({ width: 420, maxWidth: '80%', height: 7, alignSelf: 'center',
     margin: SHORT() ? [-4, 0, 0, 0] : [-4, 0, 2, 0] }),
     paint: ruleLine },
