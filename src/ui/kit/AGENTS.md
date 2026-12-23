@@ -92,6 +92,8 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   without moving anything (`say`'s picture bleeds past its box by their reach); a ring drawn by `box-shadow: 0 0 0
   1px` is a panel round it with a border and a margin of -1 (`targetFrame.ts`); an empty `div` is no line, its margin
   kept (`say('')` drops the text: shown hidden, the frame's bar stood 4 px higher than main's).
+- **Words are drawn once a shadow** (`drawText`, `overlay/paint.ts`; `drawText.test.mjs` counts them): a second pass
+  over a shadow made them bolder than the page's own and cost as much again.
 - **Text is a label of the overlay's** (`overlay/layer.ts`'s `Label`, never shown in the world): painted into its
   atlas with the canvas as the world's labels are, painted again at a new ratio and moved on the GPU at a repack (its look written again, `Label.moves`),
   and its slot handed to the engine as the panel's picture. Its box is its text's line box, as the page's.
