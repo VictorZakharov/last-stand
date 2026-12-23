@@ -6,7 +6,7 @@ import { HOLD_FAULTS, heldBy, judgeHold } from '../page/holdJudge.ts';
 const TOLD = { name: 'played', holdMs: 1500, frameMs: 150 };
 /** held 900 ms, let go for 300, pressed again: whole at 2700 */
 const heardAtOnce = (at) => ({ at, heard: at });
-const TURNS = { presses: [600, 1800].map(heardAtOnce), lifts: [1500].map(heardAtOnce) };
+const TURNS = { asked: [600, 1500, 1800], presses: [600, 1800].map(heardAtOnce), lifts: [1500].map(heardAtOnce) };
 
 /** A play of `TURNS` drawn every 150 ms by `fillAt`, up to when it acted or `until`. */
 function playedAs(fillAt, acted, until = 3300) {
@@ -25,7 +25,7 @@ test('the hold grows as it is held, runs back once let go and goes on from there
 });
 
 test('a hold let go long enough runs back to none, never under it', () => {
-  const played = { frames: [], presses: [heardAtOnce(0)], lifts: [heardAtOnce(200)], acted: [] };
+  const played = { asked: [0, 200], frames: [], presses: [heardAtOnce(0)], lifts: [heardAtOnce(200)], acted: [] };
   assert.equal(heldBy(played, 1500, 1000).behind, 0);
 });
 
@@ -39,6 +39,15 @@ test('a lift the page hears a frame late may run on till it is heard, and no lon
   const judged = (until) => judgeHold({ ...playedAs(runsOn(until), [2705]), ...late }, TOLD).problems;
   assert.deepEqual(judged(1700), []);
   assert.ok(judged(1800 + 1)[0].includes(HOLD_FAULTS.fill));
+});
+
+test('a play that never let the button go, or let it go too late, is told of', () => {
+  const never = { ...playedAs(() => 0, [2100]), presses: [heardAtOnce(600)], lifts: [] };
+  assert.ok(judgeHold(never, TOLD).problems[0].includes(HOLD_FAULTS.apart));
+  const late = { ...playedAs(asHeld, [2705]), lifts: [heardAtOnce(1810)], presses: [600, 1811].map(heardAtOnce) };
+  assert.ok(judgeHold(late, TOLD).problems[0].includes('310 ms late'));
+  const actedFirst = { ...playedAs(() => 0, [700]), presses: [heardAtOnce(600)], lifts: [] };
+  assert.ok(!judgeHold(actedFirst, TOLD).problems.some((problem) => problem.includes(HOLD_FAULTS.apart)));
 });
 
 test('a fill gone as it is let go is caught', () => {

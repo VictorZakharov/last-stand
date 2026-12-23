@@ -3,6 +3,7 @@
 // `holdPlay.ts`'s, its steps the check's, `uiAbandonHeld.ts`).
 import { ABANDON_STEPS, abandonButton, abandoned, pausedInRun } from './uiAbandonHeld';
 import { playHold, type Hand } from './holdPlay';
+import { cameApart } from './holdJudge';
 import { webGpuPixels } from './pixels';
 import { boxOf, type Lab, type Pictured, type Report } from './lab';
 import { frameRect } from '../../../src/core/renderer';
@@ -11,6 +12,9 @@ export interface HoldFilmOptions {
   hand: Hand;
   frameMs: number;
   busy: boolean;
+  /** other words to try for its label and for what it says once let go early (the game's by default) */
+  label?: string;
+  hint?: string;
   /** the clip's frames a second */
   rate: number;
 }
@@ -19,6 +23,8 @@ export interface HoldFilmOptions {
 const ROUND = { left: 40, top: 30, right: 330, bottom: 40 };
 /** the band under it the hand's doings are written in (px of the picture) */
 const BAND = 46;
+/** frames for other words to be drawn */
+const WORDS_FRAMES = 10;
 /** how long the play lasts, and its last frame is shown for (ms) */
 const LASTS_MS = 5200;
 const LINGERS_MS = 900;
@@ -66,9 +72,14 @@ function framesOf(shots: Shot[], rate: number): Pictured[] {
   return frames;
 }
 
-export async function holdFilm(lab: Lab, { hand, frameMs, busy, rate }: HoldFilmOptions): Promise<Report> {
+export async function holdFilm(
+  lab: Lab, { hand, frameMs, busy, rate, label, hint }: HoldFilmOptions,
+): Promise<Report> {
   await pausedInRun(lab, hand);
   const button = abandonButton();
+  if (label) button.textContent = label;
+  if (hint) button.dataset.hint = hint;
+  await lab.step(WORDS_FRAMES);
   const box = boxOf(button);
   const shots: Shot[] = [];
   const seen = (at: number, held: boolean): void => {
@@ -76,7 +87,12 @@ export async function holdFilm(lab: Lab, { hand, frameMs, busy, rate }: HoldFilm
     shots.push({ at, png: shoot(box, `${(at / 1000).toFixed(1)} s   ${doing}`) });
   };
   const play = { hand, frameMs, busy, steps: ABANDON_STEPS, lasts: LASTS_MS };
-  const { acted, frames } = await playHold(lab, button, play, abandoned, seen);
-  const text = `${frames.length} frames of ${frameMs} ms, acted ${acted.map((at) => `${at.toFixed(0)} ms in`).join() || 'never'}`;
-  return { text, problems: acted.length ? [] : ['holdfilm: held through, the run was never left'], moments: framesOf(shots, rate) };
+  const played = await playHold(lab, button, play, abandoned, seen);
+  const { acted, frames } = played;
+  const apart = cameApart(played);
+  const problems = apart ? [`holdfilm: ${apart}`] : [];
+  if (!acted.length) problems.push('holdfilm: held through, the run was never left');
+  const when = acted.map((at) => `${at.toFixed(0)} ms in`).join() || 'never';
+  const text = `${frames.length} frames of ${frameMs} ms, acted ${when}`;
+  return { text, problems, moments: framesOf(shots, rate) };
 }

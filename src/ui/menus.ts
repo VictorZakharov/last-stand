@@ -304,7 +304,7 @@ export function initMenus(h: MenuHooks): void {
   const built = new Date(__BUILD__.time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   $('#pause .build-info').textContent = `Build ${__BUILD__.ref} · ${built}${import.meta.env.DEV ? ' (dev server)' : ''}`;
   // held, never a click: a stray click or tap lost the run's spoils
-  holdToConfirm($('#btn-abandon'), { ms: ABANDON_HOLD_MS, hint: 'Hold to abandon', done: () => { sfx.click(); hooks.abandon(); } });
+  holdToConfirm($('#btn-abandon'), { ms: ABANDON_HOLD_MS, hint: 'Hold to leave', done: () => { sfx.click(); hooks.abandon(); } });
   document.querySelectorAll<HTMLElement>('[data-pause-tab]').forEach((b) => {
     b.onclick = () => { sfx.click(); choosePauseTab(b.dataset.pauseTab as PauseTab); };
   });
@@ -2055,7 +2055,10 @@ function selectPausePage(tab: PauseTab): void {
   document.getElementById('pause')?.classList.toggle('news', tab === 'news');
 }
 
-/** how long Abandon run is held before it abandons (ms) */
+/** What the button out of a run says: alone it leads to the village (from the owner, of Abandon run: "to village and
+ *  hold to leave on hold"); in co-op out of the fight, the rest of it watched while a partner fights on. */
+export const LEAVE_LABEL = { alone: 'To Village', coop: 'Leave the run' };
+/** how long it's held before it acts (ms) */
 export const ABANDON_HOLD_MS = 1500;
 
 /** The time of day's slider and its value: the hour held, or Auto with the clock's hour. */
@@ -2136,7 +2139,7 @@ function fitPauseToPlay(force = false): void {
   if (abandon) {
     abandon.classList.toggle('hidden', !isRun || others);
     // (short beside the title: what it costs is its tooltip)
-    sayIfNew(abandon, coop ? 'Leave the run' : 'Abandon run');
+    sayIfNew(abandon, coop ? LEAVE_LABEL.coop : LEAVE_LABEL.alone);
   }
   // (Install is the lobby's: on a phone held sideways its row took 38 px of the pages' cell in a run)
   cachedPauseLinks?.classList.toggle('hidden', isRun);
