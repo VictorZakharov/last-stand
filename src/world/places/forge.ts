@@ -6,6 +6,7 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import {
   ANVIL, BELLOWS, BENCH, COAL, FORGE, FRAME, GRINDSTONE, HEARTH, LANTERNS, QUENCH, STOCK, SWORD_RACK,
 } from '../../data/forge';
+import { TRESTLES } from '../../data/swordPickup';
 import { seeThrough } from '../../core/seeThrough';
 import type { Obstacle } from '../../types';
 import { damp } from '../../util';
@@ -14,6 +15,7 @@ import { hearthSoot, layFloor, layHearth, layStack, layWalls, raiseFrame, raiseR
 import { Batch, forgeMats, type ForgeMats } from '../forgeKit';
 import { buildTools, type ForgeParts } from '../forgeTools';
 import type { PlaceKit } from '../placeKit';
+import { byTrestles, layTrestles } from '../trestles';
 
 /** The fire's light over what's round it: its colour, how far it reaches (m), how soft it is close to (m squared, in its
  *  decay, as the campfire's), and its strength by night and by day. It takes the place of one of the stair lamps' unlit
@@ -94,6 +96,8 @@ function solids(root: Node, { wall, M, obstacles }: PlaceKit): void {
   box(1.0, 1.1, 0.8, BELLOWS.x, BELLOWS.z, false);
   box(STOCK.half * 2, 0.8, STOCK.half * 2, STOCK.x, STOCK.z, false);
   box(SWORD_RACK.half * 2 + 0.2, SWORD_RACK.rail + 0.2, 0.24, SWORD_RACK.x, SWORD_RACK.z, false, SWORD_RACK.facing);
+  const [cx, cz] = byTrestles(0, 0);
+  box(0.72, 0.92, 1.12, cx, cz, false, TRESTLES.yaw - FORGE.facing);
   // the roof's two slopes, and the stack over them
   const { ridge, ridgeZ, eave, eaveFront, eaveBack } = FRAME;
   for (const z of [eaveFront, eaveBack]) {
@@ -157,6 +161,7 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   const trays = { wood: new Batch(0.7, 4805), metal: new Batch(1, 4806), stone: new Batch(1.2, 4807), hide: new Batch(1, 4808) };
   const water = seeThrough(new LitMaterial({ name: 'quenchWater', color: 0x10181c, roughness: 0.08, metalness: 0.2 }), 'prop');
   const parts = buildTools(root, M, trays, water);
+  layTrestles(trays.wood, trays.metal);
   root.add(stone.mesh(M.stone, 'forge stone'), stoneRoof.mesh(M.stoneRoof, 'forge roof'), wood.mesh(M.wood, 'forge frame'), woodRoof.mesh(M.woodRoof, 'forge rafters'),
     trays.wood.mesh(M.woodFree, 'forge wood'), trays.metal.mesh(M.metal, 'forge metal'), trays.stone.mesh(M.stoneFree, 'forge coal'));
   lanterns(root, kit);
@@ -166,7 +171,6 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   const fire = new ForgeFire(root, kit);
   const built: Forge = { root, mats: M, parts, fire, obstacles: kit.obstacles, step: null };
   forge.built = built;
-  kit.updaters.push((dt) => built.step?.(dt));
 }
 
 /** The forge built at once. */

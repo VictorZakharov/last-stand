@@ -188,9 +188,13 @@ let firstShop: OdoShop | null = null;
 /** The plan of the shop Odo stands in, once it's built (null before). */
 export const odoShop = (): OdoShop | null => firstShop;
 
-/** `buildOdo` a piece at a time (models/steps.ts), so the boot paints between them, as the scholar's is (#838). */
-export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
-  firstShop ??= shop;
+/** Himself, dressed, with nothing to do yet: his rig, his head, his hands, and how he speaks. His shop works him from
+ *  `odoSteps`; out of doors his errand does (world/odoErrand.ts). */
+export interface OdoFigure {
+  j: Joints; head: Head; handL: Hand; handR: Hand; parts: Mesh[]; add: Add; say(pose: SpeechPose): void;
+  gold: Material; iron: Material; quillMat: Material;
+}
+export function* odoFigure(): Generator<void, OdoFigure, undefined> {
   const kit = createKit(0xffc27a);
   const tex = (maps: ReturnType<typeof feltMaps>, ns = 1) => {
     const m = pbrMaterialMaps(maps, 1, ns);
@@ -233,6 +237,14 @@ export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
     who: 'odo', root: j.root, head: j.head, spot, hat: { pieces: hat, holds: hatHolds(spot.place) },
     body: { joints: j, hands: [handL, handR], sole: FEET.sole },
   });
+  return { j, spot, handL, handR, parts, add, worn, gold, iron, quillMat };
+}
+
+/** `buildOdo` a piece at a time (models/steps.ts), so the boot paints between them, as the scholar's is (#838). */
+export function* odoSteps(shop: OdoShop): Generator<void, Odo, undefined> {
+  firstShop ??= shop;
+  const { j, spot, handL, handR, parts, add, worn, gold, iron, quillMat } = yield* odoFigure();
+  const P = j.P;
 
   yield;
   // --- what he holds of his own: a coin from his scale, a quill as he writes (at no size while not held: a hidden mesh

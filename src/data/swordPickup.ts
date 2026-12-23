@@ -1,0 +1,36 @@
+// The swords' way from the forge to Odo's shop (world/swordPickup.ts): where the crate is packed, where the donkey stands
+// between times, the ways it and Odo go, all in the village's frame (x, z in m; yaw in rad about y, 0 facing +z).
+import type { Spot } from './village';
+
+export interface Place { x: number; z: number; yaw: number }
+
+/** the crate on its trestles, off the sword rack's outer end: its middle, its length's way, how high it stands on them */
+export const TRESTLES: Place & { high: number } = { x: 13.5, z: -18.0, yaw: -0.7, high: 0.6 };
+/** the donkey as it waits, its saddle over this: on the forge's left, its nose to the road, the cart's tail to the crate */
+export const WAITS: Place = { x: 12.62, z: -13.71, yaw: -0.1 };
+
+/** where Odo and the smith stand to talk, each facing the other */
+export const MEETS: { odo: Place; smith: Place } = {
+  odo: { x: 14.25, z: -16.25, yaw: 2.68 }, smith: { x: 14.65, z: -17.05, yaw: -0.464 },
+};
+
+/** out of the forge's yard east of its lamp, by the road, round the fountain's far side, down the west road, off it by the
+ *  campfire, and round before the shop to stand with the cart's tail to its door */
+export const TO_SHOP: readonly Spot[] = [
+  [12.62, -13.71], [12.7, -12.2], [13.3, -9.6], [13.7, -6.8], [12.6, -4.2], [9.8, -2.6], [6.6, -3.4], [3.4, -4.7], [0, -5.1], [-3.2, -4.3],
+  [-5.4, -1.9], [-7.6, 0.6], [-10.6, 2.2], [-13.4, 4.0], [-14.9, 6.6], [-14.9, 9.4], [-14.7, 11.4], [-15.6, 13.1], [-17.2, 13.2], [-18.7, 12.4],
+];
+/** home from it by the west road and the fountain's near side, up past the forge and round to the left */
+export const HOME: readonly Spot[] = [
+  [-18.7, 12.4], [-20.2, 11.2], [-21.0, 9.7], [-19.6, 7.6], [-16.4, 5.4], [-12.6, 3.3], [-8.8, 1.4], [-6.4, -0.9], [-4.4, -3.5], [-1.4, -5.0], [2.0, -5.0],
+  [5.2, -4.0], [8.6, -2.6], [12.2, -2.6], [14.8, -4.6], [16.2, -7.6], [16.5, -10.8], [16.2, -13.4], [14.9, -14.9], [13.4, -14.4], [12.78, -12.9], [12.76, -12.3],
+];
+/** how far it backs at the end of it, into its place (m) */
+export const BACKS = 1.4;
+
+/** Odo from his shop's foot to the donkey's head */
+export const ODO_COMES: readonly Spot[] = [
+  [-16.6, 13.6], [-14.6, 10.6], [-14.2, 6.6], [-11.4, 2.7], [-7.2, 0.4], [-5.0, -2.6], [-2.2, -4.5], [1.2, -4.8], [4.8, -3.8], [8.8, -2.3], [12.4, -2.6], [14.2, -5.4], [14.2, -9.4], [13.75, -11.9],
+];
+/** and from there up to the smith */
+export const ODO_NEARS: readonly Spot[] = [[13.95, -13.2], [14.2, -14.8]];

@@ -49,6 +49,7 @@ import { seatMet, seatPointed, seatStands, SIT_REACH, type Seat } from '../world
 import { chairsAt } from '../world/chessTable';
 import { flash, release, type LightSlot } from '../fx/lights';
 import { glowDoors } from './doorGlow';
+import { stepForge } from './smith';
 import { lampReachBy, lampsOut, lightLamp, placeLamps, type LampPlace } from '../core/lamps';
 import { bakeLampShadows } from '../world/lampAtlas';
 import { TRIAL } from './trialState';
@@ -734,6 +735,7 @@ export function tellSight(dt: number): void {
 /** The village's frame: what the hero is near and may use, his walk to an object, his casting (the yard alone), the
  *  names over the objects; nothing while the lobby isn't up. */
 export function updateVillage(dt = 0): void {
+  stepForge(dt);
   lightLamps(dt);
   tellSight(dt);
   hallInside(dt);

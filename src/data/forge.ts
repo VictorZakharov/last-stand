@@ -35,7 +35,7 @@ export const ANVIL = { x: -0.45, z: 1.8, top: 0.86 };
 export const QUENCH = { x: 0.62, z: 1.72, r: 0.33, high: 0.76, water: 0.68 };
 export const GRINDSTONE = { x: 2.2, z: 1.85, axle: 0.82, r: 0.36, thick: 0.11 };
 export const BENCH = { x: 2.72, z: -0.55, high: 0.88, long: 1.7, deep: 0.62, blocks: 0.062 };
-export const SWORD_RACK = { x: -2.75, z: 1.62, facing: 1.02, half: 0.78, rail: 1.36, slots: 5, gap: 0.27 };
+export const SWORD_RACK = { x: -2.75, z: 1.62, facing: 1.02, half: 0.78, rail: 1.36, slots: 6, gap: 0.25 };
 export const COAL = { x: -2.5, z: -1.5, half: [0.45, 0.62], high: 0.5 };
 export const BELLOWS = { x: 0.62, z: -1.5 };
 /** The bars waiting to be forged, stood in their crate by the hearth's west cheek, and the crate's half side and height. */
