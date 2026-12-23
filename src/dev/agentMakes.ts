@@ -189,7 +189,7 @@ export async function make(args: AgentStep): Promise<unknown> {
   const obstacles: Obstacle[] = [];
   const kit: MakeKit = {
     api: sceneApi, G, group,
-    scene: group, wall: G.arena.wall, M: G.arena.village.mats, obstacles, updaters,
+    scene: group, wall: G.arena.wall, M: G.arena.village.mats, obstacles, updaters, chimneys: [], hours: [],
     ground: (x, z) => G.arena.groundHeight(x, z),
     each: (fn) => { updaters.push(fn); },
   };

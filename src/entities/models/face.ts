@@ -877,6 +877,11 @@ const VARIANTS = {
   // Tobin Reed the stable hand: eighteen, sandy, all ears
   stablehand: { base: 'mage', F: { jaw: 40, chin: 9, brow: 0.8, browFwd: 4.5, browFrown: 0, browDrop: 1.5, eyeOpen: 3.6, noseLen: 48, noseW: 12.5, hollow: 0, earFlare: 0.42, iris: [0.3, 0.44, 0.34], neckCol: [51, 60] },
     L: { skin: [0.82, 0.62, 0.52], hair: [0.36, 0.24, 0.12], streak: [0.62, 0.46, 0.25], age: 0, folds: 0, brows: 0.75, freckles: 1, flush: 1.4 } },
+  // the blacksmith (entities/models/smith.ts), drawn to read as no one else in the village: from the ranger's skull, broader
+  // in the jaw and the nose, a heavy brow over dark eyes, deep brown skin, his head shaved, a full black beard with some
+  // grey at the chin. Not a hero's look: made only for the forge
+  forgeSmith: { base: 'ranger', F: { beardFull: 21, beardDepth: 7, beardLine: 13, beardUnder: -40, jaw: 57, noseW: 16, nosePro: 1.35, lips: 1.05, browFwd: 9, browDrop: 3.2, browFrown: 1.2, eyeOpen: 2.9, iris: [0.2, 0.12, 0.07] },
+    L: { skin: [0.45, 0.29, 0.21], hair: [0.07, 0.055, 0.048], streak: [0.12, 0.1, 0.09], beardHair: [0.085, 0.07, 0.062], grey: 0.12, age: 0.7, folds: 0.5, flush: 0.7, freckles: 0, brows: 1.2, stubble: 0, lipTint: 0.9, lipColor: [0.45, 0.27, 0.23], hairDrop: 6, templeDrop: 4, nape: 40, under: 0.9, contour: 0.6 } },
 } as const satisfies Record<string, { base: BaseFace; F: Partial<FaceShape>; L: Partial<FaceLook> }>;
 
 /** a face: a hero's own, or one of the other looks (`VARIANTS`) */
