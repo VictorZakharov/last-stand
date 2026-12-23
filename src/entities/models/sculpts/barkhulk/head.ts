@@ -74,17 +74,17 @@ export function nose(): Geometry {
 }
 
 /** The beard's body, for its locks to hang over: no longer than they hide from the side. */
-export function beardForm(form: BodyForm, j: Joints): void {
+export function beardForm(form: BodyForm, j: Joints, long = 1): void {
   const b = form.on(j.head, BEARD_ROOT);
-  b.hide(strand([[0, -0.08, 0.075], [0, -0.15, 0.1], [0, -0.22, 0.118]], [0.052, 0.034, 0.01]), 0.03);
+  b.hide(strand([[0, -0.08, 0.075], [0, -0.08 - 0.07 * long, 0.1], [0, -0.08 - 0.14 * long, 0.118]], [0.052, 0.034, 0.01]), 0.03);
   form.pair(j.head, j.head, (s) => {
-    s.hide(strand([[0.072, -0.055, 0.066], [0.066, -0.12, 0.09], [0.042, -0.18, 0.108]], [0.03, 0.02, 0.008]), 0.04);
+    s.hide(strand([[0.072, -0.055, 0.066], [0.066, -0.055 - 0.065 * long, 0.09], [0.042, -0.055 - 0.125 * long, 0.108]], [0.03, 0.02, 0.008]), 0.04);
   }, BEARD_ROOT);
 }
 
 /** Its locks of moss: three rows round the jaw, the middle's longest, and the moustache from under the nose out and down
- *  past the mouth. */
-export function beard(): Geometry {
+ *  past the mouth; `grown` as many times as long, `thick` as many times as wide. */
+export function beard(grown = 1, thick = 1): Geometry {
   const random = mulberry(23);
   const list: Lock[] = [];
   const row = (count: number, spread: number, low: number, out: number, long: number, wide: number): void => {
@@ -100,9 +100,9 @@ export function beard(): Geometry {
       });
     }
   };
-  row(26, 2.4, -0.17, 0.094, 0.17, 0.0125);
-  row(34, 2.8, -0.1, 0.11, 0.235, 0.0125);
-  row(40, 3.2, -0.056, 0.121, 0.24, 0.0125);
+  row(26, 2.4, -0.17, 0.094, 0.17 * grown, 0.0125 * thick);
+  row(34, 2.8, -0.1, 0.11, 0.235 * grown, 0.0125 * thick);
+  row(40, 3.2, -0.056, 0.121, 0.24 * grown, 0.0125 * thick);
   for (const side of [1, -1]) {
     for (let i = 0; i < 18; i++) {
       const t = i / 17;

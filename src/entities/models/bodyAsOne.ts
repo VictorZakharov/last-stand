@@ -30,8 +30,11 @@ import { setWholeGeometry } from './wholeGeometry';
 export const BODY_AS_ONE = tunable('bodyAsOne', { on: 1, unplaced: 1 });
 
 /** whether a body drawn as one goes coarse from afar as a hero does (`farDetail.ts`; 0: every triangle at any
- *  distance, to compare). From above, at a laptop's pixels on the lent 3060, a crowd's depth alone was 1.24 ms */
-export const FAR_FOES = tunable('farFoes', { on: 1 });
+ *  distance, to compare). From above, at a laptop's pixels on the lent 3060, a crowd's depth alone was 1.24 ms.
+ *  `bosses`: whether a boss does too (0: never). A foe's detail welds points up to 4 cm apart, a fraction of a pixel on
+ *  a husk; on a body 6 m tall and more, 11 m off and past it nearly always, it took a boss's knuckles, wrinkles and
+ *  veins, all it was carved with */
+export const FAR_FOES = tunable('farFoes', { on: 1, bosses: 0 });
 
 /** One kind's merge: its joints' inverse bind matrices, of a body's pieces the one hung on each rigid joint and
  *  the one whose material each scene slot takes, the side of each shadow-only caster slot, how many pieces a body has,
@@ -587,7 +590,7 @@ export function drawAsOne(body: CrowdBody): boolean {
   holderOf().add(...meshes);
   const unplaced = BODY_AS_ONE.unplaced ? pieces : [];
   for (const piece of unplaced) leaveUnplaced(piece);
-  const far = farDetail(meshes, true);
+  const far = farDetail(meshes, true, !!body.drawnWhole && !FAR_FOES.bosses);
   const reach = kind.reach + REACH_SLACK + SHADOW_MARGIN;
   const whole = kind.geometries;
   met.set(model.root, {

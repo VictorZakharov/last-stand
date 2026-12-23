@@ -19,7 +19,7 @@ import type { Model } from '../../../src/types';
 import type { ViewMode } from '../../../src/core/renderer';
 import { drawFrame } from './light';
 import { screenArea, type Lab, type Pictured, type Report, type Tile } from './lab';
-import { atEase, FRAMES, framedFrom, RIG_SHARERS, viewsOf, type Frame } from './foeFrames';
+import { atEase, BOSS_FRAMES, FRAMES, framedFrom, viewsOf, type Frame } from './foeFrames';
 import { copiesLines, copiesOf, copiesProblems } from './foeCopies';
 import { filmFoe } from './foeFilm';
 import { bytesOf, countsOf, shoot, studio, type Shot } from './studio';
@@ -69,7 +69,8 @@ const CLAY = new LitMaterial({ color: 0xa8a49c, roughness: 0.85 });
 
 /** The battleground a foe is met in, by its roster. */
 function biomeOf(id: EnemyId): BiomeId {
-  return BIOME_IDS.find((biome) => BIOMES[biome].pool(100).some(([foe]) => foe === id)) ?? 'crypt';
+  return BIOME_IDS.find((biome) => BIOMES[biome].pool(100).some(([foe]) => foe === id)
+    || BIOMES[biome].bosses.some((rung) => rung.id === id)) ?? 'crypt';
 }
 
 /** Foe `id`'s model standing at rest, a moment into its idle, facing +z. */
@@ -310,9 +311,9 @@ export async function foeLook(lab: Lab, options: FoeLookOptions): Promise<Report
   const wanted = options.foes.length ? options.foes : Object.keys(FRAMES);
   await lab.setup({});
   for (const id of wanted) {
-    const frame = FRAMES[id] ?? RIG_SHARERS[id];
+    const frame = FRAMES[id] ?? BOSS_FRAMES[id];
     if (!frame) {
-      const known = Object.keys({ ...FRAMES, ...RIG_SHARERS }).join(', ');
+      const known = Object.keys({ ...FRAMES, ...BOSS_FRAMES }).join(', ');
       throw new Error(`lab: foelook: no frame for ${id} (${known})`);
     }
     if (options.shots.includes('studio')) await inStudio(lab, id as EnemyId, frame, options, read);

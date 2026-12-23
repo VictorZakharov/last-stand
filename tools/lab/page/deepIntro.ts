@@ -16,10 +16,10 @@
 // and lights the way down before the intro as before round 24 (`INTRO_HOLD.lateCut`): both must be caught.
 import { holdToSkip, skipSaid, type SkipRead } from './sceneSkip';
 import type { Lab, Pictured, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { Vec3 } from './sceneApi.ts';
 import { letBrowserGo, untilOnBrowserTime } from './browserTurns';
 import { begin, kept, leave, type Seen } from './trialShots';
-import { intoChamber } from './trialTunnel';
 import { toVillage } from './village';
 import { shotFrame, shotFrameWrong } from './shotFrames';
 import { G } from '../../../src/state';

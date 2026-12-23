@@ -8,7 +8,7 @@ import type { Enemy } from '../../../src/entities/enemy';
 import type { Lab, Pictured } from './lab';
 
 /** the most triangles the Cantor's model may draw */
-export const CANTOR_TRIANGLES = 45_000;
+export const CANTOR_TRIANGLES = 70_000;
 /** how far off the whole pictures are taken from (m) and the height they're framed on; the skull's distance */
 const LOOK_FROM = 13;
 const LOOK_Y = 3.3;

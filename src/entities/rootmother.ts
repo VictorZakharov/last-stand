@@ -71,6 +71,7 @@ import { VINE, coilRound, layVine, liftVine, releaseFrom, type LyingVine } from 
 import { BRANCH_LENGTH, NO_SIZE } from './models/rootmother';
 import { CAGE, cageAt, cageDue, caged, tickCage } from './rootCage';
 import { burrowDue, burrowTo, riseSpot, spotNear, tickBurrow } from './rootBurrow';
+import { lightRootmother } from './rootLight';
 import {
   THROWS, aheadOf, branchFlight, hurl, hurlAt, rainAtAim, rainLater, rainOne, watchPaces, type Throw,
 } from './rootVolleys';
@@ -897,6 +898,7 @@ export function sporesAt(id: number, x: number, z: number, vx: number, vz: numbe
 // --- her phases (entities/bossKit.ts) ----------------------------------------------------------------------
 
 bossHooks('rootmother', {
+  frame: lightRootmother,
   enter(e, phase) {
     if (phase < 1) return;
     // (the first eruption soon: the change is felt; raging, her round from its start)

@@ -125,8 +125,11 @@ export async function portraits(lab: Lab, options: PortraitOptions): Promise<Rep
   const classId = G.player.cls.id;
   check(requestedClasses().length === 0, 'portraits downloaded before the picker or a choice needed them');
   check(portraitOf(G.player) === null, 'the default was not None');
+  // (the lab's own link: the dialog asks no server for its health. Shown first: a closed dialog's contents aren't
+  // written)
+  history.replaceState(null, '', `${location.pathname}?net=local`);
+  showRoot('coop', true);
   renderCoop();
-  element('#coop').classList.remove('hidden');
   const summary = element('#coop .portrait-picker summary');
   await lab.clickOn(summary);
   await realWait(0); // details dispatches toggle on the browser's clock, after the click.
@@ -174,7 +177,7 @@ export async function portraits(lab: Lab, options: PortraitOptions): Promise<Rep
   const menuHidden = element('#menu').classList.contains('hidden');
   const screen = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio };
   try {
-    element('#coop').classList.add('hidden');
+    showRoot('coop', false);
     showRoot('menu', false);
     setRootClass('hud', 'hidden', false);
     setRootClass('hud', 'lobby', false);
@@ -225,7 +228,7 @@ export async function portraits(lab: Lab, options: PortraitOptions): Promise<Rep
     await realWait(0);
     check(requestedClasses().includes(other), 'canary: another class download went unnoticed');
   }
-  element('#coop').classList.add('hidden');
+  showRoot('coop', false);
   savePortrait(classId, null);
   return {
     text: 'None at boot; enabled male image downloads on open; selection, partner rendering and clearing checked',

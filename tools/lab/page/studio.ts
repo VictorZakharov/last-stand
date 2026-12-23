@@ -76,7 +76,7 @@ function lightFrom(scene: World, camera: Camera): void {
 export function cameraOn(part: Box3, from: Vec3Tuple, up: Vec3Tuple = [0, 1, 0],
   fov = STUDIO_FOV): PerspectiveCamera {
   const frame = frameRect();
-  const camera = new PerspectiveCamera(fov, frame.width / frame.height, 0.01, 50);
+  const camera = new PerspectiveCamera(fov, frame.width / frame.height, 0.01, 120);
   const centre = part.getCenter(new Vec3());
   const size = part.getSize(new Vec3());
   const tall = Math.tan(Maths.degToRad(fov / 2));

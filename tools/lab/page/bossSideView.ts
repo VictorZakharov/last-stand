@@ -84,9 +84,10 @@ const RAKE = { toward: 0.45, high: 0.6, intensity: 90, distance: 9, color: 0xfff
  * tufts at a man's eye hid the hooves and roots where they meet the earth); the floor and all else as the game has it.
  * With `rake`, a light of the pool (`fx/lights.ts`, the scene's count of lights kept) is held low between the camera
  * and the path for the strip alone: the Rootmother's dark roots on the dark earth showed no step without it. A share
- * of it (`rake` a number) for a paler body: whole, it burnt a husk's bones out.
+ * of it (`rake` a number) for a paler body: whole, it burnt a husk's bones out. `size` the body's, a man's 1: the lamp
+ * stands as many times further off a larger one, as high and as far-reaching for it, and as bright on it.
  */
-export function holdSideView(view: SideView, rake: boolean | number = false): void {
+export function holdSideView(view: SideView, rake: boolean | number = false, size = 1): void {
   before ??= { clean: document.body.classList.contains(CLEAN), grass: markedShown('grass') };
   setFreeCam(true);
   if (!freeCamOn()) throw new Error('lab: the free camera never came on (a dev build has it)');
@@ -97,8 +98,9 @@ export function holdSideView(view: SideView, rake: boolean | number = false): vo
   placeFreeCam(view.pos, Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)));
   if (rake && !raking) {
     const at = view.look.clone().lerp(view.pos, RAKE.toward);
-    at.y = groundHeight(at.x, at.z) + RAKE.high;
-    raking = flash({ ...RAKE, intensity: RAKE.intensity * Number(rake), pos: at, life: 1, hold: Infinity });
+    at.y = groundHeight(at.x, at.z) + RAKE.high * size;
+    const intensity = RAKE.intensity * Number(rake) * size * size;
+    raking = flash({ ...RAKE, intensity, distance: RAKE.distance * size, pos: at, life: 1, hold: Infinity });
   }
 }
 

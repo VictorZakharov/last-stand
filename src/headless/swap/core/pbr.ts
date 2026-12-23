@@ -16,10 +16,13 @@ const blank = (): Real.PBRData => ({
 const NAMES = [
   'cobblestone', 'ashlar', 'flagstone', 'marble', 'slate', 'rock', 'granite', 'limestone', 'moss', 'grunge', 'wood',
   'boards', 'hammered', 'burlap', 'forestFloor', 'soil', 'bark', 'leather', 'oiled', 'skin', 'wool', 'felt', 'mail',
-  'cloth', 'steel', 'fur', 'bowWood', 'face', 'driedHide', 'shale', 'herringbone', 'lavaCrust',
+  'cloth', 'steel', 'fur', 'bowWood', 'face', 'driedHide', 'shale', 'herringbone', 'lavaCrust', 'charcoal',
+  'rootWood', 'needles', 'floorboards', 'limewash',
 ] as const satisfies readonly Real.RecipeName[];
+/** no recipe left out: one missing here is no function to the first room that builds what wears it */
+const ALL: Exclude<Real.RecipeName, typeof NAMES[number]> extends never ? true : never = true;
 
-export const RECIPES = Object.fromEntries(NAMES.map((name) => [name, blank])) as unknown as typeof Real.RECIPES;
+export const RECIPES = Object.fromEntries((ALL ? NAMES : []).map((name) => [name, blank])) as unknown as typeof Real.RECIPES;
 export const recipeKey: typeof Real.recipeKey = (name, args) => `${name}(${args.join(',')})`;
 export const photosFor: typeof Real.photosFor = async () => undefined;
 /** nothing made ahead: the server has no loading workers */

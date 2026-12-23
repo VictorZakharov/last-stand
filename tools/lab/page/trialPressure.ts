@@ -8,8 +8,9 @@ import { makeItem } from '../../../src/loot/items';
 import { mulberry } from '../../../src/util';
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { toVillage } from './village';
-import { begun, foesOf, intoChamber, standBefore, type Seen } from './trialFight';
+import { begun, foesOf, standBefore, type Seen } from './trialFight';
 
 const lane = new Vec3(-4, 0, 13);
 const FPS = 60;

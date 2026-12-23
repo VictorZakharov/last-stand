@@ -1,7 +1,7 @@
 // Which way a mesh's faces point (page/windingParts.ts): a mesh split into its parts, each part's signed volume.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { facingOf, partsOf } from '../page/windingParts.ts';
+import { facingOf, isLining, partsOf } from '../page/windingParts.ts';
 
 /** a unit cube's corners, and its twelve triangles wound to face out */
 const CUBE = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1];
@@ -61,4 +61,41 @@ test('a flat card is open: neither way', () => {
   const card = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0];
   const [part] = partsOf(card, [0, 1, 2, 0, 2, 3]);
   assert.equal(facingOf(part), 'open');
+});
+
+/** a shallow bowl of `cells` by `cells`, its hollow up, its faces up into it */
+function bowl(cells) {
+  const positions = [];
+  const index = [];
+  for (let x = 0; x <= cells; x++) {
+    for (let y = 0; y <= cells; y++) {
+      const [across, along] = [x / cells - 0.5, y / cells - 0.5];
+      positions.push(across, along, across * across + along * along);
+      if (x === cells || y === cells) continue;
+      const at = x * (cells + 1) + y;
+      const next = at + cells + 1;
+      index.push(at, next, at + 1, next, next + 1, at + 1);
+    }
+  }
+  return [positions, index];
+}
+
+test('a bowl of many quads faces one way on the whole: a sheet, whichever way its hollow looks', () => {
+  const [positions, index] = bowl(12);
+  const [up] = partsOf(positions, index);
+  assert.ok(up.openEdges < 0.25 * up.edges, `${up.openEdges} of ${up.edges}`);
+  assert.ok(up.net > 0.7, `${up.net}`);
+  assert.equal(facingOf(up), 'open');
+  assert.equal(facingOf(partsOf(positions, turned(index))[0]), 'open');
+});
+
+test('an open sleeve wound in within a part wound out is its lining, a closed one or one on its own is not', () => {
+  const inner = CUBE.map((value) => 0.05 + value * 0.9);
+  const whole = turned(CUBE_OUT).map((corner) => corner + 8);
+  const [outer, lining] = partsOf([...CUBE, ...inner], [...CUBE_OUT, ...whole.slice(6)]);
+  assert.equal(facingOf(lining), 'in');
+  assert.equal(isLining(lining, [outer, lining]), true);
+  assert.equal(isLining(lining, [lining]), false);
+  const [shell, closed] = partsOf([...CUBE, ...inner], [...CUBE_OUT, ...whole]);
+  assert.equal(isLining(closed, [shell, closed]), false);
 });

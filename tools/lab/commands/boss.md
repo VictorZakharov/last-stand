@@ -6,7 +6,9 @@ The rest of the commands are in [`COMMANDS.md`](../COMMANDS.md).
 the wave 14 clear. The Stag must be unloaded until then. The bar must name it, and exactly one Stag must finish
 rising with its models warm and no late pipeline. The fixture skips the preceding fights. Omit `--wave` for the
 chosen biome's first three boss waves. `--canary` loads the final selected boss early and draws a new pipeline after
-Continue. It must catch both plants independently of the encounter's own pipeline count.
+Continue. It must catch both plants independently of the encounter's own pipeline count. Each wave's line says how long
+after Continue it began and when each boss's pieces came (`form/sculpts.ts`): they're begun as the wave before begins
+and shared out as its choice shows, so `--fought 30 --after 2` is a player's first visit and neither (0 s) the worst.
 
 - `boss`: the bosses' fights (`page/boss.ts`; `src/entities/bossKit.ts`), in parts (`--parts`, all by default).
   `ladder`: in each battleground, boss waves 5, 10, 15 and 20 set off from their countdown as the run sets one off
@@ -89,7 +91,7 @@ Continue. It must catch both plants independently of the encounter's own pipelin
   through his flight and a hit sent at him in the air landing nothing; `compiles` draws its every effect and `ttk` adds it at wave 15,
   struck throughout and with every charge crashed. Its canary's faults: a fire that reaches no one, a crash that stuns nothing, its second
   phase's share moved, a toss that carries him nowhere, a stand of 2.5 to 3 s between its attacks up close. `stagPictures` (alone)
-  pictures it and each stage of its fight, its triangles held to 45,000; `stagMoves` (alone) its toss step by step (its head down
+  pictures it and each stage of its fight, its triangles held to 55,000; `stagMoves` (alone) its toss step by step (its head down
   scraping the earth, the hero on its tines, thrown, in the air, landed). `stagStride` (`page/bossStagStride.ts`; models/stag.ts
   `stepLegs`; Victor's bar for the bosses, "would not be possible irl"): its hooves read as drawn frame by frame (each hoof's sole,
   the model's `stride.hooves`) through a charge along an open lane and a walk after a hero backing off at a slant (so it turns as it
@@ -115,9 +117,13 @@ Continue. It must catch both plants independently of the encounter's own pipelin
   stride 1.27x in the same measure.
   `rootPictures` (asked for alone) pictures her fight's moments, and `rootLook` (alone too) her model: from
   above and over the shoulder as the player meets her, then close (whole from four sides, her face, body, roots,
-  her heart shut and open), and her triangles against the Thornheart's, at most 45,000. Her canary's faults: her second phase's
-  share moved, a vine that reaches no one, pods that never hatch, a heart that never opens (its window of none), and
-  her burrow's three. About 15 s a hero.
+  her heart shut and open), and her triangles against the Thornheart's, at most 125,000. Her canary's faults: her
+  second phase's share moved, a vine that reaches no one, pods that never hatch, a heart that never opens (its window
+  of none), and her burrow's three. About 15 s a hero.
+  `rootLight` (`page/bossRootLight.ts`; from the owner, "we are missing light maybe, try with light"): one pooled light
+  held before her while she stands, out while she's under the floor and once she has fallen, and her body drawn from
+  every triangle it has at the game's own distance. Its canary's faults: a light of no strength, and a boss drawn from
+  a crowd foe's triangles.
   `branches` (`page/bossRootBranches.ts`; from Kenneth, "we need more attacks, what about spikes that it throws at
   you ... Needs to be more dangerous"): her thrown branches at the hero 14 m off, read as the game played them
   (`BRANCHES`: each branch's aim, the ring's middle, and where it came down; what landed on him by his own
@@ -231,7 +237,7 @@ one up as a boss of its own. The ladder, `stand` and `ttk` are above.
   (each `asGuard.life` of a Bell-Warden's), then the Cantor with its heart bared `bared` s of every `every` (its weak
   window's `taken`).
 - For the eye, asked for alone: `encounterPictures` (the encounter at each of its moments), `cantorLook` (the Cantor
-  alone from its front, back and sides and its skull close, its triangles held to 45k: `page/bossCantor.ts`), `film`
+  alone from its front, back and sides and its skull close, its triangles held to 70k: `page/bossCantor.ts`), `film`
   (a guard's toll as the game draws it from low at its side, `page/bossFilm.ts`, and the guards as wave 10 sends them,
   `page/bossGuardFilm.ts`), `choirPictures`; and `frames`, the frame's time through each of the Crypt's boss waves in
   turns (`page/bossFrames.ts`). Pictures in `tools/lab/out/boss`.

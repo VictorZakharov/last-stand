@@ -135,7 +135,8 @@ function stakeFaults(s: Stake, all: Stake[]): string[] {
   return faults;
 }
 
-/** The hero stood beside stake `s` `BESIDE_FOR` s: his hurts. */
+/** The hero stood beside stake `s` `BESIDE_FOR` s: the hurts it gave him. (The stag goes on with its fight meanwhile:
+ *  its hooves and its phase's embers were counted with them, and read as the stake burning him too often.) */
 async function besideStake(lab: Lab, s: Stake): Promise<Hurt[]> {
   const hero = G.player, hurts: Hurt[] = [];
   const at = new Vec3(s.x + STAG.shed.stake + STAG.shed.touch * 0.5 + hero.radius, 0, s.z);
@@ -145,7 +146,7 @@ async function besideStake(lab: Lab, s: Stake): Promise<Hurt[]> {
     hero.place(at, hero.facing);
     return {};
   }));
-  return hurts;
+  return hurts.filter((hurt) => hurt.type === 'fire' && hurt.from?.x === s.x && hurt.from?.z === s.z);
 }
 
 /** Up close after the shed: the hero kept `CLOSE` m before it `CLOSE_FOR` s, the close attacks it made. */

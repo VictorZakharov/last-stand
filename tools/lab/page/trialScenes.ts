@@ -9,9 +9,10 @@
 // the camera smooth, the Deep's way out reading Ascend, the way back after it; skipped by E held it ends and the way
 // back begins. Each is pictured at its shots. `--canary` leaves the cuts unmarked: both must be caught.
 import type { Lab, Pictured, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { cameraCanary, cameraFrames, cameraMotion, cameraSaid, cameraWrong, type CameraMotion } from './cutsceneCamera';
 import { holdToSkip } from './sceneSkip';
-import { backInChamber, begun, hiddenNow, intoChamber, kept, standBefore, type Seen } from './trialFight';
+import { backInChamber, begun, hiddenNow, kept, standBefore, type Seen } from './trialFight';
 import { toVillage } from './village';
 import { G } from '../../../src/state';
 import { drawnCanvas } from './pixels';

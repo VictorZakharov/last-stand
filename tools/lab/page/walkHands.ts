@@ -10,17 +10,13 @@
 // each must be caught.
 import { Ray, Triangle, Vec3, type Mesh, type Node } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { isShown, meshLabeller, placeVertices } from './geometry';
-import { holdThroughDoor } from './housesDoor';
-import { DOOR_FRAMES, stand } from './houses';
 import { toVillage } from './village';
 import { G } from '../../../src/state';
-import { villageObject } from '../../../src/game/village';
-import { acceptTrials, openRuins, trialsOf } from '../../../src/game/trialsQuest';
 import { curlOf, RELAXED_CURL } from './sceneHands';
 import type { Hand } from '../../../src/entities/models/hands';
 import { holdChamberWake } from '../../../src/game/chamberWake';
-import { CRACK, TRIALS_WAVE } from '../../../src/data/sunkenTrials';
 import { builtRoom } from './roomFrame';
 
 /** Its canaries: the right hand pushed into his thigh, the left shut in a fist. */
@@ -65,19 +61,6 @@ interface HandRead {
   least: number; at: number; point: string; mesh: string; curlLeast: number; curlMost: number;
   /** the least room in each of the timeline's windows (m) */
   windows: number[];
-}
-
-/** Down the sunken stair into the chamber, still asleep, as `lab chamberwake` goes. */
-async function intoChamber(lab: Lab): Promise<void> {
-  G.profile.records.bestWave = TRIALS_WAVE;
-  Object.assign(trialsOf(), { started: false, found: false, touched: false, done: false, key: false, open: false });
-  acceptTrials();
-  openRuins();
-  const crack = villageObject('crack');
-  if (!crack) throw new Error('lab: walkhands: the village has no stair');
-  await stand(lab, crack.stand, CRACK.facing + Math.PI);
-  await holdThroughDoor(lab, crack, [], null);
-  await lab.until(() => G.arena.room === 'trials', DOOR_FRAMES, 'the stair never took him down');
 }
 
 /** His shown meshes that aren't his arms' or hands' (the clothes and the body a hand may go into), with their labels. */
@@ -275,7 +258,7 @@ export async function walkHands(lab: Lab, options: WalkHandsOptions): Promise<Re
   const problems: string[] = [];
   const moments: Pictured[] = [];
   try {
-    await intoChamber(lab);
+    await intoChamber(lab, { awake: false });
     const read = await readWalk(lab, options.canary, moments);
     judged('R', read.R, lines, problems);
     judged('L', read.L, lines, problems);

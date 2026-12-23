@@ -19,6 +19,14 @@ const wind = (b: Brush, strands: Shape[], blend = 0.0035): void => wound(b, stra
 /** the hollow its sap glows in, in its chest's space: its middle and its half sizes */
 export const HOLLOW = { at: [0, -0.06, 0.215] as Vec3Tuple, half: [0.092, 0.125, 0.09] as Vec3Tuple };
 
+/** What a giant of roots has of its own: its head, the hollow in its chest, and its feet. */
+export interface TreeLook {
+  head(form: BodyForm, j: Joints): void;
+  hollow(form: BodyForm, j: Joints): void;
+  foot(b: Brush): void;
+  trueSize?: boolean;
+}
+
 function trunk(form: BodyForm, j: Joints): void {
   const hips = form.on(j.hips, WOOD).hide(ellipsoid(0, 0.02, 0, 0.215, 0.14, 0.165), 0.03);
   wind(hips, basket([0, 0.03, 0], [0.275, 0.2, 0.22], { count: 11, turns: 0.32, low: -0.85, high: 0.9, r: 0.046 }));
@@ -35,11 +43,17 @@ function trunk(form: BodyForm, j: Joints): void {
       strand(smoothed([[0.36, 0.1, 0.06], [0.26, 0.0, 0.185], [0.12, -0.12, 0.225], [0.03, -0.2, 0.205]], 3), [0.052, 0.034]),
       strand(smoothed([[0.3, 0.2, -0.17], [0.14, 0.06, -0.27], [-0.02, -0.12, -0.24]], 3), [0.056, 0.042]),
     ], 0.012);
-    // the lips of its hollow
+  }, WOOD);
+  form.on(j.neck, WOOD).hide(strand([[0, -0.08, -0.16], [0, 0.03, -0.02]], [0.16, 0.13]), 0.05);
+}
+
+function hollowOf(form: BodyForm, j: Joints): void {
+  form.pair(j.chest, j.chest, (b) => {
+    // its lips
     b.in(PALE).hide(strand(smoothed([[0, 0.047, 0.232], [0.07, 0.015, 0.232], [0.098, -0.082, 0.222], [0.07, -0.182, 0.205], [0, -0.212, 0.198]], 4), [0.021, 0.027]), 0.012);
   }, WOOD);
-  chest.cut(ellipsoid(...HOLLOW.at, ...HOLLOW.half), 0.012).stain(ellipsoid(0, HOLLOW.at[1], 0.14, 0.096, 0.131, 0.062), INSIDE, 0.012);
-  form.on(j.neck, WOOD).hide(strand([[0, -0.08, -0.16], [0, 0.03, -0.02]], [0.16, 0.13]), 0.05);
+  form.on(j.chest, WOOD).cut(ellipsoid(...HOLLOW.at, ...HOLLOW.half), 0.012)
+    .stain(ellipsoid(0, HOLLOW.at[1], 0.14, 0.096, 0.131, 0.062), INSIDE, 0.012);
 }
 
 function arm(form: BodyForm, shoulder: Node, elbow: Node, hand: Node, side: 1 | -1): void {
@@ -61,7 +75,7 @@ function arm(form: BodyForm, shoulder: Node, elbow: Node, hand: Node, side: 1 | 
   });
 }
 
-function leg(form: BodyForm, thigh: Node, knee: Node, ankle: Node, side: 1 | -1): void {
+function leg(form: BodyForm, thigh: Node, knee: Node, ankle: Node, side: 1 | -1, foot: TreeLook['foot']): void {
   form.sided(thigh, side, WOOD, (b) => {
     b.hide(strand([[0, 0, 0], [0.004, -0.4, 0]], [0.112, 0.09]), 0.02);
     wind(b, braid({ along: [[-0.01, 0.06, 0], [0.012, -0.17, 0.012], [0.004, -0.42, 0.006]], radii: [0.158, 0.17, 0.138], count: 7, turns: 0.48, thick: 0.33 }));
@@ -70,7 +84,7 @@ function leg(form: BodyForm, thigh: Node, knee: Node, ankle: Node, side: 1 | -1)
     b.hide(ellipsoid(0, 0.0, 0.04, 0.105, 0.095, 0.09), 0.03).hide(strand([[0, 0, 0], [0, -0.38, 0]], [0.09, 0.088]), 0.02);
     wind(b, braid({ along: [[0.004, 0.04, 0.01], [0.008, -0.16, -0.012], [0, -0.38, 0]], radii: [0.138, 0.142, 0.125], count: 7, turns: 0.5, from: 0.15, thick: 0.33 }));
   });
-  form.sided(ankle, side, WOOD, footOf);
+  form.sided(ankle, side, WOOD, foot);
 }
 
 const TOES = { skin: WOOD, joint: PALE, nail: NAIL };
@@ -86,15 +100,20 @@ function footOf(b: Brush): void {
   b.cut(ellipsoid(0, -8.1, 0, 14, 8, 14), 0.004);
 }
 
-export function barkhulkForm(j: Joints, bones: Node[]): BodyForm {
+const HULK: TreeLook = { head: headOf, hollow: hollowOf, foot: footOf };
+
+/** A giant of roots on the joints `j` (the Hulk; the Elder Thornheart, bosses/thornheart/body.ts). */
+export function treeForm(j: Joints, bones: Node[], look: TreeLook = HULK): BodyForm {
   const form = new BodyForm(j.root, bones);
   form.size = 1.6;
-  headOf(form, j);
+  form.trueSize = look.trueSize ?? false;
+  look.head(form, j);
   trunk(form, j);
+  look.hollow(form, j);
   arm(form, j.shoulderL, j.elbowL, j.handL, 1);
   arm(form, j.shoulderR, j.elbowR, j.handR, -1);
-  leg(form, j.thighL, j.kneeL, j.ankleL, 1);
-  leg(form, j.thighR, j.kneeR, j.ankleR, -1);
+  leg(form, j.thighL, j.kneeL, j.ankleL, 1, look.foot);
+  leg(form, j.thighR, j.kneeR, j.ankleR, -1, look.foot);
   const coarse = noise3(41);
   const fine = noise3(59);
   const [head] = atRest(j.root, j.head);

@@ -9,10 +9,10 @@
 // under the cave music's peak at the music's, and the heap's old sound going down must be gone (`rubbleSounds.down`).
 // Its canary lands every mark a quarter second late, which every moment must catch.
 import type { Lab, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { realWait } from './lab';
 import { letBrowserGo } from './browserTurns';
 import { begin, kept, leave, type Seen } from './trialShots';
-import { intoChamber } from './trialTunnel';
 import { toVillage } from './village';
 import { G } from '../../../src/state';
 import { CAVE } from '../../../src/data/music';

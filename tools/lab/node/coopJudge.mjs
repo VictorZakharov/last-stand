@@ -850,15 +850,14 @@ const STUN_FRAMES = 72;
 const STUN_SHARE = 0.9;
 
 /** How each screen shows the guest held by the bombs: the frames his own game has him stunned, the frames the host's
- *  copy of him is, the host's own, and the hurts he took while held. */
+ *  copy of him is, the host's own, and the attacks that hurt him while held. */
 function stunsOf(host, guest) {
   const count = (samples, read) => samples.filter((sample) => sample.belt && read(sample.belt)).length;
-  const sum = (samples, read) => samples.reduce((total, sample) => total + (sample.belt ? read(sample.belt) : 0), 0);
   return {
     guestOwn: count(guest, (belt) => belt.stunned),
     hostCopy: count(host, (belt) => belt.partnerStunned),
     hostOwn: count(host, (belt) => belt.stunned),
-    heldHurts: sum(guest, (belt) => belt.heldHurts ?? 0),
+    heldBy: guest.flatMap((sample) => sample.belt?.heldBy ?? []),
   };
 }
 
@@ -927,13 +926,15 @@ function describeBelt(host, guest) {
   const wantedHeld = bombs * STUN_FRAMES * STUN_SHARE;
   const line3 = `belt: ${bombs} bomb(s) on the guest: stunned ${stuns.guestOwn} frames on his own screen, his copy `
     + `${stuns.hostCopy} on the host's (each stun ${STUN_FRAMES}); the host stunned ${stuns.hostOwn}; hurt `
-    + `${stuns.heldHurts} times while held`;
+    + `${stuns.heldBy.length} times while held`;
   if (bombs && stuns.guestOwn < wantedHeld) problems.push(`the guest stunned ${stuns.guestOwn} frames by ${bombs} bomb(s)`);
   if (stuns.hostCopy < stuns.guestOwn * STUN_SHARE) {
     problems.push(`the guest's copy stunned ${stuns.hostCopy} frames on the host's screen, his own ${stuns.guestOwn}`);
   }
   if (stuns.hostOwn) problems.push(`the host, far off, stunned ${stuns.hostOwn} frames`);
-  if (stuns.heldHurts) problems.push(`the guest hurt ${stuns.heldHurts} times while a stun held him`);
+  if (stuns.heldBy.length) {
+    problems.push(`the guest hurt ${stuns.heldBy.length} times while a stun held him (${[...new Set(stuns.heldBy)].join(', ')})`);
+  }
   return { line: `${line}\n  ${line2}\n  ${line3}`, problems };
 }
 
@@ -1040,8 +1041,8 @@ function describeRootCage(host, guest) {
 const RISE_APART = 0.05;
 const SINK_LAG = 30;
 const DEPTH_APART = 0.5;
-/** her depth wholly under the floor (m: `ROOTMOTHER.burrow.depth`'s 8, less a hair) */
-const DEEPEST = 7.99;
+/** how near her deepest she counts as wholly under the floor (m) */
+const DEEPEST_WITHIN = 0.01;
 
 /**
  * The Rootmother's burrow on both screens (`rootburrow`): her sink seen on each (the first frame she's under the
@@ -1059,6 +1060,7 @@ function describeRootBurrow(host, guest) {
   const last = (samples) => [...samples].reverse().find((sample) => sample.burrow?.to)?.burrow;
   const hostTo = last(host)?.to, guestTo = last(guest)?.to;
   const apart = hostTo && guestTo ? distance(hostTo, guestTo) : Infinity;
+  const deepest = Math.max(...host.map((sample) => sample.burrow?.depth ?? 0)) - DEEPEST_WITHIN;
   let off = 0, compared = 0, openHost = 0, openGuest = 0;
   for (let frame = hostSank; frame < host.length; frame++) {
     const own = host[frame].burrow, copy = guest[frame + lag]?.burrow;
@@ -1066,8 +1068,8 @@ function describeRootBurrow(host, guest) {
     compared++;
     if (Math.abs(own.depth - copy.depth) > DEPTH_APART) off++;
     // (wholly under, at her depth: rising, she may be struck as she comes up)
-    if (own.depth >= DEEPEST && !own.proof) openHost++;
-    if (copy.depth >= DEEPEST && !copy.proof) openGuest++;
+    if (own.depth >= deepest && !own.proof) openHost++;
+    if (copy.depth >= deepest && !copy.proof) openGuest++;
   }
   const line = `the burrow: her sink seen on the guest's screen ${lag} frames after the host's; her rise spot `
     + `${cm(apart)} apart on the two screens; her depth apart by more than ${DEPTH_APART} m ${off} of ${compared} `

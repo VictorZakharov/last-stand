@@ -43,13 +43,14 @@ export interface DeathOptions {
 }
 
 /** Where a skill's foes stand: `ahead` m before the hero, `across` m either side of that or `along` m apart down the
- *  way, or in a ring `round` m from him; and how many. */
+ *  way, or in a ring `round` m from him; how many, and how long its key is held (s; `holdFor` where it says none). */
 export interface Stand {
   count: number;
   ahead?: number;
   across?: number;
   along?: number;
   round?: number;
+  hold?: number;
 }
 
 /** each skill's foes, by its behaviour, where it strikes */
@@ -74,7 +75,9 @@ export const STANDS: Record<string, Stand> = {
   nockShot: { count: 1, ahead: 9 },
   fanShot: { count: 3, ahead: 8, across: 1.4 },
   piercingShot: { count: 3, ahead: 6, along: 1.4 },
-  arrowRain: { count: 4, ahead: 9, across: 1.1 },
+  // (held for five volleys: an arrow strikes only the foe it falls on, and the one volley of a channel's usual hold
+  // fell round all four, every run alike)
+  arrowRain: { count: 4, ahead: 9.5, across: 1.1, hold: 9 },
 };
 /** the skills whose kills go round the hero with the swing, which way it swings (+1 from his right to his left) */
 const SWINGS = new Set(['cleave', 'twinFangs', 'tempest']);
@@ -423,7 +426,8 @@ interface Pressed {
 function scheduleOf(skills: BoundSkill[]): Pressed[] {
   let from = 0;
   return skills.map((skill) => {
-    const frames = Math.max(1, Math.round(holdFor(skill.def) / frameTime()));
+    const hold = STANDS[skill.def.impl]?.hold ?? holdFor(skill.def);
+    const frames = Math.max(1, Math.round(hold / frameTime()));
     const pressed = { skill, from, frames };
     from += frames + COMBO_GAP;
     return pressed;

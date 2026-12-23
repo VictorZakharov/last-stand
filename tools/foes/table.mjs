@@ -44,6 +44,16 @@ export function figureBox(data, width, height) {
   return [left, top, right - left, bottom - top];
 }
 
+/** The backdrop's colour from a column of its pixels: each channel's middle value (a leaf adrift over the column's one
+ *  pixel read before framed the Elder Thornheart's cell in its green). */
+function backdropOf(column) {
+  const middle = (channel) => {
+    const values = column.filter((_, k) => k % 4 === channel).sort();
+    return values[values.length >> 1];
+  };
+  return `rgb(${middle(0)}, ${middle(1)}, ${middle(2)})`;
+}
+
 /** The picture `file` as a cell, its figure whole and filling it, or its middle. */
 async function cell(file, whole) {
   const image = await loadImage(file);
@@ -56,8 +66,7 @@ async function cell(file, whole) {
     : Math.max(CELL.height / height, CELL.width / width);
   const canvas = createCanvas(CELL.width, CELL.height);
   const context = canvas.getContext('2d');
-  const [red, green, blue] = read.getImageData(2, Math.floor(height / 2), 1, 1).data;
-  context.fillStyle = `rgb(${red}, ${green}, ${blue})`;
+  context.fillStyle = backdropOf(read.getImageData(2, 0, 1, height).data);
   context.fillRect(0, 0, CELL.width, CELL.height);
   const middle = [box[0] + box[2] / 2, box[1] + box[3] / 2];
   context.drawImage(image, CELL.width / 2 - middle[0] * scale, CELL.height / 2 - middle[1] * scale,

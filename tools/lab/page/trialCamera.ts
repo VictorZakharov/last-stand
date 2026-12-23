@@ -4,9 +4,9 @@
 // it, and the way back. Each is played as in play (the ruins woken by E held at the stair with the key, Begin
 // pressed at the stone, the Deep's way back held), the chamber's begun as its harness begins it.
 import type { Lab, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { cameraCanary, cameraFrames, cameraMotion, cameraSaid, cameraWrong, type CameraMotion } from './cutsceneCamera';
 import { begin, kept, leave, type Seen } from './trialShots';
-import { intoChamber } from './trialTunnel';
 import { stand } from './houses';
 import { toVillage } from './village';
 import { G } from '../../../src/state';

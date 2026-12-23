@@ -1,7 +1,8 @@
 # `tools/foes`
 
 The foe studio (`README.md`): `foes.mjs` the command, `studio.html` and `studio.ts` its page, `pieces.worker.ts` the pieces
-sculpted several at once, `sheets.mjs` the sheets, `table.mjs` a PR's table. How a foe is remade with it:
+sculpted several at once, `sheets.mjs` the sheets, `outlines.mjs` an outline measured against the reference's,
+`references.mjs` and `briefs/` the references Codex makes, `table.mjs` a PR's table. How a foe is remade with it:
 `docs/agents/foe-models.md`.
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' [tools/AGENTS.md](../AGENTS.md).

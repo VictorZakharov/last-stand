@@ -451,6 +451,8 @@ const foesWarming = new Map<EnemyId, Promise<void>>();
 
 async function warmCold(cold: EnemyId[], progress: (share: number) => void): Promise<void> {
   try {
+    // (its pieces sculpted in a worker as its code loads: its build waits for them)
+    for (const id of cold) void sculptReady(id);
     await Promise.all(cold.map(loadFoe));
     progress(0.1);
     await inTurn(() => warmInTasks('fight', cold.map(foePart), (s) => progress(0.1 + 0.9 * s), PARTS_AT_ONCE));

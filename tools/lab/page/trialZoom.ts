@@ -5,6 +5,7 @@
 // him (the Deep's from 0.95, the tunnel's from 0.6). A pinch zooms through the same `zoomBy` (ui/touch.ts), so the
 // wheel stands for both.
 import type { Lab, Pictured, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import type { ViewMode } from '../../../src/core/renderer';
 import * as renderer from '../../../src/core/renderer';
 import { G } from '../../../src/state';
@@ -15,7 +16,6 @@ import { villageObject } from '../../../src/game/village';
 import { intoRoomNow, leaveRoom } from '../../../src/game/rooms';
 import { stand } from './houses';
 import { toVillage } from './village';
-import { intoChamber } from './trialTunnel';
 import { builtRoom } from './roomFrame';
 import { OUTSIDE_MOST, outsideFrom, outsideLine } from './trialOutside';
 import { COVERED_MOST, coverStands, coveredFrom, coveredLine } from './trialCovered';

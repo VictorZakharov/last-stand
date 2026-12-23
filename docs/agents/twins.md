@@ -1,11 +1,26 @@
 # The Ossuary Twins' models
 
-`src/entities/models/twins.ts` and `ossuary.ts` (their fight: `src/entities/twins.ts`, `twinSkulls.ts`). Moved out of
+`src/entities/models/twins.ts` and `sculpts/bosses/twinslab/`, `twinreliquary/` (their fight: `src/entities/twins.ts`, `twinSkulls.ts`). Moved out of
 `src/entities/models/AGENTS.md` as it passed 60k characters; read it before changing either model.
 
 ## Their bodies
 
-The Ossuary Twins, about 5.5 m tall, every bone sculpted by `ossuary.ts`: each bone a distance field meshed with surface nets at the size it's drawn, its hollows darkened in its vertex colours (`netGeometry` in `world/skull.ts`), so its ends read: a femur's ball, trochanter and condyles, a tibia's plateau with its fibula beside it, a humerus's head and elbow, the ulna's hook and the radius crossing to the thumb, a pelvis of flared wings with its sockets cut and its rings open, shoulder blades with their spines, a breastbone; the ribs, vertebrae, fingers and toes are tubes carrying vertex colours too, so all of a twin's bone is one material (`toned`), the cartilage a darker shade of it. From Kenneth's look at the first models ("we need better models", "improve face": ribs as identical rings round a post, a ball for a head, balls for skulls): each face is the crypt's skull (`world/skull.ts`) with parts of its own (`twinSkull`: Slab's `heavy`, a thick brow and cheekbones, a crack across the crown, a tooth knocked out; Reliquary's `long`, its crown drawn back, its cheeks hollow, a third socket in its brow with a glow in it) and a jaw sculpted to fit it, hinged at its condyles (`JAW_HINGE`); its eyes small glows deep in the sockets (as large as the socket, the glow filled it, a disc where the hollow should read), its neck's vertebrae well behind the jaw (under the skull's middle, the top one showed in the jaw's curve from above). Its ribs curve from their vertebrae round their angle to a breastbone on their cartilage, the next two to the cartilage above, the last floating. Slab broad, his bones thick, iron pauldrons of three riveted lames, bracers and knee cops (a pale, less metallic iron: a darker one drew black in the crypt's night, with no sky to mirror), a yoke of five skulls across his upper back, a shawl off one shoulder, a loincloth of layered aprons and tongues (`drape`: a panel on an arc, laid in folds, its hem torn into tongues with slits between some), a tombstone extruded with chamfered edges, its shoulder chipped, its foot broken off, carved with a ringed cross; his chain of bone his model's own instanced mesh of added light from the ring on his belt, laid by the game each frame, sagging slack and drawn straight and brighter as it nears its reach. Reliquary thin, hooded (a cowl peaked behind and open before its face), a capelet, a robe open over its legs, torn sleeves, prayer beads of vertebrae, a bronze reliquary with a skull behind its grille, five skulls on a turning ring round it; its hands on the casket's sides wherever it's held (`reach`, a two-bone reach to a pole: with its arms swung free, its bones showed its hands held out at its sides). A man's skull and jaw are meshed once a grid and shared by both twins and every small skull (`kept`). Each is at most 45k triangles, as a phone's budget for a boss: 42k and 44k, first 69k and 76k, cut by meshing each bone on a coarser grid (the shading is the field's own gradient, so it stays smooth) and by fewer, simpler knuckles; `lab boss --parts twinsLook` pictures each from every side and lists where its triangles go. `mirrored` mirrors a bone with its vertex colours: `shapes.ts`'s `mirrorX` leaves them where they were
+Two skeletons about 5.5 m tall, sculpted of the kit (`docs/agents/foe-models.md`'s section on the bosses) at a man's size
+on a small rig and grown onto their own joints (`form/resized.ts`), so its bones, hands and cloth fit as written.
+
+- **Slab** is broad: a heavy skull with a crack down its crown and a tooth gone, lapping iron pauldrons, bracers and knee
+  cops, a yoke of five little skulls across his upper back, a shawl off one shoulder, a kilt of rags, and a tombstone with
+  two linked rings, its foot broken off (never a cross in a ring, which reads as a hate symbol). His chain is his model's own instanced mesh of amber links from his left hip,
+  laid by the game each frame, sagging slack and drawn straight and brighter as it nears its reach.
+- **Reliquary** is thin and stooped: a long skull with a third socket in its brow and a thin circlet, a hood and a ragged
+  mantle, a robe open over its shins, wide torn sleeves, beads with a medallion, and a small bronze house with a skull
+  behind its grille, five skulls turning round it. Its hands are on the casket's sides wherever it's held (`reach`, a
+  two-bone reach to a pole: with its arms swung free, its bones showed its hands held out at its sides).
+- **Their skulls are one table each** (`form/boneFace.ts`): a light small and deep in each socket (as large as the socket,
+  it filled it, a disc where the hollow should read), the jaw on its hinge, the neck well behind it.
+- `ossuary.ts` still makes the crypt's skull of the belt's and the trophies' (`beltSkull.ts`, `world/trophies/`).
+- `lab twins --parts look` pictures each from every side and says where its triangles go. It counts what the game shows;
+  `npm run foes` shows every skull of both belts at once and says some 40,000 more.
 
 ## Their belts
 

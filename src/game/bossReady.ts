@@ -5,9 +5,11 @@
 // game whose player isn't voting (out of the run, watching) readies it as the wave's countdown begins, the boss's spawn
 // held until it's warm (game/run.ts) and a guest's copy made once it is (net/sync.ts).
 import { G } from '../state';
+import { on } from '../events';
 import { bossOfWave, type BiomeId } from '../data/biomes';
 import { ENEMIES, type EnemyId } from '../data/enemies';
 import { bossesOfWave, isLazyFoe } from '../entities/bosses';
+import { sculptAhead, sculptReady } from '../entities/models/form/sculpts';
 import { foeWarm, warmFoes } from './warmup';
 import { sayingStep } from './readyingSteps';
 import { SAYS } from './readyingWords';
@@ -37,6 +39,20 @@ export function readyBoss(biome: BiomeId, wave: number): Promise<void> {
     readying.set(key, ready);
   }
   return ready;
+}
+
+/** the foes of wave `wave` still to warm */
+const coldOf = (wave: number): EnemyId[] => bossesOf(G.arena.biome, wave).filter((id) => !foeWarm(id));
+
+// The pieces of the next wave's bosses begun a worker at a time as the wave before theirs begins, and nothing else of
+// them: begun as Continue is pressed, the Cantor's and its guards' took a first visit's bar 12 s on a lent RTX 3060's
+// laptop. Kept across visits, they're not wasted on one who falls or banks.
+on('waveStarted', (wave) => { void sculptAhead(coldOf(wave + 1)); });
+
+/** The pieces of wave `wave`'s bosses still to make shared out among all their workers, as the choice to go on or bank
+ *  shows before it: no one is fighting now. */
+export function sculptNextBoss(wave: number): void {
+  for (const id of coldOf(wave)) void sculptReady(id);
 }
 
 /** The run's next wave's bosses readied (`readyBoss`), where they come in the battleground it's fought in. */

@@ -387,7 +387,10 @@ function runOn(e: Enemy, dt: number): void {
   e.targetFacing = Math.atan2(run.dx, run.dz);
   const gone = along(e, run);
   if (gone - run.laid >= FIRE_EVERY) layFire(e, run, gone);
-  const ax = e.pos.x + run.dx * e.radius * AHEAD, az = e.pos.z + run.dz * e.radius * AHEAD;
+  // (looked for a frame's run further on: its body tramples what it walks into (`trampleProps`), and a prop met inside a
+  // frame's step was broken under it before it was seen, the charge running on through where it stood)
+  const ahead = e.radius * AHEAD + c.speed * dt;
+  const ax = e.pos.x + run.dx * ahead, az = e.pos.z + run.dz * ahead;
   if (inObstacle({ x: ax, z: az }, 0.35)) { crash(e, CRASH.prop, -1); return; }
   if (atWall(ax, az)) { crash(e, CRASH.wall, -1); return; }
   for (const p of heroes()) {

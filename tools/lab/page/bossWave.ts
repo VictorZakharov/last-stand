@@ -6,6 +6,7 @@
 import { AdditiveBlending, BackSide, Mesh, shapes, UnlitMaterial, Vec3 } from './sceneApi.ts';
 import type { Lab, Report } from './lab';
 import { G } from '../../../src/state';
+import { emit } from '../../../src/events';
 import type { EnemyId } from '../../../src/data/enemies';
 import type { BiomeId } from '../../../src/data/biomes';
 import { updateRun } from '../../../src/game/run';
@@ -22,6 +23,10 @@ import { stageCamera } from '../../../src/core/renderer';
 export interface BossWaveOptions {
   biome: BiomeId;
   wave?: number;
+  /** how long the wave before the boss's is fought, by the browser's clock (s) */
+  fought: number;
+  /** how long the choice stands before Continue is clicked, by the browser's clock (s) */
+  after: number;
   canary: boolean;
 }
 
@@ -66,11 +71,14 @@ const element = (selector: string): HTMLElement => {
   return found;
 };
 
-/** The run put at wave `wave` and fought to its end at once: the choice to bank or go on shown. */
-async function clearAt(lab: Lab, wave: number): Promise<void> {
+/** The run put at wave `wave`, begun as the game begins it and fought for `fought` s: the choice to bank or go on
+ *  shown. */
+async function clearAt(lab: Lab, wave: number, fought: number): Promise<void> {
   const run = G.run!;
   clearEnemies();
   run.wave = wave;
+  if (fought) emit('waveStarted', wave);
+  await waited(fought);
   run.phase = 'fighting';
   run.queue = [];
   run.boss = null;
@@ -134,6 +142,12 @@ const readyingNow = (): string => {
   if (!isReadying()) return `nothing readying${errors}`;
   return `readying "${readyingLabel()}" at ${Math.round(readyingShare() * 100)}%${errors}`;
 };
+
+/** `seconds` of the browser's clock passed with the page left to itself, as a player reads the choice. */
+async function waited(seconds: number): Promise<void> {
+  const start = window.__labClock.realNow();
+  while (window.__labClock.realNow() - start < seconds * 1000) await window.__labClock.realFrame();
+}
 
 /** What the bar says now, or nothing when it's down. */
 function barSays(): string {
@@ -240,19 +254,25 @@ async function readiedAtTheirWave(lab: Lab, options: BossWaveOptions): Promise<R
     const before = wave - 1;
     const needed = [...new Set([...bosses, ...brought])];
     const canaryHere = options.canary && encounter === last;
-    await clearAt(lab, before);
+    await clearAt(lab, before, options.fought);
     if (canaryHere) await loadFoe(bosses[0]);
     const early = needed.filter(foeLoaded);
     if (early.length) {
       if (canaryHere) caughtBy.add('loaded early');
       else problems.push(`at wave ${before} ${early.join(', ')} already loaded, before ${wave}`);
     }
+    await waited(options.after);
     await lab.clickOn(element('#decision .cont'));
+    const clicked = window.__labClock.realNow();
     let said = '';
     await stepUntil(lab, () => {
       said ||= barSays();
       return G.run!.wave === wave;
     }, `wave ${wave} after Continue`);
+    const readied = (window.__labClock.realNow() - clicked) / 1000;
+    const sculpted = performance.getEntriesByType('mark')
+      .filter(({ name }) => needed.some((id) => name === `sculpted ${id}`))
+      .map(({ name, startTime }) => `${name} ${((startTime - clicked) / 1000).toFixed(1)} s`).join(', ');
     if (!said.includes(label)) problems.push(`Continue into wave ${wave}: the bar said "${said}", not "${label}"`);
     const cold = needed.filter((id) => !foeLoaded(id) || !foeWarm(id));
     if (cold.length) problems.push(`wave ${wave} began with ${cold.join(', ')} not loaded and warm`);
@@ -279,6 +299,8 @@ async function readiedAtTheirWave(lab: Lab, options: BossWaveOptions): Promise<R
       problems.push(`wave ${wave}: ${compiled} programs compiled as it began${described ? `: ${described}` : ''}`);
     }
     lines.push(`wave ${before} -> ${wave}: the bar said "${said}", ${actual.join(' and ')} rose, `
+      + `the wave begun ${readied.toFixed(1)} s after Continue (the wave before ${options.fought} s, the choice `
+      + `${options.after} s on screen; from Continue: ${sculpted || 'nothing sculpted'}), `
       + `${compiled} programs compiled meanwhile`);
   }
   if (options.canary && last) {

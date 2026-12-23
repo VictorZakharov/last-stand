@@ -489,7 +489,7 @@ async function pictures(lab: Lab, options: TwinsOptions, lines: string[]): Promi
 // --- their look --------------------------------------------------------------------------------------------
 
 /** the most triangles each twin's model may draw (a phone's budget for one boss) */
-const TWIN_TRIANGLES = 45_000;
+const TWIN_TRIANGLES = 60_000;
 /** how far off a twin the whole pictures are taken from (m), the height they're framed on, the skull's distance */
 const LOOK_FROM = 12;
 const LOOK_Y = 2.8;

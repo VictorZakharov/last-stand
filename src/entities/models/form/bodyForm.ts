@@ -23,7 +23,7 @@ export type Tone = Vec3Tuple;
 interface FormPart extends LaidPart { tone: Tone }
 
 /** A stain on the surface: inside `shape` the tones are drawn towards `to`, wholly `soft` m in from its edge. */
-interface Stain { shape: Shape; frame: Float64Array; to: Tone; soft: number }
+interface Stain { shape: Shape; frame: Float64Array; to: Tone; soft: number; bone?: number }
 
 /** How a part goes into the hide: how softly it joins the rest there, and how far the hide stands off it (m). */
 export interface Under {
@@ -34,7 +34,7 @@ export interface Under {
 /** What a joint's parts are laid with (`BodyForm.on`): each shape in the joint's own frame, or its mirror image's. */
 export class Brush {
   constructor(private readonly form: BodyForm, private readonly frame: Float64Array, private readonly bone: number,
-    private tone: Tone) {}
+    private tone: Tone, private readonly grown = 1) {}
 
   /** The tone of what is laid from here on. */
   in(tone: Tone): this {
@@ -72,9 +72,10 @@ export class Brush {
     return this;
   }
 
-  /** The surface within `shape` coloured towards `to`, wholly `soft` m in from its edge: a socket's dark, grime. */
-  stain(shape: Shape, to: Tone, soft: number): this {
-    this.form.stains.push({ shape, frame: this.frame, to, soft });
+  /** The surface within `shape` coloured towards `to`, wholly `soft` m in from its edge: a socket's dark, grime. With
+   *  `own` only a net that holds this joint takes it, not a hand hanging by a stained thigh. */
+  stain(shape: Shape, to: Tone, soft: number, own = false): this {
+    this.form.stains.push({ shape, frame: this.frame, to, soft, ...(own && { bone: this.bone }) });
     return this;
   }
 
@@ -83,12 +84,39 @@ export class Brush {
     const place = new Mat4().compose(new Vec3(...at), new Quat().setFromEuler(new Euler(...turn)),
       new Vec3(scale, scale, scale));
     const frame = new Mat4().fromArray(this.frame).premultiply(place.invert());
-    return new Brush(this.form, new Float64Array(frame.elements), this.bone, this.tone);
+    return new Brush(this.form, new Float64Array(frame.elements), this.bone, this.tone, this.grown * scale);
   }
 
   private part(shape: Shape, blend: number): FormPart {
-    return { shape, frame: this.frame, blend, bones: [[this.bone, 1]], tone: this.tone };
+    const { grown: by, form, frame, tone } = this;
+    if (by !== 1 && form.wholeSize) {
+      const own = frame.map((value, i) => (i % 4 < 3 ? value * by : value));
+      return { shape: sized(shape, by), frame: own, blend: blend * by, bones: [[this.bone, 1]], tone };
+    }
+    if (by === 1 || !form.trueSize) return { shape, frame, blend, bones: [[this.bone, 1]], tone };
+    return { shape: measured(shape, by), frame, blend: blend * by, bones: [[this.bone, 1]], tone };
   }
+}
+
+/** `shape`, drawn `by` times its size by its frame, with its distances as large. */
+function measured(shape: Shape, by: number): Shape {
+  const near = shape.near && ((x: number, y: number, z: number, reach: number): Shape | null => {
+    const kept = shape.near!(x, y, z, reach);
+    return kept && measured(kept, by);
+  });
+  return { ...shape, distance: (x, y, z) => shape.distance(x, y, z) * by, near };
+}
+
+/** `shape` made `by` times its size, its distances and its bounds with it. */
+function sized(shape: Shape, by: number): Shape {
+  const near = shape.near && ((x: number, y: number, z: number, reach: number): Shape | null => {
+    const kept = shape.near!(x / by, y / by, z / by, reach / by);
+    return kept && sized(kept, by);
+  });
+  return {
+    distance: (x, y, z) => shape.distance(x / by, y / by, z / by) * by,
+    centre: shape.centre.map((v) => v * by) as Vec3Tuple, radius: shape.radius * by, near,
+  };
 }
 
 /** How a box of the body is meshed. */
@@ -152,9 +180,18 @@ export class BodyForm {
   stretched: Tone = [1, 1, 1];
   /** the darkest a hollow goes */
   darkest = 0.72;
+  /** edges rubbed and knocked pale: the surface by a ridge or a rim drawn towards `to`, `share` of the way at a square
+   *  edge, as far in from it as `reach` (m; under half a plate's thickness). None: left as it is */
+  worn: { to: Tone; reach: number; share: number } | null = null;
   /** how large it is against a man, for how far its tones and its joints' says run into each other and how deep its
    *  hollows are read */
   size = 1;
+  /** what is laid at another size (a giant's hand, 2.6 times a man's) says its distances in the body's metres: in its
+   *  own, lumps cut 2.6 times as deep there, and its hollows were read as dark. The first foes were tuned without it */
+  trueSize = false;
+  /** `trueSize`, and its bounds at that size too: with `trueSize` alone a part's holding sphere stays its own size, and
+   *  a bone laid 3.6 times a man's had points no part was near */
+  wholeSize = false;
   /** the trunk's joints that share a bend between them over a wide band: a stout body folded double as it falls
    *  drew its back out within a few centimetres otherwise, the marks on it smeared */
   private readonly supple = new Set<number>();
@@ -196,9 +233,9 @@ export class BodyForm {
     const on = (part: FormPart): boolean => nodes.includes(this.joints[part.bones[0][0]]);
     form.bare.push(...this.bare.filter(on));
     form.hide.push(...this.hide.filter(on));
-    form.stains.push(...this.stains);
-    const { torn, lumps, mottle, mapped, stretched, darkest, size } = this;
-    return Object.assign(form, { torn, lumps, mottle, mapped, stretched, darkest, size });
+    form.stains.push(...this.stains.filter(({ bone }) => bone === undefined || nodes.includes(this.joints[bone])));
+    const { torn, lumps, mottle, mapped, stretched, darkest, worn, size, trueSize, wholeSize } = this;
+    return Object.assign(form, { torn, lumps, mottle, mapped, stretched, darkest, worn, size, trueSize, wholeSize });
   }
 
   private boneOf(node: Node): number {
@@ -260,6 +297,11 @@ export class BodyForm {
       const [x, y, z] = [net.positions[i * 3], net.positions[i * 3 + 1], net.positions[i * 3 + 2]];
       const normal = _normal.fromArray(net.normals, i * 3).normalize();
       this.colourAt(x, y, z, hidden(x, y, z), _tone);
+      if (this.worn) {
+        const { to, reach, share } = this.worn;
+        const inside = near(x, y, z)(x - normal.x * reach, y - normal.y * reach, z - normal.z * reach);
+        _tone.lerp(_mottle.set(...to), clamp((1 + inside / reach) * share * 3.4, 0, share));
+      }
       _tone.multiplyScalar(1 - this.darkest * hollow(near(x, y, z), x, y, z, normal, this.size));
       _tone.toArray(colours, i * 3);
       this.weightsAt(x, y, z, bones, shares, i * 4);

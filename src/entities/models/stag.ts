@@ -1,8 +1,8 @@
 // The Stag of Ash (entities/stag.ts): a huge stag of charred wood, its shoulder over two men's height, as if a great
-// stag of the old wood had burnt standing and walked on. Its hide is char, split into plates by cracks that glow with
-// the embers still burning under it (the cracks' own glow, brighter in its second phase and as it charges); its mane
-// and the ridge of its back are splinters of grey ash; its eyes and nostrils are coals. Its antlers are blackened
-// branches, flames licking at every tine (their smoke and sparks are entities/stag.ts's frame hook).
+// stag of the old wood had burnt standing and walked on. Sculpted whole (sculpts/bosses/stag/): charcoal split into
+// blocks, the embers still burning in its cracks (brighter in its second phase and as it charges), a mane of split
+// staves alight at their ends, ash along its back, amber eyes. Its antlers are burnt branches, a flame at every tine
+// (their smoke and sparks are entities/stag.ts's frame hook). Here are its materials and how it moves.
 // Its legs are chains of joints (hip, knee, fetlock): a lateral walk, a transverse gallop as it charges (its hinds
 // then its fores a beat apart, then the leap, its back rocking), a hoof pawing the earth through a charge's warning
 // (`ActionState.hit` from the data), its head lowered, antlers forward. Its hooves are planted (from Victor's bar for
@@ -11,38 +11,24 @@
 // while it bears the stag, and the leg's joints are solved to reach it (`stepLegs`; `lab boss --parts stagStride`). Through its weak-spot window it has crashed: it reels, its head hung
 // and shaking. Killed, its legs fold and it sinks, its embers going out.
 // Drawn in its crowd (models/crowd.ts): every change is a joint's place or a glow's strength, nothing hidden.
-import { Geometry, Material, Node, Quat, RepeatWrapping, Vec2, Vec3 } from '../../engine/api/index.ts';
-import * as shapes from '../../engine/api/shapes/index.ts';
+import { Color, Node, Quat, Vec2, Vec3, type LitMaterial } from '../../engine/api/index.ts';
 import { createKit } from '../../core/materials';
-import { bark, grunge, pbrMaterialMaps, veins } from '../../core/textures';
-import { joint, ramp } from './rig';
-import { STAG } from '../../data/foes/stag';
+import { charcoal, pbrMaterialMaps } from '../../core/textures';
+import { ramp } from './rig';
+import { glowRamp } from './form/eyes';
+import { flameRamp } from './form/flames';
+import { sculptSteps } from './form/lay';
+import { emberRamp } from './form/staves';
+import {
+  BODY_Y, FORE, HIND, HOOF_SOLE, LEGS, SOLE_AHEAD, STAKES, STAKE_LENGTH, stagRig,
+} from './sculpts/bosses/stag/rig';
+import { TIPS } from './sculpts/bosses/stag/tines';
 import { groundHeight, groundUnder } from '../../world/ground';
-import { Sculpt, branches, leaf, limb, organic, skipping, taperTube } from './shapes';
-import { mulberry } from '../../util';
+import { Sculpt } from './shapes';
 import type { AnimState, Model } from '../../types';
 
 const V = (x: number, y: number, z: number) => new Vec3(x, y, z);
-const NONE = new Geometry();
-/** a geometry made only where the kind's pieces aren't replayed (models/shapes.ts) */
-const made = (f: () => Geometry): Geometry => (skipping() ? NONE : f());
 
-/** its back's height over the floor at rest (m: its body's joint): its hooves on the floor, each pair's two long
- *  bones reaching 0.92 of their length from hip to cannon, alike, room to reach a stance's ends before and behind it.
- *  At 3.3, posed at their rest angles, its fores reached 0.37 m into the earth (planted, they folded to a crouch); at
- *  3.6 its hinds stood near straight and couldn't reach before or behind */
-const BODY_Y = 3.42;
-/** a leg's three bones (m, top down) and how each is set at rest (rad about x: + back), fore and hind; the hind's
- *  stifle forward and hock back, as a deer's */
-const FORE = { bones: [1.38, 1.36, 0.42], rest: [0.08, -0.12, 0.04], r: [0.3, 0.17, 0.13] };
-const HIND = { bones: [1.32, 1.28, 0.72], rest: [-0.32, 0.72, -0.4], r: [0.38, 0.19, 0.13] };
-/** where its legs hang from its body (m: across, down, along) */
-const LEGS: { at: [number, number, number]; hind: boolean; side: number; walk: number }[] = [
-  { at: [0.48, -0.3, 1.35], hind: false, side: 1, walk: 0.25 },
-  { at: [-0.48, -0.3, 1.35], hind: false, side: -1, walk: 0.75 },
-  { at: [0.52, -0.1, -1.4], hind: true, side: 1, walk: 0 },
-  { at: [-0.52, -0.1, -1.4], hind: true, side: -1, walk: 0.5 },
-];
 /** Its gallop (a deer's transverse gallop): when each leg lands in the stride (`LEGS`' order, fore left, fore right,
  *  hind left, hind right: the hind right, the hind left a beat on, then the fore right and the fore left, then the
  *  stride's leap with its legs gathered under it), and how far its back rises and pitches over a stride. Its posed legs
@@ -102,9 +88,12 @@ interface Hoof {
   stretch?: number;
   ankle?: number;
 }
-/** how far under its hoof's joint the sole meets the floor, and how far ahead of it (m), and how far round the sole's
- *  middle the hoof meets the floor (m: it rests on the highest floor under that, as a body overhanging a step does) */
-const HOOF_SOLE = 0.21, SOLE_AHEAD = 0.05, HOOF_FOOT = 0.14;
+/** how far round its sole's middle a hoof meets the floor (m: it rests on the highest floor under that, as a body
+ *  overhanging a step does) */
+const HOOF_FOOT = 0.14;
+/** how much of its leg's lean from hip to hoof its cannon takes, its hoof kept flat under it: upright whatever the leg
+ *  did, a long cannon stood like a post at a stance's ends */
+const CANNON_LEANS = 0.55;
 /** its gore: how far its neck and head turn down as its antlers come down (rad), so its tines reach the earth at its
  *  feet (`lab boss --parts stagGore` reads them as drawn) */
 export const GORE = { neck: 1.25, head: 0.55 };
@@ -114,205 +103,66 @@ export const REAR = { pitch: 0.42, rise: 0.55, lift: 1.3, ahead: 0.9 };
 /** its kick: how far back off where they stood its hind hooves are driven (m), how high (m), and how far its fore end
  *  pitches down as they go (rad) (`lab boss --parts stagReach` reads them as drawn) */
 export const KICK = { back: 1.6, lift: 1.1, pitch: 0.24 };
-/** how many stakes its shed antlers break into, kept in its model, and the scale a part is kept at while it's not
- *  shown (never 0: a zero scale's inverse is NaN, black lines) */
-export const STAKES = STAG.shed.stakes;
+export { STAKES, STAKE_LENGTH };
+/** the scale a part is kept at while it's not shown (never 0: a zero scale's inverse is NaN, black lines) */
 export const NO_SIZE = 1e-4;
-/** a stake's length from its butt (in the floor) to its top (m) */
-export const STAKE_LENGTH = 2.6;
 /** its hoof strike after the shed: its rear's share of the stamp's, and how far ahead its fore hooves come down (m) */
 export const STRIKE = { rear: 0.5, ahead: 1.7 };
+/** how bright its embers, its eyes and its antlers' flames are, and in its second phase */
+const EMBERS = 1.5;
+const STAVES = 1.15;
+const EYES = { lit: 1.1, late: 2 };
+const FLAMES = { lit: 1.7, late: 1.25 };
 /** the leg that paws the earth through a charge's warning (its fore right) */
 const PAWING = 1;
-/** its barrel's half sizes (m: across, up, along) and middle's height on its body's joint: a deer's, deep and narrow */
-const BARREL = { x: 0.8, y: 0.92, z: 2.0, y0: 0.1 };
-
-/** A point on its barrel's surface `along` m from its middle, `a` round from its top (to its left), `off` m out. */
-function onBarrel(along: number, a: number, off = 0): Vec3 {
-  const k = Math.sqrt(Math.max(0.05, 1 - (along / BARREL.z) ** 2));
-  return V(Math.sin(a) * (BARREL.x * k + off), BARREL.y0 + Math.cos(a) * (BARREL.y * k + off), along);
-}
-
-/** A stake of its shed antlers on joint `j`, its butt at the joint, along +y: a charred beam broken off at its foot,
- *  two tines off it, a flame at each tip. */
-function stakeOn(S: Sculpt, made: (f: () => Geometry) => Geometry, char: Material,
-  flame: Material, core: Material, j: Node, i: number): void {
-  const L = STAKE_LENGTH, lean = i % 2 ? 1 : -1;
-  S.add(made(() => taperTube([V(0, 0, 0), V(0.05 * lean, L * 0.4, 0.03), V(-0.04 * lean, L * 0.75, 0), V(0.02, L, 0.02)],
-    (t) => 0.13 * (1 - t * 0.75), 8, 6)), char, j);
-  const tops: Vec3[] = [V(0.02, L, 0.02)];
-  for (const [y, side] of [[0.5, 1], [0.72, -1]] as const) {
-    const from = V(0, L * y, 0), to = from.clone().add(V(side * 0.42, 0.55, 0.05));
-    S.add(made(() => taperTube([from, from.clone().add(V(side * 0.22, 0.25, 0.04)), to], (t) => 0.05 * (1 - t * 0.8), 6, 4)),
-      char, j);
-    tops.push(to);
-  }
-  for (const top of tops) {
-    S.add(made(() => shapes.cone(0.05, 0.3, 6).translate(0, 0.14, 0)), flame, j, [top.x, top.y, top.z]);
-    S.add(made(() => shapes.sphere(0.05, 6, 5)), core, j, [top.x, top.y + 0.02, top.z]);
-  }
-}
-
 export function buildStag(): Model {
+  const steps = stagSteps();
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** Its model built a piece a step (models/form/lay.ts). */
+export function* stagSteps(): Generator<void, Model, undefined> {
   // (its edge as it dissolves a deep ember red: an orange edge over its whole fall blew it out)
   const kit = createKit(0x7a2a08);
-  const b = pbrMaterialMaps(bark(), 1.4, 2);
-  const g = pbrMaterialMaps(grunge(), 2, 1);
-  // (fissures branching through the char, a few at a time: a crack map's even cells read as a turtle's shell at its
-  // size and as scales at a third of it)
-  const fine = veins(73, 14).clone();
-  fine.wrapS = fine.wrapT = RepeatWrapping;
-  fine.repeat.set(2, 1.5);
-  // its hide: wood burnt to char, split into plates, the embers under it glowing through every crack
-  const char = kit.rim({
-    color: 0x2a211b, roughness: 0.96, map: b.map, normalMap: b.normalMap, normalScale: new Vec2(2.4, 2.4),
-    emissive: 0xff5a14, emissiveMap: fine, emissiveIntensity: 1.2,
-  }, 0x8a5a3a, 0.2);
-  // the ash on it: grey and dry, its mane's splinters, the ridge of its back, the char flaking off its haunches
-  const ash = kit.rim({ color: 0x4e4740, roughness: 1, map: g.map, normalMap: g.normalMap, normalScale: new Vec2(2, 2) }, 0xa09080, 0.2);
-  // its hooves and its muzzle: burnt black through
-  const coal = kit.std({ color: 0x0c0a09, roughness: 0.9, map: g.map });
-  // its eyes and nostrils, coals; its antlers' flames; the cracks that run deepest, burning bright
-  const eye = kit.glow(0xffc070, 5);
-  const flame = kit.glow(0xff7a20, 2.4);
-  const core = kit.glow(0xffd890, 3);
-  const crack = kit.glow(0xff6a20, 1.2);
-
-  const root = new Node();
-  const S = new Sculpt('stag').glow(eye).glow(flame).glow(core).glow(crack);
-  const r = mulberry(61);
-
-  // --- its body ----------------------------------------------------------------------------------------------
-  const body = joint(root, 0, BODY_Y, 0);
-  body.name = 'stag-trunk';
-  // (barrel, chest and haunches: three swells of char, the chest deep, the belly drawn up between)
-  S.add(made(() => organic(shapes.sphere(1, 28, 18), 0.06, 3, 1)), char, body, [0, BARREL.y0, 0], [0, 0, 0], [BARREL.x, BARREL.y, BARREL.z]);
-  // (the chest deep and forward, the shoulders over it; the haunches round and high; the belly drawn up between)
-  S.add(made(() => organic(shapes.sphere(1, 24, 16), 0.07, 3, 2)), char, body, [0, 0.02, 1.32], [0.3, 0, 0], [0.84, 1.12, 0.95]);
-  S.add(made(() => organic(shapes.sphere(1, 20, 14), 0.08, 3, 4)), char, body, [0, 0.55, 1.15], [0.2, 0, 0], [0.72, 0.6, 0.8]);
-  S.add(made(() => organic(shapes.sphere(1, 24, 16), 0.07, 3, 3)), char, body, [0, 0.18, -1.38], [-0.15, 0, 0], [0.86, 0.98, 0.92]);
-  // (plates of char lifting off the hide along its flanks and back, laid on it, the embers glowing under their edges)
-  for (let i = 0; i < 20; i++) {
-    const along = -1.7 + r() * 3.4, a = (r() < 0.5 ? 1 : -1) * (0.5 + r() * 1.1), size = 0.3 + r() * 0.2, turn = (r() - 0.5) * 0.8;
-    const at = onBarrel(along, a, 0.01);
-    S.add(made(() => organic(shapes.sphere(1, 8, 6), 0.2, 3, 10 + i)), char, body, [at.x, at.y, at.z],
-      [turn, 0, -a], [size, 0.06, size * 1.3]);
-    S.add(made(() => shapes.sphere(1, 8, 4)), crack, body, [at.x, at.y, at.z], [turn, 0, -a], [size * 0.85, 0.035, size * 1.1]);
-  }
-  // (a ridge of charred splinters down its spine, ragged, leaning back, a few gone grey with ash)
-  for (let i = 0; i < 16; i++) {
-    const along = 1.5 - i * 0.2 + (r() - 0.5) * 0.1, lean = (r() - 0.5) * 0.5, h = 0.12 + r() * 0.3 * (1 - i / 22);
-    const base = onBarrel(along, (r() - 0.5) * 0.15, -0.03);
-    S.add(made(() => taperTube([base, base.clone().add(V(lean * 0.2, h * 0.6, -0.08)), base.clone().add(V(lean * 0.35, h, -0.2 - h * 0.3))],
-      (t) => 0.05 * (1 - t * 0.9), 5, 4)), r() < 0.3 ? ash : char, body);
-  }
-  for (let i = 0; i < 6; i++) {
-    const spread = (i - 2.5) * 0.06, len = 0.6 + r() * 0.3;
-    S.add(made(() => taperTube([V(spread, 0.6, -2.15), V(spread * 1.5, 0.88, -2.32), V(spread * 2, 0.92 + len * 0.3, -2.42 - len * 0.4)],
-      (t) => 0.07 * (1 - t * 0.85), 6, 4)), ash, body);
-  }
-
-  // --- its legs ----------------------------------------------------------------------------------------------
-  /** each leg's joints, top down, and its hoof's joint */
-  const legs: Node[][] = [];
-  const hooves: Node[] = [];
-  for (const leg of LEGS) {
-    const def = leg.hind ? HIND : FORE;
-    const chain: Node[] = [joint(body, ...leg.at)];
-    // (swung out about its body's long axis first, then about its own across: `stepLegs` turns it out for a turn)
-    chain[0].rotation.order = 'ZXY';
-    for (let k = 1; k < 3; k++) chain.push(joint(chain[k - 1], 0, -def.bones[k - 1], 0));
-    def.bones.forEach((len, k) => {
-      const r0 = def.r[k], r1 = k === 2 ? def.r[2] * 0.85 : def.r[k + 1];
-      // (the thigh and the shoulder swell into the body, its muscle burnt hard)
-      S.add(made(() => organic(limb(len, r0, r1, k === 0 ? 0.35 : 0.12, 0.3, 12), 0.04, 4, 30 + k)), char, chain[k]);
-      // (a knot of char at each joint)
-      if (k > 0) S.add(made(() => organic(shapes.sphere(r0 * 1.15, 10, 8), 0.08, 4, 40 + k)), char, chain[k]);
+  // (each its colours in its vertex colours; the charcoal's cracks alight where its form opens them)
+  const own = { color: 0xffffff, vertexColors: true };
+  const burnt = pbrMaterialMaps(charcoal(), 1, 1);
+  const charred = (tile: number, seam: number): LitMaterial => {
+    const one = kit.std({
+      ...own, ...burnt, roughness: 1, normalScale: new Vec2(1.5, 1.5), emissive: 0xff7c18, emissiveIntensity: EMBERS,
     });
-    // its hoof: cloven, burnt black, a coal's glow in the cleft
-    const hoof = joint(chain[2], 0, -def.bones[2], 0);
-    for (const s of [-1, 1]) {
-      S.add(made(() => shapes.cylinder(0.07, 0.12, 0.26, 8)), coal, hoof, [s * 0.065, -0.08, 0.05], [0.2, 0, 0], [1, 1, 1.25]);
-    }
-    S.add(made(() => shapes.sphere(0.035, 6, 5)), crack, hoof, [0, -0.12, 0.13]);
-    legs.push(chain);
-    hooves.push(hoof);
-  }
+    one.userData.triplanar = tile;
+    one.userData.molten = seam;
+    return one;
+  };
+  // (its trunk's and its legs' great blocks; its head, its mane and its antlers of a closer grain)
+  const char = charred(1.7, 0.05), wood = charred(0.72, 0.045);
+  const splint = kit.std({
+    // (the map is dark as char: its colour brings the staves back to weathered wood)
+    ...own, ...burnt, color: new Color(2.5, 2.25, 2.05), roughness: 1, normalScale: new Vec2(1, 1), emissive: 0xffffff,
+    emissiveMap: emberRamp(), emissiveIntensity: STAVES,
+  });
+  const eye = kit.std({ ...own, roughness: 0.22, emissive: 0xff7a10, emissiveMap: glowRamp(), emissiveIntensity: EYES.lit });
+  const flame = kit.std({ color: 0x000000, roughness: 1, emissive: 0xffffff, emissiveMap: flameRamp(), emissiveIntensity: FLAMES.lit });
 
-  // --- its neck and head -------------------------------------------------------------------------------------
-  const neck = joint(body, 0, 0.6, 1.8);
-  const NECK_TOP = V(0, 1.35, 0.85);
-  S.add(made(() => organic(taperTube([V(0, -0.5, -0.35), V(0, 0.5, 0.2), NECK_TOP], (t) => 0.56 - t * 0.22, 12, 14), 0.05, 4, 50)), char, neck);
-  // (a mane of charred strands hanging down the back of its neck, and a ruff of them under its throat, a few grey
-  // with ash: bristling straight out, they read as quills)
-  for (let i = 0; i < 30; i++) {
-    const throat = i % 3 === 0, k = 0.15 + r() * 0.75, a = (r() - 0.5) * 1.6 + (throat ? 0 : Math.PI);
-    const at = V(0, -0.5, -0.35).lerp(NECK_TOP, k), rad = 0.56 - k * 0.22;
-    const base = at.clone().add(V(Math.sin(a) * rad * 0.92, 0, Math.cos(a) * rad * 0.92));
-    const len = (throat ? 0.5 : 0.65) + r() * 0.3, sway = (r() - 0.5) * 0.2;
-    const mid = base.clone().add(V(Math.sin(a) * 0.1 + sway, -len * 0.5, Math.cos(a) * 0.1));
-    const end = base.clone().add(V(Math.sin(a) * 0.12 + sway * 1.6, -len, Math.cos(a) * 0.14));
-    S.add(made(() => taperTube([base, mid, end], (t) => 0.045 * (1 - t * 0.85), 6, 4)), r() < 0.25 ? ash : char, neck);
-  }
-  const head = joint(neck, NECK_TOP.x, NECK_TOP.y, NECK_TOP.z);
-  // its skull, long and narrow, the muzzle tapering to a burnt-black nose
-  S.add(made(() => organic(shapes.sphere(1, 20, 14), 0.05, 4, 60)), char, head, [0, 0.08, 0.15], [0.2, 0, 0], [0.42, 0.42, 0.6]);
-  S.add(made(() => organic(taperTube([V(0, 0.05, 0.35), V(0, -0.08, 0.8), V(0, -0.2, 1.15)], (t) => 0.3 - t * 0.13, 10, 12), 0.04, 5, 61)), char, head);
-  S.add(made(() => organic(shapes.sphere(1, 12, 10), 0.05, 4, 62)), coal, head, [0, -0.2, 1.14], [0.3, 0, 0], [0.16, 0.12, 0.13]);
-  for (const s of [-1, 1]) {
-    // (its eyes: coals deep under a heavy brow)
-    S.add(made(() => organic(shapes.sphere(1, 10, 8), 0.1, 4, 63 + s)), char, head, [s * 0.27, 0.27, 0.36], [0, s * 0.3, 0], [0.13, 0.07, 0.15]);
-    S.add(made(() => shapes.sphere(0.075, 10, 8)), eye, head, [s * 0.3, 0.17, 0.4]);
-    // (nostrils, burnt black and deep)
-    S.add(made(() => shapes.sphere(0.03, 6, 5)), coal, head, [s * 0.06, -0.19, 1.25], [0, 0, 0], [1, 0.7, 0.6]);
-    // (its ears, laid back, ragged at the edge)
-    S.add(made(() => leaf(0.48, 0.18, 0.5, 0.2, 5)), char, head, [s * 0.32, 0.4, -0.05], [-0.6, s * 0.9, s * 1.2]);
-  }
-  // (a crack burning down its brow)
-  S.add(made(() => taperTube([V(0, 0.45, 0.25), V(0.02, 0.32, 0.55), V(-0.01, 0.12, 0.85)], (t) => 0.025 * (1 - t * 0.5), 8, 4)), crack, head);
-
-  // its antlers: blackened branches, a flame at every tine, on a joint of their own (shed at half its life: the joint
-  // at no size, the stubs left burning on its brow)
-  const antlers = joint(head, 0, 0, 0);
-  for (const s_ of [1, -1]) {
-    S.add(made(() => organic(taperTube([V(0, 0, 0), V(0, 0.16, 0.02)], (t) => 0.1 - t * 0.03, 8, 3), 0.04, 3, 70 + s_)), char,
-      head, [s_ * 0.21, 0.42, 0.1]);
-    S.add(made(() => shapes.sphere(0.07, 8, 6)), crack, head, [s_ * 0.21, 0.58, 0.12], [0, 0, 0], [1, 0.35, 1]);
-  }
-  const out: Geometry[] = [], tips: Vec3[] = [];
-  // (grown every build, a replay too: they draw their random numbers as they grow, and every draw after must match)
-  for (const s of [1, -1]) {
-    // (the brow tine, low and forward over its face, then the beam sweeping up, out and back)
-    branches(r, V(s * 0.22, 0.42, 0.18), V(s * 0.5, 0.6, 0.9), 0.55, 0.075, 0, out, tips, 0.5, 6);
-    branches(r, V(s * 0.2, 0.46, 0.05), V(s * 0.65, 1, -0.3), 1.5, 0.12, 3, out, tips, 0.5, 6);
-  }
-  for (const geo of out) S.add(skipping() ? NONE : geo, char, antlers);
-  // (at every tine three thin tongues of flame leaning apart over a white-hot heart: one cone read as a traffic cone)
-  for (const tip of tips) {
-    for (let f = 0; f < 3; f++) {
-      const lean = [r() * 0.8 - 0.4, 0, r() * 0.8 - 0.4] as [number, number, number], tall = 0.16 + r() * 0.14;
-      S.add(made(() => shapes.cone(0.032, tall, 6).translate(0, tall * 0.45, 0)), flame, antlers, [tip.x, tip.y, tip.z], lean);
-    }
-    S.add(made(() => shapes.sphere(0.04, 6, 5)), core, antlers, [tip.x, tip.y + 0.02, tip.z]);
-  }
-  // the stakes its shed antlers break into, kept at no size under its root till the shed places each in the world
-  // (entities/stag.ts `shedAt`): warmed with it, no mesh of their own made in the fight
-  const stakes: Node[] = [];
-  for (let i = 0; i < STAKES; i++) {
-    const j = joint(root, 0, 0, 0);
-    stakeOn(S, made, char, flame, core, j, i);
-    j.scale.setScalar(NO_SIZE);
-    stakes.push(j);
-  }
+  const rig = stagRig();
+  const { root, body, neck, head, antlers, legs, hooves, stakes } = rig;
+  const S = new Sculpt('stag').glow(eye).glow(flame);
+  yield* sculptSteps(S, 'stag', rig, { char, wood, splint, eye, flame });
+  // (the stakes its shed antlers break into, kept at no size under its root till the shed places each in the world,
+  // entities/stag.ts `shedAt`: warmed with it, no mesh of their own made in the fight)
+  for (const stake of stakes) stake.scale.setScalar(NO_SIZE);
   root.userData.stakes = stakes;
-  S.build();
   // (whether its antlers are shed: set on every game by the shed's effect, its joint at no size from then)
   const shed = { done: false };
   root.userData.shed = shed;
   // (its tines' tips, where a gore is judged as drawn: entities/stag.ts `antlerGoreAt`)
-  root.userData.antlerTips = tips.map((tip) => {
+  root.userData.antlerTips = TIPS.map((tip) => {
     const at = new Node();
-    at.position.copy(tip);
+    at.position.set(...tip);
     head.add(at);
     return at;
   });
@@ -568,17 +418,16 @@ export function buildStag(): Model {
       legs[i][0].rotation.z = ik[3] * (1 - fold);
       // (its cannon kept upright in the world, against the hip's swing out: as it dies it folds as before)
       if (solved && fold === 0) uprightCannon(i, ik[5], ik[3], ik[6], ik[7]);
+      hooves[i].rotation.x = solved ? ik[10] * (1 - fold) : 0;
     });
 
     // its embers: breathing slowly (well under a beat a second), brighter in its second phase and as it charges;
     // its antlers' flames licking (small and soft); all going out as it dies
     const breath = 0.5 + 0.5 * Math.sin(t * 1.4);
     const heat = (late ? 1.5 : 1) + 0.6 * galloping + 0.4 * lowered;
-    char.emissiveIntensity = (0.75 + 0.25 * breath) * heat * (1 - sag);
-    crack.emissiveIntensity = (1.0 + 0.35 * breath) * heat * (1 - sag);
-    flame.emissiveIntensity = (2.2 + 0.4 * Math.sin(t * 5.3) + 0.3 * Math.sin(t * 8.1)) * (late ? 1.25 : 1) * (1 - sag);
-    core.emissiveIntensity = (3 + 0.4 * Math.sin(t * 4.1)) * (late ? 1.2 : 1) * (1 - sag);
-    eye.emissiveIntensity = (late ? 6.5 : 5) * (1 - sag);
+    for (const one of [char, wood, splint]) one.emissiveIntensity = (one === splint ? STAVES : EMBERS) * (0.8 + 0.2 * breath) * heat * (1 - sag);
+    flame.emissiveIntensity = (FLAMES.lit + 0.3 * Math.sin(t * 5.3) + 0.22 * Math.sin(t * 8.1)) * (late ? FLAMES.late : 1) * (1 - sag);
+    eye.emissiveIntensity = (late ? EYES.late : EYES.lit) * (1 - sag);
   }
 
   /** Its pawing hoof's lift through a charge's warning (0 down, 1 up): three stamps. */
@@ -762,7 +611,9 @@ export function buildStag(): Model {
     // (the cannon upright in the world: in the body's frame, against its pitch; tucked back as it swings. The ankle
     // is up it from the hoof's joint, and the long bones' plane is swung out to the ankle)
     // (and against its roll: in the body's frame the cannon leans the other way about its long axis)
-    const c = -bodyX + tuck;
+    // (leant a share of its leg's own lean, the hoof turned back flat under it)
+    const lean = CANNON_LEANS * Math.atan2(p.z, -p.y);
+    const c = -bodyX + tuck - lean;
     const down = Math.cos(c) * b2;
     const ankleX = p.x + Math.sin(bodyZ) * down, ankleY = p.y + Math.cos(bodyZ) * down, ankleZ = p.z + Math.sin(c) * b2;
     const out = Math.atan2(ankleX, -ankleY);
@@ -775,7 +626,7 @@ export function buildStag(): Model {
     const kx = -Math.sin(hip) * b0, ky = Math.cos(hip) * b0;
     const knee = Math.atan2(-(ax - kx), ay - ky);
     const near = wanted > (b0 + b1) * NEAR_REACH ? (wanted > b0 + b1 ? 2 : 1) : 0;
-    return [hip, knee - hip, c - knee, out, near, knee, c, bodyZ, wanted / (b0 + b1), ax];
+    return [hip, knee - hip, c - knee, out, near, knee, c, bodyZ, wanted / (b0 + b1), ax, lean];
   }
 
   /** Leg `i`'s cannon set upright against its hip's swing out (`out`): turned back from the knee's pitch, out of the

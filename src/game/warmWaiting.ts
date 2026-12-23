@@ -5,6 +5,7 @@ import { ENEMIES, type EnemyId } from '../data/enemies';
 import { BIOME_IDS } from '../data/biomes';
 import { ROOM_IDS, sceneOf, type RoomId } from '../data/houses';
 import { isLazyFoe } from '../entities/bosses';
+import { sculptPiecesBegun } from '../entities/models/form/sculpts';
 import { biomeReady } from './biomeReady';
 import { hallSlots } from './hall';
 import { roomReady } from './roomsAhead';
@@ -32,7 +33,8 @@ export function warmWaiting(): string[] {
   const built = slots.filter((slot) => slot.hero).length;
   if (built < slots.length) waiting.push(`hall: ${built} of ${slots.length} heroes built`);
   const bosses = (Object.keys(ENEMIES) as EnemyId[]).filter((id) => isLazyFoe(id) && !foeWarm(id));
-  if (bosses.length) waiting.push(`bosses: ${bosses.join(', ')}`);
+  // (with the pieces begun: ten bosses' sculpting outlasts the lab's 30 s of nothing moving on a laptop others share)
+  if (bosses.length) waiting.push(`bosses: ${bosses.join(', ')} (${sculptPiecesBegun()} pieces begun)`);
   const biomes = BIOME_IDS.filter((id) => !biomeReady(id));
   if (biomes.length) waiting.push(`biomes: ${biomes.join(', ')}`);
   const rooms = ROOM_IDS.filter((id) => !roomReady(id));

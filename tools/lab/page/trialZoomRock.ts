@@ -8,6 +8,7 @@
 // rule may lay no more rock over the view than the old cut (from play, zoomed out over the steps' head: "this
 // geometry in my face from high up, is not expected", every slice between the camera and him left a third whole).
 import type { Lab, Pictured, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import type { Node } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import { cameraTargetZoom, faceCamera, holdAdaptation, setView, setZoom, settleCamera } from '../../../src/core/renderer';
@@ -21,7 +22,6 @@ import { SIGHT } from '../../../src/core/sight';
 import { coverRuleNow } from '../../../src/core/seeThrough';
 import { drawFrame, pixelLight, wholeFrame, type Canvas, type CanvasBox } from './light';
 import { toVillage } from './village';
-import { intoChamber } from './trialTunnel';
 import { stands, type Stand } from './trialTunnelRules';
 
 /** the switch between the two cuts, where the commit has it (main's has none: its own cut alone) */

@@ -6,10 +6,10 @@
 // canary lifts a tower shaft off its foot and plants shafts through another cluster's and the largest rock: all three
 // must be found.
 import type { Lab, Pictured, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { Vec3, type Geometry } from './sceneApi.ts';
 import { crystalsChecked } from './trialsCrystals';
 import { crystalsApart } from './crystalsApart';
-import { intoChamber } from './trialTunnel';
 import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
 import { guardReach } from '../../../src/world/trials/shape';
 import { CRYSTALS_GROWN, type Grown } from '../../../src/world/trials/crystals';

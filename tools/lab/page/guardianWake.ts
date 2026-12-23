@@ -7,10 +7,11 @@
 // every Sentinel dealt with while he stands far off (`sentinels`). Each must rise into its entrance. Its canary
 // plays the old rule (`OLD_WAKE`): nearness and a shot must then wake nothing.
 import type { Lab, Pictured, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { Vec3 } from './sceneApi.ts';
 import { stand } from './houses';
 import { toVillage } from './village';
-import { begun, foesOf, intoChamber, kept, leftByTheWayBack, type Seen } from './trialFight';
+import { begun, foesOf, kept, leftByTheWayBack, type Seen } from './trialFight';
 import { G } from '../../../src/state';
 import type { Enemy } from '../../../src/entities/enemy';
 import { GUARDIAN_WOKEN, OLD_WAKE, TRIAL_FIGHT, type WokenBy } from '../../../src/game/trialFight';

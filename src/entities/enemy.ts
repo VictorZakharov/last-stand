@@ -1616,6 +1616,9 @@ export class Enemy {
   /** whether its body casts a shadow (models/crowd.ts): not as it dissolves */
   get castsShadow(): boolean { return !this.ghostly && !this.corpse?.fading && !this.goneTo; }
 
+  /** whether it's drawn from every triangle from afar too (models/crowd.ts): a boss, a guardian */
+  get drawnWhole(): boolean { return !!(this.def.boss || this.def.ownsBody); }
+
   dispose(): void {
     this.removed = true;
     releaseSwarmCoreSlot(this);

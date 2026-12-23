@@ -22,13 +22,12 @@
 // one with no dance, his head turned as round 22's: each must be caught.
 import { holdToSkip, pressSkipsNothing, skipSaid } from './sceneSkip';
 import type { Lab, Pictured, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { Vec3, type Mesh, type Node, type UnlitMaterial } from './sceneApi.ts';
 import { SCENE_STOW } from '../../../src/entities/floatPose';
 import { STONE } from '../../../src/data/houses/trials';
 import { G } from '../../../src/state';
-import { CRACK, TRIALS_WAVE } from '../../../src/data/sunkenTrials';
-import { villageObject } from '../../../src/game/village';
-import { acceptTrials, chamberAwake, trialsOf, wakeChamber, type TrialsQuestApi } from '../../../src/game/trialsQuest';
+import { chamberAwake, trialsOf, wakeChamber } from '../../../src/game/trialsQuest';
 import {
   ANSWER, BEAM, CHAMBER_WAKING, chamberWakeShown, chamberWakingNow, feedChamberWake, holdChamberWake, OLD_SHARDS, SHOTS,
   shotEnd, STILL_SHOTS,
@@ -49,8 +48,7 @@ import { danceSpin, spinSaid, spinWrong, tricksSpin, type SpinRead } from './sha
 import { turnSaid, turnsWrong as aroundWrong } from './stoneTurns';
 import { DROP, TUNNEL } from '../../../src/world/trials/shape';
 import { freeCamOn, placeFreeCam, setFreeCam } from '../../../src/dev/freeCam';
-import { stand, DOOR_FRAMES } from './houses';
-import { holdThroughDoor } from './housesDoor';
+import { stand } from './houses';
 import { toVillage } from './village';
 import {
   heroSubject, shotFrame, shotFrameSaid, shotFramesCanary, shotFrameWrong, type ShotSubject, type ShotToRead,
@@ -123,13 +121,6 @@ const VIEWS = [
   { name: 'cascade', eye: [-25, 6, -13], at: [-41, 7, -25] },
   { name: 'far wall', eye: [0, 8, 12], at: [0, -6, -40] },
 ] as const satisfies readonly View[];
-
-/** the quest's API where the game sets it */
-const quest = (): TrialsQuestApi => {
-  const api = (G as unknown as { trialsQuest?: TrialsQuestApi }).trialsQuest;
-  if (!api?.setRuins) throw new Error('lab: chamberwake: this tree has no ruins states (G.trialsQuest.setRuins)');
-  return api;
-};
 
 /** The room's meshes by the start of their names. */
 function meshes(name: string): Mesh[] {
@@ -216,19 +207,6 @@ async function pictured(lab: Lab, state: string): Promise<Pictured[]> {
   }
   await lab.step(2);
   return shots;
-}
-
-/** Down the sunken stair into the chamber, its door open and the chamber still asleep. */
-async function intoChamber(lab: Lab): Promise<void> {
-  G.profile.records.bestWave = TRIALS_WAVE;
-  Object.assign(trialsOf(), { started: false, found: false, touched: false, done: false, key: false, open: false });
-  acceptTrials();
-  quest().setRuins('open');
-  const crack = villageObject('crack');
-  if (!crack) throw new Error('lab: chamberwake: the village has no stair');
-  await stand(lab, crack.stand, CRACK.facing + Math.PI);
-  await holdThroughDoor(lab, crack, [], null);
-  await lab.until(() => G.arena.room === 'trials', DOOR_FRAMES, 'the stair never took him down');
 }
 
 /** The beam's first frame drawn, the clock stepped a frame at a time from a little before the hit (s). */
@@ -491,7 +469,7 @@ export async function chamberWake(lab: Lab, options: ChamberWakeOptions): Promis
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   await toVillage(lab);
   if (!builtRoom('trials')) return { text: 'no stone chamber in this tree', problems: ['no trials room built'] };
-  await intoChamber(lab);
+  await intoChamber(lab, { awake: false });
   await lab.step(SETTLE);
   if (options.rim) {
     await lab.reduceMotion(false);

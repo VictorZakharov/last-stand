@@ -15,6 +15,8 @@ export interface CrowdBody {
   readonly model: Model;
   /** whether it casts a shadow (a dissolving body doesn't: its shadow wouldn't dissolve with it) */
   readonly castsShadow: boolean;
+  /** whether it's drawn from every triangle however far off it stands: a boss (`FAR_FOES.bosses`) */
+  readonly drawnWhole?: boolean;
 }
 
 const scratchScale = new Vec3();

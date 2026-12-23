@@ -176,7 +176,7 @@ export const ROOTMOTHER = {
     great: { byPhase: [0, 1, 2] as [number, number, number], hatch: 16, hatches: 'mossback', brood: 1 },
   },
   burrow: {
-    sink: 1.3, roots: 0.4, depth: 8, hidden: 0.5, shows: 1, speed: 9, least: 0.6, warn: 1.2, rise: 1.1,
+    sink: 1.3, roots: 0.4, depth: 9, hidden: 0.5, shows: 1, speed: 9, least: 0.6, warn: 1.2, rise: 1.1,
     ring: [7.5, 9.5] as [number, number], clear: 1, far: 13, farFor: 9, every: 24, first: 15,
   },
   thorns: { radius: 6, last: 3, hurt: 0.22, tick: 0.5, near: 7 },

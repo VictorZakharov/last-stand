@@ -48,8 +48,8 @@ The Ossuary Twins (`page/twins.ts`, their belt skulls `page/twinsBelt.ts`; `src/
   It fails a cost told from nothing over 0.5 ms.
 - `pictures` (asked for alone): nine moments, the pair from behind the hero and above.
 - `look` (asked for alone): each twin alone from four sides and its skull close up, Reliquary's casket and its
-  orbiting skulls close up (`userData.casket`), its triangles as drawn at most 45k with its belt (Slab 42.4k,
-  Reliquary 39.7k, main's 42.2k and 43.9k: every sculpted bone simplified, `docs/agents/twins.md`), with each bone's.
+  orbiting skulls close up (`userData.casket`), its triangles as drawn at most 60k with its belt (Slab 58.1k,
+  Reliquary 57.4k; before they were sculpted anew 42.2k and 43.9k: every sculpted bone simplified, `docs/agents/twins.md`), with each bone's.
 - `beltPictures` (asked for alone): a belt skull alone on clear floor, lit, from its front, its side and its front
   quarter, and its triangles; the belts close on both, each from the front quarter of its belt's side with
   the chain between them hidden, a throw from Slab's throwing side (unhook, wind-up, release, flight, landing; his

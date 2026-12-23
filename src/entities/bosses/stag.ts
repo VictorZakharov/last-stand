@@ -1,9 +1,11 @@
 // The Stag of Ash in the game (its data: data/foes/stag.ts; its fight: entities/stag.ts): its model, the attack effects
 // every game plays (enemyAI.ts `fx`, which co-op guests replay), its way of fighting and the attacks the battle log
 // names. Loaded at its wave (entities/bosses.ts).
+import { readyMap } from '../../core/textures';
 import { foeAI, foeFx, foeModels } from '../foeKit';
 import { foeFrames, foeMoves } from '../foeMoves';
 import { buildStag } from '../models/stag';
+import { bossList } from '../models/form/lay';
 import {
   antlerGoreAt, breathAimAt, breathAt, chargeLane, emberAt, fireAt, goreAt, kickAt, STAG_MOVES, stagAI, stagBusy,
   stagCrashed, stagRun,
@@ -56,6 +58,8 @@ declare module '../../combat/damage' {
   }
 }
 
+/** its list of pieces, read before its model is built */
+export const ready = Promise.all([bossList('stag'), readyMap('charcoal')]).then(() => undefined);
 foeModels({ stag: buildStag });
 foeAI({ stag: (e, dt) => stagAI(e, dt) });
 foeMoves({ stag: STAG_MOVES });

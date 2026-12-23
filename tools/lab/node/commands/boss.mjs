@@ -24,8 +24,8 @@ export default {
       usage: 'a,b',
       choices: [
         'ladder', 'stand', 'toll', 'swing', 'encounter', 'bars', 'dive', 'choir', 'graves', 'rootPhases', 'vines',
-        'pods', 'heart', 'rootBurrow', 'branches', 'combos', 'rootCage', 'compiles', 'ttk', 'stagCharge', 'stagCrash',
-        'stagPhase2', 'stagToss', 'stagClose', 'stagReach', 'stagBreath', 'stagShed', 'stagStride', 'threat',
+        'pods', 'heart', 'rootBurrow', 'rootLight', 'branches', 'combos', 'rootCage', 'compiles', 'ttk',
+        'stagCharge', 'stagCrash', 'stagPhase2', 'stagToss', 'stagClose', 'stagReach', 'stagBreath', 'stagShed', 'stagStride', 'threat',
         'rootThreat', 'rootSurvive', 'encounterPictures', 'cantorLook', 'film', 'choirPictures', 'frames',
         'rootPictures', 'rootLook', 'rootBurrowPictures', 'branchPictures', 'rootCost', 'rootCagePictures',
         'comboPictures', 'podPictures', 'stagPictures', 'stagMoves', 'stagStridePictures', 'stagStrideCost',
@@ -34,7 +34,8 @@ export default {
       help: 'the parts (all but those asked for by name, by default): ladder, stand, toll, swing, encounter, '
         + 'bars, dive, choir, graves (the Ossuary Cantor\'s encounter), rootPhases, vines, pods, heart, '
         + 'rootBurrow (her burrow: never moving over the floor, wholly under before she moves, her rise warned at its '
-        + 'spot, on a clear spot at its distance from the hero, struck-proof and striking nothing under), branches '
+        + 'spot, on a clear spot at its distance from the hero, struck-proof and striking nothing under), rootLight '
+        + '(her light before her, out under the floor and at her death; drawn from every triangle), branches '
         + '(her thrown branches, each in its ring, a step aside or a shield its answer), combos (her volleys led '
         + 'along a running hero\'s path, a stop or a turn dodging them), rootCage (her root cage at a hero standing '
         + 'still: warned, dodged by walking out, holding him, a root broken his way out, each class\'s own way out '

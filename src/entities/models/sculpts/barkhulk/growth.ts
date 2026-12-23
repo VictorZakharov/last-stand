@@ -5,16 +5,20 @@ import * as shapes from '../../../../engine/api/shapes/index.ts';
 import { mulberry } from '../../../../util';
 import type { Tone } from '../../form/bodyForm';
 import { shelf } from '../../form/fungi';
+import { smooth } from '../../form/cloth';
 import { sprigs } from '../../form/moss';
 import { placed, stood, tinted } from '../../form/pieces';
+import { platesOf } from '../../form/plates';
+import { mixed } from '../../form/robes';
 import { noise3, taperTube } from '../../shapes';
 import { DARK, IVY, LEAVES, MOSS, MOSS_TIPS, PALE, WOOD } from './tones';
 
 const flat = (geometry: Geometry): Geometry => (geometry.index ? geometry.toNonIndexed() : geometry);
-const joined = (parts: Geometry[]): Geometry => mergeGeometries(parts.map(flat))!;
+export const joined = (parts: Geometry[]): Geometry => mergeGeometries(parts.map(flat))!;
 
 /** the half widths down an oak leaf and an ivy leaf, shares of its length */
 const OAK = [0.02, 0.07, 0.2, 0.22, 0.12, 0.28, 0.31, 0.17, 0.26, 0.23, 0.0];
+export const POINTED = [0.02, 0.17, 0.26, 0.28, 0.22, 0.12, 0.0];
 const IVY_LEAF = [0.1, 0.46, 0.4, 0.24, 0.34, 0.2, 0.0];
 
 /** A lobed leaf `long` m along +y, folded along its midrib (`fold`: how far its edges lift) and curled back. */
@@ -46,9 +50,9 @@ function lobed(long: number, halves: number[], tone: Tone, curl: number, fold = 
 }
 
 /** A bough and what it carries: its wood, and its leaves. */
-interface Bough { wood: Geometry[]; leaves: Geometry[] }
+export interface Bough { wood: Geometry[]; leaves: Geometry[] }
 
-function boughs(lines: { points: Vec3Tuple[]; r: number; leaves: number }[], seed: number): Bough {
+export function boughs(lines: { points: Vec3Tuple[]; r: number; leaves: number }[], seed: number, halves = OAK, size = 0.105): Bough {
   const random = mulberry(seed);
   const grown: Bough = { wood: [], leaves: [] };
   for (const { points, r, leaves } of lines) {
@@ -60,8 +64,8 @@ function boughs(lines: { points: Vec3Tuple[]; r: number; leaves: number }[], see
     for (let i = 0; i < leaves; i++) {
       const at = end.clone().addScaledVector(along, -0.075 * (i / leaves) * (leaves > 3 ? 1.6 : 1));
       const way = along.clone().add(new Vec3((random() - 0.5) * 1.9, (random() - 0.25) * 0.9, (random() - 0.5) * 1.9));
-      const long = 0.105 + random() * 0.04;
-      grown.leaves.push(stood(lobed(long, OAK, LEAVES[Math.floor(random() * 4)], 0.1 + random() * 0.3), at.toArray() as Vec3Tuple, way.toArray() as Vec3Tuple, random() * 6));
+      const long = size + random() * 0.04;
+      grown.leaves.push(stood(lobed(long, halves, LEAVES[Math.floor(random() * 4)], 0.1 + random() * 0.3), at.toArray() as Vec3Tuple, way.toArray() as Vec3Tuple, random() * 6));
     }
   }
   return grown;
@@ -83,16 +87,16 @@ export const antlerWood = (): Geometry => joined(ANTLERS().flatMap(({ wood }) =>
 export const antlerLeaves = (): Geometry => joined(ANTLERS().flatMap(({ leaves }) => leaves));
 
 /** The sapling on a shoulder, on the shoulder's joint. */
-const SAPLING = (): Bough => boughs([
+const SAPLING = (halves = OAK, size = 0.105): Bough => boughs([
   { points: [[0.03, 0.12, -0.05], [0.05, 0.25, -0.07], [0.04, 0.36, -0.07]], r: 0.024, leaves: 5 },
   { points: [[0.045, 0.22, -0.065], [0.11, 0.29, -0.06], [0.15, 0.38, -0.07]], r: 0.014, leaves: 5 },
   { points: [[0.05, 0.25, -0.07], [-0.02, 0.32, -0.03], [-0.045, 0.39, -0.01]], r: 0.013, leaves: 4 },
-], 15);
+], 15, halves, size);
 export const saplingWood = (): Geometry => joined(SAPLING().wood);
-export const saplingLeaves = (): Geometry => joined(SAPLING().leaves);
+export const saplingLeaves = (halves = OAK, size = 0.105): Geometry => joined(SAPLING(halves, size).leaves);
 
 /** A cushion of moss: its middle and its half sizes. */
-type Cushion = [Vec3Tuple, Vec3Tuple];
+export type Cushion = [Vec3Tuple, Vec3Tuple];
 const MANTLE: Cushion[] = [
   [[0.21, 0.33, -0.09], [0.17, 0.085, 0.17]], [[-0.21, 0.33, -0.09], [0.17, 0.085, 0.17]], [[0.02, 0.36, -0.2], [0.17, 0.09, 0.12]],
   [[0.15, 0.25, -0.235], [0.14, 0.13, 0.075]], [[-0.13, 0.24, -0.24], [0.15, 0.12, 0.075]],
@@ -101,21 +105,36 @@ const SHOULDER: Cushion[] = [[[0.015, 0.1, 0.02], [0.155, 0.085, 0.145]], [[0.09
 const CROWN: Cushion[] = [[[0, 0.205, -0.02], [0.1, 0.034, 0.1]], [[0.01, 0.13, -0.115], [0.1, 0.08, 0.05]]];
 
 const ragged = noise3(29);
-const cushions = (list: Cushion[]): Geometry => joined(list.map(([at, half], c) => {
-  const lump = shapes.sphere(1, 13, 8);
+/** `lobes`: how many lobes stand across a cushion, as moss heaps on a great body (none, a smooth one). */
+const cushions = (list: Cushion[], lobes: number): Geometry => joined(list.map(([at, half], c) => {
+  const lump = lobes ? shapes.sphere(1, 24, 15) : shapes.sphere(1, 13, 8);
   const { position } = lump.attributes;
+  const cells = platesOf(2 / Math.max(1, lobes), 31 + c);
+  const risen = (x: number, y: number, z: number): number => (lobes ? smooth(0, 0.62 / lobes, cells(x, y, z).off) : 1);
   for (let i = 0; i < position.count; i++) {
     const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
-    const swell = 0.82 + ragged(x * 2.4 + c * 9, y * 2.4, z * 2.4) * 0.4;
+    const swell = (0.82 + ragged(x * 2.4 + c * 9, y * 2.4, z * 2.4) * 0.4) * (0.84 + 0.16 * risen(x, y, z));
     position.setXYZ(i, x * half[0] * swell, y * half[1] * swell, z * half[2] * swell);
   }
+  tinted(lump, MOSS);
+  if (lobes) shadeLobes(lump, half, risen);
   lump.computeVertexNormals();
-  return tinted(lump, MOSS).translate(...at);
+  return lump.translate(...at);
 }));
-/** Cushions and the sprigs standing on them. */
-const mossy = (list: Cushion[], count: number, seed: number) => (): Geometry => {
-  const ground = cushions(list);
-  return joined([ground, sprigs(ground, { count, long: 0.046, wide: 0.0125, stand: 0.55, root: MOSS, tips: MOSS_TIPS, seed })]);
+/** Its lobes bright on their tops and dark between them. */
+function shadeLobes(lump: Geometry, half: Vec3Tuple, risen: (x: number, y: number, z: number) => number): void {
+  const { position, color } = lump.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const place = [0, 1, 2].map((axis) => position.array[i * 3 + axis] / half[axis]);
+    const long = Math.hypot(...place);
+    const [x, y, z] = place.map((share) => share / long);
+    color.setXYZ(i, ...mixed(mixed(MOSS, [0.02, 0.034, 0.004], 0.7), mixed(MOSS, MOSS_TIPS[0], 0.55 + 0.3 * y), risen(x, y, z)));
+  }
+}
+/** Cushions and the sprigs standing on them, `long` m. */
+export const mossy = (list: Cushion[], count: number, seed: number, long = 0.046, lobes = 0) => (): Geometry => {
+  const ground = cushions(list, lobes);
+  return joined([ground, sprigs(ground, { count, long, wide: long * 0.27, stand: 0.55, root: MOSS, tips: MOSS_TIPS, seed })]);
 };
 export const mantle = mossy(MANTLE, 1300, 5);
 export const shoulderMoss = mossy(SHOULDER, 560, 9);
@@ -148,16 +167,19 @@ export function vine(): Geometry {
   }), () => 0.0125, 34, 5);
   return joined([tinted(round(0, 0.135), DARK), tinted(round(2, 0.12), PALE)]);
 }
+/** An ivy leaf `long` m, hung at `at` with its face out the way `turn` (rad, from ahead towards its left) looks. */
+export function ivyLeaf(at: Vec3, turn: number, long: number, random: () => number): Geometry {
+  const out = new Vec3(Math.sin(turn), 0, Math.cos(turn));
+  const leaf = lobed(long, IVY_LEAF, IVY[Math.floor(random() * 3)], 0.3, 0.6);
+  // (hanging, its face out, each turned its own way: laid alike they took the light as one flat green shape)
+  placed(leaf, [0, 0, 0], [Math.PI - 0.2 - random() * 0.75, (random() - 0.5) * 1.1, (random() - 0.5) * 1.7]).rotateY(Math.PI);
+  return leaf.scale(1, 1, -1).rotateY(turn).translate(...at.addScaledVector(out, 0.012).toArray() as Vec3Tuple);
+}
+
 export function ivy(): Geometry {
   const random = mulberry(31);
   const leaves: Geometry[] = [];
-  const grow = (at: Vec3, turn: number, long: number): void => {
-    const out = new Vec3(Math.sin(turn), 0, Math.cos(turn));
-    const leaf = lobed(long, IVY_LEAF, IVY[Math.floor(random() * 3)], 0.3, 0.6);
-    // (hanging, its face out, each turned its own way: laid alike they took the light as one flat green shape)
-    placed(leaf, [0, 0, 0], [Math.PI - 0.2 - random() * 0.75, (random() - 0.5) * 1.1, (random() - 0.5) * 1.7]).rotateY(Math.PI);
-    leaves.push(leaf.scale(1, 1, -1).rotateY(turn).translate(...at.addScaledVector(out, 0.012).toArray() as Vec3Tuple));
-  };
+  const grow = (at: Vec3, turn: number, long: number): void => { leaves.push(ivyLeaf(at, turn, long, random)); };
   for (let i = 0; i < 46; i++) {
     const turn = (i / 46) * Math.PI * 2 + random() * 0.15;
     grow(RING(turn, 0.04, 0.15 + (random() - 0.5) * 0.085), turn, 0.056 + random() * 0.034);

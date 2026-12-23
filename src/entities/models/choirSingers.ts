@@ -2,23 +2,26 @@
 // out of the floor as the ring's warning and sinking back as it fades, swaying, their hooded faces turned in to the
 // Cantor and wailing. A look alone: they touch nothing, and shots pass through them (added light is no solid).
 //
-// They're the Bell-Warden's ghosts' own shroud and face (models/bellGhosts.ts), each part an instanced mesh of every
-// singer in an additive material lit by its instance's colour, as the ghosts' tails are: the program the guards'
-// ghosts compile with their warm-up, so nothing compiles in the fight. Two draws for the whole choir.
+// They're the Bell-Warden's ghost's own sculpt (models/bellGhosts.ts, sculpts/bosses/bellghost/), one instanced mesh of
+// every singer in plain added light, as the ghosts' tails are, lit by its instance's colour: one draw for the whole
+// choir, in the pipeline the guards' ghosts made with their warm-up (sides, depth or blending of its own made one in the
+// middle of the fight: `lab boss --parts compiles`).
 import { Color, Euler, InstancedMesh, Mat4, Node, Quat, Vec3 } from '../../engine/api/index.ts';
 import { additive } from '../../core/materials';
-import { faceGeometry, shroudGeometry } from './bellGhosts';
+import { pieceOf } from './form/lay';
 
-/** the singers' pale grave light, how much of the shroud and the face shows, and their size against a ghost's */
-const LIGHT = 0xb8f0d8, SHROUD_SEE = 0.3, FACE_SEE = 0.95, BODY = 0.9, FACE = 3.2, SIZE = 1.9;
+/** the singers' pale grave light, how strong it is and how much of it shows, and their size against a ghost's */
+const LIGHT = 0xb8f0d8, BODY = 1.5, SEE = 0.45, SIZE = 1.9;
 /** how high a singer floats once risen (m, its middle), how deep under the floor it starts, its sway's (m, rad/s) */
 const FLOAT = 1.25, UNDER = -2.4, BOB = 0.12, BOB_RATE = 1.3, SWAY = 0.1;
 
 /** A choir of `count` singers in the scene: posed each frame by `pose`, taken away by `dispose`. */
 export function choirSingers(scene: Node, count: number) {
-  const shroud = shroudGeometry(), face = faceGeometry();
-  const shroudMat = additive(LIGHT, BODY, SHROUD_SEE), faceMat = additive(0xeefff6, FACE, FACE_SEE);
-  const meshes = [new InstancedMesh(shroud, shroudMat, count), new InstancedMesh(face, faceMat, count)];
+  // (added light, where a bell's ghost is laid over what's behind it: each singer fades by its instance's colour, and
+  // laid over, one faded out was a black shape)
+  const material = additive(LIGHT, BODY, SEE);
+  material.vertexColors = true;
+  const meshes = [new InstancedMesh(pieceOf('bellghost', 'ghost'), material, count)];
   const colour = new Color();
   for (const mesh of meshes) {
     mesh.name = 'choir singers';
@@ -61,10 +64,8 @@ export function choirSingers(scene: Node, count: number) {
       scene.remove(mesh);
       mesh.dispose();
     }
-    shroud.dispose();
-    face.dispose();
-    shroudMat.dispose();
-    faceMat.dispose();
+    // (the singers' sculpt is every ghost's: form/lay.ts `pieceOf`)
+    material.dispose();
   }
 
   return { pose, dispose, meshes };

@@ -13,6 +13,7 @@
 // missing"). Pictures: the stair's door from the landing and from three quarters, the portal from the chamber, close
 // up as Kenneth saw it, and the tunnel's stairs.
 import type { Lab, Pictured, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { Mesh, Raycaster, Vec3, Node, type LitMaterial } from './sceneApi.ts';
 import { toVillage } from './village';
 import { G } from '../../../src/state';
@@ -21,7 +22,6 @@ import type * as Masonry from '../../../src/world/trials/masonry';
 import * as portalKit from '../../../src/world/trials/portal';
 import type * as StairDoor from '../../../src/world/trials/stairDoor';
 import { MeshBoxes, rayChunks } from './rayChunks';
-import { intoChamber } from './trialTunnel';
 
 /** the masonry kit, where the tree has it (an A/B's commit before it pictures the portal alone) */
 const KITS = import.meta.glob<typeof Masonry>('../../../src/world/trials/masonry.ts');

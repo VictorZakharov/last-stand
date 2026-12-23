@@ -6,9 +6,9 @@
 // brightest pixel. Each must stay under its own limit (`FEATURES`) and `MOST_BLOWN`: its canary doubles the seam's and the fall's
 // colour, which must be caught.
 import type { Lab, Pictured, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { Vec3 } from './sceneApi.ts';
 import { drawFrame, pixelLight, type Canvas } from './light';
-import { intoChamber } from './trialTunnel';
 import { chamberSpots } from './chamberBright';
 import { G } from '../../../src/state';
 import { holdAdaptation } from '../../../src/core/renderer';

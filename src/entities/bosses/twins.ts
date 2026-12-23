@@ -2,6 +2,7 @@
 // attack effects every game plays (enemyAI.ts `fx`, which co-op guests replay), their way of fighting and the attacks
 // the battle log names.
 import { foeAI, foeFx, foeModels } from '../foeKit';
+import { bossList } from '../models/form/lay';
 import { buildTwinReliquary, buildTwinSlab } from '../models/twins';
 import { chainSnapped, chargeRan, mendBegun, mendDone, skullsLoosed, twinFell, twinsAI, TWINS_FRAME, TWINS_MOVES } from '../twins';
 import { skullThrown } from '../twinSkulls';
@@ -29,8 +30,8 @@ declare module '../foeKit' {
 declare module '../../types' { interface EnemyAIKinds { twins: true } }
 declare module '../../combat/damage' { interface EnemyAttacks { charge: true; skull: true; chain: true; bomb: true; poison: true } }
 
-/** their belt skulls made before either is built (`loadFoe` waits for it) */
-export const ready = readyBeltSkulls();
+/** their belt skulls made and their lists of pieces loaded before either is built (`loadFoe` waits for it) */
+export const ready = Promise.all([readyBeltSkulls(), bossList('twinslab'), bossList('twinreliquary')]);
 
 foeModels({ twinslab: buildTwinSlab, twinreliquary: buildTwinReliquary });
 foeAI({ twins: (e) => twinsAI(e) });

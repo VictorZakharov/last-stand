@@ -20,13 +20,13 @@
 // `--turns --canary` plays the turns as they were (`STONE_TURN_OLD`), which must read over the cap.
 import { holdToSkip } from './sceneSkip';
 import type { Lab, Pictured, Report } from './lab';
+import { intoChamber } from './intoChamber';
 import { letBrowserGo, untilOnBrowserTime } from './browserTurns';
 import { Vec3 } from './sceneApi.ts';
 import { stand, useByE } from './houses';
 import { holdThroughDoor } from './housesDoor';
 import { toVillage } from './village';
 import { drawFrame, pixelLight, type Canvas } from './light';
-import { intoChamber } from './trialTunnel';
 import { G } from '../../../src/state';
 import { villageObject } from '../../../src/game/village';
 import * as rise from '../../../src/game/trialRise';
