@@ -18,6 +18,7 @@ import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine';
 import { enterRoom } from '../../../src/game/rooms';
 import { drawnInShadowsOnly } from '../../../src/world/culling';
+import { ghostOf } from '../../../src/world/roomGhosts';
 import { rayChunks } from './rayChunks';
 import { stand, viewAs } from './houses';
 import { toVillage } from './village';
@@ -30,6 +31,8 @@ const ARMS = Object.values(import.meta.glob<typeof ShopArms>('../../../src/world
 
 export interface ShopOptions {
   canary: boolean;
+  /** only the close-ups with one of these in their name, nothing read (`none`: the readings alone); all of them when empty */
+  shots: string[];
 }
 
 /** A close-up: its label, the way the hero faces for it (its view turns with him), where it's framed in the room's
@@ -54,11 +57,11 @@ const CLOSE_UPS: readonly CloseUp[] = [
   { label: 'shop-bow-grip', facing: WEST, at: [-4.5, 2.5, 2.4], distance: 0.7 },
   { label: 'shop-quiver', facing: WEST, at: [-4.5, 1.7, 2.35], distance: 1.3 },
   { label: 'shop-quiver-peg', facing: WEST, at: [-4.5, 1.98, 2.32], distance: 0.6 },
-  { label: 'shop-crossed-swords', facing: WEST, at: [-4.5, 1.95, 1.3], distance: 1.9 },
-  { label: 'shop-shield-boss', facing: WEST, at: [-4.5, 1.95, 1.3], distance: 0.8 },
-  { label: 'shop-weapon-rack', facing: WEST, at: [-4.3, 0.95, -0.2], distance: 3.6 },
-  { label: 'shop-rack-hilts', facing: WEST, at: [-4.3, 1.15, 0.5], distance: 1.0 },
-  { label: 'shop-rack-axes', facing: WEST, at: [-4.3, 1.42, -0.44], distance: 1.0 },
+  { label: 'shop-crossed-swords', facing: WEST, at: [-4.5, 1.95, 1.55], distance: 1.9 },
+  { label: 'shop-shield-boss', facing: WEST, at: [-4.5, 1.95, 1.55], distance: 0.8 },
+  { label: 'shop-weapon-rack', facing: WEST, at: [-4.3, 0.95, -1.5], distance: 3.6 },
+  { label: 'shop-rack-hilts', facing: WEST, at: [-4.3, 1.15, -0.8], distance: 1.0 },
+  { label: 'shop-rack-axes', facing: WEST, at: [-4.3, 1.42, -1.74], distance: 1.0 },
   { label: 'shop-cloth-bolts', facing: WEST, at: [-4.25, 0.6, 1.45], distance: 1.6 },
   { label: 'shop-sacks', facing: FRONT, at: [-3.2, 0.3, 2.95], distance: 1.6 },
   { label: 'shop-east-shields', facing: EAST, at: [4.5, 1.6, -1.5], distance: 2.0 },
@@ -68,6 +71,9 @@ const CLOSE_UPS: readonly CloseUp[] = [
   { label: 'shop-mannequin', facing: FRONT, at: [3.25, 1.1, 2.45], distance: 2.0 },
   { label: 'shop-door-shield-west', facing: FRONT, at: [1.35, 1.7, 3.7], distance: 1.5 },
   { label: 'shop-door-shield-east', facing: FRONT, at: [-1.35, 1.7, 3.7], distance: 1.5 },
+  { label: 'shop-window-front', facing: FRONT, at: [-2.98, 1.75, 3.7], distance: 2.6 },
+  { label: 'shop-window-back', facing: BACK, at: [2.93, 1.7, -3.7], distance: 2.4 },
+  { label: 'shop-window-west', facing: WEST, at: [-4.5, 1.7, 0.3], distance: 2.4 },
   { label: 'shop-wall-lantern', facing: WEST, at: [-4.2, 2.3, 3.3], distance: 1.1 },
   { label: 'shop-strongbox', facing: FRONT, at: [1.7, 0.4, 2.0], distance: 2.3 },
   { label: 'shop-scroll-rack', facing: FRONT, at: [-3.4, 1.1, 3.55], distance: 1.8 },
@@ -156,11 +162,23 @@ interface Resting {
   points?: Float32Array;
 }
 
+/** The most a ray starts from a thing's points, and then goes (m), together. */
+const REACH = 1.2;
+
+/** Where `mesh` is in the world; null for one whose copies its own bounds don't hold. */
+function boxOf(mesh: Mesh): Box3 | null {
+  if ((mesh as unknown as InstancedMesh).isInstancedMesh) return null;
+  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+  return mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);
+}
+
 /** Rays through the room as it's drawn: its meshes (not what the shadow map alone draws, nor a skinned body), cut
  *  into chunks, cast in the room's own frame. */
 class RoomRays {
   private readonly caster = new Raycaster();
   private readonly chunks: Mesh[];
+  private readonly boxes: (Box3 | null)[];
+  private within: Mesh[];
   private readonly toWorld: Mat4;
   private readonly toRoom: Mat4;
 
@@ -172,8 +190,19 @@ class RoomRays {
       meshes.push(mesh);
     });
     this.chunks = rayChunks(meshes);
+    this.boxes = this.chunks.map(boxOf);
+    this.within = this.chunks;
     this.toWorld = room.matrixWorld.clone();
     this.toRoom = room.matrixWorld.clone().invert();
+  }
+
+  /** The rays to come all start within `points` (the room's frame) and go no further than `REACH`: only the chunks
+   *  there are asked, which is all they could meet. Every ray asked every chunk of the room, and the readings alone ran
+   *  past 190 s. */
+  among(points: readonly Vec3[]): void {
+    const reach = new Box3().setFromPoints(points.map((point) => point.clone().applyMatrix4(this.toWorld)));
+    reach.expandByScalar(REACH);
+    this.within = this.chunks.filter((_, k) => this.boxes[k]?.intersectsBox(reach) ?? true);
   }
 
   /** What a ray from `from` going `way` (the room's frame) meets between `near` and `far`, nearest first, each its
@@ -182,19 +211,24 @@ class RoomRays {
     this.caster.set(from.clone().applyMatrix4(this.toWorld), way.clone().transformDirection(this.toWorld));
     this.caster.near = near;
     this.caster.far = far;
-    return this.caster.intersectObjects(this.chunks, false).map((hit) => ({
+    return this.caster.intersectObjects(this.within, false).map((hit) => ({
       at: hit.point.clone().applyMatrix4(this.toRoom),
       distance: hit.distance,
-      material: (hit.object as Mesh).material as Material,
+      // (a wall that fades before the camera is drawn in a copy of its material: read as the one it copies)
+      material: ghostOf((hit.object as Mesh).material as Material),
     }));
   }
 }
 
-/** The points of a record, each its own vector. */
+/** The points of a record, each its own vector and each place once: a corner is shared by several faces, and rays cast
+ *  from it again for each read the same (the readings alone ran past 190 s). */
 function pointsOf(points: Float32Array): Vec3[] {
-  const found: Vec3[] = [];
-  for (let i = 0; i < points.length; i += 3) found.push(new Vec3(points[i], points[i + 1], points[i + 2]));
-  return found;
+  const found = new Map<string, Vec3>();
+  for (let i = 0; i < points.length; i += 3) {
+    const point = new Vec3(points[i], points[i + 1], points[i + 2]);
+    found.set(`${point.x},${point.y},${point.z}`, point);
+  }
+  return [...found.values()];
 }
 
 /** A hung thing as read against its wall: how far into the wall its deepest point goes (under 0 into it), how near
@@ -212,7 +246,9 @@ function readAgainstWall(thing: Hung, shell: Material[], rays: RoomRays): WallRe
   const axis = thing.axis === 'x' ? 0 : 2;
   const toWall = new Vec3().setComponent(axis, -thing.inward);
   const reading: WallReading = { name: thing.name, deepest: Infinity, nearest: Infinity, read: 0 };
-  for (const point of pointsOf(thing.points!)) {
+  const points = pointsOf(thing.points!);
+  rays.among(points);
+  for (const point of points) {
     const from = point.clone().setComponent(axis, thing.face + thing.inward * FROM_ROOM);
     const wall = rays.meets(from, toWall, 0, FROM_ROOM + 0.2).find((hit) => shell.includes(hit.material));
     if (!wall) continue;
@@ -232,7 +268,9 @@ function readAgainstWall(thing: Hung, shell: Material[], rays: RoomRays): WallRe
 function dropOnto(thing: Resting, rays: RoomRays): number {
   const down = new Vec3(0, -1, 0);
   let least = Infinity;
-  for (const point of pointsOf(thing.points!)) {
+  const points = pointsOf(thing.points!);
+  rays.among(points);
+  for (const point of points) {
     const under = rays.meets(point.clone().add(ASIDE).setY(point.y + RAISE), down, 0, 0.3)[0];
     if (under && thing.on.includes(under.material)) least = Math.min(least, under.distance - RAISE);
   }
@@ -333,13 +371,14 @@ function folkIn(room: Node): Node[] {
 }
 
 /** Each close-up pictured, the hero turned for it by the door. */
-async function closeUps(lab: Lab): Promise<Pictured[]> {
+async function closeUps(lab: Lab, shots: string[]): Promise<Pictured[]> {
   const room = shopRoom();
   const moments: Pictured[] = [];
   // (the hero and Odo out of them: stood by the door, he came between a close-up's camera and what it framed, and Odo
   // behind his desk stood before the showpiece sword)
   const hidden = [lab.model.root, ...folkIn(room)];
   for (const closeUp of CLOSE_UPS) {
+    if (shots.length && !shots.some((name) => closeUp.label.includes(name))) continue;
     await standIn(lab, 0, 0, closeUp.facing);
     const at = room.localToWorld(new Vec3(...closeUp.at));
     const view: ViewName = 'back';
@@ -463,7 +502,9 @@ export async function shop(lab: Lab, options: ShopOptions): Promise<Report> {
   const lines: string[] = [];
   const problems: string[] = [];
   const ball = options.canary ? plantBall(room) : null;
-  const moments = await closeUps(lab);
+  const moments = await closeUps(lab, options.shots);
+  // (a few close-ups asked for: they alone, the readings' thousands of rays left to a run of their own)
+  if (options.shots.length && !options.shots.includes('none')) return { text: '', problems, moments };
   const drawn = [
     ...await asSeen(lab, OVER_THE_SHOULDER, lines, moments),
     ...await asSeen(lab, IN_THE_ROOM, lines, moments),
@@ -480,7 +521,12 @@ export async function shop(lab: Lab, options: ShopOptions): Promise<Report> {
   const shell = shellOf(room), rays = new RoomRays(room);
   if (!options.canary) {
     readCosts(drawn, costOf(room), lines, problems);
+    const began = window.__labClock.realNow();
     readHung(hung, rests, shell, rays, lines, problems);
+    const corners = [...hung, ...rests].reduce((sum, thing) => sum + thing.points!.length / 3, 0);
+    const places = [...hung, ...rests].reduce((sum, thing) => sum + pointsOf(thing.points!).length, 0);
+    const took = (window.__labClock.realNow() - began) / 1000;
+    lines.push(`read from ${places} places of ${corners} corners in ${took.toFixed(1)} s`);
     return { text: lines.join('\n'), problems, moments };
   }
   const planted: string[] = [];

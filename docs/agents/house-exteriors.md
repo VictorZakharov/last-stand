@@ -16,3 +16,7 @@ The village's houses' outsides past the plain cottage (`buildCottage` in `src/wo
   gable ends, a round roof), `yardKit.ts` (what stands before a house, its ground worn): shared by the houses below.
 - `libraryHouse.ts`, `libraryYard.ts`; `merchantHouse.ts`, `merchantYard.ts`: Hollis's library and Odo's shop, listed with
   the tavern in `DRESSED` (`village.ts`). The library's path leaves past its tower (`data/village.ts`).
+- `merchantWindows.ts` (Odo's shop inside): the room's windows are its house's, in place, width and lights
+  (`data/houses/merchant.ts`'s `windows`; from Kenneth: "match window shapes"), under the awnings' striped cloth. A wide
+  front window takes the wall a thing hung on before: the weapon rack stands at `RACK_X`, a shield over the door.
+  `lab shop --shots window` pictures them, `--shots none` reads the room alone; whole, it runs past 200 s here.
