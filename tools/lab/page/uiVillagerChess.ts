@@ -349,6 +349,7 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
       if (!board || !pieceOn(squareAt('e2')) || (chessSkin()?.owner ?? 'bertram') !== id) throw new Error('Board missing before game');
       if (direct) {
         await standAt(lab, ...board.stand, Math.PI);
+        checkGlow(true);
         if (id !== 'bertram') {
           G.player.sits = true; // The lab disables ordinary sitting on boot.
           const seat = chessTable()!.seats[side];
@@ -370,6 +371,9 @@ export function villagerGame(id: Villager, scene: 'talk' | 'board' | 'victory' =
           if (slide!.position.z !== 0) throw new Error('Chair left out after sitting');
         }
         useOf(board.use).use(board);
+        // The mage's hand goes out with the board open, before anyone is asked to play.
+        await lab.step(60);
+        checkGlow(false);
         if (id !== 'bertram') {
           await lab.step(SETTLE * 6);
           const here = G.camera.position.clone().sub(boardWorld()), near = sideOf(side);

@@ -45,6 +45,9 @@ walls, the players and their hands do is only in `lab ui --states chess`.
   `houses/tavern.ts` already gets a boost in `rooms.ts`, and gilt letters of `#fff2c2`, pale pearls and brass
   with a glow of its own (`emissive`) went over the bloom's threshold: a tenth of the seat's view was halo.
   `npm run lab -- chessset` measures it with the candle itself left out, and fails past 0.8%.
+- **The mage's hand goes out at a board** (`Player.atBoard`, from Victor: "Dim it during chess"): its green light,
+  a metre from the near pieces, tinted them and the brass from the board's opening until the game began. It fades
+  as the board opens or he sits at it, and comes back as he leaves (`chessQuiet`). The lab's `chessset` has no hero.
 - `chessShadows.ts` lays the set's shadows in one draw: a ring round each foot and a long soft one a lamp, away
   from the two lamps that light the board most (`lampsBy`). A room's builder sets the board out before its
   candle is stood by it, so the lamps are read again as the room is first shown (`shadeByLamps`).

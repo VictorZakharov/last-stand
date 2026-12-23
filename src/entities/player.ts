@@ -252,6 +252,8 @@ export class Player {
   chessPose?: (dt: number) => void;
   /** Whether a piece is in his hand at the board: he watches it then (`looksAbout`). */
   chessHolds?: () => boolean;
+  /** Whether a chessboard is open before him, with a game on or not: his hand's light goes out (`chessQuiet`). */
+  atBoard = false;
   /** the head turning to the nearest foe (models/ik.ts) */
   private look: LookAt | null = null;
   /** a bow's hero (`ClassDef.quiver`): how many arrows are on the string (one between shots, a fan's for it); put back in
@@ -275,6 +277,8 @@ export class Player {
   // Keep cosmetic hand motes off the random stream used by the portals and combat.
   private readonly palmRandom = mulberry(557);
   private chessQuiet = 0;
+  /** what his hand's light shines at, a chessboard's hush aside */
+  private handLit = 0;
   /** played here (a co-op partner is remote: driven by what its own game reports) */
   readonly local: boolean;
   /** an AI hero's brain (Versus, game/aiHeroes.ts): driven on the game that runs the fight, as its own hero is */
@@ -1869,6 +1873,22 @@ export class Player {
     return 2 * crossed - next;
   }
 
+  /** His reach over the board as he sits at a game (`chessPose`). */
+  private playsChess(): ((dt: number) => void) | false | undefined {
+    return (this.local ? this.sitting.sat : this.remote.sit.w > 0.98) && this.chessPose;
+  }
+
+  /** The hand's glow let go at a chessboard and back as he leaves it. From the board's opening, not the game's start:
+   *  the mage's hand turned the near pieces green till then. Stepped whether he's posed or not: stood at the board he's
+   *  hidden from the seat's view, and his light stayed on as he was last posed. */
+  private quietAtBoard(dt: number): void {
+    const quiet = this.atBoard || !!this.playsChess();
+    if (!quiet && !this.chessQuiet) return;
+    this.chessQuiet = stillHands?.matches ? (quiet ? 1 : 0)
+      : Maths.clamp(this.chessQuiet + (quiet ? dt / 0.85 : -dt / 1.05), 0, 1);
+    if (this.handLight) this.handLight.intensity = this.handLit * (1 - smooth(this.chessQuiet));
+  }
+
   private animateBody(dt: number, t: number, speed: number, draw = true): void {
     // (fewer triangles of him from afar: from above, across the hall; `heroAsOne` syncs in `engine/bridge.ts` after `viewArms`)
     if (draw) {
@@ -1944,6 +1964,7 @@ export class Player {
     if (dashed && action && action !== dashed && !this.staggered) action.under = dashed;
     // Both the local hero and co-op partners reach here, after input and before visibility culling.
     if (!action) action = tickFistGuard(this);
+    this.quietAtBoard(dt);
     // (a hero not shown isn't posed: the lobby's hidden under the hall of heroes, a partner away in a run or banked;
     // each was posed all the same, his cloth draped, 1.2 to 1.6 ms a frame a hero: `lab coop`'s heroes' update)
     if (this.obj.visible) this.pose(dt, t, Math.min(1, speed / this.stats.moveSpeed), 1, side / this.stats.moveSpeed, action, draw);
@@ -2153,11 +2174,7 @@ export class Player {
         this.model.setGear?.(hands ? { ...this.gear, weapon: null, shield: false, offWeapon: null, twoHanded: false } : this.gear);
         this.heroAsOne.invalidate();
       }
-      const chess = (this.local ? this.sitting.sat : this.remote.sit.w > 0.98) && this.chessPose;
-      if (chess || this.chessQuiet) {
-        this.chessQuiet = stillHands?.matches ? (chess ? 1 : 0)
-          : Maths.clamp(this.chessQuiet + (chess ? owed / 0.85 : -owed / 1.05), 0, 1);
-      }
+      const chess = this.playsChess();
       const seat = this.local ? this.sitting.pose : this.remote.sit.w > 0 || this.remote.sit.before > 0 ? this.remote.sit : null;
       if (seat) seat.tableTop = G.arena.room === 'tavern' ? wordwatchTop(this.pos) : undefined;
       const resting = bedPose(this.model, seat, t);
@@ -2250,8 +2267,9 @@ export class Player {
       const palm = this.palmPoint, dx = palm.x - this.pos.x, dz = palm.z - this.pos.z, d = Math.hypot(dx, dz) || 1;
       this.handLight.position.set(palm.x + dx / d * HAND_LIGHT.out, palm.y - HAND_LIGHT.below, palm.z + dz / d * HAND_LIGHT.out);
       const shown = this.obj.visible && !this.eyes ? heroEmote.gearLight(this, true) : 0;
-      const strength = shown * (glowAt?.palm ?? 1) * (1 - smooth(this.chessQuiet));
-      this.handLight.intensity = strength * hand.intensity * (indoors ? 1.45 : held ? 1.9 : 1);
+      const lit = shown * (glowAt?.palm ?? 1), loud = 1 - smooth(this.chessQuiet), strength = lit * loud;
+      this.handLit = lit * hand.intensity * (indoors ? 1.45 : held ? 1.9 : 1);
+      this.handLight.intensity = this.handLit * loud;
       const motes = this.cls.aura.motes;
       if (held && strength > 0 && motes) {
         const rng = this.palmRandom;
