@@ -13,6 +13,7 @@ import { keptPipeline } from './pipelinesKept';
 import { SHADING_WAITS } from './shadingWaits';
 import { frameShown } from './leftOutWatch';
 import { probeDepthOnly } from './depthProbe';
+import type { GpuSaid } from './looksPicked';
 import { fault, watchDevice } from './said';
 import type { AsideCount } from './webglAside';
 
@@ -117,10 +118,11 @@ let asked: Device | null = null;
 export const engineDevice = (): object | null => asked;
 
 /** What the engine asked of the adapter for its device: the limits past WebGPU's own and the features beyond its
- *  core (`lab programs --limits` holds them to what every device must give). */
+ *  core (`lab programs --limits` holds them to what every device must give), and what its adapter says of its GPU. */
 export const DEVICE_ASKED = {
   limits: {} as Record<string, number>,
   features: [] as string[],
+  gpu: undefined as GpuSaid | undefined,
 };
 
 /** How long the GPU's process takes to answer the engine's device now (ms): past a frame or two, it's busy with
@@ -603,6 +605,7 @@ export async function pipelinesAside<T>(boot: () => Promise<T>): Promise<T> {
     const wanted = given[0] as { requiredLimits?: Record<string, number>; requiredFeatures?: string[] } | undefined;
     DEVICE_ASKED.limits = { ...(wanted?.requiredLimits ?? {}) };
     DEVICE_ASKED.features = [...(wanted?.requiredFeatures ?? [])];
+    DEVICE_ASKED.gpu = this.info;
     watchDevice(device, this.info);
     asideOn(device);
     return device;

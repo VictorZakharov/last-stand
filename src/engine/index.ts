@@ -12,9 +12,10 @@ import { sceneHeld } from './heldScene';
 import { clusteredHeight } from './clustered';
 import { farHandOver } from '../entities/models/farDetail';
 import { rustCallsReady } from './rustCalls';
-import { AHEAD, allCompilingNow, countAside, PIPELINES, pipelinesAside } from './pipelinesAside';
+import { AHEAD, allCompilingNow, countAside, DEVICE_ASKED, PIPELINES, pipelinesAside } from './pipelinesAside';
 import { SHADING_WAITS } from './shadingWaits';
 import { readWebglRenderer, withAdapterFallback } from './adapterProbe';
+import { looksBySwitch } from './looksPicked';
 import { hasWebGpu, keptRendererChoice } from '../core/rendererChoice';
 import { deviceSaid, fault, keepWhatsSaid, noteDevice, watchFrame } from './said';
 import { linksAsideOn } from './webglAside';
@@ -244,6 +245,10 @@ export async function bootRust(container: HTMLElement, hdr: boolean): Promise<{ 
     // specialized shaders on touch devices, where they save 1.4–2.7 ms a frame on the S25.
     if (RUST.backend === 'webgpu' && matchMedia('(pointer: fine)').matches) TUNE.plainShader = 0;
     setWebGL2Readback(RUST.backend === 'webgl2');
+    // (before the bridge, which joins the looks' shaders as it's made; the WebGL2 build has the `switch` alone)
+    if (RUST.backend === 'webgpu') {
+      engine.set_looks_by_switch(looksBySwitch(DEVICE_ASKED.gpu, navigator.userAgent, location.search));
+    }
     // (no depth laid ahead of a shading still compiled aside: shadingWaits.ts)
     engine.set_pipelines_aside(() => {
       if (RUST.backend === 'webgl2') SHADING_WAITS.hand(allCompilingNow());
