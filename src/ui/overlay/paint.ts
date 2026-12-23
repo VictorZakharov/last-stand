@@ -148,26 +148,24 @@ export function drawText(c: CanvasRenderingContext2D, t: Measured, x: number, y:
   setSpacing(c, s.spacing ?? 0);
   c.textBaseline = 'alphabetic';
   const baseline = y + t.ascent;
-  const shadows = [...(s.shadows ?? [])].reverse();
-  // (each shadow cast by the words filled in its own colour, as CSS lays a text-shadow under the words: filled in the
-  // words' colour with each, the status row's three shadows laid their soft edge down four times, heavier and harder
-  // than the page's, and the health bar's two 22% heavier; now within 7%. Cast from words drawn off the canvas,
-  // Chrome drew no shadow.)
-  for (const sh of shadows) {
+  // (a draw casts one shadow, so the words are drawn once for each and no more: the last draw is the words themselves
+  // with the topmost shadow under them, those before it in their shadow's own colour, as CSS lays a text-shadow under
+  // the words. Drawn over again on top, a name came out a quarter bolder than the page's own and cost twice the work.
+  // Cast from words drawn off the canvas, Chrome drew no shadow.)
+  const shadows = s.shadows ?? [];
+  for (let i = shadows.length - 1; i >= 0; i--) {
+    const sh = shadows[i];
     c.shadowColor = sh.color;
     c.shadowBlur = sh.blur * scale;
     c.shadowOffsetX = sh.x * scale;
     c.shadowOffsetY = sh.y * scale;
-    c.fillStyle = sh.color;
+    c.fillStyle = i ? sh.color : s.color;
     c.fillText(t.text, x, baseline);
   }
-  c.fillStyle = s.color;
   c.shadowColor = 'transparent';
   c.shadowBlur = c.shadowOffsetX = c.shadowOffsetY = 0;
-  c.fillText(t.text, x, baseline);
-  // (laid down twice over a shadow, as Chrome's own words over a dark shadow are boosted: once, the status row's
-  // counts carried 30% less light than the page's, twice within 6 to 13%)
-  if (shadows.length) c.fillText(t.text, x, baseline);
+  c.fillStyle = s.color;
+  if (!shadows.length) c.fillText(t.text, x, baseline);
   // (as the browser draws one: a tenth of the size under the baseline, a fourteenth of it thick)
   if (s.underline) c.fillRect(x, baseline + s.size * 0.1, t.w, Math.max(1 / scale, s.size / 14));
 }
