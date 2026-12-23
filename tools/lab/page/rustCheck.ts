@@ -4,7 +4,7 @@
 // lit as the square at noon, its roof black from above, a dark rectangle on a battleground's floor, a skill's own
 // effects not drawn, and the engine stopped for good by a canvas nothing had drawn on.
 import { plantedFaults } from './rustFaults';
-import { blankCanvas, lookTakesItsMapAgain, mapPaintedLate, mapWrittenAgain } from './rustMaps';
+import { blankCanvas, lookPaintedLate, lookTakesItsMapAgain, mapPaintedLate, mapWrittenAgain } from './rustMaps';
 import { grassPlacedOnce } from './rustFields';
 import { goneWholeLeftOut } from './rustGone';
 import { rangeReachesTheEngine } from './rustRange';
@@ -328,6 +328,7 @@ export async function rustCheck(lab: Lab, command: RustCheckCommand): Promise<Re
       // (early, from above over the village: read later in the run, after the checks that hold a frame or a look,
       // its card read the grey of the place behind it)
       await held('mapWrittenAgain', () => mapWrittenAgain(lab));
+      await held('lookPaintedLate', () => lookPaintedLate(lab));
       await held('viewOffsetKept', () => viewOffsetKept());
       await held('rangeReachesTheEngine', () => rangeReachesTheEngine(lab));
       await held('lampShadows', () => lampShadows(lab, bridge));

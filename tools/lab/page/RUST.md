@@ -36,6 +36,10 @@ in its alphabetical place, never at the end.
   mean tint, over the screen's middle: the engine draws the HUD's panels on its canvas, the grain is coloured pixel
   by pixel, and the grade tints shadows cool and highlights warm after the look, so on the village's square
   saturation 0 kept 0.36 of the colour with the look plainly grey on screen.
+- `rustMaps.ts`: a map painted after it was handed over fails only where the engine gives the painted picture the
+  blank one's number, its first free one, so the check takes every free number under it first (`numbersUnderTaken`):
+  left to chance, the unfixed code passed. A card with a look of its own was read as the ground behind it till its
+  shader had compiled aside: `drawnReady` waits for a frame that leaves no draw out.
 - `rustPixels.ts`: `heldStill` holds what moves over a paused game, the eye's adaptation and the UI's own fades:
   without it `stillSameFrame` read 29% of a held frame moving (run alone with `--only`), with it 0.00%.
 - `rustPlain.ts`: `levelSwitchLeavesNothingOut` starts from a frame drawn whole and names the draws a switch leaves

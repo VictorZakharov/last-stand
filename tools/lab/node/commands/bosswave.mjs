@@ -21,6 +21,13 @@ export default {
       kind: 'number', usage: 's', help: 'how long the wave before each is fought (0 by default: cleared at once)',
     },
     after: { kind: 'number', usage: 's', help: 'how long the choice stands before Continue (0 by default)' },
+    visits: {
+      kind: 'list',
+      choices: ['houses', 'map', 'hall'],
+      usage: 'houses,map,hall',
+      help: 'every house, the village\'s map in his hands, or the hall and each hero picked there, visited before the '
+        + 'run, and the village and the hall after it: each thing drawn is read against its own pictures and material',
+    },
     canary: { kind: 'switch', help: 'load the last selected boss early and draw a new pipeline after Continue' },
     ...COMMON_OPTIONS,
   },
@@ -33,7 +40,7 @@ export default {
   },
   each: (side, options) => side.command('bossWave', {
     biome: options.biome ?? 'crypt', wave: options.wave, fought: options.fought ?? 0,
-    after: options.after ?? 0, canary: Boolean(options.canary),
+    after: options.after ?? 0, visits: options.visits, canary: Boolean(options.canary),
   }),
   textOf: asText,
   problemsOf: problemsIn,

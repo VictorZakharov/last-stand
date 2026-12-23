@@ -41,6 +41,8 @@ export interface HeroLooksOptions {
   orb?: boolean;
   wardrobe?: boolean;
   jewelry?: boolean;
+  /** each hero's face handed to the engine blank and painted after (`faceLate.ts`) */
+  late?: boolean;
   /** plant the faults the measure is for: each must be caught */
   canary?: boolean;
 }
@@ -65,7 +67,7 @@ const BESIDE = new Vec3(1.4, 0, 0.6);
 
 /** A hero of class `id` in look `look`, as the hall builds one, posed at rest at `at` facing +z, bareheaded (a hat or a
  *  hood hides the hair: his class's gear but its helm). */
-function heroIn(id: string, look: HeroLook, at: Vec3): Player {
+export function heroIn(id: string, look: HeroLook, at: Vec3): Player {
   const { head: _hat, ...bareheaded } = loadProfile(id).equipped;
   const player = new Player(id, bareheaded, false, undefined, look);
   player.quiet = true;
@@ -79,7 +81,7 @@ function heroIn(id: string, look: HeroLook, at: Vec3): Player {
 }
 
 /** The box round `player`'s head (his head joint's world place). */
-function headBox(player: Player): Box3 {
+export function headBox(player: Player): Box3 {
   const head = player.model.joints!.head.getWorldPosition(new Vec3());
   return new Box3(
     new Vec3(head.x - HEAD_FRAME.across, head.y - HEAD_FRAME.below, head.z - HEAD_FRAME.across),
@@ -102,7 +104,7 @@ function figureBox(player: Player): Box3 {
 }
 
 /** The meshes under `root` named `name` (the head's: `face`, `hair`, `crop`, `beard`). */
-function meshesNamed(root: Node, name: string): Mesh[] {
+export function meshesNamed(root: Node, name: string): Mesh[] {
   const found: Mesh[] = [];
   root.traverse((child) => {
     if ((child as Mesh).isMesh && child.name === name) found.push(child as Mesh);
@@ -764,6 +766,10 @@ export async function heroLooks(lab: Lab, options: HeroLooksOptions): Promise<Re
   await lab.setup(options.orb || options.lantern || options.brims || options.regalia || options.wardrobe || jewelry ? { view: 'third' } : {});
   if (options.orb || options.lantern) return beltFilm(lab, options.orb ? 'Orb' : 'Lantern', !!options.canary);
   if (options.brims) return brims(lab, !!options.canary);
+  if (options.late) {
+    const { facesPaintedLate } = await import('./faceLate');
+    return facesPaintedLate(lab, options.classes ?? [...CLASS_IDS], !!options.canary);
+  }
   if (options.wardrobe || options.regalia || jewelry) return wardrobe(lab, jewelry, options.regalia);
   if (options.headwear) return headwear(lab, options.classes ?? [...CLASS_IDS]);
   if (options.switches) return timeSwitches(lab, options.classes ?? [...CLASS_IDS]);
