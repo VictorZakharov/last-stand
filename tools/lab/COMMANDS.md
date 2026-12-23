@@ -159,7 +159,7 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
 - `ownclusters`: the game's own still meshes drawn as clusters by Bulwark's virtual geometry (the village trees' bark): each mesh's levels and clusters as made on the page, then at views of the trees (close to one, among them, across the wood from above, straight down on it, and among them by midnight) the GPU time with them as clusters and as they were, in turns, and the two pictures against each other: at most 1% of it changed, each pictured both ways (`--canary`: hidden with their cut left unasked, so they vanish)
 - `pace`: the hero walking on a 60 Hz screen whose browser times its frames on a 145 Hz screen's ticks, and moved from a 144 Hz screen to it (a shown frame's step within 6% of the steady pace, the game's time keeping the frames' clock; `--canary` steps the frames as they come, #552)
 - `parity`: the same scenes pictured as the player sees them, to compare what two commits draw (`--ab`: each biome's arena, the village at noon and midnight from its places, from above and over the shoulder; the pictures are the page's own, as WebGPU's canvas can't be read back; what differs is the A/B's verdict and the pictures side by side)
-- `passes`: each of the frame's passes timed by the engine within one frame (its breakdown, the profile's "the frame by its parts": the shadows, the depth drawn first, the scene a pass for each kind of its draws by one shader, the bloom, the grade...; `--features` the lit shading's parts taken out of the whole frame in turns; `--paused` the game paused as its menu pauses it; `--resolution` the scene at a share of the screen; `--village` stood in the lobby's village; the frame pictured for `--ab`)
+- `passes`: each of the frame's passes timed by the engine within one frame (its breakdown, the profile's "the frame by its parts": the shadows, the depth drawn first, the scene a pass for each kind of its draws by one shader, the bloom, the grade...; `--features` the lit shading's parts taken out of the whole frame in turns; `--paused` the game paused as its menu pauses it; `--resolution` the scene at a share of the screen; `--village` stood in the lobby's village; the frame pictured for `--ab`) (in full: [`commands/passes.md`](commands/passes.md))
 - `patch`: local CPU, saved bytes and recovery of a 64-member Patch room, one Versus group or two at once (in full: [`commands/patch.md`](commands/patch.md))
 - `perf [skills]`: skills cast in turn with the biome's foes coming, every frame timed as the game's performance report times it (the frame, the update by stage, the render, the GPU by pass, the draws, triangles and the particles' fill), on a phone's screen, boot and CPU if asked, or as a slow device players reported (`--device`: its frame rate there, its GPU played by this one drawing its screen at more pixels); `--village` the lobby's village standing and walking, `--fly` the dev tool's free camera flown over it (round it high and low and across it, twice: where each leg's dearest frames were) (in full: [`commands/perf.md`](commands/perf.md))
 - `phonetype`: Play together's fields typed on a phone in the order typed: the name tag, the room code, the rooms' search and the room's name each tapped by a finger and typed a letter at a time, a frame between, then as a word a phone's keyboard composes, each holding what was typed with its caret at its end, and every field in a mirror with room for its text (from the owner: a name typed on a phone came out reversed; run it on a phone's screen, `--screen 384x832@3.75`); on any screen, the room's badge saying "Waiting for a friend…" on one line, the room code tapped with a phone's keyboard up drawn where the keyboard leaves it in sight, and a name tag the room turned away fixed by letters added to its end (`--canary width|badge|keyboard|append` puts each fault back, which must be caught)
@@ -220,6 +220,7 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
 - `staffs`: the mage's staffs by school (the lightning staff tapped and charged to full at foes held out from its strike: a tap the middle alone for its share of a full charge, a full charge out to its reach and no further, each landing once its arc has travelled, the daze by how near the middle and none on an elite; the fire staff's burn: its bites, their pace, alight only meanwhile; the healing beam: whom it lands on, its heal every frame, its ramp to ×2 and begun again on a switch, its chain through full healers, +10% each, and a beam carrying another's thicker with the count at his aim) and a held skill's charge mark at the aim (the cursor filling top-down, the ring round the crosshair in third person; `--class ranger` runs that part alone); `--canary` a tap as strong as a full charge, the beam's ramp endless and its chain's bonus none, and Void Lance draining while its portal opens (none spent there since #1204)
 - `stairs`: walk up and down the Sunken Stair, hall and loft, checking knee and heel height throughout (commands/stairs.md)
 - `status`: what the server serves and has booted
+- `stillrooms`: a room's own still lights baked, as the plain levels read them, against the same moment with each worked out at every pixel (the hall of heroes, `rust.stillRooms` 1 against 0): the frame's light by a grid over it, every cell held to the whole light's, then each light alone, its share of its own kept by the bake
 - `stop`: stop the server
 - `stops`: the hero coming to a stop from a run as a person stops (runs let go at different points of a stride, on level ground, drawn and by the dais's edges: the steps once still, a foot put out and drawn back, steps back, a foot on another level than the body's or stepped onto one once still, `--trace`, `--only`)
 - `storecells`: move an item each way at the chest, load again and bank into full stores: every other item stays in its cell, the weakest alone let go; `--canary` draws the grids sorted by rarity again
@@ -525,28 +526,7 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
   sizing set to 1.5 for a run) the small oak and the young trees read 2.4 to 2.5 and fail it, and it found the
   sizing's own count a third over for them (1.31 to 1.40). `--canary` makes each kind's skirts twice as wide
   (1.9 to 2.7, found over) and half as wide (0.24 to 0.46, found under).
-- `passes`: what each of the frame's passes takes of the GPU (`page/gpuPasses.ts`, `--device` to play a slow
-  device's GPU), as the engine times them within one frame (`src/perf/gpuParts.ts`, Bulwark's `gpu/parts.rs`, the
-  profile's "the frame by its parts"): every pass stamped at its start and its end, the scene a pass for each run of
-  its draws of one kind by one shader (the page's own shaders named: `crypt-damp`, `forest-moss`, the kit...), the
-  rows adding up to the frame broken down, beside the frame as it is by the engine's GPU clock over `--frames` (30).
-  Read it with the GPU loaded (`--screen 2880x1800@2`): an idle desktop GPU's frame under a millisecond reads several
-  times its time broken down. `--features` times each of the lit shading's parts in the whole frame (the point lights
-  and the lamps, the sun's shadow, the lamps' shadows, the maps read, the fog, each part of the lit shader), taken out
-  and put back in turns by the engine's own switches (`frameParts` in `src/perf/sceneParts.ts`, `costInTurns`), each
-  with how far it may be off. `--canary` takes the bloom out and breaks the frame down again: the bloom's passes must
-  fall to half their time or less (the engine keeps a fifth of them with it off: 0.17 ms of 0.78 at 2880 by 1800 at
-  2). It pictures the frame it timed, as the browser shows it, so `--ab` compares the look of a cost cut. `--paused`
-  pauses the game as its pause menu does (no update, the same scene drawn), and `--resolution` draws the scene at
-  that Resolution's share of the screen: graded there and laid onto the screen in one read a pixel since Bulwark
-  786d782 (as the laptop at a quarter, the frame 3.6 ms to 2.7). `--paused`: a phone's GPU took 11.5 ms a frame paused
-  and 24 in the lobby, the same view and level (traces N5TH-2XC9, R5FJ-9TNN). `--village` stands the hero in the
-  lobby's village, as `draws --village` does (`--at` there, the square by default): a phone's slow report was taken
-  there (FJJ1-Z9XM), and `--biome` stands him in a fight's arena. `--hour h` holds the village's hour (0 by night,
-  its lamps lit): left to the page's own, the sun moved between an A/B's two sides and its shadows differed by 5% of
-  the pixels. (Under three it read three's timestamps, every render call named by what it drew, and `--features`
-  took three's environment, shadows, point lights and fog off its scene pass: the engine replaced three's drawing,
-  and both read nothing.)
+- `passes`: what each of the frame's passes takes of the GPU, and what each loads and stores: [`commands/passes.md`](commands/passes.md).
 - `profile`: the game's profiler (`src/perf/profiler.ts`, the pause menu's Performance tab: Profile this spot) run
   in the lab (`page/profile.ts`), the hero stood at `--at x,z` in `--biome` (forest), or in the lobby's village
   with `--village` (`standAt` in `page/draws.ts`), in `--view` (top) at `--level`

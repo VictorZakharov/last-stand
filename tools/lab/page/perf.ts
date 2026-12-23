@@ -145,6 +145,10 @@ interface Device {
   name: string;
   what: string;
   gpu: number;
+  /** how many times its pixels it's drawn here at, where that isn't all of its work, and how many times the GPU's
+   *  time read here its frame takes then (node/devices.mjs) */
+  drawn?: number;
+  readTimes: number;
   screen: { width: number; height: number; ratio: number };
   pageWork: string;
 }
@@ -654,7 +658,7 @@ function slowestFrames(phase: Phase): string[] {
  */
 function deviceLine(device: Device, gpuWhole: number[]): string {
   if (!gpuWhole.length) return `  as the ${device.name}: unknown, the GPU untimed`;
-  const gpu = spreadOf(gpuWhole);
+  const gpu = spreadOf(gpuWhole.map((time) => time * device.readTimes));
   const fps = Math.round(1000 / gpu.median);
   return `  as the ${device.name}: the frame ${ms(gpu.median)} ms (90th ${ms(gpu.p90)}), ${fps} fps, its GPU's (the `
     + `page's work beside it, ${device.pageWork} in its reports)`;
@@ -663,8 +667,9 @@ function deviceLine(device: Device, gpuWhole: number[]): string {
 /** The device a command plays, as a line. */
 function deviceTitle(device: Device): string {
   const { width, height, ratio } = device.screen;
+  const rest = device.drawn ? `, the time read taken ${device.readTimes.toFixed(1)} times for the rest of it` : '';
   return `played as the ${device.name}, ${device.what}: its screen ${width}x${height} at ${ratio}, drawn here at `
-    + `${device.gpu} times its pixels as its GPU does ${device.gpu} times this one's work a frame`;
+    + `${device.drawn ?? device.gpu} times its pixels as its GPU does ${device.gpu} times this one's work a frame${rest}`;
 }
 
 /** Every frame of a phase as a line. */

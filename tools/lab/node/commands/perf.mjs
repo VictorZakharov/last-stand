@@ -1,5 +1,5 @@
 // `npm run lab -- perf`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
-import { DEVICES } from '../devices.mjs';
+import { DEVICES, readTimes } from '../devices.mjs';
 import { labError } from '../errors.mjs';
 import { fixtureFrom, playAsDevice, qualityOf, asText, problemsIn } from '../commandKit.mjs';
 import { picturePairs, textWithSheetEach } from '../commandKit.mjs';
@@ -248,6 +248,8 @@ export default {
         name: options.device,
         what: device.what,
         gpu: device.gpu,
+        drawn: device.drawn,
+        readTimes: readTimes(device),
         screen: device.screen,
         pageWork: device.pageWork,
       },

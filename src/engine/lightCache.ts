@@ -24,6 +24,7 @@ import { Mesh, PointLight, Vec3, type Node } from './api/index.ts';
 import { lampList, lampStill, LAMPS_MOST } from '../core/lamps';
 import { perfClock } from '../core/perfClock';
 import type { Core } from './core';
+import { StillRooms } from './stillRooms';
 import { TUNE } from './globals';
 import { shelterBox } from './lights';
 import { shownPlace, shownPointLights } from '../core/webgpu';
@@ -76,7 +77,10 @@ export class LightCache {
   /** how bright the volume was last told to be read: out in the open, and under the shelter */
   private told = { open: 0, sheltered: 0 };
 
-  constructor(private core: Core) {}
+  /** the rooms whose own lights are baked, each its volume (`stillRooms.ts`) */
+  private rooms: StillRooms;
+
+  constructor(private core: Core) { this.rooms = new StillRooms(core); }
 
   /** The lamps' light asked for, hidden by `casters` as they stand, lighting `place`. */
   ask(casters: Mesh[], place: Node): void {
@@ -111,6 +115,8 @@ export class LightCache {
   /** How far a light of the scene's own reaches in the frame's loop: its own reach, or `NEAR` once it's in the
    *  volume. */
   ownReach(light: PointLight): number {
+    const inRoom = this.rooms.reachOf(light);
+    if (inRoom !== undefined) return inRoom;
     return this.own.has(light) ? Math.min(light.distance || NEAR, NEAR) : light.distance;
   }
 
@@ -125,10 +131,17 @@ export class LightCache {
   /**
    * The volume baked if what it's of has changed, at the head of a frame: `record` writes a caster's record as a
    * frame's walk would (the frame's own are written after, over these). Whether the lamps in it changed: their
-   * shadows' maps in the frame's loop are to be drawn again, as far as each reaches there now.
+   * shadows' maps in the frame's loop are to be drawn again, as far as each reaches there now. `plain`: the
+   * level is a plain one, at which the rooms' own lights are baked too.
    */
-  step(record: (mesh: Mesh) => void): boolean {
+  step(record: (mesh: Mesh) => void, plain = false): boolean {
     const core = this.core;
+    const shown = shownPlace();
+    if (!OFF && TUNE.lightCache > 0 && this.rooms.takes(shown, plain)) {
+      this.rooms.step(shown, this.syncBake);
+      return false;
+    }
+    this.rooms.leave();
     // (a bake under way: its next step, and none begun over it. In one submit a return's village kept the GPU
     // busy 300 to 500 ms, and the loading screen, composited over the frame behind it, stood still as long)
     if (this.next) {
@@ -218,7 +231,7 @@ export class LightCache {
   }
 
   /** Whether a bake is under way: its lamps move into the volume as its last step is taken. */
-  baking(): boolean { return this.next !== null; }
+  baking(): boolean { return this.next !== null || this.rooms.baking; }
 
   /** The volume read as dark this draw (a scene apart: `Bridge.lightsNow`), the next frame's `tell` lighting it again. */
   dark(): void {
@@ -232,6 +245,7 @@ export class LightCache {
   /** How bright the volume is read this frame, told to the engine: the street lamps' share of their fullest, and
    *  the hall's torches' (none while a lamp of its kind is out: the village not shown, the day). */
   tell(): void {
+    if (this.rooms.tell()) return;
     let open = 0, sheltered = 0, shelteredOf = 0;
     for (const lamp of this.baked) {
       const still = lampStill(lamp), light = (1 + lamp * 2) * 4 + 4;

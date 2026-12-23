@@ -19,6 +19,13 @@ export const LOOK_OPTION = {
     + 'back red), each of his parts a colour of its own (and where each is in the picture), his skeleton over it',
 };
 
+/** the hero selection screen stood on for a measure of its frame (page/draws.ts `Stand.heroes`), with --village */
+export const HEROES_OPTION = {
+  kind: 'switch',
+  help: 'with --village, on the hero selection screen: the hall of heroes opened as its dais opens it, once the '
+    + 'hero in focus has shown his skill off',
+};
+
 /** the options that set up the run before a command (page/lab.ts `Fixture`) */
 export const SETUP_OPTIONS = {
   view: { kind: 'choice', choices: ['top', 'third', 'first'], usage: 'top|third|first', help: 'the game\'s view' },

@@ -2,18 +2,35 @@
 // pixels, its own size in css px kept, so the page lays out as it does there.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEVICES, screenPlaying } from '../node/devices.mjs';
+import { DEVICES, readTimes, screenPlaying } from '../node/devices.mjs';
 
 /** Pixels a screen draws: its css size times its ratio, each way. */
 const pixelsOf = (screen) => screen.width * screen.ratio * screen.height * screen.ratio;
 
+/** The devices drawn here at all of their work, and those at a part of it (`drawn`). */
+const whole = Object.entries(DEVICES).filter(([, device]) => !device.drawn);
+const inPart = Object.entries(DEVICES).filter(([, device]) => device.drawn);
+
 test('a device is played at its gpu factor times its own pixels, its css size kept', () => {
-  for (const [name, device] of Object.entries(DEVICES)) {
+  assert.ok(whole.length > 0);
+  for (const [name, device] of whole) {
+    assert.equal(readTimes(device), 1, name);
     const played = screenPlaying(device);
     assert.equal(played.width, device.screen.width, name);
     assert.equal(played.height, device.screen.height, name);
     const times = pixelsOf(played) / pixelsOf(device.screen);
     assert.ok(Math.abs(times - device.gpu) / device.gpu < 0.01, `${name}: ${times} times its pixels`);
+  }
+});
+
+test('a device drawn in part keeps its pixel ratio, and the time read makes up the rest of its factor', () => {
+  assert.ok(inPart.length > 0);
+  for (const [name, device] of inPart) {
+    const played = screenPlaying(device);
+    assert.equal(played.ratio, device.screen.ratio, name);
+    const times = pixelsOf(played) / pixelsOf(device.screen);
+    assert.ok(Math.abs(times - device.drawn) / device.drawn < 0.01, `${name}: ${times} times its pixels`);
+    assert.ok(Math.abs(times * readTimes(device) - device.gpu) / device.gpu < 0.01, name);
   }
 });
 

@@ -40,7 +40,7 @@ export class Levels {
   /** whether the scene's size the frame asks for is the screen's, which drawing straight onto the screen needs */
   private screenSized = false;
   /** what the frame's settings last asked that drawing straight onto the screen reads (`directWhy`) */
-  private told = { bare: false, air: false, samples: 4 };
+  private told = { lite: false, bare: false, air: false, samples: 4 };
   /** whether the game left the sun's shadow out of the frame last drawn (a harness reads it) */
   shadowHeld = false;
 
@@ -88,6 +88,9 @@ export class Levels {
     if (TUNE.directAside <= 0 || !inPlay()) return true;
     return this.screenSized && samples < 4;
   }
+
+  /** Whether the level last drawn at is a plain one (Low, Very low), whichever making of the lit shaders draws it. */
+  get plainLevel(): boolean { return this.told.lite; }
 
   /** The making of the lit shaders the scene is drawn with now: the plain levels' own, or the whole ones. */
   get plainNow(): boolean { return this.plain.now.plain; }
@@ -238,7 +241,7 @@ export class Levels {
     // (straight onto the screen only with no light in the air, which is laid over a frame of light: chosen on at the
     // barest level, Advanced graphics, it draws into one, that making made aside as any)
     const air = (grade.airCells ?? 0) > 0;
-    this.told = { bare: !!grade.bare, air, samples: grade.samples ?? 4 };
+    this.told = { lite: !!grade.lite, bare: !!grade.bare, air, samples: grade.samples ?? 4 };
     const direct = this.directAsked(!!grade.bare && !air, grade.samples ?? 4);
     const making = makingWanted(!!grade.lite, direct);
     if (!this.samplesPending) this.plain.tell(making);

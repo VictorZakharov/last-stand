@@ -8,11 +8,17 @@
 // its own. Every device here is held up by its GPU (its reports: the page's work a third or less of the frame),
 // so its frame is the GPU's; the CPU is left at full speed, as a slowed one feeds the GPU late and its timer
 // counts the wait (the phone's GPU read 24 ms with the CPU 1.5 times slower).
+//
+// What this can't show: a GPU that draws by tiles (a phone's, Apple's) moves each pass's targets between its memory
+// and its tiles as the pass begins and ends, and this one doesn't (`passes --targets` counts those bytes instead).
 
 /**
  * Each device: what it is, its screen as its reports give it (css px and pixel ratio), how many times this GPU's
  * work it does a frame (`gpu`), the page's work a frame its reports read (`pageWork`), the quality its Auto settles
- * on, and the reports its factors were set on.
+ * on, and the reports its factors were set on. One with `drawn` is drawn here at that many times its pixels alone, its
+ * window grown and its pixel ratio kept, and the GPU's time read is multiplied by the rest of its factor
+ * (`readTimes`): at the whole of it a 4K window passes the largest canvas a GPU has, and at another ratio the engine
+ * draws it otherwise (the scene has 4 samples a pixel from a ratio of 2 up, `samplesOn` in src/core/renderer.ts).
  */
 export const DEVICES = {
   phone: {
@@ -41,10 +47,27 @@ export const DEVICES = {
     quality: 'low',
     setOn: 'traces YR6T-PFQH and QCG4-V0ZJ (be4ba92, 57787c6, Low, forest lobby: the GPU 35 and 47 ms a frame)',
   },
+  mac: {
+    what: 'a player\'s Mac (Apple\'s GPU, 8 CPU cores, 16 GB) in a 4K window: 5120x2636 pixels',
+    screen: { width: 2560, height: 1318, ratio: 2 },
+    gpu: 17,
+    drawn: 1.44,
+    pageWork: '4 to 5 ms',
+    quality: 'verylow',
+    setOn: 'trace 1TME-VCJ0 (c4e8e0b, Very low, hero selection in the hall: the GPU 27.4 ms a frame, 33 to 35 fps),'
+      + ' against main at aa6588f there (`passes --village --heroes --device mac`)',
+  },
 };
 
-/** The screen a device's GPU is played on here: its own, at `gpu` times its pixels. */
+/** How many times the GPU's time read here a device's frame takes: 1 where all its work is drawn here. */
+export const readTimes = (device) => (device.drawn ? device.gpu / device.drawn : 1);
+
+/** The screen a device's GPU is played on here: its own, at `gpu` times its pixels (`drawn` times, its ratio kept). */
 export function screenPlaying(device) {
   const { width, height, ratio } = device.screen;
+  if (device.drawn) {
+    const grown = Math.sqrt(device.drawn);
+    return { width: Math.round(width * grown), height: Math.round(height * grown), ratio };
+  }
   return { width, height, ratio: Number((ratio * Math.sqrt(device.gpu)).toFixed(2)) };
 }

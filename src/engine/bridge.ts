@@ -303,9 +303,11 @@ export class Bridge {
     while (this.lightCache.baking()) {
       await engineWorkDone();
       if (this.core.frame !== frame || !this.lightCache.baking()) return;
-      if (this.lightCache.step(mesh => this.addMesh(mesh))) this.lampShadows.again();
+      if (this.lightCache.step(mesh => this.addMesh(mesh), this.levels.plainLevel)) this.lampShadows.again();
     }
   }
+  /** Whether the shown place's still lights are being baked, a step a frame. */
+  get lightBaking(): boolean { return this.lightCache.baking(); }
   /** A harness's: the meshes drawn by batches whose pipeline a frame's draw met first (`askedInDraw.ts`). */
   askedInDraw(scene: Node): AskedInDraw[] {
     return meshesAskedInDraw(this.core, this.materials, this.geometries, scene);
@@ -357,7 +359,7 @@ export class Bridge {
     const add = (mesh: Mesh): void => this.addMesh(mesh);
     // (a lamp's shadow drawn ahead of the frame, whose own records are written over its casters')
     this.lampShadows.facesNow.still = this.lampShadows.facesNow.movers = 0;
-    if (this.lightCache.step(add)) this.lampShadows.again();
+    if (this.lightCache.step(add, this.levels.plainLevel)) this.lampShadows.again();
     // (the shown place's own casting lights: asked again as the place, its lights or its props change)
     this.lampShadows.keepOwn(shownPlace(), shownPointLights(), AHEAD.propsRev, camera.position);
     this.lampShadows.step(add);

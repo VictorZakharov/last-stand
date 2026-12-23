@@ -25,6 +25,9 @@ export interface CostDevice {
   name: string;
   what: string;
   gpu: number;
+  /** drawn here at part of its work alone: at how many times its pixels, and how many times the time read is taken */
+  drawn?: number;
+  readTimes: number;
 }
 
 /** `lab trialscost`'s options. */
@@ -97,7 +100,7 @@ const ms = (value: number): string => value.toFixed(1);
 function standLine(name: string, times: number[], device?: CostDevice): string {
   const sorted = [...times].sort((a, b) => a - b);
   const best = quantile(sorted, BEST_SHARE), middle = quantile(sorted, 0.5);
-  const as = device ? `, as the ${device.name}: ${Math.round(1000 / best)} fps` : '';
+  const as = device ? `, as the ${device.name}: ${Math.round(1000 / (best * device.readTimes))} fps` : '';
   return `${name}: the GPU ${ms(best)} ms a frame (median ${ms(middle)})${as}`;
 }
 
@@ -198,7 +201,7 @@ export async function trialsCost(lab: Lab, options: TrialsCostOptions): Promise<
   const pixels = Math.round(innerWidth * devicePixelRatio) + 'x' + Math.round(innerHeight * devicePixelRatio);
   const device = options.device;
   lines.push(device
-    ? `played as the ${device.name}, ${device.what}: drawn at ${pixels}, ${device.gpu} times its pixels`
+    ? `played as the ${device.name}, ${device.what}: drawn at ${pixels}, ${device.drawn ?? device.gpu} times its pixels`
     : `drawn at ${pixels}`);
   lines.push(`quality ${quality.qualityLevel()}`);
   try {

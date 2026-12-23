@@ -1,10 +1,10 @@
 // `npm run lab -- passes`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
-import { DEVICES } from '../devices.mjs';
+import { DEVICES, readTimes } from '../devices.mjs';
 import { labError } from '../errors.mjs';
 import {
   playAsDevice, qualityOf, picturePairs, asText, problemsIn, textWithPictureFiles, tunesFrom,
 } from '../commandKit.mjs';
-import { SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
+import { SETUP_OPTIONS, COMMON_OPTIONS, HEROES_OPTION } from '../optionKit.mjs';
 
 /** `lab passes`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -52,6 +52,24 @@ export default {
       help: 'each part of the lit shading (the point lights, the sun\'s shadow, the lamps\' shadows, the fog, '
         + 'the maps...) taken out of the whole frame in turns, by the engine\'s own switches',
     },
+    turns: {
+      kind: 'text',
+      usage: 'pattern,...',
+      help: 'every part of the frame a profile can take out whose name one of these matches (. for all), and the '
+        + 'level\'s MSAA and the canvas\'s own pixels, each timed in the whole frame in turns',
+    },
+    targets: {
+      kind: 'switch',
+      help: 'each render pass of the frame by what it loads from memory and stores to it, which a GPU that draws by '
+        + 'tiles (a Mac\'s, a phone\'s) pays for and this PC\'s clock can\'t show',
+    },
+    heroes: HEROES_OPTION,
+    room: {
+      kind: 'text',
+      usage: 'id',
+      help: 'with --village, inside a house\'s room (tavern, library, merchant, records...), in its middle or --at a '
+        + 'spot of its floor',
+    },
     paused: {
       kind: 'switch',
       help: 'the game paused as its pause menu pauses it (no update, the same scene drawn): what a game that '
@@ -89,10 +107,15 @@ export default {
     if (options.frames !== undefined && !(options.frames >= 1)) throw labError('passes --frames: 1 or more');
     if (options.crowd !== undefined && !options.wave) throw labError('passes --crowd: with --wave');
     if (options.wave && options.village) throw labError('passes --wave: a fight\'s, not with --village');
+    if (options.heroes && !options.village) throw labError('passes --heroes: with --village');
+    if (options.room !== undefined && !options.village) throw labError('passes --room: with --village');
+    if (options.room !== undefined && options.heroes) throw labError('passes --room: without --heroes');
     if (options.device) playAsDevice(options);
   },
   async each(side, options) {
+    const device = options.device ? DEVICES[options.device] : undefined;
     const command = {
+      device: device && { name: options.device, gpu: device.gpu, readTimes: readTimes(device) },
       biome: options.biome ?? 'forest',
       view: options.view ?? 'top',
       at: options.at,
@@ -100,6 +123,10 @@ export default {
       resolution: options.resolution === undefined ? undefined : Number(options.resolution),
       frames: options.frames === undefined ? undefined : Math.round(options.frames),
       features: Boolean(options.features),
+      turns: options.turns,
+      targets: Boolean(options.targets),
+      heroes: Boolean(options.heroes),
+      room: options.room,
       paused: Boolean(options.paused),
       village: Boolean(options.village),
       hour: options.hour,

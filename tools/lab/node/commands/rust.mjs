@@ -1,7 +1,7 @@
 // `npm run lab -- rust`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
 import { labError } from '../errors.mjs';
 import { picturePairs, asText, problemsIn, textWithPictureFiles, tunesFrom } from '../commandKit.mjs';
-import { SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
+import { SETUP_OPTIONS, COMMON_OPTIONS, HEROES_OPTION } from '../optionKit.mjs';
 import { join } from 'node:path';
 import { saveTape } from '../rustTape.mjs';
 import { OUT } from '../paths.mjs';
@@ -40,6 +40,7 @@ export default {
     turned: { kind: 'number', usage: 'deg', help: 'the camera turned as the Scene line of a report says (`turned 178°`)' },
     zoom: { kind: 'number', usage: 'z', help: 'with --village, the camera\'s zoom from above (1.7: the furthest out)' },
     village: { kind: 'switch', help: 'in the lobby\'s village instead' },
+    heroes: HEROES_OPTION,
     skylight: {
       kind: 'switch',
       help: 'through his eyes, turned to the sky\'s key light (the sun, by night the moon): the picture is its '
@@ -91,6 +92,7 @@ export default {
   check(options) {
     if (options.frames !== undefined && !(options.frames >= 1)) throw labError('rust --frames: 1 or more');
     if (options.capture !== undefined && !(options.capture >= 16)) throw labError('rust --capture: 16 or more');
+    if (options.heroes && !options.village) throw labError('rust --heroes: with --village alone');
     if (options.canary && options.capture === undefined) throw labError('rust --canary: with --capture alone');
   },
   async each(side, options) {
@@ -101,6 +103,7 @@ export default {
       frames: Math.round(options.frames ?? 60),
       foes: Math.round(options.foes ?? 0),
       village: Boolean(options.village),
+      heroes: Boolean(options.heroes),
       room: options.room,
       cast: options.cast,
       levels: levelsOf(options.level),
