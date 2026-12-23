@@ -26,7 +26,8 @@ place, never at the end.
   last out. A page held through its frames hears a finger's lift a
   whole frame late: each frame is held to the presses and lifts heard by then, the button putting itself right by the
   event's own time once it hears. One press shows nothing of the fault it was made for (the
-  fill never forgot the first press): a play has three.
+  fill never forgot the first press): a play has three, and one whose presses and lifts weren't made near their times
+  (a busy PC's frame overran one, and it was skipped) fails as no play of the button (`cameApart`).
 - `kitSaidAnew.ts`: `lab kit`'s line said anew reads its height from an `onFrame` of its own, within the frame: read
   after it, main's fault was never seen, the kit having laid the line again by then. A canary's problem starts with
   the canary's name and a colon (`said:`), or `kitHere` counts it as missed.
@@ -157,6 +158,8 @@ place, never at the end.
   game's own hold (`CHOICE_PLACE.aside` in `src/ui/heroSelect.ts`, half his height): the game places the choice by
   its transform every frame and the kit reads its place from that alone, so a transform planted on the page was put
   back, and its fixed 60 px lay within the check's reach (15% of his height) of a hero drawn at 58% of the window's.
+- `uiHoldWords.ts`: a held button's label and hint, held to one font as they're drawn (`Panel.words`). A panel's `said`
+  is no sign of words: a picture's key is in it too, and the button's own panel holds its rim.
 - `uiHudApart.ts`, `uiStates/hudApart.ts`, `uiStates/hudApartTouch.ts`: the run's HUD at its choice after a wave,
   the run held there as a wave's clearing leaves it (`lab.holdChoice`: the between-waves Bag shows on touch), the
   performance overlay open: every part (`PARTS`) clear of every other, a round one read as its circle (the skill

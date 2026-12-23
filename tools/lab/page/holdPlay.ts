@@ -150,7 +150,8 @@ export async function playHold(
   await lab.step(REST_FRAMES);
   const bares = [warmth(button)];
   if (play.hand === 'finger') bares.push(await underFinger(lab, button, point));
-  const played: HoldPlayed = { frames: [], presses: [], lifts: [], acted: [] };
+  const asked = play.steps.map((step) => step.at);
+  const played: HoldPlayed = { asked, frames: [], presses: [], lifts: [], acted: [] };
   const steps = [...play.steps];
   const sent: Promise<void>[] = [];
   let held = false;
@@ -162,14 +163,19 @@ export async function playHold(
     held = step.does === 'press';
     sent.push(send(button, play.hand, step.does, point));
   };
-  /** The time up to `due` passed as this game passes it, what's done to the button meanwhile sent as it comes. */
+  const takeDue = (): void => {
+    while (steps.length && realNow() - began >= steps[0].at) take();
+  };
+  /** The time up to `due` passed as this game passes it, what's done to the button meanwhile sent as it comes (what
+   *  came due in a frame that overran its time first: skipped, a film on a busy PC never let the button go). */
   const passUntil = async (due: number): Promise<void> => {
+    takeDue();
     while (realNow() < due) {
       const next = Math.min(due, steps.length ? began + steps[0].at : due);
       const left = Math.max(0, next - realNow());
       if (play.busy) hold(left);
       else await realWait(left);
-      if (steps.length && realNow() - began >= steps[0].at) take();
+      takeDue();
     }
     // (what waited for a held page is heard now, before the frame, as the browser hands input out)
     if (play.busy) await realWait(0);

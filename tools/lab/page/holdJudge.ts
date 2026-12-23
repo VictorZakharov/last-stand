@@ -19,8 +19,9 @@ export interface HoldTurn {
   heard: number;
 }
 
-/** What a play gave: its frames, its presses and lifts, when it acted. */
+/** What a play gave: when it was to press and lift (ms), its frames, its presses and lifts, when it acted. */
 export interface HoldPlayed {
+  asked: number[];
   frames: HoldFrame[];
   presses: HoldTurn[];
   lifts: HoldTurn[];
@@ -45,12 +46,16 @@ const ACTS_WITHIN_MS = 80;
  *  own lateness) */
 const NEARLY_MS = 45;
 
+/** how late a press or lift may be made (ms): the shortest a play waits between a lift and the press after it */
+const MADE_WITHIN_MS = 300;
+
 /** The words each fault is told by, which a canary looks for. */
 export const HOLD_FAULTS = {
   fill: 'the fill left the hold',
   early: 'it acted before its hold was whole',
   never: 'held through, it never acted',
   size: 'the button changed its size',
+  apart: 'the play was not made as asked',
 };
 
 /** The presses and lifts in order. */
@@ -77,6 +82,21 @@ export function heldBy(
     down = turn.down;
   }
   return { behind, wholeAt: null };
+}
+
+/** What of the play was never made, or too late to be the play it was (a PC too busy to keep its times): it shows
+ *  nothing of the button then. Null where it was made as asked, up to when the button acted. */
+export function cameApart(played: HoldPlayed): string | null {
+  const made = turnsOf(played);
+  const until = played.acted[0] ?? Infinity;
+  for (const [index, asked] of played.asked.entries()) {
+    if (asked >= until) break;
+    const late = made[index] ? made[index].at - asked : Infinity;
+    if (late < MADE_WITHIN_MS) continue;
+    const how = made[index] ? `${late.toFixed(0)} ms late` : 'never made';
+    return `${HOLD_FAULTS.apart}: its press or lift at ${asked} ms was ${how}`;
+  }
+  return null;
 }
 
 const percent = (share: number): string => `${(share * 100).toFixed(0)}%`;
@@ -121,6 +141,8 @@ function actJudged(played: HoldPlayed, told: HoldTold): { said: string; problem:
 /** A play judged: its line, and its problems. */
 export function judgeHold(played: HoldPlayed, told: HoldTold): { line: string; problems: string[] } {
   const problems: string[] = [];
+  const apart = cameApart(played);
+  if (apart) problems.push(`${told.name}: ${apart}`);
   const worst = farthest(played, told.holdMs);
   const fill = worst
     ? `farthest from the hold ${percent(worst.off)} (${percent(worst.frame.fill)} drawn, ${percent(worst.due)} held, `

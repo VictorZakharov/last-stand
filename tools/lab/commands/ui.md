@@ -207,13 +207,15 @@ clicked, the menu closed and opened again on Settings, the cookie `last-stand-pa
 likewise; `--canary` loses the cookie before it opens again, which must be caught; the cookie taken away after),
 the tabs switched in turn (`pauseTabSwitch`, `page/uiTabSwitch.ts`: each page read off the engine's canvas the frame
 it's switched to and once settled, the two alike; `--canary` hides the page its first frame, which must be caught),
-Abandon run held as a player holds it
-(`pauseAbandon`, `page/uiAbandonHeld.ts`: clicked, it says to hold and stays; then clicked, held 0.9 s, let go for
+the way out of a run (To Village) held as a player holds it
+(`pauseAbandon`, `page/uiAbandonHeld.ts`: clicked, it says to hold and stays, in its label's own font, on its line and
+with room either side (`page/uiHoldWords.ts`); then clicked, held 0.9 s, let go for
 0.3 and pressed again till it acts, by the mouse at 17, 60, 150 and 300 ms a frame and by a key and a finger at 150
 and 300, the page free between the frames (a slow GPU) or held through them (a slow main thread), in the browser's own
 time (`page/holdPlay.ts`); every frame's fill, read off the screen, must stand within 5% of the button of where the
 hold is, back as it runs back, and the run be left once, as the hold ends (`page/holdJudge.ts`); `--canary` makes its
-hold 0 ms, and the click must be caught abandoning, then plants the fill that never forgot the first press),
+hold 0 ms, and the click must be caught abandoning, then plants the hint's small words and the fill that never forgot
+the first press),
 the prompt back to the window over the loading screen, where the page paints it (`fullPromptLoading`,
 `page/uiPromptLoading.ts`: its badge as gold as the one the engine draws over the game; `--canary` takes it back to a
 glow alone),

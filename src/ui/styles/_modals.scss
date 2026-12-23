@@ -125,7 +125,7 @@ body.touch #item-sheet .dc-buttons .btn { min-height: calc(32px / var(--ui, 1));
   transition: transform var(--hold-ms, 1.5s) linear; }
 .hold-btn.holding::before { transform: scaleX(1); }
 .hold-btn.hinting::after { content: attr(data-hint); position: absolute; inset: 0; display: flex; align-items: center;
-  justify-content: center; background: inherit; white-space: nowrap; font-size: .85em; }
+  justify-content: center; background: inherit; white-space: nowrap; }
 .pb-title { grid-column: 2; position: relative; width: min(300px, 34vw / var(--ui, 1)); aspect-ratio: 600 / 120; }
 .pb-title svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .pb-title .logo-glow { opacity: .75; }

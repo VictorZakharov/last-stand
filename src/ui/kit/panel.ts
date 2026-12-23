@@ -698,6 +698,13 @@ export class Panel {
     return this.text?.text ?? '';
   }
 
+  /** Its words as runs, each in its style; none where it says nothing, a picture among them (the lab holds two labels
+   *  of one button to one font). */
+  get words(): readonly Run[] {
+    if (this.text?.runs) return this.text.runs.list;
+    return this.text?.style ? [{ text: this.text.text, style: this.text.style }] : [];
+  }
+
   /** Its words' own width as written (px of its layout), where it says one line of one style; null otherwise.
    *  Words are drawn across their panel's box, so a box wider than this stretches them: the lab holds a panel's
    *  drawn width to it. */

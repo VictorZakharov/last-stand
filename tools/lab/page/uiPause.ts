@@ -5,10 +5,11 @@
 // each inside the box (on a tablet held upright Abandon ran past its edge). Its canary makes a row of the tab shown
 // twice the window's height, which must make the box scroll (600 css px, as it was, fitted the box zoomed by `--ui`
 // at 1024x700 and on a tablet, and went unseen there, #468). Abandon run acts only once held (`pauseAbandon`):
-// clicked it says to hold and stays, and held it's played at smooth and slow frame rates (`uiAbandonHeld.ts`); its
-// canary makes the hold 0 ms, and the click must be caught abandoning.
+// clicked it says to hold and stays, in its label's own font (`uiHoldWords.ts`), and held it's played at smooth and
+// slow frame rates (`uiAbandonHeld.ts`); its canary makes the hold 0 ms, and the click must be caught abandoning.
 import { boxOf, elementUnder, middleOf, realWait, scrollMoreOf, seenOf, type Lab } from './lab';
-import { abandonButton, abandonHeld, abandonPlanted, abandoned } from './uiAbandonHeld';
+import { abandonButton, abandonHeld, abandonPlanted, abandoned, pausedInRun } from './uiAbandonHeld';
+import { holdWordsAlike, holdWordsPlanted } from './uiHoldWords';
 import { partsOverlapping } from './uiPartsApart';
 import { ABANDON_HOLD_MS, PAUSE_TAB_COOKIE, pauseTab, showPause, type PauseTab } from '../../../src/ui/menus';
 import { audioContext, musicOutput, setVolumes } from '../../../src/core/audio';
@@ -207,18 +208,23 @@ export function closePauseAbandon(): void {
   showPause(false);
 }
 
-/** Abandon run clicked (as opened), which must only say to hold, then held at each frame rate. With the canary, the
- *  click must have acted, and the fill as it was must be caught in one play. */
+/** Abandon run clicked (as opened), which must only say to hold, in its label's font, then held at each frame rate.
+ *  With the canary, the click must have acted, and the hint's small words and the fill as they were must be caught. */
 export async function pauseAbandonChecked(lab: Lab, canary: boolean): Promise<PauseFound> {
   const button = abandonButton();
   if (abandoned()) {
     const clicked = { lines: ['  a click: abandoned the run'], problems: [`pauseAbandon: ${ABANDON_CANARY.name}`] };
     button.dataset.holdMs = String(ABANDON_HOLD_MS);
     if (!canary) return clicked;
+    await pausedInRun(lab, 'mouse');
+    const words = await holdWordsPlanted(lab, button);
     const { lines, problems } = await abandonPlanted(lab);
-    return { lines: [...clicked.lines, ...lines], problems: [...clicked.problems, ...problems] };
+    return { lines: [...clicked.lines, ...words.lines, ...lines],
+      problems: [...clicked.problems, ...words.problems, ...problems] };
   }
-  const { lines, problems } = await abandonHeld(lab);
+  const words = await holdWordsAlike(lab, button);
+  const held = await abandonHeld(lab);
+  const lines = [...words.lines, ...held.lines], problems = [...words.problems, ...held.problems];
   if (!clickHinted) problems.unshift('pauseAbandon: a click said nothing about holding');
   return { lines: [`  a click: stayed, saying ${clickHinted ? `"${button.dataset.hint}"` : 'nothing'}`, ...lines], problems };
 }

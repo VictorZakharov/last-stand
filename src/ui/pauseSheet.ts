@@ -93,17 +93,24 @@ export function diamondRule(_element: Element, w: number, h: number): Painted {
 
 /** a hold's fill is painted again at this many steps across */
 const HOLD_STEPS = 60;
-/** a held button's hint: its text's size and line */
-const HINT_SIZE = 15 * 0.85;
-const HINT_LINE = 1.2;
+/** px kept either side of a held button's hint, inside its border */
+const HINT_SIDES = 12;
 
-/** A button's box while it says to hold: the one it has (its `::after` lies over its label on the page). Sized to the
- *  hint's smaller words, it shrank as it was let go and grew back as it was pressed. */
+/** A held button's hint: the words in place of its label once it's let go early. */
+const hintOf = (element: Element): string => (element as HTMLElement).dataset.hint ?? '';
+
+/** The hint measured in the button's own font (`.btn`'s, larger where the menu is roomy), which it's said in as its
+ *  label is (from the owner: "there are two labels, one by default and one on hold, they have different fonts"). */
+const hintSize = (element: Element) =>
+  measure(hintOf(element), { face: 'display', weight: 700, size: roomy() ? 17 : 15, spacing: 1, color: INK });
+
+/** A button's box while it says to hold: the one it has, the hint's words in its middle. Sized to the hint's words, it
+ *  changed its size as it was let go and again as it was pressed. */
 function hintBox(element: Element): PanelStyle {
   const box = drawnAt(element);
   if (!box) return {};
   const width = box.w / uiScales.ui, height = box.h / uiScales.ui;
-  const above = Math.max(0, (height - 2 - HINT_SIZE * HINT_LINE) / 2);
+  const above = Math.max(0, (height - 2 - hintSize(element).h) / 2);
   // (its basis too: in a narrow window the buttons share their row from none, and it was drawn with no width at all)
   return { width, height, basis: width, minWidth: 0, grow: 0, padding: [above, 0] };
 }
@@ -235,6 +242,10 @@ const SHEET: Sheet = [
   { at: '.pb-top .btn', box: () => ({ maxWidth: '100%', padding: SHORT() ? [7, 18] : [10, 18] }) },
   { at: '.pb-top .btn', when: roomy, box: { minWidth: 150, padding: [12, 24] }, text: { size: 17 } },
   { at: '.pb-top .btn', when: NARROW, box: { grow: 1, basis: 0 } },
+  // (wide enough for its hint too, whichever of the two it says in its middle)
+  { at: '.pb-top .hold-btn', text: { align: 'center' } },
+  { at: '.pb-top .hold-btn', when: () => !NARROW(), box: (element) =>
+    ({ minWidth: Math.max(roomy() ? 150 : 0, Math.ceil(hintSize(element).w) + 2 * HINT_SIDES + 2) }) },
   // (its grid's third column, `justify-self: end`: alone in the lobby, where Abandon run isn't shown, the row's
   // spread stood it at the start)
   { at: '.pb-top #btn-resume', when: () => !NARROW(), box: { margin: [0, 0, 0, 'auto'] } },
@@ -248,8 +259,7 @@ const SHEET: Sheet = [
   { at: '.pb-title svg', box: { position: 'absolute', inset: 0 }, picture: () => [titleWidth(), titleWidth() / 5] },
   { at: '.pb-title .logo-glow', look: { opacity: 0.28 } },
   { at: '.hold-btn:is(.holding, .hinting)', paint: holdFill },
-  { at: '.hold-btn.hinting', says: (element) => (element as HTMLElement).dataset.hint ?? '', box: hintBox,
-    text: { size: HINT_SIZE, line: HINT_LINE, align: 'center', whole: false } },
+  { at: '.hold-btn.hinting', says: hintOf, box: hintBox },
   { at: '.pb-rule', box: () => ({ width: 420, maxWidth: '80%', height: 7, alignSelf: 'center',
     margin: SHORT() ? [-4, 0, 0, 0] : [-4, 0, 2, 0] }),
     paint: ruleLine },
