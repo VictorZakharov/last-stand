@@ -71,7 +71,7 @@ export const DEEP_FLOOR: FloorPlan = {
       { toward, near: 4.84, far: 9.93, wide: 1.9, across: 2 }, { toward, near: 12.17, far: toward === TRIAL_ARENA.deepstone ? 12.3 : 14.0, wide: 1.9, across: 2 }])],
 };
 /** how the ways are laid: their tone (a grey: what the flags' material takes), joints and height (m), what's lost */
-const WAYS: PaverCourse = { seed: 4500, tone: 0.205, moss: 0.28, joint: 0.03, top: 0.03, gone: 0.05, cracked: 0.2, warm: 0.05 };
+const WAYS: PaverCourse = { seed: 4500, tone: 0.27, moss: 0.28, joint: 0.03, top: 0.03, gone: 0.05, cracked: 0.2, warm: 0.05 };
 /** the least height the old flags' tops keep under the ways' (m): they've sunk where the ways were laid to last */
 const SUNKEN = 0.012;
 

@@ -88,12 +88,12 @@ function runes(): Geometry[] {
 function piers(): Geometry[] {
   const { wide, deep, high, out } = PIERS;
   return Array.from({ length: PIERS.count }, (_, n) => {
-    const look = { seed: 640 + n, tone: GREY * 1.06, moss: 0.7 };
+    const look = { seed: 640 + n, tone: GREY * 1.35, moss: 0.6 };
     return joinStone([
       moulded(wide, deep, baseLines(0.17, 0.05), look),
       moulded(wide, deep, [[0, 0.16, 0.8], [0, 0.32], [0, high - 0.12, 0.8]], { ...look, moss: 0.2 }),
       moulded(wide, deep, capitalLines(0.13, 0.05), { ...look, foot: 0.01 }).translate(0, high - 0.13, 0),
-      emblem(0.062, GREY * 2.4).translate(0, 0.32, deep / 2 - 0.003),
+      emblem(0.068, GREY * 5).translate(0, 0.32, deep / 2 - 0.003),
     ]).translate(0, 0, out).rotateY(((n + 0.5) / PIERS.count) * TAU);
   });
 }
