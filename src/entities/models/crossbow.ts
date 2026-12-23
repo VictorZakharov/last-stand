@@ -27,7 +27,7 @@ const BACK = -0.22, FRONT = 0.184, TRACK = 0.111, HALF = ARROW / 4;
 // the trigger than at the foregrip. Keep the two palm targets on the wraps.
 const FRONT_Y = -0.052, REAR_Y = -0.066;
 /** the box on the rail (m): its middle, how far it comes down onto it, and how fast it does and goes (s) */
-const BOX = { y: TRACK + 0.062, z: -0.035, drop: 0.12, on: 0.28, off: 0.16 };
+const BOX = { y: TRACK + 0.022, z: 0.01, drop: 0.09, on: 0.28, off: 0.16 };
 const end = new Vec3(0.468, 0.019, -0.13);
 const ease = (t: number, a: number, b: number) => smooth(ramp(t, a, b));
 
@@ -214,18 +214,20 @@ export class Crossbow {
     this.set(1, 1);
   }
 
-  /** Rattlebox's box: a deep timber box in iron bands, its brass catch towards him, bolts standing out of its mouth
-   *  over the rail. Built with the crossbow, so its glow, its first-person layer and its pipelines are the weapon's. */
+  /** Rattlebox's box: a low timber box in iron bands, a brass catch towards him, a row of bolts out of its mouth over
+   *  the rail. Low, as through his eyes a deep one stood over the crosshair. Built with the crossbow, so its glow, its
+   *  first-person layer and its pipelines are the weapon's. */
   private buildBox(sculpt: Sculpt, m: Finish): void {
     const b = this.box;
     b.name = 'rattlebox';
-    sculpt.add(shapes.box(0.064, 0.086, 0.19), m.wood, b);
-    for (const z of [-0.076, 0.076]) sculpt.add(shapes.box(0.07, 0.092, 0.016), m.iron, b, [0, 0, z]);
-    for (const x of [-0.03, 0.03]) sculpt.add(shapes.box(0.01, 0.01, 0.196), m.brass, b, [x, 0.043, 0]);
-    sculpt.add(shapes.box(0.026, 0.034, 0.012), m.brass, b, [0, 0.004, -0.1]);
-    for (const [x, y] of [[-0.014, 0.022], [0.014, 0.022], [0, 0.002]]) {
-      sculpt.add(shapes.cylinder(0.0055, 0.0055, 0.06, 7), m.wood, b, [x, y, 0.12], [Math.PI / 2, 0, 0]);
-      sculpt.add(shapes.cylinder(0.0005, 0.011, 0.036, 6), m.edge, b, [x, y, 0.166], [Math.PI / 2, 0, 0]);
+    sculpt.add(shapes.box(0.068, 0.03, 0.15), m.wood, b);
+    for (const z of [-0.07, 0, 0.07]) sculpt.add(shapes.box(0.073, 0.035, 0.011), m.iron, b, [0, 0, z]);
+    for (const x of [-0.034, 0.034]) sculpt.add(shapes.box(0.007, 0.007, 0.154), m.brass, b, [x, 0.0155, 0]);
+    for (const x of [-0.017, 0.017]) sculpt.add(shapes.box(0.003, 0.0015, 0.146), m.iron, b, [x, 0.0155, 0]);
+    sculpt.add(shapes.cylinder(0.0065, 0.0065, 0.022, 10), m.brass, b, [0, 0.004, -0.079], [0, 0, Math.PI / 2]);
+    for (const x of [-0.022, 0, 0.022]) {
+      sculpt.add(shapes.cylinder(0.005, 0.005, 0.03, 7), m.wood, b, [x, 0, 0.088], [Math.PI / 2, 0, 0]);
+      sculpt.add(shapes.cylinder(0.0005, 0.0095, 0.03, 6), m.edge, b, [x, 0, 0.116], [Math.PI / 2, 0, 0]);
     }
   }
 

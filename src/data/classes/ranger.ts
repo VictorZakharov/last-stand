@@ -60,8 +60,8 @@ const ranger: ClassDef = {
       key: 'mouse2', impl: 'powderhead', name: 'Powderhead',
       desc: 'Fire a heavy bolt with a powder charge for a head. It lodges in the first foe it meets, or the ground, fizzes for half a second, then blasts every foe within 3 metres.', tags: ['physical'],
       holds: 'crossbow', swap: 'fanShot',
-      cost: 32, cooldown: 3, castTime: 1.7, draw: 0.24, minDraw: 1,
-      damage: 110, missiles: 1, spread: 0, speed: 62, range: 24, knock: 1, radius: 3, edge: 0.5, blast: { damage: 210, fuse: 0.5 },
+      cost: 32, cooldown: 4.5, castTime: 1.7, draw: 0.24, minDraw: 1,
+      damage: 110, missiles: 1, spread: 0, speed: 62, range: 24, knock: 1, radius: 3, edge: 0.5, blast: { damage: 140, fuse: 0.5 },
       icon: { glyph: '✹', color: '#b06bff' },
     },
     {
@@ -87,7 +87,7 @@ const ranger: ClassDef = {
       desc: 'Snap a box of bolts onto the crossbow and hold to fire them one after another, flat and straight where you aim. Sweep it across the pack. You walk slowly while it rattles.', tags: ['physical'],
       holds: 'crossbow', swap: 'arrowRain',
       cost: 28, cooldown: 0, castTime: 0, channel: true, moveMult: 0.45,
-      damage: 75, missiles: 1, spread: 0.012, speed: 62, range: 24, knock: 0.15, rate: 5,
+      damage: 66, missiles: 1, spread: 0.012, speed: 62, range: 24, knock: 0.15, rate: 5,
       icon: { glyph: '⁞', color: '#ffd23f' },
     },
     {

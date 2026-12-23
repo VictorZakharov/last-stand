@@ -41,6 +41,7 @@ export default {
         'gear-between',
         'hero-fire',
         'colossus',
+        'crossbow',
         'marks',
         'raised',
         'restore',
@@ -106,6 +107,8 @@ export default {
         + 'colossus alone (a warrior): the guest\'s Colossus Form in the run\'s countdown, grown to its size on '
         + 'both games, a step of his striking a husk once on the host, the shell crumbling on both (its canary the '
         + 'host\'s copy dealing its step itself); '
+        + 'crossbow alone (a ranger): the guest\'s Powderhead and Rattlebox on both screens, a husk struck as often on '
+        + 'each (its canary the host\'s strikes forgotten); '
         + 'marks alone (a mage): the guest\'s Glacial Nova in the run\'s countdown, its frost mark laid on each game '
         + 'where that game shows him (its canary the host\'s marks laid 2 m east); '
         + 'hero-fire alone: a hit on a partner in a run, the room\'s share of it taken on his own game, both ways; '

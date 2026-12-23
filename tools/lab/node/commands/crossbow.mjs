@@ -19,26 +19,25 @@ export default {
     ...COMMON_OPTIONS,
     class: { ...COMMON_OPTIONS.class, default: 'ranger' },
     parts: { kind: 'list', usage: 'a,b', choices: PARTS, help: 'what is read (all by default)' },
-    film: { kind: 'text', usage: '<impl>', help: 'this skill\'s cast filmed instead, at a pack, 30 frames a second' },
+    skill: { kind: 'text', usage: '<impl>', help: 'the damage of this skill\'s pair alone (powderhead or rattlebox)' },
+    film: { kind: 'list', usage: 'a,b', help: 'these skills\' casts filmed instead (by impl), at a pack, 30 frames a second' },
     views: { kind: 'list', usage: 'a,b', choices: ['top', 'third', 'first'], help: 'the views filmed (third by default)' },
-    canary: { kind: 'switch', help: 'the bow\'s skills left on the crossbow\'s bar: it must be caught' },
-  },
-  check(options) {
-    if (options.canary && options.film) throw labError('crossbow: --canary runs without --film');
+    canary: { kind: 'switch', help: 'the bow\'s skills left on the crossbow: the bar must be caught (with --film: one filmed on it)' },
   },
   async each(side, options, session) {
     if (options.film) {
-      if (!/^\w+$/.test(options.film)) throw labError('crossbow: --film takes a skill\'s impl');
+      if (!options.film.every((impl) => /^\w+$/.test(impl))) throw labError('crossbow: --film takes a skill\'s impl');
       const dir = session.outFor('crossbow-film');
       mkdirSync(dir, { recursive: true });
-      await side.page.exposeFunction('__labCrossbowFrame', (view, index, jpeg) => {
-        if (!/^(top|third|first)$/.test(view) || !Number.isSafeInteger(index)) throw labError('crossbow: a bad film frame');
-        const file = `${side.filePrefix ?? ''}${options.film}-${view}-${String(index).padStart(4, '0')}.jpg`;
+      await side.page.exposeFunction('__labCrossbowFrame', (name, index, jpeg) => {
+        if (!/^\w+-(top|third|first)$/.test(name) || !Number.isSafeInteger(index)) throw labError('crossbow: a bad film frame');
+        const file = `${side.filePrefix ?? ''}${name}-${String(index).padStart(4, '0')}.jpg`;
         writeFileSync(join(dir, file), Buffer.from(jpeg, 'base64'));
       });
     }
     return side.command('crossbow', {
       parts: options.canary ? ['bar'] : options.parts ?? PARTS,
+      skill: options.skill,
       film: options.film,
       views: options.views ?? ['third'],
       canary: Boolean(options.canary),
