@@ -14,6 +14,7 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory
 | `music/` | The music's tracks cut from their pieces, their seams checked (`npm run music`) |
 | `new/` | A new foe, boss, house, place, screen or lab command started as a copy of a sibling's files (`npm run new`) |
 | `photos/` | The photos the maps take: a Poly Haven ground made into a recipe's two, their edges checked (`npm run photos`) |
+| `pose/` | A hero's motion posed from a small file and pictured in seconds, him alone on a page (`npm run pose`) |
 | `stalls/` | The browser's own stalls, in the installed Chrome (`npm run stalls`) |
 
 - **Every harness is permanent** (the root's Commands): a measure is part of a tool from its first use, never a script in `.tmp`.
@@ -35,6 +36,7 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory
   - `tools/lab/out/` (7.2 GB): pictures, logs and the Vite servers' caches; `ab-cache/`, main's side of each A/B, run again by the next `--ab` (2.4 GB); `tmp/`, the browsers' profiles and Playwright's artifacts, which a run that was killed leaves behind (3.9 GB); `profiles/`, the browser profiles kept from run to run, a check's sessions' and a command's own (`command`) (each its maps and the GPU's cached programs, about 0.2 GB a session: a run after deleting it boots slower once);
   - `tools/stalls/out/`: traces and the installed Chrome's profiles (0.5 GB);
   - `tools/foes/out/`: the foes' pictures and its server's cache, some 20 MB;
+  - `tools/pose/out/`: strips, films and its server's cache, some 20 MB;
   - `tools/music/out/`, `tools/icons/out/`: a few MB;
   - `tools/photos/out/`: the Poly Haven textures it fetched, fetched again by the next `ground` (a few MB each).
 - A profile a browser still holds can't be deleted until that browser is closed: Chrome left running by a run that was killed holds its files for days.

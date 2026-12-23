@@ -18,6 +18,9 @@ tools/barart/out/
 # the foe studio (tools/foes): its pictures and its dev server's cache
 tools/foes/out/
 
+# the pose studio (tools/pose): its strips and films and its dev server's cache
+tools/pose/out/
+
 # the icons tool (tools/icons): its sheets
 tools/icons/out/
 tools/icons/__pycache__/

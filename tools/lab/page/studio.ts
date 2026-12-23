@@ -69,12 +69,12 @@ function lightFrom(scene: World, camera: Camera): void {
 
 /**
  * The studio's camera looking at `part` from the side `from` points to (from its middle), near enough to frame it in
- * a picture of `TILE_SHAPE`: its height (y) up the picture, its width or depth across it, with `up` up the picture,
+ * a picture of `shape`: its height (y) up the picture, its width or depth across it, with `up` up the picture,
  * through a lens of `fov` degrees (a longer one, from further off, draws what's nearer it and what's further at
  * nearer their sizes beside each other).
  */
 export function cameraOn(part: Box3, from: Vec3Tuple, up: Vec3Tuple = [0, 1, 0],
-  fov = STUDIO_FOV): PerspectiveCamera {
+  fov = STUDIO_FOV, shape = TILE_SHAPE): PerspectiveCamera {
   const frame = frameRect();
   const camera = new PerspectiveCamera(fov, frame.width / frame.height, 0.01, 120);
   const centre = part.getCenter(new Vec3());
@@ -85,7 +85,7 @@ export function cameraOn(part: Box3, from: Vec3Tuple, up: Vec3Tuple = [0, 1, 0],
   // (its widest square to `up`, one of the box's axes)
   const across = Math.max(...size.toArray().map((extent, i) => extent * (1 - Math.abs(upWay.getComponent(i)))));
   // (from the nearest of it: half its depth nearer than its middle)
-  const fit = Math.max(height / 2 / tall, across / 2 / (tall * TILE_SHAPE));
+  const fit = Math.max(height / 2 / tall, across / 2 / (tall * shape));
   const distance = fit * MARGIN + across / 2;
   const way = new Vec3(...from).normalize();
   camera.position.copy(centre).addScaledVector(way, distance);
@@ -115,10 +115,10 @@ function withoutParticles(draw: () => void): void {
  * frame). The engine alone draws the game: three's renderer, drawn into and read by `readPixels` before, has no
  * drawing buffer of its own now, and every command that pictured in the studio stopped at its first picture.
  */
-async function drawnTile(scene: World, camera: PerspectiveCamera): Promise<ImageData> {
+async function drawnTile(scene: World, camera: PerspectiveCamera, shape = TILE_SHAPE): Promise<ImageData> {
   const frame = frameRect();
   const height = frame.height;
-  const width = Math.round(height * TILE_SHAPE);
+  const width = Math.round(height * shape);
   const left = Math.round((frame.width - width) / 2);
   camera.aspect = frame.width / frame.height;
   camera.updateProjectionMatrix();
@@ -216,13 +216,14 @@ export async function backdropDrawn(): Promise<{ colour: number[]; slack: number
 }
 
 /** `scene` drawn from `camera` as `shoot` draws it, read back as a tile, rows from the top (any scene: a mask's,
- *  a look's). */
-export async function studioPicture(lab: Lab, scene: World, camera: PerspectiveCamera): Promise<ImageData> {
+ *  a look's), its width `shape` of its height. */
+export async function studioPicture(lab: Lab, scene: World, camera: PerspectiveCamera,
+  shape = TILE_SHAPE): Promise<ImageData> {
   const drawing = lab.drawing;
   lab.drawing = true;
   try {
     if (scene.userData.lightWithCamera) lightFrom(scene, camera);
-    return await drawnTile(scene, camera);
+    return await drawnTile(scene, camera, shape);
   } finally {
     lab.drawing = drawing;
   }
