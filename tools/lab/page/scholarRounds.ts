@@ -236,7 +236,8 @@ export function intoFurniture(s: Scholar, obstacles: readonly Obstacle[]): numbe
   // (his own table and chair aside: he handles his chair, drawing it out and pushing it in)
   const desk = s.root.parent!.getWorldPosition(new Vec3());
   for (const o of obstacles) {
-    if (study.cases.includes(o) || Math.hypot(o.x - globe.x, o.z - globe.z) < 0.1 || Math.hypot(o.x - desk.x, o.z - desk.z) < OWN_DESK) continue;
+    // (what stands on the gallery is over his head)
+    if (o.aloft || study.cases.includes(o) || Math.hypot(o.x - globe.x, o.z - globe.z) < 0.1 || Math.hypot(o.x - desk.x, o.z - desk.z) < OWN_DESK) continue;
     for (const p of points) if (p.y < o.h - 0.01) into = Math.max(into, o.r - Math.hypot(p.x - o.x, p.z - o.z));
   }
   return into;
