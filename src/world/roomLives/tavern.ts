@@ -3,6 +3,7 @@
 // it (world/houses/tavern.ts, which may not load him: he talks, is heard, is outlined and is told of over the network).
 import type { Built, Room } from '../rooms';
 import type { TavernBuilt } from '../houses/tavern';
+import { liveTavernLoft } from '../tavernLoftLive';
 import { keeperTalk, tavernKeeper } from '../tavernKeeper';
 import { finchFlight } from '../hearthfinch';
 import { KEEPER_HEAD } from '../../entities/models/keeper';
@@ -21,6 +22,7 @@ export const ahead = (): void => {
 /** The tavern's keeper set to work in its room as built. */
 export function life(made: Built<TavernBuilt>): Partial<Room> {
   made.b.updaters.push(finchFlight(made.life.finch, () => keeperTalk.talking));
+  liveTavernLoft(made.b);
   const keep = tavernKeeper(made.b, () => keeperTalk.talking, made.life.shelved);
   return {
     *seatFolk() { yield* keep.seatSteps(); },

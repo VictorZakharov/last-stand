@@ -390,6 +390,15 @@ for 24 frames): read that before a guess.
   cloth on his legs first, then the way ahead of him (`TavernNav.sees`, every step of the line each frame), then his
   arms' passes. His shirt is laid again only when his chest has turned (`SHIRT_STILL`), and `sees` asks `roomier`, a yes
   or no by squared distances, never `room`'s whole distance to everything (#1689).
+- `tavernLodgings.ts`, `tavernLoft.ts`, `tavernLoftLive.ts`: the lodgers' floor over the whole room (`TAVERN_LOFT`, data/houses/tavern.ts): a stair up the west wall, a corridor from the west window to the east
+  one, five rooms off it, each with a window where the house has one outside (Victor's review of #1692: "I think we need a full second floor here. Nobody would build a tavern's second floor to add 1/4 of a
+  floor"). It's the Homestead's loft lent its parts (`homeLoft.ts`): a change there is checked in both (`lab loft`, `lab tavernloft`). What stands on the ground floor says `floor: 0`, or its prompt shows upstairs.
+  - The room has ten lights, whatever its floors: seven of the lower one's go up with the hero (`LAMPS`, `userData.upstairs`), down on one floor and up on the other in half a second. The lamps drawn upstairs have none.
+  - Seen from below with the eye over it, it fades and is left out of the frame; up there its walls and beds open round him as a room's furniture does, its boards and rugs never (`TAVERN_DECK`).
+  - The floor over it lowers what hung from the hall's ceiling: the chandelier's light is under its wheel, the bar's lanterns and herbs under the joists, the sign on the chimney's breast.
+  - A partner says which floor he's on (`StateMsg up`, protocol `storey-1`): by the hero's own floor alone, one upstairs was drawn standing on the ground floor. From under it he's hidden with the floor.
+  - The supper table has a bench on its open side alone, and the post under the beam stands by the hearth, for the keeper's sake: he needs 80 cm between the stair and the table's edge (90 to a bench), and the round he walks with his broom goes by the bench. The stair narrowed for him instead, no hero got up it. Move any of them and run `lab keeperday --parts tasks,tables,ways,starts` and `lab tavernloft --walks`.
+  - Keep the barrels by the front wall and the foot of the stair apart: they shut the way up once.
 - `tavernNav.ts`: a straight stretch of his way keeps `PULLED_ROOM` (15 cm) from everything wherever the floor gives it,
   its ends left out (`ENDS_LEFT`), and the cells' path where it doesn't (a narrow way): pulled straight between cells
   that barely saw each other, his way grazed a stool, and his steering cut the corner into its keep-out, which shoved

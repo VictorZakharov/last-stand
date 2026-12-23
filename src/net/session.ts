@@ -59,6 +59,7 @@ import { aiLevelOf, type AiLevelId } from '../data/aiHeroes';
 import { fittestFirst, msOf, type Fitness } from './groupLeader';
 import { UnseenReports } from './unseenReports';
 import { hearersOf } from './villageReports';
+import { standsAloft } from '../world/ground';
 import { MACHINE } from './machinePower';
 import { onMessages, hearerOf } from './messages';
 import { setTradeNet, tradePeerLeft, endRoomTrades, endTrades, updateTrade } from './trade';
@@ -1485,6 +1486,8 @@ interface StateMsg {
   hl?: number;
   /** the watchtower's ladder he's on, how far up its way and how fast he goes (`climbSaid`, game/watchtowers.ts); none: on none */
   ld?: [number, number, number];
+  /** 1 while he stands on a house's upper floor (`Relief.upper`: the tavern's), so his partners' copies of him do */
+  up?: 1;
   /** 1 while the player watches a run it joined under way (net/watchJoin.ts): out of it on every game */
   wt?: 1;
   /** on the mob side of a Versus room (net/versus.ts) */
@@ -1619,6 +1622,9 @@ function playState(p: Player, pose: Pose, m: StateMsg, dt: number): void {
   if (p.colossus && m.ch !== undefined) p.colossus.health = Math.max(0, Math.min(p.colossus.capacity, m.ch));
   p.lift = m.hl ?? 0;
   partnerClimbs(p, m.ld, dt);
+  p.upstairs = m.up === 1;
+  // (hidden with the tavern's upper floor from under it: world/tavernLoftLive.ts)
+  if (!p.upstairs) p.model.root.visible = true;
   if (p.alive) p.life = m.l;
 }
 
@@ -2042,6 +2048,7 @@ export function updateSession(dt: number, raising: number): void {
       ...readingSaid(),
       ...(p.lift > 0.01 ? { hl: r2(p.lift) } : {}),
       ...climbSaid(),
+      ...(standsAloft() ? { up: 1 as const } : {}),
       ...(watchingRun() ? { wt: 1 as const } : {}),
       ...versusSaid(),
       ...(fight.server && G.run?.duel ? { duelLife: p.life / s.maxLife } : {}),

@@ -8,8 +8,8 @@ import * as shapes from '../../engine/api/shapes/index.ts';
 import { HOUSES, type RoomId } from '../../data/houses';
 import { boards, pbrMaterialMaps, wood } from '../../core/textures';
 import {
-  banner, barrel, begin, bench, BODY, box, built, type Built, CANDLE, chandelier, CHANDELIER_DROP, DISPLAY,
-  framed, hearth, heldCandle, keepApart, lantern, LANTERN, type Mats, onWall, parchment, RIDGE_UNDER, ROOM_LOOK, rug, sign, stool, stoolSeatOf, table,
+  banner, barrel, begin, bench, BODY, box, built, type Built, CANDLE, chandelier, DISPLAY,
+  framed, hearth, heldCandle, keepApart, lantern, LANTERN, type Mats, onWall, parchment, ROOM_LOOK, rug, sign, stool, stoolSeatOf, table,
   piece, writing,
 } from '../rooms';
 import { keepPotteryApart, plateShelf, potteryOn } from '../potShelf';
@@ -27,6 +27,11 @@ import { fireside, houseCup, shelfTrim } from '../tavernJoinery';
 import { roundTopRows } from '../roundTop';
 import { benchProp, pedestalRows, supperTableProp } from '../../data/joinery';
 import { part, turned } from '../decorKit';
+import { TAVERN_LOFT } from '../../data/houses/tavern';
+import { Cloths } from '../tavernCloth';
+import { fillHall } from '../tavernHall';
+import { buildTavernLoft } from '../tavernLoft';
+import { Pictures } from '../tavernPictures';
 import { BAR, BAR_CUPS, BOTTLE_SHELVES, BAR_STOOL_HIGH, BAR_STOOL_RUNG, BAR_STOOL_X, BAR_STOOLS, TABLES } from '../../data/tavern';
 import { buildRoomParchment } from '../parchments';
 import type { ShelfBottle } from '../tavernDressing';
@@ -89,8 +94,10 @@ const tavernLook = (): typeof ROOM_LOOK =>
   ({ ...ROOM_LOOK, hemi: { sky: 0x9ca3b5, ground: 0x62412d, intensity: 0.95 }, envIntensity: 0.18 });
 // (made as the room is built, never as this module loads: world/rooms.ts may not have made `ROOM_LOOK` yet then)
 // Carry more of the warmth along the serving ledge. The old lights fell behind the counter front.
+/** how high the rail the dried herbs hang from is (m) */
+const HERBS = 2.38;
 const BAR_LIGHT = { ...LANTERN, intensity: 11, out: 1.76, color: 0xffc179 };
-const CHANDELIER_LIGHT = 34;
+const CHANDELIER_LIGHT = 24;
 /** where the two lanterns either side of the door hang on the front wall (m off its middle: outside its windows, at
  *  2.97 ± 0.45), before the barrels by the door and the bar's end, which faced away from every light (#958, #1003) */
 const DOOR_LANTERNS = 3.8;
@@ -159,8 +166,8 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   // keeper's hand went 18 cm into a barrel, Kenneth's round 8, `lab tavern`)
   standing(kegs, g, obstacles, { pad: KEG_SWING });
   // (lanterns over the bar)
-  lantern(east, M, -2.6, 2.6, 0, 0, 1, BAR_LIGHT);
-  lantern(east, M, 0.6, 2.6, 0, 0, 1, BAR_LIGHT);
+  lantern(east, M, -2.6, 2.38, 0, 0, 1, BAR_LIGHT);
+  lantern(east, M, 0.6, 2.38, 0, 0, 1, BAR_LIGHT);
   // --- Wordwatch. Extra chairs appear between the first four when players join. ---
   const [px, pz] = [-hx + 2.2, -hz + 2.4];
   const woods = { ...T, top, band };
@@ -181,15 +188,13 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   // The idle Wordwatch board stays out. Reserve its diagonal plus a mug's radius.
   TOP_THINGS.push({ x: px, z: pz, room: 0.52 });
   TOP_THINGS.push({ x: px + PARTY_CANDLE[0], z: pz + PARTY_CANDLE[1], room: HELD_CANDLE_ROOM });
-  // --- a long table with benches, west by the front ---
+  // --- a long table by the stair, a bench on its open side (data/tavern.ts) ---
   const { x: lx, z: lz } = TABLES.longTable;
   table(g, woods, supperTableProp(0.9, 2.2, TOP, WORN), lx, lz, obstacles);
   const benchRows = benchProp(2.0);
-  for (const sx of [-1, 1]) {
-    const at = { x: lx + sx * 0.75, z: lz, yaw: Math.PI / 2 };
-    const seat = bench(g, T, benchRows, at.x, at.z, at.yaw);
-    b.seats.push(laidProp(benchRows, at, obstacles, [seat.top], [{ root: seat.group }])!);
-  }
+  const at = { x: lx + 0.75, z: lz, yaw: Math.PI / 2 };
+  const longSeat = bench(g, T, benchRows, at.x, at.z, at.yaw);
+  b.seats.push(laidProp(benchRows, at, obstacles, [longSeat.top], [{ root: longSeat.group }])!);
   heldCandle(g, M, lx, TOP, lz - 0.2, 0.2, CANDLE, -0.4, true);
   supper(g, M, lx, lz + 0.44);
   for (const [dx, dz] of [[-0.25, 0.6], [0.2, -0.7], [0.25, 0.3]]) houseCup(g, M, lx + dx, TOP, lz + dz, dz < 0);
@@ -223,9 +228,10 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
     ...takenSpots().map((at) => ({ ...at, room: CHESS_TAKEN_ROOM })));
   // --- barrels by the door, the party board beside it ---
   const stacked = piece(g, 'barrels');
-  barrel(stacked, M, -hx + 0.5, 0, hz - 0.5);
-  barrel(stacked, M, -hx + 1.15, 0, hz - 0.45);
-  barrel(stacked, M, -hx + 0.75, 0.8, hz - 0.5, false, 0.4);
+  // (clear of the stair's foot, in the corner before)
+  barrel(stacked, M, 2.1, 0, hz - 0.42);
+  barrel(stacked, M, 1.45, 0, hz - 0.4);
+  barrel(stacked, M, 1.8, 0.8, hz - 0.42, false, 0.4);
   standing(stacked, g, obstacles);
   const lone = piece(g, 'barrel');
   barrel(lone, M, hx - 0.45, 0, hz - 0.5);
@@ -236,29 +242,36 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   framed(east, M, board, hz - 1.7, 1.6, 0.9, 1.12);
   board.write((cx, w, h) => drawPartyBoard(cx, w, h));
   const west = onWall(g, id, 'west');
-  lantern(west, M, -0.6, 2.4, 0, 0, 1);
-  banner(west, M, 2.9, high - 0.35, [0.36, 0.18, 0.04], rng, 0.7);
+  // (over the stair, lighting it and the landing)
+  lantern(west, M, -1.7, 4.5, 0, 0, 1, { ...LANTERN, intensity: 22, reach: 8, out: 1.3 });
+  banner(west, M, -2.4, high - 0.35, [0.36, 0.18, 0.04], rng, 0.7);
   const tavernSign = new Node();
   tavernSign.name = 'tavern-sign';
-  west.add(tavernSign);
-  // (at 1.0 its backing ran through the ridge beam at 0; at 1.4 its nearest edge, 0.22, clears the beam's 0.13)
-  sign(tavernSign, M, 1.4, 2.55, 'THE EMBER & OAK', 'Hearth, ale and good company');
+  // (on the chimney's breast over the mantel, under the upper floor's joists)
+  tavernSign.position.set(0.6, 0, -hz + 0.645);
+  tavernSign.scale.setScalar(0.84);
+  g.add(tavernSign);
+  sign(tavernSign, M, 0, 2.17 / 0.84, 'THE EMBER & OAK', 'Hearth, ale and good company');
   // (marked once it's built: `keepApart` marks the meshes there as it's called, and called first it marked none)
   keepApart(tavernSign, true);
   // (the back wall: crossed axes and a shield beside the hearth, a shelf of plates and jugs the other side)
   const back = onWall(g, id, 'back');
-  crossedAxes(back, M, -2.6, 2.0);
+  // (over the stair now: the upper floor's joists come lower than they hung)
+  crossedAxes(west, M, -3.1, 4.3);
   // (the pottery from a stream of its own: what's built after it, the herbs, stays put however the shelves fill)
   const potter = mulberry(733), pottery = potteryOn(back);
-  plateShelf(back, pottery, M, -4.3, 1.75, 1.4, potter);
-  plateShelf(back, pottery, M, -4.3, 2.35, 1.4, potter);
+  plateShelf(back, pottery, M, -2.3, 1.45, 1.4, potter);
+  plateShelf(back, pottery, M, -2.3, 2.0, 1.4, potter);
   // (between the wall's posts at 2.7 and 5.3: at 3.0 its board ran through the first, from play)
   plateShelf(back, pottery, M, 4.0, 1.95, 1.6, potter);
   keepPotteryApart(pottery);
   // (dried herbs from the beams)
   // (over the bar alone: over the long table they hung before the sign)
   // (five, the last 0.4 m short of the east wall's lantern: a sixth hung in its frame as the player saw it)
-  herbs(g, barX - 0.75, high - 0.26, -2.2, 5);
+  // (from a rail hung over it now the ceiling's a storey up)
+  box(g, 0.09, 0.1, 3.4, barX - 0.75, HERBS, -1.3, M.timber);
+  for (const z of [-2.8, 0.2]) box(g, 0.03, TAVERN_LOFT.top - 0.2 - HERBS, 0.03, barX - 0.75, HERBS + 0.1, z, M.iron);
+  herbs(g, barX - 0.75, HERBS, -2.2, 5);
   // (a pair of antlers over the west wall, and sacks of grain)
   // (a lantern either side of the door, on the front wall: they hung on the side walls over the barrels by the door
   // and the party board, their light a metre out from those walls, behind the barrels' faces to the room and the bar's
@@ -267,13 +280,20 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   const front = onWall(g, id, 'front');
   for (const x of [-DOOR_LANTERNS, DOOR_LANTERNS]) lantern(front, M, x, 2.4, 0, 0, 1);
   // (under the ridge beam and hung from it, as the house of records' is: at 0.4 off it, the beam ran through its wheel)
-  chandelier(g, M, -0.4, high - CHANDELIER_DROP, 0.05, high - RIDGE_UNDER).intensity = CHANDELIER_LIGHT;
+  // (from the upper floor's joists, its light under its wheel: over it, it burnt a white patch on them)
+  const wheel = chandelier(g, M, 0.35, 2.84, 1.05, TAVERN_LOFT.top - 0.24);
+  wheel.intensity = CHANDELIER_LIGHT;
+  wheel.position.y = 2.0;
   rug(g, M, 0.2, 2.2, 2.0, 1.4, ['#3a2414', '#a07030', '#5a1a14'], 77);
   // (one lost page behind the bar while the hunt shows it: world/parchments.ts)
   buildRoomParchment(g, 'tavern', 1.8, -1.4);
   // (its keeper behind the bar, his cask, his mugs and his ale, in this piece as it's finished, and the room finished
   // in the next: world/roomLives/tavern.ts, `finishSteps` in world/roomFinish.ts)
-  return built(id, b, { look: tavernLook() }, { shelved, finch });
+  const cloths = new Cloths(M), pictures = new Pictures(M);
+  fillHall(b, cloths, pictures, { x: barX - 0.75, y: HERBS }, { x: lx, z: lz, top: TOP });
+  // (last: what stands in the room before it is the lower floor's)
+  const { relief, camera } = buildTavernLoft(b, high, T, cloths, pictures);
+  return built(id, b, { look: tavernLook(), relief, camera }, { shelved, finch });
 }
 
 /** Bread and orchard fruit on the long table, inside the strip left clear for returning mugs. */

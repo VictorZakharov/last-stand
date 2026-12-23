@@ -59,6 +59,7 @@ const PARTS = [
   'sit-2: seat and signed progress onto a bed, StateMsg sw, sh, sf, sb, sa, sr (entities/sitting.ts)',
   'snarebloom-1: a foe rooted, a guest\'s hit report\'s root and the snapshot\'s flag 16 (net/sync.ts); a partner caught in a hero\'s vines, ctl ffr (game/friendlyFire.ts)',
   'stag-1:the Stag of Ash lane, run, fire, gore, crash, antler gore, stamp, kick, breath, burning wood, toss and embers, enemy fx (entities/bosses/stag.ts)',
+  'storey-1: a hero on a house\'s upper floor, StateMsg up (world/ground.ts standsAloft)',
   'tavern-1: the tavern\'s keeper and mugs, ctl tv (the host\'s ledger and keeper) and tv? (a guest\'s asks) (world/tavernKeeper.ts)',
   'tavern-table-1: seated mug orders, serving hand and cup actions in tv and tv? (world/tavernKeeper.ts)',
   'tavern-talk-2: a guest\'s talk with the keeper while it\'s up, tv? a stay, which has him stay for it, and his welcome, a talk, which calls him to the bar (world/tavernKeeper.ts)',

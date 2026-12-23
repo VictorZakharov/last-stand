@@ -203,7 +203,10 @@ export function flamesLive({ parts, breaths }: GatheredFlames, updaters: Updater
   for (const made of parts) updaters.push((dt, t) => move(made, t));
   if (!breaths.length) return;
   updaters.push((dt, t) => {
-    for (const { light, strength, phase } of breaths) light.intensity = strength * (1 + BREATHES * waver(t, phase, 1));
+    // (a light that moves between a house's floors has a strength of its own now: world/tavernLoftLive.ts)
+    for (const { light, strength, phase } of breaths) {
+      light.intensity = ((light.userData.strength as number | undefined) ?? strength) * (1 + BREATHES * waver(t, phase, 1));
+    }
   });
 }
 
