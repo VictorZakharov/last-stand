@@ -41,6 +41,7 @@ import { projectionOf } from '../../../src/engine/globals';
 import type { RoomId } from '../../../src/data/houses';
 import { SKILL_KEYS } from '../../../src/loot/loadout';
 import { standAt } from './draws';
+import { settleCamera } from '../../../src/core/renderer';
 import { standIn } from './light';
 import { foesAt } from './death';
 import { crowdPlaces } from './crowd';
@@ -321,6 +322,9 @@ export async function rustCheck(lab: Lab, command: RustCheckCommand): Promise<Re
     if (bridge) {
       await standAt(lab, { biome: command.biome, view: 'top', village: true, hour: 12 });
       lab.drawing = true;
+      // (it swings round to him over 45 frames, which the first checks of a whole run took up: one run alone paused
+      // the game with him off the screen)
+      settleCamera(G.player.pos);
       await lab.step(5);
       await held('placedRight', () => placedRight('the village'));
       await held('shelter', () => shelter(bridge, 'the village', true));

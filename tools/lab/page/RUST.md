@@ -15,6 +15,10 @@ in its alphabetical place, never at the end.
   read "drawn piece by piece" on main (#1259), each of them drawn as one all the while. A foe with no rig
   (`hasRig` false: an instance of the swarm's draws) has no pieces to compare and is counted apart; with none that
   has, the check fails as having read nothing.
+- `rustCheck.ts`: every check of the village starts with the camera at rest over the hero (`settleCamera`). It swings
+  round to him over 45 frames, which the first checks of a whole run took up: `revealDrawnWhole` run alone paused
+  the game with him off the screen, its canary's box was culled, and it failed on main too. Before asking why a
+  planted thing isn't drawn, project it onto the screen.
 - `rustCoveredBy.ts`: `lab houserule` names the kind that covers the ground he sees where a view breaks the
   rule (`covered by hallWest 11 of 11`): each house kind drawn as played is hidden in turn, and a block counts as
   that kind's where its cover left falls by 0.3. The marked picture said where, and the first guess at what
