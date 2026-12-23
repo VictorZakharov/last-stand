@@ -7,6 +7,10 @@ import type { RangeOptions } from '../range';
  * reversals, the worst moments pictured; a canary it missed is a problem.
  */
 export async function range(lab: Lab, command: RangeOptions): Promise<Report> {
+  if (command.film) {
+    const { filmWalks } = await import('../rangeFilm');
+    return { text: '', problems: [], moments: await filmWalks(lab, command.scenarios ?? []) };
+  }
   const { range: rangeRound, missedRangeCanary, lettingGo, bladeAcross, slowPose } = await import('../range');
   const report = await rangeRound(lab, command);
   // (an arm held at its stops is said, not failed, until the poses every hero is pinned in are fixed: #307)

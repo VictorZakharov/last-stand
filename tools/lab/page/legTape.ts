@@ -10,12 +10,16 @@ import { GROUND_EDGES, GROUND_LEVELS, reliefNow } from '../../../src/world/groun
 import { Vec3 } from '../../../src/engine/api/index.ts';
 import type { EnemyId } from '../../../src/data/enemies';
 import type { Lab, Report } from './lab';
+import { rangeWalk } from './range';
 import { TapeWriter, base64Of } from './tapeWriter';
 
 /** What `lab legtape` takes. */
 export interface LegTapeOptions {
   /** frames of each leg of the hero's walk (forward, round, back, standing) */
   frames?: number;
+  /** `lab range`'s scenarios walked in turn, the hero alone, each from a set-up of its own (a body of its own on the
+   *  tape), in place of the walk among foes */
+  scenarios?: string[];
   /** the canary: one update's joints given back turned, which the replay must find unlike the port's */
   canary?: boolean;
   /** the game's bodies doing their leg IK by the engine's port (`rustLegs.ts`), the calls as they hand them over: its
@@ -195,7 +199,13 @@ class Recorder {
     Object.defineProperty(proto, name, {
       configurable: true,
       get(this: LegIK) {
-        return recorder.record(this, kind, [], () => read.call(this));
+        // (a class's own tempo is the game's, over what the legs answer: written with it, the Mage's cadence of 1.056
+        // was held against a port that was never told of it)
+        const tempo = this.tempo;
+        this.tempo = 1;
+        const answer = recorder.record(this, kind, [], () => read.call(this));
+        this.tempo = tempo;
+        return name === 'cadence' ? tempo * (answer as number) : answer;
       },
     });
     this.undo.push(() => Object.defineProperty(proto, name, original));
@@ -324,7 +334,25 @@ function plantCanary(recorder: Recorder): void {
   if (call?.after) call.after[16 + 7] += CANARY_TURN;
 }
 
-/** `lab legtape`: the hero walks forward, round, back and stands among walking foes, every leg IK call written. */
+/** The hero walked forward, round and back, then stood, among walking foes. */
+async function walkAmongFoes(lab: Lab, frames: number): Promise<void> {
+  await lab.setup({ at: [0, 12], facing: 0 });
+  for (const [type, x, z] of FOES) lab.spawnFoe(type, new Vec3(x, 0, z));
+  await lab.step(frames, () => ({ keys: ['w'] }));
+  await lab.step(frames, () => ({ keys: ['w', 'd'] }));
+  await lab.step(frames, () => ({ keys: ['s'] }));
+  await lab.step(frames, () => ({}));
+}
+
+/** `lab range`'s scenarios walked, where a joint went past its range, for the engine's `legs --past` to try a change. */
+async function walkScenarios(lab: Lab, scenarios: string[]): Promise<void> {
+  for (const name of scenarios) {
+    await lab.setup({ at: [0, 12], facing: 0 });
+    for (const { frames, input } of rangeWalk(name)) await lab.step(frames, input);
+  }
+}
+
+/** `lab legtape`: every leg IK call written as the hero walks. */
 export async function legTape(lab: Lab, options: LegTapeOptions): Promise<LegTapeReport> {
   // (on before the set-up, which builds the hero afresh: his leg IK is on the tape from its first call)
   const recorder = new Recorder();
@@ -333,12 +361,8 @@ export async function legTape(lab: Lab, options: LegTapeOptions): Promise<LegTap
   LEGS_RUST.on = options.engine ? 1 : 0;
   const frames = options.frames ?? FRAMES;
   try {
-    await lab.setup({ at: [0, 12], facing: 0 });
-    for (const [type, x, z] of FOES) lab.spawnFoe(type, new Vec3(x, 0, z));
-    await lab.step(frames, () => ({ keys: ['w'] }));
-    await lab.step(frames, () => ({ keys: ['w', 'd'] }));
-    await lab.step(frames, () => ({ keys: ['s'] }));
-    await lab.step(frames, () => ({}));
+    if (options.scenarios?.length) await walkScenarios(lab, options.scenarios);
+    else await walkAmongFoes(lab, frames);
   } finally {
     recorder.uninstall();
     LEGS_RUST.on = engineWas;

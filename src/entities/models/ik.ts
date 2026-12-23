@@ -526,6 +526,11 @@ class Foot {
   dragged = false;
   /** planted, its leg solved past a range a stance would take it (`pastInStance`; dragged too) */
   pastRange = false;
+  /** planted, its hip would be past its range by the next frame (`noteHip`): it leaves before its window */
+  hipPast = false;
+  /** planted, how its thigh stood last frame, forward of the pelvis and out to its side (rad; NaN: it wasn't) */
+  hipForward = NaN;
+  hipAside = NaN;
   /** how far the knee is folded past the solve's to keep the hip within its extension (rad), eased in */
   fold = 0;
   /** down while the body stood: its next stride is the first of a walk */
@@ -1474,19 +1479,20 @@ export class LegIK {
     f.window = where;
     if (f.state === 'plant') {
       // (but not the frame it came down: a reversal of the cycle can bring its window back at once)
-      if (!inWindow || f.stance < STRIDE_AFTER) return;
-      this.beginStride(g, f, where, false);
-      f.tw0 = Math.max(0, Math.min(0.9, where));
-      f.leftFor = 'its window';
+      const early = !inWindow && this.leavesAtHipsEnd(g, f, i);
+      if (!(inWindow || early) || f.stance < STRIDE_AFTER) return;
+      this.beginStride(g, f, where, early);
+      f.tw0 = early ? this.toNextWindow(g, where) : Math.max(0, Math.min(0.9, where));
+      f.leftFor = early ? 'dragged' : 'its window';
       return;
     }
     if (f.state !== 'swing') return;
     if (f.t < REAIM_UNTIL && f.dir.dot(g.travel) < 0.3) {
       this.reaimStride(g, f, i);
-      f.tw0 = Math.max(0, Math.min(0.9, where));
+      const toCome = !inWindow && f.tw0 < 0;
+      f.tw0 = toCome ? this.toNextWindow(g, where) : Math.max(0, Math.min(0.9, where));
     }
-    const through = inWindow ? (where - f.tw0) / Math.max(1e-3, 1 - f.tw0) : 1;
-    f.t = Math.min(1, Math.max(f.t, through));
+    f.t = Math.min(1, Math.max(f.t, this.throughWindow(g, f, inWindow, where)));
     if (f.t >= 1) {
       this.land(f, this.landingYaw(g, f));
       return;
@@ -1496,11 +1502,29 @@ export class LegIK {
     if (Number.isNaN(f.rel0)) f.rel0 = (f.pos.x - g.hip.x) * f.dir.x + (f.pos.z - g.hip.z) * f.dir.z;
   }
 
+  /** Whether planted foot `i` leaves before its window, its hip at the end of its range: the body turned round and
+   *  left it behind (waiting for the cycle, a hip stood 15 degrees past its range), the other foot not just gone. */
+  private leavesAtHipsEnd(g: GaitFrame, f: Foot, i: number): boolean {
+    const other = this.feet[1 - i];
+    return f.hipPast && other.state !== 'timed' && !this.justLeft(g, f, other);
+  }
+
+  /** How far through its stride a foot is that left at `tw0` of its window (under 0: before it), now at `where`. */
+  private throughWindow(g: GaitFrame, f: Foot, inWindow: boolean, where: number): number {
+    const whole = Math.max(1e-3, 1 - f.tw0);
+    if (inWindow) return (where - f.tw0) / whole;
+    // (left early, the window still to come; past it, the next one is further off than the stride has gone)
+    const before = (this.toNextWindow(g, where) - f.tw0) / whole;
+    return f.tw0 < 0 && before >= f.t ? before : 1;
+  }
+
   /** Whether `other` left the ground too lately for planted foot `f` to go too (`HOP_GAP`, `GALLOP_GAP`). */
   private justLeft(g: GaitFrame, f: Foot, other: Foot): boolean {
     // (dragged at a run, only the hop's gap: waiting out the gallop's, a foot left behind by a run's reversal skidded on
     // with the body up to a metre, or held, its hip went 28 degrees past its extension)
     const running = runShare(g.speed, g.legReach) > 0.5;
+    // (a leg at its hip's end waits the gallop's too: let go after the hop's, a sharp turn galloped, 34 strides of the
+    // gait check against 7, for a degree of his hip's range on a frame here and there)
     const gap = f.dragged && running ? HOP_GAP : Math.max(HOP_GAP, GALLOP_GAP * g.cycle);
     return other.state !== 'plant' && other.air < gap;
   }
@@ -2505,13 +2529,30 @@ export class LegIK {
     if (f.state !== 'plant') clampAnkle(ankle.quaternion, i === 0, false);
     else clampAnkleRoll(ankle.quaternion, i === 0);
     f.tip = this.tipOf(this.legs[i]);
-    if (f.state === 'plant') this.noteDragged(f, i, g.scale);
+    if (f.state === 'plant') {
+      this.noteHip(f, i);
+      this.noteDragged(f, i, g.scale);
+    } else {
+      f.hipPast = false;
+      f.hipForward = f.hipAside = NaN;
+    }
     const blend = this.w * f.lw;
     if (blend < 0.999) {
       thigh.quaternion.copy(f.fk.thigh).slerp(thigh.quaternion, blend);
       knee.quaternion.copy(f.fk.knee).slerp(knee.quaternion, blend);
       ankle.quaternion.copy(f.fk.ankle).slerp(ankle.quaternion, blend);
     }
+  }
+
+  /** Whether a planted leg's hip will be past its range by the next frame, going on as it went this one: the body
+   *  leaves a foot it pushed off from by up to 6 degrees a frame. */
+  private noteHip(f: Foot, i: number): void {
+    const forward = this.hipFlexion(i), aside = this.hipOut(i);
+    const nextForward = Number.isNaN(f.hipForward) ? forward : 2 * forward - f.hipForward;
+    const nextAside = Number.isNaN(f.hipAside) ? aside : 2 * aside - f.hipAside;
+    f.hipForward = forward;
+    f.hipAside = aside;
+    f.hipPast = nextForward < HIP_BACK || nextAside < HIP_IN || nextAside > HIP_OUT;
   }
 
   /** A planted foot the leg falls short of (the body has gone beyond even its toes' reach) is dragged after it: its

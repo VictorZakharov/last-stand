@@ -3,6 +3,11 @@ import { relative } from 'node:path';
 import { REPO } from '../paths.mjs';
 import { fixtureFrom, picturePairs, asText, problemsIn, writeMoments } from '../commandKit.mjs';
 import { SETUP_OPTIONS, COMMON_OPTIONS } from '../optionKit.mjs';
+import { filmWritten } from '../sceneFilm.mjs';
+
+/** the scenarios `--film` films where none is named, and the frames a second of its clips (`page/rangeFilm.ts`) */
+const FILMED = ['run', 'reverse'];
+const FILM_RATE = 30;
 
 /**
  * Each side's text under its name, and a sheet of each side's moments, written in `dir`: `sheet.png` for this tree's,
@@ -18,6 +23,9 @@ async function textWithSheetPerSide(results, dir, browser) {
   }
   return images.length ? `${text}\n\npictures: ${images.join(', ')}` : text;
 }
+
+/** Whether a side's pictures are a film's frames, each named by its number. */
+const isFilm = (result) => (result?.moments ?? []).some((moment) => /_(left|front)-\d+$/.test(moment.label));
 
 /** `lab range`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
@@ -60,12 +68,18 @@ export default {
       help: 'list every frame of the leg IK, as gait --trace does, with the joints past their ranges',
     },
     span: { kind: 'pair', usage: 'from,to', help: 'with --trace, only the frames from the first to the second' },
+    film: {
+      kind: 'switch',
+      help: 'film the walks from his side and his front at the game\'s speed instead, nothing measured (run and '
+        + 'reverse by default, out/range/film/<scenario>_<view>.mp4)',
+    },
     ...COMMON_OPTIONS,
   },
   keepsPage: true,
   async each(side, options) {
     const command = {
-      scenarios: options.scenarios,
+      scenarios: options.film ? options.scenarios ?? FILMED : options.scenarios,
+      film: Boolean(options.film),
       canary: Boolean(options.canary),
       frames: Boolean(options.frames),
       trace: Boolean(options.trace),
@@ -93,9 +107,11 @@ export default {
     return { text: lines.join('\n'), moments, problems };
   },
   finish(results, options, session) {
+    if (options.film) return filmWritten(results, session.outFor('range'), FILM_RATE);
     return textWithSheetPerSide(results, session.outFor('range'), session.browser);
   },
   textOf: asText,
   problemsOf: problemsIn,
-  pictures: picturePairs,
+  // (an A/B's clips are watched, not compared frame by frame: some 300 pictures)
+  pictures: (before, after) => (isFilm(after) ? [] : picturePairs(before, after)),
 };

@@ -33,6 +33,13 @@ export default {
     + 'and times it',
   options: {
     frames: { kind: 'number', usage: 'n', help: 'frames of each leg of the walk (90 by default)' },
+    scenarios: {
+      kind: 'list',
+      usage: 'walk,run',
+      choices: ['walk', 'reverse', 'taps', 'run'],
+      help: '`lab range`\'s walks in place of the walk among foes, a body each on the tape: Bulwark\'s `legs -- <tape> '
+        + '--past` says where a planted leg went past its hip\'s range, so a change to the port is tried in seconds',
+    },
     canary: {
       kind: 'switch',
       help: 'plant a fault the replay must catch: one update\'s joints given back turned by 0.01',
@@ -48,6 +55,7 @@ export default {
   each(side, options) {
     return side.command('legTape', {
       frames: options.frames,
+      scenarios: options.scenarios,
       canary: Boolean(options.canary),
       engine: Boolean(options.engine),
     });

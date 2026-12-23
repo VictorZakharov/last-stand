@@ -50,6 +50,16 @@ Any draw left out is a problem.
 - `--probe verylow`: Auto's read of another level (`probe` in `src/core/quality.ts`: a first visit's, and every
   seventh day's) as a player's first key meets it: the level switched and, 0, 1, 3, 12 and 40 frames on, the window
   gone full screen as I opens the bag, and back.
+- `--hole` (`page/shownWholeHole.ts`, about 100 s): a solid thing whose own pipeline is still compiling shows what
+  stands behind it, never a hole. The village's road once came out black in a picture (`lab patch`'s, taken as a run
+  was left): it lies a finger over the grass, the engine draws every solid thing's depth first, by a small pipeline
+  made in a moment, and its shading after, by the lit shader's whole. With the shading alone left out, the depth hid
+  the grass and nothing was drawn there. A slab laid on the ground as the road is, of a look nothing else has, has its
+  shading held back and its depth let through: 95.8% of it was black before, 0.0% now (the engine is told which
+  shadings wait, `docs/agents/shaders.md`, and lays no depth for them: Bulwark's `lab late`). Its canary leaves
+  the engine untold and must read the hole.
+- `--back` (`page/shownWholeBack.ts`): a run in each biome left for the village from its pause menu, watched till the
+  lobby has stood a while: no draw left out and no pipeline first asked for on the way.
 
 **It reads the game's own watch too** (`src/engine/leftOutWatch.ts`): the game notes every stretch of frames it
 shows with draws left out, from the loading screen's end on, among the boot's notes a report carries. The command's

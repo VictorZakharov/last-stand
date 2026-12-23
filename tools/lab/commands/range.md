@@ -9,7 +9,9 @@ direction while he attacks (held or tapped) or runs, staggered 0.7 s as a charge
 the attack held through it (`stagger`, #560: the stagger's pose; `--scenarios stand,walk,shoot,reverse,taps,run,stagger`), and with
 `--skill` a skill cast standing and its end held (`cast`: its key held as long as the player would, `holdFor`, a
 channel through; pressed for a frame, Steel Tempest stopped at once), the weapons held `--gear`'s way throughout
-(`--weapon` the base, or a list like `Staff,Spire` to check both on one boot): each angle past its range,
+(`--weapon` the base, or a list like `Staff,Spire` to check both on one boot), or with `--film` the walks filmed
+instead from his side and his front at the game's speed (`out/range/film/`, a clip a scenario and view, each side of
+an `--ab` its own): each angle past its range,
 on how many frames, its worst and where (for a leg, whether its
 foot was planted; for a shoulder, its raise, the plane it rises in and its turn against what each allows), each
 scenario's pose timed frame by frame by the browser's clock (`page/poseCost.ts`: its slowest frame, median and

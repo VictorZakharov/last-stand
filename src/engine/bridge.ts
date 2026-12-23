@@ -20,6 +20,7 @@ import { lookOf } from './custom';
 import { Ahead } from './ahead';
 import { LampShadows } from './lampShadows';
 import { AHEAD, engineWorkDone } from './pipelinesAside';
+import { SHADING_WAITS } from './shadingWaits';
 import { G } from '../state';
 import { syncHeroesAsOne } from '../entities/models/heroAsOne';
 import { lampShadowsAllowed } from '../core/lamps';
@@ -447,6 +448,7 @@ export class Bridge {
     // (none of the scene's nodes with `rust.scene` 0, a profile's: the count of records alone left them all drawn,
     // the scene the engine's own since #973, and "every mesh of the scene" read 0.0 ms on a phone)
     core.engine.hide_nodes(TUNE.scene <= 0);
+    SHADING_WAITS.tell(core.engine);
     core.engine.render(TUNE.scene > 0 ? core.count : 0, core.boneFloats, clear[0], clear[1], clear[2]);
     uiDidRender();
     if (core.tape && globalsSent) this.tapeFrame(core.tape, globalsSent, clear);

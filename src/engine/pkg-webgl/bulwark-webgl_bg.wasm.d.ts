@@ -118,6 +118,7 @@ export const engine_particles_spawn: (a: number, b: number, c: number, d: number
 export const engine_particles_step: (a: number, b: number) => void;
 export const engine_particles_times: (a: number, b: number) => void;
 export const engine_particles_whole_fill: (a: number) => number;
+export const engine_pipeline_made: (a: number, b: number) => void;
 export const engine_place_nodes: (a: number) => void;
 export const engine_poll_clock: (a: number) => void;
 export const engine_pool_drawn: (a: number, b: number) => void;
@@ -176,6 +177,7 @@ export const engine_set_node_drawn_flags: (a: number, b: number, c: number) => v
 export const engine_set_node_parent: (a: number, b: number, c: number) => void;
 export const engine_set_over_drawn: (a: number, b: number) => void;
 export const engine_set_particles_quarter: (a: number, b: number) => void;
+export const engine_set_pipelines_aside: (a: number, b: any) => void;
 export const engine_set_plain_maps: (a: number, b: number) => void;
 export const engine_set_plain_only: (a: number, b: number) => void;
 export const engine_set_pool_most: (a: number, b: number) => void;
@@ -345,8 +347,8 @@ export const swarmsimulation_step: (a: number, b: number, c: number, d: number, 
 export const windfield_count: (a: number) => number;
 export const windfield_draw: (a: number, b: number, c: number, d: number) => void;
 export const windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-export const __wasm_bindgen_func_elem_6894: (a: number, b: number, c: number, d: any) => void;
-export const __wasm_bindgen_func_elem_6922: (a: number, b: number, c: any, d: any) => void;
+export const __wasm_bindgen_func_elem_6902: (a: number, b: number, c: number, d: any) => void;
+export const __wasm_bindgen_func_elem_6930: (a: number, b: number, c: any, d: any) => void;
 export const __wbindgen_export: (a: number, b: number) => number;
 export const __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
 export const __wbindgen_export3: (a: number, b: number, c: number) => void;

@@ -12,7 +12,8 @@ import { sceneHeld } from './heldScene';
 import { clusteredHeight } from './clustered';
 import { farHandOver } from '../entities/models/farDetail';
 import { rustCallsReady } from './rustCalls';
-import { AHEAD, countAside, PIPELINES, pipelinesAside } from './pipelinesAside';
+import { AHEAD, allCompilingNow, countAside, PIPELINES, pipelinesAside } from './pipelinesAside';
+import { SHADING_WAITS } from './shadingWaits';
 import { readWebglRenderer, withAdapterFallback } from './adapterProbe';
 import { hasWebGpu, keptRendererChoice } from '../core/rendererChoice';
 import { deviceSaid, fault, keepWhatsSaid, noteDevice, watchFrame } from './said';
@@ -243,6 +244,11 @@ export async function bootRust(container: HTMLElement, hdr: boolean): Promise<{ 
     // specialized shaders on touch devices, where they save 1.4–2.7 ms a frame on the S25.
     if (RUST.backend === 'webgpu' && matchMedia('(pointer: fine)').matches) TUNE.plainShader = 0;
     setWebGL2Readback(RUST.backend === 'webgl2');
+    // (no depth laid ahead of a shading still compiled aside: shadingWaits.ts)
+    engine.set_pipelines_aside(() => {
+      if (RUST.backend === 'webgl2') SHADING_WAITS.hand(allCompilingNow());
+      return SHADING_WAITS.ask();
+    });
     const bridge = new Bridge(engine, wasm);
     RUST.bridge = bridge;
     // (the chair field, PR 1537's demonstration: loaded beside the boot where the address asks for it,
