@@ -55,7 +55,7 @@ const LEAST_DOOR_FADE = 0.5;
 const PAST_WALL = HALL.half + 1;
 const PAST_WALL_Z = -24;
 const LOOKING_EAST = Math.PI / 2;
-const LEAST_OF_HIM = 0.5;
+export const LEAST_OF_HIM = 0.5;
 /** where he stands in the hall by that wall, the camera past it, and the most of the frame the props' thinning may
  *  change */
 const BY_WALL = HALL.inHalf - 0.4;

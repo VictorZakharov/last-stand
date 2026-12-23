@@ -761,7 +761,9 @@ function hallInside(dt: number): void {
   // the hall: what of it stands between them goes, walls and room alike, at any yaw and with the camera where the
   // player put it; drawn in short of the walls instead, its pitch changed as he zoomed, "the top down camera never
   // changes its angle or zooms in/out without user explicitly telling it to", a review, #1665)
-  const eyeIn = lobby && view === 'top' && !inside && !under && eyeInHallsBulk();
+  // (and over it, a step further out, while it hides him: its braziers stood round him and its back wall as a veil)
+  const eyeIn = lobby && view === 'top' && !inside && !under
+    && (eyeInHallsBulk() || (eyeOverHall() && hallHidesHim()));
   // (thinned to a ghost over a moment: gone at a stroke, walls and door vanished as he stepped in, from play "why here
   // geometry disappears ... it should fade to semi transparent")
   // (further the deeper he is in: the front wall then lies over half the frame, a dark veil with hard edges, a review)
@@ -866,9 +868,13 @@ function hallInside(dt: number): void {
   // (nor the raised floor it stands on, there: by the back wall it hid his legs, a review of #1670)
   baseSeen = !eyeIn;
   village.hallBase.visible = baseSeen || wholeView();
-  // (nor the back wall once it has thinned all the way: its foot, whole on that floor, was a black bar over his legs)
-  backSeen = !eyeIn || (wallFades.get('hallBack') ?? 0) < GONE_WHOLE;
-  village.hallBack.visible = backSeen || wholeView();
+  // (nor its back and side walls, each once it has thinned all the way: its foot, whole on that floor, was a black bar
+  // over his legs)
+  for (const kind of LEAVES_WHOLE) {
+    if (eyeIn && (wallFades.get(kind) ?? 0) >= GONE_WHOLE) wallsLeft.add(kind);
+    else wallsLeft.delete(kind);
+  }
+  showHallWalls(wholeView());
   // (from above, the camera sees past the walls: while he can see a plinth, from play, "pedestals are empty from this
   // position, they should display heroes if character can see them from their cone of view")
   // (from however far: within 12 m of the door alone, the plinths stood empty through it from the fountain and the
@@ -889,10 +895,16 @@ let roomShown = true;
 let roomSeen = true;
 /** whether the hall's raised floor is in the frame (`hallBase`) */
 let baseSeen = true;
-/** whether the hall's back wall is in the frame, and the share thinned it's left out from */
-let backSeen = true;
+/** the hall's walls that can leave the frame, those left out of it now, and the share thinned each is left out from */
+const LEAVES_WHOLE = ['hallBack', 'hallWest', 'hallEast'] as const;
+const wallsLeft = new Set<HallWallKind>();
 const GONE_WHOLE = 0.97;
 let meadowSeen = true;
+
+/** The hall's back and side walls shown, but those left out of the frame (`wallsLeft`; none in a `whole` view). */
+function showHallWalls(whole: boolean): void {
+  for (const kind of LEAVES_WHOLE) G.arena.village!.hallWalls[kind].visible = whole || !wallsLeft.has(kind);
+}
 
 /** The hall's room's loose parts shown or left out of the frame. */
 function showRoom(shown: boolean): void {
@@ -907,7 +919,7 @@ onWholeView((whole) => {
   G.arena.village.meadow.visible = meadowSeen || whole;
   showRoom(roomSeen || whole);
   G.arena.village.hallBase.visible = baseSeen || whole;
-  G.arena.village.hallBack.visible = backSeen || whole;
+  showHallWalls(whole);
 });
 
 /** How much of the hall's floor just past its door he sees, by the rays round him (0 to 1). */
@@ -1399,6 +1411,12 @@ function hallHidesHim(): boolean {
 function eyeInHallsBulk(): boolean {
   const { x, y, z } = G.camera.position;
   return inHallsBulk(x, y, z);
+}
+
+/** Whether the camera stands over the hall's plan, however high: its line to him then goes down through the room. */
+function eyeOverHall(): boolean {
+  const { x, z } = G.camera.position;
+  return inHallsBulk(x, TERRACE.high, z);
 }
 
 /** Whether the camera stands inside the hall's walls, or over the portico before them looking in (over the shoulder

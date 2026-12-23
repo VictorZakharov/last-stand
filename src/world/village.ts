@@ -251,11 +251,11 @@ export interface Village extends Biome {
   /** what stands loose in the hall's room, wholly within its walls (left undrawn from outside it in the close views,
    *  its doorway out of sight: game/village.ts) */
   hallRoom: readonly Node[];
-  /** the hall's footing past the terrace and its floor (left undrawn with the camera within its bulk from above and him
+  /** the hall's footing past the terrace, its floor and its side walls' plinth courses (left undrawn with the camera within its bulk from above and him
    *  outside it: game/village.ts) */
   hallBase: Node;
-  /** the hall's back wall (left undrawn there too, once thinned) */
-  hallBack: Node;
+  /** the hall's back and side walls (each left undrawn there too, once thinned) */
+  hallWalls: Readonly<Record<'hallBack' | 'hallWest' | 'hallEast', Node>>;
   /** the lights on the hall's dais (its first two, lit whenever the hero is inside) and its torches' flames (the
    *  nearest lit), by the pooled lights */
   hallTorches: readonly Vec3[];
@@ -980,7 +980,7 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
     mats: M,
     hallRoom: roomApart(scene, looseInHall(scene, [...hall.cutaway, hall.base])),
     hallBase: hall.base,
-    hallBack: hall.back,
+    hallWalls: hall.walls,
     hallTorches: [...hall.dais, ...hall.torches],
     porchTorches: hall.porch,
     porchFires: hall.porchFires,
@@ -1521,7 +1521,7 @@ function cheek(scene: Node, wall: Wall, M: Mats, x: number, z0: number, z1: numb
 function* buildHallSteps(scene: Node, wall: Wall, levels: Levels, M: Mats, obstacles: Obstacle[],
   updaters: Updater[]): Generator<void, {
     cutaway: Node[]; torches: Vec3[]; dais: Vec3[]; porch: Vec3[];
-    porchFires: Node; flickers: PointLight[]; base: Node; back: Node;
+    porchFires: Node; flickers: PointLight[]; base: Node; walls: Village['hallWalls'];
   }, undefined> {
   const y0 = TERRACE.high, X = TERRACE.x, half = HALL.half, thick = HALL.half - HALL.inHalf;
   const eaves = HALL.wallHigh;
@@ -1549,7 +1549,10 @@ function* buildHallSteps(scene: Node, wall: Wall, levels: Levels, M: Mats, obsta
   walls.userData.mergeApart = true;
   scene.add(walls);
   const sideWalls = [new Node(), new Node()];
-  for (const side of sideWalls) scene.add(side);
+  for (const side of sideWalls) {
+    side.userData.mergeApart = true;
+    scene.add(side);
+  }
   // (between the side walls, as the front wall's wings are: run to their outer faces, each shared a plane with them at the
   // corners, from play, "still flickering")
   wall.add(walling(walls, half * 2 - thick * 2, eaves, thick, X, y0, HALL.wall - thick / 2, M.ashlar), true, 'wall', true);
@@ -1562,7 +1565,8 @@ function* buildHallSteps(scene: Node, wall: Wall, levels: Levels, M: Mats, obsta
     // textures here")
     // (and whole, as the front's: too low to hide him, thinned with its wall it stood graded by the floor it hid and
     // greyed as the wall came back, from play, "this border should have no shading at all... its not hiding anything")
-    wall.add(block(scene, 0.35, 0.45, sideLen, sideX + s * 0.47, y0, back + sideLen / 2, M.coping), true, 'wall', true);
+    // (in the base's group: it leaves the frame with the hall's raised floor, and never thins)
+    wall.add(block(base, 0.35, 0.45, sideLen, sideX + s * 0.47, y0, back + sideLen / 2, M.coping), true, 'wall', true);
     // (its top a little over the wall's course under it: at one height, the two flickered from above, "probably z fighting")
     // (its lip outside alone, flush with the room's face as the window's lining is: 15 cm into the room, the engine's
     // house rule took it for a thing hung in the room, and from above the wall opened round it, the sills left in the
@@ -1679,7 +1683,8 @@ function* buildHallSteps(scene: Node, wall: Wall, levels: Levels, M: Mats, obsta
   const turns = [M.granite, M.column, M.iron, capital];
   columnSets.push(inTurns(fadesWhole(roomColumns, 'hallColumn', true), turns),
     inTurns(fadesWhole(portico, 'hallColumn'), [M.granite, fluted, capital]));
-  return { cutaway: [roof, frontWall], torches, dais, porch, porchFires, flickers: lit.flickers, base, back: walls };
+  return { cutaway: [roof, frontWall], torches, dais, porch, porchFires, flickers: lit.flickers, base,
+    walls: { hallBack: walls, hallWest: sideWalls[0], hallEast: sideWalls[1] } };
 }
 
 /** Whether a point of the world lies inside the hall of heroes as it stands: within its walls' feet and under its roof
@@ -2506,22 +2511,24 @@ function buildLectern(scene: Node, M: Mats, obstacles: Obstacle[]): void {
 /** The hall's room's loose parts merged apart from the village's still meshes, so the game can leave them out of the
  *  frame: merged with the village's (by material, the dais's granite with every granite stone of it), each went from
  *  the scene, and hiding it hid nothing, the dais, plinths and braziers standing solid between the camera and him from
- *  above behind the hall, #1665. Those standing in `root` itself go in one group of their own (merged within it, a
- *  draw a material), those deeper in a group are merged apart where they stand. */
+ *  above behind the hall, #1665. Those standing in one group go in one of their own there (merged within it, a draw a
+ *  material: each merged apart by itself, the room took 9 to 14 draws more from above across the village). */
 function roomApart(root: Node, parts: readonly Node[]): Node[] {
-  const room = new Node();
-  room.name = 'hall room';
-  room.userData.mergeApart = true;
-  root.add(room);
-  const deeper: Node[] = [];
+  root.updateMatrixWorld(true);
+  const rooms = new Map<Node, Node>();
   for (const part of parts) {
-    if (part.parent === root) room.add(part);
-    else {
-      part.userData.mergeApart = true;
-      deeper.push(part);
+    const parent = part.parent ?? root;
+    let room = rooms.get(parent);
+    if (!room) {
+      room = new Node();
+      room.name = 'hall room';
+      room.userData.mergeApart = true;
+      rooms.set(parent, room);
+      parent.add(room);
     }
+    room.add(part);
   }
-  return [room, ...deeper];
+  return [...rooms.values()];
 }
 
 /** What stands loose under `root` wholly within the hall's room, but `kept` (its roof and walls) and what holds a

@@ -163,9 +163,10 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
     const [x, z] = fromStair(across, STAIR_BACK - STAIR.wall / 2);
     obstacles.push({ x, z, r: 0.5, h: 1.0 });
   }
-  for (const [px, pz] of stair.pillars) {
+  for (const [px, pz, top] of stair.pillars) {
     const [x, z] = fromStair(px, pz);
-    obstacles.push({ x, z, r: 0.62, h: 3 });
+    // (to the eye as high as it's built: read as 3 m, the whole one stood solid over him from above, #1670)
+    obstacles.push({ x, z, r: 0.62, h: 3, sight: { r: 0.5, h: top } });
   }
   for (const side of [-1, 1]) {
     const [x, z] = fromStair(side * WARDENS.out, STAIR_BACK - WARDENS.behind);
