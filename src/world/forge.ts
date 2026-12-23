@@ -105,6 +105,9 @@ export function layHearth(b: Batch): void {
       if (half - open > 0.05) course(b, rng, s < 0 ? x - half : x + open, s < 0 ? x - open : x + half, y, tall, front - 0.16, 0.32, STONES);
     }
   }
+  // (a core within the back and the cheeks: the courses stand a joint apart, and the day showed through in bright lines)
+  b.stand(half * 2 - 0.12, hood - high, 0.12, x, high, back + 0.14, { edge: 0.002, tint: 0x3a3430 });
+  for (const s of [-1, 1]) b.stand(0.12, hood - high, deep - 0.66, x + s * (half - (half - mouth.half) / 2), high, back + 0.28 + (deep - 0.66) / 2, { edge: 0.002, tint: 0x3a3430 });
   // the arch: dressed stones round the mouth, proud of the face, its key larger
   const stones = 11;
   for (let k = 0; k < stones; k++) {
@@ -156,6 +159,9 @@ export function layWalls(b: Batch): void {
     for (const [x0, x1] of [[-postX - 0.1, hearth0], [hearth1, postX + 0.1]] as const) course(b, rng, x0, x1, k * each, each, back, wall.thick, STONES);
     if (k < 5) course(b, rng, back + 0.16, -0.62 + (k % 2) * 0.08, k * each, each, -postX, wall.thick, STONES, {}, 'z');
   }
+  // (a core within each, for its joints as the hearth's)
+  for (const [x0, x1] of [[-postX, hearth0 + 0.06], [hearth1 - 0.06, postX]] as const) b.stand(x1 - x0, wall.high, 0.12, (x0 + x1) / 2, 0, back, { edge: 0.002, tint: 0x3a3430 });
+  b.stand(0.12, wall.high, -0.7 - back, -postX, 0, (back - 0.7) / 2, { edge: 0.002, tint: 0x3a3430 });
   for (const [x0, x1] of [[-postX - 0.16, hearth0], [hearth1, postX + 0.16]] as const) course(b, rng, x0, x1, wall.high, 0.09, back, wall.thick + 0.08, DRESSED);
   course(b, rng, back + 0.16, -0.5, each * 5, 0.09, -postX, wall.thick + 0.08, DRESSED, {}, 'z');
   for (const s of [-1, 1]) {
