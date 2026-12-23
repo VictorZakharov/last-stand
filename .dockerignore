@@ -11,6 +11,7 @@
 !src/
 !public/
 !scripts/ezTree.ts
+!scripts/kept.ts
 !scripts/landing.ts
 !scripts/pwa.ts
 !server/game-preview/nginx.conf

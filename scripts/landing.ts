@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { Resvg } from '@resvg/resvg-js';
 import type { Plugin } from 'vite';
+import { kept, madeBy } from './kept.ts';
 import { CLASSES } from '../src/data/classes/index.ts';
 
 // Order the signature skills first and write the short descriptions for visitors. Read the
@@ -55,7 +56,12 @@ const ROWS = Math.ceil(ICONS.length / COLUMNS);
 const CELL = 104;
 const percent = (n: number, count: number) => 100 * n / Math.max(1, count - 1) + '%';
 
-async function skillSheet(root: string): Promise<Buffer> {
+const OWN = madeBy('./landing.ts');
+const skillSheet = (root: string): Promise<Buffer> =>
+  kept([OWN, 'skills', ...ICONS.flatMap(id => [id, readFileSync(join(root, 'src/ui/skillArt', id + '.webp'))])],
+    () => drawSkillSheet(root));
+
+async function drawSkillSheet(root: string): Promise<Buffer> {
   const canvas = createCanvas(COLUMNS * CELL, ROWS * CELL);
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
@@ -102,7 +108,10 @@ export function landingSkills(): Plugin {
   };
 }
 
-async function webp(source: Buffer, width: number, quality: number, background?: string): Promise<Buffer> {
+const webp = (source: Buffer, width: number, quality: number, background?: string): Promise<Buffer> =>
+  kept([OWN, 'webp', source, width, quality, background], () => drawWebp(source, width, quality, background));
+
+async function drawWebp(source: Buffer, width: number, quality: number, background?: string): Promise<Buffer> {
   const image = await loadImage(source);
   const canvas = createCanvas(width, Math.round(image.height * width / image.width));
   const ctx = canvas.getContext('2d');
@@ -138,7 +147,8 @@ export function landingArt(): Plugin {
       const party = emit('heroes.webp', await webp(read('src/ui/gearPortraits.webp'), 960, 82));
       const sheet = emit('skills.webp', await skillSheet(root));
       // Bake the six octaves of smoke once instead of rasterizing SVG filters at several sizes on first paint.
-      const sky = new Resvg(read('src/ui/styles/sky.svg')).render().asPng();
+      const skySource = read('src/ui/styles/sky.svg');
+      const sky = await kept([OWN, 'sky', skySource], () => new Resvg(skySource).render().asPng());
       const dial = emit('sky.webp', await webp(sky, 940, 84, '#120907'));
       let html = home.source.toString()
         .replaceAll('https://last-stand.cc/landing.jpg', 'https://last-stand.cc/' + share)

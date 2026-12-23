@@ -1,8 +1,9 @@
 import { defineConfig, transformWithOxc, type IndexHtmlTransformContext, type Plugin } from 'vite';
 import { execSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readdirSync, readFileSync } from 'node:fs';
 import { bulwarkTrees, treeAliases } from './scripts/ezTree.ts';
+import { kept, KEEPS, madeBy } from './scripts/kept.ts';
 import { landingArt, landingSkills } from './scripts/landing.ts';
 import { pwa } from './scripts/pwa.ts';
 
@@ -56,6 +57,33 @@ const screenStyles = (): Plugin => ({
     return code.replace(SCREENS_SCSS, screensScss());
   },
 });
+
+// A build that keeps what it made (scripts/kept.ts) keeps the game's stylesheet too, a quarter of Vite's work and the
+// same in nine builds of ten: taken as CSS, so Vite compiles nothing. No `url()` is in it (a picture's path would be
+// read from the wrong folder), and one found there stops the build.
+const STYLES = fileURLToPath(new URL('./src/ui/styles/', import.meta.url));
+const keptStyles = (): Plugin => ({
+  name: 'kept-styles',
+  enforce: 'pre',
+  apply: () => KEEPS,
+  resolveId: (source) => source.endsWith('/src/ui/styles/index.scss') ? `${STYLES}index.css` : null,
+  async load(id) {
+    if (slash(id) !== slash(`${STYLES}index.css`)) return null;
+    const index = readFileSync(`${STYLES}index.scss`, 'utf8').replace(SCREENS_SCSS, screensScss());
+    const used = [...readdirSync(STYLES).filter((name) => name.endsWith('.scss')).sort().map((name) => STYLES + name),
+      ...screenFiles((name) => name.endsWith('.scss')).map((name) => SCREENS + name)];
+    const from = used.flatMap((file) => [slash(file), readFileSync(file)]);
+    const css = await kept([madeBy('./kept.ts'), index, ...from], async () => {
+      const { compileStringAsync } = await import('sass');
+      const made = await compileStringAsync(index, { url: pathToFileURL(`${STYLES}index.scss`), loadPaths: [STYLES] });
+      if (/url\((?!["']?data:)/.test(made.css)) {
+        this.error('The game\'s stylesheet names a file: import it with the module that needs it');
+      }
+      return Buffer.from(made.css);
+    });
+    return css.toString();
+  },
+});
 const htmlParts = (): Plugin => ({
   name: 'html-parts',
   transformIndexHtml: {
@@ -82,7 +110,19 @@ function buildInfo(): { ref: string; time: string } {
   const pr = process.env.BUILD_PR ? `PR #${process.env.BUILD_PR} · ` : '';
   return { ref: `${pr}${sha ? sha.slice(0, 7) : 'local'}`, time: new Date().toISOString() };
 }
-const BUILD = buildInfo();
+// A PR preview's build knows no commit or time (BUILD_STAMP=1): its pages set `STAMPED` before the game loads, from
+// marks its image fills in after the build (server/game-preview/Dockerfile), so a push that changes none of the game's files
+// (one in five) takes the last build of them as it is.
+const STAMPED = 'globalThis.__LAST_STAND_BUILD__';
+const STAMP = process.env.BUILD_STAMP === '1';
+const BUILD = STAMP ? { ref: '@BUILD_REF@', time: '@BUILD_TIME@' } : buildInfo();
+const buildStamp = (): Plugin => ({
+  name: 'build-stamp',
+  apply: () => STAMP,
+  transformIndexHtml: () => [
+    { tag: 'script', children: `${STAMPED} = ${JSON.stringify(BUILD)};`, injectTo: 'head-prepend' },
+  ],
+});
 
 /** `version.json` beside the page, the build as `__BUILD__` has it: the pause menu reads it from the host to say whether
  *  it runs the newest build (src/ui/buildStatus.ts, #587). The dev server answers it too, with its own. */
@@ -104,10 +144,10 @@ function buildVersion(): Plugin {
 
 export default defineConfig({
   base: './',              // relative asset paths so dist/ works on any static host (e.g. GitHub Pages)
-  plugins: [htmlParts(), screenStyles(), landingSkills(),
+  plugins: [htmlParts(), keptStyles(), screenStyles(), landingSkills(),
     bootScript('bootFullScreen', 'boot-fullscreen', 'installBootFullScreen();', 'head'),
     bootScript('loadingArt', 'boot-art', 'installLoadingArt();', 'body'),
-    bulwarkTrees(), buildVersion(), landingArt(), pwa()],
+    bulwarkTrees(), buildStamp(), buildVersion(), landingArt(), pwa()],
   resolve: { alias: treeAliases },
   // (a screen's styles, in its own folder, take the theme and the mixins by name as every other stylesheet does)
   css: { preprocessorOptions: { scss: { loadPaths: [fileURLToPath(new URL('./src/ui/styles/', import.meta.url))] } } },
@@ -116,7 +156,10 @@ export default defineConfig({
   optimizeDeps: { exclude: ['ez-tree'] },
   // (`__DEV_TOOLS__`: the developer mode, src/dev, built in. Only a PR preview's Docker build sets BUILD_PREVIEW
   // (server/game-preview/Dockerfile); production's build doesn't, and its bundle has none of the mode)
-  define: { __BUILD__: JSON.stringify(BUILD), __DEV_TOOLS__: JSON.stringify(process.env.BUILD_PREVIEW === '1') },
+  define: {
+    __BUILD__: STAMP ? STAMPED : JSON.stringify(BUILD),
+    __DEV_TOOLS__: JSON.stringify(process.env.BUILD_PREVIEW === '1'),
+  },
   build: {
     // (the music's chunks are always files, fetched as they play: a quiet one under the limit would be a data URL in the
     // bundle, downloaded by every visit)
