@@ -13,6 +13,7 @@ import { startHollisLink } from './hollisLink';
 import { startRuinsLink } from './ruinsLink';
 import { startTableLink } from './tableLink';
 import { startTrialsLink } from './trialsLink';
+import { offerTrialsLooks } from './trialsLook';
 import { startTrophiesLink } from './trophiesLink';
 import type { BiomeId } from '../data/biomes';
 import { offerStartsUpTo } from '../ui/menus';
@@ -101,6 +102,7 @@ export function initDev(hooks: DevHooks): DevApi {
   // `?trophies=all`)
   startTableLink();
   startTrialsLink();
+  offerTrialsLooks();
   startRuinsLink();
   startHollisLink();
   startTrophiesLink();

@@ -3,8 +3,8 @@
 // stops it at the first thing taller than the beam, `propTopAt`), drums of the fallen ones lying by them, the five
 // shrines the guardians kneel asleep in till they wake (the four Sentinels' and the Guardian's, larger), and what's left
 // of those who came before: broken blades and split shields among the rubble. The columns, shrines and rubble share
-// the chamber's dressed stone material. The lanterns supply the old iron and the carved rings glow faintly.
-import { type Geometry, Mesh, type Material, type Node } from '../../engine/api/index.ts';
+// the chamber's dressed stone material. The carved rings glow faintly.
+import { floats, type Geometry, Mesh, type Material, type Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mergeGeometries } from '../../engine/api/geometry/index.ts';
 import { STONE } from '../../data/houses/trials';
@@ -15,6 +15,8 @@ import { additive } from '../../core/effectGlow';
 import { weatheredBoulder } from './boulders';
 import { trialColumn } from './columns';
 import { dressedBlock } from './dressed';
+import { boxUVs } from '../rockGeo';
+import { aged, baseLines, emblem, joinStone, type Moulding, moulded } from './orderStone';
 import type { Obstacle } from '../../types';
 
 /** a column: its radius, its height standing whole (m), and how much its broken top falls short at most */
@@ -30,33 +32,63 @@ const SHRINE = {
   glyph: { floor: 0.78, face: 0.24 },
 } as const;
 const DEEPSTONE_SHRINE = 1.8;
+/** the order's stone's tone down here (`aged`'s: a share of the dressed stone's colour), between the columns' pale
+ *  flutes and the flags' grey */
+const TONE = 0.46;
+/** a stele's head: a cornice, then its four slopes up to a blunt point (m, at a Sentinel's size) */
+const STELE_HEAD: Moulding = [[0, 0, 0.8], [0, 0.03, 0.6], [0.05, 0.08, 0.9], [0.06, 0.13, 1.06], [0.02, 0.16, 1.05], [-0.02, 0.17, 0.6], [-0.13, 0.44, 1.12]];
+/** `g` mapped a metre to the picture's tile, as the dressed stone is */
+const inMetres = (g: Geometry): Geometry => {
+  boxUVs(g);
+  return g;
+};
 /** the carved rings' cold glow (the guardians' light, faint: they're carvings, not lamps) */
 const SHRINE_GLOW = 0x5fe8ff;
 
-/** The ruins share the island's masonry and iron. */
-export interface RuinMaterials { stones: Material; iron: Material }
+/** The ruins share the island's masonry. */
+export interface RuinMaterials { stones: Material }
 
-/** A broken blade lying flat, and a split shield face down, near (x, z). */
+/** what the old arms are painted: rusted steel, its bare edge, bronze gone green, dead wood */
+const ARMS = { steel: [0.3, 0.24, 0.2], edge: [0.62, 0.6, 0.58], bronze: [0.5, 0.36, 0.16], wood: [0.24, 0.15, 0.09] } as const;
+
+/** A broken blade lying flat, and a split shield leaning on its boss, near (x, z). */
 function oldArms(x: number, z: number, rng: () => number): Geometry[] {
-  const turn = rng() * TAU;
-  const blade = shapes.box(0.07, 0.02, 0.55 + rng() * 0.3).rotateY(turn).translate(x, 0.02, z);
-  const hilt = shapes.box(0.26, 0.04, 0.05).rotateY(turn).translate(x + Math.sin(turn) * 0.3, 0.03, z + Math.cos(turn) * 0.3);
-  const shield = shapes.cylinder(0.36, 0.36, 0.05, 12, 1, false, 0, TAU * (0.6 + rng() * 0.25))
-    .rotateX(0.18).rotateY(rng() * TAU).translate(x + 0.6, 0.06, z - 0.4);
-  return [blade, hilt, shield];
+  const turn = rng() * TAU, long = 0.55 + rng() * 0.3, open = TAU * (0.6 + rng() * 0.25), about = rng() * TAU;
+  const painted = (g: Geometry, tint: readonly number[], seed: number): Geometry => {
+    const flat = g.index ? g.toNonIndexed() : g, n = flat.attributes.position.count, c = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) c.set(tint, i * 3);
+    flat.computeVertexNormals();
+    flat.setAttribute('color', floats(c, 3));
+    return inMetres(aged(flat, { seed, moss: 0.15, foot: 0.01 }));
+  };
+  // (the blade: a ridge down its middle, snapped across; its guard, grip and pommel)
+  const at = (g: Geometry): Geometry => g.rotateY(turn).translate(x, 0.045, z);
+  const blade = shapes.cylinder(0.048, 0.056, long, 4).rotateX(Math.PI / 2).scale(1, 0.24, 1).translate(0, 0, -long / 2);
+  const parts = [
+    painted(at(blade), ARMS.edge, 3), painted(at(shapes.box(0.28, 0.035, 0.05).translate(0, 0, 0.02)), ARMS.bronze, 4),
+    painted(at(shapes.cylinder(0.018, 0.02, 0.17, 7).rotateX(Math.PI / 2).translate(0, 0, 0.13)), ARMS.wood, 5),
+    painted(at(shapes.sphere(0.034, 8, 6).translate(0, 0, 0.235)), ARMS.bronze, 6),
+  ];
+  // (the shield: boards, an iron rim round what's left of them, a boss)
+  const lie = (g: Geometry): Geometry => g.rotateX(0.18).rotateY(about).translate(x + 0.6, 0.1, z - 0.4);
+  parts.push(painted(lie(shapes.cylinder(0.35, 0.36, 0.035, 22, 1, false, 0, open)), ARMS.wood, 7),
+    painted(lie(shapes.torus(0.355, 0.022, 6, 24, open).rotateX(Math.PI / 2).rotateY(Math.PI / 2 - open).scale(1, 1.1, 1)), ARMS.steel, 8),
+    painted(lie(shapes.sphere(0.1, 12, 6, 0, TAU, 0, Math.PI / 2).scale(1, 0.75, 1).translate(0, 0.012, 0)), ARMS.bronze, 9));
+  return parts;
 }
 
 /** The ruins built into `group`; what a body meets pushed onto `obstacles`. */
 export function buildRuins(group: Node, M: RuinMaterials, obstacles: Obstacle[]): void {
   const rng = mulberry(7311);
-  const stone: Geometry[] = [], iron: Geometry[] = [];
+  const stone: Geometry[] = [], arms: Geometry[] = [];
   let chip = 0;
   for (const a of TRIAL_ARENA.columns) {
     const x = STONE.x + Math.sin(a) * TRIAL_ARENA.columnReach, z = STONE.z + Math.cos(a) * TRIAL_ARENA.columnReach;
     const high = COLUMN.high - rng() * COLUMN.broken;
     // Keep the two fracture draws here so changing the carving never moves a drum or a shrine.
     const seed = Math.floor(rng() * 65536), fall = 0.38 + rng() * 0.42;
-    stone.push(dressedBlock(seed, 1.05, 0.255, 1.05, 0.86, 1.36, undefined, 0.05, 0.25).translate(x, 0.103, z));
+    stone.push(inMetres(moulded(0.86, 0.86, baseLines(0.235, 0.1), { seed: seed % 97, tone: TONE * 1.1, moss: 0.5, foot: 0.12 }))
+      .rotateY(a).translate(x, 0, z));
     stone.push(trialColumn(COLUMN.round, high - 0.21, seed, 'broken', fall).translate(x, 0.21, z));
     obstacles.push({ x, z, r: COLUMN.round + 0.12, h: high - 0.3 });
     // (a drum of it fallen against its foot along the ring, toppled away from it, and chips of its break by it: lying
@@ -83,11 +115,11 @@ export function buildRuins(group: Node, M: RuinMaterials, obstacles: Obstacle[])
   // (old arms of those who came before, among the columns)
   for (const a of TRIAL_ARENA.columns) {
     const r = TRIAL_ARENA.columnReach - 1.6 - rng() * 1.2, b = a + 0.45;
-    iron.push(...oldArms(STONE.x + Math.sin(b) * r, STONE.z + Math.cos(b) * r, rng));
+    arms.push(...oldArms(STONE.x + Math.sin(b) * r, STONE.z + Math.cos(b) * r, rng));
   }
   const parts: [Geometry[], Material, string, boolean][] = [
     [stone, M.stones, 'trial masonry', true],
-    [iron, M.iron, 'trial old arms', false],
+    [arms, M.stones, 'trial old arms', false],
   ];
   for (const [list, material, name, casts] of parts) {
     const mesh = new Mesh(mergeGeometries(list), material);
@@ -130,7 +162,7 @@ function shrine(a: number, reach: number, k: number, seed: number, out: Geometry
   const ring = S.ring * k, long = 2 * ring * Math.tan(Math.PI / 8) + S.curbDeep * k * 0.8;
   for (let n = 0; n < 8; n++) {
     const b = a + (n / 8) * TAU, sunk = rng() < 0.25 ? 0.5 + rng() * 0.3 : 1, high = S.curb * k * sunk;
-    out.push(dressedBlock(seed + n, long, high, S.curbDeep * k, 0.8, 0.85 + rng() * 0.2)
+    out.push(dressedBlock(seed + n, long, high, S.curbDeep * k, 0.6, 1.35 + rng() * 0.3)
       .rotateY(b + (rng() - 0.5) * 0.04)
       .translate(cx + Math.sin(b) * ring, high / 2 - 0.02, cz + Math.cos(b) * ring));
   }
@@ -138,18 +170,23 @@ function shrine(a: number, reach: number, k: number, seed: number, out: Geometry
   // across their joints, Kenneth's round 17, `lab runes`)
   const flag = (ring - S.curbDeep * k * 0.5) * 0.98;
   for (let n = 0; n < 4; n++) rng();
-  out.push(dressedBlock(seed + 10, flag * 2 - 0.03, 0.08, flag * 2 - 0.03, 0.6, 0.85)
+  out.push(dressedBlock(seed + 10, flag * 2 - 0.03, 0.08, flag * 2 - 0.03, 0.4, 1.2)
     .rotateY(a).translate(cx, S.flags - 0.04, cz));
   glyphs.push(shapes.ring(S.glyph.floor * k - 0.035, S.glyph.floor * k, 48).rotateX(-Math.PI / 2)
     .translate(cx, S.flags + 0.004, cz));
   glyphs.push(shapes.ring(S.glyph.floor * k * 0.62 - 0.02, S.glyph.floor * k * 0.62, 48).rotateX(-Math.PI / 2)
     .translate(cx, S.flags + 0.004, cz));
-  // (the stele behind it, its head a block turned on its corner: a point)
-  const st = S.stele, [tx, tz] = at(0, st.out * k), high = st.high * k;
-  out.push(dressedBlock(seed + 20, st.wide * k, high, st.deep * k, 0.55, 0.95).rotateY(a).translate(tx, high / 2 - 0.05, tz));
-  const head = st.wide * k * 0.71;
-  out.push(dressedBlock(seed + 21, head, head, st.deep * k * 0.96, 0.55, 0.95)
-    .rotateZ(Math.PI / 4).rotateY(a).translate(tx, high - 0.05, tz));
+  // (the stele behind it, on a moulded base under a cornice and a pointed head, the order's mark over its ring)
+  const st = S.stele, [tx, tz] = at(0, st.out * k), high = st.high * k, w0 = st.wide * k, d0 = st.deep * k;
+  const look = { seed: seed + 20, tone: TONE, moss: 0.5, foot: 0.3 };
+  out.push(dressedBlock(seed + 20, w0, high, d0, 0.3, 1.75, undefined, 0.02).rotateY(a).translate(tx, high / 2 - 0.05, tz));
+  const head = w0 * 0.71;
+  out.push(inMetres(joinStone([
+    moulded(w0, d0, baseLines(0.26 * k, 0.1 * k), look),
+    moulded(w0, d0, STELE_HEAD.map(([o, y, shade]) => [o * k, y * k, shade ?? 1] as const), { ...look, seed: seed + 21, foot: 0.01 })
+      .translate(0, high - 0.06, 0),
+    emblem(0.09 * k, TONE * 1.7).rotateY(Math.PI).translate(0, high * 0.9, -d0 / 2 + 0.004),
+  ])).rotateY(a).translate(tx, 0, tz));
   const face = st.out * k - st.deep * k / 2 - 0.001;
   glyphs.push(shapes.ring(S.glyph.face * k - 0.025 * k, S.glyph.face * k, 40).rotateY(a + Math.PI)
     .translate(...withY(at(0, face), high * 0.68)));

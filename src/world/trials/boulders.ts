@@ -233,9 +233,14 @@ export function dripstone(seed: number, radius: number, high: number, tip: numbe
   return g;
 }
 
+/** a spire's girth as a share of its thickness, its height as a share of the one drawn, and its tip's of its foot's */
+const STOUT = { girth: 0.78, high: 0.82, tip: 0.15 } as const;
+
 /** Pale calcite on the island, creased along its ribs and sunk below the floor. */
 export function rockSpire(seed: number, thick: number, high: number): Geometry {
-  const g = dripstone(seed, thick / 2, high, 0.045, true);
+  // (stout, its tip blunt: at half this girth, run to a point, they read as needles stood on the floor)
+  const g = dripstone(seed, thick * STOUT.girth, high * STOUT.high, STOUT.tip, true);
+  high *= STOUT.high;
   g.translate(0, -high * 0.04, 0);
   paint(g, seed, high, 0);
   const colour = g.attributes.color;

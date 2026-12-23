@@ -9,6 +9,8 @@ ish thing, around it are crevices/cliff off into some water wayyyy down, and cei
 with tall ceilings, not like an egg shell". Part 2's battleground keeps the same rules (an island over a deep drop,
 very tall, its edge guarded but the drop plain).
 
+- **One stone, one set of mouldings, one mark** (#1696): build new pieces of `orderStone.ts`, `ruinWall.ts`,
+  `paving.ts` and `wardenStand.ts` ([how](../../../docs/agents/trials-modules.md#the-wardens-orders-stone)).
 - **Two islands, one builder** (`buildIsland` in houses/trials.ts, `IslandOpts`): the chamber's and the Guardian's
   Deep's (`houses/trialsDeep.ts`, part 2's battleground), the Deep's built under a shape of its own (`shapedAs` in
   `shape.ts`: the shape's values are `let`s and objects every piece reads as it builds, swapped in for the build and

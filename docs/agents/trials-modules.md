@@ -206,3 +206,49 @@ Paths in each section are relative to the directory named there. See [the scene 
 - `trials*.ts`, `runesOnStone.ts`: `lab trials`', `lab trialscost`'s and `lab runes`' checks' notes, a bullet a
   module, are [`TRIALS.md`](../../tools/lab/page/TRIALS.md),
   moved out of this file as it passed 60k characters: read it before changing one of those checks.
+
+## The Wardens' order's stone
+
+`src/world/trials`
+
+Kenneth asked for the whole area reworked ("with the ruins, better models, more detail, etc. Make sure it all look
+amazing and coheasive", #1696). Above the ground it was near-black blocks stacked at random beside pale ones, below it
+plain rounds and one crazy paving from rim to rim. Now one people built all of it: one pale worn limestone, one set of
+mouldings, one mark (a split diamond of bronze round a turquoise heart, first on the columns' collars), the hooded
+Wardens over the ground as under it, paving in rings about what matters, ivy above and none below.
+
+- `orderStone.ts`: a moulding is a profile swept round a square plan (`moulded`) or a round one (`turnedStone`), its
+  arrises chipped where they stand out and its hollows shaded; `baseLines`, `capitalLines` and `copingLines` are the
+  profiles every place shares; `emblem` the mark; `ivy` runners over a wall's face; `aged` weathers any of it. Colours
+  are shares of the material's own, about 1: the village's `ruinStone` takes them as they are, the chamber's dressed
+  stone with a `tone` (its greys are about a quarter). A new piece of the Trials is built of these.
+- `ruinWall.ts`: a wall in courses that meet edge to edge, cut round a window, its top broken in one falling line; a
+  stone is laid only where enough of the course under it stands, so no tooth hangs in the air. `paving.ts`: rings and
+  ways of fitted slabs, low and level (from play, slabs standing proud read as stones in the way).
+- `wardenStand.ts`: the giants' own carving (`wardenStatue.ts`) at a man's size on a pedestal, and one broken across.
+  Their eyes are the stair's `breath` glow, so they light as the ruins wake.
+- `flags.ts` cuts the old flags round a `FloorPlan` (`CHAMBER_FLOOR`, `DEEP_FLOOR`), its ways a little higher and paler
+  than they are. It reaches out to the guard whatever the island's size: at a set 20 m the Deep's paving ended in a
+  straight edge across the floor. Past `PLAIN_PAST` its slabs are plain, or the Deep's floor doubles in triangles.
+- `worn.ts` wears a block 5 cm at a corner, not 7 over twice the reach: every block read as a cushion. A stone still in
+  its place takes `wear` under 1.
+- The pieces that go over the door as the rubble clears fly over the gable (`ASIDE.gableTop`).
+- `window.__trialsLook()` (`src/dev/trialsLook.ts`, developer mode) flies the camera to set views, for pictures.
+- **The stair's side walls and the ruins' lanterns** (`stair.ts`, #1696): a wall seen down its length shows the end of
+  every stone that stands past its neighbour as a dark slot, so the side walls' stones are laid within 1 cm of flush,
+  6 mm apart, with the mortar's bed 24 mm behind their face; what's behind the bed or under a step is left out
+  (`bared`), all but the lowest 3 cm, which `lab trialrocks` reads a step's footing by. The ruins' lanterns are lit
+  iron and horn of their own (`ruinIron`, `ruinHorn`): the street lamps' unlit black read as holes by day.
+- **The ruins' age** (`centuries.ts`, #1696; Victor: "Too new, was better before"): each stone was weathered on its own,
+  pale and clean to its neighbour, so the whole read as cut last year. Once the ruins are built, `centuriesOver` lays one
+  weather over every mesh of `ruinStone` where it stands in the world (crust, streaks, damp, moss, lichen, bronze gone
+  green), its colours alone. A new piece of the ruins takes it by being in `ruinStone` before that pass. It reads ivy
+  and bronze by how strong their colour is. The caverns are out of the weather and take none. Grass comes up in the
+  court's joints (`grassTufts`, laid after `settleFallen`, so no stone rests on a blade).
+- **The ruins' damage** (`broken.ts`, #1696; Kenneth, of the first try: "still looks new ... walls need to be damaged, not
+  just weathered"): colour alone read as a new wall with dirt on it. The stair's side walls have fallen in at `BREACHES`
+  (earth and roots behind, their stones settled on the steps under them, the way down left clear to the other side);
+  `standsTo` is how high a wall still stands, which its courses, its mortar bed and its parapet's gaps all follow.
+  `ruinWall` breaks through `brokenThrough`'s knots (stumps and gaps, not one flight of steps), each stone at the edge
+  split on one plane (`knocked`), and takes a `crack` past which the wall leans. The door's own wall stays whole
+  (`lab masonry`). What's broken rolls numbers of its own, so nothing laid after it moves.

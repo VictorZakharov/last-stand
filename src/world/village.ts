@@ -357,7 +357,7 @@ export interface Mats {
   yardFloor: Material; cobbles: Material; flags: Material;
   ashlar: Material; coping: Material; granite: Material; column: Material;
   /** the ledges' and the fountain's stones: what stands free in the ashlar's and the coping's looks */
-  freeAshlar: Material; freeCoping: LitMaterial;
+  freeAshlar: Material; freeCoping: LitMaterial; ruinStone: Material;
   /** the notice board's and the lectern's wood and brass: what stands free, as the lamps (`prop`) */
   freeTimber: Material; freePlanks: Material; freeBrass: Material;
   /** the weapons rack's: pale oak (in the houses' dark timber, seen from the square on its shaded side, it was a black
@@ -383,7 +383,7 @@ export interface Mats {
   gold: Material; coin: LitMaterial; gilt: LitMaterial; pearl: Material; gem: Material;
   lockBrass: LitMaterial;
   chestWood: Material; chestIron: Material;
-  lantern: UnlitMaterial; lanternIron: UnlitMaterial;
+  lantern: UnlitMaterial; lanternIron: UnlitMaterial; ruinIron: LitMaterial; ruinHorn: LitMaterial;
   /** a house walked into's door (world/door.ts): its leaf's darker planks, its iron (the planks' look, dark and
    *  metal: the same program), and its sign's face (`signFace`: its picture its own) */
   doorLeaf: LitMaterial; doorIron: LitMaterial;
@@ -473,8 +473,14 @@ function makeMats(pools: LanternPools): Mats {
     // (the lantern's frame, crown and cup, dark against its glass: lit, the lamp's light 15 cm off them burned the
     // crown's rim white)
     lanternIron: new UnlitMaterial({ color: 0x141214 }),
+    // (the ruins' lanterns, which carry no light of their own: rusted iron and old horn the day shows, where the street
+    // lamps' black read as holes in the pale stone)
+    ruinIron: new LitMaterial({ color: 0x453b34, metalness: 0.2, roughness: 0.8 }),
+    ruinHorn: new LitMaterial({ color: 0x7c6240, metalness: 0, roughness: 0.5 }),
     freeAshlar: ashlarStone.clone(),
     freeCoping: copingStone.clone(),
+    // (the old ruins' limestone, weathered in its vertices: world/trials/orderStone.ts)
+    ruinStone: new LitMaterial({ ...pbrMaterialMaps(limestone(11), 2, 1.2), color: 0xb9b0a0, vertexColors: true }),
     footAshlar: ashlarStone.clone(),
     // (the stair's granite, at its recipe's arguments: its maps are made once for both, a tile 0.33 m across a stone;
     // in the Thornwood's rock, whose picture has its moss and lichen, the stones read pale and green, a review; matte,
@@ -571,7 +577,8 @@ function makeMats(pools: LanternPools): Mats {
   // ground he saw under them, a fire burning on bare earth, from play "where are the logs? wth")
   const board = [mats.freeTimber, mats.freePlanks, mats.boardRoof, mats.paper, mats.logs];
   const lectern = [mats.binding, mats.pagesLeft, mats.pagesRight, mats.pagesEdge, mats.ribbon, mats.wax, mats.freeBrass];
-  for (const m of [mats.fireStones, mats.column, mats.iron, mats.steel, mats.rackTimber, mats.rackPlanks, mats.lantern, mats.lanternIron, mats.freeAshlar, mats.freeCoping, ...board,
+  for (const m of [mats.fireStones, mats.column, mats.iron, mats.steel, mats.rackTimber, mats.rackPlanks, mats.lantern, mats.lanternIron, mats.freeAshlar, mats.freeCoping, mats.ruinStone,
+    mats.ruinIron, mats.ruinHorn, ...board,
     ...lectern]) {
     seeThrough(m, 'prop');
   }
