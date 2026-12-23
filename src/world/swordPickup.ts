@@ -86,7 +86,12 @@ export class SwordPickup {
   private stacked(box: CrateBox): void { box.put('stack', STACK.x, groundThere(STACK.x, STACK.z) + CRATE.high + 0.012, STACK.z, STACK.yaw + 0.06); }
 
   /** The crate left in Odo's shop; the next is the one on the stack. */
-  leave(): void { this.shop = this.box; this.box = this.other(); }
+  leave(): void {
+    // (one a hero has kept his eye on since the last load: it's back by now all the same)
+    if (this.shop) this.stacked(this.shop);
+    this.shop = this.box;
+    this.box = this.other();
+  }
   /** The one in his shop done with, put back on the stack while nobody looks at either (`seen` them). */
   private returns(): void {
     const { shop } = this;
