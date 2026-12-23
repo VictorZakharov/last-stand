@@ -1,1 +1,0 @@
-import{x as e}from"./eyes-C9TG1U9A.js";import{n as t}from"./rig-BM8ql1KZ.js";var n=6;function r(r){let i=t(r);for(let[e]of i.chains)e.position.set(e.position.x*1.42,e.position.y,e.position.z*1.3);let a=e(i.j.root,0,1.4,0),o=Array.from({length:n},(t,r)=>{let i=e(a);return i.rotation.y=r/n*Math.PI*2,e(i,.95,0,0)});return{...i,orbitRing:a,orbiters:o}}export{r as t};
