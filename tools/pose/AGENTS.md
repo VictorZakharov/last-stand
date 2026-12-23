@@ -1,0 +1,39 @@
+# `tools/pose`
+
+The pose studio (`README.md`): `pose.mjs` the command, `stage.html` and `stage.ts` its page, `actor.ts` a hero taken
+through a motion, `arm.ts` an arm solved to where its hand goes, `motion.ts` a motion's file, `tracks.ts` its keys.
+
+The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' [tools/AGENTS.md](../AGENTS.md).
+
+## Posing a motion
+
+1. Say it in a sentence, as the owner did: "he sits, then puts his weapons down on the ground beside him".
+2. Copy the nearest of `motions/`, change its places and moments, and play it (`--watch`). Judge the pictures first,
+   the `LOOK` lines second.
+3. Film it (`--film`), look at the film whole, and show the owner that one rough clip: one hero, one weapon.
+4. Only after his yes: carry its places, moments and arms into the game's code, then the other weapons and heroes, then
+   clipping, then the lab's checks, once.
+
+**What the studio took the place of.** The heroes' gear as they sit (#1688) took over 25 hours, and the owner found
+four faults in it in minutes: gear on his back by a fire where it was to be laid down, a squat before sitting on a log,
+a shield arm twisted behind his back, a bow standing off his back edge-on. Read back from the session's log, 84% of it
+was waiting for commands. What went wrong, so it isn't done again:
+
+- **The whole game was booted to look at one body.** A saved pose cost a boot of about a minute. Load what the question
+  is about: here the hero, the ground, the seat.
+- **Arms were tuned as numbers against measures**, and the solver took any arm that got there, twisted or not. A
+  comfortable arm is what's solved for (`arm.ts`'s `COSTS`), and the picture is the judge.
+- **Everything was finished before anything was shown**: every weapon, each clip and check, for motions the owner then
+  turned down. A motion's shape is agreed on a rough clip first.
+- **The design was changed to get round a fault** (gear moved to his back because it clipped on the ground). A fault is
+  fixed or shown to the owner; what the owner asked for isn't the agent's to change.
+
+## Notes
+
+- Import nothing on the page that starts the game (`main.ts`, the lab's own page). `studio.ts` of the lab is the
+  light, the lens and the read back alone.
+- His gear says his hands are empty once the motion starts, so his class poses a body with free hands, and the studio
+  puts each piece where the motion has it. How the game itself carries it over is the game's code.
+- The strip and film are of the model's own pose: no wind, no other animation, no terrain.
+- A miss is said, never passed over: a bow's arm 50 cm short was once called fine, as only the places a piece is laid
+  at were read.

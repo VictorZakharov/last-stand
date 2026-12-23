@@ -1,0 +1,14 @@
+{
+  "hero": "ranger", "weapon": "Longbow", "twoHanded": true,
+  "seat": { "kind": "bench", "top": 0.58, "depth": 0.4 },
+  "seconds": 4.6,
+  "places": {
+    "bowUp": { "grip": [0.45, 0.4, 0.2], "points": [-0.3, 1, 0.1], "chest": true },
+    "bowOver": { "grip": [0.2, 0.42, -0.28], "points": [-1, -0.35, 0], "faces": [0.35, -1, 0], "chest": true },
+    "bowBack": { "grip": [0.08, 0.12, -0.31], "points": [-0.75, -0.66, 0], "faces": [0.66, -0.75, 0], "chest": true, "takes": 0.4 }
+  },
+  "sit": [[2.4, 0], [3.6, 1]],
+  "back": [[0.2, [0, 0, 0]], [1.4, [10, 8, 0]], [2.3, [0, 0, 0]]],
+  "armL": [[0, "stood"], [0.2, "stood"], [0.8, "bowUp"], [1.45, "bowOver"], [1.6, "bowOver"], [2.5, "rest"]],
+  "pieces": { "weapon": [[0, "hand"], [1.55, "bowBack"]] }
+}

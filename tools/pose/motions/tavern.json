@@ -1,0 +1,21 @@
+{
+  "hero": "warrior", "weapon": "Axe", "shield": true,
+  "seat": { "kind": "bench", "top": 0.58, "depth": 0.4 },
+  "seconds": 5.6,
+  "places": {
+    "axeUp": { "grip": [-0.4, 0.45, 0.2], "points": [-0.1, 1, -0.3], "chest": true },
+    "axeBack": { "grip": [-0.2, 0.51, -0.18], "points": [0.45, -0.88, -0.1], "chest": true },
+    "shieldUp": { "grip": [0.45, 0.4, 0.2], "points": [0, 1, 0], "faces": [0.8, 0.3, 0.5], "round": true, "chest": true },
+    "shieldOver": { "grip": [0.2, 0.42, -0.3], "points": [0, 1, 0], "faces": [0, 0.15, -1], "round": true, "chest": true },
+    "shieldBack": { "grip": [0.06, 0.1, -0.4], "points": [0, 1, 0], "faces": [0, 0.1, -1], "round": true, "chest": true, "takes": 0.35 }
+  },
+  "sit": [[3.6, 0], [4.8, 1]],
+  "back": [[0, [0, 0, 0]], [1.1, [6, -8, 0]], [2.0, [4, 0, 0]], [2.8, [10, 8, 0]], [3.6, [0, 0, 0]]],
+  "armR": [[0, "stood"], [0.2, "stood"], [0.7, "axeUp"], [1.2, "axeBack"], [1.35, "axeBack"], [2.2, "rest"]],
+  "armL": [[0, "stood"], [1.4, "stood"], [2.1, "shieldUp"], [2.75, "shieldOver"], [2.9, "shieldOver"],
+           [3.8, "rest"]],
+  "pieces": {
+    "weapon": [[0, "hand"], [1.3, "axeBack"]],
+    "offhand": [[0, "hand"], [2.85, "shieldBack"]]
+  }
+}

@@ -94,6 +94,9 @@ jobs:
       - name: Test the music tool and its gate
         run: npm run music:test
 
+      - name: Test the pose studio
+        run: npm run pose:test
+
       - name: Install the traces page's build
         run: npm ci --prefix server/traces/web
 

@@ -32,6 +32,8 @@
     "new": "node tools/new/new.mjs",
     "new:test": "node --test \"tools/new/test/*.test.mjs\"",
     "photos": "node tools/photos/photos.mjs",
+    "pose": "node tools/pose/pose.mjs",
+    "pose:test": "node --test \"tools/pose/test/*.test.ts\"",
     "lab": "node tools/lab/lab.mjs",
     "lab:serve": "node tools/lab/lab.mjs serve",
     "handref": "node tools/handref/run.mjs",
