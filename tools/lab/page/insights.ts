@@ -12,6 +12,7 @@ import { Vec3, type Node } from './sceneApi.ts';
 import { isWeapon } from './strike';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
+import { putAway } from '../../../src/perf/consent';
 import { spawnEnemy } from '../../../src/entities/spawner';
 import { INSIGHTS, INSIGHT_DEFS } from '../../../src/data/insights';
 import { activeInsights, insightShare, insightsPlant, known, learn, switchInsight } from '../../../src/game/insights';
@@ -250,6 +251,18 @@ async function shelfAfter(lab: Lab, lines: string[], problems: string[]): Promis
   return [await lab.screen('insights-shelf-after', ['after its first use: the shelf plain'])];
 }
 
+/** how near the first book he's walked before its outline is read (m): from across the room it can lie off the screen */
+const OUTLINE_FROM = 2.4;
+/** The hero walked toward `src`'s reading place until it's `OUTLINE_FROM` off, and stopped there. */
+async function nearBook(lab: Lab, src: Source): Promise<void> {
+  const at = standWorld(src);
+  goTo(at.x, at.z);
+  await lab.until(() => Math.hypot(at.x - G.player.pos.x, at.z - G.player.pos.z) < OUTLINE_FROM, WALK_MOST,
+    'the first book: never neared');
+  G.player.walkTo = null;
+  await lab.step(30);
+}
+
 /** One book of the study: its lit book walked to, taken up and read to its end, each frame read by `watch`. Returns
  *  whether it got there. */
 async function readBook(lab: Lab, k: number, watch: BookWatch, moments: Pictured[], lines: string[],
@@ -261,7 +274,7 @@ async function readBook(lab: Lab, k: number, watch: BookWatch, moments: Pictured
   const src = s.src;
   taken.push(src);
   if (k === 0) {
-    lab.player.walkTo = null;
+    await nearBook(lab, src);
     outlineRead(lab, `in the ${viewMode()} view`, lines, problems);
     moments.push(await lab.screen('insights-book', ['the first book lit where it is, its marker over it, the '
       + 'tracker at the top']));
@@ -417,6 +430,8 @@ export async function insights(lab: Lab, options: InsightsOptions): Promise<Repo
     if (options.film || options.beside) return await filmAlone(lab, options.hollis, options.beside);
     await inTheRun(lab, lines, problems);
     await toVillage(lab);
+    // (a slow boot's offer of a report lies over the tracker, its Read button under it)
+    putAway();
     // (a hero who's met the Voidling alone, and seen no boss fall)
     G.profile.insights = { met: ['imp'], known: {} };
     if (G.profile.records.chronicle) G.profile.records.chronicle.bosses = {};

@@ -80,7 +80,7 @@ const MOVES = { head: 8, hand: 0.15 };
 export const LOOKED = { at: 25, away: 35 };
 /** where the hero stands to talk to him as the player is pictured doing it (the room's frame): beside his table on its
  *  right, a step back, so the camera behind him sees the scholar's face ahead and to the left, within his reach */
-export const SEEN_FROM: [number, number] = [-1.6, 2.4];
+export const SEEN_FROM: [number, number] = [SCHOLAR_DESK.x + 1.3, SCHOLAR_DESK.z + 1.8];
 /** how far his sleeves' cloth may come below the table's top inside its edges (m), and how far below the top a point
  *  is still read as through it (further down, it's cloth hanging past the table's edge, under it) */
 const THROUGH = { most: 0.004, depth: 0.2 };
