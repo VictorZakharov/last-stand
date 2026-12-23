@@ -36,7 +36,7 @@ export function smithCloths(kit: ReturnType<typeof createKit>, skin: LitMaterial
     strap: kit.std({ color: 0x3f2b1d, roughness: 0.74, ...tex(leatherMaps(), 0.45), side: DoubleSide }),
     thread: kit.std({ color: 0x8d7650, roughness: 0.95 }),
     brass: kit.std({ color: 0xa87c3c, metalness: 0.75, roughness: 0.42 }),
-    steel: kit.std({ color: 0x7d838b, metalness: 0.8, roughness: 0.42 }),
+    steel: kit.std({ color: 0x4d5258, metalness: 0.7, roughness: 0.42 }),
     wood: kit.std({ color: 0x8a6238, roughness: 0.7 }),
     trousers: kit.std({ color: 0x51453a, roughness: 1, ...tex(woolMaps(), 1.2) }),
     boot: kit.std({ color: 0x33241a, roughness: 0.6, ...tex(leatherMaps(), 0.8, 2) }),
