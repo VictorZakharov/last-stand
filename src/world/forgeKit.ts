@@ -6,7 +6,7 @@ import {
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { seeThrough } from '../core/seeThrough';
-import { granite, pbrMaterialMaps, wood } from '../core/textures';
+import { granite, hammered, pbrMaterialMaps, wood } from '../core/textures';
 import { mulberry } from '../util';
 
 /** The forge's looks, each a batch's: its walls' and hearth's stone, its roof's (thinned as a roof is), what stands
@@ -14,7 +14,7 @@ import { mulberry } from '../util';
 export interface ForgeMats {
   stone: Material; stoneRoof: Material; stoneFree: Material;
   wood: Material; woodRoof: Material; woodFree: Material;
-  metal: Material; hide: Material;
+  metal: Material; blade: Material; hide: Material;
 }
 
 /** The forge's materials, made once with it: the village's own maps (nothing painted afresh), white, each piece's
@@ -25,7 +25,9 @@ export function forgeMats(): ForgeMats {
   return {
     stone: seeThrough(stone(), 'built'), stoneRoof: seeThrough(stone(), 'roof'), stoneFree: seeThrough(stone(), 'prop'),
     wood: seeThrough(grain(), 'built'), woodRoof: seeThrough(grain(), 'roof'), woodFree: seeThrough(grain(), 'prop'),
-    metal: seeThrough(new LitMaterial({ name: 'forgeMetal', vertexColors: true, metalness: 0.55, roughness: 0.46 }), 'prop'),
+    // (iron as the hammer left it; the finished swords' steel is smooth)
+    metal: seeThrough(new LitMaterial({ name: 'forgeMetal', vertexColors: true, metalness: 0.55, roughness: 0.62, normalMap: pbrMaterialMaps(hammered(), 5).normalMap, normalScale: new Vec2(0.22, 0.22) }), 'prop'),
+    blade: seeThrough(new LitMaterial({ name: 'forgeBlades', vertexColors: true, metalness: 0.55, roughness: 0.42 }), 'prop'),
     hide: seeThrough(new LitMaterial({ name: 'forgeHide', vertexColors: true, roughness: 0.78, side: DoubleSide }), 'prop'),
   };
 }
@@ -159,6 +161,28 @@ export class Batch {
     }
     const count = g.index ? g.index.count : at.count;
     for (let i = 0; i < count; i++) this.index.push(base + (g.index ? g.index.getX(i) : i));
+  }
+
+  /** A skin drawn over `rows` of points (each row the same count, a ring's last its first again), its faces out where
+   *  each row runs round the way the right hand's fingers curl about the rows' direction. */
+  drape(rows: readonly (readonly (readonly [number, number, number])[])[], tint: number): void {
+    const n = rows[0].length, g = new Geometry(), index: number[] = [];
+    for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < n; i++) {
+      const a = j * n + i;
+      index.push(a, a + 1, a + n, a + 1, a + n + 1, a + n);
+    }
+    g.setAttribute('position', floats(rows.flat(2), 3));
+    g.setAttribute('uv', floats(rows.flatMap((row) => row.flatMap(([x, y, z]) => [(x + z) * this.texel, y * this.texel])), 2));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    this.put(g, 0, 0, 0, tint);
+  }
+
+  /** A row of domed nails or bolt heads, `r` round, standing off toward `out`. */
+  studs(at: readonly (readonly [number, number, number])[], out: readonly [number, number, number], r: number, tint: number): void {
+    const flat = (k: number): number => (Math.abs(out[k]) > 0.5 ? 0.5 : 1);
+    const g = shapes.sphere(r, 6, 4);
+    for (const [x, y, z] of at) this.put(g, x, y, z, tint, [0, 0, 0], [flat(0), flat(1), flat(2)]);
   }
 
   /** A piece turned on a lathe from `profile` (radius, height), standing at (x, y, z). */

@@ -99,6 +99,10 @@ export function buildHammer(M: ForgeMats): Tool {
   metal.hewn(0.072, 0.05, 0.05, 0.012, HAMMER.head, 0, { edge: 0.009, tint: IRON });
   metal.hewn(0.026, 0.058, 0.058, HAMMER.face - 0.012, HAMMER.head, 0, { edge: 0.007, tint: STEEL });
   metal.hewn(0.04, 0.046, 0.05, -0.038, HAMMER.head, 0, { edge: 0.006, tint: IRON, turn: [0, 0, Math.PI / 2], top: [1, 0.22] });
+  // (its grip bound in cord, a wedge driven in the eye, a band either side of it)
+  for (let k = 0; k < 9; k++) wood.hewn(0.0335, 0.0085, 0.0385, 0, -0.072 + k * 0.0092, 0, { edge: 0.004, tint: k % 2 ? 0x4a2e1e : 0x5a3a26, grain: 'x' });
+  metal.hewn(0.02, 0.012, 0.007, 0.006, HAMMER.head + 0.028, 0, { edge: 0.002, tint: STEEL });
+  for (const s of [-1, 1]) metal.hewn(0.034, 0.006, 0.04, 0.002, HAMMER.head + s * 0.028, 0, { edge: 0.002, tint: STEEL });
   node.add(wood.mesh(M.woodFree, 'hammer handle'), metal.mesh(M.metal, 'hammer head'));
   return new Tool(node);
 }
@@ -114,6 +118,8 @@ export function buildShovel(M: ForgeMats): Tool {
   metal.hewn(0.2, 0.25, 0.012, 0, -1.04, -0.012, { edge: 0.005, tint: IRON });
   for (const s of [-1, 1]) metal.hewn(0.012, 0.24, 0.05, s * 0.1, -1.035, 0.01, { edge: 0.004, tint: IRON });
   metal.hewn(0.2, 0.012, 0.05, 0, -0.92, 0.01, { edge: 0.004, tint: IRON });
+  metal.turned([[0.0195, 0], [0.021, 0.004], [0.021, 0.05], [0.0195, 0.054]], 0, -0.83, 0, STEEL, 10);
+  metal.studs([[0, -0.93, 0.008], [-0.03, -0.95, 0.0], [0.03, -0.95, 0.0]], [0, 0, 1], 0.008, STEEL);
   const load = new Batch(1.2, 5005);
   for (let k = 0; k < 13; k++) {
     const a = k * 2.4, r = 0.075 * Math.sqrt(k / 13);

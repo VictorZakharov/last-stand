@@ -5,7 +5,7 @@
 import { floats, Geometry, InstancedMesh, type Material, Mat4, Mesh, Node, Quat, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { ANVIL, BELLOWS, BENCH, COAL, FRAME, GRINDSTONE, QUENCH, STOCK, SWORD_RACK } from '../data/forge';
-import { mulberry } from '../util';
+import { clamp, lerp, mulberry } from '../util';
 import { Batch, drawn, type ForgeMats } from './forgeKit';
 
 const IRON = [0x4a4c52, 0x43454b, 0x52555b], BLACK = 0x2c2d31, STEEL = 0xb4bac2, BRIGHT = 0xd2d7dc, BRASS = 0xb08a45, COPPER = 0xa8653f;
@@ -59,6 +59,14 @@ export function layHilt(b: Batch, brass = BRASS, grip = LEATHER_DARK): void {
   b.put(shapes.cylinder(0.024, 0.024, 0.018, 12), 0, SWORD.grip + 0.02, 0, brass, [Math.PI / 2, 0, 0]);
 }
 
+/** Rivets round a hoop: `n` of them at each of `ys`, `r` out from (x, z). */
+function nailed(m: Batch, x: number, z: number, r: number, ys: readonly number[], n: number, tint: number): void {
+  for (const y of ys) for (let k = 0; k < n; k++) {
+    const a = ((k + 0.5) / n) * Math.PI * 2;
+    m.put(shapes.sphere(0.0078, 6, 4), x + Math.sin(a) * r, y, z + Math.cos(a) * r, tint, [0, a, 0], [1, 1, 0.6]);
+  }
+}
+
 /** The anvil, a London pattern's: feet, waist, face, its step, horn and heel, on an oak stump bound in iron. */
 function layAnvil(t: Trays): void {
   const { x, z, top } = ANVIL, foot = 0.5;
@@ -66,25 +74,68 @@ function layAnvil(t: Trays): void {
   // the stump: its bark's facets, its sawn top paler, two hoops round it
   t.wood.turned([[0.36, 0], [0.335, 0.06], [0.325, 0.3], [0.33, foot - 0.02], [0.315, foot], [0.001, foot]], x, 0, z, 0x7c5a40, 14);
   t.wood.turned([[0.3, 0], [0.2, 0.004], [0.001, 0.004]], x, foot, z, 0xa98560, 14);
-  for (const y of [0.11, 0.39]) t.metal.turned([[0.335, -0.022], [0.345, -0.018], [0.345, 0.018], [0.335, 0.022]], x, y, z, BLACK, 18);
+  for (const y of [0.09, 0.42]) t.metal.turned([[0.335, -0.022], [0.345, -0.018], [0.345, 0.018], [0.335, 0.022]], x, y, z, BLACK, 18);
   for (let k = 0; k < 4; k++) {
     const a = k * Math.PI / 2 + 0.6;
-    t.metal.hewn(0.045, 0.05, 0.02, x + Math.sin(a) * 0.35, 0.39, z + Math.cos(a) * 0.35, { edge: 0.006, tint: IRON[1], turn: [0, a, 0] });
+    t.metal.hewn(0.045, 0.05, 0.02, x + Math.sin(a) * 0.35, 0.42, z + Math.cos(a) * 0.35, { edge: 0.006, tint: IRON[1], turn: [0, a, 0] });
   }
-  const m = t.metal, how = (tint: number, topped: readonly [number, number] = [1, 1]) => ({ edge: 0.012, rough: 0.002, tint, top: topped });
-  m.stand(0.37, 0.05, 0.27, x, foot, z, how(IRON[1], [0.92, 0.9]));
-  m.stand(0.33, 0.07, 0.24, x, foot + 0.045, z, how(IRON[1], [0.62, 0.55]));
-  m.stand(0.21, 0.09, 0.135, x, foot + 0.11, z, how(IRON[0]));
-  m.stand(0.22, 0.07, 0.135, x + 0.01, foot + 0.185, z, how(IRON[0], [1.75, 1.0]));
-  // the face, bright from the hammer, its worn edges, and the step before the horn
-  m.stand(0.43, 0.075, 0.14, x + 0.03, top - 0.08, z, how(IRON[2]));
-  m.stand(0.42, 0.014, 0.128, x + 0.03, top - 0.012, z, { edge: 0.006, tint: STEEL });
-  m.stand(0.075, 0.07, 0.125, x - 0.215, top - 0.1, z, how(IRON[2]));
-  m.stand(0.12, 0.06, 0.13, x + 0.28, top - 0.07, z, { ...how(IRON[2], [1.1, 1]) });
-  // the horn, round under and flat on top, drawn to its point
-  m.put(shapes.cone(0.066, 0.3, 14), x - 0.39, top - 0.082, z, IRON[2], [0, 0, Math.PI / 2 - 0.1], [0.86, 1, 0.94]);
-  // the hardy hole, dark, in the heel
-  m.stand(0.026, 0.004, 0.026, x + 0.2, top + 0.0005, z, { edge: 0.001, tint: 0x0c0c0e });
+  nailed(t.metal, x, z, 0.347, [0.09, 0.42], 9, IRON[2]);
+  const m = t.metal, how = (tint: number) => ({ edge: 0.012, rough: 0.002, tint });
+  // the body, one casting: its feet spread, their edges hollowed, a narrow waist, out again under the face
+  const body: readonly (readonly [number, number, number])[] = [
+    [foot, 0.19, 0.138], [foot + 0.03, 0.192, 0.14], [foot + 0.042, 0.182, 0.13], [foot + 0.062, 0.146, 0.1], [foot + 0.095, 0.116, 0.074], [foot + 0.135, 0.104, 0.063],
+    [foot + 0.175, 0.106, 0.061], [foot + 0.21, 0.126, 0.063], [foot + 0.238, 0.168, 0.067], [foot + 0.262, 0.208, 0.07], [foot + 0.28, 0.222, 0.071], [top - 0.014, 0.224, 0.071], [top - 0.004, 0.22, 0.068], [top - 0.004, 0.001, 0.001],
+  ];
+  const round = (a: number, w: number, d: number, square: number): [number, number] => {
+    const s = Math.sin(a), c = Math.cos(a);
+    return [w * Math.sign(s) * Math.abs(s) ** (2 / square), d * Math.sign(c) * Math.abs(c) ** (2 / square)];
+  };
+  m.drape(body.map(([y, w, d]) => Array.from({ length: 41 }, (_, q) => {
+    const a = (q / 40) * Math.PI * 2, [px, pz] = round(a, w, d, 7), low = Math.max(0, 1 - (y - foot) / 0.05);
+    // (each foot's side cut in an arch between its corners)
+    return [x + 0.03 * clamp((y - foot) / 0.2, 0, 1) + px * (1 - 0.1 * low * Math.cos((pz / d) * 1.5)), y, z + pz * (1 - 0.16 * low * Math.cos((px / w) * 1.5))];
+  })), IRON[1]);
+  // the face, a plate of steel shut onto it, bright from the hammer, its edges worn and nicked
+  m.stand(0.43, 0.016, 0.137, x + 0.032, top - 0.0155, z, { edge: 0.0055, tint: STEEL });
+  for (let k = 0; k < 9; k++) m.hewn(0.012 + rng() * 0.02, 0.006, 0.006, x - 0.15 + rng() * 0.38, top - 0.002, z + (k % 2 ? 1 : -1) * 0.068, { edge: 0.002, tint: IRON[0], turn: [0, rng(), 0] });
+  // the step before the horn, and the horn: round under, near flat on top, drawn out and a little up to its point
+  m.stand(0.1, 0.066, 0.124, x - 0.205, top - 0.094, z, how(IRON[1]));
+  m.drape(Array.from({ length: 11 }, (_, k) => {
+    const u = k / 10, r = 0.0605 * Math.sqrt(1 - u * 0.985) * (1 - 0.12 * u), py = lerp(top - 0.094, top - 0.044, u ** 1.5);
+    return Array.from({ length: 19 }, (_, q): [number, number, number] => {
+      const a = (q / 18) * Math.PI * 2, c = Math.cos(a);
+      return [x - 0.232 - 0.33 * u, py + c * r * (c > 0 ? 0.72 : 1), z - Math.sin(a) * r];
+    });
+  }), 0x6d737b);
+  // the hardy hole and the pritchel hole in its heel, dark, and a cutter standing in the hardy
+  m.stand(0.028, 0.004, 0.028, x + 0.205, top - 0.0012, z + 0.01, { edge: 0.001, tint: 0x0c0c0e });
+  m.put(shapes.cylinder(0.008, 0.008, 0.004, 10), x + 0.165, top - 0.0005, z - 0.035, 0x0c0c0e);
+  // the maker's mark cut in its side, over a date
+  for (const s of [-1, 1]) {
+    m.put(shapes.torus(0.017, 0.0028, 5, 14), x + 0.03, foot + 0.262, z + s * 0.0715, IRON[2]);
+    for (let k = 0; k < 4; k++) m.hewn(0.004, 0.017, 0.003, x + 0.075 + k * 0.014, foot + 0.262, z + s * 0.0715, { edge: 0.001, tint: IRON[2] });
+  }
+  // held down: a spike over each foot's corner, and a chain wound round its waist to dull its ring
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    m.beam([x + sx * 0.225, foot - 0.02, z + sz * 0.1], [x + sx * 0.205, foot + 0.05, z + sz * 0.098], 0.018, 0.014, { edge: 0.004, tint: BLACK });
+    m.hewn(0.055, 0.014, 0.022, x + sx * 0.185, foot + 0.047, z + sz * 0.098, { edge: 0.004, tint: BLACK, turn: [0, 0, sx * -0.1] });
+  }
+  const links = 24;
+  for (let k = 0; k < links; k++) {
+    const a = (k / links) * Math.PI * 2, [px, pz] = round(a, 0.113, 0.073, 3.2);
+    m.put(shapes.torus(0.0135, 0.0042, 5, 9), x + 0.022 + px, foot + 0.128 + 0.012 * Math.cos(a * 1.0 + 0.8), z + pz, k % 2 ? IRON[2] : BLACK, [k % 2 ? Math.PI / 2 : 0.2, a + Math.PI / 2 + (k % 2 ? 0 : 0.2), 0], [1.35, 1, 1]);
+  }
+  // the stump: rings and splits in its top, a strap round it with his punches and chisels stood in it
+  for (const r of [0.09, 0.15, 0.21, 0.262]) t.wood.put(shapes.torus(r, 0.0028, 4, 26), x, foot + 0.0045, z, 0x7a5a3c, [Math.PI / 2, 0, 0]);
+  for (let k = 0; k < 5; k++) { const a = k * 1.31 + 0.4; t.wood.hewn(0.13, 0.003, 0.007, x + Math.sin(a) * 0.23, foot + 0.005, z + Math.cos(a) * 0.23, { edge: 0.001, tint: 0x3a2818, turn: [0, a + Math.PI / 2, 0] }); }
+  t.hide.turned([[0.337, -0.03], [0.349, -0.026], [0.349, 0.026], [0.337, 0.03]], x, 0.27, z, LEATHER_DARK, 26);
+  for (let k = 0; k < 6; k++) {
+    const a = 0.25 + k * 0.17, r = 0.361, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r, long = 0.1 + (k % 3) * 0.018;
+    m.rod([px, 0.2, pz], [px, 0.24 + long, pz], 0.0085, IRON[k % 3], 0.0095, 8);
+    m.put(shapes.cylinder(0.0135, 0.0105, 0.012, 8), px, 0.246 + long, pz, STEEL);
+    m.hewn(0.02, 0.05, 0.006, px, 0.185, pz, { edge: 0.002, tint: STEEL, turn: [0, a, 0] });
+    t.hide.hewn(0.036, 0.056, 0.03, px, 0.27, pz, { edge: 0.009, tint: LEATHER_DARK, turn: [0, a, 0] });
+  }
   // scale fallen round the stump
   for (let k = 0; k < 26; k++) {
     const a = rng() * Math.PI * 2, r = 0.4 + rng() * 0.5;
@@ -101,7 +152,16 @@ function layTub(t: Trays): void {
       { edge: 0.007, tint: drawn(rng, OAK), turn: [0, a, 0], grain: 'y', top: [1.05, 1] });
   }
   t.wood.put(shapes.cylinder(r - 0.01, r - 0.01, 0.03, 14), x, water - 0.06, z, 0x1c1a18);
-  for (const y of [0.16, 0.6]) t.metal.turned([[r + 0.02, -0.022], [r + 0.027, -0.018], [r + 0.027, 0.018], [r + 0.02, 0.022]], x, y, z, IRON[1], 22);
+  for (const y of [0.14, 0.4, 0.64]) t.metal.turned([[r + 0.02, -0.022], [r + 0.027, -0.018], [r + 0.027, 0.018], [r + 0.02, 0.022]], x, y, z, IRON[1], 22);
+  nailed(t.metal, x, z, r + 0.028, [0.14, 0.4, 0.64], 7, IRON[2]);
+  // a rope handle either side, through two staves stood taller
+  for (const s of [-1, 1]) {
+    const a = s * Math.PI / 2 + 0.35, px = x + Math.sin(a) * (r + 0.03), pz = z + Math.cos(a) * (r + 0.03);
+    t.hide.put(shapes.torus(0.07, 0.011, 7, 18, Math.PI), px, 0.55, pz, 0xa08455, [Math.PI, a, 0]);
+    for (const q of [-1, 1]) t.hide.put(shapes.sphere(0.019, 8, 6), px + Math.cos(a) * q * 0.07, 0.555, pz - Math.sin(a) * q * 0.07, 0x8d7348);
+  }
+  // his second tongs stood in the water, their reins over the rim
+  t.metal.within(x - 0.17, 0.98, z + 0.2, [0.32, 0.5, 0.42], () => layTongs(t.metal, [0, 0, 0], 0.62));
   // a ladle hung over its rim
   t.metal.rod([x + r + 0.01, high + 0.05, z + 0.08], [x + r + 0.05, high - 0.3, z + 0.1], 0.007, IRON[2]);
   t.metal.put(shapes.sphere(0.05, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), x + r + 0.055, high - 0.3, z + 0.1, IRON[2]);
@@ -127,6 +187,19 @@ function layGrindstone(t: Trays): void {
     t.wood.stand(0.2, 0.17, 0.03, x, y, z + s * 0.205, { edge: 0.006, tint: OAK[2], grain: 'x' });
   }
   t.stone.stand(0.2, 0.01, 0.38, x, y + 0.13, z, { edge: 0.001, tint: 0x20262a });
+  // iron straps over the axle's blocks, bolted; a pail hung over the wheel, its spout dripping on the stone
+  for (const s of [-1, 1]) {
+    const px = x + s * 0.19;
+    t.metal.hewn(0.098, 0.012, 0.05, px, axle + 0.064, z, { edge: 0.004, tint: BLACK });
+    for (const q of [-1, 1]) t.metal.hewn(0.098, 0.11, 0.01, px, axle + 0.01, z + q * 0.104, { edge: 0.004, tint: BLACK });
+    t.metal.studs([[px + s * 0.047, 0.3, z - 0.18], [px + s * 0.047, 0.3, z + 0.18], [px + s * 0.05, axle + 0.03, z - 0.07], [px + s * 0.05, axle + 0.03, z + 0.07]], [s, 0, 0], 0.013, IRON[2]);
+  }
+  t.metal.rod([x + 0.19, axle + 0.06, z + 0.12], [x + 0.19, axle + r + 0.34, z + 0.12], 0.011, BLACK);
+  t.metal.rod([x + 0.2, axle + r + 0.33, z + 0.12], [x - 0.02, axle + r + 0.33, z + 0.12], 0.009, BLACK);
+  t.metal.rod([x, axle + r + 0.33, z + 0.12], [x, axle + r + 0.22, z + 0.12], 0.005, BLACK);
+  t.metal.turned([[0.001, 0], [0.05, 0], [0.062, 0.1], [0.066, 0.104], [0.058, 0.1], [0.047, 0.012]], x, axle + r + 0.1, z + 0.12, COPPER, 16);
+  t.metal.put(shapes.torus(0.06, 0.004, 5, 16, Math.PI), x, axle + r + 0.2, z + 0.12, BLACK);
+  t.metal.rod([x, axle + r + 0.115, z + 0.075], [x, axle + r + 0.085, z + 0.02], 0.007, COPPER, 0.0045);
   // the treadle, down by the smith's foot, and the rod up to the crank
   t.wood.hewn(0.42, 0.03, 0.14, x + 0.02, 0.1, z - 0.44, { edge: 0.008, tint: PALE[1], grain: 'x', turn: [0.12, 0, 0] });
 }
@@ -153,6 +226,28 @@ function layBench(t: Trays): void {
   m.stand(0.045, 0.5, 0.05, vx - 0.07, high - 0.5, vz, { edge: 0.01, tint: IRON[1], turn: [0, 0, 0.09] });
   m.rod([vx - 0.2, high - 0.07, vz], [vx + 0.02, high - 0.07, vz], 0.015, IRON[2]);
   m.rod([vx - 0.19, high - 0.15, vz - 0.09], [vx - 0.19, high + 0.02, vz + 0.09], 0.008, STEEL);
+  // two notched blocks the blade lies on while its hilt goes on, higher than his knuckles
+  for (const dz of [0.075, -0.4]) {
+    const tall = BENCH.blocks - 0.007;
+    w.stand(0.12, tall, 0.05, x - 0.14, high, z + dz, { edge: 0.007, tint: OAK[0], grain: 'x' });
+    for (const s of [-1, 1]) w.stand(0.034, 0.02, 0.05, x - 0.14 + s * 0.043, high + tall - 0.004, z + dz, { edge: 0.006, tint: OAK[2], grain: 'x' });
+  }
+  // a rack along its back: chisels and files stood in it by their size, bolts through the legs' heads
+  w.stand(0.05, 0.05, 0.62, x + deep / 2 - 0.035, high, z - 0.5, { edge: 0.007, tint: DARK, grain: 'z' });
+  for (let k = 0; k < 8; k++) {
+    const pz = z - 0.76 + k * 0.074, tall = 0.1 + (k % 4) * 0.014;
+    w.turned([[0.006, 0], [0.012, 0.012], [0.0135, 0.05], [0.0105, 0.07], [0.0125, 0.082], [0.001, 0.088]], x + deep / 2 - 0.035, high + tall - 0.02, pz, k % 3 ? PALE[k % 2] : HIDE_RED, 9);
+    m.turned([[0.0125, 0], [0.0125, 0.012]], x + deep / 2 - 0.035, high + tall - 0.022, pz, BRASS, 9);
+    m.stand(0.012, tall - 0.04, 0.012, x + deep / 2 - 0.035, high + 0.03, pz, { edge: 0.002, tint: STEEL });
+  }
+  for (const sz of [-1, 1]) m.studs([-1, 1].map((s) => [x + s * (deep / 2 - 0.07), high - 0.13, z + sz * (long / 2 - 0.13) + sz * 0.047] as const), [0, 0, 1], 0.014, BLACK);
+  m.studs([-1, 0, 1].flatMap((k) => [-1, 1].map((sz) => [x + (k * deep) / 3, high + 0.001, z + sz * (long / 2 - 0.13)] as const)), [0, 1, 0], 0.012, BLACK);
+  // a hide with his gravers rolled in it, and a pair of dividers
+  t.hide.stand(0.17, 0.006, 0.24, x + 0.05, high, z + 0.33, { edge: 0.002, tint: LEATHER_DARK, turn: [0, -0.15, 0] });
+  t.hide.put(shapes.cylinder(0.02, 0.02, 0.17, 12), x + 0.03, high + 0.02, z + 0.46, 0x5b3a26, [0, -0.15, Math.PI / 2]);
+  for (let k = 0; k < 5; k++) m.rod([x - 0.01 + k * 0.03, high + 0.011, z + 0.25], [x - 0.02 + k * 0.03, high + 0.011, z + 0.38], 0.0045, k % 2 ? STEEL : BRASS, 0.002, 6);
+  for (const s of [-1, 1]) m.rod([x - 0.2, high + 0.008, z + 0.62], [x - 0.2 + s * 0.035, high + 0.006, z + 0.48], 0.005, STEEL, 0.0015, 6);
+  m.put(shapes.cylinder(0.011, 0.011, 0.012, 10), x - 0.2, high + 0.008, z + 0.62, BRASS);
   // on it: hammers, a file, a dagger in the making, brass for hilts, a mug, a whetstone
   const lie = (dx: number, dz: number, yaw: number, lay: () => void): void => t.metal.within(x + dx, high, z + dz, [0, yaw, 0], lay);
   lie(0.12, -0.55, 0.5, () => { m.hewn(0.13, 0.05, 0.05, 0, 0.026, 0, { edge: 0.01, tint: IRON[2] }); });
@@ -171,6 +266,13 @@ function layCoal(t: Trays): void {
   const front = z + hz;
   for (let k = 0; k < 3; k++) t.wood.stand(hx * 2, high / 3 - 0.006, 0.05, x, k * high / 3 + 0.02, front, { edge: 0.008, rough: 0.004, tint: drawn(rng, OAK), grain: 'x' });
   for (const s of [-1, 1]) t.wood.stand(0.08, high + 0.08, 0.09, x + s * (hx - 0.06), 0.02, front + 0.05, { edge: 0.012, tint: DARK, grain: 'y' });
+  // irons bent round its corners, and his rake leant in the heap
+  for (const s of [-1, 1]) for (const y of [0.13, high - 0.06]) {
+    t.metal.hewn(0.2, 0.032, 0.008, x + s * (hx - 0.1), y, front + 0.03, { edge: 0.002, tint: BLACK });
+    t.metal.studs([0.03, 0.11, 0.17].map((d) => [x + s * (hx - d), y, front + 0.034] as const), [0, 0, 1], 0.0085, IRON[2]);
+  }
+  t.wood.rod([x - 0.3, 0.5, z + 0.1], [x - 0.42, 1.42, z - 0.62], 0.015, PALE[0]);
+  t.metal.hewn(0.2, 0.035, 0.014, x - 0.297, 0.5, z + 0.115, { edge: 0.004, tint: IRON[1], turn: [0.5, 0, 0.1] });
   const lump = (px: number, py: number, pz: number, size: number): void => {
     const g = shapes.dodecahedron(size, 0);
     t.stone.put(g, px, py, pz, drawn(rng, [0x26262a, 0x2e2e34, 0x1c1c20], 0.2), [rng() * 6, rng() * 6, rng() * 6], [1 + rng() * 0.4, 0.7 + rng() * 0.3, 1]);
@@ -193,6 +295,10 @@ function layRack(t: Trays): void {
     w.beam([s * half, 0.1, -0.24], [s * half, 0.62, -0.02], 0.06, 0.06, { edge: 0.01, tint: DARK });
     w.hewn(0.15, 0.05, 0.15, s * half, rail + 0.26, 0, { edge: 0.02, tint: DARK, top: [0.7, 0.7] });
     t.metal.put(shapes.sphere(0.035, 10, 8), s * half, rail + 0.31, 0, BRASS);
+  }
+  for (const s of [-1, 1]) for (const y of [0.24, rail - 0.03]) {
+    t.metal.hewn(0.122, 0.03, 0.122, s * half, y, 0, { edge: 0.004, tint: BLACK });
+    t.metal.studs([[s * half - 0.03, y, 0.062], [s * half + 0.03, y, 0.062]], [0, 0, 1], 0.009, IRON[2]);
   }
   // the rail behind them, and two iron pegs out from it for each: a guard rests over its pair, the blade hung between
   w.hewn(half * 2 + 0.24, 0.1, 0.05, 0, rail - 0.03, -0.062, { edge: 0.01, tint: OAK[2], grain: 'x' });
@@ -359,6 +465,14 @@ function buildBellows(root: Node, M: ForgeMats, t: Trays): { breathe(open: numbe
   const lid = board();
   lid.hewn(0.05, 0.05, 0.3, STAPLE, 0.03, 0, { edge: 0.01, tint: DARK, grain: 'z' });
   top.add(lid.mesh(M.woodFree, 'bellows lid'));
+  // the hide's edge nailed to the lid all round over a strip of itself, two irons across the lid
+  const nails = new Batch(1, 4717);
+  for (let k = 0; k < 13; k++) for (const s of [-1, 1]) {
+    const u = 0.06 + (k / 12) * 0.92;
+    nails.put(shapes.sphere(0.0085, 6, 4), u * tail, 0.017, s * (outline(u) - 0.018), BRASS, [0, 0, 0], [1, 0.6, 1]);
+  }
+  for (const u of [0.3, 0.62]) nails.hewn(0.034, 0.008, outline(u) * 2 - 0.08, u * tail, 0.019, 0, { edge: 0.002, tint: BLACK });
+  top.add(nails.mesh(M.metal, 'bellows nails', false));
   top.userData.noMerge = true;
   root.add(top);
   // the hide between: folds down its sides and round its tail, its points set as it breathes
@@ -476,7 +590,7 @@ export function buildTools(root: Node, M: ForgeMats, t: Trays, water: Material):
   // the rack's swords: one mesh, as many of it drawn as hang there
   const one = new Batch(1, 4716);
   laySword(one);
-  const swords = new InstancedMesh(one.geometry(), M.metal, SWORD_RACK.slots);
+  const swords = new InstancedMesh(one.geometry(), M.blade, SWORD_RACK.slots);
   swords.count = 2;
   swords.name = 'forged swords';
   swords.castShadow = swords.receiveShadow = true;

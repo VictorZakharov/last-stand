@@ -18,8 +18,8 @@ const NORTH = Math.PI;
 export const MARKS = {
   bellows: { x: BELLOWS.x + 0.2, z: BELLOWS.z + 1.42, yaw: NORTH - 0.05 },
   fire: { x: -0.62, z: -0.36, yaw: NORTH + 0.1 },
-  anvil: { x: ANVIL.x + 0.06, z: ANVIL.z - 0.62, yaw: 0.02 },
-  tub: { x: QUENCH.x - 0.12, z: QUENCH.z - 0.7, yaw: 0.06 },
+  anvil: { x: ANVIL.x + 0.13, z: ANVIL.z - 0.62, yaw: 0.02 },
+  tub: { x: QUENCH.x - 0.12, z: QUENCH.z - 0.69, yaw: 0.06 },
   bench: { x: BENCH.x - 0.6, z: BENCH.z + 0.2, yaw: Math.PI / 2 },
   stone: { x: GRINDSTONE.x - 0.06, z: GRINDSTONE.z - 0.76, yaw: 0 },
   rest: { x: SWORD_RACK.x + 1.05, z: SWORD_RACK.z - 0.42, yaw: 0.35 },
@@ -371,10 +371,10 @@ export class SmithLife {
     const { blade, hammer } = this.things;
     yield* this.walk(MARKS.anvil, [-0.2, 0.45]);
     this.doing = 'hammer';
-    const face = V(ANVIL.x + 0.02, ANVIL.top + 0.012, ANVIL.z), out = V(1, 0.02, -0.1).normalize();
+    const face = V(ANVIL.x + 0.02, ANVIL.top + 0.012, ANVIL.z), out = V(1, 0.03, -0.3).normalize();
     // (how much of it is past the hammer, out toward his fist: never so far that a blow misses it)
     const long = (): number => BLADE.long * barLength(blade.shape);
-    let drawn = long() * 0.8, roll = 0;
+    let drawn = long() * 0.68, roll = 0;
     const guard = V(0, 0, 0), flat = V(0, 1, 0);
     const lay = (): void => {
       flat.set(0, Math.cos(roll), -Math.sin(roll));
@@ -404,7 +404,7 @@ export class SmithLife {
     const blows = side * 2;
     for (let k = 0; k < blows; k++) {
       let struck = false;
-      const start = drawn, next = long() * (0.3 + 0.5 * Math.abs((((k * 2 + 1) / side) % 2) - 1)), begin = k % side ? 0 : 0.42;
+      const start = drawn, next = long() * (0.28 + 0.4 * Math.abs((((k * 2 + 1) / side) % 2) - 1)), begin = k % side ? 0 : 0.42;
       if (k === side) {
         // turned over: the hammer held up, the blade rolled in his fist
         yield* this.act(0.55, (s) => { roll = Math.PI * smooth(s); lay(); swing(0.72 * smooth(Math.min(1, s * 1.5))); this.settle(0.24, -0.16, 0.03); });
@@ -431,13 +431,13 @@ export class SmithLife {
     this.body.brisk = 1;
     hammer.ease(0.6, 0.1);
     const last = drawn;
-    yield* this.act(0.62, (s) => { this.settle(0.28, -0.02, 0.03); drawn = last + (long() * 0.78 - last) * smooth(s); lay(); this.rest(hammer, HAMMER_REST); });
+    yield* this.act(0.62, (s) => { this.settle(0.28, -0.02, 0.03); drawn = last + (long() * 0.66 - last) * smooth(s); lay(); this.rest(hammer, HAMMER_REST); });
     this.tell.set(HAMMER_REST.at);
     this.right = null;
-    blade.ease(0.5);
+    blade.ease(0.75);
     this.look = null;
     this.bring = () => this.carry(blade, 0.22, 1.06, 0.36, V(0.25, -0.2, -1), V(0, 1, 0.1));
-    yield* this.act(0.3, () => { this.settle(0.1); this.bring!(); });
+    yield* this.act(0.5, () => { this.settle(0.1); this.bring!(); });
   }
 
   /** The blade, gone dull, put back among the coals. */
@@ -465,7 +465,7 @@ export class SmithLife {
       const tilt = 0.78 * (1 - smooth(clamp(deep / 0.55, 0, 1)));
       up.set(0.12 + Math.sin(stir) * 0.05, Math.cos(tilt), -Math.sin(tilt) + Math.cos(stir * 0.7) * 0.03).normalize();
       // (the point's way: down the tub's middle from over the water)
-      guard.set(x + Math.sin(stir) * 0.03, 0.93 - 0.79 * deep, z + 0.03).addScaledVector(up, BLADE.long);
+      guard.set(x + Math.sin(stir) * 0.03, 0.86 - 0.72 * deep, z + 0.03).addScaledVector(up, BLADE.long);
       blade.still = false;
       blade.to(guard, laid(up, side, this.q), this.dt);
     };
@@ -486,10 +486,10 @@ export class SmithLife {
       this.tell.steam(mouth, (1 - s) ** 1.5);
     });
     yield* this.act(0.75, (s) => { sink(1 - smooth(s)); this.settle(0.4 - 0.26 * s, 0, 0.05 - 0.05 * s); });
-    blade.ease(0.6);
+    blade.ease(0.85);
     this.look = null;
     this.bring = () => this.carry(blade, 0.2, 1.08, 0.38, V(0.2, -0.3, -1), V(0, 1, 0.1));
-    yield* this.act(0.35, () => { this.settle(0.08); this.bring!(); });
+    yield* this.act(0.55, () => { this.settle(0.08); this.bring!(); });
   }
 
   /** At the bench: the blade laid down, a hilt slid up its tang and knocked home. */

@@ -33,9 +33,9 @@ const WRIST_BACK = new Vec3(0.02, 0.05, -0.07);
 const REGRIP = 0.36;
 /** how long it takes to come up from his side, or go back to it (s), and how far out round himself it goes on the way (m) */
 const RAISE = 0.62, ROUND_HIM = 0.11;
-/** how fast a hand may shift its hold on what it holds (m/s), and turn on its wrist (rad/s): where two holds are as good
+/** how far a wrist may be from the middle of what its fist holds (m), how fast a hand may shift its hold on what it holds (m/s), and turn on its wrist (rad/s): where two holds are as good
  *  as each other, the solve goes from one to the other in a frame */
-const SHIFT = 1.7, WRIST_TURN = 13, FINGERS = 16;
+const PALM = 0.15, SHIFT = 1.7, WRIST_TURN = 13, FINGERS = 16;
 /** how fast his body follows what's asked of it (1/s), and his gaze */
 const BODY_EASE = 9, LOOK_EASE = 6;
 
@@ -176,6 +176,9 @@ export function* smithSteps(): Generator<void, Smith, undefined> {
       a.h.vis.updateWorldMatrix(true, false);
       a.h.vis.localToWorld(fistAxisLocal(a.h, g.r, at));
       wrist.addScaledVector(off.subVectors(g.at, at), pass < 2 ? 1 : 0.6);
+      // (never further from it than his hand is long: past his reach, it would wander off and have to come back)
+      off.subVectors(wrist, g.at);
+      if (off.length() > PALM) wrist.copy(g.at).add(off.setLength(PALM));
     }
     off.subVectors(wrist, g.at).applyQuaternion(back);
     if (a.laid && dt > 0) {
