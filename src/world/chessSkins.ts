@@ -23,6 +23,21 @@ export function chessSkin(): Finish | undefined {
 
 export const HOME_BOARD = { ivory: 0xfff1cd, ebony: 0x181216, frame: 0x211518, trim: 0xd4b589 } as const;
 
+/** `surface` darkened in a turned piece's hollows (its vertices' colours: world/chessTurning.ts). The glass has none. */
+function hollowed(surface: LitMaterial): LitMaterial {
+  surface.vertexColors = true;
+  return surface;
+}
+
+/** Odo's gold and silver: a plated finish. Mirror bright, its painted window lit over the bloom's threshold, and every
+ *  crown and foot had a halo. */
+function plated(tint: number): LitMaterial {
+  const metal = hollowed(lustre(tint));
+  metal.emissiveIntensity = 0.2;
+  metal.roughness = 0.6;
+  return metal;
+}
+
 function finish(owner: Owner) {
   if (owner === 'home') {
     const lacquer = (color: number) => new LitMaterial({ color, roughness: 0.39, metalness: 0.09 });
@@ -36,7 +51,7 @@ function finish(owner: Owner) {
     const field = enamel(c, 0xffffff, 0.075, 0.64);
     field.metalness = 0.02;
     return { owner, trim: lacquer(HOME_BOARD.trim), frame: lacquer(HOME_BOARD.frame),
-      white: lacquer(0xffe2ac), black: ebonyLacquer(), clear: null,
+      white: hollowed(lacquer(0xf0d3a0)), black: hollowed(ebonyLacquer()), clear: null,
       field, border: null, jewels: null };
   }
   const glass = owner === 'hollis';
@@ -44,7 +59,8 @@ function finish(owner: Owner) {
   return {
     owner, trim: polished(glass ? 0xbcd7ee : 0xe3ab45),
     frame: polished(glass ? 0x304659 : 0x53271a),
-    white: lustre(glass ? 0x008fff : 0xffbf32), black: lustre(glass ? 0x83144f : 0xc0d7ff),
+    white: glass ? lustre(0x008fff) : plated(0xffbf32),
+    black: glass ? lustre(0x83144f) : plated(0xb4c8ec),
     clear: glass ? lustre(0xcadaff, true) : null,
     field: tiles(glass), border: glass ? null : marquetry(),
     jewels: glass ? null : [polished(0x009985), polished(0xba0b37)],

@@ -974,6 +974,28 @@ function bowWood(): PBRData {
   }, 1.2);
 }
 
+/** A cabinet maker's close-grained wood (the chess sets and their boards, held a hand's breadth from the eye): soft
+ *  growth bands of uneven breadth along v, silky fibre through them, short pores, and a broad figure across the grain;
+ *  neutral, tinted by the material's (or the vertices') colour. (In the bow's hard latewood lines a pawn was striped
+ *  like a zebra from the seat, and every square of the board like corduroy.) */
+function turnery(): PBRData {
+  const wave = makeFbm(331, 3, 3), breadth = makeFbm(337, 5, 2), silk = makeFbm(347, 8, 3), pore = makeFbm(349, 8, 1);
+  const figure = makeFbm(353, 3, 3), stagger = makeFbm(359, 64, 1);
+  return buildPBR(512, (u, v, o) => {
+    const x = (u + (wave(u, v) - 0.5) * 0.12 + (breadth(u, 0.37) - 0.5) * 0.09) * 26, ring = x - Math.floor(x);
+    // (each year's wood darkens slowly to its last, then starts pale again)
+    const late = ring < 0.86 ? (ring / 0.86) ** 2.4 : 1 - smooth((ring - 0.86) / 0.14);
+    const strong = 0.35 + 0.65 * smooth(clamp((breadth(u, v) - 0.3) / 0.4, 0, 1));
+    const s = silk(u * 14, v * 2) - 0.5, p = smooth(clamp((pore(u * 40, v * 5 + stagger(u * 5, 0.5) * 6) - 0.64) / 0.16, 0, 1));
+    const f = figure(u, v * 2) - 0.5;
+    o.h = 0.5 - p * 0.22 - late * 0.06 + s * 0.08;
+    o.r = clamp(0.86 - late * strong * 0.17 + s * 0.15 + f * 0.17 - p * 0.07, 0, 1);
+    o.g = clamp(0.845 - late * strong * 0.2 + s * 0.16 + f * 0.18 - p * 0.09, 0, 1);
+    o.b = clamp(0.82 - late * strong * 0.23 + s * 0.16 + f * 0.18 - p * 0.1, 0, 1);
+    o.rough = clamp(0.44 + p * 0.06 + s * 0.08 - f * 0.08, 0, 1);
+  }, 1);
+}
+
 /** Woollen cloth (the ranger's coat and trousers): a fine plain weave under a heathered surface, flecks of lighter and
  *  darker fibre in it and a soft mottle of the dye. (The twill's regular diagonal ribs read as synthetic.) */
 function wool(): PBRData {
@@ -1111,7 +1133,7 @@ const shale = (): PBRData => buildPBR(512, shaleSurface(), 2.2);
 const driedHide = (): PBRData => buildPBR(512, driedHideSurface(), 2.4);
 
 /** Every recipe, by name; its arguments are part of what it makes. */
-export const RECIPES = { herringbone, lavaCrust, charcoal, shale, driedHide, cobblestone, ashlar, flagstone, marble, slate, rock, granite, limestone, moss, grunge, wood, rootWood, needles, boards, floorboards, limewash, hammered, burlap, forestFloor, soil, bark, leather, oiled, skin, wool, felt, mail, cloth, steel, fur, bowWood, face: faceData };
+export const RECIPES = { herringbone, lavaCrust, charcoal, shale, driedHide, cobblestone, ashlar, flagstone, marble, slate, rock, granite, limestone, moss, grunge, wood, rootWood, needles, boards, floorboards, limewash, hammered, burlap, forestFloor, soil, bark, leather, oiled, skin, wool, felt, mail, cloth, steel, fur, bowWood, turnery, face: faceData };
 export type RecipeName = keyof typeof RECIPES;
 export type RecipeArgs<N extends RecipeName> = Parameters<(typeof RECIPES)[N]>;
 export const recipeKey = (name: RecipeName, args: readonly unknown[]): string => `${name}(${args.join(',')})`;
@@ -1146,5 +1168,5 @@ export const PRELOAD: { [N in RecipeName]: [N, RecipeArgs<N>] }[RecipeName][] = 
   ['rock', [17]], ['marble', [33, 5]], ['cobblestone', []], ['slate', [33, 2, 2]], ['bark', []], ['forestFloor', []], ['soil', []],
   ['flagstone', [47, 5]], ['moss', [5]], ['granite', [7]], ['limestone', [11]], ['ashlar', [33, 2, 2]], ['ashlar', [21, 6, 3]], ['grunge', []], ['wood', []], ['burlap', []], ['herringbone', []],
   ['floorboards', []], ['limewash', []], ['lavaCrust', []], ['shale', []],
-  ['boards', []], ['driedHide', []], ['hammered', []], ['leather', []], ['oiled', []], ['skin', []], ['wool', []], ['felt', []], ['mail', []], ['cloth', []], ['fur', []], ['bowWood', []],
+  ['boards', []], ['driedHide', []], ['hammered', []], ['leather', []], ['oiled', []], ['skin', []], ['wool', []], ['felt', []], ['mail', []], ['cloth', []], ['fur', []], ['bowWood', []], ['turnery', []],
 ];

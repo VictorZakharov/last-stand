@@ -1,8 +1,8 @@
 // Cross-shaped marquetry. Each edge has an eight-file rail and two shorter
 // returns carrying the outer coordinates, all read from the adjacent chair.
-import { Mesh, Node } from '../engine/api/index.ts';
-import { BOARD, boardRim, boardWoods, footShadow, veneer } from './chessTable';
-import { Facets } from './chessPieces';
+import { floats, Geometry, type Mesh, Node } from '../engine/api/index.ts';
+import { BOARD, boardRim, boardWoods, type ChessTable, veneer } from './chessTable';
+import { lampsBy, layShadows, shadeMaterial, shadowCorners, type Stood } from './chessShadows';
 import { part } from './decorKit';
 import { mergeChildren } from './stillMerge';
 import { fittings } from './chessFittings';
@@ -27,29 +27,38 @@ export function tray(home: boolean) {
   return root;
 }
 
-// One draw for all the soft shadows. Update the moving footprint with the
-// piece, contracting and fading it into the base as the hand lifts away.
-export function shadows(root: Node, men: Map<Man, Node>) {
-  const f = new Facets();
-  for (let i = 0; i < 64; i++) {
-    const v = (x: number, z: number) => f.corner([0, top + .00028, 0], [0,1,0], [x, 1-z]);
-    f.quad(v(0,0), v(1,0), v(1,1), v(0,1), [0,1,0]);
-  }
-  const geo = f.geometry(), pos = geo.getAttribute('position');
-  const mesh = part(root, geo, footShadow());
+/** how far a piece carried is raised (m) as its shadow is gone: it draws in and fades into the foot as the hand lifts it */
+const GONE = 0.055;
+
+/** The pieces' shadows in one draw (world/chessShadows.ts), laid again as they move. */
+export function shadows(root: Node, men: Map<Man, Node>, table: ChessTable) {
+  const most = shadowCorners(64), index: number[] = [];
+  for (let i = 0; i < most; i += 4) index.push(i, i + 2, i + 1, i, i + 3, i + 2);
+  const geo = new Geometry(), up = Array.from({ length: most * 3 }, (_, i) => (i % 3 === 1 ? 1 : 0));
+  geo.setAttribute('position', floats(new Array<number>(most * 3).fill(0), 3));
+  geo.setAttribute('normal', floats(up, 3));
+  geo.setAttribute('uv', floats(new Array<number>(most * 2).fill(0), 2));
+  geo.setIndex(index);
+  const pos = geo.getAttribute('position'), uv = geo.getAttribute('uv');
+  const mesh = part(root, geo, shadeMaterial());
   mesh.castShadow = mesh.frustumCulled = false;
   let count = 0;
   return () => {
-    let i = 0;
+    const stood: Stood[] = [];
     for (const [man, n] of men) {
-      const { x, y, z } = n.position;
-      const r = (man.kind === 'p' ? .018 : .021) * Math.max(0, 1 - (y - top) / .055);
-      for (let j = 0; j < 4; j++) {
-        pos.setXYZ(i++, x + .004 + (j === 1 || j === 2 ? 1.3 : -1.3)*r, top + .00028, z + (j < 2 ? -r : r));
-      }
+      const { x, y, z } = n.position, low = Math.max(0, 1 - (y - top) / GONE);
+      // (the cross's arms end at `end` one way and `half` the other: a shadow stops at its own arm's rails)
+      const arm = Math.abs(x) > half ? [end, half] : Math.abs(z) > half ? [half, end] : [end, end];
+      stood.push({ x, y: top, z, r: (man.kind === 'p' ? 0.0113 : 0.0138) * low, h: table.heights[man.kind] * n.scale.y * low,
+        room: (dx, dz) => Math.min((arm[0] + BOARD.frame - Math.sign(dx) * x) / Math.max(1e-6, Math.abs(dx)),
+          (arm[1] + BOARD.frame - Math.sign(dz) * z) / Math.max(1e-6, Math.abs(dz))) });
     }
-    for (let j = i; j < count; j++) pos.setXYZ(j, 0, 0, 0);
-    count = i;
-    pos.needsUpdate = true;
+    const laid = layShadows(stood, table.lamps ??= lampsBy(table.board), (i, x, y, z, u, v) => {
+      pos.setXYZ(i, x, y, z);
+      uv.setXY(i, u, v);
+    });
+    for (let i = laid; i < count; i++) pos.setXYZ(i, 0, 0, 0);
+    count = laid;
+    pos.needsUpdate = uv.needsUpdate = true;
   };
 }

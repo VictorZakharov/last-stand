@@ -13,6 +13,10 @@ heights set the seated pose and the hand contact.
 
 ## Pieces and finishes
 
+See a change in seconds with `npm run lab -- chessset`: every set, lit by its room's lights and drawn by the game's
+engine and bloom, with no game booted (`--ab` beside main's, `--open` to look round it in a browser). What the
+walls, the players and their hands do is only in `lab ui --states chess`.
+
 - `chessGlass.ts` builds Hollis's lampwork in millimetres. The clear and coloured parts merge separately.
   Match the turned parts' indexed geometry when adding shapes. Wind the coloured canes at the surface.
   Even a fraction of a millimetre inside, they nearly vanish through the short rook and pawn stems.
@@ -24,9 +28,26 @@ heights set the seated pose and the hand contact.
   `lab ui --states chessKnights` to check the actual geometry on all four boards.
   Keep all parts direct children for the merge and Odo's reflection UVs. Each section's
   optional angle is the tilt of its normal from +Y toward +Z, in radians, for the swan's curved neck.
-- `chessPieces.ts` builds Staunton pieces with 25 to 31 mm feet for 46 mm squares. The bishops show the cut
-  from both seats. `chessWood` multiplies the bow grain's roughness. The near candle in `houses/tavern.ts`
-  already gets a boost in `rooms.ts`. Check the a-file and near rank for glare in Opponent view with `lab ui --states chess`.
+- `chessPieces.ts` builds Staunton pieces with 25 to 31 mm feet for 46 mm squares, each kind a profile in
+  millimetres (`BODY`, a `Turning` of `chessTurning.ts`). Every cut has normals of its own, so a fillet stays a
+  crisp line. The engine has no ambient occlusion: each point's openness is worked out from the profile and laid
+  into the vertices' colours (`waxed`), so a piece's material needs `vertexColors` and every part of it the
+  colours (`painted`), or it merges apart. The glass set has none.
+- `chessKnight.ts` carves the horse as one distance field, meshed at `CELL`. A cut needs some three cells: the
+  mane's locks steeper than `MANE` has them ran into a lattice of pits down the throat, and cut level round
+  the neck they read as a twist of rope from behind, as White sees both knights all game.
+- `chessMitre.ts` splits the turned mitre where the saw went. The bishops show the cut from both seats.
+- The king's cross, the queen's ball and the bishop's tip are of the other side's wood, in the tavern and at
+  home. From straight above, a boxwood king, queen and bishop were pale discs.
+- `chessWood` tints `turnery` (`core/pbr.ts`) and multiplies its roughness. In the bow's hard latewood lines the
+  pawns were striped from the seat.
+- **Nothing on a board gives off light, and nothing by the candle is near white.** The near candle in
+  `houses/tavern.ts` already gets a boost in `rooms.ts`, and gilt letters of `#fff2c2`, pale pearls and brass
+  with a glow of its own (`emissive`) went over the bloom's threshold: a tenth of the seat's view was halo.
+  `npm run lab -- chessset` measures it with the candle itself left out, and fails past 0.8%.
+- `chessShadows.ts` lays the set's shadows in one draw: a ring round each foot and a long soft one a lamp, away
+  from the two lamps that light the board most (`lampsBy`). A room's builder sets the board out before its
+  candle is stood by it, so the lamps are read again as the room is first shown (`shadeByLamps`).
 - `chessSkins.ts` paints the glass reflections into the panes. Keep the field satin under the lamps.
   At 0.21 roughness the library lamp bloomed across the e- and f-pawns. Check the opening position
   looking down from White and from the opposite chair.

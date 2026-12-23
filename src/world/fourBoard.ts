@@ -18,6 +18,7 @@ const lacquer: LitMaterial[] = [];
 function enamel(side: number) {
   if (!lacquer[side]) {
     const surface = lustre(tones[side], false, true);
+    surface.vertexColors = true;
     surface.metalness = .26;
     surface.emissiveIntensity = .18;
     surface.roughness = .82;
@@ -51,7 +52,7 @@ function build(table: ChessTable) {
   node.rotation.y = table.board.rotation.y;
   table.board.parent!.add(node);
   const men = new Map<Man, Node>(), hints: Mesh[] = [];
-  const shade = shadows(node, men);
+  const shade = shadows(node, men, table);
   const ink = [0xe4bb74, 0xafd1c1, 0xd48274, 0xe7cf9d].map(color =>
     new LitMaterial({ color, emissive: color, emissiveIntensity: .44 }));
   const rings = [.012, .005, .015, .014].map((r,i) => ring(i === 1 ? 0 : r-.0025,r,32).rotateX(-Math.PI/2));

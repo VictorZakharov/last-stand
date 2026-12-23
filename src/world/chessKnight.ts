@@ -1,97 +1,189 @@
-// A carved horse facing +Z. Sections and fittings in mm above the board.
-import { floats, Geometry, Vec3, type Material, type Node } from '../engine/api/index.ts';
-import * as shapes from '../engine/api/shapes/index.ts';
-import { part } from './decorKit';
+// The knight's head, carved whole (world/chessPieces.ts): one distance field, meshed as the hands are
+// (entities/models/surfaceNets.ts), facing +z. The one before it was built up of some fifty separate tubes and balls
+// pushed into each other: every lock and lid stood on the horse with a seam round it, and nothing blended. Here the
+// neck runs into the jowl and the jowl into the bridge, and the mane, the eyes, the nostrils and the mouth are cut into
+// what's there, as a carver has them. Millimetres over the board, mirrored across x.
+import { Box3, type Geometry, Vec3 } from '../engine/api/index.ts';
+import { surfaceNets, type Field } from '../entities/models/surfaceNets';
+import { smax, smin } from '../entities/models/sdf';
+import { Carved, waxed, type GrainAt, type Patina } from './chessTurning';
 
-type Section = [x: number, y: number, z: number, radiusX: number, radiusZ: number, angle?: number];
-type Point = [number, number, number];
+/** the grid it's meshed on, and how much finer its normals read the carving than its corners do */
+const CELL = 1.32, FINE = 0.3;
+/** where the horse is meshed: from the base's top to the ears' tips */
+const ROOM = { x: 12.5, y: [10.6, 65], z: [-19.5, 23.5] } as const;
 
-// Loft rings across the neck or perpendicular to the bridge of the nose.
-// Share the seam and project the grain across the blank for a continuous cut.
-export function carving(rows: Section[], sides: number, tilt = 0): Geometry {
-  const pos: number[] = [], uv: number[] = [], index: number[] = [];
-  for (const [x, y, z, w, d, angle = tilt] of rows) {
-    const first = pos.length / 3;
-    for (let i = 0; i < sides; i++) {
-      const a = 2 * Math.PI * i / sides, r = d * Math.cos(a);
-      const px = x + w * Math.sin(a), py = y - r * Math.sin(angle), pz = z + r * Math.cos(angle);
-      pos.push(px / 1000, py / 1000, pz / 1000);
-      uv.push((px + pz * 0.65) / 70, py / 70);
-      if (first) {
-        const p = first + i, q = first + (i + 1) % sides;
-        index.push(p - sides, q - sides, p, q - sides, q, p);
-      }
-    }
+type Section = readonly [y: number, z: number, wide: number, deep: number];
+/** the neck from the chest up to the poll: each section's middle, half-width and half-depth */
+const NECK: readonly Section[] = [
+  [9, -0.2, 10.6, 10.8], [16, -1.2, 9.5, 10.6], [23, -3.4, 8, 9.9], [31, -5.4, 6.7, 9], [39, -5.7, 6, 8.3],
+  [46, -4.2, 5.5, 7.4], [52, -1, 4.7, 5.6],
+];
+/** the mane's locks, in millimetres: how many of the crest each takes; how steeply each falls for every one it goes
+ *  forward, as it leaves the crest and more for every one further on; how deep the cuts between them are; how far they
+ *  stand off the neck, and the crest over them; how far round toward the throat they reach, their tips a scalloped edge */
+const MANE = { pitch: 8.2, fall: 1.05, sweep: 0.042, cut: 1.05, proud: 1.4, crest: 2.1, front: 1.2, scallop: 2.4 } as const;
+
+const clamp01 = (t: number): number => (t < 0 ? 0 : t > 1 ? 1 : t);
+
+/** An ellipsoid's distance (near enough at its surface). */
+function egg(x: number, y: number, z: number, cy: number, cz: number, rx: number, ry: number, rz: number, cx = 0,
+  tilt = 0): number {
+  const dx = x - cx;
+  let dy = y - cy, dz = z - cz;
+  if (tilt) {
+    const c = Math.cos(tilt), s = Math.sin(tilt), t = dy * c + dz * s;
+    dz = dz * c - dy * s;
+    dy = t;
   }
-  const geo = new Geometry();
-  geo.setAttribute('position', floats(pos, 3));
-  geo.setAttribute('uv', floats(uv, 2));
-  geo.setIndex(index);
-  geo.computeVertexNormals();
-  return geo;
+  const k0 = Math.hypot(dx / rx, dy / ry, dz / rz), k1 = Math.hypot(dx / (rx * rx), dy / (ry * ry), dz / (rz * rz));
+  return k1 < 1e-6 ? -Math.min(rx, ry, rz) : (k0 * (k0 - 1)) / k1;
 }
 
-// Build straight onto the foot. standAt turns the entire piece toward the opponent.
-export function knightHead(horse: Node, body: Material, shade: Material, inlay: Material, eye: Material): void {
-  const oval = (mat: Material, x: number, y: number, z: number, w: number, h: number, d: number) =>
-    part(horse, shapes.sphere(0.001, 10, 7).scale(w, h, d), mat, [x / 1000, y / 1000, z / 1000]);
-  const line = (mat: Material, radius: number, points: Point[]) => {
-    const curve = new shapes.CatmullRom3(points.map(p => new Vec3(...p).multiplyScalar(0.001)));
-    part(horse, shapes.tube(curve, points.length * 2, radius / 1000, 7), mat);
-  };
-  part(horse, carving([
-    [0, 11, 0, 10.5, 10.6], [0, 14, -0.3, 10, 10.8], [0, 18, -1.8, 9.2, 10.2],
-    [0, 23, -3, 8.3, 9.7], [0, 29, -4.6, 7.4, 8.9], [0, 35, -5.2, 6.6, 8.6],
-    [0, 41, -4.4, 6.2, 8.5], [0, 47, -3, 6.1, 8.2], [0, 51, -1.8, 5.6, 6.5],
-    [0, 54, 0, 3, 3.6], [0, 55, 0, 0, 0],
-  ], 22), body);
-  // Broad poll, cheekbones and tapered bridge, flaring again at the lips.
-  part(horse, carving([
-    [0, 55, -3, 0, 0], [0, 53.7, -1.7, 4.9, 4.7], [0, 51, 0.5, 6.8, 7.2],
-    [0, 47.7, 3.3, 7.6, 8.8], [0, 44.4, 6.1, 7, 8.2], [0, 41.7, 8.5, 5.6, 6.4],
-    [0, 38.5, 11, 4.6, 4.7], [0, 35.5, 13.4, 4.4, 4.1], [0, 33.1, 15.4, 5, 4.5],
-    [0, 31, 16.8, 4.8, 4], [0, 29.7, 17.8, 3.6, 3], [0, 29, 18.4, 0, 0],
-  ], 20, 2.45), body);
-  // A continuous arched crest with long, swept locks cut into either side.
-  part(horse, carving([
-    [0, 11, -8, 2, 1], [0, 16, -10, 5.1, 3.5], [0, 25, -11, 5, 5],
-    [0, 34, -12, 4.7, 5.6], [0, 40, -11.5, 4.6, 5.8], [0, 46, -10, 4.5, 6],
-    [0, 51, -7.4, 4.5, 6], [0, 54, -5.5, 4, 5.2], [0, 56.2, -3, 3.1, 3.5], [0, 57, -2, 0, 0],
-  ], 18), shade);
-  for (const s of [-1, 1]) {
-    for (const [y, z, w, fall] of [[28, -12, 9.4, 16], [35, -13.4, 9, 20], [41, -13.4, 8.6, 21],
-      [47, -12, 8.1, 23], [52, -10, 7.4, 24], [55.5, -6.8, 6.6, 20], [56, -3.6, 6.3, 13]]) {
-      const sweep = fall + s * 1.4;
-      part(horse, carving([
-        [s * w, y - sweep, z + 6.4, 0, 0], [s * w, y - sweep * 0.9, z + 6.6, 0.64, 1.3],
-        [s * w, y - sweep * 0.8, z + 6.45, 1, 2.2], [s * w * 0.96, y - sweep * 0.67, z + 5.45, 1.26, 2.6],
-        [s * w * 0.88, y - sweep * 0.54, z + 3.55, 1.5, 2.85], [s * w * 0.78, y - sweep * 0.43, z + 1.67, 1.6, 2.8],
-        [s * w * 0.69, y - sweep * 0.31, z + 0.5, 1.6, 2.65], [s * w * 0.55, y - sweep * 0.18, z, 1.5, 2.3],
-        [s * 2, y, z + 0.5, 0, 0],
-      ], 12), shade);
-    }
-    // Pointed forelock swept over the brow.
-    part(horse, carving([
-      [s * 3.3, 50.2 + s, 10.6, 0, 0], [s * 2.5, 52.7, 9, 1.5, 1.4],
-      [s * 1.7, 54.6, 6.7, 1.95, 2.1], [s * 1.2, 55.9, 4.3, 2, 2.4],
-      [s * 1.1, 56.6, 1.5, 1.6, 3], [0, 57.2, -1.7, 0, 0],
-    ], 12), shade);
-    part(horse, carving([
-      [s * 3.6, 51, -0.6, 2.3, 2.4], [s * 4.2, 55, -0.2, 2.4, 1.85],
-      [s * 5.5, 58.4, 0.4, 1.9, 1.45], [s * 7, 63.5, 1.4, 0, 0],
-    ], 10), body);
-    oval(shade, s * 4.85, 57.1, 1.56, 0.92, 2.7, 0.45).rotation.z = -s * 0.29;
-    oval(body, s * 4.25, 44, 2.8, 3.7, 5.9, 5.6).rotation.x = -0.38;
-    oval(eye, s * 5.95, 48.22, 8.35, 0.95, 1.16, 1.66).rotation.y = -s * 0.5;
-    oval(inlay, s * 6.58, 48.46, 9, 0.35, 0.33, 0.36);
-    line(body, 0.78, [[s * 6.6, 48.9, 4.6], [s * 6.2, 49.65, 7.4], [s * 5.3, 49.5, 9], [s * 4.2, 48.6, 10.6]]);
-    oval(eye, s * 3.38, 34, 18.2, 0.85, 1.27, 0.76).rotation.x = -0.55;
-    // Bridle from poll to bit.
-    line(shade, 0.85, [[s * 4.5, 53, -2], [s * 7.6, 47, 2], [s * 7.5, 42.4, 5],
-      [s * 4.5, 36, 10.8], [s * 4.7, 31.4, 14.8]]);
-    oval(inlay, s * 4.8, 31.6, 14.7, 0.8, 1.6, 1.6);
+/** A rod from a to b, its radius ra to rb, squashed across x by `flat`. */
+function rod(x: number, y: number, z: number, a: readonly number[], b: readonly number[], ra: number, rb: number,
+  flat = 1): number {
+  const ex = b[0] - a[0], ey = b[1] - a[1], ez = b[2] - a[2];
+  const t = clamp01(((x - a[0]) * ex + (y - a[1]) * ey + (z - a[2]) * ez) / (ex * ex + ey * ey + ez * ez));
+  return (Math.hypot((x - a[0] - ex * t) / flat, y - a[1] - ey * t, z - a[2] - ez * t) - ra - (rb - ra) * t)
+    * Math.min(1, flat);
+}
+
+/** The neck's distance at a point. */
+function neck(x: number, y: number, z: number): number {
+  let best = Infinity;
+  for (let i = 1; i < NECK.length; i++) {
+    const a = NECK[i - 1], b = NECK[i], ey = b[0] - a[0], ez = b[1] - a[1], l = Math.hypot(ey, ez);
+    const raw = ((y - a[0]) * ey + (z - a[1]) * ez) / (l * l);
+    const t = i === NECK.length - 1 && raw > 1 ? 1 : clamp01(raw);
+    const dy = y - a[0] - ey * t, dz = z - a[1] - ez * t;
+    const wide = a[2] + (b[2] - a[2]) * t, deep = a[3] + (b[3] - a[3]) * t;
+    const off = Math.hypot(dy, dz), k0 = Math.hypot(x / wide, off / deep);
+    const k1 = Math.hypot(x / (wide * wide), off / (deep * deep));
+    const d = k1 < 1e-6 ? -Math.min(wide, deep) : (k0 * (k0 - 1)) / k1;
+    if (d < best) best = d;
   }
-  line(shade, 0.83, [[-4.4, 36, 11], [-4.4, 35.5, 13.4], [-3.1, 37.3, 15.6], [0, 38.1, 16.5],
-    [3.1, 37.3, 15.6], [4.4, 35.5, 13.4], [4.4, 36, 11]]);
-  line(shade, 0.40, [[-3.7, 30, 17.5], [-2.5, 31.1, 19.3], [0, 31.6, 20], [2.5, 31.1, 19.3], [3.7, 30, 17.5]]);
+  return best;
+}
+/** How far back the neck's line lies at height y: a curve through `NECK`'s middles, on over the poll. (Read off the
+ *  neck's nearest stretch, a lock jumped a millimetre wherever one stretch gave way to the next.) */
+const spine = (y: number): number => {
+  const t = (y - 9) / 48;
+  return -0.2 - 21.6 * t * t * (1 - t) ** 1.1 * 1.75 - 3.2 * t * (1 - t) + 1.6 * t ** 6;
+};
+
+/** The horse without its mane and forelock: its neck, chest, jowls, bridge, muzzle and ears, its features cut. */
+function bare(x: number, y: number, z: number, neckAt: number): number {
+  let d = smin(neckAt, egg(x, y, z, 20, 5.2, 7.3, 9.5, 5.8), 3);
+  // skull, jowl, bridge and muzzle, each eased into the last
+  let head = smin(egg(x, y, z, 48.2, 3.4, 5.7, 6.4, 8), egg(x, y, z, 43.4, 4.3, 3.5, 6.3, 6.2, 2.7, -0.32), 1.6);
+  head = smin(head, rod(x, y, z, [0, 49, 7], [0, 35.6, 14.9], 4.9, 3.6, 0.93), 2.4);
+  head = smin(head, egg(x, y, z, 33.6, 15.7, 4.1, 4.1, 4.3, 0, 0.5), 1.8);
+  head = smin(head, egg(x, y, z, 30.4, 14.1, 3, 2.3, 3.1), 1);
+  head = smin(head, egg(x, y, z, 35, 18, 1.55, 1.9, 2, 2.5), 1);
+  // the cheekbone's ridge from under the eye down the face, and the brow over it
+  head = smin(head, rod(x, y, z, [5.3, 45.6, 8], [3.3, 38.6, 13.2], 0.9, 0.55), 1.3);
+  head = smin(head, rod(x, y, z, [5, 51.6, 3.8], [4.2, 50.1, 10], 1.15, 0.8), 1.2);
+  d = smin(d, head, 1.5);
+  // the throat's hollow behind the jowl, the temple's over the eye
+  d = smax(d, -rod(x, y, z, [6.9, 50, -1.7], [6.3, 37.4, 0.8], 1, 1.3), 1.6);
+  d = smax(d, -egg(x, y, z, 53.2, 6.2, 1.2, 1.5, 2.4, 4.9), 1);
+  // the eye: its socket sunk, the ball set in it, lids cut round it
+  d = smax(d, -egg(x, y, z, 48, 8.1, 1.7, 1.75, 2.5, 6, 0.35), 0.7);
+  d = smin(d, egg(x, y, z, 47.95, 7.9, 1.2, 1.35, 1.85, 4.75, 0.35), 0.18);
+  // nostril and mouth
+  d = smax(d, -egg(x, y, z, 35.1, 19, 0.85, 1.35, 0.85, 3.2, 0.5), 0.45);
+  d = smax(d, -rod(x, y, z, [4.6, 33.6, 11.4], [3.9, 31.9, 16.4], 0.5, 0.42), 0.35);
+  d = smax(d, -rod(x, y, z, [3.9, 31.9, 16.4], [0, 31.7, 20.2], 0.42, 0.42), 0.35);
+  // ears pricked, hollowed to the front
+  const ear = smin(rod(x, y, z, [3.2, 52.6, -0.4], [4.1, 57, 0], 2.3, 1.95), rod(x, y, z, [4.1, 57, 0], [4.7, 63.4, 1.4], 1.95, 0.35), 0.8);
+  d = smin(d, smax(ear, -rod(x, y, z, [3.9, 55.2, 2], [4.7, 61.8, 2.4], 1.15, 0.5), 0.35), 0.9);
+  return d;
+}
+
+/** a lock's section, 0 at the cuts either side of it to 1 along its back: a round back and a V between, no narrower
+ *  than the grid can hold */
+const lock = (phase: number): number => Math.sqrt(0.04 + 0.96 * Math.sin(phase * Math.PI) ** 2) * 1.25 - 0.25;
+
+/** The horse whole, x either side alike. */
+function horse(px: number, y: number, z: number): number {
+  const x = Math.abs(px), neckAt = neck(x, y, z), fore = z - spine(Math.min(57, Math.max(9, y)));
+  let d = bare(x, y, z, neckAt);
+  // the mane lies over the back half of the neck, parted along a smooth crest, its locks falling down either side of it
+  // (cut level round the neck, from behind, as white has its own knights all game, they read as a twist of rope)
+  if (fore < 7 && neckAt < 7) {
+    const on = Math.max(0, fore + 9);
+    const phase = (y + on * MANE.fall + on * on * MANE.sweep + 0.9 * Math.sin(y * 0.17 + 1) + 2) / MANE.pitch;
+    // (a lighter cut down the middle of each, run out before its tip)
+    const shape = lock(phase) - 0.3 * (1 - lock(phase + 0.5)) * clamp01(1.1 - on / 11), low = clamp01((y - 11.5) / 9);
+    const back = Math.exp(-((x / 2.6) ** 2)) * clamp01(-fore / 5);
+    const top = neckAt - (MANE.proud + MANE.crest * back) * low * (2 - low) + MANE.cut * (1 - shape) * (1 - 0.9 * back);
+    d = smin(d, smax(top, fore - MANE.front - MANE.scallop * shape * low, 1.6), 0.5);
+  }
+  // the forelock falling between the ears over the brow
+  let fall = rod(x, y, z, [0, 57.6, -1.8], [0.7, 55, 5.4], 2.2, 1.75);
+  fall = smin(fall, rod(x, y, z, [0.7, 55, 5.4], [0.5, 49.6, 10.9], 1.75, 0.5), 0.8);
+  fall += 0.5 * (1 - lock((x + 0.12 * (y - 50)) / 2.4 + 0.5));
+  return smin(d, fall, 0.4);
+}
+
+/** how open a point of the carving is along its normal, 0 to 1 */
+function openness(x: number, y: number, z: number, n: readonly [number, number, number]): number {
+  let shade = 0;
+  for (const [far, share] of [[0.8, 0.6], [1.8, 0.33], [3.8, 0.14], [7, 0.045]] as const) {
+    shade += Math.max(0, far - horse(x + n[0] * far, y + n[1] * far, z + n[2] * far)) * share;
+  }
+  return Math.max(0, 1 - 0.95 * shade);
+}
+
+interface Carving { at: Float32Array; normals: Float32Array; open: Float32Array; edge: Float32Array;
+  index: ArrayLike<number> }
+let carved: Carving | null = null;
+
+/** The carving, once: every knight of every set is the same horse in another wood. */
+function carving(): Carving {
+  if (carved) return carved;
+  const field: Field = horse;
+  const net = surfaceNets(field, new Box3(new Vec3(-ROOM.x, ROOM.y[0], ROOM.z[0]), new Vec3(ROOM.x, ROOM.y[1], ROOM.z[1])), CELL);
+  const count = net.positions.length / 3, normals = new Float32Array(count * 3);
+  const open = new Float32Array(count), edge = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    const [x, y, z] = net.positions.subarray(i * 3, i * 3 + 3), h = FINE;
+    const nx = horse(x + h, y, z) - horse(x - h, y, z), ny = horse(x, y + h, z) - horse(x, y - h, z);
+    const nz = horse(x, y, z + h) - horse(x, y, z - h), l = Math.hypot(nx, ny, nz) || 1;
+    const n = [nx / l, ny / l, nz / l] as const;
+    normals.set(n, i * 3);
+    open[i] = openness(x, y, z, n);
+    // (what stands proud all round is rubbed paler: the field under it falls away faster than its depth)
+    edge[i] = clamp01((horse(x - n[0] * 1.3, y - n[1] * 1.3, z - n[2] * 1.3) + 1.3) * 1.5);
+  }
+  return (carved = { at: net.positions, normals, open, edge, index: alongTheCuts(net.index, normals) });
+}
+
+/** `index`'s quads (two triangles each) split the way their corners' normals agree: split all one way, each cut
+ *  between two locks ran in a sawtooth. */
+function alongTheCuts(index: Uint32Array, normals: Float32Array): Uint32Array {
+  const alike = (a: number, b: number): number =>
+    normals[a * 3] * normals[b * 3] + normals[a * 3 + 1] * normals[b * 3 + 1] + normals[a * 3 + 2] * normals[b * 3 + 2];
+  for (let i = 0; i < index.length; i += 6) {
+    // (a, b, c and a, c, d, or a, c, b and a, d, c: the corner each half has to itself is b and d)
+    const [a, p, q] = index.subarray(i, i + 3), out = index[i + 4] === q;
+    const b = out ? p : q, c = out ? q : p, d = out ? index[i + 5] : index[i + 4];
+    if (alike(b, d) <= alike(a, c)) continue;
+    index.set(out ? [a, b, d, b, c, d] : [a, d, b, b, d, c], i);
+  }
+  return index;
+}
+
+/** The horse's head and neck in a wood of `patina`, its grain up it from `grain`. */
+export function horseHead(grain: GrainAt, patina: Patina): Geometry {
+  const { at, normals, open, edge, index } = carving(), out = new Carved();
+  for (let i = 0; i < open.length; i++) {
+    const [x, y, z] = at.subarray(i * 3, i * 3 + 3);
+    // (sawn from a plank: the grain runs up it, one slab through, bent a little by the way the neck leans)
+    out.add([x, y, z], [normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]],
+      [(x * 0.9 + z * 0.62) / 70 + grain.u, (y - z * 0.18) / 70 + grain.v], waxed(open[i], edge[i], patina));
+  }
+  for (const v of index as Uint32Array) out.index.push(v);
+  return out.geometry();
 }
