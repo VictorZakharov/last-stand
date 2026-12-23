@@ -21,7 +21,8 @@ import { trialColumn } from '../trials/columns';
 import { outcropStone } from '../trials/crack';
 import { baseLines, capitalLines, copingLines, emblem, joinStone, type Moulding, moulded } from '../trials/orderStone';
 import { emptyFloor, type FloorSpot, floorLaid, layPaver, layRing, cutFloor } from '../trials/paving';
-import { ruinWall } from '../trials/ruinWall';
+import { BREACHES, corners, knocked } from '../trials/broken';
+import { brokenThrough, ruinWall } from '../trials/ruinWall';
 import { centuriesOver, grassTufts } from '../trials/centuries';
 import { brokenWarden, pedestal, PEDESTAL_STONE } from '../trials/wardenStand';
 import { buildStairSteps, driftMist, FINIAL, lantern, STAIR_BACK, STAIR_FOOT, type Stair, WARDENS } from '../trials/stair';
@@ -43,9 +44,9 @@ import type { Obstacle } from '../../types';
 const COURT = { rings: [0.34, 1.0, 1.55, 1.72, 2.3, 2.9, 3.5, 4.1, 4.7], up: 3.45, long: 0.72, top: 0.022, lost: 2.9 };
 /** a fallen block's height, a wall's thickness (m) */
 const COURSE = 0.4, THICK = 0.56;
-/** the colonnade east of the stair: where its columns stand (x, the line's z), their radius, and each one's height (a
- *  whole column carries its capital, the first two the architrave across them) */
-const COLONNADE = { xs: [3.9, 5.8, 7.6, 9.2], z: -41.4, round: 0.3, tall: [3.0, 3.0, 1.45, 0.45] };
+/** the colonnade east of the stair: where its columns stand (x, the line's z), their radius, and each one's height (the
+ *  first whole, its capital on it and what's left of the architrave across to the next, which snapped) */
+const COLONNADE = { xs: [3.9, 5.8, 7.6, 9.2], z: -41.4, round: 0.3, tall: [3.0, 1.95, 1.45, 0.45] };
 /** the hill's boulders heaped behind the stair against the palisade: each (x, z, round, seed) */
 const HILL: readonly (readonly [number, number, number, number])[] = [
   [-4.6, -44.9, 0.95, 71], [-3.4, -45.4, 0.8, 72], [-2.2, -45.6, 0.7, 73], [-0.9, -45.6, 0.75, 74],
@@ -68,10 +69,12 @@ const LINTEL: Moulding = [[0, 0, 0.6], [0, 0.13, 1], [0.02, 0.15, 1.08], [0.02, 
   [0.02, 0.37, 0.6], [0.08, 0.43, 0.9], [0.09, 0.5, 1.08], [0.04, 0.54, 1.1]];
 /** where the shrine's back wall starts (x, z) and its length, its side wall's length, and its window (m) */
 const SHRINE = { x: -11.9, z: -42.8, back: 5.5, side: 3.4, window: { x: 2.15, half: 0.5, sill: 1.0, spring: 1.72 } };
-/** a wall's top: `high` m to where it breaks (`from` m along), falling to `low` by its end, a stone at a time */
-const brokenAt = (high: number, from: number, to: number, low: number, seed: number) => (x: number): number => {
-  const t = Math.max(0, Math.min(1, (x - from) / (to - from))), step = Math.floor(x / 0.4);
-  return high + (low - high) * t + 0.22 * Math.sin(step * 2.7 + seed) * (0.4 + t);
+/** the height of `mesh`'s lowest point as it's placed and turned (m, its parent's frame) */
+const lowestOf = (mesh: Mesh): number => {
+  const p = mesh.geometry.attributes.position, v = new Vec3();
+  let low = Infinity;
+  for (let i = 0; i < p.count; i++) low = Math.min(low, v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrix).y);
+  return low;
 };
 
 /** the cold light coming up the stair from the depths (a pooled light): where it stands, up from the landing's floor
@@ -140,6 +143,15 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   const sealed: Obstacle[] = [];
   standing(stair.rubble, scene, sealed, { floor: STAIR_FOOT });
   obstacles.push(...sealed);
+  for (const piece of stair.loose) standing(piece, scene, obstacles);
+  // (the great breach's stones on the steps: he goes down past them)
+  for (const b of BREACHES) {
+    if (b.deep < 1) continue;
+    for (const du of [-0.55, 0.35, 1.1]) {
+      const [x, z] = fromStair(b.side * (STAIR.half - 0.42), -(b.u + du));
+      obstacles.push({ x, z, r: 0.42, h: 0.8 });
+    }
+  }
   let blocked = true;
   for (const side of [-1, 1]) {
     for (let down = 0.2; down < -STAIR_BACK + STAIR.wall; down += 0.8) {
@@ -286,17 +298,23 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   // --- the old shrine's corner west of the stair: its back wall with a round window left in it, and its side ---
   yield;
   laid('shrine\'s back wall', () => add(ruinWall({ long: SHRINE.back, thick: THICK, seed: 21, window: SHRINE.window, ivy: 9, ivyFront: true,
-    top: brokenAt(3.3, 3.0, SHRINE.back, 0.9, 1) }), M.ruinStone, SHRINE.x, 0, SHRINE.z));
+    crack: 3.35, top: brokenThrough([[0, 3.35], [0.75, 3.1], [1.1, 2.55], [1.75, 2.75], [2.25, 2.5], [2.6, 1.6], [3.0, 1.5], [3.25, 2.45], [4.2, 2.2], [4.45, 1.0], [5.5, 0.7]]) }), M.ruinStone, SHRINE.x, 0, SHRINE.z));
   yield;
   laid('shrine\'s side wall', () => add(ruinWall({ long: SHRINE.side, thick: THICK, seed: 22, ivy: 6,
-    top: brokenAt(3.1, 0.5, SHRINE.side, 0.55, 2) }), M.ruinStone, SHRINE.x + THICK / 2, 0, SHRINE.z + THICK / 2 + 0.07, -Math.PI / 2));
+    crack: 1.45, top: brokenThrough([[0, 3.2], [0.5, 2.7], [0.95, 1.5], [1.3, 1.35], [1.75, 1.95], [2.15, 1.6], [2.5, 0.7], [3.4, 0.45]]) }), M.ruinStone, SHRINE.x + THICK / 2, 0, SHRINE.z + THICK / 2 + 0.07, -Math.PI / 2));
   yield;
   // (the pier its back wall ended on, still whole)
   laid('shrine\'s pier', () => {
     const [x, z] = [SHRINE.x + SHRINE.back + 0.38, SHRINE.z];
     add(moulded(0.68, 0.64, baseLines(0.32, 0.11), { seed: 23, moss: 0.95 }), M.ruinStone, x, 0, z);
-    for (let k = 0; k < 4; k++) add(worn(0.68, 0.53, 0.64), M.ruinStone, x, 0.32 + (k + 0.5) * 0.54, z);
-    add(moulded(0.68, 0.64, capitalLines(0.24, 0.11), { seed: 24, moss: 0.8, foot: 0.01 }), M.ruinStone, x, 2.48, z);
+    // (its drums slid out of line, corners gone; its capital half gone)
+    const bits = mulberry(4437);
+    for (let k = 0; k < 4; k++) {
+      const [dx, dz] = k ? [(bits() - 0.5) * 0.11, (bits() - 0.5) * 0.07] : [0, 0];
+      add(knocked(worn(0.68, 0.53, 0.64), corners(bits, 0.68, 0.53, 0.64, 2, 0.05, 0.14), k), M.ruinStone, x + dx, 0.32 + (k + 0.5) * 0.54, z + dz, (bits() - 0.5) * 0.12);
+    }
+    add(knocked(moulded(0.68, 0.64, capitalLines(0.24, 0.11), { seed: 24, moss: 0.8, foot: 0.01 }, 2),
+      [{ at: new Vec3(0.12, 0.14, 0), out: new Vec3(1, 0.7, 0.35).normalize() }], 24), M.ruinStone, x, 2.48, z);
     add(emblem(0.1), M.ruinStone, x, 1.12, z + 0.315);
   }, { one: true });
   // --- a fallen column by the shrine: its base and stump, its drums lying in a line where it fell ---
@@ -344,12 +362,28 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
         add(trialColumn(round, tall[i], 7 + i, 'broken', 0.6), M.ruinStone, x, 0.28, z, i);
       }
     }, { one: true }));
-    // (the lintel across the two whole ones, a crack across it, its far end broken off; the order's mark over each)
-    const top = 0.28 + tall[0] + 0.26, span = xs[1] - xs[0] + 0.9;
-    for (const [at, long, turn, seed] of [[xs[0] + span * 0.27 - 0.45, span * 0.55, 0, 36], [xs[1] - span * 0.2 + 0.45, span * 0.43, 0.02, 37]]) {
-      add(moulded(long, 0.58, LINTEL, { seed, moss: 0.75, foot: 0.01 }), M.ruinStone, at, top, z, turn);
-    }
-    for (const x of [xs[0], (xs[0] + xs[1]) / 2 - 0.3, xs[1]]) add(emblem(0.05), M.ruinStone, x, top + 0.27, z + 0.276);
+    // (what's left of the lintel over the whole one, snapped off past it; its other length come down with the next
+    // column's head, one end in the grass and the other against the shaft, that column's capital lying before them)
+    const top = 0.28 + tall[0] + 0.26, bits = mulberry(4483);
+    const broken = (long: number, seed: number, end: number, lean: number): Geometry =>
+      knocked(moulded(long, 0.58, LINTEL, { seed, moss: 0.8, foot: 0.01 }, 2), [
+        { at: new Vec3(end * (long / 2 - 0.12), 0.27, 0), out: new Vec3(end, lean, 0.25).normalize() },
+        ...corners(bits, long, 0.54, 0.58, 3, 0.05, 0.14, 0.27)], seed);
+    add(broken(1.42, 36, 1, -0.55), M.ruinStone, xs[0] + 0.16, top, z, 0.05);
+    add(emblem(0.05), M.ruinStone, xs[0], top + 0.27, z + 0.276);
+    laid('fallen lintel', () => {
+      const fallen = add(broken(1.5, 37, -1, 0.5).translate(0, -0.27, 0), M.ruinStone, xs[1] - 0.98, 0.7, z + 0.06, 0);
+      fallen.rotation.z = 0.72;
+      fallen.updateMatrix();
+      fallen.position.y -= lowestOf(fallen) + 0.05;
+    });
+    laid('fallen capital', () => {
+      const cap = add(moulded(round * 2.1, round * 2.1, capitalLines(0.26, 0.12), { seed: 33, moss: 0.9, foot: 0.01 }, 2).translate(0, -0.13, 0),
+        M.ruinStone, xs[1] - 0.35, 0.36, z + 1.25, 0.5);
+      cap.rotation.x = 1.05;
+      cap.updateMatrix();
+      cap.position.y -= lowestOf(cap) + 0.05;
+    }, { one: true });
     // (its drums and its fallen architrave's piece in the grass before it)
     for (const [dx, dz, turn] of [[-0.3, 1.6, 0.4], [0.6, 2.3, 1.4], [1.4, 1.2, 0.2]] as const) {
       laid('fallen drum', () => {
@@ -366,7 +400,8 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   // (a wall's stub behind the colonnade, the building it fronted)
   yield;
   laid('wall behind the colonnade', () => add(ruinWall({ long: 4.2, thick: THICK, seed: 23, ivy: 7, ivyFront: true,
-    window: { x: 1.35, half: 0.42, sill: 0.95, spring: 1.45 }, top: brokenAt(2.75, 2.0, 4.2, 0.6, 3) }), M.ruinStone, 4.3, 0, -43.45, -0.04));
+    crack: 2.5,
+    window: { x: 1.35, half: 0.42, sill: 0.95, spring: 1.45 }, top: brokenThrough([[0, 2.6], [0.5, 2.45], [1.2, 2.3], [1.5, 1.45], [2.3, 1.25], [2.7, 1.9], [3.1, 1.5], [3.4, 0.7], [4.2, 0.45]]) }), M.ruinStone, 4.3, 0, -43.45, -0.04));
   yield;
   // --- the hill's boulders heaped behind the stair against the palisade ---
   let boulderCount = 0;
@@ -397,12 +432,12 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   for (const glass of lamps) glass.userData.noMerge = glass.userData.noBake = true;
   // --- what came down of the gable over the door: its peak's stone and a length of its coping, in the grass below ---
   laid('gable\'s peak', () => {
-    const [x, z] = fromStair(STAIR.half + STAIR.wall + 0.55, STAIR_BACK + 1.15);
+    const [x, z] = fromStair(4.35, STAIR_BACK + 1.0);
     add(moulded(0.4, 0.52, FINIAL, { seed: 53, moss: 0.9, foot: 0.01 }).translate(0, -0.2, 0), M.ruinStone, x, 0.2, z, 0.7).rotation.x = 1.45;
   }, { one: true });
   {
     // (lower than a shin: stepped over, so nothing stands round it)
-    const [x, z] = fromStair(STAIR.half + STAIR.wall + 0.75, STAIR_BACK + 2.1);
+    const [x, z] = fromStair(4.7, STAIR_BACK + 2.5);
     add(moulded(1.05, 0.5, copingLines(0.15, 0.05), { seed: 48, moss: 1, foot: 0.01 }), M.ruinStone, x, -0.02, z, 1.2).rotation.z = 0.05;
   }
   // --- blocks lying in the grass where they fell, and rubble ---

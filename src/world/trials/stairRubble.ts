@@ -21,7 +21,7 @@ import { gapUnder, settleOnto, solidsIn } from './settle';
  *  west gate pillar, the colonnade and the palisade). */
 const PLOTS = {
   left: [-3.95, -2.75, -6.2, -2.6],
-  right: [2.75, 4.1, -6.2, -2.6],
+  right: [2.75, 4.1, -4.75, -1.3],
   behind: [0.25, 3.2, -8.4, -7.2],
 } as const satisfies Record<string, readonly [number, number, number, number]>;
 /** Which plot each piece goes to, in the order they leave (out from the door): the three in turn. */

@@ -24,13 +24,14 @@ import { wornBox, type WornOptions } from './worn';
 import { mulberry, TAU } from '../../util';
 import { aged, baseLines, capitalLines, copingLines, emblem, joinStone, type Moulding, moulded } from './orderStone';
 import { ruinWall } from './ruinWall';
+import { BREACHES, corners, earthBank, heapSpots, knocked, roots, standsTo } from './broken';
 import { ivyOnPier } from './centuries';
-import { pedestal, PEDESTAL_STONE, standingWarden } from './wardenStand';
+import { brokenWarden, pedestal, PEDESTAL_STONE, standingWarden } from './wardenStand';
 import { buildWake, type StairWake } from './stairWake';
 import { buildDoorWall, DOOR, JAMB_WIDE } from './stairDoor';
 import { bracket, lantern as ironLantern } from './lantern';
 import { layAside, type RubblePiece } from './stairRubble';
-import { settleOnto } from './settle';
+import { isSolid, settleOnto } from './settle';
 
 /** the stair's parts, as the stair's frame has them: the landing's height (m), how long the steps run, where the back
  *  wall's inner face stands (z) and how deep the walls go under the landing */
@@ -55,6 +56,8 @@ export interface Stair {
    *  the way opens (`stairRubble.ts`) */
   rubble: Node;
   rubbleAside: RubblePiece[];
+  /** what lies loose on the ground beside the stair, for its circles */
+  loose: Mesh[];
   /** the glyphs' glow and the light up the stair (their opacity a share of their own most) */
   glyphs: UnlitMaterial;
   breath: UnlitMaterial;
@@ -88,12 +91,17 @@ const GABLE = { wide: 2.62, eaves: 1.0, peak: 1.72, coping: 0.15, broken: 1.95, 
 /** the stone that stood at the gable's peak, in the grass now (places/ruins.ts) */
 export const FINIAL: Moulding = [[0, 0, 0.7], [0.03, 0.05], [0.03, 0.2, 1.05], [-0.05, 0.3, 1.1], [-0.13, 0.42, 1.1]];
 /** the parapet's sections: each its length (m) and how much of its height still stands (1 whole, with its coping) */
-const PARAPET = { high: 0.76, west: [[1.45, 1], [1.0, 0.55], [1.45, 1], [0.6, 0], [1.7, 0.4]],
-  east: [[1.2, 0.35], [1.45, 1], [0.8, 0], [1.45, 0.62], [1.3, 0.55]] } as const;
-/** what the weather's done to what stands at the stair's head: a gate pillar's drums crept round on each other (rad),
- *  their wear, their edges' rounding (m) and how much of their panels' borders is gone; the parapet's lean (rad) and
+const PARAPET = { high: 0.76, west: [[1.1, 1], [2.9, 0], [1.15, 1], [1.05, 0.4]],
+  east: [[0.85, 0.5], [1.75, 0], [1.45, 1], [1.2, 0], [0.95, 0.55]] } as const;
+/** what the weather's done to what stands at the stair's head: a gate pillar's drums crept round on each other (rad)
+ *  and slid out of line (m, side to side), their wear, their edges' rounding (m) and how much of their panels' borders is gone; the parapet's lean (rad) and
  *  its arrises' wear */
-const OLD = { drum: { turn: 0.13, wear: 1.1, round: 0.055, lost: 0.62 }, parapet: { lean: 0.05, wear: 2 } } as const;
+const OLD = { drum: { turn: 0.2, slid: 0.1, wear: 1.1, round: 0.055, lost: 0.62 }, parapet: { lean: 0.09, wear: 2 },
+  /** the side walls' stones: how far one is pushed out into the stair at the most (m), how often, and how far one by a
+   *  breach is turned (rad) */
+  wall: { pushed: 0.09, often: 0.16, tipped: 0.2 } } as const;
+/** the east Warden's break, over his feet (m), and where the rest of him lies (the stair's frame) */
+const SNAPPED = { at: 1.42, lies: [2.72, -5.5] } as const;
 const PARAPET_LINES: Moulding = [[0.05, -0.05, 0.6], [0.05, 0.1, 0.95], [0.03, 0.14, 1.05], [0, 0.17, 0.55], [0, 0.24, 1], [0, 0.42, 1],
   [0, 0.53, 0.9], [0.02, 0.56, 0.5], [0.07, 0.6, 0.85], [0.075, 0.67, 1.05], [0.05, 0.71, 1.05], [0.0, 0.76, 1.1]];
 /** each block's own seed, in the order they're laid (worn.ts) */
@@ -136,12 +144,15 @@ const gateCapital = (seed: number): Geometry =>
 
 /** A wall in courses of blocks from `x0` to `x1` along x (or z, `alongZ`), its face at `at`, from `y0` up to `y1`,
  *  `thick` deep; `skip(u, y)` leaves out a block whose middle is at (u along, y), and `laid(u, y)` one laid by other
- *  masonry there, its numbers still drawn (so nothing built after it moves). Each block a little off its
+ *  masonry there, its numbers still drawn (so nothing built after it moves); `fallen(u, y)` one that has come out of
+ *  the wall, what's left round it broken and tipped. Each block a little off its
  *  neighbours, the courses broken joint over joint. */
 function coursed(parent: Node, m: Material, rng: () => number, from: number, to: number, at: number, y0: number,
   y1: number, thick: number, alongZ: boolean, skip: (u: number, y: number) => boolean = () => false,
-  laid: (u: number, y: number) => boolean = () => false): void {
+  laid: (u: number, y: number) => boolean = () => false, fallen: (u: number, y: number) => boolean = () => false): void {
   const courses = Math.round((y1 - y0) / COURSE), high = (y1 - y0) / courses;
+  // (what's broken rolls numbers of its own, so the walls' courses lie as they did)
+  const damage = mulberry(977 + Math.round(at * 10));
   for (let k = 0; k < courses; k++) {
     const y = y0 + (k + 0.5) * high;
     let u = from - (k % 2 ? BLOCK / 2 : 0);
@@ -162,7 +173,22 @@ function coursed(parent: Node, m: Material, rng: () => number, from: number, to:
       const w = b - a - (alongZ ? 0.006 : 0.02), h = high - (alongZ ? 0.012 : 0.02), d = thick - rng() * (alongZ ? 0.016 : 0.05);
       const out = (rng() - 0.5) * (alongZ ? 0.008 : 0.025);
       if (alongZ) {
-        const mesh = block(parent, m, d, h, w, at + out, y, mid, (rng() - 0.5) * 0.006, { wear: 0.4, tone: 0.94, whole: true });
+        const turn = (rng() - 0.5) * 0.006, inside = -Math.sign(at);
+        if (fallen(mid, y)) {
+          blockSeed++;
+          continue;
+        }
+        const edge = fallen(mid, y + high) || fallen(mid - BLOCK * 0.9, y) || fallen(mid + BLOCK * 0.9, y);
+        // (one here and there pushed out of the wall by the earth behind it; one by a breach out, tipped and broken)
+        const pushed = edge ? damage() * OLD.wall.pushed : damage() < OLD.wall.often ? damage() * OLD.wall.pushed * 0.7 : 0;
+        const mesh = block(parent, m, d, h, w, at + out + inside * pushed, y, mid, turn + (edge ? (damage() - 0.5) * OLD.wall.tipped : pushed * 0.4 * (damage() - 0.5)),
+          { wear: edge ? 1 : 0.7, tone: 0.94, whole: true, round: 0.03 });
+        if (edge) mesh.rotation.x = (damage() - 0.5) * OLD.wall.tipped * 0.8;
+        const chance = damage();
+        if (edge || chance < 0.3) {
+          knocked(mesh.geometry, corners(damage, d, h, w, edge ? 3 : 1, edge ? 0.05 : 0.03, edge ? 0.17 : 0.09), blockSeed);
+        }
+        if (edge || pushed) continue;
         // (what's behind the mortar's bed is in the hill: left there, a third of the ruins' triangles were its)
         const inward = -Math.sign(at);
         if (k > 0 && k < courses - 1) bared(mesh, (x) => x * inward < d / 2 - MORTAR_BED.back - 0.03);
@@ -393,11 +419,18 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   // --- its walls, down from the ground to under the landing, the back one with the door into the hill ---
   for (const side of [-1, 1]) {
     yield;
-    coursed(node, stone.stone, rng, STAIR_BACK, 0, side * (half + wall / 2), DEEP, 0, wall, true);
-    // (mortar behind their joints, as the door's wall has: the hill's dark showed through them as black slots)
-    const bed = new Mesh(aged(shapes.box(wall - MORTAR_BED.back * 2, -DEEP - 0.06, -STAIR_BACK - 0.06).toNonIndexed(),
-      { seed: 19, tone: MORTAR_BED.tone, moss: 0.2, foot: 0.01 }), stone.stone);
-    bed.position.set(side * (half + wall / 2), (DEEP - 0.06) / 2, STAIR_BACK / 2);
+    coursed(node, stone.stone, rng, STAIR_BACK, 0, side * (half + wall / 2), DEEP, 0, wall, true, undefined, undefined,
+      (u, y) => y > standsTo(side, -u) + 0.04 && standsTo(side, -u) < -0.05);
+    // (mortar behind their joints, as the door's wall has: the hill's dark showed through them as black slots; in
+    // strips, each as high as the wall still stands there)
+    const strip = 0.12, beds: Geometry[] = [], long = -STAIR_BACK - 0.06;
+    for (let u = 0.03; u < long; u += strip) {
+      const to = Math.min(long, u + strip), top = Math.min(-0.06, standsTo(side, u) - 0.24, standsTo(side, to) - 0.24);
+      const whole = standsTo(side, u) === 0 && standsTo(side, to) === 0 ? -0.06 : top;
+      beds.push(shapes.box(wall - MORTAR_BED.back * 2, whole - DEEP, to - u + 0.01).translate(0, (whole + DEEP) / 2, -(u + to) / 2).toNonIndexed());
+    }
+    const bed = new Mesh(aged(mergeGeometries(beds), { seed: 19, tone: MORTAR_BED.tone, moss: 0.2, foot: 0.01 }), stone.stone);
+    bed.position.set(side * (half + wall / 2), 0, 0);
     bed.receiveShadow = true;
     node.add(bed);
   }
@@ -512,19 +545,24 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
     return mesh;
   };
   yield;
+  const damage = mulberry(3319);
   for (const [side, sections] of [[-1, PARAPET.west], [1, PARAPET.east]] as const) {
     let z = -0.08;
     for (const [k, [long, stands]] of sections.entries()) {
       const mid = z - long / 2, at = side * (half + wall / 2), seedAt = 610 + k * 7 + side;
       z -= long;
       if (stands === 1) {
-        build(moulded(wall - 0.08, long - 0.015, PARAPET_LINES, { seed: seedAt, moss: 0.75, foot: 0.12 }, OLD.parapet.wear), at, 0, mid)
+        build(knocked(moulded(wall - 0.08, long - 0.015, PARAPET_LINES, { seed: seedAt, moss: 0.75, foot: 0.12 }, OLD.parapet.wear),
+          corners(damage, wall, PARAPET.high, long, 4, 0.08, 0.27, PARAPET.high / 2), seedAt), at, 0, mid)
           .rotation.z = side * OLD.parapet.lean * (((k * 5) % 3) - 1);
       } else if (stands) {
         // (broken off: its foot, and what's left of its die in worn stones)
         build(moulded(wall - 0.08, long - 0.015, PARAPET_LINES.slice(0, 5), { seed: seedAt, moss: 1, foot: 0.12 }, OLD.parapet.wear), at, 0, mid);
         const high = PARAPET.high * stands - 0.1;
-        if (high > 0.1) block(node, stone.stone, wall - 0.1, high, long * 0.55, at, 0.24 + high / 2 - 0.01, mid + long * 0.2, 0, { whole: true });
+        if (high > 0.1) {
+          const left = block(node, stone.stone, wall - 0.1, high, long * 0.55, at, 0.24 + high / 2 - 0.01, mid + long * 0.2, (damage() - 0.5) * 0.24, { whole: true });
+          knocked(left.geometry, corners(damage, wall - 0.1, high, long * 0.55, 3, 0.05, 0.16), seedAt);
+        }
       }
     }
   }
@@ -543,13 +581,21 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
     emblem(0.27).translate(0, 0.98, wall / 2 - 0.022),
   ]), 0, 0, over);
   yield;
-  const eyes: Geometry[] = [];
+  const eyes: Geometry[] = [], loose: Mesh[] = [];
   for (const [k, side] of [[0, -1], [1, 1]] as const) {
     const x = side * WARDENS.out, z = STAIR_BACK - WARDENS.behind;
     build(pedestal(70 + k * 5), x, 0, z);
-    const warden = standingWarden(k, WARDENS.scale, 81 + k, 1.04);
-    build(warden.stone, x, PEDESTAL_STONE.high - 0.01, z);
-    eyes.push(warden.eyes.translate(x, PEDESTAL_STONE.high - 0.01, z));
+    if (k === 0) {
+      const warden = standingWarden(k, WARDENS.scale, 81 + k, 1.04);
+      build(warden.stone, x, PEDESTAL_STONE.high - 0.01, z);
+      eyes.push(warden.eyes.translate(x, PEDESTAL_STONE.high - 0.01, z));
+    } else {
+      // (snapped at the chest, the rest of him on his back beside his pedestal, his eyes still in his hood)
+      const half = brokenWarden(WARDENS.scale, SNAPPED.at, 81 + k, 1.04, k), [lx, lz] = SNAPPED.lies;
+      build(half.feet, x, PEDESTAL_STONE.high - 0.01, z);
+      loose.push(build(half.fallen.rotateY(-Math.PI / 2 + 0.12), lx, 0, lz));
+      eyes.push(half.eyes.rotateY(-Math.PI / 2 + 0.12).translate(lx, 0, lz));
+    }
     yield;
   }
   // (the threshold at its head, one long worn stone across it)
@@ -568,12 +614,15 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
       ...(i === 0 ? [ivyOnPier(301, pier, 0.06, 0.29, 7).rotateY(Math.PI / 2), ivyOnPier(302, pier, -0.29, -0.21, 4)]
         : [ivyOnPier(303, pier, 0.2, 0.29, 5), ivyOnPier(304, pier, -0.28, 0.2, 6).rotateY(Math.PI / 2)]),
     ]), x, 0, z);
-    const drums = Math.round(tall / 0.62);
+    const drums = Math.round(tall / 0.62), slid: [number, number][] = [];
     for (let k = 0; k < drums; k++) {
       // (each drum with a rune centred on its face toward the court, dressed flat for it)
       const h = tall / drums, wide = PILLAR.side - rng() * 0.03, deep = PILLAR.side - rng() * 0.03;
-      const drum = block(node, stone.stone, wide, h - 0.02, deep, x, 0.32 + (k + 0.5) * h, z, (rng() - 0.5) * OLD.drum.turn,
+      // (each slid a little off the one under it; a corner or two of it gone, never as far in as its rune)
+      slid.push(k ? [(damage() - 0.5) * OLD.drum.slid, (damage() - 0.5) * OLD.drum.slid] : [0, 0]);
+      const drum = block(node, stone.stone, wide, h - 0.02, deep, x + slid[k][0], 0.32 + (k + 0.5) * h, z + slid[k][1], (rng() - 0.5) * OLD.drum.turn,
         { ...panelFor(RUNE_ON.drum), wear: OLD.drum.wear, round: OLD.drum.round, lost: OLD.drum.lost });
+      knocked(drum.geometry, corners(damage, wide, h - 0.02, deep, 1 + Math.round(damage() * 1.6), 0.07, 0.125), 300 + k * 2 + i);
       order.push(10 + k * 2 + i);
       runes.push(runeOn(drum, deep, RUNE_ON.drum, runeRng));
     }
@@ -604,7 +653,8 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
     }
     // (its lantern on the side toward the stair)
     // (its glass swapped dark while the ruins sleep, so kept out of the village's merge)
-    const lit = lantern(node, stone, x - side * PILLAR.side / 2, Math.min(tall + 0.1, 2.2), z, -side * Math.PI / 2);
+    const hung = Math.min(tall + 0.1, 2.2), [sx, sz] = slid[Math.min(drums - 1, Math.floor((hung - 0.32) / (tall / drums)))];
+    const lit = lantern(node, stone, x + sx - side * PILLAR.side / 2, hung, z + sz, -side * Math.PI / 2);
     lit.userData.noBake = lit.userData.noMerge = true;
     // (its lit glass named for a harness: `lab ruinswake` reads which glass shows)
     lit.userData.lit = lit.material;
@@ -658,6 +708,24 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   sill.position.set(0, (STAIR_FOOT + STAIR_BED) / 2, STAIR_BACK - wall / 2);
   sill.castShadow = sill.receiveShadow = true;
   node.add(sill);
+  // --- the side walls' breaches: the earth slid out of them, its roots, and their stones lying on the steps ---
+  yield;
+  for (const [n, b] of BREACHES.entries()) {
+    const earth = build(joinStone([earthBank(b), roots(b, Math.round(4 + b.wide * 5), 21 + n)]), 0, 0, 0);
+    earth.name = 'stair breach';
+    const under = [...node.children] as Mesh[];
+    const heap = heapSpots(b, Math.round(b.deep * b.wide * 4) + 1, 31 + n).map(({ at, size: [w, h, d], turn }, k) => {
+      const mesh = new Mesh(knocked(wornBox(w, h, d, 9100 + n * 20 + k, 0.5, { whole: true, wear: 1.3, tone: 0.94 }),
+        corners(damage, w, h, d, 3, 0.03, 0.12), k), stone.stone);
+      mesh.position.copy(at);
+      mesh.rotation.set(turn.x, turn.y, turn.z);
+      mesh.castShadow = mesh.receiveShadow = true;
+      node.add(mesh);
+      return mesh;
+    });
+    node.updateMatrixWorld(true);
+    settleOnto(heap, under.filter((mesh) => isSolid(mesh)));
+  }
   // --- fallen stone choking the stair's foot and the door, until the way is open ---
   yield;
   const rubble = new Node();
@@ -689,7 +757,7 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   const per = (glyphs.geometry.index?.count ?? glyphs.geometry.attributes.position.count) / ranked.length;
   return {
     node, rubble, glyphs: glyphsMaterial(), breath, mist, pillars, glass, runes: { mesh: glyphs, per, count: ranked.length },
-    wake, rubbleAside: layAside(rubble, STAIR_BACK),
+    wake, rubbleAside: layAside(rubble, STAIR_BACK), loose,
   };
 }
 

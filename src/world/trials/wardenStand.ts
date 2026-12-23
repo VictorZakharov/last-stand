@@ -83,9 +83,9 @@ function halfOf(g: Geometry, at: (x: number, z: number) => number, under: boolea
 }
 
 /** A Warden broken across at `height` m over his feet: what stands of him, and what lies on its back (its break at
- *  z 0, his hood toward -z, his face up, his back on the ground at 0). */
-export function brokenWarden(scale: number, height: number, seed: number, tone = 1): { feet: Geometry; fallen: Geometry } {
-  const { stone } = standingWarden(0, scale, seed, tone);
+ *  z 0, his hood toward -z, his face up, his back on the ground at 0), and his eyes there. */
+export function brokenWarden(scale: number, height: number, seed: number, tone = 1, pose = 0): { feet: Geometry; fallen: Geometry; eyes: Geometry } {
+  const { stone, eyes } = standingWarden(pose, scale, seed, tone);
   const line = (x: number, z: number): number => height + 0.22 * x - 0.16 * z + 0.03 * Math.sin(x * 23) + 0.025 * Math.cos(z * 31 + x * 9);
   const core = (k: number): Geometry => {
     // (the break's rough heart, filling the folds' hollow)
@@ -99,7 +99,8 @@ export function brokenWarden(scale: number, height: number, seed: number, tone =
     .translate(0, -height, 0).rotateX(-Math.PI / 2);
   fallen.computeBoundingBox();
   // (his back sunk a little in the ground he fell on)
-  return { feet, fallen: fallen.translate(0, -fallen.boundingBox!.min.y - 0.07, 0) };
+  const sunk = -fallen.boundingBox!.min.y - 0.07;
+  return { feet, fallen: fallen.translate(0, sunk, 0), eyes: eyes.translate(0, -height, 0).rotateX(-Math.PI / 2).translate(0, sunk, 0) };
 }
 
 /** A pedestal of the order's: a moulded base, a square die with its emblem on its +z face, a moulded cap, `k` times

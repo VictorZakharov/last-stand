@@ -243,7 +243,12 @@ Wardens over the ground as under it, paving in rings about what matters, ivy abo
   pale and clean to its neighbour, so the whole read as cut last year. Once the ruins are built, `centuriesOver` lays one
   weather over every mesh of `ruinStone` where it stands in the world (crust, streaks, damp, moss, lichen, bronze gone
   green), its colours alone. A new piece of the ruins takes it by being in `ruinStone` before that pass. It reads ivy
-  and bronze by how strong their colour is. The caverns are out of the weather and take none. The shapes are old too:
-  the gable's east slope is down (its peak and coping lie in the grass), the gate's drums rounded and crept round, their
-  panels' borders part gone (`WornOptions.lost`), a stone in the walls crept out here and there (`CREPT`), slabs of the
-  court gone with grass in the joints (`grassTufts`, laid after `settleFallen`, so no stone rests on a blade).
+  and bronze by how strong their colour is. The caverns are out of the weather and take none. Grass comes up in the
+  court's joints (`grassTufts`, laid after `settleFallen`, so no stone rests on a blade).
+- **The ruins' damage** (`broken.ts`, #1696; Kenneth, of the first try: "still looks new ... walls need to be damaged, not
+  just weathered"): colour alone read as a new wall with dirt on it. The stair's side walls have fallen in at `BREACHES`
+  (earth and roots behind, their stones settled on the steps under them, the way down left clear to the other side);
+  `standsTo` is how high a wall still stands, which its courses, its mortar bed and its parapet's gaps all follow.
+  `ruinWall` breaks through `brokenThrough`'s knots (stumps and gaps, not one flight of steps), each stone at the edge
+  split on one plane (`knocked`), and takes a `crack` past which the wall leans. The door's own wall stays whole
+  (`lab masonry`). What's broken rolls numbers of its own, so nothing laid after it moves.
