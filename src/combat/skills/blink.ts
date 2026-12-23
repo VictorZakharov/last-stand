@@ -17,7 +17,7 @@ import { kickFov } from '../../core/renderer';
 import { sfx } from '../../core/audio';
 import { additive } from '../../core/materials';
 import { groundHeight } from '../../world/arena';
-import { inObstacle } from '../../world/collision';
+import { inObstacle, staysInYard } from '../../world/collision';
 import { dazeEnemy } from '../damage';
 import { floorPatch, lay } from '../../fx/floorPatch';
 import { rand } from '../../util';
@@ -58,7 +58,8 @@ function crossing(still: number): (u: number) => number {
 
 /**
  * Where he comes out for an aim at `target` from `from`: towards the aim as far as it or his reach, inside the arena,
- * and back along the way from there to the first spot no prop stands on (his own spot at worst).
+ * and back along the way from there to the first spot no prop stands on, nor a piece of the training yard's dressing
+ * (his own spot at worst).
  */
 function landAt(from: Vec3, radius: number, def: Def, target: Vec3): Vec3 {
   const way = new Vec3(target.x - from.x, 0, target.z - from.z);
@@ -68,7 +69,8 @@ function landAt(from: Vec3, radius: number, def: Def, target: Vec3): Vec3 {
   const spot = new Vec3();
   for (let d = reach; d > 0; d -= SEARCH_STEP) {
     spot.set(from.x + way.x * d, 0, from.z + way.z * d);
-    if (Math.hypot(spot.x, spot.z) <= edge && !inObstacle(spot, radius + 0.05)) return spot;
+    if (Math.hypot(spot.x, spot.z) > edge || inObstacle(spot, radius + 0.05)) continue;
+    if (staysInYard(spot.x, spot.z, radius)) return spot;
   }
   return spot.set(from.x, 0, from.z);
 }

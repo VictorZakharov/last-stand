@@ -12,11 +12,27 @@ import type { Player } from '../entities/player';
 import type { Wall } from './wall';
 import type { Relaxed } from './seats';
 import { TRIAL, trialFoe } from '../game/trialState';
+import { yardBinds } from '../game/yardBounds';
 import { TOPS } from './tops';
 
 export function resolveWorld(pos: { x: number; z: number }, radius: number): void {
   resolveProps(pos, radius);
   G.arena.wall.keepIn(pos, radius);
+}
+
+const _down = { x: 0, z: 0 };
+/** the frames a body set down is followed for: pushed off one piece into the next, it was pushed on the frame after
+ *  (behind the yard's bales, the second push alone took him through the fence) */
+const DOWN_FRAMES = 3;
+/** Whether a body of `radius` set down at (x, z) in the training yard (a blink's end, a scarecrow) stays about there:
+ *  pushed by its own radius or more, it was in a piece of the yard's dressing, not against one, and the pieces stand
+ *  along the fence, so the push carried it out through that (#1707). True wherever the yard's fence binds nothing. */
+export function staysInYard(x: number, z: number, radius: number): boolean {
+  if (!yardBinds()) return true;
+  _down.x = x;
+  _down.z = z;
+  for (let frame = 0; frame < DOWN_FRAMES; frame++) resolveWorld(_down, radius);
+  return Math.hypot(_down.x - x, _down.z - z) < radius;
 }
 
 /** A body of `radius` at `pos` pushed off the static obstacles (not the wall). */
