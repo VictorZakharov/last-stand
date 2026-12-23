@@ -130,8 +130,10 @@ export function ruinWall(plan: RuinWallPlan): Geometry {
       // (fallen where the wall's broken line passes under its middle, or where too little is left under it to lie on)
       const lies = under.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(b, end) - Math.max(a, from)), 0);
       const fallen = y0 + COURSE * (0.45 + 0.25 * rng()) > top(mid);
-      const bridged = w && Math.abs(mid - w.x) < w.half + RING.deep + BLOCK && y0 > w.spring;
-      if (fallen || (lies < (end - from) * 0.72 && !bridged)) continue;
+      // (over a window, held by its ring: only while the ring stands whole)
+      const arched = w && top(w.x + w.half) > w.spring + w.half + RING.deep;
+      const bridged = w && arched && Math.abs(mid - w.x) < w.half + RING.deep + BLOCK && y0 > w.spring;
+      if (fallen || (lies < (end - from) * 0.58 && !bridged)) continue;
       held.push([from, end]);
       const gaps = w ? [y0 + 0.01, (y0 + y1) / 2, y1 - 0.01].map((y) => openingAt(w, y, RING.deep)) : [0];
       const wide = Math.max(...gaps), last = y1 > top(mid) - COURSE;

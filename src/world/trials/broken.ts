@@ -82,6 +82,9 @@ export function standsTo(side: number, u: number): number {
 
 /** the earth's colours (shares of the stone's: its own, and where it's wet), and a root's */
 const EARTH = [0.215, 0.17, 0.125] as const, ROOT = [0.3, 0.245, 0.18] as const;
+/** how far the bank reaches past a breach either way and under where its wall still stands (m): a whole stone gone at
+ *  its edge leaves a hole wider than the breach's line, and the sky under the village's ground showed through it */
+const BANK = { past: 0.5, under: 0.6 } as const;
 /** the line down the stair's treads (m at `u`), a little under their edges */
 const treads = (u: number): number => Math.max(-STAIR.steps, -(u / STAIR.tread + 1)) * STAIR.rise + 0.06;
 
@@ -92,9 +95,9 @@ export function earthBank(b: Breach): Geometry {
   type Spot = [number, number, number];
   /** the bank: from under the grass, over a lip, down behind where the wall still stands (`t` along it, `q` down it) */
   const bank = (t: number, q: number): Spot => {
-    const u = b.u + t * b.wide * 1.06, lump = (valueNoise3(u * 2.7, q * 2.4, b.u, 962) - 0.5) * 0.2;
+    const u = b.u + t * (b.wide + BANK.past), lump = (valueNoise3(u * 2.7, q * 2.4, b.u, 962) - 0.5) * 0.2;
     const x = wall + 0.16 - q ** 1.6 * (STAIR.wall + 0.06);
-    return [b.side * (x + lump * (q > 0 && q < 1 ? 0.7 : 0)), q === 0 ? -0.03 : 0.035 * (1 - q) + (standsTo(b.side, u) - 0.12) * q ** 0.8 + lump * 0.25 * q, -u];
+    return [b.side * (x + lump * (q > 0 && q < 1 ? 0.7 : 0)), q === 0 ? -0.03 : 0.035 * (1 - q) + (standsTo(b.side, u) - BANK.under) * q ** 0.8 + lump * 0.25 * q, -u];
   };
   /** the slide: what came down with the stones, heaped against the wall's face on the steps, its toe under them */
   const slide = (t: number, q: number): Spot => {
