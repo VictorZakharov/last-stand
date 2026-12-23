@@ -8,7 +8,7 @@ import { seeThrough } from '../core/seeThrough';
 import { Batch, type ForgeMats } from './forgeKit';
 import { bladeGeometry, layHilt, SWORD } from './forgeTools';
 
-const STEEL = 0xb4bac2, IRON = 0x4a4c52, ASH = 0xb58e62;
+const STEEL = 0x868d96, IRON = 0x4a4c52, ASH = 0xb58e62;
 
 const _x = new Vec3(), _y = new Vec3(), _z = new Vec3(), _m = new Mat4();
 /** The turn that lays a thing's +y along `up` and its +z as near `face` as that lets. */

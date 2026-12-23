@@ -465,7 +465,7 @@ export class SmithLife {
       const tilt = 0.78 * (1 - smooth(clamp(deep / 0.55, 0, 1)));
       up.set(0.12 + Math.sin(stir) * 0.05, Math.cos(tilt), -Math.sin(tilt) + Math.cos(stir * 0.7) * 0.03).normalize();
       // (the point's way: down the tub's middle from over the water)
-      guard.set(x + Math.sin(stir) * 0.03, 0.86 - 0.72 * deep, z + 0.03).addScaledVector(up, BLADE.long);
+      guard.set(x + Math.sin(stir) * 0.03, 0.81 - 0.67 * deep, z + 0.03).addScaledVector(up, BLADE.long);
       blade.still = false;
       blade.to(guard, laid(up, side, this.q), this.dt);
     };

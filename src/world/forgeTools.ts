@@ -8,7 +8,7 @@ import { ANVIL, BELLOWS, BENCH, COAL, FRAME, GRINDSTONE, QUENCH, STOCK, SWORD_RA
 import { clamp, lerp, mulberry } from '../util';
 import { Batch, drawn, type ForgeMats } from './forgeKit';
 
-const IRON = [0x4a4c52, 0x43454b, 0x52555b], BLACK = 0x2c2d31, STEEL = 0xb4bac2, BRIGHT = 0xd2d7dc, BRASS = 0xb08a45, COPPER = 0xa8653f;
+const IRON = [0x4a4c52, 0x43454b, 0x52555b], BLACK = 0x2c2d31, STEEL = 0x868d96, BRIGHT = 0xa3aab2, BRASS = 0xb08a45, COPPER = 0xa8653f;
 const OAK = [0x8a6446, 0x7c583c, 0x956e4e], PALE = [0xb08a62, 0xa27c56], DARK = 0x57402e;
 const LEATHER_DARK = 0x4e3020, HIDE_RED = 0x6b2f22;
 
