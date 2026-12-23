@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { assetProblem, isBinary } from '../standards/assets.mjs';
 import { deadPaths, pathsIn, treeOf } from '../standards/notePaths.mjs';
 import { isNote, MOST, sizeProblem } from '../standards/notesSize.mjs';
-import { readsShaders, reversedSmoothsteps, templateLiterals } from '../standards/shaders.mjs';
+import { readsShaders, reversedSmoothsteps, shaderSwitches, templateLiterals } from '../standards/shaders.mjs';
 import { entryProblems, playerSees, prProblems } from '../standards/whatsNew.mjs';
 
 
@@ -69,6 +69,14 @@ test('shaders: a reversed smoothstep in a shader\'s template is named, on its li
   const found = reversedSmoothsteps('src/engine/looks/x.ts', source);
   assert.deepEqual(found.map((problem) => problem.line), [5, 6]);
   assert.match(found[0].message, /write 1\.0 - smoothstep\(0\.0, 0\.75/);
+});
+
+test('shaders: a switch in a shader is named, one in a comment or in a script\'s own code isn\'t', () => {
+  const source = 'switch (kind) { default: break; }\nconst wgsl = /* wgsl */ `\n  // never a switch (x) {\n' +
+    '  switch (u32(m.draw.z)) {\n    case 1u: { return; }\n    default: {}\n  }\n`;';
+  assert.deepEqual(shaderSwitches('src/engine/looks/x.ts', source).map((problem) => problem.line), [4]);
+  assert.equal(shaderSwitches('src/engine/x.wgsl', 'fn a() { switch b { default: {} } }').length, 1);
+  assert.deepEqual(shaderSwitches('src/ui/x.ts', 'const text = `flip the switch`;'), []);
 });
 
 test('shaders: a .wgsl file is read whole; built and test files aren\'t read', () => {

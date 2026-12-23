@@ -2,9 +2,13 @@
 // black lines and boxes smeared by bloom). Read in `.wgsl` and `.glsl` files whole, and in a script's template
 // literals, where the game writes its shaders; the scripts' own `smoothstep` (the engine API's, defined either way)
 // is left alone. Only edges written as numbers are judged: `1.0 - smoothstep(b, a, x)` is the fix.
+//
+// And no `switch`: Apple's GPUs draw a shader with one in it 6 to 18 times slower at 4 samples a pixel than the same
+// ways picked by an `if` each (docs/agents/tiled-gpu.md; `lab samplecost` on a Mac shows it).
 
 const NUMBER = String.raw`-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?[fh]?`;
 const CALL = new RegExp(String.raw`\bsmoothstep\(\s*(${NUMBER})\s*,\s*(${NUMBER})\s*,`, 'g');
+const SWITCH = /\bswitch\b[^;{}\n]*\{/g;
 
 /** Whether `file` is a shader or a script that may hold one. */
 export function readsShaders(file) {
@@ -79,14 +83,27 @@ function endOfString(source, at) {
   return index + 1;
 }
 
-/** Every reversed `smoothstep` in a file's text, as `{ line, message }`. */
-export function reversedSmoothsteps(file, source) {
+/** A file's shaders, each its text with its comments blanked and where it starts. */
+function shadersIn(file, source) {
   const whole = /\.(wgsl|glsl)$/.test(file);
   const parts = whole ? [{ at: 0, text: source }] : templateLiterals(source);
+  const blanked = (text) => text.replace(/\/\/[^\n]*/g, (comment) => ' '.repeat(comment.length));
+  return parts.map(({ at, text }) => ({ at, text: blanked(text) }));
+}
+
+/** Every `switch` in a file's shaders, as `{ line, message }`. */
+export function shaderSwitches(file, source) {
+  return shadersIn(file, source).flatMap(({ at, text }) => [...text.matchAll(SWITCH)].map((found) => ({
+    line: source.slice(0, at + found.index).split('\n').length,
+    message: 'a switch in a shader: Apple\'s GPUs draw it many times slower at 4 samples a pixel, so pick by an if each',
+  })));
+}
+
+/** Every reversed `smoothstep` in a file's text, as `{ line, message }`. */
+export function reversedSmoothsteps(file, source) {
   const problems = [];
-  for (const part of parts) {
-    const shader = part.text.replace(/\/\/[^\n]*/g, (comment) => ' '.repeat(comment.length));
-    for (const call of shader.matchAll(CALL)) {
+  for (const part of shadersIn(file, source)) {
+    for (const call of part.text.matchAll(CALL)) {
       const low = parseFloat(call[1]);
       const high = parseFloat(call[2]);
       if (low < high) continue;

@@ -137,6 +137,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
   scene is over 1.8 pixels per css px and gets none, as before (a quarter there, under one, got them: 780 by 360
   at 4 samples).
   The engine's 4-sample frame draws no pass at a share of the pixels (the flames are drawn in the scene's own).
+  On Apple's GPUs those 4 samples cost three to four times the frame, for a `switch` in the shader (`tiled-gpu.md`):
+  a change to a level's samples is timed on one too (`tools/lab/MAC.md`).
 - **A blade's pixel is shaded by coordinates held to the blade** (`TUNE.grassHeld`, the blades' `surface_hook`
   in `looks/meadow.ts`): with 4 samples a pixel, a pixel a hair-thin blade covers one sample of is shaded at its
   middle, off the blade, where the blade's coordinates read many widths past its edge and its colour came out
