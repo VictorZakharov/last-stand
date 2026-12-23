@@ -296,7 +296,7 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
     add(moulded(0.68, 0.64, baseLines(0.32, 0.11), { seed: 23, moss: 0.95 }), M.ruinStone, x, 0, z);
     for (let k = 0; k < 4; k++) add(worn(0.68, 0.53, 0.64), M.ruinStone, x, 0.32 + (k + 0.5) * 0.54, z);
     add(moulded(0.68, 0.64, capitalLines(0.24, 0.11), { seed: 24, moss: 0.8, foot: 0.01 }), M.ruinStone, x, 2.48, z);
-    add(emblem(0.1), M.ruinStone, x, 1.4, z + 0.315);
+    add(emblem(0.1), M.ruinStone, x, 1.12, z + 0.315);
   }, { one: true });
   // --- a fallen column by the shrine: its base and stump, its drums lying in a line where it fell ---
   {

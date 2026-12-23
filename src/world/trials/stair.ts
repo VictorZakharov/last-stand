@@ -310,7 +310,7 @@ export function driftMist(mist: readonly Node[], t: number): void {
 const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** the lantern hung over the ground: how far its arm reaches out (m), and its size against the chamber's own */
-const HUNG = { reach: 0.42, size: 1.12 } as const;
+const HUNG = { reach: 0.4, size: 0.95 } as const;
 
 /** A lantern on its iron arm, hung at (x, y, z) in `parent`, its arm out along +z turned by `turn`: the one the
  *  keepers hung in the tunnel and on the island's rim (`lantern.ts`); its panes, for its light. */
