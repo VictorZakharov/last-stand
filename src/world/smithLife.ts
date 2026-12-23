@@ -666,7 +666,7 @@ export class SmithLife {
     brow.copy(at);
     yield* this.act(0.5, (s) => {
       const k = smooth(s);
-      this.mine(-0.52, 0.98 + 0.05 * Math.sin(s * 9), 0.26, side);
+      this.mine(-0.4, 1.0 + 0.04 * Math.sin(s * 9), 0.24, side);
       at.lerpVectors(brow, side, k).add(this.mineWay(-0.14 * Math.sin(s * Math.PI), 0, 0.12 * Math.sin(s * Math.PI)));
       this.nod = 0.12 * (1 - k);
       ahead(0.35 * (1 - k));
