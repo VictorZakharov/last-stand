@@ -13,6 +13,7 @@ import { emoteLips } from './emoteLips';
 import { toGroup } from '../../../src/entities/models/head';
 import { shot as roomShot } from './decorShots';
 import { segmentDistance } from './geometry';
+import { HOME_WORDWATCH } from '../../../src/data/houses/home';
 import { G } from '../../../src/state';
 import { putAway, setTraceConsent, traceConsent } from '../../../src/perf/consent';
 import { FAMILIES } from '../../../src/data/wordwatch';
@@ -149,11 +150,12 @@ function checkDeals(canary: boolean, problems: string[]): void {
 
 // Count the visible quads in the merged print, independently of the live
 // deal. A forgotten set of backs under the deal must fail this check too.
-function checkTable(playing: boolean, problems: string[], canary = false): void {
+function checkTable(playing: boolean, problems: string[], when: string, canary = false): void {
   const room = builtRoom(watchRoom()).group;
   const furniture = watchRoom() === 'home' ? homeSetKept().backs : undefined;
+  let backs = 0, faces = 0;
   const visible = () => {
-    let backs = 0, faces = 0;
+    backs = faces = 0;
     room.traverseVisible(node => {
       // The home set batches two base slabs and three boxes per card.
       if (node === furniture) {
@@ -169,7 +171,10 @@ function checkTable(playing: boolean, problems: string[], canary = false): void 
     });
     return playing ? faces === 25 && !backs : backs === 25 && !faces;
   };
-  if (!visible()) problems.push(playing ? 'Wrong live Wordwatch cards' : 'Expected 25 face-down cards only');
+  if (!visible()) {
+    problems.push(`${when}: ${playing ? 'wrong live Wordwatch cards' : 'expected 25 face-down cards only'}, `
+      + `${backs} backs and ${faces} faces shown`);
+  }
   if (canary) {
     const mesh = furniture ?? room.getObjectByName('Wordwatch backs')!;
     mesh.visible = false;
@@ -248,7 +253,7 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
     putAway();
     if (!options.service) {
       await take(16);
-      checkTable(false, problems, options.canary);
+      checkTable(false, problems, 'before the deal', options.canary);
       if (!options.film) moments.push(shot(lab, 'wordwatch-idle', [], {
         room: { at: new Vec3(-3.2, .67, -1.6), from: new Vec3(1, .82, .58), distance: 1.94, fov: 48 },
         overhead: { at: new Vec3(-3.2, .76, -1.6), from: new Vec3(0, 1, .01), distance: 1.35, fov: 46 },
@@ -260,7 +265,7 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
     if (home && !options.film) moments.push(chairShot(lab, true));
     if (!await loadCardSounds()) problems.push('Wordwatch card recordings did not decode');
     if (cues.some(c => c !== 'hover')) problems.push('Card cue before a pick');
-    checkTable(true, problems);
+    checkTable(true, problems, 'dealt');
     if (options.service) {
       const keep = builtRoom('tavern').tavern?.()!;
       const here = () => keep.cupState();
@@ -681,7 +686,7 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
     part('leave').click();
 
   }
-  checkTable(false, problems);
+  checkTable(false, problems, 'after leaving');
   return { text: watchRoom() + ' · Checked 2–8 seats, private views, turns, two Wisp picks and all six reactions.\n' + reaches.join('\n'), problems, moments };
 }
 
@@ -722,8 +727,9 @@ function chairShot(lab: Lab, seated: boolean): Pictured {
 
 async function findSet(lab: Lab) {
   await goInto(lab, 'home');
-  const x = 0, z = 4;
-  writeHome({ wordwatch: { x, z, turn: 0 } });
+  // (as a new home has it: laid at a spot of the lab's own it stood in the War Table)
+  writeHome({});
+  const { x, z } = HOME_WORDWATCH;
   const item = villageObject('homeWordwatch')!;
   if (item.away?.() || !selectWatch(true)) throw Error('Home table unavailable');
   if (item.at[0] !== x || item.at[1] !== z) throw Error('Home table away from its spot');
