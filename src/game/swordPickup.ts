@@ -35,6 +35,8 @@ import { leaveRoom, lockRoom, placeHero, roomHere } from './rooms';
 const HEARD = { all: 4, none: 24 };
 /** how near a hero stands to be waited for (m): by the men, and before the donkey */
 const WAY = { man: 0.95, donkey: 0.95 };
+/** how long they wait for a hero who won't move before they go on and shoulder past (s) */
+const PATIENCE = 6;
 /** the hero seen out of the shop: how long after he's told (s), and where he's stood before its door (its own frame) */
 const SEEN_OUT = { after: 3, at: { x: -1.75, z: 2.5 } };
 
@@ -79,6 +81,12 @@ function run({ donkey, cart, crate, odo: figure }: Crew, at: Forge, smith: Smith
   const words = { odo: new SaidOverhead(over(figure)), smith: new SaidOverhead(over(smith)), within: new SaidOverhead(() => (roomHere() === 'merchant' ? G.arena.rooms.merchant?.odo?.()?.joints.head.getWorldPosition(v).setY(v.y + 0.42) ?? null : null)) };
   // --- his shop: nobody left in it ---
   let told = 0;
+  const waited = { donkey: 0, man: 0 };
+  /** `who` waits for a hero in the way (`met`), as long as patience lasts, and begins again once the way was clear a while */
+  const waits = (who: keyof typeof waited, met: boolean, dt: number): boolean => {
+    waited[who] = met ? waited[who] + dt : Math.max(0, waited[who] - dt * 2);
+    return met && waited[who] < PATIENCE;
+  };
   const mayLeave = (): boolean => {
     if (roomHere() !== 'merchant') { told = 0; return !offDuty('odo'); }
     if (odoTrading() || offDuty('odo')) return false;
@@ -131,9 +139,9 @@ function run({ donkey, cart, crate, odo: figure }: Crew, at: Forge, smith: Smith
       const heroHere = !G.arena.room;
       // (whoever stands before them is waited for; a hero come by is looked at)
       const ahead = team.spot(0, team.speed < 0 ? CART.tail - 0.6 : 1.55, v);
-      team.blocked = heroHere && Math.hypot(hero.x - ahead.x, hero.z - ahead.z) < WAY.donkey;
+      team.blocked = waits('donkey', heroHere && Math.hypot(hero.x - ahead.x, hero.z - ahead.z) < WAY.donkey, dt);
       const off = Math.hypot(hero.x - odo.at.x, hero.z - odo.at.z);
-      odo.blocked = heroHere && off < WAY.man ? hero : null;
+      odo.blocked = waits('man', heroHere && off < WAY.man, dt) ? hero : null;
       odo.guest = heroHere && off < 3.2 ? v.set(hero.x, 1.55, hero.z).clone() : null;
       const by = team.spot(0, 0.8, v), apart = Math.hypot(hero.x - by.x, hero.z - by.z);
       pickup.guest = heroHere && apart < 5 ? new Vec3(hero.x, 1.5, hero.z) : null;
