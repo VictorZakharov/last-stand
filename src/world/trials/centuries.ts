@@ -12,7 +12,7 @@ import { mulberry, TAU } from '../../util';
 import { ivy, soup } from './orderStone';
 
 /** the crust's and the clean stone's shares of the stone's colour, and the greens and the lichen laid on it */
-const CRUST = [0.3, 0.31, 0.3] as const, CLEAN = [0.74, 0.73, 0.69] as const;
+const CRUST = [0.38, 0.39, 0.375] as const, CLEAN = [0.8, 0.79, 0.75] as const;
 const GREEN = [0.2, 0.26, 0.1] as const, LICHEN = [0.92, 0.9, 0.7] as const, VERDIGRIS = [0.34, 0.62, 0.5] as const;
 /** how far up from the ground its damp climbs (m), how much of it is on the walls sunk under the ground, and how much of the bronze has gone green at the least and the most */
 const DAMP = 0.7, SUNK = 0.3, GONE_GREEN = [0.35, 0.95] as const;
