@@ -4,6 +4,8 @@
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { gpuLost } from './gpuLost.mjs';
+import { gpuRuns } from './gpuRuns.mjs';
 import { gpuHeld, gpuUse, shaderCodes } from './gpuScripts.mjs';
 import { passTargets } from './gpuPassTargets.mjs';
 import { heardFirst } from './inputScripts.mjs';
@@ -35,6 +37,9 @@ function gpuArgs() {
   // is an interruption, "did you start with sound? its annoying"; the page's audio still runs, its cost measured)
   const args = ['--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-domain-blocking-for-3d-apis'];
   if (angle) args.unshift(`--use-angle=${angle}`);
+  // (GitHub's Macs are virtual machines, slow to compile the game's shaders: Chrome took its GPU process for hung
+  // and ended it, and the page's engine lost its device mid-boot)
+  if (process.platform === 'darwin') args.push('--disable-gpu-watchdog');
   return args;
 }
 
@@ -315,4 +320,4 @@ export function freshStorage() {
 }
 
 export const PAGE_SCRIPTS = [noCapture, heardFirst, labClock, seededRandom, freshStorage, capesHere, shaderCodes, gpuUse, gpuHeld,
-  passTargets];
+  passTargets, gpuLost, gpuRuns];

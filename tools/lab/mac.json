@@ -1,0 +1,7 @@
+[
+  { "name": "samples", "args": "samplecost", "tries": 1 },
+  { "name": "village-day", "args": "passes --village --at=20.3,-10 --hour 14 --level verylow --boot verylow --screen 960x540@2" },
+  { "name": "village-night", "args": "passes --village --at=-5.8,7.3 --hour 0 --level verylow --boot verylow --screen 960x540@2" },
+  { "name": "crypt", "args": "passes --biome crypt --level verylow --boot verylow --screen 960x540@2" },
+  { "name": "village-high", "args": "passes --village --at=20.3,-10 --hour 14 --level high --boot high --screen 960x540@2" }
+]

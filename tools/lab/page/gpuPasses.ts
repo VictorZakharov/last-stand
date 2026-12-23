@@ -20,7 +20,9 @@ import { gpuParts, gpuPartsLines, type GpuParts } from '../../../src/perf/gpuPar
 import { frameParts, type ScenePart } from '../../../src/perf/sceneParts';
 import { setTraceConsent } from '../../../src/perf/consent';
 import { QUALITY } from '../../../src/data/quality';
-import { costInTurns, drawnWhole, medianOf, sure, timedRenders, TURNS } from './gpuTurns';
+import {
+  costInTurns, drawnWhole, fenced, fencedByPage, fencedPasses, medianOf, sure, timedRenders, TURNS,
+} from './gpuTurns';
 import { standAt, VILLAGE_FACING } from './draws';
 import { goInto, standAt as standInRoom } from './decorStand';
 import { moreMayStand } from './crowdTimes';
@@ -141,7 +143,8 @@ async function turnLines(head: string, wanted: ScenePart[]): Promise<string[]> {
       const cost = await costInTurns(part.change, render, TURNS);
       if (!cost) continue;
       const said = sure(cost) ? '' : ', not told apart from nothing';
-      lines.push(`    ${part.name}: ${cost.takes.toFixed(2)} ± ${cost.error.toFixed(2)} ms${said}`);
+      const sides = fenced() ? ` (${cost.on.toFixed(1)} with, ${cost.off.toFixed(1)} without)` : '';
+      lines.push(`    ${part.name}: ${cost.takes.toFixed(2)} ± ${cost.error.toFixed(2)} ms${sides}${said}`);
     } finally {
       part.restore?.();
       await drawnWhole(render);
@@ -211,6 +214,8 @@ export async function gpuPasses(lab: Lab, command: PassesCommand): Promise<Repor
   G.paused = command.paused === true;
   const drawing = lab.drawing;
   lab.drawing = true;
+  // (a boot's watch on each pass is a wait a pass: off while the frame is timed whole)
+  if (window.__labGpuWatch) window.__labGpuWatch.on = false;
   await steadyLight(lab);
   lab.drawing = drawing;
   // (pictured as the browser shows it: an A/B's sides compared pixel by pixel, a cost cut keeping the look)
@@ -229,8 +234,12 @@ export async function gpuPasses(lab: Lab, command: PassesCommand): Promise<Repor
     }
     lines.push(`  lit by ${RUST.bridge?.levels.plainNow ? 'the plain levels\' own shaders' : 'the whole shaders'}`);
     const whole = medianOf(await timedRenders(render, command.frames ?? FRAMES));
-    const found = await gpuParts(render, browserFrame);
-    if (!found || !(whole > 0)) {
+    const found = fenced() ? null : await gpuParts(render, browserFrame);
+    if (fenced() && whole > 0) {
+      lines.push(`  the frame as it is: ${whole.toFixed(2)} ms by the GPU's fence (the browser gives no timestamps, so `
+        + `only its passes' own)${fencedByPage() ? '; most of it the page\'s own work' : ''}`);
+      for (const { name, ms } of await fencedPasses(render)) lines.push(`    ${name}: ${ms.toFixed(2)} ms`);
+    } else if (!found || !(whole > 0)) {
       problems.push('nothing was timed: the engine\'s GPU clock gave no times');
     } else {
       if (command.device) lines.push(deviceLine(command.device, whole));

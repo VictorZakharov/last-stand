@@ -99,9 +99,15 @@ export async function runTrace(options) {
   }
   const where = settings(options);
   if (options.list) {
-    const query = new URLSearchParams({ limit: '100', ...(options.build ? { build: options.build } : {}) });
+    const query = new URLSearchParams({
+      // (a search reads every trace kept, as many as the service gives at once)
+      limit: options.find ? '500' : '100',
+      ...(options.build ? { build: options.build } : {}),
+      ...(options.find ? { q: options.find } : {}),
+    });
     const { traces, total } = await (await get(`/traces?${query}`, where)).json();
-    console.log(`${total} traces kept${options.build ? ` from ${options.build}` : ''}, newest first:`);
+    const asked = `${options.build ? ` from ${options.build}` : ''}${options.find ? ` with "${options.find}"` : ''}`;
+    console.log(`${total} traces kept${asked}, newest first:`);
     for (const t of traces) console.log(`  ${listLine(t)}`);
     return 0;
   }

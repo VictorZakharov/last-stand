@@ -76,6 +76,9 @@ interface LabClock {
 declare global {
   interface Window {
     __labClock: LabClock;
+    /** each pass sent to the GPU by itself and timed by its fence while `on`, what each took by its label
+     *  (node/gpuLost.mjs); none without WebGPU */
+    __labGpuWatch?: { on: boolean; asked: boolean; took: Map<string, number[]> };
     /** starts the page's seeded `Math.random` again (`tools/lab/node/browser.mjs`) */
     __labSeed: (seed: number) => void;
     __labOwnDraws: <R>(play: () => R) => R;

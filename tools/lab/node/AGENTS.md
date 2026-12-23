@@ -50,6 +50,8 @@ end touch the same lines and conflict (`npm run check:sorted` holds the order; t
   joining (`coopOpen`'s `extra`): the lab seeds every page's alike, and two that opened in one step drew one link
   id, the room seating them both in one slot. `relayLoad.mjs` replays a phase's messages through the real relay in
   a process of its own, `ws` taken from `server/relay`'s packages as it runs, so `lab:test` needs none of them.
+- `gpuLost.mjs`, `gpuRuns.mjs`, `sampleCost.mjs`: what reads an Apple GPU, which gives no timestamps: each pass and each
+  run of the scene's draws sent and waited for alone, and 4 samples' cost with no game booted: [`MAC.md`](../MAC.md).
 - `gpuPassTargets.mjs`: the page script behind `passes --targets`: each render pass a frame begins, by its targets'
   size, format, samples, load and store, noted only while a measure asks (`page/passTargets.ts`).
 - `gpuScripts.mjs`: the page scripts that watch the page's WebGPU devices, each serialized into the page (`PAGE_SCRIPTS`):

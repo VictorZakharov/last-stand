@@ -15,4 +15,6 @@ The one ruleset before them (the owner bypassing it in PR mode, a "bypass rules"
 
 A second ruleset keeps `gh-pages` from being deleted or force-pushed (the deploy only adds commits to it). A collaborator's push there is overwritten by the next deploy, and the live site is the deploy's upload, not the branch.
 
+`workflows/lab-mac.yml` runs lab commands on GitHub's macOS machines (a real Apple GPU) for a push to a branch named `lab-mac/...`, and for nothing else (`tools/lab/MAC.md`).
+
 The workflows' token is read-only by default and can't approve PRs; no workflow holds a secret, and an environment that ever holds one is restricted to `main` (`github-pages` is). A collaborator's branch can add a workflow that runs on its own push, so an unrestricted environment's secret is any collaborator's to read. Each collaborator's PR is also built by Dokci on every push without an approval (`.dokci/AGENTS.md`): only people trusted for that become collaborators, after contributing from a fork. Adding one is an invite with Write, nothing per person; a collaborator no longer needs a line in `.dokci/project.yaml`'s `trustedAuthors`.
