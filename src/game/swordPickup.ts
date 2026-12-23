@@ -49,8 +49,8 @@ const SEEN_OUT = { after: 3, at: { x: -1.75, z: 2.5 } };
 const ASIDE = { x: 1.25, z: 0.75 };
 /** what Odo's counter says while he's at it */
 const BUSY = { out: 'Out fetching his swords', back: 'Busy with his swords. Just a moment' };
-/** near enough to see the forge's stack of crates (m) */
-const SEES_STACK = 42;
+/** near enough to notice a crate come back on the forge's stack (m) */
+const SEES_STACK = 22;
 
 interface Crew { donkey: Donkey; cart: Cart; crates: [Crate, Crate]; lowest: Crate; odo: OdoOut }
 
