@@ -88,9 +88,10 @@ function wearKept(panel: { w: number; h: number }, x: number, y: number): number
 function block(w: number, h: number, d: number, seed: number, texel: number, opts: WornOptions = {}): Geometry {
   const rng = mulberry(seed * 104729 + 7);
   const panel = opts.panel;
-  const every = panel ? PANEL.row : ROW.every, most = panel ? PANEL.most : ROW.most;
-  const rows = (size: number): number => Math.max(ROW.least, Math.min(most, Math.round(size / every)));
-  let g = shapes.box(w, h, d, rows(w), rows(h), rows(d));
+  // (finer across a dressed panel's face alone, not through its depth)
+  const rows = (size: number, fine: boolean): number =>
+    Math.max(ROW.least, Math.min(fine ? PANEL.most : ROW.most, Math.round(size / (fine ? PANEL.row : ROW.every))));
+  let g = shapes.box(w, h, d, rows(w, !!panel), rows(h, !!panel), rows(d, false));
   g.deleteAttribute('normal');
   g.deleteAttribute('uv');
   g = mergeVertices(g);

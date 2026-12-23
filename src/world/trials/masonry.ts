@@ -79,7 +79,9 @@ export const outlineOf = (sides: Sides): FacePoint[] => [...sides.a, ...[...side
 
 /** How a stone is drawn: its seed, its depth from the face back (m: past the face where it stands proud), its wear and
  *  tint (`dressedBlock`'s), its edge's rounding (m). */
-export interface StoneLook { seed: number; deep: number; proud?: number; wear: number; tint: number; round?: number }
+export interface StoneLook { seed: number; deep: number; proud?: number; wear: number; tint: number; round?: number;
+  /** a row of its faces every so many metres (`dressedBlock`'s own otherwise): coarser for a wall seen from further off */
+  spacing?: number }
 
 /**
  * A stone drawn from its sides on a wall's face: a dressed block of its size, every point laid from the block's
@@ -98,7 +100,7 @@ export function laidStone(sides: Sides, look: StoneLook, face: number, back: 1 |
       const u = v.x / blockW + 0.5, t = v.y / blockH + 0.5, s = v.z / deep + 0.5;
       const p = along(a, t), q = along(b, t);
       v.set(p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u, face + back * (-proud + s * deep));
-    }, look.round);
+    }, look.round, look.spacing);
 }
 
 /** A wall's mortar: its joint (m), how far back from the face it stands (m), its grey. */

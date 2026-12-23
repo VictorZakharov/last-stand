@@ -4,13 +4,15 @@
 // back. The same carving at another scale: his folds, his hood's dark and his sword are the giants' own.
 import { floats, type Geometry } from '../../engine/api/index.ts';
 import { weatheredBoulder } from './boulders';
-import { aged, baseLines, capitalLines, emblem, joinStone, moulded } from './orderStone';
+import { aged, baseLines, capitalLines, emblem, joinStone, moulded, thinned } from './orderStone';
 import { WARDEN_POSES, wardenParts } from './wardenStatue';
 
 /** the carving's own foot, over its plinth (its units: some 34 to his hood's peak) */
 const FOOT = 4;
 /** how much larger his eyes are drawn than the giants' */
 const EYES = 1.9;
+/** the finest his carving is kept, at his size (m) */
+const FINE = 0.02;
 /** the pedestal under him: its die's side, its whole height, its base's and its cap's heights (m) */
 export const PEDESTAL_STONE = { side: 0.86, high: 0.62, base: 0.2, cap: 0.13 } as const;
 
@@ -26,7 +28,7 @@ function carved(g: Geometry, scale: number, seed: number, tone: number): Geometr
     c.setXYZ(i, k, k, k);
   }
   flat.translate(0, -FOOT, 0).scale(scale, scale, scale);
-  return aged(flat, { seed, tone, moss: 0.35, foot: 0.25 });
+  return aged(thinned(flat, FINE), { seed, tone, moss: 0.35, foot: 0.25 });
 }
 
 /** Warden `k` (0 whole, 1 bowed over his broken blade) at `scale` of the carving, his feet at 0, facing +z; his eyes

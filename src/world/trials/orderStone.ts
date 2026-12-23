@@ -239,6 +239,33 @@ export function joinStone(parts: Geometry[]): Geometry {
 /** a leaf's greens, as shares of the stone's colour (dark in the shade to pale on the light side) */
 const LEAF = [[0.2, 0.34, 0.1], [0.3, 0.5, 0.14], [0.44, 0.62, 0.2], [0.52, 0.42, 0.16]] as const;
 
+/** `g` (unindexed) with its points gathered to the first met in each cell of `cell` m and the triangles that leaves flat
+ *  let go, its corners' normals and shades kept: a giant's carving at a man's size, whose folds and fingers were
+ *  triangles smaller than a pixel. */
+export function thinned(g: Geometry, cell: number): Geometry {
+  const p = g.attributes.position, met = new Map<string, number>(), first: number[] = [], keep: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v / cell)).join();
+    const at = met.get(key) ?? i;
+    if (at === i) met.set(key, i);
+    first.push(at);
+  }
+  for (let i = 0; i + 2 < p.count; i += 3) {
+    const [a, b, c] = [first[i], first[i + 1], first[i + 2]];
+    if (a !== b && b !== c && c !== a) keep.push(i, i + 1, i + 2);
+  }
+  const out = new Geometry();
+  for (const name of Object.keys(g.attributes)) {
+    const { array, itemSize } = g.attributes[name], data = new Float32Array(keep.length * itemSize);
+    keep.forEach((from, to) => {
+      const at = name === 'position' ? first[from] : from;
+      for (let k = 0; k < itemSize; k++) data[to * itemSize + k] = array[at * itemSize + k];
+    });
+    out.setAttribute(name, floats(data, itemSize));
+  }
+  return out;
+}
+
 /**
  * Ivy grown over a wall's face (the plane z 0 facing +z, its foot at 0): `strands` runners from the points `from`
  * gives, each climbing `up` (1) or hanging (-1), wandering, its leaves small folded pairs of triangles turned out of
