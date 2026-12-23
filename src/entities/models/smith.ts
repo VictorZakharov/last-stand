@@ -182,13 +182,13 @@ export function* smithSteps(): Generator<void, Smith, undefined> {
     }
     off.subVectors(wrist, g.at).applyQuaternion(back);
     if (a.laid && dt > 0) {
-      const gap = off.distanceTo(a.lay), most = SHIFT * dt;
-      if (gap > most) {
-        off.sub(a.lay).multiplyScalar(most / gap).add(a.lay);
-        wrist.copy(g.at).add(at.copy(off).applyQuaternion(turn));
-        bend();
-        hold(a.h, g.dir, g.r);
-      }
+      // (half the way there from last frame's, and no faster than a hand shifts: near a turn where one hold is as good as
+      // the next, the solve went to and fro between them, a frame each)
+      const gap = off.distanceTo(a.lay);
+      off.lerpVectors(a.lay, off, Math.min(0.5, (SHIFT * dt) / Math.max(1e-6, gap)));
+      wrist.copy(g.at).add(at.copy(off).applyQuaternion(turn));
+      bend();
+      hold(a.h, g.dir, g.r);
     }
     a.lay.copy(off);
     a.laid = true;
