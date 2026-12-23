@@ -61,7 +61,7 @@ export interface DerivedStats {
 }
 
 /** a hero's stats in the fight: his gear's, and the share every hit of his is raised by past them (Bramblebite Bitter,
- *  entities/player.ts) */
+ *  a crossbow's weight, entities/player.ts) */
 export type FightStats = DerivedStats & { damageMore?: number };
 
 // ---------------------------------------------------------------------------

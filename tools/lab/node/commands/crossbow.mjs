@@ -5,13 +5,13 @@ import { asText, problemsIn } from '../commandKit.mjs';
 import { labError } from '../errors.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
-const PARTS = ['bar', 'tap', 'damage'];
+const PARTS = ['bar', 'tap', 'weight', 'damage'];
 
 /** `lab crossbow`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
   summary: 'the ranger\'s crossbow and its own skills (#1685): the bar it brings from a saved bow\'s and the bow\'s bar '
-    + 'back after it, each shot at full power on a tap, and what Powderhead and Rattlebox deal a second beside '
-    + 'Briarflight and Hailfletch at one foe and a pack (`--parts bar,tap,damage`; `--film powderhead`: its cast at 30 '
+    + 'back after it, each shot at full power on a tap, the walk and the hits its weight changes, and what Powderhead and Rattlebox deal a second beside '
+    + 'Briarflight and Hailfletch at one foe and a pack (`--parts bar,tap,weight,damage`; `--film powderhead`: its cast at 30 '
     + 'fps in `out/crossbow-film`; `--canary`: the bow\'s skills left on the crossbow\'s bar)',
   help: 'the ranger\'s crossbow (--class ranger): its bar against the bow\'s, its shots tapped, and its own skills\' '
     + 'damage beside the bow\'s on the same keys',

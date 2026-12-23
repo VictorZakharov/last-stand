@@ -71,8 +71,8 @@ export const STYLE_NOTES: Record<string, StyleNote> = {
   crossbow: {
     name: 'Crossbow',
     how: 'Every shot is at full power on a tap, with a longer reload after it. Powderhead and Rattlebox take the places of Briarflight and Hailfletch.',
-    strengths: ['No draw to hold: tap and it strikes its hardest.', 'Powderhead blasts a whole pack.', 'You can walk while Rattlebox fires.'],
-    weaknesses: ['Long reloads between single shots.', 'Rattlebox strikes only the first foe in its way.'],
+    strengths: ['No draw to hold: tap and it strikes its hardest.', 'Every hit lands 3% harder than a bow\'s.', 'Powderhead blasts a whole pack.', 'You can walk while Rattlebox fires.'],
+    weaknesses: ['Long reloads between single shots.', 'It is heavy: you walk 3% slower.', 'Rattlebox strikes only the first foe in its way.'],
   },
   shield: {
     name: 'Weapon and shield',

@@ -31,7 +31,7 @@ import { headFor, headOfPreset, presetOfHead } from './models/head';
 import { hairColour, type HeroLook } from '../data/heroLooks';
 import { SKILL_IMPLS } from '../combat/skills/index';
 import type { ChannelSkill, SkillImpl } from '../combat/skills/types';
-import { rangerShot } from '../data/classes/ranger';
+import { rangerShot, weightOf } from '../data/classes/ranger';
 import { computeStats, gearOf } from '../loot/items';
 import { hollisMoveBonus } from '../game/hollisQuest';
 import { challengeEnergyBonus } from '../game/challengeReward';
@@ -793,6 +793,10 @@ export class Player {
     this.stats = computeStats(this.cls.base, this.gearless ? {} : equipped);
     // (Hollis's circlet, found by any hero: +2% pace, every hero, forever: game/hollisQuest.ts)
     if (!this.gearless) this.stats.moveSpeed *= 1 + hollisMoveBonus();
+    // (a crossbow is heavier than a bow: data/classes/ranger.ts)
+    const weight = weightOf(this.gearless ? null : equipped.weapon?.base);
+    this.stats.moveSpeed *= weight.pace;
+    this.stats.damageMore = weight.damage;
     // The Marshal's Medallion charges once per distinct challenge across the slot.
     if (!this.gearless) this.stats.maxEnergy *= 1 + challengeEnergyBonus();
     // (the tavern's ale, drunk before the run: his own hero's life's most a share more, game/aleBoost.ts)
@@ -801,7 +805,7 @@ export class Player {
     // of every hit, multiplied on what his gear adds: combat/damage.ts)
     if (this.local) {
       this.stats.moveSpeed *= aleSpeedShare();
-      this.stats.damageMore = aleDamageShare();
+      this.stats.damageMore *= aleDamageShare();
     }
     this.gear = gearOf(this.cls, equipped);
     this.fitToGear();

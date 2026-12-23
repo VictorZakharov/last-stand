@@ -5,9 +5,19 @@ import type { ClassDef, SkillDef } from '../../types.ts';
 
 const bows = ['Hunting Bow', 'Recurve Bow', 'Longbow', 'Hornback Bow', 'Ironbound Flatbow', 'Thornglass Bow', 'Bronzerib Recurve', 'Gloamgold Bow', 'Crossbow', 'Ember Bow'];
 
+/** What a weapon's weight does to its hero: his walk's speed and every hit's damage, as shares of a bow's (from
+ *  Kenneth, of the crossbow: "very very slightly slower... since crossbow is heavier", its damage as slightly higher
+ *  "to counter slower speed"). */
+export const WEAPON_WEIGHT: Partial<Record<string, { pace: number; damage: number }>> = {
+  Crossbow: { pace: 0.97, damage: 1.03 },
+};
+
+const EVEN = { pace: 1, damage: 1 };
+export const weightOf = (weapon: string | null | undefined): { pace: number; damage: number } => (weapon && WEAPON_WEIGHT[weapon]) || EVEN;
+
 // Keep the same key and skill id, including on a partner's replay. Only the basic attack changes.
 export const bowTraits: Partial<Record<string, string>> = {
-  Crossbow: 'Nockshot fires at full power on a tap. Longer reload.',
+  Crossbow: 'Nockshot fires at full power on a tap. Longer reload. Heavy: you walk 3% slower and hit 3% harder.',
   'Ember Bow': 'A fully drawn Nockshot burns its target for 2 seconds.',
 };
 

@@ -14,11 +14,14 @@ import { saveKey } from '../../../src/loot/saveSlots';
 import { PIPELINES_ASKED } from '../../../src/engine/pipelinesAside';
 import { SKILL_KEYS } from '../../../src/loot/loadout';
 import { clearFloaters } from '../../../src/ui/floaters';
+import { WEAPON_WEIGHT } from '../../../src/data/classes/ranger';
+import { damageScale } from '../../../src/combat/damage';
+import { computeStats, makeItem } from '../../../src/loot/items';
 import { laneClear } from './lanes';
 import { bindKnown } from './cast';
 
 export interface CrossbowOptions {
-  parts: ('bar' | 'damage' | 'tap')[];
+  parts: ('bar' | 'damage' | 'tap' | 'weight')[];
   /** the crossbow's skill whose pair alone is weighed, by its `impl` (both by default) */
   skill?: string;
   /** the skills' casts filmed instead, by their `impl` */
@@ -54,6 +57,10 @@ const press = (key: SkillKey): Frame => (key === 'mouse0' ? { m0: true } : key =
 
 async function stand(lab: Lab, weapon: string, view: ViewMode, at = SPOT): Promise<void> {
   await lab.setup({ at, facing: FACING * 180 / Math.PI, view, nocked: true, gear: 'twoHanded', weapon });
+  // (put on as the player puts it on, a plain one: the set-up only shows it in hand, and its weight is in the stats
+  // made from what is worn; without this both weapons walked and hit the same)
+  const hero = G.player, plain = makeItem({ slot: 'weapon', base: weapon, rarity: 'common', ilvl: 1, cls: hero.cls });
+  hero.recomputeStats({ ...hero.equipped, weapon: { ...plain, stats: {} } });
 }
 
 /** The foes held still round `middle`, every hit on them told. */
@@ -128,6 +135,26 @@ async function tapPart(lab: Lab, lines: string[], problems: string[]): Promise<v
     lines.push(`${impl} tapped: ${shot ? `leaves after ${(shot.at * frameTime()).toFixed(2)} s at ${Math.round(shot.power * 100)}% power` : 'never left'}`);
     if (!shot || shot.power < 0.99 || shot.at * frameTime() > 0.32) problems.push(`${impl} tapped on a crossbow isn't a full-power shot at once`);
   }
+}
+
+/** The walk and the hits of each weapon, as shares of what the hero's items alone give him. */
+async function weightPart(lab: Lab, lines: string[], problems: string[]): Promise<void> {
+  const read = async (weapon: string): Promise<{ pace: number; damage: number }> => {
+    await stand(lab, weapon, 'top', openSpot());
+    const hero = G.player, items = computeStats(hero.cls.base, hero.equipped);
+    // (up to speed first, then a second's way)
+    await lab.step(40, () => ({ keys: ['d'] }));
+    const from = hero.pos.clone(), frames = Math.round(1 / frameTime());
+    await lab.step(frames, () => ({ keys: ['d'] }));
+    const speed = hero.pos.distanceTo(from) / (frames * frameTime());
+    return { pace: speed / items.moveSpeed, damage: damageScale(hero.stats, ['physical']) / damageScale(items, ['physical']) };
+  };
+  const bow = await read('Hunting Bow'), cross = await read('Crossbow');
+  const pace = cross.pace / bow.pace, damage = cross.damage / bow.damage, meant = WEAPON_WEIGHT.Crossbow!;
+  lines.push(`weight: a crossbow's walk ${pace.toFixed(3)} of a bow's, its hits ${damage.toFixed(3)}`);
+  if (!(bow.pace > 0.5)) problems.push('the hero never walked (measured nothing)');
+  if (Math.abs(pace - meant.pace) > 0.01) problems.push(`a crossbow's walk is ${pace.toFixed(3)} of a bow's, not ${meant.pace}`);
+  if (Math.abs(damage - meant.damage) > 0.001) problems.push(`a crossbow's hits are ${damage.toFixed(3)} of a bow's, not ${meant.damage}`);
 }
 
 /** A bow's bar with his own changes, saved: what the crossbow's bar holds the first time, and the bow's after it. */
@@ -315,6 +342,7 @@ export async function crossbowSkills(lab: Lab, options: CrossbowOptions): Promis
   else {
     if (options.parts.includes('bar')) await barPart(lab, options.canary, lines, problems);
     if (options.parts.includes('tap')) await tapPart(lab, lines, problems);
+    if (options.parts.includes('weight')) await weightPart(lab, lines, problems);
     if (options.parts.includes('damage')) await damagePart(lab, options.skill, lines, problems);
   }
   return { text: lines.join('\n'), problems };
