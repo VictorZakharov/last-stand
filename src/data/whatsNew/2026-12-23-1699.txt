@@ -1,0 +1,1 @@
+A warning if your browser can't save, and Odo plays chess again
