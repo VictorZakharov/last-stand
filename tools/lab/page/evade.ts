@@ -313,6 +313,7 @@ async function measureAttack(lab: Lab, options: EvadeOptions, wanted: string): P
     const fixture: Fixture = { at: SPOT, facing: (FACING * Math.PI) / 180, view: 'third', ...options.fixture };
     // (a skill that needs only something in a hand is cast as the boot dressed him)
     fixture.gear = def.needs === 'armed' || def.needs === 'weapon' ? undefined : def.needs === 'fist' ? 'bare' : def.needs;
+    if (def.holds) fixture.gear = def.holds === 'crossbow' ? 'crossbow' : 'twoHanded';
     await lab.setup(fixture);
     bindKnown(wanted);
     const skill = skillNamed(wanted);
