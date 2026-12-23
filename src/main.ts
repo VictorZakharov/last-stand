@@ -384,6 +384,8 @@ async function boot() {
   await painted();
   // (the smith in his forge, before the village's programs are asked for with him in it)
   await smithAhead(painted);
+  // (and his donkey and cart in the waits for the programs that follow, what's left of them behind the lobby)
+  void buildWhileCovered();
   // (what the lobby can do compiled with him, before its page is laid out: game/warmup.ts)
   await compileTheLobby();
   await painted();
@@ -1714,6 +1716,15 @@ function checkRunOver() {
   if (!keep) banner('The run is over', 'Back to the sanctuary');
   schedule(BACK_AFTER, () => { if (G.mode === 'run' && runOver && G.run === r) leaveBattle(keep); });
 }
+
+/** What's wanted soon built a few ms a frame while the loading screen still waits for the device. */
+async function buildWhileCovered(): Promise<void> {
+  while (!revealed) {
+    if (buildingSoon()) buildBehind(COVERED_MS);
+    await painted();
+  }
+}
+const COVERED_MS = 6;
 
 /** Set up at most one Hall profile in a live frame. Its cost is part of the build budget. */
 function queueLobbyWork(): void {
