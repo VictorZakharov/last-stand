@@ -19,8 +19,12 @@ export function byShop(x: number, z: number, yaw = 0): Place {
   const c = Math.cos(SHOP.facing), s = Math.sin(SHOP.facing);
   return { x: SHOP.x + x * c + (z + FACE) * s, z: SHOP.z - x * s + (z + FACE) * c, yaw: SHOP.facing + yaw };
 }
-/** his door: its sill's height, how wide its leaf is, how far it opens (rad), and where on it his hand goes (m) */
-const DOOR = { sill: 0.66, wide: 0.92, opens: 1.45, hand: 1.02 };
+/** his door: its sill's height, its upper step's, how wide its leaf is, how far it opens (rad), and where on it his hand
+ *  goes (m) */
+const DOOR = { sill: 0.594, step: 0.446, wide: 0.92, opens: 1.45, hand: 1.02 };
+/** his duck under his door's low head, hat and all: from how far in to how far out it's whole, how far before and after
+ *  it he bends to it (m), how far he bends (rad), and sinks at the knees (m) */
+const DUCKS = { from: -0.7, to: 0.12, eases: 0.55, lean: 0.62, sink: 0.13 };
 /** his walk (m/s): brisker than the smith's; and with a load in his arms */
 const PACE = { walks: 1.32, laden: 0.95 };
 
@@ -62,11 +66,20 @@ export class OdoErrand extends Errands {
     this.follow(dt);
   }
 
-  /** the ground under him: his doorstep's top through his door */
-  private level(): number {
+  /** how far out of his door's face he is (m), or null beside it */
+  private outOf(): number | null {
     const c = Math.cos(SHOP.facing), s = Math.sin(SHOP.facing), dx = this.at.x - SHOP.x, dz = this.at.z - SHOP.z;
-    const out = dx * s + dz * c - FACE, across = Math.abs(dx * c - dz * s);
-    return out < 0.16 && across < 1 ? DOOR.sill : groundHeight(this.at.x, this.at.z);
+    return Math.abs(dx * c - dz * s) < 1 ? dx * s + dz * c - FACE : null;
+  }
+  /** the ground under him: his upper doorstep's top through his door */
+  private level(): number {
+    const out = this.outOf();
+    return out !== null && out < 0.33 ? DOOR.step : groundHeight(this.at.x, this.at.z);
+  }
+  override settle(lean: number, twist = 0, sink = 0.02, tip = 0): void {
+    const out = this.outOf() ?? 9, past = Math.max(DUCKS.from - out, out - DUCKS.to, 0);
+    const ducks = smooth(clamp(1 - past / DUCKS.eases, 0, 1));
+    super.settle(lean + DUCKS.lean * ducks, twist, sink + DUCKS.sink * ducks, tip);
   }
   override floor(): number { return this.high; }
 
@@ -81,7 +94,7 @@ export class OdoErrand extends Errands {
     const { pickup, man, doer } = this;
     // out through his door, and it drawn to behind him
     Object.assign(this.at, byShop(0.05, -0.75));
-    this.high = DOOR.sill;
+    this.high = DOOR.step;
     doer.placed();
     // (his feet found under him before he's seen)
     yield* this.act(0.1, () => this.settle(0.02));
