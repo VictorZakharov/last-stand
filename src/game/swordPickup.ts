@@ -23,7 +23,7 @@ import { DonkeyTeam, harness } from '../world/donkeyTeam';
 import { LeadRope } from '../world/leadRope';
 import { byShop, OdoErrand } from '../world/odoErrand';
 import type { Forge } from '../world/places/forge';
-import { swingShopDoor } from '../world/shopDoor';
+import { hangShopDoor, swingShopDoor } from '../world/shopDoor';
 import type { SmithLife } from '../world/smithLife';
 import { smithPacks } from '../world/smithPacks';
 import { buildCarried, swordMesh } from '../world/smithTools';
@@ -60,6 +60,7 @@ export interface PickupRun { step(dt: number, seen: boolean): void; reset(): voi
 function run({ donkey, cart, crate, odo: figure }: Crew, at: Forge, smith: Smith, life: SmithLife): PickupRun {
   const scene = at.root.parent!, rope = new LeadRope(new LitMaterial({ name: 'donkeyLead', color: 0x8a7650, roughness: 0.95 })), team = new DonkeyTeam(donkey, cart);
   harness(team, scene);
+  hangShopDoor(scene);
   scene.add(crate.node, rope.mesh, figure.root);
   const carried = buildCarried(at.mats);
   for (const tool of carried) at.root.add(tool.node);

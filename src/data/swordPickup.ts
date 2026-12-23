@@ -17,16 +17,16 @@ export const MEETS: { odo: Place; smith: Place } = {
 /** out of the forge's yard east of its lamp, by the road, round the fountain's far side, down the west road, off it by the
  *  campfire, and round before the shop to stand with the cart's tail to its door */
 export const TO_SHOP: readonly Spot[] = [
-  [12.62, -13.71], [12.7, -12.2], [13.3, -9.6], [13.7, -6.8], [12.6, -4.2], [9.8, -2.6], [6.6, -3.4], [3.4, -4.7], [0, -5.1], [-3.2, -4.3],
+  [12.62, -13.71], [12.8, -12.2], [13.8, -9.6], [14.4, -6.9], [13.3, -4.2], [9.8, -2.2], [6.9, -2.3], [4.3, -3.5], [1.4, -4.7], [-1.2, -4.8], [-3.6, -3.9],
   [-5.4, -1.9], [-7.6, 0.6], [-10.6, 2.2], [-13.4, 4.0], [-14.9, 6.6], [-14.9, 9.4], [-14.7, 11.4], [-15.6, 13.1], [-17.2, 13.2], [-18.7, 12.4],
 ];
 /** home from it by the west road and the fountain's near side, up past the forge and round to the left */
 export const HOME: readonly Spot[] = [
-  [-18.7, 12.4], [-20.2, 11.2], [-21.0, 9.7], [-19.6, 7.6], [-16.4, 5.4], [-12.6, 3.3], [-8.8, 1.4], [-6.4, -0.9], [-4.4, -3.5], [-1.4, -5.0], [2.0, -5.0],
-  [5.2, -4.0], [8.6, -2.6], [12.2, -2.6], [14.8, -4.6], [16.2, -7.6], [16.5, -10.8], [16.2, -13.4], [14.9, -14.9], [13.4, -14.4], [12.78, -12.9], [12.76, -12.3],
+  [-18.7, 12.4], [-20.2, 11.2], [-21.0, 9.7], [-19.6, 7.6], [-16.4, 5.4], [-12.6, 3.3], [-8.8, 1.4], [-6.4, -0.9], [-4.4, -3.5], [-1.4, -4.8], [1.6, -4.7],
+  [4.4, -3.4], [7.4, -2.2], [9.4, -2.1], [12.2, -2.6], [14.8, -4.6], [16.2, -7.6], [16.5, -10.8], [16.2, -13.4], [14.9, -14.9], [13.3, -14.6], [12.7, -13.2], [12.45, -12.0], [12.35, -11.02],
 ];
 /** how far it backs at the end of it, into its place (m) */
-export const BACKS = 1.4;
+export const BACKS = 2.7;
 
 /** Odo from his shop's foot to the donkey's head */
 export const ODO_COMES: readonly Spot[] = [
@@ -34,3 +34,13 @@ export const ODO_COMES: readonly Spot[] = [
 ];
 /** and from there up to the smith */
 export const ODO_NEARS: readonly Spot[] = [[13.95, -13.2], [14.2, -14.8]];
+
+/** the grass its wheels and hooves have worn, off the roads: the way there and back, its own place by the forge, the
+ *  ground before the shop's door; each a line, how wide (m), and how much is left of it */
+export const WORN: readonly { along: readonly Spot[]; wide: number; left: number }[] = [
+  { along: [...TO_SHOP.slice(0, 6)], wide: 2.1, left: 0.5 }, { along: [...HOME.slice(-11)], wide: 2.1, left: 0.5 },
+  { along: [...TO_SHOP.slice(0, 6)], wide: 1.1, left: 0.45 }, { along: [...HOME.slice(-11)], wide: 1.1, left: 0.45 },
+  { along: [[12.95, -17.0], [12.35, -11.6]], wide: 2.9, left: 0.45 }, { along: [[12.9, -16.6], [12.4, -12.4]], wide: 1.9, left: 0.12 },
+  { along: [[13.9, -17.4], [14.4, -15.6]], wide: 1.8, left: 0.35 },
+  { along: [...TO_SHOP.slice(-7)], wide: 2.0, left: 0.45 }, { along: [[-16.4, 13.4], [-18.7, 12.4]], wide: 1.8, left: 0.35 },
+];

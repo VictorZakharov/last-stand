@@ -37,6 +37,7 @@ import {
 } from '../data/village';
 import { YARD_DRESSING } from '../data/yardDressing';
 import { FLOOR, FORGE, forgeToWorld, FRAME } from '../data/forge';
+import { WORN } from '../data/swordPickup';
 import { grown } from '../data/villageGrown';
 import { SKY_LIGHT_FAR, sunHeight } from './skyClock';
 import { NIGHT, NOON, TWILIGHT, VILLAGE_ENV, lookAt, villageDaylight } from './villageLook';
@@ -1410,6 +1411,7 @@ function meadowMask(trees: readonly TreeSpot[]): MeadowMask {
   mask.clearRect(fx - fw - 0.5, fz - fd - 0.5, fx + fw + 0.5, fz + fd + 0.5, 0.45, FORGE.facing);
   mask.clearRect(fx - fw - 0.12, fz - fd - 0.12, fx + fw + 0.12, fz + fd + 0.12, 0, FORGE.facing);
   mask.clearCircle(...forgeToWorld(0, FLOOR.z1 + 0.6), 1.9, 0.5);
+  for (const { along, wide, left } of WORN) mask.clearPath(along, wide, left);
   // (bare out past where a body sits on its logs or by it, legs and all, `world/seats.ts`: worn alone, its tall
   // blades stood up through a hero sat on a log)
   mask.clearCircle(CAMPFIRE[0], CAMPFIRE[1], CAMPFIRE_BARE);

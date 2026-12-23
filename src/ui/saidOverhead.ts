@@ -4,7 +4,7 @@ import { anchorLabel, textArt } from './floaters';
 import { OUTLINE } from './overlay/paint';
 import { ORDER, type Label } from './overlay/layer';
 
-const LOOK = { face: 'display', size: 15, weight: 700, spacing: 0.3, color: '#f6ead0', shadows: OUTLINE } as const;
+const LOOK = { face: 'display', size: 18, weight: 700, spacing: 0.3, color: '#f6ead0', shadows: OUTLINE } as const;
 const FADE = 0.3;
 
 export class SaidOverhead {
