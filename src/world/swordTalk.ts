@@ -1,6 +1,7 @@
 // What Odo and the smith say over a load of swords (world/swordPickup.ts), and how they stand to say it: a handshake,
 // how's life, here for the swords, yep; and that it's too heavy for one (from Kenneth's own idea of it).
 import { Vec3 } from '../engine/api/index.ts';
+import { forgeToWorld, HEARTH } from '../data/forge';
 import { MEETS, TRESTLES } from '../data/swordPickup';
 import { smooth } from '../util';
 import type { Work } from './errands';
@@ -19,10 +20,16 @@ export const TALK: readonly { who: Who; at: number; line: string; long: number }
 /** the whole of it (s), and the handshake's: hands out, clasped, let go */
 const LONG = 12.1, SHAKE = { from: 0.15, clasp: 0.85, to: 2.25 };
 
+/** what a line's sayer shows with an open hand as he says it, by the line: from when, and how long he looks at it (s) */
+const SHOWN: Partial<Record<number, { what: 'fire' | 'crate'; from: number; looks: number; /** the hand that shows it, his left (0) or right */ hand?: 0 | 1 }>> = {
+  1: { what: 'fire', from: 0.15, looks: 0.8, hand: 0 }, 2: { what: 'crate', from: 0.5, looks: 0.9 }, 3: { what: 'crate', from: 0.1, looks: 1.1 },
+};
+
 /** `who`'s side of it, the other stood before him. */
 export function* talks(man: Man, who: Who, pickup: SwordPickup): Work {
   const { life } = man, other: Who = who === 'odo' ? 'smith' : 'odo';
   const mine = MEETS[who], his = MEETS[other], face = new Vec3(his.x, 1.62, his.z), crate = new Vec3(TRESTLES.x, TRESTLES.high + 0.25, TRESTLES.z);
+  const [fx, fz] = forgeToWorld(HEARTH.fire.x, HEARTH.fire.z), shown = { crate, fire: new Vec3(fx, HEARTH.fire.y, fz) };
   const middle = new Vec3((mine.x + his.x) / 2, 0, (mine.z + his.z) / 2), way = new Vec3(his.x - mine.x, 0, his.z - mine.z).normalize(), aside = new Vec3(way.z, 0, -way.x);
   yield* pickup.wait(life, `${other} is here`, () => { life.look = pickup.seen(man, face); life.settle(0.02, 0, 0.008); });
   const said = new Set<number>(), at = new Vec3(), dir = new Vec3(), flat = new Vec3();
@@ -47,20 +54,25 @@ export function* talks(man: Man, who: Who, pickup: SwordPickup): Work {
       pickup.hand(man, 1, 'shake', at, dir.set(way.x * -0.25, 1, way.z * -0.25).normalize(), 0.021, 0.3);
       life.settle(0.1 * k * (1 - off), 0.12 * k, 0.012);
     } else life.right = null;
-    const points = TALK.findIndex((l) => l.who === 'smith' && l.line.startsWith('Yep'));
-    if (who === 'smith' && line === points) {
-      // (the crate shown, an open hand to it)
-      life.look = pickup.seen(man, crate);
-      const p = life.mine(0, 0, 0), to = life.look.clone().sub(p).setY(0).normalize(), hand = p.addScaledVector(to, 0.52).setY(1.12);
-      life.right = null;
-      const i = life.mineWay(1, 0, 0).dot(to) > 0 ? 0 : 1, shows = { key: 'shows', at: hand, dir: new Vec3(0, -1, 0).addScaledVector(to, -0.2).normalize(), r: 0.01, elbow: 0.3, flat: to.clone().setY(0.1) };
-      if (i) life.right = shows; else life.left = shows;
+    const of = line >= 0 ? SHOWN[line] : undefined, showing = of && spoken > of.from && spoken < TALK[line].long - 0.25;
+    if (showing) {
+      // (an open hand to what he speaks of, and a look at it, then back to who he tells)
+      const thing = shown[of.what], p = life.mine(0, 0, 0), to = pickup.seen(man, thing).clone().sub(p).setY(0).normalize();
+      const i = of.hand ?? (life.mineWay(1, 0, 0).dot(to) > 0 ? 0 : 1), side = life.mineWay(i ? -1 : 1, 0, 0), ahead = life.mineWay(0, 0, 1);
+      // (what's behind him is shown out to his side: no arm goes back through him)
+      const across = Math.max(0.35, side.dot(to)), on = Math.max(0.3, ahead.dot(to));
+      to.copy(side).multiplyScalar(across).addScaledVector(ahead, on).normalize();
+      life.look = pickup.seen(man, spoken - of.from < of.looks ? thing : face);
+      const hand = p.addScaledVector(to, 0.5).addScaledVector(side, 0.12).setY(1.02 + 0.02 * Math.sin(spoken * 6));
+      const shows = { key: 'shows', at: hand, dir: new Vec3(0, -1, 0).addScaledVector(to, -0.2).normalize(), r: 0.01, elbow: 0.12, flat: to.clone().setY(-0.15) };
+      life.left = i ? null : shows;
+      life.right = i ? shows : null;
     } else if (who === 'odo' && t > 9.1 && t < 11) {
       // (his arms opened at the size of it, his eyes on it)
       life.look = pickup.seen(man, t < 9.9 ? crate : face);
       const wide = 0.3 + 0.1 * smooth(Math.min(1, (t - 9.1) / 0.6));
       for (const s of [1, -1]) {
-        const open = { key: 'opens', at: life.mine(s * wide, 1.08, 0.3), dir: life.mineWay(s * 0.5, -0.85, 0), r: 0.01, elbow: 0.25, flat: flat.copy(life.mineWay(s * 0.35, 0.15, 1)).clone() };
+        const open = { key: 'opens', at: life.mine(s * wide, 1.08, 0.2), dir: life.mineWay(s * 0.5, -0.85, 0), r: 0.01, elbow: 0.25, flat: flat.copy(life.mineWay(s * 0.35, 0.15, 1)).clone() };
         if (s > 0) life.left = open; else life.right = open;
       }
     } else {
