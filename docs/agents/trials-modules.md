@@ -206,3 +206,31 @@ Paths in each section are relative to the directory named there. See [the scene 
 - `trials*.ts`, `runesOnStone.ts`: `lab trials`', `lab trialscost`'s and `lab runes`' checks' notes, a bullet a
   module, are [`TRIALS.md`](../../tools/lab/page/TRIALS.md),
   moved out of this file as it passed 60k characters: read it before changing one of those checks.
+
+## The Wardens' order's stone
+
+`src/world/trials`
+
+Kenneth asked for the whole area reworked ("with the ruins, better models, more detail, etc. Make sure it all look
+amazing and coheasive", #1696). Above the ground it was near-black blocks stacked at random beside pale ones, below it
+plain rounds and one crazy paving from rim to rim. Now one people built all of it: one pale worn limestone, one set of
+mouldings, one mark (a split diamond of bronze round a turquoise heart, first on the columns' collars), the hooded
+Wardens over the ground as under it, paving in rings about what matters, ivy above and none below.
+
+- `orderStone.ts`: a moulding is a profile swept round a square plan (`moulded`) or a round one (`turnedStone`), its
+  arrises chipped where they stand out and its hollows shaded; `baseLines`, `capitalLines` and `copingLines` are the
+  profiles every place shares; `emblem` the mark; `ivy` runners over a wall's face; `aged` weathers any of it. Colours
+  are shares of the material's own, about 1: the village's `ruinStone` takes them as they are, the chamber's dressed
+  stone with a `tone` (its greys are about a quarter). A new piece of the Trials is built of these.
+- `ruinWall.ts`: a wall in courses that meet edge to edge, cut round a window, its top broken in one falling line; a
+  stone is laid only where enough of the course under it stands, so no tooth hangs in the air. `paving.ts`: rings and
+  ways of fitted slabs, low and level (from play, slabs standing proud read as stones in the way).
+- `wardenStand.ts`: the giants' own carving (`wardenStatue.ts`) at a man's size on a pedestal, and one broken across.
+  Their eyes are the stair's `breath` glow, so they light as the ruins wake.
+- `flags.ts` cuts the old flags round a `FloorPlan` (`CHAMBER_FLOOR`, `DEEP_FLOOR`), its ways a little higher and paler
+  than they are. It reaches out to the guard whatever the island's size: at a set 20 m the Deep's paving ended in a
+  straight edge across the floor. Past `PLAIN_PAST` its slabs are plain, or the Deep's floor doubles in triangles.
+- `worn.ts` wears a block 5 cm at a corner, not 7 over twice the reach: every block read as a cushion. A stone still in
+  its place takes `wear` under 1.
+- The pieces that go over the door as the rubble clears fly over the gable (`ASIDE.gableTop`).
+- `window.__trialsLook()` (`src/dev/trialsLook.ts`, developer mode) flies the camera to set views, for pictures.

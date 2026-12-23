@@ -9,6 +9,8 @@ import { WARDEN_POSES, wardenParts } from './wardenStatue';
 
 /** the carving's own foot, over its plinth (its units: some 34 to his hood's peak) */
 const FOOT = 4;
+/** how much larger his eyes are drawn than the giants' */
+const EYES = 1.9;
 /** the pedestal under him: its die's side, its whole height, its base's and its cap's heights (m) */
 export const PEDESTAL_STONE = { side: 0.86, high: 0.62, base: 0.2, cap: 0.13 } as const;
 
@@ -39,6 +41,13 @@ export function standingWarden(k: number, scale: number, seed: number, tone = 1)
   inside.setAttribute('color', floats(new Float32Array(inside.attributes.position.count * 3).fill(0.05), 3));
   stone.push(inside);
   const lit = eyes.index ? eyes.toNonIndexed() : eyes;
+  // (each half again and more about its own middle: at a man's size the giants' slits of light are a pixel from the court)
+  const p = lit.attributes.position;
+  for (const side of [-1, 1]) {
+    const own = Array.from({ length: p.count }, (_, i) => i).filter((i) => Math.sign(p.getX(i)) === side), n = own.length || 1;
+    const mid = [0, 1, 2].map((c) => own.reduce((sum, i) => sum + p.array[i * 3 + c], 0) / n);
+    for (const i of own) p.setXYZ(i, mid[0] + (p.getX(i) - mid[0]) * EYES, mid[1] + (p.getY(i) - mid[1]) * EYES, mid[2] + (p.getZ(i) - mid[2]) * EYES + 0.05);
+  }
   lit.translate(0, -FOOT, 0).scale(scale, scale, scale);
   for (const name of Object.keys(lit.attributes)) if (name !== 'position') lit.deleteAttribute(name);
   lit.setAttribute('color', floats(new Float32Array(lit.attributes.position.count * 3).fill(1), 3));
