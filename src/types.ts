@@ -128,6 +128,10 @@ export interface SkillDef {
   speed?: number;
   /** how hard its shot turns after a foe (a share of its way a second): it seeks the foe aimed at */
   homing?: number;
+  /** bolts a second, for a stream of them (Rattlebox's) */
+  rate?: number;
+  /** a charge going off where the shot ends, `fuse` s after: its damage at its middle (`radius` and `edge` its reach) */
+  blast?: { damage: number; fuse: number };
   splitCount?: number;
   splitDamage?: number;
   range?: number;
@@ -229,6 +233,10 @@ export interface SkillDef {
    *  a shield), nothing in either (`bare`), a weapon in the main hand (`weapon`) or none there (`fist`: whatever the
    *  other holds); otherwise the key uses the fallback for the gear held */
   needs?: 'shield' | 'twoHanded' | 'dual' | 'oneHanded' | 'armed' | 'bare' | 'weapon' | 'fist';
+  /** a bow's skill that isn't a crossbow's, or the other way round: which it needs, and the skill its key casts with the
+   *  other in hand (a crossbow holds one bolt: no fan of arrows, no volley sent up; `loot/loadoutFit.ts`) */
+  holds?: 'bow' | 'crossbow';
+  swap?: string;
   fallback?: { shield?: string; twoHanded?: string; dual?: string; oneHanded?: string; bare?: string };
   /** its tuning with the weapons held one way, over its own (a two-hander's slower, heavier blows, two blades' quicker,
    *  lighter ones): `loot/loadout.ts` `forStyle` */
@@ -265,7 +273,7 @@ export type School = 'arcane' | 'fire' | 'lightning' | 'healing';
 
 /** What a loadout is kept under: how the weapons are held, the school of the one held, or `bare`: none held by a
  *  class whose weapons have schools, or both hands empty (no weapon, no shield) for one whose skills go by the gear. */
-export type HeldStyle = WeaponStyle | School | 'bare';
+export type HeldStyle = WeaponStyle | School | 'bare' | 'crossbow';
 
 /** The hands a hero with none full casts a channel from (`SkillDef.both`): one of its keys held is a hand, the
  *  first key bound to it the left's and the second the right's, two held together both. */
@@ -283,7 +291,7 @@ export interface HallDef {
 }
 
 /** What a weapon style may change of a skill. */
-export type StyleTuning = Partial<Pick<SkillDef, 'castTime' | 'damage' | 'gain' | 'spin' | 'styleNote' | 'ram' | 'frenzy' | 'combo' | 'desc'>>;
+export type StyleTuning = Partial<Pick<SkillDef, 'castTime' | 'damage' | 'draw' | 'minDraw' | 'gain' | 'spin' | 'styleNote' | 'ram' | 'frenzy' | 'combo' | 'desc'>>;
 
 export interface ClassDef {
   id: string;

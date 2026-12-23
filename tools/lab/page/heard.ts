@@ -64,6 +64,8 @@ const EXPECTED: Record<string, string[]> = {
   nockShot: ['bowDraw', 'bowReady', 'bow', 'nock', 'arrowHit|arrowLand|ricochet'],
   fanShot: ['bowDraw', 'bowReady', 'fan', 'nock', 'arrowHit|arrowLand|ricochet'],
   piercingShot: ['bowDraw', 'bowReady', 'lancewood', 'nock', 'arrowHit|arrowLand|ricochet'],
+  powderhead: ['crossbow', 'boltReload', 'arrowHit|arrowLand|ricochet'],
+  rattlebox: ['arrowHit|arrowLand|ricochet'],
   arrowRain: ['bowDraw', 'volley', 'nock', 'split', 'arrowHit', 'arrowLand|ricochet'],
   quarryMark: ['mark'],
   strawman: ['straw', 'strawSink'],

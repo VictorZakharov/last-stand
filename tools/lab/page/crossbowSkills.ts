@@ -1,0 +1,204 @@
+// The crossbow's own skills (tools/lab `crossbow`; Victor's review of #1685: "we need to replace 5 arrow shot on
+// crossbows, it doesn't make sense. Maybe other skills too"). Two things are read: the bar (a bow's saved keys become
+// the crossbow's as he takes it up and come back with the bow, and no key holds a skill he can't cast), and what each
+// new skill deals a second beside the bow's skill on the same key, at one foe and at a pack held still. Every other
+// aimed shot is tapped: it must leave at full power. `film` sends a skill's cast frame by frame.
+import { Vec3 } from './sceneApi.ts';
+import type { Frame, Lab, Report } from './lab';
+import type { ViewMode } from '../../../src/core/renderer';
+import type { SkillKey } from '../../../src/types';
+import { G } from '../../../src/state';
+import { readCookie, removeCookie, writeCookie } from '../../../src/core/cookies';
+import { saveKey } from '../../../src/loot/saveSlots';
+import { SKILL_KEYS } from '../../../src/loot/loadout';
+import { bindKnown } from './cast';
+
+export interface CrossbowOptions {
+  parts: ('bar' | 'damage' | 'tap')[];
+  /** a skill's cast filmed instead, by its `impl` */
+  film?: string;
+  views: ViewMode[];
+  /** the bow's skills left on the crossbow's bar (their `holds` taken away): the bar must be caught */
+  canary: boolean;
+}
+
+const SPOT: [number, number] = [-11, -12];
+const FACING = Math.PI / 2;
+const AHEAD = 12;
+/** the pack: each foe's place from its middle (m) */
+const PACK: [number, number][] = [[0, 0], [1.3, 0.4], [-1.2, 0.6], [0.3, 1.5], [-0.4, -1.4], [1.2, -1.2]];
+const PLAYED = 12;
+const AFTER = 2;
+const LIVING = 1e6;
+/** what a crossbow's skill may deal a second of the bow's on its key, at a pack */
+const SHARE = { least: 0.6, most: 1.5 };
+const PAIRS: { key: SkillKey; bow: string; crossbow: string }[] = [
+  { key: 'mouse2', bow: 'fanShot', crossbow: 'powderhead' },
+  { key: '2', bow: 'arrowRain', crossbow: 'rattlebox' },
+];
+const TAPPED: [SkillKey, string][] = [
+  ['mouse0', 'nockShot'], ['mouse2', 'powderhead'], ['1', 'piercingShot'], ['3', 'snarebloom']];
+
+const frameTime = (): number => window.__labClock.frame / 1000;
+const press = (key: SkillKey): Frame => (key === 'mouse0' ? { m0: true } : key === 'mouse2' ? { m2: true } : { keys: [key] });
+
+async function stand(lab: Lab, weapon: string, view: ViewMode): Promise<void> {
+  await lab.setup({ at: SPOT, facing: FACING, view, nocked: true, gear: 'twoHanded', weapon });
+}
+
+/** The foes held still round `middle`, every hit on them told. */
+async function pack(lab: Lab, middle: Vec3, many: number, hit: (amount: number) => void): Promise<() => void> {
+  const foes = PACK.slice(0, many).map(([x, z]) => {
+    const spot = middle.clone().add(new Vec3(x, 0, z));
+    const foe = lab.spawnFoe('husk', spot);
+    Object.assign(foe, { def: { ...foe.def, ai: 'idle', evade: undefined } });
+    const take = foe.takeDamage.bind(foe);
+    foe.takeDamage = (amount, info) => { hit(amount); return take(amount, info); };
+    return { foe, spot };
+  });
+  await lab.until(() => foes.every(({ foe }) => foe.spawning <= 0), 120, 'the pack never rose');
+  return () => {
+    for (const { foe, spot } of foes) { foe.pos.set(spot.x, foe.pos.y, spot.z); foe.life = LIVING; foe.cd = 99; }
+    G.player.stats.crit = 0;
+    G.player.energy = G.player.stats.maxEnergy;
+  };
+}
+
+/** Low on the pack's middle foe, clear of the head (always a critical hit). */
+const aimAt = (middle: Vec3): Vec3 => middle.clone().setY(1);
+const ahead = (): Vec3 => new Vec3(Math.sin(FACING), 0, Math.cos(FACING));
+
+/** The damage a second of `impl` played for `PLAYED` s: a drawn shot let go once full, a channel held. */
+async function dealt(lab: Lab, weapon: string, key: SkillKey, impl: string, many: number): Promise<number> {
+  await stand(lab, weapon, 'top');
+  bindKnown(impl);
+  const hero = G.player, held = hero.skillAt(key);
+  if (held?.def.impl !== impl) throw new Error(`lab: ${key} casts ${held?.def.impl}, not ${impl}`);
+  const middle = hero.pos.clone().setY(0).addScaledVector(ahead(), AHEAD);
+  let sum = 0;
+  const keep = await pack(lab, middle, many, (amount) => { sum += amount; });
+  const aim = aimAt(middle);
+  await lab.step(20, () => ({ aim }), keep);
+  const channel = !!held.impl.channel;
+  let up = false;
+  for (let f = 0; f < PLAYED / frameTime(); f++) {
+    const down: boolean = channel || !up;
+    up = !channel && down && (weapon === 'Crossbow' || hero.drawnFull);
+    await lab.step(1, () => (down && !up ? { ...press(key), aim } : { aim }), keep);
+  }
+  await lab.step(Math.round(AFTER / frameTime()), () => ({ aim }), keep);
+  return sum / PLAYED;
+}
+
+async function damagePart(lab: Lab, lines: string[], problems: string[]): Promise<void> {
+  for (const pair of PAIRS) for (const many of [1, PACK.length]) {
+    const bow = await dealt(lab, 'Hunting Bow', pair.key, pair.bow, many);
+    const cross = await dealt(lab, 'Crossbow', pair.key, pair.crossbow, many);
+    const share = cross / bow;
+    lines.push(`${many === 1 ? 'one foe' : `a pack of ${many}`}: ${pair.bow} ${bow.toFixed(0)} a second, ${pair.crossbow} ${cross.toFixed(0)} (${share.toFixed(2)})`);
+    if (!(bow > 0 && cross > 0)) problems.push(`${pair.crossbow} or ${pair.bow} struck nothing (measured nothing)`);
+    else if (many > 1 && (share < SHARE.least || share > SHARE.most)) problems.push(`${pair.crossbow} deals ${share.toFixed(2)} of ${pair.bow} at a pack (${SHARE.least} to ${SHARE.most})`);
+  }
+}
+
+/** Each shot tapped for a frame: when it leaves, and at what power. */
+async function tapPart(lab: Lab, lines: string[], problems: string[]): Promise<void> {
+  for (const [key, impl] of TAPPED) {
+    await stand(lab, 'Crossbow', 'third');
+    bindKnown(impl);
+    const hero = G.player, shots: { at: number; power: number }[] = [];
+    let f = 0;
+    const fire = hero.fire.bind(hero);
+    hero.fire = (known, target, power = 1) => { shots.push({ at: f, power }); fire(known, target, power); };
+    const aim = hero.pos.clone().addScaledVector(ahead(), AHEAD);
+    await lab.step(20, () => ({ aim, sight: aim }));
+    for (; f < 60; f++) await lab.step(1, () => ({ ...(f === 0 ? press(key) : {}), aim, sight: aim }));
+    const shot = shots[0];
+    lines.push(`${impl} tapped: ${shot ? `leaves after ${(shot.at * frameTime()).toFixed(2)} s at ${Math.round(shot.power * 100)}% power` : 'never left'}`);
+    if (!shot || shot.power < 0.99 || shot.at * frameTime() > 0.32) problems.push(`${impl} tapped on a crossbow isn't a full-power shot at once`);
+  }
+}
+
+/** A bow's bar with his own changes, saved: what the crossbow's bar holds the first time, and the bow's after it. */
+async function barPart(lab: Lab, canary: boolean, lines: string[], problems: string[]): Promise<void> {
+  const names = ['', '-crossbow'].map((style) => saveKey(`last-stand-loadout-ranger${style}`));
+  const kept = names.map((name) => readCookie(name));
+  const defs = canary ? G.player.cls.skills.filter((s) => s.holds === 'bow') : [];
+  const found: string[] = [];
+  try {
+    removeCookie(names[1]);
+    writeCookie(names[0], JSON.stringify({ mouse2: 'arrowRain', '1': 'strawman', '2': 'fanShot', '4': 'piercingShot' }));
+    const bar = (): Record<string, string | null> => Object.fromEntries(SKILL_KEYS.map((k) => [k, G.player.loadout[k]]));
+    await stand(lab, 'Hunting Bow', 'top');
+    const bow = bar();
+    for (const def of defs) def.holds = undefined;
+    await stand(lab, 'Crossbow', 'top');
+    const cross = bar();
+    for (const k of SKILL_KEYS) {
+      const id = cross[k];
+      if (id === 'fanShot' || id === 'arrowRain' || (id && !G.player.usable(G.player.known.get(id)!.def))) found.push(`key ${k} holds ${id} with a crossbow`);
+      if (bow[k] && !id) found.push(`key ${k} is empty with a crossbow`);
+    }
+    if (cross.mouse2 !== 'rattlebox' || cross['2'] !== 'powderhead' || cross['1'] !== 'strawman') found.push('the crossbow\'s first bar isn\'t the bow\'s, key by key');
+    for (const def of defs) def.holds = 'bow';
+    await stand(lab, 'Hunting Bow', 'top');
+    const back = bar();
+    if (JSON.stringify(back) !== JSON.stringify(bow)) found.push('the bow\'s bar came back changed');
+    const said = (l: Record<string, string | null>) => SKILL_KEYS.map((k) => `${k} ${l[k]}`).join(', ');
+    lines.push(`bow: ${said(bow)}`, `crossbow: ${said(cross)}`, `bow again: ${said(back)}`);
+  } finally {
+    for (const def of defs) def.holds = 'bow';
+    names.forEach((name, i) => (kept[i] === null ? removeCookie(name) : writeCookie(name, kept[i]!)));
+  }
+  if (!canary) problems.push(...found);
+  else {
+    lines.push(`canary: the bow's skills left on a crossbow ${found.length ? 'caught' : 'missed'}`);
+    if (!found.length) problems.push('the canary\'s fan on a crossbow went unseen');
+  }
+}
+
+const FILM = { seconds: 3.4, press: 0.3, held: 2.3, tap: 0.4 };
+
+/** `impl` cast at a pack, each view's frames at 30 a second sent to `__labCrossbowFrame`. */
+async function film(lab: Lab, impl: string, views: ViewMode[], lines: string[], problems: string[]): Promise<void> {
+  const send = (window as Window & { __labCrossbowFrame?: (view: string, index: number, jpeg: string) => Promise<void> }).__labCrossbowFrame;
+  if (!send) throw new Error('lab: no film writer');
+  const cls = G.player.cls, def = cls.skills.find((s) => s.impl === impl);
+  if (!def) throw new Error(`lab: the ranger has no ${impl}`);
+  for (const view of views) {
+    await stand(lab, def.holds === 'bow' ? 'Hunting Bow' : 'Crossbow', view);
+    bindKnown(impl);
+    const hero = G.player, middle = hero.pos.clone().setY(0).addScaledVector(ahead(), 9);
+    let hits = 0;
+    const keep = await pack(lab, middle, PACK.length, () => { hits++; });
+    const side = new Vec3(Math.cos(FACING), 0, -Math.sin(FACING));
+    const channel = !!hero.skillAt(def.key)?.impl.channel;
+    let index = 0;
+    await lab.step(30, () => ({ aim: aimAt(middle), sight: aimAt(middle) }), keep);
+    for (let f = 0; f * frameTime() < FILM.seconds; f++) {
+      const t = f * frameTime();
+      const sweep = channel ? 1.6 * Math.sin((t - FILM.press) * 2.4) : 0;
+      const aim = aimAt(middle).addScaledVector(side, sweep);
+      const drawn = channel ? FILM.held : def.holds === 'crossbow' ? FILM.tap : 1.5;
+      const down = t >= FILM.press && t < FILM.press + drawn;
+      await lab.step(1, () => ({ ...(down ? press(def.key) : {}), aim, sight: aim }), keep);
+      if (t + 1e-6 < index / 30) continue;
+      const [{ canvas }] = lab.drawn([view === 'first' ? 'eyes' : view], { fullFrame: true });
+      await send(view, index++, canvas.toDataURL('image/jpeg', 0.92).split(',')[1]);
+    }
+    lines.push(`${impl}, ${view}: ${index} frames, ${hits} hits`);
+    if (!hits) problems.push(`${impl}, ${view}: struck nothing on film`);
+  }
+}
+
+export async function crossbowSkills(lab: Lab, options: CrossbowOptions): Promise<Report> {
+  if (G.player.cls.id !== 'ranger') throw new Error('lab: crossbow needs --class ranger');
+  const lines: string[] = [], problems: string[] = [];
+  if (options.film) await film(lab, options.film, options.views, lines, problems);
+  else {
+    if (options.parts.includes('bar')) await barPart(lab, options.canary, lines, problems);
+    if (options.parts.includes('tap')) await tapPart(lab, lines, problems);
+    if (options.parts.includes('damage')) await damagePart(lab, lines, problems);
+  }
+  return { text: lines.join('\n'), problems };
+}

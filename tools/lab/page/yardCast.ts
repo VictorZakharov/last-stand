@@ -22,7 +22,7 @@ const CLOSE = new Set([
 ]);
 /** The shots: where their first volley's projectiles end is how they land, read across the aim's line (not the
  *  Splintering Bolt's, which home on the nearest foe by design: aimed at an empty spot they turn to a dummy). */
-const SHOTS = new Set(['cinderburst', 'fanShot', 'nockShot', 'piercingShot', 'snarebloom']);
+const SHOTS = new Set(['cinderburst', 'fanShot', 'nockShot', 'piercingShot', 'powderhead', 'snarebloom']);
 /** The skills cast only at a foe (Pounce leaps at the one at the aim): at an empty spot they rightly refuse. */
 const AT_FOES = new Set(['pounce']);
 /** The spells whose strike is lit where it lands (the pool's lights lit by the cast, away from the hero). */

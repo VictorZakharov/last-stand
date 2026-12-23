@@ -11,7 +11,7 @@ import { storeRefused, unstoredSave } from './unstored';
 import type { HeldStyle } from '../types';
 
 // (every way a loadout is kept: how the weapons are held, the school of the weapon held or `bare`, loadout.ts)
-const STYLES: (HeldStyle | null)[] = [null, 'shield', 'twoHanded', 'dual', 'oneHanded', 'arcane', 'fire', 'lightning', 'healing', 'bare'];
+const STYLES: (HeldStyle | null)[] = [null, 'shield', 'twoHanded', 'dual', 'oneHanded', 'arcane', 'fire', 'lightning', 'healing', 'bare', 'crossbow'];
 /** the class last played in the slot */
 export const CLASS_ENTRY = 'last-stand-class';
 /** slot 1's keys from before classes: the mage's (read as his, dropped as his are written) */

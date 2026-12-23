@@ -31,7 +31,8 @@ function schoolGear(cls: ClassDef, worn: Gear, school: School | 'bare', base?: s
  * class's first one-hander (or two-hander), with a shield or a second one-hander (of the same base) as the style
  * says. Throws for a style the class can't hold, or a base that isn't of it.
  */
-export function gearFor(cls: ClassDef, worn: Gear, style: WeaponStyle, base?: string): Gear {
+export function gearFor(cls: ClassDef, worn: Gear, style: WeaponStyle | 'crossbow', base?: string): Gear {
+  if (style === 'crossbow') return gearFor(cls, worn, 'twoHanded', 'Crossbow');
   const { twoHanders, oneHanders } = handedBases(cls);
   const ofStyle = style === 'twoHanded' ? twoHanders : oneHanders;
   if (base && !ofStyle.includes(base)) {
@@ -51,7 +52,7 @@ export function gearFor(cls: ClassDef, worn: Gear, style: WeaponStyle, base?: st
   // (a class of one loadout has no style, whatever it holds: the ranger's bows are two-handers, and `lab weapons
   // --class ranger` stopped at its first bow)
   const held = weaponStyle(cls, gear);
-  const holds = held === null || held === style;
+  const holds = held === null || held === style || (held === 'crossbow' && style === 'twoHanded');
   if (!can || !holds) throw new Error(`lab: --gear ${style}: the ${cls.id} can't hold that`);
   return gear;
 }

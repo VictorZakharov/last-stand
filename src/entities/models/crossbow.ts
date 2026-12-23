@@ -26,6 +26,8 @@ const BACK = -0.22, FRONT = 0.184, TRACK = 0.111, HALF = ARROW / 4;
 // Allow for the whole tilted fist below the stock. Its underside is lower at
 // the trigger than at the foregrip. Keep the two palm targets on the wraps.
 const FRONT_Y = -0.052, REAR_Y = -0.066;
+/** the box on the rail (m): its middle, how far it comes down onto it, and how fast it does and goes (s) */
+const BOX = { y: TRACK + 0.062, z: -0.035, drop: 0.12, on: 0.28, off: 0.16 };
 const end = new Vec3(0.468, 0.019, -0.13);
 const ease = (t: number, a: number, b: number) => smooth(ramp(t, a, b));
 
@@ -90,6 +92,9 @@ export class Crossbow {
   private readonly pose = { p: new Vec3(), q: new Quat() };
   private readonly saved = [new Quat(), new Quat(), new Quat()];
   private contact = 1;
+  /** Rattlebox's box of bolts, and how far it's snapped on (0: away). */
+  private readonly box = joint(this.group, 0, BOX.y, BOX.z);
+  private boxed = 0;
 
   constructor(m: Finish) {
     const g = this.group, sculpt = new Sculpt('rangerCrossbow');
@@ -194,7 +199,10 @@ export class Crossbow {
       line.userData.drawsAlone = true;
       this.wings.push({ side, pivot, line });
     }
+    this.buildBox(sculpt, m);
     sculpt.build();
+    this.box.traverse((o) => { if (o instanceof Mesh) { o.castShadow = false; o.userData.drawsAlone = true; } });
+    this.box.visible = false;
     for (let i = 0; i < 5; i++) {
       const bolt = part(arrowGeometry(), m.arrow, g);
       bolt.name = 'bolt';
@@ -204,6 +212,21 @@ export class Crossbow {
       this.bolts.push(bolt);
     }
     this.set(1, 1);
+  }
+
+  /** Rattlebox's box: a deep timber box in iron bands, its brass catch towards him, bolts standing out of its mouth
+   *  over the rail. Built with the crossbow, so its glow, its first-person layer and its pipelines are the weapon's. */
+  private buildBox(sculpt: Sculpt, m: Finish): void {
+    const b = this.box;
+    b.name = 'rattlebox';
+    sculpt.add(shapes.box(0.064, 0.086, 0.19), m.wood, b);
+    for (const z of [-0.076, 0.076]) sculpt.add(shapes.box(0.07, 0.092, 0.016), m.iron, b, [0, 0, z]);
+    for (const x of [-0.03, 0.03]) sculpt.add(shapes.box(0.01, 0.01, 0.196), m.brass, b, [x, 0.043, 0]);
+    sculpt.add(shapes.box(0.026, 0.034, 0.012), m.brass, b, [0, 0.004, -0.1]);
+    for (const [x, y] of [[-0.014, 0.022], [0.014, 0.022], [0, 0.002]]) {
+      sculpt.add(shapes.cylinder(0.0055, 0.0055, 0.06, 7), m.wood, b, [x, y, 0.12], [Math.PI / 2, 0, 0]);
+      sculpt.add(shapes.cylinder(0.0005, 0.011, 0.036, 6), m.edge, b, [x, y, 0.166], [Math.PI / 2, 0, 0]);
+    }
   }
 
   /** The arms and their bindings move together. Recompute the ends of the two lines
@@ -329,17 +352,22 @@ export class Crossbow {
     place: (pose: Pose, pole: Vec3) => void): void {
     const { root, chest } = j, { p, q } = this.pose;
     const a = st.action, elapsed = a?.loosed ?? 0;
-    const kick = after < 0 ? 0 : Math.sin(Math.min(1, elapsed / 0.17) * Math.PI);
-    // Briarflight gets its other bolts before the fan comes up. A channel
-    // can also start with a fetch if its last volley was interrupted.
+    // Rattlebox: its bolts away and the share of the next (`ActionState.beat`). The hands stay on their grips.
+    const beat = a?.name === 'bow' ? a.beat : undefined, fired = beat !== undefined && beat >= 1, since = (beat ?? 0) % 1;
+    this.boxed = Math.min(1, Math.max(0, this.boxed + (beat !== undefined ? st.dt / BOX.on : -st.dt / BOX.off)));
+    this.box.visible = this.boxed > 0;
+    this.box.position.y = BOX.y + BOX.drop * (1 - smooth(this.boxed));
+    const kick = fired ? 0.32 * Math.sin(Math.min(1, since / 0.7) * Math.PI)
+      : after < 0 ? 0 : Math.sin(Math.min(1, elapsed / 0.17) * Math.PI);
+    // A shot begun with none on the rail starts with a fetch.
     const fetch = after < 0 ? a?.fetch ?? 1 : 1;
     const loaded = fetch < 1 && (st.nocked ?? 0) > 0;
     const t = after >= 0 ? after : fetch < 1 ? fetch : -1;
-    const count = after >= 0 ? 1 : a?.arrows ?? 1;
+    const count = fired && since < 0.55 ? 0 : after >= 0 ? 1 : a?.arrows ?? 1;
     const empty = st.nocked === 0 && a?.draw === undefined;
     const reach = ease(t, 0.07, 0.21) * (1 - ease(t, SEAT, 0.995));
     const shoulder = ease(t, PULL, TAKE) * (1 - ease(t, CLEAR, SEAT));
-    const pull = t < 0 ? (empty ? 0 : 1) : loaded ? 1 :
+    const pull = fired ? ease(since, 0.12, 0.7) : t < 0 ? (empty ? 0 : 1) : loaded ? 1 :
       (after >= 0 ? 1 - ease(elapsed, 0, 0.045) : 0) + ease(t, 0.21, PULL);
     this.set(pull, t < 0 ? (empty ? 0 : count) : t >= SEAT ? count : loaded ? 1 : 0);
     const sway = st.move * (1 - aim) * Math.sin(st.phase);
