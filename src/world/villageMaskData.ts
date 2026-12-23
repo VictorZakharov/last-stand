@@ -7,6 +7,7 @@ import {
 } from '../data/village';
 import { VILLAGE_ARCH } from '../data/castle';
 import { FLOOR, FORGE, forgeToWorld } from '../data/forge';
+import { WORN } from '../data/swordPickup';
 import { YARD_DRESSING } from '../data/yardDressing';
 import { grown } from '../data/villageGrown';
 import type { BiomeId } from '../data/biomes';
@@ -128,6 +129,7 @@ export function buildVillageMeadowMask(trees: readonly TreeSpot[]): MeadowMask {
     mask.clearCircle(wx, wz, radius + 0.35, 0.4);
     mask.clearCircle(wx, wz, radius, 0.08);
   }
+  for (const { along, wide, left } of WORN) mask.clearPath(along, wide, left);
   // (the forge's paving, wider than the house whose plot it has, and the ground before it trodden by who comes to look)
   const [fx, fz] = forgeToWorld((FLOOR.x0 + FLOOR.x1) / 2, (FLOOR.z0 + FLOOR.z1) / 2);
   const fw = (FLOOR.x1 - FLOOR.x0) / 2, fd = (FLOOR.z1 - FLOOR.z0) / 2;
