@@ -1,9 +1,11 @@
 // Dual-package Bulwark build stamp checks (scripts/engine-pkg.mjs): both WebGPU (`pkg/`) and WebGL2 (`pkg-webgl/`)
 // must carry a full 40-char Bulwark commit id and update their stamp whenever their generated files change.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  changeProblems, contentsProblems, PACKAGES, packageFiles, PKG, PKG_WEBGL, STAMP, STAMP_WEBGL, stampProblems, WEBGL_GLUE, webglPackageProblems,
+  changeProblems, contentsProblems, GROWTH_ALLOWED, PACKAGES, packageFiles, PKG, PKG_WEBGL, sizeOf, sizeProblems, STAMP,
+  STAMP_WEBGL, stampProblems, wasmOf, WEBGL_GLUE, webglPackageProblems,
 } from '../engine-pkg.mjs';
 
 const VALID_ID = '0123456789abcdef0123456789abcdef01234567';
@@ -51,4 +53,21 @@ test('a build copied into the WebGL2 folder under the WebGPU build name fails', 
 test('a build missing one of its files fails', () => {
   const listed = PACKAGES.flatMap(packageFiles).filter((file) => file !== `${PKG}bulwark_bg.wasm`);
   assert.match(contentsProblems(listed).join('\n'), /bulwark_bg\.wasm is missing/);
+});
+
+test('each build as the repository holds it is within its size', () => {
+  for (const pkg of PACKAGES) assert.deepEqual(sizeProblems(pkg, sizeOf(readFileSync(wasmOf(pkg)))), []);
+});
+
+test('a wasm grown past what is allowed fails, raw or gzipped, saying the size to write', () => {
+  const pkg = { dir: PKG, name: 'bulwark', size: { raw: 1_000_000, gzip: 400_000 } };
+  const most = { raw: 1_000_000 * (1 + GROWTH_ALLOWED), gzip: 400_000 * (1 + GROWTH_ALLOWED) };
+  assert.deepEqual(sizeProblems(pkg, most), []);
+  assert.deepEqual(sizeProblems(pkg, { raw: 900_000, gzip: 300_000 }), []);
+  for (const kind of ['raw', 'gzip']) {
+    const problems = sizeProblems(pkg, { ...most, [kind]: most[kind] + 1 });
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /src\/engine\/pkg\/bulwark_bg\.wasm grew more than 5%/);
+  }
+  assert.match(sizeProblems(pkg, { raw: 1_234_567, gzip: 456_789 })[0], /raw: 1_234_567, gzip: 456_789/);
 });
