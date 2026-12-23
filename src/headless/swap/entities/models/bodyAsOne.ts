@@ -3,7 +3,7 @@
 import type * as Real from '../../../../entities/models/bodyAsOne';
 
 export const BODY_AS_ONE: typeof Real.BODY_AS_ONE = { on: 0, unplaced: 0 };
-export const FAR_FOES: typeof Real.FAR_FOES = { on: 0 };
+export const FAR_FOES: typeof Real.FAR_FOES = { on: 0, bosses: 0 };
 export const drawAsOne: typeof Real.drawAsOne = () => false;
 // eslint-disable-next-line require-yield
 export const kindMergedSteps: typeof Real.kindMergedSteps = function* none() { return; };

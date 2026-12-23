@@ -33,6 +33,7 @@ import { inObstacle } from '../../../src/world/collision';
 import { lineClear } from '../../../src/world/navigation';
 import { heart, pods, rootCompiles, rootLook, rootPhases, rootPictures, rootTtkLines, vines } from './bossRootmother';
 import { rootBurrow, rootBurrowPictures } from './bossRootBurrow';
+import { rootLight } from './bossRootLight';
 import { threat } from './bossThreat';
 import { branchPictures, branches, rootCost } from './bossRootBranches';
 import { rootCage, rootCagePictures } from './bossRootCage';
@@ -51,8 +52,8 @@ import {
 
 /** The parts the command runs, in order. */
 /** the Rootmother's and the Stag of Ash's parts that are judged */
-type RootPart = 'rootPhases' | 'vines' | 'pods' | 'heart' | 'rootBurrow' | 'branches' | 'rootCage' | 'threat'
-  | 'rootThreat' | 'rootSurvive' | 'combos';
+type RootPart = 'rootPhases' | 'vines' | 'pods' | 'heart' | 'rootBurrow' | 'rootLight' | 'branches' | 'rootCage'
+  | 'threat' | 'rootThreat' | 'rootSurvive' | 'combos';
 type StagPart = 'stagCharge' | 'stagCrash' | 'stagPhase2' | 'stagToss' | 'stagClose' | 'stagReach' | 'stagBreath'
   | 'stagShed' | 'stagStride';
 /** the parts that picture moments for the eye alone, asked for by name */
@@ -63,7 +64,7 @@ export type BossPart = 'ladder' | 'stand' | 'ttk' | EncounterPart | RootPart | S
 // (`compiles` is one part for every boss: the encounter's, the Rootmother's and the Stag's, after them all)
 export const BOSS_PARTS: BossPart[] = [
   'ladder', 'stand', ...ENCOUNTER_PARTS.filter((part) => part !== 'compiles'),
-  'rootPhases', 'vines', 'pods', 'heart', 'rootBurrow', 'branches', 'combos', 'rootCage', 'compiles',
+  'rootPhases', 'vines', 'pods', 'heart', 'rootBurrow', 'rootLight', 'branches', 'combos', 'rootCage', 'compiles',
   'ttk', 'stagCharge', 'stagCrash', 'stagPhase2', 'stagToss', 'stagClose', 'stagReach', 'stagBreath',
   'stagShed', 'stagStride',
 ];
@@ -333,7 +334,7 @@ export async function boss(lab: Lab, options: BossOptions): Promise<Report> {
   const lines: string[] = [];
   const problems: string[] = [];
   const run: Record<'ladder' | 'stand' | 'ttk' | 'compiles' | RootPart | StagPart, typeof ladder> = {
-    ladder, stand, rootPhases, vines, pods, heart, rootBurrow, branches, rootCage,
+    ladder, stand, rootPhases, vines, pods, heart, rootBurrow, rootLight, branches, rootCage,
     compiles, ttk, stagCharge, stagCrash, stagPhase2, stagToss, stagClose, stagReach,
     stagBreath, stagShed, stagStride, threat,
     rootThreat, rootSurvive, combos,

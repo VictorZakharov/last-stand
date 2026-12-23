@@ -335,8 +335,9 @@ function goesCoarse(mesh: Mesh): boolean {
 
 /** `root`'s meshes (a hero's model), or the meshes listed (a foe's body drawn as one: `foe`, at its own looser
  *  detail), drawn from fewer triangles: a hero's by the rung of the ladder his size on the screen puts him on
- *  (`heroLadder.ts`), a foe's from afar. */
-export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail {
+ *  (`heroLadder.ts`), a foe's from afar. `whole`: drawn from every triangle at any distance (a boss), its shadow alone
+ *  cast from fewer. */
+export function farDetail(root: Node | readonly Mesh[], foe = false, whole = false): FarDetail {
   /** each mesh that goes coarse, with its own geometry and its rungs' (none at 0) */
   let pairs: Pair[] = [];
   /** the rungs' geometries still to be handed over, each with a mesh it's drawn for, the first first */
@@ -471,7 +472,7 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
 
   /** Whether `geometry`'s fewer triangles are settled at every rung (made, or none worth it). */
   const rungsSettled = (geometry: Geometry, rungs: number): boolean => {
-    if (foe) return detailSettled(geometry, 'foe');
+    if (foe) return rungs < 2 || detailSettled(geometry, 'foe');
     for (let at = 1; at < rungs; at++) if (!rungSettled(geometry, at)) return false;
     return true;
   };
@@ -486,7 +487,7 @@ export function farDetail(root: Node | readonly Mesh[], foe = false): FarDetail 
     found = shadowDetailVersion();
     settled = true;
     wasWhole = shadowsWhole();
-    const rungs = foe ? 2 : TOP_RUNG + 1;
+    const rungs = whole ? 1 : foe ? 2 : TOP_RUNG + 1;
     const visit = (object: Node): void => {
       const mesh = object as Mesh;
       if (!goesCoarse(mesh)) return;

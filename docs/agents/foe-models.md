@@ -167,6 +167,19 @@ and sculpted with its wave alone (`bossList` in `form/lay.ts`, the boss file's `
   knees. Twigs laid by the same numbers on two sides bent otherwise: they hung in the air (`boughsOf` moves each onto
   its bough). A face's folds as deep on the nose as on the cheek: corduroy. Print the depths of a face over a grid
   before filling or cutting it (`onBrow`): guessed, each try was a round.
+- **A hand is one solid, whatever it's made of** (`rootmother/hands.ts`; from the owner, once her head was right: "yes
+  but lets improve hands"). Of cords laid side by side it was sticks fanning from a point, and knots set on its fingers
+  read as balls glued on, then as bolts; rings round the joints as a skeleton's bones. Now it's one field: a broad palm
+  the fingers run into, each finger swelling a little at its joints, a knot carved on the back of the two past the
+  knuckle alone (on the knuckles too, they were a row of warts), standing 7% of its width proud. Each finger curls by
+  its own amount, the index's least: all alike, from the side they were one hooked slab, a claw. Its grain follows each
+  finger (`grained`: a triangle takes the map of the finger it's nearest), drawn out twice as long as wide: square,
+  it read as a reptile's skin. Roots of the arm run on over the wrist to each knuckle (`tendons`), or it's a cuff. Turn it square to
+  the rim it lies on: turned out further, the wrist kinked and the far thumb pointed at the camera, a stub.
+- **A hand laid on something is planted there** (`rootmother/planted.ts`): her arms are bent each frame to reach where
+  her hands lie on her rim. Posed by angles, they slid with her sway and went through the bark as she leaned into a
+  throw or sank dying, and no reviewer of her standing still saw it: look at every move with `--act` after changing a
+  rest pose. An arm lifted never hangs below `HANGS`, for the same reason.
 - **Her heart is a burl in the wood behind her doors** (`hollow`, `hollowLight` in `stump.ts`): wood burnt dark in
   the roots' own map, swelling out and rolled over the heart's rim, with only cracks in it alight, and the heart a coal
   in dark plates. All of it alight,
@@ -231,6 +244,18 @@ and sculpted with its wave alone (`bossList` in `form/lay.ts`, the boss file's `
   prism (the Reliquary's gables) and every leather strap (`strap` in `ropes.ts`: only the closed ones were plain
   enough to be judged, so try a new shared piece on a straight line of its own first). It passes over a lining (a
   helm's inside) and an open sheet.
+- **Look at a boss in the game before calling it done**, at the fight's own distance and light (`lab boss --parts
+  rootLook`), beside the studio's picture. The Rootmother passed in the studio and lost most of her carving in play
+  (from the owner: "we are missing light maybe, try with light"), for two reasons:
+  - **She was drawn from a crowd foe's triangles.** Past 11 m from the camera, where a fight's camera nearly always is,
+    a foe is drawn from a quarter of its triangles with points up to 4 cm apart welded: her knuckles, sap, flowers and
+    the lines of her bark went. A boss or a Sentinel is drawn from all of its own at any distance (`Enemy.drawnWhole`,
+    `FAR_FOES.bosses` in `bodyAsOne.ts`; `--tune farFoes.bosses=1` for how it was). The heroes' ladder, which keeps
+    looks, saved her only 6 to 22%, so it wasn't used. A boss's triangle count is therefore what the fight pays.
+  - **She stood in her own shade.** She turns to face the heroes, so her front is often away from the sun. One warm
+    light of the pool's is held before her (`entities/rootLight.ts`): up as she has risen, out under the floor and as
+    she falls. Held with `hold: Infinity`: a finite hold flickers with the frame rate. Stronger (260) or nearer than
+    6 m, it bleached her bark. `lab boss --parts rootLight` holds both, its canary planting each fault.
 - Look at a boss's hands, heart and weapon with `--close x,y,z,size` and at its moves with `--act`; then `lab boss` for
   its fight (`tools/lab/commands/boss.md`), `lab bosswave` for how long its wave takes to ready.
 

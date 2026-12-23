@@ -32,6 +32,10 @@ const making = new Map<string, Making>();
 const come = new Set<string>();
 const queue: (() => void)[] = [];
 let running = 0;
+let piecesBegun = 0;
+
+/** The pieces the workers have begun so far, of every kind: they move on while a boot waits for them. */
+export const sculptPiecesBegun = (): number => piecesBegun;
 
 /** A kind's pieces a worker made, for the one build that needs them (null if none came). */
 export function takeSculpted(kind: string): Map<string, Geometry> | null {
@@ -105,7 +109,10 @@ class Making {
   share(workers: number): void {
     if (come.has(this.kind)) return;
     while (this.shares.length < workers) {
-      this.shares.push(inTurn(() => sculptApart(this.kind, () => this.begun++)));
+      this.shares.push(inTurn(() => sculptApart(this.kind, () => {
+        piecesBegun++;
+        return this.begun++;
+      })));
     }
   }
 

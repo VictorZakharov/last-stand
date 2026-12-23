@@ -120,6 +120,10 @@ and shared out as its choice shows, so `--fought 30 --after 2` is a player's fir
   her heart shut and open), and her triangles against the Thornheart's, at most 125,000. Her canary's faults: her
   second phase's share moved, a vine that reaches no one, pods that never hatch, a heart that never opens (its window
   of none), and her burrow's three. About 15 s a hero.
+  `rootLight` (`page/bossRootLight.ts`; from the owner, "we are missing light maybe, try with light"): one pooled light
+  held before her while she stands, out while she's under the floor and once she has fallen, and her body drawn from
+  every triangle it has at the game's own distance. Its canary's faults: a light of no strength, and a boss drawn from
+  a crowd foe's triangles.
   `branches` (`page/bossRootBranches.ts`; from Kenneth, "we need more attacks, what about spikes that it throws at
   you ... Needs to be more dangerous"): her thrown branches at the hero 14 m off, read as the game played them
   (`BRANCHES`: each branch's aim, the ring's middle, and where it came down; what landed on him by his own
