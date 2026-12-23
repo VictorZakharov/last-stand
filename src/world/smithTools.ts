@@ -6,7 +6,7 @@ import { CanvasTexture, Color, LitMaterial, Mat4, Mesh, Node, Quat, Vec3 } from 
 import * as shapes from '../engine/api/shapes/index.ts';
 import { seeThrough } from '../core/seeThrough';
 import { Batch, type ForgeMats } from './forgeKit';
-import { bladeGeometry, layHilt, SWORD } from './forgeTools';
+import { bladeGeometry, layHilt, laySword, SWORD } from './forgeTools';
 
 const STEEL = 0x868d96, IRON = 0x4a4c52, ASH = 0xb58e62;
 
@@ -201,4 +201,24 @@ export function buildHilt(M: ForgeMats): Tool {
   layHilt(b);
   node.add(b.mesh(M.metal, 'hilt'));
   return new Tool(node);
+}
+
+/** A finished sword's shape, in the forge's steel. */
+export function swordMesh(M: ForgeMats): Mesh {
+  const b = new Batch(1, 5008);
+  laySword(b);
+  return b.mesh(M.blade, 'finished sword');
+}
+
+/** Two finished swords as he takes them down, one for each hand, out of sight till then. */
+export function buildCarried(M: ForgeMats): readonly [Tool, Tool] {
+  const one = swordMesh(M);
+  return [0, 1].map((k) => {
+    const node = new Node();
+    node.name = `carried sword ${k}`;
+    node.visible = false;
+    node.add(k ? new Mesh(one.geometry, one.material) : one);
+    node.children[0].castShadow = true;
+    return new Tool(node);
+  }) as [Tool, Tool];
 }

@@ -3,7 +3,7 @@
 // like. He's scenery: no shop, no quest, nothing of him sent to a partner. He works only while a hero's near enough to
 // make him out.
 import { Vec3 } from '../engine/api/index.ts';
-import { HEARTH } from '../data/forge';
+import { HEARTH, SWORD_RACK } from '../data/forge';
 import { inTheFog } from '../core/sight';
 import { forgeSounds } from '../core/sounds/forge';
 import { readyFace } from '../core/textures';
@@ -19,6 +19,7 @@ import { type Forge, forge } from '../world/places/forge';
 import { type SmithEvents, SmithLife } from '../world/smithLife';
 import { buildBlade, buildHammer, buildHilt, buildShovel, heatColour } from '../world/smithTools';
 import { buildLater } from './behind';
+import { queuePickup, type PickupRun } from './swordPickup';
 
 /** he's moved only where he can be made out (m from the hero), and heard this near (all of it, and nothing) */
 const SEEN = 46, HEARD = { all: 4, none: 21 };
@@ -113,11 +114,22 @@ function employ(at: Forge, smith: Smith): void {
   const middle = root.localToWorld(new Vec3(0, 0, 0.4)), hero = new Vec3(), stands = new Vec3(), guest = new Vec3();
   const body: Obstacle = { x: middle.x, z: middle.z, r: 0.34, h: 1.8, moves: true };
   obstacles.push(body);
+  let pickup: PickupRun | null = null, begun = false;
+  queuePickup(at, smith, life, (built) => { pickup = built; });
   at.step = (dt) => {
-    if (!G.player) return;
+    if (!G.player || !(dt > 0)) return;
+    // (away at a run, the village stands still: whatever was under way is over by the time he's back)
+    if (G.mode !== 'menu') {
+      if (begun) { life.restart(life.hung % SWORD_RACK.slots); pickup?.reset(); begun = false; }
+      return;
+    }
+    begun = true;
+    const shown = !G.arena.room && !G.arena.hallShown;
     hero.copy(G.player.pos);
     const off = Math.hypot(hero.x - middle.x, hero.z - middle.z);
-    if (off > SEEN) return;
+    pickup?.step(Math.min(dt, 0.05), shown);
+    // (his time goes by all the same: Odo's on his way to him)
+    if (off > SEEN || !shown) { near = 0; life.step(Math.min(dt, 0.05), false); return; }
     near = clamp((HEARD.none - off) / (HEARD.none - HEARD.all), 0, 1) ** 2;
     smith.root.getWorldPosition(stands);
     const apart = Math.hypot(hero.x - stands.x, hero.z - stands.z);
@@ -130,6 +142,9 @@ function employ(at: Forge, smith: Smith): void {
     body.z = stands.z;
   };
 }
+
+/** A frame of the forge: its smith at his work, and the swords' fetching (each frame, in a house or out). */
+export function stepForge(dt: number): void { forge.built?.step?.(dt); }
 
 let asked = false;
 /** The smith queued to be built behind the lobby, once: his own head and face made by the workers first. */

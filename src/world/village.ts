@@ -90,6 +90,7 @@ import { PARCHMENTS } from '../data/quests/hollis';
 import { alongPath, BACK_PATHS, CRACK, RUINS_BARE, STAIR, stairHole } from '../data/sunkenTrials';
 import { groundDisk } from './groundDisk';
 import { buildDoor, doorSign } from './door';
+import { shopDoorBuilt } from './shopDoor';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
 import { glowingDoor } from './doorGlow';
 import { buildSignposts, type BuiltArm } from './signposts';
@@ -2936,6 +2937,7 @@ function houseDoor(g: Node, M: Mats, id: RoomId, face: number): void {
   }, HOUSES[id].cottage! + 11);
   door.group.position.set(0, HOUSE_DOOR.sill, face);
   g.add(door.group);
+  if (id === 'merchant') shopDoorBuilt(door.group, door.leaf!, HOUSE_DOOR.wide, HOUSE_DOOR.high);
   // (the steps out from the footing, 0.1 m past the wall's face; the upper one narrower, on the lower, and its top a
   // hair under the footing's: no two of their faces lie in one plane)
   const foot = face + 0.1;
