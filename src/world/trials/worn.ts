@@ -42,6 +42,10 @@ export interface WornOptions {
   moss?: number;
   /** how worn it is (1 a block left lying; less, one still in its place) */
   wear?: number;
+  /** how round its edges are (m; `EDGE.round` otherwise): a pier's drums out in the weather */
+  round?: number;
+  /** how much of a dressed panel's border the weather has taken (0 none, 1 most of it) */
+  lost?: number;
 }
 /** a dressed panel's flat margin past its rectangle, the ease into the worn face, and the finer rows (m: a triangle
  *  of the face must lie flat whole under the rune, so the flat margin is wider than a row) */
@@ -95,7 +99,7 @@ function block(w: number, h: number, d: number, seed: number, texel: number, opt
   g.deleteAttribute('normal');
   g.deleteAttribute('uv');
   g = mergeVertices(g);
-  const half = [w / 2, h / 2, d / 2], round = Math.min(EDGE.round, w * 0.12, h * 0.12, d * 0.12);
+  const half = [w / 2, h / 2, d / 2], round = Math.min(opts.round ?? EDGE.round, w * 0.12, h * 0.12, d * 0.12);
   const inner = half.map((v) => v - round);
   // (its dents: each on a face, at a spot on it, its reach and depth)
   const dents: { axis: number; sign: number; at: Vec3; reach: number; deep: number }[] = [];
@@ -147,22 +151,35 @@ function block(w: number, h: number, d: number, seed: number, texel: number, opt
     p.setXYZ(i, v.x, v.y, v.z);
   }
   const flat = aged(creased(g, EDGE.crease), { seed, tone: opts.tone, moss: opts.moss ?? 0.55, foot: 0.02 }, texel);
-  return panel ? mergeGeometries([flat, raisedBorder(panel, d / 2, opts.tone ?? 1)]) : flat;
+  return panel ? mergeGeometries([flat, raisedBorder(panel, d / 2, opts.tone ?? 1, opts.lost, seed)]) : flat;
 }
 
-/** The raised border round a dressed panel on the face at z `face`: four mitred bars, each up, over and down. */
-export function raisedBorder(panel: { w: number; h: number }, face: number, tone: number): Geometry {
+/** how many lengths each side of a worn border is cut in, so the weather takes it a hand at a time */
+const LENGTHS = 5;
+
+/** The raised border round a dressed panel on the face at z `face`: four mitred bars, each up, over and down; `lost`
+ *  of it weathered away in places (0 whole), by `seed`. */
+export function raisedBorder(panel: { w: number; h: number }, face: number, tone: number, lost = 0, seed = 0): Geometry {
   const pos: number[] = [], colour: number[] = [], corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
   // (from the outside in: how far off the panel, how proud, its shade; the last line dark, the panel's sunk edge)
   const lines = [[BORDER.off + BORDER.wide, 0, 0.7], [BORDER.off + BORDER.wide * 0.7, 1, 1.12], [BORDER.off + BORDER.wide * 0.3, 1, 1.05],
     [BORDER.off, 0.12, 0.5], [BORDER.off - 0.012, 0.09, 0.72]] as const;
+  const cuts = lost ? LENGTHS : 1;
+  /** how much of the border still stands `k` sides and lengths round it */
+  const kept = (k: number): number => {
+    if (!lost) return 1;
+    const n = valueNoise3((k % (4 * cuts)) * 0.61 + seed * 0.37, 0.5, seed * 0.13, 97);
+    return Math.max(0.03, Math.min(1, (n - 0.62 * lost) * 5 + 0.2));
+  };
   const at = (line: number, k: number): void => {
-    const [out, up, shade] = lines[line], [u, v] = corners[k % 4];
-    pos.push(u * (panel.w / 2 + out), v * (panel.h / 2 + out), face + up * BORDER.proud);
-    colour.push(shade * tone, shade * tone, shade * tone);
+    const [out, up, shade] = lines[line], side = Math.floor(k / cuts), t = (k % cuts) / cuts, stands = kept(k);
+    const [u0, v0] = corners[side % 4], [u1, v1] = corners[(side + 1) % 4], u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t;
+    pos.push(u * (panel.w / 2 + out), v * (panel.h / 2 + out), face + up * BORDER.proud * stands + (lost ? 0.0006 : 0));
+    const k2 = (1 + (shade - 1) * stands) * tone;
+    colour.push(k2, k2, k2);
   };
   for (let l = 0; l + 1 < lines.length; l++) {
-    for (let k = 0; k < 4; k++) for (const [line, c] of [[l, k], [l, k + 1], [l + 1, k], [l + 1, k], [l, k + 1], [l + 1, k + 1]]) at(line, c);
+    for (let k = 0; k < 4 * cuts; k++) for (const [line, c] of [[l, k], [l, k + 1], [l + 1, k], [l + 1, k], [l, k + 1], [l + 1, k + 1]]) at(line, c);
   }
   return soup(pos, colour);
 }

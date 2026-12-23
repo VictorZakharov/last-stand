@@ -24,6 +24,7 @@ import { wornBox, type WornOptions } from './worn';
 import { mulberry, TAU } from '../../util';
 import { aged, baseLines, capitalLines, copingLines, emblem, joinStone, type Moulding, moulded } from './orderStone';
 import { ruinWall } from './ruinWall';
+import { ivyOnPier } from './centuries';
 import { pedestal, PEDESTAL_STONE, standingWarden } from './wardenStand';
 import { buildWake, type StairWake } from './stairWake';
 import { buildDoorWall, DOOR, JAMB_WIDE } from './stairDoor';
@@ -80,14 +81,19 @@ const MORTAR: WornOptions = { tone: 0.45, moss: 0 };
 const MORTAR_BED = { back: 0.024, tone: 0.72 } as const;
 /** The Wardens over the stair: how far out either side of its middle and how far behind its back wall's inner face they
  *  stand (m), their carving's scale (some 2.5 m to the hood); and the gable between them: its width, its eaves' and
- *  its peak's heights (m). */
+ *  its peak's heights (m), and where along it its east slope has come down, to what height (m), and
+ *  how much of its west slope's coping is still on it. */
 export const WARDENS = { out: 1.93, behind: 0.42, scale: 0.083 } as const;
-const GABLE = { wide: 2.62, eaves: 1.0, peak: 1.72, coping: 0.15 } as const;
-/** the stone at the gable's peak */
-const FINIAL: Moulding = [[0, 0, 0.7], [0.03, 0.05], [0.03, 0.2, 1.05], [-0.05, 0.3, 1.1], [-0.13, 0.42, 1.1]];
+const GABLE = { wide: 2.62, eaves: 1.0, peak: 1.72, coping: 0.15, broken: 1.95, stub: 0.8, coped: 0.66 } as const;
+/** the stone that stood at the gable's peak, in the grass now (places/ruins.ts) */
+export const FINIAL: Moulding = [[0, 0, 0.7], [0.03, 0.05], [0.03, 0.2, 1.05], [-0.05, 0.3, 1.1], [-0.13, 0.42, 1.1]];
 /** the parapet's sections: each its length (m) and how much of its height still stands (1 whole, with its coping) */
-const PARAPET = { high: 0.76, west: [[1.45, 1], [1.45, 1], [1.0, 0.45], [1.35, 1], [0.95, 0.3]],
-  east: [[1.2, 0.35], [1.45, 1], [0.8, 0], [1.45, 1], [1.3, 0.55]] } as const;
+const PARAPET = { high: 0.76, west: [[1.45, 1], [1.0, 0.55], [1.45, 1], [0.6, 0], [1.7, 0.4]],
+  east: [[1.2, 0.35], [1.45, 1], [0.8, 0], [1.45, 0.62], [1.3, 0.55]] } as const;
+/** what the weather's done to what stands at the stair's head: a gate pillar's drums crept round on each other (rad),
+ *  their wear, their edges' rounding (m) and how much of their panels' borders is gone; the parapet's lean (rad) and
+ *  its arrises' wear */
+const OLD = { drum: { turn: 0.13, wear: 1.1, round: 0.055, lost: 0.62 }, parapet: { lean: 0.05, wear: 2 } } as const;
 const PARAPET_LINES: Moulding = [[0.05, -0.05, 0.6], [0.05, 0.1, 0.95], [0.03, 0.14, 1.05], [0, 0.17, 0.55], [0, 0.24, 1], [0, 0.42, 1],
   [0, 0.53, 0.9], [0.02, 0.56, 0.5], [0.07, 0.6, 0.85], [0.075, 0.67, 1.05], [0.05, 0.71, 1.05], [0.0, 0.76, 1.1]];
 /** each block's own seed, in the order they're laid (worn.ts) */
@@ -512,10 +518,11 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
       const mid = z - long / 2, at = side * (half + wall / 2), seedAt = 610 + k * 7 + side;
       z -= long;
       if (stands === 1) {
-        build(moulded(wall - 0.08, long - 0.015, PARAPET_LINES, { seed: seedAt, moss: 0.75, foot: 0.12 }), at, 0, mid);
+        build(moulded(wall - 0.08, long - 0.015, PARAPET_LINES, { seed: seedAt, moss: 0.75, foot: 0.12 }, OLD.parapet.wear), at, 0, mid)
+          .rotation.z = side * OLD.parapet.lean * (((k * 5) % 3) - 1);
       } else if (stands) {
         // (broken off: its foot, and what's left of its die in worn stones)
-        build(moulded(wall - 0.08, long - 0.015, PARAPET_LINES.slice(0, 5), { seed: seedAt, moss: 1, foot: 0.12 }), at, 0, mid);
+        build(moulded(wall - 0.08, long - 0.015, PARAPET_LINES.slice(0, 5), { seed: seedAt, moss: 1, foot: 0.12 }, OLD.parapet.wear), at, 0, mid);
         const high = PARAPET.high * stands - 0.1;
         if (high > 0.1) block(node, stone.stone, wall - 0.1, high, long * 0.55, at, 0.24 + high / 2 - 0.01, mid + long * 0.2, 0, { whole: true });
       }
@@ -528,11 +535,11 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   const rake = Math.hypot(GABLE.wide / 2, GABLE.peak - GABLE.eaves) + 0.1;
   // (one piece: its rakes and its finial rest on its wall, and nothing else does)
   build(joinStone([
-    ruinWall({ long: GABLE.wide, thick: wall - 0.04, seed: 41, tone: 1.02, top: () => GABLE.peak,
+    ruinWall({ long: GABLE.wide, thick: wall - 0.04, seed: 41, tone: 1.02, ivy: 5, ivyFront: true,
+      top: (u) => (u < GABLE.broken ? GABLE.peak : GABLE.stub),
       cutTo: (u) => GABLE.peak + 0.05 - Math.abs(u - GABLE.wide / 2) * slope }).translate(-GABLE.wide / 2, 0, 0),
-    ...[-1, 1].map((side) => moulded(rake, wall + 0.06, copingLines(GABLE.coping, 0.05), { seed: 47 + side, moss: 0.9, foot: 0.01 })
-      .rotateZ(-side * Math.atan(slope)).translate(side * GABLE.wide / 4, (GABLE.peak + GABLE.eaves) / 2 + 0.04, 0)),
-    moulded(0.4, wall + 0.1, FINIAL, { seed: 53, moss: 0.8, foot: 0.01 }).translate(0, GABLE.peak - 0.02, 0),
+    moulded(rake * GABLE.coped, wall + 0.06, copingLines(GABLE.coping, 0.05), { seed: 46, moss: 0.9, foot: 0.01 }, OLD.parapet.wear)
+      .translate((rake * GABLE.coped) / 2 - 0.08, 0, 0).rotateZ(Math.atan(slope)).translate(-GABLE.wide / 2, GABLE.eaves + 0.04, 0),
     emblem(0.27).translate(0, 0.98, wall / 2 - 0.022),
   ]), 0, 0, over);
   yield;
@@ -554,13 +561,19 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   for (const [i, side] of [[0, -1], [1, 1]] as const) {
     const x = side * PILLAR.out, z = PILLAR.up, tall = PILLAR.tall[i];
     pillars.push([x, z]);
-    build(moulded(PILLAR.side - 0.02, PILLAR.side - 0.02, baseLines(0.32, 0.14), { seed: 90 + i, moss: 0.9 }), x, 0, z);
+    // (ivy rooted at its foot: up the west one's side by the stair, behind its lantern, and the east one's outer edge)
+    const pier = { wide: PILLAR.side, face: PILLAR.side / 2, base: { high: 0.34, out: 0.14 }, high: 0.32 + tall };
+    build(joinStone([
+      moulded(PILLAR.side - 0.02, PILLAR.side - 0.02, baseLines(0.32, 0.14), { seed: 90 + i, moss: 0.9 }, OLD.parapet.wear),
+      ...(i === 0 ? [ivyOnPier(301, pier, 0.06, 0.29, 7).rotateY(Math.PI / 2), ivyOnPier(302, pier, -0.29, -0.21, 4)]
+        : [ivyOnPier(303, pier, 0.2, 0.29, 5), ivyOnPier(304, pier, -0.28, 0.2, 6).rotateY(Math.PI / 2)]),
+    ]), x, 0, z);
     const drums = Math.round(tall / 0.62);
     for (let k = 0; k < drums; k++) {
       // (each drum with a rune centred on its face toward the court, dressed flat for it)
       const h = tall / drums, wide = PILLAR.side - rng() * 0.03, deep = PILLAR.side - rng() * 0.03;
-      const drum = block(node, stone.stone, wide, h - 0.02, deep, x, 0.32 + (k + 0.5) * h, z, (rng() - 0.5) * 0.05,
-        panelFor(RUNE_ON.drum));
+      const drum = block(node, stone.stone, wide, h - 0.02, deep, x, 0.32 + (k + 0.5) * h, z, (rng() - 0.5) * OLD.drum.turn,
+        { ...panelFor(RUNE_ON.drum), wear: OLD.drum.wear, round: OLD.drum.round, lost: OLD.drum.lost });
       order.push(10 + k * 2 + i);
       runes.push(runeOn(drum, deep, RUNE_ON.drum, runeRng));
     }
@@ -580,7 +593,7 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
         }
         const a = Math.PI - (v + 0.5) * 0.22;
         const mesh = block(node, stone.stone, 0.5, 0.42, PILLAR.side - 0.06, Math.cos(a) * PILLAR.out,
-          spring + 0.21 + Math.sin(a) * PILLAR.out * 0.55, z, 0, { whole: true, wear: 0.6 });
+          spring + 0.21 + Math.sin(a) * PILLAR.out * 0.55, z, 0, { whole: true, wear: 1, round: 0.045 });
         mesh.rotation.z = a - Math.PI / 2;
         springing.push(mesh);
       }

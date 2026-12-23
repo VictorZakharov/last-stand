@@ -262,7 +262,7 @@ export function buildWake(node: Node, stone: WakeStone, plan: StairPlan): StairW
   const east = pillar.out, eastTop = 0.32 + pillar.tall[1];
   for (let k = 0; k < 2; k++) {
     const mesh = stone.block(node, stone.stone, pillar.side - 0.02, LOST.drum - 0.02, pillar.side - 0.02, 0, 0, 0,
-      { whole: true, wear: 0.6 });
+      { whole: true, wear: 1, round: 0.055 });
     lay(mesh, new Vec3(east, eastTop + (k + 0.5) * LOST.drum, pillar.up), new Vec3(0, (rng() - 0.5) * 0.05, 0),
       pillar.side, LOST.drum);
   }
@@ -286,7 +286,7 @@ export function buildWake(node: Node, stone: WakeStone, plan: StairPlan): StairW
     const share = LOST.step * pillar.out * Math.hypot(Math.sin(a), Math.cos(a) * 0.55);
     const wide = Math.max(0.5, share + 0.02);
     const deep = pillar.side - 0.06 - (v % 2) * 0.02;
-    const mesh = stone.block(node, stone.stone, wide, 0.42, deep, 0, 0, 0, { whole: true, wear: 0.6 });
+    const mesh = stone.block(node, stone.stone, wide, 0.42, deep, 0, 0, 0, { whole: true, wear: 1, round: 0.045 });
     lay(mesh, new Vec3(Math.cos(a) * pillar.out, spring + 0.21 + Math.sin(a) * pillar.out * 0.55, pillar.up),
       new Vec3(0, 0, a - Math.PI / 2), wide, 0.42, v === LOST.lastArch);
   }

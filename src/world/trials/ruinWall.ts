@@ -16,10 +16,12 @@ const COURSE = 0.34, BLOCK = 0.72, JOINT = 0.012, PLINTH = { high: 0.34, out: 0.
 /** a row of a stone's faces every so many metres: at the chamber's own 0.11 the three walls were 42,000 triangles, each a
  *  few pixels from the court */
 const SPACING = 0.2;
+/** how far a stone has crept out of its wall's face at the most, and how often one has (m) */
+const CREPT = { out: 0.035, share: 0.4 } as const;
 /** the window's ring: how deep its voussoirs are and how far they stand out of the face (m) */
 const RING = { deep: 0.24, proud: 0.03 } as const;
 /** a mortar's shade, and how far it's set back from both faces (m) */
-const MORTAR = { shade: 0.42, back: 0.05 } as const;
+const MORTAR = { shade: 0.3, back: 0.06 } as const;
 
 /** A window in a wall: its middle along it, half its width, its sill's height and its springing's (m). */
 export interface WindowAt { x: number; half: number; sill: number; spring: number }
@@ -46,8 +48,11 @@ export function ruinWall(plan: RuinWallPlan): Geometry {
   const { long, thick, top, window: w } = plan, rng = mulberry(plan.seed * 13 + 1), parts: Geometry[] = [];
   const tone = plan.tone ?? 1, face = thick / 2;
   let seed = plan.seed * 100;
+  // (its stones' creep rolls numbers of its own, so every course lies as it did)
+  const creep = mulberry(plan.seed * 17 + 3);
   const stone = (sides: Sides, wear: number): void => {
-    const g = laidStone(sides, { seed: ++seed, deep: thick, wear, tint: 1, round: 0.014, spacing: SPACING }, face, -1);
+    const proud = creep() < CREPT.share ? creep() * CREPT.out : 0;
+    const g = laidStone(sides, { seed: ++seed, deep: thick, wear, tint: 1, round: 0.022, spacing: SPACING, proud }, face, -1);
     g.deleteAttribute('color');
     const p = g.attributes.position;
     if (plan.cutTo) for (let i = 0; i < p.count; i++) p.setY(i, Math.min(p.getY(i), plan.cutTo(p.getX(i))));
@@ -77,7 +82,7 @@ export function ruinWall(plan: RuinWallPlan): Geometry {
       const wide = Math.max(...gaps), last = y1 > top(mid) - COURSE;
       if (!w || !wide || end <= w.x - wide || from >= w.x + wide) {
         const h = JOINT / 2;
-        stone({ a: [[from + h, y0 + h], [from + h, y1 - h]], b: [[end - h, y0 + h], [end - h, y1 - h]] }, last ? 0.9 : 0.3);
+        stone({ a: [[from + h, y0 + h], [from + h, y1 - h]], b: [[end - h, y0 + h], [end - h, y1 - h]] }, last ? 1.5 : 0.75);
         continue;
       }
       // (beside the window: what's left of it either side, its end cut along the ring)

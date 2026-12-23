@@ -19,11 +19,12 @@ import { G } from '../../state';
 import { wornBox } from '../trials/worn';
 import { trialColumn } from '../trials/columns';
 import { outcropStone } from '../trials/crack';
-import { baseLines, capitalLines, emblem, joinStone, type Moulding, moulded } from '../trials/orderStone';
+import { baseLines, capitalLines, copingLines, emblem, joinStone, type Moulding, moulded } from '../trials/orderStone';
 import { emptyFloor, type FloorSpot, floorLaid, layPaver, layRing, cutFloor } from '../trials/paving';
 import { ruinWall } from '../trials/ruinWall';
+import { centuriesOver, grassTufts } from '../trials/centuries';
 import { brokenWarden, pedestal, PEDESTAL_STONE } from '../trials/wardenStand';
-import { buildStairSteps, driftMist, lantern, STAIR_BACK, STAIR_FOOT, type Stair, WARDENS } from '../trials/stair';
+import { buildStairSteps, driftMist, FINIAL, lantern, STAIR_BACK, STAIR_FOOT, type Stair, WARDENS } from '../trials/stair';
 import { lookWake, RUINS_WAKE, settleFallen, wakeAll } from '../trials/stairWake';
 import { moveAside, settleAside } from '../trials/stairRubble';
 import { liftScene } from '../../core/renderer';
@@ -253,7 +254,7 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
     const head: FloorSpot = [CRACK.x, CRACK.z], lost = mulberry(4417);
     for (let k = 0; k + 1 < COURT.rings.length; k++) {
       const court = emptyFloor(), r0 = COURT.rings[k], r1 = COURT.rings[k + 1], narrow = r1 - r0 < 0.3;
-      layRing(court, { seed: 4420 + k, tone: 0.86, moss: 0.55, joint: 0.022, top: COURT.top, gone: 0, cracked: narrow ? 0.05 : 0.16, warm: 0.08 },
+      layRing(court, { seed: 4420 + k, tone: 0.8, moss: 0.9, joint: 0.034, top: COURT.top, gone: k < 2 ? 0 : 0.13, cracked: narrow ? 0.14 : 0.32, warm: 0.08 },
         head, r0, r1, narrow ? 0.5 : COURT.long, {
           from: CRACK.facing - Math.PI / 2, to: CRACK.facing + Math.PI / 2, shade: narrow ? 1.22 : k % 2 ? 0.92 : 1.04,
           // (cut along the threshold, and lost toward the court's edge)
@@ -394,6 +395,16 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   lamps.push(lantern(ruins, stone, COLONNADE.xs[0], 2.3, COLONNADE.z + COLONNADE.round, 0));
   // (each lantern's glass lit as the ruins wake, one by one: kept out of the village's merge)
   for (const glass of lamps) glass.userData.noMerge = glass.userData.noBake = true;
+  // --- what came down of the gable over the door: its peak's stone and a length of its coping, in the grass below ---
+  laid('gable\'s peak', () => {
+    const [x, z] = fromStair(STAIR.half + STAIR.wall + 0.55, STAIR_BACK + 1.15);
+    add(moulded(0.4, 0.52, FINIAL, { seed: 53, moss: 0.9, foot: 0.01 }).translate(0, -0.2, 0), M.ruinStone, x, 0.2, z, 0.7).rotation.x = 1.45;
+  }, { one: true });
+  {
+    // (lower than a shin: stepped over, so nothing stands round it)
+    const [x, z] = fromStair(STAIR.half + STAIR.wall + 0.75, STAIR_BACK + 2.1);
+    add(moulded(1.05, 0.5, copingLines(0.15, 0.05), { seed: 48, moss: 1, foot: 0.01 }), M.ruinStone, x, -0.02, z, 1.2).rotation.z = 0.05;
+  }
   // --- blocks lying in the grass where they fell, and rubble ---
   const BLOCKS: readonly (readonly [number, number])[] = [
     [-11.4, -43.6], [-7.2, -39.4], [-5.2, -40.6], [-10.3, -44.2], [2.8, -39.0], [4.6, -38.7], [9.4, -39.4],
@@ -430,6 +441,45 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
     const [x, z] = fromStair(stone.fallen.at.x, stone.fallen.at.z);
     return stone.fallen.at.clone().set(x, stone.fallen.at.y, z);
   });
+  yield;
+  // (grass come up in the court's joints, thicker toward its edge, on the stair's steps by its walls and at the walls'
+  // and the pillars' feet: laid once everything's settled, so no stone rests on a blade)
+  {
+    const sown = mulberry(4490), spots: [number, number, number][] = [];
+    for (let ring = 1; ring < COURT.rings.length; ring++) {
+      const r = COURT.rings[ring];
+      for (let a = -Math.PI / 2 + 0.05; a < Math.PI / 2; a += (0.16 + 0.5 * sown()) / r) {
+        const out = r + (sown() - 0.5) * (sown() < 0.3 ? 0.5 : 0.05), [x, z] = [CRACK.x + Math.sin(a) * out, CRACK.z + Math.cos(a) * out];
+        if (z - CRACK.z < COURT.up && z - CRACK.z > 0.38 && sown() < 0.25 + 0.12 * ring) spots.push([x, 0.004, z]);
+      }
+    }
+    for (let k = 0; k < STAIR.steps; k++) {
+      for (const side of [-1, 1]) {
+        if (sown() > 0.6) continue;
+        const [x, z] = fromStair(side * (STAIR.half - 0.05 - sown() * 0.12), -(k + 0.2 + 0.2 * sown()) * STAIR.tread);
+        spots.push([x, -(k + 1) * STAIR.rise - 0.01, z]);
+      }
+    }
+    for (const [px, pz] of stair.pillars) {
+      for (let k = 0; k < 14; k++) {
+        const a = sown() * 4, side = Math.floor(a), t = (a - side - 0.5) * 1.05, at = 0.51 + sown() * 0.05;
+        const [u, v] = [[t, at], [at, t], [t, -at], [-at, t]][side], [x, z] = fromStair(px + u, pz + v);
+        spots.push([x, 0, z]);
+      }
+    }
+    for (const side of [-1, 1]) {
+      for (let down = 0.3; down < -STAIR_BACK; down += 0.12 + 0.3 * sown()) {
+        const [x, z] = fromStair(side * (STAIR.half + STAIR.wall + 0.03 + sown() * 0.08), -down);
+        spots.push([x, 0, z]);
+      }
+    }
+    const grass = add(grassTufts(81, spots), M.ruinStone, 0, 0, 0);
+    grass.name = 'ruins grass';
+    grass.castShadow = false;
+    grass.userData.noSettle = true;
+  }
+  // (last, over all of it as it lies: the weather of the place)
+  centuriesOver(ruins, M.ruinStone);
   yield;
   if (import.meta.env.DEV) layDown(ruins, new Set([...lamps, ...stair.glass].map((glass) => glass.parent as Node)));
 }

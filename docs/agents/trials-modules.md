@@ -239,3 +239,11 @@ Wardens over the ground as under it, paving in rings about what matters, ivy abo
   6 mm apart, with the mortar's bed 24 mm behind their face; what's behind the bed or under a step is left out
   (`bared`), all but the lowest 3 cm, which `lab trialrocks` reads a step's footing by. The ruins' lanterns are lit
   iron and horn of their own (`ruinIron`, `ruinHorn`): the street lamps' unlit black read as holes by day.
+- **The ruins' age** (`centuries.ts`, #1696; Victor: "Too new, was better before"): each stone was weathered on its own,
+  pale and clean to its neighbour, so the whole read as cut last year. Once the ruins are built, `centuriesOver` lays one
+  weather over every mesh of `ruinStone` where it stands in the world (crust, streaks, damp, moss, lichen, bronze gone
+  green), its colours alone. A new piece of the ruins takes it by being in `ruinStone` before that pass. It reads ivy
+  and bronze by how strong their colour is. The caverns are out of the weather and take none. The shapes are old too:
+  the gable's east slope is down (its peak and coping lie in the grass), the gate's drums rounded and crept round, their
+  panels' borders part gone (`WornOptions.lost`), a stone in the walls crept out here and there (`CREPT`), slabs of the
+  court gone with grass in the joints (`grassTufts`, laid after `settleFallen`, so no stone rests on a blade).
