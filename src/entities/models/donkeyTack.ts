@@ -6,7 +6,7 @@ import { Color, Geometry, Vec3 } from '../../engine/api/index.ts';
 import * as solids from '../../engine/api/shapes/index.ts';
 import { joint, Laid, onHead, type DonkeyForm } from './donkeyForm';
 
-const LEATHER = 0x44190f, EDGE = 0x240d08, PAD = 0x35140f, STEEL = 0x9aa0a6, THREAD = 0xa88b62;
+const LEATHER = 0x44190f, EDGE = 0x240d08, PAD = 0x35140f, STEEL = 0x70767c, THREAD = 0xa88b62;
 /** where the shafts run through the saddle's loops: off its middle, and how high, and the girth's z (m) */
 export const TUGS = { x: 0.312, y: 0.72, z: 0.12 };
 
