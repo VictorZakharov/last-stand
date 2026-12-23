@@ -1460,7 +1460,10 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
   changed by over 12 levels), the cheeks' band left as it is (at most 2%), and his head from behind (the cards: at
   least 5%). A look picked for the lobby's class kept in the stored profile and taken as the slot's look again
   (`chooseLooks`), then put back. `--canary` plants a hair colour that leaves the face's paint and the cards' colour
-  alone, and a look taken out of the stored profile: each must be caught. Writes `out/herolooks/sheet.png`.
+  alone, and a look taken out of the stored profile: each must be caught. Writes `out/herolooks/sheet.png`. `--late`
+  hands each hero's face over on blank canvases and paints them after, as a first visit does while its workers paint:
+  it must come out within 0.2% of the picture of his own face, and `--late --canary` keeps the engine's materials by
+  their maps' ids alone, where every face must stay blank.
 - `neck`: each hero's neck (`page/neck.ts`; `--classes`, `--dresses bare,chest,hat`, `--poses rest,aside`), cut
   by level planes in the neck joint's frame and read up 72 lines round it (`neckSlices.ts`; what each says against
   its limit, `neckRead.ts`): ridges and shelves on the free neck (the column's flat top was a ledge under the

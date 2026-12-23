@@ -1,13 +1,16 @@
 // `lab rustcheck`'s checks of the maps the game hands the engine: a canvas nothing has drawn on (it stopped the
 // engine for good), one painted after the engine first met it (the village's ground stayed white), and one written
-// again after it was drawn, handed over again under its old id (the house of records' plaques drew black).
-import { CanvasTexture, Mesh, shapes, Texture, UnlitMaterial, Vec3 } from './sceneApi.ts';
+// again after it was drawn, handed over again under its old id (the house of records' plaques drew black), on a plain
+// material and on one with a look of its own or shared (a ranger's face handed over blank stayed dark till a reload).
+import { CanvasTexture, LitMaterial, Material, Mesh, shapes, Texture, UnlitMaterial, Vec3 } from './sceneApi.ts';
 import { realWait, type Lab } from './lab';
 import { type Checked, failed, passed, pictureIn } from './rustPixels';
 import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine';
+import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import type { Bridge } from '../../../src/engine/bridge';
-import { lookOf } from '../../../src/engine/custom';
+import { lookOf, rustLook, type RustLook } from '../../../src/engine/custom';
+import { createKit } from '../../../src/core/materials';
 
 /** A canvas nothing has drawn on, shown as a map: the engine draws on after it. */
 export async function blankCanvas(lab: Lab, bridge: Bridge): Promise<Checked> {
@@ -122,22 +125,47 @@ async function cardReads(lab: Lab, card: Mesh, label: string): Promise<string> {
   return mean[most] - Math.max(...others) > LEADS ? names[most] : `none (${mean.map(Math.round).join(', ')})`;
 }
 
-/** What a card shows as its map is first written and then written again after the engine drew it (`again`'s colour),
- *  each read as the player sees it; with materials kept by map ids alone (`byIds`) from the card's first frame. */
-async function writtenTwice(lab: Lab, again: string, byIds: boolean, label: string): Promise<{
-  first: string; then: string;
-}> {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 32;
-  const map = new CanvasTexture(canvas);
-  const write = (colour: string): void => {
-    const context = canvas.getContext('2d')!;
-    context.fillStyle = colour;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    map.needsUpdate = true;
-  };
-  write(WRITTEN.first);
-  const card = new Mesh(shapes.plane(CARD.side, CARD.side), new UnlitMaterial({ map }));
+/** the browser's time a card's pipelines are given to compile before it's read (ms) */
+const COMPILE_MS = 30000;
+
+/** Frames stepped, the browser let go between, till one leaves no draw out for a pipeline still compiling: a look's
+ *  shader first met here is a module of its own, and read before it's made the card is the place behind it. */
+async function drawnReady(lab: Lab): Promise<void> {
+  const began = window.__labClock.realNow();
+  for (;;) {
+    const unready = PIPELINES.unready;
+    await lab.step(3);
+    if (PIPELINES.unready === unready && !PIPELINES.compiling) return;
+    if (window.__labClock.realNow() - began > COMPILE_MS) throw new Error(`lab: rustMaps: still compiling after ${COMPILE_MS} ms`);
+    await window.__labClock.realFrame();
+  }
+}
+
+/** Every number the engine has free under `map`'s own taken by a picture of one pixel, so what's handed over once
+ *  `map`'s is dropped is given its number (Bulwark's `keep`: the first empty place). The pictures, to let go. */
+function numbersUnderTaken(map: Texture): Texture[] {
+  const { maps } = RUST.bridge as unknown as { maps: { textureId(texture: Texture): number } };
+  const own = maps.textureId(map);
+  const taken: Texture[] = [];
+  for (let id = 0; id < own;) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const filler = new CanvasTexture(canvas);
+    taken.push(filler);
+    id = maps.textureId(filler);
+  }
+  return taken;
+}
+
+/** What a card before the camera reads once it reads `want`, or after `READINGS` readings; its picture's `name`. */
+type ReadUntil = (want: 'red' | 'green' | 'blue' | 'none', name: string) => Promise<string>;
+
+/** A card of `material` held before the camera while `read` runs; with materials kept by map ids alone (`byIds`)
+ *  from the card's first frame. */
+async function beforeTheCamera<Read>(
+  lab: Lab, material: Material, byIds: boolean, read: (readUntil: ReadUntil) => Promise<Read>,
+): Promise<Read> {
+  const card = new Mesh(shapes.plane(CARD.side, CARD.side), material);
   // (set before the camera before every frame: early in a run the camera still eases in, and a card set once was
   // off the window by the time it was read)
   const follow = (): void => {
@@ -147,32 +175,58 @@ async function writtenTwice(lab: Lab, again: string, byIds: boolean, label: stri
     card.quaternion.copy(G.camera.quaternion);
     card.updateMatrixWorld();
   };
-  const settled = async (): Promise<void> => {
-    await lab.step(3);
-  };
-  /** What the card reads once it reads `want`, or after `READINGS` readings. */
-  const readUntil = async (want: string, name: string): Promise<string> => {
-    let read = '';
-    for (let reading = 0; reading < READINGS && read !== want; reading++) {
-      await settled();
+  const readUntil: ReadUntil = async (want, name) => {
+    let shown = '';
+    for (let reading = 0; reading < READINGS && !shown.startsWith(want); reading++) {
+      await drawnReady(lab);
       await realWait(0);
-      read = await cardReads(lab, card, name);
+      shown = await cardReads(lab, card, name);
     }
-    return read;
+    return shown;
   };
   // (the switch set before the card is first met: flipped after, its keys change and the material is met afresh)
   RUST.tune.mapsAsHanded = byIds ? 0 : 1;
   G.scene.add(card);
   lab.beforeFrame.push(follow);
   try {
-    const first = await readUntil('red', `rustcheck-map-${label}-first`);
-    write(again);
-    const names: Record<string, string> = { [WRITTEN.again]: 'green', [WRITTEN.canary]: 'blue' };
-    return { first, then: await readUntil(names[again], `rustcheck-map-${label}-again`) };
+    return await read(readUntil);
   } finally {
     RUST.tune.mapsAsHanded = 1;
     lab.beforeFrame.splice(lab.beforeFrame.indexOf(follow), 1);
     G.scene.remove(card);
+    card.geometry.dispose();
+    material.dispose();
+  }
+}
+
+/** `canvas` filled with `colour`. */
+function fill(canvas: HTMLCanvasElement, colour: string): void {
+  const context = canvas.getContext('2d')!;
+  context.fillStyle = colour;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+/** What a card shows as its map is first written and then written again after the engine drew it (`again`'s colour),
+ *  each read as the player sees it; with materials kept by map ids alone (`byIds`) from the card's first frame. */
+async function writtenTwice(lab: Lab, again: string, byIds: boolean, label: string): Promise<{
+  first: string; then: string;
+}> {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 32;
+  const map = new CanvasTexture(canvas);
+  const write = (colour: string): void => {
+    fill(canvas, colour);
+    map.needsUpdate = true;
+  };
+  write(WRITTEN.first);
+  try {
+    return await beforeTheCamera(lab, new UnlitMaterial({ map }), byIds, async (readUntil) => {
+      const first = await readUntil('red', `rustcheck-map-${label}-first`);
+      write(again);
+      const names: Record<string, 'green' | 'blue'> = { [WRITTEN.again]: 'green', [WRITTEN.canary]: 'blue' };
+      return { first, then: await readUntil(names[again], `rustcheck-map-${label}-again`) };
+    });
+  } finally {
     map.dispose();
   }
 }
@@ -200,6 +254,87 @@ export async function mapWrittenAgain(lab: Lab): Promise<Checked> {
     }
     const canaryRead = `the canary, kept by ids alone: ${canary.then}`;
     return passed(`a map written again after it was drawn reads as written (${canaryRead})`);
+  } finally {
+    lab.drawing = drawing;
+  }
+}
+
+/** A look that draws its material as it is, and one that draws a map of its own over it. */
+const PLAIN_HOOKS = /* wgsl */ `
+fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {}
+fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool { return true; }
+`;
+const OWN_MAP_HOOKS = /* wgsl */ `
+fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {}
+fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
+  (*s).base = vec4f(textureSampleLevel(t_extra0, samp, in.uv, 0.0).rgb, 1.0);
+  return true;
+}
+`;
+
+/** A lit material that shows `map` whatever light falls on it. */
+const LIT_BY_ITSELF = (map: Texture) => ({ map, emissiveMap: map, emissive: 0xffffff });
+
+/** The materials with a look a card is tried on: the kit's, which look-alikes share (a hero's face, a foe's hide), and
+ *  a look of its own with `map` as its material's or as the look's (the village's ground). */
+const LOOKS: { name: string; material: (map: Texture) => Material }[] = [
+  { name: 'the kit\'s look', material: (map) => createKit().std(LIT_BY_ITSELF(map)) },
+  { name: 'a look of its own', material: (map) => rustLook(new LitMaterial(LIT_BY_ITSELF(map)), ownLook('base', PLAIN_HOOKS)) },
+  {
+    name: 'a look\'s own map',
+    material: (map) => rustLook(new LitMaterial(), { ...ownLook('extra', OWN_MAP_HOOKS), maps: [map] }),
+  },
+];
+
+function ownLook(name: string, hooks: string): RustLook {
+  return { shader: { name: `lab painted late, ${name}`, hooks }, numbers: () => {} };
+}
+
+/** What a card of `material` reads once its map, handed over on a blank canvas a pixel wide, is painted green as the
+ *  loading workers' maps are: its canvas sized and written, its texture told nothing. */
+async function paintedLate(lab: Lab, made: (map: Texture) => Material, byIds: boolean, label: string): Promise<{
+  blank: string; then: string;
+}> {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = BLANK_WIDE;
+  const map = new CanvasTexture(canvas);
+  let taken: Texture[] = [];
+  try {
+    return await beforeTheCamera(lab, made(map), byIds, async (readUntil) => {
+      const blank = await readUntil('none', `rustcheck-late-${label}-blank`);
+      taken = numbersUnderTaken(map);
+      canvas.width = canvas.height = PAINTED_WIDE;
+      fill(canvas, WRITTEN.again);
+      return { blank, then: await readUntil('green', `rustcheck-late-${label}-painted`) };
+    });
+  } finally {
+    for (const filler of taken) filler.dispose();
+    map.dispose();
+  }
+}
+
+/**
+ * A look's map handed over blank and painted after reads as painted, on every kind of look. A shared look's materials
+ * were told apart by their maps' ids alone, and the engine gives the painted picture the dropped blank one's id: a
+ * ranger whose face was still being painted as he was first drawn kept a blank one, dark and flat, till the page was
+ * loaded again (from play: "something happened to ranger's face", "like he became a ghoul or something", "reloaded
+ * and its fine now"). The canary keeps them by ids alone (`rust.mapsAsHanded=0`): each must stay blank.
+ */
+export async function lookPaintedLate(lab: Lab): Promise<Checked[]> {
+  const drawing = lab.drawing;
+  lab.drawing = true;
+  const checks: Checked[] = [];
+  try {
+    for (const { name, material } of LOOKS) {
+      const label = name.replace(/\W+/g, '-');
+      const held = await paintedLate(lab, material, false, label);
+      const canary = await paintedLate(lab, material, true, `${label}-canary`);
+      if (held.blank === 'green') checks.push(failed(`${name}: its blank map read green: the check reads nothing`));
+      else if (held.then !== 'green') checks.push(failed(`${name}: a map painted after it was handed over read ${held.then}, not green`));
+      else if (canary.then === 'green') checks.push(failed(`${name}: the canary, kept by map ids alone, still read as painted`));
+      else checks.push(passed(`${name}: a map handed over blank and painted after reads as painted (the canary: ${canary.then})`));
+    }
+    return checks;
   } finally {
     lab.drawing = drawing;
   }

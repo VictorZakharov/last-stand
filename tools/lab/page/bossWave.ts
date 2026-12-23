@@ -18,6 +18,9 @@ import { clearEnemies } from '../../../src/entities/enemy';
 import { foeLoaded, loadFoe } from '../../../src/entities/bosses';
 import { lateCompiles, programsCompiledInGame } from '../../../src/core/shaders';
 import { stageCamera } from '../../../src/core/renderer';
+import { MapsWatch } from './mapsHeld';
+import { visitAll, visitHall, type Visit } from './mapsWalk';
+import { toLobby } from './hallMoves';
 
 /** The battleground, an optional single wave, and the early-load and late-pipeline canaries. */
 export interface BossWaveOptions {
@@ -27,6 +30,8 @@ export interface BossWaveOptions {
   fought: number;
   /** how long the choice stands before Continue is clicked, by the browser's clock (s) */
   after: number;
+  /** what is visited before the run, the village and the hall read again after it */
+  visits?: Visit[];
   canary: boolean;
 }
 
@@ -230,6 +235,16 @@ async function readiedAtTheirWave(lab: Lab, options: BossWaveOptions): Promise<R
   if (G.mode !== 'menu') throw new Error('lab: bosswave: the fresh page must begin in the lobby');
 
   hearErrors();
+  const maps = new MapsWatch();
+  const readMaps = (when: string): void => {
+    const { read, wrong } = maps.read();
+    const words = [...new Set(wrong.map((each) => `${each.on} (${each.slot}: ${each.why})`))];
+    lines.push(`${when}: ${read} materials read, ${maps.reused} numbers given again, ${wrong.length} wrong, `
+      + `${maps.letGo.length} shared let go`);
+    if (words.length) problems.push(`${when}: not drawn with their own pictures: ${words.slice(0, 6).join('; ')}`);
+    const twice = maps.twiceNamed();
+    if (twice.length) problems.push(`${when}: ${twice.length} materials named twice: ${twice.slice(0, 3).join('; ')}`);
+  };
   const encounters = WAVES[options.biome];
   const everyBoss = [...new Set(encounters.flatMap(({ bosses, brought = [] }) => [...bosses, ...brought]))];
   const loadedAtBoot = everyBoss.filter(foeLoaded);
@@ -239,6 +254,8 @@ async function readiedAtTheirWave(lab: Lab, options: BossWaveOptions): Promise<R
   // (every need warmed but the bosses, so no warm-up compiles behind the run: `__dev.hurry` readies the bosses too)
   hurry();
   await stepUntil(lab, isAllWarm, 'every need warm');
+  readMaps('the village');
+  if (options.visits) await visitAll(lab, options.visits, readMaps);
   await usePortal(lab, options.biome);
   const start = element('#btn-start');
   if (!start.checkVisibility()) throw new Error(`lab: bosswave: the ${options.biome} portal never offered entry`);
@@ -293,6 +310,7 @@ async function readiedAtTheirWave(lab: Lab, options: BossWaveOptions): Promise<R
       problems.push(`wave ${wave}: expected ${bosses.join(', ')} but saw ${actual.join(', ')}`);
     }
     await drawEncounter(lab, risen);
+    readMaps(`wave ${wave}`);
     const compiled = programsCompiledInGame() - compiledBefore;
     if (compiled) {
       const described = lateCompiles.slice(describedBefore, describedBefore + 3).join('; ');
@@ -303,6 +321,12 @@ async function readiedAtTheirWave(lab: Lab, options: BossWaveOptions): Promise<R
       + `${options.after} s on screen; from Continue: ${sculpted || 'nothing sculpted'}), `
       + `${compiled} programs compiled meanwhile`);
   }
+  if (options.visits) {
+    await toLobby(lab);
+    readMaps('the village after the run');
+    await visitHall(lab, readMaps, 'after the run');
+  }
+  if (maps.letGo.length) problems.push(`shared materials let go: ${maps.letGo.slice(0, 5).join('\n  ')}`);
   if (options.canary && last) {
     const missed = ['loaded early', 'compiled late'].filter((check) => !caughtBy.has(check));
     if (missed.length) problems.push(`canary: its plants were not found ${missed.join(' or ')}`);

@@ -12,6 +12,7 @@ import { NEAR_GLOW } from '../core/materials';
 import { isDualQuaternionSkinned } from '../entities/models/dualQuaternion';
 import { kitLookOf } from './looks/kit';
 import { noiseWgslForWebgl } from './looks/noiseTable';
+import { HandedAs } from './handedAs';
 import { mapStamp, type Maps } from './maps';
 import { PIPELINES } from './pipelinesAside';
 import type { SeeKinds } from './seeKinds';
@@ -22,6 +23,8 @@ const CASTS_AS_PLACED = 32;
  *  one-off toggled materials shared while letting continuously animated effects update in-place from frame 2) */
 const SHARED_CHANGES = 1;
 const WHITE = new Color(1, 1, 1);
+/** which of a look's own maps, as the engine takes them (`add_custom_material`'s `extra`), is its volume */
+const EXTRA_VOLUME = 2;
 
 /** Whether a map asks to be read clamped at its edges both ways (the engine has one sampler a material). */
 const clampedAtEdges = (map: Texture | null): boolean =>
@@ -29,8 +32,8 @@ const clampedAtEdges = (map: Texture | null): boolean =>
 
 interface MaterialEntry {
   id: number; params: Float32Array; maps: Uint32Array; key: number; seen: number;
-  /** each map slot's generation when last sent (`Maps.handedGen`): detects recycled engine texture ids with zero alloc */
-  handed?: Uint32Array;
+  /** the pictures `maps` named as last sent: an id the engine gives again names another */
+  handed?: HandedAs;
   /** how often its numbers moved, and whether the engine's material is its own by now */
   changes: number; own: boolean;
   /** its own shader's numbers as last sent, and its volume */
@@ -38,6 +41,7 @@ interface MaterialEntry {
   volume?: number;
   /** its look's own maps as last sent, and its every map's stamp added up then (`mapsStamp`) */
   extra?: Uint32Array;
+  extraHanded?: HandedAs;
   mapsAt?: number;
   /** its version, maps and see-through kind as it was last described (`stillPlain`) */
   version?: number;
@@ -243,24 +247,8 @@ export class Materials {
     return `${held.handedAs(m[0])},${held.handedAs(m[1])},${held.handedAs(m[2])},${held.handedAs(m[3])}`;
   }
 
-  /** Stores current map generations into `dst` (4 slots). */
-  private writeHanded(dst: Uint32Array): void {
-    const m = this.scratchMaps, held = this.maps;
-    dst[0] = held.handedGen(m[0]);
-    dst[1] = held.handedGen(m[1]);
-    dst[2] = held.handedGen(m[2]);
-    dst[3] = held.handedGen(m[3]);
-  }
-
-  /** Whether scratch maps match `kept.maps` and their handed generations match `kept.handed`. */
-  private sameHandedMaps(kept: MaterialEntry): boolean {
-    const m = this.scratchMaps, km = kept.maps, kh = kept.handed, held = this.maps;
-    if (!kh) return false;
-    for (let i = 0; i < 4; i++) {
-      if (m[i] !== km[i] || held.handedGen(m[i]) !== kh[i]) return false;
-    }
-    return true;
-  }
+  /** Whether the scratch maps name the pictures `kept` was last sent with. */
+  private mapsAsSent(kept: MaterialEntry): boolean { return !!kept.handed?.same(this.scratchMaps, this.maps); }
 
   /** The engine's material for the numbers, maps and key in the scratch arrays: one for every material alike. */
   private sharedId(key: number): number {
@@ -327,19 +315,17 @@ export class Materials {
     }
     const p = this.scratchParams, maps = this.scratchMaps;
     if (!entry || !entry.id) {
-      const handed = new Uint32Array(4);
-      this.writeHanded(handed);
       entry = {
         id: this.sharedId(key), params: p.slice(), maps: maps.slice(), key, seen: frame, changes: 0, own: false,
-        handed,
       };
+      entry.handed = new HandedAs(entry.maps, this.maps);
       this.materials.set(material, entry);
       this.keepPlain(material, entry);
       return entry.id;
     }
     entry.seen = frame;
     const kept = entry;
-    const sameMaps = kept.key === key && this.sameHandedMaps(kept);
+    const sameMaps = kept.key === key && this.mapsAsSent(kept);
     let sameParams = true;
     const kp = kept.params;
     for (let i = 0; i < p.length; i++) {
@@ -368,8 +354,7 @@ export class Materials {
     if (!sameMaps) {
       kept.maps.set(maps);
       kept.key = key;
-      kept.handed ??= new Uint32Array(4);
-      this.writeHanded(kept.handed);
+      kept.handed!.keep(this.maps);
     }
     kept.params.set(p);
     this.keepPlain(material, kept);
@@ -428,8 +413,10 @@ export class Materials {
    */
   private describedNow(material: AnyMaterial, look: RustLook, entry: MaterialEntry | undefined): number {
     if (!entry || !this.stillPlain(material, entry)) return this.describe(material, look);
-    this.scratchParams.set(entry.params);
     this.scratchMaps.set(entry.maps);
+    // (one of its pictures let go since, its number another picture's now: handed over again)
+    if (!this.mapsAsSent(entry)) return this.describe(material, look);
+    this.scratchParams.set(entry.params);
     return entry.key & ~CASTS_AS_PLACED;
   }
 
@@ -512,7 +499,10 @@ export class Materials {
   private sharedLook(look: RustLook, key: number): number {
     const core = this.core, p = this.scratchParams, maps = this.scratchMaps;
     const numbers = this.scratchLook.subarray(0, look.shared);
-    const signature = `${look.shader.name}|${key}|${maps.join(',')}|${p.join(',')}|${numbers.join(',')}`;
+    // (its maps as each was last given, as `sharedId`'s: a hero drawn while a worker still painted his face was handed
+    // over with a blank one, and the painted one, given the blank's number, matched the material made with it: his face
+    // stayed dark and flat till the page was loaded again; from play, "like he became a ghoul or something")
+    const signature = `${look.shader.name}|${key}|${this.handedNow()}|${p.join(',')}|${numbers.join(',')}`;
     let id = this.shared.get(signature);
     if (id === undefined) {
       this.scratchExtra.fill(0);
@@ -543,17 +533,14 @@ export class Materials {
         id: this.sharedLook(look, key), params: p.slice(), maps: maps.slice(), key, seen: frame, changes: 0, own: false,
         custom: numbers.slice(0, count),
       };
+      entry.handed = new HandedAs(entry.maps, this.maps);
       this.materials.set(material, entry);
       this.keepPlain(material, entry);
       return entry.id;
     }
     entry.seen = frame;
     const kept = entry, sent = entry.custom!;
-    let sameMaps = kept.key === key;
-    if (sameMaps) {
-      const km = kept.maps;
-      for (let i = 0; i < 4; i++) if (maps[i] !== km[i]) { sameMaps = false; break; }
-    }
+    const sameMaps = kept.key === key && this.mapsAsSent(kept);
     let sameParams = true;
     const kp = kept.params;
     for (let i = 0; i < p.length; i++) if (p[i] !== kp[i]) { sameParams = false; break; }
@@ -581,6 +568,7 @@ export class Materials {
       if (!sameNumbers) core.engine.set_material_custom(kept.id, numbers);
     }
     kept.maps.set(maps);
+    kept.handed!.keep(this.maps);
     kept.params.set(p);
     sent.set(numbers.subarray(0, count));
     kept.key = key;
@@ -639,22 +627,16 @@ export class Materials {
       extra[3] = held.textureId(look.maps?.[2]);
       extra[4] = held.textureId(look.maps?.[3]);
     }
-    // (a volume made anew, a loop baked since, or a map of its own handed over under another id: the material made
-    // again round it)
-    let sameMaps = true;
-    if (held0 && asked) {
-      const km = held0.maps, ke = held0.extra;
-      for (let i = 0; i < 4; i++) if (maps[i] !== km[i]) { sameMaps = false; break; }
-      if (sameMaps && ke) {
-        for (let i = 0; i < 5; i++) if (extra[i] !== ke[i]) { sameMaps = false; break; }
-      } else if (!ke) {
-        sameMaps = false;
-      }
-    }
+    // (a volume made anew, a loop baked since, or a map handed over again, under another id or its old one: the
+    // material made again round it)
+    const sameMaps = !held0 || !asked || (this.mapsAsSent(held0) && !!held0.extraHanded?.same(extra, held));
     if (entry && (entry.volume !== volume || !sameMaps)) {
       entry.dispose?.();
-      core.engine.drop_material(entry.id);
-      core.held.materials--;
+      // (never one shared with the materials alike it, made before this one was given its look)
+      if (entry.own && entry.id) {
+        core.engine.drop_material(entry.id);
+        core.held.materials--;
+      }
       entry = undefined;
     }
     if (!entry) {
@@ -664,6 +646,8 @@ export class Materials {
         id, params: p.slice(), maps: maps.slice(), key, seen: core.frame, changes: 0, own: true,
         custom: numbers.slice(0, used), volume, extra: extra.slice(),
       };
+      entry.handed = new HandedAs(entry.maps, held);
+      entry.extraHanded = new HandedAs(entry.extra!, held, EXTRA_VOLUME);
       this.materials.set(material, entry);
       this.bindDispose(material, entry);
       this.keepPlain(material, entry);
