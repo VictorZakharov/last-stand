@@ -624,6 +624,12 @@ function seatedSide(): Colour | undefined {
   return t && seat === t.seats.b ? 'b' : t && seat === t.seats.w ? 'w' : undefined;
 }
 
+/** Whether he's sat on one of this table's seats, a game on or not. */
+function satAtTable(): boolean {
+  const { sat, seat } = G.player.sitting;
+  return sat && !!seat && (!!seatedSide() || fourSeats().includes(seat));
+}
+
 let fourPage = false;
 const preview = new FourGame();
 let duelView: ChessView = 'seat';
@@ -1654,6 +1660,7 @@ screen({
   frame() {
     selectTable(G.arena?.room ?? null);
     resumeTable();
+    G.player.atBoard = chessOpen() || satAtTable();
     stepTable();
     updateChessMatch();
     // Start the final carry before the visiting opponent can head home.
