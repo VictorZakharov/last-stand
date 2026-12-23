@@ -34,17 +34,17 @@ export async function partnerOnSeat(pair, callPage, lines, { canary = false, pic
   lines.push(`the guest sat on log ${TAKEN}; the host's copy of him ${percents(seen.partners)} down`);
   await picture('taken');
   const found = [];
-  const takenLit = await callPage(host, 'coopPointAtSeat', { index: TAKEN, canary });
-  const freeLit = await callPage(host, 'coopPointAtSeat', { index: FREE });
+  const { lit: takenLit } = await callPage(host, 'coopPointAtSeat', { index: TAKEN, canary });
+  const { lit: freeLit, why: freeWhy } = await callPage(host, 'coopPointAtSeat', { index: FREE });
   lines.push(`the host pointing at the guest's log: ${takenLit ? 'outlined' : 'not outlined'}; `
     + `at a free one: ${freeLit ? 'outlined' : 'not outlined'}`);
   if (takenLit) found.push('the log the guest sits on was outlined for the host to sit on');
-  if (!freeLit) problems.push('seats: a free log by the host wasn\'t outlined for him to sit on');
+  if (!freeLit) problems.push(`seats: a free log by the host wasn't outlined for him to sit on (${freeWhy})`);
   await callPage(guest, 'coopStandUp');
   await pair.run(UP_FRAMES);
-  const upLit = await callPage(host, 'coopPointAtSeat', { index: TAKEN });
+  const { lit: upLit, why: upWhy } = await callPage(host, 'coopPointAtSeat', { index: TAKEN });
   lines.push(`the guest up again: his log ${upLit ? 'outlined' : 'not outlined'} for the host`);
-  if (!upLit) problems.push('seats: the log the guest got up from stayed taken for the host');
+  if (!upLit) problems.push(`seats: the log the guest got up from stayed taken for the host (${upWhy})`);
   if (!canary) return [...problems, ...found.map((p) => `seats: ${p}`)];
   const caught = found.length > 0;
   lines.push(`canary: the guest's sit cleared on the host's game ${caught ? 'caught' : 'went unseen'}`);
