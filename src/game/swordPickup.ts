@@ -45,6 +45,8 @@ const WAY = { man: 0.95, donkey: 0.95, crate: 0.85 };
 const PATIENCE = 6;
 /** the hero seen out of the shop: how long after he's told (s), and where he's stood before its door (its own frame) */
 const SEEN_OUT = { after: 3, at: { x: -1.75, z: 2.5 } };
+/** where a hero who comes in as the crate does is stood (the shop's frame) */
+const ASIDE = { x: 1.25, z: 0.75 };
 /** what Odo's counter says while he's at it */
 const BUSY = { out: 'Out fetching his swords', back: 'Busy with his swords. Just a moment' };
 /** near enough to see the forge's stack of crates (m) */
@@ -151,6 +153,11 @@ function run({ donkey, cart, crates, lowest, odo: figure }: Crew, at: Forge, smi
     stage.node.updateMatrixWorld(true);
   };
   on('roomLeft', () => stage.show(null));
+  // (come in ahead of them, he's stood out of the crate's way, looking to the door they carry it in by)
+  on('roomEntered', (id) => {
+    if (id !== 'merchant' || !odo.out || pickup.heard('in: down')) return;
+    placeHero({ ...ASIDE, facing: Math.atan2(-0.4 - ASIDE.x, 3.2 - ASIDE.z) });
+  });
 
   // --- what a body meets of them: the donkey's quarters, the shafts, the cart, Odo, the crate, and the stack ---
   const solid = (r: number, h: number): Obstacle => ({ x: 0, z: 99, r, h, moves: true });
@@ -214,7 +221,7 @@ function run({ donkey, cart, crates, lowest, odo: figure }: Crew, at: Forge, smi
       odo.blocked = waits('man', heroHere && off(odo.at) < WAY.man, dt) ? hero : null;
       odo.guest = heroHere && off(odo.at) < 3.2 ? new Vec3(hero.x, 1.55 + odo.floor(), hero.z) : null;
       const { box } = pickup;
-      pickup.held = waits('crate', heroHere && box.on === 'hands' && off(box.at) < WAY.crate + CRATE.long / 4, dt);
+      pickup.held = waits('crate', heroHere && box.on === 'hands' && Math.min(off(box.at) - CRATE.long / 4, off(odo.at)) < WAY.crate, dt);
       pickup.guest = shown && off(team.spot(0, 0.8, v)) < 5 ? new Vec3(hero.x, 1.5, hero.z) : null;
       pickup.watched = shown && off(STACK) < SEES_STACK;
       pickup.step(dt, shown);
