@@ -189,9 +189,8 @@ body.touch .menu-links .link { min-height: calc(28px / var(--ui, 1)); }
    full screen prompt shows (_pwa.scss `#full-prompt`), while the rack's card is shut; within the window on a phone, its buttons wrapping under */
 #duel-ask { position: fixed; top: 64px; left: 50%; translate: -50% 0; z-index: 102; box-sizing: border-box;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px;
-  width: max-content; max-width: calc((100vw - 16px) / var(--ui, 1)); padding: 8px 10px 8px 14px; font-size: 14px; color: var(--ink);
-  background: linear-gradient(rgba(20,17,16,.97), rgba(8,7,8,.97)); border: 1px solid var(--accent);
-  box-shadow: 0 6px 18px rgba(0,0,0,.7); zoom: var(--ui, 1); }
+  width: max-content; max-width: calc((100vw - 16px) / var(--ui, 1)); padding: 9px 12px; font-size: 14px; color: var(--ink);
+  @include popup; zoom: var(--ui, 1); }
 #duel-ask.hidden { display: none; }
 #duel-ask .btn { padding: 5px 12px; font-size: 13px; }
 body.touch #duel-ask .btn { min-height: calc(40px / var(--ui, 1)); }

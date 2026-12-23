@@ -1,18 +1,22 @@
 // The PWA's "new version" toast (ui/pwa.ts).
 @use 'theme' as *;
+@use 'mixins' as *;
 
 /* ---------- a new version is ready (ui/pwa.ts) ---------- */
-#update-toast { position: fixed; top: 12px; left: 50%; translate: -50% 0; z-index: 45; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px;
-  font-size: 14px; color: var(--ink); background: linear-gradient(rgba(20,17,16,.97), rgba(8,7,8,.97)); border: 1px solid var(--frame); box-shadow: 0 6px 18px rgba(0,0,0,.7);
+#update-toast { position: fixed; top: 12px; left: 50%; translate: -50% 0; z-index: 45; display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+  font-size: 14px; color: var(--ink); @include popup;
   zoom: var(--ui, 1); white-space: nowrap; }
 #update-toast .btn { padding: 5px 12px; font-size: 13px; }
 
 /* ---------- gone full screen on its own: back to the window (ui/autoFullScreen.ts) ---------- */
 /* (over the loading screen's 100: full screen is asked for at its first click too) */
 #full-prompt { position: fixed; top: 12px; left: 50%; translate: -50% 0; z-index: 101; display: flex; align-items: center; gap: 10px;
-  padding: 8px 10px 8px 16px; font-size: 14px; color: var(--ink); background: linear-gradient(rgba(20,17,16,.97), rgba(8,7,8,.97));
-  border: 1px solid var(--frame); box-shadow: 0 6px 18px rgba(0,0,0,.7); zoom: var(--ui, 1); white-space: nowrap; }
+  padding: 9px 12px; font-size: 14px; color: var(--ink); @include popup; zoom: var(--ui, 1); white-space: nowrap; }
 /* (20 css px at least whatever the UI's scale: a desktop window 628 px wide had it 19 px tall) */
 #full-prompt .btn { padding: 5px 12px; font-size: 13px; min-height: calc(20px / var(--ui, 1)); }
 /* (a finger's height on touch: --ui zooms it, so the floor is over it) */
 body.touch #full-prompt .btn { min-height: calc(40px / var(--ui, 1)); }
+
+/* (the badge of each, `ui/popupLook.ts`: painted here only over the loading screen) */
+.pop-badge { display: inline-block; flex: none; width: 30px; height: 30px; box-sizing: border-box; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+  background: radial-gradient(circle at 50% 60%, #7a3f12, #1a0d05 65%); }

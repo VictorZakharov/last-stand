@@ -13,6 +13,7 @@ import { drawModal, finger, windowShare } from '../../modalSheet';
 import { INK, INK_DIM, FRAME, alpha, mix } from '../../kit/theme';
 import { Panel, LAYERS, layer } from '../../kit/panel';
 import { SheetTree, type Sheet } from '../../kit/sheet';
+import { popup } from '../../popupLook';
 import { uiScales } from '../../scale';
 
 /** the colour healing is said in (`$heal`) */
@@ -115,9 +116,7 @@ const ASK: Sheet = [
     at: ':is(#trade-ask, #trade-note)',
     flex: true,
     box: () => ({ direction: 'row', wrap: true, alignItems: 'center', justify: 'center', gap: [10, 6],
-      maxWidth: (innerWidth - 16) / uiScales.ui, padding: [8, 10, 8, 14], border: 1, margin: [ASK_TOP, 0, 0, 0] }),
-    look: () => ({ fill: ['rgba(20,17,16,.97)', 'rgba(8,7,8,.97)'], border: accent(),
-      shadow: { blur: 18, y: 6, color: 'rgba(0,0,0,.7)' } }),
+      maxWidth: (innerWidth - 16) / uiScales.ui, padding: [9, 12, 9, 12], border: 1, margin: [ASK_TOP, 0, 0, 0] }),
     text: { size: 14, color: INK },
   },
   { at: ':is(#trade-ask, #trade-note).hidden', box: { display: 'none' } },
@@ -125,8 +124,9 @@ const ASK: Sheet = [
     text: { size: 13 } },
   { at: '#trade-ask-text', box: { minWidth: 0 } },
   { at: '.tr-cls', text: { color: INK_DIM } },
-  { at: '#trade-note', box: { padding: [8, 14] } },
-  { at: '#trade-note.done', look: { border: HEAL }, text: { color: HEAL } },
+  { at: '#trade-note', box: { padding: [11, 18] } },
+  { at: '#trade-note.done', text: { color: HEAL } },
+  ...popup(':is(#trade-ask, #trade-note)'),
 ];
 
 const asks: SheetTree[] = [];
