@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import type { Plugin } from 'vite';
+import { kept, madeBy } from './kept.ts';
 
 // Pages' page for a missing path (public/404.html): never the game's, so never precached
 const NOT_FOUND = '404.html';
@@ -22,8 +23,14 @@ const ICONS: [file: string, size: number][] = [[TOUCH_ICON, 180], ['sword-192.pn
 
 // An opaque edge for Apple and maskable launchers. Keep the sword and ring inside
 // the central 80% circle, including the four tips at the very edges of the source.
-async function appIcon(publicDir: string, size: number): Promise<Buffer> {
-  const sword = await loadImage(readFileSync(join(publicDir, 'brand/sword.png')));
+const OWN = madeBy('./pwa.ts');
+function appIcon(publicDir: string, size: number): Promise<Buffer> {
+  const source = readFileSync(join(publicDir, 'brand/sword.png'));
+  return kept([OWN, 'icon', source, size], () => drawAppIcon(source, size));
+}
+
+async function drawAppIcon(source: Buffer, size: number): Promise<Buffer> {
+  const sword = await loadImage(source);
   const canvas = createCanvas(size, size);
   const ctx = canvas.getContext('2d');
   const mid = size / 2;
