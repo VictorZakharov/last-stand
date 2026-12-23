@@ -189,9 +189,9 @@ function plate(frame: Node, M: Mats, x: number, y: number): void {
 
 /** where the lectern stands in the wall's frame from the cabinet's middle `x` along it: along it toward the front
  *  wall, out from it, and turned (rad about y, 0: its book faces straight out). Its foot 42 cm off the front wall, 67
- *  off the west, 31 cm clear of the cabinet's front, and clear of where he stands to use the shelf; its book faces
+ *  off its own, 31 cm clear of the cabinet's front, and clear of where he stands to use the shelf; its book faces
  *  the room's middle (`lab insights` holds it: `lecternStands`) */
-export const LECTERN = { place: (x: number): [number, number, number] => [x - 0.36, 0.95, 0.64] };
+export const LECTERN = { along: 0.36, out: 0.98, turn: 0.64 };
 
 /** A lectern at (x, z) in the wall's frame, turned `turn`: a post on a foot, a slanted top with a lip, a bestiary
  *  open on it (`open`), an unlit candle on its corner. */
@@ -218,11 +218,11 @@ function lectern(frame: Node, M: Mats, x: number, z: number, turn: number, open:
   return l;
 }
 
-/** The study corner on the west wall (its frame `frame`, the room's group its parent), the cabinet at x along it: the
+/** The study corner on a side wall (its frame `frame`, the room's group its parent), the cabinet at x along it: the
  *  cabinet and its scrolls, the board and the plate over it, the lectern toward the front wall, a candle stand on its
- *  other side; each stood round as drawn, their circles into `obstacles` (the room's frame). `open(g)` lays an open
- *  book on a lectern's top. */
-export function buildScrollShelf(frame: Node, M: Mats, x: number, rng: () => number, obstacles: Obstacle[],
+ *  other side; each stood round as drawn, their circles into `obstacles` (the room's frame). `front`: which way along
+ *  the wall the front wall is (1 on the east wall, -1 on the west). `open(g)` lays an open book on a lectern's top. */
+export function buildScrollShelf(frame: Node, M: Mats, x: number, front: 1 | -1, rng: () => number, obstacles: Obstacle[],
   open: (g: Node) => void): void {
   const room = frame.parent!;
   standing(cabinet(frame, M, x), room, obstacles);
@@ -232,9 +232,8 @@ export function buildScrollShelf(frame: Node, M: Mats, x: number, rng: () => num
   // (the lectern before the cabinet's end toward the front wall, out of the corner, its book turned to the room's
   // middle; a candle stand by the cabinet's other side. From Kenneth's play: jammed into the corner, its book to the
   // wall and its candle's ledge against the cabinet, "position of the stand in the corner needs to be fixed")
-  const [lecternAt, lecternOut, lecternTurn] = LECTERN.place(x);
-  standing(lectern(frame, M, lecternAt, lecternOut, lecternTurn, open), room, obstacles, { one: true });
-  const standAt = x + 0.68, standOut = 0.17;
+  standing(lectern(frame, M, x + front * LECTERN.along, LECTERN.out, -front * LECTERN.turn, open), room, obstacles, { one: true });
+  const standAt = x - front * 0.68, standOut = 0.17;
   const stand = piece(frame, 'candle stand');
   drum(stand, 0.13, 0.16, 0.04, standAt, 0, standOut, M.iron);
   drum(stand, 0.02, 0.025, 1.0, standAt, 0.04, standOut, M.iron);

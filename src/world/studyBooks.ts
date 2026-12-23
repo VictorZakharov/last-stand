@@ -23,17 +23,16 @@ const STAND_OFF = TABLE.wide / 2 + 0.05 + HERO_RADIUS + 0.04;
 
 /** the reading tables (the room's frame: its middle at 0, the door at +z), each by the room's sides, turned to it so its
  *  reader stands on the open floor: by the back cases either side of the Codex, under the front window and by the
- *  west cases. Keep the doorway clear on both sides. Kept off Brother Hollis's ways to the cases
+ *  tower's stair. Keep the doorway clear on both sides. Kept off Brother Hollis's ways to the cases
  *  and the door's line, and the room's middle clear: one stood out between the rugs and the globe (from Kenneth's
- *  play: "have it be on the sides, not middle of room"; `lab insights` holds each by a wall). The one by the west cases
- *  stands into their corner, clear of the way past Brother Hollis's table from the gap by the ladder (at -4.55, 1.95
- *  it closed it: `lab insights --gap`) */
+ *  play: "have it be on the sides, not middle of room"; `lab insights` holds each by a wall). `lab insights --gap` walks
+ *  each way past them */
 const TABLES: readonly [number, number, number][] = [
   // [x, z, which way the reader stands from it (rad: 0 toward +z)]
-  [-4.0, -2.95, 0.7],
-  [2.45, -3.2, -0.25],
-  [-2.65, 3.45, Math.PI],
-  [-4.78, 2.35, Math.PI / 2 - 0.3],
+  [-3.64, -3.8, 0.7],
+  [3.64, -3.8, -0.7],
+  [-2.35, 3.45, Math.PI],
+  [-1.1, -3.85, 0.1],
 ];
 
 /** What the study's game module moves and lights: the reading tables (the room's frame), the shelves' books

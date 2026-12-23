@@ -28,7 +28,10 @@ export interface RoundsRoom {
   sat: Vec3;
   /** the room's half width and depth (m) */
   half: readonly [number, number];
+  /** what stands in the room (an upper floor's things, `aloft`, are over his head: never in his way) */
   obstacles: Obstacle[];
+  /** whether a body `keep` round (m) at (x, z) is into a part of the room walled off from him (the library's tower) */
+  walled?(x: number, z: number, keep: number): boolean;
   /** which of them are the cases' fronts: he stands nearer them to take a book than his ways keep */
   cases: readonly Obstacle[];
   /** each spine's books on the shelves: its covers' instanced mesh, every book's pages' mesh and where this spine's begin
@@ -338,8 +341,8 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
   const centre = (i: number, k: number) => new Vec2(-hx + (i + 0.5) * CELL, -hz + (k + 0.5) * CELL);
   for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
     const c = centre(i, k);
-    let ok = Math.abs(c.x) < hx - 0.4 && Math.abs(c.y) < hz - 0.4;
-    for (const o of room.obstacles) if (ok && o !== body && Math.hypot(c.x - o.x, c.y - o.z) < o.r + BODY) ok = false;
+    let ok = Math.abs(c.x) < hx - 0.4 && Math.abs(c.y) < hz - 0.4 && !room.walled?.(c.x, c.y, BODY);
+    for (const o of room.obstacles) if (ok && o !== body && !o.aloft && Math.hypot(c.x - o.x, c.y - o.z) < o.r + BODY) ok = false;
     free[k * nx + i] = ok ? 1 : 0;
   }
   const isFree = (x: number, z: number) => {
@@ -453,7 +456,8 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
   /** whether he can stand at `p` to take a book: off the walls, near the cases' fronts, and a body's width off all else
    *  (the ladder, the tables and chairs, the globe, the hearth) */
   const standFree = (p: Vec2) => Math.abs(p.x) < hx - AT_CASE.walls && Math.abs(p.y) < hz - AT_CASE.walls
-    && room.obstacles.every((o) => o === body || Math.hypot(p.x - o.x, p.y - o.z) >= o.r + (room.cases.includes(o) ? AT_CASE.near : BODY));
+    && !room.walled?.(p.x, p.y, AT_CASE.walls)
+    && room.obstacles.every((o) => o === body || o.aloft || Math.hypot(p.x - o.x, p.y - o.z) >= o.r + (room.cases.includes(o) ? AT_CASE.near : BODY));
   // --- the books he can take: standing on a shelf at a hand's height, with room before their case ---
   const slots: Slot[] = [], everySlot: Slot[] = [];
   /** the ladder's foot (the room's frame, on the floor) */

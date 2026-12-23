@@ -11,6 +11,7 @@ import { G } from '../state';
 import { HERO_RADIUS } from '../data/balance';
 import { HOUSES } from '../data/houses';
 import { study, STUDY_HEROES } from '../world/studyBooks';
+import { onStorey } from '../world/ground';
 import { CLAIM_NEAR, heroNear, shelfClaims, showSlot, type ShelfSlot } from '../world/shelfSlots';
 import { AT_CASE, type Rounds } from '../world/scholarRounds';
 import { handLength } from '../entities/models/readPose';
@@ -76,7 +77,7 @@ function standFree(p: Vec2): boolean {
   const [hx, hz] = HOUSES.library.half, room = G.arena.roomOf('library');
   if (Math.abs(p.x) > hx - HERO_RADIUS - 0.1 || Math.abs(p.y) > hz - HERO_RADIUS - 0.1) return false;
   const near = (o: { r: number }) => (study.cases.includes(o as never) ? AT_CASE.near : HERO_RADIUS + 0.03);
-  if (!room.obstacles.every((o) => o.r <= 0 || Math.hypot(p.x - o.x, p.y - o.z) >= o.r + near(o))) return false;
+  if (!room.obstacles.every((o) => o.r <= 0 || o.aloft || Math.hypot(p.x - o.x, p.y - o.z) >= o.r + near(o))) return false;
   const at = study.group!.localToWorld(new Vec3(p.x, 0, p.y));
   const body = { x: at.x, z: at.z };
   for (let pass = 0; pass < 3; pass++) {
@@ -93,7 +94,8 @@ export function heroSlots(): ShelfSlot[] {
   if (slots || G.arena.room !== 'library') return slots ?? [];
   const reader = readerOf(G.player);
   if (!reader) return [];
-  slots = reader.rounds.slots.filter((slot) => standFree(slot.stand) && wayTo(slot));
+  // (the shelves stand on the lower floor, wherever he is when they're first asked for)
+  slots = onStorey(false, () => reader.rounds.slots.filter((slot) => standFree(slot.stand) && wayTo(slot)));
   spots = [];
   slots.forEach((slot, i) => {
     let spot = spots.find((sp) => sp.out.dot(slot.out) > SPOT.facing && sp.stand.distanceTo(slot.stand) < SPOT.wide);
@@ -121,7 +123,7 @@ function wayTo(slot: ShelfSlot): boolean {
   const ax = slot.stand.x, az = slot.stand.y, bx = ax + slot.out.x * BACK.out, bz = az + slot.out.z * BACK.out;
   const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz;
   for (const o of room.obstacles) {
-    if (o.r <= 0 || study.cases.includes(o as never)) continue;
+    if (o.r <= 0 || o.aloft || study.cases.includes(o as never)) continue;
     const k = Math.min(1, Math.max(0, ((o.x - ax) * dx + (o.z - az) * dz) / len2));
     if (Math.hypot(ax + dx * k - o.x, az + dz * k - o.z) < o.r + body) return false;
   }
@@ -180,7 +182,7 @@ function reachable(i: number): boolean {
   if (reached[i] === undefined) {
     const at = study.group!.localToWorld(new Vec3(spots[i].stand.x, 0, spots[i].stand.y));
     const middle = study.group!.localToWorld(new Vec3());
-    reached[i] = reaches(middle.x, middle.z, at.x, at.z, HERO_RADIUS);
+    reached[i] = onStorey(false, () => reaches(middle.x, middle.z, at.x, at.z, HERO_RADIUS));
   }
   return reached[i];
 }
