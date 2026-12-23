@@ -2,10 +2,12 @@
 // from: `pkg/BUILT_FROM` holds that commit's full id, and a branch that changes the build changes it too. The build's
 // glue is generated (its names are places in the wasm's function table, renumbered by every build), so its diff
 // says nothing and a conflict in it is settled by building again, never by merging its lines: the stamp is what a
-// reviewer reads. `node scripts/engine-pkg.mjs [base]` (base: origin/main by default).
+// reviewer reads. Each build's wasm is held to a size too, as every player downloads and compiles one before the game
+// shows. `node scripts/engine-pkg.mjs [base]` (base: origin/main by default).
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 /** the engine's builds, as the repository holds them */
 export const PKG = 'src/engine/pkg/';
@@ -14,11 +16,15 @@ export const PKG_WEBGL = 'src/engine/pkg-webgl/';
 export const STAMP = `${PKG}BUILT_FROM`;
 export const STAMP_WEBGL = `${PKG_WEBGL}BUILT_FROM`;
 export const WEBGL_GLUE = `${PKG_WEBGL}bulwark-webgl.js`;
-/** each build's folder, stamp and the name wasm-bindgen gives its files (`--out-name`) */
+/** each build's folder, stamp and the name wasm-bindgen gives its files (`--out-name`), and its wasm's size as last
+ *  agreed to, in bytes as it is (what a device compiles) and gzipped (what it downloads): `GROWTH_ALLOWED` */
 export const PACKAGES = [
-  { dir: PKG, stamp: STAMP, name: 'bulwark' },
-  { dir: PKG_WEBGL, stamp: STAMP_WEBGL, name: 'bulwark-webgl' },
+  { dir: PKG, stamp: STAMP, name: 'bulwark', size: { raw: 1_428_771, gzip: 524_312 } },
+  { dir: PKG_WEBGL, stamp: STAMP_WEBGL, name: 'bulwark-webgl', size: { raw: 4_169_256, gzip: 1_481_615 } },
 ];
+/** how far a wasm may grow past its size in `PACKAGES`, as a share of it: room for some ten builds' ordinary work (the
+ *  WebGPU one grew 16% over the 25 builds of 2026-12-11 to 23, unseen), past which the growth is looked at (#1162) */
+export const GROWTH_ALLOWED = 0.05;
 const FULL_ID = /^[0-9a-f]{40}$/;
 
 /** What's wrong with a stamp's text (empty when it names a commit by its full id). */
@@ -71,6 +77,32 @@ export function webglPackageProblems(jsText, glue = WEBGL_GLUE) {
   return [`${glue} contains WebGPU's requestAdapter: rebuild pkg-webgl with --no-default-features --features webgl`];
 }
 
+/** A build's wasm, by its path in the repository. */
+export function wasmOf({ dir, name }) {
+  return `${dir}${name}_bg.wasm`;
+}
+
+/** A wasm's size in bytes, as it is and gzipped. */
+export function sizeOf(wasm) {
+  return { raw: wasm.length, gzip: gzipSync(wasm, { level: 9 }).length };
+}
+
+/** A size as `PACKAGES` writes it, to be copied there. */
+function sizeText({ raw, gzip }) {
+  const grouped = (bytes) => bytes.toLocaleString('en-US').replaceAll(',', '_');
+  return `raw: ${grouped(raw)}, gzip: ${grouped(gzip)}`;
+}
+
+/** What's wrong with the size of a build's wasm: over `GROWTH_ALLOWED` past the one in `PACKAGES`, raw or gzipped. */
+export function sizeProblems(pkg, size) {
+  const over = ['raw', 'gzip'].some((kind) => size[kind] > pkg.size[kind] * (1 + GROWTH_ALLOWED));
+  if (!over) return [];
+  const most = `${Math.round(GROWTH_ALLOWED * 100)}%`;
+  return [`${wasmOf(pkg)} grew more than ${most}: { ${sizeText(size)} } bytes against { ${sizeText(pkg.size)} }. Make `
+    + 'it smaller, or if what it gained is worth every player\'s download, write its new size in PACKAGES '
+    + '(scripts/engine-pkg.mjs) and say why in the PR'];
+}
+
 /** The files changed since where the branch left `base`. */
 function changedSince(base) {
   const since = execFileSync('git', ['merge-base', base, 'HEAD'], { encoding: 'utf8' }).trim();
@@ -86,16 +118,22 @@ function heldInBuilds() {
 
 function main() {
   const base = process.argv[2] ?? 'origin/main';
+  const sizes = new Map(PACKAGES.map((pkg) => [pkg, sizeOf(readFileSync(wasmOf(pkg)))]));
   const problems = [
     ...PACKAGES.flatMap(({ stamp }) => stampProblems(readFileSync(stamp, 'utf8'), stamp)),
     ...webglPackageProblems(readFileSync(WEBGL_GLUE, 'utf8')),
     ...changeProblems(changedSince(base)),
     ...contentsProblems(heldInBuilds()),
+    ...PACKAGES.flatMap((pkg) => sizeProblems(pkg, sizes.get(pkg))),
   ];
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);
   const summary = PACKAGES.map(({ dir, stamp }) => `${dir} -> ${readFileSync(stamp, 'utf8').trim().slice(0, 12)}`).join(', ');
   console.log(`the engine's builds name Bulwark (${summary})`);
+  for (const pkg of PACKAGES) {
+    const share = sizes.get(pkg).gzip / pkg.size.gzip * 100;
+    console.log(`${wasmOf(pkg)}: ${sizeText(sizes.get(pkg))} (gzipped, ${share.toFixed(1)}% of its size in PACKAGES)`);
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main();
