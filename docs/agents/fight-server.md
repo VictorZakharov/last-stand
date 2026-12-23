@@ -30,6 +30,32 @@ never wanting the server, its own game running the fight). Only the relay says w
 `join.fs`: `Link.isServer`), so a player's socket whose hello says `fs` is no server and no player; a relay before
 v3 is never asked. `npm run lab -- fightservice` plays it end to end, the service's yes and its refusal.
 
+## What a fight told last, as it is handed on
+
+A guest shows the fight up to a fifth of a second behind what it has been told, so as its simulator goes (the server, or
+the room's host), some of it still waits here. It is played at once before the fight is handed on (`playOut` in
+`net/sync.ts`, called by `fightHandedOn`): each fall, item, turn of the run and the last count, all but the attacks,
+which would strike together. It was dropped: the foes felled in that moment stood up again, an item found in it was lost,
+and a wave won in it was never over. It is played as the guest this game was when told (`asGuest` in `role.ts`): the
+fight is its own by then, and a fall played as the host's would be counted, and paid, twice. Every game was told the
+same by the relay before it heard of the leaving, so each comes to the same fight by itself. `npm run lab -- handover`
+(`--canary`: dropped again).
+
+- **What was still on its way is owed** (`game/owedSpoils.ts`): a won wave's reward is counted out over some seconds, a
+  boss's drops over half of one, and what the simulator hadn't sent as it went was never found. Every game that follows
+  a fight counts what has come against what the win and the boss pay (an item says which it is: `w` 1 the reward, 2 a
+  boss's drop, 3 a Versus bonus beside the reward, which is never owed), and rolls the rest for its own hero as the fight is handed on (`payOwed`). A fallen hero is owed
+  nothing. An encounter's guard pays one, a twin felled with its brother none.
+- **A foe felled here after the last count** still stood in it, so the new simulator counts it itself (`uncounted`,
+  `countKill`): the wave waited for one foe more than there was.
+- **Our own Continue goes to ourselves** (`saidToOurselves`): said to a simulator that had gone, the party waited for it
+  for good.
+- **A timed mode ends by the game that has the fight** (`trialHandedOn`): its end was the old one's to say.
+- **With no one to take the fight on the run ends whole** (`fightEnded`): what was told is played and what is owed is
+  paid first, at once, so the bank has it.
+- **A group's server gone hands its AI heroes on too** (`aiHeroesHandedOn`), as its leader's leaving does, and the
+  leader keeps driving the foe he plays (`resumePossessions`).
+
 ## A server taken up again from its save
 
 A Patch room's alone (`server/patch/recovery.js`): `fightTakenUp` in `net/sync.ts` brings a guest back to a server up

@@ -65,9 +65,9 @@ export const SCULPT_PLANT = { piecemeal: false, oneSet: false, whileMoving: fals
  *  moment (the lab's, `lab resize --drag`): a scale that stood `SETTLE_MS` has its set made, the height alone still
  *  moving or not */
 export const SCULPTED_MOVING = { count: 0 };
-/** How the loading screen's wait went (the lab's, `lab resize --hud`): whether it was waited at all, and whether
- *  a set of pieces was made and none was still to come as the wait ended. */
-export const BAR_BOOT = { waited: false, whole: false };
+/** How the loading screen's wait went (the lab's, `lab resize --hud`): whether it was waited at all, whether
+ *  a set of pieces was made and none was still to come as the wait ended, and whether it ended at its most. */
+export const BAR_BOOT = { waited: false, whole: false, gaveUp: false };
 
 /** the sets kept, by their scale's key, the one used last the last */
 const kept = new Map<string, Map<PieceName, Made>>();
@@ -336,7 +336,10 @@ export async function barPiecesReady(): Promise<void> {
   if (busyAt(shownAt)) {
     await new Promise<void>((resolve) => {
       waiting.push(resolve);
-      setTimeout(resolve, READY_MOST_MS);
+      setTimeout(() => {
+        BAR_BOOT.gaveUp = busyAt(shownAt);
+        resolve();
+      }, READY_MOST_MS);
     });
   }
   BAR_BOOT.waited = true;

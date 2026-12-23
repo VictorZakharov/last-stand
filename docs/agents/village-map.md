@@ -148,7 +148,7 @@ laid clear of each other, the walk with it open and its flat sheet drawn by the 
   wrists were bent to the little finger's side and his wrappings wrung into teeth at the cuff (a review:
   "shredded"); at 0.2 one notch is left each side, the strip's own turn through the thumb's web. Open at 0.9 his
   thumbs lay over the names nearest them.
-- **A fighter's sheet stands nearer** (`AHEAD`, 0.30 to 0.35 m from his eyes): his arms' lens is narrower, so a
+- **A fighter's sheet stands nearer** (`AHEAD`, 0.30 to 0.335 m from his eyes; at 0.35 his left arm locked straight, 4 mm short of its hold): his arms' lens is narrower, so a
   sheet as wide stood 43 cm off, and his shoulders are 40 cm under his eyes (a mage's 32): with his hands at the
   height of his eyes his straight arms fell 2% short of it, his open hands before the map. At 35 cm he was
   stretched 94 to 96% there, on a sheet 34 cm wide, and is 87 to 89% with his hands at its middle; the mage's and
@@ -324,8 +324,10 @@ laid clear of each other, the walk with it open and its flat sheet drawn by the 
 - `npm run lab -- ui --states villageMap,villageMapUnfold,villageMapHeld` (`tools/lab/commands/ui.md`): the flat
   sheet and its names, the unfolding from above read off the real sheet's corners and along its outer rims (five
   moments of the unfold, each rim's pixels in the clear margin round the paper, a tenth of the margin in from the
-  panel's edge, against the frame drawn without the panels, a point covered by more than one panel left out, `uiVillageMapRims.ts`, `rimPoints.ts`:
-  under 1% may differ; its canary reads every map repeated, 2 to 12%), and the hands on the sheet
+  panel's edge, against the same moment drawn without the panels, a point covered by more than one panel left out,
+  and one 3 px beside it changed as much not counted, the sheet's soft shade on a wall behind it being no line:
+  `uiVillageMapRims.ts`, `rimPoints.ts`; under 2% may differ, 0.1% does; its canary reads every map repeated, 6 to 23%;
+  a read over the limit is pictured close up, with the panels over without), and the hands on the sheet
   through his eyes (`villageMapHeld`, a hero a run: `--class warrior`, `mage`, `ranger`; the heel of each
   hand beside the sheet, two canaries: the hands unturned, and the old hold in through the paper; on a screen too
   narrow for his hands it holds that none came to the sheet, its canaries not judged), and the world seen through
@@ -338,7 +340,8 @@ laid clear of each other, the walk with it open and its flat sheet drawn by the 
   (`uiVillageMapWrist.ts`: 4 mm at most; its canary each bare joint turned a third of its way).
 - `npm run lab -- ui --states villageMapViews` (`page/uiVillageMapViews.ts`): M pressed 120 times at seeded gaps
   in every view, the flat sheet's opacity as the kit draws it against the share asked every frame, and over the
-  shoulder the frame along the real sheet's rim drawn the same with its panels as without. Its canaries: the flat
+  shoulder, the far wood beyond it (by the campfire's signpost its boards were read), the frame along the real
+  sheet's rim drawn the same with its panels as without. Its canaries: the flat
   sheet followed by a class alone, the paper's margin left uncut.
 - `npm run lab -- ui --states villageMapElbows --class <hero>` (`page/uiVillageMapElbows.ts`,
   `uiVillageMapSwivel.ts`; `--wear hands,chest` for the owner's gloved hands): through his eyes, every frame the

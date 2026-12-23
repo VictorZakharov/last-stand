@@ -92,19 +92,22 @@ function partyStrikes(fight, strikes) {
 }
 
 /** Each joint relative to its parent. A walking boss moves and turns the root even on skipped pose frames,
- *  so its world matrices cannot tell us whether the thrower's hand was posed. */
+ *  so its world matrices cannot tell us whether the thrower's hand was posed. Read from its place, turn and size: a
+ *  node's `matrix` is made only as its world matrix is read, and one nothing read stood as it was built (the
+ *  Thornheart and the Rootmother, posed every step, read as posed in none). */
 function bodyAt(model) {
-  model.root.updateMatrixWorld(true);
   let sum = 0;
   model.root.traverse((part) => {
     if (part === model.root) return;
-    const at = part.matrix.elements;
-    sum += at[12] + at[13] * 3 + at[14] * 7 + at[1] + at[6] * 5 + at[8] * 11;
+    const { position, quaternion, scale } = part;
+    sum += position.x + position.y * 3 + position.z * 7 + scale.x;
+    sum += quaternion.x * 5 + quaternion.y * 11 + quaternion.z * 13 + quaternion.w * 17;
   });
   return sum;
 }
 
-/** A boss followed step by step: the steps it lived, and those its body moved in (posed anew). */
+/** A boss followed step by step from the one after it came: the steps it lived, and those its body moved in (posed
+ *  anew). */
 function followBoss(enemy) {
   let last = bodyAt(enemy.model);
   const boss = { name: enemy.name, fell: false, lived: 0, moved: 0 };
@@ -135,10 +138,12 @@ function runOf(fight, { wave, strikes }) {
       if (stepped++ % STRIKE_EVERY === 0) partyStrikes(fight, strikes);
       fight.continueAll();
       const ms = fight.stepFight(dt);
+      for (const followed of bosses.values()) followed.step();
+      // (after the others' step: read in the step it came, a boss is held to itself, one step never posed, and one that
+      // came 14 steps before the run's end failed on it)
       for (const enemy of G.enemies) {
         if (enemy.boss && !bosses.has(enemy.id)) bosses.set(enemy.id, followBoss(enemy));
       }
-      for (const followed of bosses.values()) followed.step();
       const isCleared = G.run.phase === 'cleared';
       if (isCleared && !wasCleared) cleared++;
       wasCleared = isCleared;

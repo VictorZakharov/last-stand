@@ -77,10 +77,29 @@ function acrossOf(box: PanelStyle): number {
  * widest word, or all of it where it doesn't wrap (a tab's), with its padding and border. Its line's one line's width
  * is asked as a fixed size, so a column centring it never narrowed it (the talk's name plate's "Brother Hollis" stood
  * on one line past the plate), a row never shrank it (the guide's "Daze, freeze and other effects" past its entry),
- * and with a least width of 0 a tab shrank into its padding. The line's least width is as it was last said: a frame
- * late the first time, the line made after its box.
+ * and with a least width of 0 a tab shrank into its padding. The line's least width here is as it was last said: the
+ * words said after it may take another (`fitSaid`). Whether that width is the words' to give, no rule giving one.
  */
-export function fitText(node: Node, box: PanelStyle): void {
+export function fitText(node: Node, box: PanelStyle): boolean {
   box.maxWidth ??= '100%';
-  if (node.line) box.minWidth ??= node.line.least + acrossOf(box);
+  if (box.minWidth !== undefined) return false;
+  if (node.line) box.minWidth = node.line.least + acrossOf(box);
+  return true;
+}
+
+/** the lab's canary: a box's least width left as it was before its words were said */
+export const WORDS_FIT = { said: true };
+
+/**
+ * Its box's least width as the words just said take it. Left to the next follow it never came: a node whose words
+ * alone it shows is settled once they're said, so a card's words first shown had no least width, a row held them to
+ * their one line, and the card's buttons stood outside its panel until it was shown again.
+ */
+export function fitSaid(node: Node, box: PanelStyle): void {
+  if (!node.line || !WORDS_FIT.said) return;
+  const minWidth = node.line.least + acrossOf(box);
+  if (box.minWidth === minWidth) return;
+  box.minWidth = minWidth;
+  node.panel.style({ minWidth });
+  if (!node.given.box.includes('minWidth')) node.given.box.push('minWidth');
 }

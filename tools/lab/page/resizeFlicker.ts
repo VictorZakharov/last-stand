@@ -105,8 +105,10 @@ function nameOf(place: string, says: string, boxes: Boxes): string {
   return `its ${place.slice(place.indexOf('/') + 1)}`;
 }
 
-/** The inventory's shown cells: how many stand in its first row (none where it isn't open). */
+/** The inventory's shown cells: how many stand in its first row (none where it isn't open: its cells keep the boxes
+ *  of the page's own copy while it's closed, 3 or 4 to a row there, which nobody sees). */
 function firstRowCells(): number {
+  if (!panelsOpen()) return 0;
   const cells = [...document.querySelectorAll('#inventory > .sitem')].map((cell) => boxOf(cell));
   const shown = cells.filter((box) => box.width >= 1);
   if (shown.length === 0) return 0;
@@ -279,8 +281,9 @@ function rowsLine(place: string, sizes: string[], rows: number[]): string | null
   if (!rows.some((cells) => cells > 0)) return null;
   const short = sizes.filter((_, frame) => rows[frame] !== ROW_CELLS);
   if (short.length === 0) return null;
+  const counted = [...new Set(rows.filter((cells) => cells !== ROW_CELLS))].join(', ');
   return `${place}: the inventory's first row not ${ROW_CELLS} cells in ${short.length} of ${sizes.length} `
-    + `dragged frames (${short[0]} to ${short[short.length - 1]})`;
+    + `dragged frames but ${counted} (${short[0]} to ${short[short.length - 1]})`;
 }
 
 /** The bar as a dragged frame drew it over the bar as its size stood drew it, at their own pixels, under `label`. */

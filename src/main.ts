@@ -55,7 +55,7 @@ import { pr1339Floor } from './loot/pr1339Gear'; // PR 1339's legendary on the f
 import { saveSlot, setSaveSlot } from './loot/saveSlots';
 import { buildableLook, chooseLooks, previewHallLooks, profileLook, readyLook } from './game/looks';
 import { beginIntro, endIntro, introPlaying, pauseIntro, previewIntro, updateBiomeIntro } from './game/biomeIntro';
-import { initRun, startRun, updateRun, continueRun, bankRun, abandonRun, playerOut, hostLeft, endRun, reviveTrainingFall, restartTrainingWave, continueTrainingWave, restartTrial } from './game/run';
+import { initRun, startRun, updateRun, continueRun, bankRun, abandonRun, playerOut, endRun, reviveTrainingFall, restartTrainingWave, continueTrainingWave, restartTrial } from './game/run';
 import { updateFloaters } from './ui/floaters';
 import { noteBank } from './ui/choiceLesson';
 import { initHud, showHud, buildHotbar, banner, showDecision, hideDecision, resetDecision, updateHud, updateVillageMinimap, readyMinimap, renderSpoils } from './ui/hud';
@@ -130,7 +130,7 @@ import { initTouch, updateTouch } from './ui/touch';
 import { followClass, idOpen } from './ui/domCache';
 import { initAutoFullScreen, keyboardLockState } from './ui/autoFullScreen';
 import { initPwa, reloadForMissingChunk } from './ui/pwa';
-import { initCloudToast, sayCloudTrouble } from './ui/cloudToast';
+import { initCloudToast, saySaveTrouble } from './ui/cloudToast';
 import { everyTickEvenHidden } from './core/backgroundTick';
 import { watchInput } from './net/afk';
 import { initItemIcons } from './ui/itemIcons';
@@ -182,6 +182,7 @@ import { coatPanels } from './entities/models/mage';
 import { preloadStump } from './world/stump';
 import { preloadFlames } from './world/fire';
 import { initSync } from './net/sync';
+import { fightEnded } from './net/fightTakeover';
 import { runBegun, type RunWatch } from './net/watchJoin';
 import { patchBuild } from './platform';
 import { bankKeeper, launchRoom } from './net/transport';
@@ -424,7 +425,7 @@ async function boot() {
     conflicted: () => { if (G.mode === 'menu') { if (savesOpen()) askConflicts(); else openSaves(true); } },
     // (the bar alone: the panes drawn again would lose their scroll)
     // (and its trouble said where he is: on the bar alone, a player who never opened it played on unsynced)
-    changed: () => { if (savesOpen()) renderCloudBar(); sayCloudTrouble(); },
+    changed: () => { if (savesOpen()) renderCloudBar(); saySaveTrouble(); },
     loaded: loadingLeft,
   });
   initCloudToast(() => { if (G.mode === 'menu') openSaves(true); }, savesOpen);
@@ -1158,7 +1159,7 @@ function fightLost(why: string) {
 function hostGone() {
   // (a duel is the host's to rule: without him it's over, back to the village)
   if (G.mode === 'run' && G.run?.duel) toMenu();
-  else if (G.mode === 'run') hostLeft();
+  else if (G.mode === 'run') fightEnded();
 }
 
 // --- choices -------------------------------------------------------------------------

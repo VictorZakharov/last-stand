@@ -251,6 +251,8 @@ export interface RangeOptions {
   trace?: boolean;
   /** with `trace`, only the frames from the first to the second */
   span?: [number, number];
+  /** film the scenarios instead, nothing measured (`rangeFilm.ts`) */
+  film?: boolean;
   /** the `cast` scenario's skill (its key, its behaviour or its name), and the way the weapons are held throughout,
    *  and the weapon held that way by its base */
   skill?: string;
@@ -300,6 +302,17 @@ interface AngleRecord {
 function attackDown(leg: RangeLeg, frame: number): boolean {
   if (leg.attack !== 'taps') return leg.attack;
   return frame % (TAP_DOWN + TAP_UP) < TAP_DOWN;
+}
+
+/** A scenario's walk as another measure plays it (`lab legtape --scenarios`): each leg's frames and the keys down on
+ *  each of them. */
+export function rangeWalk(name: string): { frames: number; input: (frame: number) => Frame }[] {
+  const scenario = SCENARIOS.find((one) => one.name === name);
+  if (!scenario) throw new Error(`range has no scenario ${name}`);
+  return scenario.legs.map((leg) => ({
+    frames: leg.frames,
+    input: (frame) => ({ keys: leg.keys, m0: attackDown(leg, frame) }),
+  }));
 }
 
 /** What `lab range` found: its lines, its pictured moments, and the canary. */

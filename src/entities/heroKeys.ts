@@ -79,6 +79,12 @@ export class BrainKeys implements HeroKeys {
     this.foe = foe;
     if (foe) this.foePoint.set(foe.pos.x, foe.worldY + foe.height * 0.6, foe.pos.z);
   }
+  /** Aims an arrow at `foe` through `point`, its height over the foe's feet: ahead of him, at his head, or past him. */
+  aimThrough(point: { x: number; y: number; z: number }, foe: Enemy): void {
+    this.ground.set(point.x, 0, point.z);
+    this.foe = foe;
+    this.foePoint.set(point.x, foe.worldY + point.y, point.z);
+  }
   /** The frame's presses spent: called after the hero's update. */
   frameDone(): void { this.tapped.clear(); }
 }

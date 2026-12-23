@@ -10,6 +10,7 @@
 import type { Mesh, Node } from './api/index.ts';
 import { afterItsFirst } from './compileOnce';
 import { keptPipeline } from './pipelinesKept';
+import { SHADING_WAITS } from './shadingWaits';
 import { frameShown } from './leftOutWatch';
 import { probeDepthOnly } from './depthProbe';
 import { fault, watchDevice } from './said';
@@ -89,12 +90,21 @@ export const LATE_PIPELINES: string[] = [];
 const inPlay = (): boolean => PIPELINES.waitLeft === Infinity && !PIPELINES.behind;
 
 /** the pipelines compiled and held back (`PIPELINES.hold`): each made ready by its call */
-const held: (() => void)[] = [];
+let held: { kind: string; ready: () => void }[] = [];
 
 /** A harness's: every pipeline held back made ready (`PIPELINES.hold`, which this ends). */
 export function releaseHeld(): void {
   PIPELINES.hold = false;
-  for (const ready of held.splice(0)) ready();
+  for (const { ready } of held.splice(0)) ready();
+}
+
+/** A harness's: those of one kind held back made ready (`kindOf`), the rest held on: how many. A depth's small
+ *  pipeline is made long before its shading's (`lab shownwhole`'s hole). */
+export function releaseHeldOf(kind: string): number {
+  const these = held.filter((pipeline) => pipeline.kind === kind);
+  held = held.filter((pipeline) => pipeline.kind !== kind);
+  for (const { ready } of these) ready();
+  return these.length;
 }
 
 /** how many pipelines first asked for in play are said among the notes */
@@ -203,7 +213,7 @@ function standsIn(descriptor: Descriptor): boolean {
 interface Stage {
   entryPoint?: string;
   module?: { label?: string };
-  targets?: ({ format?: string } | null)[];
+  targets?: ({ format?: string; writeMask?: number } | null)[];
   constants?: Record<string, number>;
 }
 interface Descriptor {
@@ -258,7 +268,9 @@ interface Pass {
  *  the scene after it (its depth equal), or the scene drawn whole in one pass (`lab pipelines` counts them). */
 function kindOf(descriptor: Descriptor): string {
   if (descriptor.label !== 'scene') return descriptor.label ?? 'unnamed';
-  if (descriptor.fragment && !descriptor.fragment.targets?.length) return 'depth first';
+  // (in a pass of its own it has no targets, or for what never cuts out no fragment stage at all; at the head of the
+  // scene's own pass the scene's target, none of it written)
+  if (!descriptor.fragment?.targets?.some((target) => target && target.writeMask !== 0)) return 'depth first';
   return descriptor.depthStencil?.depthCompare === 'equal' ? 'after the depth' : 'whole';
 }
 
@@ -355,6 +367,13 @@ export function leftOut(): string {
   return [...counts].map(([what, count]) => (count > 1 ? `${count} ${what}` : what)).join(', ');
 }
 
+/** Whether what compiles aside now is done, asked later: what a pipeline of WebGL2's waits for. The engine (wgpu)
+ *  gives several pipelines one program and says nothing of which, so a thing waits for every program linking. */
+export function allCompilingNow(): (() => boolean) | null {
+  const now = [...compiling];
+  return now.length ? () => now.every((program) => !compiling.has(program)) : null;
+}
+
 /** the stand-ins asked for while `pipelinesOf` runs its work, there alone */
 let caught: StandIn[] | null = null;
 
@@ -427,7 +446,7 @@ class StandIn {
         // (what a loading bar waited for: `npm run stalls -- --scenario boot` lists those from Start to the run)
         performance.measure(`pipeline ${this.asked.kind}: ${this.asked.what}`, { start: this.asked.at });
       };
-      if (PIPELINES.hold) held.push(ready);
+      if (PIPELINES.hold) held.push({ kind: this.asked.kind, ready });
       else ready();
     }, (refused: { reason?: string; message?: string }) => {
       if (!compiling.delete(this)) return;   // (made on the spot already: `now`)
@@ -439,11 +458,9 @@ class StandIn {
       // (a pipeline of the depth drawn first, which shades nothing: the pass after it draws only where that
       // depth is, so with it left out nothing opaque was drawn at all. A phone's Adreno refuses every one of
       // them, VK_ERROR_UNKNOWN, on some loads: the frame goes back to one pass, `bridge.ts`)
-      if (descriptor.fragment && !descriptor.fragment.targets?.length) {
-        PIPELINES.depthRefused = true;
-        // (and the device asked which kind of such a pipeline it refuses, for the report: `depthProbe.ts`)
-        void probeDepthOnly(device, descriptor);
-      }
+      if (this.asked.kind === 'depth first') PIPELINES.depthRefused = true;
+      // (and the device asked which kind of such a pipeline it refuses, for the report: `depthProbe.ts`)
+      if (descriptor.fragment && !descriptor.fragment.targets?.length) void probeDepthOnly(device, descriptor);
       fault(`the pipeline "${descriptor.label ?? ''}" was refused (${refused?.reason ?? 'no reason'})`,
         `${refused?.message || 'the GPU said nothing'} | ${described(descriptor)}`);
     });
@@ -543,6 +560,7 @@ export function asideOn(device: object): void {
   const make = made.createRenderPipeline;
   // (a scene pipeline asked for again, the same to the last field, is the one made: `pipelinesKept.ts`)
   made.createRenderPipeline = (descriptor: Descriptor): object => {
+    SHADING_WAITS.hand(null);
     if (!standsIn(descriptor)) {
       if (PIPELINES.booting) MADE_AT_ONCE.push(`render "${descriptor.label ?? ''}": ${described(descriptor)}`);
       return make.call(made, descriptor);
@@ -550,6 +568,8 @@ export function asideOn(device: object): void {
     const pipeline = keptPipeline(made, descriptor,
       () => new StandIn(made, descriptor, (now) => make.call(made, now)));
     if (pipeline instanceof StandIn && !caught?.includes(pipeline)) caught?.push(pipeline);
+    // (one refused is never made: what it would have shaded lays no depth either, and what's behind it shows)
+    if (pipeline instanceof StandIn) SHADING_WAITS.hand(() => !!pipeline.real);
     return pipeline;
   };
   // (a compute pipeline is compiled there and then, the GPU's process busy with it: one made in play is said,

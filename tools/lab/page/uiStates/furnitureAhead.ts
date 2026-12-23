@@ -85,8 +85,13 @@ async function frameAtPace(lab: Lab, since: number, frame: number): Promise<void
   while (window.__labClock.realNow() - since < ((frame + 1) * 1000) / HOLD_FPS);
 }
 
-/** The Homestead's door held its whole hold, a frame at a time: what it built that wasn't built before. */
-async function holdDoor(found: Found, lab: Lab, planted: readonly Design[]): Promise<void> {
+/** the share of the hold a piece must be built in for a hold that built none to be the game's fault: a slower PC's
+ *  worker (the lent 4080, hot: 840 ms a piece where this one takes 320) has nothing to send before the hold ends */
+const BUILT_WITHIN = 0.6;
+
+/** The Homestead's door held its whole hold, a frame at a time: what it built that wasn't built before, and how long
+ *  the hold took (ms). */
+async function holdDoor(found: Found, lab: Lab, planted: readonly Design[]): Promise<{ built: number; ms: number }> {
   const before = planted.filter((id) => !unpacked(id));
   const frames = Math.ceil(HOLD_TO_USE * HOLD_FPS);
   const sent = WORKER_BUILT.length;
@@ -109,14 +114,26 @@ async function holdDoor(found: Found, lab: Lab, planted: readonly Design[]): Pro
   found.lines.push(`the door's hold of ${frames} frames built ${built.length} of ${planted.length} in ${holdMs.toFixed(0)} ms, ` +
     `its longest frame ${longest.toFixed(1)} ms (at most ${HOLD_FRAME_MOST})`);
   found.lines.push(`the worker sent ${fromWorker.join(', ') || 'none'}`);
-  if (!built.length) found.problems.push('Nothing built while the door was held');
   if (longest > HOLD_FRAME_MOST) {
     found.problems.push(`A frame of the hold over its budget: ${longest.toFixed(1)} ms`);
   }
+  return { built: built.length, ms: holdMs };
 }
 
-/** What the hold left built as the Homestead opens, a slice a frame. */
-async function underBar(found: Found, lab: Lab, planted: readonly Design[]): Promise<void> {
+/** A hold that built nothing: a problem, unless this PC's worker took `pieceMs` over its quickest piece, too long for
+ *  any hold (said in a line). */
+function nothingBuilt(found: Found, holdMs: number, pieceMs: number | undefined): void {
+  if (pieceMs !== undefined && pieceMs > holdMs * BUILT_WITHIN) {
+    found.lines.push(`the hold built nothing: this PC's worker takes ${pieceMs.toFixed(0)} ms over its quickest piece, `
+      + 'so it says nothing of the game');
+    return;
+  }
+  found.problems.push('Nothing built while the door was held');
+}
+
+/** What the hold left built as the Homestead opens, a slice a frame: how long the worker took over the quickest piece
+ *  it sent (ms; none sent, none). */
+async function underBar(found: Found, lab: Lab, planted: readonly Design[]): Promise<number | undefined> {
   const pause = async (): Promise<void> => {
     await lab.step(1);
     await window.__labClock.realFrame();
@@ -134,6 +151,8 @@ async function underBar(found: Found, lab: Lab, planted: readonly Design[]): Pro
     const asked = askedAgain(id);
     if (asked) found.problems.push(`${id}: ${asked} pipelines first asked for in the Homestead`);
   }
+  const times = WORKER_BUILT.slice(sent).map((piece) => piece.ms);
+  return times.length ? Math.min(...times) : undefined;
 }
 
 /** Plants owned designs, steps the village, the door's hold and the Homestead's opening. */
@@ -151,7 +170,7 @@ async function buildAhead(found: Found, lab: Lab, canary: boolean): Promise<void
     await inVillage(found, lab, planted);
     FURNITURE_AHEAD.anywhere = false;
     FURNITURE_AHEAD.on = !canary;
-    await holdDoor(found, lab, planted);
+    const hold = await holdDoor(found, lab, planted);
     FURNITURE_AHEAD.on = true;
     // (the worker's canary a second hold, the pieces built on the page)
     if (canary) {
@@ -159,7 +178,8 @@ async function buildAhead(found: Found, lab: Lab, canary: boolean): Promise<void
       await holdDoor(found, lab, planted);
       FURNITURE_WORKER.on = true;
     }
-    await underBar(found, lab, planted);
+    const quickest = await underBar(found, lab, planted);
+    if (!hold.built) nothingBuilt(found, hold.ms, quickest);
   } finally {
     FURNITURE_WORKER.on = true;
     FURNITURE_AHEAD.on = true;

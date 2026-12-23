@@ -80,8 +80,5 @@ export function slashMesh(arc: number, inner: number, color: ColorRepresentation
   return { mesh, mat, dispose() { geo.dispose(); mat.dispose(); } };
 }
 
-/** Shortest angle between two headings. */
-export const angleBetween = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-
 // (its effect's shader listed for the engine as this module loads: joined with the other effects')
 effectShader('slash-arc', SLASH_HOOKS);

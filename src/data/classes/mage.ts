@@ -73,7 +73,7 @@ const mage: ClassDef = {
       key: 'mouse0', impl: 'splinterBolt', name: 'Splintering Bolt',
       desc: 'Launch a seeking arcane bolt that shatters on impact into two smaller bolts, which seek out other foes. Costs no Energy.',
       tags: ['arcane'], cost: 0, cooldown: 0, castTime: 0.34, school: 'arcane',
-      damage: 36, missiles: 1, spread: 0.22, speed: 24, splitCount: 2, splitDamage: 0.6, range: 22,
+      damage: 36, missiles: 1, spread: 0.22, speed: 24, homing: 2.2, splitCount: 2, splitDamage: 0.6, range: 22,
       color: 0xff4fd8, trailEnd: 0x6a1cff,   // VFX colors
       icon: { glyph: '✧', color: '#ff6fe0' },
     },
@@ -81,7 +81,7 @@ const mage: ClassDef = {
       key: '1', impl: 'starfall', name: 'Starfall',
       desc: 'Call down three arcane crystals from the heavens on the target area. Each strikes hardest where it lands, and chills the foes it leaves alive.',
       tags: ['arcane', 'cold'], cost: 38, cooldown: 3, castTime: 0.75,
-      damage: 150, shards: 3, radius: 2.5, edge: 0.35, scatter: 1.9, chill: 2.0, aimed: true,
+      damage: 150, shards: 3, radius: 2.5, edge: 0.35, scatter: 1.9, chill: 2.0, falls: 0.38, aimed: true,
       icon: { glyph: '☄', color: '#8fd8ff' },
     },
     {

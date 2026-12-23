@@ -22,12 +22,13 @@ import { tunable } from '../core/tuning';
 /** how wide the sheet is held (m) where the view lets it, and the nearest and farthest it's held from the eyes: a
  *  fighter's shoulders are 40 cm under his eyes (a mage's 32), so at 43 cm, where his narrower view had a sheet 42
  *  cm wide, his straight arms fell 2% short of its sides at the height of his eyes, his open hands before the map;
- *  at 35 they were stretched 95% there, and are 89% to its sides at its middle */
-const HELD_WIDE = 0.42, AHEAD = [0.3, 0.35];
+ *  at 35 they were stretched 95% there, and are 89% to its sides at its middle; drawn a little taller since, at 35 his
+ *  left arm locked straight and its hand stopped 4 mm short of its hold (`lab ui --states villageMapHeld`) */
+const HELD_WIDE = 0.42, AHEAD = [0.3, 0.335];
 /** the narrowest sheet his hands hold (m): on a screen held upright the view is too narrow for one his arms reach
- *  (at its farthest it was 27 cm across on a tablet and 18 on a phone, its corners past a fighter's straight arm, his
+ *  (35 cm from his eyes it was 27 cm across on a tablet and 18 on a phone, its corners past a fighter's straight arm, his
  *  hands short of it and before the map), so there it unfolds before his eyes as in the other views */
-const HELD_LEAST = 0.3;
+const HELD_LEAST = 0.287;
 /** the hands' hold with the concertina closed and with the sheet drawn out whole, eased from one to the other as
  *  it's drawn apart: how far each hand leans in from upright (rad), how far in from its end of the sheet its thumb's
  *  root lies (a share of a leaf's width, out past the end where it's less than 0), how far up from the fold across

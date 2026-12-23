@@ -498,6 +498,10 @@ export class Engine {
      */
     particles_whole_fill(): number;
     /**
+     * The page's pipeline `number` is made (`Gpu::pipeline_made`).
+     */
+    pipeline_made(number: number): void;
+    /**
      * Every node's matrix made now, ahead of the frame, for the page to read back (`node_worlds`).
      */
     place_nodes(): void;
@@ -754,6 +758,12 @@ export class Engine {
      * (`Gpu::set_particles_quarter`).
      */
     set_particles_quarter(on: boolean): void;
+    /**
+     * For a page that compiles its pipelines aside and leaves out the draws set with one not made yet: `ask`
+     * answers the number of the pipeline it was handed last while it's a stand-in, 0 where it's made. No depth is
+     * laid for a thing whose shading waits, so what's behind it shows (`Gpu::set_pipelines_aside`).
+     */
+    set_pipelines_aside(ask: Function): void;
     /**
      * The scene's maps read plainly, or as they are (`Gpu::set_plain_maps`).
      */
@@ -1349,6 +1359,7 @@ export interface InitOutput {
     readonly engine_particles_step: (a: number, b: number) => void;
     readonly engine_particles_times: (a: number, b: number) => void;
     readonly engine_particles_whole_fill: (a: number) => number;
+    readonly engine_pipeline_made: (a: number, b: number) => void;
     readonly engine_place_nodes: (a: number) => void;
     readonly engine_poll_clock: (a: number) => void;
     readonly engine_pool_drawn: (a: number, b: number) => void;
@@ -1407,6 +1418,7 @@ export interface InitOutput {
     readonly engine_set_node_parent: (a: number, b: number, c: number) => void;
     readonly engine_set_over_drawn: (a: number, b: number) => void;
     readonly engine_set_particles_quarter: (a: number, b: number) => void;
+    readonly engine_set_pipelines_aside: (a: number, b: any) => void;
     readonly engine_set_plain_maps: (a: number, b: number) => void;
     readonly engine_set_plain_only: (a: number, b: number) => void;
     readonly engine_set_pool_most: (a: number, b: number) => void;
@@ -1576,12 +1588,12 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_1567: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1567_341: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1567_342: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3062: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3087: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1564: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_1575: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1575_343: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1575_344: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3070: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3095: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1572: (a: number, b: number, c: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

@@ -9,12 +9,15 @@
 import { Camera, Maths, Mesh, Node, PerspectiveCamera, Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine/index';
+import { engineThrew, noteEngineHeld, watchEngineThrows } from './engineThrew';
+import { holdSlowAsk } from './slowAsk';
 import { unread } from './unposed';
 import { input } from '../../../src/core/input';
 import { CAMERA } from '../../../src/data/balance';
 import { spawnEnemy } from '../../../src/entities/spawner';
 import type { Enemy, EnemyOpts } from '../../../src/entities/enemy';
 import type { EnemyId } from '../../../src/data/enemies';
+import * as audio from '../../../src/core/audio';
 import * as renderer from '../../../src/core/renderer';
 import { updateSeeThrough } from '../../../src/core/seeThrough';
 import { CLASSES } from '../../../src/data/classes';
@@ -31,10 +34,14 @@ import { groundHeight } from '../../../src/world/ground';
 type RunPhaseModule = typeof import('../../../src/world/runPhase');
 import { buildHotbar } from '../../../src/ui/hud';
 import * as culling from '../../../src/world/culling';
+import * as navigation from '../../../src/world/navigation';
+import { propsAgain } from './propsAgain';
 import * as said from '../../../src/engine/said';
+import * as aside from '../../../src/engine/pipelinesAside';
 import { loadProfile } from '../../../src/loot/profile';
 import { isReadying, readyingLabel } from '../../../src/game/warm';
 import { pressHeld } from './holdPress';
+import { SIGHT } from '../../../src/core/sight';
 import * as textures from '../../../src/core/textures';
 import * as anatomy from '../../../src/entities/models/anatomy';
 import * as shadowDetail from '../../../src/entities/models/shadowDetail';
@@ -71,6 +78,7 @@ declare global {
     __labClock: LabClock;
     /** starts the page's seeded `Math.random` again (`tools/lab/node/browser.mjs`) */
     __labSeed: (seed: number) => void;
+    __labOwnDraws: <R>(play: () => R) => R;
     /** starts it again for the next frame, from the last seed and the frames since */
     __labFrame: () => void;
     __lab?: Lab;
@@ -221,6 +229,9 @@ const PICTURE_ROUNDS = 4;
  *  what still loads (a wait that never ended hung the command till its time-out, naming nothing: on a dense screen
  *  after a switch of level, VictorZakharov/last-stand#1268) */
 const PICTURES_MOST_MS = 30_000;
+/** the longest a picture waits for the world's draws still compiling, ms of the browser's own clock: past it it's taken
+ *  as it is, its notes naming them */
+const WORLD_MOST_MS = 30_000;
 /** the most frames waited for the kit to make what it shows (a hero's page of the guide takes some 8) */
 const MOST_MAKING_FRAMES = 60;
 
@@ -300,6 +311,10 @@ function runEveryFrame(): void {
 
 /** the seed each set-up starts the page's random numbers from */
 const SETUP_SEED = 0x2545f491;
+/** how many frames the browser is held for on WebGL2 at most. What a frame hands the graphics card there is kept in
+ *  the engine's memory till the card says it's done with it, which it only says to a page that lets the browser go:
+ *  held, the engine kept 1.5 MB a frame, came to WebAssembly's 4 GB and stopped (`lab memory --frames`) */
+const WEBGL_HELD_MOST = 30;
 /** the seed each command starts them from */
 const COMMAND_SEED = 0x1b873593;
 /** the game's clock at a set-up on a page booted for it, s (the idle's sway runs on it): past any moment the run's
@@ -505,6 +520,10 @@ interface CloseUp {
   wide?: boolean;
 }
 
+/** the fog of war has gone, or come, once it reads the same for this many frames: it's asked for in a frame after the
+ *  place changes, so the same twice may be from before it began */
+const FOG_STILL_FOR = 3;
+
 /** a wide close-up's crop, its width to its height */
 const WIDE_CROP = 1.3;
 
@@ -628,6 +647,8 @@ export class Lab {
   private keepUp: (() => void)[] = [];
   /** the foes a measure spawned (`spawnFoe`), which the set-up's hold of the wave keeps */
   private readonly foes = new Set<Enemy>();
+  /** the frames stepped since the browser was last let go (`holdsTooLong`) */
+  private heldFrames = 0;
   /** what a command runs before every frame, ahead of the set-up's (co-op: the messages that arrived by then) */
   readonly beforeFrame: (() => void)[] = [];
   /** keys (the game's names) held through every frame until taken out, a picture's (`screen`) too, as a player holds
@@ -668,9 +689,15 @@ export class Lab {
    */
   begin(afresh = false): void {
     this.afresh = afresh;
+    noteEngineHeld();
     if (afresh) storeAgain(this.booted);
     window.__labSeed(COMMAND_SEED);
     (anatomy as { forgetReported?: () => void }).forgetReported?.();
+  }
+
+  /** The engine's first failed call and its memory, once one has failed: what every refused call after it hides. */
+  engineFailed(): string | null {
+    return engineThrew();
   }
 
   /** The hero the page booted, and the heroes the game has: the session checks it booted the one it asked for. */
@@ -681,13 +708,19 @@ export class Lab {
   /** Takes the game's clock over, makes its draws skippable, and starts keeping its anatomy warnings. */
   install(): void {
     this.booted = storedNow();
+    watchEngineThrows();
     // (no hero goes off to sit as he stands for a measure, the boot's or one built after: `sit` lets him; an older
     // commit has no sit)
     (Player as { sitsAtFirst?: boolean }).sitsAtFirst = false;
     (G.player as { sits?: boolean }).sits = false;
+    // (whether a sound plays is the audio clock's to say: its draws from a stream of their own, or the game's rolls
+    // after it in its frame moved; an older commit has no `soundDraws`)
+    const draws = (audio as { soundDraws?: { own: unknown } }).soundDraws;
+    if (draws) draws.own = window.__labOwnDraws;
     // (the engine's checks of its frame after the load held: each a read back from the GPU, they fell in a command's
     // first measure; an older commit has no `holdFrameChecks`)
     (said as { holdFrameChecks?: (held: boolean) => void }).holdFrameChecks?.(true);
+    holdSlowAsk();
     // (three's render, where the tree has a renderer of three's: an A/B's older commit)
     const gl = G.renderer as unknown as ThreesRender;
     const draw = gl.render?.bind(gl);
@@ -796,8 +829,16 @@ export class Lab {
       if (!this.framed || this.framed()) this.runGameFrame(unread.on);
       else this.runWithoutFrame();
       if (measure) rows.push(measure(f));
+      if (this.holdsTooLong()) await window.__labClock.realFrame();
     }
     return rows;
+  }
+
+  /** Whether the browser is let go after this frame: on WebGL2 alone, every `WEBGL_HELD_MOST` frames. */
+  private holdsTooLong(): boolean {
+    if (RUST.backend !== 'webgl2') return false;
+    this.heldFrames = (this.heldFrames + 1) % WEBGL_HELD_MOST;
+    return this.heldFrames === 0;
   }
 
   /**
@@ -894,6 +935,10 @@ export class Lab {
   sameMoment(fresh = false): void {
     const later = Math.max(SETUP_TIME, Math.ceil(G.time / SETUP_TIME) * SETUP_TIME);
     G.time = fresh ? SETUP_TIME : later;
+    // (the foes' ways to the hero found again, as a run's start has them: each is kept a while by the clock, and with
+    // the clock back at the set-up's moment the last fight's stood till the clock had passed it, 20 s of foes walking
+    // to where the hero had stood before; an older commit may have no `forgetFields`)
+    (navigation as { forgetFields?: () => void }).forgetFields?.();
     window.__labSeed(SETUP_SEED);
     restartEmitters();
   }
@@ -911,6 +956,15 @@ export class Lab {
     this.lifeShare = 1;
     this.keepUp = [() => holdTheWave(this.foes), this.keepHeroUp];
     await this.until(() => !this.player.casting && !this.player.channel, 400, 'the hero is still busy with a cast');
+    // (the village's fog of war gone before the clock is set: a page's first set-up came while it was still going,
+    // and a brazier it hid for three frames more smoked at other moments all through that measure)
+    let fog = Number.NaN;
+    let framesStill = 0;
+    await this.until(() => {
+      framesStill = SIGHT.uSightOn.value === fog ? framesStill + 1 : 0;
+      fog = SIGHT.uSightOn.value;
+      return framesStill >= FOG_STILL_FOR;
+    }, 240, 'the fog of war is still coming or going');
     if (fixture.fresh) {
       // (the view taken from the top down, as a booted page's first set-up takes it: a view kept from before held
       // what it had followed, and a two-hander's cleaves through the eyes came out otherwise on a page a check kept;
@@ -941,6 +995,10 @@ export class Lab {
     lookAlong(facing);
     this.model.reset?.();
     this.aim = new Vec3(x + Math.sin(facing) * AIM_AHEAD, 0, z + Math.cos(facing) * AIM_AHEAD);
+    // (what the measure before broke whole again, as a run's start has it: left broken, an urn's obstacle was gone from
+    // the foes' ways and its fire from the frame's random numbers, and a second fight on one page was another fight.
+    // Once its last shots are gone with the old hero: put back before, a stone was chipped again by one still flying)
+    propsAgain();
     this.sameMoment(fixture.fresh);
     // (standing a moment: what was still moving as the run started, the camera gliding in and the hero settling on
     // his spot, comes to rest, so it reaches the measure the same however many frames the start took)
@@ -1170,7 +1228,35 @@ export class Lab {
       await this.step(KIT_FRAMES);
     }
     await this.madeWhole();
-    return this.screenNow(label, notes, around);
+    const waited = await this.worldWhole();
+    return this.screenNow(label, [...notes, ...waited], around);
+  }
+
+  /**
+   * The world drawn until no draw of it is left out for a pipeline still compiling: the lab's steps never let the
+   * browser go, so on a slow PC one asked for on the way back to the village was missing from the picture, the road
+   * black. This moment is drawn again, never stepped past. What was waited for, as notes of the picture.
+   */
+  private async worldWhole(): Promise<string[]> {
+    const { drawing } = this;
+    const { realNow, realFrame } = window.__labClock;
+    const began = realNow();
+    const without = new Set<string>();
+    this.drawing = true;
+    try {
+      for (;;) {
+        aside.PIPELINES.unready = 0;
+        renderer.render();
+        if (!aside.PIPELINES.unready) break;
+        without.add(aside.leftOut());
+        if (realNow() - began > WORLD_MOST_MS) return [`drawn without ${aside.leftOut()}`];
+        await realFrame();
+      }
+    } finally {
+      this.drawing = drawing;
+    }
+    if (!without.size) return [];
+    return [`waited ${Math.round(realNow() - began)} ms for draws left out: ${[...without].join('; ')}`];
   }
 
   /** A running action as drawn on this frame. Settling the kit with step()
@@ -1418,6 +1504,11 @@ export class Lab {
   async reduceMotion(reduced: boolean): Promise<void> {
     if (!window.__labMotion) throw new Error('lab: reduceMotion: this page can\'t change it (opened by an older lab)');
     await window.__labMotion(reduced);
+  }
+
+  /** Whether the page's motion is reduced now (`reduceMotion`). */
+  get motionReduced(): boolean {
+    return matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   /**

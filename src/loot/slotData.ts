@@ -7,6 +7,7 @@ import { CLASS_IDS } from '../data/classes/index';
 import { readCookie, writeCookie, removeCookie } from '../core/cookies';
 import { SAVE_SLOTS, saveKey } from './saveSlots';
 import { forgetSaves } from './savesKept';
+import { storeRefused, unstoredSave } from './unstored';
 import type { HeldStyle } from '../types';
 
 // (every way a loadout is kept: how the weapons are held, the school of the weapon held or `bare`, loadout.ts)
@@ -92,6 +93,9 @@ export function writeSeen(name: string, slot: number, value: string | null): voi
   } catch { /* storage unavailable: the slot keeps what it had */ }
 }
 
+/** what the player is told when a write of ours is refused */
+export const NOT_STORED = 'This browser has no room for your heroes.';
+
 /** entry name (slot 1's) -> its value as stored */
 export type Entries = Record<string, string>;
 
@@ -103,22 +107,28 @@ function read(entry: Entry, slot: number): string | null {
   } catch { return null; }
 }
 
-function write(entry: Entry, slot: number, value: string | null): void {
+/** An entry written to `slot` (null: removed). Whether the browser took it: refused, the slot keeps what it had. */
+function write(entry: Entry, slot: number, value: string | null): boolean {
   const name = saveKey(entry.name, slot);
   try {
     if (entry.cookie) {
       if (value === null) removeCookie(name);
       else writeCookie(name, value);
-      return;
+      return true;
     }
     if (value === null) localStorage.removeItem(name);
     else localStorage.setItem(name, value);
     if (slot === 1 && LEGACY[entry.name]) localStorage.removeItem(LEGACY[entry.name]);
-  } catch { /* storage unavailable or full: the slot keeps what it had */ }
-  // (a hero's save written under profile.ts: read again when next asked for)
-  forgetSaves(name);
-  if (slot === 1 && LEGACY[entry.name]) forgetSaves(LEGACY[entry.name]);
+    // (a hero's save written under profile.ts: read again when next asked for)
+    forgetSaves(name);
+    if (slot === 1 && LEGACY[entry.name]) forgetSaves(LEGACY[entry.name]);
+    return true;
+  } catch { return false; /* storage unavailable or full: a save of ours still waiting for it waits on */ }
 }
+
+/** Every one of `entries` written to `slot` as `given`, those not given removed. Whether the browser took them all. */
+const writeAll = (entries: Entry[], slot: number, given: Entries): boolean =>
+  entries.map((entry) => write(entry, slot, given[entry.name] ?? null)).every(Boolean);
 
 /** What a set of entries holds in `slot`. */
 function readAll(entries: Entry[], slot: number): Entries {
@@ -133,13 +143,22 @@ function readAll(entries: Entry[], slot: number): Entries {
 /** A hero's entries in `slot` ({} if he never played there). */
 export const readHero = (classId: string, slot: number): Entries => readAll(heroEntries(classId), slot);
 
-/** A hero's entries written to `slot` as given: any of his not given are removed. */
-export function writeHero(classId: string, slot: number, entries: Entries): void {
-  for (const entry of heroEntries(classId)) write(entry, slot, entries[entry.name] ?? null);
+/** A hero's entries written to `slot` as given: any of his not given are removed. Whether the browser took them:
+ *  refused, he is put back as he was. */
+export function writeHero(classId: string, slot: number, entries: Entries): boolean {
+  const before = readHero(classId, slot);
+  if (writeAll(heroEntries(classId), slot, entries)) return true;
+  writeAll(heroEntries(classId), slot, before);
+  return false;
 }
 
-/** Whether a hero ever played in `slot` (his profile is kept). */
-export const heroIn = (classId: string, slot: number): boolean => read(heroEntries(classId)[0], slot) !== null;
+/** Whether a hero's own save is refused still (unstored.ts): storage has him as he was before what he did since. */
+export const heroUnstored = (classId: string, slot: number): boolean =>
+  unstoredSave(saveKey(heroEntries(classId)[0].name, slot)) !== null;
+
+/** Whether a hero ever played in `slot` (his profile is kept, or waits for the browser to take it). */
+export const heroIn = (classId: string, slot: number): boolean =>
+  read(heroEntries(classId)[0], slot) !== null || heroUnstored(classId, slot);
 
 /** Whether `slot` holds nothing: a fresh start. */
 export const slotEmpty = (slot: number): boolean => !CLASS_IDS.some((id) => heroIn(id, slot));
@@ -147,18 +166,31 @@ export const slotEmpty = (slot: number): boolean => !CLASS_IDS.some((id) => hero
 /** A whole slot. */
 export const readSlot = (slot: number): Entries => readAll(slotEntries(), slot);
 
-/** A whole slot written as given: every entry not given is removed. */
-export function writeSlot(slot: number, entries: Entries): void {
-  for (const entry of slotEntries()) {
-    if (SEEN_LISTS.includes(entry.name)) writeSeen(entry.name, slot, entries[entry.name] ?? null);
-    else write(entry, slot, entries[entry.name] ?? null);
-  }
+/** A whole slot written as given: every entry not given is removed. Whether the browser took its heroes (a list of
+ *  what's been seen that it refuses plays its scenes again, no more). */
+export function writeSlot(slot: number, entries: Entries): boolean {
+  for (const name of SEEN_LISTS) writeSeen(name, slot, entries[name] ?? null);
+  return writeAll(slotEntries().filter(({ name }) => !SEEN_LISTS.includes(name)), slot, entries);
 }
 
+/** `contents[i]` written to slot i + 1. Whether the browser took them all. */
+const writeSlots = (contents: Entries[]): boolean =>
+  contents.map((entries, i) => writeSlot(i + 1, entries)).every(Boolean);
+
 /** Slots rearranged at once: `order[i]` is the slot whose content goes to slot i + 1 (0: left empty). Each is read
- *  before any is written, so a shift never reads what it just wrote. */
+ *  before any is written, so a shift never reads what it just wrote. Throws, every slot as it was, where this browser
+ *  won't store a hero: moved while his own save waited, he was moved as he was before it, and the wait let go. */
 export function rearrangeSlots(order: number[]): void {
   seenPerSlot();
-  const contents = order.map((from) => (from ? readSlot(from) : {}));
-  contents.forEach((entries, i) => writeSlot(i + 1, entries));
+  if (!storeRefused()) throw new Error(`${NOT_STORED} Free some of its storage, then try again.`);
+  const before = order.map((_, i) => readSlot(i + 1));
+  const moved = order.map((from) => (from ? before[from - 1] : {}));
+  const empty = order.map(() => ({}));
+  if (writeSlots(moved)) return;
+  // (a slot written over another is held twice meanwhile, which a nearly full browser refuses: emptied first, it fits)
+  writeSlots(empty);
+  if (writeSlots(moved)) return;
+  writeSlots(empty);
+  writeSlots(before);
+  throw new Error(`${NOT_STORED} Your save slots are as they were.`);
 }

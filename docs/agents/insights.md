@@ -70,6 +70,11 @@ Read before changing the study, its books, the reading pose or the Insights. Pat
   nothing; with no input it goes and he reads on. His keys move and cast nothing while he reads
   (`entities/heroReading.ts` `holds`), and E and a click are the study's (`takeKeyWhen`, `takeClickWhen`). The tracker's
   Stop leaves too, as does walking out of the library or a run beginning.
+- **The cards that come by themselves stand under the tracker** (`ui/topMiddle.ts`: the slow game's report prompt, an
+  update's, the cloud save's, a duel's ask, the profiler's, the way back to the full screen): all of them come at the
+  top's middle too, and on a slow PC the prompt came over the tracker, a press on Read or Stop going to it. A card
+  new there joins `TOP_CARDS` and takes its top from `underOthers`, which keeps the cards off each other too. `lab ui
+  --states studyCards,cardsTogether` shows each over a study, and every two at once.
 - **The tracker clear of the corners** (`ui/screens/study/trackPlace.ts`; from Kenneth's play on a phone: at 844x390
   and 832x384 it ran under the touch row's Bag and Map): from its sheet's place, the top's middle, it's narrowed and
   slid to stay left of the minimap's column and right of the partners' frames (each read where the engine draws it:
@@ -121,8 +126,8 @@ Hollis". `game/studyBooks.ts`:
   read nothing like Hollis's ("Horrid, 0/10").
 - **Hollis's pace**: some 14 s pass from the look along the shelf to the read (his scan, a 4 s take, the turn, a
   2.6 s look-over, the opening), each book's share of the reading after it.
-- **Nobody shares a place**: Hollis never goes where a hero is (`shelfClaims.heroes`, `heroNear` in his `pickSlot`), a
-  hero is never sent within `CLAIM_NEAR` of where Hollis is or last went (`nearHollis`), and each
+- **Nobody shares a place**: Hollis never goes where a hero is (`shelfClaims.heroes`, `heroNear` in his `pickSlot`,
+  asked of each book's own place: asked of its spot's middle, he took one 0.72 m from a hero reading), a hero is never sent within `CLAIM_NEAR` of where Hollis is or last went (`nearHollis`), and each
   book's own place is tested, not only its spot's middle (a spot's books stand up to its width from it). In a party
   each hero takes every n-th spot from his slot's (`spotsFor`), so no two are ever sent to one.
 - **Only places a hero can walk to** (`reachable`, by `reaches` in `world/walkPath.ts` from the room's middle): the
@@ -200,7 +205,8 @@ Hollis". `game/studyBooks.ts`:
   beside the list's box (the side with room, else above or under the row on a phone held sideways, always inside the window):
   the guide's own portrait of the foe, its name and battleground, three quick facts from the guide's words (its part,
   a strength, a weakness: written once, in `data/foes/`) and its Insight's terms; gone as the pointer leaves, the focus
-  goes or the finger lifts.
+  goes or the finger lifts. A finger that brought a card up picks nothing as it lifts (`cardJustRead`): the browser
+  sends its click all the same, and reading a card set that foe as the one to study.
 - **The cards stand by battleground** (`studyColumns` in `ui/screens/study/study.ts`, #1400; from Kenneth: "lets
   organize Foes by Env and Bosses vs non bosses. Currently its a mix of everything in a pile"): a column a
   battleground (`.sd-col`), its foes and then its bosses each under a heading (`.sd-group`, "Crypt: foes"), in the
@@ -349,7 +355,12 @@ The two big pictures the library hangs, each kept on the GPU only while the room
   its fourth book every run). `reaches` says whether a spot has a way to it (the study's shelf
   spots, `game/studyBooks.ts`). A walk to a spot with no way to it searches from each start round him once at most: the
   cells a search that found no way reached are passed by (`wayFrom`), where each of up to 81 starts searched the
-  whole part of the floor he stood in.
+  whole part of the floor he stood in. A room's walk that finds no way looks again on a grid of 12 cm cells with 2 cm
+  to spare before it goes straight at the spot (`CLOSER`, made the first time it's needed, about 1 ms a walk): the
+  way between Odo's crates and the chess chair by them is 13 cm wider than a body and lies slantwise, the first grid
+  had no cell in it, and a player sitting down to Odo's board walked into the crates, stood there and lost his seat
+  (`lab ui --states chessOdo`, its canary the second look off). `reaches` asks the first grid alone: what the game
+  places for him to walk to keeps its room.
 
 ## Measures
 
@@ -362,7 +373,7 @@ him doing it); a study by real input to its end, each book walked to, its beats 
 book in his hands, the hold's tilt and wrists, his neck's bow against Hollis's, its shelf book hidden while out and back after, the camera's move and turn frame to frame through every take,
 his wrists never crossing (a strip of him putting a book back); E Read at a book (never taken up without it), the
 study's bar rising as he reads, E putting it back unread and the tracker's Read taking it up again
-(`insightsReadKey.ts`), that book held open read through with nothing pressed, its passage shown, Finish reading
+(`insightsReadKey.ts`; `lab insights --read` runs that part alone, in half a minute), that book held open read through with nothing pressed, its passage shown, Finish reading
 said and the bar drawn a part a book, E then counting it read (`insightsReadThrough.ts`; its canaries the book put
 back by itself, `studyPlant.endsItself`, and the bar one part, `studyBarPlant.whole`; the rest of the run has E
 pressed for him as each book is read through, `studyLab.putWhenRead`); the leave prompt, a study left by F; the list inside the window, its cards two across and

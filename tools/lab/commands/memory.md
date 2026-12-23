@@ -33,3 +33,17 @@ What it found first (2026-11-30): the heap grew 2.4 MB a wave, 91 to 125 MB over
 scene flat. `--snapshots` named it in one run: `Bridge.draws < Draws.skins`, the engine's skins kept by skeleton for
 good, every dead foe's bones and through them its whole body. Its skins are dropped with the last mesh drawn on them
 now (`Draws.leaveSkin`), and the heap holds at 93 MB from wave 4 to 16.
+
+`--frames n` plays no wave: `page/memoryFrames.ts` reads the engine's own memory over n frames drawn as he stands in
+the village, with the browser let go between them, as a player's is, and held, as the lab holds it, and fails what
+grows over 2 KB a frame over the later half (`--webgl2` on that backend; `--canary` keeps 64 KB a frame). A WebAssembly
+memory only grows, and at 4 GB the engine stops with nothing said but "unreachable", every call after it refused with
+"recursive use of an object". Found so (2026-12-23): `village --webgl2` died in `fogOneGrey` on every commit. Held, the
+engine keeps on WebGL2 what each frame handed the card, 1.5 MB a frame, as the card's word that it's done with it only
+comes to a page that lets the browser go; let go, nothing grows (283 MB over 600 frames), so no player met it. The lab
+lets the browser go every 30 frames on WebGL2 now (`holdsTooLong` in `page/lab.ts`). On WebGPU neither way grows (69 MB
+over 3,000 frames, 72 MB over 24 set-ups).
+
+Any command whose engine fails says its first failed call and the engine's memory then (`page/engineThrew.ts`), and its
+page is closed, so a check's next job boots one afresh: two pages that died on the lent 4080 with eight browsers open
+failed 12 jobs after them. Those two weren't explained (the same jobs passed with two browsers, 19 of 19).

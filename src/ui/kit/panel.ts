@@ -6,7 +6,7 @@
 // the atlas is emptied), laid out by its text's box, its shadows reaching past it as CSS's do.
 import { G } from '../../state';
 import { sizeMoving, uiScales } from '../scale';
-import { atlasSide, type Slot } from '../overlay/atlas';
+import { TALLEST_SLOT, atlasSide, type Slot } from '../overlay/atlas';
 import { Label, atlasRepacks, keepAtlas, onFontLoad } from '../overlay/layer';
 import { drawText, measure, shadowReach, type TextStyle } from '../overlay/paint';
 import { acquireLabel, drainIdleLabels, markPoolHidden, markPoolSeen, releaseLabel, textStyleKey } from './labelPool';
@@ -16,7 +16,7 @@ import { drawRuns, layRuns, measureAndLayRuns, runsReach } from './runLayout';
 import { contentOf, type Text } from './panelText';
 import type { Run } from './runs';
 import { canvasWidthNext, engineCanvas } from '../../engine/index';
-import { scrolledOut } from './scrolledOut';
+import { SCROLLED_OUT, scrolledOut } from './scrolledOut';
 import { isScrolling } from './scroll';
 import { overChanged } from '../../engine/frameChanged';
 import { differs, sameStyle } from './panelCompare';
@@ -41,6 +41,10 @@ export type Scaled = 'hud' | 'ui' | 'touch' | 'panes' | 'bar';
 /** How a picture is painted: its top left at the origin, `scale` the canvas's pixels per px of it. */
 export type Paint = (c: CanvasRenderingContext2D, scale: number) => void;
 
+/** widths nearer than this are one (px of the reference layout) */
+const SAME_WIDTH = 0.5;
+/** the lab's canary (`lab kit --canary said`): new words laid out at the last ones' width whatever it was */
+export const RUNS_FIT = { anew: true };
 /** Bounded LRU cache for short `sayRuns` measurements & layouts (`Stash (54/60)` <-> `Stash (55/60)`), avoiding
  *  redundant Canvas2D `measureText` calls when toggling back and forth between recently seen headings/counts. */
 const runsLayoutCache = new Map<string, { most: number; least: number; reach: number; laid: ReturnType<typeof layRuns> }>();
@@ -69,8 +73,10 @@ export function onAfterAtlas(fn: (ratio: number) => void): () => void {
 /** the panels with no parent (the screens, the layers), kept as they're made and taken away: filtered out of every
  *  panel each frame, they were a walk of thousands */
 const roots = new Set<Panel>();
-/** the panels that scroll (`overflow: 'scroll'`), kept as their style says so: what `scrolledOut` looks into */
+/** the panels that scroll down (`overflow: 'scroll'`), kept as their style says so */
 const scrollers = new Set<Panel>();
+/** those, the ones that scroll across and the lists that will once shown (`cutsTexts`): what `scrolledOut` looks into */
+const cutters = new Set<Panel>();
 /** the panels far out of a scrolling panel's view this frame, their texts' slots given back (`scrolledOut.ts`) */
 let outOfView: Set<Panel> = new Set();
 let nextId = 0;
@@ -103,6 +109,10 @@ export class Panel {
    *  shut chat's log, faded out while quiet, took a line laid out at the window's width, and seen again with no
    *  layout that frame, drew it squeezed into its box (from play: "you didn't fix the unreadable message") */
   private wrapMissed = false;
+  /** its width and the last change inside it as its wrapped texts were broken far out of a scroll's view
+   *  (`wrapFar`), so what stands still there is not read again every frame of a glide */
+  private farWidth = -1;
+  private farGen = -1;
   /** whether this panel currently has a text/picture waiting to be painted or bound (painted at another ratio too,
    *  drawn stretched meanwhile), and whether it draws none (`blank`: nothing painted to draw) */
   private unpainted = false;
@@ -135,8 +145,8 @@ export class Panel {
     countSent();
     this.parent = parent === null && !makingScreen() ? layer(LAYERS.hud) : parent;
     this.styleNow = style;
-    this.noteScrolls();
     this.lookNow = look;
+    this.noteScrolls();
     this.parent?.children.add(this);
     this.bumpLayout();
     panels.add(this);
@@ -165,10 +175,13 @@ export class Panel {
     return this;
   }
 
-  /** Kept among the panels that scroll while its style says it does. */
+  /** Kept among the panels that scroll, and those whose far texts are let go, while its style and look say so. */
   private noteScrolls(): void {
-    if (this.styleNow.overflow === 'scroll') scrollers.add(this);
+    const { overflow } = this.styleNow;
+    if (overflow === 'scroll') scrollers.add(this);
     else scrollers.delete(this);
+    if (overflow === 'scroll' || overflow === 'across' || this.lookNow.cutsTexts) cutters.add(this);
+    else cutters.delete(this);
   }
 
   /** Its look changed: `look`'s fields over those it had (nothing sent where none differs). */
@@ -181,6 +194,7 @@ export class Panel {
     const wasOpaque = (this.lookNow.opacity ?? 1) > 0;
     const wasScroll = this.lookNow.scroll;
     this.lookNow = { ...this.lookNow, ...look };
+    if ('cutsTexts' in look) this.noteScrolls();
     const nowLit = (this.lookNow.opacity ?? 1) > 0 || !!this.lookNow.keepsTexts;
     const nowOpaque = (this.lookNow.opacity ?? 1) > 0;
     if (wasScroll !== this.lookNow.scroll) this.bumpLayout();
@@ -323,7 +337,7 @@ export class Panel {
     if (this.text?.runs && this.text.text === key) return this;
     countSent();
     const restyle = (this.text?.lead ?? 0) !== 0;
-    const width = this.text?.wrapped?.width ?? 0;
+    const width = this.keptWidth();
     const shortKey = key.length <= 2048;
     const cacheKey = shortKey ? `${Math.round(width * 2)}|${key}` : '';
     const cached = shortKey ? runsLayoutCache.get(cacheKey) : undefined;
@@ -364,6 +378,15 @@ export class Panel {
     if (wraps && this.styleNow.maxWidth === undefined) this.style({ maxWidth: '100%' });
     if (restyle) uiRestyle(this.id, this.styleFloats());
     return this;
+  }
+
+  /** The width new runs are first laid out at: the last ones' (px of the reference layout), a paragraph's box staying
+   *  as wide; 0, their own one line's, where the last stood just as wide as their words: at a short line's width a
+   *  longer one stood two lines tall till the frame after, and all beside it moved for a frame. */
+  private keptWidth(): number {
+    const width = this.text?.wrapped?.width ?? 0;
+    const most = this.text?.runs?.most;
+    return RUNS_FIT.anew && most !== undefined && Math.abs(width - most) < SAME_WIDTH ? 0 : width;
   }
 
   /** The least width its runs take (CSS's min-content: its widest word where it wraps, else all of it), px of the
@@ -448,18 +471,57 @@ export class Panel {
     this.sized();
   }
 
-  /** Its wrapped text broken again where its panel's width inside its padding and border has changed. */
-  private wrapAgain(k: number): void {
-    const text = this.text;
-    if (!text?.align) return;
+  /** How wide its wrapped text has room to be, inside its panel's padding and border as laid out; null where it
+   *  wraps none or isn't laid out. */
+  private wrapRoom(k: number): number | null {
+    if (!this.text?.align) return null;
     const box = uiRect(this.id);
-    if (!box) return;
+    if (!box) return null;
     const [, right, , left] = four(this.styleNow.padding ?? 0);
     const [, edgeRight, , edgeLeft] = four(this.styleNow.border ?? 0);
     const sides = [right, left].reduce<number>((sum, side) => sum + (typeof side === 'number' ? side : 0), 0);
-    const width = Math.max(0, box.w / k - sides - edgeRight - edgeLeft);
-    if (Math.abs(width - (text.wrapped?.width ?? -1)) < 0.5) return;
-    this.wrapAt(width);
+    return Math.max(0, box.w / k - sides - edgeRight - edgeLeft);
+  }
+
+  /** Its wrapped text broken again where its panel's width inside its padding and border has changed. */
+  private wrapAgain(k: number): void {
+    const room = this.wrapRoom(k);
+    if (room === null || this.wrappedTo(room)) return;
+    this.wrapAt(room);
+  }
+
+  /** Whether its text is broken for a width of `room` (px of its layout). */
+  private wrappedTo(room: number): boolean {
+    return Math.abs(room - (this.text?.wrapped?.width ?? -1)) < SAME_WIDTH;
+  }
+
+  /** How many texts of it, and of every panel inside it, are broken for another width than they have now (the
+   *  lab's). */
+  get staleWraps(): number {
+    const room = this.wrapRoom(this.scale());
+    let stale = room !== null && !this.wrappedTo(room) ? 1 : 0;
+    for (const child of this.children) stale += child.staleWraps;
+    return stale;
+  }
+
+  /** Far out of a scroll's view alone (`outOfView`): its texts are not painted, but broken at the widths they have,
+   *  as their heights place what stands in view: What's new works out its columns from every line's. */
+  private wrapFar(): void {
+    const width = uiRect(this.id)?.w ?? -1;
+    if (!this.wrapMissed && width === this.farWidth && this.subtreeLayoutGen === this.farGen) return;
+    this.farWidth = width;
+    this.farGen = this.subtreeLayoutGen;
+    this.wrapInside();
+  }
+
+  /** Its texts, and those of every panel inside it, broken at their widths where they show; what doesn't show is
+   *  left for when it does (`wrapMissed`). */
+  private wrapInside(): void {
+    if (this.subtreeWrapped === 0) return;
+    this.wrapMissed = !this.keepsOwnTexts;
+    if (this.wrapMissed) return;
+    this.wrapAgain(this.scale());
+    for (const child of this.children) child.wrapInside();
   }
 
   /** It shows a picture `w` by `h` px painted by `paint`, laid out as an image is, and painted again only when
@@ -483,6 +545,7 @@ export class Panel {
       else { this.dropTextLabel(); label = new Label(0); }
       label.sizedBy = this.scaled;
       label.show({ w, h, paint, stream: shared === 'stream' });
+      if (import.meta.env.DEV) label.about = `P ${key}`.slice(0, 160);
       this.setTextEntry({ text: key, style: null, label, w, h, reach: 0, lead: 0, align: null, wrapped: null });
     }
     this.sized();
@@ -584,6 +647,26 @@ export class Panel {
     return true;
   }
 
+  /** Whether its look and its layout have its texts painted: lit and shown, or kept so out of sight. */
+  private get keepsOwnTexts(): boolean {
+    const lit = (this.lookNow.opacity ?? 1) > 0 || !!this.lookNow.keepsTexts;
+    return lit && (this.styleNow.display !== 'none' || this.keptUnshown);
+  }
+
+  /** Whether its texts are painted, seen or kept ready out of sight (`keepsTexts`, `paintedUnshown`), wherever it
+   *  stands in a scroll's view. */
+  get keepsPainted(): boolean {
+    for (let panel: Panel | null = this; panel; panel = panel.parent) if (!panel.keepsOwnTexts) return false;
+    return true;
+  }
+
+  /** How many texts and pictures of it, and of every panel inside it, hold a slot of the atlas (the lab's). */
+  get heldTexts(): number {
+    let held = this.text?.label.slot && this.boundSlot ? 1 : 0;
+    for (const child of this.children) held += child.heldTexts;
+    return held;
+  }
+
   /** The panels inside it. */
   get inside(): readonly Panel[] {
     return [...this.children];
@@ -682,6 +765,7 @@ export class Panel {
     panels.delete(this);
     roots.delete(this);
     scrollers.delete(this);
+    cutters.delete(this);
     freeIds.push(this.id);
   }
 
@@ -714,7 +798,7 @@ export class Panel {
   refreshTree(ratio: number, seenRound: boolean, scalesChanged: boolean, layoutRan: boolean, repacked: boolean,
     globalLayout = layoutRan, prevLayout = -1): boolean {
     const rescaling = scalesChanged || this.needsRescale;
-    const invisibleWhileMoving = (this.lookNow.opacity ?? 1) <= 0 && sizeMoving();
+    const invisibleWhileMoving = this.heldWhileMoving;
     if (((this.isShut || this.styleNow.display === 'none') && !this.keptUnshown) || invisibleWhileMoving) {
       if (rescaling) {
         this.rescale();
@@ -728,7 +812,11 @@ export class Panel {
     const seen = this.seenIn(seenRound);
     const laidOut = isIsolatedLayer(this) ? (globalLayout || this.subtreeLayoutGen > prevLayout) : layoutRan;
     if (!rescaling && !seen) {
-      if (laidOut && this.subtreeWrapped > 0) this.wrapMissed = true;
+      if (laidOut && this.subtreeWrapped > 0) {
+        const farAlone = seenRound && this.keepsOwnTexts && !SCROLLED_OUT.unwrapped;
+        if (farAlone) this.wrapFar();
+        else this.wrapMissed = true;
+      }
       return false;
     }
     const localLayout = laidOut || this.wrapMissed;
@@ -751,13 +839,19 @@ export class Panel {
     return waiting;
   }
 
+  /** Whether it's left as it is with all inside it for now: at opacity 0 while the window's size moves (the closed
+   *  pause menu, laid out unseen), brought up to date once the size stands. */
+  private get heldWhileMoving(): boolean {
+    return (this.lookNow.opacity ?? 1) <= 0 && movingNow;
+  }
+
   /** It and every panel inside it written again at the scale it has now, where it was written at another
    *  (`rescaleAhead`): its layout, its words' box and its look. Hidden/shut subtrees (`display: 'none'` or `shut`,
    *  not kept painted unshown) and invisible `opacity: 0` subtrees while the window's size is moving defer rescaling
    *  until they become visible or the size stands, avoiding 20+ ms resize spikes. */
   rescaleTree(): void {
     this.rescale();
-    const invisibleWhileMoving = (this.lookNow.opacity ?? 1) <= 0 && sizeMoving();
+    const invisibleWhileMoving = this.heldWhileMoving;
     if (((this.isShut || this.styleNow.display === 'none') && !this.keptUnshown) || invisibleWhileMoving) {
       this.needsRescale = true;
       if (invisibleWhileMoving) opacityRescaleHeld = true;
@@ -815,15 +909,27 @@ export class Panel {
   }
 
   /** The texts seen in it and every panel inside it that hold no slot of the atlas, so draw nothing
-   *  (`textsUnpainted`); with `unshown`, those kept painted out of sight too (`paintedUnshown`: drawn by no frame,
-   *  so no frame is short of them, but still to paint before their panel shows). */
+   *  (`textsUnpainted`); with `unshown`, those kept painted out of sight too (`paintedUnshown`, `keepsTexts`: drawn
+   *  by no frame, so no frame is short of them, but still to paint before their panel shows: the closed pause menu's
+   *  What's new read as 44 texts blank in the frame after leaving full screen, `lab resize --hud`). */
   unpaintedTree(seenRound: boolean, out: string[], unshown = false): void {
     if (this.subtreeTexts === 0 || this.subtreeUnpainted === 0) return;
     const seen = this.seenIn(seenRound);
     if (!seen) return;
-    if (!unshown && this.styleNow.display === 'none') return;
+    const undrawn = this.styleNow.display === 'none' || (this.lookNow.opacity ?? 1) <= 0;
+    if (!unshown && undrawn) return;
     if (this.text && (this.blank || !this.text.label.slot) && this.text.w > 0) out.push(this.text.text);
     for (const child of this.children) child.unpaintedTree(seen, out, unshown);
+  }
+
+  /** The texts shown in it and every panel inside it, in their scroll's view or not, taller than `tallest` px at the
+   *  screen's `ratio` (`textsSoftened`). */
+  softenedTree(ratio: number, tallest: number, out: string[]): void {
+    const unlit = (this.lookNow.opacity ?? 1) <= 0;
+    if (this.subtreeTexts === 0 || unlit || this.styleNow.display === 'none') return;
+    const text = this.text;
+    if (text?.style && text.label.size.h * ratio * this.scale() > tallest) out.push(text.text);
+    for (const child of this.children) child.softenedTree(ratio, tallest, out);
   }
 
   /** Fast short-circuiting check for `waitsPaint` (no string array allocation, stops at first unpainted text). */
@@ -844,9 +950,7 @@ export class Panel {
    *  its first frame with them unmeasured, wrapped narrow and squeezed (from play: "when clicking between
    *  sections... there is noticeable flicker"; `lab ui --states pauseTabSwitch`). */
   private seenIn(seenRound: boolean): boolean {
-    const lit = (this.lookNow.opacity ?? 1) > 0 || !!this.lookNow.keepsTexts;
-    const shown = this.styleNow.display !== 'none' || this.keptUnshown;
-    return seenRound && lit && shown && !outOfView.has(this);
+    return seenRound && this.keepsOwnTexts && !outOfView.has(this);
   }
 
   /** Its texts and pictures, and those of every panel inside it, stay painted while it isn't shown (`show(false)`)
@@ -880,8 +984,8 @@ export class Panel {
         this.poolSeen = true;
       }
       // Fit the bar by scaling its boxes. Repainting at the inventory scale can replace its art after it settles.
-      const paint = ratio * (this.scaled === 'bar' ? uiScales.hud : k);
       const label = text.label;
+      const paint = paintable(label, ratio * (this.scaled === 'bar' ? uiScales.hud : k));
       // (one painted at another ratio is drawn stretched till it's painted again, in its own count of a frame: a
       // window dragged by its edge is a new ratio every frame, and each was every text of the UI painted, #1236)
       const stale = !!label.slot && label.painted > 0 && label.painted !== paint;
@@ -960,17 +1064,33 @@ function within(inner: Panel, outer: Panel): boolean {
   return false;
 }
 
+/** The canvas pixels per px of its art `label` is painted at to be drawn at `wanted`: fewer where it would be taller
+ *  than any slot of the atlas, drawn a little soft. It got no slot at all, and the guide's tip on Odo's curios, one
+ *  paragraph of 7,300 characters, was a blank page (`lab guidewalk`; every state of `lab ui` lists them). */
+function paintable(label: Label, wanted: number): number {
+  const { h } = label.size;
+  return h * wanted > TALLEST_SLOT ? (TALLEST_SLOT - 1) / h : wanted;
+}
+
+/** The texts shown now, scrolled out of sight or not, that are taller than `tallest` px as painted at the screen's
+ *  pixels, so are drawn soft (`paintable`): each is a wall of words to break into paragraphs. */
+export function textsSoftened(tallest = TALLEST_SLOT): string[] {
+  const ratio = G.renderer.getPixelRatio();
+  const out: string[] = [];
+  for (const panel of roots) panel.softenedTree(ratio, tallest, out);
+  return out;
+}
+
 /**
  * Every text seen now that holds no slot of the atlas, so is drawn as nothing (its key, its words): a full atlas
  * never repacked left the guide's words blank while the game was paused (`keepAtlas`; `lab guidewalk`). Read after
  * the kit has made what it shows (`stillMaking`): a text waiting for its turn to be painted has none yet either.
  */
-export function textsUnpainted(): string[] {
+export function textsUnpainted(unshown = false): string[] {
   const out: string[] = [];
-  for (const panel of roots) panel.unpaintedTree(true, out);
+  for (const panel of roots) panel.unpaintedTree(true, out, unshown);
   return out;
 }
-
 
 /** The fields of `next` that differ from `now`'s, named (what a still frame's harness says changed). */
 function fieldsChanged(now: object, next: object): string {
@@ -1054,7 +1174,7 @@ const scalesMoved = (): boolean => uiScales.hud !== lastScales.hud || uiScales.u
  *  of the drag, larger its title some 20 px off (#1236, from play: "inventory tries to relayout itself in 4
  *  columns"; `lab resize --drag --bag`). It costs a layout more in the frame, what `refreshTree` wrote is the same. */
 function rescaleAhead(canvas: HTMLCanvasElement): void {
-  const flushOpacity = opacityRescaleHeld && !sizeMoving();
+  const flushOpacity = opacityRescaleHeld && !movingNow;
   if (!flushOpacity && (!RESIZE_AHEAD.rescale || !scalesMoved())) return;
   if (flushOpacity) opacityRescaleHeld = false;
   uiScreen(innerWidth, innerHeight, pixelsWide(canvas) / Math.max(1, innerWidth));
@@ -1079,11 +1199,28 @@ function showLayers(screen: Panel, shown: boolean): void {
   }
 }
 
+/** whether the window's size moves in this frame, asked once as it begins, and whether it did in the last. Asked at
+ *  each use, the answer turned part way through a frame: its first pass held the closed pause menu's lines back, and
+ *  its second, over an atlas packed again (`roomMadeNow`), went to paint them and found them no room. */
+let movingNow = false;
+let wasMoving = false;
+
+/** Whether the window's size has stood since the last frame: what was held meanwhile (`heldWhileMoving`) may be
+ *  painted again. A window dragged and let go at the size it began changed no scale and no layout as it stood, so
+ *  the lines of the closed What's new that gave their slots back on the way stayed unpainted for good
+ *  (`lab resize --drag`: 43 of them). */
+function sizeStood(): boolean {
+  const stood = wasMoving && !movingNow;
+  wasMoving = movingNow;
+  return stood;
+}
+
 /** Every panel brought up to date before the engine's frame (the screen's size and ratio, each text painted), all
  *  of them shown or not. */
 function refreshPanels(shown: boolean): void {
   const canvas = engineCanvas();
   if (!canvas) return;
+  movingNow = sizeMoving();
   rescaleAhead(canvas);
   // (an animation's step may make the first panel, and the screen's with it)
   overFrame.part('render: before the panels');
@@ -1132,11 +1269,11 @@ function refreshPanels(shown: boolean): void {
   if (layoutRan) {
     scrollerDirty = globalLayoutRan;
     if (!scrollerDirty) {
-      for (const s of scrollers) {
+      for (const s of cutters) {
         if (layerLayoutGenOf(s) > prevLayoutGen) { scrollerDirty = true; break; }
       }
     }
-    if (scrollerDirty) outOfView = scrolledOut(scrollers);
+    if (scrollerDirty) outOfView = scrolledOut(cutters);
   }
   if (seenChanged) {
     for (const panel of roots) panel.releaseTree(true, globalSeenChanged, prevLayoutGen, prevSeenGen);
@@ -1145,7 +1282,8 @@ function refreshPanels(shown: boolean): void {
   keepAtlas();
   const repacked = atlasRepacks.count !== lastRepacks;
   lastRepacks = atlasRepacks.count;
-  if (scrollerDirty || repacked || scalesChanged || globalSeenChanged || globalLayoutRan) paintWakeGen++;
+  const stood = sizeStood();
+  if (scrollerDirty || repacked || scalesChanged || globalSeenChanged || globalLayoutRan || stood) paintWakeGen++;
   // (an emptied atlas, a new ratio's, has every text to paint again: all of them in this frame, or the screen is
   // drawn blank in parts for as many frames as its paints take)
   if (atlasRepacks.emptied !== lastEmptied) {

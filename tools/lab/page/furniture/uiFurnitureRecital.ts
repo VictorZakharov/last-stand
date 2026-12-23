@@ -1,6 +1,6 @@
 // The spinet played through (`uiStates/furnitureRecital*.ts`): sat at by E, the score struck key by key by the pad
 // of the finger it names, the wrists, thumbs and head held to a pianist's, the camera free to orbit, and the
-// keys let go as he stands. Filmed whole (`film`) and its hands close (`close`) for review.
+// keys let go as he stands. Its opening and its end filmed (`film`) and its hands close (`close`) for review.
 import { ELISE, RELEASE } from '../../../../src/furniture/data/elise';
 import { wristAngles } from '../../../../src/entities/models/anatomy';
 import { recitalClock, spinetScore } from '../../../../src/furniture/game/recital';
@@ -32,6 +32,15 @@ function padOn(cap: Node, mesh: SkinnedMesh, digit: number): Vec3 {
   return pad;
 }
 
+/** How far one arm is drawn out: its shoulder to its wrist, a share of the arm laid straight. */
+function armDrawnOut(left: boolean): number {
+  const joints = G.player.model.joints!;
+  const [shoulder, elbow, wrist] = (left
+    ? [joints.shoulderL, joints.elbowL, joints.handL]
+    : [joints.shoulderR, joints.elbowR, joints.handR]).map((joint) => joint.getWorldPosition(new Vec3()));
+  return shoulder.distanceTo(wrist) / (shoulder.distanceTo(elbow) + elbow.distanceTo(wrist));
+}
+
 /** The keys the score strikes now, each read under the finger it names (`seen`, once a strike), misses noted. */
 function strikes(root: Node, seen: Set<string>, misses: string[]): void {
   const { hands } = G.player.model;
@@ -51,7 +60,9 @@ function strikes(root: Node, seen: Set<string>, misses: string[]): void {
       if (cap.rotation.x < .055 || Math.abs(pad.x) > .01 || Math.abs(pad.y - top) > .003
         || (black ? pad.z < .022 || pad.z > .125 : pad.z < .14 || pad.z > .222)) {
         const off = [pad.x, pad.y - top, pad.z].map((value) => Math.round(value * 1000));
-        misses.push(`${label} x/gap/z mm ${off}`);
+        const drawnOut = (armDrawnOut(left) * 100).toFixed(1);
+        misses.push(`${label} x/gap/z mm ${off} (${left ? 'left' : 'right'} arm ${drawnOut}% out, `
+          + `finger ${digit}, the key ${cap.rotation.x.toFixed(3)} down)`);
       }
     }
   }
@@ -89,7 +100,8 @@ function posture(misses: string[]): void {
   if (face.y > -.28) throw new Error(`Pianist looking above the keys ${t} ${face.y}`);
 }
 
-/** How the recital is played: its keys and hands checked, filmed whole for review, or its hands filmed close. */
+/** How the recital is played: its keys and hands checked, its opening and end filmed for review, or its hands filmed
+ *  close. */
 export type RecitalMode = 'check' | 'film' | 'close';
 
 /** the shot over his shoulder onto his hands, eased into while filmed */
@@ -103,13 +115,20 @@ function cut(pos: [number, number, number], look: [number, number, number], fov:
   stageCamera({ pos: at(pos), look: at(look), fov }, true);
 }
 
+/** the film's opening (frames of the game's), then its last seconds of music and those he stands up in: whole, the
+ *  piece is near three minutes, 2,700 pictures, and no PC took them within a state's four */
+const FILM_OPENING = 1080;
+const FILM_ENDING_S = 3;
+const FILM_STANDS_S = 6;
+const FILM_FRAMES = FILM_OPENING + (FILM_ENDING_S + FILM_STANDS_S) * 60;
+
 /** The camera at `frame` of the recital: the film's four shots, or the checked run's review angles. */
 function cameraAt(frame: number, film: boolean): void {
   if (film) {
     if (frame === 216) stageCamera({ ...HANDS, ease: 1.12 });
     if (frame === 588) cut([-2.34, 1.35, .48], [0, .89, .46], 43);
     if (frame === 928) stageCamera({ ...HANDS, pos: new Vec3(AT.x - .88, 1.89, AT.z + 1.41), fov: 36, ease: 1.46 });
-    if (frame === 1420) cut([2.73, 1.67, 1.65], [0, .832, .47], 39);
+    if (frame === FILM_OPENING) cut([2.73, 1.67, 1.65], [0, .832, .47], 39);
     return;
   }
   if (frame === 240) cut([1.38, 1.31, .195], [0, 1.07, .64], 41);
@@ -144,6 +163,12 @@ async function sitDown(lab: Lab): Promise<void> {
   await lab.step(1, () => ({ aim, keys: ['e'] }));
 }
 
+/** The most frames of the game's a recital takes as `mode` plays it. */
+function framesOf(mode: RecitalMode): number {
+  if (mode === 'check') return 3300;
+  return mode === 'film' ? FILM_FRAMES : Math.ceil((RELEASE + 6) * 60);
+}
+
 /** The recital's frames stepped, read and pictured as `mode` asks. */
 async function play(lab: Lab, mode: RecitalMode, root: Node): Promise<Played> {
   const player = G.player;
@@ -157,10 +182,10 @@ async function play(lab: Lab, mode: RecitalMode, root: Node): Promise<Played> {
   let orbit: Vec3 | undefined;
   let captured = 0;
   // Step normally through sitting and the first phrase. Then visit each attack
-  // directly, including the 90 ms notes. Films keep their continuous time.
+  // directly, including the 90 ms notes. The film goes on to the ending at its last cut.
   const attacks = ELISE.filter(([ms]) => ms > 7000);
   let jump = 0;
-  for (let frame = 0; frame < (check ? 3300 : Math.ceil((RELEASE + 6) * 60)); frame += stride) {
+  for (let frame = 0; frame < framesOf(mode); frame += stride) {
     if (frame === 144 && check) {
       orbit = G.camera.position.clone();
       orbitBy(170);
@@ -172,6 +197,7 @@ async function play(lab: Lab, mode: RecitalMode, root: Node): Promise<Played> {
     if (close) {
       if (frame === 0) stageCamera(HANDS, true);
     } else cameraAt(frame, film);
+    if (film && frame === FILM_OPENING) recitalClock.elapsed = RELEASE - FILM_ENDING_S;
     if (check && recitalClock.elapsed >= 7) {
       if (jump === attacks.length) break;
       recitalClock.elapsed = attacks[jump++][0] / 1000 - 1 / 60 + .002;
@@ -225,7 +251,8 @@ export async function recital(lab: Lab, mode: RecitalMode): Promise<void> {
       const notes = [...spinetScore.bass, ...spinetScore.treble];
       const struck = notes.length;
       if (seen.size !== struck || misses.length) {
-        throw new Error(`Spinet contacts (${misses.length} misses) ${seen.size}/${struck} ${misses.slice(0, 12).join(' | ')}`);
+        const first = misses.slice(0, 12).join(' | ');
+        throw new Error(`Spinet contacts (${misses.length} misses) ${seen.size}/${struck} ${first}`);
       }
     }
     if (!check && player.sitting.under) throw new Error('Did not stand after the final chord');

@@ -15,8 +15,9 @@ import { DECOR, DECOR_IDS, DISPLAY_MOST, DISPLAY_SPOTS, type DecorId, type SpotI
 import { furnitureDressed } from './decorFurniture';
 import { LEDGER } from '../../../src/data/houses/records';
 import { loadProfile, saveProfile } from '../../../src/loot/profile';
-import { arrangementOf, decorOf } from '../../../src/loot/decor';
+import { arrangementOf, decorOf, keepArrangement, placed } from '../../../src/loot/decor';
 import { labelSays, objectNear, villageObject } from '../../../src/game/village';
+import { spotAvailable } from '../../../src/furniture/world/furniture';
 import { homeDecor, showHomeDecor, unmergedPiece, type HomePiece } from '../../../src/world/homeDecor';
 import { countedFrame } from './villageHallCull';
 import { shot, type Aim } from './decorShots';
@@ -466,11 +467,15 @@ async function chooseFirstTapped(lab: Lab, f: Findings, empty: SpotId): Promise<
   await mouseBack(lab);
 }
 
+/** The room's display spots with no curio in `shown`, but a table's top the hero hasn't stood in the room. */
+const emptySpots = (shown: ReadonlyMap<SpotId, DecorId>): SpotId[] =>
+  (Object.keys(DISPLAY_SPOTS) as SpotId[]).filter((spot) => !shown.has(spot) && spotAvailable(spot));
+
 /** The first spot holding a curio other than `not`, and an empty spot, in the arrangement now. */
 function spotsNow(not: DecorId): { held: SpotId; empty: SpotId | null; stored: DecorId[] } {
   const shown = arrangementOf(G.profile);
   const held = [...shown].find(([, id]) => id !== not)![0];
-  const empty = (Object.keys(DISPLAY_SPOTS) as SpotId[]).find((spot) => !shown.has(spot)) ?? null;
+  const empty = emptySpots(shown)[0] ?? null;
   // (a special curio, Hollis's Circlet, is in the menu only once its hunt is done: never one of these)
   const stored = DECOR_IDS.filter((id) => !DECOR[id].special && ![...shown.values()].includes(id));
   return { held, empty, stored };
@@ -564,12 +569,28 @@ async function furnitureOut(lab: Lab, f: Findings, canary: boolean): Promise<voi
   furniturePictured(lab, f, 'bare', NEW_FURNITURE);
 }
 
+/** Whether curio `id` stands in the house, seen. */
+const standsOut = (id: DecorId): boolean => !!homeDecor().find((p) => p.id === id)?.piece.visible;
+
+/** The piece `bought`: in storage till he sets it out himself (#1666), then set out on its own spot and seen there. */
+async function boughtSetOut(lab: Lab, f: Findings, bought: DecorId): Promise<void> {
+  const owned = decorOf(G.profile).includes(bought);
+  const out = standsOut(bought);
+  f.lines.push(`the ${bought} bought: ${owned ? 'owned' : 'not owned'}, ${out ? 'on show' : 'in storage'}`);
+  if (!owned) f.problems.push(`the ${bought} bought isn't his`);
+  if (out) f.problems.push(`the ${bought} bought stood out before he set it out`);
+  const after = placed(arrangementOf(G.profile), bought, DECOR[bought].spot);
+  if (after) keepArrangement(G.profile, after);
+  await goInto(lab, 'home');
+  piecesRead(f, arrangementOf(G.profile), true);
+  if (!standsOut(bought)) f.problems.push(`the ${bought} set out isn't shown`);
+}
+
 /** The house of records with the piece bought and then with every piece owned, read, pictured and arranged. */
 export async function inTheRecords(lab: Lab, f: Findings, bought: DecorId, canary: boolean): Promise<void> {
   await goInto(lab, 'home');
   poolRead(f, canary);
-  piecesRead(f, arrangementOf(G.profile), true);
-  if (!homeDecor().find((p) => p.id === bought)?.piece.visible) f.problems.push(`the ${bought} bought isn't shown`);
+  await boughtSetOut(lab, f, bought);
   const one = await counted(lab, f, 'one');
   // (every piece owned, none arranged yet: each on its own spot, the most shown)
   G.profile.decor = [...decorOf(G.profile), ...DECOR_IDS.filter((id) => id !== bought)];
@@ -601,7 +622,7 @@ export async function inTheRecords(lab: Lab, f: Findings, bought: DecorId, canar
     // (stored curios put out on free spots till one more than the most stands)
     const over = new Map(now);
     const stored = DECOR_IDS.filter((id) => ![...now.values()].includes(id));
-    for (const spot of (Object.keys(DISPLAY_SPOTS) as SpotId[]).filter((free) => !now.has(free))) {
+    for (const spot of emptySpots(now)) {
       if (over.size > DISPLAY_MOST || !stored.length) break;
       over.set(spot, stored.shift()!);
     }

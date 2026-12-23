@@ -3,7 +3,7 @@
 // minutes and collected by E, then one placed in Arrange Home with its tabletop and the room's finishes, and saved.
 // A part may follow the cases' way instead (`directions`, `arrival`) or do more in Arrange Home (`tour`, `showcase`).
 import { furnitureLot, categories } from '../../../../src/furniture/data/furnitureLot';
-import { DELIVERY_MS, designs, type Design } from '../../../../src/furniture/data/joinery';
+import { DELIVERY_MS, designs, FINISHES, type Design } from '../../../../src/furniture/data/joinery';
 import { HOME_LOFT, RESTOCK_EVERY } from '../../../../src/data/decor';
 import { houseDoor } from '../../../../src/data/houses';
 import { stageCamera } from '../../../../src/core/renderer';
@@ -556,8 +556,10 @@ async function arrange(order: Order, way: OrderWay): Promise<void> {
   if (way.tour) pictures.push(await lab.screen('tour-furnish'));
   await order.click(action('finish'));
   if (way.tour) pictures.push(await lab.screen('tour-finishes'));
-  for (const key of ['floor', 'walls', 'stairs', 'light', 'colour']) {
+  for (const key of ['floor', 'walls', 'stairs', 'light', 'colour'] as const) {
+    // (a surface opens its tray of samples, and the second is picked from it)
     await order.click(action(key));
+    await order.click(`#arrange .ar-chip[aria-label="${FINISHES[key][1]}"]`);
     if (landscape()) pictures.push(await lab.screen(`choose-${key}`));
   }
   pictures.push(await lab.screen('furniture-finishes'));
@@ -569,7 +571,8 @@ async function arrange(order: Order, way: OrderWay): Promise<void> {
   const palette = layout.palette;
   if (layout.trestle?.top !== 2 || layout.trestle.z !== TRESTLE_AT.z || palette?.floor !== 1 || palette.stairs !== 1
     || palette.light !== 1 || palette.colour !== 1 || palette.walls !== 1) {
-    order.fail('Lost the tabletop, placement or finishes');
+    const { top, z } = layout.trestle ?? {};
+    order.fail(`Lost the tabletop (${top}), placement (z ${z}) or finishes (${JSON.stringify(palette)})`);
   }
   await lab.press('KeyH');
   await lab.step(6);

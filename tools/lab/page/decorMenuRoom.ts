@@ -7,7 +7,8 @@
 import type { Findings } from './decorStand';
 import { boxOf, revealOf, type Lab } from './lab';
 import { scrollMore, scrollToTop } from '../../../src/ui/kit/drawn';
-import { SPOT_IDS, type SpotId } from '../../../src/data/decor';
+import type { SpotId } from '../../../src/data/decor';
+import { standingSpots } from './standingSpots';
 import { roomWalls, type Wall } from '../../../src/ui/screens/curios/curiosRoom';
 import { FINGER_PX } from '../../../src/ui/screens/curios/curios';
 
@@ -65,7 +66,7 @@ async function outOfReach(lab: Lab, shown: Map<SpotId, HTMLElement>): Promise<Sp
  *  finger. `canary` lays the second marker on the first (put back after). */
 export async function menuRoomRead(lab: Lab, f: Findings, size: string, touch: boolean, canary: boolean): Promise<void> {
   const shown = markers();
-  const missing = SPOT_IDS.filter((spot) => !shown.has(spot));
+  const missing = standingSpots().filter((spot) => !shown.has(spot));
   const list = [...shown];
   const [first, second] = [list[0][1], list[1][1]];
   const put = { left: second.style.left, top: second.style.top };

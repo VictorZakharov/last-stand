@@ -23,22 +23,22 @@ export interface BankFullOptions {
 /** the bag banked: the report's some 100 */
 const BAG = 100;
 /** frames the lab waits on a step of the game's (a run's start, the summary) */
-const WAIT = 900;
+export const WAIT = 900;
 
 /** `count` items of the hero's class, every rarity in turn. */
-function itemsOf(count: number, ilvl: number, rarity?: RarityId): Item[] {
+export function itemsOf(count: number, ilvl: number, rarity?: RarityId): Item[] {
   const cls = CLASSES[G.profile.classId];
   return Array.from({ length: count }, (_, i) => makeItem({ cls, rarity: rarity ?? RARITIES[i % RARITIES.length].id, ilvl }));
 }
 
-async function click(lab: Lab, selector: string): Promise<void> {
+export async function click(lab: Lab, selector: string): Promise<void> {
   await lab.until(() => !!document.querySelector<HTMLElement>(selector)?.checkVisibility(), WAIT,
     `bankfull: ${selector} never showed`);
   await lab.clickOn(document.querySelector<HTMLElement>(selector)!);
 }
 
 /** The wave cleared with no fight (its foes never sent), so the choice after it shows. */
-async function clearWave(lab: Lab): Promise<void> {
+export async function clearWave(lab: Lab): Promise<void> {
   const run = G.run!;
   run.timer = 0;
   await lab.until(() => run.phase === 'fighting', 30, 'bankfull: the countdown never ended');

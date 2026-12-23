@@ -25,6 +25,7 @@ import { buildingBehind } from '../../../src/game/behind';
 import { perfClock } from '../../../src/ui/perfHud';
 import { boxOfItsOwn } from './rustReveal';
 import { openVillageHud, standOnTheSquare } from './uiVillageHud';
+import { waysBack } from './shownWholeBack';
 import { atEachStart, firstPick, onFirstHall, previewHall, unwaitedFor, watchSet }
   from './shownWholePick';
 
@@ -34,6 +35,27 @@ export interface ShownWholeOptions {
   /** the page was opened again as a return (node/asReturn.mjs): the bag is opened in the lobby's first second, the
    *  fight's, the heroes' and the rooms' warm-ups still running behind it, and watched till they're done */
   returned?: boolean;
+  /** the slab alone (`shownWholeHole.ts`): a thing whose shading still compiles shows the ground behind it */
+  hole?: boolean;
+  /** a run left for the village in each biome alone (`shownWholeBack.ts`) */
+  back?: boolean;
+}
+
+/** the engine told what waits (src/engine/shadingWaits.ts), where the commit has it: an A/B's other side may not */
+const TELLS_WAITS = Object.keys(import.meta.glob('../../../src/engine/shadingWaits.ts')).length > 0;
+
+/** The slab's check (`shownWholeHole.ts`), its lines, problems and pictures added to a report's. */
+async function judgeHole(lab: Lab, lines: string[], problems: string[], moments: Pictured[]): Promise<void> {
+  if (!TELLS_WAITS) {
+    lines.push('a thing still compiling: this commit\'s engine is never told of one');
+    return;
+  }
+  const { holeOf } = await import('./shownWholeHole');
+  await standOnTheSquare(lab);
+  const hole = await holeOf(lab);
+  lines.push(...hole.lines);
+  problems.push(...hole.problems);
+  moments.push(...hole.moments);
 }
 
 /** a player's window before the page goes full screen (a browser's tab on a 1080p screen) and full screen */
@@ -302,7 +324,8 @@ async function judgeFirstPick(lab: Lab, found: Findings): Promise<void> {
         const restore = saveCamera();
         try {
           faceCamera(cameraYaw() - Math.PI + 0.01);
-          found.judge(await watch(lab, { name: 'the village as the held compiles finish', act: async () => releaseHeld() }, []));
+          const letGo: Done = { name: 'the village as the held compiles finish', act: async () => releaseHeld() };
+          found.judge(await watch(lab, letGo, []));
         } finally {
           restore();
         }
@@ -360,6 +383,14 @@ export async function measureShownWhole(lab: Lab, options: ShownWholeOptions): P
           + 'was shown with parts of the scene missing');
       }
     };
+    if (options.hole) await judgeHole(lab, lines, problems, moments);
+    if (options.back) {
+      for (const way of await waysBack(lab)) {
+        lines.push(way.line);
+        problems.push(...way.problems);
+      }
+    }
+    if (options.hole || options.back) return { text: lines.join('\n'), problems, moments };
     const first = onFirstHall();
     picturing = !first;
     if (first) await judgeFirstPick(lab, { lines, problems, moments, judge });
@@ -396,6 +427,7 @@ export async function measureShownWhole(lab: Lab, options: ShownWholeOptions): P
     lines.push(`the canary, a pipeline held back ${HELD_FRAMES} frames: ${caught.held.leftOut} draws left out over `
       + `${caught.held.framesLeftOut} frames here; the game's watch: ${caught.noted?.note[1] ?? 'nothing noted'}`);
     problems.push(...canaryProblems(caught));
+    if (!first) await judgeHole(lab, lines, problems, moments);
   } finally {
     lab.drawing = drawing;
     picturing = true;

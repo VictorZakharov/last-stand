@@ -7,7 +7,7 @@ import { particles, col } from '../../fx/particles';
 import { addShake } from '../../core/renderer';
 import { sfx, type Heft } from '../../core/audio';
 import { rand } from '../../util';
-import { angleBetween } from './slash';
+import { blowMeets } from '../blowReach';
 import type { InstantSkill, Needs } from './types';
 import { hurtProp, PROP_DAMAGE, type Prop } from '../../world/destructible';
 import { hurtsProps } from '../../net/role';
@@ -62,7 +62,7 @@ export function sweep(player: Player, def: Needs<'damage' | 'range' | 'arc'>, fa
     if (!e.alive) continue;
     const dx = e.pos.x - p.x, dz = e.pos.z - p.z, d = Math.hypot(dx, dz);
     if (d > def.range + e.radius) continue;
-    if (opts.meets ? !opts.meets(e) : d > e.radius + 0.6 && angleBetween(Math.atan2(dx, dz), facing) > def.arc / 2) continue;
+    if (opts.meets ? !opts.meets(e) : !blowMeets(def, facing, dx, dz, e.radius)) continue;
     const swing = opts.swing ?? 1;
     const blow = opts.blow ?? { dir: swingWay(p, e.pos, swing), lift: opts.lift ?? 0.3, on: swingOn(p, e.pos, swing, e.radius) };
     const k = opts.scale ? opts.scale(d - e.radius) : 1;
@@ -81,8 +81,7 @@ export function sweep(player: Player, def: Needs<'damage' | 'range' | 'arc'>, fa
     const struck = new Set<Prop>();
     for (const o of G.arena.obstacles) {
       if (!o.prop || struck.has(o.prop)) continue;
-      const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
-      if (d > def.range + o.r || (d > o.r + 0.6 && angleBetween(Math.atan2(dx, dz), facing) > def.arc / 2)) continue;
+      if (!blowMeets(def, facing, o.x - p.x, o.z - p.z, o.r)) continue;
       struck.add(o.prop);
       if (hurtProp(o, PROP_DAMAGE.swing)) continue;
       sparks(o.x, Math.min(o.h, 1) * 0.6, o.z, 0xffd9a0, 5);

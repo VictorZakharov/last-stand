@@ -13,7 +13,7 @@ import { setVillageMap } from '../../../src/ui/villageMap';
 import { leavesShown } from '../../../src/ui/villageMapLeaves';
 import { project } from '../../../src/ui/floaters';
 import { boxOf } from './lab';
-import { villageMapRims } from './uiVillageMapRims';
+import { rimPairs, villageMapRims } from './uiVillageMapRims';
 import type { Lab, Pictured } from './lab';
 import type { TouchFound } from './uiTouch';
 
@@ -219,12 +219,12 @@ export async function villageMapUnfolds(canary: boolean, lab: Lab): Promise<Touc
   return { lines, problems: [...found.problems, ...rims.problems, ...planted.problems] };
 }
 
-/** The unfolding pictured at its moments, the sheet's box alone. */
+/** The unfolding pictured at its moments, the sheet's box alone, and its rim close up where it was over its limit. */
 export async function villageMapUnfoldPictures(lab: Lab): Promise<Pictured[]> {
   setVillageMap(false);
   await lab.step(FOLD_FRAMES);
   setVillageMap(true);
-  const pictured: Pictured[] = [];
+  const pictured: Pictured[] = rimPairs();
   let frame = 0;
   for (const at of PICTURED_AT) {
     await lab.step(at - frame);

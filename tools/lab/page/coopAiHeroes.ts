@@ -9,7 +9,10 @@ import { FOES_SHOWN } from '../../../src/ui/versusRoles';
 import { renderLobbyOptions } from '../../../src/ui/menus';
 import { VILLAGE_OBJECTS } from '../../../src/data/village';
 import { aiHandOnFaults, takePortal } from '../../../src/net/session';
-import { pickSide, playsMobs, sideOf, versusOn, versusRoom } from '../../../src/net/versus';
+import {
+  askPossess, cannotPossess, pickSide, playsMobs, possessedHere, sideOf, versusOn, versusRoom,
+} from '../../../src/net/versus';
+import { controlFor, letGoOf } from '../../../src/entities/possessed';
 import { onExpedition } from '../../../src/net/session';
 import { aiHeroes } from '../../../src/game/aiHeroes';
 import { BrainKeys } from '../../../src/entities/heroKeys';
@@ -45,6 +48,9 @@ export interface AiHeroesSeen {
   /** the life the foes here have lost, and how many stand */
   foesLost: number;
   foes: number;
+  /** the foe this game's player plays (its number, 0 none), and whether this game, simulating, has it take his keys */
+  played: number;
+  steered: boolean;
   /** what a portal's card says under its name, read by the `card` step ('' otherwise) */
   card: string;
   /** what its button says, read by the `card` step ('' otherwise) */
@@ -72,7 +78,18 @@ function seen(): AiHeroesSeen {
     heroes: aiHeroes().map((p) => ({ tag: p.tag, x: p.pos.x, z: p.pos.z, alive: p.alive, driven: p.driven })),
     foesLost: foes.reduce((sum, e) => sum + (e.alive ? e.maxLife - e.life : e.maxLife), 0),
     foes: foes.filter((e) => e.alive).length,
+    played: possessedHere()?.alive ? possessedHere()!.id : 0,
+    steered: !!controlFor(possessedHere()?.id ?? 0),
   };
+}
+
+/** This game's player asks for the foe standing furthest from the AI heroes. */
+function possessOne(): void {
+  const fromHeroes = (foe: (typeof G.enemies)[number]): number =>
+    Math.min(...aiHeroes().map((hero) => Math.hypot(hero.pos.x - foe.pos.x, hero.pos.z - foe.pos.z)));
+  const free = G.enemies.filter((foe) => !cannotPossess(foe));
+  free.sort((one, other) => fromHeroes(other) - fromHeroes(one));
+  if (free[0]) askPossess(free[0]);
 }
 
 /** The canary: every AI hero this game drives handed keys no brain presses, so he stands and does nothing. */
@@ -90,6 +107,11 @@ export type AiHeroesStep =
   | { step: 'side'; side: 'hero' | 'mob' }
   | { step: 'portal' }
   | { step: 'idle' }
+  /** a foe asked for; every foe here made to take no harm (the simulator's: none is felled before it's
+   *  handed on); the foe played let go, as if never told of */
+  | { step: 'possess' }
+  | { step: 'hardy' }
+  | { step: 'unsteer' }
   | { step: 'endOnLeave'; on: boolean }
   | { step: 'card'; canary: boolean };
 
@@ -119,6 +141,9 @@ export function aiHeroesStep(step: AiHeroesStep): AiHeroesSeen {
   // (a mob team with no hero of its own takes a portal with no party: its heroes are the room's AI's, main.ts)
   if (step.step === 'portal') takePortal([], PORTAL.biome, PORTAL.wave);
   if (step.step === 'idle') idleHeroes();
+  if (step.step === 'possess') possessOne();
+  if (step.step === 'hardy') for (const foe of G.enemies) foe.invulnerable = true;
+  if (step.step === 'unsteer') letGoOf(possessedHere()?.id ?? 0);
   if (step.step === 'card') return { ...seen(), ...portalCardSays(step.canary) };
   // (the hand-on's canary: the leader's leaving ends the run, as it did before; off again, nothing kept up)
   if (step.step === 'endOnLeave') {

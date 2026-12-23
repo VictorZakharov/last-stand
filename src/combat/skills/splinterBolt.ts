@@ -9,7 +9,7 @@ import type { InstantSkill, Needs } from './types';
 import type { Enemy } from '../../entities/enemy';
 import type { Player } from '../../entities/player';
 
-type Def = Needs<'damage' | 'missiles' | 'spread' | 'speed' | 'splitCount' | 'splitDamage' | 'range' | 'color' | 'trailEnd'>;
+type Def = Needs<'damage' | 'missiles' | 'spread' | 'speed' | 'homing' | 'splitCount' | 'splitDamage' | 'range' | 'color' | 'trailEnd'>;
 import { aimedFoe } from './quarryMark';
 import { sfx } from '../../core/audio';
 
@@ -28,7 +28,7 @@ function launch(
     pos: origin, dir, speed: def.speed * (gen ? 0.85 : 1), radius: gen ? 0.3 : 0.38,
     life: (def.range / def.speed) * (gen ? 0.6 : 1),
     color: def.color,
-    glow: withLight ? 10 : 0, homing: gen ? 5 : 2.2, aimedAt, ignore, by: player, judged,
+    glow: withLight ? 10 : 0, homing: gen ? 5 : def.homing, aimedAt, ignore, by: player, judged,
     trail: { color: def.color, colorEnd: def.trailEnd, size: gen ? 0.135 : 0.21, rate: gen ? 50 : 90, life: 0.22 },
     onHit: (target, proj) => {
       const enemy = target as Enemy;   // friendly projectiles only hit enemies

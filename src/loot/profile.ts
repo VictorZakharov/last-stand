@@ -33,9 +33,10 @@ import { seedPr1321Curios } from './pr1321Curios'; // PR 1321's test curios: to 
 import { seedPr1414Curios } from './pr1414Curios'; // PR 1414's test curios: to remove, unbind these lines only
 import type { Item, Profile, Slot } from '../types';
 import { emit } from '../events';
-import { BANKS_NAMED, banksStored, oweBank, owedTo, type Bank } from './keptBanks';
+import { BANKS_NAMED, banksStored, forgetOwed, oweBank, owedTo, type Bank } from './keptBanks';
 import { placesOff, takenOff, type Hands, type Room } from './wear';
 import { forgetSaves, keptSave } from './savesKept';
+import { saveRefused, storeRefused, unstoredSave } from './unstored';
 
 const KEY = (classId: string, slot?: number) => saveKey(`last-stand.profile.${classId}.v1`, slot);
 /** The storage key of a class's profile in the save slot in use, or in `slot`. */
@@ -183,6 +184,9 @@ export function loadProfile(classId: string): Profile {
 }
 
 function loadOne(classId: string): Profile {
+  // (a hero whose save this browser refused: as he stands, storage having him as he was before)
+  const unstored = unstoredSave(KEY(classId));
+  if (unstored) return unstored;
   try {
     const repair = { needed: false };
     const p = read(KEY(classId), classId, repair);
@@ -230,21 +234,26 @@ function loadOne(classId: string): Profile {
 }
 
 /** Saves `p` in the save slot in use, or in `slot` (a trade settled after the player switched slot: loot/trade.ts).
- *  Whether the browser took it. */
+ *  Whether the browser took it: refused, it's kept and tried again, and the player told (unstored.ts). */
 export function saveProfile(p: Profile, slot = saveSlot()): boolean {
   p.saved = Date.now();
   arrange(p);
-  let stored = true;
-  try { localStorage.setItem(KEY(p.classId, slot), signedProfile(p)); } catch { stored = false; }
-  forgetSaves(KEY(p.classId, slot));
+  const key = KEY(p.classId, slot);
+  try { localStorage.setItem(key, signedProfile(p)); } catch {
+    saveRefused(key, p, () => void saveProfile(p, slot));
+    return false;
+  }
+  forgetSaves(key);
   if (slot === 1) cloudTouched();
-  if (stored) banksStored(p, slot);
-  return stored;
+  banksStored(p, slot);
+  return true;
 }
 
 /** A read-only view of a class's profile (null: never played there), cached until the save is written.
  *  Playing the hero persists any migration. */
 export function peekProfile(classId: string, slot: number): Profile | null {
+  const unstored = unstoredSave(KEY(classId, slot));
+  if (unstored) return unstored;
   try {
     return keptSave(KEY(classId, slot), () =>
       read(KEY(classId, slot), classId) ?? (classId === 'mage' && slot === 1 ? read(LEGACY, classId) : null));
@@ -257,7 +266,11 @@ export function eraseProfiles(slot: number): void {
     for (const id of CLASS_IDS) localStorage.removeItem(KEY(id, slot));
     if (slot === 1) localStorage.removeItem(LEGACY);
   } catch { /* storage unavailable */ }
-  forgetSaves();
+  // (its own alone: another slot's hero whose save was refused still waits, and there may be room for him now)
+  for (const id of CLASS_IDS) forgetSaves(KEY(id, slot));
+  if (slot === 1) forgetSaves(LEGACY);
+  forgetOwed(slot);
+  storeRefused();
   removeCookie(saveKey(CLASS_COOKIE, slot));
 }
 

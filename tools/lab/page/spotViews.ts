@@ -28,6 +28,7 @@ import { goInto, standAt } from './decorStand';
 import { toLobby } from './hallMoves';
 import { SCREENS } from './decorMenuText';
 import { plantUnderStack, underStacks } from './spotGround';
+import { standingSpots } from './standingSpots';
 
 export interface SpotViewsOptions {
   /** stand a box between the first spot and its camera, which must be caught */
@@ -253,7 +254,8 @@ export async function spotViews(lab: Lab, options: SpotViewsOptions): Promise<Re
   const kept = { decor: G.profile.decor, decorShown: G.profile.decorShown };
   G.profile.decor = DECOR_IDS.filter((id) => !DECOR[id].special);
   await openDialog(lab);
-  const tested = new Map(SPOT_IDS.map((spot) => [spot, testedOn(spot)] as const));
+  const spots = standingSpots();
+  const tested = new Map(spots.map((spot) => [spot, testedOn(spot)] as const));
   const first = SPOT_IDS[0];
   const planted = options.canary ? plantBetween(first, tested.get(first)![0]) : null;
   const slab = options.canary ? plantUnderStack() : null;
@@ -272,9 +274,9 @@ export async function spotViews(lab: Lab, options: SpotViewsOptions): Promise<Re
     await lab.showOn(screen);
     await lab.step(LAID_OUT);
     const size = `${screen.width}x${screen.height}`;
-    const views = SPOT_IDS.flatMap((spot) => tested.get(spot)!.map((id) => viewOf(spot, id, chunks, caster, size)));
+    const views = spots.flatMap((spot) => tested.get(spot)!.map((id) => viewOf(spot, id, chunks, caster, size)));
     const bad = views.filter((seen) => seen.hidden || seen.off);
-    lines.push(`${size}: ${views.length} views of ${SPOT_IDS.length} spots, ${bad.length} with points hidden or off`);
+    lines.push(`${size}: ${views.length} views of ${spots.length} spots, ${bad.length} with points hidden or off`);
     wrong.push(...bad);
   }
   for (const seen of wrong) problems.push(problemOf(seen));
@@ -294,7 +296,7 @@ export async function spotViews(lab: Lab, options: SpotViewsOptions): Promise<Re
   }
   if (options.pictures) {
     await layOut(lab, PICTURED_AT);
-    for (const spot of SPOT_IDS) moments.push(await pictureShot(lab, spot, tested.get(spot)![0], 'its shot'));
+    for (const spot of spots) moments.push(await pictureShot(lab, spot, tested.get(spot)![0], 'its shot'));
   }
   for (const size of asked ? SPOT_SCREENS : []) {
     await layOut(lab, size);

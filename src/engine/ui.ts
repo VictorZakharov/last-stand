@@ -76,6 +76,9 @@ export interface PanelLook {
   /** faded to nothing, its texts and all inside it are still painted, as if seen (the page's alone, never the
    *  engine's): a tab's page faded out keeps its texts, so shown again it's whole from its first frame */
   keepsTexts?: boolean;
+  /** what lies far past its box gives its texts' slots back though it doesn't scroll now (the page's alone, as
+   *  `keepsTexts`): a long list whose tab isn't the one shown scrolls only once it is */
+  cutsTexts?: boolean;
   /** whether it takes the pointer */
   hits?: boolean;
   shadow?: PanelShadow;

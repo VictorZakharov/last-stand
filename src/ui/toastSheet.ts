@@ -10,10 +10,12 @@ import { SheetTree, type Sheet } from './kit/sheet';
 import { CONTROLS, TOUCH } from './controlsSheet';
 import { INK, INK_DIM } from './kit/theme';
 import { popup, POPUP_TITLE } from './popupLook';
+import { promptShows, promptTop } from '../perf/consent';
 import { accent } from './diagFrame';
 import { uiScales } from './scale';
+import { underOthers, type TopCard } from './topMiddle';
 import { loadingLeft } from './loading';
-import { followClass, idOpen } from './domCache';
+import { followClass } from './domCache';
 
 /** whether the loading screen has gone (the cards that show over it are the page's till then) */
 let loadingGone = false;
@@ -35,7 +37,7 @@ const TOAST: Sheet = [
 
 /** One card: its element's id, its rules, its layer and how far from the top it stands (px of the UI's scale). */
 export interface Toast {
-  id: string;
+  id: TopCard;
   sheet: Sheet;
   z: number;
   /** px of the UI's scale, or read from its element each frame */
@@ -170,23 +172,18 @@ function fillShare(element: Element): number {
   return Math.min(1, Math.max(0, scale === undefined ? 0 : parseFloat(scale)));
 }
 
-/** the performance report's prompt's top: under the choice after a wave while it shows (`perf/consent.ts` writes it as
- *  `calc(Npx / var(--ui, 1))`, css px), else 12 */
-function perfAskTop(element: HTMLElement): number {
-  const under = /calc\((\d+(?:\.\d+)?)px/.exec(element.style.top);
-  return under ? parseFloat(under[1]) / uiScales.ui : 12;
-}
-
 /** The cards drawn by the engine from now on (the page's z-indices their layers). */
 export function drawToasts(): void {
-  // Keep the save title and sign-in controls clear. A pending question returns on Back.
-  drawToast({ id: 'perf-ask', sheet: PERF_ASK, z: 46, top: perfAskTop, here: () => !idOpen('saves') });
-  drawToast({ id: 'profiling', sheet: PROFILING, z: PROFILING_LAYER, top: 12 });
-  drawToast({ id: 'duel-ask', sheet: DUEL_ASK, z: 102, top: 64,
+  // Keep every window clear, the save slots' title and sign-in controls too. A pending question returns as it shuts.
+  drawToast({ id: 'perf-ask', sheet: PERF_ASK, z: 46, top: promptTop, here: promptShows });
+  drawToast({ id: 'profiling', sheet: PROFILING, z: PROFILING_LAYER, top: underOthers('profiling', 12) });
+  drawToast({ id: 'duel-ask', sheet: DUEL_ASK, z: 102, top: underOthers('duel-ask', 64),
     here: (element) => element.parentElement === document.body });
-  drawToast({ id: 'update-toast', sheet: lineCard('update-toast', 0), z: 45, top: 12, overLoading: true });
+  drawToast({ id: 'update-toast', sheet: lineCard('update-toast', 0), z: 45, top: underOthers('update-toast', 12),
+    overLoading: true });
   // (the cloud save's trouble, ui/cloudToast.ts: under the village's title, and the new version's card)
-  drawToast({ id: 'cloud-toast', sheet: CLOUD_CARD, z: 44, top: 100 });
+  drawToast({ id: 'cloud-toast', sheet: CLOUD_CARD, z: 44, top: underOthers('cloud-toast', 100) });
   // (20 css px at least whatever the UI's scale: a desktop window 628 px wide had its buttons 19 px tall)
-  drawToast({ id: 'full-prompt', sheet: lineCard('full-prompt', 20), z: 101, top: 12, overLoading: true });
+  drawToast({ id: 'full-prompt', sheet: lineCard('full-prompt', 20), z: 101, top: underOthers('full-prompt', 12),
+    overLoading: true });
 }

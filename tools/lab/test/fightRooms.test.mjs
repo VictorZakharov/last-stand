@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   judgePosed, judgeRoom, judgeTwin, judgeWhole, limitsFor, outcomeOf, partsLine, ROOM_LIMITS, roomsOf, stepLine, TICK,
+  turnsCaught,
   workersOf,
 } from '../node/fightRooms.mjs';
 
@@ -122,6 +123,11 @@ test('a boss posed in nearly every step it lived passes, one posed in turns fail
   const unseen = { name: 'Twins', lived: 0, moved: 0 };
   assert.deepEqual(judgePosed({ bosses: [posed, unseen] }), []);
   assert.deepEqual(judgePosed({ bosses: [inTurns] }), ['Stag posed in 170 of the 260 steps it lived']);
+  // (the canary: one read as posed in none was never read, one posed in every step isn't posed in turns)
+  assert.equal(turnsCaught({ bosses: [inTurns] }), true);
+  assert.equal(turnsCaught({ bosses: [{ ...posed, moved: 0 }] }), false);
+  assert.equal(turnsCaught({ bosses: [posed] }), false);
+  assert.equal(turnsCaught({ bosses: [] }), false);
 });
 
 test("a whole twin that came to its first room's print passes, one that came elsewhere fails", () => {

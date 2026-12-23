@@ -31,7 +31,9 @@ import { particles, col } from '../fx/particles';
 import { rollDrop, rarityOf, rarityIndex } from '../loot/items';
 import { pr499WaveReward } from '../loot/pr499Gear'; // PR 499's test gear: to remove, unbind these lines only
 import { bankItems, keepUnstored, saveProfile } from '../loot/profile';
+import { SPOILS_UNSTORED } from '../loot/unstored';
 import { recordRunEnd } from './chronicle';
+import { bossDropsOf, bossDropsOwed, owedCame, owedForgot, rewardOwed, takeOwed, type LootKind } from './owedSpoils';
 import { clearFloaters, floatText } from '../ui/floaters';
 import { sfx } from '../core/audio';
 import { schedule, clearTimers } from '../core/timers';
@@ -157,8 +159,8 @@ export const runHooks = {
   banner(_title: string, _sub: string): void {},
   cleared(): void {},
   nextWave(): void {},
-  /** `reward`: a wave's reward, won as the wave before was cleared, never the spoils of the wave under way */
-  loot(_p: Player, _item: Item, _reward = false): void {},
+  /** `kind`: a wave's reward, won as the wave before was cleared, is never the spoils of the wave under way */
+  loot(_p: Player, _item: Item, _kind: LootKind = 'find'): void {},
   out(_p: Player, _kind: 'banked' | 'dead'): void {},
   /** the name of the local hero's bank of this run, where a server gives the run one (a Patch room): credited once,
    *  however often it's tried (none: the run is this game's own to bank) */
@@ -178,6 +180,7 @@ export function initRun(uiHooks: RunUI): void {
   ui = uiHooks;
   on('enemyKilled', onEnemyKilled);
   on('playerDied', onPlayerDied);
+  on('waveStarted', owedForgot);
   // (a boss's phase begun, on every game: its banner, by its name, where its phase has a line: entities/bossKit.ts)
   on('bossPhase', (boss, phase) => {
     const line = boss.def.bossKit?.phases[phase]?.banner;
@@ -230,6 +233,7 @@ export function startRun(wave = 1, training = false, duel: DuelSetup | null = nu
   const startLife = challengeRules()?.startLife;
   if (startLife) for (const p of G.players) if (p.local) p.life = p.stats.maxLife * startLife;
   waveBegins(0);
+  owedForgot();
   // (a run begun on a boss wave: its boss readied over the countdown, its spawn held till then)
   void readyNextBoss(wave);
   if (watching) {
@@ -609,16 +613,20 @@ let bagAtWave = 0;
 /** what he left behind as this wave was won, and how much of its reward is in his bag: a wave its server takes back
  *  (`turnBackTo`) gives the one again, and counts the other as that wave's still */
 let leftBehind: Item[] = [], wonAtEnd = 0;
+/** whether he lay down through this wave's end, which then gives him nothing */
+let forfeited = false;
 
 function waveBegins(bag: number): void {
   bagAtWave = bag;
   leftBehind = [];
   wonAtEnd = 0;
+  forfeited = false;
 }
 
 /** The local hero's finds of this wave left behind, his bag as it was when the wave began (each game its own hero's). */
 export function forfeitWave(): void {
   const r = G.run;
+  forfeited = true;
   if (!r || r.bag.length <= bagAtWave) return;
   leftBehind = r.bag.splice(bagAtWave);
   emit('lootGained');
@@ -644,13 +652,46 @@ function waveCleared(): void {
     for (let i = 0; i < n; i++) schedule(0.25 + i * 0.16, () => {
       if (!(G.run === r && p.active)) return;
       const pr499 = pr499WaveReward(i, p.cls, r.wave); // PR 499's test gear
-      giveLoot(p, pr499 ?? rollDrop(p.cls, r.wave, LOOT.waveRewardBonus(r.wave)), true);
+      giveLoot(p, pr499 ?? rollDrop(p.cls, r.wave, LOOT.waveRewardBonus(r.wave)), 'reward');
     });
   }
   G.arena.setCalm(1);
   runHooks.cleared();
   showCleared();
   emit('waveCleared', r.wave);
+}
+
+/** The wave won, on a game that follows another's fight: its reward is on its way to a hero who stood as it ended. */
+export function waveWonHere(): void {
+  const r = G.run!;
+  if (!r.training && G.player.active && !forfeited) rewardOwed(r.wave);
+}
+
+/** A boss felled, on a game that follows another's fight: its drops are on their way to a hero standing. */
+export function bossFelledHere(foe: Enemy): void {
+  const r = G.run!;
+  if (!r.training && !foe.training && foe.boss && G.player.active) bossDropsOwed(foe, r.wave);
+}
+
+/**
+ * The local hero given what the game that simulated the fight never will, as it has gone (net/fightTakeover.ts): the
+ * rest of a boss's drops and of a won wave's reward, rolled here as they were to be there. Counted in one by one as
+ * ever, or `atOnce`, the run over with it.
+ */
+export function payOwed(atOnce = false): void {
+  const r = G.run;
+  const { boss, reward } = takeOwed();
+  if (!r || r.training || !G.player.active) return;
+  const { cls } = G.player;
+  const gifts = [
+    ...Array.from({ length: boss.left }, () => () => gainLoot(rollDrop(cls, boss.wave + 1, BOSS_BONUS), 'boss')),
+    ...Array.from({ length: reward.left }, () => () =>
+      gainLoot(rollDrop(cls, reward.wave, LOOT.waveRewardBonus(reward.wave)), 'reward')),
+  ];
+  gifts.forEach((give, i) => {
+    if (atOnce) give();
+    else schedule(0.25 + i * 0.16, () => { if (G.run === r && G.player.active) give(); });
+  });
 }
 
 /** The wave's end here: the records, and the choice for a player still in. */
@@ -848,12 +889,26 @@ export function trialOver(t: number, won: boolean, wave: number, kills: number):
   // The final event can arrive before the snapshot that counts the last kill.
   const result = recordTrial(mode, G.arena.biome, t, won, wave, kills);
   const show = (): void => {
-    if (G.run === r) ui.showSummary({
+    if (G.run !== r) return;
+    trialShown = { run: r, again: show };
+    ui.showSummary({
       training: true, outcome: won ? 'banked' : 'dead', wave, score: 0, kills, bag: [],
       trial: { ...result, host: !fightGuest(), free: !fightGuest() || fight.server },
     });
   };
   if (won) show(); else schedule(1.6, show);
+}
+
+/** the timed mode whose result shows here, and how it's drawn again */
+let trialShown: { run: RunState; again: () => void } | null = null;
+
+/** The fight handed on with a timed mode over: whose it is to begin again, or to lead the party back from, has
+ *  changed with it, and so have the result's buttons. */
+export function trialHandedOn(): void {
+  const r = G.run;
+  if (!r?.trialEnd) return;
+  r.watched = fightGuest();
+  if (trialShown?.run === r) trialShown.again();
 }
 
 /** The timed mode begun again from its first wave, on every game (the host's Try again). */
@@ -947,7 +1002,10 @@ function finishLocal(kind: 'banked' | 'dead', note?: string): void {
     recordRunEnd(kind, cleared, G.time - r.started, kind === 'banked' ? r.bag : []);
     if (!r.tallied) tally(r);
     const stored = saveProfile(G.profile);
-    if (id && !stored) note = keepUnstored(G.profile, { id, biome: G.arena.biome, wave: r.wave, items: r.bag });
+    // (refused: a named bank goes on the player's account too, loot/keptBanks.ts; any other is tried again here)
+    if (!stored && kind === 'banked') {
+      note = id ? keepUnstored(G.profile, { id, biome: G.arena.biome, wave: r.wave, items: r.bag }) : SPOILS_UNSTORED;
+    }
   }
   const show = () => {
     r.summarized = true;
@@ -966,6 +1024,7 @@ function finishLocal(kind: 'banked' | 'dead', note?: string): void {
 export function hostLeft(): void {
   const r = G.run;
   if (!r) return;
+  payOwed(true);
   r.phase = 'over';
   if (!G.player.out) {
     G.player.out = 'banked';
@@ -1013,25 +1072,34 @@ export function localOut(kind: 'banked' | 'dead'): void {
   finishLocal(kind);
 }
 
-function onEnemyKilled(e: Enemy): void {
-  const r = G.run;
-  if (!r || fightGuest()) return;
-  // (a timed mode counts its foes slain, and nothing else)
-  if (r.training || e.training) { if (r.topts.trial && !r.trialEnd && !e.def.broughtBy) r.kills++; return; }
+/** A foe felled counted in the run: its kills, its score, its multiplier. */
+export function countKill(e: Enemy): void {
+  const r = G.run!;
   // (what a boss brings into its fight is no foe: a seed pod popped or hatched counts for nothing)
   if (e.def.broughtBy) return;
+  // (a timed mode counts its foes slain, and nothing else)
+  if (r.training || e.training) { if (r.topts.trial && !r.trialEnd) r.kills++; return; }
   r.kills++;
   r.score += e.score * RUN.scorePerKill * r.multiplier;
   r.multTimer = 0;
   if (++r.multKills >= RUN.killsPerMultiplier && r.multiplier < RUN.multiplierMax) { r.multiplier++; r.multKills = 0; }
+}
+
+/** how much rarer a boss's drops roll than the wave after its own's */
+const BOSS_BONUS = 0.8;
+
+function onEnemyKilled(e: Enemy): void {
+  const r = G.run;
+  if (!r || fightGuest()) return;
+  countKill(e);
+  if (r.training || e.training || e.def.broughtBy) return;
   // a boss pays everyone standing (an encounter's guard a drop, its main boss the whole); any other kill pays whoever
   // landed it
   if (e.boss) {
-    // (a guard pays one; a twin felled with its brother nothing: the pair pays once)
-    const drops = e.guard ? 1 : e.noSpoils ? 0 : LOOT.bossDrops;
+    const drops = bossDropsOf(e);
     for (const p of G.players) {
       if (!p.active) continue;
-      for (let i = 0; i < drops; i++) schedule(i * 0.25, () => { if (G.run === r && p.active) giveLoot(p, rollDrop(p.cls, r.wave + 1, 0.8)); });
+      for (let i = 0; i < drops; i++) schedule(i * 0.25, () => { if (G.run === r && p.active) giveLoot(p, rollDrop(p.cls, r.wave + 1, BOSS_BONUS), 'boss'); });
     }
     return;
   }
@@ -1041,14 +1109,16 @@ function onEnemyKilled(e: Enemy): void {
 }
 
 /** Loot for a player: into our bag, or sent to a partner's game for theirs. */
-function giveLoot(p: Player, item: Item, reward = false): void {
-  handLoot(p, item, reward);
+function giveLoot(p: Player, item: Item, kind: LootKind = 'find'): void {
+  handLoot(p, item, kind);
   // (a Versus run: a find more, by the share its mob team earns the heroes, net/versus.ts)
-  if (G.run && Math.random() < versusLootBonus()) handLoot(p, rollDrop(p.cls, G.run.wave, 0), reward);
+  if (G.run && Math.random() < versusLootBonus()) {
+    handLoot(p, rollDrop(p.cls, G.run.wave, 0), kind === 'reward' ? 'bonus' : 'find');
+  }
 }
-function handLoot(p: Player, item: Item, reward: boolean): void {
-  if (p.local) gainLoot(item, reward);
-  else runHooks.loot(p, item, reward);
+function handLoot(p: Player, item: Item, kind: LootKind): void {
+  if (p.local) gainLoot(item, kind);
+  else runHooks.loot(p, item, kind);
 }
 
 let lootFxAt = -1;
@@ -1059,12 +1129,13 @@ let lootUiQueued = false;
  * Loot goes straight into the run's bag, with nothing on the floor. Only its rarity shows (a
  * "+1 Epic" over the player and the HUD's counts) until the run is banked.
  */
-export function gainLoot(item: Item, reward = false): void {
+export function gainLoot(item: Item, kind: LootKind = 'find'): void {
   const r = G.run;
   if (!r || r.training || G.player.out) return;
+  owedCame(kind);
   r.bag.push(item);
   // (a wave's reward still counting in as the next wave's countdown begins is the wave before's: never left behind)
-  if (reward) {
+  if (kind === 'reward' || kind === 'bonus') {
     bagAtWave++;
     if (r.phase === 'cleared') wonAtEnd++;
   }

@@ -7,7 +7,7 @@ import {
   Attribute, Box3, Color, Euler, Geometry, InstancedAttribute, InstancedGeometry, InstancedMesh, LitMaterial,
   LookMaterial, Mat3, Mat4, Material, Mesh, Node, PointLight, Quat, Sphere, UnlitMaterial, Vec2, Vec3, Vec4,
   CanvasTexture, DataTexture, Texture, Plane, Line3, Triangle, Box2, Ellipse, Path, Outline, CatmullRom3,
-  Line3Curve, Bezier2Curve3, Bezier3Curve3, Line2Curve, Bezier2Curve2, Bezier3Curve2,
+  Line3Curve, Bezier2Curve3, Bezier3Curve3, Line2Curve, Bezier2Curve2, Bezier3Curve2, keepTurn, turnOf, type NodeTurn,
 } from '../../engine/api/index.ts';
 import { FIELDS } from '../../engine/api/material/fields.ts';
 import { Wall } from '../wall';
@@ -44,7 +44,7 @@ function nodeRecord(node: Node, packer: Packer): Record<string, Packed> {
     name: node.name,
     up: node.up.toArray(),
     at: node.position.toArray(),
-    turn: node.quaternion.toArray(),
+    turn: turnOf(node),
     size: node.scale.toArray(),
     auto: node.matrixAutoUpdate,
     matrix: node.matrixAutoUpdate ? null : node.matrix.toArray(),
@@ -65,7 +65,7 @@ function fillNode(node: Node, record: Record<string, Packed>): void {
   node.name = record.name as string;
   node.up.fromArray(record.up as number[]);
   node.position.fromArray(record.at as number[]);
-  node.quaternion.fromArray(record.turn as number[]);
+  keepTurn(node, record.turn as NodeTurn);
   node.scale.fromArray(record.size as number[]);
   node.matrixAutoUpdate = record.auto as boolean;
   if (record.matrix) node.matrix.fromArray(record.matrix as number[]);

@@ -40,6 +40,11 @@ export const TRACK_CANARY: Planted = {
 /** The library walked into on touch, and a study begun there. */
 export async function openTrack(lab: Lab): Promise<void> {
   await touchMode(lab);
+  await intoStudy(lab);
+}
+
+/** The library walked into, and a study begun there. */
+export async function intoStudy(lab: Lab): Promise<void> {
   if (G.arena.room !== 'library') {
     const out = outsideOf('library');
     G.player.pos.set(out.x, G.player.pos.y, out.z);

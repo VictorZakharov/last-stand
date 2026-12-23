@@ -6,7 +6,7 @@
 // unread, the study still on that book, lit again, the bar back where it was. Last the tracker's Read pressed, a
 // finger's way with no E: the book taken up, and read through (`insightsReadThrough.ts`). Its canaries (`studyPlant.readsItself`, `putIgnored`): the book taken up as he comes
 // to it, and E with a book up doing nothing.
-import type { Lab, Pictured } from './lab';
+import { elementUnder, middleOf, type Lab, type Pictured } from './lab';
 import {
   beginStudy, leaveStudy, studyAction, studyMarkerSaid, studyShare, studying,
 } from '../../../src/game/study';
@@ -117,10 +117,15 @@ async function readsByButton(lab: Lab, lines: string[], problems: string[]): Pro
     problems.push(`back at his book no Read was offered: ${whereHe(standWorld(studying()!.src))}`);
     return;
   }
-  await lab.clickOn(document.querySelector('#study-track .st-act')!);
+  const act = document.querySelector<HTMLElement>('#study-track .st-act')!;
+  const middle = middleOf(act);
+  const under = elementUnder(middle.x, middle.y);
+  await lab.clickOn(act);
   const took = await reached(lab, () => studying()?.phase !== 'walk', PRESS_MOST);
   lines.push(`the tracker's Read pressed: ${took ? `taken up (${studying()?.phase})` : 'nothing'}`);
-  if (!took) problems.push('the tracker\'s Read took no book up');
+  // (what lay there is said: the slow game's prompt once came over the tracker and took the press)
+  const got = under && !act.contains(under) ? `: ${under.id || under.className} lay over it` : '';
+  if (!took) problems.push(`the tracker's Read took no book up${got}`);
 }
 
 /** A study's first book read by E and put back by E, then read by the tracker's button (the module's header). */

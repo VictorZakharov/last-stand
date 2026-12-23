@@ -19,7 +19,8 @@ Keep module notes alphabetical, one bullet per module with its name in backticks
   clock held short of a delivery (`clockShort`) or stopped (`clockHeld`).
 - `uiFurnitureOrder.ts`: the order played from Odo's list (`furniture`, and `furnitureDirections`, `Arrival`,
   `Tour`, `Showcase`, `OrderFilm` for what each follows past it); `film` turns the preview over 60 frames and
-  pictures every receipt, the rest turn it in a frame.
+  pictures every receipt, the rest turn it in a frame. Each finish is picked from its surface's tray of samples (since
+  #1666 the surface's button only opens the tray: pressed alone, every order failed on the finishes it had not changed).
 - `uiFurnitureOwl.ts`: the barn owl alone (`furnitureOwlViews`, 1024x1024@1), pictured as its reference photographs
   take it (front, three-quarter, side, back, its face close) on a long lens at its eyes' height, its aviary placed,
   all of it but the bird hidden and its pose held 0.2 s into its cycle, each view drawn 8 frames after its cut, to set
@@ -31,6 +32,10 @@ Keep module notes alphabetical, one bullet per module with its name in backticks
   `Details` and `Garden`.
 - `uiFurnitureRecital.ts`: the spinet played (`furnitureRecital`, `RecitalFilm`, `RecitalHands`); its canary
   takes the spinet's stool for a plain seat (`Player.sits` is his idle sitting alone: turned off, E still sat).
+  A note missed says how far drawn out its arm was, which finger and which key: notes missed here and there, another
+  few each run, were his idle glance turning his chest from the keys (`recitalPose` squares it). The film is its
+  opening and its end (27 s, 3.5 minutes at `--screen 640x640@1`): whole, the piece is 173 s, 2,700 pictures, and
+  never came in within a state's 4 minutes.
 - `uiFurnitureRooms.ts`: the room's finishes (`furnitureLoft`), the stairs' rails filmed and each style checked
   shown alone (`furnitureRailings`, canary: every rail shown), the aviaries' birds (`furnitureBirds`; filmed by
   `BirdsFilm` and `OwlFilm`: the three filmed in one state passed the most a state's pictures can send back,

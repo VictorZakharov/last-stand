@@ -11,10 +11,24 @@ export function shuffle<T>(arr: T[]): T[] {
   }
   return arr;
 }
+/** `count` of `arr` at random, moved to its front and returned: a draw for each (never a sort by a random comparator,
+ *  whose number of draws, and how fair it is, are the browser's own). */
+export function pickSome<T>(arr: T[], count: number): T[] {
+  const most = Math.min(count, arr.length);
+  for (let i = 0; i < most; i++) {
+    const j = i + Math.floor(Math.random() * (arr.length - i));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr.slice(0, most);
+}
 export const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const damp = (a: number, b: number, lambda: number, dt: number): number => lerp(a, b, 1 - Math.exp(-lambda * dt));
 export const smooth = (t: number): number => t * t * (3 - 2 * t);
+
+/** The shortest turn from one heading to another (rad, signed), and how large it is. */
+export const turnBetween = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+export const angleBetween = (a: number, b: number): number => Math.abs(turnBetween(a, b));
 
 export function angleDamp(a: number, b: number, lambda: number, dt: number): number {
   const d = ((b - a + Math.PI) % TAU + TAU) % TAU - Math.PI;

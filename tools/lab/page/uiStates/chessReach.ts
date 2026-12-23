@@ -1,7 +1,7 @@
 // Carry a pawn with each hand and check the exposed skin, grip and first-person framing.
 import { G } from '../../../../src/state';
 import type { Hand } from '../../../../src/entities/models/hands';
-import type { Pictured } from '../lab';
+import type { Lab, Pictured } from '../lab';
 import { viewMode, viewSettled } from '../../../../src/core/renderer';
 import { toView } from '../cursorWorld';
 import { squareAt } from '../../../../src/chess/rules';
@@ -12,7 +12,10 @@ import { closeChess, sitAtBoard } from './chess';
 import { caught, type Steps } from '../uiKit';
 import { screenShown, SCREEN_CANARY } from '../uiScreens';
 
-export function mouse(type: string, square?: string, height = type === 'pointerdown' ? 0.036 : 0): void {
+/** how high up a piece it's pressed (m): a tap is let go there too, or it's a drag */
+export const PRESSED_AT = 0.036;
+
+export function mouse(type: string, square?: string, height = type === 'pointerdown' ? PRESSED_AT : 0): void {
   const p = square ? squareWorld(squareAt(square)) : new Vec3();
   p.y += height;
   p.project(G.camera);
@@ -32,8 +35,12 @@ export function checkGrip(from: string, over: string, side?: 'L' | 'R'): void {
   }
   at.y += 0.036;
   const { L, R } = G.player.model.hands!;
-  const near = [L, R].find(h => h.thumb.j[2].getWorldPosition(new Vec3()).distanceTo(at) < 0.055);
-  if (!near || (side && near !== G.player.model.hands![side])) throw new Error('Wrong hand or missed pawn over ' + over);
+  const away = [L, R].map(h => h.thumb.j[2].getWorldPosition(new Vec3()).distanceTo(at));
+  const near = [L, R][away.findIndex(m => m < 0.055)];
+  if (!near || (side && near !== G.player.model.hands![side])) {
+    const said = away.map(m => (m * 100).toFixed(1)).join(' and ');
+    throw new Error(`Wrong hand or missed pawn over ${over}: his left and right thumbs ${said} cm from it`);
+  }
   const gap = Math.max(...[near.f[0], near.thumb].map(d =>
     d.j[2].localToWorld(new Vec3(0, -d.len[2] + d.r * 0.45, 0)).distanceTo(at)));
   for (const d of [near.thumb, near.f[0]]) for (const joint of d.j.slice(1)) {
@@ -41,6 +48,41 @@ export function checkGrip(from: string, over: string, side?: 'L' | 'R'): void {
         joint.rotation.x > (d === near.thumb ? 1.05 : 1.66)) throw new Error('Finger twisted at the hinge');
   }
   if (!(gap < 0.033)) throw new Error(`Fingers missed the pawn over ${over} by ${gap} m`);
+}
+
+/** how long the pawn is held over the far corner (frames): past the longest wait between two glances
+ *  (`GLANCE.wait` in src/entities/models/glance.ts, 7 s) and a glance's turn */
+const HELD_FRAMES = 480;
+/** the most his head may turn from the pawn he holds (degrees), and his fingers slide on it (m) */
+const HEAD_ASIDE = 3;
+const GRIP_SLIDE = 0.005;
+const GLANCED = { name: 'with the pawn in his hand', what: 'a glance aside while he holds the pawn' };
+
+/** The pawn of `from` held over the far corner through `HELD_FRAMES`: his eyes stay on it and his fingers with it.
+ *  `canary`: he may glance round as he holds it, as he did. */
+async function heldStill(lab: Lab, from: string, canary: boolean): Promise<{ line: string; problems: string[] }> {
+  const player = G.player, joints = player.model.joints!, holds = player.chessHolds;
+  if (canary) player.chessHolds = undefined;
+  mouse('pointermove', 'a8', 0.036);
+  await lab.step(36);
+  checkGrip(from, 'a8', 'L');
+  const pawn = pieceOn(squareAt(from))!, thumb = player.model.hands!.L.thumb.j[2];
+  const gap = () => thumb.getWorldPosition(new Vec3()).distanceTo(pawn.getWorldPosition(new Vec3()));
+  const turned = () => joints.neck.rotation.y + joints.head.rotation.y;
+  const ahead = turned(), gap0 = gap();
+  let aside = 0, slid = 0;
+  for (let frame = 0; frame < HELD_FRAMES; frame++) {
+    await lab.step(1);
+    aside = Math.max(aside, Math.abs(turned() - ahead) * 180 / Math.PI);
+    slid = Math.max(slid, Math.abs(gap() - gap0));
+  }
+  player.chessHolds = holds;
+  const said = `his head turned ${aside.toFixed(1)} degrees aside and his thumb slid ${(slid * 100).toFixed(1)} cm`;
+  const kept = aside <= HEAD_ASIDE && slid <= GRIP_SLIDE;
+  return {
+    line: `Pawn held over a8 for ${HELD_FRAMES} frames: ${said}`,
+    problems: kept ? [] : [`${said} ${GLANCED.name} over a8`],
+  };
 }
 
 const HOLE = { name: 'open fingertip', what: 'one triangle missing from the thumb pad' };
@@ -141,6 +183,12 @@ const STATE: Steps = {
       report.lines.push(`${label} hand, five pads, ${gaps} gaps`);
       if (gaps) report.problems.push(label + ' ' + HOLE.name);
     }
+    const held = await heldStill(lab, 'd2', canary);
+    report.lines.push(held.line);
+    report.problems.push(...held.problems);
+    mouse('pointermove', 'd4');
+    await lab.step(canary ? 90 : 36);
+    checkGrip('d2', 'd4', 'L');
     const j = G.player.model.joints!;
     const arm = [j.shoulderL, j.elbowL, j.handL].map(joint =>
       -joint.getWorldPosition(new Vec3()).applyMatrix4(G.camera.matrixWorldInverse).z);
@@ -159,7 +207,7 @@ const STATE: Steps = {
     at.y += 0.064;
     return [opposite, lab.picture('chess-grip', ['right', 'front', 'left', 'rightHigh'], ['Pawn held over d4'], { at, distance: 0.26 })];
   },
-  canary: caught(SCREEN_CANARY, HOLE),
+  canary: caught(SCREEN_CANARY, HOLE, GLANCED),
   async close(lab) {
     const pawn = pieceOn(squareAt('d2'))!;
     mouse('pointerup', 'd4');

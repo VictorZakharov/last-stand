@@ -28,6 +28,7 @@ export function checkWisp(lifted: Node, lines: string[], problems: string[]) {
 export async function gripView(lab: Lab, lifted: Node, room: string, shots: Pictured[]) {
   const camera = G.camera;
   const previous = { pos: camera.position.clone(), look: camera.getWorldDirection(new Vec3()).add(camera.position), fov: camera.fov };
+  const turned = camera.quaternion.clone();
   const pos = lifted.localToWorld(new Vec3(.16, .035, .102));
   const look = lifted.localToWorld(new Vec3(.019, -.045, .046));
   stageCamera({ pos, look, fov: 38, near: .015 }, true);
@@ -35,5 +36,12 @@ export async function gripView(lab: Lab, lifted: Node, room: string, shots: Pict
     await lab.step(1);
     if (innerWidth > innerHeight) shots.push(await lab.screenNow(room + '-grip', [],
       { x: Math.round(innerWidth * .2), y: 0, width: Math.round(innerWidth * .54), height: innerHeight }));
-  } finally { stageCamera(previous, true); }
+  } finally {
+    stageCamera(previous, true);
+    // (at once: the stage takes the camera back in the next frame, after what watches it each frame has read it)
+    camera.position.copy(previous.pos);
+    camera.quaternion.copy(turned);
+    camera.fov = previous.fov;
+    camera.updateProjectionMatrix();
+  }
 }

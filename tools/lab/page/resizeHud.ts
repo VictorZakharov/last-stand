@@ -147,11 +147,17 @@ function problemsOf(name: string, watched: Watched): string[] {
   return problems;
 }
 
-/** What the page's own boot showed: the bar's pieces made before the loading screen left (a mouse's screen's). */
+/** What the page's own boot showed: the bar's pieces made before the loading screen left (a mouse's screen's), or
+ *  waited for as long as it waits at the most: a PC busy enough to take longer (a boot of 127 s, of 168) isn't held
+ *  up by a bar the village doesn't show yet, as the game means it to be. */
 function bootProblems(lines: string[]): string[] {
   const whole = BAR_BOOT.waited && BAR_BOOT.whole;
   lines.push(`the boot: the bar's pieces ${whole ? 'were all made' : 'were not all made'} before the lobby showed`);
   if (!BAR_BOOT.waited) return ['the boot: the loading screen never waited for the bar\'s pieces'];
+  if (BAR_BOOT.gaveUp) {
+    lines.push('  (still being made as the wait came to its most: this PC is slow or busy)');
+    return [];
+  }
   return whole ? [] : ['the boot: the lobby showed before the bar\'s pieces were made'];
 }
 

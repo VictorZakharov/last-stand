@@ -480,15 +480,18 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
   /** A book's slot to go to (`can` it be one), at the spot he's gone to least this visit he can walk to: round the cases,
    *  not the same two again and again. */
   const pickSlot = (can: (slot: Slot) => boolean = () => true): Slot | undefined => {
-    // (never where a hero is at the shelves taking or reading a book: `shelfClaims`, from Kenneth's play)
-    const open = spots.filter((sp) => sp.reachable && (claimPlant.hollisHeedless || !heroNear(sp.stand)) && sp.slots.some((sl) => !gaps.includes(sl) && can(sl)));
+    // (never where a hero is at the shelves taking or reading a book: `shelfClaims`, from Kenneth's play; asked of
+    // each book's own place, up to `SPOT.wide` along from its spot's: asked of the spot's, he took one 0.72 m from him)
+    const free = (sl: Slot) => (claimPlant.hollisHeedless || !heroNear(sl.stand)) && !gaps.includes(sl) && can(sl);
+    const open = spots.filter((sp) => sp.reachable && sp.slots.some(free));
     if (!open.length) return undefined;
     const least = Math.min(...open.map((sp) => sp.used)), fewest = open.filter((sp) => sp.used === least);
     const spot = fewest[(rng() * fewest.length) | 0];
     spot.used++;
-    shelfClaims.hollis = spot.stand.clone();
-    const books = spot.slots.filter((sl) => !gaps.includes(sl) && can(sl));
-    return books[(rng() * books.length) | 0];
+    const books = spot.slots.filter(free);
+    const book = books[(rng() * books.length) | 0];
+    shelfClaims.hollis = book.stand.clone();
+    return book;
   };
   const showSlot = (slot: Slot, on: boolean) => showShelfSlot(room.shelves, slot, on);
 

@@ -228,7 +228,8 @@ async function standsAfter(lab: Lab): Promise<{ unpainted: number; making: boole
     await lab.step(1);
     await realWait(STANDS_MS / frames);
   }
-  return { unpainted: textsUnpainted().length, making: sculptedSets().making, scale: uiScales.hud };
+  // (what's kept painted out of sight too: the closed pause menu's lines stayed blank for good)
+  return { unpainted: textsUnpainted(true).length, making: sculptedSets().making, scale: uiScales.hud };
 }
 
 /** One place's drag: the still frames before it, the drag's, and the screen once its last size has stood; with

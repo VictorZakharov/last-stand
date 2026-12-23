@@ -5,7 +5,7 @@
 // must draw no fewer.
 import type { Lab } from './lab';
 import { apartShare, percent } from './rustPlain';
-import { type Checked, failed, passed, pixelsIn } from './rustPixels';
+import { type Checked, failed, heldStill, passed, pixelsIn } from './rustPixels';
 import { faceCamera } from '../../../src/core/renderer';
 import { RUST } from '../../../src/engine';
 import type { Bridge } from '../../../src/engine/bridge';
@@ -27,16 +27,30 @@ const SAVED_LEAST = 2;
 
 /**
  * `rust.goneWhole` set and the frame after it pictured, once it draws whole: its pixels and its draw calls. The
- * stand's pipelines are made aside on the browser's time, which `lab.step` never gives, and a picture takes real
- * time: the two pictures read 6.12% of the frame apart in two runs of eight, the two whose pipelines were slowest
- * to compile (the PC loaded), and none in the rest. Never made to happen at will: the wait is the lab's rule for a
- * frame read after a stand, not a cause proved (`RUST.md`).
+ * stand's pipelines are made aside on the browser's time, which `lab.step` never gives.
  */
 async function drawnWith(lab: Lab, bridge: Bridge, on: number, label: string): Promise<[Uint8ClampedArray, number]> {
   RUST.tune.goneWhole = on;
   await lab.step(SETTLE_FRAMES);
   await drawnWhole(() => drawFrame(lab));
   return [await pixelsIn(lab, undefined, label), bridge.stats.draws];
+}
+
+/** The frame with what's thinned to nothing left out and with it drawn and dropped: whether they're one. */
+async function gonePictured(lab: Lab, bridge: Bridge): Promise<Checked> {
+  const [without, few] = await drawnWith(lab, bridge, 1, 'thinned to nothing: left out');
+  const [drawn, all] = await drawnWith(lab, bridge, 0, 'thinned to nothing: drawn and dropped');
+  const apart = apartShare(without, drawn);
+  if (all - few < SAVED_LEAST) {
+    return failed(`before the hall, what's thinned to nothing left out saves ${all - few} of ${all} draws `
+      + `(${SAVED_LEAST} at least: nothing there is thinned whole, or it's drawn all the same)`);
+  }
+  if (apart > STILL_SHARE) {
+    return failed(`before the hall, leaving out what's thinned to nothing changes ${percent(apart)} of the `
+      + `frame's pixels`);
+  }
+  return passed(`before the hall, what's thinned to nothing whole is left out: ${few} draws for ${all}, the frame the `
+    + `same (${percent(apart)} of its pixels apart)`);
 }
 
 /** What's thinned to nothing whole is left out of the frame's draws, and the frame is the same. */
@@ -53,18 +67,8 @@ export async function goneWholeLeftOut(lab: Lab, bridge: Bridge): Promise<Checke
   const fog = RUST.tune.sightFog;
   RUST.tune.sightFog = 0;
   try {
-    const [without, few] = await drawnWith(lab, bridge, 1, 'thinned to nothing: left out');
-    const [drawn, all] = await drawnWith(lab, bridge, 0, 'thinned to nothing: drawn and dropped');
-    const apart = apartShare(without, drawn);
-    if (all - few < SAVED_LEAST) {
-      return failed(`before the hall, what's thinned to nothing left out saves ${all - few} of ${all} draws `
-        + `(${SAVED_LEAST} at least: nothing there is thinned whole, or it's drawn all the same)`);
-    }
-    if (apart > STILL_SHARE) {
-      return failed(`before the hall, leaving out what's thinned to nothing changes ${percent(apart)} of the frame's pixels`);
-    }
-    return passed(`before the hall, what's thinned to nothing whole is left out: ${few} draws for ${all}, the frame the `
-      + `same (${percent(apart)} of its pixels apart)`);
+    // (the interface hidden once he stands there: getting there presses the pause menu's drawn buttons)
+    return await heldStill(() => gonePictured(lab, bridge));
   } finally {
     RUST.tune.goneWhole = 1;
     RUST.tune.sightFog = fog;

@@ -2092,12 +2092,28 @@ function whenRunning(play: () => void, late: number): void {
   void live.resume().catch(() => undefined);
 }
 
+/** How a sound's random numbers are drawn: with the game's (none), or by the lab, from a stream of their own. Whether
+ *  one plays is the audio clock's to say (the budget, `throttle`), never the lab's, and one more played before a blow
+ *  rolled the blow otherwise: one fight came out 14% apart from run to run (`lab aiheroes`). */
+export const soundDraws: { own: (<R>(play: () => R) => R) | null } = { own: null };
+
+/** A sound played with its random numbers drawn apart, and so is whatever it hands back to end it or go on with it (a
+ *  function, or several by name): the tempest's end and the hollow star's collapse are sounds of their own. */
+function drawnApart<R>(own: <T>(play: () => T) => T, play: () => R): R {
+  const apart = (part: unknown): unknown =>
+    (typeof part === 'function' ? (...a: unknown[]) => own(() => part(...a) as unknown) : part);
+  const played: unknown = own(play);
+  const named = !!played && Object.getPrototypeOf(played) === Object.prototype;
+  if (!named) return apart(played) as R;
+  return Object.fromEntries(Object.entries(played as object).map(([name, part]) => [name, apart(part)])) as R;
+}
+
 /** Admit a complete live effect before allocating its graph. Offline renders keep the complete mix. */
 export const guard = <A extends unknown[], R>(fn: (...a: A) => R, priority: SoundPriority = 'effect') =>
   (...a: A): R | undefined => {
     const c = ctx;
     if (!c || (c === live && !budget.allows(c.currentTime, priority))) return;
-    return fn(...a);
+    return soundDraws.own ? drawnApart(soundDraws.own, () => fn(...a)) : fn(...a);
   };
 export const sfx = {
   /** a bow drawn over `dur` s and held (`heavy`: 1 a sheaf or a lancewood shaft): returns its stop() */

@@ -7,6 +7,7 @@ import { holdShopClock, shopDay, shopNow, shopShows } from '../../../../src/game
 import { makeItem } from '../../../../src/loot/items';
 import { price, stockOf, worth } from '../../../../src/loot/merchant';
 import { bankReceipt, cloudCredit, linkByUpload, signOut, signUpWithPasskey, syncNow } from '../../../../src/loot/cloud';
+import { worthOf } from '../../../../src/loot/decor';
 import { peekProfile, saveProfile } from '../../../../src/loot/profile';
 import { saveSlot } from '../../../../src/loot/saveSlots';
 import { creditOf, ordering, showValue } from '../../../../src/loot/storeCredit';
@@ -48,6 +49,20 @@ const steps = furnitureState({
         throw new Error(`lost credit: expected ${expected} / ${count}, got ${creditOf(p)} / ${p.inventory.length}`);
       }
     };
+    let balance = 0;
+    // (the day's first card bought: what asks more than the credit left takes gear too, the credit paying the rest)
+    const buyFirst = async (asked: number) => {
+      const held = [...p.inventory];
+      await click('.db-card');
+      await click('.db-buy');
+      const kept = new Set(p.inventory.map((item) => item.id));
+      const given = held.filter((item) => !kept.has(item.id));
+      if (given.length && asked <= balance) throw new Error(`lost credit: gear taken for a piece asking ${asked}`);
+      const rest = Math.max(0, asked - worthOf(given));
+      if (rest > balance) throw new Error(`lost credit: a piece asking ${asked} went for ${asked - rest} in gear`);
+      balance -= rest;
+      check(balance, held.length - given.length);
+    };
     await click('.mc-tab[data-tab=gear]');
     // (the credit is a first wave's two pieces, the only run a new book pays for: his cheapest ware comes first)
     const stock = stockOf(p).sort((a, b) => price(a) - price(b));
@@ -65,7 +80,7 @@ const steps = furnitureState({
     await bankReceipt(p.classId, receipt);
     holdShopClock(now);
     await lab.step(4);
-    let balance = worth(pair[0]) + worth(pair[1]);
+    balance = worth(pair[0]) + worth(pair[1]);
     if (price(ware) > balance) throw new Error(`the bank's ${balance} of credit pays for no ware (${price(ware)})`);
     await shot('credit-gear');
     await click('.mc-tab[data-tab=credit]');
@@ -93,16 +108,9 @@ const steps = furnitureState({
     await lab.mouseTo(middleOf(el('.db-card')));
     await lab.step(12);
     pictures.push(await lab.screen('credit-curios'));
-    const curio = shopShows().find(id => !!id)!;
-    await click('.db-card');
-    await click('.db-buy');
-    balance -= DECOR[curio].price;
-    check(balance, count - 1);
+    await buyFirst(DECOR[shopShows().find(id => !!id)!].price);
     await click('.mc-tab[data-tab=furniture]');
-    const design = furnitureLot(shopDay())[0];
-    await click('.db-card');
-    await click('.db-buy');
-    check(balance - CATALOGUE[design].price, count - 1);
+    await buyFirst(CATALOGUE[furnitureLot(shopDay())[0]].price);
     await shot('credit-receipt');
     await signOut();
     await lab.step(3);

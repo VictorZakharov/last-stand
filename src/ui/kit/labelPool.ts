@@ -42,6 +42,7 @@ export function acquireLabel(key: string, scaled: Scaled, art: LabelArt): Pooled
   }
   const label = new Label(0);
   label.sizedBy = scaled;
+  if (import.meta.env.DEV) label.about = key.slice(0, 160);
   label.show(art);
   entry = { key, label, refs: 1, seenRefs: 0 };
   pool.set(key, entry);
@@ -99,6 +100,7 @@ export function warmPooledLabel(key: string, scaled: Scaled, art: LabelArt, pain
   if (!entry) {
     const label = new Label(0);
     label.sizedBy = scaled;
+    if (import.meta.env.DEV) label.about = key.slice(0, 160);
     label.show(art);
     entry = { key, label, refs: 0, seenRefs: 0 };
     pool.set(key, entry);

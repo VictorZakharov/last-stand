@@ -421,6 +421,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   plus its padding and border (`acrossOf` in `sheet.ts`), or a column centring it never narrowed it (the talk's
   name plate) and a row never shrank it (a guide entry's words), and a tab shrank into its padding. A line is as tall
   as its line height, never its font's box (the name plate's two lines stood 4 px apart too far).
+- **A line's words give its box their least width as they're said** (`fitSaid` in `sheetFlow.ts`): taken from the line
+  as last said, a card's words first shown gave none, the row held them on one line, and the buttons beside them stood
+  past the card's edge till it was shown again (the lobby's save card). `lab kit` (`--canary row`).
 - **Margins collapse where a rule says `blocks`** (`sheetFlow.ts`, `marginCollapse.ts`, unit tests in
   `tools/lab/test`): the kit lays a block out as a flex column, whose margins add, and a guide page of paragraphs
   stood a sixth taller than main's. Inside such a panel each element's CSS display is read once off the page
@@ -482,9 +485,31 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   one-line width with the wrap skipped, then drawn squeezed into its box for good, as no layout came after (from
   play: "you didn't fix the unreadable message"). `lab invite` lets the chat go quiet first and holds every line's
   laid width to its box (`chatLinesLaid` in `ui/chatPanels.ts`).
+- `panel.ts`: new words said on a line that stood as wide as its words are laid at their own one line's width at once
+  (`keptWidth`, `RUNS_FIT`). Laid at the last words' width till the frame's panels were brought up to date, longer
+  ones stood two lines tall for whatever read the page earlier in the frame (`onFrame`): "Latest version" turned
+  "Checking for updates…" as the pause menu opened, What's new over it read its list 15 px shorter and worked out its
+  columns twice. A wrong size within a frame shows only to what follows the layout there, never in the picture, so
+  `lab kit --canary said` reads it from an `onFrame` of its own.
+- `panel.ts`: a text taller than the atlas's tallest slot is painted at fewer pixels and drawn a little soft
+  (`paintable`): it got no slot, and the guide's tip on Odo's curios, one paragraph of 7,300 characters, was a blank
+  page on live. Break such a text into paragraphs: every state of `lab ui` lists them, and any drawn blank
+  (`textsSoftened`, `tools/lab/page/textsWhole.ts`).
+- `panel.ts`: what stands at opacity 0 waits while the window's size moves (`heldWhileMoving`: the closed pause
+  menu, laid out unseen) and is woken as the size stands (`sizeStood`). Let go at the size it began, a drag changed
+  nothing as it stood, and the 43 lines of What's new that had given their slots back on the way were never painted
+  again (`lab resize --drag` counts them, unseen as they are; `--hud` only what a frame draws). Whether it moves is
+  asked once a frame (`movingNow`): asked at each use, one frame held the lines, then went to paint them.
 - `press.ts` returns the nearest ancestor from `drawnFor` while a child has no panel yet. A layout that
   needs the child's own dimensions checks `drawsItself` first. In WWDY-XY97's replay, looking for every
   missing date among thousands of stand-ins cost several ms per village frame.
+- `scrolledOut.ts`: what lies far past a list's box holds no slot of the atlas, whether the list scrolls down or
+  across, and while its screen is closed but kept painted. A list that scrolls only once its tab is shown says so
+  (`cutsTexts` in its look). Asked only of the lists seen that scroll down, What's new held all of its 233 lines,
+  one more a PR, 45% of a phone's atlas with the pause menu closed, and a dialog's words over it went blank (`lab
+  decor`). A quarter of a view is kept up and down, a whole one across, as far as a turn of the pager goes: `lab ui
+  --states pauseNews` holds no line further out painted, and none in view blank in any frame of a glide. Such a text
+  is still broken at its width (`wrapFar` in `panel.ts`): its height places what stands in view.
 - `sheet.ts` exposes `unfinishedLayout` so the hidden What's new tab can wait for a complete pass before
   marking column breaks. Reading partial rows changed the breaks 15 times after the hero pick. Check
   `lab heropick --startup` for that work and `lab ui --states pauseNews` for the first open.

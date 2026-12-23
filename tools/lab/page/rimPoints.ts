@@ -10,6 +10,11 @@ export interface ScreenPoint {
   y: number;
 }
 
+/** A point of a rim, with the way straight across the rim there (a unit, either side). */
+export interface RimPoint extends ScreenPoint {
+  across: ScreenPoint;
+}
+
 /** An outer edge on the screen: its two ends. */
 export interface ScreenRim {
   from: ScreenPoint;
@@ -22,16 +27,17 @@ export const ENDS_LEFT = 0.12;
 export const RIM_LEAST = 24;
 
 /** The points a pixel apart along `rim`, its ends left out. */
-function pointsAlong(rim: ScreenRim): ScreenPoint[] {
+function pointsAlong(rim: ScreenRim): RimPoint[] {
   const { from, to } = rim;
   const length = Math.hypot(to.x - from.x, to.y - from.y);
   if (length < RIM_LEAST) return [];
-  const points: ScreenPoint[] = [];
+  const points: RimPoint[] = [];
+  const across = { x: -(to.y - from.y) / length, y: (to.x - from.x) / length };
   const steps = Math.floor(length);
   for (let step = 0; step <= steps; step++) {
     const along = step / steps;
     if (along < ENDS_LEFT || along > 1 - ENDS_LEFT) continue;
-    points.push({ x: from.x + (to.x - from.x) * along, y: from.y + (to.y - from.y) * along });
+    points.push({ x: from.x + (to.x - from.x) * along, y: from.y + (to.y - from.y) * along, across });
   }
   return points;
 }
@@ -51,7 +57,7 @@ export function insideQuad(point: ScreenPoint, quad: ScreenPoint[]): boolean {
 
 /** The points along every rim of `rims` that no panel of `quads` but their own covers (each lies in its own):
  *  covered by another, a leaf's or a dropped half's paper may stand there in front of it. */
-export function rimPoints(rims: ScreenRim[], quads: ScreenPoint[][] = []): ScreenPoint[] {
+export function rimPoints(rims: ScreenRim[], quads: ScreenPoint[][] = []): RimPoint[] {
   const covers = (point: ScreenPoint): number => quads.filter((quad) => insideQuad(point, quad)).length;
   return rims.flatMap(pointsAlong).filter((point) => covers(point) <= 1);
 }

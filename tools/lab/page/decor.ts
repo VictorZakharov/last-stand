@@ -186,7 +186,8 @@ async function askedOfOdo(lab: Lab, f: Findings, id: DecorId, canary: boolean, b
 }
 
 /** His window's tabs, from the curios' list: the line saying how long till the next lot; Gear shows the trade and
- *  Curios the list again, the window one size and in one place throughout. */
+ *  Curios the list again, the window one size and in one place throughout, his store credit said under his name on
+ *  each. */
 async function tabbed(lab: Lab, f: Findings): Promise<void> {
   const size = (): string => {
     const box = boxOf(document.querySelector('#merchant .mc-box')!);
@@ -194,23 +195,28 @@ async function tabbed(lab: Lab, f: Findings): Promise<void> {
   };
   const tab = (name: string): HTMLElement => document.querySelector<HTMLElement>(`#merchant .mc-tab[data-tab="${name}"]`)!;
   const said = card().querySelector('.db-restock')?.textContent ?? '';
-  // (Odo's terms are the gear trade's: said on Gear alone)
-  const terms = (): boolean => !document.querySelector('#merchant .mc-sub')!.classList.contains('off');
-  const onCurios = terms();
+  const credit = (): string => {
+    const line = document.querySelector<HTMLElement>('#merchant .mc-sub')!;
+    return boxOf(line).height > 0 && !line.classList.contains('off') ? line.textContent ?? '' : '';
+  };
+  const credits = [credit()];
   const sizes = [size()];
   await lab.clickOn(tab('gear'));
   await lab.step(SETTLE);
   const gear = !cardShown() && !document.querySelector('#merchant .mc-cols')!.classList.contains('off');
-  const onGear = terms();
+  credits.push(credit());
   sizes.push(size());
   f.moments.push(await lab.screen('decor-gear-tab', ['Odo\'s window on its Gear tab'], '#merchant .mc-box'));
   await lab.clickOn(tab('curios'));
   await lab.step(SETTLE);
   sizes.push(size());
+  credits.push(credit());
   f.lines.push(`the tabs: "${said}"; Gear ${gear ? 'shows the trade' : 'shows no trade'}, `
     + `Curios ${cardShown() ? 'back' : 'not back'}; the window ${sizes.join(', ')}`);
   if (!/^New curios in \d/.test(said)) f.problems.push(`the curios' page says "${said}", not how long till the next lot`);
-  if (onCurios || !onGear || terms()) f.problems.push('his gear terms show on more than the Gear tab, or not on it');
+  if (credits.some((says) => !says.startsWith('Store credit'))) {
+    f.problems.push(`his store credit isn't said on every tab: ${credits.map((says) => `"${says}"`).join(', ')}`);
+  }
   if (!gear || !cardShown()) f.problems.push('the window\'s tabs don\'t turn between Gear and Curios');
   if (new Set(sizes).size !== 1) f.problems.push(`the window moves as its tabs turn: ${sizes.join(', ')}`);
 }

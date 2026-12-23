@@ -10,7 +10,7 @@ import { mark, scorchMark } from '../../fx/marks';
 import { flash, release } from '../../fx/lights';
 import { sfx } from '../../core/audio';
 import type { InstantSkill, Needs } from './types';
-import { rand } from '../../util';
+import { pickSome, rand } from '../../util';
 import { addField } from '../../entities/corpse';
 import { GRAVITY, type Field } from '../../entities/ragdoll';
 import { groundHeight } from '../../world/ground';
@@ -153,7 +153,7 @@ const skill: InstantSkill = {
           if (_inside.length && lash >= LASH_EVERY) {
             lash = 0;
             const ground = storm.group.position.y;
-            for (const e of _inside.sort(() => Math.random() - 0.5).slice(0, LASHED)) {
+            for (const e of pickSome(_inside, LASHED)) {
               const from = storm.pointOn(pos.x, ground, pos.z, rand(1.8, 3), Math.atan2(e.pos.z - pos.z, e.pos.x - pos.x));
               const to = new Vec3(e.pos.x, e.pos.y + e.height * 0.6, e.pos.z);
               lightning(from, to, { color: LASH, intensity: 3.5, width: 0.05, branches: 1 });

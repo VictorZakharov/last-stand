@@ -10,6 +10,17 @@ import { G } from '../../../src/state';
  *  each drew one, 57 s of `objectsWalkedShort`'s 134. */
 export const unread = { on: false };
 
+/** `run` with no frame drawn, his rig posed as ever: a fight whose shots leave his hand, read by what it did alone. */
+export async function undrawn<T>(run: () => Promise<T>): Promise<T> {
+  const was = unread.on;
+  unread.on = true;
+  try {
+    return await run();
+  } finally {
+    unread.on = was;
+  }
+}
+
 /** `run` with the local hero's rig left unanimated and no frame drawn, both put back after. */
 export async function unposed<T>(run: () => Promise<T>): Promise<T> {
   const model = G.player.model;

@@ -28,6 +28,13 @@ export const fight = { server: false };
 /** A portal group has its own simulator. The village host still owns the room. */
 export const expedition = { role: null as Role | null };
 export const fightRole = (): Role => expedition.role ?? (fight.server && G.mode === 'run' && role.current !== 'solo' ? 'guest' : role.current);
+/** `work` done as the guest of the fight this game still was when it was told of it (net/sync.ts `playOut`): the word
+ *  that the fight is its own now came first, and a foe's death told before it would be counted, and paid, twice. */
+export function asGuest(work: () => void): void {
+  const own = expedition.role;
+  expedition.role = 'guest';
+  try { work(); } finally { expedition.role = own; }
+}
 export const fightGuest = (): boolean => fightRole() === 'guest';
 export const fightHost = (): boolean => fightRole() === 'host';
 /** The guests a host started a run with that aren't in it yet (still readying it: net/session.ts), by name tag. */

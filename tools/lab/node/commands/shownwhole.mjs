@@ -26,6 +26,14 @@ export default {
       help: 'the level switched to that one and back as Auto reads it, the window gone full screen and the bag '
         + 'opened a few frames on, each gap in turn',
     },
+    hole: {
+      kind: 'switch',
+      help: 'the slab alone: a solid thing whose shading still compiles must show the ground behind it, never a hole',
+    },
+    back: {
+      kind: 'switch',
+      help: 'a run left for the village in each biome alone: no draw left out and no pipeline first asked for',
+    },
     tune: SETUP_OPTIONS.tune,
     ...COMMON_OPTIONS,
   },
@@ -34,6 +42,8 @@ export default {
     return side.command('shownWhole', {
       returned: Boolean(options.return),
       probe: options.probe,
+      hole: Boolean(options.hole),
+      back: Boolean(options.back),
       tune: options.tune === undefined ? undefined : tunesFrom(options.tune),
     });
   },

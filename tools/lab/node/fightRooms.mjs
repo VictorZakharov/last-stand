@@ -50,6 +50,9 @@ export const limitsFor = (rooms) => ({
 export const CAME_SHARE = 0.9;
 /** the share of a boss's steps alive its body must have been posed in (a host poses a boss in view every frame) */
 export const POSED_SHARE = 0.95;
+/** the least share of its steps the canary's boss, posed in turns, must read as posed in (it is in about half): read as
+ *  posed in none, its body wasn't read at all, and the canary was counted as caught over it */
+export const TURNS_SHARE = 0.25;
 
 /** The fight built for Node (`vite build` with each of the server's configs), its seconds; `readable`,
  *  unminified (its names kept, for `--weigh`). */
@@ -123,6 +126,12 @@ export const judgeWhole = (first, whole) => (whole.print === first.print ? []
 export function judgePosed(report) {
   const unposed = report.bosses.filter((boss) => boss.lived > 0 && boss.moved < boss.lived * POSED_SHARE);
   return unposed.map((boss) => `${boss.name} posed in ${boss.moved} of the ${boss.lived} steps it lived`);
+}
+
+/** Whether the canary posing in turns was caught: a boss of its short of `POSED_SHARE`, and read as moving at all. */
+export function turnsCaught(report) {
+  const read = report.bosses.filter((boss) => boss.lived > 0 && boss.moved >= boss.lived * TURNS_SHARE);
+  return judgePosed({ bosses: read }).length > 0;
 }
 
 /** The bosses' steps posed, in words. */
@@ -276,10 +285,12 @@ export async function measureFight(options) {
       for (const problem of judgePosed(report)) problems.push(`room ${index + 1}: ${problem}`);
     }
     lines.push(`bosses posed (room 1): ${posedLine(reports[0].bosses) || 'none came'}`);
-    const turnsCaught = inTurnsReport.bosses.some((boss) => boss.lived > 0) && judgePosed(inTurnsReport).length > 0;
+    const caught = turnsCaught(inTurnsReport);
     lines.push(`canary (posed in turns): ${posedLine(inTurnsReport.bosses) || 'no boss came'}, `
-      + `${turnsCaught ? 'caught' : 'MISSED'}`);
-    if (!turnsCaught) problems.push('the canary posing in turns posed its boss in every step, or no boss came');
+      + `${caught ? 'caught' : 'MISSED'}`);
+    if (!caught) {
+      problems.push("the canary's boss, posed in turns, read as posed in every step or in none, or none came");
+    }
   }
   return { lines, problems };
 }

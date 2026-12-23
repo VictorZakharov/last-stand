@@ -1315,9 +1315,12 @@ function seatReach(player: Player, spot: SeatSpot) {
     reach.update(Math.min(0.1, dt), false, false, seatWeight);
     gesture?.();
   };
+  player.chessHolds = () => reach.busy;
   const pose = player.chessPose;
   return Object.assign(reach, { player, spot, release() {
-    if (player.chessPose === pose) player.chessPose = undefined;
+    if (player.chessPose !== pose) return;
+    player.chessPose = undefined;
+    player.chessHolds = undefined;
   } });
 }
 

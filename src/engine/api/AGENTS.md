@@ -122,6 +122,10 @@ Data the engine reads, nothing compiled on the page.
   `getWorldPosition`, `getWorldQuaternion`, `getWorldScale`, `getWorldDirection`, `localToWorld`, `worldToLocal`,
   `lookAt`, `rotateX/Y/Z`, `rotateOnAxis`, `translateX/Y/Z`, `updateMatrix`, `updateMatrixWorld`,
   `updateWorldMatrix`, `clone`, `copy`, `isNode`, the hooks `onAdded`, `onRemoved`.
+- `nodeTurn.ts`: a node's turn handed from a worker to the page goes by `turnOf` and `keepTurn`, its angles as they
+  were written beside its quaternion. By the quaternion alone, half a turn about y reads back as x and z turned and y
+  at nought, and the page's next write of `rotation.y` undid it: every white knight a room's worker had built faced
+  its own player from 2026-12-17 (`lab ui --states chessKnights`, `nodeTurn.test.ts`).
 - **`matrixWorld` is made when it's read** (a getter): a node knows the move it was last made for (`stamp`), and
   every move anywhere advances the world's move count; read after a move, it's made again from its parent's (made
   the same way) and its own. `updateMatrixWorld()` is kept for the game's calls and does nothing more than make

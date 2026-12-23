@@ -13,6 +13,7 @@ import {
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { G } from '../../state';
 import { hitEnemy } from '../damage';
+import { headOf } from '../heads';
 import { aloftOf, setAloft, takeShotsAloft } from '../aloft';
 import { addEffect, shockwave } from '../../fx/effects';
 import { moonlight, moonlightSample } from '../../fx/moonlight';
@@ -95,13 +96,6 @@ export function moonQuarry(player: Player, target: Vec3): Enemy | null {
   }
   _foes.length = 0;
   return best;
-}
-
-/** Where `e`'s head is now, into `out`: its head joint as drawn, or over its body where it has no rig of its own. */
-export function headOf(e: Enemy, out: Vec3): Vec3 {
-  const head = e.hasRig ? e.model.joints?.head ?? e.model.head : null;
-  if (head) return head.getWorldPosition(out);
-  return out.set(e.pos.x, e.obj.position.y + Math.max(0.5, e.height * 0.88), e.pos.z);
 }
 
 // ---- the headshot mark over the foe a moon arrow would seek (her own screen's alone) ----

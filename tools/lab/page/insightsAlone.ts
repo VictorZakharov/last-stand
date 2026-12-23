@@ -1,5 +1,5 @@
 // `lab insights`'s runs of one part alone (#964), each a study of its own on a shelf's book: `--film` (and
-// `--hollis`, `--beside`), `--eyes`, `--gap`, `--hands`, `--shake`, `--look` and `--pose`. The whole run is
+// `--hollis`, `--beside`), `--eyes`, `--gap`, `--hands`, `--shake`, `--look`, `--read` and `--pose`. The whole run is
 // insights.ts.
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
@@ -18,6 +18,7 @@ import { orbitedAtTake, throughTheEyes } from './insightsEyes';
 import { throughTheGap } from './insightsGap';
 import { handsOnBook } from './insightsHands';
 import { lookRoundWhileReading } from './insightsLook';
+import { readKeyAndPutBack } from './insightsReadKey';
 import { shakeThroughEyes } from './insightsShake';
 import {
   beginWithShelfBook, closedSaid, FOE, intoLibrary, readAtBook, SETTLE, spotsSaid, WALK_MOST, whereHe,
@@ -91,6 +92,26 @@ export async function gapAlone(lab: Lab, canary: boolean): Promise<Report> {
   await intoLibrary(lab, problems);
   const moments = await throughTheGap(lab, lines, problems, canary);
   return { text: [...lines, `${moments.length} pictures`].join('\n'), problems, moments };
+}
+
+/** how long the study is read in `--read` (s): its bar seen to rise, and a book soon read through */
+const KEY_READ = 12;
+
+/** `--read`: a book read by E, put back by E and read by the tracker's button (`insightsReadKey.ts`). */
+export async function readAlone(lab: Lab): Promise<Report> {
+  const lines: string[] = [], problems: string[] = [];
+  await lab.setup({});
+  await toVillage(lab);
+  G.profile.insights = { met: [FOE], known: {} };
+  await intoLibrary(lab, problems);
+  const read = INSIGHT_DEFS[FOE]!.read;
+  INSIGHT_DEFS[FOE]!.read = KEY_READ;
+  try {
+    const moments = await readKeyAndPutBack(lab, lines, problems);
+    return { text: [...lines, `${moments.length} pictures`].join('\n'), problems, moments };
+  } finally {
+    INSIGHT_DEFS[FOE]!.read = read;
+  }
 }
 
 /** how long each book is read in `--hands` (s): long enough for its reads, its canary and its pictures in the read */

@@ -13,7 +13,7 @@
 // must be caught.
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
-import { DECOR_IDS, DISPLAY_SPOTS, SPOT_IDS, type DecorId, type SpotId } from '../../../src/data/decor';
+import { DECOR_IDS, DISPLAY_SPOTS, type DecorId, type SpotId } from '../../../src/data/decor';
 import * as decor from '../../../src/loot/decor';
 import { loadProfile, saveProfile } from '../../../src/loot/profile';
 import * as home from '../../../src/world/homeDecor';
@@ -23,6 +23,7 @@ import { Box3, Vec3, boundsOf } from './sceneApi.ts';
 import { goInto, SETTLE, standAt, type Findings } from './decorStand';
 import { angleShown, dragRead, screensRead } from './decorTurnDrag';
 import { othersRead } from './decorTurnOthers';
+import { standingSpots } from './standingSpots';
 
 /** a degree (rad), and the turns read round each piece (degrees apart) */
 const DEGREE = Math.PI / 180;
@@ -107,7 +108,7 @@ const pieceOn = (id: DecorId, spot: SpotId): home.HomePiece | undefined =>
  *  six one), so one of them is read for all. */
 function spotKinds(): SpotId[] {
   const seen = new Map<string, SpotId>();
-  for (const spot of SPOT_IDS) {
+  for (const spot of standingSpots()) {
     const at = DISPLAY_SPOTS[spot];
     const key = [at.on, at.room.join('x'), at.turn.toFixed(3), 'grand' in at].join('|');
     if (!seen.has(key)) seen.set(key, spot);
