@@ -4,11 +4,11 @@
 // pages share one cell, so the box is the same size on either tab. Resume and Abandon stand either side of the title,
 // each inside the box (on a tablet held upright Abandon ran past its edge). Its canary makes a row of the tab shown
 // twice the window's height, which must make the box scroll (600 css px, as it was, fitted the box zoomed by `--ui`
-// at 1024x700 and on a tablet, and went unseen there, #468). Abandon run acts only once held 2 s (`pauseAbandon`):
-// clicked it says to hold and stays, held a second and let go it stays, held through it leaves the run; its canary makes the hold 0 ms, and the
-// click must be caught abandoning.
-import { boxOf, elementUnder, middleOf, scrollMoreOf, seenOf, type Lab } from './lab';
-import { holdFillRuns } from './uiHoldFill';
+// at 1024x700 and on a tablet, and went unseen there, #468). Abandon run acts only once held (`pauseAbandon`):
+// clicked it says to hold and stays, and held it's played at smooth and slow frame rates (`uiAbandonHeld.ts`); its
+// canary makes the hold 0 ms, and the click must be caught abandoning.
+import { boxOf, elementUnder, middleOf, realWait, scrollMoreOf, seenOf, type Lab } from './lab';
+import { abandonButton, abandonHeld, abandonPlanted, abandoned } from './uiAbandonHeld';
 import { partsOverlapping } from './uiPartsApart';
 import { ABANDON_HOLD_MS, PAUSE_TAB_COOKIE, pauseTab, showPause, type PauseTab } from '../../../src/ui/menus';
 import { audioContext, musicOutput, setVolumes } from '../../../src/core/audio';
@@ -186,17 +186,12 @@ export function profilingShown(): PauseFound {
   return { lines: [`  the pane: ${share.toFixed(1)}% of the window's height`], problems };
 }
 
-/** how long a hold that's let go early is held (ms): half of Abandon's */
-const SHORT_HOLD_MS = 1000;
-/** past Abandon's hold, what a full hold waits on top (ms), for its timer to fire */
-const HOLD_SLACK_MS = 300;
 /** the problem the abandon canary must raise */
 export const ABANDON_CANARY = { name: 'a click abandoned', what: 'Abandon run acting on a click' };
 
-const abandonButton = (): HTMLElement => document.querySelector<HTMLElement>('#btn-abandon')!;
-/** whether the run was abandoned: Abandon closes the pause menu as it leaves the run */
-const abandoned = (): boolean => document.querySelector('#pause')!.classList.contains('hidden');
-const realWait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+/** whether the click as the menu opened said to hold: the hint lasts 1.8 s of the browser's time, over by the check on
+ *  a slow PC */
+let clickHinted = false;
 
 /** The pause menu opened over the run and Abandon run clicked, as a stray click: it must say to hold, and stay. With
  *  the canary, its hold made 0 ms, so the click acts. */
@@ -204,6 +199,7 @@ export async function openPauseAbandon(lab: Lab, canary: boolean): Promise<void>
   showPause(true);
   if (canary) abandonButton().dataset.holdMs = '0';
   await lab.clickOn(abandonButton());
+  clickHinted = abandonButton().classList.contains('hinting');
 }
 
 export function closePauseAbandon(): void {
@@ -211,38 +207,20 @@ export function closePauseAbandon(): void {
   showPause(false);
 }
 
-/** Abandon run held as a player holds it: clicked (as opened), held half its time and let go, then held through. */
-export async function pauseAbandonChecked(lab: Lab): Promise<PauseFound> {
-  const lines: string[] = [];
-  const problems: string[] = [];
+/** Abandon run clicked (as opened), which must only say to hold, then held at each frame rate. With the canary, the
+ *  click must have acted, and the fill as it was must be caught in one play. */
+export async function pauseAbandonChecked(lab: Lab, canary: boolean): Promise<PauseFound> {
   const button = abandonButton();
-  const hinting = () => button.classList.contains('hinting');
   if (abandoned()) {
-    problems.push(`pauseAbandon: ${ABANDON_CANARY.name}`);
-    return { lines: ['  a click: abandoned the run'], problems };
+    const clicked = { lines: ['  a click: abandoned the run'], problems: [`pauseAbandon: ${ABANDON_CANARY.name}`] };
+    button.dataset.holdMs = String(ABANDON_HOLD_MS);
+    if (!canary) return clicked;
+    const { lines, problems } = await abandonPlanted(lab);
+    return { lines: [...clicked.lines, ...lines], problems: [...clicked.problems, ...problems] };
   }
-  lines.push(`  a click: ${hinting() ? `stayed, saying "${button.dataset.hint}"` : 'stayed, saying nothing'}`);
-  if (!hinting()) problems.push('pauseAbandon: a click said nothing about holding');
-  const at = middleOf(button);
-  await lab.mouseDown(at);
-  const filling = button.classList.contains('holding');
-  const fill = await holdFillRuns(lab, button);
-  lines.push(fill.line);
-  problems.push(...fill.problems);
-  await realWait(SHORT_HOLD_MS);
-  await lab.mouseUp(at);
-  const early = abandoned() ? 'abandoned the run' : 'stayed';
-  lines.push(`  held ${SHORT_HOLD_MS / 1000} s: ${early}, ${filling ? 'filling as held' : 'no fill'}`);
-  if (abandoned()) problems.push(`pauseAbandon: held ${SHORT_HOLD_MS / 1000} s, it abandoned the run`);
-  if (!filling) problems.push('pauseAbandon: held, no fill ran across it');
-  if (!hinting()) problems.push('pauseAbandon: let go early, it said nothing about holding');
-  await lab.mouseDown(at);
-  await realWait(ABANDON_HOLD_MS + HOLD_SLACK_MS);
-  const through = abandoned();
-  await lab.mouseUp(at);
-  lines.push(`  held ${ABANDON_HOLD_MS / 1000} s: ${through ? 'abandoned the run' : 'stayed'}`);
-  if (!through) problems.push(`pauseAbandon: held ${ABANDON_HOLD_MS / 1000} s, it never abandoned the run`);
-  return { lines, problems };
+  const { lines, problems } = await abandonHeld(lab);
+  if (!clickHinted) problems.unshift('pauseAbandon: a click said nothing about holding');
+  return { lines: [`  a click: stayed, saying ${clickHinted ? `"${button.dataset.hint}"` : 'nothing'}`, ...lines], problems };
 }
 
 /** the problem the volume canary must raise */

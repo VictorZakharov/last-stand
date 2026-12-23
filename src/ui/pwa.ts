@@ -6,6 +6,7 @@ import { patchBuild } from '../platform';
 import { G } from '../state';
 import { sfx } from '../core/audio';
 import { olderThanWorker } from './pwaOlder';
+import { paintPageBadge } from './popupLook';
 
 const $ = (s: string): HTMLElement => document.querySelector<HTMLElement>(s)!;
 
@@ -142,6 +143,7 @@ function offerUpdate(apply: () => void): void {
   if (offered) return;
   offered = true;
   const toast = $('#update-toast');
+  paintPageBadge(toast);
   const show = () => { if (G.mode === 'menu') toast.classList.remove('hidden'); else setTimeout(show, 2000); };
   const close = (): void => { sfx.click(); toast.classList.add('hidden'); offered = false; };
   toast.querySelector<HTMLElement>('.ut-reload')!.onclick = () => { close(); apply(); };

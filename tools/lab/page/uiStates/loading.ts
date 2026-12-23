@@ -23,7 +23,7 @@ async function servedLoading(): Promise<HTMLElement | null> {
   return served ? document.importNode(served, true) : null;
 }
 
-async function openLoading(): Promise<void> {
+export async function openLoading(): Promise<void> {
   pictures.length = 0;
   shown = await servedLoading();
   if (!shown) return;
@@ -41,7 +41,7 @@ async function openLoading(): Promise<void> {
   document.documentElement.classList.add('fonts-ready');
 }
 
-function closeLoading(): void {
+export function closeLoading(): void {
   shown?.remove();
   document.body.classList.add('loaded');
   shown = null;

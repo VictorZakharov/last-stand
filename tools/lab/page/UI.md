@@ -15,6 +15,18 @@ place, never at the end.
   game: the bar's pieces wanted at the narrow row's scale were let go as the row was given back, and the wait for
   every piece never ended (`allCome` in `src/ui/barPieceStore.ts`). A page hung so says nothing: the check's
   steps were found by beacons to a listener (`navigator.sendBeacon`), which leave the page though it never yields.
+- `holdPlay.ts`, `holdJudge.ts`: a held button (`src/ui/holdButton.ts`) played at a set frame length, shared by
+  `pauseAbandon` (`uiAbandonHeld.ts`) and `lab holdfilm`. The hold runs on the browser's own time (its events' stamps,
+  its timers) and the page's frames on the lab's, so the lab's clock is let flow through a play. A slow game is played
+  both ways it's slow: the page free between frames (its GPU's fault: the events come on time) and held through them
+  (its own: they come late, several at once). The fill is read off the pixels as warmth over the button with no
+  fill: a finger's press alone warms the whole button by 14 to 17 levels and it read full, and a least warmth over that
+  read the fill short at the button's middle, warm already; so a finger's frames are held against the button lit or
+  unlit, whichever its far end is nearer to, the lit one pictured before the play by a press with a hold it can't
+  last out. A page held through its frames hears a finger's lift a
+  whole frame late: each frame is held to the presses and lifts heard by then, the button putting itself right by the
+  event's own time once it hears. One press shows nothing of the fault it was made for (the
+  fill never forgot the first press): a play has three.
 - `kitSaidAnew.ts`: `lab kit`'s line said anew reads its height from an `onFrame` of its own, within the frame: read
   after it, main's fault was never seen, the kit having laid the line again by then. A canary's problem starts with
   the canary's name and a colon (`said:`), or `kitHere` counts it as missed.
@@ -262,6 +274,9 @@ place, never at the end.
   has no `wordsWide`: its box is held to its words measured (`measure` in `overlay/paint.ts`).
 - `uiPerfParty.ts`: the canary sets the overlays' offset from their corner (`#diag`'s `--clear-x`, `--clear-y`,
   which the engine draws them by) to none, which `clearOverlays` leaves be till its clearance changes.
+- `uiPromptLoading.ts`: the full screen prompt over the loading screen is the page's own painting, which no state
+  looked at (`popups` reads it over the game, where the engine draws it): its badge had no rim and no sign there. The
+  two are pictured and held to the same share of gold.
 - `uiReadying.ts`, `uiStates/readying.ts`: the label's lines are counted by its drawn height (`drawnLines`), and the
   canary narrows it through the game's hold (`READYING_HOLD` in `readyingSheet.ts`). `readyingHeroes`' check of
   every label the bar can say lays each out as the kit wraps it (`linesIfSaid`: `wrapText` in the room the drawn box

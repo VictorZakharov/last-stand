@@ -1,5 +1,5 @@
 // A hold-to-act button pressed as its hold ending would act (`src/ui/holdButton.ts`: the pause menu's Abandon run,
-// held 2 s since #380): its hold made 0 ms, Enter pressed and let go on it, its timer let fire by the browser's clock.
+// held since #380): its hold made 0 ms, Enter pressed and let go on it, its timer let fire by the browser's clock.
 // A click alone does nothing there: the lab's set-ups that clicked Abandon stayed in the run under the pause menu, and
 // the village's checks found V doing nothing (`lab village`: "V never came round to the third view").
 
