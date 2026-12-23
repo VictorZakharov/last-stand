@@ -475,8 +475,8 @@ function makeMats(pools: LanternPools): Mats {
     lanternIron: new UnlitMaterial({ color: 0x141214 }),
     // (the ruins' lanterns, which carry no light of their own: rusted iron and old horn the day shows, where the street
     // lamps' black read as holes in the pale stone)
-    ruinIron: new LitMaterial({ color: 0x74665a, metalness: 0.2, roughness: 0.8 }),
-    ruinHorn: new LitMaterial({ color: 0xa88a5c, metalness: 0, roughness: 0.5 }),
+    ruinIron: new LitMaterial({ color: 0x453b34, metalness: 0.2, roughness: 0.8 }),
+    ruinHorn: new LitMaterial({ color: 0x7c6240, metalness: 0, roughness: 0.5 }),
     freeAshlar: ashlarStone.clone(),
     freeCoping: copingStone.clone(),
     // (the old ruins' limestone, weathered in its vertices: world/trials/orderStone.ts)
