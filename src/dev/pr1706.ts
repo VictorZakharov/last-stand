@@ -10,6 +10,7 @@ import { forgeToWorld } from '../data/forge';
 import { smithNow, stepForge } from '../game/smith';
 import { pickupNow } from '../game/swordPickup';
 import { holdHour } from '../game/clock';
+import { enterRoom, leaveRoom } from '../game/rooms';
 import { G } from '../state';
 import { heroSelectOpen } from '../ui/heroSelect';
 import { loadingLeft } from '../ui/loading';
@@ -105,6 +106,7 @@ export function startPr1706(): void {
   if (host !== 'pr-1706.ls.wellscoped.dev' && host !== 'localhost' && host !== '127.0.0.1') return;
   Object.assign(window, { __pr1706: {
     stand, cam, camAt, to, until, rack, on, state, frames, forge, pickup: pickupNow,
+    shop: (enter: boolean) => (enter ? enterRoom('merchant') : leaveRoom()),
     hour: (h: number | null) => holdHour(h),
     view: (v: ViewMode) => { setFreeCam(false); setView(v); },
     play: () => { setFreeCam(false); setFrozen(false); },
