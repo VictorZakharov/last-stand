@@ -28,6 +28,7 @@ import { talkMusic } from './game/talkMusic';
 import { wakeMusic, wakeReady } from './game/ruinsWake';
 import { FADES } from './data/music';
 import { askSmith, queueSmith, smithAhead } from './game/smith';
+import { askDonkey } from './entities/models/donkeyParts';
 import { schedule, updateTimers } from './core/timers';
 import { updateSpectate } from './game/spectate';
 import { particles } from './fx/particles';
@@ -350,7 +351,7 @@ async function boot() {
   // (`sculpts` / `stumps`), so reading them back after `heroParts` costs almost no CPU and keeps them ready before
   // Start without waking workers during the live lobby. On a cold first visit they wait until after `loadingLeft`.
   if (returning) void heroParts.then(() => { void preloadSculpts(1); preloadStump(); });
-  void heroParts.then(() => { void askSmith(); });
+  void heroParts.then(() => { void askSmith(); void askDonkey(); });
   const heroPending = () => waitingForHero;
   // the village shown, and its programs compiled while the hero is built (game/warmup.ts)
   await loadingStep('Kindling the lamps', heroPending);

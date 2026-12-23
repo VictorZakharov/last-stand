@@ -192,9 +192,10 @@ export const odoShop = (): OdoShop | null => firstShop;
  *  `odoSteps`; out of doors his errand does (world/odoErrand.ts). */
 export interface OdoFigure {
   j: Joints; head: Head; handL: Hand; handR: Hand; parts: Mesh[]; add: Add; say(pose: SpeechPose): void;
-  gold: Material; iron: Material; quillMat: Material;
+  gold: Material; iron: Material; quillMat: Material; /** his gloves' leather, where he was built with them */ hide: Material;
 }
-export function* odoFigure(): Generator<void, OdoFigure, undefined> {
+/** `gloves`: his hands built with a pair of thick leather ones too, on or off (`bare`), for his errand. */
+export function* odoFigure(gloves = false): Generator<void, OdoFigure, undefined> {
   const kit = createKit(0xffc27a);
   const tex = (maps: ReturnType<typeof feltMaps>, ns = 1) => {
     const m = pbrMaterialMaps(maps, 1, ns);

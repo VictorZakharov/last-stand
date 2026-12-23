@@ -210,15 +210,11 @@ export function swordMesh(M: ForgeMats): Mesh {
   return b.mesh(M.blade, 'finished sword');
 }
 
-/** Two finished swords as he takes them down, one for each hand, out of sight till then. */
-export function buildCarried(M: ForgeMats): readonly [Tool, Tool] {
-  const one = swordMesh(M);
-  return [0, 1].map((k) => {
-    const node = new Node();
-    node.name = `carried sword ${k}`;
-    node.visible = false;
-    node.add(k ? new Mesh(one.geometry, one.material) : one);
-    node.children[0].castShadow = true;
-    return new Tool(node);
-  }) as [Tool, Tool];
+/** A finished sword as `name` has it in hand from one place to another (oneSword.ts), out of sight till then. */
+export function buildCarried(M: ForgeMats, name: string): Tool {
+  const node = new Node();
+  node.name = `carried ${name}`;
+  node.add(swordMesh(M));
+  node.visible = false;
+  return new Tool(node);
 }

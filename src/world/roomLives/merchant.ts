@@ -11,7 +11,7 @@ import { grownAhead, PuttingOn } from '../../entities/models/person/puttingOn';
 import { particles, col } from '../../fx/particles';
 import { rand } from '../../util';
 import { addressing } from '../../audio/speech';
-import { offDuty } from '../../chess/villagers';
+import { offDuty, onErrand } from '../../chess/villagers';
 import { placeLife } from '../../net/placeLife';
 import { SERVE, type OdoHeed, type OdoScene, type OdoWhole } from '../../entities/models/odoLife';
 import { heroesHere, nearestHero, Talks, type HeroHere } from '../heroesHere';
@@ -98,7 +98,7 @@ export function life(made: Built<MerchantBuilt>): Partial<Room> & { finishing(ro
   }
   b.updaters.splice(odoUpdaterAt, 0, (frameDt) => {
     talks.keep(odoTrading());
-    if (!odo) return;
+    if (!odo || onErrand('odo')) return;
     head.frame(frameDt, odo);
     const heroes = heroesHere();
     if (placeLife.leads) {

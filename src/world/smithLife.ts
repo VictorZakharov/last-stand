@@ -7,9 +7,11 @@ import { Node, Quat, Vec3 } from '../engine/api/index.ts';
 import { ANVIL, BELLOWS, BENCH, COAL, GRINDSTONE, HEARTH, QUENCH, STOCK, SWORD_RACK } from '../data/forge';
 import type { Smith } from '../entities/models/smith';
 import { clamp, smooth } from '../util';
-import { Errands, type Mark, type Work } from './errands';
+import type { Mark, Work } from './errands';
 import type { ForgeParts } from './forgeTools';
 import { barLength, type Blade, BLADE, HAMMER, laid, SHOVEL, type Tool } from './smithTools';
+import { FORGE_GROUND } from './swordPickup';
+import { Villager } from './villager';
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 const NORTH = Math.PI;
@@ -39,6 +41,9 @@ const BLOW = { long: 0.96, falls: 0.25, side: 6 };
 /** how fast a blade cools in the air (its heat a second), and what each blow takes */
 const COOLS = 0.012, BLOW_TAKES = 0.018;
 
+/** how far off his brow his palm's middle goes as its back wipes it, his headband between, and how far up it (m) */
+const BROW = { off: 0.036, up: 0.012 };
+
 /** What the smith's work does besides moving him: each called as it happens, places in the forge's frame. */
 export interface SmithEvents {
   /** the hammer met the steel at `at`, `heat` hot */
@@ -63,7 +68,7 @@ export interface SmithEvents {
 export interface SmithThings { hammer: Tool; blade: Blade; hilt: Tool; shovel: Tool; parts: ForgeParts }
 
 /** The smith's round, run a frame at a time (`step`), his root and all he holds placed in the forge's frame. */
-export class SmithLife extends Errands {
+export class SmithLife extends Villager {
   /** what he's at (a harness's, and the lab's pictures) */
   doing = 'bellows';
   /** how many swords hang in the rack */
@@ -77,8 +82,9 @@ export class SmithLife extends Errands {
   private spin = 0;
   private greeted = 0;
 
-  constructor(private readonly smith: Smith, private readonly forge: Node, private readonly things: SmithThings, private readonly tell: SmithEvents) {
-    super(smith, forge, MARKS.bellows);
+  /** `ground`: what he's under, lying where the forge does (its own frame), in the village or with him in Odo's shop. */
+  constructor(private readonly smith: Smith, ground: Node, private readonly things: SmithThings, private readonly tell: SmithEvents) {
+    super(smith, ground, MARKS.bellows, FORGE_GROUND);
     const { hammer, blade, hilt, shovel } = things;
     this.tools = [hammer, blade, hilt, shovel];
     this.lay();
@@ -92,7 +98,7 @@ export class SmithLife extends Errands {
     this.hung = hung;
     for (const tool of this.tools) tool.node.visible = tool === blade || tool === hilt || !(tool.node.name.startsWith('carried'));
     (shovel.node.userData.load as Node).visible = false;
-    this.left = this.right = this.look = this.bring = null;
+    this.left = this.right = this.look = this.bring = this.after = null;
     this.nod = 0;
     this.wearsHilt = false;
     this.doing = 'bellows';
@@ -113,6 +119,7 @@ export class SmithLife extends Errands {
     blade.heat = 0.35;
     blade.shape = blade.bright = 0;
     blade.look();
+    this.feels(0, true);
     this.stand();
     this.smith.placed();
   }
@@ -125,7 +132,8 @@ export class SmithLife extends Errands {
     if (blade.heat > 0 && this.doing !== 'bellows') blade.heat = Math.max(0, blade.heat - COOLS * dt);
     things.parts.wheel.rotation.x += this.spin * dt;
     this.spin *= Math.exp(-0.5 * dt);
-    if (!seen) { this.unseen(); return; }
+    if (!seen) { this.feels(dt, true); this.unseen(); this.after?.(); return; }
+    this.feels(dt);
     blade.look();
     this.show(fromX, fromZ);
     this.follow(dt);
@@ -139,7 +147,7 @@ export class SmithLife extends Errands {
     // (at him as he comes, and again every so often; never away from a blow)
     const glance = this.guest && !busy && this.greeted % 11 < 2.6;
     const at = glance ? this.guest : this.look;
-    return at ? this.forge.localToWorld(this.gaze.copy(at)) : null;
+    return at ? this.ground.localToWorld(this.gaze.copy(at)) : null;
   }
 
   // --- his round -----------------------------------------------------------------------------------------------------
@@ -486,31 +494,45 @@ export class SmithLife extends Errands {
     this.look = null;
   }
 
-  /** The heat got to him: his forearm drawn across his brow from one temple to the other, his head turned along it, the
-   *  sweat flicked off his fingers, and his shoulders let down with a long breath out. */
+  /** The heat got to him: the back of his bare hand drawn across his brow from one temple to the other (from Kenneth:
+   *  "should be not with side of hand ... probably back side"), his head turned along it, the sweat flicked off his
+   *  fingers, and his shoulders let down with a long breath out. */
   private* wipeBrow(): Work {
     yield* this.walk(MARKS.rest);
     this.doing = 'brow';
-    const at = V(0, 0, 0), dir = V(0, 1, 0), brow = V(0, 0, 0), side = V(0, 0, 0);
+    const at = V(0, 0, 0), into = V(0, 0, -1), fingers = V(1, 0, 0), brow = V(0, 0, 0), side = V(0, 0, 0), p = V(0, 0, 0);
     this.look = V(0, 0, 0);
-    this.right = { at, dir, r: 0.03, elbow: 1.25, open: true };
-    // (his wrist kept off the skin by its own thickness, wherever his head goes; a breath's room before and after)
-    const along = (az: number, off: number): void => { this.forge.worldToLocal(this.smith.brow(az, 0.047 + off, at)); };
+    const wipes = this.right = { key: 'brow', at, dir: into, r: 0.01, elbow: 0.95, flat: fingers, curl: 0.16 };
+    const place = (az: number, off: number, out: Vec3): Vec3 => this.ground.worldToLocal(this.smith.brow(az, off, out));
+    // (its palm out, its back on his skin a finger's breadth up his brow, its fingers across to his left and a little up)
+    const along = (az: number, off: number): void => {
+      place(az, BROW.off + off, at);
+      into.subVectors(place(az, BROW.off, p), place(az, BROW.off + 0.1, side)).normalize();
+      fingers.subVectors(place(az + 0.35, BROW.off, side), p);
+      fingers.addScaledVector(into, -fingers.dot(into)).normalize();
+      fingers.y += 0.3;
+      fingers.normalize();
+      at.y += BROW.up;
+    };
     const ahead = (down: number): Vec3 => this.mine(-0.05, 1.5 - down, 1.4, this.look!);
-    yield* this.act(0.75, (s) => { along(0.5, 0.05 * (1 - smooth(s))); ahead(0.35 * s); this.nod = 0.12 * smooth(s); this.settle(0.05 + 0.05 * s, 0.1, 0.02, 0.05); });
-    yield* this.act(0.95, (s) => {
+    yield* this.act(0.8, (s) => { along(0.42, 0.06 * (1 - smooth(s))); ahead(0.35 * s); this.nod = 0.12 * smooth(s); this.settle(0.05 + 0.05 * s, 0.1, 0.02, 0.05); });
+    yield* this.act(1.05, (s) => {
       const k = smooth(s);
-      along(0.5 - 1.55 * k, 0);
+      along(0.42 - 1.3 * k, 0);
       ahead(0.35);
       this.nod = 0.12 + 0.05 * Math.sin(s * Math.PI);
       this.settle(0.1 - 0.06 * k, 0.1 - 0.3 * k, 0.02, 0.05 - 0.09 * k);
     });
     // off his temple, out and down past his side, and a flick at the end of it
     brow.copy(at);
-    yield* this.act(0.5, (s) => {
+    const from = into.clone(), to = this.mineWay(-0.9, 0.25, 0.1).normalize(), way = fingers.clone(), hangs = this.mineWay(0, -1, 0.35).normalize();
+    yield* this.act(0.6, (s) => {
       const k = smooth(s);
-      this.mine(-0.4, 1.0 + 0.04 * Math.sin(s * 9), 0.24, side);
-      at.lerpVectors(brow, side, k).add(this.mineWay(-0.14 * Math.sin(s * Math.PI), 0, 0.12 * Math.sin(s * Math.PI)));
+      this.mine(-0.42, 1.0 + 0.04 * Math.sin(s * 9), 0.24, side);
+      at.lerpVectors(brow, side, k).add(this.mineWay(-0.14 * Math.sin(s * Math.PI), 0, 0.14 * Math.sin(s * Math.PI)));
+      into.lerpVectors(from, to, k).normalize();
+      fingers.lerpVectors(way, hangs, k).normalize();
+      wipes.curl = 0.16 + 0.3 * Math.sin(Math.max(0, s - 0.55) / 0.45 * Math.PI);
       this.nod = 0.12 * (1 - k);
       ahead(0.35 * (1 - k));
       this.settle(0.04, -0.2 + 0.1 * k, 0.01, -0.04);
