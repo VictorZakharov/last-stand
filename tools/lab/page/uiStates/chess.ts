@@ -41,6 +41,11 @@ async function press(lab: Lab, selector: string): Promise<void> {
 export async function sitAtBoard(lab: Lab): Promise<void> {
   stoodAt = { x: G.player.pos.x, z: G.player.pos.z, facing: G.player.facing };
   await goInto(lab, 'tavern');
+  await sitFromDoor(lab);
+}
+
+/** From the tavern's door to its chess table, E there, and a game against no one begun. */
+export async function sitFromDoor(lab: Lab): Promise<void> {
   const table = villageObject('chessTable');
   if (!table) throw new Error('lab: ui: no village object "chessTable"');
   const [x, z] = table.stand;

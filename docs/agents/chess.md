@@ -79,8 +79,8 @@ then). The pieces are carved for the player sat over them, and from the door the
 pixels. Each kind of piece is simplified once in the heroes' worker (`smallIndex` in `entities/models/shadowDetail.ts`,
 off the surface by a millimetre at most), and the merged set takes an index of those over the same vertices. It swaps
 where a millimetre covers 0.35 of a pixel (`CHESS_FAR.pixels`), and never at the board, with a piece apart or in the
-hand. `lab chessset` compares
-the two just past that line.
+hand. `lab chessset` compares the two just past that line, and `lab ui --states chessWhole` holds all four sets to
+every triangle from the seat.
 
 Pass `glide` for a move from the displayed position. Use the returned duration for `sfx.chessSlide`.
 `main.ts` calls `stepGlides` before the player update and the villager's screen update. Stepping in the
