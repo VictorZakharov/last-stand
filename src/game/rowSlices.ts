@@ -1,0 +1,58 @@
+// How much of the hall's other heroes is built between two frames, by how long the frames take, and whether the
+// loading screen waits for the last of them.
+
+/** a slice while the hero in focus is still missing, and the least of one while the engine boots (ms) */
+const LOADING_MS = 8;
+/** the least of a slice once he stands: a fifth of a 144 Hz frame (ms) */
+const LEAST_MS = 1.5;
+/** the most of a slice behind the loading screen, whose animations run without the page, and in the open (ms) */
+const COVERED_MOST_MS = 30, OPEN_MOST_MS = 6;
+const COVERED_SHARE = 0.5, OPEN_SHARE = 0.2;
+/** a page that draws a frame in less than a 144 Hz one builds the rest of the row in the open and stays smooth (ms) */
+const QUICK_FRAME_MS = 1000 / 144;
+/** the frames in which it can show that: the first few after the boot are slow on any page */
+const TRIED_FRAMES = 8;
+
+/** Where a slice of the row is built: what's already up. */
+export interface RowMoment {
+  /** the hero in focus stands on his plinth */
+  focused: boolean;
+  /** the loading screen is still on the page */
+  covered: boolean;
+  /** the engine is still booting */
+  booting: boolean;
+}
+
+/** The pace of a row's build. A slice is a share of the frame rather than a fixed time: 1.5 ms of a 7 ms frame is a
+ *  fifth of it, but of a 40 ms frame hardly anything, and the two heroes left then took 15 s of slow frames where
+ *  they take 3 s of quick ones, their silhouettes redrawn through all of it. */
+export class RowPace {
+  /** how long the next slice goes on (ms) */
+  sliceMs = LOADING_MS;
+  private hurried = false;
+  private tried = 0;
+  private quick = (): void => undefined;
+
+  /** The loading screen has nothing left to wait for but the row. Resolved, soon, only if frames turn out quick: a
+   *  slice this long overruns the screen's next frame, so what's waited is what a frame costs, at any refresh rate. */
+  hurry(): Promise<void> {
+    this.hurried = true;
+    this.tried = 0;
+    return new Promise((resolve) => { this.quick = resolve; });
+  }
+
+  /** The loading screen waits no longer. */
+  unhurried(): void {
+    this.hurried = false;
+  }
+
+  /** A frame was waited for, `waitedMs` of it. */
+  waited(waitedMs: number, { focused, covered, booting }: RowMoment): void {
+    if (this.hurried && this.tried++ < TRIED_FRAMES && waitedMs < QUICK_FRAME_MS) this.quick();
+    if (!focused) this.sliceMs = LOADING_MS;
+    else if (covered && this.hurried) this.sliceMs = COVERED_MOST_MS;
+    else if (covered) {
+      this.sliceMs = Math.min(COVERED_MOST_MS, Math.max(booting ? LOADING_MS : LEAST_MS, waitedMs * COVERED_SHARE));
+    } else this.sliceMs = Math.min(OPEN_MOST_MS, Math.max(LEAST_MS, waitedMs * OPEN_SHARE));
+  }
+}

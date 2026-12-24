@@ -120,7 +120,8 @@ import { onHeroWrittenElsewhere } from './loot/heroElsewhere';
 import { enterPhoto, initPhoto, photoAllowed, photoFrame, photoKeys, photoOn } from './ui/photo';
 import { landscapeOnly } from './ui/landscape';
 import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSelectKeys, heroSelectShift, heroSelectSlotSwitched, placeChoice } from './ui/heroSelect';
-import { hallHeroes, hallOpen, hallReady, prepareDaisBehind, queueHallBehind, takeSpareHero, updateHall } from './game/hall';
+import { hallHeroes, hallOpen, hallReady, prepareDaisBehind, queueHallBehind, slowRowStood, takeSpareHero,
+  updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
 import { behindBudget, buildBehind, buildingBehind, buildingSoon, noteFrameRoom } from './game/behind';
 import { builtInSlices } from './entities/models/steps';
@@ -585,6 +586,8 @@ async function boot() {
   // Only the forest uses these. Let the hands, faces and village finish first.
   preloadStump();
   const invitation = launchRoom ? await launchRoom : null;
+  // (where frames are slow, the hall's other two heroes too, 6 s at the most: `slowRowStood`)
+  if (firstVisit) await slowRowStood(6000);
   loadingDone(() => {
     revealed = true;
     if (bankKeeper) void openKeptBanks(bankKeeper, () => void saveProfile(G.profile), giveOwed);
