@@ -11,12 +11,15 @@ import { CLASS_IDS } from '../../../src/data/classes/index';
 import { villageObject } from '../../../src/game/village';
 import { groundHeight } from '../../../src/world/ground';
 import { showVillageCard } from '../../../src/ui/villageCard';
-import { CLASS_ENTRY, readHero, writeSlot, type Entries } from '../../../src/loot/slotData';
+import { CLASS_ENTRY, readHero, writeHero, writeSlot, type Entries } from '../../../src/loot/slotData';
+import { SKILL_KEYS, loadLoadout, weaponStyle } from '../../../src/loot/loadout';
+import { gearOf } from '../../../src/loot/items';
+import { writeCookie } from '../../../src/core/cookies';
 import { loadProfile, peekProfile, saveProfile } from '../../../src/loot/profile';
 import { SAVE_SLOTS, saveKey, saveSlot, setSaveSlot } from '../../../src/loot/saveSlots';
 import * as slotData from '../../../src/loot/slotData';
 import * as cloud from '../../../src/loot/cloud';
-import { isReadying, readyingLabel } from '../../../src/game/warm';
+import { chill, isReadying, markWarm, readyingLabel } from '../../../src/game/warm';
 import { openSaves } from '../../../src/ui/saves';
 import { enterRoom } from '../../../src/game/rooms';
 import { homeDecor } from '../../../src/world/homeDecor';
@@ -123,6 +126,66 @@ export function cloudPlay({ tag, drop = '' }: { tag: string; drop?: string }): v
   }
   G.profile.stash.push({ ...structuredClone(worn), id: tag });
   saveProfile(G.profile);
+}
+
+/** what a save slot's pick may wait for (`useSlot` in src/main.ts) */
+const SLOT_NEEDS = ['heroes', 'fight'] as const;
+/** the key slot 2's hero has nothing on, so his keys are told from slot 1's */
+const BARE_KEY = SKILL_KEYS[2];
+/** the hero in play as the device was last made cold (`cloudCold`) */
+let heroBefore: typeof G.player | null = null;
+
+/** The other heroes' programs and the fight's cold again, as on a slow device's first minutes, and the hero in play
+ *  noted: what waits for them waits till `cloudWarmAgain`. */
+export function cloudCold(): void {
+  for (const need of SLOT_NEEDS) chill(need);
+  heroBefore = G.player;
+}
+
+/** Those programs warm again. */
+export function cloudWarmAgain(): void {
+  for (const need of SLOT_NEEDS) markWarm(need);
+}
+
+/** `slot`'s hero of the class in play given keys of his own, one of them bare. `lastClass`: the class the slot was
+ *  last played with, if another (a canary's: its pick then waits for that hero's programs). */
+export function cloudOwnKeys({ slot, lastClass = '' }: { slot: number; lastClass?: string }): void {
+  const { cls } = G.player;
+  const stored = peekProfile(cls.id, slot);
+  if (!stored) throw new Error(`lab: cloud: slot ${slot} has no ${cls.id} to give keys to`);
+  const gear = gearOf(cls, stored.equipped);
+  const style = weaponStyle(cls, gear);
+  const keys = { ...loadLoadout(cls, gear, slot), [BARE_KEY]: null };
+  const entry = `last-stand-loadout-${cls.id}${style ? `-${style}` : ''}`;
+  writeHero(cls.id, slot, { ...readHero(cls.id, slot), [entry]: JSON.stringify(keys) });
+  if (lastClass) saveClassOf(slot, lastClass);
+}
+
+/** The class `slot` was last played with, written as the lobby's pick writes it. */
+function saveClassOf(slot: number, classId: string): void {
+  writeCookie(saveKey(CLASS_ENTRY, slot), classId);
+}
+
+/** How the slot in play is played since the device was made cold (`cloudCold`). */
+export interface SlotPlay {
+  slot: number;
+  /** what the lobby's loading bar says it readies, '' with nothing waiting */
+  readying: string;
+  /** the hero is the one there was, not one built since */
+  sameHero: boolean;
+  /** nothing on the key slot 2's hero has bare */
+  bareKey: boolean;
+  tags: string[];
+}
+
+export function cloudSlotPlay(): SlotPlay {
+  return {
+    slot: saveSlot(),
+    readying: cloudReadying(),
+    sameHero: G.player === heroBefore,
+    bareKey: G.player.loadout[BARE_KEY] === null,
+    tags: tagsOf(G.profile).sort(),
+  };
 }
 
 /** the sync's pace (src/loot/cloudPace.ts), where the commit has it */

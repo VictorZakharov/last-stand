@@ -4,6 +4,9 @@
 // each hero told apart by the tags of his stash's items (page/cloud.ts), and every scenario is held to what each
 // device and the service hold after it:
 //   link     A makes an account and chooses slot 2 as the cloud save: slots 1 and 2 swap, the service holds slot 2's
+//            (with `--class mage`, the class on show, it's held to what `slots` is too)
+//   slots    A plays slot 2, then slot 1 again, the other heroes' and the fight's programs cold: each at once, by the
+//            hero already on show (each waited under the loading bar, then built him anew, #576)
 //   download B signs in by A's code with every slot full: the dialog names the slot lost before anything changes;
 //            confirmed, slot 1 holds the cloud's heroes and the others shift along, the last one gone
 //   scenes   A's first Crypt run and the Trials' key scene, B's first Thornwood run and the ruins' waking, each play
@@ -20,8 +23,9 @@
 //   expired  B's session refused (401) as it syncs: it is signed out, and the lobby says so (on the save slots
 //            screen's bar alone, a player who never opened it played on unsynced)
 // The screen is pictured signed out, signed in and in each dialog at a phone's, a tablet's and desktops' sizes
-// (`out/cloud`). `--canary` drops the mage's items from every copy of him B downloads (`download` must fail), the
-// scenes seen from B's `shared` (`scenes` must) and A's change from the hero B plays after its reboot (`reboot` must).
+// (`out/cloud`). `--canary` has slot 2 last played with another class (`slots` must fail), drops the mage's items from
+// every copy of him B downloads (`download` must), the scenes seen from B's `shared` (`scenes` must) and A's change
+// from the hero B plays after its reboot (`reboot` must).
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -45,7 +49,7 @@ const REFUSED_SESSION = 'status of 401 (Unauthorized)';
 
 /** Each scenario's name, in the order they run (each builds on the ones before it). */
 export const CLOUD_SCENARIOS = [
-  'link', 'download', 'scenes', 'conflict', 'merge', 'reboot', 'house', 'closed', 'expired',
+  'link', 'slots', 'download', 'scenes', 'conflict', 'merge', 'reboot', 'house', 'closed', 'expired',
 ];
 
 /** the curios the house scenarios buy, and the spots they're set out on */
@@ -61,8 +65,8 @@ const TOAST_SCREENS = [
   { name: '844x390', width: 844, height: 390, ratio: 3 },
 ];
 
-/** The scenarios a canary run plays: the three it plants a fault in, and the one they build on. */
-const CANARY_SCENARIOS = ['link', 'download', 'scenes', 'reboot'];
+/** The scenarios a canary run plays: the four it plants a fault in, and the one they build on. */
+const CANARY_SCENARIOS = ['link', 'slots', 'download', 'scenes', 'reboot'];
 
 /** A device's slots as a line: `1: mage[A2-mage] warrior[A2-warrior] | 2: ... | 3: empty`. */
 export function slotsText(slots) {
@@ -123,10 +127,11 @@ export async function runCloud(side, { canary = false, pictures = true } = {}) {
 async function runScenarios(run) {
   const lines = [];
   const problems = [];
-  const steps = { link, download, scenes, conflict, merge, reboot, house, closed, expired };
+  const steps = { link, slots, download, scenes, conflict, merge, reboot, house, closed, expired };
   const results = {};
   for (const name of CLOUD_SCENARIOS) {
-    // (the canary plants a fault in the download, the scenes and the reboot: the scenarios between need the download whole)
+    // (the canary plants a fault in the slots, the download, the scenes and the reboot: the scenarios between need the
+    // download whole)
     if (run.canary && !CANARY_SCENARIOS.includes(name)) continue;
     let result;
     try {
@@ -144,6 +149,7 @@ async function runScenarios(run) {
   if (!run.canary) return { text: lines.join('\n'), problems };
   // (each plant must fail its scenario, and a plant gone unseen is the only problem the command reports then)
   const canaries = [
+    { name: 'slots', what: 'slot 2 last played with another class, whose programs are cold' },
     { name: 'download', what: 'the mage\'s items dropped from B\'s download' },
     { name: 'scenes', what: 'the scenes seen dropped from B\'s downloads' },
     { name: 'reboot', what: 'A\'s change dropped from the hero B plays after its slow boot' },
@@ -189,8 +195,16 @@ async function link(run) {
   const asked = await a.until((state) => state.dialog.open, 'asked which save goes to the cloud');
   expect(problems, 'the dialog after the new account', asked.dialog.title, 'Which save goes to the cloud?');
   await shoot(run, a, 'choose');
+  // (slot 2 holds a mage: played at once as the cloud save where a mage is on show, `lab cloud --class mage`)
+  const mageOnShow = (await a.call('cloudInPlay')).classId === 'mage';
+  if (mageOnShow) await a.call('cloudCold');
   await a.click('#cloud-dialog .cd-slot[data-slot="2"]');
   const synced = await a.until((state) => state.linked && state.status === 'synced', 'synced slot 1 as the cloud save');
+  if (mageOnShow) {
+    const played = await a.call('cloudSlotPlay');
+    problems.push(...slotFaults('the save made the cloud\'s', played, { slot: 1, tags: ['A2-mage'] }));
+    await a.call('cloudWarmAgain');
+  }
   expect(problems, 'A authenticates with its passkey', synced.identity.session?.via, 'passkey');
   expect(problems, 'A has a linked passkey', synced.identity.passkey, true);
   const slots = await a.slots();
@@ -203,6 +217,51 @@ async function link(run) {
   await accountMenu(run, problems);
   const lines = [`A's slots: ${slotsText(slots)}`, `the service holds ${kept} (${Object.keys(save).join(', ')})`];
   return { lines, problems };
+}
+
+/**
+ * `slots` (#576): A plays its slot 2, then slot 1 again, each holding a hero of the class on show, with the other
+ * heroes' programs and the fight's still cold, as in a slow device's first minutes. Each is played at once, with his
+ * slot's gear and keys and nothing under the loading bar, by the hero already standing there. `--canary` has slot 2
+ * last played with another class: its pick must wait, and that must be caught.
+ */
+async function slots(run) {
+  const { a } = run;
+  const problems = [];
+  const lines = [];
+  await a.call('cloudOwnKeys', { slot: 2, lastClass: run.canary ? 'ranger' : '' });
+  await a.call('cloudCold');
+  const picks = [{ slot: 2, tags: ['A1-mage'], bareKey: true }, { slot: 1, tags: ['A2-mage'], bareKey: false }];
+  for (const wanted of picks) {
+    await pickSlot(a, wanted.slot);
+    const played = await a.call('cloudSlotPlay');
+    problems.push(...slotFaults(`slot ${wanted.slot} picked`, played, wanted));
+    lines.push(`slot ${wanted.slot} picked: slot ${played.slot} plays mage[${played.tags.join(',')}]`
+      + `${played.readying ? `, the lobby "${played.readying}"` : ' at once'}`);
+    if (run.canary) break;
+  }
+  await a.call('cloudWarmAgain');
+  // (the canary's pick goes ahead now they're warm: back to slot 1's mage, as the next scenarios find A)
+  if (run.canary) await pickSlot(a, 1);
+  await openSaves(a);
+  return { lines, problems };
+}
+
+/** Plays `slot` by its button on the save slots screen, opened if it isn't. */
+async function pickSlot(device, slot) {
+  if (!(await device.state()).savesOpen) await openSaves(device);
+  await device.click(`#saves .sv-pane[data-slot="${slot}"] .sv-play`);
+}
+
+/** What's wrong with how a slot whose hero is of the class on show is played (page/cloud.ts `SlotPlay`). */
+export function slotFaults(what, played, { slot, tags, bareKey }) {
+  const problems = [];
+  if (played.readying) problems.push(`${what}: it waits, the lobby "${played.readying}"`);
+  expect(problems, `${what}: the slot in play`, played.slot, slot);
+  expect(problems, `${what}: his items`, played.tags.join(','), tags.join(','));
+  if (!played.sameHero) problems.push(`${what}: the hero on show was built again`);
+  if (bareKey !== undefined) expect(problems, `${what}: slot 2's bare key`, played.bareKey, bareKey);
+  return problems;
 }
 
 /** The bar's Account dropdown on A: opened by its button, pictured, and closed by a click elsewhere on the screen,

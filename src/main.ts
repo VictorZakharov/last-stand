@@ -155,7 +155,7 @@ import { syncHeroesAsOne } from './entities/models/heroAsOne';
 import { anySheetDeferred, labelsWaiting } from './ui/kit/kitCounts';
 import { treesUnfinished } from './ui/kit/sheet';
 import { sendPainted } from './ui/overlay/atlas';
-import { hurry, isAllWarm, isReadying, isWarming, warmingNote, whenWarm } from './game/warm';
+import { hurry, isAllWarm, isReadying, isWarming, warmingNote, whenWarm, type Need } from './game/warm';
 import { warmWaiting } from './game/warmWaiting';
 import { initReadying, isJoining, joiningShare, READYING, settleReadying, showDuelWait, showJoining } from './ui/readying';
 import {
@@ -418,7 +418,7 @@ async function boot() {
   initQuestTracker();
   initCrestBlow();
   initHeroSelect({ choose: chooseHero, closed: heroSelectClosed });
-  const useSlot = whenWarm(['fight', 'heroes'], switchSaveSlot, READYING.slot);
+  const useSlot = whenWarm(slotNeeds, switchSaveSlot, READYING.slot);
   initSaves({ use: useSlot });
   // cloud saves (loot/cloud.ts): slot 1 kept for every device; a download rebuilds slot 1's hero in the lobby
   initCloud({
@@ -1321,18 +1321,46 @@ function heroSelectClosed() {
   enterPendingRoom();
 }
 
-/** Lobby save slot pick (or the slot in play erased): the slot's last hero, or in an empty slot a
- *  fresh one of the class on show. */
+/** What must be warm before save slot `n` is played: nothing where its hero is of the class on show, his programs the
+ *  lobby's own, or the fight's and the other heroes' programs. */
+const slotNeeds = (n: number): Need[] => {
+  const shown = G.player.cls.id;
+  return savedClass(shown, n) === shown ? [] : ['fight', 'heroes'];
+};
+
+/** Lobby save slot pick (or the slot in play erased, or moved by the cloud save): the slot's last hero, or in an empty
+ *  slot a fresh one of the class on show. One of the class on show takes the slot's gear, look and keys where he
+ *  stands. */
 function switchSaveSlot(n: number) {
   if (G.mode !== 'menu' || tradeBusy()) return;
   setSaveSlot(n);
   const id = savedClass(G.player.cls.id);
   chooseLooks(n, id);
   saveClass(id);
-  swapHero(id);
+  reloadHeroInPlace(id);
   heroSelectSlotSwitched(id);   // switched from over the hero selection screen: its hall on the slot's heroes
   renderMenu();
   sendLobbyChoice();   // its records set the starting wave
+}
+
+/**
+ * The hero of `id` as his save in the slot in play has him now. The class on show in the look he wears takes the save's
+ * gear, stats, hair and keys where he stands (a rebuild held the page some 170 ms, P0XN-9J38): nothing compiles, so
+ * nothing need be warm. Another class or look is built (`swapHero`).
+ */
+function reloadHeroInPlace(id: string): void {
+  const next = loadProfile(id);
+  const want = profileLook(next);
+  if (G.player.cls.id !== id || G.player.heroLook.preset !== want.preset) {
+    swapHero(id);
+    return;
+  }
+  G.profile = next;
+  // (his keys are kept by weapon style: with his weapons held as before he kept the old ones, and the next key bound
+  // wrote them over those that came down)
+  G.player.readKeysAgain();
+  if (G.player.heroLook.hair !== want.hair) G.player.setHair(want.hair);
+  profileChanged();
 }
 
 /**
@@ -1343,20 +1371,6 @@ function switchSaveSlot(n: number) {
  * the cloud's change was lost on this device and then in the cloud (#556). Another class to play (the class last
  * played came down) still waits for its programs.
  */
-function reloadHeroInPlace(id: string): void {
-  const next = loadProfile(id);
-  const want = profileLook(next);
-  if (G.player.cls.id !== id || G.player.heroLook.preset !== want.preset) {
-    swapHero(id);
-    return;
-  }
-  // Same class and head preset: refresh profile, hair, equipped gear visuals, and stats without
-  // synchronously disposing and rebuilding the 3D hero (~170 ms stall right after boot in P0XN-9J38).
-  G.profile = next;
-  if (G.player.heroLook.hair !== want.hair) G.player.setHair(want.hair);
-  profileChanged();
-}
-
 function cloudCameDown(classes: string[], useSlot: (n: number) => void): void {
   const playing = G.player.cls.id;
   if (classes.includes(playing)) {

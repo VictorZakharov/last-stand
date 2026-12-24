@@ -5,7 +5,8 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 /** `lab cloud`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
 export default {
   summary: 'cloud saves end to end, two devices each with a passkey against a saves service of the lab\'s own (an '
-    + 'account made and slot 2 chosen as the cloud save, a second device signed in by a code with every slot full, a '
+    + 'account made and slot 2 chosen as the cloud save, a slot of the class on show played at once with the other '
+    + 'heroes cold (#576), a second device signed in by a code with every slot full, a '
     + 'scene played once for the save across both devices and once a save slot (a battleground\'s first visit, a '
     + 'Trials\' scene), a '
     + 'hero changed on both while one was offline, different heroes changed on each, the second device opened again '
@@ -14,7 +15,8 @@ export default {
     + 'page closed within a second of a change (sent as it leaves), and a session refused (401) said on a card in '
     + 'the lobby: each device\'s '
     + 'slots and the service\'s save read back; the bar and dialogs pictured within the window at desktops\', a '
-    + 'tablet\'s and a phone\'s sizes, `out/cloud`; `--canary` drops an item from a download, the scenes seen from '
+    + 'tablet\'s and a phone\'s sizes, `out/cloud`; `--canary` has slot 2 played by '
+    + 'another class, drops an item from a download, the scenes seen from '
     + 'the second device\'s downloads, and the cloud\'s change from the hero played after the reboot)',
   variants: {
     '--google': 'real sign-in controls/window and lightweight callback, with local OAuth replies: no game reload, one '
@@ -22,7 +24,9 @@ export default {
   },
   help: 'cloud saves end to end: two devices, each with a passkey of its own, on the save slots screen\'s cloud bar '
     + 'and dialogs against a saves service of the lab\'s own (server/saves): an account made and slot 2 chosen as the '
-    + 'cloud save, a second device signed in by a code with every slot full (the slot lost named before anything '
+    + 'cloud save, slot 2 and slot 1 played in turn with the other heroes\' and the fight\'s programs cold (each at '
+    + 'once, by the hero on show, with that slot\'s gear and keys, #576), a second device '
+    + 'signed in by a code with every slot full (the slot lost named before anything '
     + 'changes), a hero changed on both while one was offline (asked, the cloud\'s kept, the other copy lost or '
     + 'moved to a free slot as the dialog said), different heroes changed on each (no question, both kept), the '
     + 'second device opened again cold with a change waiting in the cloud and its play saved before its warm-up '
@@ -38,7 +42,8 @@ export default {
     pictures: { kind: 'switch', help: 'picture the screen at each moment (=false: the checks alone)' },
     canary: {
       kind: 'switch',
-      help: 'the mage\'s items dropped from the second device\'s download, the scenes seen dropped from its '
+      help: 'slot 2 last played with another class, the mage\'s items dropped from the '
+        + 'second device\'s download, the scenes seen dropped from its '
         + 'downloads, and the cloud\'s change from the hero it plays after its reboot: each caught',
     },
     ...COMMON_OPTIONS,

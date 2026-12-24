@@ -288,9 +288,9 @@ export function resetProfile(classId: string): Profile {
   return p;
 }
 
-/** The class picked last time in the lobby, in the save slot in use (cookie). */
-export function savedClass(fallback = DEFAULT_CLASS): string {
-  const id = readCookie(saveKey(CLASS_COOKIE));
+/** The class picked last time in the lobby, in save slot `slot` (the one in use by default; a cookie). */
+export function savedClass(fallback = DEFAULT_CLASS, slot = saveSlot()): string {
+  const id = readCookie(saveKey(CLASS_COOKIE, slot));
   return id && Object.hasOwn(CLASSES, id) ? id : fallback;
 }
 
