@@ -2,8 +2,8 @@
 // holds and lets go of the hero's own skill keys, aims and walks, and `Player.handleInput` reads them as it reads a
 // player's (`BrainKeys`), so the hero casts by the same rules: his cooldowns, his energy, his skills' own aims. Run
 // on the game that simulates the fight alone. Its level says how well it plays: how quickly it decides, how far its
-// aim strays and leads, how often it uses more than its first skill, whether it keeps its distance, strafes, drinks
-// a draught, raises a partner and picks its foe.
+// aim strays and leads, how often it uses more than its first skill, whether it keeps its distance, strafes, raises
+// a partner and picks its foe, and how low on Health it breaks off to drink a draught.
 import { G } from '../state';
 import { HeroAim } from './heroAim';
 import { HeroFeet } from './heroFeet';
@@ -54,6 +54,10 @@ export class HeroBrain {
   /** till when its aim stays where a skill put it (a dash away, a heal at his feet) */
   private aimHeldUntil = 0;
 
+  /** whether he's low on Health and getting away: no more fighting than what has caught him asks for, till he's
+   *  healed (`AI_HERO.retreat`) */
+  private low = false;
+
   constructor(readonly hero: Player, readonly level: AiLevel, private readonly rand: () => number) {
     this.aim = new HeroAim(level, rand);
     this.sight = new HeroSight(hero);
@@ -87,8 +91,13 @@ export class HeroBrain {
       this.thinkIn = this.level.think * (0.8 + this.rand() * 0.4);
       this.decide();
     }
-    if (this.raiseDowned()) return;
+    if (!this.low && this.raiseDowned()) return;
     this.follow(dt);
+    if (this.low) {
+      this.feet.retreat();
+      this.recover();
+      return;
+    }
     this.feet.walk(this.foe, this.melee());
     this.strike();
   }
@@ -101,6 +110,7 @@ export class HeroBrain {
   // --- deciding -------------------------------------------------------------------------------------------------
   /** A decision: the foe to fight, where its aim strays, and a skill beyond the first if one is of use now. */
   private decide(): void {
+    this.minds();
     this.foe = this.pickFoe();
     this.aim.roll();
     this.aimSwing();
@@ -109,7 +119,21 @@ export class HeroBrain {
     this.feet.decide(this.melee());
     // (a skill goes off between shots and blows, when no key is held: `strike`)
     if (this.rand() < this.level.skills) this.skillWanted = true;
-    else this.drinkIfLow();
+  }
+
+  /** Whether he's low on Health now: from under his level's share of it till he has a good deal more, or he'd turn back
+   *  at the first drop healed. What he had in hand is let go as he breaks off. */
+  private minds(): void {
+    const { heals } = this.level;
+    const { back, most } = AI_HERO.retreat;
+    const life = this.hero.life / this.hero.stats.maxLife;
+    const was = this.low;
+    this.low = life < (was ? Math.min(most, heals + back) : heals);
+    if (this.low && !was) {
+      this.letAll();
+      this.skillWanted = false;
+    }
+    if (this.low) this.feet.decideRetreat();
   }
 
   /** Where a melee hero at a level that picks swings: his blow's way that strikes the most foes. */
@@ -206,7 +230,7 @@ export class HeroBrain {
       const use = useOf(skill.def);
       const life = p.life / p.stats.maxLife;
       const wanted =
-        use === 'drink' ? life < this.level.heals
+        use === 'drink' ? false // (his own time for it: `recover`)
         : use === 'heal' ? life < 0.55
         : use === 'guard' ? this.level.picks && life < AI_HERO.guardBelow && this.sight.blowSeenComing()
         : use === 'buff' ? near >= 2 || (!!foe && d < rangeOf(p.skillAt('mouse0')?.def ?? skill.def))
@@ -215,8 +239,8 @@ export class HeroBrain {
       if (!wanted) continue;
       // (a dash away from the foe for a ranged hero, at it for a melee one; a heal at his own feet)
       if (use === 'dash' && !melee && foe) this.aimAway(foe);
-      if (use === 'heal' || use === 'drink') this.keys.aimAt(p.pos, null);
-      if ((use === 'dash' && !melee) || use === 'heal' || use === 'drink') this.aimHeldUntil = G.time + 0.3;
+      if (use === 'heal') this.keys.aimAt(p.pos, null);
+      if ((use === 'dash' && !melee) || use === 'heal') this.aimHeldUntil = G.time + 0.3;
       // (a guard held through the blow it was raised for, never a while on: it covers his front alone, and slows him)
       this.press(key, use === 'guard' ? AI_HERO.guardFor : holdFor(skill.def, p.haste, this.rand, this.level));
       this.triedAt.set(key, G.time);
@@ -227,16 +251,52 @@ export class HeroBrain {
     }
   }
 
-  /** A draught drunk when his health is low, whatever the level's use of skills. */
-  private drinkIfLow(): void {
-    const p = this.hero;
-    if (p.life / p.stats.maxLife >= this.level.heals) return;
-    for (const key of SKILL_KEYS) {
-      const skill = p.skillAt(key);
-      if (!skill || useOf(skill.def) !== 'drink' || !this.ready(skill)) continue;
-      this.press(key, 0.12);
+  /** Low on Health, as he gets away: a draught as soon as his hands are free (pressed in a blow it was refused, and he
+   *  fought on without it), else a dash off from foes near him, else a blow or a shot for what he can't get away from
+   *  or has room to shoot. */
+  private recover(): void {
+    if (this.held.size > 0 || this.busy()) return;
+    const drink = this.readyFor((skill) => useOf(skill.def) === 'drink');
+    if (drink) {
+      this.press(drink, 0.12);
       return;
     }
+    const near = this.sight.nearestFoe();
+    const away = this.feet.away;
+    if (away && near < AI_HERO.tooNear) {
+      // (what draws the foes off him, left where he stands: they gather round it, not him)
+      const lure = this.readyFor((skill) => !!skill.def.lures);
+      if (lure) {
+        this.keys.aimAt(this.hero.pos, null);
+        this.aimHeldUntil = G.time + 0.3;
+        this.press(lure, 0.12);
+        this.triedAt.set(lure, G.time);
+        return;
+      }
+      // (a blink, or a charge: whatever takes him off)
+      const dash = this.readyFor((skill) => !!skill.impl.dashes);
+      if (dash) {
+        const { pos } = this.hero;
+        const far = AI_HERO.keeps;
+        this.keys.aimAt({ x: pos.x + away.x * far, z: pos.z + away.z * far }, null);
+        this.aimHeldUntil = G.time + 0.3;
+        this.press(dash, 0.12);
+        this.triedAt.set(dash, G.time);
+        return;
+      }
+    }
+    this.skillWanted = false;
+    if (this.melee() || near > AI_HERO.tooNear || near < AI_HERO.retreat.caught) this.strike();
+  }
+
+  /** The key of a skill `fits` takes that can be cast now, and wasn't tried a moment ago. */
+  private readyFor(fits: (skill: KnownSkill) => boolean): SkillKey | null {
+    for (const key of SKILL_KEYS) {
+      const skill = this.hero.skillAt(key);
+      if (!skill || !fits(skill) || !this.ready(skill) || this.letGo.has(key)) continue;
+      if (G.time - (this.triedAt.get(key) ?? -Infinity) >= AI_HERO.retryAfter) return key;
+    }
+    return null;
   }
 
   /** The keys beyond the first, their skills' cooldowns the longest first. */
@@ -375,7 +435,8 @@ export class HeroBrain {
     this.held.delete(key);
     this.letGo.add(key);
   }
-  /** Its aim turned from the foe (a dash away). */
+  /** Its aim turned from the foe (a dash away; one low on Health goes by his clearest way instead, `recover`: taken
+   *  here too, it cost an Expert mage some 800 a round of his trade). */
   private aimAway(foe: Enemy): void {
     const p = this.hero;
     this.keys.aimAt({ x: p.pos.x * 2 - foe.pos.x, z: p.pos.z * 2 - foe.pos.z }, null);

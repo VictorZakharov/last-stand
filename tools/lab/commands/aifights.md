@@ -18,6 +18,15 @@ its jobs shared among worker threads by `aiFightsShared.mjs`):
 - `--parts hard` (`--without`, `--settings a,b`): what each of a level's settings is worth, as `aiheroes --parts`.
 - `--detail`: what each hero cast, struck, walked, and what each thing he did dealt and lost a second.
 
+**`--mortal`: his Health really lost** (`headless/aiStand.ts`). The ranked fights hold it at its most, so what a hero
+does once low is never seen there, and none noticed that every level fought where it stood till it fell (from the owner:
+"AI as character fights to death, he's supposed to retreat and heal up when low on health"). Each level stands against
+the ring as of wave 20 for 60 s at most, beside the same brain with `heals` 0, which never minds his Health. A line each:
+the stands outlived, how long he lived, the times he fell under his level's share of Health, the draughts he drank, and
+how far the nearest foe was while low and the share of that time one was within 2.5 m. Over a hero's levels together he
+must outlive more stands than the one who fights to the death, have the foes on him less while low, and drink.
+One deal by default. `--canary` plays both sides to the death, which must be caught.
+
 Problems: what `aiheroes` holds a level to (over fewer than three deals, only that no level stands clearly under the one
 below), and, with more than one hero, a hero who trades under a third of what the
 strongest does at his level (`LEAST_OF_STRONGEST` in `page/aiHeroRank.ts`). `--canary` plays every level with Medium's

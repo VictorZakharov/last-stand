@@ -104,6 +104,31 @@ function partsRead(heroes, brains, played, fights) {
   return { lines, problems: [] };
 }
 
+/** `--mortal`: each level's stands by its own brain beside one who fights to the death (the canary: both do). */
+async function playMortal(options, fights, file, workers) {
+  const heroes = options.classes ?? HEROES;
+  const levels = options.levels ?? LEVELS;
+  const { brain: set, shared } = settingsOf(options.set, fights);
+  const own = options.canary ? fights.TO_THE_DEATH : set;
+  const kinds = heroes.flatMap((hero) => levels.flatMap((level) =>
+    [own, fights.TO_THE_DEATH].map((brain) => ({ hero, level, brain }))));
+  const deals = dealsOf(options, 1);
+  const jobs = kinds.flatMap((kind) =>
+    deals.map((deal) => ({ ...kind, deal, shared, mortal: true, rounds: options.rounds })));
+  const { playShared } = await import('../../headless/aiFightsShared.mjs');
+  const results = await playShared(file, jobs, workers);
+  const stands = kinds.map((_, index) => results.slice(index * deals.length, (index + 1) * deals.length).flat());
+  const read = heroes.map((hero, at) => fights.standsRead(hero, levels.map((level, index) => {
+    const first = (at * levels.length + index) * 2;
+    return { level, own: stands[first], other: stands[first + 1] };
+  })));
+  return { lines: read.flatMap(({ lines }) => lines), problems: read.flatMap(({ problems }) => problems) };
+}
+
+/** The deals played: `--deals` of them (`usual` by default) from `--deal` on. */
+const dealsOf = (options, usual) =>
+  Array.from({ length: options.deals ?? usual }, (_, index) => (options.deal ?? 0) + index);
+
 /** `play` given the fights built for Node in a folder of this run's own, taken away as it ends. */
 async function withFightsBuilt(play) {
   // (imported as it runs: the command line reads every command's module on each run)
@@ -114,6 +139,17 @@ async function withFightsBuilt(play) {
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
+}
+
+/** The exit code of a run with `problems`, said; with --canary one of them must say `sign`, or `missed` is what passed. */
+function judged({ canary }, problems, sign, missed) {
+  if (!canary) {
+    for (const problem of problems) console.log(`FAILED: ${problem}`);
+    return problems.length ? 1 : 0;
+  }
+  const caught = problems.find((problem) => problem.includes(sign));
+  console.log(caught ? `canary caught: ${caught}` : `FAILED: canary: ${missed}`);
+  return caught ? 0 : 1;
 }
 
 /** `lab aifights`, run by the command line itself: the fights built for Node, no browser, no lab server. */
@@ -147,19 +183,29 @@ export default {
     without: { kind: 'switch', help: 'with --parts: the level itself, one setting at a time put back to the lower\'s' },
     settings: { kind: 'list', usage: 'skills,picks', help: 'with --parts: these settings alone' },
     detail: { kind: 'switch', help: 'what each hero cast, struck and did at each level' },
+    mortal: {
+      kind: 'switch',
+      help: 'his Health really lost: each level beside one who fights to the death (does he get away, drink, live?)',
+    },
     workers: { kind: 'number', usage: 'n', help: `the threads the rounds are shared among (${WORKERS} at most)` },
-    canary: { kind: 'switch', help: 'every level played with Medium\'s brain: the ranking must catch it' },
+    canary: { kind: 'switch', help: 'one brain at every level (with --mortal, one that never minds his Health): must be caught' },
   },
   run: (options) => withFightsBuilt(async (file) => {
     const began = performance.now();
     const { playShared } = await import('../../headless/aiFightsShared.mjs');
     const fights = await import(pathToFileURL(file).href);
+    const workers = options.workers ?? Math.min(WORKERS, Math.ceil(availableParallelism() / 2));
+    if (options.mortal) {
+      const { lines, problems } = await playMortal(options, fights, file, workers);
+      console.log(lines.join('\n'));
+      console.log(`(${((performance.now() - began) / 1000).toFixed(1)} s)`);
+      return judged(options, problems, 'fights to the death', 'a hero who fights to the death passed');
+    }
     const heroes = options.classes ?? HEROES;
     const brains = brainsOf(options, fights);
-    const deals = Array.from({ length: options.deals ?? DEALS }, (_, index) => (options.deal ?? 0) + index);
+    const deals = dealsOf(options, DEALS);
     const jobs = heroes.flatMap((hero) => brains.flatMap(({ name, level, brain, shared }) =>
       deals.map((deal) => ({ key: `${hero} ${name}`, hero, level, brain, deal, shared, rounds: options.rounds }))));
-    const workers = options.workers ?? Math.min(WORKERS, Math.ceil(availableParallelism() / 2));
     const results = await playShared(file, jobs, workers);
     const played = new Map();
     for (const [index, { key }] of jobs.entries()) played.set(key, [...played.get(key) ?? [], ...results[index]]);
@@ -167,12 +213,6 @@ export default {
       : levelsRead(heroes, brains, played, Boolean(options.detail), fights);
     console.log(lines.join('\n'));
     console.log(`(${((performance.now() - began) / 1000).toFixed(1)} s)`);
-    if (!options.canary) {
-      for (const problem of problems) console.log(`FAILED: ${problem}`);
-      return problems.length ? 1 : 0;
-    }
-    const caught = problems.find((problem) => problem.includes('out of order'));
-    console.log(caught ? `canary caught: ${caught}` : 'FAILED: canary: the levels ranked with one brain');
-    return caught ? 0 : 1;
+    return judged(options, problems, 'out of order', 'the levels ranked with one brain');
   }),
 };

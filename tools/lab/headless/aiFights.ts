@@ -13,6 +13,7 @@ import { AI_HERO, AI_LEVELS, type AiLevel, type AiLevelId } from '../../../src/d
 import { isTwoHanded, makeItem } from '../../../src/loot/items';
 import { mulberry } from '../../../src/util';
 import { fight, roundsOf, type FightStage, type Fought } from '../page/aiHeroFight';
+import { stand, type MortalStage, type Stood } from './aiStand';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { Item } from '../../../src/types';
 
@@ -26,6 +27,8 @@ export interface FightJob {
   shared?: Record<string, unknown>;
   deal?: number;
   rounds?: number;
+  /** his Health really lost: a stand (aiStand.ts) */
+  mortal?: boolean;
 }
 
 /** where the hero stands, as on the page (../page/aiHeroes.ts) */
@@ -52,17 +55,19 @@ function starterGear(classId: string): Partial<Record<string, Item>> {
 }
 
 /** The fight in Node as the rounds' stage: a hero of `classId` built afresh for each. */
-function nodeStage(classId: string): FightStage {
+function nodeStage(classId: string): MortalStage {
   const game = fightState();
   const kept = new Set<Enemy>();
   let hero: Player | null = null;
-  /** The run held before its first wave, and his Health at its most (`holdTheWave` and `keepHeroUp` in page/lab.ts). */
+  let held = true;
+  /** The run held before its first wave, and his Health at its most (`holdTheWave` and `keepHeroUp` in page/lab.ts),
+   *  but in a stand. */
   const hold = (): void => {
     const run = game.run!;
     run.queue = [];
     run.phase = 'countdown';
     run.timer = Infinity;
-    if (hero) hero.life = hero.stats.maxLife;
+    if (hero && held) hero.life = hero.stats.maxLife;
   };
   const step: FightStage['step'] = async (count, before, after) => {
     for (let frame = 0; frame < count; frame++) {
@@ -103,11 +108,15 @@ function nodeStage(classId: string): FightStage {
     seed: (seed) => {
       Math.random = mulberry(seed);
     },
+    holdHealth: (on) => {
+      held = on;
+    },
   };
 }
 
 // (the command line reads the fights by the page's own rules: it can import the built file alone)
 export { AI_HERO, AI_LEVEL_ORDER, AI_LEVELS } from '../../../src/data/aiHeroes';
+export { standsRead, TO_THE_DEATH } from './aiStand';
 export {
   evenOf, gainOf, gainSaid, lineOf, partsBetween, problemsOf, rankOf, together, tradeOf,
 } from '../page/aiHeroRank';
@@ -116,16 +125,23 @@ export {
 const SHARED = { ...AI_HERO };
 let opened = false;
 
-/** A job's rounds played, one after another. */
-export async function playJob({ hero, level, brain, shared, deal, rounds }: FightJob): Promise<Fought[]> {
+/** A job's rounds played, one after another: ranked fights, or stands where it's `mortal`. */
+export async function playJob(job: FightJob): Promise<Fought[] | Stood[]> {
+  const { hero, level, brain, shared, deal, rounds, mortal } = job;
   if (!opened) openFight('crypt', ARENA_SEED, []);
   if (!opened) beginWaves(1);
   opened = true;
   Object.assign(AI_HERO, SHARED, shared);
   const stage = nodeStage(hero);
+  const played: AiLevel = { ...AI_LEVELS[level], ...brain };
+  if (mortal) {
+    const stands: Stood[] = [];
+    for (const round of roundsOf(deal, rounds)) stands.push(await stand(stage, START, level, played, round));
+    return stands;
+  }
   const fights: Fought[] = [];
   for (const round of roundsOf(deal, rounds)) {
-    fights.push(await fight(stage, START, level, { ...AI_LEVELS[level], ...brain }, round, null));
+    fights.push(await fight(stage, START, level, played, round, null));
   }
   return fights;
 }

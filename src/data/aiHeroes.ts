@@ -30,7 +30,7 @@ export interface AiLevel {
   crowd: number;
   /** whether it steps aside while it fights, harder to strike (strafing) */
   strafe: boolean;
-  /** its share of health under which it drinks a draught (0: never) */
+  /** its share of Health under which it breaks off, gets away and drinks a draught (0: never) */
   heals: number;
   /** how far its loose of a drawn shot wanders from the full draw, a share of the draw (early: a weaker shot; late:
    *  time lost), as a player's timing does */
@@ -49,7 +49,7 @@ export interface AiLevel {
 export const AI_LEVELS: Record<AiLevelId, AiLevel> = {
   easy: {
     label: 'Easy', says: 'Slow to react, often misses', think: 0.6, miss: 1.5, heads: 0.1, lead: 0.3, track: 4, skills: 0.25,
-    spacing: false, crowd: 0, strafe: false, heals: 0.2, timing: 0.35, raises: false, lines: false, picks: false, gear: 'common',
+    spacing: false, crowd: 0, strafe: false, heals: 0.35, timing: 0.35, raises: false, lines: false, picks: false, gear: 'common',
   },
   expert: {
     label: 'Expert', says: 'Quick, deadly, uses everything', think: 0.12, miss: 0.15, heads: 1, lead: 1, track: 14, skills: 0.85,
@@ -57,11 +57,11 @@ export const AI_LEVELS: Record<AiLevelId, AiLevel> = {
   },
   hard: {
     label: 'Hard', says: 'Keeps its distance, rarely misses', think: 0.3, miss: 0.7, heads: 0.5, lead: 0.8, track: 8, skills: 0.55,
-    spacing: true, crowd: 0.5, strafe: true, heals: 0.4, timing: 0.1, raises: true, lines: true, picks: true, gear: 'rare',
+    spacing: true, crowd: 0.5, strafe: true, heals: 0.45, timing: 0.1, raises: true, lines: true, picks: true, gear: 'rare',
   },
   medium: {
     label: 'Medium', says: 'A fair fight', think: 0.35, miss: 0.9, heads: 0.3, lead: 0.6, track: 6, skills: 0.65,
-    spacing: true, crowd: 0, strafe: false, heals: 0.3, timing: 0.2, raises: false, lines: true, picks: false, gear: 'magic',
+    spacing: true, crowd: 0, strafe: false, heals: 0.4, timing: 0.2, raises: false, lines: true, picks: false, gear: 'magic',
   },
 };
 
@@ -84,6 +84,11 @@ export const AI_HERO = {
   /** a ranged hero backing off at a level that picks: of this many ways round him, the one whose spot this far on (m)
    *  leaves the nearest foe farthest, the way he's going kept unless another leaves this much more (m) */
   backOff: { ways: 12, look: 4, keep: 0.7 },
+  /** a hero low on Health (under his level's `heals`) breaks off till he has this much more of it (a share of his
+   *  most; `most`: never past this share). He goes the way that leaves him the most room over the next `looks` m, the
+   *  way he's going kept unless another leaves `keep` m more, and stops once no foe is within `room` m; one
+   *  within `caught` m has caught him, and is fought as he goes */
+  retreat: { back: 0.25, most: 0.8, looks: [3, 8], keep: 1, room: 14, caught: 2.5 },
   /** a hero held where it is for this long (s), going nowhere, steps aside a while */
   stuckAfter: 0.8,
   stepAside: 0.7,

@@ -162,8 +162,21 @@ see". The protocol's part `ai-heroes-1`.
   where he walks, `heroAim.ts` where he aims, `heroUses.ts` what a skill is for; its levels `data/aiHeroes.ts`'s
   `AI_LEVELS`, shared numbers `AI_HERO`): a foe picked in reach, the current one kept; a melee hero walks in, a
   ranged one keeps its distance at every level (one of Easy's who stood among the foes lost as much as he dealt);
-  skills by cooldown; a draught when low. At every level a skill wanted waits for the blow or cast under way, a
+  skills by cooldown; low on Health he retreats (below). At every level a skill wanted waits for the blow or cast under way, a
   stagger or a dash that shuts casting (`busy`).
+- **Low on Health he retreats and heals** (from the owner: "AI as character fights to death, he's supposed to retreat
+  and heal up when low on health"): under his level's `heals` (0.35, 0.4, 0.45, 0.5, Easy to Expert) he lets go of what he
+  has in hand and gets away by the way of twelve that leaves the foes farthest (`HeroFeet.retreat`,
+  `AI_HERO.retreat`), drinks the moment his hands are free (`recover`), covers it with a skill that draws foes off him
+  (`SkillDef.lures`: the Strawman) or takes him away (`dashes`: Veilstep, Bull Rush), strikes only what has caught him or
+  what he has room to shoot, and turns back once he has `retreat.back` more. With the draught not ready he keeps away
+  till it is. It only drank before, where it stood, and mostly not even that: the key was pressed 0.12 s while a blow
+  still swung, and the cast refused. A ranged hero caught who only walked fared worse than one who stood: a voidling
+  keeps up with him, so what is within `caught` is shot. `lab aifights --mortal` holds it; the ranked fights hold his
+  Health at its most and never see it.
+  - It found the mage's Medium outliving fewer stands than Easy (7 of 32 to 16): Veilstep's key was held as an area's is
+    (`holdFor`, 0.42 s at Medium), past the 0.3 s his aim is turned from the foe, so he blinked in among them. A dash is
+    a press now.
 - **What a level sets:** how slowly it thinks, how far its aim misses, leads and lags, how many of its chances it takes
   for a skill, how near a drawn shot is loosed to its full draw (`timing`), its gear, and from which level up each of
   these: `heads`, the share of its arrows for the head; `lines` (Medium up), an arrow, a beam or an area aimed where
@@ -189,13 +202,13 @@ see". The protocol's part `ai-heroes-1`.
 
   | Hero | Easy | Medium | Hard | Expert |
   | --- | --- | --- | --- | --- |
-  | Ranger | 3810 (was -1824) | 5505 (3578) | 6395 (4986) | 7659 (5477) |
-  | Mage | 5685 (27) | 9099 (8812) | 10446 (8824) | 11060 (9610) |
-  | Warrior | 8794 (6944) | 11254 (13794) | 12932 (14882) | 14673 (14787) |
+  | Ranger | 3672 (was -1824) | 5726 (3578) | 6475 (4986) | 7593 (5477) |
+  | Mage | 5984 (27) | 9249 (8812) | 9619 (8824) | 10785 (9610) |
+  | Warrior | 8760 (6944) | 11407 (13794) | 13242 (14882) | 14623 (14787) |
 
   Every step is over its own spread on two sets of deals. The ring stands round him from the start, a warrior's
-  ground: a hero is held to a third of the strongest at his level (`LEAST_OF_STRONGEST`), the ranger now 0.43 to
-  0.52, the mage 0.65 to 0.81.
+  ground: a hero is held to a third of the strongest at his level (`LEAST_OF_STRONGEST`), the ranger now 0.42 to
+  0.52, the mage 0.68 to 0.81.
 - **Fair play:** no level dodges, and a guard is raised only for a blow wound up within `swingReach` and inside its
   sight (`AI_HERO.sight`, 60 degrees of its facing), when hurt below `guardBelow`.
 - **Leaving:** the mob player whose game simulates the fight (the mob team's first, `leaderOf`) leaving the run or

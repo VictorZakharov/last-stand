@@ -106,6 +106,8 @@ export interface SkillDef {
   /** aimed while its key is held, where it would land shown (`InstantSkill.aim`), and cast as the key is let go (touch
    *  casts its buttons' skills on release already) */
   aimed?: boolean;
+  /** whether it draws the foes about it off the hero (an AI hero low on Health covers his retreat with it) */
+  lures?: boolean;
   icon: { glyph: string; color: string };
   /** VFX colors */
   color?: number;
