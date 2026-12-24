@@ -2,7 +2,7 @@
 import { Geometry, Mat4, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { FOE_SPACE } from '../data/balance';
-import { foeGridMaxRadius, queryFoeBox, separateFoeGrid } from './foeGrid';
+import { foeGridMaxRadius, queryFoeBox, separateFoeGrid, trackFoeGridStep } from './foeGrid';
 import { wasmSeparatedThisTick } from '../entities/swarmWasm';
 import { groundHeight, standsAloft } from './ground';
 import { state as props, type Prop } from './destructible';
@@ -311,7 +311,9 @@ export function separateEnemies(ownOnly = false): void {
         const d = Math.sqrt(d2);
         if (a.carried) {
           // (carried before a charge: kept clear before its hero, where the foes it rides with pushed it)
+          const ox = a.pos.x, oz = a.pos.z;
           placeBefore(a.pos, a.radius, a.carried);
+          trackFoeGridStep(ox, oz, a.pos.x, a.pos.z, list);
         } else if (a.def.dummy || a.rooted > 0) {
           // training dummies are planted, and a rooted foe held: the player slides around them (a partner is moved by
           // its own game)
@@ -320,8 +322,10 @@ export function separateEnemies(ownOnly = false): void {
           p.pos.z = a.pos.z - (dz / d) * min;
         } else {
           // enemies yield the overlap so the player isn't shoved around
+          const ox = a.pos.x, oz = a.pos.z;
           a.pos.x = p.pos.x + (dx / d) * min;
           a.pos.z = p.pos.z + (dz / d) * min;
+          trackFoeGridStep(ox, oz, a.pos.x, a.pos.z, list);
         }
       }
     }

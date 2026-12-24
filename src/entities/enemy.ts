@@ -914,9 +914,13 @@ export class Enemy {
       const ai = this.def.ai;
       if (ai === 'melee' || ai === 'slam') {
         // Respect throw range (Cinder Brute 7-16 m, Barkhide Hulk 6-15 m) so slam throwers always run full AI in range.
-        const minRange = this.def.throws
-          ? Math.max(16.5, this.def.range + this.target.radius + 2.0)
-          : Math.max(12.0, this.def.range + this.target.radius + 2.0);
+        // In dense swarms (>=120 foes), melee AI skips JS flanking anyway and purely calls chase(), so let Rust
+        // SwarmCore steer all foes outside melee engagement reach (~3.2 m) instead of falling back to JS navTarget.
+        const dense = G.enemies.length >= 120;
+        const meleeReach = this.def.range + this.target.radius + (dense ? 1.0 : 2.0);
+        const minRange = (this.def.throws && (!dense || this.cd <= dt))
+          ? Math.max(16.5, meleeReach)
+          : dense ? meleeReach : Math.max(12.0, meleeReach);
         const dx = this.target.pos.x - this.pos.x;
         const dz = this.target.pos.z - this.pos.z;
         if (dx * dx + dz * dz > minRange * minRange && wasmFlowMatches(this)) {
@@ -966,13 +970,13 @@ export class Enemy {
     ) {
       const target = (this.target && this.target.active && G.players.length <= 1) ? this.target : this.pickTarget();
       if (target && target.slot === flow.slot) {
-        const meleeRange = this.def.range + target.radius + 2.0;
-        // Keep 12 m for `melee` AI so normal-wave JS flanking seek stays identical; `slam` AI never flanks
-        // (it purely calls chase() when not slamming/throwing), so cooldown throwers/slammers stay on SwarmCore
-        // down to 8 m and only drop to JS at 16.5 m when a throw cooldown is actually ready (cd <= dt).
+        const dense = G.enemies.length >= 120;
+        const meleeRange = this.def.range + target.radius + (dense ? 1.0 : 2.0);
+        // Keep 12 m for `melee` AI on small waves so JS flanking seek stays identical; past 120 foes `CORE_AI.melee`
+        // skips flanking and purely calls chase(), so dense swarms stay on SwarmCore down to melee engagement reach.
         const minRange = (this.def.throws && this.cd <= dt)
           ? Math.max(16.5, meleeRange)
-          : (this.def.ai === 'melee' ? Math.max(12.0, meleeRange) : Math.max(8.0, meleeRange));
+          : dense ? meleeRange : (this.def.ai === 'melee' ? Math.max(12.0, meleeRange) : Math.max(8.0, meleeRange));
         const dx = target.pos.x - this.pos.x;
         const dz = target.pos.z - this.pos.z;
         if (dx * dx + dz * dz > minRange * minRange) {
@@ -1229,16 +1233,17 @@ export class Enemy {
       // Borrowed live pooled rig: fall through to standard live LegIK + pose_crowd path.
     }
 
-    this.obj.position.x = this.pos.x;
-    this.obj.position.z = this.pos.z;
-    if (this.tossed) this.obj.position.y = ground + this.tossed.y;
-    else if (this.carried?.grip) this.obj.position.y = ground + this.carried.grip.lift;
+    let py = this.obj.position.y;
+    if (this.tossed) py = ground + this.tossed.y;
+    else if (this.carried?.grip) py = ground + this.carried.grip.lift;
     else if (!this.spawning) {
       // (ducked, drawn down into the ground but for its top: entities/evade.ts)
-      this.obj.position.y = damp(this.obj.position.y + this.sunk, ground, 12, G.dt);
+      py = damp(py + this.sunk, ground, 12, G.dt);
       this.sunk = duckDepth(this.ducked, this.duckFor) * Math.max(0, this.height - (this.def.evade?.top ?? this.height));
-      this.obj.position.y -= this.sunk;
+      py -= this.sunk;
     }
+    // Single .set() write triggers one dirtyWorld traversal on the rig subtree instead of three/four.
+    this.obj.position.set(this.pos.x, py, this.pos.z);
     if (this.rig) {
       this.swarmY = this.rig.obj.position.y;
       if (this.pooled && this.hero && this.auraColor !== null && this.alive
@@ -1401,12 +1406,12 @@ export class Enemy {
     if (this.swallowed) { this.dieSwallowed(); return; }
     const curY = this.inSwarm || !this.hasRig ? this.swarmY : this.obj.position.y;
     const seen = inView(this.pos.x, curY + this.height * 0.5, this.pos.z, this.height);
-    // Visible kills ALWAYS get a full 16-point Verlet Corpse ragdoll up to MAX_LIVE_CORPSES (bosses/guards always).
-    // Only off-screen kills (where Verlet physics cannot be seen) or overflow past MAX_LIVE_CORPSES use the
-    // 1-point ballistic corpse, which follows the same fling trajectory and lie/dissolve timing.
+    // Visible kills get a full 16-point Verlet Corpse ragdoll up to MAX_LIVE_CORPSES (bosses/guards always).
+    // In dense swarms (>=60 foes), only borrow an already-idle pooled rig so mass AoE kills never stall the frame
+    // constructing new procedural rigs synchronously inside die(); overflow kills use the ballistic swarm corpse.
     const wantsBallistic = this.pooled && canSwarmKind(this.type) && (!seen || liveCorpses >= MAX_LIVE_CORPSES);
     const hadRig = this.rig !== null;
-    const useBallistic = wantsBallistic || (this.pooled && !this.ensureRig('urgent'));
+    const useBallistic = wantsBallistic || (this.pooled && !this.ensureRig(G.enemies.length >= 60 ? 'idle' : 'urgent'));
     if (this.pooled) {
       if (useBallistic) {
         if (this.rig) {
@@ -1522,10 +1527,13 @@ export class Enemy {
       bc.vx *= drag;
       bc.vz *= drag;
       bc.vy = bc.vy * drag - BALLISTIC_GRAVITY * dt;
-      this.pos.x += bc.vx * dt;
-      this.pos.z += bc.vz * dt;
+      const movedXZ = Math.abs(bc.vx) > 1e-4 || Math.abs(bc.vz) > 1e-4;
+      if (movedXZ) {
+        this.pos.x += bc.vx * dt;
+        this.pos.z += bc.vz * dt;
+        if (!G.arena.room) resolveWorld(this.pos, this.radius);
+      }
       this.swarmY += bc.vy * dt;
-      if (!G.arena.room) resolveWorld(this.pos, this.radius);
 
       const g = groundHeight(this.pos.x, this.pos.z);
       let impact = 0;

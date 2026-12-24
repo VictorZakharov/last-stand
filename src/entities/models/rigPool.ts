@@ -188,7 +188,7 @@ export function ensureKindTemplate(type: EnemyId, modelId: string): KindTemplate
   return buildOf(type, modelId).finish();
 }
 
-export type RigBorrowMode = 'paced' | 'urgent' | 'unbounded';
+export type RigBorrowMode = 'paced' | 'urgent' | 'unbounded' | 'idle';
 
 /** Borrows an idle live rig for `type` in O(1); paces new `createRig()` allocations per frame to prevent frame stalls. */
 export function borrowRig(
@@ -203,6 +203,7 @@ export function borrowRig(
 ): PooledRig | null {
   let list = pools.get(type);
   if (!list) {
+    if (mode === 'idle') return null;
     ensureKindTemplate(type, modelId);
     list = pools.get(type)!;
   }
@@ -214,6 +215,7 @@ export function borrowRig(
     }
   }
   if (!rig) {
+    if (mode === 'idle') return null;
     if (list.length >= MAX_RIGS_PER_KIND) return null;
     if (mode !== 'unbounded') {
       const budget = mode === 'urgent' ? MAX_URGENT_CREATES_PER_FRAME : MAX_CREATES_PER_FRAME;

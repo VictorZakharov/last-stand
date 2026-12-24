@@ -3,7 +3,10 @@
 // as it moves him; a hero in the open moves as he always did, and a pack never holds him still.
 import { G } from '../state';
 import { CROWD_DRAG } from '../data/balance';
+import { queryFoeRadius } from '../world/foeGrid';
 import type { Enemy } from './enemy';
+
+const _dragFoes: Enemy[] = [];
 
 /** Whether foe `e` stands in a hero's way at all: not thrown, carried, rising or under the floor, nor a planted
  *  dummy (he slides round it) or a duel's stand-in. */
@@ -31,7 +34,12 @@ export function crowdLoad(x: number, z: number, radius: number, gx: number, gz: 
   if (go < 1e-3 || G.arena.room) return 0;
   const ux = gx / go, uz = gz / go;
   let load = 0;
-  for (const e of G.enemies) if (inTheWay(e)) load += pressOf(e, x, z, radius, ux, uz);
+  const count = queryFoeRadius(x, z, radius + CROWD_DRAG.reach, _dragFoes);
+  for (let i = 0; i < count; i++) {
+    const e = _dragFoes[i];
+    if (inTheWay(e)) load += pressOf(e, x, z, radius, ux, uz);
+  }
+  _dragFoes.length = 0;
   return load;
 }
 

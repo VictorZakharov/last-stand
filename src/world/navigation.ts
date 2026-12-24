@@ -556,11 +556,20 @@ export function steerClear(x: number, z: number, r: number, ux: number, uz: numb
   const through = r >= TRAMPLES_FROM;
   for (let pass = 0; pass < 3; pass++) {
     let hit: Obstacle | null = null, hitT = Infinity, hitR = 0;
-    for (const o of G.arena.obstacles) {
+    const obs = G.arena.obstacles;
+    for (let i = 0; i < obs.length; i++) {
+      const o = obs[i];
       if (o === last || (through && o.prop)) continue;   // already on its tangent; a big foe's to break
-      const ox = o.x - x, oz = o.z - z, R = o.r + r + MARGIN;
-      const t = ox * ux + oz * uz, side = ox * uz - oz * ux;
-      if (t <= 0 || t - R > reach || Math.abs(side) >= R || t >= hitT || skip?.(o, t)) continue;
+      const R = o.r + r + MARGIN;
+      const lim = reach + R;
+      const ox = o.x - x;
+      if (ox > lim || ox < -lim) continue;
+      const oz = o.z - z;
+      if (oz > lim || oz < -lim) continue;
+      const t = ox * ux + oz * uz;
+      if (t <= 0 || t - R > reach || t >= hitT) continue;
+      const side = ox * uz - oz * ux;
+      if (Math.abs(side) >= R || skip?.(o, t)) continue;
       hit = o; hitT = t; hitR = R;
     }
     if (!hit) break;

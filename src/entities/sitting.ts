@@ -15,8 +15,12 @@ import { angleDamp } from '../util';
 import { floorFree, nearOf, SEAT, SIT_REACH, seatPointed, seatSpot, seatSpotAt, seatStands, seatTaken, type Relaxed, type Seat, type SeatSpot } from '../world/seats';
 import { outline } from '../ui/overlay/outline';
 import { lineClear, navTarget, steerClear } from '../world/navigation';
+import { queryFoeRadius } from '../world/foeGrid';
 import { walkPath } from '../world/walkPath';
 import type { Obstacle } from '../types';
+import type { Enemy } from './enemy';
+
+const _sitFoes: Enemy[] = [];
 
 /** A seat left to what stands at it while that holds (`leaveSeatsTo`): asked of the seat the cursor points at. */
 let leftAlone: (seat: Seat) => boolean = () => false;
@@ -618,7 +622,15 @@ function nearestSpot(me: Sitter, seats: readonly Seat[]): SeatSpot | null {
 
 /** Whether a foe (not a training dummy) is up and about within `SIT.foes` of (`x`, `z`). */
 export function foeNear(x: number, z: number): boolean {
-  return G.enemies.some((e) => e.alive && !e.def.dummy && (e.pos.x - x) ** 2 + (e.pos.z - z) ** 2 < SIT.foes ** 2);
+  const count = queryFoeRadius(x, z, SIT.foes, _sitFoes);
+  const lim2 = SIT.foes * SIT.foes;
+  let found = false;
+  for (let i = 0; i < count; i++) {
+    const e = _sitFoes[i];
+    if (e.alive && !e.def.dummy && (e.pos.x - x) ** 2 + (e.pos.z - z) ** 2 < lim2) { found = true; break; }
+  }
+  _sitFoes.length = 0;
+  return found;
 }
 
 const smooth = (u: number) => u * u * (3 - 2 * u);

@@ -10,7 +10,9 @@
 import { Color, LinearSRGBColorSpace, Vec3 } from '../../engine/api/index.ts';
 import { G } from '../../state';
 import { groundHeight } from '../../world/ground';
+import { queryFoeRay } from '../../world/foeGrid';
 import { heroColour } from '../../data/heroColours';
+import type { Enemy } from '../../entities/enemy';
 import { readCookie, writeCookie } from '../../core/cookies';
 import { behindProp } from '../floaters';
 import type { OutlineTarget } from './outline';
@@ -61,13 +63,17 @@ const seen = new Map<object, Seen>();
 
 const from = new Vec3();
 const to = new Vec3();
+const _outlineFoes: Enemy[] = [];
 
 /** Whether a foe stands between the camera and `to` (m): the line to it passes a foe's column, from its feet up. */
 function behindFoe(at: Vec3): boolean {
   const o = G.camera.position;
   const dx = at.x - o.x, dy = at.y - o.y, dz = at.z - o.z, a = dx * dx + dz * dz;
   if (a < 1e-6) return false;
-  for (const e of G.enemies) {
+  const count = queryFoeRay(o.x, o.z, dx, dz, 0.2, _outlineFoes);
+  let hidden = false;
+  for (let i = 0; i < count; i++) {
+    const e = _outlineFoes[i];
     if (e.deadT >= 0 || !e.obj.visible) continue;
     const r = e.radius;
     if (Math.hypot(at.x - e.pos.x, at.z - e.pos.z) < r + PARTY_OUTLINE.own) continue;
@@ -78,9 +84,13 @@ function behindFoe(at: Vec3): boolean {
     const t0 = Math.max(0, (-b - Math.sqrt(disc)) / a), t1 = Math.min(1, (-b + Math.sqrt(disc)) / a);
     if (t0 >= t1) continue;
     const top = e.worldY + e.height;
-    if (Math.min(o.y + dy * t0, o.y + dy * t1) < top && Math.max(o.y + dy * t0, o.y + dy * t1) > e.worldY) return true;
+    if (Math.min(o.y + dy * t0, o.y + dy * t1) < top && Math.max(o.y + dy * t0, o.y + dy * t1) > e.worldY) {
+      hidden = true;
+      break;
+    }
   }
-  return false;
+  _outlineFoes.length = 0;
+  return hidden;
 }
 
 /** How many of the partner's sample points the camera can't see (0 to the number of samples). */
