@@ -9,7 +9,7 @@ import { G } from '../../../src/state';
 import type { TavernKeeper } from '../../../src/world/tavernKeeper';
 import type { Keeper } from '../../../src/entities/models/keeper';
 import { villageObject } from '../../../src/game/village';
-import { BACK, BAR, BAR_STOOL_X, BAR_STOOLS, TUB } from '../../../src/data/tavern';
+import { BACK, BAR, BAR_STOOL_X, BAR_STOOLS, TABLES, TUB } from '../../../src/data/tavern';
 import { KEEPER_BROOM, KEEPER_FREE_HAND, KEEPER_PICKUP, KEEPER_RAG, KEEPER_TAKE, KEEPER_WASH } from '../../../src/world/tavernKeeper';
 import { drinkChoice } from '../../../src/game/drinkChoice';
 import { tavernLink } from '../../../src/net/tavernLink';
@@ -221,7 +221,7 @@ function closeUp(lab: Lab, keeper: Keeper, seen: Seen): Pictured {
 
 /** `seen`'s moment come: its mug left dirty and its task set, then `after` frames of its step; whether it came. */
 async function momentOf(lab: Lab, tv: TavernKeeper, seen: Seen): Promise<boolean> {
-  if (seen.dirty) tv.mugs.move(0, { at: 'bar', x: 4.0, z: BAR.from + 0.3 }, { full: 0.03, dirty: true });
+  if (seen.dirty) tv.mugs.move(0, { at: 'bar', x: BAR.x - 0.1, z: BAR.from + 0.3 }, { full: 0.03, dirty: true });
   if (seen.mugAt) {
     const [x, z, y] = seen.mugAt();
     const id = tv.mugs.mugs.find((m) => m.place.at === 'shelf')?.id ?? 1;
@@ -276,7 +276,7 @@ const CHORES_SEEN: readonly Seen[] = [
   },
   {
     label: '25-collect-long-table', note: 'collecting a mug from the long table\'s side (round 5, note 6)',
-    step: 'collect', after: 15, from: [1.3, -1.1], mugAt: () => [-3.8 + 0.35, 1.4, 0.76], closeOn: true,
+    step: 'collect', after: 15, from: [1.3, -1.1], mugAt: () => [TABLES.longTable.x + 0.35, TABLES.longTable.z, TABLES.longTable.top], closeOn: true,
   },
   {
     label: '26-tub', note: 'the tub\'s water from the bar\'s front (round 5, note 7)', step: '', after: 30,

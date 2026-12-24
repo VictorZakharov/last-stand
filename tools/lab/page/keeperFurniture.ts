@@ -9,7 +9,7 @@ import type { Keeper } from '../../../src/entities/models/keeper';
 import { BARREL_HALF, barrelRadiusAt } from '../../../src/world/barrel';
 import { KEEPER_CASK } from '../../../src/world/tavernKeeper';
 
-/** sweeping, the least room between a stool and any part of him or his broom's head (m) */
+/** sweeping, his broom in his hand, the least room between a stool and any part of him or his broom's head (m) */
 export const STOOL_CLEAR_LEAST = 0.3;
 /** looking at the plates' shelf, the least room between a barrel and any part of him (m), and between a wall's post
  *  and any part of him (m) */
@@ -71,7 +71,14 @@ function outsideBox(p: Vec3, box: Box): number {
   return Math.hypot(Math.max(dx, 0), Math.max(dy, 0), Math.max(dz, 0));
 }
 
-/** the room's furniture he's read against, found by name as it's drawn */
+/** Whether `o` is shown: it and every parent up to the room. */
+function shownIn(room: Node, o: Node): boolean {
+  for (let up: Node | null = o; up && up !== room; up = up.parent) if (!up.visible) return false;
+  return true;
+}
+
+/** the room's furniture he's read against, found by name as it's drawn: a stool that isn't shown is none (the
+ *  Wordwatch table's last four, set out only as players sit down, read his ankle 21 cm into a chair nobody saw) */
 export function furnitureOf(room: Node): { barrels: Barrel[]; stools: Stool[] } {
   room.updateMatrixWorld(true);
   const barrels: Barrel[] = [], stools: Stool[] = [];
@@ -80,7 +87,7 @@ export function furnitureOf(room: Node): { barrels: Barrel[]; stools: Stool[] } 
     if (o.name === 'barrel') {
       const toLocal = o.matrixWorld.clone().invert().multiply(room.matrixWorld);
       barrels.push({ name: `the barrel at ${xyz(new Vec3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(toRoom))}`, toLocal });
-    } else if (o.name === 'stool') {
+    } else if (o.name === 'stool' && shownIn(room, o)) {
       boundsOf(o, box).applyMatrix4(toRoom);
       const middle = box.getCenter(new Vec3());
       stools.push({ x: middle.x, z: middle.z, r: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2, top: box.max.y });
@@ -117,6 +124,12 @@ export function postsOf(hx: number, hz: number, high: number): Box[] {
 
 const xyz = (v: Vec3) => `${v.x.toFixed(2)}, ${v.y.toFixed(2)}, ${v.z.toFixed(2)}`;
 const cm = (m: number) => `${(m * 100).toFixed(1)} cm`;
+
+/** whether he holds his broom: carried by his hand, not leaning in the room */
+function broomInHand(room: Node): boolean {
+  const grip = room.getObjectByName('broom grip');
+  return !!grip && grip.parent !== room;
+}
 
 /** What his day reads of him against the furniture. */
 export class FurnitureWatch {
@@ -175,7 +188,9 @@ export class FurnitureWatch {
     if (!this.found?.barrels.length) this.found = furnitureOf(room);
     if (!this.posts.length) this.posts = postsOf(this.half[0], this.half[1], this.high);
     const { barrels, stools } = this.found;
-    const sweeping = job === 'sweep', atShelf = step === 'study plates';
+    // (from the broom taken up: setting off for it from his last work's place, as between the small table's stools, he
+    // goes as near a stool as on any other walk)
+    const sweeping = job === 'sweep' && broomInHand(room), atShelf = step === 'study plates';
     if (sweeping) this.sweepFrames++;
     if (atShelf) this.shelfFrames++;
     for (const part of PARTS) {

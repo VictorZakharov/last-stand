@@ -7,18 +7,18 @@ import { part, turned } from './decorKit';
 import { box, type Mats } from './rooms';
 
 /** Carved shelf brackets, with the lip below the keeper's wiping hand. */
-export function shelfTrim(g: Node, M: Mats, x: number, y: number): void {
+export function shelfTrim(g: Node, M: Mats, x: number, y: number, deep: number): void {
   const brace = new Outline();
-  brace.moveTo(0, 0); brace.lineTo(0.27, 0); brace.lineTo(0.27, -0.035);
+  brace.moveTo(0, 0); brace.lineTo(deep - 0.03, 0); brace.lineTo(deep - 0.03, -0.035);
   brace.quadraticCurveTo(0.085, -0.047, 0.054, -0.195); brace.lineTo(0, -0.195);
-  box(g, 2.62, 0.022, 0.024, x, y - 0.026, 0.31, M.panel);
-  box(g, 2.6, 0.007, 0.01, x, y - 0.039, 0.304, M.brass);
+  box(g, 2.62, 0.022, 0.024, x, y - 0.026, deep + 0.01, M.panel);
+  box(g, 2.6, 0.007, 0.01, x, y - 0.039, deep + 0.004, M.brass);
   for (const sx of [-1, 1]) {
     const dx = x + sx * 1.2;
     part(g, shapes.extrude(brace, { depth: 0.06, bevelEnabled: false, curveSegments: 5 }),
       M.panel, [dx + 0.03, y - 0.05, 0], [0, -Math.PI / 2, 0]);
-    box(g, 0.036, 0.056, 0.026, dx, y - 0.057, 0.316, M.iron);
-    part(g, shapes.sphere(0.01, 8, 5), M.brass, [dx, y - 0.029, 0.329]);
+    box(g, 0.036, 0.056, 0.026, dx, y - 0.057, deep + 0.016, M.iron);
+    part(g, shapes.sphere(0.01, 8, 5), M.brass, [dx, y - 0.029, deep + 0.029]);
   }
 }
 

@@ -10,11 +10,12 @@ export const STAND_OFF_LEAST = 0.15;
 const RATE = 60;
 
 /** A mug left dirty at the sides of every table in turn: each collected, his middle past the top's edge all the
- *  while (his body against the tops is the watch's, `BodyClear`). `forget` has the watch forget the lab's move. */
+ *  while (his body against the tops is the watch's, `BodyClear`). `forget` has the watch forget the lab's move,
+ *  `places` where they're left. */
 export async function tablePickups(tv: TavernKeeper, frames: (most: number, done?: () => boolean) => Promise<number>,
-  forget: () => void, wait: number): Promise<Found> {
+  forget: () => void, wait: number, places = aroundTables()): Promise<Found> {
   const lines: string[] = [], problems: string[] = [];
-  for (const { top, toward } of aroundTables()) {
+  for (const { top, toward } of places) {
     const spot = sideSpot(top, toward);
     const id = tv.mugs.mugs.find((m) => m.place.at === 'shelf')?.id;
     if (id === undefined) { problems.push('collecting: no clean mug on the shelf to leave on a table'); break; }

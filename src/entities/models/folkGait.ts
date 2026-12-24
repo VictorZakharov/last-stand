@@ -18,6 +18,11 @@ const CYCLE = { stride: 0.5, knee: 1, arm: 0.25, bob: 0.05 };
 export const FOLK_STANCE_HALF = 0.11;
 /** how quickly the cycle's speed follows the body's (1/s) */
 const SPEED_EASE = 12;
+/** the cycle begun with the first stride as a figure sets off (off, `lab tavern --canary`'s: from wherever it stood) */
+export const FOLK_SETS_OFF = { on: true };
+/** asked to go this fast (m/s, a walk's pace: slower, he only shuffles), a standing figure's feet stay where they are for
+ *  its first `hold` s, till its first stride takes one. Going faster than `pace` (m/s), it has set off */
+const SETTING_OFF = { from: 0.7, hold: 0.4, pace: 0.6 };
 /** past this speed (m/s) a root wasn't walked but put somewhere at once (a room shown again, a co-op catch-up): its
  *  feet are set under it again there, never slid. No folk walks near it */
 const PUT_AT_ONCE = 3;
@@ -33,6 +38,12 @@ export class FolkGait {
   /** how many times its feet have been set afresh where it was put (the lab: feet set then aren't sliding) */
   placings = 0;
   private phase = 0;
+  /** whether it's setting off: asked to walk from a stand, and not yet at its pace */
+  private settingOff = false;
+  /** whether it said which way it goes, last it was planted (`plant`'s goal) */
+  private saysWay = false;
+  /** how long it has been asked to walk (s) */
+  private gathering = 0;
   private replant = true;
   private readonly legLong: number;
   private readonly movedFrom = new Vec3();
@@ -70,7 +81,17 @@ export class FolkGait {
       moved = 0;
     }
     this.movedFrom.copy(j.root.position);
+    // (from a stand, as it's asked to walk, till it's under way; and by a figure that says which way it goes alone, as the
+    // foot it leaves goes first. Hollis says none: the cycle went over to whichever foot stepped, half a turn on with his
+    // body swung by it, and his hips' speed changed 62 m/s in a second, `lab scholar`)
+    this.settingOff = this.saysWay && asked > 0 && (this.settingOff || this.speed < STANDS_BELOW);
     this.speed = damp(this.speed, Math.max(moved, asked), SPEED_EASE, dt);
+    // (setting off from standing, the cycle starts with the first stride, as a hero's: from wherever his last stop had
+    // left it, both feet stood till his body was 27 cm past them and the second till 72 cm, his hips sinking 9 cm as
+    // he walked off, `lab tavern`, #1689)
+    // (at its pace the legs would hand the phase back as it is: not asked, which copies every joint there and back)
+    if (this.speed > SETTING_OFF.pace) this.settingOff = false;
+    if (FOLK_SETS_OFF.on && this.settingOff) this.phase = legs.setOff(this.phase);
     this.phase += dt * this.speed * gaitRate(Math.max(this.speed, 0.05), this.legLong) * legs.cadence;
     this.amt = Math.min(1, this.speed / FOLK_WALK_FULL);
     return this.speed;
@@ -119,6 +140,11 @@ export class FolkGait {
       if (parent) this.intendV.applyQuaternion(parent.getWorldQuaternion(this.intendQ));
       legs.intend(this.intendV, true);
     }
+    // (a folk gathers its pace slowly, and before the gait called it walking a foot left 10 cm behind stepped back under
+    // it as a standing one's does: its first stride landed short, the next left 70 cm behind and his hips sank 10 cm)
+    this.saysWay = !!goal;
+    this.gathering = goal && Math.hypot(goal.x, goal.z) >= SETTING_OFF.from ? this.gathering + dt : 0;
+    legs.rooted = FOLK_SETS_OFF.on && this.gathering > 0 && this.gathering < SETTING_OFF.hold;
     legs.update(dt, this.phase, -1, weight);
   }
 

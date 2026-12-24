@@ -183,7 +183,8 @@ export async function pickups(lab: Lab, tv: TavernKeeper, keeper: Keeper, step: 
       const right = tv.body().right;
       keeper.hands(hands);
       const apart = hands[0].distanceTo(hands[1]);
-      if (right?.at) {
+      // (a hand planted, not one only held clear of the table's edge as he leans past it)
+      if (right?.at && !right.cup) {
         braced++;
         // (where his right hand is against where it's laid, how high over it, and how far out from his middle it's laid,
         // in the room)

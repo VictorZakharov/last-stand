@@ -43,6 +43,8 @@ export async function gameHost(screen) {
   const server = await createServer({
     root: ROOT,
     configFile: path.join(ROOT, 'vite.config.ts'),
+    // (bundled to a file under node_modules, several hosts started at once read each other's half written)
+    configLoader: 'runner',
     logLevel: 'warn',
     appType: 'custom',
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },

@@ -7,7 +7,7 @@
 import { Mesh, Node, PerspectiveCamera, Vec3 } from './sceneApi.ts';
 import { waitingMug } from './takeAle';
 import { boxOf } from './lab';
-import type { Lab, Pictured } from './lab';
+import type { Frame, Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { armsCamera, faceCamera, viewMode } from '../../../src/core/renderer';
 import { MUG } from '../../../src/entities/models/flask';
@@ -22,7 +22,7 @@ const SERVED_IN = 900, DRUNK_IN = 600;
 
 /** What the first-person case is handed: its frame stepper (watched), the drink's share, the room and its keeper. */
 export interface EyesCase {
-  frames: (most: number, done?: () => boolean) => Promise<number>;
+  frames: (most: number, done?: () => boolean, input?: () => Frame) => Promise<number>;
   drinkShare: () => number;
   serve: () => void;
   /** The waiting mug taken up by E, before answering the choice. */
@@ -91,7 +91,7 @@ export async function throughTheEyes(lab: Lab, c: EyesCase, lines: string[], pro
   lines.push(`through the eyes: the talk card ${cardSaid}`);
   if (!open || !within) problems.push('through the eyes, the talk card by E never opened within the window');
   moments.push(await lab.screen('eyes-talk'));
-  await lab.step(1, () => ({ keys: ['Escape'] }));
+  await c.frames(1, undefined, () => ({ keys: ['escape'] }));
   await c.frames(10);
 
   // --- the beer slid across: its mug in the world's view as it comes ---

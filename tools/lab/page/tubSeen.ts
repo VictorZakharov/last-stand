@@ -54,9 +54,21 @@ export async function tubSeen(lab: Lab, tv: TavernKeeper, run: Stepper, dark: bo
   return { lines, problems, moments };
 }
 
+/** `draw` with the hero out of the frame: the mage's staff stood before the tub, and its crystal was read as the wood
+ *  round it (0.25 bright of 0.18, #1689). */
+function withoutHero<T>(lab: Lab, draw: () => T): T {
+  const hero = lab.model.root, shown = hero.visible;
+  hero.visible = false;
+  try {
+    return draw();
+  } finally {
+    hero.visible = shown;
+  }
+}
+
 /** The frame drawn and its water and the wood round it read: their mean brightness, and the suds' share. */
 function readTub(lab: Lab, middle: Vec3, radius: number): { water: number; wood: number; ratio: number; suds: number; count: number } {
-  const frame = drawFrame(lab);
+  const frame = withoutHero(lab, () => drawFrame(lab));
   const camera = G.camera as PerspectiveCamera;
   camera.updateMatrixWorld();
   const toPixel = (p: Vec3) => {

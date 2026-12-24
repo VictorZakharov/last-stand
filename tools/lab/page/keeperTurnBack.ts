@@ -13,8 +13,11 @@ export const TURN_BACK_MOST = 0.15;
 /** the least pace he's called back at (m/s), and the least way he's walked before (m: out round the bar's end into
  *  the room, where the stools are; called back sooner, he was still behind the bar, the tap a step on) */
 const CALLED_AT = 0.8, WALKED_LEAST = 3;
-/** the frames given him to set off at his pace, and to turn back once called */
-const SET_OFF_IN = 900, BACK_IN = 300;
+/** the least of his way still ahead of him as he's called back (m: half a metre from the hearth he finished his walk) */
+const AHEAD_LEAST = 1;
+/** the frames given him to finish what he's at (a mug the hero drank from is cleared, washed and shelved first), to
+ *  set off at his pace, and to turn back once called */
+const FREE_IN = 3000, SET_OFF_IN = 900, BACK_IN = 300;
 
 /** What it gives `lab tavern`. */
 export interface TurnedBack { lines: string[]; problems: string[] }
@@ -25,12 +28,20 @@ function inRoom(keeper: Keeper): Vec3 {
   return room.worldToLocal(keeper.root.getWorldPosition(new Vec3()));
 }
 
+/** where he's set off from: behind the bar, his way to the hearth out round its end (from the small table it's under
+ *  `WALKED_LEAST`, and he was called back on its last half metre or never) */
+const SET_OFF_FROM = 'cask';
+
 /** Him sent to the hearth and called back by `callBack` (a hero put at the bar, no frame stepped: the frames a stand
  *  settles in went unread, his turn among them, and read across, it was a hand jumping 14 cm) once he walks at his
  *  pace, a frame at a time by `step` (the day's, its watch reading each frame). */
 export async function turnBack(step: () => Promise<void>, tv: TavernKeeper, keeper: Keeper,
   callBack: () => void): Promise<TurnedBack> {
+  tv.setTask(SET_OFF_FROM);
+  const setOff = () => tv.doing().job === SET_OFF_FROM && !tv.doing().walking;
+  for (let f = 0; f < FREE_IN && !setOff(); f++) await step();
   tv.setTask('stoke');
+  for (let f = 0; f < FREE_IN && tv.doing().job !== 'stoke'; f++) await step();
   let was: Vec3 | null = null;
   let walked = 0, walking = false;
   for (let f = 0; f < SET_OFF_IN && !walking; f++) {
@@ -39,7 +50,7 @@ export async function turnBack(step: () => Promise<void>, tv: TavernKeeper, keep
     if (tv.doing().step !== 'walk') continue;
     walked += was ? at.distanceTo(was) : 0;
     was = at;
-    walking = tv.doing().speed > CALLED_AT && walked > WALKED_LEAST;
+    walking = tv.doing().speed > CALLED_AT && walked > WALKED_LEAST && tv.doing().wayLeft > AHEAD_LEAST;
   }
   if (!walking) {
     const doing = tv.doing();

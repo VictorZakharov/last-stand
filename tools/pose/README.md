@@ -12,6 +12,21 @@ npm run pose -- a.json b.json c.json                            # several ways o
 npm run pose:test
 ```
 
+The tavern's keeper is posed by his own code, so he is played at a task of his instead, in his room alone:
+
+```bash
+npm run pose -- --keeper sweep --from "put back broom" --seconds 1.1 --views back,left,right   # a strip of ten moments
+npm run pose -- --keeper stoke --from "fetch poker" --watch                      # played again on each save of his code
+npm run pose -- --keeper sweep --from sweep --after 30 --then stoke --film       # called off his sweep, an mp4
+```
+
+`--from` is the step it begins at (`npm run lab -- keeperday --trace` names them), `--after` frames into it, and
+`--then` a task that breaks the first off. Besides his own tasks, `--keeper ale --hero -2.4` has a hero ask for an
+ale that far along the bar (his steps: take, pour, slide), and `--keeper mug` leaves him a used one (collect, wash, shelve;
+`--table 3` on a table, the fourth place round them). Each step he comes to is said with its moment. What stands between him and
+the eye is cut away, and he is lit fuller than his room is. Read the same task's numbers in under a minute with
+`npm run lab -- keeperday --tasks sweep`.
+
 The pictures go to `out/` (`<name>.jpg`, `<name>.mp4`). The sides: front, left, right, back, above.
 
 ## A motion's file

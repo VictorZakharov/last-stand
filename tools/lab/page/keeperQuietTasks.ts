@@ -9,6 +9,7 @@ import type { Lab, Pictured, Tile } from './lab';
 import { G } from '../../../src/state';
 import type { TavernKeeper } from '../../../src/world/tavernKeeper';
 import type { Keeper } from '../../../src/entities/models/keeper';
+import { TASK } from '../../../src/data/tavern';
 import { stand, viewAs } from './houses';
 import { Worst } from './keeperKit';
 
@@ -29,6 +30,8 @@ const OVER_TOP = 0.06;
 /** how long a hand eases from one hold to the next (s: keeper.ts `ARM_BLEND`) */
 const HOLD_BLEND = 0.7;
 const RATE = 60;
+/** the frames of tidying the bottles that make one seen out */
+const TIDIED = TASK.bottles * RATE * 0.9;
 
 /** What every frame of his day must keep of his quiet tasks: the bottles tidied with one hand, each task seen. */
 export class QuietTasksWatch {
@@ -92,8 +95,9 @@ export class QuietTasksWatch {
     if (!this.bottleFrames) out.push('quiet tasks: his bottles were never read tidied');
     if (-this.crossed.value < BOTTLE_HANDS_APART) out.push(`quiet tasks: his hands crossed tidying the bottles: ${this.crossed.at}`);
     if (this.freeHand.value > BOTTLE_FREE_HAND_MOST) out.push(`quiet tasks: both his hands on the bottles: ${this.freeHand.at}`);
-    if (this.bottleFrames && this.ragAtBottle / this.bottleFrames < BOTTLE_RAG_SHARE) {
-      out.push(`quiet tasks: his rag at a bottle's side ${this.ragAtShare()} of the frames tidying them (at least `
+    // (of a tidying seen out: broken off as it began, his rag had been at a bottle for few of its frames)
+    if (this.bottleFrames >= TIDIED && this.ragAtBottle / this.bottleFrames < BOTTLE_RAG_SHARE) {
+      out.push(`quiet tasks: his rag at a bottle's side ${this.ragAtShare()} of his ${this.bottleFrames} frames tidying them (at least `
         + `${(BOTTLE_RAG_SHARE * 100).toFixed(0)}%)`);
     }
     if (this.ragInto.value > BOTTLE_RAG_INTO_MOST) out.push(`quiet tasks: his rag went into a bottle: ${this.ragInto.at}`);

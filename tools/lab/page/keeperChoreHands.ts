@@ -2,12 +2,12 @@
 // his broom swept as a man sweeps (his hands well apart along its handle, the handle tipped across him) and carried
 // one way at all other times (upright at his side in one hand, from its corner to his first stroke and back), each
 // fist round its handle; his rag laid on a top by his hand, spread under his palm only while his hand is down on it,
-// and seen under it as he waits at the bar; his free hand hanging as he wipes the cask (`caskWiped` sets him to it).
+// and seen under it as he waits at the bar; his free hand hanging as he wipes the cask (`keeperTasksWhole.ts` sets him to it).
 import { Line3, Maths, Node, Quat, Vec3 } from './sceneApi.ts';
 import type { TavernKeeper } from '../../../src/world/tavernKeeper';
 import type { Keeper } from '../../../src/entities/models/keeper';
 import { fistAxisLocal } from '../../../src/entities/models/hands';
-import { Worst, type Found } from './keeperKit';
+import { Worst } from './keeperKit';
 
 /** the sweep: his hands at least this far apart (m), the handle tipped at least this far from upright (degrees), and
  *  his top hand and the broom's head at least this far apart across him (m) */
@@ -169,9 +169,18 @@ export class ChoreHandsWatch {
     if (pad && pad.scale.x > 0.5) this.attendSpread++;
   }
 
-  problems(): string[] {
+  /** what's wrong with his rag as he waits at the bar (`lab keeperday --parts serve` reads it alone) */
+  waitProblems(): string[] {
+    if (!this.attendFrames) return ['his chores: he was never read waiting at the bar'];
+    const seen = this.attendSpread / this.attendFrames;
+    if (seen >= ATTEND_SEEN_LEAST) return [];
+    return [`his chores: his rag wasn't seen spread as he waited at the bar (${(seen * 100).toFixed(0)}% of the frames)`];
+  }
+
+  /** what's wrong with his broom, swept and carried (`lab tavern --parts sweepoff` reads it alone) */
+  sweepProblems(): string[] {
     const out: string[] = [];
-    if (!this.sweepFrames) out.push('his chores: his sweep was never read');
+    if (!this.sweepFrames) return ['his chores: his sweep was never read'];
     // (most of the stroke well apart, and never together: at the stroke's ends his lower hand comes up the handle a little)
     if (this.apartMedian() < SWEEP_APART_LEAST) out.push(`his chores: he swept with his hands together: ${(this.apartMedian() * 100).toFixed(0)} cm apart along the handle at the median`);
     if (-this.apart.value < SWEEP_APART_MOST_CLOSE) out.push(`his chores: he swept with his hands together: ${this.apart.at}`);
@@ -185,14 +194,28 @@ export class ChoreHandsWatch {
     }
     if (this.carryGrip.value > BROOM_GRIP_OFF_MOST) out.push(`his broom: carrying, his fist wasn't round the handle: ${this.carryGrip.at}`);
     if (this.sweptEarly) out.push(`his chores: his broom was carried in the sweep's hold before his first stroke (${this.sweptEarly} frames)`);
-    if (!this.padFrames) out.push('his chores: his rag was never read spread');
+    return out;
+  }
+
+  problems(): string[] {
+    return [...this.taskProblems(), ...this.waitProblems()];
+  }
+
+  /** what's wrong with his rag where it lies spread: read of any part of his day */
+  padProblems(): string[] {
+    const out: string[] = [];
     if (this.padOff.value > 1) out.push(`his chores: his rag lay spread with his hand not on it: ${this.padOff.at}`);
     if (this.bothShown) out.push(`his chores: his rag in his fist and spread on a top at once (${this.bothShown} frames)`);
+    return out;
+  }
+
+  /** what's wrong with his broom, his rag and his hand at the cask: his tasks', with no hero at the bar to wait for */
+  taskProblems(): string[] {
+    const out = this.sweepProblems();
+    if (!this.padFrames) out.push('his chores: his rag was never read spread');
+    out.push(...this.padProblems());
     if (!this.caskFrames) out.push('his chores: the cask was never read wiped');
     if (this.caskHand.value > CASK_HAND_MOST) out.push(`his chores: his free hand was held up as he wiped the cask: ${this.caskHand.at}`);
-    const seen = this.attendFrames ? this.attendSpread / this.attendFrames : 0;
-    if (!this.attendFrames) out.push('his chores: he was never read waiting at the bar');
-    else if (seen < ATTEND_SEEN_LEAST) out.push(`his chores: his rag wasn't seen spread as he waited at the bar (${(seen * 100).toFixed(0)}% of the frames)`);
     return out;
   }
 
@@ -223,12 +246,4 @@ export class ChoreHandsWatch {
 function offHandle(top: Vec3, down: Vec3, point: Vec3): number {
   const from = point.clone().sub(top);
   return from.addScaledVector(down, -from.dot(down)).length();
-}
-
-/** The cask wiped once, the hero away by the door: read by the watch (his free hand at his side). */
-export async function caskWiped(tv: TavernKeeper, frames: (most: number, done?: () => boolean) => Promise<number>, wait: number): Promise<Found> {
-  tv.setTask('cask');
-  const came = await frames(wait, () => tv.doing().step === 'check cask');
-  if (came >= 0) await frames(wait, () => tv.doing().step !== 'check cask');
-  return { lines: [], problems: came < 0 ? [`his chores: he never came to wipe the cask (${tv.doing().job}: ${tv.doing().step})`] : [] };
 }

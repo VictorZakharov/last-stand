@@ -46,6 +46,12 @@ function radiusAt(y: number): number {
   return HEAD.neck + (HEAD.foot - HEAD.neck) * Math.pow(share, 1.4);
 }
 
+/** the head's half width and half thickness at `y` along the broom, or null off its head (what reads it against him) */
+export function broomHeadAt(y: number): { wide: number; thick: number } | null {
+  if (y < HEAD.from || y > HEAD.to) return null;
+  return { wide: radiusAt(y), thick: radiusAt(y) * HEAD.flat };
+}
+
 /** the straw: a flattened bundle swelling from the neck, and tufts splayed past its foot, their tips ragged (seeded) */
 function strawGeometry(): Geometry {
   const rows = 8, round = 14;

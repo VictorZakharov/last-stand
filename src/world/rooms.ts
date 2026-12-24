@@ -614,9 +614,10 @@ export interface HearthFire {
 /** A hearth in the middle of a wall (the wall's frame: `side`, 0 its middle, facing +z): a stone chimney breast, its
  *  opening, logs on firedogs, its fire, a mantel; the fire's light (casting). Its circles, from what's drawn of it
  *  (its mantel's ends: one circle round its middle left 58 cm of them walked through, `lab solids`), into
- *  `obstacles`, as tall as the room (the breast goes up to the ceiling). */
+ *  `obstacles`, as tall as the room (the breast goes up to the ceiling). `apron`: how high its slab stands before the
+ *  breast (m). */
 export function hearth(g: Node, M: Mats, at: Vec3, turn: number, high: number, updaters: Updater[],
-  obstacles: Obstacle[]): void {
+  obstacles: Obstacle[], apron = 0.06): void {
   const h = piece(g, 'hearth');
   h.position.copy(at);
   h.rotation.y = turn;
@@ -627,7 +628,10 @@ export function hearth(g: Node, M: Mats, at: Vec3, turn: number, high: number, u
   // its back, one fireproof floor under the fire and before it, the mantel shelf
   box(h, open.half * 2, open.high, 0.1, 0, 0, 0.05, M.dark, false);
   // (one stone slab from under the fire out before it: two slabs here overlapped and flickered as the camera moved)
-  box(h, W + 0.4, 0.06, 1.45, 0, 0, 0.675, M.hearthStone, false);
+  // (and where it's stood on to tend the fire, level with the floor before the breast: two slabs edge to edge)
+  const under = apron < 0.06 ? 0.95 : 1.45;
+  box(h, W + 0.4, 0.06, under, 0, 0, under / 2 - 0.05, M.hearthStone, false);
+  if (under < 1.45) box(h, W + 0.4, apron, 1.45 - under, 0, 0, (under + 1.45) / 2 - 0.05, M.hearthStone, false);
   box(h, W + 0.3, 0.1, 0.32, 0, open.high + 0.35, D + 0.06, M.timber);
   for (const sx of [-1, 1]) box(h, 0.12, 0.3, 0.2, sx * (W / 2 + 0.05), open.high + 0.05, D + 0.02, M.timber);
   // firedogs (the logs on them lit with the fire)

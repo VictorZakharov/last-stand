@@ -86,7 +86,7 @@ export async function ales(lab: Lab, options: { canary: boolean }): Promise<Repo
   // (his portrait is drawn a few frames after the card is up)
   await lab.step(30);
   moments.push(await lab.screen('talk', ['Bertram\'s replies']));
-  await lab.step(1, () => ({ keys: ['Escape'] }));
+  await lab.step(1, () => ({ keys: ['escape'] }));
   await lab.step(5);
   for (const brew of BREW_IDS) {
     const { name } = BREWS[brew].def;

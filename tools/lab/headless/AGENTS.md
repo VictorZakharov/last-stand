@@ -20,6 +20,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md), the lab'
 | `smallBuffers.mjs` | `largeBuffersSmall`: the null device's buffers past 64 KB made small, what writes or binds past that passed by: Dawn caps its buffers at 512 MB |
 | `memorySeries.mjs` | `MemorySeries`: what a run holds read after each collection, and how each part grew (`nodevillage --memory`) |
 | `stage.mjs` | `stageRoom(load, id)`: a house's room built, readied and shown as `world/arena.ts` does, by the arena's own rig (`world/arenaRig.ts`), with stand-ins for what its updaters read (`G.arena`, `G.player`); `step()` is a frame of the room and the camera |
+| `keeperDay.mjs` | `lab keeperday`'s run: the tavern's keeper through the parts of his day named, read every frame by `page/tavern.ts`'s own `Watch` and the modules `lab tavern` runs (`page/keeperHops.ts`, `keeperTurnBack.ts`, `keeperSweepOff.ts`...) |
 | `hero.mjs` | `buildHero(load, classId)`: the hero as the lab's boot rolls him (his profile from the seeded `Math.random`, his gear the same as Chrome's), a `Player` put in `G.player` and `G.players` |
 | `frameServer.mjs` | `FrameServer`: Bulwark's `serve`, a process of its own: a tape on its stdin, the frame's pixels on its stdout |
 | `trialTunnelAbove.mjs` | `lab tunnelabove`'s run: the stands, turns and rules are `page/trialTunnelRules.ts`, shared with the Chrome run |

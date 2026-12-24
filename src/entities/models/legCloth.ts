@@ -5,14 +5,15 @@
 // through his legs when he bends and walks"), where the library's Hollis has his robe pushed by his legs.
 import { Attribute, Mesh, Node, Vec3 } from '../../engine/api/index.ts';
 
-/** A leg's part as a capsule: a joint to the next, and how thick round it the cloth keeps (m). */
-export interface LegPart { from: Node; to: Node; r: number }
+/** A leg's part as a capsule: a joint to the next, how thick round it the cloth keeps (m), and whether it ends at the
+ *  foot. */
+export interface LegPart { from: Node; to: Node; r: number; foot?: boolean }
 
 /** How many times the push is spread over each point's neighbours, and how much of a neighbour's it takes each time. */
 const SPREAD = { passes: 6, share: 0.7 };
 
 /** One mesh carried by the cloth: each of its points moved as the mean of its nearest cloth points' moves. */
-interface Rider { mesh: Mesh; rest: Float32Array; near: Int32Array; weight: Float32Array }
+interface Rider { mesh: Mesh; rest: Float32Array; near: Int32Array; weight: Float32Array; radius: number }
 
 /** How many cloth points carry each point of a sewn-on piece. */
 const RIDE = 4;
@@ -23,18 +24,25 @@ export class LegCloth {
   private readonly spread: Float32Array;
   private readonly capsules: Float32Array;
   private readonly lastCapsules: Float32Array;
+  /** each point's depth under it as it falls back against the legs (m) */
+  private readonly back: Float32Array;
   private laid = false;
+  /** the cloth's bounding sphere's radius at rest (m) */
+  private readonly radius: number;
   private readonly riders: Rider[] = [];
   private readonly a = new Vec3();
   private readonly b = new Vec3();
 
-  /** `cloth` a grid of `rows` by `cols` points (merchant.ts `rowsSurface`'s order), on `hips` */
+  /** `cloth` a grid of `rows` by `cols` points (merchant.ts `rowsSurface`'s order), on `hips`; `hinge` how high in
+   *  their frame it bends as it falls back (m: the foot of what's stiff round them, which showed through it) */
   constructor(private readonly cloth: Mesh, private readonly cols: number, private readonly hips: Node,
-    private readonly legs: readonly LegPart[]) {
+    private readonly legs: readonly LegPart[], private readonly hinge: number) {
     const pos = cloth.geometry.attributes.position as Attribute;
     this.rest = Float32Array.from(pos.array as Float32Array);
+    this.radius = restRadius(cloth);
     const points = this.rest.length / 3;
     this.moved = new Float32Array(points);
+    this.back = new Float32Array(points);
     this.spread = new Float32Array(points);
     this.capsules = new Float32Array(legs.length * 6);
     this.lastCapsules = new Float32Array(legs.length * 6);
@@ -64,7 +72,7 @@ export class LegCloth {
         weight[i * RIDE + r] = 1 / (best[r][0] + 1e-3) / total;
       }
     }
-    this.riders.push({ mesh, rest, near, weight });
+    this.riders.push({ mesh, rest, near, weight, radius: restRadius(mesh) });
     this.laid = false;
   }
 
@@ -90,6 +98,7 @@ export class LegCloth {
     const rest = this.rest, points = rest.length / 3;
     let cur = this.moved, next = this.spread;
     cur.fill(0);
+    this.fallBack();
     for (let i = 0; i < legs.length; i++) this.drape(i * 6, legs[i].r, cur);
     // --- the push spread over each point's neighbours on the grid, never less than its own ---
     const cols = this.cols, rows = points / cols, share = SPREAD.share;
@@ -109,7 +118,13 @@ export class LegCloth {
       }
       const swap = cur; cur = next; next = swap;
     }
+    let most = 0;
+    for (let i = 0; i < points; i++) {
+      cur[i] -= this.back[i];
+      most = Math.max(most, Math.abs(cur[i]));
+    }
     writeZ(this.cloth, rest, cur);
+    widen(this.cloth, this.radius, most);
     // --- the pieces sewn on it carried with it ---
     for (const rider of this.riders) {
       const pos = rider.mesh.geometry.attributes.position as Attribute;
@@ -123,8 +138,22 @@ export class LegCloth {
       }
       pos.needsUpdate = true;
       rider.mesh.geometry.computeVertexNormals();
-      rider.mesh.geometry.computeBoundingSphere();
+      widen(rider.mesh, rider.radius, most);
     }
+  }
+
+  /** How far back each point falls with both feet behind his hips: along the slope of the leg nearer the front. Leaning
+   *  over a table his hips go out over the bench and his legs slope back, and the leather stood out ahead of them like a
+   *  board, 10 cm into the bench. */
+  private fallBack(): void {
+    let slope = Infinity;
+    for (let i = 0; i < this.legs.length; i++) {
+      if (!this.legs[i].foot) continue;
+      const y = this.capsules[i * 6 + 4], z = this.capsules[i * 6 + 5];
+      slope = Math.min(slope, -z / Math.max(0.1, this.hinge - y));
+    }
+    const share = Number.isFinite(slope) ? Math.max(0, slope) : 0;
+    for (let p = 0; p < this.back.length; p++) this.back[p] = share * Math.max(0, this.hinge - this.rest[p * 3 + 1]);
   }
 
   /** Lay the leather in front of the whole leg, even where a long stride has
@@ -146,7 +175,7 @@ export class LegCloth {
       if (t < 0) t = 0; else if (t > 1) t = 1;
       const rx = x - t * dx, ry = y - t * dy;
       const front = az + t * dz + r - (rx * rx + ry * ry) * inv2r;
-      const push = front - rest[i + 2];
+      const push = front - rest[i + 2] + this.back[p];
       if (push > moved[p]) moved[p] = push;
     }
   }
@@ -158,5 +187,16 @@ function writeZ(mesh: Mesh, rest: Float32Array, movedZ: Float32Array): void {
   for (let i = 0, p = 0; i < arr.length; i += 3, p++) arr[i + 2] = rest[i + 2] + movedZ[p];
   pos.needsUpdate = true;
   mesh.geometry.computeVertexNormals();
+}
+
+/** `mesh`'s bounding sphere made at rest: its radius (m) */
+function restRadius(mesh: Mesh): number {
   mesh.geometry.computeBoundingSphere();
+  return mesh.geometry.boundingSphere!.radius;
+}
+
+/** `mesh`'s bounding sphere round all of it, no point moved further than `most` from rest: its rest's own, that much
+ *  wider (made from every point of every piece again each frame, it was 7% of the keeper's CPU time) */
+function widen(mesh: Mesh, radius: number, most: number): void {
+  mesh.geometry.boundingSphere!.radius = radius + most;
 }

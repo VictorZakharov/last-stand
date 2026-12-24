@@ -12,6 +12,7 @@ import { envMap } from '../../src/world/props';
 import type { Lab } from '../lab/page/lab';
 import { cameraOn, studio, studioPicture } from '../lab/page/studio';
 import { Actor, type Read } from './actor';
+import type { KeeperAsked, KeeperPlayed } from './keeper';
 import { checkMotion, type Motion } from './motion';
 
 /** the sides a motion is looked at from (he faces +z, his left +x) */
@@ -125,4 +126,11 @@ function jpegOf(image: ImageData): string {
   return canvas.toDataURL('image/jpeg', FRAME_QUALITY);
 }
 
-Object.assign(window, { poseStudio: { play, booted } });
+/** The tavern's keeper at a task (keeper.ts), his room fetched only when he's asked for. */
+async function keeper(asked: KeeperAsked): Promise<KeeperPlayed> {
+  await booted;
+  const { playKeeper } = await import('./keeper');
+  return playKeeper(asked);
+}
+
+Object.assign(window, { poseStudio: { play, keeper, booted } });
