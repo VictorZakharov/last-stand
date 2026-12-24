@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import { runnerImport } from 'vite';
+import { shortId } from '../../../src/loot/itemId.ts';
 import { rewardReceipt } from '../../fight/reward.mjs';
 import { authenticator } from './authenticator.mjs';
 import * as saves from '../saves.mjs';
@@ -54,6 +55,7 @@ function browser() {
     // signed that test's game out)
     window: Object.assign(Object.create(globalThis), { setTimeout: () => 0 }),
   });
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: true, userAgent: 'test' }, configurable: true });
 }
 
 /** The same numbers every run (mulberry32), so the size is the same too. */
@@ -94,14 +96,16 @@ async function fillBooks(headers) {
   let serial = 0;
   for (const hero of ['mage', 'ranger', 'warrior']) {
     const p = JSON.parse(localStorage.getItem(`last-stand.profile.${hero}.v1`));
-    const held = [...Object.values(p.equipped), ...p.inventory, ...p.stash];
+    // (as the fight server gave them: his save has the start of each id, itemId.ts)
+    const held = [...Object.values(p.equipped), ...p.inventory, ...p.stash].map((it) => ({ ...it, id: it.id.padEnd(33, '0') }));
     const sold = Array.from({ length: 2 * BANK_MOST }, (_, i) => ({ ...held[i % held.length],
       id: `o${createHash('md5').update(`sold ${serial++}`).digest('hex')}` }));
     for (const gear of [sold.slice(0, BANK_MOST), sold.slice(BANK_MOST), held.slice(0, BANK_MOST), held.slice(BANK_MOST)]) {
       const { nonce } = (await ask('/saves/save')).odo[hero];
       const receipt = rewardReceipt(FIGHT_TOKEN, nonce, hero, gear, { biome: 'crypt', start: 1, wave: 60 });
       const { book } = await ask('/saves/odo', { method: 'POST', body: JSON.stringify({ hero, action: 'bank', receipt }) });
-      assert.ok(gear.every(({ id }) => book.rewards[id]), `${hero}'s rewards are told by the ids his gear has`);
+      assert.ok(gear.every(({ id }) => book.rewards[sold.some((it) => it.id === id) ? id : shortId(id)]),
+        `${hero}'s rewards are told by the ids his gear has`);
     }
   }
   return (await ask('/saves/save')).odo;
@@ -122,7 +126,7 @@ async function syncFullSave(house = true) {
   const sizes = Object.fromEntries(Object.entries(listed.parts).map(([name, { bytes }]) => [name, bytes]));
   const down = async (name) =>
     JSON.parse(gunzipSync(Buffer.from(await (await fetch(`/saves/save/${name}`, { headers })).arrayBuffer())));
-  return { ...game.cloudStatus(), sizes, down, books: () => fillBooks(headers), file: () => readFileSync(join(DATA, 'saves', account.id, 'last-stand.cc.json')) };
+  return { ...game.cloudStatus(), game, sizes, down, books: () => fillBooks(headers), file: () => readFileSync(join(DATA, 'saves', account.id, 'last-stand.cc.json')) };
 }
 
 beforeEach(() => {
@@ -177,6 +181,35 @@ for (const [what, house] of [['a full save', true], ['a late save with no house'
     assert.ok(file().length - without < plain / 2, `the books add ${file().length - without} of their ${plain}`);
   });
 }
+
+test('a hero saved with long ids has them cut as he is loaded, and what he holds is good for credit still', async () => {
+  await serve({ FIGHT_TOKEN });
+  const { game, down } = await syncFullSave(false);
+  const key = 'last-stand.profile.mage.v1';
+  // His save as a page from before wrote it: each id whole, unsigned (what a build older still leaves).
+  const long = (_whole, id) => `"${id.padEnd(33, '0')}"`;
+  const before = JSON.parse(localStorage.getItem(key).replace(/"(o[0-9a-f]{10})"/g, long));
+  delete before.sum;
+  localStorage.setItem(key, JSON.stringify(before));
+  await game.syncNow();
+  assert.match((await down('hero.mage'))[key], /o[0-9a-f]{32}/);
+  const found = before.inventory.slice(0, BANK_MOST);
+  await game.bankReceipt('mage', rewardReceipt(FIGHT_TOKEN, game.cloudCredit('mage').nonce, 'mage', found,
+    { biome: 'crypt', start: 1, wave: 60 }));
+
+  const mage = game.loadProfile('mage');
+  assert.doesNotMatch(localStorage.getItem(key), /o[0-9a-f]{32}/, 'his save has them short at once, as he does');
+  assert.ok(mage.inventory.every((it) => game.eligible(mage, it)));
+  const grids = ['inventory', 'stash'].map((store) => game.cellsOf(mage, store));
+  const sold = mage.inventory[3];
+  const price = game.quote(mage, 0, game.worth(sold), [sold.id]);
+  assert.equal(await game.checkout(mage, 'deposit', undefined, [sold.id], price, () => true), true);
+  assert.equal(game.creditOf(mage), game.worth(sold));
+  assert.deepEqual(['inventory', 'stash'].map((store) => game.cellsOf(mage, store)),
+    grids.map((grid) => grid.map((id) => (id === sold.id ? null : id))), 'the piece sold leaves its cell empty, the rest stand');
+  await game.syncNow();
+  assert.doesNotMatch((await down('hero.mage'))[key], /o[0-9a-f]{32}/, 'nor the cloud any long one');
+});
 
 test('the check sees a cap too small: the 16 KB it was refuses the full save', async () => {
   await serve({ SAVE_MAX: String(OLD_CAP) });

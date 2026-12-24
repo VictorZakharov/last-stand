@@ -10,6 +10,7 @@ import * as cloud from '../loot/cloud';
 import { passkeysHere, CloudError } from '../loot/cloudApi';
 import { SAVE_SLOTS } from '../loot/saveSlots';
 import { slotHeroes } from '../loot/cloud';
+import { shortIds } from '../loot/slim';
 import { readHero, type Entries } from '../loot/slotData';
 import { sfx } from '../core/audio';
 import { aboveKeyboard } from './aboveKeyboard';
@@ -468,7 +469,10 @@ function changesSince(p: Profile, base: Profile | null): string {
 function profileIn(entries: Entries, classId: string): Profile | null {
   try {
     const p = JSON.parse(entries[`last-stand.profile.${classId}.v1`] ?? 'null') as Profile | null;
-    return p?.records ? p : null;
+    if (!p?.records) return null;
+    // (one copy may be from before saves kept short ids, the other after)
+    shortIds(p);
+    return p;
   } catch { return null; }
 }
 

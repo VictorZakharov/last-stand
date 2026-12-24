@@ -20,13 +20,17 @@ import { CUSTOM, FINISHES, designs } from '../furniture/data/joinery';
 import type { TrialsQuestState } from '../game/trialsQuest';
 import { TAG_MAX } from '../net/nameTag';
 import type { ClassDef, Item, Profile, RarityId, Slot } from '../types';
+import { shortId } from './itemId';
 import { makeItem } from './items';
 import { defaultLoadout } from './loadoutFit';
 import { signedProfile } from './profileSum';
 import { slimProfile } from './slim';
 import { SEEN_LISTS, heroEntries, writeHero, writeSeen } from './slotData';
 
-export { cloudStatus, initCloud, syncNow } from './cloud';
+export { bankReceipt, cloudCredit, cloudStatus, initCloud, syncNow } from './cloud';
+export { worth } from './merchant';
+export { cellsOf, loadProfile } from './profile';
+export { checkout, creditOf, eligible, quote } from './storeCredit';
 
 /** Every field a hero's profile can have, those kept beside `Profile`'s own too. `cells` is a store's each. */
 type FullProfile = Required<Profile> & { questTrials: Required<TrialsQuestState>; trialSkills: string[] };
@@ -53,10 +57,11 @@ function shuffled<T>(list: readonly T[]): T[] {
   return times(left.length, () => left.splice(whole(0, left.length - 1), 1)[0]);
 }
 
-/** An item as a run on the fight server drops it, with the id it gives (headless/fightPeer.ts), which nothing makes
- *  smaller: `makeItem` counts its own up from the page's start, a run of them that gzip takes to nothing. */
+/** An item as a run on the fight server drops it, with the id it gives (headless/fightPeer.ts) as his save keeps it:
+ *  random digits nothing makes smaller, where `makeItem` counts its own up from the page's start, a run of them that
+ *  gzip takes to nothing. */
 function found(cls: ClassDef, rarity: RarityId, slot?: Slot): Item {
-  return { ...makeItem({ cls, rarity, slot, ilvl: DEEP + whole(-9, 9) }), id: `o${times(32, () => whole(0, 15).toString(16)).join('')}` };
+  return { ...makeItem({ cls, rarity, slot, ilvl: DEEP + whole(-9, 9) }), id: shortId(`o${times(32, () => whole(0, 15).toString(16)).join('')}`) };
 }
 
 /** The house laid out: every piece it can hold set down with the grid off, its finishes the player's own colours. */

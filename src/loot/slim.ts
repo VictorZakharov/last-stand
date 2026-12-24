@@ -9,8 +9,12 @@
 //     says he has had a delivery: ui/screens/merchant/delivery.ts points the way to a first one);
 //   - on the War Table's boards, how many foes a time's run slew, shown nowhere, and the time of day it was set (its
 //     day is shown): to the quarter hour, which is the same day in every time zone;
-//   - the fraction of a point of damage in an Insight's use.
-import type { Profile } from '../types';
+//   - the fraction of a point of damage in an Insight's use;
+//   - which cell each item of a store stands in, where its items are listed in that order with no hole among them, as
+//     they're put: a store with no cells is laid out so by every reader (`arrangeCells`, stores.ts).
+// The ids of his items are cut short as he's read, not here (`shortIds`): the hero in play and his save say the same.
+import { shortId } from './itemId.ts';
+import type { Item, Profile } from '../types';
 
 type Stamped = { at: number } | null | undefined;
 type Receipts = NonNullable<Profile['curioOrders']>;
@@ -59,9 +63,45 @@ function insightsKept(insights: NonNullable<Profile['insights']>): NonNullable<P
   return { ...insights, known: Object.fromEntries(known) };
 }
 
+/** `p`'s stores in their grids' order, and the cells that order doesn't say (a hole among the items). */
+function storesKept(p: Profile): Partial<Profile> {
+  const kept: Partial<Profile> = {};
+  const cells = { ...p.cells };
+  for (const store of ['inventory', 'stash'] as const) {
+    const items = p[store];
+    const grid = cells[store];
+    if (!Array.isArray(items) || !Array.isArray(grid)) continue;
+    const byId = new Map(items.map((it) => [it.id, it]));
+    const listed = grid.slice(0, items.length).map((id) => byId.get(id ?? ''));
+    // (each item once, and nothing past them)
+    if (new Set(listed).size !== items.length || listed.includes(undefined) || grid.slice(items.length).some((id) => id !== null)) continue;
+    kept[store] = listed as Item[];
+    delete cells[store];
+  }
+  if (p.cells) kept.cells = Object.keys(cells).length ? cells : undefined;
+  return kept;
+}
+
+/** Every item of `p`, a hero read from a save, known by its short id from here on (itemId.ts), in place. Whether any id
+ *  was cut: his save has it long still, and Odo's service knows his pieces by his save. */
+export function shortIds(p: Profile): boolean {
+  let cut = false;
+  const items = [...Object.values(p.equipped ?? {}), ...(p.inventory ?? []), ...(p.stash ?? []), ...(p.merchant?.stock ?? [])];
+  for (const it of items) {
+    if (typeof it?.id !== 'string') continue;
+    const id = shortId(it.id);
+    cut ||= id !== it.id;
+    it.id = id;
+  }
+  for (const grid of Object.values(p.cells ?? {})) {
+    grid?.forEach((id, at) => { if (typeof id === 'string') grid[at] = shortId(id); });
+  }
+  return cut;
+}
+
 /** `p` as it's stored, a copy (`p` itself unchanged). `others`: the save slot's other heroes as they are stored. */
 export function slimProfile(p: Profile, others: readonly Profile[]): Profile {
-  const slim: Profile = { ...p, records: recordsKept(p.records) };
+  const slim: Profile = { ...p, ...storesKept(p), records: recordsKept(p.records) };
   if (outdated(p.furniture, others.map((other) => other.furniture))) delete slim.furniture;
   if (outdated(p.decorShown, others.map((other) => other.decorShown))) delete slim.decorShown;
   if (p.homePlans) slim.homePlans = plansKept(p.homePlans, others);

@@ -8,6 +8,7 @@
 import { G } from '../../../src/state';
 import { continueRun, startRun } from '../../../src/game/run';
 import { LOOT } from '../../../src/data/waves';
+import { shortId } from '../../../src/loot/itemId';
 import { fairTrainingOpts } from '../../../src/types';
 import { fight, role, type Role } from '../../../src/net/role';
 import { fightEnded, fightHandedOn, serverGoneMidRun, takeoverFaults } from '../../../src/net/fightTakeover';
@@ -56,7 +57,7 @@ function standingNow(): Standing {
     left: role.current === 'host' ? up.length + coming : run.remaining,
     up: up.map((foe) => foe.id).sort().join(' '),
     own: up.filter((foe) => !foe.net).length,
-    found: run.bag.filter((item) => item.id === FOUND_ID).length,
+    found: run.bag.filter((item) => item.id === shortId(FOUND_ID)).length,
     bag: run.bag.length,
   };
 }

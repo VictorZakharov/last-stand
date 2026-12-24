@@ -23,6 +23,7 @@ import { runHooks, vote, refreshDecision, playerOut, showCleared, startNextWave,
 import { on, emit } from '../events';
 import { sfx } from '../core/audio';
 
+import { shortId } from '../loot/itemId';
 import { newItemId } from '../loot/items';
 import { legalFrom } from '../loot/legal';
 import { hitMost } from '../combat/hitMost';
@@ -383,9 +384,11 @@ export function onGuestHits(p: Player, hits: HitReport[]): void {
   }
 }
 
-/** Guest: an item of the host's loot, a fresh id ours, cut down to what the wave it dropped at rolls. */
+/** Guest: an item of the host's loot, a fresh id ours (the fight server's its own, as saves keep it: Odo's credit goes by
+ *  it), cut down to what the wave it dropped at rolls. */
 function lootFrom(item: Item): Item {
-  const it = { ...item, id: fight.server && /^o[0-9a-f]{32}$/.test(item.id) ? item.id : newItemId() };
+  const id = shortId(item.id);
+  const it = { ...item, id: fight.server && id !== item.id ? id : newItemId() };
   legalFrom(it, (G.run?.wave ?? 0) + LEGAL.ilvlAhead);
   return it;
 }
