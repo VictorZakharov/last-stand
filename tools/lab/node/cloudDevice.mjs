@@ -13,6 +13,10 @@ const WAIT_MS = 20_000;
 /** what a resize is given to be laid out before a picture, ms (the page's frames stand still on the lab's clock) */
 const SETTLE_MS = 250;
 
+/** a filmed move's length (src/ui/saves.ts: 120 ms held, 900 ms on its way) and how far apart its pictures are, ms */
+const FILM_MS = 1_000;
+const FILM_STEP_MS = 50;
+
 /** the authenticator every device has: a platform one (Windows Hello's, a phone's), the user verified by it */
 const AUTHENTICATOR = {
   protocol: 'ctap2',
@@ -259,6 +263,35 @@ export class Device {
     if (!seen.focused) problems.push(`${name}: the field lost the focus`);
     if (!seen.whole) problems.push(`${name}: the field lies under the keyboard (${seen.box})`);
     return { lines: [`    ${name}: field ${seen.box}, focused ${seen.focused}`], problems };
+  }
+
+  /**
+   * The saves seen moving between the slots as `act` moves them, the page's motion let on meanwhile (every other step
+   * runs with it reduced): which slot's place each pane sets off from (page/cloud.ts `cloudMovesHeld`). With
+   * `folder`, the move is filmed into it, a picture each `FILM_STEP_MS` of it (`<label>-<n>.png`).
+   */
+  async moves(act, folder, label) {
+    await this.page.emulateMedia({ reducedMotion: 'no-preference' });
+    try {
+      const caught = this.call('cloudMovesHeld');
+      await act();
+      const moved = await caught;
+      if (folder && moved.length) await this.film(folder, label);
+      await this.call('cloudMovesEnd');
+      return moved.join(', ');
+    } finally {
+      await this.page.emulateMedia({ reducedMotion: 'reduce' });
+    }
+  }
+
+  /** The held moves pictured from start to end. */
+  async film(folder, label) {
+    mkdirSync(folder, { recursive: true });
+    for (let at = 0, n = 0; at <= FILM_MS; at += FILM_STEP_MS, n++) {
+      await this.call('cloudMoveTo', at);
+      const { data } = await this.devtools.send('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(folder, `${label}-${String(n).padStart(2, '0')}.png`), Buffer.from(data, 'base64'));
+    }
   }
 
   /** The page put on `screen` (and in touch mode by a finger's tap on a title, which does nothing). */

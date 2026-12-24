@@ -14,6 +14,7 @@ import { CLASS_IDS } from '../data/classes/index';
 import { saveKey, saveSlot } from '../loot/saveSlots';
 import { seenPerSlot } from '../loot/slotData';
 import { peekProfile } from '../loot/profile';
+import { cloudTouched } from '../loot/cloud';
 
 /** where what's been seen is kept, slot 1's name (a JSON list of biome ids; loot/slotData.ts names it too) */
 export const SEEN_KEY = 'last-stand.biome-intros';
@@ -60,9 +61,11 @@ function write(set: Set<BiomeId>, slot = saveSlot()): void {
   } catch { unstored.set(slot, set); }
 }
 
-/** `biome`'s scene seen. */
+/** `biome`'s scene seen. It goes up now: no hero is saved as it plays, so it waited for the run's end or the minute's
+ *  check, and a page closed before either played it again on the next device. */
 export function seeIntro(biome: BiomeId): void {
   write(new Set([...seen(), biome]));
+  if (saveSlot() === 1) cloudTouched();
 }
 
 /** Every scene forgotten in the slot in play (a harness's, a preview's replay): an empty list, so the heroes' fights

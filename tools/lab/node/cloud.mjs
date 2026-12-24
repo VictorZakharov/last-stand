@@ -37,11 +37,14 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Device } from './cloudDevice.mjs';
+import { CLOUD_SCENARIOS } from './cloudScenarios.mjs';
 import { startSavesService } from './savesService.mjs';
 import { OUT } from './paths.mjs';
 
 /** where the pictures go */
 const PICTURES = join(OUT, 'cloud');
+/** the filmed moves' pictures (`Device.moves`) */
+const FILMS = join(PICTURES, 'films');
 /** a hero's profile entry, as slot 1 names it (src/loot/slotData.ts) */
 const PROFILE = (classId) => `last-stand.profile.${classId}.v1`;
 /** the battlegrounds' first-visit scenes seen, as `shared` carries them (src/game/biomeIntroSeen.ts `SEEN_KEY`) */
@@ -53,12 +56,6 @@ const DISCOVERED = 'last-stand.discovered';
 const CUT_LINK = 'net::ERR_INTERNET_DISCONNECTED';
 /** what the browser logs for the call `expired` has the service refuse */
 const REFUSED_SESSION = 'status of 401 (Unauthorized)';
-
-/** Each scenario's name, in the order they run (each builds on the ones before it). */
-export const CLOUD_SCENARIOS = [
-  'link', 'slots', 'download', 'scenes', 'settings', 'conflict', 'merge', 'reboot', 'house', 'closed', 'expired',
-  'deleted',
-];
 
 /** the curios the house scenarios buy, and the spots they're set out on */
 const BOUGHT = { house: { id: 'candlesticks', spot: 'mantel-1' }, closed: { id: 'helm', spot: 'stack-2' } };
@@ -85,8 +82,8 @@ const GOES_UP_MS = 12_000;
 /** how long a pick held by cold programs is given to go ahead once they're warm (a hero built), ms */
 const WARM_AGAIN_MS = 20_000;
 
-/** The scenarios a canary run plays: the five it plants a fault in, and the one they build on. */
-const CANARY_SCENARIOS = ['link', 'slots', 'download', 'scenes', 'settings', 'reboot'];
+/** The scenarios a canary run plays, in order: the six it plants a fault in, and the one they build on. */
+const CANARY_SCENARIOS = ['link', 'slots', 'download', 'scenes', 'settings', 'reboot', 'conflict'];
 
 /** A device's slots as a line: `1: mage[A2-mage] warrior[A2-warrior] | 2: ... | 3: empty`. */
 export function slotsText(slots) {
@@ -121,7 +118,7 @@ function expect(problems, what, seen, wanted) {
  * Runs the scenarios on `side` (its page device A, a partner's B); resolves to the report: a line a scenario with
  * what each device and the service held, the pictures' lines, and the problems.
  */
-export async function runCloud(side, { canary = false, pictures = true } = {}) {
+export async function runCloud(side, { canary = false, pictures = true, scenarios = [] } = {}) {
   const origin = new URL(side.url).origin;
   const service = await startSavesService(origin);
   const devices = [];
@@ -132,7 +129,7 @@ export async function runCloud(side, { canary = false, pictures = true } = {}) {
     const b = new Device('B', partner, side.partnerContexts.at(-1));
     devices.push(b);
     for (const device of devices) await device.start(service.url);
-    const run = { side, a, b, service, canary, pictures, shots: [] };
+    const run = { side, a, b, service, canary, pictures, scenarios, shots: [] };
     return await runScenarios(run);
   } finally {
     for (const device of devices) await device.offline(false).catch(() => {});
@@ -147,12 +144,13 @@ export async function runCloud(side, { canary = false, pictures = true } = {}) {
 async function runScenarios(run) {
   const lines = [];
   const problems = [];
-  const steps = { link, slots, download, scenes, settings, conflict, merge, reboot, house, closed, expired, deleted };
+  const steps = { link, slots, download, scenes, settings, conflict: run.canary ? overwritten : conflict, merge, reboot,
+    house, closed, expired, deleted };
   const results = {};
-  for (const name of CLOUD_SCENARIOS) {
-    // (the canary plants a fault in the slots, the download, the scenes, the settings and the reboot: the
-    // scenarios between need the download whole)
-    if (run.canary && !CANARY_SCENARIOS.includes(name)) continue;
+  // (the canary plants a fault in the slots, the download, the scenes, the settings, the reboot and the conflict: the
+  // scenarios between need the download whole)
+  for (const name of run.canary ? CANARY_SCENARIOS : CLOUD_SCENARIOS) {
+    if (run.scenarios.length && !run.scenarios.includes(name)) continue;
     let result;
     try {
       result = await steps[name](run);
@@ -174,7 +172,8 @@ async function runScenarios(run) {
     { name: 'scenes', what: 'the scenes seen dropped from B\'s downloads' },
     { name: 'settings', what: 'the volumes dropped from B\'s downloads' },
     { name: 'reboot', what: 'A\'s change dropped from the hero B plays after its slow boot' },
-  ];
+    { name: 'conflict', what: 'A\'s copy of a hero written over by B\'s with nobody asked' },
+  ].filter(({ name }) => !run.scenarios.length || run.scenarios.includes(name));
   const missed = [];
   for (const { name, what } of canaries) {
     const caught = (results[name]?.problems.length ?? 0) > 0;
@@ -219,7 +218,8 @@ async function link(run) {
   // (slot 2 holds a mage: played at once as the cloud save where a mage is on show, `lab cloud --class mage`)
   const mageOnShow = (await a.call('cloudInPlay')).classId === 'mage';
   if (mageOnShow) await a.call('cloudCold');
-  await a.click('#cloud-dialog .cd-slot[data-slot="2"]');
+  const moved = await a.moves(() => a.click('#cloud-dialog .cd-slot[data-slot="2"]'), run.pictures && FILMS, 'slot-2-chosen');
+  expect(problems, 'the saves seen moving as slot 2 is chosen', moved, '1 from 2, 2 from 1, 3 from 3');
   const synced = await a.until((state) => state.linked && state.status === 'synced', 'synced slot 1 as the cloud save');
   run.token = synced.token;
   if (mageOnShow) {
@@ -236,8 +236,15 @@ async function link(run) {
   const kept = heroesText(heroesOfSave(save));
   expect(problems, 'the service\'s save', kept, 'mage[A2-mage] warrior[A2-warrior]');
   await shoot(run, a, 'signed-in');
+  // (production alone offers it: here it's opened by hand, to be pictured and put away)
+  await a.call('cloudBackupOffer');
+  await a.until((state) => state.dialog.title === 'Add a second way in?', 'was told its passkey is the only way in');
+  await shoot(run, a, 'backup');
+  await a.click('#cloud-dialog .dc-buttons button', 'Not now');
+  await a.until((state) => !state.dialog.open, 'put the offer away');
+  await a.settle();
   await accountMenu(run, problems);
-  const lines = [`A's slots: ${slotsText(slots)}`, `the service holds ${kept} (${Object.keys(save).join(', ')})`];
+  const lines = [`the saves moved: slot ${moved}`, `A's slots: ${slotsText(slots)}`, `the service holds ${kept} (${Object.keys(save).join(', ')})`];
   return { lines, problems };
 }
 
@@ -546,10 +553,10 @@ async function choiceCutOff(away, fate) {
 
 /**
  * A hero changed on both devices while `away` was offline, the change on `home` synced first; `away` comes back and
- * syncs: it must be asked, the dialog saying where its own copy goes (`fate`), and keeps the cloud's. With `cut`, its
- * first choice can't go up (`choiceCutOff`). Returns the dialog's state and the lines and problems.
+ * syncs: it must be asked, the dialog saying where its own copy goes (`fate`), and keeps the cloud's, its own then seen
+ * going there (`lands`). With `cut`, its first choice can't go up (`choiceCutOff`). Returns the dialog's state and the lines and problems.
  */
-async function conflictOn(run, { home, away, classId, tags, fate, label, cut = false }) {
+async function conflictOn(run, { home, away, classId, tags, fate, label, cut = false, lands = '' }) {
   const problems = [];
   await away.offline(true);
   await home.call('cloudAddItem', { classId, tag: tags.home });
@@ -565,6 +572,7 @@ async function conflictOn(run, { home, away, classId, tags, fate, label, cut = f
     `was asked which ${classId} to keep`);
   if (!fate.test(asked.dialog.text)) problems.push(`the dialog never says ${fate}: "${oneLine(asked.dialog.text)}"`);
   expect(problems, `${away.name}'s slots while it asks`, slotsText(await away.slots()), before);
+  problems.push(...await writtenOver(run, home, classId));
   // hovering a Keep button lights the side it keeps, and only it (#1175; this tree alone: the older side has no
   // Keep buttons to read it off, so it keeps the plain shots)
   const litNow = async () => (await away.state()).dialog.lit ?? [];
@@ -582,10 +590,52 @@ async function conflictOn(run, { home, away, classId, tags, fate, label, cut = f
   }
   await shoot(run, away, label);
   if (cut) problems.push(...await choiceCutOff(away, fate));
-  await away.click('#cloud-dialog .dc-buttons button', 'Keep the cloud\'s');
+  const keep = () => away.click('#cloud-dialog .dc-buttons button', 'Keep the cloud\'s');
+  if (lands) {
+    const moved = await away.moves(keep, run.pictures && FILMS, label);
+    expect(problems, `the copy not kept seen landing on ${away.name}`, moved, lands);
+  } else await keep();
   await away.until((state) => !state.dialog.open && state.pending === 0 && state.status === 'synced',
     'settled the conflict');
   return { asked, problems };
+}
+
+/** A problem if the service no longer holds `home`'s copy of a hero another device changed too: nobody chose yet. */
+async function writtenOver(run, home, classId) {
+  const problems = [];
+  const held = heroesOfSave(await run.service.readSave(run.token))[classId] ?? [];
+  expect(problems, `the service's ${classId} before anyone chose`, held.sort().join(), (await home.slots())[1][classId].sort().join());
+  return problems;
+}
+
+/**
+ * `conflict` as the canary plays it: the mage changed on A, then on B, with B told the service still has the version it
+ * last synced, and its write taken over whatever version is there: A's copy is written over and nobody is asked. The
+ * check that a copy stands until someone chooses must catch it.
+ */
+async function overwritten(run) {
+  const { a, b, service } = run;
+  const mage = 'hero.mage';
+  for (const device of [a, b]) {
+    if (!(await device.state()).savesOpen) await openSaves(device);
+    await device.syncNow();
+  }
+  const known = (await service.readSave(run.token))[mage].version;
+  await a.call('cloudAddItem', { classId: 'mage', tag: 'A-over' });
+  await a.syncNow();
+  const { version } = (await service.readSave(run.token))[mage];
+  await b.context.route(`${service.url}/saves/save`, async (route) => {
+    const answer = await route.fetch();
+    const listed = await answer.json();
+    listed.parts[mage].version = known;
+    await route.fulfill({ response: answer, json: listed });
+  });
+  await b.context.route(`${service.url}/saves/save/${mage}`, (route) => route.continue(route.request().method() === 'PUT'
+    ? { headers: { ...route.request().headers(), 'x-save-base': String(version) } } : {}));
+  await b.call('cloudAddItem', { classId: 'mage', tag: 'B-over' });
+  await b.syncNow();
+  const problems = await writtenOver(run, a, 'mage');
+  return { lines: [`B asked: ${(await b.state()).dialog.open}`], problems };
 }
 
 /** `conflict`: the mage on B (no slot free: its copy lost), then the warrior on A (its copy to slot 3, its first
@@ -601,7 +651,7 @@ async function conflict(run) {
   expect(problems, 'B\'s slots after keeping the cloud\'s mage', slotsText(bSlots), wantedB);
   await a.syncNow();
   const onA = await conflictOn(run, { home: b, away: a, classId: 'warrior',
-    tags: { home: 'B-edit', away: 'A-edit' }, fate: /goes to slot 3/, label: 'conflict-spare', cut: true });
+    tags: { home: 'B-edit', away: 'A-edit' }, fate: /goes to slot 3/, label: 'conflict-spare', cut: true, lands: '3 from 1' });
   problems.push(...onA.problems);
   const aSlots = await a.slots();
   const wantedA = '1: mage[A-edit,A2-mage] warrior[A2-warrior,B-edit] | 2: mage[A1-mage] '

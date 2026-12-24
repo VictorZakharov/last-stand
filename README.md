@@ -126,7 +126,7 @@ Up to four players can hold the arena together over the internet, each under a n
 
 There are **three save slots** (the chronicle, in the village), each a separate save with its own heroes, skill loadouts and stash filters. The save slots screen shows what each one holds, and from there you play a slot or delete one (typing DELETE to confirm). An empty slot is a fresh start, for instance to play from the beginning with a friend.
 
-**Cloud saves** (optional): sign in on the save slots screen with a passkey, with Google, or with a sign-in code from a device already signed in, choose which save goes to the cloud, and it keeps the same heroes on every device you sign in on. It keeps playing offline and syncs when back online; a hero played on two devices while out of sync asks which copy to keep. No account is needed to play. What is kept, and how to delete it: [privacy](public/privacy.html).
+**Cloud saves** (optional): sign in on the save slots screen with a passkey, with Google, or with a sign-in code from a device already signed in, choose which save goes to the cloud, and it keeps the same heroes on every device you sign in on. It keeps playing offline and syncs when back online; a hero played on two devices while out of sync asks which copy to keep. A passkey alone is the only way into its account, so the game offers to link Google as a second. No account is needed to play. What is kept, and how to delete it: [privacy](public/privacy.html).
 
 ### Report a bug
 

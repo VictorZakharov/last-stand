@@ -474,6 +474,27 @@ test('the class last played goes up with no hero saved after it, and no sync ask
   assert.equal(played(), 'warrior');
 });
 
+test('a scene seen goes up with no hero saved after it, and no sync asked for; another slot\'s stays here', async () => {
+  const { page } = await open({ linked: true });
+  room = Infinity;
+  mock.timers.tick(3_000);
+  await until(() => page.cloudStatus().status === 'synced');
+  const seen = (): string => `${parts.shared?.value['last-stand.biome-intros']} ${parts.shared?.value['last-stand.discovered']}`;
+  page.seeIntro('forest');
+  mock.timers.tick(3_000);
+  await until(() => /forest/.test(seen()));
+  page.discover('ruins');
+  mock.timers.tick(3_000);
+  await until(() => /ruins/.test(seen()));
+  assert.match(seen(), /forest.*ruins/);
+  const { version } = parts.shared;
+  page.setSaveSlot(2);
+  page.seeIntro('crypt');
+  mock.timers.tick(3_000);
+  await until(() => page.cloudStatus().status === 'synced');
+  assert.equal(parts.shared.version, version);
+});
+
 test('a portrait or a colour cleared on another device is cleared here, and never sent back', async () => {
   const { page } = await open({ linked: true });
   room = Infinity;

@@ -25,6 +25,7 @@ import { SAVE_SLOTS, saveSlot, setSaveSlot } from './saveSlots';
 import { openGoogleWindow, type GoogleReply } from './googleWindow';
 import { nextWriteAt, recentWrites } from './cloudPace';
 import { settleBoth } from './cloudSettle';
+import { hash } from './profileSum';
 import type { Profile } from '../types';
 
 const KEY = 'last-stand.cloud.v1';
@@ -48,6 +49,8 @@ const NO_ROOM = `${NOT_STORED} Free some of its storage, then choose again.`;
 const MOVED_ON = 'The cloud\'s copy changed again on another device: look at both once more.';
 /** a sync after a save waits this long for more (a bank saves several times) */
 const SETTLE_MS = 3_000;
+/** the most sends of a part kept with no answer (one a sync, one as the page leaves: the service took the first alone) */
+const SENT_MOST = 4;
 /** a quiet check this often while the page is in view and signed in */
 const CHECK_MS = 60_000;
 /** a write the service refused as too many (429) is tried again this long after (its shortest window) */
@@ -60,6 +63,9 @@ interface Kept {
   linked: boolean;
   /** each part as last synced: its version and content */
   base: Record<string, { version: number; value: Entries }>;
+  /** what this device sent of each part since it and the cloud last agreed, by content (`hash`): the answer may never
+   *  have come, and the cloud's copy is then this device's own (`noteSent`) */
+  sent?: Record<string, string[]>;
   lastSync: number;
   /** when this device signed in by a sign-in code: a preview may add its passkey only just after */
   byCodeAt?: number;
@@ -69,6 +75,11 @@ interface Kept {
   session?: api.CloudAccount['session'];
   /** when this device wrote a part, as the service counts writes against its limits (cloudPace.ts) */
   writes?: number[];
+  /** the copies choices left in slots 2 and 3, by slot and class, each as it was left (`hash`): one played since is
+   *  the player's own (`onlyCopies`) */
+  copies?: Record<string, string>;
+  /** the player has been told his passkey is the account's only way in (`backupDue`) */
+  backupTold?: boolean;
 }
 
 /** One hero changed both here and in the cloud since they last agreed: the player keeps one. */
@@ -203,6 +214,25 @@ function writeShared(entries: Entries, base: Entries): boolean {
   return taken;
 }
 
+/** Part `name` the same here and in the cloud, at `version`. */
+function agreed(state: Kept, name: string, version: number, value: Entries): void {
+  state.base[name] = { version, value };
+  delete state.sent?.[name];
+}
+
+/** Part `name` about to go up as `content` (its canon), kept before it does: a link dropped after the service took it
+ *  leaves the cloud a version on, and the player who played on was asked to choose between his hero and that same
+ *  hero minutes younger, the copy "another device" played. */
+function noteSent(state: Kept, name: string, content: string): void {
+  const before = state.sent?.[name] ?? [];
+  state.sent = { ...state.sent, [name]: [...before.slice(1 - SENT_MOST), hash(content)] };
+  keep();
+}
+
+/** Whether the cloud's copy of a part is one this device sent, its answer unheard. */
+const sentFromHere = (state: Kept, name: string, cloud: Entries): boolean =>
+  Boolean(state.sent?.[name]?.includes(hash(canon(cloud))));
+
 const partOf = (classId: string): string => HERO + classId;
 const localPart = (name: string): Entries => (name === SHARED ? readShared() : readHero(name.slice(HERO.length), 1));
 
@@ -254,6 +284,18 @@ export type GoogleLanding = { kind: 'signedIn' } | { kind: 'linked' }
 export const googleOn = async (): Promise<boolean> => (await api.serviceHealth()).google;
 /** Whether Google is linked to the signed-in account. */
 export const hasGoogle = (): boolean => Boolean(kept?.google);
+
+/** Whether to tell the player his passkey is the only way into his account: once a sign-in, his cloud save chosen,
+ *  Google there to be the second (its sign-in on). Lost with every device it's on, the passkey takes the cloud save
+ *  with it, and nothing said so (#382). */
+export async function backupDue(): Promise<boolean> {
+  const state = kept;
+  const alone = (): boolean => Boolean(state && kept === state && state.linked && state.passkey && !state.google && !state.backupTold);
+  return alone() && await googleOn() && alone();
+}
+export function backupTold(): void {
+  if (kept) { kept.backupTold = true; keep(); }
+}
 
 /** Keeps the game loaded while Google opens separately; a blocked window uses the existing redirect flow. */
 export async function goToGoogle(purpose: 'signin' | 'link', signal: AbortSignal, redirect = false,
@@ -432,7 +474,7 @@ export async function deleteAccount(): Promise<void> {
 /** This site's cloud save, gone from the server: slot 1 stays here, and the account too. */
 export async function deleteCloudSave(): Promise<void> {
   await api.deleteSave();
-  if (kept) { kept.linked = false; kept.base = {}; keep(); }
+  if (kept) { kept.linked = false; kept.base = {}; kept.sent = {}; keep(); }
   setStatus('unlinked');
 }
 
@@ -462,6 +504,7 @@ export async function copyProduction(code: string): Promise<void> {
     else delete base[name];
   }
   state.base = base;
+  state.sent = {};
   state.lastSync = Date.now();
   keep();
   hooks?.reloaded([...CLASS_IDS]);
@@ -521,6 +564,8 @@ function moveTo(order: number[]): void {
   setSaveSlot(1);
   kept.linked = true;
   kept.base = {};
+  kept.sent = {};
+  kept.copies = {};
   keep();
 }
 
@@ -577,10 +622,11 @@ function sendOnLeave(): void {
     if ((base?.version ?? 0) !== part.base || canon(localPart(part.name)) !== part.canon) continue;
     // (sent whatever the pace: the page may not be back to send it later)
     noteWrite(state);
+    noteSent(state, part.name, part.canon);
     void api.writePartOnLeave(part.name, part.body, part.base, device).then((version) => {
       // (still as it went up, and nothing synced it meanwhile: it's the copy both sides hold)
       if (kept !== state || (state.base[part.name]?.version ?? 0) !== part.base) return;
-      state.base[part.name] = { version, value: part.value };
+      agreed(state, part.name, version, part.value);
       keep();
     }, () => { /* refused or cut off: the next sync finds it changed here, as before */ });
   }
@@ -628,7 +674,7 @@ export async function shopOrder(hero: string, order: api.Order, current: () => b
       again = true;
       return;
     }
-    state.base[name] = { version, value };
+    agreed(state, name, version, value);
     keep();
     if (current()) result = profile;
     else hooks?.reloaded([hero]);
@@ -712,6 +758,7 @@ async function syncParts(state: Kept): Promise<boolean> {
   if (Object.keys(state.base).length && !Object.keys(remote).length) {
     state.linked = false;
     state.base = {};
+    state.sent = {};
     setStatus('unlinked', 'The cloud save was deleted from another device: slot 1 stays here as a local save.');
     return false;
   }
@@ -762,8 +809,9 @@ async function syncPart(state: Kept, name: string, cloud: api.PartInfo | undefin
       return;
     }
     noteWrite(state);
+    noteSent(state, name, canon(here));
     try {
-      state.base[name] = { version: await api.writePart(name, here, base?.version ?? 0, deviceName()), value: here };
+      agreed(state, name, await api.writePart(name, here, base?.version ?? 0, deviceName()), here);
       return;
     } catch (e) {
       if ((e as api.CloudError).status !== 409) throw e;
@@ -774,18 +822,20 @@ async function syncPart(state: Kept, name: string, cloud: api.PartInfo | undefin
   const cloudValue = theirs.value as Entries;
   const alike = canon(here) === canon(cloudValue);
   // (a hero changed on both sides by bytes is weighed by progress: a save's stamps alone are no change, cloudSettle.ts)
-  const settled = changedHere && !alike && name !== SHARED
-    ? settleBoth(here, base?.value ?? {}, cloudValue, otherHeroes(name)) : null;
+  // (and the cloud's copy sent from here, its answer unheard, is where this one came from: changed here only)
+  const settled = !changedHere || alike ? null : sentFromHere(state, name, cloudValue) ? 'upload'
+    : name !== SHARED ? settleBoth(here, base?.value ?? {}, cloudValue, otherHeroes(name)) : null;
   if (settled === 'same' || settled === 'upload') {
-    // (the cloud moved on by its stamps alone: this device's copy goes up over its version)
-    state.base[name] = { version: theirs.version, value: cloudValue };
+    // (the cloud moved on by its stamps alone, or by this device: its copy goes up over that version)
+    agreed(state, name, theirs.version, cloudValue);
     if (!writeAllowed(state)) {
       round.waited = true;
       return;
     }
     noteWrite(state);
+    noteSent(state, name, canon(here));
     try {
-      state.base[name] = { version: await api.writePart(name, here, theirs.version, deviceName()), value: here };
+      agreed(state, name, await api.writePart(name, here, theirs.version, deviceName()), here);
     } catch (e) {
       if ((e as api.CloudError).status !== 409) throw e;
       // (written again meanwhile: the next sync weighs it afresh)
@@ -803,7 +853,7 @@ async function syncPart(state: Kept, name: string, cloud: api.PartInfo | undefin
         round.downloaded = true;
         if (name !== SHARED) round.heroes.push(name.slice(HERO.length));
       }
-      state.base[name] = { version: theirs.version, value: cloudValue };
+      agreed(state, name, theirs.version, cloudValue);
     }
     return;
   }
@@ -812,7 +862,7 @@ async function syncPart(state: Kept, name: string, cloud: api.PartInfo | undefin
       round.refused = true;
       return;
     }
-    state.base[name] = { version: theirs.version, value: cloudValue };
+    agreed(state, name, theirs.version, cloudValue);
     round.downloaded = true;
     return;
   }
@@ -820,9 +870,16 @@ async function syncPart(state: Kept, name: string, cloud: api.PartInfo | undefin
     cloudVersion: theirs.version, cloudDevice: theirs.device, cloudUpdated: theirs.updated });
 }
 
-/** Whether `slot` holds one of the two copies a choice is between, and no other hero. */
+const copyAt = (slot: number, classId: string): string => `${slot}.${classId}`;
+const copyHash = (slot: number, classId: string): string => hash(canon(readHero(classId, slot)));
+
+/** Whether every hero of `slot` but `classId`'s is a copy an earlier choice left there, untouched since. */
+const onlyCopies = (slot: number, classId: string): boolean => CLASS_IDS.every((id) =>
+  id === classId || !heroIn(id, slot) || kept?.copies?.[copyAt(slot, id)] === copyHash(slot, id));
+
+/** Whether `slot` holds one of the two copies a choice is between, and no hero of the player's own. */
 function holdsCopy(slot: number, { classId, cloud }: Conflict): boolean {
-  if (CLASS_IDS.some((id) => id !== classId && heroIn(id, slot))) return false;
+  if (!onlyCopies(slot, classId)) return false;
   const held = canon(readHero(classId, slot));
   return held === canon(cloud) || held === canon(readHero(classId, 1));
 }
@@ -830,24 +887,27 @@ function holdsCopy(slot: number, { classId, cloud }: Conflict): boolean {
 /** The slot (2 or 3) for the copy not kept, or 0: an empty one, but first one that holds either copy already. A choice
  *  whose upload failed leaves its copy there, and each try after it took another slot, till the third said the copy
  *  would be lost. Written over, nothing is lost: the copy kept is in slot 1, the other here. (Never the slot being
- *  played: the hero in memory would be saved back over it.) */
+ *  played: the hero in memory would be saved back over it.) Then a slot of such copies alone, of other heroes: three
+ *  heroes changed at once took a slot each, and the third's copy was lost with both slots all but empty. */
 export function slotForCopy(conflict: Conflict): number {
   const spare = SAVE_SLOTS.filter((n) => n !== 1);
-  return spare.find((n) => n !== saveSlot() && holdsCopy(n, conflict)) ?? spare.find(slotEmpty) ?? 0;
+  const ours = (n: number): boolean => n !== saveSlot() && !slotEmpty(n) && !heroIn(conflict.classId, n) && onlyCopies(n, conflict.classId);
+  return spare.find((n) => n !== saveSlot() && holdsCopy(n, conflict)) ?? spare.find(ours) ?? spare.find(slotEmpty) ?? 0;
 }
 
 /** The player's choice for one hero changed on both sides: `keep` 'here' uploads this device's over the cloud's,
  *  'cloud' takes the cloud's. The copy not kept goes to a slot that can take it (`slotForCopy`). Throws, the choice
- *  still to make, where this browser has no room for either, the upload fails, or the cloud's copy changed again. */
-export async function resolve(conflict: Conflict, keepWhich: 'here' | 'cloud'): Promise<void> {
+ *  still to make, where this browser has no room for either, the upload fails, or the cloud's copy changed again.
+ *  Resolves to the slot the copy not kept went to (0: none). */
+export async function resolve(conflict: Conflict, keepWhich: 'here' | 'cloud'): Promise<number> {
   // (a sync under way weighed him before the choice, and would ask about him again after it)
   while (running) await running;
   const state = kept;
-  if (!state) return;
+  if (!state) return 0;
   const choice = choose(state, conflict, keepWhich);
   running = choice.then(() => {}, () => {}).finally(finished);
   try {
-    await choice;
+    return await choice;
   } catch (e) {
     if ((e as Partial<api.CloudError>).status !== 409) throw e;
     // written again meanwhile (another device, or a try of this choice whose answer never came): weighed afresh, and
@@ -858,10 +918,11 @@ export async function resolve(conflict: Conflict, keepWhich: 'here' | 'cloud'): 
     if (pending.some(({ classId }) => classId === conflict.classId)) throw new Error(MOVED_ON);
     // (this device's copy, kept by the try before, is the cloud's now: the one chosen this time waits in its slot)
     if (keepWhich === 'cloud') throw new Error(`Your earlier choice went through after all. The cloud's old copy is in slot ${slot}.`);
+    return slot;
   }
 }
 
-async function choose(state: Kept, conflict: Conflict, keepWhich: 'here' | 'cloud'): Promise<void> {
+async function choose(state: Kept, conflict: Conflict, keepWhich: 'here' | 'cloud'): Promise<number> {
   const { classId, cloud, cloudVersion } = conflict;
   const name = partOf(classId);
   if (heldBack(name)) throw new Error(NO_ROOM);
@@ -869,7 +930,12 @@ async function choose(state: Kept, conflict: Conflict, keepWhich: 'here' | 'clou
   const here = localPart(name);
   const spare = slotForCopy(conflict);
   const before = spare ? readHero(classId, spare) : {};
-  const putBack = (): void => { if (spare) writeHero(classId, spare, before); };
+  const copiesBefore = state.copies;
+  const putBack = (): void => {
+    if (spare) writeHero(classId, spare, before);
+    state.copies = copiesBefore;
+    keep();
+  };
   const other = keepWhich === 'here' ? cloud : here;
   // the copy a failed try left there gives way to the other one only while the cloud is known to hold it still: that
   // try may have gone up unheard, and this was then its last
@@ -878,10 +944,13 @@ async function choose(state: Kept, conflict: Conflict, keepWhich: 'here' | 'clou
     if (parts[name]?.version !== cloudVersion) throw new api.CloudError(409, MOVED_ON);
   }
   if (spare && !writeHero(classId, spare, other)) throw new Error(NO_ROOM);
+  // (kept now: a try cut off leaves its copy there too)
+  if (spare) state.copies = { ...state.copies, [copyAt(spare, classId)]: copyHash(spare, classId) };
+  keep();
   if (keepWhich === 'here') {
     noteWrite(state);
     try {
-      state.base[name] = { version: await api.writePart(name, here, cloudVersion, deviceName()), value: here };
+      agreed(state, name, await api.writePart(name, here, cloudVersion, deviceName()), here);
     } catch (e) {
       // (left in its slot on any other failure: with no answer, it may have gone up over the cloud's)
       if ((e as api.CloudError).status === 409) putBack();
@@ -892,12 +961,13 @@ async function choose(state: Kept, conflict: Conflict, keepWhich: 'here' | 'clou
       putBack();
       throw new Error(NO_ROOM);
     }
-    state.base[name] = { version: cloudVersion, value: cloud };
+    agreed(state, name, cloudVersion, cloud);
     hooks?.reloaded([classId]);
   }
   keep();
   pending = pending.filter((c) => c.classId !== classId);
   hooks?.changed();
+  return spare;
 }
 
 /** Starts the device's side: syncs at boot, after saves, now and then while in view, and when back online. */

@@ -15,6 +15,7 @@ import { CLASS_IDS } from '../data/classes/index';
 import { saveKey, saveSlot } from '../loot/saveSlots';
 import { seenPerSlot } from '../loot/slotData';
 import { peekProfile } from '../loot/profile';
+import { cloudTouched } from '../loot/cloud';
 
 /** A scene seen once by the player: the ruins' waking (game/ruinsWake.ts), the chamber's (game/chamberWake.ts), the
  *  key handed over in the library (game/keyScene.ts). */
@@ -91,11 +92,13 @@ export function discovered(scene: Discovery): boolean {
   return discoveries().has(scene);
 }
 
-/** `scene` seen: never played again for this player. */
+/** `scene` seen: never played again for this player, on any device (it goes up now, as a first visit's does:
+ *  game/biomeIntroSeen.ts `seeIntro`). */
 export function discover(scene: Discovery): void {
   const set = discoveries();
   if (set.has(scene)) return;
   write(new Set([...set, scene]));
+  if (saveSlot() === 1) cloudTouched();
 }
 
 /** For a harness and the owner's tests: `scene` forgotten (every one with none), so it plays again. */
