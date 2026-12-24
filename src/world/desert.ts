@@ -21,6 +21,7 @@ import {
 import { asClutter, cullInCells, gridCell, ringSector } from './culling';
 import { groupLook, instanceLook, PropSet } from './destructible';
 import { bonesGeo, cactusGeo, cliffGeo, columnGeo, drumGeo, dunesGeo, glassGeo, mesaGeo, obeliskGeo } from './desertProps';
+import { buildDesertEdge, inTomb } from './desertEdge';
 import { buildDesertGate, sandstoneMats } from './desertGate';
 import { circlesOver, extentOf, seatOver } from './footprint';
 import { buildBonfire } from './forest';
@@ -160,6 +161,7 @@ export function* buildDesertSteps(scene: Node): Generator<void, Biome, undefined
       const a = ((i + r(-0.25, 0.25)) / n) * TAU;
       // (room for the gates' pylons, and the way in behind them)
       if (gateGap(a) < (size * 0.9 + 3.6) / WALL_R) continue;
+      if (tall < 1.2 && inTomb(a, size)) continue;
       const [x, z] = polar(WALL_R + out + r(-0.3, 0.7), a), s = size * r(0.85, 1.2);
       setInstance(cliff, count++, x, s * 0.25, z, r(-0.05, 0.05), r(0, TAU), r(-0.05, 0.05), s, s * r(0.8, 1.15), s);
     }
@@ -170,6 +172,7 @@ export function* buildDesertSteps(scene: Node): Generator<void, Biome, undefined
     scene.add(...cullInCells(cliff, CLIFF_CELLS));
     yield;
   }
+  yield* buildDesertEdge(scene, wall, { carved, beds, glyph: glyphMat, sand: groundMat }, mulberry(7207));
   // mesas standing over the haze, clear of the ways behind the gates
   for (const [a, out, round, high, seed] of [
     [0.42, 62, 8, 17, 2], [0.95, 78, 13, 24, 3], [1.98, 58, 7, 14, 4], [2.45, 74, 11, 23, 5], [3.62, 66, 9, 19, 6],

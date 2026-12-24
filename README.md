@@ -21,7 +21,7 @@ Nearly everything is made by code as the game runs: the models, their animation,
 ## How to play
 
 - Pick a hero: the **Mage**, the **Warrior** or the **Ranger**. Each keeps their own gear, stash and records.
-- Pick a battleground, the **Crypt**, the **Thornwood** or the desert of **Sunscour**, each through a portal of its own. The first two have their own enemies; Sunscour borrows theirs for now.
+- Pick a battleground, the **Crypt**, the **Thornwood** or the desert of **Sunscour**, each through a portal of its own. Each has its own enemies; Sunscour borrows its bosses from the other two for now.
 - Start a run at any wave up to the best one you cleared **and banked** in that battleground; a run you died in doesn't count.
 - Survive each wave inside the arena. Every fifth wave, a boss arrives, each battleground's in turn: the **Hollow Colossus**, the **Ossuary Cantor** and the **Ossuary Twins** in the Crypt, the **Elder Thornheart**, the **Rootmother** and the **Stag of Ash** in the Thornwood.
 - After every wave, choose:

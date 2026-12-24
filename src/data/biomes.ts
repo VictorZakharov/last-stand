@@ -103,14 +103,14 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
     surface: { floor: 'earth' },
     music: { lobby: 'quiet-beginnings', battle: 'sunlit-battle' },
   },
-  // (last, so the guide and the Study go on listing the crypt's foes under the crypt: its roster is the crypt's and
-  // its two bosses borrowed, stand-ins till the desert has foes of its own; its music the Thornwood's)
+  // (last, so the guide and the Study go on listing the Colossus and the Stag under their own battlegrounds: its two
+  // bosses are borrowed, stand-ins till the desert has its own; its music the Thornwood's)
   desert: {
     label: 'Desert', title: 'Sunscour',
     pool: (w) => {
-      const p: [EnemyId, number][] = [['imp', 3], ['husk', 4]];
-      if (w >= 2) p.push(['witch', 2 + w * 0.2]);
-      if (w >= 3) p.push(['brute', 0.6 + w * 0.12]);
+      const p: [EnemyId, number][] = [['sandnip', 3], ['linenbound', 4]];
+      if (w >= 2) p.push(['dustdjinn', 2 + w * 0.2]);
+      if (w >= 3) p.push(['dunestinger', 0.6 + w * 0.12]);
       return p;
     },
     bosses: [

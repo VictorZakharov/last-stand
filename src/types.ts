@@ -507,6 +507,8 @@ export interface EvadeDef {
  */
 export interface ThrowDef {
   what: 'lava' | 'vine';
+  /** lava: a gob of venom instead, green, dealing vitality damage, and its pool the same */
+  venom?: true;
   from: number;
   reach: number;
   windup: number;

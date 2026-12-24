@@ -59,6 +59,24 @@ export const FOE_PLATES: Partial<Record<EnemyId, PlateWords>> = {
       { text: 'cracked legs', at: 0.86, side: 'right' },
     ],
   },
+  dunestinger: {
+    line: 'Plated like a gate. Watch the tail when you keep away, the pincers when you do not.',
+    parts: [
+      { text: 'venom sting', at: 0.1, side: 'left' },
+      { text: 'plated shoulders', at: 0.36, side: 'right' },
+      { text: 'great pincers', at: 0.66, side: 'left' },
+      { text: 'listening legs', at: 0.72, side: 'right' },
+    ],
+  },
+  dustdjinn: {
+    line: 'A storm that learnt to talk. Come at it from the side.',
+    parts: [
+      { text: 'crest of sand', at: 0.05, side: 'left' },
+      { text: 'borrowed gold', at: 0.3, side: 'right' },
+      { text: 'burning dust', at: 0.38, side: 'left' },
+      { text: 'whirl of sand', at: 0.8, side: 'right' },
+    ],
+  },
   husk: {
     line: 'A dead man walking, long of reach. It swings once, and hard.',
     parts: [
@@ -77,6 +95,15 @@ export const FOE_PLATES: Partial<Record<EnemyId, PlateWords>> = {
       { text: 'clawed feet', at: 0.95, side: 'left' },
     ],
   },
+  linenbound: {
+    line: 'Still on watch, and long past its relief. It swings once, and hard.',
+    parts: [
+      { text: 'golden circlet', at: 0.05, side: 'right' },
+      { text: 'captain\'s collar', at: 0.22, side: 'left' },
+      { text: 'trailing linen', at: 0.5, side: 'right' },
+      { text: 'patient tread', at: 0.95, side: 'left' },
+    ],
+  },
   mossback: {
     line: 'A hulking beast grown over with moss. It plods, and its reach is long.',
     parts: [
@@ -93,6 +120,15 @@ export const FOE_PLATES: Partial<Record<EnemyId, PlateWords>> = {
       { text: 'bark skin', at: 0.5, side: 'left' },
       { text: 'grasping hands', at: 0.62, side: 'right' },
       { text: 'roots for legs', at: 0.92, side: 'left' },
+    ],
+  },
+  sandnip: {
+    line: 'A jewel with a temper. Light of body: every blow throws it.',
+    parts: [
+      { text: 'feathered feelers', at: 0.06, side: 'right' },
+      { text: 'gilded case', at: 0.4, side: 'left' },
+      { text: 'nipping claws', at: 0.55, side: 'right' },
+      { text: 'quick feet', at: 0.95, side: 'left' },
     ],
   },
   sporecaller: {

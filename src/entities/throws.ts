@@ -32,12 +32,15 @@ import { queryFoeBox } from '../world/foeGrid';
 import type { Enemy } from './enemy';
 import { enemyById, strayHit } from './enemyAI';
 import type { Player } from './player';
-import type { ThrowDef } from '../types';
+import type { DamageType, ThrowDef } from '../types';
 
 /** the chunk's fall (m/s²): heavier than the world's, so its arc reads as a throw and not a float */
 const FALL = 22;
-/** the chunk's look: its lava, smoke and size (m) */
-const LAVA = { color: 0xff6a2a, smoke: 0x1a1210, ring: 0xff6a20, size: 0.42 };
+/** the chunk's look: its lava, smoke and size (m), and the damage it deals */
+interface ChunkLook { color: number; smoke: number; ring: number; size: number; type: DamageType }
+const LAVA: ChunkLook = { color: 0xff6a2a, smoke: 0x1a1210, ring: 0xff6a20, size: 0.42, type: 'fire' };
+/** the Dunestinger's gob of venom, thrown, bursting and pooling as a chunk of lava does (`ThrowDef.venom`) */
+const VENOM: ChunkLook = { color: 0x7fe02a, smoke: 0x1c2a10, ring: 0x9cff40, size: 0.36, type: 'vitality' };
 /** the vine's bark and sap, and how long it lies and withers once grown (s) */
 export const VINE = { bark: 0x3d4d23, sap: 0x9cff3a, lies: 1.5, withers: 0.5 };
 /** what an arrow must come within of a vine to cut it: across its line (m), and over the floor (m) */
@@ -142,10 +145,10 @@ const throwOf = (id: number): { foe: Enemy | null; def: ThrowDef | undefined } =
   return { foe, def: foe?.def.throws };
 };
 
-/** Where enemy `e` lets go of a throw: its throwing hand, or over its shoulder. */
+/** Where enemy `e` lets go of a throw: its throwing hand (venom: the sting its model's `tip` is), or over its shoulder. */
 export function releaseFrom(e: Enemy, out: Vec3): Vec3 {
   if (!e.hasRig) return out.set(e.pos.x, e.worldY + e.height * 0.85, e.pos.z);
-  const hand = e.model.joints?.handR;
+  const hand = e.def.throws?.venom ? e.model.tip : e.model.joints?.handR;
   if (hand) {
     syncCrowdUnder(e.model.root);
     return hand.getWorldPosition(out);
@@ -165,15 +168,16 @@ export function lavaChunk(id: number, kind: EnemyId, ox: number, oy: number, oz:
   const def = ENEMIES[kind].throws;
   if (!def) return;
   activeLava++;
+  const look = def.venom ? VENOM : LAVA;
   const [splash, share] = def.splash ?? [1.8, 0.75];
   const ty = groundHeight(tx, tz);
   const vel = new Vec3((tx - ox) / flight, (ty - oy + 0.5 * FALL * flight * flight) / flight, (tz - oz) / flight);
   const pos = new Vec3(ox, oy, oz);
-  const mesh = riftBolt('magma', LAVA.color, LAVA.size);
+  const mesh = riftBolt('magma', look.color, look.size);
   mesh.name = 'lava chunk';
   mesh.position.copy(pos);
   G.scene.add(mesh);
-  const ring = telegraph({ x: tx, z: tz }, splash, flight, LAVA.ring);
+  const ring = telegraph({ x: tx, z: tz }, splash, flight, look.ring);
   blowMarked(tx, tz, tx, tz, splash, flight, false);
   const thrown = keep({ what: 'lava', at: G.time, to: { x: tx, z: tz }, ring: ring.group, mesh, struck: [] });
   const by: Attacker = { foe: throwOf(id).foe, attack: 'lava' };
@@ -186,11 +190,11 @@ export function lavaChunk(id: number, kind: EnemyId, ox: number, oy: number, oz:
       pos.set(ox + vel.x * t, oy + vel.y * t - 0.5 * FALL * t * t, oz + vel.z * t);
       mesh.position.copy(pos);
       const v = new Vec3(vel.x, vel.y - FALL * t, vel.z);
-      riftBoltTick('magma', mesh, pos, v, LAVA.color, LAVA.smoke, dt, acc);
+      riftBoltTick('magma', mesh, pos, v, look.color, look.smoke, dt, acc);
       if (t < flight) return true;
       thrown.landed = { x: pos.x, z: pos.z, t: G.time };
-      land(pos, splash, damage * share, by, thrown, kind);
-      lavaBurns(def, pos, damage, by, thrown);
+      land(pos, splash, damage * share, by, thrown, kind, look);
+      lavaBurns(def, pos, damage, by, thrown, look);
       return false;
     },
     dispose() { activeLava = Math.max(0, activeLava - 1); mesh.removeFromParent(); },
@@ -202,17 +206,17 @@ export function lavaChunk(id: number, kind: EnemyId, ox: number, oy: number, oz:
  *  other foes that are not brutes", "brute slams or lava chunks should not harm other brutes"). Its pool burns heroes
  *  alone, as a vine holds them alone ("vines should not hit other foes in forest"). */
 function land(
-  pos: Vec3, splash: number, damage: number, by: Attacker, thrown: Thrown, kind: EnemyId,
+  pos: Vec3, splash: number, damage: number, by: Attacker, thrown: Thrown, kind: EnemyId, look: ChunkLook,
 ): void {
-  riftBoltImpact('magma', pos, LAVA.color, LAVA.smoke, LAVA.size);
-  shockwave(pos, { color: LAVA.color, intensity: 2.2, from: 0.3, to: splash * 1.1, life: 0.4 });
+  riftBoltImpact('magma', pos, look.color, look.smoke, look.size);
+  shockwave(pos, { color: look.color, intensity: 2.2, from: 0.3, to: splash * 1.1, life: 0.4 });
   debris(pos, { count: 12, speed: splash * 2 });
-  flash({ color: LAVA.color, intensity: 30, distance: splash * 4, life: 0.3, pos: { x: pos.x, y: pos.y + 1, z: pos.z } });
+  flash({ color: look.color, intensity: 30, distance: splash * 4, life: 0.3, pos: { x: pos.x, y: pos.y + 1, z: pos.z } });
   addShake(0.25);
   sfx.crumble();
   for (const p of heroesJudgedHere()) {
     if (!p.active || Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) >= splash + p.radius) continue;
-    hurtPlayer(p, damage, 'fire', pos, by);
+    hurtPlayer(p, damage, look.type, pos, by);
     thrown.struck.push({ slot: p.slot, t: G.time });
   }
   const spared = ENEMIES[kind].sparesItsKind ? kind : null;
@@ -220,17 +224,17 @@ function land(
   for (let i = 0; i < hitCount; i++) {
     const foe = _lavaHits[i];
     if (foe.type === spared || Math.hypot(foe.pos.x - pos.x, foe.pos.z - pos.z) >= splash + foe.radius) continue;
-    strayHit(foe, damage, 'fire', pos);
+    strayHit(foe, damage, look.type, pos);
   }
   _lavaHits.length = 0;
 }
 
 /** The pool a chunk leaves, burning whoever stands in it every `BURN_EVERY` s. */
-function lavaBurns(def: ThrowDef, at: Vec3, damage: number, by: Attacker, thrown: Thrown): void {
+function lavaBurns(def: ThrowDef, at: Vec3, damage: number, by: Attacker, thrown: Thrown, look: ChunkLook): void {
   const [radius, life, perSecond] = def.pool ?? [1.5, 2.5, 0.3];
   const pos = at.clone();
   pos.y = groundHeight(pos.x, pos.z);
-  lavaPool(pos, radius, life, LAVA.color);
+  lavaPool(pos, radius, life, look.color);
   groundHurts(pos.x, pos.z, pos.x, pos.z, radius, life);
   const burn: Attacker = { foe: by.foe, attack: 'burn' };
   let t = 0, next = BURN_EVERY, embers = 0;
@@ -241,13 +245,13 @@ function lavaBurns(def: ThrowDef, at: Vec3, damage: number, by: Attacker, thrown
       if (embers > 0.15) {
         embers = 0;
         burst(new Vec3(pos.x + (Math.random() - 0.5) * radius, pos.y + 0.1, pos.z + (Math.random() - 0.5) * radius),
-          { count: 2, color: LAVA.color, speed: 1.2, life: 0.6, size: 0.12 });
+          { count: 2, color: look.color, speed: 1.2, life: 0.6, size: 0.12 });
       }
       if (t >= next) {
         next += BURN_EVERY;
         for (const p of heroesJudgedHere()) {
           if (!p.active || Math.hypot(p.pos.x - pos.x, p.pos.z - pos.z) >= radius + p.radius * 0.5) continue;
-          hurtPlayer(p, damage * perSecond * BURN_EVERY, 'fire', pos, burn);
+          hurtPlayer(p, damage * perSecond * BURN_EVERY, look.type, pos, burn);
           thrown.struck.push({ slot: p.slot, t: G.time });
         }
       }
