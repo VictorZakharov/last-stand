@@ -6,8 +6,8 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 export default {
   summary: 'a room\'s own still lights baked, as the plain levels read them, against the same moment with each worked '
     + 'out at every pixel (the hall of heroes, `rust.stillRooms` 1 against 0): the frame\'s light by a grid over it, '
-    + 'every cell held to the whole light\'s, then each light alone, its share of its own kept by the bake; and the '
-    + 'stone under the brazier at each level, held to High\'s and pictured',
+    + 'every cell held to the whole light\'s, what the bake costs, once, then each light alone, its share of its own '
+    + 'kept by the bake; and the stone under the brazier at each level, held to High\'s and pictured',
   help: 'the hall of heroes\' lights baked against each worked out at every pixel, all together and one at a time',
   options: {
     canary: {

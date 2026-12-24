@@ -16,6 +16,7 @@ import { lampReachBy, setLampQuality } from '../../../src/core/lamps';
 import { drawnWhole } from './gpuTurns';
 import { drawnCanvas, webGpuPixels } from './pixels';
 import { standAt } from './draws';
+import { bakeCost } from './stillRoomBake';
 import { stonesByLevel } from './stillRoomStones';
 
 /** the grid the frame's light is read by */
@@ -170,6 +171,7 @@ export async function stillRooms(lab: Lab, command: { canary: boolean }): Promis
         + `${Math.round((Math.floor(cell / ACROSS) + 0.5) / DOWN * 100)}% down: x${share.toFixed(2)}`);
     }
     const problems = off.length ? [`${off.length} cells of the frame more than ${CELL_OFF * 100}% off, baked`] : [];
+    lines.push(...await bakeCost());
     const each = await eachLight(lights);
     lines.push('  each light alone, what it adds to the frame (ten-thousandths of white):', ...each.lines);
     problems.push(...each.problems);

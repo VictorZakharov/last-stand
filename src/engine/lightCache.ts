@@ -162,7 +162,8 @@ export class LightCache {
     if (!OFF && TUNE.lightCache > 0 && core.engine.backend() !== 'webgl2' && this.casters.length && lampsHere) {
       for (let lamp = 0; lamp < LAMPS_MOST; lamp++) {
         const still = lampStill(lamp), place = (1 + lamp * 2) * 4;
-        if (!still || !(still.reach > NEAR)) continue;
+        // (one given no reach in the list is out: how the lab puts one out)
+        if (!still || !(lampList[place + 3] > NEAR)) continue;
         // (as far as it was placed to reach, whatever share the quality leaves the frame's loop: by the share, the
         // village at midnight was a fifth darker at Low and a quarter at Very low than at High, for no time saved,
         // and a level switched baked the volume again.
