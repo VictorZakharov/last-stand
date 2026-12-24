@@ -151,7 +151,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#quest-and-scene
   matter the distance"). Its logs still seat him, as any fire with nothing used at it does. `lab village --only
   campfireUsedUpClose,campfireUsedFromAbove,campfireNeverSatFromAfar` (`--canary` leaves the fire's floor a seat
   there).
-- `village.ts`: in the close views Alt's cursor picks the village's objects as the mouse does from above (`objectAt` under `altCursorOn`, the cursor's place `altCursorAt`; `src/ui/AGENTS.md`'s `altCursor.ts`). A column the camera stands in is passed by (`objectAlong`): over the shoulder in Odo's shop the camera stood in his way out's column, every ray met it first at no distance, and the cursor named the door over the counter, its click walking him out. From above the camera is over every column. `lab cursor --parts world`.
+- `village.ts`: in the close views Alt's cursor picks the village's objects as the mouse does from above (`objectAt` under `altCursorOn`, the cursor's place `altCursorAt`; `src/ui/AGENTS.md`'s `altCursor.ts`). Passed by (`objectAlong`): a column the camera stands in, and a door it's behind (`behindDoor`). Over the shoulder in a house the camera backs into or through the front wall, and the way out's column, met first, was named over all the room (#1273). From above every door is seen. `lab cursor --parts world`.
 - `village.ts`: from above, a left click on the ground outside the training yard walks him there (`clickWalks`,
   `goTo`), and held, his walk follows the pointer as it's dragged (`steerByClick`: turned when its ground moves
   `STEER.moved` m, at most every `STEER.every` s, as each turn finds his way again; from play, "it should be
