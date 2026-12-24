@@ -16,7 +16,7 @@ village's green is the only way up, **till the road is dug**.
 - **It's pictured by `npm run castle`** (`tools/castle/README.md`): the ward or the keep alone, with its folk, in a minute. **`npm run castle -- check`
   after any change to its walls, its furniture or its cloths**, some 25 s: every floor walked as a body walks it (what's
   shut that looks open, what's walked through, who can't be come to, both stairs climbed and come down), faces lying on
-  one plane, cloths waving through walls, lights too near. Each has a canary. It was made after the owner found half of
+  one plane, cloths waving through walls, lights too near. All but the stairs have a canary. It was made after the owner found half of
   every room shut and surfaces flickering, none of which a still shows.
 - **Two places, one behind the other.** The keep is a house reached `from` the castle: the ward is held while he's inside
   (`keptHeld`, `game/roomsAhead.ts`), and `House.back` is where in it he comes out. Neither is built in the rooms' worker
