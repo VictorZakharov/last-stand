@@ -13,6 +13,11 @@ ours stands in for one (`perf --device mac` said a player's Mac had room to spar
   no timestamps there. A turn's frames are drawn one after another and waited for together, which is the GPU's time
   only where it's slower than the page; where it isn't, the line says so. Three frames of one state read within 10%
   of each other; two machines, or a machine an hour later, up to a quarter apart. Compare within one run.
+- **Two commits are compared on one machine, with `--ab=<commit>`** (the workflow takes the whole history for it): both
+  booted and timed in one job, 7 minutes. Timed as a branch each, the day's village read 9.8 and 10.5 ms before a
+  change and 11.6 and 14.5 after it, most of that in passes the change never touched (`pool cut`, 3.6 to 7.2 ms for one
+  code); side by side on three machines the change was never the slower. Ask for three jobs of it, and believe only
+  what all three say.
 - **Each pass by itself** (`node/gpuLost.mjs`): while a page boots, and in `passes` after the frame is timed whole,
   every pass is sent to the GPU alone and waited for. `passes` lists them, and the scene's draws by what draws them
   (`node/gpuRuns.mjs`: "vs_main fs_main lit, looks joined 14 equal"). A run of draws sent as a pass of its own loads
