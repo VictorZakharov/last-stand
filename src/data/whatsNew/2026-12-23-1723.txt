@@ -1,0 +1,1 @@
+Going full screen with the pause menu open is much smoother
