@@ -467,10 +467,19 @@ export async function copyProduction(code: string): Promise<void> {
 }
 
 // --- the first sign-in on this device: which slot is the cloud save -------------------------------------------
-/** What the first sign-in will do: the cloud's save (if any) and the local slots' state. */
+/** Whether the cloud's copy of a hero's part holds him: deleted with his slot, his part stays, with nothing in it. */
+async function heldInCloud(classId: string): Promise<boolean> {
+  const { value } = await api.readPart(partOf(classId));
+  return (value as Entries)[`last-stand.profile.${classId}.v1`] !== undefined;
+}
+
+/** What the first sign-in will do: the heroes the cloud's save holds (none: the player chooses a slot to go up) and
+ *  the local slots' state. */
 export async function linkPlan(): Promise<{ cloudHeroes: string[]; filled: number[] }> {
   const { parts } = await api.listParts();
-  const cloudHeroes = CLASS_IDS.filter((id) => parts[partOf(id)]);
+  const listed = CLASS_IDS.filter((id) => parts[partOf(id)]);
+  const held = await Promise.all(listed.map(heldInCloud));
+  const cloudHeroes = listed.filter((_, i) => held[i]);
   return { cloudHeroes, filled: SAVE_SLOTS.filter((n) => !slotEmpty(n)) };
 }
 

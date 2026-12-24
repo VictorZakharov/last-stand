@@ -267,6 +267,7 @@ function askDelete(n: number): void {
   const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? 'the heroes';
   $('.sm-title', box).textContent = `Delete slot ${n}?`;
   $('.sd-what', box).innerHTML = `<p>${who[0].toUpperCase() + who.slice(1)} of this slot will be gone for good: gear, stash, records and skill loadouts. Your other slots keep theirs.</p>`
+    + (n === 1 && linked() ? '<p>Slot 1 is your cloud save: these heroes are deleted on your other devices too. To delete them here alone, sign out first.</p>' : '')
     + (n === saveSlot() ? '<p>You are playing this slot: your hero starts over with starter gear.</p>' : '');
   const field = $<HTMLInputElement>('#sd-input', box), ok = $<HTMLButtonElement>('.sd-ok', box);
   field.value = '';

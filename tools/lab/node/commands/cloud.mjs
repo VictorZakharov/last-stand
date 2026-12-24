@@ -12,8 +12,8 @@ export default {
     + 'hero changed on both while one was offline, different heroes changed on each, the second device opened again '
     + 'cold with a change waiting in the cloud and its play saved before its warm-up ends (#556), curios bought by '
     + 'one hero and arranged on the first device and the second\'s house redrawn as they come down, the first\'s '
-    + 'page closed within a second of a change (sent as it leaves), and a session refused (401) said on a card in '
-    + 'the lobby: each device\'s '
+    + 'page closed within a second of a change (sent as it leaves), a session refused (401) said on a card in '
+    + 'the lobby, and the cloud save\'s heroes deleted, the next sign-in asked which save goes up: each device\'s '
     + 'slots and the service\'s save read back; the bar and dialogs pictured within the window at desktops\', a '
     + 'tablet\'s and a phone\'s sizes, `out/cloud`; `--canary` has slot 2 played by '
     + 'another class, drops an item from a download, the scenes seen from '
@@ -34,7 +34,8 @@ export default {
     + 'the one played and arranged on the first device, the second\'s house redrawn with them as they come down '
     + '(house), the first\'s page closed 0.3 s after a change, which goes up as it leaves (closed), and a '
     + 'session refused (401) said on a card in the lobby, not on the save slots bar alone (expired, pictured '
-    + 'trouble-<screen>.png); the lab\'s service and pages lift the write limits (cloudPace.ts); each '
+    + 'trouble-<screen>.png), and slot 1 deleted while it is the cloud save (its dialog says other devices lose it '
+    + 'too; signed in afresh, the device is asked which save goes up, none of its slots moved: deleted); the lab\'s service and pages lift the write limits (cloudPace.ts); each '
     + 'device\'s slots and the service\'s save read back, and the bar and dialogs pictured within the window at '
     + 'desktops\', a tablet\'s and a phone\'s sizes (out/cloud)',
   options: {

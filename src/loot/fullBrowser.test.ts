@@ -4,6 +4,7 @@
 // grow the storage past its room.
 // And a sync the service refuses part of, or that is cut off part way: the rest still syncs, and what came down is played.
 // And a choice between two copies of a hero whose upload fails: made again, neither copy is lost nor kept twice.
+// And a cloud save whose heroes were deleted: it holds none, so it never comes down over a device's own.
 import { afterEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -128,6 +129,12 @@ function heroElsewhere(hero: string): string {
   const save = parts['hero.mage'].value[MAGE].replaceAll('"mage"', `"${hero}"`);
   parts[`hero.${hero}`] = { version: 4, device: 'laptop', value: { [keyOf(hero)]: save } };
   return save;
+}
+
+/** Another device's fresh `hero`, gone up over what the cloud lists for him. */
+function heroElsewhereFrom(page: Page, hero: string): void {
+  const save = JSON.stringify(page.loadProfile(hero));
+  parts[`hero.${hero}`] = { version: (parts[`hero.${hero}`]?.version ?? 0) + 1, device: 'laptop', value: { [keyOf(hero)]: save } };
 }
 
 /** Another device's mage with `count` more items, gone up. */
@@ -389,4 +396,58 @@ test('a choice made as a sync runs is not asked about again', async () => {
   await Promise.all([running, page.resolve(asks(), 'here')]);
   assert.equal(page.pendingConflicts().length, 0);
   assert.deepEqual(mages(), [3, 12, -1, 3]);
+});
+
+/** The cloud save's heroes deleted on this device (slot 1, erased and synced), then this browser signed in afresh as
+ *  another device of the account, `heroes` its slot 1's. */
+async function deletedThenSignedInElsewhere(heroes: string[]) {
+  const opened = await open({ linked: true });
+  const { page } = opened;
+  room = Infinity;
+  page.saveProfile(page.loadProfile('ranger'));
+  page.saveClass('ranger');
+  await page.syncNow();
+  assert.deepEqual((await page.linkPlan()).cloudHeroes, ['mage', 'ranger']);
+  page.setSaveSlot(2);
+  page.eraseProfiles(1);
+  await page.syncNow();
+  assert.equal(page.cloudStatus().status, 'synced');
+  page.setSaveSlot(1);
+  for (const hero of heroes) page.saveProfile(page.loadProfile(hero));
+  if (heroes.length) page.saveClass(heroes[0]);
+  return opened;
+}
+
+test('a cloud save whose heroes were deleted holds none: the next device chooses what goes up', async () => {
+  const { page } = await deletedThenSignedInElsewhere(['warrior']);
+  assert.deepEqual((await page.linkPlan()).cloudHeroes, []);
+});
+
+test('the delete reaches a device that has the heroes still', async () => {
+  const { page, reloaded } = await open({ linked: true });
+  room = Infinity;
+  const { version } = parts['hero.mage'];
+  parts['hero.mage'] = { version: version + 1, value: {}, device: 'laptop' };
+  await page.syncNow();
+  assert.equal(page.slotEmpty(1), true);
+  assert.deepEqual(reloaded, [['mage']]);
+});
+
+test('a hero played afresh after the delete is the only one it holds', async () => {
+  const { page } = await deletedThenSignedInElsewhere([]);
+  heroElsewhereFrom(page, 'warrior');
+  assert.deepEqual((await page.linkPlan()).cloudHeroes, ['warrior']);
+});
+
+test('a save chosen for the emptied cloud goes up whole, and its own hero is the one played', async () => {
+  const { page, asked } = await deletedThenSignedInElsewhere(['warrior']);
+  const warrior = disk.get(keyOf('warrior'));
+  await page.linkByUpload(1);
+  assert.equal(page.cloudStatus().status, 'synced');
+  assert.deepEqual(asked, []);
+  assert.equal(disk.get(keyOf('warrior')), warrior);
+  assert.equal(parts['hero.warrior'].value[keyOf('warrior')], warrior);
+  assert.equal(page.savedClass(), 'warrior');
+  await page.syncNow();
+  assert.equal(parts.shared.value['last-stand-class'], 'warrior');
 });
