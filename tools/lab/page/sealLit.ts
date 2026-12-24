@@ -45,7 +45,7 @@ const share = (part: number): string => `${(part * 100).toFixed(1)}%`;
 interface Read { light: number; relief: number }
 
 /** A pixel's lightness (its light encoded, gamma 2.2). */
-const lightAt = (frame: Canvas, x: number, y: number): number =>
+export const lightAt = (frame: Canvas, x: number, y: number): number =>
   Math.max(0, pixelLight(frame, (y * frame.width + x) * 4)) ** (1 / 2.2);
 
 /** `frame` read. */
@@ -64,8 +64,8 @@ function readOf(frame: Canvas): Read {
   return { light: light / count, relief: apart / 2 / light };
 }
 
-/** The seal's rune on the door. */
-function runeNode(): Mesh {
+/** The seal's rune on the door, where the key goes in. */
+export function sealNode(): Mesh {
   let found: Mesh | null = null;
   RUINS_WAKE.stair?.wake.leaves[0].parent?.traverse((node) => {
     const mesh = node as Mesh;
@@ -84,7 +84,7 @@ function drawnWith(lab: Lab, node: Mesh, shown: boolean): Canvas {
 
 /** How much lighter the rune makes the stone it lies on, as a share of the stone's own light (0: not seen at all). */
 function runeStandsOut(lab: Lab): number {
-  const node = runeNode();
+  const node = sealNode();
   const without = drawnWith(lab, node, false);
   const lit = drawnWith(lab, node, true);
   let gained = 0;

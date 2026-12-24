@@ -4,7 +4,9 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 import { filmWritten } from '../sceneFilm.mjs';
 
 /** the canaries it plays */
-const CANARIES = ['dormant', 'smooth', 'look', 'wait', 'head', 'frame', 'stow', 'vanish', 'skip', 'lead', 'seal'];
+const CANARIES = [
+  'dormant', 'smooth', 'look', 'wait', 'head', 'frame', 'stow', 'vanish', 'skip', 'lead', 'seal', 'sparks',
+];
 
 /** A film's run in lines: what each side read of it (where the key stood on screen), then the mp4s written. */
 function filmSaid(results, dir) {
@@ -38,6 +40,8 @@ export default {
     + '`--shots 3,5` those shots alone, each pictured whole in a file of its own. '
     + 'Close on the lock (shot 4), read frame by frame as the seal lights: the door\'s light rising with the rune, '
     + 'never at once, its carving kept and the rune seen (`--canary seal` lights it as it was, all at once). '
+    + 'As the seal breaks (shot 5), its sparks seen at the lock, not held up over the door (`--canary sparks` drops '
+    + 'them to the village\'s ground, as they fell). '
     + '`--film` plays the waking as a player begins it, its camera on its springs, and films the key carried to the '
     + 'lock (4.5 to 13.5 s) as an mp4, the key read clear of the frame\'s edge in every frame of the shot that follows '
     + 'it; `--film --canary lead` takes the camera\'s lead on the key away, which must be caught',
@@ -48,6 +52,7 @@ export default {
     shots: { kind: 'numbers', usage: '3,5', help: 'these of the waking\'s shots alone, read and pictured (a minute)' },
     film: { kind: 'switch', help: 'film the key carried down the stair to the lock, in out/ruinswake/film' },
     stones: { kind: 'switch', help: 'with --film: the gate\'s stones flying home (15 to 23 s) in its place' },
+    webgl2: { kind: 'switch', help: 'on Bulwark\'s WebGL2 fallback, which moves the particles on the CPU' },
     ...COMMON_OPTIONS,
   },
   each(side, options) {

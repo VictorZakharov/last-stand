@@ -66,6 +66,11 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   nothing (`pressSkipsNothing`), then E held frame by frame (`holdToSkip`, the frame's own input laid under it),
   the prompt read as drawn (`skipPrompt`: shown, its fill), held to the hold's length. `ruinswake`, `chamberwake`,
   `trialintro`, `trialshots` and `discovery` skip through it; `ruinswake --canary skip` lets a press skip at once.
+- `sealBreak.ts`: `lab ruinswake` breaks the seal on the waking's clock (shot 5) and finds its sparks as what the
+  glowing particles add to the frame round the lock, in metres at its distance. The engine moves the particles by the
+  frames it draws, so the steps between are drawn: stepped undrawn, the whole time went by in one move. The seal
+  breaks once a waking, so it's read before the shot is held at its middle, past the sparks. `--canary sparks` drops
+  them to the village's ground, as they fell: both readings must find it.
 - `sealedDoor.ts`: `lab sealeddoor` holds E at the stair a wave short and at the wave, the say read off its label (`sealedDoorSay`: its words, box, alpha and how long it has shown, which its fade is timed by: stepped by fixed frames after the hold, the read landed past its end). The short state is read with motion reduced, as the lab's pages ask, so its say is cut at 5 s; the reached one with motion let run (`lab.reduceMotion(false)`), so it fades. The library's marker is judged by what it says, not by being on screen: from the stair its door is behind the camera. In the library the camera is turned to Hollis for his marker's picture.
 - `sealLit.ts`: `lab ruinswake` steps the waking's clock through the seal's lighting, close on the lock (shot 4), and
   reads each frame: its lightness may move 0.02 in a thirtieth of a second at most (0.01 now, 0.14 with the old

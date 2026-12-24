@@ -53,13 +53,14 @@ import { keyOnPalm } from './keyOnPalm';
 import {
   heroSubject, LEAST_SEEN, shotFrame, shotFrameSaid, shotFramesCanary, shotFrameWrong, type ShotSubject, type ShotToRead,
 } from './shotFrames';
+import { BREAK_SHOT, breakCanary, breakCheck } from './sealBreak';
 import { LOCK_SHOT, sealCanary, sealCheck } from './sealLit';
 import { headTurns, lookRead, lookSaid, turnsSaid, turnsToward, turnsWrong } from './sceneHead';
 import { filmWake } from './ruinsWakeFilm';
 
 /** Which canary `lab ruinswake` plays, if one. */
 export type RuinsWakeCanary =
-  'dormant' | 'smooth' | 'look' | 'wait' | 'head' | 'frame' | 'stow' | 'vanish' | 'skip' | 'lead' | 'seal';
+  'dormant' | 'smooth' | 'look' | 'wait' | 'head' | 'frame' | 'stow' | 'vanish' | 'skip' | 'lead' | 'seal' | 'sparks';
 /** What `lab ruinswake` is asked. */
 export interface RuinsWakeOptions {
   canary: RuinsWakeCanary | null;
@@ -447,10 +448,11 @@ async function shotRead(lab: Lab, k: number, lines: string[], problems: string[]
     [`${mid.toFixed(1)} s: ${shot.what} (${shot.song})`]);
 }
 
-/** Shot `k` read, and close on the lock the seal's light with it: before any later shot, as its light is let go once
- *  the seal has broken. */
+/** Shot `k` read, close on the lock the seal's light with it (before any later shot: its light is let go once the
+ *  seal has broken), and the seal's sparks before the shot it breaks in is held past them. */
 async function shotReads(lab: Lab, k: number, lines: string[], problems: string[]): Promise<Pictured[]> {
-  const moments = [await shotRead(lab, k, lines, problems)];
+  const moments = k === BREAK_SHOT ? [await breakCheck(lab, lines, problems)] : [];
+  moments.push(await shotRead(lab, k, lines, problems));
   if (k === LOCK_SHOT) moments.push(await sealCheck(lab, lines, problems));
   return moments;
 }
@@ -477,11 +479,12 @@ async function letGo(lab: Lab): Promise<void> {
   await lab.reduceMotion(true);
 }
 
-/** The seal's canary: its light as it was, close on the lock, with the key in hand at the stair. */
-async function sealPlanted(lab: Lab, api: TrialsQuestApi): Promise<Report> {
+/** The seal's canaries, with the key in hand at the stair: its light as it was, close on the lock, or its sparks held
+ *  up at the village's ground as it breaks. */
+async function sealPlanted(lab: Lab, api: TrialsQuestApi, plant: typeof sealCanary): Promise<Report> {
   const lines: string[] = [], problems: string[] = [];
   await keyHeldUp(lab, api);
-  await sealCanary(lab, lines, problems);
+  await plant(lab, lines, problems);
   await letGo(lab);
   return { text: lines.join('\n'), problems, moments: [] };
 }
@@ -504,7 +507,8 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   const count = stair.runes.count;
   holdHour(22);
   if (options.arch) return archAlone(lab, api);
-  if (options.canary === 'seal') return sealPlanted(lab, api);
+  if (options.canary === 'seal') return sealPlanted(lab, api, sealCanary);
+  if (options.canary === 'sparks') return sealPlanted(lab, api, breakCanary);
   if (options.shots) return shotsAlone(lab, api, options.shots);
   if (options.film) return filmWake(lab, () => beginForReal(lab), options.canary === 'lead', Boolean(options.stones));
   // --- dormant ---
