@@ -89,6 +89,10 @@ export const AI_HERO = {
    *  way he's going kept unless another leaves `keep` m more, and stops once no foe is within `room` m; one
    *  within `caught` m has caught him, and is fought as he goes */
   retreat: { back: 0.25, most: 0.8, looks: [3, 8], keep: 1, room: 14, caught: 2.5 },
+  /** a boss who looses volleys from afar and slams up close is fought at a level that picks from `stand` m, where it
+   *  slams, its ring marked first and stepped out of by `clear` m, and backed off from within `tooNear` m: from
+   *  further off its fans are too wide to step aside of */
+  slammer: { stand: 5, tooNear: 3.4, clear: 0.4 },
   /** a hero held where it is for this long (s), going nowhere, steps aside a while */
   stuckAfter: 0.8,
   stepAside: 0.7,
@@ -108,6 +112,11 @@ export const AI_HERO = {
    *  deals each foe in it 129 a second, its opening counted, and drinks Energy; bolts and their splinters deal 233
    *  among three foes for none) */
   areaFor: 3,
+  /** the same for what goes out along his aim, a beam or a storm that rolls */
+  beamFor: 4,
+  /** a boss counts as this many foes to them: it stands alone, and a mage who kept them for crowds fought it with his
+   *  bolts alone */
+  bossWorth: 4,
   /** how many foes more than a blow would strike a spin must take, for the same: it deals each no more a second than a
    *  blow does, comes up to speed first, and he loses more Health in it (one more was no better than his blows) */
   spinFor: 2,
@@ -120,7 +129,7 @@ export const AI_HERO = {
   /** how much more for its time than his first skill's shot another must do to be loosed (times): it costs Energy, more
    *  arrows are longer in the taking, and some stray */
   shotOver: 1.6,
-  /** a beam that still strikes `areaFor` foes is held on while none is nearer than `from` m (he walks slowly in it) and
+  /** a beam that still strikes `beamFor` foes is held on while none is nearer than `from` m (he walks slowly in it) and
    *  he has `leaves` Energy for his other skills */
   beam: { from: 4, leaves: 90 },
   /** how long the key of a skill that lands where it's let go is held for his aim to come to its place: `eased` over the

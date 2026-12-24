@@ -3,10 +3,14 @@
 import { AI_HERO, type AiLevel } from '../data/aiHeroes';
 import type { SkillDef } from '../types';
 
-/** How far a skill strikes from the hero (m): its own range, a shot's flight, else a blow's reach. */
+/** how far off a brain casts what its data sets no range to: a shot, or an area put down wherever it's aimed (m) */
+const FAR = 18;
+
+/** How far a skill strikes from the hero (m): its own range, a shot's flight, where an area is put down, else a blow's
+ *  reach. */
 export function rangeOf(def: SkillDef): number {
   if (def.range) return def.range;
-  if (def.speed) return 18;
+  if (def.speed || (def.aimed && def.radius)) return FAR;
   return Math.max(2.6, (def.radius ?? 0) + 1.2, def.length ?? 0);
 }
 
@@ -36,5 +40,11 @@ export function holdFor(def: SkillDef, haste: number, rand: () => number, { timi
   return 0.12;
 }
 
-/** Whether a skill is an area put down away from him. */
-export const isArea = (def: SkillDef): def is SkillDef & { radius: number } => !!def.radius && !!def.range && !def.length;
+/** Whether a skill is an area put down away from him. (Told by its range alone, Starfall, which has none and lands
+ *  wherever it's aimed, was taken for a burst round himself: he called it down only among foes at his elbows.) */
+export const isArea = (def: SkillDef): def is SkillDef & { radius: number } =>
+  !!def.radius && (!!def.range || !!def.aimed) && !def.length;
+
+/** How far an area that rolls out from him along his aim goes (Maelstrom; 0: it's none). */
+export const rollOf = (def: SkillDef): number =>
+  (def.radius && def.speed && def.duration && !def.range ? def.speed * def.duration : 0);

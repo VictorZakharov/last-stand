@@ -39,7 +39,9 @@ the jobs were dealt to another number of workers. Now four, three and one give t
 `--bosses` (`headless/aiBosses.ts`) plays each hero alone against each boss at the wave it first comes, with its
 guards or twin and what it brings, 180 s at most, his Health lost and in the gear a Versus run gives his level. It says
 how many he felled, fell to, and the share of the boss's Health he took. It's a reading, never judged: a boss is a
-party's fight. `--rounds` is the bouts of each (4). Its first run found the Expert ranger, who aims at heads, taking 4%
+party's fight. `--rounds` is the bouts of each (4), each in gear
+rolled anew. `--detail` says what he dealt a second by skill, what he lost a second by foe and attack, and how far off
+he stood; `--set` changes a setting there too. Its first run found the Expert ranger, who aims at heads, taking 4%
 of Thornheart and 10% of the Colossus where Medium took 25 and 59%: with nothing drawn a body was a column cut at its
 data's height, their heads 1 m over it (`strikesBody` in `src/combat/strikes.ts`). A boss takes no headshot either, so
 he aims at its body now (`HeroAim.markOn`).

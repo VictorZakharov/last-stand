@@ -8,8 +8,8 @@ import { G } from '../state';
 import { HeroAim } from './heroAim';
 import { HeroFeet } from './heroFeet';
 import { BrainKeys } from './heroKeys';
-import { fightable, foesRound, HeroSight } from './heroSight';
-import { holdFor, isArea, rangeOf, useOf } from './heroUses';
+import { areaWorth, fightable, foesRound, volleysAfar, HeroSight } from './heroSight';
+import { holdFor, isArea, rangeOf, rollOf, useOf } from './heroUses';
 import { controlFor } from './possessed';
 import { widestSwing } from '../combat/blowReach';
 import { shotWorth, type Shot } from '../combat/shotReach';
@@ -94,7 +94,8 @@ export class HeroBrain {
     if (!this.low && this.raiseDowned()) return;
     this.follow(dt);
     if (this.low) {
-      this.feet.retreat();
+      if (this.closeIsSafer()) this.feet.walk(this.foe, false);
+      else this.feet.retreat();
       this.recover();
       return;
     }
@@ -149,7 +150,7 @@ export class HeroBrain {
   private aimShot(): void {
     const inHand = this.inHand();
     const marked = !!inHand && inHand !== this.first() && useOf(inHand) === 'attack'
-      && (!!inHand.draw || !!inHand.length || isArea(inHand));
+      && (!!inHand.draw || !!inHand.length || isArea(inHand) || !!rollOf(inHand));
     this.mark = this.level.lines && marked ? this.bestMark(inHand).foe : null;
   }
 
@@ -160,7 +161,7 @@ export class HeroBrain {
     const [key] = this.held.keys();
     if (!this.level.picks || !key || !beam?.channel || !beam.length) return;
     if (this.sight.nearestFoe() < AI_HERO.beam.from || this.hero.energy < AI_HERO.beam.leaves) return;
-    if (this.bestMark(beam).worth < AI_HERO.areaFor) return;
+    if (this.bestMark(beam).worth < AI_HERO.beamFor) return;
     this.held.set(key, Math.max(this.held.get(key) ?? 0, G.time + this.level.think * 2));
   }
 
@@ -179,8 +180,9 @@ export class HeroBrain {
     const best: { foe: Enemy | null; worth: number } = { foe: null, worth: 0 };
     for (const e of foes) {
       if (this.sight.distanceTo(e) > rangeOf(def)) continue;
-      let worth = def.length ? this.sight.foesInLine(e, def.length, (def.width ?? 0) / 2)
-        : isArea(def) ? foesRound(e.pos, def.radius)
+      let worth = def.length ? this.sight.lineWorth(e, def.length, (def.width ?? 0) / 2)
+        : rollOf(def) ? this.sight.lineWorth(e, rollOf(def), def.radius!)
+        : isArea(def) ? areaWorth(e.pos, def.radius)
         : shotWorth(def as Shot, this.sight.wayTo(e), bodies);
       if (e === this.mark) worth *= AI_HERO.keepMark;
       if (worth > best.worth) { best.foe = e; best.worth = worth; }
@@ -234,7 +236,7 @@ export class HeroBrain {
         : use === 'heal' ? life < 0.55
         : use === 'guard' ? this.level.picks && life < AI_HERO.guardBelow && this.sight.blowSeenComing()
         : use === 'buff' ? near >= 2 || (!!foe && d < rangeOf(p.skillAt('mouse0')?.def ?? skill.def))
-        : use === 'dash' ? !!foe && (melee ? d > 7 && d < 16 : this.level.spacing && d < AI_HERO.tooNear)
+        : use === 'dash' ? !!foe && (melee ? d > 7 && d < 16 : this.level.spacing && d < this.tooNear(foe))
         : !!foe && d <= rangeOf(skill.def) && d >= (skill.def.minRange ?? 0) && this.worthIt(skill.def, foe);
       if (!wanted) continue;
       // (a dash away from the foe for a ranged hero, at it for a melee one; a heal at his own feet)
@@ -263,7 +265,7 @@ export class HeroBrain {
     }
     const near = this.sight.nearestFoe();
     const away = this.feet.away;
-    if (away && near < AI_HERO.tooNear) {
+    if (away && near < AI_HERO.tooNear && !this.closeIsSafer()) {
       // (what draws the foes off him, left where he stands: they gather round it, not him)
       const lure = this.readyFor((skill) => !!skill.def.lures);
       if (lure) {
@@ -286,7 +288,7 @@ export class HeroBrain {
       }
     }
     this.skillWanted = false;
-    if (this.melee() || near > AI_HERO.tooNear || near < AI_HERO.retreat.caught) this.strike();
+    if (this.melee() || this.closeIsSafer() || near > AI_HERO.tooNear || near < AI_HERO.retreat.caught) this.strike();
   }
 
   /** The key of a skill `fits` takes that can be cast now, and wasn't tried a moment ago. */
@@ -407,6 +409,16 @@ export class HeroBrain {
     return true;
   }
 
+  /** Whether, low on Health, he's safer where he fights than away: a ranged hero whose foe is a boss of volleys. Run
+   *  from, it fills his way with them. */
+  private closeIsSafer(): boolean {
+    return this.level.picks && !this.melee() && !!this.foe && volleysAfar(this.foe);
+  }
+  /** How near a foe may come before a ranged hero dashes off from it. */
+  private tooNear(foe: Enemy): number {
+    return this.level.picks && volleysAfar(foe) ? AI_HERO.slammer.tooNear : AI_HERO.tooNear;
+  }
+
   // --- helpers --------------------------------------------------------------------------------------------------
   /** Whether he can cast nothing now: in a cast or a channel (a shield raised is lowered for the next), staggered, or
    *  in a dash that lets nothing be cast. */
@@ -452,8 +464,8 @@ export class HeroBrain {
   }
   /** Whether an attack is worth its time over the first skill: at a level that picks, an area's only where it
    *  takes `AI_HERO.areaFor` foes or more (round him for one cast round himself, round the foe for one cast at a
-   *  spot), as a strong player keeps a spin or a nova for a crowd, and a beam's only where as many stand in
-   *  its line; at the others, any. */
+   *  spot), as a strong player keeps a spin or a nova for a crowd, and a beam's or a rolling storm's only where
+   *  `beamFor` stand in its line, a boss counted as `bossWorth` of them; at the others, any. */
   private worthIt(def: SkillDef, foe: Enemy): boolean {
     const first = this.first();
     // (an arrow only where it does more for its time than one more of his first skill's, at any level: a fan loosed at
@@ -463,7 +475,8 @@ export class HeroBrain {
       return this.worthAt(def, foe) > plain * AI_HERO.shotOver;
     }
     if (!this.level.picks) return true;
-    if (def.length || isArea(def)) return this.bestMark(def).worth >= AI_HERO.areaFor;
+    if (def.length || rollOf(def)) return this.bestMark(def).worth >= AI_HERO.beamFor;
+    if (isArea(def)) return this.bestMark(def).worth >= AI_HERO.areaFor;
     if (!def.radius) return true;
     const count = foesRound(this.hero.pos, def.radius);
     // (a spin deals each foe what a blow does, a second: it's for the foes a blow would miss, those behind him and

@@ -164,9 +164,17 @@ see". The protocol's part `ai-heroes-1`.
   ranged one keeps its distance at every level (one of Easy's who stood among the foes lost as much as he dealt);
   skills by cooldown; low on Health he retreats (below). At every level a skill wanted waits for the blow or cast under way, a
   stagger or a dash that shuts casting (`busy`).
-- **Alone against a boss** (`lab aifights --bosses`) an Expert warrior fells all six at their first waves, an Expert
-  ranger too but for a bout with the Twins, an Expert mage the Rootmother and at times the Stag; at Medium the
-  Rootmother is the one felled more often than not. He aims at a boss's body: its head takes no headshot.
+- **Alone against a boss** (`lab aifights --bosses --rounds 8`) an Expert
+  warrior and an Expert ranger fell all six at their first waves, 5 to 8 of 8. The Expert mage fells Colossus,
+  Thornheart and the Rootmother 8 of 8, the Cantor and the Stag 4 of 8 and the Twins never (83% of their Health: their
+  skulls take 84 of his Health a second; sidestepping quicker or standing further off changed little). He aims at a
+  boss's body: its head takes no headshot.
+  - Before, he felled Colossus and Thornheart 4 of 16. Three faults: Hard and Expert kept every area and beam for
+    crowds, so a lone boss met bolts alone (a boss counts as `AI_HERO.bossWorth` foes now); Starfall has no `range`
+    in its data, so `isArea` took it for a burst round himself (`aimed` tells it now, at every level); and he stood
+    9 m from a boss who looses fans of bolts at whoever is out of its slam (`volleysAfar`), which took 64 to 90 of
+    his Health a second. Hard and Expert fight those two from `slammer.stand` m, step out of a slam's marked ring
+    (`HeroSight.ringOn`, a brute's too) and stay there when low, as a run from them is a run through their fans.
 - **Low on Health he retreats and heals** (from the owner: "AI as character fights to death, he's supposed to retreat
   and heal up when low on health"): under his level's `heals` (0.35, 0.4, 0.45, 0.5, Easy to Expert) he lets go of what he
   has in hand and gets away by the way of twelve that leaves the foes farthest (`HeroFeet.retreat`,
@@ -190,8 +198,9 @@ see". The protocol's part `ai-heroes-1`.
   while a foe who shoots has him in reach (from foes who must walk up to him it took him to the next of them, 1553 a
   round of the mage's trade), a melee hero swings where his blow strikes the most foes, the one he fights among them
   (`bestSwing`, `widestSwing` in `combat/blowReach.ts`: turned within 0.7 of half its arc and only where that strikes
-  more than he would as he stands), an area skill or a beam is for 3 or more foes and a beam held on while it
-  passes through as many (`keepBeam`), and a spin for two more than a blow would strike (`spinFor`).
+  more than he would as he stands), an area put down is for 3 or more foes (`areaFor`), a beam or
+  a rolling storm for 4 (`beamFor`: at 3 for both the Expert mage traded 1205 a round less, at 4 for both 512 less),
+  a boss counted as 4, and a beam held on while it passes through as many (`keepBeam`), and a spin for two more than a blow would strike (`spinFor`).
 - **Where he aims** (`heroAim.ts`): the aim is for the skill in hand (`inHand`: a charge or a shot goes straight at
   its foe, never turned as a blow is). An arrow is aimed in the air, at the foe's body or his head
   (`BrainKeys.aimThrough`; aimed at the floor by the foe, as every other skill is, one went over or under what it was
@@ -206,13 +215,14 @@ see". The protocol's part `ai-heroes-1`.
   | Hero | Easy | Medium | Hard | Expert |
   | --- | --- | --- | --- | --- |
   | Ranger | 3780 (was -1824) | 5523 (3578) | 6584 (4986) | 7728 (5477) |
-  | Mage | 6569 (27) | 9215 (8812) | 9847 (8824) | 10645 (9610) |
+  | Mage | 6615 (27) | 9959 (8812) | 10673 (8824) | 11690 (9610) |
   | Warrior | 8760 (6944) | 11407 (13794) | 13242 (14882) | 14623 (14787) |
 
   Every step is over its own spread on two sets of deals. The ring stands round him from the start, a warrior's
   ground: a hero is held to a third of the strongest at his level (`LEAST_OF_STRONGEST`), the ranger now 0.43 to
-  0.53, the mage 0.73 to 0.81.
-- **Fair play:** no level dodges, and a guard is raised only for a blow wound up within `swingReach` and inside its
+  0.53, the mage 0.76 to 0.87. On deals 3 to 5
+  the Easy ranger stands at 0.33, a hair under it.
+- **Fair play:** no level dodges but out of a slam's ring once it's marked on the floor (a ranged hero, Hard up), and a guard is raised only for a blow wound up within `swingReach` and inside its
   sight (`AI_HERO.sight`, 60 degrees of its facing), when hurt below `guardBelow`.
 - **Leaving:** the mob player whose game simulates the fight (the mob team's first, `leaderOf`) leaving the run or
   the room hands the fight on to the next of the team still in it (`aiFightHandedOn` in `net/session.ts`, from

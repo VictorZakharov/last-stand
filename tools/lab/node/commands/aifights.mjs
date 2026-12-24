@@ -131,12 +131,16 @@ async function playMortal(options, fights, file, workers) {
 async function playBosses(options, fights, file, workers) {
   const heroes = options.classes ?? HEROES;
   const levels = options.levels ?? LEVELS;
+  const { brain, shared } = settingsOf(options.set, fights);
   const jobs = fights.bossWaves().flatMap(({ name, biome, wave }) => heroes.flatMap((hero) => levels.map((level) =>
-    ({ name, hero, level, boss: { biome, wave }, deal: options.deal ?? 0, rounds: options.rounds ?? BOUTS }))));
+    ({
+      name, hero, level, brain, shared, boss: { biome, wave }, deal: options.deal ?? 0, rounds: options.rounds ?? BOUTS,
+    }))));
   const { playShared } = await import('../../headless/aiFightsShared.mjs');
   const results = await playShared(file, jobs, workers);
   return jobs.map(({ name, boss, hero, level }, index) =>
-    `${name} (wave ${boss.wave}), ${hero} ${level}: ${fights.boutsSaid(results[index])}`);
+    `${name} (wave ${boss.wave}), ${hero} ${level}: ${fights.boutsSaid(results[index])}`
+    + (options.detail ? `\n    ${fights.boutsDetailed(results[index])}` : ''));
 }
 
 /** The deals played: `--deals` of them (`usual` by default) from `--deal` on. */
@@ -196,7 +200,7 @@ export default {
     },
     without: { kind: 'switch', help: 'with --parts: the level itself, one setting at a time put back to the lower\'s' },
     settings: { kind: 'list', usage: 'skills,picks', help: 'with --parts: these settings alone' },
-    detail: { kind: 'switch', help: 'what each hero cast, struck and did at each level' },
+    detail: { kind: 'switch', help: 'what each hero cast, struck and did at each level (with --bosses: dealt and lost, by what)' },
     bosses: { kind: 'switch', help: 'each hero alone against each boss at its first wave: does he fell it?' },
     mortal: {
       kind: 'switch',
