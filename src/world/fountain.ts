@@ -60,6 +60,8 @@ const WATER_LIT_SHINE = 0.3;
  *  spread each glint into a soft ball, the lamp's path a cloud of fireflies (a review), and uncapped by day the sun's
  *  lay a white blot across the basin to anyone looking at it from the sun's far side */
 const GLINT_MOST = 0.8;
+/** how the lights are seen in the village's water */
+export const WATER_LIT = { rough: WATER_LIT_ROUGH, shine: WATER_LIT_SHINE, most: GLINT_MOST };
 
 /** The fountain's light set for how much of the day's there is (0 by night, 1 by full day). */
 export type FountainLight = (day: number) => void;

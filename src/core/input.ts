@@ -8,7 +8,7 @@ import { G } from '../state';
 import { ARENA, CAMERA } from '../data/balance';
 import { FENCE_IN, yardAcross, yardBinds, yardClearance } from '../game/yardBounds';
 import { tunable } from './tuning';
-import { aloftAt, GROUND_LEVELS, groundHeight, onStorey, upperFloor, upperSeen } from '../world/ground';
+import { aloftAt, GROUND_LEVELS, groundHeight, onStorey, reliefNow, upperFloor, upperSeen } from '../world/ground';
 import { queryFoeRay } from '../world/foeGrid';
 import { castSolid } from '../fx/stuckArrows';
 import { onHead } from '../combat/strikes';
@@ -154,6 +154,7 @@ function floorHit(r: Ray, out: Vec3): boolean {
       return true;
     }
   }
+  if (reliefNow()?.uneven) return unevenHit(r, out);
   for (const y of storey?.landings ?? []) {
     // (one of the upper floor's own levels, a castle's walk under its towers' tops, is met wherever he stands)
     const up = aloftAt(y);
@@ -180,6 +181,24 @@ export function upperAlong(r: Ray): number {
   plane.constant = -storey.top;
   if (!r.intersectPlane(plane, hit) || onStorey(true, () => groundHeight(hit.x, hit.z)) < storey.top - 1e-3) return Infinity;
   return hit.distanceTo(r.origin);
+}
+
+/** how finely a ray is followed down to land that rises and falls, by its height (m), from how high to how low */
+const FOLLOW = { step: 0.06, from: 2.4, to: -1 };
+/** Where a ray from the eye meets land that rises and falls: followed down from over the highest of it. */
+function unevenHit(r: Ray, out: Vec3): boolean {
+  const { origin: o, direction: d } = r;
+  if (d.y > -1e-4) return false;
+  let above = 0;
+  for (let y = Math.min(o.y, FOLLOW.from); y > FOLLOW.to; y -= FOLLOW.step) {
+    const t = (y - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t, over = y - groundHeight(x, z);
+    if (over > 0) { above = over; continue; }
+    // (between this step and the last, where it crossed; a wall of a step is met at its foot)
+    const share = above - over > FOLLOW.step * 3 ? 0 : above / Math.max(1e-6, above - over), back = (FOLLOW.step * (1 - share)) / d.y;
+    out.set(x - d.x * -back, 0, z - d.z * -back);
+    return true;
+  }
+  return false;
 }
 
 /** Where a ray first enters an upright cylinder (round (x, z), radius `r`, from y0 up to y1): the distance along it, 0 if

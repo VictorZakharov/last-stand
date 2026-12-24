@@ -4,6 +4,7 @@
 // (its parts, not the whole of the engine's API: the large map's worker draws by this plan, ui/villageSheet.worker.ts)
 import { Vec3 } from '../engine/api/math/index.ts';
 import { CatmullRom3 } from '../engine/api/shapes/curves.ts';
+import { inRiver, windingLine } from './villageLand';
 import {
   CAMPFIRE, COTTAGE_DEEP, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, PALISADE_LINE, RACK, ROADS, TERRACE, YARD, worldToYard,
   type Cottage, type Spot,
@@ -82,12 +83,7 @@ export function toPolyline(x: number, z: number, points: readonly Spot[], closed
   return best;
 }
 
-/** A winding line through `points`, as points every `step` m along it. */
-export function windingLine(points: readonly Spot[], step = 0.4): Spot[] {
-  const curve = new CatmullRom3(points.map(([x, z]) => new Vec3(x, 0, z)), false, 'centripetal');
-  const n = Math.max(2, Math.ceil(curve.getLength() / step));
-  return curve.getSpacedPoints(n).map((p) => [p.x, p.z]);
-}
+export { windingLine };
 
 /** each road's line, every 0.4 m */
 export const roadLines = ROADS.map((r) => ({ line: windingLine(r.points), width: r.width }));
@@ -176,7 +172,7 @@ export function pavedAt(x: number, z: number): boolean {
 
 /** Whether something's built or trodden at (x, z), `pad` m round it: no tree stands there. */
 export function builtAt(x: number, z: number, pad = 0): boolean {
-  if (Math.hypot(x, z) < SQUARE_R + 1 + pad) return true;
+  if (Math.hypot(x, z) < SQUARE_R + 1 + pad || inRiver(x, z, Math.min(pad, 0.9))) return true;
   const { half, front, back, stairHalf, stairFoot } = TERRACE;
   if (inBox(x, z, TERRACE.x, (front + back) / 2, half + 0.6, (front - back) / 2 + 0.6, 0, pad)) return true;
   if (inBox(x, z, TERRACE.x, (stairFoot + front) / 2, stairHalf + 0.5, (front - stairFoot) / 2 + 0.5, 0, pad)) return true;

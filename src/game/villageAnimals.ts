@@ -10,6 +10,7 @@ import { Eased, glance, Manner, SETS_OFF, SLOWS, TROTS_OFF, TURNS } from '../wor
 import { beastSkins, creature, type Creature, type Pose } from '../world/animals';
 import { coatMaterial } from '../world/beasts/coat';
 import { roamers } from '../world/places/oddments';
+import { inRiver } from '../world/villageLand';
 import { farCopySteps, seeFarCopies } from '../world/farCopies';
 import { insidePalisade } from '../world/villagePlan';
 import { lineClear } from '../world/navigation';
@@ -18,6 +19,7 @@ import { calling, CLAPS, CROW } from '../world/beasts/scuffle';
 import { roosters } from '../core/sounds/rooster';
 import { buildLater } from './behind';
 import { Scuffle } from './roosterScuffle';
+import { groundHeight } from '../world/ground';
 
 /** An animal about the village: where it is, its way and where it's going, what it does and until when. */
 export interface Roaming {
@@ -45,7 +47,7 @@ function openWay(x: number, z: number, tx: number, tz: number, r: number): boole
   for (let k = 1; k <= steps; k++) {
     const at = { x: x + (tx - x) * k / steps, z: z + (tz - z) * k / steps }, px = at.x, pz = at.z;
     resolveWorld(at, r);
-    if (Math.hypot(at.x - px, at.z - pz) > 0.02) return false;
+    if (Math.hypot(at.x - px, at.z - pz) > 0.02 || inRiver(px, pz, 0.6)) return false;
   }
   return true;
 }
@@ -147,7 +149,7 @@ function show(a: Roaming, going: { speed: number; turn: number }, high: number, 
     wag: kind === 'dog' ? (met ? 13 : 3) : 1.6, pecks: fowl ? pecks : undefined,
   }, !a.beast.steps.resting, dt);
   pose.t = t + a.animal.x;
-  a.beast.root.position.set(a.x, high, a.z);
+  a.beast.root.position.set(a.x, high + groundHeight(a.x, a.z), a.z);
   a.beast.root.rotation.y = a.facing;
   a.beast.pose(pose);
 }

@@ -11,9 +11,9 @@ import { countedFrame } from './villageHallCull';
 
 /** what stands in a yard, on a green or in the garden, by its node's name */
 const PROPS = new RegExp('^(shop|library|tavern|homestead|book barrow|armillary|henhouse|kennel|hay|trough|woodpile|washing|'
-  + 'beehives|archery butt|barrow|crates|flower cask|strawman|garden|compost|shed|water butt)');
+  + 'archery butt|barrow|crates|flower cask|strawman|garden|compost|shed|water butt)');
 /** the props wider than a man's reach */
-const BIG = /henhouse|kennel|hay|woodpile|washing|butt|barrow|crates|trough|beehives|fence|bed|shed|counter/;
+const BIG = /henhouse|kennel|hay|woodpile|washing|butt|barrow|crates|trough|fence|bed|shed|counter/;
 /** a house's fronts: where they're seen from in its cottage's frame (x, how high, z) and what's looked at */
 type Look = [name: string, from: [number, number, number], at: [number, number, number]];
 const LOOKS: Partial<Record<string, Look[]>> = {

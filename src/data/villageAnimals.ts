@@ -24,23 +24,23 @@ export const HABITS: Record<AnimalKind, Habits> = {
 /** The ground they've worn: its middle, its radius (m) and how much of the grass is left there (0 to 1): in it knee
  *  high, a hen or a cat was lost to its comb. */
 export const WORN: readonly { x: number; z: number; r: number; left: number }[] = [
-  { x: 20.6, z: 20.9, r: 3.5, left: 0.12 }, { x: 1.4, z: 29, r: 3.4, left: 0.3 }, { x: 12.6, z: 5.4, r: 2.4, left: 0.3 },
+  { x: -48.8, z: -30.5, r: 3.5, left: 0.12 }, { x: -40.6, z: -30.6, r: 3.2, left: 0.3 }, { x: 12.6, z: 5.4, r: 2.4, left: 0.3 },
   { x: -10, z: -4.6, r: 2.6, left: 0.25 }, { x: -27.4, z: 7.4, r: 2.6, left: 0.25 },
   // (round the trough, and round the well)
-  { x: -5.4, z: 28.4, r: 1.5, left: 0.05 },
+  { x: -44.2, z: -33.6, r: 1.5, left: 0.05 },
   { x: 13.6, z: -13.4, r: 1.7, left: 0.2 },
 ];
 
 /** Each animal: its kind, its coat (which of its kind's), and the middle and radius of the ground it keeps to (m). */
 export interface Animal { kind: AnimalKind; coat: number; x: number; z: number; range: number }
 export const ANIMALS: readonly Animal[] = [
-  { kind: 'hen', coat: 0, x: 20.6, z: 21, range: 3 },
-  { kind: 'hen', coat: 1, x: 21.4, z: 20.4, range: 3 },
-  { kind: 'hen', coat: 0, x: 19.8, z: 21.8, range: 3 },
-  { kind: 'rooster', coat: 0, x: 20.4, z: 19.8, range: 3 },
-  { kind: 'rooster', coat: 1, x: 21.2, z: 22, range: 3 },
-  { kind: 'goat', coat: 0, x: 2.6, z: 28.4, range: 4 },
-  { kind: 'goat', coat: 1, x: 0.2, z: 28.6, range: 4 },
+  { kind: 'hen', coat: 0, x: -48.8, z: -30.4, range: 3 },
+  { kind: 'hen', coat: 1, x: -48, z: -31, range: 3 },
+  { kind: 'hen', coat: 0, x: -49.6, z: -29.6, range: 3 },
+  { kind: 'rooster', coat: 0, x: -49, z: -31.6, range: 3 },
+  { kind: 'rooster', coat: 1, x: -48.2, z: -29.4, range: 3 },
+  { kind: 'goat', coat: 0, x: -39.4, z: -31, range: 4 },
+  { kind: 'goat', coat: 1, x: -41.8, z: -30.8, range: 4 },
   { kind: 'dog', coat: 0, x: 12, z: 4.2, range: 6 },
   { kind: 'cat', coat: 0, x: -10, z: -4.6, range: 4 },
   { kind: 'cat', coat: 1, x: -27.4, z: 7.4, range: 4 },

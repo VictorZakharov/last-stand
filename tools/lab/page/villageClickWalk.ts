@@ -109,8 +109,8 @@ interface Dragged { fromEnd: number; past: number; fromStart: number; turns: num
 
 /** The left button pressed on the ground at one spot, dragged to another over `DRAG` frames and held there while he
  *  walks, then let go: where he ended. */
-async function dragGround(lab: Lab): Promise<Dragged> {
-  const [from, to] = dragSpots();
+export async function dragGround(lab: Lab, spots = dragSpots()): Promise<Dragged> {
+  const [from, to] = spots;
   const aimAt = new Vec3();
   const routing = timeCalls(Player.prototype as unknown as Record<string, unknown>, 'routeStep');
   let walk = G.player.walkTo;
@@ -197,12 +197,17 @@ async function heldAheadCase({ lab, who, lines, problems }: Case): Promise<boole
 const placeSaid = (at: Vec3): string => `${at.x.toFixed(1)},${at.z.toFixed(1)}`;
 
 /** The ground at `spot` clicked by the mouse's left button, and he let walk: where he ended against it. */
-async function clickGround(lab: Lab, spot: Vec3): Promise<Clicked> {
+export async function clickGround(lab: Lab, spot: Vec3): Promise<Clicked> {
   const said = G.player.unarmedSaid;
   const casts = castsOfLeftButton();
   const from = G.player.pos.clone();
   await lab.click(onPage(spot));
-  const sent = G.player.walkTo?.clone() ?? null;
+  let sent: Vec3 | null = null;
+  const flat = (): number => Math.hypot(G.player.pos.x - spot.x, G.player.pos.z - spot.z);
+  for (let frame = 0; frame < WALK_MOST && flat() > ARRIVED; frame++) {
+    sent ??= G.player.walkTo?.clone() ?? null;
+    await lab.step(1, () => ({ aim: spot }));
+  }
   const how = `from ${placeSaid(from)} to ${placeSaid(spot)} in the ${viewMode()} view, `
     + `sent ${sent ? `to ${placeSaid(sent)}` : 'nowhere'}`;
   const flat = (): number => Math.hypot(G.player.pos.x - spot.x, G.player.pos.z - spot.z);

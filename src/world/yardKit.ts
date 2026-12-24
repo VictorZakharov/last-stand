@@ -12,6 +12,7 @@ import { soil } from './flowers';
 import { laidProp, type Prop } from './propRows';
 import type { Seat } from './seats';
 import { piece, standing } from './solids';
+import { landHeight } from './villageLand';
 
 /** Where a thing stands in the cottage's frame (m, `turn` about y). */
 export interface YardSpot { x: number; z: number; turn: number }
@@ -36,7 +37,7 @@ export class Yard {
     node.position.set(at.x, 0, at.z);
     node.rotation.y = at.turn;
     build(new Blocks(node));
-    standing(node, this.scene, this.obstacles);
+    standing(node, this.scene, this.obstacles, { floor: this.floor });
   }
 
   /** What `build` draws laid flat on the ground: walked over, nothing kept off it. */
@@ -46,7 +47,7 @@ export class Yard {
 
   /** `prop` stood `at` to be sat on: a mesh of its own, as the square's benches, for it's pointed at and outlined. */
   seat(name: string, prop: Prop, geometry: Geometry, material: Material, at: YardSpot): Seat {
-    const [x, z] = inVillage(this.c, at.x, at.z), laid = { x, z, yaw: this.c.facing + at.turn, y: 0.005 };
+    const [x, z] = inVillage(this.c, at.x, at.z), laid = { x, z, yaw: this.c.facing + at.turn, y: this.floor + 0.005 };
     const mesh = new Mesh(geometry, material);
     mesh.name = name;
     mesh.userData.noMerge = true;
