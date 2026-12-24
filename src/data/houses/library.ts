@@ -26,8 +26,7 @@ function scholar(): Omit<VillageObject, 'room'> {
 }
 
 export const HOUSE: House = {
-  // (the cottage south of the square, between the campfire and the training yard: where a new hero learns, the yard
-  // a few steps off; its door toward the square. From play: "add library to one of the village houses")
+  // (the cottage south-west of the square, that corner its own: where a new hero learns; its door toward the square. From play: "add library to one of the village houses")
   id: 'library', cottage: 4, name: 'Library', half: [5.6, 4.2], high: 3.8,
   // (a scholar's door: panelled and carved)
   door: 'panelled',

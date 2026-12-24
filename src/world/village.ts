@@ -118,7 +118,7 @@ import type { Obstacle } from '../types';
 
 
 /** the relief's grid: a 10 cm cell over the whole village, so a step's edge is sharp under a foot */
-// (to the grown village's crypt court, 41 m east, and its palisade round the hall's back, 46 m north: data/village.ts
+// (to the grown village's crypt court, 45 m east, and its palisade round the hall's back, 46 m north: data/village.ts
 // `GROWN`)
 const RELIEF = { cell: 0.1, half: 47 };
 /** a step's run (m): with `STEP_RISE`, a stair a man climbs a step a stride */
@@ -180,8 +180,8 @@ export const LAMPS = VILLAGE_LAMPS;
  *  its side (`builtAt` keeps 0.8 m by a road), how clear of any obstacle, of another lamp and of a curb's middle (its
  *  circle, the curb's width and a hand: in the grown village one stood with its circle over the square's curb, blades
  *  standing at its foot), how far along the road a lamp is tried where its spot isn't clear (m, in turn), and how many
- *  round the square */
-const STREET = { every: 6, first: 3, off: 1.1, clear: 0.9, apart: 4.5, curb: 0.7, shifts: [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1, 2, -2], square: 8 };
+ *  round the square; how far inside the palisade one stands (m) */
+const STREET = { every: 6.8, first: 3, off: 1.1, clear: 0.9, fence: 4.6, apart: 4.5, curb: 0.7, shifts: [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1, 2, -2, 3, -3], square: 8 };
 /** the motes drawn into a portal (`portalMotes`): how many a second, the vortex's middle's height, the rim they
  *  start round (m out from the middle) and how far before the gate's face at most */
 const MOTES = { rate: 70, high: 2.2, rim: 1.0, ahead: 2.8 };
@@ -2862,7 +2862,10 @@ function buildStreetLamps(scene: Node, M: Mats, obstacles: Obstacle[]): { lanter
   const clearButCurbs = (x: number, z: number): boolean => !builtAt(x, z) && insidePalisade(x, z, 1)
     && obstacles.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + STREET.clear)
     && lamps.every(([lx, lz]) => Math.hypot(lx - x, lz - z) > STREET.apart);
-  const clear = (x: number, z: number): boolean => clearButCurbs(x, z) && offCurbs(x, z);
+  // (nor hard by the palisade: one just inside the Crypt's gate stood in the fence's end's shade, and by it the hero had no
+  // moon shadow, `lab village --only heroShadowByLamp`)
+  const offFence = (x: number, z: number): boolean => insidePalisade(x, z, STREET.fence);
+  const clear = (x: number, z: number): boolean => clearButCurbs(x, z) && offCurbs(x, z) && offFence(x, z);
   const place = (x: number, z: number, turn: number): boolean => {
     if (!clear(x, z)) return false;
     spots.push({ x, z, turn });
