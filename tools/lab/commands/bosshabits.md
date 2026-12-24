@@ -11,5 +11,7 @@ arrived. 72 minutes of play in about 25 s.
   turns back 0.3 s after each fan.
 - **Fails** where one who stands or runs is never caught, or over a tenth of the slams land on one who walks out (a prop
   or the wall in his way takes one now and then). `--canary` warns a slam 0.35 s ahead: it must be caught.
+- **A dedicated server's copy of a hero** (placed by 20 reports a second, stepped 30 times, its `vel` never set) must be
+  read within 1.5 m of where it will be 0.75 s on: read by `vel`, it would stand still, 4.7 m off.
 - `--set slamOn=0,lead=0.45`: `BOSS_AI.reads` changed. `--times n`: the minutes each meeting takes (2); a difference
   under some 5 hits a minute is a coin's toss at 2. `--classes`, `--bosses`, `--workers` (8 at most).

@@ -129,7 +129,7 @@ function nodeStage(classId: string, gear = () => starterGear(classId)): MortalSt
 export { AI_HERO, AI_LEVEL_ORDER, AI_LEVELS } from '../../../src/data/aiHeroes';
 export { bossWaves, boutsDetailed, boutsSaid } from './aiBosses';
 export { standsRead, TO_THE_DEATH } from './aiStand';
-export { habitBosses, HABITS } from './bossHabits';
+export { copyMissed, habitBosses, HABITS } from './bossHabits';
 export {
   evenOf, gainOf, gainSaid, lineOf, partsBetween, problemsOf, rankOf, together, tradeOf,
 } from '../page/aiHeroRank';

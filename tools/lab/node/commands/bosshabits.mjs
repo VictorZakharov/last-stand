@@ -15,6 +15,8 @@ const SECONDS = 60;
 const TIMES = 2;
 /** the most worker threads: each holds a game of its own, and this PC is shared */
 const WORKERS = 8;
+/** the furthest off a server's copy may be read (m): one taken to stand would be 4.7 off */
+const COPY_MISSED = 1.5;
 /** the canary's warning (s): no one walks out of a ring in it */
 const NO_WARNING = 0.35;
 
@@ -59,9 +61,13 @@ export default {
     const folder = join(OUT, 'bosshabits', String(process.pid));
     try {
       const file = await buildAiFights(folder);
-      const jobs = jobsOf(options, await import(pathToFileURL(file).href));
+      const fights = await import(pathToFileURL(file).href);
+      const jobs = jobsOf(options, fights);
       const results = await playShared(file, jobs, options.workers ?? Math.min(WORKERS, Math.ceil(availableParallelism() / 2)));
       const { lines, problems } = habitsRead(jobs.map(({ habit, hero }, index) => ({ ...habit, hero, ...results[index][0] })));
+      const missed = fights.copyMissed();
+      lines.push(`a dedicated server's copy, running: read ${missed.toFixed(1)} m off where it will be`);
+      if (missed > COPY_MISSED) problems.push(`a server's copy is read ${missed.toFixed(1)} m off where it will be`);
       console.log(lines.join('\n'));
       console.log(`(${((performance.now() - began) / 1000).toFixed(1)} s)`);
       const said = options.canary ? problems.filter((problem) => problem.includes('can\'t be left')) : problems;

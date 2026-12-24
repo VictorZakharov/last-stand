@@ -5,7 +5,7 @@ import { DANGERS, insideOf, type Danger } from '../../../src/combat/dangers';
 import { setLogSink } from '../../../src/combat/damage';
 import { ARENA } from '../../../src/data/balance';
 import { BOSS_AI, ENEMIES } from '../../../src/data/enemies';
-import { fanAt } from '../../../src/entities/bossReads';
+import { fanAt, heroIn, readHero } from '../../../src/entities/bossReads';
 import { loadFoe } from '../../../src/entities/bosses';
 import { BrainKeys } from '../../../src/entities/heroKeys';
 import { Vec3 } from '../../../src/engine/api/index.ts';
@@ -190,4 +190,29 @@ export function readsSet(given: Record<string, number>): void {
 /** Boss `id`'s warning changed (s): the canary's slam no one can leave. */
 export function warnsFor(id: EnemyId, seconds: number): void {
   (ENEMIES[id] as { windup: number }).windup = seconds;
+}
+
+/** A dedicated server's copy of a hero: placed as his reports come, its `vel` never set (src/headless/heroCopy.ts). */
+const COPY = { reports: 20, steps: 30, pace: 6.4, round: 9, seconds: 6, ahead: 0.75 };
+
+/** How far off (m) a boss reads such a copy running round it, `COPY.ahead` s on: the middle of its last seconds. */
+export function copyMissed(): number {
+  const boss = { brain: {}, pos: new Vec3() } as unknown as Enemy;
+  const copy = { slot: 1, radius: 0.45, pos: new Vec3(), vel: new Vec3() } as unknown as Player;
+  const placed = (seconds: number): { x: number; z: number } => {
+    const turn = (seconds * COPY.pace) / COPY.round;
+    return { x: Math.sin(turn) * COPY.round, z: Math.cos(turn) * COPY.round };
+  };
+  const off: number[] = [];
+  for (let step = 0; step < COPY.seconds * COPY.steps; step++) {
+    const now = step / COPY.steps;
+    const at = placed(Math.floor(now * COPY.reports) / COPY.reports);
+    copy.pos.set(at.x, 0, at.z);
+    readHero(boss, copy, 1 / COPY.steps);
+    if (now < COPY.seconds / 2) continue;
+    const read = heroIn(boss, copy, COPY.ahead, BOSS_AI.reads.leadMost);
+    const stood = placed(now + COPY.ahead);
+    off.push(Math.hypot(read.x - stood.x, read.z - stood.z));
+  }
+  return off.sort((a, b) => a - b)[Math.floor(off.length / 2)];
 }

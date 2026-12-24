@@ -14,7 +14,8 @@ damage, Health and warnings as they were. The later bosses read him in modules o
   and seven bolts landed at once.
 - **It walks straight at him.** Walking to where he'd be, to cut him off, let a runner go: 30 bolts a minute on him, 42
   walking at him. More haste against one who stands still did nothing: every slam lands on him already.
-- His pace is read from `vel`, never his stats: a dedicated server's copy of a hero (`src/headless/heroCopy.ts`) has no
-  `moveSpeed`, and a limit made of it was no limit.
+- **His pace is read from where he stands frame to frame**, as the Rootmother's is: a dedicated server's copy of a hero
+  (`src/headless/heroCopy.ts`) is placed by his reports alone, its `vel` always 0 and no `moveSpeed` among its stats.
+  Read by those, everyone there stood still and the slam had no limit. `lab bosshabits` reads such a copy too.
 
 `npm run lab -- bosshabits` holds all of it (`tools/lab/commands/bosshabits.md`).
