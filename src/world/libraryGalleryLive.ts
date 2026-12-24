@@ -27,7 +27,9 @@ export function liveLibraryGallery(b: Build): void {
   const { x, z, out } = LIBRARY_TOWER;
   for (let k = 0; k < 8; k++) {
     const side = b.sides.find((s) => s.group.name === faceName(k));
-    if (!side) continue;
+    // (the arch and the way out keep the rule they're built with, near the gate alone: by their planes the arch was gone
+    // from anywhere in the room)
+    if (!side || side.gone) continue;
     const nx = Math.sin(faceTurn(k)), nz = Math.cos(faceTurn(k));
     side.outside = (eye) => {
       const at = b.g.worldToLocal(_eye.copy(eye));
