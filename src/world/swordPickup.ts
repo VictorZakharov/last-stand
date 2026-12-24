@@ -54,7 +54,9 @@ export class SwordPickup {
   /** somebody stands in the crate's way: it waits for them */
   held = false;
   /** what has been done of this fetching, told by one man and waited for by the other */
-  private readonly told = new Set<string>();
+  private readonly told = new Map<string, number>();
+  /** how long it has run (s) */
+  private clock = 0;
   private loading: Work | null = null;
   private readonly q = new Quat();
   private readonly v = V();
@@ -104,8 +106,10 @@ export class SwordPickup {
 
   // --- told and waited for --------------------------------------------------------------------------------------------
 
-  say(word: string): void { this.told.add(word); }
+  say(word: string): void { this.told.set(word, this.clock); }
   heard(word: string): boolean { return this.told.has(word); }
+  /** how long ago the last of `words` was told (s): one clock for what two men do together, whichever began a frame late */
+  since(...words: string[]): number { return this.clock - Math.max(...words.map((word) => this.told.get(word) ?? this.clock)); }
   forget(): void { this.told.clear(); }
 
   /** `man` stood waiting till `until`, `each` frame. */
@@ -143,6 +147,7 @@ export class SwordPickup {
 
   /** A frame of it: the donkey on its way, then the crate; the men after it. */
   step(dt: number, seen = true): void {
+    this.clock += dt;
     this.minds(dt);
     this.returns();
     this.team.step(dt, seen);
