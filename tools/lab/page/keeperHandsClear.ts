@@ -12,6 +12,7 @@ import type { Keeper } from '../../../src/entities/models/keeper';
 import type { TavernKeeper } from '../../../src/world/tavernKeeper';
 import { Worst } from './keeperKit';
 import { BACK, MUG_ROW, SHELF_SLOTS, TUB } from '../../../src/data/tavern';
+import { longTableware } from './keeperTableware';
 import { depthInto, SOLIDS, STONE, type Solid } from './keeperWatch';
 
 const MET = [...SOLIDS, ...STONE];
@@ -33,6 +34,8 @@ const COMES_OUT = 24;
 
 /** how far into a top any part of a hand may go (m: a palm pressed flat on it, a finger's own thickness) */
 export const HAND_INTO_MOST = 0.02;
+/** and into a tankard or the plate on the table he wipes (m): the give of a fingertip */
+const INTO_WARE_MOST = 0.004;
 /** a wrist's thickness (m, its radius): a finger's is its own */
 const WRIST_R = 0.022;
 
@@ -44,6 +47,9 @@ export class HandsClear {
   /** the worst of each step of his, and where: his hands at work, and hanging free */
   private readonly working = new Map<string, Worst>();
   private readonly hanging = new Map<string, Worst>();
+  /** the furthest any part of a hand went into what stands on the long table as he wipes it, and what stands there */
+  private readonly intoWare = new Worst();
+  private ware: Solid[] | null = null;
   private readonly at = new Vec3();
   private readonly goalAt = new Vec3();
   /** where each hand is sent this frame (room m), and where he stands: said with a fault */
@@ -64,6 +70,7 @@ export class HandsClear {
       const goal = this.goals[side], empty = !(side === 0 ? body.left : body.right);
       this.met = [...MET, ...this.outOf(WASH_TUB, WASHING.includes(step), hand, room, name), ...this.outOf(CLEAN_MUGS, !empty, hand, room, name)];
       const where = () => `${doing}, ${this.stands}${goal ? `, sent to ${placed(goal)}` : ''}`;
+      if (step === 'wipe table') this.byWare(room, hand, () => `his ${name} hand, ${where()}`);
       this.point(steps, room, wrist, 0, WRIST_R, step, () => `his ${name} wrist, ${where()}`);
       hand.f.forEach((finger, n) => {
         const last = finger.j.length - 1;
@@ -71,6 +78,19 @@ export class HandsClear {
         this.point(steps, room, finger.j[last], finger.len[last], finger.r, step, () => `his ${name} fingertip ${n + 1}, ${where()}`);
       });
     });
+  }
+
+  /** Every joint of a hand on the table he wipes, against the tankards and the plate there. */
+  private byWare(room: Node, hand: Keeper['handBones'][number], said: () => string): void {
+    this.ware ??= longTableware();
+    for (const finger of hand.f) {
+      finger.j.forEach((joint, n) => {
+        for (const along of [0, finger.len[n]]) {
+          room.worldToLocal(joint.localToWorld(this.at.set(0, -along, 0)));
+          for (const thing of this.ware!) this.intoWare.see(depthInto(this.at, finger.r, thing), () => `${said()}, into ${thing.name}`);
+        }
+      });
+    }
   }
 
   /** `solid`, if this hand is to be out of it: not while it works in it, nor as it comes out of it after. */
@@ -97,13 +117,16 @@ export class HandsClear {
   problems(): string[] {
     const past = (steps: Map<string, Worst>, which: string) => [...steps].filter(([, worst]) => worst.value > HAND_INTO_MOST)
       .map(([step, worst]) => `his ${which} went ${(worst.value * 100).toFixed(1)} cm into a top at ${step}: ${worst.at}`);
-    return [...past(this.working, 'hand'), ...past(this.hanging, 'free hand')];
+    const ware = this.intoWare.value > INTO_WARE_MOST
+      ? [`his hand went ${(this.intoWare.value * 100).toFixed(1)} cm into what stands on the table: ${this.intoWare.at}`] : [];
+    return [...past(this.working, 'hand'), ...past(this.hanging, 'free hand'), ...ware];
   }
 
   said(): string {
     const said = (steps: Map<string, Worst>) => [...steps].filter(([, worst]) => worst.value > 0)
       .sort((a, b) => b[1].value - a[1].value)
       .map(([step, worst]) => `${step} ${(worst.value * 100).toFixed(1)}`).join(', ') || '-';
-    return `his hands into the bar and the tables (cm): at work ${said(this.working)}; hanging free ${said(this.hanging)}`;
+    return `his hands into the bar and the tables (cm): at work ${said(this.working)}; hanging free ${said(this.hanging)}; `
+      + `into the tankards and the plate ${this.ware ? (this.intoWare.value * 100).toFixed(1) : '-'}`;
   }
 }

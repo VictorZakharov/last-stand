@@ -6,6 +6,7 @@
 import { Box3, Mesh, Vec3, type Node } from './sceneApi.ts';
 import { KEEPER_CALLS, KEEPER_SEEN, KEEPER_STUCK, KEEPER_TOOLS } from '../../../src/world/tavernKeeper';
 import type { TavernKeeper } from '../../../src/world/tavernKeeper';
+import { KEEPER_FIST_SEAT } from '../../../src/entities/models/keeper';
 import { BACK, BAR } from '../../../src/data/tavern';
 
 /** how often a frame comes late, how late (frames stepped undrawn), how far apart, and how long he's let settle after */
@@ -20,6 +21,12 @@ const LEANS = { off: 0.03, floor: 0.02, wall: 0.01 };
 const ALL_OUT = { watched: 1500, stepMost: 900, jobsMost: 6 };
 /** the most frames he takes to come to a task, and to serve an ale once a mug is back */
 const COMES_IN = 2400;
+/** the most frames he takes over a task unseen, its tool put away again, and how many are stepped at a time */
+const UNSEEN = { most: 9000, by: 60 };
+/** his tools: the task each is for, its name in the room and what it's called */
+const TOOLS = [['sweep', 'broom grip', 'his broom'], ['stoke', 'poker', 'his poker']] as const;
+/** where each leans as the check begins (its box's middle, world): read later, a plant before had moved it */
+const leant = new Map<string, Vec3>();
 
 /** What it gives `lab keeperday`. */
 export interface Awry { lines: string[]; problems: string[] }
@@ -41,10 +48,13 @@ export interface AwryDrives {
 /** Each of the moments in turn, `canary` planting its fault. */
 export async function awry(tv: TavernKeeper, drives: AwryDrives, canary: boolean): Promise<Awry> {
   const found: Awry = { lines: [], problems: [] };
+  const room = tv.keeper()!.root.parent!;
+  for (const [, name] of TOOLS) leant.set(name, boxOf(room.getObjectByName(name)!).getCenter(new Vec3()));
   const parts: [string, (tv: TavernKeeper, drives: AwryDrives, found: Awry) => Promise<void>, (on: boolean) => void][] = [
     ['thrown ahead', lateFrames, (on) => { KEEPER_SEEN.byTime = on; }],
     ['from where it leant', putBackHolding, (on) => { KEEPER_STUCK.leansInHand = on; }],
     ['off the floor', putBackHolding, (on) => { KEEPER_TOOLS.hovers = on; }],
+    ['used unseen', putAwayUnseen, (on) => { KEEPER_FIST_SEAT.seatsDropped = on; }],
     ['with every mug out', everyMugOut, (on) => { KEEPER_CALLS.unservedBreaks = on; }],
   ];
   for (const [fault, part, plant] of canary ? parts : parts.filter(([, part], i) => parts[i - 1]?.[1] !== part)) {
@@ -91,8 +101,8 @@ async function lateFrames(tv: TavernKeeper, drives: AwryDrives, found: Awry): Pr
 /** Put back at his stand by his watch's last resort, a tool in his hand: it leans in its corner again. */
 async function putBackHolding(tv: TavernKeeper, drives: AwryDrives, found: Awry): Promise<void> {
   const room = tv.keeper()!.root.parent!;
-  for (const [task, name, said] of [['sweep', 'broom grip', 'his broom'], ['stoke', 'poker', 'his poker']] as const) {
-    const tool = room.getObjectByName(name)!, leant = boxOf(tool).getCenter(new Vec3());
+  for (const [task, name, said] of TOOLS) {
+    const tool = room.getObjectByName(name)!;
     tv.setTask(task);
     const held = () => tool.parent !== room && tv.doing().step === 'walk';
     if (await drives.frames(COMES_IN, held) < 0) {
@@ -105,20 +115,46 @@ async function putBackHolding(tv: TavernKeeper, drives: AwryDrives, found: Awry)
     KEEPER_STUCK.resetAfter = resetAfter;
     if (KEEPER_STUCK.resets === resets) found.problems.push(`awry: he was never put back with ${said} in his hand`);
     await drives.frames(60);
-    const stands = boxOf(tool), off = stands.getCenter(new Vec3()).distanceTo(leant), up = stands.min.y;
-    found.lines.push(`awry: put back at his stand with ${said} in his hand, it stands ${(off * 100).toFixed(1)} cm `
-      + `from where it leant, its foot ${(up * 100).toFixed(1)} cm up`);
-    if (off > LEANS.off) found.problems.push(`awry: ${said} ${(off * 100).toFixed(0)} cm from where it leant, put back`);
-    if (task !== 'sweep') continue;
-    if (Math.abs(up) > LEANS.floor) {
-      found.problems.push(`awry: ${said} stood ${(up * 100).toFixed(1)} cm off the floor in its corner`);
-    }
-    const inWall = room.worldToLocal(stands.max.clone()).x - BACK.wall;
-    if (inWall > LEANS.wall) {
-      found.problems.push(`awry: ${said} stood ${(inWall * 100).toFixed(1)} cm into the wall in its corner`);
-    }
+    readLeant(tool, room, found, said, 'put back at his stand with it in his hand');
   }
 }
+
+/** A tool taken, used and put away with nobody there to see him (his body isn't posed then): it leans as it did. */
+async function putAwayUnseen(tv: TavernKeeper, drives: AwryDrives, found: Awry): Promise<void> {
+  const room = tv.keeper()!.root.parent!;
+  for (const [task, name, said] of TOOLS) {
+    const tool = room.getObjectByName(name)!;
+    tv.setTask(task);
+    let taken = false;
+    for (let count = 0; count < UNSEEN.most && !(taken && tool.parent === room); count += UNSEEN.by) {
+      drives.undrawn(UNSEEN.by);
+      taken ||= tool.parent !== room;
+    }
+    if (!taken || tool.parent !== room) {
+      found.problems.push(`awry: ${said} was never ${taken ? 'put away' : 'taken'} unseen`);
+      continue;
+    }
+    await drives.frames(60);
+    readLeant(tool, room, found, said, 'used unseen');
+  }
+}
+
+/** Where a tool put away stands against where it leant, the floor and the wall (`when`: what he did with it). */
+function readLeant(tool: Node, room: Node, found: Awry, said: string, when: string): void {
+  const stands = boxOf(tool), off = stands.getCenter(new Vec3()).distanceTo(leant.get(tool.name)!), up = stands.min.y;
+  found.lines.push(`awry: ${when}, ${said} stands ${(off * 100).toFixed(1)} cm from where it leant, `
+    + `its foot ${(up * 100).toFixed(1)} cm up`);
+  if (off > LEANS.off) found.problems.push(`awry: ${said} ${(off * 100).toFixed(0)} cm from where it leant, ${when}`);
+  if (tool.name !== 'broom grip') return;
+  if (Math.abs(up) > LEANS.floor) {
+    found.problems.push(`awry: ${said} stood ${(up * 100).toFixed(1)} cm off the floor in its corner`);
+  }
+  const inWall = room.worldToLocal(stands.max.clone()).x - BACK.wall;
+  if (inWall > LEANS.wall) {
+    found.problems.push(`awry: ${said} stood ${(inWall * 100).toFixed(1)} cm into the wall in its corner`);
+  }
+}
+
 /** The box round every point a tool is made of (world). */
 function boxOf(tool: Node): Box3 {
   const box = new Box3(), point = new Vec3();

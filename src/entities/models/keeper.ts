@@ -17,7 +17,7 @@
 // hair taken off and cards stuck on a bare shell, claws for hands, a fist through his mug.)
 import {
   Attribute, CanvasTexture, CatmullRom3, DoubleSide, Geometry, LitMaterial, Mat4, Material, Mesh, Node, Quat,
-  RepeatWrapping, SRGBColorSpace, Vec2, Vec3, mergeGeometries,
+  RepeatWrapping, SRGBColorSpace, Vec3, mergeGeometries,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { createKit } from '../../core/materials';
@@ -31,12 +31,18 @@ import { beginKeeperSpeech } from './keeperSpeech';
 import { stripRig } from './shapes';
 import { buildNeck, handSkin, headSteps, type Head, type HeadSpec } from './head';
 import { built } from './steps';
-import { buildHand, bare, fistAxisLocal, hold, poseHand, seatHeld, type Hand } from './hands';
+import { buildHand, bare, fistAxisLocal, poseHand, seatHeld, type Hand } from './hands';
+import { BroughtOnto, closeOnCarried, CLOSES, DigitsEased, digitsBetween, shutAt, type Arm } from './keeperCloses';
+import { BARE_FOREARM, bareForearm } from './keeperForearm';
+import { MUG } from './mugDetail';
+import { holdStick, openForStick, readySticks } from './stickGrip';
 import { cord, oval, rowsSurface, sleeve } from './merchant';
 import { foot as bootFoot, sole as bootSole } from './boot';
 import { HeldRoll } from './heldRoll';
-import { LegCloth } from './legCloth';
+import { faceUnder, LegCloth } from './legCloth';
 import { bodyShape, capsuleDepth, type Solid } from './anatomy';
+import { ElbowSwing, HANGING, KEEPER_WRISTS, TURN_STEP, handHangs, comesFlat, easeHand, elbowNear, flatWithin, leanNear, leansFrom, slantFor, turnWithin, wayWithin } from './keeperWrist';
+import { tunable } from '../../core/tuning';
 import { clamp, damp, lerp, mulberry, smooth } from '../../util';
 
 /** his head: his own face (face.ts `VARIANTS.keeper`), a short crop and a full beard; made by the head workers and
@@ -45,6 +51,9 @@ export const KEEPER_HEAD: HeadSpec = { who: 'keeper', hair: 'short', crop: true 
 
 /** the rag's radius where his fist closes round it bunched (m) */
 const RAG_R = 0.022;
+/** how thick what he closes each hand round is (its radius, m): his broom's handle, his poker's (and the tap's lever,
+ *  as thick), the rag's bunch and a stack or a brace held loosely */
+export const GRIPS = { broom: 0.016, poker: 0.011, rag: RAG_R, loose: 0.02, mug: MUG.gripR } as const;
 
 /** `at` moved towards `goal` a frame on a critically damped spring (`v` its speed, kept from frame to frame), lagging
  *  `HAND_LAG` and never faster than `HAND_MOST`: no overshoot, no snap. */
@@ -59,6 +68,8 @@ function follow(at: Vec3, goal: Vec3, v: Vec3, dt: number): void {
   const target = _aim.copy(at).sub(change);
   at.copy(target).add(change.add(temp).multiplyScalar(decay));
 }
+/** the furthest a wrist is sent from its shoulder, of his arm's length */
+const ARM_LONGEST = 1.1;
 const _off = new Vec3(), _tmpV = new Vec3(), _tmpV2 = new Vec3(), _aim = new Vec3();
 /** how far his arms hang out from his sides past his belly (rad, at the shoulder: their goals override it) */
 const ARMS_PAST_BELLY = 0.06;
@@ -75,9 +86,12 @@ const HANDLE_R = 0.016;
 const HAND_LAG = 0.11, HAND_MOST = 1.3;
 /** a hand laid flat (`HandGoal.flat`): its wrist's first guess back from the palm's middle and over it (m), its fingers'
  *  curl and spread (together, a little bent, as a hand pressed on a top) */
-const FLAT_HAND = { back: 0.07, over: 0.03, curl: 0.06, spread: 0.02 };
-/** the palm's middle in the hand's own frame (its units, the palm on its -z) */
-const FLAT_PALM = new Vec3(0, -0.05, -0.02);
+const FLAT_HAND = tunable('keeperFlat', { back: 0.07, over: 0.03, curl: 0.14, spread: 0.02 });
+/** the palm's middle in the hand's own frame (its units), on its skin. At 2 cm, inside it, a hand laid on a table was
+ *  9 mm over it. */
+const FLAT_PALM = new Vec3(0, -0.05, -0.025);
+/** how far off a top the canary's flat hand is laid (its units) */
+const PALM_HIGH = 0.03;
 /** the point on the back of his fist every measure of his hands reads it by (the hand's own frame, m) */
 const FIST_BACK = new Vec3(0, -0.085, 0.03);
 /** Where an empty hand of his is as it's carried (world): its middle. By its back, 3 cm out as his palms face each other,
@@ -92,6 +106,8 @@ const FLAT_EASE = 0.2;
 const GRIP_PASSES = { most: 8, lands: 0.004, lost: 0.02, turns: 3 };
 /** how much a top's height may change under a palm lying on it and be the same top (m) */
 const SAME_TOP = 0.02;
+/** a palm this near where it is laid lies there (m, 0 never) */
+const LIES = tunable('keeperLies', { within: 0.08 });
 /** a flat hand's back, facing up */
 const BACK_UP = new Vec3(0, 1, 0);
 /** how far from his shoulder a hand reaches without his leaning in (m), how much he leans for each m past it, and the
@@ -119,6 +135,8 @@ const ARM_STEP_MOST = 0.02;
 /** how quickly his arms' walking swing follows the cycle's (1/s: a stride's swing comes through, a frame's waver and a
  *  few frames held don't) */
 const ARM_SWING_EASE = 10;
+/** how far his fingers are from closed on his rag with his hand flat (rad) */
+const DIGITS_OPEN = 1;
 /** how long a thing just taken up takes to come into the fist (s) */
 const SEAT_EASE = 0.2;
 /** the most its move a frame changes from the last frame's (m: a hand speeds up and slows, never snaps) */
@@ -146,6 +164,8 @@ const FLOOR_PASSES = 6;
  *  for an arm clear of him (rad, nearest first) */
 /** where the shirt's chest piece ends below the chest joint (its lowest row, `chestRows`) */
 const CHEST_HEM = -0.1, SHIRT_FOOT = -0.12;
+/** how far before his middle his belt keeps to the apron, and from where behind it goes with his shirt (m, +z ahead) */
+const BELT_BACK = [0.08, -0.06] as const;
 export const BODY_GROWN = { chest: [0.005, 0, 0.03], belly: [0.03, 0, 0.06] } as const;
 /** his hips in his trousers, as drawn: between his belly's solid and his thighs', where none of the heroes' solids is
  *  (anatomy.ts), his left hand came down from a table's edge to hang and went 5 cm through them (`lab tavern`, #1689) */
@@ -166,8 +186,9 @@ export const KEEPER_GAIT = { flat: false, cross: false };
 export const KEEPER_STEADY = { apronStill: false, shake: false, snapLean: false };
 /** (switches for `lab tavern --canary`: `back`, a fist round a handle seated by a point on its back, the handle beside
  *  it, as before Kenneth's notes; planted with tavernKeeper.ts's `KEEPER_BROOM.lowerFloats`; `ragLoose`, his rag left
- *  where it was in a hand sent somewhere with no hold on it) */
-export const KEEPER_FIST_SEAT = { back: false, ragLoose: false };
+ *  where it was in a hand sent somewhere with no hold on it; `seatsDropped`, a tool taken and put away
+ *  unseen still drawn to his fist; `palmHigh`, his flat hands laid 3 cm off what they lie on) */
+export const KEEPER_FIST_SEAT = { back: false, ragLoose: false, seatsDropped: false, palmHigh: false };
 /** his bend's and his lean's (and his knees') springs (1/s: critically damped, near the pace the shares eased at) */
 // (`LEAN_SPRING` at 7, his lean came a little behind his reach drawing a mug in, his forearm 2.3 cm into his belly)
 const BEND_SPRING = 9, LEAN_SPRING = 10;
@@ -201,11 +222,21 @@ export interface HandGoal {
   /** what it holds, a child of that hand (`Keeper.carry`): the fist closed round it, its axis along `dir` (world, up by
    *  default), `r` its radius there, the thing stood with its +y along `dir` */
   held?: Node; r?: number; dir?: Vec3;
+  /** how far down what it holds from its own place his fist closes (m: a mug's, his thumb clear under its rim) */
+  below?: number;
   /** a fist closed round a handle it doesn't carry (the broom's foot hand, the tap's handle): along `dir`, `r` round */
   grip?: boolean;
+  /** that fist left open, on its way there */
+  open?: boolean;
+  /** `at` a place on its way to what it closes round, still this far from it (m: over a table's edge to a mug) */
+  onWay?: number;
   /** a fist closed round a thing the other hand holds, `along` m up its +y from that hand's grip (the broom's foot
    *  hand): `at` and `dir` read off it as the other hand left it */
   on?: { thing: Node; along: number };
+  /** his elbow hanging by his side as he works with what he holds, as when it's carried (a poker thrust into the fire) */
+  elbowLow?: boolean;
+  /** how far out to his side it hangs then, to its length down (0.1 left out) */
+  elbowOut?: number;
   /** an open hand shaped to take what it reaches for, its fingers in a C (from play: "his hand is flat for a moment")
    *  rather than flat, as a hand pushing or resting is */
   cup?: boolean;
@@ -331,7 +362,7 @@ function stripes(ground: string, stripe: string, bands: [number, number][], repe
 type Add = (g: Geometry, m: Material, on: Node, name: string, cast?: boolean) => Mesh;
 interface Mats {
   shirt: Material; apron: Material; strap: Material; thread: Material; scarf: Material;
-  towel: Material; arm: Material; brass: Material; bone: Material; trousers: Material;
+  towel: Material; brass: Material; bone: Material; trousers: Material;
   boot: Material; sole: Material;
 }
 
@@ -400,7 +431,6 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   yield;
   const handL = buildHand(j.handL, 1, skin, skin, 1.06, skin), handR = buildHand(j.handR, -1, skin, skin, 1.06, skin);
   bare(handL, true); bare(handR, true);
-  const arm = kit.rim({ color: (skin as LitMaterial).color.clone().multiplyScalar(0.96), roughness: 0.7 }, 0xf0b0a0, 0.22);
 
   // --- his clothes ---
   const parts: Mesh[] = [];
@@ -413,7 +443,7 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     return m;
   };
   yield;
-  const apronSkirt = dressBody(j, add, { shirt, apron, strap, thread, scarf, towel, arm, brass, bone, trousers, boot, sole: soleMat });
+  const apronSkirt = dressBody(j, add, { shirt, apron, strap, thread, scarf, towel, brass, bone, trousers, boot, sole: soleMat });
   // (his dress and its cloth each a step of their own, its pieces carried a step each: in one step they were 48 ms of
   // the frame he was seated in, near the door as the hero came to it; `lab walkup --houses tavern`)
   yield;
@@ -422,8 +452,8 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     { from: j.thighL, to: j.kneeL, r: APRON_OFF.thigh }, { from: j.kneeL, to: j.ankleL, r: APRON_OFF.shin, foot: true },
     { from: j.thighR, to: j.kneeR, r: APRON_OFF.thigh }, { from: j.kneeR, to: j.ankleR, r: APRON_OFF.shin, foot: true },
   ], SEAT_FOOT);
-  for (const piece of apronSkirt.sewn) {
-    apronCloth.carry(piece);
+  for (const { piece, on } of apronSkirt.sewn) {
+    apronCloth.carry(piece, on);
     yield;
   }
   // (the chest's whole turn reached where the chest's piece of the shirt ends over the belly's, its lowest row)
@@ -453,6 +483,17 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   ] as const;
   let ragTucked = false;
   const ragPlace = new Vec3();
+
+  yield;
+  const bared = [[j.shoulderL, j.elbowL, j.handL, handL], [j.shoulderR, j.elbowR, j.handR, handR]] as const;
+  const forearms = bared.map(([shoulder, elbow, hand, drawn]) => {
+    const forearm = bareForearm(shoulder, elbow, hand, drawn, P.foreL, skin);
+    forearm.mesh.name = 'keeper forearm';
+    parts.push(forearm.mesh);
+    return forearm;
+  });
+  yield* readySticks(handL, [GRIPS.mug, GRIPS.broom, GRIPS.loose]);
+  yield* readySticks(handR, [GRIPS.mug, GRIPS.broom, GRIPS.poker, GRIPS.rag]);
 
   // --- his pose, a frame at a time ---
   let gaze = 0, bend = 0, crouch = 0, hipsDrop = 0;
@@ -542,12 +583,34 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     h.vis.parent!.getWorldQuaternion(flatTurn).invert();
     h.vis.quaternion.copy(flatTurn.multiply(turn.setFromRotationMatrix(flatBasis)));
   };
+  const arms: readonly Arm[] = [
+    { shoulder: j.shoulderL, elbow: j.elbowL, hand: j.handL, h: handL, upper: P.upperL, fore: P.foreL },
+    { shoulder: j.shoulderR, elbow: j.elbowR, hand: j.handR, h: handR, upper: P.upperL, fore: P.foreL },
+  ];
+  /** each brought onto what it holds and doesn't carry, and each hand's digits as last bent */
+  const brought = arms.map((arm) => new BroughtOnto(arm)), digits = [new DigitsEased(handL), new DigitsEased(handR)];
+  const heldAt = new Vec3(), heldAlong = new Vec3(), heldTurn = new Quat();
   const chestLocal = (v: Vec3) => j.chest.worldToLocal(v.clone());
   const handOf = (left: boolean): Hand => (left ? handL : handR);
   /** one arm to its goal: a fist seated round what it holds (solved twice, so the grip lands where it's sent), a fist
    *  round a handle, or an open hand, flat */
   /** each arm's last turn of its elbow about the line from its shoulder to its wrist (rad: `keepOffBody`) */
   const elbowTurn = [0, 0];
+  const foreW = new Vec3(), handleC = new Vec3(), chestTurn = new Quat(), outC = new Vec3(), upC = new Vec3(), roundWay = new Vec3();
+  const elbowSwing = new ElbowSwing();
+  /** the way his fist closes for `dir` (world), leant to it by `most` degrees at most, his forearm as it's posed now */
+  const wayNear = (h: Hand, dir: Vec3, most: number): Vec3 => {
+    h.vis.parent!.getWorldQuaternion(chestTurn);
+    return wayWithin(dir, foreW.set(0, 1, 0).applyQuaternion(chestTurn), most, takenW);
+  };
+  const takenW = new Vec3();
+  /** and the way his bunched rag lies through it */
+  const ragWay = (h: Hand, dir: Vec3): Vec3 => turnWithin(wayNear(h, dir, KEEPER_WRISTS.cloth), chestTurn, h === handL);
+  /** how slantwise a hand holds a handle along `dir` (world), its forearm as it's posed now */
+  const slantOn = (h: Hand, dir: Vec3): number => {
+    h.vis.parent!.getWorldQuaternion(chestTurn);
+    return slantFor(leansFrom(handleC.copy(dir).normalize(), foreW.set(0, 1, 0).applyQuaternion(chestTurn)), h.s);
+  };
   /** each hand's held thing and the way it's stood (world), as the arm last seated it */
   const heldWay: ({ thing: Node; dir: Vec3; spin: number; floor?: HeldFloor } | null)[] = [null, null];
   const floorAt = new Vec3(), turnInv = new Quat();
@@ -587,6 +650,8 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   /** each wrist's place from its grip as it last landed (his root's frame), and whether it has found no way there since */
   /** the height of the top each palm lies on, from when it came down to it (null: on none) */
   const onTop: (number | null)[] = [null, null];
+  /** whether each palm lies on its top, and where it was last frame (world) */
+  const lies = [false, false], laidAt = [new Vec3(), new Vec3()];
   const gripOff = [new Vec3(), new Vec3()], gripSet = [false, false], gripLost = [false, false];
   const axisL = new Vec3(), poleTry = new Vec3(), elbowW = new Vec3(), wristW = new Vec3();
   const shoulderW = new Vec3(), tipW = new Vec3(), fingersW = new Vec3(), fingersOut = new Vec3(), outward = new Quat();
@@ -631,7 +696,10 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
    *  the arm keeps out of his body, the turn nearest last frame's that does; and where none does, `wrist` (world)
    *  pushed out of his chest and belly. A goal at his side or across him took his forearm through his chest and apron
    *  (from play: "in many many animations his arm goes through his body"). */
-  const keepOffBody = (left: boolean, wrist: Vec3, pole: Vec3, levelMug = false): void => {
+  // (and round a handle, held along `dir` (world), where its forearm comes across it: his wrist folded by the whole angle
+  // between them else, #1689)
+  // (`near`: how near his hand is to a handle it reaches for)
+  const keepOffBody = (left: boolean, wrist: Vec3, pole: Vec3, dir: Vec3 | null, near: number, levelMug = false): void => {
     const i = left ? 0 : 1, [shoulder, elbow] = left ? [j.shoulderL, j.elbowL] : [j.shoulderR, j.elbowR];
     pushOutOf(wrist, P.foreR + ARM_OFF_BODY);
     const target = chestLocal(wrist);
@@ -643,6 +711,14 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       return armInBody(left);
     };
     const now = elbowTurn[i], back = Math.abs(now) > 0.02 ? now * ELBOW_BACK : now;
+    const limit = levelMug ? Math.min(ELBOW_TURN_MOST, 1.6 * frameDt) : ELBOW_TURN_MOST;
+    if (dir && KEEPER_WRISTS.on) {
+      const move = roundHandle(left, target, pole, dir, near, now, depthAt) - now;
+      const eased = depthAt(now) > 0 ? move : move * (1 - Math.exp(-KEEPER_WRISTS.turnEase * frameDt));
+      elbowTurn[i] += clamp(eased, -limit, limit);
+      pole.applyAxisAngle(axisL, elbowTurn[i]);
+      return;
+    }
     // (back towards his natural elbow while that's clear of him, else held where it is: let back whether it was or not,
     // it went in, was turned out a whole try and crept back, five times a second, and his hand shook 0.9 cm with it)
     let wanted = back, best = depthAt(back);
@@ -668,9 +744,37 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     // (eased towards it, never swung round in a frame)
     // Small changes in chest sway can swap the winning pole by a whole search step.
     // Settle into the new angle gradually while carrying a level mug.
-    const limit = levelMug ? Math.min(ELBOW_TURN_MOST, 1.6 * frameDt) : ELBOW_TURN_MOST;
     elbowTurn[i] += clamp(wanted - elbowTurn[i], -limit, limit);
     pole.applyAxisAngle(axisL, elbowTurn[i]);
+  };
+  /** The turn of an elbow (rad, from its own place) that suits its wrist round a handle along `dir` (world) and keeps
+   *  the arm out of him (`depthAt` 0), `now` last frame's; the least deep in him where none does. */
+  const roundHandle = (left: boolean, target: Vec3, pole: Vec3, dir: Vec3, near: number, now: number, depthAt: (turn: number) => number): number => {
+    const [shoulder, elbow] = left ? [j.shoulderL, j.elbowL] : [j.shoulderR, j.elbowR];
+    reachArm(shoulder, elbow, P.upperL, P.foreL, target, pole, 1, 0.08);
+    foreW.set(0, -1, 0).applyQuaternion(elbow.quaternion).applyQuaternion(shoulder.quaternion);
+    j.chest.getWorldQuaternion(chestTurn).invert();
+    handleC.copy(dir).applyQuaternion(chestTurn).normalize();
+    upC.copy(up).applyQuaternion(chestTurn);
+    elbowSwing.set(foreW, axisL, handleC, outC.copy(pole).projectOnPlane(axisL).normalize(), upC, now, near);
+    let least = now, shallow = Infinity;
+    for (const turn of elbowSwing.tries()) {
+      const depth = depthAt(turn);
+      if (depth > 0) {
+        if (depth < shallow) [shallow, least] = [depth, turn];
+        continue;
+      }
+      // (between the tries, to where it costs the least, or first clears him on its way there)
+      let clear = turn, best = elbowSwing.least(turn - TURN_STEP, turn + TURN_STEP);
+      if (depthAt(best) === 0) return best;
+      for (let half = 0; half < ELBOW_HALVES; half++) {
+        const between = (clear + best) / 2;
+        if (depthAt(between) > 0) best = between;
+        else clear = between;
+      }
+      return clear;
+    }
+    return least;
   };
   /** `point` (world) moved out of his chest, belly and hips, grown by `r` round it */
   const pushOutOf = (point: Vec3, r: number): void => {
@@ -692,7 +796,26 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
   };
   /** where a wrist is guessed to be from its grip before it's solved: a hand's length back towards him (his root's frame) */
   const wristGuess = (left: boolean, out: Vec3): Vec3 => out.set(left ? 0.02 : -0.02, 0.06, -0.07);
-  const reach = (left: boolean, g: HandGoal) => {
+  /** The way a thing held along `dir` (world) really lies, by how it was last laid from it: a broom goes down onto the
+   *  floor after his arms are posed, 3 degrees off the way it was sent, and half a metre down it the handle ran
+   *  through his lower fist's knuckles. */
+  const asLaid = (i: number, thing: Node, dir: Vec3): Vec3 => {
+    if (laid[i].thing !== thing || !KEEPER_WRISTS.asLaid) return dir;
+    j.root.getWorldQuaternion(laidTurn);
+    return laid[i].way.copy(dir).applyQuaternion(laidBack.copy(laidTurn).invert()).applyQuaternion(laid[i].by).applyQuaternion(laidTurn);
+  };
+  /** what's in each hand as it was last laid: `by` the turn from the way it was sent to the way it lies (his frame) */
+  const laid = [0, 1].map(() => ({ thing: null as Node | null, by: new Quat(), way: new Vec3() }));
+  const laidTurn = new Quat(), laidBack = new Quat(), laidFrom = new Vec3(), laidTo = new Vec3();
+  const noteLaid = (i: number, thing: Node, sent: Vec3): void => {
+    laidBack.copy(j.root.getWorldQuaternion(laidTurn)).invert();
+    laidFrom.copy(sent).normalize().applyQuaternion(laidBack);
+    laidTo.copy(up).applyQuaternion(thing.getWorldQuaternion(laidTurn)).applyQuaternion(laidBack);
+    laid[i].by.setFromUnitVectors(laidFrom, laidTo);
+    laid[i].thing = thing;
+  };
+  // (`off`: how far its grip still is from where it goes, eased there)
+  const reach = (left: boolean, g: HandGoal, off: number) => {
     const [shoulder, elbow] = left ? [j.shoulderL, j.elbowL] : [j.shoulderR, j.elbowR];
     const h = handOf(left), i = left ? 0 : 1;
     // (his elbow out to his side, and lifted as his hand reaches far ahead over a counter: the arm sagged at the elbow
@@ -703,7 +826,7 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     // counter, it stood 39 cm out from his middle and met the bar walking behind it, `lab tavern`)
     // (carried, the elbow hangs down by his side, a little out: out 0.35, his elbow caught the back counter walking
     // the aisle behind the bar, `lab tavern`)
-    const wantPole = g.carried || g.comesDown ? armPole.set((left ? 1 : -1) * 0.1, -1, -0.35).normalize() : armPole.set(left ? 1 : -1, 0.05 + far * ELBOW_UP_MOST, -0.5).normalize();
+    const wantPole = g.carried || g.comesDown || g.elbowLow ? armPole.set((left ? 1 : -1) * (g.elbowOut ?? 0.1), -1, -0.35).normalize() : armPole.set(left ? 1 : -1, 0.05 + far * ELBOW_UP_MOST, -0.5).normalize();
     // (eased from one to the other: switched at once between a carry and a reach, the elbow flipped and the hand
     // jumped 10 cm in a frame)
     if (poleSet[i]) poleEased[i].lerp(wantPole, 1 - Math.exp(-POLE_EASE * frameDt)).normalize(); else poleEased[i].copy(wantPole);
@@ -714,6 +837,9 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       g = { ...g, at: g.on.thing.localToWorld(new Vec3(0, g.on.along, 0)), dir: new Vec3(0, 1, 0).applyQuaternion(g.on.thing.getWorldQuaternion(turn)), grip: true };
     }
     const dir = g.dir ?? up;
+    // (his thumb to a stick's upper end: to its foot, his forearm was turned half round past where one goes)
+    const lies = g.held ? asLaid(i, g.held, dir) : dir;
+    const round = KEEPER_WRISTS.on && KEEPER_WRISTS.thumbUp && lies.y < 0 ? roundWay.copy(lies).negate() : lies;
     // (the wrist guessed a hand's length back towards him from the grip, then moved by how far the grip landed off)
     j.root.getWorldQuaternion(turn);
     wrist.copy(g.at).add(wristGuess(left, tmp).applyQuaternion(turn));
@@ -721,32 +847,45 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     // right fist was left 1 to 9 cm off what it held, with four it lands on it)
     // (laid flat, the wrist a palm's length back from the palm's middle and over it, then moved as for a grip)
     if (g.flat) wrist.copy(g.at).addScaledVector(flatWay.copy(g.flat).setY(0).normalize(), -FLAT_HAND.back).setY(g.at.y + FLAT_HAND.over);
-    const passes = g.held || g.grip ? 4 : g.flat ? 3 : 1, most = passes === 4 ? GRIP_PASSES.most : passes;
-    if (KEEPER_ARMS.offBody) keepOffBody(left, wrist, pole, g.levelMug);
+    const passes = g.held || g.grip ? 4 : g.flat ? 3 : 1, most = passes > 1 ? GRIP_PASSES.most : passes;
+    const reaches = g.grip && !g.on, near = reaches ? elbowNear(off) : 1;
+    if (KEEPER_ARMS.offBody) keepOffBody(left, wrist, pole, g.held || g.grip ? round : null, near, g.levelMug);
     // (an open hand's fingers, and a carried one's, are set once: the same at every pass)
     let fingersSet = false;
     const seat = () => {
       if (g.held) {
         heldWay[i] = { thing: g.held, dir: heldDir[i].copy(dir), spin: g.spin ?? 0, floor: g.floor };
-        hold(h, dir, g.r ?? 0.02);
-        seatHeld(h, g.held, g.r ?? 0.02);
+        const through = g.held === rag ? ragWay(h, round) : round;
+        holdStick(h, through, g.r ?? GRIPS.loose, slantOn(h, through));
+        seatHeld(h, g.held, g.r ?? GRIPS.loose);
         // (the thing stood along its axis in the world, whatever the hand's turn)
         g.held.parent!.getWorldQuaternion(turn).invert();
-        g.held.quaternion.copy(turn.multiply(along.setFromUnitVectors(up, dir)).multiply(spinQ.setFromAxisAngle(up, g.spin ?? 0)));
+        g.held.quaternion.copy(turn.multiply(along.setFromUnitVectors(up, lies)).multiply(spinQ.setFromAxisAngle(up, g.spin ?? 0)));
+        if (g.below) g.held.position.add(heldUp.set(0, g.below, 0).applyQuaternion(g.held.quaternion));
         j.root.updateMatrixWorld(true);
         g.held.getWorldPosition(at);
       } else if (g.grip) {
-        hold(h, dir, g.r ?? 0.015);
+        const taken = reaches ? wayNear(h, round, leanNear(off)) : round;
+        const shut = brought[i].there ? 1 : g.open ? 0 : shutAt(off);
+        digitsBetween(h, shut, () => openForStick(h, slantOn(h, taken), g.r ?? GRIPS.broom), () => holdStick(h, taken, g.r ?? GRIPS.broom, slantOn(h, taken)));
         h.vis.updateWorldMatrix(true, false);
         // (the fist's own axis, the handle through its palm: the point taken on its back, 0.03 m out of +z where the palm
         // is -z, put the back of his lower hand on the broom's handle and the fist beside it, Kenneth's round 9)
-        h.vis.localToWorld(KEEPER_FIST_SEAT.back ? at.copy(FIST_BACK) : fistAxisLocal(h, g.r ?? 0.015, at));
+        h.vis.localToWorld(KEEPER_FIST_SEAT.back ? at.copy(FIST_BACK) : fistAxisLocal(h, g.r ?? GRIPS.broom, at));
       } else if (g.flat) {
-        if (!fingersSet) poseHand(h, FLAT_HAND.curl, FLAT_HAND.spread, 0, 0, 0);
-        layFlat(h, g.flat);
+        // (his fist opened off his bunched rag as it's laid: open at once, the rag hung in the air under his palm)
+        const opened = left || ragTucked || KEEPER_FIST_SEAT.ragLoose ? 1 : smooth(flatShare[i]);
+        if (!fingersSet) {
+          digitsBetween(h, opened, () => holdStick(h, ragWay(h, up), RAG_R), () => poseHand(h, FLAT_HAND.curl, FLAT_HAND.spread, 0, 0, 0));
+        }
+        h.vis.parent!.getWorldQuaternion(chestTurn);
+        layFlat(h, flatWithin(flatWay.copy(g.flat).setY(0).normalize(), foreW.set(0, -1, 0).applyQuaternion(chestTurn), left));
+        h.vis.quaternion.copy(comesFlat(h.vis.quaternion, off, left));
         h.vis.updateWorldMatrix(true, false);
-        h.vis.localToWorld(at.copy(FLAT_PALM));
-      } else if (!left && !ragTucked && !KEEPER_FIST_SEAT.ragLoose) hold(h, up, RAG_R);
+        at.copy(FLAT_PALM);
+        if (KEEPER_FIST_SEAT.palmHigh) at.z -= PALM_HIGH;
+        h.vis.localToWorld(at);
+      } else if (!left && !ragTucked && !KEEPER_FIST_SEAT.ragLoose) holdStick(h, ragWay(h, up), RAG_R);
       else poseHand(h, g.cup ? 0.5 : 0.18, g.cup ? 0.14 : 0.08, 0, 0, 0);
       fingersSet = true;
     };
@@ -770,6 +909,11 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       }
       wrist.add(passedWas.copy(passed));
     }
+    // (no further off than his arm is long, the pose the same: at a grip out of his reach each pass went on past it, 3 m
+    // in all, and his next hold was eased from there)
+    const longest = (P.upperL + P.foreL) * ARM_LONGEST;
+    shoulder.getWorldPosition(tmp);
+    if (solvedWrist.distanceTo(tmp) > longest) solvedWrist.sub(tmp).setLength(longest).add(tmp);
     const kind = g.held ? 1 : g.grip ? 2 : g.flat ? 3 : 0, sameHold = kind === kindWas[i] && wristSeen[i];
     // (his forearm in line with what he holds, his fist could lie round it any way and the passes land nowhere: his wrist
     // carried with the grip as it last landed. Left where the last pass fell, it went to and fro 5 cm a frame as the
@@ -816,12 +960,25 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
 
   /** His rag in a hand sent somewhere with no hold on it of its own (coming off a table to be put away, opening over one
    *  to lay it): hung from his closed fist, or from under his palm as his hand opens, straight down. Left where it was in
-   *  the hand, it swung round his wrist with each turn of it, up to 22 cm off his fingers. */
+   *  the hand, it swung round his wrist with each turn of it, up to 22 cm off his fingers. (Under his palm till his
+   *  fingers have closed on it: it hung where his fist would be with his hand still flat as he lifted it off the bar.) */
   const hangRag = (): void => {
-    fistAxisLocal(handR, RAG_R, ragPlace).lerp(FLAT_PALM, smooth(flatShare[1]));
+    fistAxisLocal(handR, RAG_R, ragPlace).lerp(FLAT_PALM, smooth(Math.max(flatShare[1], fingersOpen())));
     j.handR.worldToLocal(handR.vis.localToWorld(ragPlace));
     rag.position.copy(ragPlace);
     rag.quaternion.copy(j.handR.getWorldQuaternion(turn).invert());
+  };
+  /** how far his right fingers still are from closed on what they hold, 0 to 1 */
+  const fingersOpen = (): number => clamp(digits[1].behind / DIGITS_OPEN, 0, 1);
+  /** His rag held, brought up under his palm by as much as his fingers have yet to close on it. */
+  const ragUnderPalm = (): void => {
+    const open = smooth(fingersOpen());
+    if (!open) return;
+    handR.vis.localToWorld(fistAxisLocal(handR, RAG_R, ragPlace));
+    j.handR.worldToLocal(ragPlace);
+    rag.position.sub(ragPlace);
+    handR.vis.localToWorld(fistAxisLocal(handR, RAG_R, ragPlace).lerp(FLAT_PALM, open));
+    rag.position.add(j.handR.worldToLocal(ragPlace));
   };
 
   /** How far he must lean in and bend his knees for his hands to reach their goals from his shoulders as they stand. */
@@ -1006,6 +1163,7 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
         wristSeen[i] = false;
         kindOff[i].set(0, 0, 0);
         easedSet[i] = false;
+        lies[i] = false;
         continue;
       }
       // (carried, its place on his chest made the world's now, his body's moves taking it along)
@@ -1023,6 +1181,9 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
         easeV[i].set(0, 0, 0);
         easedSet[i] = true;
       }
+      // (a palm lying on a top follows its goal in the room: the table doesn't turn with him, and carried along with
+      // his chest as he looked along his cloth, the hand he leant on slid 4 cm and came 2 cm up off the wood)
+      if (lies[i]) j.chest.worldToLocal(eased[i].copy(laidAt[i]));
       follow(eased[i], j.chest.worldToLocal(goalLocal.copy(goal.at)), easeV[i], dt);
       const handAt = j.chest.localToWorld(handWorld.copy(eased[i]));
       // (a palm come down onto a top stays on it: carried on by its own speed, or down with him as his weight sank on a
@@ -1038,9 +1199,11 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       } else onTop[i] = null;
       // (a goal inside him is met where his body lets the hand come: on him, not through him)
       if (KEEPER_ARMS.offBody) pushOutOf(handAt, goal.held && !KEEPER_ARMS.heldNear ? HELD_OFF_BODY : HAND_OFF_BODY);
+      lies[i] = !!goal.flat && !goal.onWay && handAt.distanceTo(goal.at) < LIES.within;
+      laidAt[i].copy(handAt);
       comesOn(kindOff[i], dt);
       if (KEEPER_STEADY.snapLean) { swing.qs.copy(shoulder.quaternion); swing.qe.copy(elbow.quaternion); } else { swing.qs.copy(blendFrom[i].qs); swing.qe.copy(blendFrom[i].qe); }
-      reach(left, { ...goal, at: handAt });
+      reach(left, { ...goal, at: handAt }, handAt.distanceTo(goal.at) + (goal.onWay ?? 0));
       solved[i].qs.copy(shoulder.quaternion);
       solved[i].qe.copy(elbow.quaternion);
       if (weight[i] < 0.999) {
@@ -1049,17 +1212,17 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       }
       if (KEEPER_ARMS.offBody && KEEPER_ARMS.offHips) fingersOffHips(left);
     }
-    if (!p.left) poseHand(handL, 0.3, 0.05, 0, 0, 0);
+    if (!p.left) hang(handL, true);
     if (p.right) { /* posed by its goal */ }
     else if (!ragTucked) {
       // (his rag in his hanging right hand: the fist closed round it along the hand's own length as it swings; held
       // upright in the world, the fist turned over as the arm swung past straight down, 90 degrees in four frames)
       j.root.updateMatrixWorld(true);
       j.handR.getWorldQuaternion(turn);
-      hold(handR, ragDir.set(0, -1, 0.35).normalize().applyQuaternion(turn), RAG_R);
+      holdStick(handR, ragDir.set(0, -1, 0.35).normalize().applyQuaternion(turn), RAG_R);
       rag.quaternion.copy(ragRest);
       seatHeld(handR, rag, RAG_R);
-    } else poseHand(handR, 0.3, 0.05, 0, 0, 0);
+    } else hang(handR, false);
     // (no hand moved further than a hand moves in a frame, whatever asked it to)
     for (const left of [true, false]) capArmStep(left, dt);
     // (each hand's turn eased from the last frame's, what it holds turned with it: a grip changed for another, the
@@ -1080,9 +1243,13 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     // (what each hand holds stood along its way again, after the arm's and the wrist's limits turned the hand back part
     // of the way: turned with it, a broom just taken up pointed back through his legs and a sweeping broom up past his
     // shoulder, `lab tavern`)
+    const seatedIn = (thing: Node) => (seating?.thing === thing ? smooth(Math.min(1, seating.t)) : 1);
     for (const [i, held] of heldWay.entries()) {
       const goal = i === 0 ? p.left : p.right;
-      if (!goal?.held || !(held?.floor || goal.hooked || goal.swings)) rolls[i].drop();
+      if (!goal?.held || !(held?.floor || goal.hooked || goal.swings)) {
+        rolls[i].drop();
+        laid[i].thing = null;
+      }
       if (!held || !goal?.held || held.thing.parent === null) { heldWay[i] = null; continue; }
       j.root.updateMatrixWorld(true);
       held.thing.parent.getWorldQuaternion(turn).invert();
@@ -1102,30 +1269,55 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       if (!held.floor) {
         if (!goal.hooked && !goal.swings) {
           stand(held.dir);
+          if (held.thing !== rag) closeOnCarried(i ? handR : handL, held.thing, goal.r ?? GRIPS.loose, seatedIn(held.thing), goal.below);
           continue;
         }
         lay(rolls[i].swing(held.thing, held.dir, rootTurn, dt));
+        // (his fist closed on it as it lies, then it laid again from there)
+        closeOnCarried(i ? handR : handL, held.thing, goal.r ?? GRIPS.loose, seatedIn(held.thing), 0, CLOSES.swung);
+        j.root.updateMatrixWorld(true);
+        lay(rolls[i].swing(held.thing, held.dir, rootTurn, dt));
         rolls[i].end(stood, rootTurn);
+        noteLaid(i, held.thing, holdDir);
         continue;
       }
       // (laid from the fist as it is now down to the floor along its way across it, then its lowest point read and the
       // lay corrected: its head rolls on the handle and its splayed tufts reach lower at one side, and laid by its length
       // alone it went 5 cm into the floor and swept 3 cm over it, `lab tavern`)
-      const fist = held.thing.getWorldPosition(floorAt).y, level = held.floor.level, flat = (held.floor.aside ?? held.dir).clone().setY(0).normalize();
+      const onFloor = held.floor, level = onFloor.level, flat = (held.floor.aside ?? held.dir).clone().setY(0).normalize();
       // (by its slope: the share of its length that goes down, from where its length alone puts the floor)
-      const reach = held.floor.reach, lean = clamp((held.floor.aside?.length() ?? 0) / reach, 0, 0.8);
-      let down = clamp((fist - level) / reach, 0.05, Math.sqrt(1 - lean * lean));
-      for (let pass = 0; pass < FLOOR_PASSES; pass++) {
-        held.dir.copy(flat).multiplyScalar(Math.sqrt(1 - down * down)).add(floorAt.set(0, -down, 0)).normalize();
-        lay(goal.swings ? rolls[i].swing(held.thing, held.dir, rootTurn, dt) : held.dir);
-        const low = lowestOf(held.thing) - level;
-        // (swept, its lowest point brought onto the floor; carried, only kept off it)
-        if (held.floor.touch ? Math.abs(low) < 0.001 : low >= 0) break;
-        down = clamp(down + low / reach, 0.05, 1);
-      }
+      const reach = onFloor.reach, lean = clamp((onFloor.aside?.length() ?? 0) / reach, 0, 0.8);
+      const layDown = () => {
+        const fist = held.thing.getWorldPosition(floorAt).y;
+        let down = clamp((fist - level) / reach, 0.05, Math.sqrt(1 - lean * lean));
+        for (let pass = 0; pass < FLOOR_PASSES; pass++) {
+          held.dir.copy(flat).multiplyScalar(Math.sqrt(1 - down * down)).add(floorAt.set(0, -down, 0)).normalize();
+          lay(goal.swings ? rolls[i].swing(held.thing, held.dir, rootTurn, dt) : held.dir);
+          const low = lowestOf(held.thing) - level;
+          // (swept, its lowest point brought onto the floor; carried, only kept off it)
+          if (onFloor.touch ? Math.abs(low) < 0.001 : low >= 0) break;
+          down = clamp(down + low / reach, 0.05, 1);
+        }
+      };
+      layDown();
+      // (his fist closed on it as it lies, then it laid again from there)
+      closeOnCarried(i ? handR : handL, held.thing, goal.r ?? GRIPS.loose, seatedIn(held.thing));
+      j.root.updateMatrixWorld(true);
+      layDown();
       rolls[i].end(stood, rootTurn);
+      noteLaid(i, held.thing, holdDir);
     }
-    if (p.right && p.right.held !== rag && !ragTucked && !KEEPER_FIST_SEAT.ragLoose) hangRag();
+    for (const [i, goal] of [p.left, p.right].entries()) {
+      if (goal?.on) {
+        const { thing, along } = goal.on;
+        thing.updateWorldMatrix(true, false);
+        brought[i].onto(thing.localToWorld(heldAt.set(0, along, 0)), heldAlong.copy(up).applyQuaternion(thing.getWorldQuaternion(heldTurn)), goal.r ?? GRIPS.broom, dt);
+      } else if (goal?.grip && !goal.carried && !goal.open) {
+        brought[i].onto(heldAt.copy(goal.at), heldAlong.copy(goal.dir ?? up).normalize(), goal.r ?? GRIPS.broom, dt);
+      } else brought[i].leaves(dt);
+      digits[i].ease(dt);
+    }
+    if (p.right && !ragTucked && !KEEPER_FIST_SEAT.ragLoose) (p.right.held === rag ? ragUnderPalm : hangRag)();
     // (his rag's turn in his hand eased from the last frame's, never more than `RAG_TURN_MOST` a frame: from the free
     // hand's hold to the wipe's and back it was set at once, a half turn in a frame, `lab tavern`; capped after all that
     // turns it, a rag fetched from his apron and stood in his fist turned 99 degrees in a frame, round 5)
@@ -1135,6 +1327,7 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
     }
     ragSeen = rag.parent === j.handR;
     ragWas.copy(rag.quaternion);
+    if (BARE_FOREARM.follows) for (const forearm of forearms) forearm.bend();
     // (everything he holds placed where his hands are now: the leg IK's working leaves world matrices of its own, and
     // read after it his hands stood 13 m under the floor with the mug in them, `lab tavern`)
     j.root.updateMatrixWorld(true);
@@ -1208,6 +1401,11 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       was.seen = true;
     }
   }
+  /** A hand with nothing to do, hanging. */
+  function hang(h: Hand, left: boolean): void {
+    poseHand(h, HANGING.curl, HANGING.spread, 0, 0, 0);
+    h.vis.quaternion.copy(handHangs(left));
+  }
   /** `h`'s turn this frame (its `vis`) eased from the last, and whatever its hand holds turned by as much about it. */
   function easeWrist(h: Hand, i: number, dt: number): void {
     const want = wristWant.copy(h.vis.quaternion);
@@ -1217,10 +1415,10 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       return;
     }
     // (and never more than `WRIST_TURN_MOST` a frame: a grip's turn going round fast as the elbow straightens)
-    const apart = wristWas[i].angleTo(want), share = 1 - Math.exp(-WRIST_EASE * dt);
+    const share = 1 - Math.exp(-WRIST_EASE * dt);
     const turnMost = wristQuick[i] > 0 ? WRIST_GRASP_MOST : WRIST_TURN_MOST;
     wristQuick[i] = Math.max(0, wristQuick[i] - dt);
-    wristWas[i].slerp(want, apart > 1e-6 ? Math.min(wristQuick[i] > 0 ? 1 : share, (turnMost * Math.min(1, dt * 60)) / apart) : 1);
+    easeHand(wristWas[i], want, wristQuick[i] > 0 ? 1 : share, turnMost * Math.min(1, dt * 60), i === 0);
     h.vis.quaternion.copy(wristWas[i]);
     const by = wristBy.copy(wristWas[i]).multiply(want.invert());
     for (const thing of h.vis.parent!.children) {
@@ -1258,7 +1456,12 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       seating = { thing, from: thing.getWorldPosition(new Vec3()), t: 0 };
       rolls[side === 'left' ? 0 : 1].taken(thing, thing.getWorldQuaternion(new Quat()), j.root.getWorldQuaternion(new Quat()));
     },
-    drop(thing, to) { to.attach(thing); },
+    drop(thing, to) {
+      to.attach(thing);
+      // (no longer coming into his fist: taken and put away with nobody there, his body never posed between, the broom in
+      // its corner was drawn to where his hand had met it, half a metre into the floor, as a hero came in)
+      if (seating?.thing === thing && !KEEPER_FIST_SEAT.seatsDropped) seating = null;
+    },
     rag,
     tuckRag(tucked) {
       if (tucked === ragTucked) return;
@@ -1270,7 +1473,14 @@ export function* keeperSteps(): Generator<void, Keeper, undefined> {
       } else j.handR.add(rag);
     },
     get ragTucked() { return ragTucked; },
-    placed() { gait.place(); easedSet[0] = easedSet[1] = false; weight[0] = weight[1] = blendOf[0] = blendOf[1] = 0; wristSet[0] = wristSet[1] = false; armWas[0].seen = armWas[1].seen = false; },
+    placed() {
+      gait.place();
+      for (const i of [0, 1]) {
+        easedSet[i] = wristSet[i] = wristSeen[i] = armWas[i].seen = false;
+        weight[i] = blendOf[i] = 0;
+        kindOff[i].set(0, 0, 0);
+      }
+    },
     get placings() { return gait.placings; },
     handBones: [handL, handR],
     hands(out) {
@@ -1314,47 +1524,14 @@ function ragGeometry(): Geometry {
   return rowsSurface(rows, 4);
 }
 
-/** His bare upper arm under the rolled sleeve, on its shoulder (hanging along -y): from inside the sleeve down to the
- *  cuff's foot, closed there in a dome, a little narrower than the cuff's ring so it never shows through the cloth. */
-function upperArmGeometry(): Geometry {
-  return shapes.lathe([
-    [0.0005, -0.318], [0.022, -0.314], [0.04, -0.305], [0.052, -0.292], [0.058, -0.27], [0.06, -0.22], [0.062, -0.15],
-  ].map(([r, y]) => new Vec2(r, y)), 20);
-}
-
-/** A bare forearm on its elbow (hanging along -y to the wrist at `fore`): fuller below the elbow where its muscles
- *  are, narrowing to the wrist, and flatter than round, wider across than deep, more so at the wrist; a little uneven.
- *  A round lathe tapered straight to the wrist read as "a featureless cone". */
-function forearmGeometry(fore: number, side: number): Geometry {
-  const ph = mulberry(13 + side)() * 6;
-  const g = shapes.lathe([
-    [0.018, fore - 0.022], [0.028, fore - 0.009], [0.029, fore + 0.012], [0.028, fore + 0.028],
-    [0.031, fore * 0.78], [0.039, fore * 0.56], [0.047, fore * 0.4], [0.051, fore * 0.29], [0.05, -0.04],
-    [0.047, -0.012],
-    // (closed over the elbow in a dome inside a 6 cm round of its joint: open there, a bent arm showed the cone's hollow
-    // end inside the cuff's ring, "Elbow has a hole when doing animations/tasks", Kenneth's round 4; reaching 12 cm up
-    // past the joint, the dome swung out through the side of the rolled cuff as the elbow bent, skin through the cloth)
-    [0.052, 0.02], [0.05, 0.034], [0.04, 0.046], [0.025, 0.055], [0.0005, 0.06],
-  ].map(([r, y]) => new Vec2(r, y)), 24);
-  const pos = g.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), a = Math.atan2(x, z), t = clamp((y - fore) / -fore, 0, 1);
-    // (the muscles' belly a third down from the elbow, on its outer side; the wrist flat)
-    const swell = Math.exp(-(((t - 0.72) / 0.2) ** 2));
-    const belly = 1 + 0.1 * swell * Math.max(0, side * Math.sin(a)) + 0.012 * Math.sin(3 * a + ph);
-    const point = Math.exp(-((y / 0.026) ** 2)) * Math.max(0, -z / 0.05) ** 2;
-    pos.setXYZ(i, x * belly * lerp(1.12, 1.02, t) - side * swell * 0.004, y, z * belly * lerp(0.74, 0.95, t) - 0.008 * point);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
 /** His clothes on the rig: the striped shirt, its placket buttoned, soft folds at the waist, its collar under a red
  *  neckerchief knotted at the throat; the long oiled-leather apron, a bib on his chest on straps over his shoulders
  *  and a skirt from his waist to below his knees, stitched round its edges, a pocket on its front; a striped linen
  *  towel over his left shoulder; sleeves rolled in a thick cuff above the elbow, bare forearms; trousers and boots. */
 function dressBody(j: Joints, add: Add, M: Mats) {
-  const sewn: Mesh[] = [], layers: Mesh[] = [];
+  /** what is sewn on the skirt, and the piece it is sewn on where not the leather itself */
+  const sewn: { piece: Mesh; on?: Mesh }[] = [];
+  const layers: Mesh[] = [];
   let skirt: Mesh;
   const N = 40;
   const ring = (y: number, w: number, d: number, fold: number, belly: number, seed: number) => {
@@ -1543,23 +1720,35 @@ function dressBody(j: Joints, add: Add, M: Mats) {
       lap.push(row);
     }
     skirt = add(rowsSurface(lap, 2), M.apron, j.hips, 'apron skirt');
-    const hem: Vec3[] = [];
-    for (let i = 0; i <= 20; i++) hem.push(at(0.025, i / 2).add(new Vec3(0, 0, 0.003)));
-    sewn.push(add(cord(hem, 0.0012, false, 80), M.thread, j.hips, 'apron hem stitching', false));
+    // (each piece sewn on lies on the faces of the one under it, not on the curve those were cut from: up to 4 mm off it
+    // between two points, the thread sank)
+    const onto = (under: Mesh, p: Vec3, over: number) => {
+      const { position } = under.geometry.attributes;
+      const face = faceUnder(position.array, under.geometry.index!.array, p.x, p.y);
+      return p.setZ(face.z + over / Math.max(0.35, face.ahead));
+    };
+    /** a thread through `ends` ([how far up the skirt, how far across it]), sewn on `under` */
+    const thread = (under: Mesh, ends: [number, number][]) => {
+      const points: Vec3[] = [];
+      ends.slice(1).forEach(([t, i], leg) => {
+        for (let k = leg ? 1 : 0; k <= 12; k++) points.push(onto(under, at(lerp(ends[leg][0], t, k / 12), lerp(ends[leg][1], i, k / 12)), 0.001));
+      });
+      return cord(points, 0.0012, false, points.length * 2);
+    };
+    const hemmed = add(thread(skirt, [[0.025, 0], [0.025, 3.3], [0.025, 6.7], [0.025, 10]]), M.thread, j.hips, 'apron hem stitching', false);
+    sewn.push({ piece: hemmed });
     // (a pocket: a patch of the leather over the skirt, its sides and foot stitched)
-    const pocket: Vec3[][] = [];
-    for (let k = 0; k <= 3; k++) {
-      const row: Vec3[] = [];
-      for (let i = 3; i <= 7; i++) row.push(at(lerp(0.45, 0.66, k / 3), i).add(new Vec3(0, 0, 0.005)));
-      pocket.push(row);
-    }
-    sewn.push(add(rowsSurface(pocket, 2), M.apron, j.hips, 'apron pocket', false));
-    const seam = [at(0.66, 3.1), at(0.455, 3.1), at(0.455, 4), at(0.455, 5), at(0.455, 6),
-      at(0.455, 6.9), at(0.66, 6.9)].map(p => p.add(V(0, 0, 0.009)));
-    sewn.push(add(cord(seam, 0.0012, false, 40), M.thread, j.hips, 'apron pocket stitching', false));
+    const under = skirt, pocketRows = [0.45, 6 / 12, 7 / 12, 0.66].map(t => [3, 4, 5, 6, 7].map(i => onto(under, at(t, i), 0.004)));
+    const pocket = add(rowsSurface(pocketRows, 2), M.apron, j.hips, 'apron pocket', false);
+    const seam = thread(pocket, [[0.66, 3.1], [0.46, 3.1], [0.46, 6.9], [0.66, 6.9]]);
+    sewn.push({ piece: pocket }, { piece: add(seam, M.thread, j.hips, 'apron pocket stitching', false), on: pocket });
     const belt = [-0.033, -0.029, 0.014, 0.018].map((y, i) =>
       ring(y, 0.216, i === 0 || i === 3 ? 0.18 : 0.185, 0, 0.072, 0));
-    add(rowsSurface(belt, 2), M.strap, j.spine, 'apron tie');
+    // (its back goes with his shirt as he leans, its front stays on the apron: left behind whole, his shirt came 3 cm
+    // through it at his back and the braces ended in the cloth; taken whole, its front went into his trousers)
+    const tie = add(rowsSurface(belt, 2), M.strap, j.spine, 'apron tie');
+    tie.userData.layBack = BELT_BACK;
+    layers.push(tie);
   }
   // --- the towel over his left shoulder: down his chest a hand's length, over the shoulder and down his back, its
   // cloth folded in long creases along it ---
@@ -1606,7 +1795,7 @@ function dressBody(j: Joints, add: Add, M: Mats) {
     add(bootSole(-0.014, 0, 0.3, 0.032), M.sole, ankle, 'boot heel');
   }
   // --- the sleeves: the shirt's, full, rolled above the elbow in a thick cuff of two turns; his forearms bare below ---
-  for (const [shoulder, elbow, s] of [[j.shoulderL, j.elbowL, 1], [j.shoulderR, j.elbowR, -1]] as const) {
+  for (const [shoulder, s] of [[j.shoulderL, 1], [j.shoulderR, -1]] as const) {
     // (closed at its top over the shoulder joint: open, the shirt's inside showed there as a hole, "small holes from
     // the top of his shoulder")
     const linen = sleeve([[0.062, -0.253], [0.07, -0.232], [0.079, -0.222], [0.081, -0.207],
@@ -1636,15 +1825,13 @@ function dressBody(j: Joints, add: Add, M: Mats) {
     }
     cuff.computeVertexNormals();
     add(cuff, M.shirt, shoulder, 'sleeve cuff');
-    add(forearmGeometry(-j.P.foreL, s), M.arm, elbow, 'forearm');
-    // (his bare upper arm inside the rolled sleeve, closed at its foot: looking up into the cuff from below or behind,
-    // the shirt's inside and the dark past it showed through, Kenneth's round 4)
-    add(upperArmGeometry(), M.arm, shoulder, 'upper arm');
+    // (his bare arm runs on up inside the rolled sleeve, `keeperForearm.ts`: looking up into the cuff from below or
+    // behind, the shirt's inside and the dark past it showed through, Kenneth's round 4)
   }
   return { skirt, cols: 11, sewn, layers };
 }
 
-const _solidInv = new Mat4(), _inSolid = new Vec3();
+const _solidInv = new Mat4(), _inSolid = new Vec3(), heldUp = new Vec3();
 /** `point` (world) moved out of `solid` grown by `r`, along the line from its middle, if it's inside */
 function outOfSolid(point: Vec3, solid: Solid, r: number): void {
   solid.at.updateWorldMatrix(true, false);
@@ -1716,9 +1903,10 @@ class ShirtTwist {
     this.rest = Float32Array.from(mesh.geometry.attributes.position.array as Float32Array);
     const count = this.rest.length / 3;
     const shares = new Float32Array(count);
-    const span = seam - SHIRT_FOOT;
+    const span = seam - SHIRT_FOOT, behind = mesh.userData.layBack as readonly [number, number] | undefined;
     for (let i = 0, p = 0; p < count; i += 3, p++) {
       shares[p] = smooth(clamp((this.rest[i + 1] - SHIRT_FOOT) / span, 0, 1));
+      if (behind) shares[p] *= smooth(clamp((behind[0] - this.rest[i + 2]) / (behind[0] - behind[1]), 0, 1));
     }
     this.shares = shares;
   }

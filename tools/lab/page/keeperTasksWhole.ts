@@ -4,8 +4,9 @@
 import type { TavernKeeper } from '../../../src/world/tavernKeeper';
 import type { Found } from './keeperKit';
 
-/** his tasks about the room and at the bar, and his quiet ones behind it */
-export const ROOM_TASKS = ['wipeBar', 'sweep', 'stoke', 'smallTable', 'longTable'] as const;
+/** his tasks about the room and at the bar, and his quiet ones behind it (the small table's wipe is none of his day's: a
+ *  chessboard stands on it, and his hand, kept off the pieces, hung over his rag) */
+export const ROOM_TASKS = ['wipeBar', 'sweep', 'stoke', 'longTable'] as const;
 export const QUIET_TASKS = ['lookBottles', 'bottles', 'count', 'checkStock', 'plates', 'cask'] as const;
 /** the frames given him to clear one mug left about first, to come to a task's work, and to do it all */
 const CLEAR_IN = 2400, COMES_IN = 1500, DONE_IN = 3600;

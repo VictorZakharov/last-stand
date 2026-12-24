@@ -8,6 +8,7 @@ import { Quat, Vec3 } from '../../engine/api/index.ts';
 import { damp } from '../../util';
 import { walkCycle, type Joints } from './rig';
 import { gaitRate, legLength, LegIK } from './ik';
+import { tunable } from '../../core/tuning';
 
 /** the speed the cycle is at its fullest (m/s): a folk walk's pace (Bertram's, data/tavern.ts `WALK`) */
 export const FOLK_WALK_FULL = 1.1;
@@ -23,6 +24,9 @@ export const FOLK_SETS_OFF = { on: true };
 /** asked to go this fast (m/s, a walk's pace: slower, he only shuffles), a standing figure's feet stay where they are for
  *  its first `hold` s, till its first stride takes one. Going faster than `pace` (m/s), it has set off */
 const SETTING_OFF = { from: 0.7, hold: 0.4, pace: 0.6 };
+/** round a bend, its cycle paced by the ground going by under its planted feet (`on` 0, by its own speed alone): eased by
+ *  `ease` (1/s), and at most `most` times its own pace */
+export const FOLK_BENDS = tunable('folkBends', { on: 1, ease: 12, most: 1.8 });
 /** past this speed (m/s) a root wasn't walked but put somewhere at once (a room shown again, a co-op catch-up): its
  *  feet are set under it again there, never slid. No folk walks near it */
 const PUT_AT_ONCE = 3;
@@ -42,6 +46,11 @@ export class FolkGait {
   private settingOff = false;
   /** whether it said which way it goes, last it was planted (`plant`'s goal) */
   private saysWay = false;
+  /** how many times its own speed the ground goes by under its planted feet (1 on a straight way) */
+  private bend = 1;
+  /** where each foot stood along the way it faces last frame (m, its root's frame: ahead), null while it isn't planted */
+  private readonly along: [number | null, number | null] = [null, null];
+  private readonly footAt = new Vec3();
   /** how long it has been asked to walk (s) */
   private gathering = 0;
   private replant = true;
@@ -92,9 +101,30 @@ export class FolkGait {
     // (at its pace the legs would hand the phase back as it is: not asked, which copies every joint there and back)
     if (this.speed > SETTING_OFF.pace) this.settingOff = false;
     if (FOLK_SETS_OFF.on && this.settingOff) this.phase = legs.setOff(this.phase);
-    this.phase += dt * this.speed * gaitRate(Math.max(this.speed, 0.05), this.legLong) * legs.cadence;
+    this.bend = damp(this.bend, this.saysWay && FOLK_BENDS.on ? this.groundUnder(dt) : 1, FOLK_BENDS.ease, dt);
+    this.phase += dt * this.speed * this.bend * gaitRate(Math.max(this.speed, 0.05), this.legLong) * legs.cadence;
     this.amt = Math.min(1, this.speed / FOLK_WALK_FULL);
     return this.speed;
+  }
+
+  /**
+   * How many times its own speed the ground goes by under its planted feet, at least 1. Turning as it walks, the foot
+   * on the outside of the bend is left behind by the turn as well: at 0.75 m/s round the bar's end the ground passed
+   * it at 1.4 m/s, and paced by the body's speed alone its stride came late, the foot 60 cm off and his hips sunk
+   * 10 to 17 cm (`lab keeperday --parts seen`, #1750).
+   */
+  private groundUnder(dt: number): number {
+    const { j, legs, along, footAt } = this;
+    j.root.updateMatrixWorld(true);
+    let quickest = 0;
+    for (const i of [0, 1] as const) {
+      const foot = legs.feet[i];
+      const was = along[i];
+      along[i] = foot.state === 'plant' ? j.root.worldToLocal(footAt.copy(foot.P)).z : null;
+      if (was !== null && along[i] !== null && dt > 0) quickest = Math.max(quickest, (was - along[i]!) / dt);
+    }
+    if (this.speed < SETTING_OFF.pace) return 1;
+    return Math.min(FOLK_BENDS.most, Math.max(1, quickest / this.speed));
   }
 
   /** The body swung by the walk cycle (its legs, hips, trunk and arms, added to the pose): call once the hips are at

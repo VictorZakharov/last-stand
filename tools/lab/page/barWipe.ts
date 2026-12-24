@@ -65,8 +65,13 @@ export class BarWipeWatch {
   private readonly alongs: number[] = [];
   /** his palm least turned down (the negated cosine: the worst the highest) */
   readonly palmUp = new Worst();
+  /** his hand's way over the wipes read a stroke's time or more, and how long they took: caught at the end of one, as a
+   *  hero walks in on him, he's slowing, and ten such ends read 18 cm a second where his wipes go 32 */
   private travelled = 0;
   private time = 0;
+  /** and over the wipe going on */
+  private travelling = 0;
+  private spell = 0;
   /** whether the cloth spread is his towel's, and its thickness (m) */
   towel = true;
   thick = Infinity;
@@ -111,6 +116,7 @@ export class BarWipeWatch {
     if (!wiping || this.stepFor <= HOLD_BLEND || !spread) {
       this.spreadFor = 0;
       this.seen = false;
+      this.travelling = this.spell = 0;
       return;
     }
     this.frames++;
@@ -135,8 +141,13 @@ export class BarWipeWatch {
     keeper.hands(this.hands);
     const at = room.worldToLocal(this.hands[1].clone());
     if (this.seen && !resting) {
-      this.travelled += at.distanceTo(this.was);
-      this.time += 1 / RATE;
+      this.travelling += at.distanceTo(this.was);
+      this.spell += 1 / RATE;
+      if (this.spell >= SPAN_FRAMES / RATE) {
+        this.travelled += this.travelling;
+        this.time += this.spell;
+        this.travelling = this.spell = 0;
+      }
     }
     this.was.copy(at);
     this.seen = true;
@@ -197,7 +208,9 @@ export class BarWipeWatch {
     if (this.attendTime > ATTEND_FOR_A_REST && !this.rests) {
       out.push(`bar wipe: waiting at the bar ${this.attendTime.toFixed(0)} s he never stopped wiping`);
     }
-    if (this.travel() < TRAVEL_LEAST) out.push(`bar wipe: his hand wiping the bar went ${(this.travel() * 100).toFixed(0)} cm a second, barely moving`);
+    if (this.time > 0 && this.travel() < TRAVEL_LEAST) {
+      out.push(`bar wipe: his hand wiping the bar went ${(this.travel() * 100).toFixed(0)} cm a second over ${this.time.toFixed(1)} s, barely moving`);
+    }
     return out;
   }
 

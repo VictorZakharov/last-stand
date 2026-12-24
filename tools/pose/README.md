@@ -21,11 +21,28 @@ npm run pose -- --keeper sweep --from sweep --after 30 --then stoke --film      
 ```
 
 `--from` is the step it begins at (`npm run lab -- keeperday --trace` names them), `--after` frames into it, and
-`--then` a task that breaks the first off. Besides his own tasks, `--keeper ale --hero -2.4` has a hero ask for an
-ale that far along the bar (his steps: take, pour, slide), and `--keeper mug` leaves him a used one (collect, wash, shelve;
+`--then` a task that breaks the first off (`ale` too: an ale asked for; `talk`: he is called to the bar, then sent back
+to what he was at). `--unseen 200` leaves the room empty for so many frames then, and walks in on him. Besides his own tasks, `--keeper ale --hero -2.4` has a hero ask for an
+ale that far along the bar (his steps: take, pour, slide), `--keeper seat` one sat at the round table (pour, deliver), and `--keeper mug` leaves him a used one (collect, wash, shelve;
 `--table 3` on a table, the fourth place round them). Each step he comes to is said with its moment. What stands between him and
 the eye is cut away, and he is lit fuller than his room is. Read the same task's numbers in under a minute with
 `npm run lab -- keeperday --tasks sweep`.
+
+Trying one pose after another, keep the studio up: its page and his room stay built, and a try takes one to three seconds.
+Values the code names with `tunable` are set live, so nothing is loaded again; a save of the code loads the page again by
+itself, 10 to 30 s.
+
+```bash
+npm run pose -- --keep                                          # up till it's stopped; each command below goes to it
+npm run pose -- --keeper stoke --from "stoke fire" --near right --views right,back   # close on that hand
+npm run pose -- --keeper mug --table 0 --from collect --tries "keeperPicks.crouch=0|0.1|0.2"   # a strip for each
+npm run pose -- --keeper mug --table 0 --from collect --set "keeperPicks.crouch=0.2;keeperPicks.least=0.4"
+npm run pose -- --stop
+```
+
+`--tries` takes whole sets too (`a.b=1;c.d=2|a.b=3`). `--near left` (or `right`) also says that wrist's bends and its
+forearm's turn as they go, where they're past a man's range, and how far his fists are off his broom's handle.
+`--near` takes `elbowL`, `elbowR`, `chest`, `collar`, `apron` and `feet` too. `--name` names the pictures.
 
 The pictures go to `out/` (`<name>.jpg`, `<name>.mp4`). The sides: front, left, right, back, above.
 

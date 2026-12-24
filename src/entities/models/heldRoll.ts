@@ -6,8 +6,9 @@
 // broom went all the way round in his hand as he turned to walk off with it.
 import { Quat, Vec3 } from '../../engine/api/index.ts';
 
-/** how fast its roll comes to its hold's (per s), and the most it turns in a second (rad) */
-const ROLL_EASE = 7, ROLL_MOST = 7;
+/** how fast its roll comes to its hold's (per s), and the most it turns in a second (rad: a quarter turn and a little
+ *  in half a second, however far round the next hold has it) */
+const ROLL_EASE = 7, ROLL_MOST = { now: 3.2, was: 7 };
 /** the fastest its stick swings as its hold changes (rad/s), how long it takes to come to that as it's taken up (s), and
  *  the share of it that it starts at (at its fastest at once, the poker's point went 10 cm in the frame he took it) */
 const SWING_MOST = 8, SWINGS_UP = 0.2, SWING_FROM = 0.15;
@@ -77,7 +78,7 @@ export class HeldRoll {
     _now.set(1, 0, 0).applyQuaternion(this.stood(_stood, hold, way, root));
     const off = Math.atan2(_turned.copy(_now).cross(_was).dot(way), _now.dot(_was));
     const folded = flat ? off - Math.PI * Math.round(off / Math.PI) : off;
-    const most = Math.max(Math.abs(folded) - ROLL_MOST * dt, 0);
+    const most = Math.max(Math.abs(folded) - (HELD_ROLL.byRoom ? ROLL_MOST.was : ROLL_MOST.now) * dt, 0);
     this.off = Math.sign(folded) * Math.max(most, Math.abs(folded) * Math.exp(-ROLL_EASE * dt));
     // (half round from its hold's roll, kept there)
     this.off += off - folded;

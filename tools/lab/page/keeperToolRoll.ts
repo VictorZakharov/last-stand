@@ -26,6 +26,10 @@ export const TOOL_SWING_MOST = 15;
  *  poker while its frames were picked for the PR, #1689) */
 export const TOOL_LEAP_MOST = 0.06;
 const LEAP_AT = [0, 0.4, 0.75] as const;
+/** how far either's foot may go into the floor, in his hand or put away (m), and how far that is from its top (m: the
+ *  broom's bristles' middle, short of their tips) */
+export const TOOL_FLOOR_MOST = 0.02;
+const FOOT_AT = { 'broom grip': 1.38, poker: 0.72 } as const;
 /** his tools, by the names their holders have in the room */
 const TOOLS = { 'broom grip': 'his broom', poker: 'his poker' } as const;
 const DEG = 180 / Math.PI;
@@ -60,6 +64,8 @@ export class ToolRoll {
   /** how far either leapt as it was taken or let go, and where it was, in whose hold */
   private readonly leap = new Worst();
   private readonly lay = new Map<string, { held: boolean; points: Vec3[] }>();
+  /** how far either's foot went into the floor */
+  private readonly sunk = new Worst();
   frames = 0;
 
   /** what it last saw forgotten (frames the lab stepped unread) */
@@ -75,6 +81,7 @@ export class ToolRoll {
       const tool = room.getObjectByName(name);
       const inHand = !!tool && [keeper.joints.handL, keeper.joints.handR].some((hand) => tool.parent === hand);
       if (tool) this.readLeap(name, tool, room, inHand, `${said}, ${doing}`);
+      if (tool) this.readFoot(name as keyof typeof TOOLS, tool, room, `${said} ${inHand ? 'in his hand' : 'put away'}, ${doing}`);
       if (!inHand) {
         this.was.delete(name);
         this.turns.delete(name);
@@ -107,6 +114,14 @@ export class ToolRoll {
     this.leap.see(moved, () => `${said}, ${held ? 'taken' : was.held ? 'let go' : 'put away'}: ${(moved * 100).toFixed(1)} cm`);
   }
 
+  /** How far a tool's foot is into the floor. */
+  private readFoot(name: keyof typeof TOOLS, tool: Node, room: Node, said: string): void {
+    const stick = name === 'broom grip' ? tool.children[0] : tool;
+    const foot = room.worldToLocal(stick.localToWorld(new Vec3(0, FOOT_AT[name], 0)));
+    const top = room.worldToLocal(stick.localToWorld(new Vec3()));
+    this.sunk.see(-foot.y, () => `${said}: ${(-foot.y * 100).toFixed(1)} cm, its top ${top.y.toFixed(2)} m up`);
+  }
+
   /** A tool's stick against what it might stand in (`met`). */
   private readInto(worst: Worst, tool: Node, room: Node, said: string, met: readonly Solid[]): void {
     const at = new Vec3();
@@ -123,6 +138,7 @@ export class ToolRoll {
     const out: string[] = [];
     if (this.away.value > TOOL_INTO_MOST) out.push(`a tool put away stands in something: ${this.away.at}`);
     if (this.stone.value > TOOL_INTO_MOST) out.push(`a tool in his hand went into the stone: ${this.stone.at}`);
+    if (this.sunk.value > TOOL_FLOOR_MOST) out.push(`a tool went into the floor: ${this.sunk.at}`);
     if (this.leap.value > TOOL_LEAP_MOST) {
       out.push(`a tool leapt as his hand took it or let it go: ${this.leap.at} in a frame (at most ${TOOL_LEAP_MOST * 100})`);
     }
@@ -142,7 +158,7 @@ export class ToolRoll {
     const most = this.frames ? this.worst.at || 'none' : 'never in his hand';
     return `his tools in his hand (${this.frames} frames): turned round their sticks at most in a frame ${most}, `
       + `in half a second ${this.spin.at || 'none'}, their sticks swung at most ${this.swing.at || 'none'}; `
-      + `taken or let go, moved at most ${this.leap.at || 'none'}; `
+      + `taken or let go, moved at most ${this.leap.at || 'none'}; its foot into the floor ${this.sunk.at || 'never'}; `
       + `put away ${this.away.at || 'clear of everything'}, in his hand ${this.stone.at || 'clear of the stone'}`;
   }
 }

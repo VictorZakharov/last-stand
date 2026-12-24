@@ -17,7 +17,7 @@ const WAITS_FOR = 240;
 /** a reading that only says nothing was there to read: a part with no wipe has no rag spread, and that's no fault of his */
 const NOTHING_READ = /never (read|walked at his pace|seen laid on a top)/;
 /** the readings said after each part */
-const SAID = ['limbs', 'lean', 'tools', 'carry', 'handsClear', 'broomApron', 'reachWait', 'rag'];
+const SAID = ['limbs', 'lean', 'tools', 'carry', 'handsClear', 'flatHands', 'broomApron', 'reachWait', 'rag', 'wrists', 'grips'];
 /** the frames he's given at his stand before the day: made with his arms hanging, he takes them in as he stands there */
 const SETTLES_IN = 60;
 /** he's read as drawn, his clothes against the room's every triangle, one frame in so many (14 ms a reading) */
@@ -127,11 +127,11 @@ class Day {
   }
 
   /** An ale poured and pushed to the hero. */
-  async serveOne(said) {
+  async serveOne(said, within = WORKS_IN) {
     const waiting = () => this.tv.mugs.mugs.filter((mug) => mug.place.at === 'bar' && mug.full > 0.5).length;
     const before = waiting();
     this.room.serveAle(this.G.player);
-    await this.until(WORKS_IN, () => waiting() > before, `${said} never came`);
+    await this.until(within, () => waiting() > before, `${said} never came`);
     await this.frames(120);
   }
 
@@ -198,7 +198,7 @@ const PARTS = {
   async tasks(day, canary) {
     if (canary) {
       const { tasksRead } = await day.host.load('/tools/lab/page/tavern.ts');
-      return day.take(await tasksRead(day.watch, day.tv, day.frames, canary));
+      return day.take(await tasksRead(day.watch, day.tv, day.frames, canary, day.tasks));
     }
     const { ROOM_TASKS, tasksWhole } = await day.host.load('/tools/lab/page/keeperTasksWhole.ts');
     day.take(await tasksWhole(day.tv, day.frames, day.tasks ?? ROOM_TASKS));
@@ -236,6 +236,39 @@ const PARTS = {
       await day.serveOne(`serve: ale ${served + 1}`);
       await day.clearBar(`serve: ale ${served + 1}`);
     }
+  },
+  // (an ale in the mug from each place on the shelf: only the first is taken from in the parts before)
+  async shelf(day) {
+    day.stand(...day.atBar);
+    await day.until(COMES_IN, () => day.tv.doing().step === 'attend', 'shelf: he never came to the bar');
+    const { mugs } = day.tv;
+    for (let slot = 0; slot < day.mugs; slot++) {
+      const [first, there] = [mugs.get(0), mugs.mugs.find((mug) => mug.place.slot === slot)];
+      if (there !== first) {
+        mugs.move(there.id, first.place);
+        mugs.move(first.id, { at: 'shelf', slot });
+        await day.framesUnread(1);
+      }
+      await day.serveOne(`shelf: the ale in the mug from place ${slot + 1}`);
+      mugs.move(first.id, { at: 'shelf', slot }, { full: 0, dirty: false });
+      await day.framesUnread(1);
+    }
+    day.lines.push(`shelf: an ale poured in the mug from each of its ${day.mugs} places`);
+  },
+  // (every mug left dirty along the bar and an ale asked for: one washed first, then served)
+  async alldirty(day) {
+    day.stand(...day.atBar);
+    const { BAR } = await day.host.load('/src/data/tavern.ts');
+    const { mugs } = day.tv;
+    const apart = (BAR.to - BAR.from - 0.6) / (day.mugs - 1);
+    for (const mug of mugs.mugs) {
+      mugs.move(mug.id, { at: 'bar', x: BAR.x - 0.1, z: BAR.from + 0.3 + mug.id * apart }, { full: 0.03, dirty: true });
+    }
+    await day.framesUnread(1);
+    await day.serveOne('all dirty: the ale', CLEAR_IN);
+    for (const mug of mugs.mugs) if (mug.place.at === 'bar') mugs.move(mug.id, { at: 'shelf', slot: mug.id }, { full: 0, dirty: false });
+    await day.framesUnread(1);
+    day.lines.push(`all dirty: one of ${day.mugs} mugs washed and served`);
   },
   // (an ale slid to a hero at each of seven places along the bar, and its mug drawn in again)
   async slides(day, canary) {
@@ -321,6 +354,14 @@ const PARTS = {
     const { keeperHops } = await day.host.load('/tools/lab/page/keeperHops.ts');
     day.take(await keeperHops(day.tv, day.frames, () => day.watch.forget()));
   },
+  async alewaits(day, canary) {
+    const { aleWaits } = await day.host.load('/tools/lab/page/keeperAleWaits.ts');
+    day.take(await aleWaits(day.tv, {
+      frames: day.frames,
+      ask: () => day.room.serveAle(day.G.player),
+      clear: () => day.clearBar('ale waits: an ale'),
+    }, canary));
+  },
   async sweepoff(day, canary) {
     const { sweepsOff } = await day.host.load('/tools/lab/page/keeperSweepOff.ts');
     const { limbs, gait, choreHands, turnWait, tools } = day.watch;
@@ -388,7 +429,7 @@ const PARTS = {
 };
 export const DAY_PARTS = Object.keys(PARTS);
 /** the parts with a planted fault of their own: with `--canary` the watch's other findings are the plant's */
-const PLANTED = new Set(['tasks', 'round', 'turnback', 'sweepoff', 'calledback', 'brokenoff', 'brokenoffmore', 'takes', 'starts', 'seen', 'slides', 'awry', 'drawn']);
+const PLANTED = new Set(['tasks', 'alewaits', 'round', 'turnback', 'sweepoff', 'calledback', 'brokenoff', 'brokenoffmore', 'takes', 'starts', 'seen', 'slides', 'awry', 'drawn']);
 
 /** The bar's and the back counter's tops (room m), as a hand's trail reads them. */
 async function counters(host) {
@@ -402,10 +443,11 @@ async function counters(host) {
 
 /** The parts named, in his day's own order: what's wrong with it. What each part read is told to `say` as it ends
  *  (kept to the day's end, a run stopped by its timeout had said nothing). */
-export async function keeperDay({ parts, canary, trace, trail = null, tasks = null, say = console.log }) {
+export async function keeperDay({ parts, canary, trace, trail = null, tasks = null, tunes = {}, say = console.log }) {
   const staged = await keepersRoom(), day = new Day(staged, trace);
   // (the tasks being tuned alone: his whole round of them takes two minutes a try)
   day.tasks = tasks;
+  for (const [path, numbers] of Object.entries(tunes)) globalThis.__tune(path, numbers);
   const { Vec3 } = staged.api;
   if (trail === 'feet') day.trail = new FeetTrail({ Vec3 });
   else if (trail) day.trail = new HandTrail({ side: trail, tops: await counters(staged.host), Vec3 });

@@ -1,0 +1,66 @@
+// What `npm run pose` is asked: its command line read (README.md says each switch).
+import { resolve } from 'node:path';
+
+/** the switches that take nothing, by the field each sets */
+const SWITCHES = { '--film': 'film', '--watch': 'watch', '--keep': 'keep', '--stop': 'stop' };
+/** the ones that take a word, read as the function says, for a play */
+const TAKES = {
+  '--views': ['views', (word) => word.split(',')],
+  '--at': ['moments', (word) => word.split(',').map(Number)],
+  '--name': ['name', String],
+  '--set': ['sets', readSets],
+  '--tries': ['tries', readTries],
+};
+/** and for the keeper's task alone */
+const KEEPER_TAKES = {
+  '--from': ['from', String],
+  '--after': ['after', Number],
+  '--then': ['then', String],
+  '--unseen': ['unseen', Number],
+  '--hero': ['hero', Number],
+  '--table': ['table', Number],
+  '--seconds': ['seconds', Number],
+  '--near': ['near', String],
+};
+
+/** `name.field=1,2;other.field=3` as each path and its numbers. */
+export function readSets(text) {
+  return text.split(';').filter(Boolean).map((one) => {
+    const [path, numbers] = one.split('=').map((part) => part.trim());
+    const value = (numbers ?? '').split(',').map(Number);
+    if (!path?.includes('.') || value.some(Number.isNaN)) throw new Error(`pose: name.field=number, not "${one}"`);
+    return { path, value };
+  });
+}
+
+/** `name.field=1,2|3,4`: each of the values in turn, a play each; or whole sets of them, `a.b=1;c.d=2|a.b=3`. */
+export function readTries(text) {
+  const path = text.slice(0, text.indexOf('='));
+  return text.split('|').map((one) => readSets(one.split(';', 1)[0].includes('=') ? one : `${path}=${one}`));
+}
+
+/** The command line `words`: the motions' files, the keeper's task, and its switches. */
+export function readArguments(words) {
+  const asked = {
+    files: [], views: ['front', 'left'], moments: null, film: false, watch: false, keep: false, stop: false,
+    name: null, sets: [], tries: null, keeper: null,
+  };
+  const keeper = { task: '', from: 'walk', after: 0, seconds: 3 };
+  for (let k = 0; k < words.length; k++) {
+    const word = words[k];
+    if (word in SWITCHES) asked[SWITCHES[word]] = true;
+    else if (word === '--keeper') asked.keeper = Object.assign(keeper, { task: words[++k] });
+    else if (word in TAKES) {
+      const [field, read] = TAKES[word];
+      asked[field] = read(words[++k]);
+    } else if (word in KEEPER_TAKES) {
+      const [field, read] = KEEPER_TAKES[word];
+      keeper[field] = read(words[++k]);
+    } else if (word.startsWith('--')) throw new Error(`pose: no option ${word} (README.md lists them)`);
+    else asked.files.push(resolve(word));
+  }
+  if (!asked.files.length && !asked.keeper && !asked.keep && !asked.stop) {
+    throw new Error('pose: a motion\'s file (tools/pose/motions/fire.json)');
+  }
+  return asked;
+}

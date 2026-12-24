@@ -1,0 +1,41 @@
+// The studio's command line (arguments.mjs), by Node, no page.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+// @ts-expect-error a plain module of the command line's, with no types of its own
+import { readArguments, readSets, readTries } from '../arguments.mjs';
+
+test('values set are read by their paths, a list by its commas', () => {
+  assert.deepEqual(readSets('keeperPicks.crouch=0.2;keeperBroom.at=0.4,-0.3,0.1'), [
+    { path: 'keeperPicks.crouch', value: [0.2] },
+    { path: 'keeperBroom.at', value: [0.4, -0.3, 0.1] },
+  ]);
+  assert.throws(() => readSets('crouch=0.2'), /name\.field=number/);
+  assert.throws(() => readSets('keeperPicks.crouch=low'), /name\.field=number/);
+});
+
+test('one value is tried in turn, or whole sets of them', () => {
+  assert.deepEqual(readTries('keeperPicks.crouch=0|0.2'), [
+    [{ path: 'keeperPicks.crouch', value: [0] }],
+    [{ path: 'keeperPicks.crouch', value: [0.2] }],
+  ]);
+  assert.deepEqual(readTries('a.b=1;c.d=2|a.b=3'), [
+    [{ path: 'a.b', value: [1] }, { path: 'c.d', value: [2] }],
+    [{ path: 'a.b', value: [3] }],
+  ]);
+});
+
+test('the keeper\'s task is read with its own switches', () => {
+  const words = '--keeper stoke --from walk --after 30 --near right --views back,left --at 0.5,1 --name poker'.split(' ');
+  const asked = readArguments(words);
+  assert.deepEqual(asked.keeper, { task: 'stoke', from: 'walk', after: 30, seconds: 3, near: 'right' });
+  assert.deepEqual(asked.views, ['back', 'left']);
+  assert.deepEqual(asked.moments, [0.5, 1]);
+  assert.equal(asked.name, 'poker');
+});
+
+test('a studio is kept up or stopped with nothing to play; anything else needs a motion', () => {
+  assert.equal(readArguments(['--keep']).keep, true);
+  assert.equal(readArguments(['--stop']).stop, true);
+  assert.throws(() => readArguments([]), /a motion's file/);
+  assert.throws(() => readArguments(['--keeper', 'stoke', '--fast']), /no option --fast/);
+});

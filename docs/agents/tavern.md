@@ -31,11 +31,16 @@ for 24 frames): read that before a guess.
   (`SEATED_TAKE`): the solve left free each frame, the ranger's wrist found another turn for one frame as he took it,
   94° round and back, his fingers 5 cm through the table in 2 of 56 takes on `main`. `lab keeperday --parts takes`
   (`seatedTakes.ts`) takes it up 56 times; `lab wordwatch --service` met it one run in some (#1689).
+- `folkGait.ts`: round a bend his steps are paced by the ground going by under his planted foot (`FOLK_BENDS`), not by
+  his own speed: at 0.75 m/s round the bar's end the outer foot's ground passed at 1.4, its stride came late, and he
+  sank 10 to 17 cm at the hips with the foot 60 cm behind. Only a figure that says its way is paced so. `lab keeperday
+  --parts seen` (#1750).
 - `heldRoll.ts`: his broom's and his poker's turn about their own sticks is their hold's, worked out against him and
   eased as the hold changes. Taken from the way the stick leant, a broom carried near upright had its flat head turned
   up to half round in a frame. Worked out against the room, it was steady from frame to frame and still went a full
   circle in his hand in 0.7 s as he turned: `lab keeperday --parts tasks,sweepoff` (`keeperToolRoll.ts`) reads a
-  frame's turn, half a second's, and how far each stick swings (#1689).
+  frame's turn, half a second's, and how far each stick swings (#1689). It turns no faster than `ROLL_MOST`: his fist
+  now changes its slant on a stick as he brings it round, and at 7 rad/s the poker spun 105° in half a second.
 - `keeper.ts`: a fist's wrist is found by passes, and where his forearm lies along what he holds (the poker at the fire,
   a mug low before him) the fist could turn either way round it and they land nowhere: some 8 frames at a time, up to
   20 cm off, the hand jumping 5 cm wherever the last pass fell. Such a solve turns back on itself, where a grip out of
@@ -54,14 +59,31 @@ for 24 frames): read that before a guess.
 - `keeper.ts`: his elbow is turned out only as far as clears him (`keepOffBody` halves the last try), and let back only while
   that's clear: let back whether it was or not, it went into his body and out again five times a second and shook the mug
   in his hand 0.9 cm (#1689).
+- `keeper.ts`: set down somewhere at once (`placed`) (a hero walks in on him, or he's put back at his stand), what is
+  eased from frame to frame begins afresh: his wrists' turn, his hold's kind, his rag. Eased on from where they were,
+  a wrist came round through half a turn. Out of his reach, a hold's passes each sent his wrist further on, 3 m in all,
+  and the next hold was eased from there: it stays within `ARM_LONGEST` of his arm. A flat hand out of reach hangs over
+  its top (1.7 cm at the ends of his strokes at the bar): lean him in further (`ATTEND_STROKE.bend`). `lab keeperday --parts seen`,
+  `npm run pose -- ... --unseen 200` (#1750).
+- `keeper.ts`: a palm lying on a top stays where it lies as his chest turns (`lies`, `laidAt`): his hands' goals are
+  followed in his chest's frame, and the table doesn't turn with him, so each hand hung 4 cm over the long table he
+  leant on and wiped. Every reading kept hands out of tops, none on them: `FlatHands` does (#1750).
+- `keeperCloses.ts`: a fist is brought onto what it holds after the arm is posed (`BroughtOnto`). An arm sent to a
+  mug or a handle ends up to 2 cm off it, and a hand closed there had the thing sunk in its fingers or standing off
+  them. Its last centimetres go over in `takes` (0.2 s: at 0.25 his fingers were shut 12.7 mm into the mug for 12
+  frames before it came to the middle of his fist), and his fingers shut by how far off it still is. The open hand is
+  opened by the width of what it takes. `lab keeperday --parts serve,slides` (#1750).
 - `keeperEdge.ts`: his hand crosses a top's edge over it (`overEdge`): up beside it, straight in, then across, and
   flat as it lifts off. Sent straight between a wipe and the rag's place at his hip, its fingers went up to 13.7 cm
   through the bar's edge, and to a mug at the bar's far side 15. Onto a mug's handle it comes down from over it
   (`downOnto`): led in level with its fingers still opening, they went 4.5 cm into the counter. The rag spread under his
   palm is in his hand (`wipes` in `keepRag`): read as put away, he went down to his hip for it halfway along the bar.
-  By a table his free hands come in off its rim (`besideTable`), their swing counted. A hand leant on a table is sent
+  A mug he carries stays up till his fist is past the edge too (`mugOffTop`): with the hero gone before an ale was slid,
+  he turned from the bar with it and his fingertip went 2.6 cm through the edge (`--parts inway,calledback` run
+  together). By a table his free hands come in off its rim (`besideTable`), their swing counted. A hand leant on a table is sent
   well inside its edge: sent to the edge itself, a rounding of where he stood said whether he was reaching onto it at
-  all. His hands are read against every top, at work and hanging free (`keeperHandsClear.ts`, 2 cm in at most), and a
+  all. What stands on the long table bounds his lean over it (`TABLE_LEAN`: a tankard 20 cm to his left at its far end).
+  His hands are read against every top, at work and hanging free (`keeperHandsClear.ts`, 2 cm in at most), and a
   fault says where he stood and where the hand was sent: read it before guessing (#1689).
 - `keeperEdge.ts`: the gap behind the bar is 81 cm, bar edge to back counter. It was 55, and he takes 58 with his hands
   at his sides: they hung up to 20 cm in the back counter, his apron 17, his seat 10. He was first made to carry his hands
@@ -99,9 +121,41 @@ for 24 frames): read that before a guess.
   to, 0.1 cm in one round, 3.4 in another, by nothing but timing: neither a slower turn nor letting the hand go later
   moved it (six tries at once). A number that creeps from round to round says the place is too tight, not the last
   tweak wrong (#1689).
+- `keeperEdge.ts`: up over an edge a hand drifts along it as it goes in (`EDGE_ACROSS`). Straight in and only then
+  across, it had 58 cm to go sideways to the cask's lever, and he stood a second at the tap waiting for it (#1750).
+- `keeperForearm.ts`: his bare arm is one skin from his hand to inside his sleeve. As a cone on the elbow it met the hand
+  at a step, in another colour, and a bent wrist opened it; closed in a dome at the elbow, it was a ball under his
+  cuff. The elbow's point is the forearm's own bone, so the skin behind the joint turns with the forearm and the
+  crease before it is shared (`BENDS`). `keeperForearm.follows=0` leaves it as it hangs (the canary's) (#1750).
 - `keeperSidle.ts`: working his way along the bar he steps sideways with his leading foot and closes with the other
   (`sidleSpots`). Left to the legs' own re-steps the trailing foot landed beside the leading one, their ankles 7.6 cm
   apart. `lab tavern` (`KEEPER_STEPS.sidle`), `--film sidle`.
+- `keeperWrist.ts`: a fist held every handle square across its palm, so with his forearm along what he held (the poker at
+  the fire, the broom at his side, a mug on a table he bent to) the wrist took the whole angle between them, up to 90°,
+  in some 40 of his steps. What he holds now lies slantwise across his palm (`slantFor`), and one search turns his elbow
+  out by what a turn costs (`ElbowSwing`: the wrist's fold past a hold's range, the turn, a move from last frame's, a
+  rise of the elbow), kept off his body. A hand reaching for a handle turns to it in the last 20 cm alone, its elbow
+  out sooner (`KEEPER_REACHES`), counted to the handle itself and not to a place on the way (`HandGoal.onWay`): turned
+  to a mug as he set out for it, his fist folded at his hip. Its roll and its bend are eased apart (`easeHand`): as one
+  turn, a fist rolling a quarter round bent 42° between two holds of 12° and 16°. No arm mends a hold where his forearm
+  has nowhere to go: the poker at the fire, the broom carried and a mug taken from a table were moved instead
+  (`POKER_HOLD`, `BROOM_CARRY`, `PICK_BEND.crouch`: a little in the knees). Putting the poker back his hand comes down
+  with his knees (`POKER_OUT.above`): called off as he took it, it was at the grip already and folded 36° over straight
+  legs. `lab keeperday` reads both wrists in every part (`tools/lab/page/keeperWrists.ts`); `--tune keeperWrists.on=0`
+  is the old arm (#1689).
+- `keeperWrist.ts`: **a wrist that reads straight can sit on a forearm wrung half round.** `hold` closes a fist with the
+  thumb's side towards `dir`, and his tools' `dir` ran down to their feet: broom and poker hung from a fist thumb down,
+  his forearm turned 180° where one ends at 90. The wrists' bends passed all the while; pictures close up showed it (a
+  review: "palm outwards"). A stick that hangs is held the other way round now (`KEEPER_WRISTS.thumbUp`, the thing
+  itself still laid along `dir`), `WristsSound` reads the turn beside the bends, and a hand never rolls through the half
+  turn no forearm makes (`easeHand`). A bunched cloth gives to his arm (`turnWithin`), and a hand to be laid flat hangs
+  open till it's `KEEPER_REACHES.flat` off (`comesFlat`, 0.7 m): opened flat as he set out, it was carried to the table
+  cocked back 60°, and at half a metre it came down on the table fingertips first, 2.1 cm into it. How his hand comes
+  down changes when the cloth may be laid under it (`RAG_LAY.lay`): run `keeperday --parts starts,inway` with either.
+  A forearm hanging plumb doesn't say which way a flat hand's fingers go (`PLUMB`): steered by it, his hand on the cask
+  swung round and wrung his forearm to 113°.
+- `legCloth.ts`: his apron's stitching is a thread of its own, carried by the leather's corners (`carry`). Moved as the
+  mean of the points nearest it, a pocket's thread sank into the leather and showed in slivers (#1750).
 - `mugOnBar.ts`: where a mug stands on the bar and the way it slides over it, clear of the keg, the house's four cups
   (`BAR_CUPS`) and the other mugs, round them on a bend where they lie in its way. Slid straight, every ale to a hero
   at the tap went through the keg, 20 cm deep, and an empty set down there stood inside it. An ale is served, and an
@@ -112,10 +166,50 @@ for 24 frames): read that before a guess.
   goes in its `THINGS`. A way is tried coarsely and confirmed at `WAY.fine` places: tried at 24 alone, a second ale
   went through the edge of a first still standing. To a hero at his right his pushing hand slows to 20 cm across him
   (`PUSH_ACROSS`): stopped at 8 it lay at his belly, and the mug seemed to go by itself.
+- `stickGrip.ts`: how his hand closes round what it holds: each finger till it meets the handle or the palm, the thumb
+  solved round the near side, once for each thickness at a few slants. The thumb is solved from the slant beside it, so
+  it never flips between two answers as a handle turns in his fist. **A thumb's root turns 0.72 rad from rest at most
+  (`STICK.root`).** With no limit the solve took it 150 to 178° round behind a mug: the tip lay where it should, every
+  reading of the grip passed, and the skin beside it was a torn sheet, seen in a close-up of the open hand alone. It
+  comes down over the fingers of a thin handle (`across`), its pad on them (`pad`): left beside the poker it stood off
+  a hand that looked to be let go. An
+  open hand is a mug wide for a poker (`WIDEST`), solved apart for a mug (`STICK.opened`, 3.7 cm). At 6.2 cm his thumb
+  stood square off his fingers, a peg out of the side of his hand; at 4.3 to 4.6 the skin of his palm crossed itself in
+  pale slits (two reviews); at 4.1 the solve gave another answer, his thumb turned back. 3.5 to 3.9 cm are all clean:
+  look at the open palm (`npm run pose -- --keeper mug --near left`) after a change, as no reading sees it. The tests (`tools/lab/test/stickGrip.test.mjs`)
+  close it on every handle at every slant, open it, and read the thumb's turn (#1750).
 - `tavernBar.ts`: the tavern's counter, its footprint and top's height the old box's (the keeper's walks, the obstacles and the stools read `BAR` in data/tavern.ts): a plinth, a front of framed bays, each a raised field (its grain finer than the kit's box lays it: at 0.5 a metre its streaks read as "red pleated curtains", review), the end framed the same, a thick top in the tables' own wood (their worn top on their ruddy rim, from play, "can we make countertop of same material as table top nearby ?") with a rounded nosing, a brass foot rail on brackets.
 - `tavernBread.ts`: the crust and score marks share one skin. Fit the oats to the risen surface after recomputing its normals. The long table's serving lane starts outside the platter.
 - `tavernDressing.ts`: the tavern's bottles behind the bar (five forms, never one twice side by side, in two rows, turned a little, their labels toward the room, never one label twice side by side; glossy, matte or clear glass, a clear one its drink in it (its glass lightened a little and at 0.24 of its blend: lightened by 0.35 at 0.3 it read milky over its drink, #1003); a case bottle's drink turned with its square as its glass is: left as thrown, its corner stood out through the flat face and its label; some moulded, ribbed, quilted or with a glass seal, always glossy: matte, a fluted bottle read as plain; the stoneware in the pottery's clay, `CLAY`, between its two rows: on its glazed row it shone as glass), its herbs hung over the bar (dense bunches head down, stalks, leaves and flower spikes in dried colours, a bound neck: a cone a bunch read as "colored cones, not sure what those are"; each herb grown its own way, `HABITS`: broad soft leaves, many tiny ones, a spike or a flat head of flowers, its leaves where they grew along each stalk, hung on cords of uneven length at uneven gaps, shorter than they were so they hang clear of the shelf pottery: one habit, five leaves at even steps and even spacing read as "upside-down conifer sprigs, alike and evenly spaced", #1003), and its mantel (jugs, tankards, candles in the lectern's dishes, not a symmetric row: five tankards alike stood a centimetre over it). Each draws from a stream of its own, and the room's stream still draws the old bottles' numbers (`oldBottleDraws`), so the banner built after them stays. `lab dressing`.
 - `tavernJoinery.ts`: all three table surfaces meet at 0.76 m. Keep the 96 divisions of the round tops in phase with the lathed rim. The old raised panel left a bright step under a grazing candle. Cut the inlay from neighbouring strips so no two surfaces compete at the same depth. `lab dressing` shows the tabletop joints, supper, hearth and shelves and measures the chambersticks. Keep the serving space in `TOP_THINGS` clear.
+- `tavernKeeper.ts`: the sweep's broom has one length, so his top fist's height follows from how far its head is from
+  him (`SWEEP_HOLD`): brought nearer each other, the broom stands up and its end goes into his head. Its end stays off
+  his face by its head swept further out, his top hand out to his side with it and near the broom's end (`grip`): the
+  hand brought lower alone folded his right wrist to 34°. His left elbow hangs by his side (`elbow`), not out level with his shoulder. At the
+  cask's tap both elbows hang, a little out (`TAP_ELBOW`, `HandGoal.elbowLow`, `elbowOut`): straight down, his right
+  forearm went 4 cm through his belly on the way there. The mug's elbow stays down till it's on the bar (`atTap`):
+  raised between the two, his hand lagged and the mug went 2 cm in the frame he let it go (`--parts slides`).
+- `tavernKeeper.ts`: he takes his cloth over the cask level with his shoulder (`WIPE_CROSSES`). Level with where the
+  cloth had been, his arm ran out of length across him and his palm rode 2.8 cm over the bar beyond it (#1750).
+- `tavernKeeper.ts`: the sweep's lane is between two stools, the bar's at (2.72, -0.20) and the small table's at (0.92,
+  0.22), so its place (`SWEEP`), its stroke (`across`) and his lean (`bend`) are one choice: moved off one stool, the
+  head was in the other. His arm at 98% of its length couldn't bring his fist onto the handle as he readied the broom,
+  and leaning in a little more could. Tried together with `lab keeperday --tasks sweep --tries` (#1750).
+- `tavernKeeper.ts`: his hand comes to the cask's tap open, short of its lever, and is carried onto it (`toLever`):
+  open at the lever itself it closed from inside it, and sent there at once as he stepped up it snapped 4.6 cm in a
+  frame. `--parts inway` (#1750).
+- `tavernKeeper.ts`: drawing his rag back from the bar his elbow hangs (`comesDown` in `keepRag`). Kept out to his side
+  as he wipes, it winged up to his shoulder's height as he turned from the bar, and his hand went 2.2 cm into his
+  chest: `--parts brokenoffmore`, seen with `npm run pose -- --keeper bottles --from "tidy bottles" --after 93 --then
+  talk` (#1750).
+- `tavernKeeper.ts`: a mug is taken and shelved bent to it from the start, and he straightens as he turns. Bending only
+  once his hand was there, the hand went down with him. Setting one on the round table his elbow is tucked in (#1750).
+- `tavernKeeper.ts`: a broom goes down onto the floor after his arms are posed (`HeldFloor`), some 3 degrees off the way
+  it was sent, so his lower fist, half a metre down it, closed 2.9 cm beside the handle, which ran out through his
+  knuckles. `asLaid` (`keeper.ts`) has his arms reach along the way it was last laid: half a centimetre
+  (`KEEPER_WRISTS.asLaid` 0 is the old seat). As he readied the broom it was shut 2 cm short of the handle too, sent
+  further down than his arm goes (`LOWER_GRIP.reach`). The check allowed 4 cm and called 3 round the handle;
+  `npm run pose -- --keeper sweep --near right` showed it, and says how far each fist is off the handle.
 - `tavernKeeper.ts`: the chimney is stone drawn, no obstacle of his (`CHIMNEY` in `data/tavern.ts`, its front as
   `houses/tavern.ts` builds it). The poker's old corner was inside it: he stood before the chimney and put the poker,
   and 9 cm of his hand, through its face, and no check read stone. It leans on the face now, a step along from the fire,
@@ -308,6 +402,10 @@ for 24 frames): read that before a guess.
   hand, which holds it (`PLACES.broom`): with it 10 cm to his right, the stick crossed his face and its head his shins,
   whatever the swing. A tool leans turned as his hand holds it, or that turn is kept through all he does with it. Look
   with `npm run pose -- --keeper sweep --from "put back broom"`, read with `npm run lab -- keeperday --tasks sweep,stoke`.
+  His grip slides along the broom from a quarter of its pace (`slidFor`): at 2.5 m/s at once it swung 16° in a frame.
+  A tool let go of is no longer eased into his fist (`drop` in keeper.ts): swept with nobody in the room, his body is
+  never posed, and the broom back in its corner was drawn 36 cm into the floor as a hero came in, till his next sweep.
+  `lab keeperday --parts awry` uses both tools unseen; `keeperToolRoll.ts` reads their feet against the floor all his day.
 - `wordwatch.ts` (the lab's): what he does as an ale is ordered decides the way he comes to the table, so one run of
   `lab wordwatch --service` reads one way of many: his knee came to the party table's rim in one run of twelve.
   `--late <frames>` orders it that much later in his day, and the reading names the part of him nearest (#1689).

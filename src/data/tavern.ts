@@ -134,7 +134,7 @@ export const TABLES = {
 // (clear of the bar stools by 30 cm and more, his body and his broom's head, as he sweeps past them: along them at
 // 2.7, 25 cm from their middles, "the broom and parts of him pass through the bar stools", Kenneth's round 8; at 1.95
 // its head swung to 23 cm from one; 15 cm nearer the room's middle since the bar and they moved out into it)
-export const SWEEP: readonly [number, number][] = [[1.6, 1.6], [1.6, -1.4], [1.5, -2.3], [1.1, -1.0], [1.2, 1.6]];
+export const SWEEP: readonly [number, number][] = [[1.59, 1.6], [1.59, -1.4], [1.5, -2.3], [1.1, -1.0], [1.2, 1.6]];
 /** the stools before the bar (their middles' z, all `BAR_STOOL_X` along the room): world/houses/tavern.ts builds them,
  *  his ways keep off them (world/tavernNav.ts) */
 // (back from the bar's front by what a body sat facing it needs, his knees and shins clear of the counter and his feet
@@ -170,7 +170,7 @@ export const SET_DOWN_WITHIN = 1.4;
 /** each of his tasks' time at its place (s), the walk to it aside */
 export const TASK = {
   // (the empty one taken quicker, "faster and natural", Kenneth's round 3: drawn in 1.4 s and lifted in 0.8 before)
-  take: 0.7, pour: 1.5, slide: 0.9, collect: 0.55, drawIn: 0.9, wash: 4.4, dry: 1.8, shelve: 0.7,
+  take: 0.7, reachTap: 0.45, pour: 1.35, slide: 0.9, collect: 0.55, drawIn: 0.9, wash: 4.4, dry: 1.8, shelve: 0.7,
   wipeBar: 9, wipeTable: 9, sweep: 1.4, stoke: 5, cask: 4, bottles: 6, fetch: 0.8,
   // (round 7's quiet tasks: the bottles looked over, the clean mugs counted, the counter's shelves checked, the plates
   // studied)

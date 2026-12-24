@@ -1,8 +1,9 @@
 # `tools/pose`
 
-The pose studio (`README.md`): `pose.mjs` the command, `stage.html` and `stage.ts` its page, `actor.ts` a hero taken
-through a motion, `arm.ts` an arm solved to where its hand goes, `motion.ts` a motion's file, `tracks.ts` its keys,
-`keeper.ts` the tavern's keeper at a task (`--keeper`).
+The pose studio (`README.md`): `pose.mjs` the command (`arguments.mjs` its words, `plays.mjs` a play, `studio.mjs` the
+page's server and browser, `kept.mjs` and `askKept.mjs` the studio kept up, `watching.mjs` `--watch`), `stage.html` and
+`stage.ts` its page, `actor.ts` a hero taken through a motion, `arm.ts` an arm solved to where its hand goes,
+`motion.ts` a motion's file, `tracks.ts` its keys, `keeper.ts` the tavern's keeper at a task (`--keeper`).
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' [tools/AGENTS.md](../AGENTS.md).
 
@@ -31,6 +32,13 @@ was waiting for commands. What went wrong, so it isn't done again:
 
 ## Notes
 
+- **Keep the studio up while posing (`--keep`), and try values, not saves** (from the owner: "dont reload the game to
+  test each pose"): name the pose's numbers with `tunable` (`src/core/tuning.ts`), try them with `--tries`, and write the
+  chosen ones into the code once. A page of its own cost 60 s a look; a try in the kept one takes one to three. End it
+  with `--stop`: it holds a browser and a built room. Run a headless check beside it only with the PC free: three at
+  once with it reloading timed out.
+- A second play in one page begins with what the first left him (a mug in his hand, one on the bar): `goesOn` in
+  `keeper.ts` drops his tasks and steps on until his hands are his own, before it asks for the next.
 - `keeper.ts` stages his room by the lab's headless host (`lab/headless/stage.mjs`), as `lab keeperday` does, so what
   is pictured is what is measured. Modules are loaded by their plain address (`load`): Vite gives an import of a name in
   a variable a query, and the page had a second copy of each, the game's state among them. Look before tuning: his broom
