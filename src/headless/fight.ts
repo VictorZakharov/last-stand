@@ -17,6 +17,7 @@ import { initRun, startRun, updateRun, vote, type RunUI } from '../game/run';
 import type { DuelSetup } from '../game/duel';
 import { buildCryptSteps } from '../world/crypt';
 import { buildForestSteps } from '../world/forest';
+import { markFoeGridDirty } from '../world/foeGrid';
 import type { BiomeId } from '../data/biomes';
 import type { EnemyId } from '../data/enemies';
 import type { Arena } from '../world/arena';
@@ -167,6 +168,9 @@ export function stepFight(dt: number, heroes?: (dt: number) => void): number {
   separateEnemies(false);
   updateEffects(dt);
   updateTimers(dt);
+  // (the foes' grid kept from step to step is met in the order it was last built in, which a save doesn't hold: a fight
+  // taken up again built its own and parted from the one it was saved from)
+  markFoeGridDirty();
   return performance.now() - start;
 }
 

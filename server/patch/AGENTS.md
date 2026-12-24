@@ -46,6 +46,11 @@ owner's yes: read [`patch-hosted.md`](../../docs/agents/patch-hosted.md) before 
   of each piece. One packet can reach 120,000 bytes. Check count, order, size and a five-second deadline.
   Never persist partial packets, or hand them to the referee or a player. A broken transfer closes that
   seat. Forwarded peer messages must pass the usual permissions after assembly.
+- `entry.ts`: what the game keeps from step to step for speed must start afresh each step here, or a save can't hold
+  it: the foes' grid (`world/foeGrid.ts`), reused over steps since 2026-12-24, is met in the order it was last built in,
+  and 11 tests' restored fights parted from the ones they were saved from (`stepFight` ends by `markFoeGridDirty`). No
+  PR check builds this server: run `npm run patch:test` (75 s) after a change to the fight, or to a module
+  `presentation.ts` swaps out (two merges added exports its stand-ins lacked, and it no longer built).
 - `freeze.ts` writes the live fight down as rows and makes it again. The arena is built from the start command on
   both sides, so its objects are only numbered (`nameArena`), and a save holds what changed in them, what the fight
   made since, and each foe's body by its kind and its moved joints. Two rooms of one start must hold the same things

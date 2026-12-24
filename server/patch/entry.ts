@@ -6,6 +6,7 @@ import { aiParty } from './aiParty.ts';
 import { bossesLoading, waitForBosses } from '../../src/headless/bossLoads.ts';
 import { buildModel } from '../../src/entities/models/index.ts';
 import { fieldSeeds, growFields } from '../../src/world/navigation.ts';
+import { markFoeGridDirty } from '../../src/world/foeGrid.ts';
 import { freeze, nameArena, nameOf, thaw, thingOf, watched } from './freeze.ts';
 import { pack, unpack } from './pack.ts';
 
@@ -22,6 +23,7 @@ function* restore(saved: string): Generator<void> {
   yield;
   yield* thaw({ shapes, rows, changed, lets, weak }, buildModel as (kind: string) => Model);
   yield* growFields(ways);
+  markFoeGridDirty();
 }
 
 // (called by the code closures.ts writes at the bundle's end)

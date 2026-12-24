@@ -1,7 +1,7 @@
 // What the game's hero (entities/player.ts) asks of the page he is played on, for the AI heroes the server plays: his
 // face, his clothes, the poses a cutscene or an emote lays over him, a seat, a book and a map in his hands, the
 // keyboard and the player's own profile. None of it is here, so each answers as it does for a hero who has none of it.
-import { PointLight } from '../../src/engine/api/index.ts';
+import { PointLight, Vec3 } from '../../src/engine/api/index.ts';
 import type * as Input from '../../src/core/input';
 import type * as FloatPose from '../../src/entities/floatPose';
 import type * as HeldMap from '../../src/entities/heldMap';
@@ -121,6 +121,10 @@ export const input = {
 export const isDown: typeof Input.isDown = no;
 export const wasPressed: typeof Input.wasPressed = no;
 export const cursorRay: typeof Input.cursorRay = () => null;
+/** Where a player's own bow is aimed: no hero here is one's (an AI hero's shot is his brain's, `BrainKeys.shot`).
+ *  The same spot each time: a new one read as changed since the fight was built, and a save could not put it back. */
+const noShot = new Vec3();
+export const aimedShot: typeof Input.aimedShot = () => noShot;
 export const clickTaken: typeof Takers.clickTaken = no;
 export const dialogOpen: typeof Dialogs.dialogOpen = no;
 export const reducedMotion: typeof Motion.reducedMotion = no;
