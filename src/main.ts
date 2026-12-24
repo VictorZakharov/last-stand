@@ -126,7 +126,8 @@ import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSe
 import { daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, queueHallBehind, slowRowStood, takeSpareHero,
   updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
-import { behindBudget, buildBehind, buildingSoon, noteFrameRoom } from './game/behind';
+import { queueAnimals, updateAnimals } from './game/villageAnimals';
+import { behindBudget, buildBehind, buildingBehind, buildingSoon, noteFrameRoom } from './game/behind';
 import { builtInSlices } from './entities/models/steps';
 import { hideTooltip } from './ui/tooltip';
 import { initUIScale } from './ui/scale';
@@ -1739,6 +1740,7 @@ function checkRunOver() {
 function queueLobbyWork(): void {
   queueHallBehind('one');
   queueFurnitureAhead();
+  if (!buildingBehind()) queueAnimals();
 }
 
 // Repeated missed refreshes inflate the measured interval. Reserve the next
@@ -1788,6 +1790,7 @@ function update(dt: number, draw = true): void {
   updateStill(dt);
   updateBiomeIntro(fightCovered() ? 0 : dt);
   updateVillage(dt);
+  updateAnimals(dt);
   updateRooms();
   updateRoomsAhead();
   updateTrial(dt);

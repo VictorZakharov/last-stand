@@ -5,9 +5,9 @@
 // it is `merchantYard.ts`.
 import type { Mesh, Node } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { Blocks, casement, doorLanterns, shaded, type HouseMats, type Outside, type OutsideMats, type Tiling } from './houseKit';
+import { Blocks, casement, doorLanterns, footLedge, shaded, type HouseMats, type Outside, type OutsideMats, type Tiling } from './houseKit';
 import { gableEnds, tiledRoof } from './houseRoof';
-import { layBlock } from './stonework';
+import { BUFF, layBlock } from './stonework';
 import { COTTAGE } from './villagePlan';
 
 const TEAL = 0x2c6a6c, TEAL_DARK = 0x1d4547, CREAM = 0xcfc09c, BOARD = 0x5e4027;
@@ -27,7 +27,7 @@ export const HOIST = { out: 0.95, crate: 1.45, side: 0.5 };
 export function merchantHouse(g: Node, M: OutsideMats, h: number, rise: number): Outside {
   const b = new Blocks(g), H = M.house, { w, d, eave } = COTTAGE, atWall = rise * eave / (d / 2 + eave);
   layBlock(b, { w: w + 0.2, d: d + 0.2, x: 0, y: 0, z: 0, courses: [0.5], least: 0.62, most: 1.15, sides: ['front', 'back', 'left', 'right'], quoins: 1.3, splash: 0.6 }, H.render, 411);
-  b.trim(w + 0.16, 0.03, d + 0.16, 0, 0.485, 0, H.render, 0x9c8f7c);
+  footLedge(b, H, { w, d }, 0.485, 0x9c8f7c);
   const body = b.box(w, h - 0.5 + atWall, d, 0, 0.5, 0, H.render, TEAL_DARK);
   const faces = [
     { wall: b.at(0, 0, d / 2), half: w / 2 }, { wall: b.at(0, 0, -d / 2, Math.PI), half: w / 2 },
@@ -47,7 +47,7 @@ export function merchantHouse(g: Node, M: OutsideMats, h: number, rise: number):
     if (side > 0) hoist(end, M, h);
     else roundVent(end, H, h + rise * 0.42);
   });
-  return { walls: [body], roof };
+  return { walls: [body], roof, steps: BUFF };
 }
 
 /** A face `half` wide either way in lapped boards from the footing to the plate `h` up, a cream board up each corner. */
@@ -115,7 +115,7 @@ function hoist(end: Blocks, M: OutsideMats, h: number): void {
 }
 
 /** A crate of slats on a dark core, `wide` across and `high` tall, standing at `b`'s origin. */
-export function crate(b: Blocks, H: HouseMats, wide: number, high: number): Mesh {
+function crate(b: Blocks, H: HouseMats, wide: number, high: number): Mesh {
   const core = b.box(wide - 0.05, high - 0.03, wide - 0.05, 0, 0.015, 0, H.dressed, 0x3a2818);
   const slats = Math.max(2, Math.round(high / 0.16)), each = high / slats;
   for (let turn = 0; turn < 4; turn++) {

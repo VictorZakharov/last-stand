@@ -18,7 +18,10 @@ import {
 } from './villagePlan';
 import { CURB, curbLines, roadEdges, squareOutline } from './villageCurbs';
 import { MeadowMask } from './meadowMask';
+import { GARDEN } from '../data/garden';
 import { HOUSES, type RoomId } from '../data/houses';
+import { WORN } from '../data/villageAnimals';
+import { HOMESTEAD_WORN } from './homesteadYard';
 import { LIBRARY_WORN } from './libraryYard';
 import { MERCHANT_WORN } from './merchantYard';
 import { TAVERN_WORN } from './tavernYard';
@@ -107,6 +110,7 @@ const HOUSE_WORN: readonly (readonly [RoomId, readonly Worn[]])[] = [
   // sorted
   ['library', LIBRARY_WORN],
   ['merchant', MERCHANT_WORN],
+  ['records', HOMESTEAD_WORN],
   ['tavern', TAVERN_WORN],
 ];
 
@@ -132,6 +136,13 @@ export function buildVillageMeadowMask(trees: readonly TreeSpot[]): MeadowMask {
   mask.clearRect(X - HALL.half - 0.6, HALL.wall - HALL.half + HALL.inHalf - 0.6, X + HALL.half + 0.6, TERRACE.back);
   mask.clearRect(X - TERRACE.stairHalf - 0.3, TERRACE.front, X + TERRACE.stairHalf + 0.3, TERRACE.stairFoot + 0.4);
   wearYard(mask);
+  // (where the animals go about: soft at the edge)
+  for (const { x, z, r, left } of WORN) {
+    mask.clearCircle(x, z, r, (1 + left) / 2);
+    mask.clearCircle(x, z, r * 0.78, left);
+  }
+  // (the kitchen garden's beds and paths, inside its fence)
+  mask.clearRect(GARDEN.x - GARDEN.halfX, GARDEN.z - GARDEN.halfZ, GARDEN.x + GARDEN.halfX, GARDEN.z + GARDEN.halfZ);
   for (const [id, worn] of HOUSE_WORN) wearGround(mask, COTTAGES[HOUSES[id].cottage!], worn);
   for (const c of COTTAGES) {
     const w = (COTTAGE.w / 2 + 0.5) * c.size, d = (COTTAGE.d / 2 + 0.5) * c.size;

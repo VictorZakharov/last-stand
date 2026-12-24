@@ -3,14 +3,14 @@
 // window in each end, and a round-roofed study tower at its corner, which no other house has and which tells it from
 // above. Its footprint, door and roof's slopes are the cottage's; the tower stands out of its corner on the yard's
 // side. What stands before it is `libraryYard.ts`.
-import { Node, Vec3, type Geometry, type Material, type Mesh } from '../engine/api/index.ts';
+import { Node, Vec2, Vec3, type Geometry, type Material, type Mesh } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
-import { Blocks, doorLanterns, type HouseMats, type Outside, type OutsideMats, type Tiling } from './houseKit';
+import { Blocks, doorLanterns, footLedge, type HouseMats, type Outside, type OutsideMats, type Tiling } from './houseKit';
 import { gableEnds, layCone, outlineOf, tiledRoof } from './houseRoof';
 import { MORTAR, layBlock, layStones, type Block, type Opening } from './stonework';
 import { COTTAGE } from './villagePlan';
 
-const PALE = [0xaaa394, 0xb4ad9e, 0xa09a8d, 0xbab2a0, 0xa7a092], DRESSED = 0xc6beac, GOLD = 0xe0ad45;
+const PALE = [0xaaa394, 0xb4ad9e, 0xa09a8d, 0xbab2a0, 0xa7a092], DRESSED = 0xc6beac, JOINED = 0xbab29f, GOLD = 0xe0ad45;
 const SLATE = [0x40557e, 0x384a70, 0x4a6290, 0x344464, 0x556d99];
 const TILING: Tiling = { wide: 0.32, course: 0.27, thick: 0.035, tones: SLATE };
 const BOARD = 0x4a4038;
@@ -46,7 +46,7 @@ export function libraryHouse(g: Node, M: OutsideMats, h: number, rise: number): 
   const b = new Blocks(g), H = M.house, { w, d, eave } = COTTAGE, top = h + rise * eave / (d / 2 + eave);
   const all: Block['sides'] = ['front', 'back', 'left', 'right'];
   layBlock(b, { w: w + 0.2, d: d + 0.2, x: 0, y: 0, z: 0, courses: [FOOT], least: 0.7, most: 1.2, sides: all, quoins: 1.3, splash: 0.6, tones: PALE, quoin: DRESSED }, H.render, 511);
-  b.trim(w + 0.16, 0.03, d + 0.16, 0, FOOT - 0.015, 0, H.render, DRESSED);
+  footLedge(b, H, { w, d }, FOOT - 0.015, 0x9d9586);
   const rows = Math.round((top - FOOT) / 0.34), door: Opening = { x0: w / 2 - 0.62, x1: w / 2 + 0.62, y0: 0, y1: 2.0 };
   const body = layBlock(b, {
     w, d, x: 0, y: FOOT, z: 0, courses: Array.from({ length: rows }, () => (top - FOOT) / rows), least: 0.42, most: 0.86, sides: all,
@@ -68,7 +68,7 @@ export function libraryHouse(g: Node, M: OutsideMats, h: number, rise: number): 
   gableEnds(b, H, h, rise, MORTAR.tone, (end, side) => rose(end, H, h, rise, 541 + side));
   const { shaft, cone } = tower(b, H, h);
   doorLanterns(b, M, d / 2);
-  return { walls: [...walls, shaft], roof: [...roof, cone] };
+  return { walls: [...walls, shaft], roof: [...roof, cone], steps: PALE };
 }
 
 /** `geometry` with its texture laid once over its own width and height, indexed as the other panes are. */
@@ -95,11 +95,17 @@ function lancet(wall: Blocks, H: HouseMats, l: Lancet): void {
   const { wide, out } = SURROUND;
   for (const s of [-1, 1]) {
     b.trim(wide, side, out, s * (half + wide / 2), 0, out / 2, H.render, DRESSED);
+    // (each stone cut to the arch, its inside and its outside struck from the one middle, the last meeting its twin
+    // upright at the point: laid as boxes, the two sides' last stones left a notch there)
+    const outer = half * 2 + wide, reach = Math.acos(half / outer);
+    const at = (k: number): [number, number][] => {
+      const turn = k / steps * Math.PI / 3, far = k === steps ? reach : turn;
+      return [arch[k], [-half + Math.cos(far) * outer, side + Math.sin(far) * outer]];
+    };
     for (let k = 0; k < steps; k++) {
-      const [x0, y0] = arch[k], [x1, y1] = arch[k + 1], long = Math.hypot(x1 - x0, y1 - y0), turn = Math.atan2(x0 - x1, y1 - y0);
-      const stone = b.trim(wide, long + 0.035, out + (k & 1) * 0.004, 0, 0, 0, H.render, DRESSED);
-      stone.position.set(s * ((x0 + x1) / 2 + Math.cos(turn) * wide / 2), (y0 + y1) / 2 + Math.sin(turn) * wide / 2, out / 2);
-      stone.rotation.z = s * turn;
+      const [in0, out0] = at(k), [in1, out1] = at(k + 1), ring = [in0, out0, out1, in1, in0].map(([x, y]): [number, number] => [x * s, y]);
+      const cut = shapes.extrude(outlineOf(s > 0 ? ring : ring.reverse()), { depth: out + (k & 1) * 0.004, bevelEnabled: false });
+      b.mesh(cut, H.render, k & 1 ? DRESSED : JOINED).castShadow = false;
     }
   }
   b.trim(half * 2 + wide * 2 + 0.1, 0.08, out + 0.07, 0, -0.08, (out + 0.07) / 2, H.render, DRESSED);
@@ -192,8 +198,14 @@ function tower(b: Blocks, H: HouseMats, h: number): { shaft: Mesh; cone: Mesh } 
     rib.rotation.y = at;
   }
   const radius = (T.out + T.eave) * corner, roof = { radius, high: T.roof, tiling: { ...TILING, wide: 0.29, course: 0.24 } };
-  const cone = t.mesh(shapes.cone(radius - 0.02, T.roof, 16), H.tiles, 0x1f2735);
+  const cone = t.mesh(shapes.cone(radius - 0.02, T.roof, 32), H.tiles, 0x1f2735);
   cone.position.y = T.high + T.roof / 2 - 0.02;
+  // (the eave's board, up to the lowest tiles' undersides: they hang past the roof under them, and without it the sky
+  // showed between, a dark broken ring round the tower)
+  const lip = radius + 0.035, board = t.mesh(shapes.lathe([[T.out, -0.07], [lip, -0.07], [lip, 0.012], [radius - 0.06, 0.05]]
+    .map(([r, y]) => new Vec2(r, y)), 32), H.tiles, BOARD);
+  board.position.y = T.high;
+  board.castShadow = false;
   const tiles = t.mesh(layCone(roof, 621), H.tiles);
   tiles.position.y = T.high;
   tiles.castShadow = false;
