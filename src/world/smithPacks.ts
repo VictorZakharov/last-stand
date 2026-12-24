@@ -20,6 +20,8 @@ import { talks } from './swordTalk';
 const V = (x = 0, y = 0, z = 0): Vec3 => new Vec3(x, y, z);
 /** how far from the crate's middle he stands to lay them in it (m) */
 const LAYS = 0.56;
+/** his way from the rack to where he lays them, round its end (the crate's frame, m) */
+const ROUND: readonly (readonly [number, number])[] = [[0.1, -1.0], [0.66, -0.86], [1.05, 0.1]];
 
 /** His part of it. `carried`: the sword he has in hand between the rack and the crate, shown only then. */
 export function* smithPacks(life: SmithLife, pickup: SwordPickup, parts: ForgeParts, carried: Tool): Work {
@@ -63,9 +65,10 @@ function* packs(man: Man, life: SmithLife, pickup: SwordPickup, box: CrateBox, p
   const from: SwordPlace = { at: slot, up: V(0, 1, 0), face: V(nx, 0, nz), off: V(nx * 0.24, 0.075, nz * 0.24) };
   const p = box.point(LAYS, 0, 0), there = pickup.mark(man, { x: p.x, z: p.z, yaw: box.yaw - Math.PI / 2 });
   const to: SwordPlace = { ...inCrate(man, pickup, box, k), bends: 0.5, sinks: 0.11 };
-  const clear = pickup.spot(man, [box.point(1.05, 0, 0.1).x, box.point(1.05, 0, 0.1).z]);
-  yield* oneSword(life, carried, from, { x: slot.x + nx * 0.62, z: slot.z + nz * 0.62, yaw: facing + Math.PI }, to, there, [[slot.x + nx * 1.0, slot.z + nz * 1.0], clear],
-    () => { life.doing = 'pack'; parts.hang(--life.hung); }, () => { box.fill(k + 1); pickup.tell.clink(box.point(0, 0.15, 0)); }, k ? [clear] : []);
+  // (round the crate's near end, wide of it: straight to the rack's last swords he walked through its corner)
+  const round = ROUND.map(([x, z]) => pickup.spot(man, [box.point(x, 0, z).x, box.point(x, 0, z).z]));
+  yield* oneSword(life, carried, from, { x: slot.x + nx * 0.62, z: slot.z + nz * 0.62, yaw: facing + Math.PI }, to, there, round,
+    () => { life.doing = 'pack'; parts.hang(--life.hung); }, () => { box.fill(k + 1); pickup.tell.clink(box.point(0, 0.15, 0)); }, k ? [...round].reverse() : []);
 }
 
 /** The crate on the stack taken up across him and set on its trestles, for the next load. */
