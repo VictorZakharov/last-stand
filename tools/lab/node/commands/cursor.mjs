@@ -11,7 +11,7 @@ export default {
     + 'on); then Esc pressed again and again, quickly, held and repeating, as each browser hands it over with the '
     + 'lock held (in a window, full screen with and without Esc locked, the lock\'s answers late): each press '
     + 'toggling the pause menu once, in a run\'s views and the lobby\'s (`--parts esc`, #554); then in Odo\'s shop, '
-    + 'Alt held over his counter naming it and lit, its click walking the hero there and opening the trade, and over '
+    + 'Alt held over his counter naming it and lit, its click walking the hero there and opening his talk, and over '
     + 'the bare floor naming nothing, its click doing nothing (`--parts world`); then in the village, Alt held over '
     + 'the performance report\'s prompt the engine draws, its Not now clicked putting it away (`--parts prompt`); then '
     + 'W held, Cmd+S and Cmd let go as a Mac hands them over, nothing left held (`--parts keys`, #535)',
@@ -26,7 +26,7 @@ export default {
     + 'held and repeating, the lock\'s answers late: each press must toggle the pause menu once, in a run\'s views '
     + 'and the lobby\'s, and nothing change it in the second after. Then in Odo\'s shop (`world`), in each close view: '
     + 'Alt held, the cursor over his counter must name it and be lit, its click must not attack and must walk the '
-    + 'hero there and open the trade, as a click from above does; over the bare floor it must name nothing, and its '
+    + 'hero there and open his talk, as a click from above does; over the bare floor it must name nothing, and its '
     + 'click must not attack, walk him or open anything. Then in the village (`prompt`), in each close view: the '
     + 'performance report\'s prompt shown (drawn by the engine as a sheet), Alt held, the cursor over its Not now '
     + 'must be lit and its click must put the prompt away',

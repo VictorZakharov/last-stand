@@ -15,7 +15,7 @@ import { G } from '../state';
 import { RUN } from '../data/balance';
 import { CAMPFIRE, PORTAL_NEAR, VILLAGE_OBJECTS, type VillageObject } from '../data/village';
 import { inVillageYard } from './yardBounds';
-import { HOUSE_OBJECTS, sameScene } from '../data/houses';
+import { HOUSE_OBJECTS, HOUSES, sameScene } from '../data/houses';
 import { roomAtDoor, roomsNear, roomWhileGoing, roomWhileHeld } from './roomsAhead';
 import { parchmentObjects, parchmentShown } from './hollisQuest';
 import { input, isDown, overPanels, spendPress, wasPressed, cylinder } from '../core/input';
@@ -340,10 +340,21 @@ function columnOf(o: VillageObject): Upright {
   return { x: o.at[0], z: o.at[1], y0, y1: y0 + o.tall + 0.3, rad: Math.min(PICK_MOST, o.reach * PICK_SHARE) };
 }
 
+/** Whether the eye (`x`, `z`) is behind the house's door `o`, on the far side of the wall it's in from where he stands
+ *  to use it: over the shoulder of a hero by the front wall, the camera backs through that wall. (A way out with a place of its
+ *  own, a climb or a portal, is in no wall.) */
+function behindDoor(o: VillageObject, x: number, z: number): boolean {
+  const door = o.use === 'enter' || (o.use === 'leave' && !!o.room && !HOUSES[o.room].out);
+  return door && (x - o.at[0]) * (o.stand[0] - o.at[0]) + (z - o.at[1]) * (o.stand[1] - o.at[1]) < 0;
+}
+
 /** The object whose column a ray from the eye enters first, or null. A column the eye stands in is passed by: in the
  *  close views the camera stood in the shop's way out's, which every ray met first at no distance, and Alt's cursor
- *  named the door over Odo's counter. */
+ *  named the door over Odo's counter. So is a door the eye is behind (`behindDoor`): a step further back the camera was
+ *  out of that column, the whole of it ahead, and the door was named all over the shop again (#1273). From above every
+ *  door is seen. */
 function objectAlong(r: Ray): VillageObject | null {
+  const close = viewMode() !== 'top';
   let best: VillageObject | null = null, bestT = Infinity;
   for (const o of OBJECTS) {
     if (!here(o)) continue;
@@ -356,6 +367,7 @@ function objectAlong(r: Ray): VillageObject | null {
     }
     const y1 = y0 + o.tall + 0.3;
     if (r.origin.y < y1 && Math.hypot(r.origin.x - o.at[0], r.origin.z - o.at[1]) < rad) continue;
+    if (close && behindDoor(o, r.origin.x, r.origin.z)) continue;
     const t = cylinder(r, o.at[0], o.at[1], rad, y0, y1);
     if (t < bestT) { best = o; bestT = t; }
   }

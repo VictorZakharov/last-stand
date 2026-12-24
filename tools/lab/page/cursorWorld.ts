@@ -3,7 +3,7 @@
 // currently does not work (3rd or 1st person)"). In each close view the hero stands in Odo's shop a few strides from
 // his counter, the pointer locked for mouse look; Alt held, the mouse moved onto the counter must name it (the object
 // pointed, the drawn cursor lit as the page's hand is over what takes a click), and its click must not attack and must
-// walk him there and open the trade, as a click from above does. Then, Alt held over the bare floor: nothing named,
+// walk him there and open Odo's talk, as a click from above does. Then, Alt held over the bare floor: nothing named,
 // the cursor not lit, and its click walks him nowhere, opens nothing and doesn't attack. With the canary Ctrl is held
 // instead, a key that frees nothing: the counter never named, its click an attack.
 import { Vec3 } from './sceneApi.ts';
@@ -14,9 +14,9 @@ import { input } from '../../../src/core/input';
 import { viewMode } from '../../../src/core/renderer';
 import { groundHeight } from '../../../src/world/ground';
 import * as village from '../../../src/game/village';
-import { closedFrom, villageObject } from '../../../src/game/village';
-import { enterRoom } from '../../../src/game/rooms';
-import { merchantOpen, showMerchant } from '../../../src/ui/screens/merchant/merchant';
+import { villageObject } from '../../../src/game/village';
+import { closeTalk, talkOpen } from '../../../src/ui/screens/talk/talk';
+import { goInto } from './decorStand';
 import { pressHeld } from './holdPress';
 import { hopsTo, takeLock } from './cursor';
 
@@ -52,16 +52,16 @@ interface WorldRound {
   /** over the counter: what's pointed, and whether the drawn cursor is lit */
   counterPointed: string;
   counterLit: boolean;
-  /** its click: an attack, the trade opened (after his walk there) and how many frames it took */
+  /** its click: an attack, Odo's talk opened (after his walk there) and how many frames it took */
   counterAttacked: boolean;
-  traded: boolean;
-  tradeFrames: number;
-  /** over the bare floor: what's pointed, the cursor lit; its click: an attack, a walk, the trade opened */
+  talked: boolean;
+  talkFrames: number;
+  /** over the bare floor: what's pointed, the cursor lit; its click: an attack, a walk, the talk opened */
   floorPointed: string;
   floorLit: boolean;
   floorAttacked: boolean;
   floorWalked: boolean;
-  floorTraded: boolean;
+  floorTalked: boolean;
   moments: Pictured[];
 }
 
@@ -122,10 +122,9 @@ async function cameraSettled(lab: Lab, view: ViewMode): Promise<void> {
 
 /** The hero stood in Odo's shop off his counter, facing it, still. */
 async function standInShop(lab: Lab): Promise<void> {
-  if (G.arena.room !== 'merchant') {
-    enterRoom('merchant');
-    await lab.until(() => G.arena.room === 'merchant', 600, 'the shop never opened');
-  }
+  // (the browser let go between its frames, `goInto`: stepped back to back with nothing drawn, 600 were over
+  // before the shop was built)
+  if (G.arena.room !== 'merchant') await goInto(lab, 'merchant');
   const counter = villageObject('shopCounter')!;
   const x = counter.stand[0] + STAND_ASIDE;
   const z = counter.stand[1] + STAND_BACK;
@@ -190,16 +189,13 @@ async function shopRound(lab: Lab, view: ViewMode, held: WorldHeld): Promise<Wor
   // (back to the middle, held, so the next hold's cursor starts where the mouse is)
   await moveHeld(lab, held, middleOfWindow(), counterAt);
   await letGo(lab, held);
-  let tradeFrames = 0;
-  while (!merchantOpen() && tradeFrames < WALK_FRAMES) {
+  let talkFrames = 0;
+  while (!talkOpen() && talkFrames < WALK_FRAMES) {
     await lab.step(1, () => ({ keys: [] }));
-    tradeFrames++;
+    talkFrames++;
   }
-  const traded = merchantOpen();
-  if (traded) {
-    showMerchant(false);
-    closedFrom(counter);
-  }
+  const talked = talkOpen();
+  if (talked) closeTalk();
   // (the bare floor: nothing named, its click nothing)
   await standInShop(lab);
   await takeLock(lab);
@@ -215,11 +211,11 @@ async function shopRound(lab: Lab, view: ViewMode, held: WorldHeld): Promise<Wor
   await moveHeld(lab, held, middleOfWindow(), floorAt);
   await letGo(lab, held);
   await lab.step(AFTER_FLOOR, () => ({ keys: [] }));
-  const floorTraded = merchantOpen();
-  if (floorTraded) showMerchant(false);
+  const floorTalked = talkOpen();
+  if (floorTalked) closeTalk();
   return {
-    counterPointed, counterLit, counterAttacked, traded, tradeFrames, floorPointed, floorLit, floorAttacked,
-    floorWalked, floorTraded, moments,
+    counterPointed, counterLit, counterAttacked, talked, talkFrames, floorPointed, floorLit, floorAttacked,
+    floorWalked, floorTalked, moments,
   };
 }
 
@@ -233,20 +229,20 @@ function judged(view: ViewMode, held: WorldHeld, found: WorldRound): { lines: st
     + `${found.counterPointed}, not his counter`);
   problem(!found.counterLit, `the cursor over Odo's counter isn't lit`);
   problem(found.counterAttacked, 'the click on Odo\'s counter attacked');
-  problem(!found.traded, `the click on Odo's counter never opened the trade (${WALK_FRAMES} frames)`);
+  problem(!found.talked, `the click on Odo's counter never opened his talk (${WALK_FRAMES} frames)`);
   problem(found.floorPointed !== 'none', `the cursor over the bare floor named ${found.floorPointed}`);
   problem(found.floorLit, 'the cursor over the bare floor is lit');
   problem(found.floorAttacked, 'the click on the bare floor attacked');
   problem(found.floorWalked, 'the click on the bare floor walked him');
-  problem(found.floorTraded, 'the click on the bare floor opened the trade');
+  problem(found.floorTalked, 'the click on the bare floor opened Odo\'s talk');
   const lines = [
     `shop, ${view}`,
     `  over Odo's counter: named ${found.counterPointed}, the cursor lit ${yes(found.counterLit)}`,
-    `  its click: attacked ${yes(found.counterAttacked)}, the trade opened ${yes(found.traded)}`
-      + `${found.traded ? ` after ${found.tradeFrames} frames` : ''}`,
+    `  its click: attacked ${yes(found.counterAttacked)}, his talk opened ${yes(found.talked)}`
+      + `${found.talked ? ` after ${found.talkFrames} frames` : ''}`,
     `  over the bare floor: named ${found.floorPointed}, the cursor lit ${yes(found.floorLit)}`,
     `  its click: attacked ${yes(found.floorAttacked)}, walked ${yes(found.floorWalked)}, `
-      + `the trade opened ${yes(found.floorTraded)}`,
+      + `Odo's talk opened ${yes(found.floorTalked)}`,
   ];
   return { lines, problems };
 }
