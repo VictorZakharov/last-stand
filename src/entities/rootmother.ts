@@ -44,6 +44,7 @@
 // (She moves only so: a lure never draws her, `EnemyDef.ignoresLures`.)
 // Every attack goes through enemyAI's `fx`, so each co-op game plays it from the same numbers and judges its own hero
 // alone (`hurtPlayer` on the local player, `Player.root` on his own game).
+import { blowMarked } from '../combat/dangers';
 import { Node, Quat, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { emit } from '../events';
@@ -697,6 +698,7 @@ export function branchAt(id: number, ox: number, oy: number, oz: number, tx: num
   // (one of her model's own branches, the oldest taken where all are out: its look warmed with hers)
   const mesh = takeBranch(foe);
   const ring = telegraph({ x: tx, z: tz }, splash, flight, BRANCH.ring);
+  blowMarked(tx, tz, tx, tz, splash, flight, true);
   const kept: ThrownBranch = { at: G.time, to: { x: tx, z: tz }, flight, splash, struck: [] };
   BRANCHES.push(kept);
   if (BRANCHES.length > 24) BRANCHES.shift();

@@ -246,7 +246,7 @@ export function skullsLoosed(id: number, ox: number, oz: number, tx: number, tz:
     const dir = new Vec3(Math.sin(heading), 0, Math.cos(heading));
     spawnProjectile({
       pos: new Vec3(ox + dir.x * 1.2, SKULL_Y, oz + dir.z * 1.2), dir, speed: v.speed, radius: v.radius, life: len / v.speed + 0.8,
-      hostile: true, color: COLD, size: v.radius * 0.8, intensity: 3.2, glow: 2,
+      bend: -turn, straightens: 0.8, hostile: true, color: COLD, size: v.radius * 0.8, intensity: 3.2, glow: 2,
       trail: { color: COLD, colorEnd: 0x10283a, intensity: 1.1, size: v.radius * 1.6, rate: 50, life: 0.45 },
       // (turned on its arc until it has turned its whole, then straight on)
       tick: (p, dt) => {

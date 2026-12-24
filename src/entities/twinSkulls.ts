@@ -24,6 +24,7 @@
 //   hurting a hero inside it a little every `poison.every` s: a tick to walk out of, not a burst.
 // Played through enemyAI's `fx` (`beltSkull`), so every co-op game flies the same skull and keeps the same belt counts,
 // each judging its own hero alone.
+import { blowMarked, groundHurts } from '../combat/dangers';
 import { CanvasTexture, Geometry, Mesh, Node, SRGBColorSpace, Texture, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { G } from '../state';
@@ -326,6 +327,7 @@ function bombLies(thrown: SkullThrown, foe: Enemy | null, damage: number, mark: 
   const y = lyingY(x, z);
   const rest = skull.rotation.clone();
   debris({ x, y, z }, { count: 4, color: 0x6a5a48, speed: 2, size: 0.12 });
+  blowMarked(x, z, x, z, radius, fuse, true);
   const closing = softDisc('bomb', { x, z }, radius, 'soft');
   // (lit from over it by a pooled light through its fuse, so the skull itself reads from the run's camera: a glow laid
   // on it hid it)
@@ -438,6 +440,7 @@ const _gas = new Vec3();
 function poisonCloud(thrown: SkullThrown, foe: Enemy | null, damage: number, mark: SoftDisc): void {
   const { x, z } = thrown.landed!, P = TWINS.poison, light = SKULL_LIGHT.poison, skull = thrown.skull;
   const y = groundHeight(x, z);
+  groundHurts(x, z, x, z, P.radius, P.life);
   const dense = softDisc('poison', { x, z }, P.radius * 0.55, 'soft');
   burst(new Vec3(x, y + 0.5, z), { count: 16, color: light, speed: 3.5, up: 2, life: 0.6, size: 0.35 });
   twinSounds.poison();

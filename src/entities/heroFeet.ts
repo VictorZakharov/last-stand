@@ -3,6 +3,7 @@
 import { G } from '../state';
 import { AI_HERO, type AiLevel } from '../data/aiHeroes';
 import type { BrainKeys } from './heroKeys';
+import { HeroDangers } from './heroDangers';
 import { volleysAfar, type HeroSight, type Spot } from './heroSight';
 import { rangeOf } from './heroUses';
 import type { Enemy } from './enemy';
@@ -17,8 +18,10 @@ export class HeroFeet {
   private mindsCrowd = false;
   /** the way he backs off by, looked for at each decision (none: straight off his foe) */
   private wayOut: Spot | null = null;
-  /** the way out of a slam's ring he has seen himself in */
+  /** the way out of a danger he saw as he decided, and the way he'd walk but for it */
   private wayClear: Spot | null = null;
+  private wanted: Spot = { x: 0, z: 0 };
+  private readonly dangers: HeroDangers;
   /** the way he gets away by when low */
   private wayOff: Spot | null = null;
   /** where he stood a while ago, and since when: held in one place, he steps aside */
@@ -33,12 +36,36 @@ export class HeroFeet {
     private readonly rand: () => number,
     private readonly sight: HeroSight,
     private readonly keys: BrainKeys,
-  ) {}
+  ) {
+    this.dangers = new HeroDangers(hero);
+  }
+
+  /** A decision: the way out of a danger he sees on the way he'd walk, at a level that dodges. `slowed` is the share of
+   *  his pace he has with what he holds; true: he lets go of that, as only his whole pace gets him clear of enough. */
+  decideClear(melee: boolean, slowed: number): boolean {
+    const was = this.wayClear;
+    this.wayClear = null;
+    if (!this.level.dodges || melee) return false;
+    const pace = this.hero.stats.moveSpeed;
+    this.wayClear = this.dangers.wayClear(this.wanted, was, pace * slowed);
+    const { left, threat } = this.dangers;
+    if (slowed === 1 || threat < AI_HERO.dodge.letsGo || left <= 0) return false;
+    const atWholePace = this.dangers.wayClear(this.wanted, was, pace);
+    if (!atWholePace || this.dangers.left >= left) return false;
+    this.wayClear = atWholePace;
+    return true;
+  }
+
+  /** Walks as he wants, or clear of the danger he saw. */
+  private go(x: number, z: number): void {
+    this.wanted = { x, z };
+    const way = this.wayClear ?? this.wanted;
+    this.keys.walk(way.x, way.z);
+  }
 
   /** A decision: the way he backs off by, his strafe's way and whether he minds a crowd, for a while. */
   decide(melee: boolean): void {
     this.wayOut = this.level.picks && this.level.spacing && !melee ? this.clearestWay() : null;
-    this.wayClear = this.level.picks && !melee ? this.sight.ringOn() : null;
     if (G.time < this.sideUntil) return;
     this.side = this.rand() < 0.5 ? -1 : 1;
     this.sideUntil = G.time + 1 + this.rand() * 1.5;
@@ -53,7 +80,7 @@ export class HeroFeet {
   /** Low on Health: off by the way decided on, round what's in it. */
   retreat(): void {
     const [x, z] = this.unstuck(this.wayOff?.x ?? 0, this.wayOff?.z ?? 0);
-    this.keys.walk(x, z);
+    this.go(x, z);
   }
 
   /** The way he gets away by now (none: he has room). */
@@ -77,8 +104,6 @@ export class HeroFeet {
       const crowd = this.mindsCrowd && melee ? this.sight.crowdOn() : null;
       // (up close, a crowd on him is left from its edge: he steps out of its middle and fights the foes as they
       // come one or two at a time, as a player does)
-      const clear = this.wayClear && this.sight.ringOn();
-      if (clear) { this.keys.walk(clear.x, clear.z); return; }
       if (crowd) { wx = crowd.x; wz = crowd.z; }
       else if (d > want) { wx = ux; wz = uz; }
       // (backed off from the foe he aims at alone, one who picks the weakest walked into those nearer him)
@@ -97,7 +122,7 @@ export class HeroFeet {
     [wx, wz] = this.unstuck(wx, wz);
     const len = Math.hypot(wx, wz);
     if (len > 1) { wx /= len; wz /= len; }
-    this.keys.walk(wx, wz);
+    this.go(wx, wz);
   }
 
   /** Held in one place while it walks: a step aside a while, its way turned a quarter. */

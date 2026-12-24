@@ -29,9 +29,17 @@ export interface FightWriter {
   frame: (hero: Player, foes: Enemy[]) => void;
 }
 
-/** the ring round him: its foes in turn (husks that walk in, voidlings small and quick, which test the aim), how
- *  many, how far off, as strong as which wave */
-const RING = { kinds: ['husk', 'imp'] as EnemyId[], foes: 8, far: 12, wave: 30 } as const;
+/** the ring round him: how many foes, how far off, as strong as which wave */
+const RING = { foes: 8, far: 12, wave: 30 } as const;
+/** the ring's foes in turn: husks that walk in, voidlings small and quick, which test the aim */
+const KINDS: readonly EnemyId[] = ['husk', 'imp'];
+let kinds = KINDS;
+
+/** The ring made of `given` in turn from here on (its usual foes where none are given). */
+export function ringKinds(given: readonly EnemyId[] = KINDS): void {
+  kinds = given;
+}
+
 /** the fight's length (frames at 60 a second: 20 s) */
 export const FIGHT_FRAMES = 1200;
 const FRAME_SECONDS = 1 / 60;
@@ -94,7 +102,7 @@ export async function ringOfFoes(
   for (let index = 0; index < ring.foes; index++) {
     const turn = by + (index / ring.foes) * Math.PI * 2;
     const at = new Vec3(x + Math.sin(turn) * ring.far, 0, z + Math.cos(turn) * ring.far);
-    foes.push(stage.spawnFoe(RING.kinds[index % RING.kinds.length], at, ring.wave));
+    foes.push(stage.spawnFoe(kinds[index % kinds.length], at, ring.wave));
   }
   await stage.until(() => {
     tape?.frame(hero, foes);

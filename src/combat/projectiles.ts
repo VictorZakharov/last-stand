@@ -1,4 +1,5 @@
 // Generic projectile system used by player skills and enemies.
+import { forgetDanger } from './dangers';
 import {
   AdditiveBlending, Color, ColorRepresentation, LookMaterial, Material, Mesh, UnlitMaterial, Vec3,
 } from '../engine/api/index.ts';
@@ -112,6 +113,10 @@ export interface ProjectileOpts {
   /** attach a dynamic light of this intensity (0 = none); a hostile bolt's only takes a free light */
   glow?: number;
   trail?: TrailOpts;
+  /** how it turns on its own flight (`tick`), as its arc shows (rad/s), and how much life it has left as it flies
+   *  straight on (s): for who reads where it's going */
+  bend?: number;
+  straightens?: number;
   /** steering rate towards the nearest enemy in front (rad/s-ish) */
   homing?: number;
   /** Respect the foe aimed at on release before looking for a nearby foe. */
@@ -179,6 +184,8 @@ export class Projectile {
   hostile: boolean;
   /** a hostile shot's foe, which it passes through (`ProjectileOpts.shooter`) */
   shooter?: Enemy;
+  readonly bend: number;
+  readonly straightens: number;
   readonly homing: number;
   private aimedAt: Enemy | null;
   readonly swept: boolean;
@@ -221,6 +228,8 @@ export class Projectile {
     this.life = o.life ?? 2;
     this.hostile = !!o.hostile;
     this.shooter = o.shooter;
+    this.bend = o.bend ?? 0;
+    this.straightens = o.straightens ?? 0;
     this.homing = o.homing ?? 0;
     this.aimedAt = o.aimedAt ?? null;
     this.swept = !!o.swept;
@@ -578,6 +587,7 @@ export function updateProjectiles(dt: number): void {
 }
 
 export function clearProjectiles(): void {
+  forgetDanger();
   for (const p of G.projectiles) if (p.alive) p.kill();
   G.projectiles.length = 0;
   for (const bucket of meshPool.values()) {

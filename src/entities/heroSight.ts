@@ -78,19 +78,6 @@ export class HeroSight {
       && this.distanceTo(e) < (close && volleysAfar(e) ? AI_HERO.slammer.tooNear : AI_HERO.tooNear));
   }
 
-  /** The way out of a slam's marked ring he stands in, or on the edge of (none: he's in none). */
-  ringOn(): Spot | null {
-    const { pos, radius } = this.hero;
-    for (const e of G.enemies) {
-      const slam = e.action;
-      if (!fightable(e) || slam?.name !== 'slam' || !e.def.slamRadius || slam.t > e.def.windup) continue;
-      const far = this.distanceTo(e) || 1;
-      if (far > e.def.slamRadius + radius + AI_HERO.slammer.clear) continue;
-      return { x: (pos.x - e.pos.x) / far, z: (pos.z - e.pos.z) / far };
-    }
-    return null;
-  }
-
   foesWithin(m: number): number {
     let n = 0;
     for (const e of G.enemies) if (fightable(e) && this.distanceTo(e) < m) n++;

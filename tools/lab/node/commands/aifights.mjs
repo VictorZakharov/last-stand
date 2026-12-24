@@ -17,16 +17,29 @@ const WORKERS = 8;
 /** the bouts a hero at a level has with each boss */
 const BOUTS = 4;
 
-/** Settings as given, `miss=0.1,keeps=12`: a level's own, and those every level shares (`AI_HERO`). */
+/** A setting of every level by its name, or one of a group's by both (`dodge.ahead`); undefined: there is none. */
+function partOf(shared, name) {
+  const [group, part] = name.split('.');
+  return part ? shared[group]?.[part] : shared[group];
+}
+
+/** Settings as given, `miss=0.1,keeps=12,dodge.ahead=2`: a level's own, and those every level shares (`AI_HERO`). */
 function settingsOf(given, fights) {
   const pairs = (given ?? '').split(',').filter(Boolean).map((pair) => pair.split('='));
   const wrong = pairs.find(([name, value]) => !name || value === undefined);
   if (wrong) throw labError(`aifights: a setting is name=value, not "${wrong.join('=')}"`);
-  const unknown = pairs.find(([name]) => !(name in fights.AI_LEVELS.easy) && !(name in fights.AI_HERO));
+  const known = (name) => name in fights.AI_LEVELS.easy || partOf(fights.AI_HERO, name) !== undefined;
+  const unknown = pairs.find(([name]) => !known(name));
   if (unknown) throw labError(`aifights: no level has a setting named ${unknown[0]}, nor AI_HERO`);
-  const those = (owner) => Object.fromEntries(pairs.filter(([name]) => name in owner)
-    .map(([name, value]) => [name, JSON.parse(value)]));
-  return { brain: those(fights.AI_LEVELS.easy), shared: those(fights.AI_HERO) };
+  const brain = {};
+  const shared = {};
+  for (const [name, value] of pairs) {
+    const [group, part] = name.split('.');
+    if (name in fights.AI_LEVELS.easy) brain[name] = JSON.parse(value);
+    else if (!part) shared[name] = JSON.parse(value);
+    else shared[group] = { ...fights.AI_HERO[group], ...shared[group], [part]: JSON.parse(value) };
+  }
+  return { brain, shared };
 }
 
 /** The brains played: a level's own each, or with --parts the two levels' and each setting between them. */
@@ -116,7 +129,9 @@ async function playMortal(options, fights, file, workers) {
     [own, fights.TO_THE_DEATH].map((brain) => ({ hero, level, brain }))));
   const deals = dealsOf(options, 1);
   const jobs = kinds.flatMap((kind) =>
-    deals.map((deal) => ({ ...kind, deal, shared, mortal: true, rounds: options.rounds })));
+    deals.map((deal) => ({
+      ...kind, deal, shared, mortal: true, foes: options.foes, rounds: options.rounds,
+    })));
   const { playShared } = await import('../../headless/aiFightsShared.mjs');
   const results = await playShared(file, jobs, workers);
   const stands = kinds.map((_, index) => results.slice(index * deals.length, (index + 1) * deals.length).flat());
@@ -182,10 +197,15 @@ export default {
     deals: { kind: 'number', usage: 'n', help: `the deals of eight rounds each level plays (${DEALS} by default)` },
     deal: { kind: 'number', usage: 'n', help: 'the first deal (0 by default): others hold what was tuned on these' },
     rounds: { kind: 'number', usage: 'n', help: 'each deal\'s first rounds alone (all eight by default)' },
+    foes: {
+      kind: 'list',
+      usage: 'husk,witch,brute',
+      help: 'the ring\'s foes in turn (husks and voidlings by default, who shoot and slam at no one)',
+    },
     set: {
       kind: 'text',
       usage: 'miss=0.1,picks=false',
-      help: 'settings changed for every brain played (a level\'s, or `AI_HERO`\'s)',
+      help: 'settings changed for every brain played (a level\'s, or `AI_HERO`\'s, a group\'s as `dodge.ahead=2`)',
     },
     try: {
       kind: 'text',
@@ -229,7 +249,9 @@ export default {
     const brains = brainsOf(options, fights);
     const deals = dealsOf(options, DEALS);
     const jobs = heroes.flatMap((hero) => brains.flatMap(({ name, level, brain, shared }) =>
-      deals.map((deal) => ({ key: `${hero} ${name}`, hero, level, brain, deal, shared, rounds: options.rounds }))));
+      deals.map((deal) => ({
+        key: `${hero} ${name}`, hero, level, brain, deal, shared, foes: options.foes, rounds: options.rounds,
+      }))));
     const results = await playShared(file, jobs, workers);
     const played = new Map();
     for (const [index, { key }] of jobs.entries()) played.set(key, [...played.get(key) ?? [], ...results[index]]);

@@ -30,6 +30,8 @@ export interface AiLevel {
   crowd: number;
   /** whether it steps aside while it fights, harder to strike (strafing) */
   strafe: boolean;
+  /** whether a ranged hero keeps out of the dangers he sees: marks and fires on the floor, shots in flight before him */
+  dodges: boolean;
   /** its share of Health under which it breaks off, gets away and drinks a draught (0: never) */
   heals: number;
   /** how far its loose of a drawn shot wanders from the full draw, a share of the draw (early: a weaker shot; late:
@@ -49,19 +51,19 @@ export interface AiLevel {
 export const AI_LEVELS: Record<AiLevelId, AiLevel> = {
   easy: {
     label: 'Easy', says: 'Slow to react, often misses', think: 0.6, miss: 1.5, heads: 0.1, lead: 0.3, track: 4, skills: 0.25,
-    spacing: false, crowd: 0, strafe: false, heals: 0.35, timing: 0.35, raises: false, lines: false, picks: false, gear: 'common',
+    spacing: false, crowd: 0, strafe: false, dodges: false, heals: 0.35, timing: 0.35, raises: false, lines: false, picks: false, gear: 'common',
   },
   expert: {
     label: 'Expert', says: 'Quick, deadly, uses everything', think: 0.12, miss: 0.15, heads: 1, lead: 1, track: 14, skills: 0.85,
-    spacing: true, crowd: 1, strafe: true, heals: 0.5, timing: 0.03, raises: true, lines: true, picks: true, gear: 'epic',
+    spacing: true, crowd: 1, strafe: true, dodges: true, heals: 0.5, timing: 0.03, raises: true, lines: true, picks: true, gear: 'epic',
   },
   hard: {
     label: 'Hard', says: 'Keeps its distance, rarely misses', think: 0.3, miss: 0.7, heads: 0.5, lead: 0.8, track: 8, skills: 0.55,
-    spacing: true, crowd: 0.5, strafe: true, heals: 0.45, timing: 0.1, raises: true, lines: true, picks: true, gear: 'rare',
+    spacing: true, crowd: 0.5, strafe: true, dodges: true, heals: 0.45, timing: 0.1, raises: true, lines: true, picks: true, gear: 'rare',
   },
   medium: {
     label: 'Medium', says: 'A fair fight', think: 0.35, miss: 0.9, heads: 0.3, lead: 0.6, track: 6, skills: 0.65,
-    spacing: true, crowd: 0, strafe: false, heals: 0.4, timing: 0.2, raises: false, lines: true, picks: false, gear: 'magic',
+    spacing: true, crowd: 0, strafe: false, dodges: false, heals: 0.4, timing: 0.2, raises: false, lines: true, picks: false, gear: 'magic',
   },
 };
 
@@ -90,9 +92,18 @@ export const AI_HERO = {
    *  within `caught` m has caught him, and is fought as he goes */
   retreat: { back: 0.25, most: 0.8, looks: [3, 8], keep: 1, room: 14, caught: 2.5 },
   /** a boss who looses volleys from afar and slams up close is fought at a level that picks from `stand` m, where it
-   *  slams, its ring marked first and stepped out of by `clear` m, and backed off from within `tooNear` m: from
+   *  slams, its ring marked first, and backed off from within `tooNear` m: from
    *  further off its fans are too wide to step aside of */
-  slammer: { stand: 5, tooNear: 3.4, clear: 0.4 },
+  slammer: { stand: 5, tooNear: 3.4 },
+  /** the share of his pace he walks at in a cast (`Player.handleInput`) */
+  castPace: 0.45,
+  /** the same in a channel, where its skill says none (`SkillDef.moveMult`) */
+  channelPace: 0.4,
+  /** what a hero who dodges looks at (entities/heroDangers.ts): the next `ahead` s (a slam's whole warning), `step` s at
+   *  a time, `ways` round him, a danger's edge `margin` m wider than it is. Against a blow (1) a boss's costs
+   *  `bossBlow`, a second on fire `burns`, ending `beside` a foe or against the `wall` those; `keep` holds him to the
+   *  way he took or wanted. A channel is let go for `letsGo` or more, never for a small foe's one blow */
+  dodge: { ahead: 1.3, step: 0.1, ways: 12, margin: 0.15, burns: 1.5, bossBlow: 2, letsGo: 1.4, beside: 0.4, wall: 0.5, keep: 0.05 },
   /** a hero held where it is for this long (s), going nowhere, steps aside a while */
   stuckAfter: 0.8,
   stepAside: 0.7,

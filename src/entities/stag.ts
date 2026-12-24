@@ -51,6 +51,7 @@
 // enemyAI's `fx`: the host decides the charge and what it meets (a partner's raised shield as the host's copy of him
 // shows it), and each game judges its own hero against the fire, the gore, the stamp, the toss and the embers
 // (`hurtPlayer`).
+import { blowMarked, forgetDanger, groundHurts } from '../combat/dangers';
 import { Mesh, Node, Quat, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { STAG } from '../data/foes/stag';
@@ -554,8 +555,9 @@ export const STAG_MOVES: FoeMove[] = [
 export function chargeLane(id: number, x: number, z: number, angle: number, length: number, warn: number): void {
   const foe = foeOf(id);
   const lane = laneMark(x, z, angle, length, S.charge.width, warn, EMBER);
-  foe?.onDeath.push(() => lane.cancel());
-  foe?.onDazed.push(() => lane.cancel());
+  const danger = blowMarked(x, z, x + Math.sin(angle) * length, z + Math.cos(angle) * length, S.charge.width / 2, warn, true, length / S.charge.speed);
+  foe?.onDeath.push(() => { lane.cancel(); forgetDanger(danger); });
+  foe?.onDazed.push(() => { lane.cancel(); forgetDanger(danger); });
   rootSounds.groan(warn * 0.8);
   let t = 0, stamp = 0.25;
   addEffect({
@@ -601,6 +603,7 @@ export function stagRun(id: number): void {
 /** Its fire left burning from (x0, z0) to (x1, z1) for `life` s (`fire` fx): each game's hero burnt in it. */
 export function fireAt(id: number, x0: number, z0: number, x1: number, z1: number, life: number, damage: number): void {
   fireLine(x0, z0, x1, z1, S.fire.reach, life);
+  groundHurts(x0, z0, x1, z1, S.fire.reach, life);
   FIRES.push({ id, x0, z0, x1, z1, until: G.time + life, damage });
   if (!burning) watchFires();
 }
@@ -907,8 +910,9 @@ const EMBER_FROM = 11;
 export function emberAt(id: number, x: number, z: number, fall: number, damage: number): void {
   const m = S.embers, ground = groundHeight(x, z);
   const ring = telegraph({ x, z }, m.radius, fall, EMBER);
+  const danger = blowMarked(x, z, x, z, m.radius, fall, false);
   const foe = foeOf(id);
-  foe?.onDeath.push(() => ring.cancel());
+  foe?.onDeath.push(() => { ring.cancel(); forgetDanger(danger); });
   const at = new Vec3(), drift = rand(-1.5, 1.5);
   let t = 0, trail = 0;
   addEffect({
