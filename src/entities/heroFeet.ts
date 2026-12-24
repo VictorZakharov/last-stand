@@ -3,7 +3,7 @@
 import { G } from '../state';
 import { AI_HERO, type AiLevel } from '../data/aiHeroes';
 import type { BrainKeys } from './heroKeys';
-import type { HeroSight, Spot } from './heroSight';
+import { volleysAfar, type HeroSight, type Spot } from './heroSight';
 import { rangeOf } from './heroUses';
 import type { Enemy } from './enemy';
 import type { Player } from './player';
@@ -17,6 +17,8 @@ export class HeroFeet {
   private mindsCrowd = false;
   /** the way he backs off by, looked for at each decision (none: straight off his foe) */
   private wayOut: Spot | null = null;
+  /** the way out of a slam's ring he has seen himself in */
+  private wayClear: Spot | null = null;
   /** the way he gets away by when low */
   private wayOff: Spot | null = null;
   /** where he stood a while ago, and since when: held in one place, he steps aside */
@@ -36,6 +38,7 @@ export class HeroFeet {
   /** A decision: the way he backs off by, his strafe's way and whether he minds a crowd, for a while. */
   decide(melee: boolean): void {
     this.wayOut = this.level.picks && this.level.spacing && !melee ? this.clearestWay() : null;
+    this.wayClear = this.level.picks && !melee ? this.sight.ringOn() : null;
     if (G.time < this.sideUntil) return;
     this.side = this.rand() < 0.5 ? -1 : 1;
     this.sideUntil = G.time + 1 + this.rand() * 1.5;
@@ -69,15 +72,18 @@ export class HeroFeet {
       const dx = foe.pos.x - p.pos.x, dz = foe.pos.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
       const ux = dx / d, uz = dz / d;
       const reach = rangeOf(p.skillAt('mouse0')?.def ?? ({} as SkillDef));
-      const want = melee ? reach * AI_HERO.closeTo + foe.radius : Math.min(reach * 0.9, AI_HERO.keeps);
+      const want = melee ? reach * AI_HERO.closeTo + foe.radius
+        : this.level.picks && volleysAfar(foe) ? AI_HERO.slammer.stand : Math.min(reach * 0.9, AI_HERO.keeps);
       const crowd = this.mindsCrowd && melee ? this.sight.crowdOn() : null;
       // (up close, a crowd on him is left from its edge: he steps out of its middle and fights the foes as they
       // come one or two at a time, as a player does)
+      const clear = this.wayClear && this.sight.ringOn();
+      if (clear) { this.keys.walk(clear.x, clear.z); return; }
       if (crowd) { wx = crowd.x; wz = crowd.z; }
       else if (d > want) { wx = ux; wz = uz; }
       // (backed off from the foe he aims at alone, one who picks the weakest walked into those nearer him)
       // (at every level: one of Easy's who stood among the foes that reached him lost as much as he dealt)
-      else if (!melee && this.sight.nearestFoe() < AI_HERO.tooNear) {
+      else if (!melee && this.sight.crowded(this.level.picks)) {
         wx = this.wayOut?.x ?? -ux;
         wz = this.wayOut?.z ?? -uz;
       }

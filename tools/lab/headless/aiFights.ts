@@ -119,7 +119,7 @@ function nodeStage(classId: string, gear = () => starterGear(classId)): MortalSt
 
 // (the command line reads the fights by the page's own rules: it can import the built file alone)
 export { AI_HERO, AI_LEVEL_ORDER, AI_LEVELS } from '../../../src/data/aiHeroes';
-export { bossWaves, boutsSaid } from './aiBosses';
+export { bossWaves, boutsDetailed, boutsSaid } from './aiBosses';
 export { standsRead, TO_THE_DEATH } from './aiStand';
 export {
   evenOf, gainOf, gainSaid, lineOf, partsBetween, problemsOf, rankOf, together, tradeOf,
@@ -137,9 +137,14 @@ export async function playJob(job: FightJob): Promise<Fought[] | Stood[] | Bout[
   opened = true;
   Object.assign(AI_HERO, SHARED, shared);
   if (boss) {
-    const geared = nodeStage(hero, () => versusGear(hero, level, boss.wave, GEAR_SEED));
+    // (each bout in gear rolled anew: one roll's luck told of that roll)
+    let gearSeed = 0;
+    const geared = nodeStage(hero, () => versusGear(hero, level, boss.wave, gearSeed));
     const bouts: Bout[] = [];
-    for (const round of roundsOf(deal, rounds)) bouts.push(await bout(geared, boss, level, round));
+    for (const round of roundsOf(deal, rounds)) {
+      gearSeed = round.seed;
+      bouts.push(await bout(geared, boss, { ...AI_LEVELS[level], ...brain }, round));
+    }
     return bouts;
   }
   const stage = nodeStage(hero);

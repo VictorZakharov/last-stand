@@ -4,11 +4,12 @@
 import { aiHeroSpecs } from '../../../src/game/aiHeroes';
 import { BIOME_IDS, bossOfWave } from '../../../src/data/biomes';
 import { WAVES } from '../../../src/data/waves';
-import { AI_LEVELS, type AiLevelId } from '../../../src/data/aiHeroes';
+import type { AiLevel, AiLevelId } from '../../../src/data/aiHeroes';
 import { CLASS_IDS } from '../../../src/data/classes/index';
 import { bossesOfWave, loadFoe } from '../../../src/entities/bosses';
 import { HeroBrain } from '../../../src/entities/heroBrain';
 import { Vec3 } from '../../../src/engine/api/index.ts';
+import { setLogSink } from '../../../src/combat/damage';
 import { mulberry } from '../../../src/util';
 import type { BiomeId } from '../../../src/data/biomes';
 import type { Item } from '../../../src/types';
@@ -53,13 +54,19 @@ export interface Bout {
   /** the share of its Health (its guards' or twin's with it) he took */
   taken: number;
   draughts: number;
+  /** the Health he took from any foe by the skill that took it, and what he lost by the foe and attack that took it */
+  dealt: Record<string, number>;
+  hurt: Record<string, number>;
+  /** how far off the boss stood, on the middle of the bout's frames (m), and the most Health he has */
+  far: number;
+  most: number;
 }
 
-export async function bout(stage: MortalStage, { biome, wave }: BossWave, level: AiLevelId, round: Round): Promise<Bout> {
+export async function bout(stage: MortalStage, { biome, wave }: BossWave, played: AiLevel, round: Round): Promise<Bout> {
   await Promise.all(bossesOfWave(biome, wave).map(loadFoe));
   stage.holdHealth(true);
   const hero = await stage.begin();
-  const brain = new HeroBrain(hero, AI_LEVELS[level], mulberry(round.seed));
+  const brain = new HeroBrain(hero, played, mulberry(round.seed));
   let draughts = 0;
   hero.driveBy({
     keys: brain.keys,
@@ -83,15 +90,36 @@ export async function bout(stage: MortalStage, { biome, wave }: BossWave, level:
   });
   await stage.until(() => foes.every((foe) => !foe.spawning), 600, `the ${boss.short} never rose`);
   stage.holdHealth(false);
+  const dealt: Record<string, number> = {};
+  const hurt: Record<string, number> = {};
+  setLogSink((hit) => {
+    const [sums, by, amount] = hit.dealt ? [dealt, hit.skill?.impl ?? 'other', hit.amount]
+      : [hurt, `${hit.by?.foe?.type ?? ''} ${hit.by?.attack ?? 'other'}`.trim(), hit.r.taken];
+    sums[by] = (sums[by] ?? 0) + amount;
+  });
+  const ranges: number[] = [];
   let seconds = 0;
   const over = (): boolean => !hero.active || foes.every((foe) => !foe.alive);
   while (seconds < BOUT.seconds && !over()) {
     await stage.step(1, () => brain.frame(FRAME_SECONDS), () => undefined);
     seconds += FRAME_SECONDS;
+    ranges.push(Math.hypot(foes[0].pos.x - hero.pos.x, foes[0].pos.z - hero.pos.z));
   }
   const whole = foes.reduce((sum, foe) => sum + foe.maxLife, 0);
   const left = foes.reduce((sum, foe) => sum + (foe.alive ? foe.life : 0), 0);
-  const made = { felled: foes.every((foe) => !foe.alive), fell: !hero.active, seconds, taken: 1 - left / whole, draughts };
+  setLogSink(null);
+  const far = ranges.sort((a, b) => a - b)[Math.floor(ranges.length / 2)] ?? 0;
+  const made: Bout = {
+    felled: foes.every((foe) => !foe.alive),
+    fell: !hero.active,
+    seconds,
+    taken: 1 - left / whole,
+    draughts,
+    dealt,
+    hurt,
+    far,
+    most: hero.stats.maxLife,
+  };
   brain.letAll();
   hero.bot = null;
   stage.holdHealth(true);
@@ -105,4 +133,21 @@ export function boutsSaid(bouts: Bout[]): string {
   const fell = bouts.filter((one) => one.fell).length;
   return `felled it ${felled} of ${bouts.length}, fell ${fell}; ${mean((one) => one.seconds).toFixed(0)} s, `
     + `took ${Math.round(mean((one) => one.taken) * 100)}% of its Health, ${mean((one) => one.draughts).toFixed(1)} draughts`;
+}
+
+/** What a hero dealt a second by each skill in his bouts, and lost by each foe's attack, the most first. */
+export function boutsDetailed(bouts: Bout[]): string {
+  const seconds = bouts.reduce((sum, one) => sum + one.seconds, 0) || 1;
+  const eachSecond = (part: 'dealt' | 'hurt'): string => {
+    const sums = new Map<string, number>();
+    for (const one of bouts) {
+      for (const [by, amount] of Object.entries(one[part])) sums.set(by, (sums.get(by) ?? 0) + amount);
+    }
+    const most = [...sums].sort((a, b) => b[1] - a[1]).slice(0, 7);
+    return most.map(([by, amount]) => `${by} ${(amount / seconds).toFixed(0)}`).join(', ');
+  };
+  const far = bouts.reduce((sum, one) => sum + one.far, 0) / bouts.length;
+  const most = bouts.reduce((sum, one) => sum + one.most, 0) / bouts.length;
+  return `dealt a second: ${eachSecond('dealt')}; lost a second of ${most.toFixed(0)}: ${eachSecond('hurt')}; `
+    + `${far.toFixed(1)} m off`;
 }

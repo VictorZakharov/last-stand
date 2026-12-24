@@ -2,6 +2,7 @@
 // are near or in a line, the crowd on him, and a blow he sees coming.
 import { G } from '../state';
 import { AI_HERO } from '../data/aiHeroes';
+import { BOSS_AI } from '../data/enemies';
 import type { Body } from '../combat/blowReach';
 import type { Enemy } from './enemy';
 import type { Player } from './player';
@@ -12,11 +13,32 @@ export interface Spot { x: number; z: number }
 /** Whether a hero fights `e` at all: alive, and no stand-in, ally or training dummy. */
 export const fightable = (e: Enemy): boolean => e.alive && !e.standIn && !e.ally && !e.def.dummy;
 
+/** What a foe is worth to an area or a beam, in foes: a boss stands alone, but has a crowd's Health. */
+const worthOf = (e: Enemy): number => (e.boss ? AI_HERO.bossWorth : 1);
+
+/** What an area of `radius` put down at `at` is worth: the foes it takes, a boss as `worthOf` has it. */
+export function areaWorth(at: Spot, radius: number): number {
+  let worth = 0;
+  for (const e of G.enemies) {
+    if (fightable(e) && Math.hypot(e.pos.x - at.x, e.pos.z - at.z) <= radius + e.radius) worth += worthOf(e);
+  }
+  return worth;
+}
+
 /** The foes an area of `radius` put down at `at` takes. */
 export function foesRound(at: Spot, radius: number): number {
   const within = (e: Enemy): boolean => Math.hypot(e.pos.x - at.x, e.pos.z - at.z) <= radius + e.radius;
   return G.enemies.filter((e) => fightable(e) && within(e)).length;
 }
+
+/** How far off a foe shoots a hero (m; 0: it doesn't). A boss of a blow's reach may loose volleys past it. */
+function shotsReachOf({ def }: Enemy): number {
+  if (def.range > AI_HERO.swingReach && !(def.projectile && def.ai === 'boss')) return def.range;
+  return def.projectile ? BOSS_AI.volleyReach : 0;
+}
+
+/** Whether a foe is a boss who looses volleys at a hero out of its slam's reach. */
+export const volleysAfar = (e: Enemy): boolean => e.def.ai === 'boss' && !!e.def.projectile;
 
 export class HeroSight {
   constructor(private readonly hero: Player) {}
@@ -49,35 +71,55 @@ export class HeroSight {
     return least;
   }
 
+  /** Whether a foe is too near a ranged hero: within `AI_HERO.tooNear`, or for a boss he fights from its slam's reach
+   *  (`close`), `AI_HERO.slammer.tooNear`. */
+  crowded(close: boolean): boolean {
+    return G.enemies.some((e) => fightable(e)
+      && this.distanceTo(e) < (close && volleysAfar(e) ? AI_HERO.slammer.tooNear : AI_HERO.tooNear));
+  }
+
+  /** The way out of a slam's marked ring he stands in, or on the edge of (none: he's in none). */
+  ringOn(): Spot | null {
+    const { pos, radius } = this.hero;
+    for (const e of G.enemies) {
+      const slam = e.action;
+      if (!fightable(e) || slam?.name !== 'slam' || !e.def.slamRadius || slam.t > e.def.windup) continue;
+      const far = this.distanceTo(e) || 1;
+      if (far > e.def.slamRadius + radius + AI_HERO.slammer.clear) continue;
+      return { x: (pos.x - e.pos.x) / far, z: (pos.z - e.pos.z) / far };
+    }
+    return null;
+  }
+
   foesWithin(m: number): number {
     let n = 0;
     for (const e of G.enemies) if (fightable(e) && this.distanceTo(e) < m) n++;
     return n;
   }
 
-  /** The foes a beam from him at `foe` passes through, `long` m of it, `half` m either side of its middle. */
-  foesInLine(foe: Enemy, long: number, half: number): number {
+  /** What a beam from him at `foe` is worth, `long` m of it, `half` m either side of its middle: the foes it passes
+   *  through, a boss as `worthOf` has it. */
+  lineWorth(foe: Enemy, long: number, half: number): number {
     const p = this.hero;
     const far = this.distanceTo(foe) || 1;
     const wayX = (foe.pos.x - p.pos.x) / far;
     const wayZ = (foe.pos.z - p.pos.z) / far;
-    let count = 0;
+    let worth = 0;
     for (const e of G.enemies) {
       if (!fightable(e)) continue;
       const dx = e.pos.x - p.pos.x;
       const dz = e.pos.z - p.pos.z;
       const along = dx * wayX + dz * wayZ;
       if (along < 0 || along > long + e.radius) continue;
-      if (Math.abs(dx * wayZ - dz * wayX) < half + e.radius) count++;
+      if (Math.abs(dx * wayZ - dz * wayX) < half + e.radius) worth += worthOf(e);
     }
-    return count;
+    return worth;
   }
 
   /** Whether a foe who shoots has him in its reach. */
   inShotsReach(): boolean {
     for (const e of G.enemies) {
-      if (!e.alive || e.standIn || e.ally || e.def.dummy || e.def.range <= AI_HERO.swingReach) continue;
-      if (this.distanceTo(e) <= e.def.range) return true;
+      if (fightable(e) && this.distanceTo(e) <= shotsReachOf(e)) return true;
     }
     return false;
   }
