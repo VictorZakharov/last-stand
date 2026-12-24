@@ -1,0 +1,1 @@
+Cloud saves no longer stop syncing once your heroes' bags are full
