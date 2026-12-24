@@ -122,10 +122,10 @@ import { onHeroWrittenElsewhere } from './loot/heroElsewhere';
 import { enterPhoto, initPhoto, photoAllowed, photoFrame, photoKeys, photoOn } from './ui/photo';
 import { landscapeOnly } from './ui/landscape';
 import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSelectKeys, heroSelectShift, heroSelectSlotSwitched, placeChoice } from './ui/heroSelect';
-import { hallHeroes, hallOpen, hallReady, prepareDaisBehind, queueHallBehind, slowRowStood, takeSpareHero,
+import { daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, queueHallBehind, slowRowStood, takeSpareHero,
   updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
-import { behindBudget, buildBehind, buildingBehind, buildingSoon, noteFrameRoom } from './game/behind';
+import { behindBudget, buildBehind, buildingSoon, noteFrameRoom } from './game/behind';
 import { builtInSlices } from './entities/models/steps';
 import { hideTooltip } from './ui/tooltip';
 import { initUIScale } from './ui/scale';
@@ -153,7 +153,7 @@ import { initNetHud } from './ui/netHud';
 import { drawBattleLog, initBattleLog } from './ui/battleLog';
 import { initAltCursor, updateAltCursor } from './ui/altCursor';
 import {
-  compileBodyMaterials, compileTheBiome, compileTheLobby, queueHeroesBehind, sceneAhead,
+  compileBodyMaterials, compileTheBiome, compileTheLobby, sceneAhead,
   warmAfterReveal, warmLobby,
 } from './game/warmup';
 import { syncHeroesAsOne } from './entities/models/heroAsOne';
@@ -247,8 +247,8 @@ async function boot() {
   // (coarse at Very low's detail: a hand is 12,500 triangles otherwise, whatever the level)
   const detail = heroDetailAtBoot();
   const hands = preloadHands(detail <= COARSE_HANDS_UNDER);
-  // A saved hero only needs one head. On a first visit the hall needs the full row.
-  if (returning) void openingHeads(detail);
+  // A saved hero's own head first, then the two he finds in the hall. On a first visit the hall needs the full row.
+  if (returning) void openingHeads(detail).then(() => preloadHeads(detail));
   const headsIdle = !returning && navigator.hardwareConcurrency >= 16 && typeof requestIdleCallback === 'function'
     ? requestIdleCallback(deadline => { if (deadline.timeRemaining() >= 3) void openingHeads(detail); })
     : undefined;
@@ -369,15 +369,14 @@ async function boot() {
   G.profile = profile;
   G.player = new Player(profile.classId, profile.equipped, true, model, look);
   G.players = [G.player];
-  // A new player's selection models upload all their meshes, including hidden gear.
-  // Give the real row the frames between menu layouts and shader submissions.
+  // A new player's selection models upload all their meshes, including hidden gear, and a return finds the other two
+  // heroes standing in the hall: built in the village's frames instead, they weren't there yet as he ran in, or cost
+  // those frames half their rate. Give the real row the frames between menu layouts and shader submissions.
   let rowFrame: number | undefined;
-  if (!returning) {
-    const buildRow = (): void => {
-      if (prepareDaisBehind(6, true)) rowFrame = requestAnimationFrame(buildRow);
-    };
-    rowFrame = requestAnimationFrame(buildRow);
-  }
+  const buildRow = (): void => {
+    if (prepareDaisBehind(returning ? 12 : 6, !returning)) rowFrame = requestAnimationFrame(buildRow);
+  };
+  rowFrame = requestAnimationFrame(buildRow);
   // (a frame painted between the boot's long pieces, so the loading screen moves on)
   await painted();
   layOutMapAhead('flat');
@@ -569,8 +568,9 @@ async function boot() {
   // (one full frame compiles the post-processing passes (bloom, grade...); drawn again until none of the pipelines
   // it draws with is still compiling, so the lobby is never shown with its ground left out: `sceneReady`)
   await prepareFirstScene();
-  if (rowFrame !== undefined) cancelAnimationFrame(rowFrame);
   if (firstVisit) {
+    // (the hall takes the row over)
+    if (rowFrame !== undefined) cancelAnimationFrame(rowFrame);
     await hallOverTheVillage();
     await painted();
   }
@@ -593,6 +593,7 @@ async function boot() {
   const invitation = launchRoom ? await launchRoom : null;
   // (where frames are slow, the hall's other two heroes too, 6 s at the most: `slowRowStood`)
   if (firstVisit) await slowRowStood(6000);
+  if (rowFrame !== undefined) cancelAnimationFrame(rowFrame);
   loadingDone(() => {
     revealed = true;
     if (bankKeeper) void openKeptBanks(bankKeeper, () => void saveProfile(G.profile), giveOwed);
@@ -1713,11 +1714,8 @@ function checkRunOver() {
 
 /** Set up at most one Hall profile in a live frame. Its cost is part of the build budget. */
 function queueLobbyWork(): void {
-  // The all-gear models are shader samples. Put the actual plinths and playable
-  // heroes first. An early request can still build the samples in slices.
   queueHallBehind('one');
   queueFurnitureAhead();
-  if (!buildingBehind()) queueHeroesBehind();
 }
 
 // Repeated missed refreshes inflate the measured interval. Reserve the next
@@ -1809,7 +1807,7 @@ function update(dt: number, draw = true): void {
     // once the lobby's warm-ups behind it are done, not on top of them. Let the lobby settle first, then build in the
     // room its frames leave, `behindBudget`, so background slices don't push 144 Hz frames past 6.9 ms; a fight whose
     // portal he walks up to is built beside the warm-ups: they wait on compiles he'd be at the portal before)
-    if (G.mode === 'menu' && !hallOpen() && (!isWarming() || buildingSoon()) && G.time >= 2.5) {
+    if (G.mode === 'menu' && !hallOpen() && (buildingSoon() || !isWarming() && !daisBuilding()) && G.time >= 2.5) {
       buildInSpareTime();
     }
   }

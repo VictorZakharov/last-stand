@@ -23,7 +23,7 @@ import { coarseIndex } from '../entities/models/shadowDetail';
 import { applyShadowDetail, endHallQuality, qualityLevel } from '../core/quality';
 import type { QualityLevel } from '../data/quality';
 import type { Profile } from '../types';
-import { BEHIND, behindBudget, buildLater, buildOnly, finishNow, finishInSlices, queued } from './behind';
+import { BEHIND, buildLater, buildOnly, finishNow, finishInSlices, queued } from './behind';
 import { RowPace } from './rowSlices';
 import { approach, heroShare, isWarm, needShare, want, warmed, warmingRuns, type Progress } from './warm';
 import { preloadHeads } from '../entities/models/head';
@@ -119,10 +119,14 @@ export interface HallSlot {
   profile: Profile;
   hero?: HallHero;
   progress: number;
+  /** his playable copy is built too, so he can be chosen without a held frame */
+  playable: boolean;
 }
 let slots: HallSlot[] = [];
 export const hallSlots = (): readonly HallSlot[] => slots;
-export const hallReady = (): boolean => slots.every(slot => !!slot.hero);
+export const hallReady = (): boolean => slots.every(slot => slot.playable);
+/** Whether `slot`'s hero can be chosen at once. */
+export const hallPlayable = (slot: HallSlot): boolean => slot.playable && hallProgress(slot) === 1;
 export const hallProgress = (slot: HallSlot): number => slot.hero
   ? heroShare(CLASSES[slot.id].model) : Math.max(slot.progress, 0.1 * needShare('heroes'));
 /** each class's hero as the hall last built him, kept out of the scene while it's down, and the gear he wears: built
@@ -159,7 +163,11 @@ const reduced = (): boolean => reducedMotion?.matches ?? false;
 /** the other classes' heroes standing on the plinths in the village's hall (`standHeroes`), each on his class's */
 let standing: Player[] = [];
 
-const nextDisplay = (): string | undefined => CLASS_IDS.find(id => id !== G.profile.classId && !kept.has(id));
+/** The next hero to build for the hall: the other classes' for its plinths, then with `own` the current class's, whom
+ *  only the selection screen shows. */
+const nextDisplay = (own = false): string | undefined =>
+  CLASS_IDS.find(id => id !== G.profile.classId && !kept.has(id))
+  ?? (own && !kept.has(G.profile.classId) ? G.profile.classId : undefined);
 
 /** Uploads and merge slots yield after just a few meshes. Allow many cheap pieces in one slice. */
 function displaySlice(id: string, ms: number): void {
@@ -174,17 +182,30 @@ export function prepareDaisBehind(ms: number, firstVisit = false): boolean {
   return !!id;
 }
 
-let displayWanted = false;
-export const daisWaiting = (): boolean => displayWanted && isWarm('partners') && !isWarm('heroes');
+/** the pace of the heroes built in the village's frames */
+const daisPace = new RowPace();
+/** what the last slices took past their share (ms), paid back by the frames after: a hero's piece can take 10 to 20 ms
+ *  where a 144 Hz frame's share is 1.5, and one every frame held the village's first seconds at 65 FPS */
+let daisOwed = 0;
 
-/** Give the next display one slice on the approach, even when the doorway is out of view. Its meshes and
- *  merged slots go to the engine as it builds. Once the partner warm-up finishes, buildHallAhead takes
- *  over the remaining jobs. Never take one out of its hands or wait for every effect to finish compiling. */
-export function prepareDais(near: boolean): void {
-  const id = near && nextDisplay();
-  displayWanted = !!id;
-  if (!id || isWarm('partners') || hallOpen() || loadingRow || leaving.length) return;
-  displaySlice(id, behindBudget());
+/** Whether a hero for the village's plinths is still being built: the queue behind the lobby waits for him. */
+export const daisBuilding = (): boolean => !!nextDisplay();
+
+/** The next hero for the village's hall given his slice of this frame, `dt` s after the last, wherever the player is:
+ *  a run from the square to the hall takes 6 s, and begun only at its door, at what a busy frame leaves over, the
+ *  heroes stood 12 to 14 s after he set out. `near` the door the current class's follows, for the selection screen. */
+export function prepareDais(near: boolean, dt: number): void {
+  if (hallOpen() || loadingRow || leaving.length) return;
+  const id = nextDisplay(near);
+  if (!id) return;
+  daisPace.waited(dt * 1000, { focused: true, covered: false, booting: false });
+  if (daisOwed > 0) {
+    daisOwed -= daisPace.sliceMs;
+    return;
+  }
+  const from = perfClock.now();
+  displaySlice(id, daisPace.sliceMs);
+  daisOwed = Math.max(0, perfClock.now() - from - daisPace.sliceMs);
 }
 
 /** the objects of each standing hero whose matrices are held as they are (`holdStill`) */
@@ -270,7 +291,7 @@ export const hallPlinth = (i: number): Vec3 => {
  * starter gear, kept for it if it's chosen). The camera is there at once (it flew in from the lobby's view: from play,
  * "remove the effect when entering hero hall, just show heroes immediately").
  */
-export function openHall(focusId: string, step?: () => Promise<void>): void {
+export function openHall(focusId: string, step?: () => Promise<void>, eager = false): void {
   atRest = new WeakSet();
   if (hallOpen()) return;
   // A slot switch or a quick return reuses the same row. heroIn retires any replaced copies.
@@ -282,14 +303,16 @@ export function openHall(focusId: string, step?: () => Promise<void>): void {
   G.player.show(false);
   hidePartners();
   G.arena.showHall(true);
-  slots = CLASS_IDS.map(id => ({ id, profile: profileOf(id), progress: 0 }));
+  slots = CLASS_IDS.map(id => ({ id, profile: profileOf(id), progress: 0, playable: !step }));
   for (const slot of slots) {
-    if (!step || (isWarm('heroes') && prepared(slot))) standInHall(slot);
+    if (step && !(isWarm('heroes') && displayed(slot))) continue;
+    standInHall(slot);
+    slot.playable ||= hasSpare(slot);
   }
   opened = G.time;
   lights = [flash({ ...KEY, life: 1, hold: Infinity }), flash({ ...RIM, life: 1, hold: Infinity })];
   focusHall(Math.max(0, CLASS_IDS.indexOf(focusId)), true);
-  if (step) startRow(step);
+  if (step) startRow(step, eager);
 }
 
 function standInHall(slot: HallSlot): void {
@@ -336,6 +359,7 @@ export function standHeroes(on: boolean, dt: number, still = false): void {
       player.heroAsOne.muteShadows(true);
       G.scene.add(player.obj);
       standing.push(player);
+      performance.mark('hero on the dais ' + id);
     }
   }
   // (posed in turn, one a frame, each with the time since his last pose: posed every frame, the two heroes on the
@@ -472,7 +496,7 @@ const needsSpare = (id: string): boolean =>
 
 /** Each completed slice advances the bar. A hero's piece count varies with gear and detail, so estimate
  *  halfway after ten slices and leave the end of the interval for the actual completion. */
-export function heroBuildStep(step: () => Promise<void>, progress: Progress, i: number, count: number): () => Promise<void> {
+function heroBuildStep(step: () => Promise<void>, progress: Progress, i: number, count: number): () => Promise<void> {
   let slices = 0;
   return () => {
     slices++;
@@ -481,42 +505,20 @@ export function heroBuildStep(step: () => Promise<void>, progress: Progress, i: 
   };
 }
 
-/**
- * Each class's hero the hall would show built ahead of its opening, out of the scene, a hero after each `step`, where
- * none is kept in the gear he'd wear: built in the opening's task, the three held its first frame 290 to 400 ms on
- * the owner's PC (trace FD2V-NB48). Called under the heroes' loading bar (game/warmup.ts), so the opening finds them
- * kept; a hall already open (a first visit's) builds its own. `ms` of a build before each `step` (`builtInSlices`).
- */
-export async function buildHallAhead(step: () => Promise<void>, ms?: SliceMs, progress?: Progress): Promise<void> {
-  // Also called by shader warm-up, outside prepareHeroSelection: don't let the frame queue duplicate jobs
-  // while a sliced build has temporarily taken its job out of the background queue.
-  warmingRuns(true);
-  try {
-    // The player's own plinth is empty until the selection screen opens.
-    const order = [...CLASS_IDS.filter(id => id !== G.profile.classId), G.profile.classId];
-    for (const [i, id] of order.entries()) {
-      if (hallOpen()) return;
-      const profile = profileOf(id);
-      if (!shownInGear(id, profile)) {
-        const pause = progress ? heroBuildStep(step, progress, i, CLASS_IDS.length) : step;
-        await pause();
-        if (hallOpen()) return;
-        await buildDisplay(id, profile, pause, ms);
-      }
-      progress?.((i + 1) / CLASS_IDS.length);
-    }
-  } finally { warmingRuns(false); }
-}
-
 function shownInGear(id: string, profile: Profile): boolean {
   const shown = kept.get(id);
   return shown?.gear === gearOf(profile) && inItsLook(shown.player, profile);
 }
 
-function prepared({ id, profile }: HallSlot): boolean {
+/** Whether `slot`'s hero is built as he'd stand in the hall. */
+const displayed = ({ id, profile }: HallSlot): boolean =>
+  shownInGear(id, profile) && stillSince.has(kept.get(id)!.player);
+
+/** Whether `slot`'s playable copy is built, or the lobby's own hero is it. */
+function hasSpare({ id, profile }: HallSlot): boolean {
+  if (!needsSpare(id)) return true;
   const spare = spares.get(id);
-  return shownInGear(id, profile) && stillSince.has(kept.get(id)!.player)
-    && (!needsSpare(id) || (spare?.gear === gearOf(profile) && inItsLook(spare.player, profile)));
+  return spare?.gear === gearOf(profile) && inItsLook(spare.player, profile);
 }
 
 async function buildDisplay(id: string, profile: Profile, pause: () => Promise<void>, ms?: SliceMs): Promise<void> {
@@ -548,13 +550,13 @@ export async function slowRowStood(mostMs: number): Promise<void> {
   pace.unhurried();
 }
 
-function startRow(frame: () => Promise<void>): void {
+function startRow(frame: () => Promise<void>, eager: boolean): void {
   approach('heroes');
   want('heroes');
   const row = slots;
   // The focused hero first, then the others a share of each frame. Asked once a frame: a build asks after each of
   // its thousand pieces.
-  const pace = new RowPace();
+  const pace = new RowPace(eager);
   rowPace = pace;
   const step = async (): Promise<void> => {
     const from = perfClock.now();
@@ -572,13 +574,16 @@ function startRow(frame: () => Promise<void>): void {
       // A simplifier may have returned fresh shadow indices since these heroes were cached.
       for (const slot of row) {
         if (row !== slots) return;
-        if (slot.hero) await prepareSpareHero(slot.id, step);
+        if (slot.hero && slot.playable) await prepareSpareHero(slot.id, step);
       }
-      while (row === slots && !hallReady()) {
-        const slot = !row[focus].hero ? row[focus] : row.find(s => !s.hero)!;
+      const inFocusFirst = (left: (slot: HallSlot) => boolean): HallSlot | undefined =>
+        left(row[focus]) ? row[focus] : row.find(left);
+      for (;;) {
+        const slot = inFocusFirst(s => !s.hero);
+        if (!slot) break;
         const { id, profile } = slot;
         const progress = (s: number) => { slot.progress = 0.1 + 0.9 * s; };
-        const pause = heroBuildStep(step, progress, 0, 2);
+        const pause = heroBuildStep(step, progress, 0, 1);
         await pause();
         if (row !== slots) return;
         if (!shownInGear(id, profile)) await buildDisplay(id, profile, pause, rowSlice);
@@ -588,11 +593,17 @@ function startRow(frame: () => Promise<void>): void {
           await builtInSlices(restingSteps(player, hallPlinth(row.indexOf(slot)), ROW.facing), pause, rowSlice);
         }
         if (row !== slots) return;
-        progress(0.5);
-        await prepareSpareHero(id, heroBuildStep(step, progress, 1, 2), rowSlice);
-        if (row !== slots) return;
         standInHall(slot);
-        performance.mark('hero ready ' + CLASSES[id].model);
+        performance.mark('hero stands ' + CLASSES[id].model);
+      }
+      // (their playable copies once all three can be looked at: a choice made before its own is built waits for it)
+      for (;;) {
+        const slot = inFocusFirst(s => !s.playable);
+        if (!slot) break;
+        await prepareSpareHero(slot.id, step, rowSlice);
+        if (row !== slots) return;
+        slot.playable = true;
+        performance.mark('hero ready ' + CLASSES[slot.id].model);
       }
     } finally { loadingRow = false; warmingRuns(false); }
   });
@@ -780,6 +791,7 @@ function keepHero(id: string, profile: Profile, player: Player): NonNullable<Ret
   const hero = { player, gear: gearOf(profile), profile, slot: saveSlot(), level: qualityLevel() };
   player.quiet = true;
   kept.set(id, hero);
+  performance.mark('hero built ' + id);
   return hero;
 }
 

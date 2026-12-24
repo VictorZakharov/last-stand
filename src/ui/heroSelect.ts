@@ -14,7 +14,7 @@ import { spendPress, wasPressed } from '../core/input';
 import { sfx } from '../core/audio';
 import { outline } from './overlay/outline';
 import { openHall, closeHall, dragHall, dropHall, focusHall, frameHall, hallAlong, hallFocus, hallSlots,
-  hallPlinth, hallProgress, hallOpen, type HallSlot } from '../game/hall';
+  hallPlinth, hallPlayable, hallProgress, hallOpen, type HallSlot } from '../game/hall';
 import { placeSilhouette } from './heroProgress';
 import { makeSkillSlot } from './hud';
 import { hideTooltip } from './tooltip';
@@ -187,8 +187,9 @@ function chooseLabel(): void {
   const cls = CLASSES[id];
   const share = hallProgress(slot);
   const button = chooseEl();
-  const cold = share < 1;
-  const queued = cold && pendingChoice === slot;
+  // (a hero who stands reads as one to play: a choice made before his playable copy is built waits for it, and says so)
+  const queued = pendingChoice === slot && !hallPlayable(slot);
+  const cold = share < 1 || queued;
   if (button.classList.contains('cold') !== cold) button.classList.toggle('cold', cold);
   if (button.classList.contains('queued') !== queued) button.classList.toggle('queued', queued);
   // (in the colour of the hero it stands on, as his name below is: from play, "match color of label on hero on hover
@@ -241,7 +242,7 @@ export function openHeroSelect(focusId: string, firstVisit = false, step?: () =>
   if (heroSelectOpen()) return;
   first = firstVisit;
   hideTooltip();
-  openHall(focusId, step);
+  openHall(focusId, step, !firstVisit);
   const box = $('#heroes');
   box.classList.toggle('first', first);
   $('.hs-slot').textContent = `Save slot ${saveSlot()}`;
@@ -366,13 +367,13 @@ export function placeChoice(): void {
     const namesAt = shownBox(tabsEl()).top;
     for (const [i, slot] of hallSlots().entries()) {
       const share = hallProgress(slot);
-      if (share < 1) filling = true;
+      if (!hallPlayable(slot)) filling = true;
       placeSilhouette(slot.id, share, share < 1 ? onScreen(i) : null, namesAt);
     }
     const current = hallSlots()[hallFocus()];
     if (current.hero && current.hero !== displayed) showDetails(current);
     readied();
-    if (pendingChoice === current && hallProgress(current) === 1) {
+    if (pendingChoice === current && hallPlayable(current)) {
       pendingChoice = undefined;
       if (!G.paused && !G.menuOpen && !savesOpen()) { choose(); return; }
     }
@@ -439,7 +440,7 @@ function showDetails(slot: HallSlot): void {
 function choose(): void {
   if (!hallOpen()) return;
   const slot = hallSlots()[hallFocus()], { id, profile } = slot;
-  if (hallProgress(slot) < 1) {
+  if (!hallPlayable(slot)) {
     pendingChoice = slot;
     filling = true;
     chooseLabel();
