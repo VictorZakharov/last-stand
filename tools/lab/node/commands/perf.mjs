@@ -36,8 +36,8 @@ export default {
   options: {
     biome: {
       kind: 'choice',
-      choices: ['crypt', 'forest'],
-      usage: 'crypt|forest',
+      choices: ['crypt', 'desert', 'forest'],
+      usage: 'crypt|desert|forest',
       help: 'the biome (forest by default)',
     },
     coming: {

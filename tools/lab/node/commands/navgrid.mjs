@@ -14,9 +14,9 @@ export default {
     biomes: {
       kind: 'list',
       usage: 'a,b',
-      choices: ['crypt', 'forest'],
-      default: 'crypt,forest',
-      help: 'the biomes: crypt, forest',
+      choices: ['crypt', 'desert', 'forest'],
+      default: 'crypt,desert,forest',
+      help: 'the biomes: crypt, desert, forest',
     },
     canary: { kind: 'switch', help: 'a gone prop\'s cells left as they were: it must be found' },
     ...COMMON_OPTIONS,

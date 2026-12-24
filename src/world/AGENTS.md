@@ -81,6 +81,7 @@ See [Trials and skill notes](../../docs/agents/trials-modules.md#rooms-and-ruins
   colour times its glow map, never its vertices', so a facet's uv picks a step of a 16 by 1 grey ramp
   (`emissiveMap`, shared). Glowing even over the stone, as the lathed ones did at 0.28, is what read as sweets. One
   material a tint (`GemMaterials`), 80 to 96 triangles a stone where a lathe's was 64. `lab odogems` reads each.
+- `desert.ts`, `desertGate.ts`, `desertProps.ts`: Sunscour, and its temporary portal in the village: read [the desert](../../docs/agents/desert.md) first.
 - `destructible.ts`, `risenGraves.ts`: the breakable props (what tramples them, the yard's fence) and the Ossuary Cantor's risen gravestones: read [`docs/agents/props.md`](../../docs/agents/props.md) before changing one.
 - `door.ts`, `doorFaces.ts`, `doorGlow.ts`, `doorIron.ts`, `doorKit.ts`, `doorLook.ts`: the houses' doors, both faces, each house's style, their own look and their glow near the hero: read [`docs/agents/doors.md`](../../docs/agents/doors.md) before changing a door (what shone through or off it, what each part costs, `lab doors`).
 - `foeEngraving.ts`, `foePlate.ts`, `plateShown.ts`: the library's bestiary plate (#964), engraved from the

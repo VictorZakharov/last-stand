@@ -39,6 +39,7 @@
 .vm-name.beside::after { left: auto; right: 100%; top: 50%; translate: 0 -50%; border-top-color: transparent; border-right-color: rgba(58, 42, 26, .7); }
 .vm-name:hover, .vm-name:focus-visible { background: #fff3d6; color: #1a0f04; }
 .vm-name[data-biome="crypt"] { color: #5a1f86; }
+.vm-name[data-biome="desert"] { color: #8a4a10; }
 .vm-name[data-biome="forest"] { color: #1f6a32; }
 /* a house walked into: a house before its name, in a hearth's brown */
 .vm-name[data-use="enter"] { display: inline-flex; align-items: center; gap: ui(4px); color: #7a3412; }

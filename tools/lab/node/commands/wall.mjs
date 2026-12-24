@@ -14,9 +14,9 @@ export default {
     biomes: {
       kind: 'list',
       usage: 'a,b',
-      choices: ['crypt', 'forest'],
-      default: 'crypt,forest',
-      help: 'the biomes: crypt, forest',
+      choices: ['crypt', 'desert', 'forest'],
+      default: 'crypt,desert,forest',
+      help: 'the biomes: crypt, desert, forest',
     },
     angles: { kind: 'number', usage: 'n', help: 'the angles round the ring he walks out at (48 by default)' },
     canary: { kind: 'switch', help: 'the first angle\'s gap read a metre short of where he stopped: it must be seen' },

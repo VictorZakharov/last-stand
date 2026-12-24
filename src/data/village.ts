@@ -158,12 +158,21 @@ export const GAP_HALF = 4.2;
  *  its portal stands along it (m out from the gap) facing back into the village. */
 export interface Entrance { gap: Spot; out: Spot; portalOut: number }
 const unit = (x: number, z: number): Spot => [x / Math.hypot(x, z), z / Math.hypot(x, z)];
-export const ENTRANCES: Record<BiomeId, Entrance> = {
+/** the battlegrounds with a way out of their own through the palisade (the desert's portal stands in the village:
+ *  `DESERT_PORTAL`) */
+export type WayId = Exclude<BiomeId, 'desert'>;
+export const ENTRANCES: Record<WayId, Entrance> = {
   // down into the crypt: a walled court, the portal at its far end before the crypt's sunken door
   crypt: { gap: grown([24.5, -14]), out: unit(0.85, -0.53), portalOut: 5.2 },
   // into the Thornwood: a path into a grove, the portal between two of its roots
   forest: { gap: grown([-24.3, 13.2]), out: unit(-0.85, 0.53), portalOut: 6.5 },
 };
+export const WAY_IDS = Object.keys(ENTRANCES) as WayId[];
+
+/** The Sunscour's portal, for now: free standing on the open grass at the village's south end, facing the square (rad
+ *  about y: 0 faces +z). Its object is data/places/desertPortal.ts, its gate world/places/desertPortal.ts; its way in is
+ *  to change (from the owner: "put a temp portal in village, but we will change its access later"). */
+export const DESERT_PORTAL = { x: 1.5, z: 31.2, facing: Math.PI };
 
 /** How far inside its gap a hero back through a way's portal comes out (m): at 3.3 m out of the portal, under its
  *  arch and between the gap's walls, the view from behind him looked down on the crypt's gate, the top half of the
@@ -171,14 +180,21 @@ export const ENTRANCES: Record<BiomeId, Entrance> = {
  *  to sanctuary"; `npm run lab -- village --only portalReturn`). */
 export const EXIT_IN = 3.8;
 
-/** Where a hero back through a way's portal comes out: inside its gap, facing into the village. */
+/** Where a hero back through a way's portal comes out: inside its gap, facing into the village (the desert's: before
+ *  its gate and facing it: the gate stands in the village, so facing away put the camera behind it, and its stone filled
+ *  the frame). */
 export function exitPlace(id: BiomeId): { x: number; z: number; facing: number } {
+  if (id === 'desert') {
+    const { x, z, facing } = DESERT_PORTAL;
+    return { x: x + Math.sin(facing) * EXIT_IN, z: z + Math.cos(facing) * EXIT_IN, facing: facing + Math.PI };
+  }
   const e = ENTRANCES[id];
   return { x: e.gap[0] - e.out[0] * EXIT_IN, z: e.gap[1] - e.out[1] * EXIT_IN, facing: portalPlace(id).facing };
 }
 
 /** Where a way out's portal stands, and the way it faces (rad about y: 0 faces +z): back along its way. */
 export function portalPlace(id: BiomeId): { x: number; z: number; facing: number } {
+  if (id === 'desert') return DESERT_PORTAL;
   const e = ENTRANCES[id];
   return {
     x: e.gap[0] + e.out[0] * e.portalOut, z: e.gap[1] + e.out[1] * e.portalOut,
@@ -286,7 +302,7 @@ export const PORTAL_NEAR = 30;
 export const PORTAL_AT = 12;
 
 /** The portals' objects: each before its way out's portal, used from in front of it. */
-function portalObject(id: BiomeId, name: string, verb: string): VillageObject {
+export function portalObject(id: BiomeId, name: string, verb: string): VillageObject {
   const p = portalPlace(id), front = [Math.sin(p.facing), Math.cos(p.facing)];
   return {
     id, use: 'portal', biome: id, at: [p.x, p.z], reach: 4.2, stand: [p.x + front[0] * 3.2, p.z + front[1] * 3.2],

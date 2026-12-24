@@ -336,8 +336,46 @@ const plain: Painter = (c, _m, o, px) => {
   solid(c, px, dome(c, PROP_LOOK.stone, r), round(r));
 };
 
+/** The Sunscour's cacti: a ribbed green trunk from above, its arms out either side. */
+const cactus: Painter = (c, _m, o, px) => {
+  const turn = seedAt(o)() * Math.PI;
+  for (const [x, z, r] of [[Math.cos(turn) * 0.5, Math.sin(turn) * 0.5, 0.2], [-Math.cos(turn) * 0.46, -Math.sin(turn) * 0.46, 0.18], [0, 0, 0.36]]) {
+    solid(c, px, dome(c, PROP_LOOK.cactus, r, x, z), round(r, x, z));
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      line(c, tone(PROP_LOOK.cactus, 0.6, 0.8), px * 0.5, x + Math.cos(a) * r * 0.35, z + Math.sin(a) * r * 0.35, x + Math.cos(a) * r, z + Math.sin(a) * r);
+    }
+  }
+};
+
+/** The Sunscour's storm glass: amber spikes fanned out from one foot, glowing. */
+const glass: Painter = (c, _m, o, px) => {
+  const rng = seedAt(o);
+  glow(c, 1.8, PROP_LOOK.glass, 0.7);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + rng() * 0.5, long = 0.45 + rng() * 0.35, half = 0.13;
+    const spike = polygon([
+      { x: Math.cos(a) * long, z: Math.sin(a) * long },
+      { x: -Math.sin(a) * half, z: Math.cos(a) * half }, { x: Math.sin(a) * half, z: -Math.cos(a) * half },
+    ]);
+    solid(c, px, tone(PROP_LOOK.glass, 0.8 + rng() * 0.5), spike);
+  }
+};
+
+/** A beast's ribs standing out of the sand: its spine, a pair of ribs either side at a time. */
+const ribs: Painter = (c, _m, _o, px) => {
+  const bone = tone(PROP_LOOK.bone, 1);
+  for (const [ink, wide] of [[PROP_LOOK.ink, 0.2 + px * 2], [bone, 0.2]] as const) {
+    line(c, ink, wide, -2.1, 0, 2.3, 0);
+    for (let i = 0; i < 6; i++) {
+      const x = -1.6 + i * 0.62, reach = 0.95 - Math.abs(i - 2.5) * 0.12;
+      for (const side of [-1, 1]) line(c, ink, wide * 0.7, x, 0, x - 0.16, side * reach);
+    }
+  }
+};
+
 const PAINTERS: Record<Exclude<PropMark['shape'], 'part'>, Painter> = {
-  beacon, bonfire, brazier, column, cross, deadTree, drum, grave, log, menhir, obelisk, rock, shaft, shroom, stump,
+  beacon, bonfire, brazier, cactus, column, cross, deadTree, drum, glass, grave, log, menhir, obelisk, ribs, rock, shaft, shroom, stump,
   tomb, tree,
 };
 

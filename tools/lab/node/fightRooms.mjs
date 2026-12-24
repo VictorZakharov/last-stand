@@ -32,7 +32,7 @@ export const TICK = 1 / 20;
 /** where the hero stands in a room (m): the arena's middle */
 const HERO_AT = [0, 0];
 /** the foes that walk up to a hero, of each battleground (what `cameNear` is judged on) */
-export const MELEE_FOE = { forest: 'thornling', crypt: 'husk' };
+export const MELEE_FOE = { forest: 'thornling', crypt: 'husk', desert: 'husk' };
 /** a room's worker's heap, capped as the server will cap it (MB): a room keeps some 35 MB, and its battleground's build
  *  makes some 100 of garbage. Uncapped, V8 kept what the build had used: the process held 178 MB a room, 54 capped,
  *  each room's step as quick. */

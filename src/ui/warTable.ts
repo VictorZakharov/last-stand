@@ -16,7 +16,7 @@ import { sfx } from '../core/audio';
 import { lobbyChoiceChanged, onLobbyRender, openPanels, selectedTrainingOpts, selectedWave, selectTraining } from './menus';
 import { showVillageCard, villageCardOf } from './villageCard';
 import type { WaveKnobs } from '../types';
-import { CHALLENGE_ICONS, MODE_ICONS, RULE_ICONS } from './warTableIcons';
+import { CHALLENGE_ICONS, MODE_ICONS, RULE_ICONS, TABLE_BIOMES } from './warTableIcons';
 import { fieldCrest, LAURELS } from './warTableArt';
 import { switchWarTab } from './warTableMotion';
 import { animateEmblem } from './warTableEmblems';
@@ -36,6 +36,8 @@ const $ = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = do
 villageUse('warTable', {
   use(o) {
     setWarChallenge(null);
+    // (come to from the Sunscour, which has no banner on its map: the first that has)
+    if (!TABLE_BIOMES.some((id) => id === G.arena.biome)) G.arena.setBiome(TABLE_BIOMES[0]);
     chooseWarTable(true);
     selectTraining(true);
     openPanels(null);

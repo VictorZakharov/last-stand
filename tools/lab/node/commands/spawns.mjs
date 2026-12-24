@@ -22,9 +22,9 @@ export default {
     biomes: {
       kind: 'list',
       usage: 'a,b',
-      choices: ['crypt', 'forest'],
-      default: 'crypt,forest',
-      help: 'the biomes: crypt, forest',
+      choices: ['crypt', 'desert', 'forest'],
+      default: 'crypt,desert,forest',
+      help: 'the biomes: crypt, desert, forest',
     },
     waves: {
       kind: 'number',

@@ -719,6 +719,44 @@ function soil(): PBRData {
   }, 1 / SOIL_CM);
 }
 
+/** how much ground a tile of the sand covers (m), its ripples along it, and a pixel of it (cm) */
+const SAND_TILE = 4;
+const SAND_RIPPLES = 30;
+const SAND_CM = SAND_TILE * 100 / 512;
+
+/**
+ * Wind-blown sand (`sand`; heights in cm): ripples some 13 cm apart, steep on their lee side, wandering and dying out
+ * over stretches the wind has smoothed, grains over them, and a thin scatter of grit 0.6 to 2 cm across.
+ */
+function sand(): PBRData {
+  const wander = makeFbm(83, 5, 3), calm = makeFbm(89, 6, 3), grain = makeFbm(97, 170, 2), stain = makeFbm(101, 10, 4);
+  const gritCells = 80;
+  const grit = makeScatter(103, gritCells, 0.06);
+  const size = SAND_TILE * 100 / gritCells;
+  return buildPBR(512, (u, v, o) => {
+    const phase = v * SAND_RIPPLES + u * 4 + wander(u, v) * 7;
+    const t = phase - Math.floor(phase);
+    // (up over most of its length, down its lee in the rest)
+    const crest = t < 0.72 ? smooth(t / 0.72) : 1 - smooth((t - 0.72) / 0.28);
+    const blown = smooth(clamp((calm(u, v) - 0.32) / 0.3, 0, 1));
+    const g0 = grain(u, v), s = stain(u, v);
+    let h = crest * blown * 1.5 + g0 * 0.3;
+    const k = 0.9 + g0 * 0.16 + (crest - 0.5) * blown * 0.09 + (s - 0.5) * 0.14;
+    let r = 0.72 * k, g = 0.555 * k, b = 0.365 * k, rough = 0.95;
+    const near = grit.near(u, v);
+    for (let j = 0; j < near.count; j++) {
+      const key = near.k[j], radius = 0.6 + grit.size[key] * 1.4;
+      const d = Math.hypot(near.dx[j] * size, near.dy[j] * size);
+      if (d >= radius) continue;
+      const dome = Math.sqrt(1 - (d / radius) ** 2), top = 1 + dome * radius * 0.7;
+      if (top <= h) continue;
+      const pale = (0.42 + grit.id[key] * 0.24) * (0.85 + dome * 0.2);
+      h = top; r = pale; g = pale * 0.8; b = pale * 0.6; rough = 0.8;
+    }
+    o.h = h; o.r = clamp(r, 0, 1); o.g = clamp(g, 0, 1); o.b = clamp(b, 0, 1); o.rough = rough;
+  }, 1 / SAND_CM);
+}
+
 /** bark's furrows round a tile, and its plates' cells along it (each six furrows' widths long, sdf's) */
 const BARK_AROUND = 12;
 const BARK_ALONG = 2;
@@ -1133,7 +1171,7 @@ const shale = (): PBRData => buildPBR(512, shaleSurface(), 2.2);
 const driedHide = (): PBRData => buildPBR(512, driedHideSurface(), 2.4);
 
 /** Every recipe, by name; its arguments are part of what it makes. */
-export const RECIPES = { herringbone, lavaCrust, charcoal, shale, driedHide, cobblestone, ashlar, flagstone, marble, slate, rock, granite, limestone, moss, grunge, wood, rootWood, needles, boards, floorboards, limewash, hammered, burlap, forestFloor, soil, bark, leather, oiled, skin, wool, felt, mail, cloth, steel, fur, bowWood, turnery, face: faceData };
+export const RECIPES = { herringbone, lavaCrust, charcoal, shale, driedHide, cobblestone, ashlar, flagstone, marble, slate, rock, granite, limestone, moss, grunge, wood, rootWood, needles, boards, floorboards, limewash, hammered, burlap, forestFloor, soil, sand, bark, leather, oiled, skin, wool, felt, mail, cloth, steel, fur, bowWood, turnery, face: faceData };
 export type RecipeName = keyof typeof RECIPES;
 export type RecipeArgs<N extends RecipeName> = Parameters<(typeof RECIPES)[N]>;
 export const recipeKey = (name: RecipeName, args: readonly unknown[]): string => `${name}(${args.join(',')})`;
@@ -1165,7 +1203,7 @@ export const PRELOAD: { [N in RecipeName]: [N, RecipeArgs<N>] }[RecipeName][] = 
   // `inTheLobbysOrder`, the hero it shows his face first)
   ['steel', []],
   ['face', ['warrior']], ['face', ['mage']], ['face', ['ranger']],
-  ['rock', [17]], ['marble', [33, 5]], ['cobblestone', []], ['slate', [33, 2, 2]], ['bark', []], ['forestFloor', []], ['soil', []],
+  ['rock', [17]], ['marble', [33, 5]], ['cobblestone', []], ['slate', [33, 2, 2]], ['bark', []], ['forestFloor', []], ['soil', []], ['sand', []],
   ['flagstone', [47, 5]], ['moss', [5]], ['granite', [7]], ['limestone', [11]], ['ashlar', [33, 2, 2]], ['ashlar', [21, 6, 3]], ['grunge', []], ['wood', []], ['burlap', []], ['herringbone', []],
   ['floorboards', []], ['limewash', []], ['lavaCrust', []], ['shale', []],
   ['boards', []], ['driedHide', []], ['hammered', []], ['leather', []], ['oiled', []], ['skin', []], ['wool', []], ['felt', []], ['mail', []], ['cloth', []], ['fur', []], ['bowWood', []], ['turnery', []],

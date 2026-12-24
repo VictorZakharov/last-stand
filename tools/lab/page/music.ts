@@ -40,13 +40,14 @@ export interface MusicOptions {
 const EXPECTED: Record<BiomeId, { lobby: TrackId; battle: TrackId }> = {
   forest: { lobby: 'quiet-beginnings', battle: 'sunlit-battle' },
   crypt: { lobby: 'shadowed-dusk', battle: 'crypt-motif' },
+  desert: { lobby: 'quiet-beginnings', battle: 'sunlit-battle' },
 };
 const SHOP_TRACK: TrackId = 'merchants-cozy-satchel';
 
 /** the hour the village is held at for each biome's round: its lobby's music is the hour's (`biomeOfHour` in
  *  data/village.ts, the Thornwood's by day and the crypt's at dusk and by night), and the lab's own hour left the forest's
  *  lobby playing the crypt's track */
-const HOUR_OF: Record<BiomeId, number> = { forest: 12, crypt: 0 };
+const HOUR_OF: Record<BiomeId, number> = { forest: 12, desert: 12, crypt: 0 };
 
 /** how long each stretch runs once its moment has come (s): past the longest fade into it or out of it */
 const LOBBY_SECONDS = 4.5;

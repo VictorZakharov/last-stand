@@ -18,6 +18,9 @@ export const PROP_LOOK = {
   spirit: '#8fd8ff',
   glow: '#66e3c4',
   gold: '#d6a84a',
+  bone: '#e2d6bb',
+  cactus: '#6f8f4a',
+  glass: '#ffc04d',
   ink: 'rgba(8,6,4,.9)',
   shadow: 'rgba(0,0,0,.55)',
 };

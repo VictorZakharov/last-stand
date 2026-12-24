@@ -4,7 +4,7 @@ import { WAVES } from './waves.ts';
 import type { EnemyId } from './enemies';
 import type { TrackId } from './music';
 
-export type BiomeId = 'crypt' | 'forest';
+export type BiomeId = 'crypt' | 'desert' | 'forest';
 
 /** A boss on a biome's ladder: who, its short name for the Continue button, and the banner's line on its wave; and its
  *  guards, if it comes as an encounter: lesser bosses rising with it (`count` of `id`), each at the life and damage its
@@ -43,7 +43,7 @@ export interface BiomeDef {
   bossWaves?: BossWave[];
   /** minimap: shape of the boundary, colour of the spawn gates, and how its battleground is painted there
    *  (ui/minimapArena.ts): the floor's colour and what it's laid with, the rampart round it */
-  minimap: { wall: 'octagon' | 'circle'; portal: string; floor: string; ground: 'flagstones' | 'moss'; rampart: string };
+  minimap: { wall: 'octagon' | 'circle'; portal: string; floor: string; ground: 'flagstones' | 'moss' | 'sand'; rampart: string };
   /** what the floor (off the dais, which is stone) is made of: an arrow glances off stone and sticks in the rest (the wall's
    *  parts each say their own: `world/wall.ts`) */
   surface: { floor: 'stone' | 'earth' };
@@ -100,6 +100,24 @@ export const BIOMES: Record<BiomeId, BiomeDef> = {
       { id: 'stag', short: 'Stag of Ash', banner: 'Embers drift between the trees…' },
     ],
     minimap: { wall: 'circle', portal: '#70ff60', floor: '#34452a', ground: 'moss', rampart: '#2a3d22' },
+    surface: { floor: 'earth' },
+    music: { lobby: 'quiet-beginnings', battle: 'sunlit-battle' },
+  },
+  // (last, so the guide and the Study go on listing the crypt's foes under the crypt: its roster is the crypt's and
+  // its two bosses borrowed, stand-ins till the desert has foes of its own; its music the Thornwood's)
+  desert: {
+    label: 'Desert', title: 'Sunscour',
+    pool: (w) => {
+      const p: [EnemyId, number][] = [['imp', 3], ['husk', 4]];
+      if (w >= 2) p.push(['witch', 2 + w * 0.2]);
+      if (w >= 3) p.push(['brute', 0.6 + w * 0.12]);
+      return p;
+    },
+    bosses: [
+      { id: 'colossus', short: 'Colossus', banner: 'The sand shudders underfoot…' },
+      { id: 'stag', short: 'Stag of Ash', banner: 'Embers ride in on the hot wind…' },
+    ],
+    minimap: { wall: 'circle', portal: '#ffb02e', floor: '#b98f5c', ground: 'sand', rampart: '#9a6640' },
     surface: { floor: 'earth' },
     music: { lobby: 'quiet-beginnings', battle: 'sunlit-battle' },
   },

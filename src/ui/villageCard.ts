@@ -2,7 +2,7 @@
 // starting wave and its way in (Enter, `#btn-start`); the War Table's modes and rules; the chronicle's, the save slots and the profile's reset. It stands
 // at the foot of the screen over the village, and goes as the hero walks off (or Leave, Esc).
 import { G } from '../state';
-import { BIOMES, BIOME_IDS } from '../data/biomes';
+import { BIOMES } from '../data/biomes';
 import { CLASSES } from '../data/classes/index';
 import { saveSlot } from '../loot/saveSlots';
 import { onLobbyRender, renderLobbyOptions } from './menus';
@@ -15,7 +15,7 @@ import type { VillageObject } from '../data/village';
 import type { BiomeId } from '../data/biomes';
 import { renderPvp } from './pvpMenu';
 import { showWarTable } from './warTable';
-import { BANNER_ICONS } from './warTableIcons';
+import { BANNER_ICONS, TABLE_BIOMES } from './warTableIcons';
 import { frameTable } from './warTableMotion';
 import { steelTitle } from './coopArt';
 import { visitedHome } from '../game/home';
@@ -30,7 +30,7 @@ let closed: (o: VillageObject) => void = () => undefined;
 export function initVillageCard(onClose: (o: VillageObject) => void, pickBiome: (id: BiomeId) => void): void {
   closed = onClose;
   const biomes = $('#opt-biome');
-  biomes.innerHTML = BIOME_IDS.map((id) => `<button data-b="${id}" aria-label="${BIOMES[id].title}">
+  biomes.innerHTML = TABLE_BIOMES.map((id) => `<button data-b="${id}" aria-label="${BIOMES[id].title}">
     <span class="war-standard">${BANNER_ICONS[id]}<span>${BIOMES[id].title}</span></span></button>`).join('');
   biomes.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
     b.onclick = () => {

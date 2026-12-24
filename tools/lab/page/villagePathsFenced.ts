@@ -4,8 +4,7 @@
 // its gaps. Read from the plan alone, as the builder lays it, and from the minimap's runs of logs as it draws them
 // (`fenceRuns`). `canary` moves a gap 12 m along the palisade, off its road, and draws the minimap's ring closed:
 // each must be found.
-import { COTTAGES, ENTRANCES, GAP_HALF } from '../../../src/data/village';
-import { BIOME_IDS } from '../../../src/data/biomes';
+import { COTTAGES, ENTRANCES, GAP_HALF, WAY_IDS } from '../../../src/data/village';
 import { footpathOf, palisadePolygon, roadLines, toPolyline } from '../../../src/world/villagePlan';
 import type { LightsChecked } from './villageLights';
 
@@ -35,7 +34,7 @@ function pathsOf(): PathLine[] {
 
 /** The gaps' middles, the first moved along the palisade's line for the canary. */
 function gapsOf(fence: readonly Point[], canary: boolean): Point[] {
-  const gaps = BIOME_IDS.map((id): Point => ENTRANCES[id].gap);
+  const gaps = WAY_IDS.map((id): Point => ENTRANCES[id].gap);
   if (!canary) return gaps;
   const fromFirst = (p: Point): number => Math.hypot(p[0] - gaps[0][0], p[1] - gaps[0][1]);
   const nearest = fence.reduce((best, p, index) => (fromFirst(p) < fromFirst(fence[best]) ? index : best), 0);

@@ -15,7 +15,7 @@ export default {
     + 'with them loaded and warm, and they rise with no program compiled late. Select the Thornwood with '
     + '--biome forest, or one of either biome\'s three waves with --wave.',
   options: {
-    biome: { kind: 'choice', usage: 'crypt|forest', choices: ['crypt', 'forest'], help: 'the battleground (crypt by default)' },
+    biome: { kind: 'choice', usage: 'crypt|desert|forest', choices: ['crypt', 'desert', 'forest'], help: 'the battleground (crypt by default)' },
     wave: { kind: 'number', usage: '5|10|15', help: 'only the selected boss wave (all three by default)' },
     fought: {
       kind: 'number', usage: 's', help: 'how long the wave before each is fought (0 by default: cleared at once)',
