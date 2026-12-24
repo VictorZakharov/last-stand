@@ -60,7 +60,7 @@ function stepping(): boolean {
 }
 
 /** Whether a screen is still being made: a text left to paint, a tree built in steps or holding a rewrite. */
-const making = (): boolean => labelsWaiting() || stepping();
+export const screenMaking = (): boolean => labelsWaiting() || stepping();
 
 /** Frames stepped until nothing is left to make, at most `SETTLE_MOST`. */
 async function settle(lab: Lab): Promise<void> {
@@ -68,7 +68,7 @@ async function settle(lab: Lab): Promise<void> {
   do {
     await lab.step(1);
     frames++;
-  } while (making() && frames < SETTLE_MOST);
+  } while (screenMaking() && frames < SETTLE_MOST);
   await lab.step(2);
 }
 
@@ -120,7 +120,7 @@ async function oneSwitch(lab: Lab, screen: Switches, go: () => void, canary: boo
       sheet.treesHolding?.() && 'hold'].filter(Boolean).join('+') || 'ready');
     if (between.length === SHOWN_MOST + 1) pending = textsUnpainted().slice(0, 4).join(', ').slice(0, 150);
     unplant?.();
-  } while (making() && between.length < SETTLE_MOST);
+  } while (screenMaking() && between.length < SETTLE_MOST);
   await settle(lab);
   const settled = cellNow(screen.cell);
   let apart = 0;
