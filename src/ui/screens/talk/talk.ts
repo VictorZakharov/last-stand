@@ -19,6 +19,7 @@ import { wasPressed } from '../../../core/input';
 import { G } from '../../../state';
 import { saveProfile } from '../../../loot/profile';
 import { keySceneWanted, playKeyScene } from '../../../game/keyScene';
+import { castleTalk } from '../../../world/castle/talking';
 import { scholarTalk } from '../../../world/houses/library';
 import { visiting } from '../../../world/chessVisit';
 import { keeperTalk } from '../../../world/tavernKeeper';
@@ -339,6 +340,7 @@ function talkChanged(on: boolean, id: string): void {
   if (id === 'scholar') scholarTalk.talking = on;
   if (id === 'keeper') keeperTalk.talking = on;
   if (id === 'shopCounter') odoTrades(on);
+  castleTalk.with = on ? id : null;
   if (!on) closedFrom(villageObject(id));
 }
 

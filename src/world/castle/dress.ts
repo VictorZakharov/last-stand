@@ -1,0 +1,114 @@
+// What a body of the castle wears, drawn as one: every piece of cloth, leather and plate is a geometry in its colour
+// hung on a joint or blended between two, and the lot is one skinned mesh a material (cloth, metal), its colours the
+// vertices'. Built a mesh a piece, the ward's fourteen folk would be some 300 draws; so they're two each, and the guards,
+// alike, share a geometry and are drawn together.
+import {
+  Bone, Color, DoubleSide, floats, Geometry, LitMaterial, mergeGeometries, Node, Skeleton, SkinnedMesh, Vec3,
+  type Mesh,
+} from '../../engine/api/index.ts';
+import { cloth, pbrMaterialMaps, steel } from '../../core/textures';
+
+/** what a piece is made of */
+export type Stuff = 'cloth' | 'metal';
+/** which joints a point of a piece follows and by how much, told to `by`; the point's in the body's frame, at rest */
+export type Weights = (at: Vec3, by: (joint: Node, share: number) => void) => void;
+
+/** metres a repeat of the weave covers */
+const WEAVE = 0.5;
+
+let stuffs: Record<Stuff, LitMaterial> | null = null;
+/** the two materials every body's clothes are drawn in */
+function materials(): Record<Stuff, LitMaterial> {
+  const white = { color: 0xffffff, vertexColors: true, side: DoubleSide } as const;
+  const weave = pbrMaterialMaps(cloth(), 1, 0.9);
+  const plate = pbrMaterialMaps(steel(), 1, 0.4);
+  return (stuffs ??= {
+    cloth: new LitMaterial({ ...white, normalMap: weave.normalMap, normalScale: weave.normalScale, roughness: 0.92 }),
+    metal: new LitMaterial({ ...white, normalMap: plate.normalMap, normalScale: plate.normalScale, roughness: 0.42,
+      metalness: 0.72 }),
+  });
+}
+
+/** the geometries of each kind of dress made once (the guards') */
+const MADE = new Map<string, { stuff: Stuff; geometry: Geometry }[]>();
+
+const colour = new Color();
+const point = new Vec3();
+
+/** The clothes of one body, collected piece by piece (all at once, its joints at rest) and then hung on it. */
+export class Dress {
+  private readonly pieces: Record<Stuff, Geometry[]> = { cloth: [], metal: [] };
+  private readonly joints: Node[] = [];
+
+  constructor(private readonly root: Node) {
+    root.updateMatrixWorld(true);
+  }
+
+  private boneOf(joint: Node): number {
+    const known = this.joints.indexOf(joint);
+    return known >= 0 ? known : this.joints.push(joint) - 1;
+  }
+
+  /** `geometry` (in `joint`'s frame) hung on `joint` alone, or by `weights`. */
+  add(geometry: Geometry, hex: number, joint: Node, stuff: Stuff = 'cloth', weights?: Weights): this {
+    const piece = geometry.index ? geometry.toNonIndexed() : geometry;
+    for (const name of Object.keys(piece.attributes)) {
+      if (!['position', 'normal', 'uv'].includes(name)) piece.deleteAttribute(name);
+    }
+    joint.updateWorldMatrix(true, false);
+    piece.applyMatrix4(joint.matrixWorld);
+    piece.applyMatrix4(this.root.matrixWorld.clone().invert());
+    const { position } = piece.attributes;
+    const count = position.count;
+    const uv = new Float32Array(count * 2);
+    const colours = new Float32Array(count * 3);
+    const bones = new Float32Array(count * 4);
+    const shares = new Float32Array(count * 4);
+    colour.set(hex);
+    const own = this.boneOf(joint);
+    for (let i = 0; i < count; i++) {
+      point.fromBufferAttribute(position, i);
+      uv[i * 2] = (Math.atan2(point.x, point.z) * 0.25 + point.z * 0.3) / WEAVE;
+      uv[i * 2 + 1] = point.y / WEAVE;
+      colours.set([colour.r, colour.g, colour.b], i * 3);
+      if (!weights) {
+        bones[i * 4] = own;
+        shares[i * 4] = 1;
+        continue;
+      }
+      let k = 0;
+      weights(point, (follow, share) => {
+        if (share <= 0.001 || k > 3) return;
+        bones[i * 4 + k] = this.boneOf(follow);
+        shares[i * 4 + k++] = share;
+      });
+    }
+    piece.setAttribute('uv', floats(uv, 2));
+    piece.setAttribute('color', floats(colours, 3));
+    piece.setAttribute('skinIndex', floats(bones, 4));
+    piece.setAttribute('skinWeight', floats(shares, 4));
+    this.pieces[stuff].push(piece);
+    return this;
+  }
+
+  /** The clothes hung on the body, a mesh a material; under `kind`, a geometry shared by every body dressed alike. */
+  hang(kind?: string): Mesh[] {
+    const kept = kind ? MADE.get(kind) : undefined;
+    const made = kept ?? (['cloth', 'metal'] as const).filter((stuff) => this.pieces[stuff].length)
+      .map((stuff) => ({ stuff, geometry: mergeGeometries(this.pieces[stuff])! }));
+    if (kind && !kept) MADE.set(kind, made);
+    const skeleton = new Skeleton(this.joints as unknown as Bone[]);
+    const meshes = made.map(({ stuff, geometry }) => {
+      const mesh = new SkinnedMesh(geometry, materials()[stuff]);
+      mesh.name = `castle ${stuff}`;
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      this.root.add(mesh);
+      mesh.updateWorldMatrix(true, false);
+      mesh.bind(skeleton);
+      return mesh;
+    });
+    for (const list of Object.values(this.pieces)) list.length = 0;
+    return meshes;
+  }
+}

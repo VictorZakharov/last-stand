@@ -7,6 +7,7 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory
 | Tool | What it does |
 | --- | --- |
 | `barart/` | The bottom bar's sculpted pieces rendered in Node, beside a reference picture (`npm run bar-art`) |
+| `castle/` | Highwarden, its ward or its keep, pictured and filmed with its folk, no game booted (`npm run castle`) |
 | `lab/` | Pictures and measures of the game as the player sees it, on a fixed clock: the harness every change is judged by (`npm run lab`) |
 | `facelab/` | A hero's face against a reference picture (`npm run facelab`) |
 | `foes/` | A foe's sculpt pictured in seconds beside main's and a reference, and a PR's table of them (`npm run foes`) |
@@ -36,6 +37,7 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory
   - `tools/facelab/out/`: each run's renders and sheets, about 160 MB a run (8.3 GB);
   - `tools/lab/out/` (7.2 GB): pictures, logs and the Vite servers' caches; `ab-cache/`, main's side of each A/B, run again by the next `--ab` (2.4 GB); `tmp/`, the browsers' profiles and Playwright's artifacts, which a run that was killed leaves behind (3.9 GB); `profiles/`, the browser profiles kept from run to run, a check's sessions' and a command's own (`command`) (each its maps and the GPU's cached programs, about 0.2 GB a session: a run after deleting it boots slower once);
   - `tools/stalls/out/`: traces and the installed Chrome's profiles (0.5 GB);
+  - `tools/castle/out/`: the castle's pictures and films, some 20 MB;
   - `tools/foes/out/`: the foes' pictures and its server's cache, some 20 MB;
   - `tools/pose/out/`: strips, films and its server's cache, some 20 MB;
   - `tools/talk/out/`: the talks' pictures, films and its server's cache, some 20 MB;
