@@ -52,10 +52,10 @@ function shuffled<T>(list: readonly T[]): T[] {
   return times(left.length, () => left.splice(whole(0, left.length - 1), 1)[0]);
 }
 
-/** An item found on a visit of its own: `makeItem` counts its ids up from the page's start, so a bag made at once has
- *  a run of them, which gzip takes to nothing. */
+/** An item as a run on the fight server drops it, with the id it gives (headless/fightPeer.ts), which nothing makes
+ *  smaller: `makeItem` counts its own up from the page's start, a run of them that gzip takes to nothing. */
 function found(cls: ClassDef, rarity: RarityId, slot?: Slot): Item {
-  return { ...makeItem({ cls, rarity, slot, ilvl: DEEP + whole(-9, 9) }), id: `i${whole(0, 1e6).toString(36)}` };
+  return { ...makeItem({ cls, rarity, slot, ilvl: DEEP + whole(-9, 9) }), id: `o${times(32, () => whole(0, 15).toString(16)).join('')}` };
 }
 
 /** The house laid out: every piece it can hold set down with the grid off, its finishes the player's own colours. */

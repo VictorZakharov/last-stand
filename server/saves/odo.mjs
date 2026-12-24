@@ -1,7 +1,7 @@
 // The ledger lives beside the site's save parts. A PUT of any part, including
 // a restored hero, has no way to write a balance or issue another reward.
 import { randomBytes } from 'node:crypto';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { gzipSync } from 'node:zlib';
 import { verifiedReward } from '../fight/reward.mjs';
 import { CUT, RARITY_VALUE, VALUE_PER_LEVEL } from '../../src/data/merchant.ts';
 import { DECOR, RESTOCK_EVERY } from '../../src/data/decor.ts';
@@ -21,7 +21,6 @@ const REWARDS_MOST = 240;
 /** the furthest wave a book counts in a battleground */
 const WAVE_MOST = 1000;
 const BIOME = /^[a-z][a-z0-9-]{0,23}$/;
-const UNPACKED_MOST = 512 << 10;
 
 export const needsBook = save => heroes.some(id => save?.parts['hero.' + id] && !save.odo?.[id]);
 
@@ -42,7 +41,7 @@ function bankedIn(p) {
 export function openBook(save, part, seeded = false) {
   const hero = heroes.find(id => part === 'hero.' + id);
   if (!hero || save.odo?.[hero]) return;
-  const reached = seeded ? bankedIn(readHero(save, hero, UNPACKED_MOST)?.p) : {};
+  const reached = seeded ? bankedIn(readHero(save, hero)?.p) : {};
   save.odo ??= {};
   save.odo[hero] = { nonce: nonce(), balance: 0, rewards: {}, reached };
 }
@@ -60,11 +59,11 @@ export function copiedBooks(from) {
 /** The furthest wave a run may start at in `biome` and earn credit, as the game's `bestStart` reads its save. */
 const startsAt = (book, biome) => Math.max(1, book.reached?.[biome] ?? 0);
 
-function readHero(save, hero, limit) {
+function readHero(save, hero) {
   const part = save.parts['hero.' + hero];
   if (!part) return null;
   try {
-    const entries = JSON.parse(gunzipSync(Buffer.from(part.data, 'base64'), { maxOutputLength: limit }));
+    const entries = JSON.parse(part.text.toString('utf8'));
     const key = 'last-stand.profile.' + hero + '.v1';
     const p = JSON.parse(entries[key]);
     if (p?.classId !== hero || !Array.isArray(p.inventory) || p.inventory.length > 40
@@ -118,7 +117,7 @@ export function order(save, request, token, now, limit) {
   const { hero, action, ids, target } = request ?? {};
   if (!token || !heroes.includes(hero)) return bad;
   const book = save?.odo?.[hero];
-  const here = book && readHero(save, hero, limit);
+  const here = book && readHero(save, hero);
   if (!here) return changed;
   const { entries, key, part, p } = here;
   if (action === 'bank') return bank(book, p, request.receipt, hero, token);
@@ -157,7 +156,7 @@ export function order(save, request, token, now, limit) {
     p.curioOrders = { ...p.curioOrders, [hero + '/' + target + '/' + now]: { id: target, at: now + CURIO_DELIVERY_MS } };
   } else if (action === 'furniture') {
     if (!furnitureLot(day).includes(target) || heroes.some(id =>
-      readHero(save, id, limit)?.p.furnitureOrders?.[target] !== undefined)) return bad;
+      readHero(save, id)?.p.furnitureOrders?.[target] !== undefined)) return bad;
     price = ticks(CATALOGUE[target].price);
     p.furnitureOrders = { ...p.furnitureOrders, [target]: now + DELIVERY_MS };
   } else return bad;
@@ -173,9 +172,10 @@ export function order(save, request, token, now, limit) {
   const cells = p.cells?.inventory;
   p.cells = { ...p.cells, inventory: arrangeCells(p.inventory, Array.isArray(cells) ? cells.slice(0, 40) : [], 40) };
   entries[key] = signedProfile(p);
-  const raw = JSON.stringify(entries);
-  if (Buffer.byteLength(raw) > limit) return bad;
-  part.data = gzipSync(raw).toString('base64');
+  const text = Buffer.from(JSON.stringify(entries));
+  if (text.length > limit) return bad;
+  part.text = text;
+  part.bytes = gzipSync(text).length;
   part.version++;
   part.updated = now;
   part.device = 'Odo';

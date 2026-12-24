@@ -3,7 +3,8 @@
 // go up either: the player's cloud save stays as it was, on every device.
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import { runnerImport } from 'vite';
 import { authenticator } from './authenticator.mjs';
@@ -39,10 +40,13 @@ function browser() {
       setItem: (key, value) => { disk.set(key, String(value)); },
       removeItem: (key) => { disk.delete(key); },
     },
-    document, window: globalThis, matchMedia: () => ({ matches: false }),
+    document, matchMedia: () => ({ matches: false }),
     location: new URL(`${ORIGIN}/play`), history: { replaceState() { /* no address to keep */ } },
     addEventListener() { /* no events */ }, dispatchEvent: () => true,
     StorageEvent: class { constructor(_type, told) { Object.assign(this, told); } },
+    // (the page's own timeouts never fire: the sync 2 s after a boot, come in the next test, found its account gone and
+    // signed that test's game out)
+    window: Object.assign(Object.create(globalThis), { setTimeout: () => 0 }),
   });
 }
 
@@ -78,8 +82,8 @@ async function signUp() {
   return ask('verify', { purpose: 'register', response: device.create(options, ORIGIN) });
 }
 
-/** The full slot synced up by the game: how the sync ended, as the save slots screen says it, and each part's size as
- *  the service has it. */
+/** The full slot synced up by the game: how the sync ended, as the save slots screen says it, each part's size as the
+ *  service counts it, the size of the file it keeps, and a part's content as it comes down. */
 async function syncFullSave() {
   const { token, account } = await signUp();
   localStorage.setItem('last-stand.cloud.v1',
@@ -88,9 +92,12 @@ async function syncFullSave() {
   game.fillSlot();
   game.initCloud({ reloaded() {}, canApply: () => true, changed() {}, conflicted() {}, loaded: Promise.resolve() });
   await game.syncNow();
-  const listed = await (await fetch('/saves/save', { headers: { authorization: `Bearer ${token}` } })).json();
+  const headers = { authorization: `Bearer ${token}` };
+  const listed = await (await fetch('/saves/save', { headers })).json();
   const sizes = Object.fromEntries(Object.entries(listed.parts).map(([name, { bytes }]) => [name, bytes]));
-  return { ...game.cloudStatus(), sizes };
+  const down = async (name) =>
+    JSON.parse(gunzipSync(Buffer.from(await (await fetch(`/saves/save/${name}`, { headers })).arrayBuffer())));
+  return { ...game.cloudStatus(), sizes, down, file: () => readFileSync(join(DATA, 'saves', account.id, 'last-stand.cc.json')) };
 }
 
 beforeEach(() => {
@@ -118,6 +125,18 @@ test('a completely full save goes up whole, under the cap the service is deploye
   assert.equal(status, 'synced', `${message} (a full save has outgrown SAVE_MAX: raise it, server/saves/AGENTS.md, Limits)`);
   assert.deepEqual(Object.keys(sizes).sort(), ['hero.mage', 'hero.ranger', 'hero.warrior', 'shared']);
   assert.ok(total < LEAVING_MOST, `${total} bytes: past what a closing page may send, its last changes would be lost`);
+});
+
+test('a full save is kept packed, smaller than it goes up, and comes down as it went', async (t) => {
+  await serve();
+  const { sizes, down, file } = await syncFullSave();
+  const total = Object.values(sizes).reduce((sum, bytes) => sum + bytes, 0);
+  const packed = Buffer.from(JSON.parse(file()).packed, 'base64').length;
+  t.diagnostic(`${total} bytes gzipped, ${packed} packed, its file ${file().length}`);
+  assert.ok(packed < total * 0.8, `${packed} bytes packed of ${total} gzipped`);
+  // (what the game last synced, as it holds it)
+  const { base } = JSON.parse(localStorage.getItem('last-stand.cloud.v1'));
+  for (const name of Object.keys(sizes)) assert.deepEqual(await down(name), base[name].value, name);
 });
 
 test('the check sees a cap too small: the 16 KB it was refuses the full save', async () => {
