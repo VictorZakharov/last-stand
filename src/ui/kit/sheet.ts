@@ -12,7 +12,7 @@
 // (`enters`: CSS's `animation` from an opacity and an offset), a `z-index` over later siblings (`lift`). The
 // cascade is the sheet's order: a later rule wins, so a port lists its rules as the SCSS's specificity orders them.
 import { KeptText } from './keptText';
-import { awaitedBoxes, decorate, dimmed, drawPicture, isField, markNode, stopFields, type Node } from './sheetNode';
+import { anchorsIn, awaitedBoxes, decorate, dimmed, drawPicture, isField, markNode, stopFields, type Node } from './sheetNode';
 import { RuleIndex } from './ruleIndex';
 import { Switches, attributesNamed, undrawn } from './sheetReads';
 import { sameValue } from './panelCompare';
@@ -988,7 +988,7 @@ export class SheetTree implements Forwarded {
     stopFields(kid);
     this.hold?.fresh.delete(kid);
     kid.panel.remove();
-    kid.anchor?.remove();
+    for (const anchor of anchorsIn(kid)) anchor.remove();
   }
 
   /** Whether `node`'s children are `elements`: the same, or written again the same and taken by its children's
@@ -1105,7 +1105,7 @@ export class SheetTree implements Forwarded {
         held?.fresh.delete(kid);
         if (holding && shown.includes(kid)) continue;
         kid.panel.remove();
-        kid.anchor?.remove();
+        for (const anchor of anchorsIn(kid)) anchor.remove();
       }
       const old = holding ? standStill(node, shown, uiScales[this.scaled]) : [];
       node.kids = elements.map((child) => this.make(child, node.panel));

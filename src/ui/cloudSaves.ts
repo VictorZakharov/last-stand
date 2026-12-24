@@ -89,9 +89,11 @@ const GOOGLE = '<svg class="sc-google-logo" viewBox="0 0 24 24" aria-hidden="tru
   + '<path fill="#ea4335" d="M12 5.96c1.47 0 2.79.51 3.83 1.51l2.87-2.87A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.93 5.49l3.34 2.59C7.2 7.72 9.4 5.96 12 5.96Z"/></svg>';
 
 // --- the bar ----------------------------------------------------------------------------------------------
-/** The bar under the screen's title, drawn afresh with the screen. */
+/** The bar under the screen's title, drawn afresh with the screen, its Account menu left as it was: a sync starting or
+ *  ending draws the bar again, and closed the menu under the player's mouse, its buttons then pressed for nothing. */
 export function renderCloudBar(): void {
   const bar = $('#saves .sv-cloud');
+  const wasOpen = Boolean(openMenu());
   const { status, message, accountId, lastSync } = cloud.cloudStatus();
   const privacy = '<a class="link sc-privacy" href="./privacy.html" target="_blank" rel="noopener">Privacy</a>';
   const note = message ? `<p class="sc-note">${escape(message)}</p>` : '';
@@ -144,6 +146,8 @@ export function renderCloudBar(): void {
   bind(bar, '.sc-google', () => startGoogle('signin'));
   bind(bar, '.sc-glink', confirmLinkGoogle);
   bind(bar, '.sc-gunlink', () => act(() => cloud.unlinkGoogle(), () => say('Google is unlinked: sign in with a passkey or a code.')));
+  const menu = bar.querySelector<HTMLDetailsElement>('.sc-more');
+  if (menu) menu.open = wasOpen;
   showIfGoogle(bar);
 }
 
@@ -170,6 +174,8 @@ async function act(call: () => Promise<void>, then?: () => void): Promise<void> 
     say(failure(e));
   } finally {
     busy = false;
+    // (done: the menu it was picked from closes, off what `say` tells of it)
+    closeAccountMenu();
     hooks.render();
   }
 }

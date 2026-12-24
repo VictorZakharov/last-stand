@@ -22,6 +22,7 @@ import * as slotData from '../../../src/loot/slotData';
 import * as cloud from '../../../src/loot/cloud';
 import { chill, isReadying, markWarm, readyingLabel } from '../../../src/game/warm';
 import { dialogBackup } from '../../../src/ui/cloudSaves';
+import { drawnFor } from '../../../src/ui/kit/press';
 import { openSaves } from '../../../src/ui/saves';
 import { matchesFilter } from '../../../src/ui/stashFilter';
 import { volumeSettings } from '../../../src/core/audio';
@@ -405,6 +406,16 @@ export async function cloudSync(): Promise<CloudState> {
   return cloudState();
 }
 
+/** A sync whose start is drawn too, as a player sees it ("Syncing..."): whether it was. */
+export async function cloudSyncSeen(): Promise<boolean> {
+  const synced = cloud.syncNow();
+  await cloudFrames();
+  const seen = document.querySelector('#saves .sc-state')!.textContent!.includes('Syncing');
+  await synced;
+  await cloudFrames();
+  return seen;
+}
+
 /** the lab's clock as the page's scripts have it (tools/lab/node/browser.mjs `labClock`): its parked frames */
 interface ParkedClock { t: number; frame: number; queue: FrameRequestCallback[] }
 
@@ -648,10 +659,17 @@ const SET_OFF_MS = 15_000;
 /** how near a slot's place a pane sets off from it, as a share of the window's width */
 const NEAR = 0.03;
 
+/** Where each slot's pane stands, css px from the left, once the screen is drawn whole (a pane drawn again since the
+ *  last frame has no place yet). */
+export async function cloudPlaces(): Promise<number[]> {
+  await settledFrames();
+  return [1, 2, 3].map((slot) => boxOf(document.querySelector(`#saves .sv-pane[data-slot="${slot}"]`)!).left);
+}
+
 /** The slots' moves, caught as they set off and held at their start: which slot's place each pane comes from
- *  (`2 from 1`), none where no pane moves in `SET_OFF_MS`. Each pane is read where it's drawn. */
-export async function cloudMovesHeld(): Promise<string[]> {
-  const places = [1, 2, 3].map((slot) => boxOf(document.querySelector(`#saves .sv-pane[data-slot="${slot}"]`)!).left);
+ *  (`2 from 1`; `places`: `cloudPlaces` before), none where no pane moves in `SET_OFF_MS`. Each pane is read where it's
+ *  drawn. */
+export async function cloudMovesHeld(places: number[]): Promise<string[]> {
   for (let waited = 0; waited < SET_OFF_MS && !paneMoves().length; waited += 5) await new Promise((done) => { setTimeout(done, 5); });
   await cloudMoveTo(0);
   return [1, 2, 3].flatMap((slot) => {
@@ -681,6 +699,15 @@ export function cloudMovesEnd(): void {
     move.playbackRate = 1;
     move.finish();
   }
+}
+
+/** How many boxes lifted over the save slots screen are drawn (its dropdown's menu, open): each stands beside the
+ *  screen's own panel, in the room both share. */
+export async function cloudMenusDrawn(): Promise<number> {
+  await settledFrames();
+  const screen = drawnFor(document.querySelector('#saves')!)!;
+  const beside = screen.parent!.inside.filter((panel) => panel !== screen);
+  return beside.flatMap((panel) => panel.inside).filter((panel) => panel.seen).length;
 }
 
 /** The offer of a second way into the account opened (production alone makes it, src/ui/cloudSaves.ts `offerBackup`). */

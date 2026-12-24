@@ -238,3 +238,10 @@ export function stopFields(node: Node): void {
   node.field?.stop();
   for (const kid of node.kids) stopFields(kid);
 }
+
+/** The anchors of `node` and of every node in it: a lifted box stands over the whole screen, outside its parent's
+ *  panel, so it isn't taken away with it (a dropdown written again while open stayed drawn, dead to the pointer). */
+export function anchorsIn(node: Node): Panel[] {
+  const inside = node.kids.flatMap(anchorsIn);
+  return node.anchor ? [node.anchor, ...inside] : inside;
+}

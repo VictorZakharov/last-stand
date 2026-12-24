@@ -1,0 +1,1 @@
+The Account menu keeps working while your save syncs, and closes cleanly

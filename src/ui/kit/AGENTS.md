@@ -322,6 +322,9 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   positioned box over them whatever its place in the markup: tried in markup order alone, the talk's ×, before his
   lines in `#talk` and placed over them, gave its press to them, and a click on it closed nothing (from play on
   #1063's preview; `lab talk`, its canary `HIT_ORDER.positionedOver` false).
+- **A lifted box is taken away with the panel it was lifted from** (`anchorsIn`): it stands over the whole screen,
+  outside that panel, and a markup written again while a dropdown inside it was open left the menu drawn for good,
+  dead to the pointer (the save slots' Account menu at each sync; `lab cloud`'s `link` counts the menus drawn).
 - **A lifted box is hit before everything else of its screen** (`lift`, `SheetTree.elementAt`): drawn over the whole
   screen, it was tried among its siblings alone, and a later column's box under it took its press (the bug report's
   picture's tick on a phone).
