@@ -99,6 +99,9 @@ import { buildVillageParchments } from './parchments';
 import { PARCHMENTS } from '../data/quests/hollis';
 import { alongPath, BACK_PATHS, CRACK, RUINS_BARE, STAIR, stairHole } from '../data/sunkenTrials';
 import { groundDisk } from './groundDisk';
+import { LAND_CUT, landGround } from './landGround';
+import { RIVER, inRiver, landHeight, riverBend, riverLine, wayHeight, windingLine } from './villageLand';
+import { FARM_WAYS, LITTLE_WOOD, WOOD_CLEARING, WOOD_WAYS } from '../data/littleWood';
 import { buildDoor, doorSign } from './door';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
 import { glowingDoor } from './doorGlow';
@@ -117,8 +120,8 @@ import type { Obstacle } from '../types';
 
 /** the relief's grid: a 10 cm cell over the whole village, so a step's edge is sharp under a foot */
 // (to the grown village's crypt court, 45 m east, and its palisade round the hall's back, 46 m north: data/village.ts
-// `GROWN`)
-const RELIEF = { cell: 0.1, half: 47 };
+// `GROWN`; its farm over the river, 56 m west)
+const RELIEF = { cell: 0.1, half: 57 };
 /** a step's run (m): with `STEP_RISE`, a stair a man climbs a step a stride */
 const STEP_RUN = 0.32;
 /** the stair's granite's roughness: worn as the paving round it is (the granite's own map, 0.34 to 0.58, polished) */
@@ -177,8 +180,10 @@ export function palisadeLogFeet(): { foot: Vec3; at: number; count: number }[] {
  *  three behind the training yard stand between its back and the palisade, where it grew over the two that stood
  *  behind it (from play: "we had trees behind, lets plant some") */
 const GROVES: readonly [number, number, number][] = ([
-  [-21.5, -13, 3], [-9.9, -8.3, 1], [-7.4, 24.2, 2], [-1.5, 28.4, 2], [9.3, 28.7, 2], [23.4, 8.6, 2], [23.5, 16.5, 2],
-  [-7, -24.5, 2], [6, -24.5, 2], [-25.5, 3, 2], [12.5, -23, 1], [20.7, 26.2, 1],
+  [-9.9, -8.3, 1], [-7.4, 24.2, 2], [-1.5, 28.4, 2], [9.3, 28.7, 2], [23.4, 11.6, 2],
+  [-7, -24.5, 2], [6, -24.5, 2], [12.5, -23, 1],
+  // (the farm's: between the hens and the garden, and by the river past the goats)
+  [-39.39,-15.22, 1], [-29.57,-26.95, 1],
 ] as const).map(([x, z, n]) => [...grown([x, z]), n]);
 /** the wood round the palisade: how many trees, from how far past it to how far, and how tall (m) */
 const WOOD = { n: 130, near: 2.4, far: 30, low: 9, high: 20 };
@@ -350,6 +355,12 @@ class Levels {
   readonly n = Math.ceil((2 * RELIEF.half) / RELIEF.cell) + 1;
   readonly heights = new Float32Array(this.n * this.n);
 
+  /** The land's own heights first (`villageLand.ts`): the hill, the river's bed, the bridges' decks. */
+  constructor() {
+    const { cell, half } = RELIEF, n = this.n;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) this.heights[j * n + i] = wayHeight(i * cell - half, j * cell - half);
+  }
+
   /** Keep the highest surface, except where the village ground itself is cut away. */
   paint(x0: number, z0: number, x1: number, z1: number, height: (x: number, z: number) => number, cut = false): void {
     const { cell, half } = RELIEF, n = this.n;
@@ -365,7 +376,7 @@ class Levels {
     }
   }
 
-  get relief(): Relief { return { half: RELIEF.half, cell: RELIEF.cell, n: this.n, heights: this.heights, dais: false }; }
+  get relief(): Relief { return { half: RELIEF.half, cell: RELIEF.cell, n: this.n, heights: this.heights, dais: false, uneven: true }; }
 }
 
 /** The height of a stair's step `along` m from its foot: a whole number of rises, up to `top`. */
@@ -859,7 +870,7 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   setMeadowOccluders([
     ...COTTAGES.map((c) => ({
       x: c.x, z: c.z, turn: c.facing,
-      halfW: (COTTAGE.w / 2 - 0.1) * c.size, halfD: (COTTAGE.d / 2 - 0.1) * c.size, high: (COTTAGE.h - 0.1) * c.size,
+      halfW: (COTTAGE.w / 2 - 0.1) * c.size, halfD: (COTTAGE.d / 2 - 0.1) * c.size, high: (COTTAGE.h - 0.1) * c.size + landHeight(c.x, c.z),
     })),
     {
       x: TERRACE.x, z: (TERRACE.front + TERRACE.back) / 2, turn: 0,
@@ -965,7 +976,7 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   yield;
   const meadow = buildMeadow(mask, maskTexture, updaters, solids);
   scene.add(meadow);
-  updaters.push(contactShadows(scene, obstacles));
+  updaters.push(contactShadows(scene, obstacles, landHeight));
   // (Hollis's lost pages, issue #929: one glowing page at each outdoor spot, hidden until the hunt shows it)
   buildVillageParchments(scene);
   updaters.push(sky.update);
@@ -1122,12 +1133,19 @@ const lerpRGB = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a
 
 /** The ground: a meadow's sward out past the fog (bare earth where the mask has no grass), the cobbled square round the
  *  fountain, its edge wandering, and the cobbled roads winding from it. */
+/** the ground's radius (m) */
+const GROUND_R = 220;
 function buildGround(scene: Node, M: Mats, mask: MaskUniforms, pools: LanternPools): void {
   const earth = meadowGround(new LitMaterial({ ...pbrMaterialMaps(soil(), 90, 1.1), color: 0xe0c8a4 }), mask, pools);
   // (cut where the ruins' sunken stair goes down: world/places/ruins.ts builds it in the hole)
-  const ground = new Mesh(groundDisk(220, 96, [stairHole()]), earth);
+  const ground = new Mesh(groundDisk(GROUND_R, 96, [stairHole()], [LAND_CUT]), earth);
   ground.receiveShadow = true;
   scene.add(ground);
+  // (and where the land isn't level: the library's hill, the river's bed)
+  const land = new Mesh(landGround(GROUND_R), earth);
+  land.name = 'uneven ground';
+  land.receiveShadow = true;
+  scene.add(land);
   // The square and roads share both scales of stone, even across intersections.
   scene.add(flatPatch(squareOutline(), M.cobbles, 0.012));
   roadLines.forEach((road, k) => scene.add(roadStrip(road.line, road.width, M.cobbles, k)));
@@ -1263,7 +1281,8 @@ export function curbGeometry(): Geometry {
     // (each point's inner foot and top, outer top and foot)
     const ring = (i: number): number[][] => {
       const [x, z] = line[i], [ox, oz] = off[i];
-      return [[x, 0, z], [x, h, z], [x + ox, h, z + oz], [x + ox, 0, z + oz]];
+      const y = wayHeight(x, z);
+      return [[x, y, z], [x, y + h, z], [x + ox, y + h, z + oz], [x + ox, y, z + oz]];
     };
     let along = 0;
     for (let i = 1; i < line.length; i++) {
@@ -1347,7 +1366,8 @@ function roadStrip(line: readonly Spot[], width: number, m: Material, seed: numb
   const positions: number[] = [], index: number[] = [];
   const [left, right] = roadEdges(line, width);
   line.forEach((_, i) => {
-    positions.push(left[i][0], 0, left[i][1], right[i][0], 0, right[i][1]);
+    const [lx, lz] = left[i], [rx, rz] = right[i];
+    positions.push(lx, wayHeight(lx, lz), lz, rx, wayHeight(rx, rz), rz);
     if (i > 0) {
       const a = (i - 1) * 2;
       index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
@@ -1391,7 +1411,7 @@ function wearYard(mask: MeadowMask): void {
  *  yard, round the campfire, the trees' feet). */
 function meadowMask(trees: readonly TreeSpot[]): MeadowMask {
   // (past the grown village's palisade, at the 5.3 px a metre it had at 48 m: data/village.ts `GROWN`)
-  const mask = new MeadowMask(56, 600);
+  const mask = new MeadowMask(60, 644);
   // the paving and its curbs, the grass up to them; the footpaths, earth trodden bare down their middles
   mask.clearPolygon(squareOutline());
   roadLines.forEach((road, k) => {
@@ -1437,6 +1457,18 @@ function meadowMask(trees: readonly TreeSpot[]): MeadowMask {
   // to them round either side of the hall trodden: world/places/ruins.ts)
   for (const [x0, z0, x1, z1, keep] of RUINS_BARE) mask.clearRect(x0, z0, x1, z1, keep, 0);
   for (const way of BACK_PATHS) for (const [x, z] of alongPath(way, 0.5)) mask.clearCircle(x, z, 0.75, 0.3);
+  // (the river's bed, and thin down its banks)
+  mask.clearPath(riverLine, RIVER.half * 2 + 1.7, 0.45);
+  mask.clearPath(riverLine, RIVER.half * 2 + 1);
+  riverLine.forEach(([x, z], k) => {
+    const bend = riverBend(k), [ax, az] = riverLine[Math.max(0, k - 1)], [bx, bz] = riverLine[Math.min(riverLine.length - 1, k + 1)];
+    const long = Math.hypot(bx - ax, bz - az), side = Math.sign(bend) * 1.75 / long;
+    if (Math.abs(bend) > 0.25) mask.clearCircle(x - (bz - az) * side, z + (bx - ax) * side, 0.85 * Math.abs(bend), 0.12);
+  });
+  for (const way of [...WOOD_WAYS, ...FARM_WAYS]) {
+    mask.clearPath(windingLine(way), 1.5, 0.6);
+    mask.clearPath(windingLine(way), 0.8, 0.3);
+  }
   const [hx0, hz0, hx1, hz1] = stairHole();
   mask.clearRect(hx0 - 0.3, hz0 - 0.3, hx1 + 0.3, hz1 + 0.2, 0, 0);
   // (the bare ground behind the board where one of Hollis's lost pages lies, issue #929: no blade through it)
@@ -2656,7 +2688,7 @@ function palisadeBacking(spots: [Vec3, number, number, number][], quats: Quat[],
     for (const facing of [1, -1]) {
       const first = positions.length / 3;
       for (const [along, rise] of outline) {
-        corner.set(p.x, 0, p.z).addScaledVector(across, along).addScaledVector(up, rise);
+        corner.set(p.x, landHeight(p.x, p.z), p.z).addScaledVector(across, along).addScaledVector(up, rise);
         positions.push(corner.x, corner.y, corner.z);
         normals.push(out.x * facing, out.y * facing, out.z * facing);
         uvs.push(along * across.length(), rise);
@@ -2709,9 +2741,10 @@ function buildPalisade(scene: Node, wall: Wall, M: Mats, rng: () => number): voi
     e.set((k - 0.5) * 0.04, k * TAU, (k - 0.5) * 0.05);
     const q = new Quat().setFromEuler(e);
     quats.push(q);
-    m.compose(at.set(p.x, 0, p.z), q, s.set(1, h, 1));
+    const y = landHeight(p.x, p.z);
+    m.compose(at.set(p.x, y, p.z), q, s.set(1, h, 1));
     logs.setMatrixAt(i, m);
-    m.compose(at.set(p.x, h, p.z), q, s.set(1, 1, 1));
+    m.compose(at.set(p.x, y + h, p.z), q, s.set(1, 1, 1));
     tips.setMatrixAt(i, m);
   }
   wall.add(logs, false);
@@ -2751,7 +2784,7 @@ const DRESSED: readonly Dressed[] = [
  *  house's. */
 function buildDressed(scene: Node, wall: Wall, M: Mats, { id, c, house, inside }: Dressed): void {
   const g = new Node(), { h, rise } = cottageHigh(c);
-  g.position.set(c.x, 0, c.z);
+  g.position.set(c.x, landHeight(c.x, c.z), c.z);
   g.rotation.y = c.facing;
   g.scale.setScalar(c.size);
   const { walls, roof, smoke, sign, steps: stone } = house(g, M, h, rise);
@@ -2777,7 +2810,7 @@ function buildCottage(scene: Node, wall: Wall, M: Mats, c: Cottage, rng: () => n
     return;
   }
   const g = new Node();
-  g.position.set(c.x, 0, c.z);
+  g.position.set(c.x, landHeight(c.x, c.z), c.z);
   g.rotation.y = c.facing;
   g.scale.setScalar(c.size);
   const { w, d, eave, slate } = COTTAGE, { h, rise } = cottageHigh(c), loft = c.loft ?? 0;
@@ -3341,7 +3374,8 @@ function stripUVs(g: Geometry): Geometry {
 
 function lampPost(scene: Node, x: number, z: number, turn: number, M: Mats, obstacles: Obstacle[]): Vec3 {
   const g = new Node();
-  g.position.set(x, 0, z);
+  const floor = wayHeight(x, z);
+  g.position.set(x, floor, z);
   g.rotation.y = -turn;
   scene.add(g);
   // (a stepped stone plinth)
@@ -3360,7 +3394,7 @@ function lampPost(scene: Node, x: number, z: number, turn: number, M: Mats, obst
   }
   g.name = 'street lamp';
   g.updateMatrixWorld(true);
-  standing(g, scene, obstacles, { one: true, h: LAMPS.high });
+  standing(g, scene, obstacles, { one: true, h: LAMPS.high, floor });
   // (its light at the middle of its glass: 0.25 m out from it, it lit the iron and the glass from a hand's breadth)
   return g.localToWorld(new Vec3(LANTERN.out, LAMPS.high + LANTERN.y, 0));
 }
@@ -3469,6 +3503,15 @@ function treeSpots(rng: () => number): TreeSpot[] {
       placed++;
     }
   }
+  // (the little forest in the south-east corner, close set, clear of its ways)
+  for (let placed = 0, tries = 0; placed < LITTLE_WOOD.n && tries < LITTLE_WOOD.n * 40; tries++) {
+    const a = r(0, TAU), d = Math.sqrt(r(0, 1)), { at, reach, apart } = LITTLE_WOOD;
+    const x = at[0] + Math.cos(a) * d * reach[0], z = at[1] + Math.sin(a) * d * reach[1];
+    if (builtAt(x, z, 0.8) || !insidePalisade(x, z, 1.2) || !clear(x, z, apart)) continue;
+    if (WOOD_WAYS.some((way) => toPolyline(x, z, way) < 1.3) || Math.hypot(x - WOOD_CLEARING.x, z - WOOD_CLEARING.z) < WOOD_CLEARING.r) continue;
+    add(x, z, r(6.5, 11));
+    placed++;
+  }
   // (a grove's spot not grown is rolled and kept among the spots a wood tree keeps clear of all the same, so every
   // tree after it stands where it stood)
   const notGrown = new Set<TreeSpot>();
@@ -3482,7 +3525,7 @@ function treeSpots(rng: () => number): TreeSpot[] {
     const past = WOOD.near + Math.pow(r(0, 1), 1.3) * (WOOD.far - WOOD.near);
     const x = p.x * (1 + past / len), z = p.z * (1 + past / len);
     // (a way out's own ground and its sight out kept open, and no two trunks within 3.5 m)
-    if (insidePalisade(x, z) || inWay(x, z, 2.5) || fromGap(x, z) < 8 || !clear(x, z, 3.5)) continue;
+    if (insidePalisade(x, z) || inRiver(x, z, 0.8) || inWay(x, z, 2.5) || fromGap(x, z) < 8 || !clear(x, z, 3.5)) continue;
     add(x, z, Math.min(WOOD.high, WOOD.low + past * 0.5) * r(0.85, 1.15));
     n++;
   }
@@ -3520,7 +3563,7 @@ function* buildTreesSteps(scene: Node, wall: Wall, obstacles: Obstacle[], spots:
     });
     mine.forEach((s, i) => {
       // (sunk a little: a trunk is an open tube at its foot)
-      setInstance(barks, i, s.x, -0.25, s.z, 0, s.turn, 0, s.height, s.height, s.height);
+      setInstance(barks, i, s.x, landHeight(s.x, s.z) - 0.25, s.z, 0, s.turn, 0, s.height, s.height, s.height);
       barks.getMatrixAt(i, mx);
       const crown = crowns[withinVillage(s.x, s.z) ? 0 : 1];
       crown.mesh.setMatrixAt(crown.at, mx);

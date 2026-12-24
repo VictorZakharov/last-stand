@@ -61,8 +61,10 @@ three. Its measure: `npm run lab -- villagelife` (`--only cat,dog,goat,hen,roost
 - What a body meets is slabs drawn nowhere (`keeps`), not circles: a path between two beds is 1.4 m wide.
   `villagelife --only garden` walks every path and tries the fence. It caught the training yard's fence through a corner:
   fences aren't among the village's obstacles, so plan with `--only ground`, which asks the wall too.
-- Its potting shed (`src/world/pottingShed.ts`) was a greenhouse of white bars and glass, till Kenneth: "Greenhouse might be
-  too modern for the time". Keep to timber, woven hazel, clay and shakes in the garden: no glass, no sawn white bars.
+- Its greenhouse (`src/world/pottingShed.ts`) is a village's of the time: field stone to the benches, crooked oak, small
+  diamond panes in lead (one tile, `leaded`, all one blended material), thatch on the shaded slope. It was white bars and
+  glass ("Greenhouse might be too modern for the time"), then a wattle shed ("greenhouse looks too new, try medieval
+  greenhouse"). A stone is lit by a normal of its own, rounded: by its facets those turned down read as holes in the wall.
 
 ## Oddments
 
@@ -99,3 +101,26 @@ three. Its measure: `npm run lab -- villagelife` (`--only cat,dog,goat,hen,roost
   from the Trials' far wall's statue (`trials/wardenStatue.ts`) at 0.083 of its size, their points gathered 1.6 cm apart
   (`coarsened`), as whole they are 25 thousand triangles each. `stoneProps.ts` holds the stone's look and the well.
 - `lab villageabove` pictures the village from above and at its corners, the court and the well.
+
+## The river, the hill and the farm
+
+From Kenneth: "have library separate on a small hill... add river flowing through somewhere. Windmill"; "add river banks,
+more realistic, add fish"; "Add some камыши, river looks too basic"; "more rocks, better textures, better ground under river".
+
+- **The land is one function** (`landHeight` in `world/villageLand.ts`), read by the ground, the grass, the bodies' floor
+  (`RELIEF`), clicks and the maps. The river is a list of points (`RIVER.points`) kept over 7 m from every house and square
+  across the Thornwood's road: `bridgeAt` finds the bridge from the two lines.
+- **Its banks follow its bends** (`riverBend`): cut steep on the outside of one (0.75 m), a long gravel bar on the inside
+  (1.9 m), where the stones lie thickest and no grass grows.
+- **The bed is the village ground's own look** (`engine/looks/shore.ts`, called by the sward's where it lies under the
+  village's level): stones of two sizes in sand, wet to a hand over the water. It costs the rest of the ground one compare.
+- **The water** (`engine/looks/river.ts`) takes how far off the bank is from its strip's colour: clear by the edge, greener
+  over the deep, foam round `GREAT`'s stones alone. Wide foam in big soft shapes read as a cartoon's.
+- **What lives in it** (`world/riverLife.ts`, `engine/looks/riverLife.ts`): bulrushes and sedge in beds, lily pads, 34 trout
+  holding against the current. The first three leap, every 17, 23 and 29 s; the water rings by the same clock. All of it
+  is moved on the GPU, nothing sent a frame. Animals keep out of the water (`openWay`).
+- **The windmill** (`world/places/windmill.ts`, its plan `data/windmill.ts`): the sails are one mesh in the village's
+  coordinates, turned by `engine/looks/sails.ts`. They cast no shadow: the shadow map would hold them still.
+- The maps draw all of it from the same plans (`ui/villageMinimapLand.ts`).
+- `lab villageabove --only river,farm,greenhouse,windmill` pictures it and `--film` films it; `lab village --only
+  landClicks` clicks on the bridges and both banks.
