@@ -17,10 +17,10 @@ export const FOES: FoeFile = {
     },
     note: {
       role: 'Boss of the Thornwood',
-      does: 'The ancient heart of the forest. Up close it slams the earth around itself; at range it looses fans of spore bolts; and it roars to call Thornlings from the undergrowth.',
-      strengths: ['A vast amount of Health, growing with the wave and the party.', 'A wide slam round its whole body.', 'Two volleys of bolts, the second aimed ahead of you.', 'Cannot be knocked back; shakes off freezes quickly.'],
+      does: 'The ancient heart of the forest. Up close it slams the earth round itself, or ahead of itself to where you are heading; at range it looses fans of spore bolts; and it roars to call Thornlings from the undergrowth.',
+      strengths: ['A vast amount of Health, growing with the wave and the party.', 'A wide slam that lands ahead of it when you skirt its edge.', 'Two volleys of bolts, the second aimed at where you will be, however far off you run.', 'Cannot be knocked back; shakes off freezes quickly.'],
       weaknesses: ['Every slam is marked first.', 'Its volleys need a clear line: break it with a tree or a stone.', 'Slow, with summons on a steady clock.'],
-      beat: ['Keep to medium range and leave the ring when it appears.', 'Turn on the Thornlings the moment it roars.', 'Strafe across volleys rather than running from them.', 'Spend your cooldowns in the gap after a slam.'],
+      beat: ['Keep to medium range and leave the ring when it appears.', 'Turn on the Thornlings the moment it roars.', 'Run across the first volley, then change your way or your pace before the second.', 'Spend your cooldowns in the gap after a slam.'],
       vs: { ranger: 'Strawman pulls its Thornlings off you while you keep shooting the boss.' },
     },
     // (the Elder Thornheart's crown of branching antlers in blossom over its heart in its cage of roots, mounted;

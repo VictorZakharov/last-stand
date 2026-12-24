@@ -173,10 +173,10 @@ function attacks(foe: Foe): string[] {
   if (d.ai === 'stag') out.push(...stagAttacks(foe));
   if (d.boss && d.ai === 'boss') {
     const radius = d.slamRadius ?? 5;
-    out.push(`<b>Slam:</b> up close (within ${metres(d.range + BOSS_AI.slamReach)}) it slams all round itself: ${hit} ${typed(d)} damage within ${metres(radius)}, marked by a ring ${secs(d.windup)} before it lands.`);
+    out.push(`<b>Slam:</b> up close (within ${metres(d.range + BOSS_AI.slamReach)}) it slams round itself, or up to ${metres(BOSS_AI.reads.slamOn)} ahead towards where you are heading: ${hit} ${typed(d)} damage within ${metres(radius)}, marked by a ring ${secs(d.windup)} before it lands.`);
     if (d.projectile) {
       const [a, b] = BOSS_AI.volleys;
-      out.push(`<b>Volleys:</b> within ${metres(BOSS_AI.volleyReach)}, with a clear line, a fan of ${a.bolts} bolts at where you are, then ${b.bolts} more aimed ahead of you, ${hit} damage each.`);
+      out.push(`<b>Volleys:</b> within ${metres(BOSS_AI.volleyReach)}, with a clear line, a fan of ${a.bolts} bolts at where you are, then ${b.bolts} more aimed at where you will be as they arrive, ${hit} damage each. Never at a hero within its slam's reach.`);
     }
     if (d.summon && d.summon in ENEMIES) {
       const name = ENEMIES[d.summon as EnemyId].name;

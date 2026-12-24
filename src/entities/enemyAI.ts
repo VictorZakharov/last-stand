@@ -23,6 +23,7 @@ import { sfx } from '../core/audio';
 import { rand } from '../util';
 import { navTarget, lineClear, propAcross, steerClear, MARGIN } from '../world/navigation';
 import { hasFoeInLine, nearestBlockingFoe, queryFoeBox, type BlockingFoeHit } from '../world/foeGrid';
+import { fanAt, readHero, slamSpot } from './bossReads';
 import { lures, lureAt, type Lure } from '../combat/lures';
 import { hurtProp, hurtPropsNear, PROP_DAMAGE, setPropLife, TRAMPLES_FROM } from '../world/destructible';
 import { wardAt } from '../world/wards';
@@ -397,7 +398,7 @@ function slamAt(e: Enemy, x: number, z: number, radius: number, color = e.def.ac
   fx('slam', x, z, radius, color, e.boss ? 1 : 0, e.damage, DAMAGE_TYPES.indexOf(e.def.damageType), e.id);
 }
 
-function fireBolt(e: Enemy, angleOffset = 0, lead = true): void {
+function fireBolt(e: Enemy, angleOffset = 0, lead = true, to?: { x: number; z: number }): void {
   if (!e.def.projectile) return;
   const p = e.target!;
   const origin = new Vec3();
@@ -405,7 +406,7 @@ function fireBolt(e: Enemy, angleOffset = 0, lead = true): void {
     syncCrowdUnder(e.model.root);
     e.model.tip.getWorldPosition(origin);
   } else origin.set(e.pos.x, e.height * 0.6, e.pos.z);
-  const tx = p.pos.x + (lead ? p.vel.x * 0.35 : 0), tz = p.pos.z + (lead ? p.vel.z * 0.35 : 0);
+  const tx = to?.x ?? p.pos.x + (lead ? p.vel.x * 0.35 : 0), tz = to?.z ?? p.pos.z + (lead ? p.vel.z * 0.35 : 0);
   fx('bolt', e.id, origin.x, origin.z, Math.atan2(tx - origin.x, tz - origin.z) + angleOffset, e.damage, origin.y);
 }
 
@@ -425,10 +426,10 @@ function throwAt(e: Enemy): void {
   fx('vine', kind, ox, oz, angle, Math.min(def.reach, dist + 3) - start);
 }
 
-/** A volley of `v.bolts` bolts fanned `v.apart` rad apart about the aim, turned `turn` more, led ahead of the hero or not. */
-function volley(e: Enemy, v: { bolts: number; apart: number }, turn: number, lead: boolean): void {
+/** A volley of `v.bolts` bolts fanned `v.apart` rad apart about the aim (`to`, or the hero), turned `turn` more, led ahead of him or not. */
+function volley(e: Enemy, v: { bolts: number; apart: number }, turn: number, lead: boolean, to?: { x: number; z: number }): void {
   const mid = (v.bolts - 1) / 2;
-  for (let i = 0; i < v.bolts; i++) fireBolt(e, (i - mid) * v.apart + turn, lead);
+  for (let i = 0; i < v.bolts; i++) fireBolt(e, (i - mid) * v.apart + turn, lead, to);
 }
 
 /** A slam's telegraph, taken down with the action if the enemy dies first. */
@@ -544,6 +545,7 @@ const CORE_AI: Record<string, (e: Enemy, dt: number) => void> = {
     const d = e.def;
     const b = e.brain;
     b.summonT = (b.summonT ?? BOSS_AI.summonFirst) - dt;
+    readHero(e, e.target!, dt);
     if (e.action) return;
     e.faceTo(e.target!.pos.x, e.target!.pos.z);
     if (e.cd <= 0) {
@@ -553,20 +555,22 @@ const CORE_AI: Record<string, (e: Enemy, dt: number) => void> = {
         e.startAction('roar', 1.4, [[0.5, () => bossSummon(e)]]);
         return;
       }
-      if (dist < d.range + BOSS_AI.slamReach) {
+      const at = dist < d.range + BOSS_AI.slamReach + BOSS_AI.reads.slamOn ? slamSpot(e, e.target!, slamRadius) : null;
+      if (at) {
         e.cd = d.cooldown;
         const accent = d.accent ?? 0xb070ff;
-        const x = e.pos.x, z = e.pos.z;
+        const { x, z } = at;
         slamRing(e, x, z, slamRadius, d.windup, accent);
         e.startAction('slam', d.windup + d.recover, [[d.windup / (d.windup + d.recover), () => slamAt(e, x, z, slamRadius, accent)]]);
         return;
       }
       // the volley would only hit the pillar the player hides behind: go round it instead
-      if (dist < BOSS_AI.volleyReach && canShoot(e)) {
+      // (nor at one in a slam's reach it holds back from: a fan loosed that close lands whole)
+      if (dist >= d.range + BOSS_AI.slamReach && dist < BOSS_AI.volleyReach && canShoot(e)) {
         e.cd = d.cooldown * BOSS_AI.volleyCooldown;
         e.startAction('cast', 1.3, [
           [0.45, () => { volley(e, BOSS_AI.volleys[0], 0, false); fx('cast'); }],
-          [BOSS_AI.lastVolleyShare, () => { volley(e, BOSS_AI.volleys[1], 0.07, true); }],
+          [BOSS_AI.lastVolleyShare, () => { volley(e, BOSS_AI.volleys[1], 0, true, fanAt(e, e.target!)); }],
         ]);
         return;
       }

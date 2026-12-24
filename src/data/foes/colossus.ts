@@ -17,10 +17,10 @@ export const FOES: FoeFile = {
     },
     note: {
       role: 'Boss of the Crypt',
-      does: 'A towering lord of the crypt. Up close it slams the ground all around itself; at range it looses fans of burning magma bolts; and every so often it roars and calls Voidlings to its side.',
-      strengths: ['An enormous amount of Health, growing with the wave and the party.', 'Its slam covers a wide circle round its whole body.', 'Two volleys of bolts in quick succession: the second one aims ahead of you.', 'Cannot be knocked back and shakes off freezes quickly.'],
+      does: 'A towering lord of the crypt. Up close it slams the ground round itself, or ahead of itself to where you are heading; at range it looses fans of burning magma bolts; and every so often it roars and calls Voidlings to its side.',
+      strengths: ['An enormous amount of Health, growing with the wave and the party.', 'Its slam covers a wide circle, and lands ahead of it when you skirt its edge.', 'Two volleys of bolts in quick succession: the second one aims at where you will be, however far off you run.', 'Cannot be knocked back and shakes off freezes quickly.'],
       weaknesses: ['Every slam is marked by a ring first.', 'Its volleys need a clear line: a pillar blocks them.', 'Slow, and its summons come at a steady pace you can plan around.'],
-      beat: ['Fight at medium range: close enough that it does not volley often, far enough to leave its ring.', 'When it roars, turn on the Voidlings at once before they surround you.', 'Strafe across its volleys; hide behind pillars when you need a breather.', 'Save your burst (cooldowns, the draught) for after a slam lands.'],
+      beat: ['Fight at medium range: close enough that it does not volley often, far enough to walk out of its ring once it shows.', 'When it roars, turn on the Voidlings at once before they surround you.', 'Run across its first volley, then change your way or your pace before the second; hide behind pillars when you need a breather.', 'Save your burst (cooldowns, the draught) for after a slam lands.'],
       vs: {
         warrior: 'Iron Bellow\'s ward soaks a volley; strike in the gap after each slam.',
         mage: 'Void Lance through it and its summons in one line.',

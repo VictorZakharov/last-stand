@@ -16,6 +16,7 @@ import type { EnemyId } from '../../../src/data/enemies';
 import { fight, ringKinds, roundsOf, type FightStage, type Fought } from '../page/aiHeroFight';
 import { bout, versusGear, type BossWave, type Bout } from './aiBosses';
 import { stand, type MortalStage, type Stood } from './aiStand';
+import { meet, readsSet, warnsFor, type HabitJob, type Met } from './bossHabits';
 import type { Enemy } from '../../../src/entities/enemy';
 import type { Item } from '../../../src/types';
 
@@ -35,6 +36,10 @@ export interface FightJob {
   foes?: EnemyId[];
   /** a boss instead, his Health lost and in a Versus run's gear (aiBosses.ts) */
   boss?: BossWave;
+  /** a boss met by a player's habit instead (bossHabits.ts), what it reads of him changed, its warning cut */
+  habit?: HabitJob;
+  reads?: Record<string, number>;
+  warns?: number;
 }
 
 /** where the hero stands, as on the page (../page/aiHeroes.ts) */
@@ -124,6 +129,7 @@ function nodeStage(classId: string, gear = () => starterGear(classId)): MortalSt
 export { AI_HERO, AI_LEVEL_ORDER, AI_LEVELS } from '../../../src/data/aiHeroes';
 export { bossWaves, boutsDetailed, boutsSaid } from './aiBosses';
 export { standsRead, TO_THE_DEATH } from './aiStand';
+export { copyMissed, habitBosses, HABITS } from './bossHabits';
 export {
   evenOf, gainOf, gainSaid, lineOf, partsBetween, problemsOf, rankOf, together, tradeOf,
 } from '../page/aiHeroRank';
@@ -133,13 +139,18 @@ const SHARED = { ...AI_HERO };
 let opened = false;
 
 /** A job's rounds played, one after another: ranked fights, or stands where it's `mortal`. */
-export async function playJob(job: FightJob): Promise<Fought[] | Stood[] | Bout[]> {
-  const { hero, level, brain, shared, deal, rounds, mortal, boss, foes } = job;
-  if (!opened) openFight(boss?.biome ?? 'crypt', ARENA_SEED, []);
+export async function playJob(job: FightJob): Promise<Fought[] | Stood[] | Bout[] | Met[]> {
+  const { hero, level, brain, shared, deal, rounds, mortal, boss, foes, habit } = job;
+  if (!opened) openFight(habit?.biome ?? boss?.biome ?? 'crypt', ARENA_SEED, []);
   if (!opened) beginWaves(boss?.wave ?? 1);
   opened = true;
   Object.assign(AI_HERO, SHARED, shared);
   ringKinds(foes);
+  if (habit) {
+    readsSet(job.reads ?? {});
+    if (job.warns) warnsFor(habit.boss, job.warns);
+    return [await meet(nodeStage(hero), () => fightState().time, habit)];
+  }
   if (boss) {
     // (each bout in gear rolled anew: one roll's luck told of that roll)
     let gearSeed = 0;
