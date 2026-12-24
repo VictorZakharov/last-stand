@@ -126,6 +126,9 @@ const INTO = 0.006;
 const CONTACT = 0.004;
 /** where the rays that find a wall's face start, out in the room from it (m: less than the armour stand stands off) */
 const FROM_ROOM = 0.5;
+/** how far the wall's own face stands proud of its plane at most (m; the wainscot's rail 7 cm): shell timber further
+ *  out is furniture (the scroll rack before a shield by the door read as that shield 39 cm deep in its wall) */
+const WALL_PROUD = 0.12;
 /** rays start a hair past the point they're cast from, so the faces it lies on aren't met (m) */
 const NEAR = 1e-4;
 /** a resting thing's rays down start this far up inside it, so a touch at nothing between is met (m): its own faces
@@ -250,7 +253,7 @@ function readAgainstWall(thing: Hung, shell: Material[], rays: RoomRays): WallRe
   rays.among(points);
   for (const point of points) {
     const from = point.clone().setComponent(axis, thing.face + thing.inward * FROM_ROOM);
-    const wall = rays.meets(from, toWall, 0, FROM_ROOM + 0.2).find((hit) => shell.includes(hit.material));
+    const wall = rays.meets(from, toWall, FROM_ROOM - WALL_PROUD, FROM_ROOM + 0.2).find((hit) => shell.includes(hit.material));
     if (!wall) continue;
     reading.read++;
     const gap = (point.getComponent(axis) - wall.at.getComponent(axis)) * thing.inward;
