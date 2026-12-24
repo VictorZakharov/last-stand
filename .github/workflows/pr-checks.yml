@@ -103,6 +103,9 @@ jobs:
       - name: Check the moods marked in what the village's folk say
         run: npm run talk:test
 
+      - name: Test the castle studio's checks
+        run: npm run castle:test
+
       - name: Install the traces page's build
         run: npm ci --prefix server/traces/web
 

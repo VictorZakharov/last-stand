@@ -1,13 +1,17 @@
 // The keep's inside as a shell (data/castleKeep.ts: its plan): its floors and the dais, its outer walls with their
 // lancets, the walls between the hall and the rooms off it with their round-topped doorways, and its ceilings. From above
 // the ceilings and the inner walls over their lowest courses are left out, and an outer wall the camera stands outside of
-// (`cutAway` in keepRoom.ts), so every room is seen into.
-import { Geometry, LitMaterial, Mat4, Mesh, Node } from '../../engine/api/index.ts';
+// (`cutAway` in keepRoom.ts), so every room is seen into. The upper floor's own, its floors, galleries and stairs, are
+// storey.ts'.
+import { Color, Geometry, LitMaterial, Mat4, Mesh, Node } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
-import { DAIS, DOORWAY, HALL, INSIDE } from '../../data/castleKeep';
+import { DAIS, DOORWAY, HALL, INSIDE, UPPER } from '../../data/castleKeep';
+import type { Obstacle } from '../../types';
+import { TAU } from '../../util';
 import { boxWithUV } from '../propKit';
 import { block } from './kit';
 import type { CastleMats } from './mats';
+import { buildStorey, type KeepOff } from './storey';
 import { opening, SIDES, surround, type Side } from './ward';
 
 /** how high the courses left of an inner wall are, seen from above, and of an outer one (m) */
@@ -20,20 +24,26 @@ const DOOR = { half: 1.25, spring: 2.3 };
 /** The shell as built. */
 export interface Shell {
   sides: Record<Side, Node>;
-  /** what's over the inner walls' lowest courses: `west` and `east` of the hall, each with what hangs on it, and between
-   *  the rooms */
+  /** what's over the inner walls' lowest courses under the upper floor: `west` and `east` of the hall, each with what
+   *  hangs on it, and between the rooms */
   inner: Record<'west' | 'east' | 'between', Node>;
+  /** the upper floor with all that stands on it, and its own inner walls over their lowest courses, as `inner` */
+  storey: Node;
+  above: Record<'west' | 'east' | 'between', Node>;
   ceiling: Node;
-  /** the lancets' glass, lit by the day outside (keepRoom.ts sets it by the hour) */
-  glass: LitMaterial;
-  /** (`inner`: between two rooms, floor either side of it) */
-  solids: { geometry: Geometry; at: Mat4; name: string; inner?: true }[];
+  /** the windows' glass, lit by the day outside (keepRoom.ts sets it by the hour): each its colour by day */
+  glass: { material: LitMaterial; day: Color }[];
+  /** (`inner`: between two rooms, floor either side of it; `aloft`: on that floor of the two alone) */
+  solids: { geometry: Geometry; at: Mat4; name: string; inner?: true; aloft?: boolean }[];
+  /** what keeps a body alone from the upper floor's edges */
+  offs: KeepOff[];
 }
 
 /** A wall from `from` to `to` (x) and `low` to `high` (y), `thick` deep about z = 0, open at a doorway about each of
- *  `doors`. */
-function pierced(from: number, to: number, low: number, high: number, thick: number, doors: readonly number[]): Geometry {
-  const { half, spring } = DOORWAY;
+ *  `doors`, each from its `floor`. */
+function pierced(from: number, to: number, low: number, high: number, thick: number, doors: readonly number[], floor = 0): Geometry {
+  const { half } = DOORWAY;
+  const spring = floor + DOORWAY.spring;
   const outline = new shapes.Outline();
   outline.moveTo(from, low);
   for (const door of [...doors].sort((one, other) => one - other)) {
@@ -121,7 +131,7 @@ function wayOut(face: Node, mats: CastleMats): void {
 }
 
 /** The outer walls, each a node with its inner face at z = 0 and the room to +z. */
-function outerWalls(group: Node, mats: CastleMats, glass: LitMaterial, solids: Shell['solids']): Shell['sides'] {
+function outerWalls(group: Node, mats: CastleMats, glass: LitMaterial, stained: Stained, solids: Shell['solids']): Shell['sides'] {
   const { x: halfX, z: halfZ, thick } = INSIDE;
   const wall = (side: Side, x: number, z: number, turn: number): Node => {
     const node = new Node();
@@ -139,10 +149,8 @@ function outerWalls(group: Node, mats: CastleMats, glass: LitMaterial, solids: S
       put(node, courses(from, to, LEFT.outer, high, thick), mats.plaster, 0, 0, -thick / 2);
     };
     if (along === halfX) {
-      stretch(-halfX - thick, -HALL.half, HALL.sideHigh);
-      stretch(-HALL.half, HALL.half, HALL.high);
-      stretch(HALL.half, halfX + thick, HALL.sideHigh);
-    } else stretch(-halfZ, halfZ, HALL.sideHigh);
+      stretch(-halfX - thick, halfX + thick, HALL.high);
+    } else stretch(-halfZ, halfZ, HALL.high);
     // (a string course round the rooms, open at the way out)
     const end = along === halfX ? halfX : halfZ - 0.075;
     const door = side === 'south' ? DOOR.half + 0.45 : 0;
@@ -166,60 +174,107 @@ function outerWalls(group: Node, mats: CastleMats, glass: LitMaterial, solids: S
     lancet(sides.south, s * 11, 1.75, 0.34, 1.2, mats, glass);
     lancet(sides.west, s * 8.6, 1.75, 0.34, 1.2, mats, glass);
     lancet(sides.east, s * 3.4, 2.72, 0.34, 0.95, mats, glass);
+    // (upstairs, two to a room's end and two along it)
+    for (const x of [9.4, 12.8]) {
+      lancet(sides.north, s * x, UPPER.top + 1.05, 0.38, 1.4, mats, glass);
+      lancet(sides.south, s * x, UPPER.top + 1.05, 0.38, 1.4, mats, glass);
+    }
+    for (const z of [3.4, 8.6]) {
+      lancet(sides.west, s * z, UPPER.top + 1.05, 0.38, 1.4, mats, glass);
+      lancet(sides.east, s * z, UPPER.top + 1.05, 0.38, 1.4, mats, glass);
+    }
   }
   wayOut(sides.south, mats);
+  rose(sides.south, 6.75, mats, stained);
   return sides;
 }
 
 /** The walls between the hall and the rooms, and between the rooms: their lowest courses, and the rest over them. */
-function innerWalls(group: Node, mats: CastleMats, glass: LitMaterial, solids: Shell['solids']): Shell['inner'] {
+function innerWalls(group: Node, storey: Node, mats: CastleMats, solids: Shell['solids']): Pick<Shell, 'inner' | 'above'> {
   const { thick, x: halfX, z: halfZ } = INSIDE;
-  const { z: door, half, spring } = DOORWAY;
+  const { half, spring } = DOORWAY;
   const nodeOf = (name: string): Node => {
     const node = new Node();
-    node.name = `keep inner ${name}`;
+    node.name = `keep ${name}`;
     group.add(node);
     return node;
   };
-  const inner = { west: nodeOf('west'), east: nodeOf('east'), between: nodeOf('between') };
-  for (const side of [-1, 1]) {
-    const node = side < 0 ? inner.west : inner.east;
-    // (its frame: its inner face to the hall at z = 0, the hall to +z)
-    node.position.set(side * HALL.half, 0, 0);
-    node.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
-    const doors = [-door, door];
-    put(node, pierced(-halfZ, halfZ, LEFT.inner, HALL.high, thick, doors), mats.plaster, 0, 0, -thick / 2);
-    const left = new Node();
-    left.position.copy(node.position);
-    left.rotation.copy(node.rotation);
-    group.add(left);
-    node.updateMatrix();
-    for (const { middle, long } of lengths(-halfZ, halfZ, doors)) {
-      put(left, courses(middle - long / 2, middle + long / 2, 0, LEFT.inner, thick), mats.plaster, 0, 0, -thick / 2);
-      solids.push({ geometry: shapes.box(long, HALL.high, thick).translate(middle, HALL.high / 2, -thick / 2), at: node.matrix.clone(),
-        name: 'keep inner', inner: true });
+  const inner = { west: nodeOf('inner west'), east: nodeOf('inner east'), between: nodeOf('inner between') };
+  const above = { west: nodeOf('above west'), east: nodeOf('above east'), between: nodeOf('above between') };
+  // (the lower floor's and the upper's: where its doors are, from what height to what, what's left of it from above)
+  const floors = [
+    { nodes: inner, doors: DOORWAY.below, floor: 0, high: HALL.sideHigh, stump: group, aloft: false },
+    { nodes: above, doors: DOORWAY.above, floor: UPPER.top, high: HALL.high, stump: storey, aloft: true },
+  ];
+  for (const { nodes, doors, floor, high, stump, aloft } of floors) {
+    // (a body's kept off by a wall from the ground up whichever floor it's on: its outline's read from there)
+    const [solidLow, solidHigh] = aloft ? [0, HALL.high] : [0, HALL.sideHigh];
+    const cut = floor + LEFT.inner;
+    for (const side of [-1, 1]) {
+      const node = side < 0 ? nodes.west : nodes.east;
+      // (its frame: its inner face to the hall at z = 0, the hall to +z; so a door's z runs the other way to the east)
+      node.position.set(side * HALL.half, 0, 0);
+      node.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+      const along = doors.map((z) => side * z);
+      put(node, pierced(-halfZ, halfZ, cut, high, thick, along, floor), mats.plaster, 0, 0, -thick / 2);
+      const left = new Node();
+      left.position.copy(node.position);
+      left.rotation.copy(node.rotation);
+      stump.add(left);
+      node.updateMatrix();
+      const solid = (long: number, middle: number, low: number, top: number, name: string): void => {
+        solids.push({ geometry: shapes.box(long, top - low, thick).translate(middle, (top + low) / 2, -thick / 2), at: node.matrix.clone(),
+          name, inner: true, aloft });
+      };
+      for (const { middle, long } of lengths(-halfZ, halfZ, along)) {
+        put(left, courses(middle - long / 2, middle + long / 2, floor, cut, thick), mats.plaster, 0, 0, -thick / 2);
+        solid(long, middle, solidLow, solidHigh, 'keep inner');
+      }
+      for (const at of along) {
+        solid(half * 2, at, floor + spring + half * 0.8, high, 'keep doorway');
+        const frame = new Node();
+        frame.position.set(at, floor, 0);
+        node.add(frame);
+        surround(frame, half, spring, 0, mats);
+      }
+      // --- between the two rooms off it ---
+      const long = halfX - HALL.half - thick;
+      const middle = side * (HALL.half + thick + long / 2);
+      const [from, to] = [middle - long / 2, middle + long / 2];
+      put(stump, courses(from, to, floor, cut, thick), mats.plaster);
+      put(nodes.between, courses(from, to, cut, high, thick), mats.plaster);
+      solids.push({ geometry: shapes.box(long, solidHigh - solidLow, thick), aloft,
+        at: new Mat4().makeTranslation(middle, (solidLow + solidHigh) / 2, 0), name: 'keep between', inner: true });
     }
-    for (const at of doors) {
-      const head = spring + half * 0.8;
-      solids.push({ geometry: shapes.box(half * 2, HALL.high - head, thick).translate(at, (HALL.high + head) / 2, -thick / 2),
-        at: node.matrix.clone(), name: 'keep doorway', inner: true });
-      const frame = new Node();
-      frame.position.set(at, 0, 0);
-      node.add(frame);
-      surround(frame, half, spring, 0, mats);
-    }
-    // (over the side rooms' roofs, the hall's own light)
-    for (const at of [-8.6, -3.4, 3.4, 8.6]) lancet(node, at, 5.0, 0.32, 1.1, mats, glass);
-    // --- between the two rooms off it ---
-    const long = halfX - HALL.half - thick;
-    const middle = side * (HALL.half + thick + long / 2);
-    const [from, to] = [middle - long / 2, middle + long / 2];
-    put(group, courses(from, to, 0, LEFT.inner, thick), mats.plaster);
-    put(inner.between, courses(from, to, LEFT.inner, HALL.sideHigh, thick), mats.plaster);
-    solids.push({ geometry: shapes.box(long, HALL.sideHigh, thick), at: new Mat4().makeTranslation(middle, HALL.sideHigh / 2, 0),
-      name: 'keep between', inner: true });
   }
-  return inner;
+  return { inner, above };
+}
+
+/** The rose window's glass: three colours and the lead between them. */
+type Stained = readonly LitMaterial[];
+
+/** The rose window over the way out, in the wall's inner face: a boss, eight petals and sixteen roundels in its ring. */
+function rose(face: Node, y: number, mats: CastleMats, [blue, red, gold]: Stained): void {
+  const node = new Node();
+  node.position.set(0, y, 0);
+  face.add(node);
+  const pane = (r: number, x: number, up: number, z: number, material: LitMaterial): void => {
+    put(node, shapes.circle(r, 20), material, x, up, z).castShadow = false;
+  };
+  put(node, shapes.circle(1.3, 48), mats.dark, 0, 0, 0.02).castShadow = false;
+  put(node, shapes.torus(1.36, 0.12, 8, 48), mats.trim, 0, 0, 0.05);
+  put(node, shapes.torus(1.0, 0.03, 6, 40), mats.trim, 0, 0, 0.05);
+  put(node, shapes.torus(0.3, 0.035, 6, 24), mats.trim, 0, 0, 0.05);
+  pane(0.27, 0, 0, 0.04, gold);
+  for (let k = 0; k < 8; k++) {
+    const angle = (TAU * k) / 8;
+    pane(0.23, Math.cos(angle) * 0.66, Math.sin(angle) * 0.66, 0.035, k % 2 ? blue : red);
+    put(node, shapes.torus(0.235, 0.02, 5, 20), mats.trim, Math.cos(angle) * 0.66, Math.sin(angle) * 0.66, 0.045);
+  }
+  for (let k = 0; k < 16; k++) {
+    const angle = (TAU * (k + 0.5)) / 16;
+    pane(0.105, Math.cos(angle) * 1.14, Math.sin(angle) * 1.14, 0.035, k % 2 ? gold : blue);
+  }
 }
 
 /** The ceilings: the hall's great beams and their braces, the rooms' joists. */
@@ -230,7 +285,7 @@ function ceilings(group: Node, mats: CastleMats): Node {
   const { x: halfX, z: halfZ } = INSIDE;
   block(ceiling, HALL.half * 2 + 1, 0.12, halfZ * 2 + 1, 0, HALL.high, 0, mats.boards).castShadow = false;
   for (let z = -10; z <= 10; z += 4) {
-    block(ceiling, HALL.half * 2, 0.34, 0.3, 0, HALL.high - 0.36, z, mats.timber);
+    block(ceiling, HALL.half * 2 - 0.004, 0.34, 0.3, 0, HALL.high - 0.36, z, mats.timber);
     for (const side of [-1, 1]) {
       const brace = block(ceiling, 0.2, 2.1, 0.2, side * (HALL.half - 0.72), HALL.high - 2.0, z, mats.timber);
       brace.rotation.z = side * -0.72;
@@ -238,21 +293,29 @@ function ceilings(group: Node, mats: CastleMats): Node {
   }
   const wide = halfX - HALL.half;
   for (const side of [-1, 1]) {
-    const x = side * (HALL.half + wide / 2 + 0.3);
-    block(ceiling, wide, 0.12, halfZ * 2 + 1, x, HALL.sideHigh, 0, mats.boards).castShadow = false;
-    for (let z = -10.8; z <= 10.8; z += 1.8) block(ceiling, wide, 0.22, 0.18, x, HALL.sideHigh - 0.22, z, mats.timber);
+    const x = side * (HALL.half + wide / 2);
+    block(ceiling, wide, 0.12, halfZ * 2 + 1, x + side * 0.5, HALL.high, 0, mats.boards).castShadow = false;
+    for (let z = -10.8; z <= 10.8; z += 1.8) block(ceiling, wide - 0.04, 0.22, 0.18, x, HALL.high - 0.22, z, mats.timber);
   }
   return ceiling;
 }
 
-/** The keep's shell built under `group`. */
-export function buildShell(group: Node, mats: CastleMats): Shell {
-  const glass = new LitMaterial({ color: 0x20242c, roughness: 0.4 });
+/** The keep's shell built under `group`; what stands on its floor told in `obstacles`. */
+export function buildShell(group: Node, mats: CastleMats, obstacles: Obstacle[]): Shell {
+  const pane = (day: number): Shell['glass'][number] =>
+    ({ material: new LitMaterial({ color: 0x20242c, roughness: 0.4 }), day: new Color(day) });
+  const [clear, ...stained] = [0xb8d4ff, 0x3f74ff, 0xff3a2c, 0xffb43a].map(pane);
   const solids: Shell['solids'] = [];
   floors(group, mats);
-  const sides = outerWalls(group, mats, glass, solids);
-  const inner = innerWalls(group, mats, glass, solids);
+  const storey = new Node();
+  storey.name = 'keep upper floor';
+  group.add(storey);
+  const sides = outerWalls(group, mats, clear.material, stained.map(({ material }) => material), solids);
+  const { inner, above } = innerWalls(group, storey, mats, solids);
+  const offs = buildStorey(group, storey, mats, obstacles);
   const ceiling = ceilings(group, mats);
-  for (const node of [...SIDES.map((side) => sides[side]), ...Object.values(inner), ceiling]) node.userData.mergeApart = true;
-  return { sides, inner, ceiling, glass, solids };
+  for (const node of [...SIDES.map((side) => sides[side]), ...Object.values(inner), ...Object.values(above), storey, ceiling]) {
+    node.userData.mergeApart = true;
+  }
+  return { sides, inner, above, storey, ceiling, glass: [clear, ...stained], solids, offs };
 }

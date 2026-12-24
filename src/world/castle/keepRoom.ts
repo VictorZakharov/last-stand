@@ -1,53 +1,59 @@
 // The inside of Highwarden's keep put together as a place (data/houses/castleKeep.ts), a chunk of its own that
 // world/houses/castleKeep.ts fetches as it's first asked for: its shell (keep.ts), what stands in it (keepRooms.ts), and
-// its folk and the hound (company.ts, hound.ts). Lit by its fires and candles, and by the hour through its lancets.
+// its folk and the hound (company.ts, hound.ts). Two floors: a body's on the one his feet are at (`standAt`, each frame). Lit by its fires and candles, and by the hour through its lancets.
 import { Color, Maths, Node, type Vec3 } from '../../engine/api/index.ts';
-import { DAIS, HALL, INSIDE, KEEP_FOLK, KEEP_HANDS } from '../../data/castleKeep';
+import { HALL, INSIDE, KEEP_FOLK, KEEP_HANDS, UPPER } from '../../data/castleKeep';
 import { hourNow } from '../../game/clock';
 import type { Obstacle } from '../../types';
 import type { Updater } from '../propKit';
 import type { BiomeLook } from '../props';
+import { showUpper, standAt, standsAloft } from '../ground';
 import { hullOf } from '../hull';
+import { G } from '../../state';
 import { ROOM_LOOK, keepApart, type Room } from '../rooms';
 import { dayness } from '../villageSky';
 import { Wall } from '../wall';
 import { Company } from './company';
 import { buildHound } from './hound';
 import { buildShell } from './keep';
-import { furnish } from './keepRooms';
+import { dress } from './dressing';
+import { furnish, LAMPS_UP } from './keepRooms';
 import { castleMats } from './mats';
+import { keepRelief } from './storey';
+import { furnishAbove } from './upperRooms';
 import { SIDES, type Side } from './ward';
 
 /** the lancets' glass by night and by day, and the sky's light that comes in with it */
-const GLASS = { night: new Color(0x0a1226), day: new Color(0xb8d4ff), dim: 0.5, bright: 1.5 };
+const GLASS = { night: new Color(0x0a1226), dim: 0.5, bright: 1.5 };
 const SKY = { night: 0.75, day: 1.7 };
 /** how far past a wall's inner face the eye stands before it's cut away (m) */
 const OUTSIDE = 0.05;
-/** the dais's steps as the floor's heights: the grid's cell (m) */
-const CELL = 0.2;
-
-/** The floor's heights: the dais's two steps, level elsewhere. */
-function reliefOf(): Room['relief'] {
-  const half = INSIDE.x + 1;
-  const n = Math.round((half * 2) / CELL) + 1;
-  const heights = new Float32Array(n * n);
-  for (let j = 0; j < n; j++) {
-    for (let i = 0; i < n; i++) {
-      const x = Math.abs(i * CELL - half), z = j * CELL - half;
-      heights[j * n + i] = DAIS.edges.filter((edge, k) => z < edge && x < DAIS.half - k * 0.5).length * DAIS.step;
-    }
-  }
-  return { half, cell: CELL, n, heights, dais: false };
-}
+/** how high the eye may be in the close views before the upper floor is left out with him under it (m) */
+const EYE_UNDER = 4.0;
 
 /** The keep's inside built into `group`. */
 export function* buildKeep(group: Node): Generator<void, Room, undefined> {
   const mats = castleMats();
   const obstacles: Obstacle[] = [];
   const updaters: Updater[] = [];
-  const shell = buildShell(group, mats);
+  const shell = buildShell(group, mats, obstacles);
   yield;
-  yield* furnish({ group, mats, obstacles, updaters }, shell);
+  const yard = { group, mats, obstacles, updaters };
+  const lamps = yield* furnish(yard, shell);
+  yield;
+  yield* dress(yard, shell);
+  yield;
+  // (what stands below is walked round there alone, and what's above up there)
+  for (const obstacle of obstacles) obstacle.aloft ??= false;
+  const up = new Node();
+  up.name = 'keep upper rooms';
+  up.position.y = UPPER.top;
+  shell.storey.add(up);
+  const upstairs: Obstacle[] = [];
+  yield* furnishAbove({ group: up, mats, obstacles: upstairs, updaters }, shell);
+  for (const obstacle of upstairs) obstacles.push({ ...obstacle, aloft: true });
+  // (the great chimney's breast rises through the gallery)
+  obstacles.push({ x: -HALL.half + 0.12, z: 0, r: 0.6, h: 2, aloft: true });
   yield;
   const beasts = new Node();
   beasts.name = 'keep beasts';
@@ -58,9 +64,13 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
   // (the outer walls bound the floor; an inner one is stood round by its own outline, by its hull. What bounds the floor
   // is read by rays from the middle of the hall, so an inner wall among it shut off all the floor it hides from there:
   // half of each side room)
-  for (const { geometry, at, name, inner } of shell.solids) {
+  for (const { geometry, at, name, inner, aloft } of shell.solids) {
     const hull = inner ? hullOf(geometry) : null;
-    wall.addGeometry(hull?.geometry ?? geometry, at, false, 'wall', hull?.planes, name);
+    wall.addGeometry(hull?.geometry ?? geometry, at, false, aloft ? 'keep' : 'wall', hull?.planes, name, aloft);
+  }
+  for (const { geometry, at, name, aloft } of shell.offs) {
+    const hull = hullOf(geometry);
+    wall.addGeometry(hull.geometry, at, false, 'keep', hull.planes, name, aloft);
   }
   wall.seal();
   yield;
@@ -68,6 +78,8 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
 
   const shown: Record<Side, boolean> = { north: true, south: true, west: true, east: true };
   let roofed = true;
+  let storeyed = true;
+  let lampsUp = false;
   const showSide = (side: Side, on: boolean): void => {
     shown[side] = on;
     shell.sides[side].visible = on;
@@ -75,12 +87,23 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
   const showRoof = (on: boolean): void => {
     roofed = on;
     shell.ceiling.visible = on;
-    for (const node of Object.values(shell.inner)) node.visible = on;
+  };
+  /** the walls between the rooms whole: below, above */
+  const showWalls = (below: boolean, above: boolean): void => {
+    for (const node of Object.values(shell.inner)) node.visible = below;
+    for (const node of Object.values(shell.above)) node.visible = above;
+  };
+  const showStorey = (on: boolean): void => {
+    storeyed = on;
+    shell.storey.visible = on;
+    showUpper(on);
   };
   const lookNow = (): BiomeLook => {
     const day = dayness(hourNow());
-    shell.glass.emissive.lerpColors(GLASS.night, GLASS.day, day);
-    shell.glass.emissiveIntensity = Maths.lerp(GLASS.dim, GLASS.bright, day);
+    for (const { material, day: bright } of shell.glass) {
+      material.emissive.lerpColors(GLASS.night, bright, day);
+      material.emissiveIntensity = Maths.lerp(GLASS.dim, GLASS.bright, day);
+    }
     return {
       ...ROOM_LOOK, fog: { color: ROOM_LOOK.background, near: 34, far: 70 },
       hemi: { ...ROOM_LOOK.hemi, intensity: Maths.lerp(SKY.night, SKY.day, day) },
@@ -90,8 +113,13 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
     id: 'castleKeep', group, wall, obstacles, seats: [],
     get look() { return lookNow(); },
     byHour: 'windows',
-    relief: reliefOf(),
+    relief: keepRelief(),
     update(dt, t) {
+      if (G.player?.obj) standAt(G.player.obj.position.y);
+      if (standsAloft() !== lampsUp) {
+        lampsUp = !lampsUp;
+        for (const lamp of lamps) lamp.position.y += lampsUp ? LAMPS_UP : -LAMPS_UP;
+      }
       for (const update of updaters) update(dt, t);
       hound.update(dt, t, company.update(dt, t));
     },
@@ -101,15 +129,23 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
         west: -eye.x > INSIDE.x + OUTSIDE, east: eye.x > INSIDE.x + OUTSIDE,
       };
       for (const side of SIDES) if (shown[side] === outside[side]) showSide(side, !outside[side]);
+      // (the roof only from under it; the upper floor with him on it, or from under it too; the walls between the rooms
+      // whole on a floor that has its ceiling over it)
       const roof = !!close && eye.y < HALL.high;
+      const storey = standsAloft() || (!!close && eye.y < EYE_UNDER);
       if (roof !== roofed) showRoof(roof);
+      if (storey !== storeyed) showStorey(storey);
+      showUpper(storey);
+      showWalls(storey, storey && roof);
     },
-    cutNow: () => [...SIDES.filter((side) => !shown[side]), ...(roofed ? [] : ['ceiling'])],
+    cutNow: () => [...SIDES.filter((side) => !shown[side]), ...(roofed ? [] : ['ceiling']), ...(storeyed ? [] : ['upper floor'])],
     ghostNow: () => [],
     showSide() {},
     showAll() {
       for (const side of SIDES) showSide(side, true);
       showRoof(true);
+      showStorey(true);
+      showWalls(true, true);
     },
     seatFolk: () => company.seating(KEEP_HANDS, KEEP_FOLK),
   };

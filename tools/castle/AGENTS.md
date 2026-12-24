@@ -1,7 +1,7 @@
 # `tools/castle`
 
 The castle studio (`README.md`): `castle.mjs` the command, `studio.html` and `studio.ts` its page, `views.ts` where it's
-looked at from. What it pictures: `src/world/castle/AGENTS.md`.
+looked at from, `checks.ts` its faults looked for (`walk.ts`, `faces.ts`). What it pictures: `src/world/castle/AGENTS.md`.
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' [tools/AGENTS.md](../AGENTS.md).
 

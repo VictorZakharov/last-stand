@@ -1,6 +1,8 @@
 // The inside of Highwarden's keep, through its door (world/castle/keep.ts builds it, data/houses/castleKeep.ts makes a
 // place of it): the great hall with the Marshal's empty seat at its head, and the four rooms off it, the kitchen and the
-// armoury to the west, the muniment room and the Marshal's own chamber to the east. Its folk are data/castle.ts's.
+// armoury to the west, the muniment room and the Marshal's own chamber to the east. Two stairs rise either side of the door
+// to the galleries along the hall, a bridge joining them, and to the four rooms over those: the solar and the riders' long
+// room to the west, the star room and the council chamber to the east. Its folk are data/castle.ts's.
 //
 // Its frame: x east, z south; its door in the middle of the south wall, the seat against the north.
 import { type Hand, type CastleFolk, type WardSpot } from './castle';
@@ -9,10 +11,19 @@ export const KEEP_NAME = "Highwarden's Keep";
 
 /** The keep's inside: how far its outer walls' inner faces are from its middle (m), and the walls' thickness. */
 export const INSIDE = { x: 16, z: 12, thick: 0.6 };
-/** the great hall's half width and its height; the rooms' off it (m) */
-export const HALL = { half: 6, high: 7.2, sideHigh: 4.3 };
-/** the doorways from the hall into the rooms: how far north and south of the middle, half their width, their spring (m) */
-export const DOORWAY = { z: 6, half: 0.95, spring: 2.05 };
+/** the great hall's half width and its height; the rooms' off it, under the upper floor (m) */
+export const HALL = { half: 6, high: 8.4, sideHigh: 4.3 };
+/** the doorways from the hall into the rooms, and from the galleries into those over them: where (z), half their width,
+ *  their spring (m) */
+export const DOORWAY = { below: [-6, 3.5], above: [-4.5, 3.5], half: 0.95, spring: 2.05 };
+/** The upper floor (m): its top; the galleries' inner edge (x), and where they end by the seat (z); the bridge's edges
+ *  (z), the south one the stairs' head. */
+export const UPPER = { top: 4.5, edge: 3.75, north: -7, bridge: [3, 5] } as const;
+/** Either stair, against the hall's wall from the bridge down towards the door (m): how many steps, the way each runs,
+ *  its foot (z), and how much further into the hall its lowest steps reach, the lowest first. */
+export const STAIR = { steps: 24, run: 0.25, foot: 11, flare: [0.5, 0.25] } as const;
+/** the columns under the galleries' edges and the bridge's ends (z), and how far from the hall's middle (m) */
+export const COLUMNS = { x: 3.95, z: [-6.75, -1.9, 3.12, 4.8], r: 0.19 } as const;
 /** the dais at the hall's head: its half width, where its two steps' edges are (z) and how high each is (m) */
 export const DAIS = { half: 4.4, edges: [-7.6, -8.1], step: 0.17 };
 
@@ -22,8 +33,8 @@ export const KEEP_PLACES = {
   seat: [0, -10.7],
   hound: [1.5, -6.7],
   /** the hall's two long tables */
-  tableWest: [-2.75, 1.2],
-  tableEast: [2.75, 1.2],
+  tableWest: [-2.45, 0.2],
+  tableEast: [2.45, 0.2],
   /** the hall's great hearth, in its west wall */
   hearth: [-5.75, 0],
   // --- the kitchen ---
@@ -37,6 +48,12 @@ export const KEEP_PLACES = {
   // --- the Marshal's chamber ---
   bed: [14.2, -8.6],
   linen: [10.4, -4.0],
+  // --- up the stairs ---
+  council: [11.3, -6.2],
+  telescope: [13.2, 9.2],
+  orrery: [10.6, 5.6],
+  loom: [-13.4, 8.6],
+  harp: [-8.6, 9.8],
 } as const satisfies Record<string, WardSpot>;
 
 const EAST = Math.PI / 2, WEST = -Math.PI / 2, SOUTH = 0, NORTH = Math.PI;
@@ -74,13 +91,21 @@ export const KEEP_HANDS: readonly Hand[] = [
   ] },
   // (laying the tables, and back to the kitchen's doorway for more)
   { livery: 'page', round: [
-    { at: [-0.9, 3.6], facing: WEST, deed: 'lay', secs: 6 },
-    { at: [-0.9, 0.2], facing: WEST, deed: 'lay', secs: 6 },
-    { at: [0.9, -1.4], facing: EAST, deed: 'lay', secs: 6 },
-    { at: [0.9, 2.6], facing: EAST, deed: 'lay', secs: 7 },
-    { at: [0, 6], facing: WEST, deed: 'stand', secs: 0.5 },
-    { at: [-8.4, 6], facing: WEST, deed: 'stand', secs: 6 },
-    { at: [0, 6], facing: NORTH, deed: 'stand', secs: 0.5 },
+    { at: [-0.85, 2.6], facing: WEST, deed: 'lay', secs: 6 },
+    { at: [-0.85, -0.8], facing: WEST, deed: 'lay', secs: 6 },
+    { at: [0.85, -2.2], facing: EAST, deed: 'lay', secs: 6 },
+    { at: [0.85, 1.6], facing: EAST, deed: 'lay', secs: 7 },
+    { at: [0, 4], facing: WEST, deed: 'stand', secs: 0.5 },
+    { at: [-8, 3.7], facing: WEST, deed: 'stand', secs: 6 },
+    { at: [0, 4], facing: NORTH, deed: 'stand', secs: 0.5 },
+  ] },
+  // (the two upstairs: one on the bridge over the hall, one going from the riders' beds to the stairs' head)
+  { livery: 'guard', up: UPPER.top, round: [{ at: [1.7, 4], facing: NORTH, deed: 'guard', secs: 60 }] },
+  { livery: 'page', up: UPPER.top, round: [
+    { at: [-8.2, -4.5], facing: WEST, deed: 'survey', secs: 9 },
+    { at: [-4.9, -4.5], facing: EAST, deed: 'stand', secs: 2 },
+    { at: [-4.9, 3.4], facing: EAST, deed: 'survey', secs: 8 },
+    { at: [-4.9, -4.5], facing: WEST, deed: 'stand', secs: 0.5 },
   ] },
 ];
 

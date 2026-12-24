@@ -8,6 +8,8 @@ npm run castle                                       # the ward from above, from
 npm run castle -- smith carrier recruit              # some of its folk, wherever their round has them
 npm run castle -- castellan-face castellan-side      # close on one of them (also -back)
 npm run castle -- --keep top hall kitchen hound      # the keep's inside
+npm run castle -- --keep topup stairs bridge solar   # its upper floor
+npm run castle -- check                              # both walked and looked over for faults
 npm run castle -- sand --film 6 --at 9               # six seconds of it, as an mp4, from its ninth second
 npm run castle -- arrive --hour 21                   # by night
 npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point, a field of view
@@ -15,5 +17,8 @@ npm run castle -- 0,2.6,11,0,1.9,-8,58               # from a point, to a point,
 
 - `--at <s>` how far into its day, `--hero <x,z>` where the hero stands (who looks up at him), `--talk <id>` one of them
   talked to, `--size <w,h>`, `--tag <name>` put after each file's name (`keep` for the keep).
+- `check` pictures nothing: it walks both places' floors, the keep's upper one and its stairs too (`checks.ts`,
+  `walk.ts`), and looks for faces on one plane (`faces.ts`), cloths through walls and lights too near, each with a canary
+  it must catch. It fails with where each fault is. `npm run castle:test` tests its parts.
 - The views' names are in `views.ts`. The pictures and films are in `out/`.
 - It ends with the counts: triangles by what they're of, meshes, lights (ten, two of them casting) and obstacles.

@@ -13,7 +13,11 @@ village's green is the only way up, **till the road is dug**.
 **The arch is temporary** (from the owner: "put a temporary teleport from village to there"). To take it down:
 `data/places/castle.ts` says which lines go and where the road's `way` goes instead.
 
-- **It's pictured by `npm run castle`** (`tools/castle/README.md`): the ward or the keep alone, with its folk, in a minute.
+- **It's pictured by `npm run castle`** (`tools/castle/README.md`): the ward or the keep alone, with its folk, in a minute. **`npm run castle -- check`
+  after any change to its walls, its furniture or its cloths**, some 25 s: every floor walked as a body walks it (what's
+  shut that looks open, what's walked through, who can't be come to, both stairs climbed and come down), faces lying on
+  one plane, cloths waving through walls, lights too near. Each has a canary. It was made after the owner found half of
+  every room shut and surfaces flickering, none of which a still shows.
 - **Two places, one behind the other.** The keep is a house reached `from` the castle: the ward is held while he's inside
   (`keptHeld`, `game/roomsAhead.ts`), and `House.back` is where in it he comes out. Neither is built in the rooms' worker
   (`roomBuild.worker.ts` leaves them out): their folk and fires are the page's.
@@ -24,8 +28,15 @@ village's green is the only way up, **till the road is dug**.
 
 - `acts.ts`, `folk.ts`: a deed is a pose a frame, its hands put where the thing is by `hold`, so a table or a pot moved in
   the data is still reached. The joints' heights at rest are in `folk.ts`.
+- `arch` (`ward.ts`): the Wayfarer's Arch stands by the west wall, never before the gate (from the owner: "portal
+  blocking the gate is not logical"); the open gate shows the slide's rocks and the sky, or it's a black hole.
 - `company.ts`: whoever is walking or working in one place; `FOLK_NOW` is where each speaker stands now, so talking to
   one who has walked on goes to them. Heads are made by workers, waited on a body at a time.
+- `furniture.ts`, `place.ts`, `dressing.ts`, `upperRooms.ts`: the pieces, how one is stood or hung, and what fills the
+  rooms below and above. `stood` keeps a body off what's drawn, `passed` is walked over or past, `hungOn` hides with its
+  wall. Rugs' borders are straw, never `gold`: gilt flat on the floor glared under each lamp.
+- `keep.ts`: a wall inside a room is added with its hull's planes (`hullOf`), or it shuts the floor behind it: a wall's
+  bounds are read by rays from the middle of the place, and half of every room was shut.
 - `keep.ts`: an inner wall is two pieces, its lowest metre always drawn and the rest hidden from above with the ceiling and
   all that hangs on it. Put what hangs on a wall on that wall's node, or it's left in the air.
 - `keepRooms.ts`: a place takes ten lights, two of them casting (`arena.ts`' check), so the candles are lit pieces and one
@@ -33,6 +44,11 @@ village's green is the only way up, **till the road is dug**.
   stands 1.7 m out, and the cook's over the pot (at his belly it was a glare by night).
 - `lighter.ts`: a hand is sculpted for a hero's own eyes, 12,500 triangles; the folk's are thinned to about a fifth, once,
   and shared (the ward went from 1,017,000 triangles to 728,000, the keep from 555,000 to 427,000).
+- `storey.ts`: the upper floor (`UPPER`), its galleries, its bridge and the two stairs. The room tells the ground which
+  floor he's on each frame (`standAt`), or the walls and obstacles are the other floor's; an obstacle or a wall says
+  whose it is by `aloft`. From above, the upper floor is left out while he's under it, and `showUpper` says so to the
+  cursor. The four rooms' lamps move up with him (`LAMPS_UP`): ten lights are all a place has.
 - `talking.ts`: `castleSitters` is how a portrait is built (`ui/guide/folkPortraits.ts`), given only once the castle has
   made that head: before that the portrait waits.
-- `../villageSky.ts`: the hour's sky, shared with the village; the keep's lancets and the ward's lamps follow `dayness`.
+- `../villageSky.ts`: the hour's sky, shared with the village; the keep's lancets and the ward's lamps follow `dayness`,
+  asked again as the hour changes (`Room.byHour`): read once as the place was built, it stayed the hour he came at.

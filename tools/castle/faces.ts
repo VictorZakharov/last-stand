@@ -118,13 +118,81 @@ function near(corners: Float32Array, one: number, other: number): boolean {
   return true;
 }
 
+/** the cells the faces are looked up in (m), and the most of them one face is told in: a larger is looked at always */
+const CELL = 1;
+const CELLS_MOST = 3000;
+
+/** The faces by the cells their boxes touch, so a ray looks only at those it passes. */
+interface Cells { by: Map<number, number[]>; always: number[]; least: Point; most: Point; seen: Int32Array; casts: number }
+
+/** the cell at (i, j, k) as one number */
+const cellKey = (i: number, j: number, k: number): number => ((i + 512) * 1024 + j + 512) * 1024 + k + 512;
+const cellOf = (value: number): number => Math.max(-512, Math.min(511, Math.floor(value / CELL)));
+
+function cellsOf(corners: Float32Array): Cells {
+  const count = corners.length / 9;
+  const by = new Map<number, number[]>();
+  const always: number[] = [];
+  const [least, most]: [Point, Point] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+  for (let face = 0; face < count; face++) {
+    const bounds = [0, 1, 2].map((axis) => {
+      const values = [0, 3, 6].map((k) => corners[face * 9 + k + axis]);
+      const [low, high] = [Math.min(...values), Math.max(...values)];
+      least[axis] = Math.min(least[axis], low);
+      most[axis] = Math.max(most[axis], high);
+      return [cellOf(low - 1e-3), cellOf(high + 1e-3)];
+    });
+    const [[x0, x1], [y0, y1], [z0, z1]] = bounds;
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > CELLS_MOST) {
+      always.push(face);
+      continue;
+    }
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) {
+      const key = cellKey(x, y, z);
+      const list = by.get(key);
+      if (list) list.push(face);
+      else by.set(key, [face]);
+    }
+  }
+  return { by, always, least, most, seen: new Int32Array(count), casts: 0 };
+}
+
+/** Every face whose cells a ray from `from` going `way` passes within `reach`, each once. */
+function* passed(cells: Cells, from: Point, way: Point, reach: number): Generator<number, void, undefined> {
+  const { by, always, least, most, seen } = cells;
+  const cast = ++cells.casts;
+  yield* always;
+  const at = from.map(cellOf) as Point;
+  const step = way.map(Math.sign) as Point;
+  const across = way.map((part) => (part ? CELL / Math.abs(part) : Infinity)) as Point;
+  const next = way.map((part, k) =>
+    (part ? ((part > 0 ? (at[k] + 1) * CELL - from[k] : from[k] - at[k] * CELL) / Math.abs(part)) : Infinity)) as Point;
+  for (let far = 0; far <= reach;) {
+    for (const face of by.get(cellKey(at[0], at[1], at[2])) ?? []) {
+      if (seen[face] === cast) continue;
+      seen[face] = cast;
+      yield face;
+    }
+    const axis = next[0] <= next[1] && next[0] <= next[2] ? 0 : next[1] <= next[2] ? 1 : 2;
+    far = next[axis];
+    next[axis] += across[axis];
+    at[axis] += step[axis];
+    if (at[axis] < cellOf(least[axis]) - 1 || at[axis] > cellOf(most[axis]) + 1) return;
+  }
+}
+
+const cellsKept = new WeakMap<Faces, Cells>();
+
 /** Whether a point is inside something closed, where nothing is seen: on its way out, within `reach` (m), it leaves
  *  more than it has entered. (By the first thing met alone, a wall's stump inside a tower's foot made the foot's inside
  *  look open.) */
-function buried({ corners, parts }: Faces, planes: Planes, from: Point, way: Point, reach = Infinity): boolean {
+function buried(faces: Faces, planes: Planes, from: Point, way: Point, reach = Infinity): boolean {
+  const { corners, parts } = faces;
   const { normals, offsets } = planes;
+  const cells = cellsKept.get(faces) ?? cellsOf(corners);
+  cellsKept.set(faces, cells);
   const met: { far: number; leaves: number; part: number }[] = [];
-  for (let face = 0; face < offsets.length; face++) {
+  for (const face of passed(cells, from, way, reach)) {
     const k = face * 3;
     const along = normals[k] * way[0] + normals[k + 1] * way[1] + normals[k + 2] * way[2];
     if (Math.abs(along) < 1e-4) continue;
