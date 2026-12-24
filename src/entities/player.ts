@@ -48,6 +48,7 @@ import { SCHOOLS } from '../data/schools';
 import { skillLocked } from '../loot/earnedSkills';
 import { SKILL_KEYS, loadLoadout, saveLoadout, defaultLoadout, usableWith, resolveFor, weaponStyle, forStyle, type Loadout } from '../loot/loadout';
 import { groundHeight } from '../world/arena';
+import { onStorey } from '../world/ground';
 import { resolveProps, topsNear } from '../world/collision';
 import { queryFoeRadius } from '../world/foeGrid';
 import { cursorRay } from '../core/input';
@@ -426,6 +427,8 @@ export class Player {
    *  `held`, a rival's freeze or daze) */
   seizedUntil = -1;
   lift = 0;
+  /** a partner's copy on a house's upper floor, as his own game says (the local hero's is `standsAloft`) */
+  upstairs = false;
   /** how far he's lain back in the air, his chest up (rad, about his hips: the Trial's rise, game/trialRise.ts) */
   tilt = 0;
   /** how far he's in his landing out of the Waking Stone (0 to 1: entities/landPose.ts), his hips dropped with it */
@@ -2156,7 +2159,9 @@ export class Player {
     }
     // (he rises to the floor faster than he settles onto it: Homestead's loft stair, 40 degrees, left him 0.41 m sunk
     // into its treads at 14 as he climbed, world/homeLoft.ts)
-    const floor = groundHeight(this.pos.x, this.pos.z), y = this.obj.position.y;
+    // (a partner on his own floor of a house's two, whichever this game's hero is on)
+    const here = (): number => groundHeight(this.pos.x, this.pos.z);
+    const floor = this.local ? here() : onStorey(this.upstairs, here), y = this.obj.position.y;
     const stands = this.ladder ? this.ladder.y : damp(y, floor, floor > y ? RISE_RATE : SETTLE_RATE, dt);
     this.obj.position.set(this.pos.x, stands, this.pos.z);
     // (all of it: through the eyes the last frame placed the model in view, entities/viewModel.ts)
