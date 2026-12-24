@@ -1,0 +1,69 @@
+// The hall's other heroes must be built before the loading screen leaves, on slow frames as on quick ones.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { RowPace } from '../../../src/game/rowSlices.ts';
+
+const open = { focused: true, covered: false, booting: false };
+const covered = { ...open, covered: true };
+
+function sliceAfter(waitedMs, moment, hurried = false) {
+  const pace = new RowPace();
+  if (hurried) void pace.hurry();
+  pace.waited(waitedMs, moment);
+  return pace.sliceMs;
+}
+
+/** seconds the page takes to do `workMs` of building where each frame costs `frameMs` besides */
+function secondsFor(workMs, frameMs, slice) {
+  let left = workMs, ms = 0;
+  while (left > 0) {
+    const took = Math.min(left, slice(frameMs));
+    left -= took;
+    ms += frameMs + took;
+  }
+  return ms / 1000;
+}
+
+test('a 144 Hz frame in the open gives up no more than it did', () => {
+  assert.equal(sliceAfter(7, open), 1.5);
+});
+
+test('a slow frame in the open gives up a fifth of itself, never more than 6 ms', () => {
+  assert.equal(sliceAfter(20, open), 4);
+  assert.equal(sliceAfter(200, open), 6);
+});
+
+test('behind the loading screen half of a frame goes to the build, and all it may once nothing else is left', () => {
+  assert.equal(sliceAfter(7, covered), 3.5);
+  assert.equal(sliceAfter(40, covered), 20);
+  assert.equal(sliceAfter(500, covered), 30);
+  assert.equal(sliceAfter(7, { ...covered, booting: true }), 8);
+  assert.equal(sliceAfter(7, covered, true), 30);
+  assert.equal(sliceAfter(7, open, true), 1.5, 'never in the open');
+});
+
+test('the hero in focus is built first, at the pace he had', () => {
+  assert.equal(sliceAfter(7, { ...open, focused: false }), 8);
+});
+
+test('the loading screen lets go of the row once a frame is quick, and waits on where none is', async () => {
+  const letGo = async (waits) => {
+    const pace = new RowPace();
+    for (let frame = 0; frame < 5; frame++) pace.waited(2, { ...covered, booting: true });
+    let quick = false;
+    void pace.hurry().then(() => { quick = true; });
+    for (const waitedMs of waits) pace.waited(waitedMs, covered);
+    await Promise.resolve();
+    return quick;
+  };
+  // (as measured on one machine: Chrome's first frames after the boot, then Breeze's, a lone quick one much later)
+  assert.equal(await letGo([44, 33, 25, 13, 4]), true);
+  assert.equal(await letGo([56, 37, 12, 14, 11, 12, 11, 32, 16, 4]), false);
+});
+
+// (the canary: what a fixed 1.5 ms makes of the same frames)
+test('two heroes behind the loading screen are built in about 6 s of 40 ms frames', () => {
+  const seconds = secondsFor(2000, 40, (waitedMs) => sliceAfter(waitedMs, covered));
+  assert.ok(seconds < 6.5, `took ${seconds} s`);
+  assert.ok(secondsFor(2000, 40, () => 1.5) > 50);
+});

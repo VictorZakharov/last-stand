@@ -24,6 +24,7 @@ import { applyShadowDetail, endHallQuality, qualityLevel } from '../core/quality
 import type { QualityLevel } from '../data/quality';
 import type { Profile } from '../types';
 import { BEHIND, behindBudget, buildLater, buildOnly, finishNow, finishInSlices, queued } from './behind';
+import { RowPace } from './rowSlices';
 import { approach, heroShare, isWarm, needShare, want, warmed, warmingRuns, type Progress } from './warm';
 import { preloadHeads } from '../entities/models/head';
 import { builtInSlices, type SliceMs } from '../entities/models/steps';
@@ -31,6 +32,7 @@ import { HALL, TERRACE } from '../data/village';
 import { StillAsOne, stillAsOne } from '../entities/models/stillAsOne';
 import { registerCull } from '../world/culls';
 import { buildableLook, previewLooks, profileLook, readyLook } from './looks';
+import { perfClock } from '../core/perfClock';
 import { AHEAD, PIPELINES } from '../engine/pipelinesAside';
 
 /** the way the heroes face (to the camera) */
@@ -535,15 +537,32 @@ async function buildDisplay(id: string, profile: Profile, pause: () => Promise<v
 // job can populate the cache, but only the opening which asked for it can put it on a plinth.
 let buildingRow = Promise.resolve();
 let loadingRow = false;
-const ROW_SLICE_LOADING_MS = 8;
-const ROW_SLICE_LIVE_MS = 1.5;
-function startRow(step: () => Promise<void>): void {
+let rowPace: RowPace | null = null;
+
+/** The last thing the loading screen waits for, where frames are slow: the rest of the row, `mostMs` at the most.
+ *  Built in the open, two heroes held a browser of 40 ms frames under 30 FPS for its first 10 to 17 s. */
+export async function slowRowStood(mostMs: number): Promise<void> {
+  if (!loadingRow || !rowPace) return;
+  const pace = rowPace;
+  await Promise.race([buildingRow, pace.hurry(), new Promise((resolve) => { setTimeout(resolve, mostMs); })]);
+  pace.unhurried();
+}
+
+function startRow(frame: () => Promise<void>): void {
   approach('heroes');
   want('heroes');
   const row = slots;
-  // Build the focused hero quickly while covered by the loading screen, then pace off-focus plinths to
-  // 1.5 ms slices once the focused hero is standing so Hero Select stays smooth at 144 Hz.
-  const rowSlice = (): number => (row[focus]?.hero ? ROW_SLICE_LIVE_MS : ROW_SLICE_LOADING_MS);
+  // The focused hero first, then the others a share of each frame. Asked once a frame: a build asks after each of
+  // its thousand pieces.
+  const pace = new RowPace();
+  rowPace = pace;
+  const step = async (): Promise<void> => {
+    const from = perfClock.now();
+    await frame();
+    pace.waited(perfClock.now() - from, { focused: !!row[focus]?.hero, booting: PIPELINES.booting,
+      covered: !document.body.classList.contains('loaded') });
+  };
+  const rowSlice = (): number => pace.sliceMs;
   buildingRow = buildingRow.catch(error => console.error('Hall preparation failed', error)).then(async () => {
     await warmed('heroes');
     if (row !== slots) return;
