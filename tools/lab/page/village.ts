@@ -91,6 +91,7 @@ import { grassRingsGentle, grassRingsUnseen } from './villageGrassRing';
 import { firesStillInFog, fogHoldsSteady, leavesInFog } from './villageFog';
 import { fogUnderEaves, fogUnderRoofs, roofShowsWhatHeSees } from './villageFogRoofs';
 import { doorConeOpens, heroSeenPastHall, noDotsBesideHall } from './villageHallOpens';
+import { heroSeenRoundHall } from './villageHallRound';
 import { columnsStayGhosts, portalOverAll, wallsPastHimWhole } from './villageSeenPast';
 import { startSpots, topKeepsHim } from './villageStart';
 import { rackOpensDuel } from './villageRack';
@@ -294,6 +295,7 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     doorConeOpens: () => doorConeOpens(lab, options.canary),
     doorConeFromStair: () => doorConeFromStair(lab, options.canary),
     heroSeenPastHall: () => heroSeenPastHall(lab, options.canary),
+    heroSeenRoundHall: () => heroSeenRoundHall(lab, options.canary),
     heroLitInHall: () => heroLitInHall(lab, options.canary),
     roomColumnsStay: () => unposed(() => roomColumnsStay(lab, options.canary)),
     heroesSeenFromAbove: () => heroesSeenFromAbove(lab, options.canary),

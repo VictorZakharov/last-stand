@@ -283,6 +283,10 @@ runs: caught by noise alone, #926), with the ghost of a far wall through a roof 
 side wall from the camera he shows through it ("and here cannot see hero"); while the hall alone is thinned for him what stands free
 stays whole ("also this is broken": the terrace's coping in dots; the hole round him reaching to the floor did that again, 3.74% of
 the frame, now opened over the line from the eye to his feet alone). Each `--canary` holds it as it was.
+`heroSeenRoundHall` (`page/villageHallRound.ts`): from above, he's stood behind the hall, at its corners, sides, terrace and
+portico at the closest zoom, and behind and beside it a step further out, the camera turned right round him in eight,
+at noon and at midnight: he shows from every one and the camera keeps its height and way off (#1665). Its `--canary`
+holds the hall's walls whole.
 `heroLitInHall`, `roomColumnsStay`, `heroesSeenFromAbove`, `objectsWalkedShort` (`page/villageHallWalls.ts`, each stand
 after one of the owner's pictures, at their zoom): in the doorway the room's shafts seen
 over the wall show, also on the jambs' line, where they had all gone (0 of 6 places, now 6 of 6); from above the plinths' heroes

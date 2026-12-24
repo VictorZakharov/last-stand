@@ -136,6 +136,8 @@
 // triangles in these views. These include the original twelve Very low readings and views that were already over
 // budget before #1637 refreshed the village counts. Read with the yard's first dressing, 4 draws more and 262 triangles
 // fewer than what stands there now.
+// With the hall's floor, side walls and room merged apart so they can leave the frame (#1670), the view from above reads
+// 9 draws more before cottage 7 and on the way back from the crypt, and 20 to 45 fewer behind and beside the hall.
 
 /** draws, triangles, materials switched, programs switched */
 export type Budget = [number, number, number, number];
@@ -231,12 +233,12 @@ export const BUDGETS: Readonly<Record<string, Budget>> = {
   'high top before cottage 5 12:00': [150, 168638, 0, 0],
   'high top before cottage 6 0:00': [140, 184483, 0, 0],
   'high top before cottage 6 12:00': [140, 184491, 0, 0],
-  'high top before cottage 7 0:00': [170, 147725, 0, 0],
-  'high top before cottage 7 12:00': [170, 147769, 0, 0],
+  'high top before cottage 7 0:00': [179, 147725, 0, 0],
+  'high top before cottage 7 12:00': [179, 147769, 0, 0],
   'high top before cottage 8 0:00': [181, 143849, 0, 0],
   'high top before cottage 8 12:00': [181, 144125, 0, 0],
-  'high top come back from the crypt 0:00': [187, 165086, 0, 0],
-  'high top come back from the crypt 12:00': [187, 165070, 0, 0],
+  'high top come back from the crypt 0:00': [197, 165086, 0, 0],
+  'high top come back from the crypt 12:00': [197, 165070, 0, 0],
   'high top come back from the forest 0:00': [175, 180072, 0, 0],
   'high top come back from the forest 12:00': [175, 180068, 0, 0],
   'high top in the home facing in 0:00': [463, 493321, 0, 0],

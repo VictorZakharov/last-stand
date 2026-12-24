@@ -10,7 +10,7 @@
 // fallen stone choking its foot until Hollis's quest is begun.
 // Built in the stair's own frame: x across it, y up from the ground, -z down the stair from its top step's edge.
 import {
-  AdditiveBlending, BackSide, Color, floats, Geometry, Mesh, Node, UnlitMaterial, type Material,
+  AdditiveBlending, BackSide, boundsOf, Color, floats, Geometry, Mesh, Node, UnlitMaterial, type Material,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { mergeGeometries } from '../../engine/api/geometry/index.ts';
@@ -63,8 +63,8 @@ export interface Stair {
   breath: UnlitMaterial;
   /** the mist's veils in the door's dark, drifting (`driftMist`) */
   mist: Node[];
-  /** where each lantern hangs (the stair's frame), for its circles */
-  pillars: readonly (readonly [number, number])[];
+  /** where each pillar stands (x, z in the stair's frame) and how high it's built (m), for its circles */
+  pillars: readonly (readonly [number, number, number])[];
   /** the pillars' lanterns' glass, dark while the ruins sleep (round 20) */
   glass: Mesh[];
   /** the runes as one mesh, merged in the order they light as the ruins wake (its draw range the share lit), and how
@@ -603,10 +603,10 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   // --- the gate pillars at its head: the west whole, carrying a fallen arch's springing; the east broken off ---
   // (each rune's place in `order`, the order the runes light as the ruins wake: the jambs from their foot up, side
   // by side, the keystone, then the pillars' drums from their foot up, side by side)
-  const pillars: [number, number][] = [], glass: Mesh[] = [];
+  const pillars: [number, number, number][] = [], glass: Mesh[] = [];
   for (const [i, side] of [[0, -1], [1, 1]] as const) {
     const x = side * PILLAR.out, z = PILLAR.up, tall = PILLAR.tall[i];
-    pillars.push([x, z]);
+    let top = 0.32 + tall;
     // (ivy rooted at its foot: up the west one's side by the stair, behind its lantern, and the east one's outer edge)
     const pier = { wide: PILLAR.side, face: PILLAR.side / 2, base: { high: 0.34, out: 0.14 }, high: 0.32 + tall };
     build(joinStone([
@@ -650,7 +650,11 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
       // round 26)
       node.updateMatrixWorld(true);
       settleOnto(springing, [capital]);
+      // (read from the arch's stones as they lie: counted, a stone short, the camera's line to him went over it and the
+      // pillar stood solid over him from a step further out, #1670)
+      top = springing.reduce((high, stone) => Math.max(high, boundsOf(stone).max.y), top);
     }
+    pillars.push([x, z, top]);
     // (its lantern on the side toward the stair)
     // (its glass swapped dark while the ruins sleep, so kept out of the village's merge)
     const hung = Math.min(tall + 0.1, 2.2), [sx, sz] = slid[Math.min(drums - 1, Math.floor((hung - 0.32) / (tall / drums)))];

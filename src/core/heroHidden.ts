@@ -94,8 +94,13 @@ function crossesObstacle(camera: Vec3, point: Vec3): boolean {
     const along = clamp(((x - camera.x) * dx + (z - camera.z) * dz) / long2, 0, 1);
     const offX = camera.x + dx * along - x;
     const offZ = camera.z + dz * along - z;
-    if (offX * offX + offZ * offZ > r * r) continue;
-    if (camera.y + (point.y - camera.y) * along < h) return true;
+    const off2 = offX * offX + offZ * offZ;
+    if (off2 > r * r) continue;
+    // (what says how it stands to the eye is met as the line leaves it, where a line from above is lowest: read at its
+    // middle, the stair's pillar hid all of him but his head and stood solid, #1670. A plain circle is a body's, wider
+    // than what's drawn, and read so it would thin for hiding nothing)
+    const met = obstacle.sight ? Math.min(1, along + Math.sqrt((r * r - off2) / long2)) : along;
+    if (camera.y + (point.y - camera.y) * met < h) return true;
   }
   return false;
 }
