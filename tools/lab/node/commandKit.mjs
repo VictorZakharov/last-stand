@@ -1,10 +1,11 @@
 // What the lab's commands share on the Node side (tools/lab): the set-up from the options, a result as text and
 // its problems, the sheets and pictures a command writes. Each command's own work is in node/commands/.
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { DEVICES, screenPlaying } from './devices.mjs';
 import { labError } from './errors.mjs';
 import { REPO } from './paths.mjs';
+import { placePicture } from './pictureHold.mjs';
 import { writeSheet } from './sheetImage.mjs';
 
 /** The set-up a command asks for (page/lab.ts `Fixture`), from its options. */
@@ -106,7 +107,12 @@ export function picturePairs(before, after) {
       const count = Math.min(ours.length, theirs.length);
       for (let i = 0; i < count; i++) {
         const nth = ours.length > 1 ? ` ${i + 1}` : '';
-        pairs.push({ name: `${moment.label} / ${view}${nth}`, before: theirs[i].png, after: ours[i].png });
+        // (each picture read as its pair is compared: a run's held on disk are more than memory holds, pictureHold.mjs)
+        pairs.push({
+          name: `${moment.label} / ${view}${nth}`,
+          get before() { return theirs[i].png; },
+          get after() { return ours[i].png; },
+        });
       }
     }
   }
@@ -205,18 +211,20 @@ export function textWithPictureFiles(results, dir) {
   const text = results.map(([side, result]) => `${side.name}\n${asText(result)}`).join('\n\n');
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
+  // (two of one name: the later is written, the earlier left where it's held, never read back as the later)
   const written = [];
+  const tiles = new Map();
   for (const [side, result] of results) {
     for (const moment of result?.moments ?? []) {
       for (const tile of moment.tiles) {
         const view = moment.tiles.length > 1 ? `-${tile.view}` : '';
         const name = `${side.filePrefix}${fileNameOf(moment.label)}${view}.png`;
-        const base64 = tile.png.slice(tile.png.indexOf(',') + 1);
-        writeFileSync(join(dir, name), Buffer.from(base64, 'base64'));
+        tiles.set(name, tile);
         written.push(name);
       }
     }
   }
+  for (const [name, tile] of tiles) placePicture(tile, join(dir, name));
   if (!written.length) return text;
   return [text, '', pictureList(written, dir), ...worldWaits(results)].join('\n');
 }

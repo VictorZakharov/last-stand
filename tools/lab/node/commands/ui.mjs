@@ -70,17 +70,20 @@ export function uiStateScreensIn(folder) {
 }
 
 /**
- * The report of state `state` run on `side` with `command`, or where it threw, a report saying so with what it threw
+ * The report of state `state` run on `side` with `command`, its pictures sent one at a time and put in `hold` (a
+ * film's, sent at once at 1920x1080, were a message past Node's longest string: it ended the whole lab with
+ * ERR_STRING_TOO_LONG, every state's report lost, #1632), or where it threw, a report saying so with what it threw
  * as its problem: one state's throw ended the whole run, and a run of the 30 furniture and arrange states lost
  * every other state's report to the barn owl's.
  */
-async function stateReport(side, state, command) {
+async function stateReport(side, state, command, hold) {
+  const run = () => side.picturedCommand('ui', command, stateLimit(state), hold);
   try {
     if (state === 'furnitureCredit') {
       const { withCredit } = await import('../credit.mjs');
-      return await withCredit(side, () => side.command('ui', command, stateLimit(state)));
+      return await withCredit(side, run);
     }
-    return await side.command('ui', command, stateLimit(state));
+    return await run();
   } catch (error) {
     const said = error instanceof Error ? error.message : String(error);
     return { text: `${state}: threw: ${said}`, problems: [`${state}: ${said}`], moments: [] };
@@ -175,7 +178,7 @@ export default {
     // attrsLive or passed as whoever ran before it)
     class: { ...COMMON_OPTIONS.class, default: 'warrior' },
   },
-  async each(side, options) {
+  async each(side, options, session) {
     // (a state at a time, in the order they run: a 4K screen's ten pictures sent back at once closed the browser)
     const states = UI_STATES.filter((state) => (options.states ?? UI_STATES).includes(state));
     const canary = Boolean(options.canary);
@@ -200,7 +203,7 @@ export default {
         // (a state's own screen where none is given: `--screen` and `--screens` picture every state on theirs)
         const own = options.screen || options.screens ? undefined : UI_STATE_SCREENS.get(state);
         if (own) await side.showOn(own);
-        const report = await stateReport(side, state, command);
+        const report = await stateReport(side, state, command, session?.pictures);
         if (own && side.page) await side.showOn(BOOT_SCREEN);
         const read = state === 'bugReport' ? await checkReportSent(report, service, canary) : report;
         reports.push(withAsks(read, state, side.production.take(), canary));

@@ -14,6 +14,7 @@ import { describeDifferences } from './compare.mjs';
 import { labError } from './errors.mjs';
 import { OUT, REPO } from './paths.mjs';
 import { priorityNow } from './priority.mjs';
+import { PictureHold } from './pictureHold.mjs';
 import { describePictureDifferences } from './pictures.mjs';
 import { probeFiles } from './probeFiles.mjs';
 import { comparedProfiles, keepProfile, profiled, scriptsIn, summarize, totalsByFunction } from './profile.mjs';
@@ -96,6 +97,8 @@ export class LabSession {
     this.doing = null;
     /** given up by a check as hung (check.mjs `work`): what its task still ends with is said nowhere */
     this.abandoned = false;
+    /** the running command's pictures held on disk, for one that takes too many to keep (`lab ui`), let go as it ends */
+    this.pictures = new PictureHold(join(OUT, 'tmp'));
   }
 
   /** What the session is doing, in words (a check's progress lines, checkProgress.mjs): a side's page booting and
@@ -139,6 +142,7 @@ export class LabSession {
       return await this.runCommand(asked);
     } finally {
       this.doing = null;
+      this.pictures.release();
     }
   }
 

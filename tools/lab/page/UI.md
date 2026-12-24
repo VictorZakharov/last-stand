@@ -175,7 +175,7 @@ place, never at the end.
   `node/commands/ui.mjs` reads from its text), and `ui` puts the page on it for that state alone where `--screen`
   and `--screens` give none, then back on the boot's. Said in its header comment alone, a run of the furniture's
   films at the boot's 1920x1080 sent the lab a message too large for Node to read (ERR_STRING_TOO_LONG), its
-  server stopped. `--states furniture*` names every state starting so (`expandPrefixes` in `node/options.mjs`).
+  server stopped (pictures come one a message since, `node/pictureHold.mjs`: a film on any screen is only slower). `--states furniture*` names every state starting so (`expandPrefixes` in `node/options.mjs`).
 - `uiKit.ts`: a canary must reach what the engine draws. Ten were unseen at 832x384, nine at 1920x1080 too, each
   planted on the page's out-of-sight copy of a panel the kit draws (`.kit-mirror`: 1 px, laid out strictly, never
   wrapping) or read before a frame had drawn it: a width, a height, a `translate` or a `top` the kit never reads.
