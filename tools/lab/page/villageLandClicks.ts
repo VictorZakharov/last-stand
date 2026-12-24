@@ -8,7 +8,10 @@ import { Vec3 } from '../../../src/engine/api/index.ts';
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { COTTAGES } from '../../../src/data/village';
+import { GARDEN, GATE } from '../../../src/data/garden';
 import { HOUSES } from '../../../src/data/houses';
+import { MILL } from '../../../src/data/windmill';
+import { insidePalisade } from '../../../src/world/villagePlan';
 import { groundHeight, reliefNow } from '../../../src/world/ground';
 import { stands, walkLength } from '../../../src/world/walkPath';
 import { FOOTBRIDGE, bridgeAt, landHeight, riverLine } from '../../../src/world/villageLand';
@@ -75,6 +78,32 @@ function upTheHill(): Pair {
   throw new Error('landClicks: no open way up the hill');
 }
 
+/** Up to the windmill's door from the farm. */
+function millDoor(): Pair {
+  const at = (far: number): Ground => [MILL.x + Math.sin(MILL.facing) * far, MILL.z + Math.cos(MILL.facing) * far];
+  return { from: at(MILL.foot + 5), to: at(MILL.foot + 1.6) };
+}
+
+/** m from the palisade a spot is held to, between two spots tried, and that one may be pushed off what stands on it */
+const FENCE = 2;
+const EVERY = 1;
+const PUSHED = 6;
+
+/** Spots inside the palisade a body is thrown far off: ground cut off by a limit nobody sees. */
+function cutOff(): string[] {
+  const shut: string[] = [];
+  for (let x = -66; x <= 66; x += EVERY) {
+    for (let z = -66; z <= 66; z += EVERY) {
+      if (!insidePalisade(x, z, FENCE)) continue;
+      const body = { x, z };
+      G.arena.wall.keepIn(body, G.player.radius);
+      const by = Math.hypot(body.x - x, body.z - z);
+      if (by > PUSHED) shut.push(`${x},${z} (${by.toFixed(1)} m)`);
+    }
+  }
+  return shut;
+}
+
 /** The spot as the world has it, on what is walked there. */
 const ground = ([x, z]: Ground): Vec3 => new Vec3(x, groundHeight(x, z), z);
 
@@ -87,6 +116,11 @@ function clicks(): Record<string, Pair> {
     'off the stone bridge': { from: onBridge(bridgeAt, 0), to: onBridge(bridgeAt, 4.6) },
     'onto the footbridge': { from: onBridge(FOOTBRIDGE, -4), to: onBridge(FOOTBRIDGE, 0) },
     'off the footbridge': { from: onBridge(FOOTBRIDGE, 0), to: onBridge(FOOTBRIDGE, 4) },
+    'to the garden gate': {
+      from: [GARDEN.x + GATE.x, GARDEN.z - GARDEN.halfZ - 4],
+      to: [GARDEN.x + GATE.x, GARDEN.z],
+    },
+    'to the mill': millDoor(),
     'into the river': into,
     'out of the river': out,
     'up the hill': hill,
@@ -101,6 +135,9 @@ export async function landClicks(lab: Lab, canary: boolean): Promise<Checked> {
   const relief = reliefNow();
   if (!relief?.uneven) throw new Error('landClicks: the village\'s land is level');
   await toTopView(lab);
+  const shut = cutOff();
+  lines.push(`${shut.length} spots inside the palisade can't be stood near`);
+  if (shut.length) problems.push(`the ground is cut off at ${shut.length} spots: ${shut.slice(0, 6).join(', ')}`);
   relief.uneven = !canary;
   try {
     for (const [name, { from, to }] of Object.entries(clicks())) {
