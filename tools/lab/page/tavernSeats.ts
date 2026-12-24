@@ -12,8 +12,10 @@ import { seatSpot, seatTopAt } from '../../../src/world/seats';
 import { TAVERN_LOFT } from '../../../src/data/houses/tavern';
 // (as a namespace: an A/B's older side has no `objectsNamed`, and a missing name would stop the page loading there)
 import * as village from '../../../src/game/village';
-import { HOUSE_OBJECTS } from '../../../src/data/houses';
+import { HOUSE_OBJECTS, HOUSES } from '../../../src/data/houses';
 import { stand, viewAs } from './houses';
+import { lainOnBed } from './lainOnBed';
+import { builtRoom } from './roomFrame';
 import { satWhole } from './sit';
 import { shot } from './decorShots';
 
@@ -105,6 +107,12 @@ async function sitsOn(lab: Lab, seat: Seat, found: Found): Promise<boolean> {
   found.lines.push(`${name}: on it after ${frames} frames, ${off.toFixed(2)} m from its middle, his floor ${y.toFixed(2)} m`);
   if (Math.abs(y - top) > LEVEL) found.problems.push(`tavernloft: on the ${name} he is ${y.toFixed(2)} m up`);
   if (seat.bed && lain() < 0.99) found.problems.push(`tavernloft: on the ${name} he sits and doesn't lie down`);
+  if (seat.bed && lain() >= 0.99) {
+    await lab.step(30);
+    const { line, problems } = lainOnBed(seat, builtRoom('tavern').group, HOUSES.tavern.half[1]);
+    found.lines.push(`  ${line}`);
+    found.problems.push(...problems.map((problem) => `tavernloft: on the ${name} ${problem}`));
+  }
   return true;
 }
 

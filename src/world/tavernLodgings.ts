@@ -55,17 +55,17 @@ function kept(b: Build, at: readonly (readonly [number, number])[], r: number, t
 function bedAt(b: Build, loft: Node, M: Mats, cloths: Cloths, x: number, side: 'back' | 'front', from: 1 | -1 | 0, wool: readonly string[]): void {
   const way = side === 'back' ? 1 : -1, wall = -way * hz, g = set(loft, x, wall, TURN[side]);
   lodgersBed(g, M, cloths, wool);
-  const circles = kept(b, [0.42, 0.84, 1.26, 1.66].map((d): [number, number] => [x, wall + way * d]), 0.36, 0.95);
+  const circles = kept(b, [0.42, 0.86, 1.3, 1.76].map((d): [number, number] => [x, wall + way * d]), 0.36, 0.95);
   const z = wall + way * BED.middle;
   b.seats.push({ ax: x, az: z, bx: x, bz: z, sit: 0.32, near: 0.21, bed: BED.top, faces: { x: way, z: 0 }, into: from ? (from === way ? 1 : -1) : undefined, circles, meshes: [],
     outline: [{ root: g }], floor: top });
 }
 /** where along a bed he lies (its middle, from the wall) and how high its blanket is under him (m) */
-const BED = { middle: 1.0, top: 0.62 };
+const BED = { middle: 1.08, top: 0.625 };
 
 /** A lodger's bed, its head at its back: posts, boards, a straw mattress, a wool blanket turned down, a pillow. */
 function lodgersBed(g: Node, M: Mats, cloths: Cloths, wool: readonly string[]): void {
-  const x = 0, w = 0.96, z0 = 0.06, z1 = z0 + 1.95, mid = (z0 + z1) / 2;
+  const x = 0, w = 0.96, z0 = 0.06, z1 = z0 + 2.05, mid = (z0 + z1) / 2;
   for (const s of [-1, 1]) {
     for (const [z, h] of [[z0 + 0.04, 1.0], [z1 - 0.04, 0.62]]) {
       box(g, 0.08, h, 0.08, x + s * (w / 2 - 0.04), 0, z, M.oak);
@@ -302,8 +302,9 @@ export function furnish({ b, loft, tops, T, cloths, pictures, partitionName }: F
   // it was "what the hell is this, either get rid of it, or fix fix it")
   trunk(placed(b, inside, 2.06, -hz, 0, 0.84, 0.5), M);
   wardrobe(placed(b, inside, 0.68, -2.45, west, 1.06, 0.52), M);
-  // (one stool: a second stood between the table and the wall, where nobody could get to it)
-  tableFor(b, inside, T, -4.72, -1.36, [1]);
+  // (one stool each: the first's toward the outer wall, so he faces the room and its lamp, which was behind his back;
+  // the second's can't be, its door swings there, so that room's light is over its table, `LAMPS`)
+  tableFor(b, inside, T, -3.72, -1.3, [-1]);
   tableFor(b, inside, T, 4.75, -1.32, [-1]);
   windowSeat(b, loft, M, cloths);
   hangings({ g, tops, M, cloths, pictures, partitionName });
@@ -346,7 +347,9 @@ export function furnish({ b, loft, tops, T, cloths, pictures, partitionName }: F
   for (const pane of HOUSES.tavern.windows ?? []) {
     if (pane.low < top) continue;
     const dye = { back: '#8a4a2a', front: '#5a6a4a', west: '#7a2a22', east: '#7a2a22' }[pane.side as WallSide];
-    curtains(onWall(g, 'tavern', pane.side), M, cloths.of(dye), pane.x, pane.low, pane.high, pane.side === 'back' ? 0.24 : pane.side === 'east' ? -0.03 : 0.1,
+    // (the wide front window's end over a bed's head: longer, one hung through the pillow)
+    const overBed = pane.side === 'front' && pane.half !== undefined;
+    curtains(onWall(g, 'tavern', pane.side), M, cloths.of(dye), pane.x, pane.low, pane.high, overBed ? -0.16 : pane.side === 'back' ? 0.24 : pane.side === 'east' ? -0.03 : 0.1,
       pane.half, pane.side === 'front' && pane.x < 1 ? 0.16 : undefined);
   }
 }

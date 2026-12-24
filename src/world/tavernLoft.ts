@@ -61,7 +61,7 @@ const FRAME_CLEAR: Record<WallSide, readonly (readonly [number, number])[]> = {
  *  upstairs, its strength there and its reach (m): one a room, and two along the corridor */
 const LAMPS = [
   { below: [-2.63, 1.5], at: [-1.9, 1.75, -1.8], strength: 14, reach: 7 },
-  { below: [4.6, 0.6], at: [2.9, 1.75, -1.8], strength: 14, reach: 7 },
+  { below: [4.6, 0.6], at: [4.3, 1.75, -2.1], strength: 14, reach: 7 },
   { below: [-3.8, 3.2], at: [-2.45, 1.8, 2.5], strength: 12, reach: 6 },
   { below: [0.2, -0.6], at: [0.1, 1.8, 2.5], strength: 12, reach: 6 },
   { below: [3.8, 3.2], at: [3.6, 1.8, 2.5], strength: 13, reach: 7 },
