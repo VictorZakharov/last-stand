@@ -69,7 +69,8 @@ export function* smithSteps(): Generator<void, Smith, undefined> {
   const apronCloth = new LegCloth(skirt.lap, skirt.cols, j.hips, [
     { from: j.thighL, to: j.kneeL, r: 0.122 }, { from: j.kneeL, to: j.ankleL, r: 0.1 },
     { from: j.thighR, to: j.kneeR, r: 0.122 }, { from: j.kneeR, to: j.ankleR, r: 0.1 },
-  ]);
+    // (none of them marked its `foot`: his apron is only pushed out by his legs, never let fall back on them)
+  ], 0);
   for (const piece of skirt.sewn) {
     apronCloth.carry(piece);
     yield;
