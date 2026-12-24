@@ -724,6 +724,12 @@ export class Engine {
      */
     set_looks_apart(on: boolean): void;
     /**
+     * Whether the shaders joined from now on pick their material's look by a `switch`, or by an `if` each as they do
+     * till told (`Gpu::set_looks_picked`): Apple's GPUs want the `if`s, and the page knows whose it draws on. Told
+     * before `join_shaders`.
+     */
+    set_looks_by_switch(on: boolean): void;
+    /**
      * What's drawn at a quarter of the screen's pixels laid over the cells it's drawn in alone, or over all of the
      * screen (`Gpu::set_low_cells`).
      */
@@ -1425,6 +1431,7 @@ export interface InitOutput {
     readonly engine_set_lit_mode: (a: number, b: number, c: number, d: number) => void;
     readonly engine_set_look: (a: number, b: number, c: number) => void;
     readonly engine_set_looks_apart: (a: number, b: number) => void;
+    readonly engine_set_looks_by_switch: (a: number, b: number) => void;
     readonly engine_set_low_cells: (a: number, b: number) => void;
     readonly engine_set_marks: (a: number, b: number, c: number, d: number) => void;
     readonly engine_set_material_aa: (a: number, b: number) => void;
@@ -1607,12 +1614,12 @@ export interface InitOutput {
     readonly windfield_count: (a: number) => number;
     readonly windfield_draw: (a: number, b: number, c: number, d: number) => void;
     readonly windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly __wasm_bindgen_func_elem_1585: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1585_346: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1585_347: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3080: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_3105: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1582: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_1596: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1596_347: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1596_348: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3091: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_3116: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1593: (a: number, b: number, c: any) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

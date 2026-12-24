@@ -15,7 +15,7 @@ export const PIPELINES: typeof Real.PIPELINES = {
 export const WAITED: typeof Real.WAITED = { done: 0, of: 0 };
 export const LATE_PIPELINES: typeof Real.LATE_PIPELINES = [];
 export const PIPELINES_ASKED: typeof Real.PIPELINES_ASKED = [];
-export const DEVICE_ASKED: typeof Real.DEVICE_ASKED = { limits: {}, features: [] };
+export const DEVICE_ASKED: typeof Real.DEVICE_ASKED = { limits: {}, features: [], gpu: undefined };
 export const releaseHeld: typeof Real.releaseHeld = () => undefined;
 export const engineDevice: typeof Real.engineDevice = () => null;
 export const engineWorkDone: typeof Real.engineWorkDone = () => Promise.resolve();

@@ -40,3 +40,4 @@ at 4. Changing one thing of it at a time:
 What made no difference, so nobody tries it again: its depth drawn first or not, no `sample_mask` and no `discard`,
 fewer or flat inputs, an 8-bit target, no depth at all. Each look's own pipeline (`TUNE.looksApart`) halved it. The
 wrong turns were leaving out parts by what they compute (the sky, the lights, the maps): what cost was never run.
+Apple's GPUs alone pick by `if`s (`src/engine/looksPicked.ts`); `LAB_QUERY=looks=switch` draws a Mac with the `switch`.
