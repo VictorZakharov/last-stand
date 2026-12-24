@@ -270,6 +270,8 @@ let heldOff = false;
 let heldSharp = false;
 /** how far he must move before a harness has the rays cast again (m), or null for `MOVED` */
 let heldStep: number | null = null;
+/** whether a harness has no wall stop his sight */
+let seenPastWalls = false;
 
 /** The walls that stop his sight, the building a wall of which he may be outside (its least x and z, its most), and the
  *  roofs over what they stand round. */
@@ -348,6 +350,15 @@ export function holdSightStep(metres: number | null): void {
   heldStep = metres;
 }
 
+/** For a harness (tools/lab): no wall stopping his sight, all round him seen, so what's built opens over the ground past
+ *  it too (`--only wallsPastHimWhole`'s canary). */
+export function holdSeenPastWalls(held: boolean): void {
+  seenPastWalls = held;
+  castFrom = null;
+  doorCast = null;
+  revision++;
+}
+
 /** Nominal visibility in metres under Limited Vision. The rays follow the banks of mist instead of village walls. */
 let within: number | null = null;
 let lastMist = 0;
@@ -364,12 +375,12 @@ export function seeWithin(metres: number | null): void {
 /** How far a ray from (x, z) along (dx, dz) goes before a wall. */
 function rayReach(x: number, z: number, dx: number, dz: number): number {
   if (within !== null) return mistReach(within, dx, dz);
-  return lines?.reach(x, z, dx, dz, FAR) ?? FAR;
+  return (seenPastWalls ? null : lines)?.reach(x, z, dx, dz, FAR) ?? FAR;
 }
 
 /** Both the watcher and a doorway use the same retained segments, with independent origins. */
 function castWallRays(x: number, z: number): void {
-  if (lines) lines.cast(x, z, FAR, rayScratch);
+  if (lines && !seenPastWalls) lines.cast(x, z, FAR, rayScratch);
   else rayScratch.fill(FAR);
 }
 

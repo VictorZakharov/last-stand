@@ -340,8 +340,6 @@ let acrossHeld: number | null = null;
 let openHeld: number | null = null;
 /** whether a harness thins what's built over the shoulder too, as it was */
 let builtThinned = false;
-/** whether a harness has what's built open round him whether or not it hides him, as it was */
-let heldOpenAlways = false;
 /** what a harness holds the roofs' ghost from above at */
 let roofGhostHeld: number | null = null;
 /** whether a harness holds the props' hole shut (a frame drawn as without it) */
@@ -925,7 +923,7 @@ export function updateSeeThrough(x: number, y: number, z: number, props: number,
   // (the hole his own size only while what stands free hides him at his waist or above: a parapet before his legs alone
   // stood in dots over them, "dont thin if obstacle is below waist", and the hole took the corner of the notice board
   // beside him, which hid nothing of him, "half drawn props")
-  const overHeld = heldOpenAlways || openHeld !== null || fadeHeld;
+  const overHeld = openHeld !== null || fadeHeld;
   PROP_K.value.set(from, to, strength * (overHeld ? 1 : propsOver), PROP_K.value.w);
   // (from above alone, what's built: over the shoulder the camera is on his side of it)
   const built = builtThinned ? strength : strength * top;
@@ -933,7 +931,7 @@ export function updateSeeThrough(x: number, y: number, z: number, props: number,
   // (only while it hides him: a hole his own size all the time thinned the wall he stood beside, hiding nothing of him,
   // and a shutter thinned there, its depth written, held back the wall behind it, the grass past both showing through,
   // from play, "it shows green where it should not")
-  const hides = (share: number): number => (heldOpenAlways ? 1 : openHeld === null ? share : 1);
+  const hides = (share: number): number => (openHeld === null ? share : 1);
   BUILT_K.value.set(from + wider, to + wider, built * hides(builtOpen), BUILT_K.value.w);
   const fenceWider = (openHeld ?? fenceOpen) * top * BUILT_OPENS;
   FENCE_K.value.set(from + fenceWider, to + fenceWider, built * hides(fenceOpen), FENCE_K.value.w);
@@ -1045,16 +1043,6 @@ export function thinningLetGo(): () => void {
     fadeHallDoor(doorKept);
     for (const [kind, share] of thinned) fadeWhole(kind, share);
   };
-}
-
-/** For a harness (tools/lab): what thins reaching past him, as a depth along the sight had it from above. */
-export function holdThinningReach(past: boolean): void {
-  for (const k of [PROP_K, BUILT_K, FENCE_K, COLUMN_K]) k.value.w = past ? -1000 : 0.25;
-}
-
-/** For a harness (tools/lab): what's built open round him whether or not it hides him, as it was. */
-export function holdBuiltOpenAlways(always: boolean): void {
-  heldOpenAlways = always;
 }
 
 /** For a harness (tools/lab): what's built thinned over the shoulder too, as it was. */
