@@ -14,7 +14,7 @@ The rules across the game are the [root AGENTS.md](../AGENTS.md); each directory
 | `music/` | The music's tracks cut from their pieces, their seams checked (`npm run music`) |
 | `new/` | A new foe, boss, house, place, screen or lab command started as a copy of a sibling's files (`npm run new`) |
 | `photos/` | The photos the maps take: a Poly Haven ground made into a recipe's two, their edges checked (`npm run photos`) |
-| `pose/` | A hero's motion posed from a small file and pictured in seconds, him alone on a page (`npm run pose`) |
+| `pose/` | A hero's motion posed from a small file and pictured in seconds, him alone on a page, and the tavern's keeper at a task in his room (`npm run pose`) |
 | `stalls/` | The browser's own stalls, in the installed Chrome (`npm run stalls`) |
 
 - **Every harness is permanent** (the root's Commands): a measure is part of a tool from its first use, never a script in `.tmp`.

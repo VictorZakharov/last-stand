@@ -60,7 +60,7 @@ interface Speech {
   abort: AbortController;
   line: Recording;
   after?: Recording;
-  sound?: { source: AudioBufferSourceNode; gain: GainNode; at: number; pose: (seconds: number) => SpeechPose };
+  sound?: { source: AudioBufferSourceNode; gain: GainNode; at: number; long: number; pose: (seconds: number) => SpeechPose };
 }
 let current: Speech | null = null;
 let space: VoiceRoom | null = null;
@@ -79,10 +79,14 @@ export const speaking = (sceneOrUrl?: string): boolean =>
   !!current && (sceneOrUrl === undefined || current.scene === sceneOrUrl ||
     current.line.url === sceneOrUrl || current.after?.url === sceneOrUrl);
 
-/** An audible line, excluding the fetch and the pause between chess replies. */
+/** An audible line, excluding the fetch and the pause between chess replies. Its clock is the sound's: with that
+ *  stopped (no output, or the browser holding sound back) nothing is heard and no line ever ends, and Bertram worked at
+ *  the pace of a man mid-sentence for good, his mugs never cleared (#1689). */
 export function addressing(who: Speaker): boolean {
   const sound = current?.speaker === who && current.sound;
-  return !!sound && sound.source.context.currentTime >= sound.at;
+  if (!sound || sound.source.context.state !== 'running') return false;
+  const now = sound.source.context.currentTime;
+  return now >= sound.at && now < sound.at + sound.long;
 }
 
 const atSpeaker = new Vec3(), right = new Vec3();
@@ -171,7 +175,7 @@ export function playVoice(speaker: Speaker, scene: Scene, line: Recording | null
         if (speech.after) playVoice(speaker, speech.scene, speech.after, undefined, 0.55);
       };
       const pose = line.pose(buffer), at = ctx.currentTime + delay;
-      speech.sound = { source, gain, at, pose };
+      speech.sound = { source, gain, at, long: buffer.duration, pose };
       source.start(at);
     } catch {
       if (current === speech) current = null;

@@ -19,6 +19,34 @@ import { closeTalk, welcomePrompt as skip, talkAnswerable, talkOpen } from '../.
 const mouth = () => builtRoom('tavern').keeper?.()?.root.getObjectByName('keeper mouth');
 const caption = () => document.querySelector('#talk .tk-caption div')?.textContent;
 
+/** the frames he's given to finish the task he's on and be sweeping, and then to come to the bar from it */
+const SWEEPS_WITHIN = 3600;
+const COMES_WITHIN = 900;
+
+/** What Bertram is doing now: his step's name, and whether he's walking to it. */
+function keeperDoing(): { step: string; walking: boolean } {
+  const tavern = builtRoom('tavern').tavern?.();
+  if (!tavern) throw new Error('Missing tavern');
+  return tavern.doing();
+}
+
+/**
+ * Bertram at the broom as the guest comes in: the longest he takes to reach the bar, his broom put back first. The
+ * greeting's looks are judged at the bar, and a fixed wait met him there or still on his way with the broom, by how
+ * far his day had gone while the page booted.
+ */
+async function setSweeping(lab: Lab): Promise<void> {
+  builtRoom('tavern').tavern!()!.setTask('sweep');
+  await lab.until(() => keeperDoing().step === 'sweep', SWEEPS_WITHIN, 'Bertram never swept');
+}
+
+/** Waits for Bertram at the bar, and says how long he took from the guest's coming. */
+async function awaitKeeper(lab: Lab, since: number): Promise<string> {
+  const atBar = () => keeperDoing().step === 'attend' && !keeperDoing().walking;
+  if (!atBar()) await lab.until(atBar, COMES_WITHIN, 'Bertram never came to the bar');
+  return `from his sweeping to the bar in ${(G.time - since).toFixed(1)} s`;
+}
+
 // Read the drawn eyes, independent of the target passed to the pose. The guest is hidden during the shot.
 function guestEyes(): Vec3 {
   const eyes = eyesOf(G.player.model.joints!.head);
@@ -85,9 +113,12 @@ export async function meetKeeper(lab: Lab, options: { canary: boolean; film: boo
   enterRoom('tavern');
   await lab.until(() => G.arena.room === 'tavern', 600, 'tavern never opened');
   const keeper = villageObject('keeper')!;
+  await setSweeping(lab);
+  const came = G.time;
   await stand(lab, keeper.stand, Math.PI / 2);
   faceCamera(Math.PI / 2);
   await lab.step(160);
+  lines.push(await awaitKeeper(lab, came));
   await lab.reduceMotion(false);
   lab.drawing = true;
   delete G.profile.talk?.keeper;

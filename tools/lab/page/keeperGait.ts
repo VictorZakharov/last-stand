@@ -1,16 +1,16 @@
 // What `lab tavern` reads of the keeper's walk each frame (page/tavern.ts's `Watch`), and of his ways about the room:
 // his feet never across each other nor striking, his knees bent through his walk (in his stance and more in his swing),
-// no stop on a way to turn and set off again, no whole-body turn left and right as he walks, the floor he walks clear
-// of every stool and table, and a way planned from six places to each of the others keeping clear of them too. From
+// no stop on a way to turn and set off again, no whole-body turn left and right as he walks, and the floor he walks clear
+// of every stool and table (the ways he plans: keeperWays.ts). From
 // Kenneth's round 3 of #704: "his leg is basically straight in the walking animation", "when he turns, his feet end up
 // crossing each other... They just hit each other", "he does a bunch of these turns where he stops walking and looks
 // left and right", "he walks through a bar chair".
 import { Maths, Node, Quat, Vec3 } from './sceneApi.ts';
 import type { Keeper } from '../../../src/entities/models/keeper';
 import type { TavernKeeper } from '../../../src/world/tavernKeeper';
-import type { Point } from '../../../src/world/tavernNav';
 import type { Seat } from '../../../src/world/seats';
-import { BAR_STOOL_X, BAR_STOOLS, PLACES, STEER, TABLES } from '../../../src/data/tavern';
+import { STEER } from '../../../src/data/tavern';
+import { furniture, type Circle } from './keeperWays';
 
 /** the least his ankles stand apart across his facing (m: a foot across the other is below 0) and the least they
  *  stand apart at all (m: closer, his boots strike) */
@@ -20,6 +20,17 @@ export const FEET_ACROSS_LEAST = 0.02, FEET_LEAST = 0.1;
 /** the least his knees bend walking at his pace: the standing leg's on average, and the swinging leg's at its most
  *  (degrees: a walker's knee takes his weight a little bent and folds to clear the toes) */
 export const STANCE_KNEE_LEAST = 7, SWING_KNEE_LEAST = 38;
+/** the least his hips stand over the floor as he walks (m), by how fast he goes (m/s): 0.97 standing, 0.89 at a stride's
+ *  ends at 1.45 m/s, and 0.871 at his fastest, a cider carried 10 m to the round table, on `main` too: a longer stride
+ *  is a lower one (judged by the fastest he went in the stride he's in: slowing for a bend from 1.6 m/s, he ends it
+ *  at 1.27 with the stride he began). Set off on the wrong foot, a boot was left 70 cm behind him and they sank to 0.77, #1689 */
+export const HIPS_LEAST = { slow: 0.88, fast: 0.86, from: 1.5, to: 1.6 };
+const hipsLeast = (pace: number) => {
+  const share = Math.min(1, Math.max(0, (pace - HIPS_LEAST.from) / (HIPS_LEAST.to - HIPS_LEAST.from)));
+  return HIPS_LEAST.slow + (HIPS_LEAST.fast - HIPS_LEAST.slow) * share;
+};
+/** the frames of a stride */
+const A_STRIDE = 30;
 /** how fast he walks to count as walking at pace, and as stopped (m/s), and how many frames stopped make a stop */
 const AT_PACE = 0.7, STOPPED = 0.15, STOP_FRAMES = 6;
 /** a stop begun with his way this far behind him is his turn back, not a stop on his way (rad: `STEER.back`) */
@@ -28,17 +39,8 @@ const TURNING_BACK = STEER.back;
  *  is a whole-body turn left and right */
 const TURNING = 1.0, ZIGZAG_WITHIN = 30;
 /** how near any stool's or table's edge the middle of his body may come walking (m: his hips' half-width less a
- *  brush), and a planned way's middle */
-export const WALKED_CLEAR = 0.13, PLANNED_CLEAR = 0.2;
-/** round 9: of his ways this long or longer (m, straight: tavernKeeper.ts `WAY_ROUND.from`), the least share planned
- *  round one side of what stands between and round the other, each its middle this far off the straight line on its
- *  own side at the most (m) (from play: "vary his route, sometimes clockwise and sometimes counter-clockwise") */
-export const ROUND_FROM = 2.5, ROUND_BOTH_LEAST = 0.3, ROUND_OFF = 0.15;
-/** the places a way is planned between: his places about the room */
-const STARTS: readonly (keyof typeof PLACES)[] = ['tap', 'hearth', 'smallTable', 'longTable', 'broom', 'poker'];
-
-/** A circle on the floor his body keeps off (room m). */
-interface Circle { x: number; z: number; r: number; name: string }
+ *  brush); a planned way's: keeperWays.ts) */
+export const WALKED_CLEAR = 0.13;
 
 /** The worst of something seen, and where. */
 class Worst {
@@ -87,6 +89,11 @@ export class GaitWatch {
   private stanceSum = 0;
   private stanceFrames = 0;
   readonly swing = new Worst();
+  /** his hips' lowest walking at pace (negated), and the furthest they were under what that pace leaves them */
+  readonly hips = new Worst();
+  readonly sunk = new Worst();
+  /** how fast he went each frame of the last stride (m/s) */
+  private readonly paces: number[] = [];
   /** stops on a way: frames stopped since he was last at pace in this walk, and the stops counted */
   stops = 0;
   stopAt = '';
@@ -109,12 +116,15 @@ export class GaitWatch {
   private readonly a = new Vec3();
   private readonly b = new Vec3();
   private readonly c = new Vec3();
+  private readonly d = new Vec3();
   private readonly rootWas = new Vec3();
 
   forget(): void {
     this.yawWas = null;
     this.stoppedFor = 0;
     this.wasAtPace = false;
+    this.lastTurn = 0;
+    this.rates.length = 0;
   }
 
   read(tv: TavernKeeper, keeper: Keeper, seats: readonly Seat[], doing: string): void {
@@ -134,6 +144,8 @@ export class GaitWatch {
     const at = room.worldToLocal(keeper.root.getWorldPosition(this.c));
     const onWalk = /walk|way/.test(tv.doing().step);
     const going = Math.hypot(at.x - this.rootWas.x, at.z - this.rootWas.z) * 60;
+    this.paces.push(going);
+    if (this.paces.length > A_STRIDE) this.paces.shift();
     const travel = onWalk && going > 0.3 ? Math.atan2(at.x - this.rootWas.x, at.z - this.rootWas.z) : null;
     // (each ankle across and along him, his facing's frame: how his feet stood)
     const inHim = (v: Vec3) => {
@@ -162,6 +174,10 @@ export class GaitWatch {
       this.stanceSum += Math.min(...knees);
       this.stanceFrames++;
       this.swing.see(Math.max(...knees), () => doing);
+      const hips = keeper.root.worldToLocal(keeper.joints.hips.getWorldPosition(this.d)).y;
+      const least = hipsLeast(Math.max(...this.paces)), said = () => `${hips.toFixed(3)} m over the floor, ${doing}, ${where}, at least ${least.toFixed(2)}`;
+      this.hips.see(-hips, said);
+      this.sunk.see(least - hips, said);
     }
     // --- stops on a way: at pace, stopped a while, still on the same walk ---
     const walking = /walk|way/.test(tv.doing().step);
@@ -213,6 +229,7 @@ export class GaitWatch {
     if (-this.near.value < FEET_LEAST) out.push(`his feet struck each other: ${this.near.at}`);
     if (this.stanceFrames && this.stanceKnee() < STANCE_KNEE_LEAST) out.push(`his standing knee was straight walking (${this.stanceKnee().toFixed(1)}° on average, at least ${STANCE_KNEE_LEAST})`);
     if (this.stanceFrames && this.swing.value < SWING_KNEE_LEAST) out.push(`his swinging knee hardly bent walking (${this.swing.value.toFixed(0)}° at most, at least ${SWING_KNEE_LEAST})`);
+    if (this.sunk.value > 0) out.push(`his hips sank as he walked: ${this.sunk.at}`);
     if (!this.stanceFrames) out.push('he never walked at his pace');
     if (this.stops) out.push(`he stopped on his way ${this.stops} times (first: ${this.stopAt})`);
     if (this.zigzags) out.push(`he turned left and right walking ${this.zigzags} times (first: ${this.zigzagAt})`);
@@ -223,70 +240,8 @@ export class GaitWatch {
   said(): string {
     return `his walk: his feet at least ${(-this.across.value * 100).toFixed(1)} cm apart across him (${this.across.at}) and `
       + `${(-this.near.value * 100).toFixed(1)} cm apart at all; his knees walking ${this.stanceKnee().toFixed(1)}° standing on average, `
-      + `${this.swing.value.toFixed(0)}° swinging at most; ${this.stops} stops and ${this.zigzags} left-right turns on his ways; `
+      + `${this.swing.value.toFixed(0)}° swinging at most; his hips at least ${(-this.hips.value).toFixed(2)} m up; ${this.stops} stops and ${this.zigzags} left-right turns on his ways; `
       + `turned on the spot at up to ${this.spotTurn.toFixed(1)} rad/s (a half turn in ${(Math.PI / Math.max(this.spotTurn, 1e-3)).toFixed(1)} s); `
       + `his middle at least ${(-this.walked.value).toFixed(2)} m from a stool's or table's edge (${this.walked.at})`;
   }
-}
-
-/** The ways planned from each of his places to each of the others: each found, and how near its middle comes to a
- *  stool's or a table's edge (sampled every 5 cm). */
-export function plannedWays(tv: TavernKeeper, seats: readonly Seat[]): { lines: string[]; problems: string[] } {
-  const circles = furniture(seats), lines: string[] = [], problems: string[] = [];
-  let worst = Infinity, worstAt = '', ways = 0, long = 0, both = 0;
-  for (const from of STARTS) {
-    for (const to of STARTS) {
-      if (from === to) continue;
-      const a: Point = [PLACES[from].x, PLACES[from].z], b: Point = [PLACES[to].x, PLACES[to].z];
-      if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= ROUND_FROM) {
-        long++;
-        if (roundsBoth(a, tv.way(a, b, 1), tv.way(a, b, -1), b)) both++;
-      }
-      for (const side of [0, 1, -1]) {
-        const way = tv.way(a, b, side);
-        if (!way.length) { problems.push(`no way planned from ${from} to ${to}${side ? ` round its ${side > 0 ? 'left' : 'right'}` : ''}`); continue; }
-        ways++;
-        let prev = a;
-        for (const p of way) {
-          const d = Math.hypot(p[0] - prev[0], p[1] - prev[1]), n = Math.max(1, Math.ceil(d / 0.05));
-          for (let k = 0; k <= n; k++) {
-            const x = prev[0] + (p[0] - prev[0]) * k / n, z = prev[1] + (p[1] - prev[1]) * k / n;
-            // (his own places' ends left out: he stands at a table to wipe it)
-            if (Math.hypot(x - a[0], z - a[1]) < 0.3 || Math.hypot(x - PLACES[to].x, z - PLACES[to].z) < 0.3) continue;
-            for (const c of circles) {
-              const clear = Math.hypot(x - c.x, z - c.z) - c.r;
-              if (clear < worst) { worst = clear; worstAt = `${from} to ${to}${side ? ` round its ${side > 0 ? 'left' : 'right'}` : ''}, ${c.name} at ${x.toFixed(2)}, ${z.toFixed(2)}`; }
-            }
-          }
-          prev = p;
-        }
-      }
-    }
-  }
-  const share = long ? both / long : 0;
-  lines.push(`his ways planned: ${ways} of ${STARTS.length * (STARTS.length - 1) * 3} (each the shortest, round its left and `
-    + `round its right), their middles at least ${worst.toFixed(2)} m from a stool's or table's edge (${worstAt}); round 9: `
-    + `${both} of the ${long} ways of ${ROUND_FROM} m or more planned round both sides`);
-  if (worst < PLANNED_CLEAR) problems.push(`a way planned passes ${worst.toFixed(2)} m from ${worstAt} (at least ${PLANNED_CLEAR})`);
-  if (share < ROUND_BOTH_LEAST) problems.push(`gait: only ${both} of his ${long} long ways planned round both sides (at least ${(ROUND_BOTH_LEAST * 100).toFixed(0)}%)`);
-  return { lines, problems };
-}
-
-/** whether two ways from `a` to `b` go round opposite sides of the straight line: each one's furthest point off it
- *  on its own side at least `ROUND_OFF` */
-function roundsBoth(a: Point, left: readonly Point[], right: readonly Point[], b: Point): boolean {
-  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  // (a point's signed distance off the line: + its left as he faces along it, the side `TavernNav.path` calls 1)
-  const off = (p: Point) => ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / length;
-  const most = (way: readonly Point[], sign: number) => Math.max(0, ...way.map((p) => off(p) * sign));
-  return most(left, 1) >= ROUND_OFF && most(right, -1) >= ROUND_OFF;
-}
-
-/** the stools (the room's seats and the bar's) and the tables, as circles */
-function furniture(seats: readonly Seat[]): Circle[] {
-  const out: Circle[] = [];
-  for (const seat of seats) for (const c of seat.circles) out.push({ x: c.x, z: c.z, r: c.r, name: `a seat at ${c.x.toFixed(1)}, ${c.z.toFixed(1)}` });
-  for (const z of BAR_STOOLS) out.push({ x: BAR_STOOL_X, z, r: 0.17, name: `the bar stool at ${z}` });
-  for (const [name, t] of Object.entries(TABLES)) out.push({ x: t.x, z: t.z, r: t.reach + 0.12, name: `the ${name}` });
-  return out;
 }

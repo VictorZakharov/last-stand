@@ -21,6 +21,8 @@ const MOMENTS = 10;
 const TILE_HIGH = 430;
 /** a film's pictures a second */
 const FILM_RATE = 30;
+/** where the keeper's code lies: a save there plays him again (`--watch`) */
+const KEEPER_CODE = ['src/world', 'src/entities/models', 'src/data', 'tools/pose'];
 /** a save comes as a few events: played once they've stopped for this long (ms) */
 const SAVED = 120;
 /** how far off its place a hand may let a piece go (m), and how far under the ground a piece may go */
@@ -32,16 +34,24 @@ const TURNED = 45;
 
 /** The command line: the motions' files, and its switches (README.md). */
 function readArguments(words) {
-  const asked = { files: [], views: ['front', 'left'], moments: null, film: false, watch: false };
+  const asked = { files: [], views: ['front', 'left'], moments: null, film: false, watch: false, keeper: null };
+  const keeper = { task: '', from: 'walk', after: 0, then: undefined, hero: undefined, table: undefined, seconds: 3 };
   for (let k = 0; k < words.length; k++) {
     if (words[k] === '--film') asked.film = true;
     else if (words[k] === '--watch') asked.watch = true;
     else if (words[k] === '--views') asked.views = words[++k].split(',');
     else if (words[k] === '--at') asked.moments = words[++k].split(',').map(Number);
+    else if (words[k] === '--keeper') asked.keeper = Object.assign(keeper, { task: words[++k] });
+    else if (words[k] === '--from') keeper.from = words[++k];
+    else if (words[k] === '--after') keeper.after = Number(words[++k]);
+    else if (words[k] === '--then') keeper.then = words[++k];
+    else if (words[k] === '--hero') keeper.hero = Number(words[++k]);
+    else if (words[k] === '--table') keeper.table = Number(words[++k]);
+    else if (words[k] === '--seconds') keeper.seconds = Number(words[++k]);
     else if (words[k].startsWith('--')) throw new Error(`pose: no option ${words[k]} (README.md lists them)`);
     else asked.files.push(resolve(words[k]));
   }
-  if (!asked.files.length) throw new Error('pose: a motion\'s file (tools/pose/motions/fire.json)');
+  if (!asked.files.length && !asked.keeper) throw new Error('pose: a motion\'s file (tools/pose/motions/fire.json)');
   return asked;
 }
 
@@ -59,16 +69,24 @@ async function openStudio() {
   const page = await browser.newPage({ viewport: WINDOW, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.stack ?? String(error)));
-  page.on('console', (line) => { if (line.type() === 'error') errors.push(line.text()); });
+  page.on('console', (line) => {
+    if (line.type() === 'error') errors.push(`${line.text()} (${line.location().url})`);
+  });
   page.on('response', (answer) => { if (answer.status() >= 400) errors.push(`${answer.status()} ${answer.url()}`); });
+  const studio = { server, browser, page, errors };
+  await openPage(studio);
+  await lowerProcesses(browser);
+  return studio;
+}
+
+/** The studio's page loaded, or loaded again with the code as it is now. */
+async function openPage({ server, page, errors }) {
   await page.goto(`${server.resolvedUrls.local[0]}tools/pose/stage.html`, { timeout: MOST });
   const up = page.waitForFunction(() => window.poseStudio, null, { timeout: MOST });
   // (a file of the page's that doesn't parse says so at once: waited out, it took the whole time to say nothing)
   const broken = new Promise((_, fail) => { page.once('pageerror', (error) => fail(error)); });
   await Promise.race([up, broken]).catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
   await page.evaluate(() => window.poseStudio.booted);
-  await lowerProcesses(browser);
-  return { server, browser, page, errors };
 }
 
 const bytesOf = (url) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
@@ -93,6 +111,23 @@ async function playFile({ page, errors }, file, asked) {
   for (const error of errors) console.log(`  FAILED: ${error}`);
   const times = `built ${seconds(took.build)}, arms ${seconds(took.solve)}, played ${seconds(took.play)}`;
   console.log(`${name}: ${relative(ROOT, written)} in ${seconds(performance.now() - began)} (${times})`);
+}
+
+/** The tavern's keeper at the task asked for (keeper.ts), his strip or film written. */
+async function playKeeper({ page, errors }, asked) {
+  const began = performance.now();
+  const { keeper, views } = asked;
+  const even = Array.from({ length: MOMENTS }, (_, k) => keeper.seconds * k / (MOMENTS - 1));
+  const moments = asked.moments ?? even;
+  const command = { ...keeper, views, moments, film: asked.film ? FILM_RATE : undefined };
+  const { pictures, steps } = await page.evaluate((how) => window.poseStudio.keeper(how), command);
+  const name = `keeper-${keeper.task}-${keeper.from}`.replaceAll(' ', '-');
+  const rows = views.map((view) => pictures[view].map(bytesOf));
+  const written = asked.film ? filmed(name, rows) : join(OUT, `${name}.jpg`);
+  if (!asked.film) await joined(rows.flat(), { high: TILE_HIGH, across: moments.length }, written);
+  for (const { at, step } of steps) console.log(`  ${at.toFixed(2)} s  ${step}`);
+  for (const error of errors) console.log(`  FAILED: ${error}`);
+  console.log(`${name}: ${relative(ROOT, written)} in ${seconds(performance.now() - began)}`);
 }
 
 /** What was read of a motion, a line each: each arm solved, and what's wrong with it (short of a place it only goes by
@@ -134,6 +169,27 @@ function filmed(name, rows) {
   return file;
 }
 
+/** Each save of the game's code played again, the page loaded anew with it, till the command is stopped. */
+function watchKeeper(studio, asked) {
+  let busy = Promise.resolve();
+  let timer = null;
+  const again = () => {
+    busy = busy.then(async () => {
+      studio.server.moduleGraph.invalidateAll();
+      await openPage(studio);
+      await playKeeper(studio, asked);
+    }).catch((error) => console.log(`FAILED ${error.message}`));
+  };
+  for (const folder of KEEPER_CODE) {
+    watch(join(ROOT, folder), (_, file) => {
+      if (!file?.endsWith('.ts')) return;
+      clearTimeout(timer);
+      timer = setTimeout(again, SAVED);
+    });
+  }
+  console.log('watching his code: each save is played again (Ctrl+C ends it)');
+}
+
 /** Each save of a motion's file played again, till the command is stopped. */
 function watchFiles(studio, asked) {
   let busy = Promise.resolve();
@@ -163,7 +219,14 @@ for (const file of asked.files) {
     console.log(`FAILED ${error.message}`);
   });
 }
-if (asked.watch) watchFiles(studio, asked);
+if (asked.keeper) {
+  await playKeeper(studio, asked).catch((error) => {
+    failed = true;
+    console.log(`FAILED ${[error.message, ...studio.errors].join('\n')}`);
+  });
+}
+if (asked.watch && asked.keeper) watchKeeper(studio, asked);
+else if (asked.watch) watchFiles(studio, asked);
 else {
   await studio.browser.close();
   await studio.server.close();

@@ -183,7 +183,7 @@ function checkTable(playing: boolean, problems: string[], when: string, canary =
   }
 }
 
-export async function watch(lab: Lab, options: { service: boolean; film: boolean; canary: boolean }): Promise<Report> {
+export async function watch(lab: Lab, options: { service: boolean; late?: number; film: boolean; canary: boolean }): Promise<Report> {
   const problems: string[] = [], moments: Pictured[] = [];
   checkDeals(options.canary, problems);
   const home = G.arena.room === 'home';
@@ -269,8 +269,15 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
     if (options.service) {
       const keep = builtRoom('tavern').tavern?.()!;
       const here = () => keep.cupState();
+      // What he was at and from when, so a slow order says where its time went.
+      const steps: { at: number; what: string }[] = [];
+      const noteStep = () => {
+        const { job, step } = keep.doing(), what = job + ' ' + step;
+        if (steps.at(-1)?.what !== what) steps.push({ at: window.__labClock.t, what });
+      };
       const waitFor = async (test: () => boolean, limit: number, why: string) => {
         for (let i = 0; i < limit; i++) {
+          noteStep();
           if (test()) return;
           if (options.film && (here() === 'Returning' || here() === 'Drinking' ||
               ['deliver', 'collect'].includes(keep.doing().step) ||
@@ -285,6 +292,8 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       await waitFor(() => G.player.sitting.sat, 480, 'Never seated');
       await lab.clickOn(part('drinks'));
       await take(19, 'menu');
+      // (at another moment of his day he comes from another task, and by another way)
+      if (options.late) await lab.step(options.late, undefined, checkSlot);
       const orderedAt = window.__labClock.t;
       await lab.clickOn(part('orders').children[1] as HTMLElement);
       await take(6);
@@ -339,7 +348,7 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
         ['handL', .065], ['handR', .065], ['shoulderL', .065], ['shoulderR', .065],
       ] as const;
       const hereAt = new Vec3();
-      let nearest = '';
+      let nearest = '', nearestTable = '';
       let playerGap = Infinity, tableGap = Infinity, nearFrames = 0, collecting = 0;
       const clearanceOfBody = () => {
         if (chest.getWorldPosition(hereAt).distanceToSquared(center) > 4) return;
@@ -358,8 +367,17 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
         }
         joints.forEach(([name, radius]) => {
           server[name].getWorldPosition(hereAt);
-          tableGap = Math.min(tableGap, Math.max(Math.hypot(hereAt.x - center.x, hereAt.z - center.z) - r,
-            Math.abs(hereAt.y - center.y + .04) - .04) - radius);
+          const past = Math.hypot(hereAt.x - center.x, hereAt.z - center.z) - r, over = hereAt.y - center.y;
+          // (the true way to its board: under its rim, the larger of out and down alone called a knee 88 mm off 81)
+          const down = Math.abs(over + .04) - .04;
+          const gap = Math.hypot(Math.max(past, 0), Math.max(down, 0)) + Math.min(Math.max(past, down), 0) - radius;
+          if (gap < tableGap) {
+            tableGap = gap;
+            const root = keeper.root.position;
+            nearestTable = keep.doing().step + ' ' + (here() ?? 'cleared') + ' ' + name + ' ' + Math.round(past * 1000)
+              + ' mm past its rim, ' + Math.round(over * 1000) + ' over its top, he at ' + root.x.toFixed(2) + ', '
+              + root.z.toFixed(2) + ' facing ' + keeper.root.rotation.y.toFixed(2);
+          }
           places.forEach((p, k) => {
             const gap = p.distanceTo(hereAt) - radius - bodies[k][1];
             if (gap < playerGap) {
@@ -398,13 +416,16 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       if (!mug || mug.full < .95) throw Error('Bertram reached the table without the cider');
       const id = mug.id, facing = G.player.facing;
       const samples = [hands.L, hands.R, ...keeper.handBones].map(h => handCapsules(h));
-      const a = new Vec3(), b = new Vec3(), point = new Vec3(), scale = new Vec3();
+      const a = new Vec3(), b = new Vec3(), point = new Vec3(), scale = new Vec3(), lowest = new Vec3();
       const clearance = new Map<string, number>();
-      let closestHand = '';
+      const closestHand = new Map<string, string>();
+      let labelled = '', since = 0;
       // Read palm edges and finger joints against the top and the curved rim, even
       // between pictures. The mug alone stays above the table when a hand clips.
       const measure = () => {
         const label = here() ?? 'cleared';
+        since = label === labelled ? since + 1 : 0;
+        labelled = label;
         for (const [i, parts] of samples.entries()) {
           const key = i < 2 ? label + (i ? ' R' : ' L') : 'Bertram ' + (i === 2 ? 'L' : 'R');
           let min = clearance.get(key) ?? Infinity;
@@ -415,10 +436,24 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
             for (let u = 0; u <= 1; u += .5) {
               point.lerpVectors(a, b, u).sub(center);
               const edge = Math.hypot(point.x, point.z) - r;
-              min = Math.min(min, Math.max(edge, point.y) - radiusM);
+              const off = Math.max(edge, point.y) - radiusM;
+              if (off >= min) continue;
+              min = off;
+              lowest.copy(point);
             }
           }
-          if (i === 2 && min < (clearance.get(key) ?? Infinity)) closestHand = keep.doing().step + ' ' + label;
+          if (i >= 2 && min < (clearance.get(key) ?? Infinity)) {
+            const at = keep.keeper()!.root.position, turned = keep.keeper()!.root.rotation.y;
+            closestHand.set(key, `${keep.doing().step} ${label}, he at ${at.x.toFixed(2)}, ${at.z.toFixed(2)} facing ${turned.toFixed(2)}, `
+              + `his hand ${lowest.x.toFixed(2)}, ${lowest.y.toFixed(2)}, ${lowest.z.toFixed(2)} off the table's middle, `
+              + `${keep.body()[i === 2 ? 'left' : 'right'] ? 'at work' : 'hanging free'}`);
+          }
+          if (i < 2 && min < (clearance.get(key) ?? Infinity)) {
+            const { casting: cast, sitting, cls } = G.player;
+            closestHand.set(key, `${since} frames in, the ${cls.id}'s, ${lowest.x.toFixed(2)}, ${lowest.y.toFixed(2)}, ${lowest.z.toFixed(2)} off `
+              + `the table's middle, ${cast ? `${cast.skill.def.name} at ${cast.t.toFixed(2)} of ${cast.dur.toFixed(2)} s` : 'casting nothing'}, `
+              + (sitting.sat ? 'sat' : 'not sat'));
+          }
           clearance.set(key, min);
         }
       };
@@ -440,7 +475,11 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       };
       await take(7, 'delivery');
       await waitFor(() => here() === 'Served', 270, 'No mug placed');
-      const seconds = (window.__labClock.t - orderedAt) / 1000;
+      const servedAt = window.__labClock.t, seconds = (servedAt - orderedAt) / 1000;
+      const spent = steps.map(({ at: from, what }, i) => {
+        const until = steps[i + 1]?.at ?? servedAt;
+        return until > orderedAt ? what + ' ' + ((until - Math.max(from, orderedAt)) / 1000).toFixed(1) : '';
+      }).filter(Boolean).join(', ');
       handsAtTable('set-down');
       const releaseAt = keep.mugAt(id);
       await take(2);
@@ -504,18 +543,19 @@ export async function watch(lab: Lab, options: { service: boolean; film: boolean
       if (here() || !G.player.sitting.guided || !G.player.sitting.sat) problems.push('Seat lost after pickup');
       if (worst > .12) problems.push('Mug jumped ' + worst.toFixed(3) + ' m ' + at);
       const gaps = 'Mug ' + Math.round(across * 1000) + ' mm sideways. Keeper clearance over ' + nearFrames + ' frames, guest ' + Math.round(playerGap * 1000)
-        + ' mm (' + nearest + '), pickup ' + collecting + ' frames, table ' + Math.round(tableGap * 1000) + ' mm';
+        + ' mm (' + nearest + '), pickup ' + collecting + ' frames, table ' + Math.round(tableGap * 1000)
+        + ' mm (' + nearestTable + ')';
       if (!nearFrames || playerGap < 0 || tableGap < 0) problems.push(gaps);
       const report = [...clearance].map(([key, d]) => key + ' ' + Math.round(d * 1000) + ' mm');
       for (const phase of ['Served', 'Holding', 'Returning', 'Drinking', 'Empty']) {
         if (!clearance.has(phase + ' L')) problems.push('No hand samples during ' + phase);
       }
       for (const [key, d] of clearance) {
-        if (d < -.003) problems.push(key + ' hand through tabletop ' + (key === 'Bertram L' ? closestHand : '') + ' by ' + Math.round(-d * 1000) + ' mm');
+        if (d < -.003) problems.push(key + ' hand through tabletop ' + (closestHand.get(key) ?? '') + ' by ' + Math.round(-d * 1000) + ' mm');
       }
       return { text: 'Cider ' + id + ' served, lifted twice, set down full, drunk, collected. Largest step ' +
         Math.round(worst * 1000) + ' mm ' + at + '\nCarrying for ' + walking + ' frames, largest wrist / elbow step ' +
-        Math.round(wrist * 1000) + ' / ' + Math.round(elbow * 1000) + ' mm\nOrder to table ' +
+        Math.round(wrist * 1000) + ' / ' + Math.round(elbow * 1000) + ' mm\nHis time from the order (s): ' + spent + '\nOrder to table ' +
         seconds.toFixed(2) + ' s. Delivery at 60 Hz: ' +
         lowering + ' frames to contact, ' + delivery + ' including release, ' + Math.round(miss * 1000) +
         ' mm from rest\n' + gaps + '\nTable clearance: ' + report.join(', '), problems, moments };

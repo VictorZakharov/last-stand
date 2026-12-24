@@ -220,6 +220,9 @@ const CURVE_MOST = 1.8, CURVE_FLIP = 0.3, CURVE_RATE = 8;
 const CURVE_LEAD = 0.18;
 /** where the ball of the foot is, as a share of the way from the ankle to the toes: a planted foot turns about it */
 const BALL = 0.7;
+/** the ball of the foot (`BALL`), and how far a standing body's planted foot lags its stance's turn before it turns on
+ *  its ball after it (rad), for a brain that places its feet (world/tavernKeeper.ts) */
+export const FOOT_BALL = BALL, FOOT_LAGS = YAW_MAX;
 /** how far past its window a foot that missed it still goes late (a share of the time on the ground between its
  *  windows) */
 const LATE_SHARE = 0.5;

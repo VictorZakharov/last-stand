@@ -1,7 +1,8 @@
 # `tools/pose`
 
 The pose studio (`README.md`): `pose.mjs` the command, `stage.html` and `stage.ts` its page, `actor.ts` a hero taken
-through a motion, `arm.ts` an arm solved to where its hand goes, `motion.ts` a motion's file, `tracks.ts` its keys.
+through a motion, `arm.ts` an arm solved to where its hand goes, `motion.ts` a motion's file, `tracks.ts` its keys,
+`keeper.ts` the tavern's keeper at a task (`--keeper`).
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' [tools/AGENTS.md](../AGENTS.md).
 
@@ -30,6 +31,12 @@ was waiting for commands. What went wrong, so it isn't done again:
 
 ## Notes
 
+- `keeper.ts` stages his room by the lab's headless host (`lab/headless/stage.mjs`), as `lab keeperday` does, so what
+  is pictured is what is measured. Modules are loaded by their plain address (`load`): Vite gives an import of a name in
+  a variable a query, and the page had a second copy of each, the game's state among them. Look before tuning: his broom
+  put back was tuned by its numbers for an hour, from 5 cm in his apron to 13 cm in his chest, and the first strip showed
+  why in 36 seconds (its corner was at his right, the broom in his left hand). From a save to the strip takes some 11 s
+  with `--watch`.
 - Import nothing on the page that starts the game (`main.ts`, the lab's own page). `studio.ts` of the lab is the
   light, the lens and the read back alone.
 - His gear says his hands are empty once the motion starts, so his class poses a body with free hands, and the studio

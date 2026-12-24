@@ -27,7 +27,7 @@ import { fireside, houseCup, shelfTrim } from '../tavernJoinery';
 import { roundTopRows } from '../roundTop';
 import { benchProp, pedestalRows, supperTableProp } from '../../data/joinery';
 import { part, turned } from '../decorKit';
-import { BAR_STOOL_HIGH, BAR_STOOL_RUNG, BAR_STOOL_X, BAR_STOOLS } from '../../data/tavern';
+import { BAR, BAR_CUPS, BOTTLE_SHELVES, BAR_STOOL_HIGH, BAR_STOOL_RUNG, BAR_STOOL_X, BAR_STOOLS, TABLES } from '../../data/tavern';
 import { buildRoomParchment } from '../parchments';
 import type { ShelfBottle } from '../tavernDressing';
 
@@ -112,18 +112,19 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   // z-fighting", Victor's review)
   const top = new LitMaterial({ ...pbrMaterialMaps(wood(), 3, 0.2), color: 0xd9b28b, roughness: 1.7 });
   const band = new LitMaterial({ map: top.map, color: 0x9c4925, roughness: 0.96, envMapIntensity: 0.08 });
-  hearth(g, M, new Vec3(0.6, 0, -hz), 0, high, b.updaters, obstacles);
+  // (its slab level with the boards before the breast, where its keeper stands to stoke it: his boots were sunk in it)
+  hearth(g, M, new Vec3(0.6, 0, -hz), 0, high, b.updaters, obstacles, 0.015);
   fireside(g, M, 0.6, -hz);
   // (on its top at 1.45, jugs, tankards and candles: five tankards alike stood a centimetre over it)
   mantel(g, M, 0.6, MANTEL_TOP, -hz + 0.8);
   // --- the bar: a counter down the east wall, a shelf of bottles behind it, kegs on a rack ---
-  const barX = hx - 1.3, barFrom = -hz + 0.9, barTo = 1.0;
+  const barX = BAR.x, barFrom = BAR.from, barTo = BAR.to;
   // (framed and fielded, a thick top with its nosing, a brass foot rail: world/tavernBar.ts)
   const bar = piece(g, 'bar');
   barCounter(bar, M, barX, barFrom, barTo, { worn, rim });
   standing(bar, g, obstacles);
   // (the keeper's place clear: his cask stands at his left, his mug slides across before him)
-  for (const [z, metal] of [[-1.9, false], [-1.4, true], [0.25, false], [0.6, false]] as const) houseCup(g, M, barX - 0.1, 1.07, z, metal);
+  for (const { x, z, metal } of BAR_CUPS) houseCup(g, M, x, 1.07, z, metal);
   // (seats now, perched on at the bar, a ring of a rung round their legs: at 0.72 m his feet reached the floor only with
   // his legs near straight, as a man stood, from review; lower, his knees bend as a man's on a high stool, "the hero can
   // sit on the bar stools", Kenneth's round 3)
@@ -137,15 +138,16 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   const east = onWall(g, id, 'east');
   // (stood round: hung at a chest's height, 30 cm out from the wall, a body walking behind the bar passed through them)
   const shelves = piece(east, 'bottle shelves');
+  const deep = BOTTLE_SHELVES.x1 - BOTTLE_SHELVES.x0;
   for (const y of [1.35, 1.85]) {
-    box(shelves, 2.6, 0.05, 0.3, -1.0, y - 0.05, 0.15, M.oak);
-    shelfTrim(shelves, M, -1, y);
+    box(shelves, 2.6, 0.05, deep, -1.0, y - 0.05, deep / 2, M.oak);
+    shelfTrim(shelves, M, -1, y, deep);
   }
   standing(shelves, g, obstacles);
   // (every form of bottle, from a stream of their own: one shape in five tints, they read as one bottle copied)
   oldBottleDraws(rng);
   // (where each stands in the room, for the keeper to wipe the real ones)
-  const shelved = bottles(east, [1.35, 1.85], -2.25, 0.25, 0.15).standing
+  const shelved = bottles(east, [1.35, 1.85], -2.25, 0.25, 0.125).standing
     .map((one) => ({ ...one, at: g.worldToLocal(east.localToWorld(one.at.clone())) }));
   // (kegs on a rack behind the bar, at its far end)
   // (a quarter metre further into the corner than first built: drawing in the mug at the back counter's end, the
@@ -180,7 +182,7 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   TOP_THINGS.push({ x: px, z: pz, room: 0.52 });
   TOP_THINGS.push({ x: px + PARTY_CANDLE[0], z: pz + PARTY_CANDLE[1], room: HELD_CANDLE_ROOM });
   // --- a long table with benches, west by the front ---
-  const [lx, lz] = [-hx + 1.6, 1.4];
+  const { x: lx, z: lz } = TABLES.longTable;
   table(g, woods, supperTableProp(0.9, 2.2, TOP, WORN), lx, lz, obstacles);
   const benchRows = benchProp(2.0);
   for (const sx of [-1, 1]) {

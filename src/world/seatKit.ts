@@ -47,6 +47,16 @@ export interface Seat {
   reserved?: boolean;
 }
 
+/** Whether a seat is a stool or a chair, sat on at one spot (a bench's or a log's runs along it). */
+export const onOneSpot = (s: Seat): boolean => s.ax === s.bx && s.az === s.bz;
+
+/** A seat's own circles on the floor, without its table's: a stool at a table has the table as one of its circles too,
+ *  to be sat on with his feet at the table's edge. */
+export const ownCircles = (s: Seat): Obstacle[] => (onOneSpot(s)
+  ? s.circles.filter((o) => Math.hypot(o.x - s.ax, o.z - s.az) < OWN_NEAR) : s.circles);
+/** how near a stool's spot its own circle's middle is (m) */
+const OWN_NEAR = 0.1;
+
 /** How near a seat's circles a hero comes to sit (m). */
 export const nearOf = (s: Seat): number => s.near ?? SEAT.near;
 

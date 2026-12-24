@@ -4,10 +4,10 @@
 // in the tub, never left in the air. From play: "Hand glitching when wiping table", "When he leans in to grab the cup,
 // he goes through the table", a mug left floating beside his hand.
 import { Maths, Node, Vec3 } from './sceneApi.ts';
-import { BODY_GROWN, type Keeper } from '../../../src/entities/models/keeper';
+import { BODY_GROWN, hipsSolid, type Keeper } from '../../../src/entities/models/keeper';
 import { bodyShape, capsuleDepth, type Solid as BodySolid } from '../../../src/entities/models/anatomy';
 import type { TavernKeeper } from '../../../src/world/tavernKeeper';
-import { BACK, BAR, TABLES, TUB } from '../../../src/data/tavern';
+import { BACK, BAR, CHIMNEY, TABLES, TUB } from '../../../src/data/tavern';
 import { MUG } from '../../../src/entities/models/flask';
 
 /** the most a hand may move in his body's frame in a frame (m: 3 m/s, a quick hand's), its speed's change a frame
@@ -21,12 +21,14 @@ export const INTO_MOST = 0.02;
 const ON_SURFACE = 0.025, IN_HAND = 0.13;
 
 /** A box his body may not go into: its footprint (room m) and its top. */
-interface Solid { name: string; x0: number; x1: number; z0: number; z1: number; top: number; r?: number; table?: boolean; bottom?: number }
+export interface Solid { name: string; x0: number; x1: number; z0: number; z1: number; top: number; r?: number; table?: boolean; bottom?: number }
 
+/** the room's height (m): the chimney goes up to it */
+const HOUSES_HIGH = 3.2;
 /** the bar, the back counter and the tables, as solids from the floor to their tops, each table its top as drawn (a
  *  round one a drum, the long one a box: a square of its `reach` round its middle, the long table's 0.76 m in a top
  *  2.2 m long, he stood in its top from the hips down and nothing read it, Kenneth's round 5) */
-const SOLIDS: readonly Solid[] = [
+export const SOLIDS: readonly Solid[] = [
   { name: 'the bar', x0: BAR.x - BAR.half, x1: BAR.x + BAR.half, z0: BAR.from, z1: BAR.to, top: BAR.top },
   { name: 'the back counter', x0: BACK.front, x1: BACK.wall, z0: BACK.from, z1: BACK.to, top: BACK.top },
   ...Object.entries(TABLES).map(([name, t]): Solid => {
@@ -34,6 +36,13 @@ const SOLIDS: readonly Solid[] = [
     return { name: `the ${name}`, x0: t.x - hx, x1: t.x + hx, z0: t.z - hz, z1: t.z + hz, top: t.top, table: true, ...('r' in t ? { r: t.r } : {}) };
   }),
 ];
+/** the chimney's stone either side of the fire and over it: his hands and his tools never go into it */
+export const STONE: readonly Solid[] = [
+  { name: "the chimney's stone", x0: CHIMNEY.x0, x1: CHIMNEY.x0 + CHIMNEY.side },
+  { name: "the chimney's stone", x0: CHIMNEY.x1 - CHIMNEY.side, x1: CHIMNEY.x1 },
+  { name: 'the stone over the fire', x0: CHIMNEY.x0, x1: CHIMNEY.x1, bottom: CHIMNEY.opens },
+  { name: 'the keystone', x0: CHIMNEY.key.x0, x1: CHIMNEY.key.x1, bottom: CHIMNEY.key.from, z1: CHIMNEY.key.face },
+].map((part) => ({ z0: CHIMNEY.back, z1: CHIMNEY.face, top: HOUSES_HIGH, ...part }));
 
 /** a part of his body as a ball round a joint (m): his trunk, his head and his elbows */
 const PARTS: readonly { joint: 'hips' | 'spine' | 'chest' | 'neck' | 'head' | 'elbowL' | 'elbowR'; r: number }[] = [
@@ -106,6 +115,9 @@ export class HandsSmooth {
   private readonly moved: Vec3[] = [];
   private elbowWas: number[] = [];
 
+  /** where his hands are this frame (world) */
+  get places(): readonly [Vec3, Vec3] { return this.now; }
+
   /** what it last saw forgotten (frames the lab stepped unread) */
   forget(): void {
     this.was.length = 0;
@@ -114,8 +126,13 @@ export class HandsSmooth {
     this.wristWas.length = 0;
   }
 
-  read(keeper: Keeper, doing: string, asked?: HandsAsked): void {
+  /** Reads this frame's hands. `frames` is how many of the game's went by since the last read: his moves are a frame's
+   *  share of what they came to (two frames' moves read as one's were a hand's jump of 5 and 6 cm as he took up his rag,
+   *  where his arm can't bring it 2 cm further in a frame, #1689). */
+  read(keeper: Keeper, doing: string, asked?: HandsAsked, frames = 1): void {
     keeper.hands(this.now);
+    const share = 1 / frames;
+    if (frames > 1) doing += `, over ${frames} frames`;
     // (in his chest's frame: his walking and his torso's eased lean carry his hands along smoothly, a twitch is a hand
     // against his body)
     const room = keeper.joints.chest;
@@ -124,11 +141,11 @@ export class HandsSmooth {
     const wrists = [keeper.joints.handL, keeper.joints.handR].map(wristAt);
     for (let i = 0; i < 2; i++) {
       const at = room.worldToLocal(this.now[i].clone()), side = i === 0 ? 'left' : 'right';
-      if (this.wristWas[i]) this.wrist.see(wrists[i].distanceTo(this.wristWas[i]), () => `${side} wrist, ${doing}`);
+      if (this.wristWas[i]) this.wrist.see(wrists[i].distanceTo(this.wristWas[i]) * share, () => `${side} wrist, ${doing}`);
       this.wristWas[i] = wrists[i];
       const was = this.was[i];
       if (was) {
-        const moved = at.clone().sub(was);
+        const moved = at.clone().sub(was).multiplyScalar(share);
         if (moved.length() > this.step.value) {
           this.jumpTrace = `${this.recent[i].join(' ')} | `;
           this.traceAfter[i] = 3;
@@ -161,7 +178,7 @@ export class HandsSmooth {
         this.snapTrace += `${this.recent[i][this.recent[i].length - 1]} `;
       }
       if (this.elbowWas.length) {
-        const turned = Maths.radToDeg(Math.abs(elbows[i] - this.elbowWas[i]));
+        const turned = Maths.radToDeg(Math.abs(elbows[i] - this.elbowWas[i])) * share;
         this.elbow.see(turned, () => `${side} elbow, ${doing}`);
       }
     }
@@ -282,6 +299,8 @@ const TOOLS: readonly { name: string; from: number; to: number; r: number }[] = 
  *  "goes through his body again", the broom's stick through his legs. */
 export class LimbsClear {
   readonly into = new Worst();
+  /** into his hips, said apart: under a deeper reading at his belly it would go unseen */
+  readonly hips = new Worst();
   readonly tool = new Worst();
   private solids: BodySolid[] | null = null;
   private readonly a = new Vec3();
@@ -291,21 +310,22 @@ export class LimbsClear {
   read(keeper: Keeper, room: Node, doing: string): void {
     const j = keeper.joints;
     if (!this.solids) {
-      this.solids = bodyShape(j).solids;
+      this.solids = [...bodyShape(j).solids, hipsSolid(j)];
       for (const solid of this.solids) {
         const grown = solid.name === 'chest' ? BODY_GROWN.chest : solid.name === 'belly' ? BODY_GROWN.belly : null;
         if (grown) solid.r.add(new Vec3(...grown));
       }
     }
     j.root.updateMatrixWorld(true);
-    const trunk = this.solids.filter((solid) => ['chest', 'belly', 'neck', 'head'].includes(solid.name));
+    const trunk = this.solids.filter((solid) => ['chest', 'belly', 'hips', 'neck', 'head'].includes(solid.name));
     for (const side of ['L', 'R'] as const) {
       j[`elbow${side}`].getWorldPosition(this.a);
       j[`hand${side}`].getWorldPosition(this.b);
       this.c.subVectors(this.b, this.a).setLength(0.1).add(this.b);
       for (const solid of trunk) {
         const fore = capsuleDepth(this.a, this.b, j.P.foreR, solid), hand = capsuleDepth(this.b, this.c, 0.035, solid);
-        this.into.see(Math.max(fore, hand), () => {
+        const worst = solid.name === 'hips' ? this.hips : this.into;
+        worst.see(Math.max(fore, hand), () => {
           const inHim = (at: Vec3) => xyz(j.root.worldToLocal(at.clone()));
           return `his ${fore > hand ? 'forearm' : 'hand'} ${side} into his ${solid.name} (in his own frame, x to his left: `
             + `his elbow at ${inHim(this.a)}, his hand at ${inHim(this.b)}; his root at `
@@ -327,12 +347,14 @@ export class LimbsClear {
   problems(): string[] {
     const out: string[] = [];
     if (this.into.value > LIMB_INTO_MOST) out.push(`his arm went ${cm(this.into.value)} into his body (${this.into.at})`);
+    if (this.hips.value > LIMB_INTO_MOST) out.push(`his arm went ${cm(this.hips.value)} into his hips (${this.hips.at})`);
     if (this.tool.value > LIMB_INTO_MOST) out.push(`a tool went ${cm(this.tool.value)} into his body (${this.tool.at})`);
     return out;
   }
 
   said(): string {
     return `his arms against his body: the deepest ${cm(this.into.value)}${this.into.at ? ` (${this.into.at})` : ''}; `
+      + `against his hips: ${cm(this.hips.value)}${this.hips.at ? ` (${this.hips.at})` : ''}; `
       + `his tools: the deepest ${cm(this.tool.value)}${this.tool.at ? ` (${this.tool.at})` : ''}`;
   }
 }

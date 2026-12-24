@@ -19,6 +19,9 @@ const TURN_MOVE_LEAST = 0.002;
 const THIGH_R = [0.098, 0.08] as const, SHIN_R = 0.07;
 const RATE = 60;
 
+/** the step he works his way along the bar in, sideways, his thighs under his apron then too */
+const SIDLING = 'wipe bar';
+
 /** The worst of something, and where. */
 class Worst {
   value = -Infinity;
@@ -42,8 +45,9 @@ export class CarryWatch {
   private readonly vertices: Vec3[] = [];
   private readonly hands: [Vec3, Vec3] = [new Vec3(), new Vec3()];
   private readonly ways: [HandWay, HandWay] = [{ was: null, moved: null, turns: 0 }, { was: null, moved: null, turns: 0 }];
-  /** frames read walking (with a mug in hand, and any) */
+  /** frames read walking (with a mug in hand, and any), and stepping along the bar */
   carryFrames = 0;
+  sidleFrames = 0;
   walkFrames = 0;
   readonly apron = new Worst();
   /** the turns back each hand made over the carry, and the most in any second of it, where */
@@ -65,6 +69,10 @@ export class CarryWatch {
     const d = tv.doing();
     this.speedNow = d.speed;
     if (!d.walking || d.speed < 0.3) {
+      if (d.step === SIDLING) {
+        this.sidleFrames++;
+        this.readApron(keeper, doing);
+      }
       this.forgetWays();
       return;
     }
@@ -160,7 +168,7 @@ export class CarryWatch {
   problems(): string[] {
     const out: string[] = [];
     if (!this.walkFrames) out.push('carry: he was never read walking');
-    if (this.apron.value > APRON_INTO_MOST) out.push(`carry: his legs went through his apron walking: ${this.apron.at}`);
+    if (this.apron.value > APRON_INTO_MOST) out.push(`carry: his legs went through his apron: ${this.apron.at}`);
     if (!this.carryFrames) out.push('carry: he was never read walking with a mug');
     if (this.turnsMost.value > HAND_TURNS_MOST) out.push(`carry: a hand shook walking with a mug: ${this.turnsMost.at}`);
     return out;
@@ -169,7 +177,8 @@ export class CarryWatch {
   said(): string {
     const turns = this.turnsMost.value === -Infinity ? '-' : `${this.turnsMost.value} (${this.turnsMost.at})`;
     const bare = this.turnsBare.value === -Infinity ? '-' : `${this.turnsBare.value} (${this.turnsBare.at})`;
-    return `carry: walking (${this.walkFrames} frames) ${this.apron.at || '-'}; with a mug `
+    return `carry: walking (${this.walkFrames} frames) and stepping along the bar (${this.sidleFrames}) `
+      + `${this.apron.at || '-'}; with a mug `
       + `(${this.carryFrames} frames) a hand turned back at most ${turns} times in a second, with nothing in his hands `
       + `at most ${bare}; that worst second's hand, frame by frame in his chest's frame (cm, @ his body's speed in cm/s): ${this.worstTrace || '-'}`;
   }

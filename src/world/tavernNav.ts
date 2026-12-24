@@ -57,9 +57,24 @@ export class TavernNav {
     return least;
   }
 
+  /** Whether (x, z) has more than `by` of room (as `room`, without working out how much: his walk asks this at every
+   *  step of the line ahead of him each frame, and the whole distance to everything took a twentieth of his time). */
+  private roomier(x: number, z: number, by: number): boolean {
+    if (this.half[0] - BODY_R - Math.abs(x) <= by || this.half[1] - BODY_R - Math.abs(z) <= by) return false;
+    for (const c of this.circles) {
+      const dx = x - c.x, dz = z - c.z, off = c.r + BODY_R + by;
+      if (off >= 0 && dx * dx + dz * dz <= off * off) return false;
+    }
+    for (const b of this.boxes) {
+      const dx = Math.max(b.x0 - x, 0, x - b.x1), dz = Math.max(b.z0 - z, 0, z - b.z1), off = b.keep + by;
+      if (off >= 0 && dx * dx + dz * dz <= off * off) return false;
+    }
+    return true;
+  }
+
   /** Whether he fits at (x, z) (and, while a way round them is planned, clear of the others about: `pathAround`). */
   free(x: number, z: number): boolean {
-    return this.room(x, z) > 0 && !this.byOthers(x, z);
+    return this.roomier(x, z, 0) && !this.byOthers(x, z);
   }
 
   /** whether (x, z) is within his body of one of the others about (`pathAround`) */
@@ -70,8 +85,8 @@ export class TavernNav {
 
   /** The way from `from` to `to`: the points he walks through after `from`, `to` the last (moved to the nearest place
    *  he fits, if it's somewhere he doesn't); none where there's no way. */
-  /** `side`: round which side of the straight line from `from` to `to` he's sent (1 its left as he faces along
-   *  it, -1 its right, 0 either: the way the floor gives), where both ways round are open */
+  /** `side`: round which side of the straight line from `from` to `to` he's sent (1 its right as he faces along
+   *  it, -1 its left, 0 either: the way the floor gives), where both ways round are open */
   path(from: Point, to: Point, side = 0): Point[] {
     const start = this.nearestFree(this.cellOf(from)), goal = this.nearestFree(this.cellOf(to));
     if (start < 0 || goal < 0) return [];
@@ -112,7 +127,7 @@ export class TavernNav {
       const t = k / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
       // (its ends left to stand where they stand: a place by a counter has less room than the way to it)
       const inner = Math.min(t, 1 - t) * d > ENDS_LEFT;
-      if (!this.free(x, z) || (room && inner && this.room(x, z) < room)) return false;
+      if (!this.free(x, z) || (room && inner && !this.roomier(x, z, room))) return false;
     }
     return true;
   }

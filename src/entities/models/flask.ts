@@ -16,7 +16,7 @@ import { hold, fistReach, fistTurn, seatHeld, SLANT, type Hand } from './hands';
 import { solveArm } from './armIK';
 import { GRIPPED_FLEXION, wristTurn, type BodyShape } from './anatomy';
 import { tunable } from '../../core/tuning';
-import { dirFromEyes, fromEyes } from '../eyesFrame';
+import { dirFromEyes, fromEyes, fromScreen } from '../eyesFrame';
 import type { MaterialKit } from '../../types';
 
 const _t = new Vec3(), _f = new Vec3(), _m = new Vec3(), _w = new Vec3(), _d = new Vec3();
@@ -52,15 +52,30 @@ const DRINK = tunable('drink', {
   carry: [30, 0, 10], carrySlant: 0.35, arc: 0.04, take: 0.25,
 });
 
+/** a mug taken up sat at a table: how much of the way his fist goes, a frame, to the turn about the mug found for it.
+ *  Gone to at once, two answers of the solver near a tie took turns: his wrist was 94 degrees round for one frame, his
+ *  fingers 5 cm through the table's top (#1689, `lab keeperday --parts takes`). It turns about the mug's own axis, so
+ *  easing it moves his grip nowhere */
+export const SEATED_TAKE = { eases: 0.12 };
+/** that share for a frame of `dt` (s), `eases` being a sixtieth of a second's: a share a frame, his wrist took a
+ *  second to settle at 20 fps */
+const easedIn = (dt: number) => 1 - (1 - SEATED_TAKE.eases) ** ((dt || 1 / 60) * 60);
+
 /** the neck's radius where the fist closes round it, and how far the flask's mouth is from there, up its length */
 const NECK_R = 0.019, MOUTH_UP = 0.047;
-/** the ale through the eyes (`drink`'s `eyes`): where the mug's near rim is in the view as it's held up (camera space,
- *  m: across towards the hand's side, down, ahead), how much higher and nearer it comes tipped at a swallow, and its
- *  tilt as a share of the one seen from beside him (tipped as far towards the camera, it showed its foot) */
-export const ALE_EYES = { rim: [0.05, -0.12, -0.36], tipped: [0.04, 0.08], tilt: 0.7 } as const;
-/** through the eyes, how far up in the view the mug is held whatever the lift (shares of the drink: up by 0.12, held
- *  until its setting down begins at 0.92; set down on the bar below a level gaze, it leaves the frame's foot) */
-const ALE_EYES_HELD = (k: number): number => Math.min(smooth((k - 0.02) / 0.1), 1 - smooth((k - 0.92) / 0.06));
+/** the ale through the eyes (`drink`'s `eyes`): where the mug's near rim is in the view as it's held up and as it's
+ *  tipped at a swallow (`fromScreen`'s: across towards the hand's side, up, ahead in m), and its tilt as a share of the
+ *  one seen from beside him (tipped as far towards the camera, it showed its foot) */
+// (on the screen, not in metres: the warrior's arms are drawn through a narrower lens, and at the others' metres his
+// mug was held 1.6 times as far down the frame, half off its foot, `lab tavern --parts eyes`)
+export const ALE_EYES = { rim: [0.12, -0.51, 0.36], tipped: [0.155, -0.44, 0.28], tilt: 0.7 } as const;
+/** through the eyes, how far up in the view the mug is held whatever the lift (shares of the drink: on its way up as it
+ *  comes into his hand, 0.075, up by 0.125, held until its setting down begins at 0.92; set down on the bar below a level
+ *  gaze, it leaves the frame's foot) */
+const ALE_EYES_HELD = (k: number): number => Math.min(smooth((k - 0.06) / 0.065), 1 - smooth((k - 0.92) / 0.06));
+/** ...and how far the arm is given to that hold: from the mug taken, not from its lift to the lips at 0.1 (left to the
+ *  lift, the warrior's mug lay on the frame's foot till then, in or out of view by a frame: #1689) */
+const ALE_EYES_RISING = (k: number): number => (k < 0.5 ? ALE_EYES_HELD(k) : 0);
 
 /** where the flask's body's middle is from where the fist holds the neck, the glass's radius and the draught's (inside
  *  it), and how high the draught stands over the body's middle (m: three-quarters full) */
@@ -334,7 +349,7 @@ const ALE_KEYS: DrinkKeys = {
  * it), which `holdFlask` draws. (Reached with a pole alone and the fist turned round the neck after, nothing held the
  * forearm's turn or the wrist to their ranges, #464.)
  */
-export function drink(j: Joints, k: number, mouth: Node, h: Hand, flask: Node, body?: BodyShape, brew?: BrewId, eyes = false): number {
+export function drink(j: Joints, k: number, mouth: Node, h: Hand, flask: Node, body?: BodyShape, brew?: BrewId, eyes = false, dt = 1 / 60): number {
   const ale = !!brew;
   const left = h.s > 0, sh = left ? j.shoulderL : j.shoulderR, el = left ? j.elbowL : j.elbowR, hd = left ? j.handL : j.handR;
   const K = ale ? ALE_KEYS : DRAUGHT_KEYS, gripR = ale ? MUG.gripR : NECK_R, mouthUp = ale ? MUG.up : MOUTH_UP;
@@ -361,7 +376,8 @@ export function drink(j: Joints, k: number, mouth: Node, h: Hand, flask: Node, b
   hd.quaternion.slerp(wristTurn(pron, flex, rad, left, _fist), fist);
   let slant = h.s * DRINK.carrySlant * fist;
   const reachTable = table ? smooth(k / .085) * smooth((1 - k) / .05) : 0;
-  if (e > 0 || reachTable > 0) {
+  const raised = ale && eyes ? Math.max(e, ALE_EYES_RISING(k)) : e;
+  if (raised > 0 || reachTable > 0) {
     const sc = j.root.scale.x;
     j.root.updateMatrixWorld(true);
     // from the hip: where that fist has the neck, the way it points, and where the elbow is
@@ -381,8 +397,8 @@ export function drink(j: Joints, k: number, mouth: Node, h: Hand, flask: Node, b
       const tilt = aleTilt(k, tip) * ALE_EYES.tilt, s = h.s;
       _f.set(0, Math.cos(tilt), Math.sin(tilt));
       _w.set(0, Math.sin(tilt), -Math.cos(tilt));
-      const [x, y, z] = ALE_EYES.rim, [ty, tz] = ALE_EYES.tipped;
-      _v.set(-x * s, y + ty * tip, z + tz * tip).addScaledVector(_w, MUG.rimR).addScaledVector(_f, -mouthUp);
+      const [x, y, ahead] = ALE_EYES.rim.map((held, axis) => held + (ALE_EYES.tipped[axis] - held) * tip);
+      fromScreen([-x * s, y, ahead], _v).addScaledVector(_w, MUG.rimR).addScaledVector(_f, -mouthUp);
       fromEyes(j.root, j.neck, _v, _t);
       dirFromEyes(j.root, _v.copy(_f), _f).normalize();
       dirFromEyes(j.root, _v.copy(_w), _w).normalize();
@@ -434,7 +450,7 @@ export function drink(j: Joints, k: number, mouth: Node, h: Hand, flask: Node, b
     fistReach(h, _f, _up, gripR, _d);
     fistTurn(h, _f, _up, _q);
     _r.copy(sh.quaternion); _e.copy(el.quaternion); _fist.copy(hd.quaternion);
-    const fit = solveArm(j, left, { wrist: _w.copy(_t).sub(_d), hand: _q, roll: { axis: _f, range: DRINK.roll, at: _t }, pole: _p, keep: DRINK.keep, body, slant: SLANT, slantOnHandle: true, glide: 1, flexion: GRIPPED_FLEXION });
+    const fit = solveArm(j, left, { wrist: _w.copy(_t).sub(_d), hand: _q, roll: { axis: _f, range: DRINK.roll, at: _t }, pole: _p, keep: DRINK.keep, body, slant: SLANT, slantOnHandle: true, glide: table ? easedIn(dt) : 1, flexion: GRIPPED_FLEXION });
     // (where it has the wrist and the grip, world: the lab reads how far from them they land)
     j.root.updateMatrixWorld(true);
     hd.getWorldPosition(flask.userData.wrist as Vec3);
@@ -443,7 +459,7 @@ export function drink(j: Joints, k: number, mouth: Node, h: Hand, flask: Node, b
     // ranges' many. It leaves the hand joint under the slanted fist: the fist's own turn here)
     // A seated reach is blended once, from the tabletop by restHands. Blending here
     // as well would pull the hand down towards the belt during pickup and release.
-    const w = table ? 1 : smooth(e / DRINK.take);
+    const w = table ? 1 : smooth(raised / DRINK.take);
     sh.quaternion.copy(_r.slerp(sh.quaternion, w));
     el.quaternion.copy(_e.slerp(el.quaternion, w));
     hd.quaternion.copy(_fist.slerp(hd.quaternion.multiply(_sl.setFromAxisAngle(Z, fit.slant)), w));
