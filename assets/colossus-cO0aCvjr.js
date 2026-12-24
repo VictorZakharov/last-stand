@@ -1,1 +1,0 @@
-import{I as e,p as t}from"./pose-ByDnNdik.js";import{n}from"./brute-BLdcnRK2.js";var r=t(`colossus`);e({colossus:()=>n(`colossus`)});export{r as ready};

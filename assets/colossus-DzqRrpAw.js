@@ -1,0 +1,1 @@
+import{I as e,p as t}from"./pose-cn-omD96.js";import{n}from"./brute-DBvMi-hV.js";var r=t(`colossus`);e({colossus:()=>n(`colossus`)});export{r as ready};
