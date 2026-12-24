@@ -36,7 +36,7 @@ import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import * as store from './store.mjs';
-import { copiedBooks, needsBook, openBook, order } from './odo.mjs';
+import { copiedBooks, needsBook, openBook, order, toldBooks } from './odo.mjs';
 import * as passkeys from './passkeys.mjs';
 import { cleanUp, forgetPrs, isCommitBuild, prOf } from './cleanup.mjs';
 import * as google from './google.mjs';
@@ -650,7 +650,7 @@ async function writePart(req, res, account, site, part, headers) {
     }
     await store.keepSite(changed, site, save, now);
     await store.keepAccount(changed);
-    return answer(res, 200, { version: version + 1, updated: now, odo: settings.fightToken ? save.odo : undefined }, headers);
+    return answer(res, 200, { version: version + 1, updated: now, odo: settings.fightToken ? toldBooks(save) : undefined }, headers);
   });
 }
 
@@ -709,7 +709,7 @@ async function siteSave(req, res, signedIn, site, headers) {
       parts[name] = { version: kept.version, device: kept.device, updated: kept.updated, bytes: kept.bytes };
     }
     return answer(res, 200, { site, updated: account.sites[site]?.updated ?? 0, parts,
-      odo: settings.fightToken ? save?.odo : undefined }, headers);
+      odo: settings.fightToken ? toldBooks(save) : undefined }, headers);
   }
   if (req.method === 'DELETE' && !part) {
     await change(account.id, (changed) => store.dropSite(changed, site));

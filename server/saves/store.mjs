@@ -1,6 +1,7 @@
 // What the saves service keeps (server/saves/AGENTS.md), as files on its volume: an account a file of its own
 // (`accounts/<id>.json`: its passkeys, Google's ids by site, its sessions' digests, which sites have a save),
-// and each site's save a file (`saves/<id>/<site>.json`: its parts' versions, and their JSON packed as one, `pack`).
+// and each site's save a file (`saves/<id>/<site>.json`: its parts' versions, their JSON and Odo's books packed as one,
+// `pack`).
 // Every file is written whole to a temporary name and renamed over the old, so a crash never leaves half a save. The
 // accounts are read into memory at a start (they're small: a passkey is a public key); the saves are read when asked
 // for. Beside them, `play-key`: the key the accounts' play ids are made with (`playIdOf`), made once.
@@ -179,20 +180,23 @@ const decompress = promisify(brotliDecompress);
 /** 11 is 4% smaller, and takes three times as long at every write (0.1 s for a full save at 10) */
 const QUALITY = 10;
 
-/** A save as its file has it: what each part is, and every part's JSON packed as one (`packed`, base64), so what the
- *  heroes hold alike is kept once. A build from before this finds no `data` in a part and answers 500, never "no
- *  save", which a device takes for a deleted one. */
-async function pack({ parts, ...rest }) {
-  const texts = Buffer.concat(Object.values(parts).map(({ text }) => text));
+/** A save as its file has it: what each part is, and every part's JSON and then the heroes' books (`odo`, odo.mjs)
+ *  packed as one (`whole`, base64), so what they hold alike is kept once: a book names up to 240 rewards by the ids his
+ *  gear has. The name is new with the books in it: a build from before finds no `packed` and answers 500, never writes
+ *  the save back without them. */
+async function pack({ parts, odo, ...rest }) {
+  const texts = Buffer.concat([...Object.values(parts).map(({ text }) => text), Buffer.from(odo ? JSON.stringify(odo) : '')]);
   const params = { [constants.BROTLI_PARAM_QUALITY]: QUALITY, [constants.BROTLI_PARAM_SIZE_HINT]: texts.length };
   const about = Object.entries(parts).map(([name, { text, ...part }]) => [name, { ...part, size: text.length }]);
-  return { ...rest, parts: Object.fromEntries(about), packed: (await compress(texts, { params })).toString('base64') };
+  return { ...rest, parts: Object.fromEntries(about), whole: (await compress(texts, { params })).toString('base64') };
 }
 
-/** A save's file read back: each part with its JSON (`text`). One written before saves were packed has each part's
- *  gzip of its own (`data`), and is packed at its next write. */
-async function unpack({ packed, ...save }) {
-  const texts = packed === undefined ? null : await decompress(Buffer.from(packed, 'base64'));
+/** A save's file read back: each part with its JSON (`text`), and the books. One written before the books were packed
+ *  has them beside its parts (`packed`), one before saves were packed each part's gzip of its own (`data`): either is
+ *  packed whole at its next write. */
+async function unpack({ whole, packed, ...save }) {
+  const blob = whole ?? packed;
+  const texts = blob ? await decompress(Buffer.from(blob, 'base64')) : null;
   let at = 0;
   for (const [name, { data, size, ...part }] of Object.entries(save.parts)) {
     if (texts) {
@@ -203,6 +207,7 @@ async function unpack({ packed, ...save }) {
       save.parts[name] = { ...part, bytes: gzip.length, text: gunzipSync(gzip) };
     }
   }
+  if (whole && at < texts.length) save.odo = JSON.parse(texts.toString('utf8', at));
   return save;
 }
 

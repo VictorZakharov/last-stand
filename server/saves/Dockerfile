@@ -8,7 +8,7 @@ COPY server/saves/saves.mjs server/saves/store.mjs server/saves/passkeys.mjs ser
 # Node 24 reads the same typed prices as the game's shop.
 COPY src/data/decor.ts src/data/merchant.ts ../../src/data/
 COPY src/util.ts ../../src/
-COPY src/loot/curioLot.ts src/loot/stores.ts src/loot/profileSum.ts ../../src/loot/
+COPY src/loot/curioLot.ts src/loot/itemId.ts src/loot/stores.ts src/loot/profileSum.ts ../../src/loot/
 COPY server/fight/reward.mjs ../fight/
 COPY src/furniture/data/joinery.ts src/furniture/data/furnitureLot.ts ../../src/furniture/data/
 # (the volume takes the folder's owner the first time it's mounted)
