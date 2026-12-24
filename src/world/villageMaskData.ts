@@ -23,6 +23,8 @@ import { GARDEN } from '../data/garden';
 import { HOUSES, type RoomId } from '../data/houses';
 import { FARM_WAYS, LITTLE_WOOD, WOOD_CLEARING, WOOD_WAYS } from '../data/littleWood';
 import { WORN } from '../data/villageAnimals';
+import { SIGHT, VISTAS, VISTA_TREES, inSight, inVista } from '../data/vistas';
+import { TOWERS } from '../data/watchtowers';
 import { HOMESTEAD_WORN } from './homesteadYard';
 import { LIBRARY_WORN } from './libraryYard';
 import { MERCHANT_WORN } from './merchantYard';
@@ -89,7 +91,18 @@ export function villageTreeSpots(rng: () => number): TreeSpot[] {
     add(x, z, Math.min(WOOD.high, WOOD.low + past * 0.5) * r(0.85, 1.15));
     n++;
   }
-  return spots.filter((spot) => !notGrown.has(spot));
+  const overTower = (s: TreeSpot): boolean => TOWERS.some((t) => Math.hypot(s.x - t.x, s.z - t.z) < SIGHT.near);
+  // (nor one over a watchtower's platform or in what it looks out on, `data/vistas.ts`: left out once every spot is
+  // drawn, so the rest stand where they stood)
+  const kept = spots.filter((spot) => !notGrown.has(spot)
+    && !(inSight(spot.x, spot.z) && (!insidePalisade(spot.x, spot.z) || overTower(spot))));
+  // (what stands out there has trees of its own)
+  const own = TOWERS.flatMap((tower) => VISTA_TREES[VISTAS[tower.id].what].map(([ox, oz, height], k): TreeSpot => {
+    const [x, z] = inVista(tower, [ox, oz]);
+    const colour = new Color(0.17, 0.36 - (k % 3) * 0.03, 0.09).multiplyScalar(2.1);
+    return { x, z, kind: k % VILLAGE_KINDS.length, height, turn: ox + oz, colour };
+  }));
+  return [...kept, ...own];
 }
 
 function wearYard(mask: MeadowMask): void {

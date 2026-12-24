@@ -1,0 +1,69 @@
+// What the watchtowers' archers say (data/watchtowers.ts; ui/screens/talk shows it): each has a view of his own over
+// the palisade and a few things to ask about, answered in a line or two with every choice still up.
+import type { Speaker, TalkNode, TalkReply } from './talk';
+import type { TowerId } from './watchtowers';
+
+/** An archer: his name, his post, how he greets the hero the first time and after, and what he's asked with its answer. */
+interface Watch { name: string; title: string; hello: string; again: string; asks: readonly (readonly [string, string])[] }
+
+const WATCH: Record<TowerId, Watch> = {
+  eastWatch: {
+    name: 'Oswin Hale', title: 'Watch over the Crypt road',
+    hello: 'Mind the third rung, it turns. You are the one who goes down into that crypt and comes back out? I count you both ways.',
+    again: 'Back up for the view? The crypt road is quiet. I like it quiet.',
+    asks: [
+      ['What comes up the road?', 'Mostly you. Now and then something in old armour wanders up, sees two arrows in its shield and thinks better of it.'],
+      ['Any advice for the Crypt?', 'Bank while your legs still want to run. Everyone I have watched go in for one more wave said it in the same cheerful voice.'],
+      ['How is your aim?', 'I hit the bell on the ruins from here once. I was aiming at a crow, but nobody asked.'],
+    ],
+  },
+  northWatch: {
+    name: 'Joss Reeve', title: 'Watch over the old ruins',
+    hello: 'Company! Nobody climbs this one. Stand by the rail, you can see the ruins behind the hall from here.',
+    again: 'Good, you again. Tell me something that happened on the ground.',
+    asks: [
+      ['What do you see in the ruins?', 'Stones that sit a little differently every spring. Brother Hollis says frost. Hollis has never watched them for a whole night.'],
+      ['Do you get lonely up here?', 'The jackdaws come and shout at the roof every morning. It is not talk, exactly, but they mean it.'],
+      ['Who built the towers?', 'Bertram’s father, with timber left over from the tavern. That is why this one smells of ale when it rains.'],
+    ],
+  },
+  southWatch: {
+    name: 'Old Perrin', title: 'Watch over the south wood',
+    hello: 'Up you come. Slowly, slowly. I have been climbing that ladder for forty years and it has never once hurried me.',
+    again: 'Ah, young legs. Sit on the rail if you like. No, don’t. I was joking.',
+    asks: [
+      ['Forty years?', 'Forty-one. They offered me a chair by the tavern fire. I told them the fire can’t see anything.'],
+      ['What is out in the south wood?', 'Deer. Fog. Once, a man selling clocks, which is how we got Odo.'],
+      ['Teach me something.', 'Loose the arrow between two breaths, never on one. And eat before the watch, not on it. The gulls know.'],
+    ],
+  },
+  westWatch: {
+    name: 'Wick Tansley', title: 'Watch over the Thornwood gate',
+    hello: 'Oh! Hello. I am meant to shout who goes there, but you were already on the ladder.',
+    again: 'Who goes there? See, I remembered this time.',
+    asks: [
+      ['What is the Thornwood like from here?', 'It leans in. I marked a branch with red thread last month. The thread is closer now.'],
+      ['Are you new to the watch?', 'Three weeks! Old Perrin says I have good eyes and too many opinions about the ladder.'],
+      ['Seen anything strange?', 'The cat walks along the path at dusk, stops at the gate, and the wolves go quiet. Every time. I leave her a bit of my supper.'],
+    ],
+  },
+};
+
+/** the watch's two faces, each a look of the ranger's (data/heroLooks.ts), and whose each tower's archer has */
+export const WATCH_FACES = { watchElder: 'elder', watchTracker: 'tracker' } as const;
+export const FACE_AT: Record<TowerId, keyof typeof WATCH_FACES> = {
+  eastWatch: 'watchElder', northWatch: 'watchTracker', southWatch: 'watchElder', westWatch: 'watchTracker',
+};
+
+/** `w` as the talk's screen has it: a greeting, then each answer with the same things still to ask. */
+function speakerOf(id: TowerId, w: Watch): Speaker {
+  const replies: TalkReply[] = w.asks.map(([text], k) => ({ text, to: `ask${k}`, chat: true }));
+  const nodes: Record<string, TalkNode> = {
+    hello: { says: [w.hello], replies }, again: { says: [w.again], replies },
+  };
+  w.asks.forEach(([, line], k) => { nodes[`ask${k}`] = { says: [line], replies }; });
+  return { id, name: w.name, title: w.title, askLabel: `Ask ${w.name.split(' ').at(-1)}`, start: (c) => (c.first ? 'hello' : 'again'), nodes };
+}
+
+export const WATCHMEN = Object.fromEntries((Object.keys(WATCH) as TowerId[])
+  .map((id) => [id, speakerOf(id, WATCH[id])])) as Record<TowerId, Speaker>;

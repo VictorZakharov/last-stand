@@ -126,6 +126,7 @@ import { initHeroSelect, openHeroSelect, closeHeroSelect, heroSelectOpen, heroSe
 import { daisBuilding, hallHeroes, hallOpen, hallReady, prepareDaisBehind, queueHallBehind, slowRowStood, takeSpareHero,
   updateHall } from './game/hall';
 import { queueFurnitureAhead } from './furniture/game/furnitureAhead';
+import { queueWatchmen, updateWatchtowers } from './game/watchtowers';
 import { queueAnimals, updateAnimals } from './game/villageAnimals';
 import { behindBudget, buildBehind, buildingBehind, buildingSoon, noteFrameRoom } from './game/behind';
 import { builtInSlices } from './entities/models/steps';
@@ -210,6 +211,7 @@ import { cancelTrade, endTrades, onTradeChange, tradeBusy } from './net/trade';
 import { initCoop, renderCoop, updateCoopHud, updateNameTags, touchReviving, joinInvited, hideRunBits, openCoop, coopOpen, nameOf } from './ui/coop';
 import { updatePingInput } from './ui/ping';
 import { clearSitHint, updateSitHint } from './ui/sitHint';
+import { updateLadderHint } from './ui/ladderHint';
 import { updateAttributes } from './ui/attributes';
 import { updateScoreboard } from './ui/scoreboard';
 import { ghostSeesFromAbove, takeTopView, updateVersusTags, versusFocus } from './game/versus';
@@ -1740,7 +1742,7 @@ function checkRunOver() {
 function queueLobbyWork(): void {
   queueHallBehind('one');
   queueFurnitureAhead();
-  if (!buildingBehind()) queueAnimals();
+  if (!buildingBehind()) { queueWatchmen(); queueAnimals(); }
 }
 
 // Repeated missed refreshes inflate the measured interval. Reserve the next
@@ -1790,6 +1792,7 @@ function update(dt: number, draw = true): void {
   updateStill(dt);
   updateBiomeIntro(fightCovered() ? 0 : dt);
   updateVillage(dt);
+  updateWatchtowers(dt);
   updateAnimals(dt);
   updateRooms();
   updateRoomsAhead();
@@ -1861,6 +1864,7 @@ function update(dt: number, draw = true): void {
     updateVersusTags();
     updateHouseMarks();
     updateSitHint();
+    updateLadderHint();
     updateAttributes();
     if (G.mode === 'run') {
       updateHud();
