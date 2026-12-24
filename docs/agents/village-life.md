@@ -1,0 +1,87 @@
+# The village's life: animals, the kitchen garden, oddments
+
+From Kenneth: "Also add random props around the village. Add animals walking around". Read before changing any of the
+three. Its measure: `npm run lab -- villagelife` (`--only cat,dog,goat,hen,rooster,scuffle,animals,garden,props,weights`;
+`--only ground` maps the open ground and says where a plot fits).
+
+## Animals
+
+- `src/data/villageAnimals.ts` (which, where, how each goes about), `src/game/villageAnimals.ts` (walks them),
+  `src/world/animals.ts` (a kind's skin and its beast), `src/world/beasts/` (each kind). From Kenneth, of ones made of
+  stiff pieces on hinges: "animals need better animations, and better models".
+- Each is one soft body: sculpted standing, coloured in its vertices, skinned to joints of its own (`beasts/pelt.ts`).
+  Four legs share `beasts/quadruped.ts` (`Hold`: how a kind stands, sits, feeds...); the birds
+  share `Fowl` (`beasts/hen.ts`).
+- **Legs go by footfalls, not by a clock** (`beasts/footfalls.ts`): a foot stays where it was set down till its turn
+  comes, and the leg bends to reach it. Holds are eased on a spring (`beasts/manner.ts`), and none walks off till it's on
+  its feet. From Kenneth, of the clock's: "Dog needs work on smoother animations, and same for cat, seems too robotic".
+- **A bird's head goes on once for each step**, and is held over the ground between ("head not moving naturally, not with
+  each step it takes like a real chicken would do"). `villagelife --only cat,dog,goat,hen,rooster` fails on a foot that
+  slides or is held up, a joint that jolts, and a head out of step; it pictures every hold.
+- Two roosters live with the hens (`beasts/rooster.ts`; coats 0 copper, 1 silver). They crow now and then
+  (`core/sounds/rooster.ts`) and **have a scuffle every minute or three** (`game/roosterScuffle.ts` says when and where,
+  `beasts/scuffle.ts` how it goes), from "Have more then one rooster, and have them fight once in a while with eachother":
+  ten seconds, three leaps, one gives way, neither hurt. It takes clear ground, sends the hens off, and any player who
+  comes near breaks it up. `villagelife --only scuffle` checks all of that.
+- **The roosters' necks and wings** (`beasts/rooster.ts`), from Kenneth's "Rooster neck looks like a flower, too much.
+  Also wings need work / wing flapping animation": the hackles were 8 clumps, each hung on one joint, and stood out as
+  petals; they are three rings of narrow feathers, each shared by the two joints beside it, so the ruff opens whole. A
+  wing is an arm and a hand (`fan`, `hand`): thrown down and forward spread, drawn up half folded at the wrist.
+- **A bird's held head stays put as its body waddles** (`beasts/hen.ts`): its neck leans against the body's roll. On the
+  body's own roll it swayed 2 to 3 cm from side to side with every step.
+- They're each game's own: nothing is sent to a partner. They walk straight clear ways within their own ground. A hero
+  walks through one, as it has no obstacle.
+- Every mesh is in the houses' `dressed` material, so they add none. A coat's edge is tufts set on the skin (`fur`:
+  hair, or a round feather with an `edge`); eyes, horns, hooves and combs are pieces of their own hung from a joint.
+  Past 13 m each is drawn as a second, coarser sculpt.
+- **The dog trots where it has some way to go** (`Habits.trot`), its legs in opposite pairs, and walks into it and out of
+  it (`TROTS_OFF`): off at once, its hind feet were left behind. A four-legged trunk works over its legs: the hip over a
+  planted foot is held up and the other sinks, each goes forward with its own foot, the back bends between (`quadruped.ts`).
+  The other way about, and head and back held like a board, it went as if lame. From review: "still half disabled".
+- **The cat's face** (`beasts/cat.ts`), from "Cat needs better eyes" and "now fix ears": an eye is a ball deep in an
+  almond opening, its lid turning under the skin (a dome over a round ball let the pupil through as it shut); an ear is a
+  cup with a thickness to it, its hair in two uneven rows (stiff and even, it read as needles, then as a comb).
+  Its shape is by two cats of another game's that Kenneth sent ("neck is off, face proportions are off", of a tall face on
+  a stretched neck with a white bib): a low skull, one slope from brow to nose, a small muzzle and small slanted eyes;
+  its neck a wedge from the depth of its chest, its throat one line from chin to chest (`HEAD` sets its head down into
+  its shoulders); legs heavy above and thin below; quiet coats, one smoke grey and one dusty orange (`bars`: how much its
+  stripes show). Its short hair (`fur` with `tones`) is close to the skin's own tone: far from it, it was scratches.
+  Washing, its elbow goes out to the side (`swivel`): bent up in front, the leg went through its chest.
+- The four-legged animals' hair is a tile of its own (`beasts/coat.ts`, colour and relief, 256 a side, 0.7 MB on the GPU
+  with its mips), combed by the bone each point is nearest: from the nose back, down each leg, and down the breast and
+  the rump (round and back there too, it all ran out from one point as a star). They wore the houses' dirt before, and
+  read as clay. What isn't furred (eyes, nose, horns) takes the tile's plain corner (`BARE`).
+- The dog comes up to a hero who stands still near him and sits by him (`Habits.comes`), once till he has gone off.
+
+## The kitchen garden
+
+- Its plan is `src/data/garden.ts`, built in `src/world/places/garden.ts`. From review: "Garden patch need to be more
+  thought out logistically. Maybe a greenhouse nearby (we can make it pretty)". The hens are outside its fence, its gate
+  on their side; every bed has a path on two sides; the shed's trough fills the butt; the compost is behind.
+- What a body meets is slabs drawn nowhere (`keeps`), not circles: a path between two beds is 1.4 m wide.
+  `villagelife --only garden` walks every path and tries the fence. It caught the training yard's fence through a corner:
+  fences aren't among the village's obstacles, so plan with `--only ground`, which asks the wall too.
+- Its potting shed (`src/world/pottingShed.ts`) was a greenhouse of white bars and glass, till Kenneth: "Greenhouse might be
+  too modern for the time". Keep to timber, woven hazel, clay and shakes in the garden: no glass, no sawn white bars.
+
+## Oddments
+
+- `src/world/places/oddments.ts`: what stands about the greens (`ODDMENTS`), a builder each. Spots were picked clear of
+  roads, paths and doors by `builtAt`; one a tree grew on moves aside a little, or is left out.
+
+## What it costs
+
+- **An animal has four bodies** (`beasts/bodies.ts`): its whole sculpt within 13 m of the camera, a coarse one to 21 m,
+  then one of 1 to 3 thousand triangles (`coarsened`), and past 34 m a coarser one still. Each casts its shadow from the next one down. With two
+  bodies that cast as they were drawn, the sun's shadow was 85 thousand triangles a frame, main's 8
+  (`lab rust --village`). Every animal is told how far off it is each frame: one past the reach of its walk kept its
+  whole sculpt, 62 thousand triangles, across the village.
+- **Each group of props is merged apart** (`mergeApart`: a house's yard, the garden; the oddments in squares of
+  24 m, and the houses' boards and tiles, `userData.mergeCell` on the material), so it's drawn only where it's in view.
+  Merged into the village's still parts, all of it, 549 thousand triangles, was drawn from every stand.
+- **What stands still is drawn coarser from afar** (`world/farCopies.ts`, `coarseFromAfar`): the yards', the garden's and
+  the oddments' merges swap to a copy in 7 cm cells past 28 m and back at 26 m, made behind the lobby. A look over the
+  square drew every petal across it: 1,046 thousand triangles by the Thornwood's gate, 975 with the copies.
+  `lab villagelife --only weights` lists them.
+- The village's sweep holds the animals at home (`holdAnimalsHome`), so its counts don't follow where they wander.
+- A flower's petals are `floret`s (4 triangles), not blades (8): a bed of them is a few pixels a petal.

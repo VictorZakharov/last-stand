@@ -10,9 +10,9 @@ import * as shapes from '../engine/api/shapes/index.ts';
 import { canvasOf, ctx2d } from '../core/textures';
 import { ALE, BITTER, CIDER } from '../data/tavern';
 import { COTTAGE } from './villagePlan';
-import { Blocks, casement, doorLanterns, layTiles, ridgeTiles, shaded, type HouseMats, type Outside, type OutsideMats, type Slope, type Tiling } from './houseKit';
+import { Blocks, casement, doorLanterns, footLedge, layTiles, ridgeTiles, shaded, type HouseMats, type Outside, type OutsideMats, type Slope, type Tiling } from './houseKit';
 import { gableEnds, outlineOf, roofFace, tiledRoof } from './houseRoof';
-import { layBlock, QUOIN, type Opening, type Side } from './stonework';
+import { BUFF, layBlock, QUOIN, type Opening, type Side } from './stonework';
 
 /** What it takes of the village's past every such house's: its chimney's top and soot, and a painted board's face. */
 export interface TavernMats extends OutsideMats {
@@ -48,7 +48,7 @@ export function tavernHouse(g: Node, M: TavernMats, h: number, rise: number): Ou
 
   // the stone: a footing of the biggest, the ground floor laid on it in courses, and quoins up its corners
   layBlock(b, { w: w + 0.2, d: d + 0.2, x: 0, y: 0, z: 0, courses: [0.5], least: 0.62, most: 1.15, sides: ALL_ROUND, quoins: 1.3, splash: 0.6 }, H.render, 311);
-  b.trim(w + 0.16, 0.03, d + 0.16, 0, 0.485, 0, H.render, 0x9c8f7c);
+  footLedge(b, H, { w, d }, 0.485, 0x9c8f7c);
   const ground = layBlock(b, {
     w, d, x: 0, y: 0.5, z: 0, courses: COURSES, least: 0.26, most: 0.68, sides: ALL_ROUND, quoins: 1, splash: 0.5,
     openings: groundOpenings(),
@@ -69,7 +69,7 @@ export function tavernHouse(g: Node, M: TavernMats, h: number, rise: number): Ou
   const { breast, stack, smoke } = chimney(b, M, h + rise + CHIMNEY.over);
   hangingSign(b, M, front);
   doorLanterns(b, M, d / 2);
-  return { walls: [ground, upper, jetty, breast], roof: [...roof, stack], smoke, sign: { y: JETTY.y + 0.02, out: JETTY.out + 0.02 } };
+  return { walls: [ground, upper, jetty, breast], roof: [...roof, stack], smoke, sign: { y: JETTY.y + 0.02, out: JETTY.out + 0.02 }, steps: BUFF };
 }
 
 /** What's open in the ground floor's stone, each side from its foot: the door, and each window with its long stone over it. */
