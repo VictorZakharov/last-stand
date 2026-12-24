@@ -74,7 +74,7 @@ function wholeSize(name: PieceName): { w: number; h: number } {
 }
 
 /** A panel's picture made of a piece: which, the key it was last painted under, and how it's painted. */
-interface Shown { piece: PieceName; key: string; show: () => string }
+interface Shown { piece: PieceName; scaled: string; key: string; show: () => string }
 
 /** The panels showing pictures made of the pieces: each is painted again as its piece is made (`follow`, each
  *  frame), so a panel made before its piece shows it once it's come, and a new scale's pieces as they're ready. A
@@ -98,8 +98,8 @@ export class SculptedPictures {
       panel.picture(key, w, h, paintPiece(piece), true);
       return key;
     };
-    this.shown.push({ piece, key: show(), show });
-    if (!this.ahead) paintWhole();
+    this.shown.push({ piece, scaled: panel.scaled, key: show(), show });
+    if (!this.ahead) paintWhole(panel.scaled);
   }
 
   /** A narrow crop of a finished rail for the moving clasp. Only its box stretches. */
@@ -112,7 +112,7 @@ export class SculptedPictures {
       }, true);
       return key;
     };
-    this.shown.push({ piece, key: show(), show });
+    this.shown.push({ piece, scaled: panel.scaled, key: show(), show });
   }
 
   /** `panel` shows a moulding run `length` long from where `piece` ends (`paintRun`): the piece's `rows`, moved
@@ -133,19 +133,17 @@ export class SculptedPictures {
       panel.picture(named, drawn, whole.h, paintRun(piece, last, whole, run, drawn), true);
       return key;
     };
-    this.shown.push({ piece, key: show(), show });
-    if (!this.ahead) paintWhole();
+    this.shown.push({ piece, scaled: panel.scaled, key: show(), show });
+    if (!this.ahead) paintWhole(panel.scaled);
   }
 
   /** Every picture whose piece was made since it was painted, painted again. */
   follow(): void {
-    let again = false;
     for (const picture of this.shown) {
       if (pieceKey(picture.piece) === picture.key) continue;
       picture.key = picture.show();
-      again = true;
+      if (!this.ahead) paintWhole(picture.scaled);
     }
-    if (again && !this.ahead) paintWhole();
   }
 
   /** Its panels are gone. */

@@ -3,6 +3,7 @@
 // written on it, and loaded as an image once for each look; the picture paints that image.
 
 import { gearArt } from '../gearArt';
+import { scalesFor, uiScales } from '../scale';
 import { followOnAll, readUnlaid } from './sheetDirty';
 import { countLayoutRead } from './kitCounts';
 import { kitFrame } from './kitCounts';
@@ -15,6 +16,12 @@ const PAINT = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linej
 const TYPE = ['font-size', 'font-weight', 'font-family'] as const;
 
 const images = new Map<string, HTMLImageElement>();
+/** cached bitmaps of filtered SVGs (`<filter>` such as `#logo-metal` and `#logo-glow-blur`), sized for the largest
+ *  scale the screen can take so resizes, fullscreen toggles and screen re-opens copy pixels instead of re-running
+ *  CPU Skia SVG filters inside `sendPainted` (traces 3H56-RD95, R8V5-P5MD, FBS4-X1B7, 7ARX-Y6SC) */
+const rasters = new WeakMap<HTMLImageElement, OffscreenCanvas>();
+/** Lab canary (`lab resize --hud --canary`): bypasses the filtered-SVG bitmap cache so the raw SVG draws each time. */
+export const SVG_PLANT = { uncached: false };
 /** the pictures still loading, each with what it is (said when the lab's wait for them runs out: `stillLoading`) */
 const loading = new Map<Promise<void>, () => string>();
 const markups = new WeakMap<SVGSVGElement, { look: string; markup: string; inlined?: string }>();
@@ -112,9 +119,34 @@ function itemIconMarkup(svg: SVGSVGElement, opacity: string | null, color: strin
   return color ? html.replace(/currentColor/g, color) : html;
 }
 
+/** Rasterises a filtered SVG `image` once into a CPU-backed `OffscreenCanvas` large enough for both windowed and
+ *  fullscreen scales on this display, flushing deferred Skia filter work into the cached bitmap. */
+function rasterFiltered(image: HTMLImageElement, w: number, h: number): HTMLImageElement | OffscreenCanvas {
+  if (SVG_PLANT.uncached || typeof OffscreenCanvas === 'undefined') return image;
+  const screenW = typeof screen !== 'undefined' ? screen.width : innerWidth;
+  const screenH = typeof screen !== 'undefined' ? screen.height : innerHeight;
+  const zoom = Math.max(uiScales.ui, scalesFor(screenW, screenH).ui);
+  const dpr = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  const wanted = Math.max(w * zoom * dpr, 1);
+  const rw = Math.min(2048, Math.max(64, Math.ceil(wanted / 128) * 128));
+  const rh = Math.max(1, Math.round((rw * h) / Math.max(1, w)));
+  let picture = rasters.get(image);
+  if (!picture || picture.width < rw || picture.height < rh) {
+    picture = new OffscreenCanvas(rw, rh);
+    const c = picture.getContext('2d', { willReadFrequently: true });
+    if (!c) return image;
+    c.drawImage(image, 0, 0, rw, rh);
+    c.getImageData(0, 0, 1, 1);
+    rasters.set(image, picture);
+  }
+  return picture;
+}
+
 /** `svg` drawn as the page draws it, once its image has loaded (null till then: ask again the next frame); and a
- *  key that changes as its look does. */
-export function svgArt(svg: SVGSVGElement): { key: string; image: HTMLImageElement | HTMLCanvasElement | null } {
+ *  key that changes as its look does. Pass `w` and `h` (UI px) to cache a pre-rasterised bitmap for filtered SVGs. */
+export function svgArt(
+  svg: SVGSVGElement, w = 0, h = 0,
+): { key: string; image: HTMLImageElement | HTMLCanvasElement | OffscreenCanvas | null } {
   const art = gearArt(svg, (task) => {
     const name = svg.classList.contains('doll') ? `portrait for ${svg.dataset.class}` : `item ${svg.dataset.art}`;
     waitsFor(task.then(followOnAll), () => `gear artwork for ${name}`);
@@ -132,7 +164,7 @@ export function svgArt(svg: SVGSVGElement): { key: string; image: HTMLImageEleme
   // The pause title, source mark and diagrams have their own paint. A changed binding replaces the SVG.
   // Re-reading every shape when the loading screen leaves forced a layout on the first Escape.
   const look = itemIcon ? `item-icon|${opacity ?? ''}` : slotLock ? 'slot-lock'
-    : svg.closest('.pb-title, .pb-gh, .controls-help') ? 'fixed'
+    : svg.closest('.pb-title, .hs-name, .pb-gh, .controls-help') ? 'fixed'
     : `${svg.parentElement?.className ?? ''}|${document.body.className}`;
   let known = markups.get(svg);
   if (known?.look !== look) {
@@ -177,7 +209,12 @@ export function svgArt(svg: SVGSVGElement): { key: string; image: HTMLImageEleme
   }
   const ready = image.complete && image.naturalWidth > 0;
   if (!ready) countLayoutRead();
-  return { key: markup, image: ready ? image : null };
+  if (!ready) return { key: markup, image: null };
+  if (!itemIcon && w > 0 && h > 0 && markup.includes('<filter')) {
+    const out = rasterFiltered(image, w, h);
+    return { key: SVG_PLANT.uncached ? `${markup}|raw` : markup, image: out };
+  }
+  return { key: markup, image };
 }
 
 /** No picture yet: what draws it is followed again as its tree follows on (`countLayoutRead`: it's lively). */

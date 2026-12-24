@@ -94,17 +94,18 @@ export function beginFrame(): void {
   for (const tick of everyFrame) tick();
 }
 
-/** the texts painted in a frame at most, the rest in the frames after (a big screen's shown over two or three): a
- *  guide's page opened painted some 400, 30 to 50 ms of its first frame with their sends (`lab guide`, #973), where
- *  main's page took 35 ms whole */
-const PAINTS_A_FRAME = 90;
+/** the texts painted in a frame at most, the rest in the frames after (a big screen's shown over a few): Skia defers
+ *  2D text rasterisation until `sendPainted()`, so 90 texts painted in `< 1.5 ms` still stalled `sendPainted()` 24 ms
+ *  on desktop and 80–229 ms on Mac/Android (traces 3H56-RD95, R8V5-P5MD, FBS4-X1B7); 32 still completes a guide page
+ *  within `MADE_FRAMES` (6) while cutting peak single-frame `sendPainted()` work ~3x */
+const PAINTS_A_FRAME = 32;
 /** past these ms of a frame's painting no more texts are painted, once `least` are: 90 were 7 to 18 ms of a
  *  guide page's first frame (`lab guidewalk`). On the page's clock, which a harness stands still within a frame, so
- *  there the count alone holds them. Held to some texts alone (inside a panel made in steps, a scrolling one, a
- *  sheet with a page made in steps), to more of them (`least` 30) or to the kit's whole frame (3 to 5 ms), the
- *  guide's walk lost what it gained: kit/AGENTS.md */
-const PAINTS = tunable('kitPaints', { ms: 1.5, least: 8 });
+ *  there the count and pixel cap hold them. `px` caps pixels queued in a frame so large pictures don't pile into a
+ *  single `sendPainted()` flush (at least 1 paint always proceeds so a large picture never starves). */
+const PAINTS = tunable('kitPaints', { ms: 1.5, least: 8, px: 240_000 });
 let paintsLeft = PAINTS_A_FRAME;
+let pixelsPainted = 0;
 /** of those, how many painted at another ratio (drawn stretched meanwhile) are painted again at this one a frame:
  *  apart from the texts with nothing painted, which a window's change of scale would otherwise hold back (a wrapped
  *  text broken again at its new width) */
@@ -119,9 +120,13 @@ let sharpened = 0;
 /** How many texts drawn stretched have been painted again at the ratio they're drawn at, so far (the lab's). */
 export const textsSharpened = (): number => sharpened;
 
-/** whether the frame begun paints every text asked for (`paintWhole`), and whether the next begun is to */
+/** whether the frame begun paints every text asked for (`paintWhole`), or only panels of specific scales (e.g.
+ *  `'bar'` for the bottom bar's sculpted pieces so they swap atomically without dragging the pause menu's texts
+ *  into the same frame) */
 let wholeNow = false;
 let wholeNext = false;
+let wholeScalesNow = new Set<string>();
+const wholeScalesNext = new Set<string>();
 /** how many frames after the scales are fitted a text with nothing painted is painted at once, whatever the frame's
  *  paints: a text broken again at its new width is, in that frame or the next (`wrapAgain`) */
 const REFITTED_FRAMES = 3;
@@ -134,51 +139,67 @@ let fitsSeen = 0;
 export const PAINT_PLANT = { budgeted: false, sharpenWhole: false };
 
 /** The frame about to be painted paints every text with nothing painted, however many: asked where a whole screen's
- *  pictures change at once (a new ratio's emptied atlas, the bottom bar's pieces made). Held to the frame's paints,
- *  such a screen was drawn in parts over the frames after, blank where a text still waited (from play: "when toggling
- *  full screen, it flashes", "it shows in pieces, rather than whole"). One longer frame, where the window changed
- *  size anyway. */
-export function paintWhole(): void {
-  wholeNext = true;
+ *  pictures change at once (a new ratio's emptied atlas, or with `scaled` the bottom bar's pieces made so they swap
+ *  atomically without pulling unrelated screens into that frame). Held to the frame's paints, such a screen was drawn
+ *  in parts over the frames after, blank where a text still waited (from play: "when toggling full screen, it
+ *  flashes", "it shows in pieces, rather than whole"). */
+export function paintWhole(scaled?: string): void {
+  if (scaled) wholeScalesNext.add(scaled);
+  else wholeNext = true;
 }
 
 /** The frame's texts to paint begun: `PAINTS_A_FRAME` of them, or all (`paintWhole`). */
 export function beginPaints(): void {
   wholeNow = wholeNext && !PAINT_PLANT.budgeted;
+  wholeScalesNow = PAINT_PLANT.budgeted ? new Set() : new Set(wholeScalesNext);
+  wholeScalesNext.clear();
   refittedFrames = Math.max(0, refittedFrames - 1);
   if (SCALE_FITS.fitted !== fitsSeen && !PAINT_PLANT.budgeted) refittedFrames = REFITTED_FRAMES;
   fitsSeen = SCALE_FITS.fitted;
   wholeNext = false;
   paintsLeft = PAINTS_A_FRAME;
+  pixelsPainted = 0;
   restalesLeft = RESTALES_A_FRAME;
   paintsWaiting = false;
   paintsBegan = perfClock.now();
 }
 
-/** Whether a text may be painted this frame (counted), else it waits for the next. */
-export function mayPaint(): boolean {
-  if (wholeNow) return true;
+/** Whether a text of `pixels` atlas pixels on a panel of scale `scaled` may be painted this frame (counted), else it
+ *  waits for the next. */
+export function mayPaint(scaled?: string, pixels = 0): boolean {
+  if (wholeNow || (scaled !== undefined && wholeScalesNow.has(scaled))) return true;
   // (in the frames after the scales are fitted, a text with nothing painted, one broken again at its new width, is
   // painted at once: it has no picture to draw stretched meanwhile, and held to the frame's paints it was a hole in
   // the HUD for a frame after leaving full screen, `lab resize --hud`, #1236)
   if (refittedFrames > 0) return true;
-  // (`least` painted a frame whatever the time, so a page still fills on a slow device)
-  const late = PAINTS_A_FRAME - paintsLeft >= PAINTS.least && perfClock.now() - paintsBegan > PAINTS.ms;
-  if (!paintsLeft || late) {
+  const done = PAINTS_A_FRAME - paintsLeft;
+  // (`least` painted a frame whatever the time, so a page still fills on a slow device; pixel cap allows at least 1
+  // paint so a large heading/banner never starves while stopping 700k+ px bursts from stalling `sendPainted`)
+  const late = done >= PAINTS.least && perfClock.now() - paintsBegan > PAINTS.ms;
+  const heavy = done >= 1 && pixelsPainted + pixels > PAINTS.px;
+  if (!paintsLeft || late || heavy) {
     paintsWaiting = true;
     return false;
   }
   paintsLeft--;
+  pixelsPainted += pixels;
   return true;
 }
 
 /** Whether a text painted at another ratio, drawn stretched meanwhile, may be painted again at this frame's (counted
- *  apart, within the frame's time), else it waits for the next. */
-export function mayRestale(): boolean {
+ *  apart, within the frame's time), else it waits for the next. Panels whose scale was explicitly asked to paint whole
+ *  (e.g. the bottom bar's `'bar'` panels when its new sculpted pieces arrive) sharpen together so the bar never
+ *  redraws over multiple frames, while charging `restalesLeft` so unrelated screens stay within the frame's cap. */
+export function mayRestale(scaled?: string): boolean {
   // (not all of them in a frame painted whole: the bar's new pieces come half a second after a full screen, while the
   // texts wait to be painted sharp, and all 250 of the pause menu's were painted in that one frame)
-  if (wholeNow && PAINT_PLANT.sharpenWhole) {
+  if ((wholeNow || wholeScalesNow.size > 0) && PAINT_PLANT.sharpenWhole) {
     sharpened++;
+    return true;
+  }
+  if (scaled !== undefined && wholeScalesNow.has(scaled)) {
+    restalesLeft = Math.max(0, restalesLeft - 1);
+    paintsLeft = Math.max(0, paintsLeft - 1);
     return true;
   }
   // (drawn stretched while the window's size moves, painted sharp once it stands)
