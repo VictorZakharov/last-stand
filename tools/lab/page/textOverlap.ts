@@ -10,6 +10,14 @@
 export interface TextBox {
   name: string;
   left: number; top: number; right: number; bottom: number;
+  /** the line whose own box this one stands in, laid out beside its words (a button's key: Y in "Y Accept") */
+  inside?: TextBox;
+}
+
+/** Whether `a` stands in `b`'s own box, or in that of a line in it. */
+function standsIn(a: TextBox, b: TextBox): boolean {
+  for (let round = a.inside; round; round = round.inside) if (round === b) return true;
+  return false;
 }
 
 /** two boxes overlap when they share more than this (css px) both ways: a glyph's antialiasing is less */
@@ -32,12 +40,14 @@ export function shared(a: TextBox, b: TextBox): { width: number; height: number 
   return width > 0 && height > 0 ? { width, height } : { width: 0, height: 0 };
 }
 
-/** Every two boxes of different names that overlap past a sliver, said as "a over b". */
+/** Every two boxes of different names that overlap past a sliver, said as "a over b"; a line and one that stands in its
+ *  box are laid out together, never one over the other. */
 export function overlapping(boxes: TextBox[]): string[] {
   const found: string[] = [];
   for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
       if (boxes[i].name === boxes[j].name) continue;
+      if (standsIn(boxes[i], boxes[j]) || standsIn(boxes[j], boxes[i])) continue;
       const { width, height } = shared(boxes[i], boxes[j]);
       if (width > SLIVER && height > SLIVER) {
         found.push(`"${boxes[i].name}" over "${boxes[j].name}" (${width.toFixed(0)}x${height.toFixed(0)} px)`);

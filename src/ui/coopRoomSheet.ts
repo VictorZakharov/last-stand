@@ -317,8 +317,10 @@ const FRIENDS: Sheet = [
     shadow: { blur: 10, color: alpha(HIGHLIGHT, 0.3) } } },
   { at: '.coop-invites-head', box: { margin: 0, padding: [6, 8, 2, 8] }, text: { face: 'display', weight: 600,
     size: 12, spacing: 1.5, upper: true, color: HIGHLIGHT } },
-  // (its rows' own edge given up for the box's, which stands in its place: their buttons in the lists' columns)
-  { at: '.coop-invites .coop-friend', box: { border: 0 }, look: { fill: 'rgba(0,0,0,0)', radius: 3 } },
+  // (its rows a px less padded either side, the box's edge taking it: their buttons in the lists' columns. No row has
+  // an edge of its own to give up for the box's any more, `coopSheet.ts`'s `FINISH`, and they stood a px further in)
+  { at: '.coop-invites .coop-friend', box: () => ({ border: 0, padding: SMALL() ? [3, 5] : [4, 5, 4, 7] }),
+    look: { fill: 'rgba(0,0,0,0)', radius: 3 } },
   { at: '.coop-friends-empty', box: { padding: [20, 8] }, text: { color: INK_DIM, align: 'center' } },
   { at: '.coop-friends-out', flex: true, box: { margin: 'auto', maxWidth: 460, direction: 'column',
     alignItems: 'center', gap: 12 }, text: { align: 'center' } },

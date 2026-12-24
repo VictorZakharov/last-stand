@@ -23,7 +23,8 @@ function clipped(box: TextBox, element: Element, root: Element): TextBox | null 
 /**
  * Each line of text the engine draws under `root` (a page's element out of sight, `.kit-mirror`): its element's box
  * as drawn, the engine fitting a line's words inside it, named by all its words. Two runs in one line (a name and
- * the dot beside it, a stat's long and short names) are one box.
+ * the dot beside it, a stat's long and short names) are one box. A line in another's element (a toast's button's key,
+ * `.k`, beside the button's own word) is `inside` it: the button's box is round both, and read as "Y" over "Accept".
  */
 function drawnTextBoxes(root: Element): TextBox[] {
   const lines = new Map<Element, string>();
@@ -36,15 +37,27 @@ function drawnTextBoxes(root: Element): TextBox[] {
     const line = drawnLineOf(element, root);
     lines.set(line, `${lines.get(line) ?? ''} ${words}`.trim());
   }
-  return [...lines].flatMap(([line, words]) => {
+  const boxes = new Map<Element, TextBox>();
+  for (const [line, words] of lines) {
     // (a line drawn in no panel of its own yet, a frame after its card's made, reads the box round it: the dialog's)
-    if (!kitDrawsItself(line)) return [];
+    if (!kitDrawsItself(line)) continue;
     const drawn = boxOf(line);
-    if (drawn.width < 1 || drawn.height < 1) return [];
+    if (drawn.width < 1 || drawn.height < 1) continue;
     const box = { name: words, left: drawn.left, top: drawn.top, right: drawn.right, bottom: drawn.bottom };
     const shown = clipped(inked(box), line, root);
-    return shown ? [shown] : [];
-  });
+    if (shown) boxes.set(line, shown);
+  }
+  for (const [line, box] of boxes) box.inside = lineRound(line, boxes, root);
+  return [...boxes.values()];
+}
+
+/** The box of the nearest line whose element is round `line`'s, up to `root` (none: undefined). */
+function lineRound(line: Element, boxes: ReadonlyMap<Element, TextBox>, root: Element): TextBox | undefined {
+  for (let at = line; at !== root && at.parentElement; at = at.parentElement) {
+    const round = boxes.get(at.parentElement);
+    if (round) return round;
+  }
+  return undefined;
 }
 
 /** The element whose box a line of text is drawn in: the nearest round `element` that isn't inline (an inline
