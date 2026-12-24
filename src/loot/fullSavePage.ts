@@ -149,9 +149,15 @@ function fullHero(classId: string, p: Profile, others: Profile[]): Record<string
   };
 }
 
-/** Slot 1 filled: every class's hero, and what they share. */
-export function fillSlot(): void {
-  const heroes = CLASS_IDS.map((id) => fullProfile(CLASSES[id]));
+/** `p` as a hero who has played long and never furnished: his gear, records and quests, no house, curio or board. */
+function unhoused(p: FullProfile): Profile {
+  const { furniture: _h, homePlans: _l, decorShown: _d, furnitureOrders: _f, decor: _c, curioOrders: _o, ...rest } = p;
+  return { ...rest, records: { ...rest.records, trials: undefined } };
+}
+
+/** Slot 1 filled: every class's hero, and what they share; without a `house`, a late save as most are. */
+export function fillSlot(house = true): void {
+  const heroes: Profile[] = CLASS_IDS.map((id) => fullProfile(CLASSES[id])).map((p) => (house ? p : unhoused(p)));
   for (const p of heroes) writeHero(p.classId, 1, fullHero(p.classId, p, heroes.filter((other) => other !== p)));
   localStorage.setItem('last-stand.name.v1', 'W'.repeat(TAG_MAX));
   localStorage.setItem('last-stand.colour.v1', 'crimson');

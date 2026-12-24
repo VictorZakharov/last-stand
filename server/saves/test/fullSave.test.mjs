@@ -4,9 +4,11 @@
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
 import { runnerImport } from 'vite';
+import { rewardReceipt } from '../../fight/reward.mjs';
 import { authenticator } from './authenticator.mjs';
 import * as saves from '../saves.mjs';
 
@@ -17,6 +19,10 @@ const ORIGIN = 'https://last-stand.cc';
 const OLD_CAP = 16 << 10;
 /** the most a browser sends of the writes that go up as a page closes, all of them together (Fetch's `keepalive`) */
 const LEAVING_MOST = 64 << 10;
+/** the secret the service shares with the fight server, for Odo's books */
+const FIGHT_TOKEN = 'full-save-test';
+/** the most a bank keeps: a full inventory and stash */
+const BANK_MOST = 80;
 
 const realFetch = globalThis.fetch;
 let server;
@@ -82,14 +88,33 @@ async function signUp() {
   return ask('verify', { purpose: 'register', response: device.create(options, ORIGIN) });
 }
 
-/** The full slot synced up by the game: how the sync ended, as the save slots screen says it, each part's size as the
+/** Every hero's book as full as it gets (240 rewards): a bank that he kept nothing of, then what he holds, banked. */
+async function fillBooks(headers) {
+  const ask = async (path, init) => (await fetch(path, { headers, ...init })).json();
+  let serial = 0;
+  for (const hero of ['mage', 'ranger', 'warrior']) {
+    const p = JSON.parse(localStorage.getItem(`last-stand.profile.${hero}.v1`));
+    const held = [...Object.values(p.equipped), ...p.inventory, ...p.stash];
+    const sold = Array.from({ length: 2 * BANK_MOST }, (_, i) => ({ ...held[i % held.length],
+      id: `o${createHash('md5').update(`sold ${serial++}`).digest('hex')}` }));
+    for (const gear of [sold.slice(0, BANK_MOST), sold.slice(BANK_MOST), held.slice(0, BANK_MOST), held.slice(BANK_MOST)]) {
+      const { nonce } = (await ask('/saves/save')).odo[hero];
+      const receipt = rewardReceipt(FIGHT_TOKEN, nonce, hero, gear, { biome: 'crypt', start: 1, wave: 60 });
+      const { book } = await ask('/saves/odo', { method: 'POST', body: JSON.stringify({ hero, action: 'bank', receipt }) });
+      assert.ok(gear.every(({ id }) => book.rewards[id]), `${hero}'s rewards are told by the ids his gear has`);
+    }
+  }
+  return (await ask('/saves/save')).odo;
+}
+
+/** The slot, `house` or none, synced up by the game: how the sync ended, as the save slots screen says it, each part's size as the
  *  service counts it, the size of the file it keeps, and a part's content as it comes down. */
-async function syncFullSave() {
+async function syncFullSave(house = true) {
   const { token, account } = await signUp();
   localStorage.setItem('last-stand.cloud.v1',
     JSON.stringify({ token, accountId: account.id, linked: true, base: {}, lastSync: 0 }));
   const { module: game } = await runnerImport('./src/loot/fullSavePage.ts', { root: ROOT, configFile: false, logLevel: 'error' });
-  game.fillSlot();
+  game.fillSlot(house);
   game.initCloud({ reloaded() {}, canApply: () => true, changed() {}, conflicted() {}, loaded: Promise.resolve() });
   await game.syncNow();
   const headers = { authorization: `Bearer ${token}` };
@@ -97,7 +122,7 @@ async function syncFullSave() {
   const sizes = Object.fromEntries(Object.entries(listed.parts).map(([name, { bytes }]) => [name, bytes]));
   const down = async (name) =>
     JSON.parse(gunzipSync(Buffer.from(await (await fetch(`/saves/save/${name}`, { headers })).arrayBuffer())));
-  return { ...game.cloudStatus(), sizes, down, file: () => readFileSync(join(DATA, 'saves', account.id, 'last-stand.cc.json')) };
+  return { ...game.cloudStatus(), sizes, down, books: () => fillBooks(headers), file: () => readFileSync(join(DATA, 'saves', account.id, 'last-stand.cc.json')) };
 }
 
 beforeEach(() => {
@@ -131,13 +156,27 @@ test('a full save is kept packed, smaller than it goes up, and comes down as it 
   await serve();
   const { sizes, down, file } = await syncFullSave();
   const total = Object.values(sizes).reduce((sum, bytes) => sum + bytes, 0);
-  const packed = Buffer.from(JSON.parse(file()).packed, 'base64').length;
+  const packed = Buffer.from(JSON.parse(file()).whole, 'base64').length;
   t.diagnostic(`${total} bytes gzipped, ${packed} packed, its file ${file().length}`);
   assert.ok(packed < total * 0.8, `${packed} bytes packed of ${total} gzipped`);
   // (what the game last synced, as it holds it)
   const { base } = JSON.parse(localStorage.getItem('last-stand.cloud.v1'));
   for (const name of Object.keys(sizes)) assert.deepEqual(await down(name), base[name].value, name);
 });
+
+for (const [what, house] of [['a full save', true], ['a late save with no house', false]]) {
+  test(`${what}'s file holds Odo's books packed, and tells them as they were`, async (t) => {
+    await serve({ FIGHT_TOKEN, WRITES_PER_MINUTE: '100' });
+    const { sizes, books, file } = await syncFullSave(house);
+    const without = file().length;
+    const told = await books();
+    const plain = JSON.stringify(told).length;
+    const total = Object.values(sizes).reduce((sum, bytes) => sum + bytes, 0);
+    t.diagnostic(`${total} bytes gzipped; its file ${without}, ${file().length} with ${plain} of books`);
+    for (const book of Object.values(told)) assert.equal(Object.keys(book.rewards).length, 240);
+    assert.ok(file().length - without < plain / 2, `the books add ${file().length - without} of their ${plain}`);
+  });
+}
 
 test('the check sees a cap too small: the 16 KB it was refuses the full save', async () => {
   await serve({ SAVE_MAX: String(OLD_CAP) });

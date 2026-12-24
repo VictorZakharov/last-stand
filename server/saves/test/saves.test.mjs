@@ -6,13 +6,14 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { brotliCompressSync, brotliDecompressSync, gunzipSync, gzipSync } from 'node:zlib';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { authenticator } from './authenticator.mjs';
 import { rewardReceipt } from '../../fight/reward.mjs';
 import { copiedBooks, openBook, order } from '../odo.mjs';
 import { stockOf } from '../../../src/loot/curioLot.ts';
+import { shortId } from '../../../src/loot/itemId.ts';
 import { DECOR, RESTOCK_EVERY } from '../../../src/data/decor.ts';
 import { furnitureLot } from '../../../src/furniture/data/furnitureLot.ts';
 import { CATALOGUE } from '../../../src/furniture/data/joinery.ts';
@@ -190,6 +191,47 @@ test('Odo accepts only attested loot, spends it once and ignores restored balanc
   assert.equal((await post(both)).status, 200);
 });
 
+test('Odo knows a reward by its short id or its long one, and a book kept beside the save is packed with it', async () => {
+  const token = await signUp(authenticator());
+  const hero = 'mage', name = 'hero.mage', key = 'last-stand.profile.mage.v1';
+  const piece = n => ({ id: 'o' + String(n).repeat(32), rarity: 'epic', ilvl: 12 });
+  const cut = ({ id, ...it }) => ({ id: shortId(id), ...it });
+  const upload = (version, inventory, more) =>
+    put(token, name, { [key]: JSON.stringify({ classId: hero, inventory, ...more }) }, version);
+  const view = async () => (await call('GET', '/saves/save', { token })).body.odo.mage;
+  const post = json => call('POST', '/saves/odo', { token, json: { hero, ...json } });
+  const bank = async gear => post({ action: 'bank', receipt: rewardReceipt(SETTINGS.FIGHT_TOKEN, (await view()).nonce, hero, gear, FIRST) });
+  const ids = async () => Object.keys((await view()).rewards).sort();
+  await upload(0, []);
+  await bank([piece(1), piece(2), piece(3), piece(4)]);
+  assert.deepEqual(await ids(), [1, 2, 3, 4].map(n => piece(n).id), 'not sent up yet, a page from before has them long');
+
+  // The file as the service before this wrote it: the book in it as it is, beside the parts packed.
+  const file = await siteFileOf(token);
+  const { whole, ...about } = JSON.parse(readFileSync(file, 'utf8'));
+  assert.equal(about.odo, undefined);
+  const texts = brotliDecompressSync(Buffer.from(whole, 'base64'));
+  const { size } = about.parts[name];
+  const before = { ...about, odo: JSON.parse(texts.subarray(size)), packed: brotliCompressSync(texts.subarray(0, size)).toString('base64') };
+  writeFileSync(file, JSON.stringify(before));
+  assert.deepEqual((await view()), before.odo.mage);
+
+  // One saved by a page from before (long ids), one after (short), each told by the id it has there and spent once.
+  assert.equal((await upload(1, [piece(1), cut(piece(2)), piece(3), cut(piece(4))])).status, 200);
+  assert.deepEqual(await ids(), [piece(1).id, shortId(piece(2).id), piece(3).id, shortId(piece(4).id)].sort());
+  const worth = 420000;
+  const sold = await post({ action: 'deposit', ids: [piece(1).id, shortId(piece(2).id)], version: 2, expected: 2 * worth });
+  assert.equal(sold.status, 200);
+  assert.deepEqual(Object.keys(sold.body.book.rewards).sort(), [piece(3).id, shortId(piece(4).id)].sort());
+  // (a save that leaves its cells out has its items in their order: the two sold leave theirs empty)
+  assert.deepEqual(JSON.parse(sold.body.profile).cells.inventory.slice(0, 5), [null, null, piece(3).id, shortId(piece(4).id), null]);
+  // The same piece put back by an old copy of the save, by either id, is worth nothing twice.
+  assert.equal((await upload(3, [piece(1), cut(piece(2))])).status, 200);
+  for (const id of [piece(1).id, shortId(piece(2).id)]) {
+    assert.equal((await post({ action: 'deposit', ids: [id], version: 4, expected: 3 * worth })).status, 400);
+  }
+});
+
 test('Odo gives credit only for runs begun where the hero has banked before', async () => {
   const token = await signUp(authenticator());
   const hero = 'ranger', name = 'hero.ranger', key = 'last-stand.profile.ranger.v1';
@@ -212,7 +254,8 @@ test('Odo gives credit only for runs begun where the hero has banked before', as
   assert.equal((await bank([piece(3)], { biome: 'crypt', start: 6, wave: 7 })).body.unproven, undefined);
   assert.equal((await bank([piece(4)], { biome: 'crypt', start: 8, wave: 8 })).body.unproven, true);
   assert.equal((await bank([piece(5)], { biome: 'forest', start: 2, wave: 2 })).body.unproven, true);
-  assert.deepEqual(Object.keys((await view()).rewards).sort(), [piece(2).id, piece(3).id]);
+  // (kept by its short id since the bank after it: no item of his save has it to be named by)
+  assert.deepEqual(Object.keys((await view()).rewards).sort(), [shortId(piece(2).id), piece(3).id]);
   assert.deepEqual((await view()).reached, { crypt: 7 });
   for (const run of [undefined, { biome: 'crypt', start: 0, wave: 1 }, { biome: 'crypt', start: 2, wave: 1 },
     { biome: 'Crypt!', start: 1, wave: 1 }, { biome: 'crypt', start: 1, wave: 1001 }]) {
@@ -383,9 +426,9 @@ test('a save from before saves were packed reads as it was, and is packed at its
   assert.equal(await read('hero.mage'), mage);
   assert.equal((await put(token, 'shared', { colour: 'teal' }, 3)).body.version, 4);
   const kept = JSON.parse(readFileSync(file, 'utf8'));
-  assert.ok(kept.packed);
+  assert.ok(kept.whole);
   // (what makes a build from before this answer 500 and not "no save", should a deploy be rolled back)
-  assert.deepEqual(Object.values(kept.parts).map(({ data }) => data), [undefined, undefined]);
+  assert.deepEqual([kept.packed, ...Object.values(kept.parts).map(({ data }) => data)], [undefined, undefined, undefined]);
   assert.equal(await read('hero.mage'), mage, 'the hero not written is packed as he was');
   assert.deepEqual((await call('GET', '/saves/save', { token })).body.parts['hero.mage'], listed['hero.mage']);
   assert.deepEqual(JSON.parse(await read('shared')), { colour: 'teal' });
@@ -396,7 +439,7 @@ test('a save file that cannot be read is an error, never told as no save', async
   await put(token, 'hero.mage', { classId: 'mage' }, 0);
   const file = await siteFileOf(token);
   const whole = readFileSync(file, 'utf8');
-  for (const broken of [whole.slice(0, -20), whole.replace(/"packed":"[^"]+"/, '"packed":"AAAA"')]) {
+  for (const broken of [whole.slice(0, -20), whole.replace(/"whole":"[^"]+"/, '"whole":"AAAA"')]) {
     writeFileSync(file, broken);
     assert.equal((await call('GET', '/saves/save', { token })).status, 500);
     assert.equal((await put(token, 'hero.mage', { classId: 'mage' }, 1)).status, 500);
