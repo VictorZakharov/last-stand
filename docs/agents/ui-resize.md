@@ -35,8 +35,9 @@ feeling, and we definitely want that". So nothing waits: what a new size costs i
 - **The bottom bar's pieces** of another scale are drawn stretched till their own are made (`pieceAt` in
   `barPieceStore.ts`), asked of the worker one at a time while the size moves, the scale drawn first: asked whole as
   each piece came, a drag queued a set for every scale it passed, and the worker can't cancel one.
-- **What's unseen waits**: a stowed lobby's panels are unstyled by the page while the size moves (`html.size-moving`,
-  `content-visibility: hidden` in `styles/_lobby.scss`), and the kit leaves a shut panel's children unfollowed till
+- **What's unseen waits**: a stowed lobby's panels are unstyled by the page while the size moves
+  (`html[data-kit-resizing]`, `content-visibility: hidden` in `styles/_lobby.scss`),
+  and the kit leaves a shut panel's children unfollowed till
   it stands (`followKidsOf` in `kit/sheet.ts`): the inventory and the stash, unseen, sent 90 changes a frame of the
   village's drag.
 - **No read of a style in the frame**: the accent is read again only as the body's classes change (`accent` in
@@ -68,6 +69,25 @@ the ratio before and drawn stretched till the size stands (above). The watch loo
 it in the stood frame, so that softness passes and a frame moved, scaled or blank doesn't. Painting the bar's new
 pair of bars whole in the frame it's shown (its well and fill new pictures at each width beside the bag) was tried
 first: it painted every frame of a drag with the bag open, 25 ms to 41 a frame, and changed nothing the watch read.
+
+## One change of size, the pause menu open
+
+From play, of Breeze (the owner's own browser): full screen entered or left from the pause menu's button "drops FPS
+to like 5" for 2 to 3 seconds. The menu is some 1,400 nodes and 250 texts, and a change of size did more with them
+than the size asked. Each is counted by `lab resize --hud`, which leaves full screen with the menu open too:
+
+- **The mark of a moving size is an attribute no sheet reads** (`data-kit-resizing`, `UNDRAWN` in
+  `kit/sheetReads.ts`), not a class. `<html>`'s classes are part of the key every node is matched by (`ownKey` in
+  `kit/sheetRules.ts`), so putting `size-moving` on, and taking it off 150 ms later, matched every node of every
+  screen against its rules anew, twice: 2,868 nodes where a change now matches 140.
+- **`<html>`'s style written follows only what reads a box** (`notifyRecords` in `kit/sheetDirty.ts`): it holds the
+  UI's scales alone, which the sheets take from `uiScales`.
+- **A frame painted whole still sharpens 12 stretched texts** (`mayRestale` in `kit/kitCounts.ts`): the bar's new
+  pieces ask for a whole frame half a second after the change, just as the menu's texts wait to be painted sharp,
+  and that one frame painted 148 of them. Those have a picture to be drawn by meanwhile; only a text with none must
+  be painted at once.
+- **Once the size stands, only what was held is scaled again** (`rescaleHeld` in `kit/panel.ts`): one closed
+  overlay held back had every panel written again.
 
 ## Measured on the lent laptops, exclusive
 

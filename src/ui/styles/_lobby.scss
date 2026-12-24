@@ -205,12 +205,12 @@ body.touch #duel-ask .btn { min-height: calc(40px / var(--ui, 1)); }
    in them) had the browser style the panels again as the bag opened and shut, for nothing seen
    (`ui/lobbyStowed.ts`, `npm run lab -- bagopen`) ---------- */
 #btn-start:disabled { cursor: $cursor; filter: grayscale(.6) brightness(.8); font-size: 18px; }
-/* (while the window's size moves, `html.size-moving` from ui/scale.ts, the stowed panels' insides are left
+/* (while the window's size moves, `html[data-kit-resizing]` from ui/scale.ts, the stowed panels' insides are left
    unstyled: every frame of a drag changes the scales on the root, and the browser styled and laid out the 500
    elements under them for each, a village's drag frame 37 ms of the page's work on the lent 3060 against 21
    without them, the GPU's wait 43 against 23, #1236; once on each panel, not on `*`, and once a drag) */
 /* A return from the hall brings the village back before the stowed bag. Leave its mirrors alone until filled. */
 #menu.from-hall .panel:not(#lobby-rail):not(#vcard),
-html.size-moving #menu.stowed .panel:not(#lobby-rail):not(#vcard) { content-visibility: hidden; }
+html[data-kit-resizing] #menu.stowed .panel:not(#lobby-rail):not(#vcard) { content-visibility: hidden; }
 
 @media (prefers-reduced-motion: reduce) { #stash-filter { animation: none; } }

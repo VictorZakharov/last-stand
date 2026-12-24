@@ -30,7 +30,7 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   panels had both, and the touch buttons' `body.touch:has(#menu:not(.hidden):not(.stowed))` (its subject the
   body, asked again at every change of `#menu`'s class): 1.8 to 1.9 ms of the frame the bag opened in, 0.3 now
   (`ui/lobbyStowed.ts`, `docs/agents/ui-bag-open.md`; `npm run lab -- bagopen` holds it).
-- **What's unseen is left unstyled while the window's size moves** (`html.size-moving`, set by `ui/scale.ts`):
+- **What's unseen is left unstyled while the window's size moves** (`html[data-kit-resizing]`, set by `ui/scale.ts`):
   the stowed lobby's panels take `content-visibility: hidden` (`_lobby.scss`), so a drag's restyle of the page by
   the root's scales skips their 500 elements; the rail and the village card, which show, are kept out of it
   (`docs/agents/ui-resize.md`).

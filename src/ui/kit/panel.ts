@@ -810,7 +810,7 @@ export class Panel {
       if (rescaling) {
         this.rescale();
         this.needsRescale = true;
-        if (invisibleWhileMoving) opacityRescaleHeld = true;
+        if (invisibleWhileMoving) rescaleHeld.add(this);
       }
       return false;
     }
@@ -861,7 +861,7 @@ export class Panel {
     const invisibleWhileMoving = this.heldWhileMoving;
     if (((this.isShut || this.styleNow.display === 'none') && !this.keptUnshown) || invisibleWhileMoving) {
       this.needsRescale = true;
-      if (invisibleWhileMoving) opacityRescaleHeld = true;
+      if (invisibleWhileMoving) rescaleHeld.add(this);
       return;
     }
     this.needsRescale = false;
@@ -1152,8 +1152,8 @@ let refusedNow = false;
 let lastRatio = -1;
 let lastScales = { hud: -1, ui: -1, touch: -1, panes: -1, bar: -1 };
 let lastScreen = '';
-/** true when an `opacity: 0` prepared subtree (e.g. closed `#pause`) deferred rescaling while `sizeMoving()` */
-let opacityRescaleHeld = false;
+/** the `opacity: 0` prepared subtrees (e.g. closed `#pause`) that deferred rescaling while `sizeMoving()` */
+const rescaleHeld = new Set<Panel>();
 
 /** what a harness holds (`lab resize --drag --canary`), each as before #1236's fix where false: `rescale` writes
  *  the panels at a new scale ahead of the frame's ticks (`rescaleAhead`), `ratio` lays them out on the canvas's
@@ -1181,11 +1181,14 @@ const scalesMoved = (): boolean => uiScales.hud !== lastScales.hud || uiScales.u
  *  of the drag, larger its title some 20 px off (#1236, from play: "inventory tries to relayout itself in 4
  *  columns"; `lab resize --drag --bag`). It costs a layout more in the frame, what `refreshTree` wrote is the same. */
 function rescaleAhead(canvas: HTMLCanvasElement): void {
-  const flushOpacity = opacityRescaleHeld && !movingNow;
-  if (!flushOpacity && (!RESIZE_AHEAD.rescale || !scalesMoved())) return;
-  if (flushOpacity) opacityRescaleHeld = false;
+  const moved = RESIZE_AHEAD.rescale && scalesMoved();
+  const held = movingNow ? [] : [...rescaleHeld];
+  if (!moved && !held.length) return;
+  if (!movingNow) rescaleHeld.clear();
   uiScreen(innerWidth, innerHeight, pixelsWide(canvas) / Math.max(1, innerWidth));
-  for (const panel of roots) panel.rescaleTree();
+  // (once the size stands at the scales it was drawn at, what was held alone: every other panel is at them)
+  if (moved) for (const panel of roots) panel.rescaleTree();
+  else for (const panel of held) panel.rescaleTree();
   uiLayout();
 }
 

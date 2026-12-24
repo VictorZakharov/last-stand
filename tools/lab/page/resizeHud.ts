@@ -15,7 +15,7 @@ import { PAINT_PLANT, nodesFollowed, nodesMatched, textsSharpened } from '../../
 import { atlasRepacks } from '../../../src/ui/overlay/layer';
 import { textsUnpainted } from '../../../src/ui/kit/panel';
 import { drawnFor } from '../../../src/ui/kit/press';
-import { sizeMoving, uiScales } from '../../../src/ui/scale';
+import { MARK_PLANT, sizeMoving, uiScales } from '../../../src/ui/scale';
 import { perfHudSize, setPerfHud, setPerfHudSize } from '../../../src/ui/perfHud';
 import { realWait, type Lab, type Report, type Screen } from './lab';
 import { closePause, openPause } from './uiPause';
@@ -213,6 +213,8 @@ function canaryReport(lines: string[], problems: string[]): Report {
   const plants = [
     { what: 'a resized HUD painted a few texts a frame', found: 'frames were drawn with something unpainted' },
     { what: 'the bar\'s pieces shown as each comes', found: 'the bar\'s pieces changed in' },
+    { what: 'the moving size marked by a class the sheets match by', found: 'nodes against their rules anew' },
+    { what: 'every stretched text painted sharp with the bar\'s new pieces', found: 'texts were painted sharp in one' },
   ];
   const missed = plants.filter((plant) => !problems.some((problem) => problem.includes(plant.found)));
   lines.push(`canaries: ${plants.length - missed.length} of ${plants.length} caught`);
@@ -246,7 +248,9 @@ export async function resizeHud(lab: Lab, options: ResizeHudOptions): Promise<Re
     };
     spendPaints();
     PAINT_PLANT.budgeted = options.canary;
+    PAINT_PLANT.sharpenWhole = options.canary;
     SCULPT_PLANT.piecemeal = options.canary;
+    MARK_PLANT.asClass = options.canary;
     for (const change of CHANGES) {
       if (change.menu) {
         // (on the lab's own clock, which stands within a frame: past a frame's ms of paints no text is sharpened at
@@ -272,8 +276,10 @@ export async function resizeHud(lab: Lab, options: ResizeHudOptions): Promise<Re
     }
   } finally {
     PAINT_PLANT.budgeted = false;
+    PAINT_PLANT.sharpenWhole = false;
     if (!document.getElementById('pause')!.classList.contains('hidden')) closePause();
     SCULPT_PLANT.piecemeal = false;
+    MARK_PLANT.asClass = false;
     perfClock.now = oldClock;
     setPerfHudSize(oldPerf, false);
     closeVillageHud();

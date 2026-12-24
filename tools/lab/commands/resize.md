@@ -23,7 +23,8 @@ What the window's change of size costs the page, three ways:
   lobby first showed. Then full screen left with the pause menu open. Each change counts the nodes the kit's sheets
   matched against their rules anew (`nodesMatched`: 50 at the most, 250 with the menu, whose What's new is laid in
   other rows) and the texts drawn stretched painted sharp in one frame (`textsSharpened`: 12 at the most): counts,
-  the same on a busy PC. `--hud --canary` paints a few texts a frame and shows each piece as it comes.
+  the same on a busy PC. `--hud --canary` paints a few texts a frame, shows each piece as it comes, marks the moving
+  size by a class (`MARK_PLANT`), and sharpens every text in a frame painted whole (`PAINT_PLANT.sharpenWhole`).
 - **A window dragged by its corner** (`--drag`, `page/resizeDrag.ts`, judged by `page/resizeDragRead.ts`): below.
 
 ## `--drag`
