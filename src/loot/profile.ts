@@ -19,6 +19,7 @@ import { seedPr1130Trials } from './pr1130Trials'; // PR 1130's test progress: t
 import { seedPr1286Skills, takePr1286Roster } from './pr1286Skills'; // PR 1286's test skills
 import { seedPr1492Seeker } from './pr1492Seeker';
 import { resetPr1286Quest } from './pr1286Reset'; // PR 1286's reset: to remove, unbind these lines only
+import { slimProfile } from './slim';
 import { arrangeCells, otherStore, placeBanked, putInCell, splitOldStore, swapCells, type Cells, type StoreId } from './stores';
 import { seedPr1025Gear } from './pr1025Gear'; // PR 1025's test gear: to remove, unbind these lines only
 import { seedPr1304Trophies } from './pr1304Trophies'; // PR 1304's test trophies: to remove, unbind these lines only
@@ -233,13 +234,18 @@ function loadOne(classId: string): Profile {
   return fresh(classId);
 }
 
+/** The heroes of `slot` but `classId`'s, as storage has them (one this browser refused waits, and may never be stored). */
+const othersStored = (classId: string, slot: number): Profile[] => CLASS_IDS
+  .filter((id) => id !== classId && !unstoredSave(KEY(id, slot)))
+  .map((id) => peekProfile(id, slot)).filter((other): other is Profile => !!other);
+
 /** Saves `p` in the save slot in use, or in `slot` (a trade settled after the player switched slot: loot/trade.ts).
- *  Whether the browser took it: refused, it's kept and tried again, and the player told (unstored.ts). */
+ *  Stored without what nothing reads (slim.ts). Whether the browser took it: refused, it's kept and tried again, and the player told (unstored.ts). */
 export function saveProfile(p: Profile, slot = saveSlot()): boolean {
   p.saved = Date.now();
   arrange(p);
   const key = KEY(p.classId, slot);
-  try { localStorage.setItem(key, signedProfile(p)); } catch {
+  try { localStorage.setItem(key, signedProfile(slimProfile(p, othersStored(p.classId, slot)))); } catch {
     saveRefused(key, p, () => void saveProfile(p, slot));
     return false;
   }

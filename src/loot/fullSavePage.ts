@@ -23,6 +23,7 @@ import type { ClassDef, Item, Profile, RarityId, Slot } from '../types';
 import { makeItem } from './items';
 import { defaultLoadout } from './loadoutFit';
 import { signedProfile } from './profileSum';
+import { slimProfile } from './slim';
 import { SEEN_LISTS, heroEntries, writeHero, writeSeen } from './slotData';
 
 export { cloudStatus, initCloud, syncNow } from './cloud';
@@ -94,7 +95,7 @@ function fullProfile(cls: ClassDef): FullProfile {
     records: {
       bestWave: DEEP, bestBanked: each(BIOME_IDS, () => whole(30, DEEP)), bestReached: each(BIOME_IDS, () => whole(30, DEEP)),
       runs: whole(1e3, 1e4), banked: whole(1e4, 1e5), bestScore: whole(1e6, 1e7), kills: whole(1e5, 1e6),
-      time: Math.random() * 1e6,
+      time: whole(1e5, 1e6),
       chronicle: {
         deaths: whole(100, 999), banks: whole(100, 999), mostWaves: whole(10, 99), longestRun: whole(1e3, 1e4),
         mostKills: whole(100, 9999), mostDealt: whole(1e6, 1e7), dealt: whole(1e8, 1e9), revives: whole(10, 999),
@@ -103,7 +104,7 @@ function fullProfile(cls: ClassDef): FullProfile {
         bosses: each(foes.filter((id) => ENEMIES[id].boss), () => whole(10, 999)),
       },
       trials: each(boards, () => times(TRIAL.kept, () => ({
-        t: whole(3000, 36_000) / 10, at: lately(), with: PARTY, reached: whole(10, 99), kills: whole(100, 999),
+        t: whole(3000, 36_000) / 10, at: lately(), with: PARTY, reached: whole(10, 99),
       }))),
     },
     // (a Patch room's alone, and Patch saves never come here)
@@ -135,13 +136,14 @@ function fullProfile(cls: ClassDef): FullProfile {
   };
 }
 
-/** A hero's every entry: his profile, a loadout for each way of holding his gear, his stash filter on every stat. A PR
- *  preview's marks of the test gear it gave are left out: production writes none. */
-function fullHero(classId: string): Record<string, string> {
+/** A hero's every entry: his profile as the game stores it beside the slot's `others`, a loadout for each way of
+ *  holding his gear, his stash filter on every stat. A PR preview's marks of the test gear it gave are left out:
+ *  production writes none. */
+function fullHero(classId: string, p: Profile, others: Profile[]): Record<string, string> {
   const cls = CLASSES[classId];
   const named = (part: string) => heroEntries(classId).map(({ name }) => name).filter((name) => name.includes(part));
   return {
-    ...each(named('.profile.'), () => signedProfile(fullProfile(cls))),
+    ...each(named('.profile.'), () => signedProfile(slimProfile(p, others))),
     ...each(named('.stash-filter.'), () => JSON.stringify(Object.keys(STATS))),
     ...each(named('-loadout-'), () => JSON.stringify(defaultLoadout(cls))),
   };
@@ -149,7 +151,8 @@ function fullHero(classId: string): Record<string, string> {
 
 /** Slot 1 filled: every class's hero, and what they share. */
 export function fillSlot(): void {
-  for (const id of CLASS_IDS) writeHero(id, 1, fullHero(id));
+  const heroes = CLASS_IDS.map((id) => fullProfile(CLASSES[id]));
+  for (const p of heroes) writeHero(p.classId, 1, fullHero(p.classId, p, heroes.filter((other) => other !== p)));
   localStorage.setItem('last-stand.name.v1', 'W'.repeat(TAG_MAX));
   localStorage.setItem('last-stand.colour.v1', 'crimson');
   for (const id of CLASS_IDS) localStorage.setItem(`last-stand.portrait.${id}.v1`, `${id}-11`);

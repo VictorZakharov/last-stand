@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sameProgress, settleBoth, type Entries } from './cloudSettle.ts';
+import type { Profile } from '../types';
 
 const PROFILE = 'last-stand.profile.mage.v1';
 const LOADOUT = 'last-stand-loadout-mage-fire';
@@ -88,4 +89,16 @@ test('an entry on one side alone is progress', () => {
 test('a profile that won\'t parse is told by its bytes', () => {
   assert.ok(sameProgress({ [PROFILE]: '{broken' }, { [PROFILE]: '{broken' }));
   assert.ok(!sameProgress({ [PROFILE]: '{broken' }, { [PROFILE]: '{broke' }));
+});
+
+test('a copy from before saves left out what nothing reads is the same progress as one after', () => {
+  const orders = { 'mage/owl/1': { id: 'owl', at: 0 }, 'mage/bell/2': { id: 'bell', at: 0 } };
+  const full = JSON.stringify({ classId: 'mage', records: {}, saved: 1, furniture: { at: 5, layout: { sofa: 1 } }, curioOrders: orders });
+  const slim = JSON.stringify({ classId: 'mage', records: {}, saved: 2, curioOrders: { 'mage/bell/2': orders['mage/bell/2'] } });
+  const arranged = { classId: 'ranger', furniture: { at: 9, layout: {} } } as unknown as Profile;
+  assert.ok(sameProgress({ [PROFILE]: slim }, { [PROFILE]: full }, [arranged]));
+  // (arranged here since the other hero did: that's this hero's change)
+  const moved = full.replace('"at":5', '"at":10');
+  assert.ok(!sameProgress({ [PROFILE]: slim }, { [PROFILE]: moved }, [arranged]));
+  assert.ok(!sameProgress({ [PROFILE]: slim }, { [PROFILE]: full }), 'no other hero has arranged the house');
 });

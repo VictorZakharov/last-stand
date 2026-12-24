@@ -25,6 +25,7 @@ import { SAVE_SLOTS, saveSlot, setSaveSlot } from './saveSlots';
 import { openGoogleWindow, type GoogleReply } from './googleWindow';
 import { nextWriteAt, recentWrites } from './cloudPace';
 import { settleBoth } from './cloudSettle';
+import type { Profile } from '../types';
 
 const KEY = 'last-stand.cloud.v1';
 const HERO = 'hero.';
@@ -210,6 +211,16 @@ function applyPart(name: string, value: Entries): boolean {
 /** Whether a part here isn't what was played: its hero's save is refused still (unstored.ts), so it can neither go up
  *  nor be written over. */
 const heldBack = (name: string): boolean => name !== SHARED && heroUnstored(name.slice(HERO.length), 1);
+
+/** Slot 1's heroes but part `name`'s, as stored. */
+function otherHeroes(name: string): Profile[] {
+  return CLASS_IDS.filter((id) => partOf(id) !== name).flatMap((id) => {
+    try {
+      const other = JSON.parse(readHero(id, 1)[`last-stand.profile.${id}.v1`] ?? 'null') as Profile | null;
+      return other ? [other] : [];
+    } catch { return []; }
+  });
+}
 
 const partNames = (): string[] => [...CLASS_IDS.map(partOf), SHARED];
 
@@ -699,7 +710,8 @@ async function syncParts(state: Kept): Promise<boolean> {
     const cloudValue = theirs.value as Entries;
     const alike = canon(here) === canon(cloudValue);
     // (a hero changed on both sides by bytes is weighed by progress: a save's stamps alone are no change, cloudSettle.ts)
-    const settled = changedHere && !alike && name !== SHARED ? settleBoth(here, base?.value ?? {}, cloudValue) : null;
+    const settled = changedHere && !alike && name !== SHARED
+      ? settleBoth(here, base?.value ?? {}, cloudValue, otherHeroes(name)) : null;
     if (settled === 'same' || settled === 'upload') {
       // (the cloud moved on by its stamps alone: this device's copy goes up over its version)
       state.base[name] = { version: theirs.version, value: cloudValue };

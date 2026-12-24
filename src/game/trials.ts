@@ -37,7 +37,7 @@ export function recordTrial(mode: BoardId, biome: BiomeId, t: number, won: boole
   if (counts) {
     const rec = G.profile.records, all = readTrialRecords(rec.trials), key = trialKey(mode, biome);
     const partners = G.players.filter((p) => !p.local && p.inRun).map((p) => p.tag || 'A partner');
-    const entry: TrialRecord = { t, at: Date.now(), with: partners, reached, kills };
+    const entry: TrialRecord = { t, at: Date.now(), with: partners, reached };
     all[key] = bestFirst(mode, [...(all[key] ?? []), entry]).slice(0, TRIAL.kept);
     rec.trials = all;
     saveProfile(G.profile);

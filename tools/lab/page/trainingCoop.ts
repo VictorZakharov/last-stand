@@ -99,7 +99,8 @@ export async function trainingCoop(lab: Lab, command: TrainingStep): Promise<Rep
   } else if (command.step === 'result') {
     check(!!G.run?.trialEnd?.won && challengeRewardReady(), 'the party clear did not unlock Hollis');
     const best = boardOf('armoured', G.arena.biome)[0];
-    check(best?.reached === TRIAL.gauntlet.waves && best.kills === 31, 'board missed the final wave or kill');
+    const slain = [...element('#summary .sm-stats').querySelectorAll('b')].at(-1)?.textContent;
+    check(best?.reached === TRIAL.gauntlet.waves && slain === '31', 'the result missed the final wave or kill');
     check(!element('#summary').classList.contains('hidden'), 'challenge result never opened');
   } else if (command.step === 'retry') {
     if (command.host) element('#btn-fall-restart').click();
