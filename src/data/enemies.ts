@@ -38,12 +38,17 @@ export const ENEMIES = Object.fromEntries(
 
 /** How a boss fights (entities/enemyAI.ts `boss`): its first call for help `summonFirst` s in and then every
  *  `summonEvery` s, `summonCount` of its `summon` each time, while fewer than `crowd` foes stand; it slams when within its
- *  reach and `slamReach` m more; within `volleyReach` m, with a clear line, two volleys (`volleys`: the bolts in each,
- *  `apart` rad between them, the second aimed ahead of the hero), `volleyCooldown` times its cooldown before the next. */
+ *  reach and `slamReach` m more, or a little past it with its ring put ahead (`reads`); past that, within `volleyReach` m,
+ *  with a clear line, two volleys (`volleys`: the bolts in each, `apart` rad between them, the second aimed ahead of the hero), `volleyCooldown` times its cooldown before the next. */
 export const BOSS_AI = {
   summonFirst: 6, summonEvery: 14, summonCount: 4, summonRing: 3.5, crowd: 14,
   slamReach: 1.5, volleyReach: 18, volleyCooldown: 1.3, lastVolleyShare: 0.75,
   volleys: [{ bolts: 7, apart: 0.14 }, { bolts: 5, apart: 0.2 }],
+  // what it reads of the hero (entities/bossReads.ts): his pace eased over `ease` s. A slam's ring goes up to `slamOn` m
+  // ahead of the boss, to where he'll be by `slamLead` of its warning, where that is `slamIn` m inside it, and never
+  // where a hero walking `walks` m/s (the slowest class's) couldn't leave it, `sees` s after it shows. The second fan
+  // leads him by `lead` of its flight, `leadMost` m at most.
+  reads: { ease: 0.4, walks: 6.2, slamOn: 2.5, slamLead: 0.6, sees: 0.65, slamIn: 0.5, lead: 1, leadMost: 6 },
 };
 
 
