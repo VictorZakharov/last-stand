@@ -63,11 +63,12 @@ let reaches: number[] = [];
 /** each lamp's light at its fullest, where it was said (`LampPlace.full`) */
 let fulls: (LampPlace['full'])[] = [];
 
-/** Lamp `i`'s light at its fullest and its side of the shelter, if its place said its fullest: one whose light
- *  may be baked. */
-export function lampStill(i: number): { full: [number, number, number]; inside: boolean } | null {
+/** Lamp `i`'s light at its fullest, its side of the shelter and how far it reaches as placed (m), if its place said
+ *  its fullest: one whose light may be baked. The quality's share of its reach isn't in it (`setLampQuality`): that
+ *  spares the frame's loop, and baked light costs a frame the same however far it reaches. */
+export function lampStill(i: number): { full: [number, number, number]; inside: boolean; reach: number } | null {
   const full = fulls[i];
-  return full ? { full, inside: insides[i] } : null;
+  return full ? { full, inside: insides[i], reach: reaches[i] } : null;
 }
 /** a quality's share of each lamp's reach, and whether it reads the shadows' map (`setLampQuality`); and whether the
  *  map is there to read (`setLampShadows`) */
@@ -78,7 +79,8 @@ let shadowsDrawn = false;
 /** The lamps' share of their reach and whether their shadows are read, for a quality: on Low, lit within 18 m, each
  *  pixel by night took the light (and the map's sixteen reads) of 4.6 lamps on the square (on an S25
  *  Edge at full res, the lamps 5.5 ms of an 80 ms frame and their shadows 5); a reach of 12.6 m takes about half
- *  (at 10 m the square's middle lay dark between them). Uniforms alone: a quality switches it live. */
+ *  (at 10 m the square's middle lay dark between them). Uniforms alone: a quality switches it live. A lamp the engine
+ *  bakes is baked to its whole reach (`lampStill`): only what the frame's loop still lights by is cut. */
 export function setLampQuality(reach: number, shadows: boolean): void {
   reachBy = reach;
   shadowsAllowed = shadows;

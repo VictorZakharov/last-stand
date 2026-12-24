@@ -4,14 +4,19 @@
 // the frame's loop each was worked out at every pixel of the room in its reach: the hall of heroes' ten reach all
 // of it, and were 0.85 ms of a 4.2 ms frame at Very low on the lent 3060 (2560 by 1318 of scene, a 4K screen's).
 //
+// Its lights that cast the shadow of what stands still at High (`castShadow`: the hall's two braziers) are hidden by
+// it as they're baked, the others by nothing, as there: baked through everything, each brazier lit the slabs it stands
+// on through its own bowl, dark at High. The bake draws their cubes once; a frame pays nothing for it.
+//
 // Within `NEAR` m of itself such a light is still the frame's own: a cell is too coarse there. They swell with their
 // fires, each on its own: baked they're read as one, by their mean. The hall's volume is 2.1 MB on the GPU (16 bytes
 // a cell), made as it's first shown at such a level. Above the plain levels every one stays whole in the loop: a
 // baked light keeps one way it comes from a cell, and the shine of each light on steel is High's to show. A level
 // switched back reads the volume it had.
-import { Vec3, type Node, type PointLight } from './api/index.ts';
+import { Vec3, type Mesh, type Node, type PointLight } from './api/index.ts';
 import type { Core } from './core';
 import { TUNE } from './globals';
+import { stillCasters } from './stillCasters';
 import { shownPointLights } from '../core/webgpu';
 
 /** The box a room of still lights stands in (m), all that's seen of it: past it none of their light is read. */
@@ -24,6 +29,8 @@ export interface StillRoom {
 const CELL = 0.3;
 /** how near itself a baked light is the frame's own to work out (m) */
 const NEAR = 1.2;
+/** a light's decay this much over its own is hidden by nothing as it's baked (Bulwark's `UNHIDDEN`, gpu/cast.rs) */
+const UNHIDDEN = 100;
 /** the light cache's places: the village's lamps' is the first */
 const LAMPS = 0;
 
@@ -31,6 +38,9 @@ const rooms = new WeakMap<Node, StillRoom>();
 
 /** Every point light of `place`'s own said to stand still in `room`: baked together at the plain levels. */
 export function stillRoom(place: Node, room: StillRoom): void { rooms.set(place, room); }
+
+/** Whether `place`'s own lights are baked at the plain levels. */
+export function isStillRoom(place: Node): boolean { return rooms.has(place); }
 
 /** What a room's volume holds: its place in the engine's cache, what it was baked of, its lights and their strengths. */
 interface Baked {
@@ -64,8 +74,9 @@ export class StillRooms {
     return true;
   }
 
-  /** The room's volume baked, a step a frame, and read: at the head of a frame `place` is shown in. */
-  step(place: Node, sync: boolean): void {
+  /** The room's volume baked, a step a frame, and read: at the head of a frame `place` is shown in. `record` writes
+   *  the record of what hides its light as a frame's walk would (the frame's own are written after, over these). */
+  step(place: Node, sync: boolean, record: (mesh: Mesh) => void): void {
     const { core } = this;
     let baked = this.baked.get(place);
     if (!baked) this.baked.set(place, baked = { id: LAMPS + ++this.made, key: '', full: new Map(), done: false });
@@ -84,15 +95,21 @@ export class StillRooms {
       baked.full.set(light, full);
       const hung = this.placeOf(light);
       const { r, g, b } = light.color;
-      lights.push(hung.x, hung.y, hung.z, light.distance, r * full, g * full, b * full, light.decay);
+      const decay = light.decay + (light.castShadow ? 0 : UNHIDDEN);
+      lights.push(hung.x, hung.y, hung.z, light.distance, r * full, g * full, b * full, decay);
     }
-    const key = lights.join(',');
+    const shadowed = TUNE.cacheShadows > 0;
+    const key = `${shadowed}:${lights.join(',')}`;
     if (key !== baked.key) {
       baked.key = key;
       baked.done = false;
-      core.engine.bake_lights(new Float32Array([...low, ...high]), CELL, new Float32Array(lights), 0, NEAR,
+      core.count = core.boneFloats = 0;
+      if (shadowed) for (const mesh of stillCasters(place, true)) record(mesh);
+      core.freshViews();
+      core.engine.bake_lights(new Float32Array([...low, ...high]), CELL, new Float32Array(lights), core.count, NEAR,
         new Float32Array(5));
       core.freshViews();
+      core.count = core.boneFloats = 0;
     }
     while (!baked.done) {
       baked.done = !core.engine.bake_step();

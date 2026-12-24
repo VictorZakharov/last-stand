@@ -138,7 +138,7 @@ export class LightCache {
     const core = this.core;
     const shown = shownPlace();
     if (!OFF && TUNE.lightCache > 0 && this.rooms.takes(shown, plain)) {
-      this.rooms.step(shown, this.syncBake);
+      this.rooms.step(shown, this.syncBake, record);
       return false;
     }
     this.rooms.leave();
@@ -162,9 +162,12 @@ export class LightCache {
     if (!OFF && TUNE.lightCache > 0 && core.engine.backend() !== 'webgl2' && this.casters.length && lampsHere) {
       for (let lamp = 0; lamp < LAMPS_MOST; lamp++) {
         const still = lampStill(lamp), place = (1 + lamp * 2) * 4;
-        if (!still || !(lampList[place + 3] > NEAR)) continue;
-        // (its decay: a lamp's falloff, and the side of the shelter it lights, as the frame's loop codes it)
-        lights.push(lampList[place], lampList[place + 1], lampList[place + 2], lampList[place + 3],
+        if (!still || !(still.reach > NEAR)) continue;
+        // (as far as it was placed to reach, whatever share the quality leaves the frame's loop: by the share, the
+        // village at midnight was a fifth darker at Low and a quarter at Very low than at High, for no time saved,
+        // and a level switched baked the volume again.
+        // Its decay: a lamp's falloff, and the side of the shelter it lights, as the frame's loop codes it)
+        lights.push(lampList[place], lampList[place + 1], lampList[place + 2], still.reach,
           still.full[0], still.full[1], still.full[2], still.inside ? -2 : -1);
         lamps.push(lamp);
       }
