@@ -118,8 +118,17 @@ export class HeroBrain {
     this.aimShot();
     this.keepBeam();
     this.feet.decide(this.melee());
+    this.stepClear();
     // (a skill goes off between shots and blows, when no key is held: `strike`)
     if (this.rand() < this.level.skills) this.skillWanted = true;
+  }
+
+  /** Out of a danger he sees: a channel in hand, which slows him, is let go where it would hold him in it. */
+  private stepClear(): void {
+    const { casting, channel } = this.hero;
+    const casts = !!casting && !casting.skill.def.freeMove;
+    const slowed = channel ? channel.skill.def.moveMult ?? AI_HERO.channelPace : casts ? AI_HERO.castPace : 1;
+    if (this.feet.decideClear(this.melee(), slowed) && channel) this.letAll();
   }
 
   /** Whether he's low on Health now: from under his level's share of it till he has a good deal more, or he'd turn back

@@ -165,16 +165,25 @@ see". The protocol's part `ai-heroes-1`.
   skills by cooldown; low on Health he retreats (below). At every level a skill wanted waits for the blow or cast under way, a
   stagger or a dash that shuts casting (`busy`).
 - **Alone against a boss** (`lab aifights --bosses --rounds 8`) an Expert
-  warrior and an Expert ranger fell all six at their first waves, 5 to 8 of 8. The Expert mage fells Colossus,
-  Thornheart and the Rootmother 8 of 8, the Cantor and the Stag 4 of 8 and the Twins never (83% of their Health: their
-  skulls take 84 of his Health a second; sidestepping quicker or standing further off changed little). He aims at a
-  boss's body: its head takes no headshot.
+  hero fells all six at their first waves: the ranger 8 of 8, the mage 7 or 8 (the Cantor 4), the warrior 5 to 8. The
+  Hard mage fells the Stag 6 of 8 and the Twins 2. He aims at a boss's body: its head takes no headshot.
+  - **A ranged hero, Hard up, keeps out of what he sees coming** (`AiLevel.dodges`, `heroDangers.ts`): at each decision
+    he looks 1.3 s along the way he walks and twelve others, at what is marked or burns on the floor
+    (`combat/dangers.ts`, noted by each effect as it draws it: slams' and charges' marks, embers, bombs, fire, lava,
+    poison) and at the shots in his sight, on their arcs (`Projectile.bend`), and takes the way that costs least. What
+    holds him slow (a beam at 0.35 of his pace) is let go only where it would hold him in it. A new hazard on the
+    floor says so there (`blowMarked`, `groundHurts`), or he stands in it. Without it the Expert mage felled the Twins 0
+    of 8 (their skulls took 84 of his Health a second: he stood nearly still, casting, as they came) and the Stag 4
+    (its fire 29 a second, its charge 22); with it 7 and 8, the Hard ranger 3 to 8 and 4 to 7.
+  - What went wrong on the way: looking 1 s ahead he left a slam's ring late (its warning is 1.2 s; the Hard mage fell
+    to the Colossus 11 times of 24, from 4); the arena's wall counted as a danger, so he turned from it with nothing
+    coming and let his beams go, 5% of what he traded; and he judged his way out at his whole pace with a beam in hand.
   - Before, he felled Colossus and Thornheart 4 of 16. Three faults: Hard and Expert kept every area and beam for
     crowds, so a lone boss met bolts alone (a boss counts as `AI_HERO.bossWorth` foes now); Starfall has no `range`
     in its data, so `isArea` took it for a burst round himself (`aimed` tells it now, at every level); and he stood
     9 m from a boss who looses fans of bolts at whoever is out of its slam (`volleysAfar`), which took 64 to 90 of
     his Health a second. Hard and Expert fight those two from `slammer.stand` m, step out of a slam's marked ring
-    (`HeroSight.ringOn`, a brute's too) and stay there when low, as a run from them is a run through their fans.
+    (a brute's too) and stay there when low, as a run from them is a run through their fans.
 - **Low on Health he retreats and heals** (from the owner: "AI as character fights to death, he's supposed to retreat
   and heal up when low on health"): under his level's `heals` (0.35, 0.4, 0.45, 0.5, Easy to Expert) he lets go of what he
   has in hand and gets away by the way of twelve that leaves the foes farthest (`HeroFeet.retreat`,
@@ -222,7 +231,8 @@ see". The protocol's part `ai-heroes-1`.
   ground: a hero is held to a third of the strongest at his level (`LEAST_OF_STRONGEST`), the ranger now 0.43 to
   0.53, the mage 0.76 to 0.87. On deals 3 to 5
   the Easy ranger stands at 0.33, a hair under it.
-- **Fair play:** no level dodges but out of a slam's ring once it's marked on the floor (a ranged hero, Hard up), and a guard is raised only for a blow wound up within `swingReach` and inside its
+- **Fair play:** a ranged hero, Hard up, dodges what is marked on the floor and the shots inside his sight with no prop
+  between, as late as his level's `think`; no other level or hero dodges. A guard is raised only for a blow wound up within `swingReach` and inside its
   sight (`AI_HERO.sight`, 60 degrees of its facing), when hurt below `guardBelow`.
 - **Leaving:** the mob player whose game simulates the fight (the mob team's first, `leaderOf`) leaving the run or
   the room hands the fight on to the next of the team still in it (`aiFightHandedOn` in `net/session.ts`, from

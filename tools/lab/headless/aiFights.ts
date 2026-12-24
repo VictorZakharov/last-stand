@@ -12,7 +12,8 @@ import { CLASSES } from '../../../src/data/classes/index';
 import { AI_HERO, AI_LEVELS, type AiLevel, type AiLevelId } from '../../../src/data/aiHeroes';
 import { isTwoHanded, makeItem } from '../../../src/loot/items';
 import { mulberry } from '../../../src/util';
-import { fight, roundsOf, type FightStage, type Fought } from '../page/aiHeroFight';
+import type { EnemyId } from '../../../src/data/enemies';
+import { fight, ringKinds, roundsOf, type FightStage, type Fought } from '../page/aiHeroFight';
 import { bout, versusGear, type BossWave, type Bout } from './aiBosses';
 import { stand, type MortalStage, type Stood } from './aiStand';
 import type { Enemy } from '../../../src/entities/enemy';
@@ -30,6 +31,8 @@ export interface FightJob {
   rounds?: number;
   /** his Health really lost: a stand (aiStand.ts) */
   mortal?: boolean;
+  /** the ring's foes in turn (its usual ones by default) */
+  foes?: EnemyId[];
   /** a boss instead, his Health lost and in a Versus run's gear (aiBosses.ts) */
   boss?: BossWave;
 }
@@ -131,11 +134,12 @@ let opened = false;
 
 /** A job's rounds played, one after another: ranked fights, or stands where it's `mortal`. */
 export async function playJob(job: FightJob): Promise<Fought[] | Stood[] | Bout[]> {
-  const { hero, level, brain, shared, deal, rounds, mortal, boss } = job;
+  const { hero, level, brain, shared, deal, rounds, mortal, boss, foes } = job;
   if (!opened) openFight(boss?.biome ?? 'crypt', ARENA_SEED, []);
   if (!opened) beginWaves(boss?.wave ?? 1);
   opened = true;
   Object.assign(AI_HERO, SHARED, shared);
+  ringKinds(foes);
   if (boss) {
     // (each bout in gear rolled anew: one roll's luck told of that roll)
     let gearSeed = 0;

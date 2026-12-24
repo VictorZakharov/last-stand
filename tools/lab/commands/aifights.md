@@ -12,7 +12,11 @@ its jobs shared among worker threads by `aiFightsShared.mjs`):
 
 - `--classes`, `--levels`: some alone. `--deals n`, `--deal n`: how many deals and the first; what was tuned on deals 0
   to 2 is trusted once it holds on 3 to 5. `--workers n`: 8 at most (this PC is shared: run halves, 4 each).
-- `--set "miss=0.1,keeps=12"`: a level's setting or one of `AI_HERO`'s changed for every brain.
+- `--set "miss=0.1,keeps=12"`: a level's setting or one of `AI_HERO`'s changed for every brain, one of a
+  group's by both names (`dodge.ahead=2`).
+- `--foes husk,witch,imp,brute`: the ring's foes in turn. The usual husks and voidlings mark nothing on the floor and
+  shoot nothing, so what dodging is worth in a wave is read with these: `--try dodges=false` (800 a round less for
+  the Expert ranger, 500 for the mage; in the forest's, mossback,sporecaller,thornling,barkhulk, within the spread).
 - `--try "miss=0.1|keeps=12,tooNear=6"`: each change against the levels as they are, its gain a round and that gain's
   spread. One gain under its spread is a coin's toss: ask it of more deals.
 - `--parts hard` (`--without`, `--settings a,b`): what each of a level's settings is worth, as `aiheroes --parts`.

@@ -13,6 +13,7 @@
 // Both are played through `fx` (enemyAI.ts), so every co-op game plays them the same from the same numbers, and each
 // judges its own hero alone: hurt where `hurtPlayer` allows, rooted by its own game. A partner's copy is shown held
 // as this game sees the vine reach it.
+import { blowMarked, groundHurts } from '../combat/dangers';
 import { Node, Vec3 } from '../engine/api/index.ts';
 import { syncCrowdUnder } from '../engine/crowd';
 import { G } from '../state';
@@ -173,6 +174,7 @@ export function lavaChunk(id: number, kind: EnemyId, ox: number, oy: number, oz:
   mesh.position.copy(pos);
   G.scene.add(mesh);
   const ring = telegraph({ x: tx, z: tz }, splash, flight, LAVA.ring);
+  blowMarked(tx, tz, tx, tz, splash, flight, false);
   const thrown = keep({ what: 'lava', at: G.time, to: { x: tx, z: tz }, ring: ring.group, mesh, struck: [] });
   const by: Attacker = { foe: throwOf(id).foe, attack: 'lava' };
   const acc = { t: 0, a: 0 };
@@ -229,6 +231,7 @@ function lavaBurns(def: ThrowDef, at: Vec3, damage: number, by: Attacker, thrown
   const pos = at.clone();
   pos.y = groundHeight(pos.x, pos.z);
   lavaPool(pos, radius, life, LAVA.color);
+  groundHurts(pos.x, pos.z, pos.x, pos.z, radius, life);
   const burn: Attacker = { foe: by.foe, attack: 'burn' };
   let t = 0, next = BURN_EVERY, embers = 0;
   addEffect({
