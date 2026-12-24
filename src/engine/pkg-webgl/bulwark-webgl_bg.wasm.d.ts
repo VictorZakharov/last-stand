@@ -351,8 +351,8 @@ export const swarmsimulation_step: (a: number, b: number, c: number, d: number, 
 export const windfield_count: (a: number) => number;
 export const windfield_draw: (a: number, b: number, c: number, d: number) => void;
 export const windfield_home: (a: number, b: number, c: number, d: number, e: number) => void;
-export const __wasm_bindgen_func_elem_6923: (a: number, b: number, c: number, d: any) => void;
-export const __wasm_bindgen_func_elem_6951: (a: number, b: number, c: any, d: any) => void;
+export const __wasm_bindgen_func_elem_6925: (a: number, b: number, c: number, d: any) => void;
+export const __wasm_bindgen_func_elem_6953: (a: number, b: number, c: any, d: any) => void;
 export const __wbindgen_export: (a: number, b: number) => number;
 export const __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
 export const __wbindgen_export3: (a: number, b: number, c: number) => void;
