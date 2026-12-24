@@ -25,6 +25,7 @@ import { VERSUS_TIP } from './versus';
 import { CHAMBER, RUINS_KEY, TRIALS_QUEST, TRIALS_WAVE } from '../../data/sunkenTrials';
 import { STAKE_MOST } from '../../chess/stakes';
 import { PLAYERS } from '../../chess/villagers';
+import { TOWERS } from '../../data/watchtowers';
 
 export interface Tip { id: string; title: string; html: () => string }
 
@@ -106,6 +107,13 @@ export const TIPS_PAGES: Tip[] = [
       `The stash, the chest in your Homestead by the notice board, keeps ${RUN.stores.stash} more. A second chest stands on the porch of the hall of heroes, right of its door: the same stash, so it can be opened there without the walk back to the house. At the chest your inventory and the stash show together: <b>Shift-right-click</b> an item (or drag it across, or tap it, then Move) to move it between stores. Every item stays in the slot you put it in: moving one leaves the rest where they are, and it goes where you drop it or to the first free slot. Drag an item onto another to swap the two, in one store or across both, or onto an empty slot to move it there; drag worn gear onto a stored piece to wear that one instead, even with your inventory full; while you drag, the stores it can go to light up. Banked gear goes into your inventory; when it is full, better spoils take the places of its weakest items, which move to the stash. Only when both are full is anything discarded, the lowest by rarity, then power, and a spoil kept takes the slot of the item it replaced.`,
       'Filter both by stat to find what you need.',
       'Each hero, and each save slot, keeps its own gear, inventory, stash and records.',
+    ]),
+  },
+  {
+    id: 'towers', title: 'The watchtowers',
+    html: () => points('', [
+      `${TOWERS.length} watchtowers stand along the village's palisade, two of them by the battlegrounds' gates. <b>Take hold of the ladder</b> at a tower's foot (E or a tap), then hold up or down (W and S, or the move stick) to climb: let go to stop, turn back whenever you like. From above, a click sends you up or down it.`,
+      `An archer keeps watch on each: ${TOWERS.map((t) => t.archer).join(', ')}. Use them to talk: each knows something of the foes beyond their gate.`,
     ]),
   },
   {

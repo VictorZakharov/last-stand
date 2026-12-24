@@ -103,6 +103,8 @@ import { FENCE, STANDS_FREE, Wall } from './wall';
 import { buildPlacesSteps } from './places';
 import { WORN } from '../data/villageAnimals';
 import { GARDEN } from '../data/garden';
+import { SIGHT, VISTAS, VISTA_TREES, inSight, inVista } from '../data/vistas';
+import { TOWERS } from '../data/watchtowers';
 import { buildVillageParchments } from './parchments';
 import { CRACK, STAIR, stairHole } from '../data/sunkenTrials';
 import { groundDisk } from './groundDisk';
@@ -738,7 +740,7 @@ export function* villageSteps(scene: Node): Generator<void | PromiseLike<unknown
   stillBuilt(scene, () => buildNoticeBoard(scene, wall, M));
   // (the places of their own, world/places/: the weapons rack; before the lamps, which keep off what stands)
   const placesFrom = scene.children.length;
-  yield* buildPlacesSteps({ scene, wall, M, obstacles, updaters });
+  yield* buildPlacesSteps({ scene, wall, M, obstacles, updaters, raise: (...box) => levels.paint(...box) });
   markStill(scene, placesFrom);
   const stair = [-1, 1].map((s) => buildLamp(scene, TERRACE.x + s * LAMPS.x, LAMPS.z, M, obstacles));
   for (const { light } of stair) lights.push(light);

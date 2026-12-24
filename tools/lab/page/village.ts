@@ -603,7 +603,8 @@ async function walksAcross(lab: Lab, canary: boolean): Promise<Checked> {
   let arrived = 0;
   let counted = 0;
   const portals = VILLAGE_OBJECTS.filter((o) => o.use === 'portal');
-  const others = VILLAGE_OBJECTS.filter((o) => o.use !== 'portal');
+  // (what's up on a watchtower is come to by its ladder, never by a walk: `villagelife --only climb`)
+  const others = VILLAGE_OBJECTS.filter((o) => o.use !== 'portal' && !o.unmapped);
   for (const p of portals) {
     for (const o of others) {
       const planted = canary && caught === null;

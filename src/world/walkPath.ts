@@ -115,7 +115,10 @@ function newGrid(radius: number, up: boolean, closer = false): StandGrid {
   const most = G.arena.wall.most;
   const cell = closer ? CLOSER.cell : G.arena.room || most < SMALL.most ? SMALL.cell : CELL;
   const margin = closer ? CLOSER.margin : G.arena.room ? ROOM_MARGIN : MARGIN;
-  const n = Math.ceil((2 * most) / cell) + 2;
+  // (an odd count out of doors, whatever the place's size, so the cells' middles fall on whole and half metres: the
+  // hall of heroes' door leaves a body a gap narrower than a cell, at x -1.5, and as the village grew to an even count
+  // no middle fell in it and no walk found its way in)
+  const across = Math.ceil((2 * most) / cell) + 2, n = G.arena.room ? across : across | 1;
   const half = (n * cell) / 2;
   const open = new Uint8Array(n * n);
   const pad = radius + margin;

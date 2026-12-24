@@ -144,6 +144,12 @@ the co-op run's, not his steps, so it isn't what's judged.) What the slow guest'
 show a second's moves at once. `--canary` leaves the ticks out (its frames alone step it, each catching up its
 second), which must read as held.
 
+`coop --scenarios ladder` runs alone, in the village with no run (`node/coopLadder.mjs`, `page/coopLadder.ts`): the
+guest climbs a watchtower and comes down, and the host's copy of him must be on the ladder with him, near his own
+height, never jumping, on the platform after and off the ladder on the ground. Then the ladder is held: the guest stops and turns back half way, the host takes hold
+under him and the two climb at each other (never nearer than 1.9 m, feet to feet), and the guest leaves the room
+from the ladder and joins it again, meeting the host on it. Its canary leaves the ladder unheard.
+
 `coop --scenarios seats` runs alone, in the village with no run (`node/coopSeats.mjs`, `page/coopSeats.ts`): a seat a
 partner sits on can't be used (`seatTaken` in `world/seats.ts`; from the owner, "need to check if another player is
 already sitting, if yes, then cannot use an object", "it should work in coop ofc (in village)"). The guest sits on one
