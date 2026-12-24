@@ -164,12 +164,13 @@ export function inRiver(x: number, z: number, pad = 0): boolean {
 
 // --- what crosses the river -----------------------------------------------------------------------------------------
 
-/** The plank footbridge to the farm: its middle, half its length and width, which way it goes and how high its
+/** The plank footbridge to the farm: its middle, half its length and width (under a metre a side, a clicked walk found
+ *  no way on: the walk's grid had no cell between the rails), which way it goes and how high its
  *  planks lie at its ends and rise to in its middle (m). */
 export const FOOTBRIDGE = (() => {
   const near = riverLine.reduce((a, b) => (Math.abs(b[1] + 14.4) < Math.abs(a[1] + 14.4) ? b : a));
   const k = riverLine.indexOf(near), [ax, az] = riverLine[k - 3], [bx, bz] = riverLine[k + 3], long = Math.hypot(bx - ax, bz - az);
-  return { x: near[0], z: near[1], way: [-(bz - az) / long, (bx - ax) / long] as Spot, half: 2.7, wide: 0.86, low: 0.1, rise: 0.22 };
+  return { x: near[0], z: near[1], way: [-(bz - az) / long, (bx - ax) / long] as Spot, half: 2.7, wide: 1.12, low: 0.1, rise: 0.22 };
 })();
 
 /** the bridge's deck `along` m from its middle */
