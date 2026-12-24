@@ -309,6 +309,28 @@ test('a scene seen on one device is seen on the other', async () => {
   assert.match(b.disk.get('last-stand.discovered'), /ruins/);
 });
 
+test('scenes seen on both devices since they last synced are joined, and the join goes up at once', async () => {
+  await serve();
+  const a = await withCloudSave();
+  const b = await another(a);
+  b.as().seeIntro('crypt');
+  await b.sync();
+  a.as().seeIntro('forest');
+  a.seen.wait = null;
+  await a.sync();
+  // (the sync that sends the join is set for now, not left to the minute's check)
+  assert.ok(a.seen.wait !== null && a.seen.wait <= 0, `the next sync waits ${a.seen.wait} ms`);
+  await a.sync();
+  await b.sync();
+  for (const one of [a, b]) assert.deepEqual(['crypt', 'forest'].map((id) => one.as().introSeen(id)), [true, true]);
+  // (joined and sent, there is nothing more to go up)
+  for (const one of [a, b]) {
+    one.seen.wait = null;
+    assert.equal((await one.sync()).status, 'synced');
+    assert.equal(one.seen.wait, null);
+  }
+});
+
 // --- previews, and deleting ----------------------------------------------------------------------------------------
 test('production copied into a preview replaces the preview\'s save, and production stays as it was', async () => {
   await serve();

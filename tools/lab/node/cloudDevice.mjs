@@ -273,7 +273,7 @@ export class Device {
   async moves(act, folder, label) {
     await this.page.emulateMedia({ reducedMotion: 'no-preference' });
     try {
-      const caught = this.call('cloudMovesHeld');
+      const caught = this.call('cloudMovesHeld', await this.call('cloudPlaces'));
       await act();
       const moved = await caught;
       if (folder && moved.length) await this.film(folder, label);

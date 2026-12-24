@@ -85,7 +85,7 @@ export async function device(origin, service) {
   const jar = new Map();
   const session = new Map();
   const key = authenticator();
-  const seen = { asked: [], reloaded: [], went: '' };
+  const seen = { asked: [], reloaded: [], went: '', wait: null };
   const self = { origin, disk, jar, session, seen, game: null };
 
   /** This device's turn: the page's globals are its own. */
@@ -107,8 +107,8 @@ export async function device(origin, service) {
       history: { state: null, replaceState(_state, _title, address) { self.address = `${origin}${address}`; } },
       addEventListener() { /* no events */ }, dispatchEvent: () => true,
       StorageEvent: class { constructor(_type, told) { Object.assign(this, told); } },
-      // (the page's own timers never fire: a test asks for each sync)
-      window: Object.assign(Object.create(globalThis), { setTimeout: () => 0, setInterval: () => 0, open: () => null }),
+      // (the page's own timers never fire: a test asks for each sync, and reads how long the last one set would wait, ms)
+      window: Object.assign(Object.create(globalThis), { setTimeout: (_run, ms) => { seen.wait = ms; return 0; }, setInterval: () => 0, open: () => null }),
       // (the service runs in this process too, and asks Google itself)
       fetch: (url, init = {}) => (new URL(url).host === SERVICE
         ? realFetch(service() + new URL(url).pathname, { ...init, headers: { ...init.headers, origin } })

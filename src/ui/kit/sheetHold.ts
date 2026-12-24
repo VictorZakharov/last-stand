@@ -6,7 +6,7 @@
 // guideSwitch`). So the elements replaced stay drawn where they stood, and the new ones are drawn at nothing (their
 // words painted all the same, `keepsTexts`) until nothing is left to paint or lay out; then one frame swaps them.
 import type { Panel } from './panel';
-import type { Node } from './sheetNode';
+import { anchorsIn, type Node } from './sheetNode';
 import { laidLength, relaidLength, type PanelLook, type PanelStyle } from '../../engine/ui';
 
 /** the most frames a rewrite is held: a page held longer shows as it comes, never late */
@@ -113,8 +113,10 @@ export function standStill(node: Node, kids: Node[], scale: number): Panel[] {
   for (const kid of kids) {
     const box = kid.panel.rect();
     kid.anchor?.remove();
+    // (a menu lifted out from inside it stands on the whole screen already: taken away with it)
+    const lifted = kid.kids.flatMap(anchorsIn);
     if (!box) {
-      kid.panel.remove();
+      for (const panel of [kid.panel, ...lifted]) panel.remove();
       continue;
     }
     kid.panel.style({
@@ -125,7 +127,7 @@ export function standStill(node: Node, kids: Node[], scale: number): Panel[] {
       height: relaidLength(box.h, scale),
       margin: 0,
     });
-    kept.push(kid.panel);
+    kept.push(kid.panel, ...lifted);
   }
   return kept;
 }

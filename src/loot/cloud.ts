@@ -732,6 +732,8 @@ interface Round {
   downloaded: boolean;
   /** a part changed here left for later: more writes than the service allows now */
   waited: boolean;
+  /** the settings come down keep something of this device's, still to go up */
+  joined: boolean;
   /** a part this browser wouldn't store */
   refused: boolean;
 }
@@ -762,7 +764,7 @@ async function syncParts(state: Kept): Promise<boolean> {
     setStatus('unlinked', 'The cloud save was deleted from another device: slot 1 stays here as a local save.');
     return false;
   }
-  const round: Round = { conflicts: [], heroes: [], downloaded: false, waited: false, refused: false };
+  const round: Round = { conflicts: [], heroes: [], downloaded: false, waited: false, joined: false, refused: false };
   const failed: { name: string; error: Error }[] = [];
   let stopped: unknown = null;
   for (const name of partNames()) {
@@ -777,7 +779,7 @@ async function syncParts(state: Kept): Promise<boolean> {
     }
   }
   if (round.downloaded) hooks?.reloaded(round.heroes);
-  if (round.waited) syncAt(Date.now());
+  if (round.waited || round.joined) syncAt(Date.now());
   // (stopped, the heroes after it weren't weighed: what was asked stands till the next sync weighs them all)
   if (!stopped) {
     pending = round.conflicts;
@@ -864,6 +866,9 @@ async function syncPart(state: Kept, name: string, cloud: api.PartInfo | undefin
     }
     agreed(state, name, theirs.version, cloudValue);
     round.downloaded = true;
+    // (what this device keeps over the cloud's, a setting the cloud never had or a scene seen here, goes up in a sync
+    // of its own at once: it waited for the minute's check, and a page closed before it never sent it)
+    if (canon(localPart(name)) !== canon(cloudValue)) round.joined = true;
     return;
   }
   round.conflicts.push({ classId: name.slice(HERO.length), here, cloud: cloudValue, base: base?.value ?? {},

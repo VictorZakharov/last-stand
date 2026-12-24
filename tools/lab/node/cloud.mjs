@@ -75,6 +75,8 @@ const VOLUMES = 'last-stand-volume';
 const MUSIC_SET = 0.35;
 /** a hero's stash filter, as slot 1 names it (src/ui/stashFilter.ts) */
 const STASH_FILTER = (classId) => `last-stand.stash-filter.${classId}.v1`;
+/** how long a sync is held up for its start to be drawn, ms */
+const SEEN_SYNCING_MS = 1_500;
 /** how long a change is given to go up with no sync asked for (the 3 s wait and its calls; the minute's check is far
  *  past it), ms */
 const GOES_UP_MS = 12_000;
@@ -160,6 +162,8 @@ async function runScenarios(run) {
     results[name] = result;
     lines.push(`${name}: ${result.problems.length ? 'FAIL' : 'ok'}`, ...result.lines.map((line) => `  ${line}`));
     problems.push(...result.problems.map((problem) => `${name}: ${problem}`));
+    // (a canary run reports its plants alone: what each scenario found is read here, a fault of its own too)
+    if (run.canary) lines.push(...result.problems.map((problem) => `  found: ${problem}`));
     if (result.problems.length && result.lines.length === 0) break;
   }
   lines.push('pictures (out/cloud):', ...run.shots.flatMap((shot) => shot.lines));
@@ -242,6 +246,9 @@ async function link(run) {
   await shoot(run, a, 'backup');
   await a.click('#cloud-dialog .dc-buttons button', 'Not now');
   await a.until((state) => !state.dialog.open, 'put the offer away');
+  // (playing slot 1 saved its hero, which goes up 3 s later and draws the bar again: a click on the bar before the kit
+  // has drawn the new one lands on nothing, with the lab's frames parked)
+  await a.until((state) => state.status === 'synced' && state.lastSync > synced.lastSync, 'synced the hero it plays');
   await a.settle();
   await accountMenu(run, problems);
   const lines = [`the saves moved: slot ${moved}`, `A's slots: ${slotsText(slots)}`, `the service holds ${kept} (${Object.keys(save).join(', ')})`];
@@ -304,12 +311,28 @@ export function slotFaults(what, played, { slot, tags, bareKey }) {
  *  as a dropdown closes (the owner: "should be possible to dismiss Account dropdown by clicking anywhere else"). */
 async function accountMenu(run, problems) {
   const { a } = run;
-  await a.click('#saves .sc-more > summary');
+  // (a click that falls as a sync draws the bar again presses a button already gone: it's clicked again, as he would)
+  for (let synced = NaN; synced !== (await a.state()).lastSync && !(await a.state()).menuOpen;) {
+    synced = (await a.state()).lastSync;
+    await a.click('#saves .sc-more > summary');
+  }
   await a.until((state) => state.menuOpen, 'opened the Account menu');
+  // (a sync draws the bar again, twice: the minute's check closed the menu while he read it)
+  await a.context.route(`${run.service.url}/saves/save`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, SEEN_SYNCING_MS));
+    await route.continue();
+  });
+  expect(problems, 'the sync seen as it ran', await a.call('cloudSyncSeen'), true);
+  await a.context.unroute(`${run.service.url}/saves/save`);
+  if (!(await a.state()).menuOpen) problems.push('the Account menu closed as a sync ran');
+  expect(problems, 'menus drawn, the Account menu open after a sync', await a.call('cloudMenusDrawn'), 1);
   await shoot(run, a, 'account-menu');
   await a.click('#saves .sv-title');
   const after = await a.state();
   if (after.menuOpen) problems.push('the Account menu stayed open after a click elsewhere');
+  // (each sync left the menu it wrote over drawn for good, dead to the pointer)
+  expect(problems, 'menus drawn, the Account menu closed', await a.call('cloudMenusDrawn'), 0);
+  await shoot(run, a, 'account-menu-closed');
 }
 
 /** The canary's drop: every copy of the mage B reads from the service loses his items, from both stores (loaded,
@@ -561,6 +584,7 @@ async function conflictOn(run, { home, away, classId, tags, fate, label, cut = f
   await away.offline(true);
   await home.call('cloudAddItem', { classId, tag: tags.home });
   await home.syncNow();
+  const stood = (await home.slots())[1][classId];
   await away.call('cloudAddItem', { classId, tag: tags.away });
   await away.click('#saves .sv-cloud .sc-sync');
   await away.until((state) => state.status === 'offline', 'went offline as its link was cut');
@@ -572,7 +596,7 @@ async function conflictOn(run, { home, away, classId, tags, fate, label, cut = f
     `was asked which ${classId} to keep`);
   if (!fate.test(asked.dialog.text)) problems.push(`the dialog never says ${fate}: "${oneLine(asked.dialog.text)}"`);
   expect(problems, `${away.name}'s slots while it asks`, slotsText(await away.slots()), before);
-  problems.push(...await writtenOver(run, home, classId));
+  problems.push(...await writtenOver(run, classId, stood));
   // hovering a Keep button lights the side it keeps, and only it (#1175; this tree alone: the older side has no
   // Keep buttons to read it off, so it keeps the plain shots)
   const litNow = async () => (await away.state()).dialog.lit ?? [];
@@ -600,11 +624,12 @@ async function conflictOn(run, { home, away, classId, tags, fate, label, cut = f
   return { asked, problems };
 }
 
-/** A problem if the service no longer holds `home`'s copy of a hero another device changed too: nobody chose yet. */
-async function writtenOver(run, home, classId) {
+/** A problem if the service no longer holds the copy of a hero another device changed too (`stood`: its items, read as
+ *  it went up; read off its device now, a sync of its own may have brought the other's down): nobody chose yet. */
+async function writtenOver(run, classId, stood) {
   const problems = [];
   const held = heroesOfSave(await run.service.readSave(run.token))[classId] ?? [];
-  expect(problems, `the service's ${classId} before anyone chose`, held.sort().join(), (await home.slots())[1][classId].sort().join());
+  expect(problems, `the service's ${classId} before anyone chose`, held.sort().join(), stood.sort().join());
   return problems;
 }
 
@@ -623,6 +648,7 @@ async function overwritten(run) {
   const known = (await service.readSave(run.token))[mage].version;
   await a.call('cloudAddItem', { classId: 'mage', tag: 'A-over' });
   await a.syncNow();
+  const stood = (await a.slots())[1].mage;
   const { version } = (await service.readSave(run.token))[mage];
   await b.context.route(`${service.url}/saves/save`, async (route) => {
     const answer = await route.fetch();
@@ -634,8 +660,12 @@ async function overwritten(run) {
     ? { headers: { ...route.request().headers(), 'x-save-base': String(version) } } : {}));
   await b.call('cloudAddItem', { classId: 'mage', tag: 'B-over' });
   await b.syncNow();
-  const problems = await writtenOver(run, a, 'mage');
-  return { lines: [`B asked: ${(await b.state()).dialog.open}`], problems };
+  const problems = await writtenOver(run, 'mage', stood);
+  const now = await b.state();
+  const held = async (device) => (await device.slots())[1].mage;
+  const stands = heroesOfSave(await service.readSave(run.token)).mage;
+  return { lines: [`B asked: ${now.dialog.open}; B: ${now.status}, ${now.pending} pending`,
+    `the service's mage: [${stands}]; A's: [${await held(a)}]; B's: [${await held(b)}]`], problems };
 }
 
 /** `conflict`: the mage on B (no slot free: its copy lost), then the warrior on A (its copy to slot 3, its first
