@@ -148,8 +148,9 @@ export const YARD_DUMMY_FACING = YARD.turn + Math.PI;
  *  its two ways out open in it (the middles of the gaps) and how wide (m). */
 export const PALISADE_LINE: readonly Spot[] = ([
   [29.5, -3], [28.5, 7], [27.5, 15.5], [24, 25.5], [14, 31.5], [2, 32], [-7, 28], [-13, 23.5], [-20.5, 19],
-  [-27.5, 8], [-26.5, -1], [-29.5, -9], [-25, -16.5], [-17.5, -21], [-11.5, -28], [-10.5, -36.5], [-1.5, -38.5], [7.5, -36.5], [9.5, -28.5],
-  [16.5, -23.5],
+  [-27.5, 8], [-26.5, -1], [-29.5, -9], [-25, -16.5], [-17.5, -21], [-10.4, -25.3], [-9.5, -33.1], [-1.4, -34.8],
+  // (round the hall's back it stands where it did as the village grew: the ruins fill the ground up to it)
+  [6.8, -33.1], [8.6, -25.8], [16.5, -23.5],
   [22, -18], [27, -10],
 ] as const).map(grown);
 export const GAP_HALF = 4.2;
@@ -230,16 +231,20 @@ function grownCottage(laid: Cottage): Cottage {
 export const COTTAGES: readonly Cottage[] = [
   RECORDS_COTTAGE,
   ...([
-  // (this one, the next but two and the house of records moved apart, each a street from the next: `GROWN`)
-  { x: -23.2, z: -6.6, facing: 0.62, size: 0.85, path: [[-21.0, -3.8], [-19.0, 0.8], [-17.8, 5.6]] },
-  { x: -16.5, z: -15.2, facing: 0.75, size: 0.7 },
-  { x: -15.6, z: 15.6, facing: Math.PI - 0.35, size: 0.9, path: [[-14.8, 12.8], [-15.6, 9.8], [-17.0, 7.0]] },
-  // (this one and the next but one moved aside for the training yard grown half again, its sides near them)
-  // (its path out past the tower at its corner: world/libraryHouse.ts)
-  { x: -7.8, z: 19.0, facing: Math.PI + 0.42, size: 1, loft: 0.3, path: [[-9.04, 15.47], [-7.19, 13.98], [-2.8, 11.6], [1.4, 7.2]] },
+  // (each a street from the next, `GROWN`; from review: "layout too cramped", with the library, the shop and the
+  // campfire within a few steps of each other south-west of the square. The library has that corner to itself now, the
+  // campfire the west green, the shop stands beside the tavern, and the cottage it took the ground of is the farm's)
+  { x: -23.2, z: -6.6, facing: 0.62, size: 0.85, path: [[-21.1, -3.8], [-18.9, 0.8], [-17.8, 5.3]] },
+  // (the farm's barn: behind the house of records it stood hard by two houses and the hall's terrace)
+  { x: 1.2, z: 27.9, facing: Math.PI - 0.25, size: 0.7 },
+  // (Odo's shop, a lane between it and the tavern: world/merchantHouse.ts)
+  { x: 24.0, z: 2.2, facing: Math.PI + 0.16, size: 0.9, path: [[23.3, -1.0], [20.6, -3.4], [17.4, -4.7]] },
+  // (the library, its door toward the square: world/libraryHouse.ts)
+  { x: -10.8, z: 18.3, facing: Math.PI - 0.53, size: 1, loft: 0.3, path: [[-9.5, 15.4], [-6.9, 11.5], [-4.3, 6.8]] },
   // (the tavern, a storey over its ground floor: world/tavernHouse.ts)
-  { x: 19.2, z: 1.4, facing: Math.PI - 0.1, size: 1, loft: 1.25, path: [[19.0, -1.2], [18.6, -4.0], [18.0, -7.2]] },
-  { x: 23.2, z: 8.4, facing: -2.3, size: 0.8, path: [[22.4, 6.4], [23.4, 1.5], [22.8, -3.6], [22.0, -7.4]] },
+  { x: 16.4, z: 2.1, facing: Math.PI - 0.1, size: 1, loft: 1.25, path: [[16.2, -0.7], [15.6, -3.2], [15.3, -4.4]] },
+  // (the farm's, by the goats' green, its path round behind the training yard)
+  { x: 8.9, z: 26.8, facing: Math.PI + 0.1, size: 0.8, path: [[8.7, 24.4], [3.4, 24.0], [-2.6, 21.6], [-3.9, 14.3]] },
   { x: 14.6, z: -17.4, facing: -0.35, size: 0.9, path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]] },
   ] as Cottage[]).map(grownCottage),
   // (last, so no house's cottage moves: the living room's wing behind the house of records)
@@ -247,7 +252,7 @@ export const COTTAGES: readonly Cottage[] = [
 ];
 
 /** the campfire's middle */
-export const CAMPFIRE: Spot = grown([-9.2, 10.4]);
+export const CAMPFIRE: Spot = grown([-21.8, 1.6]);
 /** the campfire's seat logs: where round it (rad), how far out, their radii, length, their middles' height and the
  *  seat's along them. Bedded into the ground (#756, from play: "Adjust Campfire Logs to Sit More Naturally in the
  *  Ground Instead of Appearing to Float": radii 0.26 to 0.28 on a middle 0.26 up met the ground along one line):
@@ -265,7 +270,7 @@ export interface StartSpot { name: string; at: Spot; facing: number }
  *  boring, maybe several (3-5), and pick at random"): each with something to look at beyond him. */
 export const START_SPOTS: readonly StartSpot[] = [
   { name: 'before the fountain, the hall beyond it', at: [-0.6, 7.2], facing: Math.PI },
-  { name: 'by the campfire, the cottages over it', at: [CAMPFIRE[0] + 1.4, CAMPFIRE[1] - 3.4], facing: 0 },
+  { name: 'by the campfire, the Thornwood\'s gate past it', at: [CAMPFIRE[0] + 1.4, CAMPFIRE[1] - 3.4], facing: 0 },
   { name: 'at the training yard, its dummies before him', at: yardToWorld(YARD.gateAt, -YARD.halfZ - 1.6), facing: 0 },
 ];
 /** the notice board's middle, and the way it faces (rad, about y: 0 faces +z): beside the Thornwood's road, facing it */
