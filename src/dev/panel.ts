@@ -26,7 +26,8 @@ import { cheats, flyFree, setFrozen, stepFrozen, time, type DevHooks } from './i
 import { initDevHelp } from './help';
 import { changeDevBiome } from './biome';
 import { frameCounts } from './frameCounts';
-import { markOf, panelParts, partKey, partLabel, partsNote, shownCost } from './panelParts';
+import { counted, markOf, measured, panelParts, partKey, partLabel, shownCost, togetherPart } from './panelParts';
+import { partsNote, partsSum, TOGETHER } from './partsTogether';
 import type { RarityId, Slot } from '../types';
 import './dev.scss';
 import { hasKept } from '../ui/domCache';
@@ -481,8 +482,10 @@ async function profileSpot(): Promise<void> {
     // (a part with nothing of it here isn't timed: it'd read the GPU's wander as its cost)
     const parts = panelParts();
     const empty = new Set(parts.filter((part) => part.empty).map((part) => part.name));
+    const here = parts.filter((part) => !part.empty);
+    // (all at once first: a GPU's clock that stops partway leaves out the last parts)
     const found = await profile({
-      ...panelProfile, parts: parts.filter((part) => !part.empty), cancelled: () => stopProfiling,
+      ...panelProfile, parts: [togetherPart(here), ...here], cancelled: () => stopProfiling,
       onProgress: (at) => { button.textContent = `Stop (${Math.floor((100 * at.done) / at.total)}%)`; },
     });
     const costs = new Map(found.parts.map((cost) => [partKey(cost.name), cost]));
@@ -493,7 +496,8 @@ async function profileSpot(): Promise<void> {
       ms.title = shown?.title ?? '';
       ms.classList.toggle('faint', Boolean(shown?.faint));
     });
-    note.textContent = partsNote(found.frame, found.parts);
+    const takes = here.map((part) => counted(costs.get(partKey(part.name))));
+    note.textContent = partsNote(found.frame, partsSum(found.frame, takes, measured(costs.get(TOGETHER))));
     note.dataset.frame = String(found.frame);
   } catch (error) {
     if (!(error instanceof ProfileCancelled)) throw error;

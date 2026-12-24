@@ -8,6 +8,7 @@ import { frameParts, type ScenePart } from '../perf/sceneParts';
 import { costKnown } from '../perf/profileReport';
 import type { PartCost } from '../perf/profiler';
 import { setMarkedShown, type Mark } from './marked';
+import { allAtOnce, TOGETHER, type Measured } from './partsTogether';
 
 /** A part's name without the count it's given (`the particles (3)`), which changes as the scene does. */
 export const partKey = (name: string): string => name.replace(/ \(\d+\)$/, '');
@@ -16,9 +17,12 @@ export const partKey = (name: string): string => name.replace(/ \(\d+\)$/, '');
  *  lab name it as before), its label, and the profiler's parts it takes out together, or the mark it hides. */
 interface Checkbox { key: string; label: string; parts?: string[]; mark?: Mark }
 
+/** the key of Full resolution, the one checkbox that takes nothing out of the scene: it draws it at half its pixels */
+const FULL_RESOLUTION = 'half the scene\'s pixels';
+
 /** the panel's parts, in its order (two to a row) */
 const PANEL_PARTS: Checkbox[] = [
-  { key: 'half the scene\'s pixels', label: 'Full resolution', parts: ['half the scene\'s pixels'] },
+  { key: FULL_RESOLUTION, label: 'Full resolution', parts: [FULL_RESOLUTION] },
   { key: 'the point lights and the lamps', label: 'Point lights', parts: ['the point lights and the lamps'] },
   {
     key: 'the shadows', label: 'Shadows',
@@ -53,16 +57,7 @@ const holdsNone = (part: ScenePart): boolean => / \(0\)$/.test(part.name);
 
 /** One checkbox's part: its profiler's parts changed together, each put back as it found it (`restore`). */
 function joined(key: string, parts: ScenePart[]): PanelPart {
-  return {
-    name: key,
-    empty: parts.every(holdsNone),
-    change: (on) => {
-      for (const part of parts) part.change(on);
-    },
-    restore: () => {
-      for (const part of parts) (part.restore ?? (() => part.change(true)))();
-    },
-  };
+  return { ...allAtOnce(key, parts), empty: parts.every(holdsNone) };
 }
 
 /** The parts the panel takes out and times, in its order, as the scene stands now: a checkbox whose parts the
@@ -97,24 +92,18 @@ export function shownCost(cost: PartCost): { text: string; title: string; faint:
   return { text: '≈0', title: `${title}, ${why}`, faint: true };
 }
 
-/** What the panel's parts add up to against the frame they were timed in (#922, from play: "on profiling here, the
- *  numbers dont add up"): the parts told apart from nothing summed (≈0 counts none: its time is the GPU's wander),
- *  and the frame's time no checkbox takes out, never under 0. The parts are things drawn, none inside another, so
- *  each counts once. */
-export function partsAddUp(frame: number, costs: PartCost[]): { sum: number; rest: number } {
-  let sum = 0;
-  for (const cost of costs) {
-    const takes = cost.on - cost.off;
-    if (costKnown(cost) && takes > 0) sum += takes;
-  }
-  return { sum, rest: Math.max(0, frame - sum) };
+/** What a part takes (ms) as the panel's note adds it up: nothing where it's shown `≈0` (its time is the GPU's
+ *  wander) or wasn't timed. */
+export function counted(cost?: PartCost): number {
+  if (!cost || cost.lost || !costKnown(cost)) return 0;
+  return Math.max(0, cost.on - cost.off);
 }
 
-/** The panel's note under its parts: the frame and the clock it's by, what the parts add up to, the rest. */
-export function partsNote(frame: number, costs: PartCost[]): string {
-  const { sum, rest } = partsAddUp(frame, costs);
-  return `The frame here: ${frame.toFixed(1)} ms, drawn again and again with its GPU's work waited out (not the live `
-    + `CPU and GPU above). Beside each part, the frame with it less without; ≈0 where it can't be told apart from `
-    + `nothing (its ± in its tooltip). The parts add up to ${sum.toFixed(1)} ms of it; the rest, ${rest.toFixed(1)} ms, `
-    + 'is what no checkbox takes out.';
-}
+/** A part's time as measured and how far it's known, none where it wasn't timed. */
+export const measured = (cost?: PartCost): Measured | undefined =>
+  (cost && !cost.lost ? { ms: cost.on - cost.off, error: cost.error ?? 0 } : undefined);
+
+/** `parts` all at once as one part, timed beside them for the rest of the frame (`partsTogether.ts`): all but Full
+ *  resolution, whose pixels are the others' own. */
+export const togetherPart = (parts: PanelPart[]): ScenePart =>
+  allAtOnce(TOGETHER, parts.filter((part) => part.name !== FULL_RESOLUTION));
