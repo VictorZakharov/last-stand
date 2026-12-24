@@ -9,6 +9,14 @@ const FILES = new WeakMap();
 /** how a picture's data URL begins, with its type */
 const DATA_URL = /^data:([^,]*);base64,/;
 
+/** the folders held now, let go of as the process exits too: a run stopped midway (`lab stop`) left its gigabytes */
+const FOLDERS = new Set();
+const letGo = (dir) => {
+  FOLDERS.delete(dir);
+  rmSync(dir, { recursive: true, force: true });
+};
+process.on('exit', () => FOLDERS.forEach(letGo));
+
 /** The bytes of data URL `url`. */
 const bytesOf = (url) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 
@@ -34,6 +42,7 @@ export class PictureHold {
     if (!this.dir) {
       mkdirSync(this.root, { recursive: true });
       this.dir = mkdtempSync(join(this.root, 'pictures-'));
+      FOLDERS.add(this.dir);
     }
     const file = join(this.dir, `${this.count++}.png`);
     writeFileSync(file, bytesOf(tile.png));
@@ -50,7 +59,7 @@ export class PictureHold {
 
   /** What's still held let go of, its folder with it. */
   release() {
-    if (this.dir) rmSync(this.dir, { recursive: true, force: true });
+    if (this.dir) letGo(this.dir);
     this.dir = null;
   }
 }
