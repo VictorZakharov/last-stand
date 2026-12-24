@@ -15,6 +15,7 @@ import { sceneNote } from './sceneNote';
 import { keepBootStall, keepPlayStall, longFrameLabel } from './bootStalls';
 import { keepAwake } from './awake.ts';
 import { judge, refreshOf, slowBoot, slowReadying, type Verdict } from './detect.ts';
+import { watchHidden } from './hiddenTime.ts';
 import { STATE, type ColumnKind, type LongFrameRow, type MarkRow } from './traceFormat.ts';
 
 /** frames the ring holds (a minute at 240 frames a second and more), and the most a snapshot keeps (ms) */
@@ -89,7 +90,9 @@ let lastFrame = 0, settleUntil = 0, lastJudged = 0, refreshMs = 1000 / 60;
 const marks: { t: number; text: string }[] = [];
 const longFrames: { t: number; row: LongFrameRow }[] = [];
 const boot = { steps: [] as MarkRow[], revealMs: 0, downloadMs: 0, firstVisit: false, stalls: [] as LongFrameRow[] };
-let readyingSince = 0, wasHidden = false;
+/** when the loading bar went up, and how long the page had been hidden by then (ms) */
+let readyingSince = 0, readyingHidden = 0;
+const hiddenTime = watchHidden(document);
 const listeners: ((slow: Slow) => void)[] = [];
 let pending: Slow | null = null;
 /** when a slow boot was revealed, its trace waiting for the play after it (`BOOT_TAIL_MS`); 0: none waits */
@@ -143,8 +146,7 @@ function noteScene(now: number): void {
 }
 
 function stateBits(now: number): number {
-  const hidden = document.hidden || wasHidden;
-  wasHidden = document.hidden;
+  const hidden = hiddenTime.sinceLastFrame();
   return (G.mode === 'run' ? STATE.run : 0) | (G.run?.phase === 'fighting' ? STATE.fighting : 0)
     | (G.paused ? STATE.paused : 0) | (isWarming() ? STATE.warming : 0) | (hidden ? STATE.hidden : 0)
     | (G.menuOpen ? STATE.menu : 0) | (now < settleUntil || autoTrying() ? STATE.settling : 0) | (isReadying() ? STATE.readying : 0);
@@ -280,13 +282,16 @@ export const recorder = {
     for (const column of named.values()) column[head] = -1;
     const state = stateBits(now);
     fixed.state[head] = state;
-    if (state & STATE.readying) readyingSince ||= now;
-    else if (readyingSince) {
-      const took = now - readyingSince;
+    if (state & STATE.readying) {
+      if (!readyingSince) { readyingSince = now; readyingHidden = hiddenTime.total(); }
+    } else if (readyingSince) {
+      const took = now - readyingSince, unseen = hiddenTime.total() - readyingHidden;
       readyingSince = 0;
       const steps = readyStepsSince(now - took);
-      mark(`loading bar down after ${(took / 1000).toFixed(1)} s${barStoodSaid()}${steps && `: ${steps}`}`, now);
-      if (slowReadying(took)) found('readying', null, took);
+      const away = unseen > 0 ? `, the page hidden for ${(unseen / 1000).toFixed(1)} s of it` : '';
+      mark(`loading bar down after ${(took / 1000).toFixed(1)} s${away}${barStoodSaid()}${steps && `: ${steps}`}`, now);
+      // (judged by what the player watched of it: a bar left for another tab stands there with nobody waiting)
+      if (slowReadying(took - unseen)) found('readying', null, took - unseen);
     }
     return head;
   },

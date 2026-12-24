@@ -10,6 +10,7 @@ import { gzip, sendTrace, traceOf } from '../../../src/perf/upload';
 import { decodeTrace, type ColumnInfo } from '../../../src/perf/traceFormat';
 import { traceReport } from '../../../src/perf/traceReport';
 import { foesAhead } from './cast';
+import { hiddenGap } from './hiddenGap';
 import { quantile, timeCalls, type Timing } from './timing';
 import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine';
@@ -264,12 +265,13 @@ async function bootTail(lab: Lab, tailMs: number): Promise<{ lines: string[]; pr
 export async function recorderCost(lab: Lab, options: RecorderOptions): Promise<Report> {
   // (first, in the village the page booted into)
   const hold = await slowAskHeld(lab);
+  const away = await hiddenGap(lab);
   await lab.setup({});
   await foesAhead(lab, G.arena.biome, FOES);
   const fight = costLine('the recorder', await timedFight(lab, options.frames));
   const lines = ['the always-on performance recorder, the basic attack held into the foes, every frame drawn:', fight.line,
-    ...hold.lines];
-  const problems: string[] = [...hold.problems];
+    ...hold.lines, ...away.lines];
+  const problems: string[] = [...hold.problems, ...away.problems];
   if (fight.mean > BUDGET_MS) problems.push(`the recorder took ${fight.mean.toFixed(3)} ms a frame, over ${BUDGET_MS}`);
   await slowRenderFrame(lab);
   const trace = await traceNow(options.send, options.canary);
