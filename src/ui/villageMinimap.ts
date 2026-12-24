@@ -527,7 +527,7 @@ export function heroesStandingKey(): string {
  *  dot"). */
 function drawDots(c: CanvasRenderingContext2D, s: number, zoom: number): void {
   for (const object of VILLAGE_OBJECTS) {
-    if (object.biome) continue;
+    if (object.biome || object.unmapped) continue;
     if (object.use === 'heroes') {
       HALL.plinths.forEach((x, i) => {
         if (CLASS_IDS[i] !== G.profile.classId) dot(c, s, TERRACE.x + x, HALL.plinthZ, USED_DOT / zoom, USED);

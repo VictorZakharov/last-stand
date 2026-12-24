@@ -501,3 +501,55 @@ export class StillAsOne {
     this.meshes.push(mesh);
   }
 }
+
+/** Whether `mesh` can be laid into a figure's still copy (`stillCopySteps`): one material of its own, its vertices in
+ *  arrays. What the live merge leaves out for a hero who moves again (a caster, a part with a hook) is laid too. */
+function copyable(mesh: SkinnedMesh): boolean {
+  if (!mesh.isMesh || (mesh as unknown as InstancedMesh).isInstancedMesh || Array.isArray(mesh.material)) return false;
+  if (mesh.layers.mask === 0 || (mesh.isSkinnedMesh && !mesh.skeleton) || !mesh.geometry.attributes.normal) return false;
+  if (mesh.material.transparent) return false;
+  return Object.values(mesh.geometry.attributes).every((attribute) => attribute instanceof Attribute);
+}
+
+/**
+ * The figure under `holder` as it stands, laid into a few meshes in its own space that hold nothing of it but its
+ * materials: a statue to stand elsewhere (the watchtowers' archers, game/watchtowers.ts), the figure itself left as
+ * it was. A part a step.
+ */
+export function* stillCopySteps(holder: Node): Generator<void, Mesh[], undefined> {
+  const looks = new Map<Material, string>(), sets = new Map<string, Mesh[]>();
+  holder.updateMatrixWorld(true);
+  holder.traverse((object) => {
+    const mesh = object as SkinnedMesh;
+    if (!mesh.isMesh || !shownUnder(mesh, holder) || !copyable(mesh)) return;
+    const key = keyOf(mesh, looks), set = sets.get(key);
+    if (set) set.push(mesh);
+    else sets.set(key, [mesh]);
+  });
+  const skeleton = new Skeleton([new Bone()]), copy: Mesh[] = [];
+  for (const parts of sets.values()) {
+    yield;
+    const laying = begin(parts);
+    for (let k = 0; k < parts.length; k++) {
+      layPart(laying, k, holder);
+      yield;
+    }
+    copy.push(meshOf(laying, skeleton));
+  }
+  return copy;
+}
+
+/** Another of a still copy's meshes: the same geometry and material drawn again elsewhere. */
+export function sameStill(mesh: Mesh): Mesh {
+  let twin: Mesh;
+  if ((mesh as SkinnedMesh).isSkinnedMesh) {
+    const skinned = new SkinnedMesh(mesh.geometry, mesh.material);
+    skinned.bindMode = DetachedBindMode;
+    skinned.bind((mesh as SkinnedMesh).skeleton, new Mat4());
+    twin = skinned;
+  } else twin = new Mesh(mesh.geometry, mesh.material);
+  twin.name = mesh.name;
+  twin.layers.mask = mesh.layers.mask;
+  twin.receiveShadow = mesh.receiveShadow;
+  return twin;
+}

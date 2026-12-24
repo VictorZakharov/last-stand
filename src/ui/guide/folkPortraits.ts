@@ -5,6 +5,7 @@
 // looked off at the one he talked to; "Also add this for the other character npc's in the game ... Real picture of
 // their face, looking at camera"). One of the folk is pictured with an entry in `FOLK`: how his model is built, its
 // head and eyes, how it's posed looking at a place, and the room behind him.
+import { wearLivery } from '../../entities/models/watchLivery';
 import {
   CanvasTexture, DirectionalLight, HemisphereLight, Mat4, Mesh, Node, PerspectiveCamera, Quat, SRGBColorSpace, Vec3,
   World,
@@ -13,9 +14,16 @@ import { scholarBook, scholarSteps, type Scholar } from '../../entities/models/s
 import { odoShop, odoSteps } from '../../entities/models/merchant';
 import { keeperSteps, KEEPER_MADE } from '../../entities/models/keeper';
 import { KEEPER_PORTRAIT } from '../../data/tavern';
+import { WATCH_FACES } from '../../data/watchTalk';
+import { CLASSES } from '../../data/classes/index';
+import { modelSteps } from '../../entities/models/index';
+import { headOfPreset } from '../../entities/models/head';
+import { lookReady } from '../../game/looks';
+import { gearOf, makeItem } from '../../loot/items';
 
-/** The folk pictured: the library's Brother Hollis, Odo the merchant, Bertram the tavern's keeper. */
-export type FolkId = 'scholar' | 'odo' | 'bertram';
+/** The folk pictured: the library's Brother Hollis, Odo the merchant, Bertram the tavern's keeper, the watchtowers' two
+ *  faces (data/watchTalk.ts `WATCH_FACES`: each keeps two towers, game/watchtowers.ts). */
+export type FolkId = 'scholar' | 'odo' | 'bertram' | 'watchElder' | 'watchTracker';
 
 /** One of the folk, built for his picture: his root, his head's joint and his eyes, and his pose for a step of `dt`
  *  looking at `at` (his root's parent's frame: the picture's scene). */
@@ -37,7 +45,29 @@ export interface Folk {
 /** the room behind one of the folk: its glow's colours (inner, middle, outer) and its shelves' (a book's or a jar's) */
 interface Backdrop { glow: [string, string, string]; shelf: (x: number) => string }
 
+/** One of the watch: the ranger's model with his look, in the watch's uniform and helm, open sky and leaves behind him. */
+function watchman(preset: string): Folk {
+  return {
+    sitter() {
+      if (!lookReady('ranger', { preset, hair: null })) return null;
+      return (function* () {
+        const cls = CLASSES.ranger, model = yield* modelSteps(cls.model, headOfPreset(cls.model, preset));
+        yield;
+        const item = (slot: 'chest' | 'head', base: string) => makeItem({ slot, base, cls });
+        model.setGear?.(gearOf(cls, { chest: item('chest', 'Trailcoat'), head: item('head', 'Scout Cap') }));
+        wearLivery(model);
+        yield;
+        const eyes = eyesOf(model.root);
+        return { root: model.root, head: model.joints?.head ?? eyes[0].parent!, eyes, look: () => {} };
+      })();
+    },
+    backdrop: { glow: ['#7d94a0', '#2c4030', '#0c140c'], shelf: (x) => `rgba(40, ${80 + ((x * 11) % 60)}, 40, .14)` },
+  };
+}
+
 export const FOLK: Record<FolkId, Folk> = {
+  watchElder: watchman(WATCH_FACES.watchElder),
+  watchTracker: watchman(WATCH_FACES.watchTracker),
   // (his model built on the library's book, posed as he's talked to)
   scholar: {
     sitter() {

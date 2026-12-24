@@ -43,6 +43,7 @@ const PARTS = [
   'host-handover-1: the room handed on as its host leaves, the relay naming its heir with the leave: the heir hosts the room and its run\'s fight, the others follow it, a host no longer slot 0 (net/hostHandover.ts)',
   'houses-1: a house said by its index in ROOM_IDS, now in the order of its file in data/houses/',
   'invite-version-1: a friend\'s presence says its page\'s build, so a page that says none is of an older version (net/version.ts)',
+  'ladder-1: a hero on a watchtower\'s ladder says whose, how far up it and how fast he goes, StateMsg ld (game/watchtowers.ts)',
   'lift-1: a hero held up or thrown says how high he is, StateMsg hl (the Stag of Ash\'s toss, the Bell-Warden\'s ghosts)',
   'lobby-1: a room has no lobby of its own (the village is every game\'s): none in hello, refuse or a room\'s card',
   'odo-credit-1: inrun includes a cloud nonce, server loot keeps its unique id and odoBank confirms banked gear',
