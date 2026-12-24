@@ -77,7 +77,14 @@ async function call(method: string, path: string, init: { json?: unknown; body?:
   throw new CloudError(answer.status, typeof body === 'string' && body ? body : `HTTP ${answer.status}`, body);
 }
 
-const json = async <T>(r: Promise<Response>): Promise<T> => (await r).json() as Promise<T>;
+/** An answer's body read whole. A link dropped half way through it is no answer, as one dropped before it is: read as
+ *  it came, it failed as that part's own fault, and the lobby said the hero could not sync, not that he was offline. */
+async function whole(answer: Response): Promise<ArrayBuffer> {
+  try { return await answer.arrayBuffer(); } catch { throw new CloudError(0, 'The cloud saves server could not be reached.'); }
+}
+
+const json = async <T>(r: Promise<Response>): Promise<T> =>
+  JSON.parse(new TextDecoder().decode(await whole(await r))) as T;
 
 export interface ChessLink {
   linked: { username: string; playerId: number } | null;
@@ -207,7 +214,7 @@ export async function odo(hero: string, request: (Order & { version: number }) |
 /** A part's content and version. */
 export async function readPart(name: string): Promise<{ value: unknown; version: number; device: string; updated: number }> {
   const answer = await call('GET', `/save/${name}`);
-  const unpacked = new Response(answer.body!.pipeThrough(new DecompressionStream('gzip')));
+  const unpacked = new Response(new Blob([await whole(answer)]).stream().pipeThrough(new DecompressionStream('gzip')));
   return {
     value: await unpacked.json(), version: Number(answer.headers.get('x-save-version')),
     device: decodeURIComponent(answer.headers.get('x-save-device') ?? ''), updated: Number(answer.headers.get('x-save-updated')),
@@ -233,7 +240,7 @@ async function writePacked(name: string, packed: ArrayBuffer, base: number, devi
   const headers = { 'x-save-base': String(base), 'x-save-device': device };
   const session = token;
   const answer = await call('PUT', `/save/${name}`, { body: packed, headers, keepalive });
-  const result = await answer.json() as { version: number; odo?: Books };
+  const result = await json<{ version: number; odo?: Books }>(Promise.resolve(answer));
   if (session === token && result.odo) books = shortBooks(result.odo);
   return result.version;
 }

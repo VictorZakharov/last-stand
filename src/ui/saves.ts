@@ -20,7 +20,9 @@ import { bindTooltip, hideTooltip, itemTooltipHTML } from './tooltip';
 import { makeSkillSlot, rarityChips } from './hud';
 import { sfx } from '../core/audio';
 import { cloudTouched, linked, refreshAccount } from '../loot/cloud';
-import { CLOUD, cloudIdentityHTML, askConflicts, closeAccountMenu, closeDialog, cloudDialogOpen, initCloudSaves, renderCloudBar } from './cloudSaves';
+import {
+  CLOUD, cloudIdentityHTML, askConflicts, closeAccountMenu, closeDialog, cloudDialogOpen, initCloudSaves, offerBackup, renderCloudBar,
+} from './cloudSaves';
 import { shownBox } from './kit/press';
 import { uiScales } from './scale';
 import { idOpen, showId } from './domCache';
@@ -54,7 +56,7 @@ export function initSaves(h: SavesHooks): void {
   $('.sd-cancel', box).onclick = () => { sfx.click(); askDelete(0); };
   box.onclick = (e) => { if (e.target === box) askDelete(0); };
   window.addEventListener('resize', () => { if (savesOpen()) fades(); });
-  initCloudSaves({ render: () => { if (savesOpen()) render(); }, moveSlots });
+  initCloudSaves({ render: () => { if (savesOpen()) render(); }, moveSlots, copyLanding });
 }
 
 const typedDelete = (): boolean => $<HTMLInputElement>('#sd-input').value.trim() === 'DELETE';
@@ -69,7 +71,7 @@ export function openSaves(open: boolean): void {
   showId('saves', open);
   G.player.idle = open;
   if (!open) closeDialog();
-  if (open) { render(); askConflicts(); refreshAccount(); }
+  if (open) { render(); askConflicts(); refreshAccount(); void offerBackup(); }
 }
 
 /** The screen drawn again if it's up (the cloud changed what it shows). */
@@ -211,11 +213,10 @@ const MOVE_MS = 900;
 /** Rearranges the slots (`rearrange`) before the player's eyes: `order[i]` the slot whose save is now slot i + 1,
  *  `lost` the one pushed out (0: none). The screen is drawn anew and each pane slides from its old place to its new
  *  one (its transform alone), slot 1's rising in last with the cloud's mark; the one pushed out falls away and fades.
- *  With reduced motion the panes simply change. */
+ *  With reduced motion the panes simply change. Over once they stand in place: the caller draws the screen again
+ *  then (`act`), and drawn as they set off, it put every pane in its place at once and no move was ever seen. */
 async function moveSlots(rearrange: () => void | Promise<void>, order: number[], lost: number): Promise<void> {
-  const before = new Map<number, DOMRect>();
-  // (each pane where the engine draws it: the page's are stand-ins out of sight, `kit/press.ts`)
-  document.querySelectorAll<HTMLElement>('#saves .sv-pane').forEach((p) => before.set(Number(p.dataset.slot), shownBox(p)));
+  const at = places();
   const leaving = lost ? document.querySelector<HTMLElement>(`#saves .sv-pane[data-slot="${lost}"]`) : null;
   const ghost = leaving ? ghostOf(leaving) : null;
   await rearrange();
@@ -224,24 +225,51 @@ async function moveSlots(rearrange: () => void | Promise<void>, order: number[],
   render();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { ghost?.remove(); return; }
   sfx.click();
-  order.forEach((from, i) => {
-    const pane = document.querySelector<HTMLElement>(`#saves .sv-pane[data-slot="${i + 1}"]`);
-    const was = from ? before.get(from) : null;
-    if (!pane || !was) return;
-    const is = shownBox(pane);
-    // (a move in px of the pane's own, the panes' scale, as the sheet reads a transform)
-    const zoom = uiScales.panes;
-    const lift = i === 0 ? [{ transform: `translate(${(was.left - is.left) / zoom}px, ${(was.top - is.top) / zoom}px)` },
-      { transform: `translate(${(was.left - is.left) / zoom * 0.5}px, -24px) scale(1.03)`, offset: 0.55 },
-      { transform: 'none' }]
-      : [{ transform: `translate(${(was.left - is.left) / zoom}px, ${(was.top - is.top) / zoom}px)` }, { transform: 'none' }];
-    pane.animate(lift, { duration: MOVE_MS, easing: 'cubic-bezier(.3,.7,.2,1)', delay: i === 0 ? 120 : 0 });
-    if (i === 0) pane.querySelector('.sv-cloud-mark')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], { duration: MOVE_MS + 300 });
-  });
+  const moves = order.map((from, i) => glide(from, i + 1, at, i === 0));
+  document.querySelector('#saves .sv-pane[data-slot="1"] .sv-cloud-mark')
+    ?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }], { duration: MOVE_MS + 300 });
   if (ghost) {
     const fall = ghost.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(60px)' }], { duration: MOVE_MS, easing: 'ease-in' });
     fall.onfinish = () => ghost.remove();
   }
+  await Promise.all(moves);
+}
+
+/** Where each slot's pane stands (where the engine draws it: the page's are stand-ins out of sight, `kit/press.ts`).
+ *  Read before the screen is drawn again: a pane just made isn't drawn yet, and has no place. */
+function places(): Map<number, DOMRect> {
+  const panes = [...document.querySelectorAll<HTMLElement>('#saves .sv-pane[data-slot]')];
+  return new Map(panes.map((pane) => [Number(pane.dataset.slot), shownBox(pane)]));
+}
+
+/** Slot `to`'s pane seen coming from slot `from`'s place to its own (`at`: `places`; its transform alone), lifted on
+ *  its way if `lifted`; resolves once it's there. */
+async function glide(from: number, to: number, at: Map<number, DOMRect>, lifted: boolean): Promise<void> {
+  const pane = document.querySelector<HTMLElement>(`#saves .sv-pane[data-slot="${to}"]`);
+  const was = at.get(from), is = at.get(to);
+  if (!pane || !was || !is) return;
+  // (a move in px of the pane's own, the panes' scale, as the sheet reads a transform)
+  const zoom = uiScales.panes;
+  const x = (was.left - is.left) / zoom, y = (was.top - is.top) / zoom;
+  const start = { transform: `translate(${x}px, ${y}px)` }, end = { transform: 'none' };
+  const path = lifted ? [start, { transform: `translate(${x * 0.5}px, -24px) scale(1.03)`, offset: 0.55 }, end] : [start, end];
+  // (still at its start through the delay: it stood in its own place till it set off)
+  const move = pane.animate(path, { duration: MOVE_MS, easing: 'cubic-bezier(.3,.7,.2,1)', delay: lifted ? 120 : 0, fill: 'backwards' });
+  await move.finished.catch(() => { /* cancelled: it stands in its place */ });
+}
+
+/** The copy a choice between two won't keep, to be seen landing: asked before the choice, while the panes have their
+ *  places, it gives what moves the copy from slot 1's place to `slot`'s once the screen is drawn with it there. That
+ *  resolves, the copy in its place, to whether the screen is still up (with reduced motion, at once). */
+function copyLanding(): (slot: number) => Promise<boolean> {
+  const at = places();
+  return async (slot) => {
+    if (savesOpen() && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      sfx.click();
+      await glide(1, slot, at, true);
+    }
+    return savesOpen();
+  };
 }
 
 /** A still copy of a pane where it stands, over the screen, to fall away once its save is gone: in the screen's

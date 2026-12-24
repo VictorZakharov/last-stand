@@ -27,6 +27,9 @@ export interface CloudUiHooks {
   /** slots rearranged before the player's eyes: `order[i]` the slot whose save is now slot i + 1, `lost` the one
    *  pushed out (0: none) */
   moveSlots(rearrange: () => void | Promise<void>, order: number[], lost: number): Promise<void>;
+  /** the copy a choice won't keep, to be seen landing: asked before the choice, given its slot once the screen is drawn
+   *  after it; whether the screen is still up then */
+  copyLanding(): (slot: number) => Promise<boolean>;
 }
 
 let hooks: CloudUiHooks;
@@ -292,6 +295,28 @@ export function showGoogleLanding(landing: cloud.GoogleLanding): void {
   say(known ? GOOGLE_ERRORS[landing.reason] : 'The Google sign-in failed. Try again.');
 }
 
+/** A passkey is the account's only way in: said once, with what losing it costs, and Google offered as the second
+ *  (production alone links it). It waits for any other dialog: the screen opened again says it then. */
+export async function offerBackup(): Promise<void> {
+  if (!onProduction() || !await cloud.backupDue()) return;
+  if (!savesUp() || cloudDialogOpen() || busy) return;
+  cloud.backupTold();
+  dialogBackup();
+}
+
+/** The offer's dialog (a harness opens it too: production alone offers it). */
+export function dialogBackup(): void {
+  dialog('Add a second way in?', '<p>Your passkey is the only way into this account. <b>If you lose it and no other device is signed in, '
+    + 'your cloud save is lost for good</b>: nobody can open it again, us included.</p>'
+    + '<p>With Google linked, you can sign in with it instead. Google tells the server its account id and verified email; '
+    + 'no name or picture is kept.</p>', [
+    { label: 'Link Google', kind: 'primary', run: () => { closeDialog(); startGoogle('link'); } },
+    { label: 'Not now' },
+  ]);
+}
+
+const savesUp = (): boolean => idOpen('saves');
+
 function confirmLinkGoogle(): void {
   dialog('Link Google', '<p>Google becomes a second way into this account on last-stand.cc. Google tells the '
     + 'server its account id and verified email. Your email is shown only when you sign in with Google; no name or picture is kept.</p>', [
@@ -384,7 +409,7 @@ async function chooseCloudSave(): Promise<void> {
       sfx.click();
       const chosen = Number(el.dataset.slot);
       closeDialog();
-      void act(() => hooks.moveSlots(() => cloud.linkByUpload(chosen), cloud.uploadOrder(chosen), 0));
+      void act(() => hooks.moveSlots(() => cloud.linkByUpload(chosen), cloud.uploadOrder(chosen), 0)).then(offerBackup);
     };
   });
 }
@@ -397,7 +422,7 @@ function askDownload(cloudHeroes: string[]): void {
   dialog('Your cloud save comes to this device', `<p>Your account's cloud save (${heroes}) comes down into slot 1.${moves.length ? ` Your saves here move along: ${moves.join(', ')}.` : ''}</p>${lostText}`, [
     { label: lost ? `Overwrite slot ${lost}` : 'Bring it down', kind: lost ? 'danger' : 'primary', run: () => {
       closeDialog();
-      return act(() => hooks.moveSlots(() => cloud.linkByDownload(), order, lost));
+      return act(() => hooks.moveSlots(() => cloud.linkByDownload(), order, lost)).then(offerBackup);
     } },
     { label: 'Cancel' },
   ]);
@@ -436,8 +461,10 @@ async function settle(conflict: cloud.Conflict, keep: 'here' | 'cloud'): Promise
   closeDialog();
   const name = CLASSES[conflict.classId]?.name ?? conflict.classId;
   let trouble = '';
+  let landed = 0;
+  const land = hooks.copyLanding();
   await act(async () => {
-    try { await cloud.resolve(conflict, keep); } catch (e) { trouble = failure(e); }
+    try { landed = await cloud.resolve(conflict, keep); } catch (e) { trouble = failure(e); }
   });
   // (what went wrong is read before he is asked again: asked at once, the question covered it)
   if (trouble) {
@@ -449,7 +476,9 @@ async function settle(conflict: cloud.Conflict, keep: 'here' | 'cloud'): Promise
   }
   // (a sync that ended as this waited for it may have asked again about the hero just settled)
   if (document.querySelector('#cloud-dialog .cd-sides')) closeDialog();
-  if (cloud.pendingConflicts().length) askConflicts();
+  // (the next hero's question waits till the copy is seen in its slot; the screen left meanwhile, it asks as it opens)
+  if (landed && !await land(landed)) return;
+  if (cloud.pendingConflicts().length && !cloudDialogOpen()) askConflicts();
 }
 
 function side(title: string, device: string, when: string, p: Profile | null, base: Profile | null,

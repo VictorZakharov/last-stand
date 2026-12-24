@@ -6,7 +6,7 @@ import type { Profile } from '../types';
 const SALT = 'last-stand:profile:1058';
 
 /** cyrb53: a quick 53-bit hash of a string, as hex. */
-function hash(text: string): string {
+export function hash(text: string): string {
   let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
   for (let i = 0; i < text.length; i++) {
     const c = text.charCodeAt(i);

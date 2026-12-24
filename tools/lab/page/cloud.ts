@@ -21,6 +21,7 @@ import { SAVE_SLOTS, saveKey, saveSlot, setSaveSlot } from '../../../src/loot/sa
 import * as slotData from '../../../src/loot/slotData';
 import * as cloud from '../../../src/loot/cloud';
 import { chill, isReadying, markWarm, readyingLabel } from '../../../src/game/warm';
+import { dialogBackup } from '../../../src/ui/cloudSaves';
 import { openSaves } from '../../../src/ui/saves';
 import { matchesFilter } from '../../../src/ui/stashFilter';
 import { volumeSettings } from '../../../src/core/audio';
@@ -636,6 +637,54 @@ async function settledFrames(): Promise<void> {
     before = now;
   }
 }
+
+/** The saves moving between the slots now (src/ui/saves.ts `glide`): each pane's own move and the cloud mark's, a
+ *  falling pane's too (a stylesheet's transitions, a button's under the mouse, are none). */
+const paneMoves = (): Animation[] => [...document.querySelectorAll('#saves .sv-pane, #saves .sv-cloud-mark')]
+  .flatMap((pane) => pane.getAnimations()).filter((move) => !(move instanceof CSSTransition) && move.playState !== 'finished');
+
+/** how long the panes are given to set off after what moves them (a sync comes between), ms */
+const SET_OFF_MS = 15_000;
+/** how near a slot's place a pane sets off from it, as a share of the window's width */
+const NEAR = 0.03;
+
+/** The slots' moves, caught as they set off and held at their start: which slot's place each pane comes from
+ *  (`2 from 1`), none where no pane moves in `SET_OFF_MS`. Each pane is read where it's drawn. */
+export async function cloudMovesHeld(): Promise<string[]> {
+  const places = [1, 2, 3].map((slot) => boxOf(document.querySelector(`#saves .sv-pane[data-slot="${slot}"]`)!).left);
+  for (let waited = 0; waited < SET_OFF_MS && !paneMoves().length; waited += 5) await new Promise((done) => { setTimeout(done, 5); });
+  await cloudMoveTo(0);
+  return [1, 2, 3].flatMap((slot) => {
+    const pane = document.querySelector(`#saves .sv-pane[data-slot="${slot}"]`)!;
+    if (!pane.getAnimations().some((move) => paneMoves().includes(move))) return [];
+    const left = boxOf(pane).left;
+    const off = places.map((place) => Math.abs(place - left));
+    const from = off.indexOf(Math.min(...off));
+    // (a pane's width gives with what it holds: its place moves a few px as the slots are drawn again)
+    return [off[from] < innerWidth * NEAR ? `${slot} from ${from + 1}` : `${slot} from ${left.toFixed(0)} px`];
+  });
+}
+
+/** The held moves put `ms` in, and drawn. (Slowed to all but nothing, not paused: the kit follows a running move alone,
+ *  `animatedNow` in src/ui/kit/sheetParts.ts.) */
+export async function cloudMoveTo(ms: number): Promise<void> {
+  for (const move of paneMoves()) {
+    move.playbackRate = 1e-4;
+    move.currentTime = ms;
+  }
+  await cloudFrames();
+}
+
+/** The held moves let end. */
+export function cloudMovesEnd(): void {
+  for (const move of paneMoves()) {
+    move.playbackRate = 1;
+    move.finish();
+  }
+}
+
+/** The offer of a second way into the account opened (production alone makes it, src/ui/cloudSaves.ts `offerBackup`). */
+export const cloudBackupOffer = (): void => dialogBackup();
 
 /** The bar and, if open, the dialog held to the window: each part within it and over no other. */
 export async function cloudFit(): Promise<{ lines: string[]; problems: string[] }> {

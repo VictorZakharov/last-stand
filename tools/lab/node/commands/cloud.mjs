@@ -1,5 +1,6 @@
 // `npm run lab -- cloud`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
 import { asText, problemsIn } from '../commandKit.mjs';
+import { CLOUD_SCENARIOS } from '../cloudScenarios.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab cloud`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
@@ -17,7 +18,8 @@ export default {
     + 'slots and the service\'s save read back; the bar and dialogs pictured within the window at desktops\', a '
     + 'tablet\'s and a phone\'s sizes, `out/cloud`; `--canary` has slot 2 played by '
     + 'another class, drops an item from a download, the scenes seen and the volumes from '
-    + 'the second device\'s downloads, and the cloud\'s change from the hero played after the reboot)',
+    + 'the second device\'s downloads, the cloud\'s change from the hero played after the reboot, and has a hero '
+    + 'changed on both written over with nobody asked)',
   variants: {
     '--google': 'real sign-in controls/window and lightweight callback, with local OAuth replies: no game reload, one '
       + 'nonce-bound finish, link, cancel and blocked-popup redirect; `--canary` supplies an invalid code.',
@@ -40,12 +42,15 @@ export default {
     + 'desktops\', a tablet\'s and a phone\'s sizes (out/cloud)',
   options: {
     google: { kind: 'switch', help: 'Google window sign-in/link, cancel and redirect fallback alone (local replies)' },
-    pictures: { kind: 'switch', help: 'picture the screen at each moment (=false: the checks alone)' },
+    pictures: { kind: 'switch', help: 'picture the screen at each moment, and film the saves\' moves (=false: the checks alone)' },
+    scenarios: { kind: 'list', usage: 'a,b', choices: CLOUD_SCENARIOS,
+      help: 'these alone (each builds on the ones before it: `link` stands by itself)' },
     canary: {
       kind: 'switch',
       help: 'slot 2 last played with another class, the mage\'s items dropped from the '
         + 'second device\'s download, the scenes seen and the volumes dropped from its '
-        + 'downloads, and the cloud\'s change from the hero it plays after its reboot: each caught',
+        + 'downloads, the cloud\'s change from the hero it plays after its reboot, and a hero written over with '
+        + 'nobody asked: each caught',
     },
     ...COMMON_OPTIONS,
   },
@@ -55,7 +60,8 @@ export default {
       return runGoogleWindow(side, { canary: Boolean(options.canary), pictures: options.pictures !== false });
     }
     const { runCloud } = await import('../cloud.mjs');
-    return runCloud(side, { canary: Boolean(options.canary), pictures: options.pictures !== false });
+    return runCloud(side, { canary: Boolean(options.canary), pictures: options.pictures !== false,
+      scenarios: options.scenarios });
   },
   textOf: asText,
   problemsOf: problemsIn,
