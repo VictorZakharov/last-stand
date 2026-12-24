@@ -7,6 +7,7 @@
 import { Vec3 } from './sceneApi.ts';
 import { boxOf, seenOf } from './lab';
 import { cardFault } from './toastCard';
+import { screenMaking } from './uiFlicker';
 import { CLASS_IDS } from '../../../src/data/classes/index';
 import { villageObject } from '../../../src/game/village';
 import { groundHeight } from '../../../src/world/ground';
@@ -408,6 +409,20 @@ export async function cloudFrames(count = KIT_FRAMES): Promise<void> {
   for (let frame = 0; frame < count; frame++) await parkedFrame();
 }
 
+/** the most frames a screen is given to be made (its words painted, a rewrite held till they are) */
+const MAKING_MOST = 40;
+
+/**
+ * The game's frames run until the screen is drawn as it stands: a dialog that says something new shows what it said
+ * before till its new words are painted (`treesHolding` in src/ui/kit/sheet.ts). Read three frames after, B's
+ * Overwrite button was still where the dialog before had it, 54 px under where it went, and the click missed it.
+ */
+async function screenMade(): Promise<void> {
+  await cloudFrames();
+  for (let frame = 0; frame < MAKING_MOST && screenMaking(); frame++) await parkedFrame();
+  await cloudFrames();
+}
+
 /** What `cloudBox` is asked for: the first element `selector` names, or the first of them whose words are `text`. */
 export interface Wanted { selector: string; text?: string }
 
@@ -420,7 +435,7 @@ export interface PlainBox { left: number; top: number; right: number; bottom: nu
  * clicks and taps there. Throws if it shows nothing.
  */
 export async function cloudBox(wanted: Wanted): Promise<PlainBox> {
-  await cloudFrames();
+  await screenMade();
   const element = [...document.querySelectorAll(wanted.selector)]
     .find((each) => wanted.text === undefined || each.textContent?.trim() === wanted.text);
   if (!element) throw new Error(`lab: cloud: nothing on the page is ${describeWanted(wanted)}`);
@@ -579,7 +594,7 @@ function placeText(box: DOMRect): string {
  * (a different screen each run, none of them the one changed).
  */
 async function settledFrames(): Promise<void> {
-  await cloudFrames();
+  await screenMade();
   let before = drawnBoxesNow();
   for (let frame = 0; frame < SETTLE_MOST; frame++) {
     await cloudFrames(1);
