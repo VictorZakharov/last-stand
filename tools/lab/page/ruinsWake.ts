@@ -53,12 +53,13 @@ import { keyOnPalm } from './keyOnPalm';
 import {
   heroSubject, LEAST_SEEN, shotFrame, shotFrameSaid, shotFramesCanary, shotFrameWrong, type ShotSubject, type ShotToRead,
 } from './shotFrames';
+import { LOCK_SHOT, sealCanary, sealCheck } from './sealLit';
 import { headTurns, lookRead, lookSaid, turnsSaid, turnsToward, turnsWrong } from './sceneHead';
 import { filmWake } from './ruinsWakeFilm';
 
 /** Which canary `lab ruinswake` plays, if one. */
 export type RuinsWakeCanary =
-  'dormant' | 'smooth' | 'look' | 'wait' | 'head' | 'frame' | 'stow' | 'vanish' | 'skip' | 'lead';
+  'dormant' | 'smooth' | 'look' | 'wait' | 'head' | 'frame' | 'stow' | 'vanish' | 'skip' | 'lead' | 'seal';
 /** What `lab ruinswake` is asked. */
 export interface RuinsWakeOptions {
   canary: RuinsWakeCanary | null;
@@ -446,14 +447,19 @@ async function shotRead(lab: Lab, k: number, lines: string[], problems: string[]
     [`${mid.toFixed(1)} s: ${shot.what} (${shot.song})`]);
 }
 
+/** Shot `k` read, and close on the lock the seal's light with it: before any later shot, as its light is let go once
+ *  the seal has broken. */
+async function shotReads(lab: Lab, k: number, lines: string[], problems: string[]): Promise<Pictured[]> {
+  const moments = [await shotRead(lab, k, lines, problems)];
+  if (k === LOCK_SHOT) moments.push(await sealCheck(lab, lines, problems));
+  return moments;
+}
+
 /** when he holds the key up, lifted off his palm (s on the song) */
 const KEY_HELD_UP = 4.8;
 
-/** The shots asked for alone (`--shots`), counted from 1, with the key in hand at the stair. */
-async function shotsAlone(lab: Lab, api: TrialsQuestApi, shots: readonly number[]): Promise<Report> {
-  const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
-  const none = shots.filter((shot) => !SHOTS[shot - 1]);
-  if (none.length) throw new Error(`lab: ruinswake: no shot ${none.join(', ')} (it has ${SHOTS.length})`);
+/** The waking held where he holds the key up, he at the stair with it. */
+async function keyHeldUp(lab: Lab, api: TrialsQuestApi): Promise<void> {
   api.setRuins('key');
   await atStair(lab);
   await lab.step(SETTLE);
@@ -462,10 +468,32 @@ async function shotsAlone(lab: Lab, api: TrialsQuestApi, shots: readonly number[
   // that follows it looked down the stair where in play it looks across the ruins)
   holdWake(KEY_HELD_UP);
   await lab.step(SHOT_SETTLE);
-  for (const shot of shots) moments.push(await shotRead(lab, shot - 1, lines, problems));
+}
+
+/** The waking's clock let go of, and motion back as the lab keeps it. */
+async function letGo(lab: Lab): Promise<void> {
   holdWake(null);
   await lab.step(SETTLE);
   await lab.reduceMotion(true);
+}
+
+/** The seal's canary: its light as it was, close on the lock, with the key in hand at the stair. */
+async function sealPlanted(lab: Lab, api: TrialsQuestApi): Promise<Report> {
+  const lines: string[] = [], problems: string[] = [];
+  await keyHeldUp(lab, api);
+  await sealCanary(lab, lines, problems);
+  await letGo(lab);
+  return { text: lines.join('\n'), problems, moments: [] };
+}
+
+/** The shots asked for alone (`--shots`), counted from 1, with the key in hand at the stair. */
+async function shotsAlone(lab: Lab, api: TrialsQuestApi, shots: readonly number[]): Promise<Report> {
+  const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
+  const none = shots.filter((shot) => !SHOTS[shot - 1]);
+  if (none.length) throw new Error(`lab: ruinswake: no shot ${none.join(', ')} (it has ${SHOTS.length})`);
+  await keyHeldUp(lab, api);
+  for (const shot of shots) moments.push(...await shotReads(lab, shot - 1, lines, problems));
+  await letGo(lab);
   return { text: lines.join('\n'), problems, moments };
 }
 
@@ -476,6 +504,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   const count = stair.runes.count;
   holdHour(22);
   if (options.arch) return archAlone(lab, api);
+  if (options.canary === 'seal') return sealPlanted(lab, api);
   if (options.shots) return shotsAlone(lab, api, options.shots);
   if (options.film) return filmWake(lab, () => beginForReal(lab), options.canary === 'lead', Boolean(options.stones));
   // --- dormant ---
@@ -556,7 +585,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   await smoothCheck(lab, lines, problems);
   await rubbleCheck(lab, lines, problems, moments);
   await headCheck(lab, lines, problems);
-  for (const k of SHOTS.keys()) moments.push(await shotRead(lab, k, lines, problems));
+  for (const k of SHOTS.keys()) moments.push(...await shotReads(lab, k, lines, problems));
   moments.push(...await handsClose(lab, 'ruinswake', HAND_MOMENTS, holdWake, lines, problems));
   holdWake(null);
   await lab.step(SETTLE);

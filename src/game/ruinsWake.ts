@@ -37,6 +37,7 @@ import { skipHeld, skipShown } from './sceneSkip';
 import { cueMusic, musicClock, musicReady, type MusicWanted } from '../core/music';
 import { stoneSounds } from '../core/sounds/stone';
 import { burst, col, debris, particles, smokePuff } from '../fx/particles';
+import { tunable } from '../core/tuning';
 import { flash, release, type LightSlot } from '../fx/lights';
 import { onMessages } from '../net/messages';
 import { sendTavern } from '../net/session';
@@ -155,10 +156,19 @@ const FIELD = { ring: 0.16, spin: 1.3, motes: 26 } as const;
  *  `flies` s), the runes lit and the ruins' life, the lanterns, the rubble, the door, the storm's rise, hold and fade,
  *  the portal */
 const WHEN = {
-  seal: [11.0, 12.0], breaks: 13.0, stones: { at: 15.4, step: 0.3, flies: 2.6 }, runes: [19.5, 23.0],
+  seal: [10.9, 11.6], breaks: 13.0, stones: { at: 15.4, step: 0.3, flies: 2.6 }, runes: [19.5, 23.0],
   life: [19.5, 23.5], lanterns: [20.0, 23.4], rubble: [23.7, 26.3], open: [24.0, 27.0], storm: [27.3, 28.3, 33.0, 35.5],
   portal: [30.6, 32.4],
 } as const;
+/** when the seal's last light is gone (s on the song) */
+const SEAL_GONE = WHEN.breaks + 0.6;
+/** The seal's light on the door round it: how far before the lock (m), its strength at the rune's full glow, its reach
+ *  (m), and whether it comes up with the rune (`eased` 0, the lab's: at once). Half a metre off at 9, on at once, it
+ *  turned the whole door flat teal in one frame, its carving gone and the rune lost in it (from the owner, of a clip:
+ *  "is this a bug ?"). Close to the stone it grazes the carving, which keeps its shadows */
+export const SEAL_LIGHT = tunable('sealLight', { off: 0.16, intensity: 0.6, reach: 4, eased: 1 });
+/** the burst's light as the seal breaks: how far before the lock (m), its strength and its reach (m) */
+const BREAK_LIGHT = { off: 0.5, intensity: 9, reach: 6 } as const;
 /** when the rubble floats aside (s on the song: `lab ruinswake` reads it frame by frame) */
 export const RUBBLE_SPAN = WHEN.rubble;
 /** the ruins' light through it (the frame's exposure, `liftScene`): each (s, k), eased between, from the dead ruins'
@@ -195,6 +205,8 @@ interface Waking {
   stand: { x: number; z: number }; facing: number;
   /** what's been done of its one-off moments (a burst, a light), by name */
   done: Set<string>; lights: LightSlot[];
+  /** the seal's light on the door while its rune glows, let go as that's gone (the pool's again, so not in `lights`) */
+  sealLight: LightSlot | null;
   /** the lab's: its clock held at this time (s), none: it runs */
   held: number | null;
   /** the lab's: the song's clock stood in for (`lab ruinswake`'s smoothness, its clock stepped as the browser steps
@@ -240,7 +252,7 @@ function begin(hero: Player, own: boolean): void {
   waking = {
     hero, clock: new SceneClock(), t: 0, music, still, shot: -1,
     staged: { pos: new Vec3(), look: new Vec3(), fov: 50, glide: 6 }, cam: new SceneCamera(), stand: { x: at.x, z: at.z }, facing: hero.facing,
-    done: new Set(), lights: [], held: null, fed: null, own, look: null,
+    done: new Set(), lights: [], sealLight: null, held: null, fed: null, own, look: null,
   };
   waking.cam.begin();
   // The arena ticks after the camera and arms. Have the opening shot ready for their first frame.
@@ -260,6 +272,7 @@ function finish(): void {
   G.player.seizedUntil = -1;
   G.player.inScene = false;
   for (const light of w.lights) release(light);
+  release(w.sealLight);
   w.cam.end(WAKE.back);
   showUi(true);
   waiting = true;
@@ -371,8 +384,11 @@ function turnToward(from: number, to: number, share: number): number {
   return from + way * share;
 }
 
+/** `off` m before the lock, toward the court, in the world */
+const beforeLock = (off: number, into = new Vec3()): Vec3 =>
+  world(0, FOOT + 1.55 * 0.62, BACK - 0.25 + 0.08 + 0.02 + off, into);
 /** the lock as the stair's wake has it, in the world */
-const lockAt = (into: Vec3): Vec3 => world(0, FOOT + 1.55 * 0.62, BACK - 0.25 + 0.08 + 0.02, into);
+const lockAt = (into: Vec3): Vec3 => beforeLock(0, into);
 
 const _palm = new Vec3(), _lock = new Vec3(), _mid = new Vec3(), _key = new Vec3(), _keyWorld = new Vec3();
 /** where the key hangs off his palm once lifted (the world), kept as he lowers his hand, and its yaw there */
@@ -470,6 +486,10 @@ function stonesAt(t: number): number[] {
   });
 }
 
+/** How far the seal's rune is lit at `t` (0 to 1): up as the key turns, out as it breaks. */
+const sealAt = (t: number): number =>
+  ease(t, WHEN.seal[0], WHEN.seal[1]) * (1 - ease(t, WHEN.breaks, SEAL_GONE));
+
 /** What wakes at `t`, as the stair's wake reads it. */
 export function lookAt(t: number, still: boolean, w: Waking | null = waking): WakeLook {
   const [s0, s1, s2, s3] = WHEN.storm;
@@ -481,7 +501,7 @@ export function lookAt(t: number, still: boolean, w: Waking | null = waking): Wa
     rubble: share(WHEN.rubble),
     lanterns: share(WHEN.lanterns),
     stones: stonesAt(t),
-    seal: ease(t, WHEN.seal[0], WHEN.seal[1]) * (1 - ease(t, WHEN.breaks, WHEN.breaks + 0.6)),
+    seal: sealAt(t),
     open: ease(t, WHEN.open[0], WHEN.open[1]),
     portal: ease(t, WHEN.portal[0], WHEN.portal[1]),
     storm,
@@ -586,11 +606,20 @@ function moments(w: Waking, t: number, dt: number): void {
     w.lights.push(flash({ color: 0xffd9a0, intensity: 0.45, distance: 2, life: 0.4, hold: KEY.gone.at - KEY.shown,
       follow: () => keyLightAt(_keyWorld) }));
   });
-  once('lockLight', WHEN.seal[0], () => {
-    w.lights.push(flash({ color: CHAMBER.vein, intensity: 9, distance: 6, life: 0.6, hold: WHEN.breaks + 0.6 - WHEN.seal[0],
-      pos: _lock.clone().setZ(_lock.z + 0.5) }));
+  once('sealLight', WHEN.seal[0], () => {
+    w.sealLight = flash({ color: CHAMBER.vein, intensity: 0, distance: SEAL_LIGHT.reach, life: 1, hold: WAKE.for,
+      pos: beforeLock(SEAL_LIGHT.off) });
   });
+  if (w.sealLight) {
+    w.sealLight.peak = SEAL_LIGHT.intensity * (SEAL_LIGHT.eased ? sealAt(t) : 1);
+    if (t >= SEAL_GONE) {
+      release(w.sealLight);
+      w.sealLight = null;
+    }
+  }
   once('break', WHEN.breaks, () => {
+    w.lights.push(flash({ color: CHAMBER.vein, intensity: BREAK_LIGHT.intensity, distance: BREAK_LIGHT.reach,
+      life: SEAL_GONE - WHEN.breaks, pos: beforeLock(BREAK_LIGHT.off) }));
     burst(_lock, { count: 60, color: 0xbfefff, intensity: 3, speed: 4, up: 1.4, life: 1.0, size: 0.13, gravity: 2 });
     smokePuff(_lock, { count: 8, color: 0x8a8a90, alpha: 0.35, size: 0.8, sizeEnd: 2.2, life: 1.6, rise: 0.5 });
     debris(_lock, { count: 10, color: 0x6c6a64, speed: 3 });

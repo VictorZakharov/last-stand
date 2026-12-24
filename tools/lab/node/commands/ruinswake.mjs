@@ -4,7 +4,7 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 import { filmWritten } from '../sceneFilm.mjs';
 
 /** the canaries it plays */
-const CANARIES = ['dormant', 'smooth', 'look', 'wait', 'head', 'frame', 'stow', 'vanish', 'skip', 'lead'];
+const CANARIES = ['dormant', 'smooth', 'look', 'wait', 'head', 'frame', 'stow', 'vanish', 'skip', 'lead', 'seal'];
 
 /** A film's run in lines: what each side read of it (where the key stood on screen), then the mp4s written. */
 function filmSaid(results, dir) {
@@ -36,6 +36,8 @@ export default {
     + 'The woken gate\'s arch has stone all along its ring, its third stone hidden each run as a canary (from play, '
     + '"arch is visually broken": that stone was never laid); `--arch` reads and pictures it alone, '
     + '`--shots 3,5` those shots alone, each pictured whole in a file of its own. '
+    + 'Close on the lock (shot 4), read frame by frame as the seal lights: the door\'s light rising with the rune, '
+    + 'never at once, its carving kept and the rune seen (`--canary seal` lights it as it was, all at once). '
     + '`--film` plays the waking as a player begins it, its camera on its springs, and films the key carried to the '
     + 'lock (4.5 to 13.5 s) as an mp4, the key read clear of the frame\'s edge in every frame of the shot that follows '
     + 'it; `--film --canary lead` takes the camera\'s lead on the key away, which must be caught',
