@@ -37,7 +37,9 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   Hollis's line, the key's prompt, every shot held at its middle (its index and his pose checked, then pictured, after
   `SHOT_SETTLE` frames so the last shot's particles are gone), the still cut, a real E-hold and skip, then the ruins
   alive. It reads the key and the stones by their world matrices (`drawnAt`): read by place, they passed while drawn
-  where they were built. Canaries: the ruins drawn awake while dormant, and the lock let go.
+  where they were built. `--shots 3,5` reads those shots alone, in a minute. He is held with the key up first, as the
+  key flies from where his hand held it: jumped to, shot 3 looked down the stair, where in play it looks across the
+  ruins. Canaries: the ruins drawn awake while dormant, and the lock let go.
 - `ruinsWakeFilm.ts` (`lab ruinswake --film`): the waking begun as a player begins it (E held, motion on) and
   filmed at 15 frames a second from the key lifted off his palm to its turn in the lock, its camera on its springs
   as in play (the check holds each shot, the camera put in place). The waking is fed the lab's clock (`feedWake`):
@@ -64,7 +66,18 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   nothing (`pressSkipsNothing`), then E held frame by frame (`holdToSkip`, the frame's own input laid under it),
   the prompt read as drawn (`skipPrompt`: shown, its fill), held to the hold's length. `ruinswake`, `chamberwake`,
   `trialintro`, `trialshots` and `discovery` skip through it; `ruinswake --canary skip` lets a press skip at once.
+- `sealBreak.ts`: `lab ruinswake` breaks the seal on the waking's clock (shot 5) and finds its sparks as what the
+  glowing particles add to the frame round the lock, in metres at its distance. The engine moves the particles by the
+  frames it draws, so the steps between are drawn: stepped undrawn, the whole time went by in one move. The seal
+  breaks once a waking, so it's read before the shot is held at its middle, past the sparks. `--canary sparks` drops
+  them to the village's ground, as they fell: both readings must find it.
 - `sealedDoor.ts`: `lab sealeddoor` holds E at the stair a wave short and at the wave, the say read off its label (`sealedDoorSay`: its words, box, alpha and how long it has shown, which its fade is timed by: stepped by fixed frames after the hold, the read landed past its end). The short state is read with motion reduced, as the lab's pages ask, so its say is cut at 5 s; the reached one with motion let run (`lab.reduceMotion(false)`), so it fades. The library's marker is judged by what it says, not by being on screen: from the stair its door is behind the camera. In the library the camera is turned to Hollis for his marker's picture.
+- `sealLit.ts`: `lab ruinswake` steps the waking's clock through the seal's lighting, close on the lock (shot 4), and
+  reads each frame: its lightness may move 0.02 in a thirtieth of a second at most (0.01 now, 0.14 with the old
+  light), the door keep 60% of its relief (72% now, 44% then) and the rune be 20% lighter than the stone it lies
+  on (36% now, 7.6% then). It's read before any later shot: the light is let go once the seal has broken, and read
+  after shot 5 the door passed with no light on it. How much of the frame the rune changes said nothing: 18% in either
+  light. `--canary seal` puts the old light back, and each of the three must find it.
 - `shardSpin.ts`: `lab chamberwake` reads each shard's turn as the angle between its quaternions in two frames (every axis at once), through every trick from its first frame to its last and through the waking's dance on its own song clock, and says the fastest with its shard and frame: the frame named the dance's 39 rad a second as the shards' rise off their heap, a fault the tricks' fix had nothing to do with. Its canary `spin` spins the tricks by the game's clock as round 23 did: 14 rad a second at the first trick, 62 by the sixth.
 - `stoneTurns.ts`: the Waking Stone's turns, read frame by frame for `lab trialshots --turns` (the way there and back) and `lab chamberwake` (every trick and the dance): each shard's way round the shards' middle (`SHARD_MIDDLE`, the game's own, both last frame's place and this one's read round where it stands now, or a middle that moves reads as a turn: the measure's own middle read 2.4 where the game held 2.09), its own spin, and the black hole's whirl, each the fastest with its frame and how much its speed changed in a frame, held to `STONE_TURN.most` and 0.35 rad a second a frame. No orbit is read within 1 m of the middle (a shard flying past it swings round half a turn in centimetres), nor a frame after one it didn't read (`turnsLost`: `lab.screen` steps a frame of its own, and the full `trialshots` read two frames' turn as one at each picture, 4.29 rad a second), nor the black hole's rim, which faces the eye and turns as the camera does (58 rad a second at a cut). `chamberwake` leaves a shard's own spin to `shardSpin.ts` (the dance rights each off its heap at up to 3.2 rad a second).
 - `trialBegin.ts`: a long task that falls between two frames is judged by the last frame drawn before it, which the screen shows while it runs (`lastBefore`): counted seen whenever it fell in no frame, the Deep's walk grid, made in a promise's turn between two dark frames as he's put down, read as a 226 ms task seen in one run in three. A task before the way's first frame is still seen. The foes' fewer triangles are made in the game's worker meanwhile (`asPlayed`): made on the page, as the lab has them, they were 87 of the 135 ms the guardians' frame took, which no player waits for.

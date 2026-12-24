@@ -8,22 +8,18 @@
 // fails here wherever it shows, without a check of its own. `canary` reads the budgets with every cull held off (the
 // hall's inside and outside drawn whole) and the culled frames with the hall leaving out all it may, seen or not:
 // both must fail.
-import { Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { holdHour } from '../../../src/game/clock';
-import { groundHeight } from '../../../src/world/ground';
 import * as renderer from '../../../src/core/renderer';
-import { faceCamera, viewMode, type ViewMode } from '../../../src/core/renderer';
+import { viewMode, type ViewMode } from '../../../src/core/renderer';
 import { COTTAGES, ENTRANCES, HALL, TERRACE, exitPlace, portalPlace } from '../../../src/data/village';
 import { setDoorCull } from '../../../src/world/doorways';
 import { cullNames, holdCullsOff } from '../../../src/world/culls';
 import { qualityLevel, useQuality } from '../../../src/core/quality';
 import * as shadowDetail from '../../../src/entities/models/shadowDetail';
 import { heroDetail, setHeroDetail } from '../../../src/entities/models/detail';
-import { enterRoom, leaveRoom, roomHere } from '../../../src/game/rooms';
-import { AHEAD, pipelinesReady } from '../../../src/engine/pipelinesAside';
-import { HOUSES, ROOM_IDS, insideOf, type RoomId } from '../../../src/data/houses';
+import { ROOM_IDS, insideOf, type RoomId } from '../../../src/data/houses';
 import type { QualityLevel } from '../../../src/data/quality';
 import { VILLAGE_SPOT } from './draws';
 import { changedInBoth, changedShare, countedFrame, viewBy, type Counted } from './villageHallCull';
@@ -42,14 +38,7 @@ import { drawnApart, drawnByMesh } from './drawnByMesh';
 import { drawnMeshes, unseenLines } from './drawnUnseen';
 import { holdShopClock } from '../../../src/game/decorShop';
 import { bladesListed, countSettled } from './grassCount';
-import { builtRoom } from './roomFrame';
-
-type TrialsQuest = typeof import('../../../src/game/trialsQuest');
-
-/** the Trials' quest where the commit has it (none before #1286): an A/B copies the lab's page code into the other
- *  commit's tree, and a module imported by name that the tree hasn't got stops every command loading there */
-const TRIALS_QUEST = Object.values(
-  import.meta.glob<TrialsQuest>('../../../src/game/trialsQuest.ts', { eager: true }))[0];
+import { goInto, placeAt } from './roomsEntered';
 
 /** the hours read, and the frames given to settle after a move, a turn of the hour or the culls let run again (the
  *  heroes held still are merged a slice a frame) */
@@ -57,8 +46,6 @@ const HOURS = [0, 12];
 const SETTLE = 20;
 /** the levels read besides the boot's: the one most players with a slow device settle on */
 const LOW_LEVEL: QualityLevel = 'verylow';
-/** the most frames a room's door may take to open (its warm-up's bar) */
-const DOOR_FRAMES = 600;
 /** how many times a moment is read for one that stands still before the sweep gives up */
 const STILL_TRIES = 5;
 /** how many times a stand's fewer triangles are waited for (`detailMade`) */
@@ -165,58 +152,10 @@ function readFrame(lab: Lab): { frame: Counted; counts: Budget; engine: string }
   return { frame, counts, engine: engineCounts() };
 }
 
-/** how long a room built for the sweep may wait for its pipelines (ms), as the trial's fight waits for the Deep's */
-const BUILT_PIPELINES_MOST = 15000;
-
-/** `room` built where it's built only as it's first needed (the Guardian's Deep, as a trial first needs it), and its
- *  pipelines handed over and waited for, as the trial's fight readies it (game/trialFight.ts) */
-async function builtFirst(room: RoomId): Promise<void> {
-  // (a commit before the Deep builds every room at boot, and has no way to ask: an A/B's other side)
-  const arena: Partial<typeof G.arena> = G.arena;
-  if (!arena.roomIsBuilt || arena.roomIsBuilt(room)) return;
-  await G.arena.buildRoom(room);
-  await AHEAD.handOver?.([builtRoom(room).group]);
-  await pipelinesReady(BUILT_PIPELINES_MOST);
-}
-
-/** The hero out of the room he's in, out to the village. A room reached from another (the Deep, from the chamber,
- *  `HOUSES[id].from`) is left as a run's start leaves it, quietly, and he's stood at the village's spawn: its way
- *  back is a scene on the game's clock that puts him in the chamber as it goes dark, and every stand read after the
- *  Deep was read there (the square from above read the chamber's 70 draws for the village's 185). */
-function outOfRooms(): void {
-  const here = roomHere();
-  if (!here) return;
-  if (!HOUSES[here].from) {
-    leaveRoom();
-    return;
-  }
-  leaveRoom(true, true);
-  G.player.walkTo = null;
-  G.player.place(G.player.spawn, G.player.facing);
-}
-
-/** The hero taken into `room` as the door's E takes him (out of the one he's in first), or out to the village. */
-async function goInto(lab: Lab, room: RoomId | undefined): Promise<void> {
-  if ((roomHere() ?? undefined) === room) return;
-  outOfRooms();
-  if (!room) return;
-  // (the Trials' chamber is shut till its quest opens the ruins, and its waking would seize him: taken as open and
-  // awake for this page, as the lab's other pages that go down take it, game/trialsQuest.ts)
-  TRIALS_QUEST?.openRuinsForPage();
-  TRIALS_QUEST?.wakeChamberForPage();
-  await builtFirst(room);
-  enterRoom(room);
-  for (let frame = 0; frame < DOOR_FRAMES && roomHere() !== room; frame++) await lab.step(1);
-  if (roomHere() !== room) throw new Error(`lab: village: sweep: the ${room}'s door never opened`);
-}
-
 /** The hero put on `stand`, the camera behind him, let settle. */
 export async function standOn(lab: Lab, stand: Stand): Promise<void> {
   await goInto(lab, stand.room);
-  const [x, z] = stand.at;
-  G.player.walkTo = null;
-  G.player.place(new Vec3(x, groundHeight(x, z), z), stand.facing);
-  faceCamera(stand.facing);
+  placeAt(stand.at, stand.facing);
   await lab.step(SETTLE);
 }
 

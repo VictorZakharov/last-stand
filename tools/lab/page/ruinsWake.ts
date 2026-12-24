@@ -53,12 +53,14 @@ import { keyOnPalm } from './keyOnPalm';
 import {
   heroSubject, LEAST_SEEN, shotFrame, shotFrameSaid, shotFramesCanary, shotFrameWrong, type ShotSubject, type ShotToRead,
 } from './shotFrames';
+import { BREAK_SHOT, breakCanary, breakCheck } from './sealBreak';
+import { LOCK_SHOT, sealCanary, sealCheck } from './sealLit';
 import { headTurns, lookRead, lookSaid, turnsSaid, turnsToward, turnsWrong } from './sceneHead';
 import { filmWake } from './ruinsWakeFilm';
 
 /** Which canary `lab ruinswake` plays, if one. */
 export type RuinsWakeCanary =
-  'dormant' | 'smooth' | 'look' | 'wait' | 'head' | 'frame' | 'stow' | 'vanish' | 'skip' | 'lead';
+  'dormant' | 'smooth' | 'look' | 'wait' | 'head' | 'frame' | 'stow' | 'vanish' | 'skip' | 'lead' | 'seal' | 'sparks';
 /** What `lab ruinswake` is asked. */
 export interface RuinsWakeOptions {
   canary: RuinsWakeCanary | null;
@@ -68,6 +70,8 @@ export interface RuinsWakeOptions {
   stones?: boolean;
   /** the arch of the woken gate alone, read and pictured */
   arch?: boolean;
+  /** these of the waking's shots alone, counted from 1, each held at its middle, read and pictured */
+  shots?: readonly number[] | null;
 }
 
 /** when the smoothness is read from (s on the song: the first lost stone lifting and flying home) */
@@ -421,6 +425,81 @@ async function archAlone(lab: Lab, api: TrialsQuestApi): Promise<Report> {
   return { text: lines.join('\n'), problems, moments };
 }
 
+/** Shot `k` held at its middle by the cutscene's clock: his head and its frame read, and its picture. */
+async function shotRead(lab: Lab, k: number, lines: string[], problems: string[]): Promise<Pictured> {
+  const shot = SHOTS[k];
+  const mid = (shot.at + (SHOTS[k + 1]?.at ?? WAKE.for)) / 2;
+  holdWake(mid);
+  // (a shot's particles live by the game's time: stepped a moment, those of the shot before are gone, as in play)
+  await lab.step(SHOT_SETTLE);
+  const now = wakeShown();
+  if (!now || now.shot !== k) {
+    problems.push(`at ${mid.toFixed(1)} s the cutscene shows shot ${(now?.shot ?? -2) + 1}, not ${k + 1}`);
+  }
+  if (!G.player.scenePose) problems.push(`shot ${k + 1}: the hero holds no pose`);
+  const look = lookRead(now?.lookAt ?? null);
+  lines.push(`  shot ${k + 1}: his head ${lookSaid(look)}`);
+  if (look === null || !turnsToward(look)) problems.push(`shot ${k + 1}: his head looks away from what happens`);
+  const subject = subjectOf(shot.sees);
+  const frame = shotFrame(lab, subject);
+  lines.push(`  shot ${k + 1}: ${shotFrameSaid(frame, subject)}`);
+  problems.push(...shotFrameWrong(k, frame, subject));
+  return lab.screen(`ruinswake-shot-${String(k + 1).padStart(2, '0')}`,
+    [`${mid.toFixed(1)} s: ${shot.what} (${shot.song})`]);
+}
+
+/** Shot `k` read, close on the lock the seal's light with it (before any later shot: its light is let go once the
+ *  seal has broken), and the seal's sparks before the shot it breaks in is held past them. */
+async function shotReads(lab: Lab, k: number, lines: string[], problems: string[]): Promise<Pictured[]> {
+  const moments = k === BREAK_SHOT ? [await breakCheck(lab, lines, problems)] : [];
+  moments.push(await shotRead(lab, k, lines, problems));
+  if (k === LOCK_SHOT) moments.push(await sealCheck(lab, lines, problems));
+  return moments;
+}
+
+/** when he holds the key up, lifted off his palm (s on the song) */
+const KEY_HELD_UP = 4.8;
+
+/** The waking held where he holds the key up, he at the stair with it. */
+async function keyHeldUp(lab: Lab, api: TrialsQuestApi): Promise<void> {
+  api.setRuins('key');
+  await atStair(lab);
+  await lab.step(SETTLE);
+  await lab.reduceMotion(false);
+  // (the key flies from where he held it up: a later shot held first flew it from the hand at his side, and the shot
+  // that follows it looked down the stair where in play it looks across the ruins)
+  holdWake(KEY_HELD_UP);
+  await lab.step(SHOT_SETTLE);
+}
+
+/** The waking's clock let go of, and motion back as the lab keeps it. */
+async function letGo(lab: Lab): Promise<void> {
+  holdWake(null);
+  await lab.step(SETTLE);
+  await lab.reduceMotion(true);
+}
+
+/** The seal's canaries, with the key in hand at the stair: its light as it was, close on the lock, or its sparks held
+ *  up at the village's ground as it breaks. */
+async function sealPlanted(lab: Lab, api: TrialsQuestApi, plant: typeof sealCanary): Promise<Report> {
+  const lines: string[] = [], problems: string[] = [];
+  await keyHeldUp(lab, api);
+  await plant(lab, lines, problems);
+  await letGo(lab);
+  return { text: lines.join('\n'), problems, moments: [] };
+}
+
+/** The shots asked for alone (`--shots`), counted from 1, with the key in hand at the stair. */
+async function shotsAlone(lab: Lab, api: TrialsQuestApi, shots: readonly number[]): Promise<Report> {
+  const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
+  const none = shots.filter((shot) => !SHOTS[shot - 1]);
+  if (none.length) throw new Error(`lab: ruinswake: no shot ${none.join(', ')} (it has ${SHOTS.length})`);
+  await keyHeldUp(lab, api);
+  for (const shot of shots) moments.push(...await shotReads(lab, shot - 1, lines, problems));
+  await letGo(lab);
+  return { text: lines.join('\n'), problems, moments };
+}
+
 export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Report> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   const api = quest(), stair = RUINS_WAKE.stair;
@@ -428,6 +507,9 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   const count = stair.runes.count;
   holdHour(22);
   if (options.arch) return archAlone(lab, api);
+  if (options.canary === 'seal') return sealPlanted(lab, api, sealCanary);
+  if (options.canary === 'sparks') return sealPlanted(lab, api, breakCanary);
+  if (options.shots) return shotsAlone(lab, api, options.shots);
   if (options.film) return filmWake(lab, () => beginForReal(lab), options.canary === 'lead', Boolean(options.stones));
   // --- dormant ---
   api.setRuins('dormant');
@@ -507,26 +589,7 @@ export async function ruinsWake(lab: Lab, options: RuinsWakeOptions): Promise<Re
   await smoothCheck(lab, lines, problems);
   await rubbleCheck(lab, lines, problems, moments);
   await headCheck(lab, lines, problems);
-  for (const [k, shot] of SHOTS.entries()) {
-    const end = SHOTS[k + 1]?.at ?? WAKE.for, mid = (shot.at + end) / 2;
-    holdWake(mid);
-    // (a shot's particles live by the game's time: stepped a moment, those of the shot before are gone, as in play)
-    await lab.step(SHOT_SETTLE);
-    const now = wakeShown();
-    if (!now || now.shot !== k) {
-      problems.push(`at ${mid.toFixed(1)} s the cutscene shows shot ${(now?.shot ?? -2) + 1}, not ${k + 1}`);
-    }
-    if (!G.player.scenePose) problems.push(`shot ${k + 1}: the hero holds no pose`);
-    const look = lookRead(now?.lookAt ?? null);
-    lines.push(`  shot ${k + 1}: his head ${lookSaid(look)}`);
-    if (look === null || !turnsToward(look)) problems.push(`shot ${k + 1}: his head looks away from what happens`);
-    const subject = subjectOf(shot.sees);
-    const frame = shotFrame(lab, subject);
-    lines.push(`  shot ${k + 1}: ${shotFrameSaid(frame, subject)}`);
-    problems.push(...shotFrameWrong(k, frame, subject));
-    moments.push(await lab.screen(`ruinswake-shot-${String(k + 1).padStart(2, '0')}`,
-      [`${mid.toFixed(1)} s: ${shot.what} (${shot.song})`]));
-  }
+  for (const k of SHOTS.keys()) moments.push(...await shotReads(lab, k, lines, problems));
   moments.push(...await handsClose(lab, 'ruinswake', HAND_MOMENTS, holdWake, lines, problems));
   holdWake(null);
   await lab.step(SETTLE);

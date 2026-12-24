@@ -34,6 +34,8 @@ const OPEN = 255;
 const EDGE_SHARES: number[] = [];
 /** scratch triangle corners reused by `meetMesh` */
 const CORNER_A = new Vec3(), CORNER_B = new Vec3(), CORNER_C = new Vec3();
+/** scratch: the two ends of the line a triangle meets the ground along (`SolidCells.foot`) */
+const FOOT_ENDS = [new Vec3(), new Vec3()];
 
 /** The cells, as they're filled: each the lowest solid's height over it, a byte of `SOLID_RANGE`. */
 class SolidCells {
@@ -98,14 +100,30 @@ class SolidCells {
     if (byte < this.bytes[at]) this.bytes[at] = byte;
   }
 
+  /** The line the triangle (a, b, c) meets the ground along, where it goes into it: a wall's foot, whose own edge lies
+   *  under the ground and is met by none. A wall stood at 0 has its foot a hair under it once it's turned and placed,
+   *  and the cells between its corners had only where it leaned over their next border: the shrine's side wall in the
+   *  ruins, 0.32 m up over a foot on the ground, blades up through it. */
+  foot(a: Vec3, b: Vec3, c: Vec3): void {
+    let ends = 0;
+    for (let k = 0; k < 3; k++) {
+      const from = k === 0 ? a : k === 1 ? b : c, to = k === 0 ? b : k === 1 ? c : a;
+      if (from.y < 0 === to.y < 0) continue;
+      FOOT_ENDS[ends++].lerpVectors(from, to, from.y / (from.y - to.y)).y = 0;
+    }
+    if (ends === 2) this.edge(FOOT_ENDS[0], FOOT_ENDS[1]);
+  }
+
   /** The triangle (a, b, c) over every cell it covers, at its lowest there: a plane's lowest over a cell is at a corner
-   *  of what of it the cell holds, so its edges (each in every cell it crosses) and the cells' corners inside it. */
+   *  of what of it the cell holds, so its edges (each in every cell it crosses), its foot on the ground and the cells'
+   *  corners inside it. */
   triangle(a: Vec3, b: Vec3, c: Vec3): void {
     if (Math.min(a.y, b.y, c.y) >= SOLID_RANGE || Math.max(a.y, b.y, c.y) < 0) return;
     if (!this.grows(Math.min(a.x, b.x, c.x), Math.min(a.z, b.z, c.z), Math.max(a.x, b.x, c.x), Math.max(a.z, b.z, c.z))) return;
     this.edge(a, b);
     this.edge(b, c);
     this.edge(c, a);
+    this.foot(a, b, c);
     const area = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
     // (seen edge on from above: its edges are all it covers)
     if (Math.abs(area) < 1e-9) return;

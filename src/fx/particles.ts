@@ -23,11 +23,18 @@ export interface ParticleSpawn {
   alpha?: number;
   gravity?: number;
   drag?: number;
+  /** how high the floor it falls to is, m (the village's ground and a battleground's, 0, unless it's born well under
+   *  that: it falls free then) */
+  ground?: number;
 }
+
+/** how far under the ground a particle is born under it for good (m: a burst at the ground's level scatters some a
+ *  little under it, and they lie on it), and the floor of one that falls free (m) */
+const UNDER = 0.5, NO_FLOOR = -1e4;
 
 /** The floats a particle is spawned with, as the engine reads them (Bulwark's `PARTICLE_FLOATS`, particles.wgsl's
  *  `Particle`): where it is and its life left; its velocity and its whole life; its sizes at birth and at death,
- *  its alpha, its gravity; its colour at birth and its drag; its colour at death and a float unused. */
+ *  its alpha, its gravity; its colour at birth and its drag; its colour at death and how high the floor it falls to is. */
 export const PARTICLE_FLOATS = 20;
 
 /** how many births a pool remembers (`Pool.born`): what a harness reads of where its particles are */
@@ -93,7 +100,8 @@ class Pool {
     f[at + 4] = o.vx || 0; f[at + 5] = o.vy || 0; f[at + 6] = o.vz || 0; f[at + 7] = whole;
     f[at + 8] = size; f[at + 9] = o.sizeEnd ?? size; f[at + 10] = o.alpha ?? 1; f[at + 11] = o.gravity || 0;
     f[at + 12] = c.r; f[at + 13] = c.g; f[at + 14] = c.b; f[at + 15] = o.drag || 0;
-    f[at + 16] = ce.r; f[at + 17] = ce.g; f[at + 18] = ce.b; f[at + 19] = 0;
+    f[at + 16] = ce.r; f[at + 17] = ce.g; f[at + 18] = ce.b;
+    f[at + 19] = o.ground ?? (o.y < -UNDER ? NO_FLOOR : 0);
     const born = (this.birthsCount++ % BORN_KEPT) * 4;
     this.births[born] = o.x; this.births[born + 1] = o.y; this.births[born + 2] = o.z;
     this.births[born + 3] = this.now + f[at + 3];
@@ -160,9 +168,11 @@ const thinned = (count: number): number => count <= 1 ? count : Math.max(1, Math
 export interface BurstOpts {
   count?: number; color?: ColorRepresentation; colorEnd?: ColorRepresentation | null; intensity?: number;
   speed?: number; up?: number; life?: number; size?: number; sizeEnd?: number; gravity?: number; drag?: number; spread?: number;
+  /** the floor it falls to (`ParticleSpawn.ground`) */
+  ground?: number;
 }
 
-export function burst(pos: Vec3Like, { count = 20, color = 0xffffff, colorEnd = null, intensity = 3, speed = 5, up = 2, life = 0.6, size = 0.25, sizeEnd = 0.02, gravity = 6, drag = 2, spread = 0.2 }: BurstOpts = {}): void {
+export function burst(pos: Vec3Like, { count = 20, color = 0xffffff, colorEnd = null, intensity = 3, speed = 5, up = 2, life = 0.6, size = 0.25, sizeEnd = 0.02, gravity = 6, drag = 2, spread = 0.2, ground }: BurstOpts = {}): void {
   const c = col(color, intensity), ce = colorEnd != null ? col(colorEnd, intensity * 0.5) : c.clone().multiplyScalar(0.3);
   for (let i = 0, n = thinned(count); i < n; i++) {
     const a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random() * 0.7);
@@ -170,7 +180,7 @@ export function burst(pos: Vec3Like, { count = 20, color = 0xffffff, colorEnd = 
       x: pos.x + (Math.random() - 0.5) * spread, y: pos.y + (Math.random() - 0.5) * spread, z: pos.z + (Math.random() - 0.5) * spread,
       vx: Math.cos(a) * s, vy: up * (0.3 + Math.random()), vz: Math.sin(a) * s,
       life: life * (0.5 + Math.random() * 0.7), size: size * (0.6 + Math.random() * 0.8), sizeEnd,
-      color: c, colorEnd: ce, gravity, drag,
+      color: c, colorEnd: ce, gravity, drag, ground,
     });
   }
 }
@@ -189,16 +199,20 @@ export function smokePuff(pos: Vec3Like, { count = 8, color = 0x111118, alpha = 
   }
 }
 
-export interface DebrisOpts { count?: number; color?: ColorRepresentation; speed?: number; size?: number; life?: number }
+export interface DebrisOpts {
+  count?: number; color?: ColorRepresentation; speed?: number; size?: number; life?: number;
+  /** the floor it falls to (`ParticleSpawn.ground`) */
+  ground?: number;
+}
 
-export function debris(pos: Vec3Like, { count = 10, color = 0x2a2a30, speed = 6, size = 0.18, life = 1.1 }: DebrisOpts = {}): void {
+export function debris(pos: Vec3Like, { count = 10, color = 0x2a2a30, speed = 6, size = 0.18, life = 1.1, ground }: DebrisOpts = {}): void {
   const c = col(color);
   for (let i = 0, n = thinned(count); i < n; i++) {
     const a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random() * 0.7);
     particles.smoke.spawn({
       x: pos.x, y: pos.y + 0.2, z: pos.z,
       vx: Math.cos(a) * s, vy: 3 + Math.random() * 5, vz: Math.sin(a) * s,
-      life, size: size * (0.5 + Math.random()), sizeEnd: size * 0.6, color: c, alpha: 1, gravity: 20, drag: 0.5,
+      life, size: size * (0.5 + Math.random()), sizeEnd: size * 0.6, color: c, alpha: 1, gravity: 20, drag: 0.5, ground,
     });
   }
 }

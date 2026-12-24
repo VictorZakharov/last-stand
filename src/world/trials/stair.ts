@@ -22,7 +22,9 @@ import { boxWithUV } from '../props';
 import { outcropStone } from './crack';
 import { wornBox, type WornOptions } from './worn';
 import { mulberry, TAU } from '../../util';
-import { aged, baseLines, capitalLines, copingLines, emblem, joinStone, type Moulding, moulded } from './orderStone';
+import {
+  aged, BASE_SUNK, baseLines, capitalLines, copingLines, emblem, joinStone, type Moulding, moulded,
+} from './orderStone';
 import { ruinWall } from './ruinWall';
 import { BREACHES, corners, earthBank, heapSpots, knocked, roots, standsTo } from './broken';
 import { ivyOnPier } from './centuries';
@@ -571,7 +573,8 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
   // "I want you to rework the Trials area, with the ruins"): the giants of the chamber's far wall told above ground ---
   const over = STAIR_BACK - wall / 2 - 0.02, slope = (GABLE.peak - GABLE.eaves) / (GABLE.wide / 2);
   const rake = Math.hypot(GABLE.wide / 2, GABLE.peak - GABLE.eaves) + 0.1;
-  // (one piece: its rakes and its finial rest on its wall, and nothing else does)
+  // (one piece: its rakes and its finial rest on its wall, and nothing else does; its base laid on the door's wall, not
+  // 4 cm down over its face, as a base goes into the ground, `lab masonry`)
   build(joinStone([
     ruinWall({ long: GABLE.wide, thick: wall - 0.04, seed: 41, tone: 1.02, ivy: 5, ivyFront: true,
       top: (u) => (u < GABLE.broken ? GABLE.peak : GABLE.stub),
@@ -579,7 +582,7 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
     moulded(rake * GABLE.coped, wall + 0.06, copingLines(GABLE.coping, 0.05), { seed: 46, moss: 0.9, foot: 0.01 }, OLD.parapet.wear)
       .translate((rake * GABLE.coped) / 2 - 0.08, 0, 0).rotateZ(Math.atan(slope)).translate(-GABLE.wide / 2, GABLE.eaves + 0.04, 0),
     emblem(0.27).translate(0, 0.98, wall / 2 - 0.022),
-  ]), 0, 0, over);
+  ]), 0, BASE_SUNK, over);
   yield;
   const eyes: Geometry[] = [], loose: Mesh[] = [];
   for (const [k, side] of [[0, -1], [1, 1]] as const) {

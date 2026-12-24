@@ -7,7 +7,7 @@
 // the portal, only under some angles"): round the crypt's portal, how much of its inner sheet the frame shows unchanged
 // with the sheet hidden: what draws over it from past it, what stands before it set aside. `canary` stands a plate
 // just before the sheet.
-import { Attribute, Box3, LitMaterial, Material, Mesh, Node, Raycaster, Vec3 } from './sceneApi.ts';
+import { Attribute, Box3, Geometry, LitMaterial, Material, Mesh, Node, Raycaster, Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { RUST } from '../../../src/engine';
@@ -371,6 +371,15 @@ const CAPITAL_STAND_FACING = -1.03;
 const CAPITAL_HALF = 0.33;
 const CAPITAL_STEPS = 4;
 const THROUGH_APART = 0.01;
+/** how far from the column's middle a shaft's triangles are its own (m), and the fewest pixels its shaft must change
+ *  as it's taken out, or it never left the frame */
+const OWN_SHAFT = 0.6;
+const LEAST_CHANGED = 200;
+/** the capital's sides: how far out of its middle they stand, how high it is, and how far over its foot they're read
+ *  (m: the shaft's top is open, so past these the line goes in over its rim and meets nothing of it) */
+const CAPITAL_FACE = 0.39;
+const CAPITAL_HIGH = 0.3;
+const SIDE_ROWS = [0.02, 0.04, 0.06];
 const BEHIND_COLUMN = 0.7;
 
 /** What the capital read is drawn in. */
@@ -405,11 +414,59 @@ function columnParts(): { shafts: Mesh[]; depths: Mesh[] } {
   return { shafts, depths };
 }
 
-/** Stood so that a column's capital lies at the edge of what thins round him, at how many places on its top the frame
- *  changes with the shaft under it taken out (from play, "but this is a defect, right ?": a bite of the shaft's top
- *  stood through the capital's corner). Checked on the pattern cover path (`rust.houseSmooth = 0`, Very low's
- *  `barePattern` where capitals write depth to occlude their shafts; under smooth `underLayers` blending, the shaft's
- *  ghost intentionally shows through the capital's middle, `rustColumnOver.ts`). `canary` takes the capital's depth away. */
+/** `shafts` without the one under the capital read, all else of them as it is; `null` where a mesh has none of it. The
+ *  hall's shafts are one mesh: with all of it hidden, the next column down the hall, seen past the capital, was counted
+ *  as this one's. */
+function withoutItsShaft(shafts: readonly Mesh[]): (Geometry | null)[] {
+  const corner = new Vec3();
+  return shafts.map((mesh) => {
+    const index = mesh.geometry.index!;
+    const places = mesh.geometry.getAttribute('position') as Attribute;
+    const kept: number[] = [];
+    for (let at = 0; at < index.count; at += 3) {
+      corner.fromBufferAttribute(places, index.getX(at)).applyMatrix4(mesh.matrixWorld);
+      if (Math.hypot(corner.x - TERRACE.x - HALL.columnX, corner.z - CAPITAL_Z) < OWN_SHAFT) continue;
+      kept.push(index.getX(at), index.getX(at + 1), index.getX(at + 2));
+    }
+    if (kept.length === index.count) return null;
+    const rest = mesh.geometry.clone();
+    rest.setIndex(kept);
+    return rest;
+  });
+}
+
+/** The places read on the capital's faces the eye sees: over its top, and along the foot of its two sides turned to
+ *  `eye`, through which its shaft would show. */
+function capitalPlaces(eye: Vec3): Vec3[] {
+  const x = TERRACE.x + HALL.columnX;
+  const sideX = x + Math.sign(eye.x - x) * CAPITAL_FACE;
+  const sideZ = CAPITAL_Z + Math.sign(eye.z - CAPITAL_Z) * CAPITAL_FACE;
+  const steps: number[] = [];
+  for (let step = -CAPITAL_STEPS; step <= CAPITAL_STEPS; step++) steps.push((step / CAPITAL_STEPS) * CAPITAL_HALF);
+  const places: Vec3[] = [];
+  for (const across of steps) {
+    for (const along of steps) places.push(new Vec3(x + across, CAPITAL_TOP, CAPITAL_Z + along));
+    for (const row of SIDE_ROWS) {
+      const y = CAPITAL_TOP - CAPITAL_HIGH + row;
+      places.push(new Vec3(x + across, y, sideZ), new Vec3(sideX, y, CAPITAL_Z + across));
+    }
+  }
+  return places;
+}
+
+/** How far a pixel's light differs between two frames, its three colours' mean (0..1). */
+function apartAt(pixel: number, one: Float32Array, other: Float32Array): number {
+  let apart = 0;
+  for (let part = 0; part < 3; part++) apart += Math.abs(one[pixel + part] - other[pixel + part]);
+  return apart / 3;
+}
+
+/** Stood so that a column's capital lies at the edge of what thins round him, at how many places on its top and its
+ *  near sides the frame changes with the shaft under it taken out (from play, "but this is a defect, right ?": a bite
+ *  of the shaft's top stood through the capital's corner). Checked on the pattern cover path (`rust.houseSmooth = 0`,
+ *  Very low's `barePattern` where capitals write depth to occlude their shafts; under smooth `underLayers` blending,
+ *  the shaft's ghost intentionally shows through the capital's middle, `rustColumnOver.ts`). `canary` takes the
+ *  capital's depth away. */
 async function capitalOverItsShaft(lab: Lab, canary: boolean): Promise<CapitalRead> {
   await standAt(lab, TERRACE.x, CAPITAL_STAND_Z, CAPITAL_STAND_FACING);
   const { shafts } = columnParts();
@@ -426,25 +483,30 @@ async function capitalOverItsShaft(lab: Lab, canary: boolean): Promise<CapitalRe
     const shot = await lab.screen('a capital at the edge of what thins round him', []);
     const canvas = drawFrame(lab);
     const shown = canvas.pixels.slice();
-    for (const shaft of shafts) shaft.visible = false;
+    const rests = withoutItsShaft(shafts);
+    if (rests.every((rest) => rest === null)) throw new Error('lab: village: the capital read stands on no shaft');
+    const wholes = shafts.map((shaft) => shaft.geometry);
+    shafts.forEach((shaft, k) => { shaft.geometry = rests[k] ?? wholes[k]; });
+    // (drawn twice: the engine shows a change of what's drawn a frame late)
+    drawFrame(lab);
     const without = drawFrame(lab).pixels;
-    for (const shaft of shafts) shaft.visible = true;
+    shafts.forEach((shaft, k) => { shaft.geometry = wholes[k]; });
+    for (const rest of rests) rest?.dispose();
+    let changed = 0;
+    for (let pixel = 0; pixel < shown.length; pixel += 4) {
+      if (apartAt(pixel, shown, without) > THROUGH_APART) changed++;
+    }
+    if (changed < LEAST_CHANGED) {
+      throw new Error(`lab: village: its shaft taken out changed ${changed} pixels: it never left the frame`);
+    }
     let through = 0;
     let read = 0;
-    for (let a = -CAPITAL_STEPS; a <= CAPITAL_STEPS; a++) {
-      for (let b = -CAPITAL_STEPS; b <= CAPITAL_STEPS; b++) {
-        const across = (a / CAPITAL_STEPS) * CAPITAL_HALF;
-        const along = (b / CAPITAL_STEPS) * CAPITAL_HALF;
-        const place = new Vec3(TERRACE.x + HALL.columnX + across, CAPITAL_TOP, CAPITAL_Z + along);
-        const pixel = pixelOf(place, canvas.width, canvas.height);
-        if (pixel === null) continue;
-        read++;
-        let apart = 0;
-        for (let part = 0; part < 3; part++) apart += Math.abs(shown[pixel + part] - without[pixel + part]);
-        if (apart / 3 > THROUGH_APART) through++;
-      }
+    for (const place of capitalPlaces(G.camera.position)) {
+      const pixel = pixelOf(place, canvas.width, canvas.height);
+      if (pixel === null) continue;
+      read++;
+      if (apartAt(pixel, shown, without) > THROUGH_APART) through++;
     }
-    if (read === 0) throw new Error('lab: village: the capital is out of the frame');
     return { through, read, shot };
   } finally {
     capital.depthWrite = true;

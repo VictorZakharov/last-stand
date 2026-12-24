@@ -375,17 +375,16 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   and every two texts overlapped. A line in another's element (a button's key) is `inside` it, never over it.
 - `throws.ts`: the vine's shot lets the bow go `SHOT.loosedAfter` frames into the hold, drawn as far as it is: held for its whole draw and the quiver's fetch from the throw, the arrow left a frame after the vine let him go (on main too). Its dash canary is planted on `Player.prototype`: on the hero the command began with, it went unseen once each case's set-up built him afresh (#852), on main too.
 - `tooltips.ts`, `hits.ts`: what is set on the hero before a cast is set on the hero the cast's own set-up builds (`castAt`'s `prepare`): a set-up builds him afresh (#852), and the modifiers set before `castAt` were gone by the cast, so every hit was dealt at his own stats under figures read with the modifiers, and every class failed (the ranger's crit "35%, the hero's 8%"). A given skill's figure is read on that hero too, before the canary's raise: read on the one before, the last cast's raise was in the figure already and the raised Health went unseen (the warrior's ward alone caught it). A wall is read as it rises (`watchingWalls`; a plant is asked again only until it says it's planted), and Hedgeward is cast with its foes beyond its reach (`CLEAR_OF` in `hits.ts`, out of `death`'s `STANDS`, which `death` casts): stood 2 m out, on every spot it could rise, it was refused and read a wall of none.
-- `tour.ts`: `lab tour`, the game at 20 fixed stands as the player sees them (the square, the campfire, the hall
-  from above, inside and after hero selection, every cottage's door, every house's room, each biome), held to another
-  commit's pictures by `--ab=<commit>` (`463b90dfc` is the last drawn by three). Under three's removal the hall's
-  floor, columns and dais stood at the world's middle, and no check pictured the hall from above. Each stand's frame
-  is drawn twice at one moment (`drawFrame`), the eye's adaptation held, and the two held to each other: held by
-  `G.paused` instead, a stand over the shoulder showed the pause menu. A door's stand is set up once and then turned:
-  `inVillage` again left a run already left, its Escape opening the lobby's pause menu. A module an A/B's other
-  commit hasn't got (the engine's API) isn't imported here. `--canary` hides the hero for the second draw. A room's
-  stand is named by its room where its house has two (`roomName`), and every stand's name is checked to be its own
-  (`oneEach` throws on two alike): since #1076 the Homestead's Hall of Records and living room were both "the
-  Homestead's room from above", one picture written over the other, and `--only "Records"` found none (#1274).
+- `tour.ts`, `roomsEntered.ts`: `lab tour`, the game at fixed stands as the player sees them (from above, at doors,
+  in every house's room, at the chess tables, the yard, the sunken stair, each biome), held to another commit's
+  pictures by `--ab=<commit>` (`463b90dfc` is the last drawn by three). Each stand's frame is drawn twice at one
+  moment (`drawFrame`), the eye's adaptation held, and the two held to each other: held by `G.paused` instead, a
+  stand over the shoulder showed the pause menu. A door's stand is set up once and then turned: `inVillage` again
+  left a run already left, its Escape opening the lobby's pause menu. A room is gone into by `goInto`, which throws
+  where the way is refused: the Stone Chamber's crack is shut till Hollis's quest, and its two stands pictured the
+  square under its name (the tour opens it, `lockRoom`). A module an A/B's other commit hasn't got isn't imported
+  here. `--canary` hides the hero for the second draw and shuts the tavern's door. Every stand's name is its own
+  (`oneEach`): the Homestead's two rooms once wrote one picture over the other (#1274).
 - `trail.ts`: the trail is read with the engine's bloom out (`TUNE.bloom` 0): the game's `holdBloom` holds three's
   passes alone, and the trail was read with its glow.
 - `twins.ts`: the compiles' canary is a material of a blending, side and depth none else has together (as `compiles`'s):
