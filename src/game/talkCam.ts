@@ -30,8 +30,8 @@ const IN_THE_WAY = 0.9;
 /** the share of the flight past which he's left out of it wherever he stands: the shot may be across him */
 const PAST_HIM = 0.55;
 /** one who walks about his work (Odo, Bertram) is followed once he's this far from where his shot has him (m), as he
- *  comes to a stand, the camera turned after him this fast (`damp`'s rate) */
-const FOLLOW = { slack: 0.25, rate: 5 };
+ *  comes to a stand, the camera turned after him this fast (`damp`'s rate); `close`, on an upright screen, which his face fills */
+const FOLLOW = { slack: 0.25, close: 0.04, rate: 5 };
 /** one talked to away from his place (Hollis at his shelves, Bertram sweeping): seen from this far before him, this far to his side, the
  *  eye and what it looks at this high (m) */
 const AWAY = { far: 1.75, side: 0.35, eye: 1.62, at: 1.4 };
@@ -120,7 +120,8 @@ function follow(dt: number | null): boolean {
   const root = framed && walkerOf(framed.him);
   const [x, , z] = framed?.shot.face ?? [0, 0, 0];
   const dx = root ? root.position.x - x : 0, dz = root ? root.position.z - z : 0;
-  const off = Math.hypot(dx, dz), share = off > FOLLOW.slack ? 1 - FOLLOW.slack / off : 0;
+  const off = Math.hypot(dx, dz), slack = innerWidth < innerHeight ? FOLLOW.close : FOLLOW.slack;
+  const share = off > slack ? 1 - slack / off : 0;
   const by = dt === null ? 1 : 1 - Math.exp(-FOLLOW.rate * dt);
   const mx = (dx * share - strayed.x) * by, mz = (dz * share - strayed.z) * by;
   strayed.x += mx;

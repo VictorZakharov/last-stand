@@ -4,6 +4,7 @@
 // code (`game/talkCam.ts`), what he says the game's (`data/talk.ts`), for a hero as `scenes.ts` has him.
 // (first: it and the labels' layer import each other, and only this way round is either made in time)
 import '../../src/ui/overlay/glyphs';
+import { TALK_SHOTS } from '../../src/data/talkShots';
 import { HemisphereLight, Vec3, World, type Node } from '../../src/engine/api/index.ts';
 import { particles } from '../../src/fx/particles';
 import { updateLights } from '../../src/fx/lights';
@@ -43,10 +44,9 @@ const STILL = 4;
 /** the frames he's given to settle at his work before he's talked to, and those of the talk run before its picture, the
  *  camera there and the screen come in: neither drawn */
 const SETTLES = 90;
-const WALKS = 420;
 const COMES_IN = 110;
 /** the frames he's given to get to work away from his place */
-const WORKS = 420;
+const WORKS = 2400;
 const LINGERS = 60;
 /** how far down his shop its door is (m, the room's own z) */
 const BY_DOOR = 3;
@@ -55,6 +55,8 @@ const ACROSS = 1.75;
 const BESIDE = 1.6;
 /** met away from his place: how far he may go on as he stops (m), how far off the camera he may face (rad), how high
  *  his face is (m) and how far from the picture's middle it may be (of half of it) */
+const AWAY_BY = 0.9;
+const AT_HOME = 0.3;
 const STAYS_WITHIN = 0.6;
 const FACES_WITHIN = 0.6;
 const FACE_HIGH = 1.6;
@@ -101,7 +103,7 @@ async function boot(): Promise<void> {
   const [x, z] = him.stand;
   G.player.place(room.group.localToWorld(new Vec3(x, 0, z)), Math.atan2(him.at[0] - x, him.at[1] - z));
   // (a hero at his counter calls Odo to it before the picture: he walks there from wherever he works)
-  for (let k = 0; k < (id === 'merchant' ? WALKS : SETTLES); k++) run();
+  for (let k = 0; k < SETTLES; k++) run();
 }
 
 /** A frame of the room and the camera, not drawn. */
@@ -177,11 +179,25 @@ function talks(id: string | null): void {
   else if (id === 'keeper' && (!mugs || mugs.done)) mugs = talkMugs(room.group, false);
 }
 
+/** His talk's shot. */
+const shotNow = () => TALK_SHOTS[HOUSE_OBJECTS.find((o) => o.room === G.arena.room && SPEAKERS[o.id])!.id];
+
 /** The one the room is for, his root in it. */
 const bodyOf = (): Node => (room.odo?.()?.root ?? room.keeper?.()?.root ?? room.folk?.()?.root)!;
 
 /** Where he stands on his room's floor. */
 const placeOf = (): Vec3 => room.group.worldToLocal(bodyOf().getWorldPosition(new Vec3()));
+
+/** How far he is from where his talk's shot has him (m). */
+function offHisPlace(): number {
+  const at = placeOf(), [x, , z] = shotNow().met;
+  return Math.hypot(at.x - x, at.z - z);
+}
+
+/** Frames run till `there`, as many as he may take. */
+function runTill(there: () => boolean): void {
+  for (let k = 0; k < WORKS && !there(); k++) run();
+}
 
 /** The one talked to sent off to work away from his place, and the hero stood by him there. */
 function sendOff(): void {
@@ -195,7 +211,7 @@ function sendOff(): void {
   room.odo?.()?.life.force('dust');
   room.tavern?.()?.setTask('sweep');
   rounds?.begin('browse');
-  for (let k = 0; k < WORKS; k++) run();
+  runTill(() => offHisPlace() > AWAY_BY);
   const at = placeOf();
   if (room.odo) stand(at.x, at.z + ACROSS);
   else {
@@ -205,9 +221,22 @@ function sendOff(): void {
   metAt.copy(at);
 }
 
+/** The one talked to back at his place, the hero before him: Hollis held at his table, Bertram called to his tap. */
+function comeBack(id: string): void {
+  const him = HOUSE_OBJECTS.find((o) => o.id === id)!;
+  const [x, z] = him.stand;
+  G.player.place(room.group.localToWorld(new Vec3(x, 0, z)), Math.PI);
+  const rounds = room.rounds?.();
+  if (rounds) rounds.hold = true;
+  keeperTalk.toBar = id === 'keeper';
+  runTill(() => offHisPlace() < AT_HOME);
+  keeperTalk.toBar = false;
+}
+
 /** What's wrong with how he's met away from his place: he stays there, turned to the camera, his face in the picture. */
 function awayFaults(): string[] {
   const found: string[] = [];
+  if (Math.hypot(metAt.x - shotNow().met[0], metAt.z - shotNow().met[2]) < AWAY_BY) found.push('he never left his place');
   const at = placeOf(), eye = room.group.worldToLocal(G.talkEye!.clone());
   const moved = Math.hypot(at.x - metAt.x, at.z - metAt.z);
   if (moved > STAYS_WITHIN) found.push(`he went ${moved.toFixed(2)} m off as he was talked to`);
@@ -257,6 +286,7 @@ async function show(name: string, touch: boolean): Promise<Shown> {
   await booted;
   document.body.classList.toggle('touch', touch);
   if (SCENES[name].away) sendOff();
+  else comeBack(SCENES[name].speaker);
   // (his talk opened and then written, in the game's order)
   talks(SCENES[name].speaker);
   write(SCENES[name]);

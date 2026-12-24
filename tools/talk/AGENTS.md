@@ -8,7 +8,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
 - The screen is the game's own (its markup, `talkCard.ts`, `talkSheet.ts`), its camera too (`game/talkCam.ts`), and the
   room is staged by the lab's `headless/stage.mjs`. Nothing of its look is written here.
 - A page stages one room: a talk's room is named in `talk.mjs`'s `SCENES`, beside the scene in `scenes.ts`.
-- A frame of the room not drawn costs next to nothing: Odo is given 420 to walk to his counter before the picture.
+- A frame of the room not drawn costs next to nothing: each is run to his place, or off from it, till he's
+  there before the picture (`runTill`).
 - A talk is opened and then written, blank from the boot before it, as the game does it: written first, the stage
   showed banners the game hid for good (a `:empty` rule, read once: the kit matches again only on a class's change).
 - `stage.ts` loads `ui/overlay/glyphs` first: its imports come round to themselves, and entered another way they fail.
