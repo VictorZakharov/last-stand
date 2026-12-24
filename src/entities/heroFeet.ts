@@ -1,5 +1,5 @@
 // Where an AI hero walks (his brain: entities/heroBrain.ts): to his foe's reach, his distance kept, out of a crowd,
-// aside from a foe who shoots, and round what he's held against.
+// aside from a foe who shoots, away from them all when he's low, and round what he's held against.
 import { G } from '../state';
 import { AI_HERO, type AiLevel } from '../data/aiHeroes';
 import type { BrainKeys } from './heroKeys';
@@ -17,6 +17,8 @@ export class HeroFeet {
   private mindsCrowd = false;
   /** the way he backs off by, looked for at each decision (none: straight off his foe) */
   private wayOut: Spot | null = null;
+  /** the way he gets away by when low */
+  private wayOff: Spot | null = null;
   /** where he stood a while ago, and since when: held in one place, he steps aside */
   private readonly was: Spot = { x: 0, z: 0 };
   private wasAt = 0;
@@ -38,6 +40,22 @@ export class HeroFeet {
     this.side = this.rand() < 0.5 ? -1 : 1;
     this.sideUntil = G.time + 1 + this.rand() * 1.5;
     this.mindsCrowd = this.rand() < this.level.crowd;
+  }
+
+  /** A decision of a hero low on Health: the way he gets away by, none once he has room. */
+  decideRetreat(): void {
+    this.wayOff = this.sight.nearestFoe() < AI_HERO.retreat.room ? this.wayAway() : null;
+  }
+
+  /** Low on Health: off by the way decided on, round what's in it. */
+  retreat(): void {
+    const [x, z] = this.unstuck(this.wayOff?.x ?? 0, this.wayOff?.z ?? 0);
+    this.keys.walk(x, z);
+  }
+
+  /** The way he gets away by now (none: he has room). */
+  get away(): Spot | null {
+    return this.wayOff;
   }
 
   /** Where it walks: to its foe's reach, its distance kept, stepped aside while held, the arena's middle with no foe. */
@@ -92,6 +110,29 @@ export class HeroFeet {
     this.asideUntil = G.time + AI_HERO.stepAside;
     this.wasAt = G.time + AI_HERO.stepAside;
     return [this.asideWay.x, this.asideWay.z];
+  }
+
+  /** The way off for a hero low on Health: the one that leaves the foes farthest as he goes and where it takes him,
+   *  each spot of it held inside the arena (by the edge he goes along it, never on into it). */
+  private wayAway(): Spot | null {
+    const { x: fromX, z: fromZ } = this.hero.pos;
+    const { looks, keep } = AI_HERO.retreat;
+    const edge = G.arena.radius - 2;
+    let best: Spot | null = null;
+    let most = -Infinity;
+    for (let turn = 0; turn < AI_HERO.backOff.ways; turn++) {
+      const angle = (turn / AI_HERO.backOff.ways) * Math.PI * 2;
+      const way = { x: Math.sin(angle), z: Math.cos(angle) };
+      let room = this.wayOff && this.wayOff.x * way.x + this.wayOff.z * way.z > 0.99 ? keep : 0;
+      for (const look of looks) {
+        const x = fromX + way.x * look;
+        const z = fromZ + way.z * look;
+        const over = Math.max(0, Math.hypot(x, z) - edge);
+        room += this.sight.nearestTo(x, z) - over * 2;
+      }
+      if (room > most) { most = room; best = way; }
+    }
+    return best;
   }
 
   /** The way that leaves him the most room: his spot `AI_HERO.backOff.look` on, the farthest from its nearest foe, the

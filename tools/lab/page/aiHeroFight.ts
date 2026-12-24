@@ -78,19 +78,23 @@ export interface Fought {
   walked: number;
 }
 
-/** The ring of foes round (`x`, `z`), turned by `by`, as strong as `RING.wave`, risen, each frame of it taped. */
-async function ringOfFoes(
+/** A ring of foes: how many, how far off, as strong as which wave. */
+export interface Ring { foes: number; far: number; wave: number }
+
+/** The ring of foes round (`x`, `z`), turned by `by`, as strong as `ring.wave`, risen, each frame of it taped. */
+export async function ringOfFoes(
   stage: FightStage,
   hero: Player,
   [x, z]: [number, number],
   by: number,
   tape: FightWriter | null,
+  ring: Ring = RING,
 ): Promise<Enemy[]> {
   const foes: Enemy[] = [];
-  for (let index = 0; index < RING.foes; index++) {
-    const turn = by + (index / RING.foes) * Math.PI * 2;
-    const at = new Vec3(x + Math.sin(turn) * RING.far, 0, z + Math.cos(turn) * RING.far);
-    foes.push(stage.spawnFoe(RING.kinds[index % RING.kinds.length], at, RING.wave));
+  for (let index = 0; index < ring.foes; index++) {
+    const turn = by + (index / ring.foes) * Math.PI * 2;
+    const at = new Vec3(x + Math.sin(turn) * ring.far, 0, z + Math.cos(turn) * ring.far);
+    foes.push(stage.spawnFoe(RING.kinds[index % RING.kinds.length], at, ring.wave));
   }
   await stage.until(() => {
     tape?.frame(hero, foes);

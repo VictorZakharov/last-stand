@@ -28,7 +28,8 @@ export function useOf(def: SkillDef): SkillUse {
 export function holdFor(def: SkillDef, haste: number, rand: () => number, { timing, lines, track }: AiLevel): number {
   if (def.draw) return (def.draw / haste) * Math.max(0.35, 1 + (rand() * 2 - 1) * timing);
   // (one that lands where its key is let go: held till his aim has come to the pack it's for)
-  if (lines && def.aimed && def.radius) return Math.min(AI_HERO.aimFor.most, AI_HERO.aimFor.eased / track);
+  // (never a blink's: held past the time its aim is kept away from the foes, it set him down among them)
+  if (lines && def.aimed && def.radius && useOf(def) !== 'dash') return Math.min(AI_HERO.aimFor.most, AI_HERO.aimFor.eased / track);
   // (a channel held past its opening, which deals nothing: Void Lance's beam comes 0.75 s in, and held 1 to 2 s it
   // dealt a fraction of a bolt's)
   if (def.channel) return (def.opening ?? 0) + AI_HERO.channelFor * (0.8 + rand() * 0.4);

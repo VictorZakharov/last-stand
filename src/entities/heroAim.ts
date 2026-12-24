@@ -55,7 +55,8 @@ export class HeroAim {
 
   /** The point of the foe he means to hit: over the floor, and how high over the foe's feet. */
   private markOn(foe: Enemy): Vec3 {
-    if (!this.atHead) return _head.set(foe.pos.x, foe.height * CHEST, foe.pos.z);
+    // (a boss's head takes no headshot, combat/damage.ts: no more than a smaller mark, and one that moves)
+    if (!this.atHead || foe.boss) return _head.set(foe.pos.x, foe.height * CHEST, foe.pos.z);
     headOf(foe, _head);
     _head.y -= foe.worldY;
     return _head;

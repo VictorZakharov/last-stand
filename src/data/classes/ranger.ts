@@ -83,7 +83,7 @@ const ranger: ClassDef = {
     {
       key: '4', impl: 'strawman', name: 'Strawman',
       desc: 'Raise a scarecrow at the target spot. For 3 seconds every nearby foe but elites and bosses leaves you for it and gathers round it, striking at it. It takes no harm and does none.', tags: ['physical'],
-      cost: 35, cooldown: 12, castTime: 0.45, duration: 3, radius: 9, range: 14, aimed: true,
+      cost: 35, cooldown: 12, castTime: 0.45, duration: 3, radius: 9, range: 14, aimed: true, lures: true,
       icon: { glyph: 'ᛉ', color: '#d9b878' },
     },
     {

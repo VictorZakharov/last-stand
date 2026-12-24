@@ -19,6 +19,9 @@ export const isNumericFloater: typeof Glyphs.isNumericFloater = () => true;
 const empty = (): Layer.LabelParts => ({ w: 0, h: 0, quads: [] });
 export const numericFloatParts: typeof Glyphs.numericFloatParts = empty;
 export const headshotFloatParts: typeof Glyphs.headshotFloatParts = empty;
+// (nothing is painted ahead of the first hit: none is painted at all)
+export const readyDigits: typeof Glyphs.readyDigits = () => true;
+export const readyHeadshot: typeof Glyphs.readyHeadshot = () => true;
 export const FOE_BAR = {}, HERO_FOE_BAR = {}, GUARD_BAR = {}, FOE_NAME = {};
 export const createBarParts = () => ({ parts: empty() });
 export const updateBarShare = skip;

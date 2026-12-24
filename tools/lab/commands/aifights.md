@@ -18,6 +18,15 @@ its jobs shared among worker threads by `aiFightsShared.mjs`):
 - `--parts hard` (`--without`, `--settings a,b`): what each of a level's settings is worth, as `aiheroes --parts`.
 - `--detail`: what each hero cast, struck, walked, and what each thing he did dealt and lost a second.
 
+**`--mortal`: his Health really lost** (`headless/aiStand.ts`). The ranked fights hold it at its most, so what a hero
+does once low is never seen there, and none noticed that every level fought where it stood till it fell (from the owner:
+"AI as character fights to death, he's supposed to retreat and heal up when low on health"). Each level stands against
+the ring as of wave 20 for 60 s at most, beside the same brain with `heals` 0, which never minds his Health. A line each:
+the stands outlived, how long he lived, the times he fell under his level's share of Health, the draughts he drank, and
+how far the nearest foe was while low and the share of that time one was within 2.5 m. Over a hero's levels together he
+must outlive more stands than the one who fights to the death, have the foes on him less while low, and drink.
+One deal by default. `--canary` plays both sides to the death, which must be caught.
+
 Problems: what `aiheroes` holds a level to (over fewer than three deals, only that no level stands clearly under the one
 below), and, with more than one hero, a hero who trades under a third of what the
 strongest does at his level (`LEAST_OF_STRONGEST` in `page/aiHeroRank.ts`). `--canary` plays every level with Medium's
@@ -26,3 +35,11 @@ brain, which the ranking must catch.
 **Each job loads the built fight afresh** (`?load=n` in `aiFightsWorker.mjs`): played one after another on one load, a
 fight followed from the one before it (a module's own state kept), and the same question had another answer whenever
 the jobs were dealt to another number of workers. Now four, three and one give the same number to the last digit.
+
+`--bosses` (`headless/aiBosses.ts`) plays each hero alone against each boss at the wave it first comes, with its
+guards or twin and what it brings, 180 s at most, his Health lost and in the gear a Versus run gives his level. It says
+how many he felled, fell to, and the share of the boss's Health he took. It's a reading, never judged: a boss is a
+party's fight. `--rounds` is the bouts of each (4). Its first run found the Expert ranger, who aims at heads, taking 4%
+of Thornheart and 10% of the Colossus where Medium took 25 and 59%: with nothing drawn a body was a column cut at its
+data's height, their heads 1 m over it (`strikesBody` in `src/combat/strikes.ts`). A boss takes no headshot either, so
+he aims at its body now (`HeroAim.markOn`).
