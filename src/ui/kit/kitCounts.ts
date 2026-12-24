@@ -165,13 +165,22 @@ export function beginPaints(): void {
 }
 
 /** Whether a text of `pixels` atlas pixels on a panel of scale `scaled` may be painted this frame (counted), else it
- *  waits for the next. */
-export function mayPaint(scaled?: string, pixels = 0): boolean {
-  if (wholeNow || (scaled !== undefined && wholeScalesNow.has(scaled))) return true;
-  // (in the frames after the scales are fitted, a text with nothing painted, one broken again at its new width, is
-  // painted at once: it has no picture to draw stretched meanwhile, and held to the frame's paints it was a hole in
+ *  waits for the next. `drawn` is false for panels kept painted out of sight (`paintedUnshown`), which stay under the
+ *  normal budget even during `refittedFrames` so closed menus never pile onto a visible resize frame. */
+export function mayPaint(scaled?: string, pixels = 0, drawn = true): boolean {
+  if (wholeNow || (scaled !== undefined && wholeScalesNow.has(scaled))) {
+    paintsLeft = Math.max(0, paintsLeft - 1);
+    pixelsPainted += pixels;
+    return true;
+  }
+  // (in the frames after the scales are fitted, a visible text with nothing painted, one broken again at its new width,
+  // is painted at once: it has no picture to draw stretched meanwhile, and held to the frame's paints it was a hole in
   // the HUD for a frame after leaving full screen, `lab resize --hud`, #1236)
-  if (refittedFrames > 0) return true;
+  if (refittedFrames > 0 && drawn) {
+    paintsLeft = Math.max(0, paintsLeft - 1);
+    pixelsPainted += pixels;
+    return true;
+  }
   const done = PAINTS_A_FRAME - paintsLeft;
   // (`least` painted a frame whatever the time, so a page still fills on a slow device; pixel cap allows at least 1
   // paint so a large heading/banner never starves while stopping 700k+ px bursts from stalling `sendPainted`)
@@ -186,29 +195,37 @@ export function mayPaint(scaled?: string, pixels = 0): boolean {
   return true;
 }
 
-/** Whether a text painted at another ratio, drawn stretched meanwhile, may be painted again at this frame's (counted
- *  apart, within the frame's time), else it waits for the next. Panels whose scale was explicitly asked to paint whole
- *  (e.g. the bottom bar's `'bar'` panels when its new sculpted pieces arrive) sharpen together so the bar never
- *  redraws over multiple frames, while charging `restalesLeft` so unrelated screens stay within the frame's cap. */
-export function mayRestale(scaled?: string): boolean {
+/** Whether a hidden panel's text invalidated only by a window resize (`pixels` atlas pixels) may paint this frame:
+ *  shares the gentle restale budget (no guaranteed `PAINTS.least` burst, deferred during atomic `paintWhole` swaps and
+ *  while the window is still moving) so closed tabs/screens never spike the first settled frame after a resize. */
+export function mayQuietPaint(pixels = 0): boolean {
+  if (wholeNow || wholeScalesNow.size > 0) {
+    paintsWaiting = true;
+    return false;
+  }
+  const painted = PAINTS_A_FRAME - paintsLeft;
+  const heavy = painted >= 1 && pixelsPainted + pixels > PAINTS.px;
+  if (sizeMoving() || !restalesLeft || !paintsLeft || heavy || perfClock.now() - paintsBegan > PAINTS.ms) {
+    paintsWaiting = true;
+    return false;
+  }
+  restalesLeft--;
+  paintsLeft--;
+  pixelsPainted += pixels;
+  return true;
+}
+
+/** Whether a text painted at another ratio (`pixels` atlas pixels), drawn stretched meanwhile, may be painted again at
+ *  this frame's (counted apart, within the frame's time and pixel budget), else it waits for the next. Frames asked
+ *  to paint a set atomically (`paintWhole`) defer stale sharpens to the next frame so they never stack onto the swap. */
+export function mayRestale(pixels = 0): boolean {
   // (not all of them in a frame painted whole: the bar's new pieces come half a second after a full screen, while the
   // texts wait to be painted sharp, and all 250 of the pause menu's were painted in that one frame)
   if ((wholeNow || wholeScalesNow.size > 0) && PAINT_PLANT.sharpenWhole) {
     sharpened++;
     return true;
   }
-  if (scaled !== undefined && wholeScalesNow.has(scaled)) {
-    restalesLeft = Math.max(0, restalesLeft - 1);
-    paintsLeft = Math.max(0, paintsLeft - 1);
-    return true;
-  }
-  // (drawn stretched while the window's size moves, painted sharp once it stands)
-  if (sizeMoving() || !restalesLeft || !paintsLeft || perfClock.now() - paintsBegan > PAINTS.ms) {
-    paintsWaiting = true;
-    return false;
-  }
-  restalesLeft--;
-  paintsLeft--;
+  if (!mayQuietPaint(pixels)) return false;
   sharpened++;
   return true;
 }

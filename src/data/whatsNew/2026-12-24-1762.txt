@@ -1,0 +1,1 @@
+Smoother window resizes and fullscreen toggles with menus open.

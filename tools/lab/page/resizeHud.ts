@@ -87,10 +87,14 @@ interface Watched {
   repacks: number;
   /** how many times a filtered SVG (`logo-metal` / `logo-glow-blur`) was drawn directly as an HTMLImageElement */
   svgFilters: number;
-  /** longest single-frame `copyExternalImageToTexture` send time during the change (ms) */
+  /** longest single-frame texture upload send time during the change (ms) */
   peakSendMs: number;
   /** detail of the peak send frame (pictures, calls, pixels, sizes) */
   peakSendInfo: string;
+  /** longest single-frame 2D text/picture paint time during the change (ms) */
+  peakPaintMs: number;
+  /** detail of the peak paint frame */
+  peakPaintInfo: string;
 }
 
 /** How many of the skill bar's texts and pictures are unpainted. */
@@ -129,7 +133,7 @@ async function watchChange(lab: Lab, target: Screen, restored: boolean): Promise
   const watched: Watched = {
     refitted: false, frames: 0, blank: 0, mostMissing: 0, mostMissingInBar: 0, blankFrames: [], left: [],
     swaps: 0, stillMaking: false, followed: 0, matched: 0, sharpened: 0, repacks: 0, svgFilters: 0, peakSendMs: 0,
-    peakSendInfo: '',
+    peakSendInfo: '', peakPaintMs: 0, peakPaintInfo: '',
   };
   const repacksBefore = atlasRepacks.count;
   const began = window.__labClock.realNow();
@@ -148,30 +152,47 @@ async function watchChange(lab: Lab, target: Screen, restored: boolean): Promise
     while (quiet < QUIET_FRAMES && window.__labClock.realNow() - began < WATCHED_MOST_MS) {
       const sharpenedBefore = textsSharpened();
       let calls = 0, sendPx = 0;
-      const origSend = GPUQueue.prototype.copyExternalImageToTexture;
-      GPUQueue.prototype.copyExternalImageToTexture = function (
-        this: GPUQueue, ...args: Parameters<typeof origSend>
-      ): undefined {
-        Reflect.apply(origSend, this, args);
-        const size = args[2];
+      const countExtent = (size: GPUExtent3DDict | Iterable<number>): void => {
         const dict = size as unknown as GPUExtent3DDict;
         const w = Array.isArray(size) ? Number(size[0] ?? 0) : dict.width;
         const h = Array.isArray(size) ? Number(size[1] ?? 1) : (dict.height ?? 1);
         calls++;
         sendPx += w * h;
+      };
+      const origCopy = GPUQueue.prototype.copyExternalImageToTexture;
+      const origWrite = GPUQueue.prototype.writeTexture;
+      GPUQueue.prototype.copyExternalImageToTexture = function (
+        this: GPUQueue, ...args: Parameters<typeof origCopy>
+      ): undefined {
+        Reflect.apply(origCopy, this, args);
+        countExtent(args[2]);
         return undefined;
-      } as typeof origSend;
+      } as typeof origCopy;
+      GPUQueue.prototype.writeTexture = function (
+        this: GPUQueue, ...args: Parameters<typeof origWrite>
+      ): undefined {
+        Reflect.apply(origWrite, this, args);
+        countExtent(args[3]);
+        return undefined;
+      } as typeof origWrite;
       let framePaints;
       try {
         framePaints = await paintsIn(async () => { await lab.step(1); });
       } finally {
-        GPUQueue.prototype.copyExternalImageToTexture = origSend;
+        GPUQueue.prototype.copyExternalImageToTexture = origCopy;
+        GPUQueue.prototype.writeTexture = origWrite;
       }
       watched.frames++;
+      const info = `f${watched.frames}: ${calls} uploads (${Math.round(sendPx / 1000)}k px, `
+        + `paint ${framePaints.paintMs.toFixed(1)} ms, ${framePaints.pictures} pics, `
+        + `${Math.round(framePaints.pixels / 1000)}k paint px)`;
       if (framePaints.sendMs > watched.peakSendMs) {
         watched.peakSendMs = framePaints.sendMs;
-        watched.peakSendInfo = `f${watched.frames}: ${calls} copies (${Math.round(sendPx / 1000)}k px, `
-          + `paint ${framePaints.paintMs.toFixed(1)} ms, ${framePaints.pictures} pics)`;
+        watched.peakSendInfo = info;
+      }
+      if (framePaints.paintMs > watched.peakPaintMs) {
+        watched.peakPaintMs = framePaints.paintMs;
+        watched.peakPaintInfo = info;
       }
       watched.sharpened = Math.max(watched.sharpened, textsSharpened() - sharpenedBefore);
       const unpainted = textsUnpainted();
@@ -209,7 +230,8 @@ function lineOf(name: string, watched: Watched): string {
     + `the sheets followed ${watched.followed} nodes and matched ${watched.matched} of them anew; `
     + `${watched.sharpened} texts painted sharp in a frame at the most; `
     + `the label atlas packed again ${watched.repacks} times; `
-    + `filtered SVG draws ${watched.svgFilters}, peak send ${watched.peakSendMs.toFixed(1)} ms (${watched.peakSendInfo})`;
+    + `filtered SVG draws ${watched.svgFilters}, peak paint ${watched.peakPaintMs.toFixed(1)} ms `
+    + `(${watched.peakPaintInfo}), peak send ${watched.peakSendMs.toFixed(1)} ms (${watched.peakSendInfo})`;
 }
 
 /** What's wrong with what a change showed: a frame with something unpainted too, unless it isn't held `whole`. */

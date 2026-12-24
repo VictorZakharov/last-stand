@@ -24,8 +24,8 @@ import { overFrame } from '../../core/renderer';
 import { LAYERS, everyLayer, layer, layerAloneNow, makingScreen, placedBefore, screenNow } from './panelLayers';
 export { LAYERS, everyLayer, layer } from './panelLayers';
 import {
-  beginFrame, beginPaints, countLayoutRead, countRemoved, countSent, kitFrame, mayPaint, mayRestale, paintMissed,
-  paintWhole,
+  beginFrame, beginPaints, countLayoutRead, countRemoved, countSent, kitFrame, mayPaint, mayQuietPaint, mayRestale,
+  paintMissed, paintWhole,
 } from './kitCounts';
 import { forgetWidth, readWidth } from './widthReads';
 export { frameTicks, kitFrame, kitSent, labelsWaiting, onFrame, panelsRemoved } from './kitCounts';
@@ -803,7 +803,7 @@ export class Panel {
    *  texts' slots, and opening the bug report twice filled the atlas: #973). Returns whether any visible unpainted
    *  text inside this subtree still waits to be painted on a later frame. */
   refreshTree(ratio: number, seenRound: boolean, scalesChanged: boolean, layoutRan: boolean, repacked: boolean,
-    globalLayout = layoutRan, prevLayout = -1): boolean {
+    globalLayout = layoutRan, prevLayout = -1, drawnRound = true, quietRound = false): boolean {
     const rescaling = scalesChanged || this.needsRescale;
     const invisibleWhileMoving = this.heldWhileMoving;
     if (((this.isShut || this.styleNow.display === 'none') && !this.keptUnshown) || invisibleWhileMoving) {
@@ -817,6 +817,9 @@ export class Panel {
     this.needsRescale = false;
     if (!rescaling && this.subtreeTexts === 0) return false;
     const seen = this.seenIn(seenRound);
+    const drawn = drawnRound && this.styleNow.display !== 'none' && (this.lookNow.opacity ?? 1) > 0;
+    if (drawn) resizeQuiet.delete(this);
+    const quiet = !drawn && (quietRound || resizeQuiet.has(this));
     const laidOut = isIsolatedLayer(this) ? (globalLayout || this.subtreeLayoutGen > prevLayout) : layoutRan;
     if (!rescaling && !seen) {
       if (laidOut && this.subtreeWrapped > 0) {
@@ -833,14 +836,15 @@ export class Panel {
     if (!rescaling && !needsWrap && !needsPaint) return false;
     let waiting = false;
     if (this.text || rescaling) {
-      this.refresh(ratio, seen, localLayout || rescaling);
+      this.refresh(ratio, seen, localLayout || rescaling, drawn, quiet);
       if (seen && this.unpainted) waiting = true;
     }
     for (const child of this.children) {
-      if (child.refreshTree(ratio, seen, rescaling, localLayout, repacked, globalLayout, prevLayout)) {
+      if (child.refreshTree(ratio, seen, rescaling, localLayout, repacked, globalLayout, prevLayout, drawn, quiet)) {
         waiting = true;
       }
     }
+    if (!waiting) resizeQuiet.delete(this);
     if (!waiting && this.subtreeUnpainted > 0 && seen) this.unpaintedIdleAt = paintWakeGen;
     else this.unpaintedIdleAt = -1;
     return waiting;
@@ -979,7 +983,7 @@ export class Panel {
     return this.hasUnpainted(true, true);
   }
 
-  private refresh(ratio: number, seen: boolean, mayWrap: boolean): void {
+  private refresh(ratio: number, seen: boolean, mayWrap: boolean, drawn = true, quiet = false): void {
     const k = this.scale();
     if (this.text?.align && (mayWrap || this.text.wrapped === null)) this.wrapAgain(k);
     const text = this.text;
@@ -997,8 +1001,10 @@ export class Panel {
       // window dragged by its edge is a new ratio every frame, and each was every text of the UI painted, #1236)
       const stale = !!label.slot && label.painted > 0 && label.painted !== paint;
       const missing = !label.slot || !label.painted;
-      const paintPx = missing ? Math.ceil(label.size.w * paint) * Math.ceil(label.size.h * paint) : 0;
-      if ((missing && mayPaint(this.scaled, paintPx)) || (stale && mayRestale(this.scaled))) {
+      const paintPx = missing || stale ? Math.ceil(label.size.w * paint) * Math.ceil(label.size.h * paint) : 0;
+      const allowed = (missing && (quiet ? mayQuietPaint(paintPx) : mayPaint(this.scaled, paintPx, drawn)))
+        || (stale && mayRestale(paintPx));
+      if (allowed) {
         label.paint(paint);
         if (label.refused) {
           // (free any warm idle slots and retry once before declaring the atlas full)
@@ -1155,6 +1161,9 @@ let lastScales = { hud: -1, ui: -1, touch: -1, panes: -1, bar: -1 };
 let lastScreen = '';
 /** the `opacity: 0` prepared subtrees (e.g. closed `#pause`) that deferred rescaling while `sizeMoving()` */
 const rescaleHeld = new Set<Panel>();
+/** subtrees released from `rescaleHeld` once `sizeMoving()` settles: their hidden texts trickle under `mayQuietPaint`
+ *  instead of burning the full `PAINTS_A_FRAME` burst on the first settled frame */
+const resizeQuiet = new WeakSet<Panel>();
 
 /** what a harness holds (`lab resize --drag --canary`), each as before #1236's fix where false: `rescale` writes
  *  the panels at a new scale ahead of the frame's ticks (`rescaleAhead`), `ratio` lays them out on the canvas's
@@ -1185,7 +1194,10 @@ function rescaleAhead(canvas: HTMLCanvasElement): void {
   const moved = RESIZE_AHEAD.rescale && scalesMoved();
   const held = movingNow ? [] : [...rescaleHeld];
   if (!moved && !held.length) return;
-  if (!movingNow) rescaleHeld.clear();
+  if (!movingNow) {
+    for (const panel of held) resizeQuiet.add(panel);
+    rescaleHeld.clear();
+  }
   uiScreen(innerWidth, innerHeight, pixelsWide(canvas) / Math.max(1, innerWidth));
   // (once the size stands at the scales it was drawn at, what was held alone: every other panel is at them)
   if (moved) for (const panel of roots) panel.rescaleTree();
