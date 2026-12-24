@@ -22,7 +22,7 @@ interface View { name: string; eye: Vec3; at: Vec3 }
 
 /** the whole village from high over its south, each corner of its square from over it, and its greens as a hero sees them */
 const VIEWS: readonly View[] = [
-  { name: 'above', eye: new Vec3(0, 78, 30), at: new Vec3(0, 0, -1) },
+  { name: 'above', eye: new Vec3(0, 88, 34), at: new Vec3(0, 0, -1) },
   { name: 'corner south-west', eye: new Vec3(0, 15, -2), at: new Vec3(-13, 0, 18) },
   { name: 'corner west', eye: new Vec3(-4, 15, 12), at: new Vec3(-23, 0, -1) },
   { name: 'corner east', eye: new Vec3(12, 15, -20), at: new Vec3(22, 0, 3) },
@@ -30,6 +30,9 @@ const VIEWS: readonly View[] = [
   { name: 'green south', eye: new Vec3(3, 4.5, 23), at: new Vec3(-4, 0.5, 30) },
   { name: 'green garden', eye: new Vec3(18.6, 4, 20.5), at: new Vec3(24, 0.6, 27) },
   { name: 'square south-west', eye: new Vec3(1, 2.4, 1), at: new Vec3(-10, 1.6, 16) },
+  { name: 'library court', eye: new Vec3(-4.4, 2.6, 10.6), at: new Vec3(-13, 1.5, 22) },
+  { name: 'library wardens', eye: new Vec3(-7.6, 1.9, 14), at: new Vec3(-10.6, 1.4, 17) },
+  { name: 'well', eye: new Vec3(9.6, 2.4, -9.2), at: new Vec3(13.6, 1.2, -13.4) },
 ];
 /** the frames the hero selection screen is given to close */
 const HALL_CLOSES = 600;

@@ -13,6 +13,7 @@ import { planks, spokedWheel } from '../cartKit';
 import { BOARDS, STRAW, boarded, hayBale, hayHeap, hung, hutch, sagging, slatted } from '../farmKit';
 import { straws } from '../flowers';
 import { stackedLogs } from '../tavernYard';
+import { well } from '../stoneProps';
 import { cask, tub } from '../yardKit';
 import { standing } from '../solids';
 import { builtAt, insidePalisade } from '../villagePlan';
@@ -311,19 +312,20 @@ const flowers: Build = (b, H, seed) => tub(b, H, 0.4, 0.5, seed);
 /** what stands where (x, z of the village), turned how (rad), found clear of roads, paths and doors by `builtAt` */
 export const ODDMENTS: readonly { name: string; build: Build; x: number; z: number; turn: number }[] = [
   { name: 'henhouse', build: henhouse, x: 26.6, z: 22.4, turn: -2.0 },
-  { name: 'kennel', build: kennel, x: 14.2, z: 3.2, turn: -1.2 },
-  { name: 'hay cart', build: hayCart, x: 12, z: 32.6, turn: 2.3 },
-  { name: 'hay bales', build: bales, x: -0.8, z: 31.8, turn: 2.9 },
+  { name: 'kennel', build: kennel, x: 13.4, z: 6.6, turn: -1.9 },
+  { name: 'hay cart', build: hayCart, x: 18.8, z: 34.4, turn: 2.3 },
+  { name: 'hay bales', build: bales, x: -5.4, z: 33.2, turn: 2.9 },
   { name: 'trough', build: trough, x: -5.8, z: 28.8, turn: 0.9 },
-  { name: 'woodpile', build: woodpile, x: -27.6, z: 0.6, turn: 1.5 },
-  { name: 'washing line', build: washing, x: -26.8, z: -16.2, turn: 0.75 },
+  { name: 'woodpile', build: woodpile, x: -33, z: -2.6, turn: 1.3 },
+  { name: 'washing line', build: washing, x: -30.4, z: -16, turn: 0.75 },
   { name: 'beehives', build: beehives, x: -16.4, z: -24, turn: 0.5 },
-  { name: 'archery butt', build: butt, x: 19.2, z: -24.6, turn: -0.75 },
+  { name: 'archery butt', build: butt, x: 20.6, z: -26.6, turn: -0.75 },
   { name: 'barrow', build: barrow, x: 8.6, z: -7.6, turn: 0.7 },
-  { name: 'crates', build: crates, x: 30.6, z: 4.6, turn: -1.4 },
-  { name: 'crates', build: crates, x: -23.9, z: 17.2, turn: 2.2 },
+  { name: 'crates', build: crates, x: 25.8, z: 10, turn: -1.4 },
+  { name: 'crates', build: crates, x: -26.6, z: 19.4, turn: 2.2 },
   { name: 'flower cask', build: flowers, x: -9.6, z: -7, turn: 0 },
   { name: 'flower cask', build: flowers, x: 24.8, z: 17.2, turn: 0 },
+  { name: 'well', build: well, x: 13.6, z: -13.4, turn: 0.5 },
 ];
 /** the places tried where a tree stands on a spot (m aside), and how clear of anything standing one must be */
 const ASIDE: readonly [number, number][] = [0, 1.4, 2.4, 3.4].flatMap((r) =>

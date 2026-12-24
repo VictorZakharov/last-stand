@@ -63,8 +63,7 @@ function roundTower(): (readonly [number, number])[] {
 }
 
 export const HOUSE: House = {
-  // (the cottage south of the square, between the campfire and the training yard: where a new hero learns, the yard
-  // a few steps off; its door toward the square. From play: "add library to one of the village houses")
+  // (the cottage south-west of the square, that corner its own: where a new hero learns; its door toward the square. From play: "add library to one of the village houses")
   id: 'library', cottage: 4, name: 'Library', half: HALF, high: 6.0,
   windows: windows(), ownFront: true,
   // (each wall ends in the middle of the tower's stone, 0.3 m thick: ended at its inner face, the plaster lay in one plane with it

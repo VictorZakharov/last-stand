@@ -85,3 +85,17 @@ three. Its measure: `npm run lab -- villagelife` (`--only cat,dog,goat,hen,roost
   `lab villagelife --only weights` lists them.
 - The village's sweep holds the animals at home (`holdAnimalsHome`), so its counts don't follow where they wander.
 - A flower's petals are `floret`s (4 triangles), not blades (8): a bed of them is a few pixels a petal.
+
+## The roomier village
+
+- **The houses stand apart by what they're for** (`COTTAGES` in `data/village.ts`): the tavern with Odo's shop beside it in the
+  east, the library alone in the south-west, the campfire by itself in the west, the plain cottages at the farm end and
+  by the ways out. The village is `GROWN` by 1.42 (`data/villageGrown.ts`), but the palisade behind the hall stands where it
+  did, as the ruins fill the ground up to it. `ODDMENTS` and `ANIMALS` are where they stand, not grown: move them by hand.
+- **A street lamp keeps 4.6 m inside the palisade** (`STREET.fence`): one just inside the Crypt's gate left the hero no moon
+  shadow by it (`lab village --only heroShadowByLamp`). The engine lights 24 lamps at the most, and a closer
+  `STREET.every` made 27: `placeLamps` says so on the console, which the lab counts as an error in the page.
+- **The library's court** (`world/libraryCourt.ts`): flagstones, a low wall with urns, broken columns, and two Wardens carved
+  from the Trials' far wall's statue (`trials/wardenStatue.ts`) at 0.083 of its size, their points gathered 1.6 cm apart
+  (`coarsened`), as whole they are 25 thousand triangles each. `stoneProps.ts` holds the stone's look and the well.
+- `lab villageabove` pictures the village from above and at its corners, the court and the well.

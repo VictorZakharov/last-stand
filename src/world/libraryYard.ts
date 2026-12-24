@@ -9,6 +9,7 @@ import type { Obstacle } from '../types';
 import { mulberry } from '../util';
 import { boundBook, planks, rod, spokedWheel, type Bound } from './cartKit';
 import type { Blocks, HouseMats, OutsideMats, Tone } from './houseKit';
+import { COURT_WORN, libraryCourt } from './libraryCourt';
 import { TOWER } from './libraryHouse';
 import { geometryOfProp } from './propRows';
 import type { Seat } from './seats';
@@ -23,11 +24,13 @@ const BINDINGS = [0x8a2f2a, 0x2f4f7a, 0x3d6a44, 0xa9782c, 0x5c3566, 0x7a4a2a, 0x
 /** the ground trodden bare before the settle, by the barrow and round the sphere, and what the tower stands on */
 export const LIBRARY_WORN: readonly Worn[] = [
   [SETTLE_AT.x, 3.35, 1.0], [BARROW.x, 3.95, 0.75], [SPHERE.x, SPHERE.z, 0.5], [TOWER.x, TOWER.z, TOWER.out + 0.25],
+  ...COURT_WORN,
 ];
 
 /** The library's front built into `scene` before cottage `c`; its seat returned. */
 export function libraryYard(scene: Node, c: Cottage, M: OutsideMats & { rackPlanks: Material }, obstacles: Obstacle[]): Seat[] {
   const yard = new Yard(scene, c, obstacles), H = M.house;
+  libraryCourt(yard, H);
   yard.stand('book barrow', BARROW, (b) => barrow(b, H));
   yard.stand('armillary sphere', SPHERE, (b) => armillary(b, H));
   yard.stand('library tub', { x: 3.45, z: 2.75, turn: 0 }, (b) => tub(b, H, 0.25, 0.4, 14));
