@@ -25,6 +25,8 @@ import { VILLAGE_SPOT } from './draws';
 import { changedInBoth, changedShare, countedFrame, viewBy, type Counted } from './villageHallCull';
 import { materialSwitches } from './materialSwitches';
 import { programSwitches } from './programSwitches';
+import { finishNow } from '../../../src/game/behind';
+import { holdAnimalsHome } from '../../../src/game/villageAnimals';
 import { BUDGETS, type Budget } from './villageBudgets';
 import type { LightsChecked } from './villageLights';
 import type { BiomeId } from '../../../src/data/biomes';
@@ -457,6 +459,9 @@ export async function sweepWithinBudgets(lab: Lab, canary: boolean, census?: str
   const reads: Read[] = [];
   const taken: { lines: string[]; problems: string[] } = { lines: [], problems: [] };
   holdShopClock(SHOP_DAY);
+  finishNow('far copies');
+  finishNow('village animals');
+  holdAnimalsHome(true);
   try {
     // (a census alone reads its one stand: every stand's reading first took 4 minutes for one stand's breakdown)
     for (const level of census === undefined ? levels : []) {
@@ -483,6 +488,7 @@ export async function sweepWithinBudgets(lab: Lab, canary: boolean, census?: str
     setDoorCull('door');
     holdHour(null);
     holdShopClock(null);
+    holdAnimalsHome(false);
     await viewBy(lab, view);
   }
   const lines = [`culls: ${cullNames().join(', ')}`, ...reads.map(lineOf), ...taken.lines];
