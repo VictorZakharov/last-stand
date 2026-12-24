@@ -1113,18 +1113,19 @@ export class Side {
   }
 
   /**
-   * Calls the page function `fn` (page/commands/<fn>.ts) as `command` does, for a picture-heavy report: run once, then
-   * each moment fetched over Playwright's pipe on its own.
+   * Calls the page function `fn` (page/commands/<fn>.ts) as `command` does, `limit` too, for a picture-heavy report:
+   * run once, then each moment fetched over Playwright's pipe on its own, its pictures put in `hold` where one is
+   * given (the session's `pictures`: pictureHold.mjs).
    */
-  async picturedCommand(fn, options) {
+  async picturedCommand(fn, options, limit = {}, hold = null) {
     const run = this.page.evaluateHandle(async ([fn, options, afresh]) => {
       const command = await import(`/tools/lab/page/commands/${fn}.ts`);
       window.__lab.begin(afresh);
       return command[fn](window.__lab, options);
     }, [fn, options, this.afresh]);
-    const report = await this.withinCommandLimit(fn, run.catch((error) => this.saidWhereItWent(error)));
+    const report = await this.withinCommandLimit(fn, run.catch((error) => this.saidWhereItWent(error)), limit);
     try {
-      return await readPicturedReport(report);
+      return await readPicturedReport(report, hold);
     } finally {
       await report.dispose();
     }
