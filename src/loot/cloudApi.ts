@@ -5,6 +5,7 @@
 import type { Build } from '../net/version';
 import { patchBuild } from '../platform';
 import { cloudServerHttp } from './cloudServer';
+import { shortId } from './itemId';
 
 const SAVES_SERVER: string = import.meta.env.VITE_COOP_SERVER ?? 'wss://ls.wellscoped.dev';
 const savesHost = (): string => cloudServerHttp(SAVES_SERVER,
@@ -32,6 +33,7 @@ export interface PartInfo { version: number; device: string; updated: number; by
 export interface Book {
   nonce: string;
   balance: number;
+  /** by the item's short id (`shortBook`) */
   rewards: Record<string, { rarity: string; ilvl: number }>;
   /** the furthest wave banked in each battleground by a verified run: where a run may start and earn credit */
   reached?: Record<string, number>;
@@ -42,6 +44,12 @@ type Books = Record<string, Book>;
 let books: Books = {};
 let token = '';
 export const setToken = (t: string): void => { token = t; books = {}; };
+/** A book as the service tells it (each reward by the id the stored hero has, long in a save from before), its rewards
+ *  by their items' short ids, as the hero in play knows them. */
+const shortBook = (book: Book): Book => ({ ...book,
+  rewards: Object.fromEntries(Object.entries(book.rewards).map(([id, reward]) => [shortId(id), reward])) });
+const shortBooks = (told: Books = {}): Books =>
+  Object.fromEntries(Object.entries(told).map(([hero, book]) => [hero, shortBook(book)]));
 export const bookOf = (hero: string): Book | undefined => books[hero];
 
 const TIMEOUT_MS = 15_000;
@@ -184,7 +192,7 @@ export const unlinkGoogle = async (): Promise<void> => { await call('DELETE', '/
 export async function listParts() {
   const session = token;
   const list = await json<{ site: string; updated: number; parts: Record<string, PartInfo>; odo?: Books }>(call('GET', '/save'));
-  if (session === token) books = list.odo ?? {};
+  if (session === token) books = shortBooks(list.odo);
   return list;
 }
 
@@ -192,7 +200,7 @@ export async function odo(hero: string, request: (Order & { version: number }) |
   const session = token;
   const result = await json<{ book: Book; version?: number; profile?: string }>(
     call('POST', '/odo', { json: { hero, ...request } }));
-  if (session === token) books[hero] = result.book;
+  if (session === token) books[hero] = shortBook(result.book);
   return result;
 }
 
@@ -226,7 +234,7 @@ async function writePacked(name: string, packed: ArrayBuffer, base: number, devi
   const session = token;
   const answer = await call('PUT', `/save/${name}`, { body: packed, headers, keepalive });
   const result = await answer.json() as { version: number; odo?: Books };
-  if (session === token && result.odo) books = result.odo;
+  if (session === token && result.odo) books = shortBooks(result.odo);
   return result.version;
 }
 

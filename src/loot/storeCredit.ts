@@ -2,6 +2,7 @@
 import type { Item, Profile } from '../types';
 import type { Order } from './cloudApi';
 import { cloudCredit, shopOrder } from './cloud';
+import { shortId } from './itemId';
 import { tradeLocked } from './trade';
 
 const units = 10000;
@@ -13,7 +14,7 @@ export const showValue = (value: number) => {
   return v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10);
 };
 export const eligible = (p: Profile, it: Item) => {
-  const reward = cloudCredit(p.classId)?.rewards[it.id];
+  const reward = cloudCredit(p.classId)?.rewards[shortId(it.id)];
   return reward?.rarity === it.rarity && reward.ilvl === it.ilvl;
 };
 
@@ -53,7 +54,8 @@ export async function checkout(p: Profile, action: Order['action'], target: stri
     if (!raw) return false;
     const saved = JSON.parse(raw) as Profile;
     p.inventory = saved.inventory;
-    p.cells = saved.cells;
+    // (the stash's own stay: his save may leave them out, slim.ts)
+    p.cells = { ...p.cells, ...saved.cells };
     p.saved = saved.saved;
     if (action === 'gear') p.merchant = saved.merchant;
     if (action === 'furniture') p.furnitureOrders = saved.furnitureOrders;

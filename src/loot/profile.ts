@@ -19,7 +19,7 @@ import { seedPr1130Trials } from './pr1130Trials'; // PR 1130's test progress: t
 import { seedPr1286Skills, takePr1286Roster } from './pr1286Skills'; // PR 1286's test skills
 import { seedPr1492Seeker } from './pr1492Seeker';
 import { resetPr1286Quest } from './pr1286Reset'; // PR 1286's reset: to remove, unbind these lines only
-import { slimProfile } from './slim';
+import { shortIds, slimProfile } from './slim';
 import { arrangeCells, otherStore, placeBanked, putInCell, splitOldStore, swapCells, type Cells, type StoreId } from './stores';
 import { seedPr1025Gear } from './pr1025Gear'; // PR 1025's test gear: to remove, unbind these lines only
 import { seedPr1304Trophies } from './pr1304Trophies'; // PR 1304's test trophies: to remove, unbind these lines only
@@ -132,7 +132,7 @@ function splitStores(p: Profile): boolean {
   return true;
 }
 
-/** Read a profile and report any store migration that needs saving when the hero is played. */
+/** Read a profile and report any migration (of its stores, its items' ids) that needs saving when the hero is played. */
 function read(key: string, classId: string, repair?: { needed: boolean }): Profile | null {
   const raw = localStorage.getItem(key);
   if (!raw) return null;
@@ -148,6 +148,7 @@ function read(key: string, classId: string, repair?: { needed: boolean }): Profi
     }
   }
   const split = splitStores(p);
+  const cut = shortIds(p);
   // (gear over what honest play could roll is cut down: exactly, where the save was edited by hand; #1058)
   legalProfile(p, CLASSES[classId], strict);
   attune(p, classId);
@@ -164,7 +165,7 @@ function read(key: string, classId: string, repair?: { needed: boolean }): Profi
   const migrated = replaced && Array.isArray(p.trialSkills)
     && p.trialSkills.some((id: string) => Object.hasOwn(replaced, id));
   if (migrated) p.trialSkills = [...new Set(p.trialSkills.map((id: string) => Object.hasOwn(replaced, id) ? replaced[id] : id))];
-  if (repair) repair.needed = split || changed || !!migrated;
+  if (repair) repair.needed = split || cut || changed || !!migrated;
   p.records.bestBanked ??= {}; // older profiles: bestWave counts deaths too, so start over
   p.records.bestReached ??= { ...p.records.bestBanked }; // only banked waves have a known biome in old saves
   return p;

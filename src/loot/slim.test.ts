@@ -1,7 +1,8 @@
 // What a hero's save leaves out (slim.ts): only what nothing reads, whoever of the slot saves first, and nothing of his.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { slimProfile } from './slim.ts';
+import { shortIds, slimProfile } from './slim.ts';
+import { arrangeCells } from './stores.ts';
 import type { Profile } from '../types';
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -66,4 +67,69 @@ test('saved again it loses nothing more, and a hero with none of it is stored as
   assert.deepEqual(slimProfile(once, others), once);
   assert.deepEqual(slimProfile(hero('mage'), others), hero('mage'));
   assert.doesNotThrow(() => slimProfile(hero('mage', { records: { trials: { x: [null, 3], y: 4 } }, homePlans: {}, insights: {} }), []));
+});
+
+const SIZE = 8;
+const items = (...ids: string[]) => ids.map((id) => ({ id, rarity: 'epic' }));
+const cells = (...ids: (string | null)[]) => [...ids, ...Array(SIZE - ids.length).fill(null)];
+/** each store's grid as every reader lays it out, a page from before too */
+const gridsOf = (p: Profile) => [arrangeCells(p.inventory, p.cells?.inventory, SIZE), arrangeCells(p.stash, p.cells?.stash, SIZE)];
+
+test('a grid with no hole goes, its items listed in its order: laid out from them, it is the same grid', () => {
+  const mage = hero('mage', { inventory: items('c', 'a', 'b'), stash: items('e', 'd'),
+    cells: { inventory: cells('a', 'b', 'c'), stash: cells('d', null, 'e') } });
+  const before = structuredClone(mage);
+  const kept = slimProfile(mage, []);
+  assert.deepEqual(mage, before, 'the hero in play is left as he is');
+  assert.deepEqual(kept.inventory.map(({ id }) => id), ['a', 'b', 'c']);
+  assert.deepEqual([kept.cells, kept.stash], [{ stash: mage.cells!.stash }, mage.stash], 'one with a hole stays, its items too');
+  assert.deepEqual(gridsOf(kept), gridsOf(mage));
+  // (both filled: no cells at all)
+  const full = hero('mage', { inventory: items('b', 'a'), cells: { inventory: cells('a', 'b'), stash: cells() } });
+  assert.equal(JSON.stringify(slimProfile(full, [])).includes('cells'), false);
+  assert.deepEqual(gridsOf(slimProfile(full, [])), gridsOf(full));
+});
+
+test('every filling of a small grid reads back as it stood, its items in any order', () => {
+  const orders = [['a', 'b', 'c'], ['c', 'b', 'a'], ['b', 'c', 'a']];
+  let gone = 0;
+  for (const list of orders) {
+    for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) for (let z = 0; z < 5; z++) {
+      if (new Set([x, y, z]).size < 3) continue;
+      const grid = cells();
+      [grid[x], grid[y], grid[z]] = ['a', 'b', 'c'];
+      const p = hero('mage', { inventory: items(...list), cells: { inventory: grid, stash: cells() } });
+      const kept = JSON.parse(JSON.stringify(slimProfile(p, []))) as Profile;
+      assert.deepEqual(gridsOf(kept), gridsOf(p), `${list} in ${x}, ${y}, ${z}`);
+      assert.deepEqual(kept.inventory.map(({ id }) => id).sort(), ['a', 'b', 'c']);
+      if (!kept.cells) gone++;
+    }
+  }
+  assert.equal(gone, orders.length * 6, 'left out where the three stand first, and only there');
+});
+
+test('a grid that says anything but his items, each once, is stored as it is', () => {
+  for (const grid of [cells('a', 'gone'), cells('a', 'a'), cells('a'), [], cells('a', 'b', 'gone')]) {
+    const p = hero('mage', { inventory: items('b', 'a'), cells: { inventory: grid } });
+    assert.deepEqual(slimProfile(p, []), p, JSON.stringify(grid));
+  }
+  // (two items of one id: neither may go)
+  const twice = hero('mage', { inventory: items('a', 'a'), cells: { inventory: cells('a') } });
+  assert.deepEqual(slimProfile(twice, []), twice);
+});
+
+test('the fight server\'s ids are cut short wherever a save has them, every other left as it is', () => {
+  const long = (n: number): string => `o${String(n).repeat(32)}`;
+  const short = (n: number): string => `o${String(n).repeat(10)}`;
+  const p = hero('mage', { equipped: { ring: { id: long(1) } }, inventory: [{ id: long(2) }, { id: 'ik3z' }],
+    stash: [{ id: long(3) }, { id: short(4) }], merchant: { stock: [{ id: long(5) }] },
+    cells: { inventory: ['ik3z', null, long(2)], stash: [long(3), short(4)] } });
+  assert.equal(shortIds(p), true);
+  assert.deepEqual(p, hero('mage', { equipped: { ring: { id: short(1) } }, inventory: [{ id: short(2) }, { id: 'ik3z' }],
+    stash: [{ id: short(3) }, { id: short(4) }], merchant: { stock: [{ id: short(5) }] },
+    cells: { inventory: ['ik3z', null, short(2)], stash: [short(3), short(4)] } }));
+  const again = structuredClone(p);
+  assert.equal(shortIds(again), false, 'read again there is nothing to save');
+  assert.deepEqual(again, p);
+  assert.doesNotThrow(() => shortIds({ inventory: [null, { id: 3 }], cells: { stash: null } } as unknown as Profile));
 });

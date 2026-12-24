@@ -8,7 +8,7 @@
 // same on both sides, 0 runs and 0 items since the last sync: "this is a bug, it should not show"). Pure, so
 // `npm run loot:test` holds it (`cloudSettle.test.ts`).
 import type { Profile } from '../types';
-import { slimProfile } from './slim.ts';
+import { shortIds, slimProfile } from './slim.ts';
 
 /** a part's entries: entry name (slot 1's) -> its value as stored (slotData.ts's `Entries`) */
 export type Entries = Record<string, string>;
@@ -36,11 +36,13 @@ function gearOf(profile: Record<string, unknown>): string[] {
 }
 
 /** An entry as progress: a profile without its stamps and what a save leaves out (slim.ts: a copy from before it still
- *  has that), its gear as one set, its keys in order (one that won't parse, as stored). */
+ *  has that, and its items' long ids), its gear as one set, its keys in order (one that won't parse, as stored). */
 function progressOf(name: string, value: string, others: readonly Profile[]): string {
   if (!PROFILE.test(name)) return value;
   try {
-    const profile = slimProfile(JSON.parse(value) as Profile, others) as unknown as Record<string, unknown>;
+    const stored = JSON.parse(value) as Profile;
+    shortIds(stored);
+    const profile = slimProfile(stored, others) as unknown as Record<string, unknown>;
     for (const stamp of STAMPS) delete profile[stamp];
     profile.gear = gearOf(profile);
     delete profile.inventory;

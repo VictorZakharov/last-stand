@@ -102,3 +102,10 @@ test('a copy from before saves left out what nothing reads is the same progress 
   assert.ok(!sameProgress({ [PROFILE]: slim }, { [PROFILE]: moved }, [arranged]));
   assert.ok(!sameProgress({ [PROFILE]: slim }, { [PROFILE]: full }), 'no other hero has arranged the house');
 });
+
+test('a copy with the fight server\'s long ids is the same progress as one with them cut short', () => {
+  const long = `o${'7a'.repeat(16)}`;
+  const of = (id: string, saved: number): Entries => stored({ ...synced, stash: ['a', id], saved });
+  assert.ok(sameProgress(of(long, 1), of(long.slice(0, 11), 2)));
+  assert.ok(!sameProgress(of(long, 1), of(`o${'7b'.repeat(5)}`, 2)));
+});
