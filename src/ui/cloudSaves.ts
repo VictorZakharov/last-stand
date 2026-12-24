@@ -445,7 +445,11 @@ async function settle(conflict: cloud.Conflict, keep: 'here' | 'cloud'): Promise
     const again: Button = { label: 'Choose again', kind: 'primary', run: () => { closeDialog(); askConflicts(); } };
     dialog('Your choice did not go through', `<p>${escape(trouble)}</p><p>The ${name} on this device is as he was.</p>`,
       asked ? [again, { label: 'Later' }] : [{ label: 'OK', kind: 'primary' }]);
-  } else if (cloud.pendingConflicts().length) askConflicts();
+    return;
+  }
+  // (a sync that ended as this waited for it may have asked again about the hero just settled)
+  if (document.querySelector('#cloud-dialog .cd-sides')) closeDialog();
+  if (cloud.pendingConflicts().length) askConflicts();
 }
 
 function side(title: string, device: string, when: string, p: Profile | null, base: Profile | null,
