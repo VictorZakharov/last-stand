@@ -22,6 +22,9 @@
 //            account opened on laptop, none was saved")
 //   expired  B's session refused (401) as it syncs: it is signed out, and the lobby says so (on the save slots
 //            screen's bar alone, a player who never opened it played on unsynced)
+//   deleted  B signs in again and deletes slot 1, the cloud save: the dialog says its other devices lose it too, and
+//            signed out and in once more, B is asked which save goes up (it was told the deleted heroes come down,
+//            its own slots pushed along for a save with nothing in it, #382)
 // The screen is pictured signed out, signed in and in each dialog at a phone's, a tablet's and desktops' sizes
 // (`out/cloud`). `--canary` has slot 2 last played with another class (`slots` must fail), drops the mage's items from
 // every copy of him B downloads (`download` must), the scenes seen from B's `shared` (`scenes` must) and A's change
@@ -50,6 +53,7 @@ const REFUSED_SESSION = 'status of 401 (Unauthorized)';
 /** Each scenario's name, in the order they run (each builds on the ones before it). */
 export const CLOUD_SCENARIOS = [
   'link', 'slots', 'download', 'scenes', 'conflict', 'merge', 'reboot', 'house', 'closed', 'expired',
+  'deleted',
 ];
 
 /** the curios the house scenarios buy, and the spots they're set out on */
@@ -127,7 +131,7 @@ export async function runCloud(side, { canary = false, pictures = true } = {}) {
 async function runScenarios(run) {
   const lines = [];
   const problems = [];
-  const steps = { link, slots, download, scenes, conflict, merge, reboot, house, closed, expired };
+  const steps = { link, slots, download, scenes, conflict, merge, reboot, house, closed, expired, deleted };
   const results = {};
   for (const name of CLOUD_SCENARIOS) {
     // (the canary plants a fault in the slots, the download, the scenes and the reboot: the scenarios between need the
@@ -200,6 +204,7 @@ async function link(run) {
   if (mageOnShow) await a.call('cloudCold');
   await a.click('#cloud-dialog .cd-slot[data-slot="2"]');
   const synced = await a.until((state) => state.linked && state.status === 'synced', 'synced slot 1 as the cloud save');
+  run.token = synced.token;
   if (mageOnShow) {
     const played = await a.call('cloudSlotPlay');
     problems.push(...slotFaults('the save made the cloud\'s', played, { slot: 1, tags: ['A2-mage'] }));
@@ -683,6 +688,59 @@ async function expired(run) {
   if (state.toast.shown) problems.push(...await toastShots(run));
   const lines = [`B: ${state.status} (${state.message}); the lobby's card: `
     + `${state.toast.shown ? `"${state.toast.text}"` : 'none'}`];
+  return { lines, problems };
+}
+
+/** Signs `device` in by a code of the account's, as a player types it; resolves to the dialog that answers it. */
+async function signInByCode(run, device) {
+  await device.click('#saves .sv-cloud .sc-code');
+  await device.until((state) => state.dialog.open, 'asked for a sign-in code');
+  await device.page.locator('#cloud-dialog .cd-code').fill(await run.service.signInCode(run.token), { force: true });
+  await device.click('#cloud-dialog .dc-buttons .primary');
+  const asked = (state) => state.dialog.open && state.identity.session?.via === 'code' && !/code/.test(state.dialog.title);
+  return (await device.until(asked, 'answered the sign-in code')).dialog;
+}
+
+/** `deleted`: B brings the cloud save down, plays slot 2 and deletes slot 1, then signs in afresh: the cloud's heroes
+ *  are gone, so B's slot 2 can go up, and none of its slots is moved for a save that holds nothing. */
+async function deleted(run) {
+  const { b, service } = run;
+  const problems = [];
+  await b.call('cloudSeed', { 2: { ranger: ['B2-ranger'] } });
+  await openSaves(b);
+  const first = await signInByCode(run, b);
+  expect(problems, 'the dialog before the delete', first.title, 'Your cloud save comes to this device');
+  await b.click('#cloud-dialog .dc-buttons .primary');
+  await b.until((state) => state.linked && state.status === 'synced' && !state.dialog.open, 'synced the download');
+  // (pictured while slot 1 is the one played: the most the dialog ever says)
+  await b.click('#saves .sv-pane[data-slot="1"] .sv-del');
+  const said = await b.page.evaluate(() => document.querySelector('#save-delete .sd-what').innerText);
+  if (!/deleted on your other devices too/.test(said)) problems.push(`the delete never says other devices lose it: "${said}"`);
+  await shoot(run, b, 'delete-cloud-slot');
+  await b.click('#save-delete .sd-cancel');
+  await pickSlot(b, 2);
+  await b.until((state) => !state.savesOpen, 'played slot 2');
+  await openSaves(b);
+  await b.click('#saves .sv-pane[data-slot="1"] .sv-del');
+  await b.page.locator('#sd-input').fill('DELETE', { force: true });
+  await b.click('#save-delete .sd-ok');
+  await b.syncNow();
+  const kept = heroesText(heroesOfSave(await service.readSave(run.token)));
+  expect(problems, 'the service\'s heroes after the delete', kept, 'empty');
+  await b.click('#saves .sc-more > summary');
+  await b.click('#saves .sc-menu .sc-out');
+  await b.until((state) => state.status === 'signedOut', 'signed out');
+  const again = await signInByCode(run, b);
+  expect(problems, 'the dialog after the delete', again.title, 'Which save goes to the cloud?');
+  const lines = [`the delete said: ${oneLine(said)}`, `signed in after it, B was asked: ${again.title}`];
+  if (problems.length) return { lines, problems };
+  await b.click('#cloud-dialog .cd-slot[data-slot="2"]');
+  await b.until((state) => state.linked && state.status === 'synced', 'synced slot 2 as the cloud save');
+  const slots = slotsText(await b.slots());
+  const save = heroesText(heroesOfSave(await service.readSave(run.token)));
+  expect(problems, 'B\'s slots', slots, '1: ranger[B2-ranger] | 2: empty | 3: empty');
+  expect(problems, 'the service\'s save', save, 'ranger[B2-ranger]');
+  lines.push(`B's slot 2 chosen: ${slots}; the service holds ${save}`);
   return { lines, problems };
 }
 

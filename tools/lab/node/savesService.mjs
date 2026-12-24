@@ -13,7 +13,7 @@ const DATA = join(OUT, 'saves-service');
 
 /**
  * Starts the service for `origin` (with the canary's `faults`, server/saves/friends.mjs, if any); resolves to its
- * address (`url`), a way to read a site's save back (`readSave`) and to close it.
+ * address (`url`), a way to read a site's save back (`readSave`), to have a sign-in code (`signInCode`) and to close it.
  */
 export async function startSavesService(origin, faults = {}, fightToken = '') {
   const { start } = await import('../../../server/saves/saves.mjs');
@@ -38,6 +38,12 @@ export async function startSavesService(origin, faults = {}, fightToken = '') {
         save[name] = { version: info.version, value };
       }
       return save;
+    },
+    /** A sign-in code of the account `token` reaches, as Sign in elsewhere makes it. */
+    async signInCode(token) {
+      const headers = { authorization: `Bearer ${token}`, origin };
+      const answer = await answerOf(await fetch(`${url}/saves/link-code`, { method: 'POST', headers }), 'a sign-in code');
+      return (await answer.json()).code;
     },
     close() {
       return new Promise((resolve) => server.close(resolve));

@@ -578,7 +578,7 @@ const SETTLE_MOST = 20;
 
 /** Every box of the save slots screen's bar and the cloud's dialog where it's drawn, as one line of numbers. */
 function drawnBoxesNow(): string {
-  const elements = [...document.querySelectorAll('#saves .sv-cloud *, #cloud-dialog .modal-box *')];
+  const elements = [...document.querySelectorAll('#saves .sv-cloud *, #cloud-dialog .modal-box *, #save-delete .modal-box *')];
   return elements.map((element) => placeText(boxOf(element))).join(' ');
 }
 
@@ -626,6 +626,13 @@ export async function cloudFit(): Promise<{ lines: string[]; problems: string[] 
     problems.push(...fitOf('the dialog', [panel]), ...fitOf('the dialog\'s parts', parts));
     problems.push(...fitOf('the dialog\'s controls', inner), ...fitOf('the dialog\'s buttons', buttons));
     lines.push(`dialog ${boxText(panel)}`);
+  }
+  const erasing = document.getElementById('save-delete')!;
+  if (!erasing.classList.contains('hidden')) {
+    const panel = erasing.querySelector('.modal-box')!;
+    const parts = [...panel.querySelectorAll('.sm-title, .sd-what, #sd-input, .dc-buttons')];
+    problems.push(...fitOf('the delete', [panel]), ...fitOf('the delete\'s parts', parts));
+    lines.push(`delete ${boxText(panel)}`);
   }
   return { lines, problems };
 }

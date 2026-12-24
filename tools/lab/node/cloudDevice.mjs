@@ -268,9 +268,10 @@ export class Device {
     await this.settle();
     if (!screen.touch) return;
     await this.devtools.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-    const dialogOpen = await this.page.evaluate(() =>
-      !document.getElementById('cloud-dialog')?.classList.contains('hidden'));
-    const at = await middleDrawn(this.page, dialogOpen ? '#cloud-dialog .sm-title' : '#saves .sv-title');
+    // (on an open dialog's own title: a tap past it lands on its backdrop, which closes it)
+    const dialog = await this.page.evaluate(() => ['cloud-dialog', 'save-delete']
+      .find((id) => !document.getElementById(id)?.classList.contains('hidden')));
+    const at = await middleDrawn(this.page, dialog ? `#${dialog} .sm-title` : '#saves .sv-title');
     // an open Account menu closes on a press outside it (and a tap on its padding was moved onto a button by the
     // browser's touch adjustment): opened again after the tap, as the player's tap on Account opens it
     const menuOpen = await this.page.evaluate(() => document.querySelector('#saves .sc-more[open]') !== null);
