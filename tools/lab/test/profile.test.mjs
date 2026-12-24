@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   calleesOf, callersOf, comparedProfiles, longestStretches, profileWithin, summarize, totalsByFunction,
 } from '../node/profile.mjs';
+import { treeOf } from '../node/profileTree.mjs';
 
 const frame = (functionName, url, lineNumber) => ({ functionName, url, lineNumber });
 
@@ -145,4 +146,15 @@ test('what a function calls, by the time under each, its own time apart', () => 
   // (bake calls itself: from its outermost call, nothing but its own time; the canary, a function never called)
   assert.match(calleesOf(PROFILE, 'bake').split('\n')[1], /3 ms {2}\(its own\)$/);
   assert.equal(calleesOf(PROFILE, 'nowhere'), '0 ms in nowhere, by what it calls:');
+});
+
+test('a tree of what a function called, a branch a place and short ones left out', () => {
+  assert.deepEqual(treeOf(PROFILE, 'run').split('\n'), [
+    '     5.0 ms  run',
+    '     3.0 ms    bake geometry.ts:201',
+    '     1.0 ms      bake geometry.ts:201',
+    '     1.0 ms    raycast three.js:11',
+  ]);
+  assert.equal(treeOf(PROFILE, 'run', 2).split('\n').length, 2);
+  assert.equal(treeOf(PROFILE, 'nowhere'), '     0.0 ms  nowhere');
 });

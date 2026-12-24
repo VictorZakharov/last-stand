@@ -73,7 +73,7 @@ function placeOf(callFrame, sourceOf) {
 const IDLE = new Set(['(idle) (native):0', '(program) (native):0', '(root) (native):0']);
 
 /** Whether a function's place (`animate ranger.ts:775`) is the one `wanted` names: its name, or its name and file. */
-function isNamed(place, wanted) {
+export function isNamed(place, wanted) {
   return place === wanted || place.startsWith(`${wanted} `) || place.startsWith(`${wanted}:`);
 }
 
@@ -81,7 +81,7 @@ function isNamed(place, wanted) {
  * A sample's stack as places, from the function it was in out to the root; with `within`, only up to the outermost
  * function `within` names (null when it isn't in the stack), so a function that calls itself is counted once.
  */
-function stackOf(id, nodes, parentOf, sourceOf, within) {
+export function stackOf(id, nodes, parentOf, sourceOf, within) {
   const places = [];
   let end = within ? -1 : Infinity;
   for (let at = id; at !== undefined; at = parentOf.get(at)) {
