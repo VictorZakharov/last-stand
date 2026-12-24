@@ -895,7 +895,7 @@ function hallInside(dt: number): void {
   const seen = !eyeIn && (inside || (view === 'top' ? aPlinthSeen() : doorwayOnScreen() && aPlinthThroughDoor()));
   // (still from the square: too far to read a glance, and posed there they cost as much as inside)
   const byDoor = Math.hypot(p.pos.x - TERRACE.x, p.pos.z - HALL.door) < HALL_SEEN;
-  prepareDais(lobby && (inside || byDoor));
+  if (lobby) prepareDais(inside || byDoor, dt);
   standHeroes(lobby && seen, dt, !inside && !byDoor);
   // (from above each is shown while his own plinth is seen, not while any is: the close views have no fog)
   showStanding((x, z) => view !== 'top' || seenShareAt(x, z) > 0);

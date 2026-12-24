@@ -16,8 +16,16 @@ export const GUIDE_WAIT_MS = 60000;
  *  shards side by side on the lent laptop: the hall's mage still building after 1500) */
 const HEROES_WAIT_MS = 45000;
 
+/** the frames in a row with nothing to build that end the wait: the queue takes up the spares a few frames after the last
+ *  hero of the plinths is built */
+const QUIET_FRAMES = 60;
+
 /** Whether anything but the guide's pictures is queued. */
 export const heroesQueued = (): boolean => behind.queuedBehind().some((job) => !job.startsWith(GUIDE_JOB));
+
+/** Whether a hero is queued or being built for the village's plinths, whose builds have a pace of their own
+ *  (`prepareDais` in game/hall.ts) and hold the queue back until they stand. */
+export const buildingHeroes = (): boolean => hall.daisBuilding() || heroesQueued();
 
 /** Every queued hero, the hall's and the spares, built in one piece. */
 function* allAtOnce(): Generator<void, void, undefined> {
@@ -37,6 +45,7 @@ export function queueAllAtOnce(): void {
  *  guide's within `GUIDE_WAIT_MS` of their end. */
 export class BuildingWait {
   private guideUntil = Infinity;
+  private quiet = 0;
   private readonly heroesUntil: number;
 
   constructor(private readonly mostFrames: number, private readonly realNow: () => number) {
@@ -45,8 +54,10 @@ export class BuildingWait {
 
   /** Whether to run another frame, `frames` run so far. */
   more(frames: number): boolean {
-    if (frames > 0 && !behind.buildingBehind()) return false;
-    if (heroesQueued()) return frames < this.mostFrames || this.realNow() < this.heroesUntil;
+    const building = behind.buildingBehind() || hall.daisBuilding();
+    this.quiet = building ? 0 : this.quiet + 1;
+    if (frames > 0 && !building) return this.quiet < QUIET_FRAMES;
+    if (buildingHeroes()) return frames < this.mostFrames || this.realNow() < this.heroesUntil;
     if (this.guideUntil === Infinity) this.guideUntil = this.realNow() + GUIDE_WAIT_MS;
     return this.realNow() < this.guideUntil;
   }
@@ -54,7 +65,7 @@ export class BuildingWait {
   /** What's still queued, said for a failure: the heroes' builds past their frames, or the guide's past its wait. */
   left(): string {
     const queued = behind.queuedBehind().join('; ');
-    if (heroesQueued()) {
+    if (buildingHeroes()) {
       return `still building after ${this.mostFrames} frames and ${HEROES_WAIT_MS / 1000} s: ${queued}`;
     }
     return `the guide's pictures still building ${GUIDE_WAIT_MS / 1000} s after the heroes: ${queued}`;

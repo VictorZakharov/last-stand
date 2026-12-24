@@ -9,7 +9,8 @@
 import { G } from '../state';
 
 /** what's warmed after the lobby shows: the fight's programs, the other heroes', the village's houses' rooms; and
- *  `partners`, the heroes' warm-up as far as their pipelines, before it builds their playable spares and the hall's
+ *  `partners`, warm with the heroes since each hero hands over his own pieces; it was their warm-up as far as their
+ *  pipelines, before it built their playable spares and the hall's
  *  heroes (a co-op room waits for it alone: waiting for the heroes whole, Open a room held its bar 9.9 s on the
  *  owner's 4070 Ti, 6.5 s of it those builds, trace X9G1-EVEH) */
 export type Need = 'fight' | 'heroes' | 'partners' | 'rooms';

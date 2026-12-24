@@ -61,6 +61,19 @@ test('the loading screen lets go of the row once a frame is quick, and waits on 
   assert.equal(await letGo([56, 37, 12, 14, 11, 12, 11, 32, 16, 4]), false);
 });
 
+test('a row opened from the village takes half of each frame, never more than 16 ms', () => {
+  const eagerSlice = (waitedMs) => {
+    const pace = new RowPace(true);
+    pace.waited(waitedMs, { ...open, focused: false });
+    return pace.sliceMs;
+  };
+  assert.equal(eagerSlice(7), 3.5);
+  assert.equal(eagerSlice(20), 10);
+  assert.equal(eagerSlice(200), 16);
+  // (the three heroes' 1.2 s of building, as measured in frames of 16 ms: the player waits 1 to 2 s for the first two)
+  assert.ok(secondsFor(800, 16, eagerSlice) < 2.5);
+});
+
 // (the canary: what a fixed 1.5 ms makes of the same frames)
 test('two heroes behind the loading screen are built in about 6 s of 40 ms frames', () => {
   const seconds = secondsFor(2000, 40, (waitedMs) => sliceAfter(waitedMs, covered));

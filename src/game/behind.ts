@@ -141,6 +141,7 @@ export function buildOnly(key: string, budget: { ms: number; most: number }): bo
       break;
     }
   }
+  room.built += perfClock.now() - start;
   return true;
 }
 

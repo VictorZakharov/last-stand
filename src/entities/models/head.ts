@@ -14,7 +14,7 @@ import { sameKitMaterial } from './kitTwin';
 import { Sculpt } from './shapes';
 import { clamp, lerp, mulberry } from '../../util';
 import { faceCanvases, faceGrid, readCtx2d } from '../../core/textures';
-import { createKit, kitCopy } from '../../core/materials';
+import { kitCopy } from '../../core/materials';
 import { FACES, LOOKS, EYE, origin, eyeOpening, headGrid, gridSize, headSDF, gridDir, scalp, hairline, rangerNapeRise, PLAIN_SKIN, beardLift, mouthY, neckSeam, neckCord, throatGrain, type FaceId, type FaceShape, type HeadGrid } from './face';
 import { HERO_LOOKS, lookDef, looksOf, type HairStyle, type HeroLookDef } from '../../data/heroLooks';
 import type { MaterialKit } from '../../types';
@@ -73,18 +73,6 @@ function once<T extends object>(key: string, make: () => T): T {
     madeOnce.set(key, made);
   }
   return made;
-}
-
-/**
- * The geometry of `model`'s head made ahead (`once`: every head built after shares it), so his first build is left
- * only his body: a hero's first build in one task was 210 to 350 ms on the owner's PC, his head's hair most of it,
- * a frozen loading bar as Change hero warmed the other heroes (trace FD2V-NB48, 618 ms). A head built on a joint of
- * its own and dropped: its materials were never drawn, so nothing of the GPU's is let go.
- */
-export function makeHeadAhead(model: string): void {
-  if (!(model in HERO_HEADS)) return;
-  const head = headFor(model);
-  buildHead(new Node(), createKit(), head.who, head);
 }
 
 const grids = new Map<string, HeadGrid>();
