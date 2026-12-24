@@ -825,6 +825,11 @@ const BASE_LOOKS: Record<BaseFace, FaceLook> = {
   ranger: { skin: [0.72, 0.5, 0.38], hair: [0.1, 0.066, 0.045], streak: [0.22, 0.15, 0.1], ao: 0.43, freckles: 0.26, beardHair: [0.13, 0.079, 0.048], eyeShade: 0.33, flush: 1.1, noseWarm: 0.1, lipGloss: 0.3, grey: 0.01, beard: 1, age: 0.45, brows: 1, hairDrop: 20, nape: 55, cheekShade: 0.5, beardClump: 1, contour: 0.48, browArch: 0.1, pores: 0.71, lipTint: 0.93, lipColor: [0.6, 0.38, 0.33], nostrils: 1.1, alar: 1, browTail: 0, browFill: 0.3, browEven: 1, under: 0.8, browLift: 2.5, browY: -5.5, browIn: 10, templeDrop: 22 },
 };
 
+/** What a woman's face changes of the mage's, on whose clean-shaven skull they're shaped: a narrower jaw and chin, a
+ *  smooth brow set higher over wider eyes, a finer nose, fuller lips and a slimmer neck. */
+const WOMAN = { chin: 7.5, chinFwd: 3.5, brow: 0.4, browFwd: 3.6, browFrown: 0, browDrop: 0.6, noseW: 11.2, tip: 0.86,
+  bridgeW: 4.6, lips: 1.3, eyeOpen: 3.5, eyeTilt: 1.3, lowerW: 54, neckW: 44, neckCol: [47, 56] as [number, number], neckCords: 0.8 };
+
 /**
  * Each class's other faces, a look each (data/heroLooks.ts): the class's own face with some of its shape and colouring
  * changed. Painted (the `face` recipe, core/pbr.ts) and its head made (models/head.ts) only once a player picks it:
@@ -863,6 +868,22 @@ const VARIANTS = {
       earIn: 1.7, earFlare: 0.21, earThick: 4.8, earRound: 1, earFolds: true,
       eyeOpen: 3.15, browDrop: 2.4, cheek: 1.15, beardDepth: 6, beardFull: 13, beardLine: 15, beardUnder: -20, stacheCurve: 10 },
     L: { skin: [0.84, 0.6, 0.52], hair: [0.31, 0.17, 0.095], streak: [0.56, 0.34, 0.18], ao: 0.55, beardHair: [0.34, 0.18, 0.095], eyeShade: 0.4, flush: 1.7, noseWarm: 0.4, lipGloss: 0.3, grey: 0.24, beard: 1, age: 0.75, folds: 0.35, brows: 1.1, hairDrop: 14, nape: 45, cheekShade: 0.45, stubble: 0.18, beardClump: 1, contour: 0.55, browArch: 0.36, pores: 0.95, lipTint: 1.25, lipColor: [0.72, 0.42, 0.38], nostrils: 1.15, alar: 1.1, browTail: 0, browFill: 0.45, browEven: 1, under: 0.95, browLift: 2.5, browY: -5.5, browIn: 10, templeDrop: 18 } },
+  // Highwarden's folk (data/castle.ts), painted and made only as the castle is first walked into (world/castle/). Isolde
+  // Marrin the castellan: sixty, spare and upright, a long narrow face, silver hair
+  castellan: { base: 'mage', F: { ...WOMAN, jaw: 40, long: 0.94, noseLen: 55, nosePro: 1.3, hump: 0.4, lips: 0.95, cheek: 1.15, eyeOpen: 3.0, iris: [0.36, 0.46, 0.56], hollow: 0 },
+    L: { skin: [0.8, 0.62, 0.54], hair: [0.42, 0.41, 0.4], streak: [0.68, 0.67, 0.66], grey: 0.7, age: 1.05, folds: 0.75, brows: 0.6, browArch: 1.4, lipTint: 1.2, freckles: 0, flush: 0.8 } },
+  // Nell Harrow the housekeeper: fifty-five, round and rosy
+  housekeeper: { base: 'mage', F: { ...WOMAN, jaw: 46, chin: 10, long: 1.02, noseLen: 45, noseW: 14, cheek: 1.35, hollow: 0, eyeOpen: 3.2, iris: [0.28, 0.36, 0.3] },
+    L: { skin: [0.82, 0.6, 0.52], hair: [0.3, 0.22, 0.17], streak: [0.55, 0.47, 0.4], grey: 0.4, age: 0.75, folds: 0.5, brows: 0.6, browArch: 1.4, flush: 2, noseWarm: 0.4, lipTint: 1.25 } },
+  // Wren Tallis the falconer: thirty, brown and freckled from the walls, wide eyes
+  falconer: { base: 'mage', F: { ...WOMAN, jaw: 38, noseLen: 47, eyeOpen: 3.9, iris: [0.42, 0.33, 0.12] },
+    L: { skin: [0.62, 0.43, 0.33], hair: [0.24, 0.11, 0.05], streak: [0.45, 0.24, 0.1], age: 0, folds: 0, brows: 0.65, browArch: 1.4, freckles: 0.9, lipTint: 1.3, flush: 1.2 } },
+  // Maud Ferrier the smith: forty-five, broad and ruddy from the forge
+  smith: { base: 'mage', F: { ...WOMAN, jaw: 47, chin: 11, lowerW: 62, noseLen: 48, noseW: 14.5, cheek: 1.2, lips: 1.15, iris: [0.3, 0.24, 0.14] },
+    L: { skin: [0.76, 0.53, 0.43], hair: [0.16, 0.085, 0.045], streak: [0.3, 0.17, 0.09], age: 0.5, folds: 0.35, brows: 0.85, flush: 1.9, noseWarm: 0.5, lipTint: 1.2 } },
+  // Tobin Reed the stable hand: eighteen, sandy, all ears
+  stablehand: { base: 'mage', F: { jaw: 40, chin: 9, brow: 0.8, browFwd: 4.5, browFrown: 0, browDrop: 1.5, eyeOpen: 3.6, noseLen: 48, noseW: 12.5, hollow: 0, earFlare: 0.42, iris: [0.3, 0.44, 0.34], neckCol: [51, 60] },
+    L: { skin: [0.82, 0.62, 0.52], hair: [0.36, 0.24, 0.12], streak: [0.62, 0.46, 0.25], age: 0, folds: 0, brows: 0.75, freckles: 1, flush: 1.4 } },
 } as const satisfies Record<string, { base: BaseFace; F: Partial<FaceShape>; L: Partial<FaceLook> }>;
 
 /** a face: a hero's own, or one of the other looks (`VARIANTS`) */

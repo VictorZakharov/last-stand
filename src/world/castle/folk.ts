@@ -1,0 +1,450 @@
+// The castle's folk (data/castle.ts), each a body on the heroes' rig in clothes of their own (dress.ts), with the
+// heroes' heads and hands: walked on the heroes' gait as every folk figure is (entities/models/folkGait.ts), their arms
+// to what they're at (acts.ts). The guards and the recruits wear closed helms, so no face is made for them: a head's
+// paint and hair cost as much as all their clothes.
+import { Node, Quat, Vec2, Vec3, type Geometry } from '../../engine/api/index.ts';
+import * as shapes from '../../engine/api/shapes/index.ts';
+import type { CastleSpeaker, Livery } from '../../data/castle';
+import { createKit } from '../../core/materials';
+import { readyFace } from '../../core/textures';
+import { heroDetail } from '../../entities/models/detail';
+import { FolkGait } from '../../entities/models/folkGait';
+import { bare, buildHand, poseHand, preloadHands, type Hand } from '../../entities/models/hands';
+import { buildNeck, handSkin, headSteps, readyHead, type Head, type HeadSpec } from '../../entities/models/head';
+import { oval, rowsSurface } from '../../entities/models/merchant';
+import { buildHumanoid, idle, reachArm, resetPose, updateJoints, type Joints } from '../../entities/models/rig';
+import { stripRig } from '../../entities/models/shapes';
+import { clamp, damp, lerp, TAU } from '../../util';
+import { Dress, type Weights } from './dress';
+import { lighten, readyLighter } from './lighter';
+import { LIVERY } from './mats';
+
+/** What one of them wears and how they're built. Lengths in m; colours as sRGB hex. */
+interface Look {
+  head?: HeadSpec;
+  /** their height as a share of the rig's */
+  tall: number;
+  woman?: boolean;
+  /** how broad their trunk is (1: the rig's) */
+  broad: number;
+  tunic: number;
+  /** what's worn over the tunic's front, if anything: an apron, a surcoat */
+  over?: { colour: number; wide: number; hem: number; bib: boolean };
+  /** how low the tunic's skirt hangs (m over the floor) and how wide its hem is */
+  hem: number;
+  flare: number;
+  sleeve: number;
+  /** the forearms bare, their sleeves rolled */
+  rolled?: boolean;
+  hose: number;
+  boots: number;
+  belt: number;
+  /** a short cloak over the shoulders */
+  cloak?: number;
+  hat?: { kind: 'cap' | 'kerchief' | 'hood' | 'kettle'; colour: number };
+  /** a bun at the back of the head */
+  bun?: boolean;
+  /** a closed helm and mail in place of a head */
+  helm?: { plate: number; plume?: number };
+}
+
+const LINEN = 0xb9ab8c, OAK_BROWN = 0x5c4128, DARK = 0x2c2620, MAIL = 0x7d838c, PLATE = 0xaab0b8;
+
+const LOOKS: Record<CastleSpeaker | Livery, Look> = {
+  // sorted
+  carrier: { head: { who: 'warrior-northman', hair: 'swept' }, tall: 1, broad: 1.08, tunic: 0x7a6a48, hem: 0.62,
+    flare: 0.06, sleeve: 0x7a6a48, rolled: true, hose: 0x4a3f33, boots: OAK_BROWN, belt: DARK },
+  castellan: { head: { who: 'castellan', hair: 'swept' }, tall: 0.97, woman: true, broad: 0.92, tunic: 0x24344c,
+    hem: 0.06, flare: 0.17, sleeve: 0x24344c, hose: DARK, boots: DARK, belt: 0xa8873a, cloak: 0x5a2430, bun: true },
+  chronicler: { head: { who: 'mage-sage' }, tall: 0.95, broad: 0.96, tunic: 0x352c40, hem: 0.08, flare: 0.13, sleeve: 0x352c40,
+    hose: DARK, boots: DARK, belt: 0x4a2f1b },
+  cook: { head: { who: 'ranger-elder' }, tall: 0.95, broad: 1.24, tunic: 0x8c4a34, hem: 0.6, flare: 0.07,
+    sleeve: 0x8c4a34, rolled: true, hose: 0x4b4036, boots: OAK_BROWN, belt: DARK,
+    over: { colour: 0xd8cfb8, wide: 0.85, hem: 0.52, bib: true }, hat: { kind: 'cap', colour: 0xd8cfb8 } },
+  falconer: { head: { who: 'falconer', hair: 'loose' }, tall: 0.94, woman: true, broad: 0.9, tunic: 0x4c5d3a, hem: 0.64,
+    flare: 0.07, sleeve: LINEN, hose: 0x54442f, boots: 0x6a4527, belt: 0x4a2f1b, cloak: 0x38452e },
+  gateSergeant: { head: { who: 'warrior-veteran', hair: 'short' }, tall: 1.03, broad: 1.12, tunic: LIVERY, hem: 0.58,
+    flare: 0.06, sleeve: MAIL, hose: 0x3b3a3c, boots: DARK, belt: 0x4a2f1b, hat: { kind: 'kettle', colour: PLATE } },
+  guard: { tall: 1.03, broad: 1.08, tunic: LIVERY, hem: 0.56, flare: 0.06, sleeve: MAIL, hose: 0x3b3a3c, boots: DARK,
+    belt: 0x4a2f1b, helm: { plate: PLATE, plume: 0x2f5f9e } },
+  housekeeper: { head: { who: 'housekeeper', hair: 'swept' }, tall: 0.93, woman: true, broad: 1.16, tunic: 0x5f6f82, hem: 0.08,
+    flare: 0.17, sleeve: 0x5f6f82, hose: DARK, boots: DARK, belt: 0x4a2f1b,
+    over: { colour: 0xe0d8c6, wide: 0.85, hem: 0.3, bib: true }, hat: { kind: 'cap', colour: 0xe0d8c6 } },
+  page: { head: { who: 'mage-wanderer', hair: 'short' }, tall: 0.92, broad: 0.88, tunic: LIVERY, hem: 0.68, flare: 0.05,
+    sleeve: LINEN, hose: 0x6d6557, boots: OAK_BROWN, belt: 0x4a2f1b },
+  quartermaster: { head: { who: 'warrior-elder', hair: 'swept' }, tall: 0.99, broad: 1.16, tunic: 0x5a5240, hem: 0.56, flare: 0.06,
+    sleeve: 0x5a5240, rolled: true, hose: 0x3b362f, boots: DARK, belt: DARK,
+    over: { colour: 0x4e3320, wide: 0.9, hem: 0.5, bib: false } },
+  recruit: { tall: 0.98, broad: 1, tunic: 0x9a8a66, hem: 0.66, flare: 0.05, sleeve: 0x9a8a66, hose: 0x5a4a38,
+    boots: OAK_BROWN, belt: DARK, helm: { plate: 0x7c6a58 } },
+  smith: { head: { who: 'smith', hair: 'swept' }, tall: 0.98, woman: true, broad: 1.1, tunic: 0x6d3f2c, hem: 0.34,
+    flare: 0.1, sleeve: LINEN, rolled: true, hose: 0x3d342b, boots: DARK, belt: DARK,
+    over: { colour: 0x4e3320, wide: 0.9, hem: 0.44, bib: true }, hat: { kind: 'kerchief', colour: 0xa8432e } },
+  stablehand: { head: { who: 'stablehand', hair: 'short' }, tall: 0.96, broad: 0.92, tunic: 0xa07c3c, hem: 0.68,
+    flare: 0.05, sleeve: LINEN, hose: 0x5e4a33, boots: OAK_BROWN, belt: DARK, hat: { kind: 'hood', colour: 0x5d6b41 } },
+};
+
+/** What a body does this frame, in its own frame (x to its left, z ahead). */
+export interface Doing {
+  /** the speed it's walked at (m/s), and the velocity it's taken to in its parent's frame */
+  speed: number;
+  goal: { x: number; z: number } | null;
+  /** how far its trunk leans ahead and turns (rad) */
+  lean: number;
+  turn: number;
+  /** where each wrist is wanted, if anywhere, and how much of the reach is its own pose's (0 to 1) */
+  left: Vec3 | null;
+  right: Vec3 | null;
+  /** where it looks (the ward's frame), if anywhere */
+  look: Vec3 | null;
+}
+
+/** One of them, standing in the ward. */
+export interface Body {
+  readonly root: Node;
+  readonly j: Joints;
+  readonly head: Head | null;
+  readonly hands: { L: Hand; R: Hand };
+  readonly gait: FolkGait;
+  /** posed for a step; `walks` false stands them where there's no floor of the ward's (the wall-walk) */
+  pose(dt: number, t: number, doing: Doing, walks?: boolean): void;
+}
+
+const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
+const smooth = (from: number, to: number, x: number): number => {
+  const k = clamp((x - from) / (to - from), 0, 1);
+  return k * k * (3 - 2 * k);
+};
+
+/** A closed surface through rows of [height, half width, half depth, how far forward its front stands]. */
+function trunk(rows: readonly (readonly [number, number, number, number])[], folds = 0, from = 0, to = TAU): Geometry {
+  const around = 36;
+  return rowsSurface(rows.map(([y, w, d, front], row) => Array.from({ length: around + 1 }, (_, k) => {
+    const angle = lerp(from, to, k / around);
+    const [x, z] = oval(angle, w, d, 2.3);
+    const fold = 1 + folds * Math.max(0, 1 - row / (rows.length * 0.6)) * Math.sin(angle * 9);
+    return V(x * fold, y, z * fold + front * Math.max(0, Math.cos(angle)) ** 2);
+  })));
+}
+
+/** The trunk's clothes: the skirt from its hem to the belt, following the legs as they swing, and the tunic up to the
+ *  neck, bending with the back. */
+function dressTrunk(dress: Dress, j: Joints, look: Look): void {
+  const { broad: b, hem, flare, woman } = look;
+  const hips = 0.95, waist = 1.07;
+  const bust = woman ? 0.034 : 0.006, narrow = woman ? 0.88 : 1;
+  /** the back's bones by height, and under the hips each thigh by the side it's on, more the lower */
+  const follow: Weights = (at, by) => {
+    const chest = smooth(1.1, 1.3, at.y), spine = smooth(0.94, 1.08, at.y) * (1 - chest);
+    const low = smooth(0.92, Math.max(hem, 0.55), at.y) * (hem < 0.3 ? 0.78 : 0.97);
+    const left = smooth(-0.09, 0.09, at.x);
+    by(j.chest, chest);
+    by(j.spine, spine);
+    if (chest === 0) {
+      by(j.thighL, low * left);
+      by(j.thighR, low * (1 - left));
+    }
+    by(j.hips, 1 - chest - spine - (chest === 0 ? low : 0));
+  };
+  const hang = (y: number): number => (hips - y) / (hips - hem);
+  const skirt: [number, number, number, number][] = [0, 0.2, 0.42, 0.64, 0.84, 1].map((k) => {
+    const y = lerp(hem, hips, k);
+    const out = flare * hang(y) ** 0.8;
+    return [y, 0.196 * b + out, 0.148 * b + out * 1.12, 0];
+  });
+  const body: [number, number, number, number][] = [
+    ...skirt, [1.0, 0.188 * b * narrow, 0.142 * b, 0], [waist, 0.176 * b * narrow, 0.134 * b, 0],
+    [1.14, 0.18 * b * narrow, 0.136 * b, bust * 0.2], [1.24, 0.194 * b, 0.142 * b, bust], [1.31, 0.206 * b, 0.143 * b, bust],
+    [1.38, 0.214 * b, 0.13 * b, bust * 0.35], [1.43, 0.198 * b, 0.112 * b, 0], [1.462, 0.15 * b, 0.096, 0],
+    [1.485, 0.094, 0.083, 0], [1.505, 0.077, 0.076, 0],
+  ];
+  const at = j.root;
+  dress.add(trunk(body, hem < 0.3 ? 0.05 : 0.035), look.tunic, at, 'cloth', follow);
+  // (the belt, its buckle, a pouch at the hip)
+  const girth = 0.176 * b * narrow + 0.008, deep = 0.134 * b + 0.008;
+  dress.add(trunk([[waist - 0.028, girth + 0.004, deep + 0.004, 0], [waist - 0.026, girth + 0.01, deep + 0.01, 0],
+    [waist + 0.024, girth + 0.01, deep + 0.01, 0], [waist + 0.028, girth + 0.002, deep + 0.002, 0]]), look.belt, at, 'cloth', follow);
+  dress.add(shapes.torus(0.024, 0.006, 6, 14).translate(0, waist, deep + 0.014), 0xb08d45, at, 'metal', follow);
+  dress.add(shapes.roundedBox(0.09, 0.1, 0.05, 2, 0.02).translate(-girth * 0.86, waist - 0.075, deep * 0.62), look.belt, at,
+    'cloth', follow);
+  // (the hem's band and the collar's)
+  const [hy, hw, hd] = skirt[0];
+  dress.add(trunk([[hy - 0.004, hw + 0.003, hd + 0.003, 0], [hy + 0.03, hw + 0.004, hd + 0.004, 0]], 0.05), look.belt, at,
+    'cloth', follow);
+  dress.add(shapes.torus(0.079, 0.011, 8, 26).rotateX(Math.PI / 2).translate(0, 1.503, 0), look.belt, at, 'cloth', follow);
+  if (look.over) {
+    const { colour, wide, hem: low, bib } = look.over;
+    const lifted = body.filter(([y]) => y < (bib ? 1.4 : waist)).map(([y, w, d, front]) =>
+      [Math.max(y, low), w + 0.012, d + 0.014, front] as const).filter(([y], k, all) => !k || y > all[k - 1][0]);
+    dress.add(trunk(lifted, 0.02, -wide, wide), colour, at, 'cloth', follow);
+    if (bib) {
+      for (const side of [-1, 1]) {
+        const strap = shapes.tube(new shapes.CatmullRom3([V(side * 0.1, 1.36, 0.137 * b), V(side * 0.115, 1.45, 0.1),
+          V(side * 0.09, 1.49, 0), V(side * 0.05, 1.42, -0.125 * b)]), 14, 0.01, 6);
+        dress.add(strap, colour, at, 'cloth', follow);
+      }
+    }
+  }
+  if (look.cloak !== undefined) {
+    const rows = [[0.3, 0.33, 0.3], [0.6, 0.31, 0.27], [0.95, 0.285, 0.225], [1.2, 0.27, 0.185], [1.36, 0.268, 0.16],
+      [1.44, 0.235, 0.135], [1.485, 0.15, 0.112], [1.51, 0.098, 0.096]] as const;
+    dress.add(trunk(rows.map(([y, w, d]) => [y, w * b, d * b, 0] as const), 0.06, 1.75, TAU - 1.75), look.cloak, at,
+      'cloth', follow);
+    for (const side of [-1, 1]) {
+      dress.add(shapes.sphere(0.021, 10, 8).scale(1, 1, 0.5).translate(side * 0.1, 1.455, 0.096), 0xb08d45, at, 'metal', follow);
+    }
+  }
+}
+
+/** The sleeves, the hose and the boots, each limb one piece bent at its middle joint. */
+function dressLimbs(dress: Dress, j: Joints, look: Look, skin: number): void {
+  const { P } = j;
+  const bent = (upper: Node, lower: Node, knee: number, from: number): Weights => (at, by) => {
+    const share = smooth(knee + 0.05, knee - 0.05, at.y - from);
+    by(lower, share);
+    by(upper, 1 - share);
+  };
+  const tube = (rows: readonly (readonly [number, number])[]): Geometry =>
+    shapes.lathe(rows.map(([y, r]) => new Vec2(r, y)), 16);
+  const slim = look.woman ? 0.9 : 1;
+  for (const [shoulder, elbow, side] of [[j.shoulderL, j.elbowL, 1], [j.shoulderR, j.elbowR, -1]] as const) {
+    const top = shoulder.getWorldPosition(V(0, 0, 0)).y;
+    const weights = bent(shoulder, elbow, -P.upperL, top);
+    const wrist = -P.upperL - P.foreL + 0.012;
+    const cuff = look.rolled ? -P.upperL - 0.03 : wrist;
+    const r = (y: number): number => slim * lerp(0.07, 0.045, clamp(y / wrist, 0, 1) ** 0.8);
+    const sleeve = [0, 0.2, 0.42, 0.56, 0.72, 0.88, 1].map((k) => [lerp(cuff, -0.02, k), r(lerp(cuff, -0.02, k)) + 0.006] as const);
+    dress.add(tube([[cuff, 0.03], ...sleeve, [0.03, 0.058 * slim], [0.055, 0.03], [0.06, 0]]), look.sleeve, shoulder,
+      look.sleeve === MAIL ? 'metal' : 'cloth', weights);
+    if (look.rolled) {
+      dress.add(shapes.torus(r(cuff) + 0.004, 0.013, 8, 20).rotateX(Math.PI / 2).translate(0, cuff, 0), look.sleeve, shoulder,
+        'cloth', weights);
+      dress.add(tube([[wrist - 0.01, 0.027 * slim], [wrist * 0.86, 0.034 * slim], [wrist * 0.68, 0.045 * slim], [cuff + 0.03, 0.044 * slim]]),
+        skin, shoulder, 'cloth', weights);
+    }
+    // (a shoulder's cap where he's in plate)
+    if (look.helm || look.sleeve === MAIL) {
+      dress.add(shapes.sphere(0.088, 16, 10, 0, TAU, 0, Math.PI * 0.52).scale(1, 0.85, 1.05).rotateZ(side * -0.35)
+        .translate(side * 0.008, 0.002, 0), look.helm?.plate ?? PLATE, shoulder, 'metal');
+    }
+  }
+  for (const [thigh, knee, ankle] of [[j.thighL, j.kneeL, j.ankleL], [j.thighR, j.kneeR, j.ankleR]] as const) {
+    const top = thigh.getWorldPosition(V(0, 0, 0)).y;
+    const weights = bent(thigh, knee, -P.thighL, top);
+    dress.add(tube([[-0.86, 0.04], [-0.72, 0.056], [-0.58, 0.061], [-0.47, 0.058], [-0.3, 0.073], [-0.1, 0.086], [0.02, 0.07], [0.05, 0]]),
+      look.hose, thigh, 'cloth', weights);
+    dress.add(tube([[-P.shinL - 0.03, 0.047], [-P.shinL + 0.08, 0.052], [-0.24, 0.067], [-0.13, 0.071], [-0.105, 0.077], [-0.1, 0.06]]),
+      look.boots, knee);
+    dress.add(foot(), look.boots, ankle);
+    dress.add(shapes.roundedBox(0.092, 0.02, 0.255, 2, 0.009).translate(0, -0.024, 0.058), DARK, ankle);
+  }
+}
+
+/** A boot's foot, its ankle at the origin. */
+function foot(): Geometry {
+  const rows = [[-0.075, 0.03, 0.045], [-0.05, 0.042, 0.075], [0, 0.046, 0.085], [0.05, 0.045, 0.062], [0.1, 0.047, 0.046],
+    [0.145, 0.042, 0.036], [0.178, 0.024, 0.022]] as const;
+  const across = 18;
+  return rowsSurface(rows.map(([z, w, h]) => Array.from({ length: across + 1 }, (_, k) => {
+    const angle = -(TAU * k) / across;
+    return V(Math.cos(angle) * w, Math.max(-0.02, Math.sin(angle) * h * 0.62 + h * 0.4 - 0.008), z);
+  })));
+}
+
+/** A shell over the head `lift` mm off its skin, from the crown down to `edge` (the height round it, rad up). */
+function headShell(head: Head, lift: number, edge: (around: number) => number): Geometry {
+  const rows = 14, across = 40;
+  return rowsSurface(Array.from({ length: rows + 1 }, (_, row) => Array.from({ length: across + 1 }, (__, k) => {
+    const around = (TAU * k) / across;
+    const up = lerp(edge(around > Math.PI ? TAU - around : around), Math.PI / 2 - 0.01, (row / rows) ** 0.85);
+    return head.surface(around > Math.PI ? around - TAU : around, up, lift);
+  })));
+}
+
+/** What's worn on a head with a face. */
+function dressHead(dress: Dress, j: Joints, head: Head, look: Look): void {
+  const at = head.group;
+  if (look.bun) {
+    const back = head.surface(Math.PI, 0.35, 18);
+    const [r, g, b] = [0x86, 0x84, 0x82];
+    dress.add(shapes.sphere(0.052, 16, 12).scale(1.1, 0.95, 0.85).translate(back.x, back.y, back.z), (r << 16) | (g << 8) | b, at);
+    const circlet = Array.from({ length: 28 }, (_, k) => head.surface((TAU * k) / 28 - Math.PI, 0.62 + 0.1 * Math.cos((TAU * k) / 28), 5));
+    dress.add(shapes.tube(new shapes.CatmullRom3(circlet, true), 56, 0.0036, 6, true), 0xc9a24a, at, 'metal');
+  }
+  if (!look.hat) return;
+  const { kind, colour } = look.hat;
+  if (kind === 'cap') {
+    for (const lock of head.hair) lock.visible = false;
+    dress.add(headShell(head, 11, (a) => lerp(0.62, 0.2, smooth(0.6, 2.4, a))), colour, at);
+    const crown = head.surface(0, 1.5, 24);
+    dress.add(shapes.sphere(0.1, 20, 12).scale(1.12, 0.5, 1.12).translate(crown.x, crown.y - 0.012, crown.z - 0.045), colour, at);
+  } else if (kind === 'kerchief') {
+    head.hair.slice(1).forEach((lock) => { lock.visible = false; });
+    dress.add(headShell(head, 13, (a) => lerp(0.72, -0.12, smooth(0.7, 2.3, a))), colour, at);
+    const knot = head.surface(Math.PI, -0.1, 18);
+    dress.add(shapes.sphere(0.023, 10, 8).translate(knot.x, knot.y, knot.z), colour, at);
+    for (const side of [-1, 1]) {
+      dress.add(shapes.cone(0.026, 0.13, 8).scale(1, 1, 0.35).rotateZ(Math.PI + side * 0.35)
+        .translate(knot.x + side * 0.03, knot.y - 0.06, knot.z - 0.006), colour, at);
+    }
+  } else if (kind === 'hood') {
+    // (down, in a roll round the neck, on the back whatever the head does)
+    dress.add(shapes.torus(0.108, 0.036, 10, 28).rotateX(Math.PI / 2 + 0.2).translate(0, 1.492, -0.018), colour, j.root,
+      'cloth', (_at, by) => by(j.chest, 1));
+  } else {
+    for (const lock of head.hair) lock.visible = false;
+    const brim = head.surface(0, 0.42, 14), nape = head.surface(Math.PI, 0.42, 14);
+    const y = (brim.y + nape.y) / 2 + 0.008, z = (brim.z + nape.z) / 2;
+    const profile = [[0.182, -0.03], [0.186, -0.024], [0.128, 0.004], [0.121, 0.02], [0.112, 0.068], [0.078, 0.112], [0.03, 0.134], [0, 0.138]];
+    dress.add(shapes.lathe(profile.map(([r, h]) => new Vec2(r, h)), 32).translate(0, y, z), colour, at, 'metal');
+    // (the mail coif under it, round the face)
+    dress.add(headShell(head, 9, (a) => lerp(0.55, -0.75, smooth(0.95, 1.4, a))), MAIL, at, 'metal');
+  }
+}
+
+/** A closed helm on the head's joint, its mail down over the shoulders, a plume if he has one. */
+function dressHelm(dress: Dress, j: Joints, { plate, plume }: NonNullable<Look['helm']>): void {
+  const helm = [[0.098, -0.012], [0.106, 0.03], [0.112, 0.09], [0.115, 0.14], [0.106, 0.19], [0.078, 0.235], [0.036, 0.268], [0, 0.284]];
+  dress.add(shapes.lathe(helm.map(([r, y]) => new Vec2(r, y)), 28).scale(0.92, 1, 1.12), plate, j.head, 'metal');
+  // (the visor: a pointed plate before the face, its sights dark across it, its breaths under them)
+  const visor = shapes.sphere(0.118, 24, 14, 0, Math.PI, 0.9, 1.25).scale(0.9, 0.95, 1.22).translate(0, 0.108, 0);
+  dress.add(visor, plate, j.head, 'metal');
+  const front = (angle: number, y: number, lift: number): Vec3 =>
+    V(Math.sin(angle) * (0.107 + lift), y, Math.cos(angle) * (0.144 + lift));
+  for (const side of [-1, 1]) {
+    const sight = [0.12, 0.35, 0.6, 0.85].map((a) => front(side * a, 0.137, -0.002));
+    dress.add(shapes.tube(new shapes.CatmullRom3(sight), 10, 0.0055, 5), 0x050505, j.head);
+    for (let k = 0; k < 5; k++) {
+      const hole = front(side * (0.16 + (k % 3) * 0.13), 0.068 - Math.floor(k / 3) * 0.02, -0.007);
+      dress.add(shapes.sphere(0.005, 6, 5).translate(hole.x, hole.y, hole.z), 0x050505, j.head);
+    }
+  }
+  const drape = [[0.212, -0.168], [0.198, -0.138], [0.142, -0.085], [0.104, -0.03], [0.101, 0.02]];
+  dress.add(shapes.lathe(drape.map(([r, y]) => new Vec2(r, y)), 28).scale(1.05, 1, 0.98), plume ? MAIL : 0x6b5a40, j.head,
+    plume ? 'metal' : 'cloth', (at, by) => {
+      const share = smooth(1.42, 1.56, at.y);
+      by(j.head, share);
+      by(j.chest, 1 - share);
+    });
+  if (plume) {
+    const tail = shapes.tube(new shapes.CatmullRom3([V(0, 0.27, -0.01), V(0, 0.345, -0.05), V(0, 0.33, -0.15), V(0, 0.22, -0.2)]), 14, 0.03, 8);
+    dress.add(tail.scale(0.7, 1, 1), plume, j.head);
+  }
+}
+
+/** The way an elbow points as an arm reaches: out and down, a little back. */
+const POLE = { L: V(0.55, -1, -0.45), R: V(-0.55, -1, -0.45) };
+/** how far a head turns off the chest, and up or down (rad) */
+const NECK = { turn: 1.05, up: 0.35, down: 0.5 };
+/** how high the hips ride over the rig's, its legs nearly straight (folkGait's figures) */
+const HIPS_UP = 0.03;
+
+/** One of the castle's folk built by `id` (a speaker's, or a livery), a piece a step: their head's made by the workers
+ *  first. */
+export function* folkSteps(id: CastleSpeaker | Livery): Generator<void | PromiseLike<unknown>, Body, undefined> {
+  const look = LOOKS[id];
+  yield readyLighter();
+  if (look.head) yield Promise.all([readyHead(look.head, heroDetail()), readyFace(look.head.who), preloadHands()]);
+  const kit = createKit(0xffc27a);
+  const plain = kit.std({ color: 0xffffff });
+  const j = buildHumanoid({ skin: plain }, look.woman ? { shoulderW: 0.205 } : { shoulderW: 0.23 * Math.min(1.06, look.broad) });
+  stripRig(j.root);
+  let head: Head | null = null;
+  if (look.head) {
+    head = yield* headSteps(j.head, kit, look.head.who, look.head);
+    buildNeck(j.neck, kit, look.head.who, j.P.neckL, j.head);
+    yield;
+  }
+  const gloved = kit.std({ color: 0x4a2f1b, roughness: 0.6 });
+  const skin = look.head ? handSkin(kit, look.head.who) : gloved;
+  const size = look.woman ? 0.94 : 1.05;
+  const L = buildHand(j.handL, 1, skin, skin, size, skin), R = buildHand(j.handR, -1, skin, skin, size, skin);
+  bare(L, true);
+  bare(R, true);
+  lighten(L.vis);
+  lighten(R.vis);
+  poseHand(L, 0.45, 0.1);
+  poseHand(R, 0.45, 0.1);
+  yield;
+  const dress = new Dress(j.root);
+  dressTrunk(dress, j, look);
+  dressLimbs(dress, j, look, look.head ? skin.color.getHex() : DARK);
+  if (head) dressHead(dress, j, head, look);
+  if (look.helm) dressHelm(dress, j, look.helm);
+  dress.hang(look.head ? undefined : id);
+  j.root.scale.setScalar(look.tall);
+  yield;
+  return bodyOf(j, head, { L, R });
+}
+
+const wanted = new Vec3(), kept = new Quat(), kneeKept = new Quat(), aim = new Vec3();
+
+/** The body's posing, over its joints. */
+function bodyOf(j: Joints, head: Head | null, hands: Body['hands']): Body {
+  const gait = new FolkGait(j);
+  const gaze = { turn: 0, pitch: 0 };
+  const reach = { L: 0, R: 0 };
+  const last = { L: V(0, 0, 0), R: V(0, 0, 0) };
+  let lean = 0, turn = 0;
+
+  /** the arm of `side` eased to its wrist at `target` (the body's frame), or back to its own swing */
+  function arm(side: 'L' | 'R', target: Vec3 | null, dt: number): void {
+    if (target) last[side].copy(target);
+    reach[side] = damp(reach[side], target ? 1 : 0, 9, dt);
+    if (reach[side] < 0.002) return;
+    const shoulder = side === 'L' ? j.shoulderL : j.shoulderR;
+    const elbow = side === 'L' ? j.elbowL : j.elbowR;
+    kept.copy(shoulder.quaternion);
+    kneeKept.copy(elbow.quaternion);
+    j.root.localToWorld(wanted.copy(last[side]));
+    j.chest.worldToLocal(wanted);
+    reachArm(shoulder, elbow, j.P.upperL, j.P.foreL, wanted, POLE[side], 1, 0.06);
+    shoulder.quaternion.slerp(kept, 1 - reach[side]);
+    elbow.quaternion.slerp(kneeKept, 1 - reach[side]);
+  }
+
+  /** the neck and head eased towards `at` (the ward's frame), or ahead */
+  function look(at: Vec3 | null, dt: number): void {
+    let toTurn = 0, toPitch = 0;
+    if (at) {
+      const from = j.head.getWorldPosition(aim);
+      const dx = at.x - from.x, dy = at.y - (from.y + 0.1), dz = at.z - from.z;
+      const facing = j.root.rotation.y + turn;
+      const away = Math.atan2(Math.sin(Math.atan2(dx, dz) - facing), Math.cos(Math.atan2(dx, dz) - facing));
+      // (one behind them isn't looked round at: the head comes back ahead)
+      toTurn = Math.abs(away) > 2.2 ? 0 : clamp(away, -NECK.turn, NECK.turn);
+      toPitch = clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -NECK.up, NECK.down);
+    }
+    gaze.turn = damp(gaze.turn, toTurn, 5, dt);
+    gaze.pitch = damp(gaze.pitch, toPitch, 5, dt);
+    j.neck.rotation.y += gaze.turn * 0.4;
+    j.head.rotation.y += gaze.turn * 0.6;
+    j.neck.rotation.x += gaze.pitch * 0.4 - lean * 0.45;
+    j.head.rotation.x += gaze.pitch * 0.6;
+  }
+
+  function pose(dt: number, t: number, doing: Doing, walks = true): void {
+    resetPose(j);
+    lean = damp(lean, doing.lean, 6, dt);
+    turn = damp(turn, doing.turn, 6, dt);
+    if (walks) gait.advance(dt, doing.speed);
+    j.body.position.y = HIPS_UP * (walks ? 1 : 0);
+    if (walks) gait.cycle();
+    idle(j, t, 1 - (walks ? gait.amt : 0));
+    j.spine.rotation.x += lean * 0.6;
+    j.chest.rotation.x += lean * 0.4;
+    j.spine.rotation.y += turn * 0.5;
+    j.chest.rotation.y += turn * 0.5;
+    look(doing.look, dt);
+    updateJoints(j.root);
+    if (walks) {
+      gait.standOrWalk(gait.stands(doing.speed));
+      gait.plant(dt, doing.goal);
+      updateJoints(j.root);
+    }
+    arm('L', doing.left, dt);
+    arm('R', doing.right, dt);
+  }
+  return { root: j.root, j, head, hands, gait, pose };
+}
+

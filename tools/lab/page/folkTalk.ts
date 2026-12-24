@@ -53,6 +53,14 @@ const FOLK: readonly Folk[] = [
   { id: 'shopCounter', room: 'merchant', name: 'odo', wave: 12 },
   { id: 'shopCounter', room: 'merchant', name: 'odo-asked-of-a-curio', wave: 12, curio: true },
   { id: 'shopCounter', room: 'merchant', name: 'odo-sold-out', wave: 12, soldOut: true },
+  { id: 'castellan', room: 'castle', name: 'castellan', wave: 12 },
+  { id: 'falconer', room: 'castle', name: 'falconer', wave: 12 },
+  { id: 'gateSergeant', room: 'castle', name: 'gateSergeant', wave: 12 },
+  { id: 'smith', room: 'castle', name: 'smith', wave: 12 },
+  { id: 'stablehand', room: 'castle', name: 'stablehand', wave: 12 },
+  { id: 'chronicler', room: 'castleKeep', name: 'chronicler', wave: 12 },
+  { id: 'housekeeper', room: 'castleKeep', name: 'housekeeper', wave: 12 },
+  { id: 'quartermaster', room: 'castleKeep', name: 'quartermaster', wave: 12 },
 ];
 
 const says = (): string[] => [...document.querySelectorAll('#talk .tk-says p')].map((p) => p.textContent ?? '');

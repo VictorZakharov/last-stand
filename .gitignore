@@ -15,6 +15,9 @@ tools/facelab/models/
 # the bar art tool (tools/barart): its pictures
 tools/barart/out/
 
+# the castle studio (tools/castle): its pictures and films
+tools/castle/out/
+
 # the foe studio (tools/foes): its pictures and its dev server's cache
 tools/foes/out/
 

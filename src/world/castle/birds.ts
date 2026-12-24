@@ -1,0 +1,218 @@
+// The castle's birds: Needle, Wren's falcon, on her block till she's sent up to ring the ward and stoops back to it; and
+// the ravens, who peck about the ward, hop off from whoever walks near, and take to the walls when he comes too close.
+import { DoubleSide, LitMaterial, Node, Vec3 } from '../../engine/api/index.ts';
+import * as shapes from '../../engine/api/shapes/index.ts';
+import { PLACES, WARD, type WardSpot } from '../../data/castle';
+import { Sculpt } from '../../entities/models/shapes';
+import { clamp, damp, lerp, mulberry, TAU } from '../../util';
+
+const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
+
+/** A bird's body and wings: the joints it's posed by. */
+interface Bird { root: Node; body: Node; head: Node; wings: { near: Node; far: Node; side: number }[] }
+
+/** what a bird's coloured in, and how big she is (m from beak to tail, near enough) */
+interface Plumage { back: number; breast: number; crown: number; beak: number; feet: number; long: number }
+
+const PEREGRINE: Plumage = { back: 0x4a5564, breast: 0xd9cfbd, crown: 0x2a2f38, beak: 0x3a3a3c, feet: 0xd9a92e, long: 0.44 };
+const RAVEN: Plumage = { back: 0x15161c, breast: 0x1a1b22, crown: 0x15161c, beak: 0x0c0c0e, feet: 0x0c0c0e, long: 0.5 };
+
+/** One bird, its feet at its root, looking along +z. */
+function buildBird(plumage: Plumage): Bird {
+  const material = (color: number, roughness = 0.6): LitMaterial => new LitMaterial({ color, roughness, side: DoubleSide });
+  const M = { back: material(plumage.back), breast: material(plumage.breast), crown: material(plumage.crown),
+    beak: material(plumage.beak, 0.35), feet: material(plumage.feet), eye: material(0x050403, 0.1) };
+  const root = new Node(), body = new Node(), head = new Node();
+  body.position.y = 0.17;
+  body.rotation.x = -0.75;
+  root.add(body);
+  head.position.set(0, 0.03, 0.15);
+  body.add(head);
+  const sculpt = new Sculpt();
+  sculpt.add(shapes.sphere(0.085, 18, 14).scale(0.86, 0.9, 1.75), M.back, body);
+  sculpt.add(shapes.sphere(0.08, 18, 14).scale(0.84, 0.88, 1.6), M.breast, body, [0, -0.013, 0.018]);
+  sculpt.add(shapes.box(0.075, 0.012, 0.2), M.back, body, [0, 0.012, -0.2], [0.06, 0, 0]);
+  sculpt.add(shapes.sphere(0.05, 16, 12), M.crown, head, [0, 0.01, 0.01]);
+  sculpt.add(shapes.sphere(0.043, 14, 10), M.breast, head, [0, -0.008, 0.016]);
+  sculpt.add(shapes.cone(0.016, 0.055, 8), M.beak, head, [0, 0.0, 0.068], [1.85, 0, 0]);
+  const wings = [-1, 1].map((side) => {
+    const near = new Node(), far = new Node();
+    near.position.set(side * 0.055, 0.035, 0.07);
+    far.position.set(side * 0.2, 0, 0);
+    near.add(far);
+    body.add(near);
+    sculpt.add(shapes.sphere(0.1, 14, 8).scale(1.15, 0.1, 0.85), M.back, near, [side * 0.1, 0, -0.035]);
+    sculpt.add(shapes.sphere(0.1, 14, 8).scale(1.6, 0.07, 0.6), M.back, far, [side * 0.13, 0, -0.045], [0, side * 0.22, 0]);
+    sculpt.add(shapes.sphere(0.008, 8, 6), M.eye, head, [side * 0.036, 0.016, 0.036]);
+    sculpt.add(shapes.cylinder(0.007, 0.007, 0.11, 6), M.feet, root, [side * 0.03, 0.055, 0]);
+    sculpt.add(shapes.box(0.03, 0.01, 0.07), M.feet, root, [side * 0.03, 0.005, 0.015]);
+    return { near, far, side };
+  });
+  sculpt.build();
+  root.scale.setScalar(plumage.long / 0.44);
+  return { root, body, head, wings };
+}
+
+/** The wings folded along the body (`open` 0) or spread and beating (1), `beat` their stroke's angle (rad). */
+function wing(bird: Bird, open: number, beat: number): void {
+  for (const { near, far, side } of bird.wings) {
+    near.rotation.set(0, side * lerp(1.35, 0.1, open), side * lerp(-0.45, beat, open));
+    far.rotation.set(0, side * lerp(0.2, 0.18, open), side * beat * 0.6 * open);
+  }
+  bird.body.rotation.x = lerp(-0.75, -0.05, open);
+}
+
+/** what the birds are told each frame: where he stands */
+type Hero = { x: number; z: number };
+
+export interface Birds { update(dt: number, t: number, hero: Hero): void; /** where Needle is */ needle: Vec3 }
+
+/** Needle's day (s): how long she sits, and how long a ring of the ward takes her */
+const NEEDLE = { sits: 21, flies: 13, high: 9.5, wide: 12.5 };
+/** her block's top (m) */
+const BLOCK_TOP = 1.105;
+
+/** Needle on her block, and up over the ward and back to it. */
+function needle(parent: Node): { update(t: number, dt: number): void; at: Vec3 } {
+  const bird = buildBird(PEREGRINE);
+  bird.root.name = 'Needle';
+  parent.add(bird.root);
+  const block = V(PLACES.mews[0], BLOCK_TOP, PLACES.mews[1]);
+  const at = block.clone();
+  const place = (k: number, out: Vec3): Vec3 => {
+    // (up in a widening ring round the ward's middle, and down again; off her block and back onto it)
+    const ring = k * TAU + Math.atan2(block.z, block.x);
+    const up = Math.sin(Math.PI * k) ** 0.7;
+    const off = Math.min(1, k / 0.16, (1 - k) / 0.16);
+    const ease = off * off * (3 - 2 * off);
+    const wide = lerp(Math.hypot(block.x, block.z), NEEDLE.wide, up);
+    return out.set(lerp(block.x, Math.cos(ring) * wide, ease), block.y + NEEDLE.high * up * ease, lerp(block.z, Math.sin(ring) * wide, ease));
+  };
+  const ahead = V(0, 0, 0);
+  bird.root.position.copy(block);
+  let facing = -0.9;
+  return {
+    at,
+    update(t, dt) {
+      const day = t % (NEEDLE.sits + NEEDLE.flies);
+      const flying = day > NEEDLE.sits;
+      if (!flying) {
+        at.copy(block);
+        facing = damp(facing, -0.9, 6, dt);
+        bird.root.position.copy(block);
+        bird.root.rotation.set(0, facing, 0);
+        // (a rouse of her feathers now and then)
+        const rouse = Math.max(0, Math.sin(t * 0.7) - 0.94) / 0.06;
+        wing(bird, rouse * 0.22, 0.3);
+        bird.head.rotation.set(0.75, 0.7 * Math.round(Math.sin(t * 0.9) * 1.4) * 0.6, 0);
+        return;
+      }
+      const k = (day - NEEDLE.sits) / NEEDLE.flies;
+      place(k, at);
+      place(Math.min(1, k + 0.012), ahead);
+      bird.root.position.copy(at);
+      const dx = ahead.x - at.x, dz = ahead.z - at.z;
+      if (Math.hypot(dx, dz) > 1e-4) facing = Math.atan2(dx, dz);
+      const open = clamp(Math.min(k / 0.03, (1 - k) / 0.03), 0, 1);
+      // (she beats as she climbs, and holds her wings out as she comes round and down)
+      const works = k < 0.45 || k > 0.93 ? 1 : 0.12;
+      wing(bird, open, 0.1 + 0.55 * works * Math.sin(t * 15));
+      bird.root.rotation.set(0, facing, 0.35 * open * (1 - Math.abs(2 * k - 1)));
+      bird.head.rotation.set(0.05, 0, 0);
+    },
+  };
+}
+
+/** where the ravens come down to peck, and where on the walls each goes */
+const PECKS: readonly WardSpot[] = [[-2.6, -3.2], [3.6, 0.8], [-8.4, 0.2], [6.2, 8.6], [-3.2, 7.2], [8.4, -7.4]];
+/** he's hopped away from within this far of him, and flown from within this (m) */
+const SHY = { hops: 3.6, flies: 2.1 };
+/** how long a flight takes and how long one stays up on the wall (s) */
+const FLIGHT = 1.9, WALLED = 9;
+
+/** A raven of the ward's. */
+function raven(parent: Node, seed: number): (dt: number, t: number, hero: Hero) => void {
+  const rng = mulberry(seed);
+  const bird = buildBird(RAVEN);
+  bird.root.name = 'raven';
+  parent.add(bird.root);
+  const at = V(...lift(PECKS[seed % PECKS.length], 0));
+  const from = at.clone(), to = at.clone();
+  const goal = at.clone();
+  let facing = rng() * TAU, flown = 1, waits = 2 + rng() * 6, hop = 1, up = false;
+  const wallSpot = (): Vec3 => {
+    const along = (rng() - 0.5) * 24;
+    const out = WARD.half + 0.5;
+    const top = WARD.high + 0.08;
+    return rng() < 0.5 ? V(-out, top, along) : V(out, top, along);
+  };
+  const flyTo = (place: Vec3): void => {
+    from.copy(at);
+    to.copy(place);
+    flown = 0;
+    facing = Math.atan2(to.x - from.x, to.z - from.z);
+  };
+  return (dt, t, hero) => {
+    if (flown < 1) {
+      flown = Math.min(1, flown + dt / FLIGHT);
+      const ease = flown * flown * (3 - 2 * flown);
+      at.lerpVectors(from, to, ease);
+      at.y += Math.sin(Math.PI * flown) * 1.6;
+      wing(bird, clamp(Math.min(flown, 1 - flown) / 0.08, 0, 1), 0.15 + 0.6 * Math.sin(t * 17 + seed));
+      bird.head.rotation.set(0.1, 0, 0);
+      goal.copy(at);
+    } else {
+      const near = Math.hypot(hero.x - at.x, hero.z - at.z);
+      waits -= dt;
+      if (!up && near < SHY.flies) {
+        up = true;
+        waits = WALLED + rng() * 6;
+        flyTo(wallSpot());
+      } else if (up && waits < 0) {
+        const spot = PECKS[Math.floor(rng() * PECKS.length)];
+        waits = 1;
+        if (Math.hypot(hero.x - spot[0], hero.z - spot[1]) > 5) {
+          up = false;
+          waits = 14 + rng() * 14;
+          flyTo(V(spot[0] + rng() - 0.5, 0, spot[1] + rng() - 0.5));
+        }
+      } else if (!up && hop >= 1 && (near < SHY.hops || rng() < dt * 0.45)) {
+        // (a hop: away from him, or on to the next crumb)
+        const way = near < SHY.hops ? Math.atan2(at.x - hero.x, at.z - hero.z) : facing + (rng() - 0.5) * 2.2;
+        const far = 0.22 + rng() * 0.12;
+        facing = way;
+        goal.set(at.x + Math.sin(way) * far, 0, at.z + Math.cos(way) * far);
+        hop = 0;
+      }
+      if (hop < 1) {
+        hop = Math.min(1, hop + dt / 0.24);
+        at.lerp(goal, hop);
+        at.y = up ? at.y : Math.sin(Math.PI * hop) * 0.09;
+      }
+      wing(bird, 0, 0);
+      const pecks = !up && hop >= 1 && Math.sin(t * 0.8 + seed * 2) > 0.1;
+      const peck = pecks ? Math.max(0, Math.sin(t * 5.5 + seed)) : 0;
+      bird.body.rotation.x = -0.45 + peck * 0.75;
+      bird.head.rotation.set(0.4 + peck * 0.5, pecks ? 0 : 0.6 * Math.round(Math.sin(t * 1.3 + seed) * 1.3), 0);
+    }
+    bird.root.position.copy(at);
+    const turn = Math.atan2(Math.sin(facing - bird.root.rotation.y), Math.cos(facing - bird.root.rotation.y));
+    bird.root.rotation.y += turn * Math.min(1, dt * 12);
+  };
+}
+
+/** a spot of the ward's floor, `y` over it */
+function lift([x, z]: WardSpot, y: number): [number, number, number] { return [x, y, z]; }
+
+/** Needle and the ward's four ravens. */
+export function buildBirds(parent: Node): Birds {
+  const falcon = needle(parent);
+  const ravens = [1, 2, 4, 5].map((seed) => raven(parent, seed));
+  return {
+    needle: falcon.at,
+    update(dt, t, hero) {
+      falcon.update(t, dt);
+      for (const each of ravens) each(dt, t, hero);
+    },
+  };
+}
