@@ -58,7 +58,7 @@ async function boot(): Promise<void> {
     get villageDaylight() { return villageDaylight(hourNow()); },
   };
   G.arena = arena as unknown as typeof G.arena;
-  G.player = { pos: { x: 0, y: 0, z: 13 } } as unknown as typeof G.player;
+  G.player = { pos: { x: 0, y: 0, z: 13 }, obj: { position: { y: 0 } } } as unknown as typeof G.player;
   preloadFlames();
   await preloadHands();
   marks.engine = performance.now() - began;
@@ -100,6 +100,9 @@ async function drawn(view: View, type = 'image/png'): Promise<string> {
   camera.lookAt(...view.to);
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
+  // (the hero on the floor it's seen from)
+  G.player.obj.position.y = view.up ? 4.5 : 0;
+  room.update(0, G.time);
   room.cutAway(camera.position, !view.top);
   const { small, large } = GRADES[view.top ? 'top' : 'close'];
   const grade = { ...PLAIN_GRADE, small, large: large * (view.top ? room.look.adapt ?? 1 : 1) };

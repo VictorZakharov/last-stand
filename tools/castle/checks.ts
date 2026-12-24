@@ -5,10 +5,10 @@
 import { Mat4, Mesh, Node, Vec3, type InstancedMesh, type Material, type PointLight } from '../../src/engine/api/index.ts';
 import { HERO_RADIUS } from '../../src/data/balance';
 import { ARRIVE, CASTLE_FOLK, KEEP_DOOR, WARD, WAY_BACK, type CastleFolk } from '../../src/data/castle';
-import { INSIDE, KEEP_FOLK } from '../../src/data/castleKeep';
+import { INSIDE, KEEP_FOLK, UPPER } from '../../src/data/castleKeep';
 import { G } from '../../src/state';
 import { resolveWorld } from '../../src/world/collision';
-import { groundHeight } from '../../src/world/ground';
+import { groundHeight, onStorey, setAloft, standAt, upperFloor } from '../../src/world/ground';
 import type { Room } from '../../src/world/rooms';
 import { SOLID_BAND } from '../../src/world/solids';
 import { insideSolid, sharedPlanes, type Faces } from './faces';
@@ -112,8 +112,71 @@ function inBand(corners: Float32Array, face: number): Ground['drawn'] {
 
 const metres = (value: number): string => value.toFixed(2);
 
-/** The floor walked, from where he comes in: what's shut that looks open, what's walked through, who can't be come to. */
+/** a cell of an upper floor asked whether there's a floor there at all (m) */
+const HOLE = 0.125;
+
+/** Where the upper floor is open to the one under it, as triangles: no floor of its own to be walked. */
+function holes(half: { x: number; z: number }): Ground['drawn'] {
+  const found: Ground['drawn'] = [];
+  const { from } = upperFloor()!;
+  for (let x = -half.x; x < half.x; x += HOLE) {
+    for (let z = -half.z; z < half.z; z += HOLE) {
+      if (groundHeight(x + HOLE / 2, z + HOLE / 2) >= from) continue;
+      const [a, b, c, d] = [{ x, z }, { x: x + HOLE, z }, { x: x + HOLE, z: z + HOLE }, { x, z: z + HOLE }];
+      found.push([a, b, c], [a, c, d]);
+    }
+  }
+  return found;
+}
+
+/** The floors walked, each from where he comes onto it: the place's own, and the one over it if it has one. */
 function walkCheck(room: Room, parts: readonly Part[], inside: boolean): { lines: string[]; floor: [number, number] } {
+  const below = walkFloor(room, parts, inside, false);
+  if (!upperFloor()) return below;
+  setAloft(true);
+  const above = onStorey(true, () => walkFloor(room, parts, inside, true));
+  setAloft(false);
+  return {
+    lines: [...below.lines, ...above.lines.map((line) => `upstairs: ${line}`), ...climbed()],
+    floor: [below.floor[0] + above.floor[0], below.floor[1] + above.floor[1]],
+  };
+}
+
+/** a body's pace as the stairs are climbed, the most a step may rise, and the most he may be pushed off his way (m) */
+const CLIMB = { pace: 0.05, rise: 0.25, off: 0.15 };
+
+/** Each stair climbed and come down as the hero does it, the floor he's on told by his feet: where he's held or dropped. */
+function climbed(): string[] {
+  const { stair, others = [], top } = upperFloor()!;
+  const lines: string[] = [];
+  for (const way of [stair, ...others].flatMap((up) => [[...up], [...up].reverse()])) {
+    const at = { x: way[0][0], z: way[0][1] };
+    const goesUp = way[0][1] > way[way.length - 1][1];
+    let height = goesUp ? 0 : top;
+    standAt(height);
+    for (const [x, z] of way.slice(1)) {
+      const steps = Math.ceil(Math.hypot(x - at.x, z - at.z) / CLIMB.pace);
+      const [dx, dz] = [(x - at.x) / steps, (z - at.z) / steps];
+      for (let k = 0; k < steps; k++) {
+        const [wantX, wantZ] = [at.x + dx, at.z + dz];
+        Object.assign(at, { x: wantX, z: wantZ });
+        resolveWorld(at, HERO_RADIUS);
+        const next = groundHeight(at.x, at.z);
+        const where = `${at.x.toFixed(2)}, ${at.z.toFixed(2)} going ${goesUp ? 'up' : 'down'}`;
+        if (Math.hypot(at.x - wantX, at.z - wantZ) > CLIMB.off) return [...lines, `the stair: pushed off his way at ${where}`];
+        if (Math.abs(next - height) > CLIMB.rise) return [...lines, `the stair: ${(next - height).toFixed(2)} m in a step at ${where}`];
+        height = next;
+        standAt(height);
+      }
+    }
+    if (Math.abs(height - (goesUp ? top : 0)) > 0.01) lines.push(`the stair at ${way[0][0]}: ends ${height.toFixed(2)} m high going ${goesUp ? 'up' : 'down'}`);
+  }
+  standAt(0);
+  return lines;
+}
+
+/** One floor walked, from where he comes in: what's shut that looks open, what's walked through, who can't be come to. */
+function walkFloor(room: Room, parts: readonly Part[], inside: boolean, up: boolean): { lines: string[]; floor: [number, number] } {
   const { corners, parts: owners } = facesOf(parts);
   const drawn: Ground['drawn'] = [];
   const past: Ground['drawn'] = [];
@@ -122,14 +185,27 @@ function walkCheck(room: Room, parts: readonly Part[], inside: boolean): { lines
   const { x: ax, z: az } = WAY_BACK;
   if (!inside) past.push([{ x: ax, z: az - 1.4 }, { x: ax, z: az + 1.4 }, { x: ax + 0.1, z: az }]);
   const half = inside ? { x: INSIDE.x + 0.5, z: INSIDE.z + 0.5 } : { x: WARD.half + 0.5, z: WARD.half + 0.5 };
+  if (up) past.push(...holes(half));
+  const start = up ? { x: 4.9, z: 4 } : inside ? { x: 0, z: 10.2 } : { x: ARRIVE.x, z: ARRIVE.z };
   const walked = walkOver({
-    drawn, past, half, from: inside ? { x: 0, z: 10.2 } : { x: ARRIVE.x, z: ARRIVE.z }, radius: HERO_RADIUS,
-    resolve: (at) => { for (let pass = 0; pass < 3; pass++) resolveWorld(at, HERO_RADIUS); },
+    drawn, past, half, from: start, radius: HERO_RADIUS,
+    resolve: (at) => {
+      for (let pass = 0; pass < 3; pass++) resolveWorld(at, HERO_RADIUS);
+      // (down the stairs he's on the other floor)
+      if (up && groundHeight(at.x, at.z) < upperFloor()!.from) at.x += 1;
+    },
   });
   const lines = [
     ...walked.closed.map(({ x, z, area }) => `shut: ${metres(area)} m² of open floor about ${metres(x)}, ${metres(z)}`),
     ...walked.through.map(({ x, z, area }) => `walked through: ${metres(area)} m² drawn about ${metres(x)}, ${metres(z)}`),
   ];
+  if (up) {
+    // (each room up there, and both galleries)
+    for (const [x, z] of [[-9, 4], [-9, -6], [8.4, -4.4], [8.6, 4], [-4.9, -5], [4.9, -5], [0, 4]]) {
+      if (!walked.comesTo({ x, z }, 0.6)) lines.push(`out of reach: ${x}, ${z}, ${UPPER.top} m up`);
+    }
+    return { lines, floor: [walked.open, walked.reached] };
+  }
   const folk: readonly CastleFolk[] = inside ? KEEP_FOLK : CASTLE_FOLK;
   for (const { name, round } of folk) {
     for (const { at: [x, z] } of round) {
@@ -255,11 +331,11 @@ export function checkPlace(room: Room, inside: boolean): Checked {
   const twin = new Mesh(big.mesh.geometry, big.mesh.material);
   twin.matrixWorld.copy(big.mesh.matrixWorld);
   if (!faceCheck([big, { ...big, mesh: twin }]).length) found.blind.push('faces');
-  const cloth = parts.find((part) => part.cloth)!;
-  const { z } = cloth.mesh.position;
-  cloth.mesh.position.z = z - 0.5;
+  // (every one of them pushed: one hung from a gallery's edge has no wall behind it)
+  const cloths = parts.filter((part) => part.cloth);
+  for (const { mesh } of cloths) mesh.position.z -= 0.5;
   if (clothCheck(room, parts, WIND.every).length <= found.cloth.length) found.blind.push('cloth');
-  cloth.mesh.position.z = z;
+  for (const { mesh } of cloths) mesh.position.z += 0.5;
   const light = parts.length ? firstLight(group) : null;
   if (light) {
     const { intensity } = light;

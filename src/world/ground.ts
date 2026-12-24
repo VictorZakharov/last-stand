@@ -45,6 +45,8 @@ export interface Storey {
   from: number;
   top: number;
   stair: readonly (readonly [number, number])[];
+  /** the ways of its other stairs, where it has more than the one (the keep's two) */
+  others?: readonly (readonly (readonly [number, number])[])[];
 }
 
 /** the biome's relief, if it has one (the arena sets it as it switches biome) */
