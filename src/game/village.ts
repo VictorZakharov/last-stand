@@ -812,7 +812,7 @@ function hallInside(dt: number): void {
       hidingSeen.delete(wall.kind);
       hiddenSeen.set(wall.kind, '0 ()');
     }
-    const wanted = fromAbove && (wallsAllThinHeld || hidesHim || hidesFloor);
+    const wanted = fromAbove && (hidesHim || hidesFloor);
     const was = wallFades.get(wall.kind) ?? 0;
     const fade = Maths.damp(was, !wanted ? 0 : hidesHim ? (eyeIn ? EYE_IN_GHOST : wallGhost) : SIGHT_GHOST,
       CUT_AWAY_FADE, dt);
@@ -1319,14 +1319,6 @@ function wallHidesNearHim(wall: HallWallSide): boolean {
     if (wallHidesPlace(wall, x + Math.sin(round) * NEAR_HIM, z + Math.cos(round) * NEAR_HIM)) return true;
   }
   return false;
-}
-
-/** whether a harness has every wall of the hall thin while any does, as they did */
-let wallsAllThinHeld = false;
-
-/** For a harness (tools/lab): every wall of the hall thinned while any is, as they were. */
-export function holdHallWallsAllThin(held: boolean): void {
-  wallsAllThinHeld = held;
 }
 
 /** whether a harness holds every wall of the hall whole */

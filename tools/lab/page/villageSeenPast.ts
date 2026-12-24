@@ -2,7 +2,8 @@
 // `wallsPastHimWhole` (from play: "not supposed to make walls transparent like this, because I'm front of the wall",
 // "these pillars in hero hall are oddly cut", "we need to see this in top down view as well"): from above, stood before
 // each wall and on the hall's floor, places on what stands past him are read drawn as the game thins and with nothing
-// thinned; they must agree. `canary` has what thins reach past him. `portalOverAll` (from play: "some kinda glitch at
+// thinned; they must agree. `canary` has him see the ground past every wall, which the houses' rule then opens the wall
+// over (`groundSeenPast`), and must be caught at every stand. `portalOverAll` (from play: "some kinda glitch at
 // the portal, only under some angles"): round the crypt's portal, how much of its inner sheet the frame shows unchanged
 // with the sheet hidden: what draws over it from past it, what stands before it set aside. `canary` stands a plate
 // just before the sheet.
@@ -13,15 +14,14 @@ import { RUST } from '../../../src/engine';
 import { COTTAGES, HALL, portalPlace, TERRACE } from '../../../src/data/village';
 import { COTTAGE } from '../../../src/world/villagePlan';
 import { holdHour } from '../../../src/game/clock';
-import { holdHallWallsAllThin } from '../../../src/game/village';
 import { faceCamera, viewMode, type ViewMode } from '../../../src/core/renderer';
+import * as sight from '../../../src/core/sight';
 import {
+  HALL_WALL_KINDS,
   columnShaft,
   hideHallColumns,
   seeValue,
-  holdBuiltOpenAlways,
   holdColumnsUnderWalls,
-  holdThinningReach,
 } from '../../../src/core/seeThrough';
 import { groundHeight } from '../../../src/world/ground';
 import { drawFrame } from './light';
@@ -188,6 +188,10 @@ function readStand(lab: Lab, stand: Stand): { wrong: number; read: number; worst
   // out, 52% apart)
   const turns = RUST.tune.shadowTurns;
   RUST.tune.shadowTurns = 0;
+  // (and what the houses' rule opens with none of its ghost left: at High, where the ghost is smooth, a cottage's wall
+  // open past him differed by 14%, under `MOST_DIFFERENT`, and passed; 26 to 40% without it)
+  const ghost = RUST.tune.houseLeft;
+  RUST.tune.houseLeft = 0;
   drawFrame(lab);
   const canvas = drawFrame(lab);
   const thinned = canvas.pixels.slice();
@@ -196,6 +200,7 @@ function readStand(lab: Lab, stand: Stand): { wrong: number; read: number; worst
   giveBack();
   putBack();
   RUST.tune.shadowTurns = turns;
+  RUST.tune.houseLeft = ghost;
   let wrong = 0;
   let read = 0;
   let worst = 0;
@@ -231,23 +236,54 @@ async function wholeScreen(lab: Lab, stand: Stand): Promise<Pictured> {
   }
 }
 
+/** how far past the hall's walls its room is told to reach in the canary (m) */
+const ROOM_REACHES = 12;
+
+/**
+ * The canary's fault, planted in what the houses' rule goes by (Bulwark's `cover_kept`: a wall opens where the ground
+ * past it is ground he sees): no wall stops his sight, no roof is over what's in a cottage, and the hall's room, over
+ * whose floor alone its walls open from inside, reaches past them. Every wall past him then opens. Returns what takes
+ * it out. (The switches it was planted by before, the game's own shares from above, moved nothing under the rule: 0%
+ * at every stand, #1678.)
+ */
+function groundSeenPast(): () => void {
+  // (an A/B's older tree hasn't got the switch)
+  const { holdSeenPastWalls } = sight as { holdSeenPastWalls?: (held: boolean) => void };
+  if (!holdSeenPastWalls) throw new Error('lab: village: this tree can\'t have him see past walls (holdSeenPastWalls)');
+  const rooms = HALL_WALL_KINDS.map((kind) => {
+    const value = seeValue(kind);
+    return { value, walls: value.walls };
+  });
+  holdSeenPastWalls(true);
+  sight.holdRoofsAs([]);
+  for (const { value, walls } of rooms) {
+    if (!walls) continue;
+    const [west, north, east, south] = walls;
+    value.walls = [west - ROOM_REACHES, north - ROOM_REACHES, east + ROOM_REACHES, south + ROOM_REACHES];
+  }
+  return () => {
+    holdSeenPastWalls(false);
+    sight.holdRoofsAs(null);
+    for (const { value, walls } of rooms) value.walls = walls;
+  };
+}
+
 /** From above, what stands past him is drawn whole. */
 export async function wallsPastHimWhole(lab: Lab, canary: boolean): Promise<LightsChecked> {
   const kept = viewMode();
   holdHour(12);
-  holdThinningReach(canary);
-  holdHallWallsAllThin(canary);
-  holdBuiltOpenAlways(canary);
+  const takeOut = canary ? groundSeenPast() : null;
   const lines: string[] = [];
   const problems: string[] = [];
   const moments: Pictured[] = [];
-  let wrongAll = 0;
+  /** the stands the canary's fault went unseen at */
+  const blind: string[] = [];
   try {
     await viewBy(lab, 'top');
     for (const stand of stands()) {
       await standAt(lab, stand.x, stand.z, stand.facing);
       const { wrong, read, worst, places } = readStand(lab, stand);
-      wrongAll += wrong;
+      if (wrong <= MOST_PLACES_WRONG) blind.push(stand.name);
       const worstShare = (worst * 100).toFixed(0);
       lines.push(`${stand.name}: ${wrong} of ${read} places past him thinned, the worst by ${worstShare}%`);
       lines.push(`  ${places}`);
@@ -257,14 +293,15 @@ export async function wallsPastHimWhole(lab: Lab, canary: boolean): Promise<Ligh
       if (!canary && wrong > MOST_PLACES_WRONG) moments.push(await wholeScreen(lab, stand));
     }
   } finally {
-    holdThinningReach(false);
-    holdHallWallsAllThin(false);
-    holdBuiltOpenAlways(false);
+    takeOut?.();
     holdHour(null);
     faceCamera(0);
     await viewBy(lab, kept);
   }
-  if (canary) return { lines, problems: [], caught: wrongAll > MOST_PLACES_WRONG, moments: [] };
+  if (canary) {
+    if (blind.length) lines.push(`the canary's fault went unseen: ${blind.join('; ')}`);
+    return { lines, problems: [], caught: blind.length === 0, moments: [] };
+  }
   return { lines, problems, caught: null, moments };
 }
 
