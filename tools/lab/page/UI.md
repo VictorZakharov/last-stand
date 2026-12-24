@@ -355,6 +355,10 @@ place, never at the end.
 - `uiStates/chessDrag.ts`: a tap is let go where it was pressed (`PRESSED_AT`, a piece's own height over its square).
   Let go at the board's height it was over 5 px off from the top view, a drag onto its own square, which puts the
   king down again: castling by two taps failed, and the board left open failed the states after it.
+- `uiStates/chessWhole.ts`: each chess set met from its room's door, where the game draws it from fewer triangles
+  (`src/world/chessFar.ts`), then from the seat, where it must have every one: 0.84 m off, a millimetre is 3 pixels at
+  1080p. The tavern's is sat down at with E, the others read by the chess screen's camera. Written when close pictures of
+  the fewer triangles in #1746's description were taken for the game's: nothing had read a set at the seat.
 - `uiStates/coopOpenRoom.ts`: a room opened from Play together as a player opens it, each step read off the whole
   screen frame by frame (`switchesShown`): Create room, the room opening, open, left. The session is set as the
   room's would be and the dialog rendered as its events render it, no relay asked. Opening and leaving a room

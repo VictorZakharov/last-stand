@@ -34,6 +34,7 @@ import { initLights, updateLights, clearLights } from './fx/lights';
 import { initEffects, updateEffects, clearEffects } from './fx/effects';
 import { buildArena, painted } from './world/arena';
 import { cullForEngine } from './world/doorways';
+import { stepChessFar } from './world/chessFar';
 import { stepGlides } from './world/chessTable';
 import { stepFourCarry } from './world/fourBoard';
 import { separateEnemies } from './world/collision';
@@ -1779,7 +1780,7 @@ function update(dt: number, draw = true): void {
   updateRaising(G.player, G.mode === 'run' && !G.menuOpen && (isDown('e') || touchReviving()));
   // Both the player's pose and the villager's pose need the piece at this
   // frame's position. The room update runs after both hands have been posed.
-  if (G.arena.room) { stepGlides(dt); stepFourCarry(); }
+  if (G.arena.room) { stepGlides(dt); stepFourCarry(); stepChessFar(); }
   aiHeroesFrame(dt);
   for (const p of G.players) p.update(dt, draw);
   perfLap('player');

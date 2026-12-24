@@ -37,6 +37,8 @@ export const VILLAGE_COSTS: Readonly<Record<string, number>> = {
   heroesStillAsOne: 2,
   sunShadowKept: 1,
   sweepWithinBudgets: 36,
+  cullsUnderLowSun: 10,
+  cullBoxesHold: 2,
   sunStepDrawsItsMap: 2,
   lampHandOverByFaces: 2,
   heroesStandInPieces: 3,

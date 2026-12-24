@@ -6,7 +6,9 @@
 //   hold builds the tavern's room or hands its meshes to the engine, and he goes in;
 // - enter: what the hold left readied under the bar, the browser's longest wait between two frames meanwhile (a room
 //   built whole in one task was one wait of its whole build), and once he's in, 30 frames drawn that make no pipeline;
-// - out: he leaves and walks off, and the tavern is let go.
+// - out: he leaves and walks off, and the tavern is let go, with every geometry its meshes were drawn from while he was
+//   in (a chess set across the room is drawn from fewer triangles, world/chessFar.ts: let go as last drawn, the whole
+//   set's 109 thousand stayed on the GPU).
 // `--canary` plants each fault: rooms built wherever he stands (`ROOMS_AHEAD.anywhere`), a hold that builds nothing
 // (`on` off), the hold's leftovers built in one task (`whole`, read on a cold boot, where there's a build left: the lab's
 // warm one readies every room ahead), a box of a blending of its own in the room once he's in, and nothing let go.
@@ -18,7 +20,9 @@ import { perfClock } from '../../../../src/core/perfClock';
 import { leaveRoom } from '../../../../src/game/rooms';
 import { villageObject } from '../../../../src/game/village';
 import { G } from '../../../../src/state';
-import { AdditiveBlending, BackSide, Mesh, shapes, UnlitMaterial } from '../sceneApi.ts';
+import { AdditiveBlending, BackSide, type Geometry, Mesh, type Node, shapes, UnlitMaterial } from '../sceneApi.ts';
+import * as shadowDetail from '../../../../src/entities/models/shadowDetail';
+import { drawsFewer, holdSets } from '../chessset/fewer';
 import { realWait } from '../lab';
 import type { Lab } from '../lab';
 import { stand } from '../houses';
@@ -44,6 +48,8 @@ const AWAY_FRAMES = 30;
 const HOLD_MOST = 1800;
 /** frames drawn inside, which must make no pipeline */
 const INSIDE_FRAMES = 30;
+/** rounds of frames given to the fewer triangles the room asks for, at most */
+const DETAIL_ROUNDS = 60;
 /** the longest the browser may be held between two frames as a room opens (ms): a piece is a section of the house, the tavern's 75 at most */
 const WAIT_MOST_MS = 250;
 /** a frame's wait of the browser's own, for the bar's slices and the compiles */
@@ -83,6 +89,52 @@ async function holdIn(lab: Lab): Promise<{ frames: number; longest: number }> {
     if (G.arena.room === HOUSE) return { frames: frame, longest };
   }
   throw new Error(`lab: roomsAhead: E held at ${HOUSE}'s door, he never went in (${HOLD_MOST} frames)`);
+}
+
+/** Every geometry the house's meshes were met drawn from, by its mesh's name, and those let go since. */
+interface Drawn { met: Map<Geometry, string>; gone: Set<Geometry> }
+/** what stands in the house and isn't its own: its screen takes it out as he leaves and keeps it for his next visit */
+const KEPT_APART = 'Wordwatch board';
+
+/** What the meshes of `group`, the house's or in it, are drawn from now noted in `drawn`, and each told of as it's let
+ *  go. */
+function noteDrawn(drawn: Drawn, group: Node = G.arena.roomOf(HOUSE).group): void {
+  if (group.name === KEPT_APART) return;
+  for (const part of group.children) {
+    noteDrawn(drawn, part);
+    const { geometry, name } = part as Mesh;
+    if (!geometry || drawn.met.has(geometry) || geometry.userData.shared) continue;
+    drawn.met.set(geometry, name || 'unnamed');
+    geometry.onDispose(() => drawn.gone.add(geometry));
+  }
+}
+
+/** Everything the house is drawn from as he stands in it, its chess set whole: by where he came to stand, a run met the
+ *  set whole or from fewer triangles alone. */
+async function drawnWhole(lab: Lab): Promise<Drawn> {
+  const drawn: Drawn = { met: new Map(), gone: new Set() };
+  const letWhole = holdSets('whole');
+  await lab.step(2);
+  noteDrawn(drawn);
+  letWhole();
+  return drawn;
+}
+
+/** What it's drawn from besides, noted in `drawn`, once the fewer triangles it asked for are made (its chess set's, held
+ *  to them by the caller till he's left). */
+async function noteFewer(lab: Lab, drawn: Drawn): Promise<void> {
+  const before = [...drawn.met.values()].filter((name) => name === 'chess set').length;
+  await lab.step(2);
+  for (let round = 0; round < DETAIL_ROUNDS && shadowDetail.detailPending(); round++) {
+    shadowDetail.makeWaitingNow();
+    await lab.step(2);
+  }
+  await lab.step(2);
+  noteDrawn(drawn);
+  const after = [...drawn.met.values()].filter((name) => name === 'chess set').length;
+  if (drawsFewer() && (!before || after <= before)) {
+    throw new Error(`lab: roomsAhead: the chess set was drawn from ${before} geometries, then ${after - before} more`);
+  }
 }
 
 /** A box of a blending, side and depth of its own in the room (the canary's): drawn, it makes a pipeline. */
@@ -142,13 +194,23 @@ async function readAll(lab: Lab, ahead: RoomsAheadModule, canary: boolean, found
   found.lines.push(`inside: ${made} pipelines made in ${INSIDE_FRAMES} frames drawn`);
   if (made) found.problems.push(`inside ${HOUSE}, ${made} pipelines were made as it was drawn`);
 
+  const drawn = await drawnWhole(lab);
+  const letSets = holdSets('fewer');
+  await noteFewer(lab, drawn);
   ROOMS_AHEAD.letsGo = !canary;
   leaveRoom();
   await awayInVillage(lab);
   ROOMS_AHEAD.letsGo = true;
+  letSets();
   const left = heldScenes();
   found.lines.push(`left and walked off: ${left.length ? `held ${left.join(', ')}` : 'no room held'}`);
   if (left.length) found.problems.push(`rooms still held after he left and walked off: ${left.join(', ')}`);
+  const kept = [...drawn.met].filter(([geometry]) => !drawn.gone.has(geometry)).map(([, name]) => name);
+  found.lines.push(`of ${drawn.met.size} geometries it was drawn from, ${kept.length} still held`);
+  if (kept.length) {
+    const names = [...new Set(kept)].slice(0, 8).join(', ');
+    found.problems.push(`${kept.length} geometries of ${HOUSE} still held: ${names}`);
+  }
 }
 
 /** every fault the canary plants, by the words of the problem that must catch it */
@@ -157,6 +219,7 @@ const PLANTS = [
   { name: 'built and handed nothing', what: 'a hold that builds nothing' },
   { name: 'pipelines were made', what: 'a look of its own in the room' },
   { name: 'after he left', what: 'no room let go' },
+  { name: 'geometries of', what: 'its geometries kept' },
 ];
 
 const STATE: Steps = {

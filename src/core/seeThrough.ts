@@ -653,6 +653,9 @@ function mayThin(kind: keyof typeof kinds): boolean {
 /** Whether none of the hall's walls may thin any of itself this frame (its roof may: `world/behindWalls.ts`). */
 export const hallWallsWhole = (): boolean => HALL_WALL_KINDS.every((kind) => !mayThin(kind));
 
+/** Whether no cottage may thin any of itself this frame: walls, roof and gables (`world/cottageSolids.ts`). */
+export const housesWhole = (): boolean => !mayThin('built') && !mayThin('roof') && !mayThin('gable');
+
 /** Whether every kind that thins by blending is whole this frame (nothing thinned, no hole, no door open). */
 const allBlendedSolid = (): boolean =>
   (Object.keys(kinds) as (keyof typeof kinds)[]).every((kind) => !(kinds[kind] as Kind).blended || !mayThin(kind));

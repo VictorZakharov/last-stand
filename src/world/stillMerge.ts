@@ -1,6 +1,7 @@
 // What stands still drawn as one a material (`mergeStill`): the village's and the rooms' still parts merged by
 // material, a part merged within itself (`userData.mergeWithin`) or apart (`userData.mergeApart`, in cells of
-// `userData.mergeCell` m) kept to its own merges; and a thing's own parts merged in its space (`mergeChildren`).
+// `userData.mergeCell` m, those under `mergeCellLeast` triangles joined) kept to its own merges; and a thing's own
+// parts merged in its space (`mergeChildren`).
 import {
   Attribute, Box3, boundsOf, Geometry, InstancedMesh, Mat4, Material, mergeGeometries, Mesh, Node, SkinnedMesh, Vec3,
 } from '../engine/api/index.ts';
@@ -118,6 +119,37 @@ function cellOf(mesh: Mesh, size: number | undefined): string {
   return `${Math.floor(middle.x / size)},${Math.floor(middle.z / size)}`;
 }
 
+/** Stones that lie wholly at `under` or lower (m) merged apart from those over them, and what's told each such merge
+ *  (`userData.mergeDeep`: the Trials' sunken stair, left out where the ground hides it, `underGround.ts`). */
+export interface MergeDeep { under: number; made(merged: Mesh): void }
+/** the cell of what's merged as one for lying that deep */
+const DEEP_CELL = 'deep';
+
+const _whole = new Box3();
+
+/** The cell `mesh` is merged in, of `root`'s. */
+function placeOf(mesh: Mesh, { mergeCell, mergeDeep }: { mergeCell?: number; mergeDeep?: MergeDeep }): string {
+  if (mergeDeep && boundsOf(mesh, _whole).max.y <= mergeDeep.under) return DEEP_CELL;
+  return cellOf(mesh, mergeCell);
+}
+
+/** How many triangles `meshes` hold. */
+const trianglesIn = (meshes: readonly Mesh[]): number =>
+  meshes.reduce((sum, { geometry }) => sum + (geometry.index ?? geometry.attributes.position).count / 3, 0);
+
+/** `groups` (by material and cell, `…|cell`) with every cell of a material under `least` triangles joined into one of
+ *  that material's: a draw of its own for a handful of triangles costs more than drawing them unseen. */
+function smallCellsJoined(groups: Map<string, Mesh[]>, least: number): Map<string, Mesh[]> {
+  const joined = new Map<string, Mesh[]>();
+  for (const [key, meshes] of groups) {
+    const to = trianglesIn(meshes) < least ? `${key.slice(0, key.lastIndexOf('|'))}|small` : key;
+    const cell = joined.get(to);
+    if (cell) cell.push(...meshes);
+    else joined.set(to, [...meshes]);
+  }
+  return joined;
+}
+
 /** The mergeable meshes under `root` drawn as one a material, yielding between groups past ~16 ms. */
 function* mergeUnderSteps(root: Node, kept: boolean): Generator<void, void, undefined> {
   const fromWorld = root.matrixWorld.clone().invert(), toRoot = new Mat4();
@@ -131,12 +163,13 @@ function* mergeUnderSteps(root: Node, kept: boolean): Generator<void, void, unde
     if (kept && withinOf(mesh) !== root) return;
     // (a part merged apart takes its own still meshes, and no other merge takes them)
     if (!kept && (apartOf(mesh) ?? root) !== (apartOf(root) ?? root)) return;
-    const key = `${mergeKey(mesh)}|${cellOf(mesh, root.userData.mergeCell)}`;
+    const key = `${mergeKey(mesh)}|${placeOf(mesh, root.userData)}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(mesh);
   });
   let sliceBegan = perfClock.now();
-  for (const meshes of groups.values()) {
+  const least: number | undefined = root.userData.mergeCellLeast;
+  for (const [key, meshes] of least ? smallCellsJoined(groups, least) : groups) {
     if (meshes.length < 2) continue;
     if (perfClock.now() - sliceBegan >= 16) {
       yield;
@@ -169,6 +202,7 @@ function* mergeUnderSteps(root: Node, kept: boolean): Generator<void, void, unde
     one.userData.standsStill = true;
     // (how many meshes it's made of: what reads a thing's parts passes a merge over, `mergedParts` below)
     one.userData.mergedOf = meshes.length;
+    if (key.endsWith(`|${DEEP_CELL}`)) (root.userData.mergeDeep as MergeDeep).made(one);
     for (const mesh of meshes) {
       // (dev builds keep where each part stood, on what it hung from: a check of a thing's parts against another's,
       // `lab houses`' chandeliers against the beams, finds no mesh of either once they're merged; a box a part, none

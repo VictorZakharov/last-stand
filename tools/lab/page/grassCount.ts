@@ -38,7 +38,7 @@ export function grassVertices(): number {
 }
 
 /** The blades the meadow's rings list in the frame just drawn: what the engine counts as it places them. */
-function bladesListed(): number {
+export function bladesListed(): number {
   return ringsListed().reduce((blades, ring) => blades + ring.blades, 0);
 }
 

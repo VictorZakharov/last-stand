@@ -23,7 +23,9 @@ import { packWhileDrawn } from '../core/lightBounds';
 import { holdMoonShadow } from './moonShadow';
 import { SKY_LIGHT_FAR, skyLightDir } from './skyClock';
 import { hallDoorway } from './hallPortal';
-import { addDoorway, cullByDoorways } from './doorways';
+import { cottageSolids } from './cottageSolids';
+import { addDoorway, addSolid, cullByDoorways } from './doorways';
+import { setsWhole } from './chessFar';
 import { buildCryptSteps } from './crypt';
 import { buildForestSteps } from './forest';
 import type { Obstacle } from '../types';
@@ -196,7 +198,8 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   villageGroup.matrixAutoUpdate = false;
   scene.add(villageGroup);
   addDoorway(hallDoorway(village.hallCutaway));
-  cullByDoorways(scene, villageGroup);
+  for (const cottage of cottageSolids()) addSolid(cottage);
+  cullByDoorways(scene, villageGroup, moon);
   places.village = { group: villageGroup, b: village };
   await painted();
   // (the hall of heroes' room, shown in the village's place while the hero selection screen is up: `showHall`)
@@ -268,6 +271,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     const r = rooms[id];
     if (!r || !r.group.parent || (room && rooms[room] === r)) return false;
     scene.remove(r.group);
+    setsWhole(r.group);
     disposeGeometries(r.group);
     return true;
   }

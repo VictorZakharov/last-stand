@@ -127,8 +127,8 @@ export interface VillageOptions {
   times?: boolean;
   /** whether to keep the report's pictures */
   pictures?: boolean;
-  /** the sweep's stand (its place in its list) whose frame is broken down by place (`byPlace`) */
-  census?: number;
+  /** the sweep's stands (`censusStands`: `3,8,t8`) whose frames are broken down by place (`byPlace`) */
+  census?: string;
 }
 
 /** frames the hero is left to settle where he's put, and to walk to a spot or out to the village's edge */
@@ -247,6 +247,8 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     sunShadowKept: () => sunShadowKept(lab, options.canary),
     sweepWithinBudgets: async () => (await import('./villageSweep'))
       .sweepWithinBudgets(lab, options.canary, options.census),
+    cullsUnderLowSun: async () => (await import('./villageLowSun')).cullsUnderLowSun(lab, options.canary),
+    cullBoxesHold: async () => (await import('./villageCullBoxes')).cullBoxesHold(lab, options.canary),
     sunStepDrawsItsMap: () => sunStepDrawsItsMap(lab, options.canary),
     lampHandOverByFaces: () => lampHandOverByFaces(lab, options.canary),
     heroesStandInPieces: () => heroesStandInPieces(lab, options.canary),

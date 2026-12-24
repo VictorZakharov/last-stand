@@ -892,6 +892,10 @@ function shadeByLamps(): void {
   }
 }
 
+/** A piece's part in a merged mesh of the set (its geometry's `userData.parts`, in the order merged: chessFar.ts): the
+ *  kind of piece as the pool keys it, and which of its meshes. */
+export interface SetPart { kind: string; mesh: number }
+
 /** The pieces at rest drawn as one mesh a wood (and a shape's kind of geometry), made again from where they stand, on
  *  the board and in the catches beside it: each piece itself hidden, but the one on `apart`'s square, shown on its own
  *  to be outlined, and those being carried, each drawn on its own till it's set down (a move is a piece or two, a
@@ -906,19 +910,21 @@ function drawSet(): void {
   set.length = 0;
   board.updateMatrixWorld(true);
   const toBoard = board.matrixWorld.clone().invert(), placed = new Mat4();
-  const parts = new Map<string, { material: Material; geometries: Geometry[] }>();
-  for (const list of pool.values()) for (const n of list) {
+  const parts = new Map<string, { material: Material; geometries: Geometry[]; from: SetPart[] }>();
+  for (const [kind, list] of pool) for (const n of list) {
     const alone = standsOn(n, apart), moving = !!n.userData.moving, waiting = !!n.userData.waiting;
     n.visible = moving || (alone && !waiting);
     if (!n.userData.used || moving || waiting) continue;
     if (alone) continue;
+    let nth = 0;
     n.traverse((part) => {
       const mesh = part as Mesh;
       if (!mesh.isMesh) return;
       const material = mesh.material as Material, geometry = mesh.geometry;
       const key = `${material.uuid}|${Object.keys(geometry.attributes).sort().join(',')}|${geometry.index ? 'indexed' : 'flat'}`;
-      const group = parts.get(key) ?? { material, geometries: [] };
+      const group = parts.get(key) ?? { material, geometries: [], from: [] };
       parts.set(key, group);
+      group.from.push({ kind, mesh: nth++ });
       group.geometries.push(geometry.clone().applyMatrix4(placed.multiplyMatrices(toBoard, mesh.matrixWorld)));
     });
   }
@@ -932,11 +938,13 @@ function drawSet(): void {
   };
   const shadows = shadowsOf(table, pool.values());
   if (shadows.index?.count) lay(shadows, shadeMaterial(), SHADOWS);
-  for (const { material, geometries } of parts.values()) {
+  for (const { material, geometries, from } of parts.values()) {
     if (!geometries.length) continue;
     const merged = mergeGeometries(geometries);
     for (const geometry of geometries) geometry.dispose();
-    if (merged) lay(merged, material, 'chess set');
+    if (!merged) continue;
+    merged.userData.parts = from;
+    lay(merged, material, 'chess set');
   }
   board.updateMatrixWorld(true);
 }

@@ -16,6 +16,7 @@ import { nearGlow } from '../../core/effectGlow';
 import { canvasOf, ctx2d, textureFromCanvas } from '../../core/textures';
 import { mulberry, TAU } from '../../util';
 import { dripstone } from './boulders';
+import { cutInCells } from '../cellCut';
 import { boxUVs, boulderGeo } from '../rockGeo';
 import type { Updater } from '../propKit';
 import { mergeGeometries } from '../../engine/api/geometry/index.ts';
@@ -38,6 +39,8 @@ export const CLIFF_AROUND = AROUND;
  *  the scree's reach out from their foot into the water (m) */
 const WALL = { buttress: 6, fissure: 2.25, strata: 4.2, overhang: 1.5, cave: 18, scree: 10 };
 /** the crystal veins in the walls, the roots hanging from the island's rim, and the natural columns in the water */
+/** how wide the cells the roof is cut into and what hangs from it merged in (m) */
+const ROOF_CELL = 30;
 const VEINS = 16, ROOTS = 80, TOWER_BUNCHES = 7;
 /** the towers' division (sides round, metres a row), how much paler their faces toward the island are and their
  *  edges as seen from it, their cold glow, and how far off the wall's face they stand at the least (m) */
@@ -771,6 +774,7 @@ export function buildCavern(group: Node, M: { rock: LitMaterial; loose: LitMater
   // --- the roof: rough rock in layers and recesses, hung with stalactites, rock masses and crystals ---
   const ceiling = new Node();
   ceiling.name = 'ceiling';
+  ceiling.userData.mergeCell = ROOF_CELL;
   group.add(ceiling);
   const roof = new Mesh(shaleFaces(grid(AROUND, ROOF_ROWS, (u, v, p) => {
     cavernAt(u * TAU - Math.PI, wallShare + v * (1 - wallShare), at);
@@ -853,6 +857,14 @@ export function buildCavern(group: Node, M: { rock: LitMaterial; loose: LitMater
     crystalCluster(2100 + k, 1.6 + rng() * 0.8, rng, roofCrystals, lay, 1, roofGround);
   }
   crystalSpill(roof.geometry, roofCrystals.shafts);
+  // (cut into cells, each culled on its own: over the shoulder the roof is over the view, and whole it was drawn all
+  // the same, 24 thousand triangles with what hangs from it and not one in sight, the sphere round it holding the eye)
+  ceiling.remove(roof);
+  for (const cell of cutInCells(roof.geometry, ROOF_CELL)) {
+    const piece = new Mesh(cell, M.rock);
+    piece.name = roof.name;
+    ceiling.add(piece);
+  }
   addCrystals(ceiling, roofCrystals, glass, 'roof crystals');
   // (the crack at the cleft's head the shaft comes down through: jagged slivers of pale light, joined at a hole)
   const daylight = nearGlow(new UnlitMaterial({ color: new Color(0xd8ecff).multiplyScalar(2.4), side: DoubleSide }));
