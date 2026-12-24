@@ -80,6 +80,9 @@ export interface Room {
   /** in a house's scene, each of its rooms' own group, in that room's own frame (tools/lab reads a room by it) */
   own?: Partial<Record<RoomId, Node>>;
   look: BiomeLook;
+  /** its look follows the hour while it's shown, read again each frame: under the open `sky`, graded and shadowed as
+   *  the village is, or through its `windows` */
+  byHour?: 'sky' | 'windows';
   wall: Wall;
   obstacles: Obstacle[];
   relief: Relief;

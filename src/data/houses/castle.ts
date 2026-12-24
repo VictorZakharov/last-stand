@@ -17,7 +17,7 @@ export const HOUSE: House = {
   way: { ...VILLAGE_ARCH },
   inside: ARRIVE,
   out: { name: "Wayfarer's Arch", verb: 'Return to the village', at: [WAY_BACK.x, WAY_BACK.z],
-    stand: [WAY_BACK.x, WAY_BACK.z - 1.2] },
+    stand: [WAY_BACK.x + 1.2, WAY_BACK.z] },
   objects: () => [
     ...folkObjects(CASTLE_FOLK),
     { id: 'keepDoor', use: 'enter', into: 'castleKeep', at: [...KEEP_DOOR.at], reach: 2, stand: [...KEEP_DOOR.stand],

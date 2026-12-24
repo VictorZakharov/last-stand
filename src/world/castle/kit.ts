@@ -85,7 +85,7 @@ export function crate(node: Node, mats: CastleMats, x: number, y: number, z: num
   block(box, size, size, size, 0, 0, 0, mats.boards);
   for (const s of [-1, 1]) {
     for (const v of [0.06, size - 0.14]) block(box, size + 0.05, 0.09, 0.04, 0, v, s * (size / 2 + 0.01), mats.timber);
-    for (const h of [-1, 1]) block(box, 0.08, size, 0.045, h * (size / 2 - 0.04), 0, s * (size / 2 + 0.012), mats.timber);
+    for (const h of [-1, 1]) block(box, 0.08, size - 0.01, 0.045, h * (size / 2 - 0.034), 0.005, s * (size / 2 + 0.017), mats.timber);
   }
 }
 
@@ -105,9 +105,10 @@ export function banner(parent: Node, x: number, y: number, z: number, wide: numb
   const { position } = cloth.geometry.attributes;
   for (let i = 0; i < position.count; i++) position.setZ(i, 0.035 * Math.sin(position.getX(i) * 7) * Math.min(1, -position.getY(i) / long * 2));
   cloth.geometry.computeVertexNormals();
+  cloth.name = 'cloth';
   add(hung, shapes.cylinder(0.035, 0.035, wide + 0.25, 8).rotateZ(Math.PI / 2), mats.timber);
   keepApart(hung);
-  stirs(hung, updaters, x * 1.7 + z);
+  billows(hung, updaters, x * 1.7 + z);
 }
 
 /** A lamp on a bracket or a post: an iron cage round a lit glass. */
@@ -119,6 +120,14 @@ export function cage(parent: Node, mats: CastleMats, x: number, y: number, z: nu
     const angle = (TAU * k) / 4;
     block(parent, 0.014, 0.22, 0.014, x + Math.cos(angle) * 0.095, y, z + Math.sin(angle) * 0.095, mats.iron);
   }
+}
+
+/** A cloth hung before a wall, which the wind lifts away from it (+z) and lets fall straight, never into it. */
+function billows(node: Node, updaters: Updater[], phase: number, by = 0.06): void {
+  updaters.push((_dt, t) => {
+    const lift = 0.5 + 0.35 * Math.sin(t * 1.1 + phase) + 0.15 * Math.sin(t * 2.3 + phase * 2);
+    node.rotation.x = -by * lift;
+  });
 }
 
 /** A cloth hung from a pole or a wall that stirs in the wind: `node` swung a little about its top. */

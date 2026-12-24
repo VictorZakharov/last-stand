@@ -1,0 +1,212 @@
+// Surfaces lying on each other, as plain numbers (its unit tests run in Node): two triangles in one plane facing the
+// same way fight for the same pixels, and which one shows changes as the camera moves. The area two of them share is
+// clipped exactly, so a small face on a wall of two triangles counts as surely as one on a small face, and one face's
+// own two triangles, which share an edge alone, count for nothing.
+
+/** nearer than this (m) the depth buffer can't be trusted to tell two faces apart */
+export const FIGHTS = 0.0008;
+/** less than this in all (m²) is too little to be seen */
+export const SEEN_AREA = 0.0004;
+
+/** a wall's thickness and more (m): how far off a way out of one is looked for */
+const WALL = 2.5;
+/** two faces this near one another (m) are met at once */
+const TOUCHING = 1e-4;
+
+type Point = [number, number, number];
+
+/** Two parts sharing a plane: which, how much of it (m²), and a point of it. */
+export interface Shared {
+  one: number;
+  other: number;
+  area: number;
+  at: Point;
+  /** the way the plane faces */
+  way: Point;
+}
+
+/** Triangles, nine numbers each, and the part each is of. */
+export interface Faces {
+  corners: Float32Array;
+  parts: Int32Array;
+}
+
+/** The faces' planes: their ways and how far along them each lies. */
+interface Planes {
+  normals: Float32Array;
+  offsets: Float32Array;
+}
+
+function planesOf({ corners, parts }: Faces): Planes {
+  const normals = new Float32Array(parts.length * 3);
+  const offsets = new Float32Array(parts.length);
+  for (let face = 0; face < parts.length; face++) {
+    const k = face * 9;
+    const ux = corners[k + 3] - corners[k], uy = corners[k + 4] - corners[k + 1], uz = corners[k + 5] - corners[k + 2];
+    const vx = corners[k + 6] - corners[k], vy = corners[k + 7] - corners[k + 1], vz = corners[k + 8] - corners[k + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const length = Math.hypot(nx, ny, nz);
+    if (length < 1e-9) continue;
+    normals.set([nx / length, ny / length, nz / length], face * 3);
+    offsets[face] = (nx * corners[k] + ny * corners[k + 1] + nz * corners[k + 2]) / length;
+  }
+  return { normals, offsets };
+}
+
+/** The faces that look one way, each way's in the order their planes lie. */
+function byWay({ normals, offsets }: Planes): number[][] {
+  const ways = new Map<string, number[]>();
+  for (let face = 0; face < offsets.length; face++) {
+    const [x, y, z] = [normals[face * 3], normals[face * 3 + 1], normals[face * 3 + 2]];
+    if (!x && !y && !z) continue;
+    const key = `${Math.round(x * 200)},${Math.round(y * 200)},${Math.round(z * 200)}`;
+    const list = ways.get(key);
+    if (list) list.push(face);
+    else ways.set(key, [face]);
+  }
+  for (const list of ways.values()) list.sort((a, b) => offsets[a] - offsets[b]);
+  return [...ways.values()];
+}
+
+type Flat = [number, number][];
+
+/** A face's corners on the two axes across `axis`, anticlockwise. */
+function flattened(corners: Float32Array, face: number, axis: number): Flat {
+  const [u, v] = [(axis + 1) % 3, (axis + 2) % 3];
+  const flat: Flat = [0, 3, 6].map((k) => [corners[face * 9 + k + u], corners[face * 9 + k + v]]);
+  return areaOf(flat) < 0 ? flat.reverse() : flat;
+}
+
+function areaOf(flat: Flat): number {
+  let twice = 0;
+  flat.forEach(([x, y], k) => {
+    const [nextX, nextY] = flat[(k + 1) % flat.length];
+    twice += x * nextY - nextX * y;
+  });
+  return twice / 2;
+}
+
+/** What of `one` lies within `other`, both convex and anticlockwise (Sutherland and Hodgman's clip). */
+function clipped(one: Flat, other: Flat): Flat {
+  let left = one;
+  for (let k = 0; k < other.length && left.length; k++) {
+    const [ax, ay] = other[k];
+    const [bx, by] = other[(k + 1) % other.length];
+    const side = ([x, y]: [number, number]): number => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+    const next: Flat = [];
+    left.forEach((from, j) => {
+      const to = left[(j + 1) % left.length];
+      const [begins, ends] = [side(from), side(to)];
+      if (begins >= 0) next.push(from);
+      if (begins * ends < 0) {
+        const share = begins / (begins - ends);
+        next.push([from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share]);
+      }
+    });
+    left = next;
+  }
+  return left;
+}
+
+/** Whether two faces' boxes meet. */
+function near(corners: Float32Array, one: number, other: number): boolean {
+  for (let axis = 0; axis < 3; axis++) {
+    const [a, b, c] = [corners[one * 9 + axis], corners[one * 9 + 3 + axis], corners[one * 9 + 6 + axis]];
+    const [d, e, f] = [corners[other * 9 + axis], corners[other * 9 + 3 + axis], corners[other * 9 + 6 + axis]];
+    if (Math.max(a, b, c) < Math.min(d, e, f) - FIGHTS || Math.min(a, b, c) > Math.max(d, e, f) + FIGHTS) return false;
+  }
+  return true;
+}
+
+/** Whether a point is inside something closed, where nothing is seen: on its way out, within `reach` (m), it leaves
+ *  more than it has entered. (By the first thing met alone, a wall's stump inside a tower's foot made the foot's inside
+ *  look open.) */
+function buried({ corners, parts }: Faces, planes: Planes, from: Point, way: Point, reach = Infinity): boolean {
+  const { normals, offsets } = planes;
+  const met: { far: number; leaves: number; part: number }[] = [];
+  for (let face = 0; face < offsets.length; face++) {
+    const k = face * 3;
+    const along = normals[k] * way[0] + normals[k + 1] * way[1] + normals[k + 2] * way[2];
+    if (Math.abs(along) < 1e-4) continue;
+    const off = offsets[face] - (normals[k] * from[0] + normals[k + 1] * from[1] + normals[k + 2] * from[2]);
+    const far = off / along;
+    if (far <= 0 || far > reach) continue;
+    const at: Point = [from[0] + way[0] * far, from[1] + way[1] * far, from[2] + way[2] * far];
+    if (holds(corners, normals, face, at)) met.push({ far: Math.round(far / TOUCHING), leaves: Math.sign(along), part: parts[face] });
+  }
+  // (a box standing on the ground: its foot, left, and the ground, entered, lie at one distance)
+  met.sort((one, other) => one.far - other.far || other.leaves - one.leaves || one.part - other.part);
+  let left = 0;
+  for (let k = 0; k < met.length; k++) {
+    // (a ray through the line two of a part's triangles share meets both)
+    if (k && met[k].far === met[k - 1].far && met[k].leaves === met[k - 1].leaves && met[k].part === met[k - 1].part) continue;
+    left += met[k].leaves;
+    if (left > 0) return true;
+  }
+  return false;
+}
+
+const planesKept = new WeakMap<Faces, Planes>();
+
+/** Whether `point` is inside something closed among `faces`: what it meets first going `way` is met from behind. */
+export function insideSolid(faces: Faces, point: Point, way: Point): boolean {
+  const planes = planesKept.get(faces) ?? planesOf(faces);
+  planesKept.set(faces, planes);
+  return buried(faces, planes, point, way, WALL);
+}
+
+/** Whether `point`, on a face's plane, lies within its edges. */
+function holds(corners: Float32Array, normals: Float32Array, face: number, point: Point): boolean {
+  const [nx, ny, nz] = [normals[face * 3], normals[face * 3 + 1], normals[face * 3 + 2]];
+  for (let k = 0; k < 9; k += 3) {
+    const a = face * 9 + k;
+    const b = face * 9 + ((k + 3) % 9);
+    const ex = corners[b] - corners[a], ey = corners[b + 1] - corners[a + 1], ez = corners[b + 2] - corners[a + 2];
+    const px = point[0] - corners[a], py = point[1] - corners[a + 1], pz = point[2] - corners[a + 2];
+    const turn = (ey * pz - ez * py) * nx + (ez * px - ex * pz) * ny + (ex * py - ey * px) * nz;
+    // (a little past an edge still counts: a point on the line between a wall's two triangles is on one of them)
+    if (turn < -1e-5 * Math.hypot(ex, ey, ez)) return false;
+  }
+  return true;
+}
+
+/** Every two parts of `faces` that share a plane where it's seen, the largest first. */
+export function sharedPlanes(faces: Faces): Shared[] {
+  const { corners, parts } = faces;
+  const planes = planesOf(faces);
+  const found = new Map<string, Shared>();
+  const pair = (one: number, other: number): void => {
+    if (!near(corners, one, other)) return;
+    const normal: Point = [0, 1, 2].map((k) => planes.normals[one * 3 + k]) as Point;
+    const axis = [0, 1, 2].reduce((most, k) => (Math.abs(normal[k]) > Math.abs(normal[most]) ? k : most), 0);
+    const both = clipped(flattened(corners, one, axis), flattened(corners, other, axis));
+    if (both.length < 3) return;
+    const area = Math.abs(areaOf(both) / normal[axis]);
+    if (area < 1e-6) return;
+    const middle = [0, 1].map((k) => both.reduce((sum, at) => sum + at[k], 0) / both.length);
+    // (its middle, and near each of its corners: a face half behind a post is seen beside it)
+    const spots = [middle, ...both.map((at) => [0, 1].map((k) => middle[k] + (at[k] - middle[k]) * 0.8))];
+    const lifted = spots.map((spot) => {
+      const point: Point = [0, 0, 0];
+      const [u, v] = [(axis + 1) % 3, (axis + 2) % 3];
+      [point[u], point[v]] = spot;
+      point[axis] = (planes.offsets[one] - normal[u] * point[u] - normal[v] * point[v]) / normal[axis];
+      return point.map((value, k) => value + normal[k] * (FIGHTS * 2)) as Point;
+    });
+    const seen = lifted.find((point) => !buried(faces, planes, point, normal));
+    if (!seen) return;
+    const [a, b] = [parts[one], parts[other]].sort((x, y) => x - y);
+    const key = `${a} ${b} ${normal.map((n) => Math.round(n * 20))} ${Math.round(planes.offsets[one] * 200)}`;
+    const shared = found.get(key) ?? { one: a, other: b, area: 0, at: seen, way: normal };
+    shared.area += area;
+    found.set(key, shared);
+  };
+  for (const way of byWay(planes)) {
+    for (let k = 0; k < way.length; k++) {
+      for (let j = k + 1; j < way.length && planes.offsets[way[j]] - planes.offsets[way[k]] <= FIGHTS; j++) {
+        pair(way[k], way[j]);
+      }
+    }
+  }
+  return [...found.values()].filter(({ area }) => area >= SEEN_AREA).sort((a, b) => b.area - a.area);
+}

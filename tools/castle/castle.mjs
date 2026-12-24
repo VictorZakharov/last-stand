@@ -19,12 +19,13 @@ const RATE = 24;
 /** The command line: the views named and its switches (README.md). */
 function readArguments(words) {
   const asked = {
-    views: [], hour: 10, at: 2, film: 0, hero: undefined, talk: undefined, size: [1280, 720], tag: '', keep: false,
+    views: [], hour: 10, at: 2, film: 0, check: false, hero: undefined, talk: undefined, size: [1280, 720], tag: '', keep: false,
   };
   const numbers = (text) => text.split(',').map(Number);
   for (let k = 0; k < words.length; k++) {
     if (['--hour', '--at', '--film'].includes(words[k])) asked[words[k].slice(2)] = Number(words[++k]);
     else if (words[k] === '--keep') asked.keep = true;
+    else if (words[k] === 'check') asked.check = true;
     else if (words[k] === '--hero') asked.hero = numbers(words[++k]);
     else if (words[k] === '--size') asked.size = numbers(words[++k]);
     else if (['--talk', '--tag'].includes(words[k])) asked[words[k].slice(2)] = words[++k];
@@ -53,6 +54,50 @@ async function film(page, view, seconds, file) {
   if (made.status) throw new Error(`castle: ffmpeg: ${made.stderr}`);
 }
 
+/** The page at `query`, up, and what goes wrong on it. */
+async function pageAt(browser, server, query, [width, height]) {
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+  page.setDefaultTimeout(MOST);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.stack ?? String(error)));
+  page.on('console', (line) => { if (line.type() === 'error') errors.push(line.text()); });
+  await page.goto(`${server.resolvedUrls.local[0]}tools/castle/studio.html?renderer=webgl2${query}`);
+  await page.waitForFunction(() => window.castleStudio).catch((error) => {
+    throw new Error(errors.join('\n') || error.message);
+  });
+  return { page, errors };
+}
+
+/** what each check looks for */
+const CHECKS = {
+  walk: 'the floor walked', faces: 'surfaces lying on each other', cloth: 'cloths in the wind', glare: 'lights too near',
+};
+
+/** The ward and the keep checked (checks.ts), each on a page of its own at once; true when both are clean. */
+async function checkBoth(browser, server) {
+  const read = async (keep) => {
+    const { page, errors } = await pageAt(browser, server, `&check=1${keep ? '&place=keep' : ''}`, [320, 180]);
+    const found = await page.evaluate(() => window.castleStudio.check())
+      .catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
+    return { place: keep ? 'the keep' : 'the ward', found, errors };
+  };
+  let clean = true;
+  for (const { place, found, errors } of await Promise.all([read(false), read(true)])) {
+    const [open, reached] = found.floor;
+    console.log(`\n${place}: ${reached.toFixed(0)} of ${open.toFixed(0)} m² of open floor walked`);
+    for (const [check, what] of Object.entries(CHECKS)) {
+      const lines = found[check];
+      const blind = found.blind.includes(check);
+      console.log(`  ${what}: ${lines.length ? `${lines.length} at fault` : 'clean'}${blind ? ', BLIND: its canary passed' : ''}`);
+      for (const line of lines) console.log(`    ${line}`);
+      if (lines.length || blind) clean = false;
+    }
+    for (const error of errors) console.log(`  ERROR ${error}`);
+    if (errors.length) clean = false;
+  }
+  return clean;
+}
+
 const asked = readArguments(process.argv.slice(2));
 lowerPriority();
 mkdirSync(OUT, { recursive: true });
@@ -65,24 +110,26 @@ const server = await createServer({
 await server.listen();
 const browser = await launchBrowser();
 try {
-  const [width, height] = asked.size;
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
-  page.setDefaultTimeout(MOST);
-  const errors = [];
-  page.on('pageerror', (error) => errors.push(error.stack ?? String(error)));
-  page.on('console', (line) => { if (line.type() === 'error') errors.push(line.text()); });
-  const place = asked.keep ? '&place=keep' : '';
-  await page.goto(`${server.resolvedUrls.local[0]}tools/castle/studio.html?renderer=webgl2${place}`);
-  await page.waitForFunction(() => window.castleStudio).catch((error) => {
-    throw new Error(errors.join('\n') || error.message);
-  });
+  if (asked.check) {
+    const clean = await checkBoth(browser, server);
+    console.log(`\nin ${((performance.now() - began) / 1000).toFixed(1)} s`);
+    process.exitCode = clean ? 0 : 1;
+  } else await pictures(browser, server);
+} finally {
+  await browser.close();
+  await server.close();
+}
+
+/** The views asked for pictured, or filmed. */
+async function pictures(browser, server) {
+  const { page, errors } = await pageAt(browser, server, asked.keep ? '&place=keep' : '', asked.size);
   await lowerProcesses(browser);
   const { views, hour, at, hero, talk } = asked;
   const tag = asked.tag || (asked.keep ? 'keep' : '');
-  const pictures = await page.evaluate(([names, state]) => window.castleStudio.picture(names, state),
+  const taken = await page.evaluate(([names, state]) => window.castleStudio.picture(names, state),
     [views, { hour, at, hero, talk }]).catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
   const nameOf = (view) => `${/^[a-z-]+$/i.test(view) ? view : 'view'}${tag ? `-${tag}` : ''}`;
-  for (const [view, url] of Object.entries(pictures)) {
+  for (const [view, url] of Object.entries(taken)) {
     const file = join(OUT, `${nameOf(view)}.png`);
     writeFileSync(file, bytesOf(url));
     console.log(relative(ROOT, file));
@@ -99,7 +146,4 @@ try {
   console.log(said.join(', '));
   for (const error of errors) console.log(`ERROR ${error}`);
   console.log(`in ${((performance.now() - began) / 1000).toFixed(1)} s`);
-} finally {
-  await browser.close();
-  await server.close();
 }

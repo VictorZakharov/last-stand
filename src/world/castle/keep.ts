@@ -26,7 +26,8 @@ export interface Shell {
   ceiling: Node;
   /** the lancets' glass, lit by the day outside (keepRoom.ts sets it by the hour) */
   glass: LitMaterial;
-  solids: { geometry: Geometry; at: Mat4; name: string }[];
+  /** (`inner`: between two rooms, floor either side of it) */
+  solids: { geometry: Geometry; at: Mat4; name: string; inner?: true }[];
 }
 
 /** A wall from `from` to `to` (x) and `low` to `high` (y), `thick` deep about z = 0, open at a doorway about each of
@@ -58,6 +59,15 @@ function pierced(from: number, to: number, low: number, high: number, thick: num
   return geometry;
 }
 
+/** A length of wall from `from` to `to` (x) and `low` to `high` (y), its stones laid on from the walls' beside and
+ *  under it. */
+function courses(from: number, to: number, low: number, high: number, thick: number): Geometry {
+  const geometry = boxWithUV(to - from, high - low, thick, TEXEL);
+  const { uv } = geometry.attributes;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + from * TEXEL, uv.getY(i) + low * TEXEL);
+  return geometry.translate((from + to) / 2, (low + high) / 2, 0);
+}
+
 /** The lengths of wall between `doors` along `from` to `to`: each its middle and how long it is. */
 function lengths(from: number, to: number, doors: readonly number[]): { middle: number; long: number }[] {
   const { half } = DOORWAY;
@@ -82,7 +92,7 @@ function lancet(parent: Node, x: number, y: number, half: number, high: number, 
   for (const side of [-1, 1]) block(parent, 0.16, high, 0.16, x + side * (half + 0.08), y, 0.07, mats.trim);
   put(parent, shapes.torus(half + 0.08, 0.085, 6, 16, Math.PI), mats.trim, x, y + high, 0.07);
   block(parent, 0.045, high + half, 0.03, x, y, 0.06, mats.iron);
-  for (let bar = 0.45; bar < high; bar += 0.45) block(parent, half * 2, 0.03, 0.03, x, y + bar, 0.06, mats.iron);
+  for (let bar = 0.45; bar < high; bar += 0.45) block(parent, half * 2, 0.03, 0.024, x, y + bar, 0.06, mats.iron);
 }
 
 /** The floors: the hall's and the west rooms' slabs, the east rooms' boards, and the dais. */
@@ -106,7 +116,7 @@ function wayOut(face: Node, mats: CastleMats): void {
   put(face, opening(DOOR.half, DOOR.spring), mats.planks, 0, 0.02, 0.05);
   surround(face, DOOR.half, DOOR.spring, 0.1, mats);
   block(face, 0.05, DOOR.spring + DOOR.half, 0.04, 0, 0, 0.07, mats.dark);
-  for (const y of [0.5, 1.45, 2.35]) block(face, DOOR.half * 2 - 0.05, 0.12, 0.05, 0, y, 0.08, mats.iron);
+  for (const y of [0.54, 1.45, 2.35]) block(face, DOOR.half * 2 - 0.05, 0.12, 0.05, 0, y, 0.08, mats.iron);
   for (const side of [-1, 1]) put(face, shapes.torus(0.12, 0.022, 6, 16), mats.iron, side * 0.26, 1.2, 0.14);
 }
 
@@ -125,16 +135,20 @@ function outerWalls(group: Node, mats: CastleMats, glass: LitMaterial, solids: S
     group.add(left);
     const along = side === 'north' || side === 'south' ? halfX : halfZ;
     const stretch = (from: number, to: number, high: number): void => {
-      const long = to - from;
-      block(left, long, LEFT.outer, thick, (from + to) / 2, 0, -thick / 2, mats.plaster);
-      put(node, boxWithUV(long, high, thick, TEXEL), mats.plaster, (from + to) / 2, high / 2, -thick / 2);
-      block(node, long, 0.16, 0.09, (from + to) / 2, 0.9, 0.03, mats.trim);
+      put(left, courses(from, to, 0, LEFT.outer, thick), mats.plaster, 0, 0, -thick / 2);
+      put(node, courses(from, to, LEFT.outer, high, thick), mats.plaster, 0, 0, -thick / 2);
     };
     if (along === halfX) {
       stretch(-halfX - thick, -HALL.half, HALL.sideHigh);
       stretch(-HALL.half, HALL.half, HALL.high);
       stretch(HALL.half, halfX + thick, HALL.sideHigh);
     } else stretch(-halfZ, halfZ, HALL.sideHigh);
+    // (a string course round the rooms, open at the way out)
+    const end = along === halfX ? halfX : halfZ - 0.075;
+    const door = side === 'south' ? DOOR.half + 0.45 : 0;
+    for (const [begins, ends] of door ? [[-end, -door], [door, end]] : [[-end, end]]) {
+      block(node, ends - begins, 0.16, 0.09, (begins + ends) / 2, 0.9, 0.03, mats.trim);
+    }
     const at = new Mat4().makeRotationY(turn).setPosition(x, 0, z);
     solids.push({ geometry: boxWithUV((along + thick) * 2, HALL.high, thick, TEXEL).translate(0, HALL.high / 2, -thick / 2), at,
       name: `keep ${side}` });
@@ -151,7 +165,7 @@ function outerWalls(group: Node, mats: CastleMats, glass: LitMaterial, solids: S
     lancet(sides.south, s * 3.6, 2.7, 0.42, 2.4, mats, glass);
     lancet(sides.south, s * 11, 1.75, 0.34, 1.2, mats, glass);
     lancet(sides.west, s * 8.6, 1.75, 0.34, 1.2, mats, glass);
-    lancet(sides.east, s * 3.4, 1.75, 0.34, 1.2, mats, glass);
+    lancet(sides.east, s * 3.4, 2.72, 0.34, 0.95, mats, glass);
   }
   wayOut(sides.south, mats);
   return sides;
@@ -181,14 +195,14 @@ function innerWalls(group: Node, mats: CastleMats, glass: LitMaterial, solids: S
     group.add(left);
     node.updateMatrix();
     for (const { middle, long } of lengths(-halfZ, halfZ, doors)) {
-      block(left, long, LEFT.inner, thick, middle, 0, -thick / 2, mats.plaster);
+      put(left, courses(middle - long / 2, middle + long / 2, 0, LEFT.inner, thick), mats.plaster, 0, 0, -thick / 2);
       solids.push({ geometry: shapes.box(long, HALL.high, thick).translate(middle, HALL.high / 2, -thick / 2), at: node.matrix.clone(),
-        name: 'keep inner' });
+        name: 'keep inner', inner: true });
     }
     for (const at of doors) {
       const head = spring + half * 0.8;
       solids.push({ geometry: shapes.box(half * 2, HALL.high - head, thick).translate(at, (HALL.high + head) / 2, -thick / 2),
-        at: node.matrix.clone(), name: 'keep doorway' });
+        at: node.matrix.clone(), name: 'keep doorway', inner: true });
       const frame = new Node();
       frame.position.set(at, 0, 0);
       node.add(frame);
@@ -199,10 +213,11 @@ function innerWalls(group: Node, mats: CastleMats, glass: LitMaterial, solids: S
     // --- between the two rooms off it ---
     const long = halfX - HALL.half - thick;
     const middle = side * (HALL.half + thick + long / 2);
-    block(group, long, LEFT.inner, thick, middle, 0, 0, mats.plaster);
-    block(inner.between, long, HALL.sideHigh - LEFT.inner, thick, middle, LEFT.inner, 0, mats.plaster);
+    const [from, to] = [middle - long / 2, middle + long / 2];
+    put(group, courses(from, to, 0, LEFT.inner, thick), mats.plaster);
+    put(inner.between, courses(from, to, LEFT.inner, HALL.sideHigh, thick), mats.plaster);
     solids.push({ geometry: shapes.box(long, HALL.sideHigh, thick), at: new Mat4().makeTranslation(middle, HALL.sideHigh / 2, 0),
-      name: 'keep between' });
+      name: 'keep between', inner: true });
   }
   return inner;
 }

@@ -14,10 +14,12 @@ import type { Shell } from './keep';
 import type { CastleMats } from './mats';
 
 const HEARTH_LIGHT = { color: 0xff9148, intensity: 22, reach: 12 };
-const OVEN_LIGHT = { color: 0xff9a54, intensity: 20, reach: 9 };
+const OVEN_LIGHT = { color: 0xff9a54, intensity: 14, reach: 9 };
 const COALS_LIGHT = { color: 0xff8238, intensity: 12, reach: 7 };
 const CANDLES = { color: 0xffc682, intensity: 24, reach: 12 };
-const LAMP = { color: 0xffc27c, intensity: 34, reach: 12 };
+const LAMP = { color: 0xffc27c, intensity: 22, reach: 12 };
+/** how high a room's lantern hangs, and its light under it, far enough from it and the joists not to burn them white (m) */
+const LANTERN = { cage: 3.6, light: 2.7 };
 
 const V = (x: number, y: number, z: number): Vec3 => new Vec3(x, y, z);
 
@@ -199,15 +201,15 @@ function hall(yard: Yard, shell: Shell): void {
 
 /** Shelves on a wall (its frame: the face at z = 0), `count` of them from `low` up, `step` apart. */
 function shelves(node: Node, mats: CastleMats, wide: number, deep: number, low: number, step: number, count: number): void {
-  for (let k = 0; k < count; k++) block(node, wide, 0.05, deep, 0, low + k * step, deep / 2, mats.planks);
-  for (const side of [-1, 1]) block(node, 0.07, low + (count - 1) * step + 0.05, deep, side * (wide / 2), 0, deep / 2, mats.timber);
+  for (let k = 0; k < count; k++) block(node, wide, 0.05, deep - 0.02, 0, low + k * step, (deep - 0.02) / 2, mats.planks);
+  for (const side of [-1, 1]) block(node, 0.07, low + (count - 1) * step + 0.07, deep, side * (wide / 2), 0, deep / 2, mats.timber);
 }
 
 /** The kitchen: the oven's hearth and its spit, the table the bread's made on, the crocks, the stores, and what hangs. */
 function kitchen(yard: Yard, shell: Shell): void {
   const { mats, group } = yard;
   const [ox, oz] = KEEP_PLACES.oven;
-  const lit = lamp(yard, OVEN_LIGHT, ox + 1.5, 1.4, oz);
+  const lit = lamp(yard, OVEN_LIGHT, ox + 2.1, 1.5, oz + 1.1);
   const hearth = fireplace(yard, 'kitchen hearth', -INSIDE.x, oz, Math.PI / 2, 2.1, lit, OVEN_LIGHT.intensity);
   add(hearth, shapes.lathe([[0, 0.45], [0.2, 0.47], [0.32, 0.62], [0.3, 0.82], [0.33, 0.88]].map(([r, y]) => new Vec2(r, y)), 20), mats.iron, 0, 0.18, 0.95);
   add(hearth, shapes.circle(0.29, 20).rotateX(-Math.PI / 2), mats.bread, 0, 0.98, 0.95);
@@ -249,7 +251,7 @@ function kitchen(yard: Yard, shell: Shell): void {
   bucket(pail, mats, 0, 0, 0);
   bucket(pail, mats, 0.42, 0, 0.15);
   standing(pail, group, yard.obstacles, { one: true });
-  lamp(yard, LAMP, -10.2, 2.9, 7.6);
+  lamp(yard, LAMP, -10.2, LANTERN.light, 6.8);
 }
 
 /** What hangs from the kitchen's joists, cut away with them: hams, onions and herbs on a rail, over the table's end. */
@@ -327,7 +329,7 @@ function armoury(yard: Yard, shell: Shell): void {
     at: V(cx, 0.78, cz), radius: 0.26, height: 0.5, dish: 0.05, light: lamp(yard, COALS_LIGHT, cx + 0.2, 1.7, cz + 0.4),
     intensity: COALS_LIGHT.intensity, smoke: 0.25, smokeColour: 0x3a3634, embers: 1.5, glow: 0.8, bowl: [[-0.12, 0.05], [0, 0.26], [0.06, 0.36]],
   }, yard.updaters);
-  lamp(yard, LAMP, -10.4, 2.9, -6.8);
+  lamp(yard, LAMP, -10.4, LANTERN.light, -6.8);
   const chests = at(yard, 'chests of points', -10.8, -0.85);
   for (const [x, turn] of [[-1.2, 0.05], [0, -0.04], [1.25, 0.08]]) {
     const chest = new Node();
@@ -392,7 +394,7 @@ function muniments(yard: Yard): void {
   add(table, shapes.box(0.95, 0.006, 0.7), mats.page, 0, 0.825, 0).rotation.y = 0.3;
   for (const [x, z] of [[-0.35, -0.3], [0.45, -0.1], [0.3, 0.35], [-0.42, 0.22]]) add(table, shapes.sphere(0.035, 8, 6), mats.stone, x, 0.84, z);
   standing(table, group, yard.obstacles, { one: true });
-  lamp(yard, LAMP, dx, 2.9, dz + 0.2);
+  lamp(yard, LAMP, dx, LANTERN.light, dz + 0.2);
 }
 
 /** The Marshal's chamber: her bed turned down under its blue canopy, her chest, her other boots by the hearth, the table
@@ -403,8 +405,8 @@ function chamber(yard: Yard): void {
   const bed = at(yard, "the Marshal's bed", bx, bz, -Math.PI / 2);
   block(bed, 1.9, 0.34, 2.3, 0, 0.12, 0, mats.timber);
   block(bed, 1.75, 0.22, 2.15, 0, 0.44, 0.02, mats.canvas);
-  block(bed, 1.82, 0.1, 1.45, 0, 0.6, 0.4, mats.blue);
-  block(bed, 1.82, 0.115, 0.28, 0, 0.6, -0.4, mats.canvas);
+  block(bed, 1.82, 0.1, 1.45, 0, 0.606, 0.4, mats.blue);
+  block(bed, 1.86, 0.12, 0.28, 0, 0.6, -0.4, mats.canvas);
   for (const s of [-1, 1]) add(bed, shapes.sphere(0.26, 16, 10), mats.canvas, s * 0.42, 0.74, -0.82).scale.set(1.4, 0.42, 0.8);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(bed, 0.12, 2.5, 0.12, sx * 0.95, 0, sz * 1.15, mats.timber);
   block(bed, 1.9, 1.2, 0.08, 0, 0.4, -1.15, mats.timber);
@@ -413,7 +415,7 @@ function chamber(yard: Yard): void {
     // (its curtains drawn back to the posts)
     for (const sz of [-1, 1]) drum(bed, 0.07, 0.13, 2.0, s * 0.95, 0.45, sz * 1.0, mats.blue, 9);
   }
-  for (const sz of [-1, 1]) block(bed, 2.0, 0.24, 0.05, 0, 2.3, sz * 1.18, mats.blue);
+  for (const sz of [-1, 1]) block(bed, 2.04, 0.24, 0.05, 0, 2.3, sz * 1.18, mats.blue);
   standing(bed, group, yard.obstacles);
   const chest = at(yard, 'her chest', bx - 2.1, bz, -Math.PI / 2);
   block(chest, 1.1, 0.48, 0.52, 0, 0, 0, mats.boards);
@@ -447,14 +449,14 @@ function chamber(yard: Yard): void {
   const rug = add(group, shapes.box(3.2, 0.014, 2.4), mats.blue, 11.2, 0.007, -7.6);
   rug.castShadow = false;
   add(group, shapes.box(3.4, 0.01, 2.6), mats.gold, 11.2, 0.005, -7.6).castShadow = false;
-  lamp(yard, LAMP, 11, 2.9, -6.6);
+  lamp(yard, LAMP, 11, LANTERN.light, -6.6);
 }
 
 /** The lamps hung from the rooms' joists, over their lights, cut away with them. */
 function lanterns(shell: Shell, mats: CastleMats): void {
-  for (const [x, z] of [[-10.2, 7.6], [-10.4, -6.8], [KEEP_PLACES.desk[0], KEEP_PLACES.desk[1] + 0.2], [11, -6.6]]) {
-    cage(shell.ceiling, mats, x, 2.95, z);
-    pole(shell.ceiling, V(x, 3.25, z), V(x, HALL.sideHigh, z), 0.012, mats.iron, 5);
+  for (const [x, z] of [[-10.2, 6.8], [-10.4, -6.8], [KEEP_PLACES.desk[0], KEEP_PLACES.desk[1] + 0.2], [11, -6.6]]) {
+    cage(shell.ceiling, mats, x, LANTERN.cage, z);
+    pole(shell.ceiling, V(x, LANTERN.cage + 0.3, z), V(x, HALL.sideHigh, z), 0.012, mats.iron, 5);
   }
 }
 

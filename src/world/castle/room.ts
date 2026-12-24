@@ -3,13 +3,15 @@
 // (arch.ts) and its folk and beasts (life.ts), under the village's own sky at the village's own hour. Lit as a place
 // is (ten point lights, two casting: arena.ts' `checkLights`) and by the place's shared sun, whose shadow box takes in
 // the whole ward. Built on the page, not in a worker.
-import { Node, PointLight, Vec3 } from '../../engine/api/index.ts';
+import { Maths, Node, PointLight, Vec3 } from '../../engine/api/index.ts';
 import { WARD, WAY_BACK } from '../../data/castle';
 import { hourNow } from '../../game/clock';
 import type { Obstacle } from '../../types';
 import type { BiomeLook } from '../props';
 import type { Updater } from '../propKit';
+import { hullOf } from '../hull';
 import { keepApart, type Room } from '../rooms';
+import { sunHeight } from '../skyClock';
 import { buildHourSky } from '../villageSky';
 import { lookAt, VILLAGE_ENV } from '../villageLook';
 import { Wall } from '../wall';
@@ -17,10 +19,12 @@ import { archObstacles, buildArch } from './arch';
 import { castleLife } from './life';
 import { castleMats } from './mats';
 import { buildWard, SIDES, type Side } from './ward';
-import { buildYard } from './yard';
+import { buildYard, LAMP } from './yard';
 
 /** the way back's light: its glass's blue */
 const ARCH_LIGHT = { color: 0x6fa0ff, intensity: 7, reach: 6 };
+/** the lit windows' and lanterns' glow by day and by night */
+const GLOW = { day: 0.12, night: 1.1 };
 /** how far past the walls' outer faces the eye must stand for a side to be cut away (m) */
 const CUT_PAST = -0.4;
 /** how far out what bounds the floor may be (m: the corners' towers) */
@@ -33,7 +37,7 @@ export function* buildCastle(group: Node): Generator<void, Room, undefined> {
   const updaters: Updater[] = [];
   const ward = buildWard(group, mats);
   yield;
-  buildYard({ group, mats, obstacles, updaters }, ward);
+  const lamps = buildYard({ group, mats, obstacles, updaters }, ward);
   yield;
   const arch = buildArch(group, mats, ['Wardenhollow', 'mind the step'], updaters);
   arch.position.set(WAY_BACK.x, 0, WAY_BACK.z);
@@ -41,7 +45,7 @@ export function* buildCastle(group: Node): Generator<void, Room, undefined> {
   keepApart(arch, true);
   obstacles.push(...archObstacles(WAY_BACK));
   const archLight = new PointLight(ARCH_LIGHT.color, ARCH_LIGHT.intensity, ARCH_LIGHT.reach, 2);
-  archLight.position.set(WAY_BACK.x, 2.3, WAY_BACK.z - 1.3);
+  archLight.position.set(WAY_BACK.x + 1.3, 2.3, WAY_BACK.z);
   group.add(archLight);
   yield;
   // (each side merged apart from the rest, so it's left out alone; its shadow is the baked caster's, cut away or not)
@@ -49,7 +53,10 @@ export function* buildCastle(group: Node): Generator<void, Room, undefined> {
     node.userData.mergeApart = true;
   }
   const wall = new Wall('village', BOUND);
-  for (const { geometry, at, name } of ward.solids) wall.addGeometry(geometry, at, false, 'wall', undefined, name);
+  for (const { geometry, at, name, stands } of ward.solids) {
+    const hull = stands ? hullOf(geometry) : null;
+    wall.addGeometry(hull?.geometry ?? geometry, at, false, 'wall', hull?.planes, name);
+  }
   wall.seal();
   const sky = buildHourSky();
   group.add(sky.mesh);
@@ -75,11 +82,15 @@ export function* buildCastle(group: Node): Generator<void, Room, undefined> {
     const hour = hourNow();
     const look = { ...lookAt(hour), env: VILLAGE_ENV };
     sky.set(hour, look);
+    const night = 1 - Maths.smoothstep(sunHeight(hour), 0.01, 0.46);
+    mats.window.emissiveIntensity = Maths.lerp(GLOW.day, GLOW.night, night);
+    for (const lamp of lamps) lamp.intensity = LAMP.intensity * Maths.lerp(GLOW.day, 1, night);
     return look;
   };
   return {
     id: 'castle', group, wall, obstacles, seats: [],
     get look() { return lookNow(); },
+    byHour: 'sky',
     relief: { half: 1, cell: 1, n: 3, heights: new Float32Array(9), dais: false },
     update(dt, t) {
       for (const update of updaters) update(dt, t);
