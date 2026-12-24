@@ -141,9 +141,10 @@ export function compileBodyMaterials(): void {
   if (!ahead) return;
   const pooled = !!HERO_CLUSTERS.on && typeof Worker !== 'undefined';
   const kit = createKit();
-  // The plain two-sided pool also needs colour, depth and
-  // after-depth pipelines. Its first piece asked for all three after the pick (WWDY-XY97).
-  const plain = pooled ? new LitMaterial({ side: DoubleSide }) : null;
+  // The plain one-sided and two-sided pools (colour, depth, after-depth) and two-sided skinned shader
+  // compiled late in play, leaving draws out for 29-55 frames (WWDY-XY97, YSRD-D2VZ, 6RXQ-B0GW, SA9S-ZHG8).
+  const plainFront = pooled ? new LitMaterial() : null;
+  const plainDouble = new LitMaterial({ side: DoubleSide });
   // The hall's stone belongs to the village module. Its opaque and blended entries
   // compile separately. These stand-ins only request pipelines and are never drawn.
   const stone = rustLook(new LitMaterial(), hallStone);
@@ -154,13 +155,15 @@ export function compileBodyMaterials(): void {
     // The other heroes' reversed faces arrive near the end of the covered build.
     ahead.readyRigidMaterial(kit.std({ side: BackSide }));
     ahead.readyBodyMaterial(kit.std({ transparent: true, depthWrite: false }), false);
-    if (plain) ahead.readyPooledMaterial(plain);
+    ahead.readyBodyMaterial(plainDouble, pooled);
+    if (plainFront) ahead.readyPooledMaterial(plainFront);
     ahead.readyRigidMaterial(stone);
     ahead.readyRigidMaterial(blended);
   } finally {
     blended.dispose();
     stone.dispose();
-    plain?.dispose();
+    plainDouble.dispose();
+    plainFront?.dispose();
     kit.dispose();
   }
 }

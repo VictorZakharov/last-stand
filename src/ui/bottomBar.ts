@@ -260,7 +260,7 @@ function follow(): void {
   if (!touch) d.root.look({ opacity: shows ? slide?.opacity ?? 1 : 1, keepsTexts: true });
   // (shown anew with something of it still to paint (a width made this frame, a piece just come): all of it in this
   // frame, or the bar stood in pieces as it came)
-  if (shows && !wasShown && d.root.waitsPaint) paintWhole();
+  if (shows && !wasShown && d.root.waitsPaint) paintWhole(d.root.scaled);
   wasShown = shows;
   if (!shows) {
     barTopIs(null);

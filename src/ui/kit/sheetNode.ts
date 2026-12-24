@@ -206,7 +206,7 @@ export function drawPicture(node: Node, size: [number, number, 'stretch'?] | und
     ? { position: 'absolute', inset: 0 } : { width: w, height: h, shrink: 0 };
   node.picture ??= new Panel(node.panel, style);
   node.picture.style(style);
-  const { key, image } = svgArt(svg);
+  const { key, image } = svgArt(svg, w, h);
   if (!image) return;
   node.picture.picture(`sheet ${key} ${w}x${h} ${turn}`, w, h, (c) => {
     c.save();

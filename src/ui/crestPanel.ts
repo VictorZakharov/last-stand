@@ -53,7 +53,7 @@ const layers = new WeakMap<HTMLImageElement, OffscreenCanvas>();
 
 function raster(svg: SVGSVGElement): { key: string; image: HTMLCanvasElement | OffscreenCanvas | null } {
   const { key, image } = svgArt(svg);
-  if (!image || image instanceof HTMLCanvasElement) return { key, image };
+  if (!image || !(image instanceof HTMLImageElement)) return { key, image };
   const view = svg.viewBox.baseVal;
   // The first click can go full screen at the same time as it chooses the hero. Prepare enough
   // pixels for both, and only grow the picture on a larger display. The art is 300 CSS px at 1x.

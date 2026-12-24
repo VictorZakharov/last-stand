@@ -12,12 +12,14 @@
 import { perfClock } from '../../../src/core/perfClock';
 import { BAR_BOOT, SCULPT_PLANT, sculptedSets } from '../../../src/ui/barPieceStore';
 import { PAINT_PLANT, nodesFollowed, nodesMatched, textsSharpened } from '../../../src/ui/kit/kitCounts';
+import { SVG_PLANT } from '../../../src/ui/kit/svgArt';
 import { atlasRepacks } from '../../../src/ui/overlay/layer';
 import { textsUnpainted } from '../../../src/ui/kit/panel';
 import { drawnFor } from '../../../src/ui/kit/press';
 import { MARK_PLANT, sizeMoving, uiScales } from '../../../src/ui/scale';
 import { perfHudSize, setPerfHud, setPerfHudSize } from '../../../src/ui/perfHud';
 import { realWait, type Lab, type Report, type Screen } from './lab';
+import { paintsIn } from './framePaints';
 import { closePause, openPause } from './uiPause';
 import { closeVillageHud, openVillageHud } from './uiVillageHud';
 
@@ -83,6 +85,12 @@ interface Watched {
   sharpened: number;
   /** how many times the label atlas was packed again, full */
   repacks: number;
+  /** how many times a filtered SVG (`logo-metal` / `logo-glow-blur`) was drawn directly as an HTMLImageElement */
+  svgFilters: number;
+  /** longest single-frame `copyExternalImageToTexture` send time during the change (ms) */
+  peakSendMs: number;
+  /** detail of the peak send frame (pictures, calls, pixels, sizes) */
+  peakSendInfo: string;
 }
 
 /** How many of the skill bar's texts and pictures are unpainted. */
@@ -120,33 +128,71 @@ async function watchChange(lab: Lab, target: Screen, restored: boolean): Promise
   await changeSize(lab, target, restored);
   const watched: Watched = {
     refitted: false, frames: 0, blank: 0, mostMissing: 0, mostMissingInBar: 0, blankFrames: [], left: [],
-    swaps: 0, stillMaking: false, followed: 0, matched: 0, sharpened: 0, repacks: 0,
+    swaps: 0, stillMaking: false, followed: 0, matched: 0, sharpened: 0, repacks: 0, svgFilters: 0, peakSendMs: 0,
+    peakSendInfo: '',
   };
   const repacksBefore = atlasRepacks.count;
   const began = window.__labClock.realNow();
   let sets = sculptedSets().sets;
   let quiet = 0;
-  while (quiet < QUIET_FRAMES && window.__labClock.realNow() - began < WATCHED_MOST_MS) {
-    const sharpenedBefore = textsSharpened();
-    await lab.step(1);
-    watched.frames++;
-    watched.sharpened = Math.max(watched.sharpened, textsSharpened() - sharpenedBefore);
-    const unpainted = textsUnpainted();
-    const missing = unpainted.length;
-    if (missing) {
-      watched.blank++;
-      watched.blankFrames.push(watched.frames);
-      if (!watched.left.length) watched.left = unpainted.slice(0, LEFT_NAMED);
+  const draw2d = CanvasRenderingContext2D.prototype.drawImage;
+  CanvasRenderingContext2D.prototype.drawImage = function (
+    this: CanvasRenderingContext2D, image: CanvasImageSource, ...args: number[]
+  ): void {
+    if (image instanceof HTMLImageElement && (image.src.includes('logo-metal') || image.src.includes('logo-glow-blur'))) {
+      watched.svgFilters++;
     }
-    watched.mostMissing = Math.max(watched.mostMissing, missing);
-    watched.mostMissingInBar = Math.max(watched.mostMissingInBar, missingHotbar());
-    const pieces = sculptedSets();
-    const swapped = pieces.sets !== sets;
-    if (swapped) watched.swaps++;
-    sets = pieces.sets;
-    watched.stillMaking = pieces.making;
-    quiet = missing || swapped || pieces.making || sizeMoving() ? 0 : quiet + 1;
-    await realWait(FRAME_MS);
+    Reflect.apply(draw2d, this, [image, ...args]);
+  };
+  try {
+    while (quiet < QUIET_FRAMES && window.__labClock.realNow() - began < WATCHED_MOST_MS) {
+      const sharpenedBefore = textsSharpened();
+      let calls = 0, sendPx = 0;
+      const origSend = GPUQueue.prototype.copyExternalImageToTexture;
+      GPUQueue.prototype.copyExternalImageToTexture = function (
+        this: GPUQueue, ...args: Parameters<typeof origSend>
+      ): undefined {
+        Reflect.apply(origSend, this, args);
+        const size = args[2];
+        const dict = size as unknown as GPUExtent3DDict;
+        const w = Array.isArray(size) ? Number(size[0] ?? 0) : dict.width;
+        const h = Array.isArray(size) ? Number(size[1] ?? 1) : (dict.height ?? 1);
+        calls++;
+        sendPx += w * h;
+        return undefined;
+      } as typeof origSend;
+      let framePaints;
+      try {
+        framePaints = await paintsIn(async () => { await lab.step(1); });
+      } finally {
+        GPUQueue.prototype.copyExternalImageToTexture = origSend;
+      }
+      watched.frames++;
+      if (framePaints.sendMs > watched.peakSendMs) {
+        watched.peakSendMs = framePaints.sendMs;
+        watched.peakSendInfo = `f${watched.frames}: ${calls} copies (${Math.round(sendPx / 1000)}k px, `
+          + `paint ${framePaints.paintMs.toFixed(1)} ms, ${framePaints.pictures} pics)`;
+      }
+      watched.sharpened = Math.max(watched.sharpened, textsSharpened() - sharpenedBefore);
+      const unpainted = textsUnpainted();
+      const missing = unpainted.length;
+      if (missing) {
+        watched.blank++;
+        watched.blankFrames.push(watched.frames);
+        if (!watched.left.length) watched.left = unpainted.slice(0, LEFT_NAMED);
+      }
+      watched.mostMissing = Math.max(watched.mostMissing, missing);
+      watched.mostMissingInBar = Math.max(watched.mostMissingInBar, missingHotbar());
+      const pieces = sculptedSets();
+      const swapped = pieces.sets !== sets;
+      if (swapped) watched.swaps++;
+      sets = pieces.sets;
+      watched.stillMaking = pieces.making;
+      quiet = missing || swapped || pieces.making || sizeMoving() ? 0 : quiet + 1;
+      await realWait(FRAME_MS);
+    }
+  } finally {
+    CanvasRenderingContext2D.prototype.drawImage = draw2d;
   }
   watched.followed = nodesFollowed() - followedBefore;
   watched.matched = nodesMatched() - matchedBefore;
@@ -162,7 +208,8 @@ function lineOf(name: string, watched: Watched): string {
   return `${name}: ${blank}; the bar's pieces changed in ${watched.swaps} frames; `
     + `the sheets followed ${watched.followed} nodes and matched ${watched.matched} of them anew; `
     + `${watched.sharpened} texts painted sharp in a frame at the most; `
-    + `the label atlas packed again ${watched.repacks} times`;
+    + `the label atlas packed again ${watched.repacks} times; `
+    + `filtered SVG draws ${watched.svgFilters}, peak send ${watched.peakSendMs.toFixed(1)} ms (${watched.peakSendInfo})`;
 }
 
 /** What's wrong with what a change showed: a frame with something unpainted too, unless it isn't held `whole`. */
@@ -186,6 +233,9 @@ function problemsOf(name: string, watched: Watched, matchedMost: number, whole =
   if (watched.sharpened > SHARPENED_MOST) {
     problems.push(`${name}: ${watched.sharpened} texts were painted sharp in one frame `
       + `(${SHARPENED_MOST} at the most, the rest drawn stretched till the frames after)`);
+  }
+  if (watched.svgFilters > 0) {
+    problems.push(`${name}: ran filtered SVG draws (${watched.svgFilters}) on resize instead of drawing a cached bitmap`);
   }
   return problems;
 }
@@ -215,6 +265,7 @@ function canaryReport(lines: string[], problems: string[]): Report {
     { what: 'the bar\'s pieces shown as each comes', found: 'the bar\'s pieces changed in' },
     { what: 'the moving size marked by a class the sheets match by', found: 'nodes against their rules anew' },
     { what: 'every stretched text painted sharp with the bar\'s new pieces', found: 'texts were painted sharp in one' },
+    { what: 'filtered SVGs re-rasterised directly on resize', found: 'ran filtered SVG draws' },
   ];
   const missed = plants.filter((plant) => !problems.some((problem) => problem.includes(plant.found)));
   lines.push(`canaries: ${plants.length - missed.length} of ${plants.length} caught`);
@@ -251,6 +302,7 @@ export async function resizeHud(lab: Lab, options: ResizeHudOptions): Promise<Re
     PAINT_PLANT.sharpenWhole = options.canary;
     SCULPT_PLANT.piecemeal = options.canary;
     MARK_PLANT.asClass = options.canary;
+    SVG_PLANT.uncached = options.canary;
     for (const change of CHANGES) {
       if (change.menu) {
         // (on the lab's own clock, which stands within a frame: past a frame's ms of paints no text is sharpened at
@@ -280,6 +332,7 @@ export async function resizeHud(lab: Lab, options: ResizeHudOptions): Promise<Re
     if (!document.getElementById('pause')!.classList.contains('hidden')) closePause();
     SCULPT_PLANT.piecemeal = false;
     MARK_PLANT.asClass = false;
+    SVG_PLANT.uncached = false;
     perfClock.now = oldClock;
     setPerfHudSize(oldPerf, false);
     closeVillageHud();

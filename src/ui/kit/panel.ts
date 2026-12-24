@@ -997,7 +997,8 @@ export class Panel {
       // window dragged by its edge is a new ratio every frame, and each was every text of the UI painted, #1236)
       const stale = !!label.slot && label.painted > 0 && label.painted !== paint;
       const missing = !label.slot || !label.painted;
-      if ((missing && mayPaint()) || (stale && mayRestale())) {
+      const paintPx = missing ? Math.ceil(label.size.w * paint) * Math.ceil(label.size.h * paint) : 0;
+      if ((missing && mayPaint(this.scaled, paintPx)) || (stale && mayRestale(this.scaled))) {
         label.paint(paint);
         if (label.refused) {
           // (free any warm idle slots and retry once before declaring the atlas full)
