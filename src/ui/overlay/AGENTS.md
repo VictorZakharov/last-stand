@@ -71,6 +71,11 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   lab's phone's ratio of 9.19 (1,276 px), asked every frame, and `lab profile --device phone` caught none of its
   paused frames left as drawn ("drawn over the kept scene: the atlas made", #1229). The sheet is painted at most the
   tallest slot fine now (`ARROW_PAINT_FINEST` in `minimapGpu.ts`), drawn a little soft past it.
+- **A strip of digits is a phone's long frame** (`glyphs.ts`: a number is made of its style's digits, painted once):
+  laid out, painted and copied to the GPU in the frame its first number shows, it was 29 ms of the page's work with
+  the CPU slowed 4 times (24 of them the copy, where the canvas's pending text is drawn). So the ones a hero shows are
+  readied in the lobby (`readyDigits`, `combat/numbersAhead.ts`). A strip is told by its shadows too: by its face,
+  size and colour alone, Very low's thin rim and the other levels' soft one shared whichever was painted first.
 - **Labels painted in a frame are sent a row at a time** (`atlasRows.ts`, `sendPainted` before the engine's frame):
   each painted at its slot's place on its shelf's canvas and each run of adjacent slots sent in one copy.
   Keep ordinary rows and all WebGL2 rows CPU-backed (`willReadFrequently`). On WebGPU the minimap and compass

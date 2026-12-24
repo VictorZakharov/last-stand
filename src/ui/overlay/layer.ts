@@ -120,6 +120,11 @@ export class Label {
     this.painted = 0;
   }
 
+  /** Whether it's painted as it'd be drawn at `ratio` now, in the fonts loaded. */
+  isPainted(ratio: number): boolean {
+    return !!this.slot && this.painted === ratio && this.paintedFonts === fontLoads;
+  }
+
   /** Whether it has art to show and the atlas gave it no slot (a full one: it's drawn as nothing till one is). */
   get refused(): boolean {
     if (this.parts) return this.parts.quads.some((q) => q.source.refused);
@@ -207,6 +212,8 @@ ATLAS_HELD.by = () => {
 };
 /** times the page's fonts finished loading: a label painted before then is painted again in its font */
 let fontLoads = 0;
+/** How many times the page's fonts finished loading. */
+export const fontsLoaded = (): number => fontLoads;
 const fontLoadListeners: (() => void)[] = [];
 /** Registers a callback invoked when web fonts finish loading so measured glyph strips can re-measure cleanly. */
 export function onFontLoad(fn: () => void): void { fontLoadListeners.push(fn); }

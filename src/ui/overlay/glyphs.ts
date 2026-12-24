@@ -3,6 +3,7 @@
 // (`Label.showParts`) with zero per-hit canvas repaints or GPU texture uploads.
 import { Label, ORDER, onFontLoad, type LabelParts, type LabelQuad } from './layer';
 import { drawText, measure, type Measured, type TextStyle } from './paint';
+import { noteFirstUse } from '../../perf/firstUses';
 
 /** Characters baked into each numeric glyph strip. */
 const GLYPHS = '0123456789+-!';
@@ -97,8 +98,22 @@ export function isNumericFloater(text: string): boolean {
   return true;
 }
 
+/** each list of shadows a style has had, as its key's words: the lists are few and shared, a key is made a hit */
+const shadowKeys = new WeakMap<object, string>();
+function shadowKey(shadows: TextStyle['shadows']): string {
+  if (!shadows) return '';
+  let key = shadowKeys.get(shadows);
+  if (key === undefined) {
+    key = shadows.map((shadow) => `${shadow.x},${shadow.y},${shadow.blur},${shadow.color}`).join(';');
+    shadowKeys.set(shadows, key);
+  }
+  return key;
+}
+
+/** (its shadows too: Very low's thin rim and the other levels' soft one are strips of their own, or whichever was
+ *  painted first was drawn at every level after) */
 function styleKey(s: TextStyle): string {
-  return `${s.face}|${s.weight ?? 400}|${s.size}|${s.color}`;
+  return `${s.face}|${s.weight ?? 400}|${s.size}|${s.color}|${shadowKey(s.shadows)}`;
 }
 
 function shadowPad(s: TextStyle): number {
@@ -116,7 +131,37 @@ function stripFor(style: TextStyle): GlyphStrip {
   };
   populateStrip(made);
   strips.set(key, made);
+  noteFirstUse(`the digits of ${style.size} px ${style.color}`);
   return made;
+}
+
+/** `label` painted into the atlas at `ratio` if it isn't, before anything drawn asks for it. */
+function paintAhead(label: Label, ratio: number): void {
+  if (!label.isPainted(ratio)) label.paint(ratio);
+}
+
+/** A step of readying `style`'s digits at `ratio` before a number asks for them, a frame's share each: laid out, then
+ *  painted. Whether it was the last. */
+export function readyDigits(style: TextStyle, ratio: number): boolean {
+  const laidOut = strips.has(styleKey(style));
+  const { label } = stripFor(style);
+  if (laidOut) paintAhead(label, ratio);
+  return laidOut;
+}
+
+/** The same for a headshot's word over its digits. */
+export function readyHeadshot(style: TextStyle, headStyle: TextStyle, ratio: number): boolean {
+  if (!readyDigits(style, ratio)) return false;
+  paintAhead(cachedWord('HEADSHOT', headStyle).label, ratio);
+  return true;
+}
+
+/** Every strip and word let go, as before any number showed (a lab canary's). */
+export function forgetGlyphs(): void {
+  for (const strip of strips.values()) strip.label.remove();
+  for (const word of wordCache.values()) word.label.remove();
+  strips.clear();
+  wordCache.clear();
 }
 
 function cachedWord(text: string, style: TextStyle): CachedWord {
@@ -130,6 +175,7 @@ function cachedWord(text: string, style: TextStyle): CachedWord {
   };
   populateWord(made);
   wordCache.set(key, made);
+  noteFirstUse(`the word ${text}`);
   return made;
 }
 

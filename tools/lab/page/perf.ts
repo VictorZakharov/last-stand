@@ -55,6 +55,7 @@ import { watchJitter } from './perfJitter';
 import { countHeroes, heroCensusLines } from './heroCensus';
 import { trianglesLines, trianglesSpent } from './trianglesSpent';
 import { filmRoundHero } from './perfFilm';
+import { hitCanary, hitLines, hitPicture, madeInPlay, madeSince, madeSoFar } from './perfFirstHit';
 import { firstShown, shownMaterials, watchAdds, type ShownMaterials } from './shownMaterials';
 import { partsSaid } from './rustParts';
 import { medianOf, timedRenders } from './gpuTurns';
@@ -237,6 +238,8 @@ interface Timed {
   renderParts: { place: number; walk: number; engine: number };
   /** what the frame read of the page's storage (`storageReads.ts`) */
   storage: StorageCount;
+  /** what the frame made at its first use (`perfFirstHit.ts`) */
+  made: string[];
   /** the pipelines first asked for in the frame, each described (`lateCompiles`) */
   late: string[];
   /** where one was: the materials first shown since its phase began (`shownMaterials.ts`), none without one */
@@ -327,7 +330,9 @@ async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMateria
   const buffersBefore = bufferWritesSoFar();
   const storageBefore = storageReadsSoFar();
   const lateFrom = lateCompiles.length;
+  const madeFrom = madeSoFar();
   await lab.step(1, input);
+  const made = madeSince(madeFrom);
   const late = lateCompiles.slice(lateFrom);
   const storage = storageReadsBetween(storageBefore, storageReadsSoFar());
   const readFrom = now();
@@ -368,6 +373,7 @@ async function timedFrame(lab: Lab, input: () => Frame, phaseShown: ShownMateria
     foes: G.enemies.filter((foe) => foe.alive).length,
     renderParts: renderPartsNow(),
     storage,
+    made,
     late,
     // (read after the frame's clock, and only where it asked for one: it walks the whole scene)
     lateShown: late.length ? firstShown(phaseShown, shownMaterials(G.scene)) : [],
@@ -1320,12 +1326,7 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
       : await castPhases(lab, options, aim);
     for (const phase of phases) {
       lines.push(...phaseLines(phase, options.device), ...(options.frames ? frameLines(phase) : []));
-      if (phase.hits?.length) {
-        const index = phase.hits[0];
-        const hit = phase.frames[index];
-        lines.push(`  dummy hits: ${phase.hits.length}, first on frame ${index}, CPU ${ms(hit.cpu)} ms, `
-          + `projectiles ${ms(hit.stages.projectiles ?? 0)} ms`);
-      }
+      lines.push(...hitLines(phase));
       const reading = readingProblem(phase.name, phase.frames.map((frame) => frame.storage));
       if (reading) problems.push(reading);
       lines.push(...lateLines(phase));
@@ -1333,6 +1334,10 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
     for (const name of uncast) problems.push(`${name} was pressed and never cast`);
     if (options.requireHit && !phases.some((phase) => phase.hits?.length)) {
       problems.push('No training dummy was hit during the timed casts');
+    }
+    if (options.requireHit) {
+      problems.push(...madeInPlay(phases));
+      moments.push(await hitPicture(lab));
     }
     if (crowdOf && options.film) {
       const film = await filmRoundHero(lab, options.film, crowdOf.zoom);
@@ -1359,6 +1364,12 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
     }
     if (options.canary && !options.fly) {
       const canary = await canaryRound(lab, aim);
+      lines.push(...canary.lines);
+      problems.push(...canary.problems);
+    }
+    if (options.canary && options.requireHit) {
+      const last = options.casts.slice(-1);
+      const canary = await hitCanary(async () => (await castPhases(lab, { ...options, casts: last }, aim)).phases);
       lines.push(...canary.lines);
       problems.push(...canary.problems);
     }

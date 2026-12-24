@@ -200,7 +200,8 @@ export default {
     },
     'require-hit': {
       kind: 'switch',
-      help: 'with --lobby, fail if no dummy was struck during the timed casts',
+      help: 'with --lobby, fail if no dummy was struck during the timed casts, or if a cast made what the lobby '
+        + 'readies ahead (a number\'s digits)',
     },
     canary: {
       kind: 'switch',

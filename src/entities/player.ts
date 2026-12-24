@@ -53,7 +53,7 @@ import { cursorRay } from '../core/input';
 import { PAGE_KEYS, type HeroKeys } from './heroKeys';
 import { flashHurt, addShake, cameraYaw, lookFacing, viewMode, viewSettled, seenFromArms } from '../core/renderer';
 import { dialogOpen } from '../ui/dialogs';
-import { floatText } from '../ui/floaters';
+import { FLOAT_COLOR, floatText } from '../ui/floaters';
 import { floatLimbs, openHands, PutAway, SCENE_STOW } from './floatPose';
 import { LAND, landLimbs } from './landPose';
 import { poseCalm, poseCurl, poseDrop, poseLimbs, type PoseNow } from './scenePose';
@@ -2299,7 +2299,7 @@ export class Player {
     const before = this.life;
     this.life = Math.min(this.stats.maxLife, this.life + amount);
     if (this.local) countHealed(this.life - before);
-    if (!silent && this.life - before >= 1) floatText(this.pos.x, 2.4, this.pos.z, `+${Math.round(this.life - before)}`, 'heal', '#6dff7a');
+    if (!silent && this.life - before >= 1) floatText(this.pos.x, 2.4, this.pos.z, `+${Math.round(this.life - before)}`, 'heal', FLOAT_COLOR.healed);
   }
 
   /** Held to the ground by a vine for `seconds` (the Barkhide Hulk's, `throws.ts`): stopped where he stands, and
@@ -2499,7 +2499,7 @@ export class Player {
     if (r.absorbed > 0) this.ward?.onHit?.(r.absorbed);
     if (r.taken <= 0) return;
     hitFlash(this, G.time);
-    floatText(this.pos.x, 2.3, this.pos.z, Math.round(r.taken), 'player', this.local ? '#ff4a3a' : '#ff9a80');
+    floatText(this.pos.x, 2.3, this.pos.z, Math.round(r.taken), 'player', this.local ? FLOAT_COLOR.taken : '#ff9a80');
     if (!this.local) return;
     flashHurt(Math.min(0.7, (r.taken / this.stats.maxLife) * 4));
     addShake(Math.min(0.35, (r.taken / this.stats.maxLife) * 2));

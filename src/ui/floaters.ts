@@ -3,7 +3,9 @@
 import { Color, Maths, PerspectiveCamera, Vec3 } from '../engine/api/index.ts';
 import { G } from '../state';
 import { Label, ORDER, layoutLabels } from './overlay/layer';
-import { headshotFloatParts, isNumericFloater, numericFloatParts } from './overlay/glyphs';
+import {
+  headshotFloatParts, isNumericFloater, numericFloatParts, readyDigits, readyHeadshot,
+} from './overlay/glyphs';
 import { drawText, measure, roundRect, type Shadow, type TextStyle } from './overlay/paint';
 import { uiScales } from './scale';
 import { groundHeight } from '../world/ground';
@@ -12,6 +14,8 @@ import { qualityLevel } from '../core/quality';
 
 type WorldPos = { x: number; y: number; z: number };
 export type FloatKind = 'dmg' | 'crit' | 'head' | 'heal' | 'player' | 'info';
+/** the colours of what the hero on this screen takes and is healed */
+export const FLOAT_COLOR = { taken: '#ff4a3a', healed: '#6dff7a' } as const;
 
 interface Floater { label: Label; x: number; y: number; z: number; t: number; life: number; vx: number; active: boolean; text: string }
 interface Anchored { label: Label; at: () => WorldPos | null; clamp: boolean; fade: boolean; hides: boolean; underHeroes: boolean }
@@ -179,6 +183,15 @@ export function promptArt(key: string, text: string, s: TextStyle, fill?: number
     c.fillRect(trackX, trackY, trackW * Math.max(0, Math.min(1, fill)), PROMPT.track);
   };
   return { w: w + PROMPT.shade * 2, h: h + PROMPT.shade * 2, paint };
+}
+
+/** The canvas's pixels a px of a floating text's art takes now. */
+export const floatRatio = (): number => G.renderer.getPixelRatio() * uiScales.hud;
+
+/** A step of readying `kind`'s numbers in `color` before one shows (`readyDigits`); whether it was the last. */
+export function readyFloat(kind: FloatKind, color: number | string, ratio: number): boolean {
+  const style = floatStyleOf(kind, hexOf(color));
+  return kind === 'head' ? readyHeadshot(style, HEADSHOT_LABEL, ratio) : readyDigits(style, ratio);
 }
 
 export function floatText(x: number, y: number, z: number, text: string | number, kind: FloatKind = 'dmg', color: number | string = 0xffffff): void {

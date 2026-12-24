@@ -11,6 +11,9 @@ Performance reports a slow game sends with its player's consent, for agents to r
 
 The rules across the game are the [root AGENTS.md](../../AGENTS.md); the service they go to is `server/traces/AGENTS.md`.
 
+- `firstUses.ts`: what play made at its first use that the game readies ahead (a number's digits, the dummies'
+  readout's faces), each noted by its maker as it's made, whenever that is; `lab perf --require-hit` fails a timed
+  cast that made one.
 - `frameParts.ts`: a frame callback over 100 ms is marked with its parts over 5 ms (`slow frame callback 535 ms:
   update 150, render 10`: the input and view, the music, the update, the guide and overlays, the render, the rest;
   the render by its passes, `render: the scene and its shadows 152`, marked from `render()` in `core/renderer.ts`
