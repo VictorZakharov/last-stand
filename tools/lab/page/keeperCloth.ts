@@ -51,6 +51,8 @@ export class ClothAndBroom {
   private spun = 0;
   private frame = 0;
   private ragWas: Quat | null = null;
+  /** the game's time at its last reading in his hand (s) */
+  private ragReadAt = 0;
   private heldBefore = '';
   private handWas: Quat | null = null;
   private inHandWas: Quat | null = null;
@@ -101,11 +103,16 @@ export class ClothAndBroom {
     const now = rag.getWorldQuaternion(new Quat());
     const hand = keeper.joints.handR.getWorldQuaternion(new Quat()), inIt = rag.quaternion.clone();
     if (this.ragWas && this.handWas && this.inHandWas) {
-      const turned = this.ragWas.angleTo(now), handTurned = this.handWas.angleTo(hand), inTurned = this.inHandWas.angleTo(inIt);
+      // (by the 60ths of a second gone since: a picture taken between two readings steps the game, and two frames' turn
+      // read as one's was 22 degrees, `lab tavern --class warrior`)
+      const gone = Math.max(1, (G.time - this.ragReadAt) * 60);
+      const turned = this.ragWas.angleTo(now) / gone, handTurned = this.handWas.angleTo(hand), inTurned = this.inHandWas.angleTo(inIt);
       const deg = (a: number) => (a * 180 / Math.PI).toFixed(0);
-      this.turn.see(turned, () => `${deg(turned)}° in a frame (his hand ${deg(handTurned)}°, the rag in it ${deg(inTurned)}°; the frame before in ${before}), ${doing}`);
+      const each = `his hand ${deg(handTurned)}°, the rag in it ${deg(inTurned)}° over ${gone.toFixed(1)} frames`;
+      this.turn.see(turned, () => `${deg(turned)}° in a frame (${each}; the frame before in ${before}), ${doing}`);
     }
     this.ragWas = now;
+    this.ragReadAt = G.time;
     this.handWas = hand;
     this.inHandWas = inIt;
   }

@@ -43,6 +43,11 @@ export interface Hand {
   /** a fighter's hand's bare skin and nails sculpted shut in its fist (`HandBuild.fist`), shown in place of the open
    *  ones while its fist is (`on`: `closeFist` shuts it, any other pose opens it) */
   shut?: { skin: SkinnedMesh; nails: SkinnedMesh; on: boolean };
+  /** how far down it from its wrist the handle it last closed on runs across its middle (its own units), where that isn't
+   *  `hold`'s own place (stickGrip.ts) */
+  crosses?: number;
+  /** and how it leant across the palm there (rad, `hold`'s `slant`; stickGrip.ts) */
+  slants?: number;
 }
 
 /** A digit's place and size: its root joint's place in the hand (u across towards the thumb, y down the hand, z out of
@@ -462,7 +467,7 @@ export function handCapsules(h: Hand): [JointPoint, JointPoint, number][] {
  *  quarter turn round from the fingers, its pad towards the palm and the index finger, its nail up and out from
  *  the hand. Unturned, its nail faced the fingers and it bent away from the palm (from play, of the nail: "should
  *  be positioned differently", #425) */
-const THUMB_ROLL = -1.3;
+export const THUMB_ROLL = -1.3;
 export function poseHand(h: Hand, curl: number, spread: number, point = 0, t = 0, twitch = 0): void {
   shut(h, false);
   if (h.build.fist) shadeShut(h, false);
@@ -1384,7 +1389,9 @@ const _fa = new Vec3(), _fb = new Vec3(), _fc = new Vec3();
 /** how far a hand may hold a handle diagonally across its palm (rad, either way: `hold`'s slant) */
 export const SLANT = 0.44;
 /** where a held handle's axis runs across the hand (its own space): against the lower palm and the knuckles */
-const GRIP_Y = -0.092, GRIP_GAP = 0.011;
+const GRIP_Y = -0.092;
+export const GRIP_GAP = 0.011;
+const crossesOf = (h: Hand): number => (h.crosses === undefined ? GRIP_Y : -h.crosses);
 /** how far down the hand from its wrist a handle it holds runs across it (the hand joint's units) */
 export const fistLength = (h: Hand) => -GRIP_Y * h.vis.scale.x;
 /** how far a finger joint bends at most */
@@ -1491,7 +1498,7 @@ export function loosen(h: Hand, by: number, index = by): void {
 
 export function fistOn(h: Hand, handle: Node, r: number): { off: number; along: number; curl: number; across: number } {
   h.vis.updateWorldMatrix(true, false);
-  const from = h.vis.localToWorld(_fa.set(0, GRIP_Y, -(r / h.vis.scale.x + GRIP_GAP))).sub(handle.getWorldPosition(_fc));
+  const from = h.vis.localToWorld(_fa.set(0, crossesOf(h), -(r / h.vis.scale.x + GRIP_GAP))).sub(handle.getWorldPosition(_fc));
   const axis = _fb.set(0, 1, 0).transformDirection(handle.matrixWorld);
   let bend = 0, joints = 0;
   for (const f of h.f) for (const j of f.j) { bend += j.rotation.x; joints++; }
@@ -1506,13 +1513,13 @@ export function fistOn(h: Hand, handle: Node, r: number): { off: number; along: 
 /** where the handle's axis runs through that fist, from its wrist (unscaled: the hand joint's own units) */
 function fistAxis(h: Hand, q: Quat, r: number, out: Vec3): Vec3 {
   const k = h.vis.scale.x;
-  return out.set(0, GRIP_Y, -(r / k + GRIP_GAP)).multiplyScalar(k).applyQuaternion(q);
+  return out.set(0, crossesOf(h), -(r / k + GRIP_GAP)).multiplyScalar(k).applyQuaternion(q);
 }
 
 /** Where a handle of radius `r` runs through the fist, in the hand's own frame (`h.vis`'s: its palm its -z), as `hold` closes it
  *  (the point `seatHeld` seats a held thing on). */
 export function fistAxisLocal(h: Hand, r: number, out: Vec3): Vec3 {
-  return out.set(0, GRIP_Y, -(r / h.vis.scale.x + GRIP_GAP));
+  return out.set(0, crossesOf(h), -(r / h.vis.scale.x + GRIP_GAP));
 }
 
 /**

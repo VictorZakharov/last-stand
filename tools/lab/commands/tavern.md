@@ -24,6 +24,10 @@ poker carried from the fire, a clean mug taken from the back counter for an ale,
 ale slid to the bar's far end, each from its own start, so a clip of the game before a change lies beside one after it frame for frame. `--film eyesDrink` (`page/heroAleFilm.ts`) is the hero's ale through his own eyes, from
 the mug taken off the bar till it's set down.
 
+The whole says how far it is every 30 s (`lab: so far ...`, `page/progressSaid.ts`): the seconds, the frames, his step
+and the last line read. It steps some 60 thousand frames, and with `--canary` 90 thousand: 5 to 6 minutes and 14 on a lent
+laptop that's free, twice that on a busy one. Two runs stopped by their limit had said nothing, and read as hung.
+
 Use `--parts eyes,seated,talke,touch,cost,boost,ways,turnback,pickups,broomback,hops,sweepoff,tasks` to run a subset without the full tavern sequence:
 
 - `broomback` (`page/keeperBroomBack.ts`, about 1 min) sends him to sweep four times running (a sweep he begins
@@ -70,7 +74,9 @@ Use `--parts eyes,seated,talke,touch,cost,boost,ways,turnback,pickups,broomback,
   as a fist a forearm's width beside the reaching one (`braceFist`): both must be caught. `--scenarios` runs only
   the spots it names (`longTable-east-middle`, `partyTable-90`...: `lab tavern --help`), about 25 s a spot after
   the boot, for tuning one; the whole is about 4 min.
-- `seated` drinks on a bar stool in all three views, verifies the reached swallows and keeps the hero seated
+- `seated` drinks on a bar stool in all three views (its ale given the 25 s one asked for in the middle of the keeper's
+  work may take, `ALE_WAITS_MOST`, held by `lab keeperday --parts alewaits`: up to 20 s from his sweep or the fire, where
+  15 s failed the runs that asked then), verifies the reached swallows and keeps the hero seated
   through the drink. The mug reaches the lips in the two external views and stays visible at each swallow
   through the eyes. Its canary rests the drinking hand on the thigh. Run both `eyes,seated` for each class.
 - `sweepoff` (`page/keeperSweepOff.ts`, about 1 min) sends him to sweep six times and calls him off 30 to 300 frames
@@ -171,7 +177,27 @@ at once, `placings`):
   through it), and neither the poker nor the broom more than 1 cm into stone, in his hand or put away. A hand
   hanging free is judged alike and said apart: in the 55 cm way behind the bar his hands hung up to 20 cm in the back
   counter. The wash tub and the row of clean mugs are read as solids of their own (`WASH_TUB`, `CLEAN_MUGS`), but for
-  the hand working in one, and for 24 frames as it leaves (`COMES_OUT`);
+  the hand working in one, and for 24 frames as it leaves (`COMES_OUT`). Wiping the long table, every joint of both
+  hands is read against its tankards, their handles and the supper's plate too (`page/keeperTableware.ts`, 4 mm at
+  most): his free palm lay 1 cm in a tankard, and 3 with his lean moved on, seen by nothing. Its canary lays it there;
+- his wrists as drawn, bent no more than 8° past what a wrist gives for more than 6 frames on end (`WristsSound`,
+  `page/keeperWrists.ts`: 30° to the little finger's side, 20° to the thumb's, a fist's bends narrower than an open
+  hand's, a palm planted flat 85° back; #1689), and his forearms turned no more than 12° past theirs (`WRUNG_MOST`: 90°
+  either way of the thumb up). Its canaries hold his fists square to all they hold, and thumb down on what he carries;
+- his hands round what he holds, off his joints as drawn (`GripsSound`, `page/keeperGrips.ts`): a finger no more than
+  3 mm into the handle, a finger or his thumb no more than 6 mm off it, his forearm's skin no more than 1.5 mm from his
+  hand's at the wrist, each for more than 10 frames on end. Read once the handle is within 12 mm of his fist's middle;
+  a hand still open on its way and one with only his rag in it are passed over (a bunched cloth gives). His thumb's own
+  turn isn't read here: `lab:test` holds it (`stickGrip.test.mjs`), as a thumb turned right round passed every reading
+  of this. Its canaries close his hands as the heroes' close, and leave his forearms behind his hands;
+- his hands laid flat on a top (`FlatHands`, `page/keeperFlatHands.ts`: the hand he leans on, his palm on his cloth), once
+  they've lain there 24 frames: the palm no more than 1.3 cm over it and the nearest fingertip 1.4 (his cloth is 5 to
+  8 mm thick), for more than 10 frames on end. The readings above keep his hands out of the tops alone: both hung 4 cm
+  over the long table. Its canary lays them 3 cm off it;
+- his cloth's turn in his hand (`page/keeperCloth.ts`), 17° a frame at most, by the 60ths of a second the game's time went
+  on since the last reading: on a lent PC two frames' time read as one was a cloth spun 22°;
+- nothing of his body once the hero is out of the door (`Watch`'s `out`, said beside the frames read): his work goes on
+  there and his body isn't posed, and 21 frames of it read as a hand off its mug;
 - the broom's head never in his apron as he brings it across him (`BroomOffApron`, `page/keeperBroomApron.ts`);
 - his waits for his own hand to reach what he takes or stands back, 1 s at most (`ReachWait`,
   `page/keeperReachWait.ts`): it was 2.5 s for every clean mug, which no reading of where his hands are can see.
@@ -300,8 +326,9 @@ come from the hold before (0.7 s), as the standing wipe's is.
 Kenneth's round 9 (every frame of his day): waiting at the bar, his wipe without a rest at most 10 s, and once he's
 waited there 20 s, a rest at least, and his spells' clock (`attendSpell`) read whole over two minutes to the same
 bounds, whatever his day keeps him at the bar (the canary's other plants kept him there 2 s) (`page/barWipe.ts`, its
-strokes and travel read while he wipes in full alone);
-sweeping, each fist's own axis (`fistAxisLocal`) at most 4 cm off the broom's handle, and carrying it, his fist's
+strokes and travel read while he wipes in full alone, and his travel over wipes seen a stroke's time or more: the last
+second of ten wipes a hero walks in on read 18 cm a second where he wipes at 32);
+sweeping, each fist's own axis (`fistAxisLocal`) at most 1.5 cm off the broom's handle, and carrying it, his fist's
 (`page/keeperChoreHands.ts`: the lower hand sent past his reach was 10 cm and more off it; its hands' spacing along the
 handle is read at those axes too); of his ways between his places 2.5 m or more apart, every one with something
 between and the floor open on both sides of it planned round both, each going 15 cm off the straight line on its own

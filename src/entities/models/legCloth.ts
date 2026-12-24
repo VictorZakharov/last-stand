@@ -1,7 +1,7 @@
 // Cloth hung stiff from the hips (the tavern's keeper's leather apron, models/keeper.ts) pushed out by the legs under it
 // each frame: its points kept outside a capsule round each thigh and shin, the push spread over its neighbours so the
-// leather bends rather than dents, and what's sewn onto it (a pocket, its stitching) carried with the points nearest
-// it. Hung rigid on the hips, the apron's skirt had his thighs through it as he bent and walked (from play: "it goes
+// leather bends rather than dents, and what's sewn onto it (a pocket, its stitching) carried with the face it lies on.
+// Hung rigid on the hips, the apron's skirt had his thighs through it as he bent and walked (from play: "it goes
 // through his legs when he bends and walks"), where the library's Hollis has his robe pushed by his legs.
 import { Attribute, Mesh, Node, Vec3 } from '../../engine/api/index.ts';
 
@@ -12,11 +12,36 @@ export interface LegPart { from: Node; to: Node; r: number; foot?: boolean }
 /** How many times the push is spread over each point's neighbours, and how much of a neighbour's it takes each time. */
 const SPREAD = { passes: 6, share: 0.7 };
 
-/** One mesh carried by the cloth: each of its points moved as the mean of its nearest cloth points' moves. */
-interface Rider { mesh: Mesh; rest: Float32Array; near: Int32Array; weight: Float32Array; radius: number }
+/** One mesh carried by the cloth, or by the piece `under` it: each of its points moved with the face it lies on, its three
+ *  corners by their shares, and how far (`moved`, m). (Moved as the mean of the points nearest it, a pocket's thread sank
+ *  into the leather wherever that bent, and showed as white slivers.) */
+interface Rider {
+  mesh: Mesh; rest: Float32Array; near: Int32Array; weight: Float32Array; radius: number; under: Rider | null; moved: Float32Array;
+}
 
-/** How many cloth points carry each point of a sewn-on piece. */
-const RIDE = 4;
+/** The face of a surface under a point: its corners, their shares of the point, how high the face is there, and how
+ *  squarely it faces ahead (1: wholly). */
+export interface FaceUnder { corners: [number, number, number]; shares: [number, number, number]; z: number; ahead: number }
+
+/** The face of the surface `at` (x, y, z a point, `index` three points a face) that (`x`, `y`) lies over seen from ahead,
+ *  or beside it the one it's least outside of. */
+export function faceUnder(at: ArrayLike<number>, index: ArrayLike<number>, x: number, y: number): FaceUnder {
+  let best = -Infinity, first = 0, s0 = 0, s1 = 0;
+  for (let f = 0; f < index.length; f += 3) {
+    const a = index[f] * 3, b = index[f + 1] * 3, c = index[f + 2] * 3;
+    const across = (at[b + 1] - at[c + 1]) * (at[a] - at[c]) + (at[c] - at[b]) * (at[a + 1] - at[c + 1]);
+    if (Math.abs(across) < 1e-12) continue;
+    const u = ((at[b + 1] - at[c + 1]) * (x - at[c]) + (at[c] - at[b]) * (y - at[c + 1])) / across;
+    const v = ((at[c + 1] - at[a + 1]) * (x - at[c]) + (at[a] - at[c]) * (y - at[c + 1])) / across;
+    const least = Math.min(u, v, 1 - u - v);
+    if (least > best) { best = least; first = f; s0 = u; s1 = v; }
+    if (least >= 0) break;
+  }
+  const corners: [number, number, number] = [index[first], index[first + 1], index[first + 2]];
+  const [a, b, c] = corners.map(k => new Vec3(at[k * 3], at[k * 3 + 1], at[k * 3 + 2]));
+  const z = a.z * s0 + b.z * s1 + c.z * (1 - s0 - s1);
+  return { corners, shares: [s0, s1, 1 - s0 - s1], z, ahead: Math.abs(b.sub(a).cross(c.sub(a)).normalize().z) };
+}
 
 export class LegCloth {
   private readonly rest: Float32Array;
@@ -48,31 +73,20 @@ export class LegCloth {
     this.lastCapsules = new Float32Array(legs.length * 6);
   }
 
-  /** `mesh` (on the same joint) carried by the cloth from now: each point by the cloth points nearest it as built */
-  carry(mesh: Mesh): void {
+  /** `mesh` (on the same joint) carried from now by the cloth, or by `on`, a piece sewn on it before: each point by the
+   *  corners of the face over which it lies */
+  carry(mesh: Mesh, on?: Mesh): void {
+    const under = on ? this.riders.find(rider => rider.mesh === on) : null;
+    if (under === undefined) throw new Error('a piece is sewn on one the cloth carries');
     const rest = Float32Array.from((mesh.geometry.attributes.position as Attribute).array as Float32Array);
-    const n = rest.length / 3, near = new Int32Array(n * RIDE), weight = new Float32Array(n * RIDE);
-    const points = this.rest.length / 3;
-    for (let i = 0; i < n; i++) {
-      // (the `RIDE` nearest kept as they're met, a nearer one put before any as near: every cloth point sorted for each
-      // point was 18 to 29 ms of the frame Bertram was seated in, as the hero came to the tavern's door)
-      const best: [number, number][] = [];
-      for (let k = 0; k < points; k++) {
-        const d = Math.hypot(rest[i * 3] - this.rest[k * 3], rest[i * 3 + 1] - this.rest[k * 3 + 1], rest[i * 3 + 2] - this.rest[k * 3 + 2]);
-        if (best.length === RIDE && d >= best[RIDE - 1][0]) continue;
-        let at = best.length;
-        while (at > 0 && best[at - 1][0] > d) at--;
-        best.splice(at, 0, [d, k]);
-        if (best.length > RIDE) best.pop();
-      }
-      let total = 0;
-      for (let r = 0; r < RIDE; r++) total += 1 / (best[r][0] + 1e-3);
-      for (let r = 0; r < RIDE; r++) {
-        near[i * RIDE + r] = best[r][1];
-        weight[i * RIDE + r] = 1 / (best[r][0] + 1e-3) / total;
-      }
+    const corners = under?.rest ?? this.rest, index = (on ?? this.cloth).geometry.index!.array;
+    const points = rest.length / 3, near = new Int32Array(points * 3), weight = new Float32Array(points * 3);
+    for (let i = 0; i < points; i++) {
+      const face = faceUnder(corners, index, rest[i * 3], rest[i * 3 + 1]);
+      near.set(face.corners, i * 3);
+      weight.set(face.shares, i * 3);
     }
-    this.riders.push({ mesh, rest, near, weight, radius: restRadius(mesh) });
+    this.riders.push({ mesh, rest, near, weight, radius: restRadius(mesh), under: under ?? null, moved: new Float32Array(points) });
     this.laid = false;
   }
 
@@ -128,13 +142,11 @@ export class LegCloth {
     // --- the pieces sewn on it carried with it ---
     for (const rider of this.riders) {
       const pos = rider.mesh.geometry.attributes.position as Attribute;
-      const arr = pos.array as Float32Array, rRest = rider.rest, near = rider.near, weight = rider.weight;
-      const n = rRest.length / 3;
-      for (let i = 0; i < n; i++) {
-        const b = i * RIDE;
-        const dz = cur[near[b]] * weight[b] + cur[near[b + 1]] * weight[b + 1]
-          + cur[near[b + 2]] * weight[b + 2] + cur[near[b + 3]] * weight[b + 3];
-        arr[i * 3 + 2] = rRest[i * 3 + 2] + dz;
+      const arr = pos.array as Float32Array, { rest: rRest, near, weight, moved } = rider, by = rider.under?.moved ?? cur;
+      for (let i = 0; i < moved.length; i++) {
+        const b = i * 3;
+        moved[i] = by[near[b]] * weight[b] + by[near[b + 1]] * weight[b + 1] + by[near[b + 2]] * weight[b + 2];
+        arr[b + 2] = rRest[b + 2] + moved[i];
       }
       pos.needsUpdate = true;
       rider.mesh.geometry.computeVertexNormals();

@@ -4,7 +4,8 @@
 // broom and his feet stand then decides what follows: the broom went 3.8 cm into his thigh in one hero's run and 5.6 cm
 // into his chest in another's, his forearm 2.8 cm into his chest, and his hips sank 10 cm as he set off.
 import type { TavernKeeper } from '../../../src/world/tavernKeeper';
-import { KEEPER_BROOM } from '../../../src/world/tavernKeeper';
+import { KEEPER_BROOM, SWEEP_HOLD } from '../../../src/world/tavernKeeper';
+import { BROOM_CARRY } from './keeperBroomCarry';
 import { KEEPER_ARMS } from '../../../src/entities/models/keeper';
 import { FOLK_SETS_OFF } from '../../../src/entities/models/folkGait';
 
@@ -12,6 +13,16 @@ import { FOLK_SETS_OFF } from '../../../src/entities/models/folkGait';
 const CALLED_OFF_AT = [30, 75, 110, 160, 240, 300] as const;
 /** the frames given him to reach his stroke, and to put the broom back after */
 const SWEEPS_IN = 1500, PUTS_BACK_IN = 900;
+
+/** The broom held as near him as it was before his wrists were kept straight, or as it is now: held further out, neither
+ *  the broom stood upright at once nor his hand let near reached his body, and both plants went unseen. */
+const HELD_NEAR = { carried: [0.39, -0.34, 0.06], swept: [0.36, 1.2, 0.1] };
+const holdNow = { carried: BROOM_CARRY.at, swept: SWEEP_HOLD.top };
+function holdNear(on: boolean): void {
+  const { carried, swept } = on ? HELD_NEAR : holdNow;
+  BROOM_CARRY.at = carried;
+  SWEEP_HOLD.top = swept;
+}
 
 /** what's planted for `--canary`, and what its problem must say */
 const PLANTED: readonly { fault: string; said: string; set: (on: boolean) => void }[] = [
@@ -48,6 +59,7 @@ export interface SweepOffDay {
 export async function sweepsOff(tv: TavernKeeper, day: SweepOffDay, canary: boolean): Promise<SweepsOff> {
   const lines: string[] = [], problems: string[] = [];
   day.forget();
+  holdNear(canary);
   for (const plant of PLANTED) plant.set(canary);
   try {
     for (const after of CALLED_OFF_AT) {
@@ -69,6 +81,7 @@ export async function sweepsOff(tv: TavernKeeper, day: SweepOffDay, canary: bool
     }
   } finally {
     for (const plant of PLANTED) plant.set(false);
+    holdNear(false);
   }
   lines.push(`sweep off: called off his stroke at ${CALLED_OFF_AT.join(', ')} frames in`, ...day.said());
   const found = day.problems();

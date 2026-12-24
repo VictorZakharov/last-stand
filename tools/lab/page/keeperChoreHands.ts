@@ -19,9 +19,9 @@ export const CARRY_TILT_MOST = 25, CARRY_OTHER_OFF = 0.1;
 /** the most a fist round the broom's handle may be off its line (m: the fist's grip point against the
  *  handle's middle), each hand sweeping and his carrying hand carried (from play: "his upper hand is a fist beside the
  *  handle and his lower hand floats in the air") */
-// (3.5 cm at a stroke's end, the handle swung past his lower hand's reach a moment, its fingers still round it in the
-// pictures; sent down the handle past his reach, as before, 10 cm and more)
-export const BROOM_GRIP_OFF_MOST = 0.04;
+// (half a centimetre now his arms reach for the broom as it's laid; closed round it as it was sent, 3 cm, the handle ran out through
+// his knuckles, and 4 cm was allowed; sent down the handle past his reach, 10 cm and more)
+export const BROOM_GRIP_OFF_MOST = 0.015;
 /** the broom's handle's radius as his fists close round it (m: tavernKeeper.ts `sweepHold`) */
 const BROOM_HANDLE_R = 0.016;
 /** the flat rag spread under his palm: his grip within this of its middle across (m) and over it (m) */
@@ -118,7 +118,8 @@ export class ChoreHandsWatch {
       this.flat.see(-tilt, () => `its handle ${tilt.toFixed(0)}° from upright, ${doing}`);
       for (const [i, worst] of this.sweepGrip.entries()) {
         const off = offHandle(top, down, this.fists[i]);
-        worst.see(off, () => `his ${i ? 'right' : 'left'} fist ${(off * 100).toFixed(1)} cm off the handle, ${doing}`);
+        const since = this.sweepFor.toFixed(1);
+        worst.see(off, () => `his ${i ? 'right' : 'left'} fist ${(off * 100).toFixed(1)} cm off the handle, ${doing}, ${since} s into it`);
       }
       const head = top.clone().addScaledVector(down, 1.3);
       const across = Math.abs(keeper.root.worldToLocal(top.clone()).x - keeper.root.worldToLocal(head).x);
@@ -225,13 +226,17 @@ export class ChoreHandsWatch {
     return sorted[Math.floor(sorted.length / 2)] ?? 0;
   }
 
+  /** how far his fists' middles are off the broom's handle at most, sweeping and carrying */
+  gripsSaid(): string {
+    const off = (worst: Worst) => (worst.value === -Infinity ? '-' : `${(worst.value * 100).toFixed(1)} cm`);
+    return `his broom: his fists off the broom's handle at most: sweeping ${off(this.sweepGrip[0])} (left), `
+      + `${off(this.sweepGrip[1])} (right); carrying ${off(this.carryGrip)}`;
+  }
+
   said(): string {
     const cm = (w: Worst) => (w.value === -Infinity ? '-' : `${(-w.value * 100).toFixed(0)} cm`);
-    const off = (w: Worst) => (w.value === -Infinity ? '-' : `${(w.value * 100).toFixed(1)} cm`);
-    const grips = `his broom: his fists off the broom's handle at most: sweeping ${off(this.sweepGrip[0])} (left), `
-      + `${off(this.sweepGrip[1])} (right); carrying ${off(this.carryGrip)}; `;
     const seen = this.attendFrames ? `${(this.attendSpread / this.attendFrames * 100).toFixed(0)}%` : '-';
-    return grips + `his chores: sweeping (${this.sweepFrames} frames) his hands ${(this.apartMedian() * 100).toFixed(0)} cm apart along the handle at the median, at least ${cm(this.apart)}, its handle at least `
+    return `${this.gripsSaid()}; his chores: sweeping (${this.sweepFrames} frames) his hands ${(this.apartMedian() * 100).toFixed(0)} cm apart along the handle at the median, at least ${cm(this.apart)}, its handle at least `
       + `${this.flat.value === -Infinity ? '-' : (-this.flat.value).toFixed(0)}° from upright, across him at least ${cm(this.narrow)}; `
       + `carried (${this.carriedFrames} frames) at most ${this.carryTilt.value === -Infinity ? '-' : this.carryTilt.value.toFixed(0)}° `
       + `from upright, his other hand at least ${cm(this.carryOther)} off it, ${this.sweptEarly} frames in the sweep's hold `

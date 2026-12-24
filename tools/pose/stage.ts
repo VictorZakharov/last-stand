@@ -133,4 +133,11 @@ async function keeper(asked: KeeperAsked): Promise<KeeperPlayed> {
   return playKeeper(asked);
 }
 
-Object.assign(window, { poseStudio: { play, keeper, booted } });
+/** The keeper's room stood before it's asked for (a page kept up, loaded again). */
+async function stage(): Promise<void> {
+  await booted;
+  const { stagedRoom } = await import('./keeper');
+  await stagedRoom();
+}
+
+Object.assign(window, { poseStudio: { play, keeper, stage, booted } });

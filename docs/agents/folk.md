@@ -41,7 +41,7 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md).
     holding his head and eyes on the camera (its canary turns his head 30°).
   - **Round 4** (Kenneth's notes after play):
     - The broom (`tavernBroom.ts`) hangs in a holder his fist holds (`broom grip`), slid along its handle: at its top
-      sweeping, 0.68 m down carrying it upright at his side, head down by his foot (`BROOM_CARRY`); taken from its
+      sweeping, 0.62 m down carrying it upright at his side, head down by his foot (`BROOM_CARRY`); taken from its
       corner at 0.5 m in one grip (`regripBroom`), lifted as it's taken or as he walks off from sweeping. Sweeping
       and carried, `HandGoal.floor` lays it from where his fist is once the arm is placed, reading its lowest point
       and turning its slope until its bristles meet the floor (touching 2 to 3 mm) or clear it.

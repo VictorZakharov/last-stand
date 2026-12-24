@@ -3,6 +3,7 @@
 // its fingers down through the edge, up to 13.7 cm in, as each wipe began, as it ended and as he took his rag over the
 // cask (`lab keeperday --parts tasks`, seen by the pose review of #1689).
 import { Vec3 } from '../engine/api/index.ts';
+import { tunable } from '../core/tuning';
 
 /** A top he wipes (room m): a box by its half sizes, or a round one by its radius. */
 export interface Top { x: number; z: number; y: number; r?: number; hx?: number; hz?: number }
@@ -16,6 +17,10 @@ export const KEEPER_EDGE = { through: false, fromBelow: false, ragEarly: false, 
  *  his fingertips are; how `near` that height he goes on in over the top; `flat` his lifted hand is up to there; and how
  *  far `beside` the edge it comes up */
 export const OVER = { high: 0.15, clear: 0.17, near: 0.04, flat: 0.12, beside: 0.07 };
+
+/** how much of its way along an edge a hand goes as it comes in over it, once it's up (0 none: straight in, and only
+ *  then across). Straight in to the cask's lever, 58 cm to its side, he stood a second at the tap waiting for it. */
+export const EDGE_ACROSS = tunable('keeperEdge', { across: 0.5 });
 
 /** the share of its way out past an edge from which a hand sent close beside it may go down */
 const PAST_SHARE = 0.7;
@@ -159,7 +164,11 @@ export function overEdge(hand: Vec3, goal: Vec3, top: Top, past?: number): Vec3 
     // (and back off the edge as it comes up beside it, hanging against the counter as he stands in the aisle: its
     // knuckles came up 2 cm inside the edge)
     const up = hand.y >= high - OVER.near, inward = wayIn(hand, top), far = up ? from + OVER.high : Math.min(0, from - OVER.beside);
-    goal.set(hand.x + inward.x * far, Math.max(goal.y, high), hand.z + inward.z * far);
+    // (once up, some of the way along the edge too)
+    const dx = goal.x - hand.x, dz = goal.z - hand.z, straight = dx * inward.x + dz * inward.z;
+    const along = up ? EDGE_ACROSS.across : 0;
+    goal.set(hand.x + inward.x * far + (dx - inward.x * straight) * along, Math.max(goal.y, high),
+      hand.z + inward.z * far + (dz - inward.z * straight) * along);
   }
   return goal;
 }

@@ -37,6 +37,8 @@ const LINE_KEPT = 600;
 const LAST_LINES_KEPT = 6;
 /** what the page's GPU watch says (gpuLost.mjs) begins with, said by the lab as it comes */
 const GPU_SAID = 'lab: the GPU';
+/** and what a long measure's own progress begins with (`page/progressSaid.ts`) */
+const LAB_SAID = 'lab: so far';
 /** how long an expression `evaluate` runs may take to settle, ms: one waiting on a frame of the page's, which the lab's
  *  clock holds, never settled, and every command after it waited on it, `status` too, till the server was stopped */
 const EVALUATE_TIMEOUT_MS = 60_000;
@@ -925,7 +927,7 @@ export class Side {
     });
     this.lastLines = [];
     page.on('console', (message) => {
-      if (message.text().startsWith(GPU_SAID)) console.log(message.text());
+      if ([GPU_SAID, LAB_SAID].some((said) => message.text().startsWith(said))) console.log(message.text());
       this.lastLines = [...this.lastLines, message.text().slice(0, LINE_KEPT)].slice(-LAST_LINES_KEPT);
       if (message.type() !== 'error' || fromDevClient(message)) return;
       if (message.text().startsWith(LAB_PLANTED)) return;
