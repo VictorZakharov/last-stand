@@ -7,10 +7,12 @@ import { COMMON_OPTIONS } from '../optionKit.mjs';
 export default {
   summary: 'what the always-on performance recorder costs a frame in a fight (its calls timed against 0.05 ms a '
     + 'frame), the trace a send would make of it, sent to a traces service of the lab\'s own and read back with its '
-    + 'token',
+    + 'token; and a page hidden for 3 s between two frames, which is no stall of the game\'s',
   help: 'what the always-on performance recorder (src/perf) costs a frame: a fight played with the foes coming '
     + 'and every frame drawn, each of its calls timed by the browser\'s clock against a budget of 0.05 ms a '
-    + 'frame; then the trace a send would make of it, packed, gzipped and read back as lab trace reports it',
+    + 'frame; then the trace a send would make of it, packed, gzipped and read back as lab trace reports it. '
+    + 'First, the page hidden for 3 s between two frames, as a switch to another tab leaves it: no stall counted '
+    + '(#535; its canary, the same gap in sight, counted)',
   options: {
     frames: { kind: 'number', usage: 'n', help: 'the frames played and timed (300 by default)' },
     canary: { kind: 'switch', help: 'each frame\'s recording made 0.2 ms slower: it must break the budget' },
