@@ -14,7 +14,9 @@ import { rustLook } from '../../../src/engine/custom';
 
 /** Keep the original budget for the base stages. Count the paired blended entries added
  *  to the plain, world and effect shaders separately, and the hero kit split from the world.
- *  A new look cannot borrow unused room from either group. */
+ *  A new look cannot borrow unused room from either group. A stage over it is a shader or a constant the engine
+ *  gives a pipeline: told how a material blends where it had been told whether, every boot compiled the lit shader
+ *  four more times (20 of 16), and a clustered mesh's draws, given no constants, once more. */
 export const FRAGMENTS_MOST = 16;
 const BLENDS_MOST = 3, KIT_MOST = 3, BATTLE_MOST = 3;
 
