@@ -9,25 +9,33 @@ import * as shapes from '../engine/api/shapes/index.ts';
 import { grunge, pbrMaterialMaps, wood } from '../core/textures';
 import { seeThrough } from '../core/seeThrough';
 import { mulberry } from '../util';
+import { flowers } from './flowers';
 import { boxWithUV } from './propKit';
 
 /** The houses' own materials: `tiles` thins with the roof, `gable` goes with it, `render` (plaster, paint, leaves on a
  *  wall) stands as the walls do and `dressed` is the same on what stands free; each takes its colour from its vertices.
- *  `oak` is a frame's timber, `pane` glass lit from within, a
+ *  `metal` is the same on polished metal (arms set out for sale), `oak` is a frame's timber, `pane` glass lit from within, a
  *  little by day too (`paneGlow`). */
 export interface HouseMats {
   tiles: LitMaterial; gable: LitMaterial; render: LitMaterial; dressed: LitMaterial;
-  oak: LitMaterial; pane: LitMaterial;
+  metal: LitMaterial; oak: LitMaterial; pane: LitMaterial;
 }
 
 /** What a house of a look of its own takes of the village's: the kit's materials, a lamp's glass and iron, a door's iron. */
 export interface OutsideMats { house: HouseMats; doorIron: Material; lantern: Material; lanternIron: Material }
 /** A house of a look of its own as built: what bodies and the camera meet, what's flown into, where it smokes (none: the
  *  cottages' own chimney is built on it), and where its name hangs if not over the door (m up, and out from the wall). */
-export interface Outside { walls: Mesh[]; roof: Mesh[]; smoke?: Vec3; sign?: { y: number; out: number } }
+export interface Outside {
+  walls: Mesh[]; roof: Mesh[]; smoke?: Vec3; sign?: { y: number; out: number };
+  /** its doorsteps' stones' colours: its own walls' */
+  steps: readonly number[];
+}
 
 /** how bright a warm house's panes burn, by day and by night: seen at noon, under the bloom at midnight */
 const PANE_GLOW = { day: 0.5, night: 1.75 };
+
+/** the squares the houses' walls, boards and tiles are merged in (m, `stillMerge.ts`) */
+const MERGE_CELL = 24;
 
 /** The houses' materials, on maps the village has made already; `window` is the cottages' glass. */
 export function houseMats(window: LitMaterial): HouseMats {
@@ -37,12 +45,16 @@ export function houseMats(window: LitMaterial): HouseMats {
   // (duller than the cottages': from above, the hero's own light stood in a pane over the door as a white spot)
   pane.roughness = 0.75;
   pane.metalness = 0;
-  return {
+  const mats: HouseMats = {
     tiles: seeThrough(grain(), 'roof'), gable: seeThrough(grain(), 'gable'), render: seeThrough(grain(), 'built'),
     dressed: seeThrough(grain(), 'prop'),
+    metal: seeThrough(new LitMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.75, roughness: 0.34, envMapIntensity: 1.2 }), 'prop'),
     oak: seeThrough(new LitMaterial({ ...pbrMaterialMaps(wood(), 1, 1), color: 0xd6a06c, userData: { grained: true } }), 'built'),
     pane: seeThrough(pane, 'built'),
   };
+  // (what most of a house is made of, merged a square of the village at a time, each drawn where it's in view)
+  for (const material of [mats.tiles, mats.gable, mats.render, mats.dressed, mats.oak, mats.metal]) material.userData.mergeCell = MERGE_CELL;
+  return mats;
 }
 
 /** The warm panes' glow at a night's share, 0 to 1. */
@@ -116,7 +128,9 @@ export class Blocks {
 export interface Slope { corner: Vec3; along: Vec3; up: Vec3; long: number; deep: number }
 /** How it's tiled: a tile's width, how much of one shows under the next course, its thickness (m), its colours, and
  *  which tiles are left out (by a tile's middle: those under another roof). */
-export interface Tiling { wide: number; course: number; thick: number; tones: readonly number[]; keep?: (at: Vec3) => boolean }
+export interface Tiling { wide: number; course: number; thick: number; tones: readonly number[]; keep?: (at: Vec3) => boolean;
+  /** a tile's colour changed for where it lies (moss, soot), its middle given */
+  weather?: (at: Vec3, tone: Color) => void }
 
 /** how much darker a tile is under the course over it, and its cut end */
 const TUCKED = 0.55, BUTT = 0.42;
@@ -149,6 +163,7 @@ export function layTiles(slope: Slope, how: Tiling, seed: number): Geometry {
       if (u1 - u0 < 0.05) continue;
       middle.copy(slope.corner).addScaledVector(slope.along, (u0 + u1) / 2).addScaledVector(slope.up, v + how.course / 2);
       if (how.keep && !how.keep(middle)) continue;
+      how.weather?.(middle, tone);
       const v0 = v - drop - (row ? 0 : 0.03);
       // (its outline from its foot's left round: the cut corners a little up from the foot, the top under the next course)
       const foot: [number, number][] = [[u0, v0 + cut], [u0 + cut, v0], [u1 - cut, v0], [u1, v0 + cut]];
@@ -220,7 +235,6 @@ export function casement(wall: Blocks, M: HouseMats, w: Casement): void {
   if (w.flowers !== undefined) flowerBox(b, M.render, across + 0.1, -0.3, 0.13, w.flowers);
 }
 
-const LEAVES = [0x4c6a2c, 0x5c7c34, 0x3e5a28], PETALS = [0xd8433a, 0xf0b63c, 0xf2e8da, 0xc2487e];
 /** A planted box `long` m standing on `y` against a wall, its flowers drawn from `seed`: tufts and heads of a few faces. */
 export function flowerBox(b: Blocks, material: Material, long: number, y: number, z: number, seed: number): void {
   const rng = mulberry(seed);
@@ -229,21 +243,43 @@ export function flowerBox(b: Blocks, material: Material, long: number, y: number
   planted(b, material, long / 2 - 0.08, y + 0.2, z, 0.08, Math.round(long * 9), rng);
 }
 
-/** `count` tufts, each with a flower or two over it, `half` m either side of (0, y, z) and `deep` front to back. */
-export function planted(b: Blocks, material: Material, half: number, y: number, z: number, deep: number, count: number, rng: () => number): void {
-  for (let k = 0; k < count; k++) {
-    const x = ((k + 0.5) / count * 2 - 1) * half, r = 0.07 + rng() * 0.045, dz = (rng() - 0.4) * deep;
-    const tuft = b.mesh(shapes.octahedron(r).scale(1, 1.15, 1), material, shaded(LEAVES[Math.floor(rng() * 3)], -r, r, 0.45));
-    tuft.position.set(x, y + 0.02, z + dz);
-    tuft.rotation.set(rng(), rng() * 3, rng());
-    tuft.castShadow = false;
-    for (let f = 0; f < 2; f++) {
-      const head = b.mesh(shapes.octahedron(0.03 + rng() * 0.014), material, PETALS[Math.floor(rng() * PETALS.length)]);
-      head.position.set(x + (rng() - 0.5) * 0.12, y + 0.06 + rng() * 0.09, z + dz + 0.03 + rng() * 0.06);
-      head.rotation.set(rng() * 3, rng() * 3, 0);
-      head.castShadow = false;
-    }
+/** `count` plants in flower, `half` m either side of (0, y, z) and `deep` front to back (`flowers.ts`); in a round of
+ *  radius `half`, planted all over it. */
+export function planted(b: Blocks, material: Material, half: number, y: number, z: number, deep: number, count: number, rng: () => number, round = false): void {
+  const bed = b.mesh(flowers({ count, half, deep, round }, rng), material);
+  bed.position.set(0, y, z);
+  bed.castShadow = false;
+}
+
+/** The weathered ledge on top of a house's footing, `y` up, its face `out` past the walls (m): broken at the door, whose
+ *  steps it ran on through as a pale line. */
+export function footLedge(b: Blocks, H: HouseMats, size: { w: number; d: number }, y: number, tone: number, door = 0.72): void {
+  const high = 0.03, out = 0.08, { w, d } = size, half = w / 2 + out, wide = half - door;
+  for (const s of [-1, 1]) {
+    b.trim(wide, high, out, s * (door + wide / 2), y, d / 2 + out / 2, H.render, tone);
+    b.trim(out, high, d, s * (w / 2 + out / 2), y, 0, H.render, tone);
   }
+  b.trim(half * 2, high, out, 0, y, -d / 2 - out / 2, H.render, tone);
+}
+
+/** A doorstep `wide` by `deep`, standing `high` on `y` with its front at `front`: blocks of the house's stone, trodden
+ *  paler and hollow along the middle of their tread, dark in their joints and with the damp at their foot. */
+export function doorstep(b: Blocks, H: HouseMats, wide: number, high: number, deep: number, y: number, front: number, tones: readonly number[]): void {
+  const cuts = wide > 1.3 ? [0.31, 0.38, 0.31] : [0.54, 0.46];
+  let x = -wide / 2;
+  cuts.forEach((share, k) => {
+    const long = wide * share, middle = x + long / 2, base = new Color(tones[(k * 2 + cuts.length) % tones.length]);
+    const block = new Mesh(tinted(shapes.box(long - 0.008, high, deep, 6, 2, 4), (px, py, pz, into) => {
+      const tread = py > high / 2 - 0.001, trod = Math.max(0, 1 - ((px + middle) / 0.42) ** 2), rim = Math.abs(px) > long / 2 - 0.02 || Math.abs(pz) > deep / 2 - 0.02;
+      return into.copy(base).multiplyScalar((tread ? 0.92 + trod * 0.22 : 0.62 + 0.25 * (py / high + 0.5)) * (rim ? 0.82 : 1));
+    }), H.dressed);
+    const at = block.geometry.attributes.position;
+    for (let i = 0; i < at.count; i++) if (at.getY(i) > high / 2 - 0.001) at.setY(i, at.getY(i) - 0.012 * Math.max(0, 1 - ((at.getX(i) + middle) / 0.42) ** 2));
+    block.position.set(middle, y + high / 2, front - deep / 2);
+    block.castShadow = block.receiveShadow = true;
+    b.g.add(block);
+    x += long;
+  });
 }
 
 /** A lantern hung with its glass's middle at (x, y, z), its look the street lamps' (`lantern`, `iron`: unlit, as bright
