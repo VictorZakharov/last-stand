@@ -6,7 +6,7 @@
 // whatever the link's jitter. The host hands out the party slots (0 is the host) and starts the
 // runs. Up to COOP.villagePlayers in the village, COOP.maxPlayers per run.
 import { awayToSay, heardFrom } from './afk';
-import { bankReceipt, cloudCredit } from '../loot/cloud';
+import { bankReceipt, cloudCredit, cloudTouched } from '../loot/cloud';
 import { readingHeard, readingSaid } from './reading';
 import { ROOM_IDS, type RoomId } from '../data/houses';
 import { G } from '../state';
@@ -487,17 +487,23 @@ let roomColours = new Map<number, HeroColourId>();
 let colourRequest = 0;
 let pendingColour: { id: HeroColourId | null; request: number } | null = null;
 
+/** The local player's pick kept, here and in the cloud save. */
+function keepColour(id: HeroColourId | null): void {
+  saveColour(id);
+  cloudTouched();
+}
+
 /** Change solo immediately, or ask the host to reserve an available party colour without leaving the room. */
 export function chooseColour(id: HeroColourId | null): void {
   if (id !== null && !colourOf(id)) return;
   if (role.current === 'solo') {
-    saveColour(id);
+    keepColour(id);
     G.player.setColour(ownColour());
     hooks.changed();
   } else if (role.current === 'host') {
     const current = ownColour()!;
     const next = changedColour([...session.peers.values()].map(p => p.colour), id, current);
-    if (id === null || next === id) saveColour(id);
+    if (id === null || next === id) keepColour(id);
     wearRoomColour(next);
     publishColours();
     hooks.changed();
@@ -530,7 +536,7 @@ function receiveColours(m: Record<string, unknown>): void {
   }
   const ack = m.ack as { slot?: number; request?: number } | undefined;
   if (pendingColour && ack?.slot === villageSlot() && ack.request === pendingColour.request) {
-    if (pendingColour.id === null || pendingColour.id === mine) saveColour(pendingColour.id);
+    if (pendingColour.id === null || pendingColour.id === mine) keepColour(pendingColour.id);
     pendingColour = null;
   }
   hooks.changed();
@@ -597,6 +603,7 @@ function takeTag(typed: string): boolean {
   }
   session.tag = tag;
   saveTag(tag);
+  cloudTouched();
   return true;
 }
 

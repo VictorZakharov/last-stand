@@ -30,13 +30,14 @@ import type { Profile } from '../types';
 const KEY = 'last-stand.cloud.v1';
 const HERO = 'hero.';
 const SHARED = 'shared';
-/** what `shared` carries: the device's own settings worth having everywhere (not quality: a phone's isn't a PC's) */
-const SHARED_ENTRIES: { name: string; cookie: boolean }[] = [
+/** what `shared` carries: the device's own settings worth having everywhere (not quality: a phone's isn't a PC's).
+ *  `none`: no entry is a choice of the player's (no colour, no portrait), and comes down as one */
+const SHARED_ENTRIES: { name: string; cookie: boolean; none?: boolean }[] = [
   { name: CLASS_ENTRY, cookie: true },
   { name: 'last-stand.name.v1', cookie: false },
-  { name: 'last-stand.colour.v1', cookie: false },
+  { name: 'last-stand.colour.v1', cookie: false, none: true },
   { name: 'last-stand-volume', cookie: true },
-  ...CLASS_IDS.map((id) => ({ name: `last-stand.portrait.${id}.v1`, cookie: false })),
+  ...CLASS_IDS.map((id) => ({ name: `last-stand.portrait.${id}.v1`, cookie: false, none: true })),
   // (slot 1's lists of what it has seen once, joined with the cloud's copy as they come down, never taken over by it:
   // a scene seen on any device is seen on every one, slotData.ts `SEEN_LISTS`)
   ...SEEN_LISTS.map((name) => ({ name, cookie: false })),
@@ -182,17 +183,19 @@ function seenUnion(name: string, cloud: string): string {
   return JSON.stringify([...new Set([...seenList(here), ...seenList(cloud)])]);
 }
 
-/** Whether the browser took them all. */
-function writeShared(entries: Entries): boolean {
+/** The settings come down written here over those last synced (`base`). Whether the browser took them all. */
+function writeShared(entries: Entries, base: Entries): boolean {
   let taken = true;
-  for (const { name, cookie } of SHARED_ENTRIES) {
+  for (const { name, cookie, none } of SHARED_ENTRIES) {
     const cloud = entries[name] ?? null;
     // (what's been seen is kept from both sides: a list that differs from the cloud's goes up at the next sync)
     const value = cloud !== null && SEEN_LISTS.includes(name) ? seenUnion(name, cloud) : cloud;
-    // a setting the cloud hasn't stays as this device has it
-    if (value === null) continue;
+    // a setting the cloud hasn't stays as this device has it, but for one cleared on another device since they last
+    // agreed (kept here, it went up again as this device's change, and the player's None never held)
+    if (value === null && !(none && base[name] !== undefined)) continue;
     try {
-      if (cookie) writeCookie(name, value);
+      if (value === null) localStorage.removeItem(name);
+      else if (cookie) writeCookie(name, value);
       else if (SEEN_LISTS.includes(name)) writeSeen(name, 1, value);
       else localStorage.setItem(name, value);
     } catch { taken = false; /* unavailable, or full */ }
@@ -206,7 +209,7 @@ const localPart = (name: string): Entries => (name === SHARED ? readShared() : r
 /** A part come down written here. Whether the browser took it: only then may it be called synced (`base`), or what
  *  this device holds still would go up over the cloud's as a change made here. */
 function applyPart(name: string, value: Entries): boolean {
-  if (name === SHARED) return writeShared(value);
+  if (name === SHARED) return writeShared(value, kept?.base[SHARED]?.value ?? {});
   return writeHero(name.slice(HERO.length), 1, value);
 }
 
@@ -522,8 +525,9 @@ function moveTo(order: number[]): void {
 }
 
 // --- the sync ---------------------------------------------------------------------------------------------
-/** Syncs soon (a save was just written: more may follow), and no sooner than the service allows another write
- *  (`cloudPace.ts`), the parts it changed packed meanwhile, ready to go up if the page leaves first. */
+/** Syncs soon (slot 1, or a setting `shared` carries, was just written: more may follow), and no sooner than the
+ *  service allows another write (`cloudPace.ts`), the parts it changed packed meanwhile, ready to go up if the page
+ *  leaves first. */
 export function cloudTouched(): void {
   if (!kept?.linked) return;
   syncAt(Date.now() + SETTLE_MS);

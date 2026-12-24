@@ -5,6 +5,7 @@ import { portraitIds, portraitOf, savePortrait, PORTRAIT_COLORS } from '../net/p
 import { portraitUrl } from './portraitArt';
 import { classOutline } from './classOutlines';
 import { sfx } from '../core/audio';
+import { cloudTouched } from '../loot/cloud';
 import type { Player } from '../entities/player';
 
 const shown = new WeakMap<HTMLElement, string>();
@@ -65,6 +66,7 @@ export function bindPortraitPicker(root: HTMLElement, changed: () => void): void
         if (G.player.cls.id !== classId) return;
         sfx.click();
         savePortrait(classId, id);
+        cloudTouched();
         changed();
       };
       if (id) options.appendChild(button);

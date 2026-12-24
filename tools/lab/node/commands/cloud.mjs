@@ -8,7 +8,7 @@ export default {
     + 'account made and slot 2 chosen as the cloud save, a slot of the class on show played at once with the other '
     + 'heroes cold (#576), a second device signed in by a code with every slot full, a '
     + 'scene played once for the save across both devices and once a save slot (a battleground\'s first visit, a '
-    + 'Trials\' scene), a '
+    + 'Trials\' scene), a volume and a stash filter gone up by themselves and played as they come down, a '
     + 'hero changed on both while one was offline, different heroes changed on each, the second device opened again '
     + 'cold with a change waiting in the cloud and its play saved before its warm-up ends (#556), curios bought by '
     + 'one hero and arranged on the first device and the second\'s house redrawn as they come down, the first\'s '
@@ -16,7 +16,7 @@ export default {
     + 'the lobby, and the cloud save\'s heroes deleted, the next sign-in asked which save goes up: each device\'s '
     + 'slots and the service\'s save read back; the bar and dialogs pictured within the window at desktops\', a '
     + 'tablet\'s and a phone\'s sizes, `out/cloud`; `--canary` has slot 2 played by '
-    + 'another class, drops an item from a download, the scenes seen from '
+    + 'another class, drops an item from a download, the scenes seen and the volumes from '
     + 'the second device\'s downloads, and the cloud\'s change from the hero played after the reboot)',
   variants: {
     '--google': 'real sign-in controls/window and lightweight callback, with local OAuth replies: no game reload, one '
@@ -44,7 +44,7 @@ export default {
     canary: {
       kind: 'switch',
       help: 'slot 2 last played with another class, the mage\'s items dropped from the '
-        + 'second device\'s download, the scenes seen dropped from its '
+        + 'second device\'s download, the scenes seen and the volumes dropped from its '
         + 'downloads, and the cloud\'s change from the hero it plays after its reboot: each caught',
     },
     ...COMMON_OPTIONS,

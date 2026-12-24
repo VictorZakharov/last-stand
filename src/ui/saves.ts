@@ -19,7 +19,7 @@ import { itemIconSVG, slotPlaceholderSVG } from './itemIcons';
 import { bindTooltip, hideTooltip, itemTooltipHTML } from './tooltip';
 import { makeSkillSlot, rarityChips } from './hud';
 import { sfx } from '../core/audio';
-import { linked, refreshAccount } from '../loot/cloud';
+import { cloudTouched, linked, refreshAccount } from '../loot/cloud';
 import { CLOUD, cloudIdentityHTML, askConflicts, closeAccountMenu, closeDialog, cloudDialogOpen, initCloudSaves, renderCloudBar } from './cloudSaves';
 import { shownBox } from './kit/press';
 import { uiScales } from './scale';
@@ -281,6 +281,9 @@ function erase(n: number): void {
   eraseLoadouts(n);
   eraseStashFilters(n);
   eraseSeen(n);
+  // (the cloud save's delete goes up now: with another slot played nothing saves slot 1 after it, so it waited for the
+  // minute's check, and a page closed before that left the heroes on every other device)
+  if (n === 1) cloudTouched();
   sfx.salvage();
   askDelete(0);
   // the slot in play: its hero starts over where it stands

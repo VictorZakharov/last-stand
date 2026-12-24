@@ -18,7 +18,7 @@ import { chooseParty } from './ui/screens/expedition/expedition';
 import { extendedParty, mobTeamFightsOn, onExpedition, returnToVillage, selfId, takePortal, session } from './net/session';
 import { START_SPOTS, YARD_DUMMIES, YARD_DUMMY_FACING, biomeOfHour, inHall, type VillageObject } from './data/village';
 import { initInput, updateInputRay, endInputFrame, input, isDown, wasPressed, wantPointerLock, pointerLocked, onPointerLockLost, escapeSpentOnLock, releaseInput } from './core/input';
-import { initAudio, setCombatPaused, setTableMusic, sfx } from './core/audio';
+import { initAudio, readVolumesAgain, setCombatPaused, setTableMusic, sfx } from './core/audio';
 import { InputDelivery } from './core/inputDelivery';
 import { keyDeliveryDelay } from './core/keyDelivery';
 import { recitalMusic } from './furniture/game/recital';
@@ -70,7 +70,7 @@ import { openGuide, closeGuide, guideOpen, type GuideSection } from './ui/guide/
 import { portrait, stepPortraits } from './ui/guide/portraits';
 import { gearOpenBetweenWaves, setGearBetweenWaves, toggleGearBetweenWaves, updateGearBetweenWaves } from './game/gearBetweenWaves';
 import { curiosWaiting } from './ui/curioPicture';
-import { initMenus, showMenu, showSummary, hideSummary, showPause, menuStowed, lobbyPractice, barInBag, selectedWave, trainingSelected, selectTraining, selectedTrainingOpts, lobbyViewShift, renderMenu, markNew, clearOverlays, openPanels, panelsOpen, showHelp, helpOpen, hideHelp, changeHero as askForHeroes, type Panels } from './ui/menus';
+import { initMenus, showMenu, showSummary, hideSummary, showPause, menuStowed, lobbyPractice, barInBag, selectedWave, trainingSelected, selectTraining, selectedTrainingOpts, lobbyViewShift, renderMenu, renderVolumeOptions, markNew, clearOverlays, openPanels, panelsOpen, showHelp, helpOpen, hideHelp, changeHero as askForHeroes, type Panels } from './ui/menus';
 import { initVillageCard, showVillageCard, villageCardOf } from './ui/villageCard';
 import { initPvp, renderPvp } from './ui/pvpMenu';
 import { flippingGlass, glassArmWeight, updateHourglass } from './game/hourglass';
@@ -114,6 +114,7 @@ import { stepChairField } from './game/chairFieldStep'; // the chair field's way
 import { initQuestTracker, updateQuestTracker } from './ui/questTracker';
 import { initCrestBlow, prepareCrest, updateCrestBlow } from './ui/crestBlow';
 import { hourNow, holdHour } from './game/clock';
+import { readStashFilterAgain } from './ui/stashFilter';
 import { initSaves, savesOpen, savesBack, openSaves, refreshSaves } from './ui/saves';
 import { askConflicts, renderCloudBar, showGoogleLanding } from './ui/cloudSaves';
 import { googleLanding, initCloud } from './loot/cloud';
@@ -137,6 +138,8 @@ import { initPwa, reloadForMissingChunk } from './ui/pwa';
 import { initCloudToast, saySaveTrouble } from './ui/cloudToast';
 import { everyTickEvenHidden } from './core/backgroundTick';
 import { watchInput } from './net/afk';
+import { ownColour } from './net/heroColour';
+import { readPortraitsAgain } from './net/portraits';
 import { initItemIcons } from './ui/itemIcons';
 import { initTraceConsent } from './perf/consent';
 import { startHeartbeat } from './stats/heartbeat';
@@ -425,7 +428,7 @@ async function boot() {
   initSaves({ use: useSlot });
   // cloud saves (loot/cloud.ts): slot 1 kept for every device; a download rebuilds slot 1's hero in the lobby
   initCloud({
-    reloaded: (classes) => { if (G.mode === 'menu' && saveSlot() === 1) cloudCameDown(classes, useSlot); refreshSaves(); },
+    reloaded: (classes) => { settingsCameDown(); if (G.mode === 'menu' && saveSlot() === 1) cloudCameDown(classes, useSlot); refreshSaves(); },
     canApply: () => G.mode === 'menu',
     conflicted: () => { if (G.mode === 'menu') { if (savesOpen()) askConflicts(); else openSaves(true); } },
     // (the bar alone: the panes drawn again would lose their scroll)
@@ -1354,6 +1357,7 @@ function switchSaveSlot(n: number) {
  * nothing need be warm. Another class or look is built (`swapHero`).
  */
 function reloadHeroInPlace(id: string): void {
+  readStashFilterAgain();
   const next = loadProfile(id);
   const want = profileLook(next);
   if (G.player.cls.id !== id || G.player.heroLook.preset !== want.preset) {
@@ -1366,6 +1370,19 @@ function reloadHeroInPlace(id: string): void {
   G.player.readKeysAgain();
   if (G.player.heroLook.hair !== want.hair) G.player.setHair(want.hair);
   profileChanged();
+}
+
+/**
+ * The player's settings as the cloud save's `shared` part has just written them, played at once: the volumes and their
+ * sliders, the portraits, the colour his hero wears (a room's stays). Each is kept in memory from the boot, and a sync
+ * runs 2 s after it: a volume set on another device was heard here only once the game was opened again, and moving one
+ * slider before then sent the other two back up as they were.
+ */
+function settingsCameDown(): void {
+  readVolumesAgain();
+  renderVolumeOptions();
+  readPortraitsAgain();
+  if (G.player.colour !== ownColour()) G.player.setColour(ownColour());
 }
 
 /**
