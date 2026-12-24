@@ -8,6 +8,7 @@ import { cheats, time } from '../../../src/dev/index';
 import { panelProfile, refreshPanel, togglePanel } from '../../../src/dev/panel';
 import { freeCamOn, freeCamSpeed } from '../../../src/dev/freeCam';
 import { markedShown, type Mark } from '../../../src/dev/marked';
+import { panelParts, togetherPart } from '../../../src/dev/panelParts';
 import { materialsOf } from '../../../src/perf/sceneParts';
 import { touchMode } from './uiTouch';
 import { showPause, pauseTab } from '../../../src/ui/menus';
@@ -214,6 +215,21 @@ export async function devMode(lab: Lab, options: { canary: boolean }): Promise<R
   RUST.tune.shadowTurns = shadowTurns;
   lines.push(`Trees, leaves, grass: ${markedCosts.join('; ')}; no program made`);
 
+  // (#922: the parts all at once, which the profile's note takes the rest of the frame by: every marked thing out of
+  // what's drawn, a tree's leaves too, which two of its parts hold, and each back with the layers it had)
+  const markedAll = [...new Set(MARKED_PARTS.flatMap(([mark]) => bearing(mark)))];
+  const layersHad = markedAll.map((part) => part.layers.mask);
+  const inTwo = markedAll.filter((part) => bears(part, 'tree') && bears(part, 'leaves')).length;
+  const stillDrawn = (): number => markedAll.filter((part) => part.layers.mask !== 1 << HIDDEN_LAYER).length;
+  const together = togetherPart(panelParts());
+  together.change(false);
+  check(stillDrawn() === 0, `the parts all at once left ${stillDrawn()} of ${markedAll.length} marked things drawn`);
+  together.restore?.();
+  const changed = (): number => markedAll.filter((part, at) => part.layers.mask !== layersHad[at]).length;
+  check(changed() === 0, `the parts all at once put ${changed()} of ${markedAll.length} marked things back changed`);
+  check(inTwo > 0, 'no tree\'s leaves held by both Trees and Leaves: the parts at once checked nothing two hold');
+  lines.push(`the parts all at once: ${markedAll.length} marked things out and back, ${inTwo} held by two parts`);
+
   // Profile this spot: each checkbox's part timed in the panel, the pause menu left closed.
   panelProfile.clock = window.__labClock.realNow;
   panelProfile.nextFrame = window.__labClock.realFrame;
@@ -240,23 +256,26 @@ export async function devMode(lab: Lab, options: { canary: boolean }): Promise<R
   const faint = times.filter((ms) => ms.textContent === '≈0').length;
   const said = `${timed.length} parts timed in the panel (${faint} ≈0), none of: ${noneHere.join()}`;
   lines.push(`Profile this spot: ${said}`);
-  // (#922, "on profiling here, the numbers dont add up": the note says what the parts beside it add up to, and the
-  // rest of the frame they were timed in; each time shown is rounded to 0.1 ms, so the sum by them is within half of
-  // that a part of the note's)
+  // (#922, "on profiling here, the numbers dont add up": the note says what the parts take all at once, the rest of
+  // the frame they were timed in, and what the times beside them add up to; each time shown is rounded to 0.1 ms, so
+  // the sum by them is within half of that a part of the note's)
   const note = element('.dv-prof-note');
   const frame = Number(note.dataset.frame);
-  const noted = /add up to ([\d.]+) ms of it; the rest, ([\d.]+) ms/.exec(note.textContent ?? '');
+  const [, atOnce, rest, added] = /at once: ([\d.]+) ±[\d.]+ ms; the rest, ([\d.]+) ms.*add up to ([\d.]+) ms/
+    .exec(note.textContent ?? '') ?? [];
   const shownSum = times.reduce((sum, ms) => sum + (/ ms$/.test(ms.textContent ?? '') ? parseFloat(ms.textContent!) : 0), 0);
-  const addsUp = (sum: number): boolean => !!noted && Math.abs(sum - Number(noted[1])) <= 0.05 * (times.length + 1)
-    && Math.abs(Math.max(0, frame - Number(noted[1])) - Number(noted[2])) <= 0.1;
-  check(Number.isFinite(frame) && addsUp(shownSum),
-    `the panel's note says its parts add up to ${noted?.[1] ?? 'nothing'} ms (the rest ${noted?.[2] ?? 'unsaid'}) where `
-    + `the times beside them add up to ${shownSum.toFixed(1)} ms of a ${frame.toFixed(1)} ms frame`);
+  const addsUp = (sum: number): boolean => Math.abs(sum - Number(added)) <= 0.05 * (times.length + 1);
+  check(addsUp(shownSum), `the panel's note says its parts add up to ${added ?? 'nothing'} ms where the times beside `
+    + `them add up to ${shownSum.toFixed(1)}`);
+  check(Math.abs(Math.max(0, frame - Number(atOnce)) - Number(rest)) <= 0.1,
+    `the panel's note says its parts take ${atOnce ?? 'nothing'} ms at once and the rest ${rest ?? 'unsaid'}, of a `
+    + `${frame.toFixed(1)} ms frame`);
   if (options.canary) {
     check(!addsUp(shownSum * 2 + 1), 'canary: a note whose sum is not the parts\' was not detected');
     lines.push('canary: a note whose sum is not the parts\' detected');
   }
-  lines.push(`Profile this spot: the parts add up to ${noted?.[1] ?? '?'} ms of ${frame.toFixed(1)}, the rest ${noted?.[2] ?? '?'}`);
+  lines.push(`Profile this spot: the parts take ${atOnce ?? '?'} ms of ${frame.toFixed(1)} at once, the rest ${rest ?? '?'}, `
+    + `and add up to ${added ?? '?'} one by one`);
 
   // The checkbox must apply to +1 and elite batches even with no run at all.
   const spawn = async (count: number) => {
