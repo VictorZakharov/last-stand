@@ -31,7 +31,7 @@ import { buildWake, type StairWake } from './stairWake';
 import { buildDoorWall, DOOR, JAMB_WIDE } from './stairDoor';
 import { bracket, lantern as ironLantern } from './lantern';
 import { layAside, type RubblePiece } from './stairRubble';
-import { isSolid, settleOnto } from './settle';
+import { isSolid, settleOnto, settleOntoSteps } from './settle';
 
 /** the stair's parts, as the stair's frame has them: the landing's height (m), how long the steps run, where the back
  *  wall's inner face stands (z) and how deep the walls go under the landing */
@@ -728,7 +728,7 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
       return mesh;
     });
     node.updateMatrixWorld(true);
-    settleOnto(heap, under.filter((mesh) => isSolid(mesh)));
+    yield* settleOntoSteps(heap, under.filter((mesh) => isSolid(mesh)));
   }
   // --- fallen stone choking the stair's foot and the door, until the way is open ---
   yield;

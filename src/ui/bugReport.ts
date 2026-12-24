@@ -15,7 +15,7 @@ import { sfx } from '../core/audio';
 import { isCoop } from '../net/role';
 import { aboveKeyboard } from './aboveKeyboard';
 import { copyText } from './clipboard';
-import { drawNextFrame } from '../core/stillFrame';
+import { drawOverNextFrame } from '../core/stillFrame';
 import { reportFacts, reportText, type ReportDraft } from './bugReportText';
 import { reportBody, sendReport } from './bugReportSend';
 import { markWhileShown } from './shownMark';
@@ -69,6 +69,12 @@ export function initBugReport(onClosed: () => void): void {
     aboveKeyboard(root(), field);
   }
   $('#br-shot-on').addEventListener('change', changed);
+  // (keep the full report text up to date only while "See everything in the report" is open, syncing synchronously on
+  // summary click before the details toggle event so opening it shows the latest text immediately without mutating a
+  // hidden `<pre>` on open or on every keystroke)
+  const sent = $<HTMLDetailsElement>('.br-sent');
+  $('.br-sent summary').addEventListener('click', () => { syncReportPreview(true); });
+  sent.addEventListener('toggle', () => { if (sent.open) syncReportPreview(true); });
   // (Esc closes the form from a field too, where the game's keys aren't read; from anywhere else main.ts reads it)
   root().addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
@@ -92,7 +98,7 @@ export function openBugReport(): void {
   // under the pointer and a press meant for a button landed over it, as `lab ui --states bugReport` found)
   dropShot();
   shotWanted = true;
-  drawNextFrame();
+  drawOverNextFrame();
   shotState('Taking a picture of the game…', true);
   $<HTMLDetailsElement>('.br-sent').open = false;
   sendLabel(false);
@@ -113,21 +119,29 @@ export function closeBugReport(): void {
 }
 
 /** Called once the frame is drawn (main.ts): the picture asked for is taken from the game's canvas in that same task,
- *  while its pixels are still there to read, shrunk to `shotSide`. */
+ *  while its pixels are still there to read, shrunk directly to `shotSide` (avoids allocating and blitting a full 4K
+ *  intermediate 2D canvas on Retina displays, trace WSCE-4DBY). */
 export function bugReportAfterRender(): void {
   if (!shotWanted) return;
   shotWanted = false;
   // (the engine's frame, its labels in it, copied in the frame's own task while its canvas still holds it)
   const { left, top, width, height } = frameRect();
-  const view = rustFrame(width, height) ?? G.renderer.domElement;
   if (!width || !height) { shotState(NO_SHOT, false); return; }
   const k = Math.min(1, BUG_REPORT.shotSide / Math.max(width, height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(width * k);
-  canvas.height = Math.round(height * k);
-  const ctx = canvas.getContext('2d');
-  if (!ctx) { shotState(NO_SHOT, false); return; }
-  try { ctx.drawImage(view, left, top, width, height, 0, 0, canvas.width, canvas.height); } catch { shotState(NO_SHOT, false); return; }
+  const outW = Math.round(width * k), outH = Math.round(height * k);
+  let canvas: HTMLCanvasElement;
+  const direct = left === 0 && top === 0 ? rustFrame(outW, outH) : null;
+  if (direct) {
+    canvas = direct;
+  } else {
+    const view = rustFrame(width, height) ?? G.renderer.domElement;
+    canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) { shotState(NO_SHOT, false); return; }
+    try { ctx.drawImage(view, left, top, width, height, 0, 0, outW, outH); } catch { shotState(NO_SHOT, false); return; }
+  }
   void fittedJpeg(canvas).then((blob) => {
     if (!bugReportOpen()) return;
     if (!blob) { shotState(NO_SHOT, false); return; }
@@ -174,19 +188,31 @@ function pick(k: ReportKind): void {
   changed();
 }
 
+/** Sync the `<details class="br-sent"><pre>` preview when open (or about to open). */
+function syncReportPreview(force = false): void {
+  if (!force && !$<HTMLDetailsElement>('.br-sent').open) return;
+  const pre = $('.br-sent pre');
+  const next = reportText(draft(), facts);
+  if (pre.textContent !== next) pre.textContent = next;
+}
+
 /** The form's look after any change: the kind lit and explained, the count, the report's text if it's shown. */
 function changed(): void {
   for (const b of root().querySelectorAll<HTMLElement>('.br-kind')) {
     const on = b.dataset.kind === kind?.id;
     b.classList.toggle('on', on);
-    b.setAttribute('aria-checked', String(on));
+    const aria = String(on);
+    if (b.getAttribute('aria-checked') !== aria) b.setAttribute('aria-checked', aria);
   }
-  $('.br-hint').textContent = kind?.hint ?? 'Pick the one that fits best.';
+  const hint = $('.br-hint');
+  const hintText = kind?.hint ?? 'Pick the one that fits best.';
+  if (hint.textContent !== hintText) hint.textContent = hintText;
   const text = $<HTMLTextAreaElement>('#br-text').value;
-  $('.br-count').textContent = `${text.length} / ${BUG_REPORT.mostText}`;
+  const count = $('.br-count');
+  const countText = `${text.length} / ${BUG_REPORT.mostText}`;
+  if (count.textContent !== countText) count.textContent = countText;
   $('.br-shot').classList.toggle('off', !!shot && !$<HTMLInputElement>('#br-shot-on').checked);
-  // (kept current whether it's shown or not: a details' own toggle event comes a task after it opens)
-  $('.br-sent pre').textContent = reportText(draft(), facts);
+  syncReportPreview();
 }
 
 function say(note: string, bad = false): void {

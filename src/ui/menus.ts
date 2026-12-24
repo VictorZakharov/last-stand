@@ -139,8 +139,11 @@ function setControlsHelp(el: Element, html: string, diagrams: boolean): void {
   controlsMarkup.set(el, html);
 }
 
-/** Controls help reflects the current key bindings (or the touch controls, when a finger is the input). */
-export function renderControlsHelp(): void {
+/** Controls help reflects the current key bindings (or the touch controls, when a finger is the input). Pass `scope`
+ *  (`#pause` or `#help`) to update only the visible container rather than mutating closed dialogs. */
+export function renderControlsHelp(scope: ParentNode = document): void {
+  const targets = scope.querySelectorAll('.controls-help');
+  if (!targets.length) return;
   if (isTouch()) {
     const rows = [['Left half', 'Drag to move'], ['Big button', 'Attack (hold to keep attacking)'],
       ['Skill buttons', 'Tap: cast at the nearest foe'], ['', 'Drag, then let go: cast where you aim'], ['', 'Hold a channelled skill to keep it going'],
@@ -150,13 +153,15 @@ export function renderControlsHelp(): void {
           ['Item pile', 'Tap it: show every item · its pouch: pick up all (tap twice)'], ['Autopickup', 'Settings: walking over an item picks it up']]
         : [['Bank / Continue', 'The buttons after each wave'], ['Revive', 'Hold it by a downed partner (co-op)']])];
     const html = rows.map(([k, v]) => `<span class="k">${k}</span><span>${v}</span>`).join('');
-    document.querySelectorAll('.controls-help').forEach((el) => setControlsHelp(el, html, false));
+    targets.forEach((el) => setControlsHelp(el, html, false));
     return;
   }
   // each copy (pause menu, How to play) gets its own SVG ids: a hidden copy's gradients don't paint
-  document.querySelectorAll('.controls-help').forEach((el, i) => {
-    const heading = (name: string) => el.closest('#pause') ? `<h3 class="pb-diagram">${name}</h3>` : '';
-    setControlsHelp(el, heading('Keyboard') + keyboardDiagram() + heading('Mouse') + mouseDiagram(`ms${i}`), true);
+  const kb = keyboardDiagram();
+  targets.forEach((el) => {
+    const inPause = !!el.closest('#pause');
+    const heading = (name: string) => inPause ? `<h3 class="pb-diagram">${name}</h3>` : '';
+    setControlsHelp(el, heading('Keyboard') + kb + heading('Mouse') + mouseDiagram(inPause ? 'ms0' : 'ms1'), true);
   });
 }
 
@@ -535,7 +540,7 @@ export function showMenu(v: boolean, from?: 'hall'): void {
 
 /** How to play (the notice board's, whose `board` offers the training again, or the pause menu's link). */
 export function showHelp(board = false): void {
-  renderControlsHelp();
+  renderControlsHelp(cachedId('help') ?? document);
   renderTour(board);
   showId('help', true);
 }
@@ -1888,7 +1893,9 @@ export const summaryRevealing = (): boolean => revealing;
 function renderTraceOptions(): void {
   const t = traceConsent();
   document.querySelectorAll<HTMLElement>('#opt-traces button').forEach((b) => b.classList.toggle('active', b.dataset.t === t));
-  $<HTMLInputElement>('#opt-stats').checked = playStats() === 'on';
+  const stats = $<HTMLInputElement>('#opt-stats');
+  const on = playStats() === 'on';
+  if (stats.checked !== on) stats.checked = on;
 }
 /** The Spell circle setting's buttons, the one in effect lit. */
 function renderEyesPortalOptions(): void {
@@ -1947,7 +1954,7 @@ function renderQualityOptions(): void {
   const s = qualitySetting();
   document.querySelectorAll<HTMLElement>('#opt-quality button').forEach((b) => b.classList.toggle('active', b.dataset.q === s));
   // Auto shows the level it is currently running at
-  $('#opt-quality [data-q="auto"] small').textContent = s === 'auto' ? ` (${QUALITY[qualityLevel()].label})` : '';
+  sayIfNew($('#opt-quality [data-q="auto"] small'), s === 'auto' ? ` (${QUALITY[qualityLevel()].label})` : '');
   renderResolutionOptions();
 }
 
@@ -1958,7 +1965,7 @@ function renderResolutionOptions(): void {
   document.querySelectorAll<HTMLElement>('#opt-resolution button')
     .forEach((button) => button.classList.toggle('active', button.dataset.r === String(choice)));
   const autoNote = choice === 'auto' ? ` (${Math.round(sceneShareNow() * 100)}%)` : '';
-  $('#opt-resolution [data-r="auto"] small').textContent = autoNote;
+  sayIfNew($('#opt-resolution [data-r="auto"] small'), autoNote);
 }
 
 /** what Auto says HDR is doing */
@@ -1970,21 +1977,24 @@ const HDR_NOTES: Record<HdrStatus, string> = {
 function paintRange(input: HTMLInputElement): void {
   const min = Number(input.min || '0'), max = Number(input.max || '100');
   const share = max > min ? (Number(input.value) - min) / (max - min) : 0;
-  input.style.setProperty('--fill', `${Math.round(Math.min(1, Math.max(0, share)) * 100)}%`);
+  const fill = `${Math.round(Math.min(1, Math.max(0, share)) * 100)}%`;
+  if (input.style.getPropertyValue('--fill') !== fill) input.style.setProperty('--fill', fill);
 }
 
 function renderHdrOptions(): void {
   const s = hdrSettings(), status = hdrStatus();
   document.querySelectorAll<HTMLElement>('#opt-hdr button').forEach((b) => b.classList.toggle('active', b.dataset.hdr === s.mode));
-  $('#opt-hdr [data-hdr="auto"] small').textContent = s.mode === 'auto' && HDR_NOTES[status] ? ` ${HDR_NOTES[status]}` : '';
+  sayIfNew($('#opt-hdr [data-hdr="auto"] small'), s.mode === 'auto' && HDR_NOTES[status] ? ` ${HDR_NOTES[status]}` : '');
   // the levels only matter while the frame is shown in HDR
   $('.hdr-levels').classList.toggle('hidden', status !== 'on');
-  $<HTMLInputElement>('#opt-hdr-paper').value = String(s.paper);
-  $<HTMLInputElement>('#opt-hdr-peak').value = String(s.peak);
-  paintRange($<HTMLInputElement>('#opt-hdr-paper'));
-  paintRange($<HTMLInputElement>('#opt-hdr-peak'));
-  $('#opt-hdr-paper-value').textContent = `${Math.round(s.paper * 100)}%`;
-  $('#opt-hdr-peak-value').textContent = `${Math.max(s.peak, s.paper).toFixed(1)}×`;
+  const paper = $<HTMLInputElement>('#opt-hdr-paper'), peak = $<HTMLInputElement>('#opt-hdr-peak');
+  const paperVal = String(s.paper), peakVal = String(s.peak);
+  if (paper.value !== paperVal) paper.value = paperVal;
+  if (peak.value !== peakVal) peak.value = peakVal;
+  paintRange(paper);
+  paintRange(peak);
+  sayIfNew($('#opt-hdr-paper-value'), `${Math.round(s.paper * 100)}%`);
+  sayIfNew($('#opt-hdr-peak-value'), `${Math.max(s.peak, s.paper).toFixed(1)}×`);
 }
 
 /** The volume sliders: each sets its volume as it moves, and the effects' plays a click as it's let go, to hear its
@@ -2042,9 +2052,33 @@ function choosePauseTab(tab: PauseTab): void {
   writeCookie(PAUSE_TAB_COOKIE, tab);
 }
 
+/** Sync only the pause page about to be shown, avoiding hidden-tab DOM mutations and closed-dialog updates on Escape. */
+function syncPauseTab(tab: PauseTab): void {
+  if (tab === 'controls') {
+    renderControlsHelp(cachedId('pause') ?? document);
+  } else if (tab === 'settings') {
+    refreshColourPickers();
+    const net = $<HTMLInputElement>('#opt-net'), blog = $<HTMLInputElement>('#opt-blog');
+    const netOn = netHudEnabled(), blogOn = battleLogEnabled();
+    if (net.checked !== netOn) net.checked = netOn;
+    if (blog.checked !== blogOn) blog.checked = blogOn;
+    renderGearGlowOptions();
+    renderFloorTagsOptions();
+    renderPartyOutlineOptions();
+    renderShakeOptions();
+    renderHdrOptions();
+    renderHourOption();
+  } else if (tab === 'performance') {
+    renderPerfOptions();
+    renderQualityOptions();
+    renderTraceOptions();
+  }
+}
+
 /** The pause menu's page `tab` shown, the other hidden in the same cell (the box keeps its size). */
 export function pauseTab(tab: PauseTab): void {
   if (tab !== 'settings') closeColourWheel();
+  syncPauseTab(tab);
   selectPausePage(tab);
   if (tab === 'news') seeWhatsNew();
 }
@@ -2053,7 +2087,8 @@ function selectPausePage(tab: PauseTab): void {
   document.querySelectorAll<HTMLElement>('[data-pause-tab]').forEach((b) => {
     const on = b.dataset.pauseTab === tab;
     b.classList.toggle('active', on);
-    b.setAttribute('aria-selected', String(on));
+    const aria = String(on);
+    if (b.getAttribute('aria-selected') !== aria) b.setAttribute('aria-selected', aria);
   });
   document.querySelectorAll<HTMLElement>('[data-pause-page]').forEach((page) => {
     page.classList.toggle('off', page.dataset.pausePage !== tab);
@@ -2073,9 +2108,11 @@ function renderHourOption(): void {
   const held = heldHour();
   const h = held ?? hourNow();
   const clock = `${Math.floor(h)}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
-  $<HTMLInputElement>('#opt-hour').value = String(held ?? -0.5);
-  paintRange($<HTMLInputElement>('#opt-hour'));
-  $('#opt-hour-value').textContent = held === null ? `Auto ${clock}` : clock;
+  const input = $<HTMLInputElement>('#opt-hour');
+  const val = String(held ?? -0.5);
+  if (input.value !== val) input.value = val;
+  paintRange(input);
+  sayIfNew($('#opt-hour-value'), held === null ? `Auto ${clock}` : clock);
 }
 
 export function showPause(v: boolean): void {
@@ -2085,25 +2122,13 @@ export function showPause(v: boolean): void {
   if (v) {
     // (photo mode is the village's and the time between waves': its button says so during a fight)
     const photo = $<HTMLButtonElement>('#btn-photo'), allowed = photoAllowed() && !dialogOpen();
-    photo.disabled = !allowed;
-    photo.title = dialogOpen() ? 'Close the current activity to take a photo' :
+    if (photo.disabled !== !allowed) photo.disabled = !allowed;
+    const title = dialogOpen() ? 'Close the current activity to take a photo' :
       allowed ? 'Hide the UI, set up a shot and save it (P)' : 'Not during a fight: in the village or between waves';
+    if (photo.title !== title) photo.title = title;
     showBuildStatus($('#pause .build-status'));
-    refreshColourPickers();
     pauseTab(keptPauseTab());
-    renderControlsHelp();
-    renderPerfOptions();
-    $<HTMLInputElement>('#opt-net').checked = netHudEnabled();
-    $<HTMLInputElement>('#opt-blog').checked = battleLogEnabled();
-    renderQualityOptions();
-    renderGearGlowOptions();
-    renderFloorTagsOptions();
-    renderPartyOutlineOptions();
-    renderShakeOptions();
-    renderTraceOptions();
-    renderHdrOptions();
-    renderHourOption();
-    fitPauseToPlay(true);
+    fitPauseToPlay();
   }
   showId('pause', v);
   // (laid out unseen while it's closed, so it opens as it will be drawn: `prepareHidden`)

@@ -13,7 +13,7 @@
 import { boundsOf, Box3, Euler, Quat, Vec3, type Mesh, type Node } from '../../engine/api/index.ts';
 import { STAIR } from '../../data/sunkenTrials';
 import { mulberry } from '../../util';
-import { gapUnder, settleOnto, solidsIn } from './settle';
+import { gapUnder, settleOntoSteps, solidsIn } from './settle';
 
 /** Where the pieces come to rest, in the stair's frame (x across, -z down it from its top step's edge, the back
  *  wall's inner face at -5.98): a plot left of the stair past its west wall, one right past its east wall, and one up
@@ -129,13 +129,13 @@ export function layAside(rubble: Node, back: number): RubblePiece[] {
 /** Each piece of `pieces` set down where it rests onto what's under it in `place` (the ground, the hill's boulders,
  *  a piece laid before it), the pieces not laid yet and `leave`'s left out; then put back where it lies. The stair's
  *  node stands level, so a gap in the world is a gap in its frame. */
-export function settleAside(pieces: readonly RubblePiece[], place: Node, leave: ReadonlySet<Node>): void {
+export function* settleAsideSteps(pieces: readonly RubblePiece[], place: Node, leave: ReadonlySet<Node>): Generator<void, void, undefined> {
   const meshes = pieces.map((piece) => piece.mesh);
   // (as it lies on the landing first: laid by a guess at its size, a piece hung 24 cm over the one under it)
   const lying = new Box3().makeEmpty();
   for (const mesh of meshes) lying.union(boundsOf(mesh));
   lying.min.y -= 1;
-  settleOnto(meshes, solidsIn(place, lying, new Set<Node>([...meshes, ...leave])));
+  yield* settleOntoSteps(meshes, solidsIn(place, lying, new Set<Node>([...meshes, ...leave])));
   for (const piece of pieces) piece.from.at.copy(piece.mesh.position);
   const waiting = new Set<Node>(meshes);
   for (const piece of pieces) {
@@ -153,12 +153,17 @@ export function settleAside(pieces: readonly RubblePiece[], place: Node, leave: 
     mesh.updateWorldMatrix(true, false);
     // (laid there, for the piece laid next)
     waiting.delete(mesh);
+    yield;
   }
   for (const piece of pieces) {
     piece.mesh.position.copy(piece.from.at);
     piece.mesh.rotation.copy(piece.from.turn);
     piece.mesh.updateMatrix();
   }
+}
+
+export function settleAside(pieces: readonly RubblePiece[], place: Node, leave: ReadonlySet<Node>): void {
+  for (const _ of settleAsideSteps(pieces, place, leave)) { /* run synchronously */ }
 }
 
 /** Eased in and out, 0 to 1. */

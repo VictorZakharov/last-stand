@@ -23,11 +23,11 @@ import { baseLines, capitalLines, copingLines, emblem, joinStone, type Moulding,
 import { emptyFloor, type FloorSpot, floorLaid, layPaver, layRing, cutFloor } from '../trials/paving';
 import { BREACHES, corners, knocked } from '../trials/broken';
 import { brokenThrough, ruinWall } from '../trials/ruinWall';
-import { centuriesOver, grassTufts } from '../trials/centuries';
+import { centuriesOverSteps, grassTufts } from '../trials/centuries';
 import { brokenWarden, pedestal, PEDESTAL_STONE } from '../trials/wardenStand';
 import { buildStairSteps, driftMist, FINIAL, lantern, STAIR_BACK, STAIR_FOOT, type Stair, WARDENS } from '../trials/stair';
-import { lookWake, RUINS_WAKE, settleFallen, wakeAll } from '../trials/stairWake';
-import { moveAside, settleAside } from '../trials/stairRubble';
+import { lookWake, RUINS_WAKE, settleFallenSteps, wakeAll } from '../trials/stairWake';
+import { moveAside, settleAsideSteps } from '../trials/stairRubble';
 import { liftScene } from '../../core/renderer';
 import { CHAMBER, STAIR } from '../../data/sunkenTrials';
 import { flashFree, type LightSlot } from '../../fx/lights';
@@ -465,14 +465,14 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   }
   yield;
   // (the gate's lost stones set down on the court and the ground as drawn, now both are built)
-  settleFallen(stair.wake, scene);
+  yield* settleFallenSteps(stair.wake, scene);
   // (each stood round where it's settled: read before, the cap's tilted corner was 0.31 m up there and had no circle)
   const fallenSolids = lostSolids(stair, scene);
   sealed.push(...fallenSolids);
   if (blocked) obstacles.push(...fallenSolids);
   yield;
   // (the rubble laid on the landing as it lies, and where it comes to rest out of the stair, on what's there: round 26)
-  settleAside(stair.rubbleAside, scene, new Set(stair.wake.lost.map((stone) => stone.mesh as Node)));
+  yield* settleAsideSteps(stair.rubbleAside, scene, new Set(stair.wake.lost.map((stone) => stone.mesh as Node)));
   RUINS_WAKE.fallen = stair.wake.lost.map((stone) => {
     const [x, z] = fromStair(stone.fallen.at.x, stone.fallen.at.z);
     return stone.fallen.at.clone().set(x, stone.fallen.at.y, z);
@@ -515,7 +515,7 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
     grass.userData.noSettle = true;
   }
   // (last, over all of it as it lies: the weather of the place)
-  centuriesOver(ruins, M.ruinStone);
+  yield* centuriesOverSteps(ruins, M.ruinStone);
   yield;
   if (import.meta.env.DEV) layDown(ruins, new Set([...lamps, ...stair.glass].map((glass) => glass.parent as Node)));
 }
