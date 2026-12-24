@@ -147,8 +147,10 @@ export const YARD_DUMMY_FACING = YARD.turn + Math.PI;
 /** The palisade's line round the village, a closed curve through these points (clockwise from the east), and where
  *  its two ways out open in it (the middles of the gaps) and how wide (m). */
 export const PALISADE_LINE: readonly Spot[] = ([
-  [29.5, -3], [28.5, 7], [27.5, 15.5], [24, 25.5], [14, 31.5], [2, 32], [-7, 28], [-13, 23.5], [-20.5, 19],
-  [-27.5, 8], [-26.5, -1], [-29.5, -9], [-25, -16.5], [-17.5, -21], [-10.4, -25.3], [-9.5, -33.1], [-1.4, -34.8],
+  [29.5, -3], [28.5, 7], [27.5, 15.5], [24, 25.5], [14, 31.5], [2, 32], [-7, 28], // (out over the farm's own land past the river, in the west)
+  [-13.08, 24.62], [-20.99, 20.38], [-24.18, 13.4], [-27.46, 8.9],
+  [-32.26, 5.92], [-37.22, 3.01], [-40.81, -3.74], [-41.69, -13.4], [-39.79, -23.02], [-34.21, -28.7],
+  [-24.77, -29.27], [-16.74, -27.08], [-10.4, -25.3], [-9.5, -33.1], [-1.4, -34.8],
   // (round the hall's back it stands where it did as the village grew: the ruins fill the ground up to it)
   [6.8, -33.1], [8.6, -25.8], [16.5, -23.5],
   [22, -18], [27, -10],
@@ -234,16 +236,18 @@ export const COTTAGES: readonly Cottage[] = [
   // (each a street from the next, `GROWN`; from review: "layout too cramped", with the library, the shop and the
   // campfire within a few steps of each other south-west of the square. The library has that corner to itself now, the
   // campfire the west green, the shop stands beside the tavern, and the cottage it took the ground of is the farm's)
-  { x: -23.2, z: -6.6, facing: 0.62, size: 0.85, path: [[-21.1, -3.8], [-18.9, 0.8], [-17.8, 5.3]] },
+  // (the farmhouse, over the river with its animals and its garden: from Kenneth, "farm animals and greenhouse have to
+  // be further away from anything", "houses too close to river")
+  { x: -31.91, z: -5.32, facing: 2.5, size: 0.85, path: [[-30.61, -7.16], [-29.73, -9.15], [-29.4, -11.04]] },
   // (the farm's barn: behind the house of records it stood hard by two houses and the hall's terrace)
-  { x: 1.2, z: 27.9, facing: Math.PI - 0.25, size: 0.7 },
+  { x: -37.51, z: -9, facing: 1.2, size: 0.7 },
   // (Odo's shop, a lane between it and the tavern: world/merchantHouse.ts)
   { x: 24.0, z: 2.2, facing: Math.PI + 0.16, size: 0.9, path: [[23.3, -1.0], [20.6, -3.4], [17.4, -4.7]] },
   // (the library, its door toward the square: world/libraryHouse.ts)
   { x: -10.8, z: 18.3, facing: Math.PI - 0.53, size: 1, loft: 0.3, path: [[-9.5, 15.4], [-6.9, 11.5], [-4.3, 6.8]] },
   // (the tavern, a storey over its ground floor: world/tavernHouse.ts)
   { x: 16.4, z: 2.1, facing: Math.PI - 0.1, size: 1, loft: 1.25, path: [[16.2, -0.7], [15.6, -3.2], [15.3, -4.4]] },
-  // (the farm's, by the goats' green, its path round behind the training yard)
+  // (the woodcutter's, at the little forest's edge, its path round behind the training yard)
   { x: 8.9, z: 26.8, facing: Math.PI + 0.1, size: 0.8, path: [[8.7, 24.4], [3.4, 24.0], [-2.6, 21.6], [-3.9, 14.3]] },
   { x: 14.6, z: -17.4, facing: -0.35, size: 0.9, path: [[13.6, -14.6], [15.8, -11.4], [17.6, -7.6]] },
   ] as Cottage[]).map(grownCottage),
