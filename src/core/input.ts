@@ -7,7 +7,7 @@ import { G } from '../state';
 import { ARENA, CAMERA } from '../data/balance';
 import { FENCE_IN, yardAcross, yardBinds, yardClearance } from '../game/yardBounds';
 import { tunable } from './tuning';
-import { GROUND_LEVELS, groundHeight, onStorey, upperFloor, upperSeen } from '../world/ground';
+import { GROUND_LEVELS, groundHeight, onStorey, reliefNow, upperFloor, upperSeen } from '../world/ground';
 import { queryFoeRay } from '../world/foeGrid';
 import { castSolid } from '../fx/stuckArrows';
 import { onHead } from '../combat/strikes';
@@ -153,9 +153,28 @@ function floorHit(r: Ray, out: Vec3): boolean {
       return true;
     }
   }
+  if (reliefNow()?.uneven) return unevenHit(r, out);
   for (const y of GROUND_LEVELS) {
     plane.constant = -y;
     if (r.intersectPlane(plane, hit) && groundHeight(hit.x, hit.z) >= y) { out.set(hit.x, 0, hit.z); return true; }
+  }
+  return false;
+}
+
+/** how finely a ray is followed down to land that rises and falls, by its height (m), from how high to how low */
+const FOLLOW = { step: 0.06, from: 2.4, to: -1 };
+/** Where a ray from the eye meets land that rises and falls: followed down from over the highest of it. */
+function unevenHit(r: Ray, out: Vec3): boolean {
+  const { origin: o, direction: d } = r;
+  if (d.y > -1e-4) return false;
+  let above = 0;
+  for (let y = Math.min(o.y, FOLLOW.from); y > FOLLOW.to; y -= FOLLOW.step) {
+    const t = (y - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t, over = y - groundHeight(x, z);
+    if (over > 0) { above = over; continue; }
+    // (between this step and the last, where it crossed; a wall of a step is met at its foot)
+    const share = above - over > FOLLOW.step * 3 ? 0 : above / Math.max(1e-6, above - over), back = (FOLLOW.step * (1 - share)) / d.y;
+    out.set(x - d.x * -back, 0, z - d.z * -back);
+    return true;
   }
   return false;
 }

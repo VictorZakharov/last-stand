@@ -16,6 +16,7 @@ import {
 import { perfClock } from '../core/perfClock';
 import { shapesOf } from './simpleTrees';
 import type { MeadowMask } from './meadow';
+import { HILL, RIVER, landHeight } from './villageLand';
 
 /** a cell's size (m), and the heights a solid is read over (m: from the ground to past the tallest blade's top) */
 export const SOLID_CELL = 0.125;
@@ -169,6 +170,7 @@ function meetMesh(cells: SolidCells, geometry: Geometry, matrix: Mat4): void {
     CORNER_A.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(matrix);
     CORNER_B.fromBufferAttribute(position, index ? index.getX(i + 1) : i + 1).applyMatrix4(matrix);
     CORNER_C.fromBufferAttribute(position, index ? index.getX(i + 2) : i + 2).applyMatrix4(matrix);
+    for (const at of [CORNER_A, CORNER_B, CORNER_C]) at.y -= landHeight(at.x, at.z);
     cells.triangle(CORNER_A, CORNER_B, CORNER_C);
   }
 }
@@ -204,7 +206,7 @@ export function* solidsOverSteps(root: Node, ground: ReadonlySet<Node>, mask: Me
           placed.copy(mesh.matrixWorld);
           if (instanced.isInstancedMesh) placed.multiply(instanced.getMatrixAt(i, instance) as unknown as Mat4);
           box.copy(geometry.boundingBox!).applyMatrix4(placed);
-          if (box.min.y < SOLID_RANGE && box.max.y >= 0 && grows(box.min.x, box.min.z, box.max.x, box.max.z)) {
+          if (box.min.y < SOLID_RANGE + HILL.high && box.max.y >= RIVER.bed && grows(box.min.x, box.min.z, box.max.x, box.max.z)) {
             meetMesh(cells, geometry, placed);
             if (perfClock.now() - sliceBegan >= 12) {
               yield;
