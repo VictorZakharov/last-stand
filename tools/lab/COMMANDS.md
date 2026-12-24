@@ -1584,7 +1584,7 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
 - `music`: each biome's music played through as the player hears it (`page/music.ts`, `--biomes forest,crypt` in
   turn). For a real-time clip instead, `npm run lab -- music --shop-clip --screen 960x540@1` walks into and out
   of Odo's Wares by day. `out/music/odo-walk.webm` carries the game canvas and music bus together, without effects.
-  Each normal round goes through the biome's lobby, Odo's shop, a run's countdown, the first fight and its win, the next
+  Each normal round goes through the biome's lobby, a talk there, Odo's shop and a talk with him, a run's countdown, the first fight and its win, the next
   wave's countdown and fight, the tab hidden and shown again mid-fight, and the bank back to the lobby. Every frame
   is judged by what the game sends to WebAudio (each buffer source it starts, `page/musicTap.ts`) and by what each
   track's output carries (an analyser on it), not by the music's own bookkeeping (`page/musicJudge.ts`). These are
@@ -1600,9 +1600,9 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
   - a track wanted at full that carries less than -45 dB (listened to for up to 4 s, as a piece may open near
     silence), or a silent one, or any in a hidden tab, that carries anything.
 
-  `--canary` plays a round again with four faults planted: the biome's battle track played as another's, the
-  lobby's fade in cut to a twentieth of a second, every fresh track started 5 s in, and every track coming back
-  started from its top.
+  `--canary` plays a round again with six faults planted: the biome's battle track played as another's, the
+  lobby's fade in cut to a twentieth of a second, every fresh track started 5 s in, every track coming back
+  started from its top, Odo's track faded in with the village's still heard, and the village's played on under a talk.
 - `sound [scenes]`: a skill's sounds as the player hears them, rendered offline and written as WAV files to listen to
   (`page/sound.ts`, in `tools/lab/out/sound`; with `--ab` the other side's as `main-<scene>.wav`). The game's
   effects are played into an `OfflineAudioContext` as it plays them (`playInto` in `src/core/audio.ts`: the same

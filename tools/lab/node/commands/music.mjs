@@ -16,7 +16,9 @@ export default {
     + 'its track\'s, a battle track not decoded '
     + 'within the countdown, a silent track kept decoded and one unheard where it\'s wanted (or heard where it '
     + 'isn\'t) are problems; at Odo\'s door (in, the tab hidden inside, out, in and straight out) two tracks '
-    + 'heard at once, and the village\'s track back more than 5 ms from where it was paused',
+    + 'heard at once, and the village\'s track back more than 5 ms from where it was paused; and through a talk (with '
+    + 'Hollis, and at Odo\'s counter: held, shut at once, another opened as the music comes back) any music heard, or '
+    + 'none back after it',
   options: {
     'shop-clip': {
       kind: 'switch',
@@ -34,7 +36,7 @@ export default {
       help: 'plant faults the judge must catch, in a round played again: the biome\'s battle track played as '
         + 'another\'s, the lobby\'s fade in cut to a twentieth of a second, every fresh track started 5 s in, '
         + 'every track coming back started from its top, Odo\'s track faded in at his door with the village\'s '
-        + 'still heard',
+        + 'still heard, the village\'s played on under a talk',
     },
     ...COMMON_OPTIONS,
   },

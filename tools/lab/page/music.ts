@@ -10,7 +10,7 @@ import type { BiomeId } from '../../../src/data/biomes';
 import type { TrackId } from '../../../src/data/music';
 import { G } from '../../../src/state';
 import { BIOMES } from '../../../src/data/biomes';
-import { FADES } from '../../../src/data/music';
+import { DOOR, FADES } from '../../../src/data/music';
 import { RUN } from '../../../src/data/balance';
 import { musicShown, musicStreamed } from '../../../src/core/music';
 import { MusicJudge, type Wanted } from './musicJudge';
@@ -19,6 +19,7 @@ import { holdHour } from '../../../src/game/clock';
 import { enterRoom, leaveRoom } from '../../../src/game/rooms';
 import { Ears, SourceLog } from './musicTap';
 import { DoorWatch } from './musicDoor';
+import { closeTalk, openTalk, talkOpen } from '../../../src/ui/screens/talk/talk';
 import { Track } from '../../../src/core/musicTrack';
 import { FetchLog } from './fetchLog';
 
@@ -68,10 +69,18 @@ const CANARY_OFFSET = 5;
 const CANARY_FADE = 0.05;
 /** how long the hero stays in Odo's when he steps in and straight out (s): the village's tune still fading */
 const STEP_IN_SECONDS = 0.4;
+/** how long a talk is held (s): past the longest fade out of the lobby; and one shut at once, or its music still
+ *  coming back as the next opens (s) */
+const TALK_SECONDS = 2;
+const SHORT_SECONDS = 0.5;
 
 /** What the music must do now, by the game's state: the place's track, and those it keeps decoded. */
 function wantedNow(): Wanted {
   const music = EXPECTED[G.arena.biome];
+  // (silence through a talk, the place's track kept to come back)
+  if (G.mode === 'menu' && talkOpen()) {
+    return { track: null, ready: G.arena.room === 'merchant' ? [SHOP_TRACK, music.lobby] : [music.lobby] };
+  }
   if (G.mode === 'menu' && G.arena.room === 'merchant') return { track: SHOP_TRACK, ready: [music.lobby] };
   if (G.mode === 'menu') return { track: music.lobby, ready: [music.lobby] };
   const fighting = G.run?.phase === 'fighting';
@@ -231,6 +240,37 @@ async function lobby(listening: Listening, biome: BiomeId): Promise<void> {
 }
 
 /**
+ * A talk with `id` where he stands: the music out and silent through it, and back where it was left after. Then one
+ * shut at once and another opened as the music comes back, its last shut for good: the music back all the same.
+ */
+async function talk(listening: Listening, id: string, track: TrackId, where: string): Promise<void> {
+  listening.begin(`a talk ${where}`);
+  openTalk(id);
+  if (!talkOpen()) throw new Error(`lab: music: no talk with ${id} opened`);
+  await listening.frames(framesOf(TALK_SECONDS));
+  await listening.listen();
+  listening.end(true);
+
+  listening.begin(`the talk ${where} over`);
+  listening.expect(track, 'left');
+  closeTalk();
+  await listening.frames(framesOf(LOBBY_SECONDS));
+  await listening.listen();
+  listening.end(true);
+
+  listening.begin(`a talk ${where} shut at once, another as the music comes back`);
+  for (const _talk of [1, 2]) {
+    openTalk(id);
+    await listening.frames(framesOf(SHORT_SECONDS));
+    closeTalk();
+    await listening.frames(framesOf(SHORT_SECONDS));
+  }
+  await listening.frames(framesOf(LOBBY_SECONDS));
+  await listening.listen();
+  listening.end(true);
+}
+
+/**
  * Enter Odo's without opening a panel, the tab hidden and shown inside, then out: the village's track paused at the
  * door and back where it stopped. Then in and straight out, its tune still fading: never two tracks heard at once.
  */
@@ -245,6 +285,8 @@ async function shop(listening: Listening, biome: BiomeId): Promise<void> {
   await listening.frames(framesOf(LOBBY_SECONDS));
   await listening.listen();
   listening.end(true);
+
+  await talk(listening, 'shopCounter', SHOP_TRACK, "at Odo's counter");
 
   listening.begin("inside Odo's Wares, the tab hidden and shown again");
   listening.tab(false);
@@ -343,6 +385,7 @@ async function banked(listening: Listening, biome: BiomeId): Promise<void> {
 async function round(listening: Listening, lab: Lab, biome: BiomeId): Promise<void> {
   holdHour(HOUR_OF[biome]);
   await lobby(listening, biome);
+  await talk(listening, 'scholar', EXPECTED[biome].lobby, 'with Hollis');
   await shop(listening, biome);
   await countdown(listening, lab, biome);
   await fight(listening, biome, 1, 'top');
@@ -356,6 +399,7 @@ async function round(listening: Listening, lab: Lab, biome: BiomeId): Promise<vo
 function checkStretches(): void {
   const waits: [string, number, number][] = [
     ['the lobby', LOBBY_SECONDS, FADES.lobby.in],
+    ['a talk', TALK_SECONDS, Math.max(FADES.lobby.out, DOOR.out)],
     ['the fight', FIGHT_SECONDS, Math.max(FADES.battle.in, FADES.lobby.out)],
     ['the win', WON_SECONDS, Math.max(FADES.battle.out, FADES.lobby.in)],
   ];
@@ -381,8 +425,18 @@ function plantOverlap(): () => void {
   return () => { Track.prototype.step = step; };
 }
 
+/** The village's track played on under a talk, as it was before talks hushed it. */
+function plantTalkedOver(track: TrackId): () => void {
+  const step = Track.prototype.step;
+  Track.prototype.step = function talkedOver(this: Track, ...args: Parameters<Track['step']>): void {
+    if (this.id === track && G.mode === 'menu' && !G.arena.room && talkOpen()) args[2] = true;
+    step.apply(this, args);
+  };
+  return () => { Track.prototype.step = step; };
+}
+
 /** The canary's faults planted in `biome`: its battle track another's, the lobby's fade in cut, a fresh track not
- *  from its top, a track coming back from its top and Odo's heard with the village's. */
+ *  from its top, a track coming back from its top, Odo's heard with the village's and the village's under a talk. */
 function plant(biome: BiomeId, log: SourceLog): Planted[] {
   const music = BIOMES[biome].music;
   const battle = music.battle;
@@ -418,6 +472,11 @@ function plant(biome: BiomeId, log: SourceLog): Planted[] {
       caught: (problem) => problem.includes('heard at once'),
       undo: plantOverlap(),
     },
+    {
+      what: "the village's track played on under a talk",
+      caught: (problem) => problem.includes('a talk with Hollis') && problem.includes(EXPECTED[biome].lobby),
+      undo: plantTalkedOver(EXPECTED[biome].lobby),
+    },
   ];
 }
 
@@ -429,7 +488,8 @@ async function canaryRound(lab: Lab, biome: BiomeId, log: SourceLog, ears: Ears)
   try {
     await round(listening, lab, biome);
   } finally {
-    for (const fault of planted) fault.undo();
+    // (the last planted first: two of them wrap the same method)
+    for (const fault of [...planted].reverse()) fault.undo();
   }
   const lines: string[] = [];
   const problems: string[] = [];

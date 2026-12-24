@@ -24,6 +24,7 @@ import { keyDeliveryDelay } from './core/keyDelivery';
 import { recitalMusic } from './furniture/game/recital';
 import { updateMusic, type MusicWanted } from './core/music';
 import { caveMusic } from './game/caveMusic';
+import { talkMusic } from './game/talkMusic';
 import { wakeMusic, wakeReady } from './game/ruinsWake';
 import { FADES } from './data/music';
 import { schedule, updateTimers } from './core/timers';
@@ -1970,7 +1971,7 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   // Photo mode, reports and returning to the village can bypass openPause.
   setCombatPaused(G.paused);
   setTableMusic(G.mode === 'menu' && playingAtTable('music'));
-  updateMusic(dt, musicWanted());
+  updateMusic(dt, talkMusic(musicWanted()));
   framePart('music');
   const t0 = perfClock.now();
   // (the developer mode's time: frozen, slowed, a step)
