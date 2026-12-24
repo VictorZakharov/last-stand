@@ -31,7 +31,7 @@ declare module '../../combat/damage' { interface EnemyAttacks { hands: true; cho
 export const ready = bossList('cantor');
 
 foeModels({ cantor: () => buildCantor() });
-foeAI({ cantor: (e) => cantorAI(e) });
+foeAI({ cantor: (e, dt) => cantorAI(e, dt) });
 foeMoves({ cantor: CANTOR_MOVES });
 foeFx({
   cantorChant: (_id, warn) => cantorChanted(warn),

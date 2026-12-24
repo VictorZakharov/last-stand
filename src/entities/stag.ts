@@ -5,7 +5,7 @@
 //
 // - **The charge** (both phases): it paws the earth through the `charge` warning, turning after a hero, and its lane
 //   burns onto the floor towards where he'll be as it reaches him (`charge.lead`, on along his way as it bends:
-//   `watchTurn`, `ledTo`), locked `charge.lock` s before it runs
+//   bossReads.ts, `ledTo`), locked `charge.lock` s before it runs
 //   (a change of way or a step out of the lane dodges it: from Kenneth, "it seems very easy to avoid this boss": its
 //   lane locked as it began, a hero walking round it was 6 m off it as it ran), then runs along it fast (`charge.speed`),
 //   on past where he stood. A hero it runs into is gored and thrown aside, once a charge. The lane it ran is left
@@ -74,6 +74,7 @@ import { rand, randInt } from '../util';
 import { claimBeat, openWeak, telegraphed, telegraphTime } from './bossKit';
 import { bossHooks } from './bossHooks';
 import { chase, fx } from './enemyAI';
+import { meetHero, readHeroes } from './bossReads';
 import type { Enemy } from './enemy';
 import type { Player } from './player';
 import type { Obstacle } from '../types';
@@ -113,6 +114,7 @@ export const RUNS = new WeakMap<Enemy, Run>();
  *  embers. It never stands: between its attacks it's turning onto him or walking at him. */
 export function stagAI(e: Enemy, dt: number): void {
   const b = e.brain;
+  readHeroes(e, dt);
   e.desired.set(0, 0, 0);
   b.chargeT = (b.chargeT ?? 2) - dt;
   // (how long no hero has come within its charge's reach: past `farFor`, it charges again sooner)
@@ -120,7 +122,6 @@ export function stagAI(e: Enemy, dt: number): void {
   b.farT = near ? 0 : (b.farT ?? 0) + dt;
   b.breathT = (b.breathT ?? 3) - dt;
   if (e.bossPhase >= 1 && e.action?.name !== 'breath') rainEmbers(e, dt);
-  if (e.target) watchTurn(e, e.target, dt);
   if (RUNS.has(e)) { runOn(e, dt); return; }
   if (e.action) { b.goT = 0; track(e, dt); lunge(e); return; }
   if (e.cd > 0) { b.goT = 0; return; }
@@ -131,7 +132,7 @@ export function stagAI(e: Enemy, dt: number): void {
   // (up close: within its gore's reach, or behind it within its kick's)
   const behind = angleOff(Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z), e.facing) > Math.PI - S.kick.arc;
   if (d < e.radius + p.radius + (behind ? S.kick.reach : S.gore.reach)) { closeIn(e, p, d, dt); return; }
-  if (mayBreathe(e, d)) { breathe(e, p.pos.x, p.pos.z); return; }
+  if (mayBreathe(e, d)) { breatheAt(e, p); return; }
   if (b.chargeT <= 0 && d >= S.charge.near) {
     b.again = 0;
     pawAt(e, 'charge', p);
@@ -179,20 +180,6 @@ function track(e: Enemy, dt: number): void {
   e.facing = e.targetFacing = e.facing + step;
 }
 
-/** How fast its target's way turns (rad/s), watched frame by frame and eased over `TURN_EASE` s: a hero running
- *  round it is met where his curve takes him, not on the straight line off it (aimed on along his way alone, a charge
- *  at a hero circling it 13 m off passed 3 m outside him every time). */
-function watchTurn(e: Enemy, p: Player, dt: number): void {
-  const b = e.brain, speed = Math.hypot(p.vel.x, p.vel.z);
-  if (speed < 0.5 || dt <= 0) { b.heroTurn = 0; b.heroWay = NaN; return; }
-  const way = Math.atan2(p.vel.x, p.vel.z);
-  const turned = !Number.isFinite(b.heroWay ?? NaN) ? 0 : Math.atan2(Math.sin(way - b.heroWay), Math.cos(way - b.heroWay)) / dt;
-  b.heroWay = way;
-  b.heroTurn = (b.heroTurn ?? 0) + (Math.max(-3, Math.min(3, turned)) - (b.heroTurn ?? 0)) * Math.min(1, dt / TURN_EASE);
-}
-/** how long its watch of a hero's turning is eased over (s) */
-const TURN_EASE = 0.3;
-
 /** Where simulated, through the last of a toss's warning (from `toss.lungeFrom` of it): driven on along its facing
  *  `toss.lunge` m in all, short of a prop or the wall before it (a step back doesn't dodge it; a step aside does). */
 function lunge(e: Enemy): void {
@@ -206,25 +193,16 @@ function lunge(e: Enemy): void {
   e.desired.set(dx, 0, dz).multiplyScalar(w.lunge / (warn * (1 - w.lungeFrom)));
 }
 
-/** Where hero `p` will be as a charge locked now reaches him: on along his way, turning as he turns (`watchTurn`), by
+/** Where hero `p` will be as a charge locked now reaches him: on along his way, turning as he turns (bossReads.ts), by
  *  `lead` of the time it takes (its lane's lock and its run to him; found twice, the run's to where he'll be). */
-function ledTo(e: Enemy, p: Player): Vec3 {
-  const speed = Math.hypot(p.vel.x, p.vel.z), way = Math.atan2(p.vel.x, p.vel.z), turn = e.brain.heroTurn ?? 0;
-  _led.set(p.pos.x, 0, p.pos.z);
+function ledTo(e: Enemy, p: Player): { x: number; z: number } {
+  let at: { x: number; z: number } = p.pos;
   for (let i = 0; i < 2; i++) {
-    const d = Math.hypot(_led.x - e.pos.x, _led.z - e.pos.z);
-    const time = (S.charge.lock + d / S.charge.speed) * S.charge.lead;
-    let dx = Math.sin(way) * speed * time, dz = Math.cos(way) * speed * time;
-    if (Math.abs(turn) > 0.02) {
-      const r = speed / turn;
-      dx = r * (Math.cos(way) - Math.cos(way + turn * time));
-      dz = r * (Math.sin(way + turn * time) - Math.sin(way));
-    }
-    _led.set(p.pos.x + dx, 0, p.pos.z + dz);
+    const d = Math.hypot(at.x - e.pos.x, at.z - e.pos.z);
+    at = meetHero(e, p, (S.charge.lock + d / S.charge.speed) * S.charge.lead, S.charge.leadMost);
   }
-  return _led;
+  return at;
 }
-const _led = new Vec3();
 
 /** A hero up close: kicked where he stands behind it; turned onto him first where he's beside it (at `close.turn`);
  *  the toss every third attack where he stands before it and near enough, the stamp where he's under it, else the
@@ -325,10 +303,21 @@ function mayBreathe(e: Enemy, d: number): boolean {
   return claimBeat(e.def.bossKit!.attacks!.breath.warn, w.gap, w.time);
 }
 
-/** Its breath drawn at (x, z): its line its facing there, its sweep from one side of it to the other (either way), the
- *  side it begins on burning onto the floor through its warning (`breathAim` fx), then swept (`breath` fx). */
-function breathe(e: Enemy, x: number, z: number): void {
-  const w = S.breath, at = Math.atan2(x - e.pos.x, z - e.pos.z), side = Math.random() < 0.5 ? -1 : 1;
+/** Its breath drawn at hero `p`: its sweep's middle where he'll be halfway through it, begun on the side he's heading
+ *  to, so he runs into it (either side of one who stands). */
+function breatheAt(e: Enemy, p: Player): void {
+  const at = meetHero(e, p, e.def.bossKit!.attacks!.breath.warn + S.breath.time / 2, S.charge.leadMost);
+  const now = Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z), then = Math.atan2(at.x - e.pos.x, at.z - e.pos.z);
+  const round = Math.atan2(Math.sin(then - now), Math.cos(then - now));
+  breathe(e, at.x, at.z, Math.abs(round) > ROUND ? -Math.sign(round) : undefined);
+}
+/** how far round it he must be heading for its breath to begin ahead of him (rad) */
+const ROUND = 0.2;
+
+/** Its breath drawn at (x, z): its line its facing there, its sweep from one side of it to the other (`side` -1, 1;
+ *  either way where not given), the side it begins on burning onto the floor through its warning (`breathAim` fx), then swept (`breath` fx). */
+function breathe(e: Enemy, x: number, z: number, side = Math.random() < 0.5 ? -1 : 1): void {
+  const w = S.breath, at = Math.atan2(x - e.pos.x, z - e.pos.z);
   const from = at - side * w.sweep / 2, to = at + side * w.sweep / 2;
   e.facing = e.targetFacing = at;
   const warn = e.def.bossKit!.attacks!.breath.warn;
@@ -468,7 +457,8 @@ function rainEmbers(e: Enemy, dt: number): void {
   const all = heroes();
   for (let i = 0; i < m.count && all.length; i++) {
     const p = all[randInt(0, all.length - 1)], a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * m.spread;
-    fx('ember', e.id, p.pos.x + Math.sin(a) * r, p.pos.z + Math.cos(a) * r, m.fall + i * 0.15, e.damage);
+    const fall = m.fall + i * 0.15, at = meetHero(e, p, fall, S.charge.leadMost);
+    fx('ember', e.id, at.x + Math.sin(a) * r, at.z + Math.cos(a) * r, fall, e.damage);
   }
 }
 
@@ -482,6 +472,7 @@ function rainEmbers(e: Enemy, dt: number): void {
  */
 export function stagBusy(e: Enemy, dt: number): boolean {
   const b = e.brain;
+  readHeroes(e, dt);
   if (e.bossPhase >= 1 && e.action?.name !== 'breath') rainEmbers(e, dt);
   if (RUNS.has(e)) { runOn(e, dt); return true; }
   if (e.action?.name === 'toss') {

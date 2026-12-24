@@ -36,6 +36,7 @@ import { schedule } from '../core/timers';
 import { claimBeat, partnerOf, telegraphShare, telegraphTime, telegraphed } from './bossKit';
 import { bossHooks } from './bossHooks';
 import { fx, seek } from './enemyAI';
+import { meetHero, readHeroes } from './bossReads';
 import { beltThrow, beltThrowAt, heldByBomb, inherit, showBelt } from './twinSkulls';
 import { heroesJudgedHere } from '../net/role';
 import type { Enemy } from './enemy';
@@ -54,7 +55,8 @@ const slabOf = (e: Enemy): boolean => e.type === 'twinslab';
 const alone = (e: Enemy): boolean => e.bossPhase >= 1 || !partnerOf(e);
 
 /** Each twin's behaviour, where the fight is simulated. */
-export function twinsAI(e: Enemy): void {
+export function twinsAI(e: Enemy, dt: number): void {
+  readHeroes(e, dt);
   const a = e.action;
   if (a) { if (a.name === 'charge') chargeStep(e); return; }
   const p = e.target!;
@@ -83,13 +85,16 @@ function begin(e: Enemy, name: string, every: number): number | null {
 }
 
 function slabAttack(e: Enemy, dist: number, lone: boolean): boolean {
-  if (dist < T.slam.ahead + T.slam.radius) return slam(e);
+  // (a hero on his way out of the slam's reach is charged instead, where the charge has come round)
+  const p = e.target!, charges = G.time >= (e.brain.chargeT ?? 0);
+  if (dist < SLAM_REACH && !(charges && dist > CHARGE_FROM && farAsItLands(e, p) > SLAM_REACH)) return slam(e);
   if (beltThrow(e, dist)) return true;
   e.brain.chargeT ??= 0;
   if (dist < T.charge.reach + 1 && G.time >= e.brain.chargeT) {
     if (begin(e, 'charge', e.def.cooldown * 0.8) === null) return true;
     e.brain.chargeT = G.time + CHARGE_EVERY;
-    charge(e, e.target!.pos.x, e.target!.pos.z);
+    const at = meetHero(e, p, e.def.bossKit!.attacks!.charge.warn + dist / T.charge.speed, T.leadMost);
+    charge(e, at.x, at.z);
     return true;
   }
   // (alone, his brother's skulls at a hero out of reach)
@@ -107,9 +112,19 @@ function reliquaryAttack(e: Enemy, dist: number, lone: boolean): boolean {
   return false;
 }
 
-/** The grave slam before it, as its AI brings it down (true: its turn taken, begun or not). */
+/** how far off a hero the slam's ring reaches, and the least a charge is worth (m) */
+const SLAM_REACH = T.slam.ahead + T.slam.radius, CHARGE_FROM = 3.5;
+/** How far off (m) hero `p` will be as a slam begun now lands. */
+function farAsItLands(e: Enemy, p: Player): number {
+  const at = meetHero(e, p, e.def.bossKit!.attacks!.slam.warn, T.leadMost);
+  return Math.hypot(at.x - e.pos.x, at.z - e.pos.z);
+}
+
+/** The grave slam towards where its target will be halfway through its warning, as its AI brings it down (true: its
+ *  turn taken, begun or not). */
 function slam(e: Enemy): boolean {
-  slamTo(e, e.facing);
+  const at = meetHero(e, e.target!, e.def.bossKit!.attacks!.slam.warn / 2, T.leadMost);
+  slamTo(e, Math.atan2(at.x - e.pos.x, at.z - e.pos.z));
   return true;
 }
 
@@ -150,9 +165,17 @@ function chargeStep(e: Enemy): void {
   e.targetFacing = Math.atan2(dx, dz);
 }
 
-/** A volley of skulls at its target: 3 to 5 (5 alone), each on an arc of its own ending where the hero stood. */
+/** Where skulls loosed now meet hero `p`, as they fly to where he'll be. */
+function skullsMeet(e: Enemy, p: Player): { x: number; z: number } {
+  let at: { x: number; z: number } = p.pos;
+  // (their flight depends on where they're aimed: twice round is near enough)
+  for (let i = 0; i < 2; i++) at = meetHero(e, p, Math.hypot(at.x - e.pos.x, at.z - e.pos.z) / T.volley.speed, T.leadMost);
+  return at;
+}
+
+/** A volley of skulls at its target: 3 to 5 (5 alone), each on an arc of its own ending where the hero will be. */
 function volley(e: Enemy): boolean {
-  volleyAt(e, () => e.target);
+  volleyAt(e, () => e.target && { pos: skullsMeet(e, e.target) });
   return true;
 }
 

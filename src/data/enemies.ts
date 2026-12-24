@@ -47,8 +47,10 @@ export const BOSS_AI = {
   // what it reads of the hero (entities/bossReads.ts): his pace eased over `ease` s. A slam's ring goes up to `slamOn` m
   // ahead of the boss, to where he'll be by `slamLead` of its warning, where that is `slamIn` m inside it, and never
   // where a hero walking `walks` m/s (the slowest class's) couldn't leave it, `sees` s after it shows. The second fan
-  // leads him by `lead` of its flight, `leadMost` m at most.
-  reads: { ease: 0.4, walks: 6.2, slamOn: 2.5, slamLead: 0.6, sees: 0.65, slamIn: 0.5, lead: 1, leadMost: 6 },
+  // leads him by `lead` of its flight, `leadMost` m at most. For the later bosses, one who has run to and fro over the last `habit` s is
+  // looked for in the middle of it by a blow more than `turnsIn` s off, not on along his way.
+  reads: { ease: 0.4, walks: 6.2, slamOn: 2.5, slamLead: 0.6, sees: 0.65, slamIn: 0.5, lead: 1, leadMost: 6,
+    habit: 1.2, turnsIn: 0.6 },
 };
 
 

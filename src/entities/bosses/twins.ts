@@ -34,7 +34,7 @@ declare module '../../combat/damage' { interface EnemyAttacks { charge: true; sk
 export const ready = Promise.all([readyBeltSkulls(), bossList('twinslab'), bossList('twinreliquary')]);
 
 foeModels({ twinslab: buildTwinSlab, twinreliquary: buildTwinReliquary });
-foeAI({ twins: (e) => twinsAI(e) });
+foeAI({ twins: (e, dt) => twinsAI(e, dt) });
 foeMoves({ twins: TWINS_MOVES });
 foeFrames({ twins: TWINS_FRAME });
 foeFx({

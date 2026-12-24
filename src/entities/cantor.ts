@@ -6,7 +6,7 @@
 // - **Warded** while either guard stands (`BossKitDef.ward`, `wardWhileGuarded`): it takes a quarter of the damage, a
 //   pale shell round it. Warded rather than empowered: the heroes are told what to strike first, and the fight isn't
 //   at its hardest while the arena is fullest.
-// - **Grave Hands** (telegraphed): a ring of grave light under every hero, then bone hands tearing up through it. Each
+// - **Grave Hands** (telegraphed): a ring of grave light where every hero is heading (bossReads.ts; under one who stands), then bone hands tearing up through it. Each
 //   game judges its own hero as the hands burst (enemyAI's `graveHands` fx).
 // - **The Dirge** (its second phase on, telegraphed): a line of rings marching out from it to a hero, each bursting a
 //   moment after the last (enemyAI's `dirge` fx); its rings never overlap.
@@ -26,6 +26,7 @@ import { G } from '../state';
 import { heroesJudgedHere } from '../net/role';
 import { CANTOR } from '../data/foes/cantor';
 import { hurtPlayer } from '../combat/damage';
+import { blowMarked, forgetDanger } from '../combat/dangers';
 import { addEffect, edgeRing, glowRing, glowTelegraph, groundFlash } from '../fx/effects';
 import { rubble } from '../fx/rubble';
 import { burst, debris, smokePuff } from '../fx/particles';
@@ -42,7 +43,9 @@ import { schedule } from '../core/timers';
 import { claimBeat, openWeak, telegraphed, telegraphShare, telegraphTime, wardWhileGuarded } from './bossKit';
 import { bossHooks } from './bossHooks';
 import { fx, seek } from './enemyAI';
+import { meetHero, readHeroes } from './bossReads';
 import type { Enemy } from './enemy';
+import type { Player } from './player';
 import type { FoeMove } from './foeMoves';
 
 const C = CANTOR;
@@ -51,7 +54,8 @@ export const GRAVE_LIGHT = 0x5fe8a8;
 const BONE = 0xd8cfb4;
 
 /** The Cantor's behaviour, where the fight is simulated: glide to `keepAt` of its target, and cast in turn. */
-export function cantorAI(e: Enemy): void {
+export function cantorAI(e: Enemy, dt: number): void {
+  readHeroes(e, dt);
   if (e.action) return;
   const p = e.target!;
   e.faceTo(p.pos.x, p.pos.z);
@@ -112,13 +116,14 @@ function choir(e: Enemy): boolean {
   return true;
 }
 
-/** Grave hands under every hero standing (two heroes close together share one ring: no rings overlap). */
+/** Grave hands where every hero standing will be as they burst (two heroes close together share one ring: no rings overlap). */
 function graveHands(e: Enemy, hitIn: number): void {
   const spots: { x: number; z: number }[] = [];
   for (const p of G.players) {
     if (!p.active) continue;
-    if (spots.some((s) => Math.hypot(s.x - p.pos.x, s.z - p.pos.z) < C.hands.radius * 2)) continue;
-    spots.push({ x: p.pos.x, z: p.pos.z });
+    const at = meetHero(e, p, hitIn, C.leadMost);
+    if (spots.some((s) => Math.hypot(s.x - at.x, s.z - at.z) < C.hands.radius * 2)) continue;
+    spots.push(at);
   }
   for (const s of spots) fx('graveRing', e.id, s.x, s.z, C.hands.radius, hitIn);
   raiseGraves(e, hitIn);
@@ -128,10 +133,18 @@ function graveHands(e: Enemy, hitIn: number): void {
   });
 }
 
-/** A dirge marching out at its target, or at every hero standing in its last phase. */
+/** The way to hero `p` as a dirge begun now reaches his distance: where he'll be when the ring there bursts. */
+function dirgeWay(e: Enemy, p: Player, hitIn: number): number {
+  const d = C.dirge, start = e.radius + 1.2;
+  const ring = Math.max(0, Math.min(d.count - 1, (Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) - start) / d.apart));
+  const at = meetHero(e, p, hitIn + ring * d.step, C.leadMost);
+  return Math.atan2(at.x - e.pos.x, at.z - e.pos.z);
+}
+
+/** A dirge marching out at where its target will be, or every hero standing in its last phase. */
 function dirgeAt(e: Enemy, hitIn: number, every: boolean): void {
   const d = C.dirge, start = e.radius + 1.2;
-  const lines = (every ? G.players.filter((p) => p.active) : [e.target!]).map((p) => Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z));
+  const lines = (every ? G.players.filter((p) => p.active) : [e.target!]).map((p) => dirgeWay(e, p, hitIn));
   const ox = e.pos.x, oz = e.pos.z;
   for (const angle of lines) {
     for (let i = 0; i < d.count; i++) {
@@ -364,9 +377,11 @@ function handsAt(id: number, x: number, z: number, radius: number, hurt: number,
  *  Victor, "Too much geometry in effects", where the shared warning is a ring and a disc with hard edges). */
 export function graveRingAt(id: number, x: number, z: number, radius: number, dur: number): void {
   const warning = glowTelegraph({ x, z }, radius, dur, GRAVE_LIGHT);
+  const danger = blowMarked(x, z, x, z, radius, dur, true);
   const foe = G.enemies.find((e) => e.id === id);
-  foe?.onDeath.push(() => warning.cancel());
-  foe?.onDazed.push(() => warning.cancel());
+  const cancel = (): void => { warning.cancel(); forgetDanger(danger); };
+  foe?.onDeath.push(cancel);
+  foe?.onDazed.push(cancel);
 }
 
 /** Grave hands bursting at (`x`, `z`) (`graveHands` fx), one light and a shake for the cast. */

@@ -160,7 +160,7 @@ export function rootmotherAI(e: Enemy, dt: number): void {
     telegraphed(e, attack, () => hurl(e, attack, p));
   } else if (attack === 'chase') {
     telegraphed(e, 'chase', () => {});
-    chaseEarth(e, () => (p.active ? p.pos : null));
+    chaseEarth(e, (i) => (!p.active ? null : i % 2 ? p.pos : aheadOf(p, R.rage.chase.warn)));
   } else {
     // (her eruption: where he'll be as it bursts, led as her branches are, so a stop or a turn still takes him out)
     const { x, z } = aheadOf(p, e.def.bossKit!.attacks!.erupt.warn);
@@ -237,11 +237,11 @@ function farInTurn(e: Enemy, i: number, next = false): Player | null {
 /** Where simulated, her rage: the earth erupting `chase.count` times under where `at` says (her hero's place, a Versus
  *  player's aim; none: no more), each warned there as it begins (its cracks and its ring), `chase.every` s apart,
  *  while she lives and stands undazed. */
-function chaseEarth(e: Enemy, at: () => { x: number; z: number } | null): void {
+function chaseEarth(e: Enemy, at: (i: number) => { x: number; z: number } | null): void {
   const c = R.rage.chase;
   for (let i = 0; i < c.count; i++) {
     schedule(i * c.every, () => {
-      const spot = at();
+      const spot = at(i);
       if (!e.alive || e.dazed > 0 || !spot) return;
       const x = spot.x, z = spot.z;
       fx('cracks', x, z, c.warn * 0.68);
