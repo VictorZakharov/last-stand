@@ -38,6 +38,7 @@ import { additive } from '../core/materials';
 import { addShake } from '../core/renderer';
 import { twinSounds } from '../core/sounds/twins';
 import { groundHeight } from '../world/ground';
+import { meetHero } from './bossReads';
 import { claimBeat, telegraphShare, telegraphTime, telegraphed } from './bossKit';
 import { fx } from './enemyAI';
 import { BELT_K, beltSkullMesh, SKULL_LIGHT, skullRest, type SkullKind } from './models/beltSkull';
@@ -121,7 +122,7 @@ export function beltThrow(e: Enemy, dist: number): boolean {
   b.beltT ??= G.time + TWINS.belt.first;
   if (!kind || G.time < b.beltT || G.time < beltOf(e).out) return false;
   if (dist < TWINS.belt.reach[0] || dist > TWINS.belt.reach[1]) return false;
-  return throwSkull(e, kind, dist, () => e.target?.pos ?? null);
+  return throwSkull(e, kind, dist, () => e.target && meetHero(e, e.target, skullFlight(dist), TWINS.leadMost));
 }
 
 /**

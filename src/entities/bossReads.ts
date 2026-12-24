@@ -1,11 +1,12 @@
-// What the ladder's first bosses (the `boss` ai: the Hollow Colossus, the Elder Thornheart) read of the hero they go
-// for, where the fight is simulated, so they answer how he plays and not only where he stands: his pace and the turn of
-// his way, eased. From it they put a slam's ring ahead of him and throw their second fan
-// where he'll be. (Walking to where he'd be, to cut him off, let a runner go: 30 bolts a minute on him, 42 walking
-// straight at him; `lab bosshabits`.) Their damage, their warnings and
-// the first fan (at where he stands) are what they were, and a ring is never put where he couldn't walk out of it.
-// His pace is read from where he stands frame to frame, never his `vel` or his stats: a dedicated server's copy of him
-// (headless/heroCopy.ts) is placed by his reports alone and has neither. Kept in the boss's `brain`, as numbers, so a saved fight has them.
+// What a boss reads of the heroes, where the fight is simulated, so it answers how they play and not only where they
+// stand: each one's pace and the turn of his way, eased. The ladder's first bosses (the `boss` ai: the Hollow Colossus,
+// the Elder Thornheart) put a slam's ring ahead of him by it (`slamSpot`) and throw their second fan where he'll be
+// (`fanAt`); the later ones aim their own attacks by `meetHero` (cantor.ts, twins.ts, stag.ts, deepstone.ts; the
+// Rootmother has her own, rootVolleys.ts). (Walking to where he'd be, to cut him off, let a runner go: 30 bolts a
+// minute on him, 42 walking straight at him; `lab bosshabits`.) His pace is read from where he stands frame to frame,
+// never his `vel` or his stats: a dedicated server's copy of him (headless/heroCopy.ts) is placed by his reports alone
+// and has neither. Kept in the boss's `brain`, as numbers, so a saved fight has them.
+import { G } from '../state';
 import { ARENA } from '../data/balance';
 import { BOSS_AI } from '../data/enemies';
 import type { Enemy } from './enemy';
@@ -23,29 +24,56 @@ const STEP = 0.1;
 
 type Spot = { x: number; z: number };
 
-/** Each frame: hero `p`'s pace and the turn of his way, as boss `e` reads them. Another hero is read afresh. */
+/** What is kept of a hero in the boss's `brain`: where he stood a frame ago, his pace and its turn, and over the longer
+ *  `R.habit` s the middle of where he's been, his way on the whole and how fast he's been. */
+interface Keys { atX: string; atZ: string; x: string; z: string; turn: string;
+  midX: string; midZ: string; wayX: string; wayZ: string; fast: string }
+const KEYS: Keys[] = [];
+const keysOf = (slot: number): Keys => (KEYS[slot]
+  ??= { atX: `readAtX${slot}`, atZ: `readAtZ${slot}`, x: `readX${slot}`, z: `readZ${slot}`, turn: `readTurn${slot}`,
+    midX: `readMidX${slot}`, midZ: `readMidZ${slot}`, wayX: `readWayX${slot}`, wayZ: `readWayZ${slot}`, fast: `readFast${slot}` });
+
+/** Each frame: hero `p`'s pace and the turn of his way, as boss `e` reads them. */
 export function readHero(e: Enemy, p: Player, dt: number): void {
-  const b = e.brain;
+  const b = e.brain, k = keysOf(p.slot);
   if (dt <= 0) return;
-  if (b.readOf !== p.slot) { b.readOf = p.slot; b.readX = b.readZ = b.readTurn = 0; b.readAtX = p.pos.x; b.readAtZ = p.pos.z; }
-  let px = (p.pos.x - b.readAtX) / dt, pz = (p.pos.z - b.readAtZ) / dt;
+  let px = (p.pos.x - (b[k.atX] ?? p.pos.x)) / dt, pz = (p.pos.z - (b[k.atZ] ?? p.pos.z)) / dt;
   if (Math.hypot(px, pz) > PUT) px = pz = 0;
-  b.readAtX = p.pos.x; b.readAtZ = p.pos.z;
-  const keep = Math.exp(-dt / R.ease), wasX = b.readX, wasZ = b.readZ;
-  b.readX = wasX * keep + px * (1 - keep);
-  b.readZ = wasZ * keep + pz * (1 - keep);
-  const moved = Math.hypot(wasX, wasZ) > 1 && Math.hypot(b.readX, b.readZ) > 1;
-  const turn = moved ? Math.atan2(wasZ * b.readX - wasX * b.readZ, wasX * b.readX + wasZ * b.readZ) / dt : 0;
-  b.readTurn = b.readTurn * keep + Math.max(-TURNS, Math.min(TURNS, turn)) * (1 - keep);
+  b[k.atX] = p.pos.x; b[k.atZ] = p.pos.z;
+  const keep = Math.exp(-dt / R.ease), wasX = b[k.x] ?? 0, wasZ = b[k.z] ?? 0;
+  const x = b[k.x] = wasX * keep + px * (1 - keep);
+  const z = b[k.z] = wasZ * keep + pz * (1 - keep);
+  const moved = Math.hypot(wasX, wasZ) > 1 && Math.hypot(x, z) > 1;
+  const turn = moved ? Math.atan2(wasZ * x - wasX * z, wasX * x + wasZ * z) / dt : 0;
+  b[k.turn] = (b[k.turn] ?? 0) * keep + Math.max(-TURNS, Math.min(TURNS, turn)) * (1 - keep);
+  const long = Math.exp(-dt / R.habit);
+  const ease = (key: string, to: number, from = 0): void => { b[key] = (b[key] ?? from) * long + to * (1 - long); };
+  ease(k.midX, p.pos.x, p.pos.x); ease(k.midZ, p.pos.z, p.pos.z);
+  ease(k.wayX, px); ease(k.wayZ, pz); ease(k.fast, Math.hypot(px, pz));
+}
+
+/** The middle of a hero's to and fro, where he moves but gets nowhere; null of one who's going somewhere or stands. */
+function toAndFro(e: Enemy, k: Keys): Spot | null {
+  const b = e.brain, fast = b[k.fast] ?? 0;
+  if (fast < MOVES || Math.hypot(b[k.wayX] ?? 0, b[k.wayZ] ?? 0) > fast * GETS_ON) return null;
+  return { x: b[k.midX]!, z: b[k.midZ]! };
+}
+/** the pace over which he's on the move (m/s), and the share of it his way must make for him to be going somewhere */
+const MOVES = 2;
+const GETS_ON = 0.45;
+
+/** Each frame: every hero standing read so. */
+export function readHeroes(e: Enemy, dt: number): void {
+  for (const p of G.players) if (p.active) readHero(e, p, dt);
 }
 
 /** Where hero `p` will be `t` s on, on along his way as it turns, at most `most` m on and inside the wall. */
 export function heroIn(e: Enemy, p: Player, t: number, most: number): Spot {
-  const b = e.brain;
-  const pace = Math.hypot(b.readX ?? 0, b.readZ ?? 0), fastest = R.walks * DASHES, slowed = pace > fastest ? fastest / pace : 1;
-  let vx = (b.readX ?? 0) * slowed, vz = (b.readZ ?? 0) * slowed, x = 0, z = 0;
+  const b = e.brain, keys = keysOf(p.slot), readX = b[keys.x] ?? 0, readZ = b[keys.z] ?? 0;
+  const pace = Math.hypot(readX, readZ), fastest = R.walks * DASHES, slowed = pace > fastest ? fastest / pace : 1;
+  let vx = readX * slowed, vz = readZ * slowed, x = 0, z = 0;
   // (his eased pace lags his way by about the easing: turned on by it)
-  const turn = b.readTurn ?? 0, lag = turn * R.ease;
+  const turn = b[keys.turn] ?? 0, lag = turn * R.ease;
   [vx, vz] = turned(vx, vz, lag);
   for (let left = t; left > 1e-6; left -= STEP) {
     const s = Math.min(STEP, left);
@@ -58,6 +86,12 @@ export function heroIn(e: Enemy, p: Player, t: number, most: number): Spot {
   if (out > inside) { at.x *= inside / out; at.z *= inside / out; }
   return at;
 }
+
+/** Where a later boss's blow `t` s off should meet hero `p`: where he'll be, or for one who runs to and fro, given time
+ *  to turn back, the middle of it. (Not for a slam's ring round the boss: one who steps out and back in is to and fro
+ *  too, and a ring put on the middle of it couldn't be left.) */
+export const meetHero = (e: Enemy, p: Player, t: number, most: number): Spot =>
+  (t > R.turnsIn ? toAndFro(e, keysOf(p.slot)) : null) ?? heroIn(e, p, t, most);
 
 /** (x, z) turned `a` rad, the way a facing grows. */
 const turned = (x: number, z: number, a: number): [number, number] =>

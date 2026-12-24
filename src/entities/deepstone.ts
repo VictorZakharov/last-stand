@@ -58,6 +58,7 @@ import { guardianSounds } from '../core/sounds/guardian';
 import { propTopAt } from '../world/collision';
 import { rand } from '../util';
 import { openWeak, telegraphShare, telegraphTime, telegraphed } from './bossKit';
+import { meetHero, readHeroes } from './bossReads';
 import { bossHooks } from './bossHooks';
 import { AI, chase, fx } from './enemyAI';
 import { releaseFrom } from './throws';
@@ -94,12 +95,13 @@ function lanternOf(e: Enemy | null, x: number, z: number, facing: number): Vec3 
 // --- where the fight is simulated ---------------------------------------------------------------
 
 /** The Guardian's AI: up close its swipe, further off its great attacks in turn, walking at the hero between. */
-export function deepstoneAI(e: Enemy): void {
+export function deepstoneAI(e: Enemy, dt: number): void {
   // (kneeling till the trial wakes it, game/trialFight.ts: a daze or a freeze cut its kneel short, and it walked)
   if (e.brain.dormant === 1) {
     if (!e.action) e.startAction('dormant', 3600);
     return;
   }
+  readHeroes(e, dt);
   if (e.action?.name === 'beam') { aimBeam(e); return; }
   if (e.action) return;
   // (held turned along its beam as it burns: the beam turns it, `beamAt`)
@@ -131,7 +133,7 @@ export function deepstoneAI(e: Enemy): void {
   let name = bag[b.turn % bag.length];
   // (far off, its lights rather than a fan or a stamp that wouldn't reach him)
   if (dist > W.lights.far && (name === 'shards' || name === 'quake')) name = 'lights';
-  if (name === 'shards') shards(e);
+  if (name === 'shards') shardsAt(e, p);
   else if (name === 'beam') beam(e);
   else if (name === 'lights') lights(e);
   else quake(e);
@@ -154,8 +156,16 @@ function smite(e: Enemy): void {
   }, { x, z, radius: W.smite.radius, color: DEEPSTONE_GOLD });
 }
 
-function shards(e: Enemy): void {
-  const x = e.pos.x, z = e.pos.z, f = e.facing;
+/** Its fan of shards at hero `p`: its middle lane along where he'll be as it erupts to him, its body turned there. */
+function shardsAt(e: Enemy, p: Player): void {
+  const warn = telegraphTime(e, 'shards') * telegraphShare(e, 'shards')!;
+  const at = meetHero(e, p, warn + e.toPlayer().dist / W.shards.speed, W.leadMost);
+  e.faceTo(at.x, at.z);
+  shards(e, Math.atan2(at.x - e.pos.x, at.z - e.pos.z));
+}
+
+function shards(e: Enemy, f: number): void {
+  const x = e.pos.x, z = e.pos.z;
   fx('shardWarn', e.id, x, z, f, telegraphTime(e, 'shards') * telegraphShare(e, 'shards')!);
   telegraphed(e, 'shards', () => {
     fx('shardFan', e.id, x, z, f, e.damage);
@@ -165,9 +175,7 @@ function shards(e: Enemy): void {
 
 function beam(e: Enemy): void {
   const warn = telegraphTime(e, 'beam') * telegraphShare(e, 'beam')!;
-  const p = e.target!;
-  e.brain.aimX = p.pos.x;
-  e.brain.aimZ = p.pos.z;
+  aimAhead(e, e.target!);
   fx('beamAim', e.id, warn);
   telegraphed(e, 'beam', () => {
     fx('beam', e.id, e.pos.x, e.pos.z, e.brain.aimX, e.brain.aimZ, e.damage);
@@ -181,16 +189,23 @@ function aimBeam(e: Enemy): void {
   const a = e.action!, p = e.target;
   const share = telegraphShare(e, 'beam')!, whole = telegraphTime(e, 'beam');
   if (!p || a.t * whole > share * whole - W.beam.lock) return;
-  e.faceTo(p.pos.x, p.pos.z);
-  e.brain.aimX = p.pos.x;
-  e.brain.aimZ = p.pos.z;
+  aimAhead(e, p);
+  e.faceTo(e.brain.aimX, e.brain.aimZ);
+}
+
+/** Its beam's aim put just ahead of hero `p` on his way: one who keeps on runs into it, one who turns back is clear. */
+function aimAhead(e: Enemy, p: Player): void {
+  const at = meetHero(e, p, W.beam.ahead, W.leadMost);
+  e.brain.aimX = at.x;
+  e.brain.aimZ = at.z;
 }
 
 /** Its lantern's lights: its gauntlet raised through the warning, the bolts struck ahead of the hero as he runs now. */
 function lights(e: Enemy): void {
-  const p = e.target!;
-  fx('deepstoneLights', e.id, p.pos.x, p.pos.z, p.vel.x, p.vel.z, telegraphTime(e, 'lights') * telegraphShare(e, 'lights')!,
-    e.damage);
+  // (his way over the time to its second bolt, round its turn, for all three)
+  const p = e.target!, warn = telegraphTime(e, 'lights') * telegraphShare(e, 'lights')!, over = warn + W.lights.gap;
+  const at = meetHero(e, p, over, Infinity);
+  fx('deepstoneLights', e.id, p.pos.x, p.pos.z, (at.x - p.pos.x) / over, (at.z - p.pos.z) / over, warn, e.damage);
   telegraphed(e, 'lights', () => {});
 }
 
@@ -1194,7 +1209,7 @@ export const GUARDIAN_MOVES: FoeMove[] = [
       return true;
     } },
   { name: 'Shards', about: 'Slam the floor: a fan of crystals erupts along the ground before you.',
-    every: (e) => greatEvery(e, 'shards'), can: awake, go: (e) => { shards(e); return true; } },
+    every: (e) => greatEvery(e, 'shards'), can: awake, go: (e) => { shards(e, e.facing); return true; } },
   { name: 'Lights', about: 'Strike bolts of light down where you aim, led ahead of a hero who runs.',
     every: (e) => greatEvery(e, 'lights'), can: awake,
     go(e, aim) {

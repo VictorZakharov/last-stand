@@ -30,13 +30,13 @@ export const FOES: FoeFile = {
     note: {
       role: 'Second boss of the Crypt',
       does: 'A towering skeletal priest of the ossuary, floating in rotted vestments under a crown of candles, a bronze bell for a heart in its open ribs. It comes with two lesser Bell-Wardens as its guards, and while either of them stands it is warded: your blows barely touch it. It chants, and the dead answer: bone hands tear up through the floor beneath you.',
-      strengths: ['Warded while a guard stands: it takes only a fraction of the damage.', 'Grave hands rise under every hero at once.', 'Wounded, it sings a dirge: a line of rings marching out towards you, each bursting in turn.', 'Wounded, it calls its choir: ghostly singers rise in a ring round it, and the ground outside the ring hurts until it fades.', 'With every verse gravestones push up out of the floor and stay, blocking your way and your shots: the longer the fight, the fuller the arena.', 'Near death it sends a dirge at every hero and casts faster.', 'It keeps its distance, gliding back from a hero who presses in.'],
+      strengths: ['Warded while a guard stands: it takes only a fraction of the damage.', 'Grave hands rise under every hero at once, where each of you is heading.', 'Wounded, it sings a dirge: a line of rings marching out to cut you off, each bursting in turn.', 'Wounded, it calls its choir: ghostly singers rise in a ring round it, and the ground outside the ring hurts until it fades.', 'With every verse gravestones push up out of the floor and stay, blocking your way and your shots: the longer the fight, the fuller the arena.', 'Near death it sends a dirge at every hero and casts faster.', 'It keeps its distance, gliding back from a hero who presses in.'],
       weaknesses: ['Every cast is warned: a ring of grave light on the floor before the hands burst.', 'Its guards are lesser bells with little Health: kill them first and the ward falls.', 'With its guards down, every cast leaves its ribs open and its bell-heart bared, taking double damage for a few seconds.', 'Its casts and its guards\' tolls never land together: there is always a moment to step out.', 'The choir\'s ring hurts only a little at a time: walk in and it stops.', 'A ring of grave light shows where each gravestone will rise; the stones break under enough hits.'],
-      beat: ['Turn on the guards first; ignore the Cantor until both bells are silent.', 'Step out of the ring the moment it appears under you.', 'Strafe off the dirge\'s line rather than running along it.', 'When the singers rise, get inside their ring before it closes, and fight there.', 'Kill it before the stones fill the arena: break the ones that cut off your way.', 'Hold your burst for the moment its ribs swing open after a cast.'],
+      beat: ['Turn on the guards first; ignore the Cantor until both bells are silent.', 'Step out of the ring the moment it appears; if you are running, stop or turn back before you run into it.', 'Strafe off the dirge\'s line rather than running along it.', 'When the singers rise, get inside their ring before it closes, and fight there.', 'Kill it before the stones fill the arena: break the ones that cut off your way.', 'Hold your burst for the moment its ribs swing open after a cast.'],
       vs: {
         warrior: 'Shield up towards a guard\'s toll, then close on the Cantor as its heart is bared; inside the choir\'s ring you are where you want to be, and your blows clear the stones in your way.',
         mage: 'Blink out of the grave light, and lance the bared heart from range; when the choir rises, blink inside its ring.',
-        ranger: 'Keep moving between shots: the hands rise where you stand, not where you were. Inside the choir\'s ring keep to its edge, and shoot round the stones, not into them.',
+        ranger: 'Keep moving between shots: the hands rise where you are heading, so change your way as the ring shows. Inside the choir\'s ring keep to its edge, and shoot round the stones, not into them.',
       },
     },
     // (the Ossuary Cantor's long skull, its grave light still in the sockets)
@@ -49,7 +49,7 @@ export const FOES: FoeFile = {
  * hurting `hurt` of its damage. `dirge` (from its second phase): `count` rings `apart` m along a line out to a hero,
  * each `step` s after the last. Once its guards have fallen, each cast leaves its ribs open, its bell-heart bared, for
  * `bared` s (its weak-spot window). `every` s between casts, `lastEvery` in its last phase. It keeps `keepAt` m from its
- * target, gliding. `beat` (s): no two warned hits of any boss in the fight land closer than this (a toll's stun chained
+ * target, gliding. Its hands and its dirge are aimed where a hero will be as they burst, `leadMost` m on at most. `beat` (s): no two warned hits of any boss in the fight land closer than this (a toll's stun chained
  * into a hit no one could dodge).
  *
  * `choir` (from its `fromPhase`, every `every` s at most): ghostly singers, `singers` of them, rise in a ring of
@@ -74,6 +74,7 @@ export const CANTOR = {
   every: 6.5,
   lastEvery: 4,
   keepAt: 7,
+  leadMost: 9,
   beat: 2.4,
   choir: { fromPhase: 1, every: 22, singers: 14, radius: 11, least: 6.5, tighten: 8, lasts: 13, fade: 1.6, tick: 0.5, hurt: 0.12 },
   graves: {

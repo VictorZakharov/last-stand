@@ -42,7 +42,7 @@ declare module '../../combat/damage' { interface EnemyAttacks { swipe: true; sha
 export const ready = bossList('deepstone');
 
 foeModels({ deepstone: buildDeepstone });
-foeAI({ deepstone: (e) => deepstoneAI(e) });
+foeAI({ deepstone: (e, dt) => deepstoneAI(e, dt) });
 foeMoves({ deepstone: GUARDIAN_MOVES });
 foeFx({
   deepstoneSwipe: (id, x, z, facing, damage) => swipeAt(id, x, z, facing, damage),

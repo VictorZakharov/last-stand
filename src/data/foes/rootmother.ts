@@ -154,7 +154,8 @@ export const FOES: FoeFile = {
  * on). Her branches' hurt grows by phase (`phaseHurt`), and her pause between attacks
  * is `tempo` of her cooldown in each phase (she spends more of her fight attacking). `rage` (her third
  * phase): her pause between attacks shortest (`tempo`), and `chase`: the earth erupts `count` times under a
- * hero, each warned `warn` s where he stands as it begins (cracks and a ring), `every` s apart, each `hurt` of her
+ * hero, each warned `warn` s (cracks and a ring): the first and the last where he'll be as it bursts, the second where
+ * he stands, `every` s apart, each `hurt` of her
  * damage `radius` m round. `cage` (every phase): at a hero who has stood within `still.radius` m for `still.time` s, every
  * `every` s at most (`first` s after she rises), one at a time: the earth cracks in a ring `radius` m round where he
  * stands through the `cage` warning, then `roots` roots burst up along it and arch over to close (`burst` s up, `close`
@@ -179,12 +180,12 @@ export const ROOTMOTHER = {
     sink: 1.3, roots: 0.4, depth: 9, hidden: 0.5, shows: 1, speed: 9, least: 0.6, warn: 1.2, rise: 1.1,
     ring: [7.5, 9.5] as [number, number], clear: 1, far: 13, farFor: 9, every: 24, first: 15,
   },
-  thorns: { radius: 6, last: 3, hurt: 0.22, tick: 0.5, near: 7 },
+  thorns: { radius: 6, last: 3, hurt: 0.22, tick: 0.5, near: 4 },
   spores: { every: 5.5, most: 3, radius: 2.6, speed: 1.3, life: 14, hurt: 0.07, tick: 0.5 },
   erupt: { radius: 2.2, hurt: 0.6, every: 2 },
   heart: { first: 45, every: 60, open: 10, pods: 6, podEvery: 1.5 },
   branch: {
-    near: 8, flight: [0.5, 0.035] as [number, number], splash: 1.3, hurt: 0.6, sticks: 2.2,
+    near: 4, flight: [0.5, 0.035] as [number, number], splash: 1.3, hurt: 0.6, sticks: 2.2,
     smallSplash: 1, apart: 3.2, fanHurt: 0.4, lineApart: 3.2, lineEvery: 0.12, lineHurt: 0.4,
     bramble: 3.5, brambleReach: 0.8, brambleHurt: 0.05, brambleTick: 0.5, gap: 0.35,
     lead: { most: 7.5, smooth: 0.25, inside: 2, turnMost: 1.5 },

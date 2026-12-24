@@ -9,7 +9,9 @@ import { OUT } from '../paths.mjs';
 import { habitsRead } from '../bossHabitsRead.mjs';
 
 const HEROES = ['warrior', 'mage', 'ranger'];
-const BOSSES = ['colossus', 'thornheart'];
+const BOSSES = ['colossus', 'thornheart', 'cantor', 'twinslab', 'stag', 'rootmother', 'deepstone'];
+/** the bosses the canary meets: those whose slam it warns of too late */
+const CANARY_BOSSES = ['colossus', 'thornheart'];
 /** the seconds a habit meets a boss for, and how many times each */
 const SECONDS = 60;
 const TIMES = 2;
@@ -31,24 +33,25 @@ function readsOf(given) {
 /** Every job: each boss met by each hero in each habit, `times` times. */
 function jobsOf(options, fights) {
   const heroes = options.classes ?? HEROES;
-  const bosses = fights.habitBosses().filter(({ boss }) => (options.bosses ?? BOSSES).includes(boss));
+  const met = options.bosses ?? (options.canary ? CANARY_BOSSES : BOSSES);
+  const bosses = fights.habitBosses().filter(({ boss }) => met.includes(boss));
   const reads = readsOf(options.set);
   const warns = options.canary ? NO_WARNING : undefined;
-  return bosses.flatMap(({ boss, biome }) => fights.HABITS.flatMap((habit) => heroes.flatMap((hero) =>
+  return bosses.flatMap((boss) => fights.HABITS.flatMap((habit) => heroes.flatMap((hero) =>
     Array.from({ length: options.times ?? TIMES }, (_, index) => ({
-      hero, level: 'medium', reads, warns, habit: { boss, biome, habit, seconds: SECONDS, seed: 100 + index },
+      hero, level: 'medium', reads, warns, habit: { ...boss, habit, seconds: SECONDS, seed: 100 + index },
     })))));
 }
 
 /** `lab bosshabits`, run by the command line itself: the fights built for Node, no browser, no lab server. */
 export default {
-  summary: 'how the Colossus and the Thornheart meet a player\'s habits, in Node: standing still, running round '
-    + 'them, weaving, hovering at a slam\'s edge, and the two who answer what they see; the slams and bolts landed a '
-    + 'minute; fails where a habit goes unpunished or a blow can\'t be dodged (in full: commands/bosshabits.md)',
-  help: 'what the ladder\'s first bosses land on each habit of a player, and whether what they do can be dodged',
+  summary: 'how every boss meets a player\'s habits, in Node: standing still, running round '
+    + 'them, weaving, hovering at a slam\'s edge, and the two who answer what they see; the hits landed a '
+    + 'minute, by attack; fails where a habit goes unpunished or a blow can\'t be dodged (in full: commands/bosshabits.md)',
+  help: 'what each boss lands on each habit of a player, and whether what they do can be dodged',
   options: {
     classes: { kind: 'list', usage: 'a,b', choices: HEROES, help: 'the heroes walked (all three by default)' },
-    bosses: { kind: 'list', usage: 'a,b', choices: BOSSES, help: 'the bosses met (both by default)' },
+    bosses: { kind: 'list', usage: 'a,b', choices: BOSSES, help: 'the bosses met (all by default)' },
     times: { kind: 'number', usage: 'n', help: `the minutes each habit meets each boss (${TIMES} by default)` },
     workers: { kind: 'number', usage: 'n', help: `the threads the meetings are shared among (${WORKERS} at most)` },
     set: { kind: 'text', usage: 'lead=0,slamOn=0', help: 'what a boss reads of a hero changed (`BOSS_AI.reads`)' },
