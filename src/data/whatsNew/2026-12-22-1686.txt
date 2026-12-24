@@ -1,0 +1,1 @@
+Choosing skills in the training yard no longer casts them

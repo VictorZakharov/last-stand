@@ -13,11 +13,11 @@ let box: HTMLElement | null = null, shown = false, fortified: HTMLElement | null
  *  the screen never shows a second E beside a seat's or a villager's */
 let drinkOn = true, downOn = true, holdingCup = false;
 
-/** what waits for his next run, in a line ('' with nothing) */
-function boostLine(): string {
-  if (!aleBoost.waiting) return '';
+/** what waits for his next run, in its parts (the beer, what it gives, when), null with nothing */
+function boostTold(): { name: string; gives: string; when: string } | null {
+  if (!aleBoost.waiting) return null;
   const { def, gives, waves } = BREWS[aleBoost.brew];
-  return `${def.name}: ${gives} in your next run, for ${waves} waves`;
+  return { name: def.name, gives, when: `next run, ${waves} waves` };
 }
 
 screen({
@@ -38,11 +38,13 @@ screen({
   },
   frame() {
     // (his boost told while it waits for his run, in the village: the run's HUD says it from the run's start)
-    const line = G.mode === 'menu' ? boostLine() : '';
+    const boost = G.mode === 'menu' ? boostTold() : null;
+    const line = boost ? `${boost.name}|${boost.gives}|${boost.when}` : '';
     if (fortified && line !== told) {
       told = line;
-      const text = fortified.querySelector('.af-text');
-      if (text && line) text.textContent = line;
+      if (boost) {
+        for (const [part, words] of Object.entries(boost)) fortified.querySelector(`.af-${part}`)!.textContent = words;
+      }
       fortified.classList.toggle('hidden', !line);
     }
     if (!box) return;

@@ -349,3 +349,8 @@ Touch keeps main's two pills in the top left corner with a gloss (`barFrames.ts`
   the ornaments on their middles; `run`, `status`, `barsBusy`, `barsFull`, `bagBar --class warrior` and
   `barsBusyTouch` hold its fit at each screen `src/ui/AGENTS.md` lists, with `--screen 628x545@1.25` for the orbs
   alone.
+
+## By the bar
+
+- `loadoutEditor.ts`: with the skill book open over the bag's key bar (`bookOpen`), the hero casts nothing (`Player.rebinding`, set each frame by `main.ts`), and with the bag open a press on the HUD is the page's, never the world's (`elementsPressIsWorlds` in `core/input.ts`): in the training yard, where skills are cast, a click on a key to change it cast its skill too (from play: "it triggers the ability instead of clicking which ability to switch"). `npm run lab -- ui --states bookClicks` clicks a key, a skill and the ground.
+- `screens/drink/`: the waiting beer's notice is a small plate in three parts, its name, what it gives in green, when it counts (from play: "UI for beer could have a better look, and be slightly smaller"; before it, one gold line in a wide pill with an emoji mug).

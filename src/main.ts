@@ -125,7 +125,7 @@ import { builtInSlices } from './entities/models/steps';
 import { hideTooltip } from './ui/tooltip';
 import { initUIScale } from './ui/scale';
 import { releaseClickedFocus } from './ui/focus';
-import { initLoadoutEditor, markHotbar, placeBook } from './ui/loadoutEditor';
+import { bookOpen, initLoadoutEditor, markHotbar, placeBook } from './ui/loadoutEditor';
 import { initTouch, updateTouch } from './ui/touch';
 import { followClass, idOpen } from './ui/domCache';
 import { initAutoFullScreen, keyboardLockState } from './ui/autoFullScreen';
@@ -1068,14 +1068,15 @@ function beginRun(wave: number, seed: number, training = false, duel: DuelSetup 
 
 /** Whether the lobby shows the run's bottom bar this frame: in the village's yard (where alone skills are cast) with
  *  its panels out of the way (practice), or anywhere with the bag open where the bar is its skill bar (`barInBag`).
- *  Every cast is real, the bag open or not: costs and cooldowns as in a run (from play: "lets remove free casting
- *  option... all casts will always be real"). */
+ *  With the skill book open none is cast (`Player.rebinding`). Every other cast is real, the bag open or not: costs
+ *  and cooldowns as in a run (from play: "lets remove free casting option... all casts will always be real"). */
 let practising = false;
 let bagBar = false;
 function syncPractice() {
   // (the book where the key bar is: the screen turned or touch taken up moves it)
   placeBook();
   G.player.inBag = G.mode === 'menu' && panelsOpen() !== null && !heroSelectOpen();
+  G.player.rebinding = G.player.inBag && bookOpen();
   if (G.mode !== 'menu') return;
   // (the trial's fight in the Deep is practice as the yard is: its skill bar, game/trialFight.ts)
   const inPractice = inVillageYard(G.player.pos.x, G.player.pos.z) || TRIAL.on;

@@ -116,7 +116,7 @@ export async function ales(lab: Lab, options: { canary: boolean }): Promise<Repo
     await lab.until(() => !G.player.casting?.skill.def.ale, 400, `ales: ${name} never finished`);
     await lab.step(5);
     document.getElementById('perf-ask')?.classList.add('hidden');
-    const notice = document.querySelector('#ale-fortified .af-text')?.textContent ?? '';
+    const notice = document.querySelector('#ale-fortified .af-name')?.textContent ?? '';
     lines.push(`drunk ${name}: ${aleBoost.brew} waiting ${aleBoost.waiting}; notice "${notice}"`);
     if (aleBoost.brew !== brew || !aleBoost.waiting) problems.push(`${name} drunk, it isn't the beer waiting`);
     if (!notice.startsWith(name)) problems.push(`${name} drunk, the notice says "${notice}"`);
