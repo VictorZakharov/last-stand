@@ -95,6 +95,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 export const mossLook = (relief: FloorRelief): RustLook => movedByNumbers({
   shader: MOSS,
   casts: true,
+  ownMaps: true,
   maps: [noiseTable()],
   numbersUsed: 4,
   numbers(out) { reliefNumbers(out, 0, relief); },

@@ -122,6 +122,7 @@ export function dampLook(damp: Damp, amount: { value: number }, outside: Outside
   return movedByNumbers({
     shader: DAMP,
     casts: true,
+    ownMaps: true,
     maps,
     numbersUsed: AT.earth + spots * 4,
     numbers(out) {

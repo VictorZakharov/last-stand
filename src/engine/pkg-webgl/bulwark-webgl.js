@@ -1186,6 +1186,13 @@ export class Engine {
         wasm.engine_drop_texture(this.__wbg_ptr, id);
     }
     /**
+     * The light cache kept for `place` let go (`Gpu::forget_light_place`).
+     * @param {number} place
+     */
+    forget_light_place(place) {
+        wasm.engine_forget_light_place(this.__wbg_ptr, place);
+    }
+    /**
      * Where the page writes the frame's globals (`Globals` in common.wgsl).
      * @returns {number}
      */
@@ -1968,6 +1975,13 @@ export class Engine {
         wasm.engine_set_kept_flags(this.__wbg_ptr, id, flags);
     }
     /**
+     * The place's baked lights light a surface at the lower levels as their loop does (`Gpu::set_light_as_loop`).
+     * @param {boolean} on
+     */
+    set_light_as_loop(on) {
+        wasm.engine_set_light_as_loop(this.__wbg_ptr, on);
+    }
+    /**
      * One baked light that's no lamp's read by a strength of its own within its reach
      * (`Gpu::set_light_of_its_own`).
      * @param {number} x
@@ -1978,6 +1992,13 @@ export class Engine {
      */
     set_light_of_its_own(x, y, z, reach, strength) {
         wasm.engine_set_light_of_its_own(this.__wbg_ptr, x, y, z, reach, strength);
+    }
+    /**
+     * The light cache read and baked from here on is `place`'s own (`Gpu::set_light_place`).
+     * @param {number} place
+     */
+    set_light_place(place) {
+        wasm.engine_set_light_place(this.__wbg_ptr, place);
     }
     /**
      * How bright the baked lights are read, out in the open and under the shelter (`Gpu::set_light_strength`).
@@ -2023,6 +2044,15 @@ export class Engine {
      */
     set_looks_apart(on) {
         wasm.engine_set_looks_apart(this.__wbg_ptr, on);
+    }
+    /**
+     * Whether the shaders joined from now on pick their material's look by a `switch`, or by an `if` each as they do
+     * till told (`Gpu::set_looks_picked`): Apple's GPUs want the `if`s, and the page knows whose it draws on. Told
+     * before `join_shaders`.
+     * @param {boolean} on
+     */
+    set_looks_by_switch(on) {
+        wasm.engine_set_looks_by_switch(this.__wbg_ptr, on);
     }
     /**
      * What's drawn at a quarter of the screen's pixels laid over the cells it's drawn in alone, or over all of the
@@ -2780,12 +2810,16 @@ export class Legs {
         wasm.legs_hold_arms(this.__wbg_ptr, weight);
     }
     /**
+     * Where the body is steered, and how hard its feet push and brake it (`Footing`): left out, as a body moves
+     * whose game tells neither (`Footing::untold`).
      * @param {number} x
      * @param {number} z
      * @param {boolean} faces_way
+     * @param {number | null} [push]
+     * @param {number | null} [brake]
      */
-    intend(x, z, faces_way) {
-        wasm.legs_intend(this.__wbg_ptr, x, z, faces_way);
+    intend(x, z, faces_way, push, brake) {
+        wasm.legs_intend(this.__wbg_ptr, x, z, faces_way, !isLikeNone(push), isLikeNone(push) ? 0 : push, !isLikeNone(brake), isLikeNone(brake) ? 0 : brake);
     }
     /**
      * @returns {number}
@@ -4704,7 +4738,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_6930(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_6951(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -5121,8 +5155,8 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 1986, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_6902);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 1995, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_6923);
             return ret;
         },
         __wbindgen_generic_0000000000000002: function(arg0) {
@@ -5185,14 +5219,14 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_6930(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_6930(arg0, arg1, arg2, arg3);
+function __wasm_bindgen_func_elem_6951(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_6951(arg0, arg1, arg2, arg3);
 }
 
-function __wasm_bindgen_func_elem_6902(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_6923(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16) >>> 0;
-        wasm.__wasm_bindgen_func_elem_6902(retptr, arg0, arg1, arg2);
+        wasm.__wasm_bindgen_func_elem_6923(retptr, arg0, arg1, arg2);
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {

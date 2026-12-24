@@ -66,6 +66,9 @@ export interface RustLook {
   /** what it fades with, where that's seen through (core/seeThrough.ts `seeValue`): a glow or a veil over a prop
    *  fades out by its alpha as the prop dissolves, not left burning in the air */
   fades?: SeeThrough;
+  /** true when `surface_hook` samples its own base/normal/ORM maps at warped or displaced UVs, letting Bulwark
+   *  skip the default pre-hook texture reads and tangent-frame TBN math (`m.flags.x` bit 2048) */
+  ownMaps?: boolean;
 }
 
 const looks = new WeakMap<Material, RustLook>();
