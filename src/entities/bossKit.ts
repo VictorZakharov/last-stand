@@ -139,6 +139,13 @@ export function claimBeat(hitIn: number, gap: number, span = 0): boolean {
   return true;
 }
 
+/** Where simulated: the claim whose hits land from `from` on given back, as they met no one: a miss holds no other hit
+ *  off. */
+export function freeBeat(from: number): void {
+  const at = beats.findIndex((b) => b.from === from);
+  if (at >= 0) beats.splice(at, 1);
+}
+
 /** The fight's warned hits as taken (the lab's encounter check reads them). */
 export const beatTaken = (): Readonly<typeof beat> => beat;
 

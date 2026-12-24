@@ -16,6 +16,10 @@ The Ossuary Twins (`page/twins.ts`, their belt skulls `page/twinsBelt.ts`; `src/
   dragging them 2 m nearer at least; Slab struck harder past half, he alone falling, paying nothing, and Reliquary in its
   phase; Reliquary hurt with the hero far off, its mend raising the pair's life by its `heal` (10% under at most), the
   next stunned a second in raising it by under half that.
+- `haul` (`page/twinsHaul.ts`): the pair stood 5 m either side of the hero, on his chain's line, nothing but the haul
+  left to them: standing, he is hurt as the warning (0.9 s) ends; stepped 2.2 m off as the lane shows, he isn't; a
+  stun of Reliquary stops it. Its canary's chain strikes 4 m wider than its lane.
+- `haulFilm` (asked for alone): that haul on the player's screen, a clip in `out/twins/film/haul.mp4`.
 - `belt`: the pair left to fight for 52 s a hero held where he stands, both standing where they rose (out of the slam's
   and the charge's reach, so the belt and the volley are what's left): each throws its belt's 4 skulls and no more, none
   sooner than 9 s after its last nor while its last is still out; every throw's start and flight finite and its landing
@@ -46,7 +50,7 @@ The Ossuary Twins (`page/twins.ts`, their belt skulls `page/twinsBelt.ts`; `src/
   particles and the pooled light shared with every effect, left on): 0.00 ± 0.56 and 0.39 ± 0.39 ms at the lab's 1920
   by 1080 (the second with the skull's new model), -0.26 ± 2.63 at `--screen 2880x1800@2`, told from nothing at any.
   It fails a cost told from nothing over 0.5 ms.
-- `pictures` (asked for alone): nine moments, the pair from behind the hero and above.
+- `pictures` (asked for alone): ten moments, the pair from behind the hero and above.
 - `look` (asked for alone): each twin alone from four sides and its skull close up, Reliquary's casket and its
   orbiting skulls close up (`userData.casket`), its triangles as drawn at most 60k with its belt (Slab 58.1k,
   Reliquary 57.4k; before they were sculpted anew 42.2k and 43.9k: every sculpted bone simplified, `docs/agents/twins.md`), with each bone's.

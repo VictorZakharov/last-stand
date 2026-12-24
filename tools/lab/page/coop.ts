@@ -820,8 +820,9 @@ const SCENARIOS: Record<string, Scenario> = {
     host: [-14, -10],
     guest: [16, 25],
     foes: [
-      { type: 'twinslab', at: [16, 11] },
-      { type: 'twinreliquary', at: [21, 12] },
+      // (past the reach of Slab's charge, the guest brought a few metres nearer by the wall)
+      { type: 'twinslab', at: [15, 7] },
+      { type: 'twinreliquary', at: [19, 8] },
     ],
     hostInput: (frame) => {
       belt?.holdTwins(frame);

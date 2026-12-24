@@ -4,7 +4,7 @@
 import { foeAI, foeFx, foeModels } from '../foeKit';
 import { bossList } from '../models/form/lay';
 import { buildTwinReliquary, buildTwinSlab } from '../models/twins';
-import { chainSnapped, chargeRan, mendBegun, mendDone, skullsLoosed, twinFell, twinsAI, TWINS_FRAME, TWINS_MOVES } from '../twins';
+import { chainLane, chainSnapped, chargeRan, mendBegun, mendDone, skullsLoosed, twinFell, twinsAI, TWINS_FRAME, TWINS_MOVES } from '../twins';
 import { skullThrown } from '../twinSkulls';
 import { readyBeltSkulls } from '../models/beltSkull';
 import { foeFrames, foeMoves } from '../foeMoves';
@@ -15,6 +15,8 @@ declare module '../foeKit' {
     twinCharge(id: number, ox: number, oz: number, tx: number, tz: number, damage: number): void;
     /** `n` skulls from the twin `id` at (ox, oz) curving in on (tx, tz) */
     skullVolley(id: number, ox: number, oz: number, tx: number, tz: number, n: number, damage: number): void;
+    /** the Twins `id` and `other` about to haul their chain tight from (ax, az) to (bx, bz): its lane for `warn` s */
+    chainHaul(id: number, other: number, ax: number, az: number, bx: number, bz: number, warn: number): void;
     /** the Twins' chain snapping tight between (ax, az) and (bx, bz), each game's hero judged against its line */
     chainSnap(id: number, ax: number, az: number, bx: number, bz: number, damage: number): void;
     /** Reliquary `id` mending the pair over `warn` s, and done */
@@ -40,6 +42,7 @@ foeFrames({ twins: TWINS_FRAME });
 foeFx({
   twinCharge: (id, ox, oz, tx, tz, damage) => chargeRan(id, ox, oz, tx, tz, damage),
   skullVolley: (id, ox, oz, tx, tz, n, damage) => skullsLoosed(id, ox, oz, tx, tz, n, damage),
+  chainHaul: (id, other, ax, az, bx, bz, warn) => chainLane(id, other, ax, az, bx, bz, warn),
   chainSnap: (id, ax, az, bx, bz, damage) => chainSnapped(id, ax, az, bx, bz, damage),
   twinMend: (_id, _slab, warn) => mendBegun(warn),
   twinMended: (id, slab) => mendDone(id, slab),

@@ -32,6 +32,14 @@ raging 5.7 to 19.2).
   distance bursts. Its rings are noted in `DANGERS`, so an AI hero sees them as a player does.
 - **The Twins**: the slam turned to where he'll be halfway through its warning, the charge, the volley and the belt's
   skulls led by their own flight; Slab charges a hero on his way out of his slam's reach instead of slamming.
+- **The Twins as a pair**: led alone, they gained nothing on a runner (17 hits a minute before and after; 26 as a
+  pair, and with one left 15 to 30). Slab's charge fell short of him (9 m at a meeting point 10 to 12 m off): it
+  runs 12 m now and begins only where it gets there (`chargeMeets`). Reliquary walks round to his far side from Slab (`roundBehind`), and with him about to stand on the
+  chain they haul it (`haul`), striking the lane marked. Marked by a row of rings instead, 17 of 30 landed on one who walked
+  out: between two rings the mark dipped inside what the chain struck, and walking apart they snapped it at its reach before the warning's end. A bomb is thrown to where he'll be as it
+  bursts, not as it lands. A belt skull that met no one gives its turn in the fight back (`freeBeat`): the pair's hits
+  land one at a time (`claimBeat`), and the skulls that missed held the volley and the charge off for half of a
+  runner's first minute. No volley from past 18 m: from 26 it landed 13 m off him.
 - **The Stag**: its charge led by position (by `vel` it never led on a dedicated server), its breath begun on the side he
   runs to, its embers falling round where he'll be.
 - **The Guardian**: its fan's middle lane and its lights led whole (the lights' lead was cut at 8 m, well short of a

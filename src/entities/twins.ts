@@ -10,7 +10,9 @@
 //   each an arc ending where he stood), and, once Slab has stood hurt and unhit for `mend.untouched` s, a mend of the
 //   pair's life over a channel a stun or a freeze breaks (`mend`, its hit at the channel's end).
 // - **The chain**: past `chain.max` m apart it snaps tight, dragging both back together and hurting any hero within
-//   `chain.reach` of its line (`chainSnap` fx): never stand between them.
+//   `chain.reach` of its line (`chainSnap` fx): never stand between them. They work for it: Reliquary walks round to
+//   the hero's far side from Slab (`roundBehind`), and with him about to stand on the chain's line they mark its lane
+//   on the floor and haul it tight (`haul`).
 // - **At half** the one that took more of the hits collapses (`twinFall` fx: no spoils from it) and the other takes its
 //   power: faster, casting sooner, and gaining its brother's signature attack (Slab the volley, Reliquary the slam).
 //   Wearing both down evenly leaves the stronger of them, Slab or the caster, no stronger than the other.
@@ -27,7 +29,8 @@ import { TWINS } from '../data/foes/twins';
 import { DAMAGE_TYPES, hurtPlayer } from '../combat/damage';
 import { spawnProjectile } from '../combat/projectiles';
 import { burst, col, particles, smokePuff } from '../fx/particles';
-import { groundFlash, shockwave } from '../fx/effects';
+import { blowMarked, forgetDanger } from '../combat/dangers';
+import { groundFlash, laneMark, shockwave } from '../fx/effects';
 import { flash } from '../fx/lights';
 import { addShake } from '../core/renderer';
 import { sfx } from '../core/audio';
@@ -35,6 +38,7 @@ import { twinSounds } from '../core/sounds/twins';
 import { schedule } from '../core/timers';
 import { claimBeat, partnerOf, telegraphShare, telegraphTime, telegraphed } from './bossKit';
 import { bossHooks } from './bossHooks';
+import { possessed } from './possessed';
 import { fx, seek } from './enemyAI';
 import { meetHero, readHeroes } from './bossReads';
 import { beltThrow, beltThrowAt, heldByBomb, inherit, showBelt } from './twinSkulls';
@@ -46,6 +50,8 @@ import type { FoeMove, MoveAim } from './foeMoves';
 const T = TWINS;
 /** the chain's light, bone lit gold from within; Slab's slam's and charge's ember; Reliquary's skulls' cold light */
 export const CHAIN_LIGHT = 0xffd890;
+/** the hauled chain's lane: the chain's own amber (its light's gold read as a pale board on the floor) */
+const LANE = 0xd8741c;
 const EMBER = 0xffb060, COLD = 0x8fe8ff;
 /** the skulls' flight height (m) */
 const SKULL_Y = 1.3;
@@ -62,18 +68,69 @@ export function twinsAI(e: Enemy, dt: number): void {
   const p = e.target!;
   e.faceTo(p.pos.x, p.pos.z);
   const { dx, dz, dist } = e.toPlayer();
-  const lone = alone(e), pace = 1;
+  const lone = alone(e), pace = 1, partner = partnerOf(e);
+  // (hauling on the chain: straight away from its brother till it snaps)
+  if (partner && G.time < (e.brain.haulTill ?? 0)) {
+    const bx = e.pos.x - partner.pos.x, bz = e.pos.z - partner.pos.z;
+    seek(e, bx, bz, Math.hypot(bx, bz), pace);
+    return;
+  }
+  if (partner && slabOf(e) && haul(e, partner)) return;
   if (e.cd <= 0 && (slabOf(e) ? slabAttack(e, dist, lone) : reliquaryAttack(e, dist, lone))) return;
-  const partner = partnerOf(e);
   // (the chain held slack: back toward a brother drifting out of its reach)
   if (partner) {
     const bx = partner.pos.x - e.pos.x, bz = partner.pos.z - e.pos.z, apart = Math.hypot(bx, bz);
-    if (apart > T.chain.max - 3) { seek(e, bx, bz, apart, pace); return; }
+    if (apart > T.chain.max - SLACK) { seek(e, bx, bz, apart, pace); return; }
   }
   if (slabOf(e)) { if (dist > T.slam.ahead + 1) seek(e, dx, dz, dist, pace); return; }
-  // (Reliquary keeps its distance, 9 to 13 m)
+  if (partner) { roundBehind(e, p, partner); return; }
+  // (alone it keeps its distance, 9 to 13 m)
   if (dist > 13) seek(e, dx, dz, dist, pace);
   else if (dist < 9) seek(e, -dx, -dz, dist, pace * 0.7);
+}
+
+/** how far short of the chain's reach the pair turn back to each other (m) */
+const SLACK = 3;
+
+/** Reliquary's place, `flank` m off hero `p` on the far side of him from Slab (nearer as the chain allows, `least` at
+ *  the least): walked to round him, never through him, so he's kept between the two. */
+function roundBehind(e: Enemy, p: Player, slab: Enemy): void {
+  const F = T.flank, from = Math.hypot(p.pos.x - slab.pos.x, p.pos.z - slab.pos.z);
+  const keep = Math.max(F.least, Math.min(F.off, T.chain.max - SLACK - 0.5 - from));
+  const mine = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z), there = Math.atan2(p.pos.x - slab.pos.x, p.pos.z - slab.pos.z);
+  const off = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - keep;
+  const round = Math.atan2(Math.sin(there - mine), Math.cos(there - mine));
+  if (Math.abs(off) < 1 && Math.abs(round) < F.near) return;
+  const across = Math.max(-1, Math.min(1, round * 2)), out = Math.max(-1, Math.min(1, -off / 2));
+  const x = Math.cos(mine) * across + Math.sin(mine) * out, z = -Math.sin(mine) * across + Math.cos(mine) * out;
+  seek(e, x, z, Math.hypot(x, z));
+}
+
+/** From Slab: the pair hauling on their chain where their hero is about to stand on its line, both free to: its
+ *  lane marked on the floor for the warning while each walks straight off from the other, then snapped tight (`slabFrame`).
+ *  A step off the line clears it; a stun or a freeze of either stops it. */
+function haul(e: Enemy, r: Enemy): boolean {
+  const C = T.chain, apart = Math.hypot(r.pos.x - e.pos.x, r.pos.z - e.pos.z);
+  if (G.time < (e.brain.haulT ??= G.time + C.first) || r.action || possessed(r) || held(e) || held(r) || apart < C.from) return false;
+  const at = meetHero(e, e.target!, C.warn, T.leadMost);
+  if (offLine(at.x, at.z, e.pos.x, e.pos.z, r.pos.x, r.pos.z).off > C.reach) return false;
+  if (!claimBeat(C.warn, T.beat)) return false;
+  e.brain.haulT = G.time + C.haulEvery;
+  e.brain.haulTill = r.brain.haulTill = e.brain.snapAt = G.time + C.warn;
+  // (what it strikes is the lane it marked, wherever a prop bends their way)
+  Object.assign(e.brain, { ax: e.pos.x, az: e.pos.z, bx: r.pos.x, bz: r.pos.z });
+  fx('chainHaul', e.id, r.id, e.pos.x, e.pos.z, r.pos.x, r.pos.z, C.warn);
+  return true;
+}
+/** whether a twin can't haul: stunned or frozen */
+const held = (e: Enemy): boolean => e.dazed > 0 || e.frozen > 0;
+
+/** How far (x, z) is off the line from (ax, az) to (bx, bz), and the line's point nearest it. */
+function offLine(x: number, z: number, ax: number, az: number, bx: number, bz: number): { off: number; cx: number; cz: number } {
+  const lx = bx - ax, lz = bz - az, len2 = lx * lx + lz * lz || 1;
+  const k = Math.max(0, Math.min(1, ((x - ax) * lx + (z - az) * lz) / len2));
+  const cx = ax + lx * k, cz = az + lz * k;
+  return { off: Math.hypot(x - cx, z - cz), cx, cz };
 }
 
 /** A warned attack `name` begun if its hit has its turn in the fight (`claimBeat`), its cooldown set after it. */
@@ -90,15 +147,15 @@ function slabAttack(e: Enemy, dist: number, lone: boolean): boolean {
   if (dist < SLAM_REACH && !(charges && dist > CHARGE_FROM && farAsItLands(e, p) > SLAM_REACH)) return slam(e);
   if (beltThrow(e, dist)) return true;
   e.brain.chargeT ??= 0;
-  if (dist < T.charge.reach + 1 && G.time >= e.brain.chargeT) {
+  const at = chargeMeets(e, p);
+  if (G.time >= e.brain.chargeT && Math.hypot(at.x - e.pos.x, at.z - e.pos.z) < T.charge.reach + 0.5) {
     if (begin(e, 'charge', e.def.cooldown * 0.8) === null) return true;
     e.brain.chargeT = G.time + CHARGE_EVERY;
-    const at = meetHero(e, p, e.def.bossKit!.attacks!.charge.warn + dist / T.charge.speed, T.leadMost);
     charge(e, at.x, at.z);
     return true;
   }
   // (alone, his brother's skulls at a hero out of reach)
-  if (lone && dist > 7) return volley(e);
+  if (lone && dist > 7 && dist < T.volley.reach) return volley(e);
   return false;
 }
 
@@ -108,8 +165,17 @@ function reliquaryAttack(e: Enemy, dist: number, lone: boolean): boolean {
   // (alone, his brother's slab brought down on a hero who comes close)
   if (lone && dist < T.slam.ahead + T.slam.radius) return slam(e);
   if (beltThrow(e, dist)) return true;
-  if (dist < 22) return volley(e);
+  if (dist < T.volley.reach) return volley(e);
   return false;
+}
+
+/** Where a charge begun now meets hero `p`: his place as its rush gets there (it runs `charge.reach` m at most: at one
+ *  it can't reach there it ended short of him). */
+function chargeMeets(e: Enemy, p: Player): { x: number; z: number } {
+  const warn = e.def.bossKit!.attacks!.charge.warn;
+  let at: { x: number; z: number } = p.pos;
+  for (let i = 0; i < 2; i++) at = meetHero(e, p, warn + Math.hypot(at.x - e.pos.x, at.z - e.pos.z) / T.charge.speed, T.leadMost);
+  return at;
 }
 
 /** how far off a hero the slam's ring reaches, and the least a charge is worth (m) */
@@ -150,7 +216,11 @@ function charge(e: Enemy, ax: number, az: number): void {
   const ox = e.pos.x, oz = e.pos.z;
   const way = Math.atan2(ax - ox, az - oz), reach = Math.min(T.charge.reach, Math.max(2, Math.hypot(ax - ox, az - oz) + 2));
   const tx = ox + Math.sin(way) * reach, tz = oz + Math.cos(way) * reach, warn = e.def.bossKit!.attacks!.charge.warn;
-  for (let i = 1; i <= 3; i++) fx('tele', e.id, ox + Math.sin(way) * reach * i / 3, oz + Math.cos(way) * reach * i / 3, T.charge.width, warn, EMBER);
+  const rings = Math.max(3, Math.ceil(reach / 3));
+  for (let i = 1; i <= rings; i++) {
+    const on = (reach * i) / rings;
+    fx('tele', e.id, ox + Math.sin(way) * on, oz + Math.cos(way) * on, T.charge.width, warn, EMBER);
+  }
   e.brain.cx = tx; e.brain.cz = tz; e.facing = e.targetFacing = way;
   telegraphed(e, 'charge', () => fx('twinCharge', e.id, ox, oz, tx, tz, e.damage * T.charge.hurt));
 }
@@ -169,7 +239,7 @@ function chargeStep(e: Enemy): void {
 function skullsMeet(e: Enemy, p: Player): { x: number; z: number } {
   let at: { x: number; z: number } = p.pos;
   // (their flight depends on where they're aimed: twice round is near enough)
-  for (let i = 0; i < 2; i++) at = meetHero(e, p, Math.hypot(at.x - e.pos.x, at.z - e.pos.z) / T.volley.speed, T.leadMost);
+  for (let i = 0; i < 2; i++) at = meetHero(e, p, Math.hypot(at.x - e.pos.x, at.z - e.pos.z) / T.volley.speed, T.volley.leadMost);
   return at;
 }
 
@@ -287,21 +357,30 @@ export function skullsLoosed(id: number, ox: number, oz: number, tx: number, tz:
   twinSounds.skulls();
 }
 
+/** The chain about to be hauled tight (`chainHaul` fx): its lane on the floor from (ax, az) to (bx, bz), as wide as it
+ *  strikes, over `warn` s; gone as either twin falls or is dazed. */
+export function chainLane(id: number, other: number, ax: number, az: number, bx: number, bz: number, warn: number): void {
+  const lx = bx - ax, lz = bz - az, reach = T.chain.reach;
+  const lane = laneMark(ax, az, Math.atan2(lx, lz), Math.hypot(lx, lz), reach * 2, warn, LANE);
+  const danger = blowMarked(ax, az, bx, bz, reach, warn, true);
+  const away = (): void => { lane.cancel(); forgetDanger(danger); };
+  for (const twin of [foeOf(id), foeOf(other)]) { twin?.onDeath.push(away); twin?.onDazed.push(away); }
+}
+
 /** The chain snapping tight between (ax, az) and (bx, bz) (`chainSnap` fx): each hero judged here hurt if he stands within its
  *  reach of the line between them; light and bone dust down its length. */
 export function chainSnapped(id: number, ax: number, az: number, bx: number, bz: number, damage: number): void {
-  const lx = bx - ax, lz = bz - az, len2 = lx * lx + lz * lz || 1;
+  const lx = bx - ax, lz = bz - az;
   // (a hero a bomb holds stunned is passed by: its stun is never a free hit for the chain)
   for (const p of grounded()) {
     if (heldByBomb(p)) continue;
-    const k = Math.max(0, Math.min(1, ((p.pos.x - ax) * lx + (p.pos.z - az) * lz) / len2));
-    const cx = ax + lx * k, cz = az + lz * k;
-    if (Math.hypot(p.pos.x - cx, p.pos.z - cz) < T.chain.reach + p.radius) {
+    const { off, cx, cz } = offLine(p.pos.x, p.pos.z, ax, az, bx, bz);
+    if (off < T.chain.reach + p.radius) {
       hurtPlayer(p, damage, 'physical', new Vec3(cx, 0, cz), { foe: foeOf(id), attack: 'chain' });
       burst(p.pos, { count: 12, color: CHAIN_LIGHT, speed: 5, life: 0.4, size: 0.25 });
     }
   }
-  const len = Math.sqrt(len2), n = Math.ceil(len / 1.2);
+  const len = Math.hypot(lx, lz), n = Math.ceil(len / 1.2);
   for (let i = 0; i <= n; i++) {
     const x = ax + (lx * i) / n, z = az + (lz * i) / n;
     burst(new Vec3(x, 1.6, z), { count: 3, color: CHAIN_LIGHT, speed: 2.5, life: 0.45, size: 0.2 });
@@ -351,9 +430,16 @@ function slabFrame(e: Enemy): void {
   if (!r || e.spawning > 0 || r.spawning > 0) { lay?.(null, 0); return; }
   const apart = Math.hypot(r.pos.x - e.pos.x, r.pos.z - e.pos.z);
   lay?.(_a.set(r.pos.x, 0, r.pos.z), Math.min(1, apart / T.chain.max));
-  if (e.net || apart <= T.chain.max || G.time < (e.brain.snapT ?? 0)) return;
+  if (e.net) return;
+  if (e.brain.snapAt && (held(e) || held(r))) e.brain.snapAt = e.brain.haulTill = r.brain.haulTill = 0;
+  // (its lane still marked: not before the warning's end, however far apart they've walked)
+  const hauling = (e.brain.snapAt ?? 0) > 0, hauled = hauling && G.time >= e.brain.snapAt;
+  if (hauling && !hauled) return;
+  if (!hauled && (apart <= T.chain.max || G.time < (e.brain.snapT ?? 0))) return;
+  e.brain.snapAt = 0;
   e.brain.snapT = G.time + T.chain.every;
-  fx('chainSnap', e.id, e.pos.x, e.pos.z, r.pos.x, r.pos.z, e.damage * T.chain.hurt);
+  const b = e.brain, [ax, az, bx, bz] = hauled ? [b.ax, b.az, b.bx, b.bz] : [e.pos.x, e.pos.z, r.pos.x, r.pos.z];
+  fx('chainSnap', e.id, ax, az, bx, bz, e.damage * T.chain.hurt);
   // (both dragged back together, a share of the way each: a knock's travel is a sixth of its speed)
   const pull = apart * T.chain.drag * 0.5 * 6, ux = (r.pos.x - e.pos.x) / apart, uz = (r.pos.z - e.pos.z) / apart;
   e.knock.x += ux * pull; e.knock.z += uz * pull;
@@ -428,7 +514,7 @@ const volleyMove = (mine: boolean): FoeMove => ({
   go: (e, aim) => volleyAt(e, aimed(aim)),
 });
 const slabCharge: FoeMove = {
-  name: 'Shoulder Charge', about: 'Ring a line the way you aim, then rush along it up to 9 m, battering any hero you meet.',
+  name: 'Shoulder Charge', about: 'Ring a line the way you aim, then rush along it up to 12 m, battering any hero you meet.',
   every: () => CHARGE_EVERY,
   can: slabOf,
   go(e, aim) {

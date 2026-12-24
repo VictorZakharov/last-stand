@@ -39,7 +39,7 @@ import { addShake } from '../core/renderer';
 import { twinSounds } from '../core/sounds/twins';
 import { groundHeight } from '../world/ground';
 import { meetHero } from './bossReads';
-import { claimBeat, telegraphShare, telegraphTime, telegraphed } from './bossKit';
+import { claimBeat, freeBeat, telegraphShare, telegraphTime, telegraphed } from './bossKit';
 import { fx } from './enemyAI';
 import { BELT_K, beltSkullMesh, SKULL_LIGHT, skullRest, type SkullKind } from './models/beltSkull';
 import type { Enemy } from './enemy';
@@ -122,7 +122,12 @@ export function beltThrow(e: Enemy, dist: number): boolean {
   b.beltT ??= G.time + TWINS.belt.first;
   if (!kind || G.time < b.beltT || G.time < beltOf(e).out) return false;
   if (dist < TWINS.belt.reach[0] || dist > TWINS.belt.reach[1]) return false;
-  return throwSkull(e, kind, dist, () => e.target && meetHero(e, e.target, skullFlight(dist), TWINS.leadMost));
+  // (a bomb where he'll be as it bursts, not as it lands: its fuse is longer than its flight)
+  const spot = (release: number): { x: number; z: number } | null => e.target && (kind === 'bomb'
+    ? meetHero(e, e.target, release + skullFlight(dist) + TWINS.bomb.fuse, TWINS.bomb.leadMost)
+    : meetHero(e, e.target, release + skullFlight(dist), TWINS.leadMost));
+  const to = spot(telegraphTime(e, kind) * telegraphShare(e, kind)!)!;
+  return throwSkull(e, kind, Math.hypot(to.x - e.pos.x, to.z - e.pos.z), () => spot(0));
 }
 
 /**
@@ -145,6 +150,7 @@ function throwSkull(e: Enemy, kind: SkullKind, dist: number, at: () => { x: numb
   const lands = release + skullFlight(dist) + (kind === 'bomb' ? TWINS.bomb.fuse : 0);
   // (a bomb's blast claims the fight's beat through the stun it gives: no other warned hit lands on a held hero)
   if (!claimBeat(lands, TWINS.beat, kind === 'bomb' ? TWINS.bomb.stun : 0)) return false;
+  e.brain.skullBeat = G.time + lands;
   e.brain.beltT = G.time + TWINS.belt.every;
   e.cd = e.def.cooldown;
   telegraphed(e, kind, () => {
@@ -157,6 +163,17 @@ function throwSkull(e: Enemy, kind: SkullKind, dist: number, at: () => { x: numb
     fx('beltSkull', e.id, SKULL_KINDS.indexOf(kind), from.x, from.y, from.z, p.x, p.z, skullFlight(d), damage);
   });
   return true;
+}
+
+/** how far outside a belt skull's reach every hero must be for it to have met no one (m): a partner's own game judges
+ *  him, a little apart from where he stands here */
+const CLEAR_MISS = 1.5;
+/** Where simulated, as `foe`'s belt skull lands (a bomb: bursts) at (x, z): its turn in the fight given back if no hero
+ *  is near its reach. Kept, a bomb that met no one held the pair's other attacks off for 4.4 s. */
+function freeIfMissed(foe: Enemy | null, x: number, z: number, radius: number): void {
+  if (!foe || foe.net) return;
+  const near = G.players.some((p) => p.active && Math.hypot(p.pos.x - x, p.pos.z - z) < radius + p.radius + CLEAR_MISS);
+  if (!near) freeBeat(foe.brain.skullBeat);
 }
 
 const _hand = new Vec3();
@@ -209,7 +226,10 @@ export function skullThrown(id: number, kind: number, ox: number, oy: number, oz
     thrown.landed = { x: tx, z: tz, t: G.time };
     layDown(skull, tx, tz);
     if (what === 'bomb') bombLies(thrown, foe, damage, mark);
-    else poisonCloud(thrown, foe, damage, mark);
+    else {
+      poisonCloud(thrown, foe, damage, mark);
+      freeIfMissed(foe, tx, tz, radius);
+    }
   });
   twinSounds.skullThrow();
 }
@@ -371,6 +391,7 @@ function bombBursts(thrown: SkullThrown, foe: Enemy | null, damage: number): voi
   const { x, z } = thrown.landed!, b = TWINS.bomb, light = SKULL_LIGHT.bomb;
   const at = new Vec3(x, groundHeight(x, z), z);
   thrown.blast = { t: G.time };
+  freeIfMissed(foe, x, z, b.radius);
   thrown.gone = G.time;
   G.scene.remove(thrown.skull);
   thrown.skull.userData.lying = false;
