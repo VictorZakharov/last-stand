@@ -21,6 +21,8 @@ import { hallStone } from '../engine/looks/hallStone';
 import { dressHallFront } from './hallFront';
 import { aisleShaft, bannerBays, daisInlay } from './hallInterior';
 import { hallRunner } from './hallRunner';
+import { onTheMove, standsElsewhere } from './behindWalls';
+import { showHoard } from './hoardShown';
 import { villageSkyMaterial } from './skyNodes';
 import {
   AdditiveBlending, Attribute, BackSide, Box3, boundsOf, CanvasTexture, CatmullRom3, Color, DoubleSide, Euler, floats, Geometry,
@@ -2194,6 +2196,7 @@ function chestHoard(chest: Node, M: Mats, w: number, d: number, h: number): void
   bar.dispose();
   const raised = (y: number, full: number): number => CHEST_FLOOR + (y - CHEST_FLOOR) * full;
   g.userData.show = (full: number, open: number): void => {
+    showHoard(g, open > 0 && full > 0);
     g.scale.setScalar(full > 0 ? 1 : NOTHING);
     // (settled under the shut lid only as far as it would stand through the wood: its goblet and top coins stood out)
     const top = raised(HOARD_TOP, full);
@@ -2238,7 +2241,7 @@ function chestHoard(chest: Node, M: Mats, w: number, d: number, h: number): void
 interface ChestRig { shown: boolean; near: boolean; full: number; update(dt: number): void }
 function chestRig(lid: Node, hoard = 'chest-hoard'): ChestRig {
   const pile = lid.parent!.getObjectByName(hoard)!;
-  let lidOpen = 0, hoardFull = 1, hoardDrawn = { full: -1, open: -1 };
+  let lidOpen = 0, hoardFull = 1, hoardDrawn = { full: -1, open: -1 }, told = false;
   const rig: ChestRig = {
     shown: false, near: false, full: 1,
     update(dt) {
@@ -2253,6 +2256,11 @@ function chestRig(lid: Node, hoard = 'chest-hoard'): ChestRig {
       if (hoardFull !== hoardDrawn.full || lidOpen !== hoardDrawn.open) {
         (pile.userData.show as (full: number, open: number) => void)(hoardFull, lidOpen);
         hoardDrawn = { full: hoardFull, open: lidOpen };
+      }
+      // (drawn whatever stands before it till it's shut again: what a building hides is read off it lying shut)
+      if (told !== lidOpen > 0) {
+        told = lidOpen > 0;
+        (told ? onTheMove : standsElsewhere)(lid.parent!);
       }
     },
   };

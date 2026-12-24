@@ -65,16 +65,37 @@ export function countedFrame(lab: Lab): Counted {
   return { canvas, draws: stats.draws, triangles: stats.triangles };
 }
 
+/** Whether the light of the pixel at `at` moved between `a` and `b`. */
+function movedAt(a: Canvas, b: Canvas, at: number): boolean {
+  const red = Math.abs(a.pixels[at] - b.pixels[at]);
+  const green = Math.abs(a.pixels[at + 1] - b.pixels[at + 1]);
+  const blue = Math.abs(a.pixels[at + 2] - b.pixels[at + 2]);
+  return Math.max(red, green, blue) > SAME;
+}
+
 /** The share of the pixels whose light moved between `a` and `b`. */
 export function changedShare(a: Canvas, b: Canvas): number {
   let changed = 0;
-  for (let at = 0; at < a.pixels.length; at += 4) {
-    const red = Math.abs(a.pixels[at] - b.pixels[at]);
-    const green = Math.abs(a.pixels[at + 1] - b.pixels[at + 1]);
-    const blue = Math.abs(a.pixels[at + 2] - b.pixels[at + 2]);
-    if (Math.max(red, green, blue) > SAME) changed++;
-  }
+  for (let at = 0; at < a.pixels.length; at += 4) if (movedAt(a, b, at)) changed++;
   return changed / (a.pixels.length / 4);
+}
+
+/** The share of the pixels whose light in both `one` and `again` is another than in `other`, drawn between them, and
+ *  the box round them (pixels, from the canvas's first row). */
+export function changedInBoth(one: Canvas, other: Canvas, again: Canvas): { share: number; where: string } {
+  let changed = 0;
+  let left = Infinity, right = -1, first = Infinity, last = -1;
+  for (let at = 0; at < one.pixels.length; at += 4) {
+    if (!movedAt(one, other, at) || !movedAt(again, other, at)) continue;
+    const column = (at / 4) % one.width, row = Math.floor(at / 4 / one.width);
+    changed++;
+    left = Math.min(left, column);
+    right = Math.max(right, column);
+    first = Math.min(first, row);
+    last = Math.max(last, row);
+  }
+  const where = changed ? `columns ${left} to ${right}, rows ${first} to ${last}` : 'nowhere';
+  return { share: changed / (one.pixels.length / 4), where };
 }
 
 /** V pressed (a frame held: held every frame, each would be a press) until the view is `view`, let settle. */

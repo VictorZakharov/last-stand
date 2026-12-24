@@ -35,7 +35,7 @@ export interface Doorway {
   /** its other openings, each seen through as the doorway is (the hall's windows: from play, "make hall windows
    *  semi transparent, so they actually show what's outside behind them") */
   windows?: readonly Opening[];
-  /** what its walls hide behind them, seen from before it (`behindWalls.ts`: the Trials' ruins behind the hall) */
+  /** what its walls hide behind them, seen from outside (`behindWalls.ts`: the Trials' ruins behind the hall) */
   behind?: Behind;
 }
 

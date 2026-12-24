@@ -3,36 +3,36 @@
 // camera inside one, what stands outside is drawn only where the doorway shows it: each of the village's parts lying
 // wholly outside the building (a part holding a light or an unculled or instanced mesh gone into part by part), each
 // foe (the yard's dummies), the meadow's tiles as they're listed (`hiddenByDoorway`) and the trees' cells
-// (`hideCellsWhere`), each tested against the cone from the eye through the doorway; left out of the frame's draw,
-// drawn into the shadow maps as ever (shown again round their draw), so a shadow seen through the doorway stays. From
-// outside it's the other way round: with the camera before the doorway, the walls whole and nothing that blends
-// thinning, what lies wholly inside (the village's parts, and what stands on the floor of the scene's own: the heroes
-// on the hall's dais) is drawn only where it meets the cone from the camera through the doorway, opening inside.
+// (`hideCellsWhere`), each tested against the cone from the eye through the doorway. What's left out casts no shadow in
+// that frame, so a part or a foe goes only where its shadow neither shows through the doorway nor falls on the
+// building (in through its windows: `shadowFall.ts`). From outside it's the other way round: with the camera before the
+// doorway, the walls whole and nothing that blends thinning, what lies wholly inside (the village's parts, and what
+// stands on the floor of the scene's own: the heroes on the hall's dais) is drawn only where it meets the cone from the
+// camera through the doorway, opening inside.
 //
 // Before it was data, the hall's cull was code of its own (looking out of the hall at the square, 555 draws to 427;
 // facing the hall from the square, its room and heroes 128 of 429 draws whatever the doorway showed of them): a new
 // building walked into declares its doorway (`addDoorway`) and is culled with no code of its own, held to the frame
 // drawn whole from every stand by `lab village --only sweepWithinBudgets` (`registerCull` below).
 import {
-  Box3, boundsOf, Camera, InstancedMesh, Light, Mesh, Node, Plane, Sphere, Vec3, World,
+  Box3, boundsOf, Camera, type DirectionalLight, InstancedMesh, Light, Mesh, Node, Sphere, Vec3, World,
 } from '../engine/api/index.ts';
 import { blendedSolid } from '../core/seeThrough';
 import { hideCellsWhere, isDrawingStill } from './culling';
 import { registerCull } from './culls';
-import { collectBehind } from './behindWalls';
+import { type Behind, collectBehind, isMoving, movesTold, partsBehind, whenMoved } from './behindWalls';
+import {
+  boxThroughDoor, conesFrom, conesOut, DOORWAY_SPARE, dropCones, fromSill, seenThroughDoor, shutOpenings,
+} from './doorCones';
+import { fallOf, type ShadowFall, withShadow } from './shadowFall';
+import { hideDepths } from './underGround';
 import { G } from '../state';
-import type { Doorway, Opening } from './doorwayShape';
+import type { Doorway } from './doorwayShape';
 
 export type { Doorway, Opening } from './doorwayShape';
 
-/** how far past the doorway's own edges the cone reaches (m): the camera's matrices stand as the frame's, and a
- *  part's bounds are its box's sphere, so this is only for what moves in it (a dummy struck, the fountain's foam) */
-const DOOR_MARGIN = 0.3;
 /** a foe's sphere round its feet: how high its middle is, and its radius (m) */
 const FOE_ROUND = { up: 1, radius: 1.5 };
-/** how far from the door's face the eye must be for the cone through it to be taken (m): on its face, the cone's
- *  sides are planes through the eye and the doorway's own edges, and say nothing */
-const DOORWAY_SPARE = 0.05;
 /** how deep the village's groups are gone into for what lies wholly inside a building */
 const INSIDE_DEPTH = 2;
 
@@ -43,12 +43,13 @@ let mode: DoorCull = 'door';
 /** The cull run as `how` says from now on (the lab). */
 export function setDoorCull(how: DoorCull): void {
   mode = how;
+  shutOpenings(how === 'all');
 }
 registerCull('what doorways hide', (off) => setDoorCull(off ? 'off' : 'door'));
 
-/** How a part is culled: by its sphere, not at all (meeting the building's box, empty, or kept always), or part by
- *  part under it (it holds what's kept always beside what isn't: a brazier's light, a cottage's lit lamp). */
-type Culled = Sphere | 'never' | 'children';
+/** How a part is culled: by its sphere and its box, not at all (meeting the building's box, empty, or kept always), or
+ *  part by part under it (it holds what's kept always beside what isn't: a brazier's light, a cottage's lit lamp). */
+type Culled = { round: Sphere; box: Box3 } | 'never' | 'children';
 
 /** A doorway as the cull keeps it: how each part outside is culled, and what lies inside, found as first needed
  *  (what the village builds stands still). */
@@ -58,27 +59,32 @@ interface Kept {
   inside: { part: Node; round: Sphere }[] | null;
 }
 const doorways: Kept[] = [];
+whenMoved((part) => { for (const kept of doorways) kept.culled.delete(part); });
 
 /** `door` culled from now on, as the frame is drawn from inside its building or before it. */
 export function addDoorway(door: Doorway): void {
   doorways.push({ door, culled: new WeakMap(), inside: null });
+  if (door.behind) solids.push({ solid: door.behind, door });
 }
 
-/** a cone's four sides through an opening's edges, each facing in */
-type Cone = Plane[];
-/** the cones through each opening this frame is drawn by (the doorway's, and a window's where it has them), as many
- *  set as `conesSet` says */
-const cones: Cone[] = [];
-let conesSet = 0;
+/** what hides what's behind it: a building walked into, by its `door`, or one closed all round */
+const solids: { solid: Behind; door?: Doorway }[] = [];
+
+/** `solid` hides what stands behind it from now on: a building nothing is seen through. */
+export function addSolid(solid: Behind): void {
+  solids.push({ solid });
+}
+
 /** the parts left out of this frame's draw */
 const hidden: Node[] = [];
 /** the doorway this frame is drawn looking out through (its cone set), if one */
 let lookingOutOf: Kept | null = null;
 
-const _box = new Box3(), _eye = new Vec3(), _middle = new Vec3(), _across = new Vec3();
-const _corners = Array.from({ length: 4 }, () => new Vec3());
+/** how shadows fall this frame (none: the sky's light casts none) */
+let fall: ShadowFall | null = null;
+
+const _box = new Box3(), _shaded = new Box3(), _eye = new Vec3();
 const _foe = new Sphere();
-const _fromSill = new Vec3();
 
 /** Whether `object` itself must always be drawn: a light (hidden, the frame's lights would change and every lit
  *  program with them), or a mesh whose bounds aren't where it draws (instanced, or unculled: the meadow's tiles). */
@@ -109,26 +115,19 @@ function cullOf(kept: Kept, part: Node): Culled {
   let how = kept.culled.get(part);
   if (how !== undefined) return how;
   how = 'never';
-  if (keptAlways(part)) how = 'never';
+  if (keptAlways(part) || isMoving(part)) how = 'never';
   else if (holdsKept(part)) how = 'children';
   else {
     boundsOf(part, _box, true);
-    if (!_box.isEmpty() && !_box.intersectsBox(kept.door.box)) how = _box.getBoundingSphere(new Sphere());
+    if (!_box.isEmpty() && !_box.intersectsBox(kept.door.box)) {
+      how = { round: _box.getBoundingSphere(new Sphere()), box: _box.clone() };
+    }
     // (a group of the village's own meeting the building is gone into: the Trials' ruins reach round the hall's back
     // corners, and their cells, merged apart, were all drawn from inside it)
     else if (!_box.isEmpty() && part.userData.mergeApart) how = 'children';
   }
   kept.culled.set(part, how);
   return how;
-}
-
-/** Where `eye` stands from `door`'s sill: along the wall (its `x`), up (its `y`) and out through the doorway (its
- *  `z`, negative inside). */
-function fromSill(door: Opening, eye: Vec3): Vec3 {
-  const offset = _fromSill.copy(eye).sub(door.sill);
-  const along = offset.x * -door.out.z + offset.z * door.out.x;
-  const out = offset.x * door.out.x + offset.z * door.out.z;
-  return offset.set(along, offset.y, out);
 }
 
 /** Whether the eye stands in the doorway's opening, through the wall's thickness: walked in, the camera trails him
@@ -145,74 +144,6 @@ function eyeInside(door: Doorway, eye: Vec3): boolean {
   const room = door.room;
   const inRoom = eye.x > room.min.x && eye.x < room.max.x && eye.z > room.min.z && eye.z < room.max.z;
   return inRoom || inDoorway(door, eye);
-}
-
-/** The next cone's sides set from `eye` through `door`'s edges, each facing the opening's middle (`inward`: the eye
- *  outside, the cone opening into the building). */
-function coneFrom(door: Opening, eye: Vec3, inward = false): void {
-  if (conesSet === cones.length) cones.push(Array.from({ length: 4 }, () => new Plane()));
-  const sides = cones[conesSet++];
-  const across = _across.set(-door.out.z, 0, door.out.x).multiplyScalar(door.half + DOOR_MARGIN);
-  const low = door.sill.y - DOOR_MARGIN, top = door.sill.y + door.high + DOOR_MARGIN;
-  // (round the doorway: bottom one side, top that side, top the other, bottom the other)
-  _corners[0].copy(door.sill).sub(across).setY(low);
-  _corners[1].copy(door.sill).sub(across).setY(top);
-  _corners[2].copy(door.sill).add(across).setY(top);
-  _corners[3].copy(door.sill).add(across).setY(low);
-  _middle.copy(door.sill).addScaledVector(door.out, inward ? -1 : 1).setY(door.sill.y + door.high / 2);
-  for (let k = 0; k < 4; k++) {
-    const side = sides[k].setFromCoplanarPoints(eye, _corners[k], _corners[(k + 1) % 4]);
-    if (side.distanceToPoint(_middle) < 0) side.negate();
-  }
-}
-
-/** Whether `sphere` meets one of the cones through the building's openings. */
-function seenThroughDoor(sphere: Sphere): boolean {
-  if (mode === 'all') return false;
-  for (let k = 0; k < conesSet; k++) {
-    if (cones[k].every((side) => side.distanceToPoint(sphere.center) >= -sphere.radius)) return true;
-  }
-  return false;
-}
-
-/** The cones set from `eye` through `door`'s doorway and each window it sees out through (inside) or in through
- *  (outside, before it: `inward`). */
-function conesFrom(door: Doorway, eye: Vec3, inward: boolean): void {
-  conesSet = 0;
-  coneFrom(door, eye, inward);
-  for (const window of door.windows ?? []) {
-    const out = fromSill(window, eye).z;
-    if (inward ? out > DOORWAY_SPARE : out < -DOORWAY_SPARE) coneFrom(window, eye, inward);
-  }
-}
-
-/** The cones set from `eye` (outside, before it) through every window of `door`'s building, whichever way each
- *  faces: the ways out of it toward what's behind it. A line in by the doorway or over the walls goes on away from
- *  the eye, and out through a window, or over the walls' tops to what's higher (`behindWalls.ts`): the doorway's own
- *  cone runs on past the back wall, and taken, everything straight behind the hall read as seen through it. */
-function conesOut(door: Doorway, eye: Vec3): void {
-  conesSet = 0;
-  for (const window of door.windows ?? []) coneFrom(window, eye, fromSill(window, eye).z > DOORWAY_SPARE);
-}
-
-const _boxCorner = new Vec3();
-
-/** Whether `box` meets one of the cones through the building's openings, each side tested by the box's corner
- *  furthest along it: a flat tile's sphere, some 6 m across, met a window's cone where the tile lay below it. */
-function boxThroughDoor(box: Box3): boolean {
-  if (mode === 'all') return false;
-  for (let k = 0; k < conesSet; k++) {
-    const inside = cones[k].every((side) => {
-      _boxCorner.set(
-        side.normal.x > 0 ? box.max.x : box.min.x,
-        side.normal.y > 0 ? box.max.y : box.min.y,
-        side.normal.z > 0 ? box.max.z : box.min.z,
-      );
-      return side.distanceToPoint(_boxCorner) >= 0;
-    });
-    if (inside) return true;
-  }
-  return false;
 }
 
 /** Whether the grass `box` bounds is out of this frame's sight, the doorway it's drawn looking out through showing
@@ -260,12 +191,6 @@ function lookingIn(door: Doorway, eye: Vec3): boolean {
   return fromSill(door, eye).z > DOORWAY_SPARE && !eyeInside(door, eye);
 }
 
-/** Whether the eye at `eye` stands before `door`, outside, where its walls hide what's behind them. */
-function beforeBehind(door: Doorway, eye: Vec3): boolean {
-  if (!door.behind?.whole()) return false;
-  return fromSill(door, eye).z > DOORWAY_SPARE && !eyeInside(door, eye);
-}
-
 /** The village's parts wholly inside `door`'s building, down to its groups' groups, each with its sphere (a part
  *  holding a light never, as hidden the frame's lights would change). */
 function insideOf(door: Doorway, village: Node): { part: Node; round: Sphere }[] {
@@ -309,6 +234,14 @@ function hideInside(kept: Kept, scene: World, village: Node): void {
   }
 }
 
+/** Whether the shadow of what `box` bounds, outside `kept`'s building, falls on the building (in through its windows)
+ *  or where its doorway shows. */
+function shadesSeen(kept: Kept, box: Box3): boolean {
+  if (!fall) return false;
+  withShadow(box, fall, _shaded);
+  return _shaded.intersectsBox(kept.door.box) || boxThroughDoor(_shaded);
+}
+
 /** `parts` left out of the frame's draw where they stand outside `kept`'s building and aren't seen through its
  *  doorway. */
 function hideParts(kept: Kept, parts: readonly Node[]): void {
@@ -316,7 +249,7 @@ function hideParts(kept: Kept, parts: readonly Node[]): void {
     if (!part.visible) continue;
     const how = cullOf(kept, part);
     if (how === 'children') hideParts(kept, part.children);
-    if (how === 'never' || how === 'children' || seenThroughDoor(how)) continue;
+    if (how === 'never' || how === 'children' || seenThroughDoor(how.round) || shadesSeen(kept, how.box)) continue;
     hide(part);
   }
 }
@@ -328,7 +261,7 @@ function hideOutside(kept: Kept, village: Node): void {
     if (!foe.hasRig || !foe.obj.visible) continue;
     _foe.center.copy(foe.obj.position).y += FOE_ROUND.up;
     _foe.radius = FOE_ROUND.radius;
-    if (!seenThroughDoor(_foe)) hide(foe.obj);
+    if (!seenThroughDoor(_foe) && !shadesSeen(kept, _foe.getBoundingBox(_box))) hide(foe.obj);
   }
 }
 
@@ -337,24 +270,48 @@ function showHidden(on: boolean): void {
   for (const part of hidden) part.visible = on;
 }
 
-/** Cached occluded parts from `collectBehind` for a stationary camera: walking the village tree every frame to
- *  re-test static building boxes burned ~12 ms/s in `behindWalls.ts`. */
-const behindCache: {
-  door: Doorway | null;
-  village: Node | null;
-  count: number;
-  mode: DoorCull;
-  x: number;
-  y: number;
-  z: number;
-  parts: Node[];
-} = { door: null, village: null, count: -1, mode: 'door', x: NaN, y: NaN, z: NaN, parts: [] };
+/** What stands behind the buildings from where the eye last stood, asked again only as it moves or a building opens or
+ *  shuts: walking the village's tree every frame burned ~12 ms/s in `behindWalls.ts`. */
+const behind = {
+  /** the village read, how many parts it held, the moves told by then, and the parts */
+  village: null as Node | null, count: -1, moves: 0, parts: [] as ReturnType<typeof partsBehind>,
+  /** what it was asked for: which solids stood whole (a bit each), the cull's way, how shadows fell, and the eye */
+  asked: '', eye: new Vec3(NaN, NaN, NaN), hidden: new Set<Node>(),
+};
+
+/** Leaves out of the frame's draw what stands wholly behind a building from `eye`, outside them all. */
+function hideBehind(village: Node, eye: Vec3): void {
+  if (behind.village !== village || behind.count !== village.children.length || behind.moves !== movesTold()) {
+    behind.village = village;
+    behind.count = village.children.length;
+    behind.moves = movesTold();
+    behind.parts = partsBehind(village, holdsKept);
+    behind.asked = '';
+  }
+  let whole = 0;
+  solids.forEach(({ solid }, at) => { if (solid.whole()) whole |= 1 << at; });
+  const asked = `${mode} ${whole} ${fall ? `${fall.x},${fall.z}` : 'none'}`;
+  if (behind.asked !== asked || !behind.eye.equals(eye)) {
+    behind.asked = asked;
+    behind.eye.copy(eye);
+    behind.hidden.clear();
+    solids.forEach(({ solid, door }, at) => {
+      if (!(whole & (1 << at)) || (door && eyeInside(door, eye))) return;
+      if (door) conesOut(door, eye);
+      collectBehind(solid, eye, behind.parts, behind.hidden, { seen: door && boxThroughDoor, fall });
+    });
+  }
+  for (const part of behind.hidden) if (part.visible) hide(part);
+}
 
 /** The frame about to be drawn by `camera` culled by the first doorway it looks out of, else by the first it looks
  *  into. */
 function cullFrame(camera: Camera, scene: World, village: Node): void {
   if (!cullable(camera, village)) return;
   const eye = camera.getWorldPosition(_eye);
+  // (the canary leaves out all it may, whatever it shades)
+  fall = mode === 'all' || !culled ? null : fallOf(culled.light);
+  hideDepths(camera, eye, hide, mode === 'all');
   const out = doorways.find((kept) => lookingOut(kept.door, eye));
   if (out) {
     conesFrom(out.door, eye, false);
@@ -370,29 +327,11 @@ function cullFrame(camera: Camera, scene: World, village: Node): void {
   }
   // (what's behind a building is hidden by its walls alone: its roof opened as he sees in through its door, the
   // doorway's own cull above doesn't run)
-  const behind = doorways.find((kept) => beforeBehind(kept.door, eye));
-  if (!behind?.door.behind) return;
-  if (behindCache.door !== behind.door || behindCache.village !== village
-    || behindCache.count !== village.children.length || behindCache.mode !== mode
-    || behindCache.x !== eye.x || behindCache.y !== eye.y || behindCache.z !== eye.z) {
-    conesOut(behind.door, eye);
-    collectBehind(behind.door.behind, eye, village, behindCache.parts, boxThroughDoor, holdsKept);
-    behindCache.door = behind.door;
-    behindCache.village = village;
-    behindCache.count = village.children.length;
-    behindCache.mode = mode;
-    behindCache.x = eye.x;
-    behindCache.y = eye.y;
-    behindCache.z = eye.z;
-  }
-  for (let i = 0; i < behindCache.parts.length; i++) {
-    const part = behindCache.parts[i];
-    if (part.visible) hide(part);
-  }
+  hideBehind(village, eye);
 }
 
-/** the scene and the village the doorways cull (`cullByDoorways`) */
-let culled: { scene: World; village: Node } | null = null;
+/** the scene and the village the doorways cull, and the light whose shadows they keep (`cullByDoorways`) */
+let culled: { scene: World; village: Node; light: DirectionalLight } | null = null;
 
 /**
  * The frame the Rust engine is about to draw by `camera` culled by the doorways, and what to call once it's drawn
@@ -407,14 +346,14 @@ export function cullForEngine(camera: Camera): () => void {
     showHidden(true);
     hidden.length = 0;
     lookingOutOf = null;
-    conesSet = 0;
+    dropCones();
   };
 }
 
 /** Culls `village`'s parts, the foes and what stands in a building of the scene's own by every doorway added
  *  (`addDoorway`) as `scene` is drawn: by the engine round its frame (`cullForEngine`), and the culled cells by the
- *  doorway too. */
-export function cullByDoorways(scene: World, village: Node): void {
+ *  doorway too. `light` is the sky's: what's left out casts nothing, so what it would shade in sight is kept. */
+export function cullByDoorways(scene: World, village: Node, light: DirectionalLight): void {
   hideCellsWhere(cellHiddenByDoor);
-  culled = { scene, village };
+  culled = { scene, village, light };
 }

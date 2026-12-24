@@ -14,7 +14,7 @@
 // the key turns they wake, as the cutscene has them (`RUINS_WAKE`), and stay awake after.
 // Built with the village's other places by world/places.ts.
 import { Mesh, Node, Vec3, type Geometry, type Material } from '../../engine/api/index.ts';
-import { alongPath, BACK_PATHS, CRACK, RUINS_BARE } from '../../data/sunkenTrials';
+import { alongPath, BACK_PATHS, CRACK, RUINS_BARE, stairHole } from '../../data/sunkenTrials';
 import { G } from '../../state';
 import { wornBox } from '../trials/worn';
 import { trialColumn } from '../trials/columns';
@@ -35,7 +35,10 @@ import { AHEAD } from '../../engine/pipelinesAside';
 import { mulberry, TAU } from '../../util';
 import type { PlaceKit } from '../placeKit';
 import { isSolid } from '../trials/settle';
+import { onTheMove, standsElsewhere } from '../behindWalls';
 import { drawnAtHeight, piece, standing, type Standing } from '../solids';
+import type { MergeDeep } from '../stillMerge';
+import { lieUnder, STAIR_DEPTHS } from '../underGround';
 import type { Obstacle } from '../../types';
 
 /** the court of old paving before the stair, laid in half rings about its top step's middle: each ring's reach (m), how
@@ -104,6 +107,8 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   ruins.userData.mergeApart = true;
   // (in cells, so the hall of heroes hides those behind it and those beside it stay: world/behindWalls.ts)
   ruins.userData.mergeCell = RUINS_CELL;
+  // (the sunken stair's stones deep in the ground apart from those over them: left out where the ground hides them)
+  ruins.userData.mergeDeep = { under: STAIR_DEPTHS, made: lieUnder(stairHole()) } satisfies MergeDeep;
   scene.add(ruins);
   /** what `add` lays its stones into: the ruins, or the piece `laid` is laying */
   let into: Node = ruins;
@@ -153,6 +158,8 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
     }
   }
   let blocked = true;
+  /** how the stair's loose stones lie, as the culls were last told */
+  let told: 'asleep' | 'waking' | 'awake' = 'asleep';
   for (const side of [-1, 1]) {
     for (let down = 0.2; down < -STAIR_BACK + STAIR.wall; down += 0.8) {
       const [x, z] = fromStair(side * (STAIR.half + STAIR.wall / 2), -down);
@@ -198,7 +205,8 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   kit.updaters.push((dt, t) => {
     handOver();
     RUINS_WAKE.tick?.(dt);
-    const look = RUINS_WAKE.look ?? (RUINS_WAKE.isOpen() ? awake : asleep), life = look.life;
+    const lies = RUINS_WAKE.look ? 'waking' : RUINS_WAKE.isOpen() ? 'awake' : 'asleep';
+    const look = RUINS_WAKE.look ?? (lies === 'awake' ? awake : asleep), life = look.life;
     const closed = look.rubble < 1;
     if (closed !== blocked) {
       if (closed) obstacles.push(...sealed);
@@ -220,6 +228,8 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
         return Math.hypot(_lamp.x - headX, _lamp.z - headZ);
       };
       lampOrder = [...stair.glass, ...lamps].sort((a, b) => far(a) - far(b));
+      // (the lit glass named for a harness: `lab ruinswake` reads which glass shows)
+      for (const glass of lampOrder) glass.userData.lit = M.lantern;
       RUINS_WAKE.lamps = lampOrder;
     }
     const litCount = Math.round(look.lanterns * lampOrder.length);
@@ -230,6 +240,13 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
     // (the rubble floated off the landing, out over the walls to rest beside and behind the stair, the nearest the door
     // first: round 26; its motes and dust are game/ruinsWake.ts's)
     moveAside(stair.rubbleAside, look.rubble);
+    // (what a building hides is read from where it lies, world/behindWalls.ts: the rubble, the gate's stones and the
+    // door's leaves drawn whatever stands before them while they move, and read again as they lie still elsewhere)
+    if (lies !== told) {
+      told = lies;
+      if (lies === 'waking') onTheMove(stair.node);
+      else standsElsewhere(stair.node);
+    }
     // (asleep, the ruins stand in a gloom as he nears them: the frame's light eased down, back as they wake)
     const him = G.player?.pos;
     if (him && !RUINS_WAKE.look && life < 0.5) {

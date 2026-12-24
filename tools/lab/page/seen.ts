@@ -70,6 +70,21 @@ export class Seen {
     return shown;
   }
 
+  /** The pixels each mesh shows, those showing one at least. */
+  pixelsByMesh(): Map<Mesh, number> {
+    const byRow = new Map<number, number>();
+    for (let at = 1; at < this.told.length; at += 2) {
+      const row = Math.abs(this.told[at]);
+      if (row) byRow.set(row, (byRow.get(row) ?? 0) + 1);
+    }
+    const pixels = new Map<Mesh, number>();
+    for (const [row, count] of byRow) {
+      const mesh = this.meshes.get(row - 1);
+      if (mesh) pixels.set(mesh, (pixels.get(mesh) ?? 0) + count);
+    }
+    return pixels;
+  }
+
   /** The share of the frame showing something nearer than `depth` (m). */
   nearerThan(depth: number): number {
     let nearer = 0;
@@ -89,7 +104,7 @@ export function saidOf(pixel: SeenPixel | null): string {
 }
 
 /** The scene's meshes by the engine's id of their geometry. */
-function meshesById(): Map<number, Mesh[]> {
+export function meshesById(): Map<number, Mesh[]> {
   const found = new Map<number, Mesh[]>();
   G.scene.traverse((node) => {
     const mesh = node as Mesh;

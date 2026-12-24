@@ -23,11 +23,16 @@ place, never at the end.
   from that merge. It goes into the chest's room (`goInto`), reads the lid at the door, at the chest's stand and at
   the door again, and goes out; its canary keeps him at the door. With the lid shut it reads the hoard's coins off
   the engine's frame (its triangles with the coins against without them, the sun's map drawn every frame): none
-  may be drawn, and all 56,448 were, wherever the chest was in view. The engine took a draw range of none for
+  may be drawn (the whole hoard is left out since, `world/hoardShown.ts`, so it shows the hoard to count them
+  whole), and all 56,448 were, wherever the chest was in view. The engine took a draw range of none for
   the whole geometry, and wrote a mesh's range again only when something else of it changed (`src/engine/draws.ts`,
   `chestHoard`'s `redraw`). It showed as the sweep reading the Homestead's rooms 56,256 triangles apart by what
   ran before it. A reading that moves by one exact number between runs is one thing drawn or not: name it.
 - `villageClickWalk.ts`: a spot it clicks keeps 2 m from every object out of doors (`OFF_OBJECTS`), and off the panels the engine draws on its canvas (`overPanels`, which the page's own lookup takes for the canvas): with the training yard made larger, the first open way round the square was 0.6 m from the ghost by the yard's gate, and a click there walked him to the ghost, 1.3 m short of it; with the bag open that way's spot lay under the bag's panel and walked him nowhere.
+- `villageCullBoxes.ts`: the canary reads every box before it moves its stone: read after, the box was where the
+  stone had been moved to, and it was "caught" by the chest's hoard alone. It asks for that stone by itself now.
+  Where the stone lies is read once the ruins sleep: in the suite a check before it had left them awake, and it read
+  as never moving.
 - `villageCurbsShown.ts`: every frame is drawn at one moment, never stepped between (`drawFrame` draws without the
   game's clock moving): stepped 15 frames between the reads, the clouds' shadows, the grass and the water moved 0.7
   Mpx of the frame from above, and the curbs read 81% off with every one of them drawn.
@@ -121,6 +126,10 @@ place, never at the end.
   kept from both, pixel by pixel. Toggled for each side of each lamp and read a frame after, every toggle baked the
   cache again, a bake done cleared every lamp's maps, drawn again a lamp a frame, and lamps 2 to 9 read 0.0% (on main
   from the paced bake, 6d77b1fa1, to #1637).
+- `villageLowSun.ts`: the frame can change once on its own while a stand is read (0.0116% on the ninth of twelve
+  frames before the forest's way out) and stays changed whether the culls are on or off. Read just before and just after
+  it, the culled and the whole frame differed with no part of the culls to blame. A moment that differs is read culled
+  once more after its whole frame (`readMoment` in `villageSweep.ts`): the change must go away and come back with them.
 - `villageMinimap.ts`: the houses read upright are those the minimap marks (`MARKED`: each walked into from the
   village), not every room: a room within another's (the living room, behind the house of records) has no mark of
   its own, and looked for at its own cottage it read "home (no gold at 104.7, 138.7)" on main from the day the
@@ -153,7 +162,20 @@ place, never at the end.
   sun's map has gone 4 frames undrawn whole (`untilMapKept`, 150 at most): a caster joins the kept map after 30
   frames standing (Bulwark's `STILL_AFTER`), so what comes a piece a frame after he's stood draws it whole as each
   piece's 30th frame comes, and after the sweep's switches of level the lent 4080's suite read it whole on 3 of 4.
+- `villageSweep.ts`, `drawnUnseen.ts`, `seen.ts`: `--census 3,8,t15` stands on each of those stands again and lists
+  its drawn meshes that show no pixel, the heaviest first, and the heaviest that show. The meshes are drawn each in a
+  colour of its own (`seen.ts`), so glows and particles count as none. "Out of the view" says a mesh's box is wholly
+  past the view's edge, drawn as the engine culls by the sphere round it. A run with `--census` judges nothing: its
+  exit 0 was once read as the budgets holding.
 - `villageSweep.ts`, `villageBudgets.ts`: the culled frame is read first and the whole one right after it in the same moment, and the second reads fewer materials and programs switched (a cottage's 158 and 76 against 135 and 49), as what the first frame of a moment draws (most likely the shadow maps) isn't drawn again: the budgets are the culled frame's alone. The draws are the game's camera's alone (`countedFrame`) and agree. Square facing 0 reads 235 draws at midnight against 187 at noon at High in every boot read (187 both at Very low); its cause wasn't looked into. The canary's plant (the hall culling all it may) is set again before the moment's second culled frame: letting the culls run again sets the hall's back to the doorway, and the canary's moments never stood still. Every stand was read again on 2026-12-07 on main with the village grown (#1265) and the stash's coins fixed, each budget the largest of three runs (this PC alone, the lent 4080 alone and in the suite): 20 stands had none (the living room's and its cottage's, #1076), the house of records, the library and the shop had grown past theirs (20 budgets raised past their slack), and 119 stood more than 15% over what's read (the tavern's 304 draws read 161 to 166). Very low's draws were read again with the lettering drawn a second time at the screen's pixels (`sharpDrawn`, a draw a lettered face in view): 84 of its 100 stands draw 1 to 21 more, High's none. A budget well over its reading holds nothing: `villageSweep.ts` says each that is ("well under"), which is the line to act on. The shop is stocked for one held day (`SHOP_DAY`): by the browser's, the merchant's room went from 441 to 488 thousand triangles at midnight UTC, over its budget with nothing changed.
+- `villageSweep.ts`: two frames culled alike differ by up to 0.0012% (each reading says so), as much as the culls
+  seem to change, and one stand once read 0.0022% (Very low from above before cottage 4, 0 to 0.0006% in the four runs
+  before), over the 0.002% a cull may change. Past that a third frame is drawn,
+  culled again, and only the pixels that differ from the whole one in both culled frames count (`changedInBoth`): what
+  a cull leaves out is missing each time.
+- `villageSweep.ts`, `grassCount.ts`: the engine's count of the meadow's blades can come back as none though the meadow
+  lists some (the square from above at midnight, 2 runs in 8, 120 thousand triangles short of the rest): `fieldCounted`
+  asks again, five times at most.
 - `villageWalkways.ts`: `walkwaysWide` holds every gap a body walks between what's built to `WALKWAY` (3 m): each
   cottage's walls (its eaves left out: he walks under them), a house and its wing as one hull, the terrace, its
   stair, the hall and the yard, two by two, and each against the palisade with `FENCE_ROOM` (2.5 m). From the

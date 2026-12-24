@@ -660,8 +660,6 @@ export function* buildStairSteps(stone: StairStone): Generator<void, Stair, unde
     const hung = Math.min(tall + 0.1, 2.2), [sx, sz] = slid[Math.min(drums - 1, Math.floor((hung - 0.32) / (tall / drums)))];
     const lit = lantern(node, stone, x + sx - side * PILLAR.side / 2, hung, z + sz, -side * Math.PI / 2);
     lit.userData.noBake = lit.userData.noMerge = true;
-    // (its lit glass named for a harness: `lab ruinswake` reads which glass shows)
-    lit.userData.lit = lit.material;
     glass.push(lit);
   }
   // (the east pillar's fallen stones and the arch's lie in the court and the grass as `buildWake` lays them, lifted

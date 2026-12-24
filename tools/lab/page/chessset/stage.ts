@@ -21,6 +21,7 @@ import { fromFen } from '../../../../src/chess/rules';
 import { chessShot } from '../../../../src/ui/screens/chess/chessShot';
 import { TUNE } from '../../../../src/engine/globals';
 import { PIPELINES } from '../../../../src/engine/pipelinesAside';
+import { drawFrom, drawnNow, drawsFewer, lineShot, partOf, turnedAside, type Part } from './fewer';
 
 /** the sets, by the room whose table each is on */
 export const SETS = { tavern: 'tavern', odo: 'merchant', hollis: 'library', home: 'home', four: 'tavern' } as const;
@@ -34,6 +35,8 @@ export type ViewName = (typeof VIEWS)[number];
 const KEPT = 0.52;
 /** a frame's step (s), and the most frames waited for the pipelines */
 const FRAME_S = 1 / 60, MOST_FRAMES = 600;
+/** the moment a set is drawn at to be compared with itself (s, of the game's clock) */
+const FEWER_AT = 90;
 
 type Builder = (group: Node) => Generator<unknown, { extra?: { look?: typeof ROOM_LOOK } }, undefined>;
 const ROOMS = import.meta.glob<{ build: Builder }>('../../../../src/world/houses/*.ts');
@@ -46,6 +49,12 @@ export interface Staged {
   bloom(on: boolean): void;
   /** the table, the candle and the floor drawn or left out, their light on the board either way */
   round(on: boolean): void;
+  /** whether the tree draws a set from fewer triangles seen from afar (`fewer.ts`) */
+  drawsFewer(): boolean;
+  /** the set drawn from every triangle or from fewer, from where the game first draws it so (or, `near`, from the
+   *  seat), the view turned `aside` of a pixel: how many triangles, how wide a pixel is there, and where in the
+   *  picture the board stands */
+  fewer(few: boolean, near: boolean, aside: number): Promise<{ triangles: number; pixelMm: number; part: Part }>;
   /** the board's fittings given off light of their own, as they once were (the canary) */
   glow(): void;
 }
@@ -99,6 +108,17 @@ export async function stage(container: HTMLElement, set: SetName, position?: str
     draw: (view) => draw(typeof view === 'string' ? shotOf(view) : view),
     bloom: (on) => { TUNE.bloom = on ? 1 : 0; },
     round: (on) => room.traverse((one) => { if (one instanceof Mesh && !onBoard(one)) one.visible = on; }),
+    // (the four-player tray's pieces are its own: none of the two-player set's are shown)
+    drawsFewer: () => drawsFewer() && set !== 'four',
+    async fewer(few, near, aside) {
+      const shot = turnedAside(near ? shotOf('seat') : lineShot(table.board, shotOf('seat')), aside);
+      await draw(shot);
+      await drawFrom(!few ? 'never' : near ? 'always' : 'game');
+      // (the same frames of the same moment for each: the grade's grain and the candle's flame go by the clock)
+      G.time = FEWER_AT;
+      await draw(shot);
+      return { ...drawnNow(table.board), part: partOf(table.board) };
+    },
     glow: () => room.traverse((one) => {
       const material = one instanceof Mesh && onBoard(one) ? one.material : null;
       if (!(material instanceof LitMaterial) || material.map || !material.flatShading) return;

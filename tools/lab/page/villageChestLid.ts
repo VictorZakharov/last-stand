@@ -4,11 +4,11 @@
 // room alone, and read it shut at every stand): he's walked into its room, and the lid is read shut with him just in
 // at the door, open where he stands to use it, shut again once he's back at the door. `canary` keeps him at the door
 // at the reading where it should be open, which must be found. With the lid shut none of its hoard's coins may be
-// drawn (the game sets their draw range to none, world/village.ts `chestHoard`): read off the engine's frame, its
-// triangles with the coins against without them, where the engine drew every one of them, a range of none taken
-// for the whole geometry; `canary` has them all drawn. The chronicle's candle the same way, out of doors, read off
-// its flame ("candle should light up when I approach similar to chest opening").
-import { Mesh, Vec3 } from './sceneApi.ts';
+// drawn (the game leaves the whole hoard out, world/hoardShown.ts, and sets their draw range to none, world/village.ts
+// `chestHoard`): read off the engine's frame, its triangles with the coins against without them, where the engine drew
+// every one of them, a range of none taken for the whole geometry; `canary` has them all drawn. The chronicle's candle
+// the same way, out of doors, read off its flame ("candle should light up when I approach similar to chest opening").
+import { Mesh, type Node, Vec3 } from './sceneApi.ts';
 import type { Lab } from './lab';
 import { G } from '../../../src/state';
 import { groundHeight } from '../../../src/world/ground';
@@ -43,17 +43,18 @@ const MOST_UNDER_LID = 500;
 const COINS_WHOLE = 50000;
 const TURN = 30;
 
-/** The hoard's coins: the largest mesh of the chest's hoard. */
-function coinsMesh(): Mesh {
+/** The chest's hoard, and its coins: the largest mesh of it. */
+function hoardAndCoins(): { hoard: Node; coins: Mesh } {
   const hoard = G.scene.getObjectByName('chest-hoard');
+  if (!hoard) throw new Error('lab: village: no hoard in the chest');
   let coins: Mesh | null = null;
-  hoard?.traverse((node) => {
+  hoard.traverse((node) => {
     const mesh = node as Mesh;
     if (!mesh.isMesh || !mesh.geometry.index) return;
     if (!coins || mesh.geometry.index.count > (coins.geometry.index?.count ?? 0)) coins = mesh;
   });
-  if (!coins) throw new Error('lab: village: no hoard in the chest');
-  return coins;
+  if (!coins) throw new Error('lab: village: no coins in the chest');
+  return { hoard, coins };
 }
 
 /** `coins` drawn from `start` for `count`, and the engine told (it writes a mesh's range again only when asked). */
@@ -68,29 +69,34 @@ function trianglesNow(lab: Lab): number {
   return countedFrame(lab).triangles;
 }
 
-/** The coins' triangles in the frame as they stand, and drawn whole, from the door with the camera on the chest:
- *  the frame with them against the frame without them. `canary`: every coin drawn, as the engine drew them. */
+/** The coins' triangles in the frame as they stand, and drawn whole (their hoard shown), from the door with the camera
+ *  on the chest: the frame with them against the frame without them. `canary`: every coin drawn. */
 async function coinsDrawn(lab: Lab, chestAt: Spot, canary: boolean): Promise<{ drawn: number; whole: number }> {
   const toChest = Math.atan2(chestAt[0] - G.player.pos.x, chestAt[1] - G.player.pos.z);
   G.player.place(G.player.pos.clone(), toChest);
   faceCamera(toChest);
   await lab.step(TURN);
-  const coins = coinsMesh();
-  const { start, count } = coins.geometry.drawRange;
+  const { hoard, coins } = hoardAndCoins();
+  const { start, count } = coins.geometry.drawRange, hoardShown = hoard.visible;
   // (the sun's map drawn every frame: drawn every other, its casters' triangles are in one frame and not the next)
   const turns = RUST.tune.shadowTurns;
   RUST.tune.shadowTurns = 0;
   try {
-    if (canary) rangeOf(coins, 0, Infinity);
+    if (canary) {
+      hoard.visible = true;
+      rangeOf(coins, 0, Infinity);
+    }
     const asTheyStand = trianglesNow(lab);
     coins.visible = false;
+    const drawn = asTheyStand - trianglesNow(lab);
+    hoard.visible = true;
     const without = trianglesNow(lab);
     coins.visible = true;
     rangeOf(coins, 0, Infinity);
-    const whole = trianglesNow(lab);
-    return { drawn: asTheyStand - without, whole: whole - without };
+    return { drawn, whole: trianglesNow(lab) - without };
   } finally {
     coins.visible = true;
+    hoard.visible = hoardShown;
     rangeOf(coins, start, count);
     trianglesNow(lab);
     RUST.tune.shadowTurns = turns;

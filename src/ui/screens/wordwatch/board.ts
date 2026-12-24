@@ -215,6 +215,7 @@ function faceDown() {
 function makeBoard() {
   const group = new Node(), backs = faceDown(), deal = new Node();
   const cards: ReturnType<typeof makeCard>[] = [];
+  group.name = 'Wordwatch board';
   group.add(backs);
   const rails = new Map<string, Node>();
   function setFrame(venue: 'home' | 'tavern') {

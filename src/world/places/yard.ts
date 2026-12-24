@@ -27,6 +27,10 @@ import { BOARDS, FLAGS_AT, inCell, yardPicture } from '../yardPicture';
 /** The dressing's group's name: `lab yardlook` counts it and takes it out by it. */
 export const DRESSING = 'yard dressing';
 
+/** how wide the cells its still parts are merged in (m), each drawn only where it's in the view, and the fewest
+ *  triangles worth a cell's draw: every cell drawn apart, the yard was 31 draws for 5 */
+const DRESSING_CELL = { size: 9, least: 1500 };
+
 const OAK = 0xd8b488, PALE = 0xf6dcb0, DARK_OAK = 0x94704e, FRESH = 0xc09a64;
 /** peeled ash, on the sheet's cloth: the wooden weapons, lost against a table of the fence's dark oak */
 const ASH = 0xc4a070;
@@ -544,6 +548,10 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   const root = new Node();
   root.name = DRESSING;
   root.userData.mergeApart = true;
+  // (in cells: whole, its 19 thousand triangles went round the yard, and stood by its fence with his back to it a
+  // stand on the square drew them all)
+  root.userData.mergeCell = DRESSING_CELL.size;
+  root.userData.mergeCellLeast = DRESSING_CELL.least;
   root.position.set(YARD.x, 0, YARD.z);
   root.rotation.y = YARD.turn;
   kit.scene.add(root);

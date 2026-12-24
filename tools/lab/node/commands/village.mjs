@@ -40,11 +40,11 @@ export default {
     },
     times: { kind: 'switch', help: 'each check\'s time by the browser\'s clock, in lines after the rest' },
     census: {
-      kind: 'number',
-      usage: 'n',
-      help: 'the sweep\'s n-th stand alone (no other stand read: about a minute and a half) broken down by place, '
-        + 'the draws and triangles each takes, an unnamed place by the meshes it holds (with --only '
-        + 'sweepWithinBudgets --ab: what one side draws more of there)',
+      kind: 'text',
+      usage: 'n,tn',
+      help: 'the sweep\'s n-th stands alone (3,8; t8: from above; no other stand read: about a minute and a half) '
+        + 'broken down by place, the draws and triangles each takes, an unnamed place by the meshes it holds, and by '
+        + 'the heaviest meshes in view (with --only sweepWithinBudgets --ab: what one side draws more of there)',
     },
     since: {
       kind: 'text',

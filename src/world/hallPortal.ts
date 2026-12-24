@@ -10,6 +10,7 @@ import { Box3, Node, Vec3 } from '../engine/api/index.ts';
 import { fadedWhole, hallWallsWhole } from '../core/seeThrough';
 import { SIGHT, nearDoorAt, seesIntoRoom } from '../core/sight';
 import { HALL, TERRACE, inHall } from '../data/village';
+import { boxFaces } from './behindWalls';
 import type { Doorway } from './doorways';
 import { hallWindows } from './village';
 
@@ -22,6 +23,12 @@ function byDoorInside(): boolean {
   const from = SIGHT.uSightFrom.value;
   return inHall(from.x, from.y) && nearDoorAt(TERRACE.x, HALL.inFront) > 0;
 }
+
+/** its walls' outer faces from the ground to their tops: the Trials' ruins stand behind them */
+const HALL_WALLS = new Box3(
+  new Vec3(TERRACE.x - HALL.half, 0, HALL.wall),
+  new Vec3(TERRACE.x + HALL.half, TERRACE.high + HALL.wallHigh, HALL.door),
+);
 
 /** The hall's doorway (`cutaway`: its roof and front wall, cut away when the camera isn't under them). */
 export function hallDoorway(cutaway: readonly Node[]): Doorway {
@@ -53,12 +60,10 @@ export function hallDoorway(cutaway: readonly Node[]): Doorway {
     whole: () => cutaway.every((part) => part.visible) && !fadedWhole('hallFront') && !fadedWhole('hallRoof')
       && !seesIntoRoom(HALL_ROOM) && !byDoorInside(),
     windows: hallWindows(),
-    // (its walls' outer faces from the ground to their tops: the Trials' ruins stand behind them)
     behind: {
-      walls: new Box3(
-        new Vec3(TERRACE.x - HALL.half, 0, HALL.wall),
-        new Vec3(TERRACE.x + HALL.half, TERRACE.high + HALL.wallHigh, HALL.door),
-      ),
+      faces: boxFaces(HALL_WALLS),
+      bounds: HALL_WALLS,
+      openTop: true,
       // (its front wall shown, the second of what's cut away, and none of its walls thinning)
       whole: () => cutaway[1].visible && hallWallsWhole(),
     },

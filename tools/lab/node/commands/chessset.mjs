@@ -12,6 +12,13 @@ const PAGE = 'tools/lab/page/chessset';
 /** how much brighter (of 255) bloom must make a block of pixels for it to count as glow, and the most of a view's blocks
  *  that may, in thousandths; a block's side in pixels (the grade's film grain moves a pixel by more than that alone) */
 const GLOW = { least: 2, most: 8, block: 8 };
+/** how a set drawn from fewer triangles is judged: the parts of the board (blocks of `block` pixels a side) whose
+ *  brightness is `least` of 255 or more apart, at `most` a share of those half a pixel's sway of the view changes with
+ *  the set drawn whole (carving finer than a pixel lands otherwise on the pixels each frame he moves), and the
+ *  triangles it must give up at least (a share) */
+const FEWER = { least: 6, most: 0.6, block: 4, givesUp: 0.7 };
+/** how far the view is turned aside for a set drawn whole to be held to itself (of a pixel) */
+const SWAY = 0.5;
 /** the views the glow is read in */
 const GLOW_VIEWS = ['seat', 'white'];
 
@@ -33,7 +40,7 @@ async function serve(root) {
 }
 
 /** The brightness of each block of a PNG's pixels (`GLOW.block`), by the browser's own reading of it. */
-const lumaOf = (page, png) => page.evaluate(async ([bytes, block]) => {
+const lumaOf = (page, png, size = GLOW.block) => page.evaluate(async ([bytes, block]) => {
   const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${bytes}`)).blob());
   const canvas = new OffscreenCanvas(picture.width, picture.height), context = canvas.getContext('2d');
   context.drawImage(picture, 0, 0);
@@ -44,7 +51,7 @@ const lumaOf = (page, png) => page.evaluate(async ([bytes, block]) => {
     sums[Math.floor(y / block) * wide + Math.floor(x / block)] += data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722;
   }
   return sums.map((sum) => sum / block ** 2);
-}, [png.toString('base64'), GLOW.block]);
+}, [png.toString('base64'), size]);
 
 /** One set on a page of its own, stood and ready to draw. */
 class ChessPage {
@@ -80,6 +87,27 @@ class ChessPage {
     await this.page.evaluate(() => { window.__set.bloom(true); window.__set.round(true); });
     return (lit.filter((luma, i) => luma - plain[i] >= GLOW.least).length / lit.length) * 1000;
   }
+
+  /** The set drawn from every triangle, twice, and from fewer, from where the game first draws it so (`near`: from
+   *  the seat): the triangles of each, how many thousandths of the board's part look otherwise (and between the two
+   *  alike, `itself`), and the pictures' paths; none where the tree draws no set from fewer. */
+  async fewer(near, folder, set) {
+    if (!await this.page.evaluate(() => window.__set.drawsFewer())) return null;
+    const sides = [];
+    for (const [few, aside] of [[false, 0], [false, SWAY], [true, 0]]) {
+      const read = await this.page.evaluate((asked) => window.__set.fewer(...asked), [few, near, aside]);
+      const name = few ? 'fewer' : aside ? 'swayed' : 'every';
+      const path = join(folder, `${set}-${near ? 'seat' : 'line'}-${name}.png`);
+      // (one part for all: the swayed view's own may start a pixel over, and every pixel read as moved)
+      const clip = sides[0]?.part ?? read.part;
+      const luma = await lumaOf(this.page, await this.page.screenshot({ path, clip }), FEWER.block);
+      sides.push({ ...read, path, luma });
+    }
+    const [every, swayed, fewer] = sides;
+    const apart = (from, to) =>
+      (from.luma.filter((luma, i) => Math.abs(luma - to.luma[i]) >= FEWER.least).length / from.luma.length) * 1000;
+    return { every, fewer, share: apart(every, fewer), sway: apart(every, swayed) };
+  }
 }
 
 /** `set` drawn from a tree: its pictures' paths, and how much of it glows. */
@@ -95,23 +123,42 @@ async function drawn(browser, server, set, side, options) {
     }
     const glow = {};
     for (const view of GLOW_VIEWS) glow[view] = await chess.glow(view);
-    return { set, side, pictures, glow };
+    const fewer = await chess.fewer(options.canary === true, folder, set);
+    return { set, side, pictures, glow, fewer };
   } finally {
     await chess.context.close();
   }
 }
 
-/** Says what each set drew, and answers how many glow past the limit. */
+/** Whether a set's fewer triangles show, or give up too few. */
+const fewerWrong = ({ every, fewer, share, sway }) =>
+  share > sway * FEWER.most || fewer.triangles > every.triangles * (1 - FEWER.givesUp);
+
+/** What a set drawn from fewer triangles read, in a line. */
+function fewerLine(read) {
+  const { every, fewer, share, sway } = read;
+  const against = `${sway.toFixed(1)} whole, the view swayed ${SWAY} of a pixel`;
+  return `  from ${fewer.triangles} triangles for ${every.triangles} where a pixel is ${fewer.pixelMm.toFixed(1)} mm: `
+    + `${share.toFixed(1)} of a thousand parts of the board look otherwise (${against})`
+    + (fewerWrong(read) ? ': WRONG' : '');
+}
+
+/** Says what each set drew, and answers how many glow past the limit and how many show their fewer triangles. */
 function report(results) {
-  let failed = 0;
-  for (const { set, side, pictures, glow } of results) {
+  let failed = 0, shown = 0;
+  for (const { set, side, pictures, glow, fewer } of results) {
     const read = Object.entries(glow).map(([view, share]) => `${view} ${share.toFixed(2)}`).join(', ');
     const over = side === 'here' && Object.values(glow).some((share) => share > GLOW.most);
     if (over) failed++;
     console.log(`${set}, ${side}: glow ${read} of a thousand parts of the view${over ? `, past ${GLOW.most}` : ''}`);
+    if (fewer) {
+      if (side === 'here' && fewerWrong(fewer)) shown++;
+      console.log(fewerLine(fewer));
+      pictures.push(fewer.every.path, fewer.fewer.path);
+    }
     for (const path of pictures) console.log(`  ${relative(process.cwd(), path)}`);
   }
-  return failed;
+  return { failed, shown };
 }
 
 /** `lab chessset`, as the command line reads it and runs it (node/commands/AGENTS.md). */
@@ -130,7 +177,11 @@ export default {
     ab: { kind: 'ref', usage: '[=ref]', help: "draw another commit's sets too (origin/main), through this tree's page" },
     webgpu: { kind: 'switch', help: 'draw on WebGPU, as most players do, and not on WebGL2 (a machine with no GPU takes minutes)' },
     open: { kind: 'switch', help: 'serve the page and say its address, till Ctrl+C: 1 to 7 a view each, drag to turn, wheel to come nearer, ?set= another set' },
-    canary: { kind: 'switch', help: "light the board's jewels from within, as they once were: the glow must be caught" },
+    canary: {
+      kind: 'switch',
+      help: "light the board's jewels from within, as they once were, and draw the set from fewer triangles at the "
+        + 'seat: both must be caught',
+    },
   },
   async run(asked) {
     const options = { ...asked, views: asked.views ?? ['seat', 'top', 'white'], size: asked.size ?? { width: 1600, height: 900 } };
@@ -160,13 +211,13 @@ export default {
         // (both sides at once: each is a page of its own)
         results.push(...await Promise.all(sides.map(([side, from]) => drawn(browser, from, set, side, options))));
       }
-      const failed = report(results);
+      const { failed, shown } = report(results);
       if (options.canary) {
-        if (failed) console.log('chessset: the canary was caught');
-        else console.log('chessset: the canary was not caught');
-        return failed ? 0 : 1;
+        console.log(`chessset: the glow's canary was ${failed ? '' : 'not '}caught`);
+        console.log(`chessset: the fewer triangles' canary was ${shown ? '' : 'not '}caught`);
+        return failed && shown ? 0 : 1;
       }
-      return failed ? 1 : 0;
+      return failed + shown ? 1 : 0;
     } finally {
       await browser.close();
       for (const one of servers) await one.close();

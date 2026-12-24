@@ -87,7 +87,7 @@ function unclustered(mesh: Mesh): string {
  * The meshes in the camera's view by their triangles (an instanced mesh's, all its instances'), the heaviest
  * first, each with what keeps it from being drawn as clusters; and how many triangles nothing keeps.
  */
-export function heaviest(scene: Node, camera: Camera): string[] {
+export function heaviest(scene: Node, camera: Camera, listed = HEAVIEST): string[] {
   const view = new Frustum().setFromProjectionMatrix(
     new Mat4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   const found: { name: string; triangles: number; asks: string }[] = [];
@@ -107,7 +107,8 @@ export function heaviest(scene: Node, camera: Camera): string[] {
   found.sort((a, b) => b.triangles - a.triangles);
   const sum = (some: typeof found): number => Math.round(some.reduce((total, one) => total + one.triangles, 0));
   const free = found.filter((one) => !one.asks);
-  const rows = found.slice(0, HEAVIEST).map((one) => `    ${Math.round(one.triangles)} ${one.name}${one.asks ? ` (${one.asks})` : ''}`);
+  const rows = found.slice(0, listed)
+    .map((one) => `    ${Math.round(one.triangles)} ${one.name}${one.asks ? ` (${one.asks})` : ''}`);
   return [
     `  the meshes in view by their triangles: ${found.length} meshes, ${sum(found)} triangles; ${free.length} meshes of ${sum(free)} `
       + 'triangles could be drawn as clusters (not skinned, blended, cut out or moved by their look)',

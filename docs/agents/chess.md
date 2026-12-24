@@ -74,6 +74,14 @@ disabled. The candle stands by the a-file. The keeper skips this table.
 (the 32 separate pieces once cost 44 of the tavern's draws). `pieceApart` separates a selection for outlining.
 Keep the moving piece separate until it lands. `onPieceLanded` signals its sound.
 
+`chessFar.ts` draws a set seen from across its room from fewer triangles (109 to 178 thousand a set, 19 to 24 thousand
+then). The pieces are carved for the player sat over them, and from the door they were as many over some thousand
+pixels. Each kind of piece is simplified once in the heroes' worker (`smallIndex` in `entities/models/shadowDetail.ts`,
+off the surface by a millimetre at most), and the merged set takes an index of those over the same vertices. It swaps
+where a millimetre covers 0.35 of a pixel (`CHESS_FAR.pixels`), and never at the board, with a piece apart or in the
+hand. `lab chessset` compares
+the two just past that line.
+
 Pass `glide` for a move from the displayed position. Use the returned duration for `sfx.chessSlide`.
 `main.ts` calls `stepGlides` before the player update and the villager's screen update. Stepping in the
 room updater left the visible piece one frame ahead of the grip. Let villagers think before reaching.

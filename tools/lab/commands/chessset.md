@@ -19,6 +19,13 @@ light kept, and the share of it the bloom of the board and its pieces alone ligh
 main before the command (`2b5eba60`) the tavern's set read 104 from the seat and 136 beside the pieces, its gilt letters
 and jewels each in a halo; after, 1.
 
+From the seat's side it measures **fewer triangles** too: the set just past where the game first draws it from fewer
+(`world/chessFar.ts`), whole, whole with the view swayed half a pixel, and from fewer, cropped alike. The share of
+the board's 4 by 4 pixel blocks that look otherwise must stay under 0.6 of what the sway alone changes, and the set must
+give up 70% of its triangles or more. A fixed share of blocks failed sets no eye could tell apart, as their carving is
+finer than a pixel there. The canary draws the fewer at the seat. The four-player tray isn't measured: its pieces are
+its own.
+
 `--open` serves the page and prints its address, till Ctrl+C. `1` to `7` are the views, dragging turns, the wheel comes
 nearer, `?set=` is another set, `?fen=` another position.
 

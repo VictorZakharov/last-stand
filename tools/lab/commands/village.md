@@ -115,6 +115,16 @@ The lab switches the shadow projection for one draw, restores it and checks both
 the same frozen pose. The former `keepMoonShadow` switch had no effect on Bulwark. The canary omits the hero from
 the shadow pass alone. Use `--webgl2` to repeat the checks on the fallback renderer.
 
+`cullsUnderLowSun` (`page/villageLowSun.ts`) holds the culled frame to the whole one with the sun low, at 7:30, 9:00,
+17:00 and 18:30, over the shoulder from every stand of the sweep out of doors: what a cull leaves out casts no shadow,
+and a long one may reach into sight. A stand over the sweep's share of changed pixels names the parts whose going shows
+there, each hidden alone. The canary has the culls leave out all they may.
+
+`cullBoxesHold` (`page/villageCullBoxes.ts`) holds each part of the village to the box the culls keep for it, within
+5 cm: the Trials' ruins asleep, awake and asleep again, and the hall's chest open. Awake, the frame looking at the gate
+from the path at each side of the hall is held to the frame drawn whole. The canary moves one of the gate's stones 2 m
+and says nothing.
+
 `sunStepDrawsItsMap` (`page/villageSunStep.ts`) steps the clock a quarter hour by day and at midnight. The step
 redraws the sun's map and no static lamp faces. Watch vertex writes alongside shadow triangles on the four
 neighbouring frames. The ranger's hem updates every other frame. Counting a rewrite as a frame of stillness
