@@ -23,10 +23,11 @@ export const KEEP = { half: 8.2, out: 2.4, high: 11.5 };
 /** the keep's door: where it's used, where he stands to use it, and how he comes out of it */
 export const KEEP_DOOR = { at: [0, -15.9] as WardSpot, stand: [0, -14.9] as WardSpot, facing: 0 };
 
-/** the Wayfarer's Arch back to the village: its middle, before the lowered portcullis, facing the ward */
-export const WAY_BACK = { x: 0, z: 16.6, facing: Math.PI };
+/** the Wayfarer's Arch back to the village: its middle, against the west wall between the smithy and the sand, clear of
+ *  the gate, facing the ward */
+export const WAY_BACK = { x: -16.9, z: 2.9, facing: Math.PI / 2 };
 /** where he arrives, his back to it */
-export const ARRIVE = { x: 0, z: 14.2, facing: Math.PI };
+export const ARRIVE = { x: -14.4, z: 2.9, facing: Math.PI / 2 };
 
 /** The village's arch: on the green east of the square, facing it (rad about y: its front to -x). */
 export const VILLAGE_ARCH = { x: 13.6, z: 3, facing: -Math.PI / 2 };

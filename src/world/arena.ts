@@ -434,7 +434,7 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   /** what of a look changes with the hour: everything but its environment's map */
   function setColours(L: BiomeLook): void {
     setLookColours(lights, L);
-    moon.shadow.viewOrigin = L === villageLook
+    moon.shadow.viewOrigin = L === villageLook || (room && rooms[room]!.byHour === 'sky')
       ? skyLightDir(hour, villageShadow, moon.shadow.mapSize.x).multiplyScalar(SKY_LIGHT_FAR) : null;
   }
   show(shown);
@@ -445,6 +445,8 @@ export async function buildArena(scene: World, renderer: GameScreen) {
     /** the place shown: the village (the lobby), or the run's biome */
     get place(): PlaceId { return shown; },
     get villageDaylight(): number { return shown === 'village' ? villageDaylight(hour) : 0; },
+    /** whether it's a room under the open sky that's shown (a castle's ward), graded as the village is */
+    get roomOutdoors(): boolean { return room !== null && rooms[room]!.byHour === 'sky'; },
     get obstacles() { return room ? rooms[room]!.obstacles : active.obstacles; },
     /** what a hero sits on (a house's room's while it's shown, none while the hall is) */
     get seats(): readonly Seat[] { return hallShown ? [] : room ? rooms[room]!.seats : active.seats ?? []; },
@@ -595,7 +597,11 @@ export async function buildArena(scene: World, renderer: GameScreen) {
       // hero alone is away at a battle, where it took 0.2 to 0.3 ms of a frame with a thousand foes in it)
       if (shown === 'village' || isCoop()) for (const r of scenes) r.always?.(dt);
       if (!draw) return;
-      if (room) rooms[room]!.update(dt, t);
+      if (room) {
+        const { byHour } = rooms[room]!;
+        rooms[room]!.update(dt, t);
+        if (byHour) setColours(rooms[room]!.look);
+      }
       else if (hallShown) hall.update(dt, t); else active.update(dt, t);
       if (shown === 'village' && !hallShown && !room) {
         village.daylight(hour, villageLook);

@@ -7,6 +7,7 @@ import { hourNow } from '../../game/clock';
 import type { Obstacle } from '../../types';
 import type { Updater } from '../propKit';
 import type { BiomeLook } from '../props';
+import { hullOf } from '../hull';
 import { ROOM_LOOK, keepApart, type Room } from '../rooms';
 import { dayness } from '../villageSky';
 import { Wall } from '../wall';
@@ -54,7 +55,13 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
   const hound = buildHound(beasts, obstacles);
   keepApart(beasts);
   const wall = new Wall('village', Math.hypot(INSIDE.x + 1, INSIDE.z + 1));
-  for (const { geometry, at, name } of shell.solids) wall.addGeometry(geometry, at, false, 'wall', undefined, name);
+  // (the outer walls bound the floor; an inner one is stood round by its own outline, by its hull. What bounds the floor
+  // is read by rays from the middle of the hall, so an inner wall among it shut off all the floor it hides from there:
+  // half of each side room)
+  for (const { geometry, at, name, inner } of shell.solids) {
+    const hull = inner ? hullOf(geometry) : null;
+    wall.addGeometry(hull?.geometry ?? geometry, at, false, 'wall', hull?.planes, name);
+  }
   wall.seal();
   yield;
   const company = new Company({ group, mats, obstacles });
@@ -82,6 +89,7 @@ export function* buildKeep(group: Node): Generator<void, Room, undefined> {
   return {
     id: 'castleKeep', group, wall, obstacles, seats: [],
     get look() { return lookNow(); },
+    byHour: 'windows',
     relief: reliefOf(),
     update(dt, t) {
       for (const update of updaters) update(dt, t);

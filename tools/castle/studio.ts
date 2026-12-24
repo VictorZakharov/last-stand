@@ -10,7 +10,7 @@ import { PLAIN_GRADE } from '../../src/engine/globals';
 import { PIPELINES } from '../../src/engine/pipelinesAside';
 import { preloadHands } from '../../src/entities/models/hands';
 import { particles } from '../../src/fx/particles';
-import { holdHour } from '../../src/game/clock';
+import { holdHour, hourNow } from '../../src/game/clock';
 import { G } from '../../src/state';
 import { arenaLights, readyRoom, setLookColours } from '../../src/world/arenaRig';
 import { buildKeep } from '../../src/world/castle/keepRoom';
@@ -20,8 +20,10 @@ import { preloadFlames } from '../../src/world/fire';
 import { setRelief } from '../../src/world/ground';
 import { envMap } from '../../src/world/props';
 import type { Room } from '../../src/world/rooms';
+import { villageDaylight } from '../../src/world/villageLook';
 import { webGpuPixels } from '../lab/page/pixels';
 import { countsOf } from '../lab/page/studio';
+import { checkPlace, type Checked } from './checks';
 import { KEEP_VIEWS, VIEWS, type View } from './views';
 
 /** What the ward is asked to be: its hour, how long its day has run (s), where the hero stands, who he talks to. */
@@ -52,7 +54,8 @@ async function boot(): Promise<void> {
   await Promise.all([initRenderer(document.getElementById('game')!, false, G.scene), photosFor('bark')]);
   particles.init(G.scene);
   const arena = {
-    place: 'studio', room: INSIDE ? 'castleKeep' : 'castle', hallShown: false, villageDaylight: 1, obstacles: [],
+    place: 'village', room: INSIDE ? 'castleKeep' : 'castle', roomOutdoors: !INSIDE, hallShown: false, obstacles: [],
+    get villageDaylight() { return villageDaylight(hourNow()); },
   };
   G.arena = arena as unknown as typeof G.arena;
   G.player = { pos: { x: 0, y: 0, z: 13 } } as unknown as typeof G.player;
@@ -119,7 +122,31 @@ async function drawn(view: View, type = 'image/png'): Promise<string> {
   return canvas.toDataURL(type, 0.92);
 }
 
-const booted = boot();
+/** The place built and nothing more: what the checks read, no engine started and no one seated. */
+async function builtAlone(): Promise<Room> {
+  await photosFor('bark');
+  G.scene = new World();
+  G.camera = new PerspectiveCamera(45, 1, 0.05, 500);
+  G.player = { pos: { x: 0, y: 0, z: 13 } } as unknown as typeof G.player;
+  G.arena = { place: 'studio', room: INSIDE ? 'castleKeep' : 'castle', hallShown: false } as unknown as typeof G.arena;
+  particles.init(G.scene);
+  preloadFlames();
+  const group = new Node();
+  const steps = INSIDE ? buildKeep(group) : buildCastle(group);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  setRelief(step.value.relief);
+  holdHour(22);
+  void step.value.look;
+  return step.value;
+}
+
+/** whether the page is up for the checks alone (`?check=1`) */
+const CHECKING = new URLSearchParams(location.search).has('check');
+/** The place checked (checks.ts). */
+const check = async (): Promise<Checked> => checkPlace(await builtAlone(), INSIDE);
+
+const booted = CHECKING ? Promise.resolve() : boot();
 let ran = 0;
 
 /** The ward made ready as `asked`. */
@@ -206,4 +233,4 @@ async function counts(): Promise<Record<string, number>> {
   return { ...countsOf(room.group), ...heaviest(), lights: lit, casting, obstacles: room.obstacles.length, ...marks };
 }
 
-Object.assign(window, { castleStudio: { picture, frame, ready, counts, room: () => room, G } });
+Object.assign(window, { castleStudio: { picture, frame, ready, counts, check, room: () => room, G } });
