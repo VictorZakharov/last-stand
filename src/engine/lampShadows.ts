@@ -4,12 +4,14 @@
 // `bakeLampShadows`), and drawn a lamp a frame at the head of the frames after, so no frame waits on all of them.
 // From play, of the lamps shining through every wall and post: "and lights have no shadows".
 import {
-  InstancedMesh, Mat4, Mesh, Node, PerspectiveCamera, PointLight, SkinnedMesh, Sphere, Vec3,
+  InstancedMesh, Mat4, Mesh, Node, PerspectiveCamera, PointLight, Sphere, Vec3,
 } from './api/index.ts';
 import { lampList, LAMPS_MOST } from '../core/lamps';
 import { RECORD, type Core } from './core';
 import { GLOBALS, projectionOf } from './globals';
 import { RUST } from './index';
+import { stillCasters } from './stillCasters';
+import { isStillRoom } from './stillRooms';
 
 /** what's nearer a lamp than this casts nothing (m): `NEAR` in world/lampAtlas.ts, `LAMP_NEAR` in the engine's lit.wgsl */
 const LAMP_NEAR = 0.3;
@@ -49,9 +51,9 @@ export class LampShadows {
   reachOf: (lamp: number, reach: number) => number = (_lamp, reach) => reach;
   /** how many lamps were last asked for */
   private asked = 0;
-  /** the place's own casting lights, each whether its faces are drawn, what casts into them, and those still to
-   *  draw */
-  private own: { light: PointLight; drawn: boolean }[] = [];
+  /** the place's own casting lights, each how far its faces are asked for and whether they're drawn, what casts into
+   *  them, and those still to draw */
+  private own: { light: PointLight; reach: number; drawn: boolean }[] = [];
   private ownCasters: Mesh[] = [];
   private ownWaiting: number[] = [];
   /** how far one of them reaches in the frame's loop, which reads its faces that far (set by the bridge) */
@@ -72,10 +74,13 @@ export class LampShadows {
 
   /** The place's own casting `lights` (the first `OWN_LIGHTS` of them) asked for, of `casters` as they stand: asked
    *  again whenever what stands still changes (a prop broken, another place shown). One drawn before keeps its
-   *  maps in use until it's drawn again. */
+   *  maps in use until it's drawn again, unless it reaches another distance now: a face's depth is laid out by it. */
   askOwn(lights: PointLight[], casters: Mesh[]): void {
     const kept = this.own;
-    this.own = lights.slice(0, OWN_LIGHTS).map((light, at) => ({ light, drawn: kept[at]?.light === light && kept[at].drawn }));
+    this.own = lights.slice(0, OWN_LIGHTS).map((light, at) => {
+      const reach = this.ownReachOf(light), before = kept[at];
+      return { light, reach, drawn: before?.light === light && before.reach === reach && before.drawn };
+    });
     this.ownCasters = casters;
     this.ownWaiting = this.own.map((_, at) => at);
   }
@@ -85,7 +90,9 @@ export class LampShadows {
 
   /**
    * The shown `place`'s own casting lights kept drawn: of its `lights`, the lit ones that cast (`staticShadow`),
-   * the `OWN_LIGHTS` nearest `eye`; asked again when the place, those lights or its props' state (`rev`) change.
+   * the `OWN_LIGHTS` nearest `eye`; asked again when the place, those lights, how far one reaches in the frame's
+   * loop (its light baked, a level switched) or its props' state (`rev`) change: left as they were drawn at Low,
+   * within a metre of each brazier, High's hall had no shadow of them till another place was shown.
    * (The game draws three's from a hook of three's render, which the engine never runs.)
    */
   keepOwn(place: Node | undefined, lights: readonly PointLight[], rev: number, eye: Vec3): void {
@@ -97,10 +104,12 @@ export class LampShadows {
       // (in one order however near each is, so a step among them asks for nothing)
       casting.sort((a, b) => a.id - b.id);
     }
-    const asked = `${place?.id} ${rev} ${casting.map((light) => light.id).join(',')}`;
+    const asked = `${place?.id} ${rev} ${casting.map((light) => `${light.id}:${this.ownReachOf(light)}`).join(',')}`;
     if (asked === this.ownAsked) return;
     this.ownAsked = asked;
-    this.askOwn(casting, place ? stillCasters(place) : []);
+    // (its merged casters only where the plain levels bake the same shadow: hidden by them at High alone, a crypt's
+    // brazier would light the stone it stands on at Low and leave it dark at High)
+    this.askOwn(casting, place ? stillCasters(place, isStillRoom(place)) : []);
   }
 
   /** One of the place's own lights' place among the maps, or -1 while it has none drawn. */
@@ -253,9 +262,8 @@ export class LampShadows {
       const own = next === undefined ? undefined : this.own[next];
       if (next === undefined || !own) return;
       own.light.getWorldPosition(at);
-      const far = this.ownReachOf(own.light);
-      if (!(far > LAMP_NEAR)) return;
-      this.faces(record, this.ownCasters, far, LAMPS_MOST + MOVER_LAMPS + next);
+      if (!(own.reach > LAMP_NEAR)) return;
+      this.faces(record, this.ownCasters, own.reach, LAMPS_MOST + MOVER_LAMPS + next);
       own.drawn = true;
       return;
     }
@@ -299,17 +307,6 @@ export class LampShadows {
     core.freshViews();
     core.count = core.boneFloats = 0;
   }
-}
-
-/** What stands still under `shown` and casts a shadow: its shown meshes that cast one, none moved by its bones. */
-export function stillCasters(shown: Node): Mesh[] {
-  const casters: Mesh[] = [];
-  shown.updateMatrixWorld(true);
-  shown.traverseVisible((part) => {
-    const mesh = part as Mesh;
-    if (mesh.isMesh && mesh.castShadow && !(mesh as unknown as SkinnedMesh).isSkinnedMesh) casters.push(mesh);
-  });
-  return casters;
 }
 
 /** A lamp a mover stands by, and its place among the movers' maps. */
