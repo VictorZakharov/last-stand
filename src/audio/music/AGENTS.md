@@ -6,8 +6,8 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
 
 - The Homestead spinet plays Beethoven’s Für Elise from `furniture/data/elise.ts` using `furniture/game/spinet.ts` on the music bus. Its timing reference is the Clavier-Music performance (Pixabay 216331). No recording ships with the instrument.
 
-- `merchants-cozy-satchel.mp3` plays for the whole visit to Odo's Wares. Use the hero's room, since talking,
-  trading and looking around are all part of the same visit. Keep the file at the usual level and the quieter shop
+- `merchants-cozy-satchel.mp3` plays for the whole visit to Odo's Wares, but through a talk with him (below). Use the
+  hero's room, since trading and looking around are all part of the same visit. Keep the file at the usual level and the quieter shop
   mix in `TRACKS` so it applies to both formats.
 - **A house's own music plays alone** (`House.music` in `data/houses.ts`, Odo's Wares' alone so far; `DOOR` in
   `data/music.ts`): at the door the track going out fades to silence (0.8 s) before the other fades in (1 s), never
@@ -18,6 +18,12 @@ The rules across the game are the [root AGENTS.md](../../../AGENTS.md).
   track at a time. `lab music` holds it (`tools/lab/page/musicDoor.ts`): one track heard at a time, the village's
   back within 5 ms of where it was paused.
 
+- **A talk with one of the village's folk is had with the music out** (`talkMusic` in `game/talkMusic.ts`; from Victor:
+  "when talking to characters, need to fade out the music... and fade it back in after finish"): the place's track fades
+  to silence as the card opens (1.2 s, 0.8 at Odo's), is paused there kept decoded, and comes back from that spot once the
+  talk is over (3 s, 1 at Odo's), after Bertram's words on an ale ordered. It's asked of what's up each frame, never set
+  and cleared, so no way out of a talk can leave the music off. Trading, chess and the remarks said in passing keep the
+  music. `lab music` plays talks in the village and at Odo's counter: held, shut at once, opened as it comes back.
 - **Never edit a track by hand.** Each is made by `npm run music -- make` from its piece, which prints where it loops; that loop goes in `TRACKS` (`data/music.ts`), to the last digit, every time a track is made again. `make` writes its chunks too: a folder of the track's name beside it (`<id>/<id>.NN.webm`, 3 s of Opus each, and `chunks.json`, where each one stands), which the game streams; the MP3 is fetched only where a browser can't decode Opus.
 - **The pieces aren't committed.** They are WAVs the owner keeps; any in the repo's root are waiting to be made into tracks: leave them untracked.
 - The tracks are MP3s at 44.1 kHz, LAME's VBR quality 5 (about 110 kbps), within a dB of each other (`npm run music -- levels`); keep a new one the same. Their chunks are Opus at 48 kHz, a 32 kbps target (about 44 kbps as coded, 1.84 MB for the four where the MP3s are 4.94): neither is in the install's precache (`scripts/pwa.ts`), each kept once fetched.
