@@ -39,6 +39,7 @@ import { Wall } from './wall';
 import { buildDoor, type Door } from './door';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
 import { glowingDoor } from './doorGlow';
+import { pointedWindow } from './pointedWindow';
 import { windowGlass, windowLight } from './windowLight';
 import {
   CANDLE_FLAME, CHAMBERSTICK, chamberstickGeometry, fingerLoopGeometry, flameGeometry, spilledWax, taperWax, taperWick,
@@ -436,7 +437,7 @@ export function chandelier(room: Node, M: Mats, x: number, high: number, z: numb
 }
 
 /** a hole in a wall for a window (its frame: its middle along it, its half width, its sill's and head's heights) */
-interface Opening { x: number; half: number; low: number; high: number }
+interface Opening { x: number; half: number; low: number; high: number; pointed?: true; lights?: number }
 
 /** the plaster's texture's tiles a metre of wall (`box`'s, as each piece had it) */
 const PLASTER_TILES = 0.5;
@@ -488,16 +489,17 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
   // (the front's two windows every room's but a room within another's, whose front is the wall it shares with that one:
   // windows there looked out of the Homestead's living room into the night through the Hall of Records, from Kenneth's
   // review of #1076; the others a house's own, `House.windows`)
-  const own = (side: 'back' | 'west' | 'east'): Opening[] => (HOUSES[id].windows ?? []).filter((w) => w.side === side)
-    .map((w) => ({ x: w.x, half: WINDOW.half, low: w.low, high: w.high }));
-  const front = (HOUSES[id].within ? [] : [-hx * 0.55, hx * 0.55]).map((x) => ({ x, half: WINDOW.half, low: WINDOW.low, high: WINDOW.high }));
+  const own = (side: 'back' | 'front' | 'west' | 'east'): Opening[] => (HOUSES[id].windows ?? []).filter((w) => w.side === side)
+    .map((w) => ({ x: w.x, half: w.half ?? WINDOW.half, low: w.low, high: w.high, pointed: w.pointed, lights: w.lights }));
+  const front = (HOUSES[id].within || HOUSES[id].ownFront ? [] : [-hx * 0.55, hx * 0.55]).map((x) => ({ x, half: WINDOW.half, low: WINDOW.low, high: WINDOW.high })).concat(own('front'));
   const walls: { length: number; at: Vec3; turn: number; door: boolean; windows: Opening[]; outside: Past }[] = [
     { length: hx * 2, at: new Vec3(0, 0, -hz), turn: 0, door: !!roomBehind(id), windows: own('back'), outside: { axis: 'z', way: -1, beyond: hz + OUTSIDE } },
     { length: hx * 2, at: new Vec3(0, 0, hz), turn: Math.PI, door: true, windows: front, outside: { axis: 'z', way: 1, beyond: hz + OUTSIDE } },
     { length: hz * 2, at: new Vec3(-hx, 0, 0), turn: Math.PI / 2, door: false, windows: own('west'), outside: { axis: 'x', way: -1, beyond: hx + OUTSIDE } },
     { length: hz * 2, at: new Vec3(hx, 0, 0), turn: -Math.PI / 2, door: false, windows: own('east'), outside: { axis: 'x', way: 1, beyond: hx + OUTSIDE } },
   ];
-  windowLight(plane, walls, id === 'library');
+  const under = HOUSES[id].upper ?? Infinity;
+  windowLight(plane, walls.map((w) => ({ ...w, windows: w.windows.filter((o) => o.low < under) })), id === 'library');
   for (const [i, w] of walls.entries()) {
     const side = new Node();
     side.name = `${SIDE_NAMES[i]} wall`;
@@ -513,25 +515,36 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
     // (between a room and the room within it, an opening the room's whole width, the two one room: `OPENING`)
     const inner = w.door && (i === 0 || (i === 1 && !!HOUSES[id].within));
     const opening = inner ? openingOf(id)! : DOOR;
-    const holes = [...(w.door ? [{ x: 0, half: opening.half, low: 0, high: opening.high }] : []),
+    // (a corner left open for a tower: the front wall's right end, faced from inside, and the west wall's left)
+    const corner = HOUSES[id].corner, ends = [-w.length / 2, w.length / 2];
+    if (corner && i === 1) ends[1] = -corner.x;
+    if (corner && i === 2) ends[0] = -corner.z;
+    const open = corner && i === 1 ? [ends[1], L / 2] : corner && i === 2 ? [-L / 2, ends[0]] : null;
+    const holes: Opening[] = [...(open ? [{ x: (open[0] + open[1]) / 2, half: (open[1] - open[0]) / 2, low: 0, high }] : []),
+      ...(w.door ? [{ x: 0, half: opening.half, low: 0, high: opening.high }] : []),
       ...w.windows].sort((a, b) => a.x - b.x);
     // (each piece's texture mapped from where it stands on the wall, the walls in turn round the room: each piece
     // began its own once, and every edge round the openings showed as a hard band up the wall, from the owner, #1076)
     const along = [hx, 3 * hx + 2 * hz, 4 * hx + 3 * hz, 2 * hx + hz][i];
     const piece = (w: number, h: number, x: number, y: number): void => plaster(side, M, w, h, x, y, along);
-    let from = -L / 2;
-    for (const hole of holes) {
-      piece(hole.x - hole.half - from, high, (from + hole.x - hole.half) / 2, 0);
-      if (hole.low > 0) piece(hole.half * 2, hole.low, hole.x, 0);
-      piece(hole.half * 2, high - hole.high, hole.x, hole.high);
-      from = hole.x + hole.half;
+    // (a column between each two of the openings' edges, filled round whichever openings it crosses: one opening over
+    // another, an upper floor's window over the door, was two pieces of plaster in one plane)
+    const edges = [...new Set([-L / 2, ...holes.flatMap((h) => [h.x - h.half, h.x + h.half]), L / 2])].sort((a, b) => a - b);
+    for (let e = 1; e < edges.length; e++) {
+      const a = edges[e - 1], b = edges[e], x = (a + b) / 2;
+      if (b - a < 1e-6) continue;
+      let up = 0;
+      for (const hole of holes.filter((h) => Math.abs(h.x - x) < h.half).sort((p, q) => p.low - q.low)) {
+        if (hole.low > up) piece(b - a, hole.low - up, x, up);
+        up = Math.max(up, hole.high);
+      }
+      if (up < high) piece(b - a, high - up, x, up);
     }
-    piece(L / 2 - from, high, (from + L / 2) / 2, 0);
     // the wainscot's panels and its rail, broken by the door
     // (stopped under the door's frame, which stands out past them all: ended in it a hand in, the skirting's face lay
     // in one plane with the frame's and flickered)
     // (none across the opening between two rooms, the wall's width)
-    const runs = inner ? [] : w.door ? [[-w.length / 2, -opening.half - 0.1], [opening.half + 0.1, w.length / 2]] : [[-w.length / 2, w.length / 2]];
+    const runs = inner ? [] : w.door ? [[ends[0], -opening.half - 0.1], [opening.half + 0.1, ends[1]]] : [ends];
     const run = (a: number, b: number, depth: number, h: number, y: number, z: number, m: Material): void => {
       const from = a + (a <= -w.length / 2 ? short(depth) : 0), to = b - (b >= w.length / 2 ? short(depth) : 0);
       box(side, to - from, h, depth, (from + to) / 2, y, z, m);
@@ -549,7 +562,8 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
       // (up to the plate, not through it: their tops lay in one plane with the plate's, seen from above)
       box(side, 0.2, high - 0.2, 0.12, x, 0, 0.06, M.timber);
     }
-    box(side, w.length - short(0.14) * 2, 0.2, 0.14, 0, high - 0.2, 0.07, M.timber);
+    const plate = [ends[0] + short(0.14), ends[1] - short(0.14)];
+    box(side, plate[1] - plate[0], 0.2, 0.14, (plate[0] + plate[1]) / 2, high - 0.2, 0.07, M.timber);
     // the door in its frame, its reveal lined, shut (the night beyond: world/door.ts), and each window's casing, panes
     // and sill. (Its jambs stood half into the wall's thickness, their faces in one plane with the plaster's beside the
     // hole and under its head, which flickered against them seen from inside, from play)
@@ -568,17 +582,22 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
       side.add(door.group);
       glowingDoor(`${id}Out`, M.doorLeaf, M.doorIron);
     }
-    for (const { x, low, high: head } of w.windows) {
-      const pane = new Mesh(shapes.box(WINDOW.half * 2, head - low, 0.03), M.glass);
+    for (const { x, low, high: head, half, pointed, lights = 2 } of w.windows) {
+      if (pointed) {
+        pointedWindow(side, M, x, low, head, half);
+        continue;
+      }
+      const pane = new Mesh(shapes.box(half * 2, head - low, 0.03), M.glass);
       pane.position.set(x, (low + head) / 2, -t / 2);
       pane.receiveShadow = true;
       side.add(pane);
-      box(side, 0.05, head - low, 0.05, x, low, -t / 2 + 0.02, M.timber);
-      box(side, WINDOW.half * 2, 0.05, 0.05, x, (low + head) / 2, -t / 2 + 0.02, M.timber);
+      for (let k = 1; k < lights; k++) box(side, 0.05, head - low, 0.05, x + half * (2 * k / lights - 1), low, -t / 2 + 0.02, M.timber);
+      // (thinner than the upright it crosses: their faces lay in one plane)
+      box(side, half * 2, 0.05, 0.044, x, (low + head) / 2, -t / 2 + 0.02, M.timber);
       // (its casing on the wall's face, a hair off it: half into the wall, its faces lay in the hole's, as the door's did)
-      for (const sx of [-1, 1]) box(side, 0.1, head - low + 0.1, 0.08, x + sx * (WINDOW.half + 0.05), low - 0.05, 0.042, M.timber);
-      box(side, WINDOW.half * 2 + 0.3, 0.1, 0.1, x, head, 0.052, M.timber);
-      box(side, WINDOW.half * 2 + 0.36, 0.06, 0.2, x, low - 0.07, 0.08, M.timber);
+      for (const sx of [-1, 1]) box(side, 0.1, head - low + 0.1, 0.08, x + sx * (half + 0.05), low - 0.05, 0.042, M.timber);
+      box(side, half * 2 + 0.3, 0.1, 0.1, x, head, 0.052, M.timber);
+      box(side, half * 2 + 0.36, 0.06, 0.2, x, low - 0.07, 0.08, M.timber);
     }
     // (a wall between two rooms stops the camera alone: bodies are kept off it beside its doorway by the scene's
     // keep-offs, and the scene's wall is bounded by its outer walls, reckoned from its middle, houseScene.ts)
@@ -614,17 +633,22 @@ export interface HearthFire {
 /** A hearth in the middle of a wall (the wall's frame: `side`, 0 its middle, facing +z): a stone chimney breast, its
  *  opening, logs on firedogs, its fire, a mantel; the fire's light (casting). Its circles, from what's drawn of it
  *  (its mantel's ends: one circle round its middle left 58 cm of them walked through, `lab solids`), into
- *  `obstacles`, as tall as the room (the breast goes up to the ceiling). `apron`: how high its slab stands before the
- *  breast (m). */
-export function hearth(g: Node, M: Mats, at: Vec3, turn: number, high: number, updaters: Updater[],
-  obstacles: Obstacle[], apron = 0.06): void {
+ *  `obstacles`, as tall as the room (the breast goes up to the ceiling; `stack`, set back to `deep` from the height
+ *  `from`, where a gallery passes before it; what's over the mantel is given to `cut`, to be cut away with its wall:
+ *  from past the wall it stood before the room, a black slab). `apron`: how high its slab stands before the breast (m). */
+export function hearth(g: Node, M: Mats, at: Vec3, turn: number, high: number, updaters: Updater[], obstacles: Obstacle[],
+  apron = 0.06, stack?: { from: number; deep: number; cut?: (over: Node) => void }): void {
   const h = piece(g, 'hearth');
   h.position.copy(at);
   h.rotation.y = turn;
   const W = 2.0, D = 0.75, open = { half: 0.6, high: 1.0 };
   // the breast either side of and over the opening, to the ceiling
   for (const sx of [-1, 1]) box(h, W / 2 - open.half, open.high, D, sx * (open.half + (W / 2 - open.half) / 2), 0, D / 2, M.stone, false);
-  box(h, W, high - open.high, D * 0.85, 0, open.high, D * 0.42, M.stone, false);
+  const breast = stack?.from ?? high;
+  const over = stack?.cut ? piece(h, 'chimney breast') : h, lintel = stack?.cut ? open.high + 0.4 : breast;
+  box(h, W, lintel - open.high, D * 0.85, 0, open.high, D * 0.42, M.stone, false);
+  if (stack?.cut) { box(over, W, breast - lintel, D * 0.85, 0, lintel, D * 0.42, M.stone, false); stack.cut(over); }
+  if (stack) box(over, W, high - breast, stack.deep, 0, breast, stack.deep / 2, M.stone, false);
   // its back, one fireproof floor under the fire and before it, the mantel shelf
   box(h, open.half * 2, open.high, 0.1, 0, 0, 0.05, M.dark, false);
   // (one stone slab from under the fire out before it: two slabs here overlapped and flickered as the camera moved)
@@ -980,17 +1004,19 @@ export const SIDE_NAMES = ['back', 'front', 'west', 'east', 'ceiling'] as const;
 
 /** What both rooms share as they're built. */
 export interface Build { g: Node; M: Mats; wall: Wall; obstacles: Obstacle[]; updaters: Updater[]; rng: () => number;
-  sides: { group: Node; outside: Outside; opening?: boolean }[]; door: Door; seats: Seat[] }
+  /** (`gone`: left out in the close views too, not a ghost: a case of books, some twenty faces one behind the other, was a
+   *  black slab as one) */
+  sides: { group: Node; outside: Outside; opening?: boolean; gone?: true }[]; door: Door; seats: Seat[] }
 
 /** Where an eye is outside a wall or the ceiling: past a plane of the room's along one of its axes (`way` the side
- *  of it, `beyond` how far along it, m): data, so a room built in a worker carries it to the page (#1506). */
-export interface Past { axis: 'x' | 'y' | 'z'; way: 1 | -1; beyond: number }
+ *  of it, `beyond` how far along it, m), and past each of `and` too: data, so a room built in a worker carries it to the page (#1506). */
+export interface Past { axis: 'x' | 'y' | 'z'; way: 1 | -1; beyond: number; and?: readonly Past[] }
 /** A side's test of an eye outside it: a plane it's past, or a test of its own (the Homestead's loft's, which
  *  reads the hero: `homeLoft.ts`, built on the page). */
 export type Outside = Past | ((eye: Vec3) => boolean);
 /** Whether `eye` (the room's frame) is outside a side by its test `outside`. */
 export const isOutside = (outside: Outside, eye: Vec3): boolean =>
-  typeof outside === 'function' ? outside(eye) : eye[outside.axis] * outside.way > outside.beyond;
+  typeof outside === 'function' ? outside(eye) : eye[outside.axis] * outside.way > outside.beyond && (outside.and?.every((one) => isOutside(one, eye)) ?? true);
 
 export function begin(id: RoomId, group: Node, seed: number): Build {
   const M = makeMats(), wall = new Wall('village');
