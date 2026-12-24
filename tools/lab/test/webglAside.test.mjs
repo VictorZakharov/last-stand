@@ -12,6 +12,15 @@ const COMPLETION_STATUS = 3;
 const INVALID_INDEX = 0xffffffff;
 /** longer than the turn the links are looked at on */
 const TURN = 40;
+/** the most a link is waited for: a busy PC takes the turns late, and two programs may take a turn each */
+const SETTLE_MOST = 5000;
+
+/** Waits till `aside` has only `left` programs linking, for as long as a busy PC may take. */
+async function linkedDownTo(aside, left) {
+  const until = performance.now() + SETTLE_MOST;
+  while (aside.left > left && performance.now() < until) await wait(TURN / 4);
+  assert.equal(aside.left, left);
+}
 
 /** A driver with parallel links: a program is linked once `finish` is called on it, or as its status is asked. */
 class Driver {
@@ -139,8 +148,7 @@ test('the engine is answered at once and what it set is on the program once it h
   assert.equal(aside.left, 1, 'still linking: nothing settled');
   assert.equal(shader.deleted, undefined, 'its shader is kept, for what a failure would say');
   program.finished = true;
-  await wait(TURN);
-  assert.equal(aside.left, 0);
+  await linkedDownTo(aside, 0);
   assert.equal(gl.waits, 0);
   assert.deepEqual(program.slots, { Lamps: 4, Globals: 2 });
   assert.deepEqual(program.values, { map: 5 });
@@ -149,12 +157,12 @@ test('the engine is answered at once and what it set is on the program once it h
 });
 
 test('a draw with a program still linking is left out, the others drawn', async () => {
-  const { gl, counts } = setUp();
+  const { gl, aside, counts } = setUp();
   const [slow, ready] = [programOf('slow'), programOf('ready')];
   makeAsTheEngine(gl, slow);
   makeAsTheEngine(gl, ready);
   ready.finished = true;
-  await wait(TURN);
+  await linkedDownTo(aside, 1);
   gl.useProgram(ready);
   gl.drawElementsInstanced();
   gl.useProgram(slow);
@@ -166,14 +174,14 @@ test('a draw with a program still linking is left out, the others drawn', async 
   assert.equal(counts[0].left, 2);
   gl.useProgram(slow);
   slow.finished = true;
-  await wait(TURN);
+  await linkedDownTo(aside, 0);
   // (the engine set it before it linked and sets it no more: it's the one in use now)
   gl.drawArrays();
   assert.equal(gl.said.at(-1), 'drawArrays slow');
 });
 
 test('a place handed out before the link sets the uniform after it, and the last value set before it is kept', async () => {
-  const { gl } = setUp();
+  const { gl, aside } = setUp();
   const program = programOf('lit');
   gl.linkProgram(program);
   const tint = gl.getUniformLocation(program, 'tint');
@@ -186,7 +194,7 @@ test('a place handed out before the link sets the uniform after it, and the last
   // (the engine's memory is written again before the program links)
   memory.fill(9);
   program.finished = true;
-  await wait(TURN);
+  await linkedDownTo(aside, 0);
   assert.deepEqual(program.values, { tint: [1, 2, 3, 4] });
   gl.uniform4fv(tint, memory);
   assert.deepEqual(program.values, { tint: [9, 9, 9, 9] });
@@ -207,11 +215,11 @@ test('a program whose result is kept is waited for as it is drawn with', () => {
 });
 
 test('a program the driver refuses is said with its words and never drawn with', async () => {
-  const { gl, counts } = setUp();
+  const { gl, aside, counts } = setUp();
   const broken = programOf('broken', { log: 'Fragment shader is not compiled.', shaderLog: "ERROR: 0:3: 'x' : syntax" });
   const shader = makeAsTheEngine(gl, broken);
   broken.finished = true;
-  await wait(TURN);
+  await linkedDownTo(aside, 0);
   assert.equal(counts[0].why, "Fragment shader is not compiled. | ERROR: 0:3: 'x' : syntax");
   assert.equal(shader.deleted, true);
   gl.useProgram(broken);
@@ -237,9 +245,8 @@ test('a driver with no parallel links is waited for on a turn of its own, a few 
   makeAsTheEngine(gl, programOf('one'));
   makeAsTheEngine(gl, programOf('two'));
   assert.equal(gl.waits, 0);
-  await wait(TURN);
+  await linkedDownTo(aside, 0);
   assert.equal(gl.waits, 2);
-  assert.equal(aside.left, 0);
 });
 
 test("only a canvas's WebGL2 context is taken, and once", () => {
