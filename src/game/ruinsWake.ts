@@ -87,6 +87,8 @@ interface ShotDef {
   fov: number; song: string; what: string;
   /** what the camera looks at instead of `look`: the key, as it flies */
   track?: 'key';
+  /** how many times as strong the fill (`FILL`) lights it, for a shot of what stands dark (once as strong) */
+  fill?: number;
   /** what the shot is of, which must show in it (`lab ruinswake`'s shot frames): him, the key, or the place */
   sees?: 'hero' | 'key';
 }
@@ -106,7 +108,8 @@ export const SHOTS: readonly ShotDef[] = [
   { at: 3, from: [1.3, 1.55, 0.2], to: [1.1, 1.5, 0.35], look: [0.25, 1.2, 0.9], lookTo: [0.25, 1.5, 0.85], fov: 34,
     sees: 'key', song: 'quiet opening', what: 'close on his palm: the key shown, lifting off it in a ring of motes' },
   { at: 6, from: [1.7, 3.3, 2.4], to: [1.0, 1.3, -1.7], look: [0, 0, -2.4],
-    lookTo: [0, FOOT + 1.1, BACK], track: 'key', fov: 34, sees: 'key', song: 'the swell', what: 'high over the stair, following the key carried down it to the door' },
+    lookTo: [0, FOOT + 1.1, BACK], track: 'key', fov: 34, fill: 2.5, sees: 'key', song: 'the swell',
+    what: 'high over the stair, following the key carried down it to the door' },
   { at: 9, from: [1.25, FOOT + 1.35, BACK + 0.85], to: [1.0, FOOT + 1.2, BACK + 0.6], look: [0, FOOT + 0.97, BACK - 0.05],
     fov: 38, sees: 'key', song: 'sustained', what: 'close on the lock: the key goes in and turns, the seal\'s rune lights' },
   { at: 12, from: [-2.6, 2.7, 3.9], to: [-2.2, 2.4, 3.4], look: [0, -1.2, -3.5], fov: 50,
@@ -400,9 +403,9 @@ function keyLightAt(into: Vec3): Vec3 {
  *  (m) and its strength (by day, and more by night) */
 const FILL = { toward: 0.55, over: 1.4, reach: 18, day: 4, night: 22 } as const;
 const _fill = new Vec3();
-/** The fill's strength at `t`: by the night, rising with the ruins' light. */
-const fillPeak = (t: number): number =>
-  (FILL.day + FILL.night * (G.arena?.village?.night ?? 0)) * (0.6 + 0.4 * lightAt(t));
+/** The fill's strength at `t` in shot `k`: by the night, rising with the ruins' light, times the shot's own. */
+const fillPeak = (t: number, k: number): number =>
+  (FILL.day + FILL.night * (G.arena?.village?.night ?? 0)) * (0.6 + 0.4 * lightAt(t)) * (SHOTS[k].fill ?? 1);
 /** Where the fill stands: between the shot's camera and what it looks at, raised. */
 function fillAt(w: Waking, into: Vec3): Vec3 {
   into.copy(w.staged.pos).lerp(w.staged.look, FILL.toward);
@@ -569,12 +572,13 @@ function moments(w: Waking, t: number, dt: number): void {
   // (a soft cold fill the whole way, so the night's shots aren't black: its strength by the night, rising with the
   // ruins' light; round 23: it stands between each shot's camera and what it looks at, raised (`FILL`), as a set's
   // fill follows its shots: over the stair's head alone, the shots down the stair and on the lock stood near black)
+  const shot = shotAt(t, w.still);
   once('fill', 0, () => {
-    w.lights.push(flash({ color: 0xa9c4e8, intensity: fillPeak(t), distance: FILL.reach, life: 1, hold: WAKE.for,
+    w.lights.push(flash({ color: 0xa9c4e8, intensity: fillPeak(t, shot), distance: FILL.reach, life: 1, hold: WAKE.for,
       follow: () => fillAt(w, _fill) }));
   });
   const fill = w.lights[0];
-  if (fill && fill.life > 0) fill.peak = fillPeak(t);
+  if (fill && fill.life > 0) fill.peak = fillPeak(t, shot);
   // (the key lit as it's shown and carried down to the lock: the landing is dark till the runes light; the light stood
   // `KEY_LIGHT_OFF` m off it toward the camera, so its metal is lit from where it's seen: at its middle it lit the
   // key from inside, its faces to the eye dark)

@@ -209,11 +209,15 @@ export function emblem(size: number, tone = 1): Geometry {
   return soup(pos, colour);
 }
 
+/** how far a base's foot goes into the ground it stands on (m): a piece laid on a wall instead is raised by as much */
+export const BASE_SUNK = 0.04;
+
 /** The mouldings the order cuts, on a pier or a drum: a base's foot (up `h` m), a capital's flare (`h`, out `o`), a
  *  coping's roll and weathering. */
 export const baseLines = (h: number, o: number): Moulding => [
-  [o, -0.04, 0.6], [o, h * 0.42, 0.9], [o * 0.82, h * 0.5, 1.08], [o * 0.6, h * 0.53, 0.5], [o * 0.66, h * 0.6, 0.8],
-  [o * 0.72, h * 0.7, 1.05], [o * 0.6, h * 0.8, 1], [o * 0.3, h * 0.86, 0.55], [o * 0.14, h * 0.94, 0.9], [0, h, 1],
+  [o, -BASE_SUNK, 0.6], [o, h * 0.42, 0.9], [o * 0.82, h * 0.5, 1.08], [o * 0.6, h * 0.53, 0.5],
+  [o * 0.66, h * 0.6, 0.8], [o * 0.72, h * 0.7, 1.05], [o * 0.6, h * 0.8, 1], [o * 0.3, h * 0.86, 0.55],
+  [o * 0.14, h * 0.94, 0.9], [0, h, 1],
 ];
 export const capitalLines = (h: number, o: number): Moulding => [
   [-0.03, 0, 0.7], [0.012, h * 0.06, 0.95], [0.02, h * 0.16, 1.05], [0.004, h * 0.22, 0.5], [o * 0.2, h * 0.38, 0.72],
