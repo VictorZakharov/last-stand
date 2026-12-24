@@ -62,8 +62,8 @@ export const TRIALS: Record<TrialId, TrialDef> = {
 };
 
 /** A time on a mode's board: how long (s), when it was set (ms since the epoch), who fought beside him (their names),
- *  the wave or level reached and the foes slain. */
-export interface TrialRecord { t: number; at: number; with: string[]; reached: number; kills: number }
+ *  and the wave or level reached. */
+export interface TrialRecord { t: number; at: number; with: string[]; reached: number }
 /** A board: a timed mode's, or a challenge's (data/challenges.ts), each kept apart on every battleground. */
 export type BoardId = TrialId | ChallengeId;
 /** Whether `id` names a board. */
@@ -91,7 +91,7 @@ export function readTrialRecords(m: unknown): TrialRecords {
       return [{
         t: r.t, at: typeof r.at === 'number' ? r.at : 0,
         with: Array.isArray(r.with) ? r.with.filter((n): n is string => typeof n === 'string').slice(0, 3).map((n) => n.slice(0, 24)) : [],
-        reached: typeof r.reached === 'number' ? r.reached : 0, kills: typeof r.kills === 'number' ? r.kills : 0,
+        reached: typeof r.reached === 'number' ? r.reached : 0,
       }];
     });
     out[key] = bestFirst(mode, kept).slice(0, TRIAL.kept);

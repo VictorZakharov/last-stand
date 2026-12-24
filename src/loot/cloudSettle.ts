@@ -7,6 +7,8 @@
 // copy here, and the player was asked to throw one of two copies of the same hero away (from the owner, of a Mage the
 // same on both sides, 0 runs and 0 items since the last sync: "this is a bug, it should not show"). Pure, so
 // `npm run loot:test` holds it (`cloudSettle.test.ts`).
+import type { Profile } from '../types';
+import { slimProfile } from './slim.ts';
 
 /** a part's entries: entry name (slot 1's) -> its value as stored (slotData.ts's `Entries`) */
 export type Entries = Record<string, string>;
@@ -33,12 +35,12 @@ function gearOf(profile: Record<string, unknown>): string[] {
   return [...store('inventory'), ...store('stash')].map((item) => JSON.stringify(ordered(item))).sort();
 }
 
-/** An entry as progress: a profile without its stamps, its gear as one set, its keys in order (one that won't parse,
- *  as stored). */
-function progressOf(name: string, value: string): string {
+/** An entry as progress: a profile without its stamps and what a save leaves out (slim.ts: a copy from before it still
+ *  has that), its gear as one set, its keys in order (one that won't parse, as stored). */
+function progressOf(name: string, value: string, others: readonly Profile[]): string {
   if (!PROFILE.test(name)) return value;
   try {
-    const profile = JSON.parse(value) as Record<string, unknown>;
+    const profile = slimProfile(JSON.parse(value) as Profile, others) as unknown as Record<string, unknown>;
     for (const stamp of STAMPS) delete profile[stamp];
     profile.gear = gearOf(profile);
     delete profile.inventory;
@@ -50,8 +52,9 @@ function progressOf(name: string, value: string): string {
   }
 }
 
-/** Whether two copies of a part hold the same progress: every entry alike but for a profile's stamps. */
-export function sameProgress(a: Entries, b: Entries): boolean {
+/** Whether two copies of a part hold the same progress: every entry alike but for a profile's stamps. `others`: the
+ *  slot's other heroes here (a house one of them has arranged since is no progress). */
+export function sameProgress(a: Entries, b: Entries, others: readonly Profile[] = []): boolean {
   const names = new Set([...Object.keys(a), ...Object.keys(b)]);
   for (const name of names) {
     const left = a[name];
@@ -60,7 +63,7 @@ export function sameProgress(a: Entries, b: Entries): boolean {
       if (left !== right) return false;
       continue;
     }
-    if (left !== right && progressOf(name, left) !== progressOf(name, right)) return false;
+    if (left !== right && progressOf(name, left, others) !== progressOf(name, right, others)) return false;
   }
   return true;
 }
@@ -72,9 +75,9 @@ export function sameProgress(a: Entries, b: Entries): boolean {
  *  - `conflict`: both moved on: the player chooses. */
 export type Settled = 'same' | 'download' | 'upload' | 'conflict';
 
-export function settleBoth(here: Entries, base: Entries, cloud: Entries): Settled {
-  if (sameProgress(here, cloud)) return 'same';
-  if (sameProgress(here, base)) return 'download';
-  if (sameProgress(cloud, base)) return 'upload';
+export function settleBoth(here: Entries, base: Entries, cloud: Entries, others: readonly Profile[] = []): Settled {
+  if (sameProgress(here, cloud, others)) return 'same';
+  if (sameProgress(here, base, others)) return 'download';
+  if (sameProgress(cloud, base, others)) return 'upload';
   return 'conflict';
 }

@@ -87,7 +87,7 @@ function setState(state: QuestState): void {
   G.profile.records.bestWave = state.wave;
   G.profile.questChallenges = undefined;
   G.profile.records.trials = state.medallion
-    ? { [trialKey('timed', 'crypt')]: [{ t: 60, at: 1, with: [], reached: 10, kills: 10 }] } : {};
+    ? { [trialKey('timed', 'crypt')]: [{ t: 60, at: 1, with: [], reached: 10 }] } : {};
   hollisAwaits(true);
   if (state.doorTried) saySealed('hollis');
   const hunt = questOf();

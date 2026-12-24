@@ -37,7 +37,7 @@ export function seedTableRecords(): boolean {
       if (boardOf(id, biome).length) continue;
       trials[trialKey(id, biome)] = times.map((t, i) => ({
         t: t + (biome === 'forest' ? 24 : 0), reached: TRIAL.gauntlet.waves,
-        kills: 120 + i, with: [], at: Date.UTC(2026, 10, 23 - i),
+        with: [], at: Date.UTC(2026, 10, 23 - i),
       }));
       changed = true;
     }
