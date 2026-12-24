@@ -1,8 +1,8 @@
 // What the village's farmyard things are made of, in the houses' one grain (`houseKit.ts`): walls of boards each cut and
-// weathered on its own, slatted crates, hay that's made of straws, sacks that sag, washing hung in folds, and the
+// weathered on its own, slatted crates, hay that's made of straws, sacks that sag, and the
 // little boarded house the hens and the dog each have (from Kenneth, of plain boxes: "All models, all props,
 // everything").
-import { Attribute, Color, Geometry, Outline, Vec2, Vec3 } from '../engine/api/index.ts';
+import { Color, Outline, Vec2, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { mulberry } from '../util';
 import { rod } from './cartKit';
@@ -120,38 +120,6 @@ export function sagging(b: Blocks, H: HouseMats, high: number, seed = 1): void {
     tie.castShadow = false;
   }
   rod(b, H, new Vec3(0, high * 0.84, r * 0.28), new Vec3(0.03, high * 0.68, r * 0.74), 0.006, 0x6b5636, false);
-}
-
-/** A cloth hung by its top edge along `line` (x to its height), pegged: `outline` gives how far out each side it reaches
- *  down its drop (0 to 1), as a share of `w`; it hangs in folds and blows a little out along +z. */
-export function hung(b: Blocks, H: HouseMats, line: (x: number) => number, middle: number, w: number, drop: number, tone: number, seed: number,
-  outline: (down: number) => number = () => 1, stripe = 0): void {
-  const cols = 20, rows = 10, at: number[] = [], uv: number[] = [], fold = (i: number, down: number): number => Math.sin(i * 1.35 + seed) * (0.012 + 0.045 * down) + Math.sin(i * 0.55 + seed * 2) * 0.03 * down;
-  const p = (i: number, j: number): Vec3 => {
-    const down = j / rows, across = (i / cols - 0.5) * w * outline(down), top = line(middle + across) - 0.012 * Math.sin(i / cols * Math.PI * 3) ** 2;
-    return new Vec3(middle + across, top - down * drop - 0.012 * down * Math.sin(i * 0.8 + seed), fold(i, down) + 0.09 * down * down);
-  };
-  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-    const quad = [p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i, j), p(i + 1, j + 1), p(i + 1, j)];
-    for (const [corners, out] of [[quad, 0.004], [[...quad].reverse(), -0.004]] as const) for (const c of corners) {
-      at.push(c.x, c.y, c.z + out);
-      uv.push(c.x, c.y);
-    }
-  }
-  const cloth = new Geometry(), dyed = new Color(tone), top = line(middle);
-  cloth.setAttribute('position', new Attribute(new Float32Array(at), 3));
-  cloth.setAttribute('uv', new Attribute(new Float32Array(uv), 2));
-  cloth.computeVertexNormals();
-  b.mesh(cloth, H.dressed, (_x, y, z, into) => {
-    const down = (top - y) / drop, hem = down > 0.93 || down < 0.05 ? 0.86 : 1, band = stripe && Math.abs(down - 0.8) < 0.045 ? 1 : 0;
-    into.copy(dyed);
-    if (band) into.set(stripe);
-    return into.multiplyScalar(hem * (0.93 + z * 1.1));
-  });
-  for (const s of [-1, 1]) {
-    const x = middle + s * w * outline(0) * 0.44;
-    for (const z of [-0.012, 0.012]) b.trim(0.014, 0.075, 0.01, x, line(x) - 0.045, z, H.dressed, 0xc09a68);
-  }
 }
 
 /** What a little house is: its size, how far up it stands, its door's (its middle, how wide, how high) and its trim. */

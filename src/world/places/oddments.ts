@@ -1,5 +1,5 @@
-// What the village's people leave about its greens: a hay cart, a woodpile with the axe in its block, beehives, a
-// washing line, crates and sacks, a barrow of pumpkins, a trough, hay bales, the
+// What the village's people leave about its greens: a hay cart, a woodpile with the axe in its block, a
+// washing line (world/washingLine.ts), crates and sacks, a barrow of pumpkins, a trough, hay bales, the
 // watch's archery butt, a henhouse and a kennel (the animals' own: data/villageAnimals.ts). From Kenneth: "add random
 // props around the village". Each stands on grass clear of every road, path and door (`ODDMENTS`), moved a little if a
 // tree grew there, or left out. In the houses' one grain (world/houseKit.ts), so they add no material.
@@ -10,16 +10,18 @@ import { buildScarecrow } from '../../entities/models/scarecrow';
 import { mulberry } from '../../util';
 import { Blocks, shaded, type HouseMats } from '../houseKit';
 import { planks, spokedWheel } from '../cartKit';
-import { BOARDS, STRAW, boarded, hayBale, hayHeap, hung, hutch, sagging, slatted } from '../farmKit';
+import { BOARDS, STRAW, boarded, hayBale, hayHeap, hutch, sagging, slatted } from '../farmKit';
 import { straws } from '../flowers';
 import { stackedLogs } from '../tavernYard';
 import { well } from '../stoneProps';
 import { cask, tub } from '../yardKit';
 import { standing } from '../solids';
+import { washing, washingPosts } from '../washingLine';
 import { builtAt, insidePalisade } from '../villagePlan';
 import type { PlaceKit } from '../placeKit';
+import { landHeight } from '../villageLand';
 
-const OAK = 0x7a5a3c, DARK = 0x54402c, BOARD = 0x94724c, PALE = 0xb08a5c, IRON = 0x3a3733, ROPE = 0xb79c6a;
+const OAK = 0x7a5a3c, DARK = 0x54402c, BOARD = 0x94724c, PALE = 0xb08a5c, IRON = 0x3a3733;
 const HAY = [0xc9a557, 0xb8954a, 0xd6b56c], STONE = 0x8d8576;
 
 type Build = (b: Blocks, H: HouseMats, seed: number) => void;
@@ -104,46 +106,9 @@ const woodpile: Build = (b, H) => {
   }
 };
 
-const beehives: Build = (b, H) => {
-  b.box(2.3, 0.07, 0.62, 0, 0.42, 0, H.dressed, BOARD);
-  for (const x of [-0.95, 0.95]) for (const z of [-0.2, 0.2]) b.box(0.08, 0.42, 0.08, x, 0, z, H.dressed, DARK);
-  for (const [k, x] of [-0.74, 0, 0.74].entries()) {
-    const hive = b.at(x, 0.49, 0), rings = 7;
-    for (let r = 0; r < rings; r++) {
-      const t = r / rings, ring = hive.mesh(shapes.torus(0.24 * Math.sqrt(1 - t * t * 0.86) - 0.02, 0.043, 5, 12).rotateX(Math.PI / 2), H.dressed, r % 2 ? HAY[1] : HAY[2 - (k % 2) * 2]);
-      ring.position.y = 0.04 + r * 0.068;
-    }
-    hive.mesh(shapes.sphere(0.11, 12, 6), H.dressed, HAY[1]).position.y = 0.47;
-    hive.trim(0.1, 0.055, 0.03, 0, 0.02, 0.265, H.dressed, 0x2a2018);
-  }
-};
-
-const washing: Build = (b, H, seed) => {
-  const long = 4.4, high = 1.95;
-  for (const s of [-1, 1]) {
-    bar(b, H, v(s * long / 2, 0, 0), v(s * (long / 2 + 0.06), high + 0.12, 0), 0.05, OAK);
-    bar(b, H, v(s * long / 2, high, -0.32), v(s * long / 2, high, 0.32), 0.03, OAK);
-  }
-  for (const [row, z] of [-0.26, 0.26].entries()) {
-    const sag = (x: number): number => high - 0.16 * (1 - (2 * x / long) ** 2);
-    for (let k = 0; k < 8; k++) {
-      const x0 = -long / 2 + k * long / 8, x1 = x0 + long / 8;
-      bar(b, H, v(x0, sag(x0), z), v(x1, sag(x1), z), 0.008, ROPE, false);
-    }
-    const line = b.at(0, 0, z);
-    // (a shirt with its sleeves out, a striped sheet, a pair of breeches' worth of cloth; a tablecloth, a towel, a shift)
-    const shirt = (down: number): number => (down < 0.3 ? 1 : 0.52), shift = (down: number): number => 0.55 + 0.45 * down;
-    if (row) {
-      hung(line, H, sag, -1.4, 0.8, 0.85, 0xb5653f, seed, shirt);
-      hung(line, H, sag, 0, 1.15, 1.15, 0xe4dcc6, seed + 1, undefined, 0x8a4a3a);
-      hung(line, H, sag, 1.35, 0.62, 0.7, 0x7d8f5a, seed + 2);
-    } else {
-      hung(line, H, sag, -1.1, 1.3, 1.05, 0xe9e2d0, seed + 3, undefined, 0x5a7690);
-      hung(line, H, sag, 0.35, 0.55, 0.6, 0x8fa8bf, seed + 4);
-      hung(line, H, sag, 1.45, 0.72, 1.05, 0xe9dcc8, seed + 5, shift);
-    }
-  }
-  const basket = b.at(1.1, 0, 0.75);
+const washingLine: Build = (b, H) => {
+  washingPosts(b, H);
+  const basket = b.at(1.7, 0, 1.45);
   // (woven: rows of withies round its staves, a rolled rim, linen in it)
   for (let k = 0; k < 8; k++) {
     const y = 0.02 + k * 0.032, ring = basket.mesh(shapes.torus(0.2 + k * 0.0085, 0.019, 5, 20).rotateX(Math.PI / 2), H.dressed, (x, _y, z, into) => into.set(HAY[1])
@@ -311,20 +276,19 @@ const flowers: Build = (b, H, seed) => tub(b, H, 0.4, 0.5, seed);
 
 /** what stands where (x, z of the village), turned how (rad), found clear of roads, paths and doors by `builtAt` */
 export const ODDMENTS: readonly { name: string; build: Build; x: number; z: number; turn: number }[] = [
-  { name: 'henhouse', build: henhouse, x: 26.6, z: 22.4, turn: -2.0 },
+  { name: 'henhouse', build: henhouse, x: -51.8, z: -29.6, turn: 1.3 },
   { name: 'kennel', build: kennel, x: 13.4, z: 6.6, turn: -1.9 },
-  { name: 'hay cart', build: hayCart, x: 18.8, z: 34.4, turn: 2.3 },
-  { name: 'hay bales', build: bales, x: -5.4, z: 33.2, turn: 2.9 },
-  { name: 'trough', build: trough, x: -5.8, z: 28.8, turn: 0.9 },
-  { name: 'woodpile', build: woodpile, x: -33, z: -2.6, turn: 1.3 },
-  { name: 'washing line', build: washing, x: -30.4, z: -16, turn: 0.75 },
-  { name: 'beehives', build: beehives, x: -16.4, z: -24, turn: 0.5 },
+  { name: 'hay cart', build: hayCart, x: -53, z: -8, turn: 0.4 },
+  { name: 'hay bales', build: bales, x: -53.4, z: -15.4, turn: 1.4 },
+  { name: 'trough', build: trough, x: -44.6, z: -34, turn: 0.2 },
+  { name: 'woodpile', build: woodpile, x: 16.4, z: 36.2, turn: -1.2 },
+  { name: 'washing line', build: washingLine, x: -41.2, z: -1.6, turn: 0.1 },
   { name: 'archery butt', build: butt, x: 20.6, z: -26.6, turn: -0.75 },
   { name: 'barrow', build: barrow, x: 8.6, z: -7.6, turn: 0.7 },
-  { name: 'crates', build: crates, x: 25.8, z: 10, turn: -1.4 },
-  { name: 'crates', build: crates, x: -26.6, z: 19.4, turn: 2.2 },
+  { name: 'crates', build: crates, x: 33.4, z: 8.6, turn: -1.4 },
+  { name: 'crates', build: crates, x: -21.4, z: 13.8, turn: 2.2 },
   { name: 'flower cask', build: flowers, x: -9.6, z: -7, turn: 0 },
-  { name: 'flower cask', build: flowers, x: 24.8, z: 17.2, turn: 0 },
+  { name: 'flower cask', build: flowers, x: 22.6, z: 8.4, turn: 0 },
   { name: 'well', build: well, x: 13.6, z: -13.4, turn: 0.5 },
 ];
 /** the places tried where a tree stands on a spot (m aside), and how clear of anything standing one must be */
@@ -354,10 +318,17 @@ export function build(kit: PlaceKit): void {
     if (!at) return;
     const node = new Node();
     node.name = name;
-    node.position.set(x + at[0], 0, z + at[1]);
+    const floor = landHeight(x + at[0], z + at[1]);
+    node.position.set(x + at[0], floor, z + at[1]);
     node.rotation.y = turn;
     all.add(node);
     make(new Blocks(node), H, 500 + k * 7);
-    standing(node, kit.scene, kit.obstacles);
+    standing(node, kit.scene, kit.obstacles, { floor });
+    if (make !== washingLine) return;
+    // (its cloth out of the merge and its copies from afar: the wind moves it)
+    const cloth = washing();
+    cloth.position.copy(node.position);
+    cloth.rotation.y = turn;
+    kit.scene.add(cloth);
   });
 }

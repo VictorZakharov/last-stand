@@ -373,6 +373,7 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     yardContain: async () => (await import('./villageYardContain')).yardContain(lab, options.canary),
     lensZoomOutsideYard: async () => (await import('./villageLens')).lensZoomOutsideYard(lab, options.canary),
     leftClickWalks: async () => (await import('./villageClickWalk')).leftClickWalks(lab, options.canary),
+    landClicks: async () => (await import('./villageLandClicks')).landClicks(lab, options.canary),
     objectsReached: async () => (await import('./villageObjectsReached')).objectsReached(lab, options.canary),
     grassNotThroughProps: () => grassNotThroughProps(lab, options.canary),
     minimapOut: () => minimapOut(lab, (spot) => stand(lab, spot), yardToWorld(0, 0), options.canary),
