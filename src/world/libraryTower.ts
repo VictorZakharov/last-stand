@@ -111,8 +111,8 @@ function face(g: Node, M: Mats, k: number, hole?: { x: number; half: number; low
     put(hole.x - hole.half, hole.x + hole.half, 0, hole.low);
     put(hole.x - hole.half, hole.x + hole.half, hole.high, T.high);
   }
-  // (a rib up its corner, and the string courses)
-  const rib = box(frame, 0.16, T.high, 0.16, FACE / 2, 0, 0.0, M.hearthStone);
+  // (a rib up its corner, its top under the stones' own, and the string courses)
+  const rib = box(frame, 0.16, T.high - 0.02, 0.16, FACE / 2, 0, 0.0, M.hearthStone);
   rib.rotation.y = STEP / 2;
   for (const y of [top + 1.28, T.high - 0.16]) box(frame, FACE, 0.12, 0.08, 0, y, 0.04, M.hearthStone);
   return frame;

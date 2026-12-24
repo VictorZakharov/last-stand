@@ -451,7 +451,7 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
     cx.textBaseline = 'top';
     ['Read here what the village', 'has learnt of every foe,', 'every boss and every hero.'].forEach((l, i) => cx.fillText(l, w / 2, 240 + i * 26, w - 30));
   });
-  framed(boards, M, banner, 0, 1.92, 0.96, 1.4);
+  framed(boards, M, banner, 0, 1.95, 0.91, 1.32);
   for (const sx of [-1, 1]) lantern(back, M, sx * 2.44, 4.75, 0, 0, 1, { ...LANTERN, intensity: 7, reach: 7 });
   // --- the west wall: a case either side of its window, the ladder on the long one; past them the tower ---
   const west = onWall(g, id, 'west');
