@@ -5,9 +5,11 @@ import { smoother } from '../core/flight';
 import { cameraStaged, stageCamera, stagedOn, viewSettled, type Shot } from '../core/renderer';
 import { TALK_SHOTS, type Place, type TalkShot } from '../data/talkShots';
 import type { VillageObject } from '../data/village';
-import { PerspectiveCamera, Vec3 } from '../engine/api/index.ts';
+import { PerspectiveCamera, Raycaster, Vec3, type Node } from '../engine/api/index.ts';
+import { HOUSES } from '../data/houses';
 import { G } from '../state';
 import { reducedMotion } from '../ui/kit/motion';
+import { walkerOf } from './folkPlaces';
 
 /** the flights in and out (s), and the glide that takes up what the view moved by meanwhile */
 const FLIGHT = { in: 1.1, out: 0.9, settle: 0.25 } as const;
@@ -23,11 +25,21 @@ const WIDEST = 58;
 const UPRIGHT = { far: 1.55, high: 0.5, fov: 52 };
 /** the hero is left out of the picture with the camera this near him (m), across the floor */
 const BESIDE = 1.15;
-/** one talked to away from his place (Hollis at his shelves): seen from this far before him, this far to his side, the
+/** a partner this near the way from the camera to the one talked to is in it, his staff held out with him (m) */
+const IN_THE_WAY = 0.9;
+/** the share of the flight past which he's left out of it wherever he stands: the shot may be across him */
+const PAST_HIM = 0.55;
+/** one who walks about his work (Odo, Bertram) is followed once he's this far from where his shot has him (m), as he
+ *  comes to a stand, the camera turned after him this fast (`damp`'s rate) */
+const FOLLOW = { slack: 0.25, rate: 5 };
+/** one talked to away from his place (Hollis at his shelves, Bertram sweeping): seen from this far before him, this far to his side, the
  *  eye and what it looks at this high (m) */
 const AWAY = { far: 1.75, side: 0.35, eye: 1.62, at: 1.4 };
-/** how far from his place he counts as away from it (m) */
-const MOVED = 0.3;
+/** the ways round him tried for that, off the way to the hero (rad), and how near it may stand, for one with nothing
+ *  between; and how far in from the room's walls it's kept (m) */
+const ROUND = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35];
+const NEARER = 1.35;
+const OFF_WALL = 0.3;
 
 const RAD = Math.PI / 180;
 
@@ -45,15 +57,33 @@ let shown: Shot | null = null;
 
 const roomOf = (o: VillageObject) => (o.room && G.arena.room === o.room ? G.arena.rooms?.[o.room]?.group : undefined);
 
-/** His shot: his own at his place, or one from before him where he's met away from it. */
-function shotOf(him: VillageObject): TalkShot {
-  const own = TALK_SHOTS[him.id];
-  if (own && (!own.met || Math.hypot(him.at[0] - own.met[0], him.at[1] - own.met[2]) < MOVED)) return own;
-  const [x, z] = him.at;
-  const far = Math.hypot(him.stand[0] - x, him.stand[1] - z) || 1;
-  const [fx, fz] = [(him.stand[0] - x) / far, (him.stand[1] - z) / far];
-  const beside = (d: number, side: number, y: number): Place => [x + fx * d + fz * side, y, z + fz * d - fx * side];
-  return { eye: beside(AWAY.far, AWAY.side, AWAY.eye), at: beside(0, AWAY.side, AWAY.at), fov: 42, face: [x, AWAY.eye, z], pins: {} };
+const ray = new Raycaster();
+/** Whether nothing of his room stands between his face and an eye at `eye`. */
+function clearTo(group: Node, his: Node | undefined, face: Place, eye: Place): boolean {
+  const from = group.localToWorld(new Vec3(...face)), way = group.localToWorld(new Vec3(...eye)).sub(from);
+  ray.far = way.length();
+  ray.set(from, way.normalize());
+  return !ray.intersectObjects(group.children.filter((child) => child !== his && child.visible), true).length;
+}
+
+/** His shot: his own at his place, or away from it one from before him, from the hero's side as far as his room lets it. */
+function shotOf(him: VillageObject, group: Node): TalkShot {
+  const own = TALK_SHOTS[him.id], root = walkerOf(him);
+  const [x, z] = root ? [root.position.x, root.position.z] : him.at;
+  if (Math.hypot(x - own.met[0], z - own.met[2]) < own.within) return own;
+  const hero = group.worldToLocal(G.player.pos.clone());
+  const toHero = Math.atan2(hero.x - x, hero.z - z);
+  const [hx, hz] = HOUSES[him.room!].half;
+  const face: Place = [x, AWAY.eye, z];
+  const kept = (v: number, half: number): number => Math.max(OFF_WALL - half, Math.min(half - OFF_WALL, v));
+  const shots = [AWAY.far, NEARER].flatMap((far) => ROUND.map((round): TalkShot => {
+    const fx = Math.sin(toHero + round), fz = Math.cos(toHero + round);
+    const beside = (d: number, y: number): Place => [x + fx * d + fz * AWAY.side, y, z + fz * d - fx * AWAY.side];
+    const [ex, ey, ez] = beside(far, AWAY.eye);
+    return { ...own, eye: [kept(ex, hx), ey, kept(ez, hz)], at: beside(0, AWAY.at), fov: 42, face, pins: {} };
+  }));
+  const off = ({ eye }: TalkShot): number => Math.hypot(eye[0] - x, eye[2] - z);
+  return shots.find((shot) => off(shot) > NEARER - 0.05 && clearTo(group, root, face, shot.eye)) ?? shots[0];
 }
 
 /** The shot for the screen as it is: opened up on a narrower one, so what's framed across it stays, and on an upright
@@ -82,13 +112,35 @@ function viewNow(at: Vec3): View {
   return { pos: position.clone(), look: ahead.multiplyScalar(far).add(position), fov };
 }
 
-/** His shot in the world, for the screen as it is. */
+/** how far off his shot's place he's followed to now (m, his room's floor) */
+const strayed = { x: 0, z: 0 };
+
+/** `strayed` brought on toward where he is (`dt` null: there at once); whether it moved. */
+function follow(dt: number | null): boolean {
+  const root = framed && walkerOf(framed.him);
+  const [x, , z] = framed?.shot.face ?? [0, 0, 0];
+  const dx = root ? root.position.x - x : 0, dz = root ? root.position.z - z : 0;
+  const off = Math.hypot(dx, dz), share = off > FOLLOW.slack ? 1 - FOLLOW.slack / off : 0;
+  const by = dt === null ? 1 : 1 - Math.exp(-FOLLOW.rate * dt);
+  const mx = (dx * share - strayed.x) * by, mz = (dz * share - strayed.z) * by;
+  strayed.x += mx;
+  strayed.z += mz;
+  return Math.abs(mx) + Math.abs(mz) > 1e-5;
+}
+
+/** `place` as far off as he has strayed. */
+const after = ([x, y, z]: Place): Place => [x + strayed.x, y, z + strayed.z];
+
+/** His shot in the world, for the screen as it is and where he is: the camera turned after him, or on an upright screen
+ *  moved with him, his face filling it. */
 function landing(): View | null {
   const group = framed && roomOf(framed.him);
   if (!framed || !group) return null;
   framed.w = innerWidth;
   framed.h = innerHeight;
-  const { eye, at, fov } = fitted(framed.shot, innerWidth / innerHeight);
+  const { shot } = framed, upright = innerWidth < innerHeight;
+  const seen = { ...shot, at: after(shot.at), face: after(shot.face), eye: upright ? after(shot.eye) : shot.eye };
+  const { eye, at, fov } = fitted(seen, innerWidth / innerHeight);
   const view = { pos: group.localToWorld(eye), look: group.localToWorld(at), fov };
   G.talkEye = view.pos.clone();
   lens.fov = fov;
@@ -130,10 +182,11 @@ export function frameTalk(him: VillageObject | null, cut = false): void {
   }
   if (framed || !roomOf(him)) return;
   const hero = G.player;
-  framed = { hero, idle: hero.idle, him, shot: shotOf(him), w: 0, h: 0 };
+  framed = { hero, idle: hero.idle, him, shot: shotOf(him, roomOf(him)!), w: 0, h: 0 };
   hero.walkTo = null;
   hero.vel.set(0, 0, 0);
   hero.idle = true;
+  follow(null);
   const to = landing()!, from = viewNow(to.look);
   // (talked to again on the way back: the view to return to is still the one left first)
   // (after a film it's the one left as that began, `leaveView`)
@@ -182,6 +235,18 @@ export function pinnedAt(offer: string): { x: number; y: number } | null {
   return { x: ((_at.x + 1) * innerWidth) / 2, y: ((1 - _at.y) * innerHeight) / 2 };
 }
 
+/** Whether the one talked to may walk, and the camera and what's pinned to his room with him. */
+export const talkFollows = (): boolean => !!framed && !!walkerOf(framed.him);
+/** Whether a hero at `pos` stands between the talk's camera and the one talked to, or his staff may: a partner there is
+ *  left out of the picture as this game's own hero is, what he holds and its light with him. */
+export function inTalkShot(pos: Vec3): boolean {
+  const group = framed && roomOf(framed.him);
+  if (!framed || !group || (flight && flight.t < PAST_HIM)) return false;
+  const eye = lens.position, him = group.localToWorld(new Vec3(...after(framed.shot.face)));
+  const wayX = him.x - eye.x, wayZ = him.z - eye.z, long = wayX * wayX + wayZ * wayZ;
+  const along = Math.min(1, Math.max(0, ((pos.x - eye.x) * wayX + (pos.z - eye.z) * wayZ) / long));
+  return Math.hypot(pos.x - eye.x - wayX * along, pos.z - eye.z - wayZ * along) < IN_THE_WAY;
+}
 /** Whether a talk has the camera, or is still giving it back. */
 export const talkFilmed = (): boolean => !!framed || (!!returning && !!flight);
 /** Whether the hero has been taken out of the room a talk is framed in (a run begun by the party's host). */
@@ -196,7 +261,12 @@ export function talkCamera(dt: number): void {
       hold(to);
     }
   }
-  if (framed && stagedOn(shown)) fly(dt);
+  if (framed && stagedOn(shown)) {
+    const to = follow(dt) ? landing() : null;
+    if (to && flight) flight.to = to;
+    else if (to) hold(to);
+    fly(dt);
+  }
   if (returning && flight) flyBack(dt);
   if (returning && !flight && (returning.hero !== G.player || cameraStaged() || viewSettled())) {
     if (!cameraStaged()) returning.hero.show(true);
@@ -205,5 +275,6 @@ export function talkCamera(dt: number): void {
   const hero = framed?.hero ?? returning?.hero;
   if (!hero) return;
   const { x, z } = G.camera.position;
-  hero.show(Math.hypot(x - hero.pos.x, z - hero.pos.z) > BESIDE);
+  const there = framed ? flight?.t ?? 1 : flight ? 1 - flight.t : 0;
+  hero.show(there < PAST_HIM && Math.hypot(x - hero.pos.x, z - hero.pos.z) > BESIDE);
 }

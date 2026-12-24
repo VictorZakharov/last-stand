@@ -64,7 +64,9 @@ const SCREEN: Sheet = [
 const OFFERS: Sheet = [
   { at: '.tk-replies', flex: true, hits: false, box: { position: 'absolute', inset: 0 },
     enters: { time: 0.95, opacity: 0, curve: late(0.72) } },
-  { at: '.tk-replies:empty', box: { display: 'none' } },
+  // (a class, never `:empty`: the kit reads an element's rules again only as its classes change, so blank at the boot they
+  // were hidden for good)
+  { at: '.tk-replies.none', box: { display: 'none' } },
   { at: '.tk-replies .tk-reply', when: aside, flex: true, hits: true, paint: (element, w, h) => banner(element, w, h, tipOf(element)),
     box: (element) => ({ ...bannerPlace(element),
     position: 'absolute', direction: 'column', justify: 'center', alignItems: 'center', padding: [4, 0, FOOT - 3, 0] }),
@@ -113,7 +115,7 @@ const QUESTIONS: Sheet = [
 /** The one button that takes what's chosen, or a thing offered alone. */
 const TAKE: Sheet = [
   { at: '.tk-take', flex: true, box: { direction: 'row', shrink: 0 }, enters: { time: 0.7, opacity: 0, shift: [0, 18], curve: late(0.4) } },
-  { at: '.tk-take:empty', box: { display: 'none' } },
+  { at: '.tk-take.none', box: { display: 'none' } },
   { at: '.tk-take', when: aside, box: () => ({ position: 'absolute', inset: ['auto', margins().right, margins().bottom, 'auto'], width: rail() }) },
   { at: '.tk-take button', flex: true, paint: orderButton, hover: { lit: 1.2 }, box: () => ({ direction: 'column', justify: 'center',
     alignItems: 'center', basis: 0, grow: 1, minWidth: 0, height: orderHigh(), padding: [2, 10], border: 0 }),

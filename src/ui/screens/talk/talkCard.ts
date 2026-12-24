@@ -81,9 +81,10 @@ export function writeReplies(screen: Element, shown: ReplyShown[], context: Talk
     }
   });
   if (offers > 1) taken.push(made('button', 'tk-order'));
-  part(screen, '.tk-replies').replaceChildren(...pinned);
-  part(screen, '.tk-chat').replaceChildren(...asked);
-  part(screen, '.tk-take').replaceChildren(...taken);
+  for (const [at, buttons] of [['.tk-replies', pinned], ['.tk-chat', asked], ['.tk-take', taken]] as const) {
+    part(screen, at).replaceChildren(...buttons);
+    part(screen, at).classList.toggle('none', !buttons.length);
+  }
 }
 
 /** What an offer is known by to the room (`TalkShot.pins`): what it does, or the node it leads to. */

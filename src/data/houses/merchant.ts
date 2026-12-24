@@ -19,9 +19,9 @@ export const HOUSE: House = {
   music: 'merchants-cozy-satchel',
   objects: ([, mz]) => [
     boardObject('merchant'),
-    // (the merchant behind his counter across the back of his shop: talked to, he trades gear for gear and sells his
+    // (the merchant behind his counter across the back of his shop, met wherever he is, game/folkPlaces.ts: talked to, he trades gear for gear and sells his
     // curios, data/talk.ts `ODO`)
-    { id: 'shopCounter', use: 'talk', at: [0, -mz + 1.5], reach: 2.0, stand: [0, -mz + 2.6], label: 1.9,
+    { id: 'shopCounter', use: 'talk', at: [0.1, -mz + 0.85], reach: 2.6, stand: [0, -mz + 2.6], label: 1.9,
       tall: 2.0, name: 'Odo the Merchant', verb: 'Talk to Odo' },
     // (his curios on their stands, each bought for gear: data/decor.ts)
     ...shopDecorObjects(),

@@ -148,6 +148,7 @@ export function openTalk(id: string, replayGift?: () => void): void {
     if (him) leaveView(him);
     welcome = welcomeKeeper($('.tk-caption div', card));
   }
+  keeperTalk.toBar = !!welcome;
   if (welcome) {
     node = 'welcome';
     replies = [];
@@ -176,6 +177,7 @@ function finishWelcome(leaving = false): void {
   if (!welcome) return;
   welcome.end();
   welcome = null;
+  keeperTalk.toBar = false;
   showWelcome(false);
   if (!leaving) startTalk(true);
 }

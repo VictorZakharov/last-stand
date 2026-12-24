@@ -1,8 +1,9 @@
 // Where the talk's screen stands its parts, in px of the lobby's scale: the margins, the questions' column down its
 // right, the order button under it, and each banner over what it offers in the room (game/talkCam.ts `pinnedAt`).
-import { pinnedAt } from '../../../game/talkCam';
+import { pinnedAt, talkFollows } from '../../../game/talkCam';
 import { SHORT, TOUCH } from '../../controlsSheet';
 import { safeInsets } from '../../kit/safeArea';
+import { runsOnTheClock } from '../../kit/sheetDirty';
 import { uiScales } from '../../scale';
 import { FOOT } from './talkArt';
 
@@ -34,7 +35,7 @@ const TIP = 32;
 /** what the letters of a name and of a note come to across (px), and what's round them */
 const LETTER = { name: 11, note: 7.6, round: 50 };
 /** where the banners stand with nothing in the room to be pinned to: a row, this share of the way down */
-const ROW = 0.68;
+const ROW = 0.8;
 
 /** a banner's box, and how far along it its point is */
 interface Pin { x: number; y: number; w: number; h: number; tip: number }
@@ -100,8 +101,9 @@ const tips = new WeakMap<Element, number>();
 /** Where along banner `element` its point is, as last placed. */
 export const tipOf = (element: Element): number | undefined => tips.get(element);
 
-/** Banner `element`'s box now. */
+/** Banner `element`'s box now: it keeps on what it's pinned to as the camera follows him about his room. */
 export function bannerPlace(element: Element): { width: number; height: number; inset: [number, 'auto', 'auto', number] } {
+  if (talkFollows()) runsOnTheClock();
   const pins = [...element.parentElement!.children] as HTMLElement[];
   railStands(document.querySelectorAll('#talk .tk-chat .tk-reply').length - (leaveLeftOut() ? 1 : 0));
   const { x, y, w, h, tip } = places(pins)[pins.indexOf(element as HTMLElement)];

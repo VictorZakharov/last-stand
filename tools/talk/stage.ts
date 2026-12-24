@@ -4,7 +4,7 @@
 // code (`game/talkCam.ts`), what he says the game's (`data/talk.ts`), for a hero as `scenes.ts` has him.
 // (first: it and the labels' layer import each other, and only this way round is either made in time)
 import '../../src/ui/overlay/glyphs';
-import { HemisphereLight, Vec3, World } from '../../src/engine/api/index.ts';
+import { HemisphereLight, Vec3, World, type Node } from '../../src/engine/api/index.ts';
 import { particles } from '../../src/fx/particles';
 import { updateLights } from '../../src/fx/lights';
 import { frameRect, initRenderer, overFrame, updateCamera, viewMode } from '../../src/core/renderer';
@@ -45,6 +45,21 @@ const STILL = 4;
 const SETTLES = 90;
 const WALKS = 420;
 const COMES_IN = 110;
+/** the frames he's given to get to work away from his place */
+const WORKS = 420;
+const LINGERS = 60;
+/** how far down his shop its door is (m, the room's own z) */
+const BY_DOOR = 3;
+/** how far off him the hero stands, over Odo's counter and beside the others (m) */
+const ACROSS = 1.75;
+const BESIDE = 1.6;
+/** met away from his place: how far he may go on as he stops (m), how far off the camera he may face (rad), how high
+ *  his face is (m) and how far from the picture's middle it may be (of half of it) */
+const STAYS_WITHIN = 0.6;
+const FACES_WITHIN = 0.6;
+const FACE_HIGH = 1.6;
+const IN_VIEW = 0.8;
+const metAt = new Vec3();
 /** how much fuller the room's sky lights it than the staged rig: without the game's bounced light its corners are black */
 const FULLER = 3.5;
 
@@ -54,6 +69,8 @@ const load = new Function('id', 'return import(id)') as (id: string) => Promise<
 
 let room: Room;
 let mugs: TalkMugs | null = null;
+/** whether the talk leaves the hero in the picture */
+let heroShown = true;
 
 async function boot(): Promise<void> {
   G.scene = new World();
@@ -67,7 +84,7 @@ async function boot(): Promise<void> {
   room.odo?.()?.openShop();
   G.scene.traverse((light) => { if (light instanceof HemisphereLight) light.intensity *= FULLER; });
   // (what a talk asks of the hero, whose stand-in here is never drawn)
-  Object.assign(G.player, { show: () => undefined, vel: new Vec3(), walkTo: null, idle: false });
+  Object.assign(G.player, { show: (on: boolean) => { heroShown = on; }, vel: new Vec3(), walkTo: null, idle: false });
   initUIScale();
   // (the faces the canvas paints in, which nothing of the page itself asks for: words laid out before they come are
   // spaced for another face)
@@ -75,11 +92,15 @@ async function boot(): Promise<void> {
   await Promise.all(['400', '500', '700'].map((weight) => document.fonts.load(`${weight} 16px 'Alegreya Sans'`)));
   await liningLoaded();
   drawModal('talk', TALK);
+  // (blank before the first talk, as the game has it from its boot: a rule read then once hid what he offered for good)
+  showId('talk', true);
+  frame();
+  showId('talk', false);
+  frame();
   const him = HOUSE_OBJECTS.find((o) => o.room === id && SPEAKERS[o.id])!;
   const [x, z] = him.stand;
   G.player.place(room.group.localToWorld(new Vec3(x, 0, z)), Math.atan2(him.at[0] - x, him.at[1] - z));
-  // (called to his counter before the picture: he walks there from wherever he works)
-  odoTrades(id === 'merchant');
+  // (a hero at his counter calls Odo to it before the picture: he walks there from wherever he works)
   for (let k = 0; k < (id === 'merchant' ? WALKS : SETTLES); k++) run();
 }
 
@@ -156,12 +177,59 @@ function talks(id: string | null): void {
   else if (id === 'keeper' && (!mugs || mugs.done)) mugs = talkMugs(room.group, false);
 }
 
+/** The one the room is for, his root in it. */
+const bodyOf = (): Node => (room.odo?.()?.root ?? room.keeper?.()?.root ?? room.folk?.()?.root)!;
+
+/** Where he stands on his room's floor. */
+const placeOf = (): Vec3 => room.group.worldToLocal(bodyOf().getWorldPosition(new Vec3()));
+
+/** The one talked to sent off to work away from his place, and the hero stood by him there. */
+function sendOff(): void {
+  const stand = (x: number, z: number): void => G.player.place(room.group.localToWorld(new Vec3(x, 0, z)), Math.PI);
+  odoTrades(false);
+  stand(0, BY_DOOR);
+  const rounds = room.rounds?.();
+  if (rounds) rounds.hold = false;
+  // (Odo's serving waited out: he stays at his counter a while after the last one leaves it)
+  for (let k = 0; k < LINGERS; k++) run();
+  room.odo?.()?.life.force('dust');
+  room.tavern?.()?.setTask('sweep');
+  rounds?.begin('browse');
+  for (let k = 0; k < WORKS; k++) run();
+  const at = placeOf();
+  if (room.odo) stand(at.x, at.z + ACROSS);
+  else {
+    const off = Math.hypot(at.x, at.z);
+    stand(at.x - (at.x / off) * BESIDE, at.z - (at.z / off) * BESIDE);
+  }
+  metAt.copy(at);
+}
+
+/** What's wrong with how he's met away from his place: he stays there, turned to the camera, his face in the picture. */
+function awayFaults(): string[] {
+  const found: string[] = [];
+  const at = placeOf(), eye = room.group.worldToLocal(G.talkEye!.clone());
+  const moved = Math.hypot(at.x - metAt.x, at.z - metAt.z);
+  if (moved > STAYS_WITHIN) found.push(`he went ${moved.toFixed(2)} m off as he was talked to`);
+  const ahead = new Vec3(0, 0, 1).transformDirection(bodyOf().matrixWorld);
+  const off = Math.abs(ahead.angleTo(eye.sub(at).setY(0)));
+  if (off > FACES_WITHIN) found.push(`he faces ${off.toFixed(2)} rad off the camera`);
+  const face = bodyOf().getWorldPosition(new Vec3());
+  face.setY(face.y + FACE_HIGH).project(G.camera);
+  if (Math.abs(face.x) > IN_VIEW || Math.abs(face.y) > IN_VIEW) found.push('his face is out of the picture');
+  return found;
+}
+
 /** What leaves the window or lies over something else, and a reply too small for a finger. */
 function faults(touch: boolean): string[] {
   const found: string[] = [];
+  if (heroShown) found.push('the hero stands in the picture');
   const seen = (at: string): [string, DOMRect][] => [...document.querySelectorAll(`#talk ${at}`)]
     .map((element): [string, DOMRect] => [`${at} "${element.textContent!.trim().slice(0, 24)}"`, boxOf(element)])
     .filter(([, box]) => box.width > 0);
+  for (const offered of document.querySelectorAll('#talk .tk-replies .tk-reply, #talk .tk-take button')) {
+    if (!boxOf(offered).width) found.push(`"${offered.textContent}" isn't shown`);
+  }
   const pressed = [...seen('.tk-reply'), ...seen('.tk-order'), ...seen('.tk-close')];
   const parts = [...pressed, ...seen('.tk-plate'), ...seen('.tk-label'), ...seen('.tk-says p')];
   for (const [name, box] of [...seen('.tk-box'), ...parts]) {
@@ -188,14 +256,17 @@ export interface Shown { picture: string; faults: string[] }
 async function show(name: string, touch: boolean): Promise<Shown> {
   await booted;
   document.body.classList.toggle('touch', touch);
-  write(SCENES[name]);
+  if (SCENES[name].away) sendOff();
+  // (his talk opened and then written, in the game's order)
   talks(SCENES[name].speaker);
+  write(SCENES[name]);
   frame();
   for (let k = 0; k < COMES_IN; k++) run();
   await whole();
   // (the canvas holds a frame only in the task that drew it)
   frame();
-  return { picture: pictured('image/png'), faults: faults(touch) };
+  const found = [...faults(touch), ...(SCENES[name].away ? awayFaults() : [])];
+  return { picture: pictured('image/png'), faults: found };
 }
 
 /** The talk opened, the choice moved along, answered with the second scene and ended, a picture a frame. */
@@ -214,9 +285,10 @@ async function film(from: string, to: string): Promise<string[]> {
       await pause();
     }
   };
+  if (SCENES[from].away) sendOff();
   await shoot(16);
-  write(SCENES[from]);
   talks(SCENES[from].speaker);
+  write(SCENES[from]);
   await shoot(110);
   const screen = document.getElementById('talk')!;
   for (let i = 1; i < Math.min(5, screen.querySelectorAll('.tk-reply').length); i++) {

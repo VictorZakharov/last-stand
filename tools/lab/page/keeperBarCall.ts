@@ -1,10 +1,11 @@
 // What `lab tavern` reads of the bar's call (Kenneth's notes on the keeper): a hero given an ale stood at the bar calls
-// him no longer, a talk opened with him does ("Opening the talk menu with him should: that alone is his sign").
+// him no longer, and a talk opened with him is answered from wherever he is (from the owner: "he will respond from
+// wherever he is").
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { KEEPER_CALLS, keeperTalk, type TavernKeeper } from '../../../src/world/tavernKeeper';
-import { PLACES, WALK } from '../../../src/data/tavern';
+import { PLACES } from '../../../src/data/tavern';
 import { villageObject } from '../../../src/game/village';
 import { tavernLink } from '../../../src/net/tavernLink';
 import type { Stepper } from './takeAle';
@@ -12,17 +13,15 @@ import type { Stepper } from './takeAle';
 const RATE = 60;
 /** the bar's call: how long he's watched not coming for a served hero at the bar, and given to let the bar go (frames) */
 const NOT_CALLED_FOR = 6 * RATE, SETTLE_IN = 10 * RATE;
-/** a talk opened, how soon he must have left his work for it, and what he's given besides his way at his pace: his turn
- *  to it, setting off, and squaring to the bar (frames). (Given 8 s from wherever he was, he failed for being 7.5 m off,
- *  come to the bar in 8.3 s without a stop, and could have dawdled over a short way, #1689.) */
-const HEARD_IN = 0.5 * RATE, BESIDES_HIS_WAY = 2.5 * RATE;
-/** how long he's watched waiting there */
-const WAITS_FOR = 1.5 * RATE;
+/** a talk opened away from the tap (m): how long he's given to stop and turn (frames; a mug's step ended first), how far
+ *  he may go on and how far off the hero he may face (m, rad) */
+const AWAY_FROM_TAP = 0.8, HEARD_IN = 3 * RATE, STAYS_WITHIN = 0.6, FACES_WITHIN = 0.4;
 
 /** What a fixture gives `lab tavern`. */
 export interface Found { lines: string[]; problems: string[]; moments: Pictured[] }
 
-/** The bar's call once he's served this hero: stood at the bar he calls him no longer, a talk opened does. `shots`:
+/** The bar's call once he's served this hero: stood at the bar he calls him no longer, and a talk
+ *  opened has him stay where he is, turned to the hero. `shots`:
  *  the two moments pictured as the player sees them. */
 export async function barCalls(tv: TavernKeeper, run: Stepper, lab: Lab | null, canary = false): Promise<Found> {
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
@@ -55,36 +54,26 @@ export async function barCalls(tv: TavernKeeper, run: Stepper, lab: Lab | null, 
     KEEPER_CALLS.talkUnheard = true;
     for (let f = 0; f < SETTLE_IN && tv.doing().job === 'attend'; f++) await run(1, () => ({}));
   }
-  // (the talk opened: he comes, by the shortest way at his pace)
-  const root = tv.keeper()!.root, from = root.parent!.worldToLocal(root.getWorldPosition(new Vec3()));
-  const way = lengthOf([from.x, from.z], tv.way([from.x, from.z], [PLACES.tap.x, PLACES.tap.z]));
-  const given = Math.round(way / WALK.speed * RATE + BESIDES_HIS_WAY);
+  // (the talk opened off at his work: he answers from there)
+  const root = tv.keeper()!.root;
+  const placeNow = () => root.parent!.worldToLocal(root.getWorldPosition(new Vec3()));
+  const offTap = () => Math.hypot(placeNow().x - PLACES.tap.x, placeNow().z - PLACES.tap.z);
+  for (let f = 0; f < SETTLE_IN && offTap() < AWAY_FROM_TAP; f++) await run(1, () => ({}));
+  const met = placeNow();
   keeperTalk.talking = true;
-  let at = -1, heard = -1;
-  for (let f = 0; f < given && at < 0; f++) {
-    await run(1, () => ({}));
-    if (heard < 0 && tv.doing().job === 'attend') heard = f;
-    if (tv.doing().step === 'attend') at = f;
-  }
-  if (at >= 0) await run(WAITS_FOR, () => ({}));
-  if (lab) moments.push(await lab.screen('51-talk-calls-him', ['the talk with him opened: he comes to the bar']));
+  await run(HEARD_IN, () => ({}));
+  const moved = Math.hypot(placeNow().x - met.x, placeNow().z - met.z);
+  const hero = root.parent!.worldToLocal(G.player.pos.clone()).sub(placeNow());
+  const off = Math.abs(Math.atan2(Math.sin(Math.atan2(hero.x, hero.z) - root.rotation.y),
+    Math.cos(Math.atan2(hero.x, hero.z) - root.rotation.y)));
+  if (lab) moments.push(await lab.screen('51-talk-where-he-is', ['the talk with him opened: he stays and turns to the hero']));
   keeperTalk.talking = false;
   KEEPER_CALLS.talkUnheard = false;
-  const off = `${way.toFixed(1)} m off, given ${(given / RATE).toFixed(1)} s`;
-  lines.push(`bar call: the talk opened, ${off}: ${at < 0 ? 'he NEVER came to the bar' : `at the bar in ${(at / RATE).toFixed(1)} s`}`);
-  if (heard < 0 || heard > HEARD_IN) problems.push('bar call: a talk opened with him left him at his work');
-  if (at < 0) problems.push(`bar call: a talk opened with him never brought him to the bar (${tv.doing().job}: ${tv.doing().step}, ${off})`);
-  return { lines, problems, moments };
-}
-
-/** How long a way is, from `from` through its points (m) */
-function lengthOf(from: readonly [number, number], points: readonly (readonly [number, number])[]): number {
-  let long = 0, [x, z] = from;
-  for (const [toX, toZ] of points) {
-    long += Math.hypot(toX - x, toZ - z);
-    [x, z] = [toX, toZ];
+  lines.push(`bar call: the talk opened, he went ${moved.toFixed(2)} m on and faces ${off.toFixed(2)} rad off the hero`);
+  if (moved > STAYS_WITHIN || off > FACES_WITHIN) {
+    problems.push(`bar call: a talk opened with him left him at his work (${tv.doing().job}: ${tv.doing().step})`);
   }
-  return long;
+  return { lines, problems, moments };
 }
 
 /** The hero stood before the tap at the bar, facing the keeper's stand there. */

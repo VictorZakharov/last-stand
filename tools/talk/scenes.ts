@@ -8,6 +8,8 @@ export interface Scene {
   hero: TalkContext;
   /** which reply the keys are on */
   focus?: number;
+  /** off at his work, away from his place, as he's talked to */
+  away?: boolean;
 }
 
 /** A hero who has only just come, and what `more` says of him. */
@@ -27,4 +29,8 @@ export const SCENES: Record<string, Scene> = {
   hunt: { speaker: 'scholar', node: 'quest', hero: hero({ questStarted: true, questCount: 4 }), focus: 1 },
   medallion: { speaker: 'scholar', node: 'challenges', hero: hero({ challengeReady: true, challengeCount: 3 }) },
   odo: { speaker: 'shopCounter', node: 'start', hero: hero() },
+  // (each met off at his work: he answers from there)
+  'bertram-away': { speaker: 'keeper', node: 'start', hero: hero(), away: true },
+  'hollis-away': { speaker: 'scholar', node: 'quest', hero: hero({}, ['pages']), away: true },
+  'odo-away': { speaker: 'shopCounter', node: 'start', hero: hero(), away: true },
 };

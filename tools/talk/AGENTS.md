@@ -9,6 +9,8 @@ The rules across the game are the [root AGENTS.md](../../AGENTS.md), the tools' 
   room is staged by the lab's `headless/stage.mjs`. Nothing of its look is written here.
 - A page stages one room: a talk's room is named in `talk.mjs`'s `SCENES`, beside the scene in `scenes.ts`.
 - A frame of the room not drawn costs next to nothing: Odo is given 420 to walk to his counter before the picture.
+- A talk is opened and then written, blank from the boot before it, as the game does it: written first, the stage
+  showed banners the game hid for good (a `:empty` rule, read once: the kit matches again only on a class's change).
 - `stage.ts` loads `ui/overlay/glyphs` first: its imports come round to themselves, and entered another way they fail.
 - The faces the canvas paints in are loaded by name before anything is laid out: no text of the page asks for them, and
   words measured in another face were drawn spaced wide apart.

@@ -28,7 +28,10 @@ const SCREENS = {
 };
 
 /** the talks shown, each in its room (what each holds: `scenes.ts`) */
-const SCENES = { bertram: 'tavern', shift: 'tavern', hollis: 'library', hunt: 'library', medallion: 'library', odo: 'merchant' };
+const SCENES = {
+  bertram: 'tavern', shift: 'tavern', 'bertram-away': 'tavern', hollis: 'library', 'hollis-away': 'library',
+  hunt: 'library', medallion: 'library', odo: 'merchant', 'odo-away': 'merchant',
+};
 
 function readArguments(words) {
   const asked = { scenes: [], screens: Object.keys(SCREENS), film: false };

@@ -23,9 +23,9 @@ export async function calledBack(tv: TavernKeeper, frames: (most: number, done?:
   const problems: string[] = [];
   let called = 0;
   // (given an ale first: a hero he hasn't served calls him by standing at the bar, and he'd never leave it)
-  keeperTalk.talking = true;
+  keeperTalk.toBar = true;
   await frames(COMES_IN, () => tv.doing().step === 'attend');
-  keeperTalk.talking = false;
+  keeperTalk.toBar = false;
   serve();
   const poured = await frames(POURS_IN, () => tv.doing().step === 'slide');
   if (poured < 0) problems.push(`called back: he never served the hero (${tv.doing().job}: ${tv.doing().step})`);
@@ -35,11 +35,11 @@ export async function calledBack(tv: TavernKeeper, frames: (most: number, done?:
   await frames(SETTLES);
   for (const task of SENT_TO) {
     for (const after of CALLED_AFTER) {
-      keeperTalk.talking = true;
+      keeperTalk.toBar = true;
       const came = await frames(COMES_IN, () => tv.doing().step === 'attend');
       if (came < 0) problems.push(`called back: a talk never brought him to the bar (${tv.doing().job}: ${tv.doing().step})`);
       await frames(SETTLES);
-      keeperTalk.talking = false;
+      keeperTalk.toBar = false;
       tv.setTask(task);
       const left = await frames(LEAVES_IN, () => tv.doing().job === task);
       if (left < 0) problems.push(`called back: sent to ${task}, he never set off (${tv.doing().job}: ${tv.doing().step})`);
@@ -49,18 +49,18 @@ export async function calledBack(tv: TavernKeeper, frames: (most: number, done?:
   }
   for (const task of ['wipeBar', 'plates']) {
     for (const after of CALLED_AFTER_ALE) {
-      keeperTalk.talking = false;
+      keeperTalk.toBar = false;
       serve();
       const pushed = await frames(POURS_IN, () => tv.doing().step === 'slide');
       if (pushed < 0) problems.push(`called back: an ale asked for never came (${tv.doing().job}: ${tv.doing().step})`);
       await frames(POURS_IN, () => tv.doing().step !== 'slide');
       tv.setTask(task);
       await frames(after);
-      keeperTalk.talking = true;
+      keeperTalk.toBar = true;
       await frames(COMES_IN, () => tv.doing().step === 'attend');
       called++;
     }
   }
-  keeperTalk.talking = false;
+  keeperTalk.toBar = false;
   return { lines: [`called back: ${called} times, ${CALLED_AFTER.join(', ')} frames after he set off to ${SENT_TO.join(', ')}`], problems };
 }

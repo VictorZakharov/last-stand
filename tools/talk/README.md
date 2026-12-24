@@ -9,11 +9,13 @@ npm run talk -- hunt odo --screens desktop,phone        # these talks, at these 
 npm run talk -- bertram shift --film --screens desktop  # an mp4: flown to him, the choice moved, the second talk, back
 ```
 
-The talks (`scenes.ts`): `bertram`, `shift`, `hollis`, `hunt`, `medallion`, `odo`. The screens: `desktop`, `small`,
+The talks (`scenes.ts`): `bertram`, `shift`, `hollis`, `hunt`, `medallion`, `odo`, and
+each of the three met off at his work, `bertram-away`, `hollis-away`, `odo-away`. The screens: `desktop`, `small`,
 `phone`, `upright`, `tablet`, `tablet-upright`. The pictures go to `out/` (`<talk>-<screen>.png`, `<talk>-<screen>.mp4`).
 
 Each picture is checked: every part inside the window and none over another, words no wider than their button, and on
-touch each button a finger's height. A fault is said as `FAILED` and the command exits 1.
+touch each button a finger's height; what he offers is shown, the hero isn't in the picture, and one met off at his
+work stays there, turned to the camera. A fault is said as `FAILED` and the command exits 1.
 
 The hero isn't here (a stand-in nothing draws) and the light is the staged rig's, fuller than the game's. The talk as
 it's played is the lab's (`npm run lab -- folktalk`, `npm run lab -- ui --states talk,talkTouch`).

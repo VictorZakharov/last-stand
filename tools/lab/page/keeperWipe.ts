@@ -40,11 +40,11 @@ export async function withHeroAtBar<T>(keeper: Keeper, work: () => Promise<T>): 
   const facing = Math.PI / 2;
   G.player.walkTo = null;
   G.player.place(room.localToWorld(new Vec3(BAR.x - BAR.half - OFF_BAR, 0, PLACES.tap.z)), facing);
-  keeperTalk.talking = true;
+  keeperTalk.toBar = true;
   try {
     return await work();
   } finally {
-    keeperTalk.talking = false;
+    keeperTalk.toBar = false;
     // (the hero away from the bar after: stood there unserved, he calls him back to the tap from whatever he's set to)
     G.player.place(room.localToWorld(new Vec3(AWAY.x, 0, AWAY.z)), facing);
   }

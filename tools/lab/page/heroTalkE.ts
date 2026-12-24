@@ -44,12 +44,12 @@ function eNow(c: TalkECase): string {
 /** Bertram brought to the bar, as a talk with him brings him: a hero he has served calls him no longer, and on some runs
  *  he was off sweeping as the pointer was put on him, out of a talk's reach. */
 async function comesToTheBar(c: TalkECase): Promise<boolean> {
-  keeperTalk.talking = true;
+  keeperTalk.toBar = true;
   const came = await c.frames(COMES_IN, () => {
-    keeperTalk.talking = true;
+    keeperTalk.toBar = true;
     return c.tv.doing().step === 'attend';
   });
-  keeperTalk.talking = false;
+  keeperTalk.toBar = false;
   return came >= 0;
 }
 
