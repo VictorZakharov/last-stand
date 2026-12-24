@@ -20,6 +20,7 @@ import { partnerInBattle, partnerOutlined } from './coopOutline.mjs';
 import { choirTogether } from './coopChoir.mjs';
 import { partnerEmotes } from './coopEmotes.mjs';
 import { partnerOnLadder } from './coopLadder.mjs';
+import { lodgersShared } from './coopLodgers.mjs';
 import { partnerOnSeat } from './coopSeats.mjs';
 import { partnerThroughWall } from './coopWallTouch.mjs';
 import { heroesStrikeEachOther } from './coopHeroFire.mjs';
@@ -877,6 +878,7 @@ export async function runCoop(side, options) {
   if (scenarios?.includes('emotes') && scenarios.length !== 1) throw labError('coop: emotes runs alone');
   if (scenarios?.some(s => s === 'chess' || s === 'chess-drag') && scenarios.length !== 1) throw labError('coop: chess runs alone');
   if (scenarios?.includes('ladder') && scenarios.length !== 1) throw labError('coop: ladder runs alone');
+  if (scenarios?.includes('lodgers') && scenarios.length !== 1) throw labError('coop: lodgers runs alone');
   if (scenarios?.includes('seats') && scenarios.length !== 1) throw labError('coop: seats runs alone');
   if (scenarios?.includes('inspect') && (scenarios.length !== 1 || party !== 2)) {
     throw labError('coop: inspect runs alone, on a pair, in the lobby');
@@ -1055,6 +1057,12 @@ export async function runCoop(side, options) {
       // (in the village, no run: a partner climbing a watchtower, node/coopLadder.mjs)
       const { problems, code } = await openTogether(pair, { ping, jitter }, lines, false);
       problems.push(...await partnerOnLadder(pair, callPage, lines, { canary, pictures, code }));
+      return { text: lines.join('\n'), problems };
+    }
+    if (scenarios?.length === 1 && scenarios[0] === 'lodgers') {
+      // (in the tavern, no run: a partner sat or lain upstairs, node/coopLodgers.mjs)
+      const { problems } = await openTogether(pair, { ping, jitter }, lines, false);
+      problems.push(...await lodgersShared(pair, callPage, lines, { canary, pictures }));
       return { text: lines.join('\n'), problems };
     }
     if (scenarios?.length === 1 && scenarios[0] === 'seats') {

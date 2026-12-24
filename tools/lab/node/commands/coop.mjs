@@ -38,6 +38,7 @@ export default {
         'wall-touch',
         'banks',
         'helpers',
+        'lodgers',
         'load', 'load-servers',
         'gear-between',
         'hero-fire',

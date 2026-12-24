@@ -74,6 +74,10 @@ export default {
       help: 'with --village, the hero in his Homestead: standing, walking, '
         + 'the Wordwatch table set out, other finishes on',
     },
+    tavern: {
+      kind: 'switch',
+      help: 'with --village, the hero in the Ember & Oak: standing and walking in its hall, and on its upper floor',
+    },
     breakdown: {
       kind: 'switch',
       help: 'with --village, each phase\'s last frame on the GPU by its parts, as the engine times them within one '
@@ -245,6 +249,7 @@ export default {
     if (options.spin && !options.village) throw labError('perf --spin: with --village');
     if (options.fly && !options.village) throw labError('perf --fly: with --village');
     if (options.home && !options.village) throw labError('perf --home: with --village');
+    if (options.tavern && !options.village) throw labError('perf --tavern: with --village');
     if (options.fly && options.spin) throw labError('perf --fly: without --spin');
   },
   each(side, options) {
@@ -292,6 +297,7 @@ export default {
       canary: Boolean(options.canary),
       village: Boolean(options.village),
       home: Boolean(options.home),
+      tavern: Boolean(options.tavern),
       parts: Boolean(options.parts),
       breakdown: Boolean(options.breakdown),
       hour: options.hour,

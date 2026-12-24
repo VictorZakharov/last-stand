@@ -60,6 +60,7 @@ import { firstShown, shownMaterials, watchAdds, type ShownMaterials } from './sh
 import { partsSaid } from './rustParts';
 import { medianOf, timedRenders } from './gpuTurns';
 import { homePhases } from './perfHome';
+import { tavernPhases } from './perfTavern';
 import { keysRead, readingProblem, storageReadsBetween, storageReadsSoFar, type StorageCount } from './storageReads';
 
 /** three's renderer as a tree before #973 has it (an A/B's other commit): its render, which this tree hasn't got */
@@ -131,6 +132,7 @@ export interface PerfOptions {
   village?: boolean;
   /** with `village`, the hero in his Homestead instead (`perfHome.ts`) */
   home?: boolean;
+  tavern?: boolean;
   /** with `village`, each phase's last frame on the GPU by its parts, as the engine times them */
   breakdown?: boolean;
   /** with `village`, the hour it's lit for (the page's own when not given) */
@@ -1320,6 +1322,8 @@ async function perfAtQuality(lab: Lab, options: PerfOptions): Promise<Report> {
     const { phases, uncast } = options.parts ? { phases: [], uncast: [] }
       : spun ? { phases: spun.phases, uncast: [] }
       : options.home ? { phases: await homePhases(lab, (name, input) =>
+        timePhase(lab, name, VILLAGE_FRAMES, input), lines), uncast: [] }
+      : options.tavern ? { phases: await tavernPhases(lab, (name, input) =>
         timePhase(lab, name, VILLAGE_FRAMES, input), lines), uncast: [] }
       : options.village ? { phases: await villagePhases(lab, Boolean(options.breakdown)), uncast: [] }
       : crowdOf && !options.casts.length ? { phases: [await comingPhase(lab, crowdOf, options.coming!, lines, problems)], uncast: [] }

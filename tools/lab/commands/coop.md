@@ -159,6 +159,11 @@ he stood and what was under the cursor (the host stood 3 m off after his reach w
 outlined, taken or free: #1708). `--canary` clears the host's copy of the guest's sit just before it points, which must
 read as the log free.
 
+`coop --scenarios lodgers` runs alone, in the tavern with no run (`node/coopLodgers.mjs`, `page/coopLodgers.ts`): the
+guest lies on a bed of the Ember & Oak's upper floor, then sits on a stool there. The host upstairs must show him down,
+laid back on the bed alone, and at that floor's height, and from the hall below must not show him. `--canary` stands
+the host in the hall for the first reading.
+
 `coop --scenarios helpers --party 3` (or `--party 4`) runs alone (`node/coopHelpers.mjs`, `page/coopHelpers.ts`;
 #1033 and its review: "should only raise where you're pointing at... it should be possible to move view away from
 helped partner, while raise key is held"), at the choice after a wave, the host's game logging each downed partner's raise frame by frame.

@@ -8,23 +8,33 @@ import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { enterRoom } from '../../../src/game/rooms';
+import * as tavern from '../../../src/data/tavern';
 import { TAVERN_LOFT } from '../../../src/data/houses/tavern';
 import { onStorey, reliefNow, setAloft, standsAloft } from '../../../src/world/ground';
 import { stand, viewAs } from './houses';
 import { shot } from './decorShots';
 import { toVillage } from './village';
 import { builtRoom } from './roomFrame';
+import { labelsApart, seatsUp } from './tavernSeats';
 import { countedFrame } from './villageHallCull';
 
 const { top, stair, rooms } = TAVERN_LOFT, MID = (stair.x1 - 5.4) / 2;
 /** how near a walk must end to where it's sent, and to its floor (m); the frames it's given */
 const NEAR = 0.5, ON_FLOOR = 0.12, FRAMES = 900;
 
-interface Walk { name: string; from: readonly [number, number]; up?: boolean; to: readonly [number, number]; floor: number; straight?: boolean }
+interface Walk { name: string; from: readonly [number, number]; up?: boolean; to: readonly [number, number]; floor: number; straight?: boolean; through?: boolean }
+/** how far along the last room he's sent (m): clear of its desk's stool, which stands just past its door */
+const LAST_IN = 3.15;
+/** the long table's edge by the stair (m); as it first stood, on an A/B's older side, whose data doesn't name it */
+const FIRST_TABLE_EDGE = -3.08;
+const TABLE_EDGE = tavern.LONG_TABLE ? tavern.LONG_TABLE.x - tavern.LONG_TABLE.hx : FIRST_TABLE_EDGE;
+/** the way between the long table and the stair, along it (m) */
+const GAP = (stair.x1 + TABLE_EDGE) / 2;
 /** each lodger's room walked into from the corridor: past its door, off its bed */
 const INTO: readonly Walk[] = rooms.map((room, k) => {
   const back = room.side === 'back';
-  const inside: [number, number] = [room.door, back ? -1.9 : 2.3];
+  // (the last one's is past the stool at its desk)
+  const inside: [number, number] = [k === 4 ? LAST_IN : room.door, back ? -1.9 : 2.3];
   return { name: `into room ${k + 1}`, from: [-1.9, 0.3], up: true, to: inside, floor: top };
 });
 const WALKS: readonly Walk[] = [
@@ -32,16 +42,24 @@ const WALKS: readonly Walk[] = [
   { name: 'along the corridor to its east window', from: [-3.2, 0.3], up: true, to: [4.1, 0.3], floor: top },
   ...INTO,
   ...INTO.map((walk): Walk => ({ ...walk, name: walk.name.replace('into', 'out of'), from: walk.to, to: walk.from })),
-  { name: 'out of the last room to the first', from: [2.5, 2.3], up: true, to: [-1.0, -1.9], floor: top },
+  { name: 'out of the last room to the first', from: [LAST_IN, 2.3], up: true, to: [-1.0, -1.9], floor: top },
   { name: 'from the corridor down to the bar', from: [-1.9, 0.3], up: true, to: [2.1, 1.4], floor: 0 },
   { name: 'round the supper table to the stair', from: [-0.9, 0.6], to: [MID, stair.foot + 0.45], floor: 0 },
   { name: 'under the upper floor to the back window', from: [-0.7, 0.4], to: [-1.75, -2.8], floor: 0 },
+  // (between the long table and the stair, from Kenneth: "having trouble sometimes going through here")
+  { name: 'past the long table to the back', from: [GAP, 3.3], to: [GAP, -0.3], floor: 0 },
+  { name: 'past the long table to the door', from: [GAP, -0.3], to: [GAP, 3.3], floor: 0 },
+  { name: 'straight past the long table to the back', from: [GAP, 3.2], to: [GAP, -0.3], floor: 0, straight: true, through: true },
+  { name: 'straight past the long table to the door', from: [GAP, -0.3], to: [GAP, 3.2], floor: 0, straight: true, through: true },
   { name: 'at the back partition', from: [-3.0, 0.2], up: true, to: [-3.0, -2.2], floor: top, straight: true },
   { name: "at the stair's rail", from: [-3.4, 0.8], up: true, to: [-4.8, 0.8], floor: top, straight: true },
   { name: 'off the stair', from: [MID, 1.4], up: true, to: [-2.4, 1.4], floor: -1, straight: true },
 ];
 
-export async function tavernLoft(lab: Lab, options: { canary: boolean; pictures: boolean }): Promise<Report> {
+/** what `--parts` may name */
+export type LoftPart = 'walks' | 'seats' | 'labels' | 'pictures';
+
+export async function tavernLoft(lab: Lab, options: { canary: boolean; parts: LoftPart[]; film?: boolean }): Promise<Report> {
   await toVillage(lab);
   lab.drawing = true;
   enterRoom('tavern');
@@ -51,11 +69,16 @@ export async function tavernLoft(lab: Lab, options: { canary: boolean; pictures:
   const lines: string[] = [], problems: string[] = [], moments: Pictured[] = [];
   const upper = reliefNow()?.upper;
   if (!upper) return { text: '', problems: ['tavernloft: the tavern has one floor'] };
+  if (options.film) {
+    const { filmLying } = await import('./tavernLieFilm');
+    const { moment, line, problems: missed } = await filmLying(lab);
+    return { text: line, problems: missed, moments: [moment] };
+  }
   if (options.canary) upper.heights.fill(0);
   /** sent to `w`'s end and there: walked on a moment more, nothing changes */
   const there = (w: Walk): boolean => Math.hypot(G.player.pos.x - w.to[0], G.player.pos.z - w.to[1]) < NEAR / 2;
   const at = (): Vec3 => new Vec3(G.player.pos.x, G.player.obj.position.y, G.player.pos.z);
-  for (const w of WALKS) {
+  for (const w of options.parts.includes('walks') ? WALKS : []) {
     setAloft(!!w.up);
     await stand(lab, [...w.from], Math.atan2(w.to[0] - w.from[0], w.to[1] - w.from[1]));
     let off = 0;
@@ -75,12 +98,20 @@ export async function tavernLoft(lab: Lab, options: { canary: boolean; pictures:
     const end = at(), far = Math.hypot(end.x - w.to[0], end.z - w.to[1]);
     lines.push(`${w.name}: ended ${end.x.toFixed(2)}, ${end.z.toFixed(2)}, ${end.y.toFixed(2)} m up after ${f} frames, ${off.toFixed(2)} m off his floor at most`);
     if (w.floor >= 0 && Math.abs(end.y - w.floor) > ON_FLOOR) problems.push(`tavernloft: ${w.name}: he ends ${end.y.toFixed(2)} m up`);
-    if (w.straight ? (w.floor < 0 ? end.x > stair.x1 : far < 1) : far > NEAR) problems.push(`tavernloft: ${w.name}: he ends ${far.toFixed(2)} m from where he's sent`);
+    if (w.straight && !w.through ? (w.floor < 0 ? end.x > stair.x1 : far < 1) : far > NEAR) problems.push(`tavernloft: ${w.name}: he ends ${far.toFixed(2)} m from where he's sent`);
   }
   if (options.canary) {
     return { text: [...lines, `canary: ${problems.length ? 'caught' : 'missed'}`].join('\n'), problems: problems.length ? [] : ['tavernloft: the canary was missed'] };
   }
-  if (!options.pictures) return { text: lines.join('\n'), problems };
+  const pictures = options.parts.includes('pictures');
+  for (const [part, read] of [['labels', labelsApart], ['seats', seatsUp]] as const) {
+    if (!options.parts.includes(part)) continue;
+    const found = await read(lab);
+    lines.push(...found.lines);
+    problems.push(...found.problems);
+    moments.push(...found.moments);
+  }
+  if (!pictures) return { text: lines.join('\n'), problems, moments };
   setAloft(false);
   await stand(lab, [0.2, 2.9], Math.PI + 0.5);
   moments.push(await lab.screen('tavernloft from the door'));
