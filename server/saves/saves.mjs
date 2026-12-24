@@ -78,8 +78,9 @@ export function settingsFrom(vars) {
     production: vars.PRODUCTION ?? 'https://last-stand.cc',
     /** the passkeys' relying parties: a page's is the longest its host is or ends in */
     rpIds: list(vars.RP_IDS ?? 'last-stand.cc,ls.wellscoped.dev,localhost'),
-    /** the most a site's save takes, gzipped (about 2 times a full save: src/loot/AGENTS.md) */
-    saveMax: Number(vars.SAVE_MAX ?? 16 << 10),
+    /** the most a site's save takes, gzipped: room past a full one (measured: test/fullSave.test.mjs), and no more
+     *  than a closing page may send at once */
+    saveMax: Number(vars.SAVE_MAX ?? 64 << 10),
     /** a save's parts at most (a hero each, what they share) */
     partsMax: Number(vars.PARTS_MAX ?? 16),
     /** writes per account and site, spread evenly: so many an hour, in any 10 minutes, in any minute */
