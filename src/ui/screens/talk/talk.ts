@@ -20,6 +20,7 @@ import { G } from '../../../state';
 import { saveProfile } from '../../../loot/profile';
 import { keySceneWanted, playKeyScene } from '../../../game/keyScene';
 import { scholarTalk } from '../../../world/houses/library';
+import { visiting } from '../../../world/chessVisit';
 import { keeperTalk } from '../../../world/tavernKeeper';
 import { welcomeKeeper } from './keeperWelcome';
 import { closedFrom, villageObject } from '../../../game/village';
@@ -104,7 +105,7 @@ export function openTalk(id: string, replayGift?: () => void): void {
   const person = villagerFor(id);
   if (person && offDuty(person)) {
     if (id === 'shopCounter') takeAsked();
-    banner(PLAYERS[person].name, 'Away playing chess');
+    banner(PLAYERS[person].name, visiting()?.returning ? 'On his way back to work' : 'Away playing chess');
     closedFrom(villageObject(id));
     return;
   }

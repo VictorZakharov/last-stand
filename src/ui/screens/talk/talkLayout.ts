@@ -1,8 +1,9 @@
 // Where the talk's screen stands its parts, in px of the lobby's scale: the margins, the questions' column down its
 // right, the order button under it, and each banner over what it offers in the room (game/talkCam.ts `pinnedAt`).
-import { pinnedAt, talkFollows } from '../../../game/talkCam';
+import { pinnedAt, sinceLanding, talkFollows } from '../../../game/talkCam';
 import { SHORT, TOUCH } from '../../controlsSheet';
 import { safeInsets } from '../../kit/safeArea';
+import { easeOut } from '../../kit/motion';
 import { runsOnTheClock } from '../../kit/sheetDirty';
 import { uiScales } from '../../scale';
 import { FOOT } from './talkArt';
@@ -96,6 +97,16 @@ export const leaveLeftOut = (): boolean => SHORT() && TOUCH();
 let railHigh = 0;
 export const rowHigh = (): number => pressable(SHORT() ? 38 : 50);
 export function railStands(rows: number): void { railHigh = 34 + rows * rowHigh(); }
+
+/** how long what can be picked takes to fade in (s) */
+const FADE = 0.35;
+/** What can be picked fades in once the camera has come to him (from the owner), and not before: how much of it shows.
+ *  (Read off the camera, not a rule's `enters`: the kit plays that the first time a window is built and never again.) */
+export function choicesIn(): number {
+  const share = Math.min(1, sinceLanding() / FADE);
+  if (share < 1) runsOnTheClock();
+  return easeOut(share);
+}
 
 const tips = new WeakMap<Element, number>();
 /** Where along banner `element` its point is, as last placed. */

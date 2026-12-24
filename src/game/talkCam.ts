@@ -51,6 +51,8 @@ interface View { pos: Vec3; look: Vec3; fov: number }
 let left: { view: View; hero: Vec3 } | null = null;
 /** the flight under way: how far through (0 to 1), and where it goes and comes from */
 let flight: { t: number; time: number; from: View; to: View } | null = null;
+/** when the camera came to him (the game's clock, s), or null still on its way */
+let landedAt: number | null = null;
 let returning: { hero: typeof G.player } | null = null;
 /** the shot the camera has from here */
 let shown: Shot | null = null;
@@ -194,6 +196,7 @@ export function frameTalk(him: VillageObject | null, cut = false): void {
   if (!cut && (!returning || !left)) left = { view: from, hero: hero.pos.clone() };
   returning = null;
   flight = cut || reducedMotion() ? null : { t: 0, time: FLIGHT.in, from, to };
+  landedAt = flight ? null : G.time;
   hold(flight ? from : to);
 }
 
@@ -203,7 +206,9 @@ function fly(dt: number): void {
   flight.t = Math.min(1, flight.t + dt / flight.time);
   const { from, to, t } = flight, share = smoother(t);
   hold({ pos: from.pos.clone().lerp(to.pos, share), look: from.look.clone().lerp(to.look, share), fov: from.fov + (to.fov - from.fov) * share });
-  if (t >= 1) flight = null;
+  if (t < 1) return;
+  flight = null;
+  landedAt ??= G.time;
 }
 
 /** The way back: to the view as it was left, moved with the hero, then the view's own. */
@@ -248,6 +253,8 @@ export function inTalkShot(pos: Vec3): boolean {
   const along = Math.min(1, Math.max(0, ((pos.x - eye.x) * wayX + (pos.z - eye.z) * wayZ) / long));
   return Math.hypot(pos.x - eye.x - wayX * along, pos.z - eye.z - wayZ * along) < IN_THE_WAY;
 }
+/** How long the camera has been on him (s): what he offers and what can be asked wait for it. */
+export const sinceLanding = (): number => (landedAt === null ? 0 : G.time - landedAt);
 /** Whether a talk has the camera, or is still giving it back. */
 export const talkFilmed = (): boolean => !!framed || (!!returning && !!flight);
 /** Whether the hero has been taken out of the room a talk is framed in (a run begun by the party's host). */
@@ -259,6 +266,7 @@ export function talkCamera(dt: number): void {
     const to = landing();
     if (to && stagedOn(shown)) {
       flight = null;
+      landedAt ??= G.time;
       hold(to);
     }
   }

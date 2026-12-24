@@ -12,7 +12,7 @@ import { uiScales } from '../../scale';
 import { skipMargin } from '../../holdToSkip';
 import { headingLine, orderButton, selection } from '../../warTableTrim';
 import { FOOT, PIP, banner, footShade, pips, shade } from './talkArt';
-import { bannerPlace, leaveLeftOut, margins, orderHigh, pressable, rail, railTop, rowHigh, stacked, tall, tipOf, wide } from './talkLayout';
+import { bannerPlace, choicesIn, leaveLeftOut, margins, orderHigh, pressable, rail, railTop, rowHigh, stacked, tall, tipOf, wide } from './talkLayout';
 import type { Sheet } from '../../kit/sheet';
 
 const CREAM = '#ffe7b0';
@@ -62,8 +62,7 @@ const SCREEN: Sheet = [
 
 /** What he offers: a banner over each in the room, or on an upright screen a row each. */
 const OFFERS: Sheet = [
-  { at: '.tk-replies', flex: true, hits: false, box: { position: 'absolute', inset: 0 },
-    enters: { time: 0.95, opacity: 0, curve: late(0.72) } },
+  { at: '.tk-replies', flex: true, hits: false, box: { position: 'absolute', inset: 0 }, look: () => ({ opacity: choicesIn() }) },
   // (a class, never `:empty`: the kit reads an element's rules again only as its classes change, so blank at the boot they
   // were hidden for good)
   { at: '.tk-replies.none', box: { display: 'none' } },
@@ -89,8 +88,7 @@ const OFFERS: Sheet = [
 
 /** What can be asked: a quiet list, the row the keys or the pointer are on with a gilt edge. */
 const QUESTIONS: Sheet = [
-  { at: '.tk-ask', flex: true, box: { direction: 'column', shrink: 0 },
-    enters: { time: 0.7, opacity: 0, shift: [28, 0], curve: late(0.4) } },
+  { at: '.tk-ask', flex: true, box: { direction: 'column', shrink: 0 }, look: () => ({ opacity: choicesIn() }) },
   { at: '.tk-ask', when: aside, box: () => ({ position: 'absolute', inset: [railTop(), margins().right, 'auto', 'auto'], width: rail() }) },
   { at: '.tk-label', paint: headingLine, box: () => ({ height: 34, padding: [0, 8, 14, 8], shrink: 0 }),
     text: () => ({ face: 'display', weight: 700, size: SHORT() ? 14 : 16, line: 1.2, spacing: 1.5, color: NOTE, align: 'center' }) },
@@ -114,7 +112,7 @@ const QUESTIONS: Sheet = [
 
 /** The one button that takes what's chosen, or a thing offered alone. */
 const TAKE: Sheet = [
-  { at: '.tk-take', flex: true, box: { direction: 'row', shrink: 0 }, enters: { time: 0.7, opacity: 0, shift: [0, 18], curve: late(0.4) } },
+  { at: '.tk-take', flex: true, box: { direction: 'row', shrink: 0 }, look: () => ({ opacity: choicesIn() }) },
   { at: '.tk-take.none', box: { display: 'none' } },
   { at: '.tk-take', when: aside, box: () => ({ position: 'absolute', inset: ['auto', margins().right, margins().bottom, 'auto'], width: rail() }) },
   { at: '.tk-take button', flex: true, paint: orderButton, hover: { lit: 1.2 }, box: () => ({ direction: 'column', justify: 'center',
