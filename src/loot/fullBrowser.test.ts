@@ -2,6 +2,7 @@
 // while a hero's save is refused. Nothing a player did may be written over, nor an older copy sent up over a newer one.
 // The browser's storage and the cloud are in memory; a write is refused, as Chrome refuses it, only where it would
 // grow the storage past its room.
+// And a sync the service refuses part of, or that is cut off part way: the rest still syncs, and what came down is played.
 import { afterEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -16,6 +17,8 @@ const disk = new Map<string, string>();
 const jar = new Map<string, string>();
 let room = Infinity;
 let parts: Record<string, Part> = {};
+/** how the service fails a call for a part, where a test has it fail (`cut`: no answer comes) */
+let fails: (method: string, part: string) => number | 'cut' | null = () => null;
 
 const held = (): number => [...disk].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
 
@@ -55,6 +58,9 @@ async function service(url: string, asked: RequestInit = {}): Promise<Response> 
   const path = new URL(url).pathname;
   const name = /\/save\/(.+)$/.exec(path)?.[1];
   const headers = asked.headers as Record<string, string>;
+  const failure = name ? fails(asked.method ?? 'GET', name) : null;
+  if (failure === 'cut') throw new TypeError('Failed to fetch');
+  if (failure) return new Response('a save takes 65536 bytes at most', { status: failure });
   if (asked.method === 'PUT') {
     const version = parts[name!]?.version ?? 0;
     if (Number(headers['x-save-base']) !== version) return Response.json({ version }, { status: 409 });
@@ -82,6 +88,7 @@ async function open({ linked = false, spare = 0 } = {}) {
   jar.clear();
   room = Infinity;
   parts = {};
+  fails = () => null;
   browser();
   mock.method(globalThis, 'fetch', service);
   if (linked) {
@@ -89,17 +96,18 @@ async function open({ linked = false, spare = 0 } = {}) {
   }
   const { module: page } = await runnerImport<Page>('./src/loot/fullBrowserPage.ts', { configFile: false, logLevel: 'error' });
   const asked: number[] = [];
+  const reloaded: string[][] = [];
   const mage = page.loadProfile('mage');
   page.saveProfile(mage);
   if (linked) {
     page.initCloud({
-      reloaded() { /* the hero is read again where a test needs him */ }, canApply: () => true, changed() { /* unshown */ },
+      reloaded: (classes) => reloaded.push(classes), canApply: () => true, changed() { /* unshown */ },
       conflicted: (conflicts) => asked.push(conflicts.length), loaded: Promise.resolve(),
     });
     await page.syncNow();
   }
   room = held() + spare;
-  return { page, mage, asked };
+  return { page, mage, asked, reloaded };
 }
 
 afterEach(() => { mock.timers.reset(); mock.restoreAll(); });
@@ -107,6 +115,15 @@ afterEach(() => { mock.timers.reset(); mock.restoreAll(); });
 const carried = (text: string | undefined): number => (text ? JSON.parse(text).inventory.length : -1);
 const rings = (page: Page, count: number) =>
   Array.from({ length: count }, () => page.makeItem({ slot: 'ring', rarity: 'legendary', ilvl: 30, cls: page.CLASSES.mage }));
+
+const keyOf = (hero: string): string => `last-stand.profile.${hero}.v1`;
+
+/** Another device's hero, the mage's save under his name, gone up. */
+function heroElsewhere(hero: string): string {
+  const save = parts['hero.mage'].value[MAGE].replaceAll('"mage"', `"${hero}"`);
+  parts[`hero.${hero}`] = { version: 4, device: 'laptop', value: { [keyOf(hero)]: save } };
+  return save;
+}
 
 /** Another device's mage with `count` more items, gone up. */
 function elsewhere(page: Page, count: number): void {
@@ -218,4 +235,67 @@ test('a slot whose only hero waits is not empty, and erased, neither he nor what
   page.eraseProfiles(2);
   assert.equal(page.slotEmpty(2), true);
   assert.deepEqual(page.owedTo('mage', 2), []);
+});
+
+test('a hero the service refuses keeps none of the others back: they go up and come down', async () => {
+  const { page, mage, reloaded } = await open({ linked: true });
+  room = Infinity;
+  fails = (method, part) => (method === 'PUT' && part === 'hero.mage' ? 413 : null);
+  const there = carried(parts['hero.mage'].value[MAGE]);
+  page.bankItems(mage, rings(page, 6));
+  page.saveProfile(page.loadProfile('ranger'));
+  const warrior = heroElsewhere('warrior');
+  await page.syncNow();
+  assert.ok(parts['hero.ranger'], 'the ranger played here goes up');
+  assert.equal(disk.get(keyOf('warrior')), warrior, 'the warrior played elsewhere comes down');
+  assert.deepEqual(reloaded, [['warrior']]);
+  // (and the refused one is said, kept as he stands, and tried again)
+  assert.equal(carried(parts['hero.mage'].value[MAGE]), there);
+  assert.deepEqual(page.cloudStatus(), { ...page.cloudStatus(), status: 'error',
+    message: 'the Mage could not sync (a save takes 65536 bytes at most)' });
+  fails = () => null;
+  await page.syncNow();
+  assert.equal(carried(parts['hero.mage'].value[MAGE]), there + 6);
+  assert.equal(page.cloudStatus().status, 'synced');
+});
+
+test('a hero changed on both sides is asked about though the service refuses another', async () => {
+  const { page, asked } = await open({ linked: true });
+  room = Infinity;
+  page.saveProfile(page.loadProfile('ranger'));
+  fails = (method, part) => (method === 'PUT' && part === 'hero.ranger' ? 413 : null);
+  const here = page.loadProfile('mage');
+  page.bankItems(here, rings(page, 3));
+  elsewhere(page, 12);
+  await page.syncNow();
+  assert.deepEqual(asked, [1]);
+  assert.equal(page.cloudStatus().status, 'error');
+});
+
+test('a hero come down is played though the sync is cut off after him, so no old copy goes up over him', async () => {
+  const { page, reloaded } = await open({ linked: true });
+  room = Infinity;
+  elsewhere(page, 12);
+  const there = carried(parts['hero.mage'].value[MAGE]);
+  heroElsewhere('ranger');
+  fails = (_method, part) => (part === 'hero.ranger' ? 'cut' : null);
+  await page.syncNow();
+  assert.equal(carried(disk.get(MAGE)), there);
+  assert.deepEqual(reloaded, [['mage']]);
+  assert.equal(page.cloudStatus().status, 'offline');
+  fails = () => null;
+  await page.syncNow();
+  assert.deepEqual(reloaded, [['mage'], ['ranger']]);
+  assert.equal(page.cloudStatus().status, 'synced');
+});
+
+test('a service that is down is asked no more in that sync', async () => {
+  const { page } = await open({ linked: true });
+  room = Infinity;
+  for (const hero of ['ranger', 'warrior']) heroElsewhere(hero);
+  let calls = 0;
+  fails = (_method, part) => { calls += 1; return part.startsWith('hero.') ? 503 : null; };
+  await page.syncNow();
+  assert.equal(calls, 1);
+  assert.equal(page.cloudStatus().status, 'error');
 });

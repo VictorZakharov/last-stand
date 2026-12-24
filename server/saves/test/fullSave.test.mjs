@@ -1,6 +1,6 @@
 // A save with everything in it (src/loot/fullSavePage.ts), sent up by the game's own sync to the service as it's
-// deployed: its cap has to take it (#505). Past the cap a hero's part is refused (413), and the parts after it never
-// go up either: the player's cloud save stays as it was, on every device.
+// deployed: its cap has to take it (#505). Past the cap a hero's part is refused (413): his cloud copy stays as it was,
+// on every device.
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';

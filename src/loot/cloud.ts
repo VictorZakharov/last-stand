@@ -14,7 +14,7 @@
 // the page hides or closes is sent then, packed ahead (`packChanged`, `sendOnLeave`): it waited `SETTLE_MS`, and a
 // page closed meanwhile never sent it (from play, Kenneth's: "opened on PC at home, then closed. After on same account
 // opened on laptop, none was saved").
-import { CLASS_IDS } from '../data/classes/index';
+import { CLASSES, CLASS_IDS } from '../data/classes/index';
 import { readCookie, writeCookie } from '../core/cookies';
 import * as api from './cloudApi';
 import {
@@ -663,7 +663,34 @@ async function sync(): Promise<void> {
   }
 }
 
-/** Each part synced; whether one changed here was left for later (more writes than the service allows now). */
+/** What a sync has done so far, part by part. */
+interface Round {
+  conflicts: Conflict[];
+  /** the heroes whose copy came down, and whether any part did */
+  heroes: string[];
+  downloaded: boolean;
+  /** a part changed here left for later: more writes than the service allows now */
+  waited: boolean;
+  /** a part this browser wouldn't store */
+  refused: boolean;
+}
+
+/** Whether a part's failure would be every part's: no answer, the session ended, too many writes, the service down.
+ *  Any other is that part's own (past the service's cap, not readable). */
+const stopsSync = (e: unknown): boolean => {
+  const { status } = e as Partial<api.CloudError>;
+  return status === 0 || status === 401 || status === 429 || (status !== undefined && status >= 500);
+};
+
+/** The parts that failed, as the player is told: which, and the first one's reason. */
+function partsFailed(failed: { name: string; error: Error }[]): Error {
+  const names = failed.map(({ name }) => (name === SHARED ? 'your settings' : `the ${CLASSES[name.slice(HERO.length)].name}`));
+  return new Error(`${names.join(' and ')} could not sync (${failed[0].error.message})`);
+}
+
+/** Each part synced; whether one changed here was left for later (more writes than the service allows now). One that
+ *  fails keeps none of the others back, and what came down before a failure is played all the same: told of nothing,
+ *  the game kept the hero's old copy in memory, and his next save sent it up over the newer one. */
 async function syncParts(state: Kept): Promise<boolean> {
   const { parts: remote } = await api.listParts();
   // the cloud save deleted from another device: slot 1 stays here as a local save
@@ -673,97 +700,109 @@ async function syncParts(state: Kept): Promise<boolean> {
     setStatus('unlinked', 'The cloud save was deleted from another device: slot 1 stays here as a local save.');
     return false;
   }
-  const device = deviceName();
-  const conflicts: Conflict[] = [];
-  let downloaded = false;
-  let waited = false;
-  let refused = false;
-  const heroes: string[] = [];
+  const round: Round = { conflicts: [], heroes: [], downloaded: false, waited: false, refused: false };
+  const failed: { name: string; error: Error }[] = [];
+  let stopped: unknown = null;
   for (const name of partNames()) {
-    if (heldBack(name)) {
-      refused = true;
-      continue;
+    try {
+      await syncPart(state, name, remote[name], round);
+    } catch (e) {
+      if (stopsSync(e)) {
+        stopped = e;
+        break;
+      }
+      failed.push({ name, error: e as Error });
     }
-    const here = localPart(name);
-    const base = state.base[name];
-    const cloud = remote[name];
-    const changedHere = canon(here) !== canon(base?.value ?? {});
-    const changedThere = (cloud?.version ?? 0) !== (base?.version ?? 0);
-    if (!changedHere && !changedThere) continue;
-    if (changedHere && !changedThere) {
-      if (!Object.keys(here).length && !cloud) continue;
-      // (past what the service allows now: it goes up in the sync `syncAt` sets for when it does)
-      if (!writeAllowed(state)) {
-        waited = true;
-        continue;
-      }
-      noteWrite(state);
-      try {
-        state.base[name] = { version: await api.writePart(name, here, base?.version ?? 0, device), value: here };
-        continue;
-      } catch (e) {
-        if ((e as api.CloudError).status !== 409) throw e;
-        // written meanwhile from another device: as if both changed
-      }
+  }
+  if (round.downloaded) hooks?.reloaded(round.heroes);
+  if (round.waited) syncAt(Date.now());
+  // (stopped, the heroes after it weren't weighed: what was asked stands till the next sync weighs them all)
+  if (!stopped) {
+    pending = round.conflicts;
+    if (pending.length) hooks?.conflicted(pending);
+  }
+  if (stopped || failed.length || round.refused) keep();
+  if (stopped) throw stopped;
+  if (round.refused) throw new Error('this browser is not saving your progress');
+  if (failed.length) throw partsFailed(failed);
+  return round.waited;
+}
+
+/** One part synced (`cloud`: as the service lists it), what became of it noted in `round`. */
+async function syncPart(state: Kept, name: string, cloud: api.PartInfo | undefined, round: Round): Promise<void> {
+  if (heldBack(name)) {
+    round.refused = true;
+    return;
+  }
+  const here = localPart(name);
+  const base = state.base[name];
+  const changedHere = canon(here) !== canon(base?.value ?? {});
+  const changedThere = (cloud?.version ?? 0) !== (base?.version ?? 0);
+  if (!changedHere && !changedThere) return;
+  if (changedHere && !changedThere) {
+    if (!Object.keys(here).length && !cloud) return;
+    // (past what the service allows now: it goes up in the sync `syncAt` sets for when it does)
+    if (!writeAllowed(state)) {
+      round.waited = true;
+      return;
     }
-    const theirs = await api.readPart(name);
-    const cloudValue = theirs.value as Entries;
-    const alike = canon(here) === canon(cloudValue);
-    // (a hero changed on both sides by bytes is weighed by progress: a save's stamps alone are no change, cloudSettle.ts)
-    const settled = changedHere && !alike && name !== SHARED
-      ? settleBoth(here, base?.value ?? {}, cloudValue, otherHeroes(name)) : null;
-    if (settled === 'same' || settled === 'upload') {
-      // (the cloud moved on by its stamps alone: this device's copy goes up over its version)
-      state.base[name] = { version: theirs.version, value: cloudValue };
-      if (!writeAllowed(state)) {
-        waited = true;
-        continue;
-      }
-      noteWrite(state);
-      try {
-        state.base[name] = { version: await api.writePart(name, here, theirs.version, device), value: here };
-      } catch (e) {
-        if ((e as api.CloudError).status !== 409) throw e;
-        // (written again meanwhile: the next sync weighs it afresh)
-        waited = true;
-      }
-      continue;
+    noteWrite(state);
+    try {
+      state.base[name] = { version: await api.writePart(name, here, base?.version ?? 0, deviceName()), value: here };
+      return;
+    } catch (e) {
+      if ((e as api.CloudError).status !== 409) throw e;
+      // written meanwhile from another device: as if both changed
     }
-    if (!changedHere || alike || settled === 'download') {
-      if (alike || hooks?.canApply() !== false) {
-        if (!alike) {
-          if (!applyPart(name, cloudValue)) {
-            refused = true;
-            continue;
-          }
-          downloaded = true;
-          if (name !== SHARED) heroes.push(name.slice(HERO.length));
+  }
+  const theirs = await api.readPart(name);
+  const cloudValue = theirs.value as Entries;
+  const alike = canon(here) === canon(cloudValue);
+  // (a hero changed on both sides by bytes is weighed by progress: a save's stamps alone are no change, cloudSettle.ts)
+  const settled = changedHere && !alike && name !== SHARED
+    ? settleBoth(here, base?.value ?? {}, cloudValue, otherHeroes(name)) : null;
+  if (settled === 'same' || settled === 'upload') {
+    // (the cloud moved on by its stamps alone: this device's copy goes up over its version)
+    state.base[name] = { version: theirs.version, value: cloudValue };
+    if (!writeAllowed(state)) {
+      round.waited = true;
+      return;
+    }
+    noteWrite(state);
+    try {
+      state.base[name] = { version: await api.writePart(name, here, theirs.version, deviceName()), value: here };
+    } catch (e) {
+      if ((e as api.CloudError).status !== 409) throw e;
+      // (written again meanwhile: the next sync weighs it afresh)
+      round.waited = true;
+    }
+    return;
+  }
+  if (!changedHere || alike || settled === 'download') {
+    if (alike || hooks?.canApply() !== false) {
+      if (!alike) {
+        if (!applyPart(name, cloudValue)) {
+          round.refused = true;
+          return;
         }
-        state.base[name] = { version: theirs.version, value: cloudValue };
-      }
-      continue;
-    }
-    if (name === SHARED) {
-      if (!applyPart(name, cloudValue)) {
-        refused = true;
-        continue;
+        round.downloaded = true;
+        if (name !== SHARED) round.heroes.push(name.slice(HERO.length));
       }
       state.base[name] = { version: theirs.version, value: cloudValue };
-      downloaded = true;
-      continue;
     }
-    conflicts.push({ classId: name.slice(HERO.length), here, cloud: cloudValue, base: base?.value ?? {},
-      cloudVersion: theirs.version, cloudDevice: theirs.device, cloudUpdated: theirs.updated });
+    return;
   }
-  if (downloaded) hooks?.reloaded(heroes);
-  if (waited) syncAt(Date.now());
-  pending = conflicts;
-  if (conflicts.length) hooks?.conflicted(conflicts);
-  if (refused) {
-    keep();
-    throw new Error('this browser is not saving your progress');
+  if (name === SHARED) {
+    if (!applyPart(name, cloudValue)) {
+      round.refused = true;
+      return;
+    }
+    state.base[name] = { version: theirs.version, value: cloudValue };
+    round.downloaded = true;
+    return;
   }
-  return waited;
+  round.conflicts.push({ classId: name.slice(HERO.length), here, cloud: cloudValue, base: base?.value ?? {},
+    cloudVersion: theirs.version, cloudDevice: theirs.device, cloudUpdated: theirs.updated });
 }
 
 /** A free slot (2 or 3, empty) for the copy not kept, or 0. */
