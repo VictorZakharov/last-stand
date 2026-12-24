@@ -35,3 +35,14 @@ test('a line\'s box is cut to its letters: a number over its label, their lines 
   assert.deepEqual(overlapping([number, label]), []);
   assert.equal(inked(box('a', 0, 0, 10, 20)).top, 3);
 });
+
+test('a button\'s key stands in the button\'s own box, beside its word: no overlap, but another button over it is', () => {
+  const accept = box('Accept', 100, 20, 200, 44);
+  const key = { ...box('Y', 108, 24, 126, 40), inside: accept };
+  assert.deepEqual(overlapping([key, accept]), []);
+  const mark = { ...box('!', 110, 26, 116, 38), inside: key };
+  assert.deepEqual(overlapping([mark, key, accept]), [], 'a line in a line in the button is in the button too');
+  const decline = box('Decline', 120, 20, 220, 44);
+  assert.deepEqual(overlapping([key, accept, decline]),
+    ['"Y" over "Decline" (6x16 px)', '"Accept" over "Decline" (80x24 px)']);
+});

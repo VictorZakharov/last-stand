@@ -370,9 +370,9 @@ See [Trials and skill notes](../../../docs/agents/trials-modules.md#lab-checks) 
   pointer to aim it), so the boost part moves the mouse first: it passed only while a stray talk's Escape, a fault of
   the drawn buttons' (Put down's tap opening Bertram's talk), happened to end it. The choice is pictured
   (`ale-choice-touch`).
-- `textOnScreen.ts`: text the kit draws is read as its lines' boxes as drawn (`drawnTextBoxes`: a line its nearest
-  element that isn't inline, its runs named together), and only a line with a panel of its own (`kitDrawsItself`): a
-  line not drawn yet read the dialog's box round it, and every two texts in a fresh card overlapped by 1219x487 px.
+- `textOnScreen.ts`: text the kit draws is read as its lines' boxes as drawn, each its nearest element that isn't
+  inline, and only a line with a panel of its own (`kitDrawsItself`): one not drawn yet read the dialog's box round it,
+  and every two texts overlapped. A line in another's element (a button's key) is `inside` it, never over it.
 - `throws.ts`: the vine's shot lets the bow go `SHOT.loosedAfter` frames into the hold, drawn as far as it is: held for its whole draw and the quiver's fetch from the throw, the arrow left a frame after the vine let him go (on main too). Its dash canary is planted on `Player.prototype`: on the hero the command began with, it went unseen once each case's set-up built him afresh (#852), on main too.
 - `tooltips.ts`, `hits.ts`: what is set on the hero before a cast is set on the hero the cast's own set-up builds (`castAt`'s `prepare`): a set-up builds him afresh (#852), and the modifiers set before `castAt` were gone by the cast, so every hit was dealt at his own stats under figures read with the modifiers, and every class failed (the ranger's crit "35%, the hero's 8%"). A given skill's figure is read on that hero too, before the canary's raise: read on the one before, the last cast's raise was in the figure already and the raised Health went unseen (the warrior's ward alone caught it). A wall is read as it rises (`watchingWalls`; a plant is asked again only until it says it's planted), and Hedgeward is cast with its foes beyond its reach (`CLEAR_OF` in `hits.ts`, out of `death`'s `STANDS`, which `death` casts): stood 2 m out, on every spot it could rise, it was refused and read a wall of none.
 - `tour.ts`: `lab tour`, the game at 20 fixed stands as the player sees them (the square, the campfire, the hall
