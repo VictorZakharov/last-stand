@@ -100,6 +100,8 @@ import { buildCryptWay, buildForestWay } from './villageWays';
 import { FENCE, STANDS_FREE, Wall } from './wall';
 import type { PlaceKit } from './placeKit';
 import { buildPlacesSteps } from './places';
+import { WORN } from '../data/villageAnimals';
+import { GARDEN } from '../data/garden';
 import { buildVillageParchments } from './parchments';
 import { CRACK, STAIR, stairHole } from '../data/sunkenTrials';
 import { groundDisk } from './groundDisk';
@@ -2220,18 +2222,22 @@ interface Dressed {
   id: RoomId; c: Cottage; worn: readonly Worn[];
   house(g: Node, M: Mats, h: number, rise: number): Outside;
   yard(scene: Node, c: Cottage, M: Mats, obstacles: Obstacle[]): Seat[];
+  /** its door is inside, in the house it's built onto: none out here */
+  inside?: boolean;
 }
 /** the houses of a look of their own (`docs/agents/house-exteriors.md`) */
 const DRESSED: readonly Dressed[] = [
   // sorted
+  { id: 'home', c: COTTAGES[HOUSES.home.cottage!], house: homesteadWing, yard: () => [], worn: [], inside: true },
   { id: 'library', c: COTTAGES[HOUSES.library.cottage!], house: libraryHouse, yard: libraryYard, worn: LIBRARY_WORN },
   { id: 'merchant', c: COTTAGES[HOUSES.merchant.cottage!], house: merchantHouse, yard: merchantYard, worn: MERCHANT_WORN },
+  { id: 'records', c: COTTAGES[HOUSES.records.cottage!], house: homesteadHouse, yard: homesteadYard, worn: HOMESTEAD_WORN },
   { id: 'tavern', c: COTTAGES[HOUSES.tavern.cottage!], house: tavernHouse, yard: tavernYard, worn: TAVERN_WORN },
 ];
 
 /** A house of a look of its own where its cottage says: its walls, roof and chimney met as a cottage's are, its door a
  *  house's. */
-function buildDressed(scene: Node, wall: Wall, M: Mats, { id, c, house }: Dressed): void {
+function buildDressed(scene: Node, wall: Wall, M: Mats, { id, c, house, inside }: Dressed): void {
   const g = new Node(), { h, rise } = cottageHigh(c);
   g.position.set(c.x, 0, c.z);
   g.rotation.y = c.facing;
