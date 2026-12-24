@@ -204,7 +204,8 @@ test('a hero saved with long ids has them cut as he is loaded, and what he holds
   const sold = mage.inventory[3];
   const price = game.quote(mage, 0, game.worth(sold), [sold.id]);
   assert.equal(await game.checkout(mage, 'deposit', undefined, [sold.id], price, () => true), true);
-  assert.equal(game.creditOf(mage), game.worth(sold));
+  // (credit is kept in whole ticks and a worth isn't: 3740 against 3740.0000000000005, by the piece rolled)
+  assert.ok(Math.abs(game.creditOf(mage) - game.worth(sold)) < 1e-6, `${game.creditOf(mage)} for ${game.worth(sold)}`);
   assert.deepEqual(['inventory', 'stash'].map((store) => game.cellsOf(mage, store)),
     grids.map((grid) => grid.map((id) => (id === sold.id ? null : id))), 'the piece sold leaves its cell empty, the rest stand');
   await game.syncNow();
