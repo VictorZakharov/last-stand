@@ -709,9 +709,12 @@ const eyesHold = { on: false, at: new Vec3(), look: new Vec3(0, 0, -1), w: 0 };
 const EYES_EASE = 2.5;
 /** what holds the view through the eyes, asked each frame: true with where the eyes are (`at`) and their look
  *  (`look`, a unit way) written, false to let go */
-let eyesOwner: ((at: Vec3, look: Vec3) => boolean) | null = null;
-/** The view through the eyes held by `owner` (game/study.ts's hero at a book), asked each frame it's drawn. */
-export function holdEyesBy(owner: (at: Vec3, look: Vec3) => boolean): void { eyesOwner = owner; }
+const eyesOwners: { owner: (at: Vec3, look: Vec3) => boolean; look: FreeLook }[] = [];
+/** The view through the eyes held by `owner` (game/study.ts's hero at a book, game/watchtowers.ts's on a ladder),
+ *  asked each frame it's drawn, the first that holds it having it; the player looks round from it within `look`. */
+export function holdEyesBy(owner: (at: Vec3, look: Vec3) => boolean, look: FreeLook = BOOK_LOOK): void {
+  eyesOwners.push({ owner, look });
+}
 /** how far the view through the eyes is a body's own eyes now (0 none, 1 wholly) */
 export const eyesHeld = (): number => (rig.view === 'first' ? eyesHold.w : 0);
 /** The player's own look while his eyes are held (a hero at a book: #964, from play, "you should be able to move camera
@@ -724,7 +727,10 @@ export const eyesHeld = (): number => (rig.view === 'first' ? eyesHold.w : 0);
 const freeLook = { on: true, yaw: 0, pitch: 0, yawSpeed: 0, pitchSpeed: 0, idle: Infinity };
 /** the free look's limits (rad: each side, up, down; the way its given turn may run past them before it's held, as a
  *  share of them), the seconds left alone before it eases back, and the spring's rate (1/s) */
-const FREE_LOOK = { side: 0.6, up: 1.3, down: 0.75, past: 1.5, rest: 1.2, back: 2.2 };
+export interface FreeLook { side: number; up: number; down: number; past: number; rest: number; back: number }
+const BOOK_LOOK: FreeLook = { side: 0.6, up: 1.3, down: 0.75, past: 1.5, rest: 1.2, back: 2.2 };
+/** the limits of whoever holds the eyes now */
+let FREE_LOOK = BOOK_LOOK;
 /** the held look's pitch is kept within this (rad) whatever the free look adds: past it the view would roll over */
 const FREE_PITCH_MOST = 1.45;
 const _freeLook = new Vec3();
@@ -1402,7 +1408,9 @@ const _eyesAt = new Vec3(), _eyesLook = new Vec3();
 /** The view through the eyes (`at`, and `_fwd` its way) eased onto a body's own eyes while they're held
  *  (`holdEyesBy`), and off them; held wholly, the camera's own turn is set to theirs, so letting go turns nothing. */
 function heldEyes(at: Vec3, dt: number): void {
-  eyesHold.on = !!eyesOwner && eyesOwner(_eyesAt, _eyesLook);
+  const holder = eyesOwners.find(({ owner }) => owner(_eyesAt, _eyesLook));
+  eyesHold.on = !!holder;
+  if (holder) FREE_LOOK = holder.look;
   if (eyesHold.on) { eyesHold.at.copy(_eyesAt); eyesHold.look.copy(_eyesLook); } else letLookGo();
   eyesHold.w = clamp(eyesHold.w + (eyesHold.on ? dt : -dt) * EYES_EASE, 0, 1);
   if (eyesHold.w <= 0) return;

@@ -13,6 +13,7 @@ import { RARITIES } from './items';
 import type { FolkId } from '../ui/guide/folkPortraits';
 import { ALE_BOOST, BREW_IDS, BREWS, KEEPER, type BrewId } from './tavern';
 import { HOLLIS_QUEST } from './quests/hollis';
+import { WATCHMEN } from './watchTalk';
 import { RUINS_KEY, TRIALS_QUEST, TRIALS_WAVE } from './sunkenTrials';
 
 function chessNote(id: Villager): string {
@@ -398,4 +399,4 @@ export const ODO: Speaker = {
   },
 };
 
-export const SPEAKERS: Record<string, Speaker> = { keeper: TUNWELL, scholar: HOLLIS, shopCounter: ODO };
+export const SPEAKERS: Record<string, Speaker> = { keeper: TUNWELL, scholar: HOLLIS, shopCounter: ODO, ...WATCHMEN };

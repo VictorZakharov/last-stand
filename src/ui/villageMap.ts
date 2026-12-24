@@ -108,6 +108,7 @@ export function initVillageMap(h: VillageMapHooks): void {
   }
   const names = sheet.querySelector<HTMLElement>('.vm-names')!;
   for (const o of VILLAGE_OBJECTS) {
+    if (o.unmapped) continue;
     const b = document.createElement('button');
     b.className = 'vm-name';
     b.dataset.use = o.use;
