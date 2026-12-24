@@ -92,7 +92,7 @@ export function seatSpot(seat: Seat, px: number, pz: number, radius: number): Se
   const { cx, cz, nx, nz } = nearestOn(seat, px, pz);
   if (seat.bed) {
     // Try the nearer long edge first, then the other if that side is against a wall.
-    const side = (px - cx) * nx + (pz - cz) * nz < 0 ? -1 : 1;
+    const side = seat.into ?? ((px - cx) * nx + (pz - cz) * nz < 0 ? -1 : 1);
     const foot = .46, out = seat.sit + foot;
     const fx = cx + side * nx * out, fz = cz + side * nz * out;
     if (!floorFree(seat, fx, fz, radius)) return null;

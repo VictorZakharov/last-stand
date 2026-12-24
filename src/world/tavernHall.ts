@@ -2,15 +2,17 @@
 // under the plates, the regulars' cloaks on their pegs, a dartboard, a door under the stair, hams and onions hung by
 // the herbs, pictures, curtains at the lower windows and a rug before the fire. Built before the upper floor
 // (world/tavernLoft.ts), so all that stands here is the lower floor's.
-import { type LitMaterial, Mesh, Node, Vec3 } from '../engine/api/index.ts';
+import { type LitMaterial, Mesh, Node } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { HOUSES } from '../data/houses';
 import { TAVERN_LOFT } from '../data/houses/tavern';
 import { mulberry } from '../util';
 import { bread } from './tavernBread';
-import { box, heldCandle, onWall, piece, rug, type Build, type Mats, WINDOW } from './rooms';
+import { cheese, fruitBowl, larder } from './tavernFood';
+import { box, heldCandle, onWall, piece, type Build, type Mats, WINDOW } from './rooms';
 import { standing } from './solids';
 import { TOP_THINGS } from './tavernTables';
+import { carpet, DYES } from './tavernCarpets';
 import { type Cloths, curtains } from './tavernCloth';
 import type { Pictures } from './tavernPictures';
 import { jar, pegs, turned } from './tavernThings';
@@ -79,12 +81,8 @@ function dresser(g: Node, M: Mats, cloths: Cloths): void {
   loaves.position.y = 0.012;
   board.add(loaves);
   bread(loaves);
-  jar(g, M, cloths, 0.02, h, 0.13, ['#d8a040', '#b8482e', '#e8dcc0'], 91);
-  turned(g, [[0, 0.006], [0.05, 0], [0.1, 0.045], [0.125, 0.085], [0.118, 0.087], [0.09, 0.045], [0, 0.02]], 0.26, h, 0.2, M.pewter, 22);
-  for (const [dx, dz, up, tone] of [[-0.045, 0.02, 0.06, '#a83220'], [0.04, 0.035, 0.06, '#b8542a'], [0.01, -0.045, 0.06, '#a83220'], [0, 0.005, 0.1, '#c08a2c']] as const) {
-    const apple = add(g, shapes.sphere(0.037, 12, 9), cloths.of(tone), 0.26 + dx, h + up, 0.2 + dz);
-    apple.scale.y = 0.9;
-  }
+  jar(g, M, 0.02, h, 0.13, ['#d8a040', '#b8482e', '#e8dcc0'], 91);
+  fruitBowl(g, M, 0.26, h, 0.2, 0.125);
   heldCandle(g, M, 0.5, h, 0.18, 0.16, undefined, 1.1);
 }
 
@@ -122,35 +120,6 @@ function stairDoor(g: Node, M: Mats): void {
   box(g, 0.05, 0.09, 0.01, w / 2 - 0.07, 0.79, 0.027, M.iron);
 }
 
-/** A ham, a string of onions and a loop of sausages hung from the herbs' rail at y, along z from `z`. */
-function larder(g: Node, M: Mats, cloths: Cloths, x: number, y: number, z: number): void {
-  const cord = (at: number, long: number): void => { box(g, 0.006, long, 0.006, x, y - long, at, cloths.of('#b8a070')); };
-  cord(z, 0.1);
-  turned(g, [[0, 0], [0.05, 0.012], [0.085, 0.06], [0.092, 0.12], [0.07, 0.19], [0.036, 0.24], [0.022, 0.29], [0.026, 0.32], [0, 0.325]], x, y - 0.41, z,
-    cloths.of('#8a4028'), 18);
-  turned(g, [[0.088, 0.085], [0.0945, 0.12], [0.074, 0.19]], x, y - 0.41, z, cloths.of('#5a2818'), 18);
-  const rng = mulberry(620);
-  cord(z + 0.36, 0.46);
-  for (let k = 0; k < 13; k++) {
-    const turn = k * 2.1, onion = new Node();
-    onion.position.set(x + Math.cos(turn) * 0.036, y - 0.1 - k * 0.03, z + 0.36 + Math.sin(turn) * 0.036);
-    onion.rotation.set((rng() - 0.5) * 0.8, turn, (rng() - 0.5) * 0.8);
-    g.add(onion);
-    turned(onion, [[0, -0.03], [0.02, -0.027], [0.034, -0.004], [0.026, 0.02], [0.007, 0.034], [0.004, 0.056], [0, 0.057]], 0, 0, 0,
-      cloths.of(k % 4 === 1 ? '#8a3a4a' : '#b87a3a'), 11);
-  }
-  for (const s of [-1, 1]) {
-    let at = new Vec3(x, y, z + 0.66);
-    for (let k = 0; k < 4; k++) {
-      // (links down each side of a loop, the two sides drawing together at its foot)
-      const next = new Vec3(x + 0.008 * (k % 2), y - (k + 1) * 0.092, z + 0.66 + s * 0.05 * Math.sin(((k + 1) / 4) * Math.PI) + s * 0.012);
-      const link = add(g, shapes.capsule(0.017, 0.062, 3, 8), cloths.of('#7a3420'), (at.x + next.x) / 2, (at.y + next.y) / 2, (at.z + next.z) / 2);
-      link.quaternion.setFromUnitVectors(new Vec3(0, 1, 0), next.clone().sub(at).normalize());
-      at = next;
-    }
-  }
-}
-
 /** The hall filled, round what it's used by: `rail` the herbs' rail (its x and height), `table` the long table's
  *  middle and its top's height. */
 export function fillHall(b: Build, cloths: Cloths, pictures: Pictures, rail: { x: number; y: number }, table: { x: number; z: number; top: number }): void {
@@ -172,9 +141,9 @@ export function fillHall(b: Build, cloths: Cloths, pictures: Pictures, rail: { x
   coats.position.z = 0.03;
   front.add(coats);
   pegs(coats, M, cloths, 1.53, 1.72, [{ cloak: '#4a5a34' }, { hat: '#3a2a20' }, { cloak: '#6e2a24', long: 0.86 }, 'satchel']);
-  for (const window of HOUSES.tavern.windows ?? []) {
-    if (window.low >= TAVERN_LOFT.top) continue;
-    curtains(onWall(g, 'tavern', window.side), M, cloths.of('#8a3024', true), window.x, window.low, window.high, 0.2);
+  for (const pane of HOUSES.tavern.windows ?? []) {
+    if (pane.low >= TAVERN_LOFT.top) continue;
+    curtains(onWall(g, 'tavern', pane.side), M, cloths.of('#8a3024', true), pane.x, pane.low, pane.high, 0.2);
   }
   for (const x of [-FRONT_WINDOWS, FRONT_WINDOWS]) curtains(front, M, cloths.of('#8a3024', true), x, WINDOW.low, WINDOW.high, 0.2);
   // --- the stair's cupboard, the larder by the herbs, the rug before the fire ---
@@ -183,16 +152,15 @@ export function fillHall(b: Build, cloths: Cloths, pictures: Pictures, rail: { x
   under.rotation.y = Math.PI / 2;
   g.add(under);
   stairDoor(under, M);
-  larder(g, M, cloths, rail.x, rail.y, -0.75);
-  rug(g, M, 0.6, -2.05, 1.9, 0.9, ['#5a1c18', '#c8a058', '#26344a'], 79);
+  larder(g, M, rail.x, rail.y, -0.75);
+  carpet(g, M, 0.6, -2.05, 1.9, 0.9, DYES.hearth, 79);
   // --- a supper half eaten at the long table: two plates, a jug between them ---
   for (const [dx, dz] of [[0.27, -0.46], [0.27, 0.1]]) {
     const [x, z] = [table.x + dx, table.z + dz];
     turned(g, [[0, 0.004], [0.06, 0], [0.095, 0.012], [0.11, 0.018], [0.107, 0.021], [0.07, 0.009], [0, 0.009]], x, table.top, z, M.pewter, 22);
     const crust = add(g, shapes.sphere(0.034, 10, 7), cloths.of('#b07a3c'), x + 0.02, table.top + 0.024, z);
     crust.scale.y = 0.55;
-    const cheese = add(g, shapes.cylinder(0.036, 0.036, 0.024, 10, 1, false, 0, 1.1), cloths.of('#d8a840'), x - 0.045, table.top + 0.021, z - 0.02);
-    cheese.rotation.y = dx * 5;
+    cheese(g, M, x - 0.07, table.top + 0.0095, z - 0.03, 0.062, dz * 3);
     box(g, 0.011, 0.004, 0.15, x + 0.14 * Math.sign(-dx), table.top, z, M.pewter);
     TOP_THINGS.push({ x, z, room: 0.17 });
   }

@@ -394,6 +394,10 @@ export const RIDGE_UNDER = 0.5;
 /** how far under the ceiling a cross beam's underside is (m: `shell`'s beams across the room, 0.26 deep, one every
  *  1.6 m from 0.9 in off the west wall) */
 export const CROSS_UNDER = 0.26;
+/** the same over an upper floor, whose rooms are 2.8 m high: shallow beams, and in the ridge's place a flat board up
+ *  between them (from Kenneth, of the tavern's corridor, which the ridge ran the length of at the eyes' height: "top beam
+ *  a bit too in the way, maybe remove it, or have it be less in the way, have it flusher with the ceiling") */
+export const LOFT_UNDER = 0.15;
 /** how much lower than the ceiling a chandelier under the ridge beam hangs (m): its candles' flames reach about 0.21
  *  over its wheel, which hangs 0.65 under the height it's given: 0.2 lower they stop 0.14 under the beam, where at the
  *  ceiling's height they reached 0.06 into it */
@@ -598,11 +602,13 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
   ceiling.name = 'ceiling';
   g.add(ceiling);
   box(ceiling, hx * 2 + 0.6, 0.08, hz * 2 + 0.6, 0, high, 0, M.panel);
-  for (let x = -hx + 0.9; x < hx - 0.5; x += 1.6) box(ceiling, 0.22, 0.26, hz * 2, x, high - 0.26, 0, M.timber);
+  const deep = id === 'tavern' ? LOFT_UNDER : CROSS_UNDER;
+  for (let x = -hx + 0.9; x < hx - 0.5; x += 1.6) box(ceiling, 0.22, deep, hz * 2, x, high - deep, 0, M.timber);
   // (no ridge beam across a room open at its back to the room behind it: under the Hall of Records' 3.3 m ceiling
   // it ran across the room at 2.8 to 3.04 m, where the eye stands over the shoulder, and stood edge on across the
   // middle of the view looking through to the living room, a black band; its chandeliers hang from the planks)
-  if (!roomBehind(id)) box(ceiling, hx * 2, 0.24, 0.26, 0, high - 0.5, 0, M.timber);
+  if (id === 'tavern') box(ceiling, hx * 2, 0.045, 0.2, 0, high - 0.045, 0, M.timber);
+  else if (!roomBehind(id)) box(ceiling, hx * 2, 0.24, 0.26, 0, high - 0.5, 0, M.timber);
   wall.add(ceiling, false);
   sides.push({ group: ceiling, outside: { axis: 'y', way: 1, beyond: high - 0.05 } });
   return { sides, door };
@@ -854,12 +860,14 @@ export function banner(g: Node, M: Mats, x: number, top: number, base: readonly 
     sheenRoughness: 0.4, side: DoubleSide,
   });
   const hung = new Mesh(bannerGeo(rng).rotateY(Math.PI).scale(scale, scale, scale), velvet);
-  hung.position.set(x, top, 0.12);
+  hung.position.set(x, top + 0.011, 0.12);
   hung.castShadow = hung.receiveShadow = true;
   g.add(hung);
   const rod = new Mesh(shapes.cylinder(0.02, 0.02, 0.9 * scale + 0.2, 8).rotateZ(Math.PI / 2), M.iron);
   rod.position.set(x, top + 0.03, 0.12);
   g.add(rod);
+  // (an iron at each end out from the wall, holding it: it hung 10 cm off the wall on nothing)
+  for (const s of [-1, 1]) box(g, 0.014, 0.024, 0.13, x + s * (0.45 * scale + 0.07), top + 0.018, 0.06, M.iron);
 }
 
 /** a page's chapter mark: its initial, its square's colour and its letter's */

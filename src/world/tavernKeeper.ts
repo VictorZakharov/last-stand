@@ -67,6 +67,7 @@ import { HOUSES } from '../data/houses';
 import { TAVERN_LOFT } from '../data/houses/tavern';
 import { addressing } from '../audio/speech';
 import { offDuty } from '../chess/villagers';
+import { storeyApart } from './ground';
 import { stepVelocity } from '../entities/movement';
 import type { Player } from '../entities/player';
 import { clamp, damp, lerp, smooth } from '../util';
@@ -928,7 +929,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
   box(back, BACK.wall - BACK.front, BACK.top - 0.04 - BACK_FOOT.high, BACK.to - BACK.from, backX, BACK_FOOT.high, (BACK.from + BACK.to) / 2, M.panel);
   box(back, BACK.wall - BACK.front - BACK_FOOT.back, BACK_FOOT.high, BACK.to - BACK.from - BACK_FOOT.back * 2, backX + BACK_FOOT.back / 2, 0, (BACK.from + BACK.to) / 2, M.panel);
   box(back, BACK.wall - BACK.front + 0.04, 0.04, BACK.to - BACK.from + 0.04, backX, BACK.top - 0.04, (BACK.from + BACK.to) / 2, M.oak);
-  standing(back, g, b.obstacles);
+  for (const o of standing(back, g, b.obstacles)) o.aloft = false;
   // (open: a closed drum's oak lid stood 5 cm over the water and was the dark disc seen in the tub, Kenneth's round 4)
   for (const wall of tubGeometry(TUB.r)) {
     const mesh = new Mesh(wall, M.oak);
@@ -3518,7 +3519,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     takeMug(offered);
   }
   /** whether this game's hero is free to take a mug up: in the tavern, not drinking, none in his hand */
-  const takeFree = (): boolean => !!G.player && G.arena.room === 'tavern' && !G.player.casting && drinking < 0
+  const takeFree = (): boolean => !!G.player && G.arena.room === 'tavern' && !storeyApart(false) && !G.player.casting && drinking < 0
     && !ledger.mugs.some((m) => m.place.at === 'hero' && m.place.who === myId());
   /** mug `id` taken up: asked of the host, who rules who took it first (`takeFor`) */
   function takeMug(id: number): void {

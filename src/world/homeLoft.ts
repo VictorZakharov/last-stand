@@ -633,13 +633,13 @@ const CEILING_PAST = 6;
  *  the boom over his shoulder in the loft stays under every beam of the ceiling and none crosses between it and him
  *  (from Victor's review, the camera among the beams with his head cut off). The camera's alone: it passes the
  *  room's walls (`Room.camera`). */
-export function cameraCeiling(b: Build, high: number, id: RoomId = 'home'): Wall {
+export function cameraCeiling(b: Build, high: number, id: RoomId = 'home', under = RIDGE_UNDER): Wall {
   const [hx, hz] = HOUSES[id].half;
   // (out past its back and sides too: the camera passes the room's walls, and a boom rising out past the back
   // wall went over the plane's edge into the beams' height, `lab loft`; not past its front, over the Hall of
   // Records, whose own ceiling is lower)
   const mesh = new Mesh(shapes.box(hx * 2 + CEILING_PAST * 2, 0.02, hz * 2 + CEILING_PAST), b.M.panel);
-  mesh.position.set(0, high - RIDGE_UNDER - 0.01, -CEILING_PAST / 2);
+  mesh.position.set(0, high - under - 0.01, -CEILING_PAST / 2);
   const holder = new Node();
   holder.position.copy(b.g.position);
   holder.rotation.copy(b.g.rotation);

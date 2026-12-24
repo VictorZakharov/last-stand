@@ -9,13 +9,14 @@ import { HOUSES, type RoomId } from '../../data/houses';
 import { boards, pbrMaterialMaps, wood } from '../../core/textures';
 import {
   banner, barrel, begin, bench, BODY, box, built, type Built, CANDLE, chandelier, DISPLAY,
-  framed, hearth, heldCandle, keepApart, lantern, LANTERN, type Mats, onWall, parchment, ROOM_LOOK, rug, sign, stool, stoolSeatOf, table,
+  framed, hearth, heldCandle, keepApart, lantern, LANTERN, type Mats, onWall, parchment, ROOM_LOOK, sign, stool, stoolSeatOf, table,
   piece, writing,
 } from '../rooms';
 import { keepPotteryApart, plateShelf, potteryOn } from '../potShelf';
 import { bottles, herbs, mantel, oldBottleDraws } from '../tavernDressing';
 import { buildFinch, type FinchParts } from '../finchPerch';
 import { bread } from '../tavernBread';
+import { fruit } from '../tavernFood';
 import { barCounter } from '../tavernBar';
 import { laidProp } from '../propRows';
 import { standing } from '../solids';
@@ -28,6 +29,7 @@ import { roundTopRows } from '../roundTop';
 import { benchProp, pedestalRows, supperTableProp } from '../../data/joinery';
 import { part, turned } from '../decorKit';
 import { TAVERN_LOFT } from '../../data/houses/tavern';
+import { carpet, DYES } from '../tavernCarpets';
 import { Cloths } from '../tavernCloth';
 import { fillHall } from '../tavernHall';
 import { buildTavernLoft } from '../tavernLoft';
@@ -189,10 +191,10 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   TOP_THINGS.push({ x: px, z: pz, room: 0.52 });
   TOP_THINGS.push({ x: px + PARTY_CANDLE[0], z: pz + PARTY_CANDLE[1], room: HELD_CANDLE_ROOM });
   // --- a long table by the stair, a bench on its open side (data/tavern.ts) ---
-  const { x: lx, z: lz } = TABLES.longTable;
-  table(g, woods, supperTableProp(0.9, 2.2, TOP, WORN), lx, lz, obstacles);
-  const benchRows = benchProp(2.0);
-  const at = { x: lx + 0.75, z: lz, yaw: Math.PI / 2 };
+  const { x: lx, z: lz, hx: lw, hz: ll } = TABLES.longTable;
+  table(g, woods, supperTableProp(lw * 2, ll * 2, TOP, WORN), lx, lz, obstacles);
+  const benchRows = benchProp(ll * 2 - 0.2);
+  const at = { x: lx + lw + 0.3, z: lz, yaw: Math.PI / 2 };
   const longSeat = bench(g, T, benchRows, at.x, at.z, at.yaw);
   b.seats.push(laidProp(benchRows, at, obstacles, [longSeat.top], [{ root: longSeat.group }])!);
   heldCandle(g, M, lx, TOP, lz - 0.2, 0.2, CANDLE, -0.4, true);
@@ -284,7 +286,7 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   const wheel = chandelier(g, M, 0.35, 2.84, 1.05, TAVERN_LOFT.top - 0.24);
   wheel.intensity = CHANDELIER_LIGHT;
   wheel.position.y = 2.0;
-  rug(g, M, 0.2, 2.2, 2.0, 1.4, ['#3a2414', '#a07030', '#5a1a14'], 77);
+  carpet(g, M, 0.2, 2.2, 2.0, 1.4, DYES.door, 77);
   // (one lost page behind the bar while the hunt shows it: world/parchments.ts)
   buildRoomParchment(g, 'tavern', 1.8, -1.4);
   // (its keeper behind the bar, his cask, his mugs and his ale, in this piece as it's finished, and the room finished
@@ -293,6 +295,8 @@ export function* build(group: Node): Generator<void, Built<TavernBuilt>, undefin
   fillHall(b, cloths, pictures, { x: barX - 0.75, y: HERBS }, { x: lx, z: lz, top: TOP });
   // (last: what stands in the room before it is the lower floor's)
   const { relief, camera } = buildTavernLoft(b, high, T, cloths, pictures);
+  // (what stands in the hall, the shelves behind the bar among it, keeps nobody off the floor over it)
+  for (const o of b.obstacles) if (o.h < TAVERN_LOFT.top) o.aloft ??= false;
   return built(id, b, { look: tavernLook(), relief, camera }, { shelved, finch });
 }
 
@@ -307,16 +311,8 @@ function supper(g: Node, M: Mats, x: number, z: number): void {
     [0.165, 0.031], [0.13, 0.011], [0, 0.011]], 40), M.pewter);
   part(tray, shapes.torus(0.17, 0.003, 5, 40), M.brass, [0, 0.028, 0], [Math.PI / 2, 0, 0]);
   bread(tray);
-  const fruit = new LitMaterial({ color: 0xa52418, roughness: 0.41 });
-  const leaf = new LitMaterial({ color: 0x6a842e, roughness: 0.72 });
-  for (const dz of [-0.052, 0.047]) {
-    const apple = turned([[0, 0.004], [0.017, 0], [0.031, 0.009], [0.045, 0.042],
-      [0.044, 0.06], [0.036, 0.074], [0.022, 0.08], [0, 0.069]], 16);
-    part(tray, apple, fruit, [0.07, 0.011, dz]);
-    part(tray, shapes.cylinder(0.002, 0.003, 0.024, 6), M.timber, [0.071, 0.091, dz], [0, 0, -0.22]);
-    part(tray, shapes.sphere(1, 8, 5), leaf, [0.088, 0.101, dz], [0.27, dz * 11, 0.36])
-      .scale.set(0.021, 0.002, 0.009);
-  }
+  fruit(tray, M, 'apple', 0.082, 0.07, 0.045, -0.052, '#b9a23a', '#a02a1c', 0.2);
+  fruit(tray, M, 'apple', 0.079, 0.072, 0.044, 0.047, '#a8a23c', '#b0361e', -0.22);
 }
 
 /** The party board's notices: a call to arms, and how to raise or join a party. */

@@ -12,8 +12,9 @@ import { HOUSES } from '../data/houses';
 import { TAVERN_LOFT } from '../data/houses/tavern';
 import type { Relief } from './ground';
 import { balusters, beam, cameraCeiling, FLOOR, framing, intoWall, keepOff, RAIL, railing } from './homeLoft';
-import { box, drum, keepApart, type Build, type Mats, type WallSide } from './rooms';
+import { box, drum, keepApart, LOFT_UNDER, type Build, type Mats, type WallSide } from './rooms';
 import type { Cloths } from './tavernCloth';
+import { doorFrame, doorIrons, doorLeaf, doorLine, DOORWAY, FRAME_OUT, type Door } from './tavernDoors';
 import { furnish } from './tavernLodgings';
 import type { Pictures } from './tavernPictures';
 import type { Wall } from './wall';
@@ -22,6 +23,8 @@ import { windowLight, type WindowWall } from './windowLight';
 export const TAVERN_LOFT_NAME = 'tavern loft';
 /** the key its floor's pass test is set by on the page (`Wall.letPass`) */
 export const TAVERN_FLOOR_PASSES = "the tavern's upper floor";
+/** what each room's door is named by, its number after (`lab tavernloft`) */
+export const TAVERN_LEAF = 'tavern door';
 /** its partitions from the waist up, with their doors and lamps: left out from above, where they hid the hero */
 export const TAVERN_TOPS = 'tavern partitions';
 /** what its floor's boards and rugs are named by, which nothing on it opens for (world/tavernLoftLive.ts) */
@@ -32,8 +35,8 @@ const RISE = top / stair.steps, RUN = (stair.foot - head) / stair.steps, MID = (
 const RELIEF = { half: 5.6, cell: 0.07 };
 /** how high what keeps a body off up there stands (m, from the room's floor) */
 const KEEPS = top + 0.95;
-/** a partition's thickness, its boarding's height and a door's half width and height in it (m) */
-const PARTITION = { thick: 0.1, board: 0.9, half: 0.65, high: 2.0 };
+/** a partition's thickness and its boarding's height (m); its doorways are `DOORWAY`'s */
+const PARTITION = { thick: 0.1, board: 0.9 };
 /** the partitions, each along x at a z or along z at an x, from one end to the other (m) */
 export interface Line { along: 'x' | 'z'; at: number; from: number; to: number }
 export const PARTITIONS: readonly Line[] = [
@@ -51,8 +54,8 @@ const CUT = PARTITION.board + 0.05;
 const GIRDERS = [-1.22, 2.35], POST = { x: -1.22, z: -2.5 };
 /** where each wall's framing leaves room (the wall's own x from its middle): its windows and what hangs on it */
 const FRAME_CLEAR: Record<WallSide, readonly (readonly [number, number])[]> = {
-  back: [[-4.5, -2.5], [-0.6, 1.8], [2.5, 5.0]], front: [[-3.6, -2.35], [-0.6, 0.6], [2.35, 3.6]],
-  west: [[-0.6, 0.6], [1.4, 2.6]], east: [[-3.0, 1.6]],
+  back: [[-4.5, -2.5], [-0.6, 1.8], [2.5, 5.0]], front: [[-3.85, -2.5], [-1.2, 0.5], [2.35, 3.6]],
+  west: [[-1.2, 0.4], [1.4, 2.6]], east: [[-3.0, 1.2]],
 };
 /** the room's lights that go up with the hero: where each hangs below (the nearest to it), where it shines from
  *  upstairs, its strength there and its reach (m): one a room, and two along the corridor */
@@ -84,7 +87,7 @@ function relief(): Relief {
   return {
     half, cell, n, heights, dais: false,
     // (its way up as the walk planner takes it: before the stair's foot, its first step, its last, past its head)
-    upper: { heights: upper, from: top / 2, top, stair: [[MID, stair.foot + 0.5], [MID, stair.foot - 0.3], [MID, head + 0.3], [MID, head - 0.5]] },
+    upper: { heights: upper, from: top / 2, top, closed: true, stair: [[MID, stair.foot + 0.5], [MID, stair.foot - 0.3], [MID, head + 0.3], [MID, head - 0.5]] },
   };
 }
 
@@ -145,52 +148,38 @@ function windowsUp(): WindowWall[] {
   }));
 }
 
-/** A lodger's door standing open: planks on two ledges, strap hinges and a ring, its number in brass pins. */
-function leaf(M: Mats, wide: number, hinge: 1 | -1, number: number): Node {
-  const g = new Node(), high = PARTITION.high - 0.04, plank = wide / 5;
-  for (let k = 0; k < 5; k++) box(g, plank - 0.006, high, 0.035, hinge * plank * (k + 0.5), 0.02, 0, M.oak);
-  for (const y of [0.3, 1.55]) {
-    box(g, wide - 0.08, 0.12, 0.03, hinge * wide / 2, y, -0.03, M.oak);
-    box(g, wide * 0.72, 0.045, 0.012, hinge * wide * 0.36, y + 0.04, 0.022, M.doorIron);
+/** A partition along x at `z` from `from` to `to`, a room on its `into` side, each of `doors` hung in it. */
+function partitionAlong(b: Build, loft: Node, tops: Node, z: number, from: number, to: number, into: 1 | -1, doors: readonly Door[]): void {
+  const { M } = b, { thick } = PARTITION, { half, high: tall, head: lintel } = DOORWAY, over = HOUSES.tavern.high - top;
+  const edges = [from, ...doors.flatMap((d) => [d.x - half, d.x + half]), to];
+  for (let k = 0; k < edges.length; k += 2) {
+    wallPiece(M, loft, tops, edges[k], z, edges[k + 1], z, [k > 0, k + 2 < edges.length]);
+    keepOff(b, edges[k], z, edges[k + 1], z, 'keep', true, undefined, KEEPS);
   }
-  for (const s of [-1, 1]) {
-    const ring = new Mesh(shapes.torus(0.045, 0.008, 6, 16), M.doorIron);
-    ring.position.set(hinge * (wide - 0.11), 0.98, s * 0.032);
-    g.add(ring);
-    box(g, 0.05, 0.12, 0.012, hinge * (wide - 0.11), 0.98, s * 0.022, M.doorIron);
-  }
-  for (let k = 0; k < number; k++) box(g, 0.018, 0.09, 0.012, hinge * wide / 2 + (k - (number - 1) / 2) * 0.04, 1.4, 0.022, M.brass);
-  return g;
-}
-
-/** A partition along x at `z` from `from` to `to`, a room on its `into` side, a door in it at each of `doors`. */
-function partitionAlong(b: Build, loft: Node, tops: Node, z: number, from: number, to: number, into: 1 | -1,
-  doors: readonly { x: number; number: number }[]): void {
-  const { M } = b, { half, high: tall } = PARTITION, edges = [from, ...doors.flatMap((d) => [d.x - half, d.x + half]), to];
-  for (let k = 0; k < edges.length; k += 2) wallPiece(M, loft, tops, edges[k], z, edges[k + 1], z);
-  for (let k = 0; k < edges.length; k += 2) keepOff(b, edges[k], z, edges[k + 1], z, 'keep', true, undefined, KEEPS);
-  for (const { x, number } of doors) {
-    const over = HOUSES.tavern.high - top - tall;
-    box(tops, half * 2, over, PARTITION.thick, x, top + tall, z, M.plaster, false);
-    for (const s of [-1, 1]) {
-      const jamb = x + s * (half + 0.03), deep = PARTITION.thick + 0.06;
-      box(loft, 0.1, CUT, deep, jamb, top, z, M.timber);
-      box(tops, 0.1, tall + 0.1 - CUT, deep, jamb, top + CUT, z, M.timber);
-    }
-    box(tops, half * 2 + 0.32, 0.13, PARTITION.thick + 0.08, x, top + tall, z, M.oak);
-    // (hung on the jamb away from the room's bed, open back against the partition)
-    const hinge = number === 1 ? -1 : 1, hung = new Node();
-    hung.position.set(x + hinge * half, top, z + into * (PARTITION.thick / 2 + 0.05));
-    hung.rotation.y = -into * hinge * 0.2;
-    hung.add(leaf(M, half * 2 - 0.04, hinge, number));
+  for (const door of doors) {
+    const above = tall + lintel;
+    box(tops, half * 2, over - above, thick, door.x, top + above, z, M.plaster, false);
+    for (const s of [-1, 1]) box(tops, half * 2, 0.14, 0.04, door.x, top + over - 0.16, z + s * (thick / 2 + 0.02), M.timber);
+    // (a stud over each post, from the head up: it covers where the plaster over the door meets the wall's beside it)
+    for (const s of [-1, 1]) box(tops, DOORWAY.post, over - above - 0.01, thick + 0.07, door.x + s * (half + DOORWAY.inset), top + above, z, M.timber);
+    doorFrame(loft, tops, M, door, z, top, into, thick, CUT);
+    doorIrons(tops, M, door, z, top, into, thick);
+    const { px, pz, ex, ez } = doorLine(door, door.open, into, thick), hung = doorLeaf(M, door, into);
+    hung.name = `${TAVERN_LEAF} ${door.number}`;
+    hung.position.set(px, top, z + pz);
+    hung.rotation.y = into * door.hinge * door.open;
     tops.add(hung);
-    const end = x + hinge * (half + 0.95);
-    keepOff(b, x + hinge * (half + 0.12), z + into * 0.12, end, z + into * 0.3, 'keep', true, undefined, KEEPS);
+    keepOff(b, px, z + pz, ex, z + ez, 'keep', true, undefined, KEEPS);
   }
 }
 
-/** A run of partition from (x0, z0) to (x1, z1), along x or z: plaster between posts, boarded to the waist. */
-function wallPiece(M: Mats, loft: Node, tops: Node, x0: number, z0: number, x1: number, z1: number): void {
+/** how far an end's post stands past its partition's plaster (m) */
+const END_PAST = 0.004;
+
+/** A run of partition from (x0, z0) to (x1, z1), along x or z: plaster between posts, boarded to the waist, no post of
+ *  its own at an end where a doorway's stands (`framed`: its first end, its last), its trims short of it: the two posts'
+ *  faces lay 5 mm apart in each other, and flickered. */
+function wallPiece(M: Mats, loft: Node, tops: Node, x0: number, z0: number, x1: number, z1: number, framed = [false, false]): void {
   const long = Math.hypot(x1 - x0, z1 - z0), alongX = z0 === z1, over = HOUSES.tavern.high - top;
   const { thick, board } = PARTITION;
   const [g, high] = [loft, tops].map((into) => {
@@ -202,15 +191,19 @@ function wallPiece(M: Mats, loft: Node, tops: Node, x0: number, z0: number, x1: 
   });
   box(g, long, board, thick, 0, 0, 0, M.plaster, false);
   box(high, long, over - board, thick, 0, board, 0, M.plaster, false);
+  const by = FRAME_OUT - DOORWAY.half, a = -long / 2 + (framed[0] ? by : 0), z = long / 2 - (framed[1] ? by : 0);
   for (const s of [-1, 1]) {
-    box(g, long, board, 0.02, 0, 0, s * (thick / 2 + 0.01), M.panel);
-    box(g, long, 0.05, 0.05, 0, board, s * (thick / 2 + 0.022), M.timber);
-    box(g, long, 0.1, 0.035, 0, 0, s * (thick / 2 + 0.019), M.timber);
-    box(high, long, 0.14, 0.04, 0, over - 0.16, s * (thick / 2 + 0.019), M.timber);
+    // (the boards run a hair into the doors' posts, the rail stands on the plaster's face: no two faces in one plane)
+    box(g, z - a + 0.004, board - 0.002, 0.02, (a + z) / 2, 0, s * (thick / 2 + 0.01), M.panel);
+    box(g, z - a, 0.056, 0.05, (a + z) / 2, board - 0.006, s * (thick / 2 + 0.025), M.timber);
+    box(g, z - a, 0.1, 0.035, (a + z) / 2, 0, s * (thick / 2 + 0.019), M.timber);
+    box(high, long, 0.14, 0.04, 0, over - 0.16, s * (thick / 2 + 0.02), M.timber);
   }
   const posts = Math.max(1, Math.round(long / 1.3));
   for (let k = 0; k <= posts; k++) {
-    const x = -long / 2 + 0.05 + (k / posts) * (long - 0.1);
+    if ((k === 0 && framed[0]) || (k === posts && framed[1])) continue;
+    // (an end's own post stands past the plaster's end, which it covers)
+    const x = (k / posts - 0.5) * (long - 0.1 + END_PAST * 2);
     box(g, 0.1, CUT, thick + 0.07, x, 0, 0, M.timber);
     box(high, 0.1, over - 0.01 - CUT, thick + 0.07, x, CUT, 0, M.timber);
   }
@@ -288,7 +281,7 @@ export function buildTavernLoft(b: Build, high: number, T: Mats, cloths: Cloths,
     });
     if (along === 'x') {
       const side = at === corridor.back ? 'back' : 'front';
-      const doors = rooms.flatMap((r, n) => (r.side === side ? [{ x: r.door, number: n + 1 }] : []));
+      const doors = rooms.flatMap((r, n) => (r.side === side ? [{ x: r.door, hinge: r.hinge, open: r.open, number: n + 1 }] : []));
       partitionAlong(b, low, up, at, from, to, side === 'back' ? -1 : 1, doors);
       return;
     }
@@ -302,5 +295,5 @@ export function buildTavernLoft(b: Build, high: number, T: Mats, cloths: Cloths,
   for (const side of ['back', 'front', 'west', 'east'] as const) framing(g, M, side, high, 'tavern', FRAME_CLEAR);
   b.sides.push({ group: loft, outside: { axis: 'y', way: 1, beyond: Infinity } });
   b.sides.push({ group: tops, outside: { axis: 'y', way: 1, beyond: high - 0.05 } });
-  return { relief: relief(), camera: cameraCeiling(b, high, 'tavern') };
+  return { relief: relief(), camera: cameraCeiling(b, high, 'tavern', LOFT_UNDER) };
 }

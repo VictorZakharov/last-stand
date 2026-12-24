@@ -15,14 +15,18 @@ declare module '../houses' {
 
 /** The upper floor over the whole room (world/tavernLoft.ts), all in the room's frame (m): its floor's top; the stair up
  *  the west wall, its east side, its head and foot (z) and its steps; the corridor between its two partitions (z); and
- *  the lodgers' five rooms, each from one wall to the next (x), its door on the corridor. From Victor's review of
+ *  the lodgers' five rooms, each from one wall to the next (x), its door on the corridor, the side of it the door hangs
+ *  from (-1 the west) and how far it stands open (rad): back against the partition where its room has the wall for it,
+ *  a quarter turn against a side wall in the narrow ones, clear of every lamp, bed and peg on its way. From Victor's review of
  *  #1692: "I think we need a full second floor here. Nobody would build a tavern's second floor to add 1/4 of a floor." */
 export const TAVERN_LOFT = {
   top: 2.8, stair: { x1: -3.9, head: 0.25, foot: 3.0, steps: 13 }, corridor: { back: -0.75, front: 1.35 },
   rooms: [
-    { side: 'back', from: -5.4, to: 0.6, door: -1.0 }, { side: 'back', from: 0.6, to: 5.4, door: 1.95 },
-    { side: 'front', from: -3.9, to: -1.5, door: -3.2 }, { side: 'front', from: -1.5, to: 1.5, door: -0.82 },
-    { side: 'front', from: 1.5, to: 5.4, door: 2.5 },
+    { side: 'back', from: -5.4, to: 0.6, door: -1.0, hinge: 1, open: 2.2 },
+    { side: 'back', from: 0.6, to: 5.4, door: 1.95, hinge: 1, open: 2.96 },
+    { side: 'front', from: -3.9, to: -1.5, door: -3.1, hinge: -1, open: 1.57 },
+    { side: 'front', from: -1.5, to: 1.5, door: -0.7, hinge: -1, open: 1.57 },
+    { side: 'front', from: 1.5, to: 5.4, door: 2.5, hinge: 1, open: 2.96 },
   ],
 } as const;
 
@@ -32,14 +36,15 @@ export const HOUSE: House = {
   id: 'tavern', cottage: 5, name: 'Ember & Oak', half: [5.4, 4.0], high: 5.6,
   upper: TAVERN_LOFT.top,
   // (as the house has them outside, world/tavernHouse.ts: a pair each side upstairs at the back, three over the door,
-  // one in each side wall; below, two at the back and the west wall's, back from its middle where the stair climbs)
+  // one in each side wall, a hand's breadth or two along from it where a curtain or a bed needs the wall: from Kenneth,
+  // "its fine if it does not allign exaclty with the outside"; below, two at the back and the west wall's, back from its middle where the stair climbs)
   windows: [
     { side: 'back', x: -3.1, low: 3.6, high: 4.4 }, { side: 'back', x: 3.1, low: 3.6, high: 4.4 },
     { side: 'back', x: -4.0, low: 1.2, high: 2.1 },
-    { side: 'front', x: -2.97, low: 3.6, high: 4.4 }, { side: 'front', x: 0, low: 3.6, high: 4.5, half: 0.66, lights: 3 },
+    { side: 'front', x: -3.15, low: 3.6, high: 4.4 }, { side: 'front', x: -0.35, low: 3.6, high: 4.5, half: 0.66, lights: 3 },
     { side: 'front', x: 2.97, low: 3.6, high: 4.4 },
-    { side: 'west', x: 0, low: 3.6, high: 4.4 }, { side: 'west', x: 2.0, low: 1.2, high: 2.1 },
-    { side: 'east', x: 0.8, low: 3.6, high: 4.4 },
+    { side: 'west', x: -0.4, low: 3.6, high: 4.4 }, { side: 'west', x: 2.0, low: 1.2, high: 2.1 },
+    { side: 'east', x: 0.3, low: 3.6, high: 4.4 },
   ],
   // (a speak-hole to see who knocks after hours)
   door: 'grilled',

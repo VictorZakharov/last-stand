@@ -213,7 +213,7 @@ function* mergeUnderSteps(root: Node, kept: boolean): Generator<void, void, unde
         const parts = (mesh.parent.userData.mergedParts ??= []) as Box3[];
         parts.push(boundsOf(mesh, new Box3(), mesh.userData.preciseBox === true));
       }
-      mesh.removeFromParent();
+      takeOut(mesh, root);
     }
   }
 }
@@ -254,4 +254,15 @@ export function mergeChildren(parent: Node): void {
     parent.add(one);
     for (const mesh of meshes) mesh.removeFromParent();
   }
+}
+
+/** `mesh` taken out of the tree, its merge drawn for it, kept where it stood in `root`: a seat still reads its top off
+ *  it, and one on an upper floor, whose height was its group's, was read on the floor below (none of the tavern's stools
+ *  upstairs could be sat on). */
+function takeOut(mesh: Mesh, root: Node): void {
+  const stood = root.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+  mesh.removeFromParent();
+  stood.decompose(mesh.position, mesh.quaternion, mesh.scale);
+  // (a still part's matrix is frozen: written here or never)
+  mesh.updateMatrix();
 }

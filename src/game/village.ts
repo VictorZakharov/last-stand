@@ -20,7 +20,7 @@ import { roomAtDoor, roomsNear, roomWhileGoing, roomWhileHeld } from './roomsAhe
 import { parchmentObjects, parchmentShown } from './hollisQuest';
 import { input, isDown, overPanels, spendPress, wasPressed, cylinder } from '../core/input';
 import { cameraStaged, setLens, viewMode, viewShare } from '../core/renderer';
-import { aloftAt, groundHeight, onStorey } from '../world/ground';
+import { aloftAt, groundHeight, onStorey, storeyApart } from '../world/ground';
 import { aboard } from '../data/watchtowers';
 import { downFirst } from './watchtowers';
 import { dialogOpen } from '../ui/dialogs';
@@ -102,8 +102,9 @@ const OBJECTS: readonly VillageObject[] = [...VILLAGE_OBJECTS, ...HOUSE_OBJECTS,
 /** the houses' doors, outside and in (lit and glowing as he comes near: game/doorGlow.ts) */
 const DOORS = HOUSE_OBJECTS.filter((o) => o.use === 'enter' || o.use === 'leave');
 /** Whether `o` stands where the hero is: in the room he's in (or the other room of its house, one scene with it,
- *  seen through the doorway), or in the village with him. */
+ *  seen through the doorway) and on his floor of it where its floors are closed off, or in the village with him. */
 const here = (o: VillageObject): boolean => sameScene(o.room ?? null, G.arena?.room ?? null) && !o.away?.()
+  && !storeyApart(aloftAt(o.floor ?? 0))
   && !(visiting && (o.use === 'curioSpot' || o.use === 'curios' || o.use === 'stash' || o.use === 'chronicle'));
 /** the object the hero is near (the one E uses), the pointer's (top view), the one he's walking to use, and the one
  *  whose panel or card is open */
@@ -487,6 +488,9 @@ export function closedFrom(o?: VillageObject): void { if (!o || opened === o) op
 
 /** The object the hero can use now (the touch Use button's, E's). */
 export const objectNear = (): VillageObject | null => (hooks?.active() ? near : null);
+
+/** The objects whose names are shown over them now (the lab). */
+export const objectsNamed = (): VillageObject[] => (hooks?.active() ? OBJECTS.filter((o) => here(o) && named(o)) : []);
 
 /** The object the pointer is on (the mouse from above, the cursor Alt holds in the close views), named as it is
  *  (the lab). */

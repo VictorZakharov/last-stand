@@ -48,6 +48,8 @@ export interface Storey {
   from: number;
   top: number;
   stair: readonly (readonly [number, number])[];
+  /** neither floor is seen from the other (the tavern's boards; the Homestead's loft is open over its hall) */
+  closed?: boolean;
 }
 
 /** the biome's relief, if it has one (the arena sets it as it switches biome) */
@@ -113,6 +115,10 @@ export const standsAloft = (): boolean => aloft;
 
 /** Whether a floor `y` high is the relief's upper floor (none has one where the relief has none). */
 export const aloftAt = (y: number): boolean => !!relief?.upper && y >= relief.upper.from;
+
+/** Whether what stands on the upper floor (`up`) or the lower is on the other side of closed boards from the hero:
+ *  no name shown over it, no click or key of his reaching it. */
+export const storeyApart = (up: boolean): boolean => !!relief?.upper?.closed && up !== aloft;
 
 /** The floor the bodies stand on set by the height the hero's feet are at (`y`): the relief's upper floor at its
  *  `from` or over. Set where it changes alone, so the engine's copy is taken again only then. */

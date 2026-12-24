@@ -10,6 +10,7 @@ import { holeNow, seeThrough, seeValue, type SeeThrough } from '../core/seeThrou
 import { showUpper, standAt, standsAloft } from './ground';
 import { LOFT_FADE } from './homeLoft';
 import { TAVERN_DECK, TAVERN_FLOOR_PASSES, TAVERN_LOFT_NAME, TAVERN_TOPS, PARTITIONS, partitionName, type Line, type Upstairs } from './tavernLoft';
+import { TAVERN_ROOMS } from './tavernLodgings';
 import { ghostOf, RoomGhost } from './roomGhosts';
 import type { Build } from './rooms';
 
@@ -68,7 +69,8 @@ function ownKind(): SeeThrough {
 export function liveTavernLoft(b: Build): void {
   const loft = b.g.getObjectByName(TAVERN_LOFT_NAME), side = b.sides.find((s) => s.group === loft);
   const tops = b.g.getObjectByName(TAVERN_TOPS);
-  if (!loft || !side || !tops) throw new Error('the tavern has no upper floor to make live');
+  const rooms = loft?.getObjectByName(TAVERN_ROOMS);
+  if (!loft || !side || !tops || !rooms) throw new Error('the tavern has no upper floor to make live');
   const under = (): boolean => !!G.player && !standsAloft();
   let over = false, share = 0;
   side.outside = (eye) => {
@@ -115,6 +117,9 @@ export function liveTavernLoft(b: Build): void {
     else things.k.value.set(hole.x, hole.y, hole.z, HOLE_SHORT);
     if (G.player) b.g.worldToLocal(_him.copy(G.player.pos));
     b.g.worldToLocal(_eye.copy(G.camera.position));
+    // (from the hall, the eye under the floor, none of the rooms' furniture can be seen: half of all the hall's view
+    // drew was beds and washstands behind a ceiling)
+    rooms.visible = !under() || _eye.y > TAVERN_LOFT.top - UNDERSIDE;
     for (const { line, ghost } of ghosts) {
       ghost.toward = standsAloft() && viewMode() === 'third' && between(line, _eye, _him) ? 1 : 0;
       ghost.ease(dt);
