@@ -169,6 +169,10 @@ const SEAL_GONE = WHEN.breaks + 0.6;
 export const SEAL_LIGHT = tunable('sealLight', { off: 0.16, intensity: 0.6, reach: 4, eased: 1 });
 /** the burst's light as the seal breaks: how far before the lock (m), its strength and its reach (m) */
 const BREAK_LIGHT = { off: 0.5, intensity: 9, reach: 6 } as const;
+/** The seal's sparks and chips: the floor they fall to (m: the stair's landing; at the village's ground, 3 m over it,
+ *  every one was held up there, a flat row of dots above the door) and how far before the lock its smoke is let go
+ *  (m: at the door itself each puff was cut by it along a hard line) */
+export const SEAL_BREAK = tunable('sealBreak', { ground: FOOT, smokeOff: 0.9 });
 /** when the rubble floats aside (s on the song: `lab ruinswake` reads it frame by frame) */
 export const RUBBLE_SPAN = WHEN.rubble;
 /** the ruins' light through it (the frame's exposure, `liftScene`): each (s, k), eased between, from the dead ruins'
@@ -620,9 +624,11 @@ function moments(w: Waking, t: number, dt: number): void {
   once('break', WHEN.breaks, () => {
     w.lights.push(flash({ color: CHAMBER.vein, intensity: BREAK_LIGHT.intensity, distance: BREAK_LIGHT.reach,
       life: SEAL_GONE - WHEN.breaks, pos: beforeLock(BREAK_LIGHT.off) }));
-    burst(_lock, { count: 60, color: 0xbfefff, intensity: 3, speed: 4, up: 1.4, life: 1.0, size: 0.13, gravity: 2 });
-    smokePuff(_lock, { count: 8, color: 0x8a8a90, alpha: 0.35, size: 0.8, sizeEnd: 2.2, life: 1.6, rise: 0.5 });
-    debris(_lock, { count: 10, color: 0x6c6a64, speed: 3 });
+    burst(_lock, { count: 60, color: 0xbfefff, intensity: 3, speed: 4, up: 1.4, life: 1.0, size: 0.13, gravity: 2,
+      ground: SEAL_BREAK.ground });
+    smokePuff(beforeLock(SEAL_BREAK.smokeOff), { count: 8, color: 0x8a8a90, alpha: 0.35, size: 0.8, sizeEnd: 2.2,
+      life: 1.6, rise: 0.5 });
+    debris(_lock, { count: 10, color: 0x6c6a64, speed: 3, ground: SEAL_BREAK.ground });
     stoneSounds.wake();
   });
   const lost = RUINS_WAKE.stair?.wake.lost;
