@@ -107,6 +107,10 @@ three. Its measure: `npm run lab -- villagelife` (`--only cat,dog,goat,hen,roost
 From Kenneth: "have library separate on a small hill... add river flowing through somewhere. Windmill"; "add river banks,
 more realistic, add fish"; "Add some камыши, river looks too basic"; "more rocks, better textures, better ground under river".
 
+The hill comes down to nothing before the training yard's fence (`OFF_YARD` in `villageLand.ts`): its slope ran on into the
+yard's back corner, the fence there buried 0.86 m deep and a shot at the corner aimed over it. Hold new land off the yard
+(`lab village --only arrowsStayInYard` reads its ground).
+
 - **The land is one function** (`landHeight` in `world/villageLand.ts`), read by the ground, the grass, the bodies' floor
   (`RELIEF`), clicks and the maps. The river is a list of points (`RIVER.points`) kept over 7 m from every house and square
   across the Thornwood's road: `bridgeAt` finds the bridge from the two lines.

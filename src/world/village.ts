@@ -2643,6 +2643,8 @@ function buildYard(parent: Node, wall: Wall, M: Mats): void {
     scene.add(light);
   }
   // (what it's dressed with, its bales among it: world/places/yard.ts)
+  clearFenceWood();
+  keepFenceWood(scene);
   // (each post, its two caps and each rail a box of its own: drawn so, the fence was 95 draws of the square's frame,
   // 143 meshes no batch could join; one a material now)
   mergeChildren(scene);

@@ -3,7 +3,7 @@
 // village, and what crosses it. One height for all who ask (`landHeight`: the ground's mesh, the grass, the feet, the
 // trees, the houses), and one for who walks the roads (`wayHeight`: the bridges' decks over it).
 import { CatmullRom3, Vec3 } from '../engine/api/index.ts';
-import { COTTAGES, ROADS, type Spot } from '../data/village';
+import { COTTAGES, ROADS, yardClearance, type Spot } from '../data/village';
 import { HOUSES } from '../data/houses';
 
 /** The library's hill: its flat top's middle and half sides in the library's own frame (across its face, out of its
@@ -53,6 +53,10 @@ const bankAt = (inside: number): number => {
 const smooth = (t: number): number => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
 export const library = COTTAGES[HOUSES.library.cottage!];
 
+/** how far out from the training yard's fence the hill begins, and is whole (m): its slope ran on into the yard's back
+ *  corner, the fence buried 0.86 m deep there and the quintain in earth */
+const OFF_YARD = { from: 0.5, whole: 3.9 };
+
 /** The hill's height at (x, z) (m). */
 function hillAt(x: number, z: number): number {
   const dx = x - library.x, dz = z - library.z, c = Math.cos(library.facing), s = Math.sin(library.facing);
@@ -61,7 +65,8 @@ function hillAt(x: number, z: number): number {
   const off = Math.hypot(Math.max(0, across), Math.max(0, out)) + Math.min(0, Math.max(across, out));
   // (its foot wanders, as earth lies)
   const wander = 0.45 * Math.sin(x * 0.62 + z * 0.35) + 0.3 * Math.sin(z * 0.91 - x * 0.27 + 2);
-  return HILL.high * (1 - smooth((off - HILL.round) / (HILL.slope + wander)));
+  const offYard = smooth((-yardClearance(x, z) - OFF_YARD.from) / (OFF_YARD.whole - OFF_YARD.from));
+  return HILL.high * offYard * (1 - smooth((off - HILL.round) / (HILL.slope + wander)));
 }
 
 /** How far the nearest of the river's line is, and how far the bank on that side slopes, over the grid (`RIVER_REACH` m and a little
