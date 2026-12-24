@@ -18,6 +18,9 @@ const inlineColour = (element: Element): string => (element as HTMLElement).styl
 const cardColour = (element: Element): string =>
   (element as HTMLElement).style.getPropertyValue('--c').trim() || FRAME;
 const GREEN = '#4cff6a';
+/** A lone card's width where it's too tall for the window (`tooltip.ts` `widened`; the page's in `_tooltip.scss`), px of
+ *  the lobby's scale: as wide as the item sheet's on a short screen, never past the window. */
+const wideCard = (): number => Math.min(440, (innerWidth - 16) / uiScales.ui);
 
 /** the page's tooltip's place, as `tooltip.ts` writes it: `translate(xpx, ypx)` */
 const TRANSLATE = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/;
@@ -50,6 +53,7 @@ export const CARDS: Sheet = [
   { at: '.tt-card.empty', ring: '#555', text: { color: INK_DIM } },
   { at: '.tt-cards .tt-card + .tt-card', look: { opacity: 0.85 } },
   { at: '.attr-card', box: { width: 300 } },
+  { at: '.tt-card.wide', box: () => ({ width: wideCard() }) },
   { at: '[style*="color"]', text: (element) => ({ color: inlineColour(element) }) },
   { at: '.tt-header', box: { margin: [0, 0, 4, 0], padding: [0, 0, 4, 0], border: [0, 0, 1, 0] },
     look: { border: 'rgba(255,255,255,.08)' }, text: { size: 11, upper: true, spacing: 1.5, color: INK_DIM } },

@@ -101,8 +101,22 @@ let laidOut: { width: number; height: number; w: number; h: number } | null = nu
 /** last HTML written into `#tooltip`: re-entering the same item skips DOM teardown and panel rebuild */
 let lastHtml = '';
 /** bounded cache of laid-out tooltip dimensions by viewport + UI scale + HTML, avoiding forced Blink reflows on sweep */
-const sizeCache = new Map<string, { w: number; h: number; stacked: boolean }>();
+const sizeCache = new Map<string, { w: number; h: number; stacked: boolean; wide: boolean }>();
 const SIZE_CACHE_MOST = 96;
+
+/** The tooltip's one card (a skill's, an attribute's), or none where it compares two. */
+const loneCard = (t: HTMLElement): HTMLElement | null => t.querySelector<HTMLElement>(':scope > .tt-card');
+
+/** A lone card taller than `most` (css px) laid out wider, its text in fewer lines; whether it was. On a phone held
+ *  sideways Savage Fists' card was 104% of the window's height, its last lines under the screen's edge. */
+function widened(t: HTMLElement, most: number): boolean {
+  const card = loneCard(t);
+  if (!card) return false;
+  card.classList.remove('wide');
+  if (t.offsetHeight <= most) return false;
+  card.classList.add('wide');
+  return true;
+}
 
 function sizeOf(t: HTMLElement): { w: number; h: number } {
   const width = window.innerWidth, height = window.innerHeight;
@@ -111,6 +125,7 @@ function sizeOf(t: HTMLElement): { w: number; h: number } {
   const cached = lastHtml ? sizeCache.get(cacheKey) : undefined;
   if (cached) {
     if (cached.stacked) t.querySelector<HTMLElement>('.tt-cards')?.classList.add('stack');
+    loneCard(t)?.classList.toggle('wide', cached.wide);
     laidOut = { width, height, w: cached.w, h: cached.h };
     return laidOut;
   }
@@ -123,16 +138,18 @@ function sizeOf(t: HTMLElement): { w: number; h: number } {
       stacked = true;
     }
   }
+  const wide = widened(t, height - 16);
   laidOut = { width, height, w: t.offsetWidth, h: t.offsetHeight };
   if (lastHtml && laidOut.w > 0) {
-    sizeCache.set(cacheKey, { w: laidOut.w, h: laidOut.h, stacked });
+    sizeCache.set(cacheKey, { w: laidOut.w, h: laidOut.h, stacked, wide });
     if (sizeCache.size > SIZE_CACHE_MOST) sizeCache.delete(sizeCache.keys().next().value!);
   }
   return laidOut;
 }
 
 // Keep the tooltip fully on screen: flip left/up when needed, stack comparison
-// cards vertically when side-by-side is too wide, and clamp as a last resort.
+// cards vertically when side-by-side is too wide, widen a lone card too tall for
+// the window, and clamp as a last resort.
 // Moved by its transform alone, on a layer of its own (_tooltip.scss): placed by
 // left/top, each move laid it out and painted it again, with what lay under it.
 function place(e: MouseEvent): void {

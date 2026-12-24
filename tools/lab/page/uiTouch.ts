@@ -8,11 +8,12 @@
 // - decisionTouch: the choice after a wave on a short screen (height 520 or less): within the window's top share, its
 //   buttons a finger's height. It covered the top 40% of the owner's phone, over the hero.
 // A canary each: the pause button moved a cutout's inset away from the minimap, the choice's padding doubled.
+import * as village from '../../../src/game/village';
 import { G } from '../../../src/state';
 import { showDecision } from '../../../src/ui/hud';
 import { makeItem } from '../../../src/loot/items';
 import type { RarityId } from '../../../src/types';
-import { boxOf as drawnBox, type Lab } from './lab';
+import { boxOf as drawnBox, type Lab, type PagePoint } from './lab';
 import { closeDecision, labelsOnOneLine, unfolded } from './uiDecision';
 
 /** What a state found besides its boxes: lines for its report, and its problems. */
@@ -33,8 +34,9 @@ export const SHORT_SCREEN = 520;
 const DECISION_SHARE = 0.3;
 /** the least height of the choice's buttons (css px): a finger's */
 const BUTTON_PX = 28;
-/** where a finger taps the world to put the page in touch mode, as shares of the window (clear of every control) */
-const TAP_AT = { x: 0.5, y: 0.4 };
+/** where a finger taps the world to put the page in touch mode, as shares of the window (clear of every control), the
+ *  first with nothing of the village's to use under it (`clearTap`) */
+const TAPS_AT = [{ x: 0.5, y: 0.4 }, { x: 0.4, y: 0.3 }, { x: 0.6, y: 0.3 }, { x: 0.4, y: 0.6 }, { x: 0.6, y: 0.6 }];
 /** frames run after the tap, for the touch controls to show */
 const TOUCH_FRAMES = 2;
 /** the run's bag as the choice shows it: a rare and a common, as on the owner's phone (their chips beside the risk) */
@@ -48,10 +50,26 @@ export const TOUCH_CANARIES = {
   decisionTouch: { name: 'reaches down', what: 'the choice padded twice over' },
 };
 
+/**
+ * Where the world is tapped (css px): in the village the first of `TAPS_AT` the mouse finds nothing to use at. A tap on
+ * an object uses it: by the campfire, where a game may open, it opened Play together over the lobby, over what the
+ * state then did and over the states after it (`skillTipsTouch`, `buttonsTouch`: #1632).
+ */
+async function clearTap(lab: Lab): Promise<PagePoint> {
+  const taps = TAPS_AT.map((at) => ({ x: innerWidth * at.x, y: innerHeight * at.y }));
+  // (a tree that doesn't say what's pointed at, an A/B's older commit, is tapped as before)
+  if (G.mode !== 'menu' || typeof village.objectPointedNow !== 'function') return taps[0];
+  for (const tap of taps) {
+    await lab.mouseTo(tap);
+    if (!village.objectPointedNow()) return tap;
+  }
+  throw new Error('lab: ui: every place a finger would tap the world has something to use under it');
+}
+
 /** The page put in touch mode by a finger's tap on the world, as a player's first touch puts it (if it isn't). */
 export async function touchMode(lab: Lab): Promise<void> {
   if (document.body.classList.contains('touch')) return;
-  await lab.tap({ x: innerWidth * TAP_AT.x, y: innerHeight * TAP_AT.y });
+  await lab.tap(await clearTap(lab));
   await lab.step(TOUCH_FRAMES);
 }
 
