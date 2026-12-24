@@ -2,7 +2,7 @@
 // game/aiHeroes.ts). `Player.handleInput` reads every key, the aim and the stick through it, so an AI hero walks,
 // aims and casts by the same code a player's hero does, his costs, cooldowns and rules alike.
 import { Vec3 } from '../engine/api';
-import { input, isDown, wasPressed } from '../core/input';
+import { aimedShot, input, isDown, wasPressed } from '../core/input';
 import type { Enemy } from './enemy';
 import type { SkillKey } from '../types';
 
@@ -17,6 +17,8 @@ export interface HeroKeys {
   /** the foe whose body the aim is on, and where on it */
   readonly foe: Enemy | null;
   readonly foePoint: Vec3;
+  /** where a drawn shot is aimed: the first thing under the aim an arrow meets (core/input.ts `aimedShot`) */
+  readonly shot: Vec3;
   /** the touch stick (-1..1 each way), screen-relative where `world` is false */
   readonly stick: { x: number; y: number };
   /** whether the stick and the keys are the world's ways (an AI hero's), not the camera's (the player's) */
@@ -34,6 +36,7 @@ export const PAGE_KEYS: HeroKeys = {
   get ground() { return input.ground; },
   get foe() { return input.foe; },
   get foePoint() { return input.foePoint; },
+  get shot() { return aimedShot(); },
   get stick() { return input.stick; },
   world: false,
   get touch() { return input.touchMode; },
@@ -51,6 +54,7 @@ export class BrainKeys implements HeroKeys {
   readonly ground = new Vec3();
   foe: Enemy | null = null;
   readonly foePoint = new Vec3();
+  get shot(): Vec3 { return this.foe ? this.foePoint : this.ground; }
   readonly stick = { x: 0, y: 0, z: 0 };
   readonly world = true;
   readonly touch = false;

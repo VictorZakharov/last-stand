@@ -1,15 +1,17 @@
 // Keyboard + mouse state. `pressed` holds keys that went down this frame. Touch controls
 // (ui/touch.ts) feed the same state: a move stick, held skill keys and an aim point.
-import { Hit, Plane, Ray, Raycaster, Vec2, Vec3 } from '../engine/api/index.ts';
+import { Hit, Node, Plane, Ray, Raycaster, Vec2, Vec3 } from '../engine/api/index.ts';
 import { DUMMY_SACK_BOTTOM } from '../data/foes/dummy';
 import { keyDeliveryDelay } from './keyDelivery';
 import { G } from '../state';
-import { CAMERA } from '../data/balance';
+import { ARENA, CAMERA } from '../data/balance';
+import { FENCE_IN, yardAcross, yardBinds, yardClearance } from '../game/yardBounds';
 import { tunable } from './tuning';
 import { GROUND_LEVELS, groundHeight, onStorey, upperFloor, upperSeen } from '../world/ground';
 import { queryFoeRay } from '../world/foeGrid';
 import { castSolid } from '../fx/stuckArrows';
 import { onHead } from '../combat/strikes';
+import { wallHit } from '../world/wall';
 import type { Enemy } from '../entities/enemy';
 
 export const input = {
@@ -225,14 +227,90 @@ function pastHero(r: Ray): number {
   return Math.max(0, along - BEHIND_HIM);
 }
 
+/** What `aimAlong` met last, for `aimedShot`: where, how far along the ray, whether that was the floor or nothing. */
+const shotAt = { stale: true, offHero: false, floor: false, none: true, far: 0, point: new Vec3(), ray: new Ray() };
+const _shot = new Vec3(), _shotFrom = new Vec3(), _shotTo = new Vec3(), _shotHit = wallHit();
+/** the surfaces an aim from above passes over at most, looking for the one under the pointer */
+const PASSED_OVER = 4;
+/** how far past a surface it passes over the aim goes on from (m) */
+const PAST_IT = 0.05;
+
+/** Whether (x, z) is out past what bounds the place: the yard's fence, or a battleground's walkable floor. */
+const outOfBounds = (x: number, z: number): boolean =>
+  (yardBinds() ? yardClearance(x, z) < 0 : Math.hypot(x, z) > ARENA.radius);
+
+/**
+ * Where the first thing an arrow would stick in lies along the aim's ray, `far` at the most: the wall's parts, among
+ * them what stands in the village's yard (its straw targets, bales and posts). From above, what stands between the eye
+ * and a floor inside the bounds, out past them, is passed over: the near wall, which the see-through opens.
+ */
+function solidAlong(r: Ray, from: number, far: number): number {
+  const inside = shotAt.floor && !outOfBounds(shotAt.point.x, shotAt.point.z);
+  r.at(far, _shotTo);
+  for (let k = 0, at = from; k < PASSED_OVER && at < far; k++) {
+    r.at(at, _shotFrom);
+    if (!G.arena.wall.cast(_shotFrom, _shotTo, _shotHit)) return far;
+    const met = at + _shotHit.t * (far - at);
+    if (shotAt.offHero || !inside || !outOfBounds(_shotHit.point.x, _shotHit.point.z)) return met;
+    at = met + PAST_IT;
+  }
+  return far;
+}
+
+/** Where what stands with a surface of its own (`Obstacle.drawn`: the yard's posts and sandbag, the fountain) is first met
+ *  along the aim's ray, `far` at the most. */
+function drawnAlong(r: Ray, from: number, far: number): number {
+  let best = far;
+  for (const o of G.arena.obstacles) {
+    if (!o.drawn) continue;
+    const base = groundHeight(o.x, o.z);
+    if (cylinder(r, o.x, o.z, o.r, base, base + o.h) >= best) continue;
+    drawnRay.set(r.origin, r.direction); drawnRay.near = from; drawnRay.far = best;
+    _hits.length = 0;
+    drawnRay.intersectObjects(o.drawn as Node[], false, _hits);
+    for (const h of _hits) best = Math.min(best, h.distance);
+  }
+  return best;
+}
+const drawnRay = new Raycaster();
+
+/**
+ * Where a drawn shot is aimed: what's under the crosshair or the pointer as an arrow meets it, its `y` over the floor
+ * under it as `input.ground`'s is. `input.ground` goes on through the wall's parts to the floor behind (a click walks
+ * there, a spell lands there) and off a near body to `AIM.near`: aimed there, an arrow leaving from the hero's hand,
+ * beside the eye, met the straw target before it 20 to 45 pixels off the crosshair (`lab bowaim`). In the training
+ * yard the crosshair's aim ends at the fence, where the arrows do. Worked out once a frame, only as a bow asks.
+ */
+export function aimedShot(): Vec3 {
+  if (input.touchMode || input.aim) return input.ground;
+  if (input.foe) return input.foePoint;
+  if (!shotAt.stale) return _shot;
+  shotAt.stale = false;
+  const r = shotAt.ray;
+  const from = shotAt.offHero ? pastHero(r) : 0;
+  let far = shotAt.none && !Number.isFinite(shotAt.far) ? CAMERA.aimRange : shotAt.far;
+  if (shotAt.offHero && yardBinds()) {
+    // (from beside the hero, who stands inside it)
+    const start = from + BEHIND_HIM, across = Math.hypot(r.direction.x, r.direction.z);
+    r.at(start, _shotFrom);
+    if (across > 1e-6 && yardClearance(_shotFrom.x, _shotFrom.z) > FENCE_IN) {
+      far = Math.min(far, start + yardAcross(_shotFrom.x, _shotFrom.z, r.direction.x / across, r.direction.z / across) / across);
+    }
+  }
+  const met = drawnAlong(r, from, solidAlong(r, from, far));
+  if (met < shotAt.far || shotAt.none) r.at(met, _shot); else _shot.copy(shotAt.point);
+  _shot.y -= groundHeight(_shot.x, _shot.z);
+  return _shot;
+}
+
+const _rayFoes: Enemy[] = [];
+
 /**
  * The aim along a ray from the eye: the first thing it meets, as it's drawn, whatever it is: a foe's body, a prop, the
  * floor (and with nothing within `far`, the point `far` along it). Its point goes into `input.ground`, `y` how high it is
  * over the floor under it. A shot goes there and nowhere else: aimed at a man's chest over the floor, it flew over a
  * log, and on a foe the aim snapped to its feet. `offHero`: a body's point kept `AIM.near` off the hero (the crosshair's).
  */
-const _rayFoes: Enemy[] = [];
-
 function aimAlong(far: number, offHero = false): void {
   const r = ray.ray;
   let best = far, what = 'none', floor = far;
@@ -303,6 +381,13 @@ function aimAlong(far: number, offHero = false): void {
   input.foe = what === 'body' ? on : null;
   if (input.foe) input.foePoint.set(_best.x, _best.y - groundHeight(_best.x, _best.z), _best.z);
   // (the foe met is still the one aimed at; the point alone goes on, to the floor or the aim's range at the most)
+  shotAt.stale = true;
+  shotAt.ray.copy(r);
+  shotAt.offHero = offHero;
+  shotAt.floor = what === 'floor';
+  shotAt.none = what === 'none';
+  shotAt.far = best;
+  shotAt.point.copy(_best);
   if (offHero && what === 'body' && floor < Infinity) r.at(clearOfHero(r, best, floor), _best);
   if (what === 'none') { if (far === Infinity) return; _best.copy(r.origin).addScaledVector(r.direction, far); }
   input.ground.set(_best.x, _best.y - groundHeight(_best.x, _best.z), _best.z);

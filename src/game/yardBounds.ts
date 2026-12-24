@@ -56,6 +56,12 @@ export function yardHarmAt(x: number, z: number): boolean {
   return yardClearance(x, z) > -YARD_FADE;
 }
 
+/** How far in from the fence's line an arrow is stopped (m): before the slab that keeps bodies off the rails, whose gaps
+ *  an arrow would stand in with nothing round it. */
+export const FENCE_IN = 0.08;
+/** How far (m) a flight from (x, z), inside the fence, goes along the unit way (`dx`, `dz`) before the fence stops it. */
+export const yardAcross = (x: number, z: number, dx: number, dz: number): number => yardDashLen(x, z, dx, dz, FENCE_IN);
+
 /** How far (m) a dash from (x, z) along (`dx`, `dz`) may go before leaving the yard's fence, staying `margin` m
  *  in from it (0 where it already stands past that). The yard is convex, so the whole dash stays in with its end. */
 export function yardDashLen(x: number, z: number, dx: number, dz: number, margin = 0.2): number {
