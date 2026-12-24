@@ -10,6 +10,7 @@
 //   between them hurt, the two dragged nearer); at half the one that took more collapsing, paying nothing, the other
 //   in its phase; Reliquary's mend raising the pair's life once Slab stands hurt and unhit, and a stun in its channel
 //   breaking it, healing nothing.
+// - `haul`: the chain hauled tight at a hero on its line (twinsHaul.ts).
 // - `compiles`: every effect of their fight drawn (the chain, its snap, a volley, a charge, a slam, a mend): no
 //   program compiled meanwhile.
 // - `pictures` (asked for alone): the pair in each of their moments, a sheet for the eye.
@@ -33,6 +34,7 @@ import { TWINS } from '../../../src/data/foes/twins';
 import { WAVES } from '../../../src/data/waves';
 import { ARENA } from '../../../src/data/balance';
 import { hooksOf } from '../../../src/entities/bossHooks';
+import { forgetBeats } from '../../../src/entities/bossKit';
 import { fx, setFxSink } from '../../../src/entities/enemyAI';
 import { startNextWave } from '../../../src/game/run';
 import { inObstacle } from '../../../src/world/collision';
@@ -40,13 +42,14 @@ import { lineClear } from '../../../src/world/navigation';
 import { femur, forearm, humerus, jaw, pelvis, scapula, skull, sternum, tibia, twinSkull } from '../../../src/entities/models/ossuary';
 import { PIPELINES_ASKED } from '../../../src/engine/pipelinesAside';
 import { SKULLS_THROWN, SKULL_KINDS, skullFlight } from '../../../src/entities/twinSkulls';
+import { eitherSide, haulFilmed, haulsMet } from './twinsHaul';
 import { belt, beltPictures, bomb, cost, inherit, poison } from './twinsBelt';
 
 /** The parts the command runs, in order. */
-export type TwinsPart = 'waves' | 'fight' | 'belt' | 'bomb' | 'poison' | 'inherit' | 'compiles' | 'cost' | 'pictures' | 'look'
-  | 'beltPictures';
+export type TwinsPart = 'waves' | 'fight' | 'haul' | 'belt' | 'bomb' | 'poison' | 'inherit' | 'compiles' | 'cost' | 'pictures' | 'look'
+  | 'beltPictures' | 'haulFilm';
 /** the parts run by default: the pictures are asked for alone */
-export const TWINS_PARTS: TwinsPart[] = ['waves', 'fight', 'belt', 'bomb', 'poison', 'inherit', 'compiles', 'cost'];
+export const TWINS_PARTS: TwinsPart[] = ['waves', 'fight', 'haul', 'belt', 'bomb', 'poison', 'inherit', 'compiles', 'cost'];
 
 export interface TwinsOptions {
   fixture: Fixture;
@@ -378,6 +381,7 @@ async function compiles(lab: Lab, options: TwinsOptions, lines: string[], proble
     await lab.step(2);
     const before = PIPELINES_ASKED.length;
     const hero = G.player.pos;
+    fx('chainHaul', slab.id, reliquary.id, slab.pos.x, slab.pos.z, reliquary.pos.x, reliquary.pos.z, 0.9);
     fx('chainSnap', slab.id, slab.pos.x, slab.pos.z, reliquary.pos.x, reliquary.pos.z, 0);
     fx('skullVolley', reliquary.id, reliquary.pos.x, reliquary.pos.z, hero.x, hero.z, 5, 0);
     fx('twinCharge', slab.id, slab.pos.x, slab.pos.z, hero.x, hero.z, 0);
@@ -421,6 +425,19 @@ async function compiles(lab: Lab, options: TwinsOptions, lines: string[], proble
 }
 
 // --- pictures ----------------------------------------------------------------------------------------------
+
+/** The chain about to be hauled at the hero between a fresh pair, its lane marked, from above. */
+async function haulPictured(lab: Lab, options: TwinsOptions, moments: Pictured[]): Promise<void> {
+  await standIn(lab, options.fixture, 'crypt');
+  const { slab, reliquary } = await pairAt(lab, 11, false);
+  eitherSide(slab, reliquary);
+  await lab.until(() => slab.brain.snapAt > 0, 4 * FPS, 'the Twins never hauled', keepWhole);
+  await lab.step(30, keepWhole);
+  const note = 'the hero between them: its lane marked on the floor before they haul it tight';
+  const at = G.player.pos.clone().setY(1.5);
+  // (from above alone: behind him is a wall)
+  moments.push(lab.picture('10 the chain hauled', ['above'], [note], { at, distance: 15 }));
+}
 
 /** `pictures`: the pair in each moment, from behind the hero, above and the game's view. */
 async function pictures(lab: Lab, options: TwinsOptions, lines: string[]): Promise<Pictured[]> {
@@ -476,9 +493,13 @@ async function pictures(lab: Lab, options: TwinsOptions, lines: string[]): Promi
     slab.takeDamage(slab.life - slab.maxLife * 0.45, {});
     await lab.step(50, keepWhole);
     seen('8 Slab collapses', 'at half the one that took more collapses; Reliquary takes up the slab: faster, his brother\'s slam too');
-    G.player.pos.copy(before(reliquary, 4));
+    // (on its inner side: it walks round the hero, and before it may be the wall)
+    G.player.pos.copy(reliquary.pos).addScaledVector(reliquary.pos.clone().setY(0).normalize(), -4);
+    // (a turn his fallen brother had claimed would have it back off out of the slam's reach)
+    forgetBeats();
     await act(reliquary, 'slam', 0.3);
     close(reliquary, '9 Reliquary\'s slam', 'alone, the thin one brings his brother\'s slam down');
+    await haulPictured(lab, options, moments);
   } finally {
     lab.drawing = drawing;
   }
@@ -633,9 +654,18 @@ async function look(lab: Lab, options: TwinsOptions, lines: string[], problems: 
 
 // --- the command -------------------------------------------------------------------------------------------
 
+/** The chain hauled tight at a hero on its line, met each way he may (twinsHaul.ts). */
+async function haul(lab: Lab, options: TwinsOptions, lines: string[], problems: string[]): Promise<void> {
+  const pair = async (): ReturnType<typeof pairAt> => {
+    await standIn(lab, options.fixture, 'crypt');
+    return pairAt(lab, 9, false);
+  };
+  await haulsMet(lab, Boolean(options.canary), pair, lines, problems);
+}
+
 /** the parts that judge, each a function of the same shape */
-const JUDGED: Record<Exclude<TwinsPart, 'pictures' | 'look' | 'beltPictures'>, typeof waves> = {
-  waves, fight, belt, bomb, poison, inherit, compiles, cost,
+const JUDGED: Record<Exclude<TwinsPart, 'pictures' | 'look' | 'beltPictures' | 'haulFilm'>, typeof waves> = {
+  waves, fight, haul, belt, bomb, poison, inherit, compiles, cost,
 };
 
 /** `lab twins`: each part asked for in turn. */
@@ -649,7 +679,10 @@ export async function twins(lab: Lab, options: TwinsOptions): Promise<Report> {
     for (const part of parts) {
       if (part === 'pictures') moments.push(...await pictures(lab, options, lines));
       else if (part === 'look') moments.push(...await look(lab, options, lines, problems));
-      else if (part === 'beltPictures') moments.push(...await beltPictures(lab, options, lines));
+      else if (part === 'haulFilm') {
+        await standIn(lab, options.fixture, 'crypt');
+        moments.push(...await haulFilmed(lab, await pairAt(lab, 9, false)));
+      } else if (part === 'beltPictures') moments.push(...await beltPictures(lab, options, lines));
       else await JUDGED[part](lab, options, lines, problems);
     }
   } finally {
@@ -657,7 +690,8 @@ export async function twins(lab: Lab, options: TwinsOptions): Promise<Report> {
   }
   if (!options.canary) return { text: lines.join('\n'), problems, moments };
   lines.push(`canary: ${problems.length} faults caught`);
-  const judged = parts.filter((part) => part !== 'pictures' && part !== 'look' && part !== 'beltPictures' && part !== 'cost');
+  const judged = parts.filter((part) => part !== 'pictures' && part !== 'look' && part !== 'beltPictures' && part !== 'haulFilm'
+    && part !== 'cost');
   const missed = judged.filter((part) => !problems.some((problem) => problem.startsWith(`${part}:`)));
   return { text: lines.join('\n'), problems: missed.map((part) => `canary: the ${part} part's planted fault went uncaught`), moments };
 }

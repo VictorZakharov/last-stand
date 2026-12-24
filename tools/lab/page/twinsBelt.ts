@@ -132,7 +132,7 @@ function beltShown(twins: Enemy[], mismatches: string[]): void {
 
 /** The pair left to fight a hero held where he stands: their throws, what their models showed, their warned hits. */
 async function beltFight(lab: Lab): Promise<{ throws: Map<number, Throws>; mismatches: string[]; hits: Hit[] }> {
-  const { slab, reliquary } = await pairAt(lab, 12, true);
+  const { slab, reliquary } = await pairAt(lab, TWINS.charge.reach + 2, true);
   const twins = [slab, reliquary];
   // (standing where they rose, out of the slam's and the charge's reach, so the belt and the volley are what's left)
   for (const twin of twins) (twin as { speed: number }).speed = STILL;

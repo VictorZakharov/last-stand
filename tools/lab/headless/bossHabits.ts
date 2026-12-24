@@ -235,6 +235,7 @@ export async function meet(stage: MortalStage, clock: () => number, job: HabitJo
   let last: Enemy['action'] = null;
   let lastTwin: Enemy['action'] = null;
   let answered: Enemy['action'] = null;
+  let hauling = false;
   let fans = 0;
   let thrownAt = 0;
   const before = (): void => {
@@ -253,6 +254,10 @@ export async function meet(stage: MortalStage, clock: () => number, job: HabitJo
     const action = boss.action;
     if (twin?.action && twin.action !== lastTwin) count(met.begun, twin.action.name);
     lastTwin = twin?.action ?? null;
+    // (the Twins' chain hauled tight, which is neither twin's action)
+    const hauls = (boss.brain.snapAt ?? 0) > 0;
+    if (hauls && !hauling) count(met.begun, 'chain');
+    hauling = hauls;
     if (action && action !== last) count(met.begun, action.name);
     if (!first) {
       // (each blow let go is a throw he may answer)
@@ -315,6 +320,7 @@ export const habitBosses = (): Pick<HabitJob, 'boss' | 'biome' | 'phase' | 'twin
   { boss: 'cantor', biome: 'crypt' },
   { boss: 'cantor', biome: 'crypt', phase: 2 },
   { boss: 'twinslab', biome: 'crypt', twin: 'twinreliquary' },
+  { boss: 'twinslab', biome: 'crypt', phase: 1 },
   { boss: 'stag', biome: 'forest' },
   { boss: 'stag', biome: 'forest', phase: 1 },
   { boss: 'rootmother', biome: 'forest' },

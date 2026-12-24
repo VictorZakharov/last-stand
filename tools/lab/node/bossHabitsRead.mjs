@@ -6,6 +6,9 @@ const CAUGHT = { still: 1, runs: 1 };
 /** the share of a boss's slams that may land on one who walks out: a prop or the wall stood in his way */
 const CORNERED = 0.1;
 
+/** the share of the Twins' hauls that may: they come as he walks out of something else */
+const HAULED = 0.35;
+
 /** The middle of `numbers` (0 of none). @param {number[]} numbers */
 const middle = (numbers) => [...numbers].sort((a, b) => a - b)[Math.floor(numbers.length / 2)] ?? 0;
 
@@ -42,6 +45,10 @@ function later(name, group, minutes, pace, lines, problems) {
   const casts = group.reduce((sum, meeting) => sum + (meeting.begun.graveHands ?? 0), 0);
   if (habit === 'leaves' && !group[0].phase && rings > casts * CORNERED) {
     problems.push(`${name}: ${rings} of ${casts} grave hands land on one who walks out: they can't be left`);
+  }
+  const [snaps, hauls] = ['landed', 'begun'].map((part) => group.reduce((sum, met) => sum + (met[part].chain ?? 0), 0));
+  if (habit === 'leaves' && snaps > hauls * HAULED) {
+    problems.push(`${name}: ${snaps} of ${hauls} hauls of the chain land on one who walks out: they can't be left`);
   }
 }
 
