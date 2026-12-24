@@ -1,8 +1,10 @@
 // `lab stillrooms`: a room's own still lights as the plain levels bake them (src/engine/stillRooms.ts) against the
-// same moment with each worked out at every pixel (`rust.stillRooms` 0), on the hero selection screen at Very low. The
-// game's clock stands still and the eye's adaptation is held, so the lights are all that differs. The frame's light is
-// read by a grid over it, and each light alone after, the others black: what its bake keeps of the light it adds
-// says which light a dim patch lacks, where the whole frame's reading only says where.
+// same moment with each worked out at every pixel (`rust.stillRooms` 0), on the hero selection screen at Very low,
+// both with the shadows of the lights that cast one (the bake keeps them, so the whole's are read there too, which
+// the plain levels otherwise don't: `setLampQuality`). The stone under a brazier is then read at every level
+// (stillRoomStones.ts). The game's clock stands still and the eye's adaptation is held, so the lights are all that
+// differs. The frame's light is read by a grid over it, and each light alone after, the others black: what its bake
+// keeps of the light it adds says which light a dim patch lacks, where the whole frame's reading only says where.
 import type { Lab, Report } from './lab';
 import type { PointLight } from '../../../src/engine/api';
 import { G } from '../../../src/state';
@@ -10,9 +12,11 @@ import * as quality from '../../../src/core/quality';
 import { holdAdaptation, render } from '../../../src/core/renderer';
 import { shownPointLights } from '../../../src/core/webgpu';
 import { RUST } from '../../../src/engine';
+import { lampReachBy, setLampQuality } from '../../../src/core/lamps';
 import { drawnWhole } from './gpuTurns';
 import { drawnCanvas, webGpuPixels } from './pixels';
 import { standAt } from './draws';
+import { stonesByLevel } from './stillRoomStones';
 
 /** the grid the frame's light is read by */
 const ACROSS = 32;
@@ -72,13 +76,18 @@ function readFrame(): Read {
   return { cells, mean: sum / cells.length };
 }
 
+/** whether the lights' own shadows are still to draw, or the room's lights to bake */
+const waiting = (): boolean => Boolean(RUST.bridge?.lightBaking || RUST.bridge?.lampShadowsNow().waiting);
+
 /** The moment drawn with the room's lights baked (`baked`) or each worked out at every pixel, and read. */
 async function readWith(baked: boolean): Promise<Read> {
   RUST.tune.stillRooms = baked ? 1 : 0;
+  // (a plain level reads no light's shadow in the frame's loop: the whole's are read, as the baked's are in it)
+  setLampQuality(lampReachBy(), !baked);
   const colour = spoiled?.color.clone();
   if (baked) spoiled?.color.multiplyScalar(SPOILED);
-  for (let frame = 0; frame === 0 || RUST.bridge?.lightBaking; frame++) {
-    if (frame > BAKE_FRAMES) throw new Error('stillrooms: the room\'s lights never came to be baked');
+  for (let frame = 0; frame === 0 || waiting(); frame++) {
+    if (frame > BAKE_FRAMES) throw new Error('stillrooms: the lights or their shadows never came');
     render();
     await window.__labClock.realFrame();
   }
@@ -164,9 +173,15 @@ export async function stillRooms(lab: Lab, command: { canary: boolean }): Promis
     const each = await eachLight(lights);
     lines.push('  each light alone, what it adds to the frame (ten-thousandths of white):', ...each.lines);
     problems.push(...each.problems);
-    return { text: lines.join('\n'), problems };
+    RUST.tune.stillRooms = kept;
+    spoiled = undefined;
+    setLampQuality(lampReachBy(), false);
+    const stones = await stonesByLevel(lab, command.canary);
+    problems.push(...stones.problems);
+    return { text: [...lines, stones.text].join('\n'), problems, moments: stones.moments };
   } finally {
     RUST.tune.stillRooms = kept;
+    setLampQuality(lampReachBy(), false);
     spoiled = undefined;
     holdAdaptation(false);
     G.paused = false;
