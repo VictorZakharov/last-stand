@@ -25,6 +25,7 @@ import { arrowMat, stickAt, stickIn, glance, floorIsStone, propIsStone, propSurf
 import { pastWall } from '../../world/edge';
 import { FOUNTAIN, inBasin } from '../../world/fountain';
 import { wallHit } from '../../world/wall';
+import { WOOD_NEAR, meetsFenceWood } from '../../world/yardFence';
 import { clamp, smooth } from '../../util';
 import { tunable } from '../../core/tuning';
 import { FULL_DRAW } from '../../data/balance';
@@ -233,6 +234,12 @@ function cutAtFence(a: Vec3, b: Vec3): boolean {
   return true;
 }
 
+/** Where an arrow's step from `a` to `b` going `dir` meets the yard's fence as it's drawn (its posts, rails and the
+ *  shields hung on it), into `out`; false away from it, or between its rails (`cut`: `cutAtFence` stopped it there). */
+function intoFence(a: Vec3, b: Vec3, dir: Vec3, cut: boolean, out: Vec3): boolean {
+  return yardBinds() && yardClearance(b.x, b.z) < WOOD_NEAR && meetsFenceWood(a, b, dir, cut, out);
+}
+
 /** Where on the step from `a` to `b` an arrow's point goes under the floor, or the fountain's water, `b` lying under it. */
 function whereItGoesUnder(a: Vec3, b: Vec3, water: boolean, out: Vec3): Vec3 {
   const g0 = a.y - (water ? FOUNTAIN.water : groundHeight(a.x, a.z));
@@ -253,12 +260,13 @@ function fly(proj: Projectile, dt: number): void {
   proj.mesh.quaternion.setFromUnitVectors(FWD, _v);
   _p.copy(proj.pos).addScaledVector(_v, ARROW / 2);
   _prev.addScaledVector(_v, ARROW / 2);
-  // (the yard's fence holds arrows: at it they dissipate, never sticking outside it)
+  // (the yard's fence holds arrows: they stick in its wood, and between its rails dissipate, never sticking outside it)
   const fenced = cutAtFence(_prev, _p);
   if (fenced) proj.pos.copy(_p).addScaledVector(_v, -ARROW / 2);
   // (where it crossed the ground, as its line has it: at the step's end, it stood up to a metre past the line's dot)
   if (_p.y <= groundHeight(_p.x, _p.z)) { intoGround(whereItGoesUnder(_prev, _p, false, _under), proj.vel); proj.kill(); return; }
   if (inWater(_p)) { intoWater(whereItGoesUnder(_prev, _p, true, _under), proj.vel); proj.kill(); return; }
+  if (intoFence(_prev, _p, _v, fenced, _under)) { stickAt(_under, _v, SINK.prop); sfx.arrowLand('wood'); proj.kill(); return; }
   if (throughGate(_prev, _p)) { proj.kill(); return; }
   if (!G.arena.wall.cast(_prev, _p, _hit)) { if (fenced) proj.kill(); return; }
   if (_hit.stone) glance(_hit.point, proj.vel, _hit.normal);
@@ -375,6 +383,7 @@ function flightPath(
     if (_b.y <= floor || inWater(_b)) {
       return contact(whereItGoesUnder(_c, _b, _b.y > floor, new Vec3()));
     }
+    if (intoFence(_c, _b, _e.copy(vel).normalize(), fenced, _tip)) return contact(_tip.clone());
     if (throughGate(_c, _b)) return { pts, end: null };
     if (G.arena.wall.cast(_c, _b, _hit)) return contact(_hit.point.clone());
     if (fenced) return contact(_b.clone());
