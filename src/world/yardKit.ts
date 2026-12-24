@@ -58,6 +58,11 @@ export class Yard {
     standing(node, this.scene, this.obstacles);
   }
 
+  /** What `build` draws laid flat on the ground: walked over, nothing kept off it. */
+  lay(name: string, build: (b: Blocks) => void): void {
+    build(new Blocks(piece(this.g, name)));
+  }
+
   /** `prop` stood `at` to be sat on: a mesh of its own, as the square's benches, for it's pointed at and outlined. */
   seat(name: string, prop: Prop, geometry: Geometry, material: Material, at: YardSpot): Seat {
     const [x, z] = inVillage(this.c, at.x, at.z), laid = { x, z, yaw: this.c.facing + at.turn, y: 0.005 };
