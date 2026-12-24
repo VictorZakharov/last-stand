@@ -194,6 +194,9 @@ function followLines(log: Log, box: HTMLElement): void {
   log.none.say(none?.textContent ?? '', DIM);
   // (the player scrolled it since the last frame: it follows its foot only if they left it there)
   if (log.list.scrolled !== log.scrolledTo) log.following = log.list.scrolled >= scrollRoom(log.list) - FOLLOWING;
+  // (cleared, it follows again: scrolled to its very top first, it stood at 0 before and after, read as not moved, and
+  // the hits after the Clear came in below, out of sight)
+  if (!rows.length) log.following = true;
   for (const [row, line] of log.lines) {
     if (row.isConnected && row.parentElement === box) continue;
     line.row.remove();

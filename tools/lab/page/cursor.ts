@@ -181,6 +181,9 @@ async function fillLog(lab: Lab, log: BattleLog): Promise<void> {
   log.setBattleLog(true, false);
   log.pauseBattleLog?.(false);
   log.clearBattleLog();
+  // (drawn empty first, as a player's Clear is: its list follows the newest line again, whatever the view before
+  // wheeled it to; left at its top, a small window's had nothing above to scroll up to)
+  await lab.step(DRAW_FRAMES);
   for (let blow = 0; blow < BLOWS; blow++) {
     G.time += APART;
     hurtPlayer(G.player, 1, 'physical', G.player.pos, null);
