@@ -43,7 +43,7 @@ export class ShopRack {
     for (const y of [foot + 0.09, top - 0.09]) wood.hewn(0.028, 0.06, POSTS * 2, 0.016, y, 0, { edge: 0.005, rough: 0.002, tint: OAK[2], grain: 'z' });
     frame.add(wood.mesh(M.woodFree, 'shop rack frame'), iron.mesh(M.metal, 'shop rack hooks'));
     this.node.add(frame);
-    this.swords = Array.from({ length: slots }, () => { const s = swordMesh(M); s.visible = false; this.node.add(s); return s; });
+    this.swords = Array.from({ length: slots }, (_, k) => { const s = swordMesh(M, k); s.visible = false; this.node.add(s); return s; });
     this.node.traverse((o) => { o.userData.noMerge = true; });
   }
 

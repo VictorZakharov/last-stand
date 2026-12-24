@@ -9,13 +9,13 @@ import { laid, type Tool } from './smithTools';
 
 const V = (x = 0, y = 0, z = 0): Vec3 => new Vec3(x, y, z);
 /** where on it his hands go: up its grip and down its blade from its guard (m), and how thick it is there */
-const GRIP = { along: 0.066, r: 0.0155 }, BLADE = { along: -0.46, r: 0.012 };
+const GRIP = { along: 0.066, r: 0.0155 }, BLADE = { along: -0.46, r: 0.012, slide: [-0.5, -0.2] as [number, number] };
 /** how he carries it: its guard off to his grip's side, how high, how far before him (m) */
 const CARRIED = { aside: 0.25, high: 1.04, ahead: 0.43 };
 
 /** A place a sword hangs or lies in (his ground's frame): its guard there, the way its hilt points, the way its flat
  *  faces; and the way it's lifted off it, and how far (m). */
-export interface SwordPlace { at: Vec3; up: Vec3; face: Vec3; off: Vec3; bends?: number; sinks?: number }
+export interface SwordPlace { at: Vec3; up: Vec3; face: Vec3; off: Vec3; bends?: number; sinks?: number; /** down on his knee to it */ kneels?: boolean }
 
 /** The sword `tool` taken from `from`, he stood at `at` before it, and put at `to` from `there`, walked `by` (come to `at` by way of `comes`). `taken` and
  *  `put` are told as it leaves its place and as it's in the next. */
@@ -35,22 +35,29 @@ export function* oneSword(life: Errands, tool: Tool, from: SwordPlace, at: Mark,
     tool.still = false;
     tool.to(life.mine(-m * aside, high + 0.006 * Math.sin((life.at.x + life.at.z) * 8), ahead, p), laid(up.copy(life.mineWay(-m, 0.05, 0)), life.mineWay(0, 0.35, -1), q), life.dt);
   };
-  const { bends = 0.12, sinks = 0.02 } = from;
+  const { bends = 0.12, sinks = 0.02, kneels = false } = from;
   life.look = from.at.clone();
   lies(from, 0, true);
   tool.node.position.copy(tool.at);
+  // (low down, he's on one knee before his hands go to it: reached for from his feet, they never came to it, and it
+  // floated up to them, from Kenneth: "have him kneel or something")
+  if (kneels) {
+    life.body.kneel = 1;
+    yield* life.act(0.95, (s) => { lies(from, 0, true); life.settle(bends * 0.45 * smooth(s), 0, 0); });
+  }
   hold(main, true);
-  yield* life.act(0.42, (s) => { lies(from, 0, true); life.settle(bends * smooth(s), -m * 0.08, sinks * smooth(s)); });
+  yield* life.act(0.42, (s) => { lies(from, 0, true); life.settle(bends * (kneels ? 0.45 + 0.55 * smooth(s) : smooth(s)), -m * 0.08, sinks * smooth(s)); });
   hold(other, true);
-  yield* life.act(0.48, () => { lies(from, 0, true); life.settle(bends, 0, sinks); });
+  yield* life.act(kneels ? 0.75 : 0.48, () => { lies(from, 0, true); life.settle(bends, 0, sinks); });
   tool.node.visible = true;
   taken();
   // off it, straight, and then up before him
-  yield* life.act(0.55, (s) => { lies(from, smooth(s), false); life.settle(bends * (1 - 0.3 * s), 0, sinks * (1 - 0.3 * s)); });
+  yield* life.act(kneels ? 0.75 : 0.55, (s) => { lies(from, smooth(s), false); life.settle(bends * (1 - (kneels ? 0.6 : 0.3) * s), 0, sinks * (1 - 0.3 * s)); });
   tool.ease(0.7);
   life.look = null;
   life.bring = carries;
-  yield* life.act(0.62, (s) => { carries(); life.settle(0.05 + bends * 0.6 * (1 - smooth(s)), 0, 0.01 + sinks * 0.6 * (1 - s)); });
+  const rises = kneels ? 0.4 : 0.6;
+  yield* life.act(kneels ? 0.95 : 0.62, (s) => { if (s > 0.25) life.body.kneel = 0; carries(); life.settle(0.05 + bends * rises * (1 - smooth(s)), 0, 0.01 + sinks * rises * (1 - s)); });
   yield* life.walk(there, ...by);
   life.bring = null;
   life.look = to.at.clone();

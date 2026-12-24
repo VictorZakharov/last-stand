@@ -16,6 +16,7 @@ import { HOOK_OFF } from './cartTailboard';
 import { CrateBox, ON } from './crateBox';
 import { passes } from './crateCarry';
 import { CART, CRATE, type Crate } from './donkeyCart';
+import type { DonkeyHay } from './donkeyHay';
 import { type DonkeyTeam, type Spot, wayThrough } from './donkeyTeam';
 import type { Errands, Mark, Work } from './errands';
 import type { LeadRope } from './leadRope';
@@ -24,6 +25,9 @@ import { groundThere, ShopStage } from './shopWay';
 const V = (x = 0, y = 0, z = 0): Vec3 => new Vec3(x, y, z);
 /** how many swords go in a load */
 export const LOAD = 6;
+
+/** how long after each word the donkey sets off (s), less what untying it takes */
+const DUE: Record<string, number> = { come: 111, 'odo is here': 56, 'smith is here': 42, 'on: up': 18, 'crate is on': 5 };
 
 /** What of it is heard and told. */
 export interface PickupEvents {
@@ -82,6 +86,7 @@ export class SwordPickup {
     this.box.put('trestles', TRESTLES.x, TRESTLES.high, TRESTLES.z, TRESTLES.yaw);
     this.stacked(this.other());
     this.team.place(WAITS.x, WAITS.z, WAITS.yaw);
+    this.hay?.clear();
     this.lay();
   }
   private other(): CrateBox { return this.boxes[0] === this.box ? this.boxes[1] : this.boxes[0]; }
@@ -106,7 +111,12 @@ export class SwordPickup {
 
   // --- told and waited for --------------------------------------------------------------------------------------------
 
-  say(word: string): void { this.told.set(word, this.clock); }
+  say(word: string): void {
+    // (how long the donkey has yet with its hay, told again at each thing done before it goes)
+    const { hay } = this, due = DUE[word];
+    if (hay?.tempts && due !== undefined && !this.told.has(word)) hay.due = due;
+    this.told.set(word, this.clock);
+  }
   heard(word: string): boolean { return this.told.has(word); }
   /** how long ago the last of `words` was told (s): one clock for what two men do together, whichever began a frame late */
   since(...words: string[]): number { return this.clock - Math.max(...words.map((word) => this.told.get(word) ?? this.clock)); }
@@ -151,6 +161,7 @@ export class SwordPickup {
     this.minds(dt);
     this.returns();
     this.team.step(dt, seen);
+    this.hay?.step(dt, this.waits && !this.tended && this.team.mood.graze > 0.5, seen);
     if (this.loading?.next(this.held ? 0 : dt).done) this.loading = null;
     this.lay();
   }
@@ -180,8 +191,8 @@ export class SwordPickup {
       life.look = this.seen(man, box.point(0, 0.3, 0));
       life.settle(lean, 0, 0.03 + 0.05 * Math.max(0, lean));
     };
-    const from = box.at.z, to = out ? CART.tail - ON.back : ON.z, near = out ? 0.42 : 0.46, far = 0.5;
-    const start = this.byTail(0, (CART.tail - from) - end() + near + (out ? 0.12 : 0));
+    const from = box.at.z, to = out ? CART.tail - ON.back : ON.z, near = 0.46, far = 0.76;
+    const start = this.byTail(0, (CART.tail - from) - end() + (out ? far : near));
     // (round its corner, where he comes from its side)
     const c = Math.cos(this.team.yaw), s = Math.sin(this.team.yaw), m = box.point(0, 0, 0), g = man.ground, gc = Math.cos(g.yaw), gs = Math.sin(g.yaw);
     const hx = g.x + life.at.x * gc + life.at.z * gs - m.x, hz = g.z - life.at.x * gs + life.at.z * gc - m.z, aside = hx * c - hz * s;
@@ -189,15 +200,16 @@ export class SwordPickup {
     yield* life.walk(this.mark(man, start), ...round.map((p) => this.spot(man, [p.x, p.z])));
     if (out) {
       // (it stands in the bed's fore end: he leans in for it)
-      yield* life.act(0.7, (s) => at(near + 0.12, 0.1 + 0.36 * smooth(s), 0.2));
-      yield* this.slide(box, from, to, 1.7, (s) => at(near + 0.12 * (1 - smooth(s)), 0.46 - 0.52 * Math.sin(Math.PI * Math.min(1, s * 1.1) * 0.5) + 0.2 * smooth(s), 0.2));
+      // (and past the dropped board: any nearer he stood in it)
+      yield* life.act(0.7, (s) => at(far, 0.1 + 0.52 * smooth(s), 0.2));
+      yield* this.slide(box, from, to, 1.35, (s) => at(near + (far - near) * (1 - smooth(s)), 0.62 - 0.62 * Math.sin(Math.PI * Math.min(1, s * 1.1) * 0.5) + 0.2 * smooth(s), 0.2));
     } else {
       yield* life.act(0.7, (s) => at(near - 0.04 * smooth(s), 0.1 + 0.2 * smooth(s), 0.2));
       // (it sticks, and goes: his arms bent into it, then straightening as his feet come after)
       yield* life.act(0.28, (s) => at(near - 0.04 - 0.05 * smooth(s), 0.3 + 0.12 * smooth(s), 0.2));
-      yield* this.slide(box, from, to, 2.0, (s) => at(near - 0.09 + (far - near + 0.09) * smooth(s), 0.42 + 0.1 * Math.sin(Math.PI * s), 0.2));
+      yield* this.slide(box, from, to, 1.7, (s) => at(near - 0.09 + (far - near + 0.09) * smooth(s), 0.42 + 0.2 * smooth(s), 0.2));
       this.tell.knock(box.point(0, 0, 0), 0.5);
-      yield* life.act(0.25, () => at(far, 0.4, 0.2));
+      yield* life.act(0.25, () => at(far, 0.6, 0.2));
     }
     life.left = life.right = null;
     life.look = null;
@@ -224,7 +236,9 @@ export class SwordPickup {
   }
 
   /** The donkey sent off to the shop, and home from it. */
-  sendToShop(): void { this.team.go(wayThrough(TO_SHOP)); this.trip = 'out'; }
+  sendToShop(): void { this.team.go(wayThrough(TO_SHOP)); this.trip = 'out'; this.trips++; }
+  /** how many times it has gone there */
+  trips = 0;
   sendHome(): void { this.team.go(wayThrough(HOME)); this.trip = 'home'; }
   private trip: 'out' | 'home' | 'backs' | null = null;
   /** whether it's in its place by the forge, and whether it's being backed into it */
@@ -239,10 +253,14 @@ export class SwordPickup {
     this.idles += dt;
     const { mood } = team;
     if (this.waits && !this.tended) {
-      mood.graze = this.idles % 31 < 19 ? 1 : 0;
+      // (longer at hay than at grass, and hardly up from it once it's nearly time to go)
+      const { hay } = this, down = hay?.tempts ? (hay.due < 25 ? 29 : 25) : 19;
+      mood.graze = this.idles % 31 < down ? 1 : 0;
       mood.look = mood.graze ? null : this.guest;
     } else if (this.trip) mood.graze = 0;
   }
+  /** its hay, once it's built */
+  hay: DonkeyHay | null = null;
   private idles = 0;
   /** somebody's at it: it stands with its head up */
   tended = false;

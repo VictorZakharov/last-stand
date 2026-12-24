@@ -11,7 +11,7 @@ import type { Man, SwordPickup } from './swordPickup';
 /** the tailboard dropped (rad), and how far a hook's lifted off (rad) */
 export const DROPPED = -Math.PI / 2, HOOK_OFF = 2.1;
 /** how far behind the tail he stands to it shut and dropped (m), where on its edge his hands go, how long it takes (s) */
-const STANDS = { shut: 0.56, dropped: 0.92 }, HANDS = 0.27, TAKES = { down: 1.7, up: 1.6, hook: 0.5 };
+const STANDS = { shut: 0.56, dropped: 0.92 }, HANDS = 0.27, TAKES = { down: 1.45, up: 1.5, hook: 0.38 };
 
 /** Let `down` or put up by `man`, from behind it. */
 export function* tailboard(man: Man, pickup: SwordPickup, down: boolean): Work {
@@ -31,7 +31,7 @@ export function* tailboard(man: Man, pickup: SwordPickup, down: boolean): Work {
   /** one hook lifted off or dropped over, his other hand on the board */
   function* hook(i: 0 | 1): Work {
     const other = i ? 0 : 1, lean = 0.24, aside = i ? -0.16 : 0.16;
-    yield* life.act(0.42, () => { onHook(i); onEdge(other); life.look = pickup.seen(man, hooks[i].localToWorld(new Vec3())); life.settle(lean, aside, 0.04); });
+    yield* life.act(0.34, () => { onHook(i); onEdge(other); life.look = pickup.seen(man, hooks[i].localToWorld(new Vec3())); life.settle(lean, aside, 0.04); });
     const from = pickup.hooks[i], to = down ? 1 : 0;
     yield* life.act(TAKES.hook, (s) => { pickup.hooks[i] = from + (to - from) * smooth(s); onHook(i); onEdge(other); life.settle(lean, aside, 0.04); });
     pickup.tell.clink(edge);

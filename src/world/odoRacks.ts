@@ -6,17 +6,19 @@ import { Quat, Vec3 } from '../engine/api/index.ts';
 import { SHOP_RACK } from '../data/swordPickup';
 import { smooth } from '../util';
 import type { CrateBox } from './crateBox';
-import type { Work } from './errands';
+import type { Mark, Work } from './errands';
 import { oneSword, type SwordPlace } from './oneSword';
 import { DOOR, inShop } from './shopWay';
-import { inCrate } from './smithPacks';
-import { laid, type Tool } from './smithTools';
+import { abreast, inCrate } from './smithPacks';
+import { type Hilted, laid } from './smithTools';
 import type { Man, SwordPickup } from './swordPickup';
 import { SWORD } from './forgeTools';
 
 const V = (x = 0, y = 0, z = 0): Vec3 => new Vec3(x, y, z);
 /** a way of his room's in the village */
 const way = (x: number, y: number, z: number): Vec3 => { const a = inShop(0, 0), b = inShop(x, z); return V(b.x - a.x, y, b.z - a.z); };
+/** how far off the crate's middle he kneels (m) */
+const KNEELS = 0.53;
 /** the way round his counter's end to his desk (his room's frame) */
 const TO_DESK = [[-2.55, -1.35], [-2.42, -2.5], [-1.9, -2.98]] as const, DESK = { x: 0.1, z: -2.95 };
 
@@ -69,16 +71,19 @@ function* gloves(man: Man, pickup: SwordPickup, racks: Racks, on: boolean): Work
 }
 
 /** Every sword of the crate's hung in his rack, `tool` the one in his hands. */
-export function* racksThem(man: Man, pickup: SwordPickup, box: CrateBox, tool: Tool, racks: Racks): Work {
+export function* racksThem(man: Man, pickup: SwordPickup, box: CrateBox, tool: Hilted, racks: Racks): Work {
   const { life } = man;
-  const p = box.point(0.56, 0, 0), before = { x: p.x, z: p.z, yaw: inShop(0, 0, -Math.PI / 2).yaw };
+  // (down on his knee before the crate, abreast of the sword he's to take: both his hands on it, near his middle)
+  const facing = inShop(0, 0, -Math.PI / 2).yaw, beside = (z: number): Mark => { const p = box.point(KNEELS, 0, z); return { x: p.x, z: p.z, yaw: facing }; };
+  const before = beside(0);
   yield* life.walk(before);
   yield* gloves(man, pickup, racks, true);
   const stand = inShop(SHOP_RACK.x + 0.66, SHOP_RACK.z, -Math.PI / 2), mid = inShop(-2.75, -0.95), out = way(0, 0, 1);
   while (box.full > 0) {
-    const k = box.full - 1, slot = racks.hung, from: SwordPlace = { ...inCrate(man, pickup, box, k), bends: 0.62, sinks: 0.17 }, to: 1 | -1 = from.up.dot(out) > 0 ? 1 : -1;
+    const k = box.full - 1, slot = racks.hung, lies = inCrate(man, pickup, box, k), from: SwordPlace = { ...lies, bends: 1.2 + 1.9 * (0.03 + lies.at.clone().sub(box.at).dot(box.way(-1, 0, 0))) + 4 * (0.18 - lies.at.y + box.at.y), sinks: 0, kneels: true }, to: 1 | -1 = from.up.dot(out) > 0 ? 1 : -1;
     const high = (SHOP_RACK.slots - 1 - slot) / (SHOP_RACK.slots - 1), hangs = { ...rackPlace(slot, to), bends: 0.3 - 0.22 * high, sinks: 0.1 * (1 - high) };
-    yield* oneSword(life, tool, from, before, hangs, stand, [[mid.x, mid.z]], () => { box.fill(k); }, () => { racks.hang(slot, to); pickup.tell.clink(hangs.at); });
+    tool.wears(slot);
+    yield* oneSword(life, tool, from, beside(abreast(k)), hangs, stand, [[mid.x, mid.z]], () => { box.fill(k); }, () => { racks.hang(slot, to); pickup.tell.clink(hangs.at); });
     if (box.full > 0) { const b = inShop(-2.75, -0.95); yield* life.walk(before, [b.x, b.z]); }
   }
   yield* life.act(0.8, (s) => { life.look = rackPlace(2, 1).at; life.settle(-0.02, 0, 0.01); life.nod = 0.1 * Math.sin(s * Math.PI); });

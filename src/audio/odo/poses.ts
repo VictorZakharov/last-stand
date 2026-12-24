@@ -62,6 +62,10 @@ const takes = {
   boardtake: [0.76, 0.62, '0x 5a 17i 36a 44f 52x 78A 111a 149U 166x'],
   boardtrade: [0.76, 0.62, '0x 7e 24m 39I 50s 64f 76o 88e 96m 125I 145s 172x 192f 204e 225E 245a 265f 270x'],
   boardresign: [0.76, 0.62, '0x 9E 29s 55o 70i 82e 97e 138E 174x'],
+  // (its mouth goes by its sound: its words weren't told)
+  busysoon: [0.76, 0.62, '0m 16A 25m 34O 38e 44m 52x 66s 70i 84I 92s 110x 134A 144a 150i 158m 164I 174u 178m 187A 196i 202x 210u 216i 222x 246x'],
+  busyblades: [0.76, 0.4, '0x 8u 13A 23s 37e 45m 52E 64i 78s 87f 94u 98E 111m 121s 130x 153f 169u 174E 182s 195f 200o 207m 214e 220f 228O 246u 264s 276x'],
+  busyleave: [0.62, 0.76, '0x 6s 16E 26i 32f 37x 41s 46A 58m 63u 78s 87f 91u 94E 108m 122x 174m 181A 192i 200m 204e 209m 214O 224m 230x 236I 256x'],
 } satisfies Record<string, Take>;
 
 export type OdoLine = keyof typeof takes;

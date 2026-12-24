@@ -37,13 +37,25 @@ export const ODO_COMES: readonly Spot[] = [
 /** and from there up to the smith */
 export const ODO_NEARS: readonly Spot[] = [[13.95, -13.2], [14.2, -14.8]];
 
+/** the donkey's hay (world/donkeyHay.ts): its crib by the forge's far corner, and where the smith stands to it; his way
+ *  there from his fire, and on from it to the donkey's head; how far before its saddle's middle it's set and how far off
+ *  that he stands (m); where he's back at his work; after which swords he brings it, and how long each is to last (s: the
+ *  one hung last but one is gone as the donkey sets off with the load); and what he says */
+export const HAY = {
+  crib: { x: 10.85, z: -17.05, yaw: 0.12, half: [0.36, 0.46], high: 0.44 } as const,
+  stands: { x: 11.72, z: -17.0, yaw: -Math.PI / 2 } as Place,
+  way: [[14.75, -17.7], [14.1, -16.75], [12.6, -16.95]] as readonly Spot[], along: [[11.62, -16.2], [11.6, -14.2]] as readonly Spot[],
+  ahead: 0.88, off: 0.55, back: { x: 15.05, z: -18.05, yaw: 2.6 } as Place,
+  lasts: { 2: 385, 5: 300 } as Partial<Record<number, number>>, says: ['There you go, lass.', 'Eat up, old girl.', 'Don’t rush it.'],
+} as const;
+
 /** the grass its wheels and hooves have worn, off the roads: the way there and back, its own place by the forge, the
  *  ground before the shop's door; each a line, how wide (m), and how much is left of it */
 export const WORN: readonly { along: readonly Spot[]; wide: number; left: number }[] = [
   { along: [...TO_SHOP.slice(0, 6)], wide: 2.1, left: 0.5 }, { along: [...HOME.slice(-11)], wide: 2.1, left: 0.5 },
   { along: [...TO_SHOP.slice(0, 6)], wide: 1.1, left: 0.45 }, { along: [...HOME.slice(-11)], wide: 1.1, left: 0.45 },
   { along: [[12.95, -17.0], [12.35, -11.6]], wide: 2.9, left: 0.45 }, { along: [[12.9, -16.6], [12.4, -12.4]], wide: 1.9, left: 0.12 },
-  { along: [[13.9, -17.4], [14.4, -15.6]], wide: 1.8, left: 0.35 },
+  { along: [[13.9, -17.4], [14.4, -15.6]], wide: 1.8, left: 0.35 }, { along: [[11.0, -17.0], [11.8, -16.9]], wide: 1.5, left: 0.3 },
   { along: [...TO_SHOP.slice(-8)], wide: 2.0, left: 0.45 }, { along: [[-16.4, 13.4], [-19.5, 12.0]], wide: 1.8, left: 0.35 },
 ];
 

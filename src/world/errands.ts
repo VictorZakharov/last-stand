@@ -17,7 +17,11 @@ export interface Grip { tool: Tool; along: number; r: number; elbow?: number; /*
 /** how far from his shoulder his hand works well (m) */
 const REACH = 0.565;
 /** his walk (m/s), how fast he gets to it (m/s²) and how fast he turns (rad/s) */
-const WALK = 1.05, GETS_GOING = 2.6, TURNS = 3.4;
+const WALK = 1.05, GETS_GOING = 2.6, TURNS = 4.2;
+/** how far along his way he looks as he walks it (m), and what he takes in small steps as he stands: a move aside this
+ *  far, or back this far, or the last of his way where it isn't before him, at this pace (m, m/s) */
+const LOOKS = 0.34, STEPS = { aside: 0.42, back: 1.0, last: 0.34, pace: 0.5 };
+const angle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Who does it: a body moved as folkWork.ts moves one. */
 export interface Doer extends WorkBody { root: Node; readonly joints: Joints }
@@ -31,13 +35,15 @@ export class Errands {
   pace = WALK;
   readonly at: Mark;
   readonly velocity = { x: 0, z: 0 };
-  readonly body = { lean: 0.1, twist: 0, tip: 0, sink: 0.02, brisk: 1 };
+  readonly body = { lean: 0.1, twist: 0, tip: 0, sink: 0.02, brisk: 1, kneel: 0 };
   look: Vec3 | null = null;
   /** his head dipped besides (rad) */
   nod = 0;
   left: Grip | HandOn | null = null;
   right: Grip | HandOn | null = null;
   dt = 0;
+  /** how much of his pace he's at (0 to 1): less as he says a word to somebody in the midst of his work */
+  slows = 1;
   protected readonly frame = new Quat();
   protected readonly gaze = V(0, 0, 0);
   protected readonly gap = V(0, 0, 0);
@@ -48,7 +54,7 @@ export class Errands {
   private readonly fists: [Vec3, Vec3] = [V(0, 0, 0), V(0, 0, 0)];
   private readonly slip = new Map<Tool, { by: number; share: number; off: Vec3 }>();
   readonly q = new Quat();
-  private readonly posed: WorkPose = { speed: 0, goal: { x: 0, z: 0 }, lean: 0, twist: 0, tip: 0, sink: 0, look: null, left: null, right: null };
+  private readonly posed: WorkPose = { speed: 0, goal: { x: 0, z: 0 }, lean: 0, twist: 0, tip: 0, sink: 0, kneel: 0, look: null, left: null, right: null };
 
   constructor(protected readonly doer: Doer, protected readonly ground: Node, at: Mark) {
     this.at = { ...at };
@@ -168,7 +174,7 @@ export class Errands {
   /** `secs` of an errand: `each` called every frame with its share done (0 to 1) and the time in it. */
   * act(secs: number, each: (share: number, t: number) => void): Work {
     for (let t = 0; ;) {
-      t += yield;
+      t += (yield) * this.slows;
       each(Math.min(1, t / secs), Math.min(t, secs));
       if (t >= secs) return;
     }
@@ -189,37 +195,110 @@ export class Errands {
   /** What he carries as he goes about, each frame. */
   bring: (() => void) | null = null;
 
-  /** Walked to `to` by way of `by`, his turn led by his way and brought round to the mark's as he comes to it. */
+  /** how fast he goes and turns on his feet now (m/s, rad/s) */
+  private going = 0;
+  private turning = 0;
+
+  /** A frame on his feet toward (`x`, `z`), no faster than `most`: only ever the way he faces, turned to it as he goes,
+   *  the slower the more he has to turn (from Kenneth: "like they are being pulled from the side"). Moved along his way
+   *  while his body came round after, he slid across his own feet at every corner. */
+  protected steer(x: number, z: number, most: number, dt: number): void {
+    const dx = x - this.at.x, dz = z - this.at.z, far = Math.hypot(dx, dz), off = far > 0.02 ? angle(Math.atan2(dx, dz) - this.at.yaw) : 0;
+    this.turn(off, dt);
+    // (and never so fast that he'd go round it: his way there is an arc he can turn in)
+    const faces = clamp(1.55 - Math.abs(off) * 1.1, 0, 1), round = (TURNS * 0.7 * far) / (2 * Math.max(0.05, Math.abs(Math.sin(off))));
+    this.going += clamp(Math.min(most, this.pace * 1.5, round) * faces - this.going, -4 * dt, GETS_GOING * dt);
+    const by = Math.max(0, this.going) * dt;
+    this.at.x += Math.sin(this.at.yaw) * by;
+    this.at.z += Math.cos(this.at.yaw) * by;
+  }
+  private turn(off: number, dt: number): void {
+    this.turning += clamp(clamp(off * 5, -TURNS, TURNS) - this.turning, -20 * dt, 20 * dt);
+    this.at.yaw += this.turning * dt;
+  }
+  /** Stood where he is, turned to face `yaw`. */
+  protected faces(yaw: number, dt: number): number {
+    const off = angle(yaw - this.at.yaw);
+    this.turn(off, dt);
+    this.going = Math.max(0, this.going - 4 * dt);
+    return Math.abs(off);
+  }
+
+  /** Kept up with a place that moves (`to`, its ground's), gone after at up to `most` as a man goes after somebody: on his
+   *  own feet, a little behind it or before it as it turns, never held to it. Stood, he faces `to`'s way. */
+  keepsUp(to: Mark, most: number): void {
+    const { dt, tracked } = this;
+    if (dt <= 0) return;
+    // (its own speed smoothed; and where it will be in a moment is what he makes for)
+    const k = 1 - Math.exp(-6 * dt), fresh = !tracked.on || Math.hypot(to.x - tracked.x, to.z - tracked.z) > 1;
+    const vx = fresh ? 0 : (to.x - tracked.x) / dt, vz = fresh ? 0 : (to.z - tracked.z) / dt;
+    tracked.vx += ((fresh ? 0 : vx) - tracked.vx) * k;
+    tracked.vz += ((fresh ? 0 : vz) - tracked.vz) * k;
+    Object.assign(tracked, { x: to.x, z: to.z, on: true });
+    const ex = to.x - this.at.x, ez = to.z - this.at.z, x = ex + tracked.vx * 0.7, z = ez + tracked.vz * 0.7, far = Math.hypot(x, z);
+    if (far < (this.going > 0.1 ? 0.07 : 0.16)) { this.faces(to.yaw, dt); return; }
+    // (as fast as it goes, and faster or slower by how far he's behind it)
+    const s = Math.sin(this.at.yaw), c = Math.cos(this.at.yaw), want = tracked.vx * s + tracked.vz * c + 1.1 * (ex * s + ez * c);
+    // (somebody stood before him is waited for)
+    const { blocked } = this, met = blocked && (blocked.x - this.at.x) * x + (blocked.z - this.at.z) * z > 0.08;
+    this.steer(this.at.x + x, this.at.z + z, met ? 0 : clamp(Math.max(want, far * 0.5), 0, most), dt);
+  }
+  private readonly tracked = { x: 0, z: 0, vx: 0, vz: 0, on: false };
+  /** Stood, turned to face `yaw` a frame on. */
+  turnTo(yaw: number): void { this.faces(yaw, this.dt); }
+  /** The next thing he keeps up with is another. */
+  keepsNew(): void { this.tracked.on = false; }
+
+  /** Walked to `to` by way of `by`: turned to his way first, round its corners as he goes, and to the mark's as he stops. A
+   *  step or two aside or back he takes as he stands. */
   * walk(to: Mark, ...by: readonly (readonly [number, number])[]): Work {
+    this.body.kneel = 0;
     const points = [[this.at.x, this.at.z] as const, ...by, [to.x, to.z] as const];
     const lengths = points.slice(1).map(([x, z], i) => Math.hypot(x - points[i][0], z - points[i][1]));
-    const whole = lengths.reduce((a, b) => a + b, 0), short = whole < 0.75;
-    let gone = 0, speed = 0, turning = 0;
+    const whole = lengths.reduce((a, b) => a + b, 0);
+    this.keepsNew();
     this.body.brisk = 0.6;
+    const back = Math.abs(angle(Math.atan2(to.x - this.at.x, to.z - this.at.z) - to.yaw)) > 2.2;
+    if (whole < STEPS.aside || (whole < STEPS.back && back && !by.length)) { yield* this.steps(to); return; }
+    let gone = 0;
     for (;;) {
-      const dt = yield;
-      const left = whole - gone, most = Math.min(this.pace, Math.sqrt(2 * GETS_GOING * Math.max(0, left)) + 0.02);
-      // (off once he's near enough facing his way: turned round on the spot first where it's behind him)
-      const ahead = this.along(points, lengths, Math.min(whole, gone + 0.3));
-      const way = short || left < 0.42 ? to.yaw : Math.atan2(ahead[0] - this.at.x, ahead[1] - this.at.z);
-      const off = Math.atan2(Math.sin(way - this.at.yaw), Math.cos(way - this.at.yaw));
-      const wanted = clamp(off * 5, -TURNS, TURNS);
-      turning += clamp(wanted - turning, -14 * dt, 14 * dt);
-      this.at.yaw += turning * dt;
+      const dt = yield, { at } = this;
+      // (how far along it he is: the nearest of the next of it to him, never back)
+      let near = Infinity, best = gone;
+      for (let k = 0; k <= 15; k++) {
+        const g = Math.min(whole, gone + k * 0.03), [x, z] = this.along(points, lengths, g), d = Math.hypot(x - at.x, z - at.z);
+        if (d < near) { near = d; best = g; }
+      }
+      gone = best;
+      const far = Math.hypot(to.x - at.x, to.z - at.z), left = Math.max(whole - gone, far);
+      // (near enough that the rest is a step: he takes it as he turns)
+      if (left < 0.06 || (left < STEPS.last && Math.abs(angle(Math.atan2(to.x - at.x, to.z - at.z) - at.yaw)) > 0.5)) break;
+      const ahead = this.along(points, lengths, Math.min(whole, gone + LOOKS));
+      const stopped = this.blocked && (this.blocked.x - at.x) * (ahead[0] - at.x) + (this.blocked.z - at.z) * (ahead[1] - at.z) > 0.08;
       // (somebody stood where he's going: he waits for them)
-      const stopped = this.blocked && (this.blocked.x - this.at.x) * (ahead[0] - this.at.x) + (this.blocked.z - this.at.z) * (ahead[1] - this.at.z) > 0.08;
-      const faces = stopped ? 0 : short ? 1 : clamp(1.6 - Math.abs(off), 0.12, 1);
-      speed += clamp(most * faces - speed, -4 * dt, GETS_GOING * dt);
-      gone = Math.min(whole, gone + speed * dt);
-      const [x, z] = this.along(points, lengths, gone);
-      this.at.x = x;
-      this.at.z = z;
+      this.steer(ahead[0], ahead[1], stopped ? 0 : Math.min(this.pace * this.slows, Math.sqrt(2 * GETS_GOING * 0.55 * left) + 0.05), dt);
       this.settle(0.07, 0, 0.012);
       this.bring?.();
-      if (whole - gone < 0.004 && Math.abs(off) < 0.03) break;
     }
-    this.at.x = to.x;
-    this.at.z = to.z;
+    yield* this.steps(to);
+  }
+
+  /** The last of his way, or a step aside: turned to the mark's way as he's moved onto it, a small step at a time. */
+  private* steps(to: Mark): Work {
+    const { at } = this, x = at.x, z = at.z, far = Math.hypot(to.x - x, to.z - z), secs = Math.max(0.12, (far / STEPS.pace) * 1.5);
+    for (let t = 0; ;) {
+      const dt = yield;
+      t += dt;
+      const k = smooth(Math.min(1, t / secs)), off = this.faces(to.yaw, dt);
+      at.x = x + (to.x - x) * k;
+      at.z = z + (to.z - z) * k;
+      this.settle(0.07, 0, 0.012);
+      this.bring?.();
+      if (t >= secs && off < 0.03) break;
+    }
+    at.x = to.x;
+    at.z = to.z;
+    this.going = this.turning = 0;
   }
 
   protected along(points: readonly (readonly [number, number])[], lengths: readonly number[], far: number): [number, number] {

@@ -9,6 +9,9 @@ normalized to −18 LUFS. Keep the matching cue track with each take. Playback n
 - `arrive1` — [playfully] No bargains on this board.
 - `arrive2` — [warmly] Let’s see what you’ve got.
 - `arrive3` — [playfully] What’s a knight worth to you?
+- `busyblades` — Watch the blades, friend. Fresh from the forge. (busy with his swords, to whoever comes in)
+- `busyleave` — Safe travels, friend! Mind the donkey. (to whoever leaves him at it)
+- `busysoon` — the one that ends “be with you shortly” (coming in, or looking at a curio). Its exact words weren't told, so its mouth goes by its sound: set its cues again once they are.
 - `enter1` — Come in, come in! Mind the step.
 - `enter2` — Ah, a familiar sort of trouble.
 - `enter3` — Welcome! Warm yourself by the fire.

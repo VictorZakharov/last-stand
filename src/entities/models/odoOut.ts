@@ -14,6 +14,8 @@ export interface OdoOut extends WorkBody {
   root: Node; readonly joints: Joints;
   /** he says a line `secs` long */
   speak(secs: number): void;
+  /** his mouth and brow by a recording of his being heard, or null: by his own talk's */
+  voiced: SpeechPose | null;
   /** the thick leather glove on his left hand (0) or his right, on or off */
   glove(i: 0 | 1, on: boolean): void;
 }
@@ -40,7 +42,7 @@ export function* odoOutSteps(): Generator<void, OdoOut, undefined> {
   let left = 0, clock = 0;
   const mouth: SpeechPose = { open: 0, round: 0, smile: 0.25, brow: 0 };
   return {
-    root: j.root, joints: j, placed: work.placed, fists: work.fists,
+    voiced: null, root: j.root, joints: j, placed: work.placed, fists: work.fists,
     speak(secs) { left = secs; clock = 0; },
     glove(i, on) { bare(i ? handR : handL, !on); cuffs[i].visible = on; },
     pose(dt: number, p: WorkPose) {
@@ -53,7 +55,7 @@ export function* odoOutSteps(): Generator<void, OdoOut, undefined> {
       mouth.round = 0.3 * talks * Math.max(0, Math.sin(clock * 4.2));
       mouth.smile = 0.3;
       mouth.brow = 0.35 * talks * Math.max(0, Math.sin(clock * 2.3));
-      say(mouth);
+      say(this.voiced ?? mouth);
     },
   };
 }

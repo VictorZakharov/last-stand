@@ -2,11 +2,12 @@
 // stump, the quench tub, the grindstone, the bellows, the bench, the coal, the rack of finished swords, and the wall of
 // what the smith has made. What moves (the bellows' leaves, the wheel, the swords as they're hung) is a part of its
 // own, handed back for the smith's work to move (world/smithLife.ts).
-import { floats, Geometry, InstancedMesh, type Material, Mat4, Mesh, Node, Quat, Vec3 } from '../engine/api/index.ts';
+import { floats, Geometry, type Material, Mesh, Node, Vec3 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import { ANVIL, BELLOWS, BENCH, COAL, FRAME, GRINDSTONE, QUENCH, STOCK, SWORD_RACK } from '../data/forge';
 import { clamp, lerp, mulberry } from '../util';
 import { Batch, drawn, type ForgeMats } from './forgeKit';
+import { hiltOf } from './hilts';
 
 const IRON = [0x4a4c52, 0x43454b, 0x52555b], BLACK = 0x2c2d31, STEEL = 0x868d96, BRIGHT = 0xa3aab2, BRASS = 0xb08a45, COPPER = 0xa8653f;
 const OAK = [0x8a6446, 0x7c583c, 0x956e4e], PALE = [0xb08a62, 0xa27c56], DARK = 0x57402e;
@@ -44,19 +45,10 @@ export function bladeGeometry(long: number, half: number, thick: number): Geomet
 /** how a forged sword is made (m): its blade, and its hilt over it */
 export const SWORD = { blade: 0.8, half: 0.027, thick: 0.011, guard: 0.095, grip: 0.125 };
 
-/** A finished sword laid into `b`, its guard's middle at the frame's origin, its point down. */
-export function laySword(b: Batch, blade = SWORD.blade, brass = BRASS, grip = LEATHER_DARK): void {
-  b.put(bladeGeometry(blade, SWORD.half, SWORD.thick), 0, -0.012, 0, BRIGHT);
-  layHilt(b, brass, grip);
-}
-
-/** A sword's hilt over the frame's origin: its guard, its bound grip and its pommel. */
-export function layHilt(b: Batch, brass = BRASS, grip = LEATHER_DARK): void {
-  b.hewn(SWORD.guard * 1.7, 0.02, 0.026, 0, 0, 0, { edge: 0.005, tint: brass });
-  for (const s of [-1, 1]) b.put(shapes.sphere(0.014, 8, 6), s * SWORD.guard * 0.88, 0.003, 0, brass);
-  b.turned([[0.0125, 0.008], [0.0155, 0.055], [0.0142, 0.09], [0.0125, SWORD.grip]], 0, 0, 0, grip, 9);
-  for (const y of [0.03, 0.062, 0.094]) b.put(shapes.torus(0.0152, 0.0022, 5, 10), 0, y, 0, brass, [Math.PI / 2, 0, 0]);
-  b.put(shapes.cylinder(0.024, 0.024, 0.018, 12), 0, SWORD.grip + 0.02, 0, brass, [Math.PI / 2, 0, 0]);
+/** A finished sword laid into `b`, its guard's middle at the frame's origin, its point down, its hilt the `k`th of hilts.ts. */
+export function laySword(b: Batch, k: number): void {
+  b.put(bladeGeometry(SWORD.blade, SWORD.half, SWORD.thick), 0, -0.012, 0, BRIGHT);
+  hiltOf(k)(b);
 }
 
 /** Rivets round a hoop: `n` of them at each of `ys`, `r` out from (x, z). */
@@ -66,6 +58,11 @@ function nailed(m: Batch, x: number, z: number, r: number, ys: readonly number[]
     m.put(shapes.sphere(0.0078, 6, 4), x + Math.sin(a) * r, y, z + Math.cos(a) * r, tint, [0, a, 0], [1, 1, 0.6]);
   }
 }
+
+/** the way his hammer lies between blows, its handle's way (across the anvil's near edge), and the fork that holds it up
+ *  (from the anvil's middle, m; `high` over the floor): from Kenneth, "Fix floating hammer", its handle out over nothing */
+export const HAMMER_LIES = { x: Math.sin(0.355), z: Math.cos(0.355) };
+export const HAMMER_FORK = { x: -0.17, z: -0.195, across: [HAMMER_LIES.z, -HAMMER_LIES.x], high: ANVIL.top + 0.0125 } as const;
 
 /** The anvil, a London pattern's: feet, waist, face, its step, horn and heel, on an oak stump bound in iron. */
 function layAnvil(t: Trays): void {
@@ -136,6 +133,16 @@ function layAnvil(t: Trays): void {
     m.hewn(0.02, 0.05, 0.006, px, 0.185, pz, { edge: 0.002, tint: STEEL, turn: [0, a, 0] });
     t.hide.hewn(0.036, 0.056, 0.03, px, 0.27, pz, { edge: 0.009, tint: LEATHER_DARK, turn: [0, a, 0] });
   }
+  // the hammer's rest: a rod up from the stump, forked under its handle, the head lying on the steel (HAMMER_REST)
+  const { x: hx, z: hz, across, high } = HAMMER_FORK, [ox, oz] = across.map((v) => v * 0.0235);
+  m.rod([x + hx, foot - 0.01, z + hz], [x + hx, high - 0.028, z + hz], 0.0085, BLACK, 0.0075, 8);
+  m.turned([[0.024, 0], [0.02, 0.008], [0.0095, 0.014]], x + hx, foot, z + hz, IRON[2], 10);
+  for (const s of [-1, 1]) {
+    m.rod([x + hx, high - 0.03, z + hz], [x + hx + s * ox, high - 0.006, z + hz + s * oz], 0.0072, IRON[1], 0.0066, 7);
+    m.rod([x + hx + s * ox, high - 0.008, z + hz + s * oz], [x + hx + s * ox * 1.12, high + 0.032, z + hz + s * oz * 1.12], 0.0066, IRON[1], 0.005, 7);
+    m.put(shapes.sphere(0.0075, 7, 5), x + hx + s * ox * 1.12, high + 0.034, z + hz + s * oz * 1.12, IRON[2]);
+  }
+  m.rod([x + hx - ox, high - 0.006, z + hz - oz], [x + hx + ox, high - 0.006, z + hz + oz], 0.006, IRON[1], 0.006, 7);
   // scale fallen round the stump
   for (let k = 0; k < 26; k++) {
     const a = rng() * Math.PI * 2, r = 0.4 + rng() * 0.5;
@@ -234,12 +241,20 @@ function layBench(t: Trays): void {
   }
   // a rack along its back: chisels and files stood in it by their size, bolts through the legs' heads
   w.stand(0.05, 0.05, 0.62, x + deep / 2 - 0.035, high, z - 0.5, { edge: 0.007, tint: DARK, grain: 'z' });
-  for (let k = 0; k < 8; k++) {
-    const pz = z - 0.76 + k * 0.074, tall = 0.1 + (k % 4) * 0.014;
-    w.turned([[0.006, 0], [0.012, 0.012], [0.0135, 0.05], [0.0105, 0.07], [0.0125, 0.082], [0.001, 0.088]], x + deep / 2 - 0.035, high + tall - 0.02, pz, k % 3 ? PALE[k % 2] : HIDE_RED, 9);
-    m.turned([[0.0125, 0], [0.0125, 0.012]], x + deep / 2 - 0.035, high + tall - 0.022, pz, BRASS, 9);
-    m.stand(0.012, tall - 0.04, 0.012, x + deep / 2 - 0.035, high + 0.03, pz, { edge: 0.002, tint: STEEL });
-  }
+  // (each its own: a handle of another turning, wood and height, no row of the same one)
+  const turnings: readonly (readonly (readonly [number, number])[])[] = [
+    [[0.006, 0], [0.012, 0.012], [0.0135, 0.05], [0.0105, 0.07], [0.0125, 0.082], [0.001, 0.088]],
+    [[0.007, 0], [0.0145, 0.02], [0.0155, 0.044], [0.0125, 0.062], [0.001, 0.07]],
+    [[0.008, 0], [0.0105, 0.01], [0.0095, 0.066], [0.0125, 0.088], [0.0125, 0.104], [0.001, 0.108]],
+    [[0.007, 0], [0.011, 0.01], [0.0085, 0.024], [0.0135, 0.052], [0.0165, 0.07], [0.0105, 0.084], [0.001, 0.087]],
+  ];
+  const row = [[0, PALE[0], 0.012], [2, 0x3a2a20, 0.034], [1, HIDE_RED, 0], [3, 0xc09a6c, 0.02], [2, OAK[1], 0.006], [0, 0x5a6a4a, 0.04], [3, 0x4a3426, 0.0], [1, PALE[1], 0.026]] as const;
+  row.forEach(([shape, tint, up], k) => {
+    const pz = z - 0.76 + k * 0.074 + 0.006 * Math.sin(k * 5.1), px = x + deep / 2 - 0.035, tall = 0.095 + up;
+    w.turned(turnings[shape], px, high + tall - 0.02, pz, tint, 9);
+    m.turned([[0.0125, 0], [0.0125, shape === 1 ? 0.018 : 0.01]], px, high + tall - 0.024, pz, [BRASS, IRON[0], STEEL, COPPER][(k * 3) % 4], 9);
+    m.stand(k % 3 === 1 ? 0.02 : 0.012, tall - 0.04, k % 3 === 2 ? 0.02 : 0.009, px, high + 0.03, pz, { edge: 0.002, tint: k % 2 ? STEEL : IRON[2] });
+  });
   for (const sz of [-1, 1]) m.studs([-1, 1].map((s) => [x + s * (deep / 2 - 0.07), high - 0.13, z + sz * (long / 2 - 0.13) + sz * 0.047] as const), [0, 0, 1], 0.014, BLACK);
   m.studs([-1, 0, 1].flatMap((k) => [-1, 1].map((sz) => [x + (k * deep) / 3, high + 0.001, z + sz * (long / 2 - 0.13)] as const)), [0, 1, 0], 0.012, BLACK);
   // a hide with his gravers rolled in it, and a pair of dividers
@@ -253,8 +268,14 @@ function layBench(t: Trays): void {
   lie(0.12, -0.55, 0.5, () => { m.hewn(0.13, 0.05, 0.05, 0, 0.026, 0, { edge: 0.01, tint: IRON[2] }); });
   w.within(x + 0.12, high, z - 0.55, [0, 0.5, 0], () => { w.hewn(0.03, 0.024, 0.34, 0, 0.026, 0.15, { edge: 0.008, tint: PALE[0], grain: 'z' }); });
   lie(-0.05, -0.2, 1.2, () => { m.put(bladeGeometry(0.3, 0.02, 0.009), 0, 0.007, 0, BRIGHT, [Math.PI / 2, 0, 0]); m.hewn(0.022, 0.006, 0.1, 0, 0.006, 0.045, { edge: 0.002, tint: STEEL }); });
-  lie(0.18, 0.02, 0.2, () => { for (let k = 0; k < 3; k++) m.hewn(0.17, 0.02, 0.026, 0, 0.01 + k * 0.02, 0.01 * k, { edge: 0.005, tint: BRASS, turn: [0, k * 0.4, 0] }); });
-  for (let k = 0; k < 3; k++) m.put(shapes.cylinder(0.024, 0.024, 0.018, 12), x + 0.2 - k * 0.055, high + 0.009, z + 0.17 + (k % 2) * 0.03, BRASS);
+  // (guards rough from the fire, one of each metal, and pommels; and hilts done, waiting for their blades)
+  lie(0.2, 0.1, 0.2, () => { for (let k = 0; k < 3; k++) m.hewn(0.17 - k * 0.012, 0.02 - k * 0.002, 0.026, 0, 0.01 + k * 0.019, 0.01 * k, { edge: 0.005, tint: [BRASS, STEEL, COPPER][k], turn: [0, k * 0.4, 0] }); });
+  m.put(shapes.cylinder(0.024, 0.024, 0.018, 12), x + 0.23, high + 0.009, z + 0.205, BRASS);
+  m.put(shapes.sphere(0.019, 12, 9), x + 0.17, high + 0.0185, z + 0.225, STEEL);
+  m.turned([[0.012, 0], [0.021, 0.012], [0.021, 0.026], [0.012, 0.037], [0.001, 0.038]], x + 0.225, high, z + 0.27, BLACK, 8);
+  for (const [dx, dz, yaw, k] of [[0.02, -0.07, 0.5, 3], [0.19, -0.1, 0.15, 4], [0.0, 0.16, 1.9, 1]] as const) {
+    m.within(x + dx, high + 0.0235, z + dz, [0, yaw, 0], () => m.within(0, 0, 0, [Math.PI / 2, 0, 0], () => hiltOf(k)(m)));
+  }
   t.stone.stand(0.06, 0.03, 0.2, x - 0.14, high, z + 0.1, { edge: 0.008, tint: 0x77736c, turn: [0, 0.3, 0] });
   w.turned([[0.001, 0.01], [0.04, 0], [0.045, 0.1], [0.038, 0.1], [0.036, 0.02], [0.001, 0.02]], x + 0.2, high, z + 0.55, OAK[0], 12);
   m.put(shapes.torus(0.03, 0.006, 6, 12), x + 0.2, high + 0.055, z + 0.505, BLACK, [0, Math.PI / 2, 0]);
@@ -587,26 +608,26 @@ export function buildTools(root: Node, M: ForgeMats, t: Trays, water: Material):
   wheel.add(axle.mesh(M.metal, 'grindstone axle', false));
   root.add(wheel);
   const bellows = buildBellows(root, M, t);
-  // the rack's swords: one mesh, as many of it drawn as hang there
-  const one = new Batch(1, 4716);
-  laySword(one);
-  const swords = new InstancedMesh(one.geometry(), M.blade, SWORD_RACK.slots);
-  swords.count = 4;
-  swords.name = 'forged swords';
-  swords.castShadow = swords.receiveShadow = true;
+  // the rack's swords: one mesh, each with a hilt of its own, as many of it drawn as hang there
+  const all = new Batch(1, 4716), upTo = [0];
   const slot = (k: number, out: Vec3): Vec3 => {
     const along = (k - (SWORD_RACK.slots - 1) / 2) * SWORD_RACK.gap;
     return out.set(rx + Math.cos(facing) * along, SWORD_RACK.rail, rz - Math.sin(facing) * along);
   };
-  const m = new Mat4(), q = new Quat().setFromAxisAngle(new Vec3(0, 1, 0), facing), v = new Vec3(), unit = new Vec3(1, 1, 1);
-  for (let k = 0; k < SWORD_RACK.slots; k++) swords.setMatrixAt(k, m.compose(slot(k, v), q, unit));
-  swords.instanceMatrix.needsUpdate = true;
-  swords.computeBoundingSphere();
+  for (let k = 0; k < SWORD_RACK.slots; k++) {
+    const at = slot(k, new Vec3());
+    all.within(at.x, at.y, at.z, [0, facing, 0], () => laySword(all, k));
+    upTo.push(all.triangles * 3);
+  }
+  const swords = all.mesh(M.blade, 'forged swords');
+  swords.userData.noMerge = true;
+  const hang = (count: number): void => { swords.geometry.setDrawRange(0, upTo[count]); swords.visible = count > 0; };
+  hang(4);
   root.add(swords);
   const surface = new Mesh(shapes.circle(QUENCH.r - 0.015, 22).rotateX(-Math.PI / 2), water);
   surface.position.set(QUENCH.x, QUENCH.water, QUENCH.z);
   surface.receiveShadow = true;
   surface.name = 'quench water';
   root.add(surface);
-  return { wheel, ...bellows, hang: (count) => { swords.count = count; }, slot, water: surface };
+  return { wheel, ...bellows, hang, slot, water: surface };
 }

@@ -11,6 +11,8 @@ import { type Joints, reachArm, resetPose } from './rig';
 
 /** how far his wrist stands back from what he grips before it's solved (m, his own frame: aside, up, back) */
 const WRIST_BACK = new Vec3(0.02, 0.05, -0.07);
+/** down on one knee: how high his hips are (m), and where each foot is (his own frame, m: aside, ahead; turned out, rad) */
+const KNEELS = { hips: 0.47, front: [0.29, -0.02, 0.7], back: [-0.11, -0.52, -0.05] } as const;
 /** how long a hand takes from one thing to the next (s) */
 const REGRIP = 0.36;
 /** how long it takes to come up from his side, or go back to it (s), and how far out round himself it goes on the way (m) */
@@ -42,6 +44,8 @@ export interface WorkPose {
   speed: number; goal: { x: number; z: number };
   /** how far his trunk leans over (rad), turns (rad, to his left) and tips aside (rad), and how far his knees give (m) */
   lean: number; twist: number; tip: number; sink: number;
+  /** down on one knee by this share (his right, his left foot flat before him) */
+  kneel?: number;
   /** his head dipped by this besides (rad) */
   nod?: number;
   /** what he looks at (world) */
@@ -98,7 +102,7 @@ export function workBody(spec: FolkBuild): WorkBody {
   j.root.updateMatrixWorld(true);
   const gait = new FolkGait(j);
 
-  const eased = { lean: new Ease(), twist: new Ease(), tip: new Ease(), sink: new Ease(), yaw: new Ease(), pitch: new Ease() };
+  const eased = { lean: new Ease(), twist: new Ease(), tip: new Ease(), sink: new Ease(), yaw: new Ease(), pitch: new Ease(), kneel: new Ease() };
   let gaze = 0, clock = 0;
   /** each arm's share of its goal over the walk's swing, and its elbow's pole and the hold it last had */
   const arms = hands.map((h, i) => ({
@@ -230,7 +234,9 @@ export function workBody(spec: FolkBuild): WorkBody {
     gait.advance(dt, p.speed);
     const rate = BODY_EASE * (p.brisk ?? 1) * 1.7;
     for (const k of ['lean', 'twist', 'tip', 'sink'] as const) eased[k].to(p[k], rate, dt);
-    const lean = eased.lean.at, twist = eased.twist.at, tip = eased.tip.at, sink = eased.sink.at;
+    // (his foot back first, and then down: sunk on his two feet, both his knees went out before him)
+    eased.kneel.to(p.kneel ?? 0, rate * 0.4, dt);
+    const kneel = smooth(clamp(eased.kneel.at * 1.35 - 0.35, 0, 1)), lean = eased.lean.at, twist = eased.twist.at, tip = eased.tip.at, sink = eased.sink.at;
     j.hips.position.y = hipY;
     gait.cycle();
     const standing = gait.stands(p.speed) && Math.hypot(p.goal.x, p.goal.z) < 0.2;
@@ -243,15 +249,16 @@ export function workBody(spec: FolkBuild): WorkBody {
       a.shoulder.rotation.y -= side * rests.turned;
       a.joint.rotation.x -= rests.bent[a.left ? 0 : 1];
     }
-    j.hips.position.y -= sink;
+    j.hips.position.y -= sink * (1 - kneel) + kneel * (hipY - KNEELS.hips);
     j.hips.position.x = 0.012 * Math.sin(clock * 0.43) * still + tip * 0.12;
     // (a turn of his trunk starts at his hips, and he sits back a little against a lean)
     j.hips.rotation.y += twist * 0.3;
     j.hips.position.z = hipZ - Math.max(0, lean) * 0.09;
     // (a wide stance at his work, one foot a little ahead; walking, his feet where the gait puts them)
     if (standing) {
-      gait.stance(0, spec.stance, 0.07, 0.16);
-      gait.stance(1, -spec.stance, -0.05, -0.16);
+      const { front, back: behind } = KNEELS, down = (p.kneel ?? 0) > 0 || kneel > 0.45;
+      gait.stance(0, down ? front[0] : spec.stance, down ? front[1] : 0.07, down ? front[2] : 0.16);
+      gait.stance(1, down ? behind[0] : -spec.stance, down ? behind[1] : -0.05, down ? behind[2] : -0.16);
     } else gait.standOrWalk(false);
     gait.plant(dt, p.goal);
     j.root.updateMatrixWorld(true);

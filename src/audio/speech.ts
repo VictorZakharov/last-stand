@@ -1,6 +1,6 @@
 import { audioContext, effectsOutput } from '../core/audio';
 import type { RoomId } from '../data/houses';
-import { Vec3 } from '../engine/api/index.ts';
+import { type Node, Vec3 } from '../engine/api/index.ts';
 import { on } from '../events';
 import { G } from '../state';
 import { rest, type performanceOf, type SpeechPose } from './hollis/poses';
@@ -51,6 +51,8 @@ export interface Recording {
   url: string;
   prepared?: Promise<AudioBuffer | null>;
   fits?: (duration: number) => boolean;
+  /** heard to its end, though the hero has left the room */
+  lasts?: boolean;
   pose: (buffer: AudioBuffer) => (seconds: number) => SpeechPose;
 }
 interface Speech {
@@ -67,12 +69,23 @@ let space: VoiceRoom | null = null;
 
 // A new room may already have started its greeting in another listener.
 on('roomShown', room => {
-  if (current && current.room !== room) hush();
-  if (space && space.room !== room) {
-    space.disconnect();
-    space = null;
+  // (a goodbye said to the end is heard through the door behind the hero, fainter)
+  if (current?.line.lasts && current.sound && !room) {
+    current.sound.gain.gain.setTargetAtTime(0.5, current.sound.source.context.currentTime, 0.15);
+    return;
   }
+  if (current && current.room !== room) hush();
+  leaves(room);
 });
+function leaves(room: RoomId | null): void {
+  if (!space || space.room === room) return;
+  space.disconnect();
+  space = null;
+}
+
+/** Where a voice comes from while who it is isn't at home in his room: Odo's as he carries his swords in. */
+const heads: Partial<Record<Speaker, () => Node | null>> = {};
+export function speaksFrom(who: Speaker, head: () => Node | null): void { heads[who] = head; }
 
 /** Match the scene or a recording URL, including a queued chess response. */
 export const speaking = (sceneOrUrl?: string): boolean =>
@@ -93,8 +106,8 @@ const atSpeaker = new Vec3(), right = new Vec3();
 function placeVoice(space: VoiceRoom, who: Speaker, start: boolean): void {
   const rooms = G.arena.rooms;
   const actor = who === 'odo' ? rooms.merchant?.odo?.() : who === 'bertram' ? rooms.tavern?.keeper?.() : rooms.library?.folk?.();
-  if (!actor || !G.player) return;
-  const head = 'joints' in actor ? actor.joints.head : actor.head.face;
+  if (!actor || !G.player || !G.arena.room) return;
+  const head = heads[who]?.() ?? ('joints' in actor ? actor.joints.head : actor.head.face);
   head.getWorldPosition(atSpeaker).sub(G.player.pos);
   right.set(1, 0, 0).applyQuaternion(G.camera.quaternion).setY(0).normalize();
   space.place(atSpeaker.x, atSpeaker.y - (G.player.sitting.sat ? 1.15 : 1.55), atSpeaker.z, right.x, right.z, start);
@@ -172,6 +185,7 @@ export function playVoice(speaker: Speaker, scene: Scene, line: Recording | null
         gain.disconnect();
         if (current !== speech) return;
         current = null;
+        if (line.lasts) leaves(G.arena.room);
         if (speech.after) playVoice(speaker, speech.scene, speech.after, undefined, 0.55);
       };
       const pose = line.pose(buffer), at = ctx.currentTime + delay;

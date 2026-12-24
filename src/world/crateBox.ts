@@ -1,13 +1,16 @@
 // A crate of swords as it goes about (world/swordPickup.ts): where it is and what it stands on, a place on it, what lies
 // in it. There are two, turn about: one goes off to Odo's shop full as the other waits empty on the forge's stack.
 import { Quat, Vec3 } from '../engine/api/index.ts';
+import { TUGS } from '../entities/models/donkeyTack';
+import { clamp } from '../util';
 import { CART, CRATE, type Crate } from './donkeyCart';
 import type { DonkeyTeam } from './donkeyTeam';
 
 const V = (x = 0, y = 0, z = 0): Vec3 => new Vec3(x, y, z), UP = V(0, 1, 0), X = V(1, 0, 0);
 /** how high it stands on the cart's floor and on its dropped tailboard, how far behind the tail its middle is set down
- *  there, and its middle in the bed (the cart's frame) */
-export const ON = { bed: CART.floor + 0.003, board: CART.floor + 0.019, back: 0.4, z: (CART.front + CART.tail) / 2 };
+ *  there, and its middle in the bed (the cart's frame). Its middle comes no further out than the bed's own edge while
+ *  nobody holds it: 0.4 m out on the board, most of it past the bed, it would have tipped (from Kenneth) */
+export const ON = { bed: CART.floor + 0.003, board: CART.floor + 0.019, back: -0.04, z: (CART.front + CART.tail) / 2 };
 
 export class CrateBox {
   /** its foot's middle (the village's frame; the cart's bed's while it's on it), its turn, and how its far end is tipped up (rad) */
@@ -60,10 +63,16 @@ export class CrateBox {
     node.updateMatrixWorld(true);
   }
 
-  /** Where a man stands by its side (`side` 1 its left), `ahead` of its middle, facing along it, or back down it. */
-  beside(side: 1 | -1, ahead: number, back = false): { x: number; z: number; yaw: number } {
-    const p = this.point(side * BESIDE, 0, back ? ahead : -ahead), yaw = this.on === 'cart' ? this.team.yaw : this.yaw;
-    return { x: p.x, z: p.z, yaw: yaw + (back ? Math.PI : 0) };
+  /** Where a man stands by its side (`side` 1 its left), `ahead` of its middle, facing along it, `off` its middle (m). */
+  beside(side: 1 | -1, ahead: number, off = BESIDE): { x: number; z: number; yaw: number } {
+    const p = this.point(side * off, 0, -ahead);
+    return { x: p.x, z: p.z, yaw: this.on === 'cart' ? this.team.yaw : this.yaw };
+  }
+  /** How near it is to where it's set down on the cart's tail (0 to 1): the men who have it stand wide of the dropped
+   *  board there, behind the cart's sides. */
+  byCart(): number {
+    const p = this.point(0, 0, 0), { ahead, aside } = this.team.relative(p.x, p.z), gone = CART.tail - TUGS.z - ON.back - ahead;
+    return Math.abs(aside) > 0.9 || Math.abs(gone) > 1.2 ? 0 : 1 - clamp((Math.abs(gone) - 0.08) / 0.65, 0, 1);
   }
   /** Where he stands at its end (`end` 1 its far one), `gap` off it, facing it. */
   byEnd(end: 1 | -1, gap: number): { x: number; z: number; yaw: number } {
@@ -72,4 +81,4 @@ export class CrateBox {
   }
 }
 /** how far either side of its middle the men who carry it by its ropes walk (m) */
-const BESIDE = 0.52;
+export const BESIDE = 0.52;

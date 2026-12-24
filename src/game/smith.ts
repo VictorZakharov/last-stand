@@ -117,7 +117,7 @@ function employ(at: Forge, smith: Smith): void {
   ground.add(smith.root);
   // (drawn as a hero is: his pieces joined, fewer triangles the further off he is)
   new HeroAsOne(smith.root, { root: smith.root } as Model);
-  let near = 0;
+  let near = 0, waited = 0;
   const life = smithNow.life = new SmithLife(smith, ground, things, smithEvents(at, () => near));
   const hero = new Vec3(), guest = new Vec3();
   const body: Obstacle = { x: life.stands.x, z: life.stands.z, r: 0.34, h: 1.8, moves: true };
@@ -144,19 +144,23 @@ function employ(at: Forge, smith: Smith): void {
     else {
       near = clamp((HEARD.none - apart) / (HEARD.none - HEARD.all), 0, 1) ** 2;
       ground.worldToLocal(guest.copy(G.player.pos));
-      life.blocked = apart < 1 ? guest : null;
+      // (a hero in his way is waited for, and then gone past: he never stands for ever, nor Odo for him)
+      waited = apart < 1 ? waited + dt : Math.max(0, waited - dt * 2);
+      life.blocked = apart < 1 && waited < WAITS_FOR ? guest : null;
       life.guest = apart < 4.5 ? guest.setY(1.55 + life.floor()) : null;
     }
     life.step(dt, near > 0 || (seen && apart <= SEEN));
     const now = life.stands;
     body.x = now.x;
-    body.z = shown && seen ? now.z : 99;
+    body.z = shown && seen && waited < WAITS_FOR ? now.z : 99;
   };
 }
 
 /** A frame of the forge: its smith at his work, and the swords' fetching (each frame, in a house or out). */
 export function stepForge(dt: number): void { forge.built?.step?.(dt); }
 
+/** how long he waits for a hero in his way to step aside (s) */
+const WAITS_FOR = 2.5;
 /** how long the boot waits for the workers to make his head and face (ms), before he's left to be built behind the lobby */
 const WAITED = 2500;
 let hired = false;

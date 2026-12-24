@@ -1,4 +1,5 @@
 // Odo's shop's door opened and drawn to by one of the men (world/swordPickup.ts `door`), from the foot of its steps.
+import type { Place } from '../data/swordPickup';
 import { Vec3 } from '../engine/api/index.ts';
 import { smooth } from '../util';
 import type { Work } from './errands';
@@ -33,10 +34,10 @@ export function* shutsDoor(man: Man, pickup: SwordPickup): Work {
 }
 
 /** And opened. */
-export function* opensDoor(man: Man, pickup: SwordPickup): Work {
+export function* opensDoor(man: Man, pickup: SwordPickup, ...by: readonly Place[]): Work {
   const { life } = man;
-  yield* life.walk(pickup.mark(man, byShop(0.42, 1.0, Math.PI + 0.25)));
-  yield* life.act(0.5, () => { onLeaf(man, pickup); life.settle(0.2, 0.1, 0.02); });
+  yield* life.walk(pickup.mark(man, byShop(0.42, 1.0, Math.PI + 0.25)), ...by.map((p) => pickup.spot(man, [p.x, p.z])));
+  yield* life.act(0.4, () => { onLeaf(man, pickup); life.settle(0.2, 0.1, 0.02); });
   yield* life.act(0.95, (s) => {
     pickup.door = smooth(s);
     if (s < 0.6) onLeaf(man, pickup); else life.right = null;
