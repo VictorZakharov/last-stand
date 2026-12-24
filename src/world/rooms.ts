@@ -11,6 +11,7 @@
 import {
   AdditiveBlending, CanvasTexture, Color, DoubleSide, LitMaterial, Material, Mesh,
   Node, PointLight, Texture, UnlitMaterial, Vec2, Vec3,
+  type Geometry,
 } from '../engine/api/index.ts';
 import * as shapes from '../engine/api/shapes/index.ts';
 import type { TavernKeeper } from './tavernKeeper';
@@ -451,9 +452,14 @@ const PLASTER_TILES = 0.5;
  */
 function plaster(side: Node, M: Mats, w: number, h: number, x: number, y: number, along: number): void {
   const t = WALL_THICK, mesh = box(side, w, h, t, x, y, -t / 2, M.plaster, false);
-  const { position, normal, uv } = mesh.geometry.attributes;
+  plasterMap(mesh.geometry, x + along, y + h / 2, -t / 2);
+}
+
+/** `geometry`'s texture mapped as the plaster's is (`plaster`), its own origin at (x, y, z) of the walls in turn. */
+function plasterMap(geometry: Geometry, x: number, y: number, z: number): void {
+  const { position, normal, uv } = geometry.attributes;
   for (let k = 0; k < uv.count; k++) {
-    const X = position.getX(k) + x + along, Y = position.getY(k) + y + h / 2, Z = position.getZ(k) - t / 2;
+    const X = position.getX(k) + x, Y = position.getY(k) + y, Z = position.getZ(k) + z;
     const nx = normal.getX(k), ny = normal.getY(k), nz = normal.getZ(k);
     // (three's box: its faces across z run u along x, mirrored behind; its ends u along z; its top and foot v along z)
     const [u, v] = Math.abs(nz) > 0.5 ? [nz > 0 ? X : -X, Y] : Math.abs(nx) > 0.5 ? [nx > 0 ? -Z : Z, Y] : [X, ny > 0 ? -Z : Z];
@@ -584,7 +590,7 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
     }
     for (const { x, low, high: head, half, pointed, lights = 2 } of w.windows) {
       if (pointed) {
-        pointedWindow(side, M, x, low, head, half);
+        pointedWindow(side, M, x, low, head, half, (geometry, px, py) => plasterMap(geometry, px + along, py, -t));
         continue;
       }
       const pane = new Mesh(shapes.box(half * 2, head - low, 0.03), M.glass);

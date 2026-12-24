@@ -29,8 +29,10 @@ export function onePane(geometry: Geometry): Geometry {
   return geometry;
 }
 
-/** A pointed window in wall frame `side` at `x`, from `low` to its point at `high`. */
-export function pointedWindow(side: Node, M: Mats, x: number, low: number, high: number, half: number): void {
+/** A pointed window in wall frame `side` at `x`, from `low` to its point at `high`. `plastered`: lays a piece of the
+ *  wall's plaster, standing at (x, y) of the wall, on the wall's own texture. */
+export function pointedWindow(side: Node, M: Mats, x: number, low: number, high: number, half: number,
+  plastered?: (geometry: Geometry, x: number, y: number) => void): void {
   const spring = high - low - pointHigh(half), arch = archOf(half, spring), tall = high - low;
   const put = (geometry: Geometry, material: LitMaterial, z: number): Mesh => {
     const mesh = new Mesh(geometry, material);
@@ -49,7 +51,9 @@ export function pointedWindow(side: Node, M: Mats, x: number, low: number, high:
   for (const s of [-1, 1]) {
     const corner = [...arch.map(([ax, ay]): [number, number] => [s * ax, ay]), [s * half, tall] as [number, number]];
     if (s < 0) corner.reverse();
-    put(shapes.extrude(outlineOf([...corner, corner[0]]), { depth: THICK, bevelEnabled: false }), M.plaster, -THICK).castShadow = false;
+    const filled = shapes.extrude(outlineOf([...corner, corner[0]]), { depth: THICK, bevelEnabled: false });
+    plastered?.(filled, x, low);
+    put(filled, M.plaster, -THICK).castShadow = false;
   }
   const left = arch.slice(0, -1).reverse().map(([ax, ay]): [number, number] => [-ax, ay]);
   const pane = put(onePane(shapes.extrude(outlineOf([[-half, 0], [half, 0], ...arch, ...left, [-half, 0]]), { depth: 0.03, bevelEnabled: false })),
