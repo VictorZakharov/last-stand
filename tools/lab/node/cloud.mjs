@@ -443,12 +443,34 @@ function oneLine(text) {
   return text.replace(/\s+/g, ' ').trim().slice(0, 200);
 }
 
+/** Whether the device is asking which of two copies of a hero to keep. */
+const asksWhich = (state) => state.dialog.open && state.dialog.title.includes('changed in two places');
+
+/**
+ * `away`, asked which copy to keep, keeps its own with its link cut: it must be told why that didn't go through (asked
+ * again at once, the question covered the reason), and asked again, the copy still go where it was to (`fate`: each
+ * try took another slot, till none was left and the copy was lost).
+ */
+async function choiceCutOff(away, fate) {
+  const problems = [];
+  await away.offline(true);
+  await away.click('#cloud-dialog .dc-buttons button', 'Keep this device\'s');
+  const told = await away.until((state) => state.dialog.open && state.dialog.title.includes('did not go through'),
+    'was told its choice did not go through');
+  if (!/could not be reached/.test(told.dialog.text)) problems.push(`never told why: "${oneLine(told.dialog.text)}"`);
+  await away.click('#cloud-dialog .dc-buttons button', 'Choose again');
+  const asked = await away.until(asksWhich, 'was asked again which to keep');
+  if (!fate.test(asked.dialog.text)) problems.push(`asked again, it never says ${fate}: "${oneLine(asked.dialog.text)}"`);
+  await away.offline(false);
+  return problems;
+}
+
 /**
  * A hero changed on both devices while `away` was offline, the change on `home` synced first; `away` comes back and
- * syncs: it must be asked, the dialog saying where its own copy goes (`fate`), and keeps the cloud's. Returns the
- * dialog's state and the lines and problems.
+ * syncs: it must be asked, the dialog saying where its own copy goes (`fate`), and keeps the cloud's. With `cut`, its
+ * first choice can't go up (`choiceCutOff`). Returns the dialog's state and the lines and problems.
  */
-async function conflictOn(run, { home, away, classId, tags, fate, label }) {
+async function conflictOn(run, { home, away, classId, tags, fate, label, cut = false }) {
   const problems = [];
   await away.offline(true);
   await home.call('cloudAddItem', { classId, tag: tags.home });
@@ -460,7 +482,7 @@ async function conflictOn(run, { home, away, classId, tags, fate, label }) {
   const before = slotsText(await away.slots());
   await away.offline(false);
   await away.click('#saves .sv-cloud .sc-sync');
-  const asked = await away.until((state) => state.dialog.open && state.dialog.title.includes('changed in two places'),
+  const asked = await away.until(asksWhich,
     `was asked which ${classId} to keep`);
   if (!fate.test(asked.dialog.text)) problems.push(`the dialog never says ${fate}: "${oneLine(asked.dialog.text)}"`);
   expect(problems, `${away.name}'s slots while it asks`, slotsText(await away.slots()), before);
@@ -480,13 +502,15 @@ async function conflictOn(run, { home, away, classId, tags, fate, label }) {
     await away.until((state) => (state.dialog.lit ?? []).join() === 'here', 'lit this device\'s side tapped');
   }
   await shoot(run, away, label);
+  if (cut) problems.push(...await choiceCutOff(away, fate));
   await away.click('#cloud-dialog .dc-buttons button', 'Keep the cloud\'s');
   await away.until((state) => !state.dialog.open && state.pending === 0 && state.status === 'synced',
     'settled the conflict');
   return { asked, problems };
 }
 
-/** `conflict`: the mage on B (no slot free: its copy lost), then the warrior on A (its copy to slot 3). */
+/** `conflict`: the mage on B (no slot free: its copy lost), then the warrior on A (its copy to slot 3, its first
+ *  choice cut off). */
 async function conflict(run) {
   const { a, b } = run;
   const lost = /No slot is free[^.]*lost/;
@@ -498,7 +522,7 @@ async function conflict(run) {
   expect(problems, 'B\'s slots after keeping the cloud\'s mage', slotsText(bSlots), wantedB);
   await a.syncNow();
   const onA = await conflictOn(run, { home: b, away: a, classId: 'warrior',
-    tags: { home: 'B-edit', away: 'A-edit' }, fate: /goes to slot 3/, label: 'conflict-spare' });
+    tags: { home: 'B-edit', away: 'A-edit' }, fate: /goes to slot 3/, label: 'conflict-spare', cut: true });
   problems.push(...onA.problems);
   const aSlots = await a.slots();
   const wantedA = '1: mage[A-edit,A2-mage] warrior[A2-warrior,B-edit] | 2: mage[A1-mage] '

@@ -3,6 +3,7 @@
 // The browser's storage and the cloud are in memory; a write is refused, as Chrome refuses it, only where it would
 // grow the storage past its room.
 // And a sync the service refuses part of, or that is cut off part way: the rest still syncs, and what came down is played.
+// And a choice between two copies of a hero whose upload fails: made again, neither copy is lost nor kept twice.
 import { afterEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -19,6 +20,8 @@ let room = Infinity;
 let parts: Record<string, Part> = {};
 /** how the service fails a call for a part, where a test has it fail (`cut`: no answer comes) */
 let fails: (method: string, part: string) => number | 'cut' | null = () => null;
+/** whether a write is taken but its answer never comes */
+let unheard = false;
 
 const held = (): number => [...disk].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
 
@@ -66,6 +69,7 @@ async function service(url: string, asked: RequestInit = {}): Promise<Response> 
     if (Number(headers['x-save-base']) !== version) return Response.json({ version }, { status: 409 });
     const value = JSON.parse(gunzipSync(Buffer.from(asked.body as ArrayBuffer)).toString()) as Entries;
     parts[name!] = { version: version + 1, value, device: 'here' };
+    if (unheard) throw new TypeError('Failed to fetch');
     return Response.json({ version: version + 1 });
   }
   if (name) {
@@ -89,6 +93,7 @@ async function open({ linked = false, spare = 0 } = {}) {
   room = Infinity;
   parts = {};
   fails = () => null;
+  unheard = false;
   browser();
   mock.method(globalThis, 'fetch', service);
   if (linked) {
@@ -298,4 +303,90 @@ test('a service that is down is asked no more in that sync', async () => {
   await page.syncNow();
   assert.equal(calls, 1);
   assert.equal(page.cloudStatus().status, 'error');
+});
+
+/** A mage changed both here (3 items) and elsewhere (12) since they last agreed: the player asked which to keep. */
+async function askedAboutMage() {
+  const opened = await open({ linked: true });
+  room = Infinity;
+  opened.page.bankItems(opened.mage, rings(opened.page, 3));
+  elsewhere(opened.page, 12);
+  await opened.page.syncNow();
+  return { ...opened, asks: () => opened.page.pendingConflicts()[0] };
+}
+/** How many items the mage of each slot carries, and the cloud's (-1: no mage). */
+const mages = (): number[] => [
+  ...[MAGE, 'last-stand.s2.profile.mage.v1', 'last-stand.s3.profile.mage.v1'].map((key) => carried(disk.get(key))),
+  carried(parts['hero.mage'].value[MAGE]),
+];
+
+test('a choice made again after its upload failed takes one slot, not one a try', async () => {
+  const { page, asks } = await askedAboutMage();
+  assert.deepEqual(mages(), [3, -1, -1, 12]);
+  fails = (method) => (method === 'PUT' ? 'cut' : null);
+  for (let tries = 0; tries < 3; tries++) {
+    assert.equal(page.slotForCopy(asks()), 2);
+    await assert.rejects(page.resolve(asks(), 'here'), /could not be reached/);
+    assert.deepEqual(mages(), [3, 12, -1, 12]);
+  }
+  fails = () => null;
+  await page.resolve(asks(), 'here');
+  assert.deepEqual(mages(), [3, 12, -1, 3]);
+  assert.equal(page.pendingConflicts().length, 0);
+});
+
+test('the other copy chosen after a failed upload, both are kept all the same', async () => {
+  const { page, asks } = await askedAboutMage();
+  fails = (method) => (method === 'PUT' ? 'cut' : null);
+  await assert.rejects(page.resolve(asks(), 'here'));
+  fails = () => null;
+  await page.resolve(asks(), 'cloud');
+  assert.deepEqual(mages(), [12, 3, -1, 12]);
+});
+
+test('the other copy chosen after an upload that went up unheard: the copy it left in a slot stays', async () => {
+  const { page, asks } = await askedAboutMage();
+  unheard = true;
+  await assert.rejects(page.resolve(asks(), 'here'));
+  assert.deepEqual(mages(), [3, 12, -1, 3]);
+  unheard = false;
+  await assert.rejects(page.resolve(asks(), 'cloud'), /earlier choice went through after all.*slot 2/);
+  assert.deepEqual(mages(), [3, 12, -1, 3]);
+  assert.equal(page.pendingConflicts().length, 0);
+});
+
+test('a slot of the player\'s own is never taken for the copy not kept', async () => {
+  const { page, asks } = await askedAboutMage();
+  page.setSaveSlot(2);
+  page.saveProfile(page.loadProfile('ranger'));
+  page.setSaveSlot(1);
+  assert.equal(page.slotForCopy(asks()), 3);
+  await page.resolve(asks(), 'here');
+  assert.deepEqual(mages(), [3, -1, 12, 3]);
+});
+
+test('the cloud\'s copy changed again before the choice went up: the player is asked about the new one', async () => {
+  const { page, asks } = await askedAboutMage();
+  elsewhere(page, 2);
+  await assert.rejects(page.resolve(asks(), 'here'), /changed again on another device/);
+  assert.deepEqual(mages(), [3, -1, -1, 14]);
+  assert.equal(carried(asks().cloud[MAGE]), 14);
+  await page.resolve(asks(), 'here');
+  assert.deepEqual(mages(), [3, 14, -1, 3]);
+});
+
+test('a hero played on since the player was asked is kept as he stands now', async () => {
+  const { page, mage, asks } = await askedAboutMage();
+  const asked = asks();
+  page.bankItems(mage, rings(page, 2));
+  await page.resolve(asked, 'cloud');
+  assert.deepEqual(mages(), [12, 5, -1, 12]);
+});
+
+test('a choice made as a sync runs is not asked about again', async () => {
+  const { page, asks } = await askedAboutMage();
+  const running = page.syncNow();
+  await Promise.all([running, page.resolve(asks(), 'here')]);
+  assert.equal(page.pendingConflicts().length, 0);
+  assert.deepEqual(mages(), [3, 12, -1, 3]);
 });

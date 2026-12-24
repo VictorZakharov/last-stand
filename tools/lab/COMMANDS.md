@@ -1264,7 +1264,8 @@ line is At a glance below, made from its module; [`WRITING.md`](WRITING.md) how 
   B's slots are still as they were; confirmed, slot 1 holds the cloud's heroes, the others shifted, slot 3's gone);
   `conflict` (the mage changed on A and on B while B's link to the service was cut, `context.route` aborting: B,
   back online, is asked, the dialog saying its copy will be lost, keeps the cloud's; then the warrior so on A, whose
-  dialog says its copy goes to slot 3, where it then is); `merge` (the warrior changed on A, the mage on B: each
+  dialog says its copy goes to slot 3: a first choice with A's link cut must say why it didn't go through and ask
+  again with slot 3 still named, and the copy is there at the end); `merge` (the warrior changed on A, the mage on B: each
   syncs with no question and both devices and the service end with both changes); `reboot` (#556: the hero B plays
   changed on A while B was closed, B opened again as a returning player opens it on a slow device: its page reloaded
   with its storage kept, `Device.reboot`, cold, the lobby shown with the fight's and the other heroes' programs still

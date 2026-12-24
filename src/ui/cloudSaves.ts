@@ -420,7 +420,7 @@ export function askConflicts(): void {
   const here = profileIn(conflict.here, conflict.classId);
   const there = profileIn(conflict.cloud, conflict.classId);
   const base = profileIn(conflict.base, conflict.classId);
-  const spare = cloud.freeSlot();
+  const spare = cloud.slotForCopy(conflict);
   const fate = spare ? `<p>The copy you don't keep isn't lost: it goes to <b>slot ${spare}</b>.</p>`
     : '<p class="cd-warn">No slot is free: the copy you don\'t keep will be <b>lost</b>.</p>';
   const { lastSync } = cloud.cloudStatus();
@@ -434,8 +434,18 @@ export function askConflicts(): void {
 
 async function settle(conflict: cloud.Conflict, keep: 'here' | 'cloud'): Promise<void> {
   closeDialog();
-  await act(async () => { await cloud.resolve(conflict, keep); });
-  if (cloud.pendingConflicts().length) askConflicts();
+  const name = CLASSES[conflict.classId]?.name ?? conflict.classId;
+  let trouble = '';
+  await act(async () => {
+    try { await cloud.resolve(conflict, keep); } catch (e) { trouble = failure(e); }
+  });
+  // (what went wrong is read before he is asked again: asked at once, the question covered it)
+  if (trouble) {
+    const asked = cloud.pendingConflicts().some(({ classId }) => classId === conflict.classId);
+    const again: Button = { label: 'Choose again', kind: 'primary', run: () => { closeDialog(); askConflicts(); } };
+    dialog('Your choice did not go through', `<p>${escape(trouble)}</p><p>The ${name} on this device is as he was.</p>`,
+      asked ? [again, { label: 'Later' }] : [{ label: 'OK', kind: 'primary' }]);
+  } else if (cloud.pendingConflicts().length) askConflicts();
 }
 
 function side(title: string, device: string, when: string, p: Profile | null, base: Profile | null,
