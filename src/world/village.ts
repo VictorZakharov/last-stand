@@ -81,9 +81,11 @@ import { campSeats } from './campSeats';
 import { porticoShaft, terraceStep } from './portico';
 import { verge } from './verge';
 import { cottageTrim } from './cottageTrim';
-import { houseMats, paneGlow, type HouseMats, type Outside } from './houseKit';
+import { Blocks, doorstep, houseMats, paneGlow, type HouseMats, type Outside } from './houseKit';
 import { tavernHouse } from './tavernHouse';
 import { TAVERN_WORN, tavernYard } from './tavernYard';
+import { homesteadHouse, homesteadWing } from './homesteadHouse';
+import { HOMESTEAD_WORN, homesteadYard } from './homesteadYard';
 import { libraryHouse } from './libraryHouse';
 import { LIBRARY_WORN, libraryYard } from './libraryYard';
 import { merchantHouse } from './merchantHouse';
@@ -98,6 +100,8 @@ import {
 import { buildCryptWay, buildForestWay } from './villageWays';
 import { FENCE, STANDS_FREE, Wall } from './wall';
 import { buildPlacesSteps } from './places';
+import { WORN } from '../data/villageAnimals';
+import { GARDEN } from '../data/garden';
 import { buildVillageParchments } from './parchments';
 import { CRACK, STAIR, stairHole } from '../data/sunkenTrials';
 import { groundDisk } from './groundDisk';
@@ -2213,25 +2217,29 @@ interface Dressed {
   id: RoomId; c: Cottage; worn: readonly Worn[];
   house(g: Node, M: Mats, h: number, rise: number): Outside;
   yard(scene: Node, c: Cottage, M: Mats, obstacles: Obstacle[]): Seat[];
+  /** its door is inside, in the house it's built onto: none out here */
+  inside?: boolean;
 }
 /** the houses of a look of their own (`docs/agents/house-exteriors.md`) */
 const DRESSED: readonly Dressed[] = [
   // sorted
+  { id: 'home', c: COTTAGES[HOUSES.home.cottage!], house: homesteadWing, yard: () => [], worn: [], inside: true },
   { id: 'library', c: COTTAGES[HOUSES.library.cottage!], house: libraryHouse, yard: libraryYard, worn: LIBRARY_WORN },
   { id: 'merchant', c: COTTAGES[HOUSES.merchant.cottage!], house: merchantHouse, yard: merchantYard, worn: MERCHANT_WORN },
+  { id: 'records', c: COTTAGES[HOUSES.records.cottage!], house: homesteadHouse, yard: homesteadYard, worn: HOMESTEAD_WORN },
   { id: 'tavern', c: COTTAGES[HOUSES.tavern.cottage!], house: tavernHouse, yard: tavernYard, worn: TAVERN_WORN },
 ];
 
 /** A house of a look of its own where its cottage says: its walls, roof and chimney met as a cottage's are, its door a
  *  house's. */
-function buildDressed(scene: Node, wall: Wall, M: Mats, { id, c, house }: Dressed): void {
+function buildDressed(scene: Node, wall: Wall, M: Mats, { id, c, house, inside }: Dressed): void {
   const g = new Node(), { h, rise } = cottageHigh(c);
   g.position.set(c.x, 0, c.z);
   g.rotation.y = c.facing;
   g.scale.setScalar(c.size);
-  const { walls, roof, smoke, sign } = house(g, M, h, rise);
+  const { walls, roof, smoke, sign, steps: stone } = house(g, M, h, rise);
   const flue = smoke ? null : chimneyStack(g, M, h, rise);
-  houseDoor(g, M, id, COTTAGE.d / 2, sign);
+  if (!inside) houseDoor(g, M, id, COTTAGE.d / 2, sign, stone);
   scene.add(g);
   g.updateMatrixWorld(true);
   chimneys.push((smoke ?? flue!.smoke).applyMatrix4(g.matrixWorld));
@@ -2454,7 +2462,7 @@ const DOOR_STEPS = { rise: 0.25, lower: 0.5, upper: 0.26, wide: [1.5, 1.3] };
  * house name over the door"); `signAt`, where a house whose wall steps out over its door hangs its sign (m up, and out
  * from its face).
  */
-function houseDoor(g: Node, M: Mats, id: RoomId, face: number, signAt?: { y: number; out: number }): void {
+function houseDoor(g: Node, M: Mats, id: RoomId, face: number, signAt?: { y: number; out: number }, stone?: readonly number[]): void {
   // (its leaf and iron its own, so it glows alone as the hero comes near it: world/doorGlow.ts; a copy of the
   // village's, its maps shared and its program the same, nothing compiles)
   const leaf = seeThrough(M.doorLeaf.clone(), 'built'), iron = seeThrough(M.doorIron.clone(), 'built');
@@ -2471,8 +2479,14 @@ function houseDoor(g: Node, M: Mats, id: RoomId, face: number, signAt?: { y: num
   // hair under the footing's: no two of their faces lie in one plane)
   const foot = face + 0.1;
   const steps = piece(g, 'door steps');
-  block(steps, DOOR_STEPS.wide[0], DOOR_STEPS.rise, DOOR_STEPS.lower, 0, 0, foot + DOOR_STEPS.lower / 2, M.ashlar);
-  block(steps, DOOR_STEPS.wide[1], DOOR_STEPS.rise - 0.005, DOOR_STEPS.upper, 0, DOOR_STEPS.rise, foot + DOOR_STEPS.upper / 2 - 0.001, M.ashlar);
+  if (stone) {
+    const b = new Blocks(steps), { wide, rise, lower, upper } = DOOR_STEPS;
+    doorstep(b, M.house, wide[0], rise, lower, 0, foot + lower, stone);
+    doorstep(b, M.house, wide[1], rise - 0.005, upper, rise, foot + upper - 0.001, stone);
+  } else {
+    block(steps, DOOR_STEPS.wide[0], DOOR_STEPS.rise, DOOR_STEPS.lower, 0, 0, foot + DOOR_STEPS.lower / 2, M.ashlar);
+    block(steps, DOOR_STEPS.wide[1], DOOR_STEPS.rise - 0.005, DOOR_STEPS.upper, 0, DOOR_STEPS.rise, foot + DOOR_STEPS.upper / 2 - 0.001, M.ashlar);
+  }
   // (climbed to the door, a rise at a time: walked past, its outline read once the cottage stands in the village)
   steps.userData.climbed = true;
   const sign = doorSign(HOUSES[id].name, M.planks, M.doorIron, M.signFace, signAt?.y ?? HOUSE_DOOR.sill + door.top + 0.005);

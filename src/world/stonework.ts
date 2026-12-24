@@ -28,7 +28,7 @@ export const MORTAR = { deep: 0.035, tone: 0x7d705f };
 /** a quoin's colour, paler than the wall's */
 export const QUOIN = 0xb9ab93;
 /** the stones' colours: one quarry's, buff to grey, a browner one now and then */
-const BUFF = [0xa3947b, 0x958a7a, 0xb0a086, 0x8b8377, 0x9c8d74, 0xa69d8f, 0x967a5e];
+export const BUFF = [0xa3947b, 0x958a7a, 0xb0a086, 0x8b8377, 0x9c8d74, 0xa69d8f, 0x967a5e];
 /** half a joint, a worn arris's width, and how far a stone may stand proud (m) */
 const JOINT = 0.007, ARRIS = 0.024, PROUD = 0.014;
 /** how near a joint may come to one in the course under it (m) */
