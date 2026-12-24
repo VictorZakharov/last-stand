@@ -3,7 +3,7 @@
 // cauldron and herb beds, Wren's mews, Isolde's table, the banners and the lamps. Each piece is a node of its own,
 // stood round by what's drawn of it (world/solids.ts), so a body walks between them.
 import {
-  InstancedMesh, Node, Vec2, Vec3, type Material,
+  InstancedMesh, Node, Vec2, Vec3, type Material, type PointLight,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { KEEP, PLACES, SAND_R, STALL_WIDE, STALLS, WARD } from '../../data/castle';
@@ -14,12 +14,12 @@ import { keepApart } from '../rooms';
 import { piece, standing, walkedPast } from '../solids';
 import type { CastleMats } from './mats';
 import { add, at, banner, barrel, block, cage, crate, drum, light, pole, sack, bucket, type Yard } from './kit';
-import type { Ward } from './ward';
+import { betweenBays, type Ward } from './ward';
 
 /** the fires' light, and the lamps' (a place has ten lights, two casting: arena.ts' `checkLights`) */
 const FIRE_LIGHT = { color: 0xff9a4a, intensity: 26, reach: 13 };
 const FORGE_LIGHT = { color: 0xff7a30, intensity: 15, reach: 8 };
-const LAMP = { color: 0xffb35f, intensity: 7, reach: 7.5 };
+export const LAMP = { color: 0xffb35f, intensity: 7, reach: 7.5 };
 const COOK_LIGHT = { color: 0xff8a40, intensity: 2.2, reach: 5 };
 
 /** the lean-tos' roofs: their eaves' height and how much higher they meet the wall (m) */
@@ -75,7 +75,7 @@ function well(yard: Yard): void {
   pole(node, new Vec3(0.09, 0.95, 0), new Vec3(0.09, 1.5, 0), 0.014, mats.sack);
   bucket(node, mats, 0.09, 0.62, 0);
   for (const s of [-1, 1]) {
-    const leaf = add(node, boxWithUV(0.95, 0.06, 2.5, 0.7), mats.slate, s * 0.36, 2.28, 0);
+    const leaf = add(node, boxWithUV(0.95, 0.06, 2.5 + s * 0.02, 0.7), mats.slate, s * 0.36, 2.28, 0);
     leaf.rotation.z = -s * 0.62;
   }
   standing(node, yard.group, yard.obstacles, { h: 1.0, one: true });
@@ -148,12 +148,12 @@ function smithy(yard: Yard): void {
   for (let k = 0; k < 5; k++) {
     add(bench, shapes.torus(0.07, 0.014, 5, 14, Math.PI * 1.4).rotateX(Math.PI / 2), mats.iron, -1 + k * 0.2, 0.935, 0.1 * (k % 2));
   }
-  block(bench, 2.6, 0.12, 0.05, 0, 1.75, -0.3, mats.timber);
+  block(bench, 2.6, 0.12, 0.05, 0, 1.75, -0.24, mats.timber);
   for (let k = 0; k < 6; k++) {
     const hang = -1.1 + k * 0.44;
-    block(bench, 0.03, 0.5, 0.03, hang, 1.25, -0.25, k % 2 ? mats.iron : mats.timber);
-    if (k % 2 === 0) block(bench, 0.16, 0.09, 0.08, hang, 1.22, -0.25, mats.steel);
-    else add(bench, shapes.torus(0.05, 0.012, 5, 12), mats.iron, hang, 1.22, -0.25);
+    block(bench, 0.03, 0.5, 0.03, hang, 1.25, -0.18, k % 2 ? mats.iron : mats.timber);
+    if (k % 2 === 0) block(bench, 0.16, 0.09, 0.08, hang, 1.22, -0.18, mats.steel);
+    else add(bench, shapes.torus(0.05, 0.012, 5, 12), mats.iron, hang, 1.22, -0.18);
   }
   standing(bench, group, yard.obstacles, { h: 0.95 });
 }
@@ -180,7 +180,7 @@ function stable(yard: Yard): void {
     // (the name over its door)
     block(node, 0.8, 0.24, 0.04, mid, EAVES.high - 0.42, deep - 0.04, mats.planks);
   });
-  for (const s of [-1, 1]) block(node, 0.1, 2.2, deep - 0.2, s * (wide / 2 + 0.1), 0, deep / 2, mats.boards);
+  for (const s of [-1, 1]) block(node, 0.06, 2.2, deep - 0.2, s * (wide / 2 + 0.1), 0, deep / 2, mats.boards);
   walkedPast(node);
   // (its front as a body meets it: a row of circles, as its whole footprint is shut)
   const steps = Math.ceil((wide + 0.4) / 0.5);
@@ -192,7 +192,7 @@ function stable(yard: Yard): void {
   }
   // --- hay for them, and a barrow ---
   const hay = at(yard, 'hay', x - 0.2, z + wide / 2 + 1.35, 0.3);
-  for (const [bx, by, bz] of [[-0.6, 0, 0], [0.62, 0, 0.1], [0, 0.55, 0.05]]) {
+  for (const [bx, by, bz] of [[-0.6, 0, 0], [0.62, 0, 0.1], [0, 0.565, 0.05]]) {
     block(hay, 1.15, 0.54, 0.75, bx, by, bz, mats.straw);
     for (const s of [-0.3, 0.3]) block(hay, 0.03, 0.56, 0.77, bx + s, by - 0.005, bz, mats.leather);
   }
@@ -292,7 +292,7 @@ function kitchen(yard: Yard): void {
     add(table, shapes.sphere(0.14, 14, 10), mats.straw, lx, lz === 0.02 ? 1.0 : 0.91, lz).scale.set(1.35, 0.72, 0.95);
   }
   for (let k = 0; k < 7; k++) {
-    add(table, shapes.sphere(0.055, 10, 8), k % 3 ? mats.leaf : mats.red, 0.3 + (k % 4) * 0.13, 0.87, (k % 2) * 0.13 - 0.05);
+    add(table, shapes.sphere(0.055, 10, 8), k % 3 ? mats.leaf : mats.red, 0.3 + (k % 4) * 0.13, 0.87, (k % 2) * 0.13 - 0.05 + (k > 3 ? 0.26 : 0));
   }
   drum(table, 0.13, 0.1, 0.12, 0.88, 0.87, 0.2, mats.planks, 14);
   standing(table, group, yard.obstacles);
@@ -312,7 +312,7 @@ function kitchen(yard: Yard): void {
   for (let bed = 0; bed < 3; bed++) {
     const node = at(yard, 'herb bed', gx, gz - 1.5 + bed * 1.55);
     for (const s of [-1, 1]) block(node, 4.2, 0.3, 0.07, 0, 0, s * 0.5, mats.boards);
-    for (const s of [-1, 1]) block(node, 0.07, 0.3, 1.0, s * 2.1, 0, 0, mats.boards);
+    for (const s of [-1, 1]) block(node, 0.07, 0.28, 1.0, s * 2.1, 0, 0, mats.boards);
     block(node, 4.1, 0.24, 0.95, 0, 0, 0, mats.earth);
     for (let k = 0; k < 60; k++) {
       const size = (0.8 + rng() * 1.1) * (1 + bed * 0.25);
@@ -331,12 +331,19 @@ function mews(yard: Yard): void {
   const { mats, group } = yard;
   const [x, z] = PLACES.mews;
   const frame = at(yard, 'mews', x + 2.6, z - 2.9);
-  for (const px of [-1.7, 1.7]) for (const pz of [-0.8, 0.8]) block(frame, 0.13, 2.4, 0.13, px, 0, pz, mats.timber);
+  const posts = at(yard, 'mews posts', x + 2.6, z - 2.9);
+  for (const px of [-1.7, 1.7]) for (const pz of [-0.8, 0.8]) {
+    block(posts, 0.13, 2.4, 0.13, px, 0, pz, mats.timber);
+    yard.obstacles.push({ x: x + 2.6 + px, z: z - 2.9 + pz, r: 0.1, h: 2.4 });
+  }
+  walkedPast(posts);
   block(frame, 3.5, 1.9, 0.07, 0, 0.2, -0.82, mats.boards);
   const lid = add(frame, boxWithUV(4, 0.1, 2.3, 0.6), mats.slate, 0, 2.52, 0.05);
   lid.rotation.x = 0.14;
   for (const y of [1.05, 1.6]) pole(frame, new Vec3(-1.65, y, -0.25), new Vec3(1.65, y, -0.25), 0.045, mats.timber);
-  block(frame, 0.7, 0.4, 0.5, 1.1, 0, 0.35, mats.boards);
+  const box = at(yard, 'mews box', x + 3.7, z - 2.55);
+  block(box, 0.7, 0.4, 0.5, 0, 0, 0, mats.boards);
+  standing(box, group, yard.obstacles);
   standing(frame, group, yard.obstacles);
   const perch = at(yard, 'falcon block', x, z);
   drum(perch, 0.05, 0.07, 0.95, 0, 0, 0, mats.timber, 10);
@@ -374,7 +381,7 @@ function castellansTable(yard: Yard): void {
   standing(table, group, yard.obstacles);
   // (her chair behind it)
   const chair = at(yard, 'castellan chair', x - 0.1, z - 1.25);
-  block(chair, 0.62, 0.08, 0.55, 0, 0.46, 0, mats.timber);
+  block(chair, 0.6, 0.08, 0.52, 0, 0.46, 0, mats.timber);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) block(chair, 0.08, sz < 0 ? 1.35 : 0.72, 0.08, sx * 0.27, 0, sz * 0.23, mats.timber);
   block(chair, 0.52, 0.62, 0.05, 0, 0.66, -0.23, mats.blue);
   for (const s of [-1, 1]) block(chair, 0.07, 0.06, 0.5, s * 0.27, 0.72, 0, mats.timber);
@@ -395,7 +402,7 @@ function castellansTable(yard: Yard): void {
   cover.computeVertexNormals();
   add(awning, cover, mats.blue, 0, 0, -0.2);
   walkedPast(awning);
-  const goods = at(yard, 'supplies', x - 4.6, z + 1.9, 0.2);
+  const goods = at(yard, 'supplies', x - 5.0, z + 1.7, 0.2);
   crate(goods, mats, 0, 0, 0, 0.85);
   crate(goods, mats, 0.95, 0, 0.15, 0.72, 0.3);
   crate(goods, mats, 0.35, 0.85, 0.05, 0.62, -0.25);
@@ -407,9 +414,10 @@ function castellansTable(yard: Yard): void {
 /** The banners on the keep and the walls, and the pennants on the turrets. */
 function banners(yard: Yard, ward: Ward): void {
   const { mats, updaters } = yard;
-  for (const s of [-1, 1]) banner(ward.sides.north, s * 3.1, 6.0, KEEP.out + 0.32, 1.25, 3.0, mats, updaters);
+  for (const s of [-1, 1]) banner(ward.sides.north, s * 3.25, 6.0, KEEP.out + 0.3, 1.2, 2.3, mats, updaters);
   for (const side of [ward.sides.west, ward.sides.east]) {
-    for (const x of [-9.5, 9.5]) banner(side, x, WARD.high - 0.7, 0.42, 1.0, 2.3, mats, updaters);
+    // (between two buttresses: hung before one, it went into its cap as it stirred)
+    for (const s of [-1, 1]) banner(side, s * betweenBays(WARD.half * 2, 1.5), WARD.high - 0.75, 0.24, 1.0, 2.3, mats, updaters);
   }
   for (const s of [-1, 1]) {
     const pennant = new Node();
@@ -430,25 +438,25 @@ function banners(yard: Yard, ward: Ward): void {
 }
 
 /** The ward's six lamps: two by the keep's door, two inside the gate, one by the stable, one by the castellan's table. */
-function lamps(yard: Yard): void {
+function lamps(yard: Yard): PointLight[] {
   const { mats, obstacles } = yard;
   const posts: readonly [number, number][] = [
     [-3.6, -12.6], [3.6, -12.6], [-3.4, 12.4], [6.2, 14.9], [9.6, -5.2], [-8.4, -13.6],
   ];
-  for (const [x, z] of posts) {
+  return posts.map(([x, z]) => {
     const node = at(yard, 'ward lamp', x, z);
     drum(node, 0.14, 0.2, 0.3, 0, 0, 0, mats.stone, 8);
     drum(node, 0.045, 0.06, 2.1, 0, 0.3, 0, mats.timber, 8);
-    block(node, 0.5, 0.05, 0.05, 0.2, 2.35, 0, mats.iron);
+    block(node, 0.5, 0.05, 0.05, 0.2, 2.33, 0, mats.iron);
     cage(node, mats, 0.4, 2.02, 0);
     obstacles.push({ x, z, r: 0.18, h: 2.4 });
     walkedPast(node);
-    light(yard, LAMP, x + 0.4, 2.0, z);
-  }
+    return light(yard, LAMP, x + 0.4, 1.5, z + 0.45);
+  });
 }
 
-/** Everything that stands in the ward built into `group`: nine of its ten lights (the arch's is room.ts'). */
-export function buildYard(yard: Yard, ward: Ward): void {
+/** Everything that stands in the ward built into `group`: nine of its ten lights (the arch's is room.ts'). Its lamps, to be lit by the hour. */
+export function buildYard(yard: Yard, ward: Ward): PointLight[] {
   watchFire(yard);
   well(yard);
   smithy(yard);
@@ -458,5 +466,5 @@ export function buildYard(yard: Yard, ward: Ward): void {
   mews(yard);
   castellansTable(yard);
   banners(yard, ward);
-  lamps(yard);
+  return lamps(yard);
 }

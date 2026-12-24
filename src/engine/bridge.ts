@@ -421,7 +421,7 @@ export class Bridge {
     if (this.watched) this.watch(this.watched);
     // (the light cache is read by a pixel's place in the world: put out for a scene apart, as the lamps are)
     const apart = world !== G.scene;
-    const outdoors = !apart && !G.arena.room && !G.arena.hallShown;
+    const outdoors = !apart && (!G.arena.room || G.arena.roomOutdoors) && !G.arena.hallShown;
     const daylight = outdoors ? G.arena.villageDaylight : 0;
     if (outdoors) grade = worldGrade(grade, G.arena.place, daylight);
     grade = greyed(grade);

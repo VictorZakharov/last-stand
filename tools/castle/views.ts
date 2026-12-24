@@ -23,10 +23,11 @@ const near = ([x, z]: readonly [number, number], off: [number, number, number], 
 export const VIEWS: Record<string, View> = {
   // sorted
   anvil: near(PLACES.anvil, [3.6, 2.3, 2.4]),
-  arch: { from: [3.4, 2.4, 9.5], to: [0, 1.6, 16.6], fov: 48 },
-  arrive: { from: [1.1, 2.5, 18.4], to: [0, 3.4, -8], fov: 60 },
+  arch: { from: [-9.4, 2.4, 6.4], to: [-16.9, 1.6, 2.9], fov: 48 },
+  arrive: { from: [-17.6, 2.7, 3.9], to: [0, 2.6, -3], fov: 62 },
   east: { from: [2, 5, 3], to: [16, 1.2, -1], fov: 55 },
   fire: near(PLACES.fire, [3.4, 2.4, 4.2]),
+  gate: { from: [-1.6, 2.2, 10.4], to: [0.2, 2.4, 19], fov: 58 },
   keep: { from: [0, 4.2, 9], to: [0, 6.8, -17], fov: 62 },
   kitchen: near(PLACES.cauldron, [-4.2, 3, 3.4]),
   mews: near(PLACES.mews, [-3.4, 2.2, 3]),
