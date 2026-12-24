@@ -1,32 +1,40 @@
-// Talking to the village's folk (ui/talk.ts): a card at the foot of the screen, the room still seen above it (no blur,
-// a shade only towards the foot). His portrait in a small oval beside his name and what he says, and under them, the
-// card's whole width, the replies as framed rows, each with its number's key, the one the keys are on lit as a hover
-// is: what's got in one row (the beers each its name over what it gives), what can be asked about in one row under
-// it, paler; on an upright phone one to a row. The card is only as tall as what's in it (from play: "Still too empty
-// looking, too much empty space"). The box is zoomed by the UI's scale (`_modals.scss`), so heights in the window's
-// units are divided by it. Short screens (a phone held sideways): all smaller, long lines scroll.
+// Talking to the village's folk (ui/screens/talk): the room itself with the camera on him, in no window. His name in the
+// top corner, what he says along the foot, a banner over each thing he offers, what can be asked down the right with the
+// button that takes the banner chosen under it. The engine draws it from `talkSheet.ts`, `talkLayout.ts` and
+// `talkArt.ts`: this is the page's copy, out of sight, laid out as they are but for the banners, which follow the room
+// (here a row). An upright screen has it all in a column under the room.
 @use 'theme' as *;
 
-#talk { align-items: flex-end; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 2vh);
-  background: linear-gradient(transparent 40%, rgba(0, 0, 0, .6)); backdrop-filter: none; }
-.tk-box { position: relative; width: 820px; flex-direction: column; align-items: stretch; gap: 10px;
-  padding: 14px 18px 16px; text-align: left; overflow: hidden; }
+#talk { padding: 0; background: none; backdrop-filter: none; }
+.tk-box { position: relative; zoom: var(--ui, 1); width: calc(100vw / var(--ui, 1)); height: calc(100vh / var(--ui, 1));
+  text-align: left; color: #fff6e2; }
+.tk-plate { position: absolute; top: 22px; left: 38px; display: flex; flex-direction: column; gap: 3px; }
+.tk-name { font: 900 36px/1.15 $font-display; letter-spacing: 1.6px; color: #ffe7b0; }
+.tk-title { font: 400 18px/1.2 $font-body; color: #d6bd8c; }
+.tk-close { position: absolute; top: 14px; right: 26px; width: 44px; height: 44px; font: 400 36px/1 $font-body;
+  color: #ffe7b0; background: none; border: 0; cursor: $cursor-hand; }
+.tk-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 84px 432px 28px 38px; }
+.tk-says { display: flex; flex-direction: column; gap: 8px; }
+.tk-says p { margin: 0; font: 400 29px/1.3 $font-body; }
+.tk-says.long p { font-size: 23px; }
+.tk-says p.fact { font-size: 18px; color: #f0c875; }
+.tk-tally { height: 14px; }
+.tk-replies { position: absolute; left: 38px; top: 68%; display: flex; gap: 8px; }
+.tk-reply, .tk-order { display: flex; align-items: center; font: 500 21px/1.1 $font-body; color: #f2e8d3; background: none;
+  border: 0; cursor: $cursor-hand; }
+.tk-reply .tx, .tk-replies .tk-reply, .tk-take .tk-reply { flex-direction: column; }
+.tk-reply :is(.nm, .note) { display: block; }
+.tk-ask { position: absolute; top: 92px; right: 38px; width: 350px; }
+.tk-label { height: 34px; font: 700 16px/1.2 $font-display; letter-spacing: 1.5px; text-align: center; color: #f0c875; }
+.tk-chat { display: flex; flex-direction: column; }
+.tk-chat .tk-reply { justify-content: space-between; height: 50px; border-bottom: 1px solid rgba(195, 154, 88, .16); }
+.tk-chat .heard { color: #b3a58a; }
+.tk-chat .leave { color: #a89a80; }
+.tk-take { position: absolute; right: 38px; bottom: 28px; width: 350px; }
+.tk-take button { width: 100%; height: 62px; justify-content: center; font: 700 20px/1.15 $font-display; color: #fff0ca; }
+:is(.tk-replies, .tk-take) .k { display: none; }
+body.touch .tk-reply .k { display: none; }
 
-// --- his portrait, name and words ---
-.tk-head { display: flex; align-items: center; gap: 14px; }
-// (the picture of his model in an oval of the theme's frame; the dim library's colour behind and a spinner while it
-// comes: its look the folk's oval's, `_folkFace.scss`)
-.tk-portrait { flex: 0 0 auto; width: 72px; height: 84px; }
-.tk-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.tk-plate { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; padding-right: 36px; }
-.tk-name { font: 900 15px/1.2 $font-display; color: var(--accent); letter-spacing: .02em; }
-.tk-title { font: italic 12px/1.2 $font-body; color: var(--ink-dim); }
-.tk-close { position: absolute; top: 6px; right: 8px; width: 32px; height: 32px; padding: 0; font-size: 26px; line-height: 1;
-  background: none; border: none; color: var(--ink-dim); cursor: $cursor-hand; z-index: 1; }
-.tk-close:hover, .tk-close:focus-visible { color: var(--ink); }
-.tk-says { max-height: calc(30vh / var(--ui, 1)); overflow-y: auto; padding-right: 36px; }
-.tk-says p { margin: 0 0 4px; font: 18px/1.35 $font-body; color: var(--ink); }
-.tk-says p:last-child { margin-bottom: 0; }
 #talk.welcoming {
   position: fixed; inset: 0; z-index: 60; pointer-events: auto; color: #fff2d1;
   background: linear-gradient(#000 1.5%, #000e 4.5%, #0007 9.5%, #0001 15%, transparent 19%,
@@ -48,58 +56,3 @@
   }
 }
 
-// --- the replies ---
-.tk-body { display: flex; flex-direction: column; gap: 10px; }
-// (each group headed by a small caption: what he offers, then what can be asked about)
-.tk-group { display: flex; flex-direction: column; gap: 5px; }
-.tk-label { font: 700 11px/1 $font-display; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); }
-.tk-label:empty { display: none; }
-// (as many to the row as there are, none half empty)
-.tk-replies { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
-.tk-chat { display: flex; gap: 6px; }
-.tk-chat .tk-reply { flex: 1 1 0; min-width: 0; color: var(--ink); }
-.tk-reply { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 40px; padding: 6px 10px; text-align: left;
-  font: 500 16px/1.25 $font-body; color: #ffe7b0; background: rgba(255, 255, 255, .03);
-  border: 1px solid rgba($frame, .45); border-left-width: 3px; border-radius: 3px; cursor: $cursor-hand;
-  transition: background .12s, border-color .12s; }
-.tk-reply .tx { flex: 1; min-width: 0; }
-.tk-reply .k { flex: 0 0 auto; min-width: 22px; padding: 1px 5px; font: 700 12px $font-display; text-align: center;
-  border: 1px solid var(--frame); border-radius: 2px; color: var(--accent); background: rgba(0, 0, 0, .35); }
-.tk-reply.choice .tx { display: flex; flex-direction: column; gap: 2px; }
-.tk-reply .note { font-size: .85em; color: var(--ink-dim); }
-.tk-reply:hover, .tk-reply.focus, .tk-reply:focus-visible { background: rgba(255, 231, 176, .1); border-color: var(--accent);
-  outline: none; }
-.tk-reply.focus .k, .tk-reply:hover .k { background: var(--accent); color: #1a120c; }
-// (the quest's own option, issue #929: gold edge and a quest mark, never plain)
-.tk-reply.main { border-color: var(--accent); background: rgba(255, 231, 176, .09); }
-.tk-reply.main .k { background: var(--accent); color: #1a120c; }
-.tk-reply.leave { border-style: dashed; color: var(--ink-dim); background: transparent; }
-.tk-reply.quest { border-color: rgba(255, 200, 90, .85); background: rgba(255, 200, 90, .08); }
-.tk-reply.quest .k { background: #ffc85a; border-color: #ffc85a; color: #1a120c; }
-.tk-reply.quest::after { content: '◆'; flex: 0 0 auto; font-size: 13px; color: #ffc85a; }
-
-// (on touch, each reply a finger's height whatever the UI's scale: the box is zoomed by it, so the floor is divided by
-// it; at a small scale they were 27 css px tall)
-body.touch .tk-reply { min-height: max(40px, calc(36px / var(--ui, 1))); }
-// (the × a finger's size too, the one way out on touch)
-body.touch .tk-close { width: max(40px, calc(36px / var(--ui, 1))); height: max(40px, calc(36px / var(--ui, 1))); }
-// (a short screen, a phone held sideways: all smaller)
-@media (max-height: 520px) {
-  .tk-box { gap: 6px; padding: 8px 12px 10px; }
-  .tk-head { gap: 10px; }
-  .tk-portrait { width: 52px; height: 61px; }
-  .tk-name { font-size: 12px; }
-  .tk-title { font-size: 10px; }
-  .tk-words { gap: 2px; }
-  .tk-says { max-height: calc(28vh / var(--ui, 1)); }
-  .tk-says p { font-size: 15px; line-height: 1.3; margin-bottom: 2px; }
-  .tk-body, .tk-replies, .tk-chat { gap: 4px; }
-  .tk-reply { min-height: 34px; padding: 4px 8px; font-size: 14px; }
-}
-// (a narrow screen, a phone held upright: one reply to a row)
-@media (max-width: 560px) {
-  .tk-portrait { width: 56px; height: 65px; }
-  .tk-replies { grid-auto-flow: row; grid-template-columns: 1fr; }
-  .tk-chat { flex-direction: column; }
-  .tk-chat .tk-reply { flex: 0 0 auto; }
-}

@@ -1,20 +1,24 @@
 // tools/lab ui `talk` and `talkTouch`: the talk with the library's Brother Hollis (src/ui/talk.ts) at each screen size,
 // on the briefing of his hunt for a hero past wave 10 (the most he says), by
-// the mouse's screen and on touch. The card and every reply within the window, each reply the element at its
-// middle, his portrait and name plate shown; on touch each reply a finger's height. Its canary makes the card twice the
+// the mouse's screen and on touch, in his library. The screen and every reply within the window, each reply the element at its
+// middle, his name and words shown; on touch each reply a finger's height. Its canary makes the talk twice the
 // window's height, which must be found.
 import { closeTalk, openTalk } from '../../../src/ui/screens/talk/talk';
 import { portrait, portraitMade } from '../../../src/ui/guide/portraits';
 import { boxOf, elementUnder, realWait } from './lab';
 import { plantLayout } from './kitPlant';
 import { G } from '../../../src/state';
+import { enterRoom, leaveRoom } from '../../../src/game/rooms';
 import { goTo } from '../../../src/game/village';
 import type { Lab } from './lab';
 import { touchMode, type TouchFound } from './uiTouch';
 import type { FolkId } from '../../../src/ui/guide/folkPortraits';
 
 /** the canary's problem, and what it plants */
-export const TALK_CANARY = { name: 'the talk card leaves the window', what: 'the card twice the window\'s height' };
+export const TALK_CANARY = { name: 'the talk leaves the window', what: 'the talk twice the window\'s height' };
+/** the most frames his library may take to open, and those the talk's camera is given to fly to him */
+const ROOM_FRAMES = 600;
+const FLOWN = 90;
 /** the least height of a reply on touch (css px): a finger's */
 const FINGER_PX = 32;
 /** the most real time his portrait may take to be made behind the lobby (ms): its compile and encoding run on the
@@ -45,17 +49,22 @@ export async function openTalkState(lab: Lab, touch: boolean): Promise<void> {
     // co-op dialog then opened over the talk and asked the relay's health. He stays where he stands.)
     goTo(G.player.pos.x, G.player.pos.z);
   }
-  await portraitWaited(lab);
+  // (in his library, whose room the talk's camera is in)
+  enterRoom('library');
+  await lab.until(() => G.arena.room === 'library', ROOM_FRAMES, 'the library never opened');
   delete G.profile.talk;
   Object.assign(G.profile.records, { runs: Math.max(1, G.profile.records.runs), bestWave: Math.max(10, G.profile.records.bestWave) });
   openTalk('scholar');
-  // (the card's fade in)
-  await lab.step(30);
+  // (the camera flown to him)
+  await lab.step(FLOWN);
 }
 
-export function closeTalkState(): void { closeTalk(); }
+export function closeTalkState(): void {
+  closeTalk();
+  leaveRoom();
+}
 
-/** The card, its portrait and every reply checked; with the canary, again with the card twice the window's height. */
+/** The screen, his words and every reply checked; with the canary, again with it twice the window's height. */
 export async function talkShown(state: string, canary: boolean, lab: Lab): Promise<TouchFound> {
   const found = laidOut(state, state === 'talkTouch');
   if (!canary) return found;
@@ -71,15 +80,12 @@ function laidOut(state: string, touch: boolean): TouchFound {
   const within = (r: DOMRect) => r.width > 0 && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
   const box = boxOf(document.querySelector('#talk .tk-box')!);
   if (!within(box)) problems.push(`${state}: ${TALK_CANARY.name} (${box.left.toFixed(0)},${box.top.toFixed(0)} to ${box.right.toFixed(0)},${box.bottom.toFixed(0)})`);
-  const photo = document.querySelector<HTMLCanvasElement>('#talk .tk-photo')!;
-  if (!document.querySelector('#talk .tk-portrait')!.classList.contains('pictured') || !photo.width) {
-    problems.push(`${state}: his portrait's picture isn't shown`);
+  for (const what of ['.tk-name', '.tk-says']) {
+    if (!within(boxOf(document.querySelector(`#talk ${what}`)!))) problems.push(`${state}: ${what} isn't shown within the window`);
   }
-  for (const what of ['.tk-portrait', '.tk-name']) {
-    const r = boxOf(document.querySelector(`#talk ${what}`)!);
-    if (!within(r)) problems.push(`${state}: his ${what === '.tk-name' ? 'name' : 'portrait'} isn't shown within the window`);
-  }
-  const replies = [...document.querySelectorAll<HTMLElement>('#talk .tk-reply')];
+  // (a phone held sideways has the × for its way out, Leave drawn nowhere)
+  const replies = [...document.querySelectorAll<HTMLElement>('#talk .tk-reply')]
+    .filter((b) => !b.classList.contains('leave') || boxOf(b).width > 0);
   // (with a greeting of one line, the replies came up under the × in the card's corner)
   const close = boxOf(document.querySelector('#talk .tk-close')!);
   let shortest = Infinity;
@@ -96,7 +102,7 @@ function laidOut(state: string, touch: boolean): TouchFound {
     if (touch && r.height < FINGER_PX) problems.push(`${state}: the reply "${name}" is ${r.height.toFixed(0)} css px tall (a finger's ${FINGER_PX})`);
   }
   if (!replies.length) problems.push(`${state}: no reply offered to a hero with the hunt to take`);
-  const lines = [`  the card ${box.width.toFixed(0)}x${box.height.toFixed(0)} css px at ${box.left.toFixed(0)},${box.top.toFixed(0)}, `
+  const lines = [`  the screen ${box.width.toFixed(0)}x${box.height.toFixed(0)} css px at ${box.left.toFixed(0)},${box.top.toFixed(0)}, `
     + `${replies.length} replies, the shortest ${shortest.toFixed(0)} css px tall`];
   return { lines, problems };
 }

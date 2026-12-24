@@ -78,9 +78,9 @@ function checkGaze(guest: Vec3, when: string, problems: string[], lines: string[
 
 function checkCard(when: string, problems: string[]): void {
   const drinks = document.querySelector('#talk .tk-replies')?.textContent ?? '';
-  if (!talkAnswerable() || skip() || mouth() || cameraStaged() || G.player.idle || !G.player.obj.visible
+  if (!talkAnswerable() || skip() || mouth() || !cameraStaged() || !G.player.idle || !G.talkEye
     || !BREW_IDS.every(id => drinks.includes(BREWS[id].def.name))) {
-    problems.push(`${when}: missing drinks or camera or hero still staged`);
+    problems.push(`${when}: missing drinks or the talk's camera`);
   }
 }
 

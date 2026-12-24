@@ -46,8 +46,8 @@ import: on main's side of an `--ab` they are missing and it reports "not in this
   over Hollis himself (the door's marker is out of sight indoors); the reply "I found all ten pages", marked;
   his arms out and the circlet lying on both his open palms (its lowest point on his
   hands, none of it more than 8 mm in), level, its front within 40° of the way to the
-  hero, at least 2 cm clear of his table and book (pictured close up, from above and
-  through the hero's eyes with the talk's card up, as Kenneth's picture was); taken, the
+  hero, at least 2 cm clear of his table and book (pictured close up and as the
+  talk's camera has it); taken, the
   artifact's card says the circlet, 2%, every hero, the house of records and the quest
   complete, the hunt done only now and its card gone; Enter puts the card away.
 - done: the circlet on its cushion in the house of records, its band at most 6 mm into

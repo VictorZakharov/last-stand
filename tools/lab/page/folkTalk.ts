@@ -3,8 +3,7 @@
 // Odo at his counter and asked of a curio on his stand). The report lists what each says and offers, and the frames
 // from E to the card whole: its replies must come with it (`AT_ONCE`), what he says short (`MOST_CHARS`), the card and
 // replies within the window and none under the ×, on touch (`--touch`) each reply and the × a finger's size. Under
-// what's got, each offers things to ask about; the card must show no blank band taller than `MOST_BLANK` and no reply
-// stretched past `TALLEST`; ask a story question and check that only its follow-up label changes.
+// what's got, each offers things to ask about; no part of the screen may lie over another; ask a story question and check that only its follow-up label changes.
 // It reads the page alone past opening the talk, so it runs on a tree whose lines still come one by one, for its
 // pictures beside this one's. `--canary` holds the replies back, which must be found.
 import { boxOf, realWait, type Lab, type Pictured, type Report } from './lab';
@@ -18,10 +17,8 @@ import { askAbout, shopShows } from '../../../src/game/decorShop';
 import { talkNode, talkOpen } from '../../../src/ui/screens/talk/talk';
 import { toVillage } from './village';
 import { stand, useByE, viewAs } from './houses';
-import { portraitWaited } from './uiTalk';
 import { touchMode } from './uiTouch';
 import { goTo } from '../../../src/game/village';
-import type { FolkId } from '../../../src/ui/guide/folkPortraits';
 import type { RoomId } from '../../../src/data/houses';
 
 export interface FolkTalkOptions { canary: boolean; touch: boolean }
@@ -32,32 +29,30 @@ const AT_ONCE = 3;
 const MOST_CHARS = 240;
 /** the least height of a reply and of the × on touch (css px): a finger's */
 const FINGER_PX = 32;
-/** the tallest band of the card with nothing in it, top to foot (css px: its own padding at the desktop's scale is 22),
- *  and the tallest a reply stands (a stretched one is blank too) */
-const MOST_BLANK = 30;
-const TALLEST = 80;
 /** the fewest things to ask each about */
 const FEWEST_CHAT = 3;
 /** the most frames waited for replies that come late */
 const LATE_MOST = 900;
+/** the frames the talk's camera is given to fly to him, and back */
+const FLOWN = 90;
 
 /** A card to see: who, where, how deep the hero has fought, where Hollis's hunt stands (the pages found, and whether
  *  it's done), whether Odo's curios are sold out, and whether one on his stand was asked about. */
 interface Folk {
-  id: string; room: RoomId; face: FolkId; name: string; wave: number;
+  id: string; room: RoomId; name: string; wave: number;
   pages?: 'some' | 'all'; done?: boolean; soldOut?: boolean; curio?: boolean;
 }
 
 const FOLK: readonly Folk[] = [
-  { id: 'scholar', room: 'library', face: 'scholar', name: 'hollis-no-quest-yet', wave: 0 },
-  { id: 'scholar', room: 'library', face: 'scholar', name: 'hollis-quest', wave: 12 },
-  { id: 'scholar', room: 'library', face: 'scholar', name: 'hollis-under-way', wave: 12, pages: 'some' },
-  { id: 'scholar', room: 'library', face: 'scholar', name: 'hollis-hand-in', wave: 12, pages: 'all' },
-  { id: 'scholar', room: 'library', face: 'scholar', name: 'hollis-done', wave: 12, pages: 'all', done: true },
-  { id: 'keeper', room: 'tavern', face: 'bertram', name: 'bertram', wave: 12 },
-  { id: 'shopCounter', room: 'merchant', face: 'odo', name: 'odo', wave: 12 },
-  { id: 'shopCounter', room: 'merchant', face: 'odo', name: 'odo-asked-of-a-curio', wave: 12, curio: true },
-  { id: 'shopCounter', room: 'merchant', face: 'odo', name: 'odo-sold-out', wave: 12, soldOut: true },
+  { id: 'scholar', room: 'library', name: 'hollis-no-quest-yet', wave: 0 },
+  { id: 'scholar', room: 'library', name: 'hollis-quest', wave: 12 },
+  { id: 'scholar', room: 'library', name: 'hollis-under-way', wave: 12, pages: 'some' },
+  { id: 'scholar', room: 'library', name: 'hollis-hand-in', wave: 12, pages: 'all' },
+  { id: 'scholar', room: 'library', name: 'hollis-done', wave: 12, pages: 'all', done: true },
+  { id: 'keeper', room: 'tavern', name: 'bertram', wave: 12 },
+  { id: 'shopCounter', room: 'merchant', name: 'odo', wave: 12 },
+  { id: 'shopCounter', room: 'merchant', name: 'odo-asked-of-a-curio', wave: 12, curio: true },
+  { id: 'shopCounter', room: 'merchant', name: 'odo-sold-out', wave: 12, soldOut: true },
 ];
 
 const says = (): string[] => [...document.querySelectorAll('#talk .tk-says p')].map((p) => p.textContent ?? '');
@@ -93,27 +88,18 @@ async function shown(lab: Lab, name: string, frames: number, touch: boolean, out
     if (touch && r.height < FINGER_PX) out.problems.push(`folktalk: ${name}'s reply "${words(b)}" is ${r.height.toFixed(0)} css px tall (a finger's ${FINGER_PX})`);
   }
   out.moments.push(await lab.screen(name));
-  for (const problem of blankProblems()) out.problems.push(`folktalk: ${name}'s ${problem}`);
+  for (const problem of apartProblems()) out.problems.push(`folktalk: ${name}'s ${problem}`);
   await asked(lab, name, out, lines);
 }
 
-/** The card's blank: bands from its top to its foot with none of his face, name, words, headings or a reply in them, and replies
- *  stretched tall. */
-function blankProblems(): string[] {
-  const card = boxOf(document.querySelector('#talk .tk-box')!);
-  const parts = [...document.querySelectorAll('#talk .tk-portrait, #talk .tk-name, #talk .tk-says p, #talk .tk-label, #talk .tk-reply')]
-    .map((e) => boxOf(e)).filter(r => r.height > 0).sort((a, b) => a.top - b.top);
-  let filled = card.top, blank = 0;
-  for (const r of parts) {
-    blank = Math.max(blank, r.top - filled);
-    filled = Math.max(filled, r.bottom);
-  }
-  blank = Math.max(blank, card.bottom - filled);
-  const tall = Math.max(0, ...replies().map((b) => boxOf(b).height));
-  const found: string[] = [];
-  if (blank > MOST_BLANK) found.push(`card has a blank band ${blank.toFixed(0)} css px tall (at most ${MOST_BLANK})`);
-  if (tall > TALLEST) found.push(`tallest reply is ${tall.toFixed(0)} css px (at most ${TALLEST})`);
-  return found;
+/** What of the screen lies over something else on it: his name, his words, a banner, a question, the order button. */
+function apartProblems(): string[] {
+  const parts = [...document.querySelectorAll('#talk :is(.tk-plate, .tk-says p, .tk-label, .tk-reply, .tk-order)')]
+    .map((element) => ({ name: element.textContent?.slice(0, 24) ?? '', at: boxOf(element) })).filter(({ at }) => at.height > 0);
+  return parts.flatMap(({ name, at: a }, i) => parts.slice(i + 1)
+    .filter(({ at: b }) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1
+      && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1)
+    .map((other) => `"${name}" lies over "${other.name}"`));
 }
 
 /** Ask a story question. Chess opens its own menu and Leave closes the card. */
@@ -142,7 +128,7 @@ async function asked(lab: Lab, name: string, out: Report & { moments: Pictured[]
   }
   if (offered() !== before.offered) out.problems.push(`folktalk: ${name}'s replies changed after asking (${offered()})`);
   if (moved > 1) out.problems.push(`folktalk: ${name}'s replies moved ${moved.toFixed(0)} css px after asking`);
-  for (const problem of blankProblems()) out.problems.push(`folktalk: ${name}'s ${problem}, asked`);
+  for (const problem of apartProblems()) out.problems.push(`folktalk: ${name}'s ${problem}, asked`);
   out.moments.push(await lab.screen(`${name}-asked`));
 }
 
@@ -200,11 +186,11 @@ export async function folkTalk(lab: Lab, options: FolkTalkOptions): Promise<Repo
       waited = 30 + await untilOffered(lab);
     }
     if (hold) hold.replaceChildren(...held);
-    // An open dialogue has priority over the lobby warmup. Measure replies before waiting for the photo.
-    await portraitWaited(lab, f.face);
+    // (the camera flown to him)
+    await lab.step(FLOWN);
     await shown(lab, f.name, waited, options.touch, out, lines);
     await lab.step(1, () => ({ keys: ['escape'] }));
-    await lab.step(10);
+    await lab.step(FLOWN);
   }
   const unlisted = Object.keys(SPEAKERS).filter((id) => !FOLK.some((f) => f.id === id));
   if (unlisted.length) out.problems.push(`folktalk: not talked to: ${unlisted.join(', ')}`);

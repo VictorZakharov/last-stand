@@ -73,7 +73,7 @@ import { clamp, damp, lerp, smooth } from '../util';
  *  turn at each bend), which its checks must catch */
 export const KEEPER_WAYS = { planned: true, stopToTurn: false };
 
-/** the keeper talked to: he holds the hero in his eye (main.ts sets it as the talk card opens and closes) */
+/** the keeper talked to: he looks into the talk's camera (main.ts sets it as the talk opens and closes) */
 export const keeperTalk = { talking: false };
 
 /** (switches for `lab tavern --canary`: his wipe reaching past the table's top, his broom's head swept 6 cm low) */
@@ -3910,7 +3910,7 @@ export function tavernKeeper(b: Build, talking: () => boolean, shelf: readonly S
     // (no time gone since he was last posed, the pose stands: the leg IK skips a frame of no time, which would leave his
     // legs in the walk cycle's own stance)
     if (!keeper || offDuty('bertram') || unposed <= 0) return;
-    if (!body.look && talking() && G.player) body.look = G.player.pos.clone().setY(G.player.pos.y + 1.55);
+    if (!body.look && talking() && G.player) body.look = G.talkEye?.clone() ?? G.player.pos.clone().setY(G.player.pos.y + 1.55);
     // (put back at his stand, on the frame after too: his legs read the jump there as a stride, one foot 70 cm off, and
     // he set off again with both 25 cm to a side of him, `--parts awry`)
     if (putBack > 0 || Math.hypot(me.x - posedAt.x, me.z - posedAt.z) > STEPPED_AWAY) keeper.placed();

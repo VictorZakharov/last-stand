@@ -613,12 +613,12 @@ function walkLoop(s: Scholar, canary: boolean): { lines: string[]; problems: str
   return { lines, problems, caught };
 }
 
-/** How far off the hero his face points (deg). */
+/** How far off the hero his face points, or while he's talked to off the talk's camera (deg). */
 export function offHero(s: Scholar): number {
   const head = s.root.getObjectByName('scholar cap')!.parent!;
   s.root.updateMatrixWorld(true);
   const from = head.getWorldPosition(new Vec3()), facing = new Vec3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(new Quat()));
-  const to = G.player.pos.clone().setY(G.player.pos.y + 1.55).sub(from).normalize();
+  const to = (G.talkEye?.clone() ?? G.player.pos.clone().setY(G.player.pos.y + 1.55)).sub(from).normalize();
   return Maths.radToDeg(facing.angleTo(to));
 }
 

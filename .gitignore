@@ -21,6 +21,9 @@ tools/foes/out/
 # the pose studio (tools/pose): its strips and films and its dev server's cache
 tools/pose/out/
 
+# the talk's stage (tools/talk): its pictures and films and its dev server's cache
+tools/talk/out/
+
 # the icons tool (tools/icons): its sheets
 tools/icons/out/
 tools/icons/__pycache__/

@@ -1,22 +1,15 @@
   <div id="talk" class="modal hidden">
     <div class="tk-shade hidden" aria-hidden="true"></div>
     <div class="tk-caption hidden"><strong>Bertram Tunwell</strong><div aria-live="polite"></div></div>
-    <div class="modal-box tk-box" role="dialog" aria-labelledby="tk-name">
-    <!-- (the card's own child: the kit places it by its parent, and in `.tk-body` it hung low, over the replies) -->
-    <button class="tk-close" aria-label="Leave">&times;</button>
-    <!-- his face beside his name and words, the replies the card's whole width under them: the card is no taller than
-         what's in it (a column for his face left a blank block beside a short talk) -->
-    <div class="tk-head">
-      <!-- his portrait: a picture of his own model (ui/guide/portraits.ts), a spinner while it comes -->
-      <div class="tk-portrait folk-face" aria-hidden="true"><canvas class="tk-photo folk-photo"></canvas><div class="tk-wait folk-wait"></div></div>
-      <div class="tk-words">
-        <div class="tk-plate"><span class="tk-name" id="tk-name"></span><span class="tk-title"></span></div>
-        <div class="tk-says" aria-live="polite"></div>
-      </div>
+    <!-- the whole screen, his room behind it (game/talkCam.ts): his name, what he says, what he offers pinned to the room,
+         what can be asked, and the one button that takes what's chosen -->
+    <div class="tk-box" role="dialog" aria-labelledby="tk-name">
+      <div class="tk-dark" aria-hidden="true"></div>
+      <div class="tk-foot"><div class="tk-dark" aria-hidden="true"></div><div class="tk-says" aria-live="polite"></div></div>
+      <div class="tk-replies"></div>
+      <div class="tk-plate"><span class="tk-name" id="tk-name"></span><span class="tk-title"></span></div>
+      <div class="tk-ask"><div class="tk-label"></div><div class="tk-chat"></div></div>
+      <div class="tk-take"></div>
+      <button class="tk-close" aria-label="Leave">&times;</button>
     </div>
-    <div class="tk-body">
-      <!-- what to do (headed by what he offers), then what can be asked about, each its own group -->
-      <div class="tk-group tk-do"><div class="tk-label"></div><div class="tk-replies"></div></div>
-      <div class="tk-group tk-ask"><div class="tk-label">Ask about</div><div class="tk-chat"></div></div>
-    </div>
-  </div></div>
+  </div>

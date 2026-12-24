@@ -1,6 +1,6 @@
 // Shared mutable game state. Systems read/write through this object instead of
 // passing long parameter lists around. Keep it flat and documented.
-import type { PerspectiveCamera, World } from './engine/api/index.ts';
+import type { PerspectiveCamera, Vec3, World } from './engine/api/index.ts';
 import type { Arena } from './world/arena';
 import type { Player } from './entities/player';
 import type { Enemy } from './entities/enemy';
@@ -16,8 +16,9 @@ export interface GameState {
   paused: boolean;
   /** the pause menu is open: solo it stops the game, in co-op the game carries on behind it */
   menuOpen: boolean;
-  /** a talk with one of the village's folk is up: his face's place in the world (m), or none (game/talkCam.ts) */
-  talkFace: { x: number; y: number; z: number } | null;
+  /** where the camera of a talk with one of the village's folk stands (world m), which he looks into, or none
+   *  (game/talkCam.ts) */
+  talkEye: Vec3 | null;
   mode: 'menu' | 'run';
 
   // three.js core (set by core/renderer)
@@ -49,7 +50,7 @@ export const G = {
   menuOpen: false,
 
   mode: 'menu',
-  talkFace: null,
+  talkEye: null,
   enemies: [],
   players: [],
   projectiles: [],

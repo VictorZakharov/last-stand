@@ -1,11 +1,11 @@
-// Talking to the village's folk (`#talk`, opened by using one: data/talk.ts has what each says): a card at the foot of
-// the screen, his portrait and name plate beside what he says and the replies to pick, all shown together as the card
-// opens, after a skippable greeting on a hero's first talk with Bertram. Each reply is a
-// button: a click, a tap, its number's key, or the arrows and Enter; what's got first, then what can be asked about
-// (`.tk-chat`), under it. A reply leads on to what he says next, or ends the talk; the × and Escape (main.ts) end it too. What was heard, and how many times they've
-// talked, is kept in the hero's profile (`Profile.talk`).
+// Talking to the village's folk (`#talk`, opened by using one: data/talk.ts has what each says): the camera flown to him
+// at his work (game/talkCam.ts), what he says, what he offers and what can be asked over the room, all there as the talk
+// opens, after a skippable greeting on a hero's first talk with Bertram. Each reply is a button: a click, a tap, its
+// number's key, or the arrows and Enter. An offer is a banner over what it is in the room: the pointer or the keys on it
+// choose it and a click takes it; a finger chooses it with a tap, and the order button takes it. A reply leads on to
+// what he says next, or ends the talk; the × and Escape (main.ts) end it too. What was heard, and how many times
+// they've talked, is kept in the hero's profile (`Profile.talk`).
 import { discovered } from '../../../game/discovered';
-import { scrollToTop } from '../../kit/drawn';
 import { PLAYERS, villagerFor, offDuty } from '../../../chess/villagers';
 import { requestGame } from '../chess/visit';
 import { banner } from '../../hud';
@@ -24,12 +24,15 @@ import { keeperTalk } from '../../../world/tavernKeeper';
 import { welcomeKeeper } from './keeperWelcome';
 import { closedFrom, villageObject } from '../../../game/village';
 import { screen } from '../../screenKit';
+import { lightReply, repliesAt, writeLines, writeReplies, writeSpeaker } from './talkCard';
+import { TOUCH } from '../../controlsSheet';
+import { reducedMotion } from '../../kit/motion';
+import { talkMugs, type TalkMugs } from '../../../world/talkMugs';
 import { dialog } from '../../dialogs';
 import { villageUse } from '../../../game/villageUses';
-import { talkAt } from '../../../game/talkCam';
+import { frameTalk, leaveView, talkLeft } from '../../../game/talkCam';
 import { showVillageCard } from '../../villageCard';
 import { openPanels } from '../../menus';
-import { FolkFace } from '../../folkFace';
 import { acceptQuest, claimReward, questAvailable, questCount, questDone, questFound, questNeed, questStarted } from '../../../game/hollisQuest';
 import { challengeRewardDone, challengeRewardReady, challengesCleared, challengesNeed } from '../../../game/challengeReward';
 import { prepareLedgerScore } from '../../../core/ledgerScore';
@@ -55,6 +58,8 @@ let curioAsked: { spot: number; id: DecorId } | null = null;
 let context: TalkContext | null = null;
 /** what this hero has heard of the speaker's talk, as kept in his profile */
 let memory: NonNullable<typeof G.profile.talk>[string] | null = null;
+/** the brews stood on the bar while Bertram's talked to */
+let mugs: TalkMugs | null = null;
 let node = '';
 /** the node's replies offered now, and which has the keys' focus */
 let replies: TalkReply[] = [];
@@ -64,14 +69,18 @@ let changed: (on: boolean, id: string) => void = () => undefined;
 /** told as he says something (the speaker's model nods to it) */
 let spoke: () => void = () => undefined;
 
-/** The card's handlers bound: `onChange` told as a talk opens and ends, `onLine` as he says something. */
+/** The screen's handlers bound: `onChange` told as a talk opens and ends, `onLine` as he says something. */
 function initTalk(onChange: (on: boolean, id: string) => void, onLine: () => void = () => undefined): void {
   changed = onChange;
   spoke = onLine;
-  const list = $('#talk .tk-body');
+  const list = $('#talk .tk-box');
   list.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-reply]');
-    if (b) pick(Number(b.dataset.reply));
+    const order = (e.target as HTMLElement).closest<HTMLButtonElement>('.tk-order');
+    if (order) pick(Number(order.dataset.takes));
+    // (a finger has no hover to choose by: its tap on a banner does, and the order button takes it)
+    else if (b?.dataset.offer && TOUCH() && !b.classList.contains('chosen')) { sfx.click(); setFocus(Number(b.dataset.reply)); }
+    else if (b) pick(Number(b.dataset.reply));
   });
   list.addEventListener('pointerover', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-reply]');
@@ -84,7 +93,7 @@ function initTalk(onChange: (on: boolean, id: string) => void, onLine: () => voi
 export const talkOpen = (): boolean => idOpen('talk');
 /** The choices are live after the first greeting, or immediately on a return. */
 export const talkAnswerable = (): boolean => talkOpen() && !welcome;
-/** The replies the card offers now, in its buttons' order (a harness reads it: `lab talkthreads`). */
+/** The replies offered now, in its buttons' order (a harness reads it: `lab talkthreads`). */
 export const talkOffered = (): readonly TalkReply[] => replies;
 /** The node the talk is at (a harness reads it). */
 export const talkNode = (): string => node;
@@ -131,13 +140,14 @@ export function openTalk(id: string, replayGift?: () => void): void {
     saveProfile(G.profile);
   }
   const card = $('#talk');
-  $('.tk-name', card).textContent = speaker.name;
-  $('.tk-title', card).textContent = speaker.title;
-  $('.tk-ask .tk-label', card).textContent = id === 'scholar' ? 'Ask Hollis' : 'Ask about';
-  face().show(speaker.portrait ?? null);
+  writeSpeaker(card, speaker.name, speaker.title, speaker.askLabel);
   showId('talk', true);
   changed(true, speaker.id);
-  if (id === 'keeper' && context.first) welcome = welcomeKeeper($('.tk-caption div', card));
+  if (id === 'keeper' && context.first) {
+    const him = villageObject(id);
+    if (him) leaveView(him);
+    welcome = welcomeKeeper($('.tk-caption div', card));
+  }
   if (welcome) {
     node = 'welcome';
     replies = [];
@@ -145,10 +155,15 @@ export function openTalk(id: string, replayGift?: () => void): void {
   } else startTalk();
 }
 
-function startTalk(): void {
+/** His talk begun, the camera flown to him, or there at once from the welcome's last shot (`cut`). */
+function startTalk(cut = false): void {
   if (!speaker || !context) return;
   go(speaker.start(context));
-  talkAt(villageObject(speaker.id) ?? null);
+  frameTalk(villageObject(speaker.id) ?? null, cut);
+  const bar = speaker.id === 'keeper' && G.arena.room === 'tavern' ? G.arena.rooms?.tavern : null;
+  if (!bar) return;
+  mugs?.clear();
+  mugs = talkMugs(bar.group, cut || reducedMotion());
 }
 
 function showWelcome(on: boolean): void {
@@ -162,18 +177,17 @@ function finishWelcome(leaving = false): void {
   welcome.end();
   welcome = null;
   showWelcome(false);
-  if (!leaving) startTalk();
+  if (!leaving) startTalk(true);
 }
 
 function frame(): void {
+  mugs?.step(G.dt);
+  if (mugs?.done) mugs = null;
+  if (talkLeft()) closeTalk();
   if (!welcome) return;
   if (G.mode !== 'menu' || G.arena.room !== 'tavern') closeTalk();
   else if (welcome.done()) finishWelcome();
 }
-
-/** his portrait in the oval (ui/folkFace.ts): the picture of his model, a spinner while it comes */
-let faceOf: FolkFace | null = null;
-const face = (): FolkFace => (faceOf ??= new FolkFace($('#talk .tk-portrait')));
 
 /** The talk ended. */
 export function closeTalk(): void {
@@ -184,8 +198,8 @@ export function closeTalk(): void {
   hush('talk');
   speaker = null;
   scholarTalk.offer = false;
-  face().show(null);
-  talkAt(null);
+  frameTalk(null);
+  mugs?.away();
   context = null;
   memory = null;
   replay = undefined;
@@ -217,23 +231,10 @@ function go(to: string): void {
   const lines = (before && n.again ? n.again : n.says).map((s) => said(s, context!));
   const take = n.takes?.[nextTake(memory, to, n.takes.length)];
   if (take) lines.unshift(take[1]);
-  // (what he gives comes before what can be asked about, as they're drawn: the chat's replies go in a list of their own
-  // under the rest, so numbered in node order a card read 1, 5, 6 over 2, 3, 4, and the keys' focus, counted among
-  // the buttons as drawn, lit the wrong one: a stable sort puts the numbers, the keys and the buttons in one order)
-  replies = n.replies.filter((r) => !r.when || r.when(context!)).sort((a, b) => Number(!!a.chat) - Number(!!b.chat));
-  if (replay) replies = replies.filter(r => r.act === 'challengeReward');
-  // (a way out always ends the list, in the row of what can be asked: the × and Esc were the only ones)
-  replies.push({ text: 'Leave', to: null, chat: true, leave: true });
+  replies = repliesAt(n, context).filter((r) => !replay || r.act === 'challengeReward' || r.leave);
   if (!before) memory.heard.push(to);
   if (!replay && (!before || take)) saveProfile(G.profile);
-  const says = $('#talk .tk-says');
-  says.replaceChildren(...lines.map((line) => {
-    const p = document.createElement('p');
-    p.textContent = line;
-    return p;
-  }));
-  says.scrollTop = 0;
-  scrollToTop(says);
+  writeLines($('#talk'), lines, n.fact ? said(n.fact, context) : null, n.tally?.(context) ?? null);
   offer();
   spoke();
   if (speaker.id === 'scholar') speak('talk', reply(to, context));
@@ -242,57 +243,34 @@ function go(to: string): void {
   else hush('talk');
 }
 
-/** The replies laid out as buttons, each with its number's key; one with a note under its name, three to a row; what
- *  can be asked about in its own list under the rest. */
+/** The replies laid out (talkCard.ts), the first in the keys' focus. A question answered before is shown so, but not a
+ *  story with another part to tell, nor the way back to his hub. */
 function offer(): void {
   if (!context) return;
-  const list = $('#talk .tk-replies');
-  const chat = $('#talk .tk-chat');
-  list.innerHTML = '';
-  chat.innerHTML = '';
-  // (what to do and what can be asked, each under a heading of its own, a group with nothing in it gone)
-  const doing = replies.some((r) => !r.chat);
-  $('#talk .tk-do').classList.toggle('hidden', !doing);
-  $('#talk .tk-do .tk-label').textContent = node === 'chess' ? 'Chess' : speaker?.doLabel ?? '';
-  list.classList.toggle('choices', replies.some((r) => r.note));
-  const span = (name: string, words: string): HTMLSpanElement => {
-    const e = document.createElement('span');
-    e.className = name;
-    e.textContent = words;
-    return e;
-  };
   if (replies.some(r => r.act === 'challengeReward')) prepareLedgerScore();
-  replies.forEach((r, i) => {
-    const b = document.createElement('button');
-    b.className = 'tk-reply';
-    b.dataset.reply = String(i);
-    b.classList.toggle('quest', !!r.quest);
-    b.classList.toggle('choice', !!r.note);
-    b.classList.toggle('main', !!r.main);
-    b.classList.toggle('leave', !!r.leave);
-    b.classList.toggle('chat', !!r.chat);
-    const takes = r.chat && r.to ? speaker?.nodes[r.to]?.takes : undefined;
-    const next = r.to ? memory?.next?.[r.to] : undefined;
+  const known = context;
+  const shown = replies.map((reply) => {
+    const takes = reply.chat && reply.to ? speaker?.nodes[reply.to]?.takes : undefined;
+    const next = reply.to ? memory?.next?.[reply.to] : undefined;
     const prompt = takes && next !== undefined ? takes[(next || takes.length) - 1]?.[2] : undefined;
-    const text = span('tx', r.note ? '' : prompt ?? said(r.text, context!));
-    if (r.note) text.append(span('nm', said(r.text, context!)), span('note', said(r.note!, context!)));
-    b.append(span('k', String(i + 1)), text);
-    (r.chat ? chat : list).append(b);
+    const heard = !!reply.chat && !!reply.to && !takes && reply.to !== 'hub' && known.heard(reply.to);
+    return { reply, prompt, heard };
   });
+  writeReplies($('#talk'), shown, known);
   setFocus(0);
 }
 
 /** The keys' focus on reply `i`, shown as a hover is. */
 function setFocus(i: number): void {
   focus = i;
-  document.querySelectorAll<HTMLElement>('#talk .tk-reply').forEach((b, j) => b.classList.toggle('focus', j === i));
+  lightReply($('#talk'), i);
 }
 
 function pick(i: number): void {
   const r = replies[i];
   if (!r) return;
   sfx.click();
-  // (the key handed over: the card closed and the key's scene played, once for the player: game/keyScene.ts)
+  // (the key handed over: the talk closed and the key's scene played, once for the player: game/keyScene.ts)
   if (r.act === 'trials' && keySceneWanted()) {
     closeTalk();
     if (playKeyScene()) return;
