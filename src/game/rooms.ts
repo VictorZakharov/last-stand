@@ -464,6 +464,16 @@ export function leaveRoom(quiet = false, giveBackZoom = !quiet): void {
   // (a room reached from another goes back into it by its way out, as its owner has it: never out to the village)
   const back = HOUSES[id].from ? backs[id] : undefined;
   if (back && !quiet) { back(); return; }
+  const { from, back: outAt } = HOUSES[id];
+  if (from && outAt && !quiet) {
+    // (that room was kept while he was in this one, `keptHeld` in roomsAhead.ts: shown at once)
+    withRoom(from, () => {
+      if (roomHere() !== id) return;
+      goIntoRoom(from);
+      placeHero(outAt);
+    });
+    return;
+  }
   visitHome('');
   G.arena.showRoom(null);
   emit('roomLeft', id, quiet);

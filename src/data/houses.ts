@@ -52,6 +52,9 @@ export interface House {
   /** the room it's reached from, never from the village: it has no door, and its way out is back into that room (the
    *  Guardian's Deep, from the stone chamber: game/trialRise.ts) */
   from?: RoomId;
+  /** where he stands and faces in the room it's reached `from` as he leaves it (that room's frame): its way out then takes
+   *  him there itself, with no owner to do it (`backFrom` in game/rooms.ts) */
+  back?: { x: number; z: number; facing: number };
   /** built only as it's first needed (`Arena.buildRoom`), not at boot: what few visits see (the Guardian's Deep) */
   later?: true;
   /** its own music, played alone inside (`DOOR` in data/music.ts): the village's paused at the door and resumed from

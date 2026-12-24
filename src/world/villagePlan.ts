@@ -7,6 +7,7 @@ import {
   type Cottage, type Spot,
 } from '../data/village';
 import { BIOME_IDS, type BiomeId } from '../data/biomes';
+import { VILLAGE_ARCH } from '../data/castle';
 import { BACK_GROUND, BACK_WAYS } from '../data/sunkenTrials';
 import { mulberry } from '../util';
 
@@ -190,6 +191,8 @@ export function builtAt(x: number, z: number, pad = 0): boolean {
   if (Math.hypot(x - CAMPFIRE[0], z - CAMPFIRE[1]) < 3.8 + pad) return true;
   if (Math.hypot(x - NOTICE.x, z - NOTICE.z) < 1.6 + pad) return true;
   if (Math.hypot(x - RACK.x, z - RACK.z) < 2.4 + pad) return true;
+  // (the arch up to the castle, data/places/castle.ts: temporary)
+  if (Math.hypot(x - VILLAGE_ARCH.x, z - VILLAGE_ARCH.z) < 2.4 + pad) return true;
   // (the old ruins behind the hall, its sunken stair, and the ways round either side of the hall to them: from
   // Kenneth, "make sure accesible from both sides", where three trees stood in the east way, data/trials.ts)
   const ground = BACK_GROUND, ways = BACK_WAYS, within = (v: number, lo: number, hi: number) => v > lo - pad && v < hi + pad;

@@ -1,0 +1,65 @@
+// The ward's day (data/castle.ts): its folk about their rounds (company.ts), two recruits sparring on the sand (spar.ts),
+// the horses looking out of their stalls and the birds that come and go.
+import { Node } from '../../engine/api/index.ts';
+import { CASTLE_FOLK, CASTLE_HANDS } from '../../data/castle';
+import { keepApart } from '../rooms';
+import { equip } from './acts';
+import { buildBirds } from './birds';
+import { Company, type Built, type Seating } from './company';
+import { folkSteps, type Body } from './folk';
+import { buildHorses } from './horse';
+import { Sparring } from './spar';
+import type { Side } from './ward';
+
+/** What the ward's day gives the room. */
+export interface CastleLife {
+  update(dt: number, t: number): void;
+  seatFolk(): Seating;
+  /** the guards on a wall that's cut away left out with it */
+  showWalls(shown: Record<Side, boolean>): void;
+}
+
+/** The life of the ward built into `group`. */
+export function castleLife(built: Built): CastleLife {
+  const beasts = new Node();
+  beasts.name = 'castle beasts';
+  built.group.add(beasts);
+  const horses = buildHorses(beasts);
+  const birds = buildBirds(beasts);
+  keepApart(beasts);
+  const company = new Company(built);
+  let shown: Record<Side, boolean> | null = null;
+  let sparring: Sparring | null = null;
+  const showGuards = (): void => {
+    for (const { root } of company.raised) root.visible = !shown || shown[root.position.x < 0 ? 'west' : 'east'];
+  };
+
+  function* seatFolk(): Seating {
+    const pair: Body[] = [];
+    for (let k = 0; k < 2; k++) {
+      const body = yield* folkSteps('recruit');
+      body.root.name = 'castle recruit';
+      equip('recruit', body, built.mats);
+      pair.push(body);
+      yield;
+    }
+    for (const body of pair) company.joins(body);
+    sparring = new Sparring(pair);
+    yield* company.seating(CASTLE_HANDS, CASTLE_FOLK);
+    showGuards();
+  }
+
+  return {
+    seatFolk,
+    showWalls(now) {
+      shown = now;
+      showGuards();
+    },
+    update(dt, t) {
+      const hero = company.update(dt, t, birds.needle);
+      for (const horse of horses) horse.update(dt, t, hero);
+      birds.update(dt, t, hero);
+      sparring?.update(dt, t);
+    },
+  };
+}

@@ -153,7 +153,7 @@ export function lieBook(shelving: Shelving, frame: Node, x: number, y: number, z
 
 /** A shelf's books from `from` to `to` along it (the case's frame, its shelf's top at `y`, `space` m clear over it):
  *  rows standing, now and then one leaning on the last, a stack laid flat, a gap, or a jar. */
-export function shelfOfBooks(g: Node, M: Mats, shelving: Shelving, frame: Node, from: number, to: number,
+export function shelfOfBooks(g: Node, M: Pick<Mats, 'oak'>, shelving: Shelving, frame: Node, from: number, to: number,
   y: number, space: number, rng: () => number): void {
   let at = from;
   while (at < to - 0.05) {

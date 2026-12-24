@@ -5,6 +5,7 @@ import {
   CAMPFIRE, COTTAGES, ENTRANCES, GAP_HALF, HALL, NOTICE, portalPlace, RACK, TERRACE, YARD, YARD_DUMMIES,
   yardToWorld, type Spot,
 } from '../data/village';
+import { VILLAGE_ARCH } from '../data/castle';
 import { YARD_DRESSING } from '../data/yardDressing';
 import { grown } from '../data/villageGrown';
 import type { BiomeId } from '../data/biomes';
@@ -128,6 +129,10 @@ export function buildVillageMeadowMask(trees: readonly TreeSpot[]): MeadowMask {
   mask.clearCircle(CAMPFIRE[0], CAMPFIRE[1], CAMPFIRE_BARE + 0.57, 0.71);
   mask.clearCircle(CAMPFIRE[0], CAMPFIRE[1], CAMPFIRE_BARE + 0.26, 0.51);
   mask.clearCircle(NOTICE.x, NOTICE.z, 1.3, 0.4);
+  // (the ground before the castle's arch trodden, its foot bare)
+  const { x: archX, z: archZ, facing } = VILLAGE_ARCH;
+  mask.clearCircle(archX, archZ, 1.7, 0.3);
+  mask.clearCircle(archX + Math.sin(facing) * 1.5, archZ + Math.cos(facing) * 1.5, 1.4, 0.45);
   for (const [x0, z0, x1, z1, keep] of RUINS_BARE) mask.clearRect(x0, z0, x1, z1, keep, 0);
   for (const way of BACK_PATHS) for (const [x, z] of alongPath(way, 0.5)) mask.clearCircle(x, z, 0.75, 0.3);
   const [hx0, hz0, hx1, hz1] = stairHole();

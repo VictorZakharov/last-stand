@@ -1,0 +1,48 @@
+// The folk's hands on fewer triangles: a hand is sculpted for a hero's, seen close through his own eyes, 12,500
+// triangles of it, and twenty folk's were half of all the castle drew. Each hand's shape is thinned once, its vertices
+// kept as they are, and shared by every hand of that side.
+import { Attribute, Geometry, Mesh, type Node } from '../../engine/api/index.ts';
+import { simplifiedIndex, type Simplifier } from '../../entities/models/simplifyIndex';
+
+/** the share of a hand's triangles kept, and how far off its surface they may lie (m) */
+const DETAIL = { share: 0.22, error: 0.0012, sloppy: 0.004 };
+/** a shape under this many triangles is left whole */
+const WORTH = 400;
+
+let simplifier: Simplifier | null = null;
+/** The simplifier, fetched once: waited for before `lighten`. */
+export async function readyLighter(): Promise<void> {
+  if (simplifier) return;
+  const { MeshoptSimplifier } = await import('meshoptimizer/simplifier');
+  await MeshoptSimplifier.ready;
+  simplifier = MeshoptSimplifier;
+}
+
+const thinned = new WeakMap<Geometry, Geometry>();
+
+/** `geometry` on fewer triangles, or itself where few enough would be saved. */
+function thin(geometry: Geometry): Geometry {
+  const made = thinned.get(geometry);
+  if (made) return made;
+  const { index, attributes } = geometry;
+  let light = geometry;
+  if (simplifier && index && index.count / 3 >= WORTH) {
+    const fewer = simplifiedIndex(simplifier, new Uint32Array(index.array), new Float32Array(attributes.position.array), DETAIL);
+    if (fewer) {
+      light = new Geometry();
+      for (const [name, attribute] of Object.entries(attributes)) light.setAttribute(name, attribute);
+      light.setIndex(new Attribute(fewer, 1));
+      light.userData.shared = true;
+    }
+  }
+  thinned.set(geometry, light);
+  return light;
+}
+
+/** Every mesh under `hand` drawn on fewer triangles. */
+export function lighten(hand: Node): void {
+  hand.traverse((node) => {
+    const mesh = node as Mesh;
+    if (mesh.isMesh) mesh.geometry = thin(mesh.geometry);
+  });
+}
