@@ -7,12 +7,13 @@
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
-import { pointerLocked } from '../../../src/core/input';
+import { cursorRay, input, pointerLocked } from '../../../src/core/input';
 import { viewMode, viewSettled } from '../../../src/core/renderer';
 import { groundHeight } from '../../../src/world/ground';
 import { villageObject } from '../../../src/game/village';
-import type { Seat } from '../../../src/world/seats';
-import { satWhole, startOff } from './sit';
+import { SIT_REACH, seatPointed, type Seat } from '../../../src/world/seats';
+import { dialogOpen } from '../../../src/ui/dialogs';
+import { pointsFrom, satWhole } from './sit';
 import { viewBy } from './villageHallCull';
 import type { LightsChecked } from './villageLights';
 
@@ -61,9 +62,27 @@ const logSight = (log: Seat): Vec3 => {
   return new Vec3(x, groundHeight(x, z) + log.sit * 0.8, z);
 };
 
+/** What may keep a seat from being pointed at, as the game stands: said when the log isn't outlined. */
+function whatKeepsItOff(log: Seat): string {
+  const me = G.player;
+  const ray = cursorRay();
+  const met = ray && seatPointed(ray, G.arena.seats, me.pos, SIT_REACH);
+  const ahead = G.camera.getWorldDirection(new Vec3());
+  const toLog = logSight(log).sub(G.camera.position).normalize();
+  return [
+    `the crosshair ${(ahead.angleTo(toLog) * 180 / Math.PI).toFixed(1)}° off the log`,
+    `${Math.hypot(me.pos.x - (log.ax + log.bx) / 2, me.pos.z - (log.az + log.bz) / 2).toFixed(2)} m from it`,
+    ray ? `its ray on ${met ? met.seat === log ? 'the log' : 'another seat' : 'no seat'}` : 'no ray of the cursor',
+    ...(G.menuOpen ? ['the menu open'] : []), ...(dialogOpen() ? ['a dialog open'] : []),
+    ...(me.idle ? ['he is held idle'] : []), ...(me.out ? ['he is out'] : []),
+    ...(me.sitting.under ? ['a sit under way'] : []), ...(input.touchMode ? ['touch mode'] : []),
+    ...(G.mode === 'run' ? [`a run, ${G.run?.phase}`] : []), `the view ${viewMode()}`,
+  ].join(', ');
+}
+
 /** Through the eyes off the log, the crosshair on it: outlined, E, sat, a step, up. */
 async function sitThroughEyes(lab: Lab, log: Seat): Promise<FromEyes> {
-  const { at, facing } = startOff(log);
+  const { at, facing } = pointsFrom(log);
   G.player.sitting.clear();
   G.player.walkTo = null;
   G.player.place(new Vec3(at[0], groundHeight(at[0], at[1]), at[1]), facing);
@@ -75,6 +94,7 @@ async function sitThroughEyes(lab: Lab, log: Seat): Promise<FromEyes> {
   const sight = logSight(log);
   await lab.step(LOOKING, () => ({ sight }));
   const outlined = G.player.sitting.pointed;
+  const keptOff = outlined ? '' : ` (${whatKeepsItOff(log)})`;
   const moments = [await lab.screen('through the eyes, the crosshair on the log', [outlined ? 'outlined: E Sit' : 'not outlined'])];
   await lab.press('KeyE');
   let sat = false;
@@ -87,7 +107,8 @@ async function sitThroughEyes(lab: Lab, log: Seat): Promise<FromEyes> {
   await lab.step(STEP, () => ({ keys: ['w'] }));
   await lab.until(() => !G.player.sitting.under && viewMode() === 'first' && viewSettled(), UP_BY, 'up and through the eyes');
   const backInEyes = !G.player.sitting.under && viewMode() === 'first';
-  const line = `through the eyes, the crosshair on the log: ${outlined ? 'outlined' : 'not outlined'}, E ${sat ? 'sat him' : 'never sat him'}`
+  const line = `through the eyes, the crosshair on the log: ${outlined ? 'outlined' : `not outlined${keptOff}`}, `
+    + `E ${sat ? 'sat him' : 'never sat him'}`
     + `${sat ? `, shown ${satIn} sat` : ''}; a step: ${backInEyes ? 'up, through the eyes again' : 'not back in the eyes'}`;
   return { line, outlined, sat, satIn, backInEyes, moments };
 }

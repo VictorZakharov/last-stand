@@ -1,5 +1,5 @@
 // `npm run lab -- masonry`: its command line (help, options) and its work on a side (node/commands/AGENTS.md).
-import { asText, picturePairs, problemsIn, textWithMoments } from '../commandKit.mjs';
+import { asText, picturePairs, problemsIn, textWithPictureFiles } from '../commandKit.mjs';
 import { COMMON_OPTIONS } from '../optionKit.mjs';
 
 /** `lab masonry`, as the command line reads it and each side runs it (node/commands/AGENTS.md). */
@@ -22,7 +22,7 @@ export default {
     return side.command('masonryLaid', { canary: Boolean(options.canary) });
   },
   finish(results, options, session) {
-    return textWithMoments(results, session.outFor('masonry'), session.browser);
+    return textWithPictureFiles(results, session.outFor('masonry'));
   },
   textOf: asText,
   problemsOf: problemsIn,

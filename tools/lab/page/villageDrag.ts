@@ -4,8 +4,8 @@
 // dragged onto its slot and goes on, and no drag's picture is left on the screen after either. The kit plays HTML's
 // drag and drop from the pointer's own events (`src/ui/kit/forward.ts`), and it told a drop with the data of a drag
 // it had already let go: the drop threw, nothing landed and the picture stayed. `canary` lets the worn item go on
-// its own slot, which must be read as still worn.
-import { boxOf, middleOf } from './lab';
+// its own slot, which must be read as still worn, and holds every frame of its swaps, each read as past its limit.
+import { middleOf } from './lab';
 import type { Lab, PagePoint } from './lab';
 import { G } from '../../../src/state';
 import { input, overPanels } from '../../../src/core/input';
@@ -20,20 +20,19 @@ import { openPanels, renderMenu } from '../../../src/ui/menus';
 import { clearGround, dropPreview, groundDrops } from '../../../src/game/groundItems';
 import { drawFrame, pixelLight, type Canvas } from './light';
 import { LAYERS, layer } from '../../../src/ui/kit/panelLayers';
-import { lastFrameParts } from '../../../src/perf/frameParts';
 import { perfClock } from '../../../src/ui/perfHud';
-import { kitSent, panelsRemoved } from '../../../src/ui/kit/kitCounts';
 import { picturesLoaded } from '../../../src/ui/kit/svgArt';
 import { PIPELINES } from '../../../src/engine/pipelinesAside';
 import { viewBy } from './villageHallCull';
+import {
+  CELL_LEAST_PX, cellsInOrder, dragged, FRAME_MOST_MS, leastSlowest, MADE_AGAIN, overEveryTime, PANELS_MOST, PULL,
+  realNow, rightClicked, timedSaid, timeFrames, type DropTimed,
+} from './villageDragTimed';
 import type { LightsChecked } from './villageLights';
 import type { Slot } from '../../../src/types';
 
 /** the frames the panels are given to show the filled stash before a drag */
 const SETTLE = 12;
-/** how far the mouse moves off its press before the drag's way to its target (css px): past the kit's threshold */
-const PULL = 14;
-
 /** how many items the inventory holds while it's dragged in: a player's late in a save (54 of 60 in the report,
  *  when the stash was one store), with a slot free for the worn item taken off (a full inventory takes nothing) */
 const STASH_HELD = 39;
@@ -48,69 +47,6 @@ function fillStash(): Set<string> {
     added.add(item.id);
   }
   return added;
-}
-
-/** the frames timed after a drop, and the most the slowest of them may take (ms): a hitch a player sees. With 54
- *  items held it was 24 to 28 on this PC, 13 to 17 of it the kit making every cell's panel again as the stash's list
- *  of cells changed; with the cells' panels kept (`followKeyed` in ui/kit/sheet.ts) it's 17 to 19 */
-const FRAMES_AFTER = 8;
-const FRAME_MOST_MS = 30;
-/** the most panels a swap may take away and make again: only the item moving in or out of the stash and the changed
- *  equipment slot's icon (5 to 9 as it stands; with `#equip` and `.sitem.up` marks rebuilt, 44 to 61; with the whole
- *  stash rebuilt, 378) */
-const PANELS_MOST = 30;
-/** the least a part of a frame takes to be named (ms) */
-const PART_NAMED_MS = 1;
-
-const realNow = (): number => window.__labClock.realNow();
-
-/** the least width and height (css px) a stash cell may be drawn at: read off an unlaid `#inventory` (e.g.
- *  `.menu-right` starting `display: none` on a sideways phone), cells past #0 collapsed to 0 px (2 px with their
- *  border) when `widthReads.ts` skipped first-layout wakeups */
-const CELL_LEAST_PX = 16;
-
-/** A drop as it was timed: the drop's own work (the page's handlers, in the mouse's release), the slowest of the
- *  frames after it and that frame's parts. */
-interface DropTimed {
-  drop: number;
-  slowest: number;
-  parts: string;
-  /** the panels the kit took away for it, and how many times it sent the engine anything (a panel made, a style, a
-   *  look, a picture, a move) */
-  removed: number;
-  sent: number;
-  /** the stash's cells read as drawn, how many stand before the cell before them, and how many are collapsed */
-  cells: number;
-  outOfOrder: number;
-  collapsed: number;
-}
-
-/** The stash's cells as drawn against their order on the page: how many were read, how many stand before the
- *  one before them (row by row, left to right), and how many are drawn narrower or shorter than `CELL_LEAST_PX`. The
- *  kit keeps a cell's panel as the list changes and moves it to its new place: one left where it was shows an item in
- *  another's cell, and one settled off an unlaid `#inventory` collapses to its border alone. */
-function cellsInOrder(): { cells: number; outOfOrder: number; collapsed: number } {
-  const cells = [...document.querySelectorAll('#inventory > .sitem')];
-  let outOfOrder = 0;
-  let collapsed = 0;
-  let last = { x: -Infinity, y: -Infinity };
-  for (const cell of cells) {
-    const box = boxOf(cell);
-    if (box.width < CELL_LEAST_PX || box.height < CELL_LEAST_PX) collapsed++;
-    const at = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-    const below = at.y > last.y + 1;
-    const beside = Math.abs(at.y - last.y) <= 1 && at.x > last.x;
-    if (!below && !beside) outOfOrder++;
-    last = at;
-  }
-  return { cells: cells.length, outOfOrder, collapsed };
-}
-
-/** What a drop took, said in a few words. */
-function timedSaid(timed: DropTimed): string {
-  return `its drop ${timed.drop.toFixed(1)} ms, the slowest frame after ${timed.slowest.toFixed(1)} ms (${timed.parts}); `
-    + `${timed.removed} panels taken away, ${timed.sent} sent to the engine; ${timed.outOfOrder} of the stash's `
-    + `${timed.cells} cells out of their order, ${timed.collapsed} collapsed`;
 }
 
 /** The first slot the hero wears something in. */
@@ -130,72 +66,6 @@ function part(selector: string): HTMLElement {
 /** The pictures of drags on the screen now: none once a drag is over. */
 function dragPictures(): number {
   return layer(LAYERS.drag).inside.length;
-}
-
-/** Time `FRAMES_AFTER` frames after an action (or idle), returning the slowest frame and its named parts, plus the
- *  median frame time. */
-async function timeFrames(lab: Lab): Promise<{ median: number; slowest: number; parts: string }> {
-  const times: number[] = [];
-  let slowest = 0;
-  let parts = '';
-  for (let frame = 0; frame < FRAMES_AFTER; frame++) {
-    const began = realNow();
-    await lab.step(1);
-    const took = realNow() - began;
-    times.push(took);
-    if (took > slowest) {
-      const named = lastFrameParts().filter((part) => part.ms >= PART_NAMED_MS);
-      slowest = took;
-      parts = `frame ${frame + 1}: ${named.map((part) => `${part.name} ${part.ms.toFixed(1)}`).join(', ')}`;
-    }
-    // (the browser let go between frames, as a player's game lets it)
-    await window.__labClock.realFrame();
-  }
-  times.sort((a, b) => a - b);
-  return { median: times[Math.floor(times.length / 2)], slowest, parts };
-}
-
-/** The mouse pressed on `from`, pulled off its press and moved to `to`, and let go there, as a player drags; the
- *  drop and the frames after it timed by the browser's clock. */
-async function dragged(lab: Lab, from: PagePoint, to: PagePoint): Promise<DropTimed> {
-  await lab.mouseDown(from);
-  await lab.mouseTo({ x: from.x + PULL, y: from.y });
-  await lab.mouseTo({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
-  await lab.mouseTo(to);
-  const removedBefore = panelsRemoved();
-  const sentBefore = kitSent();
-  const released = realNow();
-  await lab.mouseUp(to);
-  const drop = realNow() - released;
-  const frames = await timeFrames(lab);
-  return {
-    drop,
-    slowest: frames.slowest,
-    parts: frames.parts,
-    removed: panelsRemoved() - removedBefore,
-    sent: kitSent() - sentBefore,
-    ...cellsInOrder(),
-  };
-}
-
-/** A real right-click at `at` (steady-state equip/unequip), timed like `dragged`. */
-async function rightClicked(lab: Lab, at: PagePoint): Promise<DropTimed> {
-  await lab.mouseTo(at);
-  const removedBefore = panelsRemoved();
-  const sentBefore = kitSent();
-  const began = realNow();
-  await lab.mouseDown(at, 'right');
-  await lab.mouseUp(at, 'right');
-  const drop = realNow() - began;
-  const frames = await timeFrames(lab);
-  return {
-    drop,
-    slowest: frames.slowest,
-    parts: frames.parts,
-    removed: panelsRemoved() - removedBefore,
-    sent: kitSent() - sentBefore,
-    ...cellsInOrder(),
-  };
 }
 
 /** A real right press at `at`, held and let go: whether the game took it as a press on the world (the button down
@@ -256,12 +126,112 @@ export async function rightClickIsPanels(lab: Lab, canary: boolean): Promise<Lig
   }
 }
 
+/** the swaps of a round, as they're said */
+const SWAPS = ['taken off', 'put on', 'right-click off', 'right-click on'] as const;
+/** how long the canary holds every frame (ms) */
+const CANARY_HOLD_MS = 40;
+
+/** A round of swaps in one slot: what it did and how each was timed (null: nothing there to swap). */
+interface SwapRound {
+  timed: Record<typeof SWAPS[number], DropTimed | null>;
+  cameOff: boolean;
+  wentOn: boolean;
+  /** the drag's pictures left on the screen after each drag */
+  leftAfterOff: number;
+  leftAfterOn: number;
+  /** the items the inventory held between the two */
+  held: number;
+}
+
+/** The first piece for `slot` in the inventory that can be dragged. */
+const storedFor = (slot: Slot): HTMLElement | null =>
+  document.querySelector<HTMLElement>(`#inventory .sitem[data-slot="${slot}"][draggable="true"]`);
+
+/** What the hero wears in `slot` taken off and put back on, by a drag and then by a right click, each timed. */
+async function swapRound(lab: Lab, slot: Slot): Promise<SwapRound> {
+  const slotAt = `.eslot[data-slot="${slot}"]`;
+  const worn = G.profile.equipped[slot];
+  const off = await dragged(lab, middleOf(part(slotAt)), middleOf(part('#inventory')));
+  // (by its id: let go on a stored piece of its slot, the two swap, that one worn in its place, since b50aba123)
+  const cameOff = G.profile.equipped[slot]?.id !== worn?.id;
+  const leftAfterOff = dragPictures();
+  const held = G.profile.inventory.length;
+  const back = storedFor(slot);
+  const on = back ? await dragged(lab, middleOf(back), middleOf(part(slotAt))) : null;
+  const nowWorn = G.profile.equipped[slot];
+  // (a two-hander dragged onto a shield-bearer puts the shield back into the stash, keeping stash.length equal)
+  const wentOn = on !== null && Boolean(nowWorn) && !G.profile.inventory.some((one) => one.id === nowWorn!.id);
+  const leftAfterOn = dragPictures();
+  // (steady-state right-click off and on: the exact action from play that dropped 144 Hz to 70–115 fps)
+  const rightOff = nowWorn ? await rightClicked(lab, middleOf(part(slotAt))) : null;
+  const rightBack = storedFor(slot);
+  const rightOn = rightBack ? await rightClicked(lab, middleOf(rightBack)) : null;
+  const timed = { 'taken off': off, 'put on': on, 'right-click off': rightOff, 'right-click on': rightOn };
+  return { timed, cameOff, wentOn, leftAfterOff, leftAfterOn, held };
+}
+
+/** The swaps made in a round, and again while one of them has held a frame past its limit every time
+ *  (`villageDragTimed.ts`). */
+async function swapRounds(lab: Lab, slot: Slot): Promise<SwapRound[]> {
+  const rounds = [await swapRound(lab, slot)];
+  const overStill = (): boolean => SWAPS.some((swap) => overEveryTime(rounds.map((round) => round.timed[swap])));
+  while (overStill() && rounds.length <= MADE_AGAIN) rounds.push(await swapRound(lab, slot));
+  return rounds;
+}
+
+/** What's wrong with one swap of the rounds made, its frames judged by the quickest making of it. */
+function swapWrong(swap: typeof SWAPS[number], rounds: readonly SwapRound[]): string[] {
+  const problems: string[] = [];
+  const makings = rounds.map((round) => round.timed[swap]);
+  const [timed] = makings;
+  if (!timed) return problems;
+  if (overEveryTime(makings)) {
+    problems.push(`an item ${swap} held a frame ${leastSlowest(makings).toFixed(1)} ms or more each of `
+      + `${makings.length} times (${timed.parts}), ${FRAME_MOST_MS} at most`);
+  }
+  if (timed.removed > PANELS_MOST) {
+    problems.push(`an item ${swap} had ${timed.removed} panels taken away and made again, `
+      + `${PANELS_MOST} at most (the stash's cells and equipment slots kept in place)`);
+  }
+  if (timed.cells < STASH_HELD || timed.outOfOrder > 0) {
+    problems.push(`an item ${swap} left ${timed.outOfOrder} of the stash's ${timed.cells} cells drawn `
+      + 'out of their order');
+  }
+  if (timed.collapsed > 0) {
+    problems.push(`an item ${swap} left ${timed.collapsed} of the stash's ${timed.cells} cells collapsed `
+      + `under ${CELL_LEAST_PX} px`);
+  }
+  return problems;
+}
+
+/** The canary: the worn item let go on its own slot must be read as still worn, and swaps with every frame held
+ *  `CANARY_HOLD_MS` as past their limit each time. */
+async function dragCanary(lab: Lab, slot: Slot, itemId: string): Promise<LightsChecked> {
+  const worn = middleOf(part(`.eslot[data-slot="${slot}"]`));
+  await dragged(lab, worn, { x: worn.x + PULL, y: worn.y });
+  const cameOff = G.profile.equipped[slot]?.id !== itemId;
+  const hold = (): void => {
+    const until = realNow() + CANARY_HOLD_MS;
+    while (realNow() < until) { /* the page held, as slow work of the game's own holds it */ }
+  };
+  lab.beforeFrame.push(hold);
+  let rounds: SwapRound[];
+  try {
+    rounds = await swapRounds(lab, slot);
+  } finally {
+    lab.beforeFrame.splice(lab.beforeFrame.indexOf(hold), 1);
+  }
+  const over = SWAPS.filter((swap) => overEveryTime(rounds.map((round) => round.timed[swap])));
+  const line = `the worn ${slot} let go on its own slot: ${cameOff ? 'came off' : 'still worn'}; every frame held `
+    + `${CANARY_HOLD_MS} ms: ${over.length} of ${SWAPS.length} swaps past their limit each of ${rounds.length} times`;
+  return { lines: [line], problems: [], caught: !cameOff && over.length === SWAPS.length, moments: [] };
+}
+
 /** What the hero wears dragged to the stash and a stash item dragged onto its slot, each landing, no picture left. */
 export async function itemsDragged(lab: Lab, canary: boolean): Promise<LightsChecked> {
   await viewBy(lab, 'top');
   const slot = wornSlot();
   const item = G.profile.equipped[slot]!;
-  const slotAt = `.eslot[data-slot="${slot}"]`;
   const filled = fillStash();
   const madeBefore = PIPELINES.made;
   openPanels('chest');
@@ -275,71 +245,31 @@ export async function itemsDragged(lab: Lab, canary: boolean): Promise<LightsChe
   const clock = perfClock.now;
   perfClock.now = realNow;
   try {
-    const opened = canary ? null : cellsInOrder();
-    const idle = canary ? null : await timeFrames(lab);
-    const worn = middleOf(part(slotAt));
-    const off = await dragged(lab, worn, canary ? { x: worn.x + PULL, y: worn.y } : middleOf(part('#inventory')));
-    // (by its id: let go on a stored piece of its slot, the two swap, that one worn in its place, since b50aba123)
-    const cameOff = G.profile.equipped[slot]?.id !== item.id;
-    const leftAfterOff = dragPictures();
-    if (canary) {
-      const line = `the worn ${slot} let go on its own slot: ${cameOff ? 'came off' : 'still worn'}`;
-      return { lines: [line], problems: [], caught: !cameOff, moments: [] };
-    }
-    const held = G.profile.inventory.length;
-    const back = document.querySelector<HTMLElement>(`#inventory .sitem[data-slot="${slot}"][draggable="true"]`);
-    let wentOn = false;
-    let on: DropTimed | null = null;
-    if (back) {
-      on = await dragged(lab, middleOf(back), middleOf(part(slotAt)));
-      const nowWorn = G.profile.equipped[slot];
-      // (a two-hander dragged onto a shield-bearer puts the shield back into the stash, keeping stash.length equal)
-      wentOn = Boolean(nowWorn) && !G.profile.inventory.some((one) => one.id === nowWorn!.id);
-    }
-    const leftAfterOn = dragPictures();
-    // (steady-state right-click off and on: the exact action from play that dropped 144 Hz to 70–115 fps)
-    const rcOff = G.profile.equipped[slot] ? await rightClicked(lab, middleOf(part(slotAt))) : null;
-    const rcBack = document.querySelector<HTMLElement>(`#inventory .sitem[data-slot="${slot}"][draggable="true"]`);
-    const rcOn = rcBack ? await rightClicked(lab, middleOf(rcBack)) : null;
+    if (canary) return await dragCanary(lab, slot, item.id);
+    const opened = cellsInOrder();
+    const idle = await timeFrames(lab);
+    const rounds = await swapRounds(lab, slot);
+    const [{ timed, cameOff, wentOn, leftAfterOff, leftAfterOn, held }] = rounds;
     const madeDragging = PIPELINES.made - madeBefore - madeOpening;
     const line = `the worn ${slot} dragged to the stash: ${cameOff ? 'came off' : 'still worn'}, `
       + `${leftAfterOff} of the drag's pictures left; a stash ${slot} dragged onto its slot: `
-      + `${wentOn ? 'went on' : back ? 'stayed in the stash' : 'none in the stash to drag'}, ${leftAfterOn} left`;
+      + `${wentOn ? 'went on' : timed['put on'] ? 'stayed in the stash' : 'none in the stash to drag'}, `
+      + `${leftAfterOn} left`;
     const fine = cameOff && wentOn && leftAfterOff === 0 && leftAfterOn === 0;
     const lines = [
       line,
       `the stash holding ${held} items`,
-      ...(idle ? [`idle chest frame: median ${idle.median.toFixed(1)} ms, slowest ${idle.slowest.toFixed(1)} ms (${idle.parts})`] : []),
-      `taken off: ${timedSaid(off)}`,
-      ...(on ? [`put on: ${timedSaid(on)}`] : []),
-      ...(rcOff ? [`right-click off: ${timedSaid(rcOff)}`] : []),
-      ...(rcOn ? [`right-click on: ${timedSaid(rcOn)}`] : []),
+      `idle chest frame: median ${idle.median.toFixed(1)} ms, slowest ${idle.slowest.toFixed(1)} ms (${idle.parts})`,
+      ...SWAPS.flatMap((swap) => rounds.flatMap(({ timed: made }, k) =>
+        (made[swap] ? [`${swap}${k ? ', made again' : ''}: ${timedSaid(made[swap])}`] : []))),
       `pipelines made: ${madeOpening} opening the chest, ${madeDragging} by the drops`,
     ];
     const problems = fine ? [] : [line];
-    if (opened && (opened.cells < STASH_HELD || opened.outOfOrder > 0 || opened.collapsed > 0)) {
+    if (opened.cells < STASH_HELD || opened.outOfOrder > 0 || opened.collapsed > 0) {
       problems.push(`opening the chest left ${opened.outOfOrder} of the stash's ${opened.cells} cells out of order `
         + `and ${opened.collapsed} collapsed under ${CELL_LEAST_PX} px`);
     }
-    for (const [what, timed] of [['taken off', off], ['put on', on], ['right-click off', rcOff], ['right-click on', rcOn]] as const) {
-      if (!timed) continue;
-      if (timed.slowest > FRAME_MOST_MS) {
-        problems.push(`an item ${what} held a frame ${timed.slowest.toFixed(1)} ms (${timed.parts}), `
-          + `${FRAME_MOST_MS} at most`);
-      }
-      if (timed.removed > PANELS_MOST) {
-        problems.push(`an item ${what} had ${timed.removed} panels taken away and made again, `
-          + `${PANELS_MOST} at most (the stash's cells and equipment slots kept in place)`);
-      }
-      if (timed.cells < STASH_HELD || timed.outOfOrder > 0) {
-        problems.push(`an item ${what} left ${timed.outOfOrder} of the stash's ${timed.cells} cells drawn `
-          + 'out of their order');
-      }
-      if (timed.collapsed > 0) {
-        problems.push(`an item ${what} left ${timed.collapsed} of the stash's ${timed.cells} cells collapsed `
-          + `under ${CELL_LEAST_PX} px`);
-      }
-    }
+    for (const swap of SWAPS) problems.push(...swapWrong(swap, rounds));
     // (pictured after both drops: a cell made while the sheet held what was shown must show once it lets go)
     const after = await lab.screen('the stash after an item taken off and put on', []);
     return { lines, problems, caught: null, moments: [after] };

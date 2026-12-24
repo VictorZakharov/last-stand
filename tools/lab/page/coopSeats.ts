@@ -4,17 +4,14 @@
 import { Ray, Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import { SIT } from '../../../src/entities/sitting';
-import { SIT_REACH, seatTopAt, type Seat } from '../../../src/world/seats';
+import { seatTopAt, type Seat } from '../../../src/world/seats';
 import { groundHeight } from '../../../src/world/ground';
 import { faceCamera, settleCamera } from '../../../src/core/renderer';
-import { startOff, whyUnlit } from './sit';
+import { pointsFrom, startOff, whyUnlit } from './sit';
 import type { Lab } from './lab';
 
 /** how high over a seat's top the pointing ray starts (m): straight down onto it, as a cursor over it from above */
 const RAY_OVER = 3;
-/** how far from a seat's middle he stands to point at it (m): well inside a hero's reach, whatever it is, and clear of
- *  the logs' circles */
-const POINTS_FROM = SIT_REACH * 0.75;
 /** the frame's step the host's pointing is followed by (s) */
 const STEP = 1 / 60;
 
@@ -67,12 +64,8 @@ export function coopPointAtSeat(_lab: Lab, { index, canary = false }: { index: n
   if (canary) for (const p of G.players) if (!p.local) p.remote.sit.w = p.remote.sit.before = 0;
   const seat = seatOf(index);
   const x = (seat.ax + seat.bx) / 2, z = (seat.az + seat.bz) / 2;
-  // (stood within a hero's reach of it, on the side `startOff` finds clear: its 3 m is further than he can point since
-  // `SIT_REACH` was cut from 12 m, and no log was outlined, taken or free, #1708)
-  const { at, facing } = startOff(seat);
-  const near = POINTS_FROM / Math.hypot(at[0] - x, at[1] - z);
-  const stand = [x + (at[0] - x) * near, z + (at[1] - z) * near] as const;
-  G.player.place(new Vec3(stand[0], groundHeight(...stand), stand[1]), facing);
+  const { at, facing } = pointsFrom(seat);
+  G.player.place(new Vec3(at[0], groundHeight(...at), at[1]), facing);
   const from = new Vec3(x, seatTopAt(seat, x, z) + RAY_OVER, z);
   const ray = new Ray(from, new Vec3(0, -1, 0));
   const sitting = G.player.sitting;

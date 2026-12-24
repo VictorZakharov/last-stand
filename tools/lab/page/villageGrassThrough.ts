@@ -12,6 +12,7 @@
 import {
   Box3, CanvasTexture, DataTexture, InstancedMesh, Mat4, Mesh, Node, Raycaster, SkinnedMesh, Vec2, Vec3,
 } from './sceneApi.ts';
+import type { Hit } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
 import { CAMPFIRE, NOTICE, YARD, yardToWorld } from '../../../src/data/village';
@@ -226,7 +227,7 @@ function meshesOver(meshes: Mesh[], foot: Foot): Mesh[] {
 }
 
 /** A point under a prop: where a ray came down, the lowest solid it met there under `SOLID_RANGE`, which foot. */
-interface Under { x: number; z: number; met: number; foot: Foot; by: string }
+interface Under { x: number; z: number; met: number; foot: Foot; by: string; hit: Hit }
 
 /** The points of each footprint where a ray down meets a solid under `SOLID_RANGE`, over ground grass grows on. */
 function pointsUnder(maps: Maps, feet: Foot[], meshes: Mesh[]): Under[] {
@@ -247,7 +248,7 @@ function pointsUnder(maps: Maps, feet: Foot[], meshes: Mesh[]): Under[] {
         const hits = ray.intersectObjects(near, false).filter((hit) => hit.point.y > GROUND_UP && hit.point.y < SOLID_RANGE());
         if (!hits.length) continue;
         const lowest = hits.reduce((a, b) => (a.point.y < b.point.y ? a : b));
-        under.push({ x, z, met: lowest.point.y, foot, by: meshName(lowest.object as Mesh) });
+        under.push({ x, z, met: lowest.point.y, foot, by: meshName(lowest.object as Mesh), hit: lowest });
       }
     }
   }
@@ -273,6 +274,15 @@ function through(maps: Maps, under: Under[]): Under[] {
   return under.filter((point) => solidAt(maps, point.x, point.z) > point.met + MAP_SLACK);
 }
 
+/** The triangle a ray met, its corners in the world (m): which of a merged mesh's parts it's of. */
+function triangleMet({ object, face }: Hit): string {
+  if (!face) return 'no triangle';
+  const position = (object as Mesh).geometry.attributes.position;
+  const corners = [face.a, face.b, face.c].map((at) =>
+    new Vec3().fromBufferAttribute(position, at).applyMatrix4(object.matrixWorld));
+  return corners.map((corner) => `(${corner.toArray().map((part) => part.toFixed(3)).join(', ')})`).join(' ');
+}
+
 /** Each footprint with grass through it, on a line: how many of its points, the worst. */
 function throughLines(maps: Maps, missed: Under[]): string[] {
   const byFoot = new Map<Foot, Under[]>();
@@ -280,7 +290,9 @@ function throughLines(maps: Maps, missed: Under[]): string[] {
   return [...byFoot].map(([foot, points]) => {
     const worst = points.reduce((a, b) => (solidAt(maps, a.x, a.z) - a.met > solidAt(maps, b.x, b.z) - b.met ? a : b));
     return `${foot.what} at (${foot.x.toFixed(1)}, ${foot.z.toFixed(1)}): ${points.length} points, the worst a solid `
-      + `met at ${worst.met.toFixed(2)} m (${worst.by}) with the map at ${solidAt(maps, worst.x, worst.z).toFixed(2)} m`;
+      + `met at ${worst.met.toFixed(2)} m (${worst.by}) with the map at `
+      + `${solidAt(maps, worst.x, worst.z).toFixed(2)} m, `
+      + `at (${worst.x.toFixed(2)}, ${worst.z.toFixed(2)}) on the triangle ${triangleMet(worst.hit)}`;
   });
 }
 

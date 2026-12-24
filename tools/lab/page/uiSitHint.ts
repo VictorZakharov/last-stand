@@ -13,15 +13,14 @@ import { sitHintLabel } from '../../../src/ui/sitHint';
 import { seatStands, seatTopAt, type Seat } from '../../../src/world/seats';
 import { groundHeight } from '../../../src/world/ground';
 import type { Lab } from './lab';
-import { startOff } from './sit';
+import { pointsFrom } from './sit';
 
 /** frames the mouse rests on the seat: past `SIT.look` at 60 a second, and a few for the prompt to follow */
 const REST_FRAMES = Math.round(SIT.look * 60) + 4;
 /** frames after the mouse leaves it, for the hint to go */
 const LEAVE_FRAMES = 4;
-/** how far a seat may be from the hero to be pointed at (m): within `SIT.reach`, a metre to spare (the lobby's nearest
- *  on the screen is 10.3 m off) */
-const NEAR = SIT.reach - 1;
+/** how far a seat may be from the hero to be pointed at (m): within `SIT.reach`, a little to spare */
+const NEAR = SIT.reach * 0.9;
 /** how high over the floor a fire is pointed at (m), as `lab sit` points at one */
 const FIRE_AIM = 0.4;
 /** how far the hint's box may reach past the window and still be within it (css px: rounding) */
@@ -76,7 +75,7 @@ async function standBySeat(lab: Lab): Promise<void> {
   const seats = G.arena.seats.filter(seatStands);
   seats.sort((a, b) => seatMiddle(a).distanceTo(from) - seatMiddle(b).distanceTo(from));
   if (!seats[0]) return;
-  const { at, facing } = startOff(seats[0]);
+  const { at, facing } = pointsFrom(seats[0]);
   G.player.place(new Vec3(at[0], groundHeight(at[0], at[1]), at[1]), facing);
   await lab.step(PLACED_FRAMES);
 }

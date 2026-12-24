@@ -37,7 +37,9 @@ module, in their alphabetical place: moved out of [`AGENTS.md`](AGENTS.md) as it
   Hollis's line, the key's prompt, every shot held at its middle (its index and his pose checked, then pictured, after
   `SHOT_SETTLE` frames so the last shot's particles are gone), the still cut, a real E-hold and skip, then the ruins
   alive. It reads the key and the stones by their world matrices (`drawnAt`): read by place, they passed while drawn
-  where they were built. Canaries: the ruins drawn awake while dormant, and the lock let go.
+  where they were built. `--shots 3,5` reads those shots alone, in a minute. He is held with the key up first, as the
+  key flies from where his hand held it: jumped to, shot 3 looked down the stair, where in play it looks across the
+  ruins. Canaries: the ruins drawn awake while dormant, and the lock let go.
 - `ruinsWakeFilm.ts` (`lab ruinswake --film`): the waking begun as a player begins it (E held, motion on) and
   filmed at 15 frames a second from the key lifted off his palm to its turn in the lock, its camera on its springs
   as in play (the check holds each shot, the camera put in place). The waking is fed the lab's clock (`feedWake`):

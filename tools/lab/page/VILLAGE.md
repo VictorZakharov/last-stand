@@ -43,6 +43,11 @@ place, never at the end.
   #1251: 1 was left there after every drop and four lines failed on main. It was a fault of the game's too (a dragged
   item's picture, made after the cursor, was drawn over it): the cursor has the layer above (`ALT_LAYER` in
   `src/ui/cursorSheet.ts`), and the count is the drag's alone again.
+- `villageDrag.ts`, `villageDragTimed.ts`: a swap whose frame runs past its 30 ms is made again, twice at most, and
+  fails only if it's over each time. On a lent PC with other jobs running, `itemsDragged` failed on main and on a
+  branch alike, on frames of 59 to 114 ms (up to 94 of them the engine's draw) where the chest open and still read 61,
+  and passed on the other lent PC. What a first swap alone would pay is counted, not timed (the pipelines made, the
+  panels made again). Its canary holds every frame 40 ms.
 - `villageFires.ts`: "1 of 28 fires' shaders told elsewhere" was the Hall of Records' hearth, dark in play since
   #1076: its room is built at the world's middle and then set 7.8 m before the living room, and its fire kept the place
   it was built at (`firesMoved` in `src/world/fire.ts` tells it again). The fires are the whole scene's (a room's
@@ -150,7 +155,11 @@ place, never at the end.
   owner, of the Thornwood's road under the logs on the minimap zoomed in: "shouldn't be blocking the path, right?".
   The world's gaps were open; the minimap traced the palisade as one closed ring, which the whole village's map
   drew too small to see. Its canary moves a gap 12 m along the line and draws the ring closed.
-- `villageSeenPast.ts`: a portico column's ghost is read with the hall's roof and beam out of its three frames (`OVER_THE_COLUMNS`) and the sun's shadows held off (`rust.shadows = 0`, as in `blendedOverlap.ts`): hiding the column in `none` also lifted its shadow off the wall behind it, making the smooth ghost over the shadowed wall read `0.23` against the unshadowed wall's `0.27` (`10%`) instead of its true `31%` ghost share. `capitalOverItsShaft` checks the pattern cover path (`rust.houseSmooth = 0`, Very low's `barePattern` where capitals write depth to occlude their shafts; under smooth `underLayers` blending the shaft's ghost intentionally shows through the capital's middle, `rustColumnOver.ts`), with live canaries (`houseLeft`/`columnLeft` 0 and `capital.depthWrite = false` with `houseRule = 0`). `columnParts` reads the material’s `columnShaft` flag. Counting vertices lost the portico as soon as it acquired flutes. The room and portico still have to be found separately.
+- `villageSeenPast.ts`: a portico column's ghost is read with the hall's roof and beam out of its three frames (`OVER_THE_COLUMNS`) and the sun's shadows held off (`rust.shadows = 0`, as in `blendedOverlap.ts`): hiding the column in `none` also lifted its shadow off the wall behind it, making the smooth ghost over the shadowed wall read `0.23` against the unshadowed wall's `0.27` (`10%`) instead of its true `31%` ghost share. `capitalOverItsShaft` checks the pattern cover path (`rust.houseSmooth = 0`, Very low's `barePattern` where capitals write depth to occlude their shafts; under smooth `underLayers` blending the shaft's ghost intentionally shows through the capital's middle, `rustColumnOver.ts`), with live canaries (`houseLeft`/`columnLeft` 0 and `capital.depthWrite = false` with `houseRule = 0`). `capitalOverItsShaft` takes that column's own shaft out of the hall's one merged mesh (`withoutItsShaft`): with the whole mesh hidden, the next column down the hall, seen past the capital, was counted as this one's at 1 of 81 places. It throws where taking it out changes next to nothing. It reads the capital's top and the foot of its two sides toward the eye (`capitalPlaces`): the shafts are open at the top since they were turned, so through the capital's top alone the canary found nothing of its own. `columnParts` reads the material’s `columnShaft` flag. Counting vertices lost the portico as soon as it acquired flutes. The room and portico still have to be found separately.
+- `villageSitEyes.ts`, `coopSeats.ts`, `uiSitHint.ts`: he is stood to point at a seat by `pointsFrom` (`sit.ts`),
+  three quarters of `SIT_REACH` from it. `startOff`'s 3 m is for a sit that walks him there: once the reach was cut
+  from 12 m to 2.25, nothing was outlined from it, and `sitFromEyes` and `ui --states sitHint` failed on main. A log
+  not outlined says why (`whatKeepsItOff`: how far off the crosshair is, how far he stands, what the ray meets).
 - `villageSunStep.ts`, `villageLampHandOver.ts`, `villageHeroShadow.ts`: a frame's draws are the engine's counts
   (`FrameStats.lampFaces`, `moverFaces`, `shadowDraws`, `shadowTriangles`); a map drawn whole is told from the movers
   over a copy by its triangles, the draws alike as the idling hero is among the movers. The moon's map at midnight was

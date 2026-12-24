@@ -16,7 +16,7 @@ import type { SitState } from '../../../src/types';
 import { boundsOf, Box3, Line3, Maths, Mesh, Node, Quat, SkinnedMesh, Vec3 } from './sceneApi.ts';
 import { G } from '../../../src/state';
 import { groundHeight } from '../../../src/world/ground';
-import { seatSpot, seatStands, seatTopAt, type Seat } from '../../../src/world/seats';
+import { SIT_REACH, seatSpot, seatStands, seatTopAt, type Seat } from '../../../src/world/seats';
 import { SIT } from '../../../src/entities/sitting';
 import { outlinedLook } from '../../../src/ui/overlay/outline';
 import type { PlaceId } from '../../../src/data/biomes';
@@ -1081,6 +1081,19 @@ export function startOff(seat: Seat): { at: [number, number]; facing: number } {
     }
   }
   throw new Error('lab: no clear floor round the seat to stand on');
+}
+
+/** how far off a seat's middle he stands to point at it (m): well inside a hero's reach, whatever it is, and clear of
+ *  the logs' circles */
+const POINTS_FROM = SIT_REACH * 0.75;
+
+/** Where he's put off `seat` to point at it, facing it, on the side `startOff` finds clear: that one's 3 m is further
+ *  than he can point since `SIT_REACH` was cut from 12 m, and no log was outlined, taken or free (#1708). */
+export function pointsFrom(seat: Seat): { at: [number, number]; facing: number } {
+  const { at, facing } = startOff(seat);
+  const x = (seat.ax + seat.bx) / 2, z = (seat.az + seat.bz) / 2;
+  const near = Math.min(1, POINTS_FROM / Math.hypot(at[0] - x, at[1] - z));
+  return { at: [x + (at[0] - x) * near, z + (at[1] - z) * near], facing };
 }
 
 /** how long he stands where he's put in the village's lobby before a measure begins (s) */
