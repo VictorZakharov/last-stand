@@ -1,0 +1,1 @@
+Smoother hero selection, pause menu, and full-screen transitions
