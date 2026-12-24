@@ -14,6 +14,8 @@ const LEVELS = ['easy', 'medium', 'hard', 'expert'];
 const DEALS = 3;
 /** the most worker threads: each holds a game of its own, and this PC is shared */
 const WORKERS = 8;
+/** the bouts a hero at a level has with each boss */
+const BOUTS = 4;
 
 /** Settings as given, `miss=0.1,keeps=12`: a level's own, and those every level shares (`AI_HERO`). */
 function settingsOf(given, fights) {
@@ -125,6 +127,18 @@ async function playMortal(options, fights, file, workers) {
   return { lines: read.flatMap(({ lines }) => lines), problems: read.flatMap(({ problems }) => problems) };
 }
 
+/** `--bosses`: each hero at each level alone against each boss, a line each: read, never judged. */
+async function playBosses(options, fights, file, workers) {
+  const heroes = options.classes ?? HEROES;
+  const levels = options.levels ?? LEVELS;
+  const jobs = fights.bossWaves().flatMap(({ name, biome, wave }) => heroes.flatMap((hero) => levels.map((level) =>
+    ({ name, hero, level, boss: { biome, wave }, deal: options.deal ?? 0, rounds: options.rounds ?? BOUTS }))));
+  const { playShared } = await import('../../headless/aiFightsShared.mjs');
+  const results = await playShared(file, jobs, workers);
+  return jobs.map(({ name, boss, hero, level }, index) =>
+    `${name} (wave ${boss.wave}), ${hero} ${level}: ${fights.boutsSaid(results[index])}`);
+}
+
 /** The deals played: `--deals` of them (`usual` by default) from `--deal` on. */
 const dealsOf = (options, usual) =>
   Array.from({ length: options.deals ?? usual }, (_, index) => (options.deal ?? 0) + index);
@@ -183,6 +197,7 @@ export default {
     without: { kind: 'switch', help: 'with --parts: the level itself, one setting at a time put back to the lower\'s' },
     settings: { kind: 'list', usage: 'skills,picks', help: 'with --parts: these settings alone' },
     detail: { kind: 'switch', help: 'what each hero cast, struck and did at each level' },
+    bosses: { kind: 'switch', help: 'each hero alone against each boss at its first wave: does he fell it?' },
     mortal: {
       kind: 'switch',
       help: 'his Health really lost: each level beside one who fights to the death (does he get away, drink, live?)',
@@ -195,6 +210,11 @@ export default {
     const { playShared } = await import('../../headless/aiFightsShared.mjs');
     const fights = await import(pathToFileURL(file).href);
     const workers = options.workers ?? Math.min(WORKERS, Math.ceil(availableParallelism() / 2));
+    if (options.bosses) {
+      console.log((await playBosses(options, fights, file, workers)).join('\n'));
+      console.log(`(${((performance.now() - began) / 1000).toFixed(1)} s)`);
+      return 0;
+    }
     if (options.mortal) {
       const { lines, problems } = await playMortal(options, fights, file, workers);
       console.log(lines.join('\n'));

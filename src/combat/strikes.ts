@@ -69,7 +69,10 @@ export function strikesBody(e: Enemy, a: Vec3, b: Vec3, around = 0, struck?: Str
       tx1 = Math.min(1, (-qb + sq) / (2 * qa));
       if (tx0 > tx1) return -1;
     }
-    const dy = b.y - a.y, yTop = base + e.height;
+    // (a body with nothing drawn is a column as tall as its shape reaches: cut at its height by the data, the Colossus's
+    // and Thornheart's heads stood 1 m over it, and every arrow at them flew on through)
+    const tall = BODIES_MET ? e.height : Math.max(e.height, e.reach.top);
+    const dy = b.y - a.y, yTop = base + tall;
     let ty0 = 0, ty1 = 1;
     if (Math.abs(dy) < 1e-9) {
       if (a.y < base || a.y > yTop) return -1;
@@ -82,7 +85,7 @@ export function strikesBody(e: Enemy, a: Vec3, b: Vec3, around = 0, struck?: Str
     const tEnter = Math.max(tx0, ty0);
     if (tEnter > Math.min(tx1, ty1)) return -1;
     const hitY = a.y + dy * tEnter;
-    if (struck) struck.head = hitY >= base + e.height * 0.72;
+    if (struck) struck.head = hitY >= base + tall * 0.72;
     return tEnter;
   }
   if (entry(a.x, a.z, dx, dz, e.pos.x, e.pos.z, Math.max(e.radius, e.reach.out)) < 0) return -1;

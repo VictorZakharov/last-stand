@@ -164,6 +164,9 @@ see". The protocol's part `ai-heroes-1`.
   ranged one keeps its distance at every level (one of Easy's who stood among the foes lost as much as he dealt);
   skills by cooldown; low on Health he retreats (below). At every level a skill wanted waits for the blow or cast under way, a
   stagger or a dash that shuts casting (`busy`).
+- **Alone against a boss** (`lab aifights --bosses`) an Expert warrior fells all six at their first waves, an Expert
+  ranger too but for a bout with the Twins, an Expert mage the Rootmother and at times the Stag; at Medium the
+  Rootmother is the one felled more often than not. He aims at a boss's body: its head takes no headshot.
 - **Low on Health he retreats and heals** (from the owner: "AI as character fights to death, he's supposed to retreat
   and heal up when low on health"): under his level's `heals` (0.35, 0.4, 0.45, 0.5, Easy to Expert) he lets go of what he
   has in hand and gets away by the way of twelve that leaves the foes farthest (`HeroFeet.retreat`,
@@ -202,13 +205,13 @@ see". The protocol's part `ai-heroes-1`.
 
   | Hero | Easy | Medium | Hard | Expert |
   | --- | --- | --- | --- | --- |
-  | Ranger | 3672 (was -1824) | 5726 (3578) | 6475 (4986) | 7593 (5477) |
-  | Mage | 5984 (27) | 9249 (8812) | 9619 (8824) | 10785 (9610) |
+  | Ranger | 3780 (was -1824) | 5523 (3578) | 6584 (4986) | 7728 (5477) |
+  | Mage | 6569 (27) | 9215 (8812) | 9847 (8824) | 10645 (9610) |
   | Warrior | 8760 (6944) | 11407 (13794) | 13242 (14882) | 14623 (14787) |
 
   Every step is over its own spread on two sets of deals. The ring stands round him from the start, a warrior's
-  ground: a hero is held to a third of the strongest at his level (`LEAST_OF_STRONGEST`), the ranger now 0.42 to
-  0.52, the mage 0.68 to 0.81.
+  ground: a hero is held to a third of the strongest at his level (`LEAST_OF_STRONGEST`), the ranger now 0.43 to
+  0.53, the mage 0.73 to 0.81.
 - **Fair play:** no level dodges, and a guard is raised only for a blow wound up within `swingReach` and inside its
   sight (`AI_HERO.sight`, 60 degrees of its facing), when hurt below `guardBelow`.
 - **Leaving:** the mob player whose game simulates the fight (the mob team's first, `leaderOf`) leaving the run or
