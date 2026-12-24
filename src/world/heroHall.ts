@@ -155,8 +155,9 @@ function mote(): void {
   });
 }
 
-/** The hall of heroes built into `group` (shown in the biomes' place: `Arena.showHall`). */
-export function buildHeroHall(group: Node): HeroHall {
+/** The hall of heroes built into `group` in slices (shown in the biomes' place: `Arena.showHall`), yielding between
+ *  heavy stages so boot's "Raising the walls" keeps the loading screen responsive. */
+export function* buildHeroHallSteps(group: Node): Generator<void, HeroHall, undefined> {
   const rng = mulberry(4242);
   const updaters: Updater[] = [];
   // (the biomes' own stones, the same recipes: their maps and programs are theirs; the floor the forest dais's slabs)
@@ -169,6 +170,7 @@ export function buildHeroHall(group: Node): HeroHall {
   // foot, "reflections are glaring")
   const iron = new LitMaterial({ color: 0x2a2a2e, metalness: 0.9, roughness: 0.75 });
   for (const m of [wallMat, carved, iron]) seeThrough(m, 'prop');
+  yield;
 
   // --- The floor, the stage (the dais's square and its step) and the plinths ---
   const floor = new Mesh(shapes.plane(40, 40).rotateX(-Math.PI / 2), floorMat);
@@ -186,6 +188,7 @@ export function buildHeroHall(group: Node): HeroHall {
     const upper = shapes.cylinder(PLINTH.upper, PLINTH.upper * 1.04, upperHigh, 40);
     solid(group, upper, graniteMat).position.set(at.x, top + PLINTH.step + upperHigh / 2, at.z);
   }
+  yield;
 
   // --- The walls and the columns ---
   const back = boxWithUV(WALL.half * 2, WALL.high, 0.6, ASHLAR);
@@ -196,13 +199,18 @@ export function buildHeroHall(group: Node): HeroHall {
     solid(group, wall, wallMat).position.set(side * (WALL.side + 0.3), WALL.high / 2, WALL.z + 10);
     for (const z of COLUMNS.z) column(group, side * COLUMNS.x, z, carved, graniteMat);
   }
+  yield;
 
   // --- The fires: two braziers (the still shadows' lights), four torches; the banners' lights; one from high up ---
   for (const side of [-1, 1]) {
     buildBrazier(group, side * BRAZIERS.x, BRAZIERS.z, Math.PI / 2, iron, graniteMat, updaters, top, BRAZIERS.glow, BRAZIERS.flames);
     for (const z of COLUMNS.z.slice(0, 2)) torch(group, side * COLUMNS.x, z, iron, updaters);
   }
-  for (let i = 0; i < CLASS_IDS.length; i++) banner(group, i, iron, rng);
+  yield;
+  for (let i = 0; i < CLASS_IDS.length; i++) {
+    banner(group, i, iron, rng);
+    yield;
+  }
   const spots = CLASS_IDS.map((_, i) => hallSpot(i).x);
   bannerBays(group, spots, 0, WALL.z, 1.22, BANNER.top);
   stageInlay(group, top, BRAZIERS, spots, HALL_ROW.z, PLINTH.lower + 0.006);
@@ -222,4 +230,13 @@ export function buildHeroHall(group: Node): HeroHall {
     relief: plinthRelief(),
     update(dt, t) { for (const u of updaters) u(dt, t); },
   };
+}
+
+/** The hall of heroes built into `group` synchronously. */
+export function buildHeroHall(group: Node): HeroHall {
+  const steps = buildHeroHallSteps(group);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
 }

@@ -59,12 +59,14 @@ export function gapUnder(piece: Mesh, grounds: readonly Mesh[]): number | null {
   return least;
 }
 
-/** Each of `pieces` set down onto `grounds` (and the pieces laid before it), lowest first. Each piece's parent is
- *  level (turned about the upright alone), so its place's height is the world's less its parent's. */
-export function settleOnto(pieces: readonly Mesh[], grounds: readonly Mesh[]): void {
+/** Each of `pieces` set down onto `grounds` (and the pieces laid before it), lowest first, yielding per piece so boot's
+ *  "Raising the walls" keeps painting. Each piece's parent is level (turned about the upright alone), so its place's
+ *  height is the world's less its parent's. */
+export function* settleOntoSteps(pieces: readonly Mesh[], grounds: readonly Mesh[]): Generator<void, void, undefined> {
   const laid = [...grounds];
   const lowestOf = (piece: Mesh): number => Math.min(...footOf(piece).map((p) => p.y));
-  for (const piece of [...pieces].sort((a, b) => lowestOf(a) - lowestOf(b))) {
+  const ordered = pieces.map((piece) => ({ piece, low: lowestOf(piece) })).sort((a, b) => a.low - b.low);
+  for (const { piece } of ordered) {
     const gap = gapUnder(piece, laid);
     if (gap !== null) {
       piece.position.y -= gap;
@@ -72,5 +74,11 @@ export function settleOnto(pieces: readonly Mesh[], grounds: readonly Mesh[]): v
       piece.updateWorldMatrix(false, false);
     }
     laid.push(piece);
+    yield;
   }
+}
+
+/** Each of `pieces` set down onto `grounds` synchronously. */
+export function settleOnto(pieces: readonly Mesh[], grounds: readonly Mesh[]): void {
+  for (const _ of settleOntoSteps(pieces, grounds)) { /* run synchronously */ }
 }

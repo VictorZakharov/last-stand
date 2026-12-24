@@ -74,14 +74,14 @@ const SETTINGS = {
   /** character parts with a smaller bounding radius don't cast shadows (each caster is a draw call) */
   minCasterRadius: { high: 0.09, medium: 0.11, low: 0.16, verylow: 0.3 },
   /** MSAA samples asked at one of the scene's pixels per css px (0 = off; `samplesOn` in core/renderer.ts draws 4
-   *  where the scene's own ratio, the screen's by the level's `sceneShare`, leaves 2 or more of them). Low and
-   *  Very low asked none while they drew every pixel of the screen; at half of them each way an edge is two
-   *  screen pixels wide, and what is thinner than a scene pixel comes and goes as the view moves (from play at a
-   *  quarter, Very low's first share: "grass shimmer", "stairs shimmer", "house window frame shimmer too"). With
-   *  4 samples the frame moved a screen pixel is 1.03 of 255 off the one before at a half where it was 1.76
-   *  (`lab upscale --phase`, the hall's terrace): as many samples as the level drew at one a screen pixel. A
-   *  dense phone's Low and Very low still draw none (their scene 1.9 pixels per css px) */
-  msaa: { high: 4, medium: 2, low: 2, verylow: 2 },
+   *  where `asked / (dpr * sceneShare) > 2`). Low and Very low asked none while they drew every pixel of the screen;
+   *  at half of them each way an edge is two screen pixels wide, and what is thinner than a scene pixel comes and goes
+   *  as the view moves (from play at a quarter, Very low's first share: "grass shimmer", "stairs shimmer", "house
+   *  window frame shimmer too"). With 4 samples the frame moved a screen pixel is 1.03 of 255 off the one before at a
+   *  half where it was 1.76 (`lab upscale --phase`, the hall's terrace). Keeping `msaa / sceneShare === 4` at every
+   *  level (`4/1`, `3/0.75`, `2/0.5`, `2/0.5`) makes `samplesOn` constant across all four levels for any DPR (4x below
+   *  2x DPR, 1x from 2x Retina and phones up), avoiding mid-game sample flips and late pipeline compiles (WSCE-4DBY) */
+  msaa: { high: 4, medium: 3, low: 2, verylow: 2 },
   /** the share of the particles a burst, a puff of smoke or debris spawns (`setParticleShare` in fx/particles.ts):
    *  each is drawn over what's behind it, so fewer is less of the GPU's fill */
   particles: { high: 1, medium: 1, low: 1, verylow: 0.5 },

@@ -33,10 +33,18 @@ let drawnKey = '';
 let leftOut = true;
 /** whether the next frame is drawn whatever (a picture of it wanted) */
 let wanted = true;
+/** whether the next frame must present to the canvas, preferring the kept scene (`over`) when paused */
+let wantedOver = false;
 
-/** The next frame drawn whatever changed (the bug report's picture of it). */
+/** The next frame drawn whatever changed (a full redraw). */
 export function drawNextFrame(): void {
   wanted = true;
+}
+
+/** The next frame presented to the canvas, reusing the kept scene (`over`) when already paused (`bugReport.ts`: avoids
+ *  a 17 ms full 3D redraw on Retina Mac just to capture the paused view). Falls back to `whole` when not steady. */
+export function drawOverNextFrame(): void {
+  wantedOver = true;
 }
 
 /** How a frame is drawn: left as the last one (`kept`), only what's over its kept scene drawn again (`over`), or
@@ -51,15 +59,17 @@ export type FrameDrawn = 'kept' | 'over' | 'whole';
  */
 export function frameStill(key: string, paused: boolean): FrameDrawn {
   const over = takeOverChanged();
+  const needOver = wantedOver;
+  wantedOver = false;
   const steady = STILL.on && !everyFrame && paused && !wanted && !leftOut && key === drawnKey;
-  if (steady && !over) {
+  if (steady && !over && !needOver) {
     stillCount.kept++;
     return 'kept';
   }
   if (steady && STILL.over) {
-    if (STILL.overKeeps) return 'kept';
+    if (STILL.overKeeps && !needOver) return 'kept';
     stillCount.over++;
-    stillCount.why = `drawn over the kept scene: ${over}`;
+    stillCount.why = `drawn over the kept scene: ${over || 'a picture of it wanted'}`;
     return 'over';
   }
   stillCount.why = drawnWhy(paused, over, key);

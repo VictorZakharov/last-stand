@@ -14,7 +14,7 @@ import { groundHeight, setRelief } from './ground';
 import type { GameScreen } from '../core/screen';
 import { rigMorePointLights, rigPointLights } from '../core/webgpu';
 import { castBreakablesAsOne, type BreakableShadows } from './breakableShadows';
-import { bakeStaticShadows, bakeStaticShadowsSteps, drawStillShadows, envMap, lampFaceDrawn, lampShadowsAsked, nextLampFace, type Biome, type BiomeLook } from './props';
+import { bakeStaticShadowsSteps, drawStillShadows, envMap, lampFaceDrawn, lampShadowsAsked, nextLampFace, type Biome, type BiomeLook } from './props';
 import { mergeStillSteps } from './stillMerge';
 import { countGhosts, depthOfWhatStaysWhole } from '../core/seeThrough';
 import { GHOST_COUNT_LAYER } from '../core/layers';
@@ -29,7 +29,7 @@ import { buildForestSteps } from './forest';
 import type { Obstacle } from '../types';
 import { sortColumnsAsOne, villageDaylight, villageSteps, type Village } from './village';
 import { builtInSlices, OpenBuild } from '../entities/models/steps';
-import { buildHeroHall } from './heroHall';
+import { buildHeroHallSteps } from './heroHall';
 import { sceneSteps, stepsOf, type BuildSteps, type RoomBuild } from './houses';
 import { type Room } from './rooms';
 import { arenaLights, readyRoom, setLookColours, shadowCameraFor } from './arenaRig';
@@ -183,10 +183,10 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   villageBuildMs = performance.now() - villageAt - paused;
   performance.measure('arena village build', { start: villageAt });
   await painted();
-  village.wall.seal();
+  await builtInSlices(village.wall.sealing(), painted, VILLAGE_SLICE_MS);
   await painted();
   // (its casters aren't trimmed to a shadow camera: the sun goes round it with the hour)
-  bakeStaticShadows(villageGroup);
+  await builtInSlices(bakeStaticShadowsSteps(villageGroup), painted, VILLAGE_SLICE_MS);
   await painted();
   await builtInSlices(mergeStillSteps(villageGroup), painted, VILLAGE_SLICE_MS);
   sortColumnsAsOne(villageGroup);
@@ -202,8 +202,9 @@ export async function buildArena(scene: World, renderer: GameScreen) {
   // (the hall of heroes' room, shown in the village's place while the hero selection screen is up: `showHall`)
   const hallGroup = new Node();
   hallGroup.name = 'hall';
-  const hall = buildHeroHall(hallGroup);
-  bakeStaticShadows(hallGroup);
+  const hall = await builtInSlices(buildHeroHallSteps(hallGroup), painted, VILLAGE_SLICE_MS);
+  await painted();
+  await builtInSlices(bakeStaticShadowsSteps(hallGroup), painted, VILLAGE_SLICE_MS);
   trimShadowCasters(hallGroup, shadowCameraFor(moon, hall.look));
   hallGroup.visible = false;
   // (none of the places moves: a matrix made again each frame marks all under it changed, `standStill` in props.ts)

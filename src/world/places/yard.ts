@@ -539,8 +539,8 @@ function standing(of: Node): Mesh[] {
   return meshes;
 }
 
-/** The dressing built into the yard. */
-export function build(kit: PlaceKit): void {
+/** The dressing built into the yard in slices so boot's "Raising the walls" keeps painting. */
+export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   const root = new Node();
   root.name = DRESSING;
   root.userData.mergeApart = true;
@@ -549,6 +549,7 @@ export function build(kit: PlaceKit): void {
   kit.scene.add(root);
   root.updateMatrixWorld(true);
   const look = looks();
+  yield;
   const y: Yard = {
     look, rng: mulberry(5150), root,
     solid(on, size, at, stone) {
@@ -570,9 +571,18 @@ export function build(kit: PlaceKit): void {
     },
   };
   archers(y);
+  yield;
   warriors(y);
+  yield;
   bales(y);
+  yield;
   mending(y);
+  yield;
   tally(y);
   banners(y);
+}
+
+/** The dressing built into the yard. */
+export function build(kit: PlaceKit): void {
+  for (const _ of buildSteps(kit)) { /* run synchronously */ }
 }

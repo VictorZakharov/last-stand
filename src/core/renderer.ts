@@ -374,11 +374,12 @@ let levelShare = 1;
  * share of a phone's pixels each way is as coarse as a laptop's): the level's divided by it, to 4 or none, the
  * counts WebGPU draws (its 1 or 4: a 2 asked of the engine was drawn as one, and High and Medium drew no antialiasing
  * at all). A dense screen's pixels are already as fine as its samples would make an edge, and its samples cost the
- * most: High's 4 at a ratio of 2 is none past it (a laptop's 4K panel at 300% drew 6.1 Mpx with 4 samples a pixel,
- * its integrated GPU's frame 119 ms, trace 11CW-PY3R).
+ * most: with `msaa / sceneShare === 4` at every level (`data/quality.ts`), strict `> 2` draws 4 samples below 2x DPR
+ * and 1 sample from 2x DPR up across all four levels, eliminating the 2x Retina `low (4x) -> medium (1x) -> high (4x)`
+ * MSAA inversion and its 103 late pipeline compiles on Auto quality transitions (traces 11CW-PY3R, WSCE-4DBY).
  */
 function samplesOn(asked: number, ratio: number): number {
-  return asked / ratio >= 2 ? 4 : 0;
+  return asked / ratio > 2 ? 4 : 0;
 }
 /** Sets the scene's MSAA to the level's samples on this screen: the engine's. */
 function fitSamples(): void {
@@ -451,6 +452,7 @@ function fitViewport(): boolean {
   const cr = canvasRatio();
   const cw = w, ch = h;
   if (w === fitted.w && h === fitted.h && dpr === fitted.dpr && cw === fitted.cw && ch === fitted.ch) return false;
+  const dprChanged = dpr !== fitted.dpr;
   fitted.w = w; fitted.h = h; fitted.dpr = dpr; fitted.cw = cw; fitted.ch = ch;
   G.camera.aspect = w / h;
   G.camera.updateProjectionMatrix();
@@ -461,6 +463,7 @@ function fitViewport(): boolean {
   }
   applySceneRatio();
   fitSceneTarget();
+  if (dprChanged && askedSamples > 0) fitSamples();
   return true;
 }
 

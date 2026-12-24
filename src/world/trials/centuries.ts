@@ -7,6 +7,7 @@
 // The caverns below are out of the weather and take none of it. Grass comes up in the paving's joints and at the
 // walls' feet (`grassTufts`), and ivy climbs a pier (`ivyOnPier`).
 import { type Geometry, type Material, type Mesh, type Node, Vec3 } from '../../engine/api/index.ts';
+import { perfClock } from '../../core/perfClock';
 import { valueNoise3 } from '../../core/patterns';
 import { mulberry, TAU } from '../../util';
 import { ivy, soup } from './orderStone';
@@ -24,7 +25,8 @@ const ease = (from: number, to: number, v: number): number => {
 
 /** One point's colour `c` under the centuries, at (x, y, z) in the world on a face turned `up` (its normal's y). */
 function under(c: [number, number, number], x: number, y: number, z: number, up: number): void {
-  const most = Math.max(...c, 1e-4), chroma = (most - Math.min(...c)) / most;
+  const c0 = c[0], c1 = c[1], c2 = c[2];
+  const most = Math.max(c0, c1, c2, 1e-4), chroma = (most - Math.min(c0, c1, c2)) / most;
   if (chroma > 0.5) {
     // (the bronze gone green in patches; what else has a colour of its own, leaves and the marks' hearts, dulled)
     if (c[0] > c[1] * 1.4) {
@@ -50,26 +52,46 @@ function under(c: [number, number, number], x: number, y: number, z: number, up:
   }
 }
 
-/** Every mesh of `stone` under `root` aged where it stands: its colours alone. */
-export function centuriesOver(root: Node, stone: Material): void {
+/** Every mesh of `stone` under `root` aged where it stands in ~12 ms slices so boot's "Raising the walls" keeps
+ *  painting (478 ms synchronously across 117k ruin vertices). */
+export function* centuriesOverSteps(root: Node, stone: Material): Generator<void, void, undefined> {
   root.updateMatrixWorld(true);
   const at = new Vec3(), out = new Vec3(), done = new Set<Geometry>(), c: [number, number, number] = [0, 0, 0];
+  const meshes: Mesh[] = [];
   root.traverse((object) => {
     const mesh = object as Mesh;
     if (!mesh.isMesh || mesh.material !== stone || done.has(mesh.geometry)) return;
     done.add(mesh.geometry);
+    meshes.push(mesh);
+  });
+  let sliceBegan = perfClock.now();
+  for (const mesh of meshes) {
     const { position, normal, color } = mesh.geometry.attributes;
-    if (!color || !normal) return;
+    if (!color || !normal) continue;
     const shades = color.array as Float32Array, size = color.itemSize;
     for (let i = 0; i < position.count; i++) {
       at.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
       out.fromBufferAttribute(normal, i).transformDirection(mesh.matrixWorld);
-      for (let k = 0; k < 3; k++) c[k] = shades[i * size + k];
+      const base = i * size;
+      c[0] = shades[base]; c[1] = shades[base + 1]; c[2] = shades[base + 2];
       under(c, at.x, at.y, at.z, out.y);
-      for (let k = 0; k < 3; k++) shades[i * size + k] = c[k];
+      shades[base] = c[0]; shades[base + 1] = c[1]; shades[base + 2] = c[2];
+      if ((i & 511) === 511 && perfClock.now() - sliceBegan >= 12) {
+        yield;
+        sliceBegan = perfClock.now();
+      }
     }
     color.needsUpdate = true;
-  });
+    if (perfClock.now() - sliceBegan >= 12) {
+      yield;
+      sliceBegan = perfClock.now();
+    }
+  }
+}
+
+/** Every mesh of `stone` under `root` aged where it stands: its colours alone. */
+export function centuriesOver(root: Node, stone: Material): void {
+  for (const _ of centuriesOverSteps(root, stone)) { /* run synchronously */ }
 }
 
 /** Tufts of short grass at `spots` (each its x, its foot's height and its z), some `high` m tall: seen from both

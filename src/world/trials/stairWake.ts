@@ -111,16 +111,24 @@ export const LOST_STONES = 3 + LOST.lastArch - LOST.firstArch + 2;
  *  village's ground: built after the stair, so read once the ruins are built whole). Laid at half its smaller side
  *  whatever way it was turned, a stone tipped onto its side hung 10 to 20 cm over the court (round 23, Kenneth: "some
  *  rocks seem floaty"). The stair's node stands level, so a world gap is a gap in its frame. */
-export function settleFallen(w: StairWake, place: Node): void {
+export function* settleFallenSteps(w: StairWake, place: Node): Generator<void, void, undefined> {
   const all = new Set<Node>(w.lost.flatMap((s) => [s.mesh, s.glow]));
-  for (const s of w.lost) settle(s, s.fallen, place, all);
+  for (const s of w.lost) {
+    settle(s, s.fallen, place, all);
+    yield;
+  }
   // (home, the drums and the cap each onto the pillar's top and the stone laid under it, in the order they're laid:
   // each drum built 2 cm short of its course stood 1 to 2 cm over the one under it)
   const laid = new Set<Node>(all);
   for (const s of w.lost.filter((stone) => stone.rests)) {
     settle(s, s.home, place, laid);
     laid.delete(s.mesh);
+    yield;
   }
+}
+
+export function settleFallen(w: StairWake, place: Node): void {
+  for (const _ of settleFallenSteps(w, place)) { /* run synchronously */ }
 }
 
 /** Stone `s` laid at `where` (its fallen or home place and turn), then `where`'s height moved by its gap to what's

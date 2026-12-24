@@ -407,12 +407,25 @@ function unrepeated<M extends LitMaterial>(m: M, pools: LanternPools): M {
   return rustLook(m, pavingLook(curbLines().map(({ line }) => line), COBBLE_SPAN, pools));
 }
 
-function makeMats(pools: LanternPools): Mats {
+function* makeMatsSteps(pools: LanternPools): Generator<void, Mats, undefined> {
   // (the biomes' own recipes, at the same arguments: their maps and their programs are theirs, nothing made afresh)
   const stoneMaps = ashlar(21, 6, 3), flagMaps = flagstone(47, 5), panes = windowPanes();
+  yield;
   // (the lid's lining is a half cylinder, a tile round it whole: its picture repeated to the box's diamonds)
   const lining = quiltedLining(), liningLid = quiltedLining();
   for (const t of [liningLid.map, liningLid.bumpMap]) t.repeat.set(3, 2);
+  yield;
+  const paperMap = noticePaper();
+  const pagesLeftMap = bookPage(78, false);
+  const pagesRightMap = bookPage(79, true);
+  const pagesEdgeMap = pageEdges();
+  yield;
+  const goldMaps = coinsPile();
+  const coinMaps = coinFaces();
+  const giltMaps = chased();
+  const lockMaps = lockPlate();
+  const lanternMap = lanternPane();
+  yield;
   const ashlarStone = new LitMaterial({ ...pbrMaterialMaps(stoneMaps, 1, 1.2), color: 0xd0c4b0 });
   const copingStone = new LitMaterial({ ...pbrMaterialMaps(limestone(11), 2, 1.2), color: 0x9c968c });
   const mats: Mats = {
@@ -449,11 +462,11 @@ function makeMats(pools: LanternPools): Mats {
       side: DoubleSide,
     }),
     glass: new LitMaterial({ color: 0x2a2014, roughness: 0.3, emissive: 0xffc070, emissiveIntensity: 2.2 }),
-    paper: new LitMaterial({ map: noticePaper(), roughness: 0.9 }),
+    paper: new LitMaterial({ map: paperMap, roughness: 0.9 }),
     // (old pages: as pale as the notices, the book burned white under the porch's torch and its own candle)
-    pagesLeft: new LitMaterial({ map: bookPage(78, false), color: 0x7a7264, roughness: 1 }),
-    pagesRight: new LitMaterial({ map: bookPage(79, true), color: 0x7a7264, roughness: 1 }),
-    pagesEdge: new LitMaterial({ map: pageEdges(), roughness: 1 }),
+    pagesLeft: new LitMaterial({ map: pagesLeftMap, color: 0x7a7264, roughness: 1 }),
+    pagesRight: new LitMaterial({ map: pagesRightMap, color: 0x7a7264, roughness: 1 }),
+    pagesEdge: new LitMaterial({ map: pagesEdgeMap, roughness: 1 }),
     ribbon: new LitMaterial({ color: 0x5a1416, roughness: 0.7 }),
     // (darker than it looks: pale, the porch's torch beside it lit it evenly bright from rim to foot, its bloom round it)
     wax: new LitMaterial({ color: 0x7a7262, roughness: 0.6 }),
@@ -466,15 +479,15 @@ function makeMats(pools: LanternPools): Mats {
     // (a little warmth of their own: lit by the moon alone, gold went olive; at 0x5a3808 they glowed a flat yellow, every
     // coin one colour whatever lit it, "this needs more detail"; metal, and dark in their colours (`GOLDEN`): what a coin
     // takes of the noon sky the porch's shade doesn't reach, and pale gold bloomed white, less metal paler still)
-    gold: new LitMaterial({ ...coinsPile(), color: 0x6a5430, bumpScale: 2, roughness: 0.85, metalness: 0.1, emissive: 0x140c02 }),
-    coin: new LitMaterial({ ...coinFaces(), vertexColors: true, bumpScale: 1.6, roughness: 0.56, metalness: 0.8, emissive: 0x1e1304 }),
-    gilt: new LitMaterial({ ...chased(), color: 0xa07c34, bumpScale: 1.5, roughness: 0.42, metalness: 0.8, emissive: 0x1e1304 }),
+    gold: new LitMaterial({ ...goldMaps, color: 0x6a5430, bumpScale: 2, roughness: 0.85, metalness: 0.1, emissive: 0x140c02 }),
+    coin: new LitMaterial({ ...coinMaps, vertexColors: true, bumpScale: 1.6, roughness: 0.56, metalness: 0.8, emissive: 0x1e1304 }),
+    gilt: new LitMaterial({ ...giltMaps, color: 0xa07c34, bumpScale: 1.5, roughness: 0.42, metalness: 0.8, emissive: 0x1e1304 }),
     // (white: each stone's colour and its facets' are in its vertices, some near white, as a stone flashes)
     gem: new LitMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.1, emissive: 0x0c0c0c }),
-    lockBrass: new LitMaterial({ ...lockPlate(), color: 0x989088, bumpScale: 1.5, roughness: 0.55, metalness: 0.7, emissive: 0x100a02 }),
+    lockBrass: new LitMaterial({ ...lockMaps, color: 0x989088, bumpScale: 1.5, roughness: 0.55, metalness: 0.7, emissive: 0x100a02 }),
     brass: new LitMaterial({ color: 0x6e5a2e, roughness: 0.5, metalness: 0.3 }),
     // (the street lamps' panes: their own picture, lit by nothing, as bright as the hour sets, `daylight`)
-    lantern: new UnlitMaterial({ map: lanternPane(), color: LANTERN_PANE.day }),
+    lantern: new UnlitMaterial({ map: lanternMap, color: LANTERN_PANE.day }),
     // (the lantern's frame, crown and cup, dark against its glass: lit, the lamp's light 15 cm off them burned the
     // crown's rim white)
     lanternIron: new UnlitMaterial({ color: 0x141214 }),
@@ -804,7 +817,7 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   levels.paint(...stairHole(), (_x, z) =>
     -STAIR.rise * Math.min(STAIR.steps, Math.max(0, (CRACK.z - z) / STAIR.tread + 0.5)), true);
   const pools = new LanternPools();
-  const M = makeMats(pools);
+  const M = yield* makeMatsSteps(pools);
   yield;
   const lights: PointLight[] = [];
 
@@ -874,9 +887,13 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
     const p = exitPlace(id);
     exits[id] = { at: new Vec3(p.x, 0, p.z), facing: p.facing };
   }
-  stillBuilt(scene, () => { for (const c of COTTAGES) buildCottage(scene, wall, M, c, rng); });
-  yield;
-  const leaves = stillBuilt(scene, () => buildTrees(scene, wall, obstacles, trees));
+  for (const c of COTTAGES) {
+    stillBuilt(scene, () => buildCottage(scene, wall, M, c, rng));
+    yield;
+  }
+  const leavesFrom = scene.children.length;
+  const leaves = yield* buildTreesSteps(scene, wall, obstacles, trees);
+  markStill(scene, leavesFrom);
   const eveningLeaves = new Color(0x9192ab), dayLeaves = new Color(0xfff9eb);
   yield;
   buildYard(scene, wall, M);
@@ -3384,14 +3401,21 @@ function treeSpots(rng: () => number): TreeSpot[] {
 }
 
 /** The trees, a pair of instanced meshes a kind (bark, leaves), each culled tree by tree; each in the village is an
- *  obstacle round its trunk's foot, and every trunk is met by what flies. */
-function buildTrees(scene: Node, wall: Wall, obstacles: Obstacle[], spots: readonly TreeSpot[]): LitMaterial {
-  const kinds: TreeKind[] = VILLAGE_KINDS.map((k) => growTree(TREE_KINDS[k]));
+ *  obstacle round its trunk's foot, and every trunk is met by what flies. Yielded per kind so growing procedural trees
+ *  and thinning leaves never stalls boot's "Raising the walls". */
+function* buildTreesSteps(scene: Node, wall: Wall, obstacles: Obstacle[], spots: readonly TreeSpot[]): Generator<void, LitMaterial, undefined> {
+  const kinds: TreeKind[] = [];
+  for (const k of VILLAGE_KINDS) {
+    kinds.push(growTree(TREE_KINDS[k]));
+    yield;
+  }
   const leafMat = asLeaves(seeThrough(new LitMaterial({
     map: leafClusterTexture(), alphaTest: 0.5, side: DoubleSide, roughness: 0.8, vertexColors: true,
   }), 'foliage'));
+  yield;
   const mx = new Mat4();
-  kinds.forEach((kind, k) => {
+  for (let k = 0; k < kinds.length; k++) {
+    const kind = kinds[k];
     const mine = spots.filter((s) => s.kind === k);
     const barkMat = seeThrough(new LitMaterial({
       ...pbrMaterialMaps(bark(), TREE_KINDS[VILLAGE_KINDS[k]].bark, 1.6), color: 0xd8c8b0,
@@ -3432,6 +3456,7 @@ function buildTrees(scene: Node, wall: Wall, obstacles: Obstacle[], spots: reado
       drawnCrowns.push(drawn);
     }
     simpleTree(kind, drawnBark, ...drawnCrowns);
-  });
+    yield;
+  }
   return leafMat;
 }
