@@ -1,6 +1,7 @@
 // Enemy spawning with a summoning effect.
 import { G } from '../state';
 import { Enemy, type EnemyOpts } from './enemy';
+import { markFoeGridDirty } from '../world/foeGrid';
 import { shockwave } from '../fx/effects';
 import { flash } from '../fx/lights';
 import { sfx } from '../core/audio';
@@ -14,6 +15,7 @@ export function setSpawnSink(fn: typeof spawnSink): void { spawnSink = fn; }
 export function spawnEnemy(type: EnemyId, pos: Vec3, opts: Omit<EnemyOpts, 'pos'> & { staged?: boolean } = {}): Enemy {
   const e = new Enemy(type, { ...opts, pos });
   G.enemies.push(e);
+  markFoeGridDirty();
   if (opts.staged) {
     // A scene owns the entrance, including the first pose and the reveal effects.
     e.spawning = 0;

@@ -41,14 +41,27 @@ let gridMaxRadius = 0;
 let gridMaxReach = 0;
 let gridEvadeCount = 0;
 let gridDrift = 0;
+let batchMaxDrift = 0;
 let gridBatchDepth = 0;
 let gridListLen = 0;
+let gridListRef: readonly Enemy[] | null = null;
+let gridFirstFoe: Enemy | null = null;
+let gridLastFoe: Enemy | null = null;
 let gridSyncedTime = -1;
 let gridDirty = true;
 let gridBatchList: readonly Enemy[] | null = null;
 
 function ensureGridReady(list: readonly Enemy[] = gridBatchList ?? G.enemies): void {
-  if (gridDirty || (gridBatchDepth === 0 && (gridSyncedTime !== G.time || gridListLen !== list.length))) {
+  const n = list.length;
+  if (
+    gridDirty
+    || gridListRef !== list
+    || gridListLen !== n
+    || (n > 0 && (list[0] !== gridFirstFoe || list[n - 1] !== gridLastFoe))
+    || G.time < gridSyncedTime
+    || (n <= 32 && gridBatchDepth === 0 && gridSyncedTime !== G.time)
+    || gridDrift + batchMaxDrift > DRIFT_REBUILD
+  ) {
     syncFoeGrid(list);
   }
 }
@@ -136,31 +149,43 @@ export function syncFoeGrid(list: readonly Enemy[] = G.enemies): void {
   gridMaxReach = maxReach;
   gridEvadeCount = evaders;
   gridDrift = 0;
+  batchMaxDrift = 0;
   gridListLen = n;
+  gridListRef = list;
+  gridFirstFoe = n > 0 ? list[0] : null;
+  gridLastFoe = n > 0 ? list[n - 1] : null;
   gridSyncedTime = G.time;
   gridDirty = false;
   indexCurrentCoords(count, Math.max(MIN_CELL, maxR * 2.05));
 }
 
-/** Open a frame batch (`updateEnemies` / `updateProjectiles`): marks the grid lazily so frames with zero spatial
- *  queries pay zero rebuild cost, while any query inside the batch builds a fresh grid for that phase. */
+/** Open a frame batch (`updateEnemies` / `updateProjectiles`): reuses the existing spatial grid across phases
+ *  and frames until cumulative foe drift exceeds `DRIFT_REBUILD` or list membership changes. */
 export function beginFoeGridBatch(list: readonly Enemy[] = G.enemies): void {
   if (gridBatchDepth === 0) {
     gridBatchList = list;
-    gridDirty = true;
+    batchMaxDrift = 0;
+    if (gridListRef !== list || gridListLen !== list.length) gridDirty = true;
   }
   gridBatchDepth++;
 }
 
-/** Close a frame batch started by `beginFoeGridBatch`. */
+/** Close a frame batch started by `beginFoeGridBatch`, folding the batch's worst-case drift into `gridDrift`. */
 export function endFoeGridBatch(): void {
   if (gridBatchDepth > 0) {
     gridBatchDepth--;
-    if (gridBatchDepth === 0) gridBatchList = null;
+    if (gridBatchDepth === 0) {
+      gridBatchList = null;
+      if (batchMaxDrift > 0) {
+        gridDrift += batchMaxDrift;
+        batchMaxDrift = 0;
+        if (gridDrift > DRIFT_REBUILD) gridDirty = true;
+      }
+    }
   }
 }
 
-/** Track how far a foe moved during `updateEnemies`; invalidates lazily on teleports/blinks or mid-tick spawns. */
+/** Track how far a foe moved during `updateEnemies` or player separation; invalidates lazily on blinks or drift. */
 export function trackFoeGridStep(
   oldX: number,
   oldZ: number,
@@ -168,18 +193,24 @@ export function trackFoeGridStep(
   newZ: number,
   list: readonly Enemy[] = G.enemies,
 ): void {
-  if (list.length > gridListLen) {
+  if (list.length !== gridListLen || gridListRef !== list) {
     gridDirty = true;
     return;
   }
   const dx = Math.abs(newX - oldX);
   const dz = Math.abs(newZ - oldZ);
   const d = dx > dz ? dx : dz;
-  if (d > DRIFT_REBUILD) {
-    gridDirty = true;
-    return;
+  if (d === 0) return;
+  if (gridBatchDepth > 0) {
+    if (gridDrift + d > DRIFT_REBUILD) {
+      gridDirty = true;
+      return;
+    }
+    if (d > batchMaxDrift) batchMaxDrift = d;
+  } else {
+    gridDrift += d;
+    if (gridDrift > DRIFT_REBUILD) gridDirty = true;
   }
-  if (d > gridDrift) gridDrift = d;
 }
 
 /** Notify the batch that a foe was spliced out of `G.enemies`; marks dirty if removed alive so queries drop it. */
@@ -202,7 +233,11 @@ export function clearFoeGrid(): void {
   gridMaxReach = 0;
   gridEvadeCount = 0;
   gridDrift = 0;
+  batchMaxDrift = 0;
   gridListLen = 0;
+  gridListRef = null;
+  gridFirstFoe = null;
+  gridLastFoe = null;
   gridSyncedTime = -1;
   gridDirty = true;
 }
@@ -437,7 +472,8 @@ export function nearestBlockingFoe(
   const margin = FOE_SPACE.margin;
   const speedLimit = speed * FOE_SPACE.gives;
   const rMax = er + margin + gridMaxRadius;
-  const pad = rMax * (Math.abs(ux) + Math.abs(uz)) + gridDrift;
+  const drift = gridDrift + batchMaxDrift;
+  const pad = rMax * (Math.abs(ux) + Math.abs(uz)) + drift;
   const endX = ux * reach;
   const endZ = uz * reach;
 
@@ -501,8 +537,9 @@ export function hasFoeInLine(e: Enemy, tx: number, tz: number, clearR: number): 
   const uz = dz / len;
 
   const rMax = gridMaxRadius + clearR;
-  const padX = rMax * Math.abs(uz) + gridDrift;
-  const padZ = rMax * Math.abs(ux) + gridDrift;
+  const drift = gridDrift + batchMaxDrift;
+  const padX = rMax * Math.abs(uz) + drift;
+  const padZ = rMax * Math.abs(ux) + drift;
 
   const minX = ex + (dx < 0 ? dx : 0) - padX;
   const maxX = ex + (dx > 0 ? dx : 0) + padX;
@@ -515,7 +552,7 @@ export function hasFoeInLine(e: Enemy, tx: number, tz: number, clearR: number): 
   const maxCx = Math.floor(maxX * inv);
   const minCz = Math.floor(minZ * inv);
   const maxCz = Math.floor(maxZ * inv);
-  const cellSideLimit = rMax + gridDrift + cs * 0.7072;
+  const cellSideLimit = rMax + drift + cs * 0.7072;
 
   for (let cz = minCz; cz <= maxCz; cz++) {
     const ccz = (cz + 0.5) * cs - ez;
@@ -553,7 +590,7 @@ export function queryFoeBox(
   if (gridCount === 0) return 0;
 
   const inv = gridInvCell;
-  const pad = gridDrift + gridMaxRadius;
+  const pad = gridDrift + batchMaxDrift + gridMaxRadius;
   const minCx = Math.floor((minX - pad) * inv);
   const maxCx = Math.floor((maxX + pad) * inv);
   const minCz = Math.floor((minZ - pad) * inv);
@@ -599,7 +636,7 @@ export function queryFoeRay(
   if (gridCount === 0) return 0;
 
   const len = Math.hypot(dx, dz);
-  const rMax = Math.max(gridMaxRadius * 1.25, gridMaxReach) + pad + gridDrift;
+  const rMax = Math.max(gridMaxRadius * 1.25, gridMaxReach) + pad + gridDrift + batchMaxDrift;
   const minX = ox + (dx < 0 ? dx : 0) - rMax;
   const maxX = ox + (dx > 0 ? dx : 0) + rMax;
   const minZ = oz + (dz < 0 ? dz : 0) - rMax;

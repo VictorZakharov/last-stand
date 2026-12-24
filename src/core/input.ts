@@ -304,6 +304,27 @@ export function aimedShot(): Vec3 {
 }
 
 const _rayFoes: Enemy[] = [];
+/** Reusable candidates for `aimAlong`: rigged foes and props met by the eye's ray, sorted nearest first without closures. */
+interface AimCandidate { t: number; foe: Enemy | null; prop: { raycast(r: Raycaster, out: Hit[]): void } | null }
+const _nearPool: AimCandidate[] = [];
+const _nearActive: AimCandidate[] = [];
+
+/** Fast 2D horizontal ray-circle check (returns true only if ray could enter radius `rad` before `maxT`). */
+function rayNearCircle2D(r: Ray, x: number, z: number, rad: number, maxT: number): boolean {
+  const ox = r.origin.x - x, oz = r.origin.z - z;
+  const dx = r.direction.x, dz = r.direction.z;
+  const a = dx * dx + dz * dz;
+  const c = ox * ox + oz * oz - rad * rad;
+  if (a < 1e-12) return c <= 0;
+  const b = 2 * (ox * dx + oz * dz);
+  const disc = b * b - 4 * a * c;
+  if (disc < 0) return false;
+  const q = Math.sqrt(disc);
+  const t1 = (-b + q) / (2 * a);
+  if (t1 < 0) return false;
+  const t0 = (-b - q) / (2 * a);
+  return t0 < maxT;
+}
 
 /**
  * The aim along a ray from the eye: the first thing it meets, as it's drawn, whatever it is: a foe's body, a prop, the
@@ -319,42 +340,77 @@ function aimAlong(far: number, offHero = false): void {
     const t = r.origin.distanceTo(hit.setY(hitFloor || groundHeight(hit.x, hit.z)));
     if (t < best) { best = floor = t; _best.copy(hit); what = 'floor'; input.groundFloor = hitFloor; }
   }
-  // the foes and props whose cylinders the ray enters before that, nearest first, met as they're drawn
-  const near: [number, () => void, Enemy | null][] = [];
+  // (the crosshair's: what's between the camera and him isn't aimed at)
+  const from = offHero ? pastHero(r) : 0;
+  let on: Enemy | null = null, met: Hit | null = null;
+  let nearCount = 0;
+  const pushNear = (t: number, foe: Enemy | null, prop: AimCandidate['prop']): void => {
+    let slot = _nearPool[nearCount];
+    if (!slot) slot = _nearPool[nearCount] = { t, foe, prop };
+    else { slot.t = t; slot.foe = foe; slot.prop = prop; }
+    _nearActive[nearCount++] = slot;
+  };
+  // Test non-rigged swarm foes directly inline (single cylinder test, zero closures/allocations), shrinking `best`
+  // immediately so farther rigged foes and obstacles behind the nearest swarm foe are skipped.
   const foePool: readonly Enemy[] = Number.isFinite(best)
     ? (queryFoeRay(r.origin.x, r.origin.z, r.direction.x * best, r.direction.z * best, 0.5, _rayFoes), _rayFoes)
     : G.enemies;
   for (let i = 0; i < foePool.length; i++) {
     const e = foePool[i];
     if (!e.alive || e.ally) continue;
-    const y0 = e.worldY, out = Math.max(e.radius * ROUND, e.reach.out), t = cylinder(r, e.pos.x, e.pos.z, out, y0, y0 + Math.max(e.height * 1.1, e.reach.top));
-    if (t < best) {
-      if (e.hasRig) {
-        near.push([t, () => { const h = castSolid(e.obj, ray); if (h) _hits.push(h); }, e]);
-      } else {
-        const hitR = Math.max(e.radius, e.reach.out * 0.72), topY = y0 + Math.max(e.height, e.reach.crown);
-        near.push([t, () => {
-          const hitT = cylinder(r, e.pos.x, e.pos.z, hitR, y0, topY);
-          if (hitT < ray.far && hitT >= ray.near) _hits.push({ distance: hitT, point: r.at(hitT, new Vec3()), object: e.obj } as Hit);
-        }, e]);
+    const y0 = e.worldY;
+    if (e.hasRig) {
+      const out = Math.max(e.radius * ROUND, e.reach.out);
+      const t = cylinder(r, e.pos.x, e.pos.z, out, y0, y0 + Math.max(e.height * 1.1, e.reach.top));
+      if (t < best) pushNear(t, e, null);
+    } else {
+      const hitR = Math.max(e.radius, e.reach.out * 0.72);
+      const topY = y0 + Math.max(e.height, e.reach.crown);
+      const hitT = cylinder(r, e.pos.x, e.pos.z, hitR, y0, topY);
+      if (hitT < best && hitT >= from) {
+        best = hitT;
+        r.at(hitT, _best);
+        what = 'body';
+        on = e;
+        met = null;
       }
     }
   }
   _rayFoes.length = 0;
-  for (const o of G.arena.obstacles) {
-    const base = groundHeight(o.x, o.z), t = cylinder(r, o.x, o.z, o.r * ROUND, base, base + o.h * ROUND);
-    if (t < best) near.push([t, () => o.prop?.raycast(ray, _hits), null]);
+  for (let i = 0; i < G.arena.obstacles.length; i++) {
+    const o = G.arena.obstacles[i];
+    if (!o.prop) continue;
+    const rad = o.r * ROUND;
+    if (!rayNearCircle2D(r, o.x, o.z, rad, best)) continue;
+    const base = groundHeight(o.x, o.z);
+    const t = cylinder(r, o.x, o.z, rad, base, base + o.h * ROUND);
+    if (t < best) pushNear(t, null, o.prop);
   }
-  near.sort((a, b) => a[0] - b[0]);
-  let on: Enemy | null = null, met: Hit | null = null;
-  // (the crosshair's: what's between the camera and him isn't aimed at)
-  const from = offHero ? pastHero(r) : 0;
-  for (const [t, meet, foe] of near) {
-    if (t >= best) break;
+  _nearActive.length = nearCount;
+  if (nearCount > 1) _nearActive.sort((a, b) => a.t - b.t);
+  for (let i = 0; i < nearCount; i++) {
+    const cand = _nearActive[i];
+    if (cand.t >= best) break;
     ray.far = best; ray.near = from; _hits.length = 0;
-    meet();
-    for (const h of _hits) if (h.distance < best && h.distance >= from) { best = h.distance; _best.copy(h.point); what = 'body'; on = foe; met = h; }
+    if (cand.foe) {
+      const h = castSolid(cand.foe.obj, ray);
+      if (h) _hits.push(h);
+    } else if (cand.prop) {
+      cand.prop.raycast(ray, _hits);
+    }
+    for (let j = 0; j < _hits.length; j++) {
+      const h = _hits[j];
+      if (h.distance < best && h.distance >= from) {
+        best = h.distance;
+        _best.copy(h.point);
+        what = 'body';
+        on = cand.foe;
+        met = h;
+      }
+    }
   }
+  for (let i = 0; i < nearCount; i++) { _nearPool[i].foe = null; _nearPool[i].prop = null; }
+  _nearActive.length = 0;
   ray.near = 0;
   // (a foe's point taken a little inside it, towards its middle: its surface alone, a crown seen from above, lay on the
   // top of the dome, and a shot flying near level to it grazed over it and struck nothing, `lab shots`; taken along the
@@ -362,7 +418,8 @@ function aimAlong(far: number, offHero = false): void {
   // Through the crosshair a point on its head is taken in along the eye's ray, into the head: towards the body's
   // middle, a small head's point went down to its neck, and a shot at the Rift Witch's head struck her hood or went by
   // (no headshot, #750; `lab headshots`)
-  if (what === 'body' && on && offHero && met && onHead(on, met)) _best.addScaledVector(r.direction, AIM_INTO);
+  const hitHead = what === 'body' && on && offHero && (met ? onHead(on, met) : (!on.hasRig && _best.y >= on.worldY + on.height * 0.72));
+  if (hitHead) _best.addScaledVector(r.direction, AIM_INTO);
   else if (what === 'body' && on) {
     const onY = on.worldY;
     _middle.set(on.pos.x, onY + on.height / 2, on.pos.z);

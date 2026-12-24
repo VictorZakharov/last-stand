@@ -49,6 +49,7 @@ import { skillLocked } from '../loot/earnedSkills';
 import { SKILL_KEYS, loadLoadout, saveLoadout, defaultLoadout, usableWith, resolveFor, weaponStyle, forStyle, type Loadout } from '../loot/loadout';
 import { groundHeight } from '../world/arena';
 import { resolveProps, topsNear } from '../world/collision';
+import { queryFoeRadius } from '../world/foeGrid';
 import { cursorRay } from '../core/input';
 import { PAGE_KEYS, type HeroKeys } from './heroKeys';
 import { flashHurt, addShake, cameraYaw, lookFacing, viewMode, viewSettled, seenFromArms } from '../core/renderer';
@@ -90,6 +91,7 @@ const WALK_PACE = typeof location === 'undefined' ? 1
   : Math.min(8, Math.max(1, Number(/[?&]walkPace=([\d.]+)/.exec(location.search)?.[1] ?? 1)));
 
 const _lookFrom = new Vec3(), _lookAt = new Vec3(), _neck = new Vec3(), _aura = new Vec3();
+const _playerFoes: Enemy[] = [];
 /** an overhead blow comes down on a foe whose near side is within this ahead (m: a two-hander's reach past the hands
  *  held before him), on the share of its height its top is taken at (the shoulders and the head) */
 const STRUCK_REACH = 2.2, STRUCK_TOP = 0.85;
@@ -2012,11 +2014,14 @@ export class Player {
   /** where the head looks: the nearest foe within a dozen metres (a training dummy only while he isn't idle) */
   private foeLookedAt(idle: boolean): Vec3 | null {
     let best: Enemy | null = null, bd = 144;
-    for (const e of G.enemies) {
+    const count = queryFoeRadius(this.pos.x, this.pos.z, 12, _playerFoes);
+    for (let i = 0; i < count; i++) {
+      const e = _playerFoes[i];
       if (!e.alive || e.spawning || (idle && e.def.dummy)) continue;
       const d = (e.pos.x - this.pos.x) ** 2 + (e.pos.z - this.pos.z) ** 2;
       if (d < bd) { bd = d; best = e; }
     }
+    _playerFoes.length = 0;
     return best ? _lookAt.set(best.pos.x, best.worldY + best.height * 0.6, best.pos.z) : null;
   }
 
@@ -2112,13 +2117,16 @@ export class Player {
   private struckAhead(): Struck | null {
     const fx = Math.sin(this.facing), fz = Math.cos(this.facing);
     let best: Enemy | null = null, bestAlong = Infinity;
-    for (const e of G.enemies) {
+    const count = queryFoeRadius(this.pos.x, this.pos.z, STRUCK_REACH, _playerFoes);
+    for (let i = 0; i < count; i++) {
+      const e = _playerFoes[i];
       if (!e.alive || e.spawning) continue;
       const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z;
       const along = dx * fx + dz * fz, across = Math.abs(dx * fz - dz * fx);
       if (along <= 0 || along - e.radius > STRUCK_REACH || across > e.radius || along >= bestAlong) continue;
       best = e; bestAlong = along;
     }
+    _playerFoes.length = 0;
     if (!best) return null;
     _struck.x = best.pos.x; _struck.z = best.pos.z; _struck.r = best.radius;
     _struck.top = best.worldY + best.height * STRUCK_TOP;
@@ -2399,11 +2407,15 @@ export class Player {
   get guarding(): boolean {
     if (this.style !== 'bare' || this.casting || this.channel || this.dash || this.staggered) return false;
     if (G.time - this.fistT < FIST_GUARD.after || G.time - this.hurtT < FIST_GUARD.after) return true;
-    for (const e of G.enemies) {
+    const count = queryFoeRadius(this.pos.x, this.pos.z, FIST_GUARD.near, _playerFoes);
+    let near = false;
+    for (let i = 0; i < count; i++) {
+      const e = _playerFoes[i];
       if (!e.alive || e.spawning) continue;
-      if (Math.hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z) < FIST_GUARD.near + e.radius) return true;
+      if (Math.hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z) < FIST_GUARD.near + e.radius) { near = true; break; }
     }
-    return false;
+    _playerFoes.length = 0;
+    return near;
   }
 
   /** Whether he holds a punch charged with both hands empty: one fist chambered, the other left in its guard. */

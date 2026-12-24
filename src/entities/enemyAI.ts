@@ -45,19 +45,23 @@ const _dir = new Vec3();
 const _way = { x: 0, z: 0 };
 const _blockHit: BlockingFoeHit = { foe: null, hitR: 0 };
 const _slamHits: Enemy[] = [];
-/** O(1) enemy lookup by id, rebuilt lazily once per game tick to avoid O(N) `G.enemies.find` per swing/bolt/slam. */
+/** O(1) enemy lookup by id, refreshed lazily on cache misses rather than clearing and re-indexing all 1,000 foes every tick. */
 const _byId = new Map<number, Enemy>();
 let _byIdAt = -1;
 export function enemyById(id: number): Enemy | undefined {
-  if (_byIdAt !== G.time || _byId.size !== G.enemies.length) {
+  const cached = _byId.get(id);
+  if (cached && !cached.removed) return cached;
+  if (_byIdAt !== G.time || _byId.size > G.enemies.length * 2 + 64) {
     _byId.clear();
-    for (let i = 0; i < G.enemies.length; i++) {
-      const e = G.enemies[i];
+    const list = G.enemies;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
       _byId.set(e.id, e);
     }
     _byIdAt = G.time;
+    return _byId.get(id);
   }
-  return _byId.get(id);
+  return undefined;
 }
 /** Per-frame attack-token budgets in dense swarms so hundreds of stacked foes don't spawn 1,000+ vines/slams/bolts at once. */
 let _swarmSwingsAt = -1, _swarmSwings = 0;

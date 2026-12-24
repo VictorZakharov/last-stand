@@ -1,0 +1,1 @@
+Smoother frame rates during dense waves and large training fights

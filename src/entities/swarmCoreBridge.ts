@@ -140,7 +140,7 @@ export function isSwarmCoreActive(): boolean {
   if (!SWARM_KEPT.on) return false;
   if (!core) bootSwarmCore();
   if (!core || !memory) return false;
-  if (!G.run || G.run.training || G.arena?.room || !simulates()) return false;
+  if (!G.run || G.arena?.room || !simulates()) return false;
   return true;
 }
 

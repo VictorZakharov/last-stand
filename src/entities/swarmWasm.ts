@@ -73,7 +73,7 @@ export function wasmSeparatedThisTick(): boolean {
 }
 
 export function isSwarmWasmActive(): boolean {
-  if (!G.run || G.run.training || G.arena?.room || !simulates()) {
+  if (!G.run || G.arena?.room || !simulates()) {
     return false;
   }
   const calls = rustCalls();

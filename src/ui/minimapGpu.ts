@@ -289,11 +289,12 @@ export class MinimapGpu {
     const sin = Math.sin(bgYaw);
 
     const now = G.time;
+    const enemyStep = G.enemies.length >= 120 ? 1 / 12 : 1 / 30;
     const enemyDue = !inRun !== !this.lastEnemyInRun
       || this.lastBgYawBin !== this.lastEnemyYaw
       || inner !== this.lastEnemyInner
       || this.lastEnemyAt < 0
-      || now - this.lastEnemyAt >= 1 / 30
+      || now - this.lastEnemyAt >= enemyStep
       || now < this.lastEnemyAt;
     if (enemyDue) {
       this.lastEnemyAt = now;
