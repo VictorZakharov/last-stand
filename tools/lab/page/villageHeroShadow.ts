@@ -183,17 +183,17 @@ function behind(spot: Vec3, lamp: Vec3, offs: number[] = OFFS): Vec3[] {
   return patches;
 }
 
-/** Where round `lamp`, `by` m off it, the hero stands to be read: the first spot with paving behind him, else the
- *  first of all (on the grass), and whether it's paved. */
-function spotBy(lamp: Vec3, by: number): { spot: Vec3; paved: boolean } {
+/** Where round `lamp`, `by` m off it, the hero may stand to be read, the ones to try first at the head: those with
+ *  paving behind him, then the rest (on the grass), and whether each is paved. */
+function spotsBy(lamp: Vec3, by: number): { spot: Vec3; paved: boolean }[] {
   const spots = Array.from({ length: SPOTS }, (_, k) => {
     const a = (k / SPOTS) * Math.PI * 2;
     const spot = new Vec3(lamp.x + Math.sin(a) * by, 0, lamp.z + Math.cos(a) * by);
     spot.y = groundHeight(spot.x, spot.z);
     return spot;
   });
-  const onPaving = spots.find((spot) => behind(spot, lamp).every((at) => paved(at.x, at.z)));
-  return { spot: onPaving ?? spots[0], paved: Boolean(onPaving) };
+  const each = spots.map((spot) => ({ spot, paved: behind(spot, lamp).every((at) => paved(at.x, at.z)) }));
+  return [...each.filter((one) => one.paved), ...each.filter((one) => !one.paved)];
 }
 
 /** The hero stood at `spot` facing `lamp`, let settle (the casting lights to take it); the patches behind him, or
@@ -204,6 +204,17 @@ async function standBy(lab: Lab, spot: Vec3, lamp: Vec3): Promise<Vec3[] | null>
   await lab.step(SETTLE);
   if (Math.hypot(G.player.pos.x - spot.x, G.player.pos.z - spot.z) > 0.2) return null;
   return behind(G.player.pos.clone(), lamp);
+}
+
+/** The hero stood `by` m off `lamp` at the first spot he can stand at: the patches behind him and whether he's on
+ *  paving, or null where he can stand at none (the first on the grass alone was tried, and by the yard's lamp, where
+ *  it was blocked, his shadow read as missing). */
+async function standOff(lab: Lab, lamp: Vec3, by: number): Promise<{ patches: Vec3[]; paved: boolean } | null> {
+  for (const { spot, paved: onPaving } of spotsBy(lamp, by)) {
+    const patches = await standBy(lab, spot, lamp);
+    if (patches) return { patches, paved: onPaving };
+  }
+  return null;
 }
 
 /** The most of a patch's light his shadow takes: what the lamps' shadows take there while he casts, less what they
@@ -294,9 +305,9 @@ export async function heroShadowByLamp(lab: Lab, canary: boolean): Promise<Light
       const planted = canary && lamp === lanterns.length - 1;
       const reading: ByLamp = { lamp, his: [], moon: [], paved: true };
       for (const by of BYS) {
-        const { spot, paved: onPaving } = spotBy(lanterns[lamp], by);
-        reading.paved &&= onPaving;
-        const patches = await standBy(lab, spot, lanterns[lamp]);
+        const stood = await standOff(lab, lanterns[lamp], by);
+        reading.paved &&= stood?.paved ?? false;
+        const patches = stood && stood.patches;
         reading.his.push(patches && mostHeTakes(lab, patches, casts, planted));
         const fromMoon = patches && behindFromMoon(G.player.pos.clone());
         reading.moon.push(fromMoon && mostOfTheMoon(lab, fromMoon, casts, planted));
