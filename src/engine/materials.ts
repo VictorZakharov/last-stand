@@ -215,7 +215,9 @@ export class Materials {
       + (material.blending === CustomBlending && material.blendSrc === OneFactor ? 512 : 0)
       // (1024: its maps read clamped at their edges, as its placed map's wraps ask: read repeated, a sheet cut in
       // panels drew its far edge along each panel's rim, a line over the village's map as it unfolded)
-      + (TUNE.edgesClamped && clampedAtEdges(placed) ? 1024 : 0);
+      + (TUNE.edgesClamped && clampedAtEdges(placed) ? 1024 : 0)
+      // (2048: surface_hook samples its own warped/displaced maps, so skip pre-hook base/normal/ORM reads & TBN)
+      + (look?.ownMaps ? 2048 : 0);
     // (a clear coat and its roughness, how much a height map bumps it; a cloth's sheen and its roughness)
     p[24] = material.clearcoat ?? 0; p[25] = material.clearcoatRoughness ?? 0;
     p[26] = bumped ? material.bumpScale ?? 1 : 0; p[27] = 0;

@@ -41,6 +41,7 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
 export const inlaidStone = (perMetre: number, walks = false): RustLook => movedByNumbers({
   shader: STONE,
   casts: true,
+  ownMaps: true,
   maps: [noiseTable()],
   numbersUsed: 6,
   numbers(out) {

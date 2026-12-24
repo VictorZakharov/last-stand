@@ -26,14 +26,20 @@ fn relief_uv(uv: vec2f, dx: vec2f, dy: vec2f, world: vec3f, relief: vec4f) -> ve
   let step_uv = slide * depth * layer;
   var at = uv;
   var ray = 0.0;
-  let h0 = textureSampleGrad(t_orm, samp, at, dx, dy).r;
+  // Compute a single scalar mip level for the heightfield raymarch: textureSampleLevel avoids full anisotropic
+  // filtering on every parallax step (up to 12x per pixel) while keeping the exact same mip level as dx/dy.
+  let tex_size = vec2f(textureDimensions(t_orm, 0));
+  let dtx = dx * tex_size;
+  let dty = dy * tex_size;
+  let lod = max(0.0, 0.5 * log2(max(max(dot(dtx, dtx), dot(dty, dty)), 1e-8)));
+  let h0 = textureSampleLevel(t_orm, samp, at, lod).r;
   var surface = 1.0 - h0;
   if (surface <= 0.0) { return vec3f(uv, h0); }
   for (var i = 0; i < 64; i++) {
     if (f32(i) >= n) { break; }
     let next = at + step_uv;
     let next_ray = ray + layer;
-    let next_surface = 1.0 - textureSampleGrad(t_orm, samp, next, dx, dy).r;
+    let next_surface = 1.0 - textureSampleLevel(t_orm, samp, next, lod).r;
     if (next_ray >= next_surface) {
       let above = surface - ray;
       let below = next_ray - next_surface;
@@ -64,7 +70,19 @@ fn relief_mapped(s: ptr<function, Surface>, in: VertexOut, relief: vec4f, uv: ve
   let dp1 = dpdx(in.world);
   let dp2 = dpdy(in.world);
   if (g.shelter_lit.z > 1.5) {
-    if (shifted) { (*s).base = m.base * in.color * textureSampleGrad(t_base, samp, uv, dx, dy); }
+    if (shifted) {
+      (*s).base = m.base * in.color * textureSampleGrad(t_base, samp, uv, dx, dy);
+      if (m.flags.w % 2.0 > 0.5) {
+        var orm: vec4f;
+        if (g.shelter_lit.z > 2.5) {
+          orm = textureSampleLevel(t_orm, samp, uv, 16.0);
+        } else {
+          orm = textureSampleGrad(t_orm, samp, uv, dx, dy);
+        }
+        (*s).roughness = m.params.x * orm.g;
+        (*s).metalness = m.params.y * orm.b;
+      }
+    }
     return vec3f(uv, -1.0);
   }
   let hit = relief_uv(uv, dx, dy, in.world, relief);
