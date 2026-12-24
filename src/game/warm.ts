@@ -3,7 +3,8 @@
 // where they come from a cache, and the heroes' (the other classes'), compiled when something needs them. Until then
 // what needs them waits, pressed early, and goes ahead once they're warm, the fight's loading bar shown meanwhile
 // (ui/readying.ts), saying what it readies: Start and a biome pick need the fight's; a class pick the heroes'; a save
-// slot pick both; a co-op room the partners' (the other heroes' pipelines alone: a partner's hero is any class).
+// slot pick both where it brings another class to play; a co-op room the partners' (the other heroes' pipelines alone:
+// a partner's hero is any class).
 
 import { G } from '../state';
 
@@ -50,7 +51,7 @@ const listeners: (() => void)[] = [];
  *  `READYING`): a text, or one made from what was pressed. */
 export type ReadyingLabel<A extends unknown[]> = string | ((...args: A) => string);
 /** the presses waiting, each its label, the latest asked last */
-const waitingFor: { press: object; label: string }[] = [];
+const waitingFor: { label: string }[] = [];
 const changed = (): void => { for (const fn of listeners) fn(); };
 
 /** resolved once `need` is warm */
@@ -166,35 +167,54 @@ export function chill(need: Need): void {
 }
 
 /**
- * `act`, done at once if what it needs (`of`) is warm, else as soon as it is: pressed again meanwhile, its last
- * asking alone. Meanwhile the fight's loading bar says what it readies (`label`, of what was asked last).
+ * `act`, done at once if what it needs (`of`; one that turns on what was pressed is worked out from it) is warm, else
+ * as soon as it is: pressed again meanwhile, its last asking alone, and one that needs nothing cold is done at once and
+ * the one that waited dropped. Meanwhile the fight's loading bar says what it readies (`label`, of what was asked last).
  */
 export function whenWarm<A extends unknown[]>(
-  of: Need[], act: (...args: A) => void, label: ReadyingLabel<A>,
+  of: readonly Need[] | ((...args: A) => readonly Need[]), act: (...args: A) => void, label: ReadyingLabel<A>,
 ): (...args: A) => void {
-  let asked: A | null = null;
-  const press = {};
+  /** the press waiting: what it asks, what it waits for, and its place among the presses waiting */
+  interface Waiting { args: A; cold: Need[]; shown: { label: string } }
+  let waiting: Waiting | null = null;
+  /** the press no longer waits: its label off the bar, and the bar down if nothing else waits */
+  const letGo = ({ cold, shown }: Waiting): void => {
+    waiting = null;
+    waitingFor.splice(waitingFor.indexOf(shown), 1);
+    for (const need of cold) needs[need].waiting--;
+  };
   return (...args: A) => {
-    const cold = of.filter((need) => !needs[need].warm);
-    if (!cold.length) { act(...args); return; }
-    const first = asked === null;
-    asked = args;
-    // (pressed again meanwhile: the latest press, saying what this asking readies)
-    const at = waitingFor.findIndex((waiting) => waiting.press === press);
-    if (at >= 0) waitingFor.splice(at, 1);
-    waitingFor.push({ press, label: typeof label === 'string' ? label : label(...args) });
-    if (!first) { changed(); return; }
+    const cold = (typeof of === 'function' ? of(...args) : of).filter((need) => !needs[need].warm);
+    if (!cold.length) {
+      if (waiting) {
+        letGo(waiting);
+        changed();
+      }
+      act(...args);
+      return;
+    }
+    const shown = { label: typeof label === 'string' ? label : label(...args) };
+    if (waiting) {
+      // (pressed again meanwhile: the latest press, saying what this asking readies)
+      waitingFor.splice(waitingFor.indexOf(waiting.shown), 1);
+      waitingFor.push(shown);
+      waiting.args = args;
+      waiting.shown = shown;
+      changed();
+      return;
+    }
+    const mine: Waiting = { args, cold, shown };
+    waiting = mine;
+    waitingFor.push(shown);
     for (const need of cold) {
       needs[need].waiting++;
       needs[need].resolveWanted();
     }
     changed();
     void Promise.all(cold.map((need) => needs[need].warmed)).then(() => {
-      const last = asked!;
-      asked = null;
-      waitingFor.splice(waitingFor.findIndex((waiting) => waiting.press === press), 1);
-      for (const need of cold) needs[need].waiting--;
-      act(...last);
+      if (waiting !== mine) return;   // dropped meanwhile
+      letGo(mine);
+      act(...mine.args);
       changed();
     });
   };

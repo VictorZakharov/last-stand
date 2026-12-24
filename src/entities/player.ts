@@ -369,6 +369,9 @@ export class Player {
   readonly known = new Map<string, KnownSkill>();
   /** key -> skill id; any skill may be bound to any (or several) keys */
   loadout!: Loadout;
+  /** whether his loadout was written under him (another save slot's, a cloud download's): read again as his gear is next
+   *  worked out (`readKeysAgain`) */
+  private keysStale = false;
   /** the weapon style the loadout belongs to */
   private style: HeldStyle | null = null;
   /** his bare fists' guard (`guarding`): game time he last struck with them, and was last hurt */
@@ -760,6 +763,9 @@ export class Player {
     if (this.local) emit('skillBound');
   }
 
+  /** His keys read from his save again at the next `recomputeStats`, the style of his weapons the same or not. */
+  readKeysAgain(): void { this.keysStale = true; }
+
   /** Back to the class's default bindings for the weapon style held. */
   resetLoadout(): void {
     if (this.channel) this.stopChannel();
@@ -824,7 +830,8 @@ export class Player {
    */
   fitToGear(): void {
     const style = weaponStyle(this.cls, this.gear);
-    if (this.loadout && style === this.style) return;
+    if (this.loadout && style === this.style && !this.keysStale) return;
+    this.keysStale = false;
     if (this.channel) this.stopChannel();
     this.style = style;
     this.frenzy = 0;
