@@ -6,9 +6,10 @@
 // - litTouch: a worn item pressed long lights the stash items that fit its slot. The light went out as the finger
 //   lifted; it must stay until the next tap: on a lit item (its sheet opened and closed again, still lit), or
 //   elsewhere (put out). A long press lights alone: on a stash item it opened the item's sheet too, on the owner's
-//   phone, where a short tap opens it.
+//   phone, where a short tap opens it. Played too with the page slow to hear the lift (`pressHeard`): a quick tap heard
+//   after the light's timer has fired opens the sheet and leaves nothing lit, a long press still lights alone.
 // A canary each: the cards kept from scrolling (the buttons pushed out of the sheet), and the light put out and the
-// sheet opened as the finger lifts.
+// sheet opened as the finger lifts, and the late tap's lift given the time it was heard.
 import { G } from '../../../src/state';
 import { makeItem } from '../../../src/loot/items';
 import * as menus from '../../../src/ui/menus';
@@ -36,6 +37,10 @@ const BUTTON_PX = 28;
 const PRESS_MS = 700;
 /** how long the light is watched after the finger lifts (ms of the browser's time) */
 const HELD_MS = 1200;
+/** a quick tap the page is slow to hear: how long the finger rested, and when its lift is heard after the press (ms) */
+const LATE_TAP = { heldMs: 120, heardMs: 500 };
+/** a long press heard as late (ms) */
+const LATE_HOLD = { heldMs: 350, heardMs: 500 };
 /** the stash given these items while the light is checked: some fit the pressed slot, the rest don't */
 const STASH_SLOTS: Slot[] = ['weapon', 'chest', 'head', 'weapon', 'ring', 'hands', 'weapon', 'chest'];
 /** the slot whose worn item is pressed */
@@ -46,6 +51,7 @@ export const SHEET_CANARIES = {
   litTouch: [
     { name: 'went out', what: 'the light put out as the finger lifts' },
     { name: 'opened its card', what: 'the sheet opened as the finger lifts' },
+    { name: 'heard late opened no sheet', what: 'the late tap timed by when it was heard' },
   ],
 };
 
@@ -346,11 +352,75 @@ async function pressLong(lab: Lab, element: HTMLElement, canary: boolean, pictur
   return opened;
 }
 
+/** How a press is played: how long the finger rests by the events' own times, and when after the press the page hears
+ *  its lift (ms). */
+interface Heard {
+  heldMs: number;
+  heardMs: number;
+}
+
+/** A finger's event `type` told to `element`, stamped `at` on the events' clock (ms). */
+function tellFinger(element: HTMLElement, type: 'pointerdown' | 'pointerup', at: number): void {
+  const event = new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: true });
+  Object.defineProperty(event, 'timeStamp', { value: at });
+  element.dispatchEvent(event);
+}
+
+/**
+ * `element` pressed and let go by a finger as a slow page hears it, and the click that follows; whether its sheet
+ * opened, pictured and put away again. Told to the element straight, as the kit tells it (`src/ui/kit/forward.ts`):
+ * sent as real touches, the lift is heard before the light's timer in some runs and after it in others.
+ */
+async function pressHeard(
+  lab: Lab, element: HTMLElement, { heldMs, heardMs }: Heard, pictured: string,
+): Promise<boolean> {
+  const sheet = document.getElementById('item-sheet')!;
+  sheet.classList.add('hidden');
+  const began = new Event('press').timeStamp;
+  tellFinger(element, 'pointerdown', began);
+  await realWait(heardMs);
+  tellFinger(element, 'pointerup', began + heldMs);
+  element.click();
+  await lab.step(TAP_FRAMES);
+  const opened = !sheet.classList.contains('hidden');
+  pressPictures.push(await lab.screen(pictured));
+  sheet.classList.add('hidden');
+  hideTooltip();
+  return opened;
+}
+
+/**
+ * A stash weapon tapped, then pressed long, each lift heard late: the first opens its sheet and leaves nothing lit, the
+ * second lights its slot's items alone (`planted`: the tap's lift stamped as it was heard, as if the timer alone told
+ * the two apart).
+ */
+async function slowPagePresses(lab: Lab, planted: boolean): Promise<SheetFound> {
+  const problems: string[] = [];
+  const weapon = document.querySelector<HTMLElement>(`#inventory .sitem[data-slot="${PRESSED}"]`)!;
+  const empty = document.querySelector<HTMLElement>('#inventory .sitem:not([data-slot])')!;
+  await tap(lab, middleOf(empty));
+  const tapped = planted ? { ...LATE_TAP, heldMs: LATE_TAP.heardMs } : LATE_TAP;
+  const tapOpened = await pressHeard(lab, weapon, tapped, 'a stash weapon tapped, heard late');
+  const tapLit = lightLine(`a ${LATE_TAP.heldMs} ms tap heard ${LATE_TAP.heardMs} ms after it began`);
+  if (!tapOpened) problems.push('litTouch: a quick tap heard late opened no sheet');
+  if (litCount(PRESSED).lit > 0) problems.push('litTouch: a quick tap heard late left its slot\'s items lit');
+  await tap(lab, middleOf(empty));
+  const holdOpened = await pressHeard(lab, weapon, LATE_HOLD, 'a stash weapon pressed long, heard late');
+  const holdLit = lightLine(`a ${LATE_HOLD.heldMs} ms press heard ${LATE_HOLD.heardMs} ms after it began`);
+  if (holdOpened) problems.push('litTouch: a long press heard late opened its sheet');
+  if (!holdLit.lit) problems.push('litTouch: a long press heard late lit nothing');
+  const lines = [
+    `${tapLit.line}, its sheet ${tapOpened ? 'opened' : 'not opened'}`,
+    `${holdLit.line}, its sheet ${holdOpened ? 'opened' : 'not opened'}`,
+  ];
+  return { lines, problems };
+}
+
 /**
  * The light after the press, then a lit item tapped (its sheet opened) and the sheet closed (still lit), then a tap
- * elsewhere (an empty stash cell: put out). Each is a problem where it isn't so.
+ * elsewhere (an empty stash cell: put out), then a stash weapon pressed long. Each is a problem where it isn't so.
  */
-export async function litTouchShown(_canary: boolean, lab: Lab): Promise<SheetFound> {
+async function lightKept(lab: Lab): Promise<SheetFound> {
   const lines: string[] = [];
   const problems: string[] = [];
   const pressed = afterPress ?? lightLine('after the press');
@@ -383,6 +453,13 @@ export async function litTouchShown(_canary: boolean, lab: Lab): Promise<SheetFo
   if (!stashLit.lit) problems.push('litTouch: a long press on a stash weapon lit nothing');
   if (stashOpened) problems.push('litTouch: a long press on a stash weapon opened its card');
   return { lines, problems };
+}
+
+/** The light kept after a long press (`lightKept`), then the presses of a slow page (`slowPagePresses`). */
+export async function litTouchShown(planted: boolean, lab: Lab): Promise<SheetFound> {
+  const kept = await lightKept(lab);
+  const slow = await slowPagePresses(lab, planted);
+  return { lines: [...kept.lines, ...slow.lines], problems: [...kept.problems, ...slow.problems] };
 }
 
 /** The hero's own gear back, the rail turned back, mouse mode again. */

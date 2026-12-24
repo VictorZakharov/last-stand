@@ -1,0 +1,1 @@
+A quick tap on a stash item opens it, even on a slow phone

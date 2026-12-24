@@ -1499,11 +1499,14 @@ function pointAt(el: HTMLElement, slot: Slot): void {
 
 /** whether the finger's last press on an item rested `FOCUS_DELAY_MS` (a long press: it lights, and opens no sheet) */
 let pressedLong = false;
+/** the finger's last press on an item: when it came (its event's own time, ms), and whether its slot was lit already */
+let press = { at: 0, lit: false };
 
-/** A finger down on `el`: the light of another slot put out, `el` lit at once and the others that fit `slot` once it
- *  has rested `FOCUS_DELAY_MS` (a long press). */
-function pressAt(el: HTMLElement, slot: Slot): void {
+/** A finger down on `el` at `at`: the light of another slot put out, `el` lit at once and the others that fit `slot`
+ *  once it has rested `FOCUS_DELAY_MS` (a long press). */
+function pressAt(el: HTMLElement, slot: Slot, at: number): void {
   if (focused !== slot) focusSlot(null);
+  press = { at, lit: focused === slot };
   markFocal(el);
   clearTimeout(pending);
   pressedLong = false;
@@ -1513,11 +1516,15 @@ function pressAt(el: HTMLElement, slot: Slot): void {
   }, FOCUS_DELAY_MS);
 }
 
-/** The finger lifted from an item of `slot`: a long press's light stays till the next tap; a tap's never comes. */
-function liftFrom(slot: Slot): void {
+/** The finger lifted from an item at `at`: a long press's light stays till the next tap; a tap's goes, if it came. A
+ *  press is long only if the finger rested that long by the events' own times too: on a slow page the timer fires
+ *  before the lift is heard, and a quick tap was taken for a long press and opened no sheet. (Not by those times alone:
+ *  the lab lifts its finger once the page has heard it land, a long press by them on a slow PC.) */
+function liftAt(at: number): void {
+  if (at - press.at < FOCUS_DELAY_MS) pressedLong = false;
   if (pressedLong) return;
   clearTimeout(pending);
-  if (focused !== slot) markFocal(null);
+  if (!press.lit) focusSlot(null);
 }
 
 /** Whether a click on an item ends a long press, which lights its slot's items alone: the browser clicks after one
@@ -1543,8 +1550,8 @@ document.addEventListener('pointerdown', (e) => {
 function bindSlotFocus(el: HTMLElement, slot: Slot): void {
   el.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch' && !drag) pointAt(el, slot); });
   el.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') focusSlot(null); });
-  el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') pressAt(el, slot); });
-  const lift = (e: PointerEvent) => { if (e.pointerType === 'touch') liftFrom(slot); };
+  el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') pressAt(el, slot, e.timeStamp); });
+  const lift = (e: PointerEvent) => { if (e.pointerType === 'touch') liftAt(e.timeStamp); };
   el.addEventListener('pointerup', lift);
   el.addEventListener('pointercancel', lift);
 }

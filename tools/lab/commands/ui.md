@@ -171,8 +171,11 @@ must be found), a worn weapon pressed long by a finger (0.7 s) with the stash ho
 weapon lit 1.2 s after the finger lifted (it went out with it), still lit after a lit one's sheet is opened by a tap
 and closed, put out by a tap on an empty stash cell, then a stash weapon pressed long, lighting them again; neither
 long press may open a card, its sheet or the tap's tooltip (the browser clicks after one, and a stash item's sheet
-opened with the light; the moment after the stash weapon's is pictured, card and all);
-`--canary` puts the light out and opens the sheet as the finger lifts, which must both be found), the run's HUD with a hurt foe's
+opened with the light; the moment after the stash weapon's is pictured, card and all), then a slow page's presses: a
+120 ms tap whose lift is heard 500 ms after it began opens the sheet and leaves nothing lit, and a 350 ms press heard as
+late lights the weapons and opens nothing;
+`--canary` puts the light out and opens the sheet as the finger lifts, and stamps the late tap's lift as it was heard,
+which must all be found), the run's HUD with a hurt foe's
 bar and damage numbers over it, the scores (`scores` alone, `scoresParty` a party of four planted, `scoresTouch` pinned by
 its button: `page/uiScores.ts`, the board inside the window, each row and cell in its place, no line squeezed; `--canary`
 puts the board a window's height down and lets the scores go), each screen of `src/ui/screens` that had no state
