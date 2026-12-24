@@ -2,6 +2,7 @@
 // from there after, two of one name never read as each other, a report kept as JSON whole.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -62,5 +63,19 @@ test('two pictures of one name: the later is written, the earlier still reads as
     assert.equal(readFileSync(join(out, 'same.png'), 'utf8'), 'second');
     assert.equal(moments[0].tiles[0].png, urlOf('first'));
     assert.equal(moments[1].tiles[0].png, urlOf('second'));
+  });
+});
+
+test('a process that exits midway leaves no picture behind', () => {
+  withHold((hold, root) => {
+    const module = new URL('../node/pictureHold.mjs', import.meta.url).href;
+    const script = `const { PictureHold } = await import(${JSON.stringify(module)});
+      const hold = new PictureHold(process.argv[1]);
+      hold.take(${JSON.stringify(momentOf('one', 'first'))});
+      console.log((await import('node:fs')).readdirSync(hold.dir).length);
+      process.exit(0);`;
+    const said = execFileSync(process.execPath, ['--input-type=module', '-e', script, root], { encoding: 'utf8' });
+    assert.equal(said.trim(), '1');
+    assert.deepEqual(readdirSync(root), []);
   });
 });
