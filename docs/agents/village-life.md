@@ -1,8 +1,37 @@
-# The village's life: animals, the kitchen garden, oddments
+# The village's life: watchtowers, animals, the kitchen garden, oddments
 
-From Kenneth: "Also add random props around the village. Add animals walking around". Read before changing any of the
-three. Its measure: `npm run lab -- villagelife` (`--only cat,dog,goat,hen,rooster,scuffle,animals,garden,props,weights`;
-`--only ground` maps the open ground and says where a plot fits).
+From Kenneth: "Also add random props around the village. Add animals walking around. maybe archers on towers around the
+perimeter / able to climb ladder and talk to them". Read before changing any of the four. Its measure:
+`npm run lab -- villagelife` (`--only climb,cat,dog,goat,hen,rooster,scuffle,animals,garden,props,weights`, `--towers eastWatch`; `--only ground` maps the open ground
+and says where a plot fits).
+
+## Watchtowers
+
+- `src/data/watchtowers.ts`: where the four stand (`TOWERS`), their measures (`TOWER`) and what's used on each (the
+  ladder from below, the archer, the ladder from above). `data/watchTalk.ts` has what the archers say. The ladder's and
+  the archers' objects are `unmapped`: no name on the village's map or its minimap.
+- The walk grid (`walkPath.ts`) has an odd count of cells however large the village is: at an even one its middles shift a quarter
+  metre, none falls in the gap of the hall's door, and no walk gets into the hall (`village --only walksAcross`).
+- A tower stands where 3 m before its ladder's foot is clear: the washing line, a solid block 7 m wide in `collision.ts`, stood
+  there and he was moved 25 cm in the climb's first frame. The north one's ladder faces the gap beside the hall, or its archer is
+  hidden by the hall's roof from the square (`villagelife --only far,climb`).
+- `src/world/places/watchtowers.ts` builds them. The platform isn't a second floor (`Relief.upper`): its height is painted
+  into the village's one relief (`PlaceKit.raise`), and the space between the legs is filled with stores, so nobody
+  walks under. Four thin slabs in the wall keep a body out below and in on the platform.
+- **The player climbs** (`src/game/ladderWay.ts`), from Victor's review: "really climb, and be able to change direction".
+  E takes hold; W and S or the touch stick, held, climb; let go, he ends his step and stops where both hands and feet are on
+  their rungs (`RESTS` in `entities/ladderClimb.ts`); turned back, he turns back at once. A click from above, or a place
+  picked off the map, sends him by himself till a key takes over. On it he has no collision (`Player.ladder`).
+  `villagelife --only hold` checks all of it, `--only ladder` the pose.
+- **Two on one ladder keep `APART`**, and nobody takes hold under a partner's boots or over his hands (`taken`). A game
+  tells its partners the tower, how far up and how fast (`ld`): `lab coop --scenarios ladder`.
+- The archers are two ranger models built behind the lobby, each stood on two towers as a merged still copy
+  (`stillCopySteps`). Only on the tower the hero is up does the live one stand in for his copy.
+- **The watch wears its own uniform** (`entities/models/watchLivery.ts`), put on the ranger's model once it's dressed, so
+  the copies and the talk's portrait have it: a red tabard, linen sleeves, a kettle helm. From review: "need to wear
+  special uniform with village insignia, visibly different from player". The insignia (`entities/models/watchCrest.ts`,
+  an oak with a gate in its trunk over the palisade's stakes) flies on the towers' banners too: anything else of the
+  watch's takes it from there.
 
 ## Animals
 
@@ -70,6 +99,11 @@ three. Its measure: `npm run lab -- villagelife` (`--only cat,dog,goat,hen,roost
 
 - `src/world/places/oddments.ts`: what stands about the greens (`ODDMENTS`), a builder each. Spots were picked clear of
   roads, paths and doors by `builtAt`; one a tree grew on moves aside a little, or is left out.
+
+- **An archer is drawn from afar as a coarse copy** (`entities/models/coarse.ts`): three of them (
+  `LEVELS`: to 13 m, to 32 m, and one drawn from anywhere, since none past 32 m left the towers empty in full view:
+  `villagelife --only far`), and the man himself only while the hero is up
+  his tower. Whole, the four were 130 thousand triangles each. `lab villagelife --only weights` says what everything weighs.
 
 ## What it costs
 

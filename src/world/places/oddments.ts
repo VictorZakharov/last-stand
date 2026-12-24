@@ -282,7 +282,7 @@ export const ODDMENTS: readonly { name: string; build: Build; x: number; z: numb
   { name: 'hay bales', build: bales, x: -53.4, z: -15.4, turn: 1.4 },
   { name: 'trough', build: trough, x: -44.6, z: -34, turn: 0.2 },
   { name: 'woodpile', build: woodpile, x: 16.4, z: 36.2, turn: -1.2 },
-  { name: 'washing line', build: washingLine, x: -41.2, z: -1.6, turn: 0.1 },
+  { name: 'washing line', build: washingLine, x: -22, z: -22, turn: 0.1 },
   { name: 'archery butt', build: butt, x: 20.6, z: -26.6, turn: -0.75 },
   { name: 'barrow', build: barrow, x: 8.6, z: -7.6, turn: 0.7 },
   { name: 'crates', build: crates, x: 33.4, z: 8.6, turn: -1.4 },

@@ -190,6 +190,8 @@ export async function make(args: AgentStep): Promise<unknown> {
   const kit: MakeKit = {
     api: sceneApi, G, group,
     scene: group, wall: G.arena.wall, M: G.arena.village.mats, obstacles, updaters,
+    // (the floor's heights are laid once, as the village is built: a thing made later stands on them as they are)
+    raise: () => {},
     ground: (x, z) => G.arena.groundHeight(x, z),
     each: (fn) => { updaters.push(fn); },
   };
