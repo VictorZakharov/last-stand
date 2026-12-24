@@ -5,7 +5,8 @@ import { G } from '../state';
 import { STATS, STAT_INCLUDES } from '../data/items';
 import { CLASS_IDS } from '../data/classes/index';
 import { rarityIndex, itemPower } from '../loot/items';
-import { saveKey } from '../loot/saveSlots';
+import { saveKey, saveSlot } from '../loot/saveSlots';
+import { cloudTouched } from '../loot/cloud';
 import { ATTRIBUTE_GROUPS } from './attributes';
 import { sfx } from '../core/audio';
 import type { Item, StatKey } from '../types';
@@ -38,7 +39,11 @@ function save(): void {
     localStorage.setItem(loadedFor, JSON.stringify(active));
     if (loadedFor === KEY('mage', 1)) localStorage.removeItem(LEGACY);
   } catch { /* ignore */ }
+  if (saveSlot() === 1) cloudTouched();
 }
+
+/** A filter saved under the game (its hero come down from the cloud, or saved by another tab): read at the next use. */
+export const readStashFilterAgain = (): void => { loadedFor = ''; };
 
 /** Erase a save slot's filters (every class). */
 export function eraseStashFilters(slot: number): void {
@@ -46,7 +51,7 @@ export function eraseStashFilters(slot: number): void {
     for (const id of CLASS_IDS) localStorage.removeItem(KEY(id, slot));
     if (slot === 1) localStorage.removeItem(LEGACY);
   } catch { /* storage unavailable */ }
-  loadedFor = '';   // read again at the next use
+  readStashFilterAgain();
 }
 
 /** The item's value for a filtered stat, counting the general stats that feed it. */

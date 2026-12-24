@@ -5,6 +5,7 @@
 // And a sync the service refuses part of, or that is cut off part way: the rest still syncs, and what came down is played.
 // And a choice between two copies of a hero whose upload fails: made again, neither copy is lost nor kept twice.
 // And a cloud save whose heroes were deleted: it holds none, so it never comes down over a device's own.
+// And a setting changed with no hero saved after it: it goes up by itself, and one cleared elsewhere is cleared here.
 import { afterEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipSync, gzipSync } from 'node:zlib';
@@ -450,4 +451,52 @@ test('a save chosen for the emptied cloud goes up whole, and its own hero is the
   assert.equal(page.savedClass(), 'warrior');
   await page.syncNow();
   assert.equal(parts.shared.value['last-stand-class'], 'warrior');
+});
+
+/** The page's own work let go on till `test` has held for a while (a sync asked for as another ran follows it). */
+async function until(test: () => boolean): Promise<void> {
+  for (let turn = 0, held = 0; turn < 5_000 && held < 50; turn++) {
+    held = test() ? held + 1 : 0;
+    await new Promise((done) => { setImmediate(done); });
+  }
+}
+
+test('the class last played goes up with no hero saved after it, and no sync asked for', async () => {
+  const { page } = await open({ linked: true });
+  room = Infinity;
+  // (the opening's own syncs over first, or they would carry the class up)
+  mock.timers.tick(3_000);
+  await until(() => page.cloudStatus().status === 'synced');
+  page.saveClass('warrior');
+  mock.timers.tick(3_000);
+  const played = (): string | undefined => parts.shared?.value['last-stand-class'];
+  await until(() => played() === 'warrior');
+  assert.equal(played(), 'warrior');
+});
+
+test('a portrait or a colour cleared on another device is cleared here, and never sent back', async () => {
+  const { page } = await open({ linked: true });
+  room = Infinity;
+  const names = ['last-stand.portrait.mage.v1', 'last-stand.colour.v1'];
+  names.forEach((name) => disk.set(name, 'picked'));
+  await page.syncNow();
+  assert.equal(parts.shared.value[names[0]], 'picked');
+  const { version, value } = parts.shared;
+  const cleared = Object.fromEntries(Object.entries(value).filter(([name]) => !names.includes(name)));
+  parts.shared = { version: version + 1, value: cleared, device: 'laptop' };
+  await page.syncNow();
+  await page.syncNow();
+  for (const name of names) assert.equal(disk.has(name), false, name);
+  assert.equal(parts.shared.version, version + 1);
+});
+
+test('a portrait picked here, which the cloud never had, stays as another setting comes down', async () => {
+  const { page } = await open({ linked: true });
+  room = Infinity;
+  disk.set('last-stand.portrait.mage.v1', 'picked');
+  const { version, value } = parts.shared ?? { version: 0, value: {} };
+  parts.shared = { version: version + 1, value: { ...value, 'last-stand.name.v1': 'Vic' }, device: 'laptop' };
+  await page.syncNow();
+  assert.equal(disk.get('last-stand.portrait.mage.v1'), 'picked');
+  assert.equal(disk.get('last-stand.name.v1'), 'Vic');
 });

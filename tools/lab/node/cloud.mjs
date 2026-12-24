@@ -11,6 +11,9 @@
 //            confirmed, slot 1 holds the cloud's heroes and the others shift along, the last one gone
 //   scenes   A's first Crypt run and the Trials' key scene, B's first Thornwood run and the ruins' waking, each play
 //            once; synced, none plays on either device (once for the player's save, not once a device)
+//   settings A turns its music down and filters its stash, no hero saved after: both reach the service with no sync
+//            asked for, and B plays them as they come down (they waited for the minute's check, lost to a page closed
+//            before it, and B heard its old volume till it was opened again, #382)
 //   conflict the mage changed on both while B was offline: B is asked, keeps the cloud's, and its own copy is lost as
 //            the dialog said (no slot free); then the warrior so on A, whose own copy goes to its free slot 3
 //   merge    different heroes changed on each: both sync with no question, each ending with both changes
@@ -24,11 +27,12 @@
 //            screen's bar alone, a player who never opened it played on unsynced)
 //   deleted  B signs in again and deletes slot 1, the cloud save: the dialog says its other devices lose it too, and
 //            signed out and in once more, B is asked which save goes up (it was told the deleted heroes come down,
-//            its own slots pushed along for a save with nothing in it, #382)
+//            its own slots pushed along for a save with nothing in it, #382). Deleted while slot 2 is played, it goes
+//            up with no sync asked for
 // The screen is pictured signed out, signed in and in each dialog at a phone's, a tablet's and desktops' sizes
 // (`out/cloud`). `--canary` has slot 2 last played with another class (`slots` must fail), drops the mage's items from
-// every copy of him B downloads (`download` must), the scenes seen from B's `shared` (`scenes` must) and A's change
-// from the hero B plays after its reboot (`reboot` must).
+// every copy of him B downloads (`download` must), the scenes seen from B's `shared` (`scenes` must), the
+// volumes from it (`settings` must) and A's change from the hero B plays after its reboot (`reboot` must).
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -52,7 +56,7 @@ const REFUSED_SESSION = 'status of 401 (Unauthorized)';
 
 /** Each scenario's name, in the order they run (each builds on the ones before it). */
 export const CLOUD_SCENARIOS = [
-  'link', 'slots', 'download', 'scenes', 'conflict', 'merge', 'reboot', 'house', 'closed', 'expired',
+  'link', 'slots', 'download', 'scenes', 'settings', 'conflict', 'merge', 'reboot', 'house', 'closed', 'expired',
   'deleted',
 ];
 
@@ -69,8 +73,17 @@ const TOAST_SCREENS = [
   { name: '844x390', width: 844, height: 390, ratio: 3 },
 ];
 
-/** The scenarios a canary run plays: the four it plants a fault in, and the one they build on. */
-const CANARY_SCENARIOS = ['link', 'slots', 'download', 'scenes', 'reboot'];
+/** the volumes, as `shared` carries them (src/core/audio.ts: master, music, effects), and the music's A sets */
+const VOLUMES = 'last-stand-volume';
+const MUSIC_SET = 0.35;
+/** a hero's stash filter, as slot 1 names it (src/ui/stashFilter.ts) */
+const STASH_FILTER = (classId) => `last-stand.stash-filter.${classId}.v1`;
+/** how long a change is given to go up with no sync asked for (the 3 s wait and its calls; the minute's check is far
+ *  past it), ms */
+const GOES_UP_MS = 12_000;
+
+/** The scenarios a canary run plays: the five it plants a fault in, and the one they build on. */
+const CANARY_SCENARIOS = ['link', 'slots', 'download', 'scenes', 'settings', 'reboot'];
 
 /** A device's slots as a line: `1: mage[A2-mage] warrior[A2-warrior] | 2: ... | 3: empty`. */
 export function slotsText(slots) {
@@ -131,10 +144,10 @@ export async function runCloud(side, { canary = false, pictures = true } = {}) {
 async function runScenarios(run) {
   const lines = [];
   const problems = [];
-  const steps = { link, slots, download, scenes, conflict, merge, reboot, house, closed, expired, deleted };
+  const steps = { link, slots, download, scenes, settings, conflict, merge, reboot, house, closed, expired, deleted };
   const results = {};
   for (const name of CLOUD_SCENARIOS) {
-    // (the canary plants a fault in the slots, the download, the scenes and the reboot: the scenarios between need the
+    // (the canary plants a fault in the slots, the download, the scenes, the settings and the reboot: the scenarios between need the
     // download whole)
     if (run.canary && !CANARY_SCENARIOS.includes(name)) continue;
     let result;
@@ -156,6 +169,7 @@ async function runScenarios(run) {
     { name: 'slots', what: 'slot 2 last played with another class, whose programs are cold' },
     { name: 'download', what: 'the mage\'s items dropped from B\'s download' },
     { name: 'scenes', what: 'the scenes seen dropped from B\'s downloads' },
+    { name: 'settings', what: 'the volumes dropped from B\'s downloads' },
     { name: 'reboot', what: 'A\'s change dropped from the hero B plays after its slow boot' },
   ];
   const missed = [];
@@ -331,19 +345,21 @@ async function download(run) {
   return { lines, problems };
 }
 
-/** The canary's drop: the lists of scenes seen (the battlegrounds' first visits, the Trials') taken out of every `shared` part B reads from the
- *  service, as a build that never synced it reads it (its writes go on as they are: their answer is no part). */
-async function dropScenesSeen(route) {
+/** A canary's drop: the entries `names` taken out of every `shared` part B reads from the service, as a build that
+ *  never synced them reads it (its writes go on as they are: their answer is no part). */
+const dropShared = (...names) => async (route) => {
   if (route.request().method() !== 'GET') {
     await route.continue();
     return;
   }
   const answer = await route.fetch();
   const value = JSON.parse(gunzipSync(await answer.body()).toString('utf8'));
-  delete value[INTROS_SEEN];
-  delete value[DISCOVERED];
+  for (const name of names) delete value[name];
   await route.fulfill({ response: answer, body: gzipSync(JSON.stringify(value)) });
-}
+};
+/** the lists of scenes seen dropped (the battlegrounds' first visits, the Trials'), and the volumes */
+const dropScenesSeen = dropShared(INTROS_SEEN, DISCOVERED);
+const dropVolumes = dropShared(VOLUMES);
 
 /** The scenes that would play on a device now (a battleground's first visit, a Trials' scene), as a line. */
 async function scenesDue(device) {
@@ -440,6 +456,54 @@ async function scenes(run) {
     `seen on the other device: B's Crypt ${played(cryptOnB)}, B's key ${played(keyOnB)}, `
       + `A's ruins ${played(ruinsOnA)}`,
     ...slots];
+  return { lines, problems };
+}
+
+/** `read` asked again until `test` holds of what it gives, for `ms` at most; resolves to the last it gave. */
+async function readUntil(read, test, ms) {
+  const started = Date.now();
+  let seen = await read();
+  while (!test(seen) && Date.now() - started < ms) {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    seen = await read();
+  }
+  return seen;
+}
+
+/**
+ * `settings`: A turns its music down and filters its hero's stash, saving no hero after. The service must have both
+ * with no sync asked for, and B, once synced, must play them with nothing opened again: the volume heard, the slider at
+ * it, its stash filtered. `--canary` takes the volumes out of B's downloads.
+ */
+async function settings(run) {
+  const { a, b, service } = run;
+  const problems = [];
+  await a.call('cloudSync');
+  await b.call('cloudSync');
+  const before = await b.call('cloudSettingsPlayed');
+  const { classId } = await a.call('cloudSettingsPlayed');
+  await a.call('cloudChangeSettings', MUSIC_SET);
+  const read = async () => {
+    const save = await service.readSave(run.token);
+    const music = Number((save.shared?.value[VOLUMES] ?? '').split(',')[1]);
+    return { music, filter: save[`hero.${classId}`]?.value[STASH_FILTER(classId)] ?? '[]' };
+  };
+  const kept = await readUntil(read, ({ music, filter }) => music === MUSIC_SET && filter !== '[]', GOES_UP_MS);
+  expect(problems, 'the music\'s volume the service has, no sync asked for', kept.music, MUSIC_SET);
+  expect(problems, `the ${classId}'s stash filter the service has, no sync asked for`, kept.filter, '["crit"]');
+  if (run.canary) await b.context.route(`${service.url}/saves/save/shared`, dropVolumes);
+  // (what a player closing A meanwhile would have lost goes up, so B's side is judged on its own)
+  await a.call('cloudSync');
+  await b.call('cloudSync');
+  if (run.canary) await b.context.unroute(`${service.url}/saves/save/shared`);
+  const after = await b.call('cloudSettingsPlayed');
+  expect(problems, 'the hero B plays', after.classId, classId);
+  expect(problems, 'the music\'s volume B plays', after.music, MUSIC_SET);
+  expect(problems, 'B\'s Music slider', after.slider, MUSIC_SET);
+  expect(problems, 'B\'s stash filtered', after.filtered, true);
+  const text = ({ music, slider, filtered }) => `music ${music}, slider ${slider}, stash ${filtered ? '' : 'not '}filtered`;
+  const lines = [`A set the music to ${MUSIC_SET} and filtered its ${classId}'s stash: the service has ${kept.music}, ${kept.filter}`,
+    `B before: ${text(before)}; after its sync: ${text(after)}`];
   return { lines, problems };
 }
 
@@ -724,9 +788,10 @@ async function deleted(run) {
   await b.click('#saves .sv-pane[data-slot="1"] .sv-del');
   await b.page.locator('#sd-input').fill('DELETE', { force: true });
   await b.click('#save-delete .sd-ok');
+  const held = async () => heroesText(heroesOfSave(await service.readSave(run.token)));
+  const kept = await readUntil(held, (heroes) => heroes === 'empty', GOES_UP_MS);
+  expect(problems, 'the service\'s heroes after the delete, no sync asked for', kept, 'empty');
   await b.syncNow();
-  const kept = heroesText(heroesOfSave(await service.readSave(run.token)));
-  expect(problems, 'the service\'s heroes after the delete', kept, 'empty');
   await b.click('#saves .sc-more > summary');
   await b.click('#saves .sc-menu .sc-out');
   await b.until((state) => state.status === 'signedOut', 'signed out');

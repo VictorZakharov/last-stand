@@ -22,6 +22,8 @@ import * as slotData from '../../../src/loot/slotData';
 import * as cloud from '../../../src/loot/cloud';
 import { chill, isReadying, markWarm, readyingLabel } from '../../../src/game/warm';
 import { openSaves } from '../../../src/ui/saves';
+import { matchesFilter } from '../../../src/ui/stashFilter';
+import { volumeSettings } from '../../../src/core/audio';
 import { enterRoom } from '../../../src/game/rooms';
 import { homeDecor } from '../../../src/world/homeDecor';
 import { arrangementOf, keepArrangement } from '../../../src/loot/decor';
@@ -331,6 +333,35 @@ export function cloudBuyCurio({ classId, id, spot }: { classId: string; id: Deco
   shown.set(spot, id);
   keepArrangement(profile, shown);
   saveProfile(profile);
+}
+
+/** the stat the settings' stash filter hunts for */
+const HUNTED = 'crit';
+
+/** the pause menu's Music slider */
+const musicSlider = (): HTMLInputElement =>
+  document.querySelector<HTMLInputElement>('#opt-volume input[data-volume="music"]')!;
+
+/** The Music slider moved to `music` and let go, and `HUNTED` chosen in the stash filter of the hero in play, each by
+ *  its own control, as a player does with nothing of his hero's saved after them. */
+export function cloudChangeSettings(music: number): void {
+  const slider = musicSlider();
+  slider.value = String(music);
+  for (const kind of ['input', 'change']) slider.dispatchEvent(new Event(kind, { bubbles: true }));
+  document.querySelector<HTMLElement>(`#stash-filter .sf-opt[data-stat="${HUNTED}"]`)!.click();
+}
+
+/** The settings as the device plays them now: the music's volume as heard, its slider's place, and whether the stash
+ *  of the hero in play greys out an item with no stats at all. */
+export function cloudSettingsPlayed(): { classId: string; music: number; slider: number; filtered: boolean } {
+  const worn = Object.values(G.profile.equipped).find((item): item is Item => Boolean(item));
+  if (!worn) throw new Error(`lab: cloud: the ${G.profile.classId} in play wears nothing to filter`);
+  return {
+    classId: G.profile.classId,
+    music: volumeSettings().music,
+    slider: Number(musicSlider().value),
+    filtered: !matchesFilter({ ...worn, stats: {} }),
+  };
 }
 
 /** the most frames the house is given to open */

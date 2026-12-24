@@ -299,7 +299,10 @@ export function savedClass(fallback = DEFAULT_CLASS, slot = saveSlot()): string 
 export const hasSavedClass = (): boolean =>
   readCookie(saveKey(CLASS_COOKIE)) !== null || CLASS_IDS.some((id) => peekProfile(id, saveSlot()) !== null);
 
-export function saveClass(classId: string): void { writeCookie(saveKey(CLASS_COOKIE), classId); }
+export function saveClass(classId: string): void {
+  writeCookie(saveKey(CLASS_COOKIE), classId);
+  if (saveSlot() === 1) cloudTouched();
+}
 
 /** The slots an item can go in: its own, and the off-hand for a one-handed weapon of a class that dual-wields. */
 export function slotsFor(p: Profile, item: Item): Slot[] {

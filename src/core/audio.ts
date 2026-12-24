@@ -132,6 +132,12 @@ function readVolumes(): Volumes {
   return { master: shareFrom(master), music: shareFrom(music), effects: shareFrom(effects) };
 }
 
+/** The volumes saved under the game (a cloud save come down) heard at once, eased to. */
+export function readVolumesAgain(): void {
+  volumes = readVolumes();
+  applyVolumes(true);
+}
+
 /** The volumes set on the game's mix: eased to as a slider moves, at once as the game starts. */
 function applyVolumes(ease: boolean): void {
   if (!live || !mix) return;

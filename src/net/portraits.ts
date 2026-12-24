@@ -31,6 +31,9 @@ export function savedPortrait(classId: string): string | null {
   return chosen.get(classId) ?? null;
 }
 
+/** The choices saved under the game (a cloud save come down): read again as each is next asked for. */
+export const readPortraitsAgain = (): void => chosen.clear();
+
 /** Keep a valid choice, or explicitly choose none. A storage failure still lets the current session use it. */
 export function savePortrait(classId: string, value: unknown): boolean {
   const id = portraitId(value, classId);

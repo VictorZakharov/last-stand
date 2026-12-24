@@ -19,6 +19,7 @@ import { RUN } from '../data/balance';
 import { WAVES } from '../data/waves';
 import { CLASSES } from '../data/classes/index';
 import { basesFor, rarityOf, rarityIndex, itemPower, byValue, isTwoHanded, OFFHAND_WEAPON } from '../loot/items';
+import { cloudTouched } from '../loot/cloud';
 import { SKILL_KEYS } from '../loot/loadout';
 import { cellsOf, equipItem, unequip, discard, discardEquipped, exchangeItems, handsOf, isFull, moveItem, placeWithin, resetProfile, roomOf, slotToWear, slotsFor, storeOf, swapWorn } from '../loot/profile';
 import { placesOff, slotToSwap, takenOff } from '../loot/wear';
@@ -1997,8 +1998,8 @@ function renderHdrOptions(): void {
   sayIfNew($('#opt-hdr-peak-value'), `${Math.max(s.peak, s.paper).toFixed(1)}×`);
 }
 
-/** The volume sliders: each sets its volume as it moves, and the effects' plays a click as it's let go, to hear its
- *  level by. */
+/** The volume sliders: each sets its volume as it moves, goes to the cloud save as it's let go, and the effects' plays
+ *  a click then, to hear its level by. */
 function initVolumeOptions(): void {
   document.querySelectorAll<HTMLInputElement>('#opt-volume input').forEach((input) => {
     const which = input.dataset.volume as keyof Volumes;
@@ -2006,13 +2007,16 @@ function initVolumeOptions(): void {
       setVolumes({ [which]: Number(input.value) });
       renderVolumeOptions();
     };
-    if (which === 'effects') input.onchange = () => sfx.click();
+    input.onchange = () => {
+      cloudTouched();
+      if (which === 'effects') sfx.click();
+    };
   });
   renderVolumeOptions();
 }
 
 /** The volume sliders at their settings, each one's share after it. */
-function renderVolumeOptions(): void {
+export function renderVolumeOptions(): void {
   const volumes = volumeSettings();
   document.querySelectorAll<HTMLInputElement>('#opt-volume input').forEach((input) => {
     const share = volumes[input.dataset.volume as keyof Volumes];
