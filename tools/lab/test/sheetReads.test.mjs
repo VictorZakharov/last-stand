@@ -36,6 +36,13 @@ test('a write for a screen reader or the browser\'s tip draws nothing, unless a 
   assert.equal(undrawn('aria-expanded', named), false);
 });
 
+test('the flags only the page\'s stylesheet reads draw nothing, so a window resized follows no screen whole', () => {
+  for (const flag of ['data-kit-modal', 'data-kit-screen', 'data-kit-charging', 'data-kit-resizing']) {
+    assert.equal(undrawn(flag, new Set()), true, flag);
+  }
+  assert.equal(undrawn('data-kit-resizing', new Set(['data-kit-resizing'])), false);
+});
+
 test('a class, a style or any other attribute is always drawn', () => {
   const named = new Set();
   for (const attribute of ['class', 'style', 'hidden', 'draggable', 'data-open', 'titled']) {

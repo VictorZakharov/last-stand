@@ -167,8 +167,15 @@ function wroteTheSame(record: MutationRecord): boolean {
  *  attributes of an `.eslot`) are one change of it, its children's, its class's and each attribute's together. */
 function notifyRecords(records: MutationRecord[]): void {
   const seen = new Map<Node, Change>();
+  let rescaled = false;
   for (const record of records) {
     if (wroteTheSame(record)) continue;
+    // (`<html>`'s own style holds the UI's scales alone, which the sheets take from `uiScales`, followed whole as
+    // those change: what the page's stylesheet moves by them later is only what a node reads a box of)
+    if (record.target === document.documentElement && record.attributeName === 'style') {
+      rescaled = true;
+      continue;
+    }
     const change = seen.get(record.target) ?? { children: false, classes: false, attributes: null };
     if (record.type !== 'attributes') change.children = true;
     else if (record.attributeName === 'class') change.classes = true;
@@ -176,6 +183,7 @@ function notifyRecords(records: MutationRecord[]): void {
     seen.set(record.target, change);
   }
   for (const [target, change] of seen) concerned(target, change);
+  if (rescaled) followOnAll();
 }
 
 /** Whether an event at `target` can change nothing a tree reads: the focus given to the page itself (the body, the

@@ -6,14 +6,19 @@
 // Both must show whole: no frame with a text or a picture unpainted, and the new pieces all in one frame. Painted a
 // few a frame, the HUD flashed blank in parts; shown as each came, the bar stood in pieces for a second (from play:
 // "when toggling full screen, it flashes", "it shows in pieces, rather than whole").
+// And no sheet's node may be matched against its rules anew: a size changes no element's name, class or attribute that
+// a rule reads. The mark `<html>` has while the size moves was a class, so every node of every screen was matched
+// anew as it was put on and again as it was taken off, a second of slow frames after a full screen in a slower browser.
 import { perfClock } from '../../../src/core/perfClock';
 import { BAR_BOOT, SCULPT_PLANT, sculptedSets } from '../../../src/ui/barPieceStore';
-import { PAINT_PLANT } from '../../../src/ui/kit/kitCounts';
+import { PAINT_PLANT, nodesFollowed, nodesMatched, textsSharpened } from '../../../src/ui/kit/kitCounts';
+import { atlasRepacks } from '../../../src/ui/overlay/layer';
 import { textsUnpainted } from '../../../src/ui/kit/panel';
 import { drawnFor } from '../../../src/ui/kit/press';
-import { uiScales } from '../../../src/ui/scale';
+import { MARK_PLANT, sizeMoving, uiScales } from '../../../src/ui/scale';
 import { perfHudSize, setPerfHud, setPerfHudSize } from '../../../src/ui/perfHud';
 import { realWait, type Lab, type Report, type Screen } from './lab';
+import { closePause, openPause } from './uiPause';
 import { closeVillageHud, openVillageHud } from './uiVillageHud';
 
 /** what `lab resize --hud` takes */
@@ -26,6 +31,8 @@ const FULL: Screen = { width: 1536, height: 864, ratio: 1.25 };
 const WINDOW: Screen = { ...FULL, height: 730 };
 /** the frames watched after the last change seen, at the least */
 const QUIET_FRAMES = 12;
+/** the frames the pause menu is given to be made and painted before the window changes under it */
+const MENU_FRAMES = 90;
 /** the browser's time between two frames watched (ms): the pieces come from their worker on it */
 const FRAME_MS = 16;
 /** the longest a change is watched (ms of the browser's time) */
@@ -33,11 +40,22 @@ const WATCHED_MOST_MS = 8000;
 
 /** how many of a blank frame's unpainted texts a problem names */
 const LEFT_NAMED = 6;
+/** the most nodes a change of size may have the sheets match anew: a few whose state changes with it, of the
+ *  thousands there are; with the pause menu open its What's new too, whose cells are laid in other rows (some 140) */
+const MATCHED_MOST = { hud: 50, menu: 250 };
+/** the most texts drawn stretched painted sharp in one frame (`RESTALES_A_FRAME` in src/ui/kit/kitCounts.ts) */
+const SHARPENED_MOST = 12;
 
-/** The two changes of size played: leaving full screen, and the window restored to it from hidden. */
+// (full screen left as the pause menu's own button leaves it, the menu's 1,400 nodes and 250 texts shown: a size not
+// seen before, so the bottom bar's pieces are made anew half a second into it)
+const PAUSED_WINDOW: Screen = { ...FULL, height: 694 };
+
+/** The changes of size played: leaving full screen, the window restored to it from hidden, and leaving it with the
+ *  pause menu open. */
 const CHANGES = [
-  { name: 'fullscreen exit', target: WINDOW, restored: false },
-  { name: 'maximized after restore', target: FULL, restored: true },
+  { name: 'fullscreen exit', target: WINDOW, restored: false, menu: false },
+  { name: 'maximized after restore', target: FULL, restored: true, menu: false },
+  { name: 'fullscreen exit, the pause menu open', target: PAUSED_WINDOW, restored: false, menu: true },
 ] as const;
 
 /** What the frames after a change of size showed. */
@@ -58,6 +76,13 @@ interface Watched {
   swaps: number;
   /** whether the pieces were still being made as the watch ended */
   stillMaking: boolean;
+  /** the nodes the sheets followed, and those they matched against their rules anew, till the size had stood */
+  followed: number;
+  matched: number;
+  /** the most texts drawn stretched painted sharp in one frame */
+  sharpened: number;
+  /** how many times the label atlas was packed again, full */
+  repacks: number;
 }
 
 /** How many of the skill bar's texts and pictures are unpainted. */
@@ -91,17 +116,21 @@ async function changeSize(lab: Lab, target: Screen, restored: boolean): Promise<
 /** The window put on `target` and its frames watched until the HUD has stood whole and still `QUIET_FRAMES`. */
 async function watchChange(lab: Lab, target: Screen, restored: boolean): Promise<Watched> {
   const hudBefore = uiScales.hud;
+  const followedBefore = nodesFollowed(), matchedBefore = nodesMatched();
   await changeSize(lab, target, restored);
   const watched: Watched = {
     refitted: false, frames: 0, blank: 0, mostMissing: 0, mostMissingInBar: 0, blankFrames: [], left: [],
-    swaps: 0, stillMaking: false,
+    swaps: 0, stillMaking: false, followed: 0, matched: 0, sharpened: 0, repacks: 0,
   };
+  const repacksBefore = atlasRepacks.count;
   const began = window.__labClock.realNow();
   let sets = sculptedSets().sets;
   let quiet = 0;
   while (quiet < QUIET_FRAMES && window.__labClock.realNow() - began < WATCHED_MOST_MS) {
+    const sharpenedBefore = textsSharpened();
     await lab.step(1);
     watched.frames++;
+    watched.sharpened = Math.max(watched.sharpened, textsSharpened() - sharpenedBefore);
     const unpainted = textsUnpainted();
     const missing = unpainted.length;
     if (missing) {
@@ -116,9 +145,12 @@ async function watchChange(lab: Lab, target: Screen, restored: boolean): Promise
     if (swapped) watched.swaps++;
     sets = pieces.sets;
     watched.stillMaking = pieces.making;
-    quiet = missing || swapped || pieces.making ? 0 : quiet + 1;
+    quiet = missing || swapped || pieces.making || sizeMoving() ? 0 : quiet + 1;
     await realWait(FRAME_MS);
   }
+  watched.followed = nodesFollowed() - followedBefore;
+  watched.matched = nodesMatched() - matchedBefore;
+  watched.repacks = atlasRepacks.count - repacksBefore;
   watched.refitted = uiScales.hud !== hudBefore;
   return watched;
 }
@@ -127,14 +159,17 @@ async function watchChange(lab: Lab, target: Screen, restored: boolean): Promise
 function lineOf(name: string, watched: Watched): string {
   const blank = `${watched.blank} of ${watched.frames} frames with something unpainted `
     + `(${watched.mostMissing} at the most, ${watched.mostMissingInBar} in the skill bar)`;
-  return `${name}: ${blank}; the bar's pieces changed in ${watched.swaps} frames`;
+  return `${name}: ${blank}; the bar's pieces changed in ${watched.swaps} frames; `
+    + `the sheets followed ${watched.followed} nodes and matched ${watched.matched} of them anew; `
+    + `${watched.sharpened} texts painted sharp in a frame at the most; `
+    + `the label atlas packed again ${watched.repacks} times`;
 }
 
-/** What's wrong with what a change showed. */
-function problemsOf(name: string, watched: Watched): string[] {
+/** What's wrong with what a change showed: a frame with something unpainted too, unless it isn't held `whole`. */
+function problemsOf(name: string, watched: Watched, matchedMost: number, whole = true): string[] {
   const problems: string[] = [];
   if (!watched.refitted) problems.push(`${name}: the resize changed no scale of the HUD, so nothing was measured`);
-  if (watched.blank) {
+  if (watched.blank && whole) {
     const named = watched.left.map((text) => JSON.stringify(text)).join(', ');
     problems.push(`${name}: ${watched.blank} frames were drawn with something unpainted `
       + `(${watched.mostMissing} texts and pictures at the most; frames ${watched.blankFrames.join(', ')}; `
@@ -143,6 +178,14 @@ function problemsOf(name: string, watched: Watched): string[] {
   if (watched.stillMaking) problems.push(`${name}: the bar's pieces were still being made after ${WATCHED_MOST_MS} ms`);
   if (watched.swaps > 1) {
     problems.push(`${name}: the bar's pieces changed in ${watched.swaps} frames (1: a new size's, as one set)`);
+  }
+  if (watched.matched > matchedMost) {
+    problems.push(`${name}: the sheets matched ${watched.matched} nodes against their rules anew `
+      + `(${matchedMost} at the most: a size changes nothing they're matched by)`);
+  }
+  if (watched.sharpened > SHARPENED_MOST) {
+    problems.push(`${name}: ${watched.sharpened} texts were painted sharp in one frame `
+      + `(${SHARPENED_MOST} at the most, the rest drawn stretched till the frames after)`);
   }
   return problems;
 }
@@ -161,11 +204,17 @@ function bootProblems(lines: string[]): string[] {
   return whole ? [] : ['the boot: the lobby showed before the bar\'s pieces were made'];
 }
 
-/** The canary's report: both planted faults must be among the problems found. */
+/** The canary's own change, with the pause menu open and each frame's paints soon spent: the texts broken again at
+ *  their new width held to them. The HUD alone has few such texts, so the plant was seen on it only now and then. */
+const HELD_CHANGE = { name: 'fullscreen entered, its paints held', target: FULL, restored: false };
+
+/** The canary's report: every planted fault must be among the problems found. */
 function canaryReport(lines: string[], problems: string[]): Report {
   const plants = [
     { what: 'a resized HUD painted a few texts a frame', found: 'frames were drawn with something unpainted' },
     { what: 'the bar\'s pieces shown as each comes', found: 'the bar\'s pieces changed in' },
+    { what: 'the moving size marked by a class the sheets match by', found: 'nodes against their rules anew' },
+    { what: 'every stretched text painted sharp with the bar\'s new pieces', found: 'texts were painted sharp in one' },
   ];
   const missed = plants.filter((plant) => !problems.some((problem) => problem.includes(plant.found)));
   lines.push(`canaries: ${plants.length - missed.length} of ${plants.length} caught`);
@@ -193,18 +242,44 @@ export async function resizeHud(lab: Lab, options: ResizeHudOptions): Promise<Re
     }
     // Exhaust the real per-frame paint budget after its guaranteed paints. The default lab clock otherwise
     // stands still during a frame, so it would allow all the HUD paints in one go.
-    let ms = oldClock();
-    perfClock.now = () => ms += 2;
+    const spendPaints = (): void => {
+      let ms = perfClock.now();
+      perfClock.now = () => ms += 2;
+    };
+    spendPaints();
     PAINT_PLANT.budgeted = options.canary;
+    PAINT_PLANT.sharpenWhole = options.canary;
     SCULPT_PLANT.piecemeal = options.canary;
+    MARK_PLANT.asClass = options.canary;
     for (const change of CHANGES) {
+      if (change.menu) {
+        // (on the lab's own clock, which stands within a frame: past a frame's ms of paints no text is sharpened at
+        // all, and one painted whole is what sharpened every one)
+        PAINT_PLANT.budgeted = false;
+        perfClock.now = oldClock;
+        openPause('settings', false);
+        await lab.step(MENU_FRAMES);
+      }
       const watched = await watchChange(lab, change.target, change.restored);
       lines.push(lineOf(change.name, watched));
-      problems.push(...problemsOf(change.name, watched));
+      // (with the menu open what's unpainted is only reported: its texts alone are more than a frame's paints, and the
+      // minimap's bezel under it waited two frames for its own once in some 17 changes, on a busy PC)
+      problems.push(...(change.menu ? problemsOf(change.name, watched, MATCHED_MOST.menu, false)
+        : problemsOf(change.name, watched, MATCHED_MOST.hud)));
+    }
+    if (options.canary) {
+      PAINT_PLANT.budgeted = true;
+      spendPaints();
+      const watched = await watchChange(lab, HELD_CHANGE.target, HELD_CHANGE.restored);
+      lines.push(lineOf(HELD_CHANGE.name, watched));
+      problems.push(...problemsOf(HELD_CHANGE.name, watched, MATCHED_MOST.menu));
     }
   } finally {
     PAINT_PLANT.budgeted = false;
+    PAINT_PLANT.sharpenWhole = false;
+    if (!document.getElementById('pause')!.classList.contains('hidden')) closePause();
     SCULPT_PLANT.piecemeal = false;
+    MARK_PLANT.asClass = false;
     perfClock.now = oldClock;
     setPerfHudSize(oldPerf, false);
     closeVillageHud();

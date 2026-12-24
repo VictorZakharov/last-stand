@@ -10,7 +10,7 @@ import type { Node } from './sheetNode';
 import type { Rule, Sheet } from './sheetRules';
 
 /** Accessibility, browser tips and CSS-only flags. Only selectors explicitly naming them need updates. */
-const UNDRAWN = /^(aria-|title$|data-kit-(modal|screen|charging)$)/;
+const UNDRAWN = /^(aria-|title$|data-kit-(modal|screen|charging|resizing)$)/;
 /** an attribute named in a selector (`[aria-pressed="true"]`) */
 const NAMED = /\[\s*([\w-]+)/g;
 

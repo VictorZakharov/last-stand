@@ -37,7 +37,8 @@ import {
 } from './sheetHold';
 import { takeWrittenSame } from './sheetAdopt';
 import {
-  countFollowed, frameElapsedMs, labelsWaiting, layoutReads, markSheetDeferred, markSheetTickRan, sheetTicksRanNow,
+  countFollowed, countMatched, frameElapsedMs, labelsWaiting, layoutReads, markSheetDeferred, markSheetTickRan,
+  sheetTicksRanNow,
 } from './kitCounts';
 import { PIPELINES } from '../../engine/pipelinesAside';
 import { now as clock, reducedMotion } from './motion';
@@ -575,6 +576,7 @@ export class SheetTree implements Forwarded {
   private rulesOf(node: Node, parentKey: string): Rule[] {
     const key = `${parentKey}|${this.planted}`;
     if (node.matched?.key === key) return node.matched.rules;
+    countMatched();
     const rules = this.index.matching(node.element, parentKey);
     node.matched = { key, rules };
     return rules;

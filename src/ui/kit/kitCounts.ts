@@ -34,6 +34,15 @@ export const countFollowed = (): void => {
 /** How many nodes the sheets have followed so far (`countFollowed`). */
 export const nodesFollowed = (): number => followedNodes;
 
+let matchedNodes = 0;
+/** A node of a sheet matched against its rules anew, what it's matched by having changed (`ownKey`): most of what a
+ *  follow costs, counted by the lab. */
+export const countMatched = (): void => {
+  matchedNodes++;
+};
+/** How many nodes the sheets have matched anew so far (`countMatched`). */
+export const nodesMatched = (): number => matchedNodes;
+
 /** A change sent the engine. */
 export const countSent = (): void => {
   sent++;
@@ -106,6 +115,10 @@ let paintsBegan = 0;
 /** whether some text waited for a later frame to be painted */
 let paintsWaiting = false;
 
+let sharpened = 0;
+/** How many texts drawn stretched have been painted again at the ratio they're drawn at, so far (the lab's). */
+export const textsSharpened = (): number => sharpened;
+
 /** whether the frame begun paints every text asked for (`paintWhole`), and whether the next begun is to */
 let wholeNow = false;
 let wholeNext = false;
@@ -115,13 +128,14 @@ const REFITTED_FRAMES = 3;
 /** the frames left of those, and the fits of the scales seen (`SCALE_FITS`) */
 let refittedFrames = 0;
 let fitsSeen = 0;
-/** A lab canary's: a frame asked to paint whole, and a text with nothing painted after the scales are fitted, keep
- *  to the frame's paints, as before (`lab resize --hud`). */
-export const PAINT_PLANT = { budgeted: false };
+/** A lab canary's: `budgeted`, a frame asked to paint whole, and a text with nothing painted after the scales are
+ *  fitted, keep to the frame's paints, as before (`lab resize --hud`); `sharpenWhole`, a frame painted whole paints
+ *  every text drawn stretched too, as before. */
+export const PAINT_PLANT = { budgeted: false, sharpenWhole: false };
 
-/** The frame about to be painted paints every text asked for, however many: asked where a whole screen's pictures
- *  change at once (a new ratio's emptied atlas, the bottom bar's pieces made). Held to the frame's paints, such a
- *  screen was drawn in parts over the frames after, blank where a text still waited (from play: "when toggling
+/** The frame about to be painted paints every text with nothing painted, however many: asked where a whole screen's
+ *  pictures change at once (a new ratio's emptied atlas, the bottom bar's pieces made). Held to the frame's paints,
+ *  such a screen was drawn in parts over the frames after, blank where a text still waited (from play: "when toggling
  *  full screen, it flashes", "it shows in pieces, rather than whole"). One longer frame, where the window changed
  *  size anyway. */
 export function paintWhole(): void {
@@ -161,7 +175,12 @@ export function mayPaint(): boolean {
 /** Whether a text painted at another ratio, drawn stretched meanwhile, may be painted again at this frame's (counted
  *  apart, within the frame's time), else it waits for the next. */
 export function mayRestale(): boolean {
-  if (wholeNow) return true;
+  // (not all of them in a frame painted whole: the bar's new pieces come half a second after a full screen, while the
+  // texts wait to be painted sharp, and all 250 of the pause menu's were painted in that one frame)
+  if (wholeNow && PAINT_PLANT.sharpenWhole) {
+    sharpened++;
+    return true;
+  }
   // (drawn stretched while the window's size moves, painted sharp once it stands)
   if (sizeMoving() || !restalesLeft || !paintsLeft || perfClock.now() - paintsBegan > PAINTS.ms) {
     paintsWaiting = true;
@@ -169,6 +188,7 @@ export function mayRestale(): boolean {
   }
   restalesLeft--;
   paintsLeft--;
+  sharpened++;
   return true;
 }
 

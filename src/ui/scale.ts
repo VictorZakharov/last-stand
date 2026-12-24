@@ -97,15 +97,22 @@ export const SHARPENED = { afterMs: 150 };
  *  frame (#1236). */
 export const sizeMoving = (): boolean => perfClock.now() - resizedAt < SHARPENED.afterMs;
 
-/** the class `<html>` has while the size moves: what's unseen is left unstyled meanwhile (`styles/_lobby.scss`) */
+/** What `<html>` has while the size moves: what's unseen is left unstyled meanwhile (`styles/_lobby.scss`). An
+ *  attribute no sheet of the kit's reads (`UNDRAWN` in ui/kit/sheetReads.ts), not a class: `<html>`'s classes are
+ *  part of what every node is matched by, so putting one on and taking it off matched every screen anew, twice. */
+const MOVING_MARK = 'data-kit-resizing';
+/** the class it was, which the lab's canary plants */
 const MOVING_CLASS = 'size-moving';
+/** A lab canary's (`lab resize --hud --canary`): the size's mark a class, which the kit's sheets match by. */
+export const MARK_PLANT = { asClass: false };
 /** the wait for the size to stand, while it moves */
 let standing: ReturnType<typeof setTimeout> | null = null;
 
 /** `<html>` marked while the size moves, written once a drag. */
 function markMoving(): void {
   const root = document.documentElement;
-  if (!root.classList.contains(MOVING_CLASS)) root.classList.add(MOVING_CLASS);
+  if (!root.hasAttribute(MOVING_MARK)) root.setAttribute(MOVING_MARK, '');
+  if (MARK_PLANT.asClass) root.classList.add(MOVING_CLASS);
   if (standing === null) standing = setTimeout(markStood, SHARPENED.afterMs);
 }
 
@@ -117,7 +124,8 @@ function markStood(): void {
     standing = setTimeout(markStood, left);
     return;
   }
-  document.documentElement.classList.remove(MOVING_CLASS);
+  document.documentElement.removeAttribute(MOVING_MARK);
+  if (MARK_PLANT.asClass) document.documentElement.classList.remove(MOVING_CLASS);
   styleScales();
 }
 
