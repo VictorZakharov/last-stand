@@ -5,6 +5,7 @@ import { forgeToWorld, HEARTH } from '../data/forge';
 import { GOODBYE, MEETS, TRESTLES } from '../data/swordPickup';
 import { smooth } from '../util';
 import type { HandOn } from '../entities/models/folkWork';
+import type { Clasp } from '../entities/models/handClasp';
 import type { Work } from './errands';
 import { DOOR, inShop } from './shopWay';
 import type { Man, SwordPickup } from './swordPickup';
@@ -19,32 +20,50 @@ export const TALK: readonly { who: Who; at: number; line: string; long: number }
   { who: 'odo', at: 9.1, line: 'Too heavy for one! Take a side?', long: 2.1 },
   { who: 'smith', at: 11.2, line: 'Aye.', long: 1.2 },
 ];
-/** the whole of it (s), and the handshake's: hands out, clasped, let go */
-const LONG = 12.1, SHAKE = { from: 0.15, clasp: 0.85, to: 2.25 };
+/** the whole of it (s), and the handshake's */
+const LONG = 12.1, SHAKE = { from: 0.1, to: 2.8 };
 
 /** what a line's sayer shows with an open hand as he says it, by the line: from when, and how long he looks at it (s) */
 const SHOWN: Partial<Record<number, { what: 'fire' | 'crate'; from: number; looks: number; /** the hand that shows it, his left (0) or right */ hand?: 0 | 1 }>> = {
-  1: { what: 'fire', from: 0.15, looks: 0.8, hand: 0 }, 2: { what: 'crate', from: 0.5, looks: 0.9 }, 3: { what: 'crate', from: 0.1, looks: 1.1 },
+  1: { what: 'fire', from: 0.3, looks: 0.8, hand: 0 }, 2: { what: 'crate', from: 0.5, looks: 0.9 }, 3: { what: 'crate', from: 0.1, looks: 1.1 },
 };
 
 const DOWN = new Vec3(0, -0.6, 0);
-/** how a shake goes (s in it): his hand out to the other's, shaken, let go before its end; and how far it's shaken (m) */
-const CLASP = { out: 0.75, opens: 0.42, pumps: 0.028 };
-/** `man`'s right hand in the other's, `t` into `secs` of it: palm to palm at `middle`, thumbs up, his fingers closed
- *  round the other's hand once they've met, shaken from the elbow, opened and drawn back. `way` is from him to the other. */
-export function shakes(man: Man, pickup: SwordPickup, t: number, secs: number, middle: Vec3, way: Vec3, high = 1.03): void {
-  const { life } = man, k = smooth(Math.min(1, t / CLASP.out)), off = smooth(Math.min(1, Math.max(0, (t - secs + CLASP.opens) / CLASP.opens)));
-  const held = smooth(Math.min(1, Math.max(0, (t - CLASP.out + 0.12) / 0.22))) * (1 - smooth(Math.min(1, off * 2.4)));
-  const pump = held * CLASP.pumps * Math.sin(Math.max(0, t - CLASP.out) * 11);
-  // (his right side: his left is the way turned a quarter)
-  const right = new Vec3(-way.z, 0, way.x);
-  const at = middle.clone().addScaledVector(way, SHAKES.back - 0.15 * (1 - k) - 0.16 * off).addScaledVector(right, SHAKES.palm + 0.03 * (1 - k) + 0.035 * off).setY(high + pump - 0.02 * (1 - k));
-  pickup.hand(man, 1, 'shake', at, right.clone().add(new Vec3(0, -0.12, 0)).normalize(), 0.02, 0.22, way.clone().setY(-0.16));
-  life.right = { ...life.right as HandOn, curl: 0.12 + SHAKES.curl * held };
-  life.settle(0.1 * k * (1 - off), 0.13 * k * (1 - off), 0.012);
+/** a shake's moments (s in it): his hand up and held out, brought in to the other's, closed on it, shaken till, and let go;
+ *  then drawn apart till its end */
+const CLASP = { out: 0.62, meets: 1.0, closed: 1.18, shaken: 2.12, opens: 2.32 };
+/** its shakes: how far up and down the first goes (m), how much each next loses, how many a second */
+const PUMP = { by: 0.034, dies: 0.75, beat: 2.7 };
+/** a clasp's lie: each palm's middle back toward its man and off to his right of where they meet (m), his fingers down
+ *  across the other's palm (rad); and how far off he holds his hand out before he brings it in: back, and to his right */
+const LIES = { back: 0.034, off: -0.002, slant: 0.61, before: 0.1, wide: 0.045 };
+/** his fingers closed round the other's hand: the smith's bigger hand goes further round */
+const CLASPED: Record<Who, Clasp> = {
+  odo: { fingers: [[0.23, 0.45, 0.76], [0.3, 0.99, 0.76], [0.38, 0.81, 0.76], [0.42, 0.68, 0.76]], thumb: [0.15, 0.2, 0.75, 0.07, 0.1] },
+  smith: { fingers: [[0.26, 0.68, 0.76], [0.38, 1.27, 0.76], [0.46, 1.13, 0.76], [0.42, 1.08, 0.76]], thumb: [0.18, 0.2, 0.75, 0.09, 0.12] },
+};
+/** 0 before `from`, 1 after `to`, eased between */
+const over = (t: number, from: number, to: number): number => smooth(Math.min(1, Math.max(0, (t - from) / (to - from))));
+
+/** `man`'s right hand shaken in the other's, `t` into `secs` of it, on the one clock both go by: held out open beside where
+ *  they meet, brought in palm to palm, closed, shaken from the elbow, opened, and only then drawn away. `middle` is where
+ *  they meet, `way` from him to the other. */
+export function shakes(man: Man, who: Who, pickup: SwordPickup, t: number, secs: number, middle: Vec3, way: Vec3, high = 1.05): void {
+  const { life } = man, right = new Vec3(-way.z, 0, way.x);
+  const out = over(t, 0, CLASP.out), closed = over(t, CLASP.meets - 0.04, CLASP.closed) * (1 - over(t, CLASP.shaken, CLASP.opens));
+  // (in ahead first, then across onto the other's palm; away the other way about: neither hand goes through the other)
+  const ahead = over(t, CLASP.out - 0.12, CLASP.meets - 0.06), on = over(t, CLASP.out + 0.12, CLASP.meets);
+  const off = over(t, CLASP.opens - 0.05, CLASP.opens + 0.2), away = over(t, CLASP.opens + 0.05, secs);
+  const back = LIES.back + LIES.before * (1 - ahead) + 0.16 * away, wide = LIES.off + LIES.wide * (1 - on + off);
+  const beat = (t - CLASP.closed + 0.06) * PUMP.beat, shaken = beat > 0 && t < CLASP.opens ? Math.sin(beat * Math.PI * 2) * PUMP.by * Math.exp(-PUMP.dies * beat) * (1 - over(t, CLASP.shaken - 0.15, CLASP.shaken + 0.05)) : 0;
+  const at = middle.clone().addScaledVector(way, -back).addScaledVector(right, wide).setY(high + shaken - 0.03 * (1 - out));
+  pickup.hand(man, 1, 'shake', at, right, 0.02, 0.2, way.clone().multiplyScalar(Math.cos(LIES.slant)).setY(-Math.sin(LIES.slant)));
+  life.right = { ...life.right as HandOn, clasp: { hand: CLASPED[who], share: closed } };
+  // (he leans in to it from his right shoulder, which gives a little with each shake, and nods on the first)
+  const leans = out * (1 - away);
+  life.settle(0.11 * leans - 0.5 * shaken, 0.17 * leans, 0.012 * leans - 0.12 * shaken);
+  life.nod += 0.13 * Math.sin(over(t, CLASP.meets, CLASP.meets + 0.75) * Math.PI);
 }
-/** where each palm's middle is of the place they meet: back toward its man, off to his right (m), and its fingers' curl closed */
-export const SHAKES = { back: -0.032, palm: -0.007, curl: 0.52 };
 
 /** `who`'s side of it, the other stood before him. */
 export function* talks(man: Man, who: Who, pickup: SwordPickup): Work {
@@ -67,7 +86,8 @@ export function* talks(man: Man, who: Who, pickup: SwordPickup): Work {
     life.nod = speaks * 0.045 * Math.sin(spoken * 7.5) + (heard ? 0.1 * Math.sin(((t * 1) % 0.7) / 0.7 * Math.PI) : 0);
     life.look = pickup.seen(man, face);
     life.settle(0.03 + 0.03 * speaks, 0.05 * Math.sin(t * 0.9), 0.008);
-    if (t > SHAKE.from && t < SHAKE.to) shakes(man, pickup, t - SHAKE.from, SHAKE.to - SHAKE.from, middle, way);
+    const shook = pickup.since('odo is here', 'smith is here') - SHAKE.from;
+    if (shook > 0 && shook < SHAKE.to - SHAKE.from) shakes(man, who, pickup, shook, SHAKE.to - SHAKE.from, middle, way);
     else life.right = null;
     const of = line >= 0 ? SHOWN[line] : undefined, showing = of && spoken > of.from && spoken < TALK[line].long - 0.25;
     if (showing) {
@@ -95,7 +115,7 @@ export function* talks(man: Man, who: Who, pickup: SwordPickup): Work {
       }
     } else {
       life.left = null;
-      if (t >= SHAKE.to) life.right = null;
+      if (shook >= SHAKE.to - SHAKE.from) life.right = null;
     }
   });
   life.nod = 0;
@@ -110,7 +130,7 @@ export const FAREWELL: typeof TALK = [
   { who: 'odo', at: 4.8, line: 'Till the next six, then!', long: 1.9 },
   { who: 'smith', at: 6.9, line: 'Bye, Odo.', long: 1.3 },
 ];
-const PARTS = { from: 4.5, to: 6.9, long: 8.0 };
+const PARTS = { from: 4.4, to: 7.1, long: 8.1 };
 
 /** `who`'s side of it. */
 export function* farewell(man: Man, who: Who, pickup: SwordPickup): Work {
@@ -132,7 +152,8 @@ export function* farewell(man: Man, who: Who, pickup: SwordPickup): Work {
     const bows = Math.max(0, Math.sin(Math.min(1, Math.max(0, (t - PARTS.to - (who === 'odo' ? 0.5 : 0)) / 0.8)) * Math.PI));
     life.nod = 0.045 * speaks + 0.16 * bows;
     life.settle(0.03, 0.04 * Math.sin(t * 0.9), 0.008);
-    if (t > PARTS.from && t < PARTS.to) shakes(man, pickup, t - PARTS.from, PARTS.to - PARTS.from, middle, way, DOOR.step + 1.03);
+    const shook = pickup.since('odo is by', 'smith is by') - PARTS.from;
+    if (shook > 0 && shook < PARTS.to - PARTS.from) shakes(man, who, pickup, shook, PARTS.to - PARTS.from, middle, way, DOOR.step + 1.05);
     else life.right = null;
   });
   life.nod = 0;
