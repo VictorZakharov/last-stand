@@ -31,6 +31,9 @@ const PHONE: Device = { gpu: { verylow: 9.4, low: 22, medium: 28, high: 36 }, re
 /** A desktop on a 144 Hz screen whose GPU takes over half the screen's frame from Low up and still shows every
  *  one (a 4070 Ti with a heavy village: 4 ms of 6.9): at its screen's rate, so the level above is tried. */
 const DESKTOP: Device = { gpu: { verylow: 3, low: 3.6, medium: 4, high: 4.6 }, rest: 2, screen: 144 };
+/** A Mac on a 64 Hz screen holding its screen's rate at Low with the GPU already filling 90% of the frame (trace
+ *  VQ5X-ZYKW: 14.0 ms of 15.6 ms at Low, 30-33 ms at Medium): no room above, so Medium must not be tried. */
+const MAC_FULL: Device = { gpu: { verylow: 10, low: 14, medium: 30, high: 65 }, rest: 1.5, screen: 64 };
 
 /** how far a slowed GPU's times are multiplied (the S25's, 9.4 ms to 20 after a burst) */
 const SLOWED = 2.1;
@@ -69,6 +72,8 @@ const CASES: Case[] = [
     targetLeast: 0, targetMost: 30 },
   { label: 'a desktop settled on Low, its GPU 3.6 ms of its screen\'s 6.9 ms frame', device: DESKTOP, settled: 'low', kept: 144,
     stretches: [{ seconds: 60 }], end: 'high', tries: true, targetLeast: 120 },
+  { label: 'a Mac settled on Low, its GPU 14.0 ms of its screen\'s 15.6 ms frame', device: MAC_FULL, settled: 'low', kept: 64,
+    stretches: [{ seconds: 40 }], end: 'low', tries: false, targetLeast: 55 },
 ];
 
 /** What a case came to: where Auto ended, what it kept for the next boot, its target then, and what it said. */

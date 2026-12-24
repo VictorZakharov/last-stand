@@ -3,7 +3,7 @@
 // aside as WebGPU's pipelines compile (engine/webglAside.ts).
 import { painted } from '../world/arena';
 import type { LoadingStep } from '../ui/loadingPace';
-import { AHEAD, handOverPaced, pipelinesOf } from '../engine/pipelinesAside';
+import { AHEAD, handOverPaced, keptPipelinesReady, pipelinesOf } from '../engine/pipelinesAside';
 import { isLazyFoe, loadFoe } from '../entities/bosses';
 import { lampsLetGo } from './village';
 import { BackSide, DoubleSide, LitMaterial, Mesh, Node, Vec3 } from '../engine/api/index.ts';
@@ -212,15 +212,21 @@ export async function sceneAhead(): Promise<void> {
 /** All the scene shows handed to the engine now, whatever boot this is (`sceneAhead`). */
 async function handSceneOver(): Promise<void> {
   if (!AHEAD.prepare) return;
+  // Let `mips` finish compiling asynchronously before uploading mipmapped village textures so it never falls back to
+  // a synchronous `createRenderPipeline` mid-boot (traces VQ5X-ZYKW, 3H56-RD95).
+  await keptPipelinesReady('mips');
   const handed = handedAhead;
-  const stack: Node[] = [G.scene];
+  const stack: [Node, boolean][] = [[G.scene, false]];
   let from = performance.now();
   while (stack.length) {
-    const object = stack.pop()!;
-    if (!object.visible) continue;
+    const [object, includeHidden] = stack.pop()!;
+    const allowHidden = includeHidden || !!object.userData.aheadHidden;
+    if (!object.visible && !allowHidden) continue;
+    if (object.userData.aheadHidden) object.userData.aheadHanded = true;
     // (a mesh with all under it at once, as `prepare` walks it; one handed over by a call before is passed by)
-    if (!(object as Mesh).isMesh) stack.push(...object.children);
-    else if (!handed.has(object)) {
+    if (!(object as Mesh).isMesh) {
+      for (const child of object.children) stack.push([child, allowHidden]);
+    } else if (!handed.has(object)) {
       handed.add(object);
       AHEAD.prepare([object]);
       await handOverPaced();
@@ -270,7 +276,7 @@ export async function compileTheLobby(): Promise<void> {
     ...named('drops', groundSamples()), ...named('ping', pingSamples()), ...named('village map leaves', leavesSamples()),
     ...named('rooms', roomSamples()),
   ];
-  await nextTask();
+  await painted();
   // (the outline's edge: the dummies' masks are the lobby's warm-up's, as they spawn when the lobby is entered)
   compileOutline([]);
   await AHEAD.handOver?.(extra);

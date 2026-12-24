@@ -413,7 +413,11 @@ function roomAbove(): string | null {
   const shown = median([...aheadFrames]) * 1000;
   const gpu = median([...gpuAhead]);
   if (gpu <= AUTO_QUALITY.gpuRoom * shown) return null;
-  if (shown <= 1000 / (refreshHz * AUTO_QUALITY.holdBest)) return null;
+  // At the screen's own rate, a GPU idling its clock (or WebGL2's timer, P307-C0HE) can read over `gpuRoom` and
+  // still hold the level above. On WebGPU, once the GPU already fills `gpuShare` of the frame shown (Mac Metal
+  // 14.0 ms of a 15.6 ms frame jumping into 30 ms Medium, VQ5X-ZYKW), there is no room above.
+  const full = RUST.backend !== 'webgl2' && gpu > AUTO_QUALITY.gpuShare * shown;
+  if (!full && shown <= 1000 / (refreshHz * AUTO_QUALITY.holdBest)) return null;
   return `no room above ${level}: the GPU ${gpu.toFixed(1)} ms of a ${shown.toFixed(1)} ms frame, the screen's `
     + `${(1000 / refreshHz).toFixed(1)}`;
 }

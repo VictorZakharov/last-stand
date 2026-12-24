@@ -316,9 +316,23 @@ export const PIPELINES_ASKED: PipelineAsked[] = [];
 export const MADE_AT_ONCE: string[] = [];
 
 /** What's compiling aside, as a report names it: a pipeline of WebGPU's, or a program of WebGL2's (`countAside`). */
-interface Compiling { what: string; asked: { drawn: boolean } }
+interface Compiling { what: string; label?: string; asked: { drawn: boolean } }
 /** the pipelines still compiling */
 const compiling = new Set<Compiling>();
+
+/** Waits for any kept pipelines with `label` (e.g. `mips`) to finish compiling aside before code triggers a pass
+ *  that would otherwise compile them synchronously on the spot (`StandIn.now`), stalling Chrome Metal/Dawn mid-boot
+ *  (traces VQ5X-ZYKW, 3H56-RD95). Resolves immediately when none are compiling or pipelines are held by a harness. */
+export async function keptPipelinesReady(label: string, maxMs = 4000): Promise<void> {
+  if (PIPELINES.hold) return;
+  const pending = (): boolean => {
+    for (const p of compiling) if (p.label === label) return true;
+    return false;
+  };
+  if (!pending()) return;
+  const until = performance.now() + maxMs;
+  while (pending() && performance.now() < until) await new Promise((r) => setTimeout(r, 16));
+}
 
 /** the programs WebGL2 was asked to link so far, for their names: the engine's labels never reach the driver */
 let programsAsked = 0;
@@ -399,6 +413,7 @@ class StandIn {
   asked: PipelineAsked;
   /** what it draws is kept (`KEPT`): never left out, made on the spot if needed before it's ready */
   readonly kept: boolean;
+  readonly label: string;
   private readonly descriptor: Descriptor;
   private readonly makeNow: (descriptor: Descriptor) => object;
   /** what it is, for a report of what the lobby was shown without */
@@ -407,7 +422,8 @@ class StandIn {
     this.asked = { kind: kindOf(descriptor), at: performance.now(), drawn: false, what: described(descriptor),
       descriptor, booting: PIPELINES.booting, heldTheBoot: false, waitedFor: false };
     this.what = `${this.asked.kind} ${descriptor.vertex?.module?.label ?? ''}`.trim();
-    this.kept = KEPT.has(descriptor.label ?? '');
+    this.label = descriptor.label ?? '';
+    this.kept = KEPT.has(this.label);
     this.descriptor = descriptor;
     this.makeNow = makeNow;
     compiling.add(this);
