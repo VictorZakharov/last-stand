@@ -34,7 +34,7 @@
 // Bearer <token>`, a token made at sign-in for that one site (only its digest is kept).
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import * as store from './store.mjs';
 import { copiedBooks, needsBook, openBook, order } from './odo.mjs';
 import * as passkeys from './passkeys.mjs';
@@ -591,19 +591,21 @@ async function readPart(res, account, site, part, headers) {
   const save = await store.readSite(account.id, site);
   const kept = save?.parts[part];
   if (!kept) return answer(res, 404, 'no such part', headers);
-  return answer(res, 200, Buffer.from(kept.data, 'base64'), {
+  return answer(res, 200, gzipSync(kept.text), {
     ...headers, 'x-save-version': String(kept.version), 'x-save-device': encodeURIComponent(kept.device),
     'x-save-updated': String(kept.updated),
   });
 }
 
-/** Whether `body` is a part: gzipped JSON of an object (its size and shape alone: saves are the player's own). */
-function isPart(body) {
+/** A part's JSON from its gzip, or null if `body` isn't gzipped JSON of an object (its size and shape are checked
+ *  alone: saves are the player's own). */
+function partText(body) {
   try {
-    const value = JSON.parse(gunzipSync(body, { maxOutputLength: MAX_UNPACKED }).toString('utf8'));
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
+    const text = gunzipSync(body, { maxOutputLength: MAX_UNPACKED });
+    const value = JSON.parse(text.toString('utf8'));
+    return typeof value === 'object' && value !== null && !Array.isArray(value) ? text : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -616,7 +618,8 @@ async function writePart(req, res, account, site, part, headers) {
   }
   const body = await bodyOf(req, settings.saveMax);
   if (!body) return answer(res, 413, `a save takes ${settings.saveMax} bytes at most`, headers);
-  if (!isPart(body)) return answer(res, 400, 'not a part: gzipped JSON of an object', headers);
+  const text = partText(body);
+  if (!text) return answer(res, 400, 'not a part: gzipped JSON of an object', headers);
   return store.withAccount(account.id, async () => {
     const changed = structuredClone(store.account(account.id));
     if (!changed) return answer(res, 401, 'signed out', headers);
@@ -637,7 +640,7 @@ async function writePart(req, res, account, site, part, headers) {
     const now = Date.now();
     // (a hero saved before books were kept opens his from the save as stored, never from what replaces it)
     if (settings.fightToken && kept) openBook(save, part, true);
-    save.parts[part] = { version: version + 1, device, updated: now, data: body.toString('base64') };
+    save.parts[part] = { version: version + 1, device, updated: now, bytes: body.length, text };
     if (settings.fightToken) openBook(save, part);
     if (store.bytesOf(save) > settings.saveMax) {
       return answer(res, 413, `a save takes ${settings.saveMax} bytes at most`, headers);
@@ -703,8 +706,7 @@ async function siteSave(req, res, signedIn, site, headers) {
     }
     const parts = {};
     for (const [name, kept] of Object.entries(save?.parts ?? {})) {
-      parts[name] = { version: kept.version, device: kept.device, updated: kept.updated,
-        bytes: Buffer.from(kept.data, 'base64').length };
+      parts[name] = { version: kept.version, device: kept.device, updated: kept.updated, bytes: kept.bytes };
     }
     return answer(res, 200, { site, updated: account.sites[site]?.updated ?? 0, parts,
       odo: settings.fightToken ? save?.odo : undefined }, headers);

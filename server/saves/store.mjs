@@ -1,12 +1,14 @@
 // What the saves service keeps (server/saves/AGENTS.md), as files on its volume: an account a file of its own
 // (`accounts/<id>.json`: its passkeys, Google's ids by site, its sessions' digests, which sites have a save),
-// and each site's save a file (`saves/<id>/<site>.json`: its parts, each gzipped JSON with a version). Every file is written whole to a temporary
-// name and renamed over the old, so a crash never leaves half a save. The accounts are read into memory at a start
-// (they're small: a passkey is a public key); the saves are read when asked for. Beside them, `play-key`: the key the
-// accounts' play ids are made with (`playIdOf`), made once.
+// and each site's save a file (`saves/<id>/<site>.json`: its parts' versions, and their JSON packed as one, `pack`).
+// Every file is written whole to a temporary name and renamed over the old, so a crash never leaves half a save. The
+// accounts are read into memory at a start (they're small: a passkey is a public key); the saves are read when asked
+// for. Beside them, `play-key`: the key the accounts' play ids are made with (`playIdOf`), made once.
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { brotliCompress, brotliDecompress, constants, gunzipSync } from 'node:zlib';
 
 /** id -> account */
 const accounts = new Map();
@@ -172,19 +174,56 @@ export function addSession(changed, site, via = 'passkey', now = Date.now(), ema
   return token;
 }
 
-/** The site's save as kept (`{ parts: { name: { version, device, updated, data } } }`), or null. */
-export async function readSite(id, site) {
-  try {
-    return JSON.parse(await readFile(siteFile(id, site), 'utf8'));
-  } catch {
-    return null;
+const compress = promisify(brotliCompress);
+const decompress = promisify(brotliDecompress);
+/** 11 is 4% smaller, and takes three times as long at every write (0.1 s for a full save at 10) */
+const QUALITY = 10;
+
+/** A save as its file has it: what each part is, and every part's JSON packed as one (`packed`, base64), so what the
+ *  heroes hold alike is kept once. A build from before this finds no `data` in a part and answers 500, never "no
+ *  save", which a device takes for a deleted one. */
+async function pack({ parts, ...rest }) {
+  const texts = Buffer.concat(Object.values(parts).map(({ text }) => text));
+  const params = { [constants.BROTLI_PARAM_QUALITY]: QUALITY, [constants.BROTLI_PARAM_SIZE_HINT]: texts.length };
+  const about = Object.entries(parts).map(([name, { text, ...part }]) => [name, { ...part, size: text.length }]);
+  return { ...rest, parts: Object.fromEntries(about), packed: (await compress(texts, { params })).toString('base64') };
+}
+
+/** A save's file read back: each part with its JSON (`text`). One written before saves were packed has each part's
+ *  gzip of its own (`data`), and is packed at its next write. */
+async function unpack({ packed, ...save }) {
+  const texts = packed === undefined ? null : await decompress(Buffer.from(packed, 'base64'));
+  let at = 0;
+  for (const [name, { data, size, ...part }] of Object.entries(save.parts)) {
+    if (texts) {
+      if (at + size > texts.length) throw new Error('a save cut short');
+      save.parts[name] = { ...part, text: texts.subarray(at, at += size) };
+    } else {
+      const gzip = Buffer.from(data, 'base64');
+      save.parts[name] = { ...part, bytes: gzip.length, text: gunzipSync(gzip) };
+    }
   }
+  return save;
+}
+
+/** The site's save as kept (`{ parts: { name: { version, device, updated, bytes, text } } }`: `text` the part's JSON,
+ *  `bytes` its size gzipped), or null if there is none. A file that can't be read throws: called no save, the player's
+ *  devices would take it for deleted. */
+export async function readSite(id, site) {
+  let file;
+  try {
+    file = await readFile(siteFile(id, site), 'utf8');
+  } catch (e) {
+    if (e.code === 'ENOENT') return null;
+    throw e;
+  }
+  return unpack(JSON.parse(file));
 }
 
 /** Keeps the site's save and notes its size and time on the account (written by the caller). */
 export async function keepSite(changed, site, save, now = Date.now()) {
   await mkdir(savesDir(changed.id), { recursive: true });
-  await writeWhole(siteFile(changed.id, site), save);
+  await writeWhole(siteFile(changed.id, site), await pack(save));
   changed.sites[site] = { updated: now, bytes: bytesOf(save) };
 }
 
@@ -194,9 +233,5 @@ export async function dropSite(changed, site) {
   await rm(siteFile(changed.id, site), { force: true });
 }
 
-/** A save's size as it counts against its cap: its parts' gzipped bytes. */
-export function bytesOf(save) {
-  let bytes = 0;
-  for (const part of Object.values(save.parts)) bytes += Buffer.from(part.data, 'base64').length;
-  return bytes;
-}
+/** A save's size as it counts against its cap: its parts' gzipped bytes, as they go up and down (its file is smaller). */
+export const bytesOf = (save) => Object.values(save.parts).reduce((sum, { bytes }) => sum + bytes, 0);

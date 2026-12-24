@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { authenticator } from './authenticator.mjs';
 import { rewardReceipt } from '../../fight/reward.mjs';
@@ -228,8 +228,8 @@ test('Odo gives credit only for runs begun where the hero has banked before', as
 
 test('a hero saved before his book opens it from his save as stored, once', () => {
   const hero = 'warrior', key = 'last-stand.profile.warrior.v1';
-  const part = records => ({ version: 1, data: gzipSync(JSON.stringify({ [key]: JSON.stringify({ classId: hero,
-    inventory: [], records }) })).toString('base64') });
+  const part = records => ({ version: 1, text: Buffer.from(JSON.stringify({ [key]: JSON.stringify({ classId: hero,
+    inventory: [], records }) })) });
   const before = { parts: { 'hero.warrior': part({ bestBanked: { crypt: 30, forest: 'x', 'Bad!': 9 } }) } };
   openBook(before, 'hero.warrior', true);
   assert.deepEqual(before.odo.warrior.reached, { crypt: 30 });
@@ -360,6 +360,48 @@ test('parts keep their versions: a stale write is refused with the version kept'
   const listed = await call('GET', '/saves/save', { token });
   assert.deepEqual(Object.keys(listed.body.parts), ['hero.mage']);
   assert.equal(listed.body.parts['hero.mage'].version, 2);
+});
+
+/** The file `token`'s production save is kept in. */
+async function siteFileOf(token) {
+  const { body } = await call('GET', '/saves/account', { token });
+  return join(DATA, 'saves', body.id, 'last-stand.cc.json');
+}
+
+test('a save from before saves were packed reads as it was, and is packed at its next write', async () => {
+  const token = await signUp(authenticator());
+  const mage = JSON.stringify({ classId: 'mage', name: 'Élan ✨', stash: Array(40).fill({ name: 'Ashwood Staff' }) });
+  const shared = JSON.stringify({ colour: 'crimson' });
+  await put(token, 'hero.mage', {}, 0);
+  const file = await siteFileOf(token);
+  const old = (text, version) => ({ version, device: 'PC', updated: 5, data: gzipSync(text).toString('base64') });
+  writeFileSync(file, JSON.stringify({ site: 'last-stand.cc', odo: JSON.parse(readFileSync(file, 'utf8')).odo,
+    parts: { 'hero.mage': old(mage, 7), shared: old(shared, 3) } }));
+  const listed = (await call('GET', '/saves/save', { token })).body.parts;
+  assert.deepEqual(listed['hero.mage'], { version: 7, device: 'PC', updated: 5, bytes: gzipSync(mage).length });
+  const read = async (name) => gunzipSync((await call('GET', `/saves/save/${name}`, { token })).body).toString('utf8');
+  assert.equal(await read('hero.mage'), mage);
+  assert.equal((await put(token, 'shared', { colour: 'teal' }, 3)).body.version, 4);
+  const kept = JSON.parse(readFileSync(file, 'utf8'));
+  assert.ok(kept.packed);
+  // (what makes a build from before this answer 500 and not "no save", should a deploy be rolled back)
+  assert.deepEqual(Object.values(kept.parts).map(({ data }) => data), [undefined, undefined]);
+  assert.equal(await read('hero.mage'), mage, 'the hero not written is packed as he was');
+  assert.deepEqual((await call('GET', '/saves/save', { token })).body.parts['hero.mage'], listed['hero.mage']);
+  assert.deepEqual(JSON.parse(await read('shared')), { colour: 'teal' });
+});
+
+test('a save file that cannot be read is an error, never told as no save', async () => {
+  const token = await signUp(authenticator());
+  await put(token, 'hero.mage', { classId: 'mage' }, 0);
+  const file = await siteFileOf(token);
+  const whole = readFileSync(file, 'utf8');
+  for (const broken of [whole.slice(0, -20), whole.replace(/"packed":"[^"]+"/, '"packed":"AAAA"')]) {
+    writeFileSync(file, broken);
+    assert.equal((await call('GET', '/saves/save', { token })).status, 500);
+    assert.equal((await put(token, 'hero.mage', { classId: 'mage' }, 1)).status, 500);
+    assert.equal(readFileSync(file, 'utf8'), broken, 'nothing written over it');
+  }
 });
 
 test('the caps: size, shape, part names', async () => {
