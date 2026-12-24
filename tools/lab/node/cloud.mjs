@@ -82,6 +82,9 @@ const STASH_FILTER = (classId) => `last-stand.stash-filter.${classId}.v1`;
  *  past it), ms */
 const GOES_UP_MS = 12_000;
 
+/** how long a pick held by cold programs is given to go ahead once they're warm (a hero built), ms */
+const WARM_AGAIN_MS = 20_000;
+
 /** The scenarios a canary run plays: the five it plants a fault in, and the one they build on. */
 const CANARY_SCENARIOS = ['link', 'slots', 'download', 'scenes', 'settings', 'reboot'];
 
@@ -147,8 +150,8 @@ async function runScenarios(run) {
   const steps = { link, slots, download, scenes, settings, conflict, merge, reboot, house, closed, expired, deleted };
   const results = {};
   for (const name of CLOUD_SCENARIOS) {
-    // (the canary plants a fault in the slots, the download, the scenes, the settings and the reboot: the scenarios between need the
-    // download whole)
+    // (the canary plants a fault in the slots, the download, the scenes, the settings and the reboot: the
+    // scenarios between need the download whole)
     if (run.canary && !CANARY_SCENARIOS.includes(name)) continue;
     let result;
     try {
@@ -222,7 +225,7 @@ async function link(run) {
   if (mageOnShow) {
     const played = await a.call('cloudSlotPlay');
     problems.push(...slotFaults('the save made the cloud\'s', played, { slot: 1, tags: ['A2-mage'] }));
-    await a.call('cloudWarmAgain');
+    await warmAgain(a);
   }
   expect(problems, 'A authenticates with its passkey', synced.identity.session?.via, 'passkey');
   expect(problems, 'A has a linked passkey', synced.identity.passkey, true);
@@ -259,11 +262,18 @@ async function slots(run) {
       + `${played.readying ? `, the lobby "${played.readying}"` : ' at once'}`);
     if (run.canary) break;
   }
-  await a.call('cloudWarmAgain');
+  await warmAgain(a);
   // (the canary's pick goes ahead now they're warm: back to slot 1's mage, as the next scenarios find A)
   if (run.canary) await pickSlot(a, 1);
   await openSaves(a);
   return { lines, problems };
+}
+
+/** The device's cold programs warm again (page/cloud.ts `cloudWarmAgain`), and a pick they held gone ahead. */
+async function warmAgain(device) {
+  await device.call('cloudWarmAgain');
+  const waits = await readUntil(() => device.call('cloudReadying'), (label) => !label, WARM_AGAIN_MS);
+  if (waits) throw new Error(`lab: cloud: ${device.name}'s lobby still says "${waits}" once warm`);
 }
 
 /** Plays `slot` by its button on the save slots screen, opened if it isn't. */

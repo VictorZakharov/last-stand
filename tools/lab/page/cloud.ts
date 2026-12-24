@@ -145,9 +145,11 @@ export function cloudCold(): void {
   heroBefore = G.player;
 }
 
-/** Those programs warm again. */
+/** Those programs warm again, once this call has answered: a pick they held builds another class's hero at once, and
+ *  the browser let go of the promise of the call that set it off meanwhile ("Promise was collected", which Playwright
+ *  says as "Execution context was destroyed"), so the canary's `slots` stopped there and nothing after it was played. */
 export function cloudWarmAgain(): void {
-  for (const need of SLOT_NEEDS) markWarm(need);
+  setTimeout(() => { for (const need of SLOT_NEEDS) markWarm(need); }, 0);
 }
 
 /** `slot`'s hero of the class in play given keys of his own, one of them bare. `lastClass`: the class the slot was
