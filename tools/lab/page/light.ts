@@ -219,6 +219,9 @@ export function drawFrame(lab: Lab, box?: CanvasBox): Canvas {
   return readCanvas(box);
 }
 
+/** The frame as it was last drawn, by the game's own step (`lab.drawing` on): none drawn for the reading. */
+export const lastDrawn = (): Canvas => readCanvas();
+
 /** The frame drawn now by the game's own camera, the lab's drawing on for it. */
 export function drawNow(lab: Lab): void {
   const drawing = lab.drawing;
