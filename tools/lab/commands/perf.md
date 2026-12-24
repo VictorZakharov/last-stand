@@ -25,7 +25,11 @@ measures skip this count.
   since); `--frames` lists every frame. `--biome` (forest), `--view` (top), `--facing`, `--at`, `--gear`. `--lobby`
   leaves the run for the training yard, six metres from the middle dummy looking along +z. Use `--at x,z` in
   the yard, `--facing` in degrees and `--hour` to reproduce a view. Each phase reports dummy hits and the first
-  hit's frame, CPU and projectile times. Add `--require-hit` to fail a replay that misses every dummy. For example,
+  hit's frame, CPU and projectile times. Add `--require-hit` to fail a replay that misses every dummy, or a
+  cast that made what the lobby readies ahead (`page/perfFirstHit.ts`: a number's digits, the readout's faces, noted by
+  the game in `src/perf/firstUses.ts` and named with their frame; counted, never timed); its `--canary` forgets the
+  digits and casts the last skill again, which must be caught making them. It pictures the dummies as the casts end
+  (`--after 2.5` with the number still over the one struck), for an `--ab` to hold alike. For example,
   `perf splinterBolt --class mage --lobby --require-hit --view third --quality high --frames` times a cold strike.
   A report from play had Void Lance at half the
   lobby's frame rate, which no way of casting it there showed (the GPU 4 to 5 ms with it and without, each of four

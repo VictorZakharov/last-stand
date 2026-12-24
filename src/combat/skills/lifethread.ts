@@ -16,7 +16,7 @@ import { particles, col } from '../../fx/particles';
 import { flash, release } from '../../fx/lights';
 import { rand } from '../../util';
 import { sfx } from '../../core/audio';
-import { anchorLabel, floatText, removeLabel, textArt } from '../../ui/floaters';
+import { anchorLabel, FLOAT_COLOR, floatText, removeLabel, textArt } from '../../ui/floaters';
 import { ORDER, type Label } from '../../ui/overlay/layer';
 import { OUTLINE, type TextStyle } from '../../ui/overlay/paint';
 import type { ChannelSkill, Needs } from './types';
@@ -325,7 +325,7 @@ const skill: ChannelSkill<ThreadState> = {
     if (st.due > 0) return;
     st.due += HEAL_SHOWN;
     const at = st.shown ?? on;
-    if (st.healed >= 1) floatText(at.pos.x, 2.4, at.pos.z, `+${Math.round(st.healed)}`, 'heal', '#6dff7a');
+    if (st.healed >= 1) floatText(at.pos.x, 2.4, at.pos.z, `+${Math.round(st.healed)}`, 'heal', FLOAT_COLOR.healed);
     st.healed = 0;
     st.shown = undefined;
   },

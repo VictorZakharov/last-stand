@@ -32,7 +32,7 @@ function windowOf(profile, options, profileWithin) {
 export default {
   summary: 'a profile `--profile` kept (`tools/lab/out/profile/<command>-<side>.cpuprofile`) read again: its busiest '
     + 'functions, `--within` one function alone, `--against` another kept profile laid beside it function by '
-    + 'function, `--callers` who calls a function and `--callees` what it calls, by the time under each, '
+    + 'function, `--callers` who calls a function and `--callees` what it calls, by the time under each, `--tree` all it called in turn (from `--least` ms), '
     + '`--from`, `--to` and `--after` a window of it alone (a phase of a run: a cast, from the first sample in the skill on); in a second, where asking '
     + 'again of a run took the run again (places by where they ran: no source maps)',
   help: 'a kept profile read again, with no page: `--within <function>` its time in that function alone, '
@@ -45,6 +45,8 @@ export default {
     against: { kind: 'text', usage: 'file', help: 'another kept profile, laid beside this one' },
     callers: { kind: 'text', usage: 'function', help: 'who calls that function, by its time under each caller' },
     callees: { kind: 'text', usage: 'function', help: 'what that function calls, by the time under each' },
+    tree: { kind: 'text', usage: 'function', help: 'what that function called, and what each of those did in turn' },
+    least: { kind: 'number', usage: 'ms', help: 'with `--tree`, the least time a branch is shown for (1)' },
     from: { kind: 'number', usage: 's', help: 'only the samples from that many seconds into the profile' },
     to: { kind: 'number', usage: 's', help: 'only the samples before that many seconds into the profile' },
     after: { kind: 'text', usage: 'function', help: 'only the samples from the first in that function on' },
@@ -57,6 +59,11 @@ export default {
     const within = options.within ?? null;
     if (options.callees) {
       console.log(calleesOf(profile, options.callees));
+      return 0;
+    }
+    if (options.tree) {
+      const { treeOf } = await import('../profileTree.mjs');
+      console.log(treeOf(profile, options.tree, options.least));
       return 0;
     }
     if (options.callers) {

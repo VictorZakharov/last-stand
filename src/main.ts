@@ -43,6 +43,7 @@ import { viewArms } from './entities/viewModel';
 import { updateSwingTrails } from './fx/swingTrail';
 import { updateEnemies, clearEnemies } from './entities/enemy';
 import { spawnEnemy } from './entities/spawner';
+import { readyNumbers } from './combat/numbersAhead';
 import { updateProjectiles, clearProjectiles } from './combat/projectiles';
 import { updateBurns, clearBurns } from './combat/burn';
 import { barPiecesReady } from './ui/barPieceStore';
@@ -1842,7 +1843,10 @@ function update(dt: number, draw = true): void {
   particles.update(dt); perfLap('particles');
   updateTimers(dt); perfLap('timers');
   if (draw) {
-    updateFloaters(dt, !handOverOn() && !welcoming()); perfLap('floaters');
+    updateFloaters(dt, !handOverOn() && !welcoming());
+    // (his blows' numbers painted in the lobby, before the first hit asks for them)
+    if (G.mode === 'menu') readyNumbers();
+    perfLap('floaters');
     // the crosshair bold while a drawn shot is held at full draw, swelling into it once (its arrowhead glints then too)
     followClass(crosshair, 'full', G.player.drawnFull);
     updateChargeMark();
