@@ -102,6 +102,8 @@ import type { PlaceKit } from './placeKit';
 import { buildPlacesSteps } from './places';
 import { WORN } from '../data/villageAnimals';
 import { GARDEN } from '../data/garden';
+import { SIGHT, VISTAS, VISTA_TREES, inSight, inVista } from '../data/vistas';
+import { TOWERS } from '../data/watchtowers';
 import { buildVillageParchments } from './parchments';
 import { CRACK, STAIR, stairHole } from '../data/sunkenTrials';
 import { groundDisk } from './groundDisk';

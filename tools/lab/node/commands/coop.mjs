@@ -38,6 +38,7 @@ export default {
         'duel-spawns',
         'trade', 'looks', 'wall',
         'inspect',
+        'ladder',
         'wall-touch',
         'banks',
         'betas',

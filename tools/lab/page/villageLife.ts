@@ -1,10 +1,17 @@
-// `lab villagelife`: the village's animals watched as they go about, its garden walked, and all of it pictured. Said:
+// `lab villagelife`: the village's watchtowers climbed as a player climbs them (E at the ladder's foot, up onto the
+// platform, a word with the archer, back down), its animals watched as they go about, and all of it pictured. Said:
+// where the hero's feet end up, the jump of his body from one frame to the next as he climbs, whether the talk opened,
 // how far each animal walked and how far its planted ground slid from under it into anything standing.
-import { type Mesh, Vec3 } from './sceneApi.ts';
+import { boundsOf, type Mesh, type Node, Vec3 } from './sceneApi.ts';
 import type { Fixture, Lab, Pictured, Report } from './lab';
 import { G } from '../../../src/state';
 import { farCopies } from '../../../src/world/farCopies';
+import { aboard, ARRIVES, fromTower, ladderId, POST, TOWER, TOWERS, type Tower } from '../../../src/data/watchtowers';
+import { climbing, watchmanNow } from '../../../src/game/watchtowers';
 import { animalsNow } from '../../../src/game/villageAnimals';
+import { finishNow, queued, queuedBehind } from '../../../src/game/behind';
+import { goUse, villageObject } from '../../../src/game/village';
+import { talkOpen, closeTalk } from '../../../src/ui/screens/talk/talk';
 import { holdHour } from '../../../src/game/clock';
 import { resolveWorld } from '../../../src/world/collision';
 import { GARDEN, GATE } from '../../../src/data/garden';
@@ -12,34 +19,49 @@ import { toLobby } from './hallMoves';
 import { closeHeroSelect, heroSelectOpen } from '../../../src/ui/heroSelect';
 import { tileOf } from './hallGlow';
 import { villageFilmed } from './villageFilm';
+import { viewsFrom } from './villageViews';
 import { propSheet } from './villageSheet';
 import { beastsSeen } from './villageBeasts';
 import { scuffleSeen } from './villageScuffle';
 import { shadowsSteady } from './villageShadows';
+import { ladderWatched } from './villageClimb';
+import { archersFar } from './villageFar';
+import { ladderHeld } from './villageHold';
 import { gardenViews, gardenWalked } from './villageGarden';
 import { countedFrame, viewBy } from './villageHallCull';
 
 export interface VillageLifeOptions {
-  /** the hero who's there (`--class`, his gear) */
+  /** the hero who climbs (`--class`, his gear) */
   fixture: Fixture;
-  /** only these parts: cat, dog, goat, hen, rooster, scuffle, animals, shadows, garden, props, weights, and `ground` when asked for; all of them when empty */
+  /** only these towers (their ids); all of them when empty */
+  towers: string[];
+  /** only these parts: climb, ladder, hold, far, cat, dog, goat, hen, rooster, scuffle, animals, shadows, garden, props, weights, and `ground` when asked for; all of them when empty */
   only: string[];
   hour: number;
-  /** each check given something it must catch: an animal's shadow drawn where it isn't, a foot that slides */
+  /** each check given something it must catch: the hero dropped off the ladder half way up, an animal's shadow drawn
+   *  where it isn't, a foot that slides */
   canary: boolean;
+  /** the views the ladder's watched in; all three when empty */
+  views: string[];
   /** with `sheet`, only the things with one of these in their names */
   things: string[];
-  /** the animals and the garden filmed, and nothing measured */
+  /** the climb, the animals and the garden filmed, and nothing measured */
   film: boolean;
 }
 
 /** the animals, each a part of its own to ask for */
 const KINDS = ['cat', 'dog', 'goat', 'hen', 'rooster'] as const;
-/** the frames the animals are given to be built behind the lobby */
-const BUILT_WITHIN = 6000;
+/** the frames the archers and animals are given to be built behind the lobby, and a climb to end */
+const BUILT_WITHIN = 6000, CLIMB_WITHIN = 560;
+/** the frames his face is given to come on his card */
+const PICTURED_WITHIN = 900;
+/** the furthest his body may move in a frame of a climb (m: at 60 a second, 2.4 m/s up is 0.04) */
+const JUMP = 0.16;
 /** how long the animals are watched (frames), how far they must walk between them (m), and how far into a thing one
  *  may come (m) */
 const WATCHED = 1500, WALKED = 6, INTO = 0.12;
+
+const hero = (): Vec3 => new Vec3(G.player.pos.x, G.player.obj.position.y, G.player.pos.z);
 
 /** What `eye` sees of `at`, as a picture. */
 function seen(lab: Lab, label: string, eye: Vec3, at: Vec3): { moment: Pictured; line: string } {
@@ -52,6 +74,95 @@ function seen(lab: Lab, label: string, eye: Vec3, at: Vec3): { moment: Pictured;
   draw();
   const shown = draw();
   return { moment: { label, tiles: [tileOf(label, shown.canvas)], notes: [] }, line: `${label}: ${shown.draws} draws, ${shown.triangles} triangles` };
+}
+
+const off = (tower: Tower, x: number, y: number, z: number): Vec3 => {
+  const [wx, wz] = fromTower(tower, [x, z]);
+  return new Vec3(wx, y, wz);
+};
+
+/** The live archer of `tower` and the still copies: where each stands, how much of it is drawn. */
+function archerStands(tower: Tower, say: (what: string) => void): string {
+  const figures: Node[] = [];
+  G.scene.traverse((node) => {
+    if (node.name.startsWith('archer ')) figures.push(node);
+  });
+  const live = watchmanNow();
+  if (live) figures.push(live.obj);
+  const said = figures.map((node) => {
+    let meshes = 0;
+    node.traverseVisible((part) => {
+      if ((part as Mesh).isMesh) meshes++;
+    });
+    const box = boundsOf(node);
+    return `${node.name || 'the live one'} ${node.visible ? 'shown' : 'hidden'}, ${meshes} meshes, `
+      + `${box.min.toArray().map((v) => v.toFixed(1))} to ${box.max.toArray().map((v) => v.toFixed(1))}`;
+  });
+  const [x, z] = fromTower(tower, POST);
+  if (!live || Math.hypot(live.pos.x - x, live.pos.z - z) > 0.1) say('no archer stands at his post');
+  return said.join('\n');
+}
+
+async function climbed(lab: Lab, tower: Tower, canary: boolean, problems: string[], lines: string[], moments: Pictured[]): Promise<void> {
+  const say = (what: string): void => { problems.push(`villagelife: ${tower.id}: ${what}`); };
+  const take = (label: string, eye: Vec3, at: Vec3): void => {
+    const { moment, line } = seen(lab, `${tower.id} ${label}`, eye, at);
+    moments.push(moment);
+    lines.push(line);
+  };
+  G.player.place(off(tower, 0.6, 0, TOWER.half + 3.2), tower.turn + Math.PI);
+  await lab.step(30);
+  take('from the ground', off(tower, 5.2, 2.2, 9.5), off(tower, 0, 4, 0));
+  take('from the green', off(tower, 3, 1.8, 17), off(tower, 0, 4.4, 0));
+  const up = villageObject(ladderId(tower.id))!, down = villageObject(ladderId(tower.id, true))!;
+  goUse(up);
+  await lab.until(climbing, CLIMB_WITHIN, `${tower.id}: the climb begun`);
+  let was = hero(), jump = 0, half = false;
+  const climb = async (label: string): Promise<void> => {
+    was = hero();
+    for (let f = 0; f < CLIMB_WITHIN && climbing(); f++) {
+      const middle = canary ? 0 : 1;
+      await lab.step(1);
+      const now = canary && f > 80 && !half ? hero().setY(0) : hero();
+      jump = Math.max(jump, now.distanceTo(was));
+      was = now;
+      if (middle && !half && f > 95) { half = true; take(label, off(tower, 2.6, 3.4, 4.6), off(tower, 0, 3.2, TOWER.half)); }
+      if (canary && f > 80) half = true;
+    }
+  };
+  await climb('climbing');
+  await lab.step(30);
+  const stands = G.player.obj.position.y;
+  if (aboard.tower !== tower.id || Math.abs(stands - TOWER.top) > 0.05) say(`he stands ${stands.toFixed(2)} m up after the climb, not ${TOWER.top}`);
+  // (walked at the rail from inside: he stays on the platform)
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4, body = off(tower, ARRIVES[0], 0, ARRIVES[1]);
+    for (let s = 0; s < 30; s++) { body.x += Math.sin(a) * 0.1; body.z += Math.cos(a) * 0.1; resolveWorld(body, G.player.radius); }
+    if (Math.hypot(body.x - tower.x, body.z - tower.z) > TOWER.half * 1.45) { say('a body walks off its platform'); break; }
+  }
+  lines.push(archerStands(tower, say));
+  take('on the platform', off(tower, 2.5, TOWER.top + 2.05, 2.7), off(tower, -0.35, TOWER.top + 1.05, 0.3));
+  take('archer', off(tower, 0.95, TOWER.top + 1.6, -0.7), off(tower, POST[0], TOWER.top + 1.3, POST[1]));
+  take('the view', off(tower, 0.6, TOWER.top + 1.7, -0.9), new Vec3(0, 1, 0));
+  goUse(villageObject(tower.id)!);
+  const pictured = (): boolean => !!document.querySelector('#talk .folk-face.pictured');
+  for (let f = 0; f < PICTURED_WITHIN && !pictured(); f += 10) {
+    await lab.step(10);
+    await new Promise((done) => setTimeout(done, 20));
+  }
+  await lab.step(20);
+  if (!pictured()) say('the archer has no face on his card');
+  if (!talkOpen()) say('the archer has nothing to say');
+  else moments.push({ label: `${tower.id} talk`, tiles: [tileOf('talk', countedFrame(lab).canvas)], notes: [] });
+  closeTalk();
+  await lab.step(20);
+  goUse(down);
+  await lab.until(climbing, CLIMB_WITHIN, `${tower.id}: the climb down begun`);
+  await climb('climbing down');
+  await lab.step(30);
+  if (aboard.tower || G.player.obj.position.y > 0.05) say(`he stands ${G.player.obj.position.y.toFixed(2)} m up after climbing down`);
+  if (jump > JUMP) say(`his body jumps ${jump.toFixed(2)} m in a frame of the climb`);
+  lines.push(`${tower.id}: up to ${stands.toFixed(2)} m and back, ${jump.toFixed(3)} m a frame at most`);
 }
 
 /** Where the prop `name` planned at (x, z) stands: the nearest of that name. */
@@ -101,10 +212,10 @@ async function animals(lab: Lab, problems: string[], lines: string[], moments: P
   }
 }
 
-/** What each animal and prop weighs, by its name: its triangles, and the meshes they're in. */
+/** What each archer, animal, tower and prop weighs, by its name: its triangles, and the meshes they're in. */
 function weights(): string[] {
   const found = new Map<string, { count: number; meshes: number; triangles: number }>();
-  const own = /^animal |^(hen|kennel|hay|trough|veg|wood|wash|bee|arch|barrow|crates|flower)/;
+  const own = /^(archer|animal|watchtower) |^(hen|kennel|hay|trough|veg|wood|wash|bee|arch|barrow|crates|flower)/;
   G.scene.traverse((node) => {
     if (!own.test(node.name)) return;
     const read = found.get(node.name) ?? { count: 0, meshes: 0, triangles: 0 };
@@ -189,19 +300,55 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
   document.querySelector<HTMLButtonElement>('#perf-ask:not(.hidden) .pa-later')?.click();
   holdHour(options.hour);
   await viewBy(lab, 'third');
+  const posts = () => G.scene.getObjectByName('watch posts')?.children ?? [];
+  const stood = () => posts().filter((node) => node.name.startsWith('archer')).length;
   try {
-    if (options.film || KINDS.some(wants) || ['animals', 'scuffle', 'shadows', 'weights'].some(wants)) {
-      for (let f = 0; f < BUILT_WITHIN && !animalsNow().length; f += 20) {
+    if (options.film || options.only.includes('views') || wants('ladder') || wants('hold') || wants('far') || KINDS.some(wants) || wants('climb') || wants('animals') || wants('scuffle') || wants('shadows') || wants('weights')) {
+      for (let f = 0; f < BUILT_WITHIN && (!animalsNow().length || stood() < TOWERS.length); f += 20) {
         await lab.step(20);
-        // (built behind the lobby on the browser's own time)
+        // (built behind the lobby on the browser's own time: their faces come from workers)
         await new Promise((done) => setTimeout(done, 60));
+        // (an archer whose head has come is finished at once: a piece a frame, the lab's paced clock took minutes)
+        for (const key of ['watchman 0', 'watchman 1']) {
+          if (queued(key)) finishNow(key);
+        }
       }
       if (!animalsNow().length) problems.push('villagelife: the animals were never built');
+      if (stood() < TOWERS.length) {
+        problems.push(`villagelife: the archers were never built (queued: ${queuedBehind().join('; ') || 'nothing'}; stood: ${posts().map((node) => node.name).join(', ')})`);
+      }
     }
+    if (wants('climb')) {
+      for (const tower of TOWERS) {
+        if (options.towers.length ? options.towers.includes(tower.id) : true) await climbed(lab, tower, options.canary, problems, lines, moments);
+      }
+    }
+    if (wants('ladder')) {
+      const views = (['third', 'first', 'top'] as const).filter((view) => !options.views.length || options.views.includes(view));
+      for (const tower of TOWERS) {
+        if (options.towers.length && !options.towers.includes(tower.id)) continue;
+        const watched = await ladderWatched(lab, tower, views, options.canary);
+        problems.push(...watched.problems);
+        lines.push(...watched.lines);
+        moments.push(...watched.moments);
+      }
+      await viewBy(lab, 'third');
+    }
+    if (wants('hold')) {
+      const views = (['third', 'first', 'top'] as const).filter((view) => !options.views.length || options.views.includes(view));
+      const tower = TOWERS.find(({ id }) => options.towers.includes(id)) ?? TOWERS[0];
+      const seenHeld = await ladderHeld(lab, tower, views, options.canary);
+      problems.push(...seenHeld.problems);
+      lines.push(...seenHeld.lines);
+      moments.push(...seenHeld.moments);
+      await viewBy(lab, 'third');
+    }
+    if (wants('far')) moments.push(...await archersFar(lab, options.canary, problems, lines));
     if (options.film) moments.push(...await villageFilmed(lab, options.only.length ? options.only : options.things));
     if (options.only.includes('ground')) {
       lines.push(...await openGround([[11, 8], [10, 7], [9, 6]]));
     }
+    if (options.only.includes('views')) moments.push(...await viewsFrom(lab, options.towers));
     holdHour(options.hour);
     if (options.only.includes('sheet')) moments.push(...await propSheet(lab, options.things, problems));
     if (wants('weights')) lines.push(...weights(), ...farCopies().map((one) => `from afar: ${one.name}: ${one.whole} triangles whole, ${one.far} from afar`));
@@ -238,11 +385,21 @@ export async function villageLives(lab: Lab, options: VillageLifeOptions): Promi
     holdHour(null);
   }
   if (options.canary) {
+    // (the climb's own reading, or the ladder's: his body and his view turned right round off it, each hand off its rung)
+    const ladder = ['his body turns', 'the view through his eyes turns', 'cm off its rung'];
     const caught = options.only.includes('shadows')
       ? KINDS.every((kind) => problems.some((line) => line.includes(`the ${kind}'s shadow comes and goes`)))
       : options.only.includes('scuffle')
       ? problems.some((line) => line.includes('into something'))
-      : !problems.some((line) => line.includes('went unseen'));
+      : KINDS.some((kind) => options.only.includes(kind))
+      ? !problems.some((line) => line.includes('went unseen'))
+      : options.only.includes('far')
+      ? problems.some((line) => line.includes('isn\'t drawn from'))
+      : options.only.includes('hold')
+      ? problems.some((line) => line.includes('nothing held'))
+      : options.only.includes('ladder')
+      ? ladder.every((fault) => problems.some((line) => line.includes(fault)))
+      : problems.some((line) => line.includes('jumps'));
     return { text: [...lines, `canary: ${caught ? 'caught' : 'missed'}`].join('\n'), problems: caught ? [] : ['villagelife: the canary was missed'], moments };
   }
   return { text: lines.join('\n'), problems, moments };

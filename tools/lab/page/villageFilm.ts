@@ -1,20 +1,23 @@
-// `lab villagelife --film`: the village's life at the speed it's played at, for a PR's description: each kind of animal about its day, the garden walked into. Every second frame is kept (30 a second).
+// `lab villagelife --film`: the village's life at the speed it's played at, for a PR's description: a tower climbed to
+// its archer, each kind of animal about its day, the garden walked into. Every second frame is kept (30 a second).
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
 import { GARDEN, GATE, SHED } from '../../../src/data/garden';
 import { HABITS, type AnimalKind } from '../../../src/data/villageAnimals';
+import { fromTower, ladderId, TOWER, TOWERS } from '../../../src/data/watchtowers';
 import { animalsNow, scuffleNow } from '../../../src/game/villageAnimals';
 import type { Pose } from '../../../src/world/animals';
 import { Eased, glance, Manner, SETS_OFF, TROTS_OFF, TURNS } from '../../../src/world/beasts/manner';
 import { calling } from '../../../src/world/beasts/scuffle';
 import { YARD } from '../../../src/data/village';
+import { goUse, villageObject } from '../../../src/game/village';
 import { G } from '../../../src/state';
 import { countedFrame } from './villageHallCull';
 
 /** a kept frame's width and height (px), and how it's packed */
 const SIZE = { width: 1280, height: 720, quality: 0.9 };
 /** how long each scene is (frames of the game's sixty a second) */
-const LONG = { animal: 270, garden: 330, scuffle: 700 };
+const LONG = { climb: 420, animal: 270, garden: 330, scuffle: 700 };
 /** how far off each kind is filmed from (m) */
 const OFF: Record<AnimalKind, number> = { cat: 1.25, dog: 2.6, goat: 2.5, hen: 1.5, rooster: 1.9 };
 
@@ -60,6 +63,29 @@ async function scene(
     tiles.push({ view: 'screen', png, width: SIZE.width, height: SIZE.height });
   }
   return { label: `${name}-0`, tiles, notes: [] };
+}
+
+/** The south tower climbed, the camera rising with him, to its archer turning to greet him. */
+async function climb(lab: Lab): Promise<Pictured> {
+  const tower = TOWERS.find((one) => one.id === 'southWatch')!;
+  const place = (x: number, y: number, z: number): Vec3 => {
+    const [wx, wz] = fromTower(tower, [x, z]);
+    return new Vec3(wx, y, wz);
+  };
+  G.player.place(place(0.6, 0, TOWER.half + 2.2), tower.turn + Math.PI);
+  await lab.step(20);
+  goUse(villageObject(ladderId(tower.id))!);
+  return scene(lab, 'climb', LONG.climb, (t) => {
+    const rise = Math.min(1, t * 1.6);
+    const over = Math.min(1, Math.max(0, (t - 0.55) / 0.2));
+    const ease = over * over * (3 - 2 * over);
+    const low = place(3.4, 1.7 + rise * 3.6, 6.4);
+    const seesLow = place(0, 1.2 + rise * 3.2, 0.6);
+    return {
+      eye: low.lerp(place(2.0, TOWER.top + 1.55, 0.25), ease),
+      at: seesLow.lerp(place(-0.5, TOWER.top + 1.15, 0.12), ease),
+    };
+  });
 }
 
 /** One of `kind` going about, the camera beside it; the dog comes up to the hero. */
@@ -223,13 +249,14 @@ async function garden(lab: Lab): Promise<Pictured> {
 export async function villageFilmed(lab: Lab, only: string[]): Promise<Pictured[]> {
   if (only.length) {
     const scenes: Pictured[] = [];
+    if (only.includes('climb')) scenes.push(await climb(lab));
     for (const kind of KINDS) {
       if (only.includes(kind)) scenes.push(await shownDoing(lab, kind));
     }
     if (only.includes('scuffle')) scenes.push(await scuffle(lab));
     return scenes;
   }
-  const scenes: Pictured[] = [];
+  const scenes = [await climb(lab)];
   for (const kind of KINDS) scenes.push(await shownDoing(lab, kind));
   G.player.place(new Vec3(17, 0, 20), 0);
   await lab.step(30);

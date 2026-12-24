@@ -552,7 +552,7 @@ export const plinthMarks = HALL.plinths.map((x, i) => ({
  *  dot"). */
 function drawDots(c: CanvasRenderingContext2D, s: number, zoom: number, plinths: boolean): void {
   for (const object of VILLAGE_OBJECTS) {
-    if (object.biome) continue;
+    if (object.biome || object.unmapped) continue;
     if (object.use === 'heroes') {
       if (plinths) for (const mark of plinthMarks) {
         if (mark.id !== G.profile.classId) dot(c, s, mark.x, mark.z, mark.radius / zoom, mark.fill);

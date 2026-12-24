@@ -56,6 +56,13 @@ export interface VillageObject {
   /** the beta feature it's part of (core/betaFeatures.ts): it stands there while that's off, but used it says how to
    *  switch it on (`asleep`, game/villageUses.ts) */
   beta?: BetaFeature;
+  /** how wide a click, a tap or the aim on it counts from its middle (m); none: a share of its `reach` */
+  wide?: number;
+  /** E uses it only while it's aimed at (the pointer, the crosshair, on touch the way he faces): what stands beside it is
+   *  E's the rest of the time (a watchtower's archer by the ladder down) */
+  aimed?: true;
+  /** left off the maps: what's reached only from another object (a watchtower's archer, up its ladder) */
+  unmapped?: true;
 }
 
 /** a point of the village's floor (x, z) */
@@ -326,7 +333,7 @@ function portalObject(id: BiomeId, name: string, verb: string): VillageObject {
 
 /** each place's object, a file each in data/places/ (`place`, made once the plan above is): a new place is a file
  *  there and touches no list */
-const PLACES = import.meta.glob<() => VillageObject>('./places/*.ts', { eager: true, import: 'place' });
+const PLACES = import.meta.glob<() => VillageObject | VillageObject[]>('./places/*.ts', { eager: true, import: 'place' });
 
 /** Every object the hero uses, the portals first, then the places in their files' order (the one used is the nearest
  *  in reach, game/village.ts `nearest`, so the order says nothing). */
