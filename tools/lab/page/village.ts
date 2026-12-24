@@ -340,6 +340,7 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     heroesStandOnBothFeet: () => heroesStandOnBothFeet(lab, options.canary),
     heroesSeenOnApproach: () => heroesSeenOnApproach(lab, options.canary),
     daisOpensCompileNothing: () => daisOpensCompileNothing(lab, options.canary),
+    arrowsStayInYard: async () => (await import('./villageYardArrows')).arrowsStayInYard(lab, options.canary),
     arrowsStickInGround: () => arrowsStickInGround(lab, options.canary),
     wallingAligned: () => wallingAligned(options.canary),
     walkwaysWide: () => walkwaysWide(options.canary),
