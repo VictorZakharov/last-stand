@@ -96,6 +96,8 @@ import { FENCE, STANDS_FREE, Wall } from './wall';
 import { buildPlacesSteps } from './places';
 import { WORN } from '../data/villageAnimals';
 import { GARDEN } from '../data/garden';
+import { SIGHT, VISTAS, VISTA_TREES, inSight, inVista } from '../data/vistas';
+import { TOWERS } from '../data/watchtowers';
 import { buildVillageParchments } from './parchments';
 import { PARCHMENTS } from '../data/quests/hollis';
 import { alongPath, BACK_PATHS, CRACK, RUINS_BARE, STAIR, stairHole } from '../data/sunkenTrials';
@@ -952,7 +954,7 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   stillBuilt(scene, () => buildNoticeBoard(scene, wall, M));
   // (the places of their own, world/places/: the weapons rack; before the lamps, which keep off what stands)
   const placesFrom = scene.children.length;
-  for (const _ of buildPlacesSteps({ scene, wall, M, obstacles, updaters })) yield;
+  for (const _ of buildPlacesSteps({ scene, wall, M, obstacles, updaters, raise: (...box) => levels.paint(...box) })) yield;
   markStill(scene, placesFrom);
   const stair = [-1, 1].map((s) => buildLamp(scene, TERRACE.x + s * LAMPS.x, LAMPS.z, M, obstacles));
   for (const { light } of stair) lights.push(light);
@@ -3532,7 +3534,16 @@ function treeSpots(rng: () => number): TreeSpot[] {
     add(x, z, Math.min(WOOD.high, WOOD.low + past * 0.5) * r(0.85, 1.15));
     n++;
   }
-  return spots.filter((spot) => !notGrown.has(spot));
+  const overTower = (s: TreeSpot): boolean => TOWERS.some((t) => Math.hypot(s.x - t.x, s.z - t.z) < SIGHT.near);
+  // (nor one over a watchtower's platform or in what it looks out on, `data/vistas.ts`: left out once every spot is
+  // drawn, so the rest stand where they stood)
+  const grown = spots.filter((spot) => !notGrown.has(spot) && !(inSight(spot.x, spot.z) && (!insidePalisade(spot.x, spot.z) || overTower(spot))));
+  // (what stands out there has trees of its own)
+  const own = TOWERS.flatMap((tower) => VISTA_TREES[VISTAS[tower.id].what].map(([ox, oz, height], k): TreeSpot => {
+    const [x, z] = inVista(tower, [ox, oz]);
+    return { x, z, kind: k % VILLAGE_KINDS.length, height, turn: ox + oz, colour: new Color(0.17, 0.36 - (k % 3) * 0.03, 0.09).multiplyScalar(2.1) };
+  }));
+  return [...grown, ...own];
 }
 
 /** The trees, a pair of instanced meshes a kind (bark, leaves), each culled tree by tree; each in the village is an
