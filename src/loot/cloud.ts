@@ -18,8 +18,8 @@ import { CLASSES, CLASS_IDS } from '../data/classes/index';
 import { readCookie, writeCookie } from '../core/cookies';
 import * as api from './cloudApi';
 import {
-  CLASS_ENTRY, NOT_STORED, SEEN_LISTS, writeSeen, readHero, writeHero, heroUnstored, readSlot, rearrangeSlots, slotEmpty,
-  type Entries,
+  CLASS_ENTRY, NOT_STORED, SEEN_LISTS, writeSeen, readHero, writeHero, heroIn, heroUnstored, readSlot,
+  rearrangeSlots, slotEmpty, type Entries,
 } from './slotData';
 import { SAVE_SLOTS, saveSlot, setSaveSlot } from './saveSlots';
 import { openGoogleWindow, type GoogleReply } from './googleWindow';
@@ -43,6 +43,8 @@ const SHARED_ENTRIES: { name: string; cookie: boolean }[] = [
 ];
 /** what a choice between two copies says where this browser can't store it */
 const NO_ROOM = `${NOT_STORED} Free some of its storage, then choose again.`;
+/** what it says where another device wrote the cloud's copy again before the choice went up */
+const MOVED_ON = 'The cloud\'s copy changed again on another device: look at both once more.';
 /** a sync after a save waits this long for more (a bank saves several times) */
 const SETTLE_MS = 3_000;
 /** a quiet check this often while the page is in view and signed in */
@@ -805,34 +807,84 @@ async function syncPart(state: Kept, name: string, cloud: api.PartInfo | undefin
     cloudVersion: theirs.version, cloudDevice: theirs.device, cloudUpdated: theirs.updated });
 }
 
-/** A free slot (2 or 3, empty) for the copy not kept, or 0. */
-export const freeSlot = (): number => SAVE_SLOTS.find((n) => n !== 1 && slotEmpty(n)) ?? 0;
+/** Whether `slot` holds one of the two copies a choice is between, and no other hero. */
+function holdsCopy(slot: number, { classId, cloud }: Conflict): boolean {
+  if (CLASS_IDS.some((id) => id !== classId && heroIn(id, slot))) return false;
+  const held = canon(readHero(classId, slot));
+  return held === canon(cloud) || held === canon(readHero(classId, 1));
+}
+
+/** The slot (2 or 3) for the copy not kept, or 0: an empty one, but first one that holds either copy already. A choice
+ *  whose upload failed leaves its copy there, and each try after it took another slot, till the third said the copy
+ *  would be lost. Written over, nothing is lost: the copy kept is in slot 1, the other here. (Never the slot being
+ *  played: the hero in memory would be saved back over it.) */
+export function slotForCopy(conflict: Conflict): number {
+  const spare = SAVE_SLOTS.filter((n) => n !== 1);
+  return spare.find((n) => n !== saveSlot() && holdsCopy(n, conflict)) ?? spare.find(slotEmpty) ?? 0;
+}
 
 /** The player's choice for one hero changed on both sides: `keep` 'here' uploads this device's over the cloud's,
- *  'cloud' takes the cloud's. The copy not kept goes to a free slot when there is one (`freeSlot`). Throws, both as
- *  they were and the choice still to make, where this browser has no room for either. */
-export async function resolve(conflict: Conflict, keepWhich: 'here' | 'cloud'): Promise<number> {
-  if (!kept) return 0;
-  const name = partOf(conflict.classId);
-  const other = keepWhich === 'here' ? conflict.cloud : conflict.here;
-  const spare = freeSlot();
-  if (spare && !writeHero(conflict.classId, spare, other)) throw new Error(NO_ROOM);
+ *  'cloud' takes the cloud's. The copy not kept goes to a slot that can take it (`slotForCopy`). Throws, the choice
+ *  still to make, where this browser has no room for either, the upload fails, or the cloud's copy changed again. */
+export async function resolve(conflict: Conflict, keepWhich: 'here' | 'cloud'): Promise<void> {
+  // (a sync under way weighed him before the choice, and would ask about him again after it)
+  while (running) await running;
+  const state = kept;
+  if (!state) return;
+  const choice = choose(state, conflict, keepWhich);
+  running = choice.then(() => {}, () => {}).finally(finished);
+  try {
+    await choice;
+  } catch (e) {
+    if ((e as Partial<api.CloudError>).status !== 409) throw e;
+    // written again meanwhile (another device, or a try of this choice whose answer never came): weighed afresh, and
+    // asked about again only if the two copies still differ
+    while (running) await running;
+    const slot = slotForCopy(conflict);
+    await syncNow();
+    if (pending.some(({ classId }) => classId === conflict.classId)) throw new Error(MOVED_ON);
+    // (this device's copy, kept by the try before, is the cloud's now: the one chosen this time waits in its slot)
+    if (keepWhich === 'cloud') throw new Error(`Your earlier choice went through after all. The cloud's old copy is in slot ${slot}.`);
+  }
+}
+
+async function choose(state: Kept, conflict: Conflict, keepWhich: 'here' | 'cloud'): Promise<void> {
+  const { classId, cloud, cloudVersion } = conflict;
+  const name = partOf(classId);
+  if (heldBack(name)) throw new Error(NO_ROOM);
+  // (as he stands now: he may have been played since the sync that asked)
+  const here = localPart(name);
+  const spare = slotForCopy(conflict);
+  const before = spare ? readHero(classId, spare) : {};
+  const putBack = (): void => { if (spare) writeHero(classId, spare, before); };
+  const other = keepWhich === 'here' ? cloud : here;
+  // the copy a failed try left there gives way to the other one only while the cloud is known to hold it still: that
+  // try may have gone up unheard, and this was then its last
+  if (keepWhich === 'cloud' && Object.keys(before).length && canon(before) !== canon(other)) {
+    const { parts } = await api.listParts();
+    if (parts[name]?.version !== cloudVersion) throw new api.CloudError(409, MOVED_ON);
+  }
+  if (spare && !writeHero(classId, spare, other)) throw new Error(NO_ROOM);
   if (keepWhich === 'here') {
-    noteWrite(kept);
-    const version = await api.writePart(name, conflict.here, conflict.cloudVersion, deviceName());
-    kept.base[name] = { version, value: conflict.here };
+    noteWrite(state);
+    try {
+      state.base[name] = { version: await api.writePart(name, here, cloudVersion, deviceName()), value: here };
+    } catch (e) {
+      // (left in its slot on any other failure: with no answer, it may have gone up over the cloud's)
+      if ((e as api.CloudError).status === 409) putBack();
+      throw e;
+    }
   } else {
-    if (!writeHero(conflict.classId, 1, conflict.cloud)) {
-      if (spare) writeHero(conflict.classId, spare, {});
+    if (!writeHero(classId, 1, cloud)) {
+      putBack();
       throw new Error(NO_ROOM);
     }
-    kept.base[name] = { version: conflict.cloudVersion, value: conflict.cloud };
-    hooks?.reloaded([conflict.classId]);
+    state.base[name] = { version: cloudVersion, value: cloud };
+    hooks?.reloaded([classId]);
   }
   keep();
-  pending = pending.filter((c) => c !== conflict);
+  pending = pending.filter((c) => c.classId !== classId);
   hooks?.changed();
-  return spare;
 }
 
 /** Starts the device's side: syncs at boot, after saves, now and then while in view, and when back online. */
