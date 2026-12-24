@@ -2,22 +2,30 @@
 // field of view. `top` ones stand where the game's top view does, so the south wall is cut away as it is in play.
 import { CAMERA } from '../../src/data/balance';
 import { PLACES } from '../../src/data/castle';
-import { KEEP_PLACES } from '../../src/data/castleKeep';
+import { KEEP_PLACES, UPPER } from '../../src/data/castleKeep';
 
-export interface View { from: [number, number, number]; to: [number, number, number]; fov: number; top?: boolean }
+export interface View { from: [number, number, number]; to: [number, number, number]; fov: number; top?: boolean;
+  /** seen with the hero on the upper floor */
+  up?: boolean }
 
 /** The game's top view of (x, z) at `zoom`. */
-function top(x: number, z: number, zoom: number): View {
+function top(x: number, z: number, zoom: number, floor = 0): View {
   const distance = CAMERA.distance * zoom;
   const pitch = CAMERA.pitch;
   return {
-    from: [x, Math.sin(pitch) * distance, z + Math.cos(pitch) * distance], to: [x, 0.9, z], fov: CAMERA.fov, top: true,
+    from: [x, floor + Math.sin(pitch) * distance, z + Math.cos(pitch) * distance], to: [x, floor + 0.9, z], fov: CAMERA.fov,
+    top: true, up: floor > 0,
   };
 }
 
 /** A view of `at` from `off` it, at a face's height. */
 const near = ([x, z]: readonly [number, number], off: [number, number, number], look = 1.1, fov = 40): View => ({
   from: [x + off[0], off[1], z + off[2]], to: [x, look, z], fov,
+});
+
+/** A view upstairs, its heights from that floor. */
+const above = (from: [number, number, number], to: [number, number, number], fov = 62): View => ({
+  from: [from[0], from[1] + UPPER.top, from[2]], to: [to[0], to[1] + UPPER.top, to[2]], fov, up: true,
 });
 
 export const VIEWS: Record<string, View> = {
@@ -46,15 +54,27 @@ export const VIEWS: Record<string, View> = {
 export const KEEP_VIEWS: Record<string, View> = {
   // sorted
   armoury: { from: [-7.4, 2.6, -1.2], to: [-13.4, 1.1, -9], fov: 62 },
+  bridge: above([0, 2.4, 4.6], [0, -1.2, -9], 66),
   chamber: { from: [7.4, 2.6, -1.2], to: [13.4, 0.9, -8.6], fov: 62 },
+  council: above([7.2, 2.6, -1], [13, 0.6, -8.4]),
+  door: { from: [0, 2.6, -6.6], to: [0, 3.4, 11], fov: 64 },
+  gallery: above([4.9, 2.1, -6], [4.6, 1.1, 5]),
   hall: { from: [0, 2.6, 11], to: [0, 1.9, -8], fov: 58 },
   hearth: near(KEEP_PLACES.hearth, [5.6, 1.9, 4.2]),
   hound: near(KEEP_PLACES.hound, [-1.2, 1.1, 2.6], 0.3),
   kitchen: { from: [-7.4, 2.6, 10.6], to: [-13.4, 1, 4.6], fov: 62 },
+  longroom: above([-7.3, 2.6, -1.2], [-13.5, 0.4, -8]),
   muniments: { from: [7.4, 2.6, 11], to: [13.4, 1, 4.4], fov: 62 },
   seat: near(KEEP_PLACES.seat, [2.2, 2, 5.4], 1.6, 45),
+  solar: above([-7.3, 2.6, 1.4], [-13.4, 0.5, 8.2]),
+  stairs: { from: [-0.6, 2, 0.8], to: [4.4, 2.3, 8.6], fov: 66 },
+  stairfoot: { from: [-0.6, 2.2, 11.7], to: [4.4, 1.9, 7.4], fov: 74 },
+  stars: above([7.3, 2.5, 11.2], [13.6, 0.7, 4.6]),
   top: top(0, 2, 0.72),
   topeast: top(9, 0, 0.6),
   topnear: top(0, -4, 0.4),
+  topup: top(0, 0, 0.72, UPPER.top),
+  topupeast: top(10, 0, 0.6, UPPER.top),
+  topupwest: top(-10, 0, 0.6, UPPER.top),
   topwest: top(-9, 0, 0.6),
 };

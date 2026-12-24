@@ -4,14 +4,14 @@
 // on the wire (net/protocol.ts' `castle-1`).
 import type { House } from '../houses';
 import { folkObjects, KEEP_DOOR } from '../castle';
-import { INSIDE, KEEP_FOLK, KEEP_NAME } from '../castleKeep';
+import { HALL, INSIDE, KEEP_FOLK, KEEP_NAME } from '../castleKeep';
 
 declare module '../houses' {
   interface RoomIds { castleKeep: true }
 }
 
 export const HOUSE: House = {
-  id: 'castleKeep', name: KEEP_NAME, half: [INSIDE.x, INSIDE.z], high: 7.2,
+  id: 'castleKeep', name: KEEP_NAME, half: [INSIDE.x, INSIDE.z], high: HALL.high,
   zoom: { least: 0.24, most: 0.72, start: 0.5 },
   from: 'castle', back: { x: KEEP_DOOR.stand[0], z: KEEP_DOOR.stand[1], facing: KEEP_DOOR.facing },
   later: true,
