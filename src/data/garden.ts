@@ -5,8 +5,8 @@
 // the water butt by the gate, and its door opens on the middle path.
 
 /** Its middle (m), and half its fence's length and depth: laid square to the village's axes, x across it, z away from
- *  the green. Between the training yard's fence, whose far corner is half a metre off, and the palisade. */
-export const GARDEN = { x: 23.5, z: 26.5, halfX: 4.95, halfZ: 2.65 };
+ *  the hens' green. On the farm's own land over the river, far from any house but the farm's. */
+export const GARDEN = { x: -45.4, z: -20.6, halfX: 4.95, halfZ: 2.65 };
 /** The gate in the green's side of the fence: its middle (x of the garden's own) and half its width (m). */
 export const GATE = { x: 0.72, half: 0.62 };
 /** The raised beds, each a middle, a length and a depth (m, the garden's own), and what's grown in it. */
@@ -18,6 +18,6 @@ export const BEDS: readonly Bed[] = [
   { x: -3.7, z: 1.55, long: 1.9, deep: 1.7, crop: 'beans' },
   { x: -1.0, z: 1.55, long: 1.9, deep: 1.7, crop: 'pumpkins' },
 ];
-/** The potting shed: its middle, half its length (along x, its door in the end toward the beds) and depth, its stone foot's
- *  height, the rail its sides are open over, its eaves and its ridge (m), and half its doorway. */
-export const SHED = { x: 3.05, z: 0, halfX: 1.75, halfZ: 1.45, foot: 0.26, sill: 1.12, eaves: 2.0, ridge: 2.95, door: 0.55 };
+/** The greenhouse: its middle, half its length (along x, its door in the end toward the beds) and depth, its stone sides'
+ *  height, its eaves and its ridge (m), and half its doorway. */
+export const SHED = { x: 3.05, z: 0, halfX: 1.75, halfZ: 1.45, sill: 0.8, eaves: 2.0, ridge: 3.2, door: 0.55 };

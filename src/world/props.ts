@@ -194,7 +194,8 @@ function contactTexture(): CanvasTexture {
  * it the floor was lit to its foot by the sky: a fallen drum or a column stood on the floor as if pasted over it.
  * Returns its updater (each prop's patch shown while it stands).
  */
-export function contactShadows(scene: Node, obstacles: Obstacle[]): Updater {
+export function contactShadows(scene: Node, obstacles: Obstacle[],
+  floor: (x: number, z: number) => number = () => 0): Updater {
   const circles = [...obstacles];
   const mat = new UnlitMaterial({
     color: 0x000000, alphaMap: contactTexture(), transparent: true, opacity: CONTACT_DARK, depthWrite: false,
@@ -205,7 +206,7 @@ export function contactShadows(scene: Node, obstacles: Obstacle[]): Updater {
   const place = (i: number, shown: boolean): void => {
     const o = circles[i], d = shown ? o.r * 2 * CONTACT_REACH : 0;
     // (just over the floor and the crypt's walks, under anything on them)
-    setInstance(mesh, i, o.x, 0.03, o.z, 0, 0, 0, d, 1, d);
+    setInstance(mesh, i, o.x, floor(o.x, o.z) + 0.03, o.z, 0, 0, 0, d, 1, d);
   };
   circles.forEach((_, i) => place(i, true));
   mesh.name = 'contact shadows';

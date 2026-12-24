@@ -12,10 +12,9 @@ import { rasterizeSubtree } from './meadowSolids';
 import { bakeStaticShadows } from './shadowBake';
 import { mergeStill, type MergeDeep } from './stillMerge';
 import { STAIR_DEPTHS } from './underGround';
+import { VILLAGE_MEADOW_HALF } from './villagePlan';
 import { buildRuinsCoreSteps, type BuiltRuins, type RuinMatKey, type RuinMats } from './ruinsCore';
 
-/** Village meadow half-extent (m) matching `new MeadowMask(56, 600)` in `world/village.ts`. */
-const VILLAGE_MEADOW_HALF = 56;
 const KEPT_KEY = 'ruins-build';
 
 export interface RuinsAsk { dev: boolean }

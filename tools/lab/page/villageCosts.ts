@@ -149,6 +149,7 @@ export const VILLAGE_COSTS: Readonly<Record<string, number>> = {
   dashKeptInYard: 4,
   setDownKeptInYard: 9,
   lensZoomOutsideYard: 2,
+  landClicks: 4,
   leftClickWalks: 2,
   grassNotThroughProps: 3,
   minimapOut: 1,
