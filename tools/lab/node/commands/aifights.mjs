@@ -147,7 +147,10 @@ async function playBosses(options, fights, file, workers) {
   const heroes = options.classes ?? HEROES;
   const levels = options.levels ?? LEVELS;
   const { brain, shared } = settingsOf(options.set, fights);
-  const jobs = fights.bossWaves().flatMap(({ name, biome, wave }) => heroes.flatMap((hero) => levels.map((level) =>
+  const against = options.against?.map((name) => name.toLowerCase());
+  const waves = fights.bossWaves().filter(({ name }) => against?.includes(name.toLowerCase()) ?? true);
+  if (!waves.length) throw labError(`aifights: no boss is named ${options.against.join(' or ')}`);
+  const jobs = waves.flatMap(({ name, biome, wave }) => heroes.flatMap((hero) => levels.map((level) =>
     ({
       name, hero, level, brain, shared, boss: { biome, wave }, deal: options.deal ?? 0, rounds: options.rounds ?? BOUTS,
     }))));
@@ -222,6 +225,7 @@ export default {
     settings: { kind: 'list', usage: 'skills,picks', help: 'with --parts: these settings alone' },
     detail: { kind: 'switch', help: 'what each hero cast, struck and did at each level (with --bosses: dealt and lost, by what)' },
     bosses: { kind: 'switch', help: 'each hero alone against each boss at its first wave: does he fell it?' },
+    against: { kind: 'list', usage: 'colossus,stag', help: 'with --bosses: these bosses alone, by their short names' },
     mortal: {
       kind: 'switch',
       help: 'his Health really lost: each level beside one who fights to the death (does he get away, drink, live?)',
