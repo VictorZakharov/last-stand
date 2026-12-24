@@ -378,6 +378,7 @@ async function boot() {
   // (a frame painted between the boot's long pieces, so the loading screen moves on)
   await painted();
   layOutMapAhead('flat');
+  await painted();
   // (what the lobby can do compiled with him, before its page is laid out: game/warmup.ts)
   await compileTheLobby();
   await painted();

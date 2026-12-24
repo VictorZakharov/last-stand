@@ -80,12 +80,25 @@ const SHADE = { sky: 0.55, sun: 0.72, around: 0.5, ease: 2.5 };
 /** The hour the village is lit for before anyone sets it (a dusk) */
 const FIRST_HOUR = 18.5;
 
-/** The next task once the browser has painted a frame (or 50 ms on, where it paints none: a hidden tab). */
+/** The next task once the browser has painted a frame (or a fallback where it paints none: 50 ms on a hidden
+ *  tab, 250 ms on a visible one so a slice over 50 ms never preempts rAF and chains into a multi-second LoAF,
+ *  traces VQ5X-ZYKW, 3H56-RD95). */
 export const painted = (): Promise<void> => new Promise((resolve) => {
-  const fallback = setTimeout(resolve, 50);
-  requestAnimationFrame(() => {
+  let gone = false;
+  let raf = 0;
+  const go = (): void => {
+    if (gone) return;
+    gone = true;
     clearTimeout(fallback);
-    setTimeout(resolve);
+    if (raf) cancelAnimationFrame(raf);
+    resolve();
+  };
+  const wait = typeof document !== 'undefined' && document.visibilityState === 'hidden' ? 50 : 250;
+  const fallback = setTimeout(go, wait);
+  raf = requestAnimationFrame(() => {
+    raf = 0;
+    clearTimeout(fallback);
+    setTimeout(go);
   });
 });
 

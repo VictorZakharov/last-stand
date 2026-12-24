@@ -188,16 +188,18 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
   let lampOrder: Mesh[] | null = null;
   const [headX, headZ] = fromStair(0, 0);
   const _lamp = new Vec3();
-  // (what wakes is hidden till the key turns, and a hidden mesh compiles nothing: handed to the engine as it's built,
-  // so its pipelines are made under the loading screen, never as the cutscene first shows the key)
+  // (what wakes is hidden till the key turns, and a hidden mesh compiles nothing: marked `aheadHidden` so
+  // `handSceneOver` hands the stair's hidden parts over in slices during Kindling the lamps instead of
+  // synchronously mid-build during Raising the walls, where it triggered an on-the-spot `mips` compile on Mac
+  // Metal, traces VQ5X-ZYKW, 3H56-RD95)
+  stair.node.userData.aheadHidden = true;
   let handed = false;
   const handOver = (): void => {
-    if (handed || !AHEAD.prepare) return;
+    if (handed || stair.node.userData.aheadHanded || !AHEAD.prepare) return;
     handed = true;
-    // (the stair whole, its hidden parts with it: what's met already costs the engine a lookup)
+    // (fallback when the stair is updated outside the boot's `handSceneOver` walk)
     AHEAD.prepare([stair.node]);
   };
-  handOver();
   RUINS_WAKE.stair = stair;
   const [dx, dz] = fromStair(0, STAIR_BACK + DEPTHS.out);
   const depthsAt = { x: dx, y: STAIR_FOOT + DEPTHS.up, z: dz };
