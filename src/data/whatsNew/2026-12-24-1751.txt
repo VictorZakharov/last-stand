@@ -1,0 +1,1 @@
+The hall of heroes opens smoothly on slower browsers
