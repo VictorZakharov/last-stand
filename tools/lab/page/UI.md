@@ -7,6 +7,8 @@ What was learned writing the states of `lab ui` and what they share (`page/ui*.t
 place, never at the end.
 
 <!-- sorted -->
+- `dialogLeftUp.ts`: a state that closes with a dialog still up (Play together, a talk, a trade) is the one that fails,
+  and the dialog is put away for the next. Left up, it was the states after it that failed (#1632).
 - `floorShards.ts`: `lab ui --states floorShards` (#1346) clicks and taps a floor shard in every case of several drops, in each view: where a click takes (below a lone shard: its reach in px and metres, where he walks on), a row of two and five 0.75 m apart (each shard clicked where nothing covers it must take its own item; a click between takes the nearer), six and nine folded (a shard of the pile takes nothing, shows no card, lets the click walk; under the plate the plate's; an opened rarity's shard takes), tags off, an item his class cannot use and a full bag (the click is eaten, saying so), and two drops by a finger. A tap in the touch pad's 52% is the pad's, so the touch case throws its drops 4 m to a side, past it. A shard under a tag is the tag's: found as a fault at first, the tag being drawn over it.
 - `gearBarNarrow.ts`: the bar in a row too narrow for its keys and both orbs at the HUD's size (`gearBetween`): the
   lab's screens are mostly wider than that, so the row is held narrow (`BAR_ASIDE.rowHeld`, three quarters of what
@@ -404,6 +406,9 @@ place, never at the end.
 - `uiStudyCards.ts`, `uiStates/studyCards.ts`: each card that comes by itself at the top's middle shown over a study's
   tracker, the report's prompt asked for as the game asks and the others by their class. A new one joins the game's
   `TOP_CARDS`. `uiStates/cardsTogether.ts` shows every two of them at once: none over another, both in the window.
+- `uiTouch.ts`: `touchMode` taps the world where the mouse finds nothing of the village's to use (`clearTap`). At a
+  phone's size its one spot lay on the campfire he may start beside: Play together opened over `skillTipsTouch`'s book
+  and `buttonsTouch`'s buttons (#1632).
 - `uiTouch.ts`: after each state closes, `ui.ts` gives the mouse back (`mouseBack`: a move that moves, out of
   touch mode): a touch state left the game in touch mode, and the states after it read the touch layout, the
   skill bar hidden.

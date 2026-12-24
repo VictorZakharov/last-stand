@@ -11,7 +11,7 @@ import { Vec3 } from './sceneApi.ts';
 import { boxOf, kitDrawsItself, seenOf } from './lab';
 import type { Frame, Lab, Pictured, Report } from './lab';
 import { NUMBER_COLORS } from '../../../src/data/balance';
-import { closeDialogs } from '../../../src/ui/dialogs';
+import { closeDialogs, dialogOpen } from '../../../src/ui/dialogs';
 import { floatText } from '../../../src/ui/floaters';
 import * as overlay from '../../../src/ui/overlay/layer';
 import { hdrOutput } from './hdrOutput';
@@ -21,6 +21,7 @@ import { textsWhole } from './textsWhole';
 import { STILL_KIT_CANARY, standsStill } from './uiStill';
 import { kitCost, wholeFrames } from './uiKitCost';
 import { asked, boxText, describe, runSetUp, settleAnimations } from './uiKit';
+import { dialogLeftUp } from './dialogLeftUp';
 import { leavingNothingOn } from './leavingNothingOn';
 import { mouseBack } from './uiTouch';
 import { windowStands } from './windowStands';
@@ -251,9 +252,11 @@ async function playState(lab: Lab, options: UiOptions): Promise<Report> {
   // (the next state given the mouse, as a touch state leaves the page in touch mode)
   await mouseBack(lab);
   const after = steps.closed?.() ?? { lines: [], problems: [] };
+  const left = dialogLeftUp(state, { open: dialogOpen, close: closeDialogs });
+  if (left.length) await lab.step(2);
   const lines = [...pictured.lines, ...found.lines, ...still.lines, ...after.lines, ...cursors.lines, page.line,
     ...digits.lines, ...whole.lines];
-  const problems = [...found.problems, ...still.problems, ...after.problems, ...cursors.problems,
+  const problems = [...found.problems, ...still.problems, ...after.problems, ...left, ...cursors.problems,
     ...page.problems, ...digits.problems, ...whole.problems];
   const moments = [pictured.moment, ...extra, ...digits.moments];
   if (!canary) return { text: lines.join('\n'), problems, moments };
