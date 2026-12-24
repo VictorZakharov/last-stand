@@ -14,7 +14,7 @@ import { leadsDonkey } from './leadsDonkey';
 import { type Racks, racksThem } from './odoRacks';
 import { opensDoor, shutsDoor } from './shopDoorway';
 import { byShop, inShop } from './shopWay';
-import type { Tool } from './smithTools';
+import type { Hilted } from './smithTools';
 import type { Man, SwordPickup } from './swordPickup';
 import { farewell, talks } from './swordTalk';
 import { Villager } from './villager';
@@ -23,15 +23,22 @@ const V = (x = 0, y = 0, z = 0): Vec3 => new Vec3(x, y, z);
 /** his walk (m/s): brisker than the smith's; and in and out of his door */
 const PACE = { walks: 1.32, door: 0.8 }, VILLAGE: Place = { x: 0, z: 0, yaw: 0 };
 
+/** how much of his pace he keeps at his work as he speaks */
+const SPOKEN = 0.22;
+
 export class OdoErrand extends Villager {
   /** at his errand: he isn't at his counter; and his shop shut till he's back at it */
   out = false;
   shut = false;
+  /** he's saying something to the hero in his shop: turned to them as he goes on, and slower at what's his alone to do */
+  speaking = false;
+  /** nothing he does is waited for by the smith */
+  alone = false;
   private work: Work | null = null;
   private readonly man: Man & { life: Villager };
 
   /** `sword`: the one he has in his hands on its way to his rack. */
-  constructor(doer: Doer, scene: Node, private readonly pickup: SwordPickup, private readonly sword: Tool, private readonly racks: Racks) {
+  constructor(doer: Doer, scene: Node, private readonly pickup: SwordPickup, private readonly sword: Hilted, private readonly racks: Racks) {
     super(doer, scene, byShop(0, -0.7), VILLAGE);
     this.man = { life: this, ground: VILLAGE };
     this.tools = [sword];
@@ -41,7 +48,7 @@ export class OdoErrand extends Villager {
 
   /** In his shop, his errand over or never begun. */
   inside(): void {
-    Object.assign(this, { out: false, shut: false, work: null, look: null, left: null, right: null, bring: null, after: null, nod: 0 });
+    Object.assign(this, { out: false, shut: false, alone: false, speaking: false, slows: 1, work: null, look: null, left: null, right: null, bring: null, after: null, nod: 0 });
     Object.assign(this.at, byShop(0, -0.7));
     this.doer.root.visible = this.sword.node.visible = false;
     this.racks.glove(0, false);
@@ -59,6 +66,8 @@ export class OdoErrand extends Villager {
     }
     if (!this.work) return;
     this.dt = dt;
+    // (from Kenneth: "make sure he kinda pauses or slows his task a bit for when he says that")
+    this.slows += ((this.speaking && this.alone ? SPOKEN : 1) - this.slows) * (1 - Math.exp(-5 * dt));
     const { x, z } = this.at;
     if (this.work.next(dt).done) { this.inside(); this.pickup.forget(); return; }
     const { root } = this.doer;
@@ -71,7 +80,7 @@ export class OdoErrand extends Villager {
   }
 
   override lookNow(): Vec3 | null {
-    if (this.look || !this.guest) return super.lookNow();
+    if ((this.look && !this.speaking) || !this.guest) return super.lookNow();
     return this.ground.localToWorld(this.gaze.copy(this.guest));
   }
   /** a hero near enough to be looked at (the village's frame), or null */
@@ -114,10 +123,10 @@ export class OdoErrand extends Villager {
     this.shut = false;
 
     // his door opened as the smith sees to the cart; the crate down between them, and in
-    yield* this.walk(byShop(0.45, 1.5, Math.PI), at(pickup.byDonkey(1.1, -0.9)));
-    yield* opensDoor(man, pickup);
+    yield* opensDoor(man, pickup, pickup.byDonkey(1.1, -0.9), byShop(0.45, 1.6));
+    // (and he's at the crate's side as it comes out: neither of them stands about before they go in, from Kenneth)
+    yield* this.walk(pickup.byTail(0.68, 0.42), at(pickup.byTail(0.95, 1.1)));
     yield* pickup.wait(this, 'crate is drawn out', () => { this.look = box.point(0, 0.3, 0); this.settle(0.03, 0, 0.008); });
-    yield* this.walk(box.beside(1, 0.06, true));
     yield* takesRope(man, 'odo', pickup, box, 'off', 1, true);
     yield* takesEnd(man, 'odo', pickup, box, 'in', -1);
     const done = CARRIED_IN[CARRIED_IN.length - 1], round = inShop(done[0] + 0.62, done[1] - 0.72);
@@ -125,6 +134,7 @@ export class OdoErrand extends Villager {
     pickup.say('odo is by');
     yield* farewell(man, 'odo', pickup);
     pickup.leave();
+    this.alone = true;
     yield* this.act(2.2, () => { const p = byShop(0, 0); this.look = V(p.x, 1.9, p.z); this.settle(0.02, 0, 0.006); });
     this.look = null;
     yield* racksThem(man, pickup, box, this.sword, this.racks);
@@ -152,6 +162,8 @@ export class OdoErrand extends Villager {
     yield* this.act(2.6, (s) => { palm(s); this.settle(0.08, 0.1 + 0.05 * Math.sin(s * Math.PI * 4), 0.02); });
     this.right = null;
     team.mood.look = this.look = null;
+    // (back to its hay while they talk and load)
+    pickup.tended = false;
   }
 }
 

@@ -12,19 +12,21 @@ import type { Work } from './errands';
 import type { ForgeParts } from './forgeTools';
 import { oneSword, type SwordPlace } from './oneSword';
 import type { SmithLife } from './smithLife';
-import type { Tool } from './smithTools';
+import type { Hilted } from './smithTools';
 import { smithTrip } from './smithTrip';
 import { FORGE_GROUND, LOAD, type Man, type SwordPickup } from './swordPickup';
 import { talks } from './swordTalk';
 
 const V = (x = 0, y = 0, z = 0): Vec3 => new Vec3(x, y, z);
 /** how far from the crate's middle he stands to lay them in it (m) */
-const LAYS = 0.56;
+const LAYS = 0.6;
+/** and how far along it from there, to the hilt's side of the sword `k` in it: both his hands near his own middle (m) */
+export const abreast = (k: number): number => (k % 2 ? 0.13 : -0.13);
 /** his way from the rack to where he lays them, round its end (the crate's frame, m) */
 const ROUND: readonly (readonly [number, number])[] = [[0.1, -1.0], [0.66, -0.86], [1.05, 0.1]];
 
 /** His part of it. `carried`: the sword he has in hand between the rack and the crate, shown only then. */
-export function* smithPacks(life: SmithLife, pickup: SwordPickup, parts: ForgeParts, carried: Tool): Work {
+export function* smithPacks(life: SmithLife, pickup: SwordPickup, parts: ForgeParts, carried: Hilted): Work {
   const man = { life, ground: FORGE_GROUND };
   const { box } = pickup;
   while (life.hung > 0) {
@@ -59,15 +61,16 @@ export function inCrate(man: Man, pickup: SwordPickup, box: CrateBox, k: number)
 }
 
 /** The last sword on the rack lifted off its pegs, carried over and laid in the straw. */
-function* packs(man: Man, life: SmithLife, pickup: SwordPickup, box: CrateBox, parts: ForgeParts, carried: Tool): Work {
+function* packs(man: Man, life: SmithLife, pickup: SwordPickup, box: CrateBox, parts: ForgeParts, carried: Hilted): Work {
   const { facing } = SWORD_RACK, nx = Math.sin(facing), nz = Math.cos(facing), k = box.full, slot = parts.slot(life.hung - 1, V());
   life.doing = 'take';
   const from: SwordPlace = { at: slot, up: V(0, 1, 0), face: V(nx, 0, nz), off: V(nx * 0.24, 0.075, nz * 0.24) };
-  const p = box.point(LAYS, 0, 0), there = pickup.mark(man, { x: p.x, z: p.z, yaw: box.yaw - Math.PI / 2 });
-  const to: SwordPlace = { ...inCrate(man, pickup, box, k), bends: 0.5, sinks: 0.11 };
+  const p = box.point(LAYS, 0, abreast(k)), there = pickup.mark(man, { x: p.x, z: p.z, yaw: box.yaw - Math.PI / 2 });
+  const to: SwordPlace = { ...inCrate(man, pickup, box, k), bends: k % 3 === 1 ? 0.95 : 0.7, sinks: 0.14 };
   // (round the crate's near end, wide of it: straight to the rack's last swords he walked through its corner)
   const round = ROUND.map(([x, z]) => pickup.spot(man, [box.point(x, 0, z).x, box.point(x, 0, z).z]));
-  yield* oneSword(life, carried, from, { x: slot.x + nx * 0.62, z: slot.z + nz * 0.62, yaw: facing + Math.PI }, to, there, round,
+  carried.wears(life.hung - 1);
+  yield* oneSword(life, carried, from, { x: slot.x + nx * 0.56, z: slot.z + nz * 0.56, yaw: facing + Math.PI }, to, there, round,
     () => { life.doing = 'pack'; parts.hang(--life.hung); }, () => { box.fill(k + 1); pickup.tell.clink(box.point(0, 0.15, 0)); }, k ? [...round].reverse() : []);
 }
 

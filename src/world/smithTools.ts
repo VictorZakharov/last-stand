@@ -6,7 +6,8 @@ import { CanvasTexture, Color, LitMaterial, Mat4, Mesh, Node, Quat, Vec3 } from 
 import * as shapes from '../engine/api/shapes/index.ts';
 import { seeThrough } from '../core/seeThrough';
 import { Batch, type ForgeMats } from './forgeKit';
-import { bladeGeometry, layHilt, laySword, SWORD } from './forgeTools';
+import { bladeGeometry, laySword, SWORD } from './forgeTools';
+import { hiltOf, HILTS } from './hilts';
 
 const STEEL = 0x868d96, IRON = 0x4a4c52, ASH = 0xb58e62;
 
@@ -194,27 +195,40 @@ export function buildBlade(M: ForgeMats): Blade {
   return tool;
 }
 
-/** A hilt on its own, ready for a tang, laid as a sword's is. */
-export function buildHilt(M: ForgeMats): Tool {
-  const node = new Node(), b = new Batch(1, 5007);
-  node.name = 'smith hilt';
-  layHilt(b);
-  node.add(b.mesh(M.metal, 'hilt'));
-  return new Tool(node);
+/** A thing with a hilt that's one of hilts.ts's: `wears(k)` shows it with the `k`th. */
+export class Hilted extends Tool {
+  private readonly each: Mesh[] = [];
+  /** which it wears */
+  hilt = 0;
+  wears(k: number): void {
+    this.hilt = k;
+    this.each.forEach((mesh, i) => { mesh.visible = i === k; });
+  }
+  with(make: (k: number) => Mesh): this {
+    HILTS.forEach((_, k) => { const mesh = make(k); this.each.push(mesh); this.node.add(mesh); });
+    this.wears(0);
+    return this;
+  }
 }
 
-/** A finished sword's shape, in the forge's steel. */
-export function swordMesh(M: ForgeMats): Mesh {
+/** A hilt on its own, ready for a tang, laid as a sword's is. */
+export function buildHilt(M: ForgeMats): Hilted {
+  const node = new Node();
+  node.name = 'smith hilt';
+  return new Hilted(node).with((k) => { const b = new Batch(1, 5007); hiltOf(k)(b); return b.mesh(M.metal, `hilt ${k}`); });
+}
+
+/** A finished sword's shape, in the forge's steel, its hilt the `k`th. */
+export function swordMesh(M: ForgeMats, k: number): Mesh {
   const b = new Batch(1, 5008);
-  laySword(b);
+  laySword(b, k);
   return b.mesh(M.blade, 'finished sword');
 }
 
 /** A finished sword as `name` has it in hand from one place to another (oneSword.ts), out of sight till then. */
-export function buildCarried(M: ForgeMats, name: string): Tool {
+export function buildCarried(M: ForgeMats, name: string): Hilted {
   const node = new Node();
   node.name = `carried ${name}`;
-  node.add(swordMesh(M));
   node.visible = false;
-  return new Tool(node);
+  return new Hilted(node).with((k) => swordMesh(M, k));
 }

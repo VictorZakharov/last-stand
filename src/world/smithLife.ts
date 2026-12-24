@@ -5,11 +5,12 @@
 // (entities/models/smith.ts). All of it in the forge's frame (data/forge.ts). Each game's own: nothing is sent to a partner.
 import { Node, Quat, Vec3 } from '../engine/api/index.ts';
 import { ANVIL, BELLOWS, BENCH, COAL, GRINDSTONE, HEARTH, QUENCH, STOCK, SWORD_RACK } from '../data/forge';
+import { HAY } from '../data/swordPickup';
 import type { Smith } from '../entities/models/smith';
 import { clamp, smooth } from '../util';
 import type { Mark, Work } from './errands';
-import type { ForgeParts } from './forgeTools';
-import { barLength, type Blade, BLADE, HAMMER, laid, SHOVEL, type Tool } from './smithTools';
+import { type ForgeParts, HAMMER_FORK, HAMMER_LIES } from './forgeTools';
+import { barLength, type Blade, BLADE, HAMMER, type Hilted, laid, SHOVEL, type Tool } from './smithTools';
 import { FORGE_GROUND } from './swordPickup';
 import { Villager } from './villager';
 
@@ -29,8 +30,9 @@ export const MARKS = {
   stoke: { x: HEARTH.x - 0.3, z: HEARTH.front + 0.9, yaw: NORTH - 0.24 },
   stock: { x: HEARTH.x - 0.82, z: HEARTH.front + 0.68, yaw: NORTH + 0.05 },
 } as const satisfies Record<string, Mark>;
-/** where the hammer waits, laid on the anvil's heel, and the shovel, stuck in the coal */
-const HAMMER_REST = { at: V(ANVIL.x - 0.2, ANVIL.top + 0.032, ANVIL.z - 0.25), up: V(-0.08, 0, 1), face: V(0, 1, 0) };
+/** where the hammer waits, its head flat on the anvil's face and its handle in the fork before it, and the shovel, stuck in
+ *  the coal */
+const HAMMER_REST = { at: V(ANVIL.x + HAMMER_FORK.x - 0.1 * HAMMER_LIES.x, ANVIL.top + 0.0285, ANVIL.z + HAMMER_FORK.z - 0.1 * HAMMER_LIES.z), up: V(HAMMER_LIES.x, 0, HAMMER_LIES.z), face: V(0, 1, 0) };
 const SHOVEL_REST = { at: V(COAL.x + 0.52, 1.2, COAL.z + 0.84), up: V(0.25, 1, 0.8), face: V(0, 1, -0.8) };
 const HILT_REST = { at: V(BENCH.x - 0.17, BENCH.high + 0.024, BENCH.z + 0.5), up: V(-0.3, 0, 0.95), face: V(0, 1, 0) };
 /** the bar in the fire: its tang out to him, its length in the coals */
@@ -65,7 +67,7 @@ export interface SmithEvents {
 }
 
 /** What he works with. */
-export interface SmithThings { hammer: Tool; blade: Blade; hilt: Tool; shovel: Tool; parts: ForgeParts }
+export interface SmithThings { hammer: Tool; blade: Blade; hilt: Hilted; shovel: Tool; parts: ForgeParts }
 
 /** The smith's round, run a frame at a time (`step`), his root and all he holds placed in the forge's frame. */
 export class SmithLife extends Villager {
@@ -75,6 +77,8 @@ export class SmithLife extends Villager {
   hung = 4;
   /** what he does once the rack is full (smithPacks.ts), before he goes back to his fire */
   order: ((life: SmithLife) => Work) | null = null;
+  /** the donkey's hay brought to it (smithFeeds.ts), to last so long (s) */
+  feed: ((life: SmithLife, lasts: number) => Work) | null = null;
   /** a hero near enough to be looked at (the forge's frame), or null */
   guest: Vec3 | null = null;
   private work: Work;
@@ -112,6 +116,7 @@ export class SmithLife extends Villager {
   private lay(): void {
     const { hammer, blade, hilt, shovel, parts } = this.things;
     parts.hang(this.hung);
+    this.nextHilt();
     this.rest(hammer, HAMMER_REST);
     this.rest(shovel, SHOVEL_REST);
     this.rest(hilt, HILT_REST);
@@ -123,6 +128,9 @@ export class SmithLife extends Villager {
     this.stand();
     this.smith.placed();
   }
+
+  /** The hilt laid out on the bench is the one that hangs where his next sword goes. */
+  private nextHilt(): void { this.things.hilt.wears(Math.min(this.hung, SWORD_RACK.slots - 1)); }
 
   /** The next frame of his round; `seen` false, only its time goes by: nobody's there to see him. */
   step(dt: number, seen = true): void {
@@ -166,7 +174,9 @@ export class SmithLife extends Villager {
       yield* this.grindIt();
       yield* this.lookAlong();
       yield* this.hangIt();
+      const lasts = HAY.lasts[this.hung];
       if (this.hung >= SWORD_RACK.slots && this.order) yield* this.order(this);
+      else if (lasts && this.feed) yield* this.feed(this, lasts);
       else if (sword % 2 === 0) yield* this.wipeBrow();
       yield* this.shovelCoal();
       yield* this.nextBar();
@@ -642,6 +652,7 @@ export class SmithLife extends Villager {
     yield* this.act(0.5, () => { this.settle(0.08); this.bring!(); });
     yield* this.backToFire();
     // (the next hilt laid ready on the bench, his back to it)
+    this.nextHilt();
     this.rest(hilt, HILT_REST);
     hilt.node.visible = true;
   }

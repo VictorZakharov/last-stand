@@ -146,6 +146,29 @@ export class DonkeyTeam {
     this.stand(dt, seen);
   }
 
+  /** how much of its way is behind it (0 to 1; 1 with nowhere to go) */
+  get share(): number { return this.way.length > 1 ? this.gone / ((this.way.length - 1) * 0.12) : 1; }
+
+  /** A place by its way: `ahead` of its saddle along it (m), `aside` to its left, and the way it runs there. A man who
+   *  goes with it keeps to this and not to its flank, which swings out from under him at every bend. */
+  track(ahead: number, aside: number): Stood {
+    const { way } = this;
+    const at = (far: number): Spot => {
+      if (way.length < 2) return [this.x + Math.sin(this.yaw) * (far - this.gone), this.z + Math.cos(this.yaw) * (far - this.gone)];
+      const whole = (way.length - 1) * 0.12, in01 = clamp(far, 0, whole), over = far - in01, p = this.on(in01);
+      if (!over) return p;
+      const [a, b] = over < 0 ? [way[0], way[Math.min(4, way.length - 1)]] : [way[Math.max(0, way.length - 5)], way[way.length - 1]], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return [p[0] + ((b[0] - a[0]) / d) * over, p[1] + ((b[1] - a[1]) / d) * over];
+    };
+    const far = this.gone + ahead, [x, z] = at(far), [ax, az] = at(far - 0.35), [bx, bz] = at(far + 0.35), yaw = Math.atan2(bx - ax, bz - az);
+    return { x: x + aside * Math.cos(yaw), z: z - aside * Math.sin(yaw), yaw };
+  }
+  /** Where (x, z) of the village is by it: ahead of its saddle, and to its left (m). */
+  relative(x: number, z: number): { ahead: number; aside: number } {
+    const dx = x - this.x, dz = z - this.z, c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+    return { ahead: dx * s + dz * c, aside: dx * c - dz * s };
+  }
+
   private on(far: number): Spot {
     const { way } = this, k = clamp(far / 0.12, 0, way.length - 1), i = Math.min(way.length - 2, Math.floor(k)), t = k - i;
     return [way[i][0] + (way[i + 1][0] - way[i][0]) * t, way[i][1] + (way[i + 1][1] - way[i][1]) * t];

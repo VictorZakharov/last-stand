@@ -2,7 +2,7 @@
 // by its ends through Odo's narrow door, the one ahead going backwards. The crate goes its own way (`Leg`, run by the
 // pickup), and each man's feet and hands follow it, so neither is ever a step off the other.
 import { clamp, smooth } from '../util';
-import type { CrateBox } from './crateBox';
+import { BESIDE, type CrateBox } from './crateBox';
 import { CRATE } from './donkeyCart';
 import { type Spot, wayThrough } from './donkeyTeam';
 import type { Work } from './errands';
@@ -11,7 +11,10 @@ import type { Man, SwordPickup } from './swordPickup';
 
 /** how high its foot is carried by its ropes and by its ends over their feet, how fast (m/s), and how far off an end
  *  its man stands */
-const CARRY = { ropes: 0.66, ends: 0.5, pace: 0.52, in: 0.62, gap: 0.37 };
+const CARRY = { ropes: 0.66, ends: 0.5, pace: 0.66, in: 0.68, gap: 0.37 };
+/** by the cart, with the crate at its tail: how far off its middle he stands, and how far behind it (m), clear of the
+ *  dropped board and the cart's sides */
+const BY_CART = { off: 0.66, behind: 0.4 };
 
 /** `secs` of the crate's own moving. */
 export function* passes(secs: number, each: (share: number, t: number) => void): Work {
@@ -27,7 +30,7 @@ const paced = (s: number): number => (s < 0.2 ? (s * s) / 0.2 / 1.6 : s > 0.8 ? 
 /** By its ropes from where it stands to `end` (its foot's height there `y`), once both have it: `leg` names what's told. */
 export function* byRopes(pickup: SwordPickup, box: CrateBox, leg: string, end: { x: number; z: number; yaw: number; y: number }, back: boolean, landed: () => void): Work {
   while (!(pickup.heard(`${leg}: smith has it`) && pickup.heard(`${leg}: odo has it`))) yield;
-  yield* passes(0.4, () => undefined);
+  yield* passes(0.15, () => undefined);
   const from = box.point(0, 0, 0), yaw = box.on === 'cart' ? pickup.team.yaw : box.yaw;
   box.put('hands', from.x, from.y, from.z, yaw);
   const { at } = box, high = Math.max(CARRY.ropes, from.y + 0.05);
@@ -47,7 +50,7 @@ export function* byRopes(pickup: SwordPickup, box: CrateBox, leg: string, end: {
   // (up a hair over the edge of what it's set on, and down)
   const over = end.y > 0.3 ? 0.05 : 0;
   if (over) yield* passes(0.5, (s) => { at.y = high + over * smooth(s); });
-  yield* passes(end.y > 0.3 ? 0.45 : 1.0, (s) => { at.y = high + over + (end.y - high - over) * smooth(s); });
+  yield* passes(end.y > 0.3 ? 0.45 : 0.7, (s) => { at.y = high + over + (end.y - high - over) * smooth(s); });
   pickup.tell.knock(at, 0.7);
   landed();
   pickup.say(`${leg}: down`);
@@ -56,7 +59,7 @@ export function* byRopes(pickup: SwordPickup, box: CrateBox, leg: string, end: {
 /** By its ends along `through`, the man at its `lead` end going first, backwards; set down at the last of it. */
 export function* byEnds(pickup: SwordPickup, box: CrateBox, leg: string, through: readonly Spot[], lead: 1 | -1): Work {
   while (!(pickup.heard(`${leg}: smith has it`) && pickup.heard(`${leg}: odo has it`))) yield;
-  yield* passes(0.35, () => undefined);
+  yield* passes(0.15, () => undefined);
   const { at } = box, half = CRATE.long / 2 + CARRY.gap, way = wayThrough(through, 0.05), long = (way.length - 1) * 0.05;
   box.on = 'hands';
   const low = at.y, feet = { far: 0, near: 0 };
@@ -64,7 +67,7 @@ export function* byEnds(pickup: SwordPickup, box: CrateBox, leg: string, through
   feet.far = under(1);
   feet.near = under(-1);
   const level = (): number => (feet.far + feet.near) / 2 + CARRY.ends;
-  yield* passes(0.95, (s) => {
+  yield* passes(0.8, (s) => {
     at.y = low + (level() - low) * smooth(s);
     box.tip = Math.atan2(feet.far - feet.near, half * 2) * smooth(s);
   });
@@ -94,36 +97,37 @@ export function* byEnds(pickup: SwordPickup, box: CrateBox, leg: string, through
   pickup.say(`${leg}: down`);
 }
 
-/** `man`'s share of a carry by its ropes, on its `side` (1 its left), facing along it or `back` down it: from his hand
- *  on it till it's down and his hands off it. */
+/** `man`'s share of a carry by its ropes, on its `side` (1 its left), facing along it: from his hand on it till it's
+ *  down and his hands off it. Off the cart's tail they go backwards with it. */
 export function* takesRope(man: Man, who: 'smith' | 'odo', pickup: SwordPickup, box: CrateBox, leg: string, side: 1 | -1, back = false): Work {
-  const { life } = man, near: 0 | 1 = (side > 0) !== back ? 1 : 0, out = near ? 1 : -1;
-  let ahead = 0.06;
+  const { life } = man, near: 0 | 1 = side > 0 ? 1 : 0, out = near ? 1 : -1;
+  let ahead = 0.06, cart = 0;
+  const stands = (): { x: number; z: number; yaw: number } => { cart = smooth(box.byCart()); return box.beside(side, ahead + (BY_CART.behind - ahead) * cart, BESIDE + (BY_CART.off - BESIDE) * cart); };
   const holds = (both: boolean): void => {
     pickup.hand(man, near, 'rope', box.point(side * (CRATE.wide / 2 + 0.062), CRATE.grip + 0.002, 0), box.way(0, 0, 1), 0.012, 0.12);
     // (the other braced on his own thigh while it's lifted)
     const thigh = both ? { key: 'thigh', at: life.mine(out * 0.2, 0.83, 0.17), dir: life.mineWay(out * 0.3, 0.35, 0.88), r: 0.01, elbow: 0.45, flat: life.mineWay(-out * 0.25, -0.9, 0.3) } : null;
     if (near) life.left = thigh; else life.right = thigh;
   };
-  yield* life.walk(pickup.mark(man, box.beside(side, ahead, back)));
+  yield* life.walk(pickup.mark(man, stands()));
   life.look = pickup.seen(man, box.point(0, 0.3, 0.2));
   // (its rope's height says how far he goes down to it)
-  const bends = (): number => { const p = box.beside(side, ahead, back); return clamp((CARRY.ropes - (box.point(0, 0, 0).y - groundThere(p.x, p.z))) / CARRY.ropes, 0, 1); };
-  yield* life.act(0.75, () => { holds(true); life.settle(0.3 + 0.55 * bends(), 0, 0.09 + 0.2 * bends(), out * 0.05); });
+  const bends = (): number => { const p = stands(); return clamp((CARRY.ropes - (box.point(0, 0, 0).y - groundThere(p.x, p.z))) / CARRY.ropes, 0, 1); };
+  yield* life.act(0.6, () => { holds(true); life.settle(0.3 + 0.55 * bends() + 0.12 * cart, 0, 0.09 + 0.2 * bends(), out * 0.05); });
   pickup.say(`${leg}: ${who} has it`);
   life.look = null;
   yield* pickup.wait(life, `${leg}: up`, () => {
     holds(true);
     const up = box.on === 'hands' ? 1 : 0;
-    life.settle((0.3 + 0.55 * bends()) * (1 - 0.65 * up), 0, 0.09 - 0.07 * up + 0.2 * bends(), out * 0.05);
+    life.settle((0.3 + 0.55 * bends()) * (1 - 0.65 * up) + 0.16 * cart, 0, 0.09 - 0.07 * up + 0.2 * bends(), out * 0.05);
   });
   // (walking with it, he leans out from its weight)
   yield* pickup.wait(life, `${leg}: down`, (t) => {
-    ahead = 0.06 + 0.26 * smooth(Math.min(1, t / 2.4));
-    Object.assign(life.at, pickup.mark(man, box.beside(side, ahead, back)));
+    ahead = 0.06 + (back ? 0.06 : 0.26) * smooth(Math.min(1, t / 2.4));
+    Object.assign(life.at, pickup.mark(man, stands()));
     const there = pickup.heard(`${leg}: there`);
     holds(there);
-    life.settle(0.08 + (there ? 0.12 : 0) + 0.6 * bends(), 0, 0.02 + 0.2 * bends(), out * (there ? 0.02 : 0.09));
+    life.settle(0.08 + (there ? 0.12 : 0) + 0.6 * bends() + 0.24 * cart, 0, 0.02 + 0.2 * bends(), out * (there ? 0.02 : 0.09));
   });
   life.left = life.right = null;
 }
@@ -131,17 +135,22 @@ export function* takesRope(man: Man, who: 'smith' | 'odo', pickup: SwordPickup, 
 /** `man`'s share of a carry by its ends, at its `end`. */
 export function* takesEnd(man: Man, who: 'smith' | 'odo', pickup: SwordPickup, box: CrateBox, leg: string, end: 1 | -1): Work {
   const { life } = man;
+  let aside = 0;
   const holds = (): void => {
     for (const i of [0, 1] as const) pickup.hand(man, i, 'end', box.point((i ? -0.13 : 0.13) * -end, CRATE.high - 0.015, end * (CRATE.long / 2 - 0.012)), box.way(1, 0, 0), 0.014, 0.18);
   };
   const low = (): number => { const p = box.point(0, 0, end * (CRATE.long / 2 + CARRY.gap)); return clamp((CARRY.ends - (box.point(0, 0, end * CRATE.long / 2).y - groundThere(p.x, p.z))) / CARRY.ends, 0, 1); };
   yield* life.walk(pickup.mark(man, box.byEnd(end, CARRY.gap + 0.04)));
   life.look = pickup.seen(man, box.point(0, 0.2, 0));
-  yield* life.act(0.8, (s) => { holds(); life.settle(0.16 + 0.66 * low() * smooth(s), 0, 0.02 + 0.27 * low() * smooth(s)); });
+  yield* life.act(0.6, (s) => { holds(); life.settle(0.16 + 0.66 * low() * smooth(s), 0, 0.02 + 0.27 * low() * smooth(s)); });
   pickup.say(`${leg}: ${who} has it`);
   yield* pickup.wait(life, `${leg}: down`, () => {
     if (box.on !== 'hands') { holds(); life.settle(0.16 + 0.66 * low(), 0, 0.02 + 0.27 * low()); return; }
-    Object.assign(life.at, pickup.mark(man, box.byEnd(end, CARRY.gap + 0.04 * low())));
+    const { x, z, yaw } = pickup.mark(man, box.byEnd(end, CARRY.gap + 0.04 * low()));
+    // (his hips turned a little to the way his feet go, round the way's bend with it)
+    const vx = life.dt > 0 ? (x - life.at.x) / life.dt : 0, vz = life.dt > 0 ? (z - life.at.z) / life.dt : 0, off = Math.hypot(vx, vz) > 0.15 ? Math.atan2(vx, vz) - yaw : 0, to = Math.atan2(Math.sin(off), Math.cos(off));
+    aside += (clamp(Math.abs(to) > Math.PI / 2 ? to - Math.sign(to) * Math.PI : to, -0.5, 0.5) - aside) * (1 - Math.exp(-5 * life.dt));
+    Object.assign(life.at, { x, z, yaw: yaw + aside });
     holds();
     // (his eyes up on his way once he's under it; the one behind on the one ahead)
     life.look = pickup.seen(man, box.point(0, 0.75 - 0.5 * low(), -end * 0.9));

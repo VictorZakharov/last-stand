@@ -62,6 +62,9 @@ const takes = {
   boardtake: [0.76, 0.62, 'wry'],
   boardtrade: [0.76, 0.62, 'calm'],
   boardresign: [0.76, 0.62, 'wistful'],
+  busysoon: [0.76, 0.62, 'warm'],
+  busyblades: [0.76, 0.4, 'proud'],
+  busyleave: [0.62, 0.76, 'warm'],
 } satisfies Record<string, Take>;
 
 export type OdoLine = keyof typeof takes;

@@ -207,7 +207,7 @@ export function buildCart(M: ForgeMats): Cart {
 /** The crate the swords go off in: open-topped, its foot's middle at the node's origin, its length along z. */
 export interface Crate { node: Node; swords: Mesh[]; lie(k: number, at: Vec3, turn: Quat): void }
 
-export function buildCrate(M: ForgeMats, sword: (material: ForgeMats) => Mesh, count: number): Crate {
+export function buildCrate(M: ForgeMats, sword: (material: ForgeMats, hilt: number) => Mesh, count: number): Crate {
   const node = new Node(), rng = mulberry(8161), wood = new Batch(0.9, 8162), iron = new Batch(1, 8163, rusted), hay = new Batch(1, 8164), { long, wide, high, board, grip } = CRATE;
   node.name = 'sword crate';
   const pale = [0x9c7b52, 0x8d6e48, 0xa7865c] as const;
@@ -238,7 +238,8 @@ export function buildCrate(M: ForgeMats, sword: (material: ForgeMats) => Mesh, c
   straw(hay, 260, [0, 0.035, 0], [wide / 2 - 0.06, 0.085, long / 2 - 0.09], rng, 0.16);
   node.add(wood.mesh(cartWood(), 'crate wood'), iron.mesh(M.metal, 'crate irons', false), hay.mesh(M.hide, 'crate straw', false));
   const swords = Array.from({ length: count }, (_, k) => {
-    const mesh = sword(M);
+    // (the rack's last comes off it first, and lies lowest)
+    const mesh = sword(M, count - 1 - k);
     mesh.name = `crated sword ${k}`;
     mesh.visible = false;
     node.add(mesh);

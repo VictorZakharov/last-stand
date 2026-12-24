@@ -2,7 +2,7 @@ import { audioContext, effectsOutput } from '../core/audio';
 import type { CastleSpeaker } from '../data/castle';
 import type { RoomId } from '../data/houses';
 import { feelingsOf, moodAt, wordsOf, type Feeling, type Mood } from '../data/moods';
-import { Vec3 } from '../engine/api/index.ts';
+import { type Node, Vec3 } from '../engine/api/index.ts';
 import { on } from '../events';
 import { G } from '../state';
 import { castleHeads } from '../world/castle/talking';
@@ -34,6 +34,7 @@ export interface Recording {
   /** how he looks as he says it (a talk's own line says so in its words: data/moods.ts) */
   mood?: Mood;
   said: Said;
+  lasts?: boolean;
 }
 interface Speech {
   room: RoomId;
@@ -51,12 +52,23 @@ let space: VoiceRoom | null = null;
 
 // A new room may already have started its greeting in another listener.
 on('roomShown', room => {
-  if (current && current.room !== room) hush();
-  if (space && space.room !== room) {
-    space.disconnect();
-    space = null;
+  // (a goodbye said to the end is heard through the door behind the hero, fainter)
+  if (current?.line.lasts && current.sound && !room) {
+    current.sound.gain.gain.setTargetAtTime(0.5, current.sound.source.context.currentTime, 0.15);
+    return;
   }
+  if (current && current.room !== room) hush();
+  leaves(room);
 });
+function leaves(room: RoomId | null): void {
+  if (!space || space.room === room) return;
+  space.disconnect();
+  space = null;
+}
+
+/** Where a voice comes from while who it is isn't at home in his room: Odo's as he carries his swords in. */
+const heads: Partial<Record<Speaker, () => Node | null>> = {};
+export function speaksFrom(who: Speaker, head: () => Node | null): void { heads[who] = head; }
 
 /** Match the scene or a recording URL, including a queued chess response. */
 export const speaking = (sceneOrUrl?: string): boolean =>
@@ -78,6 +90,8 @@ const atSpeaker = new Vec3(), right = new Vec3();
 /** The head of whoever speaks here. */
 function headOf(who: Speaker) {
   const rooms = G.arena.rooms;
+  const outside = heads[who]?.();
+  if (outside) return outside;
   const actor = who === 'odo' ? rooms.merchant?.odo?.() : who === 'bertram' ? rooms.tavern?.keeper?.()
     : who === 'scholar' ? rooms.library?.folk?.() : undefined;
   return actor ? ('joints' in actor ? actor.joints.head : actor.head) : castleHeads.get(who);
@@ -212,6 +226,7 @@ export function playVoice(speaker: Speaker, scene: Scene, line: Recording | null
         gain.disconnect();
         if (current !== speech) return;
         current = null;
+        if (line.lasts) leaves(G.arena.room);
         if (speech.after) playVoice(speaker, speech.scene, speech.after, undefined, 0.55);
       };
       const at = ctx.currentTime + delay;
