@@ -11,6 +11,7 @@
 // Its paving and what's built are each drawn whole in one colour on a layer of their own, and the layer laid on at its
 // share: each road, the square and the terrace laid on at their share one over another, every place two met was darker
 // than either, rings round the square and seams down the roads (from play, "fix minimap topology, make it proper").
+import { FARM_WAYS, WOOD_WAYS } from '../data/littleWood';
 import { HOUSES, ROOM_IDS } from '../data/houses';
 import { BIOME_IDS, BIOMES } from '../data/biomes';
 import {
@@ -30,6 +31,7 @@ import { atMostPixels, GATE_MOUTH, gateMark, sharpPixels, sharpWanted, stepped }
 import { DETAIL_FROM, fountainDetail, mottleGround, paveInStones, roofCourses } from './villageMinimapDetail';
 import { drawHallColumnsByNight, drawHallInside } from './villageMinimapHall';
 import { dimForNight, lightTheNight, minimapNight } from './villageMinimapNight';
+import { drawFarm, drawLand } from './villageMinimapLand';
 import { drawStreetLamps, lampsKey } from './villageMinimapLamps';
 import { drawRuins } from './villageMinimapRuins';
 import { mulberry } from '../util';
@@ -209,6 +211,7 @@ function drawPaving(c: CanvasRenderingContext2D, s: number): void {
     const path = footpathOf(cottage);
     if (path) stroked(c, s, path, Math.max(1, FOOTPATH_WIDTH * s), ink);
   }
+  for (const way of [...WOOD_WAYS, ...FARM_WAYS]) stroked(c, s, way, Math.max(1, FOOTPATH_WIDTH * s), ink);
   dot(c, s, 0, 0, SQUARE_EDGE * s, ink);
   box(c, s, [TERRACE.x, (TERRACE.front + TERRACE.back) / 2], TERRACE.half, (TERRACE.front - TERRACE.back) / 2, 0, ink);
   const stairRun = TERRACE.front - TERRACE.stairFoot;
@@ -461,11 +464,13 @@ function drawVillage(c: CanvasRenderingContext2D, drawing: Drawing): void {
     c.fillStyle = LAND;
     c.fill();
   }
+  drawLand(c, s);
   drawYardGround(c, s, detail);
   layered(c, ROAD.share, (layer) => {
     drawPaving(layer, s);
     if (detail) paveInStones(layer, s, cover);
   });
+  drawFarm(c, s);
   traceFenceOpen(c, s);
   c.lineWidth = 3;
   c.strokeStyle = FENCE.line;
