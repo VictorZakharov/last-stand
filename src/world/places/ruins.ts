@@ -28,7 +28,6 @@ import { brokenWarden, pedestal, PEDESTAL_STONE } from '../trials/wardenStand';
 import { buildStairSteps, driftMist, FINIAL, lantern, STAIR_BACK, STAIR_FOOT, type Stair, WARDENS } from '../trials/stair';
 import { lookWake, RUINS_WAKE, settleFallenSteps, wakeAll } from '../trials/stairWake';
 import { moveAside, settleAsideSteps } from '../trials/stairRubble';
-import { liftScene } from '../../core/renderer';
 import { CHAMBER, STAIR } from '../../data/sunkenTrials';
 import { flashFree, type LightSlot } from '../../fx/lights';
 import { AHEAD } from '../../engine/pipelinesAside';
@@ -85,9 +84,6 @@ const lowestOf = (mesh: Mesh): number => {
  *  how near the hero must be for it to be held (m), and how long it outlasts the last frame that held it (s: the
  *  village's updaters stop as a run, a room or the hall is shown, and it goes out of itself then) */
 const DEPTHS = { up: 2.4, out: 2.6, night: 13, open: 8, reach: 15, near: 30, outlasts: 0.2 };
-/** the dormant ruins' gloom (round 22, Kenneth: "the cave should look DARKER while dormant"): the frame's exposure at
- *  the stair's head while they sleep, eased back to the village's own by `far` m from it */
-const GLOOM = { at: 0.82, near: 8, far: 24 };
 
 /** how wide the cells the ruins' still stones are merged in (m): each cell's merge culled on its own */
 const RUINS_CELL = 6;
@@ -249,13 +245,8 @@ export function* buildSteps(kit: PlaceKit): Generator<void, void, undefined> {
       if (lies === 'waking') onTheMove(stair.node);
       else standsElsewhere(stair.node);
     }
-    // (asleep, the ruins stand in a gloom as he nears them: the frame's light eased down, back as they wake)
-    const him = G.player?.pos;
-    if (him && !RUINS_WAKE.look && life < 0.5) {
-      const d = Math.hypot(him.x - headX, him.z - headZ);
-      const k = Math.max(0, Math.min(1, (GLOOM.far - d) / (GLOOM.far - GLOOM.near)));
-      if (k > 0) liftScene(1 - (1 - GLOOM.at) * k);
-    }
+    // (asleep, the frame's light is the village's own here too: eased down as he neared them, it darkened the hall and
+    // the ground round it as well; from Kenneth, "The tint thats defult, thats the one i want for everything")
     lookWake(stair.wake, look, t, RUINS_WAKE.eye);
     driftMist(stair.mist, t);
     // (by night the stair stood near black under the hall's shadow, its stone lit by nothing: the light up it from
