@@ -59,7 +59,8 @@ export class Scuffle {
   private hears([stage, t, x, z, wins, axis, apart, one, other]: readonly number[]): void {
     const now = STAGES[stage];
     if (!now || other === undefined) return;
-    if (now === 'apart') { if (this.stage !== 'apart') this.over(); return; }
+    // The same report already supplied their escape routes. Clear only the fighting poses.
+    if (now === 'apart') { if (this.stage !== 'apart') this.over(true); return; }
     if (now === this.stage && now !== 'fight') return;
     this.stage = now;
     this.t = t;
@@ -183,8 +184,9 @@ export class Scuffle {
   }
 
   /** `a` back about his day. */
-  private lets(a: Roaming): void {
+  private lets(a: Roaming, keepRoute = false): void {
     Object.assign(a.pose, { ruff: 0, low: 0, air: 0, kick: 0, flap: 0, crow: 0, beat: undefined });
+    if (keepRoute) return;
     a.way = [];
     a.does = 'look';
     a.until = villageClock() + 2;
@@ -194,8 +196,8 @@ export class Scuffle {
     a.crows = villageClock() + 40 + this.rng() * 60;
   }
 
-  private over(): void {
-    for (const a of this.pair) if (this.holds(a) || this.stage === 'meet') this.lets(a);
+  private over(keepRoutes = false): void {
+    for (const a of this.pair) if (this.holds(a) || this.stage === 'meet') this.lets(a, keepRoutes);
     this.due = BETWEEN[0] + this.rng() * (BETWEEN[1] - BETWEEN[0]);
     this.to('apart');
   }

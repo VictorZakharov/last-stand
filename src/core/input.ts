@@ -5,6 +5,7 @@ import { DUMMY_SACK_BOTTOM } from '../data/foes/dummy';
 import { keyDeliveryDelay } from './keyDelivery';
 import { G } from '../state';
 import { ARENA, CAMERA } from '../data/balance';
+import { TOWER } from '../data/watchtowers';
 import { yardBinds, yardClearance } from '../game/yardBounds';
 import { tunable } from './tuning';
 import { GROUND_LEVELS, groundHeight, onStorey, reliefNow, upperFloor, upperSeen } from '../world/ground';
@@ -168,9 +169,16 @@ const FOLLOW = { step: 0.06, from: 2.4, to: -1 };
 function unevenHit(r: Ray, out: Vec3): boolean {
   const { origin: o, direction: d } = r;
   if (d.y > -1e-4) return false;
+  // The decks are above the terrain sweep. Pick their actual plane, never a lower slice through a tower.
+  plane.constant = -TOWER.top;
+  if (r.intersectPlane(plane, hit) && groundHeight(hit.x, hit.z) >= TOWER.top - 1e-3) {
+    out.set(hit.x, 0, hit.z);
+    return true;
+  }
   let above = 0;
   for (let y = Math.min(o.y, FOLLOW.from); y > FOLLOW.to; y -= FOLLOW.step) {
-    const t = (y - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t, over = y - groundHeight(x, z);
+    const t = (y - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t, height = groundHeight(x, z);
+    const over = y - (height >= TOWER.top - 1e-3 ? 0 : height);
     if (over > 0) { above = over; continue; }
     // (between this step and the last, where it crossed; a wall of a step is met at its foot)
     const share = above - over > FOLLOW.step * 3 ? 0 : above / Math.max(1e-6, above - over), back = (FOLLOW.step * (1 - share)) / d.y;
