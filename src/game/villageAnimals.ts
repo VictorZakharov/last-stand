@@ -15,6 +15,7 @@ import { beastSkins, creature, type Creature, type Pose } from '../world/animals
 import { skinsAhead } from '../world/beasts/skinsAhead';
 import type { Skin } from '../world/beasts/quadruped';
 import { coatMaterial } from '../world/beasts/coat';
+import { onTheMove } from '../world/behindWalls';
 import { roamers } from '../world/places/oddments';
 import { inRiver } from '../world/villageLand';
 import { farCopySteps, seeFarCopies } from '../world/farCopies';
@@ -534,6 +535,8 @@ function* setDown(ahead: Map<string, Skin> | null): Generator<void, void, undefi
     });
     yield;
   }
+  // (never left out of a frame by where they first stood, behind a house or not)
+  if (scene) onTheMove(scene);
 }
 
 /** The animals let go, to be queued afresh (a harness's: `lab village --only folkInTime`). */
