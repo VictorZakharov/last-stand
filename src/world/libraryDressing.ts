@@ -31,8 +31,8 @@ export function dressRoom(b: Build, cloths: Cloths, pictures: Pictures): void {
   pictures.hang(front, 'valley', -2.45, 4.3, 1.05, 0.8, true);
   pictures.hang(front, 'lake', 2.25, 4.3, 1.05, 0.8, true);
   const velvet = cloths.of('#6a1a26');
-  for (const window of HOUSES.library.windows ?? []) {
-    if (window.side === 'front' && Math.abs(window.x) < 3) curtains(front, M, velvet, window.x, window.low, window.high + 0.04, 0.12);
+  for (const opening of HOUSES.library.windows ?? []) {
+    if (opening.side === 'front' && Math.abs(opening.x) < 3) curtains(front, M, velvet, opening.x, opening.low, opening.high + 0.04, 0.12);
   }
   trolley(at(g, 1.12, 0, -hz + 0.05, 0), M, cloths);
   for (const x of [0.94, 1.3]) b.obstacles.push({ x, z: -hz + 0.2, r: 0.19, h: 0.9 });

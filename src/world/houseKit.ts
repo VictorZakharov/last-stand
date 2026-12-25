@@ -37,10 +37,10 @@ const PANE_GLOW = { day: 0.5, night: 1.75 };
 /** the squares the houses' walls, boards and tiles are merged in (m, `stillMerge.ts`) */
 const MERGE_CELL = 24;
 
-/** The houses' materials, on maps the village has made already; `window` is the cottages' glass. */
-export function houseMats(window: LitMaterial): HouseMats {
+/** The houses' materials, on maps the village has made already; `glass` is the cottages' glass. */
+export function houseMats(glass: LitMaterial): HouseMats {
   const grain = () => new LitMaterial({ ...pbrMaterialMaps(grunge(), 1, 0.6), color: 0xffffff, vertexColors: true });
-  const pane = window.clone();
+  const pane = glass.clone();
   pane.name = 'warmWindow';
   // (duller than the cottages': from above, the hero's own light stood in a pane over the door as a white spot)
   pane.roughness = 0.75;
