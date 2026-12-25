@@ -16,16 +16,16 @@ const COURT = { half: 2.7, from: 2.75, to: 7.9, thick: 0.035, joint: 0.035 };
 const WALL = { z: 7.45, from: 2.85, to: 4.75, high: [0.2, 0.18, 0.16], thick: 0.34, cope: 0.07 };
 /** the two owls: how far either side of the way in, their posts' height and side (m) */
 const OWLS = { x: 2.2, z: 7.45, post: 0.62, side: 0.4 };
-/** the old colonnade's stumps: where, how tall what's left of each stands, and the drum fallen from one */
+/** the old colonnade's stumps: where, and how tall what's left of each stands (a drum fallen from one lay by them, in
+ *  the air as it looked; from Kenneth: "this ruin, that's floating slightly, get rid of it") */
 const STUMPS = [{ x: -5.5, z: 2.6, high: 2.1 }, { x: -5.6, z: 4.6, high: 1.15 }, { x: -5.5, z: 6.6, high: 0.55 }];
-const DRUM = { x: -6.7, z: 5.6, turn: 0.7, long: 0.95 };
 const SHAFT = 0.24, FLUTES = 12;
 
 /** the ground bare under the court, along its wall and round the stumps */
 export const COURT_WORN: readonly Worn[] = [
   ...[3.4, 4.6, 5.8, 7.0].flatMap((z): Worn[] => [[-1.5, z, 1.75], [1.5, z, 1.75]]),
   ...[-1, 1].flatMap((s): Worn[] => [[s * 3.3, WALL.z, 0.55], [s * 4.1, WALL.z, 0.55], [s * 4.8, WALL.z, 0.55]]),
-  ...STUMPS.map(({ x, z }): Worn => [x, z, 0.6]), [DRUM.x, DRUM.z, 0.7],
+  ...STUMPS.map(({ x, z }): Worn => [x, z, 0.6]),
 ];
 
 /** The flagstones: courses across the way in, each cut into flags of its own widths, no two alike in height or shade. */
@@ -144,10 +144,4 @@ export function libraryCourt(yard: Yard, H: HouseMats): void {
     yard.stand('library wall', { x: s * (WALL.from + WALL.to) / 2, z: WALL.z, turn: 0 }, (b) => wing(b, H, s));
   }
   STUMPS.forEach(({ x, z, high }, k) => yard.stand('old column', { x, z, turn: k * 1.9 }, (b) => stump(b, H, high, 70 + k)));
-  yard.stand('old column drum', DRUM, (b) => {
-    const stone = weatheredStone(PALE_STONE, 91, 0.9);
-    const drum = b.mesh(shaft(DRUM.long, 90, false), H.dressed, (x, y, z, into) => stone(x, y + 0.3, z, into));
-    drum.rotation.z = Math.PI / 2;
-    drum.position.y = SHAFT * 0.9;
-  });
 }
