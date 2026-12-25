@@ -311,7 +311,7 @@ function gallery(b: Build, g: Node): void {
   const mats = new Node();
   mats.position.y = top;
   g.add(mats);
-  rug(mats, M, 0, (back - hz) / 2 + 0.2, 7.0, 0.85, ['#6e1c18', '#c09050', '#1e2a40'], 97);
+  rug(mats, M, 0, (back - hz) / 2 + 0.2, 7.0, 0.85, ['#6e1c18', '#c09050', '#1e2a40'], 97, 2);
 }
 
 /** The tower and the gallery built into the room; `cases` fills the gallery's walls (its group, its floor's height).
