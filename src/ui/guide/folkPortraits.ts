@@ -13,11 +13,9 @@ import { scholarBook, scholarSteps, type Scholar } from '../../entities/models/s
 import { odoShop, odoSteps } from '../../entities/models/merchant';
 import { keeperSteps, KEEPER_MADE } from '../../entities/models/keeper';
 import { KEEPER_PORTRAIT } from '../../data/tavern';
-import type { CastleSpeaker } from '../../data/castle';
-import { castleSitters } from '../../world/castle/talking';
 
-/** The folk pictured: the library's Brother Hollis, Odo the merchant, Bertram the tavern's keeper, and Highwarden's own. */
-export type FolkId = 'scholar' | 'odo' | 'bertram' | CastleSpeaker;
+/** The folk pictured: the library's Brother Hollis, Odo the merchant, Bertram the tavern's keeper. */
+export type FolkId = 'scholar' | 'odo' | 'bertram';
 
 /** One of the folk, built for his picture: his root, his head's joint and his eyes, and his pose for a step of `dt`
  *  looking at `at` (his root's parent's frame: the picture's scene). */
@@ -39,23 +37,7 @@ export interface Folk {
 /** the room behind one of the folk: its glow's colours (inner, middle, outer) and its shelves' (a book's or a jar's) */
 interface Backdrop { glow: [string, string, string]; shelf: (x: number) => string }
 
-/** One of Highwarden's own (world/castle/talking.ts: built by the castle, which says how once it's come), the ward's pale
- *  stone or the keep's candlelight behind them. */
-const ofTheCastle = (id: CastleSpeaker): Folk => ({
-  sitter: () => castleSitters.of?.(id) ?? null,
-  backdrop: { glow: ['#59626c', '#20262e', '#0a0c10'], shelf: (x) => `rgba(${90 + ((x * 7) % 40)}, ${100 + ((x * 7) % 40)}, ${115 + ((x * 5) % 40)}, .1)` },
-});
-
 export const FOLK: Record<FolkId, Folk> = {
-  castellan: ofTheCastle('castellan'),
-  chronicler: ofTheCastle('chronicler'),
-  falconer: ofTheCastle('falconer'),
-  gardener: ofTheCastle('gardener'),
-  gateSergeant: ofTheCastle('gateSergeant'),
-  housekeeper: ofTheCastle('housekeeper'),
-  quartermaster: ofTheCastle('quartermaster'),
-  smith: ofTheCastle('smith'),
-  stablehand: ofTheCastle('stablehand'),
   // (his model built on the library's book, posed as he's talked to)
   scholar: {
     sitter() {

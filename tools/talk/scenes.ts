@@ -1,5 +1,6 @@
 // The talks the stage shows, each a node of `data/talk.ts` as a hero meets it: the fullest card each of the folk has,
 // and those with a fact, a tally, one thing to take or nothing but questions.
+import { CASTLE_SPEAKERS } from '../../src/data/castleTalk';
 import type { TalkContext } from '../../src/data/talk';
 
 export interface Scene {
@@ -32,5 +33,7 @@ export const SCENES: Record<string, Scene> = {
   // (each met off at his work: he answers from there)
   'bertram-away': { speaker: 'keeper', node: 'start', hero: hero(), away: true },
   'hollis-away': { speaker: 'scholar', node: 'quest', hero: hero({}, ['pages']), away: true },
+  // (Highwarden's, met on their rounds: the plainest talk, questions and nothing offered)
+  ...Object.fromEntries(Object.keys(CASTLE_SPEAKERS).map((id): [string, Scene] => [id, { speaker: id, node: 'hello', hero: hero({}, ['a1']) }])),
   'odo-away': { speaker: 'shopCounter', node: 'start', hero: hero(), away: true },
 };

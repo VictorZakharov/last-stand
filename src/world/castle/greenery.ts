@@ -6,7 +6,9 @@ import {
   Vec2, Vec3, type Geometry,
 } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
+import { meshOf } from '../../engine/api/shapes/build.ts';
 import { seeThrough } from '../../core/seeThrough';
+import type { WardSpot } from '../../data/castle';
 import { mulberry, TAU } from '../../util';
 import { leafClusterTexture } from '../foliage';
 import { setInstance } from '../propKit';
@@ -84,15 +86,11 @@ export function greenMats() {
 export type GreenMats = ReturnType<typeof greenMats>;
 
 /** A geometry's corners pushed about by `by` (m) as leaves would stand, the same wherever two faces meet. */
-function clippedUneven(geometry: Geometry, by: number): Geometry {
-  const { position, normal, uv } = geometry.attributes;
-  const at = new Vec3(), out = new Vec3();
+function uneven(geometry: Geometry, by: number): Geometry {
+  const { position } = geometry.attributes;
+  const at = new Vec3();
   for (let i = 0; i < position.count; i++) {
     at.fromBufferAttribute(position, i);
-    out.fromBufferAttribute(normal, i);
-    // (its picture laid by where it is, on whichever side it faces)
-    const [u, v] = Math.abs(out.y) > 0.7 ? [at.x, at.z] : Math.abs(out.x) > Math.abs(out.z) ? [at.z, at.y] : [at.x, at.y];
-    uv.setXY(i, u / CLIPPED.metres, v / CLIPPED.metres);
     if (at.y < 0.02) continue;
     const wave = (a: number, b: number, c: number): number => Math.sin(at.x * a + at.z * b + at.y * c);
     position.setXYZ(i, at.x + by * wave(5.1, 3.3, 7.7), at.y + by * wave(4.3, 6.1, 1.9), at.z + by * wave(3.7, 5.9, 6.3));
@@ -101,14 +99,17 @@ function clippedUneven(geometry: Geometry, by: number): Geometry {
   return geometry;
 }
 
-/** A length of clipped hedge from (x0, z0) to (x1, z1), standing on the ground, its top a little narrower. */
-export function hedge(x0: number, z0: number, x1: number, z1: number, high: number, thick: number): Geometry {
-  const long = Math.hypot(x1 - x0, z1 - z0);
-  const pitch = high > 1 ? 0.45 : 0.3;
-  const box = shapes.box(long, high, thick, Math.ceil(long / pitch), Math.max(2, Math.ceil(high / pitch)), 2).translate(0, high / 2, 0);
-  const { position } = box.attributes;
-  for (let i = 0; i < position.count; i++) position.setZ(i, position.getZ(i) * (1 - 0.14 * (position.getY(i) / high) ** 2));
-  return clippedUneven(box.rotateY(Math.atan2(-(z1 - z0), x1 - x0)).translate((x0 + x1) / 2, 0, (z0 + z1) / 2), high > 1 ? 0.045 : 0.018);
+/** The same with its picture laid by where each corner is, on whichever side it faces. */
+function clippedUneven(geometry: Geometry, by: number): Geometry {
+  const { position, normal, uv } = geometry.attributes;
+  const at = new Vec3(), out = new Vec3();
+  for (let i = 0; i < position.count; i++) {
+    at.fromBufferAttribute(position, i);
+    out.fromBufferAttribute(normal, i);
+    const [u, v] = Math.abs(out.y) > 0.7 ? [at.x, at.z] : Math.abs(out.x) > Math.abs(out.z) ? [at.z, at.y] : [at.x, at.y];
+    uv.setXY(i, u / CLIPPED.metres, v / CLIPPED.metres);
+  }
+  return uneven(geometry, by);
 }
 
 /** A ring of low hedge round (x, z). */
@@ -116,6 +117,41 @@ export function hedgeRing(x: number, z: number, r: number, high: number, thick: 
   const ring = shapes.lathe([[r - thick / 2, 0], [r - thick * 0.46, high], [r + thick * 0.46, high], [r + thick / 2, 0]]
     .map(([out, y]) => new Vec2(out, y)), 36);
   return clippedUneven(ring.translate(x, 0, z), 0.015);
+}
+
+/** A clipped hedge along `line` on the ground, round to its start again if `closed`: its two faces, its top and its ends. */
+export function hedgeAlong(line: readonly WardSpot[], high: number, thick: number, closed = false): Geometry {
+  const count = line.length;
+  const rows = Array.from({ length: closed ? count + 1 : count }, (_, k) => {
+    const [bx, bz] = line[closed ? (k + count - 1) % count : Math.max(0, k - 1)];
+    const [ax, az] = line[closed ? (k + 1) % count : Math.min(count - 1, k + 1)];
+    const long = Math.hypot(ax - bx, az - bz) || 1;
+    return { x: line[k % count][0], z: line[k % count][1], out: [(az - bz) / long, -(ax - bx) / long] };
+  });
+  const up = Math.max(1, Math.round(high / 0.45)), half = thick / 2, top = half * 0.86;
+  const strip = (across: readonly (readonly [out: number, y: number])[]): Geometry => {
+    const positions: number[] = [], uvs: number[] = [], index: number[] = [];
+    let along = 0;
+    rows.forEach(({ x, z, out }, k) => {
+      if (k) along += Math.hypot(x - rows[k - 1].x, z - rows[k - 1].z);
+      let round = 0;
+      across.forEach(([off, y], i) => {
+        if (i) round += Math.hypot(off - across[i - 1][0], y - across[i - 1][1]);
+        positions.push(x + out[0] * off, y, z + out[1] * off);
+        uvs.push(along / CLIPPED.metres, round / CLIPPED.metres);
+        if (!k || !i) return;
+        const here = k * across.length + i, before = here - across.length;
+        index.push(before - 1, here - 1, before, before, here - 1, here);
+      });
+    });
+    return meshOf(index, positions, positions.map(() => 0), uvs);
+  };
+  const face = (side: number): (readonly [number, number])[] => Array.from({ length: up + 1 }, (_, i) => {
+    const y = side > 0 ? 1 - i / up : i / up;
+    return [side * (half + (top - half) * y * y), y * high] as const;
+  });
+  const parts = [strip(face(-1)), strip([[-top, high], [0, high + 0.02], [top, high]]), strip(face(1))];
+  return mergeGeometries(parts.map((part) => uneven(part, high > 1 ? 0.045 : 0.016).toNonIndexed()))!;
 }
 
 /** A clipped tree in a spiral of balls or a cone, `high` (m), its foot at (x, z). */

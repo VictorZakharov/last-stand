@@ -2,6 +2,7 @@
 // where he is, so what E, a click and his name are on goes with him.
 import { villagerFor, offDuty } from '../chess/villagers';
 import { visiting } from '../world/chessVisit';
+import { castleBodies } from '../world/castle/talking';
 import type { VillageObject } from '../data/village';
 import type { Node } from '../engine/api/index.ts';
 import { G } from '../state';
@@ -9,7 +10,7 @@ import { G } from '../state';
 /** His body as he goes about his work, or none for one who doesn't, or isn't in his room yet. */
 export function walkerOf(him: VillageObject): Node | undefined {
   const room = him.room ? G.arena.rooms?.[him.room] : undefined;
-  return him.id === 'shopCounter' ? room?.odo?.()?.root : him.id === 'keeper' ? room?.keeper?.()?.root : undefined;
+  return him.id === 'shopCounter' ? room?.odo?.()?.root : him.id === 'keeper' ? room?.keeper?.()?.root : castleBodies.get(him.id);
 }
 
 /** the place each is met at while he isn't there to follow (at a game of chess, whose board has E there) */

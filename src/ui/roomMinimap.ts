@@ -216,6 +216,8 @@ function deckBoards(c: CanvasRenderingContext2D, room: RoomId): void {
 /** The walls round room `room`'s scene, one room from its back wall to its front (the wall between its rooms open
  *  from side to side: drawn round each room, the two read as two), the door out in its front wall. */
 function walls(c: CanvasRenderingContext2D, room: RoomId, pixel: number): void {
+  // (a place that reaches past its walls has them in its picture)
+  if (HOUSES[room].bounds) return;
   const { x0, x1, z0, z1 } = sceneBounds(room);
   const outer = new Path2D();
   outer.rect(x0 - WALL, z0 - WALL, x1 - x0 + WALL * 2, z1 - z0 + WALL * 2);

@@ -113,7 +113,7 @@ function speakerOf(id: CastleSpeaker): Speaker {
   const replies = asked.map(([text], k): TalkReply => ({ text, to: `a${k}`, chat: true }));
   const answers = asked.map(([, answer], k) => [`a${k}`, { says: [answer], replies }] as const);
   return {
-    id, name, title, doLabel: 'To do', portrait: id,
+    id, name, title, askLabel: `Ask ${name.split(' ')[0]}`,
     start: () => 'hello',
     nodes: { hello: { says: [first], again: [again], replies }, ...Object.fromEntries(answers) },
   };

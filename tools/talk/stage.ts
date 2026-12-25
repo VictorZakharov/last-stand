@@ -15,6 +15,7 @@ import { drawRust } from '../../src/engine';
 import { PLAIN_GRADE } from '../../src/engine/globals';
 import { leftOut, PIPELINES, releaseHeld } from '../../src/engine/pipelinesAside';
 import { odoTrades } from '../../src/entities/models/merchant';
+import { holdHour } from '../../src/game/clock';
 import { frameTalk, talkCamera } from '../../src/game/talkCam';
 import { G } from '../../src/state';
 import { sendPainted } from '../../src/ui/overlay/atlas';
@@ -29,6 +30,7 @@ import { initUIScale } from '../../src/ui/scale';
 import { lightReply, repliesAt, writeLines, writeReplies, writeSpeaker } from '../../src/ui/screens/talk/talkCard';
 import { TALK } from '../../src/ui/screens/talk/talkSheet';
 import { scholarTalk } from '../../src/world/houses/library';
+import { castleBodies, castleTalk } from '../../src/world/castle/talking';
 import { talkMugs, type TalkMugs } from '../../src/world/talkMugs';
 import { keeperTalk } from '../../src/world/tavernKeeper';
 import type { Room } from '../../src/world/rooms';
@@ -90,13 +92,16 @@ async function boot(): Promise<void> {
   await initRenderer(document.getElementById('game')!, false, G.scene);
   PIPELINES.hold = HELD;
   const id = ASKED.get('room') as RoomId;
+  // (by day: Highwarden's ward and garden have the hour's sky)
+  holdHour(11);
   const { stageRoom } = await load('/tools/lab/headless/stage.mjs');
   room = (await stageRoom(load, id)).room;
-  for (const wait of room.seatFolk?.() ?? []) if (wait) await wait;
+  for (const wait of room.seatFolk?.(true) ?? []) if (wait) await wait;
   const rounds = room.rounds?.();
   if (rounds) rounds.hold = true;
   room.odo?.()?.openShop();
-  G.scene.traverse((light) => { if (light instanceof HemisphereLight) light.intensity *= FULLER; });
+  // (a place out of doors has its sky's light already)
+  if (room.byHour !== 'sky') G.scene.traverse((light) => { if (light instanceof HemisphereLight) light.intensity *= FULLER; });
   // (what a talk asks of the hero, whose stand-in here is never drawn)
   Object.assign(G.player, { show: (on: boolean) => { heroShown = on; }, vel: new Vec3(), walkTo: null, idle: false });
   initUIScale();
@@ -211,6 +216,7 @@ function talks(id: string | null): void {
   scholarTalk.talking = id === 'scholar';
   keeperTalk.talking = id === 'keeper';
   odoTrades(id === 'shopCounter');
+  castleTalk.with = id;
   showId('talk', !!id);
   frameTalk(id ? HOUSE_OBJECTS.find((o) => o.id === id)! : null);
   if (!id) mugs?.away();
@@ -274,8 +280,15 @@ function sendOff(): void {
 function comeBack(id: string): void {
   endLast();
   const him = HOUSE_OBJECTS.find((o) => o.id === id)!;
+  // (one who's met wherever their round has them stays there: the hero comes to them)
+  const roams = castleBodies.has(id);
+  if (roams) {
+    G.player.place(room.group.localToWorld(new Vec3(him.at[0], 0, him.at[1] + BESIDE)), Math.PI);
+    run();
+  }
   const [x, z] = him.stand;
   G.player.place(room.group.localToWorld(new Vec3(x, 0, z)), Math.PI);
+  if (roams) return;
   keeperTalk.toBar = id === 'keeper';
   runTill(() => offHisPlace() < AT_HOME, RETURNS);
   cameBack = offHisPlace() < AT_HOME;
@@ -339,9 +352,19 @@ function faults(touch: boolean): string[] {
 
 export interface Shown { picture: string; faults: string[] }
 
+/** who the last scene talked to, and the frames the camera takes back from it */
+let lastTo = '';
+const GOES_BACK = 70;
+
 async function show(name: string, touch: boolean): Promise<Shown> {
   await booted;
   document.body.classList.toggle('touch', touch);
+  // (one of several in the room was talked to before: that talk ended, and the camera back from it)
+  if (lastTo && lastTo !== SCENES[name].speaker) {
+    talks(null);
+    for (let k = 0; k < GOES_BACK; k++) run();
+  }
+  lastTo = SCENES[name].speaker;
   if (SCENES[name].away) sendOff();
   else comeBack(SCENES[name].speaker);
   // (his talk opened and then written, in the game's order)
