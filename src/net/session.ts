@@ -74,6 +74,7 @@ import { PROTOCOL } from './protocol';
 import { cleanRecord } from '../chess/rating';
 import { placeLife, type LifeMessage } from './placeLife';
 import { setTavernLink } from './tavernLink';
+import { setVillageLink } from './villageLink';
 import { partnerWatches, readWatch, runToWatch, watchingRun, type RunWatch } from './watchJoin';
 import { aiCountOf, heardSide, possessionsLeft, onMobSide, readVersusWelcome, resumePossessions, setVersusNet, sideLeft, versusOn, versusReset, VERSUS, versusRoom, versusSaid,
   versusWelcome } from './versus';
@@ -1982,6 +1983,12 @@ placeLife.setLink({
   send: (m, to) => send('ctl', m, to),
 });
 onMessages(['life'], (m, from) => { if (session.peers.has(from)) placeLife.heard(m as LifeMessage, from); });
+// Outdoor animals use the lowest slot outside and their own 'vl' messages (net/villageLink.ts).
+setVillageLink({
+  send: (m, to) => { if (to.length) send('ctl', m, to); },
+  slot: villageSlot,
+  outdoors: () => [...session.peers.values()].flatMap(({ id, slot, player, inRun, room }) => (player && !inRun && !room && !occupied(id) ? [{ id, slot, player }] : [])),
+});
 setVersusNet({
   key: () => active?.key ?? '',
   self: selfId,
