@@ -188,6 +188,13 @@ const GROVES: readonly [number, number, number][] = ([
   // (the farm's: between the hens and the garden, and by the river past the goats)
   [-39.39,-15.22, 1], [-29.57,-26.95, 1],
 ] as const).map(([x, z, n]) => [...grown([x, z]), n]);
+/** trees set one by one where the village wanted them (x, z, how high, m): round the library, by its low wall, along its
+ *  river side and between the yard's fence and the south tower (from Kenneth's marks on a picture: "add some trees around
+ *  library", "maybe some other parts too"), behind the farmer's house, by the farm's footbridge and at the well */
+const PLANTED: readonly [number, number, number][] = [
+  [-12.1, 11.9, 5.4], [-17.6, 14.7, 7.2], [-20.4, 18.6, 8.4], [4.6, 34.2, 7.6], [7.4, 38.4, 8.6],
+  [-30.5, -30.8, 7.8], [-22.3, -31.4, 7.0], [-29.8, -10.6, 6.6], [16.6, -14.6, 6.4],
+];
 /** the wood round the palisade: how many trees, from how far past it to how far, and how tall (m) */
 const WOOD = { n: 130, near: 2.4, far: 30, low: 9, high: 20 };
 /** the lamp posts flanking the stair's foot (x either side, z: on the grass behind the curbs, as at -7 the square's
@@ -3553,7 +3560,9 @@ function treeSpots(rng: () => number): TreeSpot[] {
     const [x, z] = inVista(tower, [ox, oz]);
     return { x, z, kind: k % VILLAGE_KINDS.length, height, turn: ox + oz, colour: new Color(0.17, 0.36 - (k % 3) * 0.03, 0.09).multiplyScalar(2.1) };
   }));
-  return [...grown, ...own];
+  const planted = PLANTED.map(([x, z, height], k): TreeSpot =>
+    ({ x, z, kind: k % VILLAGE_KINDS.length, height, turn: k * 2.4, colour: new Color(0.15 + (k % 4) * 0.02, 0.33 + (k % 3) * 0.03, 0.08).multiplyScalar(2.1) }));
+  return [...grown, ...own, ...planted];
 }
 
 /** The trees, a pair of instanced meshes a kind (bark, leaves), each culled tree by tree; each in the village is an

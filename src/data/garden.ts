@@ -18,6 +18,6 @@ export const BEDS: readonly Bed[] = [
   { x: -3.7, z: 1.55, long: 1.9, deep: 1.7, crop: 'beans' },
   { x: -1.0, z: 1.55, long: 1.9, deep: 1.7, crop: 'pumpkins' },
 ];
-/** The greenhouse: its middle, half its length (along x, its door in the end toward the beds) and depth, its stone sides'
+/** The growing house (stone, oak and boarded hatches: glass was a cathedral's): its middle, half its length (along x, its door in the end toward the beds) and depth, its stone sides'
  *  height, its eaves and its ridge (m), and half its doorway. */
 export const SHED = { x: 3.05, z: 0, halfX: 1.75, halfZ: 1.45, sill: 0.8, eaves: 2.0, ridge: 3.2, door: 0.55 };
