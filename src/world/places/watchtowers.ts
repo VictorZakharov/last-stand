@@ -8,8 +8,9 @@ import { boxWithUV } from '../propKit';
 import { hullOf } from '../hull';
 import { Blocks, hungLantern, layTiles, tinted, type HouseMats } from '../houseKit';
 import { cask } from '../yardKit';
-import { TOWER, TOWERS, WATCH_LAMP, inTower, ladderAt, type Tower } from '../../data/watchtowers';
+import { TOWER, TOWERS, WATCH_LAMP, aboard, inTower, ladderAt, type Tower } from '../../data/watchtowers';
 import type { PlaceKit } from '../placeKit';
+import { STANDS_FREE } from '../wall';
 import { watchCloth } from '../../entities/models/watchCrest';
 
 const OAK = 0x7a5a3c, OAK_DARK = 0x5d432c, BOARD = 0x94724c, ROPE = 0xb79c6a, SHINGLES = [0x6b5a48, 0x5e4e3e, 0x77644f, 0x54473a];
@@ -191,6 +192,11 @@ function keepOff({ wall }: PlaceKit, tower: Tower): void {
     const at = new Mat4().makeRotationY(side * Math.PI / 2).multiply(new Mat4().makeTranslation(0, 1.1, half - KEEP / 2 + 0.02));
     wall.addGeometry(slab.geometry, at.premultiply(turned), false, 'keep', slab.planes, 'watchtower');
   }
+  // (its platform hides who walks past under it from above, at the windmill's door most of all: it thins for him as what
+  // stands free does; up on a tower himself, nothing of one is before him)
+  const deck = hullOf(boxWithUV(half * 2, 0.75, half * 2));
+  wall.addGeometry(deck.geometry, new Mat4().makeTranslation(0, TOWER.top + 0.1, 0).premultiply(turned), false, 'beyond', deck.planes, STANDS_FREE,
+    undefined, () => aboard.tower !== null);
 }
 
 /** what's stood in the village once it's built behind the lobby: the archers' still copies (game/watchtowers.ts), the

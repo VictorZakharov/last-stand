@@ -561,7 +561,8 @@ export function updateAnimals(dt: number): void {
   seeFarCopies(G.camera.position);
   // (each of them, however far: one never told stayed at its whole sculpt across the village)
   for (const { beast, x, z } of roaming) beast.seenFrom(Math.hypot(G.camera.position.x - x, G.camera.position.y, G.camera.position.z - z));
-  if (heldHome) return;
+  // (nor on a frame no time went by in, a game held still: how fast a hero goes is told by it)
+  if (heldHome || !(dt > 0)) return;
   leading = leadsVillage();
   lookAtHeroes(dt);
   const t = villageClock(), near = roaming.filter((a) => { const h = nearest(a); return Math.hypot(h.x - a.x, h.z - a.z) < SEEN; });

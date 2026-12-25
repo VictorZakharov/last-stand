@@ -2221,7 +2221,8 @@ function buildPalisade(scene: Node, wall: Wall, M: Mats, rng: () => number): voi
     const y = logFoot(p.x, p.z);
     m.compose(at.set(p.x, y, p.z), q, s.set(1, h, 1));
     logs.setMatrixAt(i, m);
-    m.compose(at.set(p.x, y + h, p.z), q, s.set(1, 1, 1));
+    // (at the top of the log as it leans: straight over its foot, a tip stood half off it)
+    m.compose(at.set(0, h, 0).applyQuaternion(q).add(p).setY(at.y + y - p.y), q, s.set(1, 1, 1));
     tips.setMatrixAt(i, m);
   }
   wall.add(logs, false, 'wall', 'ray');
