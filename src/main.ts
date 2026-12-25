@@ -128,6 +128,7 @@ import { initSaves, savesOpen, savesBack, openSaves, refreshSaves } from './ui/s
 import { askConflicts, renderCloudBar, showGoogleLanding } from './ui/cloudSaves';
 import { googleLanding, initCloud } from './loot/cloud';
 import { onHeroWrittenElsewhere } from './loot/heroElsewhere';
+import { seededFirstVisit } from './game/pr1333Tour'; // PR 1333
 import { readyTourAhead, startTour, tourAllowed, tourFrame, tourIfPending, tourKeys, tourOn, tourOnFirstVisit } from './game/tour';
 import { enterPhoto, initPhoto, photoAllowed, photoFrame, photoKeys, photoOn } from './ui/photo';
 import { landscapeOnly } from './ui/landscape';
@@ -262,7 +263,7 @@ async function boot() {
   // first, and the heroes' hands sculpted: started before anything waits, as nothing they make
   // waits on the page
   const selected = savedClass();
-  const returning = hasSavedClass();
+  const returning = hasSavedClass() && !seededFirstVisit();
   const textures = preloadTextures(!returning);
   // (coarse at Very low's detail: a hand is 12,500 triangles otherwise, whatever the level)
   const detail = heroDetailAtBoot();
@@ -513,7 +514,7 @@ async function boot() {
   const introBiome = developer && !invitedRoom() ? previewIntro() : null;
 
   await loadingStep('Conjuring spells');
-  const firstVisit = !introBiome && !hasSavedClass();
+  const firstVisit = !introBiome && (!hasSavedClass() || seededFirstVisit()); // PR 1333
   enterMenu(false, firstVisit);
   await painted();
   initTraining(firstVisit);
@@ -2150,7 +2151,7 @@ function frame(timestamp: number, prepareOnExit: boolean): void {
   if (revealed) photoFrame(Math.min(rawDt, 0.1));
   // (the village tour's camera, flown by the browser's clock too; a tester's `?tour=1` starts it once the village is up)
   if (revealed) {
-    if (heroSelectOpen()) readyTourAhead(Math.min(rawDt, 0.1));
+    if (heroSelectOpen()) readyTourAhead();
     tourIfPending(false);
     tourFrame(Math.min(rawDt, 0.1));
   }
