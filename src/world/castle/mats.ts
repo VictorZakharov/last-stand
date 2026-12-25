@@ -44,6 +44,8 @@ export function castleMats() {
     earth: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.9), color: toned('soil', 0x7f6a4c) }),
     sand: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.35), color: toned('soil', 0xb99c6c) }),
     grass: new LitMaterial({ ...pbrMaterialMaps(soil(), 60, 0.8), color: toned('soil', 0x5c7a3c) }),
+    lawn: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.7), color: toned('soil', 0x6b9140) }),
+    gravel: new LitMaterial({ ...pbrMaterialMaps(soil(), 1, 0.5), color: toned('soil', 0xcdbb95) }),
     /** the keep's floors: great slabs, and boards in the rooms off its hall */
     flags: new LitMaterial({ ...pbrMaterialMaps(ashlar(33, 2, 2), 1, 0.7), color: toned('bigAshlar', 0x6e675c), roughness: 0.8 }),
     floor: new LitMaterial({ ...pbrMaterialMaps(boards(), 1, 0.8), color: toned('boards', 0x6b4a2e) }),

@@ -33,6 +33,7 @@ import { joinParts, seatWoods } from './stool';
 import { drawRows, extentOfRows, type Prop } from './propRows';
 import { bannerGeo, CRYPT_ENV } from './cryptKit';
 import { boxWithUV, staticShadow, type Updater } from './propKit';
+import type { SunBox } from './arenaRig';
 import type { BiomeLook } from './props';
 import { mergeStill } from './stillMerge';
 import { Wall } from './wall';
@@ -83,6 +84,9 @@ export interface Room {
   /** its look follows the hour while it's shown, read again each frame: under the open `sky`, graded and shadowed as
    *  the village is, or through its `windows` */
   byHour?: 'sky' | 'windows';
+  /** where the sun's shadow box is laid (its middle, and how far it reaches), if not round the place's own middle as
+   *  far as the arena's (`MOON.reach`, world/arenaRig.ts): a place that reaches further one way */
+  sun?: SunBox;
   wall: Wall;
   obstacles: Obstacle[];
   relief: Relief;

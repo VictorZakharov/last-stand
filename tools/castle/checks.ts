@@ -4,7 +4,8 @@
 // fault put in on purpose, which it must find, or its clean word says nothing.
 import { Mat4, Mesh, Node, Vec3, type InstancedMesh, type Material, type PointLight } from '../../src/engine/api/index.ts';
 import { HERO_RADIUS } from '../../src/data/balance';
-import { ARRIVE, CASTLE_FOLK, KEEP_DOOR, WARD, WAY_BACK, type CastleFolk } from '../../src/data/castle';
+import { ARRIVE, CASTLE_FOLK, KEEP_DOOR, WAY_BACK, type CastleFolk } from '../../src/data/castle';
+import { BEDS, byFountain, GARDEN, GARDEN_FOLK } from '../../src/data/castleGarden';
 import { INSIDE, KEEP_FOLK, UPPER } from '../../src/data/castleKeep';
 import { HOUSE as KEEP } from '../../src/data/houses/castleKeep';
 import { G } from '../../src/state';
@@ -185,7 +186,15 @@ function walkFloor(room: Room, parts: readonly Part[], inside: boolean, up: bool
   // (in the arch he's away to the village)
   const { x: ax, z: az } = WAY_BACK;
   if (!inside) past.push([{ x: ax, z: az - 1.4 }, { x: ax, z: az + 1.4 }, { x: ax + 0.1, z: az }]);
-  const half = inside ? { x: INSIDE.x + 0.5, z: INSIDE.z + 0.5 } : { x: WARD.half + 0.5, z: WARD.half + 0.5 };
+  const half = inside ? { x: INSIDE.x + 0.5, z: INSIDE.z + 0.5 } : { x: GARDEN.x1 + 0.5, z: GARDEN.z1 + 0.5 };
+  // (nobody walks among a bed's flowers, nor is asked to)
+  if (!inside) {
+    for (const { east, south, half: [w, d] } of BEDS) {
+      const [bx, bz] = byFountain(east, south);
+      const [a, b, c, e] = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([dx, dz]) => ({ x: bx + dx, z: bz + dz }));
+      past.push([a, b, c], [a, c, e]);
+    }
+  }
   if (up) past.push(...holes(half));
   const start = up ? { x: 4.9, z: 4 } : inside ? { x: 0, z: 10.2 } : { x: ARRIVE.x, z: ARRIVE.z };
   const walked = walkOver({
@@ -211,7 +220,7 @@ function walkFloor(room: Room, parts: readonly Part[], inside: boolean, up: bool
     }
     return { lines, floor: [walked.open, walked.reached] };
   }
-  const folk: readonly CastleFolk[] = inside ? KEEP_FOLK : CASTLE_FOLK;
+  const folk: readonly CastleFolk[] = inside ? KEEP_FOLK : [...CASTLE_FOLK, ...GARDEN_FOLK];
   for (const { name, round } of folk) {
     for (const { at: [x, z] } of round) {
       if (!walked.comesTo({ x, z }, TALK)) lines.push(`out of reach: ${name} at ${x}, ${z}`);

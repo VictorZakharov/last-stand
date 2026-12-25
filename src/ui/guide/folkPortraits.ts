@@ -50,6 +50,7 @@ export const FOLK: Record<FolkId, Folk> = {
   castellan: ofTheCastle('castellan'),
   chronicler: ofTheCastle('chronicler'),
   falconer: ofTheCastle('falconer'),
+  gardener: ofTheCastle('gardener'),
   gateSergeant: ofTheCastle('gateSergeant'),
   housekeeper: ofTheCastle('housekeeper'),
   quartermaster: ofTheCastle('quartermaster'),

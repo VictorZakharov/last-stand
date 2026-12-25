@@ -2,7 +2,7 @@
 // (`tools/lab/headless/stage.mjs`) stages a room as the arena does with no village built: the shared sky and moon,
 // a room's still shadows baked, its casters trimmed and its still parts merged, and a look's colours set.
 import {
-  DirectionalLight, Fog, HemisphereLight, type Color, type OrthoCamera, type World,
+  DirectionalLight, Fog, HemisphereLight, Vec3, type Color, type OrthoCamera, type World,
 } from '../engine/api/index.ts';
 import { setAdaptScale } from '../core/renderer';
 import { trimShadowCasters } from './culling';
@@ -11,6 +11,26 @@ import { mergeRoom, type Room } from './rooms';
 
 /** The moon's shadow: its map's size, the box it draws round the middle (m) and its biases. */
 const MOON = { mapSize: 4096, reach: 34, near: 1, far: 90, bias: -0.0004, normalBias: 0.03 };
+
+/** Where the sun's shadows are drawn: round (x, z), as far as `reach` (m). */
+export interface SunBox { x: number; z: number; reach: number }
+
+/** The sun (the moon) moved, from where its look has it about the middle, to light the box `sun` as it did that one. */
+export function aimSun(moon: DirectionalLight, sun: SunBox | undefined): void {
+  const { x, z, reach } = sun ?? { x: 0, z: 0, reach: MOON.reach };
+  moon.target.position.set(x, 0, z);
+  moon.position.x += x;
+  moon.position.z += z;
+  if (moon.shadow.viewOrigin) {
+    moon.shadow.viewOrigin.x += x;
+    moon.shadow.viewOrigin.z += z;
+  }
+  const box = moon.shadow.camera;
+  if (box.right === reach) return;
+  box.left = box.bottom = -reach;
+  box.right = box.top = reach;
+  box.updateProjectionMatrix();
+}
 
 /** The lights every place shares: the sky's two halves, the shadow-casting moon and the fog. */
 export interface ArenaLights {
@@ -43,10 +63,13 @@ export function arenaLights(scene: World): ArenaLights {
 }
 
 /** The moon's shadow camera as it's placed for a biome's `look` (the box it draws round the middle). */
-export function shadowCameraFor(moon: DirectionalLight, look: BiomeLook): OrthoCamera {
+export function shadowCameraFor(moon: DirectionalLight, look: BiomeLook, sun?: SunBox): OrthoCamera {
   const camera = moon.shadow.camera.clone();
-  camera.position.set(...look.moon.pos);
-  camera.lookAt(moon.target.position);
+  const { x, z, reach } = sun ?? { x: 0, z: 0, reach: MOON.reach };
+  camera.left = camera.bottom = -reach;
+  camera.right = camera.top = reach;
+  camera.position.set(look.moon.pos[0] + x, look.moon.pos[1], look.moon.pos[2] + z);
+  camera.lookAt(new Vec3(x, 0, z));
   camera.updateProjectionMatrix();
   return camera;
 }
@@ -59,7 +82,7 @@ export function* readyRoom(room: Room, moon: DirectionalLight): Generator<undefi
   yield;
   if (!done) bakeStaticShadows(room.group, true);
   yield;
-  trimShadowCasters(room.group, shadowCameraFor(moon, room.look));
+  trimShadowCasters(room.group, shadowCameraFor(moon, room.look, room.sun));
   yield;
   if (!done) mergeRoom(room.group);
   yield;

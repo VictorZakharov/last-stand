@@ -12,7 +12,7 @@ import { preloadHands } from '../../src/entities/models/hands';
 import { particles } from '../../src/fx/particles';
 import { holdHour, hourNow } from '../../src/game/clock';
 import { G } from '../../src/state';
-import { arenaLights, readyRoom, setLookColours } from '../../src/world/arenaRig';
+import { aimSun, arenaLights, readyRoom, setLookColours } from '../../src/world/arenaRig';
 import { buildKeep } from '../../src/world/castle/keepRoom';
 import { buildCastle } from '../../src/world/castle/room';
 import { castleTalk } from '../../src/world/castle/talking';
@@ -159,6 +159,7 @@ async function ready({ hour = 10, at = 2, hero, talk }: Asked): Promise<void> {
   const look = room.look;
   G.scene.environment = envMap(null, look.env);
   setLookColours(lights, look);
+  aimSun(lights.moon, room.sun);
   if (hero) Object.assign(G.player.pos, { x: hero[0], z: hero[1] });
   castleTalk.with = talk ?? null;
   if (at > ran) run(at - ran);

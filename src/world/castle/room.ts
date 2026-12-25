@@ -5,7 +5,9 @@
 // the whole ward. Built on the page, not in a worker.
 import { Maths, Node, PointLight, Vec3 } from '../../engine/api/index.ts';
 import { WARD, WAY_BACK } from '../../data/castle';
+import { GARDEN } from '../../data/castleGarden';
 import { hourNow } from '../../game/clock';
+import { G } from '../../state';
 import type { Obstacle } from '../../types';
 import type { BiomeLook } from '../props';
 import type { Updater } from '../propKit';
@@ -16,6 +18,7 @@ import { buildHourSky } from '../villageSky';
 import { lookAt, VILLAGE_ENV } from '../villageLook';
 import { Wall } from '../wall';
 import { archObstacles, buildArch } from './arch';
+import { buildGarden } from './garden';
 import { castleLife } from './life';
 import { castleMats } from './mats';
 import { buildWard, SIDES, type Side } from './ward';
@@ -27,8 +30,14 @@ const ARCH_LIGHT = { color: 0x6fa0ff, intensity: 7, reach: 6 };
 const GLOW = { day: 0.12, night: 1.1 };
 /** how far past the walls' outer faces the eye must stand for a side to be cut away (m) */
 const CUT_PAST = -0.4;
+/** where he is with no hero in the game (the studio) */
+const NOWHERE = { x: 0, z: 0 };
 /** how far out what bounds the floor may be (m: the corners' towers) */
-const BOUND = Math.hypot(WARD.half + 4, WARD.half + 4);
+const BOUND = Math.hypot(GARDEN.x1 + 3, GARDEN.z1 + 3);
+/** the sun's shadows drawn over the ward and the garden both */
+const SUN = { x: 13, z: 1, reach: 40 };
+/** how far past the east wall's middle he's in the garden (m), and how many of the ward's lamps' lights go with him */
+const OUT = WARD.half + WARD.thick / 2, LIT_THERE = 4;
 
 /** Highwarden built into `group`. */
 export function* buildCastle(group: Node): Generator<void, Room, undefined> {
@@ -48,14 +57,17 @@ export function* buildCastle(group: Node): Generator<void, Room, undefined> {
   archLight.position.set(WAY_BACK.x + 1.3, 2.3, WAY_BACK.z);
   group.add(archLight);
   yield;
+  const garden = yield* buildGarden({ group, mats, obstacles, updaters }, ward);
+  yield;
   // (each side merged apart from the rest, so it's left out alone; its shadow is the baked caster's, cut away or not)
   for (const node of [...Object.values(ward.sides), ...ward.corners.map((corner) => corner.node)]) {
     node.userData.mergeApart = true;
   }
   const wall = new Wall('village', BOUND);
-  for (const { geometry, at, name, stands } of ward.solids) {
-    const hull = stands ? hullOf(geometry) : null;
-    wall.addGeometry(hull?.geometry ?? geometry, at, false, 'wall', hull?.planes, name);
+  // (each stood round by its outline: there's floor on both sides of the east wall)
+  for (const { geometry, at, name } of ward.solids) {
+    const hull = hullOf(geometry);
+    wall.addGeometry(hull.geometry, at, false, 'wall', hull.planes, name);
   }
   wall.seal();
   const sky = buildHourSky();
@@ -73,10 +85,24 @@ export function* buildCastle(group: Node): Generator<void, Room, undefined> {
     life.showWalls(shown);
   };
   const cutNow = (): Side[] => SIDES.filter((side) => !shown[side]);
-  const eyeOutside = (eye: Vec3): Record<Side, boolean> => ({
-    north: -eye.z > WARD.half - CUT_PAST, south: eye.z > WARD.half - CUT_PAST,
-    west: -eye.x > WARD.half - CUT_PAST, east: eye.x > WARD.half - CUT_PAST,
-  });
+  /** The sides between the eye and him: in the garden, the east wall alone can be. */
+  const eyeOutside = (eye: Vec3): Record<Side, boolean> => {
+    const edge = WARD.half - CUT_PAST;
+    if (inGarden()) return { north: false, south: false, west: false, east: eye.x < edge };
+    return { north: -eye.z > edge, south: eye.z > edge, west: -eye.x > edge, east: eye.x > edge };
+  };
+  const inGarden = (): boolean => !!G.player && G.player.pos.x > OUT;
+  const homes = lamps.map((lamp) => lamp.position.clone());
+  let lampsOut = false;
+  /** The ward's lamps' lights out by the garden's lanterns while he's there: a place has ten lights, all the ward's. */
+  const lightGarden = (out: boolean): void => {
+    if (out === lampsOut) return;
+    lampsOut = out;
+    lamps.forEach((lamp, k) => {
+      lamp.position.copy(out && k < LIT_THERE ? garden.lanterns[k] : homes[k]);
+      lamp.updateMatrixWorld(true);
+    });
+  };
   /** the look at the hour it's asked for: read as the ward is shown (arena.ts' `showRoom`) */
   const lookNow = (): BiomeLook => {
     const hour = hourNow();
@@ -84,6 +110,7 @@ export function* buildCastle(group: Node): Generator<void, Room, undefined> {
     sky.set(hour, look);
     const night = 1 - Maths.smoothstep(sunHeight(hour), 0.01, 0.46);
     mats.window.emissiveIntensity = Maths.lerp(GLOW.day, GLOW.night, night);
+    garden.hour(1 - night);
     for (const lamp of lamps) lamp.intensity = LAMP.intensity * Maths.lerp(GLOW.day, 1, night);
     return look;
   };
@@ -91,10 +118,13 @@ export function* buildCastle(group: Node): Generator<void, Room, undefined> {
     id: 'castle', group, wall, obstacles, seats: [],
     get look() { return lookNow(); },
     byHour: 'sky',
+    sun: SUN,
     relief: { half: 1, cell: 1, n: 3, heights: new Float32Array(9), dais: false },
     update(dt, t) {
       for (const update of updaters) update(dt, t);
       life.update(dt, t);
+      lightGarden(inGarden());
+      garden.butterflies.update(dt, t, G.player?.pos ?? NOWHERE);
     },
     cutAway(eye) {
       const outside = eyeOutside(eye);
