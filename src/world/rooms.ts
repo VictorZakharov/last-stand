@@ -40,6 +40,7 @@ import type { BiomeLook } from './props';
 import { mergeStillSteps } from './stillMerge';
 import { Wall } from './wall';
 import { buildDoor, type Door } from './door';
+import { bendWall, chordAt, roundAt, roundSheet } from './roundRoom';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
 import { glowingDoor } from './doorGlow';
 import { SHOP_LEAF } from './shopLeaf';
@@ -513,13 +514,14 @@ function plasterMap(geometry: Geometry, x: number, y: number, z: number): void {
  *  windows either side of it), the ceiling's planks on beams. Each wall and the ceiling in a group of its own (the
  *  cut away's), each added to the room's wall. */
 function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 'door'> {
-  const [hx, hz] = HOUSES[id].half, high = HOUSES[id].high;
+  const [hx, hz] = HOUSES[id].half, high = HOUSES[id].high, { round } = HOUSES[id];
   // (a room one with another runs its floor on to the middle of the walls between them, its boards laid from the
   // scene's frame, so the two floors are one: a sill board across the gap read as the wall's line)
   const opensBack = !!roomBehind(id), opensFront = !!HOUSES[id].within;
   const past = { back: opensBack ? WALL_THICK : 0.1, front: opensFront ? WALL_THICK : 0.1 };
   const plane = shapes.plane(hx * 2 + 0.2, hz * 2 + past.back + past.front, Math.ceil(hx * 16), Math.ceil(hz * 16)).rotateX(-Math.PI / 2)
     .translate(0, 0, (past.front - past.back) / 2);
+  if (round) roundSheet(plane, hx + 0.12);
   const floor = new Mesh(plane, M.floor);
   floor.userData.roomSurface = true;
   const uv = floor.geometry.attributes.uv;
@@ -557,8 +559,9 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
     // (the back and front walls run past the corners; the side walls stop at their faces, and what runs along a side
     // wall stops short of the front's and the back's by its own depth: run into the corner, the two walls' tops, rails,
     // skirtings and plates lay in one plane there and flickered from above)
-    const across = i >= 2, t = WALL_THICK, L = across ? w.length : w.length + t * 2;
-    const short = (depth: number): number => (across ? depth : 0);
+    // (a round room's have no corners: each ends where the next begins)
+    const across = i >= 2, t = WALL_THICK, L = across || round ? w.length : w.length + t * 2;
+    const short = (depth: number): number => (across && !round ? depth : 0);
     // the plaster's body behind, in pieces round the door and windows
     // (between a room and the room within it, an opening the room's whole width, the two one room: `OPENING`)
     const inner = w.door && (i === 0 || (i === 1 && !!HOUSES[id].within));
@@ -573,7 +576,7 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
       ...w.windows].sort((a, b) => a.x - b.x);
     // (each piece's texture mapped from where it stands on the wall, the walls in turn round the room: each piece
     // began its own once, and every edge round the openings showed as a hard band up the wall, from the owner, #1076)
-    const along = [hx, 3 * hx + 2 * hz, 4 * hx + 3 * hz, 2 * hx + hz][i];
+    const along = round ? [0.5, 2.5, 3.5, 1.5][i] * w.length : [hx, 3 * hx + 2 * hz, 4 * hx + 3 * hz, 2 * hx + hz][i];
     const piece = (w: number, h: number, x: number, y: number): void => plaster(side, M, w, h, x, y, along);
     // (a column between each two of the openings' edges, filled round whichever openings it crosses: one opening over
     // another, an upper floor's window over the door, was two pieces of plaster in one plane)
@@ -613,7 +616,7 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
       for (let x = a + 0.35; x < b - 0.2; x += 0.7) box(side, 0.06, topAt(x) - 0.12, 0.03, x, 0.12, 0.055, M.timber);
     }
     // posts and a plate under the ceiling
-    for (const x of [-w.length / 2 + 0.1, w.length / 2 - 0.1, ...(w.length > 8 ? [-w.length / 4, w.length / 4] : [])]) {
+    for (const x of round ? [-w.length / 2 + 0.1] : [-w.length / 2 + 0.1, w.length / 2 - 0.1, ...(w.length > 8 ? [-w.length / 4, w.length / 4] : [])]) {
       if (holes.some((h) => Math.abs(h.x - x) < h.half + 0.2)) continue;
       // (up to the plate, not through it: their tops lay in one plane with the plate's, seen from above)
       box(side, 0.2, high - 0.2, 0.12, x, 0, 0.06, M.timber);
@@ -638,6 +641,7 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
       // (Odo's swings as his swords are carried in: world/shopDoor.ts `swingRoomDoor`)
       if (id === 'merchant' && door.leaf) { door.leaf.name = SHOP_LEAF; door.leaf.traverse((o) => { o.userData.noMerge = true; }); }
       side.add(door.group);
+      if (round) { door.group.userData.straight = true; door.group.position.z += 0.075; }
       glowingDoor(`${id}Out`, M.doorLeaf, M.doorIron);
     }
     for (const { x, low, high: head, half, pointed, lights = 2 } of w.windows) {
@@ -659,8 +663,10 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
     }
     // (a wall between two rooms stops the camera alone: bodies are kept off it beside its doorway by the scene's
     // keep-offs, and the scene's wall is bounded by its outer walls, reckoned from its middle, houseScene.ts)
+    if (round) bendWall(side, hx);
     wall.add(side, false, inner ? 'beyond' : 'wall');
-    sides.push({ group: side, outside: w.outside, opening: inner });
+    const { axis, way } = w.outside;
+    sides.push({ group: side, outside: round ? (eye) => eye[axis] * way > hx * 0.72 && Math.hypot(eye.x, eye.z) > hx + OUTSIDE : w.outside, opening: inner });
   }
   if (!door) throw new Error(`room ${id} has no door`);
   // the ceiling: planks over beams across the room, a ridge beam along it

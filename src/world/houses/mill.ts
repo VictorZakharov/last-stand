@@ -3,16 +3,17 @@
 // wheel lower on the shaft turns the little gear on the runner stone's spindle, some eight times the sails' own pace;
 // grain runs from the hopper into the stones and meal down a spout into its bin. Built of the rooms' kit (world/rooms.ts)
 // and the houses' coloured grain (world/houseKit.ts), each turning part one mesh. Found by world/houses.ts.
-import { Color, LitMaterial, Mat4, Mesh, Node, PointLight, Vec2, mergeGeometries, type Geometry } from '../../engine/api/index.ts';
+import { Color, LitMaterial, Mat4, Mesh, Node, PointLight, Vec2, Vec3, mergeGeometries, type Geometry } from '../../engine/api/index.ts';
 import * as shapes from '../../engine/api/shapes/index.ts';
 import { HOUSES, type RoomId } from '../../data/houses';
 import { SAILS } from '../../data/windmill';
-import { grunge, pbrMaterialMaps } from '../../core/textures';
+import { grunge, pbrMaterialMaps, wood } from '../../core/textures';
 import { mulberry } from '../../util';
 import { BOARDS, boarded, sagging, slatted } from '../farmKit';
 import { Blocks, shaded, tinted, type HouseMats } from '../houseKit';
-import { staticShadow } from '../propKit';
-import { begin, box, CANDLE, candle, drum, keepApart, lantern, LANTERN, onWall, built, type Built } from '../rooms';
+import { boxWithUV, staticShadow } from '../propKit';
+import { begin, box, CANDLE, candle, drum, keepApart, lantern, LANTERN, built, type Built, type WallSide } from '../rooms';
+import { chordAt, onRound, roundAt } from '../roundRoom';
 import { piece, standing } from '../solids';
 import { cask } from '../yardKit';
 
@@ -44,13 +45,21 @@ function faceted(g: Geometry): Geometry {
   return flat;
 }
 
-/** Pieces of one turning part, laid round its own axis (+y) and drawn as one. */
+/** `g` turned about its own +y, the wood's grain running up it. */
+function upGrain(g: Geometry, r: number, high: number): Geometry {
+  const { uv } = g.attributes;
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * Math.PI * 2 * r * 0.5, uv.getY(k) * high * 0.5);
+  return g;
+}
+const sawn = (w: number, h: number, d: number): Geometry => boxWithUV(w, h, d, 0.5, true);
+
+/** Pieces of one turning part, laid round its own axis (+y), its wood drawn as one and its stone and iron as another. */
 class Turned {
-  private readonly parts: Geometry[] = [];
+  private readonly parts: Record<'wood' | 'other', Geometry[]> = { wood: [], other: [] };
   private readonly at = new Mat4();
-  add(g: Geometry, tone: Parameters<typeof tinted>[1], x = 0, y = 0, z = 0, turn = 0): void {
+  add(g: Geometry, tone: Parameters<typeof tinted>[1], x = 0, y = 0, z = 0, turn = 0, of: 'wood' | 'other' = 'wood'): void {
     this.at.makeRotationY(turn);
-    this.parts.push(tinted(g.translate(x, y, z).applyMatrix4(this.at), tone));
+    this.parts[of].push(tinted(g.translate(x, y, z).applyMatrix4(this.at), tone));
   }
   /** A cogged wheel round the axis at `y`: rim, `arms` across it, cogs out of its edge, or up off its face (`crown`, m). */
   wheel(y: number, r: number, cogs: number, thick: number, arms: number, crown = 0): void {
@@ -58,27 +67,35 @@ class Turned {
     const ring: [number, number][] = [[rim - deep, -thick / 2], [rim, -thick / 2], [rim, thick / 2], [rim - deep, thick / 2], [rim - deep, -thick / 2]];
     // (felloes: six lengths of oak, their joints seen)
     for (let k = 0; k < 6; k++) {
-      this.add(faceted(shapes.lathe(ring.map(([x, up]) => new Vec2(x, up)), 7, k * Math.PI / 3 + 0.01, Math.PI / 3 - 0.02)), new Color(OAK).multiplyScalar(0.9 + (k % 3) * 0.08).getHex(), 0, y);
+      const felloe = shapes.lathe(ring.map(([x, up]) => new Vec2(x, up)), 7, k * Math.PI / 3 + 0.01, Math.PI / 3 - 0.02), { uv } = felloe.attributes;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) * 0.4 + k * 0.17, uv.getX(i) * rim * 0.52);
+      this.add(faceted(felloe), new Color(OAK).multiplyScalar(0.9 + (k % 3) * 0.08).getHex(), 0, y);
     }
-    for (let k = 0; k < arms; k++) this.add(shapes.box(rim * 2 - deep, thick * 0.72, 0.11), k % 2 ? DARK : 0x6a4c30, 0, y + (k - (arms - 1) / 2) * 0.004, 0, k * Math.PI / arms);
+    for (let k = 0; k < arms; k++) this.add(sawn(rim * 2 - deep, thick * 0.72, 0.11), k % 2 ? DARK : 0x6a4c30, 0, y + (k - (arms - 1) / 2) * 0.004, 0, k * Math.PI / arms);
     for (let k = 0; k < cogs; k++) {
-      if (crown) this.add(shapes.box(pitch * r * 0.46, crown, 0.09), PALE, 0, y + thick / 2 + crown / 2 - 0.01, r - 0.09, k * pitch);
-      else this.add(shapes.box(pitch * r * 0.46, thick * 0.8, cog + 0.03), PALE, 0, y, rim + cog / 2 - 0.015, k * pitch);
+      if (crown) this.add(sawn(pitch * r * 0.46, crown, 0.09), PALE, 0, y + thick / 2 + crown / 2 - 0.01, r - 0.09, k * pitch);
+      else this.add(sawn(pitch * r * 0.46, thick * 0.8, cog + 0.03), PALE, 0, y, rim + cog / 2 - 0.015, k * pitch);
     }
   }
   /** A lantern gear: staves between two discs. */
   staved(y: number, r: number, staves: number, high: number): void {
     for (const s of [-1, 1]) this.add(shapes.cylinder(r, r, 0.05, 24), DARK, 0, y + s * high / 2);
-    for (let k = 0; k < staves; k++) this.add(shapes.cylinder(0.028, 0.028, high, 7), PALE, 0, y, r - 0.045, k * Math.PI * 2 / staves);
+    for (let k = 0; k < staves; k++) this.add(upGrain(shapes.cylinder(0.028, 0.028, high, 7), 0.028, high), PALE, 0, y, r - 0.045, k * Math.PI * 2 / staves);
   }
   post(from: number, to: number, r: number, sides: number, bands: readonly number[]): void {
-    this.add(shapes.cylinder(r, r, to - from, sides), (x, y, z, into) => into.set(OAK).multiplyScalar(0.82 + 0.16 * Math.sin(Math.atan2(x, z) * 11 + y * 2)), 0, (from + to) / 2);
-    for (const y of bands) this.add(shapes.cylinder(r + 0.012, r + 0.012, 0.055, sides * 2), IRON, 0, y);
+    this.add(upGrain(shapes.cylinder(r, r, to - from, sides), r, to - from), OAK, 0, (from + to) / 2);
+    for (const y of bands) this.add(shapes.cylinder(r + 0.012, r + 0.012, 0.055, sides * 2), IRON, 0, y, 0, 0, 'other');
   }
-  mesh(material: LitMaterial, name: string): Mesh {
-    const mesh = new Mesh(mergeGeometries(this.parts), material);
+  mesh({ wood, other }: { wood: LitMaterial; other: LitMaterial }, name: string): Mesh {
+    const mesh = new Mesh(mergeGeometries(this.parts.wood), wood);
     mesh.name = name;
     mesh.receiveShadow = true;
+    if (this.parts.other.length) {
+      const rest = new Mesh(mergeGeometries(this.parts.other), other);
+      rest.name = `${name}'s iron and stone`;
+      rest.receiveShadow = true;
+      mesh.add(rest);
+    }
     keepApart(mesh);
     return mesh;
   }
@@ -87,8 +104,10 @@ class Turned {
 /** The windmill's room: its works, turned by an updater of the room's own, and the miller's things round its walls. */
 export function* build(group: Node): Generator<void, Built, undefined> {
   const id: RoomId = 'mill', b = begin(id, group, 1187), { g, M, obstacles, updaters } = b;
-  const [hx, hz] = HOUSES[id].half, high = HOUSES[id].high, rng = mulberry(77);
+  const [r] = HOUSES[id].half, high = HOUSES[id].high, rng = mulberry(77);
   const grain = new LitMaterial({ ...pbrMaterialMaps(grunge(), 1, 0.6), color: 0xffffff, vertexColors: true });
+  // (sawn oak, its grain down each piece: over the grunge alone the shaft and its gears read as clay)
+  const wooden = new LitMaterial({ ...pbrMaterialMaps(wood(), 1, 1), color: 0xffffff, vertexColors: true }), skins = { wood: wooden, other: grain };
   const H = { dressed: grain, render: grain, tiles: grain, gable: grain, metal: M.pewter, oak: M.oak, pane: M.glass } as HouseMats;
   M.floor.color.setHex(0xa08a70);
   // (the tower's own field stone inside too, over the kit's lime)
@@ -98,9 +117,9 @@ export function* build(group: Node): Generator<void, Built, undefined> {
 
   // --- the shaft the sails turn, in over the door, and the brake wheel on it: its axis laid along z, its cogs inward ---
   const crown = new Turned();
-  crown.post(-hz - 0.1, 0.14 - brake.z, sails.r, 10, [-brake.z - 0.32, -1.6, 0.5 - hz]);
+  crown.post(-r + 0.05, 0.14 - brake.z, sails.r, 10, [-brake.z - 0.32, -1.6, 0.5 - r]);
   crown.wheel(-brake.z, brake.r, brake.cogs, 0.13, 2, 0.15);
-  const over = crown.mesh(grain, 'mill brake wheel'), axle = new Node();
+  const over = crown.mesh(skins, 'mill brake wheel'), axle = new Node();
   // (its own +y turned to face the back wall, where the upright shaft stands)
   axle.position.set(shaft.x, sails.y, 0);
   axle.rotation.x = -Math.PI / 2;
@@ -114,7 +133,7 @@ export function* build(group: Node): Generator<void, Built, undefined> {
   upright.post(0.42, headAt + 0.35, shaft.r, 8, [0.6, 1.5, great.y - 0.3, great.y + 0.3, headAt - 0.26]);
   upright.staved(headAt, head.r, head.cogs, 0.24);
   upright.wheel(great.y, great.r, great.cogs, 0.14, 2);
-  const turning = upright.mesh(grain, 'mill upright shaft');
+  const turning = upright.mesh(skins, 'mill upright shaft');
   turning.position.set(shaft.x, 0, shaft.z);
   g.add(turning);
   const spindle = new Turned();
@@ -122,10 +141,10 @@ export function* build(group: Node): Generator<void, Built, undefined> {
   spindle.staved(great.y, nut.r, nut.cogs, 0.2);
   // (the runner stone, furrowed and bound in iron, its eye open for the grain)
   spindle.add(shapes.lathe([[0.09, 0], [stones.r - 0.02, 0], [stones.r, 0.03], [stones.r, 0.2], [stones.r - 0.03, 0.235], [0.12, 0.25], [0.09, 0.23], [0.09, 0]].map(([x, y]) => new Vec2(x, y)), 34),
-    (x, _y, z, into) => into.set(STONE).multiplyScalar(0.86 + 0.14 * Math.sign(Math.sin(Math.atan2(x, z) * 9 + Math.hypot(x, z) * 5))), 0, stones.runner - 0.25);
-  spindle.add(shapes.cylinder(stones.r + 0.008, stones.r + 0.008, 0.05, 34, 1, true), IRON, 0, stones.runner - 0.13);
-  for (const a of [0, Math.PI / 2]) spindle.add(shapes.box(0.24, 0.03, 0.05), IRON, 0, stones.runner - 0.03, 0, a);
-  const runner = spindle.mesh(grain, 'mill runner stone');
+    (x, _y, z, into) => into.set(STONE).multiplyScalar(0.86 + 0.14 * Math.sign(Math.sin(Math.atan2(x, z) * 9 + Math.hypot(x, z) * 5))), 0, stones.runner - 0.25, 0, 0, 'other');
+  spindle.add(shapes.cylinder(stones.r + 0.008, stones.r + 0.008, 0.05, 34, 1, true), IRON, 0, stones.runner - 0.13, 0, 0, 'other');
+  for (const a of [0, Math.PI / 2]) spindle.add(shapes.box(0.24, 0.03, 0.05), IRON, 0, stones.runner - 0.03, 0, a, 'other');
+  const runner = spindle.mesh(skins, 'mill runner stone');
   runner.position.set(nutAt.x, 0, nutAt.z);
   g.add(runner);
   updaters.push((_dt, t) => {
@@ -141,11 +160,13 @@ export function* build(group: Node): Generator<void, Built, undefined> {
   f.box(0.62, 0.3, 0.62, 0, 0, 0, grain, shaded(OAK, -0.15, 0.1, 0.35));
   f.box(0.3, 0.14, 0.3, 0, 0.3, 0, grain, DARK);
   standing(foot, g, obstacles);
-  box(g, hx * 2 - 0.1, 0.24, 0.24, 0, great.y + 0.42, shaft.z - 0.33, M.timber);
+  // (each across the tower, its ends in the wall)
+  const across = (y: number, z: number): number => chordAt(r, y + 0.13, Math.abs(z) - 0.13) * 2 + 0.1;
+  box(g, across(great.y + 0.42, shaft.z - 0.33), 0.24, 0.24, 0, great.y + 0.42, shaft.z - 0.33, M.timber);
   for (const s of [-1, 1]) box(g, 0.16, 0.2, 0.42, shaft.x + s * 0.25, great.y + 0.44, shaft.z - 0.06, M.oak);
-  box(g, hx * 2 - 0.1, 0.26, 0.26, 0, sails.y - sails.r - 0.26, 1.7, M.timber);
+  box(g, across(sails.y - sails.r - 0.26, 1.7), 0.26, 0.26, 0, sails.y - sails.r - 0.26, 1.7, M.timber);
   for (const s of [-1, 1]) box(g, 0.2, 0.3, 0.3, shaft.x + s * 0.3, sails.y - sails.r - 0.03, 1.7, M.oak);
-  box(g, 0.7, 0.26, 0.2, shaft.x, sails.y - sails.r - 0.26, hz - 0.12, M.timber);
+  box(g, 0.7, 0.26, 0.24, shaft.x, sails.y - sails.r - 0.26, roundAt(r, sails.y) - 0.08, M.timber);
 
   // --- the stones on their frame: the bed stone, the tun round the runner, its hopper on a horse over it ---
   const mill = piece(g, 'mill stones'), m = new Blocks(mill), bed = stones.bed;
@@ -193,23 +214,24 @@ export function* build(group: Node): Generator<void, Built, undefined> {
   yield;
 
   // --- the miller's things round the walls ---
-  const west = onWall(g, id, 'west'), east = onWall(g, id, 'east'), back = onWall(g, id, 'back');
-  const store = (name: string, x: number, z: number, turn: number, make: (b: Blocks) => void): void => {
+  // (each stood `off` the middle, its back to the wall, `turn` round from the back of the room toward the east, rad)
+  const store = (name: string, turn: number, off: number, make: (b: Blocks) => void): void => {
     const node = piece(g, name);
-    node.position.set(x, 0, z);
-    node.rotation.y = turn;
+    node.position.set(Math.sin(turn) * off, 0, -Math.cos(turn) * off);
+    node.rotation.y = -turn;
     make(new Blocks(node));
     standing(node, g, obstacles);
   };
-  store('grain sacks', -hx + 0.55, -hz + 0.7, 0.6, (s) => {
-    for (const [x, z, tall] of [[0, 0, 0.82], [0.52, 0.12, 0.74], [0.18, 0.55, 0.78], [-0.02, 1.1, 0.7]]) sagging(s.at(x, 0, z, x * 5 + z), H, tall, Math.round(tall * 40 + x * 9));
+  const on = (side: WallSide, x: number, y: number): Node => onRound(g, id, side, x, y);
+  store('grain sacks', -1.2, 2.86, (s) => {
+    for (const [x, z, tall] of [[0, 0, 0.82], [0.53, 0.11, 0.74], [-1.05, 0.28, 0.78], [-0.54, 0.1, 0.7]]) sagging(s.at(x, 0, z, x * 5 + z), H, tall, Math.round(tall * 40 + x * 9));
   });
-  store('meal crates', hx - 0.5, 1.15, -Math.PI / 2, (s) => {
+  store('meal crates', 1.93, 2.72, (s) => {
     slatted(s.at(0, 0, 0, 0.06), H, 0.66, 31);
     slatted(s.at(0.04, 0.63, 0, -0.2), H, 0.5, 32, [PALE, 0xa67f52, 0xbd9666]);
-    cask(s.at(-0.7, 0, 0.02), H, 0.27, 0.72, 41);
+    cask(s.at(-0.72, 0, 0.12), H, 0.27, 0.72, 41);
   });
-  store('miller\'s bench', -hx + 0.42, 1.35, Math.PI / 2, (s) => {
+  store('miller\'s bench', -1.97, 2.76, (s) => {
     s.box(1.5, 0.06, 0.52, 0, 0.78, 0, M.oak);
     for (const x of [-0.66, 0.66]) for (const z of [-0.18, 0.18]) s.box(0.08, 0.78, 0.08, x, 0, z, M.oak);
     s.box(1.36, 0.05, 0.4, 0, 0.22, 0, grain, OAK);
@@ -223,24 +245,24 @@ export function* build(group: Node): Generator<void, Built, undefined> {
     sagging(s.at(0.3, 0.25, 0, 0.4), H, 0.4, 5);
   });
   // (a ladder up to the cap's beams, and the sack hoist's rope over its pulley)
-  const ladder = new Blocks(back).at(-1.55, 0, 0.42);
-  ladder.g.rotation.x = -0.1;
+  const ladder = new Blocks(on('back', -0.85, 0)).at(0, 0, 0.62);
+  ladder.g.rotation.x = -0.14;
   for (const s of [-1, 1]) ladder.box(0.07, 4.6, 0.07, s * 0.25, 0, 0, grain, OAK);
   for (let k = 0; k < 14; k++) ladder.trim(0.5, 0.045, 0.045, 0, 0.3 + k * 0.31, 0, grain, PALE);
-  obstacles.push({ x: -1.55, z: -hz + 0.35, r: 0.35, h: 2 });
-  const hoist = new Blocks(back).at(1.9, 0, 0.75);
+  const footed = new Vec3(0, 0, 0.6).applyMatrix4(ladder.g.parent!.matrixWorld);
+  obstacles.push({ x: footed.x, z: footed.z, r: 0.33, h: 2 });
+  const hoist = new Blocks(on('back', 2.05, 4.4)).at(0, 0, 0.75);
   hoist.box(0.14, 0.16, 0.9, 0, 4.4, -0.35, M.oak);
   hoist.mesh(shapes.cylinder(0.15, 0.15, 0.07, 18).rotateZ(Math.PI / 2), grain, DARK).position.y = 4.28;
   for (const s of [-1, 1]) hoist.mesh(shapes.cylinder(0.014, 0.014, s > 0 ? 2.2 : 3.3, 6), grain, 0xb79c6a).position.set(0, s > 0 ? 3.15 : 2.6, s * 0.145);
   sagging(hoist.at(0, 1.35, 0.145), H, 0.72, 9);
-  // (his tools on the wall, a wheel's spare cogs, and the wall's lanterns)
-  const rack = new Blocks(east).at(-1.5, 1.35, 0.05);
+  // (his tools on the wall)
+  const rack = new Blocks(on('east', -0.55, 1.95)).at(0, 1.35, 0.05);
   rack.box(1.0, 0.09, 0.04, 0, 0.6, 0, M.oak);
   for (const [x, long] of [[-0.36, 0.7], [-0.08, 0.55], [0.2, 0.62]]) {
     rack.mesh(shapes.cylinder(0.014, 0.014, long, 7), grain, PALE).position.set(x, 0.62 - long / 2, 0.05);
     rack.box(0.17, 0.05, 0.04, x, 0.6 - long, 0.05, grain, IRON);
   }
-  for (let k = 0; k < 6; k++) rack.box(0.05, 0.15, 0.09, 0.4 + (k % 3) * 0.07, 0.66 + Math.floor(k / 3) * 0.1, 0.05, grain, PALE);
   yield;
 
   // --- its light: ten, as every room's: two hung lanterns that cast, six on the walls, two candles ---
@@ -255,14 +277,11 @@ export function* build(group: Node): Generator<void, Built, undefined> {
     staticShadow(light);
     g.add(light);
   }
-  lantern(back, M, -0.35, 2.15, 0, 0, 1);
-  lantern(back, M, 2.75, 2.1, 0, 0, 1);
-  lantern(west, M, 1.6, 2.2, 0, 0, 1);
-  lantern(west, M, -2.5, 2.2, 0, 0, 1);
-  lantern(east, M, 0.2, 2.2, 0, 0, 1);
-  lantern(east, M, 2.5, 2.2, 0, 0, 1, { ...LANTERN, intensity: 8 });
-  candle(g, M, -hx + 0.42, 0.84, 1.95, 0.15, CANDLE);
-  candle(g, M, hx - 0.52, 1.1, 1.15, 0.13, CANDLE);
+  for (const [side, x, y, dim] of [['back', 0.25, 2.15], ['back', 1.15, 2.1], ['west', 1.2, 2.2], ['west', -1.7, 2.2], ['east', 0.5, 2.2], ['east', 2.1, 2.2, true]] as const) {
+    lantern(on(side, x, y), M, 0, y, 0, 0, 1, dim ? { ...LANTERN, intensity: 8 } : LANTERN);
+  }
+  candle(g, M, Math.sin(-1.97) * 2.7 - 0.42 * Math.cos(1.97), 0.84, -Math.cos(1.97) * 2.7 - 0.42 * Math.sin(1.97), 0.15, CANDLE);
+  candle(g, M, Math.sin(1.93) * 2.72, 1.13, -Math.cos(1.93) * 2.72, 0.13, CANDLE);
   yield;
   return built(id, b, {}, undefined);
 }
