@@ -34,9 +34,10 @@ const SCENES = {
 };
 
 function readArguments(words) {
-  const asked = { scenes: [], screens: Object.keys(SCREENS), film: false };
+  const asked = { scenes: [], screens: Object.keys(SCREENS), film: false, canary: false };
   for (let k = 0; k < words.length; k++) {
     if (words[k] === '--film') asked.film = true;
+    else if (words[k] === '--canary') asked.canary = true;
     else if (words[k] === '--screens') asked.screens = words[++k].split(',');
     else if (words[k].startsWith('--')) throw new Error(`talk: no option ${words[k]} (README.md lists them)`);
     else asked.scenes.push(words[k]);
@@ -51,8 +52,14 @@ function readArguments(words) {
 const bytesOf = (url) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
 
-/** The stage's page at `screen` in `room`, booted, and what went wrong on it. */
-async function openStage(browser, address, screen, room) {
+/** Each of `faults` said; how many there are. */
+function sayFaults(faults) {
+  for (const fault of faults) console.log(`  FAILED: ${fault}`);
+  return faults.length;
+}
+
+/** The stage's page at `screen` in `room`, booted, and what went wrong on it; `held`, its pipelines held back. */
+async function openStage(browser, address, screen, room, held = false) {
   const { width, height, ratio, touch } = SCREENS[screen];
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: ratio, hasTouch: touch });
   const errors = [];
@@ -61,11 +68,17 @@ async function openStage(browser, address, screen, room) {
   // (a module that doesn't load says so at once: waited out, it took the whole time to say nothing)
   const broken = new Promise((_, fail) => { page.once('pageerror', fail); });
   broken.catch(() => {});
-  await page.goto(`${address}tools/talk/stage.html?room=${room}`, { timeout: MOST });
+  await page.goto(`${address}tools/talk/stage.html?room=${room}${held ? '&held' : ''}`, { timeout: MOST });
   await Promise.race([page.waitForFunction(() => window.talkStage, null, { timeout: MOST }), broken])
     .catch((error) => { throw new Error([error.message, ...errors].join('\n')); });
   await page.evaluate(() => window.talkStage.booted);
   return { page, errors };
+}
+
+/** `scenes` with those met away from their places last: sent off first, Hollis was waited for some 60 s of the day. */
+function awayLast(scenes) {
+  const away = (name) => name.endsWith('-away');
+  return [...scenes.filter((name) => !away(name)), ...scenes.filter(away)];
 }
 
 /** Each of `scenes`, all in `room`, pictured at `screen`; how many faults were found. */
@@ -77,19 +90,17 @@ async function pictureAt(browser, address, { screen, room, scenes }) {
     const file = join(OUT, `${scene}-${screen}.png`);
     writeFileSync(file, bytesOf(shown.picture));
     console.log(`${relative(ROOT, file)}`);
-    for (const fault of [...shown.faults, ...errors.splice(0)]) {
-      faults++;
-      console.log(`  FAILED: ${fault}`);
-    }
+    faults += sayFaults([...shown.faults, ...errors.splice(0)]);
   }
   await page.close();
   return faults;
 }
 
-/** The first scene asked for opened and answered with the second, as an mp4. */
+/** The first scene asked for opened and answered with the second, as an mp4; how many faults were found. */
 async function filmed(browser, address, screen, [from = 'bertram', to = from]) {
-  const { page } = await openStage(browser, address, screen, SCENES[from]);
-  const frames = await page.evaluate(([one, other]) => window.talkStage.film(one, other), [from, to]);
+  const { page, errors } = await openStage(browser, address, screen, SCENES[from]);
+  const film = await page.evaluate(([one, other]) => window.talkStage.film(one, other), [from, to]);
+  const { pictures: frames, faults } = film;
   const folder = join(OUT, 'frames');
   mkdirSync(folder, { recursive: true });
   frames.forEach((frame, k) => writeFileSync(join(folder, `${String(k).padStart(4, '0')}.jpg`), bytesOf(frame)));
@@ -99,6 +110,28 @@ async function filmed(browser, address, screen, [from = 'bertram', to = from]) {
   rmSync(folder, { recursive: true, force: true });
   await page.close();
   console.log(`${relative(ROOT, file)}: ${seconds((frames.length / FILM_RATE) * 1000)}`);
+  return sayFaults([...faults, ...errors]);
+}
+
+/** The check of what a picture lacks, checked: Bertram pictured with every pipeline held back, which must be said as
+ *  a fault, and again once they're let go, which must not; how many of the two went wrong. */
+async function canary(browser, address) {
+  const { page } = await openStage(browser, address, 'desktop', SCENES.bertram, true);
+  const picture = async (name) => {
+    const shown = await page.evaluate(() => window.talkStage.show('bertram', false));
+    const file = join(OUT, `canary-${name}.png`);
+    writeFileSync(file, bytesOf(shown.picture));
+    console.log(`${relative(ROOT, file)}: ${shown.faults.join('; ') || 'whole'}`);
+    return shown.faults;
+  };
+  const wrong = [];
+  const held = await picture('held');
+  if (!held.some((fault) => fault.includes('left out'))) wrong.push('a picture without its room passed as whole');
+  await page.evaluate(() => window.talkStage.release());
+  const released = await picture('released');
+  if (released.length) wrong.push('a picture with every pipeline made is said to be at fault');
+  await page.close();
+  return sayFaults(wrong);
 }
 
 const asked = readArguments(process.argv.slice(2));
@@ -115,12 +148,13 @@ const address = server.resolvedUrls.local[0];
 let faults = 0;
 try {
   await lowerProcesses(browser);
-  if (asked.film) await filmed(browser, address, asked.screens[0], asked.scenes);
+  if (asked.canary) faults = await canary(browser, address);
+  else if (asked.film) faults = await filmed(browser, address, asked.screens[0], asked.scenes);
   else {
     const scenes = asked.scenes.length ? asked.scenes : Object.keys(SCENES);
     const rooms = [...new Set(scenes.map((name) => SCENES[name]))];
     const left = asked.screens.flatMap((screen) => rooms.map((room) => ({ screen, room,
-      scenes: scenes.filter((name) => SCENES[name] === room) })));
+      scenes: awayLast(scenes.filter((name) => SCENES[name] === room)) })));
     const worker = async () => {
       while (left.length) {
         const found = await pictureAt(browser, address, left.shift());

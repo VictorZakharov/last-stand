@@ -13,7 +13,7 @@ import { HOUSE_OBJECTS, type RoomId } from '../../src/data/houses';
 import { said, SPEAKERS } from '../../src/data/talk';
 import { drawRust } from '../../src/engine';
 import { PLAIN_GRADE } from '../../src/engine/globals';
-import { PIPELINES } from '../../src/engine/pipelinesAside';
+import { leftOut, PIPELINES, releaseHeld } from '../../src/engine/pipelinesAside';
 import { odoTrades } from '../../src/entities/models/merchant';
 import { frameTalk, talkCamera } from '../../src/game/talkCam';
 import { G } from '../../src/state';
@@ -36,10 +36,17 @@ import { SCENES, type Scene } from './scenes';
 
 declare global { interface Window { stageClock: { on(ms: number): void } } }
 
-/** a frame's time (ms), and how many are drawn at most till the screen is whole */
+/** what the page is asked for: its `room`, and `held` for the canary's */
+const ASKED = new URLSearchParams(location.search);
+/** the canary's page (`talk.mjs`): its pipelines held back, so its pictures lack nearly everything */
+const HELD = ASKED.has('held');
+/** a frame's time (ms) */
 const FRAME = 1000 / 60;
-const MOST = 240;
-/** the frames it must have stood whole for to be pictured */
+/** how long a frame may take to be drawn whole (ms by `Date`: the page's own clock is the tool's), and one that can't
+ *  be, its pipelines held back */
+const WHOLE_MOST = 60_000;
+const HELD_MOST = 2_000;
+/** the frames in a row drawn whole before a picture: what a frame shows first is drawn in the one after it */
 const STILL = 4;
 /** the frames he's given to settle at his work before he's talked to, and those of the talk run before its picture, the
  *  camera there and the screen come in: neither drawn */
@@ -47,6 +54,10 @@ const SETTLES = 90;
 const COMES_IN = 110;
 /** the frames he's given to get to work away from his place */
 const WORKS = 2400;
+/** the frames he's given to get back to it (Hollis, sent off to browse, sat at his table again after 2756 to 3903) */
+const RETURNS = 6000;
+/** and those Hollis is given to draw his chair in and lay his hands on his book (2.1 s: `world/scholarRounds.ts`) */
+const SITS_IN = 150;
 const LINGERS = 60;
 /** how far down his shop its door is (m, the room's own z) */
 const BY_DOOR = 3;
@@ -77,7 +88,8 @@ let heroShown = true;
 async function boot(): Promise<void> {
   G.scene = new World();
   await initRenderer(document.getElementById('game')!, false, G.scene);
-  const id = new URLSearchParams(location.search).get('room') as RoomId;
+  PIPELINES.hold = HELD;
+  const id = ASKED.get('room') as RoomId;
   const { stageRoom } = await load('/tools/lab/headless/stage.mjs');
   room = (await stageRoom(load, id)).room;
   for (const wait of room.seatFolk?.() ?? []) if (wait) await wait;
@@ -122,26 +134,52 @@ function run(): void {
   updateLights(dt);
 }
 
-function frame(): void {
-  run();
+/** The moment drawn as it stands: how many of its draws were left out, their pipelines not made. */
+function draw(): number {
+  const unready = PIPELINES.unready;
   const { width, height } = frameRect();
   overFrame.panels(true);
   sendPainted();
   drawRust(G.scene, G.camera, G.time, width, height, G.renderer, PLAIN_GRADE);
+  return PIPELINES.unready - unready;
+}
+
+function frame(): number {
+  run();
+  return draw();
 }
 
 const pause = (): Promise<void> => new Promise((done) => { setTimeout(done, 4); });
 
-/** Frames drawn till nothing is left to paint. */
-async function whole(): Promise<void> {
-  let still = 0;
-  for (let k = 0; k < MOST && still < STILL; k++) {
-    const unready = PIPELINES.unready;
-    frame();
-    const waits = PIPELINES.unready !== unready || stillMaking() || anySheetDeferred();
-    still = waits ? 0 : still + 1;
+/** What the frame just drawn lacks, `left` of its draws left out: nothing if it's whole. */
+function lacks(left: number): string[] {
+  const missing: string[] = [];
+  if (left) missing.push(`${left} draws left out: ${leftOut() || 'their pipelines refused by the GPU'}`);
+  if (stillMaking()) missing.push('labels or icons not made yet');
+  if (anySheetDeferred()) missing.push('the screen not laid out yet');
+  return missing;
+}
+
+/** This moment drawn again till it's whole, or for as long as it may take: what its last drawing lacks. The day
+ *  stands still meanwhile, so a picture is of the same moment however long its pipelines took. The canvas holds that
+ *  drawing only in the task that made it: it's read right after this, before anything else is waited for. */
+async function drawnWhole(): Promise<string[]> {
+  const until = Date.now() + (PIPELINES.hold ? HELD_MOST : WHOLE_MOST);
+  for (;;) {
+    const missing = lacks(draw());
+    if (!missing.length || Date.now() > until) return missing;
     await pause();
   }
+}
+
+/** `STILL` frames, each drawn whole: what the last one lacks, the first that stays short of something ending it. */
+async function settled(): Promise<string[]> {
+  let missing: string[] = [];
+  for (let k = 0; k < STILL && !missing.length; k++) {
+    run();
+    missing = await drawnWhole();
+  }
+  return missing;
 }
 
 function pictured(type: 'image/png' | 'image/jpeg'): string {
@@ -194,15 +232,26 @@ function offHisPlace(): number {
   return Math.hypot(at.x - x, at.z - z);
 }
 
-/** Frames run till `there`, as many as he may take. */
-function runTill(there: () => boolean): void {
-  for (let k = 0; k < WORKS && !there(); k++) run();
+/** Frames run till `there`, `most` at most. */
+function runTill(there: () => boolean, most = WORKS): void {
+  for (let k = 0; k < most && !there(); k++) run();
+}
+
+/** whether the one talked to got back to his place for it, asked to (`comeBack`) */
+let cameBack = true;
+
+/** The talk before this one on the page closed, as a hero closes it, and what it set out cleared away: still talked
+ *  to, he stays wherever he is, off his place or at it. */
+function endLast(): void {
+  talks(null);
+  runTill(() => !mugs || mugs.done);
+  cameBack = true;
 }
 
 /** The one talked to sent off to work away from his place, and the hero stood by him there. */
 function sendOff(): void {
+  endLast();
   const stand = (x: number, z: number): void => G.player.place(room.group.localToWorld(new Vec3(x, 0, z)), Math.PI);
-  odoTrades(false);
   stand(0, BY_DOOR);
   const rounds = room.rounds?.();
   if (rounds) rounds.hold = false;
@@ -223,13 +272,21 @@ function sendOff(): void {
 
 /** The one talked to back at his place, the hero before him: Hollis held at his table, Bertram called to his tap. */
 function comeBack(id: string): void {
+  endLast();
   const him = HOUSE_OBJECTS.find((o) => o.id === id)!;
   const [x, z] = him.stand;
   G.player.place(room.group.localToWorld(new Vec3(x, 0, z)), Math.PI);
-  const rounds = room.rounds?.();
-  if (rounds) rounds.hold = true;
   keeperTalk.toBar = id === 'keeper';
-  runTill(() => offHisPlace() < AT_HOME);
+  runTill(() => offHisPlace() < AT_HOME, RETURNS);
+  cameBack = offHisPlace() < AT_HOME;
+  const rounds = room.rounds?.();
+  if (rounds && !rounds.hold) {
+    // (held once his chair is in and his hands are on his book: held on his way, he was stopped as he sat, 0.45 m out)
+    for (let k = 0; k < SITS_IN; k++) run();
+    rounds.hold = true;
+    // (where he's talked to is his table again: it goes with him while he's up)
+    G.player.place(room.group.localToWorld(new Vec3(him.stand[0], 0, him.stand[1])), Math.PI);
+  }
   keeperTalk.toBar = false;
 }
 
@@ -292,25 +349,29 @@ async function show(name: string, touch: boolean): Promise<Shown> {
   write(SCENES[name]);
   frame();
   for (let k = 0; k < COMES_IN; k++) run();
-  await whole();
-  // (the canvas holds a frame only in the task that drew it)
-  frame();
-  const found = [...faults(touch), ...(SCENES[name].away ? awayFaults() : [])];
-  return { picture: pictured('image/png'), faults: found };
+  const missing = await settled();
+  const picture = pictured('image/png');
+  const found = [...missing, ...faults(touch), ...(SCENES[name].away ? awayFaults() : [])];
+  if (!cameBack) found.push('he never came back to his place');
+  return { picture, faults: found };
 }
 
+export interface Filmed { pictures: string[]; faults: string[] }
+
 /** The talk opened, the choice moved along, answered with the second scene and ended, a picture a frame. */
-async function film(from: string, to: string): Promise<string[]> {
+async function film(from: string, to: string): Promise<Filmed> {
   await show(to, false);
   await show(from, false);
   talks(null);
   for (let k = 0; k < COMES_IN; k++) run();
-  await whole();
+  const missing = await settled();
   const pictures: string[] = [];
   const shoot = async (frames: number): Promise<void> => {
-    for (let k = 0; k < frames; k++) {
-      if (k % 2) { run(); continue; }
-      frame();
+    // (once a frame has stayed short of something the film is at fault: the rest isn't waited for)
+    for (let k = 0; k < frames && !missing.length; k++) {
+      run();
+      if (k % 2) continue;
+      missing.push(...await drawnWhole());
       pictures.push(pictured('image/jpeg'));
       await pause();
     }
@@ -329,8 +390,8 @@ async function film(from: string, to: string): Promise<string[]> {
   await shoot(80);
   talks(null);
   await shoot(76);
-  return pictures;
+  return { pictures, faults: missing };
 }
 
 const booted = boot();
-Object.assign(window, { talkStage: { booted, show, film } });
+Object.assign(window, { talkStage: { booted, show, film, release: releaseHeld } });
