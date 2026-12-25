@@ -43,14 +43,19 @@ fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
     tone = mix(tone, mix(vec3f(0.022, 0.045, 0.014), vec3f(0.085, 0.125, 0.034), smoothstep(0.25, 0.75, leaf)), trees);
     (*s).fog = 0.82;
   } else {
-    // (rock over a skirt of firs, snow lying where it isn't too steep)
-    let grain = far_drift(vec2f(p.x * 0.24 + p.y * 0.2, in.world.y * 0.5));
-    let steep = 1.0 - clamp(normalize((*s).normal).y, 0.0, 1.0);
-    tone = mix(vec3f(0.13, 0.135, 0.15), vec3f(0.27, 0.26, 0.26), grain);
-    tone = mix(vec3f(0.035, 0.058, 0.032), tone, smoothstep(0.24, 0.42, up + (grain - 0.5) * 0.35));
-    let snow = smoothstep(0.52, 0.66, up + (grain - 0.5) * 0.5) * (1.0 - smoothstep(0.62, 0.86, steep + (grain - 0.5) * 0.4));
-    tone = mix(tone, vec3f(0.78, 0.82, 0.88), snow);
-    (*s).fog = 0.66;
+    // (rock over a skirt of firs, its faces lit from one side and blue on the other, snow in its gullies and on its
+    // heads, thin where it's steep: all snow, they stood as paper cut-outs)
+    let along = p.x * 0.24 + p.y * 0.2;
+    let rib = far_drift(vec2f(along * 0.9 + in.world.y * 0.16, in.world.y * 0.1));
+    let grain = far_drift(vec2f(along * 2.6, in.world.y * 0.62));
+    let n = normalize((*s).normal);
+    let steep = 1.0 - clamp(n.y, 0.0, 1.0);
+    let lit = smoothstep(-0.12, 0.16, rib - far_drift(vec2f((along + 0.42) * 0.9 + in.world.y * 0.16, in.world.y * 0.1)));
+    tone = mix(vec3f(0.085, 0.095, 0.12), vec3f(0.23, 0.215, 0.205), clamp(grain * 0.7 + lit * 0.45 - 0.1, 0.0, 1.0));
+    tone = mix(vec3f(0.028, 0.05, 0.03), tone, smoothstep(0.26, 0.46, up + (grain - 0.5) * 0.3 + (rib - 0.5) * 0.25));
+    let snow = smoothstep(0.5, 0.74, up + (rib - 0.5) * 0.85 + (grain - 0.5) * 0.45) * (1.0 - smoothstep(0.66, 0.92, steep + (grain - 0.5) * 0.5));
+    tone = mix(tone, mix(vec3f(0.27, 0.34, 0.47), vec3f(0.6, 0.63, 0.67), lit), snow);
+    (*s).fog = 0.5;
   }
   (*s).base = vec4f(tone, 1.0);
   (*s).roughness = 0.95;
