@@ -14,7 +14,7 @@ import { valueNoise3 } from '../../core/patterns';
 import { pbrMaterialMaps, rock } from '../../core/textures';
 import { mulberry } from '../../util';
 import { rod } from '../cartKit';
-import { WATER_LIT, skyOnWater } from '../fountain';
+import { skyOnWater } from '../fountain';
 import { Blocks, tinted, type HouseMats } from '../houseKit';
 import type { PlaceKit } from '../placeKit';
 import { setInstance } from '../props';
@@ -25,6 +25,9 @@ import { gatesDown, stock } from '../river/fish';
 import { stirWater, stirred } from '../river/water';
 import { BRIDGE, FOOTBRIDGE, RIVER, WATER_GATES, bridgeAt, deckRise, filled, landHeight, riverBend, riverLine } from '../villageLand';
 
+/** how the lamps are seen in it: broader and fainter than on the fountain's still basin, on whose terms each crease of
+ *  running water held a white scrap of one */
+const RIVER_LIT = { rough: 0.24, shine: 0.13, most: 0.5 };
 /** how far out from its middle the river's edge is looked for, and how far its water runs in under the bank (m) */
 const REACH = 2.9, UNDER = 0.16;
 /** the stones: on its banks and bars, in its bed, and the pebbles between them; how many and how big (m) */
@@ -82,8 +85,8 @@ function water(stones: readonly Breaks[]): Mesh {
   g.setAttribute('color', floats(colour, 3));
   g.setIndex(index);
   const m = new LitMaterial({ color: 0x24473f, roughness: 0.1, metalness: 0.1, transparent: true, depthWrite: false, vertexColors: true });
-  rustLook(m, riverLook(skyOnWater(), WATER_LIT, stones, gatesDown(), stirred));
-  m.userData.litMost = WATER_LIT.most;
+  rustLook(m, riverLook(skyOnWater(), RIVER_LIT, stones, gatesDown(), stirred));
+  m.userData.litMost = RIVER_LIT.most;
   const mesh = new Mesh(g, seeThrough(m, 'prop'));
   mesh.name = 'river water';
   mesh.receiveShadow = true;
