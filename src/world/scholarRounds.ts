@@ -41,6 +41,9 @@ export interface RoundsRoom {
   stack: Mesh[];
   /** his chair (in his table's frame, tucked in at its place: he draws it out back along -z) */
   chair: Node;
+  /** its circle among the obstacles, tucked in as they're given: it goes with the chair, and his own ways keep off all
+   *  the chair takes drawn out */
+  chairBody?: Obstacle;
   /** a book for his hands, one of the shelves' (its material's map and colour set to the book's), and an open one */
   held: Mesh;
   openHeld: Node;
@@ -329,20 +332,30 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
     act.reachR = side > 0 ? k : 0; act.reachL = side < 0 ? k : 0;
     act.grip = 0.7;
   };
-  const body: Obstacle = { x: seat.x, z: seat.z, r: 0, h: 1.8, moves: true };
+  // (on the floor he walks alone: with no floor of its own it stopped a hero on the gallery over him at a wall he
+  // couldn't see, from Kenneth, #1794)
+  const body: Obstacle = { x: seat.x, z: seat.z, r: 0, h: 1.8, moves: true, aloft: false };
   // (a reader's body is the hero's own, kept off the room by his game)
   if (!as.reader) room.obstacles.push(body);
   const talkAt: [number, number] = [room.talk.at[0], room.talk.at[1]], talkStand: [number, number] = [room.talk.stand[0], room.talk.stand[1]];
+
+  /** his chair's circle where it's tucked in, the way it's drawn out, and all it takes between the two */
+  const tucked = room.chairBody && { ...room.chairBody };
+  const outward = new Vec3(0, 0, -1).transformDirection(desk.matrix);
+  const swept = tucked && { ...tucked, x: tucked.x + (outward.x * CHAIR_OUT) / 2, z: tucked.z + (outward.z * CHAIR_OUT) / 2,
+    r: tucked.r + CHAIR_OUT / 2 };
+  const kept = (o: Obstacle): Obstacle => (o === room.chairBody ? swept! : o);
 
   // --- the floor's grid: each cell free of the walls and of what stands in the room, as far as his body keeps ---
   const [hx, hz] = room.half, nx = Math.floor((hx * 2) / CELL), nz = Math.floor((hz * 2) / CELL);
   const free = new Uint8Array(nx * nz);
   const cellOf = (x: number, z: number): [number, number] => [Math.floor((x + hx) / CELL), Math.floor((z + hz) / CELL)];
   const centre = (i: number, k: number) => new Vec2(-hx + (i + 0.5) * CELL, -hz + (k + 0.5) * CELL);
+  const inHisWay = room.obstacles.filter((o) => o !== body && !o.aloft).map(kept);
   for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
     const c = centre(i, k);
     let ok = Math.abs(c.x) < hx - 0.4 && Math.abs(c.y) < hz - 0.4 && !room.walled?.(c.x, c.y, BODY);
-    for (const o of room.obstacles) if (ok && o !== body && !o.aloft && Math.hypot(c.x - o.x, c.y - o.z) < o.r + BODY) ok = false;
+    for (const o of inHisWay) if (ok && Math.hypot(c.x - o.x, c.y - o.z) < o.r + BODY) ok = false;
     free[k * nx + i] = ok ? 1 : 0;
   }
   const isFree = (x: number, z: number) => {
@@ -457,7 +470,8 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
    *  (the ladder, the tables and chairs, the globe, the hearth) */
   const standFree = (p: Vec2) => Math.abs(p.x) < hx - AT_CASE.walls && Math.abs(p.y) < hz - AT_CASE.walls
     && !room.walled?.(p.x, p.y, AT_CASE.walls)
-    && room.obstacles.every((o) => o === body || o.aloft || Math.hypot(p.x - o.x, p.y - o.z) >= o.r + (room.cases.includes(o) ? AT_CASE.near : BODY));
+    && room.obstacles.every((o) => o === body || o.aloft
+      || Math.hypot(p.x - kept(o).x, p.y - kept(o).z) >= kept(o).r + (room.cases.includes(o) ? AT_CASE.near : BODY));
   // --- the books he can take: standing on a shelf at a hand's height, with room before their case ---
   const slots: Slot[] = [], everySlot: Slot[] = [];
   /** the ladder's foot (the room's frame, on the floor) */
@@ -1819,6 +1833,11 @@ export function scholarRounds(s: RoundsActor, room: RoundsRoom, as: RoundsAs = {
       // (his body among the room's obstacles while he's up, and where he's talked to)
       const up = act.sit < 0.5 && !as.reader;
       body.x = me.p.x; body.z = me.p.y; body.r = up ? BODY : 0;
+      // (and his chair's circle where the chair is: kept round it drawn out, tucked in it held a hero 40 cm off its back)
+      if (tucked && room.chairBody && !as.reader) {
+        room.chairBody.x = tucked.x - outward.x * room.chair.position.z;
+        room.chairBody.z = tucked.z - outward.z * room.chair.position.z;
+      }
       const f = fwd();
       if (up) {
         room.talk.at[0] = me.p.x; room.talk.at[1] = me.p.y;

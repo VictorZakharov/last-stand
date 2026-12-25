@@ -37,7 +37,7 @@ export interface SolidsOptions {
 
 /** A place read: its group, the obstacles bodies on its floor meet, its wall, the folk walking it, and whether its
  *  floor is read round its obstacles alone (the village's, whose drawn things reach far past where bodies go). */
-interface Place {
+export interface Place {
   id: string;
   group: Node;
   obstacles: Obstacle[];
@@ -66,7 +66,7 @@ const EMPTY_AREA = 0.1;
 type Triangle = readonly [FloorPoint, FloorPoint, FloorPoint];
 
 /** A mesh of the room drawn between the floor and a head's height. */
-interface Piece {
+export interface Piece {
   name: string;
   /** said to be walked past: what's drawn of it is no fault where nothing keeps bodies off it */
   past: boolean;
@@ -165,7 +165,7 @@ function under(node: Node, roots: readonly Node[]): boolean {
 }
 
 /** Every solid mesh of the place, its triangles in the band, in the place's own frame (the folk left out). */
-function piecesOf(place: Place): Piece[] {
+export function piecesOf(place: Place): Piece[] {
   const group = place.group;
   group.updateMatrixWorld(true);
   const toRoom = new Mat4().copy(group.matrixWorld).invert();
@@ -413,7 +413,7 @@ function roomsRead(wanted: readonly string[]): [string, Room][] {
 }
 
 /** A house's room as a place read. */
-function roomPlace(id: string, room: Room): Place {
+export function roomPlace(id: string, room: Room): Place {
   return { id, group: room.group, obstacles: room.obstacles, wall: room.wall, folk: roomFolk(room),
     roundObstacles: false };
 }
