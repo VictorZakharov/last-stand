@@ -99,13 +99,13 @@ function stocked(river: River, gates: readonly [number, number]): Fish[] {
   };
   const share = (at: number): number => from + (to - from) * at;
   // (the leapers, each where there's room and someone may see it: by the bridge, by the farm's planks, under the library)
-  for (const [at, every] of [[0.36, 17], [0.52, 23], [0.7, 29]]) add('trout', 0.5 + rng() * 0.08, share(at), 0, 0.7, 34, 0.12, every);
-  for (let k = 0; k < 7; k++) add('trout', 0.3 + rng() * 0.22, share(0.05 + 0.9 * (k + rng() * 0.7) / 7), (rng() - 0.5) * 1.5, 0.5 + rng() * 1.2, 26 + rng() * 26, 0.15 + rng() * 0.05);
+  for (const [at, every] of [[0.36, 17], [0.52, 23], [0.7, 29]]) add('trout', 0.6 + rng() * 0.08, share(at), 0, 0.7, 34, 0.12, every);
+  for (let k = 0; k < 7; k++) add('trout', 0.38 + rng() * 0.24, share(0.05 + 0.9 * (k + rng() * 0.7) / 7), (rng() - 0.5) * 1.5, 0.5 + rng() * 1.2, 26 + rng() * 26, 0.15 + rng() * 0.05);
   // (perch, three or four together in the slack by a bank)
-  for (const [at, side] of [[0.16, 1], [0.61, -1], [0.88, 1]]) for (let k = 0; k < 3; k++) add('perch', 0.2 + rng() * 0.1, share(at) + k * 0.42 + rng() * 0.3, side * (0.72 + rng() * 0.35), 1.4, 48 + k * 3, 0.14 + rng() * 0.04);
-  for (let k = 0; k < 11; k++) add('dace', 0.15 + rng() * 0.05, share(0.44) + (rng() - 0.5) * 1.7, (rng() - 0.5) * 1.1, 5.5, 74, 0.1 + rng() * 0.07);
-  for (const [at, side] of [[0.27, -1], [0.79, 1]]) for (let k = 0; k < 7; k++) add('minnow', 0.065 + rng() * 0.03, share(at) + (rng() - 0.5) * 0.9, side * (0.95 + rng() * 0.3), 1.1, 31, 0.05 + rng() * 0.04);
-  add('pike', 0.82, share(0.935), -0.55, 2.4, 96, 0.17);
+  for (const [at, side] of [[0.16, 1], [0.61, -1], [0.88, 1]]) for (let k = 0; k < 3; k++) add('perch', 0.26 + rng() * 0.1, share(at) + k * 0.42 + rng() * 0.3, side * (0.72 + rng() * 0.35), 1.4, 48 + k * 3, 0.14 + rng() * 0.04);
+  for (let k = 0; k < 11; k++) add('dace', 0.2 + rng() * 0.06, share(0.44) + (rng() - 0.5) * 1.7, (rng() - 0.5) * 1.1, 5.5, 74, 0.1 + rng() * 0.07);
+  for (const [at, side] of [[0.27, -1], [0.79, 1]]) for (let k = 0; k < 7; k++) add('minnow', 0.085 + rng() * 0.03, share(at) + (rng() - 0.5) * 0.9, side * (0.95 + rng() * 0.3), 1.1, 31, 0.05 + rng() * 0.04);
+  add('pike', 0.95, share(0.935), -0.55, 2.4, 96, 0.17);
   void river;
   return out;
 }
@@ -227,7 +227,7 @@ export class School {
     }
     const scare = Math.hypot(ps, po);
     if (scare > 0) {
-      const fast = BOLTS * (0.45 + 0.55 * Math.min(1, scare)) * (f.long < 0.2 ? 0.7 : 1), k = 1 - Math.exp(-dt / OFF_AT);
+      const fast = BOLTS * (0.45 + 0.55 * Math.min(1, scare)) * (f.long < 0.27 ? 0.7 : 1), k = 1 - Math.exp(-dt / OFF_AT);
       f.vs += (ps / scare * fast - f.vs) * k;
       f.voff += (po / scare * fast * 0.8 - f.voff) * k;
       f.calm = 0;
