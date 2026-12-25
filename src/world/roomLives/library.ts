@@ -165,7 +165,7 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
   study.cases = built.caseAt.map((at) => b.obstacles[at]);
   study.reader = (actor, k, as) => scholarRounds(actor, {
     g, desk, sat, half: [hx, hz], obstacles: b.obstacles.filter((o) => o !== rounds?.body), walled: inTower,
-    cases: study.cases, shelves: shelfMeshes, stack: [], chair: new Node(),
+    cases: study.cases, shelves: shelfMeshes, stack: [], chair: new Node(), chairBody: b.obstacles[built.chairAt],
     held: study.closed[k], openHeld: study.open[k], talk: { at: [0, 0], stand: [0, 0] } as unknown as VillageObject,
     cloth: new Node(), puff: () => undefined, globe: new Node(), openAs: study.openAs[k], ladder,
   }, as);
@@ -178,7 +178,7 @@ export function life(made: Built<LibraryBuilt>): ReturnType<import('../roomFinis
       const talk = HOUSE_OBJECTS.find((o) => o.id === 'scholar')!;
       const room: RoundsRoom = {
         g, desk, sat, half: [hx, hz], obstacles: b.obstacles, walled: inTower, cases: study.cases,
-        shelves: shelfMeshes, stack: built.stack, chair: built.chair, held, openHeld, talk, cloth, puff,
+        shelves: shelfMeshes, stack: built.stack, chair: built.chair, chairBody: b.obstacles[built.chairAt], held, openHeld, talk, cloth, puff,
         globe: built.globe, openAs, ladder, gift,
       };
       roundsRoom = room;

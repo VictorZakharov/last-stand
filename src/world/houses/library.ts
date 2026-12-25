@@ -177,9 +177,11 @@ function readingDesk(g: Node, M: Mats, b: Build, loose: Shelving, x: number, z: 
   }
   drum(d, 0.05, 0.06, 0.02, -0.5, 0.78, 0.22, M.brass, 10);
   candle(d, M, -0.5, 0.8, 0.22, 0.2, CANDLE);
-  stool(d, M, 0, 0.75, 0.5);
-  // (stood round whole, its stool with it, as drawn: a walk past it clears its corners as well as its legs)
+  // (stood round as drawn, the table and what lies on it, then its stool: as one piece, the stool standing out of its
+  // side, a body was kept off the bare boards either side of the stool, an unseen wall, #1794)
   standing(d, g, b.obstacles);
+  const seat = stool(d, M, 0, 0.75, 0.5);
+  standing(seat.group, g, b.obstacles, { one: true });
 }
 
 /** a book lying in a stack on the floor: how thick, long and deep (m) */
@@ -301,7 +303,7 @@ export const libraryHearths = new WeakMap<Node, HearthKey>();
  *  reading desk's he took the place of), a stack of books, his inkwell and quill, a scroll. He himself is seated later
  *  (`seat`): his head and hands are the heroes', made in workers as the game loads, after the rooms are built. */
 function scholarDesk(g: Node, M: Mats, b: Build): {
-  scholarAt: ScholarBook; desk: Node; sat: Vec3; stack: Mesh[]; chair: Node; book: Node;
+  scholarAt: ScholarBook; desk: Node; sat: Vec3; stack: Mesh[]; chair: Node; chairAt: number; book: Node;
 } {
   const { x, z, turn } = SCHOLAR_DESK;
   const d = new Node();
@@ -377,11 +379,13 @@ function scholarDesk(g: Node, M: Mats, b: Build): {
   d.add(scroll);
   // (its circles where they stand in the room, and his chair's)
   d.updateMatrix();
-  // (his chair's circle round it tucked in and drawn out, `CHAIR_OUT` in scholarRounds.ts)
-  for (const o of [...temp, { x: 0, z: -0.2, r: 0.5, h: 1.2 }]) {
+  for (const o of temp) {
     const at = new Vec3(o.x, 0, o.z).applyMatrix4(d.matrix);
     b.obstacles.push({ x: at.x, z: at.z, r: o.r, h: o.h });
   }
+  // (his chair's circle goes with it as he draws it out: scholarRounds.ts)
+  const chairAt = b.obstacles.length;
+  standing(chair, g, b.obstacles, { one: true });
   // (where he's seated, by his life on the page, world/roomLives/library.ts)
   const deskTop = { x0: -TABLE.w / 2, x1: TABLE.w / 2, z0: TABLE.z - TABLE.d / 2 - SAT, z1: TABLE.z + TABLE.d / 2 - SAT, top: TABLE.top };
   // (the page he turns turns about the spine's foot in the gutter, the top page of the half on his right: its blocks
@@ -389,7 +393,7 @@ function scholarDesk(g: Node, M: Mats, b: Build): {
   const shape = book.shape, spine = new Vec3(0, BOOK.y + COVER + shape.gutter, BOOK.z - SAT);
   const scholarAt: ScholarBook = { spine, shape, table: deskTop, blocks: book.blocks, prints: book.prints,
     printTop: BOOK.y + COVER + shape.edge + shape.printed };
-  return { scholarAt, desk: d, book: book.blocks[0].parent!, sat: new Vec3(0, 0, SAT), stack, chair };
+  return { scholarAt, desk: d, book: book.blocks[0].parent!, sat: new Vec3(0, 0, SAT), stack, chair, chairAt };
 }
 
 /** his dusting cloth: a rag in the paper's material, crumpled */
@@ -409,6 +413,8 @@ const CASE_DEEP = 0.5;
  *  shelves, the vault's ledger, the mantel's key, and where its updaters stood among the room's. */
 export interface LibraryBuilt {
   scholarAt: ScholarBook; desk: Node; sat: Vec3; stack: Mesh[]; chair: Node; book: Node;
+  /** his chair's circle, by its place among the room's obstacles (as `caseAt`) */
+  chairAt: number;
   shelfMeshes: ReturnType<typeof shelve>; held: Mesh; openHeld: Node; cloth: Node; gift: Node; giftMedallion: Node;
   globe: Node; ladder: Vec3; ledger: Ledger; mantel: HearthKey; updatersAt: number;
   /** the bookcases' circles, by their place among the room's obstacles (it crosses from a worker: `Built`) */

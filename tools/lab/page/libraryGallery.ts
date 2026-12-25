@@ -18,6 +18,7 @@ import { toVillage } from './village';
 import { builtRoom } from './roomFrame';
 import { countedFrame } from './villageHallCull';
 import { walkFloors, type FloorWalk } from './floorWalks';
+import { floorsRead, floorsCanaries } from './libraryFloors';
 
 const { top, back, side } = LIBRARY_GALLERY;
 const TOWER = LIBRARY_TOWER;
@@ -120,8 +121,18 @@ async function topShots(lab: Lab): Promise<Pictured[]> {
   return moments;
 }
 
+/** What `lab librarygallery` is asked for. */
+export interface GalleryOptions {
+  canary: boolean;
+  pictures: boolean;
+  /** the floors read alone, nobody walked */
+  floors: boolean;
+  /** each floor printed as text, where he walks and where he's held off */
+  map: boolean;
+}
+
 /** The library walked and pictured. */
-export async function libraryGallery(lab: Lab, options: { canary: boolean; pictures: boolean }): Promise<Report> {
+export async function libraryGallery(lab: Lab, options: GalleryOptions): Promise<Report> {
   await toVillage(lab);
   lab.drawing = true;
   enterRoom('library');
@@ -130,13 +141,18 @@ export async function libraryGallery(lab: Lab, options: { canary: boolean; pictu
   builtRoom('library').group.updateMatrixWorld(true);
   const upper = reliefNow()?.upper;
   if (!upper) return { text: '', problems: ['librarygallery: the library has one floor'] };
+  const floors = options.canary ? floorsCanaries() : floorsRead(options.map);
+  if (options.floors) return { text: floors.lines.join('\n'), problems: floors.problems };
+  // (the walks' own fault, planted once the floors' are read)
   if (options.canary) upper.heights.fill(0);
   const { lines, problems } = await walkFloors(lab, 'librarygallery', options.canary ? WALKS : [...WALKS, ...toUse()]);
   if (options.canary) {
     const caught = problems.length > 0;
-    const text = [...lines, `canary: ${caught ? 'caught' : 'missed'}`].join('\n');
-    return { text, problems: caught ? [] : ['librarygallery: the canary was missed'] };
+    const text = [...floors.lines, ...lines, `canary: ${caught ? 'caught' : 'missed'}`].join('\n');
+    return { text, problems: [...floors.problems, ...(caught ? [] : ['librarygallery: the canary was missed'])] };
   }
+  lines.unshift(...floors.lines);
+  problems.unshift(...floors.problems);
   if (!options.pictures) return { text: lines.join('\n'), problems };
   const moments = [...await belowShots(lab, lines), ...await aloftShots(lab, lines), ...await topShots(lab)];
   return { text: lines.join('\n'), problems, moments };
