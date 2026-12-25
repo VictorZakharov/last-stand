@@ -11,7 +11,7 @@ import { boulderGeo } from '../rockGeo';
 import { weatheredStone } from '../stoneProps';
 import { WATER_GATE, WATER_GATES, landHeight } from '../villageLand';
 
-const { half, thick, top } = WATER_GATE;
+const { half, thick, top, pier } = WATER_GATE;
 /** the arch: half its opening, where it springs and how high it rises over that; its ring of stones, out from the
  *  opening; and how deep its wall is footed (m) */
 const ARCH = { half: 1.62, spring: 0.05, rise: 1.32, ring: 0.27 }, FOOT = -0.95;
@@ -81,22 +81,24 @@ function damp(tone: number, seed: number): (x: number, y: number, z: number, int
   return (x, y, z, into) => dry(x, y + 1, z, into).multiplyScalar(0.94);
 }
 
-/** A buttress at either end: stepped in as it rises, footed in the bank, its top sloped to shed rain. */
+/** A buttress at either end: stepped in as it rises, footed in the bank, its head a flat slab the logs over it stand on. */
 function buttress(b: Blocks, H: HouseMats, seed: number, floor: number): Mesh[] {
   const rng = mulberry(seed), met: Mesh[] = [];
   let y = Math.min(floor, 0) - 0.35;
-  for (let row = 0; y < top + 0.32; row++) {
-    const high = 0.3 + rng() * 0.05, wide = 0.86 - Math.max(0, y) * 0.07, deep = 1.24 - Math.max(0, y) * 0.17, split = 0.38 + rng() * 0.24;
+  const head = pier.top - 0.24;
+  for (let row = 0; y < head - 0.01; row++) {
+    const course = 0.3 + rng() * 0.05, high = head - y - course < 0.22 ? head - y : course, wide = 0.86 - Math.max(0, y) * 0.07, deep = 1.24 - Math.max(0, y) * 0.17, split = 0.38 + rng() * 0.24;
     for (const [from, to] of [[0, split], [split, 1]]) for (const s of [-1, 1]) {
       const long = (to - from) * wide, d = deep / 2;
       met.push(b.box(long - 0.014, high - 0.014, d - 0.007, -wide / 2 + from * wide + long / 2, y, s * d / 2, H.dressed, weatheredStone(STONES[Math.floor(rng() * 5)], seed + row * 9 + s, y < 0.5 ? 0.7 : 0.35)));
     }
     y += high;
   }
-  // (a weathered cap, four slopes to a blunt point)
-  met.push(b.box(0.98, 0.09, 1.1, 0, y, 0, H.dressed, weatheredStone(0xb1a894, seed + 77, 0.5)));
-  const cap = b.mesh(shapes.cylinder(0.09, 0.66, 0.24, 4).rotateY(Math.PI / 4).scale(0.98, 1, 1.1).translate(0, y + 0.21, 0), H.dressed, weatheredStone(0xa89f8c, seed + 78, 0.6));
-  met.push(cap);
+  // (a post either side, where the palisade comes up to it: daylight showed between it and the next log)
+  for (const x of [-0.5, 0.5]) b.mesh(shapes.cylinder(0.15, 0.16, pier.top - 0.1, 7).translate(x, pier.top / 2 - 0.05, 0), H.dressed, 0x3d2c20);
+  // (two slabs stepped in, the lower one's edge cut back beneath: a pointed cap stood split by the logs)
+  met.push(b.box(1, 0.12, 1.14, 0, y - 0.004, 0, H.dressed, weatheredStone(0xb1a894, seed + 77, 0.5)));
+  met.push(b.box(0.9, 0.13, 1.02, 0, y + 0.11, 0, H.dressed, weatheredStone(0xa89f8c, seed + 78, 0.6)));
   return met;
 }
 
@@ -132,7 +134,7 @@ export function build(kit: PlaceKit): void {
     const b = new Blocks(g), met = archedWall(b, H, 610 + n * 50);
     grate(b, H, 660 + n);
     for (const s of [-1, 1]) {
-      const out = s * (half + 0.16);
+      const out = s * pier.out;
       met.push(...buttress(b.at(out, 0, 0), H, 700 + n * 10 + s, landHeight(x + way[0] * out, z + way[1] * out)));
     }
     // (the oak sill the logs stand on, in two lengths, strapped to the wall)

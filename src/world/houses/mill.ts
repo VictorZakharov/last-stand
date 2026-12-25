@@ -164,8 +164,9 @@ export function* build(group: Node): Generator<void, Built, undefined> {
     const stave = m.box(0.165, front ? 0.08 : 0.36, 0.03, Math.sin(a) * 0.7, bed, Math.cos(a) * 0.7, grain, new Color(PALE).multiplyScalar(0.85 + (k % 3) * 0.09).getHex());
     stave.rotation.y = a;
   }
+  // (the upper hoop round the tall staves alone, from one side of the opening to the other)
   for (const y of [bed + 0.05, bed + 0.3]) {
-    const hoop = m.mesh(shapes.torus(0.722, 0.012, 5, 40, y > bed + 0.1 ? 4.0 : Math.PI * 2).rotateX(Math.PI / 2).rotateY(y > bed + 0.1 ? 1.32 + Math.PI / 2 : 0), grain, IRON);
+    const hoop = m.mesh(shapes.torus(0.722, 0.012, 5, 40, y > bed + 0.1 ? 3.6 : Math.PI * 2).rotateX(Math.PI / 2).rotateY(y > bed + 0.1 ? 3.37 : 0), grain, IRON);
     hoop.position.y = y;
     hoop.castShadow = false;
   }

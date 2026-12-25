@@ -26,12 +26,18 @@ export const WATER_GATES: readonly { x: number; z: number; way: Spot }[] = [
   { x: -36.77, z: -39.42, way: [0.9969, 0.0787] },
   { x: -24.37, z: 28.64, way: [-0.8776, -0.4794] },
 ];
-export const WATER_GATE = { half: 2.66, thick: 0.62, top: 2.1 };
-/** How high the top of a water gate's wall is at (x, z), a log's foot on the palisade's line; null off both. */
+export const WATER_GATE = { half: 2.66, thick: 0.62, top: 2.1, pier: { out: 2.82, half: 0.48, top: 2.62 } };
+/** How high the top of a water gate's wall is at (x, z), or of the pier at either end of it, a log's foot on the
+ *  palisade's line; null off them all. */
 export function onWaterGate(x: number, z: number): number | null {
-  const over = WATER_GATES.some(({ x: gx, z: gz, way }) => Math.abs((x - gx) * way[0] + (z - gz) * way[1]) < WATER_GATE.half - 0.1
-    && Math.abs((z - gz) * way[0] - (x - gx) * way[1]) < 1);
-  return over ? WATER_GATE.top : null;
+  const { half, top, pier } = WATER_GATE;
+  for (const { x: gx, z: gz, way } of WATER_GATES) {
+    if (Math.abs((z - gz) * way[0] - (x - gx) * way[1]) >= 1) continue;
+    const along = Math.abs((x - gx) * way[0] + (z - gz) * way[1]);
+    if (Math.abs(along - pier.out) < pier.half) return pier.top;
+    if (along < half) return top;
+  }
+  return null;
 }
 /** how far from its middle the river's banks reach (m) */
 export const RIVER_REACH = RIVER.half + RIVER.bank.bar;
