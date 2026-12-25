@@ -1,6 +1,6 @@
 // The village's animals going about (data/villageAnimals.ts says which and where, world/animals.ts makes them): each
 // wanders the ground it keeps to a straight clear way at a time, stops to feed, sit or look about, goes down to the
-// river to drink, and takes a hero as its kind does: it steps aside from one walking at it, and comes up to one who
+// river to drink, and takes a hero as its kind does: it stays as it is till he'd tread on it, and comes up to one who
 // stands a while: the dog wags and runs rings round him, a cat rubs by his legs, hens peck about his feet; the rabbit is off to its burrow and out again
 // once he's gone. A party sees
 // the same (net/villageLink.ts): the game that leads has the thoughts (`thinks`), and every game goes the ways it's told
@@ -107,7 +107,7 @@ function stops(a: Roaming, does: Rest, s: number, faces: number | null = null): 
   a.minds++;
 }
 
-/** Its next walk: a clear way to somewhere on its ground, away from `from` where it flees him; none, it stays. */
+/** Its next walk: a clear way to somewhere on its ground, or off away from `from`; none, it stays. */
 function nextWalk(a: Roaming, from: { x: number; z: number } | null): void {
   const { animal: { x, z, range }, habits: { body } } = a;
   for (let k = 0; k < TRIES; k++) {
@@ -127,8 +127,9 @@ function nextWalk(a: Roaming, from: { x: number; z: number } | null): void {
 
 // --- the heroes, as the animals see them ----------------------------------------------------------------------------
 
-/** A hero out of doors: where he is, how fast he goes (m/s, over the ground) and how long he has stood still (s). */
-interface Seen { x: number; z: number; vx: number; vz: number; speed: number; still: number }
+/** A hero out of doors: where he is, how fast he goes (m/s, over the ground), and how long he has stood
+ *  still, or been walking (s). */
+interface Seen { x: number; z: number; vx: number; vz: number; speed: number; still: number; walks: number }
 const heroes = new Map<Player, Seen>();
 /** how slow a hero is to be standing (m/s) */
 const STILL = 0.25;
@@ -138,7 +139,7 @@ function lookAtHeroes(dt: number): void {
   for (const p of heroes.keys()) if (!out.includes(p)) heroes.delete(p);
   for (const p of out) {
     const { x, z } = p.pos, h = heroes.get(p);
-    if (!h) { heroes.set(p, { x, z, vx: 0, vz: 0, speed: 0, still: 0 }); continue; }
+    if (!h) { heroes.set(p, { x, z, vx: 0, vz: 0, speed: 0, still: 0, walks: 0 }); continue; }
     const k = Math.min(1, dt * 12), step = Math.hypot(x - h.x, z - h.z);
     h.vx += ((step > 3 ? 0 : (x - h.x) / dt) - h.vx) * k;
     h.vz += ((step > 3 ? 0 : (z - h.z) / dt) - h.vz) * k;
@@ -146,9 +147,10 @@ function lookAtHeroes(dt: number): void {
     h.z = z;
     h.speed = Math.hypot(h.vx, h.vz);
     h.still = h.speed < STILL ? h.still + dt : 0;
+    h.walks = h.speed < STILL ? 0 : h.walks + dt;
   }
 }
-const NOBODY: Seen = { x: 1e4, z: 1e4, vx: 0, vz: 0, speed: 0, still: 0 };
+const NOBODY: Seen = { x: 1e4, z: 1e4, vx: 0, vz: 0, speed: 0, still: 0, walks: 0 };
 /** The hero nearest `a`: any of the party's. */
 function nearest(a: { x: number; z: number }): Seen {
   let best = NOBODY, least = Infinity;
@@ -161,30 +163,32 @@ function nearest(a: { x: number; z: number }): Seen {
 
 // --- its thoughts: the leading game's alone -------------------------------------------------------------------------
 
-/** how far ahead it sees a hero's way coming (s), how wide of him it keeps past its body (m), how far it steps aside (m) */
-const SEES = 0.6, WIDE = 0.5, ASIDE = 1.15;
-/** how long a hero stands before one comes up to him (s), and how far he goes before it'd come to him again (m) */
-const STANDS_FOR = 2, GONE = 9;
+/** A hero about to tread on it: how soon he would (s) and how much wider than its body his feet are (m); and how far
+ *  clear of his way it steps (m past its body). From Kenneth: "they only move away when you are literally trying to
+ *  physically step on them". */
+const SEES = 0.2, FEET = 0.1, CLEAR = 0.32;
+/** how long a hero stands before one comes up to him, and walks before one with him lets him go (s), and how far he goes
+ *  before it'd come to him again (m) */
+const STANDS_FOR = 2, WALKED_OFF = 1.1, GONE = 9;
 
-/** Whether a hero is walking onto it, and it off out of his way to the side it's on. */
+/** Whether a hero is about to tread on it, and it a step out from under his feet, to the side of his way it's on. */
 function stepsAside(a: Roaming): boolean {
+  if (a.bout === 'aside' && a.way.length) return true;
   const { body } = a.habits;
   for (const h of heroes.values()) {
     if (h.speed < 0.6) continue;
     const rx = a.x - h.x, rz = a.z - h.z, v2 = h.speed * h.speed, when = Math.max(0, Math.min(SEES, (rx * h.vx + rz * h.vz) / v2));
-    if (Math.hypot(rx - h.vx * when, rz - h.vz * when) > body + WIDE) continue;
-    const ux = h.vx / h.speed, uz = h.vz / h.speed, side = -uz * rx + ux * rz >= 0 ? 1 : -1;
-    // (already off to somewhere clear of him)
-    const goal = a.way[a.way.length - 1];
-    if (a.bout === 'aside' && goal && Math.abs(-uz * (goal[0] - h.x) + ux * (goal[1] - h.z)) > body + WIDE * 0.8) return true;
-    for (const [s, on, far] of [[side, 0.35, 1], [side, -0.2, 1], [side, 0.8, 0.8], [-side, 0.3, 1.5], [side, 0.1, 0.6], [0, 1, 1.6]]) {
-      const tx = a.x + (-uz * s + ux * on) * (ASIDE + body) * far, tz = a.z + (ux * s + uz * on) * (ASIDE + body) * far;
+    if (Math.hypot(rx - h.vx * when, rz - h.vz * when) > body + FEET) continue;
+    // (`off`: how far off the line of his way it is, on its own side of it)
+    const ux = h.vx / h.speed, uz = h.vz / h.speed, across = -uz * rx + ux * rz, side = across >= 0 ? 1 : -1, off = Math.abs(across), by = Math.max(0.12, body + CLEAR - off);
+    for (const [s, on, far] of [[side, 0, by], [side, 0.5, by], [side, -0.4, by], [-side, 0.2, body + CLEAR + off], [0, 1, body + 0.5]]) {
+      const tx = a.x + (-uz * s + ux * on) * far, tz = a.z + (ux * s + uz * on) * far;
       if (!openWay(a.x, a.z, tx, tz, body, a.bout === 'drink' || a.bout === 'out')) continue;
-      if (a.bout === 'come' || a.bout === 'play' || a.bout === 'rub') a.rounds = 0;
-      minds(a, 'aside', [[tx, tz]], 2);
+      // (with him, it stays so: up to him again once he stands)
+      if (a.bout === 'come' || a.bout === 'play' || a.bout === 'rub') a.met = false;
+      minds(a, 'aside', [[tx, tz]]);
       return true;
     }
-    return a.bout === 'aside';
   }
   return false;
 }
@@ -299,13 +303,12 @@ function shies(a: Roaming, t: number): void {
 
 function thinks(a: Roaming, t: number): void {
   if (a.animal.kind === 'rabbit') { shies(a, t); return; }
-  const { habits, animal: { kind } } = a, h = nearest(a), away = Math.hypot(h.x - a.x, h.z - a.z);
+  const { animal: { kind } } = a, h = nearest(a), away = Math.hypot(h.x - a.x, h.z - a.z);
   if (away > GONE) a.met = false;
   if (stepsAside(a)) return;
-  if (habits.flees && h.speed > 0.6 && away < habits.flees && a.bout !== 'aside') { nextWalk(a, h); return; }
   const his = a.bout === 'come' || a.bout === 'play' || a.bout === 'rub';
-  // (he's walked off: it's had its fun)
-  if (his && (h.speed > 0.6 || away > 4)) { stops(a, 'look', 1.5); a.bout = 'day'; return; }
+  // (he's walked off, no mere step or two: it's had its fun)
+  if (his && (h.walks > WALKED_OFF || away > 4)) { stops(a, 'look', 1.5); a.bout = 'day'; return; }
   if (a.way.length) {
     // (and one that's only about its day breaks off for him)
     if (a.bout === 'day') comes(a, h, away);
@@ -352,7 +355,7 @@ function withHim(a: Roaming, h: Seen, t: number): void {
 // --- its going: every game's ----------------------------------------------------------------------------------------
 
 /** how near a hero any may come, its body on his legs (m past its body): a cat rubbing by him closer */
-const OFF_LEGS = 0.26, RUBBING = 0.06;
+const OFF_LEGS = 0.22, RUBBING = 0.06;
 /** how much quicker than its walk one comes up to a hero */
 const COMING = 1.6;
 /** Never under a hero's feet: put out of them, as quick as it's walked at. */
@@ -374,10 +377,21 @@ function farLeft(x: number, z: number, way: readonly Spot[]): number {
   return left;
 }
 
+/** A step to one side out from under his feet, as it stands: its body over, its feet after it. */
+function sidesteps(a: Roaming, dt: number): void {
+  const [tx, tz] = a.way[0], dx = tx - a.x, dz = tz - a.z, left = Math.hypot(dx, dz);
+  a.speed = a.pressing.to(Math.min(1.7, 0.25 + left * 6), 0.07, dt);
+  a.turning.to(0, TURNS, dt);
+  const go = Math.min(left, a.speed * dt);
+  if (left > 1e-4) { a.x += dx / left * go; a.z += dz / left * go; }
+  if (left - go < 0.02) { a.way = []; a.speed = 0; if (leading) arrives(a); }
+}
+
 function goes(a: Roaming, dt: number, t: number): void {
-  const { habits, pose } = a, hurries = a.pace === 2;
+  const { habits, pose } = a, hurries = a.pace === 2, steps = a.bout === 'aside' && !hurries && a.way.length === 1;
   while (a.way.length > 1 && Math.hypot(a.way[0][0] - a.x, a.way[0][1] - a.z) < (hurries ? 0.4 : a.bout === 'rub' ? 0.09 : 0.22)) a.way.shift();
-  if (a.way.length) {
+  if (steps) sidesteps(a, dt);
+  else if (a.way.length) {
     const [tx, tz] = a.way[0], dx = tx - a.x, dz = tz - a.z, next = Math.hypot(dx, dz), turn = wrap(Math.atan2(dx, dz) - a.facing);
     const left = farLeft(a.x, a.z, a.way);
     // (up on its feet before it goes, turned onto its way before it presses on, and slowing as it gets there)
@@ -406,7 +420,7 @@ function goes(a: Roaming, dt: number, t: number): void {
   keepsOff(a, dt);
   const still = !a.way.length;
   if (a.animal.kind === 'rooster') crows(a, still, nearest(a), t);
-  show(a, { speed: still ? 0 : a.speed, turn: a.turning.is }, 0, dt);
+  show(a, { speed: still || steps ? 0 : a.speed, turn: a.turning.is }, 0, dt);
 }
 
 /** Got to where it was going: what it does there, on its own day or out of a hero's way. */

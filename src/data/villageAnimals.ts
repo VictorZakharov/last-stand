@@ -9,22 +9,22 @@ export type Rest = 'drink' | 'feed' | 'lie' | 'look' | 'sit' | 'stretch' | 'wash
 /** How a kind goes about: its walk (m/s) and how quickly it turns (rad/s), its body's radius (m), how long it stops for
  *  (s, from and to), what it does stopped, and how it takes a hero (from Kenneth: "animals should not let you step on
  *  them, they should move away... if standing for a bit, they should approach, dog wag tail, maybe run around you like
- *  playing, cat should rub itself against leg"): none is walked over, each steps aside; `flees` runs off as he walks up
- *  within so many m, `trot` how fast it goes where it has some way to go and `runs` at its fastest (m/s), `greets` turns
+ *  playing, cat should rub itself against leg"; then: "significantly less scared, they only move away when you are
+ *  literally trying to physically step on them"): each stays as it is till he's all but on it; `trot` how fast it goes where it has some way to go and `runs` at its fastest (m/s), `greets` turns
  *  to look at him from within so many, `comes` goes up to him from within so many where he has stood still, as near as
  *  `by` (m from him). */
 export interface Habits {
   walk: number; runs: number; turn: number; body: number; stops: readonly [number, number];
-  rests: readonly Rest[]; flees?: number; greets?: number; comes: number; by: number; trot?: number;
+  rests: readonly Rest[]; greets?: number; comes: number; by: number; trot?: number;
 }
 export const HABITS: Record<AnimalKind, Habits> = {
   cat: { walk: 0.46, runs: 2.1, turn: 1.9, body: 0.2, stops: [4, 11], rests: ['sit', 'wash', 'lie', 'stretch', 'look', 'sit'], greets: 4, comes: 6, by: 0.62 },
   dog: { walk: 1.0, trot: 1.9, runs: 3.3, turn: 2.1, body: 0.35, stops: [3, 8], rests: ['look', 'sit', 'lie', 'feed', 'stretch'], greets: 7, comes: 10, by: 1.2 },
   goat: { walk: 0.7, runs: 2.3, turn: 1.8, body: 0.42, stops: [5, 13], rests: ['feed', 'feed', 'look', 'lie'], greets: 3, comes: 5, by: 1.15 },
-  hen: { walk: 0.36, runs: 1.5, turn: 3.4, body: 0.16, stops: [1.5, 5], rests: ['feed', 'feed', 'look'], flees: 1.7, comes: 3.6, by: 0.95 },
+  hen: { walk: 0.36, runs: 1.5, turn: 3.4, body: 0.16, stops: [1.5, 5], rests: ['feed', 'feed', 'look'], comes: 3.6, by: 0.95 },
   // (never up to anyone: it bolts to its burrow, `BURROW`)
   rabbit: { walk: 0.8, runs: 4.3, turn: 5, body: 0.15, stops: [2.5, 8], rests: ['feed', 'feed', 'sit', 'look', 'wash', 'feed'], greets: 8, comes: 0, by: 1 },
-  rooster: { walk: 0.42, runs: 1.5, turn: 3.1, body: 0.2, stops: [2, 6], rests: ['look', 'feed', 'look'], flees: 1.3, comes: 0, by: 1 },
+  rooster: { walk: 0.42, runs: 1.5, turn: 3.1, body: 0.2, stops: [2, 6], rests: ['look', 'feed', 'look'], comes: 0, by: 1 },
 };
 
 /** The ground they've worn: its middle, its radius (m) and how much of the grass is left there (0 to 1): in it knee
