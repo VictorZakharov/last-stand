@@ -15,7 +15,7 @@ import { fistReach, hold, loosen, type Hand } from './models/hands';
 import { reachArm, updateJoints, type Joints } from './models/rig';
 
 /** the way's three parts (s): coming onto the ladder's foot, up it, and over the platform's edge */
-export const CLIMB = { on: 0.45, up: 3.9, over: 1.15, step: TOWER.ladder.rung };
+export const CLIMB = { on: 0.45, up: 3.9, over: 1.35, step: TOWER.ladder.rung };
 export const CLIMB_LONG = CLIMB.on + CLIMB.up + CLIMB.over;
 /** rungs are this far apart (m), and a limb goes up two at a time */
 const { rung: RUNG, half: ACROSS } = TOWER.ladder;
@@ -65,14 +65,14 @@ export const RESTS: readonly number[] = (() => {
 /** His body's place at `t`: across and out in the tower's frame, and up (m). */
 export function bodyAt(t: number): { x: number; z: number; y: number } {
   const { high, over } = partsAt(t);
-  const hung = ladderAt(high) + HANGS, off = smooth(over / 0.8);
-  return { x: 0.1 * smooth((over - 0.5) / 0.5), z: mix(hung, ENDS, smooth(over)), y: mix(high, TOWER.top, off) };
+  const hung = ladderAt(high) + HANGS, off = smooth(over / 0.88);
+  return { x: 0.1 * smooth((over - 0.5) / 0.5), z: mix(hung, ENDS, smooth(over)), y: mix(high, TOWER.top, off) - 0.065 * Math.sin(Math.PI * smooth((over - 0.54) / 0.46)) ** 2 };
 }
 
 /** How far his limbs are the ladder's at `t` (0 his own): his legs', and his arms', which let go first at the top. */
 function heldAt(t: number): { legs: number; arms: number } {
   const { on, over } = partsAt(t), begun = smooth((on - 0.35) / 0.65);
-  return { legs: begun * (1 - smooth((over - 0.76) / 0.2)), arms: begun * (1 - smooth((over - 0.5) / 0.22)) };
+  return { legs: begun * (1 - smooth((over - 0.76) / 0.2)), arms: begun * (1 - smooth((over - 0.49) / 0.33)) };
 }
 
 /** A limb at `t`: the height it holds at, how far through a move it is (0 holding), and its place out if it's past the

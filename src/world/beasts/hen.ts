@@ -246,7 +246,11 @@ export class Fowl {
     body.rotation.set(pitch, sway * 0.05 + shiver * 0.05, -sway * 0.075 + shiver * 0.07);
     body.scale.set(1 + 0.012 * breath + shakes * 0.1, 1 + shakes * 0.05, 1);
     this.bone('tail').rotation.set(-pitch * 0.45 + Math.sin(beat * 2) * 0.05 * walk + 0.02 * breath, shiver * 0.22 + Math.sin(t * 0.9) * 0.03, 0);
-    for (const [n, s] of [['L', 1], ['R', -1]] as const) this.bone(`wing${n}`).rotation.set(shakes * -0.12, s * -0.03 * shakes, s * (shakes * 0.3 + Math.abs(shiver) * 0.16 + lie * 0.05));
+    const spread = now.flap ?? 0, wingStroke = Math.sin((now.beat ?? 0) * Math.PI * 2) * spread;
+    for (const [n, s] of [['L', 1], ['R', -1]] as const) {
+      this.bone(`wing${n}`).rotation.set(shakes * -0.12 + wingStroke * 0.62, -s * (0.03 * shakes + spread * 1.2),
+        s * (shakes * 0.3 + Math.abs(shiver) * 0.16 + lie * 0.05 + wingStroke * 0.42));
+    }
     this.head(now, round, { pitch, y, z, sway }, shakes, still);
     this.legs(now, { pitch, y, z, sway }, digs, stroke);
   }

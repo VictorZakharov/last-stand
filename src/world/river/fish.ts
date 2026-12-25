@@ -13,7 +13,7 @@ import { seeThrough } from '../../core/seeThrough';
 import { wade } from '../../core/sounds/wade';
 import { heroesOutdoors, villageClock } from '../../net/villageLink';
 import { mulberry } from '../../util';
-import { RIVER, WATER_GATES } from '../villageLand';
+import { wayHeight, RIVER, WATER_GATES } from '../villageLand';
 import type { River } from '../riverLife';
 import { STEP, nearestOfRiver, ripple, splash } from './water';
 
@@ -261,6 +261,15 @@ export class School {
     this.lays(f, n, dt, t, s, off, x, z, way, seed);
   }
 
+  /** Keep a whole fish clear of both decks, the bank and rocks, including its nose and tail. */
+  private openWater(x: number, z: number, radius: number): boolean {
+    if (!this.river.clear(x, z, radius) || this.stones.some((p) => Math.hypot(x - p.x, z - p.z) < p.r + radius)) return false;
+    for (const dx of [-radius, 0, radius]) for (const dz of [-radius, 0, radius]) {
+      if (wayHeight(x + dx, z + dz) >= RIVER.water) return false;
+    }
+    return true;
+  }
+
   /** Faced the way it swims through the water, its tail as hard at it as it goes, its leap and its rise; its numbers set. */
   private lays(f: Fish, n: number, dt: number, t: number, s: number, off: number, x: number, z: number, way: { x: number; y: number }, seed: number): void {
     const was = f.was ?? { s, off }, still = dt > 0;
@@ -280,7 +289,11 @@ export class School {
     f.phase = (f.phase + f.beat * 6.28319 * dt) % 6283.19;
     let y = RIVER.water - f.deep - 0.035 * Math.min(1, Math.max(0, 1 - f.calm)), pitch = 0.05 * Math.sin(t * 0.6 + seed), much = 0.42 + 0.75 * effort;
     const into = f.leaps ? ((t / f.leaps + f.turn) % 1) * f.leaps / LEAP.lasts : 1;
-    if (f.leaps && (f.rose === 1 || (into < 0.15 && f.calm > 3))) {
+    const room = f.long * 0.55 + 0.12;
+    // Test the whole arc at takeoff, then the current body if a wader turns it.
+    const ahead = (d: number): boolean => this.openWater(x + Math.sin(f.facing) * d, z + Math.cos(f.facing) * d, room);
+    if (f.leaps && (f.rose === 1 ? ahead(Math.min(1, into) * LEAP.along)
+      : into < 0.15 && f.calm > 3 && ahead(0) && ahead(LEAP.along / 2) && ahead(LEAP.along))) {
       // (out of it in an arc, nose up and then down, and in again further on)
       const u = Math.min(1, into);
       if (f.rose !== 1) { f.rose = 1; this.breaks(x, z, 0.75); }
@@ -289,9 +302,12 @@ export class School {
       pitch = 1.1 * (1 - 2 * u);
       much = 1.2;
       if (into >= 1 || into < 0) { f.rose = 0; this.breaks(x + Math.sin(f.facing) * f.on, z + Math.cos(f.facing) * f.on, 1); }
+    } else if (f.rose === 1) {
+      f.rose = 0;
+      f.on = 0;
     } else if (f.kind !== 'pike' && f.kind !== 'minnow') {
       // (now and then one comes up for a fly: a kiss at the top of the water and a ring)
-      const every = 26 + (n * 7) % 23, since = ((t / every + f.turn) % 1) * every, up = since < 1.5 && f.calm > 3 ? Math.sin(Math.PI * since / 1.5) ** 2 : 0;
+      const every = 26 + (n * 7) % 23, since = ((t / every + f.turn) % 1) * every, up = since < 1.5 && f.calm > 3 && ahead(f.on) ? Math.sin(Math.PI * since / 1.5) ** 2 : 0;
       y += (f.deep - 0.045) * up;
       pitch += 0.38 * up * (since < 0.75 ? 1 : -0.6);
       if (up > 0.96 && !f.rose) { f.rose = 2; ripple(x + Math.sin(f.facing) * f.long * 0.45, z + Math.cos(f.facing) * f.long * 0.45, 0.42); }

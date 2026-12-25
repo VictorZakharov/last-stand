@@ -63,9 +63,10 @@ and says where a plot fits).
   people in party"). One game leads (`leadsVillage`) and thinks for them, about every hero alike; the others are told what
   each is about as it changes its mind (its bout, its way, what it does there) and walk it there themselves
   (`shareLife('a', ...)`), some 1.7 messages a second in all. The roosters' scuffle (`'s'`) and the birds (`'b'`) go the same way.
-- **None is walked over** (`stepsAside`, `keepsOff`), from Kenneth: "animals should not let you step on them", then
-  "only move away when you are literally trying to physically step on them": a step aside, 0.2 s before he'd tread on it, and on
-  with its day. Stood still for 2 s, a hero is come up to (`Habits.comes`): the dog runs rings round him, a hen pecks beside
+- **Getting out of the way** (`stepsAside`): look ahead 0.52 s and share an escape path. Pushing an animal's root
+  away from boots every frame made the animal slide sideways without taking a step. Chickens flee an approach
+  sooner and sometimes flap clear. Each game derives the bound from the shared destination and distance left.
+  Stood still for 2 s, a hero is come up to (`Habits.comes`): the dog runs rings round him, a hen pecks beside
   him, a cat goes round his own boots (`bootsOf`, `rubsBy`), its cheek and flank on them.
 - **What runs off walks on** (`walksOn`): no stop between, its pace easing down (`EASES_OFF`).
 - **They go down to the river to drink** (`DRINKS`, a way each, checked clear when it's taken), the roosters to the trough.

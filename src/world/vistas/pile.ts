@@ -8,6 +8,7 @@ import type { Blocks, HouseMats, Tone } from '../houseKit';
 const P = new Vec3(), N = new Vec3(), S = new Vec3(), Q = new Quat(), E = new Euler(), M = new Mat4(), T = new Color();
 
 export class Pile {
+  detail?: Pile;
   private readonly at: number[] = [];
   private readonly normal: number[] = [];
   private readonly uv: number[] = [];
@@ -50,6 +51,13 @@ export class Pile {
   lay(b: Blocks, H: HouseMats): Mesh {
     const g = new Geometry();
     for (const [name, values, size] of [['position', this.at, 3], ['normal', this.normal, 3], ['uv', this.uv, 2], ['color', this.colour, 3]] as const) g.setAttribute(name, new Attribute(Float32Array.from(values), size));
+    if (this.detail) {
+      const group = b.at(0, 0, 0);
+      group.g.name = 'near fleece';
+      group.g.userData.mergeApart = true;
+      group.g.userData.fleece = true;
+      this.detail.lay(group, H);
+    }
     const mesh = b.mesh(g, H.dressed);
     mesh.castShadow = false;
     return mesh;

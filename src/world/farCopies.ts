@@ -17,12 +17,22 @@ export function coarseFromAfar(node: Node): void {
 }
 
 interface Swapped { mesh: Mesh; whole: Geometry; far: Geometry; at: Vec3; r: number; shown: 'whole' | 'far' }
+const flocks: { node: Node; at: Vec3 }[] = [];
 let swapped: Swapped[] = [];
 
 /** A coarse copy of each still merge under what's marked in `scene`, one a step. */
 export function* farCopySteps(scene: Node): Generator<void, void, undefined> {
+  flocks.length = 0;
   const meshes: Mesh[] = [];
   scene.traverse((node) => {
+    if (node.userData.fleece) {
+      node.traverse((part) => {
+        const mesh = part as Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry.computeBoundingSphere();
+        flocks.push({ node: mesh, at: mesh.geometry.boundingSphere!.center.clone().applyMatrix4(mesh.matrixWorld) });
+      });
+    }
     if (!node.userData.coarseFromAfar) return;
     node.traverseVisible((part) => {
       if ((part as Mesh).isMesh && !part.matrixAutoUpdate && !(part as InstancedMesh).isInstancedMesh) meshes.push(part as Mesh);
@@ -47,6 +57,7 @@ export function* farCopySteps(scene: Node): Generator<void, void, undefined> {
 
 /** Each drawn as it's seen from `eye`. */
 export function seeFarCopies(eye: Vec3): void {
+  for (const { node, at } of flocks) node.visible = eye.distanceTo(at) < (node.visible ? 49 : 45);
   for (const one of swapped) {
     const off = eye.distanceTo(one.at) - one.r, shows = off > (one.shown === 'far' ? FAR.back : FAR.out) ? 'far' : 'whole';
     if (shows === one.shown) continue;
