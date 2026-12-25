@@ -686,10 +686,10 @@ export function hearth(g: Node, M: Mats, at: Vec3, turn: number, high: number, u
   standing(h, g, obstacles, { h: high });
 }
 
-/** A rug laid on the floor at (x, z), `w` by `d`, in a woven pattern of `colours`. */
-export function rug(g: Node, M: Mats, x: number, z: number, w: number, d: number, colours: readonly string[], seed: number): void {
+/** A rug laid on the floor at (x, z), `w` by `d`, in a woven pattern of `colours`, its picture `fine` times as fine. */
+export function rug(g: Node, M: Mats, x: number, z: number, w: number, d: number, colours: readonly string[], seed: number, fine = 1): void {
   const m = M.rug.clone();
-  m.map = wovenRug(w, d, colours, seed, M.floor.name === 'Home floor');
+  m.map = wovenRug(w, d, colours, seed, M.floor.name === 'Home floor', fine);
   m.vertexColors = true;
   m.alphaTest = 0.36;
   const mesh = new Mesh(shapes.plane(w, d, Math.ceil(w * 9), Math.ceil(d * 9)).rotateX(-Math.PI / 2), m);

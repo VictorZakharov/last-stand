@@ -31,11 +31,12 @@ import { buildStudy } from '../studyBooks';
 import { buildScrollShelf } from '../scrollShelf';
 import { hangKnownLands } from '../knownLands';
 import { chairSeat } from '../seatKit';
+import { codexLeaf, nameBoard } from '../libraryBoards';
 import { SOLID_BAND, standing } from '../solids';
 import { joinParts, seatWoods } from '../stool';
 import {
-  BODY, CANDLE, CROSS_UNDER, DISPLAY, LANTERN, ROOM_LOOK, againstWall, begin, box, candle, chandelier, drum, framed, hearth, inkedPage, lantern, onWall,
-  parchment, piece, rug, stool, table, writing, keepApart, built, type Build, type Built, type Furniture, type Mats,
+  CANDLE, CROSS_UNDER, LANTERN, ROOM_LOOK, againstWall, begin, box, candle, chandelier, drum, hearth, inkedPage, lantern, onWall,
+  piece, rug, stool, table, writing, keepApart, built, type Build, type Built, type Furniture, type Mats,
 } from '../rooms';
 
 /** the library's light: as every room's, its sky's share fuller, for the books down every wall to read
@@ -224,24 +225,6 @@ function armchair(g: Node, M: Mats, x: number, z: number, turn: number): Furnitu
  *  it showed with him on the rug 1.5 to 2 m off, `SIT.reach` lets any seat be pointed at from 12 m) */
 const CHAIR_TURN = -Math.PI / 2 - 0.5;
 const CHAIR = { sit: -0.06, near: -0.04, reach: 0.8 };
-
-/** The library's sign over the back wall's alcove: its name in gold on dark boards. */
-function nameBoard(frame: Node, M: Mats, y: number): void {
-  const board = writing(M, 768, 160, 2.0, 0.42);
-  board.write((cx, w, h) => {
-    const wood = cx.createLinearGradient(0, 0, 0, h);
-    wood.addColorStop(0, '#3a2414'); wood.addColorStop(1, '#22140a');
-    cx.fillStyle = wood; cx.fillRect(0, 0, w, h);
-    cx.strokeStyle = '#c99a48'; cx.lineWidth = 6; cx.strokeRect(10, 10, w - 20, h - 20);
-    cx.fillStyle = '#e8c070'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    cx.font = `700 ${Math.round(h * 0.42)}px ${DISPLAY}`;
-    cx.fillText('THE LIBRARY', w / 2, h * 0.44, w - 60);
-    cx.font = `italic 500 ${Math.round(h * 0.17)}px ${BODY}`;
-    cx.fillStyle = '#c8a060';
-    cx.fillText('All that is known of foes, heroes and the ways of war', w / 2, h * 0.78, w - 60);
-  });
-  framed(frame, M, board, 0, y, 2.0, 0.42);
-}
 
 /** The Codex of Wardenhollow: a great book open on a carved lectern on a dais of two steps, brass clasps on its
  *  boards, its pages inked; a tall candle stand either side (each light one of the room's ten). Its circles. */
@@ -439,32 +422,13 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   const back = onWall(g, id, 'back');
   // (between the pointed windows, which stand where the house has them outside)
   for (const [x, w] of [[-4.82, 1.3], [-2.44, 1.2], [2.44, 1.2], [4.82, 1.3]] as const) bookcase(g, M, shelves.back, back, x, w, caseHigh, rng, b.obstacles, cases);
-  // (its name board and banner hung as one, clear of the wainscot rail below and the ceiling's beams above: the
-  // banner's foot stood 25 cm behind the rail, #990)
+  // (its name board and leaf hung as one, clear of the wainscot rail below and the ceiling's beams above: the
+  // leaf's foot stood 25 cm behind the rail, #990)
   const boards = new Node();
   boards.name = 'library-boards';
   keepApart(boards, true);
   back.add(boards);
-  const banner = writing(M, 256, 384, 1.1, 1.6);
-  banner.write((cx, w, h) => {
-    parchment(cx, w, h, 61);
-    cx.strokeStyle = '#5a3a1a'; cx.lineWidth = 6; cx.strokeRect(10, 10, w - 20, h - 20);
-    cx.fillStyle = '#3a200c'; cx.textAlign = 'center'; cx.textBaseline = 'top';
-    cx.font = `700 28px ${DISPLAY}`;
-    cx.fillText('Of the Foes', w / 2, 30, w - 30);
-    cx.fillText('and the Heroes', w / 2, 62, w - 30);
-    cx.fillStyle = '#8a1a14';
-    cx.beginPath(); cx.arc(w / 2, 170, 46, 0, Math.PI * 2); cx.fill();
-    cx.fillStyle = '#e8c070';
-    cx.font = `700 54px ${DISPLAY}`;
-    cx.textBaseline = 'middle';
-    cx.fillText('W', w / 2, 172);
-    cx.fillStyle = '#3a200c';
-    cx.font = `500 18px ${BODY}`;
-    cx.textBaseline = 'top';
-    ['Read here what the village', 'has learnt of every foe,', 'every boss and every hero.'].forEach((l, i) => cx.fillText(l, w / 2, 240 + i * 26, w - 30));
-  });
-  framed(boards, M, banner, 0, 1.95, 0.91, 1.32);
+  codexLeaf(boards, M, 1.95);
   for (const sx of [-1, 1]) lantern(back, M, sx * 2.44, 4.75, 0, 0, 1, { ...LANTERN, intensity: 7, reach: 7 });
   // --- the west wall: a case either side of its window, the ladder on the long one; past them the tower ---
   const west = onWall(g, id, 'west');
@@ -496,8 +460,8 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   const [chairAt] = standing(chair.group, g, b.obstacles, { one: true });
   b.seats.push(chairSeat(chairAt, CHAIR_TURN, CHAIR.sit, CHAIR.near, [chair.top], [{ root: chair.group }], CHAIR.reach));
   // --- the floor: rugs, the Codex, two reading desks, the globe, stacks of books, the chandelier ---
-  rug(g, M, 0, -1.6, 3.2, 2.0, ['#4a1414', '#c09a50', '#1e2a40'], 41);
-  rug(g, M, 0, 1.6, 3.4, 2.4, ['#1e2a3a', '#b08a40', '#5a1a14'], 43);
+  rug(g, M, 0, -1.6, 3.2, 2.0, ['#4a1414', '#c09a50', '#1e2a40'], 41, 2);
+  rug(g, M, 0, 1.6, 3.4, 2.4, ['#1e2a3a', '#b08a40', '#5a1a14'], 43, 2);
   codex(g, M, b, 0, -hz + 2.2);
   gamesTable(b, 'library');
   const seat = scholarDesk(g, M, b);

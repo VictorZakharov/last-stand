@@ -12,7 +12,7 @@ export const WALKS_QUERY = '?walkPace=3';
 const ARRIVE_MS = 30_000;
 /** how long the yard, which opens nothing, is walked towards (ms: across it at three times his pace) */
 const YARD_MS = 3500;
-/** a house walked into by its name on the map (`house:<name>`, the name as the map says it: `house:The Library`): how
+/** a house walked into by its name on the map (`house:<name>`, the name as the map says it: `house:Library`): how
  *  long he's given to walk there and through its door (ms), and how long he's then followed inside (ms). Nothing on a
  *  production page says he's in, so it's timed: from play on #702's preview, "When I enter the library, it lags out
  *  and game freezes" */
