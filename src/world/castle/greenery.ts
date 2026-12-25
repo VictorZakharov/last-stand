@@ -99,16 +99,12 @@ function uneven(geometry: Geometry, by: number): Geometry {
   return geometry;
 }
 
-/** The same with its picture laid by where each corner is, on whichever side it faces. */
-function clippedUneven(geometry: Geometry, by: number): Geometry {
-  const { position, normal, uv } = geometry.attributes;
-  const at = new Vec3(), out = new Vec3();
-  for (let i = 0; i < position.count; i++) {
-    at.fromBufferAttribute(position, i);
-    out.fromBufferAttribute(normal, i);
-    const [u, v] = Math.abs(out.y) > 0.7 ? [at.x, at.z] : Math.abs(out.x) > Math.abs(out.z) ? [at.z, at.y] : [at.x, at.y];
-    uv.setXY(i, u / CLIPPED.metres, v / CLIPPED.metres);
-  }
+/** A round shape clipped: its picture wrapped as its own is, `about` (m) round it and `along` (m) up it. */
+function clippedRound(geometry: Geometry, about: number, along: number, by: number): Geometry {
+  const { uv } = geometry.attributes;
+  // (whole pictures round it, so it meets itself)
+  const across = Math.max(1, Math.round(about / CLIPPED.metres));
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * across, (uv.getY(i) * along) / CLIPPED.metres);
   return uneven(geometry, by);
 }
 
@@ -116,7 +112,7 @@ function clippedUneven(geometry: Geometry, by: number): Geometry {
 export function hedgeRing(x: number, z: number, r: number, high: number, thick: number): Geometry {
   const ring = shapes.lathe([[r - thick / 2, 0], [r - thick * 0.46, high], [r + thick * 0.46, high], [r + thick / 2, 0]]
     .map(([out, y]) => new Vec2(out, y)), 36);
-  return clippedUneven(ring.translate(x, 0, z), 0.015);
+  return clippedRound(ring.translate(x, 0, z), TAU * r, high * 2 + thick, 0.015);
 }
 
 /** A clipped hedge along `line` on the ground, round to its start again if `closed`: its two faces, its top and its ends. */
@@ -156,10 +152,11 @@ export function hedgeAlong(line: readonly WardSpot[], high: number, thick: numbe
 
 /** A clipped tree in a spiral of balls or a cone, `high` (m), its foot at (x, z). */
 export function topiary(x: number, z: number, high: number, kind: 'cone' | 'balls'): Geometry {
-  const parts: Geometry[] = kind === 'cone'
-    ? [shapes.cone(high * 0.24, high, 18, 7).translate(0, high / 2, 0)]
-    : [[0.2, 0.24], [0.56, 0.185], [0.84, 0.13]].map(([y, r]) => shapes.sphere(high * r, 16, 10).translate(0, high * y, 0));
-  return clippedUneven(mergeGeometries(parts.map((part) => part.toNonIndexed()))!.translate(x, 0, z), 0.02);
+  const shape = (made: Geometry, r: number, along: number): Geometry =>
+    clippedRound(made.translate(x, 0, z), TAU * r, along, 0.02).toNonIndexed();
+  if (kind === 'cone') return shape(shapes.cone(high * 0.24, high, 18, 7).translate(0, high / 2, 0), high * 0.15, high);
+  return mergeGeometries([[0.2, 0.24], [0.56, 0.185], [0.84, 0.13]].map(([y, r]) =>
+    shape(shapes.sphere(high * r, 16, 10).translate(0, high * y, 0), high * r, Math.PI * high * r)))!;
 }
 
 /** Every hedge as one mesh a material draws. */
