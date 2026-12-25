@@ -1,8 +1,9 @@
 // `lab village --only arrowsStayInYard`: an arrow loosed at each thing of the training yard stands in it (from Kenneth's
 // play: "arrows don't stay on something, shields in training yard on some things, fence for example, arrow should
 // stay"). The fence held every flight 8 cm short of its own wood, so an arrow at a rail, a post or a hung shield was
-// gone there. One between the rails is still held by the fence, and none may stand outside it. `canary` takes the
-// fence's wood away from the arrows, which every shot at the fence must then miss.
+// gone there. One between the rails or over them flies on and stands in what's beyond (from Victor's: "no arrows
+// disappear"), and strikes nothing out there. `canary` takes the fence's wood away from the arrows, which every shot at
+// the fence must then miss.
 import { Vec3 } from './sceneApi.ts';
 import type { Lab, Pictured } from './lab';
 import { G } from '../../../src/state';
@@ -30,19 +31,27 @@ interface Shot {
   thick?: number;
   /** the fence's own (what the canary takes away) */
   fence?: boolean;
-  /** it goes between the rails: the fence holds it, and it stands in nothing */
+  /** it goes by the fence's wood: it stands in the ground or in what else it meets past the fence */
   gap?: boolean;
+  /** it's aimed at the open air under something: it flies on, and stands past there */
+  open?: boolean;
 }
 
 /** how high an arrow leaves (m), how far off the thing it's loosed, and how fast (m/s) */
 const HAND = 1.35;
 const OFF = 4;
 const SPEED = 45;
-/** the frames an arrow is given to land */
+/** the frames an arrow is given to land, past which it's looked at again, and the most: one over the fence flies on */
 const FLIGHT = 40;
-/** how far from where it was aimed an arrow may stand (m), and how far past the fence's line its point may be */
+const FLIGHT_MOST = 280;
+/** how high under a thing's open middle is shot at (m) */
+const UNDER = 0.25;
+/** how far from where it was aimed an arrow may stand (m), and how far past the fence's line its point may be, but
+ *  one that went by its wood */
 const NEAR = 0.35;
 const PAST_FENCE = 0.2;
+/** the tally board's posts, off its middle and shot at under its board, and its roof's height (m) */
+const TALLY = { post: 0.66, low: 0.45, roof: 2.05 };
 /** the yard's ground is read this far apart (m), and may rise this much (m) */
 const GROUND_STEP = 0.25;
 const LEVEL = 0.03;
@@ -58,6 +67,14 @@ const CAMERAS: { name: string; eye: Point; at: Point }[] = [
 function backFence(name: string, across: number, up: number, more: Partial<Shot> = {}): Shot {
   const at: Point = [across, up, YARD.halfZ];
   return { name, at, from: [across, HAND, YARD.halfZ - OFF], fence: true, ...more };
+}
+
+/** A shot straight at the tally board, `side` posts off its middle, `up` high. */
+function tallyShot(name: string, side: number, up: number): Shot {
+  const [x, z] = PLAN.tally.at;
+  const across = x + side * TALLY.post;
+  // (from the board's right: the weapons' barrel stands straight before its left post)
+  return { name, at: [across, up, z], from: [x + (side < 0 ? 0.5 : side * TALLY.post), HAND, z + OFF] };
 }
 
 /** Everything of the yard shot at. */
@@ -85,6 +102,11 @@ function shots(): Shot[] {
     },
     { name: 'a flag\'s pole', at: [banner[0], 1.4, banner[1]], from: [banner[0] + OFF, HAND, banner[1]], fence: true },
     backFence('between the rails', 1.3, 0.75, { gap: true }),
+    backFence('over the rails', 1.3, 1.2, { gap: true }),
+    {
+      name: 'between the side fence\'s rails', at: [YARD.halfX, 0.72, 1.3], from: [YARD.halfX - OFF, HAND, 1.3],
+      fence: true, gap: true,
+    },
     ...butts.map(({ at: [x, z] }, k) => ({
       name: `straw target ${k + 1}`, at: [x, 1.1, z] as Point, from: [x - OFF, HAND, z] as Point,
     })),
@@ -99,6 +121,13 @@ function shots(): Shot[] {
     { name: 'the mending table', at: [table.at[0], 0.76, table.at[1]], from: [table.at[0], HAND, table.at[1] + OFF] },
     { name: 'the water barrel', at: [water[0], 0.5, water[1]], from: [water[0], HAND, water[1] + OFF] },
     { name: 'the tally board', at: [tally.at[0], 1.3, tally.at[1]], from: [tally.at[0], HAND, tally.at[1] + OFF] },
+    ...[-1, 1].map((side) => tallyShot(`the tally board's ${side < 0 ? 'left' : 'right'} post`, side, TALLY.low)),
+    tallyShot('the tally board\'s roof', 0, TALLY.roof),
+    { ...tallyShot('under the tally board', 0, UNDER), open: true },
+    {
+      name: 'under the mending table', at: [table.at[0], UNDER, table.at[1]],
+      from: [table.at[0], HAND, table.at[1] + OFF], open: true,
+    },
     { name: 'the weapons\' barrel', at: [wasters[0], 0.45, wasters[1]], from: [wasters[0] + OFF, HAND, wasters[1]] },
   ];
 }
@@ -124,7 +153,7 @@ async function landed(lab: Lab, shot: Shot, def: BowDef, lines: string[]): Promi
   const yaw = Math.atan2(at.x - origin.x, at.z - origin.z);
   const pitch = launchPitch(origin, at, SPEED);
   const arrow = looseArrow(G.player, def, { origin, v: SPEED, yaw, pitch }, 0, 0, 1, new Set());
-  await lab.step(FLIGHT);
+  for (let flown = 0; arrow.alive && flown < FLIGHT_MOST; flown += FLIGHT) await lab.step(FLIGHT);
   if (arrow.alive) throw new Error(`lab: village: the arrow at ${shot.name} never landed`);
   const stands = spentPoints().find(({ tip, mode }) => mode === 'fixed' && !before.has(tip));
   if (!stands) lines.push(`${shot.name}: last seen at ${lastSeen(arrow.pos)}`);
@@ -133,9 +162,13 @@ async function landed(lab: Lab, shot: Shot, def: BowDef, lines: string[]): Promi
 
 /** What's wrong with where `shot`'s arrow stands. */
 function wrongWith(shot: Shot, tip: Vec3 | null): string | null {
-  if (tip && yardClearance(tip.x, tip.z) < -PAST_FENCE) return `${shot.name}: the arrow stands outside the fence`;
-  if (shot.gap) return null;
   if (!tip) return `${shot.name}: the arrow didn't stay`;
+  if (shot.open) {
+    return tip.distanceTo(world(shot.at)) < NEAR ? `${shot.name}: the arrow stands in the air` : null;
+  }
+  const past = yardClearance(tip.x, tip.z) < -PAST_FENCE;
+  if (shot.gap) return past ? null : `${shot.name}: the arrow didn't go by the fence`;
+  if (past) return `${shot.name}: the arrow stands outside the fence`;
   const off = tip.distanceTo(world(shot.at));
   return off > NEAR + (shot.thick ?? 0) ? `${shot.name}: the arrow stands ${off.toFixed(2)} m from it` : null;
 }

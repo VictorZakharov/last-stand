@@ -334,6 +334,7 @@ async function villageChecked(lab: Lab, options: VillageOptions): Promise<Report
     heroChosenQuick: () => heroChosenQuick(lab, options.canary),
     heroesBuiltAhead: () => heroesBuiltAhead(lab, options.canary),
     hallBuiltBehind: () => hallBuiltBehind(lab, options.canary),
+    folkInTime: async () => (await import('./villageFolkInTime')).folkInTime(lab, options.canary),
     hallFloorSteady: () => hallFloorSteady(lab, options.canary),
     hallSillsSteady: () => hallSillsSteady(lab, options.canary),
     heroesStandOnBothFeet: () => heroesStandOnBothFeet(lab, options.canary),

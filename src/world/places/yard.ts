@@ -460,7 +460,12 @@ function mending(y: Yard): void {
   // on it, one job: a wooden sword and the linen its grip is bound with (nine things lay on it, "a bit overwhelming")
   waster(y, g, [-0.62, top + 0.013, 0.05], [Math.PI / 2, 0, -Math.PI / 2 - 0.1]);
   part(g, plain(shapes.cylinder(0.036, 0.036, 0.1, 14).rotateZ(Math.PI / 2)), y.look.painted, LINEN, [0.5, top + 0.036, 0.13], [0, 0.6, 0]);
-  y.solid(g, [1.7, 0.8, 0.66], [0, 0.4, 0], false);
+  // (a body kept off all of it; an arrow meets its top and its legs, and flies on under it)
+  y.block(g, shapes.box(1.7, 0.8, 0.66).translate(0, 0.4, 0), 'keep');
+  y.block(g, shapes.box(1.64, 0.1, 0.62).translate(0, top - 0.05, 0), 'wall');
+  for (const s of [-1, 1]) for (const f of [-1, 1]) {
+    y.block(g, shapes.box(0.8, 0.07, 0.07).rotateZ(Math.PI / 2 + f * 0.24).rotateY(Math.PI / 2).translate(s * 0.6, 0.375, f * 0.17), 'wall');
+  }
 
   // the water barrel, its lid pushed half off it
   const [wx, wz] = PLAN.water, r = 0.33, h = 0.84;
@@ -490,7 +495,14 @@ function tally(y: Yard): void {
   for (const [x, turn] of [[-0.3, 0.3], [-0.22, -0.5], [0.34, 0.9]]) {
     part(g, plain(shapes.cylinder(0.011, 0.011, 0.07, 6).rotateZ(Math.PI / 2)), y.look.painted, 0xffffff, [x, 0.877, 0.08], [0, turn, 0]);
   }
-  y.solid(g, [1.4, 1.9, 0.16], [0, 0.95, 0], false);
+  // (a body kept off all of it; an arrow meets its posts, its board and its roof, and flies on under the board: a box round
+  // it all stopped arrows in the air there, and let them through the roof)
+  y.block(g, shapes.box(1.4, 1.9, 0.16).translate(0, 0.95, 0), 'keep');
+  y.block(g, shapes.box(1.32, 1.02, 0.09).translate(0, 1.32, 0.02), 'wall');
+  for (const s of [-1, 1]) {
+    y.block(g, shapes.box(0.1, 2, 0.1).translate(s * 0.66, 1, 0), 'wall');
+    y.block(g, shapes.box(1.62, 0.035, 0.26).rotateX(s * 0.5).translate(0, 2.05, s * 0.105), 'wall');
+  }
 
   // the barrel of wooden weapons: three swords and a staff
   const [bx, bz] = PLAN.wasters;

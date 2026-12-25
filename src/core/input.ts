@@ -5,10 +5,11 @@ import { DUMMY_SACK_BOTTOM } from '../data/foes/dummy';
 import { keyDeliveryDelay } from './keyDelivery';
 import { G } from '../state';
 import { ARENA, CAMERA } from '../data/balance';
-import { FENCE_IN, yardAcross, yardBinds, yardClearance } from '../game/yardBounds';
+import { yardBinds, yardClearance } from '../game/yardBounds';
 import { tunable } from './tuning';
 import { GROUND_LEVELS, groundHeight, onStorey, reliefNow, upperFloor, upperSeen } from '../world/ground';
 import { queryFoeRay } from '../world/foeGrid';
+import { fenceAlong } from '../world/yardFence';
 import { castSolid } from '../fx/stuckArrows';
 import { onHead } from '../combat/strikes';
 import { wallHit } from '../world/wall';
@@ -297,8 +298,8 @@ const drawnRay = new Raycaster();
  * Where a drawn shot is aimed: what's under the crosshair or the pointer as an arrow meets it, its `y` over the floor
  * under it as `input.ground`'s is. `input.ground` goes on through the wall's parts to the floor behind (a click walks
  * there, a spell lands there) and off a near body to `AIM.near`: aimed there, an arrow leaving from the hero's hand,
- * beside the eye, met the straw target before it 20 to 45 pixels off the crosshair (`lab bowaim`). In the training
- * yard the crosshair's aim ends at the fence, where the arrows do. Worked out once a frame, only as a bow asks.
+ * beside the eye, met the straw target before it 20 to 45 pixels off the crosshair (`lab bowaim`). It meets
+ * the training yard's fence as drawn, and goes on through its gaps to what's beyond, as an arrow does. Worked out once a frame, only as a bow asks.
  */
 export function aimedShot(): Vec3 {
   if (input.touchMode || input.aim) return input.ground;
@@ -308,14 +309,7 @@ export function aimedShot(): Vec3 {
   const r = shotAt.ray;
   const from = shotAt.offHero ? pastHero(r) : 0;
   let far = shotAt.none && !Number.isFinite(shotAt.far) ? CAMERA.aimRange : shotAt.far;
-  if (shotAt.offHero && yardBinds()) {
-    // (from beside the hero, who stands inside it)
-    const start = from + BEHIND_HIM, across = Math.hypot(r.direction.x, r.direction.z);
-    r.at(start, _shotFrom);
-    if (across > 1e-6 && yardClearance(_shotFrom.x, _shotFrom.z) > FENCE_IN) {
-      far = Math.min(far, start + yardAcross(_shotFrom.x, _shotFrom.z, r.direction.x / across, r.direction.z / across) / across);
-    }
-  }
+  if (shotAt.offHero && yardBinds()) far = fenceAlong(r, from, far);
   const met = drawnAlong(r, from, solidAlong(r, from, far));
   if (met < shotAt.far || shotAt.none) r.at(met, _shot); else _shot.copy(shotAt.point);
   _shot.y -= groundHeight(_shot.x, _shot.z);

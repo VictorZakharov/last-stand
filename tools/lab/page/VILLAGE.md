@@ -65,6 +65,9 @@ place, never at the end.
   canary was made one a player would see: the rays shown at once, as it was, moved a place on the screen 0.222
   (the game's 0.214) and were caught only off it; cast every 1.5 m too (`holdSightStep` in src/core/sight.ts),
   the fog steps as he walks, 1.000.
+- `villageFolkInTime.ts`: `folkInTime` plays a busy PC, frames of 33 ms with no idle time, and counts the animals and
+  watchmen standing after 300. It read none at first: the lobby stayed paused after `toLobby`. Its canary leaves them to
+  the idle queue.
 - `villageFountain.ts`: since #1198 an arrow past the training yard's fence is ended in the lobby (`yardBinds`),
   so none reached the basin and all five readings failed on main. The check holds the fence off (`holdYardOff`) as it
   arms him everywhere: what it reads, the basin stopping an arrow, no player's arrow meets while the fence binds.
@@ -192,3 +195,5 @@ place, never at the end.
   houses normally + some extra (not too thin walkways)". Read before the village was grown, 9 gaps failed, the
   Homestead's wing 0.42 m off cottage 1; grown (`data/villageGrown.ts`), 3; with three cottages nudged, none, the
   narrowest 3.24 m. Its canary lays cottage 1 onto cottage 0. Pure geometry from the data: no frame is read.
+- `villageYardArrows.ts`: a shot at a post is taken from the side with nothing before it: the weapons' barrel stood in the
+  way of the tally board's left post. A shot through the fence's gap must go past the fence and stand.

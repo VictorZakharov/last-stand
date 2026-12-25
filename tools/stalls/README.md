@@ -31,6 +31,7 @@ npm run stalls -- --scenario hover --stash 60 --listed 40   # every frame of 40 
 npm run stalls -- --scenario heroes --seconds 20 --listed 50  # the hero screen opened and left three times
 npm run stalls -- --scenario boot --cold-return --warm-behind --before @tools/stalls/walks/house.js --url "this?house=Homestead"  # a house walked into, its opening's phases
 npm run stalls -- --scenario resolution --variants qualityVerylow --view third --scale 1.25 --seconds 9 --listed 50 --dawn  # first switch to High, then repeated picks
+npm run stalls -- --scenario keys --cpu-slowdown 6 --seconds 8 --url "this,ref:origin/main"  # the first keys on a busy PC
 npm run stalls -- --scenario drag --seconds 14 --js  # the window cut to 2/3 of its width and back, 10 times, fast
 npm run stalls -- --scenario news --seconds 5 --js --listed 30  # What's new opened, then the wheel over its columns
 npm run stalls -- --scenario hall --seconds 12 --listed 60 --js --return  # into the hall of heroes, a hero chosen there

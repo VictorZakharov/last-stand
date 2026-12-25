@@ -21,6 +21,8 @@
   phase held 111 ms, against the commit before's 271 and 132. That 111 to 146 ms frame is the war cry's own and comes
   with the row hidden too; not looked into.
 - `--scenario resolution --variants qualityVerylow --view third --scale 1.25 --seconds 9 --listed 50 --dawn` opens Performance and activates the menu buttons for High, Medium, Low and Very low three times. It checks the active button and resumes with Escape after each pick. The engine draws the menu, so this exercises the click handlers without testing pointer placement. Read the first High phase separately from opening the pause menu and from later visits. For 6GF4-NV4W the first switch stalled for 243 ms, including 224 ms in four `DeviceBase::APICreateShaderModule` calls on CrGpuMain. WebGPU now shares the lit modules and specializes the plain shading at pipeline creation.
+- `--scenario keys --cpu-slowdown 6` presses Z, W, M and others right as the lobby shows, its warm-ups still on, and holds
+  the map to M alone (`firstKeys.mjs`). It looked for Victor's "z opens map" on #1693 and didn't find it, here or on main.
 - `--scenario news --seconds 5 --js --listed 30` opens the pause menu, then its What's new tab, and turns the wheel
   over the columns to their far end and back and forth there (`news.mjs`; #1557, from play: "loading whats new take
   like 1-2sec, should be instant", "shows extra dates at the end"), each filmed (`end-N-news-opening.png`, each
