@@ -21,8 +21,8 @@ import { parchmentObjects, parchmentShown } from './hollisQuest';
 import { input, isDown, overPanels, spendPress, wasPressed, cylinder } from '../core/input';
 import { cameraStaged, setLens, viewMode, viewShare } from '../core/renderer';
 import { aloftAt, groundHeight, onStorey } from '../world/ground';
-import { aboard } from '../data/watchtowers';
-import { downFirst } from './watchtowers';
+import { aboard, ladderId, TOWER } from '../data/watchtowers';
+import { cancelLadderWait, downFirst } from './watchtowers';
 import { dialogOpen } from '../ui/dialogs';
 import { anchorLabel, promptArt, textArt } from '../ui/floaters';
 import { ORDER, type Label } from '../ui/overlay/layer';
@@ -407,7 +407,13 @@ const GONE_ON = 0.5;
 export function goUse(o: VillageObject): void {
   if (G.player.inScene || G.player.seized) return;
   // (from up a watchtower, down its ladder first: nothing below is walked to off its platform)
-  if (o.use !== 'ladder' && o.id !== aboard.tower && downFirst(() => goUse(o))) return;
+  cancelLadderWait();
+  const own = aboard.tower;
+  if (own && o.id !== own && o.id !== ladderId(own, true)) {
+    going = null;
+    downFirst(o.id === ladderId(own) ? null : () => goUse(o));
+    return;
+  }
   if (distanceTo(o) < o.reach) { useNow(o); return; }
   going = o;
   goingAt = [o.at[0], o.at[1]];
@@ -449,6 +455,11 @@ export function spotToUse(o: VillageObject): [number, number] {
  *  high (where the place has two: the loft's, clicked from above). */
 export function goTo(x: number, z: number, floor = 0): void {
   going = null;
+  cancelLadderWait();
+  if (aboard.tower && groundHeight(x, z) < TOWER.top - 0.5) {
+    downFirst(() => goTo(x, z, floor));
+    return;
+  }
   G.player.walkTo = new Vec3(x, floor, z);
 }
 

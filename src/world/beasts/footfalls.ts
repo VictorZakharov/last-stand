@@ -5,7 +5,7 @@
 import type { Node } from '../../engine/api/index.ts';
 
 /** How it's going: how fast on (m/s) and round (rad/s). */
-export interface Going { speed: number; turn: number }
+export interface Going { speed: number; turn: number; slide?: { vx: number; vz: number } }
 
 /** A foot now: how far from where it stands at rest (its own frame's units), how far through its time down or its step
  *  (0 to 1; `swing` 0 while it's down), how much of a stride it is (0 to 1), and how high it's carried (0 to 1). */
@@ -122,9 +122,11 @@ export class Footfalls {
       }
       if (f.up) {
         const k = Math.max(0, (u - planted) / (1 - planted)), ease = k * k * (3 - 2 * k), until = (1 - u) / rate + planted / 2 / own;
-        const [tx, tz] = world(f.restX + (goes ? f.aside : 0), f.restZ + f.lead * f.full, Math.max(-0.7, Math.min(0.7, going.turn * until)), going.speed * until);
-        f.heldX = f.fromX + (tx - f.fromX) * ease;
-        f.heldZ = f.fromZ + (tz - f.fromZ) * ease;
+        // Stepping out of a hero's way, it faces where it was looking and plants along its actual motion.
+        const [tx, tz] = world(f.restX + (goes ? f.aside : 0), f.restZ + (going.slide ? 0 : f.lead * f.full), Math.max(-0.7, Math.min(0.7, going.turn * until)), going.slide ? 0 : going.speed * until);
+        const dx = (going.slide?.vx ?? 0) * until, dz = (going.slide?.vz ?? 0) * until;
+        f.heldX = f.fromX + (tx + dx - f.fromX) * ease;
+        f.heldZ = f.fromZ + (tz + dz - f.fromZ) * ease;
         f.swing = Math.max(1e-3, k);
         f.high = f.lifts * Math.sin(Math.PI * k ** 0.85) ** 1.5 * Math.min(1, 0.4 + Math.hypot(tx - f.fromX, tz - f.fromZ) / (stride * 0.8));
         square = false;
