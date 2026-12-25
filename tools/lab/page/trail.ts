@@ -158,7 +158,7 @@ function speedsOf(now: Placed, last: Placed | undefined, scale: number): Map<Nod
 }
 
 /** The screen as the drawing buffer is: its size in pixels. */
-interface Screen {
+export interface Screen {
   width: number;
   height: number;
 }
@@ -276,7 +276,7 @@ function trailMeshes(): Node[] {
 }
 
 /** The frame drawn now as the player sees it, its pixels as stored (RGBA bytes, rows from the bottom). */
-function drawnBytes(lab: Lab, screen: Screen): Uint8Array {
+export function drawnBytes(lab: Lab, screen: Screen): Uint8Array {
   const drawing = lab.drawing;
   lab.drawing = true;
   try {
@@ -297,7 +297,7 @@ function drawnBytes(lab: Lab, screen: Screen): Uint8Array {
 
 /** The engine's bloom left out (`TUNE.bloom` 0) while `run` runs: the game's own hold (`holdBloom`) reaches three's
  *  passes alone, which the engine never draws, and the trail was read with its glow. */
-function withoutBloom<T>(run: () => T): T {
+export function withoutBloom<T>(run: () => T): T {
   const bloom = TUNE.bloom;
   TUNE.bloom = 0;
   try {

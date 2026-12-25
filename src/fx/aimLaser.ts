@@ -28,9 +28,9 @@ const dotUniforms = { ...uniforms, uWidth: { value: DOT } };
 const shaderOpts = { transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide } as const;
 
 // The line and the dot for the Rust engine (src/engine/effects.ts). The engine hands a vertex
-// its position, normal, uv and colour alone, so there the line's next point rides as its normal and its side and how
-// far along as its uv (`lineGeometry`), and the dot's corner as its uv (`dotGeometry`). Both are widened on the
-// screen by the vertex's `screen`, in the scene's pixels (uRes).
+// its position, normal, uv and colour alone, so there the line's next point rides as its colour (a normal is packed to
+// a unit's length) and its side and how far along as its uv (`lineGeometry`), and the dot's corner as its uv
+// (`dotGeometry`). Both are widened on the screen by the vertex's `screen`, in the scene's pixels (uRes).
 const LINE_HOOKS = /* wgsl */ `
 fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
   let res = m.c[0].xy;
@@ -38,7 +38,7 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
   let near0 = m.c[1].x;
   let near1 = m.c[1].y;
   let pos = (*v).position;
-  let ahead = (*v).normal;
+  let ahead = (*v).color.xyz;
   let side = (*v).uv.x;
   let along = (*v).uv.y;
   let pw = (*v).origin + (*v).axis_x * pos.x + (*v).axis_y * pos.y + (*v).axis_z * pos.z;
@@ -54,6 +54,7 @@ fn vertex_hook(v: ptr<function, Vertex>, instance: u32) {
   let fade = smoothstep(near0, near1, a.w) * (1.0 - smoothstep(0.8, 1.0, along));
   (*v).c0 = vec4f(fade, side, 0.0, 0.0);
   (*v).normal = vec3f(0.0, 1.0, 0.0);
+  (*v).color = vec4f(1.0);
 }
 
 fn surface_hook(s: ptr<function, Surface>, in: VertexOut) -> bool {
@@ -108,9 +109,9 @@ function lineGeometry(): Geometry {
   }
   const side = g.getAttribute('side') as Attribute;
   for (let i = 0; i < n; i++) side.setX(i, i % 2 ? 1 : -1);
-  // (the Rust engine's vertex has no attributes of the line's own: its next point as its normal, its side and how far
+  // (the Rust engine's vertex has no attributes of the line's own: its next point as its colour, its side and how far
   // along as its uv, `write`)
-  g.setAttribute('normal', g.getAttribute('next'));
+  g.setAttribute('color', g.getAttribute('next'));
   const uv = new Attribute(new Float32Array(n * 2), 2).setUsage(DynamicDrawUsage);
   for (let i = 0; i < n; i++) uv.setX(i, side.getX(i));
   g.setAttribute('uv', uv);
