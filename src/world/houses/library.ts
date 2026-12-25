@@ -19,7 +19,6 @@ import { COVER, openAsOf, openBook } from '../openBook';
 import { BOOK_COLOURS, SPINES, bookModel, lieBook, shelfOfBooks, shelve, shelvingOf, spineMaterial, type Shelving } from '../books';
 import { dressGallery, dressRoom } from '../libraryDressing';
 import { Cloths } from '../tavernCloth';
-import { Pictures } from '../tavernPictures';
 import { LIBRARY_GALLERY, SCHOLAR_DESK, SCHOLAR_DOES } from '../../data/houses/library';
 import { buildLibraryGallery } from '../libraryTower';
 import { buildRoomParchment } from '../parchments';
@@ -53,17 +52,21 @@ function bookcase(g: Node, M: Mats, shelving: Shelving, frame: Node, x: number, 
   // (shallower up on the gallery, to leave its walk clear)
   const D = aloft ? 0.32 : 0.4;
   const carcass = piece(frame, 'bookcase');
-  box(carcass, w + 0.06, 0.12, D + 0.04, x, 0, D / 2, M.timber);
+  // (its plinth's top a hair over the skirting's behind it, each shelf's lip round the shelf's edge, and the crown of a
+  // case along a side wall a hair over the one it meets in the corner: each lay in one plane with the other and
+  // flickered, #1795)
+  const lift = Math.abs(Math.sin(frame.rotation.y)) > 0.5 ? 0.004 : 0;
+  box(carcass, w + 0.06, 0.127, D + 0.04, x, 0, D / 2, M.timber);
   for (const sx of [-1, 1]) box(carcass, 0.06, high, D, x + sx * (w / 2 - 0.03), 0, D / 2, M.panel);
   box(carcass, w - 0.08, high, 0.02, x, 0, 0.012, M.timber);
-  box(carcass, w + 0.14, 0.08, D + 0.1, x, high, D / 2 + 0.02, M.timber);
-  box(carcass, w + 0.08, 0.06, D + 0.06, x, high - 0.06, D / 2 + 0.01, M.panel);
+  box(carcass, w + 0.14, 0.08, D + 0.1, x, high + lift, D / 2 + 0.02, M.timber);
+  box(carcass, w + 0.08, 0.06, D + 0.06, x, high - 0.06 + lift, D / 2 + 0.01, M.panel);
   const shelves = Math.floor((high - 0.2) / 0.36);
   for (let k = 0; k < shelves; k++) {
     const y = 0.12 + k * ((high - 0.18) / shelves);
     box(carcass, w - 0.1, 0.03, D - 0.02, x, y, D / 2, M.panel);
     // (the shelf's lip, a hair proud)
-    box(carcass, w - 0.1, 0.035, 0.02, x, y, D - 0.005, M.timber);
+    box(carcass, w - 0.098, 0.037, 0.02, x, y - 0.002, D - 0.005, M.timber);
     shelfOfBooks(g, M, shelving, frame, x - w / 2 + 0.07, x + w / 2 - 0.07, y + 0.03, (high - 0.18) / shelves - 0.04, rng);
   }
   // (stood round as drawn, where it stands in the room: a body is kept off the shelves, the wall behind them being the
@@ -205,7 +208,8 @@ function armchair(g: Node, M: Mats, x: number, z: number, turn: number): Furnitu
   box(a, CHAIR_WIDE, 0.75, 0.16, 0, 0.4, -0.32, cloth);
   for (const sx of [-1, 1]) {
     box(a, 0.14, 0.26, 0.7, sx * arm, 0.4, 0, cloth);
-    const roll = new Mesh(shapes.cylinder(0.08, 0.08, 0.7, 12).rotateX(Math.PI / 2), cloth);
+    const roll = new Mesh(shapes.cylinder(0.08, 0.08, 0.712, 12).rotateX(Math.PI / 2), cloth);
+    // (its ends a hair past the arm's: in one plane, the two flickered)
     roll.position.set(sx * arm, 0.68, 0);
     roll.castShadow = true;
     a.add(roll);
@@ -257,7 +261,8 @@ function codex(g: Node, M: Mats, b: Build, x: number, z: number): void {
   desk.rotation.x = 0.3;
   c.add(desk);
   box(desk, 0.95, 0.04, 0.62, 0, -0.04, 0, M.timber);
-  box(desk, 0.95, 0.07, 0.04, 0, -0.04, 0.31, M.panel);
+  // (its lip a little prouder than the board all round: in one plane with its ends and its underside, it flickered)
+  box(desk, 0.96, 0.076, 0.04, 0, -0.046, 0.31, M.panel);
   const boards = new LitMaterial({ color: 0x3a1410, roughness: 0.55 });
   box(desk, 0.86, 0.02, 0.56, 0, 0, 0, boards);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(desk, 0.06, 0.024, 0.06, sx * 0.41, 0.002, sz * 0.26, M.brass).castShadow = false;
@@ -400,6 +405,8 @@ function dustingCloth(M: Mats): Mesh {
   return cloth;
 }
 
+/** how far into the room the chimney breast's face over the mantel stands (m: `hearth` in rooms.ts) */
+const BREAST = 0.634;
 /** how far into the room the gallery's cases stand (m), their crowns with them */
 const CASE_DEEP = 0.5;
 
@@ -467,7 +474,16 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   // --- the east wall: the hearth between its two windows, a case by the back, the study corner by the front ---
   const fireAt = new Vec3(hx, 0, 0);
   hearth(g, M, fireAt, -Math.PI / 2, high, b.updaters, b.obstacles, 0.06, { from: LIBRARY_GALLERY.top - 0.02, deep: 0.24,
-    cut: (over) => { b.sides.push({ group: over, gone: true, outside: { axis: 'x', way: 1, beyond: hx - 0.7 } }); } });
+    cut: (over) => {
+      // (over the mantel the framed chart of the Known Lands, Kenneth's own map, world/knownLands.ts: by the door it hung
+      // crammed between the door's frame and the window's curtain, #1796; it goes with the breast it hangs on)
+      const hung = new Node();
+      hung.name = 'library chart';
+      hung.position.set(0, 0, BREAST);
+      over.add(hung);
+      hangKnownLands(hung, M, 0, 2.14);
+      b.sides.push({ group: over, gone: true, outside: { axis: 'x', way: 1, beyond: hx - 0.7 } });
+    } });
   const mantel = hearthKey(g, fireAt, M);
   const east = onWall(g, id, 'east');
   bookcase(g, M, shelves.east, east, -2.95, 1.5, caseHigh, rng, b.obstacles, cases);
@@ -476,9 +492,6 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
   buildScrollShelf(east, M, 3.1, 1, mulberry(964), b.obstacles,
     (top) => { openBook(top, M, 0, 0, 0, 0, 0.36, 7); });
   lantern(east, M, 2.75, 4.75, 0, 0, 1, { ...LANTERN, intensity: 8, reach: 8 });
-  // (a framed chart of the Known Lands between the hearth and the case by the front: Kenneth's own map, world/knownLands.ts;
-  // its frame's foot 15 cm over the wainscot's rail: at 5 cm a sliver of lit plaster read as a gap under it)
-  hangKnownLands(onWall(g, id, 'front'), M, 1.28, 1.85);
   const chair = armchair(g, M, hx - 2.15, 1.05, CHAIR_TURN);
   const [chairAt] = standing(chair.group, g, b.obstacles, { one: true });
   b.seats.push(chairSeat(chairAt, CHAIR_TURN, CHAIR.sit, CHAIR.near, [chair.top], [{ root: chair.group }], CHAIR.reach));
@@ -600,8 +613,8 @@ export function* build(group: Node): Generator<void, Built<LibraryBuilt>, undefi
     openWidth: OPEN_HELD,
   });
   // --- the gallery over the cases and the tower to it, books round its walls, the room's name on its rail ---
-  const cloths = new Cloths(M), pictures = new Pictures(M);
-  dressRoom(b, cloths, pictures);
+  const cloths = new Cloths(M);
+  dressRoom(b, cloths);
   const { relief, camera } = buildLibraryGallery(b, high, (loft) => {
     dressGallery(b, loft, cloths);
     const filled = mulberry(3030);

@@ -17,7 +17,7 @@ import { libraryHearths, OPEN_HELD, scholarTalk, type LibraryBuilt } from '../ho
 import { buildVault } from '../hollisVault';
 import { scholarRounds, type Rounds, type RoundsRoom } from '../scholarRounds';
 import { liveLibraryGallery } from '../libraryGalleryLive';
-import { inTower } from '../libraryTower';
+import { inTower } from '../libraryTowerPlan';
 import { standsAloft } from '../ground';
 import { liveStudy, study, studyHidden } from '../studyBooks';
 import { liveKnownLands } from '../knownLandsLive';

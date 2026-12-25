@@ -257,11 +257,11 @@ export const LOFT_BALUSTERS = 'loft balusters';
 
 /** A railing on the loft's floor from (x0, z0) to (x1, z1): posts at its ends and between, a handrail and a foot rail,
  *  balusters between them. */
-export function railing(g: Node, M: Mats, x0: number, z0: number, x1: number, z1: number, y = LOFT.top): void {
+export function railing(g: Node, M: Mats, x0: number, z0: number, x1: number, z1: number, y = LOFT.top, first = 0): void {
   const len = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / len, uz = (z1 - z0) / len;
   const at = (t: number, up: number): Vec3 => new Vec3(x0 + ux * t, y + up, z0 + uz * t);
   const posts = Math.max(1, Math.ceil(len / RAIL.apart));
-  for (let k = 0; k <= posts; k++) {
+  for (let k = first; k <= posts; k++) {
     const p = at((k / posts) * len, 0);
     box(g, RAIL.post, LOFT.rail + 0.04, RAIL.post, p.x, y, p.z, M.timber);
   }

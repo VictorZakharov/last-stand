@@ -148,7 +148,8 @@ function cabinet(wall: Node, M: Mats, x: number): Node {
   wall.add(frame);
   box(frame, wide, high, 0.02, x, 0, 0.01, M.timber);
   for (let c = 0; c <= cols; c++) box(frame, board, high, deep, x - wide / 2 + (c * wide) / cols, 0, deep / 2, M.panel);
-  for (let r = 0; r <= rows; r++) box(frame, wide, board, deep, x, (r * high) / rows - (r === rows ? board : 0), deep / 2, M.panel);
+  // (its shelves let in a hair behind its uprights' edges: flush, the two woods flickered where they cross)
+  for (let r = 0; r <= rows; r++) box(frame, wide, board, deep - 0.003, x, (r * high) / rows - (r === rows ? board + 0.002 : 0), deep / 2 - 0.0015, M.panel);
   // (a cornice along its top, so it reads as a piece of furniture, not a crate)
   box(frame, wide + 0.06, 0.05, deep + 0.04, x, high, deep / 2 + 0.01, M.timber);
   return frame;
@@ -209,7 +210,7 @@ function lectern(frame: Node, M: Mats, x: number, z: number, turn: number, open:
   top.name = 'bestiary lectern top';
   l.add(top);
   box(top, 0.4, 0.04, 0.32, 0, -0.04, 0, M.oak);
-  box(top, 0.4, 0.04, 0.02, 0, -0.02, 0.16, M.timber);
+  box(top, 0.404, 0.04, 0.02, 0, -0.02, 0.16, M.timber);
   open(top);
   // (the candle's ledge at its back on the side away from the cabinet)
   candle(l, M, -0.15, 1.02, -0.2, 0.12);

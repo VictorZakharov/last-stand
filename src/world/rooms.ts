@@ -40,7 +40,7 @@ import { Wall } from './wall';
 import { buildDoor, type Door } from './door';
 import { doorIronMaterial, doorLeafMaterial } from './doorLook';
 import { glowingDoor } from './doorGlow';
-import { pointedWindow } from './pointedWindow';
+import { JAMB_STANDS, pointedArch, pointedWindow } from './pointedWindow';
 import { windowGlass, windowLight } from './windowLight';
 import {
   CANDLE_FLAME, CHAMBERSTICK, chamberstickGeometry, fingerLoopGeometry, flameGeometry, spilledWax, taperWax, taperWick,
@@ -248,7 +248,7 @@ function makeMats(): Mats {
     glow: new UnlitMaterial({ color: 0xff8a30, transparent: true, opacity: 0.2, blending: AdditiveBlending, depthWrite: false }),
     // (night outside: a deep blue pane, a little lit)
     glass: new LitMaterial({ color: 0x0c1424, roughness: 0.32, metalness: 0.1,
-      emissiveMap: windowGlass(), emissive: 0x74a2dd, emissiveIntensity: 0.68 }),
+      emissiveMap: windowGlass(), emissive: 0x74a2dd, emissiveIntensity: 0.68, name: 'room glass' }),
     paper: new LitMaterial({ color: 0xe8d8b0, roughness: 0.9 }),
     // (named: a harness tells a book of the old kind, a leather box, by it)
     leather: new LitMaterial({ color: 0x5a2a1a, roughness: 0.65, name: 'room leather' }),
@@ -556,11 +556,19 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
       box(side, to - from, h, depth, (from + to) / 2, y, z, m);
     };
     for (const [a, b] of runs) {
-      run(a, b, 0.04, WAINSCOT, 0, 0.02, M.panel);
-      run(a, b, 0.07, 0.07, WAINSCOT, 0.035, M.timber);
+      // (a window whose sill is under its rail stands down into it, the panels under its sill: run on, the library's
+      // rail and the head of its panels crossed the foot of every window's glass, #1796)
+      const deep = w.windows.filter((o) => o.pointed && o.low < WAINSCOT + 0.07 && o.x > a && o.x < b).sort((p, q) => p.x - q.x);
+      const ends = [a, ...deep.flatMap((o) => [o.x - o.half - JAMB_STANDS, o.x + o.half + JAMB_STANDS]), b];
+      const topAt = (x: number): number => (deep.find((o) => Math.abs(o.x - x) < o.half + JAMB_STANDS)?.low ?? WAINSCOT + 0.11) - 0.11;
+      for (let k = 1; k < ends.length; k++) {
+        const [from, to] = [ends[k - 1], ends[k]];
+        run(from, to, 0.04, topAt((from + to) / 2), 0, 0.02, M.panel);
+        if (k % 2) run(from, to, 0.07, 0.07, WAINSCOT, 0.035, M.timber);
+      }
       run(a, b, 0.09, 0.12, 0, 0.065 - 0.02, M.timber);
       // (its panels' stiles every 0.7 m)
-      for (let x = a + 0.35; x < b - 0.2; x += 0.7) box(side, 0.06, WAINSCOT - 0.12, 0.03, x, 0.12, 0.055, M.timber);
+      for (let x = a + 0.35; x < b - 0.2; x += 0.7) box(side, 0.06, topAt(x) - 0.12, 0.03, x, 0.12, 0.055, M.timber);
     }
     // posts and a plate under the ceiling
     for (const x of [-w.length / 2 + 0.1, w.length / 2 - 0.1, ...(w.length > 8 ? [-w.length / 4, w.length / 4] : [])]) {
@@ -590,7 +598,7 @@ function shell(g: Node, M: Mats, id: RoomId, wall: Wall): Pick<Build, 'sides' | 
     }
     for (const { x, low, high: head, half, pointed, lights = 2 } of w.windows) {
       if (pointed) {
-        pointedWindow(side, M, x, low, head, half, (geometry, px, py) => plasterMap(geometry, px + along, py, -t));
+        pointedWindow(side, M, x, low, pointedArch(half, head), (geometry, px, py) => plasterMap(geometry, px + along, py, -t));
         continue;
       }
       const pane = new Mesh(shapes.box(half * 2, head - low, 0.03), M.glass);
