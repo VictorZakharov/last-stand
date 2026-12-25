@@ -231,7 +231,6 @@ villageUse('ladder', {
 
 /** An archer built: his look, his coat, and the towers he keeps. */
 interface Watchman { look: HeroLook; colour: HeroColourId; keeps: readonly TowerId[] }
-/** (each keeps the towers his face is given at: `FACE_AT`) */
 export const WATCHMEN: readonly Watchman[] = [
   { look: { preset: WATCH_FACES.watchElder, hair: null }, colour: 'white', keeps: ['southWatch', 'eastWatch'] },
   { look: { preset: WATCH_FACES.watchTracker, hair: null }, colour: 'white', keeps: ['westWatch', 'northWatch'] },
