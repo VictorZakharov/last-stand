@@ -134,7 +134,10 @@ class Day {
     const waiting = () => this.tv.mugs.mugs.filter((mug) => mug.place.at === 'bar' && mug.full > 0.5).length;
     const before = waiting();
     this.room.serveAle(this.G.player);
-    await this.until(within, () => waiting() > before, `${said} never came`);
+    const came = () => waiting() > before, asked = this.problems.length;
+    await this.until(within, came, `${said} never came in ${(within * FRAME_S).toFixed(0)} s`);
+    // (a late one waited for all the same: taken for the next ale, it left the last one full on a bar said to be drunk up)
+    if (this.problems.length > asked) await this.frames(CLEAR_IN, came);
     await this.frames(120);
   }
 
@@ -243,7 +246,11 @@ const PARTS = {
   // (an ale in the mug from each place on the shelf: only the first is taken from in the parts before)
   async shelf(day) {
     day.stand(...day.atBar);
+    // (called: a hero he has served, as after `serve`, no longer calls him by standing there)
+    const { keeperTalk } = await day.host.load('/src/world/tavernKeeper.ts');
+    keeperTalk.toBar = true;
     await day.until(COMES_IN, () => day.tv.doing().step === 'attend', 'shelf: he never came to the bar');
+    keeperTalk.toBar = false;
     const { mugs } = day.tv;
     for (let slot = 0; slot < day.mugs; slot++) {
       const [first, there] = [mugs.get(0), mugs.mugs.find((mug) => mug.place.slot === slot)];
@@ -332,9 +339,12 @@ const PARTS = {
   tables: (day) => mugsRound(day, 0, 4),
   tablesmore: (day) => mugsRound(day, 4),
   async reaches(day) {
+    const { ALE_WAITS_MOST } = await day.host.load('/tools/lab/page/keeperAleWaits.ts');
     for (const z of STOOD_AT) {
       day.stand(day.atBar[0], z, day.atBar[2]);
-      await day.serveOne(`reaches: the ale at ${z}`);
+      // (after another part he's asked at the plates' shelf, the far end from the tap: 19 s, which failed the 15 of an ale
+      // asked for at the bar)
+      await day.serveOne(`reaches: the ale at ${z}`, ALE_WAITS_MOST / FRAME_S);
     }
     await day.clearBar('reaches: an ale left on the bar');
   },
