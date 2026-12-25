@@ -844,6 +844,7 @@ export function* villageSteps(scene: Node): Generator<void, Village, undefined> 
   const obstacles: Obstacle[] = [];
   const updaters: Updater[] = [];
   const wall = new Wall('village');
+  wall.groundAt = landHeight;
   const levels = new Levels();
   // A slope through the worn tread centres, flat from the last step to the portal.
   levels.paint(...stairHole(), (_x, z) =>
@@ -3489,6 +3490,10 @@ const VILLAGE_KINDS = [0, 1, 2];
 const LEAVES_NEAR = { keep: 0.7, grow: 1.15 };
 const LEAVES_FAR = { keep: 0.5, grow: 1.35 };
 
+/** how far a tree's trunk stands from the middle of a way through the wood at least (m): the trodden earth and a hero's
+ *  shoulder past it */
+const WAY_CLEAR = 1.55;
+
 /** Where the trees stand: groves in the village wherever nothing's built (`GROVES`), the Thornwood's grove round its way
  *  out, and the wood round the palisade, clear of the ways out. */
 function treeSpots(rng: () => number): TreeSpot[] {
@@ -3538,7 +3543,11 @@ function treeSpots(rng: () => number): TreeSpot[] {
   const overTower = (s: TreeSpot): boolean => TOWERS.some((t) => Math.hypot(s.x - t.x, s.z - t.z) < SIGHT.near);
   // (nor one over a watchtower's platform or in what it looks out on, `data/vistas.ts`: left out once every spot is
   // drawn, so the rest stand where they stood)
-  const grown = spots.filter((spot) => !notGrown.has(spot) && !(inSight(spot.x, spot.z) && (!insidePalisade(spot.x, spot.z) || overTower(spot))));
+  // (nor one on a way through the wood, as it's trodden: its line winds off the straight one between its points, and a
+  // tree clear of that one stood in the middle of the path)
+  const ways = WOOD_WAYS.map((way) => windingLine(way));
+  const onWay = (s: TreeSpot): boolean => ways.some((way) => way.some(([x, z]) => Math.hypot(s.x - x, s.z - z) < WAY_CLEAR));
+  const grown = spots.filter((spot) => !notGrown.has(spot) && !onWay(spot) && !(inSight(spot.x, spot.z) && (!insidePalisade(spot.x, spot.z) || overTower(spot))));
   // (what stands out there has trees of its own)
   const own = TOWERS.flatMap((tower) => VISTA_TREES[VISTAS[tower.id].what].map(([ox, oz, height], k): TreeSpot => {
     const [x, z] = inVista(tower, [ox, oz]);
